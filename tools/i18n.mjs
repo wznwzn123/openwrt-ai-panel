@@ -100,9 +100,10 @@ export function translate(html, dict, miss, page) {
 	return out + html.slice(last);
 }
 
-// 对照表本身的检查：英文里不许有 ' " `
+// 对照表本身的检查：英文里不许有 ' " `；中文只许出现在括号里（面板只有中文：菜单名后面带中文原名，比如 My page (我的主页)，用户 11/28 22:4x 定）
+export const zhOutside = (v) => HAN.test(v.replace(/\([^()]*\)/g, ''));
 export function checkDict(dict) {
 	const bad = [];
-	for (const [k, v] of Object.entries(dict)) if (typeof v !== 'string' || /['"`]/.test(v) || (v !== k && HAN.test(v))) bad.push(k);
+	for (const [k, v] of Object.entries(dict)) if (typeof v !== 'string' || /['"`]/.test(v) || (v !== k && zhOutside(v))) bad.push(k);
 	return bad;
 }
