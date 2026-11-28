@@ -7914,7 +7914,7 @@ P.split_set = function(a) {
 	if (a?.geo && t && !cap.geo) die(nm + ' 不能按国家和地区分流');
 	if (cap.two && t && t != 'DIRECT' && t != 'PROXY') die(split(cap.lim, '\n')[0]);
 	// 开着「绕过中国大陆」时中国大陆选代理：大陆 IP 根本不进插件，选了也不生效（用户 11/29 00:0x 定：直接禁止）
-	if (a?.geo && x?.id == 'CN' && t && t != 'DIRECT' && sp_byp(kind).on) die(nm + ' 开着「绕过中国大陆」 大陆走不了代理\n要让大陆走代理 先在 ' + nm + ' 里关掉它');
+	if (a?.geo && x?.id == 'CN' && t && t != 'DIRECT' && sp_byp(kind).on) die('开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 ' + nm + ' 里关掉它');
 	if (a?.fam) {
 		let uid = '' + (a.fam.uid ?? '');
 		if (!match(uid, /^[A-Za-z0-9_-]{1,64}$/)) die('选一个家人');
@@ -7998,10 +7998,17 @@ P.split_learn = function(a) {
 		// 用户 11/28：按 MAC 认设备（IPv4、IPv6 都算）；老面板只带 IP，按 IP 找 MAC
 		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
 		if (!mac && !ip) die('这台设备现在没有 IP，等它连上网再识别');
+		// 记不到 DNS 又没有应用过滤（OAF）的不让开始，免得白等 3 分钟（用户 11/29 00:0x 清单第 7 条）。查不了（老的识别程序）就照常开始
+		let mode = sp_learn_mode(sp_kind());
+		if (mode == 'dns') {
+			let ck = null;
+			try { ck = json(sh(SBIN + '/cmcp-splearn check 2>/dev/null').out ?? ''); } catch (e) {}
+			if (type(ck) == 'object' && ck.dns === false && !ck.oaf) die('这台路由器识别不了：dnsmasq 设了不记查询（' + (ck.why ?? '配置文件') + ' 里的 log-facility=/dev/null） 也没有应用过滤（OAF）\n在「网站」里手动加网址');
+		}
 		// 每次识别一个编号：上一次还在跑的发现编号变了就自己停（不会跟这次的混在一起）
 		let rid = rand_str(10);
 		// 用 OpenClash / Nikki 的读它们的日志；别的插件让 dnsmasq 记这几分钟的 DNS 查询（用户 11/28：开始和结束各重启一次 dnsmasq）
-		cmcp_writej(SP_LEARN, { rid, ip, mac, name: substr('' + (a?.name ?? ''), 0, 40), at: time(), until: time() + SP_LEARN_SECS, hosts: {}, dips: {}, nohost: 0, run: true, mode: sp_learn_mode(sp_kind()) });
+		cmcp_writej(SP_LEARN, { rid, ip, mac, name: substr('' + (a?.name ?? ''), 0, 40), at: time(), until: time() + SP_LEARN_SECS, hosts: {}, dips: {}, nohost: 0, run: true, mode });
 		sp_run(mac ? sprintf('%s/cmcp-splearn %s %d %s %s', SBIN, shq(mac), SP_LEARN_SECS, shq(rid), shq(ip)) : sprintf('%s/cmcp-splearn %s %d %s', SBIN, shq(ip), SP_LEARN_SECS, shq(rid)));
 		return P.split_learn({ act: 'get' });
 	}
@@ -8013,7 +8020,7 @@ P.split_learn = function(a) {
 	hl = slice(sort(hl, (x, y) => y[1] - x[1]), 0, 400);
 	for (let d in (type(o.dips) == 'object' ? o.dips : {})) push(dl, [d, +o.dips[d] || 0]);
 	dl = slice(sort(dl, (x, y) => y[1] - x[1]), 0, 100);
-	return { ip: o.ip, mac: o.mac ?? '', name: o.name ?? '', at: o.at, until: o.until, run: !!o.run && act != 'stop' && time() < (+o.until || 0) + 15, hosts: hl, dips: dl, nohost: +o.nohost || 0, err: o.err ?? null, mode: o.mode ?? 'clash' };
+	return { ip: o.ip, mac: o.mac ?? '', name: o.name ?? '', at: o.at, until: o.until, run: !!o.run && act != 'stop' && time() < (+o.until || 0) + 15, hosts: hl, dips: dl, nohost: +o.nohost || 0, err: o.err ?? null, mode: o.mode ?? 'clash', oaf: !!o.oaf, byp: o.byp ?? null };
 };
 // 识别软件时为了记 DNS 查询改过的 dnsmasq 设置、临时关掉的「绕过中国大陆」（spl_bypass.json）：识别程序意外停了没来得及放回（被杀掉、断电重启），
 // 看门狗每分钟在这里放回去，免得一直记、一直不绕过

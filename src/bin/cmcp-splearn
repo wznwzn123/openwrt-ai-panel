@@ -108,11 +108,15 @@ function nft_elems(tbl, set) {
 	let m = match(replace(o, /[\r\n\t]+/g, ' '), /elements = \{([^}]*)\}/); // 先合成一行：正则的 [^}] 不跨行
 	return m ? filter(map(split(m[1], ','), (x) => trim(x)), (x) => length(x) > 0) : [];
 }
+// 这次识别「绕过中国大陆」的情况（写进结果给面板看）：off = 没开，tmp = 临时关掉了，on = 开着关不了（这时自己查 DNS 的 App 只看得到 IP）
+let bypst = 'na';
 function byp_on() {
 	if (type(L.readj(BYP, null)) == 'object') byp_off(); // 上次没放回的先放回
 	let k = getenv('CMCP_SPL_KIND') ?? L.clash_ctl()?.id, st = null;
+	bypst = k == 'openclash' || k == 'nikki' ? 'on' : 'na';
 	if (k == 'openclash') {
-		if (ucg('openclash.config.china_ip_route') != '1' || ucg('openclash.config.enable_redirect_dns') == '2') return;
+		if (ucg('openclash.config.china_ip_route') != '1') { bypst = 'off'; return; }
+		if (ucg('openclash.config.enable_redirect_dns') == '2') return;
 		let sets = ['china_ip_route_pass'];
 		if (ucg('openclash.config.china_ip6_route') == '1') push(sets, 'china_ip6_route_pass');
 		if (shok(IPSET + ' -n list china_ip_route_pass')) {
@@ -140,11 +144,12 @@ function byp_on() {
 			let e = nft_elems('inet nikki', x[0]);
 			if (e != null && length(e)) push(sets, x[0]);
 		}
-		if (!length(sets)) return;
+		if (!length(sets)) { if (ucg('nikki.proxy.bypass_china_mainland_ip') != '1' && ucg('nikki.proxy.bypass_china_mainland_ip6') != '1') bypst = 'off'; return; }
 		st = { k, how: 'nikki', sets, at: time() };
 		L.writej(BYP, st);
 		for (let s in sets) L.sh(NFT + ' flush set inet nikki ' + s + ' 2>/dev/null');
 	}
+	if (st) bypst = 'tmp';
 	return st;
 }
 function byp_off() {
@@ -171,6 +176,13 @@ function byp_off() {
 }
 // dnsoff：放回 dnsmasq 的设置和「绕过中国大陆」（看门狗、卸载时用）
 if (ARGV[0] == 'dnsoff') { dns_off(); byp_off(); exit(0); }
+// check：识别前看看记不记得到（用户 11/29 00:0x 清单第 7 条：记不到 DNS 又没有 OAF 的不让开始）。dns = dnsmasq 能不能记查询（不改任何东西），oaf = 有没有应用过滤的记录
+if (ARGV[0] == 'check') {
+	let cf = conf_logs(), dns = true, why = null;
+	if ((cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) && !ov_ok(cf)) { dns = false; why = cf.lff; }
+	print(sprintf('%J\n', { dns, why, oaf: !!stat(getenv('CMCP_SPL_OAF') || '/proc/net/af_active_host') }));
+	exit(0);
+}
 const a0 = lc('' + (ARGV[0] ?? '')), secs = +(ARGV[1] ?? 180) || 180, rid = '' + (ARGV[2] ?? '');
 const legacy = !!match(a0, /^\d+\.\d+\.\d+\.\d+$/), mac = legacy ? null : a0, ip0 = legacy ? a0 : '' + (ARGV[3] ?? '');
 if (!legacy && !match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { print('用法：cmcp-splearn <设备 MAC> <秒数> <编号> [设备 IPv4]\n'); exit(1); }
@@ -382,7 +394,7 @@ function save(run) {
 	let hs = hosts;
 	if (CDNS && length(dhosts)) { hs = { ...hosts }; for (let h in dhosts) if (!hs[h] && length(keys(hs)) < 2000) hs[h] = dhosts[h]; }
 	// PassWall 这类记不到 DNS 时（报「识别不了」），有 OAF 照样能认：不报错
-	o.hosts = hs; o.dips = dips; o.nohost = nohost; o.run = run; o.err = (logok || (DNS && oafok)) ? null : err; o.seen = ok; o.log = logok;
+	o.hosts = hs; o.dips = dips; o.nohost = nohost; o.run = run; o.err = (logok || (DNS && oafok)) ? null : err; o.seen = ok; o.log = logok; o.oaf = oafok; o.byp = bypst;
 	// 查过网址的 IP 不算「只有 IP」：先看到连接、后看到回答的，这里补着去掉
 	for (let d in keys(dips)) if (resolved[d]) delete dips[d];
 	L.writej(F, o);

@@ -455,7 +455,7 @@ try {
 		await cgi('split_set', { app: { id: 'netflix', t: '' } }, XE);
 		ps = rd(PASS);
 		ok('改回跟随全局：从名单里删掉，你后来自己加的行留着', !/netflix\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
-		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /开着「绕过中国大陆」 大陆走不了代理/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
+		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 OpenClash 里关掉它/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
 		await cgi('split_set', { geo: { id: 'CN', t: '' } }, XE);
 		ocCfg(2);
 		r = await cgi('split_set', { site: { d: 'bbs.example.cn', t: '节点选择' } }, XE);

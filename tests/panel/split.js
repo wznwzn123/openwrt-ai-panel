@@ -23,6 +23,7 @@ function handle(m, p) {
 		if (p.act === 'start') S.learn = { ip: p.ip, name: p.name, at: Date.now() / 1000, until: Date.now() / 1000 + 180, run: true, hosts: [], nohost: 0 };
 		else if (p.act === 'stop') S.learn.run = false;
 		else if (S.learn) { S.learn.hosts = [['www.youtube.com', 5], ['i.ytimg.com', 3], ['api.game.example', 4], ['cdn.game.example', 2], ['login.othergame.co.jp', 1], ['mmbiz.weixin.qq.com', 6], ['captive.apple.com', 2]]; S.learn.dips = [['14.116.242.216', 3], ['240e:e9:6002::1', 1]]; S.learn.nohost = 2; }
+		if (S.learn && S.learnX) Object.assign(S.learn, S.learnX);
 		return S.learn || { run: false };
 	}
 	if (m === 'split_apps') { S.tblCalls = (S.tblCalls || 0) + 1; return p.v === 'tv1' ? { v: 'tv1', same: true } : { v: 'tv1', cats: { social: '社交', video: '视频', game: '游戏', sys: '系统后台' }, apps: [['wechat', '微信', 'WeChat Weixin', 'social', 'weixin wx', ['weixin.qq.com', 'wechat.com']], ['iqiyi', '爱奇艺', 'iQIYI', 'video', 'aiqiyi aqy', ['iqiyi.com', 'qy.net']], ['tgame', '腾讯游戏', 'Tencent Games 王者荣耀', 'game', 'tengxunyouxi txyx', ['game.qq.com']], ['bilibili', '哔哩哔哩', 'Bilibili B站', 'video', 'bilibili blbl', ['bilibili.com']], ['sys_check', '联网检测', 'Connectivity', 'sys', '', ['captive.apple.com']]] }; }
@@ -150,7 +151,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('[data-sa="learn"]'); await W(300);
 		ok('识别软件：先选在线的设备' + T, /识别哪台设备/.test(await page.textContent('.modal')) && /小米手机/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(500);
-		ok('开始识别：告诉路由器这台的 MAC 和 IP；写着在这台设备上打开 App、还剩多久' + T, S.calls.some((c) => c.m === 'split_learn' && c.p.act === 'start' && c.p.ip === '192.168.1.10' && c.p.mac === 'aa:aa:aa:aa:aa:01') && /在这台设备上打开要分流的 App/.test(await page.textContent('.modal')) && /还剩 [23]:/.test(await page.textContent('.modal')));
+		ok('开始识别：告诉路由器这台的 MAC 和 IP；写着先把 App 划掉再打开（用户 11/29）、还剩多久' + T, S.calls.some((c) => c.m === 'split_learn' && c.p.act === 'start' && c.p.ip === '192.168.1.10' && c.p.mac === 'aa:aa:aa:aa:aa:01') && /先把要识别的 App 划掉再打开/.test(await page.textContent('.modal')) && /还剩 [23]:/.test(await page.textContent('.modal')));
 		const n0 = S.calls.filter((c) => c.m === 'split_learn').length;
 		await W(2800);
 		ok('每秒刷新一次（用户 11/28）' + T, S.calls.filter((c) => c.m === 'split_learn').length - n0 >= 2, S.calls.filter((c) => c.m === 'split_learn').length - n0);
@@ -319,6 +320,68 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('.modal [data-v="move"]'); await W(400); await page.click('.modal [data-v="true"]'); await W(500);
 		mvc = S.calls.filter((c) => c.m === 'split_own_move').pop();
 		ok('设备交给分流管：搬那一条来源 IP，变成分流自己的设置' + T, JSON.stringify(mvc.p.keys) === '["f1:SRC-IP-CIDR,192.168.1.11/32,DIRECT"]' && (await page.$('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:02"]')) !== null);
+		await ctx.close();
+	}
+	// 用户 11/29 00:0x 清单：开着「绕过中国大陆」时选代理——中国大陆灰掉、软件网站设备弹确认框、列表那一行标出来；识别时「只有 IP」组提示装 OAF
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（绕过大陆 ${w}${dark ? ' 深色' : ''}）`;
+		S = fresh({ byp: { on: true, fix: 'ocpass' }, geo: { CN: 'PROXY', JP: 'PROXY' }, dev: { 'aa:aa:aa:aa:aa:09': { t: '🇯🇵 日本 01', ip: '192.168.1.50', name: '旧电视' } }, app: { netflix: 'PROXY', bilibili: 'DIRECT' } });
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 800, hasTouch: w < 800, colorScheme: dark ? 'dark' : 'light' });
+		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
+		const tagOf = (sel) => page.$eval(sel, (r) => [...r.querySelectorAll('.spltag')].map((x) => x.textContent).join());
+		ok('设备选了节点：标「大陆直连」' + T, (await tagOf('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:09"]')) === '大陆直连');
+		await page.screenshot({ path: path.join(SHOT, `split-byp-dev-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('[data-st="app"]'); await W(300);
+		ok('软件选了代理：标「部分直连」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '部分直连' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
+		let l = await lay(page); ok('带标记的行不错位、名字不压到去向' + T, !l.length, l.join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-byp-app-${w}${dark ? '-dark' : ''}.png`) });
+		// 选代理：先弹确认框
+		let n0 = S.calls.filter((c) => c.m === 'split_set').length;
+		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:PROXY"]'); await W(400);
+		const mt = await page.textContent('.modal');
+		ok('软件选代理：确认框写「「YouTube」走代理」、网址加进不绕过名单、重启后生效、自己查 DNS 的 App 大陆部分还是直连' + T, /「YouTube」走代理/.test(mt) && /OpenClash 开着「绕过中国大陆」/.test(mt) && /「不绕过」名单/.test(mt) && /重启后生效/.test(mt) && /微博/.test(mt) && /照样设置/.test(mt), mt.slice(0, 200));
+		l = await lay(page); ok('确认框不出界' + T, !l.length, l.join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-byp-confirm-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal [data-v="false"]'); await W(400);
+		ok('点取消：不设置' + T, S.calls.filter((c) => c.m === 'split_set').length === n0 && !S.d.app.youtube);
+		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:PROXY"]'); await W(400); await page.click('.modal [data-v="true"]'); await W(500);
+		ok('点「照样设置」：设上' + T, S.d.app.youtube === 'PROXY');
+		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
+		ok('改成直连：不弹确认框' + T, S.d.app.youtube === 'DIRECT' && !(await page.$('.modal')));
+		// 中国大陆：代理、策略组、节点都灰掉
+		await page.click('[data-st="geo"]'); await W(300);
+		ok('国家地区：中国大陆选了代理标「不生效」，日本不标' + T, (await tagOf('[data-sk="geo"][data-sid="CN"]')) === '不生效' && (await tagOf('[data-sk="geo"][data-sid="JP"]')) === '');
+		await page.click('[data-sk="geo"][data-sid="CN"]'); await W(300);
+		const dis = await page.$$eval('.modal .mact', (b) => b.map((x) => x.textContent.trim().slice(0, 6) + (x.disabled ? '×' : '')));
+		ok('点中国大陆：只能选跟随全局、直连，别的都灰掉，写清楚去哪关' + T, !dis[0].endsWith('×') && !dis[1].endsWith('×') && dis.slice(2).every((x) => x.endsWith('×')) && /选代理不生效/.test(await page.textContent('.modal')) && /先在 OpenClash 里关掉它/.test(await page.textContent('.modal')), JSON.stringify(dis));
+		l = await lay(page); ok('灰掉的选项和提示不出界' + T, !l.length, l.join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-byp-cn-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
+		ok('中国大陆改成直连：能改' + T, S.d.geo.CN === 'DIRECT');
+		// Nikki：修不了，只能提示去关掉
+		S.d.kind = 'nikki'; S.d.byp = { on: true, fix: null };
+		await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(300);
+		await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300); await page.click('.modal [data-v="o:PROXY"]'); await W(400);
+		const nt = await page.textContent('.modal');
+		ok('Nikki：确认框写连大陆 IP 的部分不走代理、在 Nikki 里关掉' + T, /Nikki 开着「绕过中国大陆」/.test(nt) && /连大陆 IP 的部分不走代理/.test(nt) && /在 Nikki 里关掉它/.test(nt), nt.slice(0, 200));
+		await page.screenshot({ path: path.join(SHOT, `split-byp-nikki-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal [data-v="false"]'); await W(300);
+		// 识别：「只有 IP」组提示装 OAF；状态行提示先划掉
+		S.d.kind = 'openclash'; S.d.byp = { on: true, fix: null };
+		S.learnX = { oaf: false, byp: 'on' };
+		await page.click('[data-sa="learn"]'); await W(300); await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(1600);
+		ok('识别中：状态行写「先把要识别的 App 划掉再打开」' + T, /先把要识别的 App 划掉再打开 · 还剩 [23]:/.test(await page.textContent('.modal [data-ls]')), await page.textContent('.modal [data-ls]'));
+		await page.click('.modal [data-gt="ip"]'); await W(300);
+		ok('没装 OAF、绕过大陆关不了：「直连的 IP」组提示装应用过滤' + T, /自己查 DNS 的 App 只看得到 IP装应用过滤（OAF）后能认出网址/.test(await page.textContent('.modal [data-g="ip"]')));
+		l = await lay(page); ok('识别页提示不出界' + T, !l.length, l.join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-byp-learn-${w}${dark ? '-dark' : ''}.png`) });
+		S.learnX = { oaf: true, byp: 'on' }; await W(1300);
+		ok('装了 OAF：不提示' + T, !/装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
+		S.learnX = { oaf: false, byp: 'tmp' }; await W(1300);
+		ok('临时关掉了绕过大陆：不提示' + T, !/装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
+		S.learnX = null;
 		await ctx.close();
 	}
 	// 家人（有代理权限）：没有「识别软件」（能看到别人访问了哪些网站，只有主账号能用）

@@ -83,9 +83,25 @@ function splAppList() {
 	hits.sort((x, y) => y[0] - x[0]);
 	return hits.length ? hits.slice(0, 60).map((x) => x[1]).join('') : `<div class="empty">${SPL.tbl ? '没有搜到' : '没有搜到 软件表还在下载'}</div>`;
 }
+// 开着「绕过中国大陆」时选了代理（用户 11/29 00:0x 定的清单）：中国大陆不让选（lock）；软件、网站、设备选的时候弹确认框（msg），列表那一行标出来（tag）
+function splByp(k, id, t) {
+	const d = SPL.d, b = d && d.byp, px = SPL_PX(d);
+	if (!b || !b.on || !t || t === 'DIRECT' || k === 'own') return null;
+	const head = `${px} 开着「绕过中国大陆」\n`;
+	if (k === 'geo') return id === 'CN' ? { tag: '不生效', lock: `开着「绕过中国大陆」 选代理不生效\n要走代理 先在 ${px} 里关掉它` } : null;
+	if (k === 'dev') return { tag: '大陆直连', msg: head + '这台设备访问大陆网站还是直连' };
+	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '部分直连', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表'} 重启后生效\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
+	if (b.fix === 'list') return { tag: '部分直连', msg: head + '自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连' };
+	return { tag: '大陆直连', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
+}
+// 选了代理时弹确认框：点「照样设置」才保存
+async function splBypOk(k, id, t, name) {
+	const w = splByp(k, id, t);
+	return !w || !w.msg || confirmBox(`「${name}」走${splName(t)}`, w.msg, '照样设置', false, { compact: true });
+}
 function splRows() {
 	const d = SPL.d, own = splOwn(), OWN = '覆写里的';
-	const row = (k, id, name, sub, t, tag, ov) => `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`;
+	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`; };
 	const ovOf = (k, id) => (d.ov || {})[k + ':' + id];
 	if (SPL.tab === 'app') {
 		const mine = Object.entries(d.capp || {}).map(([id, c]) => row('capp', id, c.name, (c.doms || []).join('、'), c.t, '自己加的', ovOf('capp', id))).join('');
@@ -148,18 +164,18 @@ function splPvHtml(d) {
 	return `<section class="card splpvc" style="margin-top:12px">${pv.map(row).join('')}${log}</section>`;
 }
 // 选去向：跟随全局 / 直连 / 代理 / 策略组 / 节点（按地区分组，带延迟）。extra：底下多几个按钮（改网址、删除）
-async function splChoose(title, cur, extra) {
-	// 订阅合集（proxy-providers）里的节点规则里不能直接写：灰掉（路由器 sp_nodes 标 p:1）
+async function splChoose(title, cur, extra, lock) {
+	// 订阅合集（proxy-providers）里的节点规则里不能直接写：灰掉（路由器 sp_nodes 标 p:1）；lock：只能选跟随全局、直连（开着绕过中国大陆时的中国大陆）
 	const d = SPL.d, opt = (t, n, sub, off) => `<button class="mact" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}><span><b class="ell" style="display:block">${esc(n)}</b>${sub ? `<span class="muted" style="font-size:12.5px">${esc(sub)}</span>` : ''}</span>${t === cur ? '<span class="splck">✓</span>' : ''}</button>`;
-	const base = [opt('', '跟随全局'), opt('DIRECT', '直连'), ...(d.main ? [opt('PROXY', '代理', d.main)] : [])].join('');
-	const grp = d.groups.filter((g) => g !== d.main).map((g) => opt(g, g)).join('');
+	const base = [opt('', '跟随全局'), opt('DIRECT', '直连'), ...(d.main ? [opt('PROXY', '代理', d.main, !!lock)] : [])].join('');
+	const grp = d.groups.filter((g) => g !== d.main).map((g) => opt(g, g, '', !!lock)).join('');
 	// 节点按地区分组：认不出地区的放最后
 	const by = {};
 	for (const n of d.nodes || []) (by[n.reg] = by[n.reg] || []).push(n);
 	const regs = Object.keys(by).sort((a, b) => (a === '?') - (b === '?') || by[b].length - by[a].length);
-	const nodes = regs.map((r) => `<div class="mgrp"><div class="mgt">节点 · ${esc(SPL_REG[r] || (r === '?' ? '其他' : r))}</div><div class="mlist">${by[r].map((n) => opt(n.n, n.n, n.p ? '订阅合集里的 选不了' : n.d ? n.d + ' ms' : '', n.p)).join('')}</div></div>`).join('');
+	const nodes = regs.map((r) => `<div class="mgrp"><div class="mgt">节点 · ${esc(SPL_REG[r] || (r === '?' ? '其他' : r))}</div><div class="mlist">${by[r].map((n) => opt(n.n, n.n, n.p ? '订阅合集里的 选不了' : n.d ? n.d + ' ms' : '', n.p || !!lock)).join('')}</div></div>`).join('');
 	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${d.cap && d.cap.lim ? `<p class="muted splim">${esc(d.cap.lim).replace(/\n/g, '<br>')}</p>` : ''}<div class="cscroll splopts"><div class="mgrp"><div class="mlist">${base}</div></div>${grp ? `<div class="mgrp"><div class="mgt">策略组</div><div class="mlist">${grp}</div></div>` : ''}${nodes}</div>
+		${d.cap && d.cap.lim ? `<p class="muted splim">${esc(d.cap.lim).replace(/\n/g, '<br>')}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}<div class="cscroll splopts"><div class="mgrp"><div class="mlist">${base}</div></div>${grp ? `<div class="mgrp"><div class="mgt">策略组</div><div class="mlist">${grp}</div></div>` : ''}${nodes}</div>
 		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`);
 	if (typeof v !== 'string') return null;
 	if (v.startsWith('x:')) return { x: v.slice(2) };
@@ -215,11 +231,12 @@ async function splPick(k, id) {
 	if (k === 'capp') return splCappEdit(id);
 	const name = k === 'app' ? d.apps.find((a) => a.id === id)?.name : k === 'geo' ? d.geos.find((g) => g.id === id)?.name : k === 'site' ? id : (d.devices.find((x) => x.mac === id)?.name || d.dev[id]?.name || id);
 	const cur = k === 'dev' ? d.dev[id]?.t || '' : d[k][id] || '';
-	const r = await splChoose(name, cur, k === 'site' ? [['edit', '改网址'], ['del', '删除', true]] : null);
+	const r = await splChoose(name, cur, k === 'site' ? [['edit', '改网址'], ['del', '删除', true]] : null, k === 'geo' ? splByp('geo', id, 'PROXY')?.lock : null);
 	if (!r) return;
 	if (r.x === 'del') { if (await confirmBox('删除 ' + id, '这个网站以后跟随全局。', '删除', true)) splSave({ site: { d: id, t: '' } }, '已删除'); return; }
 	if (r.x === 'edit') { const nd = await promptBox('改网址', '比如 example.com', id); if (nd && nd !== id) splSave({ site: { d: nd, old: id, t: cur } }, '已改网址'); return; }
 	if (r.t === cur) return;
+	if (!(await splBypOk(k, id, r.t, name))) return;
 	const body = k === 'dev' ? { dev: { mac: id, ip: d.devices.find((x) => x.mac === id)?.ip, name, t: r.t } } : { [k]: k === 'site' ? { d: id, t: r.t } : { id, t: r.t } };
 	splSave(body, `已设置：${name} → ${splName(r.t)}`);
 }
@@ -250,6 +267,7 @@ async function splCappAdd(pre) {
 	if (!f.doms.length) return toast('至少填一个网址', true);
 	const r = await splChoose(f.name + ' 走哪里', '');
 	if (!r || r.x) return;
+	if (!(await splBypOk('capp', '', r.t, f.name))) return;
 	splSave({ capp: { name: f.name, doms: f.doms, t: r.t } }, '已添加：' + f.name);
 }
 async function splCappEdit(id) {
@@ -259,6 +277,7 @@ async function splCappEdit(id) {
 	if (r.x === 'del') { if (await confirmBox('删除 ' + c.name, '这个软件的网址以后跟随全局。', '删除', true)) splSave({ capp: { id, del: true } }, '已删除'); return; }
 	if (r.x === 'edit') { const f = await splCappForm({ id, ...c }); if (f && typeof f === 'object') splSave({ capp: { id, name: f.name, doms: f.doms } }, '已保存'); return; }
 	if (r.t === (c.t || '')) return;
+	if (!(await splBypOk('capp', id, r.t, c.name))) return;
 	splSave({ capp: { id, t: r.t } }, `已设置：${c.name} → ${splName(r.t)}`);
 }
 /* 识别软件：选设备 → 路由器记 3 分钟它访问的网址（实时日志 + 连接列表，按 MAC 认 IPv4 和 IPv6）→ 按官网的「网址 → App」表认出软件，
@@ -311,6 +330,7 @@ async function splPickKnown(k) {
 	if ((SPL.d.apps || []).some((a) => a.id === k.id)) return splPick('app', k.id);
 	const r = await splChoose(k.name, '');
 	if (!r || r.x || !r.t) return;
+	if (!(await splBypOk('app', k.id, r.t, k.name))) return;
 	splSave({ app: { id: k.id, t: r.t } }, `已设置：${k.name} → ${splName(r.t)}`);
 }
 function splLearnSheet() {
@@ -328,7 +348,7 @@ function splLearnSheet() {
 			const L = SPL.learn || {}, left = Math.max(0, Math.round((L.until || 0) - Date.now() / 1000));
 			m.querySelector('[data-lh]').textContent = (L.run ? '正在识别 ' : '识别完了 ') + (L.name || L.ip || '');
 			const any = (L.hosts || []).length || (L.dips || []).length;
-			m.querySelector('[data-ls]').textContent = L.err ? L.err : L.run ? `在这台设备上打开要分流的 App 用一会儿 · 还剩 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : any ? '勾选要加的网址' : '没看到这台设备的连接';
+			m.querySelector('[data-ls]').textContent = L.err ? L.err : L.run ? `先把要识别的 App 划掉再打开 · 还剩 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : any ? '勾选要加的网址' : '没看到这台设备的连接';
 			// 认得的按软件合在一起（系统后台另放）；其他的按主域名合在一起
 			const known = {}, sys = {}, other = {};
 			for (const [h, n] of L.hosts || []) {
@@ -346,7 +366,9 @@ function splLearnSheet() {
 			if (ks.length) h += grp('app', '认出来的软件', ks.length, ks.map((x) => `<button class="mact" type="button" data-la="${esc(x.a.id)}"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.a.name)}</b>${sub(x.n + ' 次 · ' + esc(x.hs.slice(0, 3).join('、')))}</span>${splPill(SPL.d.app[x.a.id])}</button>`).join(''));
 			if (os.length) h += grp('other', '其他网址', os.length, os.map(([b, x]) => `<label class="mact splchk"><input type="checkbox" data-lo="${esc(b)}"${pick.has(b) ? ' checked' : ''}><span><b class="ell" style="display:block">${esc(b)}</b>${sub(x.n + ' 次' + (x.hs.size > 1 || !x.hs.has(b) ? ' · ' + esc([...x.hs].slice(0, 3).join('、')) : ''))}</span></label>`).join(''));
 			if (ss.length) h += grp('sys', '系统后台', ss.length, ss.map((x) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.a.name)}</b>${sub(x.n + ' 次 · ' + esc(x.hs.slice(0, 3).join('、')))}</span></div>`).join(''), true);
-			if (ds.length) h += grp('ip', L.mode === 'dns' ? '只有 IP 的连接' : '直连的 IP', ds.length, ds.map(([ip, n]) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(ip)}</b>${sub(n + ' 次')}</span></div>`).join(''), true);
+			// 自己查 DNS 的 App 看不到网址：没装 OAF、又没法临时关掉绕过大陆的（PassWall 这类、用防火墙转发 DNS 的 OpenClash）提示一句（用户 11/29 00:0x 清单第 6 条）
+			const ipn = !L.oaf && (L.mode === 'dns' || L.byp === 'on') ? '<p class="muted splipn">自己查 DNS 的 App 只看得到 IP<br>装应用过滤（OAF）后能认出网址</p>' : '';
+			if (ds.length) h += grp('ip', L.mode === 'dns' ? '只有 IP 的连接' : '直连的 IP', ds.length, ipn + ds.map(([ip, n]) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(ip)}</b>${sub(n + ' 次')}</span></div>`).join(''), true);
 			if (L.nohost && !q.v && L.mode !== 'dns') h += `<p class="muted" style="font-size:12.5px;margin:8px 2px 0">还有 ${L.nohost} 个连接只有 IP 没有网址</p>`;
 			if (!h && q.v) h = '<div class="empty">没有搜到</div>';
 			const lb = m.querySelector('[data-lb]'), st = lb.scrollTop;
