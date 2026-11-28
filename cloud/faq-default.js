@@ -59,7 +59,7 @@ OpenWrt 21.02 这类自带老版本 ucode 的固件（比如部分 GL.iNet、iSt
 
 如果提示「这个安装码已经用过了」，说明它正装在一台路由器上。每个安装码只能装一台，回官网「添加路由器 → 装新路由器」重新拿一个。`, '安装码 邀请码 用完 用过 断了 超时 重装 白白'),
 	Q('install-un', 'install', '怎么卸载？', `在路由器后台的终端里输入 \`cmcp-uninstall\` 回车。卸载后想彻底删除设置，按终端里的提示再运行一条命令。`, '卸载 删除 不用了 移除'),
-	Q('install-self', 'install', '不想用托管服务，可以吗？', `可以。用自己的 Cloudflare 账号和域名，或者只在家里局域网用。四个自建版本和教程都在 [GitHub](https://github.com/wznwzn123/openwrt-claude-panel)。`, '自建 自己的域名 Cloudflare 局域网 不用官网'),
+	Q('install-self', 'install', '不想用托管服务，可以吗？', `可以。用自己的 Cloudflare 账号和域名，或者只在家里局域网用。四个自建版本和教程都在 [GitHub](https://github.com/wznwzn123/openwrt-ai-panel)。`, '自建 自己的域名 Cloudflare 局域网 不用官网'),
 
 	Q('ai-clients-6', 'install', '能接哪些 AI？怎么接？', `AI 版的「AI 连接器地址」是一个标准的 MCP 连接器（远程、Streamable HTTP、不用登录），支持添加远程 MCP 连接器的 AI 应用都能接。地址在面板「我的主页 → 敏感信息 → AI 连接器地址」（验证后）里复制：
 

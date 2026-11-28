@@ -464,7 +464,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', deviceScaleFactor: SHOTS ? 2 : 1 });
 		const page = await ctx.newPage(); const e5 = []; page.on('pageerror', (x) => e5.push(x.message)); const T = dark ? '（深色）' : '';
 		await page.goto(B + '/'); await W(400);
-		ok('[顶栏] 没有「查进度」，有 GitHub 按钮（官方图标，打开项目主页；手机上在菜单里）；首页下面仍有查进度框' + T, !(await page.locator('.nav a[href="/r"]').count()) && (await page.locator('.nav .nav__gh svg').count()) === 1 && (await page.getAttribute('.nav .nav__gh', 'href')) === 'https://github.com/wznwzn123/openwrt-claude-panel' && (await page.locator('#fbq').count()) === 1 && /反馈过问题/.test(await page.textContent('.fbq')));
+		ok('[顶栏] 没有「查进度」，有 GitHub 按钮（官方图标，打开项目主页；手机上在菜单里）；首页下面仍有查进度框' + T, !(await page.locator('.nav a[href="/r"]').count()) && (await page.locator('.nav .nav__gh svg').count()) === 1 && (await page.getAttribute('.nav .nav__gh', 'href')) === 'https://github.com/wznwzn123/openwrt-ai-panel' && (await page.locator('#fbq').count()) === 1 && /反馈过问题/.test(await page.textContent('.fbq')));
 		await page.locator('#fbq').scrollIntoViewIfNeeded(); await W(400);
 		ok('[查进度] 手机宽度：顶栏和查询框不重叠、不横向超出' + T, (await lay(page, '.nav__logo, .nav__actions > .btn, .nav__toggle, #fbq > *')) === '', await lay(page, '.nav__logo, .nav__actions > .btn, .nav__toggle, #fbq > *'));
 		if (SHOTS) { await page.locator('#fbq').scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, -200)); await page.screenshot({ path: SHOTS + '/site-fbq' + (dark ? '-dark' : '') + '.png' }); }

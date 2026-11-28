@@ -2,7 +2,7 @@
 
 > AI 版的全部功能，再加 Cloudflare 云端：手机 / 微信推送、每天自动云端备份、路由器断电断网时也能知道原因。需要 Cloudflare 账号和一个自己的域名。
 
-安装包：**`openwrt-claude-panel.tar.gz`**（所有版本通用，在 [Releases](https://github.com/wznwzn123/openwrt-claude-panel/releases/latest) 页面下载，安装时在终端里选版本）
+安装包：**`openwrt-claude-panel.tar.gz`**（所有版本通用，在 [Releases](https://github.com/wznwzn123/openwrt-ai-panel/releases/latest) 页面下载，安装时在终端里选版本）
 
 其他版本的教程：[AI 版 · 精简版](install-ai-lite.md) · [纯面板版 · 精简版](install-noai-lite.md) · [纯面板版 · 完整版](install-noai-full.md)
 
@@ -26,7 +26,7 @@
 
 ## 第 1 步：下载安装包
 
-打开 [Releases](https://github.com/wznwzn123/openwrt-claude-panel/releases/latest)，在 **Assets** 里下载 **`openwrt-claude-panel.tar.gz`**（所有自建版都是这一个包，版本在安装时选），放到电脑的「下载」文件夹。
+打开 [Releases](https://github.com/wznwzn123/openwrt-ai-panel/releases/latest)，在 **Assets** 里下载 **`openwrt-claude-panel.tar.gz`**（所有自建版都是这一个包，版本在安装时选），放到电脑的「下载」文件夹。
 
 ## 第 2 步：传到路由器并安装
 
@@ -147,7 +147,7 @@ AI 连接器地址（在 AI 应用里添加连接器时填它，比如 Claude「
 
 ## 第 7 步：部署 Cloudflare 云端
 
-在**电脑**上操作。云端的代码（`cloud` 文件夹）在 [Releases](https://github.com/wznwzn123/openwrt-claude-panel/releases/latest) 的 **`openwrt-claude-panel-ai-full.tar.gz`** 里（装路由器用的通用包里没有，省路由器内存），下载后在电脑的终端里解压，进入 `cloud` 文件夹（Windows 10/11 的 PowerShell 也自带 `tar`）：
+在**电脑**上操作。云端的代码（`cloud` 文件夹）在 [Releases](https://github.com/wznwzn123/openwrt-ai-panel/releases/latest) 的 **`openwrt-claude-panel-ai-full.tar.gz`** 里（装路由器用的通用包里没有，省路由器内存），下载后在电脑的终端里解压，进入 `cloud` 文件夹（Windows 10/11 的 PowerShell 也自带 `tar`）：
 
 ```sh
 cd ~/Downloads

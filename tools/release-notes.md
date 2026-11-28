@@ -334,13 +334,13 @@ v2.0.4 的更新：OpenClash 重启、节点卡住时面板和 Claude 不再跟�
 
 | 安装包 | 终端里怎么选 | 安装教程 |
 |---|---|---|
-| `openwrt-claude-panel-hosted.tar.gz` | 1 = AI 版，2 = 纯面板版 | [📖 教程](https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-hosted.md) |
+| `openwrt-claude-panel-hosted.tar.gz` | 1 = AI 版，2 = 纯面板版 | [📖 教程](https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-hosted.md) |
 
 ### 自建版（用自己的 Cloudflare 和域名）
 
 | 安装包 | 终端里怎么选 | 安装教程 |
 |---|---|---|
-| `openwrt-claude-panel.tar.gz` | 先选 1 = AI 版 / 2 = 纯面板版，再选 1 = 精简版 / 2 = 完整版 | [AI · 精简](https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-ai-lite.md) · [AI · 完整](https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-ai-full.md) · [纯面板 · 精简](https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-noai-lite.md) · [纯面板 · 完整](https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-noai-full.md) |
+| `openwrt-claude-panel.tar.gz` | 先选 1 = AI 版 / 2 = 纯面板版，再选 1 = 精简版 / 2 = 完整版 | [AI · 精简](https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-ai-lite.md) · [AI · 完整](https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-ai-full.md) · [纯面板 · 精简](https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-noai-lite.md) · [纯面板 · 完整](https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-noai-full.md) |
 
 - **AI 版**：在 Claude 里用中文对话管理路由器 + 手机面板；**纯面板版**：只有手机面板，不接 AI
 - **精简版**：不需要 Cloudflare 账号也能装；**完整版**：再加手机推送、每天云端备份、断电断网判断，需要 Cloudflare 账号和自己的域名。拿不准就先装精简版

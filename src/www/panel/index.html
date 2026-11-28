@@ -10243,7 +10243,7 @@ $('wsBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.targ
  * 自建版：给教程；本地版：在家里直接打开（局域网地址）。只有主账号能用。
  * 第 37 项：下面「家里的设备」——NAS、摄像头这类，主账号一台一台加（默认没有），打开时路由器推送并记一笔。 */
 const XP = { d: null };
-const XP_DOC = 'https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/remote-pages.md';
+const XP_DOC = 'https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/remote-pages.md';
 async function loadXpage() {
 	XP.d = await P('xp_get', { cands: true });
 	setStatus(true, '在线');

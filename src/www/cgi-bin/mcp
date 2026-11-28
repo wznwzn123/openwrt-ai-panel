@@ -3436,7 +3436,7 @@ P.feedback = function(a) {
 	}
 	// 自建版：没有开通中心，带着内容去 GitHub 提
 	let body = text + (contact ? '\n\n联系方式：' + contact : '') + (diag ? '\n\n---\n' + diag : '');
-	return { ok: true, sent: 'github', url: 'https://github.com/wznwzn123/openwrt-claude-panel/issues/new?title=' + CL.enc('[反馈] ' + substr(replace(text, /\s+/g, ' '), 0, 40)) + '&body=' + CL.enc(body) };
+	return { ok: true, sent: 'github', url: 'https://github.com/wznwzn123/openwrt-ai-panel/issues/new?title=' + CL.enc('[反馈] ' + substr(replace(text, /\s+/g, ' '), 0, 40)) + '&body=' + CL.enc(body) };
 };
 /* 我的反馈：一次问托管服务这台路由器发过的反馈（最近 90 天、最多 10 条），带进度、说明、完整记录。
    结果缓存 45 秒（面板开着时每分钟问一次、切回来时问一次）；看到哪一次记在 fb.codes 里，看过的不再弹窗 */

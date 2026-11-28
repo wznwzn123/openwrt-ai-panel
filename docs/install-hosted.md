@@ -58,7 +58,7 @@
 
 ### 用电脑
 
-在 [Releases](https://github.com/wznwzn123/openwrt-claude-panel/releases/latest) 下载托管版安装包 **`openwrt-claude-panel-hosted.tar.gz`**，然后在电脑终端（Windows：PowerShell；macOS：终端）运行（`192.168.1.1` 换成你路由器的地址，`你的安装码` 换成官网给的）：
+在 [Releases](https://github.com/wznwzn123/openwrt-ai-panel/releases/latest) 下载托管版安装包 **`openwrt-claude-panel-hosted.tar.gz`**，然后在电脑终端（Windows：PowerShell；macOS：终端）运行（`192.168.1.1` 换成你路由器的地址，`你的安装码` 换成官网给的）：
 
 ```sh
 cd ~/Downloads

@@ -15,7 +15,7 @@ LOCK=/tmp/cmcp_update.lock
 W=/tmp/cmcp_upd
 BK=/tmp/cmcp_upd_backup.tgz
 LOG=/tmp/cmcp_update.log
-GHR=${CMCP_GHR:-https://github.com/wznwzn123/openwrt-claude-panel/releases}
+GHR=${CMCP_GHR:-https://github.com/wznwzn123/openwrt-ai-panel/releases}
 GH=${CMCP_GH:-$GHR/latest/download}
 # 安全加固：发布时用开发者的私钥给 SHA256SUMS 签名（私钥只在 GitHub 的仓库密钥里），这里用写死的公钥验签：
 # 官网（下载中转）被人控制了，也没法让路由器装上改过的安装包。UPUB 是 usign 格式的公钥，PPUB 是同一把公钥给 openssl 用的写法，

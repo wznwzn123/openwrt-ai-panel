@@ -77,7 +77,7 @@ case "$TAG" in hot-[0-9]*.[0-9]*.[0-9]*-[0-9]*) ;; *) log "官网给的补丁标
 mkdir -p "$W" && cd "$W" || exit 1
 # 先从官网下（大陆连 GitHub 慢），不行再直接从 GitHub
 got=0
-for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "https://github.com/wznwzn123/openwrt-claude-panel/releases/download/$TAG"; do
+for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "https://github.com/wznwzn123/openwrt-ai-panel/releases/download/$TAG"; do
 	rm -f hot.tar.gz SHA256SUMS SHA256SUMS.sig2
 	curl -fsSL -m 120 -o hot.tar.gz "$b/hot.tar.gz" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS "$b/SHA256SUMS" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS.sig2 "$b/SHA256SUMS.sig2" 2>>"$LOG" && { got=1; break; }
 done
