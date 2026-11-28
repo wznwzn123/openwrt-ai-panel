@@ -34,12 +34,14 @@
       r.removedNodes.forEach((x) => { if (x.classList && (x.classList.contains('mask') || x.classList.contains('capm'))) gone(x); });
     })).observe(document.body, { childList: true });
     const nv = nav(); if (nv) new MutationObserver((rs) => rs.forEach((r) => { const was = (r.oldValue || '').split(' ').includes('is-open'), now = nv.classList.contains('is-open'); if (was !== now) (now ? (delete nv.dataset.kb, delete nv.dataset.kbg, open(nv, 'nav')) : gone(nv)); })).observe(nv, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    // 顶栏语言展开栏（#102）：跟手机菜单一样，打开记一步，返回先收起
+    const lm = document.querySelector('.lang-menu'); if (lm) new MutationObserver(() => { if (!lm.hidden && !lm.dataset.kb) { delete lm.dataset.kbg; open(lm, 'lang'); } else if (lm.hidden && lm.dataset.kb) { gone(lm); delete lm.dataset.kb; } }).observe(lm, { attributes: true, attributeFilter: ['hidden'] });
   };
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
   // 手机菜单开着时点去别的网页：先把菜单那一步退掉再走，回来时按一次返回就是上一页
   document.addEventListener('click', (e) => {
-    const nv = nav(), a = e.target.closest && e.target.closest('a[href]');
-    if (!a || !nv || !nv.classList.contains('is-open') || !String(ST() || '').startsWith('nav')) return;
+    const nv = nav(), a = e.target.closest && e.target.closest('a[href]'), st = String(ST() || ''), lm = document.querySelector('.lang-menu');
+    if (!a || !((nv && nv.classList.contains('is-open') && st.startsWith('nav')) || (lm && !lm.hidden && st.startsWith('lang')))) return;
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     const u = new URL(a.href, location.href);
     if (u.origin === location.origin && u.pathname === location.pathname && u.search === location.search) return; // 同一页里的 #跳转
@@ -57,6 +59,8 @@
       if (m.isConnected) m.remove();
       return;
     }
+    const lm = document.querySelector('.lang-menu');
+    if (lm && !lm.hidden) { lm.dataset.kbg = '1'; const b = document.querySelector('.lang-btn'); if (b) b.click(); else lm.hidden = true; return; }
     const nv = nav();
     if (nv && nv.classList.contains('is-open')) { nv.dataset.kbg = '1'; const t = nv.querySelector('.nav__toggle'); if (t) t.click(); else nv.classList.remove('is-open'); return; }
     if (ST()) history.back(); // 退到了一个已经关掉的弹窗 / 菜单那一步：再退一步
@@ -73,6 +77,7 @@ document.addEventListener('click', (e) => { const a = e.target.closest && e.targ
   const dd = document.querySelector('.lang-dd'); if (!dd) return;
   const b = dd.querySelector('.lang-btn'), m = dd.querySelector('.lang-menu');
   const set = (o) => { m.hidden = !o; b.setAttribute('aria-expanded', String(o)); };
+  m.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
   b.addEventListener('click', (e) => { e.stopPropagation(); set(m.hidden); if (!m.hidden) (m.querySelector('[aria-checked="true"]') || m.querySelector('a')).focus(); });
   document.addEventListener('click', (e) => { if (!m.hidden && !dd.contains(e.target)) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
