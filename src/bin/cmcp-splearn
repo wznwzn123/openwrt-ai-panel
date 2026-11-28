@@ -3,7 +3,9 @@
 // 老写法 cmcp-splearn <设备 IP> <秒数> <编号> 照样认（只认这一个 IP）。
 // 用户 11/28：打开软件总得有网址出来——以前每 2 秒看一次「正在连着的连接」，一闪而过的会漏；手机用 IPv6 连的也不算这台设备。现在：
 // 1. 实时日志：OpenClash / Nikki 的 /logs?level=info，每个新连接一行「[TCP] 来源:端口 --> 网址:端口 match …」，后台 curl 一直往临时文件里写，这里每秒读新的
-// 2. 连接列表：每 2 秒看一次 /connections（日志读不到时每秒），补上识别开始前就连着的
+// 2. 连接列表：每 2 秒看一次 /connections（日志读不到时每秒），补上日志漏掉的；开始前就连着的、这几分钟里又传了超过 50 KB 的也算（App 没彻底关，打开时用的是旧连接，用户 11/29 选）
+// 只算点「开始」以后新建的连接（用户 11/29 00:04：「只读取我开启了到关闭这段时间」）：开始时先把已经连着的记下来（连接列表、连接跟踪、OAF），以后不算。
+//    以前（11/28）会把开始前就连着的也算上，关掉的 App 留下的推送、后台同步连接也进了结果
 // 3. 不经过代理的（OpenClash 开着「绕过中国大陆」，直连国内 IP 的）：每 3 秒看一次系统的连接跟踪，记 IP 和次数；
 //    用户 11/28 13:1x 改：OpenClash（DNS 经过 dnsmasq 转给它的）也像下面第 4 条一样记这几分钟的 DNS 查询，直连的国内软件也能看到网址（以前只列 IP）。
 //    Clash 日志里有的网址照旧按日志算，DNS 只补日志里没有的；查过网址的 IP 不再列进「直连的 IP」
@@ -296,6 +298,8 @@ function dns_read() {
 // 应用过滤（OAF）：「网址 MAC 来源IP 来源端口 目标IP 目标端口 协议 …」，第一行是表头
 const OAF = getenv('CMCP_SPL_OAF') || '/proc/net/af_active_host';
 let oafok = false;
+// baseline：开始那一刻读一遍，只记下已经有的连接（以后不算），不算进结果
+let baseline = false;
 function oaf_read() {
 	let f = open(OAF, 'r');
 	if (!f) return;
@@ -307,13 +311,14 @@ function oaf_read() {
 		if (length(p) < 6 || p[0] == 'Host') continue;
 		let src = lc(p[2]);
 		if (!(ips[src] || (mac && lc(p[1]) == mac))) continue;
+		let k = src + '|' + p[3];
+		if (seen[k]) continue;
+		seen[k] = 1;
+		if (baseline) continue;
 		ok = true;
 		let h = lc(p[0]);
 		if (length(h) > 253 || !match(h, /^[a-z0-9_.-]+$/) || match(h, /^[0-9.]+$/)) continue;
 		resolved[lc(p[4])] = 1;
-		let k = src + '|' + p[3];
-		if (seen[k]) continue;
-		seen[k] = 1;
 		add(h);
 	}
 }
@@ -325,6 +330,8 @@ function conns() {
 	err = null;
 	return r.json?.connections ?? [];
 }
+// 开始前就连着的连接：开始时一共传了多少字节
+let oldc = {};
 function conn_read() {
 	let l = conns();
 	if (l == null) return;
@@ -333,10 +340,14 @@ function conn_read() {
 		if (type(m) != 'object' || !ips[lc('' + (m.sourceIP ?? ''))]) continue;
 		// 走了 OpenClash / Nikki 的目标 IP（TPROXY、TUN 转过去的，连接跟踪里看着也像直连）：连接跟踪那边不算
 		for (let x in [m.destinationIP, m.remoteDestination]) if (length('' + (x ?? ''))) viaClash[lc('' + x)] = 1;
-		ok = true;
 		let k = length('' + (m.sourcePort ?? '')) ? lc('' + m.sourceIP) + '|' + m.sourcePort : 'id|' + (c.id ?? ''), h = lc('' + (m.host || m.sniffHost || ''));
+		let b = (+c.upload || 0) + (+c.download || 0);
+		if (baseline) { if (!seen[k]) { seen[k] = 1; oldc[k] = b; } continue; }
+		// 开始前就连着的：这几分钟里又传了超过 50 KB 才算（打开 App 用的是旧连接）；关掉的 App 留着的推送只有很少的心跳，不算（用户 11/29 选）
+		if (oldc[k] != null) { if (b - oldc[k] < 51200) continue; delete oldc[k]; ok = true; add(h); continue; }
 		if (seen[k]) continue;
 		seen[k] = 1;
+		ok = true;
 		add(h);
 	}
 }
@@ -353,8 +364,10 @@ function ct_read() {
 	let out = L.sh('grep -F ' + join(' ', map(list, (x) => '-e ' + L.shq('src=' + x + ' '))) + ' ' + L.shq(fct) + ' | head -n 3000');
 	for (let l in split(out, '\n')) {
 		let s = match(l, /src=([0-9a-fA-F.:]+) dst=([0-9a-fA-F.:]+) sport=([0-9]+) dport=([0-9]+).* src=([0-9a-fA-F.:]+) dst=/), pr = match(l, /^ipv[46] +[0-9]+ +([a-z]+)/);
-		if (!s || !ips[lc(s[1])] || lc(s[5]) != lc(s[2]) || priv(s[2]) || s[4] == '53' || s[4] == '123' || viaClash[lc(s[2])] || resolved[lc(s[2])]) continue;
+		if (!s || !ips[lc(s[1])]) continue;
 		let k = (pr?.[1] ?? '') + ' ' + s[2] + ' ' + s[3] + ' ' + s[4];
+		if (baseline) { ctseen[k] = 1; continue; }
+		if (lc(s[5]) != lc(s[2]) || priv(s[2]) || s[4] == '53' || s[4] == '123' || viaClash[lc(s[2])] || resolved[lc(s[2])]) continue;
 		if (ctseen[k]) continue;
 		ctseen[k] = 1;
 		ok = true;
@@ -380,6 +393,11 @@ function finish() { if (DNS || CDNS) dns_stop(); if (!DNS) log_stop(); byp_off()
 refresh_ips();
 if (DNS || CDNS) dns_start();
 if (!DNS) { byp_on(); log_start(); }
+baseline = true;
+if (!DNS) conn_read();
+oaf_read();
+ct_read();
+baseline = false;
 let tick = 0;
 while (time() < end) {
 	if (time() - ipsAt >= 5) refresh_ips();

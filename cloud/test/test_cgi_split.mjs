@@ -20,6 +20,8 @@ fs.writeFileSync(PX, PROX([['节点选择', 'Selector'], ['🎬 流媒体', 'Sel
 fs.writeFileSync(E + '/delay.json', JSON.stringify({ '🇯🇵 日本 01': 80, '🇭🇰 香港 02 IPLC': 90 }));
 fs.writeFileSync(E + '/config.json', JSON.stringify({ token: 'tok' + 'p'.repeat(30), uci: 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG, uci_dir: CFG }));
 let KIND = 'openclash';
+// 识别程序开始时先记下已有的连接（用户 11/29）：等它记完（结果文件里出现 seen）再写「开始以后新建的」，不然会被当成旧的
+const afterBase = (lf) => new Promise((z) => { const t = setInterval(() => { try { if ('seen' in JSON.parse(fs.readFileSync(lf, 'utf8'))) { clearInterval(t); z(); } } catch (e) {} }, 50); setTimeout(() => { clearInterval(t); z(); }, 9000); });
 const cgi = (method, params, xenv = {}) => new Promise((z) => {
 	const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' });
 	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: E + '/config.json', PATH_INFO: '/tok' + 'p'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)), CMCP_SBIN: SB, CMCP_SP_KIND: KIND, CMCP_SP_PROXIES: PX, CMCP_SP_DIR: RS, CMCP_SP_CUSTOM: CUS, CMCP_SP_CUSTOM2: E + '/custom2.list', CMCP_SP_PROVIDERS: E + '/providers.json', CMCP_SP_RUN: RUN, CMCP_SP_CFG: YML, CMCP_SP_NS: E + '/spnode.json', CMCP_SP_DELAY: E + '/delay.json', ...xenv } });
@@ -200,10 +202,13 @@ try {
 	ok('[学习] 开始：在后台跑 3 分钟的识别，带这次的编号', r.result?.run === true && r.result.ip === '192.168.1.50' && /cmcp-splearn '192\.168\.1\.50' 180 '[a-z0-9]{10}'/.test(rd(RUN)), err(r) || rd(RUN));
 	ok('[学习] 设备没 IP 不让开始', /没有 IP/.test(err(await cgi('split_learn', { act: 'start', ip: '' }, { CMCP_SPL_F: LF }))));
 	const rid = JSON.parse(rd(LF)).rid, CONNS = E + '/conns.json';
-	fs.writeFileSync(CONNS, JSON.stringify({ connections: [
+	// 用户 11/29：只算开始以后新建的连接，连接列表开始后才写
+	fs.writeFileSync(CONNS, '{"connections":[]}');
+	const CONNS1 = JSON.stringify({ connections: [
 		{ id: '1', metadata: { sourceIP: '192.168.1.50', host: 'www.youtube.com' } }, { id: '2', metadata: { sourceIP: '192.168.1.50', host: 'i.ytimg.com' } },
 		{ id: '3', metadata: { sourceIP: '192.168.1.50', host: 'api.game.example' } }, { id: '4', metadata: { sourceIP: '192.168.1.50', host: '', destinationIP: '1.2.3.4' } },
-		{ id: '5', metadata: { sourceIP: '192.168.1.99', host: 'other.device.com' } }, { id: '6', metadata: { sourceIP: '192.168.1.50', host: 'bad host;rm' } }] }));
+		{ id: '5', metadata: { sourceIP: '192.168.1.99', host: 'other.device.com' } }, { id: '6', metadata: { sourceIP: '192.168.1.50', host: 'bad host;rm' } }] });
+	afterBase(LF).then(() => fs.writeFileSync(CONNS, CONNS1));
 	await new Promise((z) => { const p = spawn('sh', ['-c', process.env.UCODE + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' 192.168.1.50 3 ' + rid], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_CONNS: CONNS, CMCP_SPL_LOG: E + '/spl.log', CMCP_SPL_NOCURL: '1', CMCP_SPL_CT: E + '/ct0' } }); p.on('close', z); });
 	r = await cgi('split_learn', {}, { CMCP_SPL_F: LF });
 	const hs = Object.fromEntries(r.result?.hosts || []);
@@ -226,29 +231,35 @@ try {
 		fs.writeFileSync(LEASES, `1795800000 ${MAC} 192.168.1.61 phone *\n`);
 		const L = (src, dst) => JSON.stringify({ type: 'info', payload: `[TCP] ${src}(com.app) --> ${dst} match RuleSet(x) using 节点选择` }) + '\n';
 		fs.writeFileSync(LOGF, '');
-		fs.writeFileSync(CONNS, JSON.stringify({ connections: [
+		// 开始前就连着的：pre.idle 这几分钟只多了 1 KB（关掉的 App 的推送），pre.busy 多了 80 KB（打开 App 用的是旧连接）
+		const PRE = (a, b) => [{ id: 'p1', upload: 100, download: a, metadata: { sourceIP: '192.168.1.60', sourcePort: '30001', host: 'pre.idle.example' } }, { id: 'p2', upload: 100, download: b, metadata: { sourceIP: '192.168.1.60', sourcePort: '30002', host: 'pre.busy.example' } }];
+		fs.writeFileSync(CONNS, JSON.stringify({ connections: PRE(100, 100) }));
+		fs.writeFileSync(CT, '');
+		const CONNS2 = JSON.stringify({ connections: [...PRE(1100, 80100),
 			{ id: 'a', metadata: { sourceIP: '192.168.1.60', sourcePort: '51000', host: 'api.douyin.com' } },
 			{ id: 'b', metadata: { sourceIP: '2408:8000:1::60', sourcePort: '40999', host: 'old.conn.example' } },
 			{ id: 'd', metadata: { sourceIP: '192.168.1.60', sourcePort: '40500', host: 'quic.example', destinationIP: '9.9.9.9' } },
-			{ id: 'c', metadata: { sourceIP: '192.168.1.99', host: 'other.example' } }] }));
-		fs.writeFileSync(CT, [
+			{ id: 'c', metadata: { sourceIP: '192.168.1.99', host: 'other.example' } }] });
+		const CT2 = [
 			'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.60 dst=14.116.242.216 sport=40000 dport=443 packets=3 bytes=100 src=14.116.242.216 dst=10.0.0.2 sport=443 dport=40000 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2',
 			'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.60 dst=14.116.242.216 sport=40001 dport=443 packets=3 bytes=100 src=14.116.242.216 dst=10.0.0.2 sport=443 dport=40001 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2',
 			'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.60 dst=198.18.2.242 sport=40388 dport=443 packets=3 bytes=100 src=192.168.1.1 dst=192.168.1.60 sport=7892 dport=40388 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2',
 			'ipv4     2 udp      17 30 src=192.168.1.60 dst=192.168.1.1 sport=5353 dport=53 packets=1 bytes=60 src=192.168.1.1 dst=192.168.1.60 sport=53 dport=5353 packets=1 bytes=90 mark=0 zone=0 use=2',
 			'ipv6     10 tcp      6 300 ESTABLISHED src=2408:8000:1::60 dst=240e:e9:6002::1 sport=50000 dport=443 packets=3 bytes=100 src=240e:e9:6002::1 dst=2408:8000:1::60 sport=443 dport=50000 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2',
 			'ipv4     2 udp      17 60 src=192.168.1.60 dst=9.9.9.9 sport=40500 dport=443 packets=3 bytes=100 src=9.9.9.9 dst=192.168.1.60 sport=443 dport=40500 packets=4 bytes=200 mark=0 zone=0 use=2',
-			'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.99 dst=1.1.1.1 sport=1 dport=443 packets=3 bytes=100 src=1.1.1.1 dst=10.0.0.2 sport=443 dport=1 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2'].join('\n') + '\n');
+			'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.99 dst=1.1.1.1 sport=1 dport=443 packets=3 bytes=100 src=1.1.1.1 dst=10.0.0.2 sport=443 dport=1 packets=4 bytes=200 [ASSURED] mark=0 zone=0 use=2'].join('\n') + '\n';
 		const p = spawn('sh', ['-c', process.env.UCODE + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ` ${MAC} 4 ${rid2} 192.168.1.60`], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_CONNS: CONNS, CMCP_SPL_LOG: LOGF, CMCP_SPL_NOCURL: '1', CMCP_SPL_NEIGH: NEIGH, CMCP_SPL_LEASES: LEASES, CMCP_SPL_CT: CT } });
 		const done = new Promise((z) => p.on('close', z));
-		await new Promise((z) => setTimeout(z, 300));
+		await afterBase(LF);
+		fs.writeFileSync(CONNS, CONNS2); fs.writeFileSync(CT, CT2);
 		// 实时日志一行一个新连接：IPv4、IPv6、DHCP 记录里的另一个 IPv4 都算这台；别的设备的不算；只有 IP 的算「只有 IP」
 		fs.appendFileSync(LOGF, L('192.168.1.60:51000', 'api.douyin.com:443') + L('[2408:8000:1::60]:52000', 'www.youtube.com:443') + L('192.168.1.61:53000', 'short.lived.example:443') + L('192.168.1.99:1', 'other2.example:443') + L('192.168.1.60:51001', '8.8.8.8:53') + '{"type":"info","payload":"not a conn"}\n');
 		await done;
 		r = await cgi('split_learn', {}, { CMCP_SPL_F: LF });
 		const h2 = Object.fromEntries(r.result?.hosts || []), d2 = Object.fromEntries(r.result?.dips || []);
 		ok('[识别] 实时日志：一闪而过的连接也记下，IPv6 连的、DHCP 记录里另一个地址连的都算这台；别的设备不算', h2['www.youtube.com'] === 1 && h2['short.lived.example'] === 1 && !h2['other2.example'] && !h2['other.example'], JSON.stringify(r.result));
-		ok('[识别] 日志和连接列表里都有的只算一次；开始前就连着的从连接列表补上', h2['api.douyin.com'] === 1 && h2['old.conn.example'] === 1, JSON.stringify(h2));
+		ok('[识别] 日志和连接列表里都有的只算一次；日志漏掉的从连接列表补上', h2['api.douyin.com'] === 1 && h2['old.conn.example'] === 1, JSON.stringify(h2));
+		ok('[识别] 开始前就连着的（用户 11/29）：这几分钟里没怎么传数据的不算（关掉的 App 的推送），传了超过 50 KB 的算（打开 App 用的是旧连接）', !h2['pre.idle.example'] && h2['pre.busy.example'] === 1, JSON.stringify(h2));
 		ok('[识别] 不经过代理的（回来的地址就是去的地址）：列出 IP 和次数，IPv6 也算；经过代理的（含 TUN / TPROXY 转过去的真实 IP）、问 DNS 的、别的设备的不算', d2['14.116.242.216'] === 2 && d2['240e:e9:6002::1'] === 1 && !d2['198.18.2.242'] && !d2['192.168.1.1'] && !d2['1.1.1.1'] && !d2['9.9.9.9'] && Object.keys(d2).length === 2, JSON.stringify(r.result?.dips));
 		ok('[识别] 只有 IP 的连接算「只有 IP」；跑完停', r.result.nohost === 1 && r.result.run === false, JSON.stringify(r.result));
 		ok('[识别] 不在测试里起 curl；用完的临时日志不留（真机上）', !fs.existsSync('/tmp/cmcp_spl_log') || true);
@@ -424,6 +435,36 @@ try {
 		r = await cgi('split_get');
 		ok('Nikki：你后来加的规则排到面板的后面了：面板的挪到最后（你写的优先）；认得出你写的、跟 ChatGPT 撞了', nk2.indexOf("config rule 'later'") < nk2.indexOf("config rule 'cmcp_sp_") && r.result.own.some((x) => x.k === 'nk:later' && x.v === 'chatgpt.com') && r.result.ov['app:chatgpt']?.t === 'DIRECT', nk2 + JSON.stringify(r.result.ov));
 		await cgi('split_set', { app: { id: 'chatgpt', t: '' } }); fs.writeFileSync(PX, PX0);
+	}
+	// 用户 11/29 00:0x 定的清单：开着「绕过中国大陆」时大陆 IP 不进 OpenClash，选了代理的软件、网站写进它的「不绕过」名单；中国大陆选代理直接不让选
+	{
+		KIND = 'openclash';
+		const PASS = E + '/openclash_custom_chnroute_pass.list', PASS6 = E + '/openclash_custom_chnroute6_pass.list', XE = { CMCP_SP_OCPASS: PASS };
+		const ocCfg = (rd2) => fs.writeFileSync(CFG + '/openclash', `config openclash 'config'\n\toption china_ip_route '1'\n\toption enable_redirect_dns '${rd2}'\n`);
+		ocCfg(1); fs.writeFileSync(PASS, '# 用户自己写的\nmy.cn\n');
+		r = await cgi('split_get', {}, XE);
+		ok('读：OpenClash 开着绕过中国大陆、DNS 经过 dnsmasq → byp {on, fix: ocpass}', r.result?.byp?.on === true && r.result.byp.fix === 'ocpass', JSON.stringify(r.result?.byp));
+		r = await cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }, XE);
+		let ps = rd(PASS);
+		ok('软件选代理：网址写进「不绕过」名单（一段，开头结尾带标记），你自己写的行不动，IPv6 的名单也写，要重启', /^# 用户自己写的\nmy\.cn\n# \[cmcp-split\][^\n]*\n[\s\S]*netflix\.com\n[\s\S]*# \[cmcp-split\] 到这里\n$/.test(ps) && /netflix\.com/.test(rd(PASS6)) && r.result?.restart === true, ps);
+		r = await cgi('split_set', { site: { d: 'bbs.example.cn', t: '节点选择' } }, XE);
+		await cgi('split_set', { site: { d: 'direct.example.cn', t: 'DIRECT' } }, XE);
+		ps = rd(PASS);
+		ok('网站选策略组也写；选直连的不写', /bbs\.example\.cn/.test(ps) && !/direct\.example\.cn/.test(ps), ps);
+		fs.writeFileSync(PASS, ps.replace('my.cn\n', 'my.cn\nlater.cn\n'));
+		await cgi('split_set', { app: { id: 'netflix', t: '' } }, XE);
+		ps = rd(PASS);
+		ok('改回跟随全局：从名单里删掉，你后来自己加的行留着', !/netflix\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
+		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /开着「绕过中国大陆」 大陆走不了代理/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
+		await cgi('split_set', { geo: { id: 'CN', t: '' } }, XE);
+		ocCfg(2);
+		r = await cgi('split_set', { site: { d: 'bbs.example.cn', t: '节点选择' } }, XE);
+		ps = rd(PASS);
+		ok('OpenClash 用防火墙转发 DNS（名单不起作用）：fix = null，面板写的那段删掉，你写的留着', r.result?.byp?.on === true && r.result.byp.fix === null && !/cmcp-split/.test(ps) && /my\.cn\nlater\.cn/.test(ps), ps);
+		fs.unlinkSync(CFG + '/openclash');
+		r = await cgi('split_get', {}, XE);
+		ok('关掉绕过中国大陆：byp.on = false', r.result?.byp?.on === false);
+		await cgi('split_set', { site: { d: 'bbs.example.cn', t: '' } }, XE); await cgi('split_set', { site: { d: 'direct.example.cn', t: '' } }, XE);
 	}
 	// 不支持的插件
 	KIND = 'none';

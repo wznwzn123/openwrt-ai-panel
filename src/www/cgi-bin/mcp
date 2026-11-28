@@ -7188,6 +7188,21 @@ function sp_cap(kind) {
 	if (kind == 'shadowsocksr') return { node: false, dev: true, geo: false, two: true, lim: 'SSR Plus+ 只能选直连或代理' };
 	return {};
 }
+// 「绕过中国大陆」开着没有（用户 11/29 00:0x 定的清单）：开着时大陆 IP 的连接不进插件，分流选代理对它们不生效。
+// fix：ocpass = 软件、网站的网址写进 OpenClash 的「不绕过」名单（DNS 经过 dnsmasq 才有用：用防火墙转发 DNS 的 OpenClash 不看这个名单）；
+//      pwproxy = 写进 PassWall 的代理列表（排在中国列表前面，要开着「使用代理列表」）；list = HomeProxy、SSR Plus+ 本来就写进它们的代理列表；null = 修不了（Nikki）
+// 不管哪种：自己查 DNS 的 App（微博这类）连大陆 IP 的那部分照样直连（网址名单靠路由器的 DNS 才认得出 IP）
+function sp_byp(kind) {
+	let e = getenv('CMCP_SP_BYP');
+	if (e != null) { try { return json(e); } catch (er) { return { on: false }; } }
+	let g = (k) => '' + (uci_get(k) ?? '');
+	if (kind == 'openclash') return g('openclash.config.china_ip_route') == '1' ? { on: true, fix: g('openclash.config.enable_redirect_dns') != '2' ? 'ocpass' : null } : { on: false };
+	if (kind == 'nikki') return g('nikki.proxy.bypass_china_mainland_ip') == '1' || g('nikki.proxy.bypass_china_mainland_ip6') == '1' ? { on: true, fix: null } : { on: false };
+	if (kind == 'passwall') return g('passwall.@global[0].chn_list') == 'direct' ? { on: true, fix: g('passwall.@global[0].use_proxy_list') == '0' ? null : 'pwproxy' } : { on: false };
+	if (kind == 'homeproxy') return g('homeproxy.config.routing_mode') == 'bypass_mainland_china' ? { on: true, fix: 'list' } : { on: false };
+	if (kind == 'shadowsocksr') return g('shadowsocksr.@global[0].run_mode') == 'router' ? { on: true, fix: 'list' } : { on: false };
+	return { on: false };
+}
 // 能选的去向：groups（PassWall 的负载均衡、自动选择节点，HomeProxy 的路由节点）、nodes（单个节点）、main（「代理」走的那个，没有 = null）
 function sp_px_list(kind) {
 	let gs = [], ns = [], seen = {}, mg0 = null;
@@ -7583,6 +7598,36 @@ function sp_list_read(f) {
 	return ls;
 }
 const sp_list_cur = (ls) => filter(map(ls, (l) => trim(l)), (l) => length(l) && !match(l, /^#/));
+// 「绕过中国大陆」开着时选了代理的软件、网站的网址：写进 OpenClash 的「不绕过」名单 / PassWall 的代理列表（用户 11/29 00:0x 定）。
+// 写成一段：开头结尾各一行注释（卸载时按这两行删），中间的网址记在 split_px.json，下次只删自己写过的，你自己写的行不动
+const SP_BLK0 = '# [cmcp-split] 路由器面板「分流」加的：开着绕过中国大陆时选了代理的软件和网站，不要改这一段', SP_BLK1 = '# [cmcp-split] 到这里';
+const SP_OCPASS = getenv('CMCP_SP_OCPASS') || '/etc/openclash/custom/openclash_custom_chnroute_pass.list';
+function sp_pw_rules() { return stat(SP_R + '/etc/passwall/rules') ? SP_R + '/etc/passwall/rules' : SP_R + '/usr/share/passwall/rules'; }
+function sp_byp_doms(o) {
+	let l = [];
+	for (let g in sp_rules(o, 'PROXY')) if (g.kind == 'a' && g.to != 'DIRECT') for (let x in g.lines) { let v = replace(x, /^DOMAIN-SUFFIX,/, ''); if (index(l, v) < 0) push(l, v); }
+	return slice(sort(l), 0, 3000);
+}
+// 返回改了没有（改了要重启插件）。key：split_px.json 里记这个文件写过哪些
+function sp_blk_write(f, doms, key, bak) {
+	let pxs = sp_pxs(), mine = pxs.blk?.[key] ?? [], ls = sp_list_read(f);
+	if (!stat(f) && !length(doms)) return false;
+	let keep = filter(ls, (l) => { let t = trim(l); return t != SP_BLK0 && t != SP_BLK1 && index(mine, t) < 0; });
+	while (length(keep) && trim(keep[length(keep) - 1]) == '') pop(keep);
+	let out = length(doms) ? [...keep, SP_BLK0, ...doms, SP_BLK1] : keep;
+	if (join('\n', out) == join('\n', ls)) return false;
+	if (bak) bak(f);
+	writefile(f + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : ''));
+	rename(f + '.cmcp_tmp', f);
+	pxs.blk ??= {}; pxs.blk[key] = doms; cmcp_writej(SP_PXS, pxs);
+	return true;
+}
+// OpenClash：IPv4、IPv6 两个名单都写（china_ip6_route 关着时 IPv6 那个不用，写上不影响）
+function sp_oc_pass(o, kind) {
+	let b = sp_byp(kind), doms = b.on && b.fix == 'ocpass' ? sp_byp_doms(o) : [], bk = getenv('CMCP_SP_KIND') ? null : (f) => oc_backup_file('chnroute', f), c = false;
+	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_write(f, doms, f, bk)) c = true;
+	return c;
+}
 // PassWall / PassWall 2：返回要不要重启
 function sp_pw_id(st, t) { for (let s in st.nodes) if (s.protocol != '_shunt' && sp_lab(s, 'remarks') == t) return s['.name']; return null; }
 function sp_pw_write(kind, rules) {
@@ -7735,13 +7780,18 @@ function sp_px_write(o, kind) {
 	if (cap.need) return false; // 主节点还不是分流类型：先不写，分流页上让你先换
 	if (cap.two) return sp_two_write(o, kind);
 	let rules = filter(sp_rules(o, 'PROXY'), (g) => (cap.geo || g.kind != 'g') && (cap.dev || g.kind != 'd'));
-	return kind == 'homeproxy' ? sp_hp_write(rules) : sp_pw_write(kind, rules);
+	if (kind == 'homeproxy') return sp_hp_write(rules);
+	let need = sp_pw_write(kind, rules);
+	// PassWall 开着「中国列表直连」：选了代理的网址也写进它的代理列表（排在中国列表前面）
+	if (kind == 'passwall') { let b = sp_byp(kind); if (sp_blk_write(sp_pw_rules() + '/proxy_host', b.on && b.fix == 'pwproxy' ? sp_byp_doms(o) : [], 'pw_proxy_host', (f) => sp_bak(kind))) need = true; }
+	return need;
 }
 function sp_apply(o, kind) {
 	sp_mark(o);
 	if (!sp_clash(kind)) { let need = sp_px_write(o, kind); if (need) { o.pending = true; cmcp_writej(SP_F, o); } return { restart: need }; }
 	let groups = sp_groups() ?? sp_cfg_groups(kind), mg = sp_main(groups);
 	let rules = sp_rules(o, mg), need = kind == 'nikki' ? sp_nk_write(rules) : sp_oc_write(rules);
+	if (kind == 'openclash' && sp_oc_pass(o, kind)) need = true;
 	if (kind == 'openclash' && !need) for (let n in SP_CHG) try { if (!getenv('CMCP_SP_PROXIES')) api('PUT', '/providers/rules/' + n, null, 10); } catch (e) {}
 	if (need) { o.pending = true; cmcp_writej(SP_F, o); }
 	return { restart: need };
@@ -7784,7 +7834,7 @@ P.split_get = function() {
 	}
 	let own = sp_own(kind);
 	return {
-		kind, pxn: SP_PXN[kind] ?? kind, cap, live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
+		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
 		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes,
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
@@ -7863,6 +7913,8 @@ P.split_set = function(a) {
 	if ((a?.dev || a?.fam) && !cap.dev) die('这个版本的 ' + nm + ' 不能按设备分流：升级 ' + nm + ' 后再设');
 	if (a?.geo && t && !cap.geo) die(nm + ' 不能按国家和地区分流');
 	if (cap.two && t && t != 'DIRECT' && t != 'PROXY') die(split(cap.lim, '\n')[0]);
+	// 开着「绕过中国大陆」时中国大陆选代理：大陆 IP 根本不进插件，选了也不生效（用户 11/29 00:0x 定：直接禁止）
+	if (a?.geo && x?.id == 'CN' && t && t != 'DIRECT' && sp_byp(kind).on) die(nm + ' 开着「绕过中国大陆」 大陆走不了代理\n要让大陆走代理 先在 ' + nm + ' 里关掉它');
 	if (a?.fam) {
 		let uid = '' + (a.fam.uid ?? '');
 		if (!match(uid, /^[A-Za-z0-9_-]{1,64}$/)) die('选一个家人');
