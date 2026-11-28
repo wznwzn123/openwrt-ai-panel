@@ -217,7 +217,8 @@ async function splChoose(title, cur, extra, lock) {
 }
 async function splSave(body, ok) {
 	try { SPL.d = await P('split_set', body, 30000); splRender(); if (ok) toast(ok); return true; }
-	catch (e) { toast(e.message, true); return false; }
+	// 出错（比如等太久超时）时路由器可能已经改好了：再读一次，免得要下拉刷新才看得到（用户 11/29 02:10）
+	catch (e) { toast(e.message, true); P('split_get', {}, 20000).then((d) => { if (page === 'split') { SPL.d = d; splRender(); } }).catch(() => {}); return false; }
 }
 // 分流的这一条跟覆写里你写的撞了的那几条（跟路由器 sp_conflicts 一样：网址一样、你写的包住它、它包住你写的；设备看固定 IP）
 const splCov = (a, b) => a === b || a.endsWith('.' + b);

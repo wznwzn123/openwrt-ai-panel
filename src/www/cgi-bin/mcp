@@ -1194,6 +1194,8 @@ const di_file = (mac) => DI_DIR + '/' + replace(mac, /:/g, '') + '.txt';
 const DEV_ICONS = ['phone', 'tablet', 'laptop', 'pc', 'tv', 'console', 'watch', 'speaker', 'camera', 'printer', 'router', 'iot', 'other'];
 // 6.0 第 26 项：深度扫描找到的、不走 DHCP 的设备（手动设了 IP 的）记在这里，不在线了也留在列表里（30 天）
 const ARP_F = getenv('CMCP_ARP') || '/proc/net/arp', SCAN_F = ETC + '/scan.json';
+// 分流页只要设备名字、IP、在不在线：不去问 Clash 的整份连接列表（连接多时很慢，用户 11/29 报分流加载慢）
+let DEV_LITE = false;
 P.devices = function() {
 	let leases = lease_map(), scanned = CL.readj(SCAN_F, {});
 	if (type(scanned) != 'object') scanned = {};
@@ -1205,7 +1207,7 @@ P.devices = function() {
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) arp[m[1]] = { mac: lc(m[3]), dev: m[4] };
 	}
 	let stats = {};
-	try {
+	if (!DEV_LITE) try {
 		for (let c in (api('GET', '/connections', null, 5)?.connections ?? [])) {
 			let ip = c.metadata?.sourceIP;
 			if (!ip) continue;
@@ -7234,10 +7236,15 @@ function sp_px_list(kind) {
 	return { groups: gs, nodes: slice(ns, 0, 500), main: mg0 };
 }
 // 现在有哪些策略组（null = 读不到：插件没在跑）
+// 一次请求里只问一次（split_set 校验、写规则、再 split_get，以前要问 /proxies 四五次，节点多时很慢：用户 11/29 报分流加载慢）
+let SP_PXC = null, SP_PVC = null;
 function sp_proxies() {
-	let f = getenv('CMCP_SP_PROXIES');
-	if (f) return cmcp_readj(f, null)?.proxies;
-	try { return api('GET', '/proxies', null, 5)?.proxies; } catch (e) { return null; }
+	if (SP_PXC) return SP_PXC.v;
+	let f = getenv('CMCP_SP_PROXIES'), v = null;
+	if (f) v = cmcp_readj(f, null)?.proxies;
+	else try { v = api('GET', '/proxies', null, 5)?.proxies; } catch (e) {}
+	SP_PXC = { v };
+	return v;
 }
 function sp_groups() {
 	let k = sp_kind();
@@ -7251,6 +7258,7 @@ function sp_groups() {
 // 订阅合集（proxy-providers）里的节点：规则里不能直接写它们（OpenClash 会跳过这条自定义规则，Nikki 会起不来），不让单独选、也不当候选。
 // 读不到（老内核没有这个接口）当成没有。测试用 CMCP_SP_PROVIDERS（假的 /providers/proxies 结果）
 function sp_prov_nodes() {
+	if (SP_PVC) return SP_PVC;
 	let f = getenv('CMCP_SP_PROVIDERS'), r = null, out = {};
 	if (f) r = cmcp_readj(f, null);
 	else try { r = api('GET', '/providers/proxies', null, 5); } catch (e) {}
@@ -7259,6 +7267,7 @@ function sp_prov_nodes() {
 		if (k == 'default' || pv?.vehicleType == 'Compatible') continue;
 		for (let x in (type(pv?.proxies) == 'array' ? pv.proxies : [])) if (x?.name) out[x.name] = 1;
 	}
+	SP_PVC = out;
 	return out;
 }
 // 单个节点（用户 11/27：能选机场里的节点）：不是策略组、不是直连 / 拒绝这些内置的。名字里有逗号的写不进规则，不列。带延迟和地区（按地区分组显示）
@@ -7818,7 +7827,9 @@ P.split_get = function() {
 	let groups = sp_groups(), live = groups != null, nodes = live ? sp_nodes() ?? [] : [];
 	groups ??= sp_cfg_groups(kind) ?? [];
 	let devs = [];
+	DEV_LITE = true;
 	try { devs = P.devices().devices ?? []; } catch (e) {}
+	DEV_LITE = false;
 	// 选的单个节点：现在通不通、挂了会换到哪个（跟特色功能「节点挂了自动换」一样给个预告；用 OpenClash / Nikki 记的最近一次延迟，不另外测）
 	let pv = [], used = {};
 	for (let x in sp_each(o)) if (index(o.nk ?? [], x[2]) >= 0) used[x[2]] = 1;
