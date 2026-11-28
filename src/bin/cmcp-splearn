@@ -11,11 +11,16 @@
 // 4. 没有 Clash（PassWall、PassWall 2、HomeProxy、SSR Plus+，用户 11/28 定）：让 dnsmasq 记这几分钟的 DNS 查询，按设备的地址读它查了哪些网址；
 //    开始和结束各重启一次 dnsmasq（家里 DNS 停不到 1 秒）。改的是 dhcp 里的 logqueries / logfacility（新版 OpenWrt 的 dnsmasq 跑在隔离环境里，只有这里设的日志文件进得去），
 //    原来的值记在 /etc/claude-mcp/spl_dns.json（放闪存：识别到一半断电重启了，看门狗照样能放回去）；结束、停止、出错都放回原样。cmcp-splearn dnsoff 只做放回这一步
+//    Kwrt 的 /etc/dnsmasq.conf 写了 log-facility=/dev/null（用户 11/28 23:0x 定）：这几分钟放一份去掉这一行的 /etc/dnsmasq.<实例名>.conf，
+//    dnsmasq 用它代替 /etc/dnsmasq.conf（OpenWrt 21.02 起的 /etc/init.d/dnsmasq 都认）。原文件不改，放回时删掉；副本的路径也记在 spl_dns.json
+// 5. 装了应用过滤（OAF）的（用户 11/28 23:1x 定）：OAF 从每个连接的 TLS 握手、HTTP 头里读出网址，自己查 DNS（HTTPDNS）、直连大陆 IP 的 App（微博这类）也看得到。
+//    每秒读一次 /proc/net/af_active_host（正在连着的连接，带 MAC），只读这台设备的；同一个连接日志里也有的只算一次，看到网址的 IP 不再列进「直连的 IP」
 // 设备按 MAC 认：IPv4、IPv6 地址都算（ip neigh + DHCP 记录，每 5 秒更新一次，手机的临时 IPv6 会变）。
 // 结果写 /tmp/cmcp_sp_learn.json（只有网址、IP 和次数）；结果文件里的编号变了（又开了一次识别）或者标成停了，就自己停。不上传、不存到闪存。
 // 测试用：CMCP_SPL_F（结果文件）、CMCP_SPL_CONNS（假的连接列表）、CMCP_SPL_LOG（日志临时文件）、CMCP_SPL_NOCURL=1（不起 curl，测试自己往日志文件里写）、
 //         CMCP_SPL_NEIGH（假的 ip neigh 输出）、CMCP_SPL_LEASES（假的 DHCP 记录）、CMCP_SPL_CT（假的连接跟踪文件）、
 //         CMCP_SPL_UCI（uci 命令）、CMCP_SPL_DNSON（记原来设置的文件）、CMCP_SPL_DLOG（DNS 记录文件）、CMCP_SPL_DNSRS（重启 dnsmasq 的命令）、CMCP_SPL_DNSOK（看 dnsmasq 在不在跑的命令）
+//         CMCP_SPL_OAF（假的 /proc/net/af_active_host）、CMCP_SPL_MAINCONF（/etc/dnsmasq.conf）、CMCP_SPL_CONFS（别的配置文件，空格分开）、CMCP_SPL_INITD（/etc/init.d/dnsmasq）、CMCP_SPL_ETC（放副本的目录）
 'use strict';
 import * as L from 'cmcp.lib';
 import { readfile, writefile, open, unlink, stat } from 'fs';
@@ -29,19 +34,41 @@ const DNS_OK_CMD = 'p1=$(pidof dnsmasq); sleep 1; p2=$(pidof dnsmasq); [ -n "$p1
 function dns_up() { return length(trim(L.sh(getenv('CMCP_SPL_DNSOK') || DNS_OK_CMD))) > 0; }
 // dnsmasq 自己的配置文件里已经写了的日志设置。Kwrt 这类固件在 /etc/dnsmasq.conf 里写了 log-facility=/dev/null：
 // 我们再从 uci 加一遍，dnsmasq 认为同一个设置写了两次，直接起不来（用户 11/28 22:39）。读到了就不从 uci 加
+const MAINC = getenv('CMCP_SPL_MAINCONF') || '/etc/dnsmasq.conf', INITD = getenv('CMCP_SPL_INITD') || '/etc/init.d/dnsmasq', ETCD = getenv('CMCP_SPL_ETC') || '/etc';
+const OVMARK = '# cmcp-splearn 识别软件时临时用的';
+function ours(f) { return index(readfile(f) ?? '', OVMARK) == 0; }
+// 第一个 dnsmasq 实例的名字（跟 /etc/init.d/dnsmasq 用的一样：没起名的是 cfg01411c 这种）
+function dq_name() {
+	for (let l in split(L.sh(U + ' -q -X show dhcp'), '\n')) { let m = match(l, /^dhcp\.([A-Za-z0-9_]+)=dnsmasq$/); if (m) return m[1]; }
+	return null;
+}
+function ov_path() { let n = dq_name(); return n ? ETCD + '/dnsmasq.' + n + '.conf' : null; }
 function conf_logs() {
-	let fl = getenv('CMCP_SPL_CONFS');
-	fl = fl != null ? split(fl, ' ') : split(trim(L.sh('ls -d /etc/dnsmasq.conf /etc/dnsmasq.d/* /tmp/dnsmasq*.d/* 2>/dev/null')), '\n');
-	let o = { lf: null, lq: false };
+	// /etc/dnsmasq.<实例名>.conf 存在时 dnsmasq 用它、不读 /etc/dnsmasq.conf（我们上次没删掉的副本不算）
+	let pf = ov_path(), main = (pf && stat(pf) && !ours(pf)) ? pf : MAINC, ex = getenv('CMCP_SPL_CONFS');
+	let fl = [main, ...(ex != null ? split(ex, ' ') : split(trim(L.sh('ls -d /etc/dnsmasq.d/* /tmp/dnsmasq*.d/* 2>/dev/null')), '\n'))];
+	let o = { lf: null, lff: null, lq: false };
 	for (let f in fl) {
 		if (!length(f)) continue;
 		for (let l in split(readfile(f) ?? '', '\n')) {
 			let m = match(l, /^[ \t]*(log-facility|log-queries)([ \t]*=[ \t]*([^ \t#]*))?/);
 			if (!m) continue;
-			if (m[1] == 'log-queries') o.lq = true; else o.lf = m[3] ?? '';
+			if (m[1] == 'log-queries') o.lq = true; else { o.lf = m[3] ?? ''; o.lff = f; }
 		}
 	}
 	return o;
+}
+// 日志扔掉的那一行在 /etc/dnsmasq.conf 里、/etc/init.d/dnsmasq 认 /etc/dnsmasq.<实例名>.conf、这个文件还没有：能放副本，返回副本的路径
+function ov_ok(cf) {
+	let p = ov_path();
+	if (!p || cf.lff != MAINC || index(readfile(INITD) ?? '', 'dnsmasq.${cfg}.conf') < 0 || (stat(p) && !ours(p))) return null;
+	return p;
+}
+function ov_write(p) {
+	let src = readfile(MAINC);
+	if (src == null) return false;
+	let out = join('\n', map(split(src, '\n'), (l) => match(l, /^[ \t]*log-facility/) ? '# ' + l : l));
+	return writefile(p, OVMARK + ' 原文件 ' + MAINC + ' 没改 识别完删掉\n' + out) != null;
 }
 function ug(k) { return trim(L.sh(U + ' -q get ' + L.shq(DQ + k))); }
 // 放回原来的 logqueries / logfacility，重启 dnsmasq
@@ -50,6 +77,8 @@ function dns_off() {
 	if (type(o) != 'object') return;
 	let c = map(['logqueries', 'logfacility'], (k) => length(o[k] ?? '') ? U + ' set ' + L.shq(DQ + k + '=' + o[k]) : U + ' -q delete ' + L.shq(DQ + k));
 	L.sh(join('; ', c) + '; ' + U + ' commit dhcp');
+	// 删掉识别时放的副本（只删我们自己放的）
+	if (type(o.ov) == 'string' && match(o.ov, /^\/.*\/dnsmasq\.[A-Za-z0-9_]+\.conf$/) && ours(o.ov)) unlink(o.ov);
 	unlink(DNSON);
 	dns_rs();
 	unlink(DLOG);
@@ -126,10 +155,16 @@ function log_read() {
 let dlog = null, doff = 0, drest = '', dpid = null, resolved = {}, dnsok = false, nodns = false;
 function dns_start() {
 	if (type(L.readj(DNSON, null)) == 'object') dns_off(); // 上次没放回去的先放回
-	let lq = ug('logqueries'), lf = ug('logfacility'), follow = false, cf = conf_logs();
-	// 配置文件里把日志扔掉了（/dev/null）：记不到查询，也不能再加一个（会起不来）→ 不动 dnsmasq
-	if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) { nodns = true; if (DNS) err = '这台路由器的 dnsmasq 设了不记查询（/etc/dnsmasq.conf 里的 log-facility=/dev/null），识别不了 在「网站」里手动加网址'; return; }
-	L.writej(DNSON, { logqueries: lq, logfacility: lf, at: time() });
+	let lq = ug('logqueries'), lf = ug('logfacility'), follow = false, cf = conf_logs(), ov = null;
+	// 配置文件里把日志扔掉了（/dev/null）：不能再加一个（会起不来）。在 /etc/dnsmasq.conf 里的放一份去掉这一行的副本；别的情况不动 dnsmasq
+	if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) {
+		ov = ov_ok(cf);
+		if (!ov) { nodns = true; if (DNS) err = '这台路由器的 dnsmasq 设了不记查询（' + cf.lff + ' 里的 log-facility=/dev/null），识别不了 在「网站」里手动加网址'; return; }
+		cf.lf = null;
+	}
+	// 先记下要放回什么（副本的路径也记上），再放副本：中途断电，看门狗照着这个文件删副本
+	L.writej(DNSON, { logqueries: lq, logfacility: lf, at: time(), ov });
+	if (ov && !ov_write(ov)) { unlink(DNSON); nodns = true; if (DNS) err = '放不了 dnsmasq 的临时配置，识别不了 在「网站」里手动加网址'; return; }
 	let c = [];
 	if (!cf.lq) push(c, U + ' set ' + L.shq(DQ + 'logqueries=1'));
 	// 日志记到哪：配置文件里写了的照它（不从 uci 再加）；原来没设：记到内存盘的单独文件；设了文件：读那个文件新写的；记到系统日志的：跟着系统日志读
@@ -137,8 +172,9 @@ function dns_start() {
 	if (!length(lf)) { writefile(DLOG, ''); push(c, U + ' set ' + L.shq(DQ + 'logfacility=' + DLOG)); dlog = DLOG; }
 	else if (match(lf, /^\//)) { dlog = lf; doff = stat(lf)?.size ?? 0; }
 	else { dlog = DLOG; writefile(DLOG, ''); follow = true; }
-	if (!length(c)) { dnsok = true; if (follow) { let p = trim(L.sh(sprintf('logread -f -e dnsmasq >> %s 2>/dev/null & echo $!', L.shq(DLOG)))); if (match(p, /^[0-9]+$/)) dpid = p; } unlink(DNSON); return; }
-	if (index(L.sh(join(' && ', c) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { unlink(DNSON); err = '改不了 dnsmasq 的设置'; return; }
+	if (!length(c) && !ov) { dnsok = true; if (follow) { let p = trim(L.sh(sprintf('logread -f -e dnsmasq >> %s 2>/dev/null & echo $!', L.shq(DLOG)))); if (match(p, /^[0-9]+$/)) dpid = p; } unlink(DNSON); return; }
+	// 改到一半失败：照记下的放回（副本也删掉）
+	if (length(c) && index(L.sh(join(' && ', c) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { dns_off(); err = '改不了 dnsmasq 的设置'; return; }
 	dns_rs();
 	let up = false;
 	for (let i = 0; i < 8 && !up; i++) { L.sh('sleep 1'); up = dns_up(); }
@@ -171,6 +207,30 @@ function dns_read() {
 	}
 	// 自己的文件读完了就清空（dnsmasq 是追加写），免得占太多内存盘；别人设的日志文件不动
 	if (dlog == DLOG && doff > 524288 && !length(drest)) { writefile(DLOG, ''); doff = 0; }
+}
+// 应用过滤（OAF）：「网址 MAC 来源IP 来源端口 目标IP 目标端口 协议 …」，第一行是表头
+const OAF = getenv('CMCP_SPL_OAF') || '/proc/net/af_active_host';
+let oafok = false;
+function oaf_read() {
+	let f = open(OAF, 'r');
+	if (!f) return;
+	let d = f.read(524288) ?? '';
+	f.close();
+	oafok = true;
+	for (let l in split(d, '\n')) {
+		let p = split(trim(l), /[ \t]+/);
+		if (length(p) < 6 || p[0] == 'Host') continue;
+		let src = lc(p[2]);
+		if (!(ips[src] || (mac && lc(p[1]) == mac))) continue;
+		ok = true;
+		let h = lc(p[0]);
+		if (length(h) > 253 || !match(h, /^[a-z0-9_.-]+$/) || match(h, /^[0-9.]+$/)) continue;
+		resolved[lc(p[4])] = 1;
+		let k = src + '|' + p[3];
+		if (seen[k]) continue;
+		seen[k] = 1;
+		add(h);
+	}
 }
 function conns() {
 	let f = getenv('CMCP_SPL_CONNS');
@@ -223,7 +283,8 @@ function save(run) {
 	// Clash 模式：日志里没有的网址用 DNS 记录补上（同一个网址日志和 DNS 都有的按日志的次数）
 	let hs = hosts;
 	if (CDNS && length(dhosts)) { hs = { ...hosts }; for (let h in dhosts) if (!hs[h] && length(keys(hs)) < 2000) hs[h] = dhosts[h]; }
-	o.hosts = hs; o.dips = dips; o.nohost = nohost; o.run = run; o.err = logok ? null : err; o.seen = ok; o.log = logok;
+	// PassWall 这类记不到 DNS 时（报「识别不了」），有 OAF 照样能认：不报错
+	o.hosts = hs; o.dips = dips; o.nohost = nohost; o.run = run; o.err = (logok || (DNS && oafok)) ? null : err; o.seen = ok; o.log = logok;
 	// 查过网址的 IP 不算「只有 IP」：先看到连接、后看到回答的，这里补着去掉
 	for (let d in keys(dips)) if (resolved[d]) delete dips[d];
 	L.writej(F, o);
@@ -237,6 +298,7 @@ while (time() < end) {
 	if (time() - ipsAt >= 5) refresh_ips();
 	if (DNS || CDNS) dns_read();
 	if (!DNS) { log_read(); if (!logok || tick % 2 == 0) conn_read(); }
+	oaf_read();
 	if (tick % 3 == 0) ct_read();
 	if (!save(true)) { if (DNS || CDNS) dns_stop(); if (!DNS) log_stop(); exit(0); }
 	tick++;
@@ -244,6 +306,7 @@ while (time() < end) {
 }
 if (DNS || CDNS) dns_read();
 if (!DNS) { log_read(); conn_read(); }
+oaf_read();
 ct_read();
 save(false);
 if (DNS || CDNS) dns_stop();

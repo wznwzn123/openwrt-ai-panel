@@ -5,7 +5,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
+import { spawn, execSync } from 'child_process';
 const UC = process.env.UCODE;
 if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
@@ -189,35 +189,110 @@ try {
 			&& !fs.existsSync(DON) && !/logqueries|logfacility/.test(rd(CFG + '/dhcp')), JSON.stringify(L2).slice(0, 300) + rd(CFG + '/dhcp'));
 	}
 	// 用户 11/28 22:39：Kwrt 的 /etc/dnsmasq.conf 里写了 log-facility=/dev/null，识别时再从 uci 加一个，dnsmasq 起不来、全家断网 3 分钟
+	// 用户 11/28 23:0x 定：这种情况放一份去掉这一行的 /etc/dnsmasq.<实例名>.conf（dnsmasq 用它代替原文件），原文件不改，结束删掉
 	{
-		const LF = E + '/learnk.json', DL = E + '/dnsk.log', DON = E + '/dnsonk.json', CT = E + '/ctk', CONF = E + '/dnsmasq.conf', U = 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG, RSLOG = E + '/rs.log';
+		const LF = E + '/learnk.json', DL = E + '/dnsk.log', DON = E + '/dnsonk.json', CT = E + '/ctk', MAIN = E + '/dnsmasq.conf', EXTRA = E + '/dnsmasq.d.conf', U = 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG, RSLOG = E + '/rs.log';
+		const ETCK = E + '/etck', INITD = E + '/initd-dnsmasq', OV = ETCK + '/dnsmasq.cfg001003.conf';
+		fs.mkdirSync(ETCK, { recursive: true });
 		fs.writeFileSync(CT, ''); fs.writeFileSync(RSLOG, '');
-		const run1 = (mode, conf, okCmd, rs) => {
-			fs.writeFileSync(CONF, conf);
+		const NEW_INITD = '\tlocal dnsmasqconffile="/etc/dnsmasq.${cfg}.conf"\n\tif [ ! -r "$dnsmasqconffile" ]; then\n\t\tdnsmasqconffile=/etc/dnsmasq.conf\n\tfi\n', OLD_INITD = '\txappend "--conf-file=/etc/dnsmasq.conf"\n';
+		const q1 = 'Sat Nov 28 12:00:00 2026 dnsmasq[1]: query[A] m.weibo.cn from 192.168.1.20';
+		// 每次重启 dnsmasq：记下那一刻 dhcp 设置和副本的样子；副本在、日志设置也在的时候往 DNS 记录里写一行（像真的 dnsmasq 开始记了）
+		const rsSnap = `{ echo "ov=$( [ -f ${OV} ] && head -c 400 ${OV} | tr '\\n' '|' )"; grep -E 'logqueries|logfacility' ${CFG}/dhcp | tr -d '\\n\\t'; echo; echo ===; } >> ${RSLOG}; [ -f ${OV} ] && grep -q logfacility ${CFG}/dhcp && echo '${q1}' >> ${DL}`;
+		const run1 = (mode, o = {}) => {
+			fs.writeFileSync(MAIN, o.main ?? ''); fs.writeFileSync(EXTRA, o.extra ?? ''); fs.writeFileSync(INITD, o.initd === false ? OLD_INITD : NEW_INITD);
 			fs.writeFileSync(LF, JSON.stringify({ rid: 'rk', ip: '192.168.1.20', mac: '', at: Date.now() / 1000, until: Date.now() / 1000 + 3, hosts: {}, dips: {}, nohost: 0, run: true, mode }));
-			return new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' 192.168.1.20 3 rk'], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U, CMCP_SPL_CONFS: CONF,
-				CMCP_SPL_DNSRS: rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: okCmd, CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/none.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neigh', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', z); });
+			fs.writeFileSync(CT, o.ct ?? ''); fs.writeFileSync(E + '/oafk', o.oaf ?? ''); fs.writeFileSync(E + '/connsk.json', JSON.stringify({ connections: o.conns ?? [] })); fs.writeFileSync(E + '/neighk', o.neigh ?? '');
+			return new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' ' + (o.args || '192.168.1.20 3 rk')], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,
+				CMCP_SPL_MAINCONF: MAIN, CMCP_SPL_CONFS: EXTRA, CMCP_SPL_INITD: INITD, CMCP_SPL_ETC: ETCK, CMCP_SPL_OAF: o.oaf != null ? E + '/oafk' : E + '/no-oaf',
+				CMCP_SPL_DNSRS: o.rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: o.okCmd || 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/connsk.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', z); });
 		};
-		await run1('dns', '# Kwrt\nlog-facility=/dev/null\n', 'echo 1');
-		let Lk = JSON.parse(rd(LF) || '{}');
-		ok('配置文件里写了 log-facility=/dev/null：不改 dnsmasq、不重启，PassWall 这类说清楚识别不了', !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && rd(RSLOG) === '' && /不记查询/.test(Lk.err || '') && !fs.existsSync(DON), JSON.stringify(Lk).slice(0, 300) + rd(RSLOG));
-		await run1('clash+dns', 'log-facility=/dev/null\n', 'echo 1');
+		const clean = () => !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && !fs.existsSync(DON) && !fs.existsSync(OV);
+		const KW = '# Kwrt\nno-negcache\nlog-facility=/dev/null\nconf-dir=/tmp/dnsmasq.d\n';
+		// 1. Kwrt + PassWall 这类（dns）：放副本，副本里那一行注释掉、别的照抄；从 uci 设日志文件；读到这台设备查的网址；结束副本删掉、设置放回，原文件一个字没变
+		fs.writeFileSync(RSLOG, '');
+		await run1('dns', { main: KW, rs: rsSnap });
+		let Lk = JSON.parse(rd(LF) || '{}'), parts = rd(RSLOG).split('===\n');
+		ok('Kwrt（/etc/dnsmasq.conf 里 log-facility=/dev/null）+ PassWall 这类：识别时放一份去掉那一行的副本，从 uci 记到单独文件，能读到网址',
+			/^ov=# cmcp-splearn 识别软件时临时用的.*\|no-negcache\|# log-facility=\/dev\/null\|conf-dir=\/tmp\/dnsmasq\.d/.test(parts[0]) && /logqueries/.test(parts[0]) && /logfacility/.test(parts[0])
+			&& (Lk.hosts || {})['m.weibo.cn'] >= 1 && !Lk.err, rd(RSLOG) + JSON.stringify(Lk).slice(0, 300));
+		ok('结束：删掉副本、uci 放回，再重启一次（共两次）；原文件没改', parts.length === 3 && /^ov=\n/.test(parts[1]) && !/logqueries|logfacility/.test(parts[1]) && clean() && rd(MAIN) === KW, rd(RSLOG));
+		// 2. OpenClash（clash+dns）碰到一样的：也放副本，直连的国内软件照样从 DNS 补网址
+		fs.writeFileSync(RSLOG, '');
+		await run1('clash+dns', { main: KW, rs: rsSnap });
+		parts = rd(RSLOG).split('===\n'); Lk = JSON.parse(rd(LF) || '{}');
+		ok('OpenClash（clash+dns）碰到 /dev/null：也放副本记 DNS，结束删掉', /^ov=# cmcp-splearn/.test(parts[0]) && parts.length === 3 && clean() && (Lk.hosts || {})['m.weibo.cn'] >= 1 && !Lk.err, rd(RSLOG) + JSON.stringify(Lk).slice(0, 300));
+		// 3. 老的 /etc/init.d/dnsmasq 不认 /etc/dnsmasq.<实例名>.conf：不动 dnsmasq，说清楚识别不了
+		fs.writeFileSync(RSLOG, '');
+		await run1('dns', { main: KW, initd: false });
 		Lk = JSON.parse(rd(LF) || '{}');
-		ok('OpenClash（clash+dns）碰到 /dev/null：不动 dnsmasq，照样读 Clash 的记录、不报错', !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && rd(RSLOG) === '' && !/不记查询/.test(Lk.err || ''), JSON.stringify(Lk).slice(0, 300));
+		ok('dnsmasq 的启动脚本不认副本：不改、不重启，PassWall 这类说清楚识别不了（写出是哪个文件）', rd(RSLOG) === '' && clean() && /不记查询/.test(Lk.err || '') && Lk.err.includes(MAIN), JSON.stringify(Lk).slice(0, 300) + rd(RSLOG));
+		// 4. /dev/null 写在 /etc/dnsmasq.d 这类目录里（副本盖不住）：不动 dnsmasq
+		await run1('dns', { extra: 'log-facility=/dev/null\n' });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('/dev/null 写在 dnsmasq.d 里：不改、不重启，报识别不了', rd(RSLOG) === '' && clean() && /不记查询/.test(Lk.err || '') && Lk.err.includes(EXTRA), JSON.stringify(Lk).slice(0, 300) + rd(RSLOG));
+		await run1('clash+dns', { extra: 'log-facility=/dev/null\n' });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('OpenClash 碰到盖不住的 /dev/null：不动 dnsmasq，照样读 Clash 的记录、不报错', rd(RSLOG) === '' && clean() && !/不记查询/.test(Lk.err || ''), JSON.stringify(Lk).slice(0, 300));
+		// 5. 用户自己放了 /etc/dnsmasq.<实例名>.conf（不是我们的）：dnsmasq 读的是它，里面有 /dev/null 也不碰
+		fs.writeFileSync(OV, '# 用户自己的\nlog-facility=/dev/null\n');
+		await run1('dns', { main: '' });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('用户自己的 /etc/dnsmasq.<实例名>.conf：按它算、不改不删，报识别不了', rd(RSLOG) === '' && rd(OV) === '# 用户自己的\nlog-facility=/dev/null\n' && /不记查询/.test(Lk.err || '') && Lk.err.includes(OV), JSON.stringify(Lk).slice(0, 300) + rd(RSLOG));
+		fs.writeFileSync(DON, JSON.stringify({ logqueries: '', logfacility: '', at: 1, ov: OV }));
+		await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' dnsoff'], { env: { ...process.env, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U, CMCP_SPL_DNSRS: 'true', CMCP_SPL_ETC: ETCK } }); p.on('close', z); });
+		ok('放回时只删我们自己放的副本：记录里写着用户的文件也不删', fs.existsSync(OV) && !fs.existsSync(DON));
+		fs.unlinkSync(OV);
+		// 6. 上次识别到一半断电：副本和记录都还在 → 看门狗跑 dnsoff 删掉副本、放回设置
+		fs.writeFileSync(OV, '# cmcp-splearn 识别软件时临时用的 原文件 x 没改 识别完删掉\n# log-facility=/dev/null\n');
+		fs.writeFileSync(DON, JSON.stringify({ logqueries: '', logfacility: '', at: 1, ov: OV }));
+		execSync(U + " set dhcp.@dnsmasq[0].logfacility=" + DL + "; " + U + " set dhcp.@dnsmasq[0].logqueries=1");
 		fs.writeFileSync(RSLOG, '');
-		await run1('dns', 'log-facility=' + E + '/own.log\n', 'echo 1', 'cat ' + CFG + '/dhcp >> ' + RSLOG + '; echo === >> ' + RSLOG);
+		await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' dnsoff'], { env: { ...process.env, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U, CMCP_SPL_DNSRS: 'echo rs >> ' + RSLOG, CMCP_SPL_ETC: ETCK } }); p.on('close', z); });
+		ok('识别到一半断电重启：dnsoff 删掉副本、放回设置、重启 dnsmasq', clean() && rd(RSLOG) === 'rs\n', rd(RSLOG) + rd(CFG + '/dhcp'));
+		// 7. 放了副本后 dnsmasq 没起来：马上删副本放回
+		fs.writeFileSync(RSLOG, '');
+		await run1('dns', { main: KW, okCmd: 'true' });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('放了副本后 dnsmasq 没起来：马上删副本、放回、再重启，报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && rd(MAIN) === KW && /没起来/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200));
+		// 8. 原来的几种情况照旧
+		fs.writeFileSync(RSLOG, '');
+		await run1('dns', { main: 'log-facility=' + E + '/own.log\n', rs: 'cat ' + CFG + '/dhcp >> ' + RSLOG + '; echo === >> ' + RSLOG });
 		const snap = rd(RSLOG).split('===')[0];
-		ok('配置文件里写了日志文件：只加 log-queries，不再加 log-facility（不会重复），结束放回', /logqueries/.test(snap) && !/logfacility/.test(snap) && !/logqueries|logfacility/.test(rd(CFG + '/dhcp')), snap);
+		ok('配置文件里写了日志文件：只加 log-queries，不再加 log-facility（不会重复），不放副本，结束放回', /logqueries/.test(snap) && !/logfacility/.test(snap) && clean(), snap);
 		fs.writeFileSync(RSLOG, '');
-		await run1('dns', '', 'echo 1');
-		ok('没写过日志设置：照旧加上，结束放回', rd(RSLOG).split('\n').filter(Boolean).length === 2 && !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && !fs.existsSync(DON), rd(RSLOG) + rd(CFG + '/dhcp'));
+		await run1('dns', {});
+		ok('没写过日志设置：照旧加上，不放副本，结束放回', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean(), rd(RSLOG) + rd(CFG + '/dhcp'));
 		fs.writeFileSync(RSLOG, '');
 		const t0 = Date.now();
-		await run1('dns', '', 'true');
+		await run1('dns', { okCmd: 'true' });
 		Lk = JSON.parse(rd(LF) || '{}');
-		ok('重启后 dnsmasq 没起来：马上放回原设置再重启（两次重启），报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && /没起来/.test(Lk.err || '') && !fs.existsSync(DON), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200) + ' ' + (Date.now() - t0) + 'ms');
+		ok('重启后 dnsmasq 没起来：马上放回原设置再重启（两次重启），报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && /没起来/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200) + ' ' + (Date.now() - t0) + 'ms');
 		const src = fs.readFileSync(path.resolve('../src/bin/cmcp-splearn'), 'utf8');
 		ok('判断 dnsmasq 起没起来：两次进程号一样 + 本机 53 端口有回应（不只看有没有进程）', /p1=\$\(pidof dnsmasq\); sleep 1; p2=\$\(pidof dnsmasq\)/.test(src) && /nslookup cmcp-check\.lan 127\.0\.0\.1/.test(src));
+		// 用户 11/28 23:1x：微博用自己的 DNS（HTTPDNS）、直连大陆 IP，DNS 记录和 OpenClash 都看不到 → 读应用过滤（OAF）从连接里认出的网址
+		const OH = 'Host                                             MAC                SrcIP            SrcPort  DstIP            DstPort  Proto  AppProto Drop  LastUpdate  \n';
+		const oline = (h, mac, ip, sp, dst) => `${h.padEnd(49)}${mac}  ${ip.padEnd(17)}${String(sp).padEnd(9)}${dst.padEnd(17)}443      TCP    2        0     1795878799  \n`;
+		const ctl = (dst, sp) => `ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.20 dst=${dst} sport=${sp} dport=443 src=${dst} dst=192.168.1.20 sport=443 dport=${sp} [ASSURED] mark=0 use=1\n`;
+		const OAF1 = OH + oline('api.weibo.cn', 'aa:aa:aa:aa:aa:02', '192.168.1.20', 50010, '101.91.42.118') + oline('wx1.sinaimg.cn', 'aa:aa:aa:aa:aa:02', '192.168.1.20', 50011, '101.91.42.119')
+			+ oline('other.device.com', 'aa:aa:aa:aa:aa:09', '192.168.1.99', 50012, '1.1.1.9') + oline('117.40.32.9', 'aa:aa:aa:aa:aa:02', '192.168.1.20', 50013, '117.40.32.9');
+		fs.writeFileSync(RSLOG, '');
+		await run1('dns', { extra: 'log-facility=/dev/null\n', oaf: OAF1, ct: ctl('101.91.42.118', 50010) + ctl('117.40.32.201', 50020) });
+		Lk = JSON.parse(rd(LF) || '{}');
+		let hk = Lk.hosts || {}, dk = Lk.dips || {};
+		ok('PassWall 这类记不到 DNS（/dev/null 盖不住）但装了 OAF：从 OAF 认出微博的网址，不报「识别不了」，不动 dnsmasq', hk['api.weibo.cn'] >= 1 && hk['wx1.sinaimg.cn'] >= 1 && !Lk.err && rd(RSLOG) === '' && clean(), JSON.stringify(Lk).slice(0, 400));
+		ok('OAF：只算这台设备的；网址是 IP 的不算网址；OAF 看到网址的 IP 不再列进「只有 IP」，别的直连 IP 照旧列', !hk['other.device.com'] && !hk['117.40.32.9'] && !dk['101.91.42.118'] && dk['117.40.32.201'] >= 1, JSON.stringify(Lk).slice(0, 400));
+		await run1('clash+dns', { oaf: OAF1.replace('api.weibo.cn                                     aa:aa:aa:aa:aa:02  192.168.1.20     50010', 'www.youtube.com                                  aa:aa:aa:aa:aa:02  192.168.1.20     40000'),
+			conns: [{ id: '1', metadata: { sourceIP: '192.168.1.20', sourcePort: '40000', host: 'www.youtube.com', destinationIP: '198.18.0.5' } }] });
+		Lk = JSON.parse(rd(LF) || '{}'); hk = Lk.hosts || {};
+		ok('OpenClash：同一个连接 Clash 和 OAF 都看到只算一次，Clash 看不到的（直连大陆）从 OAF 补上', hk['www.youtube.com'] === 1 && !hk['api.weibo.cn'] && hk['wx1.sinaimg.cn'] >= 1 && clean(), JSON.stringify(Lk).slice(0, 400));
+		await run1('dns', { args: 'aa:aa:aa:aa:aa:02 3 rk', neigh: '192.168.1.20 dev br-lan lladdr aa:aa:aa:aa:aa:02 REACHABLE\n', oaf: OH + oline('m.weibo.cn', 'aa:aa:aa:aa:aa:02', '2408:8207::99', 50030, '2408:80f0::1') });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('OAF 按 MAC 认：这台设备换了个还没记下的 IPv6 地址也算', (Lk.hosts || {})['m.weibo.cn'] >= 1, JSON.stringify(Lk).slice(0, 300));
+		await run1('dns', { extra: 'log-facility=/dev/null\n' });
+		Lk = JSON.parse(rd(LF) || '{}');
+		ok('没装 OAF（没有 /proc/net/af_active_host）：照旧报识别不了', /不记查询/.test(Lk.err || ''), JSON.stringify(Lk).slice(0, 300));
+		ok('副本的路径跟 /etc/init.d/dnsmasq 认的一样（/etc/dnsmasq.<实例名>.conf，实例名用 uci -X 的）', /'dnsmasq\.\$\{cfg\}\.conf'/.test(src) && /-X show dhcp/.test(src) && /ETCD \+ '\/dnsmasq\.' \+ n \+ '\.conf'/.test(src));
 	}
 	// 用户 11/28 13:1x：OpenClash 开着「绕过中国大陆」时直连的国内软件只看到 IP → OpenClash 也记 DNS 查询（clash+dns）
 	{
