@@ -526,6 +526,11 @@ pre.out{margin:0;padding:12px;border-radius:14px;background:var(--card2);white-s
 pre.out.tall{max-height:none;min-height:40vh}
 .log .w{color:var(--warnt)}.log .e{color:var(--dangert)}.log .i{color:var(--brand)}
 .empty{text-align:center;color:var(--muted);padding:26px 16px;font-size:14px}
+/* 表单里的文件框读失败（31-form.js）：写原因 + 重试，不显示空框 */
+.ferr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(255,59,48,.1);background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--dangert);font-size:14px;line-height:1.45}
+.ferr span{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.ferr .btn{flex:none}
+textarea.input[readonly][aria-busy]{opacity:.6}
 .chev{width:16px;height:16px;color:var(--muted);transition:transform .25s var(--spring);flex:none}
 .grp.open .chev{transform:rotate(90deg)}.grp .nodes{display:none;margin-top:4px}.grp.open .nodes{display:block}
 .grp .sechead{cursor:pointer}

@@ -549,6 +549,11 @@ pre.out{margin:0;padding:12px;border-radius:14px;background:var(--card2);white-s
 pre.out.tall{max-height:none;min-height:40vh}
 .log .w{color:var(--warnt)}.log .e{color:var(--dangert)}.log .i{color:var(--brand)}
 .empty{text-align:center;color:var(--muted);padding:26px 16px;font-size:14px}
+/* 表单里的文件框读失败（31-form.js）：写原因 + 重试，不显示空框 */
+.ferr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(255,59,48,.1);background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--dangert);font-size:14px;line-height:1.45}
+.ferr span{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.ferr .btn{flex:none}
+textarea.input[readonly][aria-busy]{opacity:.6}
 .chev{width:16px;height:16px;color:var(--muted);transition:transform .25s var(--spring);flex:none}
 .grp.open .chev{transform:rotate(90deg)}.grp .nodes{display:none;margin-top:4px}.grp.open .nodes{display:block}
 .grp .sechead{cursor:pointer}
@@ -2718,6 +2723,8 @@ class Form {
 		this.dirty = {};
 		this.files = {};
 		this.fileOrig = {};
+		this.fileErr = {};   // 读失败的文件和原因：框不能改、不能保存（不然会把真的文件盖掉）
+		this.fileBusy = {};  // 正在读的文件
 		this.cfg = cfg;
 		this.id = 'f' + (++fid);
 	}
@@ -2803,8 +2810,12 @@ class Form {
 		}
 		case 'tvalue': {
 			const isFile = !!o.file;
+			// 规则这类文件（11/29 用户报「覆写设置 → 规则设置」两个框是空的）：读失败以前是当成空文件显示，在空框里写了再保存会把真的文件盖掉。
+			// 现在：读到以前框不能改；读失败写原因 +「重试」，不能改也不能保存
+			if (isFile && this.fileErr[o.file] != null) return wrap('', lab + `<div class="ctl"><div class="ferr"><span>没读到：${esc(this.fileErr[o.file])}</span><button class="btn sm" type="button" data-fretry>重试</button></div></div>`);
+			const ready = !isFile || o.file in this.files;
 			const v = isFile ? (this.files[o.file] ?? '') : this.str(name);
-			return wrap('', lab + `<div class="ctl"><textarea class="input ${isFile ? '' : 'wrapit'}" data-f="${isFile ? 'file' : 'area'}" spellcheck="false" autocapitalize="off" placeholder="${isFile ? '读取中…' : esc(o.ph || '')}">${esc(v)}</textarea></div>`);
+			return wrap('', lab + `<div class="ctl"><textarea class="input ${isFile ? '' : 'wrapit'}" data-f="${isFile ? 'file' : 'area'}" spellcheck="false" autocapitalize="off" ${ready ? '' : 'readonly aria-busy="true"'} placeholder="${isFile ? (ready ? '（空）' : '读取中…') : esc(o.ph || '')}">${esc(v)}</textarea></div>`);
 		}
 		case 'dvalue':
 			return wrap('row', lab + `<span class="val">${esc(this.str(name) || '—')}</span>`);
@@ -2830,6 +2841,7 @@ class Form {
 			const rm = e.target.closest('[data-rm]');
 			if (rm) { const l = this.list(o.o); l.splice(+rm.dataset.rm, 1); this.set(o.o, l); this.rerow(row); return; }
 			if (e.target.closest('[data-add]')) { this.addItem(row, o); return; }
+			if (e.target.closest('[data-fretry]')) { delete this.fileErr[o.file]; this.rerow(row); this.loadFiles(); return; }
 			const btn = e.target.closest('[data-btn]');
 			if (btn && this.cfg.onButton) this.cfg.onButton(o, btn, this);
 		});
@@ -2843,7 +2855,7 @@ class Form {
 			if (f === 'flag') this.set(o.o, el.checked ? String(o.en ?? '1') : String(o.dis ?? '0'));
 			else if (f === 'sel' || f === 'txt' || f === 'area') this.set(o.o, el.value);
 			else if (f === 'multi') this.set(o.o, $$('[data-f="multi"]', row).filter((x) => x.checked).map((x) => x.value).join(' '));
-			else if (f === 'file') { this.files[o.file] = el.value; this.changed(); }
+			else if (f === 'file') { if (!(o.file in this.files) || el.readOnly) return; this.files[o.file] = el.value; this.changed(); }
 		};
 		root.addEventListener('input', onInput);
 		root.addEventListener('change', onInput);
@@ -2855,26 +2867,31 @@ class Form {
 		const l = this.list(o.o); if (!l.includes(v)) l.push(v);
 		this.set(o.o, l); this.rerow(row);
 	}
-	rerow(row) {
+	rerow(row, quiet) {
 		const i = +row.dataset.i;
 		const t = document.createElement('div'); t.innerHTML = this.row(this.opts[i], i);
 		const n = t.firstElementChild; row.replaceWith(n); this.changed();
-		const a = n.querySelector('[data-f="add"]'); if (a) a.focus();
+		const a = !quiet && n.querySelector('[data-f="add"]'); if (a) a.focus();
 	}
 	async loadFiles() {
-		const need = this.opts.filter((o) => o.file && !(o.file in this.files) && /^\/etc\/openclash\/custom\//.test(o.file));
+		const need = this.opts.filter((o) => o.file && !(o.file in this.files) && !(o.file in this.fileErr) && !this.fileBusy[o.file] && /^\/etc\/openclash\/custom\//.test(o.file));
 		for (const o of need) {
-			try {
-				const r = await P('file_read', { kind: 'custom', name: base(o.file) });
-				this.files[o.file] = this.fileOrig[o.file] = r.content ?? '';
-				if (!this.fileSum) this.fileSum = {};
-				this.fileSum[o.file] = r.sum;
-			} catch (e) { this.files[o.file] = this.fileOrig[o.file] = ''; }
-			if (this.root) {
-				$$('[data-i]', this.root).forEach((row) => {
-					if (this.opts[+row.dataset.i] === o) { const ta = row.querySelector('textarea'); if (ta && document.activeElement !== ta) { ta.value = this.files[o.file]; ta.placeholder = '（空）'; } }
-				});
+			const f = o.file;
+			this.fileBusy[f] = true;
+			let r = null, err = null;
+			// 读失败先自动再试一次（用户 11/29 02:28 定），还不行写原因 +「重试」
+			for (let k = 0; k < 2 && !r; k++) {
+				try { r = await P('file_read', { kind: 'custom', name: base(f) }); err = null; }
+				catch (e) { err = e; if (k === 0) await new Promise((z) => setTimeout(z, 1500)); }
 			}
+			delete this.fileBusy[f];
+			if (r && r.binary) { r = null; err = new Error('不是文本文件，去「文件」里看'); }
+			if (r) {
+				this.files[f] = this.fileOrig[f] = r.content ?? '';
+				if (!this.fileSum) this.fileSum = {};
+				this.fileSum[f] = r.sum;
+			} else this.fileErr[f] = (err && (err.message || err.short)) || '读不到，稍后再试';
+			if (this.root) $$('[data-i]', this.root).forEach((row) => { if (this.opts[+row.dataset.i] === o) this.rerow(row, true); });
 		}
 	}
 	async saveFiles(restartAfter) {
