@@ -68,6 +68,14 @@ const server = http.createServer((req, res) => {
 		ok('关闭自动切换：详细设置收起来', ASW.enabled === false && (await page.locator('#aswCard').innerHTML()) === '' && /已关闭：节点挂了自动换/.test(await page.textContent('#toast')));
 		await page.click('[data-au="autosw"] .sw'); await page.waitForTimeout(1200);
 		ok('重新开启：详细设置又出来', ASW.enabled === true && /最近切换/.test(await txt()));
+		// 「挂了不换到这些节点」（用户 11/29：跟分流共用一个名单）：点「设置」打开勾选页，节点从看的这个策略组里列，正在用的不能勾
+		await page.click('[data-aswskip]'); await page.waitForTimeout(900);
+		const sn = await page.$$eval('.modal [data-sn]', (b) => b.map((x) => x.dataset.sn + (x.disabled ? '×' : '')));
+		ok('不换到：列 Zou 里的节点（不列 Auto 这种组），正在用的灰掉', sn.includes('🇭🇰香港02 专线 3x×') && !sn.some((x) => /^Auto/.test(x)) && sn.some((x) => /日本01/.test(x) && !x.endsWith('×')), JSON.stringify(sn));
+		await page.locator('.modal [data-sn]', { hasText: '日本01' }).click(); await page.click('.modal [data-ok]'); await page.waitForTimeout(900);
+		ok('不换到：存好，卡片上写「1 个节点」', (ASW.skip || []).length === 1 && /1 个节点/.test(await page.textContent('[data-aswskip]')), JSON.stringify(ASW.skip));
+		await page.screenshot({ path: path.join(__dirname, 'shots', 'asw-04-skip.png') });
+		ASW.skip = [];
 		// 换策略组：选的是策略组（不是具体节点）时提示
 		await page.selectOption('[data-aswg]', 'Media'); await page.waitForTimeout(600);
 		ok('换成看别的策略组', ASW.group === 'Media' && /「Media」/.test(await txt()));

@@ -175,14 +175,16 @@ async function splChoose(title, cur, extra, lock) {
 	const top = tops.map(([t, n]) => { const off = !!lock && t === 'PROXY'; return `<button class="spctb${t === c ? ' on' : ''}" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}>${esc(n)}${t === c ? '<span class="splck">✓</span>' : ''}</button>`; }).join('');
 	// 选着的节点：挂了先换哪个（路由器 pv 算好的，先同名再同地区，用户 11/28）；路由器还没算出来就不显示，免得写错
 	const pv = isNode ? (d.pv || []).find((x) => x.n === c) : null, nxt = pv && pv.to;
-	const fb = pv ? `<div class="spcfb"><b class="ell">${nxt ? `挂了先换「${esc(nxt)}」` : pv && pv.sibs ? '同地区的节点现在都没测通 挂了先不换' : '没有同地区的节点 挂了不换'}</b></div>` : '';
+	// 点这张卡片：「挂了不换到这些节点」勾选页（用户 11/29 选 C1；名单跟特色功能「节点挂了自动换」共用）
+	const sk = d.skip || [], skL = sk.length ? `不换到 ${sk.length} 个：${sk.join('、')}` : '挂了不换到这些节点';
+	const fb = isNode ? `<button class="spcfb" type="button" data-v="skip"><span class="spcfbt">${pv ? `<b class="ell">${nxt ? `挂了先换「${esc(nxt)}」` : pv.sibs ? '同地区的节点现在都没测通 挂了先不换' : '没有同地区的节点 挂了不换'}</b>` : ''}<span class="${pv ? 'muted ' : ''}ell">${esc(skL)}</span></span><span class="spcgo" aria-hidden="true">›</span></button>` : '';
 	// 节点按地区分组：节点多的地区在前，认不出地区的放最后；组里按延迟排，连不上的放后面
 	const by = {}, live = splClash(d) && d.live;
 	for (const n of nodes) (by[n.reg] = by[n.reg] || []).push(n);
 	const regs = Object.keys(by).sort((a, b) => (a === '?') - (b === '?') || by[b].length - by[a].length);
 	const rn = (r) => SPL_REG[r] || (r === '?' ? '其他' : r);
 	const ms = (n) => n.p ? '<span class="spcms x">订阅合集里的 选不了</span>' : n.d > 0 ? `<span class="spcms ${splMsC(n.d)}">${n.d} ms</span>` : live && n.d === 0 ? '<span class="spcms x">连不上</span>' : '';
-	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">挂了换它</span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
+	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">挂了换它</span>' : ''}${sk.includes(n.n) ? '<span class="spctag no">不换到</span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
 	const ord = (l) => l.slice().sort((a, b) => (!!a.p - !!b.p) || ((a.d > 0 ? a.d : 1e9) - (b.d > 0 ? b.d : 1e9)));
 	const list = regs.map((r) => `<div class="spcg" data-rg="${esc(r)}"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${ord(by[r]).map(row).join('')}</div></div>`).join('');
 	const chips = regs.length > 1 ? `<div class="chips spcchips"><button class="chip on" type="button" data-rf="">全部 ${nodes.length}</button>${regs.map((r) => `<button class="chip" type="button" data-rf="${esc(r)}">${esc(rn(r))} ${by[r].length}</button>`).join('')}</div>` : '';
@@ -210,10 +212,42 @@ async function splChoose(title, cur, extra, lock) {
 		const on = m.querySelector('.spcn.on'), box = m.querySelector('.modalbox');
 		if (on && box) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), br = box.getBoundingClientRect(); if (r.bottom > br.bottom - 8) box.scrollTop += r.top - br.top - br.height / 2 + r.height / 2; });
 	});
+	if (v === 'skip') { await splSkipEdit(nodes, c); return splChoose(title, cur, extra, lock); }
 	if (typeof v !== 'string') return null;
 	if (v.startsWith('x:')) return { x: v.slice(2) };
 	if (!v.startsWith('o:')) return null;
 	return { t: v.slice(2) };
+}
+/* 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定一个名单两处都能设：分流选节点那页 + 特色功能「节点挂了自动换」）。
+ * nodes：[{ n, d, reg?, p? }]；cur：正在用的（不能勾）。订阅里没有了的名字照样留着，放最上面一组，自己去掉。存到路由器 node_skip，返回新的名单 */
+async function splSkipEdit(nodes, cur, have) {
+	const sk = new Set(have || (SPL.d && SPL.d.skip) || []), names = new Set(nodes.map((n) => n.n));
+	const gone = [...sk].filter((n) => !names.has(n));
+	const by = {};
+	for (const n of nodes) if (!n.p) (by[n.reg || ''] = by[n.reg || ''] || []).push(n);
+	const regs = Object.keys(by).sort((a, b) => (a === '?' || a === '') - (b === '?' || b === '') || by[b].length - by[a].length);
+	const rn = (r) => (r ? SPL_REG[r] || (r === '?' ? '其他' : r) : '节点');
+	const ms = (x) => (x.d > 0 ? `<span class="spcms ${splMsC(x.d)}">${x.d} ms</span>` : '');
+	const row = (x, isGone) => { const now = x.n === cur; return `<button class="spcn spck" type="button" data-sn="${esc(x.n)}" data-q="${esc((x.n + ' ' + rn(x.reg)).toLowerCase())}"${now ? ' disabled' : ''}><span class="spbox${sk.has(x.n) ? ' on' : ''}" aria-hidden="true"></span><span class="ell">${esc(x.n)}</span>${now ? '<span class="spcms x">正在用</span>' : isGone ? '<span class="spcms x">订阅里没有了</span>' : ms(x)}</button>`; };
+	const list = (gone.length ? `<div class="spcg"><div class="mgt">订阅里没有了</div><div class="spcrows">${gone.map((n) => row({ n }, true)).join('')}</div></div>` : '')
+		+ regs.map((r) => `<div class="spcg"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${by[r].map((x) => row(x)).join('')}</div></div>`).join('');
+	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">挂了不换到这些节点</h3><button class="btn sm primary" type="button" data-ok>完成</button></div>
+		<p class="muted splim">跟特色功能「节点挂了自动换」用同一份</p>
+		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区"></div>
+		<div class="spclist">${list || '<div class="empty">没有节点</div>'}<div class="empty spcnone" hidden>没有搜到</div></div>`, (m, close) => {
+		m.querySelectorAll('[data-sn]').forEach((b) => { b.onclick = () => { const n = b.dataset.sn, on = !sk.has(n); if (on) sk.add(n); else sk.delete(n); b.querySelector('.spbox').classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; b.setAttribute('aria-pressed', sk.has(b.dataset.sn)); });
+		const q = m.querySelector('.spcq');
+		q.oninput = () => { const s = q.value.trim().toLowerCase(); let any = 0; m.querySelectorAll('.spcg').forEach((g) => { let k = 0; g.querySelectorAll('.spcn').forEach((b) => { const ok = !s || b.dataset.q.includes(s); b.hidden = !ok; k += ok; }); g.hidden = !k; any += k; }); m.querySelector('.spcnone').hidden = !!any; };
+		m.querySelector('[data-ok]').onclick = () => close('ok');
+	});
+	if (v !== 'ok') return null;
+	try {
+		const r = await P('node_skip', { skip: [...sk] }, 15000);
+		if (SPL.d) SPL.d.skip = r.skip;
+		if (typeof ASW !== 'undefined' && ASW.st) ASW.st.skip = r.skip;
+		toast(r.skip.length ? `挂了不换到 ${r.skip.length} 个节点` : '已清空：挂了哪个都能换');
+		return r.skip;
+	} catch (e) { toast(e.message, true); return null; }
 }
 async function splSave(body, ok) {
 	try { SPL.d = await P('split_set', body, 30000); splRender(); if (ok) toast(ok); return true; }

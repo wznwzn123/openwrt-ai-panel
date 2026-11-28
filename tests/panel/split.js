@@ -38,6 +38,7 @@ function handle(m, p) {
 		return { ...d, restart: true };
 	}
 	if (m === 'split_restart') { d.pending = false; return { ok: true }; }
+	if (m === 'node_skip') { if (Array.isArray(p.skip)) d.skip = p.skip; return { skip: d.skip || [] }; }
 	if (m === 'split_own_move') {
 		const mv = (d.own || []).filter((x) => p.keys.includes(x.k));
 		d.own = d.own.filter((x) => !p.keys.includes(x.k));
@@ -128,6 +129,19 @@ const lay = (page) => page.evaluate(() => {
 		const sel = await page.$eval('.modal .spcn.on', (b) => b.textContent.trim()).catch(() => '');
 		ok('再打开：选着的节点蓝框打勾，上面两个都不选中' + T, sel === '🇯🇵 日本 0180 ms✓' && !(await page.$('.modal .spctb.on')), sel);
 		await page.screenshot({ path: path.join(SHOT, `split-pick-sel-${w}${dark ? '-dark' : ''}.png`) });
+		// 「挂了不换到这些节点」（用户 11/29 选 C1）：选着节点时上面一张卡片，点开勾选页，存完回到选去向页
+		ok('选着节点：上面有「挂了不换到这些节点」卡片' + T, /挂了不换到这些节点/.test(await page.textContent('.modal .spcfb')));
+		await page.click('.modal .spcfb'); await W(500);
+		ok('点卡片：打开勾选页，正在用的那个不能勾' + T, /挂了不换到这些节点/.test(await page.textContent('.modal h3')) && await page.isDisabled('.modal [data-sn="🇯🇵 日本 01"]') && /正在用/.test(await page.textContent('.modal [data-sn="🇯🇵 日本 01"]')));
+		await page.click('.modal [data-sn="🇭🇰 香港 02"]'); await W(150);
+		ok('勾上香港 02：圆圈变红打勾' + T, await page.$('.modal [data-sn="🇭🇰 香港 02"] .spbox.on') !== null);
+		l = await lay(page); ok('勾选页不出界' + T, !l.length, l.join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-skip-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal [data-ok]'); await W(800);
+		ok('点完成：存到路由器，回到选去向页，卡片写不换到哪个、列表标「不换到」' + T, S.calls.some((c) => c.m === 'node_skip' && JSON.stringify(c.p.skip) === '["🇭🇰 香港 02"]') && /不换到 1 个：🇭🇰 香港 02/.test(await page.textContent('.modal .spcfb')) && /不换到/.test(await page.textContent('.modal .spcn[data-v="o:🇭🇰 香港 02"]')));
+		await page.screenshot({ path: path.join(SHOT, `split-skip-back-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal .spcfb'); await W(400); await page.click('.modal [data-sn="🇭🇰 香港 02"]'); await W(100); await page.click('.modal [data-ok]'); await W(800);
+		ok('再去掉：名单清空' + T, JSON.stringify(S.d.skip) === '[]');
 		await page.click('.modal [data-v="close"]'); await W(400);
 		await page.click('[data-sk="app"][data-sid="netflix"]'); await W(400);
 		ok('以前选了策略组的：最上面写「现在走 X」，改了选不回它' + T, /现在走「🎬 流媒体/.test(await page.textContent('.modal .spcnow')) && /选不回它/.test(await page.textContent('.modal .spcnow')) && !(await page.$('.modal .spctb.on')));
