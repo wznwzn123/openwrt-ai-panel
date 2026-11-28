@@ -199,8 +199,8 @@ export function installHelp(Hub) {
 export async function helpPublic(req, H, body, p) {
 	const en = new URL(req.url).searchParams.get('lang') === 'en';
 	if (p === '/api/status' && req.method === 'GET') {
-		const v = await H.statusView();
-		if (en && v && Array.isArray(v.comps)) v.comps = v.comps.map((c) => (COMPS_EN[c.k] ? { ...c, ...COMPS_EN[c.k] } : c));
+		let v = await H.statusView();
+		if (en && v && Array.isArray(v.comps)) v = { ...v, comps: v.comps.map((c) => (COMPS_EN[c.k] ? { ...c, ...COMPS_EN[c.k] } : c)) };
 		return J(v, 200, { 'cache-control': 'public, max-age=60' });
 	}
 	if (p === '/api/help' && req.method === 'GET') {

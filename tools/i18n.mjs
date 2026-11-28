@@ -87,6 +87,15 @@ export function segments(html) {
 	return segs;
 }
 
+// 中文在加粗、链接、代码前后不用空格，英文要：紧挨着 </b> </a> </code> 这类结束标签的段前面补一个空格，紧挨着 <b> <a> <code> 开始标签的段后面补一个（表里已经写了空格、标点开头结尾的不补）
+const INL = 'b|a|code|strong|em';
+const CLOSE_BEFORE = new RegExp('</(?:' + INL + ')>$'), OPEN_AFTER = new RegExp('^<(?:' + INL + ')[\\s>]');
+export function gap(html, g, v) {
+	if (/^[A-Za-z0-9(“]/.test(v) && CLOSE_BEFORE.test(html.slice(Math.max(0, g.s - 10), g.s))) v = ' ' + v;
+	if (/[A-Za-z0-9:;,.)”’]$/.test(v) && OPEN_AFTER.test(html.slice(g.e, g.e + 10))) v += ' ';
+	return v;
+}
+
 // 按表把一页换成英文。miss 收集表里没有的段
 export function translate(html, dict, miss, page) {
 	const segs = segments(html);
@@ -94,7 +103,7 @@ export function translate(html, dict, miss, page) {
 	for (const g of segs) {
 		const v = dict[g.k];
 		if (v == null) { miss.push((page ? page + '：' : '') + g.k); continue; }
-		out += html.slice(last, g.s) + v;
+		out += html.slice(last, g.s) + gap(html, g, v);
 		last = g.e;
 	}
 	return out + html.slice(last);

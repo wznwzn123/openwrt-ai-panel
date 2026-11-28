@@ -1936,11 +1936,11 @@ export async function hubFetch(req, env) {
 	// #102 英文页（用户 11/28 21:47）：/en 补斜杠；没翻的页面（账号页这类）跳回中文的
 	if (p === '/en' || p === '/en/index.html') return new Response(null, { status: 301, headers: { location: '/en/' + u.search } });
 	if (p.startsWith('/en/') && !PGN[p] && (req.method === 'GET' || req.method === 'HEAD')) return new Response(null, { status: 302, headers: { location: p.slice(3) + u.search } });
-	// 第一次打开首页：没选过语言（Cookie lang）、浏览器语言不是中文、不是爬虫 → 英文首页；选过的照选的
+	// 第一次打开首页：没选过语言（Cookie lang）、浏览器语言不是中文（* 这种不算语言）、不是爬虫 → 英文首页；选过的照选的
 	if (p === '/' && req.method === 'GET') {
 		const lc = (/(?:^|;\s*)lang=(zh|en)\b/.exec(req.headers.get('cookie') || '') || [])[1];
 		const al = (req.headers.get('accept-language') || '').trim().toLowerCase();
-		if (lc === 'en' || (!lc && al && !/^zh\b/.test(al) && !isBot(req.headers.get('user-agent') || ''))) return new Response(null, { status: 302, headers: { location: '/en/' + u.search, vary: 'accept-language, cookie', 'cache-control': 'no-store' } });
+		if (lc === 'en' || (!lc && /^[a-z]{2,3}\b/.test(al) && !/^zh\b/.test(al) && !isBot(req.headers.get('user-agent') || ''))) return new Response(null, { status: 302, headers: { location: '/en/' + u.search, vary: 'accept-language, cookie', 'cache-control': 'no-store' } });
 	}
 	// 安全加固：旧版管理页默认下线（新版在 /admin/），只在设了 OLD_ADMIN=1 时打开（测试用）；下线后打开它跳到新版
 	if (p === '/admin/old' && env.OLD_ADMIN !== '1') return new Response(null, { status: 301, headers: { location: '/admin/' } });
