@@ -45,7 +45,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const lay = (page) => page.evaluate(() => {
 	const bad = [];
 	if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('横向滚动');
-	document.querySelectorAll('#splBody .card, #splBody .notice, #splBody .btn, .modal .mact, .modal .splim').forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && (r.right > innerWidth - 2 || r.left < 2)) bad.push('出界：' + el.textContent.trim().slice(0, 14)); });
+	document.querySelectorAll('#splBody .card, #splBody .notice, #splBody .btn, .modal .mact, .modal .spctb, .modal .spcn, .modal .splim').forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && (r.right > innerWidth - 2 || r.left < 2)) bad.push('出界：' + el.textContent.trim().slice(0, 14)); });
 	return bad;
 });
 const nav = (page) => page.evaluate(() => [...document.querySelectorAll('#sidenav button[data-p]')].map((b) => b.dataset.p));
@@ -80,10 +80,10 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		ok('PassWall 2：不显示「没在运行 选不了节点」（那条只给 OpenClash / Nikki）' + T, !/没在运行/.test(await page.textContent('#splBody')));
 		await page.locator('#splTab button', { hasText: '软件' }).click(); await W(400);
 		await page.locator('#splBody .splrow', { hasText: 'Netflix' }).first().click(); await W(600);
-		const opts = await page.locator('.modal .mact').allTextContents();
-		ok('PassWall 2 选去向：直连、代理（默认节点）、负载均衡、节点（没测过的不写毫秒）' + T, opts.some((x) => /代理/.test(x) && /香港 01/.test(x)) && opts.some((x) => /负载均衡/.test(x)) && opts.some((x) => /日本 02/.test(x)) && !opts.some((x) => /ms/.test(x)) && !(await page.locator('.modal .splim').count()), opts.join('|'));
+		const opts = await page.locator('.modal .spctb, .modal .spcn').allTextContents();
+		ok('PassWall 2 选去向：跟随全局、直连、节点；代理和负载均衡组不列（用户 11/29 定）；没测过的不写毫秒' + T, !opts.some((x) => /代理|负载均衡/.test(x)) && opts.some((x) => /日本 02/.test(x)) && !opts.some((x) => /ms|连不上/.test(x)) && !(await page.locator('.modal .splim').count()), opts.join('|'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-pw2-pick-${tag}.png`) });
-		await page.locator('.modal .mact', { hasText: '日本 02' }).click(); await W(800);
+		await page.locator('.modal .spcn', { hasText: '日本 02' }).click(); await W(800);
 		ok('选了节点：保存、提示重启 PassWall 2' + T, calls('split_set').some((c) => c.p.app && c.p.app.t === '日本 02 一个名字很长很长的节点') && /重启 PassWall 2 后生效/.test(await page.textContent('#splBody')));
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-pw2-${tag}.png`) });
@@ -96,8 +96,8 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		({ ctx, page } = await open(browser, w, h, dark, 'shadowsocksr', { node: false, dev: true, geo: false, two: true, lim: 'SSR Plus+ 只能选直连或代理' }));
 		await page.locator('#splTab button', { hasText: '软件' }).click(); await W(400);
 		await page.locator('#splBody .splrow', { hasText: 'Netflix' }).first().click(); await W(600);
-		const o2 = await page.locator('.modal .mact').allTextContents();
-		ok('SSR Plus+ 选去向：最上面写只能直连或代理，没有策略组和节点' + T, /SSR Plus\+ 只能选直连或代理/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2.some((x) => /代理/.test(x) && /新加坡/.test(x)), o2.join('|'));
+		const o2 = await page.locator('.modal .spctb, .modal .spcn').allTextContents();
+		ok('SSR Plus+ 选去向：最上面写只能直连或代理、代理走哪个；三个按钮，没有节点' + T, /SSR Plus\+ 只能选直连或代理/.test(await page.textContent('.modal .splim')) && /代理走「新加坡/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2[2] === '代理', o2.join('|'));
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-ssr-pick-${tag}.png`) });
 		await page.locator('.modal [data-v="close"]').click(); await W(300);

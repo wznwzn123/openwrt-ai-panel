@@ -163,20 +163,53 @@ function splPvHtml(d) {
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
 	return `<section class="card splpvc" style="margin-top:12px">${pv.map(row).join('')}${log}</section>`;
 }
-// 选去向：跟随全局 / 直连 / 代理 / 策略组 / 节点（按地区分组，带延迟）。extra：底下多几个按钮（改网址、删除）
+// 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
+// 策略组和「代理」不再列（PassWall 的负载均衡 / 自动选择组一样，用户 11/29 03:5x 定）：已经选了的照常生效，最上面写「现在走 X」。extra：底下多几个按钮（改网址、删除）
+const splMsC = (x) => (x < 100 ? 'g' : x < 250 ? 'y' : 'r');
 async function splChoose(title, cur, extra, lock) {
 	// 订阅合集（proxy-providers）里的节点规则里不能直接写：灰掉（路由器 sp_nodes 标 p:1）；lock：只能选跟随全局、直连（开着绕过中国大陆时的中国大陆）
-	const d = SPL.d, opt = (t, n, sub, off) => `<button class="mact" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}><span><b class="ell" style="display:block">${esc(n)}</b>${sub ? `<span class="muted" style="font-size:12.5px">${esc(sub)}</span>` : ''}</span>${t === cur ? '<span class="splck">✓</span>' : ''}</button>`;
-	const base = [opt('', '跟随全局'), opt('DIRECT', '直连'), ...(d.main ? [opt('PROXY', '代理', d.main, !!lock)] : [])].join('');
-	const grp = d.groups.filter((g) => g !== d.main).map((g) => opt(g, g, '', !!lock)).join('');
-	// 节点按地区分组：认不出地区的放最后
-	const by = {};
-	for (const n of d.nodes || []) (by[n.reg] = by[n.reg] || []).push(n);
+	const d = SPL.d, cap = d.cap || {}, c = cur || '', nodes = cap.two ? [] : d.nodes || [];
+	const two = !!(cap.two && d.main), tops = [['', '跟随全局'], ['DIRECT', '直连'], ...(two ? [['PROXY', '代理']] : [])];
+	const isNode = nodes.some((n) => n.n === c), known = tops.some(([t]) => t === c) || isNode;
+	const nowName = c === 'PROXY' && d.main ? `代理（${d.main}）` : splName(c);
+	const top = tops.map(([t, n]) => { const off = !!lock && t === 'PROXY'; return `<button class="spctb${t === c ? ' on' : ''}" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}>${esc(n)}${t === c ? '<span class="splck">✓</span>' : ''}</button>`; }).join('');
+	// 选着的节点：挂了先换哪个（路由器 pv 算好的，先同名再同地区，用户 11/28）；路由器还没算出来就不显示，免得写错
+	const pv = isNode ? (d.pv || []).find((x) => x.n === c) : null, nxt = pv && pv.to;
+	const fb = pv ? `<div class="spcfb"><b class="ell">${nxt ? `挂了先换「${esc(nxt)}」` : pv && pv.sibs ? '同地区的节点现在都没测通 挂了先不换' : '没有同地区的节点 挂了不换'}</b></div>` : '';
+	// 节点按地区分组：节点多的地区在前，认不出地区的放最后；组里按延迟排，连不上的放后面
+	const by = {}, live = splClash(d) && d.live;
+	for (const n of nodes) (by[n.reg] = by[n.reg] || []).push(n);
 	const regs = Object.keys(by).sort((a, b) => (a === '?') - (b === '?') || by[b].length - by[a].length);
-	const nodes = regs.map((r) => `<div class="mgrp"><div class="mgt">节点 · ${esc(SPL_REG[r] || (r === '?' ? '其他' : r))}</div><div class="mlist">${by[r].map((n) => opt(n.n, n.n, n.p ? '订阅合集里的 选不了' : n.d ? n.d + ' ms' : '', n.p || !!lock)).join('')}</div></div>`).join('');
+	const rn = (r) => SPL_REG[r] || (r === '?' ? '其他' : r);
+	const ms = (n) => n.p ? '<span class="spcms x">订阅合集里的 选不了</span>' : n.d > 0 ? `<span class="spcms ${splMsC(n.d)}">${n.d} ms</span>` : live && n.d === 0 ? '<span class="spcms x">连不上</span>' : '';
+	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">挂了换它</span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
+	const ord = (l) => l.slice().sort((a, b) => (!!a.p - !!b.p) || ((a.d > 0 ? a.d : 1e9) - (b.d > 0 ? b.d : 1e9)));
+	const list = regs.map((r) => `<div class="spcg" data-rg="${esc(r)}"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${ord(by[r]).map(row).join('')}</div></div>`).join('');
+	const chips = regs.length > 1 ? `<div class="chips spcchips"><button class="chip on" type="button" data-rf="">全部 ${nodes.length}</button>${regs.map((r) => `<button class="chip" type="button" data-rf="${esc(r)}">${esc(rn(r))} ${by[r].length}</button>`).join('')}</div>` : '';
+	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排 · ' : ''}${nodes.length} 个</span></div>
+		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区">${chips}</div>
+		<div class="spclist">${list}<div class="empty spcnone" hidden>没有搜到</div></div>` : '';
 	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${d.cap && d.cap.lim ? `<p class="muted splim">${esc(d.cap.lim).replace(/\n/g, '<br>')}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}<div class="cscroll splopts"><div class="mgrp"><div class="mlist">${base}</div></div>${grp ? `<div class="mgrp"><div class="mgt">策略组</div><div class="mlist">${grp}</div></div>` : ''}${nodes}</div>
-		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`);
+		${cap.lim ? `<p class="muted splim">${esc(cap.lim).replace(/\n/g, '<br>')}${two ? `<br>代理走「${esc(d.main)}」` : ''}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}
+		${c && !known ? `<div class="notice splim spcnow">现在走「${esc(nowName)}」<br>改成别的以后选不回它</div>` : ''}
+		<div class="spctop${two ? ' three' : ''}">${top}</div>${fb}${nsec}
+		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`, (m) => {
+		const q = m.querySelector('.spcq'); let rf = '';
+		const apply = () => {
+			const s = (q.value || '').trim().toLowerCase(); let any = 0;
+			m.querySelectorAll('.spcg').forEach((g) => {
+				let n = 0;
+				g.querySelectorAll('.spcn').forEach((b) => { const ok = (!rf || g.dataset.rg === rf) && (!s || b.dataset.q.includes(s)); b.hidden = !ok; n += ok; });
+				g.hidden = !n; any += n;
+			});
+			m.querySelector('.spcnone').hidden = !!any;
+		};
+		if (q) q.oninput = apply;
+		m.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { rf = b.dataset.rf; m.querySelectorAll('[data-rf]').forEach((x) => x.classList.toggle('on', x === b)); apply(); }; });
+		// 再打开时滚到选着的节点（在下面看不到的话，用户 11/29 03:44）
+		const on = m.querySelector('.spcn.on'), box = m.querySelector('.modalbox');
+		if (on && box) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), br = box.getBoundingClientRect(); if (r.bottom > br.bottom - 8) box.scrollTop += r.top - br.top - br.height / 2 + r.height / 2; });
+	});
 	if (typeof v !== 'string') return null;
 	if (v.startsWith('x:')) return { x: v.slice(2) };
 	if (!v.startsWith('o:')) return null;
