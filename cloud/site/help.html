@@ -52,6 +52,9 @@
   .hp-cats::-webkit-scrollbar { display: none; }
   .hp-cats button { flex: none; }
 }
+/* 英文页才显示的说明（#102） */
+.hp-en { display: none; }
+html[lang="en"] .hp-en { display: block; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -62,6 +65,7 @@
     <div class="wrap">
       <h1>常见问题</h1>
       <p class="pg-sub">搜一下，或者按分类找。大多数情况不用重装。</p>
+      <p class="pg-sub hp-en">面板和账号页现在只有中文：下面写到的菜单和按钮名，括号里是中文原文，方便对照着找。</p>
       <div class="hp-search" role="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="input" id="hpQ" type="search" placeholder="比如：换手机、续期、家人" autocomplete="off" enterkeyhint="search" aria-label="搜索常见问题">
@@ -107,6 +111,8 @@
   const SYN = [['打不开', '进不去', '连不上', '上不去', '登不上', '加载不出来', '白屏', '转圈'], ['手机', '设备', '新手机'], ['续期', '续费', '延长', '到期'], ['家人', '子账号', '家里人', '成员'],
     ['更新', '升级', '新版本'], ['安装', '装', '安装命令'], ['卸载', '删除', '移除'], ['密码', '忘记密码', '重置'], ['节点', '线路', '代理'], ['反馈', '联系', '客服', '开发者'], ['断网', '掉线', '断线', '没网'], ['推送', '通知', '提醒']];
   const norm = (s) => String(s || '').toLowerCase().replace(/wi-?fi/g, 'wifi').replace(/无线网/g, 'wifi').replace(/[，。、？！：；,.?!:;"'“”‘’（）()【】\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  // 英文页的同义词是英文，跟搜索词一样转小写再比
+  for (const g of SYN) g.forEach((y, i) => { g[i] = norm(y); });
   // 先按「精确」意思找（同义词只替换词里那一段，「换手机」→「换设备」）；一个都没找到时再放宽（「换手机」里有「手机」就算）
   const words = (q, loose) => norm(q).split(' ').filter(Boolean).map((w) => {
     const out = [w];
@@ -159,7 +165,7 @@
   $('hpOut').addEventListener('click', async (e) => {
     const c = e.target.closest('.hp-copy');
     if (c) {
-      const url = location.origin + '/help#' + c.dataset.link;
+      const url = location.origin + location.pathname + '#' + c.dataset.link;
       try { await navigator.clipboard.writeText(url); toast('链接复制好了'); } catch (x) { history.replaceState(null, '', '#' + c.dataset.link); toast('链接在地址栏里'); }
       return;
     }
