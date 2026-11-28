@@ -63,3 +63,7 @@
   });
 })();
 </script>
+<script>
+// 语言切换（#102）：点顶栏或页脚的「EN / 中文」记住选择一年（Cookie lang），以后打开首页不再按浏览器语言自动跳
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-lang]'); if (a) document.cookie = 'lang=' + a.getAttribute('data-lang') + '; path=/; max-age=31536000; samesite=lax'; });
+</script>

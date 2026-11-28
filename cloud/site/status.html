@@ -164,7 +164,7 @@
 
   async function load() {
     try {
-      const r = await fetch('/api/status', { cache: 'no-store' }); if (!r.ok) throw new Error();
+      const r = await fetch('/api/status' + (document.documentElement.lang === 'en' ? '?lang=en' : ''), { cache: 'no-store' }); if (!r.ok) throw new Error();
       S = await r.json(); S.inc = S.inc || []; S.days = S.days || []; S.comps = S.comps || [];
       if (!tip) render(); else nowLine();
     } catch (e) {
