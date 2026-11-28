@@ -165,6 +165,24 @@ try {
 		const ns = JSON.parse(rd(NS)); ns[N1].ok -= 700; fs.writeFileSync(NS, JSON.stringify(ns));
 		await cgi('split_check');
 		ok('[节点挂了] 连续正常 10 分钟：换回这个节点，推送', ytIn() === N1 && !Object.keys((await cgi('split_get')).result.nd || {}).length && rd(RUN) === '' && /恢复了/.test(rd(E + '/notified')), rd(E + '/notified'));
+		// 「挂了不换到这些节点」（用户 11/29：一个名单，特色功能和分流共用）：台湾02 在名单里，挂了换台湾01
+		r = await cgi('node_skip', { skip: [N3, ' ', N3, '订阅里没有了的节点'] });
+		ok('[不换到] 存名单：去掉空的和重复的，订阅里没有的照样留着', JSON.stringify(r.result?.skip) === JSON.stringify([N3, '订阅里没有了的节点']) && JSON.parse(rd(E + '/autosw.json')).skip.length === 2, JSON.stringify(r));
+		// 预告用的是 /proxies 里记的延迟：临时写上
+		const px0 = rd(PX), pxh = JSON.parse(px0), hist = (d) => ({ history: [{ delay: d }] });
+		Object.assign(pxh.proxies[N1], hist(80)); Object.assign(pxh.proxies[N2], hist(120)); Object.assign(pxh.proxies[N3], hist(90)); Object.assign(pxh.proxies[NX], hist(50));
+		fs.writeFileSync(PX, JSON.stringify(pxh));
+		r = await cgi('split_get');
+		fs.writeFileSync(PX, px0);
+		ok('[不换到] 分流读得到名单；预告挂了换台湾01（不是延迟更低的台湾02）', JSON.stringify(r.result.skip) === JSON.stringify([N3, '订阅里没有了的节点']) && r.result.pv[0].to === N2, JSON.stringify(r.result.pv));
+		setD({ [N1]: 0 }); await cgi('split_check'); await cgi('split_check'); await cgi('split_check');
+		ok('[不换到] 不通 3 分钟：换到台湾01，不换到名单里的台湾02', ytIn() === N2, JSON.stringify((await cgi('split_get')).result.nd));
+		setD({}); await cgi('split_check');
+		{ const ns2 = JSON.parse(rd(NS)); ns2[N1].ok -= 700; fs.writeFileSync(NS, JSON.stringify(ns2)); }
+		await cgi('split_check');
+		ok('[不换到] 原节点恢复 10 分钟：照样换回（名单不管换回）', ytIn() === N1);
+		ok('[不换到] 清空名单', JSON.stringify((await cgi('node_skip', { skip: [] })).result.skip) === '[]');
+		ok('[不换到] 太多不让存', /最多 200 个/.test(JSON.stringify(await cgi('node_skip', { skip: Array.from({ length: 201 }, (_, i) => 'n' + i) }))));
 		// 中间又不通：重新计时
 		setD({ [N1]: 0 }); await cgi('split_check'); await cgi('split_check'); await cgi('split_check');
 		setD({}); await cgi('split_check'); setD({ [N1]: 0 }); await cgi('split_check'); setD({}); await cgi('split_check');

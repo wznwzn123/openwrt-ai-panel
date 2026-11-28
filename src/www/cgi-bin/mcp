@@ -2329,7 +2329,7 @@ P.autosw = function(a) {
 	try { px = api('GET', '/proxies', null, 6)?.proxies; } catch (e) {}
 	if (type(px) == 'object') g = CL.main_group(px, c.group) ?? c.group;
 	for (let n, p in px ?? {}) if (p?.type == 'Selector' && n != 'GLOBAL') { push(groups, n); if (n == g) now = p.now; }
-	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
+	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, skip: type(c.skip) == 'array' ? c.skip : [], hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
 	// 模拟一次：当前节点要是挂了，会换到哪个
 	if (a?.dry) {
 		let o = trim(sh('/usr/sbin/cmcp-autosw test').out), j = null;
@@ -2338,6 +2338,22 @@ P.autosw = function(a) {
 		r.dry = j;
 	}
 	return r;
+};
+
+// 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定：一个名单，特色功能「节点挂了自动换」和分流选的单个节点共用，两处都能设）
+// 存在 autosw.json 的 skip（节点名字；订阅更新改了名的照样留着，界面上灰着显示，用户自己去掉）
+function node_skip_get() { let s = cmcp_readj(ETC + '/autosw.json', {})?.skip; return type(s) == 'array' ? s : []; }
+P.node_skip = function(a) {
+	let f = ETC + '/autosw.json', c = cmcp_readj(f, { enabled: true });
+	if (type(c) != 'object') c = { enabled: true };
+	if (type(a?.skip) == 'array') {
+		let out = [];
+		for (let n in a.skip) { n = substr(trim('' + n), 0, 120); if (length(n) && index(out, n) < 0) push(out, n); }
+		if (length(out) > 200) die('最多 200 个');
+		c.skip = out;
+		cmcp_writej(f, c);
+	}
+	return { skip: type(c.skip) == 'array' ? c.skip : [] };
 };
 
 /* ---------- 设备暂停上网 ---------- */
@@ -2882,7 +2898,7 @@ const FAM_GROUPS = {
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
 	speed: ['speedtest'],
 	parent: ['oaf_get', 'oaf_switch', 'oaf_rule', 'lan_scan', 'rl_set', 'pause_set', 'black_setup', 'black_set', 'dev_rename', 'dev_forget'],
-	proxy: ['split_get', 'split_set', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
+	proxy: ['split_get', 'split_set', 'node_skip', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
 		'tools:set_mode', 'tools:restart_openclash', 'tools:openclash_log', 'tools:get_logs'],
 	// 安全加固（第二轮）：「完全控制」——能在路由器上以 root 运行任何东西的都在这组：原版后台、恢复备份（会换掉内核和脚本）、下载覆写模块；
 	// 另外写 OpenClash 自定义脚本 / 覆写文件、改覆写模块的设置，也按这组算（见 fam_group）
@@ -7834,19 +7850,19 @@ P.split_get = function() {
 	let pv = [], used = {};
 	for (let x in sp_each(o)) if (index(o.nk ?? [], x[2]) >= 0) used[x[2]] = 1;
 	if (live && sp_clash(kind)) {
-		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n);
+		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n), sk = node_skip_get();
 		for (let x in nodes) dm[x.n] = x.d;
 		for (let n in keys(used)) {
 			let best = null;
 			let sb = sp_sibs(n, nm);
-			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
+			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && index(sk, x) < 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
 			push(pv, { n, d: dm[n] ?? 0, sibs: length(sb.s) + length(sb.r), to: best, td: best ? dm[best] : 0, same: !!best && index(sb.s, best) >= 0 });
 		}
 	}
 	let own = sp_own(kind);
 	return {
 		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
-		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes,
+		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes, skip: node_skip_get(),
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
 	};
@@ -8108,9 +8124,10 @@ function sp_delay(n) {
 }
 // 挑一个通的：同名的里有通的就挑延迟最低的，没有再看同地区的；excl 是刚试过不通的
 function sp_pick(sb, excl) {
+	let sk = node_skip_get(); // 「挂了不换到这些节点」（用户 11/29）
 	for (let tier in [sb?.s ?? [], sb?.r ?? []]) {
 		let best = null, bd = 0;
-		for (let x in tier) { if (x == excl) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
+		for (let x in tier) { if (x == excl || index(sk, x) >= 0) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
 		if (best) return best;
 	}
 	return null;

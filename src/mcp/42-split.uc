@@ -807,19 +807,19 @@ P.split_get = function() {
 	let pv = [], used = {};
 	for (let x in sp_each(o)) if (index(o.nk ?? [], x[2]) >= 0) used[x[2]] = 1;
 	if (live && sp_clash(kind)) {
-		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n);
+		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n), sk = node_skip_get();
 		for (let x in nodes) dm[x.n] = x.d;
 		for (let n in keys(used)) {
 			let best = null;
 			let sb = sp_sibs(n, nm);
-			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
+			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && index(sk, x) < 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
 			push(pv, { n, d: dm[n] ?? 0, sibs: length(sb.s) + length(sb.r), to: best, td: best ? dm[best] : 0, same: !!best && index(sb.s, best) >= 0 });
 		}
 	}
 	let own = sp_own(kind);
 	return {
 		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
-		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes,
+		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes, skip: node_skip_get(),
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
 	};
@@ -1081,9 +1081,10 @@ function sp_delay(n) {
 }
 // 挑一个通的：同名的里有通的就挑延迟最低的，没有再看同地区的；excl 是刚试过不通的
 function sp_pick(sb, excl) {
+	let sk = node_skip_get(); // 「挂了不换到这些节点」（用户 11/29）
 	for (let tier in [sb?.s ?? [], sb?.r ?? []]) {
 		let best = null, bd = 0;
-		for (let x in tier) { if (x == excl) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
+		for (let x in tier) { if (x == excl || index(sk, x) >= 0) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
 		if (best) return best;
 	}
 	return null;

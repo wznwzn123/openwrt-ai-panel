@@ -44,7 +44,7 @@ P.autosw = function(a) {
 	try { px = api('GET', '/proxies', null, 6)?.proxies; } catch (e) {}
 	if (type(px) == 'object') g = CL.main_group(px, c.group) ?? c.group;
 	for (let n, p in px ?? {}) if (p?.type == 'Selector' && n != 'GLOBAL') { push(groups, n); if (n == g) now = p.now; }
-	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
+	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, skip: type(c.skip) == 'array' ? c.skip : [], hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
 	// 模拟一次：当前节点要是挂了，会换到哪个
 	if (a?.dry) {
 		let o = trim(sh('/usr/sbin/cmcp-autosw test').out), j = null;
@@ -53,6 +53,22 @@ P.autosw = function(a) {
 		r.dry = j;
 	}
 	return r;
+};
+
+// 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定：一个名单，特色功能「节点挂了自动换」和分流选的单个节点共用，两处都能设）
+// 存在 autosw.json 的 skip（节点名字；订阅更新改了名的照样留着，界面上灰着显示，用户自己去掉）
+function node_skip_get() { let s = cmcp_readj(ETC + '/autosw.json', {})?.skip; return type(s) == 'array' ? s : []; }
+P.node_skip = function(a) {
+	let f = ETC + '/autosw.json', c = cmcp_readj(f, { enabled: true });
+	if (type(c) != 'object') c = { enabled: true };
+	if (type(a?.skip) == 'array') {
+		let out = [];
+		for (let n in a.skip) { n = substr(trim('' + n), 0, 120); if (length(n) && index(out, n) < 0) push(out, n); }
+		if (length(out) > 200) die('最多 200 个');
+		c.skip = out;
+		cmcp_writej(f, c);
+	}
+	return { skip: type(c.skip) == 'array' ? c.skip : [] };
 };
 
 /* ---------- 设备暂停上网 ---------- */

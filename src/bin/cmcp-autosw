@@ -133,7 +133,9 @@ if (!T) {
 }
 
 const res = L.api('GET', '/group/' + L.enc(GRP) + '/delay?timeout=3000&url=' + L.enc(TEST), null, 15).json ?? {};
-const cands = map(filter(all, (n) => n != cur && isNode(n)), (n) => ({ n, d: +res[n] || 0 }));
+// 「挂了不换到这些节点」（用户 11/29：特色功能和分流共用一个名单）
+const SKIP = type(cfg.skip) == 'array' ? cfg.skip : [];
+const cands = map(filter(all, (n) => n != cur && isNode(n) && index(SKIP, n) < 0), (n) => ({ n, d: +res[n] || 0 }));
 const pick = L.node_pick(cur, cands), meta = L.node_meta(cur);
 if (T) { let si = subinfo(true); out({ sub: si, subbad: subbad(si), cur, node: isNode(cur), curDelay: d1, region: meta.reg, kind: meta.kind, mult: meta.mult, pick, same: !!pick && pick.tier < 3, tested: length(cands), ok: length(filter(cands, (x) => x.d > 0)) }); done(); }
 if (!pick) {
