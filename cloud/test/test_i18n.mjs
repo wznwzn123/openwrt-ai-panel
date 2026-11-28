@@ -160,6 +160,28 @@ ok('英文页一条都没有被内容安全策略拦下、没有页面出错', !
 	ok('英文常见问题搜「renewal code」第一条是续期码那条', /renewal code/i.test(first), first);
 	await ctx.close();
 }
+// 5. 返回键（6.0 第 68 项）：展开栏开着时先收起；收起以后、选了语言以后，按一次返回就是上一页
+{
+	const c = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+	await c.addCookies([{ name: 'lang', value: 'zh', url: B }]);
+	const p = await c.newPage();
+	await p.goto(B + '/changelog'); await W(500); await p.goto(B + '/help'); await W(800);
+	await p.tap('.lang-btn'); await W(300);
+	const o1 = await p.isVisible('.lang-menu');
+	await p.goBack(); await W(500);
+	ok('展开栏开着按返回：先收起、还在本页', o1 && !(await p.isVisible('.lang-menu')) && new URL(p.url()).pathname === '/help', p.url());
+	await p.goBack(); await W(800);
+	ok('再按一次返回到上一页', new URL(p.url()).pathname === '/changelog', p.url());
+	await p.goForward(); await W(800);
+	await p.tap('.lang-btn'); await W(300); await p.tap('body', { position: { x: 20, y: 600 } }); await W(400);
+	ok('点外面收起后按一次返回就到上一页（不会多出一次按了没反应）', !(await p.isVisible('.lang-menu')) && (await p.goBack(), await W(800), new URL(p.url()).pathname === '/changelog'), p.url());
+	await p.goForward(); await W(800);
+	await p.tap('.lang-btn'); await W(300); await p.tap('.lang-menu a[data-lang=en]'); await p.waitForURL(/\/en\//, { timeout: 5000 }).catch(() => {}); await W(700);
+	ok('展开栏选 English 到英文页', /\/en\/help$/.test(p.url()), p.url());
+	await p.goBack(); await W(900);
+	ok('英文页按一次返回回到原来的中文页', new URL(p.url()).pathname === '/help', p.url());
+	await c.close();
+}
 await browser.close(); server.close();
 let fail = 0;
 for (const [n, c, note] of results) { if (!c) fail++; console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  → ' + String(note).slice(0, 300))); }
