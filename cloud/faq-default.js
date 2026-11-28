@@ -404,7 +404,7 @@ OpenClash、Nikki、PassWall、PassWall 2、SSR Plus+、HomeProxy 都支持。�
 - 软件：ChatGPT、Netflix、YouTube、Telegram、哔哩哔哩等常用软件，按网址认（路由器认不出 App 本身）。上面的搜索框能搜官网公开表里的几百个软件，中文名、拼音首字母（比如 blbl）、英文名、网址都能搜。也能自己加软件：起个名字，填它用的网址
 - 网站：自己加网址，包括它的子域名
 - 识别软件：选一台设备，在上面打开那个 App，路由器记下 3 分钟里它访问的网址（IPv4 和 IPv6 都算，每秒刷新，上面能搜），对照官网公开的「网址 → App」表认出是哪个软件；认不出的按主域名列出来，勾选后加成软件。系统后台的网址（联网检测、推送、对时）和不经过代理的 IP 单独一组。只有主账号能用，因为能看到这台设备访问了哪些网站；记录只在路由器内存里，不上传
-- 识别时路由器还会看这台设备查了哪些网址（DNS 记录）：OpenClash 开着「绕过中国大陆」时，直连的国内软件不经过 OpenClash，靠这个也能看到网址。用 PassWall、HomeProxy、SSR Plus+ 时只靠这个。点「开始」和结束时各重启一次 dnsmasq，家里 DNS 停不到 1 秒。只读这台设备的，记录在内存里，结束就删。Nikki 和用防火墙转发 DNS 的 OpenClash 不用这个（dnsmasq 看不到查询）
+- 识别时路由器还会看这台设备查了哪些网址（DNS 记录）：OpenClash 开着「绕过中国大陆」时，直连的国内软件不经过 OpenClash，靠这个也能看到网址。用 PassWall、HomeProxy、SSR Plus+ 时只靠这个。点「开始」和结束时各重启一次 dnsmasq，家里 DNS 停不到 1 秒；重启后 dnsmasq 没起来会马上放回原设置。固件把 dnsmasq 的日志关掉了的（比如 Kwrt 的 /etc/dnsmasq.conf 里写着 log-facility=/dev/null）不动 dnsmasq：OpenClash 照样看自己的连接，PassWall 这类识别不了，在「网站」里手动加。只读这台设备的，记录在内存里，结束就删。Nikki 和用防火墙转发 DNS 的 OpenClash 不用这个（dnsmasq 看不到查询）
 - 识别软件里「直连的 IP」：没查过 DNS 就直接连 IP 的，比如用 HTTPDNS 的 App（很多国内 App），路由器只看得到 IP
 - 国家和地区：6.0 起不再新加。以前设过的照常生效，在「国家地区」栏里能改回跟随全局，没设过的看不到这一栏
 - 家人：在「我的主页 → 家人 → 管理」打开「他的设备都不走代理」，他名下的设备（包括以后认领的）都直连
