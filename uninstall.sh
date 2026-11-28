@@ -37,6 +37,8 @@ command -v nft >/dev/null 2>&1 && nft delete table inet cmcp_pause 2>/dev/null
 rm -f /usr/libexec/rpcd/cmcp /usr/share/rpcd/acl.d/luci-app-cmcp.json /usr/share/luci/menu.d/luci-app-cmcp.json /usr/lib/lua/luci/controller/cmcp.lua
 rm -rf /www/luci-static/resources/view/cmcp /tmp/cmcp_lt /tmp/luci-indexcache* /tmp/luci-modulecache
 /etc/init.d/rpcd reload >/dev/null 2>&1
+# 正在「识别软件」：停掉，放回 dnsmasq 的设置（删掉临时的 /etc/dnsmasq.<实例名>.conf）和临时关掉的「绕过中国大陆」（6.0.2）
+pkill -f /usr/sbin/cmcp-splearn 2>/dev/null; [ -x /usr/sbin/cmcp-splearn ] && /usr/sbin/cmcp-splearn dnsoff >/dev/null 2>&1
 # 隧道直连的设置（dnsmasq、OpenClash 局域网名单里加的那一行）删掉
 [ -x /usr/sbin/cmcp-tunbypass ] && /usr/sbin/cmcp-tunbypass remove
 # 自动拉黑（6.0）：自己的防火墙表 / ipset 规则一起删掉
@@ -84,6 +86,7 @@ chk "定时任务已删除" '! grep -q "/usr/sbin/cmcp-" /etc/crontabs/root 2>/d
 chk "防火墙规则（限速）已删除" '! { iptables -S 2>/dev/null; ip6tables -S 2>/dev/null; } | grep -q CMCP_RL && ! nft list table inet cmcp_rl >/dev/null 2>&1 && [ ! -e /usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft ]'
 chk "防火墙规则（设备暂停）已删除" '! { iptables -t mangle -S 2>/dev/null; ip6tables -t mangle -S 2>/dev/null; } | grep -q CMCP_PAUSE'
 chk "隧道直连设置已删除（dnsmasq、各代理插件的直连名单）" '! find /tmp /var/etc -maxdepth 3 -name cmcp-tunnel.conf 2>/dev/null | grep -q . && ! grep -rqs "\[cmcp-tunnel\]" /etc/openclash/custom /etc/passwall /usr/share/passwall /usr/share/passwall2 /etc/ssrplus'
+chk "识别软件的临时设置已放回（dnsmasq、绕过中国大陆）" '! grep -qs "^# cmcp-splearn" /etc/dnsmasq.*.conf && [ ! -e /etc/claude-mcp/spl_bypass.json ]'
 chk "路由器登录账号（rpcd 里的 cmcp）已删除" '! uci -q show rpcd 2>/dev/null | grep -q "username=.cmcp."'
 chk "系统升级保留列表已清理" '! grep -q "cmcp\|claude-mcp" /etc/sysupgrade.conf 2>/dev/null'
 [ "$1" = --purge ] && chk "设置和记录（/etc/claude-mcp）已删除" '[ ! -e /etc/claude-mcp ]'

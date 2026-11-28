@@ -938,10 +938,11 @@ P.split_learn = function(a) {
 	dl = slice(sort(dl, (x, y) => y[1] - x[1]), 0, 100);
 	return { ip: o.ip, mac: o.mac ?? '', name: o.name ?? '', at: o.at, until: o.until, run: !!o.run && act != 'stop' && time() < (+o.until || 0) + 15, hosts: hl, dips: dl, nohost: +o.nohost || 0, err: o.err ?? null, mode: o.mode ?? 'clash' };
 };
-// 识别软件时为了记 DNS 查询改过的 dnsmasq 设置：识别程序意外停了没来得及放回（被杀掉、断电重启），看门狗每分钟在这里放回去，免得一直记
-const SP_DNSON = getenv('CMCP_SPL_DNSON') || ETC + '/spl_dns.json';
+// 识别软件时为了记 DNS 查询改过的 dnsmasq 设置、临时关掉的「绕过中国大陆」（spl_bypass.json）：识别程序意外停了没来得及放回（被杀掉、断电重启），
+// 看门狗每分钟在这里放回去，免得一直记、一直不绕过
+const SP_DNSON = getenv('CMCP_SPL_DNSON') || ETC + '/spl_dns.json', SP_BYP = getenv('CMCP_SPL_BYP') || ETC + '/spl_bypass.json';
 function sp_learn_gc() {
-	if (!stat(SP_DNSON)) return;
+	if (!stat(SP_DNSON) && !stat(SP_BYP)) return;
 	let o = cmcp_readj(SP_LEARN, null);
 	if (type(o) == 'object' && o.run && time() < (+o.until || 0) + 60) return;
 	sp_run(SBIN + '/cmcp-splearn dnsoff');

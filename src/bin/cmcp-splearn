@@ -83,7 +83,92 @@ function dns_off() {
 	dns_rs();
 	unlink(DLOG);
 }
-if (ARGV[0] == 'dnsoff') { dns_off(); exit(0); }
+/* 6. 识别时临时关掉「绕过中国大陆」（用户 11/28 23:2x 定）：开着时大陆 IP 不进 OpenClash / Nikki，微博这类自己查 DNS、直连大陆 IP 的 App 认不出网址。
+ *    OpenClash：往它自己的「不绕过」名单 china_ip_route_pass（IPv6 是 china_ip6_route_pass）临时加全部地址，不重启、不断网。
+ *      fw3 是 ipset：只删自己加的那几条。fw4 是 nft，会把相邻的地址合并：先存原来的，结束清空再照原样放回（这几分钟 dnsmasq 按网址加进去的 IP 会丢，下次查网址时它再加）。
+ *      DNS 用防火墙转发的（enable_redirect_dns=2）OpenClash 不看这个名单，不做
+ *    Nikki：清空它的大陆 IP 表 china_ip / china_ip6，结束用它自己的 /etc/nikki/nftables/geoip_cn.nft（geoip6_cn.nft）装回
+ *    这几分钟全家的大陆连接都进 OpenClash / Nikki，按规则走（一般还是直连）。要放回什么先记在 /etc/claude-mcp/spl_bypass.json 再改：结束、停止、出错、看门狗（dnsoff）都照它放回。
+ *    名单只在内存里，路由器重启、插件重启都会重建；放回前看到已经重建过（测试地址不在名单里了 / 大陆表已经装回）就不动
+ *    测试用：CMCP_SPL_KIND（openclash / nikki）、CMCP_SPL_BYP（记录文件）、CMCP_SPL_IPSET、CMCP_SPL_NFT（命令）、CMCP_SPL_NKDIR（Nikki 的 nftables 目录） */
+const BYP = getenv('CMCP_SPL_BYP') || L.D + '/spl_bypass.json', IPSET = getenv('CMCP_SPL_IPSET') || 'ipset', NFT = getenv('CMCP_SPL_NFT') || 'nft';
+const NKD = getenv('CMCP_SPL_NKDIR') || '/etc/nikki/nftables';
+const BALL = { china_ip_route_pass: ['0.0.0.0/1', '128.0.0.0/1'], china_ip6_route_pass: ['::/1', '8000::/1'] };
+// 测试地址（文档专用网段，不会出现在真的名单里）：在名单里 = 我们加的全部地址还在
+const BPROBE = { china_ip_route_pass: '203.0.113.77', china_ip6_route_pass: '2001:db8::77' };
+const NKF = { china_ip: 'geoip_cn.nft', china_ip6: 'geoip6_cn.nft' };
+function shok(c) { return index(L.sh(c + ' >/dev/null 2>&1 && echo Y'), 'Y') >= 0; }
+function ucg(k) { return trim(L.sh(U + ' -q get ' + L.shq(k))); }
+// nft 集合现在的元素（「elements = { a, b-c, d/24 }」可能分好几行）；没有这个集合返回 null
+function nft_elems(tbl, set) {
+	let o = L.sh(NFT + ' list set ' + tbl + ' ' + set + ' 2>/dev/null');
+	if (!length(trim(o))) return null;
+	let m = match(replace(o, /[\r\n\t]+/g, ' '), /elements = \{([^}]*)\}/); // 先合成一行：正则的 [^}] 不跨行
+	return m ? filter(map(split(m[1], ','), (x) => trim(x)), (x) => length(x) > 0) : [];
+}
+function byp_on() {
+	if (type(L.readj(BYP, null)) == 'object') byp_off(); // 上次没放回的先放回
+	let k = getenv('CMCP_SPL_KIND') ?? L.clash_ctl()?.id, st = null;
+	if (k == 'openclash') {
+		if (ucg('openclash.config.china_ip_route') != '1' || ucg('openclash.config.enable_redirect_dns') == '2') return;
+		let sets = ['china_ip_route_pass'];
+		if (ucg('openclash.config.china_ip6_route') == '1') push(sets, 'china_ip6_route_pass');
+		if (shok(IPSET + ' -n list china_ip_route_pass')) {
+			let add = [];
+			for (let s in sets) {
+				if (!shok(IPSET + ' -n list ' + s)) continue;
+				for (let x in BALL[s]) if (!shok(IPSET + ' test ' + s + ' ' + x)) push(add, [s, x]);
+			}
+			if (!length(add)) return;
+			st = { k, how: 'ipset', add, at: time() };
+			L.writej(BYP, st);
+			for (let a in add) L.sh(IPSET + ' -! add ' + a[0] + ' ' + a[1] + ' 2>/dev/null');
+		} else {
+			let keep = {};
+			for (let s in sets) { let e = nft_elems('inet fw4', s); if (e != null) keep[s] = e; }
+			if (!length(keys(keep))) return;
+			st = { k, how: 'nft', keep, at: time() };
+			L.writej(BYP, st);
+			for (let s in keys(keep)) L.sh(NFT + ' add element inet fw4 ' + s + ' ' + L.shq('{ ' + join(', ', BALL[s]) + ' }') + ' 2>/dev/null');
+		}
+	} else if (k == 'nikki') {
+		let sets = [];
+		for (let x in [['china_ip', 'bypass_china_mainland_ip'], ['china_ip6', 'bypass_china_mainland_ip6']]) {
+			if (ucg('nikki.proxy.' + x[1]) != '1' || !stat(NKD + '/' + NKF[x[0]])) continue; // 装回用的文件不在就不清空
+			let e = nft_elems('inet nikki', x[0]);
+			if (e != null && length(e)) push(sets, x[0]);
+		}
+		if (!length(sets)) return;
+		st = { k, how: 'nikki', sets, at: time() };
+		L.writej(BYP, st);
+		for (let s in sets) L.sh(NFT + ' flush set inet nikki ' + s + ' 2>/dev/null');
+	}
+	return st;
+}
+function byp_off() {
+	let o = L.readj(BYP, null);
+	if (type(o) != 'object') return;
+	if (o.how == 'ipset') {
+		for (let a in (type(o.add) == 'array' ? o.add : [])) if (type(a) == 'array' && BALL[a[0]] && index(BALL[a[0]], a[1]) >= 0) L.sh(IPSET + ' -! del ' + a[0] + ' ' + a[1] + ' 2>/dev/null');
+	} else if (o.how == 'nft') {
+		for (let s in keys(type(o.keep) == 'object' ? o.keep : {})) {
+			if (!BALL[s] || !shok(NFT + ' get element inet fw4 ' + s + ' ' + L.shq('{ ' + BPROBE[s] + ' }'))) continue; // OpenClash 重启过，名单已经重建
+			let el = filter(type(o.keep[s]) == 'array' ? o.keep[s] : [], (x) => type(x) == 'string' && match(x, /^[0-9a-fA-F.:\/-]+$/));
+			L.sh(NFT + ' flush set inet fw4 ' + s + ' 2>/dev/null');
+			if (length(el)) L.sh(NFT + ' add element inet fw4 ' + s + ' ' + L.shq('{ ' + join(', ', el) + ' }') + ' 2>/dev/null');
+		}
+	} else if (o.how == 'nikki') {
+		for (let s in (type(o.sets) == 'array' ? o.sets : [])) {
+			if (!NKF[s]) continue;
+			let e = nft_elems('inet nikki', s);
+			if (e == null || length(e)) continue; // Nikki 重启过，已经装回去了
+			L.sh(NFT + ' -f ' + L.shq(NKD + '/' + NKF[s]) + ' 2>/dev/null');
+		}
+	}
+	unlink(BYP);
+}
+// dnsoff：放回 dnsmasq 的设置和「绕过中国大陆」（看门狗、卸载时用）
+if (ARGV[0] == 'dnsoff') { dns_off(); byp_off(); exit(0); }
 const a0 = lc('' + (ARGV[0] ?? '')), secs = +(ARGV[1] ?? 180) || 180, rid = '' + (ARGV[2] ?? '');
 const legacy = !!match(a0, /^\d+\.\d+\.\d+\.\d+$/), mac = legacy ? null : a0, ip0 = legacy ? a0 : '' + (ARGV[3] ?? '');
 if (!legacy && !match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { print('用法：cmcp-splearn <设备 MAC> <秒数> <编号> [设备 IPv4]\n'); exit(1); }
@@ -290,9 +375,11 @@ function save(run) {
 	L.writej(F, o);
 	return true;
 }
+// 结束、停止都走这里：放回 dnsmasq、停掉读日志、放回「绕过中国大陆」
+function finish() { if (DNS || CDNS) dns_stop(); if (!DNS) log_stop(); byp_off(); }
 refresh_ips();
 if (DNS || CDNS) dns_start();
-if (!DNS) log_start();
+if (!DNS) { byp_on(); log_start(); }
 let tick = 0;
 while (time() < end) {
 	if (time() - ipsAt >= 5) refresh_ips();
@@ -300,7 +387,7 @@ while (time() < end) {
 	if (!DNS) { log_read(); if (!logok || tick % 2 == 0) conn_read(); }
 	oaf_read();
 	if (tick % 3 == 0) ct_read();
-	if (!save(true)) { if (DNS || CDNS) dns_stop(); if (!DNS) log_stop(); exit(0); }
+	if (!save(true)) { finish(); exit(0); }
 	tick++;
 	L.sh('sleep 1');
 }
@@ -309,5 +396,4 @@ if (!DNS) { log_read(); conn_read(); }
 oaf_read();
 ct_read();
 save(false);
-if (DNS || CDNS) dns_stop();
-if (!DNS) log_stop();
+finish();
