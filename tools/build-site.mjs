@@ -33,6 +33,9 @@ const enLinks = (html) => html.replace(/(\shref=")(\/(?:help|compat|privacy|term
 const langSw = (html, k, lang) => {
 	const zhP = EN[k] || '/', enP = EN[k] ? enPath(EN[k]) : '/en/';
 	const to = lang === 'en' ? { href: zhP, hl: 'zh-CN', to: 'zh', txt: '中文', txt2: '中文' } : { href: enP, hl: 'en', to: 'en', txt: 'EN', txt2: 'English' };
+	// 顶栏语言展开栏（用户 11/29 00:09）：两种语言都列，当前的打勾；语言名在这里填，不走对照表；没有英文的页面（账号页这些）「简体中文」指向本页
+	html = html.replaceAll('/*LANG_CUR*/', lang === 'en' ? 'English' : '中文').replaceAll('/*LANG_ZHNAME*/', '简体中文').replaceAll('/*LANG_ZHON*/', String(lang !== 'en')).replaceAll('/*LANG_ENON*/', String(lang === 'en'))
+		.replaceAll('/*LANG_ZH*/', EN[k] || '').replaceAll('/*LANG_EN*/', enP);
 	html = html.replaceAll('/*LANG_HREF*/', to.href).replaceAll('/*LANG_HL*/', to.hl).replaceAll('/*LANG_TO*/', to.to).replaceAll('/*LANG_TXT*/', to.txt).replaceAll('/*LANG_TXT2*/', to.txt2);
 	// 搜索引擎：两种语言的页面互相指着
 	if (EN[k]) html = html.replace('</head>', `<link rel="alternate" hreflang="zh-CN" href="${zhP}"><link rel="alternate" hreflang="en" href="${enP}"><link rel="alternate" hreflang="x-default" href="${zhP}">\n</head>`);

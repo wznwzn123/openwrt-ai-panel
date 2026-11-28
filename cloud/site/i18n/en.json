@@ -605,6 +605,7 @@
 "试用到期后申请续期或输续期码":"After the trial, request a renewal or enter a renewal code",
 "试用快到期了":"My trial is about to end",
 "详细教程":"Full guide",
+"语言":"Language",
 "请不要写密码、登录地址这些密钥":"Please don’t include passwords, sign-in addresses or other keys",
 "请不要把密码告诉别人，也不要和其他网站用同一个密码。":"Don’t share your password and don’t reuse a password from another site.",
 "请不要用路由器面板和托管服务做下面这些事：":"Please don’t use OpenWrt AI Panel or the hosted service to:",

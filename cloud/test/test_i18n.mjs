@@ -62,7 +62,7 @@ const ZH = { '/en/': '/', '/en/help': '/help', '/en/compat': '/compat', '/en/sta
 		ok('英文页 ' + p + '：200、lang=en、带 CSP、hreflang 指回中文页', r.status === 200 && /<html lang="en"/.test(html) && /script-src [^;]*'sha256-/.test(csp) && !/unsafe-inline/.test((/script-src ([^;]*)/.exec(csp) || [])[1] || '')
 			&& html.includes('hreflang="zh-CN" href="' + zp + '"') && html.includes('hreflang="en" href="' + p + '"'), r.status);
 		const zr = await go(zp, { 'accept-language': 'zh-CN' }), zh = await zr.text();
-		ok('中文页 ' + zp + '：切换按钮指向 ' + p + '、写 lang=en', zr.status === 200 && /<html lang="zh-CN"/.test(zh) && zh.includes('href="' + p + '"') && /data-lang="en"/.test(zh), zr.status);
+		ok('中文页 ' + zp + '：语言展开栏 简体中文 打勾、English 指向 ' + p, zr.status === 200 && /<html lang="zh-CN"/.test(zh) && zh.includes('aria-checked="true" href="' + zp + '"') && zh.includes('aria-checked="false" href="' + p + '" hreflang="en" lang="en" data-lang="en"') && zh.includes('<span class="lang-cur">中文</span>'), zr.status);
 	}
 }
 // 2. 接口
@@ -104,8 +104,10 @@ for (const [w, h, dark] of [[390, 844, true], [1280, 860, false]]) {
 			const attrs = els.flatMap((e) => ['aria-label', 'title', 'placeholder', 'alt'].map((a) => e.getAttribute(a)).filter(Boolean));
 			const cl = document.getElementById('clList'), clText = cl ? cl.innerText : '';
 			const links = [...document.querySelectorAll('a[href^="/"]')].filter((a) => !a.hasAttribute('data-lang')).map((a) => a.getAttribute('href'));
-			const sw = [...document.querySelectorAll('[data-lang]')].map((a) => a.getAttribute('href') + '|' + a.getAttribute('data-lang') + '|' + a.textContent.trim());
-			return { lines, attrs, clText, links, sw, title: document.title, desc: (document.querySelector('meta[name=description]') || {}).content || '' };
+			const sw = [...document.querySelectorAll('.foot-lang')].map((a) => a.getAttribute('href') + '|' + a.getAttribute('data-lang') + '|' + a.textContent.trim());
+			const dd = [...document.querySelectorAll('.lang-menu a')].map((a) => a.getAttribute('href') + '|' + a.getAttribute('data-lang') + '|' + a.getAttribute('aria-checked') + '|' + a.textContent.trim());
+			const cur = (document.querySelector('.lang-cur') || {}).textContent;
+			return { lines, attrs, clText, links, sw, dd, cur, title: document.title, desc: (document.querySelector('meta[name=description]') || {}).content || '' };
 		});
 		// 更新日志的发布内容本身是中文（用户 11/28 21:47 定），从看得见的字里去掉
 		const vis = r.lines.filter((l) => l !== '中文' && !(r.clText && r.clText.includes(l)));
@@ -115,7 +117,8 @@ for (const [w, h, dark] of [[390, 844, true], [1280, 860, false]]) {
 		ok('英文页 ' + pg + T + '：读屏、提示、输入框的字没有中文', !za.length && !zhOut(r.title) && !zhOut(r.desc), za.slice(0, 4).join(' / ') + ' ' + r.title);
 		const bl = r.links.filter((h) => !/^\/(en\/|app\b|r\b|r\/|api\/)/.test(h));
 		ok('英文页 ' + pg + T + '：站内链接都是 /en/（账号页 /app、查进度 /r 没有英文）', !bl.length, [...new Set(bl)].join(' '));
-		ok('英文页 ' + pg + T + '：切换按钮写「中文」、指回 ' + ZH[pg], r.sw.length >= 1 && r.sw.every((s) => s === ZH[pg] + '|zh|中文'), r.sw.join(' '));
+		ok('英文页 ' + pg + T + '：页脚「中文」指回 ' + ZH[pg], r.sw.length === 1 && r.sw[0] === ZH[pg] + '|zh|中文', r.sw.join(' '));
+		ok('英文页 ' + pg + T + '：顶栏语言展开栏写 English，里面 简体中文 → ' + ZH[pg] + '、English 打勾', r.cur === 'English' && r.dd.join(' ') === ZH[pg] + '|zh|false|简体中文 ' + pg + '|en|true|English', r.cur + ' ' + r.dd.join(' '));
 	}
 	await ctx.close();
 }
@@ -135,6 +138,21 @@ ok('英文页一条都没有被内容安全策略拦下、没有页面出错', !
 	ok('中文页点「EN」→ 到英文页、Cookie lang=en', new URL(p.url()).pathname === '/en/help' && c2 && c2.value === 'en', p.url());
 	r = await go('/', { 'accept-language': 'zh-CN', cookie: 'lang=' + c2.value });
 	ok('之后打开首页直接到英文', r.status === 302 && r.headers.get('location') === '/en/');
+	// 顶栏展开栏：手机上点地球打开、点外面关、Esc 关；选 English 记住
+	await ctx.addCookies([{ name: 'lang', value: 'zh', url: B }]);
+	await p.goto(B + '/'); await W(700);
+	ok('手机顶栏直接看得到地球按钮（不用先开菜单）', await p.isVisible('.lang-btn'));
+	await p.click('.lang-btn'); await W(200);
+	ok('点地球 → 展开（简体中文 打勾）', await p.isVisible('.lang-menu') && (await p.getAttribute('.lang-btn', 'aria-expanded')) === 'true' && (await p.getAttribute('.lang-menu a[data-lang=zh]', 'aria-checked')) === 'true');
+	await p.mouse.click(10, 600); await W(200);
+	ok('点外面 → 收起', !(await p.isVisible('.lang-menu')) && (await p.getAttribute('.lang-btn', 'aria-expanded')) === 'false');
+	await p.click('.lang-btn'); await W(150); await p.keyboard.press('Escape'); await W(150);
+	ok('按 Esc → 收起', !(await p.isVisible('.lang-menu')));
+	await p.click('.lang-btn'); await W(150); await p.click('.lang-menu a[data-lang=en]'); await p.waitForLoadState(); await W(400);
+	const c3 = (await ctx.cookies()).find((c) => c.name === 'lang');
+	ok('展开栏选 English → 到 /en/、Cookie lang=en', new URL(p.url()).pathname === '/en/' && c3 && c3.value === 'en', p.url());
+	await p.click('.lang-btn'); await W(150); await p.click('.lang-menu a[data-lang=zh]'); await p.waitForLoadState(); await W(400);
+	ok('英文首页展开栏选 简体中文 → 回 /、Cookie lang=zh', new URL(p.url()).pathname === '/' && (await ctx.cookies()).find((c) => c.name === 'lang').value === 'zh', p.url());
 	// 英文常见问题：搜英文能搜到、复制链接是 /en/help#…
 	await p.goto(B + '/en/help'); await W(800);
 	await p.fill('#hpQ', 'renewal code'); await W(400);
