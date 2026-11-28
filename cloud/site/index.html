@@ -43,6 +43,9 @@ code { font: 500 .9em ui-monospace, "SF Mono", Menlo, monospace; background: var
 .gw { max-width: 1024px; margin: 0 auto; padding: 0 22px; }
 .nw { white-space: nowrap; }
 /* 英文页（#102）：英文短语长，不能整段不换行（会超出屏幕） */
+html[lang="en"] .nav__link { white-space: nowrap; }
+/* 英文顶栏比中文宽：1024–1179 宽时 GitHub 只留图标（跟其他页一样） */
+@media (min-width: 1024px) and (max-width: 1179px) { html[lang="en"] .nav__gh { font-size: 0; gap: 0; } }
 html[lang="en"] .nw { white-space: normal; }
 .skip-link { position: absolute; left: 12px; top: 8px; z-index: 100; background: var(--card); padding: 8px 14px; border-radius: 10px; }
 .skip-link:not(:focus) { clip-path: inset(50%); opacity: 0; pointer-events: none; }

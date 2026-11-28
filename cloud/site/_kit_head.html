@@ -66,6 +66,7 @@ code { font-family: var(--font-mono); font-size: .88em; padding: 1px 6px; border
 .btn { border-radius: 980px; }
 /* 英文页（#102）：英文比中文长，手机顶栏的「Free 7-day trial」缩小一点；再窄（不到 420，英文按钮放不下）就收进菜单，免得把菜单按钮挤出屏幕 */
 @media (max-width: 1023px) { html[lang="en"] .nav:not(.is-open) .nav__actions .btn--primary { height: 36px; padding-inline: 14px; font-size: 14px; } }
+html[lang="en"] .nav__link { white-space: nowrap; }
 @media (max-width: 419px) { html[lang="en"] .nav:not(.is-open) .nav__actions .btn--primary { display: none; } }
 .btn--primary:hover { background: #0077ed; }
 .btn:disabled { opacity: .55; cursor: default; }

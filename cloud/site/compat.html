@@ -85,7 +85,7 @@
   const chip = (name, f) => {
     if (!f || !f.n) return '';
     const cls = f.ok === f.n ? 'cp-ok' : f.ok === 0 ? 'cp-no' : 'cp-part';
-    return '<span class="cp-f ' + cls + '">' + esc(name) + ' ' + (f.ok === f.n ? (f.n > 1 ? (EN ? 'all ' + f.n + ' work' : f.n + ' 台都能用') : '能用') : f.ok === 0 ? '用不了' : f.ok + '/' + f.n + ' 台') + '</span>';
+    return '<span class="cp-f ' + cls + '">' + esc(name) + ' ' + (f.ok === f.n ? (f.n > 1 ? (EN ? f.n + '/' + f.n : f.n + ' 台都能用') : '能用') : f.ok === 0 ? '用不了' : f.ok + '/' + f.n + ' 台') + '</span>';
   };
   // 功能名是官网接口给的中文：英文页按编号换（没有的照中文）
   const FEAT_EN = { tunnel: 'Remote access', update: 'One-tap update', pause: 'Pause internet', backup: 'Cloud backup', lfull: 'Full admin page' };
