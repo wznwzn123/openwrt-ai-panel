@@ -14,10 +14,13 @@ import { ago, dt } from '@/utils/fmt'
 
 /* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停。
    推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁
-   #110（11/29）：每个补丁按型号列装好 / 装失败 / 退回（只算开着兼容上报的） */
+   #110（11/29）：每个补丁按型号列装好 / 装失败 / 退回（只算开着兼容上报的）
+   #115（11/30）：最下面「官网存的安装包」：官网从 GitHub 拿过就存一份（R2），同一个版本号在 GitHub 上删了重发时点「清掉」 */
 const list = ref<any[]>([])
 const pins = ref<any[]>([])
 const info = ref({ beta: 0, active: 0 })
+const dlc = ref<any[]>([])
+const dlcOff = ref(false)
 const loading = ref(true)
 const open = ref<Record<string, boolean>>({})
 const more = ref<Record<string, boolean>>({})
@@ -77,7 +80,15 @@ async function unpin(p: any) {
   if (!(await confirm({ title: '取消固定：' + who(p.key), message: '照常接着装新补丁。', confirmText: '取消固定' }))) return
   try { await post('hotpin', { key: p.key, base: p.base, n: null }); pushToast('已取消固定'); load() } catch (e) { toastError(e, '没成功') }
 }
-onMounted(load)
+// 官网存的安装包：标签换成人能看懂的名字
+const dlName = (t: string) => t.startsWith('hot-') ? '补丁 v' + t.replace(/^hot-(.+)-(\d+)$/, '$1 V$2') : t.startsWith('cfd/') ? 'cloudflared ' + t.slice(4) : t + ' 安装包和 App'
+const mb = (b: number) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
+async function loadDl() { try { const r = await get('dlcache'); dlc.value = r.list || []; dlcOff.value = !!r.off } catch (e) { toastError(e, '官网存的安装包读不出来') } }
+async function clearDl(x: any) {
+  if (!(await confirm({ title: '清掉官网存的 ' + dlName(x.tag), message: '删掉 ' + x.n + ' 个文件。下次有人下载时重新从 GitHub 拿。', confirmText: '清掉', danger: true }))) return
+  try { const r = await post('dlcache/clear', { tag: x.tag }); pushToast('已清掉 ' + r.n + ' 个文件'); loadDl() } catch (e) { toastError(e, '没清掉') }
+}
+onMounted(() => { load(); loadDl() })
 </script>
 
 <template>
@@ -124,6 +135,15 @@ onMounted(load)
         </div>
       </Panel>
       <EmptyState v-if="!loading && !list.length" title="还没发过补丁" icon="layers" />
+      <Panel v-if="!dlcOff" title="官网存的安装包" :meta="dlc.length + ' 个版本'" class="reveal">
+        <div class="hub-list">
+          <div v-for="x in dlc" :key="x.tag" class="hub-row dl-row">
+            <div class="hub-row-main"><div class="hub-row-title">{{ dlName(x.tag) }}</div><div class="hub-row-meta">{{ x.n }} 个文件 · {{ mb(x.size) }} · {{ ago(x.at) }}存的</div></div>
+            <div class="hub-row-acts"><Button size="sm" @click="clearDl(x)">清掉</Button></div>
+          </div>
+          <EmptyState v-if="!dlc.length" title="官网还没存安装包" icon="layers" />
+        </div>
+      </Panel>
     </div>
   </div>
 </template>

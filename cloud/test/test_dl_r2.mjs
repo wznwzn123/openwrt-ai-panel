@@ -11,7 +11,7 @@ const mkR2 = () => {
 		m,
 		async get(k) { const v = m.get(k); return v ? { body: new Blob([v]).stream(), size: v.byteLength } : null; },
 		async put(k, v) { const b = v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(await new Response(v).arrayBuffer()); m.set(k, b); },
-		async list({ prefix, cursor, limit }) { const ks = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), i = cursor ? +cursor : 0, sl = ks.slice(i, i + (limit || 1000)); return { objects: sl.map((key) => ({ key })), truncated: i + sl.length < ks.length, cursor: String(i + sl.length) }; },
+		async list({ prefix, cursor, limit }) { const ks = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), i = cursor ? +cursor : 0, sl = ks.slice(i, i + (limit || 1000)); return { objects: sl.map((key) => ({ key, size: m.get(key).byteLength, uploaded: new Date('2026-11-30T00:00:00Z') })), truncated: i + sl.length < ks.length, cursor: String(i + sl.length) }; },
 		async delete(ks) { for (const k of [].concat(ks)) m.delete(k); },
 	};
 };
@@ -32,7 +32,7 @@ globalThis.fetch = async (input, init = {}) => {
 	return new Response('{}');
 };
 const mkEnv = (F) => {
-	const env = { BASE_DOMAIN: 'panel.example', VAPID_PUB: '', VAPID_PRIV: '', GITHUB_REPO: 'wznwzn123/openwrt-ai-panel', ...(F ? { F } : {}) };
+	const env = { BASE_DOMAIN: 'panel.example', VAPID_PUB: '', VAPID_PRIV: '', ADMIN_KEY: 'admin-key-1234567890', GITHUB_REPO: 'wznwzn123/openwrt-ai-panel', ...(F ? { F } : {}) };
 	const ns = (Cls) => { const objs = new Map(); return { idFromName: (n) => n, get(id) { if (!objs.has(id)) objs.set(id, new Cls({ storage: memStorage() }, env)); return objs.get(id); } }; };
 	env.W = ns(mod.Watch); env.H = ns(mod.Hub);
 	return env;
@@ -106,6 +106,31 @@ F5.m.set('r/junk', new Uint8Array([1]));
 await mod.default.scheduled({}, env5);
 ok('6 小时内不再清第二次', F5.m.has('r/junk'));
 
+// 后台「官网存的安装包」（用户 11/30「后台按钮要做」）：列出来、清掉某个标签；只有管理员
+{
+	const F6 = mkR2(), env6 = mkEnv(F6);
+	for (const k of ['r/v6.0.2/SHA256SUMS', 'r/v6.0.2/openwrt-claude-panel-hosted.tar.gz', 'r/hot-6.0.2-4/hot.tar.gz', 'r/hot-6.0.2-10/hot.tar.gz', 'r/cfd/2025.1.0/cloudflared-linux-arm64', 'r/junk', 'u/x/photo.jpg']) F6.m.set(k, new Uint8Array(2048));
+	const adm = async (p, b) => { const r = await mod.default.fetch(new Request('https://panel.example/api/admin/' + p, { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer admin-key-1234567890', 'content-type': 'application/json', origin: 'https://panel.example' }, body: b ? JSON.stringify(b) : undefined }), env6); return { st: r.status, j: await r.json() }; };
+	let r = await adm('dlcache');
+	const tags = (r.j.list || []).map((x) => x.tag);
+	ok('后台列出官网存的：正式版、补丁（新的在前）、cloudflared；认不出来的和用户文件不列', JSON.stringify(tags) === JSON.stringify(['v6.0.2', 'hot-6.0.2-10', 'hot-6.0.2-4', 'cfd/2025.1.0']), JSON.stringify(tags));
+	const v = (r.j.list || [])[0];
+	ok('每个标签：几个文件、多大、什么时候存的', v && v.n === 2 && v.size === 4096 && v.at > 0, JSON.stringify(v));
+	r = await adm('dlcache/clear', { tag: 'v6.0.2' });
+	ok('清掉 v6.0.2：只删这个标签下的', r.st === 200 && r.j.n === 2 && !F6.m.has('r/v6.0.2/SHA256SUMS') && F6.m.has('r/hot-6.0.2-4/hot.tar.gz') && F6.m.has('u/x/photo.jpg'), JSON.stringify(r));
+	r = await adm('dlcache/clear', { tag: '../u' });
+	ok('标签不对：不删', r.st === 400 && F6.m.has('u/x/photo.jpg'));
+	r = await adm('dlcache/clear', { tag: 'hot-6.0.2-1' });
+	ok('清 hot-6.0.2-1 不会连带 hot-6.0.2-10', r.st === 200 && r.j.n === 0 && F6.m.has('r/hot-6.0.2-10/hot.tar.gz'));
+	const nr = await mod.default.fetch(new Request('https://panel.example/api/admin/dlcache'), env6);
+	ok('没登录后台：不给看', nr.status === 401 || nr.status === 403, String(nr.status));
+	const r7 = await (async () => { const e7 = mkEnv(null); const x = await mod.default.fetch(new Request('https://panel.example/api/admin/dlcache', { headers: { authorization: 'Bearer admin-key-1234567890' } }), e7); return x.json(); })();
+	ok('没开文件存储：告诉后台（不显示这一块）', r7.off === true, JSON.stringify(r7));
+	// 清掉以后：再下载就重新从 GitHub 拿、重新存
+	ghDown = false; tag = 'v6.0.2';
+	await mod.default.fetch(new Request('https://panel.example/dl/SHA256SUMS'), env6);
+	ok('清掉以后再下载：重新从 GitHub 拿、重新存', F6.m.has('r/v6.0.2/SHA256SUMS'));
+}
 let pass = 0;
 for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + String(note).slice(0, 300))); if (c) pass++; }
 console.log((pass === results.length ? '通过 ' : '失败 ') + pass + '/' + results.length);

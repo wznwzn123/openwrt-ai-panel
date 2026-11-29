@@ -1806,6 +1806,16 @@ export async function hubFetch(req, env) {
 		{ const cx = await compatAdminApi(req, a, H, body); if (cx) return cx; }
 		// 公告「面板版本」的下拉：GitHub 上全部版本（正式版、尝鲜版、修复补丁），新的在前（用户 11/28）
 		if (a[0] === 'versions' && req.method === 'GET') return J({ ok: true, list: await versionList(env, H) });
+		// 官网存的安装包（#115 后台按钮，用户 11/30）：列表、清掉某个标签
+		if (a[0] === 'dlcache' && !a[1] && req.method === 'GET') { const l = await r2List(env); return J(l ? { ok: true, list: l } : { ok: true, off: true, list: [] }); }
+		if (a[0] === 'dlcache' && a[1] === 'clear' && req.method === 'POST') {
+			const b = await body(), tag = String(b.tag || '');
+			if (!DLC_TAG.test(tag)) return J({ error: '标签不对' }, 400);
+			if (!env.F) return J({ error: '托管服务没开文件存储' }, 400);
+			const n = await r2Clear(env, tag);
+			await H.alog('dlcache_clear', tag, '清掉官网存的 ' + tag + '（' + n + ' 个文件）');
+			return J({ ok: true, n });
+		}
 		// 热补丁分批推送和退回（用户 11/28）：列表、推下一批 / 暂停 / 继续 / 全部退回 / 重新推送、按台固定
 		if (a[0] === 'hot' && !a[1] && req.method === 'GET') return J({ ok: true, ...(await H.hotAdmin(await hotGroups(env))) });
 		if (a[0] === 'hot' && /^\d+\.\d+\.\d+-\d{1,4}$/.test(a[1] || '') && a[2] && req.method === 'POST') {
@@ -2337,6 +2347,35 @@ async function ghPass(url, headers, opt) {
 // 现在的正式版标签（v6.0.2）；问不到就是空的（照旧用 latest，不存）
 async function latestTag(env) { try { const v = await routerVerInfo(env); return v && v.version ? 'v' + v.version : ''; } catch (e) { return ''; } }
 const vcmp = (a, b) => { const x = String(a).split('.').map((n) => +n || 0), y = String(b).split('.').map((n) => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+// 后台「官网存的安装包」（用户 11/30 00:42「后台按钮要做」）：按标签列出存了几个文件、多大、什么时候存的；
+// 同一个版本号在 GitHub 上删了重发时，点「清掉」把这个标签下的都删了，下次有人下载时官网重新从 GitHub 拿
+export const DLC_TAG = /^(v\d+\.\d+\.\d+|hot-\d+\.\d+\.\d+-\d{1,4}|cfd\/\d+\.\d+\.\d+)$/;
+export async function r2List(env) {
+	if (!env.F) return null;
+	const m = new Map();
+	let cur;
+	do {
+		const l = await env.F.list({ prefix: 'r/', limit: 1000, ...(cur ? { cursor: cur } : {}) });
+		for (const o of l.objects) {
+			const k = o.key.slice(2), i = k.lastIndexOf('/'), tag = i > 0 ? k.slice(0, i) : '';
+			if (!DLC_TAG.test(tag)) continue;
+			const x = m.get(tag) || { tag, n: 0, size: 0, at: 0 };
+			x.n++; x.size += o.size || 0; x.at = Math.max(x.at, o.uploaded ? new Date(o.uploaded).getTime() : 0);
+			m.set(tag, x);
+		}
+		cur = l.truncated ? l.cursor : null;
+	} while (cur);
+	const rank = (t) => (t.startsWith('v') ? 0 : t.startsWith('hot-') ? 1 : 2), ver = (t) => (/(\d+\.\d+\.\d+)/.exec(t) || [])[1] || '0.0.0';
+	return [...m.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || vcmp(ver(b.tag), ver(a.tag)) || (+(/-(\d+)$/.exec(b.tag) || [])[1] || 0) - (+(/-(\d+)$/.exec(a.tag) || [])[1] || 0));
+}
+export async function r2Clear(env, tag) {
+	if (!env.F || !DLC_TAG.test(tag)) return 0;
+	const ks = [];
+	let cur;
+	do { const l = await env.F.list({ prefix: 'r/' + tag + '/', limit: 1000, ...(cur ? { cursor: cur } : {}) }); for (const o of l.objects) ks.push(o.key); cur = l.truncated ? l.cursor : null; } while (cur);
+	for (let i = 0; i < ks.length; i += 1000) await env.F.delete(ks.slice(i, i + 1000));
+	return ks.length;
+}
 // 清理：正式版和尝鲜版留最新 3 个版本，补丁留最新 3 个基础版本的，cloudflared 留最新 2 个版本。返回删了几个
 export async function r2Gc(env) {
 	if (!env.F) return 0;
