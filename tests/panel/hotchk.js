@@ -117,6 +117,27 @@ const geo = (page) => page.evaluate(() => {
 			ok('点外面关掉：跟「以后再说」一样' + T, (await p2.locator('.modal[data-hc]').count()) === 0);
 			await c2.close();
 		}
+		// 没装代理插件：要点里代理插件的页面（覆写设置、Nikki 订阅）都不列；只剩这些页面时整个不弹
+		if (w === 430) {
+			const CK0 = CK.slice();
+			Object.assign(S, { beta: true, at: Math.floor(Date.now() / 1000) - 3 * 86400, done: false, later: false, calls: [] });
+			const c4 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+			const p4 = await c4.newPage(); p4.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+			await p4.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: '', list: [] })); });
+			await p4.goto('http://localhost:8233/panel/'); await W(5000);
+			const t4 = (await p4.textContent('.modal[data-hc]').catch(() => '')) || '';
+			ok('没装代理插件：只列「实时监控」那条，覆写设置、Nikki 的不列' + T, t4.includes(CK[1].t) && !t4.includes(CK[0].t) && !t4.includes(CK[2].t), t4.slice(0, 160));
+			await c4.close();
+			CK.splice(0, CK.length, CK0[0], CK0[2]);
+			Object.assign(S, { done: false, later: false, calls: [] });
+			const c5 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+			const p5 = await c5.newPage();
+			await p5.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: '', list: [] })); });
+			await p5.goto('http://localhost:8233/panel/'); await W(5000);
+			ok('没装代理插件、要点全是代理插件的页面：不弹' + T, (await p5.locator('.modal[data-hc]').count()) === 0);
+			await c5.close();
+			CK.splice(0, CK.length, ...CK0);
+		}
 		// 没通过尝鲜（或补丁没带要点）：不问，「帮助改进、尝鲜」里也没有
 		if (w === 390) {
 			Object.assign(S, { beta: false, calls: [] });

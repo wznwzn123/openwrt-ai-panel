@@ -484,7 +484,8 @@ P.ckey_rotate = function(a) {
 };
 /* ---------- 一键更新：查最新版本、开始更新、看进度（真正的更新由 cmcp-update 在后台做） ---------- */
 function ver_info() {
-	let v = readfile(ETC + '/version') ?? '', o = {};
+	// 设置目录里的（正式环境就是 /etc/claude-mcp；测试能换目录），没有再看固定位置（老测试写在那里）
+	let v = readfile(ETC + '/version') ?? readfile('/etc/claude-mcp/version') ?? '', o = {};
 	for (let l in split(v, '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
 	return { cur: o.VER ?? '', code: o.CODE ?? '', hot: +(o.HOT ?? 0) || 0 };
 }
