@@ -549,6 +549,11 @@ pre.out{margin:0;padding:12px;border-radius:14px;background:var(--card2);white-s
 pre.out.tall{max-height:none;min-height:40vh}
 .log .w{color:var(--warnt)}.log .e{color:var(--dangert)}.log .i{color:var(--brand)}
 .empty{text-align:center;color:var(--muted);padding:26px 16px;font-size:14px}
+/* 表单里的文件框读失败（31-form.js）：写原因 + 重试，不显示空框 */
+.ferr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(255,59,48,.1);background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--dangert);font-size:14px;line-height:1.45}
+.ferr span{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.ferr .btn{flex:none}
+textarea.input[readonly][aria-busy]{opacity:.6}
 .chev{width:16px;height:16px;color:var(--muted);transition:transform .25s var(--spring);flex:none}
 .grp.open .chev{transform:rotate(90deg)}.grp .nodes{display:none;margin-top:4px}.grp.open .nodes{display:block}
 .grp .sechead{cursor:pointer}
@@ -1098,7 +1103,7 @@ html,body{overscroll-behavior-y:contain}
 #mvBody>.sectitle:first-child{margin-top:4px}#mvBody .mvcode{font-size:17px;font-weight:600;letter-spacing:.02em;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:var(--fill);margin:4px 0 6px;user-select:all;-webkit-user-select:all}#mvBody .mvitems{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}#mvBody .btngrid{margin:12px 0 4px}#mvBody .mvin{display:flex;gap:8px;align-items:center;padding:4px 0}#mvBody .mvin .input{flex:1;min-width:0}#mvBody .mvin .btn{flex:none}#mvBody .kv>span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}#mvBody .mvnet i{display:block;font-style:normal;font-size:12px;color:var(--muted)}#mvBody .kv.aswon{cursor:pointer}
 #fwBody>.card:first-child,#fwBody>.notice+.card{margin-top:12px}#fwBody .fwfile{display:flex;align-items:baseline;gap:10px;min-width:0}#fwBody .fwfile b{flex:1;min-width:0}#fwBody .fwfile .muted{flex:none;font-size:13px}#fwBody .fwbar{height:6px;border-radius:3px;background:var(--fill);margin-top:10px;overflow:hidden}#fwBody .fwbar i{display:block;height:100%;background:var(--blue,#0a84ff);transition:width .2s}#fwBody label.btn.disabled{opacity:.45;pointer-events:none}
 /* 第 69 项：分流 */
-#splBody .splrow{width:100%;text-align:left;gap:10px;align-items:center}#splBody .splrow .pill{flex:none;display:block;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#splBody .splrow .pill.on{color:var(--blue,#0a84ff)}#splBody .splpend{display:flex;align-items:center;gap:10px;justify-content:space-between}#splBody .splpend span{flex:1;min-width:0}/* 用户 11/27：分流四个分类等分一行；软件、网站页顶上的按钮；学习模式的勾选 */#splBody .spltabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0 0;padding:3px;border-radius:13px;background:var(--fill)}#splBody .spltabs button{min-width:0;height:34px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}#splBody .spltabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}#splBody .spltabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}#splBody .spltop{margin:12px 0 0}.spltag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;vertical-align:1px;color:var(--muted);background:var(--fill)}#splBody .spltop.one{grid-template-columns:1fr}.splchk{cursor:pointer;gap:12px}.splchk input{flex:none;width:20px;height:20px;accent-color:var(--brand)}.splchk>span{flex:1;min-width:0}.modal textarea.input{width:100%;resize:vertical;font:inherit;line-height:1.5}.splopts .mact{width:100%}.splopts .mact>span:first-child{flex:1;min-width:0}.splck{flex:none;color:var(--blue,#0a84ff);font-weight:700}/* 用户 11/28：覆写里你自己写的规则、跟分流撞了的提示、订阅合集里的节点灰掉 */.spltag.own{color:var(--warnt);background:var(--wsoft)}.splov{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--warnt)}.file b.splnm{display:flex;align-items:center;gap:4px;min-width:0;overflow:visible}.splnm>span:first-child{flex:0 1 auto;min-width:0}.splnm .spltag{flex:none;margin-left:0}.splown{display:grid;gap:8px;font-size:14px}.splown>div{display:flex;gap:12px;align-items:baseline}.splown>div>span:first-child{flex:none;width:2.5em}.splown>div>span:last-child{flex:1;min-width:0}/* 识别软件：搜索框、收起的分组（系统后台、直连的 IP）、只看不能点的行（用户 11/28） */.modal .splq{margin:0 0 10px}#splBody .splq{margin-top:12px}.splgt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}.splgt::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 2px 0;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .2s}.splgt>span:first-child{flex:1}.splfold.shut .splgt::after{transform:rotate(-45deg)}.splfold.shut .mlist{display:none}.splro{cursor:default}.splro:active{background:none}.splraw{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--fill);font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+#splBody .splrow{width:100%;text-align:left;gap:10px;align-items:center}#splBody .splrow .pill{flex:none;display:block;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#splBody .splrow .pill.on{color:var(--blue,#0a84ff)}#splBody .splpend{display:flex;align-items:center;gap:10px;justify-content:space-between}#splBody .splpend span{flex:1;min-width:0}/* 用户 11/27：分流四个分类等分一行；软件、网站页顶上的按钮；学习模式的勾选 */#splBody .spltabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0 0;padding:3px;border-radius:13px;background:var(--fill)}#splBody .spltabs button{min-width:0;height:34px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}#splBody .spltabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}#splBody .spltabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}#splBody .spltop{margin:12px 0 0}.spltag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;vertical-align:1px;color:var(--muted);background:var(--fill)}#splBody .spltop.one{grid-template-columns:1fr}.splchk{cursor:pointer;gap:12px}.splchk input{flex:none;width:20px;height:20px;accent-color:var(--brand)}.splchk>span{flex:1;min-width:0}.modal textarea.input{width:100%;resize:vertical;font:inherit;line-height:1.5}.splopts .mact{width:100%}.splopts .mact>span:first-child{flex:1;min-width:0}.splck{flex:none;color:var(--blue,#0a84ff);font-weight:700}/* 用户 11/28：覆写里你自己写的规则、跟分流撞了的提示、订阅合集里的节点灰掉 */.spltag.own{color:var(--warnt);background:var(--wsoft)}.splov{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--warnt)}.file b.splnm{display:flex;align-items:center;gap:4px;min-width:0;overflow:visible}.splnm>span:first-child{flex:0 1 auto;min-width:0}.splnm .spltag{flex:none;margin-left:0}.splown{display:grid;gap:8px;font-size:14px}.splown>div{display:flex;gap:12px;align-items:baseline}.splown>div>span:first-child{flex:none;width:2.5em}.splown>div>span:last-child{flex:1;min-width:0}/* 识别软件：搜索框、收起的分组（系统后台、直连的 IP）、只看不能点的行（用户 11/28） */.modal .splq{margin:0 0 10px}#splBody .splq{margin-top:12px}.splgt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}.splgt::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 2px 0;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .2s}.splgt>span:first-child{flex:1}.splfold.shut .splgt::after{transform:rotate(-45deg)}.splfold.shut .mlist{display:none}.splro{cursor:default}.splro:active{background:none}.splipn{margin:2px 2px 8px;font-size:12.5px;line-height:1.45;text-wrap:pretty}[data-ls]{text-wrap:pretty}.splraw{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--fill);font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 .subflow .mact{cursor:default;gap:10px}.subflow .mact>span:first-child{flex:1;min-width:0}.subflow .pill.w{flex:none;color:var(--orange,#ff9500)}
 /* 第 36 项：远程页面 */
 #xpBody .xprow{gap:8px;align-items:center}#xpBody .xprow .muted,#xpBody .xprow b{white-space:nowrap}#xpBody>.sectitle:first-child{margin-top:4px}#xpBody .xprow .btn{flex:none}#xpBody .xpcur{display:flex;align-items:center;gap:10px}#xpBody .xpcur span{flex:1;min-width:0}
@@ -1107,6 +1112,14 @@ html,body{overscroll-behavior-y:contain}
 /* 提示条右边带一个按钮（固件升级「用家里地址打开」，用户 11/28） */.notice.nbtn{display:flex;align-items:center;gap:10px;justify-content:space-between}.notice.nbtn span{flex:1;min-width:0;text-wrap:pretty}.notice.nbtn .btn{flex:none}
 /* 分流：选的单个节点挂了换哪个、最近切换（用户 11/28） */.splpvc{padding:12px 14px}.splpv{display:flex;gap:10px;align-items:baseline;justify-content:space-between}.splpv b{flex:1;min-width:0}.splpv span{flex:none;font-size:13px}.splpvn{font-size:13px;margin:2px 0 10px;text-wrap:pretty}.splpvc .splpvn:last-of-type{margin-bottom:0}.splsw{display:flex;gap:12px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}.splsw span:first-child{flex:none}.splsw span:last-child{flex:1;min-width:0;text-align:right}
 /* 分流：只有直连 / 代理的插件，选去向时最上面写原因（用户 11/28，总表 #97） */.splim{margin:0 2px 10px;font-size:12.5px;line-height:1.5}
+/* 分流选去向（用户 11/29 方案 A）：上面跟随全局 / 直连两个大按钮，下面节点按地区分组、按延迟排，带搜索和地区小按钮 */.spctop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 8px}.spctop.three{grid-template-columns:repeat(3,minmax(0,1fr))}.spctb{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:14px;background:var(--fill);color:var(--text);font:inherit;font-size:15px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0;padding:0 6px}.spctb.on{background:var(--soft);color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}.spctb:disabled{opacity:.45;cursor:default}.spctb .splck,.spcn .splck{color:var(--brand);font-weight:700;flex:none}
+.spcfb{background:var(--fill);border-radius:14px;padding:10px 14px;margin:0 0 4px}.spcfb b{display:block;font-size:14.5px;font-weight:600}
+.spcst{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 6px}.spcst b{font-size:13px;color:var(--muted);font-weight:600}.spcst span{font-size:12.5px;white-space:nowrap}
+.spcsticky{position:sticky;top:-22px;z-index:2;background:var(--card);padding:6px 0 2px;margin:0 -2px;padding-left:2px;padding-right:2px}:root.glass .spcsticky{background:var(--card)}.spcq{height:38px;padding:8px 12px}.spcchips{margin-top:8px;padding-bottom:6px}.spcchips .chip{border:0;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.spcchips .chip:not(.on){color:var(--text)}
+.spcg .mgt{margin:10px 4px 6px}.spcrows{background:var(--fill);border-radius:14px;overflow:hidden}.spcn{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 14px;border:0;background:none;text-align:left;font:inherit;font-size:15px;font-weight:500;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}.spcn+.spcn::before{content:"";position:absolute;top:0;left:14px;right:0;border-top:.5px solid var(--line)}.spcn>.ell{flex:1;min-width:0}.spcn:active{background:var(--fill)}.spcn.on{box-shadow:inset 0 0 0 1.5px var(--brand);border-radius:14px}.spcn.on+.spcn::before,.spcn.on::before{border-top-color:transparent}.spcn.dim>.ell,.spcn:disabled>.ell{opacity:.5}.spcn:disabled{cursor:default}.spcn:disabled:active{background:none}.spcn[hidden],.spcg[hidden]{display:none}
+.spcms{flex:none;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.spcms.g{color:var(--okt)}.spcms.y{color:var(--warnt)}.spcms.r{color:var(--dangert)}.spcms.x{color:var(--muted);font-weight:500;font-size:12.5px}.spctag{flex:none;font-size:11.5px;font-weight:700;color:var(--brand);background:var(--soft);border-radius:6px;padding:1px 6px;white-space:nowrap}.spcnow{line-height:1.5}
+.spctb{white-space:nowrap}.spctop.three .spctb{font-size:14px;gap:3px;padding:0 4px}
+/* 「挂了不换到这些节点」（用户 11/29 选 C1）：选去向页的卡片、勾选页的圆圈、列表里的「不换到」 */button.spcfb{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;font:inherit;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}button.spcfb:active{background:var(--fill2)}.spcfbt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.spcfbt>span{font-size:13px;display:block}.spcgo{flex:none;color:var(--muted);font-size:20px;line-height:1}.spctag.no{color:var(--dangert);background:var(--dsoft)}.spbox{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none;display:grid;place-items:center}.spbox.on{background:var(--danger);box-shadow:none}.spbox.on::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}.spck:disabled .spbox{opacity:.35}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -2065,7 +2078,7 @@ const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mh
 	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`);
 // opts.compact：从居中小卡片里再问一次时也用居中小卡片，盖在上面（不从底下弹出来跟卡片叠在一起：用户 11/27）
 const confirmBox = (title, text, ok = '确定', danger = false, opts) => ldAsk(modal(
-	`<h3>${esc(title)}</h3><div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line">${esc(text)}</div>
+	`<h3>${esc(title)}</h3><div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line;text-wrap:pretty">${esc(text)}</div>
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, opts));
 const textBox = (title, text) => modal(
 	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
@@ -2718,6 +2731,8 @@ class Form {
 		this.dirty = {};
 		this.files = {};
 		this.fileOrig = {};
+		this.fileErr = {};   // 读失败的文件和原因：框不能改、不能保存（不然会把真的文件盖掉）
+		this.fileBusy = {};  // 正在读的文件
 		this.cfg = cfg;
 		this.id = 'f' + (++fid);
 	}
@@ -2803,8 +2818,12 @@ class Form {
 		}
 		case 'tvalue': {
 			const isFile = !!o.file;
+			// 规则这类文件（11/29 用户报「覆写设置 → 规则设置」两个框是空的）：读失败以前是当成空文件显示，在空框里写了再保存会把真的文件盖掉。
+			// 现在：读到以前框不能改；读失败写原因 +「重试」，不能改也不能保存
+			if (isFile && this.fileErr[o.file] != null) return wrap('', lab + `<div class="ctl"><div class="ferr"><span>没读到：${esc(this.fileErr[o.file])}</span><button class="btn sm" type="button" data-fretry>重试</button></div></div>`);
+			const ready = !isFile || o.file in this.files;
 			const v = isFile ? (this.files[o.file] ?? '') : this.str(name);
-			return wrap('', lab + `<div class="ctl"><textarea class="input ${isFile ? '' : 'wrapit'}" data-f="${isFile ? 'file' : 'area'}" spellcheck="false" autocapitalize="off" placeholder="${isFile ? '读取中…' : esc(o.ph || '')}">${esc(v)}</textarea></div>`);
+			return wrap('', lab + `<div class="ctl"><textarea class="input ${isFile ? '' : 'wrapit'}" data-f="${isFile ? 'file' : 'area'}" spellcheck="false" autocapitalize="off" ${ready ? '' : 'readonly aria-busy="true"'} placeholder="${isFile ? (ready ? '（空）' : '读取中…') : esc(o.ph || '')}">${esc(v)}</textarea></div>`);
 		}
 		case 'dvalue':
 			return wrap('row', lab + `<span class="val">${esc(this.str(name) || '—')}</span>`);
@@ -2830,6 +2849,7 @@ class Form {
 			const rm = e.target.closest('[data-rm]');
 			if (rm) { const l = this.list(o.o); l.splice(+rm.dataset.rm, 1); this.set(o.o, l); this.rerow(row); return; }
 			if (e.target.closest('[data-add]')) { this.addItem(row, o); return; }
+			if (e.target.closest('[data-fretry]')) { delete this.fileErr[o.file]; this.rerow(row); this.loadFiles(); return; }
 			const btn = e.target.closest('[data-btn]');
 			if (btn && this.cfg.onButton) this.cfg.onButton(o, btn, this);
 		});
@@ -2843,7 +2863,7 @@ class Form {
 			if (f === 'flag') this.set(o.o, el.checked ? String(o.en ?? '1') : String(o.dis ?? '0'));
 			else if (f === 'sel' || f === 'txt' || f === 'area') this.set(o.o, el.value);
 			else if (f === 'multi') this.set(o.o, $$('[data-f="multi"]', row).filter((x) => x.checked).map((x) => x.value).join(' '));
-			else if (f === 'file') { this.files[o.file] = el.value; this.changed(); }
+			else if (f === 'file') { if (!(o.file in this.files) || el.readOnly) return; this.files[o.file] = el.value; this.changed(); }
 		};
 		root.addEventListener('input', onInput);
 		root.addEventListener('change', onInput);
@@ -2855,26 +2875,31 @@ class Form {
 		const l = this.list(o.o); if (!l.includes(v)) l.push(v);
 		this.set(o.o, l); this.rerow(row);
 	}
-	rerow(row) {
+	rerow(row, quiet) {
 		const i = +row.dataset.i;
 		const t = document.createElement('div'); t.innerHTML = this.row(this.opts[i], i);
 		const n = t.firstElementChild; row.replaceWith(n); this.changed();
-		const a = n.querySelector('[data-f="add"]'); if (a) a.focus();
+		const a = !quiet && n.querySelector('[data-f="add"]'); if (a) a.focus();
 	}
 	async loadFiles() {
-		const need = this.opts.filter((o) => o.file && !(o.file in this.files) && /^\/etc\/openclash\/custom\//.test(o.file));
+		const need = this.opts.filter((o) => o.file && !(o.file in this.files) && !(o.file in this.fileErr) && !this.fileBusy[o.file] && /^\/etc\/openclash\/custom\//.test(o.file));
 		for (const o of need) {
-			try {
-				const r = await P('file_read', { kind: 'custom', name: base(o.file) });
-				this.files[o.file] = this.fileOrig[o.file] = r.content ?? '';
-				if (!this.fileSum) this.fileSum = {};
-				this.fileSum[o.file] = r.sum;
-			} catch (e) { this.files[o.file] = this.fileOrig[o.file] = ''; }
-			if (this.root) {
-				$$('[data-i]', this.root).forEach((row) => {
-					if (this.opts[+row.dataset.i] === o) { const ta = row.querySelector('textarea'); if (ta && document.activeElement !== ta) { ta.value = this.files[o.file]; ta.placeholder = '（空）'; } }
-				});
+			const f = o.file;
+			this.fileBusy[f] = true;
+			let r = null, err = null;
+			// 读失败先自动再试一次（用户 11/29 02:28 定），还不行写原因 +「重试」
+			for (let k = 0; k < 2 && !r; k++) {
+				try { r = await P('file_read', { kind: 'custom', name: base(f) }); err = null; }
+				catch (e) { err = e; if (k === 0) await new Promise((z) => setTimeout(z, 1500)); }
 			}
+			delete this.fileBusy[f];
+			if (r && r.binary) { r = null; err = new Error('不是文本文件，去「文件」里看'); }
+			if (r) {
+				this.files[f] = this.fileOrig[f] = r.content ?? '';
+				if (!this.fileSum) this.fileSum = {};
+				this.fileSum[f] = r.sum;
+			} else this.fileErr[f] = (err && (err.message || err.short)) || '读不到，稍后再试';
+			if (this.root) $$('[data-i]', this.root).forEach((row) => { if (this.opts[+row.dataset.i] === o) this.rerow(row, true); });
 		}
 	}
 	async saveFiles(restartAfter) {
@@ -3680,6 +3705,7 @@ function renderAsw() {
 		${subRow}
 		${s.enabled && isGroup ? `<div class="notice w" style="margin-top:8px">「${esc(s.group)}」现在选的是「${esc(s.now)}」（策略组），自动切换只在选了具体节点时才起作用。</div>` : ''}
 		${hist.length ? `<div class="subhd" style="margin-top:10px">最近切换</div>${hist.map((h) => `<div class="kv aswh"><span>${fmt(h.t)}</span><span>${esc(h.from)} → <b>${esc(h.to)}</b>${h.back ? '<i>换回原来的</i>' : h.tier === 3 || h.same === false ? '<i>换了地区</i>' : h.tier === 1 ? '<i>倍率不同</i>' : h.tier === 2 ? '<i>类型不同</i>' : ''}</span></div>`).join('')}` : ''}
+		<div class="kv" style="align-items:center;margin-top:8px"><span>挂了不换到</span><button class="btn sm" type="button" data-aswskip>${(s.skip || []).length ? (s.skip || []).length + ' 个节点' : '设置'}</button></div>
 		${dry}
 		<div class="btngrid" style="margin:12px 0 0;grid-template-columns:1fr"><button class="btn" data-aswdry>模拟一次：要是当前节点挂了，会换到哪</button></div>`;
 }
@@ -3691,6 +3717,13 @@ $('auCard').addEventListener('change', (e) => {
 $('auCard').addEventListener('click', (e) => {
 	const b = e.target.closest('#aswCard [data-aswdry]');
 	if (b) busy(b, () => loadAsw({ dry: true }), '正在测所有节点');
+	// 「挂了不换到这些节点」（用户 11/29：跟分流共用一个名单）：节点从这个策略组里列
+	const k = e.target.closest('#aswCard [data-aswskip]');
+	if (k) busy(k, async () => {
+		const gs = (await P('groups')).groups || [], g = gs.find((x) => x.name === ASW.st.group), nd = g ? g.nodes.filter((x) => !x.group && !/^(DIRECT|REJECT|REJECT-DROP|PASS)$/.test(x.name)).map((x) => ({ n: x.name, d: +x.delay || 0 })) : [];
+		const r = await splSkipEdit(nd, ASW.st.now, ASW.st.skip || []);
+		if (r) renderAsw();
+	});
 });
 function renderProxy() {
 	$('pxCount').textContent = groups.length + ' 个';
@@ -5953,9 +5986,25 @@ function splAppList() {
 	hits.sort((x, y) => y[0] - x[0]);
 	return hits.length ? hits.slice(0, 60).map((x) => x[1]).join('') : `<div class="empty">${SPL.tbl ? '没有搜到' : '没有搜到 软件表还在下载'}</div>`;
 }
+// 开着「绕过中国大陆」时选了代理（用户 11/29 00:0x 定的清单）：中国大陆不让选（lock）；软件、网站、设备选的时候弹确认框（msg），列表那一行标出来（tag）
+function splByp(k, id, t) {
+	const d = SPL.d, b = d && d.byp, px = SPL_PX(d);
+	if (!b || !b.on || !t || t === 'DIRECT' || k === 'own') return null;
+	const head = `${px} 开着「绕过中国大陆」\n`;
+	if (k === 'geo') return id === 'CN' ? { tag: '不生效', lock: `开着「绕过中国大陆」 选代理不生效\n要走代理 先在 ${px} 里关掉它` } : null;
+	if (k === 'dev') return { tag: '大陆直连', msg: head + '这台设备访问大陆网站还是直连' };
+	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '部分直连', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表'} 重启后生效\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
+	if (b.fix === 'list') return { tag: '部分直连', msg: head + '自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连' };
+	return { tag: '大陆直连', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
+}
+// 选了代理时弹确认框：点「照样设置」才保存
+async function splBypOk(k, id, t, name) {
+	const w = splByp(k, id, t);
+	return !w || !w.msg || confirmBox(`「${name}」走${splName(t)}`, w.msg, '照样设置', false, { compact: true });
+}
 function splRows() {
 	const d = SPL.d, own = splOwn(), OWN = '覆写里的';
-	const row = (k, id, name, sub, t, tag, ov) => `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`;
+	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`; };
 	const ovOf = (k, id) => (d.ov || {})[k + ':' + id];
 	if (SPL.tab === 'app') {
 		const mine = Object.entries(d.capp || {}).map(([id, c]) => row('capp', id, c.name, (c.doms || []).join('、'), c.t, '自己加的', ovOf('capp', id))).join('');
@@ -6017,28 +6066,96 @@ function splPvHtml(d) {
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
 	return `<section class="card splpvc" style="margin-top:12px">${pv.map(row).join('')}${log}</section>`;
 }
-// 选去向：跟随全局 / 直连 / 代理 / 策略组 / 节点（按地区分组，带延迟）。extra：底下多几个按钮（改网址、删除）
-async function splChoose(title, cur, extra) {
-	// 订阅合集（proxy-providers）里的节点规则里不能直接写：灰掉（路由器 sp_nodes 标 p:1）
-	const d = SPL.d, opt = (t, n, sub, off) => `<button class="mact" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}><span><b class="ell" style="display:block">${esc(n)}</b>${sub ? `<span class="muted" style="font-size:12.5px">${esc(sub)}</span>` : ''}</span>${t === cur ? '<span class="splck">✓</span>' : ''}</button>`;
-	const base = [opt('', '跟随全局'), opt('DIRECT', '直连'), ...(d.main ? [opt('PROXY', '代理', d.main)] : [])].join('');
-	const grp = d.groups.filter((g) => g !== d.main).map((g) => opt(g, g)).join('');
-	// 节点按地区分组：认不出地区的放最后
-	const by = {};
-	for (const n of d.nodes || []) (by[n.reg] = by[n.reg] || []).push(n);
+// 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
+// 策略组和「代理」不再列（PassWall 的负载均衡 / 自动选择组一样，用户 11/29 03:5x 定）：已经选了的照常生效，最上面写「现在走 X」。extra：底下多几个按钮（改网址、删除）
+const splMsC = (x) => (x < 100 ? 'g' : x < 250 ? 'y' : 'r');
+async function splChoose(title, cur, extra, lock) {
+	// 订阅合集（proxy-providers）里的节点规则里不能直接写：灰掉（路由器 sp_nodes 标 p:1）；lock：只能选跟随全局、直连（开着绕过中国大陆时的中国大陆）
+	const d = SPL.d, cap = d.cap || {}, c = cur || '', nodes = cap.two ? [] : d.nodes || [];
+	const two = !!(cap.two && d.main), tops = [['', '跟随全局'], ['DIRECT', '直连'], ...(two ? [['PROXY', '代理']] : [])];
+	const isNode = nodes.some((n) => n.n === c), known = tops.some(([t]) => t === c) || isNode;
+	const nowName = c === 'PROXY' && d.main ? `代理（${d.main}）` : splName(c);
+	const top = tops.map(([t, n]) => { const off = !!lock && t === 'PROXY'; return `<button class="spctb${t === c ? ' on' : ''}" type="button"${off ? ' disabled' : ` data-v="o:${esc(t)}"`}>${esc(n)}${t === c ? '<span class="splck">✓</span>' : ''}</button>`; }).join('');
+	// 选着的节点：挂了先换哪个（路由器 pv 算好的，先同名再同地区，用户 11/28）；路由器还没算出来就不显示，免得写错
+	const pv = isNode ? (d.pv || []).find((x) => x.n === c) : null, nxt = pv && pv.to;
+	// 点这张卡片：「挂了不换到这些节点」勾选页（用户 11/29 选 C1；名单跟特色功能「节点挂了自动换」共用）
+	const sk = d.skip || [], skL = sk.length ? `不换到 ${sk.length} 个：${sk.join('、')}` : '挂了不换到这些节点';
+	const fb = isNode ? `<button class="spcfb" type="button" data-v="skip"><span class="spcfbt">${pv ? `<b class="ell">${nxt ? `挂了先换「${esc(nxt)}」` : pv.sibs ? '同地区的节点现在都没测通 挂了先不换' : '没有同地区的节点 挂了不换'}</b>` : ''}<span class="${pv ? 'muted ' : ''}ell">${esc(skL)}</span></span><span class="spcgo" aria-hidden="true">›</span></button>` : '';
+	// 节点按地区分组：节点多的地区在前，认不出地区的放最后；组里按延迟排，连不上的放后面
+	const by = {}, live = splClash(d) && d.live;
+	for (const n of nodes) (by[n.reg] = by[n.reg] || []).push(n);
 	const regs = Object.keys(by).sort((a, b) => (a === '?') - (b === '?') || by[b].length - by[a].length);
-	const nodes = regs.map((r) => `<div class="mgrp"><div class="mgt">节点 · ${esc(SPL_REG[r] || (r === '?' ? '其他' : r))}</div><div class="mlist">${by[r].map((n) => opt(n.n, n.n, n.p ? '订阅合集里的 选不了' : n.d ? n.d + ' ms' : '', n.p)).join('')}</div></div>`).join('');
+	const rn = (r) => SPL_REG[r] || (r === '?' ? '其他' : r);
+	const ms = (n) => n.p ? '<span class="spcms x">订阅合集里的 选不了</span>' : n.d > 0 ? `<span class="spcms ${splMsC(n.d)}">${n.d} ms</span>` : live && n.d === 0 ? '<span class="spcms x">连不上</span>' : '';
+	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">挂了换它</span>' : ''}${sk.includes(n.n) ? '<span class="spctag no">不换到</span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
+	const ord = (l) => l.slice().sort((a, b) => (!!a.p - !!b.p) || ((a.d > 0 ? a.d : 1e9) - (b.d > 0 ? b.d : 1e9)));
+	const list = regs.map((r) => `<div class="spcg" data-rg="${esc(r)}"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${ord(by[r]).map(row).join('')}</div></div>`).join('');
+	const chips = regs.length > 1 ? `<div class="chips spcchips"><button class="chip on" type="button" data-rf="">全部 ${nodes.length}</button>${regs.map((r) => `<button class="chip" type="button" data-rf="${esc(r)}">${esc(rn(r))} ${by[r].length}</button>`).join('')}</div>` : '';
+	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排 · ' : ''}${nodes.length} 个</span></div>
+		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区">${chips}</div>
+		<div class="spclist">${list}<div class="empty spcnone" hidden>没有搜到</div></div>` : '';
 	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${d.cap && d.cap.lim ? `<p class="muted splim">${esc(d.cap.lim).replace(/\n/g, '<br>')}</p>` : ''}<div class="cscroll splopts"><div class="mgrp"><div class="mlist">${base}</div></div>${grp ? `<div class="mgrp"><div class="mgt">策略组</div><div class="mlist">${grp}</div></div>` : ''}${nodes}</div>
-		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`);
+		${cap.lim ? `<p class="muted splim">${esc(cap.lim).replace(/\n/g, '<br>')}${two ? `<br>代理走「${esc(d.main)}」` : ''}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}
+		${c && !known ? `<div class="notice splim spcnow">现在走「${esc(nowName)}」<br>改成别的以后选不回它</div>` : ''}
+		<div class="spctop${two ? ' three' : ''}">${top}</div>${fb}${nsec}
+		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`, (m) => {
+		const q = m.querySelector('.spcq'); let rf = '';
+		const apply = () => {
+			const s = (q.value || '').trim().toLowerCase(); let any = 0;
+			m.querySelectorAll('.spcg').forEach((g) => {
+				let n = 0;
+				g.querySelectorAll('.spcn').forEach((b) => { const ok = (!rf || g.dataset.rg === rf) && (!s || b.dataset.q.includes(s)); b.hidden = !ok; n += ok; });
+				g.hidden = !n; any += n;
+			});
+			m.querySelector('.spcnone').hidden = !!any;
+		};
+		if (q) q.oninput = apply;
+		m.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { rf = b.dataset.rf; m.querySelectorAll('[data-rf]').forEach((x) => x.classList.toggle('on', x === b)); apply(); }; });
+		// 再打开时滚到选着的节点（在下面看不到的话，用户 11/29 03:44）
+		const on = m.querySelector('.spcn.on'), box = m.querySelector('.modalbox');
+		if (on && box) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), br = box.getBoundingClientRect(); if (r.bottom > br.bottom - 8) box.scrollTop += r.top - br.top - br.height / 2 + r.height / 2; });
+	});
+	if (v === 'skip') { await splSkipEdit(nodes, c); return splChoose(title, cur, extra, lock); }
 	if (typeof v !== 'string') return null;
 	if (v.startsWith('x:')) return { x: v.slice(2) };
 	if (!v.startsWith('o:')) return null;
 	return { t: v.slice(2) };
 }
+/* 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定一个名单两处都能设：分流选节点那页 + 特色功能「节点挂了自动换」）。
+ * nodes：[{ n, d, reg?, p? }]；cur：正在用的（不能勾）。订阅里没有了的名字照样留着，放最上面一组，自己去掉。存到路由器 node_skip，返回新的名单 */
+async function splSkipEdit(nodes, cur, have) {
+	const sk = new Set(have || (SPL.d && SPL.d.skip) || []), names = new Set(nodes.map((n) => n.n));
+	const gone = [...sk].filter((n) => !names.has(n));
+	const by = {};
+	for (const n of nodes) if (!n.p) (by[n.reg || ''] = by[n.reg || ''] || []).push(n);
+	const regs = Object.keys(by).sort((a, b) => (a === '?' || a === '') - (b === '?' || b === '') || by[b].length - by[a].length);
+	const rn = (r) => (r ? SPL_REG[r] || (r === '?' ? '其他' : r) : '节点');
+	const ms = (x) => (x.d > 0 ? `<span class="spcms ${splMsC(x.d)}">${x.d} ms</span>` : '');
+	const row = (x, isGone) => { const now = x.n === cur; return `<button class="spcn spck" type="button" data-sn="${esc(x.n)}" data-q="${esc((x.n + ' ' + rn(x.reg)).toLowerCase())}"${now ? ' disabled' : ''}><span class="spbox${sk.has(x.n) ? ' on' : ''}" aria-hidden="true"></span><span class="ell">${esc(x.n)}</span>${now ? '<span class="spcms x">正在用</span>' : isGone ? '<span class="spcms x">订阅里没有了</span>' : ms(x)}</button>`; };
+	const list = (gone.length ? `<div class="spcg"><div class="mgt">订阅里没有了</div><div class="spcrows">${gone.map((n) => row({ n }, true)).join('')}</div></div>` : '')
+		+ regs.map((r) => `<div class="spcg"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${by[r].map((x) => row(x)).join('')}</div></div>`).join('');
+	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">挂了不换到这些节点</h3><button class="btn sm primary" type="button" data-ok>完成</button></div>
+		<p class="muted splim">跟特色功能「节点挂了自动换」用同一份</p>
+		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区"></div>
+		<div class="spclist">${list || '<div class="empty">没有节点</div>'}<div class="empty spcnone" hidden>没有搜到</div></div>`, (m, close) => {
+		m.querySelectorAll('[data-sn]').forEach((b) => { b.onclick = () => { const n = b.dataset.sn, on = !sk.has(n); if (on) sk.add(n); else sk.delete(n); b.querySelector('.spbox').classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; b.setAttribute('aria-pressed', sk.has(b.dataset.sn)); });
+		const q = m.querySelector('.spcq');
+		q.oninput = () => { const s = q.value.trim().toLowerCase(); let any = 0; m.querySelectorAll('.spcg').forEach((g) => { let k = 0; g.querySelectorAll('.spcn').forEach((b) => { const ok = !s || b.dataset.q.includes(s); b.hidden = !ok; k += ok; }); g.hidden = !k; any += k; }); m.querySelector('.spcnone').hidden = !!any; };
+		m.querySelector('[data-ok]').onclick = () => close('ok');
+	});
+	if (v !== 'ok') return null;
+	try {
+		const r = await P('node_skip', { skip: [...sk] }, 15000);
+		if (SPL.d) SPL.d.skip = r.skip;
+		if (typeof ASW !== 'undefined' && ASW.st) ASW.st.skip = r.skip;
+		toast(r.skip.length ? `挂了不换到 ${r.skip.length} 个节点` : '已清空：挂了哪个都能换');
+		return r.skip;
+	} catch (e) { toast(e.message, true); return null; }
+}
 async function splSave(body, ok) {
 	try { SPL.d = await P('split_set', body, 30000); splRender(); if (ok) toast(ok); return true; }
-	catch (e) { toast(e.message, true); return false; }
+	// 出错（比如等太久超时）时路由器可能已经改好了：再读一次，免得要下拉刷新才看得到（用户 11/29 02:10）
+	catch (e) { toast(e.message, true); P('split_get', {}, 20000).then((d) => { if (page === 'split') { SPL.d = d; splRender(); } }).catch(() => {}); return false; }
 }
 // 分流的这一条跟覆写里你写的撞了的那几条（跟路由器 sp_conflicts 一样：网址一样、你写的包住它、它包住你写的；设备看固定 IP）
 const splCov = (a, b) => a === b || a.endsWith('.' + b);
@@ -6085,11 +6202,12 @@ async function splPick(k, id) {
 	if (k === 'capp') return splCappEdit(id);
 	const name = k === 'app' ? d.apps.find((a) => a.id === id)?.name : k === 'geo' ? d.geos.find((g) => g.id === id)?.name : k === 'site' ? id : (d.devices.find((x) => x.mac === id)?.name || d.dev[id]?.name || id);
 	const cur = k === 'dev' ? d.dev[id]?.t || '' : d[k][id] || '';
-	const r = await splChoose(name, cur, k === 'site' ? [['edit', '改网址'], ['del', '删除', true]] : null);
+	const r = await splChoose(name, cur, k === 'site' ? [['edit', '改网址'], ['del', '删除', true]] : null, k === 'geo' ? splByp('geo', id, 'PROXY')?.lock : null);
 	if (!r) return;
 	if (r.x === 'del') { if (await confirmBox('删除 ' + id, '这个网站以后跟随全局。', '删除', true)) splSave({ site: { d: id, t: '' } }, '已删除'); return; }
 	if (r.x === 'edit') { const nd = await promptBox('改网址', '比如 example.com', id); if (nd && nd !== id) splSave({ site: { d: nd, old: id, t: cur } }, '已改网址'); return; }
 	if (r.t === cur) return;
+	if (!(await splBypOk(k, id, r.t, name))) return;
 	const body = k === 'dev' ? { dev: { mac: id, ip: d.devices.find((x) => x.mac === id)?.ip, name, t: r.t } } : { [k]: k === 'site' ? { d: id, t: r.t } : { id, t: r.t } };
 	splSave(body, `已设置：${name} → ${splName(r.t)}`);
 }
@@ -6120,6 +6238,7 @@ async function splCappAdd(pre) {
 	if (!f.doms.length) return toast('至少填一个网址', true);
 	const r = await splChoose(f.name + ' 走哪里', '');
 	if (!r || r.x) return;
+	if (!(await splBypOk('capp', '', r.t, f.name))) return;
 	splSave({ capp: { name: f.name, doms: f.doms, t: r.t } }, '已添加：' + f.name);
 }
 async function splCappEdit(id) {
@@ -6129,6 +6248,7 @@ async function splCappEdit(id) {
 	if (r.x === 'del') { if (await confirmBox('删除 ' + c.name, '这个软件的网址以后跟随全局。', '删除', true)) splSave({ capp: { id, del: true } }, '已删除'); return; }
 	if (r.x === 'edit') { const f = await splCappForm({ id, ...c }); if (f && typeof f === 'object') splSave({ capp: { id, name: f.name, doms: f.doms } }, '已保存'); return; }
 	if (r.t === (c.t || '')) return;
+	if (!(await splBypOk('capp', id, r.t, c.name))) return;
 	splSave({ capp: { id, t: r.t } }, `已设置：${c.name} → ${splName(r.t)}`);
 }
 /* 识别软件：选设备 → 路由器记 3 分钟它访问的网址（实时日志 + 连接列表，按 MAC 认 IPv4 和 IPv6）→ 按官网的「网址 → App」表认出软件，
@@ -6181,6 +6301,7 @@ async function splPickKnown(k) {
 	if ((SPL.d.apps || []).some((a) => a.id === k.id)) return splPick('app', k.id);
 	const r = await splChoose(k.name, '');
 	if (!r || r.x || !r.t) return;
+	if (!(await splBypOk('app', k.id, r.t, k.name))) return;
 	splSave({ app: { id: k.id, t: r.t } }, `已设置：${k.name} → ${splName(r.t)}`);
 }
 function splLearnSheet() {
@@ -6198,7 +6319,7 @@ function splLearnSheet() {
 			const L = SPL.learn || {}, left = Math.max(0, Math.round((L.until || 0) - Date.now() / 1000));
 			m.querySelector('[data-lh]').textContent = (L.run ? '正在识别 ' : '识别完了 ') + (L.name || L.ip || '');
 			const any = (L.hosts || []).length || (L.dips || []).length;
-			m.querySelector('[data-ls]').textContent = L.err ? L.err : L.run ? `在这台设备上打开要分流的 App 用一会儿 · 还剩 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : any ? '勾选要加的网址' : '没看到这台设备的连接';
+			m.querySelector('[data-ls]').textContent = L.err ? L.err : L.run ? `先把要识别的 App 划掉再打开 · 还剩 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : any ? '勾选要加的网址' : '没看到这台设备的连接';
 			// 认得的按软件合在一起（系统后台另放）；其他的按主域名合在一起
 			const known = {}, sys = {}, other = {};
 			for (const [h, n] of L.hosts || []) {
@@ -6216,7 +6337,9 @@ function splLearnSheet() {
 			if (ks.length) h += grp('app', '认出来的软件', ks.length, ks.map((x) => `<button class="mact" type="button" data-la="${esc(x.a.id)}"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.a.name)}</b>${sub(x.n + ' 次 · ' + esc(x.hs.slice(0, 3).join('、')))}</span>${splPill(SPL.d.app[x.a.id])}</button>`).join(''));
 			if (os.length) h += grp('other', '其他网址', os.length, os.map(([b, x]) => `<label class="mact splchk"><input type="checkbox" data-lo="${esc(b)}"${pick.has(b) ? ' checked' : ''}><span><b class="ell" style="display:block">${esc(b)}</b>${sub(x.n + ' 次' + (x.hs.size > 1 || !x.hs.has(b) ? ' · ' + esc([...x.hs].slice(0, 3).join('、')) : ''))}</span></label>`).join(''));
 			if (ss.length) h += grp('sys', '系统后台', ss.length, ss.map((x) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.a.name)}</b>${sub(x.n + ' 次 · ' + esc(x.hs.slice(0, 3).join('、')))}</span></div>`).join(''), true);
-			if (ds.length) h += grp('ip', L.mode === 'dns' ? '只有 IP 的连接' : '直连的 IP', ds.length, ds.map(([ip, n]) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(ip)}</b>${sub(n + ' 次')}</span></div>`).join(''), true);
+			// 自己查 DNS 的 App 看不到网址：没装 OAF、又没法临时关掉绕过大陆的（PassWall 这类、用防火墙转发 DNS 的 OpenClash）提示一句（用户 11/29 00:0x 清单第 6 条）
+			const ipn = !L.oaf && (L.mode === 'dns' || L.byp === 'on') ? '<p class="muted splipn">自己查 DNS 的 App 只看得到 IP<br>装应用过滤（OAF）后能认出网址</p>' : '';
+			if (ds.length) h += grp('ip', L.mode === 'dns' ? '只有 IP 的连接' : '直连的 IP', ds.length, ipn + ds.map(([ip, n]) => `<div class="mact splro"><span style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(ip)}</b>${sub(n + ' 次')}</span></div>`).join(''), true);
 			if (L.nohost && !q.v && L.mode !== 'dns') h += `<p class="muted" style="font-size:12.5px;margin:8px 2px 0">还有 ${L.nohost} 个连接只有 IP 没有网址</p>`;
 			if (!h && q.v) h = '<div class="empty">没有搜到</div>';
 			const lb = m.querySelector('[data-lb]'), st = lb.scrollTop;

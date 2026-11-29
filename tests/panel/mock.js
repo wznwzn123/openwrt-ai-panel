@@ -258,10 +258,11 @@ function respond(method, p) {
 	}
 	case 'autosw': {
 		if (p.set) { if (p.enabled != null) ASW.enabled = !!p.enabled; if (p.group) ASW.group = p.group; }
-		const r = { enabled: ASW.enabled, group: ASW.group, now: ASW.group === 'Zou' ? groups.groups[0].now : 'Auto', groups: ['Zou', 'Media'], hist: ASW.hist, sub: ASW.sub };
+		const r = { enabled: ASW.enabled, group: ASW.group, now: ASW.group === 'Zou' ? groups.groups[0].now : 'Auto', groups: ['Zou', 'Media'], hist: ASW.hist, sub: ASW.sub, skip: ASW.skip || [] };
 		if (p.dry) r.dry = ASW.dryRes;
 		return r;
 	}
+	case 'node_skip': if (Array.isArray(p.skip)) ASW.skip = p.skip; return { skip: ASW.skip || [] };
 	case 'node_check': return OC.nodeOk ? { ok: true, delay: 150 } : { ok: false, delay: 0 };
 	case 'quick': if (p.action === 'start') OC.running = true; if (p.action === 'stop') OC.running = false; return { ok: true, msg: '已执行 ' + p.action, text: p.action === 'debug' ? 'debug log...' : undefined };
 	case 'age': return p.op === 'public' ? { public: 'age1pubpubpub' } : { secret: 'AGE-SECRET-KEY-1AAAAAA', public: 'age1abcdef' };

@@ -56,6 +56,11 @@ try {
 	const dry = JSON.parse(o.trim().split('\n').pop());
 	ok('模拟：认出现在的节点是香港、专线、3 倍', dry.region === 'HK' && dry.kind === 'line' && dry.mult === 3, o);
 	ok('模拟：要是挂了会换到同地区同类型同倍率的', dry.pick && dry.pick.n === 'HK 07 IEPL [3X]' && dry.pick.tier === 0, JSON.stringify(dry.pick));
+	// 「挂了不换到这些节点」（用户 11/29：跟分流共用一个名单）：HK 07 在名单里，就退到下一档
+	fs.writeFileSync('/etc/claude-mcp/autosw.json', JSON.stringify({ enabled: true, group: 'Zou', skip: ['HK 07 IEPL [3X]'] }));
+	const dry2 = JSON.parse((await run('test')).trim().split('\n').pop());
+	ok('「不换到」名单里的不当候选：退到同地区倍率不同的', dry2.pick && dry2.pick.n === '🇭🇰 香港06 IPLC x1' && dry2.pick.tier === 1, JSON.stringify(dry2.pick));
+	fs.writeFileSync('/etc/claude-mcp/autosw.json', JSON.stringify({ enabled: true, group: 'Zou' }));
 	await run();
 	ok('只不通 1 分钟：先不换（高峰时卡十几秒不算挂）', C.now === '🇭🇰 香港04 专线 3x' && st().fail === 1, JSON.stringify(st()));
 	ok('谷歌的测不通，再用 Cloudflare 的测', C.tests.some((u) => /cloudflare/.test(u)));

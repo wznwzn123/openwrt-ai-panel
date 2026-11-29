@@ -55,6 +55,7 @@ function renderAsw() {
 		${subRow}
 		${s.enabled && isGroup ? `<div class="notice w" style="margin-top:8px">「${esc(s.group)}」现在选的是「${esc(s.now)}」（策略组），自动切换只在选了具体节点时才起作用。</div>` : ''}
 		${hist.length ? `<div class="subhd" style="margin-top:10px">最近切换</div>${hist.map((h) => `<div class="kv aswh"><span>${fmt(h.t)}</span><span>${esc(h.from)} → <b>${esc(h.to)}</b>${h.back ? '<i>换回原来的</i>' : h.tier === 3 || h.same === false ? '<i>换了地区</i>' : h.tier === 1 ? '<i>倍率不同</i>' : h.tier === 2 ? '<i>类型不同</i>' : ''}</span></div>`).join('')}` : ''}
+		<div class="kv" style="align-items:center;margin-top:8px"><span>挂了不换到</span><button class="btn sm" type="button" data-aswskip>${(s.skip || []).length ? (s.skip || []).length + ' 个节点' : '设置'}</button></div>
 		${dry}
 		<div class="btngrid" style="margin:12px 0 0;grid-template-columns:1fr"><button class="btn" data-aswdry>模拟一次：要是当前节点挂了，会换到哪</button></div>`;
 }
@@ -66,6 +67,13 @@ $('auCard').addEventListener('change', (e) => {
 $('auCard').addEventListener('click', (e) => {
 	const b = e.target.closest('#aswCard [data-aswdry]');
 	if (b) busy(b, () => loadAsw({ dry: true }), '正在测所有节点');
+	// 「挂了不换到这些节点」（用户 11/29：跟分流共用一个名单）：节点从这个策略组里列
+	const k = e.target.closest('#aswCard [data-aswskip]');
+	if (k) busy(k, async () => {
+		const gs = (await P('groups')).groups || [], g = gs.find((x) => x.name === ASW.st.group), nd = g ? g.nodes.filter((x) => !x.group && !/^(DIRECT|REJECT|REJECT-DROP|PASS)$/.test(x.name)).map((x) => ({ n: x.name, d: +x.delay || 0 })) : [];
+		const r = await splSkipEdit(nd, ASW.st.now, ASW.st.skip || []);
+		if (r) renderAsw();
+	});
 });
 function renderProxy() {
 	$('pxCount').textContent = groups.length + ' 个';

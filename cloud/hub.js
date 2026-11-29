@@ -2027,6 +2027,25 @@ const plain = (t) => t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\(
 const notesOf = (b) => { b = String(b || '').replace(/\r/g, ''); const m = /## 这个版本的更新\n([\s\S]*?)(?:\n## |$)/.exec(b); return plain((m ? m[1] : b).trim()).slice(0, 800); };
 // 最新发布：先问 GitHub 接口；Cloudflare 的出口 IP 是很多网站共用的，GitHub 接口每小时 60 次的限制常常被别人用光（返回 403），
 // 这时改从发布页的跳转（拿版本号）和原始文件（拿更新说明）读，这两个没有这种限制
+// GitHub 上这个文件在不在（HEAD、不自动跟跳转）：2xx 或跳到别的域名（下载地址 *.githubusercontent.com）= 有；404 = 没有。
+// 仓库改名以后旧名的地址一律先 301 到新名（还在 github.com），以前把它也当成「有」，会把不存在的补丁 hot-x-(n+1)… 当成新补丁（11/29 改名前要修）：跳回 github.com 的再跟一次，最多 3 次
+async function ghHas(url, H) {
+	for (let i = 0; i < 3; i++) {
+		const r = await fetch(url, { method: 'HEAD', redirect: 'manual', headers: H });
+		if (r.status >= 200 && r.status < 300) return true;
+		if (r.status === 404) return false;
+		if (r.status >= 300 && r.status < 400) {
+			let u = null;
+			try { u = new URL(r.headers.get('location') || '', url); } catch (e) {}
+			if (!u) throw new Error('GitHub ' + r.status + ' 没有跳转地址');
+			if (u.hostname !== 'github.com' && u.hostname !== 'www.github.com') return true;
+			url = u.href;
+			continue;
+		}
+		throw new Error('GitHub ' + r.status);
+	}
+	throw new Error('GitHub 跳转太多次');
+}
 async function latestRelease(env) {
 	const repo = repoOf(env), H = { 'user-agent': 'router-panel-hub' };
 	try {
@@ -2035,14 +2054,23 @@ async function latestRelease(env) {
 		if (r.status === 404) return { none: true };
 	} catch (e) {}
 	try {
-		const r = await fetch('https://github.com/' + repo + '/releases/latest', { redirect: 'manual', headers: H });
-		const m = /\/releases\/tag\/([^/?#]+)$/.exec(r.headers.get('location') || '');
-		if (!m) return r.status === 404 ? { none: true } : null;
+		// 改名以后旧名先 301 到新名的 /releases/latest，再跳到 /releases/tag/版本：跟着 github.com 里的跳转走（最多 3 次）
+		let u = 'https://github.com/' + repo + '/releases/latest', r = null, m = null;
+		for (let i = 0; i < 3 && !m; i++) {
+			r = await fetch(u, { redirect: 'manual', headers: H });
+			const loc = r.headers.get('location') || '';
+			m = /\/releases\/tag\/([^/?#]+)$/.exec(loc);
+			if (m || r.status < 300 || r.status >= 400) break;
+			let nu = null; try { nu = new URL(loc, u); } catch (e) {}
+			if (!nu || nu.hostname !== 'github.com') break;
+			u = nu.href;
+		}
+		if (!m) return r && r.status === 404 ? { none: true } : null;
 		const tag = decodeURIComponent(m[1]);
 		let body = '';
 		try { const n = await fetch('https://raw.githubusercontent.com/' + repo + '/' + encodeURIComponent(tag) + '/tools/release-notes.md', { headers: H }); if (n.ok) body = await n.text(); } catch (e) {}
 		let apk = false;
-		try { const a = await fetch('https://github.com/' + repo + '/releases/download/' + encodeURIComponent(tag) + '/router-panel.apk', { method: 'HEAD', redirect: 'manual', headers: H }); apk = a.status >= 200 && a.status < 400; } catch (e) {}
+		try { apk = await ghHas('https://github.com/' + repo + '/releases/download/' + encodeURIComponent(tag) + '/router-panel.apk', H); } catch (e) {}
 		return { tag, body, apk, at: '' };
 	} catch (e) { return null; }
 }
@@ -2204,8 +2232,7 @@ async function hotList(env, v) {
 		for (const x of o) { const m = HOT_TAG.exec(x.tag); if (m && m[1] === v) n = Math.max(n, +m[2]); }
 		for (let i = 0; i < 20; i++) {
 			const tag = 'hot-' + v + '-' + (n + 1);
-			const r = await fetch('https://github.com/' + repo + '/releases/download/' + tag + '/SHA256SUMS.sig2', { method: 'HEAD', redirect: 'manual', headers: H });
-			if (r.status < 200 || r.status >= 400) { if (r.status === 404) break; throw new Error('GitHub ' + r.status); }
+			if (!(await ghHas('https://github.com/' + repo + '/releases/download/' + tag + '/SHA256SUMS.sig2', H))) break;
 			o = [...o, { tag, body: '' }]; n++;
 		}
 		return o;
@@ -2219,8 +2246,9 @@ async function hotList(env, v) {
 		const nx = await cached('hot-nx-' + v + '-' + top, 60, async () => {
 			let n = top;
 			for (let i = 0; i < 10; i++) {
-				const r = await fetch('https://github.com/' + repo + '/releases/download/hot-' + v + '-' + (n + 1) + '/SHA256SUMS.sig2', { method: 'HEAD', redirect: 'manual', headers: H });
-				if (r.status < 200 || r.status >= 400) break;
+				let has = false;
+				try { has = await ghHas('https://github.com/' + repo + '/releases/download/hot-' + v + '-' + (n + 1) + '/SHA256SUMS.sig2', H); } catch (e) {}
+				if (!has) break;
 				n++;
 			}
 			return { n };

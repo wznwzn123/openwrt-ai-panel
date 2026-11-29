@@ -8,6 +8,8 @@ const di_file = (mac) => DI_DIR + '/' + replace(mac, /:/g, '') + '.txt';
 const DEV_ICONS = ['phone', 'tablet', 'laptop', 'pc', 'tv', 'console', 'watch', 'speaker', 'camera', 'printer', 'router', 'iot', 'other'];
 // 6.0 第 26 项：深度扫描找到的、不走 DHCP 的设备（手动设了 IP 的）记在这里，不在线了也留在列表里（30 天）
 const ARP_F = getenv('CMCP_ARP') || '/proc/net/arp', SCAN_F = ETC + '/scan.json';
+// 分流页只要设备名字、IP、在不在线：不去问 Clash 的整份连接列表（连接多时很慢，用户 11/29 报分流加载慢）
+let DEV_LITE = false;
 P.devices = function() {
 	let leases = lease_map(), scanned = CL.readj(SCAN_F, {});
 	if (type(scanned) != 'object') scanned = {};
@@ -19,7 +21,7 @@ P.devices = function() {
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) arp[m[1]] = { mac: lc(m[3]), dev: m[4] };
 	}
 	let stats = {};
-	try {
+	if (!DEV_LITE) try {
 		for (let c in (api('GET', '/connections', null, 5)?.connections ?? [])) {
 			let ip = c.metadata?.sourceIP;
 			if (!ip) continue;

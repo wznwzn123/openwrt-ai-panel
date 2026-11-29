@@ -1,4 +1,5 @@
-#!/usr/bin/ucode
+#!/bin/sh
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.388a32c6a2a00efe.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -16,6 +17,19 @@ const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const BAK_PRUNE = 'cd /etc/claude-mcp/bak 2>/dev/null && { ls -1t | sed -n "41,\\$p" | while read f; do rm -f "$f"; done; fr=$(df -k . 2>/dev/null | tail -n 1 | awk \'{print $(NF-2)}\'); cap=4096; [ "${fr:-99999}" -lt 16384 ] 2>/dev/null && cap=1024; n=0; t=0; ls -1t | while read f; do [ -f "$f" ] || continue; n=$((n+1)); t=$((t+($(wc -c < "$f")+1023)/1024)); [ $n -gt 5 ] && [ $t -gt $cap ] && rm -f "$f"; done; }';
 
 /* ---------------- 基础工具 ---------------- */
+
+// 路由器的正则（musl）碰到 {1,80} 这种次数限制很慢：{1,80} 一次 14 毫秒、{1,253} 一次 71 毫秒（函数里的正则每调用一次重新编译一次），
+// 次数超过 255 还直接报错（Invalid contents of {}）。用户 11/29「做」：次数限制改成 + 或 *，长度另外判断。
+// 用法：re_n(字符串, 不带次数限制的正则, 最短, 最长)；返回值跟 match() 一样（null = 不符合）。最长写 null 就是不限
+function re_n(s, re, lo, hi) {
+	if (s == null) return null;
+	s = '' + s;
+	let n = length(s);
+	if (n < lo || (hi != null && n > hi)) return null;
+	// ucode 的 ^ $ 认每一行的开头结尾（「随便什么\n合格的」也对得上）：整串都对上才算
+	let m = match(s, re);
+	return m && m[0] == s ? m : null;
+}
 
 function shq(s) {
 	return "'" + replace('' + s, "'", "'\\''") + "'";
@@ -1194,6 +1208,8 @@ const di_file = (mac) => DI_DIR + '/' + replace(mac, /:/g, '') + '.txt';
 const DEV_ICONS = ['phone', 'tablet', 'laptop', 'pc', 'tv', 'console', 'watch', 'speaker', 'camera', 'printer', 'router', 'iot', 'other'];
 // 6.0 第 26 项：深度扫描找到的、不走 DHCP 的设备（手动设了 IP 的）记在这里，不在线了也留在列表里（30 天）
 const ARP_F = getenv('CMCP_ARP') || '/proc/net/arp', SCAN_F = ETC + '/scan.json';
+// 分流页只要设备名字、IP、在不在线：不去问 Clash 的整份连接列表（连接多时很慢，用户 11/29 报分流加载慢）
+let DEV_LITE = false;
 P.devices = function() {
 	let leases = lease_map(), scanned = CL.readj(SCAN_F, {});
 	if (type(scanned) != 'object') scanned = {};
@@ -1205,7 +1221,7 @@ P.devices = function() {
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) arp[m[1]] = { mac: lc(m[3]), dev: m[4] };
 	}
 	let stats = {};
-	try {
+	if (!DEV_LITE) try {
 		for (let c in (api('GET', '/connections', null, 5)?.connections ?? [])) {
 			let ip = c.metadata?.sourceIP;
 			if (!ip) continue;
@@ -1849,7 +1865,7 @@ P.diag = function(a) {
 	let addr = trim('' + (a.addr ?? ''));
 	addr = replace(addr, /^[a-z]+:\/\//i, '');
 	addr = replace(addr, /[\/:].*$/, '');
-	if (!match(addr, /^[A-Za-z0-9.-]{1,253}$/)) die('请输入域名或 IP，例如 www.google.com');
+	if (!re_n(addr, /^[A-Za-z0-9.-]+$/, 1, 253)) die('请输入域名或 IP，例如 www.google.com');
 	let script = a.type == 'dns' ? 'openclash_debug_dns.lua' : 'openclash_debug_getcon.lua';
 	if (a.type == 'dns' && match(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
 	let r = sh(sprintf('timeout 40 %s/%s %s', OC_SH, script, shq(addr)));
@@ -2327,7 +2343,7 @@ P.autosw = function(a) {
 	try { px = api('GET', '/proxies', null, 6)?.proxies; } catch (e) {}
 	if (type(px) == 'object') g = CL.main_group(px, c.group) ?? c.group;
 	for (let n, p in px ?? {}) if (p?.type == 'Selector' && n != 'GLOBAL') { push(groups, n); if (n == g) now = p.now; }
-	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
+	let r = { enabled: !!c.enabled, group: g, auto: g != c.group, now, groups, skip: type(c.skip) == 'array' ? c.skip : [], hist: cmcp_readj('/etc/claude-mcp/autosw_hist.json', []), sub: cmcp_readj('/tmp/cmcp_subinfo.json', null) };
 	// 模拟一次：当前节点要是挂了，会换到哪个
 	if (a?.dry) {
 		let o = trim(sh('/usr/sbin/cmcp-autosw test').out), j = null;
@@ -2336,6 +2352,22 @@ P.autosw = function(a) {
 		r.dry = j;
 	}
 	return r;
+};
+
+// 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定：一个名单，特色功能「节点挂了自动换」和分流选的单个节点共用，两处都能设）
+// 存在 autosw.json 的 skip（节点名字；订阅更新改了名的照样留着，界面上灰着显示，用户自己去掉）
+function node_skip_get() { let s = cmcp_readj(ETC + '/autosw.json', {})?.skip; return type(s) == 'array' ? s : []; }
+P.node_skip = function(a) {
+	let f = ETC + '/autosw.json', c = cmcp_readj(f, { enabled: true });
+	if (type(c) != 'object') c = { enabled: true };
+	if (type(a?.skip) == 'array') {
+		let out = [];
+		for (let n in a.skip) { n = substr(trim('' + n), 0, 120); if (length(n) && index(out, n) < 0) push(out, n); }
+		if (length(out) > 200) die('最多 200 个');
+		c.skip = out;
+		cmcp_writej(f, c);
+	}
+	return { skip: type(c.skip) == 'array' ? c.skip : [] };
 };
 
 /* ---------- 设备暂停上网 ---------- */
@@ -2551,7 +2583,7 @@ function bk_cloud() {
 	if (!c.URL || !c.RKEY) die('还没有设置云端（云端备份是完整版功能）');
 	return c;
 }
-function bk_id(a) { let id = '' + (a.id ?? ''); if (!match(id, /^[a-z0-9]{4,16}$/)) die('备份编号不对'); return id; }
+function bk_id(a) { let id = '' + (a.id ?? ''); if (!re_n(id, /^[a-z0-9]+$/, 4, 16)) die('备份编号不对'); return id; }
 // 现在的后台任务：超过 30 分钟还没做完的当作卡住了（比如中途断电），不再挡着
 function bk_job() {
 	let j = cmcp_readj(BK_JOB, null);
@@ -2591,7 +2623,7 @@ P.bk_dl = function(a) {
 	let id = bk_id(a), j = bk_job(), f = '/tmp/cmcp_bkdl.' + id + '.tgz';
 	if (j && j.op == 'dl' && j.id == id && j.state == 'done' && stat(f)) {
 		writefile(BK_JOB, sprintf('%J\n', { ...j, state: 'taken' }));
-		return dl_put(f, (match('' + (a.name ?? ''), /^[A-Za-z0-9_.-]{1,60}$/) ? a.name : 'router-backup-' + id) + '.tar.gz');
+		return dl_put(f, (re_n('' + (a.name ?? ''), /^[A-Za-z0-9_.-]+$/, 1, 60) ? a.name : 'router-backup-' + id) + '.tar.gz');
 	}
 	bk_cloud();
 	return bk_start('dl', id);
@@ -2705,7 +2737,7 @@ function dev_ok(cred) {
 	let m = match(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) {
 		// 路由器自己的小工具（每日报告、一键更新的检查）
-		let lm = match(cred, /^local\.([a-z0-9]{32,64})$/);
+		let lm = re_n(cred, /^local\.([a-z0-9]+)$/, 38, 70);
 		return !!lm && lm[1] == CL.local_key();
 	}
 	let d = devs_read()[m[1]];
@@ -2773,7 +2805,7 @@ function sudo_keep(m, t, exp, kind) {
 }
 function sudo_ok(t) {
 	t = '' + (t ?? '');
-	if (!match(t, /^[A-Za-z0-9]{20,48}$/)) return false;
+	if (!re_n(t, /^[A-Za-z0-9]+$/, 20, 48)) return false;
 	let m = sudo_read(), x = m[t], now = time();
 	// 只认这台路由器发出去 / 转交过的凭证，而且只认发给的那台手机
 	if (!x || !(x.exp > now) || x.dev != (DEV_ID ?? '')) return false;
@@ -2880,7 +2912,7 @@ const FAM_GROUPS = {
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
 	speed: ['speedtest'],
 	parent: ['oaf_get', 'oaf_switch', 'oaf_rule', 'lan_scan', 'rl_set', 'pause_set', 'black_setup', 'black_set', 'dev_rename', 'dev_forget'],
-	proxy: ['split_get', 'split_set', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
+	proxy: ['split_get', 'split_set', 'node_skip', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
 		'tools:set_mode', 'tools:restart_openclash', 'tools:openclash_log', 'tools:get_logs'],
 	// 安全加固（第二轮）：「完全控制」——能在路由器上以 root 运行任何东西的都在这组：原版后台、恢复备份（会换掉内核和脚本）、下载覆写模块；
 	// 另外写 OpenClash 自定义脚本 / 覆写文件、改覆写模块的设置，也按这组算（见 fam_group）
@@ -3143,10 +3175,10 @@ function hash_str(s) {
 	writefile(tf, s);
 	let r = sh(sprintf('(sha256sum %s 2>/dev/null || md5sum %s) | cut -d" " -f1; rm -f %s', tf, tf, tf)).out;
 	let h = trim(split(r, '\n')[0] ?? '');
-	if (!match(h, /^[0-9a-f]{32,64}$/)) die('路由器上算不了摘要');
+	if (!re_n(h, /^[0-9a-f]+$/, 32, 64)) die('路由器上算不了摘要');
 	return h;
 }
-function lk_proof(p) { return type(p) == 'string' && match(p, /^[A-Za-z0-9+\/=]{40,100}$/) ? p : null; }
+function lk_proof(p) { return type(p) == 'string' && re_n(p, /^[A-Za-z0-9+\/=]+$/, 40, 100) ? p : null; }
 function lkok_read() { let m = cmcp_readj(LKOK_F, {}); return type(m) == 'object' ? m : {}; }
 function lkok_set(id) { let m = lkok_read(); m[id] = time(); cmcp_writej(LKOK_F, m); }
 function lkok_fresh(id) { return time() - (lkok_read()[id] ?? 0) < LK_DAY; }
@@ -3210,7 +3242,7 @@ P.lock_set = function(a) {
 	}
 	if (a?.on) {
 		let salt = '' + (a?.salt ?? ''), p = lk_proof(a?.lkp), len = +(a?.len ?? 0);
-		if (!match(salt, /^[A-Za-z0-9+\/=]{16,64}$/) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
+		if (!re_n(salt, /^[A-Za-z0-9+\/=]+$/, 16, 64) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
 		d.lk = { salt, h: hash_str(salt + ':' + p), len, at: time(), fp: !!a?.fp };
 	} else delete d.lk;
 	all[DEV_ID] = d; devs_write(all);
@@ -3780,7 +3812,7 @@ P.auto = function(a) {
 // 自动拉黑：手动解封
 P.ban_del = function(a) {
 	let ip = '' + (a?.ip ?? '');
-	if (!match(ip, /^[0-9a-fA-F.:]{3,39}$/)) die('地址不对');
+	if (!re_n(ip, /^[0-9a-fA-F.:]+$/, 3, 39)) die('地址不对');
 	let r = sh(sprintf('%s/cmcp-guard unban %s', SBIN, shq(ip)));
 	if (trim(r.out) != 'ok') die('解封失败：' + trim(r.out));
 	return { ok: true };
@@ -5330,7 +5362,7 @@ P.app_remove = function(a) {
 	if (ROLE == 'sub') die('只有主账号能卸载');
 	if (a?.confirm != 'REMOVE') die('需要确认');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let r = app_scan(), x = null;
 	for (let y in r.list) if (y.name == n) x = y;
 	if (!x) die('没有装「' + n + '」');
@@ -5401,7 +5433,7 @@ function nd_addr(a) {
 	s = replace(s, /^[a-z]+:\/\//i, '');
 	if (!match(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
-	if (!match(s, /^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$/)) die('请输入域名或 IP，例如 www.baidu.com');
+	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
 	return s;
 }
 const ND_FAKE = /^198\.1[89]\./; // OpenClash Fake-IP 的虚拟地址
@@ -5789,7 +5821,7 @@ function st_need(I, inst, n) {
 P.store_install = function(a) {
 	if (ROLE == 'sub') die('只有主账号能装软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let pm = app_pm(), I = st_index(pm), inst = {};
 	for (let x in app_scan().list) inst[x.name] = x.ver;
 	if (inst[n] != null) die('「' + app_title(n) + '」已经装了');
@@ -5805,7 +5837,7 @@ P.store_install = function(a) {
 P.store_upgrade = function(a) {
 	if (ROLE == 'sub') die('只有主账号能更新软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	if (match(n, APP_CORE)) die('「' + app_title(n) + '」是系统组件：升级固件来更新');
 	let pm = app_pm(), I = st_index(pm), cur = null;
 	for (let x in app_scan().list) if (x.name == n) cur = x;
@@ -6161,7 +6193,7 @@ P.lan_host_set = function(a) {
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.mac=' + mac));
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.ip=' + ip));
 			// dnsmasq 的名字只能是英文字母、数字和横杠：中文名不写（面板里的名字另外存着）
-			if (match(nm, /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
+			if (re_n(nm, /^[A-Za-z0-9][A-Za-z0-9-]*$/, 1, 63)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
 			what = '「' + (nm || mac) + '」固定用 ' + ip;
 		} else {
 			if (ip == cur.ip) return { changed: false };
@@ -7059,12 +7091,23 @@ const SP_APPS0 = [
 	['wechat', '微信', ['weixin.qq.com', 'wechat.com', 'qpic.cn', 'qlogo.cn']],
 	['taobao', '淘宝 / 支付宝', ['taobao.com', 'tmall.com', 'alicdn.com', 'alipay.com', 'alipayobjects.com']]];
 // 远程数据（热补丁带来的 /etc/claude-mcp/remote.json 里的 split_apps）有就用它：网址变了、加新软件不用发版本。格式不对就用上面写死的
+// 路由器的正则（musl）碰到 {1,80} 这种次数限制特别慢：一次 8 毫秒，改成 + 再看长度只要 0.15 毫秒（用户 11/29 报分流加载慢，在用户路由器上量的）。
+// 这个文件里循环里用的正则一律不写 {m,n}，用下面这几个
+const sp_w = (s, rx, n) => length(s) && length(s) <= n && !!match(s, rx);
+// 网址：每一段 1–63 个字母数字和横线（不以横线开头结尾），至少两段，总长不超过 253；tld：最后一段要字母开头、至少 2 个字
+function sp_host_ok(d, tld) {
+	if (type(d) != 'string' || !length(d) || length(d) > 253) return false;
+	let ps = split(d, '.');
+	if (length(ps) < 2) return false;
+	for (let x in ps) if (!sp_w(x, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, 63)) return false;
+	return !tld || (length(ps[length(ps) - 1]) >= 2 && !!match(ps[length(ps) - 1], /^[a-z]/));
+}
 function sp_apps0() {
 	let r = cmcp_readj(ETC + '/remote.json', null)?.split_apps, out = [];
 	if (type(r) != 'array') return SP_APPS0;
 	for (let a in r) {
-		if (type(a) != 'array' || !match('' + a[0], /^[a-z0-9_-]{1,30}$/) || !length('' + a[1]) || type(a[2]) != 'array') return SP_APPS0;
-		for (let d in a[2]) if (!match('' + d, /^[a-z0-9.-]{1,80}$/)) return SP_APPS0;
+		if (type(a) != 'array' || !sp_w('' + a[0], /^[a-z0-9_-]+$/, 30) || !length('' + a[1]) || type(a[2]) != 'array') return SP_APPS0;
+		for (let d in a[2]) if (!sp_w('' + d, /^[a-z0-9.-]+$/, 80)) return SP_APPS0;
 		push(out, [a[0], substr('' + a[1], 0, 40), a[2]]);
 	}
 	return length(out) ? out : SP_APPS0;
@@ -7081,15 +7124,14 @@ function sp_apps(o) {
    面板一打开分流就来要，没有或者超过一天就当场下载；7 天没人用看门狗删掉；
    只下载、不上传任何东西（访问记录不出路由器）。识别软件对照、软件页搜索都用它。下载不下来 10 分钟后再试。测试用 CMCP_SP_TBL（文件）、CMCP_SP_HUB（官网地址） */
 const SP_TBL = getenv('CMCP_SP_TBL') || '/tmp/cmcp_apps.json';
-const SP_DOM = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 function sp_tbl_clean(j) {
-	if (type(j) != 'object' || type(j.apps) != 'array' || !match('' + (j.v ?? ''), /^[a-f0-9]{6,40}$/)) return null;
+	if (type(j) != 'object' || type(j.apps) != 'array' || !sp_w('' + (j.v ?? ''), /^[a-f0-9]+$/, 40) || length('' + j.v) < 6) return null;
 	let cats = {}, apps = [];
-	for (let k in (type(j.cats) == 'object' ? j.cats : {})) if (match(k, /^[a-z]{1,10}$/)) cats[k] = substr('' + j.cats[k], 0, 12);
+	for (let k in (type(j.cats) == 'object' ? j.cats : {})) if (sp_w(k, /^[a-z]+$/, 10)) cats[k] = substr('' + j.cats[k], 0, 12);
 	for (let a in j.apps) {
 		if (length(apps) >= 1500) break;
-		if (type(a) != 'array' || !match('' + a[0], /^[a-z0-9_]{1,30}$/) || type(a[1]) != 'string' || !length(a[1]) || type(a[5]) != 'array' || !cats[a[3]]) continue;
-		let ds = filter(slice(a[5], 0, 800), (d) => type(d) == 'string' && length(d) <= 253 && match(d, SP_DOM));
+		if (type(a) != 'array' || !sp_w('' + a[0], /^[a-z0-9_]+$/, 30) || type(a[1]) != 'string' || !length(a[1]) || type(a[5]) != 'array' || !cats[a[3]]) continue;
+		let ds = filter(slice(a[5], 0, 800), (d) => sp_host_ok(d));
 		if (length(ds)) push(apps, [a[0], substr(a[1], 0, 40), substr('' + (a[2] ?? ''), 0, 80), a[3], substr('' + (a[4] ?? ''), 0, 120), ds]);
 	}
 	return length(apps) ? { v: j.v, cats, apps } : null;
@@ -7188,6 +7230,21 @@ function sp_cap(kind) {
 	if (kind == 'shadowsocksr') return { node: false, dev: true, geo: false, two: true, lim: 'SSR Plus+ 只能选直连或代理' };
 	return {};
 }
+// 「绕过中国大陆」开着没有（用户 11/29 00:0x 定的清单）：开着时大陆 IP 的连接不进插件，分流选代理对它们不生效。
+// fix：ocpass = 软件、网站的网址写进 OpenClash 的「不绕过」名单（DNS 经过 dnsmasq 才有用：用防火墙转发 DNS 的 OpenClash 不看这个名单）；
+//      pwproxy = 写进 PassWall 的代理列表（排在中国列表前面，要开着「使用代理列表」）；list = HomeProxy、SSR Plus+ 本来就写进它们的代理列表；null = 修不了（Nikki）
+// 不管哪种：自己查 DNS 的 App（微博这类）连大陆 IP 的那部分照样直连（网址名单靠路由器的 DNS 才认得出 IP）
+function sp_byp(kind) {
+	let e = getenv('CMCP_SP_BYP');
+	if (e != null) { try { return json(e); } catch (er) { return { on: false }; } }
+	let g = (k) => '' + (uci_get(k) ?? '');
+	if (kind == 'openclash') return g('openclash.config.china_ip_route') == '1' ? { on: true, fix: g('openclash.config.enable_redirect_dns') != '2' ? 'ocpass' : null } : { on: false };
+	if (kind == 'nikki') return g('nikki.proxy.bypass_china_mainland_ip') == '1' || g('nikki.proxy.bypass_china_mainland_ip6') == '1' ? { on: true, fix: null } : { on: false };
+	if (kind == 'passwall') return g('passwall.@global[0].chn_list') == 'direct' ? { on: true, fix: g('passwall.@global[0].use_proxy_list') == '0' ? null : 'pwproxy' } : { on: false };
+	if (kind == 'homeproxy') return g('homeproxy.config.routing_mode') == 'bypass_mainland_china' ? { on: true, fix: 'list' } : { on: false };
+	if (kind == 'shadowsocksr') return g('shadowsocksr.@global[0].run_mode') == 'router' ? { on: true, fix: 'list' } : { on: false };
+	return { on: false };
+}
 // 能选的去向：groups（PassWall 的负载均衡、自动选择节点，HomeProxy 的路由节点）、nodes（单个节点）、main（「代理」走的那个，没有 = null）
 function sp_px_list(kind) {
 	let gs = [], ns = [], seen = {}, mg0 = null;
@@ -7219,10 +7276,15 @@ function sp_px_list(kind) {
 	return { groups: gs, nodes: slice(ns, 0, 500), main: mg0 };
 }
 // 现在有哪些策略组（null = 读不到：插件没在跑）
+// 一次请求里只问一次（split_set 校验、写规则、再 split_get，以前要问 /proxies 四五次，节点多时很慢：用户 11/29 报分流加载慢）
+let SP_PXC = null, SP_PVC = null;
 function sp_proxies() {
-	let f = getenv('CMCP_SP_PROXIES');
-	if (f) return cmcp_readj(f, null)?.proxies;
-	try { return api('GET', '/proxies', null, 5)?.proxies; } catch (e) { return null; }
+	if (SP_PXC) return SP_PXC.v;
+	let f = getenv('CMCP_SP_PROXIES'), v = null;
+	if (f) v = cmcp_readj(f, null)?.proxies;
+	else try { v = api('GET', '/proxies', null, 5)?.proxies; } catch (e) {}
+	SP_PXC = { v };
+	return v;
 }
 function sp_groups() {
 	let k = sp_kind();
@@ -7236,6 +7298,7 @@ function sp_groups() {
 // 订阅合集（proxy-providers）里的节点：规则里不能直接写它们（OpenClash 会跳过这条自定义规则，Nikki 会起不来），不让单独选、也不当候选。
 // 读不到（老内核没有这个接口）当成没有。测试用 CMCP_SP_PROVIDERS（假的 /providers/proxies 结果）
 function sp_prov_nodes() {
+	if (SP_PVC) return SP_PVC;
 	let f = getenv('CMCP_SP_PROVIDERS'), r = null, out = {};
 	if (f) r = cmcp_readj(f, null);
 	else try { r = api('GET', '/providers/proxies', null, 5); } catch (e) {}
@@ -7244,6 +7307,7 @@ function sp_prov_nodes() {
 		if (k == 'default' || pv?.vehicleType == 'Compatible') continue;
 		for (let x in (type(pv?.proxies) == 'array' ? pv.proxies : [])) if (x?.name) out[x.name] = 1;
 	}
+	SP_PVC = out;
 	return out;
 }
 // 单个节点（用户 11/27：能选机场里的节点）：不是策略组、不是直连 / 拒绝这些内置的。名字里有逗号的写不进规则，不列。带延迟和地区（按地区分组显示）
@@ -7274,7 +7338,7 @@ function sp_names() {
 function sp_dom(d) {
 	d = lc(trim('' + (d ?? '')));
 	d = replace(d, /^[a-z]+:\/\//, ''); d = replace(d, /[\/?#:].*$/, ''); d = replace(d, /^(\*\.|\.)+/, ''); d = replace(d, /^www\./, '');
-	return length(d) <= 253 && match(d, /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/) ? d : null;
+	return sp_host_ok(d, true) ? d : null;
 }
 // 插件没在跑时：从配置文件里读策略组的名字（订阅更新后起不来，就靠这个发现组没了）
 function sp_cfg_groups(kind) {
@@ -7414,6 +7478,15 @@ function sp_oc_order_bad() {
 	}
 	return false;
 }
+// 去掉自定义规则里分流那几行。规则集声明（rule-providers 里）有 4 行：名字那行带标记，下面 3 行缩进更深；一起去掉
+function sp_oc_strip(s) {
+	let skip = 0;
+	return join('\n', filter(split(s, '\n'), (l) => {
+		if (skip > 0) { if (match(l, /^[ \t][ \t][ \t][ \t][ \t]*(type|behavior|path):/)) { skip--; return false; } skip = 0; }
+		if (index(l, SP_MARK) >= 0) { skip = match(l, /^[ \t]+cmcp_sp_/) ? 3 : 0; return false; }
+		return true;
+	}));
+}
 function sp_oc_write(rules) {
 	mkdir(SP_DIR);
 	let old = split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n'), want = {};
@@ -7423,13 +7496,7 @@ function sp_oc_write(rules) {
 	for (let f in want) if (readfile(SP_DIR + '/' + f) != want[f]) { writefile(SP_DIR + '/' + f, want[f]); push(SP_CHG, replace(f, /\.yaml$/, '')); }
 	let s = readfile(SP_CUSTOM);
 	if (s == null) s = 'rules:\n';
-	// 规则集声明（rule-providers 里）有 4 行：名字那行带标记，下面 3 行缩进更深；一起去掉
-	let skip = 0;
-	s = join('\n', filter(split(s, '\n'), (l) => {
-		if (skip > 0) { if (match(l, /^[ \t]{4,}(type|behavior|path):/)) { skip--; return false; } skip = 0; }
-		if (index(l, SP_MARK) >= 0) { skip = match(l, /^[ \t]+cmcp_sp_/) ? 3 : 0; return false; }
-		return true;
-	}));
+	s = sp_oc_strip(s);
 	let rl = join('', map(rules, (g) => sprintf('- RULE-SET,%s,%s %s\n', g.name, g.to, SP_MARK)));
 	let pv = join('', map(rules, (g) => sprintf('  %s: %s\n    type: file\n    behavior: classical\n    path: ./rule_provider/%s.yaml\n', g.name, SP_MARK, g.name)));
 	if (length(rules)) {
@@ -7475,7 +7542,7 @@ const SP_CUSTOM2 = getenv('CMCP_SP_CUSTOM2') || '/etc/openclash/custom/openclash
 function sp_own_parse(l) {
 	let m = match(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
 	if (!m) return null;
-	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]{1,30})\]/);
+	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]+)\]/); if (tag && length(tag[1]) > 30) tag = null;
 	return { ty: m[1], v: trim(m[2]), t: trim(m[3]), tag: tag ? trim(tag[1]) : '' };
 }
 function sp_own(kind) {
@@ -7529,7 +7596,7 @@ function sp_mark(o) {
 	if (any) writefile(ETC + '/split.grp', '1'); else unlink(ETC + '/split.grp');
 }
 /* ---- 别的插件：写规则、备份、重启后检查（说明见上面「别的插件」那一段） ---- */
-const SP_PXS = ETC + '/split_px.json', SP_BAK = ETC + '/split_bak';
+const SP_PXS = ETC + '/split_px.json', SP_BAK = ETC + '/split_bak', SP_PURGED = ETC + '/split.purged'; // split.purged：卸载时清掉了写进插件的规则（见 sp_purge）
 let SP_SJ0 = null; // 这次改之前的 split.json（备份用：分流设置要跟插件设置一起退回）
 function sp_pxs() { let o = cmcp_readj(SP_PXS, {}); return type(o) == 'object' ? o : {}; }
 function sp_uci(cmds, cfg) {
@@ -7583,6 +7650,36 @@ function sp_list_read(f) {
 	return ls;
 }
 const sp_list_cur = (ls) => filter(map(ls, (l) => trim(l)), (l) => length(l) && !match(l, /^#/));
+// 「绕过中国大陆」开着时选了代理的软件、网站的网址：写进 OpenClash 的「不绕过」名单 / PassWall 的代理列表（用户 11/29 00:0x 定）。
+// 写成一段：开头结尾各一行注释（卸载时按这两行删），中间的网址记在 split_px.json，下次只删自己写过的，你自己写的行不动
+const SP_BLK0 = '# [cmcp-split] 路由器面板「分流」加的：开着绕过中国大陆时选了代理的软件和网站，不要改这一段', SP_BLK1 = '# [cmcp-split] 到这里';
+const SP_OCPASS = getenv('CMCP_SP_OCPASS') || '/etc/openclash/custom/openclash_custom_chnroute_pass.list';
+function sp_pw_rules() { return stat(SP_R + '/etc/passwall/rules') ? SP_R + '/etc/passwall/rules' : SP_R + '/usr/share/passwall/rules'; }
+function sp_byp_doms(o) {
+	let l = [];
+	for (let g in sp_rules(o, 'PROXY')) if (g.kind == 'a' && g.to != 'DIRECT') for (let x in g.lines) { let v = replace(x, /^DOMAIN-SUFFIX,/, ''); if (index(l, v) < 0) push(l, v); }
+	return slice(sort(l), 0, 3000);
+}
+// 返回改了没有（改了要重启插件）。key：split_px.json 里记这个文件写过哪些
+function sp_blk_write(f, doms, key, bak) {
+	let pxs = sp_pxs(), mine = pxs.blk?.[key] ?? [], ls = sp_list_read(f);
+	if (!stat(f) && !length(doms)) return false;
+	let keep = filter(ls, (l) => { let t = trim(l); return t != SP_BLK0 && t != SP_BLK1 && index(mine, t) < 0; });
+	while (length(keep) && trim(keep[length(keep) - 1]) == '') pop(keep);
+	let out = length(doms) ? [...keep, SP_BLK0, ...doms, SP_BLK1] : keep;
+	if (join('\n', out) == join('\n', ls)) return false;
+	if (bak) bak(f);
+	writefile(f + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : ''));
+	rename(f + '.cmcp_tmp', f);
+	pxs.blk ??= {}; pxs.blk[key] = doms; cmcp_writej(SP_PXS, pxs);
+	return true;
+}
+// OpenClash：IPv4、IPv6 两个名单都写（china_ip6_route 关着时 IPv6 那个不用，写上不影响）
+function sp_oc_pass(o, kind) {
+	let b = sp_byp(kind), doms = b.on && b.fix == 'ocpass' ? sp_byp_doms(o) : [], bk = getenv('CMCP_SP_KIND') ? null : (f) => oc_backup_file('chnroute', f), c = false;
+	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_write(f, doms, f, bk)) c = true;
+	return c;
+}
 // PassWall / PassWall 2：返回要不要重启
 function sp_pw_id(st, t) { for (let s in st.nodes) if (s.protocol != '_shunt' && sp_lab(s, 'remarks') == t) return s['.name']; return null; }
 function sp_pw_write(kind, rules) {
@@ -7735,13 +7832,18 @@ function sp_px_write(o, kind) {
 	if (cap.need) return false; // 主节点还不是分流类型：先不写，分流页上让你先换
 	if (cap.two) return sp_two_write(o, kind);
 	let rules = filter(sp_rules(o, 'PROXY'), (g) => (cap.geo || g.kind != 'g') && (cap.dev || g.kind != 'd'));
-	return kind == 'homeproxy' ? sp_hp_write(rules) : sp_pw_write(kind, rules);
+	if (kind == 'homeproxy') return sp_hp_write(rules);
+	let need = sp_pw_write(kind, rules);
+	// PassWall 开着「中国列表直连」：选了代理的网址也写进它的代理列表（排在中国列表前面）
+	if (kind == 'passwall') { let b = sp_byp(kind); if (sp_blk_write(sp_pw_rules() + '/proxy_host', b.on && b.fix == 'pwproxy' ? sp_byp_doms(o) : [], 'pw_proxy_host', (f) => sp_bak(kind))) need = true; }
+	return need;
 }
 function sp_apply(o, kind) {
 	sp_mark(o);
 	if (!sp_clash(kind)) { let need = sp_px_write(o, kind); if (need) { o.pending = true; cmcp_writej(SP_F, o); } return { restart: need }; }
 	let groups = sp_groups() ?? sp_cfg_groups(kind), mg = sp_main(groups);
 	let rules = sp_rules(o, mg), need = kind == 'nikki' ? sp_nk_write(rules) : sp_oc_write(rules);
+	if (kind == 'openclash' && sp_oc_pass(o, kind)) need = true;
 	if (kind == 'openclash' && !need) for (let n in SP_CHG) try { if (!getenv('CMCP_SP_PROXIES')) api('PUT', '/providers/rules/' + n, null, 10); } catch (e) {}
 	if (need) { o.pending = true; cmcp_writej(SP_F, o); }
 	return { restart: need };
@@ -7768,24 +7870,26 @@ P.split_get = function() {
 	let groups = sp_groups(), live = groups != null, nodes = live ? sp_nodes() ?? [] : [];
 	groups ??= sp_cfg_groups(kind) ?? [];
 	let devs = [];
+	DEV_LITE = true;
 	try { devs = P.devices().devices ?? []; } catch (e) {}
+	DEV_LITE = false;
 	// 选的单个节点：现在通不通、挂了会换到哪个（跟特色功能「节点挂了自动换」一样给个预告；用 OpenClash / Nikki 记的最近一次延迟，不另外测）
 	let pv = [], used = {};
 	for (let x in sp_each(o)) if (index(o.nk ?? [], x[2]) >= 0) used[x[2]] = 1;
 	if (live && sp_clash(kind)) {
-		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n);
+		let dm = {}, nm = map(filter(nodes, (x) => !x.p), (x) => x.n), sk = node_skip_get();
 		for (let x in nodes) dm[x.n] = x.d;
 		for (let n in keys(used)) {
 			let best = null;
 			let sb = sp_sibs(n, nm);
-			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
+			for (let tier in [sb.s, sb.r]) { for (let x in tier) if (dm[x] > 0 && index(sk, x) < 0 && (!best || dm[x] < dm[best])) best = x; if (best) break; }
 			push(pv, { n, d: dm[n] ?? 0, sibs: length(sb.s) + length(sb.r), to: best, td: best ? dm[best] : 0, same: !!best && index(sb.s, best) >= 0 });
 		}
 	}
 	let own = sp_own(kind);
 	return {
-		kind, pxn: SP_PXN[kind] ?? kind, cap, live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
-		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes,
+		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: o.moved ?? [], nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
+		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes, skip: node_skip_get(),
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
 	};
@@ -7863,9 +7967,11 @@ P.split_set = function(a) {
 	if ((a?.dev || a?.fam) && !cap.dev) die('这个版本的 ' + nm + ' 不能按设备分流：升级 ' + nm + ' 后再设');
 	if (a?.geo && t && !cap.geo) die(nm + ' 不能按国家和地区分流');
 	if (cap.two && t && t != 'DIRECT' && t != 'PROXY') die(split(cap.lim, '\n')[0]);
+	// 开着「绕过中国大陆」时中国大陆选代理：大陆 IP 根本不进插件，选了也不生效（用户 11/29 00:0x 定：直接禁止）
+	if (a?.geo && x?.id == 'CN' && t && t != 'DIRECT' && sp_byp(kind).on) die('开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 ' + nm + ' 里关掉它');
 	if (a?.fam) {
 		let uid = '' + (a.fam.uid ?? '');
-		if (!match(uid, /^[A-Za-z0-9_-]{1,64}$/)) die('选一个家人');
+		if (!sp_w(uid, /^[A-Za-z0-9_-]+$/, 64)) die('选一个家人');
 		if (a.fam.on) o.fam[uid] = 'DIRECT'; else delete o.fam[uid];
 		cmcp_writej(SP_F, o);
 		let r = sp_apply(o, kind), g = P.split_get();
@@ -7946,10 +8052,17 @@ P.split_learn = function(a) {
 		// 用户 11/28：按 MAC 认设备（IPv4、IPv6 都算）；老面板只带 IP，按 IP 找 MAC
 		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
 		if (!mac && !ip) die('这台设备现在没有 IP，等它连上网再识别');
+		// 记不到 DNS 又没有应用过滤（OAF）的不让开始，免得白等 3 分钟（用户 11/29 00:0x 清单第 7 条）。查不了（老的识别程序）就照常开始
+		let mode = sp_learn_mode(sp_kind());
+		if (mode == 'dns') {
+			let ck = null;
+			try { ck = json(sh(SBIN + '/cmcp-splearn check 2>/dev/null').out ?? ''); } catch (e) {}
+			if (type(ck) == 'object' && ck.dns === false && !ck.oaf) die('这台路由器识别不了：dnsmasq 设了不记查询（' + (ck.why ?? '配置文件') + ' 里的 log-facility=/dev/null） 也没有应用过滤（OAF）\n在「网站」里手动加网址');
+		}
 		// 每次识别一个编号：上一次还在跑的发现编号变了就自己停（不会跟这次的混在一起）
 		let rid = rand_str(10);
 		// 用 OpenClash / Nikki 的读它们的日志；别的插件让 dnsmasq 记这几分钟的 DNS 查询（用户 11/28：开始和结束各重启一次 dnsmasq）
-		cmcp_writej(SP_LEARN, { rid, ip, mac, name: substr('' + (a?.name ?? ''), 0, 40), at: time(), until: time() + SP_LEARN_SECS, hosts: {}, dips: {}, nohost: 0, run: true, mode: sp_learn_mode(sp_kind()) });
+		cmcp_writej(SP_LEARN, { rid, ip, mac, name: substr('' + (a?.name ?? ''), 0, 40), at: time(), until: time() + SP_LEARN_SECS, hosts: {}, dips: {}, nohost: 0, run: true, mode });
 		sp_run(mac ? sprintf('%s/cmcp-splearn %s %d %s %s', SBIN, shq(mac), SP_LEARN_SECS, shq(rid), shq(ip)) : sprintf('%s/cmcp-splearn %s %d %s', SBIN, shq(ip), SP_LEARN_SECS, shq(rid)));
 		return P.split_learn({ act: 'get' });
 	}
@@ -7961,12 +8074,13 @@ P.split_learn = function(a) {
 	hl = slice(sort(hl, (x, y) => y[1] - x[1]), 0, 400);
 	for (let d in (type(o.dips) == 'object' ? o.dips : {})) push(dl, [d, +o.dips[d] || 0]);
 	dl = slice(sort(dl, (x, y) => y[1] - x[1]), 0, 100);
-	return { ip: o.ip, mac: o.mac ?? '', name: o.name ?? '', at: o.at, until: o.until, run: !!o.run && act != 'stop' && time() < (+o.until || 0) + 15, hosts: hl, dips: dl, nohost: +o.nohost || 0, err: o.err ?? null, mode: o.mode ?? 'clash' };
+	return { ip: o.ip, mac: o.mac ?? '', name: o.name ?? '', at: o.at, until: o.until, run: !!o.run && act != 'stop' && time() < (+o.until || 0) + 15, hosts: hl, dips: dl, nohost: +o.nohost || 0, err: o.err ?? null, mode: o.mode ?? 'clash', oaf: !!o.oaf, byp: o.byp ?? null };
 };
-// 识别软件时为了记 DNS 查询改过的 dnsmasq 设置：识别程序意外停了没来得及放回（被杀掉、断电重启），看门狗每分钟在这里放回去，免得一直记
-const SP_DNSON = getenv('CMCP_SPL_DNSON') || ETC + '/spl_dns.json';
+// 识别软件时为了记 DNS 查询改过的 dnsmasq 设置、临时关掉的「绕过中国大陆」（spl_bypass.json）：识别程序意外停了没来得及放回（被杀掉、断电重启），
+// 看门狗每分钟在这里放回去，免得一直记、一直不绕过
+const SP_DNSON = getenv('CMCP_SPL_DNSON') || ETC + '/spl_dns.json', SP_BYP = getenv('CMCP_SPL_BYP') || ETC + '/spl_bypass.json';
 function sp_learn_gc() {
-	if (!stat(SP_DNSON)) return;
+	if (!stat(SP_DNSON) && !stat(SP_BYP)) return;
 	let o = cmcp_readj(SP_LEARN, null);
 	if (type(o) == 'object' && o.run && time() < (+o.until || 0) + 60) return;
 	sp_run(SBIN + '/cmcp-splearn dnsoff');
@@ -8037,9 +8151,10 @@ function sp_delay(n) {
 }
 // 挑一个通的：同名的里有通的就挑延迟最低的，没有再看同地区的；excl 是刚试过不通的
 function sp_pick(sb, excl) {
+	let sk = node_skip_get(); // 「挂了不换到这些节点」（用户 11/29）
 	for (let tier in [sb?.s ?? [], sb?.r ?? []]) {
 		let best = null, bd = 0;
-		for (let x in tier) { if (x == excl) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
+		for (let x in tier) { if (x == excl || index(sk, x) >= 0) continue; let d = sp_delay(x); if (d > 0 && (!best || d < bd)) { best = x; bd = d; } }
 		if (best) return best;
 	}
 	return null;
@@ -8123,6 +8238,11 @@ P.split_check = function() {
 	sp_learn_gc();
 	let kind = sp_kind(), o = sp_read();
 	if (!kind) return { ok: true };
+	// 普通卸载清掉了写进插件的规则、分流设置留着（split.purged）：重装后按设置重新写回去，标「还没生效」，等你在分流页点「现在重启」
+	if (stat(SP_PURGED)) {
+		unlink(SP_PURGED);
+		if (sp_clash(kind) || !sp_cap(kind).need) { sp_apply(o, kind); o = sp_read(); }
+	}
 	if (!sp_clash(kind) && sp_cap(kind).need) return { ok: true }; // PassWall 主节点还不是分流类型：分流没写进去，不用查
 	// Nikki：「不走代理」名单跟它的访问控制对不上（还原了备份、原版页面里删了）就补上（48-nikki.uc 的 nk_black_sync，对得上什么也不做）
 	if (kind == 'nikki') for (let f in BL_HOOK) try { f(false); } catch (e) {}
@@ -8192,10 +8312,120 @@ P.split_check = function() {
 	return { ok: true, moved: gone };
 };
 
+/* ---- 卸载时清掉分流写进插件的东西（用户 11/29 定：只删面板加的；删完先问一次要不要重启插件，回车默认不重启）----
+ * uninstall.sh 用 CMCP_CLI=split_purge 直接运行接口程序（不经过网页服务：网页服务一定会设 REQUEST_METHOD，外面传不进这个变量）。
+ * 装着的插件都清（以前换过插件的也会有）：
+ *   OpenClash：自定义规则里带 # [cmcp-split] 的行、规则集文件 cmcp_sp_*.yaml、「不绕过」名单里那一段
+ *   Nikki：cmcp_sp_* 规则
+ *   PassWall / PassWall 2：cmcp_sp_* 分流规则、分流节点里的 cmcp_sp_* 选项、代理列表那一段、面板建的分流节点 cmcp_shunt（是主节点就先换回它的默认节点，也就是换之前你用的）
+ *   HomeProxy：cmcp_sp_* 路由规则、cmcp_rn_* 路由节点、访问控制和网址列表里面板加的（split_px.json 记着），面板改过的「局域网代理模式」改回去
+ *   SSR Plus+：访问控制和网址列表里面板加的
+ * 面板建的节点（cmcp_shunt、cmcp_rn_*）你后来在别处用上了、或者在里面加了自己的规则：留着，说一声。
+ * purge（--purge）：连分流给设备加的固定 IP（dhcp host cmcp_split=1）一起删；普通卸载留着（用户 11/29：重装后分流接着用），并留下 split.purged，重装后 split_check 按设置重新写回去。
+ * 返回 { done: [清了的插件名], kept: [说明], pin: 删了几个固定 IP, restart: [要重启才生效、现在在跑的插件], rname } */
+// 名单文件里面板写的那一段（开头结尾两行注释）：结尾那行找不到就只删两行注释和记着的网址，不往后删
+function sp_blk_strip(f, mine) {
+	let ls = sp_list_read(f);
+	if (!length(ls)) return false;
+	let a = -1, b = -1;
+	for (let i = 0; i < length(ls); i++) { let t = trim(ls[i]); if (t == SP_BLK0 && a < 0) a = i; else if (t == SP_BLK1 && a >= 0 && b < 0) b = i; }
+	let out = a >= 0 && b > a ? [...slice(ls, 0, a), ...slice(ls, b + 1)] : filter(ls, (l) => { let t = trim(l); return t != SP_BLK0 && t != SP_BLK1 && index(mine ?? [], t) < 0; });
+	while (length(out) && trim(out[length(out) - 1]) == '') pop(out);
+	if (join('\n', out) == join('\n', ls)) return false;
+	writefile(f + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : ''));
+	rename(f + '.cmcp_tmp', f);
+	return true;
+}
+// 别的地方有没有用这个段名（选项的值等于它，或者列表里有它）
+// skip(段, 选项名) 返回 true 的不算（比如马上要改掉的主节点那一项）
+function sp_refs(secs, name, skip) {
+	for (let x in secs) {
+		if (x['.name'] == name) continue;
+		for (let k in keys(x)) { if (substr(k, 0, 1) == '.' || (skip && skip(x, k))) continue; let v = x[k]; if (v == name || (type(v) == 'array' && index(v, name) >= 0)) return true; }
+	}
+	return false;
+}
+function sp_purge(purge) {
+	let done = [], kept = [], chg = {}, pin = 0, pxs = sp_pxs(), nm = (k) => SP_PXN[k] ?? k;
+	let mark = (k) => { if (!chg[k]) { chg[k] = true; push(done, nm(k)); } };
+	// OpenClash
+	let s = readfile(SP_CUSTOM);
+	if (s != null) { let t = sp_oc_strip(s); if (t != s) { if (!getenv('CMCP_SP_KIND')) oc_backup_file('custom', SP_CUSTOM); writefile(SP_CUSTOM + '.cmcp_tmp', t); rename(SP_CUSTOM + '.cmcp_tmp', SP_CUSTOM); mark('openclash'); } }
+	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
+	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_strip(f, pxs.blk?.[f])) mark('openclash');
+	// Nikki
+	let cmds = [];
+	for (let x in (uci_load('nikki') ?? [])) if (x['.type'] == 'rule' && match(x['.name'], /^cmcp_sp_/)) push(cmds, 'delete ' + shq('nikki.' + x['.name']));
+	if (length(cmds)) { sp_uci(cmds, 'nikki'); mark('nikki'); }
+	// PassWall / PassWall 2
+	for (let kind in ['passwall', 'passwall2']) {
+		if (!length(uci_load(kind) ?? [])) continue;
+		let st = sp_pw(kind), rl = [], c2 = [];
+		for (let x in st.secs) if (x['.type'] == 'shunt_rules' && match(x['.name'], /^cmcp_sp_/)) push(rl, 'delete ' + shq(kind + '.' + x['.name']));
+		for (let x in st.nodes) for (let k in keys(x)) if (match(k, /^cmcp_sp_/)) push(c2, 'delete ' + shq(kind + '.' + x['.name'] + '.' + k));
+		let sn = st.by.cmcp_shunt;
+		if (sn) {
+			// 你在面板建的分流节点里加了自己的规则（选项名是你的分流规则）：留着
+			let mine = {}; for (let x in st.secs) if (x['.type'] == 'shunt_rules' && !match(x['.name'], /^cmcp_sp_/)) mine[x['.name']] = true;
+			let own = length(filter(keys(sn), (k) => mine[k]));
+			let isMain = st.mid == 'cmcp_shunt', dn = sn.default_node, back = isMain && dn && st.by[dn] && dn != 'cmcp_shunt';
+			let other = sp_refs(st.secs, 'cmcp_shunt', (x, k) => x['.type'] == 'global' && k == st.opt); // 老版 PassWall 的 udp_node 也指着它：算在别处用着
+			if (own || other || (isMain && !back)) push(kept, nm(kind) + ' 的「分流（路由器面板）」节点' + (own ? '里有你自己加的规则' : other ? '在别处用着' : '没有能换回去的默认节点') + '，留着没删');
+			else { if (isMain) push(c2, 'set ' + shq(kind + '.@global[0].' + st.opt + '=' + dn)); push(c2, 'delete ' + shq(kind + '.cmcp_shunt')); }
+		}
+		if (length(rl)) push(rl, 'set ' + shq(kind + '.@global[0].flush_set=1'));
+		if (length(rl) || length(c2)) { sp_uci([...rl, ...c2], kind); mark(kind); }
+		if (kind == 'passwall' && sp_blk_strip(sp_pw_rules() + '/proxy_host', pxs.blk?.pw_proxy_host)) mark(kind);
+	}
+	// HomeProxy、SSR Plus+：面板加进列表的（split_px.json 记着）
+	let lists = (kind, cfg, sec, cur, names) => {
+		let pk = pxs[kind] ?? {}, c = [];
+		for (let l in names) {
+			let m = pk[l] ?? [], v = as_list(cur[l]), out = filter(v, (x) => index(m, x) < 0);
+			if (length(out) != length(v)) { push(c, 'delete ' + shq(cfg + '.' + sec + '.' + l)); for (let x in out) push(c, 'add_list ' + shq(cfg + '.' + sec + '.' + l + '=' + x)); }
+		}
+		return c;
+	};
+	let files = (kind, fl) => { let pk = pxs[kind] ?? {}, any = false; for (let f in fl) { let m = pk[f[0]] ?? []; if (!length(m)) continue; let ls = sp_list_read(f[1]), out = filter(ls, (l) => index(m, trim(l)) < 0); if (length(out) != length(ls)) { writefile(f[1] + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : '')); rename(f[1] + '.cmcp_tmp', f[1]); any = true; } } return any; };
+	if (length(uci_load('homeproxy') ?? [])) {
+		let h = sp_hp(), c = [];
+		for (let r in h.rules) if (match(r['.name'], /^cmcp_sp_/)) push(c, 'delete ' + shq('homeproxy.' + r['.name']));
+		for (let r in h.rns) if (match(r['.name'], /^cmcp_rn_/)) {
+			if (sp_refs(h.secs, r['.name'], (x, k) => x['.type'] == 'routing_rule' && match(x['.name'], /^cmcp_sp_/))) push(kept, 'HomeProxy 的路由节点「' + sp_lab(r, 'label') + '」在别处用着，留着没删');
+			else push(c, 'delete ' + shq('homeproxy.' + r['.name']));
+		}
+		if (h.by.control) {
+			for (let x in lists('homeproxy', 'homeproxy', 'control', h.ctl, ['lan_direct_mac_addrs', 'lan_global_proxy_mac_addrs', 'lan_proxy_mac_addrs'])) push(c, x);
+			let m0 = pxs.homeproxy?.mode0, left = filter(as_list(h.ctl.lan_direct_mac_addrs), (x) => index(pxs.homeproxy?.lan_direct_mac_addrs ?? [], x) < 0);
+			if (m0 && h.ctl.lan_proxy_mode == 'except_listed' && !length(left)) push(c, 'set ' + shq('homeproxy.control.lan_proxy_mode=' + m0));
+		}
+		if (length(c)) { sp_uci(c, 'homeproxy'); mark('homeproxy'); }
+		if (files('homeproxy', [['dl', SP_R + '/etc/homeproxy/resources/direct_list.txt'], ['pl', SP_R + '/etc/homeproxy/resources/proxy_list.txt']])) mark('homeproxy');
+	}
+	if (length(uci_load('shadowsocksr') ?? [])) {
+		let x = sp_ssr(), c = x.ac ? lists('shadowsocksr', 'shadowsocksr', x.ac['.name'], x.ac, ['lan_bp_ips', 'lan_fp_ips']) : [];
+		if (length(c)) { sp_uci(c, 'shadowsocksr'); mark('shadowsocksr'); }
+		if (files('shadowsocksr', [['wl', SP_R + '/etc/ssrplus/white.list'], ['bl', SP_R + '/etc/ssrplus/black.list']])) mark('shadowsocksr');
+	}
+	// 固定 IP：只有彻底删除时才删（普通卸载留着，重装后分流还对得上设备）
+	if (purge) {
+		let c = [];
+		for (let x in (uci_load('dhcp') ?? [])) if (x['.type'] == 'host' && x.cmcp_split == '1') push(c, 'delete ' + shq('dhcp.' + x['.name']));
+		if (length(c)) { sp_uci(c, 'dhcp'); sp_run('/etc/init.d/dnsmasq reload'); pin = length(c); }
+	}
+	// 记的东西清掉：面板加过什么、改之前的备份（不然以后重启插件起不来时会把面板的规则放回去）
+	unlink(SP_PXS); sh('rm -rf ' + shq(SP_BAK));
+	let o = sp_read(); delete o.pending; delete o.nd;
+	if (!purge && (length(sp_each(o)) || length(o.fam))) { cmcp_writej(SP_F, o); writefile(SP_PURGED, '' + time()); }
+	// 要重启才生效的：改过、现在在跑的
+	let rs = [], run = getenv('CMCP_SP_RUNNING');
+	for (let k in keys(chg)) if (k != 'dhcp' && (run != null ? index(split(run, ' '), k) >= 0 : sh(sprintf('%s/cmcp-proxy running %s', SBIN, shq(k))).code == 0)) push(rs, k);
+	return { done, kept, pin, restart: rs, rname: join('、', map(rs, nm)) };
+}
 // 远程开关（remote.json 的 off：页面名列表）：出了问题的功能先关掉，等热补丁修好再开。大家都能读（view 组）
 P.remote_flags = function() {
 	let off = cmcp_readj(ETC + '/remote.json', null)?.off;
-	return { off: type(off) == 'array' ? filter(map(slice(off, 0, 50), (x) => '' + x), (x) => match(x, /^[a-z0-9_]{1,20}$/)) : [] };
+	return { off: type(off) == 'array' ? filter(map(slice(off, 0, 50), (x) => '' + x), (x) => sp_w(x, /^[a-z0-9_]+$/, 20)) : [] };
 };
 /* ---------------- 订阅更新：除 OpenClash 外的代理插件（用户 11/26：所有的都要适配） ----------------
  * Nikki（config subscription）、PassWall / PassWall 2（subscribe_list）、SSR Plus+（server_subscribe_item，老版本 server_subscribe.subscribe_url）、
@@ -8453,10 +8683,11 @@ P.xp_open = function(a) {
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
-		if (x.kind != 'clash' && match(pa, /^\/[^\r\n]{0,500}$/)) x.path = pa;
+		// 原来写的 {0,500} 超过路由器正则的上限 255，一运行到就报「Invalid contents of {}」：完整原版后台里点的「路由器:端口」页面（控制面板以外的）都打不开（6.0.1 起，11/29 查出）
+		if (x.kind != 'clash' && re_n(pa, /^\/[^\r\n]*$/, 1, 501)) x.path = pa;
 		// 完整原版后台里点的控制面板按钮（OpenClash / Nikki 的 Metacubexd、Zashboard、Yacd，地址是 /ui/名字/…）：认出是哪个，
 		// 跟面板「打开控制面板」一样换成远程地址的接口和密钥（用户 11/27：原来打开后要自己填后端地址）
-		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]{1,30})(\/|$)/i); if (u) a = { ...a, ui: lc(u[1]) }; }
+		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]+)(\/|$)/i); if (u && length(u[1]) <= 30) a = { ...a, ui: lc(u[1]) }; }
 	} else for (let y in xp_list()) if (y.id == '' + a?.id) x = y;
 	if (!x) die('没有这个页面');
 	if (!x.up) die(x.name + ' 没在运行（端口 ' + x.port + ' 没人在听）');
@@ -8469,7 +8700,7 @@ P.xp_open = function(a) {
 	if (x.kind == 'clash') {
 		let q = sprintf('hostname=%s&port=443&secret=%s', r.host, urlenc(x.secret ?? '')), ui = '' + (a?.ui ?? '');
 		// 面板「打开控制面板」带上用的是哪个（metacubexd / zashboard 的设置在 #/setup，yacd 在网址参数里）
-		to = !match(ui, /^[a-z0-9_-]{1,30}$/) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
+		to = !re_n(ui, /^[a-z0-9_-]+$/, 1, 30) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
 	}
 	return { url: sprintf('https://%s/__cmcpx?p=%d&e=%d&s=%s&to=%s', r.host, x.port, exp, sig, urlenc(to)), name: x.name, host: r.host, wait: 5 };
 };
@@ -8570,7 +8801,7 @@ P.move_in = function(a) {
 	let m = match(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
 	if (!m) die('搬家码不对：是旧路由器上「打包」后给的那一串');
 	let r = hub_call('/api/dev/move_get', { id: m[1] }, 30), b = '' + (r.blob ?? '');
-	if (!match(b, /^[0-9a-f]{90,}$/)) die('搬家包坏了：在旧路由器上重新打包');
+	if (!re_n(b, /^[0-9a-f]+$/, 90, null)) die('搬家包坏了：在旧路由器上重新打包');
 	let t = mv_tmp(), kf = mv_keyfile(t, m[2]), nonce = substr(b, 0, 24), mac = substr(b, 24, 64);
 	writefile(t + '/c', mv_unhex(substr(b, 88)));
 	if (mv_bkc(sprintf('hmac %s %s', shq(kf), shq(t + '/c'))) != mac) { sh('rm -rf ' + shq(t)); die('搬家码不对（钥匙对不上）'); }
@@ -8925,7 +9156,7 @@ function nk_prof() {
 	let p = uci_get('nikki.config.profile') ?? '', m = match(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
-function nk_id(id) { id = '' + (id ?? ''); if (!match(id, /^[A-Za-z0-9_]{1,40}$/)) die('订阅编号不对'); return id; }
+function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
 function nk_fname(n) {
 	n = '' + (n ?? '');
 	if (!length(n) || length(n) > 120 || index(n, '/') >= 0 || substr(n, 0, 1) == '.' || !match(n, /\.ya?ml$/)) die('文件名要以 .yaml 结尾，不能带 /');
@@ -9014,7 +9245,7 @@ P.nk_use = function(a) {
 const NK_KINDS = { nk_profile: NK_PROF, nk_sub: NK_SUBS, nk_run: NK_ROOT + '/etc/nikki/run' };
 function nk_fpath(kind, name) {
 	if (kind == 'nk_run') { if (name != 'config.yaml') die('只能看正在跑的 config.yaml'); return NK_KINDS.nk_run + '/config.yaml'; }
-	if (kind == 'nk_sub') { if (!match('' + name, /^[A-Za-z0-9_]{1,40}\.yaml$/)) die('文件名不对'); return NK_SUBS + '/' + name; }
+	if (kind == 'nk_sub') { if (!re_n('' + name, /^[A-Za-z0-9_]+\.yaml$/, 6, 45)) die('文件名不对'); return NK_SUBS + '/' + name; }
 	return NK_PROF + '/' + nk_fname(name);
 }
 // 用 Nikki 的内核检查配置（mihomo -t）；没有内核就不查
@@ -9336,6 +9567,13 @@ function reqlog(msg, t0, r) {
 
 
 function main() {
+	// 卸载脚本直接运行（不经过网页服务）：清掉分流写进插件的东西（用户 11/29，见 42-split.uc 的 sp_purge）。网页服务一定会设 REQUEST_METHOD，从外面传不进这两个变量
+	if (getenv('CMCP_CLI') == 'split_purge' && getenv('REQUEST_METHOD') == null) {
+		let r = null;
+		try { r = sp_purge(getenv('CMCP_PURGE') == '1'); } catch (e) { r = { error: type(e) == 'object' ? e.message : '' + e }; }
+		print(sprintf('%J\n', r));
+		return;
+	}
 	let c = conf();
 	let token = c.token ?? '', ckey = c.ckey ?? '';
 	let path = getenv('PATH_INFO') ?? '';

@@ -59,6 +59,11 @@ try {
 	// 完整原版后台里拦下来的「路由器:端口」：按端口开
 	r = await cgi('xp_open', { port: 3001, path: '/#/settings' });
 	ok('按端口开：认识的用它的名字，路径用原版后台里的', r.result?.name === 'AdGuard Home' && new URL(r.result.url).searchParams.get('to') === '/#/settings', JSON.stringify(r));
+	// 11/29：原来的 {0,500} 超过路由器正则上限 255，路由器上这一步一律报错（测试机的正则没上限，静态检查 test_mcp_static 查次数）；现在长度另外判断、整串对上
+	const toOf = (x) => x.result?.url ? new URL(x.result.url).searchParams.get('to') : 'ERR ' + JSON.stringify(x.error ?? x);
+	ok('按端口开：路径最长 501 个字', toOf(await cgi('xp_open', { port: 3001, path: '/' + 'a'.repeat(500) })) === '/' + 'a'.repeat(500));
+	ok('按端口开：超过 501 个字的路径不用，开首页', toOf(await cgi('xp_open', { port: 3001, path: '/' + 'a'.repeat(501) })) === '/');
+	ok('按端口开：路径里有换行不用（ucode 的 ^ $ 认每一行，要整串对上）', toOf(await cgi('xp_open', { port: 3001, path: 'x\n/#/settings' })) === '/');
 	r = await cgi('xp_open', { port: 9093, path: '/ui/?hostname=192.168.1.1&port=9093' });
 	ok('按端口开控制面板：换成这个地址的接口（不用原版后台里的局域网地址）', /^\/ui\/\?hostname=abcd2345-x\.panel\.example&port=443/.test(new URL(r.result.url).searchParams.get('to')));
 	r = await cgi('xp_open', { port: 9093, ui: 'metacubexd' });

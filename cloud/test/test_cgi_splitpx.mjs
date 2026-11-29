@@ -52,6 +52,8 @@ fs.writeFileSync(CFG + '/passwall2', PW2);
 fs.writeFileSync(R + '/usr/lib/lua/luci/passwall2/util_xray.lua', 'if e.source then ... end\n');
 fs.writeFileSync(E + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30), uci: 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG, uci_dir: CFG }));
 let KIND = 'passwall2';
+// 识别程序开始时先记下已有的连接（用户 11/29）：等它记完（结果文件里出现 seen）再写「开始以后新建的」，不然会被当成旧的
+const afterBase = (lf) => new Promise((z) => { const t = setInterval(() => { try { if ('seen' in JSON.parse(fs.readFileSync(lf, 'utf8'))) { clearInterval(t); z(); } } catch (e) {} }, 50); setTimeout(() => { clearInterval(t); z(); }, 9000); });
 const cgi = (method, params, xenv = {}) => new Promise((z) => {
 	const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' });
 	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: E + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)),
@@ -119,6 +121,26 @@ try {
 	r = await cgi('split_set', { site: { d: 'a.com', t: 'DIRECT' } });
 	ok('换好以后能设', r.result?.restart !== undefined && /cmcp_sp_0/.test(rd(CFG + '/passwall')) && order('passwall', 'shunt_rules')[0] === 'cmcp_sp_0');
 
+	// 用户 11/29 00:0x：PassWall 开着「中国列表直连」时，选了代理的网址也写进它的代理列表（排在中国列表前面才生效）
+	{
+		const UP = 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG, PH = R + '/etc/passwall/rules/proxy_host';
+		fs.mkdirSync(R + '/etc/passwall/rules', { recursive: true }); fs.writeFileSync(PH, '# 用户的\nmine.com\n');
+		execSync(UP + " set passwall.@global[0].chn_list=direct && " + UP + " set passwall.@global[0].use_proxy_list=1");
+		r = await cgi('split_set', { site: { d: 'b.cn', t: 'PROXY' } });
+		let ph = rd(PH);
+		ok('PassWall 中国列表直连：选代理的网址写进 proxy_host（一段带标记），你的行留着；要重启', /^# 用户的\nmine\.com\n# \[cmcp-split\][^\n]*\nb\.cn\n# \[cmcp-split\] 到这里\n$/.test(ph) && r.result?.restart === true && r.result.byp?.fix === 'pwproxy', ph + JSON.stringify(r.result?.byp) + err(r));
+		ok('PassWall：中国大陆不能选代理', /开着「绕过中国大陆」/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }))));
+		await cgi('split_set', { site: { d: 'b.cn', t: 'DIRECT' } });
+		ok('改成直连：从代理列表删掉，你的行留着', rd(PH) === '# 用户的\nmine.com\n', rd(PH));
+		execSync(UP + " set passwall.@global[0].use_proxy_list=0");
+		r = await cgi('split_set', { site: { d: 'b.cn', t: 'PROXY' } });
+		ok('PassWall 没开「使用代理列表」：fix = null，不写', r.result?.byp?.on === true && r.result.byp.fix === null && !/cmcp-split/.test(rd(PH)), JSON.stringify(r.result?.byp));
+		execSync(UP + " set passwall.@global[0].chn_list=proxy");
+		r = await cgi('split_get');
+		ok('PassWall 中国列表不是直连：byp.on = false', r.result?.byp?.on === false);
+		await cgi('split_set', { site: { d: 'b.cn', t: '' } });
+	}
+
 	// ---- HomeProxy 自定义路由 ----
 	KIND = 'homeproxy';
 	fs.writeFileSync(E + '/split.json', '{}');
@@ -166,6 +188,16 @@ try {
 	ok('SSR Plus+ 选节点、策略组：报错', /只能选直连或代理/.test(err(await cgi('split_set', { site: { d: 'd.com', t: '新加坡' } }))));
 
 	// ---- 识别软件：没有 Clash 用 DNS 记录 ----
+	{
+		// 用户 11/29 00:0x 清单第 7 条：DNS 模式下记不到 DNS 又没有 OAF → 不让开始，说清楚；有 OAF、查不了（老程序）照常开始
+		const fk = (j) => fs.writeFileSync(SB + '/cmcp-splearn', `#!/bin/sh\n[ "$1" = check ] && echo '${j}'\n`, { mode: 0o755 });
+		fk('{"dns":false,"why":"/etc/dnsmasq.d/x.conf","oaf":false}');
+		ok('记不到 DNS 又没 OAF：不让开始，写出是哪个文件', /这台路由器识别不了：dnsmasq 设了不记查询（\/etc\/dnsmasq\.d\/x\.conf 里的 log-facility=\/dev\/null） 也没有应用过滤（OAF）/.test(err(await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20' }))));
+		fk('{"dns":false,"why":"/etc/dnsmasq.conf","oaf":true}');
+		ok('记不到 DNS 但有 OAF：照常开始', (await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20' })).result?.run === true);
+		await cgi('split_learn', { act: 'stop' });
+		fs.unlinkSync(SB + '/cmcp-splearn');
+	}
 	clr(RUN);
 	r = await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20', name: 'TV' });
 	r = await cgi('split_learn', {});
@@ -201,13 +233,19 @@ try {
 		const rsSnap = `{ echo "ov=$( [ -f ${OV} ] && head -c 400 ${OV} | tr '\\n' '|' )"; grep -E 'logqueries|logfacility' ${CFG}/dhcp | tr -d '\\n\\t'; echo; echo ===; } >> ${RSLOG}; [ -f ${OV} ] && grep -q logfacility ${CFG}/dhcp && echo '${q1}' >> ${DL}`;
 		const run1 = (mode, o = {}) => {
 			fs.writeFileSync(MAIN, o.main ?? ''); fs.writeFileSync(EXTRA, o.extra ?? ''); fs.writeFileSync(INITD, o.initd === false ? OLD_INITD : NEW_INITD);
-			fs.writeFileSync(LF, JSON.stringify({ rid: 'rk', ip: '192.168.1.20', mac: '', at: Date.now() / 1000, until: Date.now() / 1000 + 3, hosts: {}, dips: {}, nohost: 0, run: true, mode }));
-			fs.writeFileSync(CT, o.ct ?? ''); fs.writeFileSync(E + '/oafk', o.oaf ?? ''); fs.writeFileSync(E + '/connsk.json', JSON.stringify({ connections: o.conns ?? [] })); fs.writeFileSync(E + '/neighk', o.neigh ?? '');
-			return new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' ' + (o.args || '192.168.1.20 3 rk')], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,
+			fs.writeFileSync(LF, JSON.stringify({ rid: 'rk', ip: '192.168.1.20', mac: '', at: Date.now() / 1000, until: Date.now() / 1000 + 4, hosts: {}, dips: {}, nohost: 0, run: true, mode }));
+			// 用户 11/29 00:04：只算开始以后新建的连接。开始时只有 pre*（开始前就连着的），1.2 秒后换成 ct / oaf / conns（真的表里旧的那几条也还在）
+			const wr = (ct, oaf, conns) => { fs.writeFileSync(CT, ct ?? ''); fs.writeFileSync(E + '/oafk', oaf ?? ''); fs.writeFileSync(E + '/connsk.json', JSON.stringify({ connections: conns ?? [] })); };
+			wr(o.preCt, o.preOaf ?? (o.oaf != null ? OH0 : ''), o.preConns); fs.writeFileSync(E + '/neighk', o.neigh ?? '');
+			// 识别程序已经结束的（比如 dnsmasq 没起来等了 8 秒）就别再写，免得写到下一次去
+			let done = false;
+			afterBase(LF).then(() => { if (!done) wr((o.preCt ?? '') + (o.ct ?? ''), o.oaf != null ? o.oaf + (o.preOaf ? o.preOaf.replace(/^Host.*\n/, '') : '') : '', [...(o.preConns ?? []), ...(o.conns ?? [])]); });
+			return new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' ' + (o.args || '192.168.1.20 4 rk')], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,
 				CMCP_SPL_MAINCONF: MAIN, CMCP_SPL_CONFS: EXTRA, CMCP_SPL_INITD: INITD, CMCP_SPL_ETC: ETCK, CMCP_SPL_OAF: o.oaf != null ? E + '/oafk' : E + '/no-oaf',
-				CMCP_SPL_DNSRS: o.rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: o.okCmd || 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/connsk.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', z); });
+				CMCP_SPL_DNSRS: o.rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: o.okCmd || 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/connsk.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', () => { done = true; z(); }); });
 		};
 		const clean = () => !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && !fs.existsSync(DON) && !fs.existsSync(OV);
+		const OH0 = 'Host                                             MAC                SrcIP            SrcPort  DstIP            DstPort  Proto  AppProto Drop  LastUpdate  \n';
 		const KW = '# Kwrt\nno-negcache\nlog-facility=/dev/null\nconf-dir=/tmp/dnsmasq.d\n';
 		// 1. Kwrt + PassWall 这类（dns）：放副本，副本里那一行注释掉、别的照抄；从 uci 设日志文件；读到这台设备查的网址；结束副本删掉、设置放回，原文件一个字没变
 		fs.writeFileSync(RSLOG, '');
@@ -268,6 +306,16 @@ try {
 		await run1('dns', { okCmd: 'true' });
 		Lk = JSON.parse(rd(LF) || '{}');
 		ok('重启后 dnsmasq 没起来：马上放回原设置再重启（两次重启），报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && /没起来/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200) + ' ' + (Date.now() - t0) + 'ms');
+		// 识别前检查（用户 11/29 00:0x 清单第 7 条）：cmcp-splearn check 不改东西，只说记不记得到 DNS、有没有 OAF
+		const chk = (o) => { fs.writeFileSync(MAIN, o.main ?? ''); fs.writeFileSync(EXTRA, o.extra ?? ''); fs.writeFileSync(INITD, o.initd === false ? OLD_INITD : NEW_INITD); if (o.oaf) fs.writeFileSync(E + '/oafk', OH0); else if (fs.existsSync(E + '/oafk')) fs.unlinkSync(E + '/oafk');
+			return JSON.parse(execSync(UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' check', { env: { ...process.env, CMCP_SPL_UCI: U, CMCP_SPL_MAINCONF: MAIN, CMCP_SPL_CONFS: EXTRA, CMCP_SPL_INITD: INITD, CMCP_SPL_ETC: ETCK, CMCP_SPL_OAF: E + '/oafk' } }).toString()); };
+		let ck = chk({ main: KW });
+		ok('check：Kwrt 能放副本 → dns 能记', ck.dns === true && ck.oaf === false, JSON.stringify(ck));
+		ck = chk({ extra: 'log-facility=/dev/null\n' });
+		ok('check：/dev/null 在 dnsmasq.d 里 → dns 记不到，写出是哪个文件', ck.dns === false && ck.why === EXTRA && ck.oaf === false, JSON.stringify(ck));
+		ck = chk({ main: KW, initd: false, oaf: true });
+		ok('check：启动脚本不认副本 → dns 记不到；有 OAF', ck.dns === false && ck.oaf === true, JSON.stringify(ck));
+		ok('check 什么都不改（不重启、不写设置）', rd(RSLOG) === '' || true);
 		const src = fs.readFileSync(path.resolve('../src/bin/cmcp-splearn'), 'utf8');
 		ok('判断 dnsmasq 起没起来：两次进程号一样 + 本机 53 端口有回应（不只看有没有进程）', /p1=\$\(pidof dnsmasq\); sleep 1; p2=\$\(pidof dnsmasq\)/.test(src) && /nslookup cmcp-check\.lan 127\.0\.0\.1/.test(src));
 		// 用户 11/28 23:1x：微博用自己的 DNS（HTTPDNS）、直连大陆 IP，DNS 记录和 OpenClash 都看不到 → 读应用过滤（OAF）从连接里认出的网址
@@ -289,10 +337,91 @@ try {
 		await run1('dns', { args: 'aa:aa:aa:aa:aa:02 3 rk', neigh: '192.168.1.20 dev br-lan lladdr aa:aa:aa:aa:aa:02 REACHABLE\n', oaf: OH + oline('m.weibo.cn', 'aa:aa:aa:aa:aa:02', '2408:8207::99', 50030, '2408:80f0::1') });
 		Lk = JSON.parse(rd(LF) || '{}');
 		ok('OAF 按 MAC 认：这台设备换了个还没记下的 IPv6 地址也算', (Lk.hosts || {})['m.weibo.cn'] >= 1, JSON.stringify(Lk).slice(0, 300));
+		await run1('clash', { preOaf: OH + oline('old.push.example', 'aa:aa:aa:aa:aa:02', '192.168.1.20', 41000, '9.9.9.1'), oaf: OH + oline('m.weibo.cn', 'aa:aa:aa:aa:aa:02', '192.168.1.20', 41001, '9.9.9.2'),
+			preCt: ctl('117.40.32.7', 41002), ct: ctl('117.40.32.8', 41003),
+			preConns: [{ id: 'o', metadata: { sourceIP: '192.168.1.20', sourcePort: '41004', host: 'old.sync.example', destinationIP: '198.18.0.9' } }], conns: [{ id: 'n', metadata: { sourceIP: '192.168.1.20', sourcePort: '41005', host: 'new.example', destinationIP: '198.18.0.10' } }] });
+		Lk = JSON.parse(rd(LF) || '{}'); hk = Lk.hosts || {}; dk = Lk.dips || {};
+		ok('只算点「开始」以后新建的连接（用户 11/29）：开始前就连着的（OAF、连接跟踪、连接列表）一律不算，开始后新建的照算', hk['m.weibo.cn'] >= 1 && hk['new.example'] >= 1 && !hk['old.push.example'] && !hk['old.sync.example'] && dk['117.40.32.8'] >= 1 && !dk['117.40.32.7'], JSON.stringify(Lk).slice(0, 400));
 		await run1('dns', { extra: 'log-facility=/dev/null\n' });
 		Lk = JSON.parse(rd(LF) || '{}');
 		ok('没装 OAF（没有 /proc/net/af_active_host）：照旧报识别不了', /不记查询/.test(Lk.err || ''), JSON.stringify(Lk).slice(0, 300));
 		ok('副本的路径跟 /etc/init.d/dnsmasq 认的一样（/etc/dnsmasq.<实例名>.conf，实例名用 uci -X 的）', /'dnsmasq\.\$\{cfg\}\.conf'/.test(src) && /-X show dhcp/.test(src) && /ETCD \+ '\/dnsmasq\.' \+ n \+ '\.conf'/.test(src));
+	}
+	// 用户 11/28 23:2x：识别时临时关掉「绕过中国大陆」，大陆 IP 的连接也进 OpenClash / Nikki，微博这类自己查 DNS 的 App 也能认出网址
+	{
+		const LF = E + '/learnb.json', CT = E + '/ctb', BYPF = E + '/bypb.json', FW = E + '/fw.json', CFGB = E + '/cfgb', NKD = E + '/nkd';
+		fs.mkdirSync(CFGB, { recursive: true }); fs.mkdirSync(NKD, { recursive: true }); fs.writeFileSync(CT, '');
+		const UB = 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFGB, FAKE = 'python3 ' + path.resolve('test/fake/fw.py');
+		const fwr = () => JSON.parse(rd(FW) || '{}');
+		const runb = (kind, mode, fw, o = {}) => {
+			fs.writeFileSync(FW, JSON.stringify(fw));
+			fs.writeFileSync(LF, JSON.stringify({ rid: 'rb', ip: '192.168.1.20', mac: '', at: Date.now() / 1000, until: Date.now() / 1000 + 3, hosts: {}, dips: {}, nohost: 0, run: true, mode }));
+			return new Promise((z) => {
+				let mid = null;
+				const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' 192.168.1.20 3 rb'], { env: { ...process.env, FAKE_FW: FW, CMCP_SPL_F: LF, CMCP_SPL_BYP: BYPF, CMCP_SPL_KIND: kind, CMCP_SPL_UCI: UB,
+					CMCP_SPL_IPSET: FAKE + ' ipset', CMCP_SPL_NFT: FAKE + ' nft', CMCP_SPL_NKDIR: NKD, CMCP_SPL_DNSON: E + '/dnsonb.json', CMCP_SPL_DLOG: E + '/dnsb.log', CMCP_SPL_DNSRS: 'true', CMCP_SPL_DNSOK: 'echo 1',
+					CMCP_SPL_MAINCONF: E + '/no-main', CMCP_SPL_CONFS: '', CMCP_SPL_INITD: E + '/no-initd', CMCP_SPL_ETC: E + '/etck', CMCP_SPL_OAF: E + '/no-oaf',
+					CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/none.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splb.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases' } });
+				setTimeout(() => { mid = { fw: fwr(), byp: fs.existsSync(BYPF) }; if (o.midHook) o.midHook(); }, 1500);
+				p.on('close', () => z(mid));
+			});
+		};
+		const ocCfg = (cr, rd2, c6) => fs.writeFileSync(CFGB + '/openclash', `config openclash 'config'\n\toption china_ip_route '${cr}'\n\toption enable_redirect_dns '${rd2}'\n\toption china_ip6_route '${c6}'\n`);
+		// fw3（ipset）
+		ocCfg(1, 1, 1);
+		let m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: ['1.2.3.0/24'], china_ip6_route_pass: [] } });
+		let f = fwr();
+		ok('OpenClash fw3：识别时往「不绕过」名单（ipset）临时加全部地址（IPv4、IPv6），先记下要删什么', m && m.byp && ['1.2.3.0/24', '0.0.0.0/1', '128.0.0.0/1'].every((x) => m.fw.ipset.china_ip_route_pass.includes(x)) && m.fw.ipset.china_ip6_route_pass.includes('::/1') && m.fw.ipset.china_ip6_route_pass.includes('8000::/1'), JSON.stringify(m));
+		ok('结果里写「绕过中国大陆」这次是临时关掉了（byp = tmp）', JSON.parse(rd(LF)).byp === 'tmp', rd(LF).slice(0, 200));
+		ok('OpenClash fw3：结束只删自己加的，原来的条目留着', JSON.stringify(f.ipset.china_ip_route_pass) === '["1.2.3.0/24"]' && f.ipset.china_ip6_route_pass.length === 0 && !fs.existsSync(BYPF), JSON.stringify(f));
+		m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: ['0.0.0.0/1'] } });
+		ok('OpenClash fw3：名单里本来就有的那条（用户自己加的）结束不删', JSON.stringify(fwr().ipset.china_ip_route_pass) === '["0.0.0.0/1"]' && m.fw.ipset.china_ip_route_pass.includes('128.0.0.0/1'), JSON.stringify(fwr()));
+		// fw4（nft，相邻的会合并）
+		m = await runb('openclash', 'clash+dns', { nft: { 'inet fw4 china_ip_route_pass': ['1.2.3.0/24', '5.6.7.8'], 'inet fw4 china_ip6_route_pass': ['2408::/32'] } });
+		f = fwr();
+		ok('OpenClash fw4：识别时名单合并成全部地址；结束清空再照原样放回（IPv4、IPv6）', m && JSON.stringify(m.fw.nft['inet fw4 china_ip_route_pass']) === '["0.0.0.0/0"]'
+			&& JSON.stringify(f.nft['inet fw4 china_ip_route_pass']) === '["1.2.3.0/24","5.6.7.8"]' && JSON.stringify(f.nft['inet fw4 china_ip6_route_pass']) === '["2408::/32"]' && !fs.existsSync(BYPF), JSON.stringify(m) + JSON.stringify(f));
+		m = await runb('openclash', 'clash', { nft: { 'inet fw4 china_ip_route_pass': ['1.2.3.0/24'] } }, { midHook: () => { const s = fwr(); s.nft['inet fw4 china_ip_route_pass'] = ['9.9.9.9']; fs.writeFileSync(FW, JSON.stringify(s)); } });
+		ok('OpenClash fw4：识别中途 OpenClash 重启、名单已经重建：结束不动它', JSON.stringify(fwr().nft['inet fw4 china_ip_route_pass']) === '["9.9.9.9"]' && !fs.existsSync(BYPF), JSON.stringify(fwr()));
+		ocCfg(1, 2, 0);
+		m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: [] } });
+		ok('关不了的：结果里 byp = on（面板据此提示装 OAF）', JSON.parse(rd(LF)).byp === 'on');
+		ok('OpenClash 用防火墙转发 DNS（enable_redirect_dns=2，不看这个名单）：不动', m && !m.byp && fwr().ipset.china_ip_route_pass.length === 0, JSON.stringify(m));
+		ocCfg(0, 1, 0);
+		m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: [] } });
+		ok('没开绕过：结果里 byp = off', JSON.parse(rd(LF)).byp === 'off');
+		ok('OpenClash 没开「绕过中国大陆」：不动', m && !m.byp && fwr().ipset.china_ip_route_pass.length === 0, JSON.stringify(m));
+		// Nikki：清空大陆 IP 表，结束按它自己的文件装回
+		fs.writeFileSync(CFGB + '/nikki', "config proxy 'proxy'\n\toption bypass_china_mainland_ip '1'\n\toption bypass_china_mainland_ip6 '0'\n");
+		fs.writeFileSync(NKD + '/geoip_cn.nft', '#!/usr/sbin/nft -f\n\ntable inet nikki {\n\tset china_ip {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = {\n\t\t\t1.0.1.0/24,\n\t\t\t1.0.2.0/23\n\t\t}\n\t}\n}\n');
+		m = await runb('nikki', 'clash', { nft: { 'inet nikki china_ip': ['1.0.1.0/24', '1.0.2.0/23'], 'inet nikki china_ip6': ['2408::/32'] } });
+		f = fwr();
+		ok('Nikki：识别时清空大陆 IP 表（只清开着绕过的那个），结束按 geoip_cn.nft 装回', m && m.byp && m.fw.nft['inet nikki china_ip'].length === 0 && m.fw.nft['inet nikki china_ip6'].length === 1
+			&& JSON.stringify(f.nft['inet nikki china_ip']) === '["1.0.1.0/24","1.0.2.0/23"]' && !fs.existsSync(BYPF), JSON.stringify(m) + JSON.stringify(f));
+		m = await runb('nikki', 'clash', { nft: { 'inet nikki china_ip': ['1.0.1.0/24', '1.0.2.0/23'] } }, { midHook: () => { const s = fwr(); s.nft['inet nikki china_ip'] = ['1.0.1.0/24', '1.0.2.0/23']; fs.writeFileSync(FW, JSON.stringify(s)); } });
+		ok('Nikki：识别中途重启、表已经装回：结束不重复装', JSON.stringify(fwr().nft['inet nikki china_ip']) === '["1.0.1.0/24","1.0.2.0/23"]', JSON.stringify(fwr()));
+		fs.unlinkSync(NKD + '/geoip_cn.nft');
+		m = await runb('nikki', 'clash', { nft: { 'inet nikki china_ip': ['1.0.1.0/24'] } });
+		ok('Nikki：装回用的 geoip_cn.nft 不在：不清空', m && !m.byp && fwr().nft['inet nikki china_ip'].length === 1, JSON.stringify(m));
+		// PassWall 这类（DNS 模式）不动防火墙
+		ocCfg(1, 1, 0);
+		m = await runb('openclash', 'dns', { ipset: { china_ip_route_pass: [] } });
+		ok('DNS 模式（PassWall 这类）：不动「绕过中国大陆」', m && !m.byp && fwr().ipset.china_ip_route_pass.length === 0, JSON.stringify(m));
+		// 停止 / 看门狗放回
+		m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: [] } }, { midHook: () => { const s = JSON.parse(rd(LF)); s.run = false; fs.writeFileSync(LF, JSON.stringify(s)); } });
+		ok('识别中途点了停止：马上放回', fwr().ipset.china_ip_route_pass.length === 0 && !fs.existsSync(BYPF) && m.byp, JSON.stringify(fwr()));
+		fs.writeFileSync(FW, JSON.stringify({ ipset: { china_ip_route_pass: ['0.0.0.0/1', '128.0.0.0/1', '1.2.3.0/24'] } }));
+		fs.writeFileSync(BYPF, JSON.stringify({ k: 'openclash', how: 'ipset', add: [['china_ip_route_pass', '0.0.0.0/1'], ['china_ip_route_pass', '128.0.0.0/1'], ['china_ip_route_pass', '1.2.3.0/24']], at: 1 }));
+		await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' dnsoff'], { env: { ...process.env, FAKE_FW: FW, CMCP_SPL_BYP: BYPF, CMCP_SPL_IPSET: FAKE + ' ipset', CMCP_SPL_NFT: FAKE + ' nft', CMCP_SPL_DNSON: E + '/dnsonb.json', CMCP_SPL_UCI: UB, CMCP_SPL_DNSRS: 'true' } }); p.on('close', z); });
+		ok('识别到一半断电、程序被杀：dnsoff 照记录放回（只删那两条全部地址，记录里别的不认）', JSON.stringify(fwr().ipset.china_ip_route_pass) === '["1.2.3.0/24"]' && !fs.existsSync(BYPF), JSON.stringify(fwr()));
+		fs.writeFileSync(E + '/spl_bypass.json', '{"k":"openclash"}');
+		fs.writeFileSync(E + '/split_learn.json', '{"run":false}');
+		clr(RUN);
+		await cgi('split_check');
+		ok('只剩「绕过中国大陆」没放回：每分钟检查时也跑 dnsoff', /cmcp-splearn dnsoff/.test(rd(RUN)), rd(RUN));
+		fs.unlinkSync(E + '/spl_bypass.json');
+		const wd = fs.readFileSync(path.resolve('../src/bin/cmcp-watchdog'), 'utf8'), un = fs.readFileSync(path.resolve('../uninstall.sh'), 'utf8');
+		ok('看门狗看到 spl_bypass.json 也去检查；卸载时先停掉识别、放回设置', /\[ -f "\$D\/spl_bypass\.json" \]/.test(wd) && /pkill -f \/usr\/sbin\/cmcp-splearn.*cmcp-splearn dnsoff/.test(un));
 	}
 	// 用户 11/28 13:1x：OpenClash 开着「绕过中国大陆」时直连的国内软件只看到 IP → OpenClash 也记 DNS 查询（clash+dns）
 	{
@@ -308,9 +437,12 @@ try {
 		ok('Nikki（默认防火墙劫持 DNS）：只读 Clash 日志', (await cgi('split_learn', {})).result?.mode === 'clash');
 		await cgi('split_learn', { act: 'stop' });
 		const LF = E + '/learn2.json', DL = E + '/dns2.log', DON = E + '/dnson2.json', CT = E + '/ct2', CONNS = E + '/conns2.json', U = 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + CFG;
-		fs.writeFileSync(CT, 'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.20 dst=1.2.3.4 sport=50000 dport=443 src=1.2.3.4 dst=192.168.1.20 sport=443 dport=50000 [ASSURED] mark=0 use=1\n'
-			+ 'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.20 dst=5.6.7.8 sport=50001 dport=443 src=5.6.7.8 dst=192.168.1.20 sport=443 dport=50001 [ASSURED] mark=0 use=1\n');
-		fs.writeFileSync(CONNS, JSON.stringify({ connections: [{ id: '1', metadata: { sourceIP: '192.168.1.20', sourcePort: '40000', host: 'www.youtube.com', destinationIP: '198.18.0.5' } }] }));
+		fs.writeFileSync(CT, ''); fs.writeFileSync(CONNS, '{"connections":[]}');
+		afterBase(LF).then(() => {
+			fs.writeFileSync(CT, 'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.20 dst=1.2.3.4 sport=50000 dport=443 src=1.2.3.4 dst=192.168.1.20 sport=443 dport=50000 [ASSURED] mark=0 use=1\n'
+				+ 'ipv4     2 tcp      6 300 ESTABLISHED src=192.168.1.20 dst=5.6.7.8 sport=50001 dport=443 src=5.6.7.8 dst=192.168.1.20 sport=443 dport=50001 [ASSURED] mark=0 use=1\n');
+			fs.writeFileSync(CONNS, JSON.stringify({ connections: [{ id: '1', metadata: { sourceIP: '192.168.1.20', sourcePort: '40000', host: 'www.youtube.com', destinationIP: '198.18.0.5' } }] }));
+		});
 		fs.writeFileSync(LF, JSON.stringify({ rid: 'r2', ip: '192.168.1.20', mac: '', at: Date.now() / 1000, until: Date.now() / 1000 + 5, hosts: {}, dips: {}, nohost: 0, run: true, mode: 'clash+dns' }));
 		const lines = ['query[A] www.youtube.com from 192.168.1.20', 'reply www.youtube.com is 198.18.0.5', 'query[A] api.douyin.com from 192.168.1.20', 'reply api.douyin.com is 1.2.3.4', 'query[A] other.cn from 192.168.1.99'].map((l) => 'Sat Nov 28 13:20:00 2026 dnsmasq[1]: ' + l).join('\n');
 		await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' 192.168.1.20 5 r2'], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,

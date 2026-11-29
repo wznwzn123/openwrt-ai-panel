@@ -79,10 +79,10 @@ function hash_str(s) {
 	writefile(tf, s);
 	let r = sh(sprintf('(sha256sum %s 2>/dev/null || md5sum %s) | cut -d" " -f1; rm -f %s', tf, tf, tf)).out;
 	let h = trim(split(r, '\n')[0] ?? '');
-	if (!match(h, /^[0-9a-f]{32,64}$/)) die('路由器上算不了摘要');
+	if (!re_n(h, /^[0-9a-f]+$/, 32, 64)) die('路由器上算不了摘要');
 	return h;
 }
-function lk_proof(p) { return type(p) == 'string' && match(p, /^[A-Za-z0-9+\/=]{40,100}$/) ? p : null; }
+function lk_proof(p) { return type(p) == 'string' && re_n(p, /^[A-Za-z0-9+\/=]+$/, 40, 100) ? p : null; }
 function lkok_read() { let m = cmcp_readj(LKOK_F, {}); return type(m) == 'object' ? m : {}; }
 function lkok_set(id) { let m = lkok_read(); m[id] = time(); cmcp_writej(LKOK_F, m); }
 function lkok_fresh(id) { return time() - (lkok_read()[id] ?? 0) < LK_DAY; }
@@ -146,7 +146,7 @@ P.lock_set = function(a) {
 	}
 	if (a?.on) {
 		let salt = '' + (a?.salt ?? ''), p = lk_proof(a?.lkp), len = +(a?.len ?? 0);
-		if (!match(salt, /^[A-Za-z0-9+\/=]{16,64}$/) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
+		if (!re_n(salt, /^[A-Za-z0-9+\/=]+$/, 16, 64) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
 		d.lk = { salt, h: hash_str(salt + ':' + p), len, at: time(), fp: !!a?.fp };
 	} else delete d.lk;
 	all[DEV_ID] = d; devs_write(all);

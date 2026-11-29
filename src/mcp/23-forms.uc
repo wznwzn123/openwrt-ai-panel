@@ -63,7 +63,7 @@ P.diag = function(a) {
 	let addr = trim('' + (a.addr ?? ''));
 	addr = replace(addr, /^[a-z]+:\/\//i, '');
 	addr = replace(addr, /[\/:].*$/, '');
-	if (!match(addr, /^[A-Za-z0-9.-]{1,253}$/)) die('请输入域名或 IP，例如 www.google.com');
+	if (!re_n(addr, /^[A-Za-z0-9.-]+$/, 1, 253)) die('请输入域名或 IP，例如 www.google.com');
 	let script = a.type == 'dns' ? 'openclash_debug_dns.lua' : 'openclash_debug_getcon.lua';
 	if (a.type == 'dns' && match(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
 	let r = sh(sprintf('timeout 40 %s/%s %s', OC_SH, script, shq(addr)));

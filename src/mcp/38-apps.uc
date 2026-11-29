@@ -97,7 +97,7 @@ P.app_remove = function(a) {
 	if (ROLE == 'sub') die('只有主账号能卸载');
 	if (a?.confirm != 'REMOVE') die('需要确认');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let r = app_scan(), x = null;
 	for (let y in r.list) if (y.name == n) x = y;
 	if (!x) die('没有装「' + n + '」');

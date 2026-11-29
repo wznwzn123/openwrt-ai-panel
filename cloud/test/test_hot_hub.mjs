@@ -12,8 +12,12 @@ const GH = []; let limited = false, PKG = null, PKGN = 0;
 	execSync('touch -d @' + (Math.floor(Date.now() / 1000) + 60) + ' hot.json && tar czf p.tgz ./root ./hot.json', { cwd: d }); // 包是分批上线以后打的
 	PKG = fs.readFileSync(d + '/p.tgz'); fs.rmSync(d, { recursive: true, force: true });
 }
+let renamed = false;
 globalThis.fetch = async (input, init = {}) => {
 	const url = typeof input === 'string' ? input : input.url; GH.push(url);
+	// 仓库改名以后：旧名的网页和下载地址一律先 301 到新名（11/29：hub 以前把这个 301 也当成「有这个补丁」）
+	if (renamed && /^https:\/\/github\.com\/wznwzn123\/openwrt-claude-panel\//.test(url)) return new Response(null, { status: 301, headers: { location: url.replace('/openwrt-claude-panel/', '/openwrt-ai-panel/') } });
+	if (renamed && init.method === 'HEAD' && /openwrt-ai-panel\/releases\/download\/hot-6\.0\.4-1\/SHA256SUMS\.sig2$/.test(url)) return new Response(null, { status: 302, headers: { location: 'https://release-assets.githubusercontent.com/x' } });
 	if (url.includes('api.github.com') && limited) return new Response('rate limited', { status: 403 });
 	if (url.includes('api.github.com') && url.includes('/releases?')) return new Response(JSON.stringify([
 		{ tag_name: 'v6.0.0', body: '正式版' }, { tag_name: 'hot-6.0.0-1', body: '修了订阅页\n细节' }, { tag_name: 'hot-6.0.0-3', body: '加了横幅公告\n…' },
@@ -68,6 +72,11 @@ j = JSON.parse((await get('/api/router/hot?v=6.0.1')).t);
 ok('限流时没有补丁的版本：n = 0', j.ok && j.n === 0, JSON.stringify(j));
 j = JSON.parse((await get('/api/notices?v=6.0.0&k=h')).t);
 ok('限流时公告接口也带对补丁编号', j.ok && j.hot === 5, JSON.stringify(j));
+// 仓库改名以后（旧名一律 301 到新名）：跟着跳到新名再看，不能把 301 当成有补丁
+renamed = true;
+j = JSON.parse((await get('/api/router/hot?v=6.0.4&h=0&k=i:aaaaaaaaaaaaaaaa&f=1')).t);
+ok('改名以后：旧地址 301 到新名，只认新名下真有的补丁（6.0.4 只有 V1，不会冒出一串不存在的）', j.ok && j.n === 1, JSON.stringify(j));
+renamed = false;
 let fail = 0;
 for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + String(note).slice(0, 300))); if (!c) fail++; }
 console.log(`\n${results.length - fail}/${results.length} 通过`);
