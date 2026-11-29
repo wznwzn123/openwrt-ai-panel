@@ -68,7 +68,7 @@ for f in /usr/sbin/cmcp-*; do [ "$f" = /usr/sbin/cmcp-uninstall ] || rm -f "$f";
 rm -rf /tmp/cmcp-cfd
 rm -rf /usr/share/ucode/cmcp /www-claude-mcp
 # 预编译好的接口程序（在内存里，11/29 起）
-rm -f /var/run/cmcp_mcp.* /var/run/cmcp_pc.* /tmp/cmcp_pc.log; rmdir /var/run/cmcp_pc.lock 2>/dev/null
+rm -f /var/run/cmcp_mcp.* /var/run/cmcp_pc.* /var/run/cmcp_sp_prov.json /tmp/cmcp_pc.log; rmdir /var/run/cmcp_pc.lock 2>/dev/null
 # 固件自带的 ucode 太旧时给面板单独装的那套 ucode（只有面板用，系统原有的 ucode 不受影响）
 rm -rf /usr/share/claude-mcp/ucrt /usr/share/claude-mcp/ucrt.new /usr/share/claude-mcp/ucrt.old /usr/libexec/cmcp-ucode
 rmdir /usr/share/claude-mcp 2>/dev/null

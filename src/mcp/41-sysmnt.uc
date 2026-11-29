@@ -13,7 +13,7 @@ function sm_mem() { if (getenv('CMCP_SM_MEM')) return +getenv('CMCP_SM_MEM'); le
 // IPv6 地址拆成 8 段数字
 function v6_parts(s) {
 	s = lc(trim('' + s));
-	if (!match(s, /^[0-9a-f:]+$/) || length(split(s, '::')) > 2) return null;
+	if (!re_all(s, /^[0-9a-f:]+$/) || length(split(s, '::')) > 2) return null;
 	let h = split(s, '::'), a = length(h[0]) ? split(h[0], ':') : [], b = length(h) > 1 && length(h[1]) ? split(h[1], ':') : [];
 	if (length(h) == 1 && length(a) != 8) return null;
 	let out = [];
@@ -25,7 +25,7 @@ function v6_parts(s) {
 	return out;
 }
 function v6_in(ip, pfx) {
-	let m = match(pfx, /^([0-9a-fA-F:]+)\/([0-9]+)$/), a = v6_parts(ip), b = m ? v6_parts(m[1]) : null;
+	let m = re_all(pfx, /^([0-9a-fA-F:]+)\/([0-9]+)$/), a = v6_parts(ip), b = m ? v6_parts(m[1]) : null;
 	if (!a || !b) return false;
 	let bits = +m[2];
 	if (bits < 16 || bits > 64) bits = 64;
@@ -46,9 +46,9 @@ function sm_pub4() {
 		if (p == null) {
 			let f = '/tmp/cmcp_pub4', st = stat(f);
 			if (st && time() - st.mtime < 600) p = trim(readfile(f) ?? '');
-			else { p = trim(sh('curl -s -m 4 http://ip.3322.net 2>/dev/null').out ?? ''); if (match(p, /^\d+\.\d+\.\d+\.\d+$/)) writefile(f, p); }
+			else { p = trim(sh('curl -s -m 4 http://ip.3322.net 2>/dev/null').out ?? ''); if (re_all(p, /^\d+\.\d+\.\d+\.\d+$/)) writefile(f, p); }
 		}
-		if (match(p ?? '', /^\d+\.\d+\.\d+\.\d+$/)) push(out, p);
+		if (re_all(p ?? '', /^\d+\.\d+\.\d+\.\d+$/)) push(out, p);
 	}
 	return out;
 }
@@ -87,8 +87,8 @@ function sm_proxy_home() {
 function home_where() {
 	if (lan_client()) return 'lan';
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, ''), ci = lc(trim(getenv('HTTP_CF_CONNECTING_IP') ?? ''));
-	if (!match(ra, /^(127\.[0-9.]+|::1)$/) || !length(ci)) return null;
-	if (match(ci, /^\d+\.\d+\.\d+\.\d+$/)) { for (let ip in sm_pub4()) if (ip == ci) return 'wan'; }
+	if (!re_all(ra, /^(127\.[0-9.]+|::1)$/) || !length(ci)) return null;
+	if (re_all(ci, /^\d+\.\d+\.\d+\.\d+$/)) { for (let ip in sm_pub4()) if (ip == ci) return 'wan'; }
 	else for (let p in sm_pfx6()) if (v6_in(ci, p)) return 'wan';
 	return sm_proxy_home() ? 'proxy' : null;
 }
@@ -108,7 +108,7 @@ function sm_guard() {
 	if (ROLE != 'owner') die('只有主账号能用');
 	if (!home_where()) die('要连家里 Wi-Fi');
 }
-function sm_cloud() { let c = {}; for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; } return !!(c.URL && c.RKEY && stat(SBIN + '/cmcp-backup')); }
+function sm_cloud() { let c = {}; for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; } return !!(c.URL && c.RKEY && stat(SBIN + '/cmcp-backup')); }
 // 30 分钟内备份过（云端备份成功，或者下载过一份到手机）
 function sm_bk_fresh() {
 	let now = time(), c = +trim(readfile(ETC + '/backup_last') ?? '0'), l = +trim(readfile(LBK_AT) ?? '0');
@@ -178,7 +178,7 @@ P.fw_up = function(a) {
 	if (!m || m.done) die('先选固件文件');
 	if (+a?.off != m.got) return { ok: false, got: m.got };
 	let d = '' + (a?.data ?? ''), k = sm_b64(), bin = null;
-	if (!match(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据不对');
+	if (!re_all(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据不对');
 	if (k == 'uc') bin = global.b64dec(d);
 	else {
 		let tf = FW_F + '.b64';

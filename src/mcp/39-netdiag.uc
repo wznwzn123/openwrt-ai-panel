@@ -8,7 +8,7 @@ function nd_has(c) { return ND_BIN ? !!stat(ND_BIN + c) : length(trim(sh('comman
 function nd_addr(a) {
 	let s = trim('' + (a ?? ''));
 	s = replace(s, /^[a-z]+:\/\//i, '');
-	if (!match(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
+	if (!re_all(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
 	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
 	return s;
@@ -42,7 +42,7 @@ function nd_trace(addr) {
 	let m = match(t, /traceroute to [^ ]+ \(([0-9A-Fa-f.:]+)\)/);
 	if (m) r.ip = m[1];
 	for (let l in split(t, '\n')) {
-		let x = match(l, /^ *([0-9]+) +(.*)$/);
+		let x = re_all(l, /^ *([0-9]+) +(.*)$/);
 		if (!x) continue;
 		let ip = match(x[2], /^([0-9A-Fa-f.:]+[0-9A-Fa-f])/), ms = match(x[2], /([0-9.]+) ms/);
 		push(r.hops, { n: +x[1], ip: ip ? ip[1] : null, ms: ms ? +ms[1] : null });
@@ -54,7 +54,7 @@ function nd_trace(addr) {
 	return r;
 }
 function nd_dns(addr) {
-	if (match(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询只能输入域名');
+	if (re_all(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询只能输入域名');
 	if (!nd_has('nslookup')) die('不能查询域名：固件没带 nslookup');
 	let o = sh('timeout 15 ' + ND_BIN + 'nslookup ' + shq(addr)), t = o.out ?? '';
 	let r = { tool: 'dns', addr, server: null, ips: [], cname: [] };

@@ -267,7 +267,7 @@ T.set_custom_rules = function(a) {
 	let lines = split(content, '\n'), in_rules = false, bad = [];
 	for (let i = 0; i < length(lines); i++) {
 		let l = lines[i];
-		if (match(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
+		if (re_all(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
 		if (match(l, /^[A-Za-z-]+:/)) { in_rules = false; continue; }
 		if (!in_rules || match(l, /^\s*(#|$)/)) continue;
 		if (!match(l, /^- [A-Z-]+,/))
@@ -285,7 +285,7 @@ T.set_custom_rules = function(a) {
 		const builtin = { DIRECT: 1, REJECT: 1, 'REJECT-DROP': 1, PASS: 1, COMPATIBLE: 1 };
 		in_rules = false;
 		for (let l in lines) {
-			if (match(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
+			if (re_all(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
 			if (match(l, /^[A-Za-z-]+:/)) { in_rules = false; continue; }
 			if (!in_rules || !match(l, /^- /)) continue;
 			let parts = split(replace(substr(l, 2), /\s+#.*$/, ''), ',');
@@ -379,7 +379,7 @@ T.oaf_find_app = function(a) {
 		let t = readfile(f);
 		if (t == null) continue;
 		for (let l in split(t, '\n')) {
-			let m = match(l, /^#class\s+(\S+)\s+(.*)$/);
+			let m = re_all(l, /^#class\s+(\S+)\s+(.*)$/);
 			if (m) { cls = m[1] + ' ' + m[2]; continue; }
 			let m2 = match(l, /^(\d+)\s+([^:]+):/);
 			if (m2 && index(lc(m2[2]), kw) >= 0)
@@ -396,7 +396,7 @@ T.oaf_uci = function(a) {
 	let U = conf().uci, log = [];
 	for (let op in ops) {
 		let k = op.key ?? '';
-		if (op.op != 'add' && !match(k, /^appfilter(\.(@[A-Za-z0-9_]+\[-?[0-9]+\]|[A-Za-z0-9_-]+)){1,2}$/))
+		if (op.op != 'add' && !re_all(k, /^appfilter(\.(@[A-Za-z0-9_]+\[-?[0-9]+\]|[A-Za-z0-9_-]+)){1,2}$/))
 			die('只允许修改 appfilter 配置，非法 key：' + k);
 		let cmd;
 		switch (op.op) {
@@ -405,7 +405,7 @@ T.oaf_uci = function(a) {
 		case 'del_list': cmd = sprintf('%s del_list %s', U, shq(k + '=' + (op.value ?? ''))); break;
 		case 'delete':   cmd = sprintf('%s delete %s', U, shq(k)); break;
 		case 'add':
-			if (!match(op.value ?? '', /^[A-Za-z0-9_]+$/)) die('add 需要 value=节类型');
+			if (!re_all(op.value ?? '', /^[A-Za-z0-9_]+$/)) die('add 需要 value=节类型');
 			cmd = sprintf('%s add appfilter %s', U, op.value); break;
 		default: die('不支持的操作：' + op.op);
 		}
@@ -505,13 +505,13 @@ T.net_speed = function(a) {
 T.device_list = function() {
 	let arp = {};
 	for (let l in split(readfile('/proc/net/arp') ?? '', '\n')) {
-		let mm = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let mm = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (mm && mm[3] != '00:00:00:00:00:00' && mm[2] != '0x0')
 			arp[lc(mm[3])] = { ip: mm[1], dev: mm[4] };
 	}
 	let names = {};
 	for (let l in split(readfile('/etc/ethers') ?? '', '\n')) {
-		let mm = match(l, /^([0-9a-fA-F:]{17})\s+(\S+)/);
+		let mm = mac17(match(l, /^([0-9a-fA-F:]+)\s+(\S+)/), 1, true);
 		if (mm) names[lc(mm[1])] = mm[2];
 	}
 	let out = ['设备列表（● 在线 ○ 离线 | IP | MAC | 名称 | 接口）：'], seen = {};
@@ -555,7 +555,7 @@ T.network_info = function() {
 /* ---------------- 服务 / 重启 ---------------- */
 
 function valid_service(name) {
-	if (!match(name ?? '', /^[A-Za-z0-9_.-]+$/)) die('非法服务名：' + name);
+	if (!re_all(name ?? '', /^[A-Za-z0-9_.-]+$/)) die('非法服务名：' + name);
 	if (!stat(conf().init_dir + '/' + name)) die('服务不存在：' + name + '（用 list_services 查看）');
 }
 
@@ -596,9 +596,9 @@ T.firewall_overview = function() {
 	let r = sh(U + ' -q show firewall');
 	let secs = {}, order = [];
 	for (let l in split(r.out, '\n')) {
-		let mm = match(l, /^firewall\.([^.=]+)=(\S+)$/);
+		let mm = re_all(l, /^firewall\.([^.=]+)=(\S+)$/);
 		if (mm) { secs[mm[1]] = { _type: mm[2] }; push(order, mm[1]); continue; }
-		mm = match(l, /^firewall\.([^.=]+)\.([^=]+)=(.*)$/);
+		mm = re_all(l, /^firewall\.([^.=]+)\.([^=]+)=(.*)$/);
 		if (mm && secs[mm[1]]) secs[mm[1]][mm[2]] = replace(mm[3], /'/g, '');
 	}
 	let out = { zone: [], forwarding: [], redirect: [], rule: [] };
@@ -677,7 +677,7 @@ T.uci_set = function(a) {
 		case 'delete':   cmd = sprintf('%s delete %s', U, shq(k)); break;
 		case 'rename':   cmd = sprintf('%s rename %s', U, shq(k + '=' + v)); break;
 		case 'add':
-			if (!match(v, /^[A-Za-z0-9_-]+$/)) die('add 需要 value=节类型，如 redirect、rule、host');
+			if (!re_all(v, /^[A-Za-z0-9_-]+$/)) die('add 需要 value=节类型，如 redirect、rule、host');
 			k = op.config;
 			cmd = sprintf('%s add %s %s', U, shq(k), shq(v));
 			break;
@@ -718,14 +718,14 @@ T.uci_set = function(a) {
 };
 
 T.uci_revert = function(a) {
-	if (!match(a.config ?? '', /^[a-z0-9_-]+$/)) die('需要 config');
+	if (!re_all(a.config ?? '', /^[a-z0-9_-]+$/)) die('需要 config');
 	sh(conf().uci + ' revert ' + shq(a.config));
 	return '已放弃 ' + a.config + ' 未提交的修改';
 };
 
 T.uci_backups = function(a) {
 	if (a.restore) {
-		if (!match(a.restore, /^[a-z0-9_-]+\.[0-9]{8}-[0-9]{6}$/)) die('restore 格式应为 <配置>.<时间>，如 network.20261027-235000');
+		if (!re_all(a.restore, /^[a-z0-9_-]+\.[0-9]{8}-[0-9]{6}$/)) die('restore 格式应为 <配置>.<时间>，如 network.20261027-235000');
 		let f = BACKUP_DIR + '/' + a.restore;
 		if (!stat(f)) die('备份不存在：' + f);
 		let c = split(a.restore, '.')[0];
@@ -758,7 +758,7 @@ function pkgmgr() {
 
 T.packages = function(a) {
 	let pm = pkgmgr(), act = a.action ?? 'list', name = a.name ?? '';
-	if (length(name) && !match(name, /^[A-Za-z0-9_.+-]+$/)) die('非法包名');
+	if (length(name) && !re_all(name, /^[A-Za-z0-9_.+-]+$/)) die('非法包名');
 	let cmd;
 	switch (act) {
 	case 'list':
@@ -775,7 +775,7 @@ T.packages = function(a) {
 	case 'install':
 	case 'remove':
 		if (!length(name)) die(act + ' 需要 name');
-		if (act == 'remove' && match(name, /^(base-files|busybox|kernel|libc|procd|ubus|uci|ucode|uhttpd|curl|cloudflared|dropbear|firewall4?|netifd|opkg|apk-tools)$/))
+		if (act == 'remove' && re_all(name, /^(base-files|busybox|kernel|libc|procd|ubus|uci|ucode|uhttpd|curl|cloudflared|dropbear|firewall4?|netifd|opkg|apk-tools)$/))
 			die('为避免系统损坏或失去连接，不允许通过本工具卸载 ' + name);
 		cmd = pm == 'apk'
 			? (act == 'install' ? 'apk update >/dev/null 2>&1; apk add ' : 'apk del ') + shq(name)

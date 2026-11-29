@@ -10,7 +10,7 @@ const GU_UNTIL = ETC + '/guest_until', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5
 const GU_HOURS = [2, 24, 168];
 
 function v4int(ip) {
-	let m = match('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+	let m = re_all('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
 	return m ? ((+m[1]) * 16777216 + (+m[2]) * 65536 + (+m[3]) * 256 + (+m[4])) : null;
 }
 function pow2(n) { let x = 1; for (let i = 0; i < n; i++) x *= 2; return x; }
@@ -37,7 +37,7 @@ function used_nets() {
 	for (let s in (uci_load('network') ?? [])) {
 		if (s['.type'] != 'interface') continue;
 		for (let a in as_list(s.ipaddr)) {
-			let m = match(a, /^([0-9.]+)(\/(\d+))?$/);
+			let m = re_all(a, /^([0-9.]+)(\/(\d+))?$/);
 			if (!m) continue;
 			push(out, [m[1], m[3] ? +m[3] : s.netmask ? mask_len(s.netmask) : 24]);
 		}
@@ -79,7 +79,7 @@ function gu_can() {
 		if (!x.main || x.r.disabled == '1') continue;
 		let t = x.r.type ?? 'mac80211';
 		if (t != 'mac80211') { drv = t; continue; }
-		if (!match(x.id, /^[A-Za-z0-9_]+$/)) continue;
+		if (!re_all(x.id, /^[A-Za-z0-9_]+$/)) continue;
 		push(ok, x);
 	}
 	if (!length(ok)) return drv ? { why: '这台路由器的无线驱动（' + drv + '）不支持在面板里加访客 Wi-Fi', hw: true } : { why: '家里的 Wi-Fi 都关着，先打开一个' };

@@ -402,6 +402,27 @@ try {
 		ok('[覆写] 认出你自己写的规则：类型、网址、去向、「# [名字]」；面板加的、MATCH 不算；候补框的标出来不优先', own.length === 6 && own[0].ty === 'DOMAIN-SUFFIX' && own[0].v === 'gemini.google.com' && own[0].t === JP && own[0].tag === 'gemini' && own[0].pri === true && own.some((x) => x.ty === 'DOMAIN-KEYWORD') && own.find((x) => x.v === 'late.example')?.pri === false && !own.some((x) => /cmcp|MATCH/.test(x.v + x.ty)), JSON.stringify(own));
 		ok('[订阅合集] 合集里的节点标出来（规则里不能直接写它）', (r.result.nodes || []).find((x) => x.n === US)?.p === 1 && !(r.result.nodes || []).find((x) => x.n === JP)?.p, JSON.stringify(r.result.nodes));
 		ok('[订阅合集] 不让单独选，说清楚选它所在的策略组', /在订阅合集里/.test(err(await cgi('split_set', { app: { id: 'youtube', t: US } }))));
+		// 11/29（-3）：合集名单 /providers/proxies 很大（用户路由器 950 KB、0.5 秒），节点名单没变就用上次算的，10 分钟过期
+		{
+			const PVF = E + '/pvcache.json', X = { CMCP_SP_PVF: PVF }, PV0 = rd(E + '/providers.json'), PX0 = rd(PX);
+			const pOf = (x, n) => (x.result?.nodes || []).find((y) => y.n === n)?.p === 1;
+			let a = await cgi('split_get', {}, X);
+			ok('[合集缓存] 第一次照常取，记下来', pOf(a, US) && !pOf(a, JP) && fs.existsSync(PVF), rd(PVF).slice(0, 200));
+			fs.writeFileSync(E + '/providers.json', JSON.stringify({ providers: { airport: { vehicleType: 'HTTP', proxies: [{ name: JP }] } } }));
+			a = await cgi('split_get', {}, X);
+			ok('[合集缓存] 节点名单没变：用记下的，不再取', pOf(a, US) && !pOf(a, JP));
+			const j = JSON.parse(rd(PX)); j.proxies['🇸🇬 新加坡 01'] = { type: 'Trojan' }; j.proxies.GLOBAL.all.push('🇸🇬 新加坡 01'); fs.writeFileSync(PX, JSON.stringify(j));
+			a = await cgi('split_get', {}, X);
+			ok('[合集缓存] 节点名单变了（订阅更新）：重新取', pOf(a, JP) && !pOf(a, US));
+			fs.writeFileSync(E + '/providers.json', PV0);
+			const c = JSON.parse(rd(PVF)); c.at -= 601; fs.writeFileSync(PVF, JSON.stringify(c));
+			a = await cgi('split_get', {}, X);
+			ok('[合集缓存] 过了 10 分钟：重新取', pOf(a, US) && !pOf(a, JP));
+			fs.writeFileSync(E + '/providers.json', 'not json');
+			fs.unlinkSync(PVF); a = await cgi('split_get', {}, X);
+			ok('[合集缓存] 取不到（Clash 出错）：不记，下次再取', !fs.existsSync(PVF) && a.result?.nodes?.length > 0);
+			fs.writeFileSync(E + '/providers.json', PV0); fs.writeFileSync(PX, PX0);
+		}
 		r = await cgi('split_set', { app: { id: 'youtube', t: '🎬 流媒体' } });
 		ok('[覆写] 分流里设了 YouTube、覆写里也写了 youtube.com：标出来按覆写的走', r.result?.ov?.['app:youtube']?.t === '节点选择' && r.result.ov['app:youtube'].part === false, JSON.stringify(r.result?.ov));
 		const c1 = rd(CUS);

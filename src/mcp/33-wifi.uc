@@ -26,9 +26,9 @@ function uci_load(cfg) {
 	let r = sh(conf().uci + ' -X show ' + shq(cfg) + ' 2>/dev/null'), secs = [], by = {};
 	if (r.code != 0) return null;
 	for (let ln in split(r.out, '\n')) {
-		let m = match(ln, /^[^.=]+\.([A-Za-z0-9_]+)=([A-Za-z0-9_-]+)$/);
+		let m = re_all(ln, /^[^.=]+\.([A-Za-z0-9_]+)=([A-Za-z0-9_-]+)$/);
 		if (m) { by[m[1]] = { '.name': m[1], '.type': m[2] }; push(secs, by[m[1]]); continue; }
-		m = match(ln, /^[^.=]+\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)=(.*)$/);
+		m = re_all(ln, /^[^.=]+\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)=(.*)$/);
 		if (m && by[m[1]]) { let v = uci_val(m[3]); by[m[1]][m[2]] = length(v) == 1 ? v[0] : v; }
 	}
 	return secs;
@@ -55,7 +55,7 @@ function wifi_chans(id, band, country, cur) {
 	let list = [];
 	let ifs = wifi_ifnames()[id]?.interfaces ?? [], dev = null;
 	for (let x in ifs) if (x?.ifname) { dev = x.ifname; break; }
-	if (dev && match(dev, /^[A-Za-z0-9_.-]+$/)) {
+	if (dev && re_all(dev, /^[A-Za-z0-9_.-]+$/)) {
 		let o = null;
 		try { o = json(sh(sprintf("ubus call iwinfo freqlist '{\"device\":\"%s\"}' 2>/dev/null", dev)).out); } catch (e) {}
 		for (let f in (o?.results ?? [])) {
@@ -79,7 +79,7 @@ function wifi_chans(id, band, country, cur) {
 function wifi_freq_band(id) {
 	let ifs = wifi_ifnames()[id]?.interfaces ?? [], dev = null, o = null, lo = 0, hi = 0;
 	for (let x in ifs) if (x?.ifname) { dev = x.ifname; break; }
-	if (!dev || !match(dev, /^[A-Za-z0-9_.-]+$/)) return null;
+	if (!dev || !re_all(dev, /^[A-Za-z0-9_.-]+$/)) return null;
 	try { o = json(sh(sprintf("ubus call iwinfo freqlist '{\"device\":\"%s\"}' 2>/dev/null", dev)).out); } catch (e) {}
 	for (let f in (o?.results ?? [])) { let m = +f?.mhz; if (m > 0 && m < 3000) lo++; else if (m >= 5000) hi++; }
 	return lo ? '2g' : hi ? '5g' : null;
@@ -89,8 +89,8 @@ function wifi_band(r) {
 	if (b == '2g' || b == '5g' || b == '6g' || b == '60g') return b;
 	if (ch >= 1 && ch <= 14) return '2g';
 	if (ch > 14) return '5g';
-	if (match(hw, /^11(b|g|ng|axg|ax2|beg)$/)) return '2g';
-	if (match(hw, /^11(a|na|ac|axa|ax5|bea)$/)) return '5g';
+	if (re_all(hw, /^11(b|g|ng|axg|ax2|beg)$/)) return '2g';
+	if (re_all(hw, /^11(a|na|ac|axa|ax5|bea)$/)) return '5g';
 	if (match(ht, /^VHT/) || match(ht, /^(HE|EHT)(80|160|320)/)) return '5g';
 	return wifi_freq_band(r['.name']) ?? '2g';
 }
@@ -167,10 +167,10 @@ function key_weak(k) {
 	return same || up || down;
 }
 function key_check(k) {
-	if (match(k, /^[0-9A-Fa-f]{64}$/)) return;
+	if (re_all(k, /^[0-9A-Fa-f]{64}$/)) return;
 	if (length(k) < 8) die('密码至少 8 位');
 	if (length(k) > 63) die('密码最多 63 位');
-	if (!match(k, /^[ -~]+$/)) die('密码只能用英文字母、数字和英文符号');
+	if (!re_all(k, /^[ -~]+$/)) die('密码只能用英文字母、数字和英文符号');
 	if (key_weak(k)) die('这个密码太容易被猜到，换一个');
 }
 function ssid_check(s) {

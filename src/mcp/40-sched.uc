@@ -4,7 +4,7 @@
  * 只有主账号能设（sched_set、poweroff 不在任何权限组里）；大家都能看（sched_get 在 view 组）。 */
 const SC_F = ETC + '/sched.json', SC_CRON = getenv('CMCP_CRONTAB') || '/etc/crontabs/root', SC_TAG = '# cmcp-sched';
 function sc_read() { let o = cmcp_readj(SC_F, {}); return type(o) == 'object' ? o : {}; }
-function sc_hm(s, what) { let m = match('' + (s ?? ''), /^([01][0-9]|2[0-3]):([0-5][0-9])$/); if (!m) die(what + '不对，比如 04:00'); return [+m[2], +m[1]]; }
+function sc_hm(s, what) { let m = re_all('' + (s ?? ''), /^([01][0-9]|2[0-3]):([0-5][0-9])$/); if (!m) die(what + '不对，比如 04:00'); return [+m[2], +m[1]]; }
 function sc_days(d) {
 	let o = [];
 	for (let x in (type(d) == 'array' ? d : [])) if (+x >= 0 && +x <= 6 && index(o, +x) < 0) push(o, +x);

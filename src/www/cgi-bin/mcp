@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.388a32c6a2a00efe.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.0eba7e43d85586f6.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -18,6 +18,11 @@ const BAK_PRUNE = 'cd /etc/claude-mcp/bak 2>/dev/null && { ls -1t | sed -n "41,\
 
 /* ---------------- 基础工具 ---------------- */
 
+// ucode 的正则 ^ $ 认每一行（「随便什么\n合格的」也对得上）：检查输入要整串都对上（11/29，-3）。返回跟 match() 一样
+function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s, re); return m && m[0] == s ? m : null; }
+// MAC 地址正则不写 {17}（路由器正则遇到次数限制慢，列设备时每一行都要算）：先用 + 取出来，再按长度判断（11/29，-3）
+// exact：后面跟着空白的（整段就是 MAC）要正好 17 个字；不然跟原来的 {17} 一样取前 17 个（MAC 在正则最后，整段匹配也跟着截短）
+function mac17(m, i, exact) { if (!m) return null; let v = '' + (m[i] ?? ''); if (exact ? length(v) != 17 : length(v) < 17) return null; if (length(v) > 17) { m[0] = substr(m[0], 0, length(m[0]) - length(v) + 17); m[i] = substr(v, 0, 17); } return m; }
 // 路由器的正则（musl）碰到 {1,80} 这种次数限制很慢：{1,80} 一次 14 毫秒、{1,253} 一次 71 毫秒（函数里的正则每调用一次重新编译一次），
 // 次数超过 255 还直接报错（Invalid contents of {}）。用户 11/29「做」：次数限制改成 + 或 *，长度另外判断。
 // 用法：re_n(字符串, 不带次数限制的正则, 最短, 最长)；返回值跟 match() 一样（null = 不符合）。最长写 null 就是不限
@@ -26,9 +31,7 @@ function re_n(s, re, lo, hi) {
 	s = '' + s;
 	let n = length(s);
 	if (n < lo || (hi != null && n > hi)) return null;
-	// ucode 的 ^ $ 认每一行的开头结尾（「随便什么\n合格的」也对得上）：整串都对上才算
-	let m = match(s, re);
-	return m && m[0] == s ? m : null;
+	return re_all(s, re);
 }
 
 function shq(s) {
@@ -432,7 +435,7 @@ T.set_custom_rules = function(a) {
 	let lines = split(content, '\n'), in_rules = false, bad = [];
 	for (let i = 0; i < length(lines); i++) {
 		let l = lines[i];
-		if (match(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
+		if (re_all(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
 		if (match(l, /^[A-Za-z-]+:/)) { in_rules = false; continue; }
 		if (!in_rules || match(l, /^\s*(#|$)/)) continue;
 		if (!match(l, /^- [A-Z-]+,/))
@@ -450,7 +453,7 @@ T.set_custom_rules = function(a) {
 		const builtin = { DIRECT: 1, REJECT: 1, 'REJECT-DROP': 1, PASS: 1, COMPATIBLE: 1 };
 		in_rules = false;
 		for (let l in lines) {
-			if (match(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
+			if (re_all(l, /^rules:[ \t]*$/)) { in_rules = true; continue; }
 			if (match(l, /^[A-Za-z-]+:/)) { in_rules = false; continue; }
 			if (!in_rules || !match(l, /^- /)) continue;
 			let parts = split(replace(substr(l, 2), /\s+#.*$/, ''), ',');
@@ -544,7 +547,7 @@ T.oaf_find_app = function(a) {
 		let t = readfile(f);
 		if (t == null) continue;
 		for (let l in split(t, '\n')) {
-			let m = match(l, /^#class\s+(\S+)\s+(.*)$/);
+			let m = re_all(l, /^#class\s+(\S+)\s+(.*)$/);
 			if (m) { cls = m[1] + ' ' + m[2]; continue; }
 			let m2 = match(l, /^(\d+)\s+([^:]+):/);
 			if (m2 && index(lc(m2[2]), kw) >= 0)
@@ -561,7 +564,7 @@ T.oaf_uci = function(a) {
 	let U = conf().uci, log = [];
 	for (let op in ops) {
 		let k = op.key ?? '';
-		if (op.op != 'add' && !match(k, /^appfilter(\.(@[A-Za-z0-9_]+\[-?[0-9]+\]|[A-Za-z0-9_-]+)){1,2}$/))
+		if (op.op != 'add' && !re_all(k, /^appfilter(\.(@[A-Za-z0-9_]+\[-?[0-9]+\]|[A-Za-z0-9_-]+)){1,2}$/))
 			die('只允许修改 appfilter 配置，非法 key：' + k);
 		let cmd;
 		switch (op.op) {
@@ -570,7 +573,7 @@ T.oaf_uci = function(a) {
 		case 'del_list': cmd = sprintf('%s del_list %s', U, shq(k + '=' + (op.value ?? ''))); break;
 		case 'delete':   cmd = sprintf('%s delete %s', U, shq(k)); break;
 		case 'add':
-			if (!match(op.value ?? '', /^[A-Za-z0-9_]+$/)) die('add 需要 value=节类型');
+			if (!re_all(op.value ?? '', /^[A-Za-z0-9_]+$/)) die('add 需要 value=节类型');
 			cmd = sprintf('%s add appfilter %s', U, op.value); break;
 		default: die('不支持的操作：' + op.op);
 		}
@@ -670,13 +673,13 @@ T.net_speed = function(a) {
 T.device_list = function() {
 	let arp = {};
 	for (let l in split(readfile('/proc/net/arp') ?? '', '\n')) {
-		let mm = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let mm = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (mm && mm[3] != '00:00:00:00:00:00' && mm[2] != '0x0')
 			arp[lc(mm[3])] = { ip: mm[1], dev: mm[4] };
 	}
 	let names = {};
 	for (let l in split(readfile('/etc/ethers') ?? '', '\n')) {
-		let mm = match(l, /^([0-9a-fA-F:]{17})\s+(\S+)/);
+		let mm = mac17(match(l, /^([0-9a-fA-F:]+)\s+(\S+)/), 1, true);
 		if (mm) names[lc(mm[1])] = mm[2];
 	}
 	let out = ['设备列表（● 在线 ○ 离线 | IP | MAC | 名称 | 接口）：'], seen = {};
@@ -720,7 +723,7 @@ T.network_info = function() {
 /* ---------------- 服务 / 重启 ---------------- */
 
 function valid_service(name) {
-	if (!match(name ?? '', /^[A-Za-z0-9_.-]+$/)) die('非法服务名：' + name);
+	if (!re_all(name ?? '', /^[A-Za-z0-9_.-]+$/)) die('非法服务名：' + name);
 	if (!stat(conf().init_dir + '/' + name)) die('服务不存在：' + name + '（用 list_services 查看）');
 }
 
@@ -761,9 +764,9 @@ T.firewall_overview = function() {
 	let r = sh(U + ' -q show firewall');
 	let secs = {}, order = [];
 	for (let l in split(r.out, '\n')) {
-		let mm = match(l, /^firewall\.([^.=]+)=(\S+)$/);
+		let mm = re_all(l, /^firewall\.([^.=]+)=(\S+)$/);
 		if (mm) { secs[mm[1]] = { _type: mm[2] }; push(order, mm[1]); continue; }
-		mm = match(l, /^firewall\.([^.=]+)\.([^=]+)=(.*)$/);
+		mm = re_all(l, /^firewall\.([^.=]+)\.([^=]+)=(.*)$/);
 		if (mm && secs[mm[1]]) secs[mm[1]][mm[2]] = replace(mm[3], /'/g, '');
 	}
 	let out = { zone: [], forwarding: [], redirect: [], rule: [] };
@@ -842,7 +845,7 @@ T.uci_set = function(a) {
 		case 'delete':   cmd = sprintf('%s delete %s', U, shq(k)); break;
 		case 'rename':   cmd = sprintf('%s rename %s', U, shq(k + '=' + v)); break;
 		case 'add':
-			if (!match(v, /^[A-Za-z0-9_-]+$/)) die('add 需要 value=节类型，如 redirect、rule、host');
+			if (!re_all(v, /^[A-Za-z0-9_-]+$/)) die('add 需要 value=节类型，如 redirect、rule、host');
 			k = op.config;
 			cmd = sprintf('%s add %s %s', U, shq(k), shq(v));
 			break;
@@ -883,14 +886,14 @@ T.uci_set = function(a) {
 };
 
 T.uci_revert = function(a) {
-	if (!match(a.config ?? '', /^[a-z0-9_-]+$/)) die('需要 config');
+	if (!re_all(a.config ?? '', /^[a-z0-9_-]+$/)) die('需要 config');
 	sh(conf().uci + ' revert ' + shq(a.config));
 	return '已放弃 ' + a.config + ' 未提交的修改';
 };
 
 T.uci_backups = function(a) {
 	if (a.restore) {
-		if (!match(a.restore, /^[a-z0-9_-]+\.[0-9]{8}-[0-9]{6}$/)) die('restore 格式应为 <配置>.<时间>，如 network.20261027-235000');
+		if (!re_all(a.restore, /^[a-z0-9_-]+\.[0-9]{8}-[0-9]{6}$/)) die('restore 格式应为 <配置>.<时间>，如 network.20261027-235000');
 		let f = BACKUP_DIR + '/' + a.restore;
 		if (!stat(f)) die('备份不存在：' + f);
 		let c = split(a.restore, '.')[0];
@@ -923,7 +926,7 @@ function pkgmgr() {
 
 T.packages = function(a) {
 	let pm = pkgmgr(), act = a.action ?? 'list', name = a.name ?? '';
-	if (length(name) && !match(name, /^[A-Za-z0-9_.+-]+$/)) die('非法包名');
+	if (length(name) && !re_all(name, /^[A-Za-z0-9_.+-]+$/)) die('非法包名');
 	let cmd;
 	switch (act) {
 	case 'list':
@@ -940,7 +943,7 @@ T.packages = function(a) {
 	case 'install':
 	case 'remove':
 		if (!length(name)) die(act + ' 需要 name');
-		if (act == 'remove' && match(name, /^(base-files|busybox|kernel|libc|procd|ubus|uci|ucode|uhttpd|curl|cloudflared|dropbear|firewall4?|netifd|opkg|apk-tools)$/))
+		if (act == 'remove' && re_all(name, /^(base-files|busybox|kernel|libc|procd|ubus|uci|ucode|uhttpd|curl|cloudflared|dropbear|firewall4?|netifd|opkg|apk-tools)$/))
 			die('为避免系统损坏或失去连接，不允许通过本工具卸载 ' + name);
 		cmd = pm == 'apk'
 			? (act == 'install' ? 'apk update >/dev/null 2>&1; apk add ' : 'apk del ') + shq(name)
@@ -1052,7 +1055,7 @@ P.overview = function() {
 	s.mem_total = +(match(mem, /MemTotal:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	s.mem_avail = +(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	let t = trim(sh("cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null").out);
-	if (match(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
+	if (re_all(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
 
 	let w = null;
 	try { w = json(sh('ubus call network.interface.wan status').out); } catch (e) {}
@@ -1111,7 +1114,7 @@ P.groups = function() {
 function static_names() {
 	let cur = {}, out = {};
 	for (let l in split(sh("uci -q show dhcp | grep -E '\\.(mac|name)='").out, '\n')) {
-		let m = match(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
+		let m = re_all(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
 		if (!m) continue;
 		cur[m[1]] ??= {}; cur[m[1]][m[2]] = m[3];
 	}
@@ -1129,7 +1132,7 @@ function lease_map() {
 		let j = json(sh('ubus call dhcp ipv4leases 2>/dev/null').out || '{}');
 		for (let dv, x in j?.device ?? {}) for (let e in x?.leases ?? []) {
 			let mac = lc(replace(e.mac ?? '', /^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i, '$1:$2:$3:$4:$5:$6'));
-			if (e.address && match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) names[e.address] = { mac, name: CL.dev_label(mac, st[mac] ?? e.hostname), orig: CL.name_clean(st[mac] ?? e.hostname) };
+			if (e.address && re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) names[e.address] = { mac, name: CL.dev_label(mac, st[mac] ?? e.hostname), orig: CL.name_clean(st[mac] ?? e.hostname) };
 		}
 	} catch (e) {}
 	return names;
@@ -1162,7 +1165,7 @@ function wifi_macs() {
 	if (!length(trim(out)))
 		out = sh("for i in $(iwinfo 2>/dev/null | awk '/ESSID/{print $1}'); do iwinfo $i assoclist 2>/dev/null | awk '/^[0-9A-Fa-f][0-9A-Fa-f]:/{print $1}'; done").out;
 	let m = {};
-	for (let l in split(out, '\n')) { l = lc(trim(l)); if (match(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
+	for (let l in split(out, '\n')) { l = lc(trim(l)); if (re_all(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
 	return m;
 }
 P.home_stats = function() {
@@ -1184,7 +1187,7 @@ P.home_stats = function() {
 	for (let w in ['wan', 'wan6']) try { let st = json(sh('ifstatus ' + w).out); if (st?.l3_device) wdev[st.l3_device] = 1; if (st?.device) wdev[st.device] = 1; } catch (e) {}
 	let on = {};
 	for (let l in split(readfile('/proc/net/arp') ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) on[lc(m[3])] = 1;
 	}
 	let wm = wifi_macs(), wifi = 0, all = {};
@@ -1217,7 +1220,7 @@ P.devices = function() {
 	let arp = {}, wdev = {};
 	for (let w in ['wan', 'wan6']) try { let st = json(sh('ifstatus ' + w).out); if (st?.l3_device) wdev[st.l3_device] = 1; if (st?.device) wdev[st.device] = 1; } catch (e) {}
 	for (let l in split(readfile(ARP_F) ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) arp[m[1]] = { mac: lc(m[3]), dev: m[4] };
 	}
 	let stats = {};
@@ -1267,7 +1270,7 @@ function dn_write(d) {
 }
 P.dev_rename = function(a) {
 	let mac = lc(trim('' + (a.mac ?? '')));
-	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不对');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不对');
 	let d = CL.readj(CL.DN_PATH, {});
 	if (type(d) != 'object') d = {};
 	let e = type(d[mac]) == 'object' ? d[mac] : {};
@@ -1305,7 +1308,7 @@ P.dev_imgs = function(a) {
 	let out = {}, al = CL.dev_aliases();
 	for (let m in slice(type(a?.macs) == 'array' ? a.macs : [], 0, 300)) {
 		m = lc('' + m);
-		if (!match(m, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !al[m]?.img) continue;
+		if (!re_all(m, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !al[m]?.img) continue;
 		let v = readfile(di_file(m));
 		if (v && match(v, DI_RE)) out[m] = v;
 	}
@@ -1364,7 +1367,7 @@ const OC_JOBS = {
 
 function ucur() { let c = require('uci').cursor(); c.load('openclash'); return c; }
 function bg(cmd) { sh(sprintf('nohup sh -c %s >/dev/null 2>&1 </dev/null &', shq(cmd))); }
-function opt_key(k) { if (type(k) != 'string' || !match(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
+function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
 function opt_val(v) {
 	if (type(v) == 'array') return map(v, (x) => '' + x);
 	if (type(v) == 'bool') return v ? '1' : '0';
@@ -1675,7 +1678,7 @@ P.myip = function() {
 	let out = { domestic: null, overseas: [], v6: null };
 	let t = rd('ipip'), m = match(t, /([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/), gp = index(t, '来自于');
 	if (m) out.domestic = { src: 'IPIP.net', ip: m[1], geo: gp >= 0 ? trim(replace(substr(t, gp + length('来自于')), /^(：|:)/, '')) : '' };
-	else if (match(rd('cn3322'), /^[0-9.]+$/)) out.domestic = { src: '3322.net', ip: rd('cn3322'), geo: '' };
+	else if (re_all(rd('cn3322'), /^[0-9.]+$/)) out.domestic = { src: '3322.net', ip: rd('cn3322'), geo: '' };
 	try { let j = json(rd('ipsb')); if (j?.ip) push(out.overseas, { src: 'IP.SB', ip: j.ip, geo: join(' ', filter([j.country, j.region != j.country ? j.region : null, j.city, j.organization ?? j.isp], (x) => x)) }); } catch (e) {}
 	try { let j = json(rd('ipinfo')); if (j?.ip) push(out.overseas, { src: 'IPinfo', ip: j.ip, geo: join(' ', filter([j.country, j.region, j.city, j.org], (x) => x)) }); } catch (e) {}
 	try {
@@ -1686,7 +1689,7 @@ P.myip = function() {
 		}
 	} catch (e) {}
 	let v6 = rd('v6');
-	if (match(v6, /^[0-9a-fA-F:]+$/) && index(v6, ':') >= 0) out.v6 = v6;
+	if (re_all(v6, /^[0-9a-fA-F:]+$/) && index(v6, ':') >= 0) out.v6 = v6;
 	let cf = rd('cf'), ci = match(cf, /ip=([^\n]+)/), cl = match(cf, /loc=([^\n]+)/), cc = match(cf, /colo=([^\n]+)/);
 	if (ci) push(out.overseas, { src: 'Cloudflare', ip: ci[1], geo: (cl ? cl[1] : '') + (cc ? ' · 机房 ' + cc[1] : '') });
 	sh('rm -rf ' + d);
@@ -1702,7 +1705,7 @@ P.site_check = function(a) {
 	];
 	let d = '/tmp/cmcp_site', cmd = ['rm -rf ' + d, 'mkdir -p ' + d], i = 0;
 	for (let s in sites) {
-		if (!match(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
+		if (!re_all(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
 		push(cmd, sprintf("curl -sk -o /dev/null -m 8 -A 'Mozilla/5.0' -w '%%{http_code} %%{time_connect} %%{time_starttransfer}' %s > %s/%d 2>/dev/null &", shq(s.url), d, i++));
 	}
 	sh(join('\n', cmd) + '\nwait');
@@ -1802,7 +1805,7 @@ function cbi_call(args, timeout) {
 
 P.oc_schema = function(a) {
 	if (!OC_PAGES[a.page]) die('未知页面：' + a.page);
-	if (a.sid != null && !match(a.sid, /^[A-Za-z0-9_]+$/)) die('sid 不合法');
+	if (a.sid != null && !re_all(a.sid, /^[A-Za-z0-9_]+$/)) die('sid 不合法');
 	let key = a.page + (a.sid ? '_x' : '');
 	let cf = '/tmp/cmcp_schema_' + key + '.json', st = stat(cf);
 	let ucst = stat('/etc/config/openclash');
@@ -1867,7 +1870,7 @@ P.diag = function(a) {
 	addr = replace(addr, /[\/:].*$/, '');
 	if (!re_n(addr, /^[A-Za-z0-9.-]+$/, 1, 253)) die('请输入域名或 IP，例如 www.google.com');
 	let script = a.type == 'dns' ? 'openclash_debug_dns.lua' : 'openclash_debug_getcon.lua';
-	if (a.type == 'dns' && match(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
+	if (a.type == 'dns' && re_all(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
 	let r = sh(sprintf('timeout 40 %s/%s %s', OC_SH, script, shq(addr)));
 	let t = trim(r.out);
 	return { text: length(t) ? t : '没有输出（OpenClash 可能没有运行）' };
@@ -1923,7 +1926,7 @@ P.dashboard = function(a) {
 P.age = function(a) {
 	let core = '/etc/openclash/core/clash_meta';
 	if (a.op == 'public') {
-		if (!match(a.secret ?? '', /^AGE-SECRET-KEY-[A-Z0-9-]+$/)) die('私钥格式不对');
+		if (!re_all(a.secret ?? '', /^AGE-SECRET-KEY-[A-Z0-9-]+$/)) die('私钥格式不对');
 		let o = trim(sh(sprintf('%s age convert %s', core, shq(a.secret))).out);
 		if (!match(o, /^age1/)) die('无法计算公钥：' + o);
 		return { public: o };
@@ -2002,8 +2005,8 @@ P.oc_reset = function(a) {
 P.overwrite_fetch = function(a) {
 	let s = a.sid ? ucur().get_all('openclash', a.sid) : null;
 	if (!s || s['.type'] != 'config_overwrite') die('找不到这个覆写模块');
-	if (!match(s.url ?? '', /^https?:\/\/\S+$/)) die('这个模块没有订阅地址');
-	if (!match(s.name ?? '', /^[A-Za-z0-9._-]+$/)) die('模块名只能包含字母、数字、点、下划线和横线');
+	if (!re_all(s.url ?? '', /^https?:\/\/\S+$/)) die('这个模块没有订阅地址');
+	if (!re_all(s.name ?? '', /^[A-Za-z0-9._-]+$/)) die('模块名只能包含字母、数字、点、下划线和横线');
 	let tmp = '/tmp/cmcp_ow_dl';
 	let r = sh(sprintf('curl -fsSL --connect-timeout 5 -m 30 --retry 2 %s -o %s', shq(s.url), tmp));
 	if (r.code != 0 || !stat(tmp)?.size) { sh('rm -f ' + tmp); die('下载失败：' + trim(r.out)); }
@@ -2220,7 +2223,7 @@ P.fs_copy = function(a) {
 P.fs_chmod = function(a) {
 	let p = fs_path(a.path);
 	fs_guard_write(p);
-	if (!match('' + a.mode, /^[0-7]{3,4}$/)) die('权限格式不对，例如 755');
+	if (!re_all('' + a.mode, /^[0-7]{3,4}$/)) die('权限格式不对，例如 755');
 	let r = sh(sprintf('chmod %s %s', a.mode, shq(p)));
 	if (r.code != 0) die(trim(r.out));
 	return { ok: true };
@@ -2258,7 +2261,7 @@ const BL_HOOK = [];
 function bl_write_ruleset(l) { CL.bl_ruleset_write(); for (let f in BL_HOOK) try { f(true); } catch (e) {} }
 function bl_custom_ready() { return index(readfile(BL_CUSTOM) ?? '', BL_MARK) >= 0; }
 function bl_live() { try { let r = api('GET', '/providers/rules', null, 4); return !!(r?.providers?.[BL_PROVIDER]); } catch (e) { return false; } }
-function bl_mac(m) { m = lc(trim('' + (m ?? ''))); if (!match(m, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对：' + m); return m; }
+function bl_mac(m) { m = lc(trim('' + (m ?? ''))); if (!re_all(m, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对：' + m); return m; }
 
 /* 给设备固定 IP（已有固定分配就沿用），返回最终 IP */
 function bl_pin(mac, ip, name) {
@@ -2269,11 +2272,11 @@ function bl_pin(mac, ip, name) {
 		for (let m in macs) if (lc(m) == mac) found = s;
 	});
 	if (found) return { ip: found.ip, created: false };
-	if (!match(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，先让它连上网再设置');
+	if (!re_all(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，先让它连上网再设置');
 	let sid = c.add('dhcp', 'host');
 	c.set('dhcp', sid, 'mac', mac);
 	c.set('dhcp', sid, 'ip', ip);
-	if (name && match(name, /^[A-Za-z0-9._-]+$/)) c.set('dhcp', sid, 'name', name);
+	if (name && re_all(name, /^[A-Za-z0-9._-]+$/)) c.set('dhcp', sid, 'name', name);
 	c.set('dhcp', sid, 'cmcp_black', '1');
 	c.commit('dhcp');
 	sh('/etc/init.d/dnsmasq reload >/dev/null 2>&1');
@@ -2306,7 +2309,7 @@ P.wd = function(a) {
 	let st = {};
 	for (let l in split(readfile('/tmp/cmcp_wd.state') ?? '', '\n'))
 		for (let kv in split(l, ';')) {
-			let m = match(trim(kv), /^([A-Z_]+)="?([^"]*)"?$/);
+			let m = re_all(trim(kv), /^([A-Z_]+)="?([^"]*)"?$/);
 			if (m) st[m[1]] = m[2];
 		}
 	let run = false;
@@ -2381,13 +2384,13 @@ function pause_out() {
 	return { devs: p, now: time() };
 }
 // 本地时间比 UTC 快多少分钟
-function tz_off() { let m = match(trim(sh('date +%z').out), /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; }
+function tz_off() { let m = re_all(trim(sh('date +%z').out), /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; }
 P.pause_list = function() { return pause_out(); };
 // 6.0 第 16 项：这台手机开通知时告诉官网「这是哪个账号的手机」，这样计划提醒只推给设计划的家长。
 // sig = sha256(路由器推送密钥 + ':push:' + 账号)：官网核对得上才记，别人冒充不了
 P.push_id = function() {
 	let uid = DEV?.uid ?? null;
-	if (!uid || !match(uid, /^[a-z2-9]{12}$/)) return { uid: null };
+	if (!uid || !re_all(uid, /^[a-z2-9]{12}$/)) return { uid: null };
 	let k = match(readfile(ETC + '/cloud.conf') ?? '', /RKEY=([A-Za-z0-9_-]+)/);
 	if (!k) return { uid: null };
 	let h = match(sh('printf %s ' + shq(k[1] + ':push:' + uid) + ' | sha256sum').out, /^([0-9a-f]{64})/);
@@ -2395,7 +2398,7 @@ P.push_id = function() {
 };
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
-	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('这台设备读不到 MAC 地址，没法暂停');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('这台设备读不到 MAC 地址，没法暂停');
 	// 6.0 第 45 项：有 iptables 用 iptables，只有 nftables 用 nft；两个都没有就说清楚
 	if (!stat('/usr/sbin/iptables') && !stat('/usr/sbin/nft') && !getenv('CMCP_PAUSE_NFT')) compat_die('pause', '这台路由器没有 iptables 也没有 nft，暂停上网用不了');
 	let f = '/etc/claude-mcp/pause.json', p = cmcp_readj(f, {}), e = p[mac] ?? {};
@@ -2408,7 +2411,7 @@ P.pause_set = function(a) {
 	if (type(a.sched) == 'array') {
 		e.sched = [];
 		for (let s in a.sched)
-			if (match(s?.from ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && match(s?.to ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && s.from != s.to)
+			if (re_all(s?.from ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && re_all(s?.to ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && s.from != s.to)
 				push(e.sched, { from: s.from, to: s.to });
 		e.sched = slice(e.sched, 0, 6);
 	}
@@ -2460,7 +2463,7 @@ P.traffic = function() {
 	for (let l in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) { let f = split(l, ' '); if (length(f) >= 4 && f[3] != '*') names[lc(f[1])] = f[3]; }
 	let cur = null;
 	for (let l in split(sh("uci -q show dhcp | grep -E '\\.(mac|name)='").out, '\n')) {
-		let m = match(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
+		let m = re_all(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
 		if (!m) continue;
 		cur ??= {}; cur[m[1]] ??= {}; cur[m[1]][m[2]] = m[3];
 	}
@@ -2487,7 +2490,7 @@ P.luci_menu = function(a) {
 	let L = null;
 	try { L = json(sh(sprintf('ubus call session login %s', shq(sprintf('%J', { username: 'cmcp', password: pass, timeout: 60 })))).out); } catch (e) {}
 	let sid = L?.ubus_rpc_session;
-	if (!match(sid ?? '', /^[0-9a-f]{32}$/)) die('读不到 LuCI 的菜单');
+	if (!re_all(sid ?? '', /^[0-9a-f]{32}$/)) die('读不到 LuCI 的菜单');
 	sh(sprintf('ubus call session set %s', shq(sprintf('%J', { ubus_rpc_session: sid, values: { token: sid, username: 'root' } }))));
 	let r = sh(sprintf("HTTP_COOKIE=%s HTTPS=on REQUEST_METHOD=GET SCRIPT_NAME=/cgi-bin/luci PATH_INFO=/admin/menu REQUEST_URI=/cgi-bin/luci/admin/menu SERVER_PORT=443 REMOTE_ADDR=127.0.0.1 timeout 20 %s", shq('sysauth_https=' + sid + '; sysauth=' + sid), shq(LUCI_CGI)));
 	sh(sprintf('ubus call session destroy %s', shq(sprintf('%J', { ubus_rpc_session: sid }))));
@@ -2579,7 +2582,7 @@ P.speed_last = function() {
 const BK_JOB = '/tmp/cmcp_bkjob.json';
 function bk_cloud() {
 	let c = {};
-	for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+	for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.URL || !c.RKEY) die('还没有设置云端（云端备份是完整版功能）');
 	return c;
 }
@@ -2649,7 +2652,7 @@ P.daily = function(a) {
 function hub_conf(quiet) {
 	let c = {};
 	for (let f in [ETC + '/hub.conf', ETC + '/cloud.conf'])
-		for (let l in split(readfile(f) ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+		for (let l in split(readfile(f) ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.HUB || !c.SUB || !c.RKEY) { if (quiet) return null; die('这台路由器没有用托管服务'); }
 	return c;
 }
@@ -2659,7 +2662,7 @@ function hub_call(path, extra, tmo) {
 	for (let k in extra ?? {}) b[k] = extra[k];
 	// 内容先写进临时文件再发（带截图时很大，放在命令行里会超长）
 	let tf = trim(sh('mktemp /tmp/cmcp_hub.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 20, tf, shq(c.HUB + path), tf));
 	let o = null;
@@ -2694,7 +2697,7 @@ P.svc_renew = function(a) {
 P.hub_accounts = function() { return hub_call('/api/dev/accounts').list ?? []; };
 P.hub_unbind = function(a) {
 	let uid = '' + (a.uid ?? '');
-	if (!match(uid, /^[a-z2-9]{12}$/)) die('账号编号不对');
+	if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号编号不对');
 	hub_call('/api/dev/unbind', { uid });
 	return { ok: true };
 };
@@ -2720,7 +2723,7 @@ function luci_key_new() {
 	sh('chmod 600 ' + shq(LUCI_KEY + '.tmp'));
 	rename(LUCI_KEY + '.tmp', LUCI_KEY);
 	for (let sid in split(readfile(LUCI_SID) ?? '', '\n'))
-		if (match(sid, /^[0-9a-f]{32}$/)) sh(sprintf("ubus call session destroy '{\"ubus_rpc_session\":\"%s\"}' >/dev/null 2>&1", sid));
+		if (re_all(sid, /^[0-9a-f]{32}$/)) sh(sprintf("ubus call session destroy '{\"ubus_rpc_session\":\"%s\"}' >/dev/null 2>&1", sid));
 	sh('rm -f ' + shq(LUCI_SID));
 	return true;
 }
@@ -2734,7 +2737,7 @@ function devs_write(d) {
 function seen_read() { let d = null; try { d = json(readfile(SEEN_PATH) ?? '{}'); } catch (e) {} return type(d) == 'object' ? d : {}; }
 function dev_ok(cred) {
 	if (type(cred) != 'string') return false;
-	let m = match(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
+	let m = re_all(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) {
 		// 路由器自己的小工具（每日报告、一键更新的检查）
 		let lm = re_n(cred, /^local\.([a-z0-9]+)$/, 38, 70);
@@ -2757,7 +2760,7 @@ P.device_approve = function(a) {
 	if (!is_hosted()) die('只有托管版需要登录码');
 	if (length(lc_fails()) >= 10) die('登录码输错太多次了，10 分钟后再试');
 	let code = uc(replace('' + (a?.code ?? ''), /[^A-Za-z0-9]/g, ''));
-	if (!match(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字，再检查一下'); }
+	if (!re_all(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字，再检查一下'); }
 	let via = null, acct = null;
 	// 应急登录码（路由器后台终端运行 cmcp-logincode 拿的）
 	let lm = match(readfile(LC_PATH) ?? '', /^([A-Z2-9]{8}) ([0-9]+)/);
@@ -2834,12 +2837,12 @@ function rootpw_check(pw, what) {
 	if (sh0 && !length(sh0[2])) die('路由器还没设后台密码：先在原版后台「系统 → 管理权」设一个，再回来验证');
 	if (!match(sh('ubus list session 2>/dev/null').out, /session/)) compat_die('sudo', '这台路由器没有登录服务（rpcd），验证不了后台密码');
 	let tf = trim(sh('mktemp /tmp/cmcp_pw.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', { username: 'root', password: pw, timeout: 30 }));
 	// 临时文件只有 root 能读（mktemp 建的是 600），用完马上删
 	let r = sh(sprintf('ubus call session login "$(cat %s)" 2>/dev/null; rm -f %s', tf, tf)).out, sid = null;
 	try { sid = json(r)?.ubus_rpc_session; } catch (e) {}
-	if (!sid || !match(sid, /^[0-9a-f]{32}$/)) {
+	if (!sid || !re_all(sid, /^[0-9a-f]{32}$/)) {
 		f.n = (f.n ?? 0) + 1;
 		if (f.n >= 5) {
 			f = { n: 0, until: now + 900 };
@@ -2869,7 +2872,7 @@ P.sudo_drop = function(a) {
 P.tablet_url = function(a) {
 	need_sudo(a, true);
 	let c = {};
-	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.URL || !c.TKEY) return { url: null };
 	return { url: c.URL + '/beat/t/' + c.TKEY };
 };
@@ -2991,19 +2994,19 @@ function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g]
 P.open_login = function(a) {
 	if (!is_hosted()) die('这台路由器没有用托管服务');
 	let t = '' + (a?.ticket ?? '');
-	if (!match(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到官网「我的路由器」重新点「打开面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到官网「我的路由器」重新点「打开面板」');
 	let c = hub_conf(true);
 	let r = sh(sprintf("curl -s -m 20 -X POST -H 'Content-Type: application/json' --data-binary %s %s",
 		shq(sprintf('%J', { sub: c.SUB, rkey: c.RKEY, ticket: t })), shq(c.HUB + '/api/dev/ticket')));
 	let o = null;
 	try { o = json(r.out); } catch (e) {}
 	if (type(o) != 'object') die('连不上官网，稍后再试；急的话在路由器后台终端运行 cmcp-logincode 拿一个应急登录码');
-	if (!o.ok || !match('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了了：回到官网重新点「打开面板」');
+	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了了：回到官网重新点「打开面板」');
 	let id = rand_str(8), sec = rand_str(32);
 	if (!id || !sec) die('生成手机钥匙失败，再试一次');
 	let d = devs_read();
 	// 这台手机以前从官网打开过（同一个账号）：换掉旧的那条，不算新手机
-	let om = match('' + (a?.old ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), again = false;
+	let om = re_all('' + (a?.old ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), again = false;
 	if (om && type(d[om[1]]) == 'object' && d[om[1]].s == om[2] && d[om[1]].uid == o.uid) { delete d[om[1]]; again = true; }
 	let ids = sort(keys(d), (x, y) => (d[x].at ?? 0) - (d[y].at ?? 0));
 	while (length(ids) >= 30) delete d[shift(ids)];
@@ -3035,7 +3038,7 @@ P.fam = function(a) {
 	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want']) if (exists(a, k)) x[k] = a[k];
 	let r = hub_call('/api/dev/fam/' + op, x);
 	// 官网发的确认凭证：记下是发给这台手机的（别的手机拿去用不行），10 分钟内有效
-	if (op == 'sudo' && match('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');
+	if (op == 'sudo' && re_all('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');
 	if (FAM_OPS[op] || op == 'leave') sh('rm -f ' + FAM_PATH);
 	if (op == 'leave') { let d = devs_read(); for (let k in keys(d)) if (d[k].uid == DEV.uid) delete d[k]; devs_write(d); }
 	if (op == 'members' && ROLE == 'sub') { r.subs = filter(r.subs ?? [], (y) => y.uid == DEV.uid); r.joins = []; }
@@ -3059,7 +3062,7 @@ function ckey_url(k) {
 	// 6.0 第 94 项：本地版没有隧道，AI 连接器用家里局域网的地址（家里电脑上的 AI 应用，比如 Cherry Studio）
 	if (stat(ETC + '/local')) {
 		let p = +trim(readfile(ETC + '/lan_port') ?? '') || 906, ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
-		return match(ip, /^\d+\.\d+\.\d+\.\d+$/) ? 'http://' + ip + ':' + p + '/cgi-bin/mcp/' + k : null;
+		return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? 'http://' + ip + ':' + p + '/cgi-bin/mcp/' + k : null;
 	}
 	let h = trim(readfile(ETC + '/hostname') ?? ''); return length(h) ? 'https://' + h + '/cgi-bin/mcp/' + k : null;
 }
@@ -3085,7 +3088,7 @@ P.ckey_rotate = function(a) {
 /* ---------- 一键更新：查最新版本、开始更新、看进度（真正的更新由 cmcp-update 在后台做） ---------- */
 function ver_info() {
 	let v = readfile('/etc/claude-mcp/version') ?? '', o = {};
-	for (let l in split(v, '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
+	for (let l in split(v, '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
 	return { cur: o.VER ?? '', code: o.CODE ?? '', hot: +(o.HOT ?? 0) || 0 };
 }
 // 版本号比大小：1.3.10 > 1.3.9
@@ -3130,7 +3133,7 @@ function pass_drop_dev(id) {
 }
 // 请求带的通行证对不对；对的话记下是哪台手机（DEV_ID / DEV）
 function pass_ok(p) {
-	if (type(p) != 'string' || !match(p, /^[a-z0-9]{32}$/)) return false;
+	if (type(p) != 'string' || !re_all(p, /^[a-z0-9]{32}$/)) return false;
 	let e = pass_read()[p];
 	if (type(e) != 'object' || !(e.exp > time())) return false;
 	let d = devs_read()[e.dev];
@@ -3142,7 +3145,7 @@ function pass_ok(p) {
 }
 // 拿手机钥匙换通行证时核对钥匙：{ id, d, cred（换了新钥匙时是新的，手机要存下） }；钥匙不对返回 null；被复制返回 'copied'
 function dev_renew(cred) {
-	let m = match(type(cred) == 'string' ? cred : '', /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
+	let m = re_all(type(cred) == 'string' ? cred : '', /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) return null;
 	let all = devs_read(), d = all[m[1]], t = time();
 	if (type(d) != 'object') return null;
@@ -3171,7 +3174,7 @@ function dev_renew(cred) {
 // 字符串的摘要（sha256，没有就 md5）：内容写进只有 root 能读的临时文件再算，不出现在命令行里
 function hash_str(s) {
 	let tf = trim(sh('mktemp /tmp/cmcp_h.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_h\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_h\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, s);
 	let r = sh(sprintf('(sha256sum %s 2>/dev/null || md5sum %s) | cut -d" " -f1; rm -f %s', tf, tf, tf)).out;
 	let h = trim(split(r, '\n')[0] ?? '');
@@ -3326,7 +3329,7 @@ P.update_check = function(a) {
 	let hotq = false, hotn = null;
 	if (a?.force && !a?.nohot && stat(SBIN + '/cmcp-hot')) {
 		// 问法交给 cmcp-hot（带上第几个补丁、分批用的编号，f=1 = 点了「检查更新」直接装最新的；分批推送和退回，用户 11/28）
-		if (!hubdown && match(v.cur ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+		if (!hubdown && re_all(v.cur ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
 			try { let j = json(sh(SBIN + '/cmcp-hot ask force').out); if (type(j?.n) == 'int' && j.n >= 0) hotn = j.n; } catch (e) {}
 		}
 		sh('nohup ' + SBIN + '/cmcp-hot check force >/dev/null 2>&1 </dev/null &'); hotq = true;
@@ -3380,7 +3383,7 @@ P.rotate_key = function(a) {
 P.cloud_info = function() {
 	let c = {};
 	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) {
-		let m = match(l, /^([A-Z]+)=(.*)$/);
+		let m = re_all(l, /^([A-Z]+)=(.*)$/);
 		if (m) c[m[1]] = m[2];
 	}
 	if (!c.URL) return { enabled: false };
@@ -3422,7 +3425,7 @@ function px_detect(fresh) {
 /* ---------- 问题反馈 / 建议：托管版发到开通中心（管理员在管理页看、有邮件提醒）；自建版去 GitHub 提 ---------- */
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
-	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
+	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
 	let pl = []; for (let x in px.list ?? []) push(pl, x.name + (x.id == px.active ? '（正在用）' : '') + (x.running ? '' : x.enabled ? '·没在跑' : '·关着'));
 	return join('\n', [
 		'面板版本：' + (v.VER ?? '未知') + ' · ' + (v.CODE ?? ''),
@@ -3436,11 +3439,11 @@ function fb_diag() {
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
 const FB_CODES = '/etc/claude-mcp/fb.codes', FB_CACHE = '/tmp/cmcp_fbr.json';
 // 家人各自的反馈分开缓存（官网按账号分开给）
-function fb_cache() { let u = DEV && match('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; return u ? '/tmp/cmcp_fbr.' + u + '.json' : FB_CACHE; }
-function fb_uid() { return DEV && match('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
+function fb_cache() { let u = DEV && re_all('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; return u ? '/tmp/cmcp_fbr.' + u + '.json' : FB_CACHE; }
+function fb_uid() { return DEV && re_all('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
 // 查处理进度的网页（官网 /r/编号），不用登录，跟终端安装失败时给的是同一个页面
-function fb_track(code) { let h = hub_conf(true)?.HUB ?? ''; return match(h, /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?$/) ? replace(h, /\/+$/, '') + '/r/' + uc(code) : null; }
-function fb_codes() { let l = null; try { l = json(readfile(FB_CODES) ?? '[]'); } catch (e) {} return type(l) == 'array' ? filter(l, (x) => type(x) == 'object' && match(x.code ?? '', /^[a-z2-9]{8}$/)) : []; }
+function fb_track(code) { let h = hub_conf(true)?.HUB ?? ''; return re_all(h, /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?$/) ? replace(h, /\/+$/, '') + '/r/' + uc(code) : null; }
+function fb_codes() { let l = null; try { l = json(readfile(FB_CODES) ?? '[]'); } catch (e) {} return type(l) == 'array' ? filter(l, (x) => type(x) == 'object' && re_all(x.code ?? '', /^[a-z2-9]{8}$/)) : []; }
 P.feedback = function(a) {
 	let text = trim('' + (a?.text ?? '')), contact = trim('' + (a?.contact ?? ''));
 	if (length(text) < 4) die('写几句遇到的问题或者建议吧');
@@ -3449,20 +3452,20 @@ P.feedback = function(a) {
 	// 截图：手机上已经压缩成 JPEG，最多 3 张、每张 1.5MB 以内
 	let imgs = [];
 	for (let im in (type(a?.images) == 'array' ? slice(a.images, 0, 3) : [])) {
-		if (type(im) == 'string' && length(im) < 2100000 && match(im, /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/)) push(imgs, im);
+		if (type(im) == 'string' && length(im) < 2100000 && re_all(im, /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/)) push(imgs, im);
 	}
 	if (hub_conf(true)?.HUB) {
 		// 6.0 第 67 项：托管版的反馈要是登录着官网账号的手机发的（处理进度发到这个账号的邮箱）；用应急登录码进来的不行
 		if (NEED_DEV && !fb_uid()) die('先从官网打开面板（登录官网账号）再反馈：用应急登录码进来的手机不能发反馈');
-		let files = type(a?.files) == 'array' ? filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => match(x, /^[a-z2-9]{16}$/)) : [];
+		let files = type(a?.files) == 'array' ? filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => re_all(x, /^[a-z2-9]{16}$/)) : [];
 		let o = hub_call('/api/dev/feedback', { uid: fb_uid(), text, contact: substr(contact, 0, 80), diag, images: imgs, files }, 60);
 		// 托管服务给的编号存在路由器上：开发者回复以后，打开面板时能看到（不用邮箱）
-		if (match(o.code ?? '', /^[a-z2-9]{8}$/)) {
+		if (re_all(o.code ?? '', /^[a-z2-9]{8}$/)) {
 			let l = fb_codes(); push(l, { code: o.code, at: time() });
 			writefile(FB_CODES, sprintf('%J', slice(l, -30)));
 			sh('rm -f ' + shq(fb_cache()));   // 「我的反馈」马上能看到这条
 		}
-		let ok = match(o.code ?? '', /^[a-z2-9]{8}$/);
+		let ok = re_all(o.code ?? '', /^[a-z2-9]{8}$/);
 		// 第 77 项：官网今天发不了确认邮件时带一句提醒（反馈照常收到）
 		return { ok: true, sent: 'hub', images: length(imgs), code: ok ? uc(o.code) : null, track: ok ? fb_track(o.code) : null, note: type(o.mailNote) == 'string' ? substr(o.mailNote, 0, 120) : null };
 	}
@@ -3483,7 +3486,7 @@ P.fb_replies = function(a) {
 		try { o = hub_call('/api/dev/fb', { uid: fb_uid() }, 10); } catch (e) {}
 		if (type(o?.list) != 'array') return { list: type(cc?.list) == 'array' ? cc.list : [], hosted: true, stale: true };
 		list = [];
-		for (let x in o.list) if (type(x) == 'object' && match(x.code ?? '', /^[A-Z2-9]{8}$/)) push(list, { code: x.code, track: fb_track(x.code), kind: x.kind ?? '', text: x.text ?? '', at: x.at ?? 0,
+		for (let x in o.list) if (type(x) == 'object' && re_all(x.code ?? '', /^[A-Z2-9]{8}$/)) push(list, { code: x.code, track: fb_track(x.code), kind: x.kind ?? '', text: x.text ?? '', at: x.at ?? 0,
 			state: x.state ?? 'open', stage: x.stage ?? 1, ackAt: x.ackAt ?? 0, done: x.done ?? 0, nofix: x.nofix ?? 0, doneAt: x.doneAt ?? 0,
 			reply: x.reply ?? '', replyAt: x.replyAt ?? 0, updated: x.updated ?? 0, history: type(x.history) == 'array' ? x.history : [] });
 		writefile(fb_cache(), sprintf('%J', { at: time(), list }));
@@ -3495,7 +3498,7 @@ P.fb_replies = function(a) {
 // 看过了：记下看到哪一次更新（看过的不再弹窗；列表里还在）
 P.fb_seen = function(a) {
 	let code = lc('' + (a?.code ?? '')), upd = +(a?.updated ?? 0), l = fb_codes(), hit = false;
-	if (!match(code, /^[a-z2-9]{8}$/)) die('编号不对');
+	if (!re_all(code, /^[a-z2-9]{8}$/)) die('编号不对');
 	for (let x in l) if (x.code == code) { x.seen = upd; hit = true; }
 	if (!hit) push(l, { code, at: time(), seen: upd });
 	writefile(FB_CODES, sprintf('%J', slice(l, -30)));
@@ -3505,18 +3508,18 @@ P.fb_seen = function(a) {
    面板开着这一页时每几秒来拿一次新消息；开发者回复了，托管版由官网推送，自建版由定时任务（cmcp-ann）每 30 分钟看一次再推送 */
 const CHAT_CONF = '/etc/claude-mcp/chat.conf', CHAT_PEEK = '/tmp/cmcp_chatpeek.json';
 // 安全加固（第二轮）：托管版的家人各说各的——转发对话和反馈时带上这台手机属于哪个账号（官网按账号分开；主账号还是原来那个对话）
-function me_uid() { return DEV && match('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
+function me_uid() { return DEV && re_all('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
 function chat_peek_path() { let u = me_uid(); return u ? '/tmp/cmcp_chatpeek.' + u + '.json' : CHAT_PEEK; }
 function chat_id() {
 	let c = hub_conf(true);
 	if (c?.HUB) return { url: replace(c.HUB, /\/+$/, ''), auth: { sub: c.SUB, rkey: c.RKEY }, hosted: true };
 	let j = null; try { j = json(readfile(CHAT_CONF) ?? 'null'); } catch (e) {}
-	if (type(j) == 'object' && match(j.cid ?? '', /^[a-z2-9]{12}$/) && match(j.ckey ?? '', /^[a-z2-9]{32}$/) && match(j.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) return { url: j.hub, auth: { cid: j.cid, ckey: j.ckey }, hosted: false };
+	if (type(j) == 'object' && re_all(j.cid ?? '', /^[a-z2-9]{12}$/) && re_all(j.ckey ?? '', /^[a-z2-9]{32}$/) && re_all(j.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) return { url: j.hub, auth: { cid: j.cid, ckey: j.ckey }, hosted: false };
 	return null;
 }
 function chat_post(url, b, tmo) {
 	let tf = trim(sh('mktemp /tmp/cmcp_chat.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 15, tf, shq(url + '/api/chat'), tf));
 	let o = null; try { o = json(r.out); } catch (e) {}
@@ -3533,7 +3536,7 @@ P.chat = function(a) {
 		let hub = CL.ann_hub();
 		let host = trim(readfile('/proc/sys/kernel/hostname') ?? '') || 'OpenWrt', model = trim(readfile('/tmp/sysinfo/model') ?? '');
 		let r = chat_post(hub, { op: 'anon', name: substr(host, 0, 40), model: substr(model, 0, 60) }, 15);
-		if (!match(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '开不了对话，稍后再试');
+		if (!re_all(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '开不了对话，稍后再试');
 		writefile(CHAT_CONF + '.tmp', sprintf('%J', { cid: r.cid, ckey: r.ckey, hub, at: time() }));
 		sh('chmod 600 ' + shq(CHAT_CONF + '.tmp'));
 		rename(CHAT_CONF + '.tmp', CHAT_CONF);
@@ -3551,7 +3554,7 @@ P.chat = function(a) {
 	if (op == 'send') {
 		b.text = substr('' + (a?.text ?? ''), 0, 8000);
 		if (a?.img) b.img = '' + a.img;
-		if (type(a?.files) == 'array') b.files = filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => match(x, /^[a-z2-9]{16}$/));
+		if (type(a?.files) == 'array') b.files = filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => re_all(x, /^[a-z2-9]{16}$/));
 		b.ver = ver_info().cur; b.ua = substr('' + (a?.ua ?? ''), 0, 300);
 	}
 	let r = chat_post(id.url, b, op == 'send' ? 45 : 15);
@@ -3609,19 +3612,19 @@ P.notices_seen = function(a) {
 	let s = nt_seen(), ch = false, t = +(a?.t ?? 0), lim = time() * 1000 + 60000;
 	if (t > s.t) { s.t = t > lim ? lim : t; ch = true; }
 	let id = '' + (a?.pop ?? '');
-	if (length(id)) { if (!match(id, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
+	if (length(id)) { if (!re_all(id, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
 	// 6.0 第 93 项：重要公告点了「知道了」，从通知页的「待处理」移到下面的时间线
 	let ak = '' + (a?.ack ?? '');
-	if (length(ak)) { if (!match(ak, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
+	if (length(ak)) { if (!re_all(ak, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
 	// 6.0 第 85 项：这个新版本已经弹过（每个版本只弹一次；换手机、清缓存也不再弹）。不算「看了公告」，不上报
 	let uv = '' + (a?.upd ?? ''), wr = ch;
-	if (length(uv)) { if (!match(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号不对'); if (s.upd != uv) { s.upd = uv; wr = true; } }
+	if (length(uv)) { if (!re_all(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号不对'); if (s.upd != uv) { s.upd = uv; wr = true; } }
 	if (wr) writefile(NT_SEEN, sprintf('%J', s));
 	// 公告统计（5.0）：告诉开发者「这台点开看了哪几条」（匿名编号；后台发，不等它）
 	if (ch) {
 		let ids = [], c = null;
 		try { c = json(readfile('/tmp/cmcp_ann.json') ?? 'null'); } catch (e) {}
-		for (let x in (type(c?.list) == 'array' ? c.list : [])) if (type(x) == 'object' && match('' + x.id, /^[a-z2-9]{10}$/) && (x.id == id || (t > 0 && +(x.upd ?? x.at ?? 0) <= t))) push(ids, x.id);
+		for (let x in (type(c?.list) == 'array' ? c.list : [])) if (type(x) == 'object' && re_all('' + x.id, /^[a-z2-9]{10}$/) && (x.id == id || (t > 0 && +(x.upd ?? x.at ?? 0) <= t))) push(ids, x.id);
 		if (length(ids)) try { sh(sprintf("(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s >/dev/null 2>&1 &)", shq(sprintf('%J', { r: CL.ann_rid(), ids: slice(ids, 0, 20) })), shq(CL.ann_hub() + '/api/notices/seen'))); } catch (e) {}
 	}
 	return { ok: true, seen: s };
@@ -3646,7 +3649,7 @@ P.client_error = function(a) {
 P.feedback_diag = function() { return { text: fb_diag(), hosted: !!hub_conf(true)?.HUB }; };
 // 「@global[0]」这种匿名节：换成真正的节名
 function px_sec(c, cfg, s) {
-	let m = match(s, /^@([a-z_]+)\[([0-9]+)\]$/);
+	let m = re_all(s, /^@([a-z_]+)\[([0-9]+)\]$/);
 	if (!m) return s;
 	let i = 0, out = null;
 	c.foreach(cfg, m[1], (x) => { if (i++ == +m[2]) { out = x['.name']; return false; } });
@@ -3747,14 +3750,14 @@ P.px_delay = function(a) {
 	let want = type(a.nodes) == 'array' ? a.nodes : null, cmd = '', k = 0;
 	for (let x in n.list) {
 		if (want && !(x.id in want)) continue;
-		if (!match(x.addr, /^[A-Za-z0-9.:_\[\]-]+$/) || !match('' + x.port, /^[0-9]+$/) || k >= 40) continue;
+		if (!re_all(x.addr, /^[A-Za-z0-9.:_\[\]-]+$/) || !re_all('' + x.port, /^[0-9]+$/) || k >= 40) continue;
 		k++;
 		cmd += sprintf('( t=$(curl -s -o /dev/null -m 3 --connect-timeout 2 -w "%%{time_connect}" %s </dev/null); echo %s "$t" ) & ', shq('telnet://' + x.addr + ':' + x.port), shq(x.id));
 	}
 	if (!k) return { list: {} };
 	let out = sh(cmd + 'wait').out, r = {};
 	for (let l in split(out, '\n')) {
-		let m = match(trim(l), /^(\S+) ([0-9.]+)$/);
+		let m = re_all(trim(l), /^(\S+) ([0-9.]+)$/);
 		if (m) r[m[1]] = +m[2] > 0 ? int(+m[2] * 1000 + 0.5) : 0;
 	}
 	return { list: r };
@@ -3933,7 +3936,7 @@ P.black_setup = function(a) {
 
 P.black_set = function(a) {
 	let mac = a.mac ? bl_mac(a.mac) : null, l = bl_load();
-	if (!mac && !match(a.ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('缺少 MAC 或 IP');
+	if (!mac && !re_all(a.ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('缺少 MAC 或 IP');
 	let key = mac ?? ('ip:' + a.ip), i = -1;
 	const kof = (x) => x.mac ?? ('ip:' + x.ip);
 	for (let k = 0; k < length(l); k++) if (kof(l[k]) == key) i = k;
@@ -3968,8 +3971,8 @@ P.dev_forget = function(a) {
 	if (type(rl) != 'object') rl = {};
 	if (type(hid) != 'object') hid = {};
 	for (let it in items) {
-		let mac = match(lc('' + (it?.mac ?? '')), /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? lc(it.mac) : null, ip = '' + (it?.ip ?? '');
-		if (!mac && !match(ip, /^\d+\.\d+\.\d+\.\d+$/)) continue;
+		let mac = re_all(lc('' + (it?.mac ?? '')), /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? lc(it.mac) : null, ip = '' + (it?.ip ?? '');
+		if (!mac && !re_all(ip, /^\d+\.\d+\.\d+\.\d+$/)) continue;
 		let d = null;
 		for (let x in devs) if ((mac && x.mac == mac) || (!mac && !x.mac && x.ip == ip)) { d = x; break; }
 		if (!d) continue; // 已经不在列表里了
@@ -4151,19 +4154,19 @@ function ro_segment(seg) {
 	switch (c) {
 	case 'sort': return !has(/^-o|^--output/);
 	case 'uniq': return length(pos) <= 1;
-	case 'date': return !length(filter(a, (x) => !match(x, /^(\+.*|-u|-R|-I.*|--utc|--rfc.*|--iso.*)$/)));
+	case 'date': return !length(filter(a, (x) => !re_all(x, /^(\+.*|-u|-R|-I.*|--utc|--rfc.*|--iso.*)$/)));
 	case 'hostname': return !length(pos) && !has(/^-F|^--file/);
 	case 'dmesg': return !has(/^-[a-zA-Z]*[cCnD]|^--clear|^--console/);
 	case 'top': return has(/^-b/);
 	case 'mount': return !length(a);
-	case 'ip': return !has(/^-ba|^-b$|^-force/) && !length(filter(pos, (x) => match(x, /^(add|del|delete|set|flush|change|replace|append|prepend|save|restore|exec|up|down|attach|detach|monitor)$/)));
+	case 'ip': return !has(/^-ba|^-b$|^-force/) && !length(filter(pos, (x) => re_all(x, /^(add|del|delete|set|flush|change|replace|append|prepend|save|restore|exec|up|down|attach|detach|monitor)$/)));
 	case 'iptables': case 'ip6tables':
 		return has(/^(-L|-S|--list|-nL|-nvL|-vnL|-vL|-xnvL|-nvxL|--list-rules)/) && !has(/^(-[ADIFXNPRZE]|--(append|delete|insert|flush|delete-chain|new-chain|policy|replace|zero|rename-chain))/);
 	case 'nft': return length(pos) > 0 && pos[0] == 'list' && !has(/^(-f|--file|-i|--interactive)/);
 	case 'uci': return length(pos) > 0 && index(['show', 'get', 'export', 'changes'], pos[0]) >= 0 && !has(/^-f/);
 	case 'opkg': return length(pos) > 0 && index(['list', 'list-installed', 'list-upgradable', 'info', 'status', 'find', 'files', 'whatdepends', 'print-architecture'], pos[0]) >= 0;
 	case 'apk': return length(pos) > 0 && index(['info', 'list', 'search', 'version', 'policy'], pos[0]) >= 0;
-	case 'ubus': return length(pos) > 0 && (pos[0] == 'list' || (pos[0] == 'call' && length(pos) >= 3 && match(pos[2], /^(status|info|board|dump)$/)));
+	case 'ubus': return length(pos) > 0 && (pos[0] == 'list' || (pos[0] == 'call' && length(pos) >= 3 && re_all(pos[2], /^(status|info|board|dump)$/)));
 	case 'wifi': return length(pos) == 1 && pos[0] == 'status';
 	}
 	return true;
@@ -4401,7 +4404,7 @@ const UPD_CHECK0 = P.update_check;
 P.update_check = function(a) {
 	let r = UPD_CHECK0(a), b = compat_res().beta ?? null;
 	if (!stat(CP_BW)) b = null; // 退出了尝鲜
-	if (b?.ok && match('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/) && ver_newer(b.ver, r.cur ?? '0') && ver_newer(b.ver, r.latest ?? '0')) r.beta = { ver: b.ver, tag: b.tag };
+	if (b?.ok && re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/) && ver_newer(b.ver, r.cur ?? '0') && ver_newer(b.ver, r.latest ?? '0')) r.beta = { ver: b.ver, tag: b.tag };
 	if (length(r.cur ?? '') && ver_newer(r.cur, r.latest ?? '0')) r.ahead = true; // 现在用的比正式版新（尝鲜版）
 	r.auto = !stat(AU_OFF); // 6.0 第 86 项：必须更新夜里自动装（默认开）
 	r.seen = '' + (nt_seen().upd ?? ''); // 6.0 第 85 项：哪个新版本已经弹过（记在路由器上，换手机也不再弹）
@@ -4421,7 +4424,7 @@ P.update_start = function(a) {
 	let arg = 'stable';
 	if (a.channel == 'beta') {
 		let b = stat(CP_BW) ? compat_res().beta ?? null : null;
-		if (!b?.ok || !match('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');
+		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');
 		arg = 'beta ' + b.tag;
 	}
 	if (!stat('/usr/sbin/cmcp-update')) die('没能开始更新：路由器上没有 cmcp-update');
@@ -4459,9 +4462,9 @@ function uci_load(cfg) {
 	let r = sh(conf().uci + ' -X show ' + shq(cfg) + ' 2>/dev/null'), secs = [], by = {};
 	if (r.code != 0) return null;
 	for (let ln in split(r.out, '\n')) {
-		let m = match(ln, /^[^.=]+\.([A-Za-z0-9_]+)=([A-Za-z0-9_-]+)$/);
+		let m = re_all(ln, /^[^.=]+\.([A-Za-z0-9_]+)=([A-Za-z0-9_-]+)$/);
 		if (m) { by[m[1]] = { '.name': m[1], '.type': m[2] }; push(secs, by[m[1]]); continue; }
-		m = match(ln, /^[^.=]+\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)=(.*)$/);
+		m = re_all(ln, /^[^.=]+\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)=(.*)$/);
 		if (m && by[m[1]]) { let v = uci_val(m[3]); by[m[1]][m[2]] = length(v) == 1 ? v[0] : v; }
 	}
 	return secs;
@@ -4488,7 +4491,7 @@ function wifi_chans(id, band, country, cur) {
 	let list = [];
 	let ifs = wifi_ifnames()[id]?.interfaces ?? [], dev = null;
 	for (let x in ifs) if (x?.ifname) { dev = x.ifname; break; }
-	if (dev && match(dev, /^[A-Za-z0-9_.-]+$/)) {
+	if (dev && re_all(dev, /^[A-Za-z0-9_.-]+$/)) {
 		let o = null;
 		try { o = json(sh(sprintf("ubus call iwinfo freqlist '{\"device\":\"%s\"}' 2>/dev/null", dev)).out); } catch (e) {}
 		for (let f in (o?.results ?? [])) {
@@ -4512,7 +4515,7 @@ function wifi_chans(id, band, country, cur) {
 function wifi_freq_band(id) {
 	let ifs = wifi_ifnames()[id]?.interfaces ?? [], dev = null, o = null, lo = 0, hi = 0;
 	for (let x in ifs) if (x?.ifname) { dev = x.ifname; break; }
-	if (!dev || !match(dev, /^[A-Za-z0-9_.-]+$/)) return null;
+	if (!dev || !re_all(dev, /^[A-Za-z0-9_.-]+$/)) return null;
 	try { o = json(sh(sprintf("ubus call iwinfo freqlist '{\"device\":\"%s\"}' 2>/dev/null", dev)).out); } catch (e) {}
 	for (let f in (o?.results ?? [])) { let m = +f?.mhz; if (m > 0 && m < 3000) lo++; else if (m >= 5000) hi++; }
 	return lo ? '2g' : hi ? '5g' : null;
@@ -4522,8 +4525,8 @@ function wifi_band(r) {
 	if (b == '2g' || b == '5g' || b == '6g' || b == '60g') return b;
 	if (ch >= 1 && ch <= 14) return '2g';
 	if (ch > 14) return '5g';
-	if (match(hw, /^11(b|g|ng|axg|ax2|beg)$/)) return '2g';
-	if (match(hw, /^11(a|na|ac|axa|ax5|bea)$/)) return '5g';
+	if (re_all(hw, /^11(b|g|ng|axg|ax2|beg)$/)) return '2g';
+	if (re_all(hw, /^11(a|na|ac|axa|ax5|bea)$/)) return '5g';
 	if (match(ht, /^VHT/) || match(ht, /^(HE|EHT)(80|160|320)/)) return '5g';
 	return wifi_freq_band(r['.name']) ?? '2g';
 }
@@ -4600,10 +4603,10 @@ function key_weak(k) {
 	return same || up || down;
 }
 function key_check(k) {
-	if (match(k, /^[0-9A-Fa-f]{64}$/)) return;
+	if (re_all(k, /^[0-9A-Fa-f]{64}$/)) return;
 	if (length(k) < 8) die('密码至少 8 位');
 	if (length(k) > 63) die('密码最多 63 位');
-	if (!match(k, /^[ -~]+$/)) die('密码只能用英文字母、数字和英文符号');
+	if (!re_all(k, /^[ -~]+$/)) die('密码只能用英文字母、数字和英文符号');
 	if (key_weak(k)) die('这个密码太容易被猜到，换一个');
 }
 function ssid_check(s) {
@@ -4713,7 +4716,7 @@ const GU_UNTIL = ETC + '/guest_until', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5
 const GU_HOURS = [2, 24, 168];
 
 function v4int(ip) {
-	let m = match('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+	let m = re_all('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
 	return m ? ((+m[1]) * 16777216 + (+m[2]) * 65536 + (+m[3]) * 256 + (+m[4])) : null;
 }
 function pow2(n) { let x = 1; for (let i = 0; i < n; i++) x *= 2; return x; }
@@ -4740,7 +4743,7 @@ function used_nets() {
 	for (let s in (uci_load('network') ?? [])) {
 		if (s['.type'] != 'interface') continue;
 		for (let a in as_list(s.ipaddr)) {
-			let m = match(a, /^([0-9.]+)(\/(\d+))?$/);
+			let m = re_all(a, /^([0-9.]+)(\/(\d+))?$/);
 			if (!m) continue;
 			push(out, [m[1], m[3] ? +m[3] : s.netmask ? mask_len(s.netmask) : 24]);
 		}
@@ -4782,7 +4785,7 @@ function gu_can() {
 		if (!x.main || x.r.disabled == '1') continue;
 		let t = x.r.type ?? 'mac80211';
 		if (t != 'mac80211') { drv = t; continue; }
-		if (!match(x.id, /^[A-Za-z0-9_]+$/)) continue;
+		if (!re_all(x.id, /^[A-Za-z0-9_]+$/)) continue;
 		push(ok, x);
 	}
 	if (!length(ok)) return drv ? { why: '这台路由器的无线驱动（' + drv + '）不支持在面板里加访客 Wi-Fi', hw: true } : { why: '家里的 Wi-Fi 都关着，先打开一个' };
@@ -4955,13 +4958,13 @@ function own_mine(o) { o = o ?? own_load(); let m = {}; for (let k in o) if (o[k
 function own_ip_mac(ip) {
 	let lm = lease_map();
 	if (lm[ip]?.mac) return lm[ip].mac;
-	let m = match(sh('ip neigh show ' + shq(ip) + ' 2>/dev/null').out, /lladdr ([0-9a-f:]{17})/);
+	let m = mac17(match(sh('ip neigh show ' + shq(ip) + ' 2>/dev/null').out, /lladdr ([0-9a-f:]+)/), 1);
 	return m ? m[1] : null;
 }
 // 局域网直连进来的：来源地址就是这台手机
 function own_lan_ip() {
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, '');
-	return match(ra, /^\d+\.\d+\.\d+\.\d+$/) && !match(ra, /^127\./) ? ra : null;
+	return re_all(ra, /^\d+\.\d+\.\d+\.\d+$/) && !match(ra, /^127\./) ? ra : null;
 }
 // 走隧道进来的：代理插件里正在连面板域名的局域网设备；只有一台才算（几个人同时开着面板就认不出来）
 function own_clash_ip() {
@@ -4972,7 +4975,7 @@ function own_clash_ip() {
 	let ips = {};
 	for (let c in (d?.connections ?? [])) {
 		let h = lc(c.metadata?.host ?? ''), s = c.metadata?.sourceIP ?? '';
-		if (length(h) && (h == dom || substr(h, -length(dom) - 1) == '.' + dom) && match(s, /^\d+\.\d+\.\d+\.\d+$/) && !match(s, /^127\./)) ips[s] = 1;
+		if (length(h) && (h == dom || substr(h, -length(dom) - 1) == '.' + dom) && re_all(s, /^\d+\.\d+\.\d+\.\d+$/) && !match(s, /^127\./)) ips[s] = 1;
 	}
 	let k = keys(ips);
 	return length(k) == 1 ? k[0] : null;
@@ -5017,7 +5020,7 @@ function own_ips(mine) {
 	let ips = {};
 	let lm = lease_map();
 	for (let ip in lm) if (mine[lm[ip].mac]) ips[ip] = 1;
-	for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = match(l, /^(\S+) .*lladdr ([0-9a-f:]{17})/); if (m && mine[m[2]]) ips[m[1]] = 1; }
+	for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = mac17(match(l, /^(\S+) .*lladdr ([0-9a-f:]+)/), 2); if (m && mine[m[2]]) ips[m[1]] = 1; }
 	return ips;
 }
 const OWN_DEVICES = P.devices;
@@ -5130,7 +5133,7 @@ P.dev_own_set = function(a) {
 	if (uid == null || uid === '') delete o[mac];
 	else {
 		uid = '' + uid;
-		if (!match(uid, /^[a-z2-9]{12}$/)) die('账号不对');
+		if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号不对');
 		o[mac] = { uid, ok: true, how: o[mac]?.uid == uid && o[mac]?.how ? o[mac].how : 'set', at: time() };
 	}
 	own_save(o);
@@ -5154,7 +5157,7 @@ function lan_client() {
 	for (let h in ['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP', 'HTTP_FORWARDED']) if (length(getenv(h) ?? '')) return null;
 	if (!match(lc(getenv('CONTENT_TYPE') ?? ''), /^application\/json/)) return null;
 	let host = lc(replace(getenv('HTTP_HOST') ?? '', /:\d+$/, ''));
-	if (!match(host, /^(\d+\.\d+\.\d+\.\d+|\[[0-9a-f:.]+\]|[a-z0-9-]+|[a-z0-9.-]+\.(lan|local|home|internal|home\.arpa))$/)) return null;
+	if (!re_all(host, /^(\d+\.\d+\.\d+\.\d+|\[[0-9a-f:.]+\]|[a-z0-9-]+|[a-z0-9.-]+\.(lan|local|home|internal|home\.arpa))$/)) return null;
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, '');
 	if (match(ra, /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/)) return ra;
 	if (match(lc(ra), /^(fe80|fd[0-9a-f]{2}|fc[0-9a-f]{2}):/)) return ra;
@@ -5176,7 +5179,7 @@ function lan_issue(a, via) {
 P.lan_open = function(a) {
 	if (!lan_client()) die('只能在家里局域网里用');
 	let t = '' + (a?.ticket ?? '');
-	if (!match(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到原版后台再点一次「路由器面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到原版后台再点一次「路由器面板」');
 	let f = LAN_T + '/' + t, st = stat(f);
 	if (!st || time() - st.mtime > 120) { unlink(f); die('这个链接过期了：回到原版后台再点一次「路由器面板」'); }
 	unlink(f);
@@ -5192,7 +5195,7 @@ function lan_addr() {
 	let port = +trim(readfile(ETC + '/lan_port') ?? '') || 906;
 	if (stat(ETC + '/lan_off')) return null;
 	let ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
-	return match(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
+	return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
 }
 const LAN_WHO0 = P.whoami;
 P.whoami = function(a) {
@@ -5232,7 +5235,7 @@ P.edition_set = function(a) {
 	if (j && j.state == 'run' && time() - (j.at ?? 0) < 600) die('正在换版本，等这次做完');
 	if (stat('/tmp/cmcp_upd.lock')) die('正在更新面板，更新完再换');
 	let id = trim(sh("tr -dc 'a-km-np-z2-9' < /dev/urandom | head -c 10").out);
-	if (!match(id, /^[a-z2-9]{10}$/)) die('生成编号失败，再试一次');
+	if (!re_all(id, /^[a-z2-9]{10}$/)) die('生成编号失败，再试一次');
 	writefile(ED_ST, sprintf('%J\n', { id, to, state: 'run', step: '', msg: '准备中', at: time() }));
 	// 在后台做：换成本地版时隧道会停，这个请求要先回去
 	sh(sprintf('(sleep 1; %s/cmcp-edition to-%s %s >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &', SBIN, to, id));
@@ -5282,7 +5285,7 @@ function app_pm() {
 	return null;
 }
 function app_title(n) {
-	let m = match(n, /^luci-(app|theme)-(.+)$/);
+	let m = re_all(n, /^luci-(app|theme)-(.+)$/);
 	if (!m) return n;
 	if (m[1] == 'theme') return '主题：' + m[2];
 	return APP_NAME[m[2]] ?? m[2];
@@ -5299,7 +5302,7 @@ function app_kv(b, sep) {
 	}
 	return o;
 }
-function app_dep_names(s) { let o = []; for (let d in split(s ?? '', /[, ]+/)) { d = replace(d, /[<>=~].*$/, ''); if (match(d, /^[A-Za-z0-9_.+-]+$/) && !match(d, /^so:|^cmd:|^pc:/)) push(o, d); } return o; }
+function app_dep_names(s) { let o = []; for (let d in split(s ?? '', /[, ]+/)) { d = replace(d, /[<>=~].*$/, ''); if (re_all(d, /^[A-Za-z0-9_.+-]+$/) && !match(d, /^so:|^cmd:|^pc:/)) push(o, d); } return o; }
 function app_scan() {
 	let pm = app_pm();
 	if (!pm) die('没有 opkg 或 apk');
@@ -5405,8 +5408,8 @@ P.mon = function() {
 	if (length(la) >= 3) o.load = [+la[0], +la[1], +la[2]];
 	o.cpus = length(filter(split(readfile(MON_R + '/proc/cpuinfo') ?? '', '\n'), (l) => match(l, /^processor[ \t]*:/))) || 1;
 	let c = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_count') ?? ''), cm = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_max') ?? '');
-	if (match(c, /^[0-9]+$/)) o.conn = +c;
-	if (match(cm, /^[0-9]+$/)) o.conn_max = +cm;
+	if (re_all(c, /^[0-9]+$/)) o.conn = +c;
+	if (re_all(cm, /^[0-9]+$/)) o.conn_max = +cm;
 	// CPU 使用率：跟上一次（2 秒前）比
 	let m = match(readfile(MON_R + '/proc/stat') ?? '', /^cpu +([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ?([0-9]*)/);
 	if (m) {
@@ -5431,7 +5434,7 @@ function nd_has(c) { return ND_BIN ? !!stat(ND_BIN + c) : length(trim(sh('comman
 function nd_addr(a) {
 	let s = trim('' + (a ?? ''));
 	s = replace(s, /^[a-z]+:\/\//i, '');
-	if (!match(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
+	if (!re_all(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
 	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
 	return s;
@@ -5465,7 +5468,7 @@ function nd_trace(addr) {
 	let m = match(t, /traceroute to [^ ]+ \(([0-9A-Fa-f.:]+)\)/);
 	if (m) r.ip = m[1];
 	for (let l in split(t, '\n')) {
-		let x = match(l, /^ *([0-9]+) +(.*)$/);
+		let x = re_all(l, /^ *([0-9]+) +(.*)$/);
 		if (!x) continue;
 		let ip = match(x[2], /^([0-9A-Fa-f.:]+[0-9A-Fa-f])/), ms = match(x[2], /([0-9.]+) ms/);
 		push(r.hops, { n: +x[1], ip: ip ? ip[1] : null, ms: ms ? +ms[1] : null });
@@ -5477,7 +5480,7 @@ function nd_trace(addr) {
 	return r;
 }
 function nd_dns(addr) {
-	if (match(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询只能输入域名');
+	if (re_all(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询只能输入域名');
 	if (!nd_has('nslookup')) die('不能查询域名：固件没带 nslookup');
 	let o = sh('timeout 15 ' + ND_BIN + 'nslookup ' + shq(addr)), t = o.out ?? '';
 	let r = { tool: 'dns', addr, server: null, ips: [], cname: [] };
@@ -5557,7 +5560,7 @@ function pf_reserved() {
 	return r;
 }
 function pf_range(s) {
-	let m = match(trim('' + (s ?? '')), /^([0-9]{1,5})(-([0-9]{1,5}))?$/);
+	let m = re_all(trim('' + (s ?? '')), /^([0-9]{1,5})(-([0-9]{1,5}))?$/);
 	if (!m) return null;
 	let a = +m[1], b = m[3] ? +m[3] : a;
 	return a >= 1 && b <= 65535 && a <= b ? [a, b] : null;
@@ -5878,7 +5881,7 @@ function wan_status(n) {
 function v4mask(pl) { let n = pow2(32) - pow2(32 - pl), o = []; for (let i = 3; i >= 0; i--) { let d = pow2(i * 8); push(o, '' + ((n - n % d) / d) % 256); } return join('.', o); }
 function wan_static(s) {
 	let ips = as_list(s.ipaddr), ip = null, pl = null;
-	if (length(ips)) { let m = match(ips[0], /^([0-9.]+)(\/([0-9]+))?$/); if (m) { ip = m[1]; pl = m[3] ? +m[3] : null; } }
+	if (length(ips)) { let m = re_all(ips[0], /^([0-9.]+)(\/([0-9]+))?$/); if (m) { ip = m[1]; pl = m[3] ? +m[3] : null; } }
 	if (pl == null && length(s.netmask ?? '')) pl = mask_len(s.netmask);
 	return { ip, mask: ip ? v4mask(pl ?? 24) : null, gw: s.gateway ?? null };
 }
@@ -5897,7 +5900,7 @@ P.wan_get = function() {
 	};
 };
 function wan_ip_check(ip, what) {
-	if (v4int(ip) == null || !match(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不对，比如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
+	if (v4int(ip) == null || !re_all(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不对，比如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
 }
 function wan_txt(v, what, max) {
 	v = '' + (v ?? '');
@@ -5951,7 +5954,7 @@ P.wan_set = function(a) {
 		d = trim('' + (d ?? ''));
 		if (!length(d)) continue;
 		if (v4int(d) != null) wan_ip_check(d, 'DNS');
-		else if (!match(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不对：' + d + '，比如 223.5.5.5');
+		else if (!re_all(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不对：' + d + '，比如 223.5.5.5');
 		if (index(dns, d) < 0) push(dns, d);
 	}
 	if (length(dns) > 3) die('DNS 最多填 3 个');
@@ -6004,7 +6007,7 @@ function ls_dhcp() {
 }
 function ls_lease_norm(v) {
 	v = lc('' + (v ?? '12h'));
-	let m = match(v, /^([0-9]+)([smhdw]?)$/);
+	let m = re_all(v, /^([0-9]+)([smhdw]?)$/);
 	if (!m) return v;
 	let n = +m[1], u = m[2] || 's', sec = n * ({ s: 1, m: 60, h: 3600, d: 86400, w: 604800 }[u]);
 	for (let k in keys(LS_LEASE)) if ({ '1h': 3600, '12h': 43200, '1d': 86400, '7d': 604800 }[k] == sec) return k;
@@ -6174,7 +6177,7 @@ P.lan_host_set = function(a) {
 	} else {
 		if (op == 'edit' && !cur.edit) die('这个固定地址有面板不认识的设置，在原版后台里改');
 		let mac = op == 'edit' ? cur.mac : lc(trim('' + (a?.mac ?? '')));
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对，比如 aa:bb:cc:dd:ee:ff');
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对，比如 aa:bb:cc:dd:ee:ff');
 		let ip = trim('' + (a?.ip ?? ''));
 		wan_ip_check(ip, 'IP 地址');
 		if (!cidr_has(lan.ip, lan.pl, ip)) die('要在家里网段（' + lan.ip + '/' + lan.pl + '）里');
@@ -6276,14 +6279,14 @@ P.oaf_rule = function(a) {
 	if (!length(name) || length(name) > 48 || match(name, /[\x01-\x1f\x7f<>"]/)) die('名字不对（最多 16 个字）');
 	let mode = +a?.mode == 2 ? 2 : 1, mac = lc(trim('' + (a?.mac ?? '')));
 	if (mode == 1 && own_only()) die('你只能给自己的设备设规则');
-	if (mode == 2) { if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }
+	if (mode == 2) { if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }
 	let tr = [];
 	for (let t in (type(a?.time_rules) == 'array' ? slice(a.time_rules, 0, 8) : [])) {
 		let wd = [];
 		for (let w in (type(t?.weekdays) == 'array' ? t.weekdays : [])) if (+w >= 0 && +w <= 6 && index(wd, +w) < 0) push(wd, +w);
 		let s = '' + (t?.start_time ?? ''), e = '' + (t?.end_time ?? '');
 		if (!length(wd)) die('每段时间至少选一天');
-		if (!match(s, /^([01][0-9]|2[0-3]):[0-5][0-9]$/) || !match(e, /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) die('时间不对，比如 08:00');
+		if (!re_all(s, /^([01][0-9]|2[0-3]):[0-5][0-9]$/) || !re_all(e, /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) die('时间不对，比如 08:00');
 		if (s >= e) die('开始时间要比结束时间早（跨夜的分成两段）');
 		push(tr, { weekdays: sort(wd, (x, y) => x - y), start_time: s, end_time: e });
 	}
@@ -6303,7 +6306,7 @@ P.oaf_rule = function(a) {
 P.oaf_usage = function(a) {
 	if (oaf_kind() != 'fwx') die('在原版页面里看');
 	let mac = lc(trim('' + (a?.mac ?? '')));
-	if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
+	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
 	let l = fwx('dev_visit_time', { mac })?.list ?? [];
 	return { mac, list: sort(map(filter(l, (x) => +x.t > 0), (x) => ({ id: +x.id, name: x.name ?? '', t: +x.t })), (p, q) => q.t - p.t) };
 };
@@ -6325,7 +6328,7 @@ P.rl_get = function() {
 // a: { mac, down, up（kbit/s，0 = 不限）, name }
 P.rl_set = function(a) {
 	let mac = lc(trim('' + (a?.mac ?? '')));
-	if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('这台设备读不到 MAC 地址，没法限速');
+	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('这台设备读不到 MAC 地址，没法限速');
 	own_check(mac);
 	let n = (v, what) => {
 		v = +(v ?? 0);
@@ -6367,7 +6370,7 @@ P.lan_scan = function() {
 	if (type(sc) != 'object') sc = {};
 	for (let ip, l in leases) if (l.mac) known[l.mac] = 1;
 	for (let l in split(readfile(ARP_F) ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (!m || m[2] == '0x0' || m[3] == '00:00:00:00:00:00' || !cidr_has(lan.ip, lan.pl, m[1]) || m[1] == lan.ip) continue;
 		found++;
 		let mac = lc(m[3]);
@@ -6385,7 +6388,7 @@ P.lan_scan = function() {
  * 只有主账号能设（sched_set、poweroff 不在任何权限组里）；大家都能看（sched_get 在 view 组）。 */
 const SC_F = ETC + '/sched.json', SC_CRON = getenv('CMCP_CRONTAB') || '/etc/crontabs/root', SC_TAG = '# cmcp-sched';
 function sc_read() { let o = cmcp_readj(SC_F, {}); return type(o) == 'object' ? o : {}; }
-function sc_hm(s, what) { let m = match('' + (s ?? ''), /^([01][0-9]|2[0-3]):([0-5][0-9])$/); if (!m) die(what + '不对，比如 04:00'); return [+m[2], +m[1]]; }
+function sc_hm(s, what) { let m = re_all('' + (s ?? ''), /^([01][0-9]|2[0-3]):([0-5][0-9])$/); if (!m) die(what + '不对，比如 04:00'); return [+m[2], +m[1]]; }
 function sc_days(d) {
 	let o = [];
 	for (let x in (type(d) == 'array' ? d : [])) if (+x >= 0 && +x <= 6 && index(o, +x) < 0) push(o, +x);
@@ -6469,7 +6472,7 @@ function ss_wan(port) {
 		let pr = lc(join(' ', as_list(s.proto ?? 'tcp udp')));
 		if (!match(pr, /tcp|all/)) continue;
 		for (let p in as_list(s.dest_port)) {
-			let m = match('' + p, /^([0-9]+)([-:]([0-9]+))?$/);
+			let m = re_all('' + p, /^([0-9]+)([-:]([0-9]+))?$/);
 			if (m && +port >= +m[1] && +port <= +(m[3] ?? m[1])) return true;
 		}
 	}
@@ -6491,7 +6494,7 @@ function ss_disks() {
 	let out = [];
 	for (let l in split(readfile(SS_ROOT + '/proc/mounts') ?? '', '\n')) {
 		let w = split(l, ' '), mp = replace(w[1] ?? '', /\\040/g, ' ');
-		if (match(mp, SS_SHARE_DIR) && index(out, mp) < 0 && !match(w[2] ?? '', /^(tmpfs|proc|sysfs|overlay|squashfs)$/)) push(out, mp);
+		if (match(mp, SS_SHARE_DIR) && index(out, mp) < 0 && !re_all(w[2] ?? '', /^(tmpfs|proc|sysfs|overlay|squashfs)$/)) push(out, mp);
 	}
 	return slice(out, 0, 20);
 }
@@ -6517,7 +6520,7 @@ function ssh_keys() { let n = 0; for (let l in split(readfile(SS_ROOT + '/etc/dr
 function ssh_db() { for (let s in (uci_load('dropbear') ?? [])) if (s['.type'] == 'dropbear') return s; return null; }
 function ssh_get() {
 	if (ss_init('dropbear')) {
-		let s = ssh_db() ?? {}, port = +(s.Port ?? 22) || 22, pw = !match('' + (s.PasswordAuth ?? 'on'), /^(off|0|no)$/);
+		let s = ssh_db() ?? {}, port = +(s.Port ?? 22) || 22, pw = !re_all('' + (s.PasswordAuth ?? 'on'), /^(off|0|no)$/);
 		return { kind: 'dropbear', on: ss_on('dropbear') && s.enable != '0', run: ss_run('dropbear', ['dropbear']), port, lan: s.Interface == 'lan', pw, keys: ssh_keys(), wan: ss_wan(port), sec: s['.name'] ?? null };
 	}
 	if (ss_init('sshd')) {
@@ -6528,7 +6531,7 @@ function ssh_get() {
 }
 // ---- 指示灯 ----
 function led_dir() { return SS_ROOT + '/sys/class/leds'; }
-function led_list() { return sort(filter(split(sh('ls ' + shq(led_dir()) + ' 2>/dev/null').out ?? '', '\n'), (n) => match(n, /^[A-Za-z0-9_:.+-]+$/) && !match(n, /^\./))); }
+function led_list() { return sort(filter(split(sh('ls ' + shq(led_dir()) + ' 2>/dev/null').out ?? '', '\n'), (n) => re_all(n, /^[A-Za-z0-9_:.+-]+$/) && !match(n, /^\./))); }
 function led_off_now() { for (let s in (uci_load('system') ?? [])) if (s['.type'] == 'led' && match(s['.name'], /^cmcp_led_/)) return true; return false; }
 function led_trig(n) { let m = match(readfile(led_dir() + '/' + n + '/trigger') ?? '', /\[([^\]]+)\]/); return m ? m[1] : 'none'; }
 function led_get() { let l = led_list(); return { n: length(l), on: !led_off_now() }; }
@@ -6584,7 +6587,7 @@ P.svcsw_set = function(a) {
 			let S = (k, v) => push(cmds, 'set ' + shq('dropbear.' + sec + '.' + k + '=' + v));
 			if (x.port != null) {
 				let p = +x.port;
-				if (!match('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口要在 1–65535 之间');
+				if (!re_all('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口要在 1–65535 之间');
 				for (let used in [80, 443, 53, 67, 906]) if (p == used) die('端口 ' + p + ' 路由器自己在用');
 				S('Port', '' + p);
 			}
@@ -6695,7 +6698,7 @@ function wisp_scan_cli(dev) {
 	return { results: res };
 }
 function wisp_ifname(id) {
-	for (let x in (wifi_ifnames()[id]?.interfaces ?? [])) if (x?.ifname && match(x.ifname, /^[A-Za-z0-9_.-]+$/)) return x.ifname;
+	for (let x in (wifi_ifnames()[id]?.interfaces ?? [])) if (x?.ifname && re_all(x.ifname, /^[A-Za-z0-9_.-]+$/)) return x.ifname;
 	return null;
 }
 // 宽带口（网线）现在能不能上网：能的话中继只当备用（网线优先）
@@ -6769,7 +6772,7 @@ P.wisp_set = function(a) {
 		let key = '' + (a?.key ?? '');
 		if (enc != 'none' && enc != 'owe') {
 			if (!length(key) && m && m.ssid == ssid && length(m.key ?? '')) key = m.key; // 同一个 Wi-Fi 重新连：密码不填就用原来的
-			if (length(key) < 8 || (length(key) > 63 && !match(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
+			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
 			if (match(key, /[\x01-\x1f\x7f]/)) die('密码里有不能用的字符');
 		}
 		// 中继放到另一个频段：先把原来那个去掉，信道改回去
@@ -6833,7 +6836,7 @@ function sm_mem() { if (getenv('CMCP_SM_MEM')) return +getenv('CMCP_SM_MEM'); le
 // IPv6 地址拆成 8 段数字
 function v6_parts(s) {
 	s = lc(trim('' + s));
-	if (!match(s, /^[0-9a-f:]+$/) || length(split(s, '::')) > 2) return null;
+	if (!re_all(s, /^[0-9a-f:]+$/) || length(split(s, '::')) > 2) return null;
 	let h = split(s, '::'), a = length(h[0]) ? split(h[0], ':') : [], b = length(h) > 1 && length(h[1]) ? split(h[1], ':') : [];
 	if (length(h) == 1 && length(a) != 8) return null;
 	let out = [];
@@ -6845,7 +6848,7 @@ function v6_parts(s) {
 	return out;
 }
 function v6_in(ip, pfx) {
-	let m = match(pfx, /^([0-9a-fA-F:]+)\/([0-9]+)$/), a = v6_parts(ip), b = m ? v6_parts(m[1]) : null;
+	let m = re_all(pfx, /^([0-9a-fA-F:]+)\/([0-9]+)$/), a = v6_parts(ip), b = m ? v6_parts(m[1]) : null;
 	if (!a || !b) return false;
 	let bits = +m[2];
 	if (bits < 16 || bits > 64) bits = 64;
@@ -6866,9 +6869,9 @@ function sm_pub4() {
 		if (p == null) {
 			let f = '/tmp/cmcp_pub4', st = stat(f);
 			if (st && time() - st.mtime < 600) p = trim(readfile(f) ?? '');
-			else { p = trim(sh('curl -s -m 4 http://ip.3322.net 2>/dev/null').out ?? ''); if (match(p, /^\d+\.\d+\.\d+\.\d+$/)) writefile(f, p); }
+			else { p = trim(sh('curl -s -m 4 http://ip.3322.net 2>/dev/null').out ?? ''); if (re_all(p, /^\d+\.\d+\.\d+\.\d+$/)) writefile(f, p); }
 		}
-		if (match(p ?? '', /^\d+\.\d+\.\d+\.\d+$/)) push(out, p);
+		if (re_all(p ?? '', /^\d+\.\d+\.\d+\.\d+$/)) push(out, p);
 	}
 	return out;
 }
@@ -6907,8 +6910,8 @@ function sm_proxy_home() {
 function home_where() {
 	if (lan_client()) return 'lan';
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, ''), ci = lc(trim(getenv('HTTP_CF_CONNECTING_IP') ?? ''));
-	if (!match(ra, /^(127\.[0-9.]+|::1)$/) || !length(ci)) return null;
-	if (match(ci, /^\d+\.\d+\.\d+\.\d+$/)) { for (let ip in sm_pub4()) if (ip == ci) return 'wan'; }
+	if (!re_all(ra, /^(127\.[0-9.]+|::1)$/) || !length(ci)) return null;
+	if (re_all(ci, /^\d+\.\d+\.\d+\.\d+$/)) { for (let ip in sm_pub4()) if (ip == ci) return 'wan'; }
 	else for (let p in sm_pfx6()) if (v6_in(ci, p)) return 'wan';
 	return sm_proxy_home() ? 'proxy' : null;
 }
@@ -6928,7 +6931,7 @@ function sm_guard() {
 	if (ROLE != 'owner') die('只有主账号能用');
 	if (!home_where()) die('要连家里 Wi-Fi');
 }
-function sm_cloud() { let c = {}; for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; } return !!(c.URL && c.RKEY && stat(SBIN + '/cmcp-backup')); }
+function sm_cloud() { let c = {}; for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; } return !!(c.URL && c.RKEY && stat(SBIN + '/cmcp-backup')); }
 // 30 分钟内备份过（云端备份成功，或者下载过一份到手机）
 function sm_bk_fresh() {
 	let now = time(), c = +trim(readfile(ETC + '/backup_last') ?? '0'), l = +trim(readfile(LBK_AT) ?? '0');
@@ -6998,7 +7001,7 @@ P.fw_up = function(a) {
 	if (!m || m.done) die('先选固件文件');
 	if (+a?.off != m.got) return { ok: false, got: m.got };
 	let d = '' + (a?.data ?? ''), k = sm_b64(), bin = null;
-	if (!match(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据不对');
+	if (!re_all(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据不对');
 	if (k == 'uc') bin = global.b64dec(d);
 	else {
 		let tf = FW_F + '.b64';
@@ -7292,14 +7295,22 @@ function sp_groups() {
 	let p = sp_proxies();
 	if (type(p) != 'object') return null;
 	let order = p.GLOBAL?.all ?? keys(p), out = [];
-	for (let n in order) if (n != 'GLOBAL' && index(n, ',') < 0 && match(p[n]?.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay)$/)) push(out, n);
+	for (let n in order) if (n != 'GLOBAL' && index(n, ',') < 0 && re_all(p[n]?.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay)$/)) push(out, n);
 	return out;
 }
 // 订阅合集（proxy-providers）里的节点：规则里不能直接写它们（OpenClash 会跳过这条自定义规则，Nikki 会起不来），不让单独选、也不当候选。
 // 读不到（老内核没有这个接口）当成没有。测试用 CMCP_SP_PROVIDERS（假的 /providers/proxies 结果）
+// 订阅合集（proxy-providers）里的节点名：/providers/proxies 很大（用户路由器上 950 KB，取 + 解析要 0.5 秒，11/29 量的），
+// 节点名单（/proxies 的名字）没变就用上次算的，10 分钟过期；存在 /var/run（只有 root 能写）。测试用 CMCP_SP_PVF 指定缓存文件
+const SP_PVF = getenv('CMCP_SP_PVF') || ((getenv('CMCP_SP_PROXIES') || getenv('CMCP_SP_PROVIDERS')) ? null : '/var/run/cmcp_sp_prov.json');
 function sp_prov_nodes() {
 	if (SP_PVC) return SP_PVC;
 	let f = getenv('CMCP_SP_PROVIDERS'), r = null, out = {};
+	let p = SP_PVF ? sp_proxies() : null, sig = type(p) == 'object' ? join('\n', sort(keys(p))) : null;
+	if (sig) {
+		let c = cmcp_readj(SP_PVF, null);
+		if (type(c) == 'object' && c.sig == sig && type(c.names) == 'object' && time() - (+c.at || 0) < 600 && +c.at <= time()) { SP_PVC = c.names; return SP_PVC; }
+	}
 	if (f) r = cmcp_readj(f, null);
 	else try { r = api('GET', '/providers/proxies', null, 5); } catch (e) {}
 	for (let k in (type(r?.providers) == 'object' ? r.providers : {})) {
@@ -7307,6 +7318,8 @@ function sp_prov_nodes() {
 		if (k == 'default' || pv?.vehicleType == 'Compatible') continue;
 		for (let x in (type(pv?.proxies) == 'array' ? pv.proxies : [])) if (x?.name) out[x.name] = 1;
 	}
+	// 取到了才记（取不到下次再取）
+	if (sig && type(r?.providers) == 'object') { writefile(SP_PVF + '.tmp', sprintf('%J', { sig, at: time(), names: out })); rename(SP_PVF + '.tmp', SP_PVF); }
 	SP_PVC = out;
 	return out;
 }
@@ -7317,10 +7330,12 @@ function sp_nodes() {
 	let p = sp_proxies();
 	if (type(p) != 'object') return null;
 	let order = p.GLOBAL?.all ?? keys(p), out = [], seen = {}, pvn = sp_prov_nodes();
+	// 正则放在循环外面：函数里的正则每执行一次重新编译一次（11/29，节点多时每个都编两次）
+	let RT = /^(Selector|URLTest|Fallback|LoadBalance|Relay|Direct|Reject|RejectDrop|Pass|Compatible|Dns)$/i, RN = /^(DIRECT|REJECT|REJECT-DROP|PASS|COMPATIBLE)$/;
 	for (let n in order) {
 		let x = p[n];
 		if (seen[n] || n == 'GLOBAL' || index(n, ',') >= 0 || type(x) != 'object') continue;
-		if (match(x.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay|Direct|Reject|RejectDrop|Pass|Compatible|Dns)$/i) || match(n, /^(DIRECT|REJECT|REJECT-DROP|PASS|COMPATIBLE)$/)) continue;
+		if (re_all(x.type ?? '', RT) || re_all(n, RN)) continue;
 		seen[n] = 1;
 		let h = type(x.history) == 'array' ? x.history : [], d = length(h) ? +(h[length(h) - 1]?.delay ?? 0) : 0;
 		push(out, { n, d: d > 0 ? d : 0, reg: CL.node_meta(n).reg, ...(pvn[n] ? { p: 1 } : {}) });
@@ -7403,7 +7418,7 @@ function sp_ipmap() {
 function sp_ip6map() {
 	let f = getenv('CMCP_SP_NEIGH6'), out = f ? (readfile(f) ?? '') : (sh('ip -6 neigh show 2>/dev/null').out ?? ''), m = {};
 	for (let l in split(out, '\n')) {
-		let x = match(l, /^([23][0-9a-fA-F:]+) .*lladdr ([0-9a-fA-F:]{17})/);
+		let x = mac17(match(l, /^([23][0-9a-fA-F:]+) .*lladdr ([0-9a-fA-F:]+)/), 2);
 		if (!x || match(l, /FAILED|INCOMPLETE/)) continue;
 		let mac = lc(x[2]);
 		m[mac] ??= [];
@@ -7455,7 +7470,7 @@ let SP_CHG = [];
 // 自定义规则「rules:」那一段的结束位置（下一个顶格的键之前）；有 MATCH 就放在它前面
 function sp_oc_insert(s, rl) {
 	let ls = split(s, '\n'), i = 0, n = length(ls);
-	while (i < n && !match(ls[i], /^rules:[ \t]*$/)) i++;
+	while (i < n && !re_all(ls[i], /^rules:[ \t]*$/)) i++;
 	if (i >= n) return s;
 	let at = i + 1;
 	for (let j = i + 1; j < n; j++) {
@@ -7470,7 +7485,7 @@ function sp_oc_insert(s, rl) {
 function sp_oc_order_bad() {
 	let ls = split(readfile(SP_CUSTOM) ?? '', '\n'), inr = false, seen = false;
 	for (let l in ls) {
-		if (match(l, /^rules:[ \t]*$/)) { inr = true; continue; }
+		if (re_all(l, /^rules:[ \t]*$/)) { inr = true; continue; }
 		if (match(l, /^[A-Za-z_-]+:/)) { inr = false; continue; }
 		if (!inr || !match(l, /^[ \t]*-/)) continue;
 		if (index(l, SP_MARK) >= 0) seen = true;
@@ -7492,7 +7507,7 @@ function sp_oc_write(rules) {
 	let old = split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n'), want = {};
 	SP_CHG = [];
 	for (let g in rules) want[g.name + '.yaml'] = '# 由路由器面板「分流」自动生成，不要手动修改\n' + (length(g.lines) ? 'payload:\n' + join('', map(g.lines, (l) => '  - ' + l + '\n')) : 'payload: []\n');
-	for (let f in old) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/) && !want[f]) unlink(SP_DIR + '/' + f);
+	for (let f in old) if (re_all(f, /^cmcp_sp_[dag][0-9]+\.yaml$/) && !want[f]) unlink(SP_DIR + '/' + f);
 	for (let f in want) if (readfile(SP_DIR + '/' + f) != want[f]) { writefile(SP_DIR + '/' + f, want[f]); push(SP_CHG, replace(f, /\.yaml$/, '')); }
 	let s = readfile(SP_CUSTOM);
 	if (s == null) s = 'rules:\n';
@@ -7540,7 +7555,7 @@ function sp_nk_write(rules) {
    每条 { k: 编号（f1:行号 / f2:行号 / nk:段名）, ty, v, t: 去向, tag: 行尾「# [名字]」, src, pri: 比分流优先（f1 和 Nikki 是，f2 排在订阅规则后面不是） } */
 const SP_CUSTOM2 = getenv('CMCP_SP_CUSTOM2') || '/etc/openclash/custom/openclash_custom_rules_2.list';
 function sp_own_parse(l) {
-	let m = match(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
+	let m = re_all(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
 	if (!m) return null;
 	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]+)\]/); if (tag && length(tag[1]) > 30) tag = null;
 	return { ty: m[1], v: trim(m[2]), t: trim(m[3]), tag: tag ? trim(tag[1]) : '' };
@@ -7552,7 +7567,7 @@ function sp_own(kind) {
 			let ls = split(readfile(fx[1]) ?? '', '\n'), inr = false;
 			for (let i = 0; i < length(ls) && length(out) < 300; i++) {
 				let l = ls[i];
-				if (match(l, /^rules:[ \t]*$/)) { inr = true; continue; }
+				if (re_all(l, /^rules:[ \t]*$/)) { inr = true; continue; }
 				if (match(l, /^[A-Za-z_-]+:/)) { inr = false; continue; }
 				if (!inr || index(l, '[cmcp-') >= 0 || match(l, /^[ \t]*#/)) continue;
 				let r = sp_own_parse(l);
@@ -7688,7 +7703,7 @@ function sp_pw_write(kind, rules) {
 		let src = [], dom = [], ip = [];
 		for (let l in g.lines) {
 			let p = split(l, ','), v = join(',', slice(p, 1));
-			if (p[0] == 'SRC-IP-CIDR') { if (match(v, /^\d+\.\d+\.\d+\.\d+\/32$/)) push(src, replace(v, /\/32$/, '')); }
+			if (p[0] == 'SRC-IP-CIDR') { if (re_all(v, /^\d+\.\d+\.\d+\.\d+\/32$/)) push(src, replace(v, /\/32$/, '')); }
 			else if (p[0] == 'DOMAIN-SUFFIX') push(dom, 'domain:' + v);
 			else if (p[0] == 'GEOIP') push(ip, 'geoip:' + lc(v));
 		}
@@ -7850,7 +7865,7 @@ function sp_apply(o, kind) {
 }
 function sp_pin(mac, ip) {
 	for (let s in (uci_load('dhcp') ?? [])) if (s['.type'] == 'host' && index(lc(join(' ', as_list(s.mac))), mac) >= 0) return s.ip ?? ip;
-	if (!match(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，等它连上网再设');
+	if (!re_all(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，等它连上网再设');
 	let U = conf().uci, id = 'dhcp.cmcp_sp_' + replace(mac, /:/g, '');
 	let r = sh(sprintf('%s set %s && %s set %s && %s set %s && %s set %s && %s commit dhcp', U, shq(id + '=host'), U, shq(id + '.mac=' + mac), U, shq(id + '.ip=' + ip), U, shq(id + '.cmcp_split=1'), U));
 	if (r.code != 0) die('固定 IP 失败');
@@ -7915,7 +7930,7 @@ P.split_own_move = function(a) {
 		if (!t) { push(skip, x.v + '：去向「' + x.t + '」分流里选不了'); continue; }
 		if (d && length(x.tag)) { let id = x.tag + '|' + t; apps[id] ??= { name: substr(x.tag, 0, 20), t, doms: [] }; if (index(apps[id].doms, d) < 0) push(apps[id].doms, d); push(moved, x); }
 		else if (d) { o.site[d] = t; push(moved, x); }
-		else if (x.ty == 'SRC-IP-CIDR' && match(x.v, /^\d+\.\d+\.\d+\.\d+\/32$/) && mac_of[replace(x.v, /\/32$/, '')]) {
+		else if (x.ty == 'SRC-IP-CIDR' && re_all(x.v, /^\d+\.\d+\.\d+\.\d+\/32$/) && mac_of[replace(x.v, /\/32$/, '')]) {
 			let ip = replace(x.v, /\/32$/, ''), mac = mac_of[ip];
 			o.dev[mac] = { t, ip, name: '' }; push(moved, x);
 		}
@@ -7988,7 +8003,7 @@ P.split_set = function(a) {
 	if (t == 'PROXY' && !sp_main(sp_groups() ?? sp_cfg_groups(kind))) die(sp_noproxy(kind));
 	if (a.dev) {
 		let mac = lc(trim('' + (x.mac ?? '')));
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
 		if (t) { let ip = sp_pin(mac, x.ip); o.dev[mac] = { t, ip, name: substr('' + (x.name ?? ''), 0, 40) }; }
 		else if (o.dev[mac]) { delete o.dev[mac]; sp_unpin(mac); }
 	} else if (a.site) {
@@ -8048,9 +8063,9 @@ P.split_learn = function(a) {
 	if (act == 'start') {
 		if (!sp_kind()) die('没有在用的代理插件');
 		let ip = trim('' + (a?.ip ?? '')), mac = lc(trim('' + (a?.mac ?? '')));
-		if (length(ip) && !match(ip, /^\d+\.\d+\.\d+\.\d+$/)) ip = '';
+		if (length(ip) && !re_all(ip, /^\d+\.\d+\.\d+\.\d+$/)) ip = '';
 		// 用户 11/28：按 MAC 认设备（IPv4、IPv6 都算）；老面板只带 IP，按 IP 找 MAC
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
 		if (!mac && !ip) die('这台设备现在没有 IP，等它连上网再识别');
 		// 记不到 DNS 又没有应用过滤（OAF）的不让开始，免得白等 3 分钟（用户 11/29 00:0x 清单第 7 条）。查不了（老的识别程序）就照常开始
 		let mode = sp_learn_mode(sp_kind());
@@ -8351,7 +8366,7 @@ function sp_purge(purge) {
 	// OpenClash
 	let s = readfile(SP_CUSTOM);
 	if (s != null) { let t = sp_oc_strip(s); if (t != s) { if (!getenv('CMCP_SP_KIND')) oc_backup_file('custom', SP_CUSTOM); writefile(SP_CUSTOM + '.cmcp_tmp', t); rename(SP_CUSTOM + '.cmcp_tmp', SP_CUSTOM); mark('openclash'); } }
-	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
+	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (re_all(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
 	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_strip(f, pxs.blk?.[f])) mark('openclash');
 	// Nikki
 	let cmds = [];
@@ -8550,10 +8565,10 @@ const XP_F = ETC + '/xpage.json', XP_ROOT = getenv('CMCP_XP_ROOT') || '';
 // ---- HMAC-SHA256（固件里不一定有 openssl：用 busybox 的 sha256sum 拼出来） ----
 function xp_sha(data) {
 	let f = trim(sh('mktemp /tmp/cmcp_xp.XXXXXX').out);
-	if (!match(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(f, data);
 	let h = substr(trim(sh('sha256sum ' + shq(f) + '; rm -f ' + shq(f)).out ?? ''), 0, 64);
-	if (!match(h, /^[0-9a-f]{64}$/)) die('算不了签名（固件没有 sha256sum）');
+	if (!re_all(h, /^[0-9a-f]{64}$/)) die('算不了签名（固件没有 sha256sum）');
 	return h;
 }
 function xp_bin(h) { let b = ''; for (let i = 0; i < 64; i += 2) b += chr(hex(substr(h, i, 2))); return b; }
@@ -8609,7 +8624,7 @@ function xp_list() {
 	return out;
 }
 // ---- 第 37 项：家里其他设备 ----
-function xp_ip2n(ip) { let m = match(ip ?? '', /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/); if (!m) return null; let n = 0; for (let i = 1; i <= 4; i++) { if (+m[i] > 255) return null; n = n * 256 + +m[i]; } return n; }
+function xp_ip2n(ip) { let m = re_all(ip ?? '', /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/); if (!m) return null; let n = 0; for (let i = 1; i <= 4; i++) { if (+m[i] > 255) return null; n = n * 256 + +m[i]; } return n; }
 // 路由器自己的 IPv4 地址和所在网段：[{ ip, n, mask }]
 function xp_addrs() {
 	let e = getenv('CMCP_XP_ADDRS'), t = e != null ? join('\n', map(split(e, ' '), (x) => 'inet ' + x)) : (sh('ip -4 -o addr show 2>/dev/null').out ?? ''), out = [];
@@ -8679,7 +8694,7 @@ P.xp_open = function(a) {
 	if (a?.port != null) {
 		// 完整原版后台里点到的「路由器:端口」页面（lfx.js 转过来）：按端口找，不认识的也能开
 		let port = +a.port;
-		if (!match('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
@@ -8718,12 +8733,12 @@ function xp_set_dev(o, a) {
 		let name = trim('' + (a.name ?? '')), ip = trim('' + (a.ip ?? '')), port = +a.port, path = trim('' + (a.path ?? '/')) || '/', mac = lc(trim('' + (a.mac ?? '')));
 		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
 		let bad = xp_ipok(ip); if (bad) die(bad);
-		if (!match('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
-		if (!match(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
-		if (length(mac) && !match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
+		if (length(mac) && !re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
 		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已经加过了：' + x.name);
 		if (length(l) >= 20) die('最多加 20 台');
-		let n = 1; for (let x in l) { let m = match(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
+		let n = 1; for (let x in l) { let m = re_all(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
 		push(l, { id: 'd' + n, name, mac, ip, port, path, https: !!a.https });
 	}
 	cmcp_writej(XP_F, { ...o, devs: l });
@@ -8738,9 +8753,9 @@ P.xp_set = function(a) {
 	else {
 		let name = trim('' + (a?.name ?? '')), port = +a?.port, path = trim('' + (a?.path ?? '/')) || '/';
 		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
-		if (!match('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
+		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
-		if (!match(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
 		for (let x in xp_found()) if (x.port == port) die('这个端口已经在列表里了：' + x.name);
 		l = filter(l, (x) => +x.port != port);
 		push(l, { name, port, path, https: !!a?.https });
@@ -8759,7 +8774,7 @@ P.xp_set = function(a) {
 const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json'];
 const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面' };
 const MV_BKC = getenv('CMCP_MV_CRYPT') || SBIN + '/cmcp-bkcrypt';
-function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!match(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
+function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!re_all(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
 // 搬家码里的钥匙（16 字节）→ 加密钥匙、校验钥匙（各 32 字节），写成 cmcp-bkcrypt 认的两行
 function mv_keyfile(dir, k) { writefile(dir + '/k', xp_sha(k + '|enc') + '\n' + xp_sha(k + '|mac') + '\n'); sh('chmod 600 ' + shq(dir + '/k')); return dir + '/k'; }
 function mv_bkc(args) { let r = sh(MV_BKC + ' ' + args + ' 2>&1'); if (r.code != 0) die('加密工具出错：' + trim(r.out ?? '')); return trim(r.out ?? ''); }
@@ -8783,7 +8798,7 @@ P.move_out = function() {
 	for (let k in AUTO_KEYS) if (stat(ETC + '/off.' + k)) push(pkg.off, k);
 	for (let k in AUTO_OPTIN) if (stat(ETC + '/on.' + k)) push(pkg.on, k);
 	let t = mv_tmp(), k = mv_bkc('rand 16'), nonce = mv_bkc('rand 12');
-	if (!match(k, /^[0-9a-f]{32}$/) || !match(nonce, /^[0-9a-f]{24}$/)) { sh('rm -rf ' + shq(t)); die('生成钥匙失败，再试一次'); }
+	if (!re_all(k, /^[0-9a-f]{32}$/) || !re_all(nonce, /^[0-9a-f]{24}$/)) { sh('rm -rf ' + shq(t)); die('生成钥匙失败，再试一次'); }
 	writefile(t + '/p', sprintf('%J', pkg));
 	let kf = mv_keyfile(t, k);
 	mv_bkc(sprintf('chacha %s %s %s %s', shq(kf), nonce, shq(t + '/p'), shq(t + '/c')));
@@ -8798,7 +8813,7 @@ P.move_out = function() {
 // a: { code, apply, fam }
 P.move_in = function(a) {
 	mv_guard();
-	let m = match(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
+	let m = re_all(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
 	if (!m) die('搬家码不对：是旧路由器上「打包」后给的那一串');
 	let r = hub_call('/api/dev/move_get', { id: m[1] }, 30), b = '' + (r.blob ?? '');
 	if (!re_n(b, /^[0-9a-f]+$/, 90, null)) die('搬家包坏了：在旧路由器上重新打包');
@@ -8852,7 +8867,7 @@ function wg_caps() {
 function wg_key(cmd, input) {
 	let r = input != null ? sh(sprintf('printf %%s %s | %s %s 2>/dev/null', shq(input), shq(WG_BIN), cmd)) : sh(shq(WG_BIN) + ' ' + cmd + ' 2>/dev/null');
 	let k = trim(r.out ?? '');
-	if (!match(k, /^[A-Za-z0-9+\/]{43}=$/)) die('生成钥匙失败（wg ' + cmd + '）');
+	if (!re_all(k, /^[A-Za-z0-9+\/]{43}=$/)) die('生成钥匙失败（wg ' + cmd + '）');
 	return k;
 }
 const wg_priv4 = (ip) => !!match(ip ?? '', /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/);
@@ -8905,11 +8920,11 @@ function wg_peers() {
 	let out = [], hs = {};
 	if (wg_on()) for (let l in split(sh(shq(WG_BIN) + ' show cmcp_wg dump 2>/dev/null').out ?? '', '\n')) {
 		let f = split(l, '\t');
-		if (length(f) >= 8 && match(f[0], /^[A-Za-z0-9+\/]{43}=$/)) hs[f[0]] = { hs: +f[4], rx: +f[5], tx: +f[6] };
+		if (length(f) >= 8 && re_all(f[0], /^[A-Za-z0-9+\/]{43}=$/)) hs[f[0]] = { hs: +f[4], rx: +f[5], tx: +f[6] };
 	}
 	for (let s in (uci_load('network') ?? [])) {
-		if (s['.type'] != 'wireguard_cmcp_wg' || !match(s['.name'] ?? '', /^cmcp_wgp_[0-9]+$/)) continue;
-		let ip = match('' + (type(s.allowed_ips) == 'array' ? s.allowed_ips[0] : s.allowed_ips ?? ''), /^([0-9.]+)\/32$/), h = hs[s.public_key] ?? {};
+		if (s['.type'] != 'wireguard_cmcp_wg' || !re_all(s['.name'] ?? '', /^cmcp_wgp_[0-9]+$/)) continue;
+		let ip = re_all('' + (type(s.allowed_ips) == 'array' ? s.allowed_ips[0] : s.allowed_ips ?? ''), /^([0-9.]+)\/32$/), h = hs[s.public_key] ?? {};
 		push(out, { id: substr(s['.name'], 9), name: s.description ?? '手机', ip: ip ? ip[1] : '', hs: h.hs ?? 0, rx: h.rx ?? 0, tx: h.tx ?? 0 });
 	}
 	return out;
@@ -8932,7 +8947,7 @@ function wg_uci(cmds, cfgs) {
 // 只通指定设备：防火墙规则跟着设备现在的 IP 走
 function wg_only_cmds(o) {
 	let U = conf().uci, cmds = [], ip = sp_ipmap();
-	for (let s in (uci_load('firewall') ?? [])) if (match(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
+	for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
 	if (type(o.only) == 'array') {
 		push(cmds, U + ' -q delete firewall.cmcp_wg_f || true');
 		let n = 0;
@@ -8996,14 +9011,14 @@ P.wg_set = function(a) {
 		res.msg = '已关闭加密通道';
 	} else if (a?.port != null) {
 		let p = +a.port;
-		if (!match('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口要在 1024–65535 之间');
+		if (!re_all('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口要在 1024–65535 之间');
 		if (index([18765, 51413], p) >= 0) die('这个端口路由器自己在用');
 		wg_uci([U + ' set ' + shq('network.cmcp_wg.listen_port=' + p), U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + p)], ['network', 'firewall']);
 		if (wg_on()) wg_apply();
 		res.msg = '端口改成 ' + p + '，手机要重新扫码';
 	} else if (a?.host != null) {
 		let h = lc(trim('' + a.host));
-		if (length(h) && (length(h) > 100 || !match(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名不对');
+		if (length(h) && (length(h) > 100 || !re_all(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名不对');
 		if (length(h)) o.host = h; else delete o.host;
 		res.msg = length(h) ? '地址改成 ' + h : '地址改回自动';
 	} else if (type(a) == 'object' && 'only' in a) {
@@ -9015,7 +9030,7 @@ P.wg_set = function(a) {
 				let ip = trim('' + (d?.ip ?? '')), bad = xp_ipok(ip);
 				if (bad) die(bad + '：' + ip);
 				let mac = lc(trim('' + (d?.mac ?? '')));
-				push(l, { mac: match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? mac : '', ip, name: substr(trim('' + (d?.name ?? ip)), 0, 40) });
+				push(l, { mac: re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? mac : '', ip, name: substr(trim('' + (d?.name ?? ip)), 0, 40) });
 			}
 			o.only = l;
 		}
@@ -9043,7 +9058,7 @@ P.wg_set = function(a) {
 		res.msg = '已添加「' + name + '」';
 	} else if (a?.del != null) {
 		let id = '' + a.del;
-		if (!match(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('没有这台手机');
+		if (!re_all(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('没有这台手机');
 		let nm = uci_get('network.cmcp_wgp_' + id + '.description') ?? '手机';
 		wg_uci([U + ' delete ' + shq('network.cmcp_wgp_' + id)], ['network']);
 		if (wg_on()) wg_apply();
@@ -9059,7 +9074,7 @@ P.wg_check = function() {
 	if (is_hosted() && r.ok && (r.v4 ?? r.pub4 ?? '') + '|' + (r.v6 ?? '') != o.dip) { wg_dns(o, r); ch = true; }
 	if (type(o.only) == 'array') {
 		let ip = sp_ipmap(), cur = {}, stale = false;
-		for (let s in (uci_load('firewall') ?? [])) if (match(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) cur[s.dest_ip] = true;
+		for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) cur[s.dest_ip] = true;
 		for (let d in o.only) { let a = (d.mac && ip[d.mac]) || d.ip; if (a && !cur[a]) stale = true; }
 		if (stale) { wg_uci(wg_only_cmds(o), ['firewall']); sh(getenv('CMCP_WG_APPLY') ?? '/etc/init.d/firewall reload >/dev/null 2>&1'); }
 	}
@@ -9088,7 +9103,7 @@ P.widget_new = function(a) {
 };
 // 小组件来取数据（只在 /widget 地址上能调）
 P.widget = function(a) {
-	let m = match('' + (a?.k ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), d = m ? wd_read()[m[1]] : null;
+	let m = re_all('' + (a?.k ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), d = m ? wd_read()[m[1]] : null;
 	if (!d || d.s != m[2]) die('小组件失效了：在 App 里重新添加');
 	// 隔 1 秒采两次，算现在的网速（小组件很久才来一次，不能用上一次的采样）
 	let l = P.live();
@@ -9107,7 +9122,7 @@ P.device_list = function(a) {
 };
 P.device_remove = function(a) {
 	let id = '' + (a?.id ?? '');
-	if (match(id, /^w:[a-z0-9]{8}$/)) {
+	if (re_all(id, /^w:[a-z0-9]{8}$/)) {
 		need_sudo(a);
 		let d = wd_read(), k = substr(id, 2);
 		if (!d[k] || (ROLE == 'sub' && d[k].uid != DEV?.uid)) die('没有这个小组件');
@@ -9153,7 +9168,7 @@ function nk_uci(cmds) {
 function nk_secs(typ) { return filter(uci_load('nikki') ?? [], (s) => s['.type'] == typ); }
 function nk_sec(name) { for (let s in (uci_load('nikki') ?? [])) if (s['.name'] == name) return s; return null; }
 function nk_prof() {
-	let p = uci_get('nikki.config.profile') ?? '', m = match(p, /^(subscription|file):(.+)$/);
+	let p = uci_get('nikki.config.profile') ?? '', m = re_all(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
 function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
@@ -9193,7 +9208,7 @@ P.nk_sub_save = function(a) {
 	if (!length(name) || length(name) > 40 || match(name, /[\r\n]/)) die('名字要 1 到 40 个字');
 	if (id && (nk_sec(id)?.['.type'] != 'subscription')) die('没有这个订阅');
 	if (!id && !length(url)) die('要填订阅地址');
-	if (length(url) && (!match(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址要以 http:// 或 https:// 开头');
+	if (length(url) && (!re_all(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址要以 http:// 或 https:// 开头');
 	if (length(ua) > 60 || match(ua, /[\r\n]/)) die('User-Agent 太长');
 	let cmds = [];
 	if (!id) {
@@ -9361,8 +9376,8 @@ function nk_nft(cmd) {
 function nk_black_want() {
 	let macs = [], ips = [];
 	for (let e in bl_load()) {
-		if (e.mac && match(lc(e.mac), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { if (index(macs, lc(e.mac)) < 0) push(macs, lc(e.mac)); }
-		else if (match(e.ip ?? '', /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) && index(ips, e.ip) < 0) push(ips, e.ip);
+		if (e.mac && re_all(lc(e.mac), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { if (index(macs, lc(e.mac)) < 0) push(macs, lc(e.mac)); }
+		else if (re_all(e.ip ?? '', /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) && index(ips, e.ip) < 0) push(ips, e.ip);
 	}
 	return { macs: sort(macs), ips: sort(ips) };
 }

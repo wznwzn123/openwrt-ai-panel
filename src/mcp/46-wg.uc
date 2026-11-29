@@ -17,7 +17,7 @@ function wg_caps() {
 function wg_key(cmd, input) {
 	let r = input != null ? sh(sprintf('printf %%s %s | %s %s 2>/dev/null', shq(input), shq(WG_BIN), cmd)) : sh(shq(WG_BIN) + ' ' + cmd + ' 2>/dev/null');
 	let k = trim(r.out ?? '');
-	if (!match(k, /^[A-Za-z0-9+\/]{43}=$/)) die('生成钥匙失败（wg ' + cmd + '）');
+	if (!re_all(k, /^[A-Za-z0-9+\/]{43}=$/)) die('生成钥匙失败（wg ' + cmd + '）');
 	return k;
 }
 const wg_priv4 = (ip) => !!match(ip ?? '', /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/);
@@ -70,11 +70,11 @@ function wg_peers() {
 	let out = [], hs = {};
 	if (wg_on()) for (let l in split(sh(shq(WG_BIN) + ' show cmcp_wg dump 2>/dev/null').out ?? '', '\n')) {
 		let f = split(l, '\t');
-		if (length(f) >= 8 && match(f[0], /^[A-Za-z0-9+\/]{43}=$/)) hs[f[0]] = { hs: +f[4], rx: +f[5], tx: +f[6] };
+		if (length(f) >= 8 && re_all(f[0], /^[A-Za-z0-9+\/]{43}=$/)) hs[f[0]] = { hs: +f[4], rx: +f[5], tx: +f[6] };
 	}
 	for (let s in (uci_load('network') ?? [])) {
-		if (s['.type'] != 'wireguard_cmcp_wg' || !match(s['.name'] ?? '', /^cmcp_wgp_[0-9]+$/)) continue;
-		let ip = match('' + (type(s.allowed_ips) == 'array' ? s.allowed_ips[0] : s.allowed_ips ?? ''), /^([0-9.]+)\/32$/), h = hs[s.public_key] ?? {};
+		if (s['.type'] != 'wireguard_cmcp_wg' || !re_all(s['.name'] ?? '', /^cmcp_wgp_[0-9]+$/)) continue;
+		let ip = re_all('' + (type(s.allowed_ips) == 'array' ? s.allowed_ips[0] : s.allowed_ips ?? ''), /^([0-9.]+)\/32$/), h = hs[s.public_key] ?? {};
 		push(out, { id: substr(s['.name'], 9), name: s.description ?? '手机', ip: ip ? ip[1] : '', hs: h.hs ?? 0, rx: h.rx ?? 0, tx: h.tx ?? 0 });
 	}
 	return out;
@@ -97,7 +97,7 @@ function wg_uci(cmds, cfgs) {
 // 只通指定设备：防火墙规则跟着设备现在的 IP 走
 function wg_only_cmds(o) {
 	let U = conf().uci, cmds = [], ip = sp_ipmap();
-	for (let s in (uci_load('firewall') ?? [])) if (match(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
+	for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
 	if (type(o.only) == 'array') {
 		push(cmds, U + ' -q delete firewall.cmcp_wg_f || true');
 		let n = 0;
@@ -161,14 +161,14 @@ P.wg_set = function(a) {
 		res.msg = '已关闭加密通道';
 	} else if (a?.port != null) {
 		let p = +a.port;
-		if (!match('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口要在 1024–65535 之间');
+		if (!re_all('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口要在 1024–65535 之间');
 		if (index([18765, 51413], p) >= 0) die('这个端口路由器自己在用');
 		wg_uci([U + ' set ' + shq('network.cmcp_wg.listen_port=' + p), U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + p)], ['network', 'firewall']);
 		if (wg_on()) wg_apply();
 		res.msg = '端口改成 ' + p + '，手机要重新扫码';
 	} else if (a?.host != null) {
 		let h = lc(trim('' + a.host));
-		if (length(h) && (length(h) > 100 || !match(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名不对');
+		if (length(h) && (length(h) > 100 || !re_all(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名不对');
 		if (length(h)) o.host = h; else delete o.host;
 		res.msg = length(h) ? '地址改成 ' + h : '地址改回自动';
 	} else if (type(a) == 'object' && 'only' in a) {
@@ -180,7 +180,7 @@ P.wg_set = function(a) {
 				let ip = trim('' + (d?.ip ?? '')), bad = xp_ipok(ip);
 				if (bad) die(bad + '：' + ip);
 				let mac = lc(trim('' + (d?.mac ?? '')));
-				push(l, { mac: match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? mac : '', ip, name: substr(trim('' + (d?.name ?? ip)), 0, 40) });
+				push(l, { mac: re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? mac : '', ip, name: substr(trim('' + (d?.name ?? ip)), 0, 40) });
 			}
 			o.only = l;
 		}
@@ -208,7 +208,7 @@ P.wg_set = function(a) {
 		res.msg = '已添加「' + name + '」';
 	} else if (a?.del != null) {
 		let id = '' + a.del;
-		if (!match(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('没有这台手机');
+		if (!re_all(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('没有这台手机');
 		let nm = uci_get('network.cmcp_wgp_' + id + '.description') ?? '手机';
 		wg_uci([U + ' delete ' + shq('network.cmcp_wgp_' + id)], ['network']);
 		if (wg_on()) wg_apply();
@@ -224,7 +224,7 @@ P.wg_check = function() {
 	if (is_hosted() && r.ok && (r.v4 ?? r.pub4 ?? '') + '|' + (r.v6 ?? '') != o.dip) { wg_dns(o, r); ch = true; }
 	if (type(o.only) == 'array') {
 		let ip = sp_ipmap(), cur = {}, stale = false;
-		for (let s in (uci_load('firewall') ?? [])) if (match(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) cur[s.dest_ip] = true;
+		for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) cur[s.dest_ip] = true;
 		for (let d in o.only) { let a = (d.mac && ip[d.mac]) || d.ip; if (a && !cur[a]) stale = true; }
 		if (stale) { wg_uci(wg_only_cmds(o), ['firewall']); sh(getenv('CMCP_WG_APPLY') ?? '/etc/init.d/firewall reload >/dev/null 2>&1'); }
 	}

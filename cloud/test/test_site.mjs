@@ -335,7 +335,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 	await page.goto(B + '/admin/old'); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890'); await page.click('#fKey button'); await W(1200);
 	{ // 版本号：路由器心跳报上来的面板版本，最新版（v1.3.2）以前的标「旧版」
 		for (const [R, v] of [[R1, '1.3.1'], [R2, 'v1.3.2']]) { const w = env.W.get('dev:' + R.sub); const r = (await w.ctx.storage.get('r')) || {}; r.last = Date.now(); r.rep = { ...(r.rep || {}), ver: v }; await w.ctx.storage.put('r', r); }
-		await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890').catch(() => {}); await page.click('#fKey button').catch(() => {}); await W(1500);
+		await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890', { timeout: 3000 }).catch(() => {}); await page.click('#fKey button', { timeout: 3000 }).catch(() => {}); await W(1500);
 		const row1 = await page.textContent(`#devs [data-sub="${R1.sub}"]`).catch(() => ''), row2 = await page.textContent(`#devs [data-sub="${R2.sub}"]`).catch(() => '');
 		ok('[版本] 每台路由器显示面板版本；比最新版旧的标「旧版」', /v1\.3\.1 · 旧版/.test(row1) && /v1\.3\.2/.test(row2) && !/旧版/.test(row2), row1.slice(0, 80) + ' | ' + row2.slice(0, 80));
 		ok('[版本] 统计里有「旧版本（最新 v1.3.2）」1 台，下面列出各版本几台', /旧版本（最新 v1\.3\.2）/.test(await page.textContent('#stats')) && /v1\.3\.2 1 台/.test(await page.textContent('#vdist')) && /v1\.3\.1 1 台/.test(await page.textContent('#vdist')), await page.textContent('#vdist'));
@@ -355,12 +355,12 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 	{ const H0 = env.H.get('hub'), ruid = 'f' + 'x'.repeat(9), rsid = 'e'.repeat(32); await H0.ctx.storage.put('u:' + ruid, { uid: ruid, email: 'fix.me@example.org', devs: [], sids: [rsid] }); await H0.ctx.storage.put('s:' + rsid, { uid: ruid, exp: Date.now() + 3650 * 86400e3, kid: 'k4', at: Date.now(), last: Date.now() });
 	await realFetch(B + '/api/report', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '8.8.4.4', cookie: '__Host-sid=' + rsid }, body: JSON.stringify({ kind: 'other', text: '常见问题页在手机上打不开，一直在转圈', contact: '邮箱 fix.me@example.org' }) }); }
 	env.RESEND_API_KEY = 're_test';
-	await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890').catch(() => {}); await page.click('#fKey button').catch(() => {}); await W(1200);
+	await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890', { timeout: 3000 }).catch(() => {}); await page.click('#fKey button', { timeout: 3000 }).catch(() => {}); await W(1200);
 	{ // 带截图的反馈：管理页要能真的显示出来（页面安全设置要允许 blob: 图片）
 		const HB = env.H.get('hub'), png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 		await HB.ctx.storage.put('fbi:imgtest234:0:0', png);
 		const l = (await HB.ctx.storage.get('fbl')) || []; l.unshift({ id: 'imgtest234', at: Date.now(), sub: 'x', name: '截图测试', emails: [], text: '带一张截图的反馈', contact: '', diag: '面板版本：3.0.0', done: 0, imgs: [{ type: 'image/png', size: png.length, n: 1 }] }); await HB.ctx.storage.put('fbl', l);
-		await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890').catch(() => {}); await page.click('#fKey button').catch(() => {}); await W(1500);
+		await page.reload(); await W(400); await page.fill('#fKey [name=k]', 'admin-key-1234567890', { timeout: 3000 }).catch(() => {}); await page.click('#fKey button', { timeout: 3000 }).catch(() => {}); await W(1500);
 		const nw = await page.evaluate(() => { const i = document.querySelector('#fbs [data-img="imgtest234:0"] img'); return i ? i.naturalWidth : -1; });
 		ok('[截图] 管理页里截图真的显示出来了（没被页面安全设置拦掉）', nw === 1, nw);
 		ok('[截图] 路由器信息能展开看', /面板版本：3\.0\.0/.test(await page.textContent('#fbs')));

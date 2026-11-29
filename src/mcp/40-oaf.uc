@@ -67,14 +67,14 @@ P.oaf_rule = function(a) {
 	if (!length(name) || length(name) > 48 || match(name, /[\x01-\x1f\x7f<>"]/)) die('名字不对（最多 16 个字）');
 	let mode = +a?.mode == 2 ? 2 : 1, mac = lc(trim('' + (a?.mac ?? '')));
 	if (mode == 1 && own_only()) die('你只能给自己的设备设规则');
-	if (mode == 2) { if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }
+	if (mode == 2) { if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }
 	let tr = [];
 	for (let t in (type(a?.time_rules) == 'array' ? slice(a.time_rules, 0, 8) : [])) {
 		let wd = [];
 		for (let w in (type(t?.weekdays) == 'array' ? t.weekdays : [])) if (+w >= 0 && +w <= 6 && index(wd, +w) < 0) push(wd, +w);
 		let s = '' + (t?.start_time ?? ''), e = '' + (t?.end_time ?? '');
 		if (!length(wd)) die('每段时间至少选一天');
-		if (!match(s, /^([01][0-9]|2[0-3]):[0-5][0-9]$/) || !match(e, /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) die('时间不对，比如 08:00');
+		if (!re_all(s, /^([01][0-9]|2[0-3]):[0-5][0-9]$/) || !re_all(e, /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) die('时间不对，比如 08:00');
 		if (s >= e) die('开始时间要比结束时间早（跨夜的分成两段）');
 		push(tr, { weekdays: sort(wd, (x, y) => x - y), start_time: s, end_time: e });
 	}
@@ -94,7 +94,7 @@ P.oaf_rule = function(a) {
 P.oaf_usage = function(a) {
 	if (oaf_kind() != 'fwx') die('在原版页面里看');
 	let mac = lc(trim('' + (a?.mac ?? '')));
-	if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
+	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
 	let l = fwx('dev_visit_time', { mac })?.list ?? [];
 	return { mac, list: sort(map(filter(l, (x) => +x.t > 0), (x) => ({ id: +x.id, name: x.name ?? '', t: +x.t })), (p, q) => q.t - p.t) };
 };

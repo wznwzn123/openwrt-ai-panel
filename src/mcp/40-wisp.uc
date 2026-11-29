@@ -66,7 +66,7 @@ function wisp_scan_cli(dev) {
 	return { results: res };
 }
 function wisp_ifname(id) {
-	for (let x in (wifi_ifnames()[id]?.interfaces ?? [])) if (x?.ifname && match(x.ifname, /^[A-Za-z0-9_.-]+$/)) return x.ifname;
+	for (let x in (wifi_ifnames()[id]?.interfaces ?? [])) if (x?.ifname && re_all(x.ifname, /^[A-Za-z0-9_.-]+$/)) return x.ifname;
 	return null;
 }
 // 宽带口（网线）现在能不能上网：能的话中继只当备用（网线优先）
@@ -140,7 +140,7 @@ P.wisp_set = function(a) {
 		let key = '' + (a?.key ?? '');
 		if (enc != 'none' && enc != 'owe') {
 			if (!length(key) && m && m.ssid == ssid && length(m.key ?? '')) key = m.key; // 同一个 Wi-Fi 重新连：密码不填就用原来的
-			if (length(key) < 8 || (length(key) > 63 && !match(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
+			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
 			if (match(key, /[\x01-\x1f\x7f]/)) die('密码里有不能用的字符');
 		}
 		// 中继放到另一个频段：先把原来那个去掉，信道改回去

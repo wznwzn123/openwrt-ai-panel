@@ -17,7 +17,7 @@ function app_pm() {
 	return null;
 }
 function app_title(n) {
-	let m = match(n, /^luci-(app|theme)-(.+)$/);
+	let m = re_all(n, /^luci-(app|theme)-(.+)$/);
 	if (!m) return n;
 	if (m[1] == 'theme') return '主题：' + m[2];
 	return APP_NAME[m[2]] ?? m[2];
@@ -34,7 +34,7 @@ function app_kv(b, sep) {
 	}
 	return o;
 }
-function app_dep_names(s) { let o = []; for (let d in split(s ?? '', /[, ]+/)) { d = replace(d, /[<>=~].*$/, ''); if (match(d, /^[A-Za-z0-9_.+-]+$/) && !match(d, /^so:|^cmd:|^pc:/)) push(o, d); } return o; }
+function app_dep_names(s) { let o = []; for (let d in split(s ?? '', /[, ]+/)) { d = replace(d, /[<>=~].*$/, ''); if (re_all(d, /^[A-Za-z0-9_.+-]+$/) && !match(d, /^so:|^cmd:|^pc:/)) push(o, d); } return o; }
 function app_scan() {
 	let pm = app_pm();
 	if (!pm) die('没有 opkg 或 apk');

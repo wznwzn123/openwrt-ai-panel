@@ -17,13 +17,13 @@ function own_mine(o) { o = o ?? own_load(); let m = {}; for (let k in o) if (o[k
 function own_ip_mac(ip) {
 	let lm = lease_map();
 	if (lm[ip]?.mac) return lm[ip].mac;
-	let m = match(sh('ip neigh show ' + shq(ip) + ' 2>/dev/null').out, /lladdr ([0-9a-f:]{17})/);
+	let m = mac17(match(sh('ip neigh show ' + shq(ip) + ' 2>/dev/null').out, /lladdr ([0-9a-f:]+)/), 1);
 	return m ? m[1] : null;
 }
 // 局域网直连进来的：来源地址就是这台手机
 function own_lan_ip() {
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, '');
-	return match(ra, /^\d+\.\d+\.\d+\.\d+$/) && !match(ra, /^127\./) ? ra : null;
+	return re_all(ra, /^\d+\.\d+\.\d+\.\d+$/) && !match(ra, /^127\./) ? ra : null;
 }
 // 走隧道进来的：代理插件里正在连面板域名的局域网设备；只有一台才算（几个人同时开着面板就认不出来）
 function own_clash_ip() {
@@ -34,7 +34,7 @@ function own_clash_ip() {
 	let ips = {};
 	for (let c in (d?.connections ?? [])) {
 		let h = lc(c.metadata?.host ?? ''), s = c.metadata?.sourceIP ?? '';
-		if (length(h) && (h == dom || substr(h, -length(dom) - 1) == '.' + dom) && match(s, /^\d+\.\d+\.\d+\.\d+$/) && !match(s, /^127\./)) ips[s] = 1;
+		if (length(h) && (h == dom || substr(h, -length(dom) - 1) == '.' + dom) && re_all(s, /^\d+\.\d+\.\d+\.\d+$/) && !match(s, /^127\./)) ips[s] = 1;
 	}
 	let k = keys(ips);
 	return length(k) == 1 ? k[0] : null;
@@ -79,7 +79,7 @@ function own_ips(mine) {
 	let ips = {};
 	let lm = lease_map();
 	for (let ip in lm) if (mine[lm[ip].mac]) ips[ip] = 1;
-	for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = match(l, /^(\S+) .*lladdr ([0-9a-f:]{17})/); if (m && mine[m[2]]) ips[m[1]] = 1; }
+	for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = mac17(match(l, /^(\S+) .*lladdr ([0-9a-f:]+)/), 2); if (m && mine[m[2]]) ips[m[1]] = 1; }
 	return ips;
 }
 const OWN_DEVICES = P.devices;
@@ -192,7 +192,7 @@ P.dev_own_set = function(a) {
 	if (uid == null || uid === '') delete o[mac];
 	else {
 		uid = '' + uid;
-		if (!match(uid, /^[a-z2-9]{12}$/)) die('账号不对');
+		if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号不对');
 		o[mac] = { uid, ok: true, how: o[mac]?.uid == uid && o[mac]?.how ? o[mac].how : 'set', at: time() };
 	}
 	own_save(o);

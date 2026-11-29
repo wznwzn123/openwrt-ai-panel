@@ -191,11 +191,12 @@ async function splChoose(title, cur, extra, lock) {
 	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排 · ' : ''}${nodes.length} 个</span></div>
 		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区">${chips}</div>
 		<div class="spclist">${list}<div class="empty spcnone" hidden>没有搜到</div></div>` : '';
-	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
 		${cap.lim ? `<p class="muted splim">${esc(cap.lim).replace(/\n/g, '<br>')}${two ? `<br>代理走「${esc(d.main)}」` : ''}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}
 		${c && !known ? `<div class="notice splim spcnow">现在走「${esc(nowName)}」<br>改成别的以后选不回它</div>` : ''}
 		<div class="spctop${two ? ' three' : ''}">${top}</div>${fb}${nsec}
 		${extra ? `<div class="cfoot"><div class="btngrid">${extra.map(([k, t, danger]) => `<button class="btn${danger ? ' danger' : ''}" type="button" data-v="x:${k}">${t}</button>`).join('')}</div></div>` : ''}`, (m) => {
+		splStick(m);
 		const q = m.querySelector('.spcq'); let rf = '';
 		const apply = () => {
 			const s = (q.value || '').trim().toLowerCase(); let any = 0;
@@ -220,6 +221,15 @@ async function splChoose(title, cur, extra, lock) {
 }
 /* 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定一个名单两处都能设：分流选节点那页 + 特色功能「节点挂了自动换」）。
  * nodes：[{ n, d, reg?, p? }]；cur：正在用的（不能勾）。订阅里没有了的名字照样留着，放最上面一组，自己去掉。存到路由器 node_skip，返回新的名单 */
+// 选去向、挂了不换到：标题那一行（关闭 / 完成）往下滑时固定在顶上，搜索框接在它下面（用户 11/29 14:14：只能滑回最上面才点得到「完成」）
+function splStick(m) {
+	const hd = m.querySelector('.spchead'), st = m.querySelector('.spcsticky');
+	if (!hd || !st) return;
+	// 吸顶的参照是弹窗的内容区（上面有 22px 留白）：标题贴着弹窗顶，搜索框贴着标题下沿
+	const f = () => { st.style.top = (hd.offsetHeight - 22) + 'px'; };
+	f();
+	if (window.ResizeObserver) new ResizeObserver(f).observe(hd);
+}
 async function splSkipEdit(nodes, cur, have) {
 	const sk = new Set(have || (SPL.d && SPL.d.skip) || []), names = new Set(nodes.map((n) => n.n));
 	const gone = [...sk].filter((n) => !names.has(n));
@@ -231,10 +241,11 @@ async function splSkipEdit(nodes, cur, have) {
 	const row = (x, isGone) => { const now = x.n === cur; return `<button class="spcn spck" type="button" data-sn="${esc(x.n)}" data-q="${esc((x.n + ' ' + rn(x.reg)).toLowerCase())}"${now ? ' disabled' : ''}><span class="spbox${sk.has(x.n) ? ' on' : ''}" aria-hidden="true"></span><span class="ell">${esc(x.n)}</span>${now ? '<span class="spcms x">正在用</span>' : isGone ? '<span class="spcms x">订阅里没有了</span>' : ms(x)}</button>`; };
 	const list = (gone.length ? `<div class="spcg"><div class="mgt">订阅里没有了</div><div class="spcrows">${gone.map((n) => row({ n }, true)).join('')}</div></div>` : '')
 		+ regs.map((r) => `<div class="spcg"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${by[r].map((x) => row(x)).join('')}</div></div>`).join('');
-	const v = await modal(`<div class="sheethead"><h3 class="ell" style="margin:0">挂了不换到这些节点</h3><button class="btn sm primary" type="button" data-ok>完成</button></div>
+	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">挂了不换到这些节点</h3><button class="btn sm primary" type="button" data-ok>完成</button></div>
 		<p class="muted splim">跟特色功能「节点挂了自动换」用同一份</p>
 		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜节点名或地区"></div>
 		<div class="spclist">${list || '<div class="empty">没有节点</div>'}<div class="empty spcnone" hidden>没有搜到</div></div>`, (m, close) => {
+		splStick(m);
 		m.querySelectorAll('[data-sn]').forEach((b) => { b.onclick = () => { const n = b.dataset.sn, on = !sk.has(n); if (on) sk.add(n); else sk.delete(n); b.querySelector('.spbox').classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; b.setAttribute('aria-pressed', sk.has(b.dataset.sn)); });
 		const q = m.querySelector('.spcq');
 		q.oninput = () => { const s = q.value.trim().toLowerCase(); let any = 0; m.querySelectorAll('.spcg').forEach((g) => { let k = 0; g.querySelectorAll('.spcn').forEach((b) => { const ok = !s || b.dataset.q.includes(s); b.hidden = !ok; k += ok; }); g.hidden = !k; any += k; }); m.querySelector('.spcnone').hidden = !!any; };

@@ -29,7 +29,7 @@ else if (!c.fail) {
 }
 // 自建版：开发者回复了没有
 let cc = readfile(L.D + '/hub.conf') == null ? L.readj(L.D + '/chat.conf', null) : null;
-if (type(cc) == 'object' && match(cc.cid ?? '', /^[a-z2-9]{12}$/) && match(cc.ckey ?? '', /^[a-z2-9]{32}$/) && match(cc.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) {
+if (type(cc) == 'object' && L.re_all(cc.cid ?? '', /^[a-z2-9]{12}$/) && L.re_all(cc.ckey ?? '', /^[a-z2-9]{32}$/) && L.re_all(cc.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) {
 	let j = null;
 	try { j = json(L.sh(sprintf("curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s", L.shq(sprintf('%J', { op: 'get', cid: cc.cid, ckey: cc.ckey, after: 99999999 })), L.shq(cc.hub + '/api/chat')))); } catch (e) {}
 	if (type(j) == 'object' && +j.uu > 0 && +j.seq > +(st.cseq ?? 0)) {

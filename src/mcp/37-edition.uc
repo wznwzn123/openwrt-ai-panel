@@ -28,7 +28,7 @@ P.edition_set = function(a) {
 	if (j && j.state == 'run' && time() - (j.at ?? 0) < 600) die('正在换版本，等这次做完');
 	if (stat('/tmp/cmcp_upd.lock')) die('正在更新面板，更新完再换');
 	let id = trim(sh("tr -dc 'a-km-np-z2-9' < /dev/urandom | head -c 10").out);
-	if (!match(id, /^[a-z2-9]{10}$/)) die('生成编号失败，再试一次');
+	if (!re_all(id, /^[a-z2-9]{10}$/)) die('生成编号失败，再试一次');
 	writefile(ED_ST, sprintf('%J\n', { id, to, state: 'run', step: '', msg: '准备中', at: time() }));
 	// 在后台做：换成本地版时隧道会停，这个请求要先回去
 	sh(sprintf('(sleep 1; %s/cmcp-edition to-%s %s >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &', SBIN, to, id));

@@ -1,6 +1,6 @@
 P.oc_schema = function(a) {
 	if (!OC_PAGES[a.page]) die('未知页面：' + a.page);
-	if (a.sid != null && !match(a.sid, /^[A-Za-z0-9_]+$/)) die('sid 不合法');
+	if (a.sid != null && !re_all(a.sid, /^[A-Za-z0-9_]+$/)) die('sid 不合法');
 	let key = a.page + (a.sid ? '_x' : '');
 	let cf = '/tmp/cmcp_schema_' + key + '.json', st = stat(cf);
 	let ucst = stat('/etc/config/openclash');
@@ -65,7 +65,7 @@ P.diag = function(a) {
 	addr = replace(addr, /[\/:].*$/, '');
 	if (!re_n(addr, /^[A-Za-z0-9.-]+$/, 1, 253)) die('请输入域名或 IP，例如 www.google.com');
 	let script = a.type == 'dns' ? 'openclash_debug_dns.lua' : 'openclash_debug_getcon.lua';
-	if (a.type == 'dns' && match(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
+	if (a.type == 'dns' && re_all(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
 	let r = sh(sprintf('timeout 40 %s/%s %s', OC_SH, script, shq(addr)));
 	let t = trim(r.out);
 	return { text: length(t) ? t : '没有输出（OpenClash 可能没有运行）' };
@@ -121,7 +121,7 @@ P.dashboard = function(a) {
 P.age = function(a) {
 	let core = '/etc/openclash/core/clash_meta';
 	if (a.op == 'public') {
-		if (!match(a.secret ?? '', /^AGE-SECRET-KEY-[A-Z0-9-]+$/)) die('私钥格式不对');
+		if (!re_all(a.secret ?? '', /^AGE-SECRET-KEY-[A-Z0-9-]+$/)) die('私钥格式不对');
 		let o = trim(sh(sprintf('%s age convert %s', core, shq(a.secret))).out);
 		if (!match(o, /^age1/)) die('无法计算公钥：' + o);
 		return { public: o };
@@ -200,8 +200,8 @@ P.oc_reset = function(a) {
 P.overwrite_fetch = function(a) {
 	let s = a.sid ? ucur().get_all('openclash', a.sid) : null;
 	if (!s || s['.type'] != 'config_overwrite') die('找不到这个覆写模块');
-	if (!match(s.url ?? '', /^https?:\/\/\S+$/)) die('这个模块没有订阅地址');
-	if (!match(s.name ?? '', /^[A-Za-z0-9._-]+$/)) die('模块名只能包含字母、数字、点、下划线和横线');
+	if (!re_all(s.url ?? '', /^https?:\/\/\S+$/)) die('这个模块没有订阅地址');
+	if (!re_all(s.name ?? '', /^[A-Za-z0-9._-]+$/)) die('模块名只能包含字母、数字、点、下划线和横线');
 	let tmp = '/tmp/cmcp_ow_dl';
 	let r = sh(sprintf('curl -fsSL --connect-timeout 5 -m 30 --retry 2 %s -o %s', shq(s.url), tmp));
 	if (r.code != 0 || !stat(tmp)?.size) { sh('rm -f ' + tmp); die('下载失败：' + trim(r.out)); }
@@ -418,7 +418,7 @@ P.fs_copy = function(a) {
 P.fs_chmod = function(a) {
 	let p = fs_path(a.path);
 	fs_guard_write(p);
-	if (!match('' + a.mode, /^[0-7]{3,4}$/)) die('权限格式不对，例如 755');
+	if (!re_all('' + a.mode, /^[0-7]{3,4}$/)) die('权限格式不对，例如 755');
 	let r = sh(sprintf('chmod %s %s', a.mode, shq(p)));
 	if (r.code != 0) die(trim(r.out));
 	return { ok: true };
@@ -456,7 +456,7 @@ const BL_HOOK = [];
 function bl_write_ruleset(l) { CL.bl_ruleset_write(); for (let f in BL_HOOK) try { f(true); } catch (e) {} }
 function bl_custom_ready() { return index(readfile(BL_CUSTOM) ?? '', BL_MARK) >= 0; }
 function bl_live() { try { let r = api('GET', '/providers/rules', null, 4); return !!(r?.providers?.[BL_PROVIDER]); } catch (e) { return false; } }
-function bl_mac(m) { m = lc(trim('' + (m ?? ''))); if (!match(m, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对：' + m); return m; }
+function bl_mac(m) { m = lc(trim('' + (m ?? ''))); if (!re_all(m, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对：' + m); return m; }
 
 /* 给设备固定 IP（已有固定分配就沿用），返回最终 IP */
 function bl_pin(mac, ip, name) {
@@ -467,11 +467,11 @@ function bl_pin(mac, ip, name) {
 		for (let m in macs) if (lc(m) == mac) found = s;
 	});
 	if (found) return { ip: found.ip, created: false };
-	if (!match(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，先让它连上网再设置');
+	if (!re_all(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，先让它连上网再设置');
 	let sid = c.add('dhcp', 'host');
 	c.set('dhcp', sid, 'mac', mac);
 	c.set('dhcp', sid, 'ip', ip);
-	if (name && match(name, /^[A-Za-z0-9._-]+$/)) c.set('dhcp', sid, 'name', name);
+	if (name && re_all(name, /^[A-Za-z0-9._-]+$/)) c.set('dhcp', sid, 'name', name);
 	c.set('dhcp', sid, 'cmcp_black', '1');
 	c.commit('dhcp');
 	sh('/etc/init.d/dnsmasq reload >/dev/null 2>&1');

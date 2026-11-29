@@ -28,14 +28,14 @@ P.px_delay = function(a) {
 	let want = type(a.nodes) == 'array' ? a.nodes : null, cmd = '', k = 0;
 	for (let x in n.list) {
 		if (want && !(x.id in want)) continue;
-		if (!match(x.addr, /^[A-Za-z0-9.:_\[\]-]+$/) || !match('' + x.port, /^[0-9]+$/) || k >= 40) continue;
+		if (!re_all(x.addr, /^[A-Za-z0-9.:_\[\]-]+$/) || !re_all('' + x.port, /^[0-9]+$/) || k >= 40) continue;
 		k++;
 		cmd += sprintf('( t=$(curl -s -o /dev/null -m 3 --connect-timeout 2 -w "%%{time_connect}" %s </dev/null); echo %s "$t" ) & ', shq('telnet://' + x.addr + ':' + x.port), shq(x.id));
 	}
 	if (!k) return { list: {} };
 	let out = sh(cmd + 'wait').out, r = {};
 	for (let l in split(out, '\n')) {
-		let m = match(trim(l), /^(\S+) ([0-9.]+)$/);
+		let m = re_all(trim(l), /^(\S+) ([0-9.]+)$/);
 		if (m) r[m[1]] = +m[2] > 0 ? int(+m[2] * 1000 + 0.5) : 0;
 	}
 	return { list: r };
@@ -214,7 +214,7 @@ P.black_setup = function(a) {
 
 P.black_set = function(a) {
 	let mac = a.mac ? bl_mac(a.mac) : null, l = bl_load();
-	if (!mac && !match(a.ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('缺少 MAC 或 IP');
+	if (!mac && !re_all(a.ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('缺少 MAC 或 IP');
 	let key = mac ?? ('ip:' + a.ip), i = -1;
 	const kof = (x) => x.mac ?? ('ip:' + x.ip);
 	for (let k = 0; k < length(l); k++) if (kof(l[k]) == key) i = k;
@@ -249,8 +249,8 @@ P.dev_forget = function(a) {
 	if (type(rl) != 'object') rl = {};
 	if (type(hid) != 'object') hid = {};
 	for (let it in items) {
-		let mac = match(lc('' + (it?.mac ?? '')), /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? lc(it.mac) : null, ip = '' + (it?.ip ?? '');
-		if (!mac && !match(ip, /^\d+\.\d+\.\d+\.\d+$/)) continue;
+		let mac = re_all(lc('' + (it?.mac ?? '')), /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? lc(it.mac) : null, ip = '' + (it?.ip ?? '');
+		if (!mac && !re_all(ip, /^\d+\.\d+\.\d+\.\d+$/)) continue;
 		let d = null;
 		for (let x in devs) if ((mac && x.mac == mac) || (!mac && !x.mac && x.ip == ip)) { d = x; break; }
 		if (!d) continue; // 已经不在列表里了

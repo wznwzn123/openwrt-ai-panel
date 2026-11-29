@@ -21,7 +21,7 @@ P.lan_scan = function() {
 	if (type(sc) != 'object') sc = {};
 	for (let ip, l in leases) if (l.mac) known[l.mac] = 1;
 	for (let l in split(readfile(ARP_F) ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (!m || m[2] == '0x0' || m[3] == '00:00:00:00:00:00' || !cidr_has(lan.ip, lan.pl, m[1]) || m[1] == lan.ip) continue;
 		found++;
 		let mac = lc(m[3]);

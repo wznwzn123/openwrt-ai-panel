@@ -11,7 +11,7 @@ function lan_client() {
 	for (let h in ['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP', 'HTTP_FORWARDED']) if (length(getenv(h) ?? '')) return null;
 	if (!match(lc(getenv('CONTENT_TYPE') ?? ''), /^application\/json/)) return null;
 	let host = lc(replace(getenv('HTTP_HOST') ?? '', /:\d+$/, ''));
-	if (!match(host, /^(\d+\.\d+\.\d+\.\d+|\[[0-9a-f:.]+\]|[a-z0-9-]+|[a-z0-9.-]+\.(lan|local|home|internal|home\.arpa))$/)) return null;
+	if (!re_all(host, /^(\d+\.\d+\.\d+\.\d+|\[[0-9a-f:.]+\]|[a-z0-9-]+|[a-z0-9.-]+\.(lan|local|home|internal|home\.arpa))$/)) return null;
 	let ra = replace(getenv('REMOTE_ADDR') ?? '', /^::ffff:/, '');
 	if (match(ra, /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/)) return ra;
 	if (match(lc(ra), /^(fe80|fd[0-9a-f]{2}|fc[0-9a-f]{2}):/)) return ra;
@@ -33,7 +33,7 @@ function lan_issue(a, via) {
 P.lan_open = function(a) {
 	if (!lan_client()) die('只能在家里局域网里用');
 	let t = '' + (a?.ticket ?? '');
-	if (!match(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到原版后台再点一次「路由器面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到原版后台再点一次「路由器面板」');
 	let f = LAN_T + '/' + t, st = stat(f);
 	if (!st || time() - st.mtime > 120) { unlink(f); die('这个链接过期了：回到原版后台再点一次「路由器面板」'); }
 	unlink(f);
@@ -49,7 +49,7 @@ function lan_addr() {
 	let port = +trim(readfile(ETC + '/lan_port') ?? '') || 906;
 	if (stat(ETC + '/lan_off')) return null;
 	let ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
-	return match(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
+	return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
 }
 const LAN_WHO0 = P.whoami;
 P.whoami = function(a) {

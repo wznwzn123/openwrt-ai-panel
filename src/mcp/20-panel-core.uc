@@ -70,7 +70,7 @@ P.overview = function() {
 	s.mem_total = +(match(mem, /MemTotal:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	s.mem_avail = +(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	let t = trim(sh("cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null").out);
-	if (match(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
+	if (re_all(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
 
 	let w = null;
 	try { w = json(sh('ubus call network.interface.wan status').out); } catch (e) {}
@@ -129,7 +129,7 @@ P.groups = function() {
 function static_names() {
 	let cur = {}, out = {};
 	for (let l in split(sh("uci -q show dhcp | grep -E '\\.(mac|name)='").out, '\n')) {
-		let m = match(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
+		let m = re_all(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
 		if (!m) continue;
 		cur[m[1]] ??= {}; cur[m[1]][m[2]] = m[3];
 	}
@@ -147,7 +147,7 @@ function lease_map() {
 		let j = json(sh('ubus call dhcp ipv4leases 2>/dev/null').out || '{}');
 		for (let dv, x in j?.device ?? {}) for (let e in x?.leases ?? []) {
 			let mac = lc(replace(e.mac ?? '', /^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i, '$1:$2:$3:$4:$5:$6'));
-			if (e.address && match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) names[e.address] = { mac, name: CL.dev_label(mac, st[mac] ?? e.hostname), orig: CL.name_clean(st[mac] ?? e.hostname) };
+			if (e.address && re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) names[e.address] = { mac, name: CL.dev_label(mac, st[mac] ?? e.hostname), orig: CL.name_clean(st[mac] ?? e.hostname) };
 		}
 	} catch (e) {}
 	return names;
@@ -180,7 +180,7 @@ function wifi_macs() {
 	if (!length(trim(out)))
 		out = sh("for i in $(iwinfo 2>/dev/null | awk '/ESSID/{print $1}'); do iwinfo $i assoclist 2>/dev/null | awk '/^[0-9A-Fa-f][0-9A-Fa-f]:/{print $1}'; done").out;
 	let m = {};
-	for (let l in split(out, '\n')) { l = lc(trim(l)); if (match(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
+	for (let l in split(out, '\n')) { l = lc(trim(l)); if (re_all(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
 	return m;
 }
 P.home_stats = function() {
@@ -202,7 +202,7 @@ P.home_stats = function() {
 	for (let w in ['wan', 'wan6']) try { let st = json(sh('ifstatus ' + w).out); if (st?.l3_device) wdev[st.l3_device] = 1; if (st?.device) wdev[st.device] = 1; } catch (e) {}
 	let on = {};
 	for (let l in split(readfile('/proc/net/arp') ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) on[lc(m[3])] = 1;
 	}
 	let wm = wifi_macs(), wifi = 0, all = {};
