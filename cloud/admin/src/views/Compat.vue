@@ -18,6 +18,7 @@ import { ago, day } from '@/utils/fmt'
    第 95 项尝鲜申请：同意 / 拒绝；撤销这台或这个申请人的全部设备（撤销后要重新申请）。只看匿名信息，申请人只显示匿名编号
    #111（11/29）：能标到补丁（6.0.2 V4）；标了修好又有路由器在这个版本或更新的上报 → 算没修好、排最前面标红，再标要写更新的版本
    #110（11/29）：「补丁」按型号看装好 / 装失败 / 退回（只算开着兼容上报的）
+   #107 #108（11/30）：下拉里「运行环境」（ucode 版本、libucode、预编译、防火墙、包管理、缺的命令，按取值分组）和「接口快慢」（按型号，慢的在前）
    #112（11/29）：「程序出错」单独一类（路由器接口程序自己出的错，f = bug），放在搜索框左边的下拉里（有就红色数字；第一排 5 个在 320 宽放不下），「没修好」里不再算它；标修好跟别的一样 */
 const list = ref<any[]>([])
 const vol = ref<any[]>([])
@@ -25,7 +26,14 @@ const hot = ref<any[]>([])
 const routers = ref(0)
 const loading = ref(true)
 const q = ref('')
-const f = ref<'open' | 'bug' | 'fixed' | 'hot' | 'beta'>('open')
+const f = ref<'open' | 'bug' | 'fixed' | 'hot' | 'beta' | 'env' | 'perf'>('open')
+const env = ref<any>({})
+const perf = ref<any>({})
+const ENVN: Record<string, string> = { ucv: 'ucode 版本', lib: 'libucode 编号', uc: 'ucode 来源', pc: '接口程序预编译', fw: '防火墙', pkg: '包管理', miss: '缺的命令' }
+const ENVV: Record<string, string> = { private: '面板自带', system: '系统的', on: '开着', off: '关了', no: '没编（ucode 太旧或没编成）' }
+const PERFN: Record<string, string> = { whoami: '打开面板', devices: '设备页', split: '分流页' }
+const envKeys = computed(() => Object.keys(ENVN).filter((k) => (env.value[k] || []).length))
+const perfKeys = computed(() => Object.keys(PERFN).filter((k) => (perf.value[k] || []).length))
 const bf = ref<'wait' | 'ok' | 'end'>('wait')
 const BST: Record<string, string> = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' }
 const bShown = computed(() => vol.value.filter((x) => (bf.value === 'end' ? x.st === 'no' || x.st === 'rev' : x.st === bf.value)))
@@ -40,7 +48,7 @@ const vt = (v: string, h?: number) => 'v' + v + (h ? ' V' + h : '')
 const hShown = computed(() => { const k = q.value.trim().toLowerCase(); return hot.value.filter((m) => !k || m.model.toLowerCase().includes(k)) })
 const res = (x: any) => [x.ok ? '装好 ' + x.ok : '', x.fail ? '装失败 ' + x.fail : '', x.back ? '退回 ' + x.back : ''].filter(Boolean).join(' · ')
 async function load() {
-  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers; hot.value = r.hot || [] } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
+  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers; hot.value = r.hot || []; env.value = r.env || {}; perf.value = r.perf || {} } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
 }
 async function fix(g: any) {
   const re = g.fixed && g.fixed.re
@@ -74,10 +82,28 @@ onMounted(load)
   <div class="page">
     <PageHeader title="兼容性" :desc="`路由器每天匿名报上来的「开不了的功能」、程序出错和终端里的安装失败，同一个问题合并成一条。最近 90 天有 ${routers} 台路由器报过。公开的兼容性表在官网 /compat。`" />
     <Panel class="reveal">
-      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !done(g) && !isBug(g)).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => done(g)).length }, { k: 'hot', n: '补丁', c: hot.length }, { k: 'beta', n: '尝鲜', c: vol.filter((x) => x.st === 'wait').length }]" :more="[{ k: 'bug', n: '程序出错', c: list.filter((g) => !done(g) && isBug(g)).length, alert: true }]" more-label="程序出错" label="兼容性筛选" style="margin-bottom: 12px">
-        <TextInput v-if="f !== 'beta'" v-model="q" icon="search" :placeholder="f === 'hot' ? '搜型号' : '搜型号、功能、原因、系统'" clearable />
+      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !done(g) && !isBug(g)).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => done(g)).length }, { k: 'hot', n: '补丁', c: hot.length }, { k: 'beta', n: '尝鲜', c: vol.filter((x) => x.st === 'wait').length }]" :more="[{ k: 'bug', n: '程序出错', c: list.filter((g) => !done(g) && isBug(g)).length, alert: true }, { k: 'env', n: '运行环境' }, { k: 'perf', n: '接口快慢' }]" more-label="更多" label="兼容性筛选" style="margin-bottom: 12px">
+        <TextInput v-if="f !== 'beta' && f !== 'env' && f !== 'perf'" v-model="q" icon="search" :placeholder="f === 'hot' ? '搜型号' : '搜型号、功能、原因、系统'" clearable />
       </FilterBar>
-      <div v-if="f === 'hot'" class="hub-list">
+      <div v-if="f === 'env'" class="hub-list">
+        <div v-for="k in envKeys" :key="k" class="cp-grp">
+          <div class="cp-grp-t">{{ ENVN[k] }}</div>
+          <div v-for="x in env[k]" :key="x.v" class="hub-row">
+            <div class="hub-row-main"><div class="hub-row-title">{{ ENVV[x.v] || x.v }}<Tag :tone="k === 'miss' ? 'danger' : 'neutral'">{{ x.n }} 台</Tag></div><div class="hub-row-meta">{{ x.models.map((m: any) => m.model + (m.n > 1 ? ' × ' + m.n : '')).join('、') }}</div></div>
+          </div>
+        </div>
+        <EmptyState v-if="!loading && !envKeys.length" title="还没有路由器报运行环境" icon="layers" />
+      </div>
+      <div v-else-if="f === 'perf'" class="hub-list">
+        <div v-for="k in perfKeys" :key="k" class="cp-grp">
+          <div class="cp-grp-t">{{ PERFN[k] }}</div>
+          <div v-for="x in perf[k]" :key="x.model" class="hub-row">
+            <div class="hub-row-main"><div class="hub-row-title">{{ x.model }}<Tag :tone="x.avg >= 1500 ? 'danger' : x.avg >= 600 ? 'neutral' : 'ok'">平均 {{ x.avg }} 毫秒</Tag></div><div class="hub-row-meta">最慢 {{ x.max }} 毫秒 · {{ x.routers }} 台 · {{ x.n }} 次</div></div>
+          </div>
+        </div>
+        <EmptyState v-if="!loading && !perfKeys.length" title="还没有路由器报快慢" icon="layers" />
+      </div>
+      <div v-else-if="f === 'hot'" class="hub-list">
         <div v-for="m in hShown" :key="m.model" class="hub-row">
           <div class="hub-row-main">
             <div class="hub-row-title">{{ m.model }}<Tag v-if="m.fail" tone="danger">装失败 {{ m.fail }}</Tag><Tag v-if="m.ok" tone="ok">装好 {{ m.ok }}</Tag><Tag v-if="m.back" tone="neutral">退回 {{ m.back }}</Tag></div>
@@ -135,5 +161,7 @@ onMounted(load)
 <style scoped>
 .cp-re { color: var(--danger, #c0392b); font-weight: 600; }
 .cp-why { color: var(--text, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-grp { margin-bottom: 14px; }
+.cp-grp-t { font-weight: 700; font-size: 13px; color: var(--ink-soft, inherit); padding: 6px 2px; }
 .cp-cap { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
 </style>

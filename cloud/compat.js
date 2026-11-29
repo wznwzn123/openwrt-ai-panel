@@ -51,6 +51,20 @@ export const verTxt = (v, h) => 'v' + v + (+h ? ' V' + h : '');
 const idh = async (id) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cpr|' + id)))].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
 // 路由器报上来的「能不能用」：只认这些键，值只认短字符串
 const CAPS = ['fw', 'pkg', 'nft', 'ipset', 'pause', 'verify', 'crypt', 'rpcd', 'cfd', 'wifi', 'ucode', 'proxy'];
+// #107 运行环境、#108 接口快慢（用户 11/30「都要」）：只收认得的格式，别的丢掉
+const CMD_RE = /^[a-z0-9-]{1,20}$/, PERF_K = ['whoami', 'devices', 'split'];
+export function envOf(e) {
+	if (!e || typeof e !== 'object') return null;
+	const ucv = /^[0-9A-Za-z.~+_-]{1,32}$/.test(String(e.ucv || '')) ? String(e.ucv) : '', lib = /^\d{8}$/.test(String(e.lib || '')) ? String(e.lib) : '';
+	const pc = ['on', 'off', 'no'].includes(e.pc) ? e.pc : '', miss = Array.isArray(e.miss) ? [...new Set(e.miss.filter((x) => CMD_RE.test(String(x))).map(String))].slice(0, 40) : [];
+	return { ucv, lib, pc, miss };
+}
+export function perfOf(p) {
+	if (!p || typeof p !== 'object') return null;
+	const o = {};
+	for (const k of PERF_K) { const x = p[k]; if (!x || typeof x !== 'object') continue; const n = Math.floor(+x.n), avg = Math.round(+x.avg), max = Math.round(+x.max); if (n > 0 && n < 1e6 && avg >= 0 && avg < 600000 && max >= avg && max < 600000) o[k] = { n, avg, max }; }
+	return Object.keys(o).length ? o : null;
+}
 
 export function installCompat(Hub) {
 	Object.assign(Hub.prototype, {
@@ -128,7 +142,7 @@ export function installCompat(Hub) {
 				if (ap && ap.st === 'wait' && app.note != null && appAt > (ap.at || 0) - 1000) ap.note = str(scrub(app.note), 200);
 			}
 			const rec = { at: old.at || now, last: now, ver: str(b.ver, 16), code: str(b.code, 24), model: str(b.model, 80), plat: str(b.plat, 80), sys: str(b.sys, 80), kernel: str(b.kernel, 40),
-				mem: Math.max(0, Math.min(65536, +b.mem || 0)), flash: Math.max(0, Math.min(1048576, +b.flash || 0)), caps, fails: fails.slice(-20), ap, beta: !!ap, betaOk: !!ap && ap.st === 'ok', betaAt: ap ? ap.at : 0 };
+				mem: Math.max(0, Math.min(65536, +b.mem || 0)), flash: Math.max(0, Math.min(1048576, +b.flash || 0)), caps, env: envOf(b.env) || old.env || null, perf: perfOf(b.perf) || old.perf || null, perfAt: perfOf(b.perf) ? now : old.perfAt || 0, fails: fails.slice(-20), ap, beta: !!ap, betaOk: !!ap && ap.st === 'ok', betaAt: ap ? ap.at : 0 };
 			await this.ctx.storage.put('cp:' + id, rec);
 			// 告诉路由器：报过的问题里哪些修好了（在哪个版本）、尝鲜挑中了没有、有没有比正式版新的尝鲜版
 			const fixed = [];
@@ -180,7 +194,21 @@ export function installCompat(Hub) {
 			// #110 补丁装没装好，按型号（装失败多的在前）
 			const hm = this.hotByModel ? await this.hotByModel() : {};
 			const hot = Object.values(hm).sort((a, b) => b.fail - a.fail || b.ok + b.back + b.fail - a.ok - a.back - a.fail || (a.model < b.model ? -1 : 1));
-			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at), hot };
+			// #107 运行环境：每一项按取值分组（几台、哪些型号）；缺的命令按命令分组
+			// #108 接口快慢：每个请求按型号（平均的平均、最慢的、几台），慢的在前；只算 30 天内报过的
+			const envG = {}, missG = {}, perfG = {};
+			const addTo = (o, k, v, model) => { const d = o[k] || (o[k] = {}), x = d[v] || (d[v] = { v, n: 0, models: {} }); x.n++; x.models[model] = (x.models[model] || 0) + 1; };
+			for (const [, r] of await this.ctx.storage.list({ prefix: 'cp:' })) {
+				if (now - (r.last || 0) > KEEP) continue;
+				const model = r.model || '没认出型号', c = r.caps || {}, e = r.env || {};
+				for (const [k, v] of [['ucv', e.ucv], ['lib', e.lib], ['uc', c.ucode], ['pc', e.pc], ['fw', c.fw], ['pkg', c.pkg]]) if (v) addTo(envG, k, String(v), model);
+				for (const m of e.miss || []) { const x = missG[m] || (missG[m] = { v: m, n: 0, models: {} }); x.n++; x.models[model] = (x.models[model] || 0) + 1; }
+				if (r.perf && now - (r.perfAt || 0) < 30 * DAY) for (const [k, p] of Object.entries(r.perf)) { const d = perfG[k] || (perfG[k] = {}), x = d[model] || (d[model] = { model, routers: 0, sum: 0, n: 0, max: 0 }); x.routers++; x.sum += p.avg * p.n; x.n += p.n; x.max = Math.max(x.max, p.max); }
+			}
+			const fin = (d) => Object.values(d).map((x) => ({ v: x.v, n: x.n, models: Object.entries(x.models).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m, c]) => ({ model: m, n: c })) })).sort((a, b) => b.n - a.n);
+			const env = { ...Object.fromEntries(Object.entries(envG).map(([k, d]) => [k, fin(d)])), miss: fin(missG) };
+			const perf = Object.fromEntries(Object.entries(perfG).map(([k, d]) => [k, Object.values(d).map((x) => ({ model: x.model, routers: x.routers, avg: Math.round(x.sum / Math.max(1, x.n)), max: x.max, n: x.n })).sort((a, b) => b.avg - a.avg).slice(0, 30)]));
+			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at), hot, env, perf };
 		},
 		// 标「在 vX 修好了」：自动上报的，路由器下次上报时收到推送；安装失败的，给认得出账号的人发邮件（重新运行安装命令就好）
 		compatFix(key, ver, note) { return this.lock(() => this._compatFix(key, ver, note)); },

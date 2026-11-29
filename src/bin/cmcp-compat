@@ -12,7 +12,7 @@
 // 自建版带关联码 beta_lk：用户在官网登录后把它关联到自己的账号；邮箱一律用官网账号的，不能自己填，用户 11/26 定），官网后台只看到匿名信息；同意 / 拒绝 / 撤销的结果下次上报时带回来（第 95 项）。申请了尝鲜的，关掉兼容上报也照样报型号这些（申请时说清楚了）
 'use strict';
 import * as L from 'cmcp.lib';
-import { readfile, writefile, stat, unlink } from 'fs';
+import { readfile, writefile, stat, unlink, lsdir } from 'fs';
 
 const D = getenv('CMCP_COMPAT_D') || L.D;
 const FAIL = D + '/compat_fail.json', RES = D + '/compat_res.json', ID = D + '/compat_id', OFF = D + '/compat_off', BW = D + '/beta_want', NOTED = D + '/compat_noted.json', LK = D + '/beta_lk';
@@ -53,6 +53,35 @@ function ver() {
 	let o = {};
 	for (let l in split(readfile(D + '/version') ?? '', '\n')) { let m = L.re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; } // D 就是 /etc/claude-mcp（测试时换成临时目录）
 	return o;
+}
+// #107 运行环境（用户 11/29 弹窗、11/30「都要」）：ucode 版本和 libucode 编号、接口程序预编译开没开、面板用到的命令缺哪些
+// 只报名字和版本号（不报内容）；后台「兼容性 → 运行环境」按这些分组看
+const CMDS = ['md5sum', 'sha256sum', 'stat', 'nice', 'diff', 'timeout', 'base64', 'od', 'hexdump', 'flock', 'nohup', 'find', 'xargs', 'awk', 'sed', 'sort', 'mktemp', 'tar', 'gzip',
+	'ip', 'nft', 'iptables', 'ipset', 'curl', 'wget', 'uclient-fetch', 'jsonfilter', 'ubus', 'uci', 'logread', 'pidof', 'killall', 'ping', 'nslookup', 'openssl', 'usign'];
+function envinfo() {
+	let R = getenv('CMCP_COMPAT_ROOT') ?? '', priv = !!stat(R + '/usr/libexec/cmcp-ucode'), lib = 0;
+	for (let n in (lsdir(R + (priv ? '/usr/share/claude-mcp/ucrt/lib' : '/usr/lib')) ?? [])) { let m = L.re_all(n, /^libucode\.so\.([0-9]+)$/); if (m && +m[1] > lib) lib = +m[1]; }
+	let pv = getenv('CMCP_COMPAT_UCV') ?? trim(L.sh('(opkg list-installed ucode 2>/dev/null; apk list -I ucode 2>/dev/null) | head -n 1'));
+	let ucv = match(pv ?? '', /([0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9][^ ]*)/)?.[1] ?? '';
+	let run = getenv('CMCP_COMPAT_RUN') ?? '/var/run', pc = stat(D + '/pc_off') ? 'off' : length(filter(lsdir(run) ?? [], (n) => L.re_all(n, /^cmcp_mcp\..+\.ucb$/))) ? 'on' : 'no';
+	let miss = filter(split(trim(L.sh('for c in ' + join(' ', CMDS) + '; do command -v $c >/dev/null 2>&1 || echo $c; done')), '\n'), (x) => index(CMDS, x) >= 0);
+	return { ucv: substr(ucv, 0, 32), lib: lib ? '' + lib : '', pc, miss };
+}
+// #108 接口快慢（用户 11/29 弹窗、11/30「都要」）：面板打开（whoami）、设备页（devices）、分流页（split_get）这几个请求在路由器上花了多久。
+// 接口程序本来就把每个请求的耗时记在 /tmp/cmcp_req.log（最近 64 KB × 2）；这里只算上次报完以后的：次数、平均、最慢（毫秒）。只报数字
+const REQ = getenv('CMCP_COMPAT_REQ') || '/tmp/cmcp_req.log', PERF_AT = D + '/compat_perf_at';
+const PERF_M = { 'panel/whoami': 'whoami', 'panel/devices': 'devices', 'panel/split_get': 'split' };
+function perf() {
+	let since = +trim(readfile(PERF_AT) ?? '0') || 0, acc = {};
+	for (let f in [REQ + '.1', REQ]) for (let l in split(readfile(f) ?? '', '\n')) {
+		let m = L.re_all(l, /^([0-9]+) ([^ ]+) ([0-9]+) ok$/);
+		if (!m || +m[1] <= since || !PERF_M[m[2]]) continue;
+		let k = PERF_M[m[2]], a = acc[k] ?? (acc[k] = { n: 0, sum: 0, max: 0 }), ms = +m[3];
+		a.n++; a.sum += ms; if (ms > a.max) a.max = ms;
+	}
+	let out = {};
+	for (let k in keys(acc)) out[k] = { n: acc[k].n, avg: int(acc[k].sum / acc[k].n + 0.5), max: acc[k].max };
+	return out;
 }
 // 哪些功能能用（只看有没有对应的工具，不改任何东西）
 function probe() {
@@ -133,7 +162,7 @@ function send() {
 	if (!id) return { error: 'no id' };
 	let v = ver(), p = probe();
 	let full = !stat(OFF) || beta, fails = full ? L.readj(FAIL, []) : [];
-	let body = !full ? { id, ver: v.VER ?? '', beta } : { id, ver: v.VER ?? '', code: v.CODE ?? '', ...p, fails: map(type(fails) == 'array' ? fails : [], (x) => (x.v ? { f: x.f, why: x.why, v: x.v, h: +x.h || 0 } : { f: x.f, why: x.why })), beta };
+	let body = !full ? { id, ver: v.VER ?? '', beta } : { id, ver: v.VER ?? '', code: v.CODE ?? '', ...p, env: envinfo(), perf: perf(), fails: map(type(fails) == 'array' ? fails : [], (x) => (x.v ? { f: x.f, why: x.why, v: x.v, h: +x.h || 0 } : { f: x.f, why: x.why })), beta };
 	if (beta) body.app = beta_app();
 	let tmp = '/tmp/cmcp_compat_body.json';
 	writefile(tmp, sprintf('%J', body));
@@ -142,7 +171,7 @@ function send() {
 	let r = null; try { r = json(out); } catch (e) {}
 	if (type(r) != 'object' || !r.ok) return { error: '没报上去', out: substr(out ?? '', 0, 200) };
 	// 报上去了：开不了的功能清掉（官网那边记着），留着回复给面板看（尝鲜挑中没有、哪些问题修好了）
-	if (full) L.writej(FAIL, []);
+	if (full) { L.writej(FAIL, []); writefile(PERF_AT, '' + time()); } // 快慢只报上次以后的
 	if (body.app) { delete body.app.rkey; delete body.app.lk; } // 留给面板看的那份不存钥匙和关联码
 	r.at = L.now(); r.sent = body;
 	L.writej(RES, r);

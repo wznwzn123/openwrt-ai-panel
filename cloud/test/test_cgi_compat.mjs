@@ -61,7 +61,7 @@ const id = fs.readFileSync(A + '/compat_id', 'utf8').trim();
 ok('用路由器自己生成的随机编号（16 位）', /^[a-z2-9]{16}$/.test(id));
 const rec = await H().ctx.storage.get('cp:' + id);
 const body = JSON.parse(JSON.stringify(r.sent));
-ok('报上去的只有版本、型号、平台、系统、内核、内存闪存大小和功能（不带钥匙、网址、账号）', rec && !('token' in body) && !JSON.stringify(body).includes('q'.repeat(30)) && Object.keys(body).every((k) => ['id', 'ver', 'code', 'model', 'plat', 'sys', 'kernel', 'mem', 'flash', 'caps', 'fails', 'beta'].includes(k)), Object.keys(body).join(','));
+ok('报上去的只有版本、型号、平台、系统、内核、内存闪存大小、功能、运行环境和快慢（不带钥匙、网址、账号）', rec && !('token' in body) && !JSON.stringify(body).includes('q'.repeat(30)) && Object.keys(body).every((k) => ['id', 'ver', 'code', 'model', 'plat', 'sys', 'kernel', 'env', 'perf', 'mem', 'flash', 'caps', 'fails', 'beta'].includes(k)), Object.keys(body).join(','));
 ok('官网不记 IP', !JSON.stringify(rec).includes('127.0.0.1') && !JSON.stringify(rec).includes('::1'));
 // ---- 开不了的功能 ----
 await cp(A, 'fail', 'update', '没有验签工具（usign / openssl），闪存剩 37 MB');
@@ -288,6 +288,36 @@ ok('乱填的：太长的截断，功能名不认识的算「其他」，一次�
 	ok('#112 官网公开兼容性表不显示程序出错', !JSON.stringify(t2).includes('oc_file_sum') && !JSON.stringify(t2).includes('程序出错'));
 	ok('#112 标修好跟别的一样能标', (await api('/api/admin/compat/fix', { key: g.key, ver: '6.0.2 V5' }, ADM)).ok);
 	await api('/api/admin/compat/fix', { key: g.key, ver: null }, ADM);
+}
+// ---- #107 运行环境、#108 接口快慢（用户 11/30「都要」）----
+{
+	const B = mkRouter(), RT = B + '/root', RUN = B + '/run', REQ = B + '/req.log';
+	fs.mkdirSync(RT + '/usr/lib', { recursive: true }); fs.mkdirSync(RUN);
+	for (const n of ['libucode.so.20230711', 'libucode.so.20240627', 'libucode.so']) fs.writeFileSync(RT + '/usr/lib/' + n, '');
+	fs.writeFileSync(RUN + '/cmcp_mcp.abc123.ucb', '');
+	const now = Math.floor(Date.now() / 1000);
+	fs.writeFileSync(REQ, [`${now - 50} panel/whoami 120 ok`, `${now - 40} panel/whoami 80 ok`, `${now - 30} panel/devices 900 ok`, `${now - 20} panel/split_get 2400 ok`, `${now - 10} panel/overview 50 ok`, `${now - 5} panel/devices 300 ERR`].join('\n') + '\n');
+	cpEnv = { CMCP_COMPAT_ROOT: RT, CMCP_COMPAT_RUN: RUN, CMCP_COMPAT_REQ: REQ, CMCP_COMPAT_UCV: 'ucode - 2026.01.16~a1b2c3-r1' };
+	let r = await cp(B, 'send', 'now');
+	const e = r.sent && r.sent.env, pf = r.sent && r.sent.perf;
+	ok('#107 报 ucode 版本、libucode 编号（最新的那个）、预编译开着', e && e.ucv === '2026.01.16~a1b2c3-r1' && e.lib === '20240627' && e.pc === 'on', JSON.stringify(e));
+	ok('#107 缺的命令只报名字（测试机上没有的那几个）', e && Array.isArray(e.miss) && e.miss.every((x) => /^[a-z0-9-]+$/.test(x)), JSON.stringify(e && e.miss));
+	ok('#108 只算打开面板、设备页、分流页，出错的不算：次数、平均、最慢', pf && pf.whoami.n === 2 && pf.whoami.avg === 100 && pf.whoami.max === 120 && pf.devices.n === 1 && pf.devices.avg === 900 && pf.split.max === 2400 && !pf.overview, JSON.stringify(pf));
+	r = await cp(B, 'send', 'now');
+	ok('#108 报完以后只算新的（上次报过的不再报）', r.sent && Object.keys(r.sent.perf || {}).length === 0, JSON.stringify(r.sent && r.sent.perf));
+	fs.writeFileSync(B + '/pc_off', '');
+	r = await cp(B, 'send', 'now');
+	ok('#107 关了预编译报 off', r.sent && r.sent.env.pc === 'off');
+	cpEnv = {};
+	const id = fs.readFileSync(B + '/compat_id', 'utf8').trim(), rec = await H().ctx.storage.get('cp:' + id);
+	ok('#107 #108 官网存下运行环境，快慢没新的时留着上次的', rec.env && rec.env.lib === '20240627' && rec.perf && rec.perf.split.avg === 2400, JSON.stringify([rec.env, rec.perf]));
+	const ad = await api('/api/admin/compat', null, ADM);
+	ok('#107 后台按取值分组：libucode、预编译、ucode 版本', ad.env && ad.env.lib.some((x) => x.v === '20240627') && ad.env.pc.some((x) => x.v === 'off') && ad.env.ucv.some((x) => x.v === '2026.01.16~a1b2c3-r1'), JSON.stringify(ad.env).slice(0, 300));
+	ok('#108 后台按型号看快慢（测试里别的路由器读的是测试机自己的请求记录，型号都是「没认出型号」：看最慢的那个）', ad.perf && ad.perf.split && ad.perf.split.some((x) => x.max === 2400 && x.routers >= 1 && x.avg > 0), JSON.stringify(ad.perf));
+	// 乱报的：认不出来的丢掉
+	await api('/api/compat', { id: 'dbcdefghijkmnpqr', ver: '6.0.2', env: { ucv: 'x; rm -rf /', lib: '123', pc: 'maybe', miss: ['ok-cmd', '../x', 'a'.repeat(30)] }, perf: { whoami: { n: 1, avg: 50, max: 10 }, evil: { n: 1, avg: 1, max: 1 }, devices: { n: 2, avg: 30, max: 40 } } });
+	const bad = await H().ctx.storage.get('cp:dbcdefghijkmnpqr');
+	ok('#107 #108 乱报的：认不出来的丢掉（版本号、编号、开关、命令名、不认识的请求、最慢比平均还小的）', bad.env.ucv === '' && bad.env.lib === '' && bad.env.pc === '' && JSON.stringify(bad.env.miss) === '["ok-cmd"]' && JSON.stringify(Object.keys(bad.perf)) === '["devices"]', JSON.stringify([bad.env, bad.perf]));
 }
 // ---- #111 修好了又报（用户 11/29 定：路由器记下出问题时的版本和补丁号）----
 {
