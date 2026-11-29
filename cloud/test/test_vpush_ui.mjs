@@ -28,8 +28,8 @@ const server = http.createServer(async (req, res) => {
 	const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
 	res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer()));
 });
-await new Promise((z) => server.listen(8131, z));
-const B = 'http://localhost:8131';
+await new Promise((z) => server.listen(8232, z));
+const B = 'http://localhost:8232';
 const ADM = { authorization: 'Bearer admin-key-1234567890' };
 const api = async (path, body, hdr = {}) => (await realFetch(B + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined })).json();
 const H = env.H.get('hub'), S = H.ctx.storage;

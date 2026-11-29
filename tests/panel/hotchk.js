@@ -50,7 +50,7 @@ const geo = (page) => page.evaluate(() => {
 	return { h: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right, Wd, H, sw: document.documentElement.scrollWidth, btnIn: btns.length === 2 && btns.every((b) => b.bottom <= r.bottom + 0.5 && b.right <= r.right + 0.5), rowsOk: rows.every((x) => !x.over && !x.out) };
 });
 (async () => {
-	await new Promise((r) => server.listen(8177, r));
+	await new Promise((r) => server.listen(8233, r));
 	const browser = await chromium.launch();
 	for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `［${w}${dark ? ' 深色' : ''}］`;
@@ -59,7 +59,7 @@ const geo = (page) => page.evaluate(() => {
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		// 只装了 OpenClash：Nikki 的页面这台用不了，不问
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: 'openclash', list: [{ id: 'openclash', name: 'OpenClash', kind: 'clash', enabled: true, running: true }] })); if (matchMedia('(prefers-color-scheme: dark)').matches) localStorage.setItem('rp_dark', '1'); });
-		await page.goto('http://localhost:8177/panel/'); await W(4500);
+		await page.goto('http://localhost:8233/panel/'); await W(4500);
 		ok('刚装好（不到 2 天）、还没去过要点那一页：打开面板不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0 && S.calls.some((c) => c.m === 'hot_checks'));
 		// 去实时监控，再离开：弹
 		await nav(page, 'mon'); await W(900);
@@ -99,7 +99,7 @@ const geo = (page) => page.evaluate(() => {
 			const c2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 			const p2 = await c2.newPage(); p2.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 			await p2.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); });
-			await p2.goto('http://localhost:8177/panel/'); await W(5000);
+			await p2.goto('http://localhost:8233/panel/'); await W(5000);
 			ok('装好 2 天了一直没去过要点那一页：打开面板时弹' + T, (await p2.locator('.modal[data-hc]').count()) === 1);
 			await p2.click('.modal[data-hc] [data-later]'); await W(800);
 			ok('「以后再说」：告诉路由器，卡片关掉' + T, S.calls.some((c) => c.m === 'hot_check_answer' && c.p.later === true) && (await p2.locator('.modal[data-hc]').count()) === 0);
@@ -123,7 +123,7 @@ const geo = (page) => page.evaluate(() => {
 			const c3 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 			const p3 = await c3.newPage(); p3.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 			await p3.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_hcv', '6.0.2-5'); });
-			await p3.goto('http://localhost:8177/panel/'); await W(4500);
+			await p3.goto('http://localhost:8233/panel/'); await W(4500);
 			await nav(p3, 'mon'); await W(400); await nav(p3, 'home'); await W(1300);
 			ok('不是尝鲜通过的：不弹' + T, (await p3.locator('.modal[data-hc]').count()) === 0);
 			await nav(p3, 'more'); await W(1200);

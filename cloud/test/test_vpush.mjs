@@ -42,8 +42,8 @@ const server = http.createServer(async (req, res) => {
 	const r = await mod.default.fetch(new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(ch) }), env);
 	const h = {}; r.headers.forEach((v, k) => { h[k] = v; }); res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer()));
 });
-await new Promise((z) => server.listen(8147, z));
-const HUB = 'http://localhost:8147';
+await new Promise((z) => server.listen(8231, z));
+const HUB = 'http://localhost:8231';
 const api = async (p, body, hdr = {}) => { const r = await realFetch(HUB + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined }); return r.json(); };
 const ADM = { authorization: 'Bearer admin-key-1234567890' };
 const SUB = 'vpab2345', RK = 'k'.repeat(32);

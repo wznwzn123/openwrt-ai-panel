@@ -40,10 +40,10 @@ const open = async (browser, w, h, dark, url, init) => {
 	const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
 	const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误［' + w + '］：' + e.message));
 	await page.addInitScript((init) => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); if (matchMedia('(prefers-color-scheme: dark)').matches) localStorage.setItem('rp_dark', '1'); if (init) eval(init); }, init || '');
-	await page.goto('http://localhost:8179/panel/' + (url || '')); return { ctx, page };
+	await page.goto('http://localhost:8234/panel/' + (url || '')); return { ctx, page };
 };
 (async () => {
-	await new Promise((r) => server.listen(8179, r));
+	await new Promise((r) => server.listen(8234, r));
 	const browser = await chromium.launch();
 	for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `［${w}${dark ? ' 深色' : ''}］`;
