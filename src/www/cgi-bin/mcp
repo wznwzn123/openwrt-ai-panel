@@ -7077,12 +7077,23 @@ const SP_APPS0 = [
 	['wechat', '微信', ['weixin.qq.com', 'wechat.com', 'qpic.cn', 'qlogo.cn']],
 	['taobao', '淘宝 / 支付宝', ['taobao.com', 'tmall.com', 'alicdn.com', 'alipay.com', 'alipayobjects.com']]];
 // 远程数据（热补丁带来的 /etc/claude-mcp/remote.json 里的 split_apps）有就用它：网址变了、加新软件不用发版本。格式不对就用上面写死的
+// 路由器的正则（musl）碰到 {1,80} 这种次数限制特别慢：一次 8 毫秒，改成 + 再看长度只要 0.15 毫秒（用户 11/29 报分流加载慢，在用户路由器上量的）。
+// 这个文件里循环里用的正则一律不写 {m,n}，用下面这几个
+const sp_w = (s, rx, n) => length(s) && length(s) <= n && !!match(s, rx);
+// 网址：每一段 1–63 个字母数字和横线（不以横线开头结尾），至少两段，总长不超过 253；tld：最后一段要字母开头、至少 2 个字
+function sp_host_ok(d, tld) {
+	if (type(d) != 'string' || !length(d) || length(d) > 253) return false;
+	let ps = split(d, '.');
+	if (length(ps) < 2) return false;
+	for (let x in ps) if (!sp_w(x, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, 63)) return false;
+	return !tld || (length(ps[length(ps) - 1]) >= 2 && !!match(ps[length(ps) - 1], /^[a-z]/));
+}
 function sp_apps0() {
 	let r = cmcp_readj(ETC + '/remote.json', null)?.split_apps, out = [];
 	if (type(r) != 'array') return SP_APPS0;
 	for (let a in r) {
-		if (type(a) != 'array' || !match('' + a[0], /^[a-z0-9_-]{1,30}$/) || !length('' + a[1]) || type(a[2]) != 'array') return SP_APPS0;
-		for (let d in a[2]) if (!match('' + d, /^[a-z0-9.-]{1,80}$/)) return SP_APPS0;
+		if (type(a) != 'array' || !sp_w('' + a[0], /^[a-z0-9_-]+$/, 30) || !length('' + a[1]) || type(a[2]) != 'array') return SP_APPS0;
+		for (let d in a[2]) if (!sp_w('' + d, /^[a-z0-9.-]+$/, 80)) return SP_APPS0;
 		push(out, [a[0], substr('' + a[1], 0, 40), a[2]]);
 	}
 	return length(out) ? out : SP_APPS0;
@@ -7099,15 +7110,14 @@ function sp_apps(o) {
    面板一打开分流就来要，没有或者超过一天就当场下载；7 天没人用看门狗删掉；
    只下载、不上传任何东西（访问记录不出路由器）。识别软件对照、软件页搜索都用它。下载不下来 10 分钟后再试。测试用 CMCP_SP_TBL（文件）、CMCP_SP_HUB（官网地址） */
 const SP_TBL = getenv('CMCP_SP_TBL') || '/tmp/cmcp_apps.json';
-const SP_DOM = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 function sp_tbl_clean(j) {
-	if (type(j) != 'object' || type(j.apps) != 'array' || !match('' + (j.v ?? ''), /^[a-f0-9]{6,40}$/)) return null;
+	if (type(j) != 'object' || type(j.apps) != 'array' || !sp_w('' + (j.v ?? ''), /^[a-f0-9]+$/, 40) || length('' + j.v) < 6) return null;
 	let cats = {}, apps = [];
-	for (let k in (type(j.cats) == 'object' ? j.cats : {})) if (match(k, /^[a-z]{1,10}$/)) cats[k] = substr('' + j.cats[k], 0, 12);
+	for (let k in (type(j.cats) == 'object' ? j.cats : {})) if (sp_w(k, /^[a-z]+$/, 10)) cats[k] = substr('' + j.cats[k], 0, 12);
 	for (let a in j.apps) {
 		if (length(apps) >= 1500) break;
-		if (type(a) != 'array' || !match('' + a[0], /^[a-z0-9_]{1,30}$/) || type(a[1]) != 'string' || !length(a[1]) || type(a[5]) != 'array' || !cats[a[3]]) continue;
-		let ds = filter(slice(a[5], 0, 800), (d) => type(d) == 'string' && length(d) <= 253 && match(d, SP_DOM));
+		if (type(a) != 'array' || !sp_w('' + a[0], /^[a-z0-9_]+$/, 30) || type(a[1]) != 'string' || !length(a[1]) || type(a[5]) != 'array' || !cats[a[3]]) continue;
+		let ds = filter(slice(a[5], 0, 800), (d) => sp_host_ok(d));
 		if (length(ds)) push(apps, [a[0], substr(a[1], 0, 40), substr('' + (a[2] ?? ''), 0, 80), a[3], substr('' + (a[4] ?? ''), 0, 120), ds]);
 	}
 	return length(apps) ? { v: j.v, cats, apps } : null;
@@ -7314,7 +7324,7 @@ function sp_names() {
 function sp_dom(d) {
 	d = lc(trim('' + (d ?? '')));
 	d = replace(d, /^[a-z]+:\/\//, ''); d = replace(d, /[\/?#:].*$/, ''); d = replace(d, /^(\*\.|\.)+/, ''); d = replace(d, /^www\./, '');
-	return length(d) <= 253 && match(d, /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/) ? d : null;
+	return sp_host_ok(d, true) ? d : null;
 }
 // 插件没在跑时：从配置文件里读策略组的名字（订阅更新后起不来，就靠这个发现组没了）
 function sp_cfg_groups(kind) {
@@ -7458,7 +7468,7 @@ function sp_oc_order_bad() {
 function sp_oc_strip(s) {
 	let skip = 0;
 	return join('\n', filter(split(s, '\n'), (l) => {
-		if (skip > 0) { if (match(l, /^[ \t]{4,}(type|behavior|path):/)) { skip--; return false; } skip = 0; }
+		if (skip > 0) { if (match(l, /^[ \t][ \t][ \t][ \t][ \t]*(type|behavior|path):/)) { skip--; return false; } skip = 0; }
 		if (index(l, SP_MARK) >= 0) { skip = match(l, /^[ \t]+cmcp_sp_/) ? 3 : 0; return false; }
 		return true;
 	}));
@@ -7518,7 +7528,7 @@ const SP_CUSTOM2 = getenv('CMCP_SP_CUSTOM2') || '/etc/openclash/custom/openclash
 function sp_own_parse(l) {
 	let m = match(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
 	if (!m) return null;
-	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]{1,30})\]/);
+	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]+)\]/); if (tag && length(tag[1]) > 30) tag = null;
 	return { ty: m[1], v: trim(m[2]), t: trim(m[3]), tag: tag ? trim(tag[1]) : '' };
 }
 function sp_own(kind) {
@@ -7947,7 +7957,7 @@ P.split_set = function(a) {
 	if (a?.geo && x?.id == 'CN' && t && t != 'DIRECT' && sp_byp(kind).on) die('开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 ' + nm + ' 里关掉它');
 	if (a?.fam) {
 		let uid = '' + (a.fam.uid ?? '');
-		if (!match(uid, /^[A-Za-z0-9_-]{1,64}$/)) die('选一个家人');
+		if (!sp_w(uid, /^[A-Za-z0-9_-]+$/, 64)) die('选一个家人');
 		if (a.fam.on) o.fam[uid] = 'DIRECT'; else delete o.fam[uid];
 		cmcp_writej(SP_F, o);
 		let r = sp_apply(o, kind), g = P.split_get();
@@ -8401,7 +8411,7 @@ function sp_purge(purge) {
 // 远程开关（remote.json 的 off：页面名列表）：出了问题的功能先关掉，等热补丁修好再开。大家都能读（view 组）
 P.remote_flags = function() {
 	let off = cmcp_readj(ETC + '/remote.json', null)?.off;
-	return { off: type(off) == 'array' ? filter(map(slice(off, 0, 50), (x) => '' + x), (x) => match(x, /^[a-z0-9_]{1,20}$/)) : [] };
+	return { off: type(off) == 'array' ? filter(map(slice(off, 0, 50), (x) => '' + x), (x) => sp_w(x, /^[a-z0-9_]+$/, 20)) : [] };
 };
 /* ---------------- 订阅更新：除 OpenClash 外的代理插件（用户 11/26：所有的都要适配） ----------------
  * Nikki（config subscription）、PassWall / PassWall 2（subscribe_list）、SSR Plus+（server_subscribe_item，老版本 server_subscribe.subscribe_url）、

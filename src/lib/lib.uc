@@ -214,8 +214,7 @@ const NREG = [['HK', /🇭🇰|香港|港|\bHK\b|HKG|Hong ?Kong/i], ['TW', /🇹
 	['RU', /🇷🇺|俄罗斯|俄羅斯|莫斯科|\bRU\b|Russia/i], ['IN', /🇮🇳|印度|孟买|\bIN\b|India/i], ['TR', /🇹🇷|土耳其|\bTR\b|Turkey|Türkiye/i],
 	['MY', /🇲🇾|马来西亚|馬來西亞|吉隆坡|\bMY\b|Malaysia/i], ['TH', /🇹🇭|泰国|泰國|曼谷|\bTH\b|Thailand/i], ['VN', /🇻🇳|越南|\bVN\b|Vietnam/i],
 	['PH', /🇵🇭|菲律宾|\bPH\b|Philippines/i], ['AE', /🇦🇪|迪拜|阿联酋|\bAE\b|Dubai/i], ['AR', /🇦🇷|阿根廷|\bAR\b|Argentina/i], ['BR', /🇧🇷|巴西|\bBR\b|Brazil/i]];
-function node_meta(n) {
-	n = '' + (n ?? '');
+function node_meta0(n) {
 	let reg = '?';
 	// 订阅里的说明节点（剩余流量、到期时间、官网）不是真的节点，认不出地区（11/28 机场命名测试：「剩余流量：120.5 GB」被认成英国）
 	if (match(n, /剩余流量|剩余：|套餐到期|到期时间|过期时间|下次重置|距离下次|官网|Traffic|Expire/i)) return { reg, kind: 'std', mult: 1, info: true };
@@ -230,6 +229,16 @@ function node_meta(n) {
 	if (!v) { m = match(n, /(^|[^A-Za-z0-9])(x|X|×)[ ]?([0-9]+(\.[0-9]+)?)([^0-9.]|$)/); v = m ? +m[3] : 0; }
 	let mult = v > 0 && v < 100 ? v : 1;
 	return { reg, kind, mult };
+}
+// 同一个程序里同一个名字只算一次（一次 2 毫秒左右，分流的「挂了换哪个」预告要对每个节点算好几遍；用户 11/29 报分流加载慢）。最多记 3000 个
+let NM_C = {}, NM_N = 0;
+function node_meta(n) {
+	n = '' + (n ?? '');
+	let hit = NM_C[n];
+	if (hit) return hit;
+	if (NM_N >= 3000) { NM_C = {}; NM_N = 0; }
+	NM_N++;
+	return (NM_C[n] = node_meta0(n));
 }
 const NKIND = { line: '专线', relay: '中转', home: '家宽', std: '普通' };
 // 挑节点：同地区同类型同倍率 → 同地区同类型 → 同地区 → 其他地区；每一层里挑延迟最低的。cands: [{ n, d }]（d > 0 才算通）
