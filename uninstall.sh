@@ -1,5 +1,5 @@
 #!/bin/sh
-# 卸载 openwrt-claude-panel：停止服务、删除程序和定时任务。
+# 卸载 OpenWrt AI Panel（路由器面板）：停止服务、删除程序和定时任务。
 #   sh uninstall.sh          保留 /etc/claude-mcp（密钥、断线记录、流量统计），以后重装还能接着用
 #   sh uninstall.sh --purge  连 /etc/claude-mcp 一起删掉
 [ "$(id -u)" = 0 ] || { echo "请用 root 运行"; exit 1; }
