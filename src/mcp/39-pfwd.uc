@@ -22,7 +22,7 @@ function pf_reserved() {
 	return r;
 }
 function pf_range(s) {
-	let m = match(trim('' + (s ?? '')), /^([0-9]{1,5})(-([0-9]{1,5}))?$/);
+	let m = re_all(trim('' + (s ?? '')), /^([0-9]{1,5})(-([0-9]{1,5}))?$/);
 	if (!m) return null;
 	let a = +m[1], b = m[3] ? +m[3] : a;
 	return a >= 1 && b <= 65535 && a <= b ? [a, b] : null;

@@ -20,7 +20,7 @@ P.widget_new = function(a) {
 };
 // 小组件来取数据（只在 /widget 地址上能调）
 P.widget = function(a) {
-	let m = match('' + (a?.k ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), d = m ? wd_read()[m[1]] : null;
+	let m = re_all('' + (a?.k ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), d = m ? wd_read()[m[1]] : null;
 	if (!d || d.s != m[2]) die('小组件失效了：在 App 里重新添加');
 	// 隔 1 秒采两次，算现在的网速（小组件很久才来一次，不能用上一次的采样）
 	let l = P.live();
@@ -39,7 +39,7 @@ P.device_list = function(a) {
 };
 P.device_remove = function(a) {
 	let id = '' + (a?.id ?? '');
-	if (match(id, /^w:[a-z0-9]{8}$/)) {
+	if (re_all(id, /^w:[a-z0-9]{8}$/)) {
 		need_sudo(a);
 		let d = wd_read(), k = substr(id, 2);
 		if (!d[k] || (ROLE == 'sub' && d[k].uid != DEV?.uid)) die('没有这个小组件');

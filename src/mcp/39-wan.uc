@@ -29,7 +29,7 @@ function wan_status(n) {
 function v4mask(pl) { let n = pow2(32) - pow2(32 - pl), o = []; for (let i = 3; i >= 0; i--) { let d = pow2(i * 8); push(o, '' + ((n - n % d) / d) % 256); } return join('.', o); }
 function wan_static(s) {
 	let ips = as_list(s.ipaddr), ip = null, pl = null;
-	if (length(ips)) { let m = match(ips[0], /^([0-9.]+)(\/([0-9]+))?$/); if (m) { ip = m[1]; pl = m[3] ? +m[3] : null; } }
+	if (length(ips)) { let m = re_all(ips[0], /^([0-9.]+)(\/([0-9]+))?$/); if (m) { ip = m[1]; pl = m[3] ? +m[3] : null; } }
 	if (pl == null && length(s.netmask ?? '')) pl = mask_len(s.netmask);
 	return { ip, mask: ip ? v4mask(pl ?? 24) : null, gw: s.gateway ?? null };
 }
@@ -48,7 +48,7 @@ P.wan_get = function() {
 	};
 };
 function wan_ip_check(ip, what) {
-	if (v4int(ip) == null || !match(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不对，比如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
+	if (v4int(ip) == null || !re_all(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不对，比如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
 }
 function wan_txt(v, what, max) {
 	v = '' + (v ?? '');
@@ -102,7 +102,7 @@ P.wan_set = function(a) {
 		d = trim('' + (d ?? ''));
 		if (!length(d)) continue;
 		if (v4int(d) != null) wan_ip_check(d, 'DNS');
-		else if (!match(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不对：' + d + '，比如 223.5.5.5');
+		else if (!re_all(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不对：' + d + '，比如 223.5.5.5');
 		if (index(dns, d) < 0) push(dns, d);
 	}
 	if (length(dns) > 3) die('DNS 最多填 3 个');

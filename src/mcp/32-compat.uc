@@ -51,7 +51,7 @@ const UPD_CHECK0 = P.update_check;
 P.update_check = function(a) {
 	let r = UPD_CHECK0(a), b = compat_res().beta ?? null;
 	if (!stat(CP_BW)) b = null; // 退出了尝鲜
-	if (b?.ok && match('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/) && ver_newer(b.ver, r.cur ?? '0') && ver_newer(b.ver, r.latest ?? '0')) r.beta = { ver: b.ver, tag: b.tag };
+	if (b?.ok && re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/) && ver_newer(b.ver, r.cur ?? '0') && ver_newer(b.ver, r.latest ?? '0')) r.beta = { ver: b.ver, tag: b.tag };
 	if (length(r.cur ?? '') && ver_newer(r.cur, r.latest ?? '0')) r.ahead = true; // 现在用的比正式版新（尝鲜版）
 	r.auto = !stat(AU_OFF); // 6.0 第 86 项：必须更新夜里自动装（默认开）
 	r.seen = '' + (nt_seen().upd ?? ''); // 6.0 第 85 项：哪个新版本已经弹过（记在路由器上，换手机也不再弹）
@@ -71,7 +71,7 @@ P.update_start = function(a) {
 	let arg = 'stable';
 	if (a.channel == 'beta') {
 		let b = stat(CP_BW) ? compat_res().beta ?? null : null;
-		if (!b?.ok || !match('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');
+		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');
 		arg = 'beta ' + b.tag;
 	}
 	if (!stat('/usr/sbin/cmcp-update')) die('没能开始更新：路由器上没有 cmcp-update');

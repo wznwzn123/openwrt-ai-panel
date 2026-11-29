@@ -35,19 +35,19 @@ function ro_segment(seg) {
 	switch (c) {
 	case 'sort': return !has(/^-o|^--output/);
 	case 'uniq': return length(pos) <= 1;
-	case 'date': return !length(filter(a, (x) => !match(x, /^(\+.*|-u|-R|-I.*|--utc|--rfc.*|--iso.*)$/)));
+	case 'date': return !length(filter(a, (x) => !re_all(x, /^(\+.*|-u|-R|-I.*|--utc|--rfc.*|--iso.*)$/)));
 	case 'hostname': return !length(pos) && !has(/^-F|^--file/);
 	case 'dmesg': return !has(/^-[a-zA-Z]*[cCnD]|^--clear|^--console/);
 	case 'top': return has(/^-b/);
 	case 'mount': return !length(a);
-	case 'ip': return !has(/^-ba|^-b$|^-force/) && !length(filter(pos, (x) => match(x, /^(add|del|delete|set|flush|change|replace|append|prepend|save|restore|exec|up|down|attach|detach|monitor)$/)));
+	case 'ip': return !has(/^-ba|^-b$|^-force/) && !length(filter(pos, (x) => re_all(x, /^(add|del|delete|set|flush|change|replace|append|prepend|save|restore|exec|up|down|attach|detach|monitor)$/)));
 	case 'iptables': case 'ip6tables':
 		return has(/^(-L|-S|--list|-nL|-nvL|-vnL|-vL|-xnvL|-nvxL|--list-rules)/) && !has(/^(-[ADIFXNPRZE]|--(append|delete|insert|flush|delete-chain|new-chain|policy|replace|zero|rename-chain))/);
 	case 'nft': return length(pos) > 0 && pos[0] == 'list' && !has(/^(-f|--file|-i|--interactive)/);
 	case 'uci': return length(pos) > 0 && index(['show', 'get', 'export', 'changes'], pos[0]) >= 0 && !has(/^-f/);
 	case 'opkg': return length(pos) > 0 && index(['list', 'list-installed', 'list-upgradable', 'info', 'status', 'find', 'files', 'whatdepends', 'print-architecture'], pos[0]) >= 0;
 	case 'apk': return length(pos) > 0 && index(['info', 'list', 'search', 'version', 'policy'], pos[0]) >= 0;
-	case 'ubus': return length(pos) > 0 && (pos[0] == 'list' || (pos[0] == 'call' && length(pos) >= 3 && match(pos[2], /^(status|info|board|dump)$/)));
+	case 'ubus': return length(pos) > 0 && (pos[0] == 'list' || (pos[0] == 'call' && length(pos) >= 3 && re_all(pos[2], /^(status|info|board|dump)$/)));
 	case 'wifi': return length(pos) == 1 && pos[0] == 'status';
 	}
 	return true;

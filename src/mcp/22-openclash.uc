@@ -259,7 +259,7 @@ P.myip = function() {
 	let out = { domestic: null, overseas: [], v6: null };
 	let t = rd('ipip'), m = match(t, /([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/), gp = index(t, '来自于');
 	if (m) out.domestic = { src: 'IPIP.net', ip: m[1], geo: gp >= 0 ? trim(replace(substr(t, gp + length('来自于')), /^(：|:)/, '')) : '' };
-	else if (match(rd('cn3322'), /^[0-9.]+$/)) out.domestic = { src: '3322.net', ip: rd('cn3322'), geo: '' };
+	else if (re_all(rd('cn3322'), /^[0-9.]+$/)) out.domestic = { src: '3322.net', ip: rd('cn3322'), geo: '' };
 	try { let j = json(rd('ipsb')); if (j?.ip) push(out.overseas, { src: 'IP.SB', ip: j.ip, geo: join(' ', filter([j.country, j.region != j.country ? j.region : null, j.city, j.organization ?? j.isp], (x) => x)) }); } catch (e) {}
 	try { let j = json(rd('ipinfo')); if (j?.ip) push(out.overseas, { src: 'IPinfo', ip: j.ip, geo: join(' ', filter([j.country, j.region, j.city, j.org], (x) => x)) }); } catch (e) {}
 	try {
@@ -270,7 +270,7 @@ P.myip = function() {
 		}
 	} catch (e) {}
 	let v6 = rd('v6');
-	if (match(v6, /^[0-9a-fA-F:]+$/) && index(v6, ':') >= 0) out.v6 = v6;
+	if (re_all(v6, /^[0-9a-fA-F:]+$/) && index(v6, ':') >= 0) out.v6 = v6;
 	let cf = rd('cf'), ci = match(cf, /ip=([^\n]+)/), cl = match(cf, /loc=([^\n]+)/), cc = match(cf, /colo=([^\n]+)/);
 	if (ci) push(out.overseas, { src: 'Cloudflare', ip: ci[1], geo: (cl ? cl[1] : '') + (cc ? ' · 机房 ' + cc[1] : '') });
 	sh('rm -rf ' + d);
@@ -286,7 +286,7 @@ P.site_check = function(a) {
 	];
 	let d = '/tmp/cmcp_site', cmd = ['rm -rf ' + d, 'mkdir -p ' + d], i = 0;
 	for (let s in sites) {
-		if (!match(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
+		if (!re_all(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
 		push(cmd, sprintf("curl -sk -o /dev/null -m 8 -A 'Mozilla/5.0' -w '%%{http_code} %%{time_connect} %%{time_starttransfer}' %s > %s/%d 2>/dev/null &", shq(s.url), d, i++));
 	}
 	sh(join('\n', cmd) + '\nwait');

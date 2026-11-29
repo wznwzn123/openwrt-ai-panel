@@ -27,7 +27,7 @@ function nk_uci(cmds) {
 function nk_secs(typ) { return filter(uci_load('nikki') ?? [], (s) => s['.type'] == typ); }
 function nk_sec(name) { for (let s in (uci_load('nikki') ?? [])) if (s['.name'] == name) return s; return null; }
 function nk_prof() {
-	let p = uci_get('nikki.config.profile') ?? '', m = match(p, /^(subscription|file):(.+)$/);
+	let p = uci_get('nikki.config.profile') ?? '', m = re_all(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
 function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
@@ -67,7 +67,7 @@ P.nk_sub_save = function(a) {
 	if (!length(name) || length(name) > 40 || match(name, /[\r\n]/)) die('名字要 1 到 40 个字');
 	if (id && (nk_sec(id)?.['.type'] != 'subscription')) die('没有这个订阅');
 	if (!id && !length(url)) die('要填订阅地址');
-	if (length(url) && (!match(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址要以 http:// 或 https:// 开头');
+	if (length(url) && (!re_all(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址要以 http:// 或 https:// 开头');
 	if (length(ua) > 60 || match(ua, /[\r\n]/)) die('User-Agent 太长');
 	let cmds = [];
 	if (!id) {
@@ -235,8 +235,8 @@ function nk_nft(cmd) {
 function nk_black_want() {
 	let macs = [], ips = [];
 	for (let e in bl_load()) {
-		if (e.mac && match(lc(e.mac), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { if (index(macs, lc(e.mac)) < 0) push(macs, lc(e.mac)); }
-		else if (match(e.ip ?? '', /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) && index(ips, e.ip) < 0) push(ips, e.ip);
+		if (e.mac && re_all(lc(e.mac), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { if (index(macs, lc(e.mac)) < 0) push(macs, lc(e.mac)); }
+		else if (re_all(e.ip ?? '', /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) && index(ips, e.ip) < 0) push(ips, e.ip);
 	}
 	return { macs: sort(macs), ips: sort(ips) };
 }

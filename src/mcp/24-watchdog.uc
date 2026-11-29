@@ -7,7 +7,7 @@ P.wd = function(a) {
 	let st = {};
 	for (let l in split(readfile('/tmp/cmcp_wd.state') ?? '', '\n'))
 		for (let kv in split(l, ';')) {
-			let m = match(trim(kv), /^([A-Z_]+)="?([^"]*)"?$/);
+			let m = re_all(trim(kv), /^([A-Z_]+)="?([^"]*)"?$/);
 			if (m) st[m[1]] = m[2];
 		}
 	let run = false;
@@ -82,13 +82,13 @@ function pause_out() {
 	return { devs: p, now: time() };
 }
 // 本地时间比 UTC 快多少分钟
-function tz_off() { let m = match(trim(sh('date +%z').out), /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; }
+function tz_off() { let m = re_all(trim(sh('date +%z').out), /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; }
 P.pause_list = function() { return pause_out(); };
 // 6.0 第 16 项：这台手机开通知时告诉官网「这是哪个账号的手机」，这样计划提醒只推给设计划的家长。
 // sig = sha256(路由器推送密钥 + ':push:' + 账号)：官网核对得上才记，别人冒充不了
 P.push_id = function() {
 	let uid = DEV?.uid ?? null;
-	if (!uid || !match(uid, /^[a-z2-9]{12}$/)) return { uid: null };
+	if (!uid || !re_all(uid, /^[a-z2-9]{12}$/)) return { uid: null };
 	let k = match(readfile(ETC + '/cloud.conf') ?? '', /RKEY=([A-Za-z0-9_-]+)/);
 	if (!k) return { uid: null };
 	let h = match(sh('printf %s ' + shq(k[1] + ':push:' + uid) + ' | sha256sum').out, /^([0-9a-f]{64})/);
@@ -96,7 +96,7 @@ P.push_id = function() {
 };
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
-	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('这台设备读不到 MAC 地址，没法暂停');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('这台设备读不到 MAC 地址，没法暂停');
 	// 6.0 第 45 项：有 iptables 用 iptables，只有 nftables 用 nft；两个都没有就说清楚
 	if (!stat('/usr/sbin/iptables') && !stat('/usr/sbin/nft') && !getenv('CMCP_PAUSE_NFT')) compat_die('pause', '这台路由器没有 iptables 也没有 nft，暂停上网用不了');
 	let f = '/etc/claude-mcp/pause.json', p = cmcp_readj(f, {}), e = p[mac] ?? {};
@@ -109,7 +109,7 @@ P.pause_set = function(a) {
 	if (type(a.sched) == 'array') {
 		e.sched = [];
 		for (let s in a.sched)
-			if (match(s?.from ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && match(s?.to ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && s.from != s.to)
+			if (re_all(s?.from ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && re_all(s?.to ?? '', /^([01]?\d|2[0-3]):[0-5]\d$/) && s.from != s.to)
 				push(e.sched, { from: s.from, to: s.to });
 		e.sched = slice(e.sched, 0, 6);
 	}

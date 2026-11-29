@@ -14,6 +14,8 @@
 'use strict';
 import { readfile, writefile, popen, rename, stat, glob, mkdir, unlink } from 'fs';
 
+// ucode 的正则 ^ $ 认每一行（「随便什么\n合格的」也对得上）：检查输入要整串都对上（11/29，-3）。返回跟 match() 一样
+function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s, re); return m && m[0] == s ? m : null; }
 const E = getenv('CMCP_GUARD_ETC') || '/etc/claude-mcp', T = getenv('CMCP_GUARD_TMP') || '/tmp';
 const TP = getenv('CMCP_TEST_PATH'), R = getenv('CMCP_GUARD_ROOT') || '';
 const ST = T + '/cmcp_guard.json', BAN = T + '/cmcp_ban.json';
@@ -26,7 +28,7 @@ function on(k) { return k == 'ipchange' ? !!stat(E + '/on.' + k) : !stat(E + '/o
 function notify(lvl, kind, title, body, tag) { sh(sprintf('cmcp-notify %s %s %s %s %s', shq(lvl), shq(kind), shq(title), shq(body ?? ''), shq(tag ?? kind))); }
 
 // ---------- 地址 ----------
-function v4n(ip) { let m = match(ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if (!m) return null; for (let i = 1; i <= 4; i++) if (+m[i] > 255) return null; return ((+m[1]) << 24 | (+m[2]) << 16 | (+m[3]) << 8 | +m[4]) & 0xffffffff; }
+function v4n(ip) { let m = re_all(ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if (!m) return null; for (let i = 1; i <= 4; i++) if (+m[i] > 255) return null; return ((+m[1]) << 24 | (+m[2]) << 16 | (+m[3]) << 8 | +m[4]) & 0xffffffff; }
 function in4(n, base, bits) { let b = v4n(base); let mask = bits == 0 ? 0 : (0xffffffff << (32 - bits)) & 0xffffffff; return (n & mask) == (b & mask); }
 // 不封、也不当成「外面的人」：路由器自己、局域网、私有地址、Tailscale、链路本地
 function private_ip(ip) {
@@ -35,7 +37,7 @@ function private_ip(ip) {
 	let l = lc(ip);
 	return l == '::1' || match(l, /^(fe8|fe9|fea|feb|fc|fd)/) || match(l, /^::ffff:/) != null;
 }
-function valid_ip(ip) { return v4n(ip) != null || (match(lc(ip), /^[0-9a-f:]+$/) && index(ip, ':') >= 0 && length(ip) <= 39); }
+function valid_ip(ip) { return v4n(ip) != null || (re_all(lc(ip), /^[0-9a-f:]+$/) && index(ip, ':') >= 0 && length(ip) <= 39); }
 // 推送里的公网地址只显示前半段
 function mask(ip) {
 	if (private_ip(ip)) return ip;
@@ -91,7 +93,7 @@ function bans() { let b = readj(BAN, {}); if (type(b) != 'object') b = {}; b.ips
 if (!length(ARGV)) {
 	let wf = getenv('CMCP_GUARD_WD') || '/usr/sbin/cmcp-watchdog', wi = getenv('CMCP_GUARD_WDINIT') || '/etc/init.d/cmcp-watchdog';
 	let pid = getenv('CMCP_GUARD_WDPID') || trim(sh("pgrep -f 'cmcp-watchdog run' | head -n 1"));
-	let ps = match(pid, /^[0-9]+$/) ? stat(R + '/proc/' + pid) : null, fs = stat(wf), mk = T + '/cmcp_wd_fresh';
+	let ps = re_all(pid, /^[0-9]+$/) ? stat(R + '/proc/' + pid) : null, fs = stat(wf), mk = T + '/cmcp_wd_fresh';
 	if (ps && fs && fs.mtime > ps.mtime + 5 && stat(wi) && now - (stat(mk)?.mtime ?? 0) > 600) {
 		writefile(mk, '' + now);
 		sh('nohup sh -c ' + shq('sleep 2; ' + wi + ' restart') + ' >/dev/null 2>&1 </dev/null &');
@@ -217,7 +219,7 @@ if (on('diskfull') && (now - (S.last.diskchk ?? 0) >= 600)) {
 	S.last.disk ??= {};
 	for (let l in split(sh('df -kP'), '\n')) {
 		let f = split(replace(trim(l), /\s+/g, ' '), ' ');
-		if (length(f) < 6 || !match(f[1], /^\d+$/)) continue;
+		if (length(f) < 6 || !re_all(f[1], /^\d+$/)) continue;
 		let mp = f[5], size = +f[1], free = +f[3], pct = size ? 100 - free * 100 / size : 0;
 		let full = null;
 		if (mp == '/overlay' && size > 0 && free < 2048) full = sprintf('闪存只剩 %d KB', free);

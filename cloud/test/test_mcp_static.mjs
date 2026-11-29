@@ -64,6 +64,28 @@ ok('[路由器程序] 内置函数被同名变量盖住以后，后面没再当�
 	}
 	ok('[路由器程序] 正则次数限制：不超过 255、{m,n} 不超过 15（长的用 re_n）', !big.length, big.join('；'));
 }
+// 11/29（-3）：ucode 的正则 ^ $ 认每一行，输入检查改用 re_all（整串对上）。用到的地方一定要有它（没声明的函数编译不报错、运行到才报）
+{
+	const base = fs.readFileSync(path.join(dir, '00-base.uc'), 'utf8'), lib = fs.readFileSync(path.join(dir, '../lib/lib.uc'), 'utf8');
+	const miss = [];
+	for (const n of ['re_all', 're_n', 'mac17']) if (!new RegExp('^function ' + n + '\\(', 'm').test(base)) miss.push('00-base.uc 没有 ' + n);
+	for (const n of ['re_all', 'mac17']) if (!new RegExp('^function ' + n + '\\(', 'm').test(lib) || !new RegExp('export \\{[^}]*\\b' + n + '\\b').test(lib)) miss.push('lib.uc 没有导出 ' + n);
+	for (const f of fs.readdirSync(path.join(dir, '../bin'))) {
+		const s = fs.readFileSync(path.join(dir, '../bin', f), 'utf8');
+		if (!s.startsWith('#!/usr/bin/ucode')) continue;
+		if (/(?<![\w.])re_all\(/.test(s) && !/^function re_all\(/m.test(s)) miss.push(f + ' 用了 re_all 没声明');
+		if (/\bL\.(re_all|mac17)\(/.test(s) && !/import \* as L from 'cmcp\.lib'/.test(s)) miss.push(f + ' 用了 L.re_all / L.mac17 没引入共用库');
+		if (/(?<![\w.])mac17\(/.test(s) && !/^function mac17\(/m.test(s)) miss.push(f + ' 用了 mac17 没声明');
+	}
+	// 两头锚定的检查（^…$）不能再直接用 match：ucode 默认按行，「随便什么\n合格的」也对得上
+	const raw = [];
+	for (const f of [...files.map((x) => path.join(dir, x)), path.join(dir, '../lib/lib.uc'), ...fs.readdirSync(path.join(dir, '../bin')).map((x) => path.join(dir, '../bin', x))]) {
+		const src = fs.readFileSync(f, 'utf8');
+		if (!src.startsWith('#!/usr/bin/ucode') && !f.endsWith('.uc')) continue;
+		src.split('\n').forEach((l, i) => { if (!/^\s*\/\//.test(l) && /(?<![\w.])match\((?:[^,()]|\((?:[^()]|\([^()]*\))*\))*,\s*\/\^(?:\\.|\[(?:\\.|[^\]])*\]|[^\/\\\[])*\$\/[is]*\)/.test(l)) raw.push(path.basename(f) + ':' + (i + 1)); });
+	}
+	ok('[路由器程序] 输入检查用 re_all（整串对上），re_all 都有声明', !miss.length && !raw.length, [...miss, ...raw.slice(0, 20)].join('；'));
+}
 // 11/28：拼好的路由器程序和 src/bin 下的 ucode 小工具都要能编译（一处注释把后面的 } 吃掉了，上面两项检查都没发现，接口全挂）。要 UCODE 才查
 if (process.env.UCODE) {
 	const { spawnSync } = await import('child_process');

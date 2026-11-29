@@ -13,7 +13,7 @@ function ls_dhcp() {
 }
 function ls_lease_norm(v) {
 	v = lc('' + (v ?? '12h'));
-	let m = match(v, /^([0-9]+)([smhdw]?)$/);
+	let m = re_all(v, /^([0-9]+)([smhdw]?)$/);
 	if (!m) return v;
 	let n = +m[1], u = m[2] || 's', sec = n * ({ s: 1, m: 60, h: 3600, d: 86400, w: 604800 }[u]);
 	for (let k in keys(LS_LEASE)) if ({ '1h': 3600, '12h': 43200, '1d': 86400, '7d': 604800 }[k] == sec) return k;
@@ -183,7 +183,7 @@ P.lan_host_set = function(a) {
 	} else {
 		if (op == 'edit' && !cur.edit) die('这个固定地址有面板不认识的设置，在原版后台里改');
 		let mac = op == 'edit' ? cur.mac : lc(trim('' + (a?.mac ?? '')));
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对，比如 aa:bb:cc:dd:ee:ff');
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('MAC 地址不对，比如 aa:bb:cc:dd:ee:ff');
 		let ip = trim('' + (a?.ip ?? ''));
 		wan_ip_check(ip, 'IP 地址');
 		if (!cidr_has(lan.ip, lan.pl, ip)) die('要在家里网段（' + lan.ip + '/' + lan.pl + '）里');

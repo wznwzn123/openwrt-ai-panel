@@ -16,7 +16,7 @@ P.rl_get = function() {
 // a: { mac, down, up（kbit/s，0 = 不限）, name }
 P.rl_set = function(a) {
 	let mac = lc(trim('' + (a?.mac ?? '')));
-	if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('这台设备读不到 MAC 地址，没法限速');
+	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('这台设备读不到 MAC 地址，没法限速');
 	own_check(mac);
 	let n = (v, what) => {
 		v = +(v ?? 0);

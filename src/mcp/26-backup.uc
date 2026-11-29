@@ -49,7 +49,7 @@ P.daily = function(a) {
 function hub_conf(quiet) {
 	let c = {};
 	for (let f in [ETC + '/hub.conf', ETC + '/cloud.conf'])
-		for (let l in split(readfile(f) ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+		for (let l in split(readfile(f) ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.HUB || !c.SUB || !c.RKEY) { if (quiet) return null; die('这台路由器没有用托管服务'); }
 	return c;
 }
@@ -59,7 +59,7 @@ function hub_call(path, extra, tmo) {
 	for (let k in extra ?? {}) b[k] = extra[k];
 	// 内容先写进临时文件再发（带截图时很大，放在命令行里会超长）
 	let tf = trim(sh('mktemp /tmp/cmcp_hub.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 20, tf, shq(c.HUB + path), tf));
 	let o = null;
@@ -94,7 +94,7 @@ P.svc_renew = function(a) {
 P.hub_accounts = function() { return hub_call('/api/dev/accounts').list ?? []; };
 P.hub_unbind = function(a) {
 	let uid = '' + (a.uid ?? '');
-	if (!match(uid, /^[a-z2-9]{12}$/)) die('账号编号不对');
+	if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号编号不对');
 	hub_call('/api/dev/unbind', { uid });
 	return { ok: true };
 };
@@ -120,7 +120,7 @@ function luci_key_new() {
 	sh('chmod 600 ' + shq(LUCI_KEY + '.tmp'));
 	rename(LUCI_KEY + '.tmp', LUCI_KEY);
 	for (let sid in split(readfile(LUCI_SID) ?? '', '\n'))
-		if (match(sid, /^[0-9a-f]{32}$/)) sh(sprintf("ubus call session destroy '{\"ubus_rpc_session\":\"%s\"}' >/dev/null 2>&1", sid));
+		if (re_all(sid, /^[0-9a-f]{32}$/)) sh(sprintf("ubus call session destroy '{\"ubus_rpc_session\":\"%s\"}' >/dev/null 2>&1", sid));
 	sh('rm -f ' + shq(LUCI_SID));
 	return true;
 }
@@ -134,7 +134,7 @@ function devs_write(d) {
 function seen_read() { let d = null; try { d = json(readfile(SEEN_PATH) ?? '{}'); } catch (e) {} return type(d) == 'object' ? d : {}; }
 function dev_ok(cred) {
 	if (type(cred) != 'string') return false;
-	let m = match(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
+	let m = re_all(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) {
 		// 路由器自己的小工具（每日报告、一键更新的检查）
 		let lm = re_n(cred, /^local\.([a-z0-9]+)$/, 38, 70);
@@ -157,7 +157,7 @@ P.device_approve = function(a) {
 	if (!is_hosted()) die('只有托管版需要登录码');
 	if (length(lc_fails()) >= 10) die('登录码输错太多次了，10 分钟后再试');
 	let code = uc(replace('' + (a?.code ?? ''), /[^A-Za-z0-9]/g, ''));
-	if (!match(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字，再检查一下'); }
+	if (!re_all(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字，再检查一下'); }
 	let via = null, acct = null;
 	// 应急登录码（路由器后台终端运行 cmcp-logincode 拿的）
 	let lm = match(readfile(LC_PATH) ?? '', /^([A-Z2-9]{8}) ([0-9]+)/);
@@ -234,12 +234,12 @@ function rootpw_check(pw, what) {
 	if (sh0 && !length(sh0[2])) die('路由器还没设后台密码：先在原版后台「系统 → 管理权」设一个，再回来验证');
 	if (!match(sh('ubus list session 2>/dev/null').out, /session/)) compat_die('sudo', '这台路由器没有登录服务（rpcd），验证不了后台密码');
 	let tf = trim(sh('mktemp /tmp/cmcp_pw.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', { username: 'root', password: pw, timeout: 30 }));
 	// 临时文件只有 root 能读（mktemp 建的是 600），用完马上删
 	let r = sh(sprintf('ubus call session login "$(cat %s)" 2>/dev/null; rm -f %s', tf, tf)).out, sid = null;
 	try { sid = json(r)?.ubus_rpc_session; } catch (e) {}
-	if (!sid || !match(sid, /^[0-9a-f]{32}$/)) {
+	if (!sid || !re_all(sid, /^[0-9a-f]{32}$/)) {
 		f.n = (f.n ?? 0) + 1;
 		if (f.n >= 5) {
 			f = { n: 0, until: now + 900 };
@@ -269,7 +269,7 @@ P.sudo_drop = function(a) {
 P.tablet_url = function(a) {
 	need_sudo(a, true);
 	let c = {};
-	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.URL || !c.TKEY) return { url: null };
 	return { url: c.URL + '/beat/t/' + c.TKEY };
 };
@@ -391,19 +391,19 @@ function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g]
 P.open_login = function(a) {
 	if (!is_hosted()) die('这台路由器没有用托管服务');
 	let t = '' + (a?.ticket ?? '');
-	if (!match(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到官网「我的路由器」重新点「打开面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到官网「我的路由器」重新点「打开面板」');
 	let c = hub_conf(true);
 	let r = sh(sprintf("curl -s -m 20 -X POST -H 'Content-Type: application/json' --data-binary %s %s",
 		shq(sprintf('%J', { sub: c.SUB, rkey: c.RKEY, ticket: t })), shq(c.HUB + '/api/dev/ticket')));
 	let o = null;
 	try { o = json(r.out); } catch (e) {}
 	if (type(o) != 'object') die('连不上官网，稍后再试；急的话在路由器后台终端运行 cmcp-logincode 拿一个应急登录码');
-	if (!o.ok || !match('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了了：回到官网重新点「打开面板」');
+	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了了：回到官网重新点「打开面板」');
 	let id = rand_str(8), sec = rand_str(32);
 	if (!id || !sec) die('生成手机钥匙失败，再试一次');
 	let d = devs_read();
 	// 这台手机以前从官网打开过（同一个账号）：换掉旧的那条，不算新手机
-	let om = match('' + (a?.old ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), again = false;
+	let om = re_all('' + (a?.old ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), again = false;
 	if (om && type(d[om[1]]) == 'object' && d[om[1]].s == om[2] && d[om[1]].uid == o.uid) { delete d[om[1]]; again = true; }
 	let ids = sort(keys(d), (x, y) => (d[x].at ?? 0) - (d[y].at ?? 0));
 	while (length(ids) >= 30) delete d[shift(ids)];
@@ -435,7 +435,7 @@ P.fam = function(a) {
 	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want']) if (exists(a, k)) x[k] = a[k];
 	let r = hub_call('/api/dev/fam/' + op, x);
 	// 官网发的确认凭证：记下是发给这台手机的（别的手机拿去用不行），10 分钟内有效
-	if (op == 'sudo' && match('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');
+	if (op == 'sudo' && re_all('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');
 	if (FAM_OPS[op] || op == 'leave') sh('rm -f ' + FAM_PATH);
 	if (op == 'leave') { let d = devs_read(); for (let k in keys(d)) if (d[k].uid == DEV.uid) delete d[k]; devs_write(d); }
 	if (op == 'members' && ROLE == 'sub') { r.subs = filter(r.subs ?? [], (y) => y.uid == DEV.uid); r.joins = []; }
@@ -459,7 +459,7 @@ function ckey_url(k) {
 	// 6.0 第 94 项：本地版没有隧道，AI 连接器用家里局域网的地址（家里电脑上的 AI 应用，比如 Cherry Studio）
 	if (stat(ETC + '/local')) {
 		let p = +trim(readfile(ETC + '/lan_port') ?? '') || 906, ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
-		return match(ip, /^\d+\.\d+\.\d+\.\d+$/) ? 'http://' + ip + ':' + p + '/cgi-bin/mcp/' + k : null;
+		return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? 'http://' + ip + ':' + p + '/cgi-bin/mcp/' + k : null;
 	}
 	let h = trim(readfile(ETC + '/hostname') ?? ''); return length(h) ? 'https://' + h + '/cgi-bin/mcp/' + k : null;
 }
@@ -485,7 +485,7 @@ P.ckey_rotate = function(a) {
 /* ---------- 一键更新：查最新版本、开始更新、看进度（真正的更新由 cmcp-update 在后台做） ---------- */
 function ver_info() {
 	let v = readfile('/etc/claude-mcp/version') ?? '', o = {};
-	for (let l in split(v, '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
+	for (let l in split(v, '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
 	return { cur: o.VER ?? '', code: o.CODE ?? '', hot: +(o.HOT ?? 0) || 0 };
 }
 // 版本号比大小：1.3.10 > 1.3.9

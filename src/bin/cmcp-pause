@@ -36,8 +36,8 @@ function hooked() {
 	return true;
 }
 // 本地时间和 UTC 差多少分钟（xt_time 按 UTC 算）
-const off = (() => { let z = trim(L.sh('date +%z')), m = match(z, /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; })();
-const mins = (hm) => { let m = match(hm ?? '', /^(\d{1,2}):(\d\d)$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+const off = (() => { let z = trim(L.sh('date +%z')), m = L.re_all(z, /^([+-])(\d\d)(\d\d)$/); return m ? (m[1] == '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 480; })();
+const mins = (hm) => { let m = L.re_all(hm ?? '', /^(\d{1,2}):(\d\d)$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 function utc(hm) {
 	let x = mins(hm);
 	if (x == null) return null;
@@ -126,7 +126,7 @@ function apply() {
 	let p = L.readj(F, {}), t = NOW, ch = false, rules = [], on = {};
 	for (let mac in p) {
 		let e = p[mac];
-		if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) { delete p[mac]; ch = true; continue; }
+		if (!L.re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) { delete p[mac]; ch = true; continue; }
 		if (e.until && e.until <= t) { delete e.until; ch = true; }
 		if (e.ext && e.ext <= t) { delete e.ext; ch = true; }
 		let ok = filter(e.sched ?? [], (s) => utc(s.from) && utc(s.to) && s.from != s.to);

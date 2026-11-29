@@ -4,6 +4,11 @@ import { readfile, writefile, popen, rename, stat, mkdir } from 'fs';
 
 const D = '/etc/claude-mcp';
 
+// ucode 的正则 ^ $ 认每一行（「随便什么\n合格的」也对得上）：检查输入要整串都对上（11/29，-3）。返回跟 match() 一样
+function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s, re); return m && m[0] == s ? m : null; }
+// MAC 地址正则不写 {17}（路由器正则遇到次数限制慢，列设备时每一行都要算）：先用 + 取出来，再按长度判断（11/29，-3）
+// exact：后面跟着空白的（整段就是 MAC）要正好 17 个字；不然跟原来的 {17} 一样取前 17 个（MAC 在正则最后，整段匹配也跟着截短）
+function mac17(m, i, exact) { if (!m) return null; let v = '' + (m[i] ?? ''); if (exact ? length(v) != 17 : length(v) < 17) return null; if (length(v) > 17) { m[0] = substr(m[0], 0, length(m[0]) - length(v) + 17); m[i] = substr(v, 0, 17); } return m; }
 function shq(s) { return "'" + replace('' + s, "'", "'\\''") + "'"; }
 function sh(cmd) {
 	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>/dev/null', 'r');
@@ -65,7 +70,7 @@ function ann_hub() { let m = match(readfile(D + '/hub.conf') ?? '', /(^|\n)HUB=(
 // 匿名编号（5.0）：公告统计「多少台收到、多少台点开」用；随机生成存在路由器上，跟账号、密钥、IP 都没关系
 function ann_rid() {
 	let f = D + '/rid', r = trim(readfile(f) ?? '');
-	if (match(r, /^[a-f0-9]{16}$/)) return r;
+	if (re_all(r, /^[a-f0-9]{16}$/)) return r;
 	let b = readfile('/dev/urandom', 8) ?? '';
 	r = '';
 	for (let i = 0; i < length(b); i++) r += sprintf('%02x', ord(b, i));
@@ -96,11 +101,11 @@ function ann_fetch(tmo) {
 	}
 	let out = [];
 	for (let a in l) {
-		if (type(a) != 'object' || !match('' + a.id, /^[a-z2-9]{10}$/) || type(a.title) != 'string' || !length(a.title)) continue;
+		if (type(a) != 'object' || !re_all('' + a.id, /^[a-z2-9]{10}$/) || type(a.title) != 'string' || !length(a.title)) continue;
 		// 5.2：公告附件（图片、视频、文件），只认托管服务给的下载地址
 		let fs = [];
 		for (let f in (type(a.files) == 'array' ? slice(a.files, 0, 5) : [])) {
-			if (type(f) != 'object' || !match('' + f.url, /^https:\/\/[a-z0-9.-]+\/api\/f\/[a-z2-9]{16}\/[^\s"'<>]*\?e=[0-9]+&s=[A-Za-z0-9_-]{32}$/)) continue;
+			if (type(f) != 'object' || !re_all('' + f.url, /^https:\/\/[a-z0-9.-]+\/api\/f\/[a-z2-9]{16}\/[^\s"'<>]*\?e=[0-9]+&s=[A-Za-z0-9_-]{32}$/)) continue;
 			push(fs, { id: '' + f.id, name: substr('' + (f.name ?? '文件'), 0, 100), size: +f.size || 0, type: substr('' + (f.type ?? ''), 0, 60), k: index(['img', 'video', 'audio', 'file'], f.k) >= 0 ? f.k : 'file', url: f.url });
 		}
 		let it = { id: a.id, title: a.title, body: type(a.body) == 'string' ? a.body : '', level: a.level == 'important' || a.level == 'banner' ? a.level : 'normal', at: +a.at || 0, upd: +a.upd || +a.at || 0 };
@@ -145,7 +150,7 @@ function lan_devices() {
 	let byip = {}, names = {};
 	// 静态分配里起的名字
 	for (let l in split(sh("uci -q show dhcp | grep -E '\\.(mac|name)='"), '\n')) {
-		let m = match(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
+		let m = re_all(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
 		if (m) { names[m[1]] ??= {}; names[m[1]][m[2]] = m[3]; }
 	}
 	let st = {};
@@ -184,7 +189,7 @@ function bl_ruleset_write() {
 	}
 	// 按 MAC 找设备现在的固定 IP（改了局域网网段，固定 IP 跟着搬了，这里跟着变；风险 8、43）
 	let fix = {};
-	try { for (let l2 in split(sh('uci -q show dhcp') ?? '', '\n')) { let m = match(l2, /^dhcp\.([^.]+)\.(mac|ip)='?([^']*)'?$/); if (m) { fix[m[1]] ??= {}; fix[m[1]][m[2]] = lc(m[3]); } } } catch (x) {}
+	try { for (let l2 in split(sh('uci -q show dhcp') ?? '', '\n')) { let m = re_all(l2, /^dhcp\.([^.]+)\.(mac|ip)='?([^']*)'?$/); if (m) { fix[m[1]] ??= {}; fix[m[1]][m[2]] = lc(m[3]); } } } catch (x) {}
 	let m2ip = {};
 	for (let k in fix) if (fix[k].ip && fix[k].mac) for (let mm in split(fix[k].mac, ' ')) m2ip[mm] = fix[k].ip;
 	for (let e in l) { let ip = (e?.mac && m2ip[lc(e.mac)]) || e?.ip; if (ip) push(lines, sprintf('  - SRC-IP-CIDR,%s/32', ip)); }
@@ -288,7 +293,7 @@ function main_group(px, want) {
 // 一周里的第几分钟：周一 00:00 = 0，一周 10080 分钟。off：本地时间比 UTC 快多少分钟（date +%z）
 const WEEK = 10080, WDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function hm_min(s) {
-	let m = match('' + (s ?? ''), /^(\d{1,2}):(\d\d)$/);
+	let m = re_all('' + (s ?? ''), /^(\d{1,2}):(\d\d)$/);
 	if (!m) return null;
 	let h = +m[1], mi = +m[2];
 	if (mi > 59 || h > 24 || (h == 24 && mi > 0)) return null;
@@ -381,4 +386,4 @@ function plan_rules(slots, off) {
 	return out;
 }
 
-export { plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };
+export { re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };

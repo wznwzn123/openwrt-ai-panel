@@ -1,17 +1,17 @@
 const CHAT_CONF = '/etc/claude-mcp/chat.conf', CHAT_PEEK = '/tmp/cmcp_chatpeek.json';
 // 安全加固（第二轮）：托管版的家人各说各的——转发对话和反馈时带上这台手机属于哪个账号（官网按账号分开；主账号还是原来那个对话）
-function me_uid() { return DEV && match('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
+function me_uid() { return DEV && re_all('' + (DEV.uid ?? ''), /^[a-z2-9]{12}$/) ? DEV.uid : ''; }
 function chat_peek_path() { let u = me_uid(); return u ? '/tmp/cmcp_chatpeek.' + u + '.json' : CHAT_PEEK; }
 function chat_id() {
 	let c = hub_conf(true);
 	if (c?.HUB) return { url: replace(c.HUB, /\/+$/, ''), auth: { sub: c.SUB, rkey: c.RKEY }, hosted: true };
 	let j = null; try { j = json(readfile(CHAT_CONF) ?? 'null'); } catch (e) {}
-	if (type(j) == 'object' && match(j.cid ?? '', /^[a-z2-9]{12}$/) && match(j.ckey ?? '', /^[a-z2-9]{32}$/) && match(j.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) return { url: j.hub, auth: { cid: j.cid, ckey: j.ckey }, hosted: false };
+	if (type(j) == 'object' && re_all(j.cid ?? '', /^[a-z2-9]{12}$/) && re_all(j.ckey ?? '', /^[a-z2-9]{32}$/) && re_all(j.hub ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?$/)) return { url: j.hub, auth: { cid: j.cid, ckey: j.ckey }, hosted: false };
 	return null;
 }
 function chat_post(url, b, tmo) {
 	let tf = trim(sh('mktemp /tmp/cmcp_chat.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 15, tf, shq(url + '/api/chat'), tf));
 	let o = null; try { o = json(r.out); } catch (e) {}
@@ -28,7 +28,7 @@ P.chat = function(a) {
 		let hub = CL.ann_hub();
 		let host = trim(readfile('/proc/sys/kernel/hostname') ?? '') || 'OpenWrt', model = trim(readfile('/tmp/sysinfo/model') ?? '');
 		let r = chat_post(hub, { op: 'anon', name: substr(host, 0, 40), model: substr(model, 0, 60) }, 15);
-		if (!match(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '开不了对话，稍后再试');
+		if (!re_all(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '开不了对话，稍后再试');
 		writefile(CHAT_CONF + '.tmp', sprintf('%J', { cid: r.cid, ckey: r.ckey, hub, at: time() }));
 		sh('chmod 600 ' + shq(CHAT_CONF + '.tmp'));
 		rename(CHAT_CONF + '.tmp', CHAT_CONF);
@@ -46,7 +46,7 @@ P.chat = function(a) {
 	if (op == 'send') {
 		b.text = substr('' + (a?.text ?? ''), 0, 8000);
 		if (a?.img) b.img = '' + a.img;
-		if (type(a?.files) == 'array') b.files = filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => match(x, /^[a-z2-9]{16}$/));
+		if (type(a?.files) == 'array') b.files = filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => re_all(x, /^[a-z2-9]{16}$/));
 		b.ver = ver_info().cur; b.ua = substr('' + (a?.ua ?? ''), 0, 300);
 	}
 	let r = chat_post(id.url, b, op == 'send' ? 45 : 15);
@@ -104,19 +104,19 @@ P.notices_seen = function(a) {
 	let s = nt_seen(), ch = false, t = +(a?.t ?? 0), lim = time() * 1000 + 60000;
 	if (t > s.t) { s.t = t > lim ? lim : t; ch = true; }
 	let id = '' + (a?.pop ?? '');
-	if (length(id)) { if (!match(id, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
+	if (length(id)) { if (!re_all(id, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
 	// 6.0 第 93 项：重要公告点了「知道了」，从通知页的「待处理」移到下面的时间线
 	let ak = '' + (a?.ack ?? '');
-	if (length(ak)) { if (!match(ak, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
+	if (length(ak)) { if (!re_all(ak, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
 	// 6.0 第 85 项：这个新版本已经弹过（每个版本只弹一次；换手机、清缓存也不再弹）。不算「看了公告」，不上报
 	let uv = '' + (a?.upd ?? ''), wr = ch;
-	if (length(uv)) { if (!match(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号不对'); if (s.upd != uv) { s.upd = uv; wr = true; } }
+	if (length(uv)) { if (!re_all(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号不对'); if (s.upd != uv) { s.upd = uv; wr = true; } }
 	if (wr) writefile(NT_SEEN, sprintf('%J', s));
 	// 公告统计（5.0）：告诉开发者「这台点开看了哪几条」（匿名编号；后台发，不等它）
 	if (ch) {
 		let ids = [], c = null;
 		try { c = json(readfile('/tmp/cmcp_ann.json') ?? 'null'); } catch (e) {}
-		for (let x in (type(c?.list) == 'array' ? c.list : [])) if (type(x) == 'object' && match('' + x.id, /^[a-z2-9]{10}$/) && (x.id == id || (t > 0 && +(x.upd ?? x.at ?? 0) <= t))) push(ids, x.id);
+		for (let x in (type(c?.list) == 'array' ? c.list : [])) if (type(x) == 'object' && re_all('' + x.id, /^[a-z2-9]{10}$/) && (x.id == id || (t > 0 && +(x.upd ?? x.at ?? 0) <= t))) push(ids, x.id);
 		if (length(ids)) try { sh(sprintf("(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s >/dev/null 2>&1 &)", shq(sprintf('%J', { r: CL.ann_rid(), ids: slice(ids, 0, 20) })), shq(CL.ann_hub() + '/api/notices/seen'))); } catch (e) {}
 	}
 	return { ok: true, seen: s };
@@ -141,7 +141,7 @@ P.client_error = function(a) {
 P.feedback_diag = function() { return { text: fb_diag(), hosted: !!hub_conf(true)?.HUB }; };
 // 「@global[0]」这种匿名节：换成真正的节名
 function px_sec(c, cfg, s) {
-	let m = match(s, /^@([a-z_]+)\[([0-9]+)\]$/);
+	let m = re_all(s, /^@([a-z_]+)\[([0-9]+)\]$/);
 	if (!m) return s;
 	let i = 0, out = null;
 	c.foreach(cfg, m[1], (x) => { if (i++ == +m[2]) { out = x['.name']; return false; } });

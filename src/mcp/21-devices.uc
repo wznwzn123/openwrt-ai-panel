@@ -17,7 +17,7 @@ P.devices = function() {
 	let arp = {}, wdev = {};
 	for (let w in ['wan', 'wan6']) try { let st = json(sh('ifstatus ' + w).out); if (st?.l3_device) wdev[st.l3_device] = 1; if (st?.device) wdev[st.device] = 1; } catch (e) {}
 	for (let l in split(readfile(ARP_F) ?? '', '\n')) {
-		let m = match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]{17})\s+\S+\s+(\S+)/);
+		let m = mac17(match(l, /^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(0x\S+)\s+([0-9a-fA-F:]+)\s+\S+\s+(\S+)/), 3, true);
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) arp[m[1]] = { mac: lc(m[3]), dev: m[4] };
 	}
 	let stats = {};
@@ -67,7 +67,7 @@ function dn_write(d) {
 }
 P.dev_rename = function(a) {
 	let mac = lc(trim('' + (a.mac ?? '')));
-	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不对');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不对');
 	let d = CL.readj(CL.DN_PATH, {});
 	if (type(d) != 'object') d = {};
 	let e = type(d[mac]) == 'object' ? d[mac] : {};
@@ -105,7 +105,7 @@ P.dev_imgs = function(a) {
 	let out = {}, al = CL.dev_aliases();
 	for (let m in slice(type(a?.macs) == 'array' ? a.macs : [], 0, 300)) {
 		m = lc('' + m);
-		if (!match(m, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !al[m]?.img) continue;
+		if (!re_all(m, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !al[m]?.img) continue;
 		let v = readfile(di_file(m));
 		if (v && match(v, DI_RE)) out[m] = v;
 	}
@@ -164,7 +164,7 @@ const OC_JOBS = {
 
 function ucur() { let c = require('uci').cursor(); c.load('openclash'); return c; }
 function bg(cmd) { sh(sprintf('nohup sh -c %s >/dev/null 2>&1 </dev/null &', shq(cmd))); }
-function opt_key(k) { if (type(k) != 'string' || !match(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
+function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
 function opt_val(v) {
 	if (type(v) == 'array') return map(v, (x) => '' + x);
 	if (type(v) == 'bool') return v ? '1' : '0';

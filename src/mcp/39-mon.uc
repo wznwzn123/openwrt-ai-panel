@@ -10,8 +10,8 @@ P.mon = function() {
 	if (length(la) >= 3) o.load = [+la[0], +la[1], +la[2]];
 	o.cpus = length(filter(split(readfile(MON_R + '/proc/cpuinfo') ?? '', '\n'), (l) => match(l, /^processor[ \t]*:/))) || 1;
 	let c = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_count') ?? ''), cm = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_max') ?? '');
-	if (match(c, /^[0-9]+$/)) o.conn = +c;
-	if (match(cm, /^[0-9]+$/)) o.conn_max = +cm;
+	if (re_all(c, /^[0-9]+$/)) o.conn = +c;
+	if (re_all(cm, /^[0-9]+$/)) o.conn_max = +cm;
 	// CPU 使用率：跟上一次（2 秒前）比
 	let m = match(readfile(MON_R + '/proc/stat') ?? '', /^cpu +([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ?([0-9]*)/);
 	if (m) {

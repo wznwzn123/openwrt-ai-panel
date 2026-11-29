@@ -41,6 +41,11 @@ try {
 	ok('只改名字时图标还在', by(l, 'aa:00:00:00:00:01').icon === 'phone' && by(l, 'aa:00:00:00:00:01').name === '妈妈的手机' && by(l, 'aa:00:00:00:00:01').renamed === true);
 	r = await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', icon: 'rocket' });
 	ok('不认识的图标不让存', !!r.error && DN()['aa:00:00:00:00:01'].icon === 'phone', JSON.stringify(r));
+	// 11/29（-3）：ucode 的正则 ^ $ 认每一行，以前「随便什么\n合格的 MAC」也能过检查；现在要整串对上（re_all）
+	r = await cgi('dev_rename', { mac: 'x y\naa:00:00:00:00:02', name: '换行' });
+	ok('MAC 前面带一行别的：不让存（整串要对上）', !!r.error && !(DN()['aa:00:00:00:00:02']?.name) && !Object.keys(DN()).some((k) => k.includes('\n')), JSON.stringify(r));
+	r = await cgi('dev_rename', { mac: 'aa:00:00:00:00:02\nzz', name: '换行' });
+	ok('MAC 后面带一行别的：不让存', !!r.error && !Object.keys(DN()).some((k) => k.includes('\n')), JSON.stringify(r));
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', name: '' });
 	ok('名字改回原名，图标照样留着', DN()['aa:00:00:00:00:01'].icon === 'phone' && !('name' in DN()['aa:00:00:00:00:01']));
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', icon: '' });

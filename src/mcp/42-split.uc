@@ -235,14 +235,22 @@ function sp_groups() {
 	let p = sp_proxies();
 	if (type(p) != 'object') return null;
 	let order = p.GLOBAL?.all ?? keys(p), out = [];
-	for (let n in order) if (n != 'GLOBAL' && index(n, ',') < 0 && match(p[n]?.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay)$/)) push(out, n);
+	for (let n in order) if (n != 'GLOBAL' && index(n, ',') < 0 && re_all(p[n]?.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay)$/)) push(out, n);
 	return out;
 }
 // 订阅合集（proxy-providers）里的节点：规则里不能直接写它们（OpenClash 会跳过这条自定义规则，Nikki 会起不来），不让单独选、也不当候选。
 // 读不到（老内核没有这个接口）当成没有。测试用 CMCP_SP_PROVIDERS（假的 /providers/proxies 结果）
+// 订阅合集（proxy-providers）里的节点名：/providers/proxies 很大（用户路由器上 950 KB，取 + 解析要 0.5 秒，11/29 量的），
+// 节点名单（/proxies 的名字）没变就用上次算的，10 分钟过期；存在 /var/run（只有 root 能写）。测试用 CMCP_SP_PVF 指定缓存文件
+const SP_PVF = getenv('CMCP_SP_PVF') || ((getenv('CMCP_SP_PROXIES') || getenv('CMCP_SP_PROVIDERS')) ? null : '/var/run/cmcp_sp_prov.json');
 function sp_prov_nodes() {
 	if (SP_PVC) return SP_PVC;
 	let f = getenv('CMCP_SP_PROVIDERS'), r = null, out = {};
+	let p = SP_PVF ? sp_proxies() : null, sig = type(p) == 'object' ? join('\n', sort(keys(p))) : null;
+	if (sig) {
+		let c = cmcp_readj(SP_PVF, null);
+		if (type(c) == 'object' && c.sig == sig && type(c.names) == 'object' && time() - (+c.at || 0) < 600 && +c.at <= time()) { SP_PVC = c.names; return SP_PVC; }
+	}
 	if (f) r = cmcp_readj(f, null);
 	else try { r = api('GET', '/providers/proxies', null, 5); } catch (e) {}
 	for (let k in (type(r?.providers) == 'object' ? r.providers : {})) {
@@ -250,6 +258,8 @@ function sp_prov_nodes() {
 		if (k == 'default' || pv?.vehicleType == 'Compatible') continue;
 		for (let x in (type(pv?.proxies) == 'array' ? pv.proxies : [])) if (x?.name) out[x.name] = 1;
 	}
+	// 取到了才记（取不到下次再取）
+	if (sig && type(r?.providers) == 'object') { writefile(SP_PVF + '.tmp', sprintf('%J', { sig, at: time(), names: out })); rename(SP_PVF + '.tmp', SP_PVF); }
 	SP_PVC = out;
 	return out;
 }
@@ -260,10 +270,12 @@ function sp_nodes() {
 	let p = sp_proxies();
 	if (type(p) != 'object') return null;
 	let order = p.GLOBAL?.all ?? keys(p), out = [], seen = {}, pvn = sp_prov_nodes();
+	// 正则放在循环外面：函数里的正则每执行一次重新编译一次（11/29，节点多时每个都编两次）
+	let RT = /^(Selector|URLTest|Fallback|LoadBalance|Relay|Direct|Reject|RejectDrop|Pass|Compatible|Dns)$/i, RN = /^(DIRECT|REJECT|REJECT-DROP|PASS|COMPATIBLE)$/;
 	for (let n in order) {
 		let x = p[n];
 		if (seen[n] || n == 'GLOBAL' || index(n, ',') >= 0 || type(x) != 'object') continue;
-		if (match(x.type ?? '', /^(Selector|URLTest|Fallback|LoadBalance|Relay|Direct|Reject|RejectDrop|Pass|Compatible|Dns)$/i) || match(n, /^(DIRECT|REJECT|REJECT-DROP|PASS|COMPATIBLE)$/)) continue;
+		if (re_all(x.type ?? '', RT) || re_all(n, RN)) continue;
 		seen[n] = 1;
 		let h = type(x.history) == 'array' ? x.history : [], d = length(h) ? +(h[length(h) - 1]?.delay ?? 0) : 0;
 		push(out, { n, d: d > 0 ? d : 0, reg: CL.node_meta(n).reg, ...(pvn[n] ? { p: 1 } : {}) });
@@ -346,7 +358,7 @@ function sp_ipmap() {
 function sp_ip6map() {
 	let f = getenv('CMCP_SP_NEIGH6'), out = f ? (readfile(f) ?? '') : (sh('ip -6 neigh show 2>/dev/null').out ?? ''), m = {};
 	for (let l in split(out, '\n')) {
-		let x = match(l, /^([23][0-9a-fA-F:]+) .*lladdr ([0-9a-fA-F:]{17})/);
+		let x = mac17(match(l, /^([23][0-9a-fA-F:]+) .*lladdr ([0-9a-fA-F:]+)/), 2);
 		if (!x || match(l, /FAILED|INCOMPLETE/)) continue;
 		let mac = lc(x[2]);
 		m[mac] ??= [];
@@ -398,7 +410,7 @@ let SP_CHG = [];
 // 自定义规则「rules:」那一段的结束位置（下一个顶格的键之前）；有 MATCH 就放在它前面
 function sp_oc_insert(s, rl) {
 	let ls = split(s, '\n'), i = 0, n = length(ls);
-	while (i < n && !match(ls[i], /^rules:[ \t]*$/)) i++;
+	while (i < n && !re_all(ls[i], /^rules:[ \t]*$/)) i++;
 	if (i >= n) return s;
 	let at = i + 1;
 	for (let j = i + 1; j < n; j++) {
@@ -413,7 +425,7 @@ function sp_oc_insert(s, rl) {
 function sp_oc_order_bad() {
 	let ls = split(readfile(SP_CUSTOM) ?? '', '\n'), inr = false, seen = false;
 	for (let l in ls) {
-		if (match(l, /^rules:[ \t]*$/)) { inr = true; continue; }
+		if (re_all(l, /^rules:[ \t]*$/)) { inr = true; continue; }
 		if (match(l, /^[A-Za-z_-]+:/)) { inr = false; continue; }
 		if (!inr || !match(l, /^[ \t]*-/)) continue;
 		if (index(l, SP_MARK) >= 0) seen = true;
@@ -435,7 +447,7 @@ function sp_oc_write(rules) {
 	let old = split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n'), want = {};
 	SP_CHG = [];
 	for (let g in rules) want[g.name + '.yaml'] = '# 由路由器面板「分流」自动生成，不要手动修改\n' + (length(g.lines) ? 'payload:\n' + join('', map(g.lines, (l) => '  - ' + l + '\n')) : 'payload: []\n');
-	for (let f in old) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/) && !want[f]) unlink(SP_DIR + '/' + f);
+	for (let f in old) if (re_all(f, /^cmcp_sp_[dag][0-9]+\.yaml$/) && !want[f]) unlink(SP_DIR + '/' + f);
 	for (let f in want) if (readfile(SP_DIR + '/' + f) != want[f]) { writefile(SP_DIR + '/' + f, want[f]); push(SP_CHG, replace(f, /\.yaml$/, '')); }
 	let s = readfile(SP_CUSTOM);
 	if (s == null) s = 'rules:\n';
@@ -483,7 +495,7 @@ function sp_nk_write(rules) {
    每条 { k: 编号（f1:行号 / f2:行号 / nk:段名）, ty, v, t: 去向, tag: 行尾「# [名字]」, src, pri: 比分流优先（f1 和 Nikki 是，f2 排在订阅规则后面不是） } */
 const SP_CUSTOM2 = getenv('CMCP_SP_CUSTOM2') || '/etc/openclash/custom/openclash_custom_rules_2.list';
 function sp_own_parse(l) {
-	let m = match(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
+	let m = re_all(l, /^[ \t]*-[ \t]*['"]?([A-Z][A-Z0-9-]*),([^,'"#]+),([^,'"#]+)(,no-resolve)?['"]?[ \t]*(#.*)?$/);
 	if (!m) return null;
 	let tag = match(m[5] ?? '', /#[ \t]*\[([^\]]+)\]/); if (tag && length(tag[1]) > 30) tag = null;
 	return { ty: m[1], v: trim(m[2]), t: trim(m[3]), tag: tag ? trim(tag[1]) : '' };
@@ -495,7 +507,7 @@ function sp_own(kind) {
 			let ls = split(readfile(fx[1]) ?? '', '\n'), inr = false;
 			for (let i = 0; i < length(ls) && length(out) < 300; i++) {
 				let l = ls[i];
-				if (match(l, /^rules:[ \t]*$/)) { inr = true; continue; }
+				if (re_all(l, /^rules:[ \t]*$/)) { inr = true; continue; }
 				if (match(l, /^[A-Za-z_-]+:/)) { inr = false; continue; }
 				if (!inr || index(l, '[cmcp-') >= 0 || match(l, /^[ \t]*#/)) continue;
 				let r = sp_own_parse(l);
@@ -631,7 +643,7 @@ function sp_pw_write(kind, rules) {
 		let src = [], dom = [], ip = [];
 		for (let l in g.lines) {
 			let p = split(l, ','), v = join(',', slice(p, 1));
-			if (p[0] == 'SRC-IP-CIDR') { if (match(v, /^\d+\.\d+\.\d+\.\d+\/32$/)) push(src, replace(v, /\/32$/, '')); }
+			if (p[0] == 'SRC-IP-CIDR') { if (re_all(v, /^\d+\.\d+\.\d+\.\d+\/32$/)) push(src, replace(v, /\/32$/, '')); }
 			else if (p[0] == 'DOMAIN-SUFFIX') push(dom, 'domain:' + v);
 			else if (p[0] == 'GEOIP') push(ip, 'geoip:' + lc(v));
 		}
@@ -793,7 +805,7 @@ function sp_apply(o, kind) {
 }
 function sp_pin(mac, ip) {
 	for (let s in (uci_load('dhcp') ?? [])) if (s['.type'] == 'host' && index(lc(join(' ', as_list(s.mac))), mac) >= 0) return s.ip ?? ip;
-	if (!match(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，等它连上网再设');
+	if (!re_all(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('这台设备现在没有 IP，等它连上网再设');
 	let U = conf().uci, id = 'dhcp.cmcp_sp_' + replace(mac, /:/g, '');
 	let r = sh(sprintf('%s set %s && %s set %s && %s set %s && %s set %s && %s commit dhcp', U, shq(id + '=host'), U, shq(id + '.mac=' + mac), U, shq(id + '.ip=' + ip), U, shq(id + '.cmcp_split=1'), U));
 	if (r.code != 0) die('固定 IP 失败');
@@ -858,7 +870,7 @@ P.split_own_move = function(a) {
 		if (!t) { push(skip, x.v + '：去向「' + x.t + '」分流里选不了'); continue; }
 		if (d && length(x.tag)) { let id = x.tag + '|' + t; apps[id] ??= { name: substr(x.tag, 0, 20), t, doms: [] }; if (index(apps[id].doms, d) < 0) push(apps[id].doms, d); push(moved, x); }
 		else if (d) { o.site[d] = t; push(moved, x); }
-		else if (x.ty == 'SRC-IP-CIDR' && match(x.v, /^\d+\.\d+\.\d+\.\d+\/32$/) && mac_of[replace(x.v, /\/32$/, '')]) {
+		else if (x.ty == 'SRC-IP-CIDR' && re_all(x.v, /^\d+\.\d+\.\d+\.\d+\/32$/) && mac_of[replace(x.v, /\/32$/, '')]) {
 			let ip = replace(x.v, /\/32$/, ''), mac = mac_of[ip];
 			o.dev[mac] = { t, ip, name: '' }; push(moved, x);
 		}
@@ -931,7 +943,7 @@ P.split_set = function(a) {
 	if (t == 'PROXY' && !sp_main(sp_groups() ?? sp_cfg_groups(kind))) die(sp_noproxy(kind));
 	if (a.dev) {
 		let mac = lc(trim('' + (x.mac ?? '')));
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备');
 		if (t) { let ip = sp_pin(mac, x.ip); o.dev[mac] = { t, ip, name: substr('' + (x.name ?? ''), 0, 40) }; }
 		else if (o.dev[mac]) { delete o.dev[mac]; sp_unpin(mac); }
 	} else if (a.site) {
@@ -991,9 +1003,9 @@ P.split_learn = function(a) {
 	if (act == 'start') {
 		if (!sp_kind()) die('没有在用的代理插件');
 		let ip = trim('' + (a?.ip ?? '')), mac = lc(trim('' + (a?.mac ?? '')));
-		if (length(ip) && !match(ip, /^\d+\.\d+\.\d+\.\d+$/)) ip = '';
+		if (length(ip) && !re_all(ip, /^\d+\.\d+\.\d+\.\d+$/)) ip = '';
 		// 用户 11/28：按 MAC 认设备（IPv4、IPv6 都算）；老面板只带 IP，按 IP 找 MAC
-		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
+		if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { mac = ''; if (ip) { let m = sp_ipmap(); for (let k in m) if (m[k] == ip) mac = k; } }
 		if (!mac && !ip) die('这台设备现在没有 IP，等它连上网再识别');
 		// 记不到 DNS 又没有应用过滤（OAF）的不让开始，免得白等 3 分钟（用户 11/29 00:0x 清单第 7 条）。查不了（老的识别程序）就照常开始
 		let mode = sp_learn_mode(sp_kind());
@@ -1294,7 +1306,7 @@ function sp_purge(purge) {
 	// OpenClash
 	let s = readfile(SP_CUSTOM);
 	if (s != null) { let t = sp_oc_strip(s); if (t != s) { if (!getenv('CMCP_SP_KIND')) oc_backup_file('custom', SP_CUSTOM); writefile(SP_CUSTOM + '.cmcp_tmp', t); rename(SP_CUSTOM + '.cmcp_tmp', SP_CUSTOM); mark('openclash'); } }
-	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
+	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (re_all(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
 	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_strip(f, pxs.blk?.[f])) mark('openclash');
 	// Nikki
 	let cmds = [];

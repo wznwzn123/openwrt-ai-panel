@@ -18,7 +18,7 @@ P.update_check = function(a) {
 	let hotq = false, hotn = null;
 	if (a?.force && !a?.nohot && stat(SBIN + '/cmcp-hot')) {
 		// 问法交给 cmcp-hot（带上第几个补丁、分批用的编号，f=1 = 点了「检查更新」直接装最新的；分批推送和退回，用户 11/28）
-		if (!hubdown && match(v.cur ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+		if (!hubdown && re_all(v.cur ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
 			try { let j = json(sh(SBIN + '/cmcp-hot ask force').out); if (type(j?.n) == 'int' && j.n >= 0) hotn = j.n; } catch (e) {}
 		}
 		sh('nohup ' + SBIN + '/cmcp-hot check force >/dev/null 2>&1 </dev/null &'); hotq = true;
@@ -72,7 +72,7 @@ P.rotate_key = function(a) {
 P.cloud_info = function() {
 	let c = {};
 	for (let l in split(readfile('/etc/claude-mcp/cloud.conf') ?? '', '\n')) {
-		let m = match(l, /^([A-Z]+)=(.*)$/);
+		let m = re_all(l, /^([A-Z]+)=(.*)$/);
 		if (m) c[m[1]] = m[2];
 	}
 	if (!c.URL) return { enabled: false };

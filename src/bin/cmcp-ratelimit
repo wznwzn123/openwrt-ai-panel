@@ -72,7 +72,7 @@ function plan() {
 	let p = L.readj(F, {}), out = [];
 	for (let mac in p) {
 		let e = p[mac];
-		if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !(+e?.down > 0 || +e?.up > 0)) continue;
+		if (!L.re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || !(+e?.down > 0 || +e?.up > 0)) continue;
 		let l = ips(mac);
 		if (length(l)) push(out, { mac, ips: l, down: +e.down || 0, up: +e.up || 0 });
 	}

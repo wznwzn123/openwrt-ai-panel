@@ -8,7 +8,7 @@
 const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json'];
 const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面' };
 const MV_BKC = getenv('CMCP_MV_CRYPT') || SBIN + '/cmcp-bkcrypt';
-function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!match(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
+function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!re_all(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
 // 搬家码里的钥匙（16 字节）→ 加密钥匙、校验钥匙（各 32 字节），写成 cmcp-bkcrypt 认的两行
 function mv_keyfile(dir, k) { writefile(dir + '/k', xp_sha(k + '|enc') + '\n' + xp_sha(k + '|mac') + '\n'); sh('chmod 600 ' + shq(dir + '/k')); return dir + '/k'; }
 function mv_bkc(args) { let r = sh(MV_BKC + ' ' + args + ' 2>&1'); if (r.code != 0) die('加密工具出错：' + trim(r.out ?? '')); return trim(r.out ?? ''); }
@@ -32,7 +32,7 @@ P.move_out = function() {
 	for (let k in AUTO_KEYS) if (stat(ETC + '/off.' + k)) push(pkg.off, k);
 	for (let k in AUTO_OPTIN) if (stat(ETC + '/on.' + k)) push(pkg.on, k);
 	let t = mv_tmp(), k = mv_bkc('rand 16'), nonce = mv_bkc('rand 12');
-	if (!match(k, /^[0-9a-f]{32}$/) || !match(nonce, /^[0-9a-f]{24}$/)) { sh('rm -rf ' + shq(t)); die('生成钥匙失败，再试一次'); }
+	if (!re_all(k, /^[0-9a-f]{32}$/) || !re_all(nonce, /^[0-9a-f]{24}$/)) { sh('rm -rf ' + shq(t)); die('生成钥匙失败，再试一次'); }
 	writefile(t + '/p', sprintf('%J', pkg));
 	let kf = mv_keyfile(t, k);
 	mv_bkc(sprintf('chacha %s %s %s %s', shq(kf), nonce, shq(t + '/p'), shq(t + '/c')));
@@ -47,7 +47,7 @@ P.move_out = function() {
 // a: { code, apply, fam }
 P.move_in = function(a) {
 	mv_guard();
-	let m = match(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
+	let m = re_all(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
 	if (!m) die('搬家码不对：是旧路由器上「打包」后给的那一串');
 	let r = hub_call('/api/dev/move_get', { id: m[1] }, 30), b = '' + (r.blob ?? '');
 	if (!re_n(b, /^[0-9a-f]+$/, 90, null)) die('搬家包坏了：在旧路由器上重新打包');

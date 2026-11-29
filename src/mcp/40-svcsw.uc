@@ -34,7 +34,7 @@ function ss_wan(port) {
 		let pr = lc(join(' ', as_list(s.proto ?? 'tcp udp')));
 		if (!match(pr, /tcp|all/)) continue;
 		for (let p in as_list(s.dest_port)) {
-			let m = match('' + p, /^([0-9]+)([-:]([0-9]+))?$/);
+			let m = re_all('' + p, /^([0-9]+)([-:]([0-9]+))?$/);
 			if (m && +port >= +m[1] && +port <= +(m[3] ?? m[1])) return true;
 		}
 	}
@@ -56,7 +56,7 @@ function ss_disks() {
 	let out = [];
 	for (let l in split(readfile(SS_ROOT + '/proc/mounts') ?? '', '\n')) {
 		let w = split(l, ' '), mp = replace(w[1] ?? '', /\\040/g, ' ');
-		if (match(mp, SS_SHARE_DIR) && index(out, mp) < 0 && !match(w[2] ?? '', /^(tmpfs|proc|sysfs|overlay|squashfs)$/)) push(out, mp);
+		if (match(mp, SS_SHARE_DIR) && index(out, mp) < 0 && !re_all(w[2] ?? '', /^(tmpfs|proc|sysfs|overlay|squashfs)$/)) push(out, mp);
 	}
 	return slice(out, 0, 20);
 }
@@ -82,7 +82,7 @@ function ssh_keys() { let n = 0; for (let l in split(readfile(SS_ROOT + '/etc/dr
 function ssh_db() { for (let s in (uci_load('dropbear') ?? [])) if (s['.type'] == 'dropbear') return s; return null; }
 function ssh_get() {
 	if (ss_init('dropbear')) {
-		let s = ssh_db() ?? {}, port = +(s.Port ?? 22) || 22, pw = !match('' + (s.PasswordAuth ?? 'on'), /^(off|0|no)$/);
+		let s = ssh_db() ?? {}, port = +(s.Port ?? 22) || 22, pw = !re_all('' + (s.PasswordAuth ?? 'on'), /^(off|0|no)$/);
 		return { kind: 'dropbear', on: ss_on('dropbear') && s.enable != '0', run: ss_run('dropbear', ['dropbear']), port, lan: s.Interface == 'lan', pw, keys: ssh_keys(), wan: ss_wan(port), sec: s['.name'] ?? null };
 	}
 	if (ss_init('sshd')) {
@@ -93,7 +93,7 @@ function ssh_get() {
 }
 // ---- 指示灯 ----
 function led_dir() { return SS_ROOT + '/sys/class/leds'; }
-function led_list() { return sort(filter(split(sh('ls ' + shq(led_dir()) + ' 2>/dev/null').out ?? '', '\n'), (n) => match(n, /^[A-Za-z0-9_:.+-]+$/) && !match(n, /^\./))); }
+function led_list() { return sort(filter(split(sh('ls ' + shq(led_dir()) + ' 2>/dev/null').out ?? '', '\n'), (n) => re_all(n, /^[A-Za-z0-9_:.+-]+$/) && !match(n, /^\./))); }
 function led_off_now() { for (let s in (uci_load('system') ?? [])) if (s['.type'] == 'led' && match(s['.name'], /^cmcp_led_/)) return true; return false; }
 function led_trig(n) { let m = match(readfile(led_dir() + '/' + n + '/trigger') ?? '', /\[([^\]]+)\]/); return m ? m[1] : 'none'; }
 function led_get() { let l = led_list(); return { n: length(l), on: !led_off_now() }; }
@@ -149,7 +149,7 @@ P.svcsw_set = function(a) {
 			let S = (k, v) => push(cmds, 'set ' + shq('dropbear.' + sec + '.' + k + '=' + v));
 			if (x.port != null) {
 				let p = +x.port;
-				if (!match('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口要在 1–65535 之间');
+				if (!re_all('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口要在 1–65535 之间');
 				for (let used in [80, 443, 53, 67, 906]) if (p == used) die('端口 ' + p + ' 路由器自己在用');
 				S('Port', '' + p);
 			}

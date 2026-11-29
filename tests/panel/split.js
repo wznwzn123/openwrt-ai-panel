@@ -426,6 +426,44 @@ const lay = (page) => page.evaluate(() => {
 		ok('家人：软件栏没有「识别软件」，有「添加软件」', !(await page.$('[data-sa="learn"]')) && await page.isVisible('[data-sa="capp"]'));
 		await ctx.close();
 	}
+	// 用户 11/29 14:14：「挂了不换到这些节点」往下滑以后「完成」要一直点得到（原来只能滑回最上面）；选去向页的「关闭」也一样
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（${w}${dark ? ' 深色' : ''}）`;
+		S = fresh();
+		const regs = [['US', '🇺🇸 美国'], ['HK', '🇭🇰 香港'], ['JP', '🇯🇵 日本'], ['SG', '🇸🇬 新加坡']];
+		S.d.nodes = []; for (const [r, nm] of regs) for (let i = 1; i <= 9; i++) S.d.nodes.push({ n: `${nm}0${i} 专线 3x`, d: 60 + i * 30, reg: r });
+		S.d.app.chatgpt = '🇺🇸 美国01 专线 3x';
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 1000, hasTouch: w < 1000, colorScheme: dark ? 'dark' : 'light' });
+		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
+		await page.click('#splTab button:nth-child(2)'); await W(300);
+		await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(600);
+		// 滑到底：标题那一行贴着弹窗顶、按钮在屏幕里点得到，搜索框在它下面不重叠
+		const pos = async (btn) => page.evaluate((btn) => {
+			const box = document.querySelector('.modal .modalbox'); box.scrollTop = box.scrollHeight;
+			const b = box.getBoundingClientRect(), hd = box.querySelector('.spchead').getBoundingClientRect(), k = box.querySelector(btn).getBoundingClientRect(), q = box.querySelector('.spcsticky').getBoundingClientRect();
+			const at = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
+			return { scrolled: box.scrollTop > 200, hdTop: Math.round(hd.top - b.top), btnIn: k.top >= b.top - 1 && k.bottom <= b.bottom + 1, hit: !!(at && at.closest(btn)), qBelow: q.top >= hd.bottom - 1, qGap: Math.round(q.top - hd.bottom) };
+		}, btn);
+		await W(300);
+		let r = await pos('[data-v="close"]'); await W(300); r = await pos('[data-v="close"]');
+		ok('选去向页滑到底：「关闭」还在顶上点得到，搜索框接在下面' + T, r.scrolled && r.hdTop <= 1 && r.btnIn && r.hit && r.qBelow && Math.abs(r.qGap) <= 1, JSON.stringify(r));
+		await page.screenshot({ path: path.join(SHOT, `split-pick-scroll-${w}${dark ? '-dark' : ''}.png`) });
+		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 0; }); await W(200);
+		await page.click('.modal .spcfb'); await W(600);
+		r = await pos('[data-ok]'); await W(300); r = await pos('[data-ok]');
+		ok('挂了不换到滑到底：「完成」还在顶上点得到，搜索框接在下面' + T, r.scrolled && r.hdTop <= 1 && r.btnIn && r.hit && r.qBelow && Math.abs(r.qGap) <= 1, JSON.stringify(r));
+		await page.screenshot({ path: path.join(SHOT, `split-skip-scroll-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.modal [data-sn="🇸🇬 新加坡09 专线 3x"]'); await W(150);
+		await page.click('.modal [data-ok]'); await W(800);
+		ok('滑到底勾了以后直接点「完成」：存上了' + T, S.calls.some((c) => c.m === 'node_skip' && JSON.stringify(c.p.skip) === '["🇸🇬 新加坡09 专线 3x"]'));
+		// 没滑的时候跟原来一样：标题在拖动条下面
+		r = await page.evaluate(() => { const box = document.querySelector('.modal .modalbox'); box.scrollTop = 0; const b = box.getBoundingClientRect(), hd = box.querySelector('.spchead').getBoundingClientRect(); return Math.round(hd.top - b.top); });
+		ok('没滑的时候标题在拖动条下面（不盖住拖动条）' + T, r >= 10, String(r));
+		await page.screenshot({ path: path.join(SHOT, `split-pick-top-${w}${dark ? '-dark' : ''}.png`) });
+		await ctx.close();
+	}
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);

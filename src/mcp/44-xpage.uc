@@ -10,10 +10,10 @@ const XP_F = ETC + '/xpage.json', XP_ROOT = getenv('CMCP_XP_ROOT') || '';
 // ---- HMAC-SHA256（固件里不一定有 openssl：用 busybox 的 sha256sum 拼出来） ----
 function xp_sha(data) {
 	let f = trim(sh('mktemp /tmp/cmcp_xp.XXXXXX').out);
-	if (!match(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(f, data);
 	let h = substr(trim(sh('sha256sum ' + shq(f) + '; rm -f ' + shq(f)).out ?? ''), 0, 64);
-	if (!match(h, /^[0-9a-f]{64}$/)) die('算不了签名（固件没有 sha256sum）');
+	if (!re_all(h, /^[0-9a-f]{64}$/)) die('算不了签名（固件没有 sha256sum）');
 	return h;
 }
 function xp_bin(h) { let b = ''; for (let i = 0; i < 64; i += 2) b += chr(hex(substr(h, i, 2))); return b; }
@@ -69,7 +69,7 @@ function xp_list() {
 	return out;
 }
 // ---- 第 37 项：家里其他设备 ----
-function xp_ip2n(ip) { let m = match(ip ?? '', /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/); if (!m) return null; let n = 0; for (let i = 1; i <= 4; i++) { if (+m[i] > 255) return null; n = n * 256 + +m[i]; } return n; }
+function xp_ip2n(ip) { let m = re_all(ip ?? '', /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/); if (!m) return null; let n = 0; for (let i = 1; i <= 4; i++) { if (+m[i] > 255) return null; n = n * 256 + +m[i]; } return n; }
 // 路由器自己的 IPv4 地址和所在网段：[{ ip, n, mask }]
 function xp_addrs() {
 	let e = getenv('CMCP_XP_ADDRS'), t = e != null ? join('\n', map(split(e, ' '), (x) => 'inet ' + x)) : (sh('ip -4 -o addr show 2>/dev/null').out ?? ''), out = [];
@@ -139,7 +139,7 @@ P.xp_open = function(a) {
 	if (a?.port != null) {
 		// 完整原版后台里点到的「路由器:端口」页面（lfx.js 转过来）：按端口找，不认识的也能开
 		let port = +a.port;
-		if (!match('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
@@ -178,12 +178,12 @@ function xp_set_dev(o, a) {
 		let name = trim('' + (a.name ?? '')), ip = trim('' + (a.ip ?? '')), port = +a.port, path = trim('' + (a.path ?? '/')) || '/', mac = lc(trim('' + (a.mac ?? '')));
 		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
 		let bad = xp_ipok(ip); if (bad) die(bad);
-		if (!match('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
-		if (!match(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
-		if (length(mac) && !match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
+		if (length(mac) && !re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
 		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已经加过了：' + x.name);
 		if (length(l) >= 20) die('最多加 20 台');
-		let n = 1; for (let x in l) { let m = match(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
+		let n = 1; for (let x in l) { let m = re_all(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
 		push(l, { id: 'd' + n, name, mac, ip, port, path, https: !!a.https });
 	}
 	cmcp_writej(XP_F, { ...o, devs: l });
@@ -198,9 +198,9 @@ P.xp_set = function(a) {
 	else {
 		let name = trim('' + (a?.name ?? '')), port = +a?.port, path = trim('' + (a?.path ?? '/')) || '/';
 		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
-		if (!match('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
+		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
-		if (!match(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
 		for (let x in xp_found()) if (x.port == port) die('这个端口已经在列表里了：' + x.name);
 		l = filter(l, (x) => +x.port != port);
 		push(l, { name, port, path, https: !!a?.https });

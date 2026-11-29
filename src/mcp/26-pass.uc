@@ -34,7 +34,7 @@ function pass_drop_dev(id) {
 }
 // 请求带的通行证对不对；对的话记下是哪台手机（DEV_ID / DEV）
 function pass_ok(p) {
-	if (type(p) != 'string' || !match(p, /^[a-z0-9]{32}$/)) return false;
+	if (type(p) != 'string' || !re_all(p, /^[a-z0-9]{32}$/)) return false;
 	let e = pass_read()[p];
 	if (type(e) != 'object' || !(e.exp > time())) return false;
 	let d = devs_read()[e.dev];
@@ -46,7 +46,7 @@ function pass_ok(p) {
 }
 // 拿手机钥匙换通行证时核对钥匙：{ id, d, cred（换了新钥匙时是新的，手机要存下） }；钥匙不对返回 null；被复制返回 'copied'
 function dev_renew(cred) {
-	let m = match(type(cred) == 'string' ? cred : '', /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
+	let m = re_all(type(cred) == 'string' ? cred : '', /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) return null;
 	let all = devs_read(), d = all[m[1]], t = time();
 	if (type(d) != 'object') return null;
@@ -75,7 +75,7 @@ function dev_renew(cred) {
 // 字符串的摘要（sha256，没有就 md5）：内容写进只有 root 能读的临时文件再算，不出现在命令行里
 function hash_str(s) {
 	let tf = trim(sh('mktemp /tmp/cmcp_h.XXXXXX').out);
-	if (!match(tf, /^\/tmp\/cmcp_h\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_h\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
 	writefile(tf, s);
 	let r = sh(sprintf('(sha256sum %s 2>/dev/null || md5sum %s) | cut -d" " -f1; rm -f %s', tf, tf, tf)).out;
 	let h = trim(split(r, '\n')[0] ?? '');

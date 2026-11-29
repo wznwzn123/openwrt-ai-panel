@@ -7,7 +7,7 @@
 //       cmcp-compat who              问官网申请尝鲜用哪个邮箱（官网账号的，打码）；自建版还没关联账号时告诉面板去官网登录
 // 报的只有：随机编号（这台路由器自己生成的，不跟账号挂钩）、面板版本、型号、平台、系统版本、内核、内存和闪存大小、
 // 哪些功能能用、开不了的功能和原因。不报账号、IP、设备、网址、钥匙、任何设置的内容。
-// 关掉：面板「我的主页 → 设置 → 帮助改进兼容性」，或者 touch /etc/claude-mcp/compat_off
+// 关掉：面板「系统操作 → 帮助改进、尝鲜」，或者 touch /etc/claude-mcp/compat_off
 // 申请了尝鲜的（面板「帮助改进、尝鲜」里申请，/etc/claude-mcp/beta_want）：上报时带上申请（时间、留言；托管版带专属网址编号让官网认出是谁的，
 // 自建版带关联码 beta_lk：用户在官网登录后把它关联到自己的账号；邮箱一律用官网账号的，不能自己填，用户 11/26 定），官网后台只看到匿名信息；同意 / 拒绝 / 撤销的结果下次上报时带回来（第 95 项）。申请了尝鲜的，关掉兼容上报也照样报型号这些（申请时说清楚了）
 'use strict';
@@ -37,27 +37,27 @@ function rnd(n) {
 // 自建版的关联码：第一次用时生成，一直用同一个（官网那边关联一次就行）
 function mylk() {
 	let s = trim(readfile(LK) ?? '');
-	if (match(s, /^[a-z2-9]{24}$/)) return s;
+	if (L.re_all(s, /^[a-z2-9]{24}$/)) return s;
 	s = rnd(24);
 	if (s) writefile(LK, s);
 	return s;
 }
 function myid() {
 	let s = trim(readfile(ID) ?? '');
-	if (match(s, /^[a-z2-9]{16}$/)) return s;
+	if (L.re_all(s, /^[a-z2-9]{16}$/)) return s;
 	s = rnd(16);
 	if (s) writefile(ID, s);
 	return s;
 }
 function ver() {
 	let o = {};
-	for (let l in split(readfile(L.D + '/version') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
+	for (let l in split(readfile(L.D + '/version') ?? '', '\n')) { let m = L.re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
 	return o;
 }
 // 哪些功能能用（只看有没有对应的工具，不改任何东西）
 function probe() {
 	let rel = {};
-	for (let l in split(readfile('/etc/openwrt_release') ?? '', '\n')) { let m = match(l, /^([A-Z_]+)='?([^']*)'?$/); if (m) rel[m[1]] = m[2]; }
+	for (let l in split(readfile('/etc/openwrt_release') ?? '', '\n')) { let m = L.re_all(l, /^([A-Z_]+)='?([^']*)'?$/); if (m) rel[m[1]] = m[2]; }
 	let model = trim(L.sh("ubus call system board 2>/dev/null | sed -n 's/.*\"model\": *\"\\([^\"]*\\)\".*/\\1/p' | head -n1")) || trim(readfile('/tmp/sysinfo/model') ?? '');
 	let mi = readfile('/proc/meminfo') ?? '', mem = int(+(match(mi, /MemTotal:\s+(\d+)/)?.[1] ?? 0) / 1024);
 	let fl = +trim(L.sh("df -k /overlay 2>/dev/null | awk 'NR>1{s=$2} END{print int(s/1024)}'")) || +trim(L.sh("df -k / 2>/dev/null | awk 'NR>1{s=$2} END{print int(s/1024)}'")) || 0;
@@ -148,7 +148,7 @@ function send() {
 	let noted = L.readj(NOTED, []), cur = v.VER ?? '';
 	if (type(noted) != 'array') noted = [];
 	for (let x in r.fixed ?? []) {
-		if (index(noted, x.key) >= 0 || !match('' + x.ver, /^\d+\.\d+\.\d+$/)) continue;
+		if (index(noted, x.key) >= 0 || !L.re_all('' + x.ver, /^\d+\.\d+\.\d+$/)) continue;
 		let nv = map(split(x.ver, '.'), (n) => +n), cv = map(split(cur || '0.0.0', '.'), (n) => +n || 0), newer = false;
 		for (let i = 0; i < 3; i++) if (nv[i] != cv[i]) { newer = nv[i] > cv[i]; break; }
 		push(noted, x.key);

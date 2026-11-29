@@ -17,7 +17,7 @@ P.traffic = function() {
 	for (let l in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) { let f = split(l, ' '); if (length(f) >= 4 && f[3] != '*') names[lc(f[1])] = f[3]; }
 	let cur = null;
 	for (let l in split(sh("uci -q show dhcp | grep -E '\\.(mac|name)='").out, '\n')) {
-		let m = match(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
+		let m = re_all(l, /^dhcp\.([^.]+)\.(mac|name)='?([^']*)'?$/);
 		if (!m) continue;
 		cur ??= {}; cur[m[1]] ??= {}; cur[m[1]][m[2]] = m[3];
 	}
@@ -44,7 +44,7 @@ P.luci_menu = function(a) {
 	let L = null;
 	try { L = json(sh(sprintf('ubus call session login %s', shq(sprintf('%J', { username: 'cmcp', password: pass, timeout: 60 })))).out); } catch (e) {}
 	let sid = L?.ubus_rpc_session;
-	if (!match(sid ?? '', /^[0-9a-f]{32}$/)) die('读不到 LuCI 的菜单');
+	if (!re_all(sid ?? '', /^[0-9a-f]{32}$/)) die('读不到 LuCI 的菜单');
 	sh(sprintf('ubus call session set %s', shq(sprintf('%J', { ubus_rpc_session: sid, values: { token: sid, username: 'root' } }))));
 	let r = sh(sprintf("HTTP_COOKIE=%s HTTPS=on REQUEST_METHOD=GET SCRIPT_NAME=/cgi-bin/luci PATH_INFO=/admin/menu REQUEST_URI=/cgi-bin/luci/admin/menu SERVER_PORT=443 REMOTE_ADDR=127.0.0.1 timeout 20 %s", shq('sysauth_https=' + sid + '; sysauth=' + sid), shq(LUCI_CGI)));
 	sh(sprintf('ubus call session destroy %s', shq(sprintf('%J', { ubus_rpc_session: sid }))));
@@ -136,7 +136,7 @@ P.speed_last = function() {
 const BK_JOB = '/tmp/cmcp_bkjob.json';
 function bk_cloud() {
 	let c = {};
-	for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = match(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
+	for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
 	if (!c.URL || !c.RKEY) die('还没有设置云端（云端备份是完整版功能）');
 	return c;
 }

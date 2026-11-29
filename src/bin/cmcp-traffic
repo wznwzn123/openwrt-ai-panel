@@ -53,7 +53,7 @@ function devmap(devs) {
 	for (let ip in devs) { let d = devs[ip]; if (d?.mac && d.mac != '00:00:00:00:00:00') { m[d.mac] ??= { v4: {}, v6: {} }; m[d.mac].v4[ip] = 1; } }
 	let nf = getenv('CMCP_TR_NEIGH');
 	for (let l in split(nf ? (readfile(nf) ?? '') : L.sh('ip -6 neigh show 2>/dev/null'), '\n')) {
-		let x = match(l, /^([0-9a-fA-F:]+) .*lladdr ([0-9a-f:]{17})/);
+		let x = L.mac17(match(l, /^([0-9a-fA-F:]+) .*lladdr ([0-9a-f:]+)/), 2);
 		if (!x || match(l, /FAILED|INCOMPLETE/) || match(x[1], /^fe80:/i) || index(x[1], ':') < 0) continue;
 		let mac = lc(x[2]);
 		if (m[mac]) m[mac].v6[lc(x[1])] = 1;
@@ -62,8 +62,8 @@ function devmap(devs) {
 	for (let mac in sort(keys(m))) push(out, { mac, v4: sort(keys(m[mac].v4)), v6: sort(keys(m[mac].v6)) });
 	return out;
 }
-const okip4 = (a) => match(a, /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) != null, okip6 = (a) => match(a, /^[0-9a-f:]+$/) != null && index(a, ':') >= 0;
-const okmac = (a) => match(a, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) != null;
+const okip4 = (a) => L.re_all(a, /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) != null, okip6 = (a) => L.re_all(a, /^[0-9a-f:]+$/) != null && index(a, ':') >= 0;
+const okmac = (a) => L.re_all(a, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) != null;
 // nft：读命名计数器的字节数（u<序号> 上传，d<序号> 下载）
 function nft_read() {
 	let f = getenv('CMCP_TR_NFT'), t = f ? (readfile(f) ?? '') : L.sh('nft list counters table ' + NT + ' 2>/dev/null');
@@ -346,7 +346,7 @@ if (first || length(fresh)) L.writej(KNOWN, known);
 // 6.0 第 2 项：手机的「私有 Wi-Fi 地址」（随机 MAC：第一个字节第二位是 2、6、A、E）——同一台手机换了地址会被当成新设备；
 // 名字跟以前见过的设备一样就说明「可能是它换了地址」，不吓人；推送上有「暂停它上网」按钮，在面板里选多久、确认了才生效
 const rnd_mac = (m) => match(m, /^.[26ae]:/) != null;
-const generic = (n) => !n || match(lc(n), /^(unknown|android|iphone|ipad|localhost|\*|未知设备)$/) != null;
+const generic = (n) => !n || L.re_all(lc(n), /^(unknown|android|iphone|ipad|localhost|\*|未知设备)$/) != null;
 if (readfile(TE + '/off.newdev') == null) for (let d in fresh) {
 	let same = null;
 	if (rnd_mac(d.mac) && !generic(d.name)) for (let m in known) if (m != d.mac && known[m].name == d.name) { same = known[m]; break; }
@@ -364,10 +364,10 @@ if (readfile(TE + '/off.newdev') == null) for (let d in fresh) {
 	if (type(prev) != 'object') prev = {};
 	for (let ifn in split(L.sh("iw dev 2>/dev/null | awk '$1==\"Interface\"{print $2}'"), '\n')) {
 		ifn = trim(ifn);
-		if (!match(ifn, /^[A-Za-z0-9._-]+$/)) continue;
+		if (!L.re_all(ifn, /^[A-Za-z0-9._-]+$/)) continue;
 		let mac = null;
 		for (let l in split(L.sh('iw dev ' + L.shq(ifn) + ' station dump 2>/dev/null'), '\n')) {
-			let m = match(l, /^Station ([0-9a-fA-F:]{17})/);
+			let m = L.mac17(match(l, /^Station ([0-9a-fA-F:]+)/), 1);
 			if (m) { mac = lc(m[1]); continue; }
 			m = match(l, /connected time:\s*(\d+)\s*seconds/);
 			if (m && mac) wifi[mac] = +m[1];
