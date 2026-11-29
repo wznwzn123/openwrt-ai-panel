@@ -145,6 +145,13 @@ function reqlog(msg, t0, r) {
 
 
 function main() {
+	// 卸载脚本直接运行（不经过网页服务）：清掉分流写进插件的东西（用户 11/29，见 42-split.uc 的 sp_purge）。网页服务一定会设 REQUEST_METHOD，从外面传不进这两个变量
+	if (getenv('CMCP_CLI') == 'split_purge' && getenv('REQUEST_METHOD') == null) {
+		let r = null;
+		try { r = sp_purge(getenv('CMCP_PURGE') == '1'); } catch (e) { r = { error: type(e) == 'object' ? e.message : '' + e }; }
+		print(sprintf('%J\n', r));
+		return;
+	}
 	let c = conf();
 	let token = c.token ?? '', ckey = c.ckey ?? '';
 	let path = getenv('PATH_INFO') ?? '';

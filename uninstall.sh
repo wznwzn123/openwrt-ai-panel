@@ -15,6 +15,18 @@ if [ -s /etc/claude-mcp/hub.conf ]; then
 		*) echo "托管网址注销失败（${r:-连不上托管服务}），不用管它：90 天没上线会自动回收" ;;
 	esac
 fi
+# 分流写进代理插件的东西（6.0.2，用户 11/29）：只删面板加的。要在停服务、删程序之前做（用的是面板的接口程序）
+# 普通卸载：分流设置和设备的固定 IP 留着，重装后写回去；--purge：固定 IP 一起删
+SPR=
+if [ -x /www-claude-mcp/cgi-bin/mcp ] && { [ -f /etc/claude-mcp/split.json ] || [ -f /etc/claude-mcp/split_px.json ]; }; then
+	SPP=0; [ "$1" = --purge ] && SPP=1
+	SPR=$(CMCP_CLI=split_purge CMCP_PURGE=$SPP /www-claude-mcp/cgi-bin/mcp 2>/dev/null | tail -n 1)
+	SPD=$(printf '%s' "$SPR" | jsonfilter -e '@.done[*]' 2>/dev/null | tr '\n' ' ' | sed 's/ $//; s/ /、/g')
+	[ -n "$SPD" ] && echo "已删掉分流加在 $SPD 里的设置"
+	SPF=$(printf '%s' "$SPR" | jsonfilter -e '@.pin' 2>/dev/null); [ "${SPF:-0}" -gt 0 ] 2>/dev/null && echo "已删掉分流给设备加的 $SPF 个固定 IP"
+	printf '%s' "$SPR" | jsonfilter -e '@.kept[*]' 2>/dev/null
+	case "$SPR" in *'"error"'*) echo "分流加进代理插件的设置没清完：$(printf '%s' "$SPR" | jsonfilter -e '@.error' 2>/dev/null)" ;; esac
+fi
 for s in cmcp-watchdog claude-mcp; do
 	[ -x /etc/init.d/$s ] && { /etc/init.d/$s stop; /etc/init.d/$s disable; }
 	rm -f /etc/init.d/$s
@@ -71,7 +83,19 @@ RT=${CMCP_ROOT:-}
 [ "$1" = --purge ] && for f in $UCF_LIST; do rm -f "$RT$f"; done
 if [ "$1" = --purge ]; then rm -rf /etc/claude-mcp; echo "已卸载（包括所有设置和记录）"
 else echo "已卸载。设置和记录还在 /etc/claude-mcp，彻底删除请运行：sh /etc/claude-mcp/uninstall.sh --purge"; fi
-echo "提示：OpenClash 覆写/自定义规则里如果加过面板的规则，请在 OpenClash 里自行检查。"
+echo "提示：OpenClash 自定义规则里「不走代理」加的那几行（带 # [cmcp-blacklist]）没有删，不要的话在 OpenClash 里自己删。"
+# 分流清掉以后要重启插件才生效：在终端里先问一次，回车默认不重启（用户 11/29 定：重启会断网 10 到 30 秒）。不在终端里运行的不重启
+SPRS=$(printf '%s' "$SPR" | jsonfilter -e '@.restart[*]' 2>/dev/null | tr '\n' ' ')
+if [ -n "$SPRS" ]; then
+	SPN=$(printf '%s' "$SPR" | jsonfilter -e '@.rname' 2>/dev/null); a=
+	[ -t 0 ] && { printf '现在重启 %s？会断网 10 到 30 秒 [y/N] ' "$SPN"; read -r a; }
+	case "$a" in
+		y|Y|yes|YES)
+			for k in $SPRS; do case "$k" in openclash|nikki|passwall|passwall2|homeproxy|shadowsocksr) [ -x /etc/init.d/$k ] && /etc/init.d/$k restart >/dev/null 2>&1 ;; esac; done
+			echo "已重启 $SPN" ;;
+		*) echo "没有重启 $SPN：它下次重启后分流的规则才失效" ;;
+	esac
+fi
 
 # ---------- 卸载检查：确认没留下面板的东西（只检查、只输出，不再改动任何东西），结果另存一份 ----------
 CK=/tmp/cmcp-uninstall-check.txt; bad=0
@@ -86,6 +110,7 @@ chk "定时任务已删除" '! grep -q "/usr/sbin/cmcp-" /etc/crontabs/root 2>/d
 chk "防火墙规则（限速）已删除" '! { iptables -S 2>/dev/null; ip6tables -S 2>/dev/null; } | grep -q CMCP_RL && ! nft list table inet cmcp_rl >/dev/null 2>&1 && [ ! -e /usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft ]'
 chk "防火墙规则（设备暂停）已删除" '! { iptables -t mangle -S 2>/dev/null; ip6tables -t mangle -S 2>/dev/null; } | grep -q CMCP_PAUSE'
 chk "隧道直连设置已删除（dnsmasq、各代理插件的直连名单）" '! find /tmp /var/etc -maxdepth 3 -name cmcp-tunnel.conf 2>/dev/null | grep -q . && ! grep -rqs "\[cmcp-tunnel\]" /etc/openclash/custom /etc/passwall /usr/share/passwall /usr/share/passwall2 /etc/ssrplus'
+chk "分流加进代理插件的规则已删除" '! grep -qs "\[cmcp-split\]" /etc/openclash/custom/openclash_custom_rules.list /etc/openclash/custom/openclash_custom_chnroute_pass.list /etc/openclash/custom/openclash_custom_chnroute6_pass.list /usr/share/passwall/rules/proxy_host /etc/passwall/rules/proxy_host && ! { uci -q show nikki; uci -q show passwall; uci -q show passwall2; uci -q show homeproxy; } 2>/dev/null | grep -q "\.cmcp_sp_"'
 chk "识别软件的临时设置已放回（dnsmasq、绕过中国大陆）" '! grep -qs "^# cmcp-splearn" /etc/dnsmasq.*.conf && [ ! -e /etc/claude-mcp/spl_bypass.json ]'
 chk "路由器登录账号（rpcd 里的 cmcp）已删除" '! uci -q show rpcd 2>/dev/null | grep -q "username=.cmcp."'
 chk "系统升级保留列表已清理" '! grep -q "cmcp\|claude-mcp" /etc/sysupgrade.conf 2>/dev/null'

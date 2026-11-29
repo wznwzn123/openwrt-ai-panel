@@ -7454,6 +7454,15 @@ function sp_oc_order_bad() {
 	}
 	return false;
 }
+// 去掉自定义规则里分流那几行。规则集声明（rule-providers 里）有 4 行：名字那行带标记，下面 3 行缩进更深；一起去掉
+function sp_oc_strip(s) {
+	let skip = 0;
+	return join('\n', filter(split(s, '\n'), (l) => {
+		if (skip > 0) { if (match(l, /^[ \t]{4,}(type|behavior|path):/)) { skip--; return false; } skip = 0; }
+		if (index(l, SP_MARK) >= 0) { skip = match(l, /^[ \t]+cmcp_sp_/) ? 3 : 0; return false; }
+		return true;
+	}));
+}
 function sp_oc_write(rules) {
 	mkdir(SP_DIR);
 	let old = split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n'), want = {};
@@ -7463,13 +7472,7 @@ function sp_oc_write(rules) {
 	for (let f in want) if (readfile(SP_DIR + '/' + f) != want[f]) { writefile(SP_DIR + '/' + f, want[f]); push(SP_CHG, replace(f, /\.yaml$/, '')); }
 	let s = readfile(SP_CUSTOM);
 	if (s == null) s = 'rules:\n';
-	// 规则集声明（rule-providers 里）有 4 行：名字那行带标记，下面 3 行缩进更深；一起去掉
-	let skip = 0;
-	s = join('\n', filter(split(s, '\n'), (l) => {
-		if (skip > 0) { if (match(l, /^[ \t]{4,}(type|behavior|path):/)) { skip--; return false; } skip = 0; }
-		if (index(l, SP_MARK) >= 0) { skip = match(l, /^[ \t]+cmcp_sp_/) ? 3 : 0; return false; }
-		return true;
-	}));
+	s = sp_oc_strip(s);
 	let rl = join('', map(rules, (g) => sprintf('- RULE-SET,%s,%s %s\n', g.name, g.to, SP_MARK)));
 	let pv = join('', map(rules, (g) => sprintf('  %s: %s\n    type: file\n    behavior: classical\n    path: ./rule_provider/%s.yaml\n', g.name, SP_MARK, g.name)));
 	if (length(rules)) {
@@ -7569,7 +7572,7 @@ function sp_mark(o) {
 	if (any) writefile(ETC + '/split.grp', '1'); else unlink(ETC + '/split.grp');
 }
 /* ---- 别的插件：写规则、备份、重启后检查（说明见上面「别的插件」那一段） ---- */
-const SP_PXS = ETC + '/split_px.json', SP_BAK = ETC + '/split_bak';
+const SP_PXS = ETC + '/split_px.json', SP_BAK = ETC + '/split_bak', SP_PURGED = ETC + '/split.purged'; // split.purged：卸载时清掉了写进插件的规则（见 sp_purge）
 let SP_SJ0 = null; // 这次改之前的 split.json（备份用：分流设置要跟插件设置一起退回）
 function sp_pxs() { let o = cmcp_readj(SP_PXS, {}); return type(o) == 'object' ? o : {}; }
 function sp_uci(cmds, cfg) {
@@ -8211,6 +8214,11 @@ P.split_check = function() {
 	sp_learn_gc();
 	let kind = sp_kind(), o = sp_read();
 	if (!kind) return { ok: true };
+	// 普通卸载清掉了写进插件的规则、分流设置留着（split.purged）：重装后按设置重新写回去，标「还没生效」，等你在分流页点「现在重启」
+	if (stat(SP_PURGED)) {
+		unlink(SP_PURGED);
+		if (sp_clash(kind) || !sp_cap(kind).need) { sp_apply(o, kind); o = sp_read(); }
+	}
 	if (!sp_clash(kind) && sp_cap(kind).need) return { ok: true }; // PassWall 主节点还不是分流类型：分流没写进去，不用查
 	// Nikki：「不走代理」名单跟它的访问控制对不上（还原了备份、原版页面里删了）就补上（48-nikki.uc 的 nk_black_sync，对得上什么也不做）
 	if (kind == 'nikki') for (let f in BL_HOOK) try { f(false); } catch (e) {}
@@ -8280,6 +8288,116 @@ P.split_check = function() {
 	return { ok: true, moved: gone };
 };
 
+/* ---- 卸载时清掉分流写进插件的东西（用户 11/29 定：只删面板加的；删完先问一次要不要重启插件，回车默认不重启）----
+ * uninstall.sh 用 CMCP_CLI=split_purge 直接运行接口程序（不经过网页服务：网页服务一定会设 REQUEST_METHOD，外面传不进这个变量）。
+ * 装着的插件都清（以前换过插件的也会有）：
+ *   OpenClash：自定义规则里带 # [cmcp-split] 的行、规则集文件 cmcp_sp_*.yaml、「不绕过」名单里那一段
+ *   Nikki：cmcp_sp_* 规则
+ *   PassWall / PassWall 2：cmcp_sp_* 分流规则、分流节点里的 cmcp_sp_* 选项、代理列表那一段、面板建的分流节点 cmcp_shunt（是主节点就先换回它的默认节点，也就是换之前你用的）
+ *   HomeProxy：cmcp_sp_* 路由规则、cmcp_rn_* 路由节点、访问控制和网址列表里面板加的（split_px.json 记着），面板改过的「局域网代理模式」改回去
+ *   SSR Plus+：访问控制和网址列表里面板加的
+ * 面板建的节点（cmcp_shunt、cmcp_rn_*）你后来在别处用上了、或者在里面加了自己的规则：留着，说一声。
+ * purge（--purge）：连分流给设备加的固定 IP（dhcp host cmcp_split=1）一起删；普通卸载留着（用户 11/29：重装后分流接着用），并留下 split.purged，重装后 split_check 按设置重新写回去。
+ * 返回 { done: [清了的插件名], kept: [说明], pin: 删了几个固定 IP, restart: [要重启才生效、现在在跑的插件], rname } */
+// 名单文件里面板写的那一段（开头结尾两行注释）：结尾那行找不到就只删两行注释和记着的网址，不往后删
+function sp_blk_strip(f, mine) {
+	let ls = sp_list_read(f);
+	if (!length(ls)) return false;
+	let a = -1, b = -1;
+	for (let i = 0; i < length(ls); i++) { let t = trim(ls[i]); if (t == SP_BLK0 && a < 0) a = i; else if (t == SP_BLK1 && a >= 0 && b < 0) b = i; }
+	let out = a >= 0 && b > a ? [...slice(ls, 0, a), ...slice(ls, b + 1)] : filter(ls, (l) => { let t = trim(l); return t != SP_BLK0 && t != SP_BLK1 && index(mine ?? [], t) < 0; });
+	while (length(out) && trim(out[length(out) - 1]) == '') pop(out);
+	if (join('\n', out) == join('\n', ls)) return false;
+	writefile(f + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : ''));
+	rename(f + '.cmcp_tmp', f);
+	return true;
+}
+// 别的地方有没有用这个段名（选项的值等于它，或者列表里有它）
+// skip(段, 选项名) 返回 true 的不算（比如马上要改掉的主节点那一项）
+function sp_refs(secs, name, skip) {
+	for (let x in secs) {
+		if (x['.name'] == name) continue;
+		for (let k in keys(x)) { if (substr(k, 0, 1) == '.' || (skip && skip(x, k))) continue; let v = x[k]; if (v == name || (type(v) == 'array' && index(v, name) >= 0)) return true; }
+	}
+	return false;
+}
+function sp_purge(purge) {
+	let done = [], kept = [], chg = {}, pin = 0, pxs = sp_pxs(), nm = (k) => SP_PXN[k] ?? k;
+	let mark = (k) => { if (!chg[k]) { chg[k] = true; push(done, nm(k)); } };
+	// OpenClash
+	let s = readfile(SP_CUSTOM);
+	if (s != null) { let t = sp_oc_strip(s); if (t != s) { if (!getenv('CMCP_SP_KIND')) oc_backup_file('custom', SP_CUSTOM); writefile(SP_CUSTOM + '.cmcp_tmp', t); rename(SP_CUSTOM + '.cmcp_tmp', SP_CUSTOM); mark('openclash'); } }
+	for (let f in split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n')) if (match(f, /^cmcp_sp_[dag][0-9]+\.yaml$/)) unlink(SP_DIR + '/' + f);
+	for (let f in [SP_OCPASS, replace(SP_OCPASS, 'chnroute_pass', 'chnroute6_pass')]) if (sp_blk_strip(f, pxs.blk?.[f])) mark('openclash');
+	// Nikki
+	let cmds = [];
+	for (let x in (uci_load('nikki') ?? [])) if (x['.type'] == 'rule' && match(x['.name'], /^cmcp_sp_/)) push(cmds, 'delete ' + shq('nikki.' + x['.name']));
+	if (length(cmds)) { sp_uci(cmds, 'nikki'); mark('nikki'); }
+	// PassWall / PassWall 2
+	for (let kind in ['passwall', 'passwall2']) {
+		if (!length(uci_load(kind) ?? [])) continue;
+		let st = sp_pw(kind), rl = [], c2 = [];
+		for (let x in st.secs) if (x['.type'] == 'shunt_rules' && match(x['.name'], /^cmcp_sp_/)) push(rl, 'delete ' + shq(kind + '.' + x['.name']));
+		for (let x in st.nodes) for (let k in keys(x)) if (match(k, /^cmcp_sp_/)) push(c2, 'delete ' + shq(kind + '.' + x['.name'] + '.' + k));
+		let sn = st.by.cmcp_shunt;
+		if (sn) {
+			// 你在面板建的分流节点里加了自己的规则（选项名是你的分流规则）：留着
+			let mine = {}; for (let x in st.secs) if (x['.type'] == 'shunt_rules' && !match(x['.name'], /^cmcp_sp_/)) mine[x['.name']] = true;
+			let own = length(filter(keys(sn), (k) => mine[k]));
+			let isMain = st.mid == 'cmcp_shunt', dn = sn.default_node, back = isMain && dn && st.by[dn] && dn != 'cmcp_shunt';
+			let other = sp_refs(st.secs, 'cmcp_shunt', (x, k) => x['.type'] == 'global' && k == st.opt); // 老版 PassWall 的 udp_node 也指着它：算在别处用着
+			if (own || other || (isMain && !back)) push(kept, nm(kind) + ' 的「分流（路由器面板）」节点' + (own ? '里有你自己加的规则' : other ? '在别处用着' : '没有能换回去的默认节点') + '，留着没删');
+			else { if (isMain) push(c2, 'set ' + shq(kind + '.@global[0].' + st.opt + '=' + dn)); push(c2, 'delete ' + shq(kind + '.cmcp_shunt')); }
+		}
+		if (length(rl)) push(rl, 'set ' + shq(kind + '.@global[0].flush_set=1'));
+		if (length(rl) || length(c2)) { sp_uci([...rl, ...c2], kind); mark(kind); }
+		if (kind == 'passwall' && sp_blk_strip(sp_pw_rules() + '/proxy_host', pxs.blk?.pw_proxy_host)) mark(kind);
+	}
+	// HomeProxy、SSR Plus+：面板加进列表的（split_px.json 记着）
+	let lists = (kind, cfg, sec, cur, names) => {
+		let pk = pxs[kind] ?? {}, c = [];
+		for (let l in names) {
+			let m = pk[l] ?? [], v = as_list(cur[l]), out = filter(v, (x) => index(m, x) < 0);
+			if (length(out) != length(v)) { push(c, 'delete ' + shq(cfg + '.' + sec + '.' + l)); for (let x in out) push(c, 'add_list ' + shq(cfg + '.' + sec + '.' + l + '=' + x)); }
+		}
+		return c;
+	};
+	let files = (kind, fl) => { let pk = pxs[kind] ?? {}, any = false; for (let f in fl) { let m = pk[f[0]] ?? []; if (!length(m)) continue; let ls = sp_list_read(f[1]), out = filter(ls, (l) => index(m, trim(l)) < 0); if (length(out) != length(ls)) { writefile(f[1] + '.cmcp_tmp', join('\n', out) + (length(out) ? '\n' : '')); rename(f[1] + '.cmcp_tmp', f[1]); any = true; } } return any; };
+	if (length(uci_load('homeproxy') ?? [])) {
+		let h = sp_hp(), c = [];
+		for (let r in h.rules) if (match(r['.name'], /^cmcp_sp_/)) push(c, 'delete ' + shq('homeproxy.' + r['.name']));
+		for (let r in h.rns) if (match(r['.name'], /^cmcp_rn_/)) {
+			if (sp_refs(h.secs, r['.name'], (x, k) => x['.type'] == 'routing_rule' && match(x['.name'], /^cmcp_sp_/))) push(kept, 'HomeProxy 的路由节点「' + sp_lab(r, 'label') + '」在别处用着，留着没删');
+			else push(c, 'delete ' + shq('homeproxy.' + r['.name']));
+		}
+		if (h.by.control) {
+			for (let x in lists('homeproxy', 'homeproxy', 'control', h.ctl, ['lan_direct_mac_addrs', 'lan_global_proxy_mac_addrs', 'lan_proxy_mac_addrs'])) push(c, x);
+			let m0 = pxs.homeproxy?.mode0, left = filter(as_list(h.ctl.lan_direct_mac_addrs), (x) => index(pxs.homeproxy?.lan_direct_mac_addrs ?? [], x) < 0);
+			if (m0 && h.ctl.lan_proxy_mode == 'except_listed' && !length(left)) push(c, 'set ' + shq('homeproxy.control.lan_proxy_mode=' + m0));
+		}
+		if (length(c)) { sp_uci(c, 'homeproxy'); mark('homeproxy'); }
+		if (files('homeproxy', [['dl', SP_R + '/etc/homeproxy/resources/direct_list.txt'], ['pl', SP_R + '/etc/homeproxy/resources/proxy_list.txt']])) mark('homeproxy');
+	}
+	if (length(uci_load('shadowsocksr') ?? [])) {
+		let x = sp_ssr(), c = x.ac ? lists('shadowsocksr', 'shadowsocksr', x.ac['.name'], x.ac, ['lan_bp_ips', 'lan_fp_ips']) : [];
+		if (length(c)) { sp_uci(c, 'shadowsocksr'); mark('shadowsocksr'); }
+		if (files('shadowsocksr', [['wl', SP_R + '/etc/ssrplus/white.list'], ['bl', SP_R + '/etc/ssrplus/black.list']])) mark('shadowsocksr');
+	}
+	// 固定 IP：只有彻底删除时才删（普通卸载留着，重装后分流还对得上设备）
+	if (purge) {
+		let c = [];
+		for (let x in (uci_load('dhcp') ?? [])) if (x['.type'] == 'host' && x.cmcp_split == '1') push(c, 'delete ' + shq('dhcp.' + x['.name']));
+		if (length(c)) { sp_uci(c, 'dhcp'); sp_run('/etc/init.d/dnsmasq reload'); pin = length(c); }
+	}
+	// 记的东西清掉：面板加过什么、改之前的备份（不然以后重启插件起不来时会把面板的规则放回去）
+	unlink(SP_PXS); sh('rm -rf ' + shq(SP_BAK));
+	let o = sp_read(); delete o.pending; delete o.nd;
+	if (!purge && (length(sp_each(o)) || length(o.fam))) { cmcp_writej(SP_F, o); writefile(SP_PURGED, '' + time()); }
+	// 要重启才生效的：改过、现在在跑的
+	let rs = [], run = getenv('CMCP_SP_RUNNING');
+	for (let k in keys(chg)) if (k != 'dhcp' && (run != null ? index(split(run, ' '), k) >= 0 : sh(sprintf('%s/cmcp-proxy running %s', SBIN, shq(k))).code == 0)) push(rs, k);
+	return { done, kept, pin, restart: rs, rname: join('、', map(rs, nm)) };
+}
 // 远程开关（remote.json 的 off：页面名列表）：出了问题的功能先关掉，等热补丁修好再开。大家都能读（view 组）
 P.remote_flags = function() {
 	let off = cmcp_readj(ETC + '/remote.json', null)?.off;
@@ -9424,6 +9542,13 @@ function reqlog(msg, t0, r) {
 
 
 function main() {
+	// 卸载脚本直接运行（不经过网页服务）：清掉分流写进插件的东西（用户 11/29，见 42-split.uc 的 sp_purge）。网页服务一定会设 REQUEST_METHOD，从外面传不进这两个变量
+	if (getenv('CMCP_CLI') == 'split_purge' && getenv('REQUEST_METHOD') == null) {
+		let r = null;
+		try { r = sp_purge(getenv('CMCP_PURGE') == '1'); } catch (e) { r = { error: type(e) == 'object' ? e.message : '' + e }; }
+		print(sprintf('%J\n', r));
+		return;
+	}
 	let c = conf();
 	let token = c.token ?? '', ckey = c.ckey ?? '';
 	let path = getenv('PATH_INFO') ?? '';
