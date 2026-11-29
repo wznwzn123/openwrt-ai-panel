@@ -28,6 +28,8 @@
 .cp-f { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: var(--c); background: var(--cb); white-space: nowrap; }
 .cp-f::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .cp-ok { --c: var(--accent); --cb: color-mix(in oklab, var(--ok) 12%, transparent); } .cp-part { --c: var(--warn); --cb: color-mix(in oklab, var(--warn) 12%, transparent); } .cp-no { --c: var(--danger); --cb: color-mix(in oklab, var(--danger) 12%, transparent); }
+.cp-hot { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cp-hot b { font-weight: 600; color: var(--danger); }
 .cp-empty { padding: 18px; border-radius: 16px; background: var(--glass); border: 1px solid var(--hair); font-size: 14.5px; color: var(--muted); }
 .cp-more { display: block; width: 100%; margin-top: 12px; }
 .cp-note { margin: clamp(24px, 4vw, 34px) 0 0; font-size: 13px; line-height: 1.8; color: var(--muted); }
@@ -68,7 +70,7 @@
         <h2 class="cp-h" id="cpSH">按系统版本</h2>
         <ul class="cp-list" id="cpSys"></ul>
       </section>
-      <p class="cp-note" data-cpd hidden>「能用」按报上来的路由器算：比如「暂停上网 9/10 台」是 10 台里有 9 台能用。没列出来的型号不代表不能装，只是还没有人报过；装不上的时候，安装程序会问你要不要把出错信息发给我们。每台路由器只报一个随机编号、型号、系统和功能，不报账号、IP 和任何设置，面板「系统操作 → 帮助改进、尝鲜」里能关。说明见 <a href="/privacy">隐私政策</a>，系统要求见 <a href="/help">常见问题</a>。</p>
+      <p class="cp-note" data-cpd hidden>「能用」按报上来的路由器算：比如「暂停上网 9/10 台」是 10 台里有 9 台能用。「补丁」是修复补丁装好、装失败和退回的次数，每个补丁每台算一次，只算开着上报的路由器。没列出来的型号不代表不能装，只是还没有人报过；装不上的时候，安装程序会问你要不要把出错信息发给我们。每台路由器只报一个随机编号、型号、系统和功能，不报账号、IP 和任何设置，面板「系统操作 → 帮助改进、尝鲜」里能关。说明见 <a href="/privacy">隐私政策</a>，系统要求见 <a href="/help">常见问题</a>。</p>
     </div>
   </div>
 </main>
@@ -90,10 +92,16 @@
   // 功能名是官网接口给的中文：英文页按编号换（没有的照中文）
   const FEAT_EN = { tunnel: 'Remote access', update: 'One-tap update', pause: 'Pause internet', backup: 'Cloud backup', lfull: 'Full admin page' };
   const feats = (x) => Object.entries(T.feats).map(([k, name]) => chip(EN && FEAT_EN[k] ? FEAT_EN[k] : name, x.feats[k])).join('');
+  // #110 补丁装没装好（每个补丁每台算一次）：功能标签下面一行字，装失败标红（用户 11/29 弹窗选 B）
+  const hotLine = (h) => {
+    if (!h || !(h.ok + h.fail + h.back)) return '';
+    const p = [h.ok ? (EN ? h.ok + ' installed' : '装好 ' + h.ok + ' 次') : '', h.fail ? '<b>' + (EN ? h.fail + ' failed' : '装失败 ' + h.fail + ' 次') + '</b>' : '', h.back ? (EN ? h.back + ' rolled back' : '退回 ' + h.back + ' 次') : ''].filter(Boolean);
+    return '<p class="cp-hot">' + (EN ? 'Patches: ' : '补丁') + ' ' + p.join(EN ? ', ' : '  ') + '</p>';
+  };
   function render() {
     const q = $('cpQ').value.trim().toLowerCase();
     const list = T.models.filter((m) => !q || m.model.toLowerCase().includes(q) || (m.plat || '').toLowerCase().includes(q));
-    $('cpModels').innerHTML = list.length ? list.slice(0, shown).map((m) => '<li class="cp-row"><div class="cp-top"><h3>' + esc(m.model) + '</h3><span>' + cnt(m.n) + '</span></div><p class="cp-sys">' + esc([m.plat, (m.sys || []).join('、')].filter(Boolean).join(' · ')) + '</p><div class="cp-feats">' + feats(m) + '</div></li>').join('')
+    $('cpModels').innerHTML = list.length ? list.slice(0, shown).map((m) => '<li class="cp-row"><div class="cp-top"><h3>' + esc(m.model) + '</h3><span>' + cnt(m.n) + '</span></div><p class="cp-sys">' + esc([m.plat, (m.sys || []).join('、')].filter(Boolean).join(' · ')) + '</p><div class="cp-feats">' + feats(m) + '</div>' + hotLine(m.hot) + '</li>').join('')
       : '<li class="cp-row"><p class="cp-empty" style="margin:0">' + (T.models.length ? '没找到「' + esc(q) + '」：还没有人报过这个型号，不代表不能装。' : '还没有路由器报上来。') + '</p></li>';
     $('cpMore').hidden = list.length <= shown;
     $('cpSys').innerHTML = T.systems.length ? T.systems.map((s) => '<li class="cp-row"><div class="cp-top"><h3>' + esc(s.sys) + '</h3><span>' + cnt(s.n) + '</span></div><div class="cp-feats">' + feats(s) + '</div></li>').join('') : '<li class="cp-row"><p class="cp-empty" style="margin:0">还没有数据。</p></li>';

@@ -95,7 +95,7 @@ ok('标「在 v9.9.9 修好了」', r.ok);
 r = await cp(B, 'send', 'now');
 ok('报过这个问题的路由器：下次上报时收到「修好了，在 v9.9.9」', r.fixed && r.fixed.some((x) => x.key === g.key && x.ver === '9.9.9' && x.title === '一键更新'), JSON.stringify(r.fixed));
 const noted = JSON.parse(fs.readFileSync(B + '/compat_noted.json', 'utf8'));
-ok('推送过一次就记下（不会每天推）', noted.includes(g.key));
+ok('推送过一次就记下（不会每天推）：记成「问题@版本-补丁号」', noted.includes(g.key + '@9.9.9-0'), JSON.stringify(noted));
 ok('没报过「暂停上网」问题的不会收到这条之外的', !(r.fixed || []).some((x) => x.f === 'pause'));
 ok('后台：标了修好的排到后面，写着版本', (await api('/api/admin/compat', null, ADM)).list.find((x) => x.key === g.key).fixed.ver === '9.9.9');
 // ---- 关掉上报 ----
@@ -272,6 +272,74 @@ ok('乱填的：太长的截断，功能名不认识的算「其他」，一次�
 	const nid = fs.existsSync(N + '/compat_id') ? fs.readFileSync(N + '/compat_id', 'utf8').trim() : '';
 	ok('没有 od、hexdump 的固件：随机编号照样生成，上报成功', rn && rn.ok === true && /^[a-z2-9]{16}$/.test(nid), JSON.stringify(rn).slice(0, 200));
 	ok('两台路由器的编号不一样', nid && nid !== id);
+}
+// ---- #111 修好了又报（用户 11/29 定：路由器记下出问题时的版本和补丁号）----
+{
+	const mk = (ver, hot) => { const d = mkRouter(); fs.writeFileSync(d + '/version', 'VER=' + ver + '\nCODE=x\nHOT=' + hot + '\n'); return d; };
+	const setv = (d, ver, hot) => fs.writeFileSync(d + '/version', 'VER=' + ver + '\nCODE=x\nHOT=' + hot + '\n');
+	const WHY = '补丁测试问题：缺 nice 命令';
+	const P = mk('9.9.9', 2);
+	await cp(P, 'fail', 'pause', WHY);
+	const fl = JSON.parse(fs.readFileSync(P + '/compat_fail.json', 'utf8'));
+	ok('#111 记下出问题时的版本和补丁号', fl[0].v === '9.9.9' && fl[0].h === 2, JSON.stringify(fl));
+	setv(P, '9.9.9', 3); // 出问题以后才升级到 V3，第二天才报上去
+	let r = await cp(P, 'send', 'now');
+	ok('#111 上报带着出问题时的版本（不是上报时的）', r.sent.fails[0].v === '9.9.9' && r.sent.fails[0].h === 2, JSON.stringify(r.sent.fails));
+	let L1 = (await api('/api/admin/compat', null, ADM)).list, g1 = L1.find((x) => x.why === WHY);
+	ok('#111 后台面板版本写出问题时的：v9.9.9 V2', g1 && g1.vers.includes('9.9.9 V2'), JSON.stringify(g1 && g1.vers));
+	ok('#111 标修好：补丁号写法 6.0.2-4 / v6.0.2 V4 都认', (await api('/api/admin/compat/fix', { key: g1.key, ver: 'v9.9.9 V3' }, ADM)).ok);
+	let fx = (await H().ctx.storage.get('cpfix'))[g1.key];
+	ok('#111 存成版本 + 补丁号', fx.ver === '9.9.9' && fx.hot === 3 && !fx.re, JSON.stringify(fx));
+	// 另一台 V2 上出的问题、V2 上报：比修好的旧，不算又报
+	const N0 = mk('9.9.9', 2);
+	await cp(N0, 'fail', 'pause', WHY);
+	r = await cp(N0, 'send', 'now');
+	fx = (await H().ctx.storage.get('cpfix'))[g1.key];
+	ok('#111 修好的版本以前出的问题：不改回', !fx.re, JSON.stringify(fx));
+	ok('#111 补丁修好的：只是每天自动上报的不告诉（用户 11/29：补丁不通知 自己上报过的才通知）', !(r.fixed || []).some((x) => x.key === g1.key) && (!fs.existsSync(N0 + '/compat_noted.json') || !JSON.parse(fs.readFileSync(N0 + '/compat_noted.json', 'utf8')).some((x) => x.startsWith(g1.key))), JSON.stringify(r.fixed));
+	// 申请了尝鲜的（自建版：官网登录后关联）：告诉它「装上补丁 V3 就好」
+	const Q = mk('9.9.9', 2);
+	await H().ctx.storage.put('u:u111test', { email: 'q111@x.com' });
+	await cp(Q, 'who');
+	await H().compatLink('u111test', fs.readFileSync(Q + '/beta_lk', 'utf8').trim());
+	fs.writeFileSync(Q + '/beta_want', JSON.stringify({ at: Math.floor(Date.now() / 1000), note: '' }));
+	await cp(Q, 'fail', 'pause', WHY);
+	r = await cp(Q, 'send', 'now');
+	ok('#111 申请了尝鲜的：收到修好在补丁 V3', r.beta && r.beta.st === 'wait' && r.fixed && r.fixed.some((x) => x.key === g1.key && x.ver === '9.9.9' && x.hot === 3), JSON.stringify([r.beta, r.fixed]));
+	let nq = JSON.parse(fs.readFileSync(Q + '/compat_noted.json', 'utf8'));
+	ok('#111 版本一样补丁号更新也推送（记成 @9.9.9-3）', nq.includes(g1.key + '@9.9.9-3'), JSON.stringify(nq));
+	r = await cp(Q, 'send', 'now');
+	ok('#111 第二次上报不再推', JSON.parse(fs.readFileSync(Q + '/compat_noted.json', 'utf8')).filter((x) => x.startsWith(g1.key)).length === 1);
+	// 没带版本的老路由器（-4 以前的 cmcp-compat）：不触发改回
+	const O = mk('9.9.10', 0);
+	fs.writeFileSync(O + '/compat_fail.json', JSON.stringify([{ f: 'pause', why: WHY, at: 1, last: 1, n: 1 }]));
+	r = await cp(O, 'send', 'now');
+	ok('#111 没带版本的老路由器：不改回', !(await H().ctx.storage.get('cpfix'))[g1.key].re && !('v' in r.sent.fails[0]), JSON.stringify(r.sent.fails));
+	// V3 上还出这个问题 → 自动改回没修好
+	const E = mk('9.9.9', 3);
+	await cp(E, 'fail', 'pause', WHY);
+	r = await cp(E, 'send', 'now');
+	fx = (await H().ctx.storage.get('cpfix'))[g1.key];
+	ok('#111 修好的版本上又报：自动改回（记几台、在哪个版本）', fx.re && fx.re.n === 1 && fx.re.v === '9.9.9' && fx.re.h === 3, JSON.stringify(fx));
+	ok('#111 又报的路由器：不再告诉它修好了', !(r.fixed || []).some((x) => x.key === g1.key), JSON.stringify(r.fixed));
+	r = await cp(E, 'send', 'now');
+	ok('#111 同一台再报不重复算', (await H().ctx.storage.get('cpfix'))[g1.key].re.n === 1);
+	const Q2 = mk('9.9.9', 2); await cp(Q2, 'fail', 'pause', WHY); r = await cp(Q2, 'send', 'now');
+	ok('#111 改回以后别的路由器也收不到「修好了」', !(r.fixed || []).some((x) => x.key === g1.key), JSON.stringify(r.fixed));
+	L1 = (await api('/api/admin/compat', null, ADM)).list; g1 = L1.find((x) => x.why === WHY);
+	ok('#111 后台：改回的排最前面 带着标过的版本和又报的台数', L1[0].key === g1.key && g1.fixed.re && g1.fixed.re.n === 1 && g1.fixed.ver === '9.9.9' && g1.fixed.hot === 3 && !('ids' in g1.fixed.re), JSON.stringify(g1.fixed));
+	const al = (await H().ctx.storage.get('alog')) || [];
+	ok('#111 改回记进操作记录（只记第一次）', al.filter((x) => x.op === 'compat-reopen' && x.target === g1.key).length === 1 && /v9\.9\.9 V3 标过修好/.test(al.find((x) => x.op === 'compat-reopen').detail), JSON.stringify(al.slice(0, 2)));
+	ok('#111 再标修好：不能写原来的或更旧的版本', /写更新的版本/.test((await api('/api/admin/compat/fix', { key: g1.key, ver: '9.9.9-3' }, ADM)).error || ''));
+	ok('#111 再标修好：版本号写错', /6\.0\.2 V4/.test((await api('/api/admin/compat/fix', { key: g1.key, ver: '9.9.9 X4' }, ADM)).error || ''));
+	ok('#111 再标修好：写更新的补丁', (await api('/api/admin/compat/fix', { key: g1.key, ver: '9.9.9-4', note: '换了检测办法' }, ADM)).ok);
+	fx = (await H().ctx.storage.get('cpfix'))[g1.key];
+	ok('#111 再标以后：清掉又报、标 again', fx.hot === 4 && !fx.re && fx.again === true, JSON.stringify(fx));
+	await cp(Q, 'fail', 'pause', WHY); r = await cp(Q, 'send', 'now');
+	nq = JSON.parse(fs.readFileSync(Q + '/compat_noted.json', 'utf8'));
+	ok('#111 again：推送过 V3 的路由器再推一次 V4', r.fixed.some((x) => x.key === g1.key && x.hot === 4 && x.again) && nq.includes(g1.key + '@9.9.9-4'), JSON.stringify(nq));
+	ok('#111 安装失败的问题不能标到补丁', /补丁修不了/.test((await api('/api/admin/compat/fix', { key: 'iinstall-0123456789', ver: '9.9.9 V4' }, ADM)).error || ''));
+	ok('#111 取消标记：连又报一起清掉', (await api('/api/admin/compat/fix', { key: g1.key, ver: null }, ADM)).ok && !(await H().ctx.storage.get('cpfix'))[g1.key]);
 }
 server.close();
 console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));

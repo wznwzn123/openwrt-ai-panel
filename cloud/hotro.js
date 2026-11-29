@@ -6,6 +6,8 @@
 // - 6.0.1 起每个版本发布时带一个 V0（正式版原样），能一直退回原样
 // - 分到哪一批：sha256(编号 | 补丁号) 的前两个字节 % 100。托管版的编号是专属网址编号，自建版是兼容上报的随机编号；
 //   关了兼容上报的自建版、V9 及以前的老 cmcp-hot（不带参数）只在「全部」那一批
+// - #110（用户 11/29 定）：开着兼容上报的路由器（报结果时带随机编号、官网有它 90 天内的兼容记录），按兼容记录里的型号记装没装好（dm），
+//   后台「兼容性」「补丁」和官网兼容情况页按型号合计；关了兼容上报的不算进型号（托管版也不用安装时报的型号）
 // 存：hr:<版本>-<编号> 每个补丁的推送记录；hp:<s:专属网址编号 | i:随机编号> 按台固定；m:hbp 尝鲜路由器最近打开面板的时间
 import { scrub } from './compat.js';
 
@@ -24,7 +26,10 @@ const sha = async (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encod
 export async function hrBucket(key, n) { const d = new Uint8Array(await sha(key + '|' + n)); return (d[0] * 256 + d[1]) % 100; }
 const kh8 = async (key) => hex(await sha('hr|' + key)).slice(0, 8);
 const ipk = async (ip) => hex(await sha('hri|' + (ip || '?'))).slice(0, 16);
-const trim = (r) => ({ ...r, fails: (r.fails || []).slice(-50), okk: (r.okk || []).slice(-2000), log: (r.log || []).slice(-30) });
+const trim = (r) => ({ ...r, fails: (r.fails || []).slice(-50), okk: (r.okk || []).slice(-2000), log: (r.log || []).slice(-30), ...(r.dm ? { dm: Object.fromEntries(Object.entries(r.dm).slice(-2000)) } : {}) });
+// 每台最后一次的结果：ok 装好、fail 装失败（自检不过已自动换回原来的）、back 按后台的意思退回到这个补丁
+const setDm = (r, kh, m, st) => { if (!m) return; r.dm = r.dm || {}; delete r.dm[kh]; r.dm[kh] = [m, st]; };
+export const HR_RES = { ok: '装好', fail: '装失败', back: '退回' };
 const say = (r, t, now) => { (r.log = r.log || []).push({ at: now, t }); };
 
 export function installHotRo(Hub) {
@@ -139,8 +144,12 @@ export function installHotRo(Hub) {
 			const k = 'hr:' + base + '-' + n, r = await this._hrGet(k);
 			if (!r) return { st: 200, ok: true, skip: true };
 			const now = Date.now(), kh = await kh8(key), back = !!b.back;
+			// #110：型号只从兼容记录里拿（开着兼容上报才带随机编号）
+			let model = '';
+			if (ID_RE.test(String(b.id || ''))) { const c = await this.ctx.storage.get('cp:' + b.id); if (c && now - (c.last || 0) < 90 * DAY) model = str(c.model, 80) || '没认出型号'; }
 			if (b.ok) {
 				if (!back && !r.okk.includes(kh)) { r.okk.push(kh); r.okn = (r.okn || 0) + 1; }
+				setDm(r, kh, model, back ? 'back' : 'ok');
 				r.fails = r.fails.filter((x) => x.kh !== kh || !x.soft);
 				await this._hrPut(k, r);
 				return { st: 200, ok: true };
@@ -148,6 +157,7 @@ export function installHotRo(Hub) {
 			const err = str(scrub(b.err), 200) || '没说原因', soft = SOFT.test(err);
 			const f = r.fails.find((x) => x.kh === kh && x.err === err && !!x.back === back);
 			if (f) { f.c = (f.c || 1) + 1; f.at = now; } else r.fails.push({ kh, key, kind, err, at: now, c: 1, soft, back });
+			if (!soft && !back) setDm(r, kh, model, 'fail');
 			let paused = false;
 			if (!soft && !back && LIVE.includes(r.stage)) {
 				r.prev = r.stage; r.stage = 'paused'; r.at = now; paused = true;
@@ -178,7 +188,7 @@ export function installHotRo(Hub) {
 					if (x.n === 0) { out.push({ base: g.base, n: 0, stage: 'v0', notes: '正式版原样', at: x.at || 0 }); continue; }
 					const r = recs[x.n]; if (!r) continue;
 					out.push({ base: g.base, n: x.n, notes: r.notes || x.notes || '', stage: r.stage, prev: r.prev || '', at: r.at, made: r.made, pub: x.at || 0,
-						next: NEXT[r.stage] ? r.at + GAP : 0, okn: r.okn || 0, fails: r.fails.slice().reverse(), log: r.log.slice().reverse() });
+						next: NEXT[r.stage] ? r.at + GAP : 0, okn: r.okn || 0, fails: r.fails.slice().reverse(), log: r.log.slice().reverse(), bym: dmSum(r.dm) });
 				}
 			}
 			const pins = [];
@@ -186,6 +196,21 @@ export function installHotRo(Hub) {
 			out.sort((a, b) => (a.base === b.base ? b.n - a.n : verNewer(b.base, a.base) ? 1 : -1));
 			return { list: out, pins, active: await this._hrActive(now), beta: (await this._hrBeta()).size };
 		}); },
+		// #110：所有补丁按型号合计（每个补丁每台算一次，看最后一次的结果）。pt = 每个补丁各几台（后台用，官网只给合计）
+		async hotByModel() {
+			const out = {};
+			for (const [k, r] of await this.ctx.storage.list({ prefix: 'hr:' })) {
+				if (!r || !r.dm) continue;
+				const v = k.slice(3);
+				for (const x of dmSum(r.dm)) {
+					const o = out[x.model] || (out[x.model] = { model: x.model, ok: 0, fail: 0, back: 0, pt: [] });
+					o.ok += x.ok; o.fail += x.fail; o.back += x.back;
+					o.pt.push({ v, base: r.base, n: r.n, ok: x.ok, fail: x.fail, back: x.back });
+				}
+			}
+			for (const o of Object.values(out)) o.pt.sort((a, b) => (a.base === b.base ? b.n - a.n : verNewer(b.base, a.base) ? 1 : -1));
+			return out;
+		},
 		// 有几个补丁暂停着（后台菜单上的红点）
 		async hotPausedN() {
 			let n = 0;
@@ -248,5 +273,11 @@ export function installHotRo(Hub) {
 		async hotBases() { const s = new Set(); for (const [, r] of await this.ctx.storage.list({ prefix: 'hr:' })) if (r && r.base) s.add(r.base); return [...s]; },
 		async hotBackSet() { const s = new Set(); for (const [k, r] of await this.ctx.storage.list({ prefix: 'hr:' })) if (r && r.stage === 'back') s.add(k.slice(3)); return s; },
 	});
+}
+// 一个补丁的结果按型号合计：[{ model, ok, fail, back }]，装失败多的排前面
+function dmSum(dm) {
+	const m = {};
+	for (const [md, st] of Object.values(dm || {})) { const o = m[md] || (m[md] = { model: md, ok: 0, fail: 0, back: 0 }); if (st in o) o[st]++; }
+	return Object.values(m).sort((a, b) => b.fail - a.fail || b.ok + b.back - a.ok - a.back || (a.model < b.model ? -1 : 1));
 }
 const verNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };

@@ -10,6 +10,10 @@
 //   托管版的专属网址编号、自建版的邮箱只存在这里用来认人和通知结果（托管版推送，自建版发邮件），管理后台的接口不返回
 // - 用户 11/26 定：申请用的邮箱一律是官网账号的邮箱，不能自己填。托管版就是这台路由器主账号的；自建版先在官网登录、
 //   把路由器的关联码（beta_lk，路由器自己生成的随机串）关联到账号（/app?bl=关联码）。面板上只显示打码的邮箱（me***@qq.com）
+// - #111（用户 11/29 定「路由器记下出问题时的版本」）：路由器记下每个问题出现时的版本和补丁号（v、h，hot-6.0.2-4 起），
+//   修好的版本也能标到补丁（6.0.2 V4）。标了修好以后，又有路由器在这个版本或更新的版本上报同一个问题 → 自动改回「没修好」（cpfix 里记 re），
+//   不再告诉路由器修好了；后台标红。再标修好要写比原来新的版本，推送会再发一次（again）。没带版本的老路由器不会触发改回
+// - #110：补丁装没装好按型号合计（hotro.js hotByModel），后台这一页和官网兼容表都显示
 const DAY = 86400e3, KEEP = 90 * DAY;
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const ID_RE = /^[a-z2-9]{16}$/;
@@ -39,6 +43,12 @@ const mask = (e) => { const [a, b] = String(e || '').split('@'); if (!b) return 
 export const BETA_ST = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' };
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 const okVer = (v) => /^\d+\.\d+\.\d+$/.test(String(v || ''));
+// 版本 + 补丁号：比较 (a, ah) 是不是 ≥ (b, bh)
+const verGe = (a, ah, b, bh) => (verLt(a, b) ? false : verLt(b, a) ? true : (+ah || 0) >= (+bh || 0));
+// 修好的版本：6.0.2、v6.0.2、6.0.2 V4、6.0.2-4
+export function fixVer(t) { const m = /^v?(\d+\.\d+\.\d+)(?:\s*(?:[Vv]|-)\s*(\d{1,4}))?$/.exec(String(t || '').trim()); return m ? { ver: m[1], hot: +(m[2] || 0) } : null; }
+export const verTxt = (v, h) => 'v' + v + (+h ? ' V' + h : '');
+const idh = async (id) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cpr|' + id)))].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
 // 路由器报上来的「能不能用」：只认这些键，值只认短字符串
 const CAPS = ['fw', 'pkg', 'nft', 'ipset', 'pause', 'verify', 'crypt', 'rpcd', 'cfd', 'wifi', 'ucode', 'proxy'];
 
@@ -82,12 +92,27 @@ export function installCompat(Hub) {
 			const caps = {}; for (const k of CAPS) if (b.caps && b.caps[k] != null) caps[k] = str(b.caps[k], 24);
 			// 开不了的功能：跟以前报过的合并（同一个问题只留一条，记第一次和最近一次），最多 20 条
 			const fails = Array.isArray(old.fails) ? old.fails.filter((x) => now - (x.last || x.at || 0) < KEEP) : [];
+			const fix = (await this.ctx.storage.get('cpfix')) || {};
+			let fixCh = false;
 			for (const x of Array.isArray(b.fails) ? b.fails.slice(0, 10) : []) {
 				const f = FEATS[x && x.f] ? x.f : 'other', why = str(scrub(x && x.why), 300);
 				if (!why) continue;
+				// 出问题时的版本和补丁号（hot-6.0.2-4 起的路由器带）
+				const fv = okVer(x.v) ? String(x.v) : '', fh = fv ? Math.max(0, Math.min(9999, Math.floor(+x.h || 0))) : 0;
 				const key = await issueKey(f, why), y = fails.find((z) => z.key === key);
-				if (y) { y.last = now; y.why = why; y.ver = str(b.ver, 16); } else fails.push({ key, f, why, at: now, last: now, ver: str(b.ver, 16) });
+				if (y) { y.last = now; y.why = why; y.ver = str(b.ver, 16); if (fv) { y.fv = fv; y.fh = fh; } else { delete y.fv; delete y.fh; } }
+				else fails.push({ key, f, why, at: now, last: now, ver: str(b.ver, 16), ...(fv ? { fv, fh } : {}) });
+				// #111 修好了又报：出问题时的版本 ≥ 标的修好版本
+				const z = fix[key];
+				if (z && fv && okVer(z.ver) && verGe(fv, fh, z.ver, z.hot)) {
+					const h = await idh(id), re = z.re || (z.re = { at: now, n: 0, ids: [] });
+					if (!re.ids.includes(h)) { re.ids = [...re.ids, h].slice(-50); re.n = (re.n || 0) + 1; }
+					re.last = now; re.v = fv; re.h = fh;
+					if (re.n === 1 && re.at === now) await this.alog('compat-reopen', key, verTxt(z.ver, z.hot) + ' 标过修好 又有路由器在 ' + verTxt(fv, fh) + ' 上报（' + (FEATS[f] || '其他') + '）', 'system');
+					fixCh = true;
+				}
 			}
+			if (fixCh) await this.ctx.storage.put('cpfix', fix);
 			// 尝鲜申请（第 95 项）：路由器带着申请时间；拒绝 / 撤销以后，只有比那次决定更晚的申请才算重新申请
 			let ap = old.ap || (old.beta ? { st: old.betaOk ? 'ok' : 'wait', at: old.betaAt || now, pid: '', note: '' } : null), apErr = '';
 			if (b.beta !== true) ap = null;
@@ -106,8 +131,10 @@ export function installCompat(Hub) {
 				mem: Math.max(0, Math.min(65536, +b.mem || 0)), flash: Math.max(0, Math.min(1048576, +b.flash || 0)), caps, fails: fails.slice(-20), ap, beta: !!ap, betaOk: !!ap && ap.st === 'ok', betaAt: ap ? ap.at : 0 };
 			await this.ctx.storage.put('cp:' + id, rec);
 			// 告诉路由器：报过的问题里哪些修好了（在哪个版本）、尝鲜挑中了没有、有没有比正式版新的尝鲜版
-			const fix = (await this.ctx.storage.get('cpfix')) || {}, fixed = [];
-			for (const x of rec.fails) { const z = fix[x.key]; if (z && okVer(z.ver)) fixed.push({ key: x.key, f: x.f, title: FEATS[x.f] || '其他', ver: z.ver, note: z.note || '' }); }
+			const fixed = [];
+			// 补丁修好的（hot）只告诉申请了尝鲜的（用户 11/29 18:3x：补丁不通知，自己上报过的才通知；每天自动上报的不推）
+			const act = !!rec.ap && (rec.ap.st === 'ok' || rec.ap.st === 'wait');
+			for (const x of rec.fails) { const z = fix[x.key]; if (z && okVer(z.ver) && !z.re && (!z.hot || act)) fixed.push({ key: x.key, f: x.f, title: FEATS[x.f] || '其他', ver: z.ver, ...(z.hot ? { hot: z.hot } : {}), ...(z.again ? { again: true } : {}), note: z.note || '' }); }
 			let beta = null;
 			if (rec.betaOk) { const p = await this.meta('prerel'); beta = { ok: true, st: 'ok', ...(p && p.tag ? { tag: p.tag, ver: p.ver } : {}) }; }
 			else if (rec.ap) beta = { ok: false, st: rec.ap.st, at: rec.ap.at, dec: rec.ap.dec || 0 };
@@ -124,7 +151,7 @@ export function installCompat(Hub) {
 				n++;
 				for (const x of r.fails || []) {
 					const g = groups[x.key] || (groups[x.key] = { key: x.key, f: x.f, title: FEATS[x.f] || '其他', why: x.why, n: 0, models: {}, vers: {}, sys: {}, first: x.at, last: x.last, src: 'auto' });
-					g.n++; g.models[r.model || '没认出型号'] = (g.models[r.model || '没认出型号'] || 0) + 1; g.vers[x.ver || r.ver || '?'] = 1; g.sys[r.sys || '?'] = (g.sys[r.sys || '?'] || 0) + 1;
+					g.n++; g.models[r.model || '没认出型号'] = (g.models[r.model || '没认出型号'] || 0) + 1; g.vers[x.fv ? x.fv + (x.fh ? ' V' + x.fh : '') : x.ver || r.ver || '?'] = 1; g.sys[r.sys || '?'] = (g.sys[r.sys || '?'] || 0) + 1;
 					g.first = Math.min(g.first, x.at); g.last = Math.max(g.last, x.last);
 				}
 				// 尝鲜申请：只给匿名信息（不给专属网址编号、邮箱）
@@ -142,12 +169,18 @@ export function installCompat(Hub) {
 				g.first = Math.min(g.first, x.at); g.last = Math.max(g.last, x.at); g.codes.push(x.code);
 			}
 			const fix = (await this.ctx.storage.get('cpfix')) || {};
-			const list = Object.values(groups).map((g) => ({ ...g, models: Object.entries(g.models).sort((a, b) => b[1] - a[1]).map(([model, c]) => ({ model, n: c })), vers: Object.keys(g.vers).sort(), sys: Object.entries(g.sys).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, c]) => ({ sys: s, n: c })), fixed: fix[g.key] || null })).sort((a, b) => (!!a.fixed - !!b.fixed) || b.n - a.n || b.last - a.last);
+			// 修好了又报的（re）算没修好、排最前面；不往外给路由器编号的摘要
+			const fx = (z) => (z ? { ver: z.ver, hot: z.hot || 0, note: z.note || '', at: z.at || 0, ...(z.re ? { re: { at: z.re.at, last: z.re.last || z.re.at, n: z.re.n || 0, v: z.re.v || '', h: z.re.h || 0 } } : {}) } : null);
+			const rk = (g) => (g.fixed ? (g.fixed.re ? -1 : 1) : 0);
+			const list = Object.values(groups).map((g) => ({ ...g, models: Object.entries(g.models).sort((a, b) => b[1] - a[1]).map(([model, c]) => ({ model, n: c })), vers: Object.keys(g.vers).sort(), sys: Object.entries(g.sys).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, c]) => ({ sys: s, n: c })), fixed: fx(fix[g.key]) })).sort((a, b) => rk(a) - rk(b) || b.n - a.n || b.last - a.last);
 			// 同一个申请人有几台
 			const per = {}; for (const v of vol) if (v.pid) per[v.pid] = (per[v.pid] || 0) + 1;
 			for (const v of vol) v.pidN = v.pid ? per[v.pid] : 1;
 			const ord = { wait: 0, ok: 1, no: 2, rev: 3 };
-			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at) };
+			// #110 补丁装没装好，按型号（装失败多的在前）
+			const hm = this.hotByModel ? await this.hotByModel() : {};
+			const hot = Object.values(hm).sort((a, b) => b.fail - a.fail || b.ok + b.back + b.fail - a.ok - a.back - a.fail || (a.model < b.model ? -1 : 1));
+			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at), hot };
 		},
 		// 标「在 vX 修好了」：自动上报的，路由器下次上报时收到推送；安装失败的，给认得出账号的人发邮件（重新运行安装命令就好）
 		compatFix(key, ver, note) { return this.lock(() => this._compatFix(key, ver, note)); },
@@ -156,8 +189,13 @@ export function installCompat(Hub) {
 			if (!/^i?[a-z]+-[0-9a-f]{10}$/.test(key)) return { st: 400, error: '问题编号不对' };
 			const fix = (await this.ctx.storage.get('cpfix')) || {};
 			if (ver === null) { delete fix[key]; await this.ctx.storage.put('cpfix', fix); return { st: 200, ok: true }; }
-			if (!okVer(String(ver || '').replace(/^v/, ''))) return { st: 400, error: '版本号写成 6.0.1 这样' };
-			fix[key] = { ver: String(ver).replace(/^v/, ''), note: str(note, 200), at: Date.now() };
+			const fvv = fixVer(ver);
+			if (!fvv) return { st: 400, error: '版本号写成 6.0.3 或 6.0.2 V4 这样' };
+			// 修好了又报的：再标要比原来标的新（原来那个版本已经证明没修好）
+			const old = fix[key];
+			if (old && old.re && !verGe(fvv.ver, fvv.hot, old.ver, (old.hot || 0) + 1)) return { st: 400, error: verTxt(old.ver, old.hot) + ' 上还有人报：写更新的版本' };
+			if (key.startsWith('i') && fvv.hot) return { st: 400, error: '安装失败的问题补丁修不了：写正式版的版本号' };
+			fix[key] = { ver: fvv.ver, ...(fvv.hot ? { hot: fvv.hot } : {}), note: str(note, 200), at: Date.now(), ...(old && old.re ? { again: true, was: verTxt(old.ver, old.hot) } : {}) };
 			await this.ctx.storage.put('cpfix', fix);
 			let mailed = 0;
 			if (key.startsWith('i')) {
@@ -171,7 +209,7 @@ export function installCompat(Hub) {
 					}
 				}
 			}
-			await this.alog('compat-fix', key, '标为在 v' + fix[key].ver + ' 修好' + (mailed ? '，发了 ' + mailed + ' 封邮件' : ''));
+			await this.alog('compat-fix', key, '标为在 ' + verTxt(fix[key].ver, fix[key].hot) + ' 修好' + (fix[key].was ? '（' + fix[key].was + ' 没修好）' : '') + (mailed ? '，发了 ' + mailed + ' 封邮件' : ''));
 			return { st: 200, ok: true, mailed };
 		},
 		// 管理后台处理尝鲜申请：ok 同意、no 拒绝、rev 撤销这台、revp 撤销这个申请人的全部设备（撤销 / 拒绝后要重新申请）
@@ -233,7 +271,7 @@ export function installCompat(Hub) {
 				const row = byModel[m] || (byModel[m] = { model: m, n: 0, sys: {}, plat: r.plat || '', feats: {} });
 				row.n++; row.sys[s] = (row.sys[s] || 0) + 1;
 				const sr = bySys[s] || (bySys[s] = { sys: s, n: 0, feats: {} }); sr.n++;
-				const ff = { tunnel: r.caps.cfd, update: r.caps.verify, pause: r.caps.pause, backup: r.caps.crypt, lfull: r.caps.rpcd };
+				const cs = r.caps || {}, ff = { tunnel: cs.cfd, update: cs.verify, pause: cs.pause, backup: cs.crypt, lfull: cs.rpcd };
 				for (const [f, v] of Object.entries(ff)) {
 					if (v == null) continue;
 					for (const t of [row.feats, sr.feats]) { const z = t[f] || (t[f] = { ok: 0, n: 0 }); z.n++; if (yes(v)) z.ok++; }
@@ -241,6 +279,9 @@ export function installCompat(Hub) {
 				// 报过「开不了」的功能也算进去
 				for (const x of r.fails || []) if (x.f in ff) { const z = row.feats[x.f] || (row.feats[x.f] = { ok: 0, n: 0 }); z.n++; }
 			}
+			// #110 补丁装没装好（只给合计次数，每个补丁每台算一次）
+			const hm = this.hotByModel ? await this.hotByModel() : {};
+			for (const [m, h] of Object.entries(hm)) if (byModel[m]) byModel[m].hot = { ok: h.ok, fail: h.fail, back: h.back };
 			const fin = (o) => Object.values(o).map((x) => ({ ...x, ...(x.sys && typeof x.sys === 'object' ? { sys: Object.entries(x.sys).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k) } : {}) })).sort((a, b) => b.n - a.n);
 			const out = { at: now, routers: n, models: fin(byModel).slice(0, 300), systems: fin(bySys).slice(0, 40), feats: { tunnel: FEATS.tunnel, update: FEATS.update, pause: FEATS.pause, backup: FEATS.backup, lfull: FEATS.lfull } };
 			await this.setMeta('cptable', out);

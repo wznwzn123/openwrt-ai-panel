@@ -191,6 +191,41 @@ const vl = (await adm('versions')).j;
 ok('公告版本下拉不列 V0', !vl.list.some((x) => x.hot === 0 && x.base), JSON.stringify(vl.list.slice(0, 6)));
 
 
+// ⑩b #110（用户 11/29 定：只算开着兼容上报的）补丁装没装好按型号合计
+{
+	const IA = 'mdla2222222222aa', IB = 'mdlb2222222222bb', IC = 'mdlc2222222222cc', ID = 'mdld2222222222dd', IE = 'mdle2222222222ee';
+	await S.put('cp:' + IA, { last: NOW, model: 'Test A', caps: {} }); await S.put('cp:' + IB, { last: NOW, model: 'Test B', caps: {} });
+	await S.put('cp:' + IC, { last: NOW, model: 'Test C', caps: {} }); await S.put('cp:' + ID, { last: NOW - 91 * 86400e3, model: 'Test D', caps: {} });
+	await S.put('cp:' + IE, { last: NOW, model: '', caps: {} });
+	const base = '6.0.0', n = 4;
+	await rep({ v: base, n, ok: true, err: '', id: IA });
+	await rep({ v: base, n, ok: false, err: '自检没过 已换回原来的', id: IB });
+	await rep({ v: base, n, ok: false, err: '下载失败', id: IC });
+	await rep({ v: base, n, ok: true, err: '', id: ID });
+	await rep({ v: base, n, ok: true, err: '', id: IE });
+	await rep({ v: base, n: 3, ok: true, err: '', back: true, id: IA });
+	let r4 = await hr(base, n);
+	const dmv = Object.values(r4.dm || {});
+	ok('#110 按兼容记录里的型号记每台结果', dmv.some((x) => x[0] === 'Test A' && x[1] === 'ok') && dmv.some((x) => x[0] === 'Test B' && x[1] === 'fail'), JSON.stringify(r4.dm));
+	ok('#110 下载失败（网络）不算', !dmv.some((x) => x[0] === 'Test C'));
+	ok('#110 兼容记录 90 天没更新的不算型号', !dmv.some((x) => x[0] === 'Test D'));
+	ok('#110 兼容记录里没型号的算「没认出型号」', dmv.some((x) => x[0] === '没认出型号'));
+	ok('#110 退回记在退回到的补丁上', Object.values((await hr(base, 3)).dm || {}).some((x) => x[0] === 'Test A' && x[1] === 'back'), JSON.stringify((await hr(base, 3)).dm));
+	await rep({ v: base, n, ok: true, err: '', id: IB });
+	r4 = await hr(base, n);
+	ok('#110 同一台后来装好了：算装好（看最后一次）', Object.values(r4.dm).filter((x) => x[0] === 'Test B').length === 1 && Object.values(r4.dm).some((x) => x[0] === 'Test B' && x[1] === 'ok'));
+	await rep({ v: base, n, ok: false, err: '自检没过 已换回原来的', id: IB });
+	const ca = (await adm('compat')).j, ha = ca.hot.find((x) => x.model === 'Test A'), hb = ca.hot.find((x) => x.model === 'Test B');
+	ok('#110 后台兼容性：按型号合计 带每个补丁', ha && ha.ok === 1 && ha.back === 1 && ha.fail === 0 && ha.pt.length === 2 && ha.pt[0].n === 4 && hb && hb.fail === 1, JSON.stringify(ca.hot));
+	ok('#110 后台兼容性：装失败多的排前面', ca.hot[0].model === 'Test B', JSON.stringify(ca.hot.map((x) => x.model)));
+	const hp = (await adm('hot')).j.list.find((x) => x.base === base && x.n === n);
+	ok('#110 后台补丁页：每个补丁按型号', hp && hp.bym && hp.bym[0].model === 'Test B' && hp.bym[0].fail === 1 && hp.bym.some((x) => x.model === 'Test A' && x.ok === 1), JSON.stringify(hp && hp.bym));
+	await S.delete('m:cptable');
+	const tb = (await call('/api/compat/table')).j, ta = tb.models.find((x) => x.model === 'Test A');
+	ok('#110 官网兼容表：型号那一行带补丁合计（只有数字）', ta && ta.hot && ta.hot.ok === 1 && ta.hot.back === 1 && ta.hot.fail === 0 && !('pt' in ta.hot), JSON.stringify(ta));
+	ok('#110 官网兼容表不出现编号', !JSON.stringify(tb).includes(IA) && !JSON.stringify(tb).includes('"dm"'));
+}
+
 // ⑪ 补丁记录 180 天后删除（隐私政策写的）
 NOW += 181 * 86400e3; await hub.hotTick([]);
 ok('补丁记录 180 天后删除', !(await S.list({ prefix: 'hr:' })).size);

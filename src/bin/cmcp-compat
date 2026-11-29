@@ -51,7 +51,7 @@ function myid() {
 }
 function ver() {
 	let o = {};
-	for (let l in split(readfile(L.D + '/version') ?? '', '\n')) { let m = L.re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
+	for (let l in split(readfile(D + '/version') ?? '', '\n')) { let m = L.re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; } // D 就是 /etc/claude-mcp（测试时换成临时目录）
 	return o;
 }
 // 哪些功能能用（只看有没有对应的工具，不改任何东西）
@@ -97,8 +97,10 @@ function fail(f, why) {
 	if (!length(trim(why))) return;
 	let l = L.readj(FAIL, []);
 	if (type(l) != 'array') l = [];
-	for (let x in l) if (x.f == f && x.why == why) { x.n = (x.n ?? 1) + 1; x.last = L.now(); L.writej(FAIL, l); return; }
-	push(l, { f, why, at: L.now(), last: L.now(), n: 1 });
+	// 记下出问题时的版本和补丁号（#111：官网判断「标了修好的版本上还出这个问题」，升级前出的问题升级后才报上去也不会算错）
+	let v = ver(), vv = L.re_all(v.VER ?? '', /^\d+\.\d+\.\d+$/) ? v.VER : '', vh = +(v.HOT ?? 0) || 0;
+	for (let x in l) if (x.f == f && x.why == why) { x.n = (x.n ?? 1) + 1; x.last = L.now(); x.v = vv; x.h = vh; L.writej(FAIL, l); return; }
+	push(l, { f, why, at: L.now(), last: L.now(), n: 1, v: vv, h: vh });
 	L.writej(FAIL, slice(l, -20));
 }
 // 申请人：托管版是专属网址编号和路由器钥匙（官网凭它认出主账号，只用来认人和推送结果），自建版是关联码
@@ -131,7 +133,7 @@ function send() {
 	if (!id) return { error: 'no id' };
 	let v = ver(), p = probe();
 	let full = !stat(OFF) || beta, fails = full ? L.readj(FAIL, []) : [];
-	let body = !full ? { id, ver: v.VER ?? '', beta } : { id, ver: v.VER ?? '', code: v.CODE ?? '', ...p, fails: map(type(fails) == 'array' ? fails : [], (x) => ({ f: x.f, why: x.why })), beta };
+	let body = !full ? { id, ver: v.VER ?? '', beta } : { id, ver: v.VER ?? '', code: v.CODE ?? '', ...p, fails: map(type(fails) == 'array' ? fails : [], (x) => (x.v ? { f: x.f, why: x.why, v: x.v, h: +x.h || 0 } : { f: x.f, why: x.why })), beta };
 	if (beta) body.app = beta_app();
 	let tmp = '/tmp/cmcp_compat_body.json';
 	writefile(tmp, sprintf('%J', body));
@@ -144,16 +146,23 @@ function send() {
 	if (body.app) { delete body.app.rkey; delete body.app.lk; } // 留给面板看的那份不存钥匙和关联码
 	r.at = L.now(); r.sent = body;
 	L.writej(RES, r);
-	// 修好了：比现在的版本新，就推送一次（同一个问题只推一次）
-	let noted = L.readj(NOTED, []), cur = v.VER ?? '';
+	// 修好了：比现在装的新，就推送一次（同一个问题只推一次；官网标「又报了、在更新的版本修好」的 again 再推一次）
+	// 修好的版本可以是补丁（hot = 补丁号，#111）：版本一样、补丁号比现在的大也算新。记的是「问题@版本-补丁号」，老的只记问题
+	// 补丁修好的官网只告诉申请了尝鲜的（用户 11/29：补丁不通知，自己上报过的才通知）
+	let noted = L.readj(NOTED, []), cur = v.VER ?? '', curh = +(v.HOT ?? 0) || 0;
 	if (type(noted) != 'array') noted = [];
 	for (let x in r.fixed ?? []) {
-		if (index(noted, x.key) >= 0 || !L.re_all('' + x.ver, /^\d+\.\d+\.\d+$/)) continue;
-		let nv = map(split(x.ver, '.'), (n) => +n), cv = map(split(cur || '0.0.0', '.'), (n) => +n || 0), newer = false;
-		for (let i = 0; i < 3; i++) if (nv[i] != cv[i]) { newer = nv[i] > cv[i]; break; }
-		push(noted, x.key);
-		if (!newer) continue;
-		L.notify('ok', 'fix', '你遇到的问题修好了：' + (x.title ?? '') , '更新到 v' + x.ver + ' 就好' + (x.note ? '（' + x.note + '）' : '') + '。点开面板一键更新，设置都会保留。', 'fix-' + x.key);
+		if (!L.re_all('' + x.ver, /^\d+\.\d+\.\d+$/)) continue;
+		let xh = +x.hot || 0, tag = x.key + '@' + x.ver + '-' + xh, seen = false;
+		for (let y in noted) if (y == tag || (!x.again && (y == x.key || index(y, x.key + '@') == 0))) { seen = true; break; }
+		if (seen) continue;
+		let nv = map(split(x.ver, '.'), (n) => +n), cv = map(split(cur || '0.0.0', '.'), (n) => +n || 0), cmp = 0;
+		for (let i = 0; i < 3; i++) if (nv[i] != cv[i]) { cmp = nv[i] > cv[i] ? 1 : -1; break; }
+		push(noted, tag);
+		if (cmp < 0 || (cmp == 0 && xh <= curh)) continue;
+		let note = x.note ? '（' + x.note + '）' : '';
+		if (cmp > 0) L.notify('ok', 'fix', '你遇到的问题修好了：' + (x.title ?? ''), '更新到 v' + x.ver + ' 就好' + note + '。点开面板一键更新，设置都会保留。', 'fix-' + x.key);
+		else L.notify('ok', 'fix', '你遇到的问题修好了：' + (x.title ?? ''), '装上补丁 v' + x.ver + ' V' + xh + ' 就好' + note + '。补丁会自动装，面板「检查更新」里能马上装。', 'fix-' + x.key);
 	}
 	L.writej(NOTED, slice(noted, -50));
 	return r;

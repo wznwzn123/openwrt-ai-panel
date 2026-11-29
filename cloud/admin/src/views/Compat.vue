@@ -15,25 +15,35 @@ import { ago, day } from '@/utils/fmt'
 
 /* 6.0 第 57–60 项：兼容情况。同一个问题（功能 + 原因）合并成一条，按型号列出影响多少台；终端里的安装失败上报一起归类。
    标「在 vX 修好了」：报过的路由器下次上报时推送到手机；安装失败的给认得出账号的人发邮件。
-   第 95 项尝鲜申请：同意 / 拒绝；撤销这台或这个申请人的全部设备（撤销后要重新申请）。只看匿名信息，申请人只显示匿名编号 */
+   第 95 项尝鲜申请：同意 / 拒绝；撤销这台或这个申请人的全部设备（撤销后要重新申请）。只看匿名信息，申请人只显示匿名编号
+   #111（11/29）：能标到补丁（6.0.2 V4）；标了修好又有路由器在这个版本或更新的上报 → 算没修好、排最前面标红，再标要写更新的版本
+   #110（11/29）：「补丁」按型号看装好 / 装失败 / 退回（只算开着兼容上报的） */
 const list = ref<any[]>([])
 const vol = ref<any[]>([])
+const hot = ref<any[]>([])
 const routers = ref(0)
 const loading = ref(true)
 const q = ref('')
-const f = ref<'open' | 'fixed' | 'beta'>('open')
+const f = ref<'open' | 'fixed' | 'hot' | 'beta'>('open')
 const bf = ref<'wait' | 'ok' | 'end'>('wait')
 const BST: Record<string, string> = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' }
 const bShown = computed(() => vol.value.filter((x) => (bf.value === 'end' ? x.st === 'no' || x.st === 'rev' : x.st === bf.value)))
 const capTxt = (c: any) => Object.entries(c || {}).map(([k, v]) => k + '=' + v).join(' ')
 const mb = (k: number) => (k >= 1024 ? Math.round(k / 1024) + ' MB' : k + ' KB')
 const hit = (g: any) => { const k = q.value.trim().toLowerCase(); return !k || [g.title, g.why, ...g.models.map((m: any) => m.model), ...g.sys.map((s: any) => s.sys)].join(' ').toLowerCase().includes(k) }
-const shown = computed(() => list.value.filter((g) => (f.value === 'fixed' ? !!g.fixed : !g.fixed) && hit(g)))
+// 修好了又报的（fixed.re）算没修好
+const done = (g: any) => !!g.fixed && !g.fixed.re
+const shown = computed(() => list.value.filter((g) => (f.value === 'fixed' ? done(g) : !done(g)) && hit(g)))
+const vt = (v: string, h?: number) => 'v' + v + (h ? ' V' + h : '')
+const hShown = computed(() => { const k = q.value.trim().toLowerCase(); return hot.value.filter((m) => !k || m.model.toLowerCase().includes(k)) })
+const res = (x: any) => [x.ok ? '装好 ' + x.ok : '', x.fail ? '装失败 ' + x.fail : '', x.back ? '退回 ' + x.back : ''].filter(Boolean).join(' · ')
 async function load() {
-  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
+  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers; hot.value = r.hot || [] } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
 }
 async function fix(g: any) {
-  const v = await ask({ title: '标为修好了：' + g.title, message: `「${g.why}」——影响 ${g.n} 台。写上在哪个版本修好的：${g.src === 'install' ? '会给认得出账号的人发邮件，让他重新运行安装命令。' : '报过这个问题、版本比它旧的路由器，下次上报时会推送「更新到这个版本就好」。'}`, input: { label: '修好的版本（比如 6.0.1）', placeholder: '6.0.1', required: '要写版本号' }, confirmText: '下一步' })
+  const re = g.fixed && g.fixed.re
+  const tip = g.src === 'install' ? '会给认得出账号的人发邮件 让他重新运行安装命令。' : '报过的路由器下次上报时推送「更新到这个版本就好」。补丁修好的只推给申请了尝鲜的。'
+  const v = await ask({ title: (re ? '重新标修好：' : '标为修好了：') + g.title, message: `「${g.why}」影响 ${g.n} 台。${re ? vt(g.fixed.ver, g.fixed.hot) + ' 上还有人报 要写更新的版本。' : ''}${tip}`, input: { label: g.src === 'install' ? '修好的版本（比如 6.0.3）' : '修好的版本（6.0.3 或补丁 6.0.2 V4）', placeholder: g.src === 'install' ? '6.0.3' : '6.0.2 V4', required: '要写版本号' }, confirmText: '下一步' })
   if (!v) return
   const n = await ask({ title: '一句话说明（会写进推送 / 邮件，选填）', input: { label: '说明', placeholder: '比如：压缩闪存剩 22 MB 就能装', maxlength: 200 }, confirmText: '标为修好了' })
   if (n === null || n === undefined) return
@@ -62,13 +72,25 @@ onMounted(load)
   <div class="page">
     <PageHeader title="兼容性" :desc="`路由器每天匿名报上来的「开不了的功能」和终端里的安装失败，同一个问题合并成一条。最近 90 天有 ${routers} 台路由器报过。公开的兼容性表在官网 /compat。`" />
     <Panel class="reveal">
-      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !g.fixed).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => g.fixed).length }, { k: 'beta', n: '尝鲜申请', c: vol.filter((x) => x.st === 'wait').length }]" label="兼容性筛选" style="margin-bottom: 12px">
-        <TextInput v-if="f !== 'beta'" v-model="q" icon="search" placeholder="搜型号、功能、原因、系统" clearable />
+      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !done(g)).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => done(g)).length }, { k: 'hot', n: '补丁', c: hot.length }, { k: 'beta', n: '尝鲜', c: vol.filter((x) => x.st === 'wait').length }]" label="兼容性筛选" style="margin-bottom: 12px">
+        <TextInput v-if="f !== 'beta'" v-model="q" icon="search" :placeholder="f === 'hot' ? '搜型号' : '搜型号、功能、原因、系统'" clearable />
       </FilterBar>
-      <div v-if="f !== 'beta'" class="hub-list">
+      <div v-if="f === 'hot'" class="hub-list">
+        <div v-for="m in hShown" :key="m.model" class="hub-row">
+          <div class="hub-row-main">
+            <div class="hub-row-title">{{ m.model }}<Tag v-if="m.fail" tone="danger">装失败 {{ m.fail }}</Tag><Tag v-if="m.ok" tone="ok">装好 {{ m.ok }}</Tag><Tag v-if="m.back" tone="neutral">退回 {{ m.back }}</Tag></div>
+            <div v-for="p in m.pt.slice(0, 6)" :key="p.v" class="hub-row-meta">{{ vt(p.base, p.n) }}：{{ res(p) }}</div>
+            <div v-if="m.pt.length > 6" class="hub-row-meta">更早的 {{ m.pt.length - 6 }} 个补丁</div>
+          </div>
+        </div>
+        <EmptyState v-if="!loading && !hShown.length" :title="hot.length ? '没找到这个型号' : '还没有补丁结果'" icon="layers" />
+        <p class="hub-row-meta" style="margin:14px 2px 0">每个补丁每台算一次 看最后一次的结果。只算开着兼容上报的路由器 型号用兼容上报里的。下载失败不算。</p>
+      </div>
+      <div v-else-if="f !== 'beta'" class="hub-list">
         <div v-for="g in shown" :key="g.key" class="hub-row">
           <div class="hub-row-main">
-            <div class="hub-row-title">{{ g.title }}<Tag :tone="g.n >= 3 ? 'danger' : 'neutral'">{{ g.n }} 台</Tag><Tag v-if="g.src === 'install'" tone="info">安装失败上报</Tag><Tag v-if="g.fixed" tone="ok">v{{ g.fixed.ver }} 修好</Tag></div>
+            <div class="hub-row-title">{{ g.title }}<Tag :tone="g.n >= 3 ? 'danger' : 'neutral'">{{ g.n }} 台</Tag><Tag v-if="g.src === 'install'" tone="info">安装失败上报</Tag><Tag v-if="g.fixed && g.fixed.re" tone="danger" dot>修好了又报</Tag><Tag v-else-if="g.fixed" tone="ok">{{ vt(g.fixed.ver, g.fixed.hot) }} 修好</Tag></div>
+            <div v-if="g.fixed && g.fixed.re" class="hub-row-meta cp-re">{{ vt(g.fixed.ver, g.fixed.hot) }} 标过修好 · {{ g.fixed.re.n }} 台在 {{ vt(g.fixed.re.v, g.fixed.re.h) }} 上还报 · 最近 {{ ago(g.fixed.re.last) }}</div>
             <div class="hub-row-meta cp-why">{{ g.why }}</div>
             <div class="hub-row-meta">型号：{{ models(g) }}</div>
             <div class="hub-row-meta">系统：{{ g.sys.map((s: any) => s.sys + (s.n > 1 ? ' × ' + s.n : '')).join('、') }} · 面板版本 {{ g.vers.join('、') }} · 最近 {{ ago(g.last) }}（{{ day(g.first) }} 第一次）</div>
@@ -76,7 +98,8 @@ onMounted(load)
           </div>
           <div class="hub-row-acts">
             <Button v-if="!g.fixed" size="sm" variant="primary" @click="fix(g)">标为修好了</Button>
-            <Button v-else size="sm" variant="ghost" @click="unfix(g)">取消标记</Button>
+            <Button v-if="g.fixed && g.fixed.re" size="sm" variant="primary" @click="fix(g)">重新标修好</Button>
+            <Button v-if="g.fixed" size="sm" variant="ghost" @click="unfix(g)">取消标记</Button>
           </div>
         </div>
         <EmptyState v-if="!loading && !shown.length" :title="f === 'fixed' ? '还没有标过修好的' : '没有开不了的功能'" icon="check" />
@@ -108,6 +131,7 @@ onMounted(load)
 </template>
 
 <style scoped>
+.cp-re { color: var(--danger, #c0392b); font-weight: 600; }
 .cp-why { color: var(--text, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cp-cap { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
 </style>

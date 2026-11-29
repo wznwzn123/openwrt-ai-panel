@@ -13,7 +13,8 @@ import { pushToast, toastError } from '@/composables/toast'
 import { ago, dt } from '@/utils/fmt'
 
 /* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停。
-   推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁 */
+   推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁
+   #110（11/29）：每个补丁按型号列装好 / 装失败 / 退回（只算开着兼容上报的） */
 const list = ref<any[]>([])
 const pins = ref<any[]>([])
 const info = ref({ beta: 0, active: 0 })
@@ -91,6 +92,7 @@ onMounted(load)
             <div class="hub-row-main">
               <div class="hub-row-title">{{ x.n ? 'V' + x.n : 'V0' }}<Tag :tone="ST[x.stage]?.tone" dot>{{ ST[x.stage]?.n || x.stage }}</Tag><span class="hot-notes">{{ x.notes }}</span></div>
               <div v-if="x.n" class="hub-row-meta">{{ when(x) }}<template v-if="x.okn || x.stage !== 'all'"> · 装好 {{ x.okn }} 台</template><template v-if="nf(x, false)"> · <b class="bad nw">装失败 {{ nf(x, false) }} 台</b></template><template v-if="nf(x, true)"> · <span class="nw">下载失败 {{ nf(x, true) }} 台</span></template> · {{ dt(x.made) }} 发布</div>
+              <div v-if="x.n && x.bym && x.bym.length" class="hub-row-meta hot-bym"><span v-for="m in x.bym.slice(0, 4)" :key="m.model" class="hot-m">{{ m.model }}<template v-if="m.ok"> 装好 {{ m.ok }}</template><b v-if="m.fail" class="bad"> 装失败 {{ m.fail }}</b><template v-if="m.back"> 退回 {{ m.back }}</template></span><span v-if="x.bym.length > 4" class="hot-m">等 {{ x.bym.length }} 种型号</span></div>
               <div v-if="x.n && x.fails.length" class="hot-fails">
                 <div v-for="f in x.fails.slice(0, open[id(x)] ? 50 : 3)" :key="f.kh + f.err" class="hub-note hot-fail">
                   <span><b>{{ who(f.key) }}</b> {{ f.err }}<template v-if="f.c > 1"> × {{ f.c }}</template> · {{ ago(f.at) }}<Tag v-if="f.soft" tone="neutral">网络</Tag><Tag v-if="f.back" tone="neutral">退回时</Tag></span>
@@ -130,6 +132,8 @@ onMounted(load)
 .nw { white-space: nowrap; }
 .hub-row-meta { text-wrap: pretty; }
 .hot-notes { font-weight: 400; color: var(--ink-soft); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.hot-bym { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.hot-m { max-width: 100%; overflow-wrap: anywhere; }
 .hot-fails { display: grid; gap: 6px; margin-top: 6px; }
 .hot-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .hot-fail > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
