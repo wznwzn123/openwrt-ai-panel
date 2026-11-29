@@ -15,6 +15,10 @@ on:
       notes:
         description: 一句话说明（会记在用户的「通知」里）
         required: true
+      checks:
+        description: 尝鲜要点（选填，最多 3 条，用分号隔开）：面板页面名|要点，例如 ow|覆写设置里打开自定义规则；mon|首页点网速进实时监控。尝鲜通过的用户用过那一页后会被问正常不正常，说不正常就暂停推送
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -29,7 +33,8 @@ jobs:
           BASE: ${{ inputs.base }}
           N: ${{ inputs.n }}
           NOTES: ${{ inputs.notes }}
-        run: sh tools/hot.sh "$BASE" "$N" "$NOTES"
+          CHECKS: ${{ inputs.checks }}
+        run: sh tools/hot.sh "$BASE" "$N" "$NOTES" "$CHECKS"
       - name: 签名（跟正式版同一把新密钥）
         env:
           RELEASE_SIGN_KEY_V6: ${{ secrets.RELEASE_SIGN_KEY_V6 }}
@@ -43,7 +48,10 @@ jobs:
         run: |
           TAG="hot-$BASE-$N"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG 已经发过了，编号要换一个更大的"; exit 1; fi
-          printf '%s\n\n只给 v%s 的路由器，自动静默安装。\n' "$NOTES" "$BASE" > dist-hot/notes.md
+          printf '%s\n\n' "$NOTES" > dist-hot/notes.md
+          # #109：带了尝鲜要点就在说明第三行写一行，后台「补丁」页据此列出要点（路由器用的是补丁包里签过名的 hot.json）
+          node -e 'const h=require("./dist-hot/hot.json");if(h.checks&&h.checks.length)process.stdout.write("尝鲜要点："+h.checks.map((x)=>x.t).join("；")+"\n\n")' >> dist-hot/notes.md
+          printf '只给 v%s 的路由器，自动静默安装。\n' "$BASE" >> dist-hot/notes.md
           gh release create "$TAG" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "热补丁 $TAG" --notes-file dist-hot/notes.md
       # #115（用户 11/29）：发完让官网先拿一次，存进官网自己的存储；没拿到不要紧（路由器第一次下载时官网会再拿）
       - name: 官网先存一份

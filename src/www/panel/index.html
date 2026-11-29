@@ -830,6 +830,8 @@ section.page{display:none}section.page.on{display:block}
 .cver b{color:var(--text);font-size:15px}
 
 /* 6.0 第 57、58 项：帮助改进、尝鲜 */
+/* #109 这次帮我看一下：一行一个要点，右边「正常 / 不正常」 */
+.hck{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 0;border-bottom:.5px solid var(--line)}.hck:last-of-type{border-bottom:0}.hck>span{flex:1 1 150px;min-width:0;font-size:14.5px;line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}.hckb{display:flex;gap:6px;flex:none}.hckb .chip{padding:6px 12px}.hck .hckb .chip.on[data-ok="1"]{background:var(--ok);color:#fff}.hck .hckb .chip.on[data-ok="0"]{background:var(--danger);color:#fff}
 .kv.cpk{align-items:center;gap:14px}.kv.cpk>div{flex:1;min-width:0}.kv.cpk b{display:block;font-size:15px}.kv.cpk .muted{display:block;font-size:12.5px;line-height:1.55;margin-top:3px}
 
 /* 6.0 第 14 项：Wi-Fi 设置 */
@@ -2496,6 +2498,7 @@ async function go(p, how) {
 	hsNav(p, how);
 	const prev = page;
 	page = p;
+	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
 	navMark();
@@ -8409,7 +8412,7 @@ async function ntCheck() {
 	const a = (NT.d.ann || []).find((x) => x.level === 'important' && !pop.includes(x.id) && ntMs(x.at || x.upd) >= since - 7 * 864e5);
 	if (a) ntAnnPop(a);
 }
-addEventListener('cmcp-popfree', () => { if (NT.popWait) { NT.popWait = false; setTimeout(ntCheck, 200); } if (FB_WAIT) { FB_WAIT = false; setTimeout(fbCheck, 400); } if (UPD_WAIT) { UPD_WAIT = false; setTimeout(() => updCheck(false), 300); } });
+addEventListener('cmcp-popfree', () => { if (NT.popWait) { NT.popWait = false; setTimeout(ntCheck, 200); } if (FB_WAIT) { FB_WAIT = false; setTimeout(fbCheck, 400); } if (UPD_WAIT) { UPD_WAIT = false; setTimeout(() => updCheck(false), 300); } if (HC.wait) { HC.wait = false; setTimeout(() => hcPop(HC.d), 500); } });
 let FB_WAIT = false, UPD_WAIT = false;
 // 6.0 横幅公告（官网后台发的「横幅」级别）：面板顶上一条，不弹窗；点 × 关掉，同一条不再出（记在路由器上，换手机也算）
 function annBarDraw() {
@@ -9692,7 +9695,10 @@ async function compatSheet() {
 		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次：${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
 		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? '<button class="btn sm primary" data-bt="apply">申请</button>' : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 
+		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>这次帮我看一下</b><span class="muted">补丁 V${r.hc.n} 改了 ${r.hc.checks.filter((c) => pageReach(c.p)).length} 处</span></div><button class="btn sm primary" data-hcgo>去看看</button></div>` : ''}
 		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">只有主账号能改。</p>'}`;
+		const hg = m.querySelector('[data-hcgo]');
+		if (hg) hg.onclick = () => { HC.d = r.hc; HC.at = Date.now(); m._close ? m._close(null) : null; setTimeout(() => hcPop(r.hc, true), 350); };
 		const bt = m.querySelector('[data-bt]');
 		if (bt) bt.onclick = async () => {
 			if (bt.dataset.bt === 'apply') { const x = await betaApply(); if (x) { r = x; toast(r.beta.st === 'err' ? '没提交上：' + (r.beta.why || '稍后再试') : '已申请', r.beta.st === 'err'); } draw(m); compatLabel(r); return; }
@@ -9711,6 +9717,72 @@ async function compatSheet() {
 	};
 	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
 	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => draw(m));
+}
+/* #109 尝鲜「这次帮我看一下」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
+ * 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹），跟公告、反馈回复一样排队；点过（包括「以后再说」）不再自己弹，
+ * 「帮助改进、尝鲜」里还能点。这台用不了的页面（没装那个插件、子账号没权限、远程关了）不列；没选的算没用到 */
+const HC = { d: null, at: 0, wait: false };
+function pageReach(p) {
+	if (!validPage(p) || !canPage(p) || REMOTE_OFF.has(p)) return false;
+	for (const g of NAV) for (const it of g.items) for (const k of it.kids || [it]) if (!Array.isArray(k) && k.p === p) return pxShow(k) && (k === it || pxShow(it));
+	return true;
+}
+const hcKey = (d) => d.base + '-' + d.n;
+const hcOpen = (d) => d && !d.none && !d.done && d.checks && d.checks.some((c) => pageReach(c.p));
+async function hcLoad(force) {
+	if (!token || ME_ROLE.role === 'sub') return null;
+	if (!force && HC.d && Date.now() - HC.at < 600e3) return HC.d;
+	try { HC.d = await P('hot_checks', {}, 15000); HC.at = Date.now(); } catch (e) { return null; }
+	return HC.d;
+}
+async function hcCheck() {
+	const d = await hcLoad();
+	if (!hcOpen(d) || d.later) return;
+	if (store.get('rp_hcv') === hcKey(d) || Date.now() / 1000 - (d.at || 0) > 2 * 86400) hcPop(d);
+}
+// go() 换页时调：刚离开的是要点里说的那一页，记下来再弹（面板关了下次打开也会弹）
+function hcLeave(prev) {
+	const d = HC.d;
+	if (!hcOpen(d) || d.later || !d.checks.some((c) => c.p === prev)) return;
+	store.set('rp_hcv', hcKey(d));
+	setTimeout(() => hcPop(d), 700);
+}
+function hcPop(d, manual) {
+	if (!hcOpen(d) || (!manual && d.later) || document.querySelector('.modal[data-hc]')) return;
+	if (!manual && (popBusy() || LK.on || document.hidden)) { HC.wait = true; return; }
+	const ck = d.checks.map((c, i) => ({ ...c, i })).filter((c) => pageReach(c.p)), pick = {};
+	let sent = false;
+	modal(`<div class="sheethead"><h3>这次帮我看一下</h3></div>
+	<div class="cscroll">
+	<p class="muted" style="font-size:13px;margin:0 0 4px">补丁 V${d.n} 改了这些地方</p>
+	${ck.map((c) => `<div class="hck"><span>${esc(c.t)}</span><div class="hckb"><button class="chip" data-i="${c.i}" data-ok="1">正常</button><button class="chip" data-i="${c.i}" data-ok="0">不正常</button></div></div>`).join('')}
+	<textarea id="hcNote" class="input" rows="2" maxlength="200" placeholder="哪里不正常（选填）" hidden style="margin-top:10px;min-height:0;resize:none;font-family:inherit;font-size:15px;white-space:pre-wrap"></textarea>
+	<p class="muted" style="font-size:12.5px;margin:10px 0 0">匿名报给开发者</p>
+	</div>
+	<div class="cfoot"><div class="btngrid"><button class="btn" data-later>以后再说</button><button class="btn primary" data-send disabled>提交</button></div></div>`,
+	(m, close) => {
+		m.dataset.hc = 1;
+		const send = m.querySelector('[data-send]'), note = m.querySelector('#hcNote');
+		m.querySelectorAll('.hck .chip').forEach((b) => (b.onclick = () => {
+			const i = +b.dataset.i, ok = b.dataset.ok === '1';
+			pick[i] = pick[i] === ok ? undefined : ok;
+			m.querySelectorAll(`.hck .chip[data-i="${i}"]`).forEach((x) => x.classList.toggle('on', pick[i] === (x.dataset.ok === '1')));
+			const any = Object.values(pick).some((v) => v !== undefined), bad = Object.values(pick).includes(false);
+			send.disabled = !any; note.hidden = !bad;
+		}));
+		m.querySelector('[data-later]').onclick = () => close(null);
+		send.onclick = () => busy(send, async () => {
+			const res = d.checks.map((c, i) => (pick[i] === undefined ? null : pick[i]));
+			try { await P('hot_check_answer', { n: d.n, res, note: note.hidden ? '' : note.value.trim() }, 15000); } catch (e) { return toast(e.message, true); }
+			sent = true; d.done = true; store.del('rp_hcv'); close(null); toast('已提交');
+		}, '正在提交…');
+		// 不管怎么关的（以后再说、返回键、点外面），没提交就当「以后再说」：不再自己弹
+		new MutationObserver((_, o) => {
+			if (document.body.contains(m)) return;
+			o.disconnect(); store.del('rp_hcv');
+			if (!sent && !d.later) { d.later = true; P('hot_check_answer', { n: d.n, later: true }, 15000).catch(() => {}); }
+		}).observe(document.body, { childList: true });
+	}, { compact: true });
 }
 function compatLabel(r) { const el = $('compatState'); if (el && r) el.textContent = (r.on ? '帮助改进：开' : '帮助改进：关') + (r.beta && r.beta.want ? ' · ' + ({ ok: '尝鲜中', wait: '尝鲜等审核', sending: '尝鲜等审核', no: '尝鲜没通过', rev: '尝鲜已撤销' }[r.beta.st] || '尝鲜等审核') : ''); }
 // 开不了这个功能：路由器已经记下来了；这里给个「报告这个问题」，内容自动填好
@@ -11083,6 +11155,8 @@ function start() {
 	clearInterval(fbTimer); fbTimer = setInterval(() => { if (Date.now() - fbAt > 55000) fbCheck(); if (Date.now() - NT.at > 30000) ntCheck(); }, 15000); // 通知每 30 秒看一次路由器（公告 1–2 分钟内到路由器：用户 11/27）
 	// 通知：打开马上查一次（铃铛上的数字、重要公告弹一次：同一条公告弹过就不再弹，记在路由器上，换手机也算），之后每分钟一次
 	setTimeout(ntCheck, 700);
+	// #109 尝鲜「这次帮我看一下」：上次用过要点那一页还没问、或者补丁装好 2 天了，排在公告、反馈回复后面弹
+	setTimeout(hcCheck, 2500);
 	// 远程开关：跟上次不一样就重画菜单
 	P('remote_flags').then((r) => { const k = JSON.stringify((r && r.off) || []); if (k !== (store.get('rp_roff') || '[]')) { store.set('rp_roff', k); REMOTE_OFF = new Set(JSON.parse(k)); try { renderNav(); } catch (e) {} } }).catch(() => {});
 }

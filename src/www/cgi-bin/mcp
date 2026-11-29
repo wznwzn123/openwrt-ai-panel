@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.4337ce3f14a64e81.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.5b7bb53bd9f3e2fa.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4380,7 +4380,7 @@ P.compat_info = function(a) {
 		if (now - (t.at ?? 0) > 600) { cmcp_writej('/tmp/cmcp_beta_ask.json', { at: now }); sh(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat send now >/dev/null 2>&1', shq(ETC), SBIN)); }
 	}
 	let r = compat_res();
-	return { on: !stat(CP_OFF), beta: beta_state(), last: r.at ?? 0 };
+	return { on: !stat(CP_OFF), beta: beta_state(), last: r.at ?? 0, hc: P.hot_checks() };
 };
 P.compat_set = function(a) {
 	if (ROLE == 'sub') die('只有主账号能改');
@@ -4439,6 +4439,47 @@ P.update_start = function(a) {
 	if (type(r) != 'object') die('没能开始更新：后台更新程序没有正常回应，稍后再试');
 	if (r.busy) die('已经在更新了，等一会儿');
 	return { started: true };
+};
+
+/* ---------- #109 尝鲜「这次帮我看一下」（用户 11/29 弹窗、11/30 00:4x–00:56 定）----------
+ * 发补丁时带 1–3 个要点（hot.json 的 checks：{ p: 面板页面名, t: 要点 }），装好后 cmcp-hot 把 hot.json 拷成 hot_checks.json。
+ * 只给尝鲜通过的看；面板在用过要点里说的那一页、离开时弹（装好 2 天都没去过就在打开面板时弹），跟公告一样排队；
+ * 点「正常 / 不正常」报给官网（cmcp-compat hotchk），有「不正常」官网暂停分批推送；「以后再说」不再自己弹，「帮助改进、尝鲜」里还能点 */
+const HC_F = ETC + '/hot_checks.json', HC_ANS = ETC + '/hot_checks_ans.json';
+function hc_cur() {
+	let h = cmcp_readj(HC_F, null);
+	if (type(h) != 'object' || type(h.checks) != 'array') return null;
+	let o = {};
+	for (let l in split(readfile(ETC + '/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
+	if ('' + h.base != (o.VER ?? '') || +h.n != (+(o.HOT ?? 0) || 0) || !(+h.n > 0)) return null; // 换了版本、退回了：不问
+	let ck = [];
+	for (let x in h.checks) if (type(x) == 'object' && re_all(x.p ?? '', /^[a-z0-9_:-]+$/) && length(x.p) <= 30 && type(x.t) == 'string' && length(x.t) && length(x.t) <= 120) push(ck, { p: x.p, t: x.t });
+	if (!length(ck)) return null;
+	return { base: '' + h.base, n: +h.n, at: stat(HC_F)?.mtime ?? 0, checks: slice(ck, 0, 3) };
+}
+P.hot_checks = function(a) {
+	if (beta_state().st != 'ok') return { none: true };
+	let h = hc_cur();
+	if (!h) return { none: true };
+	let k = h.base + '-' + h.n, s = cmcp_readj(HC_ANS, {});
+	if (type(s) != 'object') s = {};
+	return { ...h, done: s.key == k, later: s.later == k, res: s.key == k ? s.res : null };
+};
+P.hot_check_answer = function(a) {
+	if (ROLE == 'sub') die('只有主账号能回答');
+	if (beta_state().st != 'ok') die('只有尝鲜通过的路由器能回答');
+	let h = hc_cur();
+	if (!h || +a?.n != h.n) die('补丁已经换了，不用再回答这个');
+	let k = h.base + '-' + h.n;
+	if (a?.later === true) { cmcp_writej(HC_ANS, { later: k }); return { ok: true, later: true }; }
+	let res = a?.res;
+	// 每条：true 正常、false 不正常、null 没用到（那一页这台用不了、还没去过）；至少答一条
+	if (type(res) != 'array' || length(res) != length(h.checks) || length(filter(res, (x) => x !== true && x !== false && x !== null)) > 0) die('回答的格式不对');
+	if (!length(filter(res, (x) => x !== null))) die('至少选一条「正常」或「不正常」');
+	let note = substr(replace(trim('' + (a?.note ?? '')), /[[:cntrl:]]+/g, ' '), 0, 200);
+	cmcp_writej(HC_ANS, { key: k, res, note, at: time() });
+	bg(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat hotchk', shq(ETC), SBIN));
+	return { ok: true, bad: length(filter(res, (x) => x === false)) };
 };
 
 /* ---------------- 6.0 第 14 项：Wi-Fi 设置（名字、密码、开关、隐藏、信道） ----------------

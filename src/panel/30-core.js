@@ -788,6 +788,7 @@ async function go(p, how) {
 	hsNav(p, how);
 	const prev = page;
 	page = p;
+	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
 	navMark();

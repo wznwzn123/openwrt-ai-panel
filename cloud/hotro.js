@@ -30,6 +30,15 @@ const trim = (r) => ({ ...r, fails: (r.fails || []).slice(-50), okk: (r.okk || [
 // 每台最后一次的结果：ok 装好、fail 装失败（自检不过已自动换回原来的）、back 按后台的意思退回到这个补丁
 const setDm = (r, kh, m, st) => { if (!m) return; r.dm = r.dm || {}; delete r.dm[kh]; r.dm[kh] = [m, st]; };
 export const HR_RES = { ok: '装好', fail: '装失败', back: '退回' };
+// #109：每个要点几台说正常、几台说不正常；不正常的列出型号和那句话（最近的在前，最多 20 条）
+const chkSum = (r) => {
+	const ans = Object.values((r.chk && r.chk.ans) || {});
+	if (!ans.length) return null;
+	const pts = {}, bad = [];
+	for (const a of ans) for (const x of a.res || []) { const p = pts[x.t] || (pts[x.t] = { t: x.t, ok: 0, bad: 0 }); x.ok ? p.ok++ : p.bad++; }
+	for (const a of ans.slice().sort((x, y) => y.at - x.at)) if ((a.res || []).some((x) => !x.ok) || a.note) bad.push({ at: a.at, model: a.model, bad: (a.res || []).filter((x) => !x.ok).map((x) => x.t), note: a.note || '' });
+	return { n: ans.length, pts: Object.values(pts), list: bad.slice(0, 20) };
+};
 const say = (r, t, now) => { (r.log = r.log || []).push({ at: now, t }); };
 
 export function installHotRo(Hub) {
@@ -172,6 +181,36 @@ export function installHotRo(Hub) {
 			}
 			return { st: 200, ok: true, paused };
 		}); },
+		// #109 尝鲜「这次帮我看一下」（用户 11/29–11/30 定）：尝鲜通过的路由器点了「正常 / 不正常」报上来；
+		// 只认尝鲜通过的编号（_hrBeta），同一台再报就换掉；有「不正常」的、还在推送中就自动暂停（跟装失败一样推送、发邮件、记操作记录）
+		hotChk(b, ip) { return this.lock(async () => {
+			b = b && typeof b === 'object' ? b : {};
+			const id = String(b.id || ''), base = str(b.v, 16), n = Math.floor(+b.n);
+			if (!ID_RE.test(id) || !VER_RE.test(base) || !(n > 0 && n < 10000)) return { st: 400, error: '编号、版本或补丁号不对' };
+			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY)) || !(await this.hit('hck:' + id, 10, DAY))) return { st: 429, error: '报得太频繁了' };
+			if (!(await this._hrBeta()).has(id)) return { st: 403, error: '只有尝鲜通过的路由器能回答' };
+			const k = 'hr:' + base + '-' + n, r = await this._hrGet(k);
+			if (!r) return { st: 404, error: '没有这个补丁' };
+			const res = (Array.isArray(b.res) ? b.res : []).slice(0, 3).map((x) => ({ t: str(x && x.t, 120), ok: !!(x && x.ok === true) })).filter((x) => x.t);
+			if (!res.length) return { st: 400, error: '没有回答' };
+			const now = Date.now(), kh = await kh8('i:' + id), c = await this.ctx.storage.get('cp:' + id);
+			const chk = r.chk || (r.chk = { ans: {} });
+			chk.ans[kh] = { at: now, res, note: str(scrub(b.note), 200), model: (c && str(c.model, 80)) || '没认出型号' };
+			const ks = Object.keys(chk.ans); if (ks.length > 200) for (const x of ks.slice(0, ks.length - 200)) delete chk.ans[x];
+			const bad = res.filter((x) => !x.ok).map((x) => x.t);
+			let paused = false;
+			if (bad.length && LIVE.includes(r.stage)) {
+				r.prev = r.stage; r.stage = 'paused'; r.at = now; paused = true;
+				say(r, '尝鲜用户说「' + bad.join('」「') + '」不正常 自动暂停', now);
+			} else say(r, '尝鲜用户回答：' + (bad.length ? '「' + bad.join('」「') + '」不正常' : '都正常'), now);
+			await this._hrPut(k, r);
+			if (bad.length) {
+				const t = '热补丁 v' + base + ' V' + n + (paused ? ' 已自动暂停' : ' 有尝鲜用户说不正常');
+				try { await this.admPush({ title: (paused ? '⏸ ' : '⚠ ') + t, body: '「' + bad.join('」「') + '」不正常', tag: 'hotchk-' + base + '-' + n, url: '/admin/#/hot' }); } catch (e) {}
+				try { await this.alog('hot_chk', base + '-' + n, '尝鲜用户说不正常：' + bad.join('、') + (paused ? '（自动暂停）' : ''), 'system'); } catch (e) {}
+			}
+			return { st: 200, ok: true, paused };
+		}); },
 		// 每小时（Hub 的定时任务）：按时间推到下一批；补丁记录 180 天后删（隐私政策写了）
 		async hotTick(groups) {
 			for (const g of groups) await this.lock(() => this._hrSync(g.base, g.list, Date.now()));
@@ -188,7 +227,7 @@ export function installHotRo(Hub) {
 					if (x.n === 0) { out.push({ base: g.base, n: 0, stage: 'v0', notes: '正式版原样', at: x.at || 0 }); continue; }
 					const r = recs[x.n]; if (!r) continue;
 					out.push({ base: g.base, n: x.n, notes: r.notes || x.notes || '', stage: r.stage, prev: r.prev || '', at: r.at, made: r.made, pub: x.at || 0,
-						next: NEXT[r.stage] ? r.at + GAP : 0, okn: r.okn || 0, fails: r.fails.slice().reverse(), log: r.log.slice().reverse(), bym: dmSum(r.dm) });
+						next: NEXT[r.stage] ? r.at + GAP : 0, okn: r.okn || 0, fails: r.fails.slice().reverse(), log: r.log.slice().reverse(), bym: dmSum(r.dm), chk: chkSum(r), checks: x.ck || [] });
 				}
 			}
 			const pins = [];

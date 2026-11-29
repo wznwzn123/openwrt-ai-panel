@@ -40,6 +40,12 @@ const id = (x: any) => x.base + '-' + x.n
 // 「全部退回」只放在每个版本最新的那个没退回的补丁上（补丁是累计的，退回它就是退到上一个；要再往前退就再点一次）
 const top = computed(() => { const m: Record<string, number> = {}; for (const x of list.value) if (x.n && x.stage !== 'back' && !(m[x.base] >= x.n)) m[x.base] = x.n; return m })
 // 装失败几台 / 下载失败几台（同一台算一次；下载失败多半是网络，不暂停）
+// #109 尝鲜要点：发补丁时写的要点（官网从说明里读）+ 尝鲜用户的回答合起来；要点改过字的回答也列出来
+const ckPts = (x: any) => {
+  const pts = (x.chk?.pts || []) as any[], out = (x.checks || []).map((t: string) => pts.find((p) => p.t === t) || { t, ok: 0, bad: 0 })
+  for (const p of pts) if (!out.some((o: any) => o.t === p.t)) out.push(p)
+  return out
+}
 const nf = (x: any, soft: boolean) => new Set(x.fails.filter((f: any) => !!f.soft === soft && !f.back).map((f: any) => f.kh)).size
 const who = (k: string) => (k.startsWith('s:') ? '托管版 ' + k.slice(2) : '自建版 ' + k.slice(2, 6))
 const left = (t: number) => { const s = Math.max(0, t - Date.now()) / 1000; return s < 3600 ? Math.max(1, Math.round(s / 60)) + ' 分钟' : Math.round(s / 3600) + ' 小时' }
@@ -93,7 +99,7 @@ onMounted(() => { load(); loadDl() })
 
 <template>
   <div class="page">
-    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。有一台装失败自动暂停。点了「检查更新」的直接装。">
+    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。有一台装失败或尝鲜用户说不正常就自动暂停。点了「检查更新」的直接装。">
       <Tag tone="info">尝鲜 {{ info.beta }} 台 · 4 天内打开过面板 {{ info.active }} 台</Tag>
     </PageHeader>
     <div class="hub-stack">
@@ -104,6 +110,10 @@ onMounted(() => { load(); loadDl() })
               <div class="hub-row-title">{{ x.n ? 'V' + x.n : 'V0' }}<Tag :tone="ST[x.stage]?.tone" dot>{{ ST[x.stage]?.n || x.stage }}</Tag><span class="hot-notes">{{ x.notes }}</span></div>
               <div v-if="x.n" class="hub-row-meta">{{ when(x) }}<template v-if="x.okn || x.stage !== 'all'"> · 装好 {{ x.okn }} 台</template><template v-if="nf(x, false)"> · <b class="bad nw">装失败 {{ nf(x, false) }} 台</b></template><template v-if="nf(x, true)"> · <span class="nw">下载失败 {{ nf(x, true) }} 台</span></template> · {{ dt(x.made) }} 发布</div>
               <div v-if="x.n && x.bym && x.bym.length" class="hub-row-meta hot-bym"><span v-for="m in x.bym.slice(0, 4)" :key="m.model" class="hot-m">{{ m.model }}<template v-if="m.ok"> 装好 {{ m.ok }}</template><b v-if="m.fail" class="bad"> 装失败 {{ m.fail }}</b><template v-if="m.back"> 退回 {{ m.back }}</template></span><span v-if="x.bym.length > 4" class="hot-m">等 {{ x.bym.length }} 种型号</span></div>
+              <div v-if="x.n && ckPts(x).length" class="hot-ck">
+                <div v-for="c in ckPts(x)" :key="c.t" class="hub-row-meta hot-ckp"><span class="hot-ckt">要点：{{ c.t }}</span><span class="nw"><template v-if="c.ok || c.bad">正常 {{ c.ok }}<b v-if="c.bad" class="bad"> · 不正常 {{ c.bad }}</b></template><template v-else>还没人回答</template></span></div>
+                <div v-for="(b, i) in (x.chk?.list || []).slice(0, open[id(x)] ? 20 : 2)" :key="i" class="hub-note hot-fail"><span><b>{{ b.model }}</b><template v-if="b.bad.length"> 说「{{ b.bad.join('」「') }}」不正常</template><template v-if="b.note">：{{ b.note }}</template> · {{ ago(b.at) }}</span></div>
+              </div>
               <div v-if="x.n && x.fails.length" class="hot-fails">
                 <div v-for="f in x.fails.slice(0, open[id(x)] ? 50 : 3)" :key="f.kh + f.err" class="hub-note hot-fail">
                   <span><b>{{ who(f.key) }}</b> {{ f.err }}<template v-if="f.c > 1"> × {{ f.c }}</template> · {{ ago(f.at) }}<Tag v-if="f.soft" tone="neutral">网络</Tag><Tag v-if="f.back" tone="neutral">退回时</Tag></span>
@@ -158,6 +168,9 @@ onMounted(() => { load(); loadDl() })
 .hot-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .hot-fail > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .hot-log { margin-top: 6px; }
+.hot-ck { display: grid; gap: 4px; margin-top: 6px; }
+.hot-ckp { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.hot-ckt { min-width: 0; overflow-wrap: anywhere; }
 .hot-more { padding-top: 8px; }
 .hot-log p { margin: 0; }
 </style>

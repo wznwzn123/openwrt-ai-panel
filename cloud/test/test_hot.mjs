@@ -25,9 +25,9 @@ fs.writeFileSync(R + '/www-claude-mcp/panel/index.html', 'OLD PANEL');
 fs.writeFileSync(R + '/www-claude-mcp/cgi-bin/mcp', 'OLD CGI');
 fs.writeFileSync(R + '/usr/sbin/cmcp-daily', 'OLD DAILY');
 // 做一个补丁包：hot.json + root/文件
-function mkhot(base, n, files) {
+function mkhot(base, n, files, extra = {}) {
 	const d = fs.mkdtempSync(path.join(E, 'p-'));
-	fs.writeFileSync(d + '/hot.json', JSON.stringify({ base, n, notes: '修了订阅页的显示问题' }));
+	fs.writeFileSync(d + '/hot.json', JSON.stringify({ base, n, notes: '修了订阅页的显示问题', ...extra }));
 	for (const [p, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(d + '/root/' + p), { recursive: true }); fs.writeFileSync(d + '/root/' + p, c); }
 	execFileSync('tar', ['czf', SRV + '/hot.tar.gz', '-C', d, '.']);
 	const sum = crypto.createHash('sha256').update(fs.readFileSync(SRV + '/hot.tar.gz')).digest('hex');
@@ -91,9 +91,12 @@ try {
 	ok('下载失败照样报给官网（官网记下但不暂停）', (rep9.match(/下载失败/g) || []).length === 3, rep9.slice(0, 300));
 	// 新的补丁号能装
 	INFO = { n: 3, tag: 'hot-6.0.0-3', notes: '加了横幅公告' }; setInfo();
-	mkhot('6.0.0', 3, { 'www-claude-mcp/panel/index.html': 'NEW3' });
+	const CK = [{ p: 'ow', t: '覆写设置里打开自定义规则' }, { p: 'mon', t: '首页点网速进实时监控' }];
+	mkhot('6.0.0', 3, { 'www-claude-mcp/panel/index.html': 'NEW3' }, { checks: CK });
 	run({ CMCP_HOT_CHECK: 'true' });
 	ok('下一个补丁照常装', rd('www-claude-mcp/panel/index.html') === 'NEW3' && /^HOT=3$/m.test(ver()));
+	let hc = null; try { hc = JSON.parse(rd('etc/claude-mcp/hot_checks.json')); } catch (e) {}
+	ok('#109 补丁带了尝鲜要点：装好后记下（版本、补丁号、要点）', hc && hc.base === '6.0.0' && hc.n === 3 && JSON.stringify(hc.checks) === JSON.stringify(CK), rd('etc/claude-mcp/hot_checks.json'));
 	// 跟一键更新不同时动文件（11/27 全面检查第 1 条）
 	const UL = E + '/ulock', SW = E + '/swap';
 	INFO = { n: 4, tag: 'hot-6.0.0-4', notes: 'x' }; setInfo();
@@ -109,6 +112,7 @@ try {
 	V('VER=6.0.0\nCODE=hosted-ai\nHOT=3\n');
 	run({ CMCP_HOT_CHECK: 'true', CMCP_ULOCK: UL, CMCP_HOT_SWAP: SW });
 	ok('一键更新的锁超过 15 分钟（没清掉的旧锁）：照常装，装完把「正在换」的记号清掉', rd('www-claude-mcp/panel/index.html') === 'NEW4' && /^HOT=4$/m.test(ver()) && !fs.existsSync(SW));
+	ok('#109 下一个补丁没带要点：上一个的要点清掉（不再问）', !fs.existsSync(R + '/etc/claude-mcp/hot_checks.json'));
 	// 官网拿不到说明（限流时的备用查法）：用补丁包里 hot.json 的说明（11/27 全面检查第 4 条）
 	INFO = { n: 5, tag: 'hot-6.0.0-5', notes: '' }; setInfo();
 	mkhot('6.0.0', 5, { 'www-claude-mcp/panel/index.html': 'NEW5' });
@@ -139,12 +143,14 @@ try {
 	fs.rmSync(R + '/etc/claude-mcp/compat_off');
 	// 往回装：官网明说 back 时才装比现在旧的
 	INFO = { n: 4, tag: 'hot-6.0.0-4', notes: '' }; setInfo();
-	mkhot('6.0.0', 4, { 'www-claude-mcp/panel/index.html': 'NEW4 again' });
+	mkhot('6.0.0', 4, { 'www-claude-mcp/panel/index.html': 'NEW4 again' }, { checks: [{ p: 'ow', t: '覆写设置里打开自定义规则' }] });
+	fs.writeFileSync(R + '/etc/claude-mcp/hot_checks.json', JSON.stringify({ base: '6.0.0', n: 5, checks: [{ p: 'mon', t: 'x' }] }));
 	run({ CMCP_HOT_CHECK: 'true' });
 	ok('官网给的编号比现在小、没说 back：不装', /^HOT=5$/m.test(ver()) && rd('www-claude-mcp/panel/index.html') === 'NEW5');
 	INFO = { n: 4, tag: 'hot-6.0.0-4', notes: '', back: true }; setInfo();
 	run({ CMCP_HOT_CHECK: 'true' });
 	ok('back：往回装 V4', /^HOT=4$/m.test(ver()) && rd('www-claude-mcp/panel/index.html') === 'NEW4 again', ver());
+	ok('#109 退回：不问要点（清掉，退回的补丁带着要点也不记）', !fs.existsSync(R + '/etc/claude-mcp/hot_checks.json'));
 	ok('退回：通知里不记，补丁日志里记', !/"kind":"hot"/.test(rd('etc/claude-mcp/events.log') || '') && /退回到补丁 4 了/.test(fs.readFileSync('/tmp/cmcp_hot.log', 'utf8')));
 	ok('退回装好也报一次（带 back，托管版带钥匙）', reps().some((x) => x.n === 4 && x.ok === 1 && x.back === true && x.s === 'abcd2345' && x.rk === 'R'.repeat(32) && x.id === 'b2b2b2b2b2b2b2b2'), rl('rep.log').slice(-1)[0]);
 	// V0：正式版原样

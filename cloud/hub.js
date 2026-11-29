@@ -1902,6 +1902,7 @@ export async function hubFetch(req, env) {
 	if (p === '/api/router/hot') return hotInfo(env, H, new URL(req.url).searchParams);
 	// 路由器装完补丁报一次（成没成、失败原因）：有一台装失败就暂停分批推送（用户 11/28）
 	if (p === '/api/router/hotrep' && req.method === 'POST') { const { st, ...rest } = await H.hotRep(await body(), req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
+	if (p === '/api/router/hotchk' && req.method === 'POST') { const { st, ...rest } = await H.hotChk(await body(), req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p.startsWith('/dl/h/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/h\/([^/]+)\/([^/]+)$/.exec(p); return m ? hotDl(env, m[1], m[2]) : J({ error: '没有这个文件' }, 404); }
 	if (p === '/api/changelog' && req.method === 'GET') return changelogApi(env);
 	if (p === '/api/app/version') return /^curl\//i.test(req.headers.get('user-agent') || '') ? routerVersion(env) : appVersion(env);
@@ -2219,13 +2220,15 @@ export async function annVer(env) {
 }
 async function annVerDrop() { try { if (typeof caches !== 'undefined') await caches.default.delete(new Request('https://cache.local/ann-meta')); } catch (e) {} }
 // 全部补丁（所有版本）：[{ tag, body, at }]。接口能用时存一份（m:hotl）；被限流时拿存的
+// 说明只留要用的：第一行（一句话说明）和「尝鲜要点：」那一行（#109），别的截到 300 字（存进 m:hotl，100 个发布不能超过存储一条的上限）
+const hotBody = (tag, b) => { b = String(b || ''); if (!HOT_TAG.test(String(tag || ''))) return b.slice(0, 300); const l = b.split('\n'), ck = l.find((x) => x.startsWith('尝鲜要点：')); return (l[0].slice(0, 300) + (ck ? '\n' + ck.slice(0, 200) : '')); };
 async function hotAll(env) {
 	const repo = repoOf(env), H = { 'user-agent': 'router-panel-hub' };
 	try {
 		return await cached('hot-list', 600, async () => {
 			const r = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', { headers: { ...H, accept: 'application/vnd.github+json' } });
 			if (!r.ok) throw new Error('GitHub ' + r.status);
-			const x = (await r.json()).map((x) => ({ tag: String(x.tag_name || ''), body: String(x.body || '').slice(0, 300), draft: !!x.draft, at: Date.parse(x.published_at || x.created_at || '') || 0 })).filter((x) => !x.draft && HOT_TAG.test(x.tag));
+			const x = (await r.json()).map((x) => ({ tag: String(x.tag_name || ''), body: hotBody(x.tag_name, x.body), draft: !!x.draft, at: Date.parse(x.published_at || x.created_at || '') || 0 })).filter((x) => !x.draft && HOT_TAG.test(x.tag));
 			try { await hubObj(env).setMeta('hotl', x); } catch (e) {}
 			return x;
 		});
@@ -2248,7 +2251,9 @@ async function hotList(env, v) {
 		return o;
 	});
 	const out = new Map();
-	for (const x of l) { const m = HOT_TAG.exec(x.tag); if (m && m[1] === v) out.set(+m[2], { n: +m[2], tag: x.tag, notes: String(x.body || '').split('\n')[0].trim(), at: x.at || 0 }); }
+	// #109：说明里「尝鲜要点：a；b」那一行（hot.yml 写的），后台「补丁」页列出来
+	const hotCk = (b) => { const m = /^尝鲜要点：(.+)$/m.exec(String(b || '')); return m ? m[1].split('；').map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 3) : []; };
+	for (const x of l) { const m = HOT_TAG.exec(x.tag); if (m && m[1] === v) out.set(+m[2], { n: +m[2], tag: x.tag, notes: String(x.body || '').split('\n')[0].trim(), ck: hotCk(x.body), at: x.at || 0 }); }
 	let top = Math.max(0, ...out.keys());
 	// 列表缓存 10 分钟：刚发的补丁要等缓存过期才看得到（用户 11/27：点「检查更新」刷不出来）。
 	// 顺着编号再试一下下一个的下载地址（不限流，结果缓存 1 分钟），新补丁一发出来马上能查到

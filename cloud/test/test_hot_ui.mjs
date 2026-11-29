@@ -53,6 +53,12 @@ await env.W.get('dev:' + R1.sub).ctx.storage.put('cfg', { ...(await env.W.get('d
 const rp = await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '装完面板打不开，已退回原来的', s: R1.sub, rk: R1.rkey });
 await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '下载失败', id: 'b2b2b2b2b2b2b2b2' });
 await api('/api/admin/hot/6.0.0-11/back', {}, ADM);
+// #109 尝鲜要点：V9、V10 带要点；一台尝鲜的说 V9 都正常，另一台说 V10 不正常
+for (const r of REL) { if (r.tag_name === 'hot-6.0.0-9') r.body += '\n\n尝鲜要点：节点页搜软件；首页看识别出的软件'; if (r.tag_name === 'hot-6.0.0-10') r.body += '\n\n尝鲜要点：没装代理插件的路由器打开流量统计'; }
+await S.put('cp:c3c3c3c3c3c3c3c3', { last: Date.now(), model: 'Xiaomi AX3000T', ap: { st: 'ok' } }); H._hrb = null;
+const hc1 = await api('/api/router/hotchk', { id: 'b2b2b2b2b2b2b2b2', v: '6.0.0', n: 9, res: [{ t: '节点页搜软件', ok: true }, { t: '首页看识别出的软件', ok: true }] });
+const hc2 = await api('/api/router/hotchk', { id: 'c3c3c3c3c3c3c3c3', v: '6.0.0', n: 10, res: [{ t: '没装代理插件的路由器打开流量统计', ok: false }], note: '一直转圈 没有数字' });
+ok('[准备] #109 尝鲜回答：都正常的不暂停，说不正常的报上来', hc1.ok && !hc1.paused && hc2.ok, JSON.stringify([hc1, hc2]));
 const L0 = await api('/api/admin/hot', undefined, ADM);
 ok('[准备] V10 暂停、V11 退回、V9 在 50%、V8 全部', rp.paused && L0.list.find((x) => x.n === 10).stage === 'paused' && L0.list.find((x) => x.n === 11).stage === 'back' && L0.list.find((x) => x.n === 9).stage === 'p50', JSON.stringify(L0.list.map((x) => [x.n, x.stage])));
 /* ---------- 浏览器 ---------- */
@@ -63,7 +69,7 @@ const DEV = {
 	w1280: { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 },
 };
 const overlap = (p) => p.evaluate(() => {
-	const sel = '.page-head > *, .hub-stack > *, .hub-row > *, .hub-row-acts > *, .hub-row-title > *, .hot-fail > *, .panel-head > *';
+	const sel = '.page-head > *, .hub-stack > *, .hub-row > *, .hub-row-acts > *, .hub-row-title > *, .hot-fail > *, .panel-head > *, .hot-ckp > *';
 	const els = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0);
 	const bad = [];
 	for (const e of els) { const r = e.getBoundingClientRect(); if (r.right > innerWidth + 1 || r.left < -1) bad.push('超出：' + (e.className || e.tagName).toString().slice(0, 30)); }
@@ -104,6 +110,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		const txt = await page.textContent('.content');
 		ok('「补丁」页：每个补丁一行，批次、说明、失败原因' + sfx, /V10/.test(txt) && /已暂停/.test(txt) && /已退回/.test(txt) && /50%/.test(txt) && /装完面板打不开/.test(txt) && /网络/.test(txt), txt.slice(0, 300));
 		ok('暂停着的补丁：菜单上有红点' + sfx, /1/.test(await page.locator('.nav-badge').allTextContents().then((a) => a.join(' '))));
+		ok('#109 尝鲜要点：列出要点和几台正常、不正常，不正常的写着型号和那句话' + sfx, /要点：节点页搜软件\s*正常 1/.test(txt) && /要点：没装代理插件的路由器打开流量统计\s*正常 0 · 不正常 1/.test(txt) && /Xiaomi AX3000T 说「没装代理插件的路由器打开流量统计」不正常：一直转圈 没有数字/.test(txt), txt.slice(0, 400));
 		const o = await overlap(page), sw = await page.evaluate(() => document.documentElement.scrollWidth);
 		ok('排版不重叠、不超出、没有横向滚动' + sfx, !o && sw <= dv.viewport.width + 1, o + ' 宽' + sw);
 		await shot('list');

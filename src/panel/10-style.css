@@ -807,6 +807,8 @@ section.page{display:none}section.page.on{display:block}
 .cver b{color:var(--text);font-size:15px}
 
 /* 6.0 第 57、58 项：帮助改进、尝鲜 */
+/* #109 这次帮我看一下：一行一个要点，右边「正常 / 不正常」 */
+.hck{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 0;border-bottom:.5px solid var(--line)}.hck:last-of-type{border-bottom:0}.hck>span{flex:1 1 150px;min-width:0;font-size:14.5px;line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}.hckb{display:flex;gap:6px;flex:none}.hckb .chip{padding:6px 12px}.hck .hckb .chip.on[data-ok="1"]{background:var(--ok);color:#fff}.hck .hckb .chip.on[data-ok="0"]{background:var(--danger);color:#fff}
 .kv.cpk{align-items:center;gap:14px}.kv.cpk>div{flex:1;min-width:0}.kv.cpk b{display:block;font-size:15px}.kv.cpk .muted{display:block;font-size:12.5px;line-height:1.55;margin-top:3px}
 
 /* 6.0 第 14 项：Wi-Fi 设置 */
