@@ -20,7 +20,8 @@ function activeButton() {
 function sync(instant = false) {
   const b = activeButton()
   // 选中的不在这一排（比如筛选里选了下拉里的一项）：滑块藏起来
-  if (thumb.value) thumb.value.style.opacity = b ? '' : '0'
+  // 用 visibility：滑块的进场动画（fade-in … both）会一直盖住 opacity，设成 0 不起作用（11/29 #112 截图发现：选了下拉里的「程序出错」，第一个按钮下面还留着白块）
+  if (thumb.value) thumb.value.style.visibility = b ? '' : 'hidden'
   slideThumb(thumb.value, b, 'x', instant)
 }
 

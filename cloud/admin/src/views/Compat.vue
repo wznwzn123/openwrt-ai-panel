@@ -17,14 +17,15 @@ import { ago, day } from '@/utils/fmt'
    标「在 vX 修好了」：报过的路由器下次上报时推送到手机；安装失败的给认得出账号的人发邮件。
    第 95 项尝鲜申请：同意 / 拒绝；撤销这台或这个申请人的全部设备（撤销后要重新申请）。只看匿名信息，申请人只显示匿名编号
    #111（11/29）：能标到补丁（6.0.2 V4）；标了修好又有路由器在这个版本或更新的上报 → 算没修好、排最前面标红，再标要写更新的版本
-   #110（11/29）：「补丁」按型号看装好 / 装失败 / 退回（只算开着兼容上报的） */
+   #110（11/29）：「补丁」按型号看装好 / 装失败 / 退回（只算开着兼容上报的）
+   #112（11/29）：「程序出错」单独一类（路由器接口程序自己出的错，f = bug），放在搜索框左边的下拉里（有就红色数字；第一排 5 个在 320 宽放不下），「没修好」里不再算它；标修好跟别的一样 */
 const list = ref<any[]>([])
 const vol = ref<any[]>([])
 const hot = ref<any[]>([])
 const routers = ref(0)
 const loading = ref(true)
 const q = ref('')
-const f = ref<'open' | 'fixed' | 'hot' | 'beta'>('open')
+const f = ref<'open' | 'bug' | 'fixed' | 'hot' | 'beta'>('open')
 const bf = ref<'wait' | 'ok' | 'end'>('wait')
 const BST: Record<string, string> = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' }
 const bShown = computed(() => vol.value.filter((x) => (bf.value === 'end' ? x.st === 'no' || x.st === 'rev' : x.st === bf.value)))
@@ -33,7 +34,8 @@ const mb = (k: number) => (k >= 1024 ? Math.round(k / 1024) + ' MB' : k + ' KB')
 const hit = (g: any) => { const k = q.value.trim().toLowerCase(); return !k || [g.title, g.why, ...g.models.map((m: any) => m.model), ...g.sys.map((s: any) => s.sys)].join(' ').toLowerCase().includes(k) }
 // 修好了又报的（fixed.re）算没修好
 const done = (g: any) => !!g.fixed && !g.fixed.re
-const shown = computed(() => list.value.filter((g) => (f.value === 'fixed' ? done(g) : !done(g)) && hit(g)))
+const isBug = (g: any) => g.f === 'bug'
+const shown = computed(() => list.value.filter((g) => (f.value === 'fixed' ? done(g) : !done(g) && (f.value === 'bug') === isBug(g)) && hit(g)))
 const vt = (v: string, h?: number) => 'v' + v + (h ? ' V' + h : '')
 const hShown = computed(() => { const k = q.value.trim().toLowerCase(); return hot.value.filter((m) => !k || m.model.toLowerCase().includes(k)) })
 const res = (x: any) => [x.ok ? '装好 ' + x.ok : '', x.fail ? '装失败 ' + x.fail : '', x.back ? '退回 ' + x.back : ''].filter(Boolean).join(' · ')
@@ -70,9 +72,9 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <PageHeader title="兼容性" :desc="`路由器每天匿名报上来的「开不了的功能」和终端里的安装失败，同一个问题合并成一条。最近 90 天有 ${routers} 台路由器报过。公开的兼容性表在官网 /compat。`" />
+    <PageHeader title="兼容性" :desc="`路由器每天匿名报上来的「开不了的功能」、程序出错和终端里的安装失败，同一个问题合并成一条。最近 90 天有 ${routers} 台路由器报过。公开的兼容性表在官网 /compat。`" />
     <Panel class="reveal">
-      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !done(g)).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => done(g)).length }, { k: 'hot', n: '补丁', c: hot.length }, { k: 'beta', n: '尝鲜', c: vol.filter((x) => x.st === 'wait').length }]" label="兼容性筛选" style="margin-bottom: 12px">
+      <FilterBar v-model="f" :items="[{ k: 'open', n: '没修好', c: list.filter((g) => !done(g) && !isBug(g)).length }, { k: 'fixed', n: '已修好', c: list.filter((g) => done(g)).length }, { k: 'hot', n: '补丁', c: hot.length }, { k: 'beta', n: '尝鲜', c: vol.filter((x) => x.st === 'wait').length }]" :more="[{ k: 'bug', n: '程序出错', c: list.filter((g) => !done(g) && isBug(g)).length, alert: true }]" more-label="程序出错" label="兼容性筛选" style="margin-bottom: 12px">
         <TextInput v-if="f !== 'beta'" v-model="q" icon="search" :placeholder="f === 'hot' ? '搜型号' : '搜型号、功能、原因、系统'" clearable />
       </FilterBar>
       <div v-if="f === 'hot'" class="hub-list">
@@ -102,7 +104,7 @@ onMounted(load)
             <Button v-if="g.fixed" size="sm" variant="ghost" @click="unfix(g)">取消标记</Button>
           </div>
         </div>
-        <EmptyState v-if="!loading && !shown.length" :title="f === 'fixed' ? '还没有标过修好的' : '没有开不了的功能'" icon="check" />
+        <EmptyState v-if="!loading && !shown.length" :title="f === 'fixed' ? '还没有标过修好的' : f === 'bug' ? '没有程序出错' : '没有开不了的功能'" icon="check" />
       </div>
       <div v-else class="hub-list">
         <FilterBar v-model="bf" :items="[{ k: 'wait', n: '等审核', c: vol.filter((x) => x.st === 'wait').length }, { k: 'ok', n: '已通过', c: vol.filter((x) => x.st === 'ok').length }, { k: 'end', n: '拒绝和撤销', c: vol.filter((x) => x.st === 'no' || x.st === 'rev').length }]" label="尝鲜申请筛选" style="margin: 0 0 10px" />
@@ -114,7 +116,7 @@ onMounted(load)
             <div class="hub-row-meta">{{ x.sys || '?' }}{{ x.kernel ? ' · 内核 ' + x.kernel : '' }}{{ x.plat ? ' · ' + x.plat : '' }}</div>
             <div class="hub-row-meta">面板 v{{ x.ver || '?' }}{{ x.code ? '（' + x.code + '）' : '' }} · 内存 {{ x.mem ? x.mem + ' MB' : '?' }} · 闪存剩 {{ x.flash ? mb(x.flash) : '?' }} · 最近上报 {{ ago(x.last) }}</div>
             <div v-if="capTxt(x.caps)" class="hub-row-meta cp-cap">{{ capTxt(x.caps) }}</div>
-            <div v-for="y in x.fails" :key="y.f + y.why" class="hub-row-meta cp-why">开不了：{{ y.title }}，{{ y.why }}</div>
+            <div v-for="y in x.fails" :key="y.f + y.why" class="hub-row-meta cp-why">{{ y.f === 'bug' ? '程序出错：' + y.why : '开不了：' + y.title + '，' + y.why }}</div>
           </div>
           <div class="hub-row-acts">
             <template v-if="x.st === 'wait'"><Button size="sm" variant="primary" @click="beta(x, 'ok')">同意</Button><Button size="sm" variant="ghost" @click="beta(x, 'no')">拒绝</Button></template>

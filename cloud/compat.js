@@ -29,7 +29,7 @@ export const scrub = (t) => String(t == null ? '' : t)
 	.replace(/[A-Za-z0-9_+/=-]{24,}/g, '<…>');
 const ipKey = async (ip) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cpi|' + (ip || '?'))))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 // 功能名（路由器报上来的只认这些）
-export const FEATS = { install: '安装', tunnel: '远程访问（隧道）', update: '一键更新', pause: '暂停上网', ban: '自动拉黑', backup: '云端备份', lfull: '完整原版后台', sudo: '确认本人（路由器密码）', proxy: '代理插件', wifi: 'Wi‑Fi 设置', other: '其他' };
+export const FEATS = { install: '安装', tunnel: '远程访问（隧道）', update: '一键更新', pause: '暂停上网', ban: '自动拉黑', backup: '云端备份', lfull: '完整原版后台', sudo: '确认本人（路由器密码）', proxy: '代理插件', wifi: 'Wi‑Fi 设置', bug: '程序出错', other: '其他' }; // bug：路由器接口程序自己出的错（#112）
 // 同一个问题：功能 + 原因（去掉数字，免得「剩 37 MB」「剩 36 MB」算成两条）
 export async function issueKey(f, why) {
 	const n = String(why || '').replace(/[0-9]+(\.[0-9]+)?/g, '#').replace(/\s+/g, ' ').trim().slice(0, 200);

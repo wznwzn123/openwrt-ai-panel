@@ -274,6 +274,21 @@ ok('乱填的：太长的截断，功能名不认识的算「其他」，一次�
 	ok('没有 od、hexdump 的固件：随机编号照样生成，上报成功', rn && rn.ok === true && /^[a-z2-9]{16}$/.test(nid), JSON.stringify(rn).slice(0, 200));
 	ok('两台路由器的编号不一样', nid && nid !== id);
 }
+// ---- #112 程序出错（接口程序交给 cmcp-compat 记成 bug）----
+{
+	const B = mkRouter(), WHY = 'file_read：Reference error: access to undeclared variable oc_file_sum';
+	await cp(B, 'fail', 'bug', WHY);
+	const fl = JSON.parse(fs.readFileSync(B + '/compat_fail.json', 'utf8'));
+	ok('#112 cmcp-compat 认 bug：不算成「其他」', fl[0].f === 'bug' && fl[0].why === WHY, JSON.stringify(fl));
+	const r = await cp(B, 'send', 'now');
+	ok('#112 报上去带着 bug', r.ok && r.sent.fails.some((x) => x.f === 'bug' && x.why === WHY), JSON.stringify(r.sent && r.sent.fails));
+	const L = (await api('/api/admin/compat', null, ADM)), g = L.list.find((x) => x.why === WHY);
+	ok('#112 后台：一类「程序出错」，带型号和版本', g && g.f === 'bug' && g.title === '程序出错' && g.models.length === 1 && g.vers.length === 1 && L.feats.bug === '程序出错', JSON.stringify(g));
+	const t2 = await api('/api/compat/table');
+	ok('#112 官网公开兼容性表不显示程序出错', !JSON.stringify(t2).includes('oc_file_sum') && !JSON.stringify(t2).includes('程序出错'));
+	ok('#112 标修好跟别的一样能标', (await api('/api/admin/compat/fix', { key: g.key, ver: '6.0.2 V5' }, ADM)).ok);
+	await api('/api/admin/compat/fix', { key: g.key, ver: null }, ADM);
+}
 // ---- #111 修好了又报（用户 11/29 定：路由器记下出问题时的版本和补丁号）----
 {
 	const mk = (ver, hot) => { const d = mkRouter(); fs.writeFileSync(d + '/version', 'VER=' + ver + '\nCODE=x\nHOT=' + hot + '\n'); return d; };

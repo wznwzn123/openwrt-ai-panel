@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d7abe1722238aed0.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.4337ce3f14a64e81.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -9444,6 +9444,39 @@ P.black_set = function(a) {
 function rpc_result(id, result) { return { jsonrpc: '2.0', id, result }; }
 function rpc_error(id, code, message) { return { jsonrpc: '2.0', id, error: { code, message } }; }
 
+// #112 程序出错自动上报（用户 11/29 弹窗：第一次出现马上报、面板写中文 + 原文放括号、只在后台「兼容性」看）：
+// 接口程序自己的错（ucode 的 Reference / Type / Syntax error，比如 6.0.0 起读 OpenClash 文件报的 access to undeclared variable oc_file_sum），
+// 不是 die() 给用户看的话（那种 e.type 是 Error，照原样显示）。
+// 开着兼容上报（或申请了尝鲜）：交给 cmcp-compat 记成「程序出错」（bug），同一种错一小时最多记一次（记在闪存上，接口每几秒问一次也不会一直写）；
+// 第一次碰到的马上在后台报一次（10 分钟最多一次、一天最多 4 次，官网每台一天最多收 8 次）。只报哪个接口、错误类型和英文信息（「got 什么 instead」这种带值的去掉）、
+// 出错的函数名（路由器上的接口程序是去掉调试信息预编译的，大多是空的），不报参数、文件内容和设置；cmcp-compat 还会再洗一遍网址、IP、MAC、长串
+const PE_F = getenv('CMCP_PE_F') || '/tmp/cmcp_prog_err.json';
+function prog_err(e, api) {
+	if (type(e) != 'object' || type(e.type) != 'string' || e.type == 'Error') return null;
+	let m = replace(replace('' + (e.message ?? ''), /[[:cntrl:]]/g, ' '), /, got .* instead$/, ''), fn = '' + (e.stacktrace?.[0]?.['function'] ?? ''); // function 是关键字，要用 ['function']
+	let raw = e.type + ': ' + m, why = substr(replace('' + api, /^panel\//, '') + '：' + raw + (length(fn) && substr(fn, 0, 1) != '[' ? '（' + fn + '）' : ''), 0, 280);
+	let on = !stat(ETC + '/compat_off') || !!stat(ETC + '/beta_want');
+	if (on) try {
+		let st = null; try { st = json(readfile(PE_F) ?? 'null'); } catch (x) {}
+		if (type(st) != 'object') st = {};
+		let now = time(), seen = +(st['k:' + why] ?? 0);
+		if (now - seen >= 3600) {
+			st['k:' + why] = now;
+			sh(SBIN + '/cmcp-compat fail bug ' + shq(why) + ' >/dev/null 2>&1');
+			if (!seen) {
+				if (now - +(st.day ?? 0) >= 86400) { st.day = now; st.n = 0; }
+				if (now - +(st.sent ?? 0) >= 600 && +(st.n ?? 0) < 4) { st.sent = now; st.n = +(st.n ?? 0) + 1; bg(SBIN + '/cmcp-compat send now'); }
+			}
+			let ks = sort(filter(keys(st), (k) => substr(k, 0, 2) == 'k:'), (a, b) => st[a] - st[b]);
+			while (length(ks) > 30) delete st[shift(ks)];
+			writefile(PE_F, sprintf('%J', st));
+		}
+	} catch (x) {}
+	return (on ? '路由器程序出错了 已报告开发者' : '路由器程序出错了 可以在问题反馈里告诉开发者') + '（' + raw + '）';
+}
+// 出错时给面板 / AI 看的话：程序自己的错换成中文（见上面），die() 的原样
+function emsg(e, api) { return prog_err(e, api) ?? (type(e) == 'object' ? e.message : '' + e); }
+
 function handle(msg) {
 	if (type(msg) != 'object' || msg.jsonrpc != '2.0' || type(msg.method) != 'string')
 		return rpc_error(msg?.id ?? null, -32600, 'Invalid Request');
@@ -9459,20 +9492,20 @@ function handle(msg) {
 		// 6.0：手机不再存登录密钥，输登录码（官网的或应急的）也从这里进；登录码 8 位、10 分钟最多错 10 次
 		if (msg.method != 'panel/open_login' && msg.method != 'panel/device_approve') return is_notification ? null : rpc_error(id, -32601, 'not found');
 		try { return rpc_result(id, msg.method == 'panel/open_login' ? P.open_login(p) : P.device_approve(p)); }
-		catch (e) { return rpc_error(id, -32000, type(e) == 'object' ? e.message : '' + e); }
+		catch (e) { return rpc_error(id, -32000, emsg(e, msg.method)); }
 	}
 	// 6.0 第 82 项：家里局域网（:906）登录：只能用原版后台给的票，或者输路由器后台密码换手机钥匙（只认局域网来的请求）
 	if (MODE == 'lan') {
 		// 第 25 项：改了路由器地址，在新地址上点「保留」（凭改的时候发的编号）
 		if (msg.method != 'panel/lan_open' && msg.method != 'panel/lan_pw' && msg.method != 'panel/lan_keep') return is_notification ? null : rpc_error(id, -32601, 'not found');
 		try { return rpc_result(id, msg.method == 'panel/lan_open' ? P.lan_open(p) : msg.method == 'panel/lan_keep' ? P.lan_keep(p) : P.lan_pw(p)); }
-		catch (e) { return rpc_error(id, -32000, type(e) == 'object' ? e.message : '' + e); }
+		catch (e) { return rpc_error(id, -32000, emsg(e, msg.method)); }
 	}
 	// 6.0 第 38 项：桌面小组件的地址：只能拿网速和在线设备数（凭小组件钥匙）
 	if (MODE == 'widget') {
 		if (msg.method != 'panel/widget') return is_notification ? null : rpc_error(id, -32601, 'not found');
 		try { return rpc_result(id, P.widget(p)); }
-		catch (e) { return rpc_error(id, -32000, type(e) == 'object' ? e.message : '' + e); }
+		catch (e) { return rpc_error(id, -32000, emsg(e, msg.method)); }
 	}
 	// 6.0 第 6 项：通行证地址。只有「拿手机钥匙换通行证」不用带通行证；别的请求都要带，并且只给手机面板用
 	if (MODE == 'pass') {
@@ -9520,7 +9553,7 @@ function handle(msg) {
 		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在：' + msg.method);
 		ERR_CODE = null;
 		try { return rpc_result(id, fn(p)); }
-		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, type(e) == 'object' ? e.message : '' + e); }
+		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, emsg(e, msg.method)); }
 	}
 
 	switch (msg.method) {
@@ -9551,7 +9584,7 @@ function handle(msg) {
 			let text = fn(p.arguments ?? {});
 			return rpc_result(id, { content: [{ type: 'text', text: '' + text }] });
 		} catch (e) {
-			let m = type(e) == 'object' ? e.message : '' + e;
+			let m = emsg(e, 'tool/' + p.name);
 			return rpc_result(id, { content: [{ type: 'text', text: (AI_STOP ? '' : '出错：') + m }], isError: true });
 		}
 	}

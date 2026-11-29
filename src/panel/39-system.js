@@ -3045,7 +3045,7 @@ async function compatSheet() {
 	const sw = (k, on, dis) => `<label class="sw"><input type="checkbox" data-sw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${k === 'on' ? '帮助改进兼容性' : '参加尝鲜'}"><i></i></label>`;
 	const draw = (m) => {
 		const b = r.beta || {};
-		m.querySelector('[data-body]').innerHTML = `<div class="kv cpk"><div><b>帮助改进兼容性</b><span class="muted">匿名报型号、系统和哪些功能能用，不含账号、IP 和网址</span></div>${sw('on', r.on, !owner)}</div>
+		m.querySelector('[data-body]').innerHTML = `<div class="kv cpk"><div><b>帮助改进兼容性</b><span class="muted">匿名报型号、系统、哪些功能能用和程序出错，不含账号、IP 和网址</span></div>${sw('on', r.on, !owner)}</div>
 		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次：${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
 		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? '<button class="btn sm primary" data-bt="apply">申请</button>' : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 

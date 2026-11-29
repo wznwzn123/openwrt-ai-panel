@@ -16,7 +16,7 @@ import { readfile, writefile, stat, unlink } from 'fs';
 
 const D = getenv('CMCP_COMPAT_D') || L.D;
 const FAIL = D + '/compat_fail.json', RES = D + '/compat_res.json', ID = D + '/compat_id', OFF = D + '/compat_off', BW = D + '/beta_want', NOTED = D + '/compat_noted.json', LK = D + '/beta_lk';
-const FEATS = ['install', 'tunnel', 'update', 'pause', 'ban', 'backup', 'lfull', 'sudo', 'proxy', 'wifi', 'other'];
+const FEATS = ['install', 'tunnel', 'update', 'pause', 'ban', 'backup', 'lfull', 'sudo', 'proxy', 'wifi', 'bug', 'other']; // bug：接口程序自己出的错（#112，接口程序记）
 const has = (c) => length(trim(L.sh('command -v ' + c))) > 0;
 const ok = (cmd) => trim(L.sh(cmd + ' >/dev/null 2>&1 && echo Y')) == 'Y';
 
