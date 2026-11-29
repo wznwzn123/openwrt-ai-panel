@@ -26,6 +26,10 @@ label.f { display: block; margin: 16px 0 8px; font-size: 14px; font-weight: 500;
 .oldpair { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 12px; }
 .oldpair summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .oldpair p { font-size: 13.5px; line-height: 1.7; margin: 10px 0; }
+/* #115：安装码下面「官网下不动时」：点开是直接从 GitHub 下安装包的那条命令 */
+.cmdalt { margin: 2px 0 10px; }
+.cmdalt summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 6px 0; }
+.cmdalt pre.cmd { margin-top: 8px; }
 .trialrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; background: color-mix(in oklab, var(--accent) 12%, transparent); }
 .trialrow > div { flex: 1; min-width: 0; }
 .trialrow b { display: block; font-size: 15px; }
@@ -759,6 +763,8 @@ const ago = (t) => { if (!t) return '还没上线'; const s = Math.max(0, (Date.
 // 5.2 装新路由器：安装码（试用领的、邀请码兑换的）+ 带着它的安装命令；装好自动加到账号里
 // 托管版只有一条命令：装 AI 版还是本地版，运行后在终端里输 1 或 2 选
 const cmdOf = (code) => 'cd /tmp && wget -O p.tar.gz https://' + location.host + '/dl/openwrt-claude-panel-hosted.tar.gz && tar xzf p.tar.gz && cd openwrt-claude-panel && sh install.sh --invite ' + code;
+// #115（用户 11/29 弹窗）：官网下不动时直接从 GitHub 下同一个安装包（装的时候照样连官网用安装码）
+const cmdGh = (code) => 'cd /tmp && wget -O p.tar.gz https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/openwrt-claude-panel-hosted.tar.gz && tar xzf p.tar.gz && cd openwrt-claude-panel && sh install.sh --invite ' + code;
 // 6.0 第 86 项：v2.0.1 及更早的路由器一键更新用不了（没有或有毛病），要在路由器终端运行一次升级命令（不带安装码：网址和设置都保留）。
 // 发过心跳却报不上版本号的是 v1.3.0 及更早（v1.3.1 起心跳里都带版本号），也算
 
@@ -785,6 +791,7 @@ function renderInstList(me) {
 		<ol class="steps"><li><b>打开路由器的终端：</b>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器）</li><li><b>粘贴这条命令，回车：</b></li></ol>
 		<pre class="cmd">${esc(cmdOf(x.code))}</pre>
 		<div class="row"><button class="btn sm primary" data-cp>复制命令</button><a class="btn sm" href="https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-phone.md" rel="noopener">看详细教程</a></div>
+		<details class="cmdalt"><summary>官网下不动时</summary><pre class="cmd">${esc(cmdGh(x.code))}</pre><div class="row"><button class="btn sm" data-cpgh>复制这条</button></div></details>
 		<ol class="steps" start="3"><li><b>选版本：</b>终端问「装哪个版本？」时，输一个数字回车：</li></ol>
 		<div class="pickv"><div><span class="k">1</span><div><b>AI 版</b><span>在哪都能打开面板，能接 Claude、ChatGPT 等 AI</span></div></div><div><span class="k">2</span><div><b>本地版</b><span>只能连着家里 Wi-Fi 打开，比 AI 版省约 30 MB</span></div></div></div>
 		<ol class="steps" start="4"><li><b>等它装完，回到这个页面：</b>路由器会自动出现在「我的路由器」里，点「打开面板」就进去了</li></ol>
@@ -793,6 +800,7 @@ function renderInstList(me) {
 	$('instList').querySelectorAll('.inst').forEach((el) => {
 		const code = el.dataset.ic;
 		el.querySelector('[data-cp]').onclick = async () => { const c = cmdOf(code); try { await navigator.clipboard.writeText(c); toast('已复制，粘贴到路由器终端里运行'); } catch (e) { prompt('复制命令：', c); } };
+		el.querySelector('[data-cpgh]').onclick = async () => { const c = cmdGh(code); try { await navigator.clipboard.writeText(c); toast('已复制，粘贴到路由器终端里运行'); } catch (e) { prompt('复制命令：', c); } };
 	});
 	instWatch(me);
 }

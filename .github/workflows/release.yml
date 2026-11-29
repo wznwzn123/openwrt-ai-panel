@@ -89,6 +89,21 @@ jobs:
           node tools/sign.mjs dist-hot/SHA256SUMS
           printf '正式版原样\n\n只给 v%s 的路由器，后台退回补丁时用。\n' "$B" > dist-hot/notes.md
           gh release create "hot-$B-0" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "热补丁 hot-$B-0（正式版原样）" --notes-file dist-hot/notes.md
+      # #115 多线路下载（用户 11/29）：发完让官网先拿一次这个版本的安装包和 V0，存进官网自己的存储（R2）。
+      # 第一个用户不用等官网去 GitHub 拿；GitHub 挂了也能下。没拿到不要紧（用户第一次下载时官网会再拿）
+      - name: 官网先存一份
+        continue-on-error: true
+        env:
+          HUB_URL: ${{ vars.HUB_URL }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [ -n "$HUB_URL" ] || { echo "没设 HUB_URL，跳过"; exit 0; }
+          B="${VERSION#v}"
+          for f in dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig*; do
+            n=$(basename "$f")
+            curl -fsS -m 180 -o /dev/null "$HUB_URL/dl/t/$VERSION/$n" && echo "官网存好 $n" || echo "::warning::官网没拿到 $n（用户第一次下载时会再拿）"
+          done
+          for n in hot.tar.gz SHA256SUMS SHA256SUMS.sig2; do curl -fsS -m 120 -o /dev/null "$HUB_URL/dl/h/hot-$B-0/$n" || echo "::warning::官网没拿到 hot-$B-0/$n"; done
       # 依赖清单（SBOM）：列出用到的所有第三方组件，跟安装包一起放进 Release；出错也不影响发布
       - name: 生成依赖清单（SBOM）
         continue-on-error: true

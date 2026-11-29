@@ -89,6 +89,8 @@ cd /tmp && wget -O p.tar.gz https://yrlove520.com/dl/openwrt-claude-panel.tar.gz
 ```
 
 > 下载失败（提示 `wget: not found` 或者 SSL 错误）：把命令里的 `wget -O p.tar.gz` 换成 `curl -fL -o p.tar.gz` 再试。
+>
+> 官网下不动（卡住或者提示下载失败）：官网「我的路由器 → 装新路由器」安装码下面点开「官网下不动时」，复制那条命令再试。它直接从 GitHub 下同一个安装包，安装码照样能用。
 
 ## 第 3 步：安装中途的提问
 

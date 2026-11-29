@@ -4,8 +4,10 @@ const mod = await load();
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 let rel = null, gh = 0, apiDown = false, allDown = false; const dl = [], raw = [];
 let flaky = 0;
-globalThis.fetch = async (input) => {
-	const url = typeof input === 'string' ? input : input.url;
+globalThis.fetch = async (input, init) => {
+	let url = typeof input === 'string' ? input : input.url;
+	// #115：官网知道最新版本以后按版本去拿（releases/download/v1.2.0/…），内容跟 latest 一样；HEAD 探测（看有没有新补丁）照旧
+	if (rel && (init?.method || 'GET') !== 'HEAD' && url.startsWith('https://github.com/wznwzn123/openwrt-ai-panel/releases/download/' + rel.tag_name + '/')) url = url.replace('/download/' + rel.tag_name + '/', '/latest/download/');
 	if (url.includes('api.github.com/repos/wznwzn123/openwrt-ai-panel/releases/latest')) { gh++; if (apiDown) return new Response('{"message":"API rate limit exceeded"}', { status: 403 }); return rel ? new Response(JSON.stringify(rel)) : new Response('{}', { status: 404 }); }
 	if (url === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest') { if (allDown) throw new Error('down'); return rel ? new Response('', { status: 302, headers: { location: 'https://github.com/wznwzn123/openwrt-ai-panel/releases/tag/' + rel.tag_name } }) : new Response('nf', { status: 404 }); }
 	if (url.startsWith('https://raw.githubusercontent.com/wznwzn123/openwrt-ai-panel/')) { raw.push(url); return rel ? new Response(rel.body) : new Response('nf', { status: 404 }); }

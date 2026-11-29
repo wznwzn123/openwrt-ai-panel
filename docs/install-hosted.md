@@ -37,6 +37,7 @@
    ```sh
    cd /tmp && wget -O p.tar.gz https://yrlove520.com/dl/openwrt-claude-panel-hosted.tar.gz && tar xzf p.tar.gz && cd openwrt-claude-panel && sh install.sh --invite 你的安装码
    ```
+   官网下不动时：官网安装码下面点开「官网下不动时」，用那条直接从 GitHub 下的命令。
 3. **选版本**：
    安装开始后终端会问装哪个版本：
 

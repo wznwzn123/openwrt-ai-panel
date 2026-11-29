@@ -45,3 +45,13 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG 已经发过了，编号要换一个更大的"; exit 1; fi
           printf '%s\n\n只给 v%s 的路由器，自动静默安装。\n' "$NOTES" "$BASE" > dist-hot/notes.md
           gh release create "$TAG" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "热补丁 $TAG" --notes-file dist-hot/notes.md
+      # #115（用户 11/29）：发完让官网先拿一次，存进官网自己的存储；没拿到不要紧（路由器第一次下载时官网会再拿）
+      - name: 官网先存一份
+        continue-on-error: true
+        env:
+          HUB_URL: ${{ vars.HUB_URL }}
+          BASE: ${{ inputs.base }}
+          N: ${{ inputs.n }}
+        run: |
+          [ -n "$HUB_URL" ] || { echo "没设 HUB_URL，跳过"; exit 0; }
+          for n in hot.tar.gz SHA256SUMS SHA256SUMS.sig2; do curl -fsS -m 120 -o /dev/null "$HUB_URL/dl/h/hot-$BASE-$N/$n" && echo "官网存好 $n" || echo "::warning::官网没拿到 $n"; done

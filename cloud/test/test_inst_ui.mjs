@@ -48,12 +48,21 @@ for (const [w, h] of [[390, 844], [1280, 860]]) {
 	if (SHOTS) { await add.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/inst-new-${w}.png` }); }
 	await p.click('#trialGo'); await p.waitForFunction(() => /install\.sh --invite/.test((document.querySelector('.inst pre.cmd') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {}); await W(300); // 测试机忙的时候要一两秒
 	let card = p.locator('.inst').first();
-	ok('领试用：出现安装码卡片，带步骤和安装命令（命令里带着安装码）' + T, await card.isVisible() && /免费试用 7 天/.test(await card.textContent()) && /sh install\.sh --invite [A-Z2-9]{10}$/.test((await card.locator('pre.cmd').textContent()).trim()) && /openwrt-claude-panel-hosted\.tar\.gz/.test(await card.locator('pre.cmd').textContent()));
+	ok('领试用：出现安装码卡片，带步骤和安装命令（命令里带着安装码）' + T, await card.isVisible() && /免费试用 7 天/.test(await card.textContent()) && /sh install\.sh --invite [A-Z2-9]{10}$/.test((await card.locator(':scope > pre.cmd').textContent()).trim()) && /openwrt-claude-panel-hosted\.tar\.gz/.test(await card.locator(':scope > pre.cmd').textContent()));
 	ok('领完试用：试用按钮没了（每个账号一次）' + T, !(await p.isVisible('#trialGo')));
 	ok('步骤里说清楚：终端里输 1 是 AI 版，输 2 是本地版' + T, /1AI版/.test((await card.locator('.pickv').textContent()).replace(/\s/g, '')) && /2本地版/.test((await card.locator('.pickv').textContent()).replace(/\s/g, '')));
 	await card.locator('[data-cp]').click(); await W(400);
 	const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
 	ok('「复制命令」：复制的就是这条命令' + T, /hosted\.tar\.gz.*--invite [A-Z2-9]{10}$/.test(clip), clip);
+	// #115（用户 11/29 弹窗）：「官网下不动时」默认收起，点开是直接从 GitHub 下的命令，安装码一样
+	ok('「官网下不动时」默认收起' + T, (await card.locator('.cmdalt').count()) === 1 && !(await card.locator('.cmdalt pre.cmd').isVisible()));
+	await card.locator('.cmdalt summary').click(); await W(300);
+	const gh = await card.locator('.cmdalt pre.cmd').textContent();
+	ok('点开：直接从 GitHub 下同一个安装包，安装码一样' + T, /^cd \/tmp && wget -O p\.tar\.gz https:\/\/github\.com\/wznwzn123\/openwrt-ai-panel\/releases\/latest\/download\/openwrt-claude-panel-hosted\.tar\.gz && .*--invite [A-Z2-9]{10}$/.test(gh) && gh.slice(-10) === clip.slice(-10), gh);
+	if (SHOTS) { await card.locator('.cmdalt').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/inst-gh-${w}.png` }); }
+	await card.locator('[data-cpgh]').click(); await W(400);
+	ok('「复制这条」：复制的是 GitHub 那条' + T, (await p.evaluate(() => navigator.clipboard.readText()).catch(() => '')) === gh);
+	await card.locator('.cmdalt summary').click(); await W(200);
 	// 兑换邀请码
 	await p.fill('#fRedeem input', 'WRONGCODE1'); await p.click('#fRedeem button'); await W(800);
 	ok('邀请码填错：在框下面说不对' + T, /不对/.test(await p.locator('[data-segp="new"] [data-err]').first().textContent()));

@@ -26,7 +26,9 @@ reset({ 'latest/download/SHA256SUMS': ['500', 'throw'] });
 let r = await get('/dl/SHA256SUMS');
 ok('/dl：前两次失败（一次 500、一次网络出错），第 3 次拿到', r.st === 200 && r.t === 'BODY:latest/download/SHA256SUMS' && calls['latest/download/SHA256SUMS'] === 3, JSON.stringify([r.st, calls]));
 ok('/dl：中间等了 0.4 + 1 秒左右', r.ms >= 1300 && r.ms < 5000, r.ms);
-ok('/dl：三次问的都是新仓库名的最新发布', urls.length === 3 && urls.every((u) => u === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/SHA256SUMS'), JSON.stringify(urls));
+// #115：先问一次最新版本号（api.github.com，这里问不到 → 照旧用 latest），下载地址另算
+const dlu = urls.filter((u) => !u.startsWith('https://api.github.com/'));
+ok('/dl：三次问的都是新仓库名的最新发布', dlu.length === 3 && dlu.every((u) => u === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/SHA256SUMS'), JSON.stringify(urls));
 
 reset({ 'openwrt-ai-panel/releases/latest/download/SHA256SUMS.sig2': [] });
 r = await get('/dl/SHA256SUMS.sig2');

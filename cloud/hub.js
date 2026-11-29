@@ -1896,7 +1896,7 @@ export async function hubFetch(req, env) {
 	if (p === '/api/changelog' && req.method === 'GET') return changelogApi(env);
 	if (p === '/api/app/version') return /^curl\//i.test(req.headers.get('user-agent') || '') ? routerVersion(env) : appVersion(env);
 	if (p === '/app/router-panel.apk' && req.method === 'GET') return appApk(env);
-	if (p.startsWith('/dl/cfd/') && (req.method === 'GET' || req.method === 'HEAD')) return dlCfd(p.slice(8));
+	if (p.startsWith('/dl/cfd/') && (req.method === 'GET' || req.method === 'HEAD')) return dlCfd(env, p.slice(8));
 	// 6.0 第 58 项：尝鲜版（指定版本）的安装包：/dl/t/v6.0.2/文件名，只转发 GitHub 上这个版本的发布文件（路由器照样验签）
 	if (p.startsWith('/dl/t/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/t\/(v\d+\.\d+\.\d+)\/([^/]+)$/.exec(p); return m ? dlFile(env, m[2], m[1]) : J({ error: '没有这个文件' }, 404); }
 	if (p.startsWith('/dl/') && (req.method === 'GET' || req.method === 'HEAD')) return dlFile(env, p.slice(4));
@@ -2308,12 +2308,53 @@ export async function ghGet(url, opt, wait = (ms) => new Promise((ok) => setTime
 	}
 	return r;
 }
+/* #115 多线路下载（用户 11/29 弹窗：官网存一份 + GitHub；国内镜像先不加；路由器照旧固定顺序先官网再 GitHub）：
+ * 官网第一次从 GitHub 拿到安装包、补丁、App、cloudflared，就在 R2（env.F，前缀 r/）存一份，以后直接从 R2 发，GitHub 挂了也能下。
+ * 只按确切的版本存（r/v6.0.2/…、r/hot-6.0.2-4/…、r/cfd/2025.1.0/…）：「最新版」先换成版本号，再去 GitHub 拿这个版本的，
+ * 同一个版本下的安装包和校验文件一定是同一次发布的（不会出现新包配旧校验值）。整个文件拿到、长度跟 GitHub 说的一样才存；
+ * 太大的（超过 100 MB）不存照旧转发。路由器照样验签，R2 那份被人换了也装不上。没开 R2 就照旧只走 GitHub。
+ * 发版、发补丁的工作流最后会来拿一次，第一个用户就不用等。旧的每 6 小时清一次（r2Gc） */
+export const R2_MAX = 100 * 1024 * 1024;
+export async function r2Dl(env, key, url, headers, opt) {
+	if (env.F) {
+		try { const o = await env.F.get(key); if (o) return new Response(o.body, { headers: { ...headers, 'content-length': String(o.size) } }); } catch (e) {}
+	}
+	const r = await ghGet(url, opt);
+	if (!r.ok) return null;
+	const len = +(r.headers.get('content-length') || 0);
+	if (!env.F || !len || len > R2_MAX) return new Response(r.body, { headers: { ...headers, ...(len ? { 'content-length': String(len) } : {}) } });
+	const buf = await r.arrayBuffer();
+	if (buf.byteLength === len) { try { await env.F.put(key, buf, { httpMetadata: { contentType: headers['content-type'] } }); } catch (e) {} }
+	return new Response(buf, { headers: { ...headers, 'content-length': String(buf.byteLength) } });
+}
+// 只从 GitHub 转发、不存（不知道确切版本时）
+async function ghPass(url, headers, opt) {
+	const r = await ghGet(url, opt);
+	if (!r.ok) return null;
+	const len = r.headers.get('content-length');
+	return new Response(r.body, { headers: { ...headers, ...(len ? { 'content-length': len } : {}) } });
+}
+// 现在的正式版标签（v6.0.2）；问不到就是空的（照旧用 latest，不存）
+async function latestTag(env) { try { const v = await routerVerInfo(env); return v && v.version ? 'v' + v.version : ''; } catch (e) { return ''; } }
+const vcmp = (a, b) => { const x = String(a).split('.').map((n) => +n || 0), y = String(b).split('.').map((n) => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+// 清理：正式版和尝鲜版留最新 3 个版本，补丁留最新 3 个基础版本的，cloudflared 留最新 2 个版本。返回删了几个
+export async function r2Gc(env) {
+	if (!env.F) return 0;
+	const all = [];
+	let cur;
+	do { const l = await env.F.list({ prefix: 'r/', limit: 1000, ...(cur ? { cursor: cur } : {}) }); for (const o of l.objects) all.push(o.key); cur = l.truncated ? l.cursor : null; } while (cur);
+	const top = (re, n) => new Set([...new Set(all.map((k) => (re.exec(k) || [])[1]).filter(Boolean))].sort((a, b) => vcmp(b, a)).slice(0, n));
+	const kv = top(/^r\/v(\d+\.\d+\.\d+)\//, 3), kh = top(/^r\/hot-(\d+\.\d+\.\d+)-\d+\//, 3), kc = top(/^r\/cfd\/(\d+\.\d+\.\d+)\//, 2);
+	const keep = (k) => { let m; if ((m = /^r\/v(\d+\.\d+\.\d+)\//.exec(k))) return kv.has(m[1]); if ((m = /^r\/hot-(\d+\.\d+\.\d+)-\d+\//.exec(k))) return kh.has(m[1]); if ((m = /^r\/cfd\/(\d+\.\d+\.\d+)\//.exec(k))) return kc.has(m[1]); return false; };
+	const del = all.filter((k) => !keep(k));
+	for (let i = 0; i < del.length; i += 1000) await env.F.delete(del.slice(i, i + 1000));
+	return del.length;
+}
 const HOT_FILES = ['hot.tar.gz', 'SHA256SUMS', 'SHA256SUMS.sig2'];
 async function hotDl(env, tag, name) {
 	if (!HOT_TAG.test(tag) || !HOT_FILES.includes(name)) return J({ error: '没有这个文件' }, 404);
-	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name);
-	if (!r.ok) return J({ error: '还没有发布这个补丁' }, 404);
-	return new Response(r.body, { headers: { 'content-type': name.endsWith('.gz') ? 'application/gzip' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+	const r = await r2Dl(env, 'r/' + tag + '/' + name, 'https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name, { 'content-type': name.endsWith('.gz') ? 'application/gzip' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' });
+	return r || J({ error: '还没有发布这个补丁' }, 404);
 }
 async function routerVersion(env) {
 	try {
@@ -2322,9 +2363,10 @@ async function routerVersion(env) {
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
 }
 async function appApk(env) {
-	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/latest/download/router-panel.apk');
-	if (!r.ok) return J({ error: '还没有发布安卓 App' }, 404);
-	return new Response(r.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' } });
+	const H = { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' }, t = await latestTag(env), gh = 'https://github.com/' + repoOf(env) + '/releases/';
+	// #115：知道现在的版本就按版本存一份（r/v6.0.2/router-panel.apk），不知道照旧转发最新的
+	const r = t ? await r2Dl(env, 'r/' + t + '/router-panel.apk', gh + 'download/' + t + '/router-panel.apk', H) : await ghPass(gh + 'latest/download/router-panel.apk', H);
+	return r || J({ error: '还没有发布安卓 App' }, 404);
 }
 
 // 安装包也从官网下载（从 GitHub 最新发布转过来）：大陆的路由器直连 GitHub 常常很慢或者下不动
@@ -2333,26 +2375,26 @@ export const DL_RE = /^(openwrt-claude-panel(?:-(?:(?:ai|noai)-(?:lite|full)|hos
 const DL_FALLBACK = { 'openwrt-claude-panel.tar.gz': 'openwrt-claude-panel-ai-full.tar.gz', 'openwrt-claude-panel-hosted.tar.gz': 'openwrt-claude-panel-hosted-ai.tar.gz' };
 async function dlFile(env, name, tag) {
 	if (!DL_RE.test(name)) return J({ error: '没有这个文件' }, 404);
-	const get = (n) => ghGet('https://github.com/' + repoOf(env) + (tag ? '/releases/download/' + tag + '/' : '/releases/latest/download/') + n);
+	const gz = name.endsWith('.gz'), H = { 'content-type': gz ? 'application/gzip' : 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="' + name + '"', 'cache-control': 'public, max-age=600' };
+	// #115：「最新版」先换成确切的版本（v6.0.2），按版本在 R2 存一份；问不到版本照旧转发 GitHub 的 latest、不存
+	const t = tag || (await latestTag(env)), base = 'https://github.com/' + repoOf(env) + (t ? '/releases/download/' + t + '/' : '/releases/latest/download/');
+	const get = (n) => (t ? r2Dl(env, 'r/' + t + '/' + n, base + n, H) : ghPass(base + n, H));
 	let r = await get(name);
-	if (!r.ok && DL_FALLBACK[name]) r = await get(DL_FALLBACK[name]);
-	if (!r.ok) return J({ error: '还没有发布这个安装包' }, 404);
-	const gz = name.endsWith('.gz');
-	return new Response(r.body, { headers: { 'content-type': gz ? 'application/gzip' : 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="' + name + '"', 'cache-control': 'public, max-age=600' } });
+	if (!r && DL_FALLBACK[name]) r = await get(DL_FALLBACK[name]);
+	return r || J({ error: '还没有发布这个安装包' }, 404);
 }
 
 // 小闪存模式：路由器开机时从这里下载官方 cloudflared 到内存里运行（国内直连 GitHub 常常很慢）。
 // 只转发 Cloudflare 官方 GitHub 发布里的 Linux 程序；路由器下载后会用安装包里写好的 SHA256 校验，这里转发错了也跑不起来
 export const CFD_RE = /^(20\d\d\.\d{1,2}\.\d{1,3})\/cloudflared-linux-(arm64|arm|amd64|386)$/;
-async function dlCfd(rest) {
+async function dlCfd(env, rest) {
 	const m = CFD_RE.exec(rest);
 	if (!m) return J({ error: '没有这个文件' }, 404);
 	const url = 'https://github.com/cloudflare/cloudflared/releases/download/' + m[1] + '/cloudflared-linux-' + m[2];
-	const r = await ghGet(url, { cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
-	if (!r.ok) return J({ error: '下载 cloudflared 失败' }, 502);
 	const h = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="cloudflared-linux-' + m[2] + '"', 'cache-control': 'public, max-age=2592000, immutable' };
-	const len = r.headers.get('content-length'); if (len) h['content-length'] = len;
-	return new Response(r.body, { headers: h });
+	// #115：R2 存一份（r/cfd/版本/cloudflared-linux-架构）
+	const r = await r2Dl(env, 'r/cfd/' + m[1] + '/cloudflared-linux-' + m[2], url, h, { cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
+	return r || J({ error: '下载 cloudflared 失败' }, 502);
 }
 
 /* ---------- 账号接口（官网）和路由器配对接口 ---------- */
@@ -2467,7 +2509,7 @@ async function accountApi0(req, env, H, p, body) {
 	return J({ error: 'not found' }, 404);
 }
 export { dayKey } from './ops.js';
-export async function hubScheduled(env) { const H = hubObj(env); await H.cleanup(); try { const t = await H.meta('prerelAt'); if (!t || Date.now() - t > 3600e3) { await H.setMeta('prerelAt', Date.now()); await prereleaseRefresh(env, H, repoOf(env)); } } catch (e) {} try { await H.instSweep(); } catch (e) {} try { await filesScheduled(env, H); } catch (e) {} await H.gcRate(Date.now()); try { await H.opsGc(); } catch (e) {} await v5Scheduled(H); await statusScheduled(H); try { await ovScheduled(H, await routerVerInfo(env)); } catch (e) {} try { await H.hotTick(await hotGroups(env)); } catch (e) {} }
+export async function hubScheduled(env) { const H = hubObj(env); await H.cleanup(); try { const t = await H.meta('prerelAt'); if (!t || Date.now() - t > 3600e3) { await H.setMeta('prerelAt', Date.now()); await prereleaseRefresh(env, H, repoOf(env)); } } catch (e) {} try { await H.instSweep(); } catch (e) {} try { await filesScheduled(env, H); } catch (e) {} await H.gcRate(Date.now()); try { await H.opsGc(); } catch (e) {} await v5Scheduled(H); await statusScheduled(H); try { await ovScheduled(H, await routerVerInfo(env)); } catch (e) {} try { await H.hotTick(await hotGroups(env)); } catch (e) {} try { const g = await H.meta('r2gcAt'); if (!g || Date.now() - g > 6 * 3600e3) { await H.setMeta('r2gcAt', Date.now()); await r2Gc(env); } } catch (e) {} }
 installOps(Hub);
 installTotp(Hub);
 installCompat(Hub);
