@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.7062ec4da8dbac75.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.ded5410f02ae050f.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3093,7 +3093,7 @@ P.ckey_rotate = function(a) {
 };
 /* ---------- 一键更新：查最新版本、开始更新、看进度（真正的更新由 cmcp-update 在后台做） ---------- */
 function ver_info() {
-	let v = readfile('/etc/claude-mcp/version') ?? '', o = {};
+	let v = readfile(ETC + '/version') ?? '', o = {};
 	for (let l in split(v, '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) o[m[1]] = m[2]; }
 	return { cur: o.VER ?? '', code: o.CODE ?? '', hot: +(o.HOT ?? 0) || 0 };
 }
@@ -4480,6 +4480,63 @@ P.hot_check_answer = function(a) {
 	cmcp_writej(HC_ANS, { key: k, res, note, at: time() });
 	bg(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat hotchk', shq(ETC), SBIN));
 	return { ok: true, bad: length(filter(res, (x) => x === false)) };
+};
+
+/* ---------- #96 开发者给这台推版本（用户 11/27 同意加；11/30 00:4x 弹窗：只推托管版；03:17 弹窗：只能推比现在新的或尝鲜版退回正式版、7 天没确认作废、能附一句说明）----------
+ * 后台「路由器」里选一台托管版，推正式版或尝鲜版；路由器在面板查更新时问官网（凭路由器钥匙），有就在面板里弹小卡片「开发者给这台推了 vX」，
+ * 主人点「装」才装（cmcp-update 照样验签、不装比现在旧的，退回正式版只能从「在用尝鲜版」退回最新正式版），点「不装」告诉官网。子账号看不到 */
+const VP_C = '/tmp/cmcp_vpush.json';
+function vp_ok(p, cur) {
+	if (type(p) != 'object' || !re_all('' + (p.id ?? ''), /^[a-z2-9]{8}$/) || !re_all('' + (p.tag ?? ''), /^v[0-9]+\.[0-9]+\.[0-9]+$/) || 'v' + p.ver != p.tag) return null;
+	if (p.ch != 'stable' && p.ch != 'beta') return null;
+	if (!(+p.exp > 0) || +p.exp < time() * 1000) return null;
+	let up = !length(cur ?? '') || ver_newer(p.ver, cur);
+	// 比现在旧：只有推的是正式版、现在用的比它新（尝鲜版）才算「退回正式版」
+	if (!up && !(p.ch == 'stable' && ver_newer(cur, p.ver))) return null;
+	return { id: p.id, ch: p.ch, ver: p.ver, tag: p.tag, note: substr(replace('' + (p.note ?? ''), /[[:cntrl:]]+/g, ' '), 0, 60), exp: +p.exp, up };
+}
+// 问官网（缓存 10 分钟；点「检查更新」、点装 / 不装时现问）。act：ok / no
+function vp_ask(cur, act, id) {
+	let c = hub_conf(true);
+	if (!c) return null;
+	let b = { v: cur ?? '' };
+	if (act) { b.act = act; b.id = id; }
+	let r = null;
+	// 连不上官网：记一笔「没有」，10 分钟内不再问（面板查更新不多等）
+	try { r = hub_call('/api/dev/vpush', b, 8); } catch (e) { if (act) die(type(e) == 'object' ? e.message : '' + e); cmcp_writej(VP_C, { at: time(), v: cur ?? '', push: null }); return null; }
+	let p = vp_ok(r?.push, cur);
+	cmcp_writej(VP_C, { at: time(), v: cur ?? '', push: p });
+	return p;
+}
+const UPD_CHECK1 = P.update_check;
+P.update_check = function(a) {
+	let r = UPD_CHECK1(a);
+	if (ROLE == 'sub' || !hub_conf(true)) return r;
+	let c = cmcp_readj(VP_C, null), p = null;
+	// 官网刚才连不上（stale）：不再等一次，用上次问到的
+	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
+	else if (!r.stale) p = vp_ask(r.cur);
+	if (p) r.vpush = p;
+	return r;
+};
+P.vpush_answer = function(a) {
+	if (ROLE == 'sub') die('只有主账号能装');
+	if (!hub_conf(true)) die('这台路由器没有用托管服务');
+	let cur = ver_info().cur, id = '' + (a?.id ?? '');
+	if (!re_all(id, /^[a-z2-9]{8}$/)) die('推送编号不对');
+	if (a?.ok !== true) { vp_ask(cur, 'no', id); return { ok: true }; }
+	let p = vp_ask(cur, 'ok', id);
+	if (!p || p.id != id) die('这次推送已经撤回或过期了');
+	let ub = getenv('CMCP_UPDATE_BIN') || '/usr/sbin/cmcp-update'; // 测试换成假的
+	if (!stat(ub)) die('没能开始更新：路由器上没有 cmcp-update');
+	// 比现在新：装指定的这个版本（跟装尝鲜版一样，从官网 /dl/t/版本/ 下载，照样验签、不装旧的）；退回正式版：装最新正式版
+	let arg = p.up ? 'beta ' + p.tag : 'stable';
+	let out = trim(sh(shq(ub) + ' start ' + arg + ' 2>/dev/null').out ?? ''), r = null;
+	try { r = json(out ? split(out, '\n')[-1] : ''); } catch (e) {}
+	if (type(r) != 'object') die('没能开始更新：后台更新程序没有正常回应，稍后再试');
+	if (r.busy) die('已经在更新了，等一会儿');
+	sh('rm -f ' + VP_C);
+	return { started: true };
 };
 
 /* ---------------- 6.0 第 14 项：Wi-Fi 设置（名字、密码、开关、隐藏、信道） ----------------

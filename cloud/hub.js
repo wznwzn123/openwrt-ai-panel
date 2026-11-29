@@ -24,6 +24,7 @@ import { installAppAuth, appStrict } from './appauth.js';
 import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installHotRo, HR_KEY } from './hotro.js';
+import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
 
 let APPS_JSON = null; // /api/apps 的回复（第一次用到才拼）
@@ -676,7 +677,8 @@ export class Hub extends DurableObject {
 		for (let i = 0; i < list.length; i += 100) for (const [k] of await this.ctx.storage.get(list.slice(i, i + 100).map((d) => 'ovoff:' + d.sub))) ovo.add(k.slice(6));
 		// 用户 11/28：列表写「打开面板 x 前」（路由器跟着心跳报）+ 现在在不在线（看最后一次心跳，不再用 6 小时才记一次的 seen）
 		const pins = await this.hotPins();
-		for (const [i, d] of list.entries()) out.push({ ...d, ver: vers[i], hot: (brs[i] && brs[i].hot) || 0, hotPin: pins[d.sub] || null, po: (brs[i] && brs[i].po) || 0, px: (brs[i] && brs[i].px) || null, last: (brs[i] && brs[i].last) || 0, live: (brs[i] && brs[i].state) || '', ed: d.state === 'ok' ? this.edOf(d, brs[i]) : '', ov: ovm.get(d.sub) || null, ovOff: ovo.has(d.sub), prot: await this.isProtected(d), renewed: !!d.grants || rs.has(d.sub), purgeAt: d.offWhy === 'deleted' && d.delAt ? d.delAt + TRASH_DAYS * DAY : 0 });
+		const vps = await this.vpMap(list.map((d) => d.sub)); // #96 开发者给这台推的版本
+		for (const [i, d] of list.entries()) out.push({ ...d, ver: vers[i], hot: (brs[i] && brs[i].hot) || 0, hotPin: pins[d.sub] || null, vp: vpView(vps.get(d.sub), vers[i]), po: (brs[i] && brs[i].po) || 0, px: (brs[i] && brs[i].px) || null, last: (brs[i] && brs[i].last) || 0, live: (brs[i] && brs[i].state) || '', ed: d.state === 'ok' ? this.edOf(d, brs[i]) : '', ov: ovm.get(d.sub) || null, ovOff: ovo.has(d.sub), prot: await this.isProtected(d), renewed: !!d.grants || rs.has(d.sub), purgeAt: d.offWhy === 'deleted' && d.delAt ? d.delAt + TRASH_DAYS * DAY : 0 });
 		return out;
 	}
 	// 发邮件给绑定了这台路由器的账号：停用（可恢复）/ 恢复了 / 彻底删除（附重新开通的方法）
@@ -1832,7 +1834,19 @@ export async function hubFetch(req, env) {
 		}
 		const ox = await opsAdmin(req, a, H, body, u, env);
 		if (ox) return ox;
-		if (a[0] === 'devices' && !a[1] && req.method === 'GET') return J({ ok: true, list: await H.adminDevices(), trashDays: TRASH_DAYS, ...(await H.stats()) });
+		if (a[0] === 'devices' && !a[1] && req.method === 'GET') { let beta = ''; try { const p = await H.meta('prerel'); beta = String((p && p.ver) || '').replace(/^v/, ''); } catch (e) {} return J({ ok: true, list: await H.adminDevices(), trashDays: TRASH_DAYS, beta, ...(await H.stats()) }); }
+		// #96 给某一台托管版推版本：正式版（最新）或尝鲜版（挑中的）；主人在面板里点「装」才装
+		if (a[0] === 'vpush' && !a[1] && req.method === 'POST') {
+			const b = await body(); let stable = ''; try { stable = (await routerVerInfo(env)).version || ''; } catch (e) {}
+			const r = await H.vpPush({ sub: String(b.sub || ''), ch: String(b.ch || ''), note: b.note, stable });
+			if (r.st === 200) await H.alog('vpush', b.sub, (r.back ? '让它退回正式版 v' : '推 v') + r.vp.ver + (r.vp.ch === 'beta' ? '（尝鲜版）' : '') + (r.vp.note ? '：' + r.vp.note : ''));
+			const { st, ...rest } = r; return J(rest, st);
+		}
+		if (a[0] === 'vpush' && a[1] === 'cancel' && req.method === 'POST') {
+			const b = await body(), r = await H.vpCancel(String(b.sub || ''));
+			if (r.st === 200) await H.alog('vpush_cancel', b.sub, '撤回推送');
+			const { st, ...rest } = r; return J(rest, st);
+		}
 		if (a[0] === 'devices' && SUB_RE.test(a[1] || '') && req.method === 'POST') {
 			const op = a[2], sub = a[1], b = await body();
 			const done = async (r, what) => { if (r.st === 200 || r.ok === true) await H.alog(op, sub, what || ''); return r.st ? J(r.st === 200 ? r : { error: r.error }, r.st) : J(r); };
@@ -2496,6 +2510,7 @@ async function accountApi0(req, env, H, p, body) {
 	if (p === '/api/dev/unbind') return out(await H.devUnbind({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid) }));
 	if (p === '/api/dev/logincode') return out(await H.devLoginCode({ sub: s(b.sub), rkey: s(b.rkey), code: s(b.code) }));
 	if (p === '/api/dev/info') return out(await H.devInfo({ sub: s(b.sub), rkey: s(b.rkey) }));
+	if (p === '/api/dev/vpush') return out(await H.devVpush({ sub: s(b.sub), rkey: s(b.rkey), v: s(b.v).slice(0, 20), act: s(b.act), id: s(b.id).slice(0, 16) }));
 	if (p === '/api/dev/fb') return out(await H.devFb({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid) }));
 	if (p === '/api/dev/feedback') return out(await H.feedback({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid), text: s(b.text), contact: s(b.contact), diag: s(b.diag), images: Array.isArray(b.images) ? b.images.slice(0, 3).map(s) : [], files: Array.isArray(b.files) ? b.files.slice(0, 5).map(s) : [] }));
 	if (p === '/api/dev/renew') return out(await H.devRenew({ sub: s(b.sub), rkey: s(b.rkey), code: s(b.code) }));
@@ -2559,6 +2574,7 @@ installTotp(Hub);
 installCompat(Hub);
 installOldVer(Hub);
 installHotRo(Hub);
+installVpush(Hub);
 installV5(Hub);
 installFam(Hub);
 installInst(Hub);

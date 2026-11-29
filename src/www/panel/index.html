@@ -830,6 +830,8 @@ section.page{display:none}section.page.on{display:block}
 .cver b{color:var(--text);font-size:15px}
 
 /* 6.0 第 57、58 项：帮助改进、尝鲜 */
+/* #96 检查更新里「开发者给这台推了 vX」：文字在左、按钮在右 */
+.notice.vprow{display:flex;align-items:center;gap:10px}.notice.vprow>span{flex:1;min-width:0;overflow-wrap:anywhere}.notice.vprow .btn{flex:none}
 /* #109 调查问卷：一行一个要点，右边「正常 / 不正常」 */
 .hck{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 0;border-bottom:.5px solid var(--line)}.hck:last-of-type{border-bottom:0}.hck>span{flex:1 1 150px;min-width:0;font-size:14.5px;line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}.hckb{display:flex;gap:6px;flex:none}.hckb .chip{padding:6px 12px}.hck .hckb .chip.on[data-ok="1"]{background:var(--ok);color:#fff}.hck .hckb .chip.on[data-ok="0"]{background:var(--danger);color:#fff}
 .kv.cpk{align-items:center;gap:14px}.kv.cpk>div{flex:1;min-width:0}.kv.cpk b{display:block;font-size:15px}.kv.cpk .muted{display:block;font-size:12.5px;line-height:1.55;margin-top:3px}
@@ -8206,7 +8208,42 @@ async function updCheck(force) {
 		// 普通新版本：自动检查时（不是用户自己点开的）没弹过就弹一次；有别的弹窗时等它关掉马上弹；面板锁着时先不弹
 		else if (!force && !UPD.force && !later && !LK.on) { if (popBusy()) UPD_WAIT = true; else updSheet(true); }
 	}
+	// #96 开发者给这台推了版本：自动检查时弹小卡片（这次打开面板只弹一次）；推的就是上面要弹的正式新版本时不重复弹
+	if (UPD.vpush && !force && !(UPD.newer && UPD.vpush.up && UPD.vpush.ver === UPD.latest)) vpPop(UPD.vpush);
 	return UPD;
+}
+/* #96 开发者给这台推了版本（用户 11/27 同意；11/30 00:4x「只推托管版」；03:17 弹窗：只推比现在新的或退回正式版、7 天没确认作废、能附一句说明）
+ * 小卡片：开发者给这台推了 vX、开发者写的那句话；「不装」告诉官网；「装」走一键更新的进度（路由器照样验签）。只有主账号看得到 */
+let VP_WAIT = false;
+function vpPop(vp, manual) {
+	if (!vp || document.querySelector('.modal[data-vp]')) return;
+	if (!manual) {
+		try { if (sessionStorage.getItem('rp_vp') === vp.id) return; } catch (e) {}
+		if (popBusy() || LK.on || document.hidden) { VP_WAIT = true; return; }
+		try { sessionStorage.setItem('rp_vp', vp.id); } catch (e) {}
+	}
+	const cur = UPD?.cur ? 'v' + UPD.cur : '现在';
+	modal(`<div class="sheethead"><h3>开发者给这台推了 v${esc(vp.ver)}</h3></div>
+	<p class="cver"><span>${esc(cur)}</span><span aria-hidden="true">→</span><b>${esc('v' + vp.ver)}</b>${vp.ch === 'beta' ? ' <span class="pill">尝鲜版</span>' : !vp.up ? ' <span class="pill">正式版</span>' : ''}</p>
+	${vp.note ? `<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(vp.note)}</div></div>` : ''}
+	<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置都保留，面板断开 10–30 秒，不会断网。</p>
+	<div class="btngrid"><button class="btn" data-no>不装</button><button class="btn primary" data-go>装 v${esc(vp.ver)}</button></div></div>`,
+	(m, close) => {
+		m.dataset.vp = 1;
+		m.querySelector('[data-go]').onclick = () => { close(null); updStart(true, null, vp); };
+		const no = m.querySelector('[data-no]');
+		no.onclick = () => busy(no, async () => {
+			try { await P('vpush_answer', { id: vp.id, ok: false }, 20000); } catch (e) { return toast(e.message, true); }
+			if (UPD) UPD.vpush = null;
+			close(null); toast('已告诉开发者：不装');
+		}, false);
+	}, { compact: true });
+}
+// 推送里点进来（?ask=vpush）：现查一次，有就弹
+async function vpOpen() {
+	if (document.querySelector('.modal[data-vp]')) return;
+	const u = UPD && UPD.vpush ? UPD : await updCheck(true);
+	if (u && u.vpush) vpPop(u.vpush, true); else if (u) toast('开发者的推送已经撤回或过期了');
 }
 $('rUpdGo').onclick = () => updStart();
 $('rUpdMore').onclick = () => updSheet(true);
@@ -8240,11 +8277,14 @@ async function updSheet(forced) {
 	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
 	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
 	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>必须更新自动装</b><span class="muted">安全修复不用等你打开面板：每天夜里检查一次，只自动装「必须更新」，装不好自动退回原来的版本，装好后推送告诉你。普通更新还是你自己点。</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="必须更新自动装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">只有主账号能改。</p>' : ''}` : ''}
+	${u.vpush ? `<div class="notice vprow" style="margin-top:12px;line-height:1.6"><span>开发者给这台推了 <b>v${esc(u.vpush.ver)}</b>${u.vpush.ch === 'beta' ? '（尝鲜版）' : ''}${u.vpush.note ? '<br>' + esc(u.vpush.note) : ''}</span><button class="btn sm primary" data-vpgo>看看</button></div>` : ''}
 	${u.beta ? `<div class="notice" style="margin-top:12px;line-height:1.6">你是尝鲜用户：可以先装 <b>v${esc(u.beta.ver)}</b>（还没正式发布）。有问题随时能退回正式版。</div>` : ''}
 	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">你用的是尝鲜版，比正式版新。不好用的话可以退回正式版，设置都保留。</p>' : '<p class="muted" style="margin:12px 0 0">已经是最新的正式版了。</p>'}
 	<div class="btngrid" style="margin:12px 0 0">${u.beta ? '<button class="btn primary" data-ch="beta">装尝鲜版 v' + esc(u.beta.ver) + '</button>' : u.ahead ? '<button class="btn" data-ch="stable">退回正式版 v' + esc(u.latest) + '</button>' : ''}<button class="btn${u.beta || u.ahead ? '' : ' primary'}" data-v="close">好的</button></div>`,
 	(m, close) => {
 		m.dataset.upd = 1;
+		const vg = m.querySelector('[data-vpgo]');
+		if (vg) vg.onclick = () => { close(null); setTimeout(() => vpPop(u.vpush, true), 350); };
 		// 6.0 第 86 项：必须更新夜里自动装（默认开）。关掉时多问一句：安全修复会等到你自己点了才装
 		const au = m.querySelector('[data-au]');
 		if (au) au.onchange = async () => {
@@ -8412,7 +8452,7 @@ async function ntCheck() {
 	const a = (NT.d.ann || []).find((x) => x.level === 'important' && !pop.includes(x.id) && ntMs(x.at || x.upd) >= since - 7 * 864e5);
 	if (a) ntAnnPop(a);
 }
-addEventListener('cmcp-popfree', () => { if (NT.popWait) { NT.popWait = false; setTimeout(ntCheck, 200); } if (FB_WAIT) { FB_WAIT = false; setTimeout(fbCheck, 400); } if (UPD_WAIT) { UPD_WAIT = false; setTimeout(() => updCheck(false), 300); } if (HC.wait) { HC.wait = false; setTimeout(() => hcPop(HC.d), 500); } });
+addEventListener('cmcp-popfree', () => { if (NT.popWait) { NT.popWait = false; setTimeout(ntCheck, 200); } if (FB_WAIT) { FB_WAIT = false; setTimeout(fbCheck, 400); } if (UPD_WAIT) { UPD_WAIT = false; setTimeout(() => updCheck(false), 300); } if (HC.wait) { HC.wait = false; setTimeout(() => hcPop(HC.d), 500); } if (VP_WAIT) { VP_WAIT = false; setTimeout(() => { if (UPD && UPD.vpush) vpPop(UPD.vpush); }, 600); } });
 let FB_WAIT = false, UPD_WAIT = false;
 // 6.0 横幅公告（官网后台发的「横幅」级别）：面板顶上一条，不弹窗；点 × 关掉，同一条不再出（记在路由器上，换手机也算）
 function annBarDraw() {
@@ -8868,10 +8908,11 @@ async function fbCheck() {
 	P('fb_seen', { code: x.code, updated: x.updated, done: x.done || x.nofix ? 1 : 0 }).catch(() => {});
 }
 const UPD_STEPS = [['downloading', '下载新版安装包'], ['installing', '安装（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
-async function updStart(noConfirm, channel) {
+async function updStart(noConfirm, channel, vp) {
 	if (!UPD) await updCheck(true);
 	if (!noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置都保留；面板会断开 10–30 秒，不会断网。', '开始更新'))) return;
-	try { await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }
+	// #96 开发者推的版本：告诉官网「主人点了装」，路由器装推的那个版本（照样验签）
+	try { if (vp) { await P('vpush_answer', { id: vp.id, ok: true }, 30000); if (UPD) UPD.vpush = null; } else await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }
 	let lost = 0, t0 = Date.now(), fin = false;
 	modal(`<h3>正在更新路由器面板</h3><ul class="updsteps" data-steps></ul><p class="muted" data-msg style="font-size:13px;margin:6px 0 0">开始…</p><div class="btngrid hidden" data-end style="margin:12px 0 0"><button class="btn primary" data-done>完成</button></div>`,
 	(m, close) => {
@@ -11120,6 +11161,8 @@ function start() {
 	setTimeout(wfResume, 700);
 	// 6.0 第 60 项：推送「你遇到的问题修好了」点进来：打开检查更新
 	if (usp.get('ask') === 'update') setTimeout(() => updSheet(false), 1400);
+	// #96 推送「开发者给这台推了 vX」点进来：弹出装 / 不装
+	if (usp.get('ask') === 'vpush') setTimeout(vpOpen, 1400);
 	// 新打开面板默认是首页；同一个标签页里刷新（下拉刷新）还停在原来那页
 	let sp = null; try { sp = sessionStorage.getItem('rp_page'); } catch (e) {}
 	const p = validPage(qp) ? qp : validPage(sp) ? sp : 'main';

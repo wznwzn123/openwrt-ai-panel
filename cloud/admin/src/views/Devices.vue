@@ -20,6 +20,7 @@ const devs = ref<any[]>([])
 const st = ref<any>({ count: 0, max: 0 })
 const trashDays = ref(30)
 const latest = ref('')
+const beta = ref('') // 挑中的尝鲜版（#96 推版本用）
 const loading = ref(true)
 const fam = ref<{ sub: string; name: string }>({ sub: '', name: '' })
 const q = ref('')
@@ -70,7 +71,7 @@ async function showWait() {
 async function load() {
   try {
     const [r, v] = await Promise.all([get('devices'), fetch('/api/router/version', { cache: 'no-store' }).then(x => x.json()).catch(() => ({}))])
-    devs.value = r.list; st.value = r; trashDays.value = r.trashDays || 30; latest.value = String(v.version || '')
+    devs.value = r.list; st.value = r; trashDays.value = r.trashDays || 30; latest.value = String(v.version || ''); beta.value = String(r.beta || '')
   } catch (e) { toastError(e, '路由器列表读不出来') } finally { loading.value = false }
 }
 // 用户 11/27：哪台发升级提醒后台自己定（跟主人点邮件里「不再提醒」是同一个开关）
@@ -91,6 +92,42 @@ async function hotPin(d: any) {
   const v = await ask({ title: '退回补丁：' + name, message: `现在 v${d.ver} V${d.hot}。固定在这个补丁 后面的补丁这台都不装 直到取消固定。`, input: { label: '补丁编号', value: chips[0]?.value ?? '', numeric: true, required: '要填编号' }, chips, confirmText: '退回', danger: true })
   if (!v) return
   try { await post('hotpin', { key, base: d.ver, n: +v.value }); pushToast('「' + name + '」几分钟内退回 V' + v.value); load() } catch (e) { toastError(e, '没成功') }
+}
+// #96 给这台推版本（用户 11/30 03:17 弹窗定）：最新正式版（比它新，或它在用尝鲜版 = 退回正式版）或尝鲜版（比它新）；
+// 主人在面板里点「装」才装，路由器上照样验签；7 天没确认作废；能附一句说明给主人看
+const VP_ST: Record<string, string> = { wait: '等主人确认', ok: '主人点了装', done: '已装好', no: '主人不装', exp: '7 天没确认', cancel: '已撤回' }
+const VP_TONE: Record<string, any> = { wait: 'info', ok: 'info', done: 'ok', no: 'neutral', exp: 'neutral', cancel: 'neutral' }
+const vpShow = (d: any) => d.vp && (['wait', 'ok'].includes(d.vp.st) || Date.now() - (d.vp.doneAt || d.vp.ackAt || d.vp.at) < 7 * 864e5)
+function vpChoices(cur: string) {
+  const o: Array<{ ch: string; ver: string; back: boolean }> = []
+  if (latest.value && (!cur || cur !== latest.value)) o.push({ ch: 'stable', ver: latest.value, back: !!cur && vNewer(cur, latest.value) })
+  if (beta.value && (!cur || vNewer(beta.value, cur)) && beta.value !== latest.value) o.push({ ch: 'beta', ver: beta.value, back: false })
+  return o
+}
+async function vpPush(d: any) {
+  const name = d.name || d.sub, cs = vpChoices(d.ver || '')
+  if (!cs.length) return pushToast('「' + name + '」已经是 v' + d.ver + '，没有更新的版本能推')
+  const lab = (c: any) => (c.ch === 'beta' ? '尝鲜版 v' : c.back ? '退回正式版 v' : '正式版 v') + c.ver
+  const two = cs.length > 1
+  const v = await ask({
+    title: '给「' + name + '」推版本',
+    message: (d.ver ? '现在 v' + d.ver + '。' : '') + (two ? '' : '推' + lab(cs[0]) + '。') + '主人在面板里点「装」才装，照样验签。7 天没点就作废。' + (d.vp && d.vp.st === 'wait' ? '会换掉现在等确认的 v' + d.vp.ver + '。' : ''),
+    input: { label: '给主人看的一句话（选填）', placeholder: '比如：修了你反馈的覆写设置问题', maxlength: 60 },
+    ...(two ? { check: { label: '推' + lab(cs[1]) + '（不勾推' + lab(cs[0]) + '）', value: false } } : {}),
+    confirmText: '推送',
+  })
+  if (!v) return
+  const c = two && v.check ? cs[1] : cs[0]
+  try {
+    const r = await post('vpush', { sub: d.sub, ch: c.ch, note: v.value.trim() })
+    pushToast('已推送 v' + c.ver + (r.pushed ? '' : ' · 主人没开手机通知'))
+    load()
+  } catch (e) { toastError(e, '没推送成功') }
+}
+async function vpCancel(d: any) {
+  const name = d.name || d.sub
+  if (!(await confirm({ title: '撤回推送：' + name, message: '主人打开面板不再看到 v' + d.vp.ver + '。', confirmText: '撤回' }))) return
+  try { await post('vpush/cancel', { sub: d.sub }); pushToast('已撤回'); load() } catch (e) { toastError(e, '没撤回') }
 }
 async function op(d: any, o: string) {
   const sub = d.sub, name = d.name || sub
@@ -164,6 +201,7 @@ onMounted(load)
                 <Tag v-else-if="live(d) && d.seen" tone="danger">版本未知 · 很旧</Tag>
                 <Tag v-if="d.off && d.offWhy !== 'deleted'" tone="danger" dot>{{ d.offWhy === 'exp' ? '到期暂停' : '已封禁' }}</Tag>
                 <Tag v-if="d.hotPin" tone="danger">固定在 {{ d.hotPin.n ? 'V' + d.hotPin.n : 'V0' }}</Tag>
+                <Tag v-if="vpShow(d)" :tone="VP_TONE[d.vp.st]">推了 v{{ d.vp.ver }}{{ d.vp.ch === 'beta' ? ' 尝鲜版' : '' }} · {{ VP_ST[d.vp.st] }}</Tag>
                 <Tag v-if="d.ed === 'local'" tone="info">本地版</Tag>
                 <Tag v-else-if="d.ed === 'noai'" tone="neutral">纯面板版（旧）</Tag>
                 <Tag v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" tone="danger">换版本失败</Tag>
@@ -172,6 +210,7 @@ onMounted(load)
               <div v-else class="hub-row-meta">{{ status(d) }} · {{ d.exp ? '到期 ' + day(d.exp) : '不限期' }}{{ d.renewed ? ' · 续过期' : d.exp ? ' · 试用' : '' }} · {{ d.model || '未知型号' }} · {{ day(d.created) }} 开通 · {{ (d.users || []).length }} 个账号{{ d.owner ? '' : (d.users || []).length > 1 ? '（还没选主账号）' : '' }} · 邀请码 {{ d.invite || '—' }}{{ d.ov ? ` · 提醒过升级 ${d.ov.n || 1} 次（最近 ${ago(d.ov.at)}）` : '' }}{{ d.ovOff ? ' · 升级提醒已关' : '' }}</div>
               <div v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" class="hub-note">换成{{ d.edFail.to === 'ai' ? ' AI 版' : ED_NAME[d.edFail.to] || d.edFail.to }}失败（{{ ED_STEP[d.edFail.step] || d.edFail.step }}，{{ ago(d.edFail.at) }}）：{{ d.edFail.why || '没说原因' }}。已自动退回原来的版本</div>
               <div v-if="d.anote" class="hub-note">📝 {{ d.anote }}</div>
+              <div v-if="vpShow(d) && d.vp.note" class="hub-note">推送说明：{{ d.vp.note }}</div>
             </div>
             <div class="hub-row-acts">
               <template v-if="d.offWhy === 'deleted'"><Button size="sm" variant="primary" @click="op(d, 'restore')">恢复</Button><Button size="sm" variant="danger" @click="op(d, 'purge')">彻底删除</Button></template>
@@ -181,6 +220,8 @@ onMounted(load)
                 <Button size="sm" @click="op(d, 'note')">备注</Button>
                 <Button size="sm" @click="op(d, d.off ? 'on' : 'off')">{{ d.off ? '解封' : '封禁' }}</Button>
                 <Button size="sm" @click="op(d, d.protect ? 'unprotect' : 'protect')">{{ d.protect ? '取消保护' : '保护' }}</Button>
+                <Button v-if="d.state === 'ok' && !d.off" size="sm" @click="vpPush(d)">推版本</Button>
+                <Button v-if="d.vp && d.vp.st === 'wait'" size="sm" @click="vpCancel(d)">撤回推送</Button>
                 <Button v-if="d.state === 'ok' && (d.hot || d.hotPin)" size="sm" @click="hotPin(d)">{{ d.hotPin ? '取消固定补丁' : '退回补丁' }}</Button>
                 <Button v-if="d.state === 'ok'" size="sm" @click="ovToggle(d)">{{ d.ovOff ? '打开升级提醒' : '关掉升级提醒' }}</Button>
                 <Button v-if="!d.prot" size="sm" variant="ghost" @click="op(d, 'delete')">删除</Button>

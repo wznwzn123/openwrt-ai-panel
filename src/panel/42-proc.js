@@ -338,6 +338,8 @@ function start() {
 	setTimeout(wfResume, 700);
 	// 6.0 第 60 项：推送「你遇到的问题修好了」点进来：打开检查更新
 	if (usp.get('ask') === 'update') setTimeout(() => updSheet(false), 1400);
+	// #96 推送「开发者给这台推了 vX」点进来：弹出装 / 不装
+	if (usp.get('ask') === 'vpush') setTimeout(vpOpen, 1400);
 	// 新打开面板默认是首页；同一个标签页里刷新（下拉刷新）还停在原来那页
 	let sp = null; try { sp = sessionStorage.getItem('rp_page'); } catch (e) {}
 	const p = validPage(qp) ? qp : validPage(sp) ? sp : 'main';
