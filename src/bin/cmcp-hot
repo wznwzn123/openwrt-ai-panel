@@ -78,9 +78,9 @@ case "$TAG" in hot-[0-9]*.[0-9]*.[0-9]*-[0-9]*) ;; *) log "官网给的补丁标
 # 点了「检查更新」（force）：失败过几次都再试一次（装坏了照样会自动退回）
 [ -z "$FORCE" ] && [ "$(sed -n "s/^$N=//p" "$D/hot_fail" 2>/dev/null || echo 0)" -ge 3 ] 2>/dev/null && exit 0
 mkdir -p "$W" && cd "$W" || exit 1
-# 先从官网下（大陆连 GitHub 慢），不行再直接从 GitHub
+# 先从官网下（大陆连 GitHub 慢），不行再直接从 GitHub。CMCP_HOT_GH 只给测试用（指到本地，不连真 GitHub：11/29 测试连到了真的旧补丁 hot-6.0.0-9）
 got=0
-for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "https://github.com/wznwzn123/openwrt-ai-panel/releases/download/$TAG"; do
+for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "${CMCP_HOT_GH:-https://github.com/wznwzn123/openwrt-ai-panel/releases/download}/$TAG"; do
 	rm -f hot.tar.gz SHA256SUMS SHA256SUMS.sig2
 	curl -fsSL -m 120 -o hot.tar.gz "$b/hot.tar.gz" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS "$b/SHA256SUMS" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS.sig2 "$b/SHA256SUMS.sig2" 2>>"$LOG" && { got=1; break; }
 done
