@@ -117,6 +117,8 @@ ok('被停用（不是到期）：说联系提供服务的人', code(r) === -320
 fs.writeFileSync('/tmp/cmcp_svc.json', JSON.stringify({ at: Math.floor(Date.now() / 1000), exp: 0, off: false }));
 r = await pas(D0, 'overview');
 ok('续上以后：恢复正常', code(r) !== -32016);
+// 用户 11/29：概览带系统连接数（没装代理插件、PassWall 这类时「连接」那格用）。本机有连接跟踪文件才查
+if (fs.existsSync('/proc/sys/net/netfilter/nf_conntrack_count')) { const sc = r.result && r.result.system ? r.result.system.conn : null; ok('概览带系统连接数 system.conn', Number.isInteger(sc) && Math.abs(sc - +fs.readFileSync('/proc/sys/net/netfilter/nf_conntrack_count', 'utf8').trim()) < 50, JSON.stringify(r.result && r.result.system)); }
 fs.writeFileSync('/tmp/cmcp_svc.json', JSON.stringify({ at: Math.floor(Date.now() / 1000), exp: 1, off: true, why: 'exp' }));
 fs.rmSync(E + '/hub.conf');
 r = await pas(D0, 'overview');

@@ -61,6 +61,7 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
 	await goWd(page);
 	let s = await st(page);
+	ok('装了代理插件：每周报告的说明写节点', /断线几次、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
 	ok('自动任务页：所有自动任务都有开关（16 项），默认只有「公网 IP 变了提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '开了 15 / 16 项', JSON.stringify(s));
 	ok('分成五组，每组一张卡片：出问题时自动修、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .sectitle b')].map((x) => x.textContent).join()) === '出问题时自动修,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
 	ok('侧边栏「特色功能」（以前叫自动任务）用的是画好的图标（跟其他项一样）', await page.evaluate(() => !!document.querySelector('#sidenav [data-p="auto"] .nic svg')));
@@ -153,6 +154,7 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
 	s = await st(page);
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto_dark.png') });
+	ok('没装代理插件：每周报告的说明不提节点（用户 11/29）', /断线几次、流量最多的设备和新设备/.test(s.txt) && !/断线几次、节点/.test(s.txt), s.txt.slice(0, 300));
 	ok('没装代理插件、没开云端：只显示用得上的（隧道重启、面板重启、清缓存、每日体检、每周报告、新设备提醒、安全和状态提醒）', s.rows.map((r) => r.split(':')[0]).join() === 'tunrestart,panelrestart,cacheclean,daily,weekly,newdev,loginalert,autoban,ipchange,health,diskfull' && /没装代理插件/.test(s.txt), JSON.stringify(s));
 	await ctx.close();
 	await browser.close();

@@ -64,6 +64,7 @@ const home = async (page) => { await page.goto('http://panel.test/panel/?p=home'
 	ok('[PassWall] 概览：开关写着「PassWall 已开启」，下面是当前节点', /PassWall 已开启/.test(await txt(page, '#pxTitle')) && /香港 01/.test(await txt(page, '#pxSub')));
 	ok('[PassWall] 不显示 OpenClash 的代理模式、运行模式、OpenClash 卡片、OpenClash 快捷操作', !(await vis(page, '#modeBox')) && !(await vis(page, '#runBox')) && !(await vis(page, '#ocCard')) && !(await vis(page, '#qCard')));
 	ok('[PassWall] 显示 PassWall 卡片：当前节点、节点数、状态', await vis(page, '#pgCard') && /PassWall/.test(await txt(page, '#pgName')) && /香港 01/.test(await txt(page, '#pgCur')) && /3 个/.test(await txt(page, '#pgCnt')));
+	ok('[PassWall] 概览「连接」是系统连接数（不再是「—」），标签写「连接」', (await txt(page, '#sConn')) === '856' && (await txt(page, '#sConnL')) === '连接', [await txt(page, '#sConn'), await txt(page, '#sConnL')].join());
 	ok('[PassWall] 右上角是「在线」，标签写着 PassWall 运行中', /在线/.test(await txt(page, '#statusText')) && /PassWall 运行中/.test(await txt(page, '#ocPill')));
 	await page.screenshot({ path: path.join(OUT, 'px-passwall.png') });
 	const nt = await navTxt(page);
@@ -111,6 +112,7 @@ const home = async (page) => { await page.goto('http://panel.test/panel/?p=home'
 	ok('[没装插件] 不显示 OpenClash 卡片，也不报错，右上角在线', !(await vis(page, '#ocCard')) && !(await vis(page, '#pgCard')) && /在线/.test(await txt(page, '#statusText')) && /网络一切正常/.test(await txt(page, '#hHead')));
 	const dk = await page.$$eval('#dock [data-d]', (b) => b.filter((x) => !x.classList.contains('hidden')).map((x) => x.textContent.trim()));
 	ok('[没装插件] 底部快捷栏换成通用的：设备、实时监控、IP 检查、网络诊断、快捷', JSON.stringify(dk) === '["设备","实时监控","IP 检查","网络诊断","快捷"]', JSON.stringify(dk));
+	ok('[没装插件] 概览「连接」是系统连接数，标签写「连接」（用户 11/29：以前一直是「—」）', (await txt(page, '#sConn')) === '856' && (await txt(page, '#sConnL')) === '连接', [await txt(page, '#sConn'), await txt(page, '#sConnL')].join());
 	await page.screenshot({ path: path.join(OUT, 'px-none.png') });
 	await page.click('#dock [data-d="mon"]'); await page.waitForTimeout(800);
 	ok('[没装插件] 点「实时监控」进实时监控页', await vis(page, '#p-mon'));
@@ -119,6 +121,7 @@ const home = async (page) => { await page.goto('http://panel.test/panel/?p=home'
 	PXM.px = PL('openclash', [{ ...OCX, running: false }]); OC.running = false;
 	({ page, ctx } = await open(browser)); await home(page);
 	ok('[OpenClash 没在跑] 右上角还是「在线」（路由器连得上），概览写着 OpenClash 没有运行', /在线/.test(await txt(page, '#statusText')) && /OpenClash 没有运行/.test(await txt(page, '#hHead')));
+	ok('[OpenClash 没在跑] 「连接」换成系统连接数', (await txt(page, '#sConn')) === '856' && (await txt(page, '#sConnL')) === '连接', [await txt(page, '#sConn'), await txt(page, '#sConnL')].join());
 	OC.running = true;
 	await ctx.close();
 	// 4 Nikki：Clash 内核，有代理模式，没有 OpenClash 专用的东西
@@ -132,6 +135,7 @@ const home = async (page) => { await page.goto('http://panel.test/panel/?p=home'
 	// 5 OpenClash：跟以前一样
 	PXM.px = PL('openclash', [OCX]);
 	({ page, ctx } = await open(browser)); await home(page);
+	ok('[OpenClash] 「代理连接」是代理内核的连接数', (await txt(page, '#sConn')) === '120' && (await txt(page, '#sConnL')) === '代理连接', [await txt(page, '#sConn'), await txt(page, '#sConnL')].join());
 	ok('[OpenClash] 跟以前一样：代理模式、运行模式、OpenClash 卡片都在', await vis(page, '#modeBox') && await vis(page, '#runBox') && await vis(page, '#ocCard') && await vis(page, '#oDash') && !(await vis(page, '#pgCard')));
 	await ctx.close();
 	// 6 问题反馈

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.8e4af4336a6689e7.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.99ffd810f5ae0b8b.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1054,6 +1054,9 @@ P.overview = function() {
 	let mem = readfile('/proc/meminfo') ?? '';
 	s.mem_total = +(match(mem, /MemTotal:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	s.mem_avail = +(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) * 1024;
+	// 系统连接数（连接跟踪，跟实时监控的一样）：概览「连接」那格在没装插件、PassWall 这类、Clash 没运行时用（用户 11/29）
+	let ct = trim(readfile('/proc/sys/net/netfilter/nf_conntrack_count') ?? '');
+	if (re_all(ct, /^[0-9]+$/)) s.conn = +ct;
 	let t = trim(sh("cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null").out);
 	if (re_all(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
 

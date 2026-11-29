@@ -206,7 +206,12 @@ function renderOv(o, cached) {
 		$('hTotal').textContent = `↓${B(o.speed.rx_total)} ↑${B(o.speed.tx_total)}`;
 		$('hDev').textContent = o.speed.dev;
 	}
-	$('sConn').textContent = kind === 'clash' ? c.connections ?? '—' : '—';
+	// Clash 在跑：代理内核的连接数（代理连接）；没装插件、PassWall 这类、Clash 没在跑：系统连接数（连接）。用户 11/29 弹窗定标签分开
+	const pxc = kind === 'clash' && c.running && c.connections != null;
+	// 一万以上写「2.3 万」，十万以上「12 万」：系统连接数常常上万，320 宽的格子放不下五六位数
+	const cn = pxc ? c.connections : s.conn;
+	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
+	$('sConnL').textContent = pxc ? '代理连接' : '连接';
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));

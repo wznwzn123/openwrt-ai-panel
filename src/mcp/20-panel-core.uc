@@ -69,6 +69,9 @@ P.overview = function() {
 	let mem = readfile('/proc/meminfo') ?? '';
 	s.mem_total = +(match(mem, /MemTotal:\s+(\d+)/)?.[1] ?? 0) * 1024;
 	s.mem_avail = +(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) * 1024;
+	// 系统连接数（连接跟踪，跟实时监控的一样）：概览「连接」那格在没装插件、PassWall 这类、Clash 没运行时用（用户 11/29）
+	let ct = trim(readfile('/proc/sys/net/netfilter/nf_conntrack_count') ?? '');
+	if (re_all(ct, /^[0-9]+$/)) s.conn = +ct;
 	let t = trim(sh("cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null").out);
 	if (re_all(t, /^[0-9]+$/)) s.temp = +t > 1000 ? +t / 1000 : +t;
 

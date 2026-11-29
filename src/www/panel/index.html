@@ -1263,7 +1263,7 @@ html,body{overscroll-behavior-y:contain}
 		</div>
 	</section>
 	<section class="stat4">
-		<div class="card"><b id="sConn">—</b><div class="muted">连接</div></div>
+		<div class="card"><b id="sConn" style="white-space:nowrap">—</b><div class="muted" id="sConnL">连接</div></div>
 		<div class="card"><b id="sCpu">—</b><div class="bar" id="sCpuBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">CPU</div></div>
 		<div class="card"><b id="sMem">—</b><div class="bar" id="sMemBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">内存</div></div>
 		<div class="card"><b id="sTemp">—</b><div class="muted">温度</div></div>
@@ -3186,7 +3186,12 @@ function renderOv(o, cached) {
 		$('hTotal').textContent = `↓${B(o.speed.rx_total)} ↑${B(o.speed.tx_total)}`;
 		$('hDev').textContent = o.speed.dev;
 	}
-	$('sConn').textContent = kind === 'clash' ? c.connections ?? '—' : '—';
+	// Clash 在跑：代理内核的连接数（代理连接）；没装插件、PassWall 这类、Clash 没在跑：系统连接数（连接）。用户 11/29 弹窗定标签分开
+	const pxc = kind === 'clash' && c.running && c.connections != null;
+	// 一万以上写「2.3 万」，十万以上「12 万」：系统连接数常常上万，320 宽的格子放不下五六位数
+	const cn = pxc ? c.connections : s.conn;
+	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
+	$('sConnL').textContent = pxc ? '代理连接' : '连接';
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));
@@ -7362,7 +7367,7 @@ function autoItems(d) {
 	if (!d.route && d.route_why) L.push({ g: '网络', k: 'route', t: '面板线路自动选择', desc: d.route_why, na: true });
 	if (d.route) add('网络', 'route', on.route !== false, '面板线路自动选择', '连着家里 Wi-Fi 时，自动选能打开面板的那条路（直连或走代理）。关掉后保持现在的走法' + (d.route_ready === false ? '。现在还没起作用：要先在「不走代理」页启用' : ''));
 	add('提醒和备份', 'daily', on.daily !== false, '每日体检', '每天 9:00 自动检查一遍，结果推送到手机。关掉后不再自动体检，「现在体检」照样能用');
-	add('提醒和备份', 'weekly', on.weekly !== false, '每周报告', '每周一 9:10 推送上周断线几次、节点、流量最多的设备和新设备');
+	add('提醒和备份', 'weekly', on.weekly !== false, '每周报告', d.px ? '每周一 9:10 推送上周断线几次、节点、流量最多的设备和新设备' : '每周一 9:10 推送上周断线几次、流量最多的设备和新设备'); // 没装代理插件不提节点（用户 11/29）
 	add('提醒和备份', 'newdev', on.newdev !== false, '新设备连上提醒', '有没见过的设备连上 Wi-Fi 时推送通知。关掉后照样记下来，在「设备」页能看到');
 	if (d.cloud) add('提醒和备份', 'cloudbackup', on.cloudbackup !== false, '云端自动备份', '每天 4:07 把路由器设置备份到云端，保留最近 10 份。关掉后「立即备份」照样能用');
 	// 6.0 第 3、4 项：安全和状态提醒、自动拉黑
