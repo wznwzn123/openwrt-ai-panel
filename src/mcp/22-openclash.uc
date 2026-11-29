@@ -91,7 +91,7 @@ P.sub_info = function(a) {
 };
 
 P.files = function(a) {
-	let d = OC_FILE_DIRS[a.kind];
+	let d = oc_dir(a.kind);
 	if (!d) die('未知目录：' + a.kind);
 	let out = [];
 	for (let n in (require('fs').lsdir(d) ?? [])) {
@@ -101,6 +101,9 @@ P.files = function(a) {
 	return { dir: d, files: sort(out, (x, y) => x.name < y.name ? -1 : 1) };
 };
 
+// 文件内容的指纹：面板打开时记下，保存时对一下，防止把别处（原版页面、AI、别的手机）刚改的内容盖掉
+// 要定义在 P.file_read 前面：ucode 按位置找名字，后面才定义的函数前面用会报 access to undeclared variable（11/29 用户截图：覆写设置读不出自定义规则）
+function oc_file_sum(p) { return stat(p) ? trim(split(sh('md5sum ' + shq(p) + ' 2>/dev/null').out, ' ')[0] ?? '') : ''; }
 P.file_read = function(a) {
 	let p = oc_file_path(a.kind, a.name), st = stat(p);
 	if (!st) die('文件不存在：' + a.name);
@@ -111,8 +114,6 @@ P.file_read = function(a) {
 	if (bin) return { name: a.name, size: st.size, mtime: st.mtime, binary: true };
 	return { name: a.name, size: st.size, mtime: st.mtime, content: s, sum: oc_file_sum(p) };
 };
-// 文件内容的指纹：面板打开时记下，保存时对一下，防止把别处（原版页面、AI、别的手机）刚改的内容盖掉
-function oc_file_sum(p) { return stat(p) ? trim(split(sh('md5sum ' + shq(p) + ' 2>/dev/null').out, ' ')[0] ?? '') : ''; }
 
 P.file_save = function(a) {
 	if (type(a.content) != 'string') die('缺少文件内容');

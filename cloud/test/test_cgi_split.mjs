@@ -2,6 +2,7 @@
 // 策略组没了自动改走主策略组并推送；设了分流的设备自动固定 IP
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_split.mjs（在 cloud 目录里运行）
 import fs from 'fs';
+import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
@@ -340,6 +341,18 @@ try {
 		r = await cgi('file_save', { kind: 'custom', name: 'openclash_custom_rules.list', content: 'rules:\n- DOMAIN,ai.example,DIRECT\n', restart: false }, { CMCP_SP_CUSTOM: OC + '/openclash_custom_rules.list' });
 		const oc = rd(OC + '/openclash_custom_rules.list');
 		ok('[补回] AI 或规则编辑整份写自定义规则：分流那一段写的时候就补上，回复里说已保留', /- DOMAIN,ai\.example,DIRECT/.test(oc) && (oc.match(/^- RULE-SET,cmcp_sp_[^\n]*# \[cmcp-split\]$/gm) || []).length === n0 && /「分流」的规则已自动保留/.test(r.result?.msg || ''), JSON.stringify(r).slice(0, 300) + oc);
+		// 11/29 用户截图「覆写设置」读自定义规则报 access to undeclared variable oc_file_sum（函数定义在 file_read 后面）：OpenClash 的文件读写以前没有测试
+		{
+			const rr = await cgi('file_read', { kind: 'custom', name: 'openclash_custom_rules.list' });
+			const md5 = crypto.createHash('md5').update(fs.readFileSync(OC + '/openclash_custom_rules.list')).digest('hex');
+			ok('[OpenClash 文件] 读自定义规则：有内容、带指纹（不再报 undeclared variable）', rr.result && rr.result.content === rd(OC + '/openclash_custom_rules.list') && rr.result.sum === md5, JSON.stringify(rr.error || rr.result).slice(0, 200));
+			const lr = await cgi('files', { kind: 'custom' });
+			ok('[OpenClash 文件] 列自定义规则目录', lr.result && lr.result.files.some((x) => x.name === 'openclash_custom_rules.list'), JSON.stringify(lr.error || lr.result).slice(0, 200));
+			const cr = await cgi('file_save', { kind: 'custom', name: 'openclash_custom_rules.list', content: 'rules:\n', base: 'x'.repeat(32), restart: false }, { CMCP_SP_CUSTOM: OC + '/openclash_custom_rules.list' });
+			ok('[OpenClash 文件] 指纹对不上（别处刚改过）：不覆盖', !!cr.error && rd(OC + '/openclash_custom_rules.list') === rr.result?.content, JSON.stringify(cr).slice(0, 200));
+			const sr = await cgi('file_save', { kind: 'custom', name: 'openclash_custom_rules.list', content: (rr.result?.content ?? '') + '- DOMAIN,fp.example,DIRECT\n', base: md5, restart: false }, { CMCP_SP_CUSTOM: OC + '/openclash_custom_rules.list' });
+			ok('[OpenClash 文件] 指纹对得上：保存', !sr.error && /fp\.example/.test(rd(OC + '/openclash_custom_rules.list')), JSON.stringify(sr).slice(0, 200));
+		}
 		// 「不走代理」也一样（设过不走代理的设备才补）：放在 rules: 下面第一行
 		const BLF = '/etc/claude-mcp/blacklist.json', blBak = fs.existsSync(BLF) ? fs.readFileSync(BLF) : null;
 		try {

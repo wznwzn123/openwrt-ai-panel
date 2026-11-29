@@ -188,8 +188,10 @@ function oc_all() {
 	return out;
 }
 
+// custom（自定义规则）跟分流、规则工具用同一个目录 conf().custom_dir（默认就是 /etc/openclash/custom；测试能换成临时目录）
+function oc_dir(kind) { return kind == 'custom' ? conf().custom_dir : OC_FILE_DIRS[kind]; }
 function oc_file_path(kind, name) {
-	let d = OC_FILE_DIRS[kind];
+	let d = oc_dir(kind);
 	if (!d) die('未知目录：' + kind);
 	if (type(name) != 'string' || !length(name) || index(name, '/') >= 0 || substr(name, 0, 1) == '.' || length(name) > 120)
 		die('文件名不合法');

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.38f27920a1f50b40.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d7abe1722238aed0.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1394,8 +1394,10 @@ function oc_all() {
 	return out;
 }
 
+// custom（自定义规则）跟分流、规则工具用同一个目录 conf().custom_dir（默认就是 /etc/openclash/custom；测试能换成临时目录）
+function oc_dir(kind) { return kind == 'custom' ? conf().custom_dir : OC_FILE_DIRS[kind]; }
 function oc_file_path(kind, name) {
-	let d = OC_FILE_DIRS[kind];
+	let d = oc_dir(kind);
 	if (!d) die('未知目录：' + kind);
 	if (type(name) != 'string' || !length(name) || index(name, '/') >= 0 || substr(name, 0, 1) == '.' || length(name) > 120)
 		die('文件名不合法');
@@ -1513,7 +1515,7 @@ P.sub_info = function(a) {
 };
 
 P.files = function(a) {
-	let d = OC_FILE_DIRS[a.kind];
+	let d = oc_dir(a.kind);
 	if (!d) die('未知目录：' + a.kind);
 	let out = [];
 	for (let n in (require('fs').lsdir(d) ?? [])) {
@@ -1523,6 +1525,9 @@ P.files = function(a) {
 	return { dir: d, files: sort(out, (x, y) => x.name < y.name ? -1 : 1) };
 };
 
+// 文件内容的指纹：面板打开时记下，保存时对一下，防止把别处（原版页面、AI、别的手机）刚改的内容盖掉
+// 要定义在 P.file_read 前面：ucode 按位置找名字，后面才定义的函数前面用会报 access to undeclared variable（11/29 用户截图：覆写设置读不出自定义规则）
+function oc_file_sum(p) { return stat(p) ? trim(split(sh('md5sum ' + shq(p) + ' 2>/dev/null').out, ' ')[0] ?? '') : ''; }
 P.file_read = function(a) {
 	let p = oc_file_path(a.kind, a.name), st = stat(p);
 	if (!st) die('文件不存在：' + a.name);
@@ -1533,8 +1538,6 @@ P.file_read = function(a) {
 	if (bin) return { name: a.name, size: st.size, mtime: st.mtime, binary: true };
 	return { name: a.name, size: st.size, mtime: st.mtime, content: s, sum: oc_file_sum(p) };
 };
-// 文件内容的指纹：面板打开时记下，保存时对一下，防止把别处（原版页面、AI、别的手机）刚改的内容盖掉
-function oc_file_sum(p) { return stat(p) ? trim(split(sh('md5sum ' + shq(p) + ' 2>/dev/null').out, ' ')[0] ?? '') : ''; }
 
 P.file_save = function(a) {
 	if (type(a.content) != 'string') die('缺少文件内容');

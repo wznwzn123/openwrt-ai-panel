@@ -110,6 +110,29 @@ function nft_elems(tbl, set) {
 }
 // 这次识别「绕过中国大陆」的情况（写进结果给面板看）：off = 没开，tmp = 临时关掉了，on = 开着关不了（这时自己查 DNS 的 App 只看得到 IP）
 let bypst = 'na';
+// byp_off 要在 byp_on 前面定义（ucode 按位置找名字，后定义的前面用会报错；11/29 扫出来的）
+function byp_off() {
+	let o = L.readj(BYP, null);
+	if (type(o) != 'object') return;
+	if (o.how == 'ipset') {
+		for (let a in (type(o.add) == 'array' ? o.add : [])) if (type(a) == 'array' && BALL[a[0]] && index(BALL[a[0]], a[1]) >= 0) L.sh(IPSET + ' -! del ' + a[0] + ' ' + a[1] + ' 2>/dev/null');
+	} else if (o.how == 'nft') {
+		for (let s in keys(type(o.keep) == 'object' ? o.keep : {})) {
+			if (!BALL[s] || !shok(NFT + ' get element inet fw4 ' + s + ' ' + L.shq('{ ' + BPROBE[s] + ' }'))) continue; // OpenClash 重启过，名单已经重建
+			let el = filter(type(o.keep[s]) == 'array' ? o.keep[s] : [], (x) => type(x) == 'string' && L.re_all(x, /^[0-9a-fA-F.:\/-]+$/));
+			L.sh(NFT + ' flush set inet fw4 ' + s + ' 2>/dev/null');
+			if (length(el)) L.sh(NFT + ' add element inet fw4 ' + s + ' ' + L.shq('{ ' + join(', ', el) + ' }') + ' 2>/dev/null');
+		}
+	} else if (o.how == 'nikki') {
+		for (let s in (type(o.sets) == 'array' ? o.sets : [])) {
+			if (!NKF[s]) continue;
+			let e = nft_elems('inet nikki', s);
+			if (e == null || length(e)) continue; // Nikki 重启过，已经装回去了
+			L.sh(NFT + ' -f ' + L.shq(NKD + '/' + NKF[s]) + ' 2>/dev/null');
+		}
+	}
+	unlink(BYP);
+}
 function byp_on() {
 	if (type(L.readj(BYP, null)) == 'object') byp_off(); // 上次没放回的先放回
 	let k = getenv('CMCP_SPL_KIND') ?? L.clash_ctl()?.id, st = null;
@@ -151,28 +174,6 @@ function byp_on() {
 	}
 	if (st) bypst = 'tmp';
 	return st;
-}
-function byp_off() {
-	let o = L.readj(BYP, null);
-	if (type(o) != 'object') return;
-	if (o.how == 'ipset') {
-		for (let a in (type(o.add) == 'array' ? o.add : [])) if (type(a) == 'array' && BALL[a[0]] && index(BALL[a[0]], a[1]) >= 0) L.sh(IPSET + ' -! del ' + a[0] + ' ' + a[1] + ' 2>/dev/null');
-	} else if (o.how == 'nft') {
-		for (let s in keys(type(o.keep) == 'object' ? o.keep : {})) {
-			if (!BALL[s] || !shok(NFT + ' get element inet fw4 ' + s + ' ' + L.shq('{ ' + BPROBE[s] + ' }'))) continue; // OpenClash 重启过，名单已经重建
-			let el = filter(type(o.keep[s]) == 'array' ? o.keep[s] : [], (x) => type(x) == 'string' && L.re_all(x, /^[0-9a-fA-F.:\/-]+$/));
-			L.sh(NFT + ' flush set inet fw4 ' + s + ' 2>/dev/null');
-			if (length(el)) L.sh(NFT + ' add element inet fw4 ' + s + ' ' + L.shq('{ ' + join(', ', el) + ' }') + ' 2>/dev/null');
-		}
-	} else if (o.how == 'nikki') {
-		for (let s in (type(o.sets) == 'array' ? o.sets : [])) {
-			if (!NKF[s]) continue;
-			let e = nft_elems('inet nikki', s);
-			if (e == null || length(e)) continue; // Nikki 重启过，已经装回去了
-			L.sh(NFT + ' -f ' + L.shq(NKD + '/' + NKF[s]) + ' 2>/dev/null');
-		}
-	}
-	unlink(BYP);
 }
 // dnsoff：放回 dnsmasq 的设置和「绕过中国大陆」（看门狗、卸载时用）
 if (ARGV[0] == 'dnsoff') { dns_off(); byp_off(); exit(0); }
