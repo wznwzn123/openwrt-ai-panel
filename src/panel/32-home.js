@@ -212,6 +212,7 @@ function renderOv(o, cached) {
 	const cn = pxc ? c.connections : s.conn;
 	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
 	$('sConnL').textContent = pxc ? '代理连接' : '连接';
+	$('sConn').closest('.card').dataset.to = pxc ? 'conn' : 'mon'; // 点这格去哪（#114，39-mon.js）
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));

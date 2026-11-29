@@ -3192,6 +3192,7 @@ function renderOv(o, cached) {
 	const cn = pxc ? c.connections : s.conn;
 	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
 	$('sConnL').textContent = pxc ? '代理连接' : '连接';
+	$('sConn').closest('.card').dataset.to = pxc ? 'conn' : 'mon'; // 点这格去哪（#114，39-mon.js）
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));
@@ -5022,6 +5023,17 @@ async function loadMon() {
 }
 // 概览的 CPU、内存格：点一下进实时监控
 for (const id of ['sCpu', 'sMem']) { const c = $(id).closest('.card'); c.classList.add('tap'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = () => go('mon'); c.onkeydown = (e) => { if (e.key === 'Enter') go('mon'); }; }
+// 「连接」格（#114，用户 11/29 弹窗「跟着数字走」）：显示「代理连接」时进「连接」列表（Clash 的每条连接，数字对得上）；
+// 显示系统连接数时进实时监控，滚到连接数曲线。去哪由 renderOv 按显示的是哪种数写在 data-to 上
+{
+	const c = $('sConn').closest('.card');
+	const to = () => {
+		if (c.dataset.to === 'conn') { $('cnFilter').value = ''; cnQuick = ''; $$('#cnChips .chip').forEach((x) => x.classList.toggle('on', x.dataset.q === '')); go('conn'); return; }
+		go('mon');
+		setTimeout(() => { const k = $('mnCn').closest('.card'); if (page === 'mon' && k) k.scrollIntoView({ block: 'center' }); }, 60);
+	};
+	c.classList.add('tap'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = to; c.onkeydown = (e) => { if (e.key === 'Enter') to(); };
+}
 /* ---------- 6.0 动效（用户 11/26：所有动效都做好，尤其细节和弹窗） ----------
    样式在 10-style.css 最后「动效」那段；这里只做 CSS 自己做不到的：
    1. 换页时给新页面加 .pgin（前几块依次浮上来）

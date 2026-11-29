@@ -55,3 +55,14 @@ async function loadMon() {
 }
 // 概览的 CPU、内存格：点一下进实时监控
 for (const id of ['sCpu', 'sMem']) { const c = $(id).closest('.card'); c.classList.add('tap'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = () => go('mon'); c.onkeydown = (e) => { if (e.key === 'Enter') go('mon'); }; }
+// 「连接」格（#114，用户 11/29 弹窗「跟着数字走」）：显示「代理连接」时进「连接」列表（Clash 的每条连接，数字对得上）；
+// 显示系统连接数时进实时监控，滚到连接数曲线。去哪由 renderOv 按显示的是哪种数写在 data-to 上
+{
+	const c = $('sConn').closest('.card');
+	const to = () => {
+		if (c.dataset.to === 'conn') { $('cnFilter').value = ''; cnQuick = ''; $$('#cnChips .chip').forEach((x) => x.classList.toggle('on', x.dataset.q === '')); go('conn'); return; }
+		go('mon');
+		setTimeout(() => { const k = $('mnCn').closest('.card'); if (page === 'mon' && k) k.scrollIntoView({ block: 'center' }); }, 60);
+	};
+	c.classList.add('tap'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = to; c.onkeydown = (e) => { if (e.key === 'Enter') to(); };
+}
