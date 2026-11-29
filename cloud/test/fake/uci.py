@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # 测试用的假 uci 命令（云端测试环境里没有 uci）：只支持面板用到的 show / get / set / delete / add_list / reorder / commit / revert。
 # set / delete 直接写进文件（不像真 uci 那样先暂存），commit / revert 什么都不做。
+# dump 配置名：打印 JSON（给 fake/uci.uc 用：测试里代替 ucode 的 uci 模块，#113 补测试 11/30）
 import os, re, shlex, sys
 a = sys.argv[1:]
 d = '/etc/config'; quiet = False; ext = False
@@ -101,5 +102,16 @@ elif cmd == 'reorder':
     if not s: die('Invalid argument')
     secs.remove(s); secs.insert(max(0, int(val)), s)
     save(p[0], secs)
+elif cmd == 'dump':
+    import json
+    p = os.path.join(d, a[0])
+    if not os.path.isfile(p): print('null'); sys.exit(0)
+    secs = load(a[0]); out = []; cnt = {}
+    for s in secs:
+        o = {'.name': s['name'], '.type': s['type'], '.anonymous': s['anon'], '.index': cnt.get(s['type'], 0)}
+        cnt[s['type']] = cnt.get(s['type'], 0) + 1
+        for k, v in s['o']: o[k] = v
+        out.append(o)
+    print(json.dumps(out, ensure_ascii=False))
 elif cmd in ('commit', 'revert'): pass
 else: die('unknown command ' + cmd)
