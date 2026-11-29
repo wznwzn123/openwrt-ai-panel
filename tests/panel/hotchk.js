@@ -1,4 +1,4 @@
-// #109 尝鲜「这次帮我看一下」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
+// #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
 // 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹）；跟别的弹窗排队；点过（包括「以后再说」、点外面关掉）不再自己弹；
 // 「帮助改进、尝鲜」里能再点；这台用不了的页面不列；没选的算没用到；320 / 390 深色 / 430 / 电脑：小卡片、不横向滚动、按钮看得到
 const { chromium } = require('playwright');
@@ -69,9 +69,9 @@ const geo = (page) => page.evaluate(() => {
 		await nav(page, 'home'); await W(1200);
 		ok('别的弹窗开着：先不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
 		await fakePop(page, false); await W(1400);
-		ok('前一个关掉：马上弹「这次帮我看一下」' + T, (await page.locator('.modal[data-hc]').count()) === 1);
+		ok('前一个关掉：马上弹「调查问卷」' + T, (await page.locator('.modal[data-hc]').count()) === 1);
 		const txt = (await page.textContent('.modal[data-hc]')) || '';
-		ok('标题、补丁号、要点；这台用不了的页面（Nikki）不列' + T, /这次帮我看一下/.test(txt) && /补丁 V5 改了这些地方/.test(txt) && txt.includes(CK[0].t) && txt.includes(CK[1].t) && !txt.includes(CK[2].t), txt.slice(0, 200));
+		ok('标题、补丁号、要点；这台用不了的页面（Nikki）不列' + T, /调查问卷/.test(txt) && /补丁 V5 更新内容/.test(txt) && !/这次帮我看一下|改了这些地方/.test(txt) && txt.includes(CK[0].t) && txt.includes(CK[1].t) && !txt.includes(CK[2].t), txt.slice(0, 200));
 		ok('文案：匿名报给开发者；按钮「以后再说」「提交」' + T, /匿名报给开发者/.test(txt) && /以后再说/.test(txt) && /提交/.test(txt));
 		ok('一条都没选：「提交」点不了' + T, await page.isDisabled('.modal[data-hc] [data-send]'));
 		const g = await geo(page);
@@ -109,7 +109,7 @@ const geo = (page) => page.evaluate(() => {
 			await nav(p2, 'more'); await W(1200);
 			await p2.click('[data-t="compat"]'); await W(900);
 			const ct = (await p2.textContent('.modal')) || '';
-			ok('「帮助改进、尝鲜」里：这次帮我看一下 · 补丁 V5 改了 3 处 · 去看看' + T, /这次帮我看一下/.test(ct) && /补丁 V5 改了 3 处/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
+			ok('「帮助改进、尝鲜」里：调查问卷 · 补丁 V5 更新内容 · 去看看' + T, /调查问卷/.test(ct) && /补丁 V5 更新内容/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
 			await p2.screenshot({ path: path.join(SHOT, `hotchk-compat-${w}.png`) });
 			await p2.click('.modal [data-hcgo]'); await W(900);
 			ok('点「去看看」：弹出卡片' + T, (await p2.locator('.modal[data-hc]').count()) === 1 && (await p2.locator('.modal').count()) === 1);
@@ -128,7 +128,7 @@ const geo = (page) => page.evaluate(() => {
 			ok('不是尝鲜通过的：不弹' + T, (await p3.locator('.modal[data-hc]').count()) === 0);
 			await nav(p3, 'more'); await W(1200);
 			await p3.click('[data-t="compat"]'); await W(900);
-			ok('不是尝鲜通过的：「帮助改进、尝鲜」里没有这一行' + T, !/这次帮我看一下/.test((await p3.textContent('.modal')) || ''));
+			ok('不是尝鲜通过的：「帮助改进、尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
 			await c3.close();
 		}
 	}

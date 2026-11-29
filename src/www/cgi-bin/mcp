@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.5b7bb53bd9f3e2fa.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.7062ec4da8dbac75.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4441,7 +4441,7 @@ P.update_start = function(a) {
 	return { started: true };
 };
 
-/* ---------- #109 尝鲜「这次帮我看一下」（用户 11/29 弹窗、11/30 00:4x–00:56 定）----------
+/* ---------- #109 尝鲜「调查问卷」（用户 11/29 弹窗、11/30 00:4x–00:56 定）----------
  * 发补丁时带 1–3 个要点（hot.json 的 checks：{ p: 面板页面名, t: 要点 }），装好后 cmcp-hot 把 hot.json 拷成 hot_checks.json。
  * 只给尝鲜通过的看；面板在用过要点里说的那一页、离开时弹（装好 2 天都没去过就在打开面板时弹），跟公告一样排队；
  * 点「正常 / 不正常」报给官网（cmcp-compat hotchk），有「不正常」官网暂停分批推送；「以后再说」不再自己弹，「帮助改进、尝鲜」里还能点 */

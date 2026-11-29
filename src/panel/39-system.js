@@ -3049,7 +3049,7 @@ async function compatSheet() {
 		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次：${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
 		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? '<button class="btn sm primary" data-bt="apply">申请</button>' : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 
-		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>这次帮我看一下</b><span class="muted">补丁 V${r.hc.n} 改了 ${r.hc.checks.filter((c) => pageReach(c.p)).length} 处</span></div><button class="btn sm primary" data-hcgo>去看看</button></div>` : ''}
+		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">补丁 V${r.hc.n} 更新内容</span></div><button class="btn sm primary" data-hcgo>去看看</button></div>` : ''}
 		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">只有主账号能改。</p>'}`;
 		const hg = m.querySelector('[data-hcgo]');
 		if (hg) hg.onclick = () => { HC.d = r.hc; HC.at = Date.now(); m._close ? m._close(null) : null; setTimeout(() => hcPop(r.hc, true), 350); };
@@ -3072,7 +3072,7 @@ async function compatSheet() {
 	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
 	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => draw(m));
 }
-/* #109 尝鲜「这次帮我看一下」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
+/* #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
  * 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹），跟公告、反馈回复一样排队；点过（包括「以后再说」）不再自己弹，
  * 「帮助改进、尝鲜」里还能点。这台用不了的页面（没装那个插件、子账号没权限、远程关了）不列；没选的算没用到 */
 const HC = { d: null, at: 0, wait: false };
@@ -3106,9 +3106,9 @@ function hcPop(d, manual) {
 	if (!manual && (popBusy() || LK.on || document.hidden)) { HC.wait = true; return; }
 	const ck = d.checks.map((c, i) => ({ ...c, i })).filter((c) => pageReach(c.p)), pick = {};
 	let sent = false;
-	modal(`<div class="sheethead"><h3>这次帮我看一下</h3></div>
+	modal(`<div class="sheethead"><h3>调查问卷</h3></div>
 	<div class="cscroll">
-	<p class="muted" style="font-size:13px;margin:0 0 4px">补丁 V${d.n} 改了这些地方</p>
+	<p class="muted" style="font-size:13px;margin:0 0 4px">补丁 V${d.n} 更新内容</p>
 	${ck.map((c) => `<div class="hck"><span>${esc(c.t)}</span><div class="hckb"><button class="chip" data-i="${c.i}" data-ok="1">正常</button><button class="chip" data-i="${c.i}" data-ok="0">不正常</button></div></div>`).join('')}
 	<textarea id="hcNote" class="input" rows="2" maxlength="200" placeholder="哪里不正常（选填）" hidden style="margin-top:10px;min-height:0;resize:none;font-family:inherit;font-size:15px;white-space:pre-wrap"></textarea>
 	<p class="muted" style="font-size:12.5px;margin:10px 0 0">匿名报给开发者</p>

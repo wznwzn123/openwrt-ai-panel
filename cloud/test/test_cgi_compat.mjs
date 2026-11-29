@@ -145,7 +145,7 @@ r = await cp(A, 'send', 'now');
 ok('通过了：路由器拿到尝鲜版的版本号', r.beta && r.beta.ok === true && r.beta.st === 'ok' && r.beta.tag === 'v9.9.10', JSON.stringify(r.beta));
 c = await cgi(A, 'compat_info');
 ok('面板：看得到上报关着、已通过、尝鲜版 v9.9.10', c.result && c.result.on === false && c.result.beta.want && c.result.beta.st === 'ok' && c.result.beta.ver === '9.9.10', JSON.stringify(c));
-// ---- #109 尝鲜「这次帮我看一下」：补丁带要点，尝鲜通过的回答；说不正常就暂停推送 ----
+// ---- #109 尝鲜「调查问卷」：补丁带要点，尝鲜通过的回答；说不正常就暂停推送 ----
 {
 	const CK = [{ p: 'ow', t: '覆写设置里打开自定义规则' }, { p: 'mon', t: '首页点网速进实时监控' }];
 	const verOld = fs.existsSync(A + '/version') ? fs.readFileSync(A + '/version', 'utf8') : null;

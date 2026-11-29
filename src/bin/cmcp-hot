@@ -112,7 +112,7 @@ done
 # 面板自带 ucode 的路由器：补丁里的小工具第一行是系统的 ucode，跟安装时一样改成自带的（11/29：以前这类路由器补丁一直装不上）
 [ -x "$R/usr/sbin/cmcp-pc" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-pc" fixsb >/dev/null 2>&1
 if ! selfcheck; then restore; fail "装完面板打不开，已退回原来的"; fi
-# #109 尝鲜「这次帮我看一下」：补丁带了要点就记下来（面板只给尝鲜通过的看，用过要点里说的那一页再问）；退回或者没带要点就清掉
+# #109 尝鲜「调查问卷」：补丁带了要点就记下来（面板只给尝鲜通过的看，用过要点里说的那一页再问）；退回或者没带要点就清掉
 # （整个 hot.json 拷过去：签过名的补丁包里的；装好的时间就是这个文件的时间）
 if [ -z "$BACK" ] && grep -q '"checks"' x/hot.json 2>/dev/null; then cp -f x/hot.json "$D/hot_checks.json.tmp" && mv -f "$D/hot_checks.json.tmp" "$D/hot_checks.json"; else rm -f "$D/hot_checks.json"; fi
 # 记下现在是第几个补丁（面板据此发现自己该换新的）

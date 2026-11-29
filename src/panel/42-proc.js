@@ -373,7 +373,7 @@ function start() {
 	clearInterval(fbTimer); fbTimer = setInterval(() => { if (Date.now() - fbAt > 55000) fbCheck(); if (Date.now() - NT.at > 30000) ntCheck(); }, 15000); // 通知每 30 秒看一次路由器（公告 1–2 分钟内到路由器：用户 11/27）
 	// 通知：打开马上查一次（铃铛上的数字、重要公告弹一次：同一条公告弹过就不再弹，记在路由器上，换手机也算），之后每分钟一次
 	setTimeout(ntCheck, 700);
-	// #109 尝鲜「这次帮我看一下」：上次用过要点那一页还没问、或者补丁装好 2 天了，排在公告、反馈回复后面弹
+	// #109 尝鲜「调查问卷」：上次用过要点那一页还没问、或者补丁装好 2 天了，排在公告、反馈回复后面弹
 	setTimeout(hcCheck, 2500);
 	// 远程开关：跟上次不一样就重画菜单
 	P('remote_flags').then((r) => { const k = JSON.stringify((r && r.off) || []); if (k !== (store.get('rp_roff') || '[]')) { store.set('rp_roff', k); REMOTE_OFF = new Set(JSON.parse(k)); try { renderNav(); } catch (e) {} } }).catch(() => {});

@@ -4,7 +4,7 @@
 #   面板网页（www-claude-mcp/panel/）、接口（www-claude-mcp/cgi-bin/mcp）、共用库（usr/share/ucode/cmcp/lib.uc）、小工具（usr/sbin/cmcp-*）、远程数据（etc/claude-mcp/remote.json）
 # 面板版本号写成「基础版本-h编号」（6.0.0-h3），手机上的面板发现跟路由器不一样就自己换新的
 # 编号 0 = V0：正式版原样（release.yml 发版时自动打，后台退回用；面板版本号跟正式版一样写「6.0.1」）
-# 第 4 个参数（选填，#109 尝鲜「这次帮我看一下」）：要点，「面板页面名|要点」，几条用分号或换行隔开，最多 3 条（比如「ow|覆写设置里打开自定义规则」），写进 hot.json 的 checks
+# 第 4 个参数（选填，#109 尝鲜「调查问卷」）：要点，「面板页面名|要点」，几条用分号或换行隔开，最多 3 条（比如「ow|覆写设置里打开自定义规则」），写进 hot.json 的 checks
 set -e
 cd "$(dirname "$0")/.."
 B=$1; N=$2; NOTES=$3; CHECKS=${4:-}
