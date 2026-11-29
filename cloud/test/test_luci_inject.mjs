@@ -1,4 +1,5 @@
 // 6.0 第 36 项：luci-gate 给 GET 打开的 LuCI 网页插 lfx.js（在外面把「路由器:其他端口」交给远程页面）；下载的文件、POST 原样不动
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 53 项：原版页面（LuCI）的门禁钥匙跟着换——换登录密钥、移除手机时换新，旧钥匙马上作废，
 // 门禁替手机自动登录的原版后台会话一起退出；换手机钥匙、改名字这类不换；门禁脚本只认新钥匙
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_luci_key.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

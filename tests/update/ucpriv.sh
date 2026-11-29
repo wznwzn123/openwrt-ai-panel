@@ -3,6 +3,7 @@
 #   用法：sh tests/update/ucpriv.sh <解压好的 OpenWrt 根目录> <ucode.sums>
 #   根目录里要有一个旧的 ucode（并且删掉了 fs.so、uci.so，模拟 21.02 时期的固件）
 #   会真的从 OpenWrt 官方下载 23.05 的包（核对校验值）
+. "$(dirname "$0")/nonet.inc"
 cd "$(dirname "$0")/../.." || exit 1
 ROOT=$(cd "$1" && pwd) SUMS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 [ -d "$ROOT/usr" ] && [ -s "$SUMS" ] || { echo "跳过：没有给根目录和 ucode.sums"; exit 0; }

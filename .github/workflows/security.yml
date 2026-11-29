@@ -2,6 +2,7 @@
 #   1. 代码里有没有不小心提交的密钥、令牌（gitleaks）
 #   2. 用到的第三方组件有没有已知漏洞（grype）
 #   3. 生成依赖清单（SBOM），放在这次运行的附件里（发布时也会生成一份放进 Release）
+#   4. 路由器程序（ucode）有没有「先用后定义」（有就变红；打补丁、打安装包也会拦）；接口方法哪些测试没真调过（只报告）
 # 每次推送到 main、每周一自动跑；也可以在 Actions 里手动运行。结果在这次运行的摘要里看
 name: 安全检查
 on:
@@ -45,6 +46,19 @@ jobs:
           echo '### 依赖漏洞扫描' >> "$GITHUB_STEP_SUMMARY"
           f='${{ steps.scan.outputs.report }}'
           if [ -n "$f" ] && [ -s "$f" ]; then echo '```' >> "$GITHUB_STEP_SUMMARY"; head -c 60000 "$f" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"; else echo '没有发现已知漏洞（或者没有可扫描的依赖）' >> "$GITHUB_STEP_SUMMARY"; fi
+  ucode:
+    name: 路由器程序检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 先用后定义
+        shell: bash
+        run: |
+          echo '### 路由器程序：先用后定义' >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/fwdref.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 接口有没有测试真调过（只报告）
+        if: always()
+        run: python3 tools/apicov.py --md >> "$GITHUB_STEP_SUMMARY"
   sbom:
     name: 依赖清单（SBOM）
     runs-on: ubuntu-latest

@@ -1,5 +1,6 @@
 // 6.0 第 32 项（路由器）：常用服务——文件共享（Samba / ksmbd）、FTP、SSH、指示灯的开关和设置
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_svcsw.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

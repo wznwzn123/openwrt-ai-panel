@@ -1,6 +1,7 @@
 // 6.0 第 17 项：家人只管自己的设备——没有「看和管所有设备」的子账号只看得到、只管得了自己名下的设备；
 // 自动认（打开面板的那台手机）、自己认领要主账号确认、主账号指定；设备归孩子、暂停和计划是家长设的，孩子改不了；官网旧版不限制
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_own.mjs（会写 /tmp/dhcp.leases、/tmp/cmcp_traf.json、/etc/claude-mcp/pause.json，跑完还原）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

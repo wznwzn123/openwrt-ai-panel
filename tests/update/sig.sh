@@ -2,6 +2,7 @@
 # 一键更新的签名校验测试（不需要真路由器，用 file:// 当下载地址，假的安装包装的时候故意失败、马上退回，所以不会真装任何东西）
 # 用法：sh tests/update/sig.sh      每项一行，最后打印「通过 n/n」或「失败 n/n」
 # 要有 node（生成临时测试密钥、签名、模拟 usign）和 openssl 3
+. "$(dirname "$0")/nonet.inc"
 cd "$(dirname "$0")/../.." || exit 1
 REPO=$(pwd)
 T=$(mktemp -d) || exit 1

@@ -1,6 +1,7 @@
 // 原版页面菜单（panel/luci_menu）：直接运行 LuCI 的 CGI 读菜单，不依赖 curl、不管后台端口；
 // 新版 LuCI（认 sysauth_https）和 21.02 及更早（只认 sysauth）都能读；临时会话读完就退出
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_luci_menu.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

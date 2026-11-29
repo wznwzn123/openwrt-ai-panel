@@ -1,6 +1,7 @@
 // 6.0 第 83 项（路由器）：应用管理——列出装了哪些插件、什么时候装的（opkg / apk 两种），一键卸载；
 // 固件自带的、系统要用的、面板要用的、还被别的插件用着的不让卸；AI 工具卸载也走同一套规则
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_apps.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

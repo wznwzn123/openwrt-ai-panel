@@ -1,6 +1,7 @@
 // 6.0 第 30、34 项（路由器）：恢复出厂、固件升级——只能在家里做（局域网直接打开，或者手机外网地址就是这台路由器的）、
 // 必须 30 分钟内备份过、要输路由器后台密码；固件分块传到内存，传完先检查型号；保留设置时面板跟着留下
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_sysmnt.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 63 项：敏感信息只有一个入口——路由器这边没确认本人就不返回登录密钥、AI 连接器地址、平板网址、登录着的手机
 // 托管版用官网发的凭证（邮箱验证码），自建版 / 应急登录用路由器后台密码换的凭证
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_fam.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

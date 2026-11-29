@@ -1,6 +1,7 @@
 // 6.0 第 94 项（路由器这边的面板接口）：托管版的版本、换版本（只有主账号）、本地版的 AI 连接器地址、
 // 托管服务到期 / 停用时局域网入口和 AI 连接器也挡住（只留看状态、输续期码）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_edition.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

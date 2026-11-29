@@ -1,4 +1,5 @@
 // 热补丁（官网这边）：/api/router/hot?v= 找这个版本最新的 hot-版本-编号；/dl/h/标签/文件 只转发补丁的三个文件
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import { load, memStorage } from './load.mjs';
 const mod = await load();
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);

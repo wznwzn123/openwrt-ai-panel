@@ -11,6 +11,8 @@ set -e
 cd "$(dirname "$0")/.."
 # 面板和路由器服务是从 src/panel、src/mcp 拼出来的：没重新拼就不打包（免得发出去的是旧的）
 if command -v node >/dev/null 2>&1; then node tools/build-src.mjs --check || { echo "先运行 node tools/build-src.mjs" >&2; exit 1; }; fi
+# ucode 程序「先用后定义」：有就不打包（#113，oc_file_sum 那次）。没有 python3 的机器跳过，Actions 里一定会跑
+if command -v python3 >/dev/null 2>&1; then python3 tools/fwdref.py >&2 || { echo "先把上面这几处挪到用之前" >&2; exit 1; }; fi
 V=${1:-$(git describe --tags --always 2>/dev/null || echo dev)}
 rm -rf dist && mkdir -p dist/tmp
 # 小闪存模式要用的 cloudflared 校验值：从 Cloudflare 官方 GitHub 发布下载固定版本（tools/cloudflared.ver），

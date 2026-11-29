@@ -1,6 +1,7 @@
 // 6.0 第 24 项（路由器）：上网设置——自动获取 / 宽带拨号 / 固定 IP、DNS；拨号密码只能改、不给面板看（要看走「敏感信息」）；
 // 找 WAN 口（wan 或防火墙 wan 区域里的）；没装拨号组件说清楚；固定 IP 跟家里网段冲突不让；改完走「90 秒确认」，不点自动改回
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_wan.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

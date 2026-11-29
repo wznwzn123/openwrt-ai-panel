@@ -2,6 +2,7 @@
 // 有 openssl 用 AES（CMCPBK1，跟以前一样）；没有就用自带的 ChaCha20 + HMAC-SHA256（CMCPBK2），结果和 Node.js 标准实现逐字节一致；
 // 加密不了就不上传；以前没加密的旧备份上传成功后原地换成加密的；面板的后台任务（立即备份、下载、还原）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_bkcrypt.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

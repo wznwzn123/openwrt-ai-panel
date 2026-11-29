@@ -1,6 +1,7 @@
 // 6.0 第 29 项（路由器）：搬家——旧路由器打包（加密，官网只拿到密文）→ 新路由器输搬家码，先看要搬什么，确认后写入并生效；
 // 按 IP 生效的换成新路由器分的 IP；钥匙不对解不开；只有主账号、只有托管版
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_move.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

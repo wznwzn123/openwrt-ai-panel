@@ -1,6 +1,7 @@
 // 6.0 第 15 项：访客 Wi-Fi——单独的网络和防火墙区域、随机密码、两个频段都开、到点自动关、第一次打开要 90 秒确认
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_guest.mjs（在 cloud 目录里运行）
 // uci 用 test/fake/uci.py 代替；等待时间改成 3 秒；重新加载只记下来不真跑；会写 /tmp/dhcp.leases（跑完还原）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

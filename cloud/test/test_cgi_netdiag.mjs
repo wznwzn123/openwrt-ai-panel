@@ -1,6 +1,7 @@
 // 6.0 第 21 项（路由器）：网络诊断——Ping、路由追踪、域名查询；只收域名或 IP，不会被当成命令执行；
 // 固件没带工具时说原因；OpenClash Fake-IP 的虚拟地址标出来
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_netdiag.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

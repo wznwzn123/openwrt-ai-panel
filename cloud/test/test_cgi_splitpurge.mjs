@@ -1,6 +1,7 @@
 // 卸载时清掉分流写进插件的东西（用户 11/29 定：只删面板加的；删完先问一次要不要重启插件，回车默认不重启；固定 IP 普通卸载留着、--purge 才删）
 // uninstall.sh 用 CMCP_CLI=split_purge 直接运行接口程序（42-split.uc 的 sp_purge）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_splitpurge.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

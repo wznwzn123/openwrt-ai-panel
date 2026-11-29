@@ -3,6 +3,7 @@
 // 这里收集常见机场的写法：国旗、中文、英文、缩写、城市、机场代码、编号在前在后、倍率各种写法、IPLC / IEPL / 中转 / 家宽、订阅里的说明节点（剩余流量、到期时间）。
 // 用真的 lib.uc（node_meta）和 42-split.uc 里的 sp_fam 跑，ucode 正则在 OpenWrt（musl）上跟这里一样（\b、多字节字符在 [] 外面）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_node_names.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -2,6 +2,7 @@
 # 安装时 cloudflared 放哪：压缩闪存（UBIFS、JFFS2）剩 22 MB 以上就先试着装进闪存（以前一律要 40 MB）；
 # 装不上、装完不够放面板，都改用小闪存模式（内存够的话）；不压缩的闪存照旧要 40 MB
 # 用法：sh tests/update/cfdplace.sh（不用路由器，用假的 df / 软件包管理器）
+. "$(dirname "$0")/nonet.inc"
 cd "$(dirname "$0")/../.." || exit 1
 pass=0 fail=0
 ck() { if eval "$2"; then pass=$((pass+1)); echo "✓ $1"; else fail=$((fail+1)); echo "✗ $1"; fi; }

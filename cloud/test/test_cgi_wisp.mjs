@@ -1,6 +1,7 @@
 // 6.0 第 22 项（路由器）：无线中继（连上级 Wi-Fi 上网）——扫描（去重、按信号排、标加密、不列自己发的）、连上（加 sta + wwan + 防火墙外网区域，
 // 固定信道改成上级的）、断开（只删自己加的，信道改回去）；原版后台设的中继只显示；不支持的加密说清楚；90 秒确认
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_wisp.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

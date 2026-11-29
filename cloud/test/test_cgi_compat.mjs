@@ -1,5 +1,6 @@
 // 6.0 第 56–60 项：兼容情况匿名上报 → 官网按问题归类、按型号统计 → 标「修好了」→ 路由器推送；尝鲜报名、挑选、更新；公开兼容性表
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_compat.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

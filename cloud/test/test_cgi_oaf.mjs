@@ -1,6 +1,7 @@
 // 6.0 第 23 项（路由器）：应用过滤——OAF 7（fwx）读规则、分类（中文名）、设备、开关；加 / 改 / 删规则（检查名字、时间、App、设备）；
 // 使用记录只有主账号能看；老版 OAF 说在原版页面里改；没装时看软件源里有没有
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_oaf.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

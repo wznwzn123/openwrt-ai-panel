@@ -2,6 +2,7 @@
 # 看门狗和一键更新不打架：更新正在装时，面板服务没响应不去重启（只记一条），隧道也不重启；没在更新时照常重启
 # 用法：sh tests/update/wdupd.sh
 set -u
+. "$(dirname "$0")/nonet.inc"
 W=$(mktemp -d); trap 'rm -rf "${W:?}"' EXIT
 WD=$(cd "$(dirname "$0")/../.." && pwd)/src/bin/cmcp-watchdog
 pass=0; fail=0

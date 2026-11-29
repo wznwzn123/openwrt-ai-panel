@@ -1,6 +1,7 @@
 // 6.0 第 26 项（路由器）：局域网深度扫描——只扫家里网段（太大的只扫 /24），每批最多 64 个 ping；看 ARP 表，
 // DHCP 里没有的记下来（设备列表里一直有，不在线显示离线）；后来走了 DHCP 的从记录里去掉
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_scan.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

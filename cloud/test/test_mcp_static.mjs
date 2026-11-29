@@ -1,6 +1,7 @@
 // 路由器程序（src/mcp/*.uc 按文件名顺序拼成一个文件）的静态检查：
 // 后面文件里才声明的变量 / 函数，不能在前面的文件里用（ucode 编译时认不出，运行到那一行才报「undeclared variable」）
 // 5.2.2 的「网站访问」检测就是这样坏掉的：22-openclash.uc 用了 26-backup.uc 里才声明的 ROLE
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

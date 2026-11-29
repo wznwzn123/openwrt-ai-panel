@@ -1,6 +1,7 @@
 // 6.0：还原云端备份时，钥匙类的文件保留现在的（登录密钥、登录着的手机、原版页面门禁钥匙、「登录要输路由器密码」开关、
 // 托管和云端钥匙、备份加密密钥），其它设置照常还原。不然之后移除的手机、换掉的登录地址又能用了
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_restore.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

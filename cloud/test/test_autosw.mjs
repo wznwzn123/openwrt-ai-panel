@@ -1,6 +1,7 @@
 // 6.0 第 92 项：节点自动切换先换同地区同类型同倍率的节点；原来的节点连续正常 10 分钟后换回；手动切过就不换回
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_autosw.mjs（在 cloud 目录里运行）。
 // 用一个假的 Clash 控制接口（127.0.0.1:9090）跑真正的 cmcp-autosw
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

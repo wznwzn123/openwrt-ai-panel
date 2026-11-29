@@ -1,5 +1,6 @@
 // 6.0 第 28 项：每周报告——上周断线几次、节点出过什么问题、流量最多的设备、新设备；只写名字不带 IP；关掉后不推送
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_weekly.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

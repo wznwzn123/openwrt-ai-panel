@@ -1,5 +1,6 @@
 // 5.2 主账号 / 子账号：路由器这边（cgi-bin/mcp）从官网打开面板、按账号检查权限、踢出、老手机作废
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_fam.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

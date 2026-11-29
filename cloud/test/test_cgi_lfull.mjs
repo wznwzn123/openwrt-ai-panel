@@ -2,6 +2,7 @@
 // 只有登录着、有「完全控制」的手机拿得到入口票；不自动登录，要输路由器密码；输错 5 次锁 15 分钟并推送；每次登录推送；
 // 太弱的密码不让用；30 分钟没操作退出；面板「原版页面」自动登录的会话在这里不算；换门禁钥匙时这些会话一起退出
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_lfull.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

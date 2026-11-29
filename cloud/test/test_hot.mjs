@@ -1,5 +1,6 @@
 // 热补丁（cmcp-hot，用户 11/26：全程静默）：问官网 → 下载 → 验签 → 只认白名单文件 → 备份 → 替换 → 自检，不行全部退回
 // 在 cloud 目录里运行：node test/test_hot.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

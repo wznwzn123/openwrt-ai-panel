@@ -2,6 +2,7 @@
 // 原版后台「服务 → 路由器面板」发一张 2 分钟、用一次的票（rpcd 插件），或者输路由器后台密码，换这台设备的钥匙，按主账号算；
 // 只认家里局域网来的请求（隧道进来的 127.0.0.1、经过反向代理的、别的网站偷偷发的、DNS 重绑定的都不认）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_lan.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

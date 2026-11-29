@@ -1,6 +1,7 @@
 // 6.0 第 6、12、13 项（路由器这边）：手机钥匙 + 1 小时通行证；钥匙被复制会让那台手机退出；
 // 自建版用登录地址换手机钥匙、可以要求再输路由器密码；面板锁由路由器核对（指纹每天至少要一次密码）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_pass.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 55 项（路由器）：家庭加密通道（WireGuard）——没装说装什么；没公网 IP 说原因；开启写 network / firewall（只放行 UDP 端口）；
 // 加手机要先确认本人，配置只给这一次（路由器只留公钥），只有去家里的流量走通道；只通指定设备；托管版地址跟着家里 IP 变；关掉、删手机
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_wg.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

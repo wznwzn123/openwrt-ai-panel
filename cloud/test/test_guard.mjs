@@ -1,5 +1,6 @@
 // 6.0 第 3、4 项：cmcp-guard（登录提醒、公网 IP 变化、温度负载、存储快满、自动拉黑）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_guard.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

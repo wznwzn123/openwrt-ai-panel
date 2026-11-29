@@ -11,6 +11,8 @@ case "$B" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "基础版本写成 6.0.0 这样" 
 case "$N" in ''|*[!0-9]*) echo "编号是数字" >&2; exit 1 ;; esac
 [ -n "$NOTES" ] || { echo "写一句说明" >&2; exit 1; }
 node tools/build-src.mjs --check
+# ucode 程序「先用后定义」（运行到那里才报 access to undeclared variable，6.0.0 起 oc_file_sum 就是这样漏出去的）：有就不打包（#113）
+python3 tools/fwdref.py >&2 || { echo "先把上面这几处挪到用之前" >&2; exit 1; }
 rm -rf dist-hot && mkdir -p dist-hot/p/root/www-claude-mcp/cgi-bin dist-hot/p/root/usr/share/ucode/cmcp dist-hot/p/root/usr/sbin dist-hot/p/root/etc/claude-mcp dist-hot/s
 # 跟正式包一样精简面板
 cp -r src dist-hot/s/src

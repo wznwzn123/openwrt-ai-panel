@@ -3,6 +3,7 @@
 //   新的 cmcp-hot：用 config.json 里的登录密钥 + 路由器自己的钥匙问 whoami，要拿到结果
 //   6.0.0 的 cmcp-hot：问 /x，新接口要回 200 且带 "jsonrpc"（不然 6.0.0 的路由器装不上第一个修好的补丁）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_hot_selfcheck.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,5 +1,6 @@
 // 接口程序预编译（用户 11/29 定，hot-6.0.2-2）：src/www/cgi-bin/mcp 开头两行的分派 + src/bin/cmcp-pc
 // 要 UCODE（setup-test-env.sh 编的 ucode）。路由器上的路径（/usr/bin/ucode、/var/run、/etc/claude-mcp/pc_off）在测试里换成临时目录
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

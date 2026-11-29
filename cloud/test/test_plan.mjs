@@ -1,6 +1,7 @@
 // 6.0 第 16 项：孩子上网计划——按星期设能上网的时段；防火墙规则按 UTC 拆天；快到时间推送给设计划的家长；临时延长；换 MAC 能认出来
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_plan.mjs（在 cloud 目录里运行）
 // 会写 /tmp/dhcp.leases 和 /etc/claude-mcp/pause.json（跑完还原）；iptables、cmcp-notify 都用假的
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

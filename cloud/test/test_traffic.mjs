@@ -2,6 +2,7 @@
 // 开着流量卸载时读连接跟踪；总数以防火墙为准，走代理多少看 Clash 的连接列表；用 PassWall 等（没有 Clash 接口）的这一天只记总数；
 // 设备换 IP 重建规则、卸载时删掉、我们打开的 nf_conntrack_acct 改回去；绕过内核的加速提示数不全
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_traffic.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

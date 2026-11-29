@@ -1,5 +1,6 @@
 // 6.0 第 27 项（路由器）：实时监控——负载 1/5/15、CPU 核数、CPU 使用率（跟上一次比）、内存、系统连接数和上限
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_mon.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

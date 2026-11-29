@@ -2,6 +2,7 @@
 // 被限速的设备在 fw4 forward 最前面放行已建立连接、不进卸载；iptables：hashlimit + 跳过 FLOWOFFLOAD），设备换 IP 跟着改，
 // 绕过防火墙的加速提示限速不准；路由器接口 rl_get / rl_set（单位 kbit/s，范围、MAC 检查，能不能用说清楚）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_ratelimit.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 18 项（路由器）：端口转发——列出、加、改、开关、删；不让转路由器自己的管理端口、不让转到路由器自己或局域网外；
 // 撞端口不让加；改完走「90 秒确认」（不点自动改回去）并推送；面板认不全的规则只能开关、删
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_pfwd.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

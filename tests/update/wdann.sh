@@ -3,6 +3,7 @@
 #   托管版：每分钟心跳的回复里带 annv；自建版：没有心跳带版本号时，每 5 分钟问一下 /api/notices/v
 # 用法：sh tests/update/wdann.sh
 set -u
+. "$(dirname "$0")/nonet.inc"
 W=$(mktemp -d); trap 'rm -rf "${W:?}"' EXIT
 WD=$(cd "$(dirname "$0")/../.." && pwd)/src/bin/cmcp-watchdog
 pass=0; fail=0

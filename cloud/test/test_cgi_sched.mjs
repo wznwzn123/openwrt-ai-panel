@@ -1,5 +1,6 @@
 // 6.0 第 31、35 项（路由器）：定时重启、定时关 Wi-Fi（写进计划任务，只动自己的行）、手动关机；cmcp-sched 脚本（刚开机不重启、在中继上网不关 Wi-Fi）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_sched.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

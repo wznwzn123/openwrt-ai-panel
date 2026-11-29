@@ -1,6 +1,7 @@
 // 点「检查更新」（用户 11/27：路由器要立即检查补丁）：当场问官网这个版本最新的修复补丁是第几个（hotn），并在后台马上跑 cmcp-hot；
 // 面板据 hotn 写「正在安装 Vn…」。nohot（面板等补丁时的轮询）不再触发
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_update_hot.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

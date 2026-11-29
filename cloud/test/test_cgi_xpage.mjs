@@ -1,6 +1,7 @@
 // 6.0 第 36 项（路由器）：在外面打开路由器上其他端口的页面——认识的页面自动列出、没在运行的说原因、主账号手动加端口；
 // 打开时让官网切过去，再用 RKEY 签一张 2 小时的通行证（busybox sha256sum 拼的 HMAC，要跟标准算法一样）；自建版、本地版说清楚
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_xpage.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

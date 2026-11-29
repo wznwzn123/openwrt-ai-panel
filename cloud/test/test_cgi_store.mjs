@@ -1,6 +1,7 @@
 // 6.0 第 19 项（路由器）：软件中心——自动识别所有软件源（固件自带、第三方、iStore），标出来源；默认列插件，能搜；标出已装、可更新；
 // 装之前算空间（连没装的依赖）；后台跑，同时只跑一个；系统组件不在这里更新；子账号不能装（opkg / apk）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_store.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -2,6 +2,7 @@
 // 报结果给官网、推送、兼容性上报；官网发来的指令同一个编号只做一次
 // 用假的官网（本机 HTTP）、假的软件包管理器；会断网、改系统的命令只记下来（CMCP_ED_RUN）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_edition_sh.mjs
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

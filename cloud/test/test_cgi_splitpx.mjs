@@ -2,6 +2,7 @@
 // 规则放在插件自带规则最前面、没变不重写、改前备份、重启后起不来放回；PassWall 主节点要先换成分流节点；老版本不能按设备；
 // HomeProxy 不是自定义路由、SSR Plus+ 只有直连 / 代理（只增删面板加的）；识别软件没有 Clash 时用 DNS 记录
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_splitpx.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

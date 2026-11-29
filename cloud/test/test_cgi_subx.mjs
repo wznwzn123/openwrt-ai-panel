@@ -1,5 +1,6 @@
 // 用户 11/26「所有的都要适配」：Nikki、PassWall、PassWall 2、SSR Plus+、HomeProxy 的订阅列表、更新（用插件自己的脚本）、查流量；订阅地址不发给手机
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_subx.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 38 项（路由器）：桌面小组件——面板里发一把小组件钥匙；/widget 地址只能拿网速、在线设备数、路由器名字；
 // 别的方法、钥匙不对都不行；列在「登录着的设备」里，移除就失效；「让其他手机都退出」一起失效
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_widget.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

@@ -1,6 +1,7 @@
 // 6.0 第 84、87 项：设备换图标（跟名字分开存）、删离线设备（相关设置一起删、一键清除时有设置的跳过）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_dev.mjs（在 cloud 目录里运行）
 // 会写 /tmp/dhcp.leases 和 /etc/claude-mcp/{pause,blacklist}.json（测试机上用，跑完还原）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

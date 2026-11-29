@@ -1,5 +1,6 @@
 // tools/app-version.sh：App 版本和强不强制（用户 11/28 14:35：只有 6.0.1 这一次强制，后面不强制）
 // 在临时 git 仓库里造几个版本跑一遍，强制的判断要跟官网判断路由器的 mustUpdate 一样
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

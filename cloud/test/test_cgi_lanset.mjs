@@ -2,6 +2,7 @@
 // 新网段不能跟外网、访客网络等重叠；网段变了设备的固定地址、端口转发跟着搬，原版后台绑在旧地址上的也换；
 // 改完走「90 秒确认」，可以在新地址上不登录点「保留」（凭编号、只认局域网来的）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_lanset.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

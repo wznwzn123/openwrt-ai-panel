@@ -1,5 +1,6 @@
 // 第五阶段：Nikki 的订阅、配置文件、规则、不走代理（11/27 全面检查第 16 条）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_nikki.mjs（在 cloud 目录里运行）
+import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
