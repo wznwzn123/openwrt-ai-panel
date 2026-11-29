@@ -1,4 +1,4 @@
-// 6.0 第 95 项：管理后台「兼容性 → 尝鲜申请」（真浏览器）：等审核 / 已通过 / 拒绝和撤销三栏；
+// 6.0 第 95 项：管理后台「兼容性 → 尝鲜」（11/29 分类名从「尝鲜申请」改短）（真浏览器）：等审核 / 已通过 / 拒绝和撤销三栏；
 // 每条看得到匿名信息（申请人编号、型号、系统、版本、内存、闪存、兼容问题、留言），看不到邮箱和专属网址编号；
 // 同意、拒绝、撤销这台、撤销此人（同一个人的几台一起撤）
 // 用法：node test/test_beta_admin_ui.mjs [--shots 目录]
@@ -50,8 +50,8 @@ for (const [w, h, dark] of [[390, 844, false], [390, 844, true], [1440, 900, fal
 	const p = await c.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 	await p.goto(B + '/admin'); await W(1200); await p.fill('input[type=password]', 'admin-key-1234567890'); await p.click('button[type=submit]'); await W(2200);
 	await p.goto(B + '/admin#/compat'); await W(1600);
-	await p.locator('.segmented button', { hasText: '尝鲜申请' }).click(); await W(500);
-	ok('「尝鲜申请」上写着等审核几个' + T, /尝鲜申请\s*1/.test(await p.locator('.segmented button', { hasText: '尝鲜申请' }).textContent()));
+	await p.locator('.segmented button', { hasText: '尝鲜' }).click(); await W(500);
+	ok('「尝鲜」上写着等审核几个' + T, /尝鲜\s*1/.test(await p.locator('.segmented button', { hasText: '尝鲜' }).textContent()));
 	let t = await p.locator('.hub-list').last().textContent();
 	ok('默认看等审核：一条，有留言、型号、系统、内核、版本、内存、闪存、开不了的功能' + T, /闪存只有 16 MB/.test(t) && /Xiaomi AX3000T/.test(t) && /OpenWrt 23\.05\.3/.test(t) && /5\.15\.150/.test(t) && /v6\.0\.0/.test(t) && /238 MB/.test(t) && /21 MB/.test(t) && /闪存只剩 21 MB，放不下 cloudflared/.test(t), t.slice(0, 400));
 	ok('申请人只显示匿名编号，写着同一个人共 2 台' + T, /申请人 K7M3/.test(t) && /共 2 台/.test(t));
