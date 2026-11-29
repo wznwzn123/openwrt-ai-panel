@@ -45,6 +45,25 @@ decl.forEach((d, i) => {
 	}
 });
 ok('[路由器程序] 内置函数被同名变量盖住以后，后面没再当内置函数用', !shadow.length, shadow.join('；'));
+// 11/29：路由器的正则（musl）次数限制超过 255 直接报错（44-xpage 的 {0,500} 让「路由器:端口」页面一运行到就报 Invalid contents of {}，测试机的正则没这个上限所以没发现）；
+// 大的次数限制又特别慢（{1,80} 一次 14 毫秒、{1,253} 71 毫秒，函数里的正则每调用一次重新编译一次）：{m,n} 最多写到 15，更长的用 00-base.uc 的 re_n 另外判断长度
+{
+	const ucs = [...files.map((f) => path.join(dir, f)), path.join(dir, '../lib/lib.uc'),
+		...fs.readdirSync(path.join(dir, '../bin')).map((f) => path.join(dir, '../bin', f)).filter((f) => /^#!\/usr\/bin\/ucode/.test(fs.readFileSync(f, 'utf8')))];
+	const big = [];
+	for (const f of ucs) {
+		const src = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+		src.split('\n').forEach((l, i) => {
+			if (/^\s*\/\//.test(l)) return;
+			l = l.replace(/\s\/\/\s.*$/, '');
+			for (const m of l.matchAll(/\{(\d+)(,(\d*))?\}/g)) {
+				const lo = +m[1], hi = m[2] ? (m[3] === '' ? Infinity : +m[3]) : lo;
+				if (lo > 255 || (hi !== Infinity && hi > 255) || (m[2] && (lo > 15 || (hi !== Infinity && hi > 15)))) big.push(`${path.basename(f)}:${i + 1} ${m[0]}`);
+			}
+		});
+	}
+	ok('[路由器程序] 正则次数限制：不超过 255、{m,n} 不超过 15（长的用 re_n）', !big.length, big.join('；'));
+}
 // 11/28：拼好的路由器程序和 src/bin 下的 ucode 小工具都要能编译（一处注释把后面的 } 吃掉了，上面两项检查都没发现，接口全挂）。要 UCODE 才查
 if (process.env.UCODE) {
 	const { spawnSync } = await import('child_process');

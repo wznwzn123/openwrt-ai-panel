@@ -164,7 +164,7 @@ function st_need(I, inst, n) {
 P.store_install = function(a) {
 	if (ROLE == 'sub') die('只有主账号能装软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let pm = app_pm(), I = st_index(pm), inst = {};
 	for (let x in app_scan().list) inst[x.name] = x.ver;
 	if (inst[n] != null) die('「' + app_title(n) + '」已经装了');
@@ -180,7 +180,7 @@ P.store_install = function(a) {
 P.store_upgrade = function(a) {
 	if (ROLE == 'sub') die('只有主账号能更新软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	if (match(n, APP_CORE)) die('「' + app_title(n) + '」是系统组件：升级固件来更新');
 	let pm = app_pm(), I = st_index(pm), cur = null;
 	for (let x in app_scan().list) if (x.name == n) cur = x;

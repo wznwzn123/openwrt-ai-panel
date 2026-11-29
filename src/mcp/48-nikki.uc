@@ -30,7 +30,7 @@ function nk_prof() {
 	let p = uci_get('nikki.config.profile') ?? '', m = match(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
-function nk_id(id) { id = '' + (id ?? ''); if (!match(id, /^[A-Za-z0-9_]{1,40}$/)) die('订阅编号不对'); return id; }
+function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
 function nk_fname(n) {
 	n = '' + (n ?? '');
 	if (!length(n) || length(n) > 120 || index(n, '/') >= 0 || substr(n, 0, 1) == '.' || !match(n, /\.ya?ml$/)) die('文件名要以 .yaml 结尾，不能带 /');
@@ -119,7 +119,7 @@ P.nk_use = function(a) {
 const NK_KINDS = { nk_profile: NK_PROF, nk_sub: NK_SUBS, nk_run: NK_ROOT + '/etc/nikki/run' };
 function nk_fpath(kind, name) {
 	if (kind == 'nk_run') { if (name != 'config.yaml') die('只能看正在跑的 config.yaml'); return NK_KINDS.nk_run + '/config.yaml'; }
-	if (kind == 'nk_sub') { if (!match('' + name, /^[A-Za-z0-9_]{1,40}\.yaml$/)) die('文件名不对'); return NK_SUBS + '/' + name; }
+	if (kind == 'nk_sub') { if (!re_n('' + name, /^[A-Za-z0-9_]+\.yaml$/, 6, 45)) die('文件名不对'); return NK_SUBS + '/' + name; }
 	return NK_PROF + '/' + nk_fname(name);
 }
 // 用 Nikki 的内核检查配置（mihomo -t）；没有内核就不查

@@ -453,6 +453,8 @@ check() {
 		[ -x /usr/sbin/cmcp-guard ] && ( /usr/sbin/cmcp-guard >/dev/null 2>&1 & )
 		# 访客 Wi-Fi 到点自动关（6.0 第 15 项）
 		[ -f /etc/claude-mcp/guest_until ] && [ -x /usr/sbin/cmcp-guest ] && ( /usr/sbin/cmcp-guest tick >/dev/null 2>&1 & )
+		# 接口程序预编译（11/29）：这一版还没编就在后台编，编好了什么都不做（一键更新换文件时不编）
+		updating || { [ -x /usr/sbin/cmcp-pc ] && /usr/sbin/cmcp-pc check >/dev/null 2>&1; }
 	fi
 	# 隧道直连 Cloudflare（不经过 OpenClash）：路由器重启后 /tmp 里的设置没了就补回来；自动关掉的过一天再试
 	if [ $(( t - TB_T )) -ge 300 ] && [ "$DRYRUN" != 1 ] && [ -x /usr/sbin/cmcp-tunbypass ] && [ ! -f "$D/local" ]; then
@@ -489,6 +491,8 @@ case "$1" in
 	run)
 		rmdir /tmp/cmcp_wd.lock 2>/dev/null
 		load; [ -f "$EV" ] || ev info watchdog "看门狗已启动，开始记录断线原因" ""
+		# 面板自带 ucode 的路由器：热补丁换上去的小工具第一行是系统的 ucode，改回自带的（11/29：以前这类路由器补丁一直装不上）
+		[ "$DRYRUN" != 1 ] && [ -x /usr/sbin/cmcp-pc ] && /usr/sbin/cmcp-pc fixsb >/dev/null 2>&1
 		while true; do check; sleep $INTERVAL; done ;;
 	once) check ;;
 	shutdown)

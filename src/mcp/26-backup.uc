@@ -23,7 +23,7 @@ P.bk_dl = function(a) {
 	let id = bk_id(a), j = bk_job(), f = '/tmp/cmcp_bkdl.' + id + '.tgz';
 	if (j && j.op == 'dl' && j.id == id && j.state == 'done' && stat(f)) {
 		writefile(BK_JOB, sprintf('%J\n', { ...j, state: 'taken' }));
-		return dl_put(f, (match('' + (a.name ?? ''), /^[A-Za-z0-9_.-]{1,60}$/) ? a.name : 'router-backup-' + id) + '.tar.gz');
+		return dl_put(f, (re_n('' + (a.name ?? ''), /^[A-Za-z0-9_.-]+$/, 1, 60) ? a.name : 'router-backup-' + id) + '.tar.gz');
 	}
 	bk_cloud();
 	return bk_start('dl', id);
@@ -137,7 +137,7 @@ function dev_ok(cred) {
 	let m = match(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) {
 		// 路由器自己的小工具（每日报告、一键更新的检查）
-		let lm = match(cred, /^local\.([a-z0-9]{32,64})$/);
+		let lm = re_n(cred, /^local\.([a-z0-9]+)$/, 38, 70);
 		return !!lm && lm[1] == CL.local_key();
 	}
 	let d = devs_read()[m[1]];
@@ -205,7 +205,7 @@ function sudo_keep(m, t, exp, kind) {
 }
 function sudo_ok(t) {
 	t = '' + (t ?? '');
-	if (!match(t, /^[A-Za-z0-9]{20,48}$/)) return false;
+	if (!re_n(t, /^[A-Za-z0-9]+$/, 20, 48)) return false;
 	let m = sudo_read(), x = m[t], now = time();
 	// 只认这台路由器发出去 / 转交过的凭证，而且只认发给的那台手机
 	if (!x || !(x.exp > now) || x.dev != (DEV_ID ?? '')) return false;

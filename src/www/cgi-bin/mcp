@@ -1,4 +1,5 @@
-#!/usr/bin/ucode
+#!/bin/sh
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.b22b8863934a8679.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -16,6 +17,19 @@ const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const BAK_PRUNE = 'cd /etc/claude-mcp/bak 2>/dev/null && { ls -1t | sed -n "41,\\$p" | while read f; do rm -f "$f"; done; fr=$(df -k . 2>/dev/null | tail -n 1 | awk \'{print $(NF-2)}\'); cap=4096; [ "${fr:-99999}" -lt 16384 ] 2>/dev/null && cap=1024; n=0; t=0; ls -1t | while read f; do [ -f "$f" ] || continue; n=$((n+1)); t=$((t+($(wc -c < "$f")+1023)/1024)); [ $n -gt 5 ] && [ $t -gt $cap ] && rm -f "$f"; done; }';
 
 /* ---------------- 基础工具 ---------------- */
+
+// 路由器的正则（musl）碰到 {1,80} 这种次数限制很慢：{1,80} 一次 14 毫秒、{1,253} 一次 71 毫秒（函数里的正则每调用一次重新编译一次），
+// 次数超过 255 还直接报错（Invalid contents of {}）。用户 11/29「做」：次数限制改成 + 或 *，长度另外判断。
+// 用法：re_n(字符串, 不带次数限制的正则, 最短, 最长)；返回值跟 match() 一样（null = 不符合）。最长写 null 就是不限
+function re_n(s, re, lo, hi) {
+	if (s == null) return null;
+	s = '' + s;
+	let n = length(s);
+	if (n < lo || (hi != null && n > hi)) return null;
+	// ucode 的 ^ $ 认每一行的开头结尾（「随便什么\n合格的」也对得上）：整串都对上才算
+	let m = match(s, re);
+	return m && m[0] == s ? m : null;
+}
 
 function shq(s) {
 	return "'" + replace('' + s, "'", "'\\''") + "'";
@@ -1851,7 +1865,7 @@ P.diag = function(a) {
 	let addr = trim('' + (a.addr ?? ''));
 	addr = replace(addr, /^[a-z]+:\/\//i, '');
 	addr = replace(addr, /[\/:].*$/, '');
-	if (!match(addr, /^[A-Za-z0-9.-]{1,253}$/)) die('请输入域名或 IP，例如 www.google.com');
+	if (!re_n(addr, /^[A-Za-z0-9.-]+$/, 1, 253)) die('请输入域名或 IP，例如 www.google.com');
 	let script = a.type == 'dns' ? 'openclash_debug_dns.lua' : 'openclash_debug_getcon.lua';
 	if (a.type == 'dns' && match(addr, /^[0-9.]+$/)) die('DNS 诊断只能输入域名');
 	let r = sh(sprintf('timeout 40 %s/%s %s', OC_SH, script, shq(addr)));
@@ -2569,7 +2583,7 @@ function bk_cloud() {
 	if (!c.URL || !c.RKEY) die('还没有设置云端（云端备份是完整版功能）');
 	return c;
 }
-function bk_id(a) { let id = '' + (a.id ?? ''); if (!match(id, /^[a-z0-9]{4,16}$/)) die('备份编号不对'); return id; }
+function bk_id(a) { let id = '' + (a.id ?? ''); if (!re_n(id, /^[a-z0-9]+$/, 4, 16)) die('备份编号不对'); return id; }
 // 现在的后台任务：超过 30 分钟还没做完的当作卡住了（比如中途断电），不再挡着
 function bk_job() {
 	let j = cmcp_readj(BK_JOB, null);
@@ -2609,7 +2623,7 @@ P.bk_dl = function(a) {
 	let id = bk_id(a), j = bk_job(), f = '/tmp/cmcp_bkdl.' + id + '.tgz';
 	if (j && j.op == 'dl' && j.id == id && j.state == 'done' && stat(f)) {
 		writefile(BK_JOB, sprintf('%J\n', { ...j, state: 'taken' }));
-		return dl_put(f, (match('' + (a.name ?? ''), /^[A-Za-z0-9_.-]{1,60}$/) ? a.name : 'router-backup-' + id) + '.tar.gz');
+		return dl_put(f, (re_n('' + (a.name ?? ''), /^[A-Za-z0-9_.-]+$/, 1, 60) ? a.name : 'router-backup-' + id) + '.tar.gz');
 	}
 	bk_cloud();
 	return bk_start('dl', id);
@@ -2723,7 +2737,7 @@ function dev_ok(cred) {
 	let m = match(cred, /^([a-z0-9]{8})\.([a-z0-9]{32})$/);
 	if (!m) {
 		// 路由器自己的小工具（每日报告、一键更新的检查）
-		let lm = match(cred, /^local\.([a-z0-9]{32,64})$/);
+		let lm = re_n(cred, /^local\.([a-z0-9]+)$/, 38, 70);
 		return !!lm && lm[1] == CL.local_key();
 	}
 	let d = devs_read()[m[1]];
@@ -2791,7 +2805,7 @@ function sudo_keep(m, t, exp, kind) {
 }
 function sudo_ok(t) {
 	t = '' + (t ?? '');
-	if (!match(t, /^[A-Za-z0-9]{20,48}$/)) return false;
+	if (!re_n(t, /^[A-Za-z0-9]+$/, 20, 48)) return false;
 	let m = sudo_read(), x = m[t], now = time();
 	// 只认这台路由器发出去 / 转交过的凭证，而且只认发给的那台手机
 	if (!x || !(x.exp > now) || x.dev != (DEV_ID ?? '')) return false;
@@ -3161,10 +3175,10 @@ function hash_str(s) {
 	writefile(tf, s);
 	let r = sh(sprintf('(sha256sum %s 2>/dev/null || md5sum %s) | cut -d" " -f1; rm -f %s', tf, tf, tf)).out;
 	let h = trim(split(r, '\n')[0] ?? '');
-	if (!match(h, /^[0-9a-f]{32,64}$/)) die('路由器上算不了摘要');
+	if (!re_n(h, /^[0-9a-f]+$/, 32, 64)) die('路由器上算不了摘要');
 	return h;
 }
-function lk_proof(p) { return type(p) == 'string' && match(p, /^[A-Za-z0-9+\/=]{40,100}$/) ? p : null; }
+function lk_proof(p) { return type(p) == 'string' && re_n(p, /^[A-Za-z0-9+\/=]+$/, 40, 100) ? p : null; }
 function lkok_read() { let m = cmcp_readj(LKOK_F, {}); return type(m) == 'object' ? m : {}; }
 function lkok_set(id) { let m = lkok_read(); m[id] = time(); cmcp_writej(LKOK_F, m); }
 function lkok_fresh(id) { return time() - (lkok_read()[id] ?? 0) < LK_DAY; }
@@ -3228,7 +3242,7 @@ P.lock_set = function(a) {
 	}
 	if (a?.on) {
 		let salt = '' + (a?.salt ?? ''), p = lk_proof(a?.lkp), len = +(a?.len ?? 0);
-		if (!match(salt, /^[A-Za-z0-9+\/=]{16,64}$/) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
+		if (!re_n(salt, /^[A-Za-z0-9+\/=]+$/, 16, 64) || !p || len < 4 || len > 6) die('面板锁密码的格式不对');
 		d.lk = { salt, h: hash_str(salt + ':' + p), len, at: time(), fp: !!a?.fp };
 	} else delete d.lk;
 	all[DEV_ID] = d; devs_write(all);
@@ -3798,7 +3812,7 @@ P.auto = function(a) {
 // 自动拉黑：手动解封
 P.ban_del = function(a) {
 	let ip = '' + (a?.ip ?? '');
-	if (!match(ip, /^[0-9a-fA-F.:]{3,39}$/)) die('地址不对');
+	if (!re_n(ip, /^[0-9a-fA-F.:]+$/, 3, 39)) die('地址不对');
 	let r = sh(sprintf('%s/cmcp-guard unban %s', SBIN, shq(ip)));
 	if (trim(r.out) != 'ok') die('解封失败：' + trim(r.out));
 	return { ok: true };
@@ -5348,7 +5362,7 @@ P.app_remove = function(a) {
 	if (ROLE == 'sub') die('只有主账号能卸载');
 	if (a?.confirm != 'REMOVE') die('需要确认');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let r = app_scan(), x = null;
 	for (let y in r.list) if (y.name == n) x = y;
 	if (!x) die('没有装「' + n + '」');
@@ -5419,7 +5433,7 @@ function nd_addr(a) {
 	s = replace(s, /^[a-z]+:\/\//i, '');
 	if (!match(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
-	if (!match(s, /^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$/)) die('请输入域名或 IP，例如 www.baidu.com');
+	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
 	return s;
 }
 const ND_FAKE = /^198\.1[89]\./; // OpenClash Fake-IP 的虚拟地址
@@ -5807,7 +5821,7 @@ function st_need(I, inst, n) {
 P.store_install = function(a) {
 	if (ROLE == 'sub') die('只有主账号能装软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	let pm = app_pm(), I = st_index(pm), inst = {};
 	for (let x in app_scan().list) inst[x.name] = x.ver;
 	if (inst[n] != null) die('「' + app_title(n) + '」已经装了');
@@ -5823,7 +5837,7 @@ P.store_install = function(a) {
 P.store_upgrade = function(a) {
 	if (ROLE == 'sub') die('只有主账号能更新软件');
 	let n = '' + (a?.name ?? '');
-	if (!match(n, /^[A-Za-z0-9_.+-]{1,80}$/)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
 	if (match(n, APP_CORE)) die('「' + app_title(n) + '」是系统组件：升级固件来更新');
 	let pm = app_pm(), I = st_index(pm), cur = null;
 	for (let x in app_scan().list) if (x.name == n) cur = x;
@@ -6179,7 +6193,7 @@ P.lan_host_set = function(a) {
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.mac=' + mac));
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.ip=' + ip));
 			// dnsmasq 的名字只能是英文字母、数字和横杠：中文名不写（面板里的名字另外存着）
-			if (match(nm, /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
+			if (re_n(nm, /^[A-Za-z0-9][A-Za-z0-9-]*$/, 1, 63)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
 			what = '「' + (nm || mac) + '」固定用 ' + ip;
 		} else {
 			if (ip == cur.ip) return { changed: false };
@@ -8669,10 +8683,11 @@ P.xp_open = function(a) {
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
-		if (x.kind != 'clash' && match(pa, /^\/[^\r\n]{0,500}$/)) x.path = pa;
+		// 原来写的 {0,500} 超过路由器正则的上限 255，一运行到就报「Invalid contents of {}」：完整原版后台里点的「路由器:端口」页面（控制面板以外的）都打不开（6.0.1 起，11/29 查出）
+		if (x.kind != 'clash' && re_n(pa, /^\/[^\r\n]*$/, 1, 501)) x.path = pa;
 		// 完整原版后台里点的控制面板按钮（OpenClash / Nikki 的 Metacubexd、Zashboard、Yacd，地址是 /ui/名字/…）：认出是哪个，
 		// 跟面板「打开控制面板」一样换成远程地址的接口和密钥（用户 11/27：原来打开后要自己填后端地址）
-		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]{1,30})(\/|$)/i); if (u) a = { ...a, ui: lc(u[1]) }; }
+		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]+)(\/|$)/i); if (u && length(u[1]) <= 30) a = { ...a, ui: lc(u[1]) }; }
 	} else for (let y in xp_list()) if (y.id == '' + a?.id) x = y;
 	if (!x) die('没有这个页面');
 	if (!x.up) die(x.name + ' 没在运行（端口 ' + x.port + ' 没人在听）');
@@ -8685,7 +8700,7 @@ P.xp_open = function(a) {
 	if (x.kind == 'clash') {
 		let q = sprintf('hostname=%s&port=443&secret=%s', r.host, urlenc(x.secret ?? '')), ui = '' + (a?.ui ?? '');
 		// 面板「打开控制面板」带上用的是哪个（metacubexd / zashboard 的设置在 #/setup，yacd 在网址参数里）
-		to = !match(ui, /^[a-z0-9_-]{1,30}$/) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
+		to = !re_n(ui, /^[a-z0-9_-]+$/, 1, 30) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
 	}
 	return { url: sprintf('https://%s/__cmcpx?p=%d&e=%d&s=%s&to=%s', r.host, x.port, exp, sig, urlenc(to)), name: x.name, host: r.host, wait: 5 };
 };
@@ -8786,7 +8801,7 @@ P.move_in = function(a) {
 	let m = match(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
 	if (!m) die('搬家码不对：是旧路由器上「打包」后给的那一串');
 	let r = hub_call('/api/dev/move_get', { id: m[1] }, 30), b = '' + (r.blob ?? '');
-	if (!match(b, /^[0-9a-f]{90,}$/)) die('搬家包坏了：在旧路由器上重新打包');
+	if (!re_n(b, /^[0-9a-f]+$/, 90, null)) die('搬家包坏了：在旧路由器上重新打包');
 	let t = mv_tmp(), kf = mv_keyfile(t, m[2]), nonce = substr(b, 0, 24), mac = substr(b, 24, 64);
 	writefile(t + '/c', mv_unhex(substr(b, 88)));
 	if (mv_bkc(sprintf('hmac %s %s', shq(kf), shq(t + '/c'))) != mac) { sh('rm -rf ' + shq(t)); die('搬家码不对（钥匙对不上）'); }
@@ -9141,7 +9156,7 @@ function nk_prof() {
 	let p = uci_get('nikki.config.profile') ?? '', m = match(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
-function nk_id(id) { id = '' + (id ?? ''); if (!match(id, /^[A-Za-z0-9_]{1,40}$/)) die('订阅编号不对'); return id; }
+function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
 function nk_fname(n) {
 	n = '' + (n ?? '');
 	if (!length(n) || length(n) > 120 || index(n, '/') >= 0 || substr(n, 0, 1) == '.' || !match(n, /\.ya?ml$/)) die('文件名要以 .yaml 结尾，不能带 /');
@@ -9230,7 +9245,7 @@ P.nk_use = function(a) {
 const NK_KINDS = { nk_profile: NK_PROF, nk_sub: NK_SUBS, nk_run: NK_ROOT + '/etc/nikki/run' };
 function nk_fpath(kind, name) {
 	if (kind == 'nk_run') { if (name != 'config.yaml') die('只能看正在跑的 config.yaml'); return NK_KINDS.nk_run + '/config.yaml'; }
-	if (kind == 'nk_sub') { if (!match('' + name, /^[A-Za-z0-9_]{1,40}\.yaml$/)) die('文件名不对'); return NK_SUBS + '/' + name; }
+	if (kind == 'nk_sub') { if (!re_n('' + name, /^[A-Za-z0-9_]+\.yaml$/, 6, 45)) die('文件名不对'); return NK_SUBS + '/' + name; }
 	return NK_PROF + '/' + nk_fname(name);
 }
 // 用 Nikki 的内核检查配置（mihomo -t）；没有内核就不查

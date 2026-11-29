@@ -106,6 +106,8 @@ for f in $FILES; do
 	case "$f" in usr/sbin/*|*/cgi-bin/mcp) chmod 755 "$R/$f.hotnew" ;; *) chmod 644 "$R/$f.hotnew" ;; esac
 	mv -f "$R/$f.hotnew" "$R/$f"
 done
+# 面板自带 ucode 的路由器：补丁里的小工具第一行是系统的 ucode，跟安装时一样改成自带的（11/29：以前这类路由器补丁一直装不上）
+[ -x "$R/usr/sbin/cmcp-pc" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-pc" fixsb >/dev/null 2>&1
 if ! selfcheck; then restore; fail "装完面板打不开，已退回原来的"; fi
 # 记下现在是第几个补丁（面板据此发现自己该换新的）
 { grep -v '^HOT=' "$D/version"; echo "HOT=$N"; } > "$D/version.tmp" && mv -f "$D/version.tmp" "$D/version"
@@ -113,6 +115,8 @@ rmdir "$SWAP" 2>/dev/null
 # 装好、退回都不在「通知」里记（用户 11/28 18:55「从现在开始更新补丁不用通知用户」），只记在补丁日志里
 if [ -n "$BACK" ]; then log "退回到补丁 $N 了"; else log "热补丁 $N 装好了：$NOTES"; fi
 rep 1 ""
+# 接口程序换了：马上在后台预编译新的（不等看门狗下一分钟）
+[ -z "$R" ] && [ -x /usr/sbin/cmcp-pc ] && /usr/sbin/cmcp-pc check >/dev/null 2>&1
 # 换了看门狗（一直在跑的程序）：重启一下才用上新的（不碰网络）
 case " $(echo $FILES) " in *" usr/sbin/cmcp-watchdog "*) [ -z "$R" ] && [ -x /etc/init.d/cmcp-watchdog ] && ( /etc/init.d/cmcp-watchdog restart >/dev/null 2>&1 & ) ;; esac
 cd / && rm -rf "${W:?}"

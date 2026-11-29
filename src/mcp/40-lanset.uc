@@ -202,7 +202,7 @@ P.lan_host_set = function(a) {
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.mac=' + mac));
 			push(cmds, U + ' set ' + shq('dhcp.' + sid + '.ip=' + ip));
 			// dnsmasq 的名字只能是英文字母、数字和横杠：中文名不写（面板里的名字另外存着）
-			if (match(nm, /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
+			if (re_n(nm, /^[A-Za-z0-9][A-Za-z0-9-]*$/, 1, 63)) push(cmds, U + ' set ' + shq('dhcp.' + sid + '.name=' + nm));
 			what = '「' + (nm || mac) + '」固定用 ' + ip;
 		} else {
 			if (ip == cur.ip) return { changed: false };

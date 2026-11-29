@@ -143,10 +143,11 @@ P.xp_open = function(a) {
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
-		if (x.kind != 'clash' && match(pa, /^\/[^\r\n]{0,500}$/)) x.path = pa;
+		// 原来写的 {0,500} 超过路由器正则的上限 255，一运行到就报「Invalid contents of {}」：完整原版后台里点的「路由器:端口」页面（控制面板以外的）都打不开（6.0.1 起，11/29 查出）
+		if (x.kind != 'clash' && re_n(pa, /^\/[^\r\n]*$/, 1, 501)) x.path = pa;
 		// 完整原版后台里点的控制面板按钮（OpenClash / Nikki 的 Metacubexd、Zashboard、Yacd，地址是 /ui/名字/…）：认出是哪个，
 		// 跟面板「打开控制面板」一样换成远程地址的接口和密钥（用户 11/27：原来打开后要自己填后端地址）
-		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]{1,30})(\/|$)/i); if (u) a = { ...a, ui: lc(u[1]) }; }
+		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]+)(\/|$)/i); if (u && length(u[1]) <= 30) a = { ...a, ui: lc(u[1]) }; }
 	} else for (let y in xp_list()) if (y.id == '' + a?.id) x = y;
 	if (!x) die('没有这个页面');
 	if (!x.up) die(x.name + ' 没在运行（端口 ' + x.port + ' 没人在听）');
@@ -159,7 +160,7 @@ P.xp_open = function(a) {
 	if (x.kind == 'clash') {
 		let q = sprintf('hostname=%s&port=443&secret=%s', r.host, urlenc(x.secret ?? '')), ui = '' + (a?.ui ?? '');
 		// 面板「打开控制面板」带上用的是哪个（metacubexd / zashboard 的设置在 #/setup，yacd 在网址参数里）
-		to = !match(ui, /^[a-z0-9_-]{1,30}$/) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
+		to = !re_n(ui, /^[a-z0-9_-]+$/, 1, 30) ? '/ui/?' + q : ui == 'metacubexd' || ui == 'zashboard' ? '/ui/' + ui + '/#/setup?' + q : ui == 'yacd' ? '/ui/' + ui + '/?' + q : '/ui/' + ui + '/';
 	}
 	return { url: sprintf('https://%s/__cmcpx?p=%d&e=%d&s=%s&to=%s', r.host, x.port, exp, sig, urlenc(to)), name: x.name, host: r.host, wait: 5 };
 };

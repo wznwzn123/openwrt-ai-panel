@@ -1,0 +1,133 @@
+#!/bin/sh
+# 接口程序预编译（用户 11/29 12:0x 定，hot-6.0.2-2 起）
+# 路由器每个面板请求都要把 56 万字的接口程序重新编译一遍（JDCloud RE-SS-01 上 0.66 秒）；编好的只要 0.065 秒（去掉调试信息，用户选的）。
+# 接口程序第 2 行（tools/build-src.mjs 生成）：/var/run/cmcp_mcp.<校验值>.ucb 在就用它，不在就照旧跑源码。这个脚本负责编：
+#   cmcp-pc check   看门狗每分钟跑：这一版编好了、ucode 没换过就什么都不做；要编就放到后台编
+#   cmcp-pc build   现在编：先核对源码校验值、ucode 版本、内存，编到临时文件，自检 + 一次真请求都过了才换上；
+#                   换上以后再从网页服务问一次，打不开马上删掉（退回源码），这一版重启前不再试
+#   cmcp-pc fixsb   面板自带 ucode 的路由器：小工具第一行的 #!/usr/bin/ucode 改成自带的（热补丁换上去的文件第一行是系统的，跟安装时一样改）
+#   cmcp-pc clean   删掉编好的
+# 关掉：touch /etc/claude-mcp/pc_off（接口程序第 2 行也认它，马上退回源码）
+# 只在 ucode 2023 年起的版本（libucode.so.20230711 以后）上编，老的照旧跑源码；/var/run 不是只有 root 能写的也不编
+# 测试用环境变量：CMCP_ROOT（假根目录）、CMCP_PC_RUN（代替 /var/run）、CMCP_PC_UC（ucode 命令）、CMCP_PC_RQ（代替真请求，参数是程序路径）、
+#   CMCP_PC_LIVE（代替从网页服务问）、CMCP_PC_MEM（可用内存 KB）、CMCP_PC_LOG、CMCP_PC_FG=1（check 不放后台）
+R=${CMCP_ROOT:-}
+D=$R/etc/claude-mcp
+M=$R/www-claude-mcp/cgi-bin/mcp
+LIB=$R/usr/share/ucode/cmcp/lib.uc
+RUN=${CMCP_PC_RUN:-/var/run}
+LOG=${CMCP_PC_LOG:-/tmp/cmcp_pc.log}
+PRIV=$R/usr/libexec/cmcp-ucode
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+
+log() {
+	echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"
+	[ "$(wc -l < "$LOG")" -gt 200 ] && tail -n 100 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"
+}
+# 用哪个 ucode：面板自带的优先（跟接口程序第 2 行一样）
+if [ -n "$CMCP_PC_UC" ]; then UCBIN=; LIBS=$(ls "$R"/usr/lib/libucode.so.* 2>/dev/null)
+elif [ -x "$PRIV" ]; then UCBIN=$R/usr/share/claude-mcp/ucrt/bin/ucode; LIBS=$(ls "$R"/usr/share/claude-mcp/ucrt/lib/libucode.so.* 2>/dev/null)
+else UCBIN=/usr/bin/ucode; LIBS=$(ls "$R"/usr/lib/libucode.so.* 2>/dev/null)
+fi
+ucrun() {
+	if [ -n "$CMCP_PC_UC" ]; then sh -c "$CMCP_PC_UC \"\$@\"" sh "$@"
+	elif [ -x "$PRIV" ]; then "$PRIV" "$@"
+	else /usr/bin/ucode "$@"
+	fi
+}
+# 接口程序第 2 行写的校验值（老版本的接口程序没有这一行 = 空）
+hl2() { sed -n '2s/^\/\/bin\/true .*cmcp_mcp\.\([0-9a-f]\{16\}\)\.ucb.*/\1/p' "$M" 2>/dev/null; }
+# ucode 有没有换过（升级了 ucode，编好的就不一定读得了）；接口程序、共用库有没有被改过（手改了没换第 2 行，就重新核对校验值）
+stamp() { { echo "$1"; stat -L -c '%n %s %Y %i' $UCBIN $LIBS "$M" "$LIB" 2>/dev/null || ls -lnL $UCBIN $LIBS "$M" "$LIB" 2>/dev/null; } | md5sum | cut -c1-16; }
+abi() { v=0; for l in $LIBS; do x=${l##*libucode.so.}; case "$x" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) [ "$x" -gt "$v" ] && v=$x ;; esac; done; echo $v; }
+clean_other() { for f in "$RUN"/cmcp_mcp.*.ucb; do [ -e "$f" ] || continue; [ "$f" = "$1" ] || rm -f "$f"; done; }
+clean_all() { clean_other ""; rm -f "$RUN"/cmcp_mcp.*.tmp.* "$RUN/cmcp_pc.stamp" "$RUN"/cmcp_pc.no.* "$RUN/cmcp_pc.wait"; rmdir "$RUN/cmcp_pc.lock" 2>/dev/null; }
+# 过 10 分钟再试（内存不够、还没有登录密钥这类等一等就好的）
+wait10() { : > "$RUN/cmcp_pc.wait"; log "$1：10 分钟后再试"; }
+# 用这个程序问一次 whoami（跟热补丁装完的自检一样，用路由器自己的钥匙）
+TOK=; LK=; BODY=
+rq() {
+	[ -n "$CMCP_PC_RQ" ] && { sh -c "$CMCP_PC_RQ \"\$1\"" sh "$1" >/dev/null 2>&1; return; }
+	( unset CMCP_CLI; REQUEST_METHOD=POST; PATH_INFO="/$TOK"; CONTENT_LENGTH=${#BODY}; export REQUEST_METHOD PATH_INFO CONTENT_LENGTH
+	  printf '%s' "$BODY" | ucrun "$1" ) 2>/dev/null | grep -q '"result"'
+}
+live() {
+	[ -n "$CMCP_PC_LIVE" ] && { sh -c "$CMCP_PC_LIVE" >/dev/null 2>&1; return; }
+	curl -s -m 15 -H 'Content-Type: application/json' -d "$BODY" "http://127.0.0.1:18765/cgi-bin/mcp/$TOK" 2>/dev/null | grep -q '"result"'
+}
+
+build() {
+	H=$(hl2); [ -n "$H" ] || exit 0
+	[ -e "$D/pc_off" ] && exit 0
+	B=$RUN/cmcp_mcp.$H.ucb; NO=$RUN/cmcp_pc.no.$H
+	[ -e "$NO" ] && exit 0
+	ST=$(stamp "$H")
+	[ -s "$B" ] && [ "$(cat "$RUN/cmcp_pc.stamp" 2>/dev/null)" = "$ST" ] && exit 0
+	mkdir "$RUN/cmcp_pc.lock" 2>/dev/null || {
+		[ $(( $(date +%s) - $(stat -c %Y "$RUN/cmcp_pc.lock" 2>/dev/null || echo 0) )) -lt 600 ] && exit 0
+		rmdir "$RUN/cmcp_pc.lock" 2>/dev/null; mkdir "$RUN/cmcp_pc.lock" 2>/dev/null || exit 0
+	}
+	trap 'rm -f "$T"; rmdir "$RUN/cmcp_pc.lock" 2>/dev/null' EXIT
+	T=$RUN/cmcp_mcp.$H.tmp.$$
+	# /var/run 只有 root 能写才放（不然别的程序能先放一个假的进去，网页服务会拿 root 去跑它）
+	set -- $(ls -ldn "$RUN" 2>/dev/null)
+	case "$1" in d????-??-?*) ;; *) touch "$NO" 2>/dev/null; log "$RUN 别人也能写（$1），不预编译"; exit 0 ;; esac
+	[ "$3" = 0 ] || { touch "$NO"; log "$RUN 不是 root 的，不预编译"; exit 0; }
+	command -v md5sum >/dev/null 2>&1 || { touch "$NO"; log "没有 md5sum，不预编译"; exit 0; }
+	v=$(abi); [ "$v" -ge 20230711 ] 2>/dev/null || { touch "$NO"; log "ucode 太旧（libucode $v），照旧跑源码"; exit 0; }
+	m=${CMCP_PC_MEM:-$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null)}
+	[ "${m:-0}" -ge 16384 ] 2>/dev/null || { wait10 "可用内存只有 $(( ${m:-0} / 1024 )) MB"; exit 0; }
+	A=$({ tail -n +3 "$M"; cat "$LIB"; } 2>/dev/null | md5sum | cut -c1-16)
+	[ "$A" = "$H" ] || { touch "$NO"; log "接口程序跟第 2 行的校验值对不上（$A），不预编译"; exit 0; }
+	if [ -z "$CMCP_PC_RQ" ]; then
+		TOK=$(jsonfilter -i "$D/config.json" -e '@.token' 2>/dev/null); LK=$(tr -cd 'a-z0-9' < "$D/local.key" 2>/dev/null)
+		[ -n "$TOK" ] && [ -n "$LK" ] || { wait10 "还没有登录密钥或路由器钥匙"; exit 0; }
+		BODY="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"panel/whoami\",\"params\":{},\"client\":\"panel\",\"dev\":\"local.$LK\"}"
+	fi
+	# 源码先问一次：源码都问不通（比如面板正在换文件）就不是编译的事，等一等
+	rq "$M" || { wait10 "源码问 whoami 也没拿到结果"; exit 0; }
+	t0=$(date +%s)
+	rm -f "$T"
+	if ! ucrun -c -s -o "$T" "$M" 2> "$RUN/cmcp_pc.err" || [ ! -s "$T" ]; then
+		touch "$NO"; log "编译失败，照旧跑源码：$(head -c 200 "$RUN/cmcp_pc.err" | tr '\n' ' ')"; rm -f "$RUN/cmcp_pc.err"; exit 0
+	fi
+	rm -f "$RUN/cmcp_pc.err"; chmod 600 "$T"
+	o=$( ( unset REQUEST_METHOD CMCP_CLI CONTENT_LENGTH; PATH_INFO=/hc; export PATH_INFO; ucrun "$T" ) 2>&1 )
+	case "$o" in *'"ok": true'*|*'"ok":true'*) ;; *) touch "$NO"; log "编好的自检不过，照旧跑源码：$(echo "$o" | head -c 200 | tr '\n' ' ')"; exit 0 ;; esac
+	rq "$T" || { touch "$NO"; log "编好的问 whoami 没拿到结果，照旧跑源码"; exit 0; }
+	mv -f "$T" "$B" || { touch "$NO"; log "放不进 $RUN"; exit 0; }
+	echo "$ST" > "$RUN/cmcp_pc.stamp"
+	clean_other "$B"
+	# 换上以后从网页服务真的问一次：打不开马上删掉，退回源码
+	if ! live; then rm -f "$B" "$RUN/cmcp_pc.stamp"; touch "$NO"; log "编好的从网页服务打不开，已删掉，照旧跑源码（这一版重启前不再试）"; exit 0; fi
+	log "接口程序预编译好了：$(wc -c < "$B") 字节，编了 $(( $(date +%s) - t0 )) 秒（$H）"
+}
+
+case "$1" in
+check)
+	H=$(hl2)
+	if [ -z "$H" ] || [ -e "$D/pc_off" ]; then clean_all; exit 0; fi
+	B=$RUN/cmcp_mcp.$H.ucb
+	if [ -s "$B" ]; then
+		[ "$(cat "$RUN/cmcp_pc.stamp" 2>/dev/null)" = "$(stamp "$H")" ] && exit 0
+		rm -f "$B" "$RUN/cmcp_pc.stamp"; log "ucode 或接口程序变了：编好的删掉，重新核对"
+	fi
+	clean_other ""
+	[ -e "$RUN/cmcp_pc.no.$H" ] && exit 0
+	[ -f "$RUN/cmcp_pc.wait" ] && [ -n "$(find "$RUN/cmcp_pc.wait" -mmin -10 2>/dev/null)" ] && exit 0
+	rm -f "$RUN/cmcp_pc.wait"
+	if [ "$CMCP_PC_FG" = 1 ]; then "$0" build
+	else NI=; command -v nice >/dev/null 2>&1 && NI="nice -n 10"; ( $NI "$0" build >/dev/null 2>&1 & )
+	fi ;;
+build) build ;;
+fixsb)
+	[ -x "$PRIV" ] || exit 0
+	n=0
+	for f in "$R"/usr/sbin/cmcp-* "$M"; do
+		[ -f "$f" ] && [ "$(head -n 1 "$f")" = '#!/usr/bin/ucode' ] && sed -i '1s|^#!/usr/bin/ucode$|#!/usr/libexec/cmcp-ucode|' "$f" && n=$((n + 1))
+	done
+	[ $n -gt 0 ] && log "面板自带 ucode：$n 个程序第一行改回自带的"
+	exit 0 ;;
+clean) clean_all ;;
+*) echo "用法：$0 check | build | fixsb | clean"; exit 1 ;;
+esac

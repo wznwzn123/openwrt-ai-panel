@@ -140,7 +140,7 @@ function bk_cloud() {
 	if (!c.URL || !c.RKEY) die('还没有设置云端（云端备份是完整版功能）');
 	return c;
 }
-function bk_id(a) { let id = '' + (a.id ?? ''); if (!match(id, /^[a-z0-9]{4,16}$/)) die('备份编号不对'); return id; }
+function bk_id(a) { let id = '' + (a.id ?? ''); if (!re_n(id, /^[a-z0-9]+$/, 4, 16)) die('备份编号不对'); return id; }
 // 现在的后台任务：超过 30 分钟还没做完的当作卡住了（比如中途断电），不再挡着
 function bk_job() {
 	let j = cmcp_readj(BK_JOB, null);

@@ -50,7 +50,7 @@ P.move_in = function(a) {
 	let m = match(lc(trim('' + (a?.code ?? ''))), /^([a-z2-9]{8})-([0-9a-f]{32})$/);
 	if (!m) die('搬家码不对：是旧路由器上「打包」后给的那一串');
 	let r = hub_call('/api/dev/move_get', { id: m[1] }, 30), b = '' + (r.blob ?? '');
-	if (!match(b, /^[0-9a-f]{90,}$/)) die('搬家包坏了：在旧路由器上重新打包');
+	if (!re_n(b, /^[0-9a-f]+$/, 90, null)) die('搬家包坏了：在旧路由器上重新打包');
 	let t = mv_tmp(), kf = mv_keyfile(t, m[2]), nonce = substr(b, 0, 24), mac = substr(b, 24, 64);
 	writefile(t + '/c', mv_unhex(substr(b, 88)));
 	if (mv_bkc(sprintf('hmac %s %s', shq(kf), shq(t + '/c'))) != mac) { sh('rm -rf ' + shq(t)); die('搬家码不对（钥匙对不上）'); }

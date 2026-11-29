@@ -17,6 +17,19 @@ const BAK_PRUNE = 'cd /etc/claude-mcp/bak 2>/dev/null && { ls -1t | sed -n "41,\
 
 /* ---------------- 基础工具 ---------------- */
 
+// 路由器的正则（musl）碰到 {1,80} 这种次数限制很慢：{1,80} 一次 14 毫秒、{1,253} 一次 71 毫秒（函数里的正则每调用一次重新编译一次），
+// 次数超过 255 还直接报错（Invalid contents of {}）。用户 11/29「做」：次数限制改成 + 或 *，长度另外判断。
+// 用法：re_n(字符串, 不带次数限制的正则, 最短, 最长)；返回值跟 match() 一样（null = 不符合）。最长写 null 就是不限
+function re_n(s, re, lo, hi) {
+	if (s == null) return null;
+	s = '' + s;
+	let n = length(s);
+	if (n < lo || (hi != null && n > hi)) return null;
+	// ucode 的 ^ $ 认每一行的开头结尾（「随便什么\n合格的」也对得上）：整串都对上才算
+	let m = match(s, re);
+	return m && m[0] == s ? m : null;
+}
+
 function shq(s) {
 	return "'" + replace('' + s, "'", "'\\''") + "'";
 }

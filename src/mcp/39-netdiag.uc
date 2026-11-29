@@ -10,7 +10,7 @@ function nd_addr(a) {
 	s = replace(s, /^[a-z]+:\/\//i, '');
 	if (!match(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
-	if (!match(s, /^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$/)) die('请输入域名或 IP，例如 www.baidu.com');
+	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
 	return s;
 }
 const ND_FAKE = /^198\.1[89]\./; // OpenClash Fake-IP 的虚拟地址

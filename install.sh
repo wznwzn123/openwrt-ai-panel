@@ -822,6 +822,8 @@ say "启动服务"
 /etc/init.d/claude-mcp restart
 /etc/init.d/cmcp-watchdog enable
 /etc/init.d/cmcp-watchdog restart
+# 接口程序预编译（11/29）：装完马上在后台编，不等看门狗（编好前照旧跑源码）
+[ -x /usr/sbin/cmcp-pc ] && /usr/sbin/cmcp-pc check >/dev/null 2>&1
 # 6.0 第 94 项：重新运行安装命令时换了版本（本地版 ↔ AI 版）
 if [ -n "$EDSWITCH" ] && [ -x /usr/sbin/cmcp-edition ]; then
 	say "换成$( [ "$EDSWITCH" = local ] && echo 本地版 || echo ' AI 版')"
