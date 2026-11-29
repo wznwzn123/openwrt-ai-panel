@@ -784,7 +784,7 @@ function renderInstList(me) {
 		return `<div class="inst" data-ic="${esc(x.code)}"><div class="ih"><b>安装码 <code>${esc(x.code)}</code></b><span class="pill">${x.kind === 'trial' ? '免费试用 ' + x.svc + ' 天' : x.svc ? '开通后用 ' + x.svc + ' 天' : '不限期'}</span><span class="muted" style="font-size:13px">${days} 天内有效 · 只能装一台</span></div>
 		<ol class="steps"><li><b>打开路由器的终端：</b>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器）</li><li><b>粘贴这条命令，回车：</b></li></ol>
 		<pre class="cmd">${esc(cmdOf(x.code))}</pre>
-		<div class="row"><button class="btn sm primary" data-cp>复制命令</button><a class="btn sm" href="https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-phone.md" rel="noopener">看详细教程</a></div>
+		<div class="row"><button class="btn sm primary" data-cp>复制命令</button><a class="btn sm" href="https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-phone.md" rel="noopener">看详细教程</a></div>
 		<ol class="steps" start="3"><li><b>选版本：</b>终端问「装哪个版本？」时，输一个数字回车：</li></ol>
 		<div class="pickv"><div><span class="k">1</span><div><b>AI 版</b><span>在哪都能打开面板，能接 Claude、ChatGPT 等 AI</span></div></div><div><span class="k">2</span><div><b>本地版</b><span>只能连着家里 Wi-Fi 打开，比 AI 版省约 30 MB</span></div></div></div>
 		<ol class="steps" start="4"><li><b>等它装完，回到这个页面：</b>路由器会自动出现在「我的路由器」里，点「打开面板」就进去了</li></ol>

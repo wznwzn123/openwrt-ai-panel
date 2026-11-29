@@ -82,7 +82,7 @@ export function installHelp(Hub) {
 			} else s.files = null;
 			// 安装和更新：GitHub 上最新版本的校验文件拿得到（官网 /dl 和一键更新都从这里拿）
 			try {
-				const repo = String(env.GH_REPO || 'wznwzn123/openwrt-claude-panel');
+				const repo = String(env.GH_REPO || 'wznwzn123/openwrt-ai-panel');
 				const get = () => fetch('https://github.com/' + repo + '/releases/latest/download/SHA256SUMS', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } }).then((r) => r.ok).catch(() => false);
 				s.dl = (await get()) || (await get()) ? 'ok' : 'down';
 			} catch (e) { s.dl = 'down'; }

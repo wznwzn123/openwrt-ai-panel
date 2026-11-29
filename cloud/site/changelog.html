@@ -158,7 +158,7 @@
         <button type="button" data-f="must" aria-pressed="false">必须更新<span id="fMust"></span></button>
       </div>
       <ol class="cl-list" id="clList"><li class="cl-empty">正在读取更新日志…</li></ol>
-      <p class="cl-src">内容来自 <a href="https://github.com/wznwzn123/openwrt-claude-panel/releases" rel="noopener">GitHub 发布页</a>。</p>
+      <p class="cl-src">内容来自 <a href="https://github.com/wznwzn123/openwrt-ai-panel/releases" rel="noopener">GitHub 发布页</a>。</p>
     </div>
   </div>
 </main>
@@ -346,7 +346,7 @@
     try { const r = await fetch('/api/changelog', { cache: 'no-store' }); j = await r.json(); } catch (e) {}
     if (!j || !j.ok || !Array.isArray(j.list) || !j.list.length) {
       live(false);
-      if (first) $('clList').innerHTML = '<li class="cl-empty">暂时读不到更新日志，稍后刷新试试；也可以直接看 <a href="https://github.com/wznwzn123/openwrt-claude-panel/releases" rel="noopener">GitHub 发布页</a>。</li>';
+      if (first) $('clList').innerHTML = '<li class="cl-empty">暂时读不到更新日志，稍后刷新试试；也可以直接看 <a href="https://github.com/wznwzn123/openwrt-ai-panel/releases" rel="noopener">GitHub 发布页</a>。</li>';
       return;
     }
     const fresh = j.list.filter((r) => !known.has(r.v));

@@ -52,7 +52,9 @@ rep() {
 	b=$(printf '{"v":"%s","n":%s,"ok":%s,"err":"%s"%s%s%s}' "$VER" "${N:-0}" "$1" "$(esc "$2")" "${BACK:+,\"back\":true}" "${SUB:+,\"s\":\"$SUB\",\"rk\":\"$RK\"}" "${ID:+,\"id\":\"$ID\"}")
 	curl -s -m 10 -X POST -H 'Content-Type: application/json' -d "$b" "${CMCP_HOT_REP:-$HUB/api/router/hotrep}" >/dev/null 2>&1
 }
-fail() { log "热补丁 $N 没装上：$1"; c=$(sed -n "s/^$N=//p" "$D/hot_fail" 2>/dev/null); c=$(( ${c:-0} + 1 )); { grep -v "^$N=" "$D/hot_fail" 2>/dev/null; echo "$N=$c"; } > "$D/hot_fail.tmp" && mv -f "$D/hot_fail.tmp" "$D/hot_fail"; rep 0 "$1"; rm -rf "${W:?}"; exit 1; }
+# 失败次数（同一个补丁满 3 次就不再自己试）只算补丁本身的问题；下载不下来是网络的事，不算（11/29 用户弹窗「修 跟 -4 一起发」：
+# 以前网络差的路由器下载失败 3 次，这个补丁就再也不装，点「检查更新」也不装）
+fail() { log "热补丁 $N 没装上：$1"; case "$1" in 下载失败*) ;; *) c=$(sed -n "s/^$N=//p" "$D/hot_fail" 2>/dev/null); c=$(( ${c:-0} + 1 )); { grep -v "^$N=" "$D/hot_fail" 2>/dev/null; echo "$N=$c"; } > "$D/hot_fail.tmp" && mv -f "$D/hot_fail.tmp" "$D/hot_fail" ;; esac; rep 0 "$1"; rm -rf "${W:?}"; exit 1; }
 
 case "$1" in
 check|ask) ;;
@@ -73,11 +75,12 @@ case "$N" in ''|*[!0-9]*) exit 0 ;; esac
 # 往回装：只在官网明说（后台全部退回、按台退回）时，平常只装比现在新的
 if [ "$(jget back)" = true ] && [ "$N" -lt "$HOT" ]; then BACK=1; else [ "$N" -gt "$HOT" ] || exit 0; fi
 case "$TAG" in hot-[0-9]*.[0-9]*.[0-9]*-[0-9]*) ;; *) log "官网给的补丁标签不对：$TAG"; exit 1 ;; esac
-[ "$(sed -n "s/^$N=//p" "$D/hot_fail" 2>/dev/null || echo 0)" -ge 3 ] 2>/dev/null && exit 0
+# 点了「检查更新」（force）：失败过几次都再试一次（装坏了照样会自动退回）
+[ -z "$FORCE" ] && [ "$(sed -n "s/^$N=//p" "$D/hot_fail" 2>/dev/null || echo 0)" -ge 3 ] 2>/dev/null && exit 0
 mkdir -p "$W" && cd "$W" || exit 1
-# 先从官网下（大陆连 GitHub 慢），不行再直接从 GitHub
+# 先从官网下（大陆连 GitHub 慢），不行再直接从 GitHub。CMCP_HOT_GH 只给测试用（指到本地，不连真 GitHub：11/29 测试连到了真的旧补丁 hot-6.0.0-9）
 got=0
-for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "https://github.com/wznwzn123/openwrt-claude-panel/releases/download/$TAG"; do
+for b in "${CMCP_HOT_DL:-$HUB/dl/h}/$TAG" "${CMCP_HOT_GH:-https://github.com/wznwzn123/openwrt-ai-panel/releases/download}/$TAG"; do
 	rm -f hot.tar.gz SHA256SUMS SHA256SUMS.sig2
 	curl -fsSL -m 120 -o hot.tar.gz "$b/hot.tar.gz" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS "$b/SHA256SUMS" 2>>"$LOG" && curl -fsSL -m 30 -o SHA256SUMS.sig2 "$b/SHA256SUMS.sig2" 2>>"$LOG" && { got=1; break; }
 done

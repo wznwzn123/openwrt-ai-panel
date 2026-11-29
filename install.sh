@@ -1,5 +1,5 @@
 #!/bin/sh
-# openwrt-claude-panel 安装脚本（在路由器上以 root 运行）
+# OpenWrt AI Panel（路由器面板）安装脚本（在路由器上以 root 运行）。安装包和包里的目录还叫 openwrt-claude-panel：旧版本的一键更新按这个名字找包，不能改
 #
 #   sh install.sh            按安装包的版本安装（从源码目录运行时会问你装哪个版本）
 #

@@ -687,7 +687,7 @@ export class Hub extends DurableObject {
 		const T = {
 			trash: ['路由器「' + (d.name || d.sub) + '」的托管服务已被停用', `<p>你好，</p><p>你的路由器「${name}」的托管服务已被提供服务的人停用：专属网址暂时打不开，推送和云端备份也暂停了。<b>家里上网和路由器上的设置都不受影响。</b></p><p><b>${ymd((d.delAt || Date.now()) + TRASH_DAYS * DAY)} 前</b>联系提供服务的人可以恢复，恢复以后什么都不用做，原来的网址、登录过的手机都照常能用。</p><p>超过这个日期没恢复的话会被彻底删除，到时候可以在官网拿一个新的安装码重新开通（设置会保留）。</p>`],
 			restore: ['路由器「' + (d.name || d.sub) + '」的托管服务恢复了', `<p>你好，</p><p>你的路由器「${name}」的托管服务已经恢复${d.off ? '（不过它已经到期了，要续期以后才能用：在官网账号页这台路由器下面「申请续期」）' : '，专属网址可以正常打开了，什么都不用做'}。</p><p>官网：<a href="${site}/app">${site}/app</a></p>`],
-			purge: ['路由器「' + (d.name || d.sub) + '」的托管服务已被删除', `<p>你好，</p><p>你的路由器「${name}」的托管服务已被删除，原来的专属网址不能再用了。<b>家里上网和路由器上的设置都不受影响。</b></p><p><b>想继续用，这样重新开通（设置都会保留）：</b></p><ol><li>打开官网 <a href="${site}/app">${site}/app</a>，在「添加路由器 → 装新路由器」里领试用，或者用提供服务的人给的邀请码兑换一个安装码</li><li>点「复制命令」</li><li>手机连上家里 Wi-Fi，打开路由器后台「服务 → 终端」，用 root 登录，粘贴命令回车</li><li>装好后路由器自动加到你的账号里，回官网「我的路由器」点「打开面板」</li></ol><p>详细步骤：<a href="https://github.com/wznwzn123/openwrt-claude-panel/blob/main/docs/install-hosted.md">安装教程 · 托管网址被删除了怎么办</a></p>`],
+			purge: ['路由器「' + (d.name || d.sub) + '」的托管服务已被删除', `<p>你好，</p><p>你的路由器「${name}」的托管服务已被删除，原来的专属网址不能再用了。<b>家里上网和路由器上的设置都不受影响。</b></p><p><b>想继续用，这样重新开通（设置都会保留）：</b></p><ol><li>打开官网 <a href="${site}/app">${site}/app</a>，在「添加路由器 → 装新路由器」里领试用，或者用提供服务的人给的邀请码兑换一个安装码</li><li>点「复制命令」</li><li>手机连上家里 Wi-Fi，打开路由器后台「服务 → 终端」，用 root 登录，粘贴命令回车</li><li>装好后路由器自动加到你的账号里，回官网「我的路由器」点「打开面板」</li></ol><p>详细步骤：<a href="https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-hosted.md">安装教程 · 托管网址被删除了怎么办</a></p>`],
 		}[kind];
 		let sent = false;
 		for (const uid of d.users || []) {
@@ -1980,7 +1980,7 @@ function adminPage(html) {
 		'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
 }
 /* ---------- 安卓 App：最新版本号和安装包（从 GitHub Release 转过来，走自己的域名，大陆也能下） ---------- */
-const repoOf = (env) => env.GITHUB_REPO || 'wznwzn123/openwrt-claude-panel';
+const repoOf = (env) => env.GITHUB_REPO || 'wznwzn123/openwrt-ai-panel';
 // 全部版本：正式版、尝鲜版（预发布）、修复补丁（hot-版本-编号）。GitHub 接口被限流时用上次存下的
 async function versionList(env, H) {
 	const v = await cached('vlist-1', 300, async () => {
@@ -2295,11 +2295,23 @@ async function hotInfo(env, H, q) {
 	const h = q.get('h');
 	return J({ ok: true, ...(await H.hotAsk(v, list, { h: h == null || !/^\d{1,4}$/.test(h) ? null : +h, key: q.get('k') || '', id: q.get('id') || '', po: q.get('po') || 0, f: q.get('f') === '1' })) });
 }
+// 从 GitHub 拿文件给路由器和用户（安装包、一键更新、补丁、App、cloudflared）。GitHub 偶尔会失败（十几次里有一次；
+// 11/29 碰到过连着两次都失败，新用户的安装命令就下不到安装包）：最多试 3 次，中间隔 0.4 秒、1 秒；网络出错也算失败再试
+export const GH_TRIES = 3;
+export async function ghGet(url, opt, wait = (ms) => new Promise((ok) => setTimeout(ok, ms))) {
+	let r = { ok: false, status: 0 };
+	for (let i = 0; i < GH_TRIES; i++) {
+		if (i) await wait(i === 1 ? 400 : 1000);
+		try { r = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' }, ...(opt || {}) }); } catch (e) { r = { ok: false, status: 0 }; continue; }
+		if (r.ok) return r;
+		try { if (r.body) r.body.cancel(); } catch (e) {}
+	}
+	return r;
+}
 const HOT_FILES = ['hot.tar.gz', 'SHA256SUMS', 'SHA256SUMS.sig2'];
 async function hotDl(env, tag, name) {
 	if (!HOT_TAG.test(tag) || !HOT_FILES.includes(name)) return J({ error: '没有这个文件' }, 404);
-	const get = () => fetch('https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
-	let r = await get(); if (!r.ok) r = await get();
+	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name);
 	if (!r.ok) return J({ error: '还没有发布这个补丁' }, 404);
 	return new Response(r.body, { headers: { 'content-type': name.endsWith('.gz') ? 'application/gzip' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' } });
 }
@@ -2310,7 +2322,7 @@ async function routerVersion(env) {
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
 }
 async function appApk(env) {
-	const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/router-panel.apk', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
+	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/latest/download/router-panel.apk');
 	if (!r.ok) return J({ error: '还没有发布安卓 App' }, 404);
 	return new Response(r.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' } });
 }
@@ -2321,9 +2333,7 @@ export const DL_RE = /^(openwrt-claude-panel(?:-(?:(?:ai|noai)-(?:lite|full)|hos
 const DL_FALLBACK = { 'openwrt-claude-panel.tar.gz': 'openwrt-claude-panel-ai-full.tar.gz', 'openwrt-claude-panel-hosted.tar.gz': 'openwrt-claude-panel-hosted-ai.tar.gz' };
 async function dlFile(env, name, tag) {
 	if (!DL_RE.test(name)) return J({ error: '没有这个文件' }, 404);
-	const get0 = (n) => fetch('https://github.com/' + repoOf(env) + (tag ? '/releases/download/' + tag + '/' : '/releases/latest/download/') + n, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } }).catch(() => ({ ok: false, status: 0 }));
-	// GitHub 偶尔会失败一次（十几次里有一次）：不行就马上再试一次，免得路由器一键更新时官网这条路白走
-	const get = async (n) => { const r = await get0(n); return r.ok ? r : get0(n); };
+	const get = (n) => ghGet('https://github.com/' + repoOf(env) + (tag ? '/releases/download/' + tag + '/' : '/releases/latest/download/') + n);
 	let r = await get(name);
 	if (!r.ok && DL_FALLBACK[name]) r = await get(DL_FALLBACK[name]);
 	if (!r.ok) return J({ error: '还没有发布这个安装包' }, 404);
@@ -2338,7 +2348,7 @@ async function dlCfd(rest) {
 	const m = CFD_RE.exec(rest);
 	if (!m) return J({ error: '没有这个文件' }, 404);
 	const url = 'https://github.com/cloudflare/cloudflared/releases/download/' + m[1] + '/cloudflared-linux-' + m[2];
-	const r = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' }, cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
+	const r = await ghGet(url, { cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
 	if (!r.ok) return J({ error: '下载 cloudflared 失败' }, 502);
 	const h = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="cloudflared-linux-' + m[2] + '"', 'cache-control': 'public, max-age=2592000, immutable' };
 	const len = r.headers.get('content-length'); if (len) h['content-length'] = len;

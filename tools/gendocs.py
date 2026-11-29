@@ -1,6 +1,6 @@
 # 生成 4 份自建版安装教程（docs/install-{ai,noai}-{lite,full}.md）：改教程改这里，然后运行 python3 tools/gendocs.py
 import os
-REL = 'https://github.com/wznwzn123/openwrt-claude-panel/releases/latest'
+REL = 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest'
 UPKG = 'openwrt-claude-panel.tar.gz'  # 5.2 起的通用安装包：所有自建版都用它，版本在终端里选
 ED = {
  ('ai','lite'):   ('AI 版 · 精简版',   'openwrt-claude-panel-ai-lite.tar.gz',   '在 Claude 里用中文对话管理路由器，同时有手机控制面板和本地看门狗。不需要 Cloudflare 账号也能装（用临时隧道）。'),

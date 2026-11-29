@@ -106,7 +106,7 @@ App 只是面板的外壳，面板的新功能更新路由器上的安装包就�
 
 **只用手机：** 照上面的[简洁版教程](#简洁版教程5-分钟装好托管版只用手机)或[📱 手机教程](docs/install-phone.md)。
 
-**用电脑：** 每个版本都有一步一步的教程：[托管版](docs/install-hosted.md) · [AI 精简](docs/install-ai-lite.md) · [AI 完整](docs/install-ai-full.md) · [纯面板精简](docs/install-noai-lite.md) · [纯面板完整](docs/install-noai-full.md)。简单来说，在 [Releases](https://github.com/wznwzn123/openwrt-claude-panel/releases/latest) 下载 `openwrt-claude-panel.tar.gz`（自建版）或 `openwrt-claude-panel-hosted.tar.gz`（托管版），然后：
+**用电脑：** 每个版本都有一步一步的教程：[托管版](docs/install-hosted.md) · [AI 精简](docs/install-ai-lite.md) · [AI 完整](docs/install-ai-full.md) · [纯面板精简](docs/install-noai-lite.md) · [纯面板完整](docs/install-noai-full.md)。简单来说，在 [Releases](https://github.com/wznwzn123/openwrt-ai-panel/releases/latest) 下载 `openwrt-claude-panel.tar.gz`（自建版）或 `openwrt-claude-panel-hosted.tar.gz`（托管版），然后：
 
 ```sh
 scp openwrt-claude-panel.tar.gz root@192.168.1.1:/tmp/

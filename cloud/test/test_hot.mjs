@@ -39,7 +39,7 @@ setInfo();
 // 问补丁的网址记在 SRV/ask.log，报结果（POST /rep）记在 SRV/rep.log
 const srv = spawn(process.execPath, ['-e', `const http=require('http'),fs=require('fs'),path=require('path');const D=${JSON.stringify(SRV)};http.createServer((q,s)=>{const u=new URL(q.url,'http://x');if(u.pathname==='/rep'){let b='';q.on('data',(x)=>b+=x);q.on('end',()=>{fs.appendFileSync(D+'/rep.log',b+'\\n');s.end('{"ok":true}');});return;}if(u.pathname==='/hot')fs.appendFileSync(D+'/ask.log',q.url+'\\n');const f=D+'/'+(u.pathname==='/hot'?'info.json':path.basename(u.pathname));if(fs.existsSync(f))return s.end(fs.readFileSync(f));s.statusCode=404;s.end();}).listen(8763,'127.0.0.1',()=>console.log('up'));`]);
 await new Promise((z) => srv.stdout.once('data', z));
-const run = (env = {}, args = ['check']) => spawnSync('sh', [path.resolve('../src/bin/cmcp-hot'), ...args], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH, CMCP_ROOT: R, CMCP_HOT_URL: 'http://127.0.0.1:8763/hot', CMCP_HOT_DL: 'http://127.0.0.1:8763/dl', CMCP_HOT_REP: 'http://127.0.0.1:8763/rep', CMCP_POPEN: E + '/popen', CMCP_VERIFY: BIN + '/verify', CMCP_HOT_CHECK: 'grep -q NEW ' + R + '/www-claude-mcp/panel/index.html', VERIFY_OK: '1', NO_PROXY: '*', ...env } });
+const run = (env = {}, args = ['check']) => spawnSync('sh', [path.resolve('../src/bin/cmcp-hot'), ...args], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH, CMCP_ROOT: R, CMCP_HOT_URL: 'http://127.0.0.1:8763/hot', CMCP_HOT_DL: 'http://127.0.0.1:8763/dl', CMCP_HOT_GH: 'http://127.0.0.1:8763/gh', CMCP_HOT_REP: 'http://127.0.0.1:8763/rep', CMCP_POPEN: E + '/popen', CMCP_VERIFY: BIN + '/verify', CMCP_HOT_CHECK: 'grep -q NEW ' + R + '/www-claude-mcp/panel/index.html', VERIFY_OK: '1', NO_PROXY: '*', ...env } });
 const rd = (p) => (fs.existsSync(R + '/' + p) ? fs.readFileSync(R + '/' + p, 'utf8') : null);
 const ver = () => rd('etc/claude-mcp/version');
 fs.rmSync('/tmp/cmcp_hot.lock', { recursive: true, force: true });
@@ -78,6 +78,16 @@ try {
 	const tries = rd('etc/claude-mcp/hot_fail');
 	run({ CMCP_HOT_CHECK: 'true' });
 	ok('同一个补丁失败 3 次：不再试', /^2=3$/m.test(tries || '') && rd('www-claude-mcp/panel/index.html') === 'NEW PANEL keep', tries);
+	// 11/29 用户弹窗「修 跟 -4 一起发」：点「检查更新」时失败过几次都再试；下载失败不算进失败次数
+	run({}, ['check', 'force']);
+	const t2 = rd('etc/claude-mcp/hot_fail');
+	ok('点了「检查更新」：失败 3 次的补丁也再试一次，装坏了照样全部退回', /^2=4$/m.test(t2 || '') && rd('www-claude-mcp/panel/index.html') === 'NEW PANEL keep' && rd('usr/sbin/cmcp-daily') === 'OLD DAILY' && !fs.existsSync(R + '/usr/sbin/cmcp-new3') && /^HOT=1$/m.test(ver()), t2);
+	INFO = { n: 9, tag: 'hot-6.0.0-9', notes: 'x' }; setInfo(); fs.rmSync(SRV + '/hot.tar.gz', { force: true });
+	const r0 = fs.existsSync(SRV + '/rep.log') ? fs.readFileSync(SRV + '/rep.log', 'utf8').length : 0;
+	for (let i = 0; i < 3; i++) { const x = run(); if (process.env.HOTDBG) console.log('DBG', i, x.status, (x.stdout || '').slice(-300), (x.stderr || '').slice(-300)); }
+	const t9 = rd('etc/claude-mcp/hot_fail'), rep9 = (fs.existsSync(SRV + '/rep.log') ? fs.readFileSync(SRV + '/rep.log', 'utf8') : '').slice(r0);
+	ok('下载失败 3 次：不算进失败次数，以后照样自己试', !/^9=/m.test(t9 || '') && /^2=4$/m.test(t9 || '') && /^HOT=1$/m.test(ver()), t9);
+	ok('下载失败照样报给官网（官网记下但不暂停）', (rep9.match(/下载失败/g) || []).length === 3, rep9.slice(0, 300));
 	// 新的补丁号能装
 	INFO = { n: 3, tag: 'hot-6.0.0-3', notes: '加了横幅公告' }; setInfo();
 	mkhot('6.0.0', 3, { 'www-claude-mcp/panel/index.html': 'NEW3' });
