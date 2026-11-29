@@ -2295,11 +2295,23 @@ async function hotInfo(env, H, q) {
 	const h = q.get('h');
 	return J({ ok: true, ...(await H.hotAsk(v, list, { h: h == null || !/^\d{1,4}$/.test(h) ? null : +h, key: q.get('k') || '', id: q.get('id') || '', po: q.get('po') || 0, f: q.get('f') === '1' })) });
 }
+// 从 GitHub 拿文件给路由器和用户（安装包、一键更新、补丁、App、cloudflared）。GitHub 偶尔会失败（十几次里有一次；
+// 11/29 碰到过连着两次都失败，新用户的安装命令就下不到安装包）：最多试 3 次，中间隔 0.4 秒、1 秒；网络出错也算失败再试
+export const GH_TRIES = 3;
+export async function ghGet(url, opt, wait = (ms) => new Promise((ok) => setTimeout(ok, ms))) {
+	let r = { ok: false, status: 0 };
+	for (let i = 0; i < GH_TRIES; i++) {
+		if (i) await wait(i === 1 ? 400 : 1000);
+		try { r = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' }, ...(opt || {}) }); } catch (e) { r = { ok: false, status: 0 }; continue; }
+		if (r.ok) return r;
+		try { if (r.body) r.body.cancel(); } catch (e) {}
+	}
+	return r;
+}
 const HOT_FILES = ['hot.tar.gz', 'SHA256SUMS', 'SHA256SUMS.sig2'];
 async function hotDl(env, tag, name) {
 	if (!HOT_TAG.test(tag) || !HOT_FILES.includes(name)) return J({ error: '没有这个文件' }, 404);
-	const get = () => fetch('https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
-	let r = await get(); if (!r.ok) r = await get();
+	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name);
 	if (!r.ok) return J({ error: '还没有发布这个补丁' }, 404);
 	return new Response(r.body, { headers: { 'content-type': name.endsWith('.gz') ? 'application/gzip' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' } });
 }
@@ -2310,7 +2322,7 @@ async function routerVersion(env) {
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
 }
 async function appApk(env) {
-	const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/router-panel.apk', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
+	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/latest/download/router-panel.apk');
 	if (!r.ok) return J({ error: '还没有发布安卓 App' }, 404);
 	return new Response(r.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' } });
 }
@@ -2321,9 +2333,7 @@ export const DL_RE = /^(openwrt-claude-panel(?:-(?:(?:ai|noai)-(?:lite|full)|hos
 const DL_FALLBACK = { 'openwrt-claude-panel.tar.gz': 'openwrt-claude-panel-ai-full.tar.gz', 'openwrt-claude-panel-hosted.tar.gz': 'openwrt-claude-panel-hosted-ai.tar.gz' };
 async function dlFile(env, name, tag) {
 	if (!DL_RE.test(name)) return J({ error: '没有这个文件' }, 404);
-	const get0 = (n) => fetch('https://github.com/' + repoOf(env) + (tag ? '/releases/download/' + tag + '/' : '/releases/latest/download/') + n, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } }).catch(() => ({ ok: false, status: 0 }));
-	// GitHub 偶尔会失败一次（十几次里有一次）：不行就马上再试一次，免得路由器一键更新时官网这条路白走
-	const get = async (n) => { const r = await get0(n); return r.ok ? r : get0(n); };
+	const get = (n) => ghGet('https://github.com/' + repoOf(env) + (tag ? '/releases/download/' + tag + '/' : '/releases/latest/download/') + n);
 	let r = await get(name);
 	if (!r.ok && DL_FALLBACK[name]) r = await get(DL_FALLBACK[name]);
 	if (!r.ok) return J({ error: '还没有发布这个安装包' }, 404);
@@ -2338,7 +2348,7 @@ async function dlCfd(rest) {
 	const m = CFD_RE.exec(rest);
 	if (!m) return J({ error: '没有这个文件' }, 404);
 	const url = 'https://github.com/cloudflare/cloudflared/releases/download/' + m[1] + '/cloudflared-linux-' + m[2];
-	const r = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' }, cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
+	const r = await ghGet(url, { cf: { cacheEverything: true, cacheTtl: 30 * 86400 } });
 	if (!r.ok) return J({ error: '下载 cloudflared 失败' }, 502);
 	const h = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="cloudflared-linux-' + m[2] + '"', 'cache-control': 'public, max-age=2592000, immutable' };
 	const len = r.headers.get('content-length'); if (len) h['content-length'] = len;

@@ -47,9 +47,9 @@ for (const n of ['openwrt-claude-panel-hosted-ai.tar.gz', 'openwrt-claude-panel-
 	const x = await get('/dl/' + n); const bb = new Uint8Array(await x.arrayBuffer());
 	ok('官网下载安装包：' + n, x.status === 200 && (n.startsWith('SHA256SUMS') || (bb[0] === 31 && bb[1] === 139 && x.headers.get('content-type') === 'application/gzip')) && dl.some((u) => u.endsWith('/' + n)));
 }
-// GitHub 偶尔失败一次：官网马上再试一次，路由器拿到的照样是对的
+// GitHub 偶尔失败：官网最多试 3 次（11/29 以前是 2 次），路由器拿到的照样是对的；细节见 test_gh_retry.mjs
 { let n0 = dl.length; flaky = 1; const x = await get('/dl/SHA256SUMS.sig'); ok('GitHub 偶尔失败一次：官网自己再试一次，照样下得到', x.status === 200 && dl.length - n0 === 2 && flaky === 0, x.status + ' ' + (dl.length - n0));
-  n0 = dl.length; flaky = 5; const y = await get('/dl/SHA256SUMS'); ok('GitHub 一直不行：只多试一次，然后告诉路由器没拿到（路由器会改从 GitHub 直接下）', y.status === 404 && dl.length - n0 === 2, y.status + ' ' + (dl.length - n0)); flaky = 0; }
+  n0 = dl.length; flaky = 5; const y = await get('/dl/SHA256SUMS'); ok('GitHub 一直不行：一共试 3 次，然后告诉路由器没拿到（路由器会改从 GitHub 直接下）（11/29 从 2 次改成 3 次）', y.status === 404 && dl.length - n0 === 3, y.status + ' ' + (dl.length - n0)); flaky = 0; }
 // 官网首页的截图：单独由 /img/名字-摘要.webp 发（不塞进页面里），浏览器长期缓存；乱写的名字 404
 { const home = await (await get('/')).text(), imgs = [...new Set(home.match(/\/img\/[a-z0-9_-]+-[0-9a-f]{10}\.webp/g) || [])];
   let good = imgs.length >= 7;
