@@ -102,7 +102,7 @@ const beat = computed<Row[]>(() => {
       </section>
       <section v-if="info.w" class="dd-sec"><h4>上线记录（打开面板）</h4>
         <p v-if="!info.w.poh.length" class="dd-empty sm">{{ poEmpty }}</p>
-        <div v-else class="dd-list"><div v-for="(x, i) in info.w.poh" :key="i" class="dd-li">{{ dt(x.a) }}{{ x.b - x.a >= 60e3 ? ' – ' + dt(x.b).replace(/^.* /, '') : '' }} · {{ x.b - x.a >= 60e3 ? '用了 ' + dur((x.b - x.a) / 1000) : '打开过' }}<span v-if="i === 0" class="dd-sub">{{ ago(x.b) }}</span></div></div>
+        <div v-else class="dd-list"><div v-for="(x, i) in info.w.poh" :key="i" class="dd-li">{{ dt(x.a) }}{{ x.b - x.a >= 60e3 ? ' – ' + dt(x.b).replace(/^.* /, '') : '' }} · {{ x.b - x.a >= 60e3 ? '用了 ' + dur((x.b - x.a) / 1000) : '打开过' }}{{ x.c ? ' · ' + (x.c[0] === 'a' ? '安卓 App ' + x.c.slice(1) : '浏览器') : '' }}<span v-if="i === 0" class="dd-sub">{{ ago(x.b) }}</span></div></div>
       </section>
       <section class="dd-sec"><h4>账号（{{ info.users.length }}）</h4>
         <p v-if="!info.users.length" class="dd-empty sm">没有账号绑定这台</p>

@@ -24,6 +24,7 @@ import { installAppAuth, appStrict } from './appauth.js';
 import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
+import { installOpenStats } from './openstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
@@ -1884,6 +1885,7 @@ export async function hubFetch(req, env) {
 			const { st, ...rest } = r; return J(rest, st);
 		}
 		// 看门狗统计（用户 11/30 16:33）：?days=1 / 7 / 30
+		if (a[0] === 'openstats' && !a[1] && req.method === 'GET') return J({ ok: true, ...(await H.openStats(u.searchParams.get('days'))) });
 		if (a[0] === 'wdstats' && !a[1] && req.method === 'GET') { let latest = ''; try { latest = (await routerVerInfo(env)).version || ''; } catch (e) {} return J({ ok: true, ...(await H.wdStats(+u.searchParams.get('days') || 7, String(latest).replace(/^v/, ''))) }); }
 		if (a[0] === 'devices' && SUB_RE.test(a[1] || '') && a[2] === 'detail' && req.method === 'GET') { const { st, ...rest } = await H.adminDeviceDetail(a[1]); return J(rest, st); }
 		if (a[0] === 'devices' && SUB_RE.test(a[1] || '') && req.method === 'POST') {
@@ -2615,6 +2617,7 @@ installOldVer(Hub);
 installHotRo(Hub);
 installVpush(Hub);
 installWdStats(Hub);
+installOpenStats(Hub);
 installV5(Hub);
 installFam(Hub);
 installInst(Hub);

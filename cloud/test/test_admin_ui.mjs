@@ -62,7 +62,7 @@ ok('[准备] 安装失败上报成功', !!RP.code, JSON.stringify(RP));
 await H.errLog('/api/test', 'TypeError: 模拟出错\n    at hub.js:1');
 await H.mailLog('ming@x.com', '我们收到了你上报的安装问题', true, '');
 /* ---------- 浏览器 ---------- */
-const PAGES = ['dashboard', 'chat', 'feedback', 'ann', 'devices', 'users', 'hot', 'applications', 'invites', 'renewals', 'visits', 'logins', 'oplog', 'mails', 'errors', 'settings'];
+const PAGES = ['dashboard', 'chat', 'feedback', 'ann', 'devices', 'openstats', 'users', 'hot', 'applications', 'invites', 'renewals', 'visits', 'logins', 'oplog', 'mails', 'errors', 'settings'];
 const DEV = {
 	android: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Linux; Android 14; 23127PN0CC) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' },
 	iphone: { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' },
@@ -148,6 +148,18 @@ for (const [dn, dv] of Object.entries(DEV)) for (const dark of [false, true]) {
 	await W(4200);
 	ok('用户的新消息几秒内自动出现（不用刷新）' + sfx, (await page.textContent('.chat-msgs')).includes('好的谢谢 ' + dn));
 	await shot('chat-reply');
+	// 6.1 已读、撤回（用户 11/30 21:07）：自己发的写「已读 / 未读」，2 分钟内有「撤回」；用户读了几秒内变「已读」；对方撤回的几秒内换掉
+	const meta = async () => (await page.locator('.chat-row.me .chat-meta').last().textContent()) || '';
+	ok('自己发的：写「未读」、有「撤回」按钮' + sfx, /未读/.test(await meta()) && (await page.locator('.chat-row.me .chat-rcb').count()) >= 1, await meta());
+	await api('/api/chat', { sub: R1.sub, rkey: R1.rkey, op: 'get', after: 0, read: true }); await W(4200);
+	ok('用户打开对话以后：几秒内变「已读」' + sfx, /已读/.test(await meta()), await meta());
+	const ur = await api('/api/chat', { sub: R1.sub, rkey: R1.rkey, op: 'send', text: '这句马上撤回 ' + dn });
+	await W(4200);
+	await api('/api/chat', { sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: ur.msg.s }); await W(4200);
+	ok('对方撤回：几秒内换成「撤回了一条消息」' + sfx, !(await page.textContent('.chat-msgs')).includes('这句马上撤回 ' + dn) && (await page.locator('.chat-rc').count()) >= 1);
+	await page.locator('.chat-row.me .chat-rcb').last().click(); await W(1500);
+	ok('点自己的「撤回」：换成「你撤回了一条消息」' + sfx, /你撤回了一条消息/.test(await page.textContent('.chat-msgs')));
+	await shot('chat-recall');
 	// 反馈：截图显示、标已修复（发邮件）
 	await page.goto(B + '/admin#/feedback'); await W(1500);
 	await page.click('.segmented button:has-text("全部")'); await W(800);

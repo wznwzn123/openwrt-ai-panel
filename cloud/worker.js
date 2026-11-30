@@ -401,7 +401,9 @@ export class Watch extends DurableObject {
 					// 上线记录（用户 11/30 12:06「全部信息里面要有上线信息，是打开面板的时间」）：面板开着时每分钟刷新一次 po，
 					// 隔了 30 分钟以上算新的一次；每次记 { a: 开始, b: 最后一次用（秒）}，留最近 100 次
 					const h = (await this.ctx.storage.get('poh')) || [];
-					if (h[0] && po - h[0].b < 1800) h[0].b = po; else h.unshift({ a: po, b: po });
+					// 6.1 每次记下用什么打开的（#125）：c = 'a6.1.0'（安卓 App 和版本）/ 'b'（浏览器）；老路由器不报就没有
+					const pc = typeof rep.pc === 'string' && /^(a[0-9][0-9.]{0,11}|b)$/.test(rep.pc) ? rep.pc : '';
+					if (h[0] && po - h[0].b < 1800) { h[0].b = po; if (pc) h[0].c = pc; } else h.unshift(pc ? { a: po, b: po, c: pc } : { a: po, b: po });
 					await this.ctx.storage.put('poh', h.slice(0, 100));
 				}
 			}
@@ -472,7 +474,7 @@ export class Watch extends DurableObject {
 		return {
 			s: db.s || null, label: LABEL, last: (db.r && db.r.last) || 0, rep: pick, t: db.t || null, probe: db.probe || null,
 			events: (m.get('ev') || []).slice(0, 50), notes: (m.get('nlog') || []).slice(0, 50).map((x) => ({ t: x.t, title: x.title, body: x.body, lvl: x.lvl })),
-			phones: (m.get('subs') || []).length, po: (+m.get('po') || 0) * 1000, poh: (m.get('poh') || []).map((x) => ({ a: x.a * 1000, b: x.b * 1000 })),
+			phones: (m.get('subs') || []).length, po: (+m.get('po') || 0) * 1000, poh: (m.get('poh') || []).map((x) => ({ a: x.a * 1000, b: x.b * 1000, c: x.c || '' })),
 			wdl: (m.get('wdl') || []).slice(0, 50), rb: (m.get('rb') || []).slice(0, 20),
 			bk: (m.get('bkl') || []).map((b) => ({ at: b.at, size: b.size, kind: b.kind || '', name: String(b.name || '').slice(0, 60), enc: !!b.enc, files: Array.isArray(b.files) ? b.files.length : +b.files || 0 })),
 		};
@@ -483,6 +485,11 @@ export class Watch extends DurableObject {
 		const ev = m.get('ev') || [], rep = (db.r && db.r.rep) || {};
 		const items = wdItems({ ev, wdl: m.get('wdl'), rb: m.get('rb'), s: db.s, rep }, now).filter((x) => x.e === 0 || (x.e > 0 ? x.e : x.t) >= since);
 		return { items, ver: String(rep.ver || ''), hot: +rep.hot || 0, ed: String(rep.ed || ''), st: (db.s && db.s.state) || '', last: (db.r && db.r.last) || 0, cut: ev.length >= MAX_EV ? ev[ev.length - 1].t : 0 };
+	}
+	// 后台「打开方式」（6.1 #125）：这段时间里打开面板的每一次（开始、最后一次用、用什么打开的）
+	async openStats(since) {
+		const db = await this.load(), rep = (db.r && db.r.rep) || {}, h = (await this.ctx.storage.get('poh')) || [];
+		return { h: h.filter((x) => x.b * 1000 >= since), ver: String(rep.ver || ''), hot: +rep.hot || 0 };
 	}
 	// 云端备份：每份切成 120KB 一块存（兼容旧式存储每个值 128KB 的上限），最多留 BK_MAX 份
 	async bkList() { return (await this.ctx.storage.get('bkl')) || []; }

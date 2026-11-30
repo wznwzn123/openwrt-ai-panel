@@ -84,6 +84,7 @@ run a
 ok '本机能解析：DNS 正常' '[ "$(st a DNS)" = ok ] && ! grep -q dns "$W/a/events.log" 2>/dev/null'
 ok '只问 IPv4 地址（-type=a），本机一次就够' 'grep -q "www.baidu.com 127.0.0.1 a" "$W/ns.calls" && [ "$(grep -c . "$W/ns.calls")" = 2 ]'
 ok '心跳里 DNS 正常、没有原因' 'grep -q "\"dns\":\"ok\"" "$W/beat.json" && grep -q "\"dnsw\":\"\"" "$W/beat.json"'
+ok '心跳带上用什么打开的面板（pc，6.1）且后面的字段没错位' 'grep -q "\"pc\":\"[ab0-9.]*\",\"hot\":[0-9]*,\"px\":" "$W/beat.json"'
 
 # ---- 2. 不回 IPv6 那一问的 DNS：以前会等过时间误报，现在只问 IPv4 ----
 ns 127.0.0.1 aaaa
