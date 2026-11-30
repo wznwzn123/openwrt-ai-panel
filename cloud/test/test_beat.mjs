@@ -135,6 +135,10 @@ hh = (await obj.adminInfo()).poh;
 ok('[上线记录] 最多留 100 次，最新的在前', hh.length === 100 && hh[0].a === T - (T % 1000) && hh[0].a > hh[99].a, hh.length);
 const ai = await obj.adminInfo();
 ok('[上线记录] 后台详细信息里不给钥匙', !JSON.stringify(ai).includes('"rk"') && !JSON.stringify(ai).includes('"pt"') && !JSON.stringify(ai).includes('"tk"'), Object.keys(ai).join(','));
+// 6.0.2 V8 起 DNS 不通时心跳带原因（dnsw）：后台详细信息看得到；原因变了马上交给 Durable Object
+T += 60e3; await obj.beat('r', { ...OK, dns: 'down', dnsw: '本机超时 · 53 端口：dnsmasq' });
+ok('[DNS 原因] 后台详细信息里有 dnsw', (await obj.adminInfo()).rep.dnsw === '本机超时 · 53 端口：dnsmasq');
+ok('[DNS 原因] dnsw 变了算状态变了（马上交）', mod.beatSig({ ...OK, dns: 'down', dnsw: 'a' }) !== mod.beatSig({ ...OK, dns: 'down', dnsw: 'b' }));
 Date.now = realNow;
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] !== undefined && !x[1] ? '（' + String(x[2]).slice(0, 200) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);

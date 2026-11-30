@@ -47,6 +47,9 @@ await api('/api/admin/devices/' + R1.sub + '/note', { note: '阿明家' }, ADM);
 // 5.2.3 的老路由器：心跳不报打开面板的时间
 const R2 = await api('/api/register', { invite: inv, name: '书房 iStoreOS', model: 'Hlink H28K' });
 await env.W.get('dev:' + R2.sub).beat('r', { wan: 'ok', net: 'ok', dns: 'down', tun: 'ok', panel: 'ok', clash: 'ok', ready: 1, up: 600, mem: 200, ver: '5.2.3' });
+// 6.0.2 V8 起 DNS 不通时心跳带原因（用户 11/30 13:17「全部都要修复」）
+const R3 = await api('/api/register', { invite: inv, name: '阳台 ImmortalWrt', model: 'Xiaomi AX3000T' });
+await env.W.get('dev:' + R3.sub).beat('r', { ...rep(0), dns: 'down', dnsw: '本机超时 局域网地址超时 · 53 端口：dnsmasq · 转给的 7874 端口没有程序', hot: 8 });
 const det = await api('/api/admin/devices/' + R1.sub + '/detail', null, ADM);
 ok('[接口] 详细信息：官网记录、心跳、上线记录两次、推版本、操作记录', det.ok && det.d.sub === R1.sub && det.w && det.w.rep.mem === 312 && det.w.poh.length === 2 && det.vp && det.vp.ver === '6.0.3' && det.alog.length >= 1, JSON.stringify(det).slice(0, 400));
 ok('[接口] 不给钥匙、推送地址、重装摘要', !JSON.stringify(det).includes(R1.rkey) && !('rr' in det.d) && !/endpoint/.test(JSON.stringify(det)));
@@ -105,7 +108,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		const t = (await page.locator('.dd').innerText()).replace(/\s+/g, ' ');
 		ok('详细信息：每一块都在' + sfx, ['基本', '托管服务', '心跳和状态', '上线记录（打开面板）', '账号', '版本和补丁', '云端备份', '状态记录', '发给手机的通知', '这台的记录', '后台操作记录'].every((x) => t.includes(x)), t.slice(0, 300));
 		ok('基本：名称、编号、型号、邀请码、备注' + sfx, t.includes('客厅 Kwrt') && t.includes(R1.sub) && t.includes('JDCloud RE-SS-01') && t.includes(inv) && t.includes('阿明家'));
-		ok('心跳：面板版本 v6.0.2 V6、AI 版、外网正常、代理插件进程不通、开机 1 天 6 小时、内存 312 MB、OpenClash 在跑' + sfx, /v6\.0\.2 V6/.test(t) && /AI 版/.test(t) && /外网 正常/.test(t) && /代理插件进程 不通/.test(t) && /开机多久 1 天 6 小时/.test(t) && /可用内存 312 MB/.test(t) && /OpenClash 在跑/.test(t), t.slice(0, 600));
+		ok('心跳：面板版本 v6.0.2 V6、AI 版、宽带外网正常、代理插件进程不通、开机 1 天 6 小时、内存 312 MB、OpenClash 在跑' + sfx, /v6\.0\.2 V6/.test(t) && /AI 版/.test(t) && /宽带 正常/.test(t) && /外网 正常/.test(t) && !/上网 正常/.test(t) && /代理插件进程 不通/.test(t) && /开机多久 1 天 6 小时/.test(t) && /可用内存 312 MB/.test(t) && /OpenClash 在跑/.test(t), t.slice(0, 600));
 		ok('上线记录：两次（隔了 30 分钟以上算新的一次），最近一次写「用了 5 分钟」' + sfx, (await page.locator('.dd-sec', { hasText: '上线记录' }).locator('.dd-li').count()) === 2 && /用了 5 分钟/.test(t), t.slice(t.indexOf('上线记录'), t.indexOf('上线记录') + 160));
 		ok('推版本、通知、操作记录' + sfx, /开发者推的版本 v6\.0\.3 · 等主人确认/.test(t) && t.includes('新设备连上了：iPhone') && /vpush/.test(t));
 		ok('不出现路由器钥匙' + sfx, !(await page.content()).includes(R1.rkey));
@@ -119,6 +122,11 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		const t2 = (await page.locator('.dd').innerText()).replace(/\s+/g, ' ');
 		ok('5.2.3 的老路由器：上线记录写「v5.2.3 的面板不报，6.0.1 起才有」，不写「没打开过」；DNS 有问题' + sfx, t2.includes('v5.2.3 的面板不报，6.0.1 起才有') && /最后打开面板 5\.x 不报/.test(t2) && !t2.includes('没打开过') && !t2.includes('没记录') && /DNS 不通|DNS 有问题/.test(t2), t2.slice(t2.indexOf('心跳和状态'), t2.indexOf('心跳和状态') + 400));
 		await page.locator('.dd-sec', { hasText: '上线记录' }).scrollIntoViewIfNeeded(); await shot('old');
+		await page.locator('.drawer .icon-btn, .drawer [aria-label="关闭"]').first().click().catch(() => page.keyboard.press('Escape')); await W(500);
+		await page.locator('.hub-row', { hasText: '阳台 ImmortalWrt' }).getByRole('button', { name: '详细信息' }).click(); await W(1500);
+		const t3 = (await page.locator('.dd').innerText()).replace(/\s+/g, ' ');
+		ok('DNS 不通：写出原因（哪个程序、转给的端口）' + sfx, t3.includes('DNS 不通：本机超时 局域网地址超时 · 53 端口：dnsmasq · 转给的 7874 端口没有程序'), t3.slice(t3.indexOf('DNS'), t3.indexOf('DNS') + 120));
+		await page.locator('.dd-sec', { hasText: '心跳和状态' }).scrollIntoViewIfNeeded(); await shot('dnsw');
 		ok('页面没有脚本报错' + sfx, !errs.length, errs.join(' | '));
 	} catch (e) { ok('没出意外' + sfx, false, e.message); }
 	await ctx.close();

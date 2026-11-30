@@ -2,7 +2,8 @@
 # 路由器看门狗：每 30 秒检查一次 宽带 / 外网 / DNS / 隧道 / 面板服务 / OpenClash，
 # 出问题时自动修复，并把原因记到 /etc/claude-mcp/events.log（在闪存上，断电重启也不会丢）。
 # 用法：cmcp-watchdog run | once | shutdown
-# 测试用环境变量：FAKE_WAN/FAKE_GW/FAKE_NET/FAKE_DNS/FAKE_TPID/FAKE_READY/FAKE_PANEL/FAKE_CLASH/FAKE_TGONE，DRYRUN=1 不真的重启
+# 测试用环境变量：FAKE_WAN/FAKE_GW/FAKE_NET/FAKE_DNS/FAKE_TPID/FAKE_READY/FAKE_PANEL/FAKE_CLASH/FAKE_TGONE，DRYRUN=1 不真的重启；
+#   DNS 检查：WD_NSTO（nslookup 等几秒）、WD_UDP（代替 /proc/net/udp）、WD_RESOLV（代替 /etc/resolv.conf）
 
 D=${WD_DIR:-/etc/claude-mcp}
 EV=$D/events.log
@@ -63,7 +64,74 @@ p_wan() { [ -n "$FAKE_WAN" ] && { [ "$FAKE_WAN" = 1 ]; return; }; [ "$(wan_json 
 gw() { wan_json | jsonfilter -e '@.route[@.target="0.0.0.0"].nexthop' 2>/dev/null | head -n1; }
 p_gw() { [ -n "$FAKE_GW" ] && { [ "$FAKE_GW" = 1 ]; return; }; local g; g=$(gw); [ -z "$g" ] && return 0; ping -c1 -W2 "$g" >/dev/null 2>&1 || ping -c1 -W2 "$g" >/dev/null 2>&1; }
 p_net() { [ -n "$FAKE_NET" ] && { [ "$FAKE_NET" = 1 ]; return; }; for h in 223.5.5.5 119.29.29.29 1.1.1.1; do ping -c1 -W2 $h >/dev/null 2>&1 && return 0; done; return 1; }
-p_dns() { [ -n "$FAKE_DNS" ] && { [ "$FAKE_DNS" = 1 ]; return; }; timeout 6 nslookup www.baidu.com 127.0.0.1 2>/dev/null | grep -q '^Name:' || timeout 6 nslookup www.qq.com 127.0.0.1 2>/dev/null | grep -q '^Name:'; }
+# DNS（用户 11/30 13:07：有台路由器上网正常，却从 11/27 起一直报「DNS 有问题」）：
+# - 只问 IPv4 地址（-type=a）：nslookup 不带它时 IPv4、IPv6 都问、都要等回答，有的 DNS 设置不回 IPv6 那一问，等过时间就误报
+# - 先问本机（127.0.0.1）；不通再问局域网地址（家里设备问的是它，有的 DNS 程序只听局域网地址）
+# - 53 端口上没有程序、DHCP 又把 DNS 交给了别的设备（或者这台不发地址）：问路由器自己用的上游
+# 都不通才算不通；原因（哪个程序、超时还是出错、转给的端口有没有程序）记在 DNSW，报给官网、写进记录（只有程序名和端口，不含网址和 IP）
+NST=
+nsq() { # nsq 服务器 域名 → 0 = 解析出来了；NSR = 不通的样子（超时 / 回了出错 …）
+	local o
+	if [ "$NST" != 0 ]; then
+		o=$(timeout ${WD_NSTO:-5} nslookup -type=a "$2" "$1" 2>&1)
+		case "$o" in *[Uu]sage:*|*"unrecognized option"*|*"invalid option"*) NST=0 ;; esac
+	fi
+	[ "$NST" = 0 ] && o=$(timeout ${WD_NSTO:-5} nslookup "$2" "$1" 2>&1)
+	if printf '%s\n' "$o" | grep -q '^Name:'; then NSR=ok; return 0; fi
+	case "$o" in
+		*NXDOMAIN*) NSR='说没有这个域名' ;;
+		*SERVFAIL*) NSR='回了出错' ;;
+		*REFUSED*) NSR='拒绝了' ;;
+		*"onnection refused"*) NSR='连不上' ;;
+		*"No answer"*|*"Can't find"*) NSR='没给地址' ;;
+		*) NSR='超时' ;;
+	esac
+	return 1
+}
+nsq2() { # 两个域名都试（第一个超时就不再试：服务器没回应，换域名也一样）
+	nsq "$1" www.baidu.com && return 0
+	[ "$NSR" = 超时 ] && return 1
+	nsq "$1" www.qq.com
+}
+# UDP 端口上有没有程序在听：看 /proc（不靠 netstat，精简固件也有）
+# （关了 IPv6 的固件没有 /proc/net/udp6：只读存在的，不然 awk 报错会当成「没有程序」）
+uhas() {
+	local x f l=; x=$(printf '%04X' "$1")
+	for f in ${WD_UDP:-/proc/net/udp /proc/net/udp6}; do [ -r "$f" ] && l="$l $f"; done
+	[ -n "$l" ] || return 0
+	awk -v x="$x" 'FNR > 1 { n = split($2, a, ":"); if (a[n] == x) f = 1 } END { exit !f }' $l 2>/dev/null
+}
+# 听这个 UDP 端口的程序名（netstat 能显示程序时才有）
+uprog() { netstat -lnup 2>/dev/null | awk -v p="$1" '$1 ~ /^udp/ { n = split($4, a, ":"); if (a[n] != p) next; m = $NF; sub(/^[0-9]+\//, "", m); gsub(/[^A-Za-z0-9._-]/, "", m); if (m != "" && m !~ /^[0-9]/ && !s[m]++) printf "%s%s", (c++ ? "、" : ""), m }'; }
+# dnsmasq 转给本机哪些端口（OpenClash 7874、MosDNS 5335、SmartDNS 6053 这类）
+dfwd() { uci -q get dhcp.@dnsmasq[0].server 2>/dev/null | tr ' ' '\n' | sed -n 's/^127\.0\.0\.1#\([0-9][0-9]*\)$/\1/p; s/^::1#\([0-9][0-9]*\)$/\1/p' | head -n 3; }
+p_dns() {
+	[ -n "$FAKE_DNS" ] && { [ "$FAKE_DNS" = 1 ]; return; }
+	local r lan s p f n
+	nsq2 127.0.0.1 && return 0
+	r="本机$NSR"
+	lan=$(uci -q get network.lan.ipaddr 2>/dev/null); lan=${lan%% *}; lan=${lan%%/*}
+	if [ -n "$lan" ]; then nsq2 "$lan" && return 0; r="$r 局域网地址$NSR"; fi
+	if ! uhas 53; then
+		# 53 端口上没有程序：DHCP 把 DNS 交给了别的设备（dhcp_option 6）或这台不发地址，就看路由器自己的上游
+		if uci -q get dhcp.lan.dhcp_option 2>/dev/null | grep -qE '(^| )6,' || [ "$(uci -q get dhcp.lan.ignore 2>/dev/null)" = 1 ]; then
+			for s in $(awk '$1 == "nameserver" && $2 !~ /^(127\.|::1$)/ { print $2 }' ${WD_RESOLV:-/etc/resolv.conf} 2>/dev/null | head -n 2); do nsq2 "$s" && return 0; done
+			DNSN='上游 DNS 没回应'; DNSW="$r · 53 端口没有程序 · 上游$NSR"; return 1
+		fi
+		DNSN='53 端口没有程序在听，家里设备问不到 DNS'; DNSW="$r · 53 端口没有程序"; return 1
+	fi
+	p=$(uprog 53); [ -n "$p" ] || p='DNS 程序'
+	# 程序名是英文时后面空一格（「dnsmasq 没回应」「DNS 程序没回应」）
+	local q="$p"; case "$p" in *[A-Za-z0-9]) q="$p " ;; esac
+	case "$r" in *超时*) n="${q}没回应" ;; *出错*) n="${q}回了出错" ;; *拒绝*) n="${q}拒绝了查询" ;; *) n="${q}解析不出来" ;; esac
+	DNSW="$r · 53 端口：$p"
+	for f in $(dfwd); do
+		if uhas "$f"; then s=$(uprog "$f"); DNSW="$DNSW · 转给 $f 端口（${s:-有程序}）"
+		else DNSW="$DNSW · 转给的 $f 端口没有程序"; n="${q}转给的 $f 端口没有程序在听"; fi
+	done
+	DNSN=$n
+	return 1
+}
 tpid() { [ -n "$FAKE_TPID" ] && { [ "$FAKE_TPID" = 0 ] || echo "$FAKE_TPID"; return; }; pidof cloudflared | awk '{print $1}'; }
 ready() {
 	[ -n "$FAKE_READY" ] && { echo "$FAKE_READY"; return; }
@@ -152,7 +220,7 @@ $(memtop)"
 # ---------- 状态 ----------
 load() {
 	WAN=ok; NET=ok; DNS=ok; TUN=ok; PANEL=ok; CLASH=ok; CLASH_PID=; TFAIL=0; PFAIL=0; DFAIL=0; CFAIL=0
-	WAN_T=0; NET_T=0; DNS_T=0; TUN_T=0; CLASH_T=0; LAST_RS=0; RS_LIST=; RSN=0; TGONE=0; HB_T=0; BOOT_DONE=0; MEMW=0; TCAUSE=; BT0=; BEAT_T=0; OOMN=; ASW_T=0; KERRN=; CLUE_T=0; MLOW=0; MD_T=0; MDL_T=0; MG_T=0; MG_D=; MGN=0; TB_T=0
+	WAN_T=0; NET_T=0; DNS_T=0; TUN_T=0; CLASH_T=0; LAST_RS=0; RS_LIST=; RSN=0; TGONE=0; HB_T=0; BOOT_DONE=0; MEMW=0; TCAUSE=; BT0=; BEAT_T=0; OOMN=; ASW_T=0; KERRN=; CLUE_T=0; MLOW=0; MD_T=0; MDL_T=0; MG_T=0; MG_D=; MGN=0; TB_T=0; DNSW=; DNSN=
 	[ -f "$ST" ] && . "$ST"
 }
 save() {
@@ -162,6 +230,8 @@ TFAIL=$TFAIL; PFAIL=$PFAIL; DFAIL=$DFAIL; CFAIL=$CFAIL
 WAN_T=$WAN_T; NET_T=$NET_T; DNS_T=$DNS_T; TUN_T=$TUN_T; CLASH_T=$CLASH_T; LAST_RS=$LAST_RS; RSN=$RSN; TGONE=$TGONE; HB_T=$HB_T; BOOT_DONE=$BOOT_DONE; MEMW=$MEMW
 TCAUSE="$TCAUSE"; BT0=$BT0; BEAT_T=$BEAT_T; OOMN=$OOMN; ASW_T=$ASW_T; KERRN=$KERRN; CLUE_T=$CLUE_T
 MLOW=$MLOW; MD_T=$MD_T; MDL_T=$MDL_T; MG_T=$MG_T; MG_D=$MG_D; MGN=$MGN; TB_T=$TB_T
+DNSW="$DNSW"
+DNSN="$DNSN"
 CHECK_T=$(now); READY=$RDY; TPID=$TP
 EOF
 	mv "$ST.tmp" "$ST"
@@ -302,8 +372,8 @@ cloud_beat() {
 	po=$(cat "${WD_POPEN:-/tmp/cmcp_popen}" 2>/dev/null | tr -dc '0-9'); hot=$(sed -n 's/^HOT=//p' $D/version 2>/dev/null | tr -dc '0-9')
 	# pa = 几秒前打开的：路由器时钟不准（比官网快 10 分钟以上）时官网用它算，不用 po（用户 11/28 18:09：刚发完消息后台却写「3 天前」）
 	local pa=-1; [ -n "$po" ] && pa=$(( $(date +%s) - po )); [ "$pa" -lt 0 ] 2>/dev/null && pa=0
-	j=$(printf '{"wan":"%s","net":"%s","dns":"%s","tun":"%s","panel":"%s","clash":"%s","ready":%s,"up":%s,"mem":%s,"slab":%s,"tcause":"%s","ver":"%s","ed":"%s","lan":"%s","po":%s,"pa":%s,"hot":%s,"px":"%s"}' \
-		"$WAN" "$NET" "$DNS" "$TUN" "$PANEL" "$CLASH" "${RDY:-0}" "$(cut -d. -f1 /proc/uptime)" "$(memavail)" "$(awk '/SUnreclaim/{print int($2/1024)}' /proc/meminfo)" "$(esc "$TCAUSE")" "$(sed -n 's/^VER=//p' $D/version 2>/dev/null | tr -dc '0-9a-z.')" "$ed" "$lan" "${po:-0}" "${pa:--1}" "${hot:-0}" "$PXALL")
+	j=$(printf '{"wan":"%s","net":"%s","dns":"%s","tun":"%s","panel":"%s","clash":"%s","ready":%s,"up":%s,"mem":%s,"slab":%s,"tcause":"%s","ver":"%s","ed":"%s","lan":"%s","po":%s,"pa":%s,"hot":%s,"px":"%s","dnsw":"%s"}' \
+		"$WAN" "$NET" "$DNS" "$TUN" "$PANEL" "$CLASH" "${RDY:-0}" "$(cut -d. -f1 /proc/uptime)" "$(memavail)" "$(awk '/SUnreclaim/{print int($2/1024)}' /proc/meminfo)" "$(esc "$TCAUSE")" "$(sed -n 's/^VER=//p' $D/version 2>/dev/null | tr -dc '0-9a-z.')" "$ed" "$lan" "${po:-0}" "${pa:--1}" "${hot:-0}" "$PXALL" "$([ "$DNS" = ok ] || esc "$DNSW")")
 	# 官网让路由器换版本（主账号在官网「我的路由器」里点的）：心跳的回复里带着指令
 	( r=$(curl -s -m 25 -X POST -H 'Content-Type: application/json' -d "$j" "$URL/beat/r/$RKEY" 2>/dev/null)
 	  v=$(printf '%s' "$r" | jsonfilter -e '@.annv' 2>/dev/null); [ -n "$v" ] && { date +%s > "$ANNB"; ann_sync "$v"; }
@@ -345,10 +415,11 @@ check() {
 	fi
 	if [ "$NET" = ok ]; then
 		if p_dns; then
-			if [ "$DNS" != ok ]; then ev ok dns "DNS 恢复正常（坏了 $(mins $DNS_T $t)）" "" "$DNS_T" "$t"; DNS=ok; fi; DFAIL=0
+			if [ "$DNS" != ok ]; then ev ok dns "DNS 恢复正常（坏了 $(mins $DNS_T $t)）" "" "$DNS_T" "$t"; DNS=ok; fi; DFAIL=0; DNSW=; DNSN=
 		else
 			DFAIL=$((DFAIL + 1))
-			if [ "$DNS" = ok ] && [ "$DFAIL" -ge 2 ]; then DNS=down; DNS_T=$t; ev err dns "DNS 解析失败：外网是通的，但域名解析不出来（代理插件或 dnsmasq 出了问题）" "$(logread 2>/dev/null | grep -E 'dnsmasq|openclash' | grep -v -E 'luci|dispatcher|uhttpd' | tail -n 5 | cut -c1-200)"; fi
+			if [ "$DNS" = ok ] && [ "$DFAIL" -ge 2 ]; then DNS=down; DNS_T=$t; ev err dns "DNS 解析失败：外网是通的，${DNSN:-但域名解析不出来}" "$DNSW
+$(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|chinadns|passwall|homeproxy|nikki|mihomo' | grep -v -E 'luci|dispatcher|uhttpd' | tail -n 5 | cut -c1-200)"; fi
 		fi
 	fi
 

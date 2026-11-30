@@ -398,7 +398,7 @@ export class Watch extends DurableObject {
 	async adminInfo() {
 		const db = await this.load(), m = await this.ctx.storage.get(['ev', 'nlog', 'subs', 'bkl', 'po', 'poh']);
 		const rep = (db.r && db.r.rep) || {}, pick = {};
-		for (const k of ['wan', 'net', 'dns', 'tun', 'panel', 'clash', 'ready', 'up', 'mem', 'slab', 'tcause', 'ver', 'ed', 'lan', 'po', 'pa', 'hot', 'px']) if (k in rep) pick[k] = typeof rep[k] === 'string' ? rep[k].slice(0, 200) : rep[k];
+		for (const k of ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'ready', 'up', 'mem', 'slab', 'tcause', 'ver', 'ed', 'lan', 'po', 'pa', 'hot', 'px']) if (k in rep) pick[k] = typeof rep[k] === 'string' ? rep[k].slice(0, 200) : rep[k];
 		return {
 			s: db.s || null, label: LABEL, last: (db.r && db.r.last) || 0, rep: pick, t: db.t || null, probe: db.probe || null,
 			events: (m.get('ev') || []).slice(0, 50), notes: (m.get('nlog') || []).slice(0, 50).map((x) => ({ t: x.t, title: x.title, body: x.body, lvl: x.lvl })),
@@ -483,7 +483,7 @@ export class Watch extends DurableObject {
 // 只看会影响判断的字段（隧道连接数 ready 会在 2～4 之间跳，不算变化）
 // po（最后有人用手机面板的时间）、hot（修复补丁编号）变了也要交过去：后台列表要用（用户 11/28）
 // px（装着的代理插件，6.0.1 V4 起报）变了也交过去（后台排查用，用户 11/28 18:12）
-const BEAT_KEYS = ['wan', 'net', 'dns', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px'];
+const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px'];
 export const beatSig = (rep) => JSON.stringify(BEAT_KEYS.map((k) => (rep && rep[k] != null ? rep[k] : null)));
 async function beatRoute(req, env, u, who, key) {
 	if (who !== 'r' && who !== 't') return J({ error: 'not found' }, 404);

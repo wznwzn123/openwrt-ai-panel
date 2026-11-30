@@ -71,7 +71,7 @@ const beat = computed<Row[]>(() => {
     ['现在', onText(s.state, w.last) + (s.msg ? '：' + s.msg : '') + (s.since ? '（' + ago(s.since) + '起）' : '')],
     ['最后一次心跳', w.last ? full(w.last) + '（' + ago(w.last) + '）' : '还没收到'],
     ['面板版本', r.ver ? 'v' + r.ver + (r.hot ? ' V' + r.hot : '') : ''], ['托管版本', ED[r.ed] || ''],
-    ['外网', ok(r.wan)], ['上网', ok(r.net)], ['DNS', ok(r.dns)], ['隧道', ok(r.tun)], ['面板', ok(r.panel)], ['代理插件进程', ok(r.clash)],
+    ['宽带', ok(r.wan)], ['外网', ok(r.net)], ['DNS', ok(r.dns) + (r.dns && r.dns !== 'ok' && r.dnsw ? '：' + r.dnsw : '')], ['隧道', ok(r.tun)], ['面板', ok(r.panel)], ['代理插件进程', ok(r.clash)],
     ['隧道上次断开的原因', r.tcause], ['开机多久', r.up != null ? dur(r.up) : ''], ['可用内存', r.mem != null ? mb(r.mem) : ''], ['内核占用内存', r.slab != null ? mb(r.slab) : ''],
     ['准备好了', r.ready != null ? (r.ready ? '是' : '还没') : ''], ['局域网面板地址', r.lan], ['代理插件', pxText(w.rep && 'px' in w.rep ? (String(r.px || '').split(',').filter(Boolean).map((x: string) => { const [id, en, run] = x.split(':'); return { id, en: en === '1', run: run === '1' } })) : null)],
     ['最后打开面板', w.po ? full(w.po) + '（' + ago(w.po) + '）' : /^v?[0-5]\./.test(String(r.ver || '')) ? '5.x 不报' : '没打开过'],
