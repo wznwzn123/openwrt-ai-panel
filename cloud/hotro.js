@@ -324,6 +324,17 @@ export function installHotRo(Hub) {
 			if (key.startsWith('s:')) { try { await this.watch(key.slice(2)).setHotc(); } catch (e) {} }
 			return { st: 200, ok: true };
 		}); },
+		// 后台「详细信息」：这台路由器每个补丁装没装好（托管版按专属网址编号认）
+		async hotOf(key) {
+			const kh = await kh8(key), out = [];
+			for (const [k, r] of await this.ctx.storage.list({ prefix: 'hr:' })) {
+				if (!r) continue;
+				const fs = (r.fails || []).filter((x) => x.kh === kh), ok = (r.okk || []).includes(kh), dm = r.dm && r.dm[kh];
+				if (!ok && !fs.length && !dm) continue;
+				out.push({ v: k.slice(3), base: r.base, n: r.n, ok, res: dm ? dm[1] : ok ? 'ok' : 'fail', fails: fs.map((x) => ({ err: x.err, at: x.at, c: x.c || 1, soft: !!x.soft, back: !!x.back })) });
+			}
+			return out.sort((a, b) => (a.base === b.base ? b.n - a.n : verNewer(b.base, a.base) ? 1 : -1));
+		},
 		async hotPins() { const m = {}; for (const [k, p] of await this.ctx.storage.list({ prefix: 'hp:s:' })) m[k.slice(5)] = p; return m; },
 		// 退回过的补丁（更新日志里不再显示）
 		// 有推送记录的基础版本（GitHub 接口被限流、存的列表里没有新版本时，后台「补丁」页照样列出来）

@@ -85,6 +85,8 @@ const overlap = (p) => p.evaluate(() => {
 // 每个补丁那一行（按 data-hot 找；别的行的记录里也可能写着「有了 V10」）
 const row = (page, n) => page.locator('.hot-row[data-hot="6.0.0-' + n + '"]');
 const W = (ms) => new Promise((z) => setTimeout(z, ms));
+// 按钮收进「更多」以后（用户 11/30 12:05）：点这一行的「更多」，再点菜单里的那一项
+const more = async (page, row, label) => { await row.locator('.mm-btn').click(); await new Promise((z) => setTimeout(z, 250)); await page.locator('.mm-pop .menu-item', { hasText: label }).first().click(); };
 const browser = await chromium.launch();
 for (const [dn, dv] of Object.entries(DEV)) {
 	const sfx = ' [' + dn + ']';
@@ -147,7 +149,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 			// 路由器列表：标「固定在 V9」，按钮「取消固定补丁」
 			await page.goto(B + '/admin#/devices'); await W(1400);
 			ok('路由器列表：标「固定在 V9」' + sfx, /固定在 V9/.test(await page.textContent('.content')));
-			await page.getByRole('button', { name: '取消固定补丁' }).click(); await W(400);
+			await more(page, page.locator('.hub-row', { hasText: '客厅 Kwrt' }), '取消固定补丁'); await W(400);
 			await page.locator('.modal').getByRole('button', { name: '取消固定' }).click(); await W(1200);
 			ok('取消固定' + sfx, !(await api('/api/admin/hot', undefined, ADM)).pins.length);
 			await page.goto(B + '/admin#/hot'); await W(1200);

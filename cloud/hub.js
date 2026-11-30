@@ -681,6 +681,27 @@ export class Hub extends DurableObject {
 		for (const [i, d] of list.entries()) out.push({ ...d, ver: vers[i], hot: (brs[i] && brs[i].hot) || 0, hotPin: pins[d.sub] || null, vp: vpView(vps.get(d.sub), vers[i]), po: (brs[i] && brs[i].po) || 0, px: (brs[i] && brs[i].px) || null, last: (brs[i] && brs[i].last) || 0, live: (brs[i] && brs[i].state) || '', ed: d.state === 'ok' ? this.edOf(d, brs[i]) : '', ov: ovm.get(d.sub) || null, ovOff: ovo.has(d.sub), prot: await this.isProtected(d), renewed: !!d.grants || rs.has(d.sub), purgeAt: d.offWhy === 'deleted' && d.delAt ? d.delAt + TRASH_DAYS * DAY : 0 });
 		return out;
 	}
+	// 后台「详细信息」（用户 11/30 12:01「在路由器加一个详细信息，要全部信息」）：官网存的这台路由器的全部记录、
+	// 路由器心跳报的每一项、状态和事件、发给手机的通知、云端备份列表、账号、补丁装没装好、推版本、升级提醒、开通和续期、操作记录。
+	// 不给钥匙（路由器钥匙、隧道钥匙）、备份内容、手机推送地址；兼容上报是匿名的，按设计跟专属网址编号对不上，不在这里
+	async adminDeviceDetail(sub) {
+		const d = await this.ctx.storage.get('d:' + sub);
+		if (!d) return { st: 404, error: '没有这台路由器' };
+		let w = null;
+		if (d.state === 'ok') try { w = await this.watch(sub).adminInfo(); } catch (e) {}
+		const users = [];
+		for (const uid of d.users || []) { const u = await this.ctx.storage.get('u:' + uid); users.push({ email: u ? u.email : '（账号已删除）', owner: uid === d.owner, sub: !!(d.subs && d.subs[uid]), perms: (d.subs && d.subs[uid] && d.subs[uid].perms) || null, off: !!(d.subs && d.subs[uid] && d.subs[uid].off) }); }
+		const alog = ((await this.ctx.storage.get('alog')) || []).filter((x) => x.target === sub).slice(0, 50);
+		const rl = ((await this.ctx.storage.get('rl:' + sub)) || []).slice(0, 50);
+		const ov = (await this.ctx.storage.get('ov:' + sub)) || null, ovOff = !!(await this.ctx.storage.get('ovoff:' + sub));
+		const ren = (await this.renewals()).filter((k) => k.sub === sub).map((k) => ({ code: k.code, days: k.days || 0, used: k.used || 0 }));
+		// 续期申请：审核过的（aplog）+ 正在等的（ap:sub）
+		const apNow = await this.ctx.storage.get('ap:' + sub);
+		const ap = (apNow && apNow.status === 'pending' ? [apNow] : []).concat(((await this.ctx.storage.get('aplog')) || []).filter((a) => a.sub === sub)).slice(0, 20).map((a) => ({ at: a.at || 0, decided: a.decided || 0, status: a.status || '', days: a.days || 0, email: a.email || '', note: a.note || '', reason: a.reason || '' }));
+		const ver = w && w.rep ? String(w.rep.ver || '') : '';
+		const { rr, ...dv } = d; // rr：重装时认这台用的摘要，不显示
+		return { st: 200, ok: true, d: { ...dv, joins: (d.joins || []).length }, w, users, alog, rl, ov, ovOff, pin: (await this.hotPins())[sub] || null, vp: vpView(await this.ctx.storage.get('vp:' + sub), ver), hot: await this.hotOf('s:' + sub), ren, ap };
+	}
 	// 发邮件给绑定了这台路由器的账号：停用（可恢复）/ 恢复了 / 彻底删除（附重新开通的方法）
 	async mailOwners(d, kind) {
 		if (!d || !this.env.RESEND_API_KEY) return false;
@@ -1853,6 +1874,7 @@ export async function hubFetch(req, env) {
 			if (r.st === 200) await H.alog('vpush_cancel', b.sub, '撤回推送');
 			const { st, ...rest } = r; return J(rest, st);
 		}
+		if (a[0] === 'devices' && SUB_RE.test(a[1] || '') && a[2] === 'detail' && req.method === 'GET') { const { st, ...rest } = await H.adminDeviceDetail(a[1]); return J(rest, st); }
 		if (a[0] === 'devices' && SUB_RE.test(a[1] || '') && req.method === 'POST') {
 			const op = a[2], sub = a[1], b = await body();
 			const done = async (r, what) => { if (r.st === 200 || r.ok === true) await H.alog(op, sub, what || ''); return r.st ? J(r.st === 200 ? r : { error: r.error }, r.st) : J(r); };

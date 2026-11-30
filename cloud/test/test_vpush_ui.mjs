@@ -62,6 +62,8 @@ const overlap = (p) => p.evaluate(() => {
 	return [...new Set(bad)].slice(0, 6).join('；');
 });
 const W = (ms) => new Promise((z) => setTimeout(z, ms));
+// 按钮收进「更多」以后（用户 11/30 12:05）：点这一行的「更多」，再点菜单里的那一项
+const more = async (page, row, label) => { await row.locator('.mm-btn').click(); await new Promise((z) => setTimeout(z, 250)); await page.locator('.mm-pop .menu-item', { hasText: label }).first().click(); };
 const browser = await chromium.launch();
 for (const [dn, dv] of Object.entries(DEV)) {
 	const sfx = ' [' + dn + ']';
@@ -75,8 +77,9 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await page.fill('input[type=password]', 'admin-key-1234567890'); await page.click('button[type=submit]'); await W(2000);
 		await page.goto(B + '/admin#/devices'); await W(1600);
 		const row = page.locator('.hub-row', { hasText: '客厅 Kwrt' });
-		ok('路由器列表：每台有「推版本」' + sfx, await row.getByRole('button', { name: '推版本' }).isVisible());
-		await row.getByRole('button', { name: '推版本' }).click(); await W(500);
+		await row.locator('.mm-btn').click(); await W(300);
+		ok('路由器列表：每台「更多」里有「推版本」' + sfx, await page.locator('.mm-pop .menu-item', { hasText: '推版本' }).isVisible());
+		await page.locator('.mm-pop .menu-item', { hasText: '推版本' }).click(); await W(500);
 		const mt = (await page.textContent('.modal')) || '';
 		ok('推版本：标题、现在的版本、主人点「装」才装、7 天作废、能写一句话；能选尝鲜版 v6.0.4（不勾推正式版 v6.0.3）' + sfx, /给「客厅 Kwrt」推版本/.test(mt) && /现在 v6\.0\.2/.test(mt) && /主人在面板里点「装」才装/.test(mt) && /7 天没点就作废/.test(mt) && /给主人看的一句话（选填）/.test(mt) && /推尝鲜版 v6\.0\.4（不勾推正式版 v6\.0\.3）/.test(mt), mt.slice(0, 300));
 		const o1 = await overlap(page), sw1 = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -89,9 +92,9 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		const vp = await S.get('vp:' + R1.sub);
 		ok('推送：推的是尝鲜版 v6.0.4、带着那句话' + sfx, vp && vp.ch === 'beta' && vp.ver === '6.0.4' && vp.note === '修了你反馈的覆写设置问题' && vp.st === 'wait', JSON.stringify(vp));
 		const txt = await page.textContent('.content');
-		ok('列表里标「推了 v6.0.4 尝鲜版 · 等主人确认」和那句话、有「撤回推送」' + sfx, /推了 v6\.0\.4 尝鲜版 · 等主人确认/.test(txt) && /推送说明：修了你反馈的覆写设置问题/.test(txt) && await row.getByRole('button', { name: '撤回推送' }).isVisible(), txt.slice(0, 300));
+		ok('列表里标「推了 v6.0.4 尝鲜版 · 等主人确认」和那句话、有「撤回推送」' + sfx, /推了 v6\.0\.4 尝鲜版 · 等主人确认/.test(txt) && /推送说明：修了你反馈的覆写设置问题/.test(txt) && await (async () => { await row.locator('.mm-btn').click(); await W(300); const v = await page.locator('.mm-pop .menu-item', { hasText: '撤回推送' }).isVisible(); await page.keyboard.press('Escape'); await W(200); return v; })(), txt.slice(0, 300));
 		// 在用尝鲜版的那台：只能退回正式版
-		await page.locator('.hub-row', { hasText: '书房' }).getByRole('button', { name: '推版本' }).click(); await W(500);
+		await more(page, page.locator('.hub-row', { hasText: '书房' }), '推版本'); await W(500);
 		const m2 = (await page.textContent('.modal')) || '';
 		ok('在用尝鲜版的：只能推「退回正式版 v6.0.3」，没有勾选' + sfx, /推退回正式版 v6\.0\.3/.test(m2) && !(await page.locator('.modal input[type=checkbox]').count()), m2.slice(0, 200));
 		await page.locator('.modal').getByRole('button', { name: '取消' }).click(); await W(400);
@@ -99,13 +102,13 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		ok('列表排版不重叠、不超出、没有横向滚动' + sfx, !o2 && sw2 <= dv.viewport.width + 1, o2 + ' 宽' + sw2);
 		await row.scrollIntoViewIfNeeded(); await shot('list');
 		if (dn === 'w1280') {
-			await row.getByRole('button', { name: '撤回推送' }).click(); await W(400);
+			await more(page, row, '撤回推送'); await W(400);
 			ok('撤回推送：确认框说清楚' + sfx, /主人打开面板不再看到 v6\.0\.4/.test(await page.textContent('.modal')));
 			await page.locator('.modal').getByRole('button', { name: '撤回' }).click(); await W(1200);
 			ok('撤回了：列表标「已撤回」' + sfx, (await S.get('vp:' + R1.sub)).st === 'cancel' && /推了 v6\.0\.4 尝鲜版 · 已撤回/.test(await page.textContent('.content')));
 		}
 		// 面板太旧（6.0.2-h4）：说清楚收不到卡片，没有尝鲜版可选
-		await page.locator('.hub-row', { hasText: '老面板' }).getByRole('button', { name: '推版本' }).click(); await W(500);
+		await more(page, page.locator('.hub-row', { hasText: '老面板' }), '推版本'); await W(500);
 		const m3 = (await page.textContent('.modal')) || '';
 		ok('面板太旧的：写清楚收不到推送卡片，只能推正式版' + sfx, /现在 v6\.0\.2-h4/.test(m3) && /这台面板太旧，收不到推送卡片/.test(m3) && /推正式版 v6\.0\.3/.test(m3) && !(await page.locator('.modal input[type=checkbox]').count()), m3.slice(0, 260));
 		await page.locator('.modal').getByRole('button', { name: '取消' }).click(); await W(400);

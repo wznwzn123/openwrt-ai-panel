@@ -89,6 +89,8 @@ const overlap = (p) => p.evaluate(() => {
 	return [...new Set(bad)].slice(0, 6).join('；');
 });
 const W = (ms) => new Promise((z) => setTimeout(z, ms));
+// 按钮收进「更多」以后（用户 11/30 12:05）：点这一行的「更多」，再点菜单里的那一项
+const more = async (page, row, label) => { await row.locator('.mm-btn').click(); await new Promise((z) => setTimeout(z, 250)); await page.locator('.mm-pop .menu-item', { hasText: label }).first().click(); };
 const browser = await chromium.launch();
 for (const [dn, dv] of Object.entries(DEV)) for (const dark of [false, true]) {
 	if (process.env.ONLY && process.env.ONLY !== dn + (dark ? '-dark' : '')) continue;
@@ -210,11 +212,11 @@ for (const [dn, dv] of Object.entries(DEV)) for (const dark of [false, true]) {
 		await page.goto(B + '/admin#/devices'); await W(1200);
 		{ const a = await page.locator('.hub-row', { hasText: '客厅 Kwrt' }).textContent(), b = await page.locator('.hub-row', { hasText: 'Xiaomi AX3000T' }).textContent();
 		ok('路由器：写最后打开面板的时间、在线、版本带补丁 V 编号；没连上过的写清楚（用户 11/28）' + sfx, /打开面板 3 小时前/.test(a) && /在线/.test(a) && /v6\.0\.0 V7/.test(a) && /还没连上/.test(b) && /打开面板 —/.test(b) && /现在在线 1 台/.test(await page.textContent('.content')), a.slice(0, 200) + ' | ' + b.slice(0, 160)); }
-		await page.locator('.hub-row', { hasText: '客厅 Kwrt' }).locator('button:has-text("备注")').click(); await W(500);
+		await more(page, page.locator('.hub-row', { hasText: '客厅 Kwrt' }), '备注'); await W(500);
 		await page.fill('.ask-modal textarea', '阿明家，微信 ming'); await page.click('.modal-foot button:has-text("保存")'); await W(1000);
 		ok('路由器：备注保存了' + sfx, /阿明家/.test(await page.textContent('.hub-list')));
 		// 路由器：删除要输入编号
-		await page.locator('.hub-row', { hasText: 'OpenWrt' }).locator('button:has-text("删除")').click(); await W(500);
+		await more(page, page.locator('.hub-row', { hasText: 'OpenWrt' }), '删除'); await W(500);
 		ok('删除路由器：不输编号不能点' + sfx, await page.isDisabled('.modal-foot button:has-text("放进回收站")'));
 		await page.fill('.ask-modal input', R2.sub); await W(200);
 		await page.click('.modal-foot button:has-text("放进回收站")'); await W(1200);

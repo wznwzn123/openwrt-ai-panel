@@ -339,7 +339,17 @@ export class Watch extends DurableObject {
 			const pa = rep && rep.pa != null && rep.pa !== '' ? Math.floor(+rep.pa) : NaN;
 			let po = Math.floor(+(rep && rep.po)) || 0;
 			if (po > 1.6e9 && pa >= 0 && pa < 400 * 86400) po = Math.floor(now / 1000) - pa;
-			if (po > 1.6e9 && po * 1000 <= now + 600e3) { const old = +(await this.ctx.storage.get('po')) || 0; if (po > old) await this.ctx.storage.put('po', po); }
+			if (po > 1.6e9 && po * 1000 <= now + 600e3) {
+				const old = +(await this.ctx.storage.get('po')) || 0;
+				if (po > old) {
+					await this.ctx.storage.put('po', po);
+					// 上线记录（用户 11/30 12:06「全部信息里面要有上线信息，是打开面板的时间」）：面板开着时每分钟刷新一次 po，
+					// 隔了 30 分钟以上算新的一次；每次记 { a: 开始, b: 最后一次用（秒）}，留最近 100 次
+					const h = (await this.ctx.storage.get('poh')) || [];
+					if (h[0] && po - h[0].b < 1800) h[0].b = po; else h.unshift({ a: po, b: po });
+					await this.ctx.storage.put('poh', h.slice(0, 100));
+				}
+			}
 		} else {
 			db.t = { last: now, first: (db.t && db.t.first) || now };
 			await this.ctx.storage.put('t', db.t);
@@ -385,6 +395,19 @@ export class Watch extends DurableObject {
 	}
 	async clear() {
 		await this.ctx.storage.put('ev', []);
+	}
+	// 后台「详细信息」（用户 11/30 12:01「要全部信息」）：心跳报的每一项、状态、事件、发给手机的通知、几台手机收推送、云端备份列表。
+	// 钥匙（路由器钥匙、隧道钥匙）、备份内容、手机的推送地址不给
+	async adminInfo() {
+		const db = await this.load(), m = await this.ctx.storage.get(['ev', 'nlog', 'subs', 'bkl', 'po', 'poh']);
+		const rep = (db.r && db.r.rep) || {}, pick = {};
+		for (const k of ['wan', 'net', 'dns', 'tun', 'panel', 'clash', 'ready', 'up', 'mem', 'slab', 'tcause', 'ver', 'ed', 'lan', 'po', 'pa', 'hot', 'px']) if (k in rep) pick[k] = typeof rep[k] === 'string' ? rep[k].slice(0, 200) : rep[k];
+		return {
+			s: db.s || null, label: LABEL, last: (db.r && db.r.last) || 0, rep: pick, t: db.t || null, probe: db.probe || null,
+			events: (m.get('ev') || []).slice(0, 50), notes: (m.get('nlog') || []).slice(0, 50).map((x) => ({ t: x.t, title: x.title, body: x.body, lvl: x.lvl })),
+			phones: (m.get('subs') || []).length, po: (+m.get('po') || 0) * 1000, poh: (m.get('poh') || []).map((x) => ({ a: x.a * 1000, b: x.b * 1000 })),
+			bk: (m.get('bkl') || []).map((b) => ({ at: b.at, size: b.size, kind: b.kind || '', name: String(b.name || '').slice(0, 60), enc: !!b.enc, files: Array.isArray(b.files) ? b.files.length : +b.files || 0 })),
+		};
 	}
 	// 云端备份：每份切成 120KB 一块存（兼容旧式存储每个值 128KB 的上限），最多留 BK_MAX 份
 	async bkList() { return (await this.ctx.storage.get('bkl')) || []; }

@@ -113,6 +113,28 @@ ok('时钟快 1 小时的路由器：按 pa 算成 30 秒前', b.po === (Math.fl
 const po2 = b.po;
 T += 60e3; await call('/cloud/beat/r/rk', { ...OK, po: Math.floor(T / 1000) + 3600, pa: -1, hot: 7 });
 ok('pa = -1（没打开过）：不改', (await obj.brief()).po === po2);
+// 上线记录（用户 11/30 12:06「全部信息里面要有上线信息，是打开面板的时间」）：隔 30 分钟以上算新的一次，留最近 100 次
+await storage.delete('po'); await storage.delete('poh');
+const po = async (sec) => obj.beat('r', { ...OK, po: sec, pa: Math.floor(T / 1000) - sec });
+T += 60e3; await po(Math.floor(T / 1000));
+for (let i = 0; i < 10; i++) { T += 60e3; await po(Math.floor(T / 1000)); }
+let hh = (await obj.adminInfo()).poh;
+ok('[上线记录] 面板开着 10 分钟（每分钟刷新一次）：算一次，起止差 10 分钟', hh.length === 1 && hh[0].b - hh[0].a === 600e3, JSON.stringify(hh));
+T += 29 * 60e3; await po(Math.floor(T / 1000));
+hh = (await obj.adminInfo()).poh;
+ok('[上线记录] 隔 29 分钟又打开：还是这一次', hh.length === 1 && hh[0].b - hh[0].a === 39 * 60e3, JSON.stringify(hh));
+T += 31 * 60e3; await po(Math.floor(T / 1000));
+hh = (await obj.adminInfo()).poh;
+ok('[上线记录] 隔 31 分钟再打开：新的一次，排在最前', hh.length === 2 && hh[0].a === hh[0].b && hh[0].a === T - (T % 1000) && hh[1].b - hh[1].a === 39 * 60e3, JSON.stringify(hh));
+T += 60e3; await obj.beat('r', { ...OK, po: 0 });
+ok('[上线记录] 路由器重启后报 0：不记', (await obj.adminInfo()).poh.length === 2);
+T += 60e3; await obj.beat('r', { ...OK, po: Math.floor(T / 1000) - 7200, pa: 7200 });
+ok('[上线记录] 报的时间比上次还早：不记', (await obj.adminInfo()).poh.length === 2);
+for (let i = 0; i < 120; i++) { T += 3600e3; await po(Math.floor(T / 1000)); }
+hh = (await obj.adminInfo()).poh;
+ok('[上线记录] 最多留 100 次，最新的在前', hh.length === 100 && hh[0].a === T - (T % 1000) && hh[0].a > hh[99].a, hh.length);
+const ai = await obj.adminInfo();
+ok('[上线记录] 后台详细信息里不给钥匙', !JSON.stringify(ai).includes('"rk"') && !JSON.stringify(ai).includes('"pt"') && !JSON.stringify(ai).includes('"tk"'), Object.keys(ai).join(','));
 Date.now = realNow;
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] !== undefined && !x[1] ? '（' + String(x[2]).slice(0, 200) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);

@@ -8,6 +8,8 @@ import TextInput from '@/components/ui/TextInput.vue'
 import FilterBar from '@/components/ui/FilterBar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import FamDrawer from '@/components/hub/FamDrawer.vue'
+import DevDrawer from '@/components/hub/DevDrawer.vue'
+import MoreMenu from '@/components/ui/MoreMenu.vue'
 import { get, post } from '@/api'
 import { ask } from '@/composables/ask'
 import { askDays } from '@/composables/days'
@@ -23,6 +25,18 @@ const latest = ref('')
 const beta = ref('') // 挑中的尝鲜版（#96 推版本用）
 const loading = ref(true)
 const fam = ref<{ sub: string; name: string }>({ sub: '', name: '' })
+const det = ref<{ sub: string; name: string }>({ sub: '', name: '' }) // 「详细信息」（用户 11/30 12:01）
+// 按钮太多（用户 11/30 12:05「美观一下，记得不要丢东西」）：加天数、详细信息、账号和权限留在外面，其余收进「更多」，一个都不少
+const moreOf = (d: any) => [
+  { label: '备注', on: () => op(d, 'note') },
+  ...(d.state === 'ok' && !d.off ? [{ label: '推版本', on: () => vpPush(d) }] : []),
+  ...(d.vp && d.vp.st === 'wait' ? [{ label: '撤回推送', on: () => vpCancel(d) }] : []),
+  ...(d.state === 'ok' && (d.hot || d.hotPin) ? [{ label: d.hotPin ? '取消固定补丁' : '退回补丁', on: () => hotPin(d) }] : []),
+  ...(d.state === 'ok' ? [{ label: d.ovOff ? '打开升级提醒' : '关掉升级提醒', on: () => ovToggle(d) }] : []),
+  { label: d.protect ? '取消保护' : '保护', on: () => op(d, d.protect ? 'unprotect' : 'protect') },
+  { label: d.off ? '解封' : '封禁', on: () => op(d, d.off ? 'on' : 'off') },
+  ...(!d.prot ? [{ label: '删除', danger: true, on: () => op(d, 'delete') }] : []),
+]
 const q = ref('')
 const f = ref('all')
 const live = (d: any) => d.state === 'ok' && d.offWhy !== 'deleted'
@@ -239,19 +253,13 @@ onMounted(load)
               <div v-if="vpShow(d) && d.vp.note" class="hub-note">推送说明：{{ d.vp.note }}</div>
               <div v-if="vpShow(d) && d.vp.st === 'fail' && d.vp.why" class="hub-note" style="color: var(--red-text)">没装成：{{ d.vp.why }}</div>
             </div>
-            <div class="hub-row-acts">
+            <div class="hub-row-acts dev-acts">
               <template v-if="d.offWhy === 'deleted'"><Button size="sm" variant="primary" @click="op(d, 'restore')">恢复</Button><Button size="sm" variant="danger" @click="op(d, 'purge')">彻底删除</Button></template>
               <template v-else>
                 <Button v-if="d.exp && d.state === 'ok'" size="sm" variant="primary" @click="op(d, 'extend')">加天数</Button>
+                <Button size="sm" @click="det = { sub: d.sub, name: d.name || d.sub }">详细信息</Button>
                 <Button v-if="d.state === 'ok'" size="sm" @click="fam = { sub: d.sub, name: d.name || d.sub }">账号和权限</Button>
-                <Button size="sm" @click="op(d, 'note')">备注</Button>
-                <Button size="sm" @click="op(d, d.off ? 'on' : 'off')">{{ d.off ? '解封' : '封禁' }}</Button>
-                <Button size="sm" @click="op(d, d.protect ? 'unprotect' : 'protect')">{{ d.protect ? '取消保护' : '保护' }}</Button>
-                <Button v-if="d.state === 'ok' && !d.off" size="sm" @click="vpPush(d)">推版本</Button>
-                <Button v-if="d.vp && d.vp.st === 'wait'" size="sm" @click="vpCancel(d)">撤回推送</Button>
-                <Button v-if="d.state === 'ok' && (d.hot || d.hotPin)" size="sm" @click="hotPin(d)">{{ d.hotPin ? '取消固定补丁' : '退回补丁' }}</Button>
-                <Button v-if="d.state === 'ok'" size="sm" @click="ovToggle(d)">{{ d.ovOff ? '打开升级提醒' : '关掉升级提醒' }}</Button>
-                <Button v-if="!d.prot" size="sm" variant="ghost" @click="op(d, 'delete')">删除</Button>
+                <MoreMenu :items="moreOf(d)" />
               </template>
             </div>
           </div>
@@ -260,6 +268,7 @@ onMounted(load)
       </Panel>
     </div>
     <FamDrawer :sub="fam.sub" :name="fam.name" @close="fam = { sub: '', name: '' }" @changed="load" />
+    <DevDrawer :sub="det.sub" :name="det.name" @close="det = { sub: '', name: '' }" />
   </div>
 </template>
 
