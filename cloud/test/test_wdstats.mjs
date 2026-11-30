@@ -122,6 +122,41 @@ ok('[范围] 回收站里的不算', rd.routers === 2 && !rd.per.some((x) => x.s
 // 纯函数：读不出来的那台跳过；记满了的提示
 const ag = wdAggregate([{ sub: 'a' }, { sub: 'b' }], [null, { items: [], cut: 5e12 }], { now: 6e12, since: 4e12, latest: '' });
 ok('[汇总] 读不出来的跳过；只留了最近 300 条的记下来', ag.routers === 2 && ag.probN === 0 && ag.cutN === 1);
+// 宽带一断外网也不通：同一段时间只算宽带；外网先坏、或者宽带好了外网还没好的照样算（用户 11/30 18:0x）
+{
+	const H = 3600e3, now = 10 * 864e5, since = now - 864e5;
+	const items = [
+		{ k: 'p_wan', t: now - 5 * H, e: 0, d: '宽带、外网 有问题' }, { k: 'p_net', t: now - 5 * H, e: 0, d: '宽带、外网 有问题' }, // 一起坏、都没好 → 只算宽带
+		{ k: 'p_wan', t: now - 20 * H, e: now - 18 * H, d: 'x' }, { k: 'p_net', t: now - 20 * H, e: now - 18 * H, d: 'x' }, // 一起坏一起好 → 只算宽带
+		{ k: 'p_net', t: now - 12 * H, e: now - 11 * H, d: '外网 有问题' }, // 只有外网 → 算
+	];
+	const b = { items: [{ k: 'p_wan', t: now - 3 * H, e: now - 2 * H, d: 'y' }, { k: 'p_net', t: now - 3 * H, e: now - H, d: 'y' }] }; // 宽带好了外网还没好 → 都算
+	const g = wdAggregate([{ sub: 'a' }, { sub: 'b' }], [{ items }, b], { now, since, latest: '' });
+	const tn = (k) => g.types.find((t) => t.k === k);
+	ok('[宽带外网] 跟宽带一起坏的外网不再单算', tn('p_wan').n === 3 && tn('p_net').n === 2 && tn('p_net').routers === 2, JSON.stringify(g.types.map((t) => [t.k, t.n])));
+	ok('[宽带外网] 还没好的只算一个', g.open === 1 && tn('p_net').open === 0);
+	ok('[宽带外网] 按路由器也不重复', g.per.find((x) => x.sub === 'a').k.p_net === 1 && g.per.find((x) => x.sub === 'a').k.p_wan === 2);
+}
+// 这段时间开始以前就离线、到现在还没回来：单独一类「离线超过 24 小时」，不算进出过问题、问题次数、现在还没好（用户 11/30 18:0x）
+{
+	const H = 3600e3, now = 10 * 864e5;
+	for (const [days, nm] of [[1, '离线超过 24 小时'], [7, '离线超过 7 天'], [30, '离线超过 30 天']]) {
+		const since = now - days * 864e5;
+		const devs = [{ sub: 'old1' }, { sub: 'old2' }, { sub: 'new1' }, { sub: 'back1' }, { sub: 'pw' }];
+		const res = [
+			{ items: [{ k: 'down', t: since - 3 * 864e5, e: 0, d: '路由器离线' }] }, // 早就离线、没回来
+			{ items: [{ k: 'down', t: since - H, e: 0, d: '路由器离线' }] }, // 这段时间开始前 1 小时离线
+			{ items: [{ k: 'down', t: now - 2 * H, e: 0, d: '路由器离线' }] }, // 这段时间里离线的照常算
+			{ items: [{ k: 'down', t: since - 2 * H, e: now - H, d: '路由器离线' }] }, // 早就离线但这段时间里回来了：照常算
+			{ items: [{ k: 'power', t: since - 864e5, e: 0, d: '断电或死机' }] }, // 断电、家里断网也一样
+		];
+		const g = wdAggregate(devs, res, { now, since, latest: '' });
+		const lo = g.types.find((t) => t.k === 'down_old'), dn = g.types.find((t) => t.k === 'down');
+		ok(`[早就离线 ${days} 天] 单独一类「${nm}」，排在最后`, lo && lo.name === nm && lo.routers === 3 && g.types[g.types.length - 1].k === 'down_old', JSON.stringify(g.types.map((t) => [t.k, t.name, t.routers])));
+		ok(`[早就离线 ${days} 天] 这段时间里离线的、回来了的照常算「路由器离线」`, dn && dn.routers === 2 && !g.types.some((t) => t.k === 'power'));
+		ok(`[早就离线 ${days} 天] 不算进出过问题、问题次数、现在还没好`, g.probN === 2 && g.n === 2 && g.open === 1 && g.per.length === 2 && !g.per.some((x) => /old|pw/.test(x.sub)), JSON.stringify({ p: g.probN, n: g.n, o: g.open }));
+	}
+}
 Date.now = realNow;
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] !== undefined && !x[1] ? '（' + String(x[2]).slice(0, 400) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);

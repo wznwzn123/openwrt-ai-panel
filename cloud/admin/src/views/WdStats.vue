@@ -74,8 +74,10 @@ async function remind(t: any) {
               <div v-for="t in of(grp.g)" :key="t.k" class="wd-type" :data-k="t.k">
                 <button type="button" class="wd-head" :aria-expanded="!!open[t.k]" @click="open[t.k] = !open[t.k]">
                   <span class="wd-name">{{ t.name }}</span>
-                  <span class="wd-tags"><Tag v-if="t.open" tone="danger">没好 {{ t.open }}</Tag><Tag tone="neutral">{{ t.n }} 次</Tag><Tag tone="neutral">{{ t.routers }} 台</Tag></span>
-                  <span class="wd-meta">{{ once(t) ? '' : '共 ' + dur(t.dur) + (t.avg ? ' · 平均 ' + dur(t.avg) : '') + ' · ' }}最近 {{ ago(t.last) }}</span>
+                  <span v-if="t.k === 'down_old'" class="wd-tags"><Tag tone="neutral">{{ t.routers }} 台</Tag></span>
+                  <span v-else class="wd-tags"><Tag v-if="t.open" tone="danger">没好 {{ t.open }}</Tag><Tag tone="neutral">{{ t.n }} 次</Tag><Tag tone="neutral">{{ t.routers }} 台</Tag></span>
+                  <span v-if="t.k === 'down_old'" class="wd-meta">最近一台 {{ ago(t.last) }}离线</span>
+                  <span v-else class="wd-meta">{{ once(t) ? '' : '共 ' + dur(t.dur) + (t.avg ? ' · 平均 ' + dur(t.avg) : '') + ' · ' }}最近 {{ ago(t.last) }}</span>
                   <svg class="wd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
                 <div v-if="open[t.k]" class="wd-body">
@@ -94,9 +96,10 @@ async function remind(t: any) {
                   <div class="wd-sec">
                     <div class="wd-sec-t wd-sec-row"><span>路由器</span><Button v-if="t.old.length" size="sm" icon="bell" @click="remind(t)">提醒 {{ t.old.length }} 台旧版本升级</Button></div>
                     <button v-for="s in t.list" :key="s.sub" type="button" class="wd-dev" @click="det = { sub: s.sub, name: s.name }">
-                      <span class="wd-dev-t"><b>{{ s.name }}</b><code>{{ s.sub }}</code><Tag v-if="s.open" tone="danger">没好</Tag><Tag v-if="s.old" tone="warn">旧版</Tag></span>
+                      <span class="wd-dev-t"><b>{{ s.name }}</b><code>{{ s.sub }}</code><Tag v-if="s.open && t.k !== 'down_old'" tone="danger">没好</Tag><Tag v-if="s.old" tone="warn">旧版</Tag></span>
                       <span class="wd-dm wd-own">{{ s.owner || '没绑账号' }}</span>
-                      <span class="wd-dm">{{ s.model || '型号未知' }} · {{ vt(s.ver, s.hot) }} · {{ s.n }} 次{{ s.dur ? ' · 共 ' + dur(s.dur) : '' }} · 最近 {{ ago(s.last) }}</span>
+                      <span v-if="t.k === 'down_old'" class="wd-dm">{{ s.model || '型号未知' }} · {{ vt(s.ver, s.hot) }} · {{ ago(s.last) }}离线</span>
+                      <span v-else class="wd-dm">{{ s.model || '型号未知' }} · {{ vt(s.ver, s.hot) }} · {{ s.n }} 次{{ s.dur ? ' · 共 ' + dur(s.dur) : '' }} · 最近 {{ ago(s.last) }}</span>
                       <span v-if="s.d" class="wd-ds">{{ s.d }}{{ s.b ? ' · ' + s.b : '' }}</span>
                     </button>
                   </div>
@@ -136,7 +139,7 @@ async function remind(t: any) {
 .wd-head:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
 .wd-name { grid-area: name; font-weight: 600; text-wrap: pretty; }
 .wd-tags { grid-area: tags; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.wd-meta { grid-area: meta; font-size: 12.5px; color: var(--ink-muted); text-wrap: pretty; }
+.wd-meta { grid-area: meta; font-size: 12.5px; color: var(--ink-muted); text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; }
 .wd-chev { grid-area: chev; width: 18px; height: 18px; color: var(--ink-muted); transition: transform .2s; }
 .wd-head[aria-expanded='true'] .wd-chev { transform: rotate(180deg); }
 .wd-body { display: grid; gap: 14px; padding: 2px 2px 16px; }

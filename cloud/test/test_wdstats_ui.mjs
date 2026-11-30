@@ -53,6 +53,11 @@ T += 10e3; await nn(A, { lvl: 'ok', kind: 'dns', title: 'DNS 恢复正常（坏�
 T += 200e3; await bt(A, { ...OK, up: 30, ver: '6.0.2', hot: 8 });
 T += 60e3; await nn(A, { lvl: 'warn', kind: 'mem', title: '内存快用完了（只剩 12MB），可能导致程序被系统杀掉' });
 T += 60e3; await bt(S, { ...OK, dns: 'down', up: 9000, ver: '5.2.3' });
+// 储藏室那台 40 天前就离线了、一直没回来（用户 11/30 18:0x：单独算一类，不算进这段时间「出过问题」）
+const E = await reg('储藏室 OpenWrt', 'Newifi D2');
+await bt(E, { ...OK, up: 100, ver: '6.0.3' });
+{ const ws = env.W.get(env.W.idFromName('dev:' + E.sub)).ctx.storage, t40 = T - 40 * 864e5;
+	await ws.put('s', { state: 'down', since: t40, key: '', msg: '路由器离线' }); await ws.put('ev', [{ t: t40, kind: 'cloud', st: 'down', key: '', msg: '路由器离线：可能断电，也可能家里断网', from: t40 / 1000 }]); }
 Date.now = realNow;
 const DEV = {
 	w320: { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
@@ -87,10 +92,18 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await page.fill('input[type=password]', 'admin-key-1234567890'); await page.click('button[type=submit]'); await W(2000);
 		await page.goto(B + '/admin#/wdstats'); await W(2000);
 		const t = (await page.locator('.page').innerText()).replace(/\s+/g, ' ');
-		ok('页面：标题、三个数（出过问题 2 / 3 台、5 次、现在还没好 1 个）' + sfx, t.includes('看门狗统计') && /出过问题 2 \/ 3 台/.test(t) && /问题次数 5 次/.test(t) && /现在还没好 1 个/.test(t), t.slice(0, 300));
+		ok('页面：标题、三个数（出过问题 2 / 4 台、5 次、现在还没好 1 个：40 天前就离线的不算）' + sfx, t.includes('看门狗统计') && /出过问题 2 \/ 4 台/.test(t) && /问题次数 5 次/.test(t) && /现在还没好 1 个/.test(t), t.slice(0, 300));
 		ok('分组：官网按心跳判断、路由器自己报的、重启' + sfx, t.includes('官网按心跳判断') && t.includes('路由器自己报的') && t.includes('重启'));
 		const dns = page.locator('.wd-type[data-k="p_dns"]');
 		ok('DNS 有问题：没好 1、2 次、2 台（还没好的排最前）' + sfx, /没好 1/.test(await dns.innerText()) && /2 次/.test(await dns.innerText()) && /2 台/.test(await dns.innerText()) && (await page.locator('.wd-grp').first().locator('.wd-type').first().getAttribute('data-k')) === 'p_dns');
+		const lo = page.locator('.wd-type[data-k="down_old"]'), lot = (await lo.innerText().catch(() => '')).replace(/\s+/g, ' ');
+		ok('「离线超过 7 天」单独一类，排在官网判断的最后，只写几台和什么时候离线的' + sfx, lot.includes('离线超过 7 天') && lot.includes('1 台') && !lot.includes('没好') && !lot.includes(' 次') && lot.includes('最近一台 40 天前离线') && (await page.locator('.wd-grp').first().locator('.wd-type').last().getAttribute('data-k')) === 'down_old', lot);
+		await lo.locator('.wd-head').click(); await W(400);
+		const lob = (await lo.locator('.wd-body').innerText()).replace(/\s+/g, ' ');
+		ok('点开：那台写型号、版本、40 天前离线' + sfx, lob.includes('储藏室 OpenWrt') && lob.includes('Newifi D2 · v6.0.3 · 40 天前离线') && !(await lo.locator('.wd-dev').innerText()).includes('没好'), lob.slice(0, 300));
+		await lo.locator('.wd-body').scrollIntoViewIfNeeded(); await shot('old');
+		await lo.locator('.wd-head').click(); await W(300);
+		await page.evaluate(() => scrollTo(0, 0));
 		const o0 = await overlap(page, '.wd-head > *, .wd-sum > *, .wd-sum-i > *'), s0 = await sw();
 		ok('列表不重叠、不横向滚动' + sfx, !o0 && s0 <= dv.viewport.width + 1, o0 + ' 宽' + s0);
 		await shot('list');
@@ -131,7 +144,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await shot('per');
 		// 24 小时 / 30 天
 		await page.getByRole('radio', { name: '30 天' }).click().catch(async () => page.getByText('30 天', { exact: true }).click()); await W(1200);
-		ok('切到 30 天能读' + sfx, /出过问题 2 \/ 3 台/.test((await page.locator('.wd-sum').innerText()).replace(/\s+/g, ' ')));
+		ok('切到 30 天能读' + sfx, /出过问题 2 \/ 4 台/.test((await page.locator('.wd-sum').innerText()).replace(/\s+/g, ' ')));
 		// 路由器页顶上：一键提醒全部旧版本
 		await page.goto(B + '/admin#/devices'); await W(1600);
 		const hb = page.getByRole('button', { name: '提醒 2 台旧版本升级' });
