@@ -226,6 +226,44 @@ ok('公告版本下拉不列 V0', !vl.list.some((x) => x.hot === 0 && x.base), J
 	ok('#110 官网兼容表不出现编号', !JSON.stringify(tb).includes(IA) && !JSON.stringify(tb).includes('"dm"'));
 }
 
+// ⑫ 新补丁一发，还没推到「全部」的旧补丁停下（用户 11/30 11:5x：「新补丁有了怎么旧补丁还能推」→ 弹窗「新补丁一发，旧的停下」）
+{
+	const G = (ns) => [{ base: '6.1.0', list: ns.map((n) => ({ n, at: NOW })) }];
+	pub('hot-6.1.0-1', '六一补丁一'); NOW += 1000;
+	await hub.hotTick(G([1]));
+	const s1 = (await hr('6.1.0', 1)).stage;
+	NOW += 2 * 3600e3; pub('hot-6.1.0-2', '六一补丁二'); await hub.hotTick(G([1, 2]));
+	let a1 = await hr('6.1.0', 1), a2 = await hr('6.1.0', 2);
+	ok('V2 一发：还在 ' + s1 + ' 的 V1 停下，标「已被 V2 取代」、记一笔', a1.stage === 'sup' && a1.by === 2 && a1.prev === s1 && /有了 V2 不再往下推/.test(JSON.stringify(a1.log)) && ['beta', 'p10'].includes(a2.stage), JSON.stringify([a1.stage, a1.by, a2.stage]));
+	NOW += H6 * 3; await hub.hotTick(G([1, 2]));
+	ok('被取代的不再往下推（定时任务不动它）', (await hr('6.1.0', 1)).stage === 'sup');
+	const K1 = await keysFor(1);
+	let q = await ask({ v: '6.1.0', h: 0, k: 'i:' + K1.in10, id: K1.in10 });
+	ok('没装的：不给被取代的 V1（按 V2 的节奏拿）', q.n !== 1, JSON.stringify(q));
+	q = await ask({ v: '6.1.0', h: 1, k: 'i:' + K1.out, id: K1.out });
+	ok('已经装了 V1 的：照旧，不往回装', q.n >= 1 && !q.back, JSON.stringify(q));
+	q = await ask({ v: '6.1.0', h: 0, k: 'i:' + K1.out, id: K1.out, f: 1 });
+	ok('点「检查更新」：直接装最新的 V2', q.n === 2, JSON.stringify(q));
+	let r = await adm('hot/6.1.0-1/next', {});
+	ok('后台对被取代的点「推下一批」：不让，说清楚', r.st === 400 && /已被 V2 取代/.test(r.j.error), JSON.stringify(r.j));
+	r = await adm('hot/6.1.0-1/resume', {});
+	ok('V2 还在推：被取代的不能「继续」', r.st === 400, JSON.stringify(r.j));
+	const L = await adm('hot');
+	const x1 = (L.j.list || []).find((x) => x.base === '6.1.0' && x.n === 1);
+	ok('后台列表：stage sup、by 2', x1 && x1.stage === 'sup' && x1.by === 2, JSON.stringify(x1 && { stage: x1.stage, by: x1.by }));
+	// V2 全部退回：V1 是最新的了，可以「继续」接着推
+	r = await adm('hot/6.1.0-2/back', {});
+	ok('V2 全部退回：装了 V2 的回到 V1', r.st === 200 && r.j.to === 1, JSON.stringify(r.j));
+	q = await ask({ v: '6.1.0', h: 2, k: 'i:' + K1.out, id: K1.out });
+	ok('装了 V2 的路由器：往回装 V1', q.n === 1 && q.back === true, JSON.stringify(q));
+	r = await adm('hot/6.1.0-1/resume', {});
+	ok('V2 退回以后：V1 能「继续」，接着从停下的那一批推', r.st === 200 && (await hr('6.1.0', 1)).stage === s1, JSON.stringify(r.j));
+	// 已经推到「全部」的旧补丁不动
+	for (let i = 0; i < 4; i++) { NOW += H6 + 1000; await hub.hotTick(G([1, 2])); }
+	pub('hot-6.1.0-3', '六一补丁三'); NOW += 1000; await hub.hotTick(G([1, 2, 3]));
+	ok('已经推到「全部」的旧补丁：不标取代', (await hr('6.1.0', 1)).stage === 'all', (await hr('6.1.0', 1)).stage);
+}
+
 // ⑪ 补丁记录 180 天后删除（隐私政策写的）
 NOW += 181 * 86400e3; await hub.hotTick([]);
 ok('补丁记录 180 天后删除', !(await S.list({ prefix: 'hr:' })).size);

@@ -28,7 +28,7 @@ const more = ref<Record<string, boolean>>({})
 const shown = (g: any) => (more.value[g.base] ? g.items : g.items.filter((x: any, i: number) => i < 4 || x.stage !== 'all'))
 const ST: Record<string, { n: string; tone: string }> = {
   beta: { n: '尝鲜', tone: 'info' }, p10: { n: '10%', tone: 'info' }, p50: { n: '50%', tone: 'info' }, all: { n: '全部', tone: 'ok' },
-  paused: { n: '已暂停', tone: 'danger' }, back: { n: '已退回', tone: 'neutral' }, v0: { n: '正式版原样', tone: 'neutral' },
+  paused: { n: '已暂停', tone: 'danger' }, back: { n: '已退回', tone: 'neutral' }, v0: { n: '正式版原样', tone: 'neutral' }, sup: { n: '已被取代', tone: 'neutral' },
 }
 const NEXT: Record<string, string> = { beta: ' 10%', p10: ' 50%', p50: '全部' }
 const groups = computed(() => {
@@ -52,6 +52,8 @@ const left = (t: number) => { const s = Math.max(0, t - Date.now()) / 1000; retu
 function when(x: any) {
   if (x.stage === 'paused') return '暂停前在 ' + (ST[x.prev]?.n || '10%') + ' · ' + ago(x.at) + '暂停'
   if (x.stage === 'back') return ago(x.at) + '退回'
+  // 新补丁一发旧的停下（用户 11/30 11:5x）：没装的按新补丁的节奏拿
+  if (x.stage === 'sup') return '有了 V' + x.by + ' 不再往下推 · 停在' + (ST[x.prev]?.n || '尝鲜')
   if (x.stage === 'all') return '已推给全部'
   return ago(x.at) + '开始 · ' + left(x.next) + '后推到' + NEXT[x.stage]
 }
@@ -99,13 +101,13 @@ onMounted(() => { load(); loadDl() })
 
 <template>
   <div class="page">
-    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。有一台装失败或尝鲜用户说不正常就自动暂停。点了「检查更新」的直接装。">
+    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。有一台装失败或尝鲜用户说不正常就自动暂停。新补丁一发，还没推完的旧补丁停下。点了「检查更新」的直接装。">
       <Tag tone="info">尝鲜 {{ info.beta }} 台 · 4 天内打开过面板 {{ info.active }} 台</Tag>
     </PageHeader>
     <div class="hub-stack">
       <Panel v-for="g in groups" :key="g.base" :title="'v' + g.base" :meta="g.items.filter((x: any) => x.n).length + ' 个补丁'" class="reveal">
         <div class="hub-list">
-          <div v-for="x in shown(g)" :key="id(x)" class="hub-row hot-row">
+          <div v-for="x in shown(g)" :key="id(x)" class="hub-row hot-row" :data-hot="id(x)">
             <div class="hub-row-main">
               <div class="hub-row-title">{{ x.n ? 'V' + x.n : 'V0' }}<Tag :tone="ST[x.stage]?.tone" dot>{{ ST[x.stage]?.n || x.stage }}</Tag><span class="hot-notes">{{ x.notes }}</span></div>
               <div v-if="x.n" class="hub-row-meta">{{ when(x) }}<template v-if="x.okn || x.stage !== 'all'"> · 装好 {{ x.okn }} 台</template><template v-if="nf(x, false)"> · <b class="bad nw">装失败 {{ nf(x, false) }} 台</b></template><template v-if="nf(x, true)"> · <span class="nw">下载失败 {{ nf(x, true) }} 台</span></template> · {{ dt(x.made) }} 发布</div>
@@ -126,7 +128,7 @@ onMounted(() => { load(); loadDl() })
             </div>
             <div v-if="x.n" class="hub-row-acts">
               <Button v-if="NEXT[x.stage]" size="sm" variant="primary" @click="act(x, 'next')">推下一批</Button>
-              <Button v-if="x.stage === 'paused'" size="sm" variant="primary" @click="act(x, 'resume')">继续</Button>
+              <Button v-if="x.stage === 'paused' || (x.stage === 'sup' && top[x.base] === x.n)" size="sm" variant="primary" @click="act(x, 'resume')">继续</Button>
               <Button v-if="NEXT[x.stage]" size="sm" @click="act(x, 'pause')">暂停</Button>
               <Button v-if="x.stage !== 'back' && top[x.base] === x.n" size="sm" variant="danger" @click="act(x, 'back')">全部退回</Button>
               <Button v-if="x.stage === 'back'" size="sm" @click="act(x, 'redo')">重新推送</Button>

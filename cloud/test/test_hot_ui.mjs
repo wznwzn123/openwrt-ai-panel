@@ -38,21 +38,23 @@ const B = 'http://localhost:8129';
 const ADM = { authorization: 'Bearer admin-key-1234567890' };
 const api = async (path, body, hdr = {}) => (await realFetch(B + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined })).json();
 const H = env.H.get('hub'), S = H.ctx.storage;
-/* ---------- 准备：V1–V7 在分批推送上线以前发的（全部）；V8 推给全部、V9 在 50%、V10 暂停（有失败）、V11 退回 ---------- */
+/* ---------- 准备：V1–V7 在分批推送上线以前发的（全部）；V8 推给全部、V9 推到 50% 时被 V10 取代、V10 暂停（有失败）、V11 退回 ---------- */
 await api('/api/router/hot?v=6.0.0');
 const inv = (await api('/api/admin/invites', { direct: true, max: 5, svc: 7, note: 'x' }, ADM)).invite.code;
 const R1 = await api('/api/register', { invite: inv, name: '客厅 Kwrt', model: 'JDCloud AX1800 Pro' });
 await S.put('cp:b2b2b2b2b2b2b2b2', { last: Date.now(), ap: { st: 'ok' } }); H._hrb = null;
-for (const [n, body] of [[8, '分流选的节点挂了先换同名的 再换同地区的'], [9, '识别软件重做 认得出几百个常用软件 能搜索'], [10, '流量统计不用代理插件也能看'], [11, '一条很长很长的补丁说明 用来看窄屏会不会挤出去 覆写里你自己写的规则优先 分流里标覆写里的']]) {
-	pub('hot-6.0.0-' + n, body, Date.now()); await api('/api/router/hot?v=6.0.0');
-}
+const BODY = Object.fromEntries([[8, '分流选的节点挂了先换同名的 再换同地区的'], [9, '识别软件重做 认得出几百个常用软件 能搜索'], [10, '流量统计不用代理插件也能看'], [11, '一条很长很长的补丁说明 用来看窄屏会不会挤出去 覆写里你自己写的规则优先 分流里标覆写里的']]);
+const pubN = async (n) => { pub('hot-6.0.0-' + n, BODY[n], Date.now()); await api('/api/router/hot?v=6.0.0'); };
+// 新补丁一发，还没推完的旧补丁停下（11/30）：一个一个发，每个推到该推的那一批再发下一个
 // 尝鲜里没人 4 天内打开过面板：新补丁都从 10% 开始
-await api('/api/admin/hot/6.0.0-8/next', {}, ADM); await api('/api/admin/hot/6.0.0-8/next', {}, ADM);
-await api('/api/admin/hot/6.0.0-9/next', {}, ADM);
+await pubN(8); await api('/api/admin/hot/6.0.0-8/next', {}, ADM); await api('/api/admin/hot/6.0.0-8/next', {}, ADM);
+await pubN(9); await api('/api/admin/hot/6.0.0-9/next', {}, ADM);
+await pubN(10); await pubN(11);
+await api('/api/admin/hot/6.0.0-11/back', {}, ADM);
+const rsm = await api('/api/admin/hot/6.0.0-10/resume', {}, ADM); // V11 退回了，V10 又是最新的：继续
 await env.W.get('dev:' + R1.sub).ctx.storage.put('cfg', { ...(await env.W.get('dev:' + R1.sub).ctx.storage.get('cfg')), rkey: R1.rkey });
 const rp = await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '装完面板打不开，已退回原来的', s: R1.sub, rk: R1.rkey });
 await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '下载失败', id: 'b2b2b2b2b2b2b2b2' });
-await api('/api/admin/hot/6.0.0-11/back', {}, ADM);
 // #109 尝鲜要点：V9、V10 带要点；一台尝鲜的说 V9 都正常，另一台说 V10 不正常
 for (const r of REL) { if (r.tag_name === 'hot-6.0.0-9') r.body += '\n\n尝鲜要点：节点页搜软件；首页看识别出的软件'; if (r.tag_name === 'hot-6.0.0-10') r.body += '\n\n尝鲜要点：没装代理插件的路由器打开流量统计'; }
 await S.put('cp:c3c3c3c3c3c3c3c3', { last: Date.now(), model: 'Xiaomi AX3000T', ap: { st: 'ok' } }); H._hrb = null;
@@ -60,7 +62,7 @@ const hc1 = await api('/api/router/hotchk', { id: 'b2b2b2b2b2b2b2b2', v: '6.0.0'
 const hc2 = await api('/api/router/hotchk', { id: 'c3c3c3c3c3c3c3c3', v: '6.0.0', n: 10, res: [{ t: '没装代理插件的路由器打开流量统计', ok: false }], note: '一直转圈 没有数字' });
 ok('[准备] #109 尝鲜回答：都正常的不暂停，说不正常的报上来', hc1.ok && !hc1.paused && hc2.ok, JSON.stringify([hc1, hc2]));
 const L0 = await api('/api/admin/hot', undefined, ADM);
-ok('[准备] V10 暂停、V11 退回、V9 在 50%、V8 全部', rp.paused && L0.list.find((x) => x.n === 10).stage === 'paused' && L0.list.find((x) => x.n === 11).stage === 'back' && L0.list.find((x) => x.n === 9).stage === 'p50', JSON.stringify(L0.list.map((x) => [x.n, x.stage])));
+ok('[准备] V10 暂停、V11 退回、V9 被 V10 取代（停在 50%）、V8 全部', rsm.ok && rp.paused && L0.list.find((x) => x.n === 10).stage === 'paused' && L0.list.find((x) => x.n === 11).stage === 'back' && L0.list.find((x) => x.n === 9).stage === 'sup' && L0.list.find((x) => x.n === 9).prev === 'p50' && L0.list.find((x) => x.n === 8).stage === 'all', JSON.stringify(L0.list.map((x) => [x.n, x.stage])));
 /* ---------- 浏览器 ---------- */
 const DEV = {
 	w320: { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
@@ -80,6 +82,8 @@ const overlap = (p) => p.evaluate(() => {
 	}
 	return [...new Set(bad)].slice(0, 6).join('；');
 });
+// 每个补丁那一行（按 data-hot 找；别的行的记录里也可能写着「有了 V10」）
+const row = (page, n) => page.locator('.hot-row[data-hot="6.0.0-' + n + '"]');
 const W = (ms) => new Promise((z) => setTimeout(z, ms));
 const browser = await chromium.launch();
 for (const [dn, dv] of Object.entries(DEV)) {
@@ -108,28 +112,31 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await page.fill('input[type=password]', 'admin-key-1234567890'); await page.click('button[type=submit]'); await W(2000);
 		await page.goto(B + '/admin#/hot'); await W(1500);
 		const txt = await page.textContent('.content');
-		ok('「补丁」页：每个补丁一行，批次、说明、失败原因' + sfx, /V10/.test(txt) && /已暂停/.test(txt) && /已退回/.test(txt) && /50%/.test(txt) && /装完面板打不开/.test(txt) && /网络/.test(txt), txt.slice(0, 300));
+		ok('「补丁」页：每个补丁一行，批次、说明、失败原因' + sfx, /V10/.test(txt) && /已暂停/.test(txt) && /已退回/.test(txt) && /已被取代/.test(txt) && /有了 V10 不再往下推 · 停在50%/.test(txt) && /装完面板打不开/.test(txt) && /网络/.test(txt), txt.slice(0, 300));
 		ok('暂停着的补丁：菜单上有红点' + sfx, /1/.test(await page.locator('.nav-badge').allTextContents().then((a) => a.join(' '))));
 		ok('#109 尝鲜要点：列出要点和几台正常、不正常，不正常的写着型号和那句话' + sfx, /要点：节点页搜软件\s*正常 1/.test(txt) && /要点：没装代理插件的路由器打开流量统计\s*正常 0 · 不正常 1/.test(txt) && /Xiaomi AX3000T 说「没装代理插件的路由器打开流量统计」不正常：一直转圈 没有数字/.test(txt), txt.slice(0, 400));
 		const o = await overlap(page), sw = await page.evaluate(() => document.documentElement.scrollWidth);
 		ok('排版不重叠、不超出、没有横向滚动' + sfx, !o && sw <= dv.viewport.width + 1, o + ' 宽' + sw);
 		await shot('list');
 		// 展开记录
-		await page.locator('.hot-row', { hasText: 'V10' }).getByRole('button', { name: '记录' }).click(); await W(400);
+		await row(page, 10).getByRole('button', { name: '记录' }).click(); await W(400);
 		ok('点「记录」：看到自动暂停的原因' + sfx, /自动暂停/.test(await page.textContent('.content')));
 		ok('展开记录后排版照样不重叠' + sfx, !(await overlap(page)));
 		await shot('log');
 		if (dn === 'w1280') {
 			// 继续 → 推下一批
-			await page.locator('.hot-row', { hasText: 'V10' }).getByRole('button', { name: '继续' }).click(); await W(400);
+			await row(page, 10).getByRole('button', { name: '继续' }).click(); await W(400);
 			await shot('confirm');
 			await page.locator('.modal').getByRole('button', { name: '继续' }).click(); await W(1200);
-			ok('继续：V10 回到暂停前那一批' + sfx, (await api('/api/admin/hot', undefined, ADM)).list.find((x) => x.n === 10).stage !== 'paused');
-			await page.locator('.hot-row', { hasText: 'V9' }).first().getByRole('button', { name: '推下一批' }).click(); await W(400);
+			const st10 = (await api('/api/admin/hot', undefined, ADM)).list.find((x) => x.n === 10).stage;
+			ok('继续：V10 回到暂停前那一批（10%）' + sfx, st10 === 'p10', st10);
+			await shot('resumed');
+			ok('被取代的 V9：没有「推下一批」「暂停」「继续」' + sfx, !(await row(page, 9).getByRole('button', { name: /推下一批|暂停|继续/ }).count()));
+			await row(page, 10).getByRole('button', { name: '推下一批' }).click(); await W(400);
 			await page.locator('.modal').getByRole('button', { name: '推下一批' }).click(); await W(1200);
-			ok('推下一批：V9 50% → 全部' + sfx, (await api('/api/admin/hot', undefined, ADM)).list.find((x) => x.n === 9).stage === 'all');
+			ok('推下一批：V10 10% → 50%' + sfx, (await api('/api/admin/hot', undefined, ADM)).list.find((x) => x.n === 10).stage === 'p50');
 			// 失败的那台：退回这台（固定在 V9）
-			await page.locator('.hot-row', { hasText: 'V10' }).locator('.hot-fail', { hasText: '托管版' }).getByRole('button', { name: '退回这台' }).click(); await W(400);
+			await row(page, 10).locator('.hot-fail', { hasText: '托管版' }).getByRole('button', { name: '退回这台' }).click(); await W(400);
 			ok('退回这台：给出可选的补丁编号（比现在早、没退回的；6.0.0 没有 V0 就不列）' + sfx, /V9/.test(await page.textContent('.modal')) && /V5/.test(await page.textContent('.modal')) && !/V4|V0/.test(await page.textContent('.modal')), await page.textContent('.modal'));
 			await shot('pin');
 			await page.locator('.modal').getByRole('button', { name: 'V9', exact: true }).click(); await page.locator('.modal').getByRole('button', { name: '退回这台' }).click(); await W(1200);
@@ -145,7 +152,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 			ok('取消固定' + sfx, !(await api('/api/admin/hot', undefined, ADM)).pins.length);
 			await page.goto(B + '/admin#/hot'); await W(1200);
 			// 全部退回 V10
-			await page.locator('.hot-row', { hasText: 'V10' }).getByRole('button', { name: '全部退回' }).click(); await W(400);
+			await row(page, 10).getByRole('button', { name: '全部退回' }).click(); await W(400);
 			ok('全部退回：确认框写清楚后果' + sfx, /30 分钟内退回上一个补丁/.test(await page.textContent('.modal')));
 			await page.locator('.modal').getByRole('button', { name: '全部退回' }).click(); await W(1200);
 			ok('全部退回 V10：退到 V9' + sfx, (await api('/api/admin/hot', undefined, ADM)).list.find((x) => x.n === 10).stage === 'back');

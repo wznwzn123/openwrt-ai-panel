@@ -1,7 +1,8 @@
 // 6.0 第五阶段（用户 11/28 定）：热补丁分批推送和退回
 // - 新补丁先推给尝鲜的路由器（4 天内打开过面板的才算，一台都没有就跳过这一步）→ 10% → 50% → 全部，每批 6 小时
 // - 有一台装失败就自动暂停（下载不下来多半是网络，不算），给管理员发邮件、推送，后台「补丁」页标红点；看完原因点「继续」
-// - 手动点「检查更新」的直接装最新的（暂停、退回的除外）
+// - 手动点「检查更新」的直接装最新的（暂停、退回、被取代的除外）
+// - 新补丁一发，还没推到「全部」的旧补丁停下（sup：已被取代；用户 11/30 11:5x）
 // - 后台能「推下一批」「暂停 / 继续」「全部退回」（退到上一个补丁，补丁包是累计的）；按台退回 = 把这台固定在某个补丁
 // - 6.0.1 起每个版本发布时带一个 V0（正式版原样），能一直退回原样
 // - 分到哪一批：sha256(编号 | 补丁号) 的前两个字节 % 100。托管版的编号是专属网址编号，自建版是兼容上报的随机编号；
@@ -12,7 +13,7 @@
 import { scrub } from './compat.js';
 
 const DAY = 86400e3, HOUR = 3600e3, GAP = 6 * HOUR, IDLE = 4 * DAY;
-export const HR_STAGE = { beta: '尝鲜', p10: '10%', p50: '50%', all: '全部', paused: '已暂停', back: '已退回' };
+export const HR_STAGE = { beta: '尝鲜', p10: '10%', p50: '50%', all: '全部', paused: '已暂停', back: '已退回', sup: '已被取代' };
 const NEXT = { beta: 'p10', p10: 'p50', p50: 'all' };
 const LIVE = ['beta', 'p10', 'p50', 'all'];
 const SUB_RE = /^[a-z2-9]{8}$/, ID_RE = /^[a-z2-9]{16}$/;
@@ -81,6 +82,15 @@ export function installHotRo(Hub) {
 				if (ch) await this._hrPut(k, r);
 				recs[x.n] = r;
 			}
+			// 新补丁一发，还没推到「全部」的旧补丁停下（用户 11/30 11:5x 弹窗）：标「已被 Vn 取代」，不再往下推，没装的按新补丁的节奏拿
+			// （补丁是累计的，新的包含旧的全部内容）；已经装了旧补丁的照旧，不往回装；新补丁全部退回时，退回的路由器回到旧补丁
+			const ns = Object.keys(recs).map(Number).sort((a, b) => a - b), newest = [...ns].reverse().find((n) => recs[n].stage !== 'back');
+			if (newest != null) for (const n of ns) {
+				const r = recs[n];
+				if (n >= newest || !['beta', 'p10', 'p50', 'paused'].includes(r.stage)) continue;
+				r.prev = r.stage; r.stage = 'sup'; r.by = newest; r.at = now; say(r, '有了 V' + newest + ' 不再往下推', now);
+				await this._hrPut('hr:' + base + '-' + n, r);
+			}
 			if (first) await this.setMeta('hrInit', now);
 			return recs;
 		},
@@ -104,7 +114,7 @@ export function installHotRo(Hub) {
 			const okFor = async (n) => {
 				if (n === 0) return true;
 				const r = recs[n];
-				if (!r || r.stage === 'back' || r.stage === 'paused') return false;
+				if (!r || r.stage === 'back' || r.stage === 'paused' || r.stage === 'sup') return false;
 				if (r.stage === 'all') return true;
 				if (legacy || !key) return false;
 				if (q.f || beta) return true;
@@ -226,7 +236,7 @@ export function installHotRo(Hub) {
 				for (const x of g.list) {
 					if (x.n === 0) { out.push({ base: g.base, n: 0, stage: 'v0', notes: '正式版原样', at: x.at || 0 }); continue; }
 					const r = recs[x.n]; if (!r) continue;
-					out.push({ base: g.base, n: x.n, notes: r.notes || x.notes || '', stage: r.stage, prev: r.prev || '', at: r.at, made: r.made, pub: x.at || 0,
+					out.push({ base: g.base, n: x.n, notes: r.notes || x.notes || '', stage: r.stage, prev: r.prev || '', by: r.by || 0, at: r.at, made: r.made, pub: x.at || 0,
 						next: NEXT[r.stage] ? r.at + GAP : 0, okn: r.okn || 0, fails: r.fails.slice().reverse(), log: r.log.slice().reverse(), bym: dmSum(r.dm), chk: chkSum(r), checks: x.ck || [] });
 				}
 			}
@@ -261,6 +271,14 @@ export function installHotRo(Hub) {
 			const now = Date.now(), recs = await this._hrSync(base, list, now), r = recs[n];
 			if (!r) return { st: 404, error: '没有这个补丁' };
 			const k = 'hr:' + base + '-' + n;
+			if (r.stage === 'sup' && act !== 'back') {
+				// 取代它的新补丁全部退回了、它又是最新的：能「继续」接着推
+				const newer = list.some((x) => x.n > n && recs[x.n] && recs[x.n].stage !== 'back');
+				if (act !== 'resume' || newer) return { st: 400, error: '已被 V' + r.by + ' 取代：推新的那个' };
+				r.stage = LIVE.includes(r.prev) ? r.prev : 'p10'; r.at = now; say(r, '继续推送 ' + HR_STAGE[r.stage], now);
+				await this._hrPut(k, r);
+				return { st: 200, ok: true, stage: r.stage };
+			}
 			if (act === 'next') {
 				if (r.stage === 'paused') return { st: 400, error: '暂停着：先点「继续」' };
 				if (!NEXT[r.stage]) return { st: 400, error: '已经推给全部了' };
