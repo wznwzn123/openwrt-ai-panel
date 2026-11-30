@@ -1842,6 +1842,12 @@ export async function hubFetch(req, env) {
 			if (r.st === 200) await H.alog('vpush', b.sub, (r.back ? '让它退回正式版 v' : '推 v') + r.vp.ver + (r.vp.ch === 'beta' ? '（尝鲜版）' : '') + (r.vp.note ? '：' + r.vp.note : ''));
 			const { st, ...rest } = r; return J(rest, st);
 		}
+		if (a[0] === 'vpush' && a[1] === 'batch' && req.method === 'POST') {
+			const b = await body(); let stable = ''; try { stable = (await routerVerInfo(env)).version || ''; } catch (e) {}
+			const r = await H.vpPushMany({ subs: b.subs, ch: String(b.ch || ''), note: b.note, stable });
+			if (r.st === 200 && r.n) await H.alog('vpush_batch', r.n + ' 台', '一次推 ' + r.n + ' 台 v' + r.list[0].ver + (String(b.ch) === 'beta' ? '（尝鲜版）' : '') + (r.skip.length ? '，跳过 ' + r.skip.length + ' 台' : ''));
+			const { st, ...rest } = r; return J(rest, st);
+		}
 		if (a[0] === 'vpush' && a[1] === 'cancel' && req.method === 'POST') {
 			const b = await body(), r = await H.vpCancel(String(b.sub || ''));
 			if (r.st === 200) await H.alog('vpush_cancel', b.sub, '撤回推送');
@@ -2510,7 +2516,7 @@ async function accountApi0(req, env, H, p, body) {
 	if (p === '/api/dev/unbind') return out(await H.devUnbind({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid) }));
 	if (p === '/api/dev/logincode') return out(await H.devLoginCode({ sub: s(b.sub), rkey: s(b.rkey), code: s(b.code) }));
 	if (p === '/api/dev/info') return out(await H.devInfo({ sub: s(b.sub), rkey: s(b.rkey) }));
-	if (p === '/api/dev/vpush') return out(await H.devVpush({ sub: s(b.sub), rkey: s(b.rkey), v: s(b.v).slice(0, 20), act: s(b.act), id: s(b.id).slice(0, 16) }));
+	if (p === '/api/dev/vpush') return out(await H.devVpush({ sub: s(b.sub), rkey: s(b.rkey), v: s(b.v).slice(0, 20), act: s(b.act), id: s(b.id).slice(0, 16), why: s(b.why).slice(0, 300) }));
 	if (p === '/api/dev/fb') return out(await H.devFb({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid) }));
 	if (p === '/api/dev/feedback') return out(await H.feedback({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid), text: s(b.text), contact: s(b.contact), diag: s(b.diag), images: Array.isArray(b.images) ? b.images.slice(0, 3).map(s) : [], files: Array.isArray(b.files) ? b.files.slice(0, 5).map(s) : [] }));
 	if (p === '/api/dev/renew') return out(await H.devRenew({ sub: s(b.sub), rkey: s(b.rkey), code: s(b.code) }));

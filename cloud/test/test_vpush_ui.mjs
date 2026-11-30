@@ -39,6 +39,8 @@ const R1 = await api('/api/register', { invite: inv, name: '客厅 Kwrt', model:
 const R2 = await api('/api/register', { invite: inv, name: '书房', model: 'Xiaomi AX3000T' });
 await env.W.get('dev:' + R1.sub).ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.2', hot: 5 } });
 await env.W.get('dev:' + R2.sub).ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.4', hot: 0 } });
+const R3 = await api('/api/register', { invite: inv, name: '老面板', model: 'Redmi AX6000' });
+await env.W.get('dev:' + R3.sub).ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.2', hot: 4 } });
 await H.setMeta('prerel', { tag: 'v6.0.4', ver: '6.0.4' });
 ok('[准备] 两台都开通好了', R1.sub && R2.sub, JSON.stringify([R1.error, R2.error]));
 const DEV = {
@@ -63,7 +65,7 @@ const W = (ms) => new Promise((z) => setTimeout(z, ms));
 const browser = await chromium.launch();
 for (const [dn, dv] of Object.entries(DEV)) {
 	const sfx = ' [' + dn + ']';
-	await S.delete('vp:' + R1.sub); await S.delete('vp:' + R2.sub);
+	await S.delete('vp:' + R1.sub); await S.delete('vp:' + R2.sub); await S.delete('vp:' + R3.sub);
 	const ctx = await browser.newContext({ ...dv, colorScheme: dv.dark ? 'dark' : 'light' });
 	const page = await ctx.newPage(); const errs = [];
 	page.on('pageerror', (e) => errs.push(e.message));
@@ -101,6 +103,32 @@ for (const [dn, dv] of Object.entries(DEV)) {
 			ok('撤回推送：确认框说清楚' + sfx, /主人打开面板不再看到 v6\.0\.4/.test(await page.textContent('.modal')));
 			await page.locator('.modal').getByRole('button', { name: '撤回' }).click(); await W(1200);
 			ok('撤回了：列表标「已撤回」' + sfx, (await S.get('vp:' + R1.sub)).st === 'cancel' && /推了 v6\.0\.4 尝鲜版 · 已撤回/.test(await page.textContent('.content')));
+		}
+		// 面板太旧（6.0.2-h4）：说清楚收不到卡片，没有尝鲜版可选
+		await page.locator('.hub-row', { hasText: '老面板' }).getByRole('button', { name: '推版本' }).click(); await W(500);
+		const m3 = (await page.textContent('.modal')) || '';
+		ok('面板太旧的：写清楚收不到推送卡片，只能推正式版' + sfx, /现在 v6\.0\.2-h4/.test(m3) && /这台面板太旧，收不到推送卡片/.test(m3) && /推正式版 v6\.0\.3/.test(m3) && !(await page.locator('.modal input[type=checkbox]').count()), m3.slice(0, 260));
+		await page.locator('.modal').getByRole('button', { name: '取消' }).click(); await W(400);
+		// 一次推多台：给筛选出来的那些台
+		const bb = page.getByRole('button', { name: /给这 \d+ 台推版本/ });
+		ok('列表上面：「给这 3 台推版本」' + sfx, await bb.isVisible() && /给这 3 台推版本/.test(await bb.textContent()));
+		const o3 = await overlap(page), sw3 = await page.evaluate(() => document.documentElement.scrollWidth);
+		ok('那一行不重叠、不横向滚动' + sfx, !o3 && sw3 <= dv.viewport.width + 1, o3 + ' 宽' + sw3);
+		await bb.scrollIntoViewIfNeeded(); await shot('batchbar');
+		if (dn === 'w390-dark' || dn === 'w1280') {
+			await bb.click(); await W(500);
+			const m4 = (await page.textContent('.modal')) || '';
+			ok('一次推多台的框：每种版本能推几台' + sfx, /给筛选出来的 3 台推版本/.test(m4) && /正式版 v6\.0\.3：能推 2 台/.test(m4) && /尝鲜版 v6\.0\.4：能推 1 台/.test(m4), m4.slice(0, 260));
+			await shot('batchask');
+			await page.locator('.modal').getByRole('button', { name: '推送' }).click(); await W(1500);
+			const a1 = await S.get('vp:' + R1.sub), a3 = await S.get('vp:' + R3.sub);
+			ok('推送：正式版 v6.0.3 推给能推的（替换掉刚才等确认的）' + sfx, a1 && a1.ver === '6.0.3' && a3 && a3.ver === '6.0.3', JSON.stringify([a1 && a1.ver, a3 && a3.ver]));
+			// 装失败：后台写原因
+			const f1 = await S.get('vp:' + R1.sub); f1.st = 'fail'; f1.why = '安装包下载不下来（官网和 GitHub 都试过）'; await S.put('vp:' + R1.sub, f1);
+			await page.reload(); await W(1600);
+			const t5 = await page.textContent('.content');
+			ok('装失败：标「装失败」、写原因' + sfx, /推了 v6\.0\.3 · 装失败/.test(t5) && /没装成：安装包下载不下来/.test(t5), t5.slice(0, 300));
+			await page.locator('.hub-row', { hasText: '客厅 Kwrt' }).scrollIntoViewIfNeeded(); await shot('fail');
 		}
 		ok('页面没有脚本报错' + sfx, !errs.length, errs.join(' | '));
 	} catch (e) { ok('没出意外' + sfx, false, e.message); }

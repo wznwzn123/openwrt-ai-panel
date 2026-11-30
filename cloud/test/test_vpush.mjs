@@ -8,7 +8,7 @@ import path from 'path';
 import http from 'http';
 import { spawn } from 'child_process';
 import { load, memStorage } from './load.mjs';
-import { vpChoices, vcmp3 } from '../vpush.js';
+import { vpChoices, vcmp3, vpCan } from '../vpush.js';
 const UC = process.env.UCODE;
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 // ---- 纯函数 ----
@@ -22,6 +22,7 @@ ok('已经是最新正式版、没有尝鲜版：什么都推不了', !c.stable 
 c = vpChoices('6.0.5', '6.0.3', '6.0.4');
 ok('尝鲜版比现在旧：不能推', !c.beta && c.stable && c.stable.back, JSON.stringify(c));
 
+ok('面板认不认推送卡片：6.0.2 装了 -5 以后、比 6.0.2 新、认不出版本的都认；6.0.2-h4、6.0.1 不认', vpCan('6.0.2', 5) && vpCan('6.0.3', 0) && vpCan('', 0) && !vpCan('6.0.2', 4) && !vpCan('6.0.1', 9));
 const mod = await load();
 const realFetch = globalThis.fetch;
 let STABLE = 'v6.0.3';
@@ -106,6 +107,25 @@ try {
 	ok('后台：过了 7 天显示「7 天没确认」', d.vp && d.vp.st === 'exp', JSON.stringify(d.vp));
 	r = await api('/api/dev/vpush', { sub: SUB, rkey: RK, v: '6.0.4' });
 	ok('过了 7 天：路由器问不到', r.ok && r.push === null && (await H().ctx.storage.get('vp:' + SUB)).st === 'exp', JSON.stringify(r));
+	// 面板太旧（6.0.2-h4，没有推送卡片）：尝鲜版不推，正式版照样推（手机推送 + 平常的新版本提示）
+	await W().ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.2', hot: 4 } });
+	r = await api('/api/admin/vpush', { sub: SUB, ch: 'beta' }, ADM);
+	ok('面板太旧：尝鲜版不推（装不上），说清楚', !r.ok && /面板太旧（v6\.0\.2-h4）/.test(r.error), JSON.stringify(r));
+	r = await api('/api/admin/vpush', { sub: SUB, ch: 'stable' }, ADM);
+	ok('面板太旧：正式版照样推，告诉后台这台没有卡片', r.ok && r.card === false, JSON.stringify(r));
+	// 一次推多台：推得了的推，推不了的列原因
+	await H().ctx.storage.put('d:vpcd2345', { sub: 'vpcd2345', state: 'ok', owner: 'u2', name: '书房' });
+	await env.W.get('dev:vpcd2345').ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.3', hot: 0 } });
+	r = await api('/api/admin/vpush/batch', { subs: [SUB, 'vpcd2345', 'offab234', 'bad!', SUB], ch: 'stable', note: '一起推' }, ADM);
+	ok('一次推多台：v6.0.2 的推了，已经是 v6.0.3 的、停用的跳过（重复的、格式不对的不算）', r.ok && r.n === 1 && r.list[0].sub === SUB && r.skip.length === 2 && r.skip.some((x) => x.sub === 'vpcd2345' && /只能推比它新的/.test(x.why)) && r.skip.some((x) => x.sub === 'offab234' && /停用/.test(x.why)), JSON.stringify(r));
+	ok('一次推多台：操作记录一条', ((await H().ctx.storage.get('alog')) || []).some((x) => x.op === 'vpush_batch' && /一次推 1 台 v6\.0\.3，跳过 2 台/.test(x.detail)));
+	await env.W.get('dev:vpcd2345').ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.4', hot: 0 } });
+	r = await api('/api/admin/vpush/batch', { subs: ['vpcd2345'], ch: 'stable' }, ADM);
+	ok('一次推多台：不顺带把在用尝鲜版的退回正式版', r.ok && r.n === 0 && /在用尝鲜版 v6\.0\.4，要退回正式版请单独推/.test(r.skip[0].why), JSON.stringify(r));
+	r = await api('/api/admin/vpush/batch', { subs: [], ch: 'stable' }, ADM);
+	ok('一次推多台：一台都没选不推', !r.ok, JSON.stringify(r));
+	r = await api('/api/admin/vpush/batch', { subs: [SUB], ch: 'stable' });
+	ok('一次推多台：不是管理员推不了', !r.ok);
 	await H().setMeta('prerel', null);
 	await setVer('6.0.2');
 	r = await api('/api/admin/vpush', { sub: SUB, ch: 'beta' }, ADM);
@@ -115,7 +135,7 @@ try {
 	// ---- 接口程序（真跑）----
 	if (!UC) { ok('（跳过接口程序部分：没有设置 UCODE）', true); }
 	else {
-		const D = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpvp-')), UB = D + '/fake-update', UL = D + '/update.args';
+		const D = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpvp-')), UB = D + '/fake-update', UL = D + '/update.args', ST = D + '/update.json';
 		fs.writeFileSync(D + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30) }));
 		fs.writeFileSync(D + '/hub.conf', 'HUB=' + HUB + '\nSUB=' + SUB + '\n');
 		fs.writeFileSync(D + '/cloud.conf', 'URL=' + HUB + '/cloud\nRKEY=' + RK + '\n');
@@ -128,7 +148,7 @@ try {
 		const LK = fs.readFileSync(LKF, 'utf8').trim();
 		const cgi = (method, params) => new Promise((z) => {
 			const msg = { jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel', dev: 'local.' + LK }, body = JSON.stringify(msg);
-			const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: D + '/config.json', CMCP_UPDATE_BIN: UB, PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)), no_proxy: 'localhost' } });
+			const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: D + '/config.json', CMCP_UPDATE_BIN: UB, CMCP_ST: ST, PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)), no_proxy: 'localhost' } });
 			let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; });
 			p.on('close', () => { const i = out.indexOf('\r\n\r\n'); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z(j || { raw: out }); });
 			p.stdin.end(body);
@@ -158,6 +178,36 @@ try {
 		ok('后台操作记录：主人点了装', ((await H().ctx.storage.get('alog')) || []).some((x) => x.op === 'vpush_ok' && /主人点了装 v6\.0\.4/.test(x.detail)));
 		r = await cgi('vpush_answer', { id: id2, ok: true });
 		ok('装没成（比如下载失败）可以再点一次装', r.result && r.result.started && fs.readFileSync(UL, 'utf8').trim().split('\n').length === 2, JSON.stringify(r));
+		ok('点了装：路由器记下要跟一下（vpush_go.json）', JSON.parse(fs.readFileSync(D + '/vpush_go.json', 'utf8')).id === id2);
+		// 还在下载：不报
+		fs.writeFileSync(ST, JSON.stringify({ state: 'downloading', msg: '正在下载', t: Math.floor(Date.now() / 1000) }));
+		await cgi('update_status');
+		ok('还在装：不报', (await H().ctx.storage.get('vp:' + SUB)).st === 'ok' && fs.existsSync(D + '/vpush_go.json'));
+		// 更新失败（看进度时）：报给官网原因
+		fs.writeFileSync(ST, JSON.stringify({ state: 'failed', msg: '安装包下载不下来（官网和 GitHub 都试过）', t: Math.floor(Date.now() / 1000) }));
+		await cgi('update_status');
+		let vpf = await H().ctx.storage.get('vp:' + SUB);
+		ok('装失败：看进度时就报给官网，后台写原因', vpf.st === 'fail' && vpf.why === '安装包下载不下来（官网和 GitHub 都试过）' && !fs.existsSync(D + '/vpush_go.json'), JSON.stringify(vpf));
+		ok('装失败：操作记录、推给开发者', ((await H().ctx.storage.get('alog')) || []).some((x) => x.op === 'vpush_fail' && /v6\.0\.4 没装成：安装包下载不下来/.test(x.detail)));
+		L = await api('/api/admin/devices', null, ADM); d = L.list.find((x) => x.sub === SUB);
+		ok('后台列表：装失败和原因', d.vp && d.vp.st === 'fail' && /下载不下来/.test(d.vp.why), JSON.stringify(d.vp));
+		u = await cgi('update_check', { force: true });
+		ok('装失败以后：不再带推送（开发者可以再推）', u.result && !u.result.vpush);
+		// 再推一次、点装、自检没过退回：也报（查更新时）
+		await api('/api/admin/vpush', { sub: SUB, ch: 'beta', note: '' }, ADM);
+		const id2b = (await H().ctx.storage.get('vp:' + SUB)).id;
+		r = await cgi('vpush_answer', { id: id2b, ok: true });
+		fs.writeFileSync(ST, JSON.stringify({ state: 'rolledback', msg: '', t: Math.floor(Date.now() / 1000) + 2 }));
+		u = await cgi('update_check', { force: true });
+		vpf = await H().ctx.storage.get('vp:' + SUB);
+		ok('自检没过退回原来的版本：查更新时报上去', vpf.st === 'fail' && /自检没过，已退回/.test(vpf.why), JSON.stringify(vpf));
+		// 旧的失败记录（点装之前的）：不算
+		await api('/api/admin/vpush', { sub: SUB, ch: 'beta', note: '' }, ADM);
+		const id2c = (await H().ctx.storage.get('vp:' + SUB)).id;
+		fs.writeFileSync(ST, JSON.stringify({ state: 'failed', msg: '很久以前的', t: Math.floor(Date.now() / 1000) - 3600 }));
+		r = await cgi('vpush_answer', { id: id2c, ok: true });
+		await cgi('update_status');
+		ok('点装之前的失败记录：不算这次', (await H().ctx.storage.get('vp:' + SUB)).st === 'ok', (await H().ctx.storage.get('vp:' + SUB)).st);
 		// 装好了：路由器带着新版本问，官网记「已装好」
 		fs.writeFileSync(D + '/version', 'VER=6.0.4\nCODE=hosted-ai\nHOT=0\n');
 		u = await cgi('update_check', { force: true });

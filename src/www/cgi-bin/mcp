@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.f9f7b6dcbf6c4681.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d9b75a6aca0b4334.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4486,7 +4486,7 @@ P.hot_check_answer = function(a) {
 /* ---------- #96 开发者给这台推版本（用户 11/27 同意加；11/30 00:4x 弹窗：只推托管版；03:17 弹窗：只能推比现在新的或尝鲜版退回正式版、7 天没确认作废、能附一句说明）----------
  * 后台「路由器」里选一台托管版，推正式版或尝鲜版；路由器在面板查更新时问官网（凭路由器钥匙），有就在面板里弹小卡片「开发者给这台推了 vX」，
  * 主人点「装」才装（cmcp-update 照样验签、不装比现在旧的，退回正式版只能从「在用尝鲜版」退回最新正式版），点「不装」告诉官网。子账号看不到 */
-const VP_C = '/tmp/cmcp_vpush.json';
+const VP_C = '/tmp/cmcp_vpush.json', VP_GO = ETC + '/vpush_go.json', UPD_ST = getenv('CMCP_ST') || '/tmp/cmcp_update.json';
 function vp_ok(p, cur) {
 	if (type(p) != 'object' || !re_all('' + (p.id ?? ''), /^[a-z2-9]{8}$/) || !re_all('' + (p.tag ?? ''), /^v[0-9]+\.[0-9]+\.[0-9]+$/) || 'v' + p.ver != p.tag) return null;
 	if (p.ch != 'stable' && p.ch != 'beta') return null;
@@ -4497,11 +4497,12 @@ function vp_ok(p, cur) {
 	return { id: p.id, ch: p.ch, ver: p.ver, tag: p.tag, note: substr(replace('' + (p.note ?? ''), /[[:cntrl:]]+/g, ' '), 0, 60), exp: +p.exp, up };
 }
 // 问官网（缓存 10 分钟；点「检查更新」、点装 / 不装时现问）。act：ok / no
-function vp_ask(cur, act, id) {
+function vp_ask(cur, act, id, why) {
 	let c = hub_conf(true);
 	if (!c) return null;
 	let b = { v: cur ?? '' };
 	if (act) { b.act = act; b.id = id; }
+	if (why) b.why = substr(replace('' + why, /[[:cntrl:]]+/g, ' '), 0, 160);
 	let r = null;
 	// 连不上官网：记一笔「没有」，10 分钟内不再问（面板查更新不多等）
 	try { r = hub_call('/api/dev/vpush', b, 8); } catch (e) { if (act) die(type(e) == 'object' ? e.message : '' + e); cmcp_writej(VP_C, { at: time(), v: cur ?? '', push: null }); return null; }
@@ -4509,10 +4510,30 @@ function vp_ask(cur, act, id) {
 	cmcp_writej(VP_C, { at: time(), v: cur ?? '', push: p });
 	return p;
 }
+// 主人点了「装」以后跟一下（全面检查第 9 节，用户 11/30 11:19 弹窗选）：装没成（下载不下来、验签没过、自检没过退回）就告诉官网原因，
+// 后台显示「装失败：原因」；装上了（版本到了）官网自己记「已装好」。面板看进度（update_status）和查更新时都会跟
+function vp_follow(cur) {
+	let g = cmcp_readj(VP_GO, null);
+	if (type(g) != 'object') return;
+	if ('' + g.ver == (cur ?? '') || time() - (+g.at || 0) > 86400) { unlink(VP_GO); return; }
+	let s = cmcp_readj(UPD_ST, null);
+	if (type(s) != 'object' || +s.t < (+g.at || 0) - 5) return;
+	if (s.state == 'failed' || s.state == 'rolledback') {
+		unlink(VP_GO);
+		try { vp_ask(cur, 'fail', g.id, (s.state == 'rolledback' ? '装上以后自检没过，已退回原来的版本' : s.msg) ?? '没装成'); } catch (e) {}
+	}
+}
+const UPD_ST0 = P.update_status;
+P.update_status = function(a) {
+	let s = UPD_ST0(a);
+	if (ROLE != 'sub' && stat(VP_GO)) vp_follow(s.cur);
+	return s;
+};
 const UPD_CHECK1 = P.update_check;
 P.update_check = function(a) {
 	let r = UPD_CHECK1(a);
 	if (ROLE == 'sub' || !hub_conf(true)) return r;
+	if (stat(VP_GO)) vp_follow(r.cur);
 	let c = cmcp_readj(VP_C, null), p = null;
 	// 官网刚才连不上（stale）：不再等一次，用上次问到的
 	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
@@ -4537,6 +4558,7 @@ P.vpush_answer = function(a) {
 	if (type(r) != 'object') die('没能开始更新：后台更新程序没有正常回应，稍后再试');
 	if (r.busy) die('已经在更新了，等一会儿');
 	sh('rm -f ' + VP_C);
+	cmcp_writej(VP_GO, { id: p.id, ver: p.ver, at: time() });
 	return { started: true };
 };
 

@@ -95,23 +95,25 @@ async function hotPin(d: any) {
 }
 // #96 给这台推版本（用户 11/30 03:17 弹窗定）：最新正式版（比它新，或它在用尝鲜版 = 退回正式版）或尝鲜版（比它新）；
 // 主人在面板里点「装」才装，路由器上照样验签；7 天没确认作废；能附一句说明给主人看
-const VP_ST: Record<string, string> = { wait: '等主人确认', ok: '主人点了装', done: '已装好', no: '主人不装', exp: '7 天没确认', cancel: '已撤回' }
-const VP_TONE: Record<string, any> = { wait: 'info', ok: 'info', done: 'ok', no: 'neutral', exp: 'neutral', cancel: 'neutral' }
+const VP_ST: Record<string, string> = { wait: '等主人确认', ok: '主人点了装', done: '已装好', no: '主人不装', exp: '7 天没确认', cancel: '已撤回', fail: '装失败' }
+const VP_TONE: Record<string, any> = { wait: 'info', ok: 'info', done: 'ok', no: 'neutral', exp: 'neutral', cancel: 'neutral', fail: 'danger' }
+// 这台面板认不认推送卡片：推版本是 hot-6.0.2-5 里发的（6.0.2 装了 -5 以后、或者比 6.0.2 新）；版本未知当认（跟官网 vpush.js 的 vpCan 一样）
+const vpCan = (d: any) => !d.ver || vNewer(d.ver, '6.0.2') || (d.ver === '6.0.2' && +(d.hot || 0) >= 5)
 const vpShow = (d: any) => d.vp && (['wait', 'ok'].includes(d.vp.st) || Date.now() - (d.vp.doneAt || d.vp.ackAt || d.vp.at) < 7 * 864e5)
-function vpChoices(cur: string) {
+function vpChoices(cur: string, card = true) {
   const o: Array<{ ch: string; ver: string; back: boolean }> = []
   if (latest.value && (!cur || cur !== latest.value)) o.push({ ch: 'stable', ver: latest.value, back: !!cur && vNewer(cur, latest.value) })
-  if (beta.value && (!cur || vNewer(beta.value, cur)) && beta.value !== latest.value) o.push({ ch: 'beta', ver: beta.value, back: false })
+  if (card && beta.value && (!cur || vNewer(beta.value, cur)) && beta.value !== latest.value) o.push({ ch: 'beta', ver: beta.value, back: false })
   return o
 }
 async function vpPush(d: any) {
-  const name = d.name || d.sub, cs = vpChoices(d.ver || '')
+  const name = d.name || d.sub, card = vpCan(d), cs = vpChoices(d.ver || '', card)
   if (!cs.length) return pushToast('「' + name + '」已经是 v' + d.ver + '，没有更新的版本能推')
   const lab = (c: any) => (c.ch === 'beta' ? '尝鲜版 v' : c.back ? '退回正式版 v' : '正式版 v') + c.ver
   const two = cs.length > 1
   const v = await ask({
     title: '给「' + name + '」推版本',
-    message: (d.ver ? '现在 v' + d.ver + '。' : '') + (two ? '' : '推' + lab(cs[0]) + '。') + '主人在面板里点「装」才装，照样验签。7 天没点就作废。' + (d.vp && d.vp.st === 'wait' ? '会换掉现在等确认的 v' + d.vp.ver + '。' : ''),
+    message: (d.ver ? '现在 v' + d.ver + (d.hot ? '-h' + d.hot : '') + '。' : '') + (two ? '' : '推' + lab(cs[0]) + '。') + (card ? '主人在面板里点「装」才装，照样验签。7 天没点就作废。' : '这台面板太旧，收不到推送卡片：主人只收到手机推送，打开面板按平常的新版本提示装。') + (d.vp && d.vp.st === 'wait' ? '会换掉现在等确认的 v' + d.vp.ver + '。' : ''),
     input: { label: '给主人看的一句话（选填）', placeholder: '比如：修了你反馈的覆写设置问题', maxlength: 60 },
     ...(two ? { check: { label: '推' + lab(cs[1]) + '（不勾推' + lab(cs[0]) + '）', value: false } } : {}),
     confirmText: '推送',
@@ -121,6 +123,29 @@ async function vpPush(d: any) {
   try {
     const r = await post('vpush', { sub: d.sub, ch: c.ch, note: v.value.trim() })
     pushToast('已推送 v' + c.ver + (r.pushed ? '' : ' · 主人没开手机通知'))
+    load()
+  } catch (e) { toastError(e, '没推送成功') }
+}
+// 一次推多台（用户 11/30 11:19 弹窗：给筛选出来的那些台推）
+const vpMany = computed(() => shown.value.filter((d: any) => d.state === 'ok' && !d.off && d.offWhy !== 'deleted'))
+async function vpBatch() {
+  // 正式版只算比它旧的（不顺带把在用尝鲜版的退回正式版）
+  const ds = vpMany.value, nS = ds.filter((d: any) => vpChoices(d.ver || '', vpCan(d)).some((c) => c.ch === 'stable' && !c.back)).length
+  const nB = ds.filter((d: any) => vpChoices(d.ver || '', vpCan(d)).some((c) => c.ch === 'beta')).length
+  if (!nS && !nB) return pushToast('这 ' + ds.length + ' 台都没有更新的版本能推')
+  const two = !!nS && !!nB
+  const v = await ask({
+    title: '给筛选出来的 ' + ds.length + ' 台推版本',
+    message: (nS ? '正式版 v' + latest.value + '：能推 ' + nS + ' 台。' : '') + (nB ? '尝鲜版 v' + beta.value + '：能推 ' + nB + ' 台。' : '') + '已经是这个版本的、在用尝鲜版的、面板太旧收不到尝鲜版的跳过。主人在面板里点「装」才装，7 天没点就作废。',
+    input: { label: '给主人看的一句话（选填）', placeholder: '比如：修了覆写设置读不出来的问题', maxlength: 60 },
+    ...(two ? { check: { label: '推尝鲜版 v' + beta.value + '（不勾推正式版 v' + latest.value + '）', value: false } } : {}),
+    confirmText: '推送',
+  })
+  if (!v) return
+  const ch = two ? (v.check ? 'beta' : 'stable') : nS ? 'stable' : 'beta'
+  try {
+    const r = await post('vpush/batch', { subs: ds.map((d: any) => d.sub), ch, note: v.value.trim() })
+    pushToast('已推送 ' + r.n + ' 台' + (r.skip && r.skip.length ? ' · 跳过 ' + r.skip.length + ' 台' : ''))
     load()
   } catch (e) { toastError(e, '没推送成功') }
 }
@@ -189,6 +214,7 @@ onMounted(load)
           <TextInput v-model="q" icon="search" placeholder="搜编号、名称、型号、备注" clearable />
         </FilterBar>
         <p v-if="vdist.length" class="hub-row-meta" style="margin-top: 0; margin-bottom: 6px">各版本：<template v-for="(x, i) in vdist" :key="x.v"><b :class="x.old && 'bad'">{{ x.v === '?' ? '版本未知' : 'v' + x.v }}</b> {{ x.n }} 台<template v-if="i < vdist.length - 1"> · </template></template><template v-if="latest"> · 最新 v{{ latest }}</template></p>
+        <div v-if="f !== 'bin' && vpMany.length > 1" class="hub-note ov-bar"><span>筛选出来 {{ vpMany.length }} 台</span><Button size="sm" @click="vpBatch">给这 {{ vpMany.length }} 台推版本</Button></div>
         <div v-if="f === 'old'" class="hub-note ov-bar"><span>必须更新时自动提醒这些路由器的主人：同一个版本最多 3 次（发现时、1 周后、再 2 周后），升级了或关了提醒就停。每台的提醒能在下面单独开关，也可以现在手动提醒一次。</span><Button size="sm" variant="primary" icon="bell" :disabled="!shown.some(d => live(d) && !d.off)" @click="remind">提醒升级</Button></div>
         <p v-if="f === 'bin'" class="hub-row-meta">回收站：网址已停用，隧道和数据都还在，随时可以恢复；到期自动彻底删除。</p>
         <div class="hub-list">
@@ -211,6 +237,7 @@ onMounted(load)
               <div v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" class="hub-note">换成{{ d.edFail.to === 'ai' ? ' AI 版' : ED_NAME[d.edFail.to] || d.edFail.to }}失败（{{ ED_STEP[d.edFail.step] || d.edFail.step }}，{{ ago(d.edFail.at) }}）：{{ d.edFail.why || '没说原因' }}。已自动退回原来的版本</div>
               <div v-if="d.anote" class="hub-note">📝 {{ d.anote }}</div>
               <div v-if="vpShow(d) && d.vp.note" class="hub-note">推送说明：{{ d.vp.note }}</div>
+              <div v-if="vpShow(d) && d.vp.st === 'fail' && d.vp.why" class="hub-note" style="color: var(--red-text)">没装成：{{ d.vp.why }}</div>
             </div>
             <div class="hub-row-acts">
               <template v-if="d.offWhy === 'deleted'"><Button size="sm" variant="primary" @click="op(d, 'restore')">恢复</Button><Button size="sm" variant="danger" @click="op(d, 'purge')">彻底删除</Button></template>
