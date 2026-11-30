@@ -16,13 +16,16 @@ const DEVS = () => [
 	{ mac: PH, name: '妈妈的手机', act: 64, b: 460 * 1048576, top: TOP_PH },
 	{ mac: TV, name: '', act: 2, b: 0, top: [] },
 ];
-const DET = (mac, apps) => ({ mac, doms: TOP_PH, x: [['8.8.4.4', 3, 5000, 600, 700], ['2408:8000::1', 1, 0, 700, 700]], h: Array.from({ length: 24 }, (_, i) => (i >= 18 && i <= 21 ? (i - 17) * 50 * 1048576 : i === 8 ? 5 * 1048576 : 0)), apps: apps || null });
-const TBL = { v: 'v1', cats: { video: '视频', social: '社交' }, apps: [[101, '抖音', 'douyin', 'video', 'dy', ['douyin.com', 'amemv.com']], [102, '微博', 'weibo', 'social', 'wb', ['weibo.com', 'weibo.cn']], [103, '哔哩哔哩', 'bilibili', 'video', 'bl', ['bilibili.com']]] };
+const DET = (mac, apps) => ({ mac, doms: TOP_PH, x: [['149.154.167.51', 20, 6 * 1048576, 600, 700], ['2001:67c:4e8:f004::a', 5, 1048576, 600, 700], ['8.8.4.4', 3, 5000, 600, 700], ['17.253.144.10', 2, 2048, 600, 700], ['2408:8000::1', 1, 0, 700, 700]], h: Array.from({ length: 24 }, (_, i) => (i >= 18 && i <= 21 ? (i - 17) * 50 * 1048576 : i === 8 ? 5 * 1048576 : 0)), apps: apps || null });
+const TBL = { v: 'v1', cats: { video: '视频', social: '社交' }, apps: [[101, '抖音', 'douyin', 'video', 'dy', ['douyin.com', 'amemv.com']], [102, '微博', 'weibo', 'social', 'wb', ['weibo.com', 'weibo.cn']], [103, '哔哩哔哩', 'bilibili', 'video', 'bl', ['bilibili.com']], ['tg', 'Telegram', 'telegram', 'social', 'tg', ['telegram.org']]] };
+// 「服务器地址 → 公司」表（6.1 按服务器地址认 App）：Telegram 对应网址表里的 tg
+const IPS = { v: 'i1', orgs: [['google', '谷歌和 YouTube', 'Google', '', '8.8.4.0/24', ''], ['telegram', 'Telegram', 'Telegram', 'tg', '149.154.160.0/20 91.108.4.0/22', '2001:67c:4e8::/48'], ['apple', '苹果', 'Apple', '', '17.0.0.0/8', '']] };
 const S = { calls: [], role: 'owner', perms: [], d: null, oafAvail: true, apps: null };
 function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'whoami') return { ...mock.respond(m, p), role: S.role, perms: S.perms };
 	if (m === 'split_apps') return p.v === TBL.v ? { same: true } : { v: TBL.v, cats: TBL.cats, apps: TBL.apps };
+	if (m === 'usage_ips') return p.v === IPS.v ? { v: IPS.v, same: true } : IPS;
 	if (m === 'usage_get') {
 		const d = { ...S.d, owner: S.role !== 'sub', devs: S.d.on ? DEVS() : [] };
 		if (p.mac) { if (!d.devs.some((x) => x.mac === p.mac)) { const e = new Error('没有这台设备的记录'); throw e; } d.det = DET(p.mac, S.apps); }
@@ -93,12 +96,18 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		let md = await txt('.modal:last-of-type');
 		ok('一台：在线、流量、每小时流量（24 根）' + T, /1 小时 4 分钟/.test(md) && /460 MB/.test(md) && (await page.locator('.modal .ushour i').count()) === 24, md.slice(0, 200));
 		ok('App：抖音（两个网址合成一个，时间取最长的、流量相加）、微博、哔哩哔哩' + T, /抖音\s*42 分钟 · 350 MB/.test(md) && /微博\s*25 分钟 · 10\.0 MB/.test(md) && /哔哩哔哩\s*8 分钟 · 90\.0 MB/.test(md), md);
-		ok('App 按时间排' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '抖音,微博,哔哩哔哩'));
+		ok('App 按时间排；Telegram 是按服务器地址认出来的（两个地址：时间取最长、流量相加）' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '抖音,微博,Telegram,哔哩哔哩') && /Telegram\s*20 分钟 · 7\.0 MB/.test(md), md);
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `usage-dev-${w}-dark.png`) });
 		await page.click('.modal [data-ust="site"]'); await W(300);
 		md = await txt('.modal [data-usp="site"]');
 		ok('网站：按主域名合并（weibo.com、weibo.cn 分开）、表里没有的也列出' + T, /douyin\.com\s*42 分钟/.test(md) && /weibo\.com\s*25 分钟/.test(md) && /weibo\.cn\s*12 分钟/.test(md) && /example\.org\s*3 分钟 · 4\.0 KB/.test(md), md);
-		ok('没对上网址的地址：收起来，写几个' + T, /没对上网址的地址 2 个/.test(md) && !(await page.locator('.modal .usx').evaluate((e) => e.open)));
+		ok('没对上网址的地址：收起来，写几个' + T, /没对上网址的地址 5 个/.test(md) && !(await page.locator('.modal .usx').evaluate((e) => e.open)));
+		await page.locator('.modal .usx summary').click(); await W(300);
+		md = await txt('.modal .usx');
+		ok('按服务器地址认公司（IPv4、IPv6 都认）：Telegram 2 个地址、谷歌、苹果；认不出的原样列在后面' + T, /Telegram 2 个地址\s*20 分钟 · 7\.0 MB/.test(md) && /谷歌和 YouTube 1 个地址/.test(md) && /苹果 1 个地址/.test(md) && /2408:8000::1/.test(md) && !/149\.154/.test(md) && md.indexOf('2408:8000::1') > md.indexOf('苹果'), md);
+		const o3 = await overlap(page, '.modal .usx *');
+		ok('地址那一块不超出' + T, !o3, o3);
+		if (w === 320) await page.locator('.modal .usx').screenshot({ path: path.join(SHOT, `usage-ips-${w}.png`) });
 		const o2 = await overlap(page, '.modal *');
 		ok('一台的弹窗不超出' + T, !o2, o2);
 		await page.screenshot({ path: path.join(SHOT, `usage-site-${w}${dark ? '-dark' : ''}.png`) });
@@ -109,7 +118,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('装了新版应用过滤：不再显示扩展插件' + T, (await page.locator('[data-usoaf]').count()) === 0);
 		await page.click(`[data-usdev="${PH}"]`); await W(900);
 		md = await txt('.modal [data-usp="app"]');
-		ok('装了应用过滤：App 时间用它记的（抖音 50 分钟，流量照网址对上的；微信没对上的不写流量）' + T, /抖音\s*50 分钟 · 350 MB/.test(md) && /微信\s*20 分钟/.test(md) && !/微信\s*20 分钟 ·/.test(md), md);
+		ok('装了应用过滤：App 时间用它记的（抖音 50 分钟，流量照网址对上的；微信没对上的不写流量；按地址认的不再加进来）' + T, /抖音\s*50 分钟 · 350 MB/.test(md) && /微信\s*20 分钟/.test(md) && !/微信\s*20 分钟 ·/.test(md) && !/Telegram/.test(md), md);
 		await page.locator('.modal [data-v="close"]').first().click(); await W(400);
 		// 6. 硬件加速、记不了网站
 		S.d.hw = true; S.d.dns = false; S.d.why = 'Nikki 接管了 DNS，dnsmasq 看不到查询';

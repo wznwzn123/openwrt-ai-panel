@@ -45,6 +45,45 @@ P.usage_get = function(a) {
 	if (length(mac) && !r.det) die('没有这台设备的记录');
 	return r;
 };
+/* 「服务器地址 → 公司 / App」表（6.1，用户 11/30 18:45 弹窗选「按服务器地址认 App」）：对不上网址的地址（App 自己查 DNS、写死地址的）按服务器地址段认公司。
+   官网 /api/apps/ips（约 60 KB，地址段来自 ipverse/as-ip-blocks，CC0），面板打开一台设备、有这种地址时才来要；放内存盘 /tmp/cmcp_ips.json，超过一天再下载，
+   7 天没人用看门狗（cmcp-guard）删掉。只下载，什么都不传上去；对照在面板（手机）上做。测试用 CMCP_US_IPSF（文件）、CMCP_SP_HUB（官网地址） */
+const US_IPS = getenv('CMCP_US_IPSF') || '/tmp/cmcp_ips.json';
+function us_ips_clean(j) {
+	if (type(j) != 'object' || type(j.orgs) != 'array' || !sp_w('' + (j.v ?? ''), /^[a-f0-9]+$/, 40) || length('' + j.v) < 6) return null;
+	let orgs = [], n = 0;
+	for (let o in j.orgs) {
+		if (length(orgs) >= 300) break;
+		if (type(o) != 'array' || !sp_w('' + o[0], /^[a-z0-9_]+$/, 30) || type(o[1]) != 'string' || !length(o[1])) continue;
+		let v4 = filter(split('' + (o[4] ?? ''), ' '), (c) => sp_w(c, /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\/[0-9]{1,2}$/, 18));
+		let v6 = filter(split('' + (o[5] ?? ''), ' '), (c) => sp_w(c, /^[0-9a-f:]+\/[0-9]{1,3}$/, 43));
+		n += length(v4) + length(v6);
+		if (n > 30000) break;
+		if (length(v4) || length(v6)) push(orgs, [o[0], substr(o[1], 0, 30), substr('' + (o[2] ?? ''), 0, 40), sp_w('' + (o[3] ?? ''), /^[a-z0-9_]+$/, 30) ? '' + o[3] : '', join(' ', v4), join(' ', v6)]);
+	}
+	return length(orgs) ? { v: '' + j.v, at: substr('' + (j.at ?? ''), 0, 10), orgs } : null;
+}
+function us_ips() {
+	let st = stat(US_IPS), o = st ? cmcp_readj(US_IPS, null) : null, fl = US_IPS + '.fail';
+	if ((!o || time() - st.mtime > 86400) && time() - (stat(fl)?.mtime ?? 0) > 600) {
+		let hub = getenv('CMCP_SP_HUB') || CL.ann_hub(), tmp = US_IPS + '.dl';
+		sh(sprintf('curl -sf -m 15 -o %s %s', shq(tmp), shq(hub + '/api/apps/ips')));
+		let n = us_ips_clean(cmcp_readj(tmp, null));
+		unlink(tmp);
+		if (n) { cmcp_writej(US_IPS, n); o = n; unlink(fl); }
+		else writefile(fl, '1');
+	}
+	if (type(o) != 'object' || type(o.orgs) != 'array') return null;
+	writefile(US_IPS + '.used', '');
+	return o;
+}
+// 给面板：整张表（面板按版本存在手机里，版本一样只回「没变」）。公开数据，放在「查看」里
+P.usage_ips = function(a) {
+	let t = us_ips();
+	if (!t) return { err: '官网的地址表下载不下来，稍后再试' };
+	if (a?.v && a.v == t.v) return { v: t.v, same: true };
+	return t;
+};
 P.usage_set = function(a) {
 	if (ROLE == 'sub') die('只有主账号能开关上网统计');
 	let on = !!a?.on, j = null;

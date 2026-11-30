@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.e478650b16278014.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.72f3798acf4d8804.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2915,7 +2915,7 @@ const EMERG_VIA = '路由器终端的应急登录码';
 const LAN_VIA_LUCI = '原版后台（局域网）', LAN_VIA_PW = '路由器后台密码（局域网）';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'mon', 'overview', 'groups', 'live', 'home_stats', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -9610,6 +9610,45 @@ P.usage_get = function(a) {
 	r.devs = sort(r.devs, (p, q) => (q.act - p.act) || (q.b - p.b));
 	if (length(mac) && !r.det) die('没有这台设备的记录');
 	return r;
+};
+/* 「服务器地址 → 公司 / App」表（6.1，用户 11/30 18:45 弹窗选「按服务器地址认 App」）：对不上网址的地址（App 自己查 DNS、写死地址的）按服务器地址段认公司。
+   官网 /api/apps/ips（约 60 KB，地址段来自 ipverse/as-ip-blocks，CC0），面板打开一台设备、有这种地址时才来要；放内存盘 /tmp/cmcp_ips.json，超过一天再下载，
+   7 天没人用看门狗（cmcp-guard）删掉。只下载，什么都不传上去；对照在面板（手机）上做。测试用 CMCP_US_IPSF（文件）、CMCP_SP_HUB（官网地址） */
+const US_IPS = getenv('CMCP_US_IPSF') || '/tmp/cmcp_ips.json';
+function us_ips_clean(j) {
+	if (type(j) != 'object' || type(j.orgs) != 'array' || !sp_w('' + (j.v ?? ''), /^[a-f0-9]+$/, 40) || length('' + j.v) < 6) return null;
+	let orgs = [], n = 0;
+	for (let o in j.orgs) {
+		if (length(orgs) >= 300) break;
+		if (type(o) != 'array' || !sp_w('' + o[0], /^[a-z0-9_]+$/, 30) || type(o[1]) != 'string' || !length(o[1])) continue;
+		let v4 = filter(split('' + (o[4] ?? ''), ' '), (c) => sp_w(c, /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\/[0-9]{1,2}$/, 18));
+		let v6 = filter(split('' + (o[5] ?? ''), ' '), (c) => sp_w(c, /^[0-9a-f:]+\/[0-9]{1,3}$/, 43));
+		n += length(v4) + length(v6);
+		if (n > 30000) break;
+		if (length(v4) || length(v6)) push(orgs, [o[0], substr(o[1], 0, 30), substr('' + (o[2] ?? ''), 0, 40), sp_w('' + (o[3] ?? ''), /^[a-z0-9_]+$/, 30) ? '' + o[3] : '', join(' ', v4), join(' ', v6)]);
+	}
+	return length(orgs) ? { v: '' + j.v, at: substr('' + (j.at ?? ''), 0, 10), orgs } : null;
+}
+function us_ips() {
+	let st = stat(US_IPS), o = st ? cmcp_readj(US_IPS, null) : null, fl = US_IPS + '.fail';
+	if ((!o || time() - st.mtime > 86400) && time() - (stat(fl)?.mtime ?? 0) > 600) {
+		let hub = getenv('CMCP_SP_HUB') || CL.ann_hub(), tmp = US_IPS + '.dl';
+		sh(sprintf('curl -sf -m 15 -o %s %s', shq(tmp), shq(hub + '/api/apps/ips')));
+		let n = us_ips_clean(cmcp_readj(tmp, null));
+		unlink(tmp);
+		if (n) { cmcp_writej(US_IPS, n); o = n; unlink(fl); }
+		else writefile(fl, '1');
+	}
+	if (type(o) != 'object' || type(o.orgs) != 'array') return null;
+	writefile(US_IPS + '.used', '');
+	return o;
+}
+// 给面板：整张表（面板按版本存在手机里，版本一样只回「没变」）。公开数据，放在「查看」里
+P.usage_ips = function(a) {
+	let t = us_ips();
+	if (!t) return { err: '官网的地址表下载不下来，稍后再试' };
+	if (a?.v && a.v == t.v) return { v: t.v, same: true };
+	return t;
 };
 P.usage_set = function(a) {
 	if (ROLE == 'sub') die('只有主账号能开关上网统计');

@@ -36,6 +36,28 @@ ok('国内外常用的都认得：哔哩哔哩、淘宝、支付宝、ChatGPT、
 ok('系统后台（联网检测、推送、对时）单独一类', of('sys_check')?.[3] === 'sys' && find('captive.apple.com') === 'sys_check' && of('sys_push')?.[3] === 'sys' && find('mtalk.google.com') === 'sys_push');
 ok('有拼音和首字母（软件页搜「blbl」「wx」能找到）', / blbl$/.test(of('bilibili')[4]) && /^weixin wx$/.test(of('wechat')[4]), of('bilibili')[4] + ' | ' + of('wechat')[4]);
 
+/* ---------- 6.1「服务器地址 → 公司 / App」表（上网统计按服务器地址认 App，用户 11/30 18:45） ---------- */
+{
+	const { IPS_ORGS, IPS_V } = await import('../ips-data.js');
+	let r2 = await req('GET', 'https://panel.example/api/apps/ips');
+	const k = await r2.json();
+	ok('[地址表] 官网 /api/apps/ips：公开、带版本、来源（CC0）', r2.status === 200 && k.ok && k.v === IPS_V && /as-ip-blocks/.test(k.src) && /CC0/.test(k.src) && k.orgs.length === IPS_ORGS.length && /^\d{4}-\d\d-\d\d$/.test(k.at));
+	ok('[地址表] 缓存一小时、ETag、版本一样回 304', /max-age=3600/.test(r2.headers.get('cache-control')) && r2.headers.get('etag') === '"' + IPS_V + '"' && (await req('GET', 'https://panel.example/api/apps/ips', { 'if-none-match': '"' + IPS_V + '"' })).status === 304);
+	const raw2 = fs.readFileSync(new URL('../ips-data.js', import.meta.url), 'utf8');
+	ok('[地址表] 小于 120 KB（路由器放内存里、面板存手机里）', raw2.length < 120 * 1024, raw2.length);
+	const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/, V6 = /^[0-9a-f:]+\/\d{1,3}$/;
+	const bad2 = [], seen = new Set();
+	for (const o of IPS_ORGS) {
+		if (!/^[a-z0-9_]{1,30}$/.test(o[0]) || seen.has(o[0]) || !o[1] || (o[3] && !ids.has(o[3]))) bad2.push(o[0]);
+		seen.add(o[0]);
+		for (const c of (o[4] ? o[4].split(' ') : [])) if (!V4.test(c)) bad2.push(o[0] + ':' + c);
+		for (const c of (o[5] ? o[5].split(' ') : [])) if (!V6.test(c)) bad2.push(o[0] + ':' + c);
+	}
+	ok('[地址表] 编号不重复、有名字、对应的 App 在网址表里、地址段格式对', !bad2.length, bad2.slice(0, 5).join(' '));
+	const org = (id) => IPS_ORGS.find((o) => o[0] === id);
+	ok('[地址表] 苹果有 17.0.0.0/8、Telegram 对应 telegram、腾讯只认到公司', /(^| )17\.0\.0\.0\/8( |$)/.test(org('apple')?.[4] || '') && org('telegram')?.[3] === 'telegram' && org('tencent')?.[3] === '');
+}
+
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[1] || x[2] == null ? '' : '（' + x[2] + '）')).join('\n'));
 const n = results.filter((x) => x[1]).length;
 console.log(`\n通过 ${n}/${results.length}`);

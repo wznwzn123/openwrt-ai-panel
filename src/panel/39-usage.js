@@ -25,6 +25,80 @@ function usGroup(doms, tbl) {
 	const by = (x, y) => y.mins - x.mins || y.b - x.b;
 	return { apps: [...apps.values()].sort(by), sites: [...sites.values()].sort(by) };
 }
+/* 按服务器地址认（6.1，用户 11/30 18:45）：对不上网址的地址（App 自己查 DNS、写死地址的）对照官网的「服务器地址 → 公司」表，
+   只认到公司；只有一个 App 的公司（Telegram、Netflix 这类）算进那个 App。表经路由器拿（usage_ips），按版本存在手机里，对照在手机上做 */
+const usIp4 = (s) => { const p = String(s).split('.'); if (p.length !== 4) return null; let n = 0; for (const x of p) { if (!/^\d{1,3}$/.test(x) || +x > 255) return null; n = n * 256 + +x; } return n; };
+// IPv6 只看前 64 位，拆成两个 32 位数（老浏览器没有 BigInt）
+function usIp6(s) {
+	s = String(s).toLowerCase().split('%')[0];
+	const parts = s.split('::');
+	if (parts.length > 2 || s.includes('.')) return null;
+	const A = parts[0] ? parts[0].split(':') : [], Bs = parts.length === 2 ? (parts[1] ? parts[1].split(':') : []) : null;
+	let w;
+	if (!Bs) { if (A.length !== 8) return null; w = A; } else { const z = 8 - A.length - Bs.length; if (z < 1) return null; w = [...A, ...Array(z).fill('0'), ...Bs]; }
+	const h = w.map((x) => (/^[0-9a-f]{1,4}$/.test(x) ? parseInt(x, 16) : NaN));
+	if (h.some((x) => Number.isNaN(x))) return null;
+	return [h[0] * 65536 + h[1], h[2] * 65536 + h[3]];
+}
+function usIpsBuild(t) {
+	const r4 = [], r6 = [], orgs = [];
+	(t.orgs || []).forEach((o, i) => {
+		orgs.push({ id: o[0], name: o[1], app: o[3] || '' });
+		for (const c of String(o[4] || '').split(' ')) {
+			const [a, l] = c.split('/'), n = usIp4(a), L = +l;
+			if (n == null || !(L >= 8 && L <= 32)) continue;
+			const sz = Math.pow(2, 32 - L), st = Math.floor(n / sz) * sz;
+			r4.push([st, st + sz - 1, i, L]);
+		}
+		for (const c of String(o[5] || '').split(' ')) {
+			const [a, l] = c.split('/'), v = usIp6(a), L = +l;
+			if (!v || !(L >= 16 && L <= 64)) continue;
+			if (L <= 32) { const sz = Math.pow(2, 32 - L), st = Math.floor(v[0] / sz) * sz; r6.push([st, 0, st + sz - 1, 4294967295, i, L]); }
+			else { const sz = Math.pow(2, 64 - L), st = Math.floor(v[1] / sz) * sz; r6.push([v[0], st, v[0], st + sz - 1, i, L]); }
+		}
+	});
+	return { v: t.v, orgs, r4, r6 };
+}
+// 一个地址属于哪个公司：最长的段优先
+function usOrg(ip, T) {
+	if (!T) return null;
+	let best = null, bl = -1;
+	const m = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip), n = usIp4(m ? m[1] : ip);
+	if (n != null) { for (const r of T.r4) if (n >= r[0] && n <= r[1] && r[3] > bl) { best = r[2]; bl = r[3]; } }
+	else {
+		const v = usIp6(ip);
+		if (v) for (const r of T.r6) {
+			const ge = v[0] > r[0] || (v[0] === r[0] && v[1] >= r[1]), le = v[0] < r[2] || (v[0] === r[2] && v[1] <= r[3]);
+			if (ge && le && r[5] > bl) { best = r[4]; bl = r[5]; }
+		}
+	}
+	return best == null ? null : T.orgs[best];
+}
+let US_IPS = null;
+async function usIps() {
+	if (US_IPS) return US_IPS;
+	let c = null, t = null;
+	try { c = JSON.parse(localStorage.getItem('rp_ips') || 'null'); } catch (e) {}
+	try {
+		const r = await P('usage_ips', { v: (c && c.v) || '' }, 30000);
+		if (r.same && c) t = c;
+		else if (r.orgs) { t = { v: r.v, orgs: r.orgs }; try { localStorage.setItem('rp_ips', JSON.stringify(t)); } catch (e) {} }
+		else t = c;
+	} catch (e) { t = c; }
+	if (!t || !Array.isArray(t.orgs)) return null;
+	return (US_IPS = usIpsBuild(t));
+}
+// 对不上网址的地址按公司归：[{ name, app, n（几个地址）, mins, b }]，剩下认不出的原样
+function usXGroup(xs, T) {
+	const by = new Map(), rest = [];
+	for (const x of xs) {
+		const o = usOrg(x[0], T);
+		if (!o) { rest.push(x); continue; }
+		const g = by.get(o.id) || { name: o.name, app: o.app, n: 0, mins: 0, b: 0 };
+		g.n++; g.mins = Math.max(g.mins, x[1]); g.b += x[2] || 0; by.set(o.id, g);
+	}
+	return { orgs: [...by.values()].sort((p, q) => q.mins - p.mins || q.b - p.b), rest };
+}
 async function loadUsage() {
 	const box = $('usBody');
 	let d;
@@ -85,6 +159,15 @@ async function usOpen(mac) {
 	// 装了应用过滤（OAF 7）：App 的时间用它记的（秒），流量用网址对上的（名字一样才对得上）
 	let apps = g.apps;
 	if (Array.isArray(det.apps) && det.apps.length) { const byName = new Map(g.apps.map((a) => [a.name, a])); apps = det.apps.map((a) => ({ name: a.name, mins: a.t / 60, b: (byName.get(a.name) || {}).b || 0, oaf: true })).sort((x, y) => y.mins - x.mins); }
+	// 对不上网址的地址：按服务器地址认公司；只有一个 App 的公司算进那个 App（装了应用过滤的用它的，不再加）
+	const xs = det.x || [], T = xs.length ? await usIps().catch(() => null) : null, xg = usXGroup(xs, T);
+	if (!(Array.isArray(det.apps) && det.apps.length)) for (const o of xg.orgs) {
+		const a = o.app && tbl && tbl.byId.get(o.app);
+		if (!a) continue;
+		const cur = apps.find((x) => x.name === a[1]);
+		if (cur) { cur.mins = Math.max(cur.mins, o.mins); cur.b += o.b; } else apps.push({ name: a[1], mins: o.mins, b: o.b });
+	}
+	apps.sort((x, y) => y.mins - x.mins || y.b - x.b);
 	US.tab = 'app';
 	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);
 	const bars = (list, what) => {
@@ -92,12 +175,11 @@ async function usOpen(mac) {
 		const mx = Math.max(1, ...list.map((x) => x.mins));
 		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">还有 ${list.length - 100} 个</p>` : ''}`;
 	};
-	const xs = det.x || [];
 	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
 		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
 		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
 		<div data-usp="app">${bars(apps, 'app')}</div>
-		<div data-usp="site" hidden>${bars(g.sites, 'site')}${xs.length ? `<details class="usx"><summary>没对上网址的地址 ${xs.length} 个</summary>${xs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>` : ''}</div>`,
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${xs.length ? `<details class="usx"><summary>没对上网址的地址 ${xs.length} 个</summary>${xg.orgs.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${xg.rest.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>` : ''}</div>`,
 	(m) => { m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); })); });
 }

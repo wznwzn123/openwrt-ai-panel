@@ -235,6 +235,9 @@ if (on('diskfull') && (now - (S.last.diskchk ?? 0) >= 600)) {
 {
 	let tf = T + '/cmcp_apps.json', ts = stat(tf);
 	if (ts && now - (stat(tf + '.used')?.mtime ?? ts.mtime) > 7 * 86400) for (let x in ['', '.used', '.v']) unlink(tf + x);
+	// 上网统计的「服务器地址 → 公司」表（6.1）：一样 7 天没人用就删
+	tf = T + '/cmcp_ips.json'; ts = stat(tf);
+	if (ts && now - (stat(tf + '.used')?.mtime ?? ts.mtime) > 7 * 86400) for (let x in ['', '.used', '.fail']) unlink(tf + x);
 }
 
 writej(ST, S);

@@ -102,12 +102,40 @@ try {
 	ok('[主账号] 点进一台：全部网址、对不上的地址、每小时流量', r.result.det && r.result.det.mac === PH && r.result.det.doms.length === 3 && r.result.det.x[0][0] === '8.8.4.4' && r.result.det.h[19] === 5000, JSON.stringify(r.result.det).slice(0, 300));
 	r = await call(devA, 'usage_get', { mac: 'c0:00:00:00:00:99' }, X);
 	ok('[主账号] 没有记录的设备：报错', r.error && /没有这台设备的记录/.test(r.error.message));
+	// 「服务器地址 → 公司」表（6.1 按服务器地址认 App）：经路由器从官网下载，存内存盘，面板按版本缓存
+	{
+		const { IPS_ORGS, IPS_V } = await import('../ips-data.js');
+		// 测试的官网是 http://localhost（hub.conf 只认 https 的），用 CMCP_SP_HUB 指过去
+		const IPF = SBD + '/ips.json', XI = { ...X, CMCP_US_IPSF: IPF, CMCP_SP_HUB: B };
+		r = await call(devA, 'usage_ips', {}, XI);
+		ok('[地址表] 路由器下载官网的表给面板（版本、公司数一样），存进内存盘', r.result && r.result.v === IPS_V && r.result.orgs.length === IPS_ORGS.length && fs.existsSync(IPF) && fs.existsSync(IPF + '.used'), JSON.stringify(r).slice(0, 200));
+		ok('[地址表] 地址段原样带过来（苹果 17.0.0.0/8）', r.result?.orgs && / ?17\.0\.0\.0\/8/.test((r.result.orgs.find((o) => o[0] === 'apple') || [])[4] || ''));
+		r = await call(devA, 'usage_ips', { v: IPS_V }, XI);
+		ok('[地址表] 面板带着一样的版本来：只回「没变」', r.result && r.result.same === true && !r.result.orgs);
+		fs.writeFileSync(IPF, JSON.stringify({ v: 'abcdef12', orgs: [['bad id!', 'x', '', '', '1.2.3.0/24', ''], ['ok', '好', 'Ok', 'nope!', '1.2.3.0/24 999.1/8 rm -rf', 'fe80::/10']] }));
+		fs.utimesSync(IPF, new Date(), new Date(Date.now() - 2 * 86400 * 1000));
+		r = await call(devA, 'usage_ips', {}, { ...XI, CMCP_SP_HUB: 'http://127.0.0.1:9' });
+		ok('[地址表] 超过一天、下载不下来：先用旧的（下次 10 分钟后再试）', r.result && r.result.v === 'abcdef12' && fs.existsSync(IPF + '.fail'));
+		fs.rmSync(IPF); fs.rmSync(IPF + '.fail');
+		r = await call(devA, 'usage_ips', {}, { ...XI, CMCP_SP_HUB: 'http://127.0.0.1:9' });
+		ok('[地址表] 没有旧的又下载不下来：说清楚', r.result && /下载不下来/.test(r.result.err || ''), JSON.stringify(r).slice(0, 200));
+		fs.writeFileSync(SBD + '/ipsbad.json', JSON.stringify({ ok: true, v: 'abcdef34', orgs: [['bad id!', 'x', '', '', '1.2.3.0/24', ''], ['ok', '好', 'Ok', 'nope!', '1.2.3.0/24 999.1/8 rm;-rf', 'fe80::/10 zz::/1']] }));
+		const srv2 = http.createServer((q, w) => { w.writeHead(200, { 'content-type': 'application/json' }); w.end(fs.readFileSync(SBD + '/ipsbad.json')); });
+		await new Promise((z) => srv2.listen(8139, z));
+		fs.rmSync(IPF + '.fail', { force: true });
+		r = await call(devA, 'usage_ips', {}, { ...XI, CMCP_SP_HUB: 'http://127.0.0.1:8139' });
+		srv2.close();
+		ok('[地址表] 官网给的东西先过一遍：编号乱写的丢掉、乱写的 App 编号清空、只留像样的地址段', r.result && r.result.orgs.length === 1 && r.result.orgs[0][3] === '' && r.result.orgs[0][4] === '1.2.3.0/24' && r.result.orgs[0][5] === 'fe80::/10', JSON.stringify(r).slice(0, 300));
+		fs.rmSync(IPF, { force: true });
+	}
 	// 家人 B：先没有「上网统计」
 	const jc = await call(devA, 'fam', { op: 'join_create', sudo: su, name: 'Bob', perms: ['msg', 'parent'] });
 	await H().famJoin(ub, jc.result.code);
 	const devB = (await open(await ticketOf(ub), 'B')).result.dev;
 	r = await call(devB, 'usage_get', {}, X);
 	ok('[家人] 没有「上网统计」权限：看不了', r.error && !r.result, JSON.stringify(r).slice(0, 200));
+	r = await call(devB, 'usage_ips', {}, { ...X, CMCP_US_IPSF: SBD + '/ips2.json', CMCP_SP_HUB: B });
+	ok('[家人] 地址表是公开数据：没有「上网统计」也能拿', r.result && Array.isArray(r.result.orgs), JSON.stringify(r).slice(0, 200));
 	r = await call(devB, 'usage_set', { on: false }, X);
 	ok('[家人] 开关：不行', r.error && !/^off$/m.test(fs.readFileSync(ULOG, 'utf8')));
 	// 主账号给他开「上网统计」，范围默认他自己的设备

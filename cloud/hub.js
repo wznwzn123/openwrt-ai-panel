@@ -27,8 +27,9 @@ import { installWdStats } from './wdstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
+import { IPS_ORGS, IPS_V, IPS_AT } from './ips-data.js';
 
-let APPS_JSON = null; // /api/apps 的回复（第一次用到才拼）
+let APPS_JSON = null, IPS_JSON = null; // /api/apps、/api/apps/ips 的回复（第一次用到才拼）
 export const SUB_RE = /^[a-z2-9]{8}$/;
 const ABC = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 个字符，去掉了容易看错的 l、o、0、1
 // 反馈现在的状态：已修复 / 无法修复 / 还没处理完
@@ -1747,6 +1748,13 @@ export async function hubFetch(req, env) {
 		if (req.headers.get('if-none-match') === '"' + APPS_V + '"') return new Response(null, { status: 304, headers: { etag: '"' + APPS_V + '"' } });
 		APPS_JSON ??= JSON.stringify({ ok: true, v: APPS_V, src: 'https://github.com/v2fly/domain-list-community (MIT)', cats: APPS_CATS, apps: APPS });
 		return new Response(req.method === 'HEAD' ? null : APPS_JSON, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', etag: '"' + APPS_V + '"', 'access-control-allow-origin': '*' } });
+	}
+	// 6.1「服务器地址 → 公司 / App」公开表（上网统计「按服务器地址认 App」，用户 11/30 18:45）：面板打开一台设备、有对不上网址的地址时，经路由器拿一次，
+	// 对照在手机上做，什么都不传上来。地址段来自 ipverse/as-ip-blocks（CC0）
+	if (p === '/api/apps/ips' && (req.method === 'GET' || req.method === 'HEAD')) {
+		if (req.headers.get('if-none-match') === '"' + IPS_V + '"') return new Response(null, { status: 304, headers: { etag: '"' + IPS_V + '"' } });
+		IPS_JSON ??= JSON.stringify({ ok: true, v: IPS_V, at: IPS_AT, src: 'https://github.com/ipverse/as-ip-blocks (CC0)', orgs: IPS_ORGS });
+		return new Response(req.method === 'HEAD' ? null : IPS_JSON, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', etag: '"' + IPS_V + '"', 'access-control-allow-origin': '*' } });
 	}
 	if (p === '/api/notices/v' && req.method === 'GET') {
 		let v = null; try { v = await annVer(env); } catch (e) {}
