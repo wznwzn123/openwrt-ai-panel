@@ -8,7 +8,10 @@
 //   4. 每台设备每小时的流量：取「流量统计」（cmcp-traffic，防火墙计数）今天的总数，每分钟的差算进这一小时
 // 网址对应哪个 App 由面板对照官网的「网址 → App」表（官网更新表不用发补丁）。
 // 记录只放内存（/tmp/cmcp_usage.json），只留今天，不写闪存、不上传。
-// dnsmasq 看不到查询的（OpenClash 用防火墙转发 DNS、Nikki、AdGuard Home 等占着 53 端口）：不改 dnsmasq，写清原因；流量、应用过滤照常（用户 19:0x）。
+// dnsmasq 看不到查询的（OpenClash 用防火墙转发 DNS、Nikki、AdGuard Home 等占着 53 端口）：写清原因；流量、应用过滤照常（用户 19:0x）。
+// 代理插件后来开了、关了（用户 11/30 20:28 问「装了代理插件但没开怎么办」，弹窗选「自动跟上」）：打开时不管代理开没开都把 DNS 记录设好（只在这时重启一次 dnsmasq），
+//   以后每 5 分钟查一次：被接管了写原因，放开了接着记，不再重启 dnsmasq。usage.json 里 lg = 记录设好了，dns = 现在看得到查询。
+//   只有配置文件里写死了不记（log-facility=/dev/null、又放不了副本）的才不设，这种 lg、dns 都是 false。
 // 用法：
 //   cmcp-usage          看门狗每分钟叫一次；没打开什么都不做
 //   cmcp-usage on       打开：改 dnsmasq 的 logqueries / logfacility（原来的值记在 /etc/claude-mcp/usage.json），重启一次 dnsmasq，起不来马上放回
@@ -79,18 +82,28 @@ function running(id) {
 	if (e != null) return index(' ' + e + ' ', ' ' + id + ' ') >= 0;
 	return length(trim(sh('pidof ' + (id == 'openclash' ? 'clash' : 'mihomo') + ' 2>/dev/null'))) > 0;
 }
-// dnsmasq 看不看得到家里设备的 DNS 查询
-function dns_check() {
-	if (running('openclash') && trim(sh(U + ' -q get openclash.config.enable_redirect_dns')) == '2') return { ok: false, why: 'OpenClash 用防火墙转发 DNS，dnsmasq 看不到查询' };
-	if (running('nikki')) return { ok: false, why: 'Nikki 接管了 DNS，dnsmasq 看不到查询' };
+// 现在有没有别的程序把家里设备的 DNS 查询拦走（dnsmasq 看不到）：有就返回原因，没有返回 null。会变（代理插件开关），每 5 分钟查一次
+function dns_block() {
+	if (running('openclash') && trim(sh(U + ' -q get openclash.config.enable_redirect_dns')) == '2') return 'OpenClash 用防火墙转发 DNS，dnsmasq 看不到查询';
+	if (running('nikki')) return 'Nikki 接管了 DNS，dnsmasq 看不到查询';
 	let p = getenv('CMCP_US_PORT53');
 	if (p == null) p = trim(sh("netstat -lnup 2>/dev/null | awk '$4 ~ /:53$/ { n = $NF; sub(/^[0-9]+\\//, \"\", n); print n; exit }'"));
-	if (length(p) && !match(p, /^dnsmasq/)) return { ok: false, why: p + ' 占着 53 端口，dnsmasq 看不到查询' };
+	if (length(p) && !match(p, /^dnsmasq/)) return p + ' 占着 53 端口，dnsmasq 看不到查询';
 	let port = ug('port');
-	if (length(port) && port != '53') return { ok: false, why: 'dnsmasq 没在 53 端口（端口 ' + port + '）' };
+	if (length(port) && port != '53') return 'dnsmasq 没在 53 端口（端口 ' + port + '）';
+	return null;
+}
+// 能不能让 dnsmasq 记查询（配置文件写死了不记、又放不了副本的不能；这个不会自己变）
+function dns_conf() {
 	let cf = conf_logs();
 	if ((cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) && !ov_ok(cf)) return { ok: false, why: cf.lff + ' 里写了不记 DNS 查询' };
 	return { ok: true, cf };
+}
+function dns_check() {
+	let c = dns_conf();
+	if (!c.ok) return c;
+	let b = dns_block();
+	return b ? { ok: false, why: b, cf: c.cf } : c;
 }
 function st_read() { let o = L.readj(ST, null); return type(o) == 'object' ? o : { on: false }; }
 function now_parts() {
@@ -115,7 +128,7 @@ function turn_on() {
 	if (spl_busy()) { print('{"ok":false,"error":"识别软件正在进行，等它结束再开"}\n'); return; }
 	let s = st_read();
 	if (s.on) { print('{"ok":true}\n'); return; }
-	let c = dns_check(), n = { on: true, at: time(), dns: false, why: c.why ?? null };
+	let c = dns_conf(), b = c.ok ? dns_block() : null, n = { on: true, at: time(), lg: false, dns: false, why: c.why ?? null };
 	if (c.ok) {
 		let lq = ug('logqueries'), lf = ug('logfacility'), cf = c.cf, ov = null, cmds = [];
 		if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) { ov = ov_ok(cf); cf.lf = null; }
@@ -135,9 +148,11 @@ function turn_on() {
 			let up = false;
 			for (let i = 0; i < 8 && !up; i++) { sh('sleep 1'); up = dns_up(); }
 			// 起不来马上放回，免得家里没有 DNS
+			// 本来就被别的程序拦着的（比如 dnsmasq 挪了端口、53 端口没人听，查不通）：放回以后照样打开，只是不记网站
+			if (!up && b) { restore(n); n = { on: true, at: time(), lg: false, dns: false, why: b }; L.writej(ST, n); print(sprintf('%J\n', { ok: true, dns: false, why: b })); return; }
 			if (!up) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"打开 DNS 记录后 dnsmasq 没起来，已经恢复原样"}\n'); return; }
 		}
-		n.dns = true; n.why = null;
+		n.lg = true; n.dns = !b; n.why = b;
 	}
 	L.writej(ST, n);
 	print(sprintf('%J\n', { ok: true, dns: n.dns, why: n.why }));
@@ -179,7 +194,12 @@ function tick() {
 	// 打开到一半断电了（改了 dnsmasq 还没写完）：照记下的放回（刚开始打开的 1 分钟内不动，那是正在打开）
 	if (s.pending && time() - (+s.at || 0) > 60) { restore(s); L.writej(ST, { on: false, at: time() }); return; }
 	if (!s.on) return;
-	let T = now_parts(), o = L.readj(OUT, null);
+	let T = now_parts(), o = L.readj(OUT, null), lg = s.lg ?? !!s.dns;
+	// 每 5 分钟看一次代理插件有没有把 DNS 拦走（变了才写 usage.json：它在闪存上）
+	if (lg && T.m % 5 == 0) {
+		let b = dns_block();
+		if (!!s.dns != !b || (s.why ?? null) != b) { let s2 = st_read(); if (s2.on && !s2.pending) { s2.lg = true; s2.dns = !b; s2.why = b; L.writej(ST, s2); s = s2; } }
+	}
 	if (type(o) != 'object' || o.day != T.day) o = { day: T.day, devs: {}, ipd: {}, ttot: {} }; // 跨天重新算（只留今天）
 	o.at = time(); o.dns = !!s.dns; o.why = s.why ?? null;
 	let D = dev_map(), devs = o.devs, touched = {};
@@ -197,10 +217,10 @@ function tick() {
 		return r;
 	};
 	// 配置副本：原文件改了就重抄一份、重启 dnsmasq（不然原文件的改动一直不生效）
-	if (s.dns && type(s.ov) == 'string' && ours(s.ov) && (stat(MAINC)?.mtime ?? 0) != (s.ovm ?? 0)) { if (ov_write(s.ov)) { s.ovm = stat(MAINC)?.mtime ?? 0; L.writej(ST, s); dns_rs(); } }
+	if (lg && type(s.ov) == 'string' && ours(s.ov) && (stat(MAINC)?.mtime ?? 0) != (s.ovm ?? 0)) { if (ov_write(s.ov)) { s.ovm = stat(MAINC)?.mtime ?? 0; L.writej(ST, s); dns_rs(); } }
 
-	// 1. DNS 记录
-	if (s.dns && s.dlog) {
+	// 1. DNS 记录（被代理拦走的时候也读：自己的文件要清空，拦不全的也能记一点）
+	if (lg && s.dlog) {
 		let f = open(s.dlog, 'r'), off = s.own ? 0 : +(o.doff ?? 0), sz = stat(s.dlog)?.size ?? 0;
 		if (sz < off) off = 0; // 别人的日志文件被清空过
 		if (f) {

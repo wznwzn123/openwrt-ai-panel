@@ -179,6 +179,14 @@ reset(''); fs.writeFileSync(OKF, '');
 r = run('on');
 ok('[起不来] 报错、放回原样、状态是关着', r.j?.ok === false && /没起来/.test(r.j?.error || '') && /delete dhcp\.@dnsmasq\[0\]\.logfacility/.test(ucilog()) && st().on === false, r.stdout);
 
+// 本来就看不到 DNS（dnsmasq 挪到 5353、53 端口没人听，查不通）：放回以后照样打开，只是不记网站
+reset('dhcp.@dnsmasq[0].port=5353\n'); fs.writeFileSync(OKF, '');
+r = run('on');
+ok('[起不来但本来就看不到] 放回原样、照样打开、写原因', r.j?.ok === true && r.j?.dns === false && /5353/.test(r.j?.why || '') && /delete dhcp\.@dnsmasq\[0\]\.logfacility/.test(ucilog()) && st().on === true && st().lg === false, r.stdout);
+run('', { CMCP_US_NOW: '2026-11-30 19 10' });
+ok('[起不来但本来就看不到] 5 分钟查一次不动它', st().lg === false && st().dns === false && rsn() === 2);
+run('off');
+
 /* ---------- 8. 识别软件正在进行：不让开、关 ---------- */
 reset('');
 fs.writeFileSync(T + '/spl.json', JSON.stringify({ run: true, until: Math.floor(Date.now() / 1000) + 100 }));
@@ -186,15 +194,47 @@ r = run('on');
 ok('[识别软件] 正在识别时不让打开', r.j?.ok === false && /识别软件正在进行/.test(r.j?.error || '') && !/set /.test(ucilog()));
 fs.rmSync(T + '/spl.json');
 
-/* ---------- 9. 看不到 DNS 的（Nikki）：打开照样开，不动 dnsmasq，写原因 ---------- */
+/* ---------- 9. 看不到 DNS 的（Nikki）：打开照样设好记录（用户 11/30 20:28 选「自动跟上」），写原因；每 5 分钟跟着代理插件变 ---------- */
 reset('');
 r = run('on', { CMCP_US_RUNNING: 'nikki' });
-ok('[看不到 DNS] 打开成功、不改 dnsmasq、写原因', r.j?.ok === true && r.j?.dns === false && /Nikki/.test(r.j?.why || '') && !/set /.test(ucilog()) && rsn() === 0);
+ok('[看不到 DNS] 打开成功、写原因', r.j?.ok === true && r.j?.dns === false && /Nikki/.test(r.j?.why || ''), r.stdout);
+ok('[看不到 DNS] 照样把记录设好、只在这时重启一次 dnsmasq', /set dhcp\.@dnsmasq\[0\]\.logqueries=1/.test(ucilog()) && rsn() === 1 && st().lg === true && st().dns === false);
 fs.writeFileSync(T + '/ct', ct(5000, 20000, 3000, 2000, 60));
 fs.writeFileSync(T + '/oaf', '');
-run('', { CMCP_US_RUNNING: 'nikki' });
+fs.writeFileSync(DL, 'Nov 30 19:06:01 dnsmasq[1]: query[A] www.zhihu.com from 192.168.1.23\n');
+run('', { CMCP_US_RUNNING: 'nikki', CMCP_US_NOW: '2026-11-30 19 06' });
 o = out();
 ok('[看不到 DNS] 连接照样算（地址）、记录里带原因', o.dns === false && /Nikki/.test(o.why) && o.devs['aa:bb:cc:dd:ee:01'].x['8.8.4.4']);
+ok('[看不到 DNS] 拦不全时漏过来的查询也记、读完清空', o.devs['aa:bb:cc:dd:ee:01'].d['www.zhihu.com'] && fs.readFileSync(DL, 'utf8') === '');
+// Nikki 关了：不到 5 分钟的整数不查
+const st0 = JSON.stringify(st());
+run('', { CMCP_US_RUNNING: '', CMCP_US_NOW: '2026-11-30 19 07' });
+ok('[跟上代理] 不是 5 的倍数分钟不查、不写 usage.json', JSON.stringify(st()) === st0 && out().dns === false);
+run('', { CMCP_US_RUNNING: '', CMCP_US_NOW: '2026-11-30 19 10' });
+ok('[跟上代理] Nikki 关了：5 分钟内接着记网站、原因去掉、不重启 dnsmasq', st().dns === true && st().why === null && out().dns === true && out().why === null && rsn() === 1);
+// OpenClash 开了、用防火墙转发 DNS
+fs.appendFileSync(DB, 'openclash.config.enable_redirect_dns=2\n');
+run('', { CMCP_US_RUNNING: 'openclash', CMCP_US_NOW: '2026-11-30 19 15' });
+ok('[跟上代理] OpenClash 开了防火墙转发 DNS：写原因、不重启 dnsmasq、记录设置不动', st().dns === false && /OpenClash/.test(st().why || '') && st().lg === true && rsn() === 1 && !/delete /.test(ucilog()));
+fs.writeFileSync(DB, fs.readFileSync(DB, 'utf8').replace('enable_redirect_dns=2', 'enable_redirect_dns=1'));
+run('', { CMCP_US_RUNNING: 'openclash', CMCP_US_NOW: '2026-11-30 19 20' });
+ok('[跟上代理] OpenClash 换成 dnsmasq 转发：能记', st().dns === true && st().why === null);
+r = run('off');
+ok('[跟上代理] 关掉照样放回', r.j?.ok === true && /delete dhcp\.@dnsmasq\[0\]\.logqueries/.test(ucilog()) && rsn() === 2);
+// 配置文件写死了不记（又放不了副本）：不设、不重启，每 5 分钟也不会变成能记
+reset(''); fs.writeFileSync(T + '/conf2', 'log-facility=/dev/null\n');
+r = run('on', { CMCP_US_CONFS: T + '/conf2' });
+ok('[写死了不记] 打开成功、写原因、不改 dnsmasq', r.j?.ok === true && r.j?.dns === false && /conf2 里写了不记/.test(r.j?.why || '') && !/set /.test(ucilog()) && rsn() === 0 && st().lg === false);
+run('', { CMCP_US_CONFS: T + '/conf2', CMCP_US_NOW: '2026-11-30 19 10' });
+ok('[写死了不记] 5 分钟查一次也不会变成能记', st().dns === false && /conf2/.test(st().why || ''));
+run('off', { CMCP_US_CONFS: T + '/conf2' });
+// 老的 usage.json（这次以前打开的，没有 lg）：dns=true 当成设好了
+reset('');
+fs.writeFileSync(T + '/etc/usage.json', JSON.stringify({ on: true, at: 1, dns: true, why: null, dlog: DL, own: true, orig: { logqueries: '', logfacility: '' } }));
+fs.writeFileSync(DL, 'Nov 30 19:05:01 dnsmasq[1]: query[A] www.qq.com from 192.168.1.23\n');
+run('', { CMCP_US_RUNNING: 'nikki' });
+ok('[老设置] 没有 lg 的照样读记录；被拦了改成写原因', out().devs['aa:bb:cc:dd:ee:01'].d['www.qq.com'] && st().lg === true && st().dns === false && /Nikki/.test(st().why || ''));
+run('off');
 
 /* ---------- 10. 打开到一半断电：下次看门狗放回 ---------- */
 reset('dhcp.@dnsmasq[0].logfacility=/tmp/cmcp_dns.log\ndhcp.@dnsmasq[0].logqueries=1\n');

@@ -256,8 +256,9 @@ let dlog = null, doff = 0, drest = '', dpid = null, resolved = {}, dnsok = false
 function dns_start() {
 	if (type(L.readj(DNSON, null)) == 'object') dns_off(); // 上次没放回去的先放回
 	// 开着上网统计（6.1）：dnsmasq 已经在记 DNS 查询，直接从它的记录文件读，不改设置、不重启（上网统计每分钟读完会清空，这里看到变短就从头读）
+	// 看 lg（记录设好了）不看 dns：代理插件暂时拦走 DNS 时也不能自己再改一遍 dnsmasq，不然识别完放回时会把上网统计的设置一起放掉
 	let us = L.readj(getenv('CMCP_SPL_USAGE') || L.D + '/usage.json', null);
-	if (type(us) == 'object' && us.on && us.dns && type(us.dlog) == 'string' && stat(us.dlog)) { dlog = us.dlog; doff = stat(us.dlog)?.size ?? 0; dnsok = true; return; }
+	if (type(us) == 'object' && us.on && (us.lg ?? us.dns) && type(us.dlog) == 'string' && stat(us.dlog)) { dlog = us.dlog; doff = stat(us.dlog)?.size ?? 0; dnsok = true; return; }
 	let lq = ug('logqueries'), lf = ug('logfacility'), follow = false, cf = conf_logs(), ov = null;
 	// 配置文件里把日志扔掉了（/dev/null）：不能再加一个（会起不来）。在 /etc/dnsmasq.conf 里的放一份去掉这一行的副本；别的情况不动 dnsmasq
 	if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) {

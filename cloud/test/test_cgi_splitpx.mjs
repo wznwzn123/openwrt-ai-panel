@@ -266,6 +266,14 @@ try {
 			const Lu = JSON.parse(rd(LF) || '{}');
 			ok('开着上网统计：识别软件读上网统计的记录文件（被清空过也从头读），不改 dnsmasq、不重启、不放副本', (Lu.hosts || {})['m.weibo.cn'] >= 1 && !Lu.err && rd(RSLOG) === '' && rd(CFG + '/dhcp') === dhcp0 && !fs.existsSync(DON) && !fs.existsSync(OV), rd(RSLOG) + JSON.stringify(Lu).slice(0, 300));
 			fs.rmSync(UJ); fs.rmSync(UL);
+			// 上网统计设好了记录、但代理插件暂时拦走了 DNS（lg=true dns=false，用户 11/30 20:28）：照样读它的文件，不自己再改 dnsmasq（不然识别完放回时会把上网统计的设置一起放掉）
+			fs.writeFileSync(UL, ''); fs.writeFileSync(UJ, JSON.stringify({ on: true, lg: true, dns: false, why: 'Nikki 接管了 DNS，dnsmasq 看不到查询', dlog: UL, own: true }));
+			fs.writeFileSync(RSLOG, '');
+			setTimeout(() => { fs.appendFileSync(UL, 'Sat Nov 28 12:00:01 2026 dnsmasq[1]: query[A] weibo.com from 192.168.1.20\n'); }, 1500);
+			await run1('dns', { main: KW, usage: UJ });
+			const Lb = JSON.parse(rd(LF) || '{}');
+			ok('上网统计被代理拦走 DNS 时：识别软件照样读它的文件、不改 dnsmasq、不重启', (Lb.hosts || {})['weibo.com'] >= 1 && rd(RSLOG) === '' && rd(CFG + '/dhcp') === dhcp0 && !fs.existsSync(DON) && !fs.existsSync(OV), rd(RSLOG) + JSON.stringify(Lb).slice(0, 300));
+			fs.rmSync(UJ); fs.rmSync(UL);
 		}
 		// 2. OpenClash（clash+dns）碰到一样的：也放副本，直连的国内软件照样从 DNS 补网址
 		fs.writeFileSync(RSLOG, '');
