@@ -58,11 +58,35 @@ ok('[对话] 用户打开对话：全部消息、未读清零', j.msgs.length ==
 ok('[对话] 未读清零记住了', (await (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'get', after: 3 })).json()).uu === 0);
 r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'img', seq: 2 }); j = await r.json();
 ok('[对话] 用户那边也能看图（data 网址）', j.ok && j.data === png);
+// 已读、撤回（6.1，用户 11/30 21:07：撤回双方 2 分钟内；已读双方都看得到）
+j = await (await adm('GET', '/chat/' + tid)).json();
+ok('[已读] 后台看得到用户读到第几条（用户打开过对话）', j.thread.userSeen === 3, JSON.stringify(j.thread));
+r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: '发错了，这句不算' }); j = await r.json();
+const s4 = j.msg.s;
+r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: s4 }); j = await r.json();
+ok('[撤回] 用户 2 分钟内撤回自己发的', r.status === 200 && j.msg.s === s4 && j.msg.rc === 1 && !j.msg.x, JSON.stringify(j));
+j = await (await adm('GET', '/chat/' + tid)).json();
+ok('[撤回] 后台：那条只剩「撤回了」、内容没了，列表里写对方撤回了，没看的数减掉', j.msgs.find((m) => m.s === s4).rc === 1 && !JSON.stringify(j).includes('这句不算') && j.thread.rc.includes(s4) && j.thread.preview === '对方撤回了一条消息' && j.thread.ua === 0, JSON.stringify(j.thread));
+ok('[撤回] 不能撤回别人的（开发者那条）', (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: 3 })).status === 404);
+ok('[撤回] 编号乱填：404', (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: 999 })).status === 404 && (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: 'x' })).status === 404);
+r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: '', img: png }); const s5 = (await r.json()).msg.s;
+ok('[撤回] 带图的撤回：图一起删', (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: s5 })).status === 200 && (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'img', seq: s5 })).status === 404 && (await adm('GET', '/chat/' + tid + '/img/' + s5)).status === 404);
+r = await adm('POST', '/chat/' + tid, { text: '这句回错了' }); const s6 = (await r.json()).msg.s;
+j = await (await adm('GET', '/chat/' + tid)).json();
+ok('[已读] 开发者刚发的：用户还没读', j.thread.userSeen < s6);
+r = await adm('POST', '/chat/' + tid + '/recall/' + s6); j = await r.json();
+ok('[撤回] 开发者撤回自己发的', r.status === 200 && j.msg.rc === 1);
+r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'get', after: 0, read: true }); j = await r.json();
+ok('[撤回] 用户那边：那条只剩「撤回了」、带着最近撤回的编号（已经拉到的也能换掉）、没读的数减掉', j.msgs.find((m) => m.s === s6).rc === 1 && !JSON.stringify(j).includes('回错了') && j.rc.includes(s6) && j.rc.includes(s4) && j.uu === 0, JSON.stringify(j).slice(0, 300));
+ok('[撤回] 开发者不能撤回用户的', (await adm('POST', '/chat/' + tid + '/recall/1')).status === 404);
+T += 3 * 60e3;
+r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'recall', seq: 1 });
+ok('[撤回] 超过 2 分钟不能撤回', r.status === 400 && /超过 2 分钟/.test((await r.json()).error));
 ok('[对话] 对话编号乱填：404', (await adm('GET', '/chat/xxx')).status === 404 && (await adm('GET', '/chat/d22222222')).status === 404);
 ok('[对话] 给不存在的对话回复：404', (await adm('POST', '/chat/dabcdefgh', { text: 'x' })).status === 404);
 // 发太快
 let lim = 0; for (let i = 0; i < 25; i++) { const x = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: '刷屏' + i }); if (x.status === 429) lim++; }
-ok('[对话] 10 分钟最多发 20 次，多的拒绝', lim === 10, lim);
+ok('[对话] 10 分钟最多发 20 次，多的拒绝（前面撤回那几条也算了 2 次）', lim === 12, lim);
 T += 11 * 60e3;
 ok('[对话] 过 10 分钟又能发', (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: '又来了' })).status === 200);
 // 拉黑

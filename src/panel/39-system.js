@@ -2142,6 +2142,8 @@ async function chPull(full) {
 		if (full) CH.msgs = r.msgs || [];
 		else for (const m of r.msgs || []) if (!CH.msgs.some((x) => x.s === m.s)) CH.msgs.push(m);
 		CH.msgs.sort((a, b) => a.s - b.s);
+		// 撤回了的（6.1）：已经显示的那条换成「撤回了一条消息」
+		for (const s of r.rc || []) { const m = CH.msgs.find((x) => x.s === s); if (m && !m.rc) Object.assign(m, { rc: 1, x: '', img: null, files: null }); }
 		const before = CH.seq;
 		CH.seq = Math.max(CH.seq, r.seq || 0, ...CH.msgs.map((m) => m.s));
 		if (NT.d) { NT.d.chat = { ...(NT.d.chat || {}), uu: 0, seq: CH.seq }; ntBadge(); }
@@ -2170,8 +2172,9 @@ function chRender(scroll) {
 		const dd = ntDay(m.t); if (dd !== day) { day = dd; html += `<div class="chday">${esc(dd)}</div>`; prev = null; }
 		const first = !prev || prev.f !== m.f || !!prev.auto !== !!m.auto; prev = m;
 		const me = m.f === 'u';
+		if (m.rc) { html += `<div class="chrc">${me ? '你' : esc(devN)}撤回了一条消息</div>`; prev = null; continue; }
 		const img = m.img ? (m.local || CH.imgs[m.s] ? `<img src="${esc(m.local || CH.imgs[m.s])}" alt="图片" data-big="${m.s || ''}">` : `<span class="imgph" data-load="${m.s}">点开看图片</span>`) : '';
-		const st = m.pending ? '<div class="chmeta">发送中…</div>' : m.fail ? `<div class="chmeta bad" data-retry="${m.id}">没发出去：${esc(m.fail)} · 点这里重发</div>` : `<div class="chmeta">${chTime(m.t)}${me && CH.adminSeen >= m.s ? ' · 开发者已读' : ''}</div>`;
+		const st = m.pending ? '<div class="chmeta">发送中…</div>' : m.fail ? `<div class="chmeta bad" data-retry="${m.id}">没发出去：${esc(m.fail)} · 点这里重发</div>` : `<div class="chmeta">${chTime(m.t)}${me && CH.adminSeen >= m.s ? ' · 开发者已读' : ''}${me && m.s && Date.now() - m.t < 115e3 ? `<button type="button" class="chrcb" data-rcl="${m.s}">撤回</button>` : ''}</div>`;
 		const who = !first ? '' : me ? (CH.me ? `<div class="chwho">${avHtml(CH.me)}<span>${esc(meName(CH.me))}</span></div>` : '') : `<div class="chwho">${m.auto ? '' : avHtml(CH.dev || { name: devN })}<span>${m.auto ? '自动回复' : esc(devN)}</span></div>`;
 		html += `<div class="chrow${me ? ' me' : ''}">${who}<div class="chbub">${img}${filesHtml(m.files)}${m.x ? esc(m.x) : ''}</div>${st}</div>`;
 	}
@@ -2196,6 +2199,9 @@ async function chImg(seq) {
 $('chList').onclick = (e) => {
 	const q = e.target.closest('[data-q]'); if (q) { $('chText').value = q.dataset.q + '：'; $('chText').focus(); return chGrow(); }
 	const im = e.target.closest('img[data-big]'); if (im) { const w = document.createElement('div'); w.className = 'modal'; w.style.cssText = 'display:grid;place-items:center;background:rgba(0,0,0,.85);z-index:90;position:fixed;inset:0;padding:16px'; w.innerHTML = `<img src="${im.src}" style="max-width:100%;max-height:92vh;border-radius:12px">`; w.onclick = () => w.remove(); document.body.appendChild(w); return; }
+	// 撤回自己发的（6.1，2 分钟内）
+	const rc = e.target.closest('[data-rcl]');
+	if (rc) return busy(rc, async () => { const r = await P('chat', { op: 'recall', seq: +rc.dataset.rcl }, 15000); const m = CH.msgs.find((x) => x.s === r.msg.s); if (m) Object.assign(m, { rc: 1, x: '', img: null, files: null }); chRender(false); }, false);
 	const rt = e.target.closest('[data-retry]'); if (rt) { const p = CH.pend.find((x) => String(x.id) === rt.dataset.retry); if (p) { CH.pend = CH.pend.filter((x) => x !== p); chSend(p.x, p.local, p.fids, p.files); } }
 };
 const chGrow = () => { const t = $('chText'); t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight) + 'px'; };

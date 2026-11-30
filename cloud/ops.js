@@ -11,7 +11,7 @@ const clip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\
 const IP_MAX = 3000; // 一天最多记多少个不同的访客 IP（超过的只计数）
 // 对话编号：d+路由器（主账号的）、d+路由器.账号（家人各自的，第二轮安全审查后）、a+匿名身份（自建版）
 export const TID_RE = /^(d[a-z2-9]{8}(\.[a-z2-9]{12})?|a[a-z2-9]{12})$/;
-const CHAT_KEEP = 500, CHAT_THREADS = 1000, CHAT_IMG = 1024 * 1024, CHUNK = 96 * 1024;
+const CHAT_KEEP = 500, CHAT_THREADS = 1000, CHAT_IMG = 1024 * 1024, CHUNK = 96 * 1024, CHAT_RECALL = 120e3; // 撤回：发出 2 分钟内（用户 11/30 21:07）
 const BOT_RE = /bot|spider|crawl|slurp|curl|wget|python|go-http|headless|monitor|preview|facebookexternalhit|bytespider/i;
 export const isBot = (ua) => !ua || BOT_RE.test(ua);
 const pad = (n) => String(n).padStart(8, '0');
@@ -233,12 +233,37 @@ const M = {
 		const buf = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
 		return { type: m.img.type, buf };
 	},
+	// 撤回（6.1，用户 11/30 21:07，弹窗选「双方 2 分钟内」）：只能撤回自己发的、发出 2 分钟内；撤回后只留「撤回了一条消息」，图片、文件一起删。
+	// 别人已经拉到的旧消息靠对话里的 rc（最近撤回的 50 个编号）更新：两边每次拉新消息都带上
+	chatRecall(tid, from, seq) { return this.lock(() => this._chatRecall(tid, from, seq)); },
+	async _chatRecall(tid, from, seq) {
+		seq = Math.floor(+seq || 0);
+		const k = 'cm:' + tid + ':' + pad(seq), m = seq > 0 ? await this.ctx.storage.get(k) : null;
+		if (!m || m.f !== from || m.auto) return { st: 404, error: '没有这条消息' };
+		if (m.rc) return { st: 200, ok: true, msg: m };
+		if (Date.now() - m.t > CHAT_RECALL) return { st: 400, error: '发出超过 2 分钟，不能撤回了' };
+		if (m.img) { const ks = []; for (let i = 0; i < m.img.n; i++) ks.push('cmi:' + tid + ':' + pad(seq) + ':' + i); await this.ctx.storage.delete(ks); }
+		if (m.files && m.files.length && this.fileGone) await this.fileGone(m.files.map((f) => f.id));
+		const r = { s: m.s, f: m.f, t: m.t, rc: Date.now() };
+		await this.ctx.storage.put(k, r);
+		const l = await this.chatThreads(), t = l.find((x) => x.tid === tid);
+		if (t) {
+			t.rc = [...(t.rc || []).filter((x) => x !== seq), seq].slice(-50);
+			if (t.seq === seq) t.preview = from === 'u' ? '对方撤回了一条消息' : '你撤回了一条消息';
+			// 还没被看过的那条撤回了：未读数跟着减
+			if (from === 'u' && seq > (t.adminSeen || 0) && t.ua > 0) t.ua--;
+			if (from === 'a' && seq > (t.userSeen || 0) && t.uu > 0) t.uu--;
+			await this.ctx.storage.put('cth', l);
+		}
+		return { st: 200, ok: true, msg: r };
+	},
 	// 用户那边拿新消息；read：标为看过（开发者的消息不再算未读）
 	async chatGet(who, after, read) {
 		const t = await this.chatThread(who.tid);
 		if (!t) return { st: 200, ok: true, msgs: [], uu: 0, seq: 0 };
-		if (read && t.uu) await this.chatSet(who.tid, 'uu', 0);
-		return { st: 200, ok: true, msgs: await this.chatMsgs(who.tid, after, 100), uu: read ? 0 : t.uu || 0, seq: t.seq || 0, blocked: !!t.blocked, adminSeen: t.adminSeen || 0 };
+		// 已读（6.1：开发者后台也看得到用户读到哪一条）
+		if (read && (t.uu || (t.userSeen || 0) < (t.seq || 0))) await this.lock(async () => { const l = await this.chatThreads(), x = l.find((y) => y.tid === who.tid); if (x) { x.uu = 0; x.userSeen = x.seq || 0; await this.ctx.storage.put('cth', l); } });
+		return { st: 200, ok: true, msgs: await this.chatMsgs(who.tid, after, 100), uu: read ? 0 : t.uu || 0, seq: t.seq || 0, blocked: !!t.blocked, adminSeen: t.adminSeen || 0, rc: t.rc || [] };
 	},
 };
 
@@ -247,7 +272,7 @@ async function sha(s) { const h = await crypto.subtle.digest('SHA-256', new Text
 export function installOps(Cls) { for (const [k, f] of Object.entries(M)) Cls.prototype[k] = f; }
 
 // 用户发来的消息里图片换成「有图」标记（图片另外按编号拿）
-const pubMsg = (m) => ({ s: m.s, f: m.f, t: m.t, x: m.x || '', img: m.img ? { type: m.img.type, size: m.img.size } : null, ...(m.auto ? { auto: 1 } : {}), ...(m.files ? { files: m.files } : {}) });
+const pubMsg = (m) => (m.rc ? { s: m.s, f: m.f, t: m.t, x: '', rc: 1 } : { s: m.s, f: m.f, t: m.t, x: m.x || '', img: m.img ? { type: m.img.type, size: m.img.size } : null, ...(m.auto ? { auto: 1 } : {}), ...(m.files ? { files: m.files } : {}) });
 // 消息里的文件：加上带签名的下载地址（7 天有效；过期了重新打开对话就会换新的）
 const signMsgs = async (env, H, l) => Promise.all(l.map(async (m) => (m.files ? { ...m, files: await signFiles(env, H, m.files) } : m)));
 
@@ -264,6 +289,7 @@ export async function chatApi(req, env, H, body) {
 	// 5.2 发文件：领上传票（对话 chat、反馈 fb；反馈只有托管版）
 	if (op === 'up') { const ctx = s(b.ctx) === 'fb' ? 'fb' : 'chat'; if (ctx === 'fb' && who.kind !== 'hosted') return J({ error: '自建版的反馈还不能带文件，请在对话里发' }, 400); const { st, ...r } = await fileStartFor(env, H, who.tid, ctx, b, ip); return J(r, st); }
 	if (op === 'img') { const im = await H.chatImg(who.tid, Math.floor(+b.seq || 0)); if (!im) return J({ error: '图片没有了' }, 404); let bin = ''; for (let i = 0; i < im.buf.length; i += 0x8000) bin += String.fromCharCode(...im.buf.subarray(i, i + 0x8000)); return J({ ok: true, data: 'data:' + im.type + ';base64,' + btoa(bin) }); }
+	if (op === 'recall') { const { st, ...r } = await H.chatRecall(who.tid, 'u', b.seq); return J(st === 200 ? { ok: true, msg: pubMsg(r.msg) } : r, st); }
 	if (op === 'send') {
 		if (!(await H.hit('cs:' + who.tid, 20, 600e3)) || !(await H.hit('csd:' + who.tid, 200, DAY))) return J({ error: '发得太快了，歇一会儿再发' }, 429);
 		let files = [];
@@ -319,6 +345,7 @@ export async function opsAdmin(req, a, H, body, u, env = {}) {
 			return J({ ok: true, msg: (await signMsgs(env, H, [pubMsg(r.msg)]))[0] });
 		}
 		if (a[2] === 'img' && /^\d{1,8}$/.test(a[3] || '') && m === 'GET') { const im = await H.chatImg(tid, +a[3]); return im ? new Response(im.buf, { headers: { 'content-type': im.type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' } }) : J({ error: '图片没有了' }, 404); }
+		if (a[2] === 'recall' && /^\d{1,8}$/.test(a[3] || '') && m === 'POST') { const { st, ...r } = await H.chatRecall(tid, 'a', +a[3]); if (st === 200) await H.alog('chat_recall', tid, '第 ' + a[3] + ' 条'); return J(st === 200 ? { ok: true, msg: pubMsg(r.msg) } : r, st); }
 		if ((a[2] === 'block' || a[2] === 'unblock') && m === 'POST') { const ok = await H.chatSet(tid, 'blocked', a[2] === 'block'); if (ok) await H.alog(a[2] === 'block' ? 'chat_block' : 'chat_unblock', tid, ''); return J({ ok }, ok ? 200 : 404); }
 		if (!a[2] && m === 'DELETE') { const ok = await H.chatDel(tid); if (ok) await H.alog('chat_del', tid, ''); return J({ ok }, ok ? 200 : 404); }
 	}

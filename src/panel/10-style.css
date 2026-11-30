@@ -340,6 +340,9 @@ body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 .chbub img{display:block;max-width:min(240px,62vw);max-height:300px;border-radius:12px;margin:2px 0;cursor:zoom-in;background:var(--fill)}
 .chbub .imgph{display:grid;place-items:center;width:160px;height:110px;border-radius:12px;background:var(--fill2);font-size:12px;color:var(--muted)}
 .chmeta{font-size:11px;color:var(--muted);margin:3px 6px 0}
+/* 撤回（6.1） */
+.chrcb{margin-left:8px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--accent);font:inherit;font-size:11px;cursor:pointer}
+.chrc{text-align:center;font-size:12px;color:var(--muted);margin:10px auto}
 .chmeta.bad{color:var(--dangert);cursor:pointer;font-weight:600}
 .chempty{margin:auto 0;text-align:center;padding:24px 8px;color:var(--muted);font-size:13.5px;line-height:1.6}
 .chempty .chips{justify-content:center;flex-wrap:wrap}

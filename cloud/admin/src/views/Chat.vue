@@ -81,6 +81,8 @@ async function loadMsgs(fullLoad = false) {
     else for (const m of r.msgs) if (!msgs.value.some(x => x.s === m.s)) msgs.value.push(m)
     seq.value = Math.max(seq.value, ...msgs.value.map(m => m.s), 0)
     const t = threads.value.find(x => x.tid === tid); if (t) { t.ua = 0; Object.assign(t, r.thread, { ua: 0 }) }
+    // 对方撤回的：已经显示的那条换成「撤回了一条消息」
+    for (const s of r.thread.rc || []) { const m = msgs.value.find(x => x.s === s); if (m && !m.rc) Object.assign(m, { rc: 1, x: '', img: null, files: undefined }) }
     for (const m of msgs.value) if (m.img && !imgs.value[m.s]) blobUrl(`chat/${tid}/img/${m.s}`).then(u => { imgs.value = { ...imgs.value, [m.s]: u } }).catch(() => {})
     if (fullLoad || seq.value !== before) scrollDown(fullLoad)
     if (r.msgs.length) refreshBadges()
@@ -120,6 +122,14 @@ async function send() {
     scrollDown(true); loadThreads()
   } catch (e) { toastError(e, '没发出去') }
   finally { sending.value = false }
+}
+// 撤回（6.1，用户 11/30 21:07）：自己发的、2 分钟内
+const now = ref(Date.now())
+const nowT = setInterval(() => { now.value = Date.now() }, 5000)
+onBeforeUnmount(() => clearInterval(nowT))
+async function recall(m: ChatMsg) {
+  if (!cur.value) return
+  try { const r = await post<{ msg: ChatMsg }>(`chat/${cur.value}/recall/${m.s}`); Object.assign(m, r.msg, { x: '', img: null, files: undefined }); loadThreads() } catch (e) { toastError(e, '没撤回') }
 }
 // 电脑上回车发送（Shift+回车换行）；手机上回车是换行，点「发送」才发
 const desk = window.matchMedia('(hover: hover) and (pointer: fine)').matches
@@ -199,6 +209,7 @@ onBeforeUnmount(() => { clearInterval(t1); clearInterval(t2); clearInterval(t3);
           <div ref="box" class="chat-msgs">
             <template v-for="(r, i) in rows" :key="i">
               <div v-if="r.day" class="chat-day">{{ r.day }}</div>
+              <div v-else-if="r.m && r.m.rc" class="chat-rc">{{ r.m.f === 'a' ? '你撤回了一条消息' : (peerName(thread) || thread.name) + ' 撤回了一条消息' }}</div>
               <div v-else-if="r.m" :class="['chat-row', r.m.f === 'a' && 'me', r.m.auto && 'is-auto']">
                 <div v-if="r.m.auto" class="chat-auto">自动回复（你不在线时发的）</div>
                 <div v-else-if="firstOfGroup(i)" class="chat-who">
@@ -211,7 +222,7 @@ onBeforeUnmount(() => { clearInterval(t1); clearInterval(t2); clearInterval(t3);
                   <FileList v-if="r.m.files?.length" :files="r.m.files" />
                   <span v-if="r.m.x" class="chat-tx">{{ r.m.x }}</span>
                 </div>
-                <span class="chat-meta" :title="full(r.m.t)">{{ tm(r.m.t) }}</span>
+                <span class="chat-meta" :title="full(r.m.t)">{{ tm(r.m.t) }}<template v-if="r.m.f === 'a' && !r.m.auto"> · {{ (thread.userSeen || 0) >= r.m.s ? '已读' : '未读' }}</template><button v-if="r.m.f === 'a' && !r.m.auto && now - r.m.t < 120e3" type="button" class="chat-rcb" @click="recall(r.m)">撤回</button></span>
               </div>
             </template>
             <div v-if="!msgs.length" class="chat-empty">读取中…</div>

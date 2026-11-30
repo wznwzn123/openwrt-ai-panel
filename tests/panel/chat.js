@@ -9,10 +9,12 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, ''), a = body.params || {};
 		let r, err;
 		if (m === 'chat') {
-			if (a.op === 'get') { if (a.read) S.uu = 0; r = { ok: true, msgs: S.msgs.filter((x) => x.s > (a.after || 0)), uu: S.uu, seq: S.seq, hosted: S.hosted, none: S.none && !S.msgs.length, blocked: S.blocked, adminSeen: S.adminSeen }; }
+			if (a.op === 'get') { if (a.read) S.uu = 0; r = { ok: true, msgs: S.msgs.filter((x) => x.s > (a.after || 0)), uu: S.uu, seq: S.seq, hosted: S.hosted, none: S.none && !S.msgs.length, blocked: S.blocked, adminSeen: S.adminSeen, rc: S.rc || [] }; }
 			else if (a.op === 'send') { if (S.failNext) { S.failNext = false; err = '连不上开发者那边（官网），检查一下路由器能不能上网，稍后再试'; } else { S.sends.push(a); const msg = { s: ++S.seq, f: 'u', t: Date.now(), x: a.text || '', img: a.img ? { type: 'image/jpeg', size: 100 } : null }; S.msgs.push(msg); S.none = false; r = { ok: true, msg, hosted: S.hosted }; } }
 			else if (a.op === 'img') r = { ok: true, data: 'data:image/png;base64,' + PNG };
 			else if (a.op === 'peek') r = { ok: true, uu: S.uu, seq: S.seq };
+			// 撤回（6.1）：自己发的、2 分钟内；最近撤回的编号跟着 get 带回去
+			else if (a.op === 'recall') { const x = S.msgs.find((y) => y.s === a.seq && y.f === 'u'); if (!x) err = '没有这条消息'; else { Object.assign(x, { x: '', img: null, rc: 1 }); S.rc = [...(S.rc || []), x.s]; r = { ok: true, msg: { s: x.s, f: 'u', t: x.t, x: '', rc: 1 } }; } }
 		} else if (m === 'notices') r = { now: Math.round(Date.now() / 1000), ann: [], events: [], fb: [], hosted: true, seen: { t: Date.now() + 864e5, pop: [] }, chat: { at: Math.round(Date.now() / 1000), uu: S.uu, seq: S.seq } };
 		else r = respond(m, a);
 		res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(err ? { jsonrpc: '2.0', id: body.id, error: { code: -32000, message: err } } : { jsonrpc: '2.0', id: body.id, result: r })); }
@@ -68,6 +70,19 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		if (first) await p.screenshot({ path: path.join(OUT, 'chat-fail' + sfx + '.png') });
 		await p.click('[data-retry]'); await p.waitForTimeout(800);
 		ok('点一下重发成功' + sfx, !/没发出去/.test(await p.textContent('#chList')) && S.sends.length === 3 && S.sends[2].text === '这条会失败');
+		// 撤回（6.1）：自己 2 分钟内发的有「撤回」，点了只剩「你撤回了一条消息」；开发者撤回的几秒内也换掉
+		ok('自己刚发的有「撤回」，开发者的没有' + sfx, (await p.locator('.chrow.me [data-rcl]').count()) >= 1 && (await p.locator('.chrow:not(.me) [data-rcl]').count()) === 0);
+		if (first) await p.locator('.chrow.me').last().screenshot({ path: path.join(OUT, 'chat-recall-btn' + sfx + '.png') });
+		const nb = await p.locator('.chrow.me').count();
+		await p.locator('.chrow.me [data-rcl]').last().click(); await p.waitForTimeout(700);
+		ok('点撤回：那条换成「你撤回了一条消息」' + sfx, (await p.locator('.chrow.me').count()) === nb - 1 && /你撤回了一条消息/.test(await p.textContent('#chList')) && !/这条会失败/.test(await p.textContent('#chList')));
+		const am = { s: ++S.seq, f: 'a', t: Date.now(), x: '这句回错了' }; S.msgs.push(am); await p.waitForTimeout(4800);
+		ok('开发者的新消息先出来' + sfx, /这句回错了/.test(await p.textContent('#chList')));
+		Object.assign(am, { x: '', rc: 1 }); S.rc = [...(S.rc || []), am.s]; await p.waitForTimeout(4800);
+		ok('开发者撤回：几秒内换成「开发者撤回了一条消息」' + sfx, !/这句回错了/.test(await p.textContent('#chList')) && /撤回了一条消息/.test(await p.textContent('#chList')) && (await p.locator('.chrc').count()) === 2);
+		if (first) await p.screenshot({ path: path.join(OUT, 'chat-recall' + sfx + '.png') });
+		const ovr = await p.evaluate(() => document.documentElement.scrollWidth);
+		ok('撤回以后不撑破屏幕' + sfx, ovr <= dv.viewport.width, ovr);
 		// 长消息、很长的单词不撑破
 		await p.fill('#chText', '很长的一段 ' + 'a'.repeat(300) + '\n第二行\n第三行'); await p.click('#chSend'); await p.waitForTimeout(800);
 		ok('很长的消息不撑破屏幕' + sfx, (await p.evaluate(() => document.documentElement.scrollWidth)) <= dv.viewport.width);

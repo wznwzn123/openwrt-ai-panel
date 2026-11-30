@@ -20,7 +20,7 @@ function chat_post(url, b, tmo) {
 }
 P.chat = function(a) {
 	let op = '' + (a?.op ?? 'get');
-	if (index(['get', 'send', 'img', 'peek', 'up'], op) < 0) die('不认识的操作');
+	if (index(['get', 'send', 'img', 'peek', 'up', 'recall'], op) < 0) die('不认识的操作');
 	let id = chat_id();
 	if (!id) {
 		// 自建版还没说过话：看的时候不建身份，发第一条时才建
@@ -40,7 +40,7 @@ P.chat = function(a) {
 	if (id.hosted && me_uid()) b.uid = me_uid();
 	if (op == 'get') { b.after = +(a?.after ?? 0) || 0; b.read = !!a?.read; }
 	if (op == 'peek') b.after = 99999999;
-	if (op == 'img') b.seq = +(a?.seq ?? 0) || 0;
+	if (op == 'img' || op == 'recall') b.seq = +(a?.seq ?? 0) || 0; // recall：撤回自己发的（6.1，2 分钟内，官网核对）
 	// 5.2 发文件：先领上传票（手机直接把文件传给托管服务，不经过路由器），发消息时带上文件编号
 	if (op == 'up') { b.name = substr('' + (a?.name ?? ''), 0, 200); b.size = +(a?.size ?? 0) || 0; b.type = substr('' + (a?.type ?? ''), 0, 100); b.ctx = a?.ctx == 'fb' ? 'fb' : 'chat'; }
 	if (op == 'send') {
@@ -55,7 +55,7 @@ P.chat = function(a) {
 	if (r.error) die(r.error);
 	r.hosted = id.hosted;
 	if (op == 'up') return r;
-	if (op != 'img') writefile(chat_peek_path(), sprintf('%J', { at: time(), uu: r.uu ?? 0, seq: r.seq ?? 0, blocked: !!r.blocked }));
+	if (op != 'img' && op != 'recall') writefile(chat_peek_path(), sprintf('%J', { at: time(), uu: r.uu ?? 0, seq: r.seq ?? 0, blocked: !!r.blocked }));
 	return r;
 };
 // 通知页 / 铃铛用：有没有开发者的新回复（缓存 50 秒；还没说过话的不去问）

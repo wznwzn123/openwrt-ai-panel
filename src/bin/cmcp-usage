@@ -246,7 +246,7 @@ function tick() {
 				if (!m) { root = null; continue; }
 				let h = rtrim(lc(m[2]), '.');
 				if (m[3] == '<CNAME>') { root ??= h; continue; }
-				if (match(m[3], /^[0-9a-fA-F.:]+$/)) {
+				if (L.re_all(m[3], /^[0-9a-fA-F.:]+$/)) {
 					if (length(keys(o.ipd)) >= MAX_IPMAP) o.ipd = {};
 					o.ipd[lc(m[3])] = root ?? h;
 				}

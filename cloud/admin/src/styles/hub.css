@@ -108,6 +108,8 @@
 .chat-row.me .chat-bub { border-radius: 16px 16px 5px 16px; background: var(--blue); color: #fff; border-color: transparent; }
 .chat-bub img { display: block; max-width: min(260px, 60vw); max-height: 300px; border-radius: 10px; margin: 2px 0; cursor: zoom-in; }
 .chat-meta { font-size: 11px; color: var(--ink-faint); margin: 3px 4px 0; }
+.chat-rcb { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface, transparent); color: var(--accent, var(--ink-soft)); font: inherit; font-size: 11px; cursor: pointer; }
+.chat-rc { align-self: center; margin: 8px auto; font-size: 12px; color: var(--ink-faint); text-align: center; }
 .chat-box { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .chat-in { display: flex; gap: 8px; align-items: flex-end; }
 .chat-in textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line-strong); border-radius: 14px; padding: 9px 12px; font: inherit; font-size: 14px; line-height: 1.5; max-height: 160px; background: var(--input-bg); color: var(--ink); outline: none; }
