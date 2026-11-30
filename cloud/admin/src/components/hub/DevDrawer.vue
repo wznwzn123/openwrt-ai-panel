@@ -43,10 +43,16 @@ function dur(s: any) {
 // 每一行：[名称, 值]；值是空的不显示
 type Row = [string, any]
 const rows = (r: Row[]) => r.filter(([, v]) => v !== '' && v != null && v !== false)
+const ownerTxt = computed(() => {
+  const L: any[] = info.value?.users || [], o = L.find((u) => u.owner)
+  if (o) return o.email + (o.off ? '（已停用）' : '') + (L.length > 1 ? ` · 还有 ${L.length - 1} 个账号` : '')
+  return L.length ? '没有主账号 · 绑了 ' + L.length + ' 个账号' : '没绑账号'
+})
 const basic = computed<Row[]>(() => {
   const d = info.value?.d || {}
   return rows([
-    ['名称', d.name || '（没起名）'], ['专属网址编号', d.sub], ['型号', d.model || '未知'], ['开通', full(d.created)], ['邀请码', d.invite],
+    // 主人账号放最前面（用户 11/30 16:55：从看门狗统计点进来「必须看到路由器主人的账号」）
+    ['主人账号', ownerTxt.value], ['名称', d.name || '（没起名）'], ['专属网址编号', d.sub], ['型号', d.model || '未知'], ['开通', full(d.created)], ['邀请码', d.invite],
     ['版本', ED[d.ed] || (d.local ? '本地版' : '')], ['开通状态', d.state === 'ok' ? '已开通' : d.state === 'pending' ? '还没开通完' : d.state],
     ['刚开通还没连上过官网', d.fresh ? '是' : ''], ['最后连上官网（6 小时记一次）', d.seen ? full(d.seen) : ''],
     ['受保护', d.protect ? '是（不能删）' : ''], ['封禁', d.off ? (d.offWhy === 'exp' ? '到期停用' : d.offWhy === 'deleted' ? '在回收站' : '是') : ''],
@@ -121,7 +127,16 @@ const beat = computed<Row[]>(() => {
         <p v-if="!info.w.events.length" class="dd-empty sm">没有</p>
         <div v-else class="dd-list"><div v-for="(e, i) in info.w.events" :key="i" class="dd-li"><Tag :tone="LV[e.lvl] || 'neutral'">{{ dt(e.t) }}</Tag> {{ e.msg }}<span v-if="e.detail" class="dd-sub">{{ e.detail }}</span></div></div>
       </section>
-      <section v-if="info.w" class="dd-sec"><h4>发给手机的通知（最近 {{ info.w.notes.length }} 条）</h4>
+      <!-- 看门狗统计（用户 11/30 16:36「还能点进去查看是哪个路由器报错」）：路由器自己报的问题，11/30 起官网才存（只存标题和 DNS 原因，不存日志） -->
+      <section v-if="info.w" class="dd-sec"><h4>路由器报的问题（最近 {{ (info.w.wdl || []).length }} 条）</h4>
+        <p v-if="!(info.w.wdl || []).length" class="dd-empty sm">没有（11/30 起才记）</p>
+        <div v-else class="dd-list"><div v-for="(x, i) in info.w.wdl" :key="i" class="dd-li"><Tag :tone="LV[x.lvl] || 'neutral'">{{ dt(x.t) }}</Tag> {{ x.title }}<span v-if="x.why" class="dd-sub">{{ x.why }}</span></div></div>
+      </section>
+      <section v-if="info.w" class="dd-sec"><h4>重启（最近 {{ (info.w.rb || []).length }} 次）</h4>
+        <p v-if="!(info.w.rb || []).length" class="dd-empty sm">没有（11/30 起才记）</p>
+        <div v-else class="dd-list"><div v-for="(x, i) in info.w.rb" :key="i" class="dd-li">{{ dt(x.t) }}{{ x.up ? ' · 之前开机 ' + dur(x.up) : '' }}</div></div>
+      </section>
+      <section v-if="info.w" class="dd-sec"><h4>官网发给手机的通知（最近 {{ info.w.notes.length }} 条）</h4>
         <p v-if="!info.w.notes.length" class="dd-empty sm">没有</p>
         <div v-else class="dd-list"><div v-for="(n, i) in info.w.notes" :key="i" class="dd-li"><b>{{ n.title }}</b> · {{ dt(n.t) }}<span v-if="n.body" class="dd-sub">{{ n.body }}</span></div></div>
       </section>

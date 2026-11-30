@@ -65,6 +65,63 @@ export function judge({ r, t, probe }, now) {
 	return { state: 'down', msg: '可能断电，也可能家里断网（没有平板作证，暂时分不清是哪一种）' };
 }
 
+// ---------- 看门狗统计（用户 11/30 16:33「后台再加一个统计看门狗报告的各种类型问题，要详细」；16:36「还能点进去查看是哪个路由器报错」） ----------
+// 每台路由器的问题拆成一条条 { k: 类型, t: 开始, e: 结束（0 = 现在还没好，-1 = 不知道什么时候好的）, d: 原因 }，官网后台再按类型汇总
+// 官网按心跳判断的：断线类（tunnel / noreport / power / net / down）每次状态变化算一次，到下一次变化为止；
+// 「在线，但有问题」按每一项（宽带、外网、DNS、隧道、面板、代理插件）分开算，从出现到消失
+// 路由器自己报的（/n/ 里看门狗那几类）：从 11/30 起存进 wdl（只存标题和 DNS 不通的原因，不存日志）；重启：心跳里开机时长变小了（rb）
+export const WD_TAGS = ['dns', 'clash', 'mem', 'kernel', 'panel', 'watchdog'];
+const WD_OKTAG = { dns: 'dns', clash: 'clash', panel: 'panel' }; // 有「恢复」那条的：算持续多久
+const RLAB = Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v, k]));
+const RNAME = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [v, k]));
+// 以前的事件没记 st / key：从文字里认
+export function evState(e) {
+	if (!e || e.kind !== 'cloud') return null;
+	const msg = String(e.msg || ''), i = msg.indexOf('：');
+	if (e.st) return { st: e.st, key: e.key || '', why: i > 0 ? msg.slice(i + 1) : '' };
+	if (/^恢复正常/.test(msg)) return { st: 'ok', key: '', why: '' };
+	const st = RLAB[i > 0 ? msg.slice(0, i) : msg];
+	if (!st || st === 'ok' || st === 'wait') return null;
+	let key = '';
+	if (st === 'partial') { const m = msg.slice(i + 1).match(/^(.*?) 有问题/); key = m ? m[1].split('、').map((n) => RNAME[n]).filter(Boolean).join(',') : ''; }
+	return { st, key, why: msg.slice(i + 1) };
+}
+export function wdItems({ ev, wdl, rb, s, rep }, now) {
+	const out = [];
+	// 官网判断的：按时间从早到晚
+	const C = (ev || []).map((e) => { const x = evState(e); return x ? { ...x, t: e.t, from: e.from ? e.from * 1000 : e.t } : null; }).filter(Boolean).sort((a, b) => a.t - b.t);
+	const curSt = (s && s.state) || '', curKey = (s && s.key) || '', curSince = (s && s.since) || now;
+	const open = {};
+	const close = (c, at) => { const o = open[c]; if (o) { out.push({ k: 'p_' + c, t: o.t, e: at, d: o.d }); delete open[c]; } };
+	for (let i = 0; i < C.length; i++) {
+		const x = C[i], nx = C[i + 1];
+		const comps = x.st === 'partial' ? x.key.split(',').filter(Boolean) : [];
+		for (const c of Object.keys(open)) if (!comps.includes(c)) close(c, x.t);
+		for (const c of comps) if (!open[c]) open[c] = { t: x.t, d: x.why };
+		if (x.st === 'ok' || x.st === 'partial') continue;
+		// 最后一条：跟现在的状态一样就是还没好；不一样就到现在这个状态开始的时候
+		const end = nx ? nx.t : curSt === x.st ? 0 : Math.max(curSince, x.t);
+		out.push({ k: x.st, t: Math.min(x.from, x.t), e: end, d: x.why });
+	}
+	const curComps = curSt === 'partial' ? curKey.split(',') : [];
+	for (const c of Object.keys(open)) { if (curComps.includes(c)) { out.push({ k: 'p_' + c, t: open[c].t, e: 0, d: open[c].d }); delete open[c]; } else close(c, Math.max(curSince, open[c].t)); }
+	// 路由器自己报的
+	const R = (wdl || []).slice().sort((a, b) => a.t - b.t), ro = {};
+	for (const x of R) {
+		const k = 'r_' + x.tag;
+		if (x.lvl === 'ok') { const o = ro[x.tag]; if (o) { o.e = x.t; delete ro[x.tag]; } continue; }
+		if (x.lvl !== 'err' && x.lvl !== 'warn') continue;
+		if (ro[x.tag]) delete ro[x.tag]; // 上一次没等到「恢复」又报了：上一次不知道什么时候好的
+		const it = { k, t: x.t, e: WD_OKTAG[x.tag] ? -1 : x.t, d: x.title, b: x.why || '' };
+		out.push(it);
+		if (WD_OKTAG[x.tag]) ro[x.tag] = it;
+	}
+	// 还开着的：心跳里这一项现在还不正常就算还没好
+	for (const [tag, it] of Object.entries(ro)) if (rep && rep[tag] && rep[tag] !== 'ok') it.e = 0;
+	for (const x of rb || []) out.push({ k: 'reboot', t: x.t, e: x.t, d: x.up ? '之前开机 ' + mins(x.up * 1000) : '' });
+	return out;
+}
+
 // 根据新旧状态生成事件
 export function step(db, now) {
 	const prev = db.s || { state: 'wait', since: now };
@@ -86,9 +143,9 @@ export function step(db, now) {
 		if (j.state === 'ok' && prev.state !== 'wait') {
 			const os = prev.outStart && prev.outStart < prev.since ? prev.outStart : null;
 			const txt = os ? `离线共 ${mins(now - os)}，最后是「${LABEL[prev.state]}」${mins(now - prev.since)}` : `${LABEL[prev.state]}持续了 ${mins(now - prev.since)}`;
-			ev.push({ t: now, lvl: 'ok', kind: 'cloud', msg: `恢复正常（${txt}）`, detail: prev.msg || '', from: Math.round((os || prev.since) / 1000), to: Math.round(now / 1000) });
+			ev.push({ t: now, lvl: 'ok', kind: 'cloud', st: 'ok', msg: `恢复正常（${txt}）`, detail: prev.msg || '', from: Math.round((os || prev.since) / 1000), to: Math.round(now / 1000) });
 		} else if (j.state !== 'ok' && j.state !== 'wait') {
-			ev.push({ t: now, lvl: LVL[j.state], kind: 'cloud', msg: LABEL[j.state] + '：' + j.msg, detail: '', from: Math.round(since / 1000), to: 0 });
+			ev.push({ t: now, lvl: LVL[j.state], kind: 'cloud', st: j.state, key: j.key || '', msg: LABEL[j.state] + '：' + j.msg, detail: '', from: Math.round(since / 1000), to: 0 });
 		}
 	} else if (s.msg !== j.msg) s = { ...s, msg: j.msg };
 	// 平板（证人）自己的状态：只在路由器还在报告时记，避免全家断网时重复报
@@ -324,6 +381,12 @@ export class Watch extends DurableObject {
 		const now = Date.now();
 		const db = await this.load();
 		if (who === 'r') {
+			// 重启：开机时长变小了（看门狗统计用；最近 100 次）
+			const pu = db.r && db.r.rep ? +db.r.rep.up : NaN, nu = rep ? +rep.up : NaN;
+			if (pu > 0 && nu >= 0 && nu < pu) {
+				const rb = (await this.ctx.storage.get('rb')) || [], at = now - nu * 1000;
+				if (!rb[0] || Math.abs(rb[0].t - at) > 300e3) { rb.unshift({ t: at, up: pu }); await this.ctx.storage.put('rb', rb.slice(0, 100)); }
+			}
 			db.r = { last: now, rep: rep || (db.r && db.r.rep) || null };
 			await this.ctx.storage.put('r', db.r);
 			// 最后打开面板的时间：路由器重启后报 0，只往后记；不能比现在还晚（路由器时间不准时）
@@ -395,16 +458,31 @@ export class Watch extends DurableObject {
 	}
 	// 后台「详细信息」（用户 11/30 12:01「要全部信息」）：心跳报的每一项、状态、事件、发给手机的通知、几台手机收推送、云端备份列表。
 	// 钥匙（路由器钥匙、隧道钥匙）、备份内容、手机的推送地址不给
+	async wdLog(tag, lvl, title, why) {
+		const l = (await this.ctx.storage.get('wdl')) || [];
+		// DNS 的原因只认看门狗写的那种（本机… · 53 端口…），别的（比如日志）不存
+		const w = /^(本机|局域网|上游|53 端口)/.test(why) && !/[\/]|https?:/.test(why) ? why.slice(0, 200) : '';
+		l.unshift({ t: Date.now(), tag, lvl, title: title.slice(0, 120), ...(w ? { why: w } : {}) });
+		await this.ctx.storage.put('wdl', l.slice(0, 300));
+	}
 	async adminInfo() {
-		const db = await this.load(), m = await this.ctx.storage.get(['ev', 'nlog', 'subs', 'bkl', 'po', 'poh']);
+		const db = await this.load(), m = await this.ctx.storage.get(['ev', 'nlog', 'subs', 'bkl', 'po', 'poh', 'wdl', 'rb']);
 		const rep = (db.r && db.r.rep) || {}, pick = {};
 		for (const k of ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'ready', 'up', 'mem', 'slab', 'tcause', 'ver', 'ed', 'lan', 'po', 'pa', 'hot', 'px']) if (k in rep) pick[k] = typeof rep[k] === 'string' ? rep[k].slice(0, 200) : rep[k];
 		return {
 			s: db.s || null, label: LABEL, last: (db.r && db.r.last) || 0, rep: pick, t: db.t || null, probe: db.probe || null,
 			events: (m.get('ev') || []).slice(0, 50), notes: (m.get('nlog') || []).slice(0, 50).map((x) => ({ t: x.t, title: x.title, body: x.body, lvl: x.lvl })),
 			phones: (m.get('subs') || []).length, po: (+m.get('po') || 0) * 1000, poh: (m.get('poh') || []).map((x) => ({ a: x.a * 1000, b: x.b * 1000 })),
+			wdl: (m.get('wdl') || []).slice(0, 50), rb: (m.get('rb') || []).slice(0, 20),
 			bk: (m.get('bkl') || []).map((b) => ({ at: b.at, size: b.size, kind: b.kind || '', name: String(b.name || '').slice(0, 60), enc: !!b.enc, files: Array.isArray(b.files) ? b.files.length : +b.files || 0 })),
 		};
+	}
+	// 看门狗统计：这台在 since 以后的问题（还没好的不管多早开始都算）；cut = 事件记满了（只留最近 MAX_EV 条），这个时间以前的看不到
+	async wdStats(since) {
+		const now = Date.now(), db = await this.load(), m = await this.ctx.storage.get(['ev', 'wdl', 'rb']);
+		const ev = m.get('ev') || [], rep = (db.r && db.r.rep) || {};
+		const items = wdItems({ ev, wdl: m.get('wdl'), rb: m.get('rb'), s: db.s, rep }, now).filter((x) => x.e === 0 || (x.e > 0 ? x.e : x.t) >= since);
+		return { items, ver: String(rep.ver || ''), hot: +rep.hot || 0, ed: String(rep.ed || ''), st: (db.s && db.s.state) || '', last: (db.r && db.r.last) || 0, cut: ev.length >= MAX_EV ? ev[ev.length - 1].t : 0 };
 	}
 	// 云端备份：每份切成 120KB 一块存（兼容旧式存储每个值 128KB 的上限），最多留 BK_MAX 份
 	async bkList() { return (await this.ctx.storage.get('bkl')) || []; }
@@ -623,6 +701,8 @@ async function handleCore(req, env) {
 				: b.kind === 'claim' ? { url: './?p=dev&ask=claims' }
 				: b.kind === 'ann' ? { url: './?p=notice' } : b.kind === 'chat' ? { url: './?p=chat' } : nm ? { url: './?p=dev', actions: [{ action: 'pause', title: '暂停它上网', url: './?p=dev&ask=pause&mac=' + nm[1] }] } : b.kind === 'ban' || b.kind === 'login' ? { url: './?p=auto' } : b.kind === 'ai' && /^aiask-[a-z0-9]{10}$/.test(String(b.tag || '')) ? { url: './?p=home&ask=ai', actions: [{ action: 'ai', title: '去确认', url: './?p=home&ask=ai' }] } : b.kind === 'fix' ? { url: './?p=home&ask=update', actions: [{ action: 'upd', title: '去更新', url: './?p=home&ask=update' }] } : {};
 			const to = /^[a-z2-9]{12}$/.test(String(b.to || '')) ? b.to : null;
+			// 看门狗报的问题存一份（统计和后台「详细信息」用，最近 300 条）：只存标题、级别；DNS 只多存第一行原因（6.0.2 V8 起有），不存日志
+			if (WD_TAGS.includes(String(b.kind || '')) && ['err', 'warn', 'ok'].includes(b.lvl)) await w.wdLog(String(b.kind), b.lvl, String(b.title), b.kind === 'dns' ? String(b.body || '').split('\n')[0] : '');
 			const sent = await w.push({ title: icon + String(b.title).slice(0, 120), body: String(b.body || '').slice(0, 500), tag: String(b.tag || b.kind || 'router').slice(0, 60), lvl: b.lvl || 'info', nolog: true, to, ...extra });
 			return J({ ok: true, sent });
 		}

@@ -47,6 +47,9 @@ await api('/api/admin/devices/' + R1.sub + '/note', { note: '阿明家' }, ADM);
 // 5.2.3 的老路由器：心跳不报打开面板的时间
 const R2 = await api('/api/register', { invite: inv, name: '书房 iStoreOS', model: 'Hlink H28K' });
 await env.W.get('dev:' + R2.sub).beat('r', { wan: 'ok', net: 'ok', dns: 'down', tun: 'ok', panel: 'ok', clash: 'ok', ready: 1, up: 600, mem: 200, ver: '5.2.3' });
+// 已经是最新版本的（6.0.3）：「更多」里没有「提醒升级」
+const R4 = await api('/api/register', { invite: inv, name: '卧室 OpenWrt', model: 'Redmi AX6000' });
+await env.W.get('dev:' + R4.sub).beat('r', { ...rep(0), ver: '6.0.3' });
 // 6.0.2 V8 起 DNS 不通时心跳带原因（用户 11/30 13:17「全部都要修复」）
 const R3 = await api('/api/register', { invite: inv, name: '阳台 ImmortalWrt', model: 'Xiaomi AX3000T' });
 await env.W.get('dev:' + R3.sub).beat('r', { ...rep(0), dns: 'down', dnsw: '本机超时 局域网地址超时 · 53 端口：dnsmasq · 转给的 7874 端口没有程序', hot: 8 });
@@ -103,6 +106,23 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await shot('more');
 		await page.keyboard.press('Escape'); await W(250);
 		ok('按 Esc 关掉' + sfx, !(await page.locator('.mm-pop').count()));
+		// 每台旧版本的「更多」里有「提醒升级」，只提醒这一台（用户 11/30 16:27）
+		const r2 = page.locator('.hub-row', { hasText: '书房 iStoreOS' });
+		await r2.scrollIntoViewIfNeeded(); await r2.locator('.mm-btn').click(); await W(300);
+		const m2 = (await page.locator('.mm-pop .menu-item').allInnerTexts()).map((x) => x.trim());
+		ok('5.2.3 的「更多」里有「提醒升级」' + sfx, m2.includes('提醒升级') && m2.includes('关掉升级提醒'), m2.join('、'));
+		await page.locator('.mm-pop .menu-item', { hasText: '提醒升级' }).click(); await W(400);
+		const cf = (await page.locator('[role=dialog]').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
+		ok('确认框：标题写对象、正文写后果' + sfx, cf.includes('提醒「书房 iStoreOS」升级') && cf.includes('推送提醒并给主账号发邮件。12 小时内只提醒一次。'), cf.slice(0, 200));
+		await shot('remind');
+		await page.getByRole('button', { name: '提醒', exact: true }).click(); await W(1500);
+		const toast = (await page.locator('.toast-msg').allInnerTexts()).join(' ');
+		ok('提醒了这一台（第二次在 12 小时内：写没提醒的原因）' + sfx, dn === 'w320' ? toast.includes('已提醒「书房 iStoreOS」升级') : toast.includes('没提醒：12 小时内提醒过'), toast);
+		const r4 = page.locator('.hub-row', { hasText: '卧室 OpenWrt' });
+		await r4.scrollIntoViewIfNeeded(); await r4.locator('.mm-btn').click(); await W(300);
+		const m4 = (await page.locator('.mm-pop .menu-item').allInnerTexts()).map((x) => x.trim());
+		ok('已经是最新版本的：没有「提醒升级」' + sfx, !m4.includes('提醒升级') && m4.includes('备注'), m4.join('、'));
+		await page.keyboard.press('Escape'); await W(250);
 		// 详细信息
 		await row.getByRole('button', { name: '详细信息' }).click(); await W(1500);
 		const t = (await page.locator('.dd').innerText()).replace(/\s+/g, ' ');

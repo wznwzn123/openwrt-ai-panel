@@ -32,6 +32,8 @@ const moreOf = (d: any) => [
   ...(d.state === 'ok' && !d.off ? [{ label: '推版本', on: () => vpPush(d) }] : []),
   ...(d.vp && d.vp.st === 'wait' ? [{ label: '撤回推送', on: () => vpCancel(d) }] : []),
   ...(d.state === 'ok' && (d.hot || d.hotPin) ? [{ label: d.hotPin ? '取消固定补丁' : '退回补丁', on: () => hotPin(d) }] : []),
+  // 只提醒这一台（用户 11/30 16:27：行里「更多」只有「关掉升级提醒」，找不到马上提醒一次的按钮）
+  ...(FS.old.f(d) && !d.off && !d.ovOff ? [{ label: '提醒升级', on: () => remindOne(d) }] : []),
   ...(d.state === 'ok' ? [{ label: d.ovOff ? '打开升级提醒' : '关掉升级提醒', on: () => ovToggle(d) }] : []),
   { label: d.protect ? '取消保护' : '保护', on: () => op(d, d.protect ? 'unprotect' : 'protect') },
   { label: d.off ? '解封' : '封禁', on: () => op(d, d.off ? 'on' : 'off') },
@@ -206,6 +208,27 @@ async function remind() {
     load()
   } catch (e) { toastError(e, '没提醒成功') }
 }
+// 一键提醒全部旧版本（用户 11/30 16:33「上面的任务再加个一键提醒」）：不用先点筛选；关了提醒的、封禁的不算
+const oldAll = computed(() => devs.value.filter((d: any) => FS.old.f(d) && !d.off && !d.ovOff))
+async function remindAll() {
+  const L = oldAll.value, names = L.slice(0, 3).map((d: any) => d.name || d.sub).join('、') + (L.length > 3 ? ` 等 ${L.length} 台` : '')
+  if (!(await confirm({ title: `提醒 ${L.length} 台旧版本升级`, message: `${names}。推送提醒并给主账号发邮件。12 小时内提醒过的跳过。`, confirmText: '提醒' }))) return
+  try {
+    const r = await post('oldver', { subs: L.map((d: any) => d.sub) })
+    pushToast(`提醒了 ${r.sent} 台` + (r.skip ? `，跳过 ${r.skip} 台（12 小时内提醒过、已经是最新或很久没上线）` : ''))
+    load()
+  } catch (e) { toastError(e, '没提醒成功') }
+}
+async function remindOne(d: any) {
+  const name = d.name || d.sub
+  if (!(await confirm({ title: `提醒「${name}」升级`, message: '推送提醒并给主账号发邮件。12 小时内只提醒一次。', confirmText: '提醒' }))) return
+  try {
+    const r = await post('oldver', { subs: [d.sub] })
+    if (r.sent) pushToast(`已提醒「${name}」升级`)
+    else pushToast(`没提醒：12 小时内提醒过、已经是最新或很久没上线`)
+    load()
+  } catch (e) { toastError(e, '没提醒成功') }
+}
 async function cleanup() {
   if (!(await confirm({ title: '清理不用的路由器', message: '把 90 天没上线的路由器放进回收站？（受保护的不动；30 天内能恢复，之后自动彻底删除）', confirmText: '清理' }))) return
   try { const r = await post('cleanup'); pushToast('处理了 ' + (r.removed?.length ?? 0) + ' 台'); load() } catch (e) { toastError(e, '没成功') }
@@ -217,6 +240,7 @@ onMounted(load)
   <div class="page">
     <PageHeader title="路由器" :desc="`开通了托管服务的路由器。已开通 ${st.count} / 名额 ${st.max} 台，现在在线 ${online} 台。`">
       <Button @click="setMax">改名额上限</Button>
+      <Button v-if="oldAll.length" icon="bell" @click="remindAll">提醒 {{ oldAll.length }} 台旧版本升级</Button>
       <Button icon="trash" @click="cleanup">清理 90 天没上线的</Button>
     </PageHeader>
     <div class="hub-stack">

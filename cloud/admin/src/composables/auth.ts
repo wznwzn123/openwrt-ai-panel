@@ -19,6 +19,7 @@ export const navGroups = ref<NavGroup[]>([
   ] },
   { key: 'g-dev', label: '用户与路由器', icon: 'router', items: [
     { key: 'devices', label: '路由器', icon: 'router', path: '/devices' },
+    { key: 'wdstats', label: '看门狗统计', icon: 'shield', path: '/wdstats' },
     { key: 'users', label: '账号', icon: 'users', path: '/users' },
     { key: 'compat', label: '兼容性', icon: 'layers', path: '/compat' },
     { key: 'hot', label: '补丁', icon: 'refresh', path: '/hot' },

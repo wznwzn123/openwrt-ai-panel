@@ -15,6 +15,7 @@ const PAGES: Record<string, () => Promise<any>> = {
   faq: () => import('@/views/Faq.vue'),
   status: () => import('@/views/Status.vue'),
   devices: () => import('@/views/Devices.vue'),
+  wdstats: () => import('@/views/WdStats.vue'),
   users: () => import('@/views/Users.vue'),
   compat: () => import('@/views/Compat.vue'),
   hot: () => import('@/views/Hot.vue'),
