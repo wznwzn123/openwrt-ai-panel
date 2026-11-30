@@ -44,6 +44,9 @@ await W1.push({ title: '新设备连上了：iPhone', body: '在客厅', tag: 'd
 await H.setMeta('prerel', { tag: 'v6.0.4', ver: '6.0.4' });
 await api('/api/admin/vpush', { sub: R1.sub, ch: 'stable', note: '修了覆写设置' }, ADM);
 await api('/api/admin/devices/' + R1.sub + '/note', { note: '阿明家' }, ADM);
+// 5.2.3 的老路由器：心跳不报打开面板的时间
+const R2 = await api('/api/register', { invite: inv, name: '书房 iStoreOS', model: 'Hlink H28K' });
+await env.W.get('dev:' + R2.sub).beat('r', { wan: 'ok', net: 'ok', dns: 'down', tun: 'ok', panel: 'ok', clash: 'ok', ready: 1, up: 600, mem: 200, ver: '5.2.3' });
 const det = await api('/api/admin/devices/' + R1.sub + '/detail', null, ADM);
 ok('[接口] 详细信息：官网记录、心跳、上线记录两次、推版本、操作记录', det.ok && det.d.sub === R1.sub && det.w && det.w.rep.mem === 312 && det.w.poh.length === 2 && det.vp && det.vp.ver === '6.0.3' && det.alog.length >= 1, JSON.stringify(det).slice(0, 400));
 ok('[接口] 不给钥匙、推送地址、重装摘要', !JSON.stringify(det).includes(R1.rkey) && !('rr' in det.d) && !/endpoint/.test(JSON.stringify(det)));
@@ -111,6 +114,11 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await shot('detail');
 		await page.locator('.dd-sec', { hasText: '心跳和状态' }).scrollIntoViewIfNeeded(); await shot('detail2');
 		await page.locator('.dd-sec', { hasText: '上线记录' }).scrollIntoViewIfNeeded(); await shot('detail3');
+		await page.locator('.drawer .icon-btn, .drawer [aria-label="关闭"]').first().click().catch(() => page.keyboard.press('Escape')); await W(500);
+		await page.locator('.hub-row', { hasText: '书房 iStoreOS' }).getByRole('button', { name: '详细信息' }).click(); await W(1500);
+		const t2 = (await page.locator('.dd').innerText()).replace(/\s+/g, ' ');
+		ok('5.2.3 的老路由器：上线记录写「v5.2.3 的面板不报，6.0.1 起才有」，不写「没打开过」；DNS 有问题' + sfx, t2.includes('v5.2.3 的面板不报，6.0.1 起才有') && /最后打开面板 5\.x 不报/.test(t2) && !t2.includes('没打开过') && !t2.includes('没记录') && /DNS 不通|DNS 有问题/.test(t2), t2.slice(t2.indexOf('心跳和状态'), t2.indexOf('心跳和状态') + 400));
+		await page.locator('.dd-sec', { hasText: '上线记录' }).scrollIntoViewIfNeeded(); await shot('old');
 		ok('页面没有脚本报错' + sfx, !errs.length, errs.join(' | '));
 	} catch (e) { ok('没出意外' + sfx, false, e.message); }
 	await ctx.close();

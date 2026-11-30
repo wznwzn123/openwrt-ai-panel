@@ -12,6 +12,14 @@ const props = defineProps<{ sub: string; name?: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 const info = ref<any>(null)
 const err = ref('')
+// 上线记录是空的：5.x 和 6.0.1 以前的面板不报打开面板的时间（用户 11/30 13:07 看 5.2.3 那台写「没打开过」，不对）
+const poEmpty = computed(() => {
+  const w = info.value?.w, v = String(w?.rep?.ver || info.value?.d?.ver || '').replace(/^v/, '')
+  if (w?.po) return '最后一次 ' + full(w.po) + '（之前的没记，从 11/30 起记）'
+  if (!v) return '还没收到心跳'
+  if (/^[0-5]\./.test(v)) return 'v' + v + ' 的面板不报，6.0.1 起才有'
+  return '没打开过'
+})
 async function load() {
   info.value = null; err.value = ''
   try { info.value = await get(`devices/${props.sub}/detail`) } catch (x: any) { err.value = x?.message || '读不出来' }
@@ -66,7 +74,7 @@ const beat = computed<Row[]>(() => {
     ['外网', ok(r.wan)], ['上网', ok(r.net)], ['DNS', ok(r.dns)], ['隧道', ok(r.tun)], ['面板', ok(r.panel)], ['代理插件进程', ok(r.clash)],
     ['隧道上次断开的原因', r.tcause], ['开机多久', r.up != null ? dur(r.up) : ''], ['可用内存', r.mem != null ? mb(r.mem) : ''], ['内核占用内存', r.slab != null ? mb(r.slab) : ''],
     ['准备好了', r.ready != null ? (r.ready ? '是' : '还没') : ''], ['局域网面板地址', r.lan], ['代理插件', pxText(w.rep && 'px' in w.rep ? (String(r.px || '').split(',').filter(Boolean).map((x: string) => { const [id, en, run] = x.split(':'); return { id, en: en === '1', run: run === '1' } })) : null)],
-    ['最后有人打开面板', w.po ? full(w.po) + '（' + ago(w.po) + '）' : '没记录'],
+    ['最后打开面板', w.po ? full(w.po) + '（' + ago(w.po) + '）' : /^v?[0-5]\./.test(String(r.ver || '')) ? '5.x 不报' : '没打开过'],
     ['官网探测专属网址', w.probe ? (w.probe.code === 200 ? '能打开' : '打不开（' + w.probe.code + '，连续 ' + (w.probe.fail || 0) + ' 次）') + ' · ' + ago(w.probe.at) : ''],
     ['收推送的手机', w.phones + ' 台'],
   ])
@@ -80,14 +88,14 @@ const beat = computed<Row[]>(() => {
     <div v-else class="dd">
       <section class="dd-sec"><h4>基本</h4><dl class="dd-kv"><template v-for="[k, v] in basic" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl></section>
       <section class="dd-sec"><h4>托管服务</h4><dl class="dd-kv"><template v-for="[k, v] in svc" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
-        <div v-if="info.ap.length" class="dd-list"><div v-for="(a, i) in info.ap" :key="i" class="dd-li"><b>续期申请 {{ { pending: '等审核', ok: '通过', no: '没通过' }[a.status as string] || a.status }}</b>{{ a.days ? ' · ' + a.days + ' 天' : '' }} · {{ dt(a.at) }}{{ a.email ? ' · ' + a.email : '' }}<span v-if="a.note || a.reason" class="dd-sub">{{ [a.note, a.reason].filter(Boolean).join(' · ') }}</span></div></div>
+        <div v-if="info.ap.length" class="dd-list"><div v-for="(a, i) in info.ap" :key="i" class="dd-li"><b>续期申请 {{ { pending: '等审核', ok: '通过', no: '没通过' }[a.status as string] || a.status }}</b>{{ a.days ? ' · ' + a.days + ' 天' : '' }} · {{ dt(a.at) }}{{ a.email ? ' · ' + a.email : '' }}<span v-if="a.note" class="dd-sub">留言：{{ a.note }}</span><span v-if="a.reason" class="dd-sub">没通过的原因：{{ a.reason }}</span></div></div>
       </section>
       <section class="dd-sec"><h4>心跳和状态</h4>
         <p v-if="!info.w" class="dd-empty sm">{{ info.d.state === 'ok' ? '读不到心跳' : '还没开通完，没有心跳' }}</p>
         <dl v-else class="dd-kv"><template v-for="[k, v] in beat" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
       </section>
       <section v-if="info.w" class="dd-sec"><h4>上线记录（打开面板）</h4>
-        <p v-if="!info.w.poh.length" class="dd-empty sm">{{ info.w.po ? '最后一次 ' + full(info.w.po) + '（之前的没记，从 11/30 起记）' : '没打开过' }}</p>
+        <p v-if="!info.w.poh.length" class="dd-empty sm">{{ poEmpty }}</p>
         <div v-else class="dd-list"><div v-for="(x, i) in info.w.poh" :key="i" class="dd-li">{{ dt(x.a) }}{{ x.b - x.a >= 60e3 ? ' – ' + dt(x.b).replace(/^.* /, '') : '' }} · {{ x.b - x.a >= 60e3 ? '用了 ' + dur((x.b - x.a) / 1000) : '打开过' }}<span v-if="i === 0" class="dd-sub">{{ ago(x.b) }}</span></div></div>
       </section>
       <section class="dd-sec"><h4>账号（{{ info.users.length }}）</h4>
@@ -131,7 +139,7 @@ const beat = computed<Row[]>(() => {
 </template>
 
 <style scoped>
-.dd { display: grid; gap: 20px; }
+.dd { display: grid; gap: 20px; text-wrap: pretty; }
 .dd-sec h4 { margin: 0 0 10px; font-size: 14px; }
 .dd-kv { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 13px; line-height: 1.55; }
 .dd-kv dt { color: var(--text-2, var(--muted)); }
