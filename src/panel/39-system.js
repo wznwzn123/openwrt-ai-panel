@@ -3114,7 +3114,7 @@ async function compatSheet() {
 /* #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
  * 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹），跟公告、反馈回复一样排队；点过（包括「以后再说」）不再自己弹，
  * 「帮助改进、尝鲜」里还能点。这台用不了的页面（没装那个插件、子账号没权限、远程关了）不列；没选的算没用到 */
-const HC = { d: null, at: 0, wait: false };
+const HC = { d: null, at: 0, wait: false, arm: 0 };
 function pageReach(p) {
 	if (!validPage(p) || !canPage(p) || REMOTE_OFF.has(p)) return false;
 	for (const g of NAV) for (const it of g.items) for (const k of it.kids || [it]) if (!Array.isArray(k) && k.p === p) return pxShow(k) && (k === it || pxShow(it));
@@ -3133,13 +3133,20 @@ async function hcCheck() {
 	if (!hcOpen(d) || d.later) return;
 	if (store.get('rp_hcv') === hcKey(d) || Date.now() / 1000 - (d.at || 0) > 2 * 86400) hcPop(d);
 }
-// go() 换页时调：刚离开的是要点里说的那一页，记下来再弹（面板关了下次打开也会弹）
+// go() 换页时调。离开要点里说的那一页以后再用一会儿才问（用户 11/30 11:46「我用都没用就弹了」→ 弹窗选）：
+// 再换一次页、或者在新页面待满 30 秒才弹；面板关了，下次打开时弹（rp_hcv）
+const HC_IDLE = 30e3;
 function hcLeave(prev) {
 	const d = HC.d;
-	if (!hcOpen(d) || d.later || !d.checks.some((c) => c.p === prev)) return;
+	if (!hcOpen(d) || d.later) return;
+	if (HC.arm) { clearTimeout(HC.arm); HC.arm = 0; setTimeout(() => hcPop(d), 700); return; }
+	if (!d.checks.some((c) => c.p === prev)) return;
 	store.set('rp_hcv', hcKey(d));
-	setTimeout(() => hcPop(d), 700);
+	const fire = () => { HC.arm = 0; if (document.hidden) { HC.wait = true; return; } hcPop(d); };
+	HC.arm = setTimeout(fire, HC_IDLE);
 }
+// 30 秒到的时候不在面板上：回来再弹
+document.addEventListener('visibilitychange', () => { if (!document.hidden && HC.wait && !popBusy()) { HC.wait = false; setTimeout(() => hcPop(HC.d), 600); } });
 function hcPop(d, manual) {
 	if (!hcOpen(d) || (!manual && d.later) || document.querySelector('.modal[data-hc]')) return;
 	if (!manual && (popBusy() || LK.on || document.hidden)) { HC.wait = true; return; }

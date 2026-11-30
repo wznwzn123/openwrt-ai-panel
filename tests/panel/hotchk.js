@@ -61,13 +61,15 @@ const geo = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: 'openclash', list: [{ id: 'openclash', name: 'OpenClash', kind: 'clash', enabled: true, running: true }] })); if (matchMedia('(prefers-color-scheme: dark)').matches) localStorage.setItem('rp_dark', '1'); });
 		await page.goto('http://localhost:8233/panel/'); await W(4500);
 		ok('刚装好（不到 2 天）、还没去过要点那一页：打开面板不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0 && S.calls.some((c) => c.m === 'hot_checks'));
-		// 去实时监控，再离开：弹
+		// 去实时监控，离开以后再用一会儿才问（用户 11/30 11:46「我用都没用就弹了」）：再换一次页、或者待满 30 秒
 		await nav(page, 'mon'); await W(900);
-		ok('在要点那一页上：不弹（用完离开才问）' + T, (await page.locator('.modal[data-hc]').count()) === 0);
+		ok('在要点那一页上：不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
+		await nav(page, 'home'); await W(1500);
+		ok('刚离开要点那一页：先不问（让你看清楚）' + T, (await page.locator('.modal[data-hc]').count()) === 0);
 		// 别的弹窗开着（比如公告）：排队，关掉以后再弹
 		await fakePop(page, true);
-		await nav(page, 'home'); await W(1200);
-		ok('别的弹窗开着：先不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
+		await nav(page, 'more'); await W(1200);
+		ok('再换一次页、但别的弹窗开着：先不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
 		await fakePop(page, false); await W(1400);
 		ok('前一个关掉：马上弹「调查问卷」' + T, (await page.locator('.modal[data-hc]').count()) === 1);
 		const txt = (await page.textContent('.modal[data-hc]')) || '';
@@ -116,6 +118,19 @@ const geo = (page) => page.evaluate(() => {
 			await p2.mouse.click(3, 3); await W(800);
 			ok('点外面关掉：跟「以后再说」一样' + T, (await p2.locator('.modal[data-hc]').count()) === 0);
 			await c2.close();
+		}
+		// 离开以后一直待在新页面：满 30 秒问；30 秒到的时候不在面板上，回来再问
+		if (w === 1280) {
+			Object.assign(S, { beta: true, at: Math.floor(Date.now() / 1000) - 600, done: false, later: false, calls: [] });
+			const c6 = await browser.newContext({ viewport: { width: w, height: h } });
+			const p6 = await c6.newPage(); p6.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+			await p6.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); });
+			await p6.goto('http://localhost:8233/panel/'); await W(4000);
+			await nav(p6, 'mon'); await W(500); await nav(p6, 'home'); await W(2000);
+			ok('离开要点那一页、一直待在新页面：没满 30 秒不问' + T, (await p6.locator('.modal[data-hc]').count()) === 0);
+			await W(29500);
+			ok('满 30 秒：问' + T, (await p6.locator('.modal[data-hc]').count()) === 1);
+			await c6.close();
 		}
 		// 没装代理插件：要点里代理插件的页面（覆写设置、Nikki 订阅）都不列；只剩这些页面时整个不弹
 		if (w === 430) {
