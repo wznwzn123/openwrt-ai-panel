@@ -86,8 +86,8 @@ function renderProxy() {
 		return `<section class="card grp ${open ? 'open' : ''}" data-g="${gi}">
 			<div class="sechead" data-toggle>
 				<div style="min-width:0">
-					<b style="font-size:16px">${esc(g.name)}</b> <span class="muted" style="white-space:nowrap">${g.nodes.length} 个${sel ? '' : ' · 自动'}</span>
-					<div class="sub" style="font-size:13px;margin-top:2px">${sel ? '当前' : '自动选中'}：${esc(g.now || '—')}</div>
+					<div class="grpt"><b>${esc(g.name)}</b><span class="muted">${g.nodes.length} 个${sel ? '' : ' · 自动'}</span></div>
+					<div class="grpnow">${sel ? '当前' : '自动选中'}：${esc(g.now || '—')}</div>
 				</div>
 				<div class="actions" style="flex-wrap:nowrap">${cur && !cur.group ? delayPill(cur.delay) : ''}<button class="btn sm blue" data-test>测速</button>
 				<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>
@@ -97,7 +97,7 @@ function renderProxy() {
 	}).join('');
 }
 const nodesHtml = (g) => g.nodes.map((n, ni) => `<button class="file ${n.name === g.now ? 'cur' : ''}" data-n="${ni}" ${g.type === 'Selector' ? '' : 'style="cursor:default"'}>
-	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在使用' : ''}</span></div>
+	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在用' : ''}</span></div>
 	${n.group ? '' : delayPill(n.delay)}</button>`).join('');
 $('pxList').addEventListener('click', async (e) => {
 	const card = e.target.closest('.grp'); if (!card) return;
@@ -130,6 +130,32 @@ $('pxList').addEventListener('click', async (e) => {
 		store.set('rp_open', JSON.stringify([...openG]));
 	}
 });
+/* 打开就测速（6.1，用户 11/30 23:50「每次看节点的时候都自动测延迟一遍」，弹窗：每次打开都测、5 秒内不重复，所有看节点的地方都这样；默认开，能关）。
+   开关存在这台手机上（rp_autodelay）。同一个节点只测一次：后面的组要是节点前面都测过了就跳过（OpenClash 的延迟按节点记，几个组共用） */
+const PXA_AT = {}; // 每组上次自动测的时间：5 秒内不重复
+const pxAutoOn = () => store.get('rp_autodelay') !== '0';
+async function pxAutoTest(gs, btn) {
+	if (!pxAutoOn()) return false;
+	const seen = new Set(), todo = [], now = Date.now();
+	for (const g of gs) {
+		if (now - (PXA_AT[g.name] || 0) < 5000) continue;
+		const ns = (g.nodes || []).filter((n) => !n.group).map((n) => n.name);
+		if (!ns.length || ns.every((n) => seen.has(n))) continue;
+		ns.forEach((n) => seen.add(n)); todo.push(g); PXA_AT[g.name] = now;
+	}
+	if (!todo.length) return false;
+	const old = btn ? btn.innerHTML : '';
+	if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin">↻</span> 测速中'; }
+	try { for (const g of todo) await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); return true; }
+	catch (e) { return false; }
+	finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+}
+async function loadProxyPage() {
+	await loadProxy();
+	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') { groups = (await P('groups')).groups || []; renderProxy(); }
+}
+$('pxAuto').checked = pxAutoOn();
+$('pxAuto').onchange = (e) => { store.set('rp_autodelay', e.target.checked ? '1' : '0'); if (e.target.checked) { for (const k in PXA_AT) delete PXA_AT[k]; loadProxyPage(); } };
 $('pxTestAll').onclick = (e) => busy(e.currentTarget, async () => {
 	if (!groups.length) groups = (await P('groups')).groups || [];
 	const sel = groups.filter((g) => g.type === 'Selector');

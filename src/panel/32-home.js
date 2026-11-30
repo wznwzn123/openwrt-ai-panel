@@ -599,6 +599,11 @@ async function quickNodes(box, close) {
 	const want = store.get('rp_qgrp') || (ASW.st && ASW.st.group);
 	QN.g = QN.groups.find((g) => g.name === want) || QN.groups[0];
 	qnRender(box);
+	qnAuto(box);
+}
+// 快捷操作里的节点：打开、换一组都测正在看的这一组（6.1，用户 11/30 23:54「快捷栏里面的节点也要测」；跟节点页一样 5 秒内不重复，节点页能关）
+async function qnAuto(box) {
+	if (await pxAutoTest([QN.g], box.querySelector('[data-qt]')) && box.isConnected) { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === QN.g.name) || QN.groups[0]; qnRender(box); }
 }
 function qnRender(box) {
 	const g = QN.g, fav = qnFav()[g.name] || [];
@@ -610,7 +615,7 @@ function qnRender(box) {
 		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');
 		if (gb) {
 			const v = await moreSheet({ t: '看哪个策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在用：' + (x.now || '—') })) }]);
-			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); }
+			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); qnAuto(box); }
 			return;
 		}
 		if (tb) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === g.name) || QN.groups[0]; qnRender(box); }, '测速中');

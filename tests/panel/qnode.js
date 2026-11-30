@@ -49,6 +49,9 @@ const server = http.createServer((req, res) => {
 		const openQ = async () => { await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(1200); return page.locator('.modal').last(); };
 		let m = await openQ();
 		const qn = () => m.locator('[data-qn]').first();
+		// 6.1 打开就测速（用户 11/30 23:50、23:54「快捷栏里面的节点也要测」）
+		const td = (g) => TOOLS.filter((t) => t.name === 'test_delay' && t.arguments.name === g).length;
+		ok(`[${tag}] 打开就自动测正在看的这一组`, td('Zou') === 1 && td('Media') === 0, JSON.stringify(TOOLS));
 		ok(`[${tag}] 快捷操作最下面有「换节点」，看第一个能手动切换的策略组`, /换节点/.test(await qn().textContent()) && /Zou/.test(await qn().textContent()));
 		const names = await m.locator('.qnn b').allTextContents();
 		ok(`[${tag}] 只列节点（不列子策略组），正在用的标出来，有延迟`, names.join('|') === '香港 02|日本 01 很长很长很长的名字节点名字|美国 03|新加坡 04' && /正在用/.test(await m.locator('.qnrow.cur').textContent()) && /260/.test(await qn().textContent()), names.join('|'));
@@ -74,9 +77,33 @@ const server = http.createServer((req, res) => {
 		// 换策略组
 		await m.locator('[data-qg]').click(); await page.waitForTimeout(500);
 		ok(`[${tag}] 换看哪个策略组：只列能手动切换的`, (await page.locator('.modal').last().locator('[data-v="Media"]').count()) === 1 && (await page.locator('.modal').last().locator('[data-v="Auto"]').count()) === 0);
-		await page.locator('.modal').last().locator('[data-v="Media"]').click(); await page.waitForTimeout(500);
+		await page.locator('.modal').last().locator('[data-v="Media"]').click(); await page.waitForTimeout(800);
+		ok(`[${tag}] 换一组：自动测新的这一组`, td('Media') === 1);
 		ok(`[${tag}] 换成 Media，下次打开还是它`, /Media/.test(await m.locator('[data-qg]').textContent()) && (await page.evaluate(() => localStorage.getItem('rp_qgrp'))) === 'Media');
 		await m.locator('[data-v="close"]').first().click(); await page.waitForTimeout(500);
+		// 5 秒内再打开不重复测；关掉开关就不自动测
+		const nM = td('Media'); m = await openQ();
+		ok(`[${tag}] 5 秒内再打开：不重复测`, td('Media') === nM);
+		await m.locator('[data-v="close"]').first().click(); await page.waitForTimeout(400);
+		await page.evaluate(() => localStorage.setItem('rp_autodelay', '0')); await page.waitForTimeout(5200);
+		m = await openQ();
+		ok(`[${tag}] 关了「打开时自动测速」：不自动测`, td('Media') === nM);
+		await m.locator('[data-v="close"]').first().click(); await page.waitForTimeout(400);
+		await page.evaluate(() => localStorage.removeItem('rp_autodelay'));
+		// 节点页：打开就测所有手动选的策略组；节点前面的组都测过了就跳过（Media 的节点 Zou 里都有）
+		TOOLS.length = 0;
+		await page.goto('http://localhost:8103/panel/?p=proxy'); await page.waitForTimeout(2500);
+		ok(`[${tag}] 节点页：打开就测，同样的节点不重复测，自动选择的组不测`, td('Zou') === 1 && td('Media') === 0 && td('Auto') === 0, JSON.stringify(TOOLS.map((t) => t.arguments.name)));
+		ok(`[${tag}] 节点页：有「打开时自动测速」开关，默认开`, await page.isChecked('#pxAuto'));
+		const gap = await page.evaluate(() => { const h = document.querySelector('#p-proxy .hero').getBoundingClientRect(), a = document.querySelector('#aswSum'); return a.offsetParent ? a.getBoundingClientRect().top - h.bottom : 12; });
+		ok(`[${tag}] 「节点挂了自动换」那张不贴着上面的卡片`, gap >= 10, gap);
+		const card = page.locator('#pxList .grp').first(); if (!(await card.evaluate((e) => e.classList.contains('open')))) { await card.locator('[data-toggle]').first().evaluate((e) => e.click()); await page.waitForTimeout(500); }
+		ok(`[${tag}] 展开一组：节点之间的分隔线是直线（不用 border-top）`, await card.locator('.nodes .file').nth(1).evaluate((e) => getComputedStyle(e).borderTopWidth === '0px' && getComputedStyle(e, '::before').height === '1px'));
+		await card.screenshot({ path: path.join(SHOT, `pxauto-grp-${w}${dark ? '-dark' : ''}.png`) });
+		await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOT, `pxauto-${w}${dark ? '-dark' : ''}.png`) });
+		await page.locator('#pxAuto').evaluate((e) => e.click()); await page.waitForTimeout(300);
+		ok(`[${tag}] 关掉开关：记在这台手机上`, (await page.evaluate(() => localStorage.getItem('rp_autodelay'))) === '0');
+		await page.evaluate(() => localStorage.removeItem('rp_autodelay'));
 		await ctx.close();
 	}
 	// 没有「切换节点」权限：不显示

@@ -397,7 +397,7 @@ body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 .kv.aswon{align-items:center;padding-top:2px;cursor:pointer}.kv.aswon>span:first-child{flex:1;min-width:0;color:var(--text)}.kv.aswon>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5}.kv.aswon>.sw{flex:none}
 .kv.aswh{font-size:13px;align-items:baseline}.kv.aswh>span:last-child{font-weight:500}.kv.aswh i{font-style:normal;display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--warnt);background:var(--wsoft);padding:0 6px;border-radius:99px}
 /* 节点页：「节点挂了自动换」只显示状态，点了去「自动任务」页设置；自动任务页里它下面的详细设置 */
-.aswsum{display:flex;box-sizing:border-box;width:100%;text-align:left;margin:0 0 14px;padding:14px 16px;gap:12px;align-items:center;font:inherit;color:inherit;cursor:pointer}.aswsum>span:first-child{flex:1;min-width:0;color:var(--text)}.aswsum>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.aswsum>span:last-child{flex:none;font-size:13px}
+.aswsum{display:flex;box-sizing:border-box;width:100%;text-align:left;margin:12px 0 14px;padding:14px 16px;gap:12px;align-items:center;font:inherit;color:inherit;cursor:pointer}.aswsum>span:first-child{flex:1;min-width:0;color:var(--text)}.aswsum>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.aswsum>span:last-child{flex:none;font-size:13px}
 .aswin{padding:0 0 10px}.aswin:empty{display:none}
 .chips.tfseg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;overflow:visible}.chips.tfseg .chip{padding:7px 0;text-align:center}
 .navhint{margin:2px 12px 8px;padding:10px 12px;border-radius:12px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.5}.navhint button{display:inline;width:auto;padding:0 0 0 6px;font-size:13px;font-weight:600;color:var(--brand);background:none}
@@ -951,9 +951,21 @@ html,body{overscroll-behavior-y:contain}
 @media(prefers-reduced-motion:reduce){.tourhole.pull::before{display:none}}
 /* 节点列表也改成细分隔线；当前节点保留浅色底 + 主色字（评审 11/26） */
 .nodes .file{background:transparent;border-radius:12px;margin:0;padding:12px 8px}
-.nodes .file+.file{border-top:1px solid var(--line)}
-.nodes .file.cur{background:var(--soft);border-top-color:transparent}
-.nodes .file.cur+.file{border-top-color:transparent}
+.nodes .file{position:relative;padding:11px 10px}
+.nodes .file b{font-size:15px}.nodes .file .muted{display:block;font-size:12px;margin-top:2px}
+/* 节点页（6.1 美化）：说明一行、两个开关一组、组名和当前节点各一行不折 */
+.pxhint{margin:0 0 12px;font-size:13px}
+.pxset{border-radius:16px;background:var(--card2);overflow:hidden}
+.pxset label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;color:var(--text);cursor:pointer;position:relative}
+.pxset label+label::before{content:'';position:absolute;left:14px;right:14px;top:0;height:1px;background:var(--line)}
+.pxset label>span:first-child{min-width:0;font-size:15px}.pxset small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.grpt{display:flex;align-items:baseline;gap:6px;min-width:0}.grpt b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grpt .muted{font-size:12.5px;white-space:nowrap;flex:none}
+.grpnow{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp .sechead>div:first-child{flex:1;min-width:0}
+/* 分隔线用直线（以前用 border-top，跟 12px 圆角一起两头是弯的，用户 11/30 23:53 截图） */
+.nodes .file+.file::before{content:'';position:absolute;left:8px;right:8px;top:0;height:1px;background:var(--line)}
+.nodes .file.cur{background:var(--soft)}
+.nodes .file.cur::before,.nodes .file.cur+.file::before{display:none}
 /* ===== 动效（用户 11/26：所有动效都做好，尤其细节和弹窗）=====
    一套节奏：进场 .3–.46s 带一点回弹（--in），退场更快 .2–.26s 往外加速（--out）；按下 .12s 缩一点；
    系统开了「减少动态效果」时全部关掉（上面的全局规则），转圈除外。 */

@@ -185,8 +185,12 @@
 <section class="page" id="p-proxy">
 	<div class="hero">
 		<div class="herohead"><h1>节点</h1><button class="btn blue" id="pxTestAll">全部测速</button></div>
-		<p class="muted" style="margin-bottom:6px">点节点即可切换。自动选择的策略组只能测速，不能手动切换。</p>
-		<label class="notice" style="display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--text)"><span>切换后断开旧连接<br><span class="muted">让 App 立刻走新节点</span></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
+		<p class="muted pxhint">点节点切换 自动选择的组只能测速</p>
+		<!-- 两个开关放一组（6.1，用户 11/30 23:59「整体搞美观一点」） -->
+		<div class="pxset">
+			<label><span>切换后断开旧连接<small>让 App 立刻走新节点</small></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
+			<label><span>打开时自动测速</span><span class="sw"><input type="checkbox" id="pxAuto" checked><i></i></span></label>
+		</div>
 	</div>
 	<!-- 节点挂了自动换：只在「特色功能」页设置（同一个设置只留一个入口），这里只显示状态 -->
 	<button class="card aswsum" id="aswSum" type="button"><span><b>节点挂了自动换</b><span class="muted" id="aswSumT">读取中…</span></span><span class="muted">去设置 ›</span></button>

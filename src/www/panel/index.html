@@ -420,7 +420,7 @@ body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 .kv.aswon{align-items:center;padding-top:2px;cursor:pointer}.kv.aswon>span:first-child{flex:1;min-width:0;color:var(--text)}.kv.aswon>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5}.kv.aswon>.sw{flex:none}
 .kv.aswh{font-size:13px;align-items:baseline}.kv.aswh>span:last-child{font-weight:500}.kv.aswh i{font-style:normal;display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--warnt);background:var(--wsoft);padding:0 6px;border-radius:99px}
 /* 节点页：「节点挂了自动换」只显示状态，点了去「自动任务」页设置；自动任务页里它下面的详细设置 */
-.aswsum{display:flex;box-sizing:border-box;width:100%;text-align:left;margin:0 0 14px;padding:14px 16px;gap:12px;align-items:center;font:inherit;color:inherit;cursor:pointer}.aswsum>span:first-child{flex:1;min-width:0;color:var(--text)}.aswsum>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.aswsum>span:last-child{flex:none;font-size:13px}
+.aswsum{display:flex;box-sizing:border-box;width:100%;text-align:left;margin:12px 0 14px;padding:14px 16px;gap:12px;align-items:center;font:inherit;color:inherit;cursor:pointer}.aswsum>span:first-child{flex:1;min-width:0;color:var(--text)}.aswsum>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.aswsum>span:last-child{flex:none;font-size:13px}
 .aswin{padding:0 0 10px}.aswin:empty{display:none}
 .chips.tfseg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;overflow:visible}.chips.tfseg .chip{padding:7px 0;text-align:center}
 .navhint{margin:2px 12px 8px;padding:10px 12px;border-radius:12px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.5}.navhint button{display:inline;width:auto;padding:0 0 0 6px;font-size:13px;font-weight:600;color:var(--brand);background:none}
@@ -974,9 +974,21 @@ html,body{overscroll-behavior-y:contain}
 @media(prefers-reduced-motion:reduce){.tourhole.pull::before{display:none}}
 /* 节点列表也改成细分隔线；当前节点保留浅色底 + 主色字（评审 11/26） */
 .nodes .file{background:transparent;border-radius:12px;margin:0;padding:12px 8px}
-.nodes .file+.file{border-top:1px solid var(--line)}
-.nodes .file.cur{background:var(--soft);border-top-color:transparent}
-.nodes .file.cur+.file{border-top-color:transparent}
+.nodes .file{position:relative;padding:11px 10px}
+.nodes .file b{font-size:15px}.nodes .file .muted{display:block;font-size:12px;margin-top:2px}
+/* 节点页（6.1 美化）：说明一行、两个开关一组、组名和当前节点各一行不折 */
+.pxhint{margin:0 0 12px;font-size:13px}
+.pxset{border-radius:16px;background:var(--card2);overflow:hidden}
+.pxset label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;color:var(--text);cursor:pointer;position:relative}
+.pxset label+label::before{content:'';position:absolute;left:14px;right:14px;top:0;height:1px;background:var(--line)}
+.pxset label>span:first-child{min-width:0;font-size:15px}.pxset small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.grpt{display:flex;align-items:baseline;gap:6px;min-width:0}.grpt b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grpt .muted{font-size:12.5px;white-space:nowrap;flex:none}
+.grpnow{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp .sechead>div:first-child{flex:1;min-width:0}
+/* 分隔线用直线（以前用 border-top，跟 12px 圆角一起两头是弯的，用户 11/30 23:53 截图） */
+.nodes .file+.file::before{content:'';position:absolute;left:8px;right:8px;top:0;height:1px;background:var(--line)}
+.nodes .file.cur{background:var(--soft)}
+.nodes .file.cur::before,.nodes .file.cur+.file::before{display:none}
 /* ===== 动效（用户 11/26：所有动效都做好，尤其细节和弹窗）=====
    一套节奏：进场 .3–.46s 带一点回弹（--in），退场更快 .2–.26s 往外加速（--out）；按下 .12s 缩一点；
    系统开了「减少动态效果」时全部关掉（上面的全局规则），转圈除外。 */
@@ -1323,8 +1335,12 @@ html,body{overscroll-behavior-y:contain}
 <section class="page" id="p-proxy">
 	<div class="hero">
 		<div class="herohead"><h1>节点</h1><button class="btn blue" id="pxTestAll">全部测速</button></div>
-		<p class="muted" style="margin-bottom:6px">点节点即可切换。自动选择的策略组只能测速，不能手动切换。</p>
-		<label class="notice" style="display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--text)"><span>切换后断开旧连接<br><span class="muted">让 App 立刻走新节点</span></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
+		<p class="muted pxhint">点节点切换 自动选择的组只能测速</p>
+		<!-- 两个开关放一组（6.1，用户 11/30 23:59「整体搞美观一点」） -->
+		<div class="pxset">
+			<label><span>切换后断开旧连接<small>让 App 立刻走新节点</small></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
+			<label><span>打开时自动测速</span><span class="sw"><input type="checkbox" id="pxAuto" checked><i></i></span></label>
+		</div>
 	</div>
 	<!-- 节点挂了自动换：只在「特色功能」页设置（同一个设置只留一个入口），这里只显示状态 -->
 	<button class="card aswsum" id="aswSum" type="button"><span><b>节点挂了自动换</b><span class="muted" id="aswSumT">读取中…</span></span><span class="muted">去设置 ›</span></button>
@@ -3599,6 +3615,11 @@ async function quickNodes(box, close) {
 	const want = store.get('rp_qgrp') || (ASW.st && ASW.st.group);
 	QN.g = QN.groups.find((g) => g.name === want) || QN.groups[0];
 	qnRender(box);
+	qnAuto(box);
+}
+// 快捷操作里的节点：打开、换一组都测正在看的这一组（6.1，用户 11/30 23:54「快捷栏里面的节点也要测」；跟节点页一样 5 秒内不重复，节点页能关）
+async function qnAuto(box) {
+	if (await pxAutoTest([QN.g], box.querySelector('[data-qt]')) && box.isConnected) { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === QN.g.name) || QN.groups[0]; qnRender(box); }
 }
 function qnRender(box) {
 	const g = QN.g, fav = qnFav()[g.name] || [];
@@ -3610,7 +3631,7 @@ function qnRender(box) {
 		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');
 		if (gb) {
 			const v = await moreSheet({ t: '看哪个策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在用：' + (x.now || '—') })) }]);
-			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); }
+			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); qnAuto(box); }
 			return;
 		}
 		if (tb) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === g.name) || QN.groups[0]; qnRender(box); }, '测速中');
@@ -3763,8 +3784,8 @@ function renderProxy() {
 		return `<section class="card grp ${open ? 'open' : ''}" data-g="${gi}">
 			<div class="sechead" data-toggle>
 				<div style="min-width:0">
-					<b style="font-size:16px">${esc(g.name)}</b> <span class="muted" style="white-space:nowrap">${g.nodes.length} 个${sel ? '' : ' · 自动'}</span>
-					<div class="sub" style="font-size:13px;margin-top:2px">${sel ? '当前' : '自动选中'}：${esc(g.now || '—')}</div>
+					<div class="grpt"><b>${esc(g.name)}</b><span class="muted">${g.nodes.length} 个${sel ? '' : ' · 自动'}</span></div>
+					<div class="grpnow">${sel ? '当前' : '自动选中'}：${esc(g.now || '—')}</div>
 				</div>
 				<div class="actions" style="flex-wrap:nowrap">${cur && !cur.group ? delayPill(cur.delay) : ''}<button class="btn sm blue" data-test>测速</button>
 				<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>
@@ -3774,7 +3795,7 @@ function renderProxy() {
 	}).join('');
 }
 const nodesHtml = (g) => g.nodes.map((n, ni) => `<button class="file ${n.name === g.now ? 'cur' : ''}" data-n="${ni}" ${g.type === 'Selector' ? '' : 'style="cursor:default"'}>
-	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在使用' : ''}</span></div>
+	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在用' : ''}</span></div>
 	${n.group ? '' : delayPill(n.delay)}</button>`).join('');
 $('pxList').addEventListener('click', async (e) => {
 	const card = e.target.closest('.grp'); if (!card) return;
@@ -3807,6 +3828,32 @@ $('pxList').addEventListener('click', async (e) => {
 		store.set('rp_open', JSON.stringify([...openG]));
 	}
 });
+/* 打开就测速（6.1，用户 11/30 23:50「每次看节点的时候都自动测延迟一遍」，弹窗：每次打开都测、5 秒内不重复，所有看节点的地方都这样；默认开，能关）。
+   开关存在这台手机上（rp_autodelay）。同一个节点只测一次：后面的组要是节点前面都测过了就跳过（OpenClash 的延迟按节点记，几个组共用） */
+const PXA_AT = {}; // 每组上次自动测的时间：5 秒内不重复
+const pxAutoOn = () => store.get('rp_autodelay') !== '0';
+async function pxAutoTest(gs, btn) {
+	if (!pxAutoOn()) return false;
+	const seen = new Set(), todo = [], now = Date.now();
+	for (const g of gs) {
+		if (now - (PXA_AT[g.name] || 0) < 5000) continue;
+		const ns = (g.nodes || []).filter((n) => !n.group).map((n) => n.name);
+		if (!ns.length || ns.every((n) => seen.has(n))) continue;
+		ns.forEach((n) => seen.add(n)); todo.push(g); PXA_AT[g.name] = now;
+	}
+	if (!todo.length) return false;
+	const old = btn ? btn.innerHTML : '';
+	if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin">↻</span> 测速中'; }
+	try { for (const g of todo) await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); return true; }
+	catch (e) { return false; }
+	finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+}
+async function loadProxyPage() {
+	await loadProxy();
+	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') { groups = (await P('groups')).groups || []; renderProxy(); }
+}
+$('pxAuto').checked = pxAutoOn();
+$('pxAuto').onchange = (e) => { store.set('rp_autodelay', e.target.checked ? '1' : '0'); if (e.target.checked) { for (const k in PXA_AT) delete PXA_AT[k]; loadProxyPage(); } };
 $('pxTestAll').onclick = (e) => busy(e.currentTarget, async () => {
 	if (!groups.length) groups = (await P('groups')).groups || [];
 	const sel = groups.filter((g) => g.type === 'Selector');
@@ -11177,7 +11224,7 @@ function mTick() {
 }
 $$('[data-mgo]').forEach((c) => { c.onclick = () => go(c.dataset.mgo); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.mgo); }; });
 
-const LOAD = { usage: loadUsage, nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxy, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto(); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
+const LOAD = { usage: loadUsage, nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxyPage, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto(); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
 
 /* ---------- 登录 ---------- */
 function parseToken(s) {
