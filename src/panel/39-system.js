@@ -839,6 +839,8 @@ function renderWd(err) {
 	// 连不上时各项状态都不知道了；只有「隧道断开」(1033) 能确定是隧道的问题
 	const item = (label, v, isTun) => {
 		if (off) return isTun && err.short === '隧道断开' ? `<div><i class="wdot err"></i><b>${label}</b><span class="bad">断开</span></div>` : `<div><i class="wdot"></i><b>${label}</b><span>未知</span></div>`;
+		// 旁路由没有自己的宽带（看门狗 V9 起 WANIF=none）：宽带那格写「旁路由」，灰色，不算异常（用户 11/30 18:3x 弹窗）
+		if (d && v === 'ok' && label === '宽带' && st.WANIF === 'none') return `<div><i class="wdot"></i><b>${label}</b><span>旁路由</span></div>`;
 		return `<div><i class="wdot ${!d ? '' : v === 'ok' ? 'ok' : 'err'}"></i><b>${label}</b><span class="${!d ? '' : v === 'ok' ? 'good' : 'bad'}">${!d ? '—' : v === 'ok' ? '正常' : '异常'}</span></div>`;
 	};
 	const pill = off ? ['warnc', '离线'] : !d ? ['', '读取中'] : d.running ? ['good', '看门狗运行中'] : ['red', '看门狗没运行'];
@@ -854,7 +856,7 @@ function renderWd(err) {
 		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash，断了会自动修复并记下原因。记录存在路由器闪存里，断电重启也不会丢。</p>
 		${off ? `<div class="notice w" style="margin-top:12px">现在连不上路由器：${esc(err.message)}。${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断：</b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机没网'].includes(err.short) ? '<br><b>Cloudflare 也连不上</b>：多半是你的手机现在没网或网络不稳；如果手机连着家里这台路由器的 Wi-Fi，也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启。' : c && ['离线', '超时', '手机没网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过），是你的手机到 Cloudflare 这一段不通（手机网络不稳，或者手机连着家里这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启），稍后下拉刷新就好。` : ''}<br>${d ? `下面路由器自己的记录是${ago(d.synced)}同步的，路由器连上后会自动更新。` : '这台手机还没有同步过路由器的记录。'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗没在运行，断线不会被自动修复和记录。</div>' : ''}
-		<div class="wdst">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
+		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
 		${d && st.CHECK_T ? `<div class="muted" style="font-size:12px;margin-top:8px">上次检查 ${hms(+st.CHECK_T)}${st.READY ? ` · 隧道 ${esc(st.READY)} 条连接` : ''} · 路由器已运行 ${dur(d.uptime)}</div>` : ''}
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn primary" data-wdcheck ${off ? 'disabled' : ''}>立即检查</button><button class="btn" data-wdclear ${off || !d ? 'disabled' : ''}>清空记录</button></div></div>`;

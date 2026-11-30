@@ -177,6 +177,35 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		WD.st = { DNS: 'down', DNSN: '<img src=x onerror=alert(1)>', DNSW: '<b>x</b>' };
 		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
 			ok('[DNS 原因] 原因里的 HTML 被转义', !(await page.$('.wdwhy img')) && (await txt(page, '.wdwhy')).includes('<img')); await ctx.close(); }
+		// 旁路由（看门狗 V9 起 WANIF=none）：宽带那格写「旁路由」，灰色，不算异常；普通路由器、无线中继照旧「正常」
+		for (const [nm, vp, dark] of [['320', { width: 320, height: 700 }, false], ['375', { width: 375, height: 760 }, false], ['390-dark', null, true], ['414', { width: 414, height: 896 }, false], ['430', { width: 430, height: 932 }, false], ['wide', { width: 1280, height: 800 }, false]]) {
+			WD.st = { WANIF: 'none' };
+			const { page, ctx } = await open(browser, { vp, dark, storage: { rp_page: 'wd' } });
+			await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1300);
+			const cell = await page.$$eval('.wdst>div', (x) => { const c = x.find((e) => e.textContent.includes('宽带')); return c ? { t: c.querySelector('span').textContent, cls: c.querySelector('span').className, dot: c.querySelector('.wdot').className, sw: c.scrollWidth, cw: c.clientWidth } : null; });
+			ok(`[旁路由 ${nm}] 宽带那格写「旁路由」，灰点、不是红也不是绿`, cell && cell.t === '旁路由' && cell.cls === '' && cell.dot === 'wdot' && cell.sw <= cell.cw + 1, JSON.stringify(cell));
+			ok(`[旁路由 ${nm}] 其他格照常是正常`, (await page.$$eval('.wdst span.good', (x) => x.length)) === 5);
+			const cut = (sel) => page.$$eval(sel, (x) => x.filter((c) => { const b = c.querySelector('b'), s = c.querySelector('span'); return !(b.scrollWidth <= b.clientWidth + 1 && s.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1); }).map((c) => { const b = c.querySelector('b'); return c.textContent + ' ' + b.scrollWidth + '/' + b.clientWidth + ' 格 ' + c.clientWidth; }).join('；'));
+			const c0 = await cut('.wdst>div');
+			ok(`[旁路由 ${nm}] 每一格的名字和状态都没被截断`, !c0, c0);
+			// 系统字体放大（Edge 里设 125%）也放得下
+			await page.addStyleTag({ content: 'html{font-size:125%} .wdst>div{font-size:15.6px} .wdst>div b{font-size:16.3px}' });
+			const c1 = await cut('.wdst>div');
+			ok(`[旁路由 ${nm}] 字体放大 125% 也不截断`, !c1, c1);
+			await page.addStyleTag({ content: 'html{font-size:100%} .wdst>div{font-size:12.5px} .wdst>div b{font-size:13px}' });
+			await page.locator('.wdst').scrollIntoViewIfNeeded();
+			await page.screenshot({ path: path.join(OUT, 'wd-side-' + nm + '.png') });
+			await ctx.close();
+		}
+		for (const wi of ['wwan', 'wan', '']) {
+			WD.st = { WANIF: wi };
+			const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok(`[宽带 WANIF=${wi || '旧看门狗没有'}] 写「正常」`, (await page.$$eval('.wdst span.good', (x) => x.length)) === 6 && !(await txt(page, '.wdst')).includes('旁路由')); await ctx.close();
+		}
+		// 旁路由但看门狗判断宽带断了（不会出现，防万一）：照样写异常
+		WD.st = { WANIF: 'none', WAN: 'down' };
+		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok('[宽带] 宽带不是 ok 时照样写「异常」', (await page.$$eval('.wdst>div', (x) => x.find((e) => e.textContent.includes('宽带')).querySelector('span').textContent)) === '异常'); await ctx.close(); }
 		WD.st = null;
 		// 连不上路由器时不显示（状态都不知道了）
 		{ const { page, ctx } = await open(browser, { mode: '530', storage: { rp_page: 'wd', rp_wd: JSON.stringify({ ...JSON.parse(saved), state: { ...JSON.parse(saved).state, DNS: 'down', DNSN: 'dnsmasq 没回应' } }) } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1300);
