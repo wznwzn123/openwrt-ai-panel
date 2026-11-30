@@ -297,14 +297,6 @@ export class Watch extends DurableObject {
 		db.probe = code === 200 ? { at, code, fail: 0 } : { at, code, fail: (p.fail || 0) + 1, firstFail: p.fail ? p.firstFail : at };
 		await this.ctx.storage.put('probe', db.probe);
 	}
-	// 定时检查里的探测（心跳断了的时候才会走到这里）
-	async probeNow(db, now) {
-		const url = await this.probeUrl();
-		if (url === null) return false;
-		if (!url) return true;
-		await this.recordProbe(db, now, await probeFetch(url, now));
-		return true;
-	}
 	// 收心跳时的探测由外层 Worker 去做（省用量：Durable Object 等对方回话的时间也计费），做完把结果交回来
 	async probeIn(at, code) {
 		const now = Date.now();
@@ -382,9 +374,14 @@ export class Watch extends DurableObject {
 		return out;
 	}
 	async alarm() {
-		const now = Date.now();
-		const db = await this.load();
-		if (!(await this.probeNow(db, now))) return; // 被封禁或已删除：不再检查
+		const t0 = Date.now();
+		const url = await this.probeUrl();
+		if (url === null) return; // 被封禁或已删除：不再检查
+		// 探测隧道要等网络，等的时候心跳和外层 Worker 交回的探测结果可能已经进来、改了状态：
+		// 探测完重新读一次再判断，不拿等之前读的旧状态去比（用户 11/30 13:07 截图：离线回来「在线，但有问题：DNS 有问题」记了两条）
+		const code = url ? await probeFetch(url, t0) : 0;
+		const now = Date.now(), db = await this.load();
+		if (url && !(db.probe && db.probe.at > t0)) await this.recordProbe(db, t0, code);
 		db.s = await this.evaluate(db, now);
 		await this.schedule(db, now);
 	}
