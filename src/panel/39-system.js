@@ -842,6 +842,8 @@ function renderWd(err) {
 		return `<div><i class="wdot ${!d ? '' : v === 'ok' ? 'ok' : 'err'}"></i><b>${label}</b><span class="${!d ? '' : v === 'ok' ? 'good' : 'bad'}">${!d ? '—' : v === 'ok' ? '正常' : '异常'}</span></div>`;
 	};
 	const pill = off ? ['warnc', '离线'] : !d ? ['', '读取中'] : d.running ? ['good', '看门狗运行中'] : ['red', '看门狗没运行'];
+	// DNS 不通的原因：6.0.2 V8 起看门狗记在状态里（DNSN 一句话、DNSW 每一步怎么不通）；旧看门狗没有就不显示
+	const dnsWhy = !off && d && st.DNS && st.DNS !== 'ok' && (st.DNSN || st.DNSW) ? `<div class="notice w wdwhy"><b>DNS 不通：${esc(st.DNSN || '域名解析不出来')}</b>${st.DNSW ? `<span>${esc(st.DNSW)}</span>` : ''}</div>` : '';
 	const c = cloud;
 	const evs = [...((d && d.events) || []), ...((c && c.events) || []).map((e) => ({ ...e, t: Math.round(e.t / 1000) }))].sort((a, b) => b.t - a.t);
 	const wk = (d ? d.now : Date.now() / 1000) - 7 * 86400;
@@ -853,6 +855,7 @@ function renderWd(err) {
 		${off ? `<div class="notice w" style="margin-top:12px">现在连不上路由器：${esc(err.message)}。${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断：</b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机没网'].includes(err.short) ? '<br><b>Cloudflare 也连不上</b>：多半是你的手机现在没网或网络不稳；如果手机连着家里这台路由器的 Wi-Fi，也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启。' : c && ['离线', '超时', '手机没网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过），是你的手机到 Cloudflare 这一段不通（手机网络不稳，或者手机连着家里这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启），稍后下拉刷新就好。` : ''}<br>${d ? `下面路由器自己的记录是${ago(d.synced)}同步的，路由器连上后会自动更新。` : '这台手机还没有同步过路由器的记录。'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗没在运行，断线不会被自动修复和记录。</div>' : ''}
 		<div class="wdst">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
+		${dnsWhy}
 		${d && st.CHECK_T ? `<div class="muted" style="font-size:12px;margin-top:8px">上次检查 ${hms(+st.CHECK_T)}${st.READY ? ` · 隧道 ${esc(st.READY)} 条连接` : ''} · 路由器已运行 ${dur(d.uptime)}</div>` : ''}
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn primary" data-wdcheck ${off ? 'disabled' : ''}>立即检查</button><button class="btn" data-wdclear ${off || !d ? 'disabled' : ''}>清空记录</button></div></div>`;
 	// 云端监测卡片

@@ -144,6 +144,44 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok('没同步过时提示还没有记录', (await txt(page, '#wdBody')).includes('还没有同步过路由器的记录'));
 		await ctx.close();
 	}
+	// DNS 不通的原因（6.0.2 V8 起看门狗记在 DNSN / DNSW）
+	{
+		const why = 'dnsmasq 转给的 7874 端口没有程序在听', step = '本机超时 局域网地址超时 · 53 端口：dnsmasq · 转给的 7874 端口没有程序';
+		for (const [nm, vp, dark] of [['320', { width: 320, height: 700 }, false], ['390-dark', null, true], ['430', { width: 430, height: 932 }, false], ['wide', { width: 1280, height: 800 }, false]]) {
+			WD.st = { DNS: 'down', DNSN: why, DNSW: step };
+			const { page, ctx } = await open(browser, { vp, dark, storage: { rp_page: 'wd' } });
+			await page.goto('http://panel.test/panel/');
+			await page.waitForTimeout(1300);
+			const w = await txt(page, '.wdwhy');
+			ok(`[DNS 原因 ${nm}] 写出哪个程序、怎么不通`, w.includes('DNS 不通：' + why) && w.includes(step), w);
+			ok(`[DNS 原因 ${nm}] DNS 那格是异常`, (await page.$$eval('.wdst>div', (x) => x.filter((e) => e.textContent.includes('DNS') && e.textContent.includes('异常')).length)) === 1);
+			const box = await page.evaluate(() => { const a = document.querySelector('.wdwhy').getBoundingClientRect(), g = document.querySelector('.wdst').getBoundingClientRect(); return { l: a.left, r: a.right, gl: g.left, gr: g.right, top: a.top, gb: g.bottom, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+			ok(`[DNS 原因 ${nm}] 跟上面格子对齐、在格子下面、不横向滚动`, Math.abs(box.l - box.gl) < 1 && Math.abs(box.r - box.gr) < 1 && box.top >= box.gb && box.sw <= box.iw, JSON.stringify(box));
+			await page.locator('.wdst').scrollIntoViewIfNeeded();
+			await page.screenshot({ path: path.join(OUT, 'wd-dnswhy-' + nm + '.png') });
+			await ctx.close();
+		}
+		// 只有一句话、没有每一步的（DNSW 空）
+		WD.st = { DNS: 'down', DNSN: 'dnsmasq 没回应', DNSW: '' };
+		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok('[DNS 原因] 只有一句话时只显示一行', (await txt(page, '.wdwhy')) === 'DNS 不通：dnsmasq 没回应' && !(await page.$('.wdwhy span')), await txt(page, '.wdwhy')); await ctx.close(); }
+		// 旧看门狗（没有 DNSN / DNSW）：不显示
+		WD.st = { DNS: 'down' };
+		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok('[DNS 原因] 旧看门狗没有原因时不显示', !(await page.$('.wdwhy'))); await ctx.close(); }
+		// DNS 正常时（第一次没查到、还没算不通，DNSW 已经有了）：不显示
+		WD.st = { DNS: 'ok', DNSN: 'dnsmasq 没回应', DNSW: '本机超时' };
+		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok('[DNS 原因] DNS 正常时不显示', !(await page.$('.wdwhy'))); await ctx.close(); }
+		// 原因里带 HTML 也只当文字
+		WD.st = { DNS: 'down', DNSN: '<img src=x onerror=alert(1)>', DNSW: '<b>x</b>' };
+		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
+			ok('[DNS 原因] 原因里的 HTML 被转义', !(await page.$('.wdwhy img')) && (await txt(page, '.wdwhy')).includes('<img')); await ctx.close(); }
+		WD.st = null;
+		// 连不上路由器时不显示（状态都不知道了）
+		{ const { page, ctx } = await open(browser, { mode: '530', storage: { rp_page: 'wd', rp_wd: JSON.stringify({ ...JSON.parse(saved), state: { ...JSON.parse(saved).state, DNS: 'down', DNSN: 'dnsmasq 没回应' } }) } }); await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1300);
+			ok('[DNS 原因] 连不上路由器时不显示', !(await page.$('.wdwhy'))); await ctx.close(); }
+	}
 	// 宽屏
 	{
 		const { page, ctx } = await open(browser, { vp: { width: 1280, height: 800 }, storage: { rp_page: 'wd' } });
