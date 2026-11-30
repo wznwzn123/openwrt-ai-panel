@@ -29,7 +29,7 @@ const MAINC = ETCD + '/dnsmasq.conf';
 const OKF = T + '/dnsok';
 const env0 = (x = {}) => ({ ...process.env, CMCP_US_ETC: T + '/etc', CMCP_US_TMP: T + '/tmp', CMCP_US_ETCD: ETCD, CMCP_US_UCI: T + '/uci', CMCP_US_DNSRS: `echo rs >> ${RS}`, CMCP_US_DNSOK: `cat ${OKF} 2>/dev/null`,
 	CMCP_US_MAINCONF: MAINC, CMCP_US_CONFS: '', CMCP_US_INITD: INITD, CMCP_US_CT: T + '/ct', CMCP_US_OAF: T + '/oaf', CMCP_US_NEIGH: T + '/neigh', CMCP_US_LEASES: T + '/leases',
-	CMCP_US_TRAF: T + '/traf.json', CMCP_US_NOW: '2026-11-30 19 05', CMCP_US_PORT53: 'dnsmasq', CMCP_US_RUNNING: '', CMCP_US_SPL: T + '/spl.json', CMCP_US_SPLDNSON: T + '/spl_dns.json', ...x });
+	CMCP_US_TRAF: T + '/traf.json', CMCP_US_NOW: '2026-11-30 19 05', CMCP_US_PORT53: 'dnsmasq', CMCP_US_RUNNING: '', CMCP_US_SPL: T + '/spl.json', CMCP_US_SPLDNSON: T + '/spl_dns.json', CMCP_US_SYSUP: T + '/sysupgrade.conf', ...x });
 const run = (a, x) => { const r = spawnSync('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-usage')) + (a ? ' ' + a : '')], { env: env0(x), encoding: 'utf8' }); return { ...r, j: (() => { try { return JSON.parse(r.stdout); } catch (e) { return null; } })() }; };
 const reset = (uci = '') => { fs.rmSync(T + '/etc', { recursive: true, force: true }); fs.rmSync(T + '/tmp', { recursive: true, force: true }); fs.mkdirSync(T + '/etc'); fs.mkdirSync(T + '/tmp'); fs.writeFileSync(DB, uci); fs.writeFileSync(DB + '.log', ''); fs.writeFileSync(RS, ''); fs.writeFileSync(OKF, '1\n'); for (const f of fs.readdirSync(ETCD)) fs.rmSync(ETCD + '/' + f); };
 const ucilog = () => fs.readFileSync(DB + '.log', 'utf8'), rsn = () => fs.readFileSync(RS, 'utf8').split('\n').filter(Boolean).length;
@@ -157,6 +157,7 @@ ok('[自己的日志文件] 关掉也不改它的设置', !/set |delete /.test(u
 
 /* ---------- 6. Kwrt：/etc/dnsmasq.conf 写了 log-facility=/dev/null → 放副本 ---------- */
 reset('');
+fs.writeFileSync(T + '/sysupgrade.conf', '## This file contains files and directories that should\n/etc/claude-mcp/\n');
 fs.writeFileSync(MAINC, 'domain-needed\nlog-facility=/dev/null\nbogus-priv\n');
 r = run('on', { CMCP_US_CONFS: '' });
 const OV = ETCD + '/dnsmasq.cfg01411c.conf';
@@ -170,8 +171,15 @@ ok('[Kwrt] 原文件改了：副本重抄、重启 dnsmasq', fs.readFileSync(OV,
 fs.writeFileSync(RS, '');
 run('', { CMCP_US_NOW: '2026-11-30 19 06' });
 ok('[Kwrt] 没改就不再重启', rsn() === 0);
+const SU = () => (fs.existsSync(T + '/sysupgrade.conf') ? fs.readFileSync(T + '/sysupgrade.conf', 'utf8') : '');
+ok('[Kwrt] 副本加进升级系统保留的名单（刷机保留设置后 dnsmasq 照样起得来）', SU().split('\n').includes(OV), SU());
+// 副本没了（刷机没保留、被删）：下一分钟重抄、重启
+fs.rmSync(OV); fs.writeFileSync(RS, '');
+run('', { CMCP_US_NOW: '2026-11-30 19 07' });
+ok('[Kwrt] 副本没了：马上重抄一份、重启 dnsmasq', fs.existsSync(OV) && /^# log-facility=\/dev\/null$/m.test(fs.readFileSync(OV, 'utf8')) && rsn() === 1);
 r = run('off');
 ok('[Kwrt] 关掉删副本', !fs.existsSync(OV) && fs.existsSync(MAINC));
+ok('[Kwrt] 关掉从保留名单里拿掉，别的行不动', !SU().split('\n').includes(OV) && SU().includes('/etc/claude-mcp/'), SU());
 fs.rmSync(MAINC);
 
 /* ---------- 7. 打开后 dnsmasq 起不来：马上放回 ---------- */
@@ -186,6 +194,22 @@ ok('[起不来但本来就看不到] 放回原样、照样打开、写原因', r
 run('', { CMCP_US_NOW: '2026-11-30 19 10' });
 ok('[起不来但本来就看不到] 5 分钟查一次不动它', st().lg === false && st().dns === false && rsn() === 2);
 run('off');
+
+/* ---------- 7b. 内存少的路由器：一次只读一部分连接（全面检查 12/01） ---------- */
+{
+	reset(''); run('on');
+	const many = []; for (let i = 0; i < 2600; i++) many.push(`ipv4     2 tcp      6 7440 ESTABLISHED src=192.168.1.23 dst=8.${Math.floor(i / 250)}.${i % 250}.9 sport=${10000 + i} dport=443 packets=1 bytes=100 src=8.0.0.9 dst=192.168.5.2 sport=443 dport=${10000 + i} packets=1 bytes=0 [ASSURED] mark=0 zone=0 use=2`);
+	fs.writeFileSync(T + '/ct', many.join('\n') + '\n');
+	fs.writeFileSync(T + '/meminfo', 'MemTotal: 60000 kB\nMemAvailable: 12000 kB\n');
+	run('', { CMCP_US_MEMINFO: T + '/meminfo', CMCP_US_NOW: '2026-11-30 19 06' });
+	let n = Object.keys(JSON.parse(fs.readFileSync(T + '/tmp/cmcp_usage_ct.json', 'utf8'))).length;
+	ok('[内存少] 可用 12 MB：最多读 2000 条连接', n === 2000, n);
+	fs.writeFileSync(T + '/meminfo', 'MemTotal: 250000 kB\nMemAvailable: 120000 kB\n');
+	run('', { CMCP_US_MEMINFO: T + '/meminfo', CMCP_US_NOW: '2026-11-30 19 07' });
+	n = Object.keys(JSON.parse(fs.readFileSync(T + '/tmp/cmcp_usage_ct.json', 'utf8'))).length;
+	ok('[内存够] 可用 117 MB：2600 条都读', n === 2600, n);
+	run('off');
+}
 
 /* ---------- 8. 识别软件正在进行：不让开、关 ---------- */
 reset('');

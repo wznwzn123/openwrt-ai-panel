@@ -73,6 +73,17 @@ function ov_write(p) {
 	let out = join('\n', map(split(src, '\n'), (l) => match(l, /^[ \t]*log-facility/) ? '# ' + l : l));
 	return writefile(p, OVMARK + ' 原文件 ' + MAINC + ' 没改 关掉上网统计时删掉；原文件改了会自动重抄一份\n' + out) != null;
 }
+// 配置副本要跟着升级系统保留（全面检查 12/01）：不然刷机保留设置以后 uci 里还有记录设置、副本没了，
+// Kwrt 原文件那行 log-facility=/dev/null 跟 uci 撞上，dnsmasq 起不来（6.0.2-1 识别软件出过一模一样的事）
+const SYSUP = getenv('CMCP_US_SYSUP') || '/etc/sysupgrade.conf';
+function keep_ov(p, on) {
+	let old = readfile(SYSUP), has = index(split(old ?? '', '\n'), p) >= 0;
+	if (has == !!on) return;
+	let l = filter(split(old ?? '', '\n'), (x) => x != p);
+	while (length(l) && l[length(l) - 1] == '') pop(l);
+	if (on) push(l, p);
+	writefile(SYSUP, join('\n', l) + '\n');
+}
 function spl_busy() {
 	let o = L.readj(getenv('CMCP_US_SPL') || '/tmp/cmcp_sp_learn.json', null);
 	return (type(o) == 'object' && o.run && time() < (+o.until || 0) + 15) || stat(getenv('CMCP_US_SPLDNSON') || L.D + '/spl_dns.json') != null;
@@ -121,7 +132,7 @@ function restore(s) {
 		for (let k in ['logqueries', 'logfacility']) if (ug(k) != (o[k] ?? '')) push(cmds, length(o[k] ?? '') ? U + ' set ' + L.shq(DQ + k + '=' + o[k]) : U + ' -q delete ' + L.shq(DQ + k));
 		if (length(cmds)) { sh(join('; ', cmds) + '; ' + U + ' commit dhcp'); ch = true; }
 	}
-	if (type(s.ov) == 'string' && L.re_all(s.ov, /^\/.*\/dnsmasq\.[A-Za-z0-9_]+\.conf$/) && ours(s.ov)) { unlink(s.ov); ch = true; }
+	if (type(s.ov) == 'string' && L.re_all(s.ov, /^\/.*\/dnsmasq\.[A-Za-z0-9_]+\.conf$/)) { if (ours(s.ov)) { unlink(s.ov); ch = true; } keep_ov(s.ov, false); }
 	if (ch) dns_rs();
 }
 function turn_on() {
@@ -142,6 +153,7 @@ function turn_on() {
 		// 先记下要放回什么，再改：中途断电，下次 off 照着放回
 		L.writej(ST, { ...n, on: false, pending: true });
 		if (ov && !ov_write(ov)) { L.writej(ST, { on: false }); print('{"ok":false,"error":"放不了 dnsmasq 的配置副本"}\n'); return; }
+		if (ov) keep_ov(ov, true);
 		if (length(cmds) && index(sh(join(' && ', cmds) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"改不了 dnsmasq 的设置"}\n'); return; }
 		if (length(cmds) || ov) {
 			dns_rs();
@@ -218,6 +230,8 @@ function tick() {
 	};
 	// 配置副本：原文件改了就重抄一份、重启 dnsmasq（不然原文件的改动一直不生效）
 	if (lg && type(s.ov) == 'string' && ours(s.ov) && (stat(MAINC)?.mtime ?? 0) != (s.ovm ?? 0)) { if (ov_write(s.ov)) { s.ovm = stat(MAINC)?.mtime ?? 0; L.writej(ST, s); dns_rs(); } }
+	// 副本没了（刷机没保留、被人删了）：马上重抄一份、重启 dnsmasq，不然 uci 里的记录设置跟原文件那行撞上 DNS 起不来
+	else if (lg && type(s.ov) == 'string' && L.re_all(s.ov, /^\/.*\/dnsmasq\.[A-Za-z0-9_]+\.conf$/) && !stat(s.ov) && stat(MAINC)) { if (ov_write(s.ov)) { keep_ov(s.ov, true); s.ovm = stat(MAINC)?.mtime ?? 0; L.writej(ST, s); dns_rs(); } }
 
 	// 1. DNS 记录（被代理拦走的时候也读：自己的文件要清空，拦不全的也能记一点）
 	if (lg && s.dlog) {
@@ -268,7 +282,10 @@ function tick() {
 	let prev = L.readj(CTF, {}), cur = {}, ctf = getenv('CMCP_US_CT') || '/proc/net/nf_conntrack', lan = keys(D.ip);
 	if (type(prev) != 'object') prev = {};
 	if (length(lan) && stat(ctf)) {
-		let out = sh('grep -F ' + join(' ', map(lan, (x) => '-e ' + L.shq('src=' + x + ' '))) + ' ' + L.shq(ctf) + ' 2>/dev/null | head -n 20000');
+		// 一次最多读多少条连接：按可用内存算（每 MB 100 条，2000 到 20000），64 MB 的小路由器不会被这一下吃满内存（全面检查 12/01）
+		let mi = match(readfile(getenv('CMCP_US_MEMINFO') || '/proc/meminfo') ?? '', /MemAvailable: *([0-9]+)/), mb = mi ? int(+mi[1] / 1024) : 64;
+		let cap = mb * 100 < 2000 ? 2000 : mb * 100 > 20000 ? 20000 : mb * 100;
+		let out = sh('grep -F ' + join(' ', map(lan, (x) => '-e ' + L.shq('src=' + x + ' '))) + ' ' + L.shq(ctf) + ' 2>/dev/null | head -n ' + cap);
 		for (let l in split(out, '\n')) {
 			let a = match(l, /^ipv[46] +[0-9]+ +([a-z]+) [^=]*src=([0-9a-fA-F.:]+) dst=([0-9a-fA-F.:]+) sport=([0-9]+) dport=([0-9]+)/);
 			if (!a) continue;
