@@ -29,7 +29,6 @@
 "AI 做危险操作要你点头":"AI needs your OK for risky actions",
 "AI 版和本地版随时切换":"Switch between AI and local edition anytime",
 "AI 连接器":"AI connector",
-"App 使用记录":"App usage records",
 "Cloudflare 人机验证（Turnstile）":"Cloudflare human verification (Turnstile)",
 "Cloudflare 能看到流量":"Cloudflare can see traffic",
 "GitHub 发布页":"GitHub releases",
@@ -762,7 +761,6 @@
 "（6.0）：连着家里 Wi-Fi、知道路由器后台密码的人，能打开面板并按主账号操作。只在家里局域网开放，外网打不开；有设备这样登录会推送提醒。家里有不放心的设备，请改一个别人猜不到的路由器后台密码。":"(6.0): anyone on your home Wi-Fi who knows the router admin password can open the panel and act as the main account. It’s only open on the home network, not from outside, and such sign-ins send an alert. If there are devices at home you don’t trust, set a router admin password nobody can guess.",
 "（6.0）：面板走家里局域网的 http，不经过 Cloudflare，也不加密；家里 Wi-Fi 要设密码，不要把 906 端口转发到外网。面板不能被别的网页套在框里打开。托管服务到期或停用后，在家里地址打开的面板、本地版、AI 连接器都只能看状态、输续期码。":"(6.0): the panel uses plain http on your home network, without Cloudflare and without encryption. Set a Wi-Fi password and don’t forward port 906 to the internet. The panel can’t be framed by other pages. After the hosted service expires or is suspended, the panel at your home address, the local edition and the AI connector can only show status and accept a renewal code.",
 "（6.0，可选）：在账号设置里开启后，没登录过的设备要在密码之外再输手机验证器 App 上的 6 位数字；找回密码以后、注销账号、关掉两步验证都要输。同一个码只能用一次，连着输错会先停 15 分钟。备用恢复码只存摘要，开启时只显示一次。":"(6.0, optional): once on in account settings, devices that haven’t signed in before need the 6-digit code from an authenticator app on top of the password. It’s also required after a password reset, to delete your account and to turn two-step off. Each code works once, and repeated wrong codes pause it for 15 minutes. Backup recovery codes are only stored as hashes and shown once when you turn it on.",
-"（6.0，应用过滤）：每台设备用了哪些 App 只有主账号能看，家人看不到；记录由路由器上的应用过滤自己保存，面板不上传。":"(6.0, app filter): only the main account can see which apps each device used, family members can’t. Records are kept by the app filter on the router and the panel doesn’t upload them.",
 "（不用登录）。":"(no sign-in needed).",
 "（公共代码库）：6.0 起，只在你选了 iPhone 的 HEIC 照片、而手机浏览器打不开它时，面板从这里下载一次转换工具，下载时它们会看到手机的 IP。照片在手机上转换，不上传给它们。":"(public code libraries): from 6.0 on, only when you pick an iPhone HEIC photo the phone browser can’t open, the panel downloads a converter from them once, and they see the phone’s IP. The photo is converted on the phone, not uploaded to them.",
 "（如 Google、Apple、Mozilla）：推送内容是加密的，推送服务看不到。":"(like Google, Apple, Mozilla): push content is encrypted and they can’t read it.",
@@ -815,5 +813,11 @@
 "装失败":"failed",
 "退回":"rolled back",
 "补丁":"Patches",
-"页只显示每种型号的次数。":"page only shows the counts per model."
+"页只显示每种型号的次数。":"page only shows the counts per model.",
+"「上网统计」（6.1 起，默认关）：主账号在面板里打开后，路由器每分钟记一次每台设备今天访问了哪些网址、几点访问的、连着这些网址多久、传了多少数据，还有每小时的流量。网址来自路由器的 DNS（dnsmasq）记下的查询，用 Nikki、用防火墙转发 DNS 的 OpenClash、53 端口被别的程序占着时记不了网址；装了应用过滤（OAF）的，也读它记下的网址和每个 App 用了多久。只在路由器内存里，只留当天，关掉或路由器重启就没了，不上传，也不在云端备份里。主账号看得到全家的；家人要主账号单独给「上网统计」权限，看哪几台设备由主账号选。网址对应哪个 App 用的是官网公开的「网址 → App」表，对照在你的手机上做。":"“Usage stats” (from 6.1, off by default): after the main account turns it on in the panel, the router records once a minute which addresses each device visited today, when, how long it stayed connected to them and how much data went through, plus traffic per hour. Addresses come from the DNS queries logged by the router’s DNS (dnsmasq). They can’t be recorded when Nikki is used, when OpenClash forwards DNS through the firewall, or when another program holds port 53. With the app filter (OAF) installed, the addresses it records and how long each app was used are read too. Kept only in the router’s memory and only for the current day; gone when you turn it off or the router restarts. Never uploaded and not included in cloud backups. The main account sees the whole family; a family member needs the main account to grant the “Usage stats” permission, and the main account chooses which devices they can see. Matching addresses to apps uses the public “address → app” table from the website, and the matching happens on your phone.",
+"（6.0 应用过滤，6.1 上网统计）：每台设备用了哪些 App、访问了哪些网站，主账号看得到；家人默认看不到，主账号单独给了「上网统计」权限才看得到，而且只看主账号给他选的设备。上网统计默认关，记录只在路由器内存里、只留当天，不上传；打开、关掉只有主账号能做。":"(6.0 app filter, 6.1 usage stats): the main account can see which apps each device used and which websites it visited. Family members can’t by default; they can only after the main account grants them the “Usage stats” permission, and only for the devices the main account chooses. Usage stats are off by default, kept only in the router’s memory for the current day, and never uploaded. Only the main account can turn them on or off.",
+"上网统计默认关 主账号打开才记":"Usage stats stay off until the main account turns them on",
+"。最后更新：2026 年 11 月 30 日":". Last updated: November 30, 2026",
+"还能看用了哪些 App 和网站":"See which apps and websites each one used",
+"App 和网站使用记录":"App and website usage records"
 }

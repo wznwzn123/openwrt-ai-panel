@@ -45,7 +45,7 @@ function usHead(d) {
 	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
 	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
 	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}</div>`;
-	if (d.hw) h += '<div class="notice" style="margin-top:10px">开着硬件加速：每个 App 和网站的流量数不全，时间照算</div>';
+	if (d.hw) h += '<div class="notice" style="margin-top:10px">开着硬件加速：流量和时长可能偏少</div>';
 	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '换新版应用过滤' : '装应用过滤'}</button></div>`;
 	return h + '</section>';
 }

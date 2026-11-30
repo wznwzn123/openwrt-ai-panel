@@ -115,7 +115,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		S.d.hw = true; S.d.dns = false; S.d.why = 'Nikki 接管了 DNS，dnsmasq 看不到查询';
 		await goU();
 		b = await txt('#usBody');
-		ok('开着硬件加速：提示流量数不全' + T, /开着硬件加速：每个 App 和网站的流量数不全，时间照算/.test(b));
+		ok('开着硬件加速：提示流量数不全' + T, /开着硬件加速：流量和时长可能偏少/.test(b));
 		ok('记不了网站：写原因（装了应用过滤不说 App 认不全）' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询：记不了网站/.test(b) && !/App 也认不全/.test(b), b);
 		await page.screenshot({ path: path.join(SHOT, `usage-notes-${w}${dark ? '-dark' : ''}.png`) });
 		// 7. 关掉

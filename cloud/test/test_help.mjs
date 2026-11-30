@@ -29,6 +29,17 @@ for (const p of ['/status', '/help']) {
 	ok('[页面] ' + p + ' 能打开', r.st === 200 && /text\/html/.test(r.r.headers.get('content-type') || '') && html.length > 2000, r.st);
 }
 
+/* ---------- 常见问题页：回答的排版（「6.0 起」开头的行不能被当成第 6 步，用户 11/30 截图里「6.1 以前」显示成「1 以前」） ---------- */
+{
+	const fs = await import('fs');
+	const html = fs.readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+	const src = html.slice(html.indexOf('  const esc = (s)'), html.indexOf('  // 说法不一样也能搜到'));
+	const rich = new Function(src + '; return rich;')();
+	ok('[排版] 「6.0 起…」开头的行照原样分段', rich('6.0 起会自动装好。\n6.1 以前不会。') === '<p>6.0 起会自动装好。</p><p>6.1 以前不会。</p>', rich('6.0 起会自动装好。\n6.1 以前不会。'));
+	ok('[排版] 「1. 」「2、」开头的还是步骤', rich('1. 注册\n2、安装') === '<ol><li>注册</li><li>安装</li></ol>');
+	ok('[排版] 「- 」开头的是列表', rich('- 甲\n- 乙') === '<ul><li>甲</li><li>乙</li></ul>');
+}
+
 /* ---------- 常见问题：公开 ---------- */
 {
 	const r = await req('/api/help');

@@ -7,7 +7,7 @@ export function faqRich(a: string) {
   let list: string[] | null = null, kind = ''
   const flush = () => { if (list) { out.push('<' + kind + '>' + list.join('') + '</' + kind + '>'); list = null } }
   for (const line of String(a || '').split('\n')) {
-    const t = line.trim(), ul = /^[-•]\s+(.*)$/.exec(t), ol = /^\d+[.、]\s*(.*)$/.exec(t)
+    const t = line.trim(), ul = /^[-•]\s+(.*)$/.exec(t), ol = /^\d+[.、](?!\d)\s*(.*)$/.exec(t)
     if (!t) { flush(); continue }
     if (ul || ol) { const k = ul ? 'ul' : 'ol'; if (list && kind !== k) flush(); if (!list) { list = []; kind = k } list.push('<li>' + inline((ul || ol)![1]) + '</li>'); continue }
     flush(); out.push('<p>' + inline(t) + '</p>')
