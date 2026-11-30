@@ -82,7 +82,7 @@ try {
 	const devA = (await open(await ticketOf(ua), 'A')).result.dev;
 	const su = (await call(devA, 'fam', { op: 'sudo', code: '' })).result.sudo;
 	const wa = await call(devA, 'whoami');
-	ok('主账号的权限里有「所有设备」', wa.result.perms.includes('alldev') && wa.result.perms.length === 8, JSON.stringify(wa.result.perms));
+	ok('主账号的权限里有「所有设备」', wa.result.perms.includes('alldev') && wa.result.perms.length === 9, JSON.stringify(wa.result.perms));
 	// B：6.0 加入的家人（家长控制，没勾所有设备）
 	const jc = await call(devA, 'fam', { op: 'join_create', sudo: su, name: 'Bob', perms: ['msg', 'parent'] });
 	await H().famJoin(ub, jc.result.code);

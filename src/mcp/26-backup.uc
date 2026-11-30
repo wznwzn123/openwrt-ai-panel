@@ -311,6 +311,8 @@ const FAM_GROUPS = {
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
 	speed: ['speedtest'],
+	// 6.1 上网统计：看（usage_get）要这个权限；开关（usage_set）只有主账号
+	usage: ['usage_get'],
 	parent: ['oaf_get', 'oaf_switch', 'oaf_rule', 'lan_scan', 'rl_set', 'pause_set', 'black_setup', 'black_set', 'dev_rename', 'dev_forget'],
 	proxy: ['split_get', 'split_set', 'node_skip', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
 		'tools:set_mode', 'tools:restart_openclash', 'tools:openclash_log', 'tools:get_logs'],
@@ -357,7 +359,7 @@ function fam_view() {
 function fam_drop_dev(msg) { let d = devs_read(); if (DEV_ID && d[DEV_ID]) { delete d[DEV_ID]; devs_write(d); } DEV = null; DEV_ID = null; return msg; }
 // 算出这台手机现在的身份。返回 null 表示可以继续；返回字符串表示不让进（原因）
 function fam_check() {
-	ROLE = 'owner'; PERMS = [];
+	ROLE = 'owner'; PERMS = []; FAM_US = null;
 	if (!DEV) return null; // 路由器自己的小工具
 	if (DEV.emerg || (!DEV.uid && (DEV.via == EMERG_VIA || DEV.via == LAN_VIA_LUCI || DEV.via == LAN_VIA_PW))) return null; // 在路由器终端拿应急登录码进来的：能碰到路由器的人，按主账号算
 	if (!DEV.uid) return fam_drop_dev('面板升级到 5.2 了：每台手机要从官网「我的路由器」点「打开面板」重新进一次');
@@ -371,7 +373,7 @@ function fam_check() {
 	let s = v.subs?.[DEV.uid];
 	if (type(s) == 'object') {
 		if (!s.ok) return '主账号暂时停用了你在这台路由器上的权限，或者使用期限到了';
-		ROLE = 'sub'; PERMS = (v.age ?? 0) < FAM_STALE ? (s.perms ?? []) : []; FAM_PV = +(v.pv ?? 0);
+		ROLE = 'sub'; PERMS = (v.age ?? 0) < FAM_STALE ? (s.perms ?? []) : []; FAM_PV = +(v.pv ?? 0); FAM_US = type(s.us) == 'object' ? s.us : null;
 		return null;
 	}
 	if (v.pick) { ROLE = 'sub'; PERMS = []; return null; } // 老路由器还没选主账号：先只能看
@@ -382,7 +384,7 @@ function fam_allowed(m, p) {
 	let g = fam_group(m, p);
 	return g == 'view' || (g != null && index(PERMS, g) >= 0);
 }
-const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作' };
+const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
 function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号没有给你开「' + PERM_NAMES[g] + '」权限' : '只有主账号能用这个功能'; }
 
 // 官网「打开面板」：拿票换手机钥匙（这个请求走 /cgi-bin/mcp/open，不需要登录密钥）
@@ -432,7 +434,7 @@ P.fam = function(a) {
 	if (!DEV?.uid) die(DEV?.emerg ? '用应急登录码进来的手机不能管理家人：从官网打开面板再操作' : '先从官网打开面板');
 	if (FAM_OPS[op] && ROLE != 'owner') die('只有主账号能管理家人');
 	let x = { uid: DEV.uid };
-	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want']) if (exists(a, k)) x[k] = a[k];
+	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want', 'us']) if (exists(a, k)) x[k] = a[k];
 	let r = hub_call('/api/dev/fam/' + op, x);
 	// 官网发的确认凭证：记下是发给这台手机的（别的手机拿去用不行），10 分钟内有效
 	if (op == 'sudo' && re_all('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');

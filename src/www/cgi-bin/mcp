@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d9b75a6aca0b4334.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.ee3ac974cca206df.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -39,7 +39,7 @@ function shq(s) {
 }
 
 // 这次请求是谁（托管版按手机钥匙认）：在最前面声明，后面所有模块都能用；在 26-backup.uc 里赋值
-let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0; // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「看和管所有设备」）
+let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0, FAM_US = null; // FAM_US：上网统计给这个家人看哪些设备（6.1：{ m: own | all | pick, macs }） // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「看和管所有设备」）
 
 function sh(cmd) {
 	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>&1', 'r');
@@ -2920,6 +2920,8 @@ const FAM_GROUPS = {
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
 	speed: ['speedtest'],
+	// 6.1 上网统计：看（usage_get）要这个权限；开关（usage_set）只有主账号
+	usage: ['usage_get'],
 	parent: ['oaf_get', 'oaf_switch', 'oaf_rule', 'lan_scan', 'rl_set', 'pause_set', 'black_setup', 'black_set', 'dev_rename', 'dev_forget'],
 	proxy: ['split_get', 'split_set', 'node_skip', 'split_restart', 'split_own_move', 'split_apps', 'split_prep', 'oc_set', 'oc_sec', 'sub_update', 'subx_update', 'nk_sub_save', 'nk_sub_del', 'nk_sub_update', 'nk_use', 'nk_rules_set', 'files', 'file_read', 'file_save', 'file_delete', 'file_rename', 'cfg_switch', 'versions', 'unlock', 'provider_update', 'backup', 'oc_schema', 'oc_button', 'set_mode', 'run_mode', 'age', 'backup_file', 'file_download', 'oc_reset', 'core_ps', 'oc_sections', 'oc_move', 'px_ctl', 'px_switch', 'autosw', 'quick', 'dashboard',
 		'tools:set_mode', 'tools:restart_openclash', 'tools:openclash_log', 'tools:get_logs'],
@@ -2966,7 +2968,7 @@ function fam_view() {
 function fam_drop_dev(msg) { let d = devs_read(); if (DEV_ID && d[DEV_ID]) { delete d[DEV_ID]; devs_write(d); } DEV = null; DEV_ID = null; return msg; }
 // 算出这台手机现在的身份。返回 null 表示可以继续；返回字符串表示不让进（原因）
 function fam_check() {
-	ROLE = 'owner'; PERMS = [];
+	ROLE = 'owner'; PERMS = []; FAM_US = null;
 	if (!DEV) return null; // 路由器自己的小工具
 	if (DEV.emerg || (!DEV.uid && (DEV.via == EMERG_VIA || DEV.via == LAN_VIA_LUCI || DEV.via == LAN_VIA_PW))) return null; // 在路由器终端拿应急登录码进来的：能碰到路由器的人，按主账号算
 	if (!DEV.uid) return fam_drop_dev('面板升级到 5.2 了：每台手机要从官网「我的路由器」点「打开面板」重新进一次');
@@ -2980,7 +2982,7 @@ function fam_check() {
 	let s = v.subs?.[DEV.uid];
 	if (type(s) == 'object') {
 		if (!s.ok) return '主账号暂时停用了你在这台路由器上的权限，或者使用期限到了';
-		ROLE = 'sub'; PERMS = (v.age ?? 0) < FAM_STALE ? (s.perms ?? []) : []; FAM_PV = +(v.pv ?? 0);
+		ROLE = 'sub'; PERMS = (v.age ?? 0) < FAM_STALE ? (s.perms ?? []) : []; FAM_PV = +(v.pv ?? 0); FAM_US = type(s.us) == 'object' ? s.us : null;
 		return null;
 	}
 	if (v.pick) { ROLE = 'sub'; PERMS = []; return null; } // 老路由器还没选主账号：先只能看
@@ -2991,7 +2993,7 @@ function fam_allowed(m, p) {
 	let g = fam_group(m, p);
 	return g == 'view' || (g != null && index(PERMS, g) >= 0);
 }
-const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作' };
+const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
 function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号没有给你开「' + PERM_NAMES[g] + '」权限' : '只有主账号能用这个功能'; }
 
 // 官网「打开面板」：拿票换手机钥匙（这个请求走 /cgi-bin/mcp/open，不需要登录密钥）
@@ -3041,7 +3043,7 @@ P.fam = function(a) {
 	if (!DEV?.uid) die(DEV?.emerg ? '用应急登录码进来的手机不能管理家人：从官网打开面板再操作' : '先从官网打开面板');
 	if (FAM_OPS[op] && ROLE != 'owner') die('只有主账号能管理家人');
 	let x = { uid: DEV.uid };
-	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want']) if (exists(a, k)) x[k] = a[k];
+	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want', 'us']) if (exists(a, k)) x[k] = a[k];
 	let r = hub_call('/api/dev/fam/' + op, x);
 	// 官网发的确认凭证：记下是发给这台手机的（别的手机拿去用不行），10 分钟内有效
 	if (op == 'sudo' && re_all('' + (r?.sudo ?? ''), /^[a-z2-9]{24}$/)) sudo_keep(sudo_read(), r.sudo, min(time() + SUDO_TTL, int((+r.exp || 0) / 1000) || time() + SUDO_TTL), 'hub');
@@ -9561,6 +9563,61 @@ P.black_set = function(a) {
 		} catch (e) {}
 	}
 	return r;
+};
+/* 6.1 上网统计（用户 11/30 18:16「单独统计 app 和网站使用情况，还能打开对应的设备查看」；方案见私有仓库 HANDOFF 第 4 节）
+ * 路由器上的 cmcp-usage 每分钟把今天的记录写进 /tmp/cmcp_usage.json，这里给面板读：
+ *   usage_get  设备列表（今天的流量、在线分钟、用得最多的网址）；带 mac 时给这台的全部网址、对不上的地址、每小时流量，装了应用过滤（OAF 7）再给它记的 App 时间
+ *   usage_set  打开 / 关掉（只有主账号：会记全家访问的网址，开关各重启一次 dnsmasq）
+ * 家人：要有「上网统计」权限（usage 组，主账号一个人一个人开），看哪些设备按主账号给他选的（他自己的 / 全家 / 勾的那几台）。
+ * 网址对应哪个 App 由面板对照官网的网址表。记录只在内存里，不上传。 */
+const US_OUT = getenv('CMCP_US_OUTF') || '/tmp/cmcp_usage.json', US_ST = getenv('CMCP_US_STF') || ETC + '/usage.json';
+// 家人能看的设备：null = 全部
+function us_scope() {
+	if (ROLE != 'sub') return null;
+	let u = type(FAM_US) == 'object' ? FAM_US : { m: 'own' };
+	if (u.m == 'all') return null;
+	let m = {};
+	if (u.m == 'pick') { for (let x in (type(u.macs) == 'array' ? u.macs : [])) m[lc('' + x)] = 1; return m; }
+	return own_mine();
+}
+// 开着硬件加速：卸载后的连接字节数不更新，每个网址的流量数不全（面板提示）
+function us_hw() { return uci_get('firewall.@defaults[0].flow_offloading_hw') == '1'; }
+P.usage_get = function(a) {
+	let st = cmcp_readj(US_ST, {});
+	if (type(st) != 'object') st = {};
+	let on = !!st.on, o = on ? cmcp_readj(US_OUT, null) : null, sc = us_scope();
+	let r = { on, dns: on ? !!st.dns : null, why: on ? (st.why ?? null) : null, oaf: oaf_kind(), hw: us_hw(), owner: ROLE != 'sub', day: o?.day ?? null, at: o?.at ?? 0, devs: [] };
+	// 还没打开：主账号看一眼能不能记网址（打开前就知道）
+	if (!on && ROLE != 'sub') { try { let c = json(sh(SBIN + '/cmcp-usage check 2>/dev/null').out ?? ''); if (type(c) == 'object') { r.dns = !!c.dns; r.why = c.why ?? null; r.busy = !!c.busy; } } catch (e) {} }
+	let devs = type(o?.devs) == 'object' ? o.devs : {};
+	let mac = lc(trim('' + (a?.mac ?? '')));
+	for (let m in devs) {
+		if (sc && !sc[m]) continue;
+		let d = devs[m], doms = [];
+		for (let h in (type(d.d) == 'object' ? d.d : {})) { let x = d.d[h]; push(doms, [h, +x[3] || 0, +x[4] || 0, +x[0] || 0, +x[1] || 0, +x[2] || 0]); }
+		// 用得多的在前：分钟数，一样的看字节
+		doms = sort(doms, (p, q) => (q[1] - p[1]) || (q[2] - p[2]));
+		let it = { mac: m, name: CL.dev_label(m, d.n ?? null) ?? '', act: +d.act || 0, b: +d.b || 0, top: slice(doms, 0, 8) };
+		if (m == mac) {
+			let xs = [];
+			for (let ip in (type(d.x) == 'object' ? d.x : {})) { let x = d.x[ip]; push(xs, [ip, +x[3] || 0, +x[4] || 0, +x[1] || 0, +x[2] || 0]); }
+			r.det = { mac: m, doms, x: slice(sort(xs, (p, q) => (q[1] - p[1]) || (q[2] - p[2])), 0, 100), h: type(d.h) == 'array' ? d.h : [], apps: null };
+			// 装了应用过滤（OAF 7）：它记的每个 App 今天用了多久（秒），比按网址估算的准
+			if (r.oaf == 'fwx') { let l = fwx('dev_visit_time', { mac: m })?.list; if (type(l) == 'array') r.det.apps = map(filter(l, (x) => +x.t > 0), (x) => ({ id: +x.id, name: '' + (x.name ?? ''), t: +x.t })); }
+		}
+		push(r.devs, it);
+	}
+	r.devs = sort(r.devs, (p, q) => (q.act - p.act) || (q.b - p.b));
+	if (length(mac) && !r.det) die('没有这台设备的记录');
+	return r;
+};
+P.usage_set = function(a) {
+	if (ROLE == 'sub') die('只有主账号能开关上网统计');
+	let on = !!a?.on, j = null;
+	try { j = json(sh(SBIN + '/cmcp-usage ' + (on ? 'on' : 'off') + ' 2>/dev/null').out ?? ''); } catch (e) {}
+	if (type(j) != 'object') die(on ? '打开失败' : '关掉失败');
+	if (!j.ok) die(j.error ?? (on ? '打开失败' : '关掉失败'));
+	return P.usage_get({});
 };
 function rpc_result(id, result) { return { jsonrpc: '2.0', id, result }; }
 function rpc_error(id, code, message) { return { jsonrpc: '2.0', id, error: { code, message } }; }

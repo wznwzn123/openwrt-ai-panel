@@ -97,7 +97,7 @@ let op = (await call(A, '/api/account/fam/open', { sub: R1.sub })).j;
 const tk = (op.url || '').split('#open=')[1];
 ok('主账号点「打开面板」：拿到带一次性票的面板地址', op.url && op.url.startsWith('https://' + R1.sub + '.panel.example/panel/#open=') && /^[a-z2-9]{24}$/.test(tk));
 let tt = (await post('/api/dev/ticket', { sub: R1.sub, rkey: R1.rkey, ticket: tk })).j;
-ok('路由器拿票换身份：主账号、全部权限', tt.ok && tt.uid === ua && tt.role === 'main' && tt.perms.length === 8 && tt.perms.includes('alldev'), JSON.stringify(tt));
+ok('路由器拿票换身份：主账号、全部权限', tt.ok && tt.uid === ua && tt.role === 'main' && tt.perms.length === 9 && tt.perms.includes('alldev'), JSON.stringify(tt));
 ok('同一张票不能再用', (await post('/api/dev/ticket', { sub: R1.sub, rkey: R1.rkey, ticket: tk })).st === 400);
 op = (await call(B, '/api/account/fam/open', { sub: R1.sub })).j;
 tt = (await post('/api/dev/ticket', { sub: R1.sub, rkey: R1.rkey, ticket: op.url.split('#open=')[1] })).j;
