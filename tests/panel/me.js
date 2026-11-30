@@ -33,7 +33,7 @@ function famOp(a) {
 		case 'sess_out': F.sessOut++; return { ok: true };
 		case 'join_create': F.joins.push({ code: 'ABCD2345', name: a.name, perms: a.perms, exp: Date.now() + 864e5 }); F.lastJoin = a; return { ok: true, code: 'ABCD2345', exp: Date.now() + 864e5, link: 'https://panel.example/app?join=ABCD2345' };
 		case 'join_cancel': F.joins = F.joins.filter((j) => j.code !== a.code); return { ok: true };
-		case 'sub_set': { const x = F.subs.find((y) => y.uid === a.target); if (a.perms) x.perms = a.perms; if (a.off !== undefined) x.off = a.off; return { ok: true }; }
+		case 'sub_set': { const x = F.subs.find((y) => y.uid === a.target); if (a.perms) x.perms = a.perms; if (a.us) x.us = a.us; if (a.off !== undefined) x.off = a.off; return { ok: true }; }
 		case 'sub_remove': F.subs = F.subs.filter((y) => y.uid !== a.target); return { ok: true };
 		case 'leave': F.left = 1; return { ok: true };
 	}
@@ -197,6 +197,21 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		await page.screenshot({ path: path.join(SHOT, `me-rootbadge-${w}.png`) });
 		await page.click('[data-mp="sub"]'); await W(600); await page.click('.modal [data-ok]'); await W(1000);
 		ok('原来就有的完全控制：再保存不重复确认' + T, !/完全控制？/.test(await page.locator('.modal').last().textContent().catch(() => '')) && F.subs[0].perms.includes('net'));
+		// 6.1 上网统计：勾上才出「上网统计能看」，默认他自己的设备；选设备时才拿设备列表、勾哪几台存哪几台（用户 11/30 18:22、18:26）
+		await page.click('[data-mp="sub"]'); await W(600);
+		ok('管理家人：没勾「上网统计」时不显示能看哪些设备' + T, !(await page.isVisible('.modal [data-us]')));
+		await page.locator('.modal .mp-chk', { hasText: '上网统计' }).click(); await W(200);
+		ok('勾上「上网统计」：出「上网统计能看」，默认「他的设备」' + T, await page.isVisible('.modal [data-us]') && (await page.textContent('.modal [data-usm].on')) === '他的设备');
+		await page.click('.modal [data-usm="pick"]'); await W(700);
+		ok('选设备：列出设备可以勾' + T, (await page.locator('.modal [data-usdev] input').count()) >= 1 && await page.isVisible('.modal [data-usdev]'));
+		const o9 = await page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('.modal .mp-us *')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > innerWidth + 1 || r.left < -1)) bad.push(e.className || e.tagName); } return bad.join(); });
+		ok('上网统计范围不超出' + T, !o9, o9);
+		ok('上网统计三个选项的字都在按钮里' + T, await page.$$eval('.modal [data-usm]', (l) => l.every((b) => b.scrollWidth <= b.clientWidth + 1)));
+		await page.locator('.modal [data-usdev] input').first().check(); await W(100);
+		await page.locator('.modal [data-us]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `me-usage-${w}.png`) });
+		await page.click('.modal [data-ok]'); await W(1300);
+		ok('保存：权限里有「上网统计」，范围是勾的那台' + T, F.subs[0].perms.includes('usage') && F.subs[0].us && F.subs[0].us.m === 'pick' && F.subs[0].us.macs.length === 1, JSON.stringify(F.subs[0].us));
+		F.subs[0].perms = F.subs[0].perms.filter((k) => k !== 'usage'); delete F.subs[0].us;
 		await page.click('[data-mp="sub"]'); await W(600); await page.click('.modal [data-v="off"]'); await W(400); await page.locator('.modal').last().locator('button:has-text("停用")').click(); await W(1300);
 		ok('停用爸爸：列表里标「已停用」' + T, F.subs[0].off === true && /已停用/.test(await page.textContent('#meBox')));
 		await page.click('[data-mp="logall"]'); await W(400);

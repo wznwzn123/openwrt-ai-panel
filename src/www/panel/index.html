@@ -1125,6 +1125,14 @@ html,body{overscroll-behavior-y:contain}
 .spcms{flex:none;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.spcms.g{color:var(--okt)}.spcms.y{color:var(--warnt)}.spcms.r{color:var(--dangert)}.spcms.x{color:var(--muted);font-weight:500;font-size:12.5px}.spctag{flex:none;font-size:11.5px;font-weight:700;color:var(--brand);background:var(--soft);border-radius:6px;padding:1px 6px;white-space:nowrap}.spcnow{line-height:1.5}
 .spctb{white-space:nowrap}.spctop.three .spctb{font-size:14px;gap:3px;padding:0 4px}
 /* 「挂了不换到这些节点」（用户 11/29 选 C1）：选去向页的卡片、勾选页的圆圈、列表里的「不换到」 */button.spcfb{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;font:inherit;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}button.spcfb:active{background:var(--fill2)}.spcfbt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.spcfbt>span{font-size:13px;display:block}.spcgo{flex:none;color:var(--muted);font-size:20px;line-height:1}.spctag.no{color:var(--dangert);background:var(--dsoft)}.spbox{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none;display:grid;place-items:center}.spbox.on{background:var(--danger);box-shadow:none}.spbox.on::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}.spck:disabled .spbox{opacity:.35}
+/* 6.1 上网统计 */
+.ushd{display:flex;align-items:center;justify-content:space-between;gap:10px}.ushd b{font-size:17px;font-weight:650}.ushd .pill{flex:none}
+.usext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--fill)}.usext>div{min-width:0}.usext b{display:block;font-size:14px;font-weight:600}.usext span{display:block;font-size:12.5px;color:var(--muted)}.usext .btn{flex:none}
+.usstat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}.usstat>div{background:var(--card2);border-radius:14px;padding:10px 12px;min-width:0}.usstat b{display:block;font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.usstat span{font-size:12.5px;color:var(--muted)}
+.ushour{display:flex;align-items:flex-end;gap:2px;height:56px;padding:0 1px;border-bottom:1px solid var(--line)}.ushour i{flex:1;min-width:0;background:var(--brand);border-radius:2px 2px 0 0;opacity:.8}
+.ushx{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:4px 0 12px}
+.ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}#usBody .notice{text-wrap:balance}
+.usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -1630,6 +1638,9 @@ html,body{overscroll-behavior-y:contain}
 <section class="page" id="p-oaf">
 	<div id="ofBody"><section class="card empty">读取中…</section></div>
 </section>
+<section class="page" id="p-usage">
+	<div id="usBody"><section class="card empty">读取中…</section></div>
+</section>
 <section class="page" id="p-mon">
 	<section class="card mncard"><div class="mnhead"><b>网速</b><span><em id="mnRx" class="dn">—</em><em id="mnTx" class="up">—</em></span></div><svg id="mnNet" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
 	<section class="card mncard"><div class="mnhead"><b>负载</b><span id="mnCpu" class="muted"></span></div>
@@ -1733,7 +1744,7 @@ const pxAct = () => !PXS ? { id: 'openclash', name: 'OpenClash', kind: 'clash', 
 const pxOC = () => pxAct()?.id === 'openclash';
 // 侧边栏：只显示用得上的页面（oc = 只有 OpenClash 有；clash = OpenClash / Nikki 都有）
 // 5.2 子账号：主账号没给的功能不显示（路由器那边也会挡）
-const PAGE_PERM = { wg: 'owner', move: 'owner', xpage: 'owner', split: 'proxy', fwup: 'owner', svcsw: 'owner', oaf: 'parent', wisp: 'net', lanset: 'net', wan: 'net', store: 'sys', pf: 'net', lfull: 'net', wifi: 'net', apps: 'sys', ndiag: 'sys', term: 'owner', files: 'owner', cbk: 'owner', auto: 'sys', slog: 'sys', proc: 'sys', cfg: 'proxy', nkcfg: 'proxy', ow: 'proxy', set: 'proxy', chat: 'msg', myfb: 'msg' };
+const PAGE_PERM = { usage: 'usage', wg: 'owner', move: 'owner', xpage: 'owner', split: 'proxy', fwup: 'owner', svcsw: 'owner', oaf: 'parent', wisp: 'net', lanset: 'net', wan: 'net', store: 'sys', pf: 'net', lfull: 'net', wifi: 'net', apps: 'sys', ndiag: 'sys', term: 'owner', files: 'owner', cbk: 'owner', auto: 'sys', slog: 'sys', proc: 'sys', cfg: 'proxy', nkcfg: 'proxy', ow: 'proxy', set: 'proxy', chat: 'msg', myfb: 'msg' };
 let ME_ROLE = (() => { try { return JSON.parse(localStorage.getItem('rp_role') || 'null') || { role: 'owner', perms: [] }; } catch (e) { return { role: 'owner', perms: [] }; } })();
 function canPerm(g) { return ME_ROLE.role !== 'sub' || (!!g && g !== 'owner' && (ME_ROLE.perms || []).includes(g)); }
 function canPage(p) { if (ME_ROLE.role !== 'sub') return true; const g = /^k:/.test(p || '') ? 'net' : PAGE_PERM[p]; return !g || canPerm(g); }
@@ -2230,7 +2241,7 @@ function watchJobs(onDone) {
 }
 
 /* ---------- 页面切换 ---------- */
-const TITLES = { nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
+const TITLES = { usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
 /* 侧边栏目录：{p} 是面板自己的页面；[路径, 名称] 是在面板里打开的 Kwrt 原版页面；kids 是可展开的下一级 */
 // 首页：不归任何分类，放在最上面
 const NAV_TOP = { p: 'main', i: '⌂', t: '首页' };
@@ -2239,6 +2250,7 @@ const NAV = [
 		{ p: 'home', i: '◉', t: '概览' },
 		{ p: 'conn', i: '⇄', t: '连接', px: 'clash' },
 		{ p: 'traf', i: '▥', t: '流量统计' },
+		{ p: 'usage', i: '◔', t: '上网统计', kw: 'App 使用记录 上网记录 访问记录 网站 用了多久 使用时间 家长' },
 		{ p: 'speed', i: '⏱', t: '网速测试' },
 		{ p: 'wd', i: '♥', t: '断线记录' },
 		{ p: 'auto', i: '⟳', t: '特色功能', kw: '自动任务 智能管家 自动修复 自动' },
@@ -2416,7 +2428,7 @@ const pageTitle = (p) => TITLES[p] || NAVK[p]?.t || '';
 let navOpen;
 try { navOpen = JSON.parse(store.get('rp_nav') || 'null'); } catch (e) {}
 if (!navOpen || typeof navOpen !== 'object') navOpen = { '状态': 1, '代理': 1, '网络': 1, '工具': 1 };
-const NAV_IC = {"chat": ["<path d=\"M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H8.5z\"/><path d=\"M9 9.5h6M9 12.5h3.5\"/>", "#34c759"], "notice": ["<path d=\"M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.2H4.4z\"/><path d=\"M10 21a2.2 2.2 0 0 0 4 0\"/>", "#ff9500"], "myfb": ["<path d=\"M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z\"/><path d=\"M9 9h6M9 12h4\"/>", "#34c759"], "main": ["<path d=\"M4 11l8-7 8 7v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "#0a84ff"], "cbk": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/><path d=\"M12 16v-5M9.8 13.2 12 11l2.2 2.2\"/>", "#30b0c7"], "speed": ["<path d=\"M4.5 17a8.5 8.5 0 1 1 15 0\"/><path d=\"M12 13l4-4\"/><circle cx=\"12\" cy=\"13.5\" r=\"1\"/>", "#ff9500"], "home": ["<path d=\"M12 14l3.5-3.5\"/><path d=\"M4.9 18a8.5 8.5 0 1 1 14.2 0\"/>", "#0a84ff"], "conn": ["<path d=\"M7 7h12l-3-3M17 17H5l3 3\"/>", "#30b0c7"], "traf": ["<path d=\"M5 20v-6M10 20V9M15 20v-9M20 20V5\"/>", "#af52de"], "wd": ["<path d=\"M3 12h4l2.5-6 5 12 2.5-6h4\"/>", "#ff2d55"], "auto": ["<path d=\"M19.5 12a7.5 7.5 0 0 1-12.8 5.3\"/><path d=\"M4.5 12a7.5 7.5 0 0 1 12.8-5.3\"/><path d=\"M17.3 3v3.7h-3.7M6.7 21v-3.7h3.7\"/>", "#5e5ce6"], "slog": ["<path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M10 12h5M10 16h5\"/>", "#8e8e93"], "proc": ["<rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4\"/>", "#5e5ce6"], "状态/实时监控": ["<path d=\"M3 20h18\"/><path d=\"M6.5 16v-5M11.5 16V6M16.5 16v-8\"/>", "#34c759"], "状态/更多状态": ["<path d=\"M5 12h.01M12 12h.01M19 12h.01\"/>", "#8e8e93"], "proxy": ["<path d=\"M4 11l16-7-7 16-2-7z\"/>", "#0a84ff"], "subs": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/><path d=\"M12 10.5v5M10 13.5l2 2 2-2\"/>", "#30b0c7"], "cfg": ["<path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M14 3v4h4\"/>", "#ff9500"], "ow": ["<path d=\"M4 20h4L19 9l-4-4L4 16z\"/>", "#af52de"], "rules": ["<path d=\"M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01\"/>", "#5e5ce6"], "black": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M6 6l12 12\"/>", "#ff3b30"], "set": ["<path d=\"M4 7h10M18 7h2M4 17h4M12 17h8\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"10\" cy=\"17\" r=\"2\"/>", "#8e8e93"], "log": ["<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><path d=\"M7.5 9.5h9M7.5 13h9M7.5 16.5h5\"/>", "#48484a"], "代理/OpenClash 原版": ["<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "#5e5ce6"], "代理/PassWall": ["<path d=\"M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z\"/>", "#34c759"], "dev": ["<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2.5\"/><path d=\"M11 18h2\"/>", "#0a84ff"], "admin/network/network": ["<rect x=\"9\" y=\"3\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"15\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><path d=\"M12 8v4M6 16v-2.5h12V16\"/>", "#30b0c7"], "admin/network/interfaceconfig": ["<path d=\"M4 7h16v10h-4v2.5H8V17H4z\"/><path d=\"M8.5 11v2M12 11v2M15.5 11v2\"/>", "#5e5ce6"], "admin/network/wireless": ["<path d=\"M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01\"/>", "#0a84ff"], "admin/network/dhcp": ["<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"7\" rx=\"2\"/><rect x=\"3.5\" y=\"13\" width=\"17\" height=\"7\" rx=\"2\"/><path d=\"M7.5 7.5h.01M7.5 16.5h.01\"/>", "#ff9500"], "admin/network/dns": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z\"/>", "#00c7be"], "admin/network/routes": ["<circle cx=\"6\" cy=\"18\" r=\"2\"/><circle cx=\"18\" cy=\"6\" r=\"2\"/><path d=\"M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5\"/>", "#af52de"], "admin/network/diagnostics": ["<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>", "#34c759"], "网络/防火墙": ["<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9.7h17M3.5 14.3h17M9 5v4.7M15 9.7v4.6M9 14.3V19\"/>", "#ff3b30"], "服务/AdGuard Home": ["<path d=\"M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z\"/><path d=\"M9 12l2 2 4-4\"/>", "#34c759"], "服务/OAF 原版": ["<path d=\"M4 5h16l-6 7.5V19l-4-2v-4.5z\"/>", "#ff9500"], "服务/Docker": ["<path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M4 7.5l8 4.5 8-4.5M12 12v9\"/>", "#0a84ff"], "admin/services/upnp": ["<path d=\"M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1\"/>", "#30b0c7"], "admin/store": ["<path d=\"M5 8h14l-1 12H6z\"/><path d=\"M9 8a3 3 0 0 1 6 0\"/>", "#ff2d55"], "admin/services/linkease": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/>", "#5e5ce6"], "admin/services/fastnet": ["<path d=\"M13 3 5 13.5h6L10.5 21 19 10.5h-6z\"/>", "#f5a623"], "more": ["<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/>", "#8e8e93"], "admin/system/system": ["<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"/>", "#8e8e93"], "系统/管理权": ["<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M16 7l3 3\"/>", "#ff9500"], "admin/package-manager": ["<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"5\" rx=\"1.5\"/><path d=\"M5 9v10h14V9M10 13h4\"/>", "#a2845e"], "admin/system/startup": ["<path d=\"M12 3v8\"/><path d=\"M6.4 7a8 8 0 1 0 11.2 0\"/>", "#34c759"], "admin/system/crontab": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>", "#5e5ce6"], "系统/存储": ["<rect x=\"3.5\" y=\"13\" width=\"17\" height=\"7\" rx=\"2\"/><path d=\"M5 13l2.5-8h9L19 13M7.5 16.5h.01\"/>", "#30b0c7"], "系统/硬件": ["<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"3\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/>", "#af52de"], "系统/高级": ["<path d=\"M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z\"/>", "#8e8e93"], "admin/system/flash": ["<path d=\"M12 15V4M7.5 8.5 12 4l4.5 4.5\"/><path d=\"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3\"/>", "#0a84ff"], "term": ["<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><path d=\"M7.5 9.5l3 2.5-3 2.5M12.5 15h4\"/>", "#48484a"], "files": ["<path d=\"M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z\"/>", "#0a84ff"], "admin/quickstart": ["<path d=\"M4 11l8-7 8 7v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "#ff9500"], "ndiag": ["<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>", "#34c759"], "mon": ["<path d=\"M3 13h3.5l2.5-6 4 11 3-8 2 3H21\"/>", "#ff9500"], "pf": ["<path d=\"M4 12h12\"/><path d=\"M12 7l5 5-5 5\"/><path d=\"M20 5v14\"/>", "#5856d6"], "store": ["<path d=\"M12 4v11\"/><path d=\"M7 10l5 5 5-5\"/><path d=\"M5 20h14\"/>", "#007aff"]};
+const NAV_IC = {"usage": ["<path d=\"M12 3a9 9 0 1 0 9 9h-9z\"/><path d=\"M15.5 2.8A9 9 0 0 1 21.2 8.5H15.5z\"/>", "#34c759"], "chat": ["<path d=\"M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H8.5z\"/><path d=\"M9 9.5h6M9 12.5h3.5\"/>", "#34c759"], "notice": ["<path d=\"M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.2H4.4z\"/><path d=\"M10 21a2.2 2.2 0 0 0 4 0\"/>", "#ff9500"], "myfb": ["<path d=\"M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z\"/><path d=\"M9 9h6M9 12h4\"/>", "#34c759"], "main": ["<path d=\"M4 11l8-7 8 7v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "#0a84ff"], "cbk": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/><path d=\"M12 16v-5M9.8 13.2 12 11l2.2 2.2\"/>", "#30b0c7"], "speed": ["<path d=\"M4.5 17a8.5 8.5 0 1 1 15 0\"/><path d=\"M12 13l4-4\"/><circle cx=\"12\" cy=\"13.5\" r=\"1\"/>", "#ff9500"], "home": ["<path d=\"M12 14l3.5-3.5\"/><path d=\"M4.9 18a8.5 8.5 0 1 1 14.2 0\"/>", "#0a84ff"], "conn": ["<path d=\"M7 7h12l-3-3M17 17H5l3 3\"/>", "#30b0c7"], "traf": ["<path d=\"M5 20v-6M10 20V9M15 20v-9M20 20V5\"/>", "#af52de"], "wd": ["<path d=\"M3 12h4l2.5-6 5 12 2.5-6h4\"/>", "#ff2d55"], "auto": ["<path d=\"M19.5 12a7.5 7.5 0 0 1-12.8 5.3\"/><path d=\"M4.5 12a7.5 7.5 0 0 1 12.8-5.3\"/><path d=\"M17.3 3v3.7h-3.7M6.7 21v-3.7h3.7\"/>", "#5e5ce6"], "slog": ["<path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M10 12h5M10 16h5\"/>", "#8e8e93"], "proc": ["<rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4\"/>", "#5e5ce6"], "状态/实时监控": ["<path d=\"M3 20h18\"/><path d=\"M6.5 16v-5M11.5 16V6M16.5 16v-8\"/>", "#34c759"], "状态/更多状态": ["<path d=\"M5 12h.01M12 12h.01M19 12h.01\"/>", "#8e8e93"], "proxy": ["<path d=\"M4 11l16-7-7 16-2-7z\"/>", "#0a84ff"], "subs": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/><path d=\"M12 10.5v5M10 13.5l2 2 2-2\"/>", "#30b0c7"], "cfg": ["<path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M14 3v4h4\"/>", "#ff9500"], "ow": ["<path d=\"M4 20h4L19 9l-4-4L4 16z\"/>", "#af52de"], "rules": ["<path d=\"M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01\"/>", "#5e5ce6"], "black": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M6 6l12 12\"/>", "#ff3b30"], "set": ["<path d=\"M4 7h10M18 7h2M4 17h4M12 17h8\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"10\" cy=\"17\" r=\"2\"/>", "#8e8e93"], "log": ["<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><path d=\"M7.5 9.5h9M7.5 13h9M7.5 16.5h5\"/>", "#48484a"], "代理/OpenClash 原版": ["<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "#5e5ce6"], "代理/PassWall": ["<path d=\"M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z\"/>", "#34c759"], "dev": ["<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2.5\"/><path d=\"M11 18h2\"/>", "#0a84ff"], "admin/network/network": ["<rect x=\"9\" y=\"3\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"15\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><path d=\"M12 8v4M6 16v-2.5h12V16\"/>", "#30b0c7"], "admin/network/interfaceconfig": ["<path d=\"M4 7h16v10h-4v2.5H8V17H4z\"/><path d=\"M8.5 11v2M12 11v2M15.5 11v2\"/>", "#5e5ce6"], "admin/network/wireless": ["<path d=\"M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01\"/>", "#0a84ff"], "admin/network/dhcp": ["<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"7\" rx=\"2\"/><rect x=\"3.5\" y=\"13\" width=\"17\" height=\"7\" rx=\"2\"/><path d=\"M7.5 7.5h.01M7.5 16.5h.01\"/>", "#ff9500"], "admin/network/dns": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z\"/>", "#00c7be"], "admin/network/routes": ["<circle cx=\"6\" cy=\"18\" r=\"2\"/><circle cx=\"18\" cy=\"6\" r=\"2\"/><path d=\"M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5\"/>", "#af52de"], "admin/network/diagnostics": ["<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>", "#34c759"], "网络/防火墙": ["<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9.7h17M3.5 14.3h17M9 5v4.7M15 9.7v4.6M9 14.3V19\"/>", "#ff3b30"], "服务/AdGuard Home": ["<path d=\"M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z\"/><path d=\"M9 12l2 2 4-4\"/>", "#34c759"], "服务/OAF 原版": ["<path d=\"M4 5h16l-6 7.5V19l-4-2v-4.5z\"/>", "#ff9500"], "服务/Docker": ["<path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M4 7.5l8 4.5 8-4.5M12 12v9\"/>", "#0a84ff"], "admin/services/upnp": ["<path d=\"M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1\"/>", "#30b0c7"], "admin/store": ["<path d=\"M5 8h14l-1 12H6z\"/><path d=\"M9 8a3 3 0 0 1 6 0\"/>", "#ff2d55"], "admin/services/linkease": ["<path d=\"M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z\"/>", "#5e5ce6"], "admin/services/fastnet": ["<path d=\"M13 3 5 13.5h6L10.5 21 19 10.5h-6z\"/>", "#f5a623"], "more": ["<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.6\"/>", "#8e8e93"], "admin/system/system": ["<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"/>", "#8e8e93"], "系统/管理权": ["<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M16 7l3 3\"/>", "#ff9500"], "admin/package-manager": ["<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"5\" rx=\"1.5\"/><path d=\"M5 9v10h14V9M10 13h4\"/>", "#a2845e"], "admin/system/startup": ["<path d=\"M12 3v8\"/><path d=\"M6.4 7a8 8 0 1 0 11.2 0\"/>", "#34c759"], "admin/system/crontab": ["<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>", "#5e5ce6"], "系统/存储": ["<rect x=\"3.5\" y=\"13\" width=\"17\" height=\"7\" rx=\"2\"/><path d=\"M5 13l2.5-8h9L19 13M7.5 16.5h.01\"/>", "#30b0c7"], "系统/硬件": ["<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"3\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/>", "#af52de"], "系统/高级": ["<path d=\"M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z\"/>", "#8e8e93"], "admin/system/flash": ["<path d=\"M12 15V4M7.5 8.5 12 4l4.5 4.5\"/><path d=\"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3\"/>", "#0a84ff"], "term": ["<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><path d=\"M7.5 9.5l3 2.5-3 2.5M12.5 15h4\"/>", "#48484a"], "files": ["<path d=\"M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z\"/>", "#0a84ff"], "admin/quickstart": ["<path d=\"M4 11l8-7 8 7v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "#ff9500"], "ndiag": ["<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>", "#34c759"], "mon": ["<path d=\"M3 13h3.5l2.5-6 4 11 3-8 2 3H21\"/>", "#ff9500"], "pf": ["<path d=\"M4 12h12\"/><path d=\"M12 7l5 5-5 5\"/><path d=\"M20 5v14\"/>", "#5856d6"], "store": ["<path d=\"M12 4v11\"/><path d=\"M7 10l5 5 5-5\"/><path d=\"M5 20h14\"/>", "#007aff"]};
 // 6.0 第 14 项：Wi-Fi 页的图标（侧边栏、快捷操作里用）
 NAV_IC.nksub = NAV_IC.subs; NAV_IC.nkcfg = NAV_IC.cfg;
 NAV_IC.wifi = ['<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>', '#0a84ff'];
@@ -8994,7 +9006,7 @@ function avPaint(el, p) { if (!el) return; const a = p && p.avatar && AV_RE.test
 const meName = (p) => (p && (p.name || (p.email || '').split('@')[0])) || '';
 const PERM_N = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '看和管所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
 // 6.1 上网统计给家人看哪些设备（用户 11/30 18:22、18:26）：他自己的、全家的、主账号勾的那几台
-const US_M = [['own', '他自己的设备'], ['all', '全家'], ['pick', '选设备']];
+const US_M = [['own', '他的设备'], ['all', '全家'], ['pick', '选设备']];
 const TPLS = { look: ['只看', ['msg']], family: ['家人', ['msg', 'node', 'speed']], most: ['几乎全部', ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'sys']] };
 // 6.0 第 17 项：模板名不看「看和管所有设备」（家人列表里另外写「所有设备 / 只管自己的设备」）
 const tplKey = (p) => (p || []).filter((k) => k !== 'alldev' && k !== 'usage').slice().sort().join();
@@ -9940,6 +9952,109 @@ function tourRun() {
 		tourRun();
 	}, 300);
 })();
+/* ---------- 6.1 上网统计（用户 11/30 18:16「单独统计 app 和网站使用情况，还能打开对应的设备查看」） ----------
+   左边菜单「状态 → 上网统计」。默认关，主账号打开（用户 19:0x）。路由器每分钟记一次（cmcp-usage），这里读 usage_get：
+   设备列表（今天在线多久、多少流量、最常用的 App）；点一台看它每个 App、每个网站用了多久、多少流量，每小时流量。
+   网址对应哪个 App：对照官网的「网址 → App」表（跟分流的识别软件同一张，splTbl）；装了应用过滤（OAF 7）的 App 时间用它记的。
+   家人：主账号给了「上网统计」才看得到这一页，看哪些设备按主账号给他选的（路由器上筛）。 */
+const US = { d: null, det: null, tab: 'app' };
+const usMin = (m) => { m = Math.round(+m || 0); if (m < 1) return '不到 1 分钟'; if (m < 60) return m + ' 分钟'; const h = Math.floor(m / 60), r = m % 60; return h + ' 小时' + (r ? ' ' + r + ' 分钟' : ''); };
+const usB = (n) => bytes(n).join(' ');
+// 网址 → App：从完整的网址往上一级一级找（a.b.douyin.com → b.douyin.com → douyin.com）
+function usApp(h, tbl) {
+	if (!tbl) return null;
+	const p = h.split('.');
+	for (let i = 0; i < p.length - 1; i++) { const a = tbl.idx.get(p.slice(i).join('.')); if (a) return a; }
+	return null;
+}
+// 一台设备的网址归成 App：分钟取最多的那个网址（同一分钟开着好几个网址，不能相加），字节相加
+function usGroup(doms, tbl) {
+	const apps = new Map(), sites = new Map();
+	for (const [h, mins, b, n] of doms) {
+		const a = usApp(h, tbl);
+		if (a) { const x = apps.get(a[0]) || { name: a[1], mins: 0, b: 0, hosts: [] }; x.mins = Math.max(x.mins, mins); x.b += b; x.hosts.push(h); apps.set(a[0], x); }
+		const base = splBase(h), s = sites.get(base) || { name: base, mins: 0, b: 0, n: 0, app: a ? a[1] : '' };
+		s.mins = Math.max(s.mins, mins); s.b += b; s.n += n; sites.set(base, s);
+	}
+	const by = (x, y) => y.mins - x.mins || y.b - x.b;
+	return { apps: [...apps.values()].sort(by), sites: [...sites.values()].sort(by) };
+}
+async function loadUsage() {
+	const box = $('usBody');
+	let d;
+	try { d = await P('usage_get', {}, 20000); } catch (e) { box.innerHTML = `<section class="card empty">${esc(e.message)}</section>`; throw e; }
+	US.d = d;
+	const tbl = d.on && d.devs.length ? await splTbl().catch(() => null) : null;
+	box.innerHTML = usHead(d) + (d.on ? usList(d, tbl) : '');
+	box.onclick = usClick;
+}
+function usHead(d) {
+	if (!d.on) {
+		if (!d.owner) return '<section class="card empty">主账号还没打开上网统计</section>';
+		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">没打开</span></div>
+			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}，流量照常</div>` : ''}
+			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行，等它结束再打开</div>' : ''}
+			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>打开</button></section>`;
+	}
+	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
+	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
+	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}</div>`;
+	if (d.hw) h += '<div class="notice" style="margin-top:10px">开着硬件加速：每个 App 和网站的流量数不全，时间照算</div>';
+	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '换新版应用过滤' : '装应用过滤'}</button></div>`;
+	return h + '</section>';
+}
+function usList(d, tbl) {
+	if (!d.devs.length) return '<section class="card empty" style="margin-top:12px">还没有记录，过一两分钟再看</section>';
+	const rows = d.devs.map((x) => {
+		const g = usGroup(x.top || [], tbl), top = (g.apps.length ? g.apps.map((a) => a.name) : g.sites.map((s) => s.name)).slice(0, 3).join('、');
+		return `<button class="file usrow" type="button" data-usdev="${esc(x.mac)}"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(x.name || x.mac)}</b><span class="muted ell" style="display:block;font-size:12.5px">在线 ${usMin(x.act)}${x.b ? ' · ' + usB(x.b) : ''}${top ? ' · ' + esc(top) : ''}</span></div><span class="muted">›</span></button>`;
+	}).join('');
+	return `<div class="sectitle"><b>设备 <span class="pill">${d.devs.length}</span></b></div><section class="card list">${rows}</section>
+		${d.owner ? '<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-usoff type="button">关掉上网统计</button></div>' : ''}`;
+}
+async function usClick(e) {
+	const t = e.target;
+	if (t.closest('[data-uson]')) {
+		if (!(await confirmBox('打开上网统计', '路由器会记下全家每台设备访问的网址\n只存今天 放在路由器内存里 不上传\n打开时 DNS 会停不到 1 秒', '打开'))) return;
+		return busy(t.closest('[data-uson]'), async () => { await P('usage_set', { on: true }, 40000); toast('已打开，过一两分钟就有记录'); await loadUsage(); }, '正在打开…');
+	}
+	if (t.closest('[data-usoff]')) {
+		if (!(await confirmBox('关掉上网统计', '今天的记录会删掉\n关掉时 DNS 会停不到 1 秒', '关掉', true))) return;
+		return busy(t.closest('[data-usoff]'), async () => { await P('usage_set', { on: false }, 40000); toast('已关掉'); await loadUsage(); }, '正在关掉…');
+	}
+	if (t.closest('[data-usoaf]')) {
+		// 软件源里没有的固件：直接说装不了
+		let o = null; try { o = await P('oaf_get', {}, 15000); } catch (x) {}
+		if (o && o.avail === false) return toast('这个固件的软件源里没有应用过滤，装不了', true);
+		return stFind('luci-app-oaf');
+	}
+	const r = t.closest('[data-usdev]');
+	if (r) return usOpen(r.dataset.usdev);
+}
+async function usOpen(mac) {
+	let r;
+	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
+	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
+	const g = usGroup(det.doms || [], tbl);
+	// 装了应用过滤（OAF 7）：App 的时间用它记的（秒），流量用网址对上的（名字一样才对得上）
+	let apps = g.apps;
+	if (Array.isArray(det.apps) && det.apps.length) { const byName = new Map(g.apps.map((a) => [a.name, a])); apps = det.apps.map((a) => ({ name: a.name, mins: a.t / 60, b: (byName.get(a.name) || {}).b || 0, oaf: true })).sort((x, y) => y.mins - x.mins); }
+	US.tab = 'app';
+	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);
+	const bars = (list, what) => {
+		if (!list.length) return `<div class="empty">${what === 'app' ? (tbl ? '还没认出 App' : '网址表还没下载好，先看「网站」') : '还没有记录'}</div>`;
+		const mx = Math.max(1, ...list.map((x) => x.mins));
+		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">还有 ${list.length - 100} 个</p>` : ''}`;
+	};
+	const xs = det.x || [];
+	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
+		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
+		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
+		<div data-usp="app">${bars(apps, 'app')}</div>
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${xs.length ? `<details class="usx"><summary>没对上网址的地址 ${xs.length} 个</summary>${xs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>` : ''}</div>`,
+	(m) => { m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); })); });
+}
 /* ---------- 6.0 第 24 项：上网设置 ----------
  * 上面一张卡片是 WAN 口现在的状态；下面选上网方式（自动获取 / 宽带拨号 / 固定 IP）和 DNS，改了底部出现「保存」。
  * 宽带密码只能改、不显示（要看去「我的主页 → 敏感信息」）。保存后走「90 秒确认」（wfConfirm）：拨号失败、填错连不上，自动改回。 */
@@ -10971,7 +11086,7 @@ function mTick() {
 }
 $$('[data-mgo]').forEach((c) => { c.onclick = () => go(c.dataset.mgo); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.mgo); }; });
 
-const LOAD = { nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxy, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto(); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
+const LOAD = { usage: loadUsage, nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxy, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto(); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
 
 /* ---------- 登录 ---------- */
 function parseToken(s) {

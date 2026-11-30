@@ -1,0 +1,103 @@
+/* ---------- 6.1 上网统计（用户 11/30 18:16「单独统计 app 和网站使用情况，还能打开对应的设备查看」） ----------
+   左边菜单「状态 → 上网统计」。默认关，主账号打开（用户 19:0x）。路由器每分钟记一次（cmcp-usage），这里读 usage_get：
+   设备列表（今天在线多久、多少流量、最常用的 App）；点一台看它每个 App、每个网站用了多久、多少流量，每小时流量。
+   网址对应哪个 App：对照官网的「网址 → App」表（跟分流的识别软件同一张，splTbl）；装了应用过滤（OAF 7）的 App 时间用它记的。
+   家人：主账号给了「上网统计」才看得到这一页，看哪些设备按主账号给他选的（路由器上筛）。 */
+const US = { d: null, det: null, tab: 'app' };
+const usMin = (m) => { m = Math.round(+m || 0); if (m < 1) return '不到 1 分钟'; if (m < 60) return m + ' 分钟'; const h = Math.floor(m / 60), r = m % 60; return h + ' 小时' + (r ? ' ' + r + ' 分钟' : ''); };
+const usB = (n) => bytes(n).join(' ');
+// 网址 → App：从完整的网址往上一级一级找（a.b.douyin.com → b.douyin.com → douyin.com）
+function usApp(h, tbl) {
+	if (!tbl) return null;
+	const p = h.split('.');
+	for (let i = 0; i < p.length - 1; i++) { const a = tbl.idx.get(p.slice(i).join('.')); if (a) return a; }
+	return null;
+}
+// 一台设备的网址归成 App：分钟取最多的那个网址（同一分钟开着好几个网址，不能相加），字节相加
+function usGroup(doms, tbl) {
+	const apps = new Map(), sites = new Map();
+	for (const [h, mins, b, n] of doms) {
+		const a = usApp(h, tbl);
+		if (a) { const x = apps.get(a[0]) || { name: a[1], mins: 0, b: 0, hosts: [] }; x.mins = Math.max(x.mins, mins); x.b += b; x.hosts.push(h); apps.set(a[0], x); }
+		const base = splBase(h), s = sites.get(base) || { name: base, mins: 0, b: 0, n: 0, app: a ? a[1] : '' };
+		s.mins = Math.max(s.mins, mins); s.b += b; s.n += n; sites.set(base, s);
+	}
+	const by = (x, y) => y.mins - x.mins || y.b - x.b;
+	return { apps: [...apps.values()].sort(by), sites: [...sites.values()].sort(by) };
+}
+async function loadUsage() {
+	const box = $('usBody');
+	let d;
+	try { d = await P('usage_get', {}, 20000); } catch (e) { box.innerHTML = `<section class="card empty">${esc(e.message)}</section>`; throw e; }
+	US.d = d;
+	const tbl = d.on && d.devs.length ? await splTbl().catch(() => null) : null;
+	box.innerHTML = usHead(d) + (d.on ? usList(d, tbl) : '');
+	box.onclick = usClick;
+}
+function usHead(d) {
+	if (!d.on) {
+		if (!d.owner) return '<section class="card empty">主账号还没打开上网统计</section>';
+		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">没打开</span></div>
+			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}，流量照常</div>` : ''}
+			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行，等它结束再打开</div>' : ''}
+			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>打开</button></section>`;
+	}
+	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
+	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
+	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}</div>`;
+	if (d.hw) h += '<div class="notice" style="margin-top:10px">开着硬件加速：每个 App 和网站的流量数不全，时间照算</div>';
+	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '换新版应用过滤' : '装应用过滤'}</button></div>`;
+	return h + '</section>';
+}
+function usList(d, tbl) {
+	if (!d.devs.length) return '<section class="card empty" style="margin-top:12px">还没有记录，过一两分钟再看</section>';
+	const rows = d.devs.map((x) => {
+		const g = usGroup(x.top || [], tbl), top = (g.apps.length ? g.apps.map((a) => a.name) : g.sites.map((s) => s.name)).slice(0, 3).join('、');
+		return `<button class="file usrow" type="button" data-usdev="${esc(x.mac)}"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(x.name || x.mac)}</b><span class="muted ell" style="display:block;font-size:12.5px">在线 ${usMin(x.act)}${x.b ? ' · ' + usB(x.b) : ''}${top ? ' · ' + esc(top) : ''}</span></div><span class="muted">›</span></button>`;
+	}).join('');
+	return `<div class="sectitle"><b>设备 <span class="pill">${d.devs.length}</span></b></div><section class="card list">${rows}</section>
+		${d.owner ? '<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-usoff type="button">关掉上网统计</button></div>' : ''}`;
+}
+async function usClick(e) {
+	const t = e.target;
+	if (t.closest('[data-uson]')) {
+		if (!(await confirmBox('打开上网统计', '路由器会记下全家每台设备访问的网址\n只存今天 放在路由器内存里 不上传\n打开时 DNS 会停不到 1 秒', '打开'))) return;
+		return busy(t.closest('[data-uson]'), async () => { await P('usage_set', { on: true }, 40000); toast('已打开，过一两分钟就有记录'); await loadUsage(); }, '正在打开…');
+	}
+	if (t.closest('[data-usoff]')) {
+		if (!(await confirmBox('关掉上网统计', '今天的记录会删掉\n关掉时 DNS 会停不到 1 秒', '关掉', true))) return;
+		return busy(t.closest('[data-usoff]'), async () => { await P('usage_set', { on: false }, 40000); toast('已关掉'); await loadUsage(); }, '正在关掉…');
+	}
+	if (t.closest('[data-usoaf]')) {
+		// 软件源里没有的固件：直接说装不了
+		let o = null; try { o = await P('oaf_get', {}, 15000); } catch (x) {}
+		if (o && o.avail === false) return toast('这个固件的软件源里没有应用过滤，装不了', true);
+		return stFind('luci-app-oaf');
+	}
+	const r = t.closest('[data-usdev]');
+	if (r) return usOpen(r.dataset.usdev);
+}
+async function usOpen(mac) {
+	let r;
+	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
+	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
+	const g = usGroup(det.doms || [], tbl);
+	// 装了应用过滤（OAF 7）：App 的时间用它记的（秒），流量用网址对上的（名字一样才对得上）
+	let apps = g.apps;
+	if (Array.isArray(det.apps) && det.apps.length) { const byName = new Map(g.apps.map((a) => [a.name, a])); apps = det.apps.map((a) => ({ name: a.name, mins: a.t / 60, b: (byName.get(a.name) || {}).b || 0, oaf: true })).sort((x, y) => y.mins - x.mins); }
+	US.tab = 'app';
+	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);
+	const bars = (list, what) => {
+		if (!list.length) return `<div class="empty">${what === 'app' ? (tbl ? '还没认出 App' : '网址表还没下载好，先看「网站」') : '还没有记录'}</div>`;
+		const mx = Math.max(1, ...list.map((x) => x.mins));
+		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">还有 ${list.length - 100} 个</p>` : ''}`;
+	};
+	const xs = det.x || [];
+	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
+		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
+		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
+		<div data-usp="app">${bars(apps, 'app')}</div>
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${xs.length ? `<details class="usx"><summary>没对上网址的地址 ${xs.length} 个</summary>${xs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>` : ''}</div>`,
+	(m) => { m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); })); });
+}

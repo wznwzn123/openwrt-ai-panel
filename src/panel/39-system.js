@@ -2346,7 +2346,7 @@ function avPaint(el, p) { if (!el) return; const a = p && p.avatar && AV_RE.test
 const meName = (p) => (p && (p.name || (p.email || '').split('@')[0])) || '';
 const PERM_N = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '看和管所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
 // 6.1 上网统计给家人看哪些设备（用户 11/30 18:22、18:26）：他自己的、全家的、主账号勾的那几台
-const US_M = [['own', '他自己的设备'], ['all', '全家'], ['pick', '选设备']];
+const US_M = [['own', '他的设备'], ['all', '全家'], ['pick', '选设备']];
 const TPLS = { look: ['只看', ['msg']], family: ['家人', ['msg', 'node', 'speed']], most: ['几乎全部', ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'sys']] };
 // 6.0 第 17 项：模板名不看「看和管所有设备」（家人列表里另外写「所有设备 / 只管自己的设备」）
 const tplKey = (p) => (p || []).filter((k) => k !== 'alldev' && k !== 'usage').slice().sort().join();
