@@ -1,0 +1,300 @@
+#!/usr/bin/ucode
+// 上网统计（用户 11/30 18:16「单独统计 app 和网站使用情况，还能打开对应的设备查看」；方案见私有仓库 HANDOFF 第 4 节 11/30 18:16–19:0x）
+// 默认关，主账号在面板「状态 → 上网统计」里打开（用户 19:0x 弹窗）。不用任何插件：
+//   1. 网站：让 dnsmasq 把 DNS 查询记到内存盘（/tmp/cmcp_dns.log），每分钟读新写的：哪台设备、几点、查了哪个网址；回答里的地址记下来（网址 ↔ 地址）
+//   2. 用了多久、多少流量：每分钟看一次连接跟踪，设备连着的地址对上网址，这一分钟有新连接或者传了数据就算用了 1 分钟，传的字节算给这个网址
+//      （开着硬件加速的路由器，卸载后的连接字节数不更新：时间照算，流量数不全，面板上提示）
+//   3. 装了应用过滤（OAF）的：读 /proc/net/af_active_host（每条连接的网址，自己查 DNS 的 App 也有），对不上网址的地址用它补
+//   4. 每台设备每小时的流量：取「流量统计」（cmcp-traffic，防火墙计数）今天的总数，每分钟的差算进这一小时
+// 网址对应哪个 App 由面板对照官网的「网址 → App」表（官网更新表不用发补丁）。
+// 记录只放内存（/tmp/cmcp_usage.json），只留今天，不写闪存、不上传。
+// dnsmasq 看不到查询的（OpenClash 用防火墙转发 DNS、Nikki、AdGuard Home 等占着 53 端口）：不改 dnsmasq，写清原因；流量、应用过滤照常（用户 19:0x）。
+// 用法：
+//   cmcp-usage          看门狗每分钟叫一次；没打开什么都不做
+//   cmcp-usage on       打开：改 dnsmasq 的 logqueries / logfacility（原来的值记在 /etc/claude-mcp/usage.json），重启一次 dnsmasq，起不来马上放回
+//   cmcp-usage off      关掉：放回原来的设置，重启一次 dnsmasq，删掉今天的记录（off force：卸载用，识别软件没收尾也照样关）
+//   cmcp-usage check    打印能不能记（json）
+// 跟「识别软件」（cmcp-splearn）：识别正在进行时不让开、关（两边都改 dnsmasq 的日志设置）；开着上网统计时识别软件直接读这里的记录文件，不再改 dnsmasq。
+// 测试用：CMCP_US_ETC、CMCP_US_TMP（目录）、CMCP_US_UCI、CMCP_US_DNSRS、CMCP_US_DNSOK、CMCP_US_MAINCONF、CMCP_US_CONFS、CMCP_US_INITD、
+//         CMCP_US_CT（连接跟踪）、CMCP_US_OAF、CMCP_US_NEIGH（ip neigh 输出）、CMCP_US_LEASES、CMCP_US_TRAF、CMCP_US_NOW（"日期 时 分"）、CMCP_US_PORT53（53 端口上的程序）、
+//         CMCP_US_RUNNING（在跑的代理插件，空格分开）
+'use strict';
+import * as L from 'cmcp.lib';
+import { readfile, writefile, open, unlink, stat, rename } from 'fs';
+
+const ETC = getenv('CMCP_US_ETC') || L.D, TMP = getenv('CMCP_US_TMP') || '/tmp';
+const ST = ETC + '/usage.json', OUT = TMP + '/cmcp_usage.json', CTF = TMP + '/cmcp_usage_ct.json', DLOG = TMP + '/cmcp_dns.log';
+const U = getenv('CMCP_US_UCI') || 'uci', DQ = 'dhcp.@dnsmasq[0].';
+const MAINC = getenv('CMCP_US_MAINCONF') || '/etc/dnsmasq.conf', INITD = getenv('CMCP_US_INITD') || '/etc/init.d/dnsmasq';
+const ETCD = getenv('CMCP_US_ETCD') || '/etc';
+const OVMARK = '# cmcp-usage 上网统计用的';
+// 每台设备最多记多少个网址、多少个对不上网址的地址；最多多少台设备（内存盘不能无限涨）
+const MAX_DOM = 800, MAX_X = 200, MAX_DEV = 200, MAX_IPMAP = 8000;
+
+function sh(c) { return L.sh(c); }
+function ug(k) { return trim(sh(U + ' -q get ' + L.shq(DQ + k))); }
+function dns_rs() { sh(getenv('CMCP_US_DNSRS') || '/etc/init.d/dnsmasq restart >/dev/null 2>&1'); }
+// dnsmasq 真的起来了：两次看到的进程号一样，而且本机 53 端口有回应（跟识别软件同一个判断：只看 pidof 会把正在崩溃重启的也当成在跑）
+const DNS_OK_CMD = 'p1=$(pidof dnsmasq); sleep 1; p2=$(pidof dnsmasq); [ -n "$p1" ] && [ "$p1" = "$p2" ] && ! nslookup cmcp-check.lan 127.0.0.1 2>&1 | grep -qiE "timed out|no servers|refused|connect" && echo 1';
+function dns_up() { return length(trim(sh(getenv('CMCP_US_DNSOK') || DNS_OK_CMD))) > 0; }
+function ours(f) { return index(readfile(f) ?? '', OVMARK) == 0; }
+function dq_name() {
+	for (let l in split(sh(U + ' -q -X show dhcp'), '\n')) { let m = L.re_all(l, /^dhcp\.([A-Za-z0-9_]+)=dnsmasq$/); if (m) return m[1]; }
+	return null;
+}
+function ov_path() { let n = dq_name(); return n ? ETCD + '/dnsmasq.' + n + '.conf' : null; }
+// dnsmasq 自己的配置文件里写了的日志设置（Kwrt 在 /etc/dnsmasq.conf 里写了 log-facility=/dev/null，再从 uci 加一遍 dnsmasq 会起不来）
+function conf_logs() {
+	let pf = ov_path(), main = (pf && stat(pf) && !ours(pf)) ? pf : MAINC, ex = getenv('CMCP_US_CONFS');
+	let fl = [main, ...(ex != null ? split(ex, ' ') : split(trim(sh('ls -d /etc/dnsmasq.d/* /tmp/dnsmasq*.d/* 2>/dev/null')), '\n'))];
+	let o = { lf: null, lff: null, lq: false };
+	for (let f in fl) {
+		if (!length(f)) continue;
+		for (let l in split(readfile(f) ?? '', '\n')) {
+			let m = match(l, /^[ \t]*(log-facility|log-queries)([ \t]*=[ \t]*([^ \t#]*))?/);
+			if (!m) continue;
+			if (m[1] == 'log-queries') o.lq = true; else { o.lf = m[3] ?? ''; o.lff = f; }
+		}
+	}
+	return o;
+}
+// 扔掉日志的那一行在 /etc/dnsmasq.conf 里、启动脚本认 /etc/dnsmasq.<实例名>.conf、这个文件还没有别人放：能放副本
+function ov_ok(cf) {
+	let p = ov_path();
+	if (!p || cf.lff != MAINC || index(readfile(INITD) ?? '', 'dnsmasq.${cfg}.conf') < 0 || (stat(p) && !ours(p))) return null;
+	return p;
+}
+function ov_write(p) {
+	let src = readfile(MAINC);
+	if (src == null) return false;
+	let out = join('\n', map(split(src, '\n'), (l) => match(l, /^[ \t]*log-facility/) ? '# ' + l : l));
+	return writefile(p, OVMARK + ' 原文件 ' + MAINC + ' 没改 关掉上网统计时删掉；原文件改了会自动重抄一份\n' + out) != null;
+}
+function spl_busy() {
+	let o = L.readj(getenv('CMCP_US_SPL') || '/tmp/cmcp_sp_learn.json', null);
+	return (type(o) == 'object' && o.run && time() < (+o.until || 0) + 15) || stat(getenv('CMCP_US_SPLDNSON') || L.D + '/spl_dns.json') != null;
+}
+function running(id) {
+	let e = getenv('CMCP_US_RUNNING');
+	if (e != null) return index(' ' + e + ' ', ' ' + id + ' ') >= 0;
+	return length(trim(sh('pidof ' + (id == 'openclash' ? 'clash' : 'mihomo') + ' 2>/dev/null'))) > 0;
+}
+// dnsmasq 看不看得到家里设备的 DNS 查询
+function dns_check() {
+	if (running('openclash') && trim(sh(U + ' -q get openclash.config.enable_redirect_dns')) == '2') return { ok: false, why: 'OpenClash 用防火墙转发 DNS，dnsmasq 看不到查询' };
+	if (running('nikki')) return { ok: false, why: 'Nikki 接管了 DNS，dnsmasq 看不到查询' };
+	let p = getenv('CMCP_US_PORT53');
+	if (p == null) p = trim(sh("netstat -lnup 2>/dev/null | awk '$4 ~ /:53$/ { n = $NF; sub(/^[0-9]+\\//, \"\", n); print n; exit }'"));
+	if (length(p) && !match(p, /^dnsmasq/)) return { ok: false, why: p + ' 占着 53 端口，dnsmasq 看不到查询' };
+	let port = ug('port');
+	if (length(port) && port != '53') return { ok: false, why: 'dnsmasq 没在 53 端口（端口 ' + port + '）' };
+	let cf = conf_logs();
+	if ((cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) && !ov_ok(cf)) return { ok: false, why: cf.lff + ' 里写了不记 DNS 查询' };
+	return { ok: true, cf };
+}
+function st_read() { let o = L.readj(ST, null); return type(o) == 'object' ? o : { on: false }; }
+function now_parts() {
+	let s = getenv('CMCP_US_NOW') ?? trim(sh('date "+%Y-%m-%d %H %M"'));
+	let p = split(s, ' ');
+	return { day: p[0], h: +p[1], m: +p[1] * 60 + +p[2] };
+}
+
+/* ---------- 打开 / 关掉 ---------- */
+// 放回原来的 logqueries / logfacility，删掉副本，重启 dnsmasq（改过才重启）
+function restore(s) {
+	let o = s.orig, ch = false;
+	if (type(o) == 'object') {
+		let cmds = [];
+		for (let k in ['logqueries', 'logfacility']) if (ug(k) != (o[k] ?? '')) push(cmds, length(o[k] ?? '') ? U + ' set ' + L.shq(DQ + k + '=' + o[k]) : U + ' -q delete ' + L.shq(DQ + k));
+		if (length(cmds)) { sh(join('; ', cmds) + '; ' + U + ' commit dhcp'); ch = true; }
+	}
+	if (type(s.ov) == 'string' && L.re_all(s.ov, /^\/.*\/dnsmasq\.[A-Za-z0-9_]+\.conf$/) && ours(s.ov)) { unlink(s.ov); ch = true; }
+	if (ch) dns_rs();
+}
+function turn_on() {
+	if (spl_busy()) { print('{"ok":false,"error":"识别软件正在进行，等它结束再开"}\n'); return; }
+	let s = st_read();
+	if (s.on) { print('{"ok":true}\n'); return; }
+	let c = dns_check(), n = { on: true, at: time(), dns: false, why: c.why ?? null };
+	if (c.ok) {
+		let lq = ug('logqueries'), lf = ug('logfacility'), cf = c.cf, ov = null, cmds = [];
+		if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) { ov = ov_ok(cf); cf.lf = null; }
+		n.orig = { logqueries: lq, logfacility: lf };
+		// 日志记到哪：配置文件里设了文件的照它读（不改）；uci 里设了文件的照它读；都没有就记到我们自己的内存盘文件
+		if (cf.lf != null && match(cf.lf, /^\//)) n.dlog = cf.lf;
+		else if (length(lf) && match(lf, /^\//)) n.dlog = lf;
+		else { n.dlog = DLOG; n.own = true; writefile(DLOG, ''); push(cmds, U + ' set ' + L.shq(DQ + 'logfacility=' + DLOG)); }
+		if (!cf.lq && lq != '1') push(cmds, U + ' set ' + L.shq(DQ + 'logqueries=1'));
+		n.ov = ov; if (ov) n.ovm = stat(MAINC)?.mtime ?? 0;
+		// 先记下要放回什么，再改：中途断电，下次 off 照着放回
+		L.writej(ST, { ...n, on: false, pending: true });
+		if (ov && !ov_write(ov)) { L.writej(ST, { on: false }); print('{"ok":false,"error":"放不了 dnsmasq 的配置副本"}\n'); return; }
+		if (length(cmds) && index(sh(join(' && ', cmds) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"改不了 dnsmasq 的设置"}\n'); return; }
+		if (length(cmds) || ov) {
+			dns_rs();
+			let up = false;
+			for (let i = 0; i < 8 && !up; i++) { sh('sleep 1'); up = dns_up(); }
+			// 起不来马上放回，免得家里没有 DNS
+			if (!up) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"打开 DNS 记录后 dnsmasq 没起来，已经恢复原样"}\n'); return; }
+		}
+		n.dns = true; n.why = null;
+	}
+	L.writej(ST, n);
+	print(sprintf('%J\n', { ok: true, dns: n.dns, why: n.why }));
+}
+function turn_off() {
+	if (ARGV[1] != 'force' && spl_busy()) { print('{"ok":false,"error":"识别软件正在进行，等它结束再关"}\n'); return; }
+	let s = st_read();
+	restore(s);
+	L.writej(ST, { on: false, at: time() });
+	unlink(OUT); unlink(CTF); if (s.own) unlink(DLOG);
+	print('{"ok":true}\n');
+}
+
+/* ---------- 每分钟 ---------- */
+// 设备：地址（IPv4、IPv6）→ MAC；名字
+function dev_map() {
+	let ip = {}, name = {};
+	let lf = getenv('CMCP_US_LEASES') || '/tmp/dhcp.leases';
+	for (let l in split(readfile(lf) ?? '', '\n')) { let f = split(l, ' '); if (length(f) >= 4 && L.re_all(lc(f[1]), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) { ip[lc(f[2])] = lc(f[1]); name[lc(f[1])] ??= f[3] == '*' ? '' : f[3]; } }
+	let nf = getenv('CMCP_US_NEIGH'), out = nf ? (readfile(nf) ?? '') : sh('ip neigh show 2>/dev/null');
+	for (let l in split(out, '\n')) {
+		let m = match(l, /^([0-9a-fA-F.:]+) .*lladdr ([0-9a-fA-F:]{17})/);
+		if (m) ip[lc(m[1])] ??= lc(m[2]);
+	}
+	return { ip, name };
+}
+// 不算的网址：没有点的（家里设备名）、本地后缀、反查
+function dom_ok(h) {
+	if (length(h) > 253 || !L.re_all(h, /^[a-z0-9_.-]+$/) || index(h, '.') < 0 || L.re_all(h, /^[0-9.]+$/)) return false;
+	return !match(h, /(^|\.)(lan|local|localdomain|home|internal|arpa|home\.arpa)$/);
+}
+// 不算的目标地址：家里局域网、组播、本机（198.18 开头的不排除：OpenClash fake-ip 用的就是它）
+function dst_skip(a) {
+	return !!(match(a, /^(10|127)\./) || match(a, /^192\.168\./) || match(a, /^172\.(1[6-9]|2[0-9]|3[01])\./) || match(a, /^169\.254\./) || match(a, /^(22[4-9]|2[3-5][0-9])\./)
+		|| match(a, /^(fe80|fc|fd|ff)/i) || a == '::1' || a == '0.0.0.0');
+}
+function tick() {
+	let s = st_read();
+	// 打开到一半断电了（改了 dnsmasq 还没写完）：照记下的放回（刚开始打开的 1 分钟内不动，那是正在打开）
+	if (s.pending && time() - (+s.at || 0) > 60) { restore(s); L.writej(ST, { on: false, at: time() }); return; }
+	if (!s.on) return;
+	let T = now_parts(), o = L.readj(OUT, null);
+	if (type(o) != 'object' || o.day != T.day) o = { day: T.day, devs: {}, ipd: {}, ttot: {} }; // 跨天重新算（只留今天）
+	o.at = time(); o.dns = !!s.dns; o.why = s.why ?? null;
+	let D = dev_map(), devs = o.devs, touched = {};
+	let dv = (mac) => {
+		if (!devs[mac]) { if (length(keys(devs)) >= MAX_DEV) return null; devs[mac] = { act: 0, la: -1, h: [], d: {}, x: {} }; }
+		return devs[mac];
+	};
+	// 这一分钟用过：设备在线分钟数 + 网址 / 地址的分钟数（同一分钟只算一次）
+	let mark = (d, rec, idx) => { if (rec[idx] != T.m) { rec[idx] = T.m; rec[3]++; } };
+	let act = (d) => { if (d.la != T.m) { d.la = T.m; d.act++; } };
+	let domrec = (d, h) => {
+		let r = d.d[h];
+		if (!r) { if (length(keys(d.d)) >= MAX_DOM) return null; r = d.d[h] = [0, T.m, T.m, 0, 0, -1]; } // [查了几次, 第一次, 最后一次（一天里第几分钟）, 用了几分钟, 字节, 上次算的分钟]
+		r[2] = T.m;
+		return r;
+	};
+	// 配置副本：原文件改了就重抄一份、重启 dnsmasq（不然原文件的改动一直不生效）
+	if (s.dns && type(s.ov) == 'string' && ours(s.ov) && (stat(MAINC)?.mtime ?? 0) != (s.ovm ?? 0)) { if (ov_write(s.ov)) { s.ovm = stat(MAINC)?.mtime ?? 0; L.writej(ST, s); dns_rs(); } }
+
+	// 1. DNS 记录
+	if (s.dns && s.dlog) {
+		let f = open(s.dlog, 'r'), off = s.own ? 0 : +(o.doff ?? 0), sz = stat(s.dlog)?.size ?? 0;
+		if (sz < off) off = 0; // 别人的日志文件被清空过
+		if (f) {
+			f.seek(off);
+			let d = f.read(4194304) ?? '';
+			f.close();
+			// 自己的文件读完就清空（dnsmasq 是追加写），别人的文件只记读到哪
+			if (s.own) writefile(s.dlog, ''); else o.doff = off + length(d);
+			let root = null;
+			for (let l in split(d, '\n')) {
+				let m = match(l, /query\[(A|AAAA|HTTPS)\] ([^ ]+) from ([0-9a-fA-F.:]+)/);
+				if (m) {
+					root = null;
+					let mac = D.ip[lc(m[3])], h = rtrim(lc(m[2]), '.');
+					if (!mac || !dom_ok(h)) continue;
+					let d0 = dv(mac); if (!d0) continue;
+					let r = domrec(d0, h); if (!r) continue;
+					r[0]++; mark(d0, r, 5); act(d0); touched[mac] = 1;
+					continue;
+				}
+				// 回答：网址 ↔ 地址（CNAME 链上的地址都算给最开始问的那个网址）
+				m = match(l, /(reply|cached) ([^ ]+) is (.+)$/);
+				if (!m) { root = null; continue; }
+				let h = rtrim(lc(m[2]), '.');
+				if (m[3] == '<CNAME>') { root ??= h; continue; }
+				if (match(m[3], /^[0-9a-fA-F.:]+$/)) {
+					if (length(keys(o.ipd)) >= MAX_IPMAP) o.ipd = {};
+					o.ipd[lc(m[3])] = root ?? h;
+				}
+			}
+		}
+	}
+	// 2. 应用过滤：网址 MAC 来源IP 来源端口 目标IP 目标端口 …（第一行表头）
+	let of = getenv('CMCP_US_OAF') || '/proc/net/af_active_host', oaf = {};
+	if (stat(of)) {
+		o.oaf = true;
+		for (let l in split(readfile(of) ?? '', '\n')) {
+			let p = split(trim(l), /[ \t]+/);
+			if (length(p) < 6 || p[0] == 'Host') continue;
+			let h = rtrim(lc(p[0]), '.');
+			if (dom_ok(h)) oaf[lc(p[2]) + '|' + p[3]] = h;
+		}
+	}
+	// 3. 连接跟踪：设备连着的地址，这一分钟新开的或传了数据的算用了一分钟，字节算给网址（对不上网址的记地址，面板按地址段认 App）
+	let prev = L.readj(CTF, {}), cur = {}, ctf = getenv('CMCP_US_CT') || '/proc/net/nf_conntrack', lan = keys(D.ip);
+	if (type(prev) != 'object') prev = {};
+	if (length(lan) && stat(ctf)) {
+		let out = sh('grep -F ' + join(' ', map(lan, (x) => '-e ' + L.shq('src=' + x + ' '))) + ' ' + L.shq(ctf) + ' 2>/dev/null | head -n 20000');
+		for (let l in split(out, '\n')) {
+			let a = match(l, /^ipv[46] +[0-9]+ +([a-z]+) [^=]*src=([0-9a-fA-F.:]+) dst=([0-9a-fA-F.:]+) sport=([0-9]+) dport=([0-9]+)/);
+			if (!a) continue;
+			let src = lc(a[2]), dst = lc(a[3]), mac = D.ip[src];
+			if (!mac || dst_skip(dst) || a[5] == '53' || a[5] == '123') continue;
+			let by = 0;
+			for (let b in match(l, /bytes=[0-9]+/g) ?? []) by += +substr(b[0], 6);
+			let k = a[1] + ' ' + src + ' ' + a[4] + ' ' + dst + ' ' + a[5];
+			cur[k] = by;
+			let p0 = prev[k], delta = p0 == null ? by : (by >= p0 ? by - p0 : by);
+			// 开着但这一分钟没动静（推送这类长连接）不算在用
+			if (p0 != null && delta < 1024) continue;
+			let d0 = dv(mac); if (!d0) continue;
+			act(d0); touched[mac] = 1;
+			let h = oaf[src + '|' + a[4]] ?? o.ipd[dst];
+			if (h) { let r = domrec(d0, h); if (r) { mark(d0, r, 5); r[4] += delta; } }
+			else {
+				let x = d0.x[dst];
+				if (!x) { if (length(keys(d0.x)) >= MAX_X) continue; x = d0.x[dst] = [0, T.m, T.m, 0, 0, -1]; }
+				x[2] = T.m; mark(d0, x, 5); x[4] += delta;
+			}
+		}
+	}
+	L.writej(CTF, cur);
+	// 4. 每小时的流量：「流量统计」今天的总数（防火墙计数），跟上一分钟的差算进这一小时
+	let tr = L.readj(getenv('CMCP_US_TRAF') || '/tmp/cmcp_traf.json', null);
+	if (type(tr?.today) == 'object') for (let mac in tr.today) {
+		if (!L.re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) continue;
+		let t = 0; for (let v in tr.today[mac]) t += +v || 0;
+		let p0 = o.ttot[mac];
+		o.ttot[mac] = t;
+		if (p0 == null || t < p0) continue; // 第一次看到（打开以前的不算进某个小时）、流量统计跨天清零
+		if (t - p0 <= 0) continue;
+		let d0 = dv(mac); if (!d0) continue;
+		while (length(d0.h) < 24) push(d0.h, 0);
+		d0.h[T.h] += t - p0;
+		d0.b = (d0.b ?? 0) + (t - p0);
+	}
+	for (let mac in devs) if (D.name[mac]) devs[mac].n = D.name[mac];
+	// 这一分钟里被关掉了：不写（关掉时已经删了今天的记录）
+	if (!st_read().on) { unlink(OUT); unlink(CTF); return; }
+	L.writej(OUT, o);
+}
+
+let a0 = ARGV[0] ?? '';
+if (a0 == 'on') turn_on();
+else if (a0 == 'off') turn_off();
+else if (a0 == 'check') { let c = dns_check(), s = st_read(); print(sprintf('%J\n', { on: !!s.on, dns: s.on ? !!s.dns : c.ok, why: s.on ? (s.why ?? null) : (c.why ?? null), oaf: stat(getenv('CMCP_US_OAF') || '/proc/net/af_active_host') != null, busy: spl_busy() })); }
+else tick();

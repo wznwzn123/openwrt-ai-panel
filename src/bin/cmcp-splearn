@@ -255,6 +255,9 @@ function log_read() {
 let dlog = null, doff = 0, drest = '', dpid = null, resolved = {}, dnsok = false, nodns = false;
 function dns_start() {
 	if (type(L.readj(DNSON, null)) == 'object') dns_off(); // 上次没放回去的先放回
+	// 开着上网统计（6.1）：dnsmasq 已经在记 DNS 查询，直接从它的记录文件读，不改设置、不重启（上网统计每分钟读完会清空，这里看到变短就从头读）
+	let us = L.readj(getenv('CMCP_SPL_USAGE') || L.D + '/usage.json', null);
+	if (type(us) == 'object' && us.on && us.dns && type(us.dlog) == 'string' && stat(us.dlog)) { dlog = us.dlog; doff = stat(us.dlog)?.size ?? 0; dnsok = true; return; }
 	let lq = ug('logqueries'), lf = ug('logfacility'), follow = false, cf = conf_logs(), ov = null;
 	// 配置文件里把日志扔掉了（/dev/null）：不能再加一个（会起不来）。在 /etc/dnsmasq.conf 里的放一份去掉这一行的副本；别的情况不动 dnsmasq
 	if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) {
@@ -288,6 +291,7 @@ function dns_read() {
 	if (!dlog) return;
 	let f = open(dlog, 'r');
 	if (!f) return;
+	if ((stat(dlog)?.size ?? 0) < doff) { doff = 0; drest = ''; } // 被清空过（上网统计每分钟读完清空）
 	f.seek(doff);
 	let d = f.read(262144) ?? '';
 	f.close();

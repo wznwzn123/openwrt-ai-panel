@@ -243,7 +243,7 @@ try {
 			afterBase(LF).then(() => { if (!done) wr((o.preCt ?? '') + (o.ct ?? ''), o.oaf != null ? o.oaf + (o.preOaf ? o.preOaf.replace(/^Host.*\n/, '') : '') : '', [...(o.preConns ?? []), ...(o.conns ?? [])]); });
 			return new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' ' + (o.args || '192.168.1.20 4 rk')], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,
 				CMCP_SPL_MAINCONF: MAIN, CMCP_SPL_CONFS: EXTRA, CMCP_SPL_INITD: INITD, CMCP_SPL_ETC: ETCK, CMCP_SPL_OAF: o.oaf != null ? E + '/oafk' : E + '/no-oaf',
-				CMCP_SPL_DNSRS: o.rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: o.okCmd || 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/connsk.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', () => { done = true; z(); }); });
+				CMCP_SPL_DNSRS: o.rs || 'echo rs >> ' + RSLOG, CMCP_SPL_DNSOK: o.okCmd || 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/connsk.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/splk.log', CMCP_SPL_NEIGH: E + '/neighk', CMCP_SPL_LEASES: E + '/leases', CMCP_SPL_USAGE: o.usage || E + '/no-usage.json' } }); p.on('close', () => { done = true; z(); }); });
 		};
 		const clean = () => !/logqueries|logfacility/.test(rd(CFG + '/dhcp')) && !fs.existsSync(DON) && !fs.existsSync(OV);
 		const OH0 = 'Host                                             MAC                SrcIP            SrcPort  DstIP            DstPort  Proto  AppProto Drop  LastUpdate  \n';
@@ -256,6 +256,17 @@ try {
 			/^ov=# cmcp-splearn 识别软件时临时用的.*\|no-negcache\|# log-facility=\/dev\/null\|conf-dir=\/tmp\/dnsmasq\.d/.test(parts[0]) && /logqueries/.test(parts[0]) && /logfacility/.test(parts[0])
 			&& (Lk.hosts || {})['m.weibo.cn'] >= 1 && !Lk.err, rd(RSLOG) + JSON.stringify(Lk).slice(0, 300));
 		ok('结束：删掉副本、uci 放回，再重启一次（共两次）；原文件没改', parts.length === 3 && /^ov=\n/.test(parts[1]) && !/logqueries|logfacility/.test(parts[1]) && clean() && rd(MAIN) === KW, rd(RSLOG));
+		// 1b. 开着上网统计（6.1）：dnsmasq 已经在记，识别软件直接读上网统计的记录文件，不改设置、不重启；上网统计每分钟读完清空，看到变短从头读
+		{
+			const UL = E + '/udns.log', UJ = E + '/usage.json', dhcp0 = rd(CFG + '/dhcp');
+			fs.writeFileSync(UL, 'x'.repeat(5000) + '\n'); fs.writeFileSync(UJ, JSON.stringify({ on: true, dns: true, dlog: UL, own: true }));
+			fs.writeFileSync(RSLOG, '');
+			setTimeout(() => { fs.writeFileSync(UL, ''); fs.appendFileSync(UL, 'Sat Nov 28 12:00:01 2026 dnsmasq[1]: query[A] m.weibo.cn from 192.168.1.20\n'); }, 1500);
+			await run1('dns', { main: KW, usage: UJ });
+			const Lu = JSON.parse(rd(LF) || '{}');
+			ok('开着上网统计：识别软件读上网统计的记录文件（被清空过也从头读），不改 dnsmasq、不重启、不放副本', (Lu.hosts || {})['m.weibo.cn'] >= 1 && !Lu.err && rd(RSLOG) === '' && rd(CFG + '/dhcp') === dhcp0 && !fs.existsSync(DON) && !fs.existsSync(OV), rd(RSLOG) + JSON.stringify(Lu).slice(0, 300));
+			fs.rmSync(UJ); fs.rmSync(UL);
+		}
 		// 2. OpenClash（clash+dns）碰到一样的：也放副本，直连的国内软件照样从 DNS 补网址
 		fs.writeFileSync(RSLOG, '');
 		await run1('clash+dns', { main: KW, rs: rsSnap });

@@ -51,6 +51,8 @@ rm -rf /www/luci-static/resources/view/cmcp /tmp/cmcp_lt /tmp/luci-indexcache* /
 /etc/init.d/rpcd reload >/dev/null 2>&1
 # 正在「识别软件」：停掉，放回 dnsmasq 的设置（删掉临时的 /etc/dnsmasq.<实例名>.conf）和临时关掉的「绕过中国大陆」（6.0.2）
 pkill -f /usr/sbin/cmcp-splearn 2>/dev/null; [ -x /usr/sbin/cmcp-splearn ] && /usr/sbin/cmcp-splearn dnsoff >/dev/null 2>&1
+# 上网统计（6.1）：放回 dnsmasq 的日志设置、删掉副本和内存里的记录
+[ -x /usr/sbin/cmcp-usage ] && /usr/sbin/cmcp-usage off force >/dev/null 2>&1
 # 隧道直连的设置（dnsmasq、OpenClash 局域网名单里加的那一行）删掉
 [ -x /usr/sbin/cmcp-tunbypass ] && /usr/sbin/cmcp-tunbypass remove
 # 自动拉黑（6.0）：自己的防火墙表 / ipset 规则一起删掉
@@ -114,6 +116,7 @@ chk "防火墙规则（设备暂停）已删除" '! { iptables -t mangle -S 2>/d
 chk "隧道直连设置已删除（dnsmasq、各代理插件的直连名单）" '! find /tmp /var/etc -maxdepth 3 -name cmcp-tunnel.conf 2>/dev/null | grep -q . && ! grep -rqs "\[cmcp-tunnel\]" /etc/openclash/custom /etc/passwall /usr/share/passwall /usr/share/passwall2 /etc/ssrplus'
 chk "分流加进代理插件的规则已删除" '! grep -qs "\[cmcp-split\]" /etc/openclash/custom/openclash_custom_rules.list /etc/openclash/custom/openclash_custom_chnroute_pass.list /etc/openclash/custom/openclash_custom_chnroute6_pass.list /usr/share/passwall/rules/proxy_host /etc/passwall/rules/proxy_host && ! { uci -q show nikki; uci -q show passwall; uci -q show passwall2; uci -q show homeproxy; } 2>/dev/null | grep -q "\.cmcp_sp_"'
 chk "识别软件的临时设置已放回（dnsmasq、绕过中国大陆）" '! grep -qs "^# cmcp-splearn" /etc/dnsmasq.*.conf && [ ! -e /etc/claude-mcp/spl_bypass.json ]'
+chk "上网统计的 dnsmasq 设置已放回" '! grep -qs "^# cmcp-usage" /etc/dnsmasq.*.conf && ! uci -q get dhcp.@dnsmasq[0].logfacility 2>/dev/null | grep -q cmcp_dns && [ ! -e /tmp/cmcp_usage.json ]'
 chk "路由器登录账号（rpcd 里的 cmcp）已删除" '! uci -q show rpcd 2>/dev/null | grep -q "username=.cmcp."'
 chk "系统升级保留列表已清理" '! grep -q "cmcp\|claude-mcp" /etc/sysupgrade.conf 2>/dev/null'
 [ "$1" = --purge ] && chk "设置和记录（/etc/claude-mcp）已删除" '[ ! -e /etc/claude-mcp ]'
