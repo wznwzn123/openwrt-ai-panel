@@ -9,6 +9,8 @@
   .nav:not(.is-open) .nav__actions > a.nav__me .nm { display: none; }
 }
 @media (max-width: 639px) { .nav__cta-l { display: none; } }
+/* 375–419 宽：头像、「我的路由器」、菜单放不下（12/01 用户截图：菜单按钮被挤出屏幕）。头像和「我的路由器」都去 /app，这段宽度只留按钮；374 以下「我的路由器」本来就藏着 */
+@media (min-width: 375px) and (max-width: 419px) { .nav:not(.is-open) .nav__actions > a.nav__me { display: none; } }
 </style>
 <script>
 // 登录了：顶栏换成头像和名字；去注册的按钮换成「进入我的路由器」

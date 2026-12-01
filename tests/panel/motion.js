@@ -246,6 +246,16 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
 		await ctx.close();
 	}
+	// 10d. 开关灰着（读取中）时里面藏着的复选框不露出来（12/01 用户截图：概览读取中，代理开关的圆钮上有个方块）
+	{
+		const { ctx, page } = await setup(browser, { w: 390, h: 844, dark: true });
+		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1500);
+		const sq = await page.evaluate(() => { const i = document.querySelector('#pxSw'); i.disabled = true; const c = getComputedStyle(i), r = i.getBoundingClientRect(), p = i.parentElement.getBoundingClientRect(); return { o: c.opacity, w: Math.round(r.width), h: Math.round(r.height), pw: Math.round(p.width), ph: Math.round(p.height) }; });
+		ok('开关灰着时：里面的复选框看不见、铺满整个开关', sq.o === '0' && sq.w === sq.pw && sq.h === sq.ph, JSON.stringify(sq));
+		const cb = await page.evaluate(() => { const i = document.createElement('input'); i.type = 'checkbox'; i.disabled = true; document.body.appendChild(i); const o = getComputedStyle(i).opacity; i.remove(); return o; });
+		ok('普通复选框灰着照旧半透明（不受开关那条影响）', cb === '0.45', cb);
+		await ctx.close();
+	}
 	// 11. 减少动态效果：都不做
 	{
 		const { ctx, page, st } = await setup(browser, { w: 320, h: 460, rm: true });

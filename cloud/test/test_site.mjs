@@ -652,6 +652,17 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		ok('[进不去] 账号页某一块显示出错：还是进了账号页（不退回登录 / 注册页）', await page.isVisible('#vDash') && !(await page.isVisible('#vAuth')));
 		await ctx.close();
 	}
+	// 12/01 用户截图：登录了官网账号，手机顶栏的菜单按钮被挤出屏幕（375–419 宽：头像、「我的路由器」、菜单放不下）
+	for (const w of [320, 360, 375, 386, 393, 414, 420, 430]) {
+		const c = await browser.newContext({ viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true });
+		const pg = await c.newPage();
+		await pg.goto(B + '/changelog'); await W(500);
+		await pg.evaluate(() => window.navMe && window.navMe({ email: 'someone@example.com', name: '测试用户', avatar: '' }));
+		await W(200);
+		const r = await pg.evaluate(() => { const t = document.querySelector('.nav__toggle'), cta = document.querySelector('.nav .nav__actions .btn--primary'), me = document.querySelector('.nav .nav__me'); const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; return { t: Math.round(t.getBoundingClientRect().right), cta: vis(cta), me: vis(me), W: innerWidth }; });
+		ok(`[顶栏 登录了 ${w}] 菜单按钮在屏幕里${r.cta ? '，有「我的路由器」' : ''}${r.me ? '，有头像' : ''}`, r.t <= r.W && (w < 375 || r.cta) && (w < 375 || w >= 420 ? r.me : !r.me), JSON.stringify(r));
+		await c.close();
+	}
 	for (const [u, k] of [['/notice', 'notice'], ['/terms', 'terms']]) {
 		const r = await realFetch(B + u);
 		ok('[' + u + '] 返回 200、带安全头', r.status === 200 && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || ''));
