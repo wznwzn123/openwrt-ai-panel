@@ -81,7 +81,18 @@ class NeedPwError extends Error {}
 // 会改动东西的请求不自动重试，免得执行两次；本身就要联网测很久的（IP 检查、解锁检测、诊断）给足时间
 const READS = new Set(['live', 'nk_get', 'home_stats', 'overview', 'oc_state', 'jobs', 'wd', 'black_state', 'cloud_info', 'groups', 'providers', 'connections', 'oc_sections', 'files', 'file_read', 'dashboard_state', 'oc_schema', 'logs', 'rules', 'core_ps', 'fs_list', 'fs_read', 'node_check', 'slog', 'procs', 'luci_key',
 	'tools/call:system_info', 'tools/call:network_info', 'tools/call:firewall_overview', 'tools/call:list_services', 'tools/call:system_log']);
+// 12/02 按下去就读（39-motion.js 的 pointerdown）：只读的请求先发出去，3 秒内真正要用时直接拿这一次的结果（只用一次）
+const PRE = new Map();
+function preRead(m, params, tmo) {
+	if (!token || (typeof LK !== 'undefined' && LK.on)) return;
+	const method = 'panel/' + m, k = method + '|' + JSON.stringify(params || {}), o = PRE.get(k);
+	if (o && Date.now() - o.at < 3000) return;
+	const p = rpc(method, params, tmo); p.catch(() => {});
+	PRE.set(k, { at: Date.now(), p });
+}
 async function rpc(method, params, timeoutMs) {
+	const pk = method + '|' + JSON.stringify(params || {}), pre = PRE.get(pk);
+	if (pre) { PRE.delete(pk); if (Date.now() - pre.at < 3000) return pre.p; }
 	const key = method === 'tools/call' ? 'tools/call:' + (params && params.name) : method.replace(/^panel\//, '');
 	const read = READS.has(key);
 	const tmo = timeoutMs || (read ? 10000 : 30000);
@@ -168,11 +179,46 @@ function devFromToken(pw) {
 	})().finally(() => { DFT = null; });
 	return DFT;
 }
+/* 12/02 合并请求（用户定的这批第 4 项）：这几个读得快的（路由器那边慢的已经改成先回缓存）在 12 毫秒内一起发起的，合成一个请求发过去
+   （JSON-RPC 的数组，路由器 90-rpc.uc 一个一个回答，6.0.0 起就有），省掉每个请求各开一次路由器程序、各走一趟隧道。
+   只有一个就照旧单发；回来的不是数组、少了哪个、通行证过期的，那几个各自再单独发一次 */
+const BATCH_OK = new Set(['whoami', 'remote_flags', 'jobs', 'update_check', 'notices', 'fb_replies', 'svc_info', 'ai_asks', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks'].map((m) => 'panel/' + m));
+let BQ = null;
+function rpcBatch(method, params, tmo, read, pass) {
+	return new Promise((ok, no) => {
+		if (!BQ) { BQ = { items: [], pass }; setTimeout(batchGo, 12); }
+		if (BQ.pass !== pass) return rpcSolo(method, params, tmo, read, pass).then(ok, no);
+		BQ.items.push({ method, params, tmo, read, ok, no, id: ++seq });
+	});
+}
+async function rpcSolo(method, params, tmo, read, pass) {
+	const j = await rpcPost('cgi-bin/mcp/pass', { jsonrpc: '2.0', id: ++seq, method, params: params || {}, client: 'panel', pass }, tmo, read);
+	if (j.error && j.error.code === -32013) { if (PS.pass === pass) passClear(); return rpcOnce(method, params, tmo, read, true); }
+	return rpcResult(j, method).result;
+}
+async function batchGo() {
+	const b = BQ; BQ = null;
+	if (!b || !b.items.length) return;
+	const L = b.items;
+	if (L.length === 1) { const x = L[0]; return rpcSolo(x.method, x.params, x.tmo, x.read, b.pass).then(x.ok, x.no); }
+	let arr = null;
+	try {
+		arr = await rpcPost('cgi-bin/mcp/pass', L.map((x) => ({ jsonrpc: '2.0', id: x.id, method: x.method, params: x.params || {}, client: 'panel', pass: b.pass })), Math.max(...L.map((x) => x.tmo)), L.every((x) => x.read));
+	} catch (e) { L.forEach((x) => x.no(e)); return; }
+	const by = new Map(Array.isArray(arr) ? arr.filter((j) => j && j.id != null).map((j) => [j.id, j]) : []);
+	for (const x of L) {
+		const j = by.get(x.id);
+		if (!j || (j.error && j.error.code === -32013)) { if (j && PS.pass === b.pass) passClear(); rpcOnce(x.method, x.params, x.tmo, x.read, true).then(x.ok, x.no); continue; }
+		try { x.ok(rpcResult(j, x.method).result); } catch (e) { x.no(e); }
+	}
+}
 async function rpcOnce(method, params, timeoutMs, read, again) {
 	if (!store.get('rp_dev')) { if (!oldToken()) throw new AuthError('还没登录'); await devFromToken(); }
 	// 锁着的时候只有锁屏自己的请求能向路由器领通行证（不然后台的刷新会盖掉锁屏上「要等多久」之类的提示，也不该在锁着时取数据）
 	if (LK.on && !/^panel\/(pass_drop|lock_set|lock_check|lock_fp)$/.test(method)) throw new LockError('面板锁着，解锁后再操作');
 	const pass = await passGet();
+	// 12/02 打开面板时的一串小请求合成一次发（路由器 6.0 起就认一次发好几个），没合上的照旧一个一个发
+	if (!again && BATCH_OK.has(method)) return rpcBatch(method, params, timeoutMs, read, pass);
 	const j = await rpcPost('cgi-bin/mcp/pass', { jsonrpc: '2.0', id: ++seq, method, params: params || {}, client: 'panel', pass }, timeoutMs, read);
 	// 通行证过期了（路由器重启、锁屏作废）：换一张再试一次
 	if (j.error && j.error.code === -32013 && !again) { if (PS.pass === pass) passClear(); return rpcOnce(method, params, timeoutMs, read, true); }
@@ -819,6 +865,8 @@ async function go(p, how) {
 		let slide = null;
 		try { if (how !== 'boot') slide = pgSlide(oldPg, nwPg, how === 'pop'); } catch (e) {}
 		if (slide && nwPg) nwPg._noPgin = 1;
+		// 12/02 记住上次的数据：这一页这次还没读过，先把上次的放上（39-motion.js pcRestore），跟着页面一起滑进来
+		try { pcRestore(sec); } catch (e) {}
 		$$('section.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + sec));
 		document.body.classList.toggle('luci', sec === 'luci' || sec === 'lfull');
 		document.body.classList.toggle('chatp', sec === 'chat');
@@ -901,8 +949,17 @@ async function refresh(quiet) {
 	if (loading && quiet && Date.now() - loadAt < 25000) return;
 	const my = ++loadSeq;
 	loading = true; loadAt = Date.now();
-	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); try { skOn(); } catch (e) {} } // #130 空着的列表先放骨架（39-motion.js）
-	try { await load(quiet); try { skOff(); } catch (e) {} }
+	const pk = page.startsWith('k:') ? 'luci' : page;
+	// 12/02：换页、打开时读数据不再弹「正在刷新」胶囊，页面上有东西时右上角蓝点闪（39-motion.js udOn），没东西放骨架；4 秒还没好再出胶囊「正在刷新 内容较多请耐心等待」。
+	// 自己下拉刷新（ptrBusy）照旧是胶囊
+	let ldT = 0;
+	if (!quiet) {
+		$('refreshBtn').innerHTML = '<span class="spin">↻</span>';
+		try { pcRestore(pk); } catch (e) {}
+		try { skOn(); } catch (e) {} // #130 空着的列表先放骨架（39-motion.js）
+		if (ptrBusy) loadOn(); else { ldT = setTimeout(() => { ldT = -1; loadOn(true); }, 4000); try { udOn(); } catch (e) {} }
+	}
+	try { await load(quiet); try { skOff(); } catch (e) {} try { pcFresh(pk); pgErrOff(pk); if (pk === 'main' || pk === 'home') prePages(); } catch (e) {} }
 	catch (e) {
 		if (my !== loadSeq) return; // 已经有更新的一次加载了，这次的错误不用管
 		try { skOff(true); } catch (e2) {}
@@ -963,9 +1020,10 @@ async function refresh(quiet) {
 				if (homeOff()) offText(t + '下面是上次的数据。');
 			});
 		} else if (/连不上|超时/.test(e.message)) setStatus(false, '离线');
-		if (!quiet) toast(e.message, true);
+		// 12/02：页面最上面有「连不上路由器」+「重试」那条时不再弹提示（长提示会盖住那条）；首页、概览照旧
+		if (!quiet) { let shown = false; try { shown = pgErrOn(e, pk); } catch (x) {} if (!shown) toast(e.message, true); }
 	} finally {
-		if (!quiet) loadOff();
+		if (!quiet) { if (ptrBusy || ldT === -1) loadOff(); clearTimeout(ldT); try { udOff(); } catch (x) {} }
 		if (my === loadSeq) { loading = false; $('refreshBtn').textContent = '↻'; }
 	}
 }

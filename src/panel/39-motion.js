@@ -213,7 +213,7 @@ function flipRows(box, sel, key) {
 /* ---------- #130 等高骨架屏：页面开始加载（refresh 不是静默的那次）时，这些地方要是空的或只写着「读取中…」，
    先放跟真实内容一样结构、一样高的灰块（用同样的 class，字透明），数据回来页面自己重画就换掉了；
    读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
-const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
+const SK = { mTop: ['mtop', 3, () => !MH.statsAt && !store.get('rp_mstats')], dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
 	// 12/01 整体检查补上的（用户「看哪里的动画没补到」）：打开时只写「读取中…」的页面
 	ppList: ['row', 5], pfList: ['row', 4], myfbList: ['card', 2], stBody: ['card', 2], bkBody: ['card', 2], auCard: ['card', 2], wanSt: ['line', 2], wsSt: ['line', 2], lsBody: ['card', 2], xpBody: ['card', 2], splBody: ['card', 2], fwBody: ['card', 2], wgBody: ['card', 2], mvBody: ['card', 2], ssBody: ['card', 2] };
 const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
@@ -224,6 +224,7 @@ const SKH = {
 	row: (n) => skRow().repeat(n),
 	sec: (n) => `<div class="sectitle skel"><b class="sk">今天的流量</b></div><section class="card list">${skRow().repeat(n)}</section>`,
 	card: (n) => skCard().repeat(n),
+	mtop: (n) => '<div class="mrow skel"><i class="sk" style="width:18px;height:18px;flex:none;display:block"></i><span class="sk">占位的设备名</span><em class="sk">000 MB</em></div>'.repeat(n),
 	line: () => '<div class="skel"><span class="sk">占位的一行说明文字</span><span class="sk" style="margin-top:8px">占位的说明</span></div>'
 };
 const skEmpty = (el) => !el.querySelector('.skel') && (el.childElementCount === 0 ? !el.textContent.trim() : el.childElementCount === 1 && el.textContent.trim() === '读取中…');
@@ -234,23 +235,26 @@ function skOn() {
 	let any = false;
 	for (const id in SK) {
 		const el = document.getElementById(id);
-		if (!el || !p.contains(el) || !skEmpty(el)) continue;
+		if (!el || !p.contains(el) || !skEmpty(el) || (SK[id][2] && !SK[id][2]())) continue;
 		el._sk0 = el.innerHTML;
 		MX.off++; el.innerHTML = SKH[SK[id][0]](SK[id][1]); MX.off--; // 放骨架这一下不算内容变化
 		el.setAttribute('aria-busy', 'true');
 		any = true;
 	}
+	try { if (!PCL[p.id.slice(2)] && sknAdd(p)) any = true; } catch (e) {} // 这次打开读到过的页不放（真的是「—」的不闪）
 	clearTimeout(skT);
 	if (any) skT = setTimeout(() => skOff(true), 12000);
 }
 // now：马上把还没换掉的骨架放回原样（读失败）；不带：只去掉 aria-busy
 function skOff(now) {
+	try { sknOff(); } catch (e) {}
 	for (const id in SK) {
 		const el = document.getElementById(id);
 		if (!el || el._sk0 == null) continue;
 		const left = el.querySelector(':scope>.skel, :scope>.card.list>.skel');
 		if (left && !now) continue;
-		if (left) { MX.off++; el.innerHTML = el._sk0; MX.off--; }
+		// 读失败（12/02）：原来是「读取中…」的不放回去（顶上那条已经写了原因和「重试」），空着；页面自己写了出错原因的照旧
+		if (left) { MX.off++; el.innerHTML = /^\s*<?[^<]*读取中…/.test(el._sk0 || '') || /^读取中…$/.test((el._sk0 || '').replace(/<[^>]+>/g, '').trim()) ? '' : el._sk0; MX.off--; }
 		el._sk0 = null; el.removeAttribute('aria-busy');
 	}
 }
@@ -530,8 +534,199 @@ function mxPre(el) {
 	if (MX.q.size >= 24) return;
 	MX.q.set(el, mxSnap(el));
 }
+/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）和空着的曲线是流光骨架（.skn）；
+   读到以后骨架原地淡出、数字从下面 5 像素淡入，同一批每个隔 25 毫秒（照 design/motion-1202/ 演示）。读完还是「—」的（真的没有）去掉骨架照旧写「—」 */
+let sknN = 0, sknR = 0;
+function sknAdd(pg) {
+	let n = 0;
+	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
+		if (e._skn || e.closest('.hidden, [hidden], .modal')) return;
+		const t = (D0T.get.call(e) || '').trim();
+		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
+		e._skn = 1; e.classList.add('skn'); n++;
+	});
+	return n;
+}
+function sknSet(el, v, d) {
+	d.set.call(el, v);
+	const t = (D0T.get.call(el) || '').trim();
+	if (el.tagName.toLowerCase() === 'svg' ? !el.childElementCount : !t || t === '—' || t === '…') return;
+	sknEnd(el, true);
+}
+function sknEnd(el, fade) {
+	el._skn = 0; el.classList.remove('skn');
+	if (!fade || RM() || !el.animate || !el.isConnected) return;
+	const k = sknN++;
+	if (!sknR) sknR = requestAnimationFrame(() => { sknN = 0; sknR = 0; });
+	try { el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(k, 8) * 25, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }); } catch (e) {}
+}
+function sknOff() { document.querySelectorAll('.skn').forEach((e) => sknEnd(e, false)); }
 const D0H = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), D0T = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
 if (D0H && D0H.set && D0T && D0T.set && window.Element && Element.prototype.animate) {
-	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
-	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
+	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0H); if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
+	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0T); if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
 }
+
+/* ---------- 12/02 每页记住上次的数据 + 更新中蓝点 + 读失败写原因和「重试」（用户看演示定的）----------
+   页面读成功以后，把这一页脚本写过内容的块（有 id 的）存进手机（localStorage rp_pc:<页>）；下次打开这一页（换页进来、关了 App 再开）
+   新数据还没回来时先放上次的（标 data-stale、点不了），右上角蓝点闪着表示在更新，新数据回来按上面的过渡换掉。
+   只存 PC_OK 里的页：敏感信息、日志、文件、配置和订阅、我的主页、Wi-Fi 这些不存；上网统计和连接只在这次打开时记住（页面本来就留着，不存手机，用户 01:53）。
+   开了面板锁、托管版家里地址只放这次的（rp_once）都不存；退出登录清掉；存的时候带上这台手机钥匙的编号和账号角色，换了就不认 */
+const PC_OK = new Set(['main', 'home', 'dev', 'traf', 'wd', 'proxy', 'apps', 'black', 'auto', 'notice', 'oaf', 'pf', 'split']);
+const PCT = {}, PCL = {}, PCS = {};
+const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[0] + '|' + ME_ROLE.role + '|' + (ME_ROLE.perms || []).join(','); } catch (e) { return ''; } };
+const pcLock = () => { try { return !!(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
+function pcClear() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('rp_pc:')) localStorage.removeItem(k); } } catch (e) {} }
+function pcOk(p) { if (!PC_OK.has(p) || ONCE()) return false; if (pcLock()) { pcClear(); return false; } return true; }
+function pcTouch(el) { const pg = el.closest && el.closest('section.page'); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
+function pcSave(p, force) {
+	if (!pcOk(p)) return;
+	const now = Date.now(); if (!force && now - (PCS[p] || 0) < 15000) return; PCS[p] = now;
+	const pg = document.getElementById('p-' + p), ids = PCT['p-' + p]; if (!pg || !ids || !ids.size) return;
+	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pg.contains(e));
+	const out = {}; let n = 0;
+	for (const e of els) {
+		if (els.some((o) => o !== e && o.contains(e))) continue; // 外面那块存了就够了
+		if (e.querySelector('.skel, .mxg, input[type=password], textarea, [data-sens]') || e.closest('[data-nocache], .hidden')) continue;
+		const h = D0H.get.call(e); if (!h || h.length > 120000) continue;
+		out[e.id] = h; n += h.length;
+	}
+	if (!n || n > 300000) return;
+	const v = JSON.stringify({ v: 1, at: now, who: pcWho(), ids: out });
+	try { localStorage.setItem('rp_pc:' + p, v); } catch (e) { pcClear(); try { localStorage.setItem('rp_pc:' + p, v); } catch (x) {} }
+}
+// 这一块现在是空的 / 骨架 / 「读取中…」/「—」：可以先放上次的
+const pcEmpty = (e) => !!e.querySelector('.skel') || (!e.firstElementChild && /^(|读取中…|—|正在读取…)$/.test((e.textContent || '').trim()));
+function pcRestore(p) {
+	if (PCL[p] || !pcOk(p) || (typeof LK !== 'undefined' && LK.on)) return false;
+	let o = null; try { o = JSON.parse(localStorage.getItem('rp_pc:' + p) || 'null'); } catch (e) {}
+	if (!o || o.v !== 1 || o.who !== pcWho() || Date.now() - o.at > 30 * 864e5) return false;
+	const pg = document.getElementById('p-' + p); if (!pg) return false;
+	let any = false;
+	MX.off++;
+	try {
+		for (const id in o.ids) {
+			const e = document.getElementById(id);
+			if (!e || !pg.contains(e) || !pcEmpty(e)) continue;
+			D0H.set.call(e, o.ids[id]); e.setAttribute('data-stale', ''); e.setAttribute('inert', ''); e.removeAttribute('aria-busy'); e._sk0 = null; any = true;
+		}
+	} finally { MX.off--; }
+	return any;
+}
+// 读成功：去掉「上次的」标记，存一份
+function pcFresh(p) {
+	PCL[p] = 1;
+	const pg = document.getElementById('p-' + p);
+	if (pg) pg.querySelectorAll('[data-stale]').forEach((e) => { e.removeAttribute('data-stale'); e.removeAttribute('inert'); });
+	try { pcSave(p); } catch (e) {}
+}
+addEventListener('visibilitychange', () => { if (document.hidden && typeof page === 'string' && PCL[page]) try { pcSave(page, true); } catch (e) {} });
+// 12/02 点进去先弹出（用户看演示定的）：抽屉马上滑出来，里面先放骨架，数据回来换上（过渡照上面的 MX）；读失败写原因加「重试」，不用等数据回来才弹。
+// title 是已经转义过的 HTML；get 返回数据；draw(box, 数据, 弹窗) 把内容画进 box
+function sheetLoad(title, sk, get, draw, o = {}) {
+	let mm = null, gone = false;
+	const run = async () => {
+		let r;
+		try { r = await get(); } catch (e) {
+			if (!gone && mm && mm.isConnected) mm.querySelector('.shbody').innerHTML = `<div class="empty">${esc(e.message || '没读到')}<div style="margin-top:10px"><button class="btn sm" data-shretry>重试</button></div></div>`;
+			return;
+		}
+		if (gone || !mm || !mm.isConnected) return;
+		draw(mm.querySelector('.shbody'), r, mm);
+	};
+	const p = modal(`<div class="sheethead"><h3 class="ell">${title}</h3><button class="btn sm" data-v="close">${o.btn || '关闭'}</button></div><div class="shbody">${sk}</div>`, (m, close) => {
+		mm = m; if (o.hold) m.dataset.hold = '1';
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-shretry]')) { m.querySelector('.shbody').innerHTML = sk; run(); } });
+		if (o.wire) o.wire(m, close);
+	});
+	p.then(() => { gone = true; }, () => { gone = true; });
+	run();
+	return p;
+}
+// 12/02 按下去就读（用户看演示定的）：手指按下 50 毫秒还没动（不是在滑）就把要读的先发出去，松开、抽屉滑出来时数据已经在路上了。
+// 只读的；3 秒内用不上就丢掉（30-core.js preRead）
+const PRE_PG = { dev: [['black_state'], ['pause_list'], ['dev_own'], ['rl_get']], traf: [['traffic']], usage: [['usage_get', {}, 20000]], proxy: [['groups']], apps: [['app_list', {}, 30000]], black: [['black_state']] };
+function preFor(t) {
+	const nav = t.closest('#sidenav button[data-p], [data-mgo]');
+	if (nav) {
+		const p = nav.dataset.p || nav.dataset.mgo;
+		if (!p || p === page || !canPage(p)) return;
+		(PRE_PG[p] || []).forEach((a) => preRead(...a));
+		if (p === 'conn') preRead('connections', { filter: $('cnFilter').value.trim() });
+		return;
+	}
+	const u = t.closest('[data-usdev]');
+	if (u) return preRead('usage_get', { mac: u.dataset.usdev }, 20000);
+	const dv = t.closest('#dvList [data-i]');
+	if (dv) { if (t.closest('[data-pause], [data-ren], [data-icon], [data-more], .dvin, button, a, input')) return; const d = devices[+dv.dataset.i]; if (d && d.ip) preRead('connections', { filter: d.ip }); return; }
+	if (t.closest('#pgNode, #pgNodes')) { const a = pxAct(); if (a && a.kind === 'other') preRead('px_nodes', { id: a.id }, 20000); return; }
+	if (t.closest('#mFb')) preRead('feedback_diag', {}, 15000);
+}
+{
+	let pT = 0, pX = 0, pY = 0;
+	const stop = () => { clearTimeout(pT); pT = 0; };
+	document.addEventListener('pointerdown', (e) => {
+		stop();
+		if (e.button > 0 || !token || !e.target || !e.target.closest) return;
+		const t = e.target; pX = e.clientX; pY = e.clientY;
+		pT = setTimeout(() => { pT = 0; try { preFor(t); } catch (x) {} }, 50);
+	}, { capture: true, passive: true });
+	document.addEventListener('pointermove', (e) => { if (pT && Math.hypot(e.clientX - pX, e.clientY - pY) > 10) stop(); }, { capture: true, passive: true });
+	document.addEventListener('pointercancel', stop, { capture: true, passive: true });
+	// 50 毫秒内就松开了（很快的点按）：松开时马上读
+	document.addEventListener('pointerup', (e) => { if (!pT) return; stop(); try { preFor(e.target); } catch (x) {} }, { capture: true, passive: true });
+}
+// 首页数据回来以后，趁空闲在后台把设备、上网统计、流量统计先读好（只读，12/02 用户定），第一次点进去就有数据，进去以后蓝点闪着再更新一次。
+// 只做一次；子账号看不了的页、开了面板锁、托管版只放这次的、手机省流量模式不读
+let preDone = 0;
+function prePages() {
+	if (preDone || !token || (typeof LK !== 'undefined' && LK.on) || document.hidden) return;
+	try { if (navigator.connection && navigator.connection.saveData) return; } catch (e) {}
+	preDone = 1;
+	const list = ['dev', 'usage', 'traf'].filter((p) => LOAD[p] && canPage(p) && document.getElementById('p-' + p));
+	const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 400));
+	const next = () => {
+		const p = list.shift();
+		if (!p) return;
+		if (page === p || PCL[p] || document.hidden || (typeof LK !== 'undefined' && LK.on)) return idle(next);
+		Promise.resolve().then(() => LOAD[p](true)).then(() => { if (page !== p) { pcFresh(p); const pg = document.getElementById('p-' + p); if (pg) pg._pre = Date.now(); } }).catch(() => {}).then(() => setTimeout(() => idle(next), 300));
+	};
+	setTimeout(() => idle(next), 1200);
+}
+// 更新中的蓝点（顶栏下面右上角）：页面上已经有东西（不是骨架）、在读新数据时闪；很快读完的（0.15 秒内）不闪
+let udN = 0, udT = 0;
+function udOn() {
+	udN++;
+	clearTimeout(udT);
+	udT = setTimeout(() => {
+		if (!udN || document.querySelector('section.page.on .skel, section.page.on .skn')) return;
+		let d = document.getElementById('udot');
+		if (!d) { d = document.createElement('i'); d.id = 'udot'; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
+		d.classList.add('on');
+	}, 150);
+}
+function udOff() { if (udN > 0) udN--; if (udN) return; clearTimeout(udT); const d = document.getElementById('udot'); if (d) d.classList.remove('on'); }
+// 读失败：页面最上面滑出一条「连不上路由器」+ 原因 +「重试」（首页、概览自己有写，不放）；读成功收起来
+function pgErrOn(e, p) {
+	const pg = document.querySelector('section.page.on');
+	if (!pg || pg.id !== 'p-' + p || /^p-(main|home|luci|lfull|chat|term)$/.test(pg.id)) return false;
+	const has = !!(PCL[p] || pg.querySelector('[data-stale]'));
+	const off = e instanceof OfflineError;
+	// 有上次的数据：短原因 + 显示的是上次的数据；没有：完整原因（比如「隧道断开（Cloudflare 1033）…看门狗会在 1 分钟内自动重连」）
+	const sub = has ? ((off && e.short ? e.short + ' ' : '') + '显示的是上次的数据') : (e.message || '');
+	const html = `<div><b>${off ? '连不上路由器' : '没读到'}</b><span class="muted">${esc(sub)}</span></div><button class="btn sm" data-pgretry>重试</button>`;
+	let b = pg.querySelector(':scope > .pgerr');
+	if (b) { b.innerHTML = html; return true; }
+	b = document.createElement('div'); b.className = 'card pgerr'; b.setAttribute('role', 'alert'); D0H.set.call(b, html);
+	pg.prepend(b);
+	if (!RM() && b.animate) { const h = b.offsetHeight; b.style.overflow = 'hidden'; b.animate([{ height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }, { height: h + 'px', opacity: 1 }], { duration: 320, easing: MXE }).onfinish = () => { b.style.overflow = ''; }; }
+	return true;
+}
+function pgErrOff(p) {
+	const pg = document.getElementById('p-' + p), b = pg && pg.querySelector(':scope > .pgerr');
+	if (!b) return;
+	if (RM() || !b.animate) return b.remove();
+	b.style.overflow = 'hidden';
+	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
+}
+document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });

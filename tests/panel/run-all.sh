@@ -10,7 +10,7 @@ ALL="main me devname devcard heic busytext aiask oldbrowser cssfallback wifi gue
 [ $# -gt 0 ] && ALL="$*"
 for t in $ALL; do
 	a=""; [ $t = offline ] && a=${PANEL_WWW:-../../src/www}/panel/sw.js
-	r=$(timeout 1800 node $t.js $a 2>&1 | grep -E "^通过|✗|Error" | head -3 | tr '\n' ' ')
+	r=$(timeout 1800 node -r ./batch-shim.js $t.js $a 2>&1 | grep -E "^通过|✗|Error" | head -3 | tr '\n' ' ')
 	echo "$t: $r" | cut -c1-220
 done
 echo ALLDONE

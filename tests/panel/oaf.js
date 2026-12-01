@@ -67,7 +67,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await m.locator('[data-s]').fill('16:00'); await m.locator('[data-e]').fill('21:00');
 		await m.locator('[data-addt]').click(); await W(200);
 		ok('加一段时间：两段都有「去掉」' + T, (await m.locator('.oftr').count()) === 2 && (await m.locator('[data-rm]').count()) === 2);
-		await m.locator('[data-a="3101"]').click(); await m.locator('[data-a="2201"]').click();
+		await m.locator('[data-a="3101"]').click(); await m.locator('[data-a="2201"]').click(); await W(700); // 12/02 数字从旧值滚到新值（0.6 秒）
 		ok('选了 2 个 App：数量跟着变' + T, (await m.locator('[data-n]').textContent()) === '2');
 		await m.locator('[data-v="save"]').click(); await W(800);
 		const add = S.calls.filter((c) => c.m === 'oaf_rule').pop();

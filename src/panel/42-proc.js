@@ -151,6 +151,7 @@ $('lgInput').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 $('lgPw').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 function logout(msg) {
 	store.del('rp_token'); store.del('cmcp_token'); store.del('rp_lock'); store.del('rp_dev'); store.del('rp_host'); passClear(); luciForget();
+	try { pcClear(); } catch (e) {} // 12/02 记住的各页数据一起清掉
 	token = null;
 	$('app').classList.add('hidden');
 	$('needcode').classList.add('hidden');

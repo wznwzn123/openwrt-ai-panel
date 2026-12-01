@@ -1,4 +1,5 @@
 // 模拟路由器接口（数据格式取自路由器的真实返回）
+require("./batch-shim"); // 12/02 合并请求：数组拆开给下面的模拟接口（单独跑某个测试时）
 const tabs = { op_mode: '模式设置', traffic_control: '流量控制', dns: 'DNS 设置', stream_enhance: '流媒体增强', lan_ac: '黑白名单', dashboard: '外部控制', ipv6: 'IPv6 设置', rules_update: '第三方规则订阅', geo_update: 'GEO 数据库订阅', chnr_update: '大陆白名单订阅', auto_restart: '定时重启', debug: '内核测试', developer: '开发者选项', version_update: '版本更新', oixcloud: 'oixCloud' };
 const H = ['0', '1', '2', '3'], HV = ['0:00', '1:00', '2:00', '3:00'], W = ['*', '1', '2'], WV = ['每天', '每周一', '每周二'];
 const settings = {

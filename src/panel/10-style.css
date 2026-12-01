@@ -1188,3 +1188,18 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .ushx{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:4px 0 12px}
 .ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}.ussearch{margin:14px 0 10px}#usBody .notice{text-wrap:balance}
 .usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+/* 12/02 更新中的蓝点（顶栏下面右上角，39-motion.js udOn）和读失败那一条（pgErrOn） */
+#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 8px);right:16px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
+#udot.on{opacity:1;animation:udPulse 1s ease-in-out infinite}
+@keyframes udPulse{50%{opacity:.25}}
+.pgerr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 14px}
+.pgerr>div{min-width:0}.pgerr b{display:block;font-size:15px}.pgerr .muted{display:block;font-size:13px;margin-top:2px;text-wrap:pretty}.pgerr .btn{flex:none}
+[data-stale]{pointer-events:none}
+@media(prefers-reduced-motion:reduce){#udot.on{animation:none}}
+/* 12/02 第一次打开：还没读到的数字和曲线是流光骨架（39-motion.js sknAdd） */
+.skn{color:transparent!important;-webkit-text-fill-color:transparent;border-radius:7px;background:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.55) 50%,var(--fill) 70%) 0 0/300% 100%;animation:sknSh 1.5s var(--ease) infinite}
+:root.dark .skn{background-image:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.07) 50%,var(--fill) 70%)}
+b.skn,span.skn,em.skn{display:inline-block;min-width:3.2em;line-height:1.15}
+svg.skn{border-radius:10px;border-top-color:transparent}
+@keyframes sknSh{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.skn{animation:none}}

@@ -34,12 +34,12 @@ function ofRender() {
 		<section class="card list"><div id="ofRules">${rows || '<div class="empty">没有规则</div>'}</div></section>
 		${d.owner ? `<div class="sectitle"><b>今天用了什么</b></div><section class="card list">${(d.users || []).map((u) => `<button class="file ofuse" data-mac="${esc(u.mac)}" type="button" style="background:none"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(u.name || u.mac)}</b></div>${u.online ? '<span class="pill good">在线</span>' : ''}<span class="muted">›</span></button>`).join('') || '<div class="empty">还没有设备</div>'}</section>` : ''}`;
 }
-async function ofUsage(mac) {
-	let r;
-	try { r = await P('oaf_usage', { mac }, 20000); } catch (e) { return toast(e.message, true); }
-	const max = Math.max(1, ...r.list.map((x) => x.t));
-	modal(`<div class="sheethead"><h3>${esc(ofDev(mac))}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${r.list.length ? `<div class="ofuse-l">${r.list.map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${ofDur(x.t)}</span></div><i style="width:${Math.max(3, Math.round((x.t / max) * 100))}%"></i></div>`).join('')}</div>` : '<div class="empty">今天还没用</div>'}`);
+// 12/02 点进去先弹出：抽屉马上滑出来，App 列表先是骨架，读到了按过渡换上；读不到写原因加「重试」（39-motion.js sheetLoad）
+function ofUsage(mac) {
+	return sheetLoad(esc(ofDev(mac)), usBars(), () => P('oaf_usage', { mac }, 20000), (box, r) => {
+		const max = Math.max(1, ...r.list.map((x) => x.t));
+		box.innerHTML = r.list.length ? `<div class="ofuse-l">${r.list.map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${ofDur(x.t)}</span></div><i style="width:${Math.max(3, Math.round((x.t / max) * 100))}%"></i></div>`).join('')}</div>` : '<div class="empty">今天还没用</div>';
+	});
 }
 async function ofEdit(r) {
 	const d = OF.d, isNew = !r, me = r || { name: '', mode: d.limit ? 2 : 1, mac: (d.users[0] || {}).mac || '', time_rules: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start_time: '00:00', end_time: '23:59' }], app_ids: [] };

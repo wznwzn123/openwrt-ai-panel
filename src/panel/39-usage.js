@@ -151,9 +151,19 @@ async function usClick(e) {
 	const r = t.closest('[data-usdev]');
 	if (r) return usOpen(r.dataset.usdev);
 }
+// 12/02 点进去先弹出：抽屉马上滑出来（名字和「在线」「流量」这些字先在，数字和列表是骨架），数据回来按过渡换上；按下去就开始读（39-motion.js preRead）
+const usBars = () => `<div class="skel">${[86, 64, 48, 30, 18].map((w) => `<div class="ofu"><div class="ofu-t"><b class="sk">占位 App 名</b><span class="sk">0 小时 00 分</span></div><i class="sk" style="width:${w}%"></i></div>`).join('')}</div>`;
+const usSk = () => `<div class="skel"><div class="usstat"><div><b class="sk">0 小时 00 分</b><span>在线</span></div><div><b class="sk">000 MB</b><span>流量</span></div></div><span class="sk" style="display:block;width:100%;height:56px;margin-bottom:14px;border-radius:10px"></span>${usBars()}</div>`;
 async function usOpen(mac) {
+	const d0 = ((US.d && US.d.devs) || []).find((x) => x.mac === mac) || { name: mac };
+	let mm = null, gone = false;
+	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
+		mm = m; m.dataset.hold = '1'; // 内容很长时停在 64% 屏高，往上拖再展开（跟快捷操作换节点一样）
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-usretry]')) { m.querySelector('.usbody').innerHTML = usSk(); fill(); } });
+	}).then(() => { gone = true; });
+	const fill = async () => {
 	let r;
-	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
+	try { r = await P('usage_get', { mac }, 20000); } catch (e) { if (!gone && mm) mm.querySelector('.usbody').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-usretry>重试</button></div></div>`; return; }
 	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
 	const g = usGroup(det.doms || [], tbl);
 	// 装了应用过滤（OAF 7）：它认得的 App 时间用它记的（秒），流量用网址对上的；它不认得的（12/01 用户：「App 怎么只有外网的」——
@@ -190,14 +200,17 @@ async function usOpen(mac) {
 		if (q && !os.length && !rs.length) return '';
 		return `<details class="usx"${q ? ' open' : ''}><summary>没对上网址的地址 ${q ? os.length + rs.length : xs.length} 个</summary>${os.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${rs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>`;
 	};
-	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
+	if (gone || !mm || !mm.isConnected) return;
+	const m0 = mm;
+	m0.querySelector('.usbody').innerHTML = `<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
 		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
 		<input class="input ussearch" type="search" data-usq placeholder="搜索 App 或网站" aria-label="搜索 App 或网站" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
 		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
 		<div data-usp="app">${bars(apps, 'app')}</div>
-		<div data-usp="site" hidden>${bars(g.sites, 'site')}${usx('')}</div>`,
-	(m) => {
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${usx('')}</div>`;
+	{
+		const m = m0, h3 = m.querySelector('.sheethead h3');
+		if (h3 && dev.name && h3.textContent !== dev.name) h3.textContent = dev.name;
 		m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); }));
 		// 搜索（用户 12/01 16:40「每个设备里面的上网统计都要加个搜索」）：打字即出，App 和网站两边一起筛；网站也按它对上的 App 名字找；没对上网址的地址按公司名、地址找
 		const qi = m.querySelector('[data-usq]');
@@ -212,5 +225,7 @@ async function usOpen(mac) {
 		};
 		qi.addEventListener('input', (e) => { if (!e.isComposing) run(); });
 		qi.addEventListener('compositionend', run);
-	});
+	}
+	};
+	fill();
 }

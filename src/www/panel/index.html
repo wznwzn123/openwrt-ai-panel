@@ -1211,6 +1211,21 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .ushx{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:4px 0 12px}
 .ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}.ussearch{margin:14px 0 10px}#usBody .notice{text-wrap:balance}
 .usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+/* 12/02 更新中的蓝点（顶栏下面右上角，39-motion.js udOn）和读失败那一条（pgErrOn） */
+#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 8px);right:16px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
+#udot.on{opacity:1;animation:udPulse 1s ease-in-out infinite}
+@keyframes udPulse{50%{opacity:.25}}
+.pgerr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 14px}
+.pgerr>div{min-width:0}.pgerr b{display:block;font-size:15px}.pgerr .muted{display:block;font-size:13px;margin-top:2px;text-wrap:pretty}.pgerr .btn{flex:none}
+[data-stale]{pointer-events:none}
+@media(prefers-reduced-motion:reduce){#udot.on{animation:none}}
+/* 12/02 第一次打开：还没读到的数字和曲线是流光骨架（39-motion.js sknAdd） */
+.skn{color:transparent!important;-webkit-text-fill-color:transparent;border-radius:7px;background:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.55) 50%,var(--fill) 70%) 0 0/300% 100%;animation:sknSh 1.5s var(--ease) infinite}
+:root.dark .skn{background-image:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.07) 50%,var(--fill) 70%)}
+b.skn,span.skn,em.skn{display:inline-block;min-width:3.2em;line-height:1.15}
+svg.skn{border-radius:10px;border-top-color:transparent}
+@keyframes sknSh{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.skn{animation:none}}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -1886,7 +1901,18 @@ class NeedPwError extends Error {}
 // 会改动东西的请求不自动重试，免得执行两次；本身就要联网测很久的（IP 检查、解锁检测、诊断）给足时间
 const READS = new Set(['live', 'nk_get', 'home_stats', 'overview', 'oc_state', 'jobs', 'wd', 'black_state', 'cloud_info', 'groups', 'providers', 'connections', 'oc_sections', 'files', 'file_read', 'dashboard_state', 'oc_schema', 'logs', 'rules', 'core_ps', 'fs_list', 'fs_read', 'node_check', 'slog', 'procs', 'luci_key',
 	'tools/call:system_info', 'tools/call:network_info', 'tools/call:firewall_overview', 'tools/call:list_services', 'tools/call:system_log']);
+// 12/02 按下去就读（39-motion.js 的 pointerdown）：只读的请求先发出去，3 秒内真正要用时直接拿这一次的结果（只用一次）
+const PRE = new Map();
+function preRead(m, params, tmo) {
+	if (!token || (typeof LK !== 'undefined' && LK.on)) return;
+	const method = 'panel/' + m, k = method + '|' + JSON.stringify(params || {}), o = PRE.get(k);
+	if (o && Date.now() - o.at < 3000) return;
+	const p = rpc(method, params, tmo); p.catch(() => {});
+	PRE.set(k, { at: Date.now(), p });
+}
 async function rpc(method, params, timeoutMs) {
+	const pk = method + '|' + JSON.stringify(params || {}), pre = PRE.get(pk);
+	if (pre) { PRE.delete(pk); if (Date.now() - pre.at < 3000) return pre.p; }
 	const key = method === 'tools/call' ? 'tools/call:' + (params && params.name) : method.replace(/^panel\//, '');
 	const read = READS.has(key);
 	const tmo = timeoutMs || (read ? 10000 : 30000);
@@ -1973,11 +1999,46 @@ function devFromToken(pw) {
 	})().finally(() => { DFT = null; });
 	return DFT;
 }
+/* 12/02 合并请求（用户定的这批第 4 项）：这几个读得快的（路由器那边慢的已经改成先回缓存）在 12 毫秒内一起发起的，合成一个请求发过去
+   （JSON-RPC 的数组，路由器 90-rpc.uc 一个一个回答，6.0.0 起就有），省掉每个请求各开一次路由器程序、各走一趟隧道。
+   只有一个就照旧单发；回来的不是数组、少了哪个、通行证过期的，那几个各自再单独发一次 */
+const BATCH_OK = new Set(['whoami', 'remote_flags', 'jobs', 'update_check', 'notices', 'fb_replies', 'svc_info', 'ai_asks', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks'].map((m) => 'panel/' + m));
+let BQ = null;
+function rpcBatch(method, params, tmo, read, pass) {
+	return new Promise((ok, no) => {
+		if (!BQ) { BQ = { items: [], pass }; setTimeout(batchGo, 12); }
+		if (BQ.pass !== pass) return rpcSolo(method, params, tmo, read, pass).then(ok, no);
+		BQ.items.push({ method, params, tmo, read, ok, no, id: ++seq });
+	});
+}
+async function rpcSolo(method, params, tmo, read, pass) {
+	const j = await rpcPost('cgi-bin/mcp/pass', { jsonrpc: '2.0', id: ++seq, method, params: params || {}, client: 'panel', pass }, tmo, read);
+	if (j.error && j.error.code === -32013) { if (PS.pass === pass) passClear(); return rpcOnce(method, params, tmo, read, true); }
+	return rpcResult(j, method).result;
+}
+async function batchGo() {
+	const b = BQ; BQ = null;
+	if (!b || !b.items.length) return;
+	const L = b.items;
+	if (L.length === 1) { const x = L[0]; return rpcSolo(x.method, x.params, x.tmo, x.read, b.pass).then(x.ok, x.no); }
+	let arr = null;
+	try {
+		arr = await rpcPost('cgi-bin/mcp/pass', L.map((x) => ({ jsonrpc: '2.0', id: x.id, method: x.method, params: x.params || {}, client: 'panel', pass: b.pass })), Math.max(...L.map((x) => x.tmo)), L.every((x) => x.read));
+	} catch (e) { L.forEach((x) => x.no(e)); return; }
+	const by = new Map(Array.isArray(arr) ? arr.filter((j) => j && j.id != null).map((j) => [j.id, j]) : []);
+	for (const x of L) {
+		const j = by.get(x.id);
+		if (!j || (j.error && j.error.code === -32013)) { if (j && PS.pass === b.pass) passClear(); rpcOnce(x.method, x.params, x.tmo, x.read, true).then(x.ok, x.no); continue; }
+		try { x.ok(rpcResult(j, x.method).result); } catch (e) { x.no(e); }
+	}
+}
 async function rpcOnce(method, params, timeoutMs, read, again) {
 	if (!store.get('rp_dev')) { if (!oldToken()) throw new AuthError('还没登录'); await devFromToken(); }
 	// 锁着的时候只有锁屏自己的请求能向路由器领通行证（不然后台的刷新会盖掉锁屏上「要等多久」之类的提示，也不该在锁着时取数据）
 	if (LK.on && !/^panel\/(pass_drop|lock_set|lock_check|lock_fp)$/.test(method)) throw new LockError('面板锁着，解锁后再操作');
 	const pass = await passGet();
+	// 12/02 打开面板时的一串小请求合成一次发（路由器 6.0 起就认一次发好几个），没合上的照旧一个一个发
+	if (!again && BATCH_OK.has(method)) return rpcBatch(method, params, timeoutMs, read, pass);
 	const j = await rpcPost('cgi-bin/mcp/pass', { jsonrpc: '2.0', id: ++seq, method, params: params || {}, client: 'panel', pass }, timeoutMs, read);
 	// 通行证过期了（路由器重启、锁屏作废）：换一张再试一次
 	if (j.error && j.error.code === -32013 && !again) { if (PS.pass === pass) passClear(); return rpcOnce(method, params, timeoutMs, read, true); }
@@ -2624,6 +2685,8 @@ async function go(p, how) {
 		let slide = null;
 		try { if (how !== 'boot') slide = pgSlide(oldPg, nwPg, how === 'pop'); } catch (e) {}
 		if (slide && nwPg) nwPg._noPgin = 1;
+		// 12/02 记住上次的数据：这一页这次还没读过，先把上次的放上（39-motion.js pcRestore），跟着页面一起滑进来
+		try { pcRestore(sec); } catch (e) {}
 		$$('section.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + sec));
 		document.body.classList.toggle('luci', sec === 'luci' || sec === 'lfull');
 		document.body.classList.toggle('chatp', sec === 'chat');
@@ -2706,8 +2769,17 @@ async function refresh(quiet) {
 	if (loading && quiet && Date.now() - loadAt < 25000) return;
 	const my = ++loadSeq;
 	loading = true; loadAt = Date.now();
-	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); try { skOn(); } catch (e) {} } // #130 空着的列表先放骨架（39-motion.js）
-	try { await load(quiet); try { skOff(); } catch (e) {} }
+	const pk = page.startsWith('k:') ? 'luci' : page;
+	// 12/02：换页、打开时读数据不再弹「正在刷新」胶囊，页面上有东西时右上角蓝点闪（39-motion.js udOn），没东西放骨架；4 秒还没好再出胶囊「正在刷新 内容较多请耐心等待」。
+	// 自己下拉刷新（ptrBusy）照旧是胶囊
+	let ldT = 0;
+	if (!quiet) {
+		$('refreshBtn').innerHTML = '<span class="spin">↻</span>';
+		try { pcRestore(pk); } catch (e) {}
+		try { skOn(); } catch (e) {} // #130 空着的列表先放骨架（39-motion.js）
+		if (ptrBusy) loadOn(); else { ldT = setTimeout(() => { ldT = -1; loadOn(true); }, 4000); try { udOn(); } catch (e) {} }
+	}
+	try { await load(quiet); try { skOff(); } catch (e) {} try { pcFresh(pk); pgErrOff(pk); if (pk === 'main' || pk === 'home') prePages(); } catch (e) {} }
 	catch (e) {
 		if (my !== loadSeq) return; // 已经有更新的一次加载了，这次的错误不用管
 		try { skOff(true); } catch (e2) {}
@@ -2768,9 +2840,10 @@ async function refresh(quiet) {
 				if (homeOff()) offText(t + '下面是上次的数据。');
 			});
 		} else if (/连不上|超时/.test(e.message)) setStatus(false, '离线');
-		if (!quiet) toast(e.message, true);
+		// 12/02：页面最上面有「连不上路由器」+「重试」那条时不再弹提示（长提示会盖住那条）；首页、概览照旧
+		if (!quiet) { let shown = false; try { shown = pgErrOn(e, pk); } catch (x) {} if (!shown) toast(e.message, true); }
 	} finally {
-		if (!quiet) loadOff();
+		if (!quiet) { if (ptrBusy || ldT === -1) loadOff(); clearTimeout(ldT); try { udOff(); } catch (x) {} }
 		if (my === loadSeq) { loading = false; $('refreshBtn').textContent = '↻'; }
 	}
 }
@@ -3121,16 +3194,22 @@ function renderSub(o) {
 async function pxNodeSheet() {
 	const a = pxAct();
 	if (!a || a.kind !== 'other') return;
-	let r; try { r = await P('px_nodes', { id: a.id }, 20000); } catch (e) { return handleErr(e); }
+	// 12/02 点进去先弹出：节点列表先是骨架，读到了换上；按下去就开始读（preRead）；读不到写原因加「重试」
+	let r = null, mm = null;
+	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">还没有节点，到插件原版页面里添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
 	const D = {};
 	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
 	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直接连到节点服务器要多久，只看通不通、远不远。点节点切换，会重启 ${esc(a.name)}，断网十几秒。</p>
-		<div data-l>${r.list.map(row).join('') || '<div class="empty">还没有节点，到插件原版页面里添加或订阅</div>'}</div>`, (m) => {
+		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
+		mm = m; m.dataset.hold = '1';
 		const t = m.querySelector('[data-t]');
+		t.disabled = true;
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-lretry]')) { m.querySelector('[data-l]').innerHTML = skRow().repeat(6); get(); } });
+		get();
 		t.onclick = () => busy(t, async () => { const d = await P('px_delay', { id: a.id }, 60000); Object.assign(D, d.list || {}); for (const n of r.list) if (D[n.id] == null && n.addr) D[n.id] = 0; m.querySelector('[data-l]').innerHTML = r.list.map(row).join(''); }, '测速中');
 	});
-	const id = typeof v === 'string' && v.startsWith('n:') ? v.slice(2) : null, n = r.list.find((x) => x.id === id);
+	const id = typeof v === 'string' && v.startsWith('n:') ? v.slice(2) : null, n = r && r.list.find((x) => x.id === id);
 	if (!n || n.id === r.cur) return;
 	if (!(await confirmBox('切换到「' + n.name + '」', '要重启 ' + a.name + '，全家网络中断十几秒，这个面板也可能暂时连不上。', '切换'))) return;
 	busy(null, async () => { await P('px_set', { id: a.id, node: n.id }); toast('已切换，' + a.name + ' 正在重启'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
@@ -3517,9 +3596,9 @@ async function closeAll(btn) {
 }
 $('cnCloseAll').onclick = (e) => closeAll(e.currentTarget);
 async function modeSheet() {
-	let st = null; try { st = await state(); } catch (e) {}
+	// 12/02 点进去先弹出：先用手里有的（S.state、S.mode），没有的那一排先点不了，读到了再标上现在用的
+	const st0 = S.state && Date.now() - S.stateAt <= 30000 ? S.state : null, st = st0;
 	let cur = S.mode;
-	if (!cur) try { cur = (await P('overview')).clash?.mode; } catch (e) {}
 	modal(`<div class="sheethead"><h3>切换模式</h3><button class="btn sm" data-v="close">完成</button></div>
 		<div class="muted" style="font-weight:600">代理模式（立即生效）</div>
 		<div class="chips wrapc" data-m>${Object.keys(MODE).map((m) => `<button class="chip ${m === cur ? 'on' : ''}" data-mode="${m}">${MODE[m]}</button>`).join('')}</div>
@@ -3527,6 +3606,9 @@ async function modeSheet() {
 		<div class="chips wrapc" data-r>${['fake-ip', 'fake-ip-tun', 'fake-ip-mix'].map((m) => `<button class="chip ${st && st.cfg.en_mode === m ? 'on' : ''}" data-run="${m}">${RUNM[m]}</button>`).join('')}</div>
 		<div class="notice" style="margin-top:14px">规则：按规则分流（推荐）；全局：全部走代理；直连：全部不走代理。</div>`,
 	(m) => {
+		const mark = (sel, k, v) => $$(sel, m).forEach((x) => { x.classList.toggle('on', x.dataset[k] === v); x.disabled = false; });
+		if (!st0) { $$('[data-run]', m).forEach((x) => (x.disabled = true)); state().then((s2) => m.isConnected && mark('[data-run]', 'run', s2.cfg.en_mode)).catch(() => $$('[data-run]', m).forEach((x) => (x.disabled = false))); }
+		if (!cur) { $$('[data-mode]', m).forEach((x) => (x.disabled = true)); P('overview').then((o) => m.isConnected && mark('[data-mode]', 'mode', o.clash?.mode)).catch(() => $$('[data-mode]', m).forEach((x) => (x.disabled = false))); }
 		$$('[data-mode]', m).forEach((b) => (b.onclick = () => busy(null, async () => { if (b.classList.contains('on')) return; if (await setMode(b.dataset.mode)) $$('[data-mode]', m).forEach((x) => x.classList.toggle('on', x === b)); })));
 		$$('[data-run]', m).forEach((b) => (b.onclick = () => busy(null, async () => { if (b.classList.contains('on')) return; await setRun(b.dataset.run); $$('[data-run]', m).forEach((x) => x.classList.toggle('on', x === b)); })));
 	});
@@ -5404,7 +5486,7 @@ function flipRows(box, sel, key) {
 /* ---------- #130 等高骨架屏：页面开始加载（refresh 不是静默的那次）时，这些地方要是空的或只写着「读取中…」，
    先放跟真实内容一样结构、一样高的灰块（用同样的 class，字透明），数据回来页面自己重画就换掉了；
    读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
-const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
+const SK = { mTop: ['mtop', 3, () => !MH.statsAt && !store.get('rp_mstats')], dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
 	// 12/01 整体检查补上的（用户「看哪里的动画没补到」）：打开时只写「读取中…」的页面
 	ppList: ['row', 5], pfList: ['row', 4], myfbList: ['card', 2], stBody: ['card', 2], bkBody: ['card', 2], auCard: ['card', 2], wanSt: ['line', 2], wsSt: ['line', 2], lsBody: ['card', 2], xpBody: ['card', 2], splBody: ['card', 2], fwBody: ['card', 2], wgBody: ['card', 2], mvBody: ['card', 2], ssBody: ['card', 2] };
 const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
@@ -5415,6 +5497,7 @@ const SKH = {
 	row: (n) => skRow().repeat(n),
 	sec: (n) => `<div class="sectitle skel"><b class="sk">今天的流量</b></div><section class="card list">${skRow().repeat(n)}</section>`,
 	card: (n) => skCard().repeat(n),
+	mtop: (n) => '<div class="mrow skel"><i class="sk" style="width:18px;height:18px;flex:none;display:block"></i><span class="sk">占位的设备名</span><em class="sk">000 MB</em></div>'.repeat(n),
 	line: () => '<div class="skel"><span class="sk">占位的一行说明文字</span><span class="sk" style="margin-top:8px">占位的说明</span></div>'
 };
 const skEmpty = (el) => !el.querySelector('.skel') && (el.childElementCount === 0 ? !el.textContent.trim() : el.childElementCount === 1 && el.textContent.trim() === '读取中…');
@@ -5425,23 +5508,26 @@ function skOn() {
 	let any = false;
 	for (const id in SK) {
 		const el = document.getElementById(id);
-		if (!el || !p.contains(el) || !skEmpty(el)) continue;
+		if (!el || !p.contains(el) || !skEmpty(el) || (SK[id][2] && !SK[id][2]())) continue;
 		el._sk0 = el.innerHTML;
 		MX.off++; el.innerHTML = SKH[SK[id][0]](SK[id][1]); MX.off--; // 放骨架这一下不算内容变化
 		el.setAttribute('aria-busy', 'true');
 		any = true;
 	}
+	try { if (!PCL[p.id.slice(2)] && sknAdd(p)) any = true; } catch (e) {} // 这次打开读到过的页不放（真的是「—」的不闪）
 	clearTimeout(skT);
 	if (any) skT = setTimeout(() => skOff(true), 12000);
 }
 // now：马上把还没换掉的骨架放回原样（读失败）；不带：只去掉 aria-busy
 function skOff(now) {
+	try { sknOff(); } catch (e) {}
 	for (const id in SK) {
 		const el = document.getElementById(id);
 		if (!el || el._sk0 == null) continue;
 		const left = el.querySelector(':scope>.skel, :scope>.card.list>.skel');
 		if (left && !now) continue;
-		if (left) { MX.off++; el.innerHTML = el._sk0; MX.off--; }
+		// 读失败（12/02）：原来是「读取中…」的不放回去（顶上那条已经写了原因和「重试」），空着；页面自己写了出错原因的照旧
+		if (left) { MX.off++; el.innerHTML = /^\s*<?[^<]*读取中…/.test(el._sk0 || '') || /^读取中…$/.test((el._sk0 || '').replace(/<[^>]+>/g, '').trim()) ? '' : el._sk0; MX.off--; }
 		el._sk0 = null; el.removeAttribute('aria-busy');
 	}
 }
@@ -5721,11 +5807,202 @@ function mxPre(el) {
 	if (MX.q.size >= 24) return;
 	MX.q.set(el, mxSnap(el));
 }
+/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）和空着的曲线是流光骨架（.skn）；
+   读到以后骨架原地淡出、数字从下面 5 像素淡入，同一批每个隔 25 毫秒（照 design/motion-1202/ 演示）。读完还是「—」的（真的没有）去掉骨架照旧写「—」 */
+let sknN = 0, sknR = 0;
+function sknAdd(pg) {
+	let n = 0;
+	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
+		if (e._skn || e.closest('.hidden, [hidden], .modal')) return;
+		const t = (D0T.get.call(e) || '').trim();
+		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
+		e._skn = 1; e.classList.add('skn'); n++;
+	});
+	return n;
+}
+function sknSet(el, v, d) {
+	d.set.call(el, v);
+	const t = (D0T.get.call(el) || '').trim();
+	if (el.tagName.toLowerCase() === 'svg' ? !el.childElementCount : !t || t === '—' || t === '…') return;
+	sknEnd(el, true);
+}
+function sknEnd(el, fade) {
+	el._skn = 0; el.classList.remove('skn');
+	if (!fade || RM() || !el.animate || !el.isConnected) return;
+	const k = sknN++;
+	if (!sknR) sknR = requestAnimationFrame(() => { sknN = 0; sknR = 0; });
+	try { el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(k, 8) * 25, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }); } catch (e) {}
+}
+function sknOff() { document.querySelectorAll('.skn').forEach((e) => sknEnd(e, false)); }
 const D0H = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), D0T = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
 if (D0H && D0H.set && D0T && D0T.set && window.Element && Element.prototype.animate) {
-	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
-	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
+	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0H); if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
+	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0T); if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
 }
+
+/* ---------- 12/02 每页记住上次的数据 + 更新中蓝点 + 读失败写原因和「重试」（用户看演示定的）----------
+   页面读成功以后，把这一页脚本写过内容的块（有 id 的）存进手机（localStorage rp_pc:<页>）；下次打开这一页（换页进来、关了 App 再开）
+   新数据还没回来时先放上次的（标 data-stale、点不了），右上角蓝点闪着表示在更新，新数据回来按上面的过渡换掉。
+   只存 PC_OK 里的页：敏感信息、日志、文件、配置和订阅、我的主页、Wi-Fi 这些不存；上网统计和连接只在这次打开时记住（页面本来就留着，不存手机，用户 01:53）。
+   开了面板锁、托管版家里地址只放这次的（rp_once）都不存；退出登录清掉；存的时候带上这台手机钥匙的编号和账号角色，换了就不认 */
+const PC_OK = new Set(['main', 'home', 'dev', 'traf', 'wd', 'proxy', 'apps', 'black', 'auto', 'notice', 'oaf', 'pf', 'split']);
+const PCT = {}, PCL = {}, PCS = {};
+const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[0] + '|' + ME_ROLE.role + '|' + (ME_ROLE.perms || []).join(','); } catch (e) { return ''; } };
+const pcLock = () => { try { return !!(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
+function pcClear() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('rp_pc:')) localStorage.removeItem(k); } } catch (e) {} }
+function pcOk(p) { if (!PC_OK.has(p) || ONCE()) return false; if (pcLock()) { pcClear(); return false; } return true; }
+function pcTouch(el) { const pg = el.closest && el.closest('section.page'); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
+function pcSave(p, force) {
+	if (!pcOk(p)) return;
+	const now = Date.now(); if (!force && now - (PCS[p] || 0) < 15000) return; PCS[p] = now;
+	const pg = document.getElementById('p-' + p), ids = PCT['p-' + p]; if (!pg || !ids || !ids.size) return;
+	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pg.contains(e));
+	const out = {}; let n = 0;
+	for (const e of els) {
+		if (els.some((o) => o !== e && o.contains(e))) continue; // 外面那块存了就够了
+		if (e.querySelector('.skel, .mxg, input[type=password], textarea, [data-sens]') || e.closest('[data-nocache], .hidden')) continue;
+		const h = D0H.get.call(e); if (!h || h.length > 120000) continue;
+		out[e.id] = h; n += h.length;
+	}
+	if (!n || n > 300000) return;
+	const v = JSON.stringify({ v: 1, at: now, who: pcWho(), ids: out });
+	try { localStorage.setItem('rp_pc:' + p, v); } catch (e) { pcClear(); try { localStorage.setItem('rp_pc:' + p, v); } catch (x) {} }
+}
+// 这一块现在是空的 / 骨架 / 「读取中…」/「—」：可以先放上次的
+const pcEmpty = (e) => !!e.querySelector('.skel') || (!e.firstElementChild && /^(|读取中…|—|正在读取…)$/.test((e.textContent || '').trim()));
+function pcRestore(p) {
+	if (PCL[p] || !pcOk(p) || (typeof LK !== 'undefined' && LK.on)) return false;
+	let o = null; try { o = JSON.parse(localStorage.getItem('rp_pc:' + p) || 'null'); } catch (e) {}
+	if (!o || o.v !== 1 || o.who !== pcWho() || Date.now() - o.at > 30 * 864e5) return false;
+	const pg = document.getElementById('p-' + p); if (!pg) return false;
+	let any = false;
+	MX.off++;
+	try {
+		for (const id in o.ids) {
+			const e = document.getElementById(id);
+			if (!e || !pg.contains(e) || !pcEmpty(e)) continue;
+			D0H.set.call(e, o.ids[id]); e.setAttribute('data-stale', ''); e.setAttribute('inert', ''); e.removeAttribute('aria-busy'); e._sk0 = null; any = true;
+		}
+	} finally { MX.off--; }
+	return any;
+}
+// 读成功：去掉「上次的」标记，存一份
+function pcFresh(p) {
+	PCL[p] = 1;
+	const pg = document.getElementById('p-' + p);
+	if (pg) pg.querySelectorAll('[data-stale]').forEach((e) => { e.removeAttribute('data-stale'); e.removeAttribute('inert'); });
+	try { pcSave(p); } catch (e) {}
+}
+addEventListener('visibilitychange', () => { if (document.hidden && typeof page === 'string' && PCL[page]) try { pcSave(page, true); } catch (e) {} });
+// 12/02 点进去先弹出（用户看演示定的）：抽屉马上滑出来，里面先放骨架，数据回来换上（过渡照上面的 MX）；读失败写原因加「重试」，不用等数据回来才弹。
+// title 是已经转义过的 HTML；get 返回数据；draw(box, 数据, 弹窗) 把内容画进 box
+function sheetLoad(title, sk, get, draw, o = {}) {
+	let mm = null, gone = false;
+	const run = async () => {
+		let r;
+		try { r = await get(); } catch (e) {
+			if (!gone && mm && mm.isConnected) mm.querySelector('.shbody').innerHTML = `<div class="empty">${esc(e.message || '没读到')}<div style="margin-top:10px"><button class="btn sm" data-shretry>重试</button></div></div>`;
+			return;
+		}
+		if (gone || !mm || !mm.isConnected) return;
+		draw(mm.querySelector('.shbody'), r, mm);
+	};
+	const p = modal(`<div class="sheethead"><h3 class="ell">${title}</h3><button class="btn sm" data-v="close">${o.btn || '关闭'}</button></div><div class="shbody">${sk}</div>`, (m, close) => {
+		mm = m; if (o.hold) m.dataset.hold = '1';
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-shretry]')) { m.querySelector('.shbody').innerHTML = sk; run(); } });
+		if (o.wire) o.wire(m, close);
+	});
+	p.then(() => { gone = true; }, () => { gone = true; });
+	run();
+	return p;
+}
+// 12/02 按下去就读（用户看演示定的）：手指按下 50 毫秒还没动（不是在滑）就把要读的先发出去，松开、抽屉滑出来时数据已经在路上了。
+// 只读的；3 秒内用不上就丢掉（30-core.js preRead）
+const PRE_PG = { dev: [['black_state'], ['pause_list'], ['dev_own'], ['rl_get']], traf: [['traffic']], usage: [['usage_get', {}, 20000]], proxy: [['groups']], apps: [['app_list', {}, 30000]], black: [['black_state']] };
+function preFor(t) {
+	const nav = t.closest('#sidenav button[data-p], [data-mgo]');
+	if (nav) {
+		const p = nav.dataset.p || nav.dataset.mgo;
+		if (!p || p === page || !canPage(p)) return;
+		(PRE_PG[p] || []).forEach((a) => preRead(...a));
+		if (p === 'conn') preRead('connections', { filter: $('cnFilter').value.trim() });
+		return;
+	}
+	const u = t.closest('[data-usdev]');
+	if (u) return preRead('usage_get', { mac: u.dataset.usdev }, 20000);
+	const dv = t.closest('#dvList [data-i]');
+	if (dv) { if (t.closest('[data-pause], [data-ren], [data-icon], [data-more], .dvin, button, a, input')) return; const d = devices[+dv.dataset.i]; if (d && d.ip) preRead('connections', { filter: d.ip }); return; }
+	if (t.closest('#pgNode, #pgNodes')) { const a = pxAct(); if (a && a.kind === 'other') preRead('px_nodes', { id: a.id }, 20000); return; }
+	if (t.closest('#mFb')) preRead('feedback_diag', {}, 15000);
+}
+{
+	let pT = 0, pX = 0, pY = 0;
+	const stop = () => { clearTimeout(pT); pT = 0; };
+	document.addEventListener('pointerdown', (e) => {
+		stop();
+		if (e.button > 0 || !token || !e.target || !e.target.closest) return;
+		const t = e.target; pX = e.clientX; pY = e.clientY;
+		pT = setTimeout(() => { pT = 0; try { preFor(t); } catch (x) {} }, 50);
+	}, { capture: true, passive: true });
+	document.addEventListener('pointermove', (e) => { if (pT && Math.hypot(e.clientX - pX, e.clientY - pY) > 10) stop(); }, { capture: true, passive: true });
+	document.addEventListener('pointercancel', stop, { capture: true, passive: true });
+	// 50 毫秒内就松开了（很快的点按）：松开时马上读
+	document.addEventListener('pointerup', (e) => { if (!pT) return; stop(); try { preFor(e.target); } catch (x) {} }, { capture: true, passive: true });
+}
+// 首页数据回来以后，趁空闲在后台把设备、上网统计、流量统计先读好（只读，12/02 用户定），第一次点进去就有数据，进去以后蓝点闪着再更新一次。
+// 只做一次；子账号看不了的页、开了面板锁、托管版只放这次的、手机省流量模式不读
+let preDone = 0;
+function prePages() {
+	if (preDone || !token || (typeof LK !== 'undefined' && LK.on) || document.hidden) return;
+	try { if (navigator.connection && navigator.connection.saveData) return; } catch (e) {}
+	preDone = 1;
+	const list = ['dev', 'usage', 'traf'].filter((p) => LOAD[p] && canPage(p) && document.getElementById('p-' + p));
+	const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 400));
+	const next = () => {
+		const p = list.shift();
+		if (!p) return;
+		if (page === p || PCL[p] || document.hidden || (typeof LK !== 'undefined' && LK.on)) return idle(next);
+		Promise.resolve().then(() => LOAD[p](true)).then(() => { if (page !== p) { pcFresh(p); const pg = document.getElementById('p-' + p); if (pg) pg._pre = Date.now(); } }).catch(() => {}).then(() => setTimeout(() => idle(next), 300));
+	};
+	setTimeout(() => idle(next), 1200);
+}
+// 更新中的蓝点（顶栏下面右上角）：页面上已经有东西（不是骨架）、在读新数据时闪；很快读完的（0.15 秒内）不闪
+let udN = 0, udT = 0;
+function udOn() {
+	udN++;
+	clearTimeout(udT);
+	udT = setTimeout(() => {
+		if (!udN || document.querySelector('section.page.on .skel, section.page.on .skn')) return;
+		let d = document.getElementById('udot');
+		if (!d) { d = document.createElement('i'); d.id = 'udot'; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
+		d.classList.add('on');
+	}, 150);
+}
+function udOff() { if (udN > 0) udN--; if (udN) return; clearTimeout(udT); const d = document.getElementById('udot'); if (d) d.classList.remove('on'); }
+// 读失败：页面最上面滑出一条「连不上路由器」+ 原因 +「重试」（首页、概览自己有写，不放）；读成功收起来
+function pgErrOn(e, p) {
+	const pg = document.querySelector('section.page.on');
+	if (!pg || pg.id !== 'p-' + p || /^p-(main|home|luci|lfull|chat|term)$/.test(pg.id)) return false;
+	const has = !!(PCL[p] || pg.querySelector('[data-stale]'));
+	const off = e instanceof OfflineError;
+	// 有上次的数据：短原因 + 显示的是上次的数据；没有：完整原因（比如「隧道断开（Cloudflare 1033）…看门狗会在 1 分钟内自动重连」）
+	const sub = has ? ((off && e.short ? e.short + ' ' : '') + '显示的是上次的数据') : (e.message || '');
+	const html = `<div><b>${off ? '连不上路由器' : '没读到'}</b><span class="muted">${esc(sub)}</span></div><button class="btn sm" data-pgretry>重试</button>`;
+	let b = pg.querySelector(':scope > .pgerr');
+	if (b) { b.innerHTML = html; return true; }
+	b = document.createElement('div'); b.className = 'card pgerr'; b.setAttribute('role', 'alert'); D0H.set.call(b, html);
+	pg.prepend(b);
+	if (!RM() && b.animate) { const h = b.offsetHeight; b.style.overflow = 'hidden'; b.animate([{ height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }, { height: h + 'px', opacity: 1 }], { duration: 320, easing: MXE }).onfinish = () => { b.style.overflow = ''; }; }
+	return true;
+}
+function pgErrOff(p) {
+	const pg = document.getElementById('p-' + p), b = pg && pg.querySelector(':scope > .pgerr');
+	if (!b) return;
+	if (RM() || !b.animate) return b.remove();
+	b.style.overflow = 'hidden';
+	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
+}
+document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });
 /* ---------- 6.0 第 29 项：换路由器——旧路由器打包，新路由器输搬家码 ----------
  * 搬家码 = 官网上的编号 + 钥匙（钥匙不经过官网）。新路由器先看要搬什么，确认后写入；网络设置只给看。只有主账号、只有托管版。 */
 const MV = { out: null, pre: null, code: '' };
@@ -6060,12 +6337,12 @@ function ofRender() {
 		<section class="card list"><div id="ofRules">${rows || '<div class="empty">没有规则</div>'}</div></section>
 		${d.owner ? `<div class="sectitle"><b>今天用了什么</b></div><section class="card list">${(d.users || []).map((u) => `<button class="file ofuse" data-mac="${esc(u.mac)}" type="button" style="background:none"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(u.name || u.mac)}</b></div>${u.online ? '<span class="pill good">在线</span>' : ''}<span class="muted">›</span></button>`).join('') || '<div class="empty">还没有设备</div>'}</section>` : ''}`;
 }
-async function ofUsage(mac) {
-	let r;
-	try { r = await P('oaf_usage', { mac }, 20000); } catch (e) { return toast(e.message, true); }
-	const max = Math.max(1, ...r.list.map((x) => x.t));
-	modal(`<div class="sheethead"><h3>${esc(ofDev(mac))}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${r.list.length ? `<div class="ofuse-l">${r.list.map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${ofDur(x.t)}</span></div><i style="width:${Math.max(3, Math.round((x.t / max) * 100))}%"></i></div>`).join('')}</div>` : '<div class="empty">今天还没用</div>'}`);
+// 12/02 点进去先弹出：抽屉马上滑出来，App 列表先是骨架，读到了按过渡换上；读不到写原因加「重试」（39-motion.js sheetLoad）
+function ofUsage(mac) {
+	return sheetLoad(esc(ofDev(mac)), usBars(), () => P('oaf_usage', { mac }, 20000), (box, r) => {
+		const max = Math.max(1, ...r.list.map((x) => x.t));
+		box.innerHTML = r.list.length ? `<div class="ofuse-l">${r.list.map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${ofDur(x.t)}</span></div><i style="width:${Math.max(3, Math.round((x.t / max) * 100))}%"></i></div>`).join('')}</div>` : '<div class="empty">今天还没用</div>';
+	});
 }
 async function ofEdit(r) {
 	const d = OF.d, isNew = !r, me = r || { name: '', mode: d.limit ? 2 : 1, mac: (d.users[0] || {}).mac || '', time_rules: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start_time: '00:00', end_time: '23:59' }], app_ids: [] };
@@ -10381,8 +10658,7 @@ async function betaApply() {
 	return v && v.beta ? v : null;
 }
 async function compatSheet() {
-	let r;
-	try { r = await P('compat_info', { refresh: true }, 40000); } catch (e) { return toast(e.message, true); }
+	let r = null; // 12/02 点进去先弹出：先放骨架，读到了换上（这个要现场查一遍，最长 40 秒）；读不到写原因加「重试」
 	const owner = ME_ROLE.role !== 'sub';
 	const sw = (k, on, dis) => `<label class="sw"><input type="checkbox" data-sw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${k === 'on' ? '帮助改进兼容性' : '参加尝鲜'}"><i></i></label>`;
 	const draw = (m) => {
@@ -10412,7 +10688,12 @@ async function compatSheet() {
 		}));
 	};
 	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
-	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => draw(m));
+	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => {
+		const box = m.querySelector('[data-body]');
+		const ld = () => { box.innerHTML = skRow().repeat(3); P('compat_info', { refresh: true }, 40000).then((x) => { r = x; if (m.isConnected) draw(m); }, (e) => { if (m.isConnected) box.innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-cretry>重试</button></div></div>`; }); };
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-cretry]')) ld(); });
+		ld();
+	});
 }
 /* #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
  * 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹），跟公告、反馈回复一样排队；点过（包括「以后再说」）不再自己弹，
@@ -10718,9 +10999,19 @@ async function usClick(e) {
 	const r = t.closest('[data-usdev]');
 	if (r) return usOpen(r.dataset.usdev);
 }
+// 12/02 点进去先弹出：抽屉马上滑出来（名字和「在线」「流量」这些字先在，数字和列表是骨架），数据回来按过渡换上；按下去就开始读（39-motion.js preRead）
+const usBars = () => `<div class="skel">${[86, 64, 48, 30, 18].map((w) => `<div class="ofu"><div class="ofu-t"><b class="sk">占位 App 名</b><span class="sk">0 小时 00 分</span></div><i class="sk" style="width:${w}%"></i></div>`).join('')}</div>`;
+const usSk = () => `<div class="skel"><div class="usstat"><div><b class="sk">0 小时 00 分</b><span>在线</span></div><div><b class="sk">000 MB</b><span>流量</span></div></div><span class="sk" style="display:block;width:100%;height:56px;margin-bottom:14px;border-radius:10px"></span>${usBars()}</div>`;
 async function usOpen(mac) {
+	const d0 = ((US.d && US.d.devs) || []).find((x) => x.mac === mac) || { name: mac };
+	let mm = null, gone = false;
+	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
+		mm = m; m.dataset.hold = '1'; // 内容很长时停在 64% 屏高，往上拖再展开（跟快捷操作换节点一样）
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-usretry]')) { m.querySelector('.usbody').innerHTML = usSk(); fill(); } });
+	}).then(() => { gone = true; });
+	const fill = async () => {
 	let r;
-	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
+	try { r = await P('usage_get', { mac }, 20000); } catch (e) { if (!gone && mm) mm.querySelector('.usbody').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-usretry>重试</button></div></div>`; return; }
 	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
 	const g = usGroup(det.doms || [], tbl);
 	// 装了应用过滤（OAF 7）：它认得的 App 时间用它记的（秒），流量用网址对上的；它不认得的（12/01 用户：「App 怎么只有外网的」——
@@ -10757,14 +11048,17 @@ async function usOpen(mac) {
 		if (q && !os.length && !rs.length) return '';
 		return `<details class="usx"${q ? ' open' : ''}><summary>没对上网址的地址 ${q ? os.length + rs.length : xs.length} 个</summary>${os.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${rs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>`;
 	};
-	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
+	if (gone || !mm || !mm.isConnected) return;
+	const m0 = mm;
+	m0.querySelector('.usbody').innerHTML = `<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
 		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
 		<input class="input ussearch" type="search" data-usq placeholder="搜索 App 或网站" aria-label="搜索 App 或网站" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
 		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
 		<div data-usp="app">${bars(apps, 'app')}</div>
-		<div data-usp="site" hidden>${bars(g.sites, 'site')}${usx('')}</div>`,
-	(m) => {
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${usx('')}</div>`;
+	{
+		const m = m0, h3 = m.querySelector('.sheethead h3');
+		if (h3 && dev.name && h3.textContent !== dev.name) h3.textContent = dev.name;
 		m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); }));
 		// 搜索（用户 12/01 16:40「每个设备里面的上网统计都要加个搜索」）：打字即出，App 和网站两边一起筛；网站也按它对上的 App 名字找；没对上网址的地址按公司名、地址找
 		const qi = m.querySelector('[data-usq]');
@@ -10779,7 +11073,9 @@ async function usOpen(mac) {
 		};
 		qi.addEventListener('input', (e) => { if (!e.isComposing) run(); });
 		qi.addEventListener('compositionend', run);
-	});
+	}
+	};
+	fill();
 }
 /* ---------- 6.0 第 24 项：上网设置 ----------
  * 上面一张卡片是 WAN 口现在的状态；下面选上网方式（自动获取 / 宽带拨号 / 固定 IP）和 DNS，改了底部出现「保存」。
@@ -11858,6 +12154,7 @@ $('lgInput').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 $('lgPw').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 function logout(msg) {
 	store.del('rp_token'); store.del('cmcp_token'); store.del('rp_lock'); store.del('rp_dev'); store.del('rp_host'); passClear(); luciForget();
+	try { pcClear(); } catch (e) {} // 12/02 记住的各页数据一起清掉
 	token = null;
 	$('app').classList.add('hidden');
 	$('needcode').classList.add('hidden');

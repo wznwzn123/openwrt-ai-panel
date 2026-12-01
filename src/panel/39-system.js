@@ -3136,8 +3136,7 @@ async function betaApply() {
 	return v && v.beta ? v : null;
 }
 async function compatSheet() {
-	let r;
-	try { r = await P('compat_info', { refresh: true }, 40000); } catch (e) { return toast(e.message, true); }
+	let r = null; // 12/02 点进去先弹出：先放骨架，读到了换上（这个要现场查一遍，最长 40 秒）；读不到写原因加「重试」
 	const owner = ME_ROLE.role !== 'sub';
 	const sw = (k, on, dis) => `<label class="sw"><input type="checkbox" data-sw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${k === 'on' ? '帮助改进兼容性' : '参加尝鲜'}"><i></i></label>`;
 	const draw = (m) => {
@@ -3167,7 +3166,12 @@ async function compatSheet() {
 		}));
 	};
 	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
-	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => draw(m));
+	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => {
+		const box = m.querySelector('[data-body]');
+		const ld = () => { box.innerHTML = skRow().repeat(3); P('compat_info', { refresh: true }, 40000).then((x) => { r = x; if (m.isConnected) draw(m); }, (e) => { if (m.isConnected) box.innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-cretry>重试</button></div></div>`; }); };
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-cretry]')) ld(); });
+		ld();
+	});
 }
 /* #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
  * 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹），跟公告、反馈回复一样排队；点过（包括「以后再说」）不再自己弹，

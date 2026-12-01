@@ -21,16 +21,22 @@ function renderSub(o) {
 async function pxNodeSheet() {
 	const a = pxAct();
 	if (!a || a.kind !== 'other') return;
-	let r; try { r = await P('px_nodes', { id: a.id }, 20000); } catch (e) { return handleErr(e); }
+	// 12/02 点进去先弹出：节点列表先是骨架，读到了换上；按下去就开始读（preRead）；读不到写原因加「重试」
+	let r = null, mm = null;
+	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">还没有节点，到插件原版页面里添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
 	const D = {};
 	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
 	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直接连到节点服务器要多久，只看通不通、远不远。点节点切换，会重启 ${esc(a.name)}，断网十几秒。</p>
-		<div data-l>${r.list.map(row).join('') || '<div class="empty">还没有节点，到插件原版页面里添加或订阅</div>'}</div>`, (m) => {
+		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
+		mm = m; m.dataset.hold = '1';
 		const t = m.querySelector('[data-t]');
+		t.disabled = true;
+		m.addEventListener('click', (e) => { if (e.target.closest('[data-lretry]')) { m.querySelector('[data-l]').innerHTML = skRow().repeat(6); get(); } });
+		get();
 		t.onclick = () => busy(t, async () => { const d = await P('px_delay', { id: a.id }, 60000); Object.assign(D, d.list || {}); for (const n of r.list) if (D[n.id] == null && n.addr) D[n.id] = 0; m.querySelector('[data-l]').innerHTML = r.list.map(row).join(''); }, '测速中');
 	});
-	const id = typeof v === 'string' && v.startsWith('n:') ? v.slice(2) : null, n = r.list.find((x) => x.id === id);
+	const id = typeof v === 'string' && v.startsWith('n:') ? v.slice(2) : null, n = r && r.list.find((x) => x.id === id);
 	if (!n || n.id === r.cur) return;
 	if (!(await confirmBox('切换到「' + n.name + '」', '要重启 ' + a.name + '，全家网络中断十几秒，这个面板也可能暂时连不上。', '切换'))) return;
 	busy(null, async () => { await P('px_set', { id: a.id, node: n.id }); toast('已切换，' + a.name + ' 正在重启'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
@@ -417,9 +423,9 @@ async function closeAll(btn) {
 }
 $('cnCloseAll').onclick = (e) => closeAll(e.currentTarget);
 async function modeSheet() {
-	let st = null; try { st = await state(); } catch (e) {}
+	// 12/02 点进去先弹出：先用手里有的（S.state、S.mode），没有的那一排先点不了，读到了再标上现在用的
+	const st0 = S.state && Date.now() - S.stateAt <= 30000 ? S.state : null, st = st0;
 	let cur = S.mode;
-	if (!cur) try { cur = (await P('overview')).clash?.mode; } catch (e) {}
 	modal(`<div class="sheethead"><h3>切换模式</h3><button class="btn sm" data-v="close">完成</button></div>
 		<div class="muted" style="font-weight:600">代理模式（立即生效）</div>
 		<div class="chips wrapc" data-m>${Object.keys(MODE).map((m) => `<button class="chip ${m === cur ? 'on' : ''}" data-mode="${m}">${MODE[m]}</button>`).join('')}</div>
@@ -427,6 +433,9 @@ async function modeSheet() {
 		<div class="chips wrapc" data-r>${['fake-ip', 'fake-ip-tun', 'fake-ip-mix'].map((m) => `<button class="chip ${st && st.cfg.en_mode === m ? 'on' : ''}" data-run="${m}">${RUNM[m]}</button>`).join('')}</div>
 		<div class="notice" style="margin-top:14px">规则：按规则分流（推荐）；全局：全部走代理；直连：全部不走代理。</div>`,
 	(m) => {
+		const mark = (sel, k, v) => $$(sel, m).forEach((x) => { x.classList.toggle('on', x.dataset[k] === v); x.disabled = false; });
+		if (!st0) { $$('[data-run]', m).forEach((x) => (x.disabled = true)); state().then((s2) => m.isConnected && mark('[data-run]', 'run', s2.cfg.en_mode)).catch(() => $$('[data-run]', m).forEach((x) => (x.disabled = false))); }
+		if (!cur) { $$('[data-mode]', m).forEach((x) => (x.disabled = true)); P('overview').then((o) => m.isConnected && mark('[data-mode]', 'mode', o.clash?.mode)).catch(() => $$('[data-mode]', m).forEach((x) => (x.disabled = false))); }
 		$$('[data-mode]', m).forEach((b) => (b.onclick = () => busy(null, async () => { if (b.classList.contains('on')) return; if (await setMode(b.dataset.mode)) $$('[data-mode]', m).forEach((x) => x.classList.toggle('on', x === b)); })));
 		$$('[data-run]', m).forEach((b) => (b.onclick = () => busy(null, async () => { if (b.classList.contains('on')) return; await setRun(b.dataset.run); $$('[data-run]', m).forEach((x) => x.classList.toggle('on', x === b)); })));
 	});
