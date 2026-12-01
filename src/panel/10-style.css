@@ -1081,9 +1081,9 @@ input[type=checkbox]:focus-visible{outline:2px solid var(--brand);outline-offset
 /* 跟手波纹：列表行、底栏、侧边菜单按下时，从手指的位置扩散一圈浅色（39-motion.js 放进去；用自定义标签 x-rip，免得碰到「最后一个 span」这类样式） */
 .ripc{position:relative}
 x-rip{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;overflow:hidden;pointer-events:none;-webkit-mask-image:-webkit-radial-gradient(white,black)}
-x-rip>i{position:absolute;border-radius:50%;background:currentColor;opacity:.1;transform:scale(0);animation:ripIn .55s var(--dec) forwards}
-:root.dark x-rip>i{opacity:.14}
-x-rip.up>i{opacity:0;transition:opacity .38s var(--ease)}
+x-rip>x-ri{display:block;position:absolute;border-radius:50%;background:currentColor;opacity:.1;transform:scale(0);animation:ripIn .55s var(--dec) forwards}
+:root.dark x-rip>x-ri{opacity:.14}
+x-rip.up>x-ri{opacity:0;transition:opacity .38s var(--ease)}
 @keyframes ripIn{to{transform:scale(1)}}
 /* 液态滑块：拖动时圆钮压扁变宽，松开弹回圆的；走过的一段是蓝色（--p 由脚本跟着值改） */
 input[type=range]{-webkit-appearance:none;appearance:none;height:28px;margin:0;background:transparent;cursor:pointer;touch-action:pan-y}

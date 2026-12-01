@@ -147,6 +147,7 @@ function roll(el, v, fmt) {
 
 /* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
+const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
 const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
@@ -156,10 +157,25 @@ if (window.PointerEvent) {
 		if (!el || el.disabled || el.closest('.skel')) return;
 		const r = el.getBoundingClientRect();
 		if (!r.width || !r.height) return;
-		const x = e.clientX - r.left, y = e.clientY - r.top, R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
-		if (getComputedStyle(el).position === 'static') el.classList.add('ripc');
-		const w = document.createElement('x-rip'), i = document.createElement('i');
+		const cs = getComputedStyle(el);
+		if (cs.position === 'static') el.classList.add('ripc');
+		// 里面那层也用自定义标签 x-ri：用 <i> 会被「.mact i」「.sidenav button i」这类图标样式套上，变成一个灰色小方块（12/02）
+		const w = document.createElement('x-rip'), i = document.createElement('x-ri');
 		w.setAttribute('aria-hidden', 'true');
+		// 12/02 用户截图「动效都只有一个方框」：列表行自己是直角、放在圆角卡片里，波纹照着直角画就是个方块。
+		// 行自己没圆角时：贴着卡片角的那个角跟卡片一样圆，不贴的用 12px；左右往卡片内边距里放宽一点（不贴着字）
+		let ex = 0;
+		if (Math.max(...RIP_R(cs)) < 4) {
+			let card = null;
+			for (let q = el.parentElement, n = 0; q && n < 6; n++, q = q.parentElement) { const pc = getComputedStyle(q); if (Math.max(...RIP_R(pc)) >= 8 && (pc.backgroundColor !== 'rgba(0, 0, 0, 0)' || pc.boxShadow !== 'none')) { card = q; break; } }
+			if (card) {
+				const c = card.getBoundingClientRect(), cr = RIP_R(getComputedStyle(card)), gl = r.left - c.left, gr = c.right - r.right;
+				if (gl > 7 && gr > 7) ex = Math.min(10, gl - 4, gr - 4);
+				const T = Math.abs(r.top - c.top) < 2, B = Math.abs(r.bottom - c.bottom) < 2, Lt = gl - ex < 2, Rt = gr - ex < 2, small = Math.min(12, r.height / 2);
+				w.style.cssText = `left:${-ex}px;right:${-ex}px;border-radius:${T && Lt ? cr[0] : small}px ${T && Rt ? cr[1] : small}px ${B && Rt ? cr[2] : small}px ${B && Lt ? cr[3] : small}px`;
+			}
+		}
+		const x = e.clientX - r.left + ex, y = e.clientY - r.top, R = Math.hypot(Math.max(x, r.width + 2 * ex - x), Math.max(y, r.height - y));
 		i.style.cssText = `left:${x - R}px;top:${y - R}px;width:${R * 2}px;height:${R * 2}px`;
 		w.appendChild(i); el.appendChild(w);
 		const t0 = Date.now();

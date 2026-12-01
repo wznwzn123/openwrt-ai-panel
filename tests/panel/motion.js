@@ -130,7 +130,7 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.goto('http://panel.test/panel/?p=conn'); await page.waitForTimeout(1500);
 		const r = await page.locator('#cnList .file').first().boundingBox();
 		await page.mouse.move(r.x + 50, r.y + 20); await page.mouse.down(); await page.waitForTimeout(120);
-		const rip = await page.evaluate(() => { const w = document.querySelector('#cnList .file x-rip > i'); if (!w) return null; const a = w.getBoundingClientRect(); return { cx: Math.round(a.left + a.width / 2), cy: Math.round(a.top + a.height / 2) }; });
+		const rip = await page.evaluate(() => { const w = document.querySelector('#cnList .file x-rip > x-ri'); if (!w) return null; const a = w.getBoundingClientRect(); return { cx: Math.round(a.left + a.width / 2), cy: Math.round(a.top + a.height / 2) }; });
 		ok('按下列表行出现波纹', !!rip);
 		ok('波纹从手指的位置扩散', rip && Math.abs(rip.cx - (r.x + 50)) < 3 && Math.abs(rip.cy - (r.y + 20)) < 3, JSON.stringify(rip));
 		await page.screenshot({ path: path.join(OUT, 'motion-ripple.png'), clip: { x: 0, y: r.y - 10, width: 390, height: 100 } });
