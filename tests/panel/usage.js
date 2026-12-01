@@ -113,12 +113,22 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		await page.screenshot({ path: path.join(SHOT, `usage-site-${w}${dark ? '-dark' : ''}.png`) });
 		await page.locator('.modal [data-v="close"]').first().click(); await W(400);
 		// 5. 装了应用过滤（OAF 7）：App 时间用它的
-		S.d.oaf = 'fwx'; S.apps = [{ id: 1, name: '抖音', t: 3000 }, { id: 2, name: '微信', t: 1200 }];
+		S.d.oaf = 'fwx'; S.apps = [{ id: 1, name: '抖音', t: 3000 }, { id: 2, name: '微信', t: 1200 }, { id: 3, name: 'tele gram', t: 600 }];
 		await goU();
 		ok('装了新版应用过滤：不再显示扩展插件' + T, (await page.locator('[data-usoaf]').count()) === 0);
 		await page.click(`[data-usdev="${PH}"]`); await W(900);
 		md = await txt('.modal [data-usp="app"]');
-		ok('装了应用过滤：App 时间用它记的（抖音 50 分钟，流量照网址对上的；微信没对上的不写流量；按地址认的不再加进来）' + T, /抖音\s*50 分钟 · 350 MB/.test(md) && /微信\s*20 分钟/.test(md) && !/微信\s*20 分钟 ·/.test(md) && !/Telegram/.test(md), md);
+		ok('装了应用过滤：它认得的 App 时间用它记的（抖音 50 分钟，流量照网址对上的；微信没对上网址的不写流量）' + T, /抖音\s*50 分钟 · 350 MB/.test(md) && /微信\s*20 分钟/.test(md) && !/微信\s*20 分钟 ·/.test(md), md);
+		// 12/01 用户「App 怎么只有外网的」：应用过滤不认得的，网址表、服务器地址认出来的照样列出来
+		ok('应用过滤不认得的：网址认出来的微博、哔哩哔哩照样列出来' + T, /微博\s*25 分钟 · 10\.0 MB/.test(md) && /哔哩哔哩\s*8 分钟 · 90\.0 MB/.test(md), md);
+		ok('应用过滤认得的（名字空格大小写不同也算）：用它的时间，按服务器地址认的不再加' + T, /tele gram\s*10 分钟/.test(md) && !/Telegram/.test(md) && (await page.locator('.modal [data-usp="app"] .ofu').count()) === 5, md);
+		await page.locator('.modal [data-v="close"]').first().click(); await W(400);
+		// 应用过滤记的时间比设备在线时间长（它从 0 点算）：不超过在线时间
+		S.apps = [{ id: 1, name: '抖音', t: 7200 }];
+		await goU(); await page.click(`[data-usdev="${PH}"]`); await W(900);
+		md = await txt('.modal [data-usp="app"]');
+		ok('App 时间不比设备在线时间长（抖音应用过滤记 2 小时，在线 1 小时 4 分钟）' + T, /抖音\s*1 小时 4 分钟 · 350 MB/.test(md) && !/2 小时/.test(md), md);
+		ok('应用过滤不认得时，按服务器地址认的照样加进来（Telegram）' + T, /Telegram\s*20 分钟 · 7\.0 MB/.test(md), md);
 		await page.locator('.modal [data-v="close"]').first().click(); await W(400);
 		// 6. 硬件加速、记不了网站
 		S.d.hw = true; S.d.dns = false; S.d.why = 'Nikki 接管了 DNS，dnsmasq 看不到查询';

@@ -3654,7 +3654,7 @@ $('dock').onclick = async (e) => {
 	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和它的原版页面里。' : '这台路由器没装代理插件。'}</p>`}
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" data-x="conn">连接诊断</button><button class="btn blue" data-x="dns">DNS 诊断</button></div>
 		<div data-qn></div>`,
-		(m, close) => { if (m.querySelector('[data-g]')) renderQuick(m.querySelector('[data-g]'), () => close()); m.querySelector('[data-qedit]').onclick = () => { close(); quickEdit(); }; $$('[data-x]', m).forEach((x) => (x.onclick = () => { close(); diagSheet(x.dataset.x); })); quickNodes(m.querySelector('[data-qn]'), close); });
+		(m, close) => { m.dataset.hold = '1'; if (m.querySelector('[data-g]')) renderQuick(m.querySelector('[data-g]'), () => close()); m.querySelector('[data-qedit]').onclick = () => { close(); quickEdit(); }; $$('[data-x]', m).forEach((x) => (x.onclick = () => { close(); diagSheet(x.dataset.x); })); quickNodes(m.querySelector('[data-qn]'), close); });
 };
 
 
@@ -5411,12 +5411,53 @@ function sheetFit(m) {
 	const b = m.querySelector(':scope>.modalbox');
 	if (!b) return;
 	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
-	if (b.scrollHeight < vh * 1.3 || off < 60) return; // 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	// 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	if (b.scrollHeight < vh * 1.3 || off < 60) return sheetGrow(b, !!m.dataset.hold);
 	b._dt = off;
 	b.classList.add('dt', 'dthalf');
 	b.style.transform = 'translateY(100%)';
 	void b.offsetWidth;
 	dtTo(b, off, true);
+	dtWire(b);
+}
+/* 内容后来才读到的弹窗（先写「读取中…」）：高度变了从原来的位置滑过去，不跳一下。
+   标了 data-hold 的（下面是一长串列表，比如快捷操作里的换节点）读完要顶到最高时，停在原来的高度（不低于 64% 屏高），
+   往上拖、在里面滑才展开（用户 12/01 16:28「节点读完了又自己成全屏了」）。手指碰过弹窗以后就不再自己停到中间 */
+function sheetGrow(b, hold) {
+	if (!window.ResizeObserver) return;
+	let h0 = b.offsetHeight, touched = false;
+	const t = () => { touched = true; };
+	b.addEventListener('touchstart', t, { passive: true, once: true });
+	b.addEventListener('wheel', t, { passive: true, once: true });
+	const ro = new ResizeObserver(() => {
+		const m = b.parentElement;
+		if (!b.isConnected || !m || m.classList.contains('closing') || b.classList.contains('dt')) return ro.disconnect();
+		const h = b.offsetHeight, d = h - h0;
+		if (!d) return;
+		h0 = h;
+		if (b.classList.contains('drag') || b.style.transform || RM()) return;
+		// 正在弹出来（弹出动画还在跑）：动画自己会走到新位置
+		const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
+		if (hold && !touched && d > 0 && !b.scrollTop && b.scrollHeight > b.clientHeight + 2) {
+			const keep = Math.max(h - d, Math.round(innerHeight * DT_H)), off = h - keep;
+			if (off >= 60) {
+				const vis = b.getBoundingClientRect().top;
+				b.classList.add('dt'); // 停掉弹出动画，从现在看到的位置接着走
+				const nat = b.getBoundingClientRect().top;
+				b._dt = off; b._dtK = keep;
+				b.classList.add('dthalf');
+				b.style.transform = `translateY(${run ? Math.round(vis - nat) : d}px)`;
+				void b.offsetWidth;
+				dtTo(b, off, true);
+				ro.disconnect();
+				return dtWire(b);
+			}
+		}
+		if (Math.abs(d) >= 40 && !run && b.animate) try { b.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' }); } catch (e) {}
+	});
+	ro.observe(b);
+}
+function dtWire(b) {
 	// 点输入框、或者用键盘跳到藏在屏幕下面的按钮：展开
 	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.getBoundingClientRect().bottom > innerHeight) dtFull(b); });
 	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
@@ -5426,7 +5467,7 @@ function sheetFit(m) {
 		const ro = new ResizeObserver(() => {
 			if (!b.isConnected) return ro.disconnect();
 			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
-			const o = Math.round(b.offsetHeight - innerHeight * DT_H);
+			const o = Math.round(b.offsetHeight - (b._dtK || innerHeight * DT_H));
 			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { b._dt = o; b.style.transform = `translateY(${o}px)`; }
 		});
 		ro.observe(b);
@@ -10415,17 +10456,25 @@ async function usOpen(mac) {
 	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
 	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
 	const g = usGroup(det.doms || [], tbl);
-	// 装了应用过滤（OAF 7）：App 的时间用它记的（秒），流量用网址对上的（名字一样才对得上）
-	let apps = g.apps;
-	if (Array.isArray(det.apps) && det.apps.length) { const byName = new Map(g.apps.map((a) => [a.name, a])); apps = det.apps.map((a) => ({ name: a.name, mins: a.t / 60, b: (byName.get(a.name) || {}).b || 0, oaf: true })).sort((x, y) => y.mins - x.mins); }
-	// 对不上网址的地址：按服务器地址认公司；只有一个 App 的公司算进那个 App（装了应用过滤的用它的，不再加）
-	const xs = det.x || [], T = xs.length ? await usIps().catch(() => null) : null, xg = usXGroup(xs, T);
-	if (!(Array.isArray(det.apps) && det.apps.length)) for (const o of xg.orgs) {
-		const a = o.app && tbl && tbl.byId.get(o.app);
-		if (!a) continue;
-		const cur = apps.find((x) => x.name === a[1]);
-		if (cur) { cur.mins = Math.max(cur.mins, o.mins); cur.b += o.b; } else apps.push({ name: a[1], mins: o.mins, b: o.b });
+	// 装了应用过滤（OAF 7）：它认得的 App 时间用它记的（秒），流量用网址对上的；它不认得的（12/01 用户：「App 怎么只有外网的」——
+	// OAF 只认出 YouTube、Google 这几个，微信、抖音、哔哩哔哩都是网址表认出来的）照样按网址、按服务器地址列出来。名字去掉空格、不分大小写对
+	const nk = (s) => String(s || '').toLowerCase().replace(/[\s·・_-]+/g, '');
+	const apps = g.apps.map((a) => ({ ...a })), byN = new Map(apps.map((a) => [nk(a.name), a])), oafN = new Set();
+	if (Array.isArray(det.apps)) for (const a of det.apps) {
+		const k = nk(a.name), cur = byN.get(k);
+		oafN.add(k);
+		if (cur) { cur.mins = a.t / 60; cur.oaf = true; } else { const x = { name: a.name, mins: a.t / 60, b: 0, oaf: true }; apps.push(x); byN.set(k, x); }
 	}
+	// 对不上网址的地址：按服务器地址认公司；只有一个 App 的公司算进那个 App（应用过滤认得的 App 用它的时间，不再加）
+	const xs = det.x || [], T = xs.length ? await usIps().catch(() => null) : null, xg = usXGroup(xs, T);
+	for (const o of xg.orgs) {
+		const a = o.app && tbl && tbl.byId.get(o.app);
+		if (!a || oafN.has(nk(a[1]))) continue;
+		const cur = byN.get(nk(a[1]));
+		if (cur) { cur.mins = Math.max(cur.mins, o.mins); cur.b += o.b; } else { const x = { name: a[1], mins: o.mins, b: o.b }; apps.push(x); byN.set(nk(a[1]), x); }
+	}
+	// 一个 App 用的时间不会比这台设备今天在线的还长（应用过滤从 0 点算起、按它自己的办法算，会比面板记的在线时间长：12/01 YouTube 2 小时、在线 1 小时 10 分钟）
+	if (dev.act > 0) for (const a of apps) a.mins = Math.min(a.mins, dev.act);
 	apps.sort((x, y) => y.mins - x.mins || y.b - x.b);
 	US.tab = 'app';
 	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);

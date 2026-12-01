@@ -243,12 +243,53 @@ function sheetFit(m) {
 	const b = m.querySelector(':scope>.modalbox');
 	if (!b) return;
 	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
-	if (b.scrollHeight < vh * 1.3 || off < 60) return; // 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	// 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	if (b.scrollHeight < vh * 1.3 || off < 60) return sheetGrow(b, !!m.dataset.hold);
 	b._dt = off;
 	b.classList.add('dt', 'dthalf');
 	b.style.transform = 'translateY(100%)';
 	void b.offsetWidth;
 	dtTo(b, off, true);
+	dtWire(b);
+}
+/* 内容后来才读到的弹窗（先写「读取中…」）：高度变了从原来的位置滑过去，不跳一下。
+   标了 data-hold 的（下面是一长串列表，比如快捷操作里的换节点）读完要顶到最高时，停在原来的高度（不低于 64% 屏高），
+   往上拖、在里面滑才展开（用户 12/01 16:28「节点读完了又自己成全屏了」）。手指碰过弹窗以后就不再自己停到中间 */
+function sheetGrow(b, hold) {
+	if (!window.ResizeObserver) return;
+	let h0 = b.offsetHeight, touched = false;
+	const t = () => { touched = true; };
+	b.addEventListener('touchstart', t, { passive: true, once: true });
+	b.addEventListener('wheel', t, { passive: true, once: true });
+	const ro = new ResizeObserver(() => {
+		const m = b.parentElement;
+		if (!b.isConnected || !m || m.classList.contains('closing') || b.classList.contains('dt')) return ro.disconnect();
+		const h = b.offsetHeight, d = h - h0;
+		if (!d) return;
+		h0 = h;
+		if (b.classList.contains('drag') || b.style.transform || RM()) return;
+		// 正在弹出来（弹出动画还在跑）：动画自己会走到新位置
+		const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
+		if (hold && !touched && d > 0 && !b.scrollTop && b.scrollHeight > b.clientHeight + 2) {
+			const keep = Math.max(h - d, Math.round(innerHeight * DT_H)), off = h - keep;
+			if (off >= 60) {
+				const vis = b.getBoundingClientRect().top;
+				b.classList.add('dt'); // 停掉弹出动画，从现在看到的位置接着走
+				const nat = b.getBoundingClientRect().top;
+				b._dt = off; b._dtK = keep;
+				b.classList.add('dthalf');
+				b.style.transform = `translateY(${run ? Math.round(vis - nat) : d}px)`;
+				void b.offsetWidth;
+				dtTo(b, off, true);
+				ro.disconnect();
+				return dtWire(b);
+			}
+		}
+		if (Math.abs(d) >= 40 && !run && b.animate) try { b.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' }); } catch (e) {}
+	});
+	ro.observe(b);
+}
+function dtWire(b) {
 	// 点输入框、或者用键盘跳到藏在屏幕下面的按钮：展开
 	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.getBoundingClientRect().bottom > innerHeight) dtFull(b); });
 	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
@@ -258,7 +299,7 @@ function sheetFit(m) {
 		const ro = new ResizeObserver(() => {
 			if (!b.isConnected) return ro.disconnect();
 			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
-			const o = Math.round(b.offsetHeight - innerHeight * DT_H);
+			const o = Math.round(b.offsetHeight - (b._dtK || innerHeight * DT_H));
 			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { b._dt = o; b.style.transform = `translateY(${o}px)`; }
 		});
 		ro.observe(b);

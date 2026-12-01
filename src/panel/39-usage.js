@@ -156,17 +156,25 @@ async function usOpen(mac) {
 	try { r = await P('usage_get', { mac }, 20000); } catch (e) { return toast(e.message, true); }
 	const tbl = await splTbl().catch(() => null), det = r.det, dev = (r.devs || []).find((x) => x.mac === mac) || { name: mac, act: 0, b: 0 };
 	const g = usGroup(det.doms || [], tbl);
-	// 装了应用过滤（OAF 7）：App 的时间用它记的（秒），流量用网址对上的（名字一样才对得上）
-	let apps = g.apps;
-	if (Array.isArray(det.apps) && det.apps.length) { const byName = new Map(g.apps.map((a) => [a.name, a])); apps = det.apps.map((a) => ({ name: a.name, mins: a.t / 60, b: (byName.get(a.name) || {}).b || 0, oaf: true })).sort((x, y) => y.mins - x.mins); }
-	// 对不上网址的地址：按服务器地址认公司；只有一个 App 的公司算进那个 App（装了应用过滤的用它的，不再加）
-	const xs = det.x || [], T = xs.length ? await usIps().catch(() => null) : null, xg = usXGroup(xs, T);
-	if (!(Array.isArray(det.apps) && det.apps.length)) for (const o of xg.orgs) {
-		const a = o.app && tbl && tbl.byId.get(o.app);
-		if (!a) continue;
-		const cur = apps.find((x) => x.name === a[1]);
-		if (cur) { cur.mins = Math.max(cur.mins, o.mins); cur.b += o.b; } else apps.push({ name: a[1], mins: o.mins, b: o.b });
+	// 装了应用过滤（OAF 7）：它认得的 App 时间用它记的（秒），流量用网址对上的；它不认得的（12/01 用户：「App 怎么只有外网的」——
+	// OAF 只认出 YouTube、Google 这几个，微信、抖音、哔哩哔哩都是网址表认出来的）照样按网址、按服务器地址列出来。名字去掉空格、不分大小写对
+	const nk = (s) => String(s || '').toLowerCase().replace(/[\s·・_-]+/g, '');
+	const apps = g.apps.map((a) => ({ ...a })), byN = new Map(apps.map((a) => [nk(a.name), a])), oafN = new Set();
+	if (Array.isArray(det.apps)) for (const a of det.apps) {
+		const k = nk(a.name), cur = byN.get(k);
+		oafN.add(k);
+		if (cur) { cur.mins = a.t / 60; cur.oaf = true; } else { const x = { name: a.name, mins: a.t / 60, b: 0, oaf: true }; apps.push(x); byN.set(k, x); }
 	}
+	// 对不上网址的地址：按服务器地址认公司；只有一个 App 的公司算进那个 App（应用过滤认得的 App 用它的时间，不再加）
+	const xs = det.x || [], T = xs.length ? await usIps().catch(() => null) : null, xg = usXGroup(xs, T);
+	for (const o of xg.orgs) {
+		const a = o.app && tbl && tbl.byId.get(o.app);
+		if (!a || oafN.has(nk(a[1]))) continue;
+		const cur = byN.get(nk(a[1]));
+		if (cur) { cur.mins = Math.max(cur.mins, o.mins); cur.b += o.b; } else { const x = { name: a[1], mins: o.mins, b: o.b }; apps.push(x); byN.set(nk(a[1]), x); }
+	}
+	// 一个 App 用的时间不会比这台设备今天在线的还长（应用过滤从 0 点算起、按它自己的办法算，会比面板记的在线时间长：12/01 YouTube 2 小时、在线 1 小时 10 分钟）
+	if (dev.act > 0) for (const a of apps) a.mins = Math.min(a.mins, dev.act);
 	apps.sort((x, y) => y.mins - x.mins || y.b - x.b);
 	US.tab = 'app';
 	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);
