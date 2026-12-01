@@ -1,7 +1,9 @@
 P.update_check = function(a) {
 	let v = ver_info(), cf = '/tmp/cmcp_latest.json', c = null, hubdown = false;
 	try { c = json(readfile(cf) ?? 'null'); } catch (e) {}
-	if (!c || a?.force || time() - (c.at ?? 0) > 3600) {
+	// 12/02：过期了（超过 1 小时）先回上次问到的，后台去问官网（swr_bg）；自己点「检查更新」（force）和没有缓存的照旧当场问
+	if (c && !a?.force && time() - (c.at ?? 0) > 3600) swr_bg('upd');
+	else if (!c || a?.force) {
 		let hub = match(readfile(ETC + '/hub.conf') ?? '', /(^|\n)HUB=(https?:\/\/[^\n]+)/)?.[2] ?? 'https://yrlove520.com';
 		let j = null, o = sh(sprintf('curl -s -m 12 %s', shq(hub + '/api/router/version'))).out;
 		try { j = json(o); } catch (e) {}

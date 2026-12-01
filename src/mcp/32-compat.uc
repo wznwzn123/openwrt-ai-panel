@@ -187,6 +187,8 @@ P.update_check = function(a) {
 	let c = cmcp_readj(VP_C, null), p = null;
 	// 官网刚才连不上（stale）：不再等一次，用上次问到的
 	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
+	// 12/02：问过但超过 10 分钟了：先用上次问到的，后台再问（swr_bg）
+	else if (!a?.force && type(c) == 'object' && c.v == (r.cur ?? '') && time() - (+c.at || 0) < 86400) { p = vp_ok(c.push, r.cur); swr_bg('upd'); }
 	else if (!r.stale) p = vp_ask(r.cur);
 	if (p) r.vpush = p;
 	return r;

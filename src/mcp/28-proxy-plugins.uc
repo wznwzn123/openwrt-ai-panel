@@ -77,6 +77,8 @@ P.fb_replies = function(a) {
 	let cc = null; try { cc = json(readfile(fb_cache()) ?? 'null'); } catch (e) {}
 	let list = null;
 	if (!a?.force && type(cc) == 'object' && time() - (cc.at ?? 0) < 45 && type(cc.list) == 'array') list = cc.list;
+	// 12/02：过期了（超过 45 秒）先回上次的，后台去取新的；面板 1 分钟后再问就是新的
+	else if (!a?.force && !a?.sync && type(cc) == 'object' && type(cc.list) == 'array' && time() - (cc.at ?? 0) < 86400) { list = cc.list; swr_bg('fb', fb_uid()); }
 	if (list == null) {
 		let o = null;
 		try { o = hub_call('/api/dev/fb', { uid: fb_uid() }, 10); } catch (e) {}

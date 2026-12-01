@@ -164,6 +164,15 @@ const OC_JOBS = {
 
 function ucur() { let c = require('uci').cursor(); c.load('openclash'); return c; }
 function bg(cmd) { sh(sprintf('nohup sh -c %s >/dev/null 2>&1 </dev/null &', shq(cmd))); }
+// 12/02 慢接口先回缓存（官网公告、反馈进度、有没有新版本、托管服务到期时间）：缓存过期了照样先回上次的，
+// 后台再去官网取新的（90-rpc.uc 的 CMCP_CLI=bg），下次打开就是新的。同一样东西 60 秒内只取一次；没有缓存（刚重启）照旧当场取
+function swr_bg(k, uid) {
+	let lk = '/tmp/cmcp_swr.' + k + (uid ? '.' + uid : ''), st = stat(lk);
+	if (st && time() - st.mtime < 60) return;
+	writefile(lk, '' + time());
+	// 网页服务给的 REQUEST_METHOD 等会传下去，要去掉，不然后台那一半会当成网页请求
+	bg(sprintf('unset REQUEST_METHOD CONTENT_LENGTH PATH_INFO QUERY_STRING; CMCP_CLI=bg CMCP_BG=%s CMCP_BG_UID=%s sh %s', k, uid ?? '', shq(getenv('SCRIPT_FILENAME') || '/www-claude-mcp/cgi-bin/mcp')));
+}
 function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
 function opt_val(v) {
 	if (type(v) == 'array') return map(v, (x) => '' + x);

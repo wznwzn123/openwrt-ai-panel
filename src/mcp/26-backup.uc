@@ -77,7 +77,9 @@ P.svc_info = function(a) {
 	let c = hub_conf(true);
 	if (!c) return { hosted: false };
 	let cf = '/tmp/cmcp_svc.json', o = cmcp_readj(cf, null);
-	if (!o || a?.force || time() - (o.at ?? 0) > 3600) {
+	// 12/02：过期了先回上次的，后台去问（swr_bg）；没有缓存、续期以后（force）照旧当场问
+	if (o && !a?.force && time() - (o.at ?? 0) > 3600) swr_bg('svc');
+	else if (!o || a?.force) {
 		let r = null;
 		try { r = hub_call('/api/dev/info'); } catch (e) {}
 		if (r) { o = { at: time(), exp: r.exp ?? 0, off: !!r.off, why: r.off ? (r.offWhy == 'exp' ? 'exp' : 'admin') : null, files: !!r.files }; writefile(cf, sprintf('%J', o)); }

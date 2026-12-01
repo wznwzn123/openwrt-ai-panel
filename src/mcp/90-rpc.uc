@@ -193,6 +193,19 @@ function main() {
 		print(sprintf('%J\n', r));
 		return;
 	}
+	// 12/02 慢接口先回缓存的后台那一半（21-devices.uc swr_bg 起的）：只从路由器自己的命令行起，网页服务一定会设 REQUEST_METHOD
+	if (getenv('CMCP_CLI') == 'bg' && getenv('REQUEST_METHOD') == null) {
+		let k = getenv('CMCP_BG') ?? '', u = getenv('CMCP_BG_UID') ?? '';
+		if (re_all(u, /^[a-z2-9]{12}$/)) DEV = { uid: u };
+		try {
+			if (k == 'ann') CL.ann_fetch(8);
+			else if (k == 'fb') P.fb_replies({ force: true });
+			else if (k == 'upd') P.update_check({ force: true, nohot: true });
+			else if (k == 'svc') P.svc_info({ force: true });
+			else if (k == 'appver') app_ver(true);
+		} catch (e) {}
+		return;
+	}
 	let c = conf();
 	let token = c.token ?? '', ckey = c.ckey ?? '';
 	let path = getenv('PATH_INFO') ?? '';

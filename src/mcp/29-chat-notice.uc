@@ -80,23 +80,28 @@ function nt_seen() {
 	if (type(s.ack) != 'array') { s.ack = slice(s.pop); writefile(NT_SEEN, sprintf('%J', s)); }
 	return s;
 }
+// 安卓 App 的最新版本（6 小时问一次官网）。12/02：过期了先回上次的，后台去取新的（swr_bg）；force：后台那次真的去取
+function app_ver(force) {
+	let cf = '/tmp/cmcp_appver.json', app = null;
+	try { app = json(readfile(cf) ?? 'null'); } catch (e) {}
+	if (!force && type(app) == 'object' && time() - (app.at ?? 0) <= 21600) return app;
+	if (!force && type(app) == 'object' && app.version) { swr_bg('appver'); return app; }
+	let j = null;
+	try { j = json(sh(sprintf("curl -s -m 8 -A 'router-panel' %s", shq(CL.ann_hub() + '/api/app/version'))).out); } catch (e) {}
+	app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 20000, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
+	writefile(cf, sprintf('%J', app));
+	return app;
+}
 P.notices = function(a) {
-	let an = null; try { an = CL.ann_list(8); } catch (e) {}
+	// 12/02：公告缓存过期了（超过 1 小时）先回上次的，后台去取新的；没有缓存（刚重启）照旧当场取
+	let an = null;
+	try { let c0 = CL.readj(CL.ANN_CACHE, null); if (type(c0) == 'object' && type(c0.list) == 'array') { an = c0; if (time() - (+c0.at || 0) > 3600) swr_bg('ann'); } else an = CL.ann_list(8); } catch (e) {}
 	let lines = split(trim(readfile(WD_EV) ?? ''), '\n'), ev = [];
 	for (let i = length(lines) - 1; i >= 0 && length(ev) < 100; i--) { if (!length(lines[i])) continue; try { let e = json(lines[i]); if (type(e) == 'object' && e.t) push(ev, e); } catch (e) {} }
 	let fb = null; try { fb = P.fb_replies({}); } catch (e) {}
 	let s = nt_seen(), app = null;
 	// 在安卓 App 里打开的：顺便看 App 有没有新版本（6 小时问一次；App 自己首页会弹更新）
-	if (a?.app) {
-		let cf = '/tmp/cmcp_appver.json';
-		try { app = json(readfile(cf) ?? 'null'); } catch (e) {}
-		if (type(app) != 'object' || time() - (app.at ?? 0) > 21600) {
-			let j = null;
-			try { j = json(sh(sprintf("curl -s -m 8 -A 'router-panel' %s", shq(CL.ann_hub() + '/api/app/version'))).out); } catch (e) {}
-			app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 20000, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
-			writefile(cf, sprintf('%J', app));
-		}
-	}
+	if (a?.app) app = app_ver(false);
 	let cp = null; try { cp = chat_peek(); } catch (e) {}
 	return { now: time(), app, chat: cp, ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
 };

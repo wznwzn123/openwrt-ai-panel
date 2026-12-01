@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.f81e302aa1bcddeb.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.b8b6a753c1dda565.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1370,6 +1370,15 @@ const OC_JOBS = {
 
 function ucur() { let c = require('uci').cursor(); c.load('openclash'); return c; }
 function bg(cmd) { sh(sprintf('nohup sh -c %s >/dev/null 2>&1 </dev/null &', shq(cmd))); }
+// 12/02 慢接口先回缓存（官网公告、反馈进度、有没有新版本、托管服务到期时间）：缓存过期了照样先回上次的，
+// 后台再去官网取新的（90-rpc.uc 的 CMCP_CLI=bg），下次打开就是新的。同一样东西 60 秒内只取一次；没有缓存（刚重启）照旧当场取
+function swr_bg(k, uid) {
+	let lk = '/tmp/cmcp_swr.' + k + (uid ? '.' + uid : ''), st = stat(lk);
+	if (st && time() - st.mtime < 60) return;
+	writefile(lk, '' + time());
+	// 网页服务给的 REQUEST_METHOD 等会传下去，要去掉，不然后台那一半会当成网页请求
+	bg(sprintf('unset REQUEST_METHOD CONTENT_LENGTH PATH_INFO QUERY_STRING; CMCP_CLI=bg CMCP_BG=%s CMCP_BG_UID=%s sh %s', k, uid ?? '', shq(getenv('SCRIPT_FILENAME') || '/www-claude-mcp/cgi-bin/mcp')));
+}
 function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
 function opt_val(v) {
 	if (type(v) == 'array') return map(v, (x) => '' + x);
@@ -2686,7 +2695,9 @@ P.svc_info = function(a) {
 	let c = hub_conf(true);
 	if (!c) return { hosted: false };
 	let cf = '/tmp/cmcp_svc.json', o = cmcp_readj(cf, null);
-	if (!o || a?.force || time() - (o.at ?? 0) > 3600) {
+	// 12/02：过期了先回上次的，后台去问（swr_bg）；没有缓存、续期以后（force）照旧当场问
+	if (o && !a?.force && time() - (o.at ?? 0) > 3600) swr_bg('svc');
+	else if (!o || a?.force) {
 		let r = null;
 		try { r = hub_call('/api/dev/info'); } catch (e) {}
 		if (r) { o = { at: time(), exp: r.exp ?? 0, off: !!r.off, why: r.off ? (r.offWhy == 'exp' ? 'exp' : 'admin') : null, files: !!r.files }; writefile(cf, sprintf('%J', o)); }
@@ -3331,7 +3342,9 @@ P.login_link = function(a) {
 P.update_check = function(a) {
 	let v = ver_info(), cf = '/tmp/cmcp_latest.json', c = null, hubdown = false;
 	try { c = json(readfile(cf) ?? 'null'); } catch (e) {}
-	if (!c || a?.force || time() - (c.at ?? 0) > 3600) {
+	// 12/02：过期了（超过 1 小时）先回上次问到的，后台去问官网（swr_bg）；自己点「检查更新」（force）和没有缓存的照旧当场问
+	if (c && !a?.force && time() - (c.at ?? 0) > 3600) swr_bg('upd');
+	else if (!c || a?.force) {
 		let hub = match(readfile(ETC + '/hub.conf') ?? '', /(^|\n)HUB=(https?:\/\/[^\n]+)/)?.[2] ?? 'https://yrlove520.com';
 		let j = null, o = sh(sprintf('curl -s -m 12 %s', shq(hub + '/api/router/version'))).out;
 		try { j = json(o); } catch (e) {}
@@ -3500,6 +3513,8 @@ P.fb_replies = function(a) {
 	let cc = null; try { cc = json(readfile(fb_cache()) ?? 'null'); } catch (e) {}
 	let list = null;
 	if (!a?.force && type(cc) == 'object' && time() - (cc.at ?? 0) < 45 && type(cc.list) == 'array') list = cc.list;
+	// 12/02：过期了（超过 45 秒）先回上次的，后台去取新的；面板 1 分钟后再问就是新的
+	else if (!a?.force && !a?.sync && type(cc) == 'object' && type(cc.list) == 'array' && time() - (cc.at ?? 0) < 86400) { list = cc.list; swr_bg('fb', fb_uid()); }
 	if (list == null) {
 		let o = null;
 		try { o = hub_call('/api/dev/fb', { uid: fb_uid() }, 10); } catch (e) {}
@@ -3607,23 +3622,28 @@ function nt_seen() {
 	if (type(s.ack) != 'array') { s.ack = slice(s.pop); writefile(NT_SEEN, sprintf('%J', s)); }
 	return s;
 }
+// 安卓 App 的最新版本（6 小时问一次官网）。12/02：过期了先回上次的，后台去取新的（swr_bg）；force：后台那次真的去取
+function app_ver(force) {
+	let cf = '/tmp/cmcp_appver.json', app = null;
+	try { app = json(readfile(cf) ?? 'null'); } catch (e) {}
+	if (!force && type(app) == 'object' && time() - (app.at ?? 0) <= 21600) return app;
+	if (!force && type(app) == 'object' && app.version) { swr_bg('appver'); return app; }
+	let j = null;
+	try { j = json(sh(sprintf("curl -s -m 8 -A 'router-panel' %s", shq(CL.ann_hub() + '/api/app/version'))).out); } catch (e) {}
+	app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 20000, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
+	writefile(cf, sprintf('%J', app));
+	return app;
+}
 P.notices = function(a) {
-	let an = null; try { an = CL.ann_list(8); } catch (e) {}
+	// 12/02：公告缓存过期了（超过 1 小时）先回上次的，后台去取新的；没有缓存（刚重启）照旧当场取
+	let an = null;
+	try { let c0 = CL.readj(CL.ANN_CACHE, null); if (type(c0) == 'object' && type(c0.list) == 'array') { an = c0; if (time() - (+c0.at || 0) > 3600) swr_bg('ann'); } else an = CL.ann_list(8); } catch (e) {}
 	let lines = split(trim(readfile(WD_EV) ?? ''), '\n'), ev = [];
 	for (let i = length(lines) - 1; i >= 0 && length(ev) < 100; i--) { if (!length(lines[i])) continue; try { let e = json(lines[i]); if (type(e) == 'object' && e.t) push(ev, e); } catch (e) {} }
 	let fb = null; try { fb = P.fb_replies({}); } catch (e) {}
 	let s = nt_seen(), app = null;
 	// 在安卓 App 里打开的：顺便看 App 有没有新版本（6 小时问一次；App 自己首页会弹更新）
-	if (a?.app) {
-		let cf = '/tmp/cmcp_appver.json';
-		try { app = json(readfile(cf) ?? 'null'); } catch (e) {}
-		if (type(app) != 'object' || time() - (app.at ?? 0) > 21600) {
-			let j = null;
-			try { j = json(sh(sprintf("curl -s -m 8 -A 'router-panel' %s", shq(CL.ann_hub() + '/api/app/version'))).out); } catch (e) {}
-			app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 20000, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
-			writefile(cf, sprintf('%J', app));
-		}
-	}
+	if (a?.app) app = app_ver(false);
 	let cp = null; try { cp = chat_peek(); } catch (e) {}
 	return { now: time(), app, chat: cp, ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
 };
@@ -4570,6 +4590,8 @@ P.update_check = function(a) {
 	let c = cmcp_readj(VP_C, null), p = null;
 	// 官网刚才连不上（stale）：不再等一次，用上次问到的
 	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
+	// 12/02：问过但超过 10 分钟了：先用上次问到的，后台再问（swr_bg）
+	else if (!a?.force && type(c) == 'object' && c.v == (r.cur ?? '') && time() - (+c.at || 0) < 86400) { p = vp_ok(c.push, r.cur); swr_bg('upd'); }
 	else if (!r.stale) p = vp_ask(r.cur);
 	if (p) r.vpush = p;
 	return r;
@@ -9884,6 +9906,19 @@ function main() {
 		let r = null;
 		try { r = sp_purge(getenv('CMCP_PURGE') == '1'); } catch (e) { r = { error: type(e) == 'object' ? e.message : '' + e }; }
 		print(sprintf('%J\n', r));
+		return;
+	}
+	// 12/02 慢接口先回缓存的后台那一半（21-devices.uc swr_bg 起的）：只从路由器自己的命令行起，网页服务一定会设 REQUEST_METHOD
+	if (getenv('CMCP_CLI') == 'bg' && getenv('REQUEST_METHOD') == null) {
+		let k = getenv('CMCP_BG') ?? '', u = getenv('CMCP_BG_UID') ?? '';
+		if (re_all(u, /^[a-z2-9]{12}$/)) DEV = { uid: u };
+		try {
+			if (k == 'ann') CL.ann_fetch(8);
+			else if (k == 'fb') P.fb_replies({ force: true });
+			else if (k == 'upd') P.update_check({ force: true, nohot: true });
+			else if (k == 'svc') P.svc_info({ force: true });
+			else if (k == 'appver') app_ver(true);
+		} catch (e) {}
 		return;
 	}
 	let c = conf();
