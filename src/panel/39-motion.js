@@ -41,7 +41,9 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		for (const m of ms) {
 			const t = m.target;
 			if (m.type === 'attributes') {
-				if (t.classList?.contains('page') && t.classList.contains('on') && !(m.oldValue || '').split(' ').includes('on') && !RM()) {
+				// 两页一起滑的那次（pgSlide）不再让里面几块浮上来，只有刚打开面板、不能滑的时候浮
+				if (t.classList?.contains('page') && t.classList.contains('on') && !(m.oldValue || '').split(' ').includes('on') && t._noPgin) { t._noPgin = 0; segNew = true; }
+				else if (t.classList?.contains('page') && t.classList.contains('on') && !(m.oldValue || '').split(' ').includes('on') && !RM()) {
 					t.classList.remove('pgin'); void t.offsetWidth; t.classList.add('pgin');
 					clearTimeout(t._pg); t._pg = setTimeout(() => t.classList.remove('pgin'), 700);
 					segNew = true;
@@ -330,3 +332,44 @@ function dtTo(b, y, half) {
 	clearTimeout(b._dtT); b._dtT = setTimeout(() => b.classList.remove('dtmv'), 520);
 }
 const dtFull = (b) => { if (b._dt && b.classList.contains('dthalf')) dtTo(b, 0, false); };
+
+/* ---------- 12/02 换页两页同时动（用户看第 6 版演示定的，design/motion-1202/ 是最低标准）----------
+   往里走（侧边菜单换页、点进子页）：新页面实心底色从右边推进来 .36s，旧页面往左让开 28% 并变暗（brightness .75，不变透明，免得两页的字叠在一起）；
+   返回反过来 .32s；缓动 cubic-bezier(.2,.7,.3,1)。毛玻璃主题不用实心底色，旧页面让开时淡出（用户 12/02 01:53）。
+   旧页面先钉在原来的位置（position: fixed），新页面在原地（已经滚到顶）；做完把两页的样式都还原。
+   减少动态效果、没有 Element.animate 的老浏览器、原版后台 / 完整后台 / 聊天 / 终端这几页直接换。
+   用法：换页前 const f = pgSlide(旧, 新, 是不是返回)，换完（新页面 .on、滚到顶）再 f() */
+const PG_E = 'cubic-bezier(.2,.7,.3,1)';
+let pgEnd = null;
+const pgFinish = () => { if (pgEnd) { const f = pgEnd; pgEnd = null; f(); } };
+function pgSlide(old, nw, back) {
+	pgFinish();
+	if (!old || !nw || old === nw || RM() || !old.animate || document.hidden) return null;
+	if ([old.id, nw.id].some((x) => /^p-(luci|lfull|chat|term)$/.test(x))) return null;
+	const r = old.getBoundingClientRect();
+	if (!r.height || !r.width) return null;
+	return () => {
+		const glass = document.documentElement.classList.contains('glass'), vh = innerHeight;
+		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
+		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
+		const bs = glass ? '' : `${-g}px 0 0 0 var(--bg),${g}px 0 0 0 var(--bg)`, bg = glass ? '' : 'var(--bg)';
+		old.classList.add('pgfx');
+		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
+		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: bs, background: bg });
+		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
+		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
+		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
+		const undim = glass ? [{ transform: 'translateX(-28%)', opacity: 0 }, { opacity: 0, offset: .3 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'none', filter: 'brightness(1)' }];
+		const a1 = back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
+		const a2 = back ? nw.animate(undim, o) : old.animate(dim, o);
+		const end = () => {
+			try { a1.cancel(); a2.cancel(); } catch (e) {}
+			old.classList.remove('pgfx');
+			['top', 'left', 'width', 'minHeight', 'boxShadow', 'background', 'zIndex'].forEach((k) => { old.style[k] = ''; });
+			['position', 'zIndex', 'minHeight', 'boxShadow', 'background'].forEach((k) => { nw.style[k] = ''; });
+		};
+		pgEnd = end;
+		const fin = () => { if (pgEnd === end) pgFinish(); };
+		a1.onfinish = fin; setTimeout(fin, D + 250);
+	};
+}

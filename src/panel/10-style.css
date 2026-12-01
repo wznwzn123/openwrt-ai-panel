@@ -686,9 +686,10 @@ html:not(.rpl) .mact:active{background:var(--fill)}
 .ncmore code{font:12px var(--mono);padding:1px 5px;border-radius:6px;background:var(--fill)}
 .lgfoot{position:relative;z-index:1;margin-top:auto;padding-top:20px;font-size:12px;color:var(--muted);letter-spacing:.3px}
 /* 进入动画 */
-main.wrap>section.page.on>*{animation:rise .5s var(--spring) both}
-main.wrap>section.page.on>*:nth-child(2){animation-delay:.04s}main.wrap>section.page.on>*:nth-child(3){animation-delay:.08s}main.wrap>section.page.on>*:nth-child(n+4){animation-delay:.12s}
+/* 12/02：以前每次换页新页面的几块都浮上来（旧页面一下子没了），改成两页一起滑（39-motion.js pgSlide）；只有刚打开面板时浮一下（.pgin） */
 section.page{display:none}section.page.on{display:block}
+/* 换页时旧页面钉在原来的位置，跟新页面一起滑（39-motion.js pgSlide） */
+section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events:none}
 @keyframes dimIn{from{background-color:transparent}}
 @keyframes dimOut{to{background-color:transparent}}
 @keyframes sheetUp{from{transform:translateY(105%)}to{transform:none}}

@@ -814,6 +814,11 @@ async function go(p, how) {
 	sideOpen(false);
 	const swap = () => {
 		if (page !== p) return; // 又点了别的页面
+		// 12/02 换页两页同时动（39-motion.js pgSlide）：先记下旧页面在屏幕上的位置，换完再一起动；刚打开面板不动
+		const nwPg = $('p-' + sec), oldPg = document.querySelector('section.page.on');
+		let slide = null;
+		try { if (how !== 'boot') slide = pgSlide(oldPg, nwPg, how === 'pop'); } catch (e) {}
+		if (slide && nwPg) nwPg._noPgin = 1;
 		$$('section.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + sec));
 		document.body.classList.toggle('luci', sec === 'luci' || sec === 'lfull');
 		document.body.classList.toggle('chatp', sec === 'chat');
@@ -821,6 +826,7 @@ async function go(p, how) {
 		if (sec !== 'luci' && prev && prev.startsWith('k:')) lfClose();
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
+		if (slide) try { slide(); } catch (e) {}
 		refresh();
 		navReveal(p);
 	};
