@@ -336,6 +336,7 @@ function renderTraf() {
 		<span class="muted tfsub">${nx ? '' : `代理 ${B(a[0] + a[1])} · 直连 ${B(a[2] + a[3])} · `}↓ ${B(a[1] + a[3])} ↑ ${B(a[0] + a[2])}</span></button>`).join('') : '<div class="empty">这段时间没有流量</div>'}</section>
 	${d.warn ? `<div class="notice w" style="margin-top:8px">${esc(d.warn)}</div>` : ''}
 	${tfNote(d, nx) ? `<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${tfNote(d, nx)}</p>` : ''}`;
+	{ const tb = box.querySelector('.tfbig'); if (tb) { tb._rv = TF.big; roll(tb, T, B); TF.big = T; } } // #130 总数从上一次的值滚过来（换时间段、每分钟更新时）
 }
 $('tfRange').addEventListener('click', (e) => {
 	const b = e.target.closest('[data-r]'); if (!b) return;
@@ -1403,8 +1404,8 @@ function lookSettings() {
 		${img ? `<button class="wtile ${w === 'photo' ? 'on' : ''}" data-w="photo"><i style="background-image:url('${img}')"></i><span>我的图片</span></button>` : ''}
 		<button class="wtile add" data-pick><i>${ICON_ADD}</i><span>${img ? '换一张' : '从相册选'}</span></button></div>
 		<input type="file" accept="image/*,.heic,.heif" hidden data-file>
-		<div class="wsl"><span>背景模糊</span><input type="range" min="0" max="40" step="1" value="${LOOK.num('rp_wblur', 20)}" data-blur><b data-bv>${LOOK.num('rp_wblur', 20)}</b></div>
-		<div class="wsl"><span>背景变暗</span><input type="range" min="0" max="60" step="1" value="${LOOK.num('rp_wdim', 0)}" data-dim><b data-dv>${LOOK.num('rp_wdim', 0)}%</b></div>
+		<div class="wsl"><span>背景模糊</span><input type="range" min="0" max="40" step="1" value="${LOOK.num('rp_wblur', 20)}" style="--p:${LOOK.num('rp_wblur', 20) / 40 * 100}%" data-blur><b data-bv>${LOOK.num('rp_wblur', 20)}</b></div>
+		<div class="wsl"><span>背景变暗</span><input type="range" min="0" max="60" step="1" value="${LOOK.num('rp_wdim', 0)}" style="--p:${LOOK.num('rp_wdim', 0) / 60 * 100}%" data-dim><b data-dv>${LOOK.num('rp_wdim', 0)}%</b></div>
 		</div>
 		<p class="muted" style="font-size:12.5px;margin:12px 0 0">背景只保存在这台手机上，不会上传到路由器；每台手机可以设不一样的。</p>
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-reset>恢复默认</button><button class="btn primary" data-v="close">完成</button></div>`;

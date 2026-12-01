@@ -201,8 +201,8 @@ function renderOv(o, cached) {
 	op.textContent = kind === 'none' ? '没装代理插件' : prun ? a.name + ' 运行中' : a.name + ' 未运行';
 	op.className = 'pill ' + (kind === 'none' ? '' : prun ? 'good' : 'red');
 	if (o.speed) {
-		$('hRx').innerHTML = rate(o.speed.rx);
-		$('hTx').textContent = B(o.speed.tx) + '/s';
+		roll($('hRx'), o.speed.rx, rate); // #130 数字从旧值滚到新值（39-motion.js）
+		roll($('hTx'), o.speed.tx, (v) => B(v) + '/s');
 		$('hTotal').textContent = `↓${B(o.speed.rx_total)} ↑${B(o.speed.tx_total)}`;
 		$('hDev').textContent = o.speed.dev;
 	}
@@ -210,16 +210,16 @@ function renderOv(o, cached) {
 	const pxc = kind === 'clash' && c.running && c.connections != null;
 	// 一万以上写「2.3 万」，十万以上「12 万」：系统连接数常常上万，320 宽的格子放不下五六位数
 	const cn = pxc ? c.connections : s.conn;
-	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
+	roll($('sConn'), cn, (v) => (v >= 10000 ? (v >= 100000 ? Math.round(v / 10000) : Math.round(v / 1000) / 10) + '<small>万</small>' : String(Math.round(v))));
 	$('sConnL').textContent = pxc ? '代理连接' : '连接';
 	$('sConn').closest('.card').dataset.to = pxc ? 'conn' : 'mon'; // 点这格去哪（#114，39-mon.js）
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));
-	$('sCpu').innerHTML = `${cpu}<small>%</small>`; bar('sCpuBar', cpu);
+	roll($('sCpu'), cpu, (v) => `${Math.round(v)}<small>%</small>`); bar('sCpuBar', cpu);
 	const mem = s.mem_total ? Math.round((s.mem_total - s.mem_avail) / s.mem_total * 100) : 0;
-	$('sMem').innerHTML = `${mem}<small>%</small>`; bar('sMemBar', mem);
-	$('sTemp').innerHTML = s.temp != null ? `${Math.round(s.temp)}<small>°C</small>` : '—';
+	roll($('sMem'), mem, (v) => `${Math.round(v)}<small>%</small>`); bar('sMemBar', mem);
+	roll($('sTemp'), s.temp != null ? Math.round(s.temp) : null, (v) => `${Math.round(v)}<small>°C</small>`);
 	const wp = $('wanPill');
 	wp.textContent = w ? (w.up ? '已连接' : '未连接') : '未知';
 	wp.className = 'pill ' + (w ? (w.up ? 'good' : 'red') : '');
@@ -622,7 +622,11 @@ function qnRender(box) {
 		if (sb) {
 			const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs;
 			f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
+			// #130 星标：点亮时弹一下撒点，换了位置的节点从原来的地方滑过去（39-motion.js）
+			const fl = flipRows(box.querySelector('.qnodes'), '.qnrow', (r) => r.querySelector('[data-qs]').dataset.qs);
 			store.set('rp_qfav', JSON.stringify(f)); qnRender(box);
+			fl(box.querySelector('.qnodes'));
+			if (!l.includes(n)) starPop([...box.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n));
 			return;
 		}
 		if (nb) {

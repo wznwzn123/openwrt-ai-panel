@@ -362,6 +362,7 @@ function modal(html, onMount, opts) {
 		m._close = close; // 往下拖关掉时用（39-motion.js）
 		document.body.appendChild(m);
 		if (onMount) onMount(m, close);
+		try { sheetFit(m); } catch (e) {} // #130 很长的弹窗先停在中间（39-motion.js）
 	});
 }
 // 6.0 第 88 项：「更多」菜单——卡片上只留常用按钮，其余放这里，按用途分组（每组一块圆角卡片，组名在上面）。
@@ -881,10 +882,11 @@ async function refresh(quiet) {
 	if (loading && quiet && Date.now() - loadAt < 25000) return;
 	const my = ++loadSeq;
 	loading = true; loadAt = Date.now();
-	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); }
-	try { await load(quiet); }
+	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); try { skOn(); } catch (e) {} } // #130 空着的列表先放骨架（39-motion.js）
+	try { await load(quiet); try { skOff(); } catch (e) {} }
 	catch (e) {
 		if (my !== loadSeq) return; // 已经有更新的一次加载了，这次的错误不用管
+		try { skOff(true); } catch (e2) {}
 		if (e instanceof NeedCodeError) return;
 		if (e instanceof AuthError) return logout('密钥已失效，请重新粘贴连接地址');
 		if (e instanceof OfflineError && svcExpired()) {

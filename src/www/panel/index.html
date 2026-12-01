@@ -596,7 +596,7 @@ b.dvname{display:block;line-height:26px}
 :root.glass .modalbox .mlist{background:rgba(255,255,255,.86)}:root.glass.dark .modalbox .mlist{background:rgba(52,52,58,.66)}
 .mact{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:9px 14px;border:0;background:none;text-align:left;font:inherit;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mact+.mact::before{content:"";position:absolute;top:0;left:60px;right:0;border-top:.5px solid var(--line)}
-.mact:active{background:var(--fill)}
+html:not(.rpl) .mact:active{background:var(--fill)}
 .mact:disabled{opacity:.55;cursor:default}.mact:disabled:active{background:none}
 .mact i{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--fill);flex:none}
 .mact i svg{width:18px;height:18px}
@@ -992,7 +992,9 @@ html,body{overscroll-behavior-y:contain}
 /* ===== 动效（用户 11/26：所有动效都做好，尤其细节和弹窗）=====
    一套节奏：进场 .3–.46s 带一点回弹（--in），退场更快 .2–.26s 往外加速（--out）；按下 .12s 缩一点；
    系统开了「减少动态效果」时全部关掉（上面的全局规则），转圈除外。 */
-:root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1)}
+:root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1);--bnc:cubic-bezier(.34,1.56,.64,1);--bnc2:cubic-bezier(.3,1.3,.6,1);--dec:cubic-bezier(.2,.6,.35,1)}
+/* #130 弹簧：--bnc 冲过头 23% 再回来（按压松开、开关圆钮、星标），--bnc2 冲过头 13%（分段白块、底部弹窗停靠）；不认 linear() 的老浏览器用上面的 cubic-bezier */
+@supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1);--bnc2:linear(0, 0.119 4%, 0.374 8%, 0.650 12%, 0.877 17%, 1.029 21%, 1.107 25%, 1.126 29%, 1.110 33%, 1.077 38%, 1.042 42%, 1.014 46%, 0.996 50%, 0.986 54%, 0.984 58%, 0.986 62%, 0.991 67%, 0.995 71%, 0.998 75%, 1.001 79%, 1.002 83%, 1.002 88%, 1.002 92%, 1.001 96%, 1)}}
 /* 弹窗：手机上从底部滑上来，到顶稍微回弹；关的时候更快地滑下去；遮罩跟着淡入淡出 */
 .modal{animation:dimIn .32s var(--ease) both}
 .modalbox{animation:sheetIn .46s var(--in) both}
@@ -1024,26 +1026,34 @@ html,body{overscroll-behavior-y:contain}
 .segon{position:relative;isolation:isolate}
 .segon>.chip{position:relative;z-index:1;transition:color .25s var(--ease)}
 .segon>.chip.on{background:transparent!important;box-shadow:none!important}
-.segthumb{position:absolute;z-index:0;top:2px;bottom:2px;left:0;border-radius:9px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12);transition:transform .38s var(--in),width .38s var(--in);pointer-events:none}
+.segthumb{position:absolute;z-index:0;top:2px;bottom:2px;left:0;border-radius:9px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12);transition:transform .46s var(--in),translate .46s var(--in),width .46s var(--in);pointer-events:none}
 :root.dark .segthumb{background:#3a3e48}
 .segthumb.now{transition:none}
 /* 开关：按住时圆钮拉长一点（像 iPhone），松开弹回去 */
-.sw i::after{transition:transform .34s var(--pop),width .2s var(--ease)}
+.sw i::after{transition:transform .5s var(--bnc2),width .2s var(--ease)}
+/* #130 弹性开关：点一下圆钮先压扁再弹回圆的（scale 单独属性，老浏览器不认就只是滑过去） */
+.sw.swa i::after{animation:swSq .46s var(--ease)}
+@keyframes swSq{0%{scale:1}28%{scale:1.24 .8}60%{scale:.94 1.06}100%{scale:1}}
 .sw:active i::after{width:33px}
 .sw:active input:checked+i::after{transform:translateX(14px)}
 .sw i{transition:background-color .28s var(--ease),box-shadow .28s var(--ease)}
 /* 按下：按钮、选项、能点的行都有回馈 */
-.chip{transition:background-color .22s var(--ease),color .22s var(--ease),transform .2s var(--pop)}
-.chip:active{transform:scale(.94)}
-.btn{transition:transform .2s var(--pop),opacity .15s,background-color .25s var(--ease),color .25s,box-shadow .25s}
-.btn:active{transform:scale(.95);opacity:.8}
-:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button]){transition:background-color .18s var(--ease),transform .2s var(--pop)}
-:is(button.file,.file[role=button],.pfrow,.stgrp):active{background-color:var(--fill)!important;transform:scale(.99)}
+/* #130 按压回弹：按下 .1s 很快缩下去，松开用弹簧回来（略微冲过头再回）。一套比例：底栏、铃铛、快捷 .92，按钮和选项 .95，卡片 .97，整行 .985
+   （:active 里写的过渡管「按下去」，平时写的管「弹回来」） */
+.chip{transition:background-color .22s var(--ease),color .22s var(--ease),transform .55s var(--bnc)}
+.btn{transition:transform .55s var(--bnc),opacity .15s,background-color .25s var(--ease),color .25s,box-shadow .25s}
+:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact){transition:background-color .18s var(--ease),transform .55s var(--bnc)}
+.card.tap,.stat4 .card.tap{transition:transform .55s var(--bnc),box-shadow .25s var(--ease)}
+.dock button,.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
+.chip:active,.btn:active,.card.tap:active,.dock button:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
+:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact):active{transition-duration:.1s;transition-timing-function:var(--ease)}
+.chip:active,.btn:active{transform:scale(.95)}
+.btn:active{opacity:.85}
+:is(button.file,.file[role=button],.pfrow,.stgrp,.mact):active{transform:scale(.985)}
+/* 没有跟手波纹的老浏览器（不认 pointer 事件）按下时整行变灰 */
+html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp):active{background-color:var(--fill)!important}
 .card.tap:active,.stat4 .card.tap:active{transform:scale(.97)}
-.dock button{transition:transform .22s var(--pop),background-color .2s,color .2s}
-.dock button:active{transform:scale(.88)}
-.bell{transition:transform .22s var(--pop),background-color .2s}
-.bell:active{transform:scale(.9)}
+.dock button:active,.bell:active,.qbtn:active{transform:scale(.92)}
 /* 铃铛来新通知时摇一下 */
 .bell.ring svg{animation:bellRing .9s var(--ease)}
 @keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}
@@ -1075,6 +1085,55 @@ html,body{overscroll-behavior-y:contain}
 .sidenav button:not(.on):hover{background-color:var(--fill)}
 .top .toplogo:hover{transform:scale(1.04)}
 }
+
+/* ---------- #130 动效优化（用户 12/01 照视频「12 个交互小技巧」，方案 docs 在私有仓库 1201-动效方案.md） ---------- */
+/* 画出来的勾：复选框打勾时，一块同色的盖板从左往右退开，勾就像一笔画出来（勾的笔画本来就是从左往右）；取消勾直接没。浏览器自带的复选框不好看也不能动，换成自己画的 */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:18px;height:18px;margin:0;vertical-align:-3px;border:0;border-radius:5px;cursor:pointer;background:linear-gradient(var(--card),var(--card)) right center/100% 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4'/%3E%3C/svg%3E") center/12px 12px no-repeat var(--card);box-shadow:inset 0 0 0 1.5px rgba(120,120,128,.55);transition:background-color .12s var(--ease),box-shadow .12s var(--ease)}
+input[type=checkbox]:checked{background-color:var(--brand);background-image:linear-gradient(var(--brand),var(--brand)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4'/%3E%3C/svg%3E");background-size:0% 100%,12px 12px;box-shadow:inset 0 0 0 1.5px var(--brand);transition:background-size .42s cubic-bezier(.45,0,.25,1) .06s,background-color .1s var(--ease),box-shadow .1s var(--ease)}
+input[type=checkbox]:disabled{opacity:.45;cursor:default}
+input[type=checkbox]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* 提示里成功的勾：绿圆弹出来，勾跟着画出来（出错、提醒、进行中不画） */
+.toast::before{background:linear-gradient(var(--ok),var(--ok)) right center/0% 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4'/%3E%3C/svg%3E") center/12px 12px no-repeat var(--ok)}
+.toast.err::before,.toast.warn::before{background-position:center;background-size:12px 12px}
+.toast.in:not(.err):not(.warn):not(.busy)::before,.toast.re:not(.err):not(.warn):not(.busy)::before{animation:tkPop .5s var(--bnc) both,tkDraw .45s cubic-bezier(.45,0,.25,1) .16s both}
+@keyframes tkPop{from{transform:scale(.3)}to{transform:none}}
+@keyframes tkDraw{from{background-size:100% 100%,12px 12px}to{background-size:0% 100%,12px 12px}}
+/* 跟手波纹：列表行、底栏、侧边菜单按下时，从手指的位置扩散一圈浅色（39-motion.js 放进去；用自定义标签 x-rip，免得碰到「最后一个 span」这类样式） */
+.ripc{position:relative}
+x-rip{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;overflow:hidden;pointer-events:none;-webkit-mask-image:-webkit-radial-gradient(white,black)}
+x-rip>i{position:absolute;border-radius:50%;background:currentColor;opacity:.1;transform:scale(0);animation:ripIn .55s var(--dec) forwards}
+:root.dark x-rip>i{opacity:.14}
+x-rip.up>i{opacity:0;transition:opacity .38s var(--ease)}
+@keyframes ripIn{to{transform:scale(1)}}
+/* 液态滑块：拖动时圆钮压扁变宽，松开弹回圆的；走过的一段是蓝色（--p 由脚本跟着值改） */
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;margin:0;background:transparent;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--brand),var(--brand)) left center/var(--p,50%) 100% no-repeat,var(--fill2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.08);transition:transform .5s var(--bnc)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.4,.82);transition-duration:.14s;transition-timing-function:var(--ease)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--fill2)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--brand)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28);transition:transform .5s var(--bnc)}
+input[type=range]:active::-moz-range-thumb{transform:scale(1.4,.82);transition-duration:.14s}
+input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4px;border-radius:4px}
+.wsl input{accent-color:auto}
+/* 星标：点亮时弹一下、撒 6 个小点 */
+.qnstar{position:relative}
+.qnstar.pop{animation:stPop .55s var(--bnc)}
+@keyframes stPop{0%{transform:scale(1)}25%{transform:scale(.6)}100%{transform:scale(1)}}
+.qnstar x-spk{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--warnt);pointer-events:none;animation:spk .6s var(--dec) forwards}
+@keyframes spk{0%{transform:rotate(var(--a)) translateY(0) scale(1);opacity:1}100%{transform:rotate(var(--a)) translateY(-16px) scale(.3);opacity:0}}
+/* 等高骨架屏：加载时先放跟真实内容一样结构、一样高的灰块（字是透明的，撑出一样的行高），数据回来原地换掉 */
+.skel{pointer-events:none;-webkit-user-select:none;user-select:none}
+.skel .sk{position:relative;overflow:hidden;color:transparent!important;background:var(--fill)!important;border-color:transparent!important;box-shadow:none!important;border-radius:7px}
+.skel b.sk,.skel span.sk:not(.pill):not(.btn):not(.dvic){display:block;width:max-content;max-width:100%}
+.skel .sk::after{content:"";position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:skSh 1.5s var(--ease) infinite}
+:root.dark .skel .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent)}
+@keyframes skSh{to{transform:translateX(100%)}}
+.skel .dvtile.sk{border-radius:14px}
+/* 分段式底部抽屉（手机）：很长的弹窗先停在大约 2/3 屏高，往上拖到全屏，往下拖关掉；停在中间时里面不滚，往上一拖就展开 */
+.modalbox.dt{animation:none!important}
+.modalbox.dtmv{transition:transform .5s var(--bnc2)!important}
+@media(prefers-reduced-motion:reduce){.toast::before{background-size:0% 100%,12px 12px}.skel .sk::after{display:none}x-rip,x-spk{display:none}}
 
 /* 6.0 第 24 项：上网设置 */
 .wanhd{display:flex;flex-direction:column;gap:3px}
@@ -2104,6 +2163,7 @@ function modal(html, onMount, opts) {
 		m._close = close; // 往下拖关掉时用（39-motion.js）
 		document.body.appendChild(m);
 		if (onMount) onMount(m, close);
+		try { sheetFit(m); } catch (e) {} // #130 很长的弹窗先停在中间（39-motion.js）
 	});
 }
 // 6.0 第 88 项：「更多」菜单——卡片上只留常用按钮，其余放这里，按用途分组（每组一块圆角卡片，组名在上面）。
@@ -2623,10 +2683,11 @@ async function refresh(quiet) {
 	if (loading && quiet && Date.now() - loadAt < 25000) return;
 	const my = ++loadSeq;
 	loading = true; loadAt = Date.now();
-	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); }
-	try { await load(quiet); }
+	if (!quiet) { $('refreshBtn').innerHTML = '<span class="spin">↻</span>'; loadOn(); try { skOn(); } catch (e) {} } // #130 空着的列表先放骨架（39-motion.js）
+	try { await load(quiet); try { skOff(); } catch (e) {} }
 	catch (e) {
 		if (my !== loadSeq) return; // 已经有更新的一次加载了，这次的错误不用管
+		try { skOff(true); } catch (e2) {}
 		if (e instanceof NeedCodeError) return;
 		if (e instanceof AuthError) return logout('密钥已失效，请重新粘贴连接地址');
 		if (e instanceof OfflineError && svcExpired()) {
@@ -3217,8 +3278,8 @@ function renderOv(o, cached) {
 	op.textContent = kind === 'none' ? '没装代理插件' : prun ? a.name + ' 运行中' : a.name + ' 未运行';
 	op.className = 'pill ' + (kind === 'none' ? '' : prun ? 'good' : 'red');
 	if (o.speed) {
-		$('hRx').innerHTML = rate(o.speed.rx);
-		$('hTx').textContent = B(o.speed.tx) + '/s';
+		roll($('hRx'), o.speed.rx, rate); // #130 数字从旧值滚到新值（39-motion.js）
+		roll($('hTx'), o.speed.tx, (v) => B(v) + '/s');
 		$('hTotal').textContent = `↓${B(o.speed.rx_total)} ↑${B(o.speed.tx_total)}`;
 		$('hDev').textContent = o.speed.dev;
 	}
@@ -3226,16 +3287,16 @@ function renderOv(o, cached) {
 	const pxc = kind === 'clash' && c.running && c.connections != null;
 	// 一万以上写「2.3 万」，十万以上「12 万」：系统连接数常常上万，320 宽的格子放不下五六位数
 	const cn = pxc ? c.connections : s.conn;
-	$('sConn').innerHTML = cn == null ? '—' : +cn >= 10000 ? (+cn >= 100000 ? Math.round(+cn / 10000) : Math.round(+cn / 1000) / 10) + '<small>万</small>' : String(+cn);
+	roll($('sConn'), cn, (v) => (v >= 10000 ? (v >= 100000 ? Math.round(v / 10000) : Math.round(v / 1000) / 10) + '<small>万</small>' : String(Math.round(v))));
 	$('sConnL').textContent = pxc ? '代理连接' : '连接';
 	$('sConn').closest('.card').dataset.to = pxc ? 'conn' : 'mon'; // 点这格去哪（#114，39-mon.js）
 	// 新接口给真实 CPU 使用率；旧接口只有负载，用负载 ÷ 核数估算
 	lowRouter = (s.cpus || 1) <= 1 || (s.mem_total > 0 && s.mem_total <= 268435456);
 	const cpu = s.cpu != null ? Math.min(100, Math.round(s.cpu)) : Math.min(100, Math.round((+s.load || 0) / (s.cpus || 1) * 100));
-	$('sCpu').innerHTML = `${cpu}<small>%</small>`; bar('sCpuBar', cpu);
+	roll($('sCpu'), cpu, (v) => `${Math.round(v)}<small>%</small>`); bar('sCpuBar', cpu);
 	const mem = s.mem_total ? Math.round((s.mem_total - s.mem_avail) / s.mem_total * 100) : 0;
-	$('sMem').innerHTML = `${mem}<small>%</small>`; bar('sMemBar', mem);
-	$('sTemp').innerHTML = s.temp != null ? `${Math.round(s.temp)}<small>°C</small>` : '—';
+	roll($('sMem'), mem, (v) => `${Math.round(v)}<small>%</small>`); bar('sMemBar', mem);
+	roll($('sTemp'), s.temp != null ? Math.round(s.temp) : null, (v) => `${Math.round(v)}<small>°C</small>`);
 	const wp = $('wanPill');
 	wp.textContent = w ? (w.up ? '已连接' : '未连接') : '未知';
 	wp.className = 'pill ' + (w ? (w.up ? 'good' : 'red') : '');
@@ -3638,7 +3699,11 @@ function qnRender(box) {
 		if (sb) {
 			const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs;
 			f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
+			// #130 星标：点亮时弹一下撒点，换了位置的节点从原来的地方滑过去（39-motion.js）
+			const fl = flipRows(box.querySelector('.qnodes'), '.qnrow', (r) => r.querySelector('[data-qs]').dataset.qs);
 			store.set('rp_qfav', JSON.stringify(f)); qnRender(box);
+			fl(box.querySelector('.qnodes'));
+			if (!l.includes(n)) starPop([...box.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n));
 			return;
 		}
 		if (nb) {
@@ -5107,8 +5172,12 @@ for (const id of ['sCpu', 'sMem']) { const c = $(id).closest('.card'); c.classLi
    2. 分段开关的白块滑到选中的那一项（.segthumb）
    3. 底部弹出的弹窗能往下拖关掉（拖过 1/4 高度或甩一下）
    4. 来新通知时铃铛摇一下
-   系统开了「减少动态效果」时，这些都不做（白块直接放到位） */
+   系统开了「减少动态效果」时，这些都不做（白块直接放到位）
+   #130（用户 12/01 照视频「12 个交互小技巧」）又加了：分段白块移动时像液体一样拉长、开关圆钮压扁回弹、滑块走过的一段变蓝、
+   数字从旧值滚到新值（roll）、跟手波纹、星标撒点、等高骨架屏（skOn / skOff）、分段式底部抽屉（sheetFit） */
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
+const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
 const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
 function segPlace(box, now) {
 	if (!box.isConnected) return;
@@ -5117,12 +5186,18 @@ function segPlace(box, now) {
 	if (!t) { t = document.createElement('i'); t.className = 'segthumb'; t.setAttribute('aria-hidden', 'true'); box.prepend(t); now = true; }
 	const on = box.querySelector(':scope>.chip.on:not(.hidden)');
 	if (!on || !box.offsetWidth) { t.style.opacity = '0'; return; }
-	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect();
+	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect(), x = r.left - bl - box.clientLeft, x0 = t._x;
 	t.classList.toggle('now', !!now || RM() || t.style.opacity === '0');
 	t.style.opacity = '1';
 	t.style.width = r.width + 'px';
-	t.style.transform = `translateX(${r.left - bl - box.clientLeft}px)`;
+	if (IND) t.style.translate = `${x}px 0`; else t.style.transform = `translateX(${x}px)`;
+	t._x = x;
 	if (t.classList.contains('now')) requestAnimationFrame(() => t.classList.remove('now'));
+	// #130 液态：路上拉宽压扁（走的路越长拉得越宽，最多 1.45 倍），到了先缩一下再弹回原样（位置不冲过头，长距离也不会盖到别的选项）；scale 单独属性老浏览器不认就只滑过去
+	else if (x0 != null && Math.abs(x - x0) > 4 && t.animate && IND) {
+		const k = Math.min(1.45, 1 + Math.abs(x - x0) / Math.max(40, r.width) * 0.3);
+		try { t.animate([{ scale: '1 1' }, { scale: `${k} .88`, offset: 0.3 }, { scale: '.95 1.05', offset: 0.68 }, { scale: '1 1' }], { duration: 560, easing: 'ease-out' }); } catch (e) {}
+	}
 }
 const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPlace(b, now));
 {
@@ -5154,27 +5229,36 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	addEventListener('resize', () => segSoon(true));
 	setTimeout(() => segAll(true), 300);
 }
-/* 底部弹窗往下拖关掉：只在弹窗内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖 */
+/* 底部弹窗往下拖关掉：只在弹窗内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖
+   #130 分段式底部抽屉：停在中间（.dthalf）的弹窗手指一往上拖就展开到全屏（里面照常滚）；往下拖过露出部分的 1/4 或往下一甩关掉；
+   全屏的长弹窗往下拖：拖过一半或用力甩关掉，拖过 60px 停回中间 */
 {
-	let box = null, y0 = 0, dy = 0, t0 = 0;
+	let box = null, y0 = 0, dy = 0, t0 = 0, base = 0, half = false;
 	addEventListener('touchstart', (e) => {
 		const b = e.target.closest?.('.modal:not(.compact) > .modalbox');
 		box = null;
 		if (!b || e.touches.length !== 1 || matchMedia('(min-width:761px)').matches) return;
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
+		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+		half = b.classList.contains('dthalf');
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
-		if (b.scrollTop > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+		if (b.scrollTop > 0) return;
+		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = half ? b._dt || 0 : 0;
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
 		dy = e.touches[0].clientY - y0;
-		if (dy <= 0) { box.classList.remove('drag'); box.style.transform = ''; return; }
-		box.classList.add('drag'); box.classList.remove('back');
-		box.style.transform = `translateY(${dy}px)`;
+		if (half && dy < -6 && !box.classList.contains('drag')) { const b = box; box = null; return dtFull(b); }
+		if (dy <= 0 && !box.classList.contains('drag')) return;
+		if (!half && dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
+		if (!box.classList.contains('drag') && Math.abs(dy) < 4) return;
+		box.classList.add('drag'); box.classList.remove('back', 'dtmv');
+		let y = base + dy;
+		if (y < 0) y = y * 0.25; // 拖过全屏：像橡皮筋一样只跟一点
+		box.style.transform = `translateY(${y}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -5182,15 +5266,177 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) {
-			b.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; b.style.transform = 'translateY(100%)';
-			if (m._close) m._close(null); else m.remove();
-		} else {
+		const shut = () => { b.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; b.style.transform = 'translateY(100%)'; if (m._close) m._close(null); else m.remove(); };
+		if (half) {
+			if (dy < -40) return dtTo(b, 0, false);
+			if (dy > (b.offsetHeight - base) / 4 || (dy > 40 && v > 0.6)) return shut();
+			return dtTo(b, base, true);
+		}
+		if (b._dt) {
+			if (dy > b.offsetHeight / 2 || (dy > 40 && v > 0.9)) return shut();
+			if (dy > 60) return dtTo(b, b._dt, true);
+			return dtTo(b, 0, false);
+		}
+		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) shut();
+		else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
 	}, { passive: true });
 }
+
+/* ---------- #130 开关：点一下圆钮压扁再弹回（样式 .sw.swa）；滑块走过的一段变蓝（--p） ---------- */
+addEventListener('change', (e) => {
+	const w = e.target.closest?.('.sw');
+	if (!w || RM()) return;
+	w.classList.remove('swa'); void w.offsetWidth; w.classList.add('swa');
+	clearTimeout(w._swa); w._swa = setTimeout(() => w.classList.remove('swa'), 520);
+}, true);
+const rangeP = (i) => { const lo = +i.min || 0, hi = +i.max || 100; i.style.setProperty('--p', ((+i.value - lo) / Math.max(1, hi - lo)) * 100 + '%'); };
+addEventListener('input', (e) => { if (e.target.type === 'range') rangeP(e.target); }, true);
+
+/* ---------- #130 数字滚动：从旧值滚到新值（.65s 先快后慢）。第一次显示、页面在后台、减少动态效果、值没变时直接写
+   el：放数字的元素；v：数值（null 显示「—」）；fmt(v)：把数值变成要显示的 HTML（每一帧都调） ---------- */
+function roll(el, v, fmt) {
+	if (!el) return;
+	if (v == null || v === '' || !isFinite(+v)) { cancelAnimationFrame(el._rq); el._rv = null; el.innerHTML = '—'; return; }
+	const to = +v, from = el._rv;
+	el._rv = to;
+	cancelAnimationFrame(el._rq);
+	if (from == null || from === to || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || !el.isConnected) { el.innerHTML = fmt(to); return; }
+	const t0 = performance.now(), D = 650;
+	const step = (t) => {
+		const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+		el.innerHTML = fmt(k < 1 ? from + (to - from) * e : to);
+		if (k < 1) el._rq = requestAnimationFrame(step);
+	};
+	el._rq = requestAnimationFrame(step);
+}
+
+/* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
+   用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
+const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.dock button,.sidenav button';
+if (window.PointerEvent) {
+	document.documentElement.classList.add('rpl');
+	addEventListener('pointerdown', (e) => {
+		if (e.button !== 0 || !e.isPrimary || RM()) return;
+		const el = e.target.closest?.(RIP_SEL);
+		if (!el || el.disabled || el.closest('.skel')) return;
+		const r = el.getBoundingClientRect();
+		if (!r.width || !r.height) return;
+		const x = e.clientX - r.left, y = e.clientY - r.top, R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+		if (getComputedStyle(el).position === 'static') el.classList.add('ripc');
+		const w = document.createElement('x-rip'), i = document.createElement('i');
+		w.setAttribute('aria-hidden', 'true');
+		i.style.cssText = `left:${x - R}px;top:${y - R}px;width:${R * 2}px;height:${R * 2}px`;
+		w.appendChild(i); el.appendChild(w);
+		const t0 = Date.now();
+		const up = () => {
+			removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+			setTimeout(() => { w.classList.add('up'); setTimeout(() => w.remove(), 400); }, Math.max(0, 220 - (Date.now() - t0)));
+		};
+		addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+	}, { passive: true, capture: true });
+}
+
+/* ---------- #130 星标：点亮时弹一下、撒 6 个小点；flipRows 让换了位置的行从原来的地方滑过去（先记位置，重画后调返回的函数） ---------- */
+function starPop(el) {
+	if (!el || RM()) return;
+	el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+	for (let k = 0; k < 6; k++) { const d = document.createElement('x-spk'); d.style.setProperty('--a', k * 60 + 'deg'); el.appendChild(d); setTimeout(() => d.remove(), 650); }
+	setTimeout(() => el.classList.remove('pop'), 600);
+}
+function flipRows(box, sel, key) {
+	const old = new Map();
+	if (box && !RM()) box.querySelectorAll(sel).forEach((r) => old.set(key(r), r.getBoundingClientRect().top));
+	return (nbox) => {
+		if (!nbox || !old.size || !nbox.animate) return;
+		let n = 0;
+		nbox.querySelectorAll(sel).forEach((r) => {
+			const t = old.get(key(r)); if (t == null || n > 60) return;
+			const d = t - r.getBoundingClientRect().top;
+			if (Math.abs(d) > 1) { n++; r.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.6,.35,1)' }); }
+		});
+	};
+}
+
+/* ---------- #130 等高骨架屏：页面开始加载（refresh 不是静默的那次）时，这些地方要是空的或只写着「读取中…」，
+   先放跟真实内容一样结构、一样高的灰块（用同样的 class，字透明），数据回来页面自己重画就换掉了；
+   读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
+const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2] };
+const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
+const skCard = () => '<section class="card skel"><b class="sk" style="font-size:17px">占位的标题</b><span class="sk" style="margin-top:10px">占位的一行说明文字比较长一些</span><span class="sk" style="margin-top:8px">占位的一行说明</span><span class="sk" style="margin-top:8px">占位的一行说明文字</span></section>';
+const skDev = () => '<article class="card dvcard skel"><div class="dvtop"><span class="dvic sk"></span><div class="dvmain"><b class="dvname sk">占位的设备名</b><div class="sub dvaddr"><span class="sk">192.168.1.100</span></div><div class="sub sk" style="font-size:12px">已在线 3 小时</div></div><span class="pill sk">在线</span></div><div class="rowbtns"><span class="btn sm sk">暂停上网</span><span class="btn sm sk">更多</span></div></article>';
+const SKH = {
+	dev: (n) => skDev().repeat(n),
+	row: (n) => skRow().repeat(n),
+	sec: (n) => `<div class="sectitle skel"><b class="sk">今天的流量</b></div><section class="card list">${skRow().repeat(n)}</section>`,
+	card: (n) => skCard().repeat(n),
+	line: () => '<div class="skel"><span class="sk">占位的一行说明文字</span><span class="sk" style="margin-top:8px">占位的说明</span></div>'
+};
+const skEmpty = (el) => !el.querySelector('.skel') && (el.childElementCount === 0 ? !el.textContent.trim() : el.childElementCount === 1 && el.textContent.trim() === '读取中…');
+let skT = 0;
+function skOn() {
+	const p = document.querySelector('.page.on');
+	if (!p) return;
+	let any = false;
+	for (const id in SK) {
+		const el = document.getElementById(id);
+		if (!el || !p.contains(el) || !skEmpty(el)) continue;
+		el._sk0 = el.innerHTML;
+		el.innerHTML = SKH[SK[id][0]](SK[id][1]);
+		el.setAttribute('aria-busy', 'true');
+		any = true;
+	}
+	clearTimeout(skT);
+	if (any) skT = setTimeout(() => skOff(true), 12000);
+}
+// now：马上把还没换掉的骨架放回原样（读失败）；不带：只去掉 aria-busy
+function skOff(now) {
+	for (const id in SK) {
+		const el = document.getElementById(id);
+		if (!el || el._sk0 == null) continue;
+		const left = el.querySelector(':scope>.skel, :scope>.card.list>.skel');
+		if (left && !now) continue;
+		if (left) el.innerHTML = el._sk0;
+		el._sk0 = null; el.removeAttribute('aria-busy');
+	}
+}
+
+/* ---------- #130 分段式底部抽屉（手机）：很长的弹窗（内容比整个屏幕还高）先停在 64% 屏高，往上拖到全屏，往下拖关掉；
+   手指往上一拖、里面一滚、点输入框都展开；内容变短到放得下就直接全屏。电脑、居中小卡片、减少动态效果不做 ---------- */
+const DT_H = 0.64;
+function sheetFit(m) {
+	if (!m || m.classList.contains('compact') || matchMedia('(min-width:761px)').matches || RM()) return;
+	const b = m.querySelector(':scope>.modalbox');
+	if (!b) return;
+	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
+	if (b.scrollHeight < vh || off < 60) return; // 全屏都放不下（要在里面滚）的才算长；放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	b._dt = off;
+	b.classList.add('dt', 'dthalf');
+	b.style.transform = 'translateY(100%)';
+	void b.offsetWidth;
+	dtTo(b, off, true);
+	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) dtFull(b); });
+	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
+	b.addEventListener('scroll', () => { if (b.scrollTop > 2) dtFull(b); }, { passive: true }); // 里面滚了（手指、滚轮、跳到某一项）就展开
+	if (window.ResizeObserver) {
+		const ro = new ResizeObserver(() => {
+			if (!b.isConnected) return ro.disconnect();
+			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
+			const o = Math.round(b.offsetHeight - innerHeight * DT_H);
+			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { b._dt = o; b.style.transform = `translateY(${o}px)`; }
+		});
+		ro.observe(b);
+	}
+}
+function dtTo(b, y, half) {
+	b.classList.add('dtmv');
+	b.classList.toggle('dthalf', !!half);
+	b.style.transform = y ? `translateY(${y}px)` : '';
+	clearTimeout(b._dtT); b._dtT = setTimeout(() => b.classList.remove('dtmv'), 520);
+}
+const dtFull = (b) => { if (b._dt && b.classList.contains('dthalf')) dtTo(b, 0, false); };
 /* ---------- 6.0 第 29 项：换路由器——旧路由器打包，新路由器输搬家码 ----------
  * 搬家码 = 官网上的编号 + 钥匙（钥匙不经过官网）。新路由器先看要搬什么，确认后写入；网络设置只给看。只有主账号、只有托管版。 */
 const MV = { out: null, pre: null, code: '' };
@@ -7046,6 +7292,7 @@ function renderTraf() {
 		<span class="muted tfsub">${nx ? '' : `代理 ${B(a[0] + a[1])} · 直连 ${B(a[2] + a[3])} · `}↓ ${B(a[1] + a[3])} ↑ ${B(a[0] + a[2])}</span></button>`).join('') : '<div class="empty">这段时间没有流量</div>'}</section>
 	${d.warn ? `<div class="notice w" style="margin-top:8px">${esc(d.warn)}</div>` : ''}
 	${tfNote(d, nx) ? `<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${tfNote(d, nx)}</p>` : ''}`;
+	{ const tb = box.querySelector('.tfbig'); if (tb) { tb._rv = TF.big; roll(tb, T, B); TF.big = T; } } // #130 总数从上一次的值滚过来（换时间段、每分钟更新时）
 }
 $('tfRange').addEventListener('click', (e) => {
 	const b = e.target.closest('[data-r]'); if (!b) return;
@@ -8113,8 +8360,8 @@ function lookSettings() {
 		${img ? `<button class="wtile ${w === 'photo' ? 'on' : ''}" data-w="photo"><i style="background-image:url('${img}')"></i><span>我的图片</span></button>` : ''}
 		<button class="wtile add" data-pick><i>${ICON_ADD}</i><span>${img ? '换一张' : '从相册选'}</span></button></div>
 		<input type="file" accept="image/*,.heic,.heif" hidden data-file>
-		<div class="wsl"><span>背景模糊</span><input type="range" min="0" max="40" step="1" value="${LOOK.num('rp_wblur', 20)}" data-blur><b data-bv>${LOOK.num('rp_wblur', 20)}</b></div>
-		<div class="wsl"><span>背景变暗</span><input type="range" min="0" max="60" step="1" value="${LOOK.num('rp_wdim', 0)}" data-dim><b data-dv>${LOOK.num('rp_wdim', 0)}%</b></div>
+		<div class="wsl"><span>背景模糊</span><input type="range" min="0" max="40" step="1" value="${LOOK.num('rp_wblur', 20)}" style="--p:${LOOK.num('rp_wblur', 20) / 40 * 100}%" data-blur><b data-bv>${LOOK.num('rp_wblur', 20)}</b></div>
+		<div class="wsl"><span>背景变暗</span><input type="range" min="0" max="60" step="1" value="${LOOK.num('rp_wdim', 0)}" style="--p:${LOOK.num('rp_wdim', 0) / 60 * 100}%" data-dim><b data-dv>${LOOK.num('rp_wdim', 0)}%</b></div>
 		</div>
 		<p class="muted" style="font-size:12.5px;margin:12px 0 0">背景只保存在这台手机上，不会上传到路由器；每台手机可以设不一样的。</p>
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-reset>恢复默认</button><button class="btn primary" data-v="close">完成</button></div>`;

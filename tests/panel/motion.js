@@ -1,0 +1,220 @@
+// #130 动效优化（用户 12/01 照视频「12 个交互小技巧」）：数字滚动、骨架屏、画出来的勾、按压回弹、液态滑块、弹性开关、星标、跟手波纹、分段式底部抽屉
+// 在动画中间取值，看动效真的在动、动完回到原样、不留东西；开了「减少动态效果」全都不做
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const { respond } = require('./mock');
+const ROOT = (process.env.PANEL_WWW || path.join(__dirname, '..', '..', 'src', 'www'));
+const OUT = path.join(__dirname, 'shots');
+fs.mkdirSync(OUT, { recursive: true });
+const results = []; const problems = [];
+const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if (!cond) problems.push(name + (note ? '：' + note : '')); };
+const G = { groups: [
+	{ name: 'Zou', type: 'Selector', now: '香港 02', nodes: [{ name: '香港 02', type: 'Trojan', delay: 88 }, { name: '日本 01', type: 'Vmess', delay: 260 }, { name: '美国 03', type: 'Trojan', delay: 120 }, { name: '新加坡 04', type: 'Trojan', delay: 90 }] }] };
+
+async function setup(browser, o = {}) {
+	const ctx = await browser.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: o.rm ? 'reduce' : 'no-preference', colorScheme: o.dark ? 'dark' : 'light' });
+	const page = await ctx.newPage();
+	const st = { delay: 30, cpu: null, fail: false };
+	page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
+	await page.route('http://panel.test/**', async (route) => {
+		const u = new URL(route.request().url());
+		if (u.pathname.startsWith('/cgi-bin/mcp/')) {
+			const body = JSON.parse(route.request().postData() || '{}');
+			await new Promise((r) => setTimeout(r, st.delay));
+			if (st.fail) return route.fulfill({ status: 502, body: 'bad gateway' });
+			let result = body.method === 'panel/groups' ? JSON.parse(JSON.stringify(G)) : respond(body.method, body.params || {});
+			if (st.cpu != null && result && result.system) result.system.cpu = st.cpu;
+			return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+		}
+		let f = path.join(ROOT, u.pathname);
+		if (f.endsWith('/')) f += 'index.html';
+		if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
+		return route.fulfill({ status: 200, contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync(f) });
+	});
+	await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '9'); });
+	const cdp = await ctx.newCDPSession(page);
+	const touch = async (x, y0, dys, gap = 16) => {
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+		for (const d of dys) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + d }] }); await page.waitForTimeout(gap); }
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	};
+	return { ctx, page, st, touch };
+}
+
+(async () => {
+	const browser = await chromium.launch();
+	{
+		const { ctx, page, st } = await setup(browser);
+		// 1. 等高骨架屏：接口慢的时候设备页先放骨架，数据回来换掉
+		st.delay = 1500;
+		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(400);
+		const sk = await page.evaluate(() => ({ n: document.querySelectorAll('#dvList > .skel').length, busy: document.getElementById('dvList').getAttribute('aria-busy'), h: Math.round(document.querySelector('#dvList > .skel')?.getBoundingClientRect().height || 0) }));
+		ok('设备页加载时放 4 张骨架卡片', sk.n === 4, JSON.stringify(sk));
+		ok('骨架卡片跟真的设备卡片差不多高（100–150）', sk.h >= 100 && sk.h <= 150, sk.h + 'px');
+		ok('加载时标 aria-busy', sk.busy === 'true');
+		await page.screenshot({ path: path.join(OUT, 'motion-skel.png') });
+		await page.waitForTimeout(9000);
+		const after = await page.evaluate(() => ({ sk: document.querySelectorAll('.skel').length, cards: document.querySelectorAll('#dvList .dvcard:not(.skel)').length, busy: document.getElementById('dvList').getAttribute('aria-busy') }));
+		ok('数据回来后骨架没了、换成真的设备', after.sk === 0 && after.cards > 0, JSON.stringify(after));
+		ok('数据回来后去掉 aria-busy', after.busy === null);
+		// 读失败：骨架放回原来的样子
+		st.fail = true;
+		await page.goto('http://panel.test/panel/?p=usage'); await page.waitForTimeout(400);
+		const f1 = await page.evaluate(() => document.querySelectorAll('#usBody .skel').length);
+		await page.waitForTimeout(3500);
+		const f2 = await page.evaluate(() => ({ sk: document.querySelectorAll('#usBody .skel').length, t: document.getElementById('usBody').textContent.trim().slice(0, 20) }));
+		ok('上网统计加载时有骨架', f1 > 0, String(f1));
+		ok('读失败：骨架去掉（页面自己写出错原因或放回「读取中…」）', f2.sk === 0 && f2.t.length > 0, JSON.stringify(f2));
+		st.fail = false; st.delay = 30;
+
+		// 2. 数字滚动：CPU 从 23 滚到 91，中间出现过别的数
+		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1800);
+		const first = await page.textContent('#sCpu');
+		ok('第一次显示直接写数（不从 0 滚）', /^\d+%$/.test(first), first);
+		st.cpu = 91;
+		const seen = await page.evaluate(() => new Promise((res) => { const v = new Set(); const t = setInterval(() => v.add(document.getElementById('sCpu').textContent), 30); setTimeout(() => { clearInterval(t); res([...v]); }, 9000); }));
+		ok('数字从旧值滚到新值：中间出现过 3 个以上的数', seen.length >= 4 && seen[seen.length - 1] === '91%', seen.join(' '));
+		const mid = seen.slice(1, -1).map((x) => parseInt(x, 10));
+		ok('中间的数都在旧值和新值之间、一路变大', mid.every((x, i) => x > parseInt(first, 10) && x < 91 && (i === 0 || x >= mid[i - 1])), mid.join(','));
+
+		// 3. 画出来的勾：复选框自己画、打勾时盖板退开
+		await page.evaluate(() => { const c = document.createElement('section'); c.className = 'card'; c.id = 'tchk'; c.innerHTML = '<label class="mp-chk"><input type="checkbox" id="tc1"> 点一下</label>'; document.querySelector('#p-home').prepend(c); scrollTo(0, 0); });
+		const cs0 = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('tc1')); return { ap: s.appearance || s.webkitAppearance, size: s.backgroundSize }; });
+		ok('复选框换成自己画的（appearance none）', cs0.ap === 'none', JSON.stringify(cs0));
+		await page.click('#tc1'); await page.waitForTimeout(170);
+		const midSize = await page.evaluate(() => getComputedStyle(document.getElementById('tc1')).backgroundSize);
+		await page.waitForTimeout(500);
+		const endSize = await page.evaluate(() => getComputedStyle(document.getElementById('tc1')).backgroundSize);
+		const pct = (s) => parseFloat(String(s).split(',')[0]);
+		ok('打勾时盖板正在退开（画到一半）', pct(midSize) > 3 && pct(midSize) < 97, midSize);
+		ok('画完盖板退干净', pct(endSize) === 0, endSize);
+		await page.evaluate(() => document.getElementById('tchk').remove());
+
+		// 4. 弹性开关：点了以后圆钮压扁再弹回，动完去掉 .swa
+		const swSel = '#p-home .sw';
+		if (await page.locator(swSel).count()) {
+			const sw = page.locator(swSel).first();
+			await page.evaluate((s) => { const i = document.querySelector(s + ' input'); i.checked = !i.checked; i.dispatchEvent(new Event('change', { bubbles: true })); }, swSel);
+			await page.waitForTimeout(110);
+			const sq = await page.evaluate((s) => { const i = document.querySelector(s + ' i'); return { swa: i.parentElement.classList.contains('swa'), sc: getComputedStyle(i, '::after').scale }; }, swSel);
+			ok('开关切换时圆钮压扁（scale 不是 1）', sq.swa && sq.sc && sq.sc !== 'none' && sq.sc !== '1', JSON.stringify(sq));
+			await page.waitForTimeout(600);
+			ok('动完去掉 .swa', !(await sw.evaluate((e) => e.classList.contains('swa'))));
+			await page.evaluate((s) => { const i = document.querySelector(s + ' input'); i.checked = !i.checked; }, swSel);
+			const mm = page.locator('.modal'); if (await mm.count()) { await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400); }
+		}
+
+		// 5. 按压回弹：按下 .1s 缩、松开用弹簧
+		const btn = page.locator('.dock button').first();
+		const tr = await btn.evaluate((e) => getComputedStyle(e).transitionTimingFunction);
+		ok('底栏按钮松开用弹簧（linear() 或冲过头的 cubic-bezier）', /linear\(|cubic-bezier\(0\.34, 1\.56/.test(tr), tr.slice(0, 40));
+
+		// 6. 跟手波纹：按下时在手指位置放一个 x-rip，松开后去掉
+		await page.goto('http://panel.test/panel/?p=conn'); await page.waitForTimeout(1500);
+		const r = await page.locator('#cnList .file').first().boundingBox();
+		await page.mouse.move(r.x + 50, r.y + 20); await page.mouse.down(); await page.waitForTimeout(120);
+		const rip = await page.evaluate(() => { const w = document.querySelector('#cnList .file x-rip > i'); if (!w) return null; const a = w.getBoundingClientRect(); return { cx: Math.round(a.left + a.width / 2), cy: Math.round(a.top + a.height / 2) }; });
+		ok('按下列表行出现波纹', !!rip);
+		ok('波纹从手指的位置扩散', rip && Math.abs(rip.cx - (r.x + 50)) < 3 && Math.abs(rip.cy - (r.y + 20)) < 3, JSON.stringify(rip));
+		await page.screenshot({ path: path.join(OUT, 'motion-ripple.png'), clip: { x: 0, y: r.y - 10, width: 390, height: 100 } });
+		await page.mouse.up(); await page.waitForTimeout(900);
+		ok('松开后波纹去掉', (await page.locator('x-rip').count()) === 0);
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+
+		// 7. 液态滑块：分段白块用 translate 走、路上拉宽
+		await page.goto('http://panel.test/panel/?p=traf'); await page.waitForTimeout(1500);
+		const w0 = await page.evaluate(() => document.querySelector('#tfRange .segthumb').getBoundingClientRect().width);
+		await page.click('#tfRange [data-r="month"]');
+		let maxW = 0, maxR = 0;
+		for (let i = 0; i < 10; i++) { const b = await page.evaluate(() => { const t = document.querySelector('#tfRange .segthumb').getBoundingClientRect(); return [t.width, t.right]; }); maxW = Math.max(maxW, b[0]); maxR = Math.max(maxR, b[1]); await page.waitForTimeout(40); }
+		await page.waitForTimeout(600);
+		const end = await page.evaluate(() => { const t = document.querySelector('#tfRange .segthumb').getBoundingClientRect(), o = document.querySelector('#tfRange .chip.on').getBoundingClientRect(); return { l: Math.round(t.left), r: Math.round(t.right), ol: Math.round(o.left), or: Math.round(o.right) }; });
+		ok('白块路上拉宽了（液态）', maxW > w0 * 1.08, `${Math.round(w0)} → 最宽 ${Math.round(maxW)}`);
+		ok('白块不冲过选中项（不盖到别的选项）', maxR <= end.or + 14, `最右 ${Math.round(maxR)}，选中项右边 ${end.or}`);
+		ok('白块停在选中项上', Math.abs(end.l - end.ol) <= 2 && Math.abs(end.r - end.or) <= 2, JSON.stringify(end));
+
+		// 8. 星标：点亮时弹一下撒点，节点排到最前面
+		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1500);
+		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(1500);
+		const m = page.locator('.modal').last();
+		if (await m.locator('[data-qs="美国 03"]').count()) {
+			await m.locator('[data-qs="美国 03"]').click(); await page.waitForTimeout(90);
+			const sp = await page.evaluate(() => { const s = [...document.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === '美国 03'); return { pop: s.classList.contains('pop'), spk: s.querySelectorAll('x-spk').length, on: s.classList.contains('on'), first: document.querySelector('.qnodes [data-qs]').dataset.qs }; });
+			ok('点亮星标：弹一下、撒 6 个点', sp.pop && sp.spk === 6 && sp.on, JSON.stringify(sp));
+			ok('设为常用的节点排到最前面', sp.first === '美国 03', sp.first);
+			await page.waitForTimeout(800);
+			ok('动完小点都去掉', (await page.locator('x-spk').count()) === 0);
+			await m.locator('[data-qs="美国 03"]').click(); await page.waitForTimeout(200);
+			ok('取消常用不撒点', (await page.locator('x-spk').count()) === 0);
+		} else ok('快捷操作里有换节点', false, '找不到节点');
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+
+		// 9. 提示里的勾：画出来（成功的有动画，出错的没有）
+		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(900);
+		await page.locator('.modal [data-q="flush_dns"]').click(); await page.waitForTimeout(80);
+		const ta = await page.evaluate(() => { const t = document.getElementById('toast'); return { cls: t.className, an: getComputedStyle(t, '::before').animationName }; });
+		ok('成功提示的勾画出来（tkPop、tkDraw）', /tkDraw/.test(ta.an) && /tkPop/.test(ta.an), JSON.stringify(ta));
+		await page.screenshot({ path: path.join(OUT, 'motion-toast.png'), clip: { x: 0, y: 40, width: 390, height: 100 } });
+		await ctx.close();
+	}
+	// 10. 分段式底部抽屉：矮屏上的设备「更多」（比屏幕还高）先停在中间，往上拖全屏，往下拖关；短的弹窗不变
+	{
+		const { ctx, page, touch } = await setup(browser, { w: 320, h: 460 });
+		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
+		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
+		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { half: b.classList.contains('dthalf'), top: Math.round(b.getBoundingClientRect().top), vh: innerHeight }; });
+		ok('很长的弹窗先停在中间（露出约 64%）', s1.half && Math.abs(s1.vh - s1.top - s1.vh * 0.64) < 12, JSON.stringify(s1));
+		await page.screenshot({ path: path.join(OUT, 'motion-sheet-half.png') });
+		await touch(160, s1.top + 60, [-10, -25, -40, -60]);
+		await page.waitForTimeout(700);
+		const s2 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { half: b.classList.contains('dthalf'), top: Math.round(b.getBoundingClientRect().top) }; });
+		ok('往上一拖展开到全屏', !s2.half && s2.top < 60, JSON.stringify(s2));
+		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 0; });
+		await touch(160, s2.top + 40, [20, 40, 60, 80, 90], 30);
+		await page.waitForTimeout(700);
+		const s3 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return b && { half: b.classList.contains('dthalf') }; });
+		ok('全屏时往下拖 90px 停回中间', s3 && s3.half, JSON.stringify(s3));
+		const top3 = await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top));
+		await touch(160, top3 + 30, [30, 60, 90, 120, 150], 30);
+		await page.waitForTimeout(700);
+		ok('停在中间时往下拖关掉', (await page.locator('.modal').count()) === 0);
+		// 停在中间时里面一滚就展开（程序跳到下面某一项也一样）
+		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
+		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 40; });
+		await page.waitForTimeout(700);
+		ok('停在中间时里面一滚就展开', await page.evaluate(() => !document.querySelector('.modal .modalbox').classList.contains('dthalf')));
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+		await ctx.close();
+	}
+	{
+		const { ctx, page } = await setup(browser, { w: 390, h: 844 });
+		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
+		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
+		ok('放得下的弹窗照旧整个弹出来', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return !b.classList.contains('dt') && !b.style.transform; }));
+		await ctx.close();
+	}
+	// 11. 减少动态效果：都不做
+	{
+		const { ctx, page, st } = await setup(browser, { w: 320, h: 460, rm: true });
+		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1800);
+		st.cpu = 77;
+		const seen = await page.evaluate(() => new Promise((res) => { const v = new Set(); const t = setInterval(() => v.add(document.getElementById('sCpu').textContent), 30); setTimeout(() => { clearInterval(t); res([...v]); }, 8000); }));
+		ok('减少动态效果：数字直接跳成新值', seen.length <= 2 && seen.includes('77%'), seen.join(' '));
+		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
+		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(500);
+		ok('减少动态效果：长弹窗不停在中间', await page.evaluate(() => !document.querySelector('.modal .modalbox').classList.contains('dt')));
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => x.remove())); await page.waitForTimeout(300);
+		await page.goto('http://panel.test/panel/?p=conn').catch(() => page.goto('http://panel.test/panel/?p=conn')); await page.waitForTimeout(1500);
+		const r = await page.locator('#cnList .file').first().boundingBox();
+		await page.mouse.move(r.x + 50, r.y + 20); await page.mouse.down(); await page.waitForTimeout(100);
+		ok('减少动态效果：没有波纹', (await page.locator('x-rip').count()) === 0);
+		await page.mouse.up();
+		await ctx.close();
+	}
+	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));
+	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));
+	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);
+	await browser.close();
+	process.exit(problems.length ? 1 : 0);
+})();

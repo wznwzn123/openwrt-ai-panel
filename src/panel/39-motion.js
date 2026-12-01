@@ -4,8 +4,12 @@
    2. 分段开关的白块滑到选中的那一项（.segthumb）
    3. 底部弹出的弹窗能往下拖关掉（拖过 1/4 高度或甩一下）
    4. 来新通知时铃铛摇一下
-   系统开了「减少动态效果」时，这些都不做（白块直接放到位） */
+   系统开了「减少动态效果」时，这些都不做（白块直接放到位）
+   #130（用户 12/01 照视频「12 个交互小技巧」）又加了：分段白块移动时像液体一样拉长、开关圆钮压扁回弹、滑块走过的一段变蓝、
+   数字从旧值滚到新值（roll）、跟手波纹、星标撒点、等高骨架屏（skOn / skOff）、分段式底部抽屉（sheetFit） */
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
+const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
 const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
 function segPlace(box, now) {
 	if (!box.isConnected) return;
@@ -14,12 +18,18 @@ function segPlace(box, now) {
 	if (!t) { t = document.createElement('i'); t.className = 'segthumb'; t.setAttribute('aria-hidden', 'true'); box.prepend(t); now = true; }
 	const on = box.querySelector(':scope>.chip.on:not(.hidden)');
 	if (!on || !box.offsetWidth) { t.style.opacity = '0'; return; }
-	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect();
+	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect(), x = r.left - bl - box.clientLeft, x0 = t._x;
 	t.classList.toggle('now', !!now || RM() || t.style.opacity === '0');
 	t.style.opacity = '1';
 	t.style.width = r.width + 'px';
-	t.style.transform = `translateX(${r.left - bl - box.clientLeft}px)`;
+	if (IND) t.style.translate = `${x}px 0`; else t.style.transform = `translateX(${x}px)`;
+	t._x = x;
 	if (t.classList.contains('now')) requestAnimationFrame(() => t.classList.remove('now'));
+	// #130 液态：路上拉宽压扁（走的路越长拉得越宽，最多 1.45 倍），到了先缩一下再弹回原样（位置不冲过头，长距离也不会盖到别的选项）；scale 单独属性老浏览器不认就只滑过去
+	else if (x0 != null && Math.abs(x - x0) > 4 && t.animate && IND) {
+		const k = Math.min(1.45, 1 + Math.abs(x - x0) / Math.max(40, r.width) * 0.3);
+		try { t.animate([{ scale: '1 1' }, { scale: `${k} .88`, offset: 0.3 }, { scale: '.95 1.05', offset: 0.68 }, { scale: '1 1' }], { duration: 560, easing: 'ease-out' }); } catch (e) {}
+	}
 }
 const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPlace(b, now));
 {
@@ -51,27 +61,36 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	addEventListener('resize', () => segSoon(true));
 	setTimeout(() => segAll(true), 300);
 }
-/* 底部弹窗往下拖关掉：只在弹窗内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖 */
+/* 底部弹窗往下拖关掉：只在弹窗内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖
+   #130 分段式底部抽屉：停在中间（.dthalf）的弹窗手指一往上拖就展开到全屏（里面照常滚）；往下拖过露出部分的 1/4 或往下一甩关掉；
+   全屏的长弹窗往下拖：拖过一半或用力甩关掉，拖过 60px 停回中间 */
 {
-	let box = null, y0 = 0, dy = 0, t0 = 0;
+	let box = null, y0 = 0, dy = 0, t0 = 0, base = 0, half = false;
 	addEventListener('touchstart', (e) => {
 		const b = e.target.closest?.('.modal:not(.compact) > .modalbox');
 		box = null;
 		if (!b || e.touches.length !== 1 || matchMedia('(min-width:761px)').matches) return;
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
+		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+		half = b.classList.contains('dthalf');
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
-		if (b.scrollTop > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+		if (b.scrollTop > 0) return;
+		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = half ? b._dt || 0 : 0;
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
 		dy = e.touches[0].clientY - y0;
-		if (dy <= 0) { box.classList.remove('drag'); box.style.transform = ''; return; }
-		box.classList.add('drag'); box.classList.remove('back');
-		box.style.transform = `translateY(${dy}px)`;
+		if (half && dy < -6 && !box.classList.contains('drag')) { const b = box; box = null; return dtFull(b); }
+		if (dy <= 0 && !box.classList.contains('drag')) return;
+		if (!half && dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
+		if (!box.classList.contains('drag') && Math.abs(dy) < 4) return;
+		box.classList.add('drag'); box.classList.remove('back', 'dtmv');
+		let y = base + dy;
+		if (y < 0) y = y * 0.25; // 拖过全屏：像橡皮筋一样只跟一点
+		box.style.transform = `translateY(${y}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -79,12 +98,174 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) {
-			b.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; b.style.transform = 'translateY(100%)';
-			if (m._close) m._close(null); else m.remove();
-		} else {
+		const shut = () => { b.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; b.style.transform = 'translateY(100%)'; if (m._close) m._close(null); else m.remove(); };
+		if (half) {
+			if (dy < -40) return dtTo(b, 0, false);
+			if (dy > (b.offsetHeight - base) / 4 || (dy > 40 && v > 0.6)) return shut();
+			return dtTo(b, base, true);
+		}
+		if (b._dt) {
+			if (dy > b.offsetHeight / 2 || (dy > 40 && v > 0.9)) return shut();
+			if (dy > 60) return dtTo(b, b._dt, true);
+			return dtTo(b, 0, false);
+		}
+		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) shut();
+		else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
 	}, { passive: true });
 }
+
+/* ---------- #130 开关：点一下圆钮压扁再弹回（样式 .sw.swa）；滑块走过的一段变蓝（--p） ---------- */
+addEventListener('change', (e) => {
+	const w = e.target.closest?.('.sw');
+	if (!w || RM()) return;
+	w.classList.remove('swa'); void w.offsetWidth; w.classList.add('swa');
+	clearTimeout(w._swa); w._swa = setTimeout(() => w.classList.remove('swa'), 520);
+}, true);
+const rangeP = (i) => { const lo = +i.min || 0, hi = +i.max || 100; i.style.setProperty('--p', ((+i.value - lo) / Math.max(1, hi - lo)) * 100 + '%'); };
+addEventListener('input', (e) => { if (e.target.type === 'range') rangeP(e.target); }, true);
+
+/* ---------- #130 数字滚动：从旧值滚到新值（.65s 先快后慢）。第一次显示、页面在后台、减少动态效果、值没变时直接写
+   el：放数字的元素；v：数值（null 显示「—」）；fmt(v)：把数值变成要显示的 HTML（每一帧都调） ---------- */
+function roll(el, v, fmt) {
+	if (!el) return;
+	if (v == null || v === '' || !isFinite(+v)) { cancelAnimationFrame(el._rq); el._rv = null; el.innerHTML = '—'; return; }
+	const to = +v, from = el._rv;
+	el._rv = to;
+	cancelAnimationFrame(el._rq);
+	if (from == null || from === to || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || !el.isConnected) { el.innerHTML = fmt(to); return; }
+	const t0 = performance.now(), D = 650;
+	const step = (t) => {
+		const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+		el.innerHTML = fmt(k < 1 ? from + (to - from) * e : to);
+		if (k < 1) el._rq = requestAnimationFrame(step);
+	};
+	el._rq = requestAnimationFrame(step);
+}
+
+/* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
+   用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
+const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.dock button,.sidenav button';
+if (window.PointerEvent) {
+	document.documentElement.classList.add('rpl');
+	addEventListener('pointerdown', (e) => {
+		if (e.button !== 0 || !e.isPrimary || RM()) return;
+		const el = e.target.closest?.(RIP_SEL);
+		if (!el || el.disabled || el.closest('.skel')) return;
+		const r = el.getBoundingClientRect();
+		if (!r.width || !r.height) return;
+		const x = e.clientX - r.left, y = e.clientY - r.top, R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+		if (getComputedStyle(el).position === 'static') el.classList.add('ripc');
+		const w = document.createElement('x-rip'), i = document.createElement('i');
+		w.setAttribute('aria-hidden', 'true');
+		i.style.cssText = `left:${x - R}px;top:${y - R}px;width:${R * 2}px;height:${R * 2}px`;
+		w.appendChild(i); el.appendChild(w);
+		const t0 = Date.now();
+		const up = () => {
+			removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+			setTimeout(() => { w.classList.add('up'); setTimeout(() => w.remove(), 400); }, Math.max(0, 220 - (Date.now() - t0)));
+		};
+		addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+	}, { passive: true, capture: true });
+}
+
+/* ---------- #130 星标：点亮时弹一下、撒 6 个小点；flipRows 让换了位置的行从原来的地方滑过去（先记位置，重画后调返回的函数） ---------- */
+function starPop(el) {
+	if (!el || RM()) return;
+	el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+	for (let k = 0; k < 6; k++) { const d = document.createElement('x-spk'); d.style.setProperty('--a', k * 60 + 'deg'); el.appendChild(d); setTimeout(() => d.remove(), 650); }
+	setTimeout(() => el.classList.remove('pop'), 600);
+}
+function flipRows(box, sel, key) {
+	const old = new Map();
+	if (box && !RM()) box.querySelectorAll(sel).forEach((r) => old.set(key(r), r.getBoundingClientRect().top));
+	return (nbox) => {
+		if (!nbox || !old.size || !nbox.animate) return;
+		let n = 0;
+		nbox.querySelectorAll(sel).forEach((r) => {
+			const t = old.get(key(r)); if (t == null || n > 60) return;
+			const d = t - r.getBoundingClientRect().top;
+			if (Math.abs(d) > 1) { n++; r.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.6,.35,1)' }); }
+		});
+	};
+}
+
+/* ---------- #130 等高骨架屏：页面开始加载（refresh 不是静默的那次）时，这些地方要是空的或只写着「读取中…」，
+   先放跟真实内容一样结构、一样高的灰块（用同样的 class，字透明），数据回来页面自己重画就换掉了；
+   读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
+const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2] };
+const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
+const skCard = () => '<section class="card skel"><b class="sk" style="font-size:17px">占位的标题</b><span class="sk" style="margin-top:10px">占位的一行说明文字比较长一些</span><span class="sk" style="margin-top:8px">占位的一行说明</span><span class="sk" style="margin-top:8px">占位的一行说明文字</span></section>';
+const skDev = () => '<article class="card dvcard skel"><div class="dvtop"><span class="dvic sk"></span><div class="dvmain"><b class="dvname sk">占位的设备名</b><div class="sub dvaddr"><span class="sk">192.168.1.100</span></div><div class="sub sk" style="font-size:12px">已在线 3 小时</div></div><span class="pill sk">在线</span></div><div class="rowbtns"><span class="btn sm sk">暂停上网</span><span class="btn sm sk">更多</span></div></article>';
+const SKH = {
+	dev: (n) => skDev().repeat(n),
+	row: (n) => skRow().repeat(n),
+	sec: (n) => `<div class="sectitle skel"><b class="sk">今天的流量</b></div><section class="card list">${skRow().repeat(n)}</section>`,
+	card: (n) => skCard().repeat(n),
+	line: () => '<div class="skel"><span class="sk">占位的一行说明文字</span><span class="sk" style="margin-top:8px">占位的说明</span></div>'
+};
+const skEmpty = (el) => !el.querySelector('.skel') && (el.childElementCount === 0 ? !el.textContent.trim() : el.childElementCount === 1 && el.textContent.trim() === '读取中…');
+let skT = 0;
+function skOn() {
+	const p = document.querySelector('.page.on');
+	if (!p) return;
+	let any = false;
+	for (const id in SK) {
+		const el = document.getElementById(id);
+		if (!el || !p.contains(el) || !skEmpty(el)) continue;
+		el._sk0 = el.innerHTML;
+		el.innerHTML = SKH[SK[id][0]](SK[id][1]);
+		el.setAttribute('aria-busy', 'true');
+		any = true;
+	}
+	clearTimeout(skT);
+	if (any) skT = setTimeout(() => skOff(true), 12000);
+}
+// now：马上把还没换掉的骨架放回原样（读失败）；不带：只去掉 aria-busy
+function skOff(now) {
+	for (const id in SK) {
+		const el = document.getElementById(id);
+		if (!el || el._sk0 == null) continue;
+		const left = el.querySelector(':scope>.skel, :scope>.card.list>.skel');
+		if (left && !now) continue;
+		if (left) el.innerHTML = el._sk0;
+		el._sk0 = null; el.removeAttribute('aria-busy');
+	}
+}
+
+/* ---------- #130 分段式底部抽屉（手机）：很长的弹窗（内容比整个屏幕还高）先停在 64% 屏高，往上拖到全屏，往下拖关掉；
+   手指往上一拖、里面一滚、点输入框都展开；内容变短到放得下就直接全屏。电脑、居中小卡片、减少动态效果不做 ---------- */
+const DT_H = 0.64;
+function sheetFit(m) {
+	if (!m || m.classList.contains('compact') || matchMedia('(min-width:761px)').matches || RM()) return;
+	const b = m.querySelector(':scope>.modalbox');
+	if (!b) return;
+	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
+	if (b.scrollHeight < vh || off < 60) return; // 全屏都放不下（要在里面滚）的才算长；放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	b._dt = off;
+	b.classList.add('dt', 'dthalf');
+	b.style.transform = 'translateY(100%)';
+	void b.offsetWidth;
+	dtTo(b, off, true);
+	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) dtFull(b); });
+	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
+	b.addEventListener('scroll', () => { if (b.scrollTop > 2) dtFull(b); }, { passive: true }); // 里面滚了（手指、滚轮、跳到某一项）就展开
+	if (window.ResizeObserver) {
+		const ro = new ResizeObserver(() => {
+			if (!b.isConnected) return ro.disconnect();
+			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
+			const o = Math.round(b.offsetHeight - innerHeight * DT_H);
+			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { b._dt = o; b.style.transform = `translateY(${o}px)`; }
+		});
+		ro.observe(b);
+	}
+}
+function dtTo(b, y, half) {
+	b.classList.add('dtmv');
+	b.classList.toggle('dthalf', !!half);
+	b.style.transform = y ? `translateY(${y}px)` : '';
+	clearTimeout(b._dtT); b._dtT = setTimeout(() => b.classList.remove('dtmv'), 520);
+}
+const dtFull = (b) => { if (b._dt && b.classList.contains('dthalf')) dtTo(b, 0, false); };
