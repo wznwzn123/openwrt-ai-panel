@@ -194,7 +194,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	ok('最新的在最上面', (await page.locator('#slBox span').first().textContent()).includes('br-lan'));
 	ok('错误标红', await page.locator('#slBox span.e').count() === 1 && await page.locator('#slBox span.w').count() === 1);
 	await shot('nav-06-slog');
-	await page.fill('#slFilter', 'odhcpd'); await page.waitForTimeout(200);
+	await page.fill('#slFilter', 'odhcpd'); await page.waitForTimeout(800); // 12/02 数字会从旧值滚 .6 秒
 	ok('筛选关键字', (await page.textContent('#slCount')) === '1 行');
 	await page.fill('#slFilter', '');
 	await page.click('#slErr'); await page.waitForTimeout(200);
@@ -216,10 +216,10 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	await shot('nav-07-proc');
 	await page.click('#prSort [data-s="mem"]'); await page.waitForTimeout(150);
 	ok('按内存排序', (await page.$$eval('#prList b', (x) => x[0].childNodes[0].textContent)) === 'clash');
-	await page.click('#prSort [data-s="kt"]'); await page.waitForTimeout(150);
+	await page.click('#prSort [data-s="kt"]'); await page.waitForTimeout(800);
 	ok('显示内核线程', (await page.textContent('#prCount')) === '6 个');
 	await page.click('#prSort [data-s="kt"]');
-	await page.fill('#prFilter', 'openclash'); await page.waitForTimeout(150);
+	await page.fill('#prFilter', 'openclash'); await page.waitForTimeout(800);
 	ok('搜索进程', (await page.textContent('#prCount')) === '1 个');
 	await page.fill('#prFilter', '');
 	await page.click('#prList [data-pid="8286"]'); await page.waitForTimeout(450);

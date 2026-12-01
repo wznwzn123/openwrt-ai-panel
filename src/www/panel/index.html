@@ -5427,7 +5427,7 @@ function skOn() {
 		const el = document.getElementById(id);
 		if (!el || !p.contains(el) || !skEmpty(el)) continue;
 		el._sk0 = el.innerHTML;
-		el.innerHTML = SKH[SK[id][0]](SK[id][1]);
+		MX.off++; el.innerHTML = SKH[SK[id][0]](SK[id][1]); MX.off--; // 放骨架这一下不算内容变化
 		el.setAttribute('aria-busy', 'true');
 		any = true;
 	}
@@ -5441,7 +5441,7 @@ function skOff(now) {
 		if (!el || el._sk0 == null) continue;
 		const left = el.querySelector(':scope>.skel, :scope>.card.list>.skel');
 		if (left && !now) continue;
-		if (left) el.innerHTML = el._sk0;
+		if (left) { MX.off++; el.innerHTML = el._sk0; MX.off--; }
 		el._sk0 = null; el.removeAttribute('aria-busy');
 	}
 }
@@ -5563,6 +5563,168 @@ function pgSlide(old, nw, back) {
 		const fin = () => { if (pgEnd === end) pgFinish(); };
 		a1.onfinish = fin; setTimeout(fin, D + 250);
 	};
+}
+
+/* ---------- 12/02 内容变化的过渡（用户「我的项目不喜欢太生硬」；design/motion-1202/ 两版演示是最低标准）----------
+   页面（.page.on）和弹窗里，脚本用 innerHTML / textContent 换内容时自动加过渡，各页的代码不用改：
+   - 数字从旧值滚到新值 .6s（单位、前后的字一样才滚，「3 小时 20 分」这种两个数的、IP、时间不滚）
+   - 变了的字：旧的往上 5 像素淡出、新的从下面 5 像素淡入 .25s
+   - 列表里换了位置的行滑过去 .4s；新行淡入；没了的行压在下面淡出（不盖在滑上来的内容上叠字）
+   - 换内容的那一块高度从旧高度平滑变到新高度 .32s，下面的东西跟着平滑移过去
+   - 骨架 / 「读取中…」换成内容：骨架原地淡出，内容从下面 5 像素淡入，每块隔 25 毫秒
+   行怎么认：data-mac / data-n 这类属性，没有就找 MAC，再没有就用第一个粗体字（重名的按出现顺序）。
+   不做：减少动态效果、页面在后台、自己会滚的数字（roll）、骨架放上去的那一下、终端 / 日志这类大块文字、标了 data-nomx 的 */
+const MX = { off: 0, q: null };
+const MXE = 'cubic-bezier(.2,.7,.3,1)';
+const MX_ROW = '.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.dvtile,.urow,.usdev';
+const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
+const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
+const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;
+function mxOk(el) {
+	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
+	if (RM() || document.hidden) return false;
+	if (!el.closest('section.page.on, .modal:not(.closing) > .modalbox')) return false;
+	return !el.closest('[data-nomx], pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
+}
+const mxCls = (el) => (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
+function mxKey(el) {
+	for (const a of MX_KEYA) { const v = el.getAttribute(a); if (v) return a + '=' + v; }
+	const t = el.textContent || '', m = /(?:[0-9a-f]{2}:){5}[0-9a-f]{2}/i.exec(t);
+	if (m) return 'mac=' + m[0].toLowerCase();
+	const h = el.querySelector('b,strong,.dvname,h3,h4,.name') || el.firstElementChild;
+	return el.tagName + '.' + mxCls(el) + ':' + (h ? h.textContent : t.replace(/[\d.,:%]+/g, '#')).trim().replace(/\s+/g, ' ').slice(0, 40);
+}
+// 叶子：里面只有 span、small 这类行内的字（不含图标、按钮、输入框），字不长
+function mxLeaf(el) {
+	if (el.childElementCount === 0) return (el.textContent || '').length <= 80;
+	if (!MX_INL.test(el.tagName) && el.childElementCount > 3) return false;
+	for (const c of el.querySelectorAll('*')) if (!MX_INL.test(c.tagName) || c.childElementCount) return false;
+	return (el.textContent || '').length <= 80;
+}
+const mxPath = (from, el) => { let p = '', e = el; while (e && e !== from) { let i = 0, s = e; while ((s = s.previousElementSibling)) i++; p = i + '.' + p; e = e.parentElement; } return p; };
+function mxSnap(root) {
+	const R = root.getBoundingClientRect(), s = { R, h: R.height, rows: new Map(), leaves: new Map(), n: 0 };
+	s.sk = !!root.querySelector('.skel,.sk') || /^读取中/.test((root.textContent || '').trim());
+	if (s.sk) { s.kids = [...root.childNodes]; return s; }
+	const rk = new Map(), occ = {};
+	for (const r of root.querySelectorAll(MX_ROW)) {
+		if (s.n++ > 160) break;
+		const c = r.parentElement, cp = c === root ? 'R' : mxPath(root, c), k0 = cp + '|' + mxKey(r), k = k0 + '#' + (occ[k0] = (occ[k0] || 0) + 1);
+		const b = r.getBoundingClientRect(), cb = c.getBoundingClientRect();
+		rk.set(r, k); s.rows.set(k, { el: r, cp, x: b.left - cb.left, y: b.top - cb.top, w: b.width, h: b.height, top: b.top, bottom: b.bottom });
+	}
+	let n = 0;
+	const walk = (el) => {
+		for (const c of el.children) {
+			if (++n > 700) return;
+			if (mxLeaf(c)) {
+				const o = c.closest(MX_ROW), ok = o && root.contains(o) && rk.has(o) ? o : null;
+				s.leaves.set((ok ? rk.get(ok) : 'R') + '>' + mxPath(ok || root, c), { el: c, t: c.textContent, r: c.getBoundingClientRect() });
+			} else if (!/^(SVG|svg|IMG|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(c.tagName) || c.childElementCount) walk(c);
+		}
+	};
+	if (mxLeaf(root)) s.self = { t: root.textContent, html: D0H.get.call(root) }; else walk(root);
+	return s;
+}
+const mxVis = (r) => r.bottom > -80 && r.top < innerHeight + 80;
+function mxGhost(node, host, x, y, w, under, out, dur) {
+	node.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id')); node.removeAttribute('id');
+	node.setAttribute('aria-hidden', 'true'); node.setAttribute('inert', '');
+	node.classList.add('mxg');
+	Object.assign(node.style, { position: 'absolute', left: '0px', top: '0px', margin: '0', pointerEvents: 'none', zIndex: under ? '-1' : '', width: w ? w + 'px' : '' });
+	if (under) { host._mxi = (host._mxi || 0) + 1; host.style.isolation = 'isolate'; }
+	host.appendChild(node);
+	const m = node.getBoundingClientRect();
+	node.style.left = x - m.left + 'px'; node.style.top = y - m.top + 'px';
+	const a = node.animate(out, { duration: dur, easing: 'ease-out', fill: 'forwards' });
+	a.onfinish = a.oncancel = () => { node.remove(); if (under && !--host._mxi) host.style.isolation = ''; };
+}
+function mxRoll(el, a, b) {
+	// 换掉含新数字的那个文字节点里的数字，每帧写一次
+	const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let tn;
+	while ((tn = w.nextNode())) if (tn.nodeValue.includes(b.raw)) break;
+	if (!tn) return false;
+	const v0 = tn.nodeValue, i = v0.indexOf(b.raw), pre = v0.slice(0, i), post = v0.slice(i + b.raw.length), t0 = performance.now();
+	cancelAnimationFrame(el._mxr);
+	const step = (t) => { const k = Math.min(1, (t - t0) / 600), e = 1 - Math.pow(1 - k, 3); if (!tn.isConnected) return; tn.nodeValue = pre + (k < 1 ? (a.v + (b.v - a.v) * e).toFixed(b.d) : b.raw) + post; if (k < 1) el._mxr = requestAnimationFrame(step); };
+	tn.nodeValue = pre + a.v.toFixed(b.d) + post; el._mxr = requestAnimationFrame(step);
+	return true;
+}
+const mxN = (t) => { const m = MX_NUM.exec((t || '').trim()); return m ? { p: m[1], v: parseFloat(m[2]), raw: m[2], d: (m[2].split('.')[1] || '').length, s: m[3] } : null; };
+function mxText(a, b, el, ghostHost) {
+	const na = mxN(a.t), nb = mxN(b.t);
+	if (na && nb && na.p === nb.p && na.s === nb.s && na.v !== nb.v && mxRoll(el, na, nb)) return;
+	const r = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
+	if (a.el && r.height < lh * 1.6 && a.t.trim()) mxGhost(a.el, ghostHost || el.parentElement, r.left, r.top, 0, false, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], 160);
+	el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: a.el ? 70 : 0, easing: 'ease-out', fill: 'backwards' });
+}
+function mxHeight(root, h0, h1) {
+	const cs = getComputedStyle(root);
+	// 标了 data-hold 的弹窗（快捷操作换节点那种）高度由 sheetGrow 管，这里再动会让弹窗先往上跳再回来（motion 测试抓到的）
+	if (/^(inline|contents|table)/.test(cs.display) || root.style.height || root.classList.contains('modalbox') || /fixed|sticky/.test(cs.position) || root.closest('.modal[data-hold]')) return;
+	const cp = root.style.clipPath;
+	if (h1 > h0) root.style.clipPath = 'inset(-40px -40px 0 -40px)';
+	const an = root.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 320, easing: MXE });
+	an.onfinish = an.oncancel = () => { root.style.clipPath = cp; };
+}
+function mxRun(root, A) {
+	if (!root.isConnected) return;
+	const B = mxSnap(root), Rn = B.R;
+	if (Math.abs(B.h - A.h) > 2 && mxVis(Rn)) mxHeight(root, A.h, B.h);
+	let st = 0;
+	const enter = (el) => el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(st++, 12) * 25, easing: 'ease-out', fill: 'backwards' });
+	if (A.sk) { // 骨架原地淡出，内容从下面淡入
+		if (B.sk || !mxVis(Rn)) return;
+		const g = document.createElement('x-mxg'); A.kids.forEach((k) => g.appendChild(k));
+		g.style.display = 'block';
+		mxGhost(g, root, Rn.left, Rn.top, A.R.width, true, [{ opacity: 1 }, { opacity: 0 }], 200);
+		[...root.children].filter((c) => c !== g).slice(0, 14).forEach(enter);
+		return;
+	}
+	if (A.self) { // 换的就是一行字（textContent / 只有字的 innerHTML）
+		if (B.self && A.self.t !== B.self.t && mxVis(Rn)) {
+			const g = root.cloneNode(false); g.innerHTML = A.self.html;
+			const cs = getComputedStyle(root);
+			['font', 'color', 'letterSpacing', 'textAlign', 'whiteSpace'].forEach((k) => { g.style[k] = cs[k]; });
+			mxText({ t: A.self.t, el: g }, { t: B.self.t }, root, root.parentElement);
+		}
+		return;
+	}
+	const cont = (cp) => (cp === 'R' ? root : cp.split('.').filter(Boolean).reduce((e, i) => (e && e.children[+i]) || null, root));
+	B.rows.forEach((b, k) => {
+		const a = A.rows.get(k);
+		if (!a) { if (A.rows.size && mxVis(b)) enter(b.el); return; }
+		const dy = a.y - b.y;
+		if (Math.abs(dy) > 1 && (mxVis(b) || mxVis(a))) b.el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 400, easing: MXE });
+	});
+	A.rows.forEach((a, k) => {
+		if (B.rows.has(k) || !mxVis(a)) return;
+		// 外层的行也没了：跟着外层一起淡出就行
+		for (const [k2] of A.rows) if (k2 !== k && !B.rows.has(k2) && A.rows.get(k2).el.contains(a.el)) return;
+		const c = cont(a.cp); if (!c) return;
+		const cb = c.getBoundingClientRect();
+		mxGhost(a.el, c, cb.left + a.x, cb.top + a.y, a.w, true, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], 260);
+	});
+	B.leaves.forEach((b, k) => {
+		const a = A.leaves.get(k);
+		if (!a || a.t === b.t || !mxVis(b.r)) return;
+		mxText(a, b, b.el);
+	});
+}
+function mxFlush() {
+	const q = MX.q; MX.q = null;
+	if (q) q.forEach((A, el) => { try { mxRun(el, A); } catch (e) {} });
+}
+function mxPre(el) {
+	if (!MX.q) { MX.q = new Map(); (window.queueMicrotask || ((f) => Promise.resolve().then(f)))(mxFlush); }
+	for (const r of MX.q.keys()) { if (r === el || r.contains(el)) return; if (el.contains(r)) MX.q.delete(r); }
+	if (MX.q.size >= 24) return;
+	MX.q.set(el, mxSnap(el));
+}
+const D0H = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), D0T = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+if (D0H && D0H.set && D0T && D0T.set && window.Element && Element.prototype.animate) {
+	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
+	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
 }
 /* ---------- 6.0 第 29 项：换路由器——旧路由器打包，新路由器输搬家码 ----------
  * 搬家码 = 官网上的编号 + 钥匙（钥匙不经过官网）。新路由器先看要搬什么，确认后写入；网络设置只给看。只有主账号、只有托管版。 */
