@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22.5' fill='%23101C40'/%3E%3Cpath d='M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z' fill='%23F4F1EA'/%3E%3Ccircle cx='63' cy='37' r='7' fill='%23FFB547'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22.5' fill='%23101C40'/%3E%3Cpath d='M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z' fill='%23F4F1EA'/%3E%3Cpath d='M62.6 21.4A17 17 0 0 1 78.6 37.4' stroke='%23FFB547' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='63' cy='37' r='7' fill='%23FFB547'/%3E%3C/svg%3E">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="stylesheet" href="/k/system.css">
@@ -60,6 +60,8 @@ code { font-family: var(--font-mono); font-size: .88em; padding: 1px 6px; border
   .nav__link[aria-current="page"] { opacity: 1; font-weight: 600; }
   .nav__actions .btn { min-height: 28px; height: 28px; padding: 0 13px; font-size: 13px; border-radius: 980px; }
 }
+/* 图标（顶栏、页脚）是整张 SVG：去掉组件库 .mark 给形状图标用的底色和遮罩，不然浅色下四个角露出蓝色方角（12/02 用户截图） */
+svg.mark { background: none; -webkit-mask: none; mask: none; }
 .gh-ic { width: 15px; height: 15px; flex: none; }
 .nav__gh { display: inline-flex; align-items: center; gap: 6px; }
 @media (min-width: 1024px) and (max-width: 1179px) { .nav__gh { font-size: 0; gap: 0; } }

@@ -653,17 +653,22 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		await ctx.close();
 	}
 	// 12/01 用户截图：登录了官网账号，手机顶栏的菜单按钮被挤出屏幕（375–419 宽：头像、「我的路由器」、菜单放不下）
-	// 12/01 23:40 用户截图「头像没了」：首页 375–419 宽头像被藏、空一块。改成 419 以下只留头像（首页本来就只有头像），420 起头像 +「我的路由器」；英文页 359 以下登录后名字收起只留图标
-	for (const p of ['/changelog', '/', '/en/', '/en/changelog']) for (const w of [320, 340, 360, 375, 386, 393, 414, 420, 430]) {
-		const c = await browser.newContext({ viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true });
+	// 12/01 23:40 用户截图「头像没了」：首页 375–419 宽头像被藏、空一块。12/02 00:01 用户「官网那顶上不要出现我的路由这个按钮」：登录后顶栏（手机、电脑、打开的菜单）只留头像；英文页 359 以下登录后名字收起只留图标
+	for (const p of ['/changelog', '/', '/en/', '/en/changelog']) for (const w of [320, 340, 360, 375, 386, 393, 414, 420, 430, 768, 1280]) {
+		const mob = w < 1024, c = await browser.newContext({ viewport: { width: w, height: 800 }, isMobile: mob, hasTouch: mob });
 		const pg = await c.newPage();
 		await pg.goto(B + p); await W(500);
 		await pg.evaluate(() => window.navMe && window.navMe({ email: 'someone@example.com', name: '测试用户', avatar: '' }));
 		await W(200);
-		const r = await pg.evaluate(() => { const t = document.querySelector('.nav__toggle'), cta = document.querySelector('.nav .nav__actions .btn--primary'), me = document.querySelector('.nav .nav__me'), lg = document.querySelector('.lang-btn'); const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; const b = (e) => e.getBoundingClientRect(); return { t: Math.round(b(t).right), cta: vis(cta), me: vis(me), meL: Math.round(b(me).left), lgR: Math.round(b(lg).right), tL: Math.round(b(t).left), meR: Math.round(b(me).right), W: innerWidth, sx: document.documentElement.scrollWidth }; });
-		const kit = !p.endsWith('/') || p === '/changelog';
-		const wantCta = kit && w >= 420 && !(p.startsWith('/en') && w < 460);
-		ok(`[顶栏 登录了 ${p} ${w}] 有头像，菜单按钮在屏幕里，不横向滚动${wantCta ? '，有「我的路由器」' : '，没有「我的路由器」'}`, r.me && r.t <= r.W && r.sx <= w && r.cta === wantCta && r.meL > r.lgR && r.meR < r.tL, JSON.stringify(r));
+		const q = () => pg.evaluate(() => { const t = document.querySelector('.nav__toggle'), me = document.querySelector('.nav .nav__me'), lg = document.querySelector('.lang-btn'); const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; const b = (e) => e.getBoundingClientRect(); return { cta: document.querySelectorAll('.nav .btn').length, hero: [...document.querySelectorAll('a.btn, a.pill')].filter((x) => !x.closest('.nav') && /我的路由器|My routers/.test(x.textContent)).length, me: vis(me), meL: Math.round(b(me).left), meR: Math.round(b(me).right), lgR: Math.round(b(lg).right), tv: vis(t), tL: Math.round(b(t).left), tR: Math.round(b(t).right), W: innerWidth, sx: document.documentElement.scrollWidth }; });
+		const r = await q();
+		ok(`[顶栏 登录了 ${p} ${w}] 只有头像、没有「我的路由器」按钮，${mob ? '菜单按钮在屏幕里，' : ''}不横向滚动`, r.me && r.cta === 0 && r.sx <= w && r.meL > r.lgR && (mob ? r.tv && r.tR <= r.W && r.meR < r.tL : r.meR <= r.W), JSON.stringify(r));
+		if (p === '/' || p === '/en/') ok(`[顶栏 登录了 ${p} ${w}] 正文里的按钮换成「进入我的路由器」`, r.hero >= 1, JSON.stringify(r));
+		if (mob && (w === 320 || w === 393)) {
+			await pg.click('.nav__toggle'); await W(600);
+			const o = await pg.evaluate(() => { const me = document.querySelector('.nav .nav__me'), gh = document.querySelector('.nav .nav__gh'), b = (e) => e.getBoundingClientRect(); return { cta: document.querySelectorAll('.nav .btn').length, me: [Math.round(b(me).left), Math.round(b(me).right)], gh: [Math.round(b(gh).left), Math.round(b(gh).right)], sx: document.documentElement.scrollWidth }; });
+			ok(`[顶栏 登录了 ${p} ${w}] 打开菜单：没有「我的路由器」按钮，头像那行跟 GitHub 一样宽`, o.cta === 0 && Math.abs(o.me[0] - o.gh[0]) <= 1 && Math.abs(o.me[1] - o.gh[1]) <= 1 && o.sx <= w, JSON.stringify(o));
+		}
 		await c.close();
 	}
 	for (const [u, k] of [['/notice', 'notice'], ['/terms', 'terms']]) {

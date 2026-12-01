@@ -1,5 +1,5 @@
 <style>
-/* 顶栏：登录了官网账号，「登录」换成头像和名字，「免费试用 7 天」换成「进入我的路由器」 */
+/* 顶栏：登录了官网账号，「登录」换成头像和名字，「免费试用 7 天」去掉（用户 12/02 00:01：顶上不要「我的路由器」按钮，头像点进去就是）；正文里的换成「进入我的路由器」 */
 .nav__me { display: inline-flex; align-items: center; gap: 9px; max-width: 200px; }
 .nav__me .av { --avs: 30px; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #0071e3, #5ac8fa) center / cover no-repeat; color: #fff; font: 650 13px/1 var(--font-text); text-transform: uppercase; box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent); }
 .nav__me .av.has-img { color: transparent; }
@@ -8,16 +8,13 @@
   .nav:not(.is-open) .nav__actions > a.nav__me { display: inline-flex; }
   .nav:not(.is-open) .nav__actions > a.nav__me .nm { display: none; }
 }
-@media (max-width: 639px) { .nav__cta-l { display: none; } }
-/* 手机上打开菜单：头像那行跟 GitHub、「我的路由器」一样宽、居中（原来最宽 200px，首页短一截、其他页偏左） */
+/* 手机上打开菜单：头像那行跟 GitHub 一样宽、居中（原来最宽 200px，首页短一截、其他页偏左） */
 @media (max-width: 1023px) { .nav.is-open .nav__actions > a.nav__me { max-width: none; justify-content: center; } }
-/* 419 以下：头像、「我的路由器」、菜单放不下（12/01 用户截图：菜单按钮被挤出屏幕）。两个都去 /app，留头像（用户 12/01 23:40「头像没了」），跟首页一样；374 以下没登录的「我的路由器」本来就藏着 */
-@media (max-width: 419px) { .nav:not(.is-open) .nav__actions > a.nav__me ~ .btn--primary { display: none; } }
 /* 英文页 359 以下登录后：「OpenWrt AI Panel」加头像、语言、菜单放不下（菜单按钮被切掉一截），名字收起只留图标 */
 @media (max-width: 359px) { html[lang="en"] .nav.has-me:not(.is-open) .nav__logo { font-size: 0; gap: 0; } }
 </style>
 <script>
-// 登录了：顶栏换成头像和名字；去注册的按钮换成「进入我的路由器」
+// 登录了：顶栏换成头像和名字、去掉顶栏的注册按钮；正文里去注册的按钮换成「进入我的路由器」
 (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let done = false;
@@ -30,10 +27,10 @@
     }
     if (done) return; done = true;
     document.querySelectorAll('a.btn[href="/app#reg"]').forEach((b) => {
+      if (b.closest('.nav')) { b.remove(); return; }
       b.href = '/app';
       const arrow = b.querySelector('svg');
-      b.textContent = '';
-      if (b.closest('.nav')) b.innerHTML = '<span class="nav__cta-l">进入</span>我的路由器'; else b.textContent = '进入我的路由器';
+      b.textContent = '进入我的路由器';
       if (arrow) b.appendChild(arrow);
     });
     document.querySelectorAll('[data-guest]').forEach((e) => (e.hidden = true));
