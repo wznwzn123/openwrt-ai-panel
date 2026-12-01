@@ -1808,7 +1808,26 @@ async function ntCheck() {
 	// 从老版本升上来的没有 since，照旧（弹过的都记着，不会重弹）
 	const since = +(NT.d.seen && NT.d.seen.since) || 0;
 	const a = (NT.d.ann || []).find((x) => x.level === 'important' && !pop.includes(x.id) && ntMs(x.at || x.upd) >= since - 7 * 864e5);
-	if (a) ntAnnPop(a);
+	if (a) return void ntAnnPop(a);
+	appUpdPop();
+}
+/* App 有新版本（用户 12/01 20:38「软件更新时它直接跳进面板里面，不会弹出软件更新」→ 弹窗「两边都改」）：
+ * 只有一台路由器时 App 一打开就进面板，App 首页的更新提示看不到。在 App 里打开面板、App 有新版本时弹一张小卡片，每个版本只弹一次；
+ * 「去更新」回 App 首页（6.0.2 起的 App 认 routerpanel://home），那里有一键更新 */
+function appUpdPop() {
+	const ap = NT.d && NT.d.app;
+	if (!IN_APP || !APP_VER || !ap || !ap.version || !verNewer(ap.version, APP_VER) || LK.on || document.hidden || document.querySelector('.modal[data-appupd]')) return;
+	let seen = ''; try { seen = localStorage.getItem('rp_appupd') || ''; } catch (e) {}
+	if (seen === ap.version) return;
+	try { localStorage.setItem('rp_appupd', ap.version); } catch (e) {}
+	modal(`<div class="sheethead"><h3>App 有新版本</h3></div>
+	<p class="cver"><span>${esc(APP_VER)}</span><span aria-hidden="true">→</span><b>${esc(ap.version)}</b></p>
+	${ap.notes ? `<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(ap.notes)}</div></div>` : ''}
+	<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>去更新</button></div></div>`,
+	(m, close) => {
+		m.dataset.appupd = 1;
+		m.querySelector('[data-go]').onclick = () => { close(null); if (appHome()) location.href = 'routerpanel://home'; else toast('回到 App 首页（路由器列表）更新'); };
+	}, { compact: true });
 }
 addEventListener('cmcp-popfree', () => { if (NT.popWait) { NT.popWait = false; setTimeout(ntCheck, 200); } if (FB_WAIT) { FB_WAIT = false; setTimeout(fbCheck, 400); } if (UPD_WAIT) { UPD_WAIT = false; setTimeout(() => updCheck(false), 300); } if (HC.wait) { HC.wait = false; setTimeout(() => hcPop(HC.d), 500); } if (VP_WAIT) { VP_WAIT = false; setTimeout(() => { if (UPD && UPD.vpush) vpPop(UPD.vpush); }, 600); } });
 let FB_WAIT = false, UPD_WAIT = false;

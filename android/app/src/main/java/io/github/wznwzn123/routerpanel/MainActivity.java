@@ -407,6 +407,8 @@ public class MainActivity extends AppCompatActivity {
     }
     private String hubHost() { String h = BuildConfig.HUB_URL; return h == null || h.isEmpty() ? null : Uri.parse(h).getHost(); }
 
+    // 「在家里找到」打开的：只是打开，不记到首页列表（用户 12/01：绑定走官网账号、登录地址或扫码）。只记在这次运行里
+    private final java.util.Set<String> tempOrigins = new java.util.HashSet<>();
     // 打开过的路由器面板记到首页列表里（只记网址，不记密钥）
     private void remember(String url) {
         Uri u = Uri.parse(url);
@@ -416,6 +418,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             JSONArray a = routers();
             for (int i = 0; i < a.length(); i++) if (key.equals(a.getJSONObject(i).getString("url"))) { a.getJSONObject(i).put("at", System.currentTimeMillis()); save(a); return; }
+            if (tempOrigins.contains(key)) return;
             a.put(new JSONObject().put("url", key).put("name", u.getHost()).put("at", System.currentTimeMillis()));
             save(a);
         } catch (Exception e) {}
@@ -580,6 +583,12 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface public String routers() { return MainActivity.this.routers().toString(); }
         @JavascriptInterface public void saveRouters(String json) { try { save(new JSONArray(json)); } catch (Exception e) {} }
         @JavascriptInterface public void open(String url) { runOnUiThread(() -> openUrl(url)); }
+        @JavascriptInterface public void openTemp(String url) {
+            Uri u = Uri.parse(url);
+            if (!"http".equals(u.getScheme()) || !SpeedWidget.lanHost(u.getHost())) return;
+            String key = u.getScheme() + "://" + u.getAuthority() + "/panel/";
+            runOnUiThread(() -> { tempOrigins.add(key); openUrl(url); });
+        }
         @JavascriptInterface public void external(String url) { runOnUiThread(() -> MainActivity.this.external(url)); }
         @JavascriptInterface public void discover() { MainActivity.this.discover(); }
         // 读手机剪贴板（网页自己读剪贴板在 App 里经常被拦，改用系统的）

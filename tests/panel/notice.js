@@ -57,6 +57,15 @@ const OUT = path.join(__dirname, 'shots');
 		await p.screenshot({ path: path.join(OUT, 'nt-bell' + sfx + '.png'), clip: { x: 0, y: 0, width: 390, height: 80 } });
 		await p.clock.runFor(70000); await p.waitForTimeout(500);
 		ok('过一分钟再查：不会再弹同一条公告', !(await p.isVisible('.modal[data-ann]')));
+		// App 有新版本（用户 12/01「软件更新时它直接跳进面板里面，不会弹出软件更新」）：在 App 里打开面板时弹一张小卡片，排在重要公告后面，每个版本一次
+		ok('App 有新版本：公告关掉以后弹小卡片' + sfx, await p.isVisible('.modal[data-appupd]') && /App 有新版本/.test(await p.textContent('.modal[data-appupd]')) && /3\.1\.3/.test(await p.textContent('.modal[data-appupd]')) && /3\.2\.0/.test(await p.textContent('.modal[data-appupd]')));
+		{ const bx = await p.locator('.modal[data-appupd] .mbox, .modal[data-appupd] > *').first().boundingBox(); ok('App 新版本卡片：居中小卡片，不超出屏幕、不超过 70% 高' + sfx, !!bx && bx.x >= 0 && bx.x + bx.width <= 391 && bx.height <= 844 * 0.7 + 1, JSON.stringify(bx)); }
+		ok('App 新版本卡片：按钮不重叠、不超出' + sfx, !(await overlap(p, '.modal[data-appupd] .btngrid > *, .modal[data-appupd] h3')), await overlap(p, '.modal[data-appupd] .btngrid > *'));
+		await p.screenshot({ path: path.join(OUT, 'nt-appupd' + sfx + '.png') });
+		await p.click('.modal[data-appupd] [data-v="close"]'); await p.waitForTimeout(500);
+		ok('App 新版本卡片：「以后再说」关掉，记下这个版本' + sfx, !(await p.isVisible('.modal[data-appupd]')) && (await p.evaluate(() => localStorage.getItem('rp_appupd'))) === '3.2.0');
+		await p.clock.runFor(70000); await p.waitForTimeout(500);
+		ok('App 新版本卡片：同一个版本不再弹' + sfx, !(await p.isVisible('.modal[data-appupd]')));
 		// 点铃铛进通知页
 		await p.click('#bellBtn'); await p.waitForTimeout(1200);
 		ok('点铃铛进「通知」页', await p.isVisible('#p-notice') && (await p.textContent('#pageTitle')) === '通知');
