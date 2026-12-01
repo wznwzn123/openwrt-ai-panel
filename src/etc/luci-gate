@@ -8,6 +8,11 @@ deny() {
 	exit 0
 }
 [ -n "$K" ] && [ "$(ck cmcp_l)" = "$K" ] || deny
+# 会话 Cookie 带不带 Secure（12/01 用户转来的反馈：家里 http://路由器地址:906 打开，完整原版后台输对密码又回到登录页、原版页面一直跳转）：
+# 隧道进来的（cloudflared 连 127.0.0.1，外面是 HTTPS）带；家里局域网入口是 http，带了浏览器存不下，不带
+SEC='; secure'
+case "$SERVER_ADDR" in 127.0.0.1|::1|'') ;; *) [ "$HTTP_X_FORWARDED_PROTO" = https ] || SEC= ;; esac
+export CMCP_SEC="$SEC"
 export HTTPS=on
 APP=${0##*/}
 [ "$APP" = luci ] || exec "/www/cgi-bin/$APP"
@@ -54,7 +59,7 @@ fi
 { cat /tmp/cmcp_luci_sid 2>/dev/null; echo "$SID"; } | tail -n 50 > /tmp/cmcp_luci_sid.$$ && mv -f /tmp/cmcp_luci_sid.$$ /tmp/cmcp_luci_sid
 TOK=$(head -c 16 /dev/urandom | md5sum | cut -c1-32)
 ubus call session set "{\"ubus_rpc_session\":\"$SID\",\"values\":{\"token\":\"$TOK\",\"username\":\"root\"}}" >/dev/null 2>&1
-CK="=$SID; Max-Age=31536000; path=/cgi-bin/luci/; SameSite=strict; HttpOnly; secure"
+CK="=$SID; Max-Age=31536000; path=/cgi-bin/luci/; SameSite=strict; HttpOnly$SEC"
 if [ "$REQUEST_METHOD" = GET ]; then
 	printf 'Status: 302 Found\r\nSet-Cookie: sysauth_https%s\r\nSet-Cookie: sysauth%s\r\nLocation: %s\r\nCache-Control: no-store\r\n\r\n' "$CK" "$CK" "$REQUEST_URI"
 	exit 0

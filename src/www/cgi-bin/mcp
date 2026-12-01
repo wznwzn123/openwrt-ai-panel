@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.7ec3ab3bb18c2a70.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.ebfd1df21ae4c227.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3829,7 +3829,17 @@ P.ban_del = function(a) {
 	if (trim(r.out) != 'ok') die('解封失败：' + trim(r.out));
 	return { ok: true };
 };
+// 门禁脚本（ETC/luci-gate，原版页面、完整原版后台都经过它）热补丁换不了：补丁带一份 SBIN/cmcp-luci-gate，打开原版页面前对一下，不一样就换上
+// （12/01：家里 http 入口会话 Cookie 不能带 Secure，老门禁一直带）。只认像门禁的（第一行 sh、先查门禁钥匙），先写临时文件再换，失败照旧用老的
+function luci_gate_sync() {
+	let n = readfile(SBIN + '/cmcp-luci-gate'), dst = ETC + '/luci-gate';
+	if (!n || substr(n, 0, 10) != '#!/bin/sh\n' || index(n, '[ "$(ck cmcp_l)" = "$K" ] || deny') < 0 || length(n) > 65536) return;
+	if (!stat(dst) || readfile(dst) == n) return;
+	if (writefile(dst + '.new', n) != length(n)) { unlink(dst + '.new'); return; }
+	sh(sprintf('chmod 755 %s && mv -f %s %s', shq(dst + '.new'), shq(dst + '.new'), shq(dst)));
+}
 P.luci_key = function() {
+	luci_gate_sync();
 	return { key: trim(readfile(LUCI_KEY) ?? '') };
 };
 // 6.0 第 1 项：完整原版后台的入口票（12 小时有效，记着是哪台手机）。登录要输路由器密码，核对、锁定、推送在 cmcp-lfull 里
@@ -3838,6 +3848,7 @@ P.luci_full = function() {
 	if (!DEV_ID) die('先在面板重新登录一次再打开');
 	if (!stat(LUCI_CGI)) die('这台路由器没装原版后台（LuCI）');
 	if (!length(trim(readfile(LUCI_KEY) ?? '')) || !stat(SBIN + '/cmcp-lfull')) die('这台路由器上的面板版本太旧，先一键更新');
+	luci_gate_sync();
 	let s = null; try { s = json(readfile(LFULL) ?? 'null'); } catch (e) {}
 	if (type(s) != 'object') s = {};
 	s.t ??= {}; s.fail ??= { n: 0, until: 0 }; s.act ??= {};

@@ -18,6 +18,15 @@ const NOTIFY = getenv('CMCP_NOTIFY') || '/usr/sbin/cmcp-notify';
 const IDLE = 1800, MAXFAIL = 5, LOCK = 900;
 const PID = '' + (+ARGV[0] || 0);
 const now = time();
+// 会话 Cookie 带不带 Secure：门禁脚本算好放在 CMCP_SEC（新的门禁）；老的门禁没给就自己算。
+// 隧道进来的（127.0.0.1，外面是 HTTPS）带；家里局域网入口 http://路由器地址:906 不带（带了浏览器存不下，输对密码又回到登录页：12/01 反馈）
+function sec_attr() {
+	let e = getenv('CMCP_SEC');
+	if (e != null) return e == '; secure' ? '; secure' : '';
+	let a = getenv('SERVER_ADDR') ?? '';
+	if (a == '' || a == '127.0.0.1' || a == '::1' || getenv('HTTP_X_FORWARDED_PROTO') == 'https') return '; secure';
+	return '';
+}
 function shq(s) { return "'" + replace('' + s, "'", "'\\''") + "'"; }
 function run(cmd) { let p = popen(cmd + ' 2>/dev/null', 'r'); if (!p) return ''; let o = p.read('all'); p.close(); return o ?? ''; }
 function ubus(m, a) { let j = null; try { j = json(run(sprintf('ubus call session %s %s', m, shq(sprintf('%J', a))))); } catch (e) {} return j; }
@@ -116,7 +125,8 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 		if (!(S.ln?.dev == (T.dev ?? '') && now - (S.ln?.at ?? 0) < 60)) notify('info', '有人登录了完整原版后台', sprintf('从「%s」用路由器密码登录。不是你自己的话，马上在面板「我的主页 → 敏感信息」移除这台手机，并改路由器密码。', T.name ?? '手机'));
 		S.ln = { dev: T.dev ?? '', at: now }; save(S);
 		// 22.03 起 LuCI 认 sysauth_https；21.02 及更早只认 sysauth：两个都发
-		print(sprintf('Status: 302 Found\r\nSet-Cookie: sysauth_https=%s; path=/cgi-bin/luci/; SameSite=Strict; HttpOnly; secure\r\nSet-Cookie: sysauth=%s; path=/cgi-bin/luci/; SameSite=Strict; HttpOnly; secure\r\nLocation: %s\r\nCache-Control: no-store\r\n\r\n', nsid, nsid, replace(getenv('REQUEST_URI') ?? '/cgi-bin/luci/', /[\r\n]/g, '')));
+		let sec = sec_attr();
+		print(sprintf('Status: 302 Found\r\nSet-Cookie: sysauth_https=%s; path=/cgi-bin/luci/; SameSite=Strict; HttpOnly%s\r\nSet-Cookie: sysauth=%s; path=/cgi-bin/luci/; SameSite=Strict; HttpOnly%s\r\nLocation: %s\r\nCache-Control: no-store\r\n\r\n', nsid, sec, nsid, sec, replace(getenv('REQUEST_URI') ?? '/cgi-bin/luci/', /[\r\n]/g, '')));
 		exit(0);
 	}
 	pass(10, ck);

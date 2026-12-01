@@ -11295,9 +11295,15 @@ function luciForget() {
 	document.cookie = 'cmcp_l=; path=/cgi-bin/; max-age=0; samesite=strict' + ckSec();
 	lffTicketOff();
 }
+// 每次打开面板头一回开原版页面都问一次路由器（12/01）：路由器顺便把热补丁带来的新门禁换上，之后才用这次记着的钥匙
+let lkAsked = false;
 async function luciKey(force) {
 	let k = force ? null : LK_SS.get();
-	if (!k) { k = (await P('luci_key')).key; if (!k) throw new Error('路由器还没开启原版页面'); LK_SS.set(k); }
+	if (!k || !lkAsked) {
+		let r = null;
+		try { r = await P('luci_key'); } catch (e) { if (!k) throw e; } // 问不到就先用这次记着的
+		if (r) { k = r.key; if (!k) throw new Error('路由器还没开启原版页面'); LK_SS.set(k); lkAsked = true; }
+	}
 	document.cookie = `cmcp_l=${k}; path=/cgi-bin/; samesite=strict` + (location.protocol === 'https:' ? '; secure' : '');
 }
 function lfMask(msg, retry) {

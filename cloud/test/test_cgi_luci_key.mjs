@@ -50,6 +50,32 @@ const P1 = (await pas('', 'pass_new', { dev: D1 })).result.pass;
 ok('手机登录（新加手机）不换门禁钥匙', key() === OLDK);
 let r = await pas(P1, 'luci_key');
 ok('登录着的手机能拿到现在的门禁钥匙', r.result?.key === OLDK, JSON.stringify(r));
+
+// 门禁脚本热补丁换不了：补丁带一份 SBIN/cmcp-luci-gate，打开原版页面（luci_key）前对一下，不一样就换上（12/01 家里 http 入口 Cookie 不带 Secure）
+{
+	const SB = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcplksb-')), NEWG = fs.readFileSync(path.resolve('../src/etc/luci-gate'), 'utf8');
+	X.CMCP_SBIN = SB;
+	fs.writeFileSync(E + '/luci-gate', '#!/bin/sh\n# 老门禁\n', { mode: 0o755 });
+	fs.writeFileSync(SB + '/cmcp-luci-gate', NEWG, { mode: 0o755 });
+	r = await pas(P1, 'luci_key');
+	ok('门禁脚本：补丁带的新门禁跟路由器上的不一样，打开原版页面前换上（755）', r.result?.key === OLDK && fs.readFileSync(E + '/luci-gate', 'utf8') === NEWG && (fs.statSync(E + '/luci-gate').mode & 0o777) === 0o755 && !fs.existsSync(E + '/luci-gate.new'));
+	const m1 = fs.statSync(E + '/luci-gate').mtimeMs;
+	await new Promise((z) => setTimeout(z, 30));
+	await pas(P1, 'luci_key');
+	ok('门禁脚本：一样就不动', fs.statSync(E + '/luci-gate').mtimeMs === m1);
+	fs.writeFileSync(SB + '/cmcp-luci-gate', '#!/bin/sh\nexec /www/cgi-bin/luci\n', { mode: 0o755 });
+	await pas(P1, 'luci_key');
+	ok('门禁脚本：不像门禁的（没有先查门禁钥匙）不换', fs.readFileSync(E + '/luci-gate', 'utf8') === NEWG);
+	fs.writeFileSync(SB + '/cmcp-luci-gate', NEWG.replace('#!/bin/sh', '#!/bin/bash'), { mode: 0o755 });
+	await pas(P1, 'luci_key');
+	ok('门禁脚本：第一行不是 #!/bin/sh 的不换', fs.readFileSync(E + '/luci-gate', 'utf8') === NEWG);
+	fs.rmSync(E + '/luci-gate');
+	fs.writeFileSync(SB + '/cmcp-luci-gate', NEWG, { mode: 0o755 });
+	await pas(P1, 'luci_key');
+	ok('门禁脚本：路由器上本来没有门禁（没开原版页面）就不凭空放一个', !fs.existsSync(E + '/luci-gate'));
+	delete X.CMCP_SBIN;
+	fs.rmSync(SB, { recursive: true, force: true });
+}
 await pas('', 'pass_new', { dev: D1 });
 ok('续通行证不换', key() === OLDK);
 
