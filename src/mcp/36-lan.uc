@@ -21,6 +21,7 @@ function lan_issue(a, via) {
 	let id = rand_str(8), sec = rand_str(32);
 	if (!id || !sec) die('生成钥匙失败，再试一次');
 	let d = devs_read();
+	for (let k in keys(d)) if (dev_lan_gone(d[k])) delete d[k];
 	let ids = sort(keys(d), (x, y) => (d[x].at ?? 0) - (d[y].at ?? 0));
 	while (length(ids) >= 30) delete d[shift(ids)];
 	let name = substr(replace('' + (a?.name ?? ''), /[[:cntrl:]<>"]/g, ''), 0, 40) || '电脑';
@@ -28,7 +29,8 @@ function lan_issue(a, via) {
 	devs_write(d);
 	DEV_ID = id;
 	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网里有设备打开了面板：' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）。不是你自己的话，马上在面板「我的主页 → 敏感信息」让它退出，并改路由器后台密码'))); } catch (e) {}
-	return { dev: id + '.' + sec, id, name };
+	// once：托管版不记住，手机上只放在这次打开里（12/01）
+	return { dev: id + '.' + sec, id, name, once: dev_lan_once(d[id]) };
 }
 P.lan_open = function(a) {
 	if (!lan_client()) die('只能在家里局域网里用');

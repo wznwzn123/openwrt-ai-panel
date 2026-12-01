@@ -107,6 +107,13 @@ const DEV_PATH = ETC + '/devices.json', SEEN_PATH = '/tmp/cmcp_devseen.json', LC
 function is_hosted() { return length(trim(readfile(ETC + '/hub.conf') ?? '')) > 0; }
 function rand_str(n) { let r = trim(sh(sprintf("tr -dc 'a-z0-9' < /dev/urandom | head -c %d", n)).out); return length(r) == n ? r : null; }
 function devs_read() { let d = null; try { d = json(readfile(DEV_PATH) ?? '{}'); } catch (e) {} return type(d) == 'object' ? d : {}; }
+// 6.0 第 82 项：家里局域网（:906）登录的：从已登录的原版后台点进来、或者输了路由器后台密码，都是能碰到路由器的人，按主账号算
+const LAN_VIA_LUCI = '原版后台（局域网）', LAN_VIA_PW = '路由器后台密码（局域网）';
+// 托管版：家里局域网这样登录的不记住（用户 12/01 21:4x 弹窗「托管版不记住」：绑定只走官网）。手机上只放在这次打开里，
+// 路由器这边 12 小时以后作废（以前记住的一起算：发出来超过 12 小时的就作废）；自建版照旧记住
+const LAN_ONCE_TTL = 43200;
+function dev_lan_once(d) { return type(d) == 'object' && !d.uid && (d.via == LAN_VIA_LUCI || d.via == LAN_VIA_PW) && is_hosted(); }
+function dev_lan_gone(d) { return dev_lan_once(d) && time() - (d.at ?? 0) >= LAN_ONCE_TTL; }
 /* ---------- 6.0 第 53 项：原版页面（LuCI）的门禁钥匙换新 ----------
  * 面板在手机上打开原版页面靠一把门禁钥匙（luci_key，路由器上 luci-gate 核对）。换登录密钥、移除手机（包括钥匙被复制、
  * 面板锁输错太多被退出）时一起换：旧钥匙马上作废，被移除的手机就算还留着它也打不开原版页面；门禁替手机自动登录的
@@ -276,6 +283,9 @@ P.tablet_url = function(a) {
 P.device_list = function(a) {
 	need_sudo(a);
 	let d = devs_read(), sn = seen_read(), list = [];
+	// 托管版家里局域网登录、已经作废的：顺手删掉，不再列出来（12/01）
+	let gone = filter(keys(d), (k) => dev_lan_gone(d[k]));
+	if (length(gone)) { for (let k in gone) delete d[k]; devs_write(d); }
 	// 子账号只看得到自己登录的手机
 	for (let id in d) if (ROLE != 'sub' || (DEV?.uid && d[id].uid == DEV.uid)) push(list, { id, name: d[id].name, at: d[id].at, via: d[id].via, seen: sn[id] ?? null, me: id == DEV_ID });
 	list = sort(list, (x, y) => ((y.me ? 1 : 0) - (x.me ? 1 : 0)) || ((y.seen ?? y.at) - (x.seen ?? x.at)));
@@ -302,8 +312,6 @@ P.device_remove = function(a) {
  * 每个请求都按这台手机属于哪个账号检查权限；谁是主账号、子账号有什么权限，从官网拿，在内存里缓存 30 秒（连不上官网时用上一次的）。 */
 const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STALE = 6 * 3600;
 const EMERG_VIA = '路由器终端的应急登录码';
-// 6.0 第 82 项：家里局域网（:906）登录的：从已登录的原版后台点进来、或者输了路由器后台密码，都是能碰到路由器的人，按主账号算
-const LAN_VIA_LUCI = '原版后台（局域网）', LAN_VIA_PW = '路由器后台密码（局域网）';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
 	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',

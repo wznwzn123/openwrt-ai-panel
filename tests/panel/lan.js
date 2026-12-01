@@ -15,7 +15,7 @@ const handler = (req, res) => { let b = ''; req.on('data', (d) => (b += d)); req
 		calls.push({ ep, m, p: body.params, ct: req.headers['content-type'] });
 		const R = (result) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })), E = (code, message) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code, message } }));
 		if (ep === 'lan') {
-			if (m === 'lan_pw') return body.params.pw === 'rootpw' ? R({ dev: 'lan00001.' + 'v'.repeat(32), id: 'lan00001', name: body.params.name }) : E(-32000, '密码不对（还能再试 4 次）');
+			if (m === 'lan_pw') return body.params.pw === 'rootpw' ? R({ dev: 'lan00001.' + 'v'.repeat(32), id: 'lan00001', name: body.params.name, once: HOSTED }) : E(-32000, '密码不对（还能再试 4 次）');
 			if (m === 'lan_open') return body.params.ticket === TK ? R({ dev: 'lan00002.' + 'w'.repeat(32), id: 'lan00002', name: body.params.name }) : E(-32000, '这个链接过期了：回到原版后台再点一次「路由器面板」');
 			return E(-32601, 'not found');
 		}
@@ -104,6 +104,13 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 		await page.fill('#llPw', 'rootpw'); await page.click('#llBtn'); await W(2000);
 		await page.goto(L + '?p=me'); await W(1500);
 		ok('托管版：我的主页显示「局域网登录」、提示从官网打开看完整主页', /局域网登录/.test(await page.textContent('#meBox')) && /在家里局域网直接登录/.test(await page.textContent('#meBox')) && !/应急登录码/.test(await page.textContent('#meBox')) && /从官网「我的路由器」点「打开面板」/.test(await page.textContent('#meBox')));
+		// 托管版不记住（用户 12/01 21:4x）：钥匙只放在这次打开里，localStorage 没有；同一个页面刷新还在，另开一个（关了再开）要重新输
+		ok('托管版：家里密码登录的钥匙不存进长期存储', (await page.evaluate(() => localStorage.getItem('rp_dev'))) === null && (await page.evaluate(() => sessionStorage.getItem('rp_dev'))) === 'lan00001.' + 'v'.repeat(32));
+		await page.reload(); await W(1500);
+		ok('托管版：同一个页面刷新照样登录着', await page.isVisible('#app') && !(await page.isVisible('#lanlogin')));
+		const p2 = await ctx.newPage(); await p2.goto(L); await W(1200);
+		ok('托管版：关了再开（新开一个页面）要重新输路由器后台密码', await p2.isVisible('#lanlogin') && !(await p2.isVisible('#app')));
+		await p2.close();
 		await ctx.close();
 	}
 	await browser.close(); s1.close(); s2.close();

@@ -7,10 +7,13 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 低端路由器（单核，或者内存 256 MB 及以下）：概览、连接页自动刷新放慢一倍（8 秒一次），少占路由器 CPU
 let lowRouter = false, lowTick = 0;
+// 托管版在家里局域网用路由器后台密码登录的（12/01 用户定「托管版不记住」）：这台设备的钥匙 rp_dev 只放在这次打开里（sessionStorage），关了再开要重新输
+const ONCE = () => { try { return sessionStorage.getItem('rp_once') === '1'; } catch (e) { return false; } };
 const store = {
-	get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-	set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-	del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+	get(k) { try { return k === 'rp_dev' && ONCE() ? sessionStorage.getItem(k) : localStorage.getItem(k); } catch (e) { return null; } },
+	set(k, v) { try { if (k === 'rp_dev' && ONCE()) { sessionStorage.setItem(k, v); localStorage.removeItem(k); } else localStorage.setItem(k, v); } catch (e) {} },
+	del(k) { try { localStorage.removeItem(k); if (k === 'rp_dev') { sessionStorage.removeItem(k); sessionStorage.removeItem('rp_once'); } } catch (e) {} },
+	once(on) { try { if (on) sessionStorage.setItem('rp_once', '1'); else { sessionStorage.removeItem('rp_once'); sessionStorage.removeItem('rp_dev'); } } catch (e) {} },
 };
 
 /* 代理插件（OpenClash、Nikki、PassWall、PassWall2、HomeProxy、SSR Plus+）：正在用哪个，侧边栏和概览按它显示 */
@@ -149,7 +152,7 @@ function devFromToken(pw) {
 		const fresh = (() => { try { return sessionStorage.getItem('rp_fresh') === '1'; } catch (e) { return false; } })();
 		const j = await rpcPost('cgi-bin/mcp/' + encodeURIComponent(oldToken() || ''), { jsonrpc: '2.0', id: ++seq, method: 'panel/pass_login', params: { name: loginDevName(), migrate: !fresh || undefined, pw: pw || undefined }, client: 'panel' }, 30000, false);
 		rpcResult(j);
-		store.set('rp_dev', j.result.dev); store.set('rp_host', '0'); forgetToken(); token = j.result.dev;
+		store.once(false); store.set('rp_dev', j.result.dev); store.set('rp_host', '0'); forgetToken(); token = j.result.dev;
 		try { sessionStorage.removeItem('rp_fresh'); } catch (e) {}
 		return j.result.dev;
 	})().finally(() => { DFT = null; });

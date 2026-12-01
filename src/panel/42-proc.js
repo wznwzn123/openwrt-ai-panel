@@ -232,6 +232,7 @@ async function lanOpen(p) {
 			const j = await r.json();
 			if (j.error) msg = j.error.message;
 			else {
+				store.del('rp_dev'); store.once(!!j.result.once); // 托管版不记住：只放在这次打开里
 				store.set('rp_dev', j.result.dev); token = j.result.dev; forgetToken(); passClear(); store.del('rp_role');
 				$('lanlogin').classList.add('hidden'); $('llPw').value = ''; start(); return;
 			}
@@ -256,7 +257,7 @@ async function openTicket(t) {
 			const j = await r.json();
 			if (j.error) msg = j.error.message;
 			else {
-				store.set('rp_dev', j.result.dev); store.set('rp_host', '1'); token = j.result.dev; forgetToken(); passClear(); store.del('rp_role'); // 6.0 起路由器不再给登录密钥
+				store.once(false); store.set('rp_dev', j.result.dev); store.set('rp_host', '1'); token = j.result.dev; forgetToken(); passClear(); store.del('rp_role'); // 6.0 起路由器不再给登录密钥
 				w.classList.add('hidden'); start(); return;
 			}
 		}
@@ -292,7 +293,7 @@ async function ncGo() {
 		// 6.0：手机上不再存登录密钥，登录码走「打开面板」的入口
 		const j = await rpcPost('cgi-bin/mcp/open', { jsonrpc: '2.0', id: ++seq, method: 'panel/device_approve', params: { code, name: loginDevName() }, client: 'panel' }, 30000, false);
 		if (j.error) throw new Error(j.error.message);
-		store.set('rp_dev', j.result.dev); store.set('rp_host', '1'); forgetToken(); passClear(); store.del('rp_role');
+		store.once(false); store.set('rp_dev', j.result.dev); store.set('rp_host', '1'); forgetToken(); passClear(); store.del('rp_role');
 		btn.textContent = '✓ 登录成功';
 		setTimeout(() => location.reload(), 400);
 	} catch (e) {

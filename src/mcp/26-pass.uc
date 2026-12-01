@@ -38,7 +38,7 @@ function pass_ok(p) {
 	let e = pass_read()[p];
 	if (type(e) != 'object' || !(e.exp > time())) return false;
 	let d = devs_read()[e.dev];
-	if (type(d) != 'object') return false;
+	if (type(d) != 'object' || dev_lan_gone(d)) return false;
 	DEV_ID = e.dev; DEV = d;
 	let sn = seen_read(), t = time();
 	if (t - (sn[e.dev] ?? 0) > 60) { sn[e.dev] = t; writefile(SEEN_PATH, sprintf('%J', sn)); }
@@ -50,6 +50,8 @@ function dev_renew(cred) {
 	if (!m) return null;
 	let all = devs_read(), d = all[m[1]], t = time();
 	if (type(d) != 'object') return null;
+	// 托管版家里局域网登录的过了 12 小时：作废，要重新输密码（12/01）
+	if (dev_lan_gone(d)) { delete all[m[1]]; devs_write(all); pass_drop_dev(m[1]); return null; }
 	if (d.s == m[2]) {
 		let ch = false;
 		if (!d.su) { d.su = 1; ch = true; } // 新钥匙用过了：从现在起旧钥匙再出现就算被复制

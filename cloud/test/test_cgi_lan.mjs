@@ -127,7 +127,40 @@ fs.rmSync(E + '/lan_off');
 fs.writeFileSync(E + '/hub.conf', 'HUB=http://127.0.0.1:9\nSUB=abc\nRKEY=' + 'k'.repeat(40) + '\n');
 r = await pas((await pas('', 'pass_new', { dev: D2 })).result?.pass, 'whoami');
 ok('托管版：局域网登录按主账号、标成局域网登录', r.result?.role === 'owner' && r.result?.hosted === true && r.result?.lanin === true, JSON.stringify(r).slice(0, 300));
+
+// ---------- 托管版：家里局域网登录的不记住（用户 12/01 21:4x「托管版不记住」）----------
+clean();
+r = await lan('lan_pw', { pw: 'right-pw', name: 'App 手机' });
+ok('托管版：输后台密码登录，告诉手机这次不记住（once）', r.result?.once === true && /^[a-z0-9]{8}\./.test(r.result?.dev || ''), JSON.stringify(r));
+const D3 = r.result?.dev;
+r = await pas('', 'pass_new', { dev: D3 });
+ok('托管版：12 小时以内照常能用', !!r.result?.pass, JSON.stringify(r).slice(0, 200));
+const P3 = r.result?.pass;
+// 发出来超过 12 小时（以前记住的那种，比如 11/28 记住的）：作废
+{ const all = devs(); const id3 = D3.split('.')[0]; all[id3].at -= 43201; all[id3].rot = all[id3].at; fs.writeFileSync(E + '/devices.json', JSON.stringify(all)); }
+r = await pas(P3, 'whoami');
+ok('托管版：发出来超过 12 小时，通行证也不认了', !!r.error, JSON.stringify(r).slice(0, 200));
+r = await pas('', 'pass_new', { dev: D3 });
+ok('托管版：超过 12 小时的钥匙换不到通行证，要重新输密码', !!r.error && !r.result, JSON.stringify(r).slice(0, 200));
+ok('托管版：作废的钥匙从路由器上删掉', !devs()[D3.split('.')[0]]);
+// 原版后台点进来的同样不记住
+{ const t = JSON.parse(rpcd('call', 'ticket')); r = await lan('lan_open', { ticket: t.ticket, name: '电脑' }); }
+ok('托管版：原版后台点进来的也不记住', r.result?.once === true, JSON.stringify(r));
+const D4 = r.result?.dev;
+{ const all = devs(); all[D4.split('.')[0]].at -= 43201; fs.writeFileSync(E + '/devices.json', JSON.stringify(all)); }
+r = await pas('', 'pass_new', { dev: D1 });
+r = await pas(r.result?.pass, 'sudo_local', { pw: 'right-pw' });
+const SU = r.result?.sudo;
+r = await pas((await pas('', 'pass_new', { dev: D1 })).result?.pass, 'device_list', { sudo: SU });
+ok('托管版：登录着的设备里不再列出作废的', Array.isArray(r.result?.list) && !r.result.list.some((x) => x.id === D4.split('.')[0]) && !devs()[D4.split('.')[0]], JSON.stringify(r).slice(0, 300));
 fs.rmSync(E + '/hub.conf');
+// 自建版：照旧记住
+clean();
+r = await lan('lan_pw', { pw: 'right-pw', name: '自建电脑' });
+ok('自建版：输后台密码登录照旧记住（不带 once）', r.result?.once === false, JSON.stringify(r));
+{ const D5 = r.result?.dev, all = devs(); all[D5.split('.')[0]].at -= 86400 * 3; fs.writeFileSync(E + '/devices.json', JSON.stringify(all));
+	r = await pas('', 'pass_new', { dev: D5 }); }
+ok('自建版：3 天前登录的照常能用', !!r.result?.pass, JSON.stringify(r).slice(0, 200));
 
 clean();
 fs.rmSync(E, { recursive: true, force: true }); fs.rmSync(BIN, { recursive: true, force: true });
