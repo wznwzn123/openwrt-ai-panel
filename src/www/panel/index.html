@@ -1123,7 +1123,7 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .qnstar x-spk{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--warnt);pointer-events:none;animation:spk .6s var(--dec) forwards}
 @keyframes spk{0%{transform:rotate(var(--a)) translateY(0) scale(1);opacity:1}100%{transform:rotate(var(--a)) translateY(-16px) scale(.3);opacity:0}}
 /* 等高骨架屏：加载时先放跟真实内容一样结构、一样高的灰块（字是透明的，撑出一样的行高），数据回来原地换掉 */
-.skel{pointer-events:none;-webkit-user-select:none;user-select:none}
+.skel{pointer-events:none;-webkit-user-select:none;user-select:none}section.card.skel+section.card.skel{margin-top:12px}
 .skel .sk{position:relative;overflow:hidden;color:transparent!important;background:var(--fill)!important;border-color:transparent!important;box-shadow:none!important;border-radius:7px}
 .skel b.sk,.skel span.sk:not(.pill):not(.btn):not(.dvic){display:block;width:max-content;max-width:100%}
 .skel .sk::after{content:"";position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:skSh 1.5s var(--ease) infinite}
