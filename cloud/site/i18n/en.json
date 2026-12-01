@@ -721,7 +721,7 @@
 "面板和账号页现在只有中文：下面写到的菜单和按钮名，括号里是中文原文，方便对照着找。":"The panel and account pages are only in Chinese for now. Menu and button names below are followed by the Chinese label in brackets so you can find them.",
 "面板的「暂停上网」可能用在孩子的设备上。要不要用、对哪台设备用，由家长决定和设置；托管服务不收集被暂停设备的上网内容。":"Pause internet (暂停上网) in the panel may be used on children’s devices. Parents decide whether and on which devices to use it. The hosted service doesn’t collect the internet activity of paused devices.",
 "面板的「暂停上网」等功能可能用在家人、孩子的设备上，要不要用、对谁用，请你自己决定并告知相关的人。":"Features like Pause internet (暂停上网) may be used on family members’ or children’s devices. Whether and for whom to use them is your decision, and please let the people involved know.",
-"面板的流量统计页 今天一共 4.9 GB 走代理 76% 直连 24% 下面是最近 14 天的柱状图":"The panel’s traffic page: 4.9 GB today, 76% via proxy and 24% direct, with a bar chart of the last 14 days",
+"面板的流量统计页 今天一共 5.1 GB 走代理 65% 直连 35% 下面是最近 14 天的柱状图":"The panel’s traffic page: 5.1 GB today, 65% via proxy and 35% direct, with a bar chart of the last 14 days",
 "面板的节点页 当前用的是香港 01 IPLC 延迟 42 毫秒 下面是其他节点和延迟":"The panel’s node page: Hong Kong 01 IPLC in use at 42 ms, other nodes and their latency below",
 "面板的设备页 列出爸爸的 iPhone 客厅电视 小明的平板 群晖 NAS 等设备和各自的流量":"The panel’s device page listing Dad’s iPhone, the living room TV, Xiaoming’s tablet, a Synology NAS and more, each with its traffic",
 "面板程序和托管服务按「现状」提供。我们会尽力保证稳定和安全，但不保证不中断、没有错误，也不保证满足你的所有需求。":"The panel and the hosted service are provided “as is”. We do our best to keep them stable and secure, but we don’t guarantee they’ll be uninterrupted or error-free, or meet all your needs.",
