@@ -10,7 +10,7 @@
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
 const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
-const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
+const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#wgSeg,#ofMode,.ustabs,.mp-useg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
 function segPlace(box, now) {
 	if (!box.isConnected) return;
 	box.classList.add('segon');

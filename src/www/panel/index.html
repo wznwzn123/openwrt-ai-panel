@@ -897,12 +897,12 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
    能横向滚的标签栏（插件设置、覆写设置）、终端快捷命令、文件操作、聊天建议、表单快捷值、最近查过的，都不是分段开关（评审 11/26） */
 .chip.on{background:var(--text);color:var(--card)}
 :root.dark .chip.on{background:#eef0f4;color:#0b0c0f}
-:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:11px;padding:2px;gap:2px!important;overflow:hidden}
-:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"])>.chip{background:transparent;border-radius:9px;padding:6px 6px;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
-:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"])>.chip.hidden{display:none}
-:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"])>.chip.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12)}
-:root.dark :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"])>.chip.on{background:#3a3e48;color:#fff}
-@media(max-width:360px){:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"])>.chip{font-size:12.5px;padding:6px 3px}}
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"]){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:11px;padding:2px;gap:2px!important;overflow:hidden}
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip{background:transparent;border-radius:9px;padding:6px 6px;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.hidden{display:none}
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12)}
+:root.dark :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.on{background:#3a3e48;color:#fff}
+@media(max-width:360px){:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip{font-size:12.5px;padding:6px 3px}}
 /* 按钮 */
 .btn.sm{background:var(--fill);color:var(--brand);font-weight:700}
 /* 黑（深色模式白）只给主操作（.btn.primary）；蓝色按钮是浅蓝底蓝字，同一种操作一个样子（评审 11/26） */
@@ -1205,7 +1205,7 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .usstat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}.usstat>div{background:var(--card2);border-radius:14px;padding:10px 12px;min-width:0}.usstat b{display:block;font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.usstat span{font-size:12.5px;color:var(--muted)}
 .ushour{display:flex;align-items:flex-end;gap:2px;height:56px;padding:0 1px;border-bottom:1px solid var(--line)}.ushour i{flex:1;min-width:0;background:var(--brand);border-radius:2px 2px 0 0;opacity:.8}
 .ushx{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:4px 0 12px}
-.ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}#usBody .notice{text-wrap:balance}
+.ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}.ussearch{margin:14px 0 10px}#usBody .notice{text-wrap:balance}
 .usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
@@ -5178,7 +5178,7 @@ for (const id of ['sCpu', 'sMem']) { const c = $(id).closest('.card'); c.classLi
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
 const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
-const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
+const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#wgSeg,#ofMode,.ustabs,.mp-useg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,[data-k="proto"]';
 function segPlace(box, now) {
 	if (!box.isConnected) return;
 	box.classList.add('segon');
@@ -10483,13 +10483,36 @@ async function usOpen(mac) {
 		const mx = Math.max(1, ...list.map((x) => x.mins));
 		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">还有 ${list.length - 100} 个</p>` : ''}`;
 	};
+	// 没对上网址的地址（收起来）：q 是搜索的字，有字时只列对上的、展开
+	const usx = (q) => {
+		if (!xs.length) return '';
+		const f = (v) => !q || String(v || '').toLowerCase().includes(q), os = xg.orgs.filter((o) => f(o.name)), rs = xg.rest.filter((x) => f(x[0]));
+		if (q && !os.length && !rs.length) return '';
+		return `<details class="usx"${q ? ' open' : ''}><summary>没对上网址的地址 ${q ? os.length + rs.length : xs.length} 个</summary>${os.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${rs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>`;
+	};
 	await modal(`<div class="sheethead"><h3 class="ell">${esc(dev.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<div class="usstat"><div><b>${usMin(dev.act)}</b><span>在线</span></div><div><b>${dev.b ? usB(dev.b) : '—'}</b><span>流量</span></div></div>
 		${hasH ? `<div class="ushour" aria-label="每小时流量">${h.map((v, i) => `<i style="height:${v ? Math.max(4, Math.round((v / hm) * 100)) : 0}%" title="${i} 点 ${usB(v)}"></i>`).join('')}</div><div class="ushx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : ''}
+		<input class="input ussearch" type="search" data-usq placeholder="搜索 App 或网站" aria-label="搜索 App 或网站" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
 		<div class="chips ustabs"><button type="button" class="chip on" data-ust="app">App ${apps.length}</button><button type="button" class="chip" data-ust="site">网站 ${g.sites.length}</button></div>
 		<div data-usp="app">${bars(apps, 'app')}</div>
-		<div data-usp="site" hidden>${bars(g.sites, 'site')}${xs.length ? `<details class="usx"><summary>没对上网址的地址 ${xs.length} 个</summary>${xg.orgs.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${xg.rest.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>` : ''}</div>`,
-	(m) => { m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); })); });
+		<div data-usp="site" hidden>${bars(g.sites, 'site')}${usx('')}</div>`,
+	(m) => {
+		m.querySelectorAll('[data-ust]').forEach((b) => (b.onclick = () => { m.querySelectorAll('[data-ust]').forEach((x) => x.classList.toggle('on', x === b)); m.querySelectorAll('[data-usp]').forEach((p) => (p.hidden = p.dataset.usp !== b.dataset.ust)); }));
+		// 搜索（用户 12/01 16:40「每个设备里面的上网统计都要加个搜索」）：打字即出，App 和网站两边一起筛；网站也按它对上的 App 名字找；没对上网址的地址按公司名、地址找
+		const qi = m.querySelector('[data-usq]');
+		const run = () => {
+			const q = qi.value.trim().toLowerCase(), f = (v) => String(v || '').toLowerCase().includes(q);
+			const A = q ? apps.filter((x) => f(x.name)) : apps, S = q ? g.sites.filter((x) => f(x.name) || f(x.app)) : g.sites;
+			const none = `<div class="empty">没找到「${esc(qi.value.trim())}」</div>`, ux = usx(q);
+			m.querySelector('[data-ust="app"]').textContent = 'App ' + A.length;
+			m.querySelector('[data-ust="site"]').textContent = '网站 ' + S.length;
+			m.querySelector('[data-usp="app"]').innerHTML = q && !A.length ? none : bars(A, 'app');
+			m.querySelector('[data-usp="site"]').innerHTML = (q && !S.length ? (ux ? '' : none) : bars(S, 'site')) + ux;
+		};
+		qi.addEventListener('input', (e) => { if (!e.isComposing) run(); });
+		qi.addEventListener('compositionend', run);
+	});
 }
 /* ---------- 6.0 第 24 项：上网设置 ----------
  * 上面一张卡片是 WAN 口现在的状态；下面选上网方式（自动获取 / 宽带拨号 / 固定 IP）和 DNS，改了底部出现「保存」。

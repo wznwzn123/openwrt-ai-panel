@@ -98,6 +98,16 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('App：抖音（两个网址合成一个，时间取最长的、流量相加）、微博、哔哩哔哩' + T, /抖音\s*42 分钟 · 350 MB/.test(md) && /微博\s*25 分钟 · 10\.0 MB/.test(md) && /哔哩哔哩\s*8 分钟 · 90\.0 MB/.test(md), md);
 		ok('App 按时间排；Telegram 是按服务器地址认出来的（两个地址：时间取最长、流量相加）' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '抖音,微博,Telegram,哔哩哔哩') && /Telegram\s*20 分钟 · 7\.0 MB/.test(md), md);
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `usage-dev-${w}-dark.png`) });
+		// 搜索（用户 12/01 16:40「每个设备里面的上网统计都要加个搜索」）：打字即出，App 和网站一起筛，网站也按对上的 App 名找
+		await page.fill('.modal [data-usq]', '微'); await W(200);
+		ok('搜索：App 只剩对上的（微博），标签数字跟着变' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '微博') && /App 1/.test(await txt('.modal [data-ust="app"]')) && /网站 2/.test(await txt('.modal [data-ust="site"]')));
+		await page.fill('.modal [data-usq]', 'telegram'); await W(200);
+		ok('搜索：按服务器地址认出来的 App 也能搜到' + T, /Telegram/.test(await txt('.modal [data-usp="app"]')));
+		await page.fill('.modal [data-usq]', 'zzz没有的'); await W(200);
+		ok('搜索：没有对上的写「没找到」' + T, /没找到「zzz没有的」/.test(await txt('.modal [data-usp="app"]')));
+		if (w === 320) await page.screenshot({ path: path.join(SHOT, `usage-search-${w}${dark ? '-dark' : ''}.png`) });
+		await page.fill('.modal [data-usq]', ''); await W(200);
+		ok('搜索：清空回到全部' + T, (await page.locator('.modal [data-usp="app"] .ofu').count()) === 4);
 		await page.click('.modal [data-ust="site"]'); await W(300);
 		md = await txt('.modal [data-usp="site"]');
 		ok('网站：按主域名合并（weibo.com、weibo.cn 分开）、表里没有的也列出' + T, /douyin\.com\s*42 分钟/.test(md) && /weibo\.com\s*25 分钟/.test(md) && /weibo\.cn\s*12 分钟/.test(md) && /example\.org\s*3 分钟 · 4\.0 KB/.test(md), md);
