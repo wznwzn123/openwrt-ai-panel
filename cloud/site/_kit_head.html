@@ -160,7 +160,28 @@ textarea.input { min-height: 140px; resize: vertical; line-height: 1.65; }
 .toast.err { color: #ff6961; } .toast.err::before { background-color: #ff453a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 6.5v7'/%3E%3Cpath d='M12 17.6v.1'/%3E%3C/svg%3E"); }
 .toast.busy::before { width: 16px; height: 16px; margin: 2px; background: none; border: 2.2px solid var(--accent); border-right-color: transparent; animation: tSpin .8s linear infinite; }
 @keyframes tSpin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .toast.busy::before { animation-duration: 1.6s; } }
+/* 开了「减少动态效果」：转圈放慢但不停（system.css 的全局规则把所有动画压成 1 帧，这里用更具体的写法盖回来） */
+@media (prefers-reduced-motion: reduce) { .toast.busy::before { animation: tSpin 1.6s linear infinite !important; } }
+/* #130 动效（用户 12/01，跟面板一套）：提示里成功的勾画出来——绿圆弹出来，一块同色的盖板从左往右退开 */
+.toast::before { background: linear-gradient(#30d158, #30d158) right center / 0% 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 12px 12px no-repeat #30d158; }
+.toast.err::before { background-position: center; background-size: 12px 12px; }
+.toast:not(.hide):not(.err):not(.busy)::before { animation: tkPop .5s var(--bnc) both, tkDraw .45s cubic-bezier(.45,0,.25,1) .16s both; }
+@keyframes tkPop { from { transform: scale(.3); } to { transform: none; } }
+@keyframes tkDraw { from { background-size: 100% 100%, 12px 12px; } to { background-size: 0% 100%, 12px 12px; } }
+/* #130 按压回弹：按下 .1s 很快缩下去，松开用弹簧回来（略微冲过头再回）；不认 linear() 的老浏览器用冲过头的 cubic-bezier */
+:root { --bnc: cubic-bezier(.34, 1.56, .64, 1); }
+@supports (transition-timing-function: linear(0, 1)) { :root { --bnc: linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1); } }
+html:not([data-motion="off"]) .btn, html .lgbig { transition: transform .55s var(--bnc), background-color .2s, background .2s, color .2s, border-color .2s, opacity .2s, text-decoration-color .2s; }
+html:not([data-motion="off"]) .btn:hover { transition-duration: .55s, .18s, .18s, .18s, .18s, .2s, .2s; }
+html:not([data-motion="off"]) .btn:active, html .lgbig:active { transform: scale(.96); transition-duration: .1s; transition-timing-function: ease; }
+/* #130 等高骨架屏：加载时先放跟真实内容一样结构、一样高的灰块（字透明，撑出一样的行高） */
+.skel { pointer-events: none; -webkit-user-select: none; user-select: none; animation: none !important; }
+.skel .sk { position: relative; overflow: hidden; color: transparent !important; background: rgba(127, 127, 127, .14) !important; border-color: transparent !important; border-radius: 8px; }
+.skel b.sk, .skel span.sk { display: block; width: max-content; max-width: 100%; }
+.skel .sk::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 100%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: skSh 1.5s ease-in-out infinite; }
+@media (prefers-color-scheme: dark) { .skel .sk::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent); } }
+@keyframes skSh { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skel .sk::after { display: none; } }
 .toast.hide { opacity: 0; transform: translateY(-12px) scale(.94); pointer-events: none; }
 </style>
 <!--KIT_HAS-->

@@ -88,6 +88,24 @@ button.row:active,.row.tap:active{background:var(--fill)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .foot{text-align:center;font-size:13px;color:var(--muted);margin-top:28px}
 .foot button{color:var(--brand);font-weight:600;font-size:13px;margin-left:4px}
+/* #130 动效（用户 12/01，跟面板一套）：按下 .1s 缩、松开用弹簧回来（老 WebView 不认 linear() 用冲过头的 cubic-bezier） */
+:root{--bnc:cubic-bezier(.34,1.56,.64,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1)}}
+.btn{transition:transform .55s var(--bnc),opacity .15s,background-color .2s}
+.btn:active{opacity:.85;transform:scale(.97);transition-duration:.1s;transition-timing-function:ease}
+.sbtn,.ibtn,.more{transition:transform .55s var(--bnc),background-color .2s}
+.sbtn:active,.ibtn:active,.more:active{transform:scale(.92);transition-duration:.1s;transition-timing-function:ease}
+button.row,.row.tap{transition:transform .55s var(--bnc),background-color .18s}
+button.row:active,.row.tap:active{transform:scale(.985);transition-duration:.1s;transition-timing-function:ease}
+/* 底部面板：往下拖关掉（拖过 1/4 或往下一甩），没拖够弹回去；拖的时候跟着手指 */
+.sheet.drag{transition:none}
+.sheet .grab{touch-action:none}
+/* 居中小卡片：从 .94 放大、往上浮一点进来 */
+.dlg:not(.hidden){animation:dlgDim .28s ease both}
+.dlg:not(.hidden) .box{animation:dlgIn .38s cubic-bezier(.16,1,.3,1) both}
+@keyframes dlgDim{from{background-color:transparent}}
+@keyframes dlgIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="wrap">
 <div class="head" id="head"><svg class="logo" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg><b>路由器面板</b><button class="ibtn hidden" id="addTop" aria-label="添加路由器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
 
@@ -156,9 +174,35 @@ function closeSheet() {
 	if (!sheetOn) return; sheetOn = false;
 	const s = $('sheet'), c = $('scrim');
 	s.classList.remove('on'); c.classList.remove('on');
-	setTimeout(() => { if (!sheetOn) { s.classList.add('hidden'); c.classList.add('hidden'); s.innerHTML = ''; } }, 260);
+	s.style.transform = ''; s.classList.remove('drag');
+	setTimeout(() => { if (!sheetOn) { s.classList.add('hidden'); c.classList.add('hidden'); s.innerHTML = ''; } }, 320); // #130：等 .3s 的过渡走完再藏（以前 260ms 就藏，最后一截被切掉）
 }
 $('scrim').onclick = closeSheet;
+// #130 底部面板往下拖关掉：面板内容在最上面、手指往下拖时跟着走；拖过 1/4 高或往下一甩就关，没拖够弹回去
+{
+	const s = $('sheet');
+	let y0 = null, dy = 0, t0 = 0;
+	s.addEventListener('touchstart', (e) => {
+		y0 = null;
+		if (!sheetOn || e.touches.length !== 1 || s.scrollTop > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+	}, { passive: true });
+	s.addEventListener('touchmove', (e) => {
+		if (y0 == null) return;
+		dy = Math.max(0, e.touches[0].clientY - y0);
+		if (dy < 4 && !s.classList.contains('drag')) return;
+		s.classList.add('drag'); s.style.transform = 'translateY(' + dy + 'px)';
+	}, { passive: true });
+	s.addEventListener('touchend', () => {
+		if (y0 == null) return;
+		y0 = null;
+		if (!s.classList.contains('drag')) return;
+		const v = dy / Math.max(1, Date.now() - t0);
+		s.classList.remove('drag');
+		if (dy > s.offsetHeight / 4 || (dy > 40 && v > 0.6)) closeSheet();
+		else s.style.transform = '';
+	}, { passive: true });
+}
 let dlgLock = false;
 function openDlg(html, bind, lock) { $('dlgBox').innerHTML = html; $('dlg').classList.remove('hidden'); dlgLock = !!lock; if (bind) bind($('dlgBox')); }
 function closeDlg() { $('dlg').classList.add('hidden'); $('dlgBox').innerHTML = ''; dlgLock = false; }

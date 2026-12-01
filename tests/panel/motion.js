@@ -76,7 +76,9 @@ async function setup(browser, o = {}) {
 		const seen = await page.evaluate(() => new Promise((res) => { const v = new Set(); const t = setInterval(() => v.add(document.getElementById('sCpu').textContent), 30); setTimeout(() => { clearInterval(t); res([...v]); }, 9000); }));
 		ok('数字从旧值滚到新值：中间出现过 3 个以上的数', seen.length >= 4 && seen[seen.length - 1] === '91%', seen.join(' '));
 		const mid = seen.slice(1, -1).map((x) => parseInt(x, 10));
-		ok('中间的数都在旧值和新值之间、一路变大', mid.every((x, i) => x > parseInt(first, 10) && x < 91 && (i === 0 || x >= mid[i - 1])), mid.join(','));
+		// 模拟数据里 CPU 偶尔按负载估算（21%），所以只看滚向 91 的那一段：一路变大、不超过 91
+		const up = mid.slice(Math.max(0, mid.findIndex((x, i) => i > 0 && x > mid[i - 1]) - 1));
+		ok('滚的时候一路变大、不冲过新值', up.length >= 3 && up.every((x, i) => x < 91 && (i === 0 || x >= up[i - 1])), mid.join(','));
 
 		// 3. 画出来的勾：复选框自己画、打勾时盖板退开
 		await page.evaluate(() => { const c = document.createElement('section'); c.className = 'card'; c.id = 'tchk'; c.innerHTML = '<label class="mp-chk"><input type="checkbox" id="tc1"> 点一下</label>'; document.querySelector('#p-home').prepend(c); scrollTo(0, 0); });
@@ -160,7 +162,7 @@ async function setup(browser, o = {}) {
 	}
 	// 10. 分段式底部抽屉：矮屏上的设备「更多」（比屏幕还高）先停在中间，往上拖全屏，往下拖关；短的弹窗不变
 	{
-		const { ctx, page, touch } = await setup(browser, { w: 320, h: 460 });
+		const { ctx, page, touch } = await setup(browser, { w: 320, h: 380 });
 		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
 		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
 		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { half: b.classList.contains('dthalf'), top: Math.round(b.getBoundingClientRect().top), vh: innerHeight }; });
@@ -210,6 +212,35 @@ async function setup(browser, o = {}) {
 		await page.mouse.move(r.x + 50, r.y + 20); await page.mouse.down(); await page.waitForTimeout(100);
 		ok('减少动态效果：没有波纹', (await page.locator('x-rip').count()) === 0);
 		await page.mouse.up();
+		await ctx.close();
+	}
+	// 12. 安卓 App 首页：按钮弹簧、底部面板往下拖关掉 / 没拖够弹回去、居中小卡片有进场
+	{
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+		const page = await ctx.newPage();
+		page.on('pageerror', (e) => problems.push('App 首页错误：' + e.message));
+		await page.addInitScript(() => {
+			window.__opened = [];
+			window.App = { version: () => '6.0.0', dark: () => false, hub: () => 'https://panel.example', routers: () => '[]', saveRouters() {}, open: (u) => window.__opened.push(u), external() {}, scan() {}, pickQr() {}, clipboard: () => '', update() {}, plainLaunch: () => false, discover() {} };
+			window.fetch = async () => new Response('{}');
+		});
+		await page.goto('file://' + path.resolve(__dirname, '../../android/app/src/main/assets/home.html')); await page.waitForTimeout(900);
+		const tf = await page.evaluate(() => getComputedStyle(document.querySelector('.btn')).transitionTimingFunction);
+		ok('App 首页按钮松开用弹簧', /linear\(|cubic-bezier\(0\.34, 1\.56/.test(tf), tf.slice(0, 30));
+		const cdp = await ctx.newCDPSession(page);
+		const drag = async (dys) => {
+			const r = await page.locator('#sheet').boundingBox();
+			const y0 = r.y + 10;
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: y0 }] });
+			for (const d of dys) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: y0 + d }] }); await page.waitForTimeout(30); }
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		};
+		await page.click('#main [data-a=type]'); await page.waitForTimeout(450);
+		await drag([10, 20, 30]); await page.waitForTimeout(450);
+		ok('App 底部面板拖 30px 松手弹回去', await page.evaluate(() => { const s = document.getElementById('sheet'); return !s.classList.contains('hidden') && s.classList.contains('on') && !s.style.transform; }));
+		const h = (await page.locator('#sheet').boundingBox()).height;
+		await drag([30, 60, 90, 120, 150, Math.round(h / 3) + 20]); await page.waitForTimeout(500);
+		ok('App 底部面板往下拖过 1/4 关掉', await page.evaluate(() => document.getElementById('sheet').classList.contains('hidden')));
 		await ctx.close();
 	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));

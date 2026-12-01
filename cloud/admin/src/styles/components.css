@@ -215,6 +215,9 @@
 .checkbox.is-on .checkbox-box,
 .checkbox.is-partial .checkbox-box { background: var(--blue); border-color: var(--blue); box-shadow: 0 2px 6px rgba(35, 109, 233, .28); }
 .checkbox input { position: absolute; opacity: 0; width: 0; height: 0; }
+/* #130（用户 12/01，跟面板一套）：勾一笔画出来 */
+.checkbox.is-on .checkbox-box svg path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: ckDraw .38s cubic-bezier(.45, 0, .25, 1) .04s forwards; }
+@keyframes ckDraw { to { stroke-dashoffset: 0; } }
 .checkbox input:focus-visible + .checkbox-box { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ── 开关：轨道从灰「注满」青柠，用注册过的 --fill 补间 ───────── */
@@ -250,9 +253,14 @@
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 1px 3px rgba(16, 20, 24, .22), 0 2px 6px rgba(16, 20, 24, .1);
-  transition: translate .32s var(--ease-premium);
+  transition: translate .5s var(--bnc2), width .2s ease;
 }
 .switch.is-on .switch-knob { translate: 16px 0; }
+/* #130 弹性开关：按住圆钮拉长（往要去的方向），点一下圆钮先压扁再弹回圆的 */
+.switch:not(.is-disabled):active .switch-knob { width: 23px; }
+.switch.is-on:not(.is-disabled):active .switch-knob { translate: 11px 0; }
+.switch.swa .switch-knob { animation: swSq .46s ease; }
+@keyframes swSq { 0% { scale: 1; } 28% { scale: 1.24 .8; } 60% { scale: .94 1.06; } 100% { scale: 1; } }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--focus); outline-offset: 3px; }
 

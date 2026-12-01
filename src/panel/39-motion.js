@@ -235,7 +235,7 @@ function skOff(now) {
 	}
 }
 
-/* ---------- #130 分段式底部抽屉（手机）：很长的弹窗（内容比整个屏幕还高）先停在 64% 屏高，往上拖到全屏，往下拖关掉；
+/* ---------- #130 分段式底部抽屉（手机）：很长的弹窗（内容比整个屏幕还高三成）先停在 64% 屏高，往上拖到全屏，往下拖关掉；
    手指往上一拖、里面一滚、点输入框都展开；内容变短到放得下就直接全屏。电脑、居中小卡片、减少动态效果不做 ---------- */
 const DT_H = 0.64;
 function sheetFit(m) {
@@ -243,15 +243,17 @@ function sheetFit(m) {
 	const b = m.querySelector(':scope>.modalbox');
 	if (!b) return;
 	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
-	if (b.scrollHeight < vh || off < 60) return; // 全屏都放不下（要在里面滚）的才算长；放得下的照旧整个弹出来，免得把下面的按钮藏起来
+	if (b.scrollHeight < vh * 1.3 || off < 60) return; // 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
 	b._dt = off;
 	b.classList.add('dt', 'dthalf');
 	b.style.transform = 'translateY(100%)';
 	void b.offsetWidth;
 	dtTo(b, off, true);
-	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) dtFull(b); });
+	// 点输入框、或者用键盘跳到藏在屏幕下面的按钮：展开
+	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.getBoundingClientRect().bottom > innerHeight) dtFull(b); });
 	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
-	b.addEventListener('scroll', () => { if (b.scrollTop > 2) dtFull(b); }, { passive: true }); // 里面滚了（手指、滚轮、跳到某一项）就展开
+	// 里面滚了（手指、滚轮、跳到某一项；顶栏固定的弹窗是里面那一块在滚，所以在捕获阶段听）就展开
+	b.addEventListener('scroll', (e) => { if ((e.target.scrollTop || 0) > 2) dtFull(b); }, { passive: true, capture: true });
 	if (window.ResizeObserver) {
 		const ro = new ResizeObserver(() => {
 			if (!b.isConnected) return ro.disconnect();

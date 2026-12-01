@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import Metric from '@/components/ui/Metric.vue'
+import Odometer from '@/components/ui/Odometer.vue'
 import SectionLabel from '@/components/ui/SectionLabel.vue'
 import Segmented from '@/components/ui/Segmented.vue'
 import DeltaPill from '@/components/ui/DeltaPill.vue'
@@ -88,7 +89,7 @@ const KN: Record<string, string> = { user: '账号登录', admin: '管理后台'
       <button v-for="t in todo" :key="t.key" type="button" :class="['todo-card m-surface lift', t.value && 'is-hot']" @click="router.push(t.path)">
         <span class="todo-ico m-groove"><Icon :name="t.icon" :size="17" /></span>
         <span class="todo-main"><span class="todo-label">{{ t.label }}</span><span class="todo-sub">{{ t.sub }}</span></span>
-        <b class="todo-num tnum">{{ t.value }}</b>
+        <b class="todo-num tnum"><Odometer :value="t.value" /></b>
       </button>
     </div>
 
@@ -107,9 +108,9 @@ const KN: Record<string, string> = { user: '账号登录', admin: '管理后台'
               <span class="faint">较上一段</span>
             </div>
             <dl class="hero-readouts">
-              <div><dt>今天访问</dt><dd class="tnum">{{ today ? (today.n.pv || 0) - (today.n.bot || 0) : '—' }}</dd></div>
-              <div><dt>今天访客</dt><dd class="tnum">{{ today?.uv ?? '—' }}</dd></div>
-              <div><dt>机器人</dt><dd class="tnum">{{ today?.n.bot ?? 0 }}</dd></div>
+              <div><dt>今天访问</dt><dd class="tnum"><Odometer :value="today ? (today.n.pv || 0) - (today.n.bot || 0) : null" /></dd></div>
+              <div><dt>今天访客</dt><dd class="tnum"><Odometer :value="today?.uv ?? null" /></dd></div>
+              <div><dt>机器人</dt><dd class="tnum"><Odometer :value="today?.n.bot ?? 0" /></dd></div>
             </dl>
           </div>
           <div class="hero-chart">
@@ -142,9 +143,9 @@ const KN: Record<string, string> = { user: '账号登录', admin: '管理后台'
         <div class="ring-wrap">
           <TickRing :value="okRate" label="成功" :size="150" />
           <dl class="ring-readouts">
-            <div><dt>24 小时内成功</dt><dd class="tnum">{{ ov?.logins.ok24 ?? '—' }}</dd></div>
-            <div><dt>24 小时内失败</dt><dd class="tnum">{{ ov?.logins.fail24 ?? '—' }}</dd></div>
-            <div><dt>不同 IP</dt><dd class="tnum">{{ ov?.logins.ips24 ?? '—' }}</dd></div>
+            <div><dt>24 小时内成功</dt><dd class="tnum"><Odometer :value="ov?.logins.ok24 ?? null" /></dd></div>
+            <div><dt>24 小时内失败</dt><dd class="tnum"><Odometer :value="ov?.logins.fail24 ?? null" /></dd></div>
+            <div><dt>不同 IP</dt><dd class="tnum"><Odometer :value="ov?.logins.ips24 ?? null" /></dd></div>
           </dl>
         </div>
       </section>
@@ -177,12 +178,12 @@ const KN: Record<string, string> = { user: '账号登录', admin: '管理后台'
       <section class="bento bento-half">
         <div class="bento-head"><SectionLabel title="今天" /><span class="bento-meta">{{ today?.d }}</span></div>
         <dl class="today-grid">
-          <div><dt>新开通路由器</dt><dd class="tnum">{{ today?.n.dev_reg ?? 0 }}</dd></div>
-          <div><dt>新注册账号</dt><dd class="tnum">{{ today?.n.reg ?? 0 }}</dd></div>
-          <div><dt>收到反馈</dt><dd class="tnum">{{ (today?.n.fb ?? 0) + (today?.n.report ?? 0) }}</dd></div>
-          <div><dt>安装失败上报</dt><dd class="tnum">{{ today?.n.install_fail ?? 0 }}</dd></div>
-          <div><dt>收到对话消息</dt><dd class="tnum">{{ today?.n.chat_in ?? 0 }}</dd></div>
-          <div><dt>你回复了</dt><dd class="tnum">{{ today?.n.chat_out ?? 0 }}</dd></div>
+          <div><dt>新开通路由器</dt><dd class="tnum"><Odometer :value="today?.n.dev_reg ?? 0" /></dd></div>
+          <div><dt>新注册账号</dt><dd class="tnum"><Odometer :value="today?.n.reg ?? 0" /></dd></div>
+          <div><dt>收到反馈</dt><dd class="tnum"><Odometer :value="(today?.n.fb ?? 0) + (today?.n.report ?? 0)" /></dd></div>
+          <div><dt>安装失败上报</dt><dd class="tnum"><Odometer :value="today?.n.install_fail ?? 0" /></dd></div>
+          <div><dt>收到对话消息</dt><dd class="tnum"><Odometer :value="today?.n.chat_in ?? 0" /></dd></div>
+          <div><dt>你回复了</dt><dd class="tnum"><Odometer :value="today?.n.chat_out ?? 0" /></dd></div>
           <div><dt>发出邮件</dt><dd class="tnum">{{ today?.n.mail_ok ?? 0 }}<small v-if="today?.n.mail_fail" class="bad"> · 失败 {{ today.n.mail_fail }}</small></dd></div>
           <div><dt>出错</dt><dd :class="['tnum', today?.n.err && 'bad']">{{ today?.n.err ?? 0 }}</dd></div>
         </dl>

@@ -79,7 +79,11 @@ html[lang="en"] .nw { white-space: normal; }
 /* 按钮和链接 */
 .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border-radius: 980px; font-size: 17px; font-weight: 500; background: var(--blue); color: #fff; border: 0; cursor: pointer; font-family: inherit; transition: background .2s, transform .15s; white-space: nowrap; }
 .pill:hover { background: var(--blue2); }
-.pill:active { transform: scale(.97); }
+.pill:active { transform: scale(.96); transition-duration: .1s; transition-timing-function: ease; }
+/* #130 按压回弹（跟面板一套）：按下 .1s 缩、松开用弹簧回来；老浏览器用冲过头的 cubic-bezier */
+:root { --bnc: cubic-bezier(.34, 1.56, .64, 1); }
+@supports (transition-timing-function: linear(0, 1)) { :root { --bnc: linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1); } }
+.pill { transition: background .2s, transform .55s var(--bnc); }
 .pill.sm { min-height: 28px; padding: 0 13px; font-size: 13px; }
 .pill.ghost { background: transparent; color: var(--link); box-shadow: inset 0 0 0 1px currentColor; }
 .pill.ghost:hover { background: color-mix(in srgb, var(--blue) 8%, transparent); }

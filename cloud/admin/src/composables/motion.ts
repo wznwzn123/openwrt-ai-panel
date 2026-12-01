@@ -290,8 +290,10 @@ function morphGhost(from: DOMRect, to: DOMRect, closing = false) {
   ghost.className = 'morph-ghost'
   document.body.appendChild(ghost)
   const tl = gsap.timeline({ onComplete: () => ghost.remove() })
-  gsap.set(ghost, { left: 0, top: 0, x: from.left, y: from.top, width: from.width, height: from.height, opacity: closing ? 1 : 0.9 })
-  tl.to(ghost, { x: to.left, y: to.top, width: to.width, height: to.height, duration: closing ? 0.36 : 0.5, ease: closing ? EASE.swap : EASE.glide })
+  // #130：大小用 scale 变（以前补间 width / height，每帧都要重新排版）；玻璃块本身就是终点那么大
+  const w = Math.max(1, to.width), h = Math.max(1, to.height)
+  gsap.set(ghost, { left: 0, top: 0, width: w, height: h, transformOrigin: '0 0', x: from.left, y: from.top, scaleX: from.width / w, scaleY: from.height / h, opacity: closing ? 1 : 0.9 })
+  tl.to(ghost, { x: to.left, y: to.top, scaleX: 1, scaleY: 1, duration: closing ? 0.36 : 0.5, ease: closing ? EASE.swap : EASE.glide })
   tl.to(ghost, { opacity: 0, duration: closing ? 0.16 : 0.22, ease: 'power1.out' }, closing ? '-=0.12' : '-=0.18')
   return tl
 }

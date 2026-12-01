@@ -121,7 +121,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		await page.fill('#addr', 'hello'); await page.click('#addBtn'); await W(200);
 		ok('输入的不是登录地址：框下面说原因（不弹系统提示）' + T, /不是登录地址/.test(await page.textContent('#aerr')) && (await page.evaluate(() => window.__opened.length)) === 1);
 		ok('输入框有没添加的地址：第一次返回只提醒' + T, (await page.evaluate(() => window.appBack())) === true && /再按一次返回/.test(await page.textContent('#aerr')));
-		await page.fill('#addr', 'https://abc.example.com/cgi-bin/mcp/abcdefghijklmnop1234'); await page.click('#addBtn'); await W(300);
+		await page.fill('#addr', 'https://abc.example.com/cgi-bin/mcp/abcdefghijklmnop1234'); await page.click('#addBtn'); await W(400); // 底部面板关的过渡 .3s 走完才藏（#130）
 		ok('输入登录地址：打开面板并带上登录' + T, (await page.evaluate(() => window.__opened[1])) === 'https://abc.example.com/panel/#login=abcdefghijklmnop1234' && !(await page.isVisible('#sheet .inp')));
 		ok('没有脚本报错（没有路由器）' + T, !errs.length, errs.join('；'));
 		await ctx.close();
