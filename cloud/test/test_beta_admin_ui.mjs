@@ -59,6 +59,18 @@ for (const [w, h, dark] of [[390, 844, false], [390, 844, true], [1440, 900, fal
 	ok('等审核的有「同意」「拒绝」「撤销此人」' + T, ['同意', '拒绝', '撤销此人'].every((x) => t.includes(x)));
 	ok('不横向滚动' + T, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/beta-wait-${w}${dark ? '-dark' : ''}.png`, fullPage: true });
+	// 尝鲜申请开关（用户 12/01 17:00）：关掉先确认、写清后果；关着时写「关着：面板里显示…」；再打开不用确认
+	const bo = p.locator('.cp-bopen');
+	ok('尝鲜：最上面有「尝鲜申请」开关，开着' + T, /尝鲜申请/.test(await bo.textContent()) && /开着/.test(await bo.textContent()) && (await bo.locator('input[type=checkbox]').isChecked()));
+	await bo.locator('.switch').click(); await W(500);
+	const bd = p.locator('[role=dialog]').last();
+	ok('关掉前确认：说清楚面板里显示什么、等审核的照常审核' + T, /关掉尝鲜申请/.test(await bd.textContent()) && /暂无开通申请渠道/.test(await bd.textContent()) && /等审核的照常审核/.test(await bd.textContent()));
+	await bd.locator('button', { hasText: '关掉' }).click(); await W(1000);
+	ok('关掉后：官网记着关了，写着「关着」' + T, !!(await S().get('m:betaOff')) && /关着/.test(await bo.textContent()) && !(await bo.locator('input[type=checkbox]').isChecked()));
+	if (SHOTS) await p.screenshot({ path: `${SHOTS}/beta-off-${w}${dark ? '-dark' : ''}.png` });
+	ok('关着：等审核的照常列着、能同意' + T, /闪存只有 16 MB/.test(await p.locator('.hub-list').last().textContent()));
+	await bo.locator('.switch').click(); await W(1000);
+	ok('再打开：不用确认，官网记着开了' + T, !(await S().get('m:betaOff')) && /开着/.test(await bo.textContent()));
 	// 同意
 	await p.locator('.hub-row', { hasText: '闪存只有 16 MB' }).locator('button', { hasText: '同意' }).click(); await W(500);
 	const dlg = p.locator('[role=dialog]').last();

@@ -40,6 +40,7 @@ export async function issueKey(f, why) {
 const pidOf = async (k) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bp|' + k)))].slice(0, 8).map((b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
 const LK_RE = /^[a-z2-9]{24}$/;
 const mask = (e) => { const [a, b] = String(e || '').split('@'); if (!b) return ''; return (a.length <= 2 ? a[0] + '*' : a.slice(0, 2) + '***') + '@' + b; };
+export const BETA_OFF = '暂无开通申请渠道';
 export const BETA_ST = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' };
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 const okVer = (v) => /^\d+\.\d+\.\d+$/.test(String(v || ''));
@@ -93,11 +94,20 @@ export function installCompat(Hub) {
 		// 面板打开申请框时问：用哪个邮箱（打码），自建版还没关联的要先登录
 		async compatWho(app, ip) {
 			if (!(await this.hit('cpw:' + (await ipKey(ip)), 120, 3600e3))) return { st: 429, error: '问得太频繁了' };
+			// 后台关了尝鲜申请（用户 12/01 17:00）：老面板打开申请框也看得到这句、申请按钮点不了
+			if (await this.betaOff()) return { st: 200, ok: false, error: BETA_OFF };
 			const who = await this._betaWho(app);
 			if (!who) return { st: 200, ok: true, mail: '', login: !(app && app.sub), why: app && app.sub ? '官网认不出这台路由器：确认托管服务没到期' : '' };
 			return { st: 200, ok: true, mail: mask(await this._betaMail(who.uid)), login: false };
 		},
 		compatPut(b, ip) { return this.lock(() => this._compatPut(b, ip)); },
+		// 尝鲜申请开着没有（后台「兼容情况 → 尝鲜」的开关；默认开）
+		async betaOff() { return !!(await this.meta('betaOff')); },
+		async betaOpenSet(open) {
+			await this.setMeta('betaOff', open ? null : { at: Date.now() });
+			await this.alog('beta-open', open ? 'on' : 'off', open ? '打开尝鲜申请' : '关掉尝鲜申请：面板里显示「' + BETA_OFF + '」，等审核的照常审核');
+			return { st: 200, ok: true, open: !!open };
+		},
 		async _compatPut(b, ip) {
 			const id = String(b.id || '');
 			if (!ID_RE.test(id)) return { st: 400, error: 'bad id' };
@@ -128,12 +138,14 @@ export function installCompat(Hub) {
 			}
 			if (fixCh) await this.ctx.storage.put('cpfix', fix);
 			// 尝鲜申请（第 95 项）：路由器带着申请时间；拒绝 / 撤销以后，只有比那次决定更晚的申请才算重新申请
-			let ap = old.ap || (old.beta ? { st: old.betaOk ? 'ok' : 'wait', at: old.betaAt || now, pid: '', note: '' } : null), apErr = '';
+			let ap = old.ap || (old.beta ? { st: old.betaOk ? 'ok' : 'wait', at: old.betaAt || now, pid: '', note: '' } : null), apErr = '', apOff = false;
 			if (b.beta !== true) ap = null;
 			else {
 				const app = b.app && typeof b.app === 'object' ? b.app : {}, appAt = Math.max(0, +app.at || 0) * 1000;
 				const fresh = !ap || ((ap.st === 'no' || ap.st === 'rev') && appAt > (ap.dec || 0));
-				if (fresh || (ap && !ap.uid)) {
+				// 后台关了尝鲜申请：新的申请（含拒绝 / 撤销以后重新申请的）不收，告诉路由器；等审核的、已通过的照旧（用户 12/01 弹窗「留着照常审核」）
+				if (fresh && (await this.betaOff())) apOff = true;
+				else if (fresh || (ap && !ap.uid)) {
 					const who = await this._betaWho(app);
 					if (!who) apErr = app.sub ? '官网认不出这台路由器：确认托管服务没到期再申请' : '先登录官网账号';
 					else if (fresh) ap = { st: 'wait', at: now, note: str(scrub(app.note), 200), ...who };
@@ -150,7 +162,8 @@ export function installCompat(Hub) {
 			const act = !!rec.ap && (rec.ap.st === 'ok' || rec.ap.st === 'wait');
 			for (const x of rec.fails) { const z = fix[x.key]; if (z && okVer(z.ver) && !z.re && (!z.hot || act)) fixed.push({ key: x.key, f: x.f, title: FEATS[x.f] || '其他', ver: z.ver, ...(z.hot ? { hot: z.hot } : {}), ...(z.again ? { again: true } : {}), note: z.note || '' }); }
 			let beta = null;
-			if (rec.betaOk) { const p = await this.meta('prerel'); beta = { ok: true, st: 'ok', ...(p && p.tag ? { tag: p.tag, ver: p.ver } : {}) }; }
+			if (apOff && !rec.betaOk) beta = { ok: false, st: 'err', why: BETA_OFF, closed: true };
+			else if (rec.betaOk) { const p = await this.meta('prerel'); beta = { ok: true, st: 'ok', ...(p && p.tag ? { tag: p.tag, ver: p.ver } : {}) }; }
 			else if (rec.ap) beta = { ok: false, st: rec.ap.st, at: rec.ap.at, dec: rec.ap.dec || 0 };
 			if (beta && rec.ap && rec.ap.uid) beta.mail = mask(await this._betaMail(rec.ap.uid));
 			else if (apErr) beta = { ok: false, st: 'err', why: apErr };
@@ -208,7 +221,7 @@ export function installCompat(Hub) {
 			const fin = (d) => Object.values(d).map((x) => ({ v: x.v, n: x.n, models: Object.entries(x.models).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m, c]) => ({ model: m, n: c })) })).sort((a, b) => b.n - a.n);
 			const env = { ...Object.fromEntries(Object.entries(envG).map(([k, d]) => [k, fin(d)])), miss: fin(missG) };
 			const perf = Object.fromEntries(Object.entries(perfG).map(([k, d]) => [k, Object.values(d).map((x) => ({ model: x.model, routers: x.routers, avg: Math.round(x.sum / Math.max(1, x.n)), max: x.max, n: x.n })).sort((a, b) => b.avg - a.avg).slice(0, 30)]));
-			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at), hot, env, perf };
+			return { routers: n, list, volunteers: vol.sort((a, b) => ord[a.st] - ord[b.st] || b.at - a.at), hot, env, perf, betaOpen: !(await this.betaOff()) };
 		},
 		// 标「在 vX 修好了」：自动上报的，路由器下次上报时收到推送；安装失败的，给认得出账号的人发邮件（重新运行安装命令就好）
 		compatFix(key, ver, note) { return this.lock(() => this._compatFix(key, ver, note)); },
@@ -330,6 +343,8 @@ export async function prereleaseRefresh(env, H, repo) {
 export async function compatPublic(req, p, H, body) {
 	if (p === '/api/compat' && req.method === 'POST') { let b = {}; try { b = await body(); } catch (e) {} const { st, ...rest } = await H.compatPut(b || {}, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/compat/who' && req.method === 'POST') { let b = {}; try { b = await body(); } catch (e) {} const { st, ...rest } = await H.compatWho((b && b.app) || {}, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
+	// 尝鲜申请开着没有：路由器在面板打开「帮助改进、尝鲜」时问（路由器缓存 5 分钟，这里缓存 1 分钟）
+	if (p === '/api/compat/beta' && req.method === 'GET') return new Response(JSON.stringify({ ok: true, open: !(await H.betaOff()) }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' } });
 	if (p === '/api/compat/table' && req.method === 'GET') { const t = await H.compatTable(); return new Response(JSON.stringify({ ok: true, ...t }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' } }); }
 	return null;
 }
@@ -343,6 +358,7 @@ export async function compatAdminApi(req, a, H, body) {
 	if (a[0] !== 'compat') return null;
 	if (!a[1] && req.method === 'GET') return J({ ok: true, ...(await H.compatAdmin()), feats: FEATS });
 	if (a[1] === 'fix' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.compatFix(b.key, b.ver === null ? null : b.ver, b.note); return J(rest, st); }
+	if (a[1] === 'beta_open' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.betaOpenSet(!!(b && b.open)); return J(rest, st); }
 	if (a[1] === 'beta' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.compatBeta(b.id, b.act || b.ok); return J(rest, st); }
 	return J({ error: 'not found' }, 404);
 }

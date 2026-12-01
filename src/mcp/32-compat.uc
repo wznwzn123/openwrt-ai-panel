@@ -12,7 +12,17 @@ function beta_state() {
 	// 拒绝 / 撤销以后又申请了（申请时间比那次决定晚）：等这次报上去
 	if ((st == 'no' || st == 'rev') && (+a.at || 0) * 1000 > (+b?.dec || 0)) st = 'sending';
 	if (st == 'err' && (+a.at || 0) > (compat_res().at ?? 0)) st = 'sending';
-	return { want: true, st: st ?? 'sending', ok: st == 'ok', ver: b?.ver ?? '', tag: b?.tag ?? '', why: st == 'err' ? (b?.why ?? '') : '', at: +a.at || 0, note: a.note ?? '', mail: b?.mail ?? '', hosted: !!stat(ETC + '/hub.conf') };
+	return { want: true, st: st ?? 'sending', ok: st == 'ok', ver: b?.ver ?? '', tag: b?.tag ?? '', why: st == 'err' ? (b?.why ?? '') : '', closed: st == 'err' && !!b?.closed, at: +a.at || 0, note: a.note ?? '', mail: b?.mail ?? '', hosted: !!stat(ETC + '/hub.conf') };
+}
+// 尝鲜申请开着没有（后台能关，用户 12/01 17:00）：面板打开「帮助改进、尝鲜」时问官网，记 5 分钟；问不到按上次的（没问过当开着，官网那边照样挡）
+function beta_open(ask) {
+	let f = '/tmp/cmcp_beta_open.json', c = cmcp_readj(f, {}), now = time();
+	if (!ask || now - (+c.at || 0) < 300) return c.open !== false;
+	let o = null;
+	try { o = json(trim(sh(sprintf("curl -s -m 5 -A 'router-panel' %s", shq((getenv('CMCP_COMPAT_HUB') || CL.ann_hub()) + '/api/compat/beta'))).out ?? '')); } catch (e) {}
+	let open = type(o) == 'object' && o.ok ? o.open !== false : c.open !== false;
+	cmcp_writej(f, { at: now, open });
+	return open;
 }
 P.compat_info = function(a) {
 	// 等审核时打开面板看一眼：马上问一次官网（每天最多几次，官网也限次）
@@ -21,7 +31,7 @@ P.compat_info = function(a) {
 		if (now - (t.at ?? 0) > 600) { cmcp_writej('/tmp/cmcp_beta_ask.json', { at: now }); sh(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat send now >/dev/null 2>&1', shq(ETC), SBIN)); }
 	}
 	let r = compat_res();
-	return { on: !stat(CP_OFF), beta: beta_state(), last: r.at ?? 0, hc: P.hot_checks() };
+	return { on: !stat(CP_OFF), beta: beta_state(), bopen: beta_open(!!a?.refresh), last: r.at ?? 0, hc: P.hot_checks() };
 };
 P.compat_set = function(a) {
 	if (ROLE == 'sub') die('只有主账号能改');

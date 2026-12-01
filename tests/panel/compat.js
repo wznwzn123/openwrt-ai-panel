@@ -9,7 +9,7 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 const S = { on: true, want: false, st: 'none', hosted: false, betaOk: false, calls: [], upd: { cur: '6.0.0', latest: '6.0.0', newer: false, notes: '' } };
 function handle(m, p) {
 	S.calls.push({ m, p });
-	if (m === 'compat_info') return { on: S.on, beta: { want: S.want, st: S.betaOk ? 'ok' : S.st, ok: S.betaOk, hosted: S.hosted, note: S.note || '', ver: S.betaOk ? '6.0.1' : '', tag: S.betaOk ? 'v6.0.1' : '' }, last: Math.floor(Date.now() / 1000) - 3600 };
+	if (m === 'compat_info') return { on: S.on, beta: { want: S.want, st: S.betaOk ? 'ok' : S.st, ok: S.betaOk, hosted: S.hosted, note: S.note || '', ver: S.betaOk ? '6.0.1' : '', tag: S.betaOk ? 'v6.0.1' : '' }, last: Math.floor(Date.now() / 1000) - 3600, bopen: S.bopen !== false };
 	if (m === 'compat_set') { S.on = p.on; return handle('compat_info'); }
 	// 申请框问邮箱：托管版是主账号的（打码）；自建版没关联时要登录（带关联码），关联以后是打码的账号邮箱
 	if (m === 'beta_who') return S.hosted ? { mail: 'ow***@x.com', login: false, hosted: true, hub: 'https://hub.test' } : S.linked ? { mail: 'm*@x.com', login: false, hosted: false, hub: 'https://hub.test' } : { mail: '', login: true, hosted: false, hub: 'https://hub.test', lk: 'abcdefghijkmnpqrstuvwxyz' };
@@ -52,6 +52,14 @@ const SHOT = path.join(__dirname, 'shots');
 		const ov = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, W: document.documentElement.clientWidth }));
 		ok('不横向滚动' + T, ov.sw <= ov.W);
 		await page.screenshot({ path: path.join(SHOT, `compat-sheet-${w}${dark ? '-dark' : ''}.png`) });
+		// 后台关了尝鲜申请（用户 12/01 17:00）：申请按钮换成「暂无开通申请渠道」，一行放下、不超出
+		const reopen = async () => { await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await W(500); await page.click('[data-t="compat"]'); await W(800); };
+		S.bopen = false; await reopen();
+		const off = await page.evaluate(() => { const e = document.querySelector('.modal .cpoff'); if (!e) return null; const r = e.getBoundingClientRect(); return { t: e.textContent, one: r.height < 30, in: r.right <= innerWidth && r.left >= 0 }; });
+		ok('关了尝鲜申请：申请按钮换成「暂无开通申请渠道」，一行放下' + T, off && off.t === '暂无开通申请渠道' && off.one && off.in && !(await page.isVisible('.modal [data-bt="apply"]')), JSON.stringify(off));
+		if (w === 320) await page.screenshot({ path: path.join(SHOT, `compat-betaoff-${w}${dark ? '-dark' : ''}.png`) });
+		S.bopen = true; await reopen();
+		ok('再打开：申请按钮回来' + T, await page.isVisible('.modal [data-bt="apply"]'));
 		await page.click('.modal [data-sw="on"]'); await W(800);
 		ok('关掉上报：告诉路由器' + T, S.on === false && S.calls.some((c) => c.m === 'compat_set' && c.p.on === false) && !(await page.isChecked('.modal [data-sw="on"]')));
 		await page.click('.modal [data-bt="apply"]'); await W(600);

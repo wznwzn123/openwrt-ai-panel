@@ -3078,6 +3078,8 @@ const BETA_TXT = {
 	err: '没提交上',
 };
 function betaLine(b) {
+	// 后台关了尝鲜申请（用户 12/01 17:00）：右边写「暂无开通申请渠道」，这里照常写一句是什么
+	if (b.closed) return esc(BETA_TXT.none);
 	if (b.st === 'ok') return '已通过' + (b.ver ? '：v' + esc(b.ver) + ' 在「检查更新」里装' : '');
 	return esc(BETA_TXT[b.st] || BETA_TXT.none) + (b.st === 'err' && b.why ? '：' + esc(b.why) : '');
 }
@@ -3123,7 +3125,7 @@ async function compatSheet() {
 		const b = r.beta || {};
 		m.querySelector('[data-body]').innerHTML = `<div class="kv cpk"><div><b>帮助改进兼容性</b><span class="muted">匿名报型号、系统和运行环境、哪些功能能用、程序出错和快慢，不含账号、IP 和网址</span></div>${sw('on', r.on, !owner)}</div>
 		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次：${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
-		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? '<button class="btn sm primary" data-bt="apply">申请</button>' : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
+		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? (r.bopen === false || b.closed ? '<span class="pill cpoff">暂无开通申请渠道</span>' : '<button class="btn sm primary" data-bt="apply">申请</button>') : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 
 		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">补丁 V${r.hc.n} 更新内容</span></div><button class="btn sm primary" data-hcgo>去看看</button></div>` : ''}
 		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">只有主账号能改。</p>'}`;

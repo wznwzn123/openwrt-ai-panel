@@ -7,6 +7,7 @@ import Tag from '@/components/ui/Tag.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import FilterBar from '@/components/ui/FilterBar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import Switch from '@/components/ui/Switch.vue'
 import { get, post } from '@/api'
 import { ask } from '@/composables/ask'
 import { confirm } from '@/composables/confirm'
@@ -35,6 +36,8 @@ const PERFN: Record<string, string> = { whoami: '打开面板', devices: '设备
 const envKeys = computed(() => Object.keys(ENVN).filter((k) => (env.value[k] || []).length))
 const perfKeys = computed(() => Object.keys(PERFN).filter((k) => (perf.value[k] || []).length))
 const bf = ref<'wait' | 'ok' | 'end'>('wait')
+// 尝鲜申请开关（用户 12/01 17:00）：关掉以后面板里的申请按钮换成「暂无开通申请渠道」，等审核的照常审核（弹窗定）
+const betaOpen = ref(true)
 const BST: Record<string, string> = { wait: '等审核', ok: '已通过', no: '没通过', rev: '已撤销' }
 const bShown = computed(() => vol.value.filter((x) => (bf.value === 'end' ? x.st === 'no' || x.st === 'rev' : x.st === bf.value)))
 const capTxt = (c: any) => Object.entries(c || {}).map(([k, v]) => k + '=' + v).join(' ')
@@ -48,7 +51,7 @@ const vt = (v: string, h?: number) => 'v' + v + (h ? ' V' + h : '')
 const hShown = computed(() => { const k = q.value.trim().toLowerCase(); return hot.value.filter((m) => !k || m.model.toLowerCase().includes(k)) })
 const res = (x: any) => [x.ok ? '装好 ' + x.ok : '', x.fail ? '装失败 ' + x.fail : '', x.back ? '退回 ' + x.back : ''].filter(Boolean).join(' · ')
 async function load() {
-  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers; hot.value = r.hot || []; env.value = r.env || {}; perf.value = r.perf || {} } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
+  try { const r = await get<any>('compat'); list.value = r.list; vol.value = r.volunteers; routers.value = r.routers; hot.value = r.hot || []; env.value = r.env || {}; perf.value = r.perf || {}; betaOpen.value = r.betaOpen !== false } catch (e) { toastError(e, '读不出来') } finally { loading.value = false }
 }
 async function fix(g: any) {
   const re = g.fixed && g.fixed.re
@@ -62,6 +65,10 @@ async function fix(g: any) {
 async function unfix(g: any) {
   if (!(await confirm({ title: '取消「修好了」', message: '改回没修好。已经推送过的不会撤回。', confirmText: '取消标记' }))) return
   try { await post('compat/fix', { key: g.key, ver: null }); load() } catch (e) { toastError(e, '没成功') }
+}
+async function setBetaOpen(v: boolean) {
+  if (!v && !(await confirm({ title: '关掉尝鲜申请', message: '面板里的申请按钮换成「暂无开通申请渠道」。等审核的照常审核，已通过的不受影响。', confirmText: '关掉', danger: true }))) return
+  try { await post('compat/beta_open', { open: v }); betaOpen.value = v; pushToast(v ? '已打开尝鲜申请' : '已关掉尝鲜申请') } catch (e) { toastError(e, '没成功') }
 }
 async function beta(x: any, act: 'ok' | 'no' | 'rev' | 'revp') {
   const who = x.pid ? '申请人 ' + x.pid.slice(0, 4) : '这个申请人'
@@ -132,7 +139,9 @@ onMounted(load)
         </div>
         <EmptyState v-if="!loading && !shown.length" :title="f === 'fixed' ? '还没有标过修好的' : f === 'bug' ? '没有程序出错' : '没有开不了的功能'" icon="check" />
       </div>
-      <div v-else class="hub-list">
+      <template v-else>
+      <div class="cp-bopen"><div class="hub-row-main"><div class="hub-row-title">尝鲜申请</div><div class="hub-row-meta">{{ betaOpen ? '开着' : '关着' }}</div></div><div class="hub-row-acts"><Switch :model-value="betaOpen" @update:model-value="setBetaOpen" /></div></div>
+      <div class="hub-list">
         <FilterBar v-model="bf" :items="[{ k: 'wait', n: '等审核', c: vol.filter((x) => x.st === 'wait').length }, { k: 'ok', n: '已通过', c: vol.filter((x) => x.st === 'ok').length }, { k: 'end', n: '拒绝和撤销', c: vol.filter((x) => x.st === 'no' || x.st === 'rev').length }]" label="尝鲜申请筛选" style="margin: 0 0 10px" />
         <div v-for="x in bShown" :key="x.id" class="hub-row">
           <div class="hub-row-main">
@@ -154,11 +163,13 @@ onMounted(load)
         <EmptyState v-if="!loading && !bShown.length" :title="bf === 'wait' ? '没有等审核的申请' : bf === 'ok' ? '还没有通过的' : '没有拒绝或撤销的'" icon="users" />
         <p class="hub-row-meta" style="margin:14px 2px 0">发尝鲜版：GitHub Actions「发布」时勾上「先发给尝鲜用户」（标成预发布）。没问题了，在 GitHub 上去掉「预发布」，就推给所有人。</p>
       </div>
+      </template>
     </Panel>
   </div>
 </template>
 
 <style scoped>
+.cp-bopen { display: flex; gap: 14px; align-items: center; padding: 4px 2px 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); min-width: 0; }
 .cp-re { color: var(--danger, #c0392b); font-weight: 600; }
 .cp-why { color: var(--text, inherit); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cp-grp { margin-bottom: 14px; }

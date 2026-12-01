@@ -175,6 +175,8 @@ function send() {
 	if (body.app) { delete body.app.rkey; delete body.app.lk; } // 留给面板看的那份不存钥匙和关联码
 	r.at = L.now(); r.sent = body;
 	L.writej(RES, r);
+	// 后台关了尝鲜申请、这次的新申请没收：把申请拿掉，以后再开也不会自己交上去（用户 12/01 17:00）
+	if (beta && type(r.beta) == 'object' && r.beta.closed) unlink(BW);
 	// 修好了：比现在装的新，就推送一次（同一个问题只推一次；官网标「又报了、在更新的版本修好」的 again 再推一次）
 	// 修好的版本可以是补丁（hot = 补丁号，#111）：版本一样、补丁号比现在的大也算新。记的是「问题@版本-补丁号」，老的只记问题
 	// 补丁修好的官网只告诉申请了尝鲜的（用户 11/29：补丁不通知，自己上报过的才通知）

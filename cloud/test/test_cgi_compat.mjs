@@ -236,6 +236,26 @@ r = await api('/api/admin/compat/beta', { id, act: 'no' }, ADM);
 ok('后台：拒绝', r.ok && (await H().ctx.storage.get('cp:' + id)).ap.st === 'no');
 r = await api('/api/admin/compat/beta', { id, act: 'no' }, ADM);
 ok('后台：已经拒绝的不能再拒绝', !r.ok);
+// 后台关掉尝鲜申请（用户 12/01 17:00）：新申请不收、面板里写「暂无开通申请渠道」；等审核的照常审核（弹窗定）
+r = await api('/api/admin/compat/beta_open', { open: false }, ADM);
+ok('后台：关掉尝鲜申请', r.ok && r.open === false && (await api('/api/admin/compat', null, ADM)).betaOpen === false, JSON.stringify(r));
+ok('关着：公开接口告诉路由器', (await api('/api/compat/beta')).open === false);
+w = await cp(A, 'who');
+ok('关着：申请框问邮箱就说「暂无开通申请渠道」（老面板也看得到）', w.error === '暂无开通申请渠道', JSON.stringify(w));
+await new Promise((z) => setTimeout(z, 1100));
+fs.writeFileSync(A + '/beta_want', JSON.stringify({ at: Math.floor(Date.now() / 1000) + 1, note: '关着时申请' }));
+await H().ctx.storage.delete('r:cpd:' + id); // 这台今天报了 8 次（官网每台每天限 8 次）
+r = await cp(A, 'send', 'now');
+ok('关着：拒绝过以后的新申请不收，告诉路由器关了', r.beta && r.beta.closed === true && r.beta.st === 'err' && r.beta.why === '暂无开通申请渠道' && (await H().ctx.storage.get('cp:' + id)).ap.st === 'no', JSON.stringify(r));
+ok('关着：路由器把这次申请拿掉（以后再开不会自己交上去）', !fs.existsSync(A + '/beta_want'));
+try { fs.unlinkSync('/tmp/cmcp_beta_open.json'); } catch (e) {}
+process.env.CMCP_COMPAT_HUB = HUB;
+c = await cgi(A, 'compat_info', { refresh: true });
+ok('关着：面板打开尝鲜那一页知道关了', c.result && c.result.bopen === false && c.result.beta.st === 'none', JSON.stringify(c.result));
+delete process.env.CMCP_COMPAT_HUB;
+r = await api('/api/admin/compat/beta_open', { open: true }, ADM);
+ok('后台：再打开', r.ok && r.open === true && (await api('/api/compat/beta')).open === true);
+try { fs.unlinkSync('/tmp/cmcp_beta_open.json'); } catch (e) {}
 // 托管版：用专属网址编号认出是哪个账号的（不用留邮箱），结果推送
 const C3 = mkRouter();
 await env.W.get('dev:hostabcd').setup({ sub: 'hostabcd', rkey: 'r'.repeat(32), tkey: 't'.repeat(32), probe: '' });
@@ -247,6 +267,11 @@ r = await cp(C3, 'send', 'now');
 
 const id3 = fs.readFileSync(C3 + '/compat_id', 'utf8').trim(), rec3 = await H().ctx.storage.get('cp:' + id3);
 ok('托管版申请：不用邮箱，官网凭专属网址编号认人', r.beta && r.beta.st === 'wait' && rec3.ap.hosted === true && rec3.ap.sub === 'hostabcd' && !rec3.ap.email && /^[A-Z2-9]{8}$/.test(rec3.ap.pid), JSON.stringify(rec3.ap));
+// 关着时等审核的照常：再报一次还是等审核，后台照样能处理（用户 12/01 弹窗「留着照常审核」）
+await api('/api/admin/compat/beta_open', { open: false }, ADM);
+r = await cp(C3, 'send', 'now');
+ok('关着：已经在等审核的照常等审核', r.beta && r.beta.st === 'wait' && !r.beta.closed && (await H().ctx.storage.get('cp:' + id3)).ap.st === 'wait' && fs.existsSync(C3 + '/beta_want'), JSON.stringify(r.beta));
+await api('/api/admin/compat/beta_open', { open: true }, ADM);
 w = await cp(C3, 'who');
 ok('托管版申请框：邮箱是主账号的（打码） 不用登录', w.mail === 'ow***@x.com' && w.login === false && w.hosted === true && !w.lk, JSON.stringify(w));
 ok('托管版：路由器钥匙不留在面板看的那份里', !JSON.stringify(r.sent).includes('r'.repeat(32)));
