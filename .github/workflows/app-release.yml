@@ -1,0 +1,82 @@
+# 只发安卓 App：路由器不发新版本（用户 12/01 22:2x「我说的是补丁，APP 发新」）
+# 在 GitHub 网页的 Actions →「只发安卓 App」→ Run workflow，填 App 版本号（例如 v6.1.2）
+# - 版本号要比所有路由器版本、以前单独发过的 App 都大（接着往上数，用户 12/01）；下一个路由器版本也要比它大（release.yml 会核对）
+# - 说明写在 tools/app-notes.md（「## 这个版本的更新」下面一行一条）
+# - 建预发布 app-v<版本>：里面只有 app-version.json 和打好的 router-panel.apk；正式用户、路由器都不会把它当新版本
+# - App 打好、传上去以后才改指针 app-latest/app.json：官网 30 分钟内开始提示 App 用户更新，不强制；
+#   路由器的版本号和更新提示都不变；官网更新日志单独列一条「App v6.1.2」
+name: 只发安卓 App
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App 版本号（例如 v6.1.2，要比所有路由器版本和以前发过的 App 都大）
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+      version: ${{ steps.t.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0   # 要所有标签：核对版本号
+      # 手动输入的版本号先放进环境变量再用（不直接拼进命令里）
+      - name: 核对版本号
+        id: t
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          V="${VERSION#v}"
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::版本号写成 v6.1.2 这样"; exit 1; }
+          MAX=$(git tag -l | grep -E '^(app-)?v[0-9]+\.[0-9]+\.[0-9]+$' | sed -E 's/^(app-)?v//' | sort -V | tail -1)
+          if [ -n "$MAX" ] && { [ "$MAX" = "$V" ] || [ "$(printf '%s\n%s\n' "$MAX" "$V" | sort -V | tail -1)" != "$V" ]; }; then
+            echo "::error::v$V 不比已经发过的 $MAX 大：版本号接着往上数"; exit 1
+          fi
+          test -s tools/app-notes.md && grep -q '^## 这个版本的更新' tools/app-notes.md || { echo "::error::tools/app-notes.md 要有「## 这个版本的更新」和下面的改动"; exit 1; }
+          echo "tag=app-v$V" >> "$GITHUB_OUTPUT"
+          echo "version=v$V" >> "$GITHUB_OUTPUT"
+          echo "::notice::只发 App：app-v$V（路由器不发新版本）"
+      - name: 建预发布 app-v（先不改指针）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.t.outputs.tag }}
+          VER: ${{ steps.t.outputs.version }}
+        run: |
+          jq -n --arg v "${VER#v}" --arg b "$(cat tools/app-notes.md)" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{version: $v, body: $b, force: false, at: $at}' > app-version.json
+          gh release create "$TAG" app-version.json --target "$GITHUB_SHA" --prerelease \
+            --title "安卓 App ${VER}（只更新 App）" --notes-file tools/app-notes.md
+  android:
+    needs: prep
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.prep.outputs.version }}
+      tag: ${{ needs.prep.outputs.tag }}
+      release: true
+    secrets: inherit
+  point:
+    needs: [prep, android]
+    runs-on: ubuntu-latest
+    steps:
+      # App 传上去了才改指针：官网据此提示 App 更新、下载这个安装包
+      - name: 改指针 app-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prep.outputs.tag }}
+          VER: ${{ needs.prep.outputs.version }}
+          R: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" -R "$R" --json assets -q '.assets[].name' | grep -qx router-panel.apk || { echo "::error::$TAG 里没有 router-panel.apk，不改指针"; exit 1; }
+          jq -n --arg tag "$TAG" --arg v "${VER#v}" '{tag: $tag, version: $v}' > app.json
+          if ! gh release view app-latest -R "$R" >/dev/null 2>&1; then
+            gh release create app-latest -R "$R" --target "$GITHUB_SHA" --prerelease --title "App 指针（不要删）" \
+              --notes "官网据此找单独发布的安卓 App（app.json 写着现在是哪一个）。不要删。"
+          fi
+          gh release upload app-latest app.json -R "$R" --clobber
+          echo "::notice::指针已改成 $TAG：官网 30 分钟内开始提示 App 更新"

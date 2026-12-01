@@ -41,6 +41,18 @@ const H = changelogOf([
 ok('热补丁：挂到版本下面，新的在前，说明去掉「只给」那行', H.length === 1 && H[0].hot.length === 2 && H[0].hot[0].n === 2 && H[0].hot[0].items.join('|') === '热补丁自检|AI 确认弹窗马上出来' && H[0].hot[1].items.join() === '软件中心修好了', JSON.stringify(H[0].hot));
 ok('热补丁：版本还是预发布（尝鲜）时不显示；没有补丁的版本不带 hot', changelogOf([rel('v6.0.0', '## 这个版本的更新\n- x', '2026-11-27T02:00:00Z', { prerelease: true }), rel('hot-6.0.0-1', 'y', '2026-11-27T06:36:00Z', { prerelease: true })]).length === 0 && !L[0].hot);
 
+// 单独发的安卓 App（预发布 app-v<版本>，用户 12/01 22:2x「列出来」）：单独一条 app: true，排在对应版本号的位置；指针 app-latest、乱的标签不列
+{
+	const A = changelogOf([
+		rel('v6.1.1', '## 这个版本的更新\n- 路由器', '2026-12-01T07:12:00Z'),
+		rel('app-v6.1.2', '## 这个版本的更新\n\n- 只有一台路由器时 有新版本先停在首页弹出来', '2026-12-01T15:00:00Z', { prerelease: true }),
+		rel('app-latest', '官网据此找单独发布的 App', '2026-12-01T15:01:00Z', { prerelease: true }),
+		rel('app-v6.1', '## 这个版本的更新\n- 乱的', '2026-12-01T15:01:00Z', { prerelease: true }),
+		rel('app-v6.1.3', '## 这个版本的更新\n- 草稿', '2026-12-01T15:01:00Z', { prerelease: true, draft: true }),
+	]);
+	ok('只发 App：单独一条，标 app，排在 v6.1.1 前面；app-latest、乱的标签、草稿不列', A.length === 2 && A[0].v === 'app-v6.1.2' && A[0].app === true && A[0].groups[0].items[0].includes('先停在首页') && A[1].v === 'v6.1.1' && !A[1].app && !A[0].must && !A[0].hot, JSON.stringify(A.map((x) => x.v)));
+}
+
 // ---------- 接口 ----------
 const mod = await load();
 let gh = { mode: 'ok', calls: 0, pkg: 0 }, HOTPKG = null;
@@ -146,6 +158,26 @@ for (const [w, h] of [[320, 640], [390, 844], [1280, 860]]) {
 	extra = null;
 	ok('页面：没有报错' + T, !errs.length, errs.join(' | '));
 	await ctx.close();
+}
+// 单独发的 App（用户 12/01「列出来」）：单独一条「App v6.1.2」，当前版本还是路由器的；截图 320 / 390 深色 / 430 / 电脑
+{
+	const shots = process.env.SHOTS || '';
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 860, false]]) {
+		const T = '［App ' + w + (dark ? ' 深色' : '') + '］';
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
+		const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+		extra = { v: 'app-v5.2.2', app: true, at: Date.now() - 3600e3, must: false, major: false, sec: false, first: false, groups: [{ t: '', items: ['只有一台路由器时 有新版本先停在首页弹出来 点「以后再说」再进面板', '首页「在家里找到」的路由器点「打开」只是打开 不再加进「我的路由器」'] }], note: '' };
+		await p.goto('http://localhost:8147/changelog'); await p.waitForTimeout(2600);
+		const first = p.locator('.cl-rel').first();
+		ok('页面：单独发的 App 一条，标题写「App v5.2.2」' + T, (await first.getAttribute('data-v')) === 'app-v5.2.2' && (await first.locator('.cl-v').textContent()).trim() === 'App v5.2.2', await first.locator('.cl-v').textContent());
+		ok('页面：顶上「当前版本」还是路由器的 v5.2.1' + T, (await p.textContent('#stV')) === 'v5.2.1', await p.textContent('#stV'));
+		ok('页面：节奏图最新那根标「App v5.2.2」' + T, /App v5\.2\.2/.test(await p.textContent('#clSvg')));
+		const ov = await p.evaluate(() => { const d = document.documentElement; const bad = [...document.querySelectorAll('.cl-rel:first-child *, #clSvg text')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className && (e.className.baseVal ?? e.className)); return { sx: d.scrollWidth > innerWidth, bad }; });
+		ok('页面：没有横向滚动、App 这条和柱子上的字没出界' + T, !ov.sx && !ov.bad.length, JSON.stringify(ov));
+		if (shots) { await first.scrollIntoViewIfNeeded(); await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: shots + '/clog-app-' + w + (dark ? '-dark' : '') + '.png' }); await first.screenshot({ path: shots + '/clog-app-item-' + w + (dark ? '-dark' : '') + '.png' }); }
+		ok('页面：没有报错' + T, !errs.length, errs.join(' | '));
+		extra = null; await ctx.close();
+	}
 }
 // 读不到的时候
 gh.mode = 'limited';

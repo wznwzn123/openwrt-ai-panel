@@ -121,6 +121,60 @@ k = await (await get('/api/router/version')).json();
 ok('[路由器版本] GitHub 连不上：用上一次查到的', k.version === '2.0.4', JSON.stringify(k));
 allDown = false; apiDown = false;
 
+/* ---------- 单独发的 App（用户 12/01 22:2x：只发 App，不发路由器正式版）：预发布 app-v<版本>，app-latest/app.json 指着最新那个 ---------- */
+{
+	const fetch0 = globalThis.fetch; let ptr = null, aver = null; const apkGot = [];
+	const B = 'https://github.com/wznwzn123/openwrt-ai-panel/releases/download/';
+	globalThis.fetch = async (input, init) => {
+		const url = typeof input === 'string' ? input : input.url;
+		if (url === B + 'app-latest/app.json') return ptr ? new Response(typeof ptr === 'string' ? ptr : JSON.stringify(ptr)) : new Response('Not Found', { status: 404 });
+		if (ptr && ptr.tag && url === B + ptr.tag + '/app-version.json') return aver ? new Response(JSON.stringify(aver)) : new Response('Not Found', { status: 404 });
+		if (ptr && ptr.tag && url === B + ptr.tag + '/router-panel.apk') { apkGot.push(url); return new Response(new Uint8Array([80, 75, 9, 9]), { status: 200 }); }
+		return fetch0(input, init);
+	};
+	rel = { tag_name: 'v2.0.6', published_at: '2026-11-10T00:00:00Z', body: '## 这个版本的更新\n\n- 路由器修复', assets: [{ name: 'router-panel.apk' }], appver: { version: '2.0.4', body: '## 这个版本的更新\n\n- 正式版里的 App', force: false } };
+	ptr = { tag: 'app-v2.0.5', version: '2.0.5' }; aver = { version: '2.0.5', body: '## 这个版本的更新\n\n- 只发 App 的修复', force: false };
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 单独发的 App 比正式版里的新：报它的版本、它的说明、不强制', k.version === '2.0.5' && k.notes === '• 只发 App 的修复' && k.force === false && k.min === '', JSON.stringify(k));
+	ok('[只发 App] 回答里不带发布标签', !('tag' in k), JSON.stringify(k));
+	r = await get('/app/router-panel.apk'); const bb = new Uint8Array(await r.arrayBuffer());
+	ok('[只发 App] 下载安装包：拿单独发的那个', r.status === 200 && bb[2] === 9 && apkGot.some((u) => u.endsWith('/app-v2.0.5/router-panel.apk')), r.status + ' ' + bb.join(','));
+	k = await (await get('/api/router/version')).json();
+	ok('[只发 App] 路由器版本不受影响：还是 2.0.6', k.version === '2.0.6', JSON.stringify(k));
+	rel.appver = { version: '2.0.7', body: '## 这个版本的更新\n\n- 正式版又改了 App', force: false }; rel.tag_name = 'v2.0.7';
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 后来正式版里的 App 更新：用正式版的', k.version === '2.0.7' && /正式版又改了/.test(k.notes), JSON.stringify(k));
+	rel.appver = { version: '2.0.5', body: '## 这个版本的更新\n\n- 跟单独发的一样', force: false }; rel.tag_name = 'v2.0.8';
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 正式版里的 App 跟单独发的一样新：用单独发的（说明写的是 App 的）', k.version === '2.0.5' && k.notes === '• 只发 App 的修复', JSON.stringify(k));
+	ptr = { tag: '../v9.9.9', version: '9.9.9' };
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 指针里的标签不对：不认', k.version === '2.0.5' && /跟单独发的一样/.test(k.notes), JSON.stringify(k));
+	ptr = { tag: 'app-v3.0.0', version: '3.0.0' }; aver = { version: '3.0.1', body: 'x' };
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] app-version.json 的版本跟标签对不上：不认', k.version === '2.0.5', JSON.stringify(k));
+	ptr = 'not json';
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 指针文件坏了：照旧用正式版里的', k.version === '2.0.5' && /跟单独发的一样/.test(k.notes), JSON.stringify(k));
+	{ const src = (await import('node:fs')).readFileSync(new URL('../hub.js', import.meta.url), 'utf8'), m = /export const DLC_TAG = \/(.+)\/;/.exec(src), re = m && new RegExp(m[1]);
+	  ok('[只发 App] 后台「官网存的安装包」认 app-v 标签', !!re && re.test('app-v6.1.2') && !re.test('app-v6.1') && !re.test('app-latest') && re.test('v6.1.1'), m && m[1]); }
+	globalThis.fetch = fetch0;
+}
+// 尝鲜版只认 v6.2.0 这种预发布：单独发的 App（app-v6.1.2）和指针 app-latest 比尝鲜版新，也不能把尝鲜版挤掉
+{
+	const { prereleaseRefresh } = await import('../compat.js');
+	const fetch0 = globalThis.fetch, R = (t, pre) => ({ tag_name: t, prerelease: pre, draft: false, published_at: '2026-12-01T00:00:00Z' });
+	let L = [R('app-latest', true), R('app-v6.1.2', true), R('hot-6.1.1-4', true), R('v6.2.0', true), R('v6.1.1', false)];
+	globalThis.fetch = async (u) => (String(u).includes('/releases?') ? new Response(JSON.stringify(L)) : fetch0(u));
+	const meta = {}, H = { setMeta: async (k, v) => { meta[k] = v; } };
+	await prereleaseRefresh({}, H, 'wznwzn123/openwrt-ai-panel');
+	ok('[只发 App] 尝鲜版照样认出 v6.2.0（不被 app-v、app-latest 挡住）', meta.prerel && meta.prerel.tag === 'v6.2.0', JSON.stringify(meta));
+	L = [R('app-latest', true), R('app-v6.1.2', true), R('v6.1.1', false)];
+	await prereleaseRefresh({}, H, 'wznwzn123/openwrt-ai-panel');
+	ok('[只发 App] 只有单独发的 App 时：没有尝鲜版', meta.prerel === null, JSON.stringify(meta));
+	globalThis.fetch = fetch0;
+}
+
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] && !x[1] ? '（' + String(x[2]).slice(0, 300) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);
 process.exit(results.every((x) => x[1]) ? 0 : 1);

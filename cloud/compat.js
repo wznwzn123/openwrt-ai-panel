@@ -335,7 +335,7 @@ export async function prereleaseRefresh(env, H, repo) {
 	try {
 		const r = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=30', { headers: { 'user-agent': 'router-panel-hub', accept: 'application/vnd.github+json' } });
 		if (!r.ok) return;
-		const l = await r.json(), st = l.find((x) => !x.prerelease && !x.draft), pr = l.find((x) => x.prerelease && !x.draft && !/^hot-/.test(String(x.tag_name)));
+		const l = await r.json(), st = l.find((x) => !x.prerelease && !x.draft), pr = l.find((x) => x.prerelease && !x.draft && /^v\d+\.\d+\.\d+$/.test(String(x.tag_name))); // 只认 v6.2.0 这种：热补丁 hot-*、单独发的 App app-v*、指针 app-latest 不算尝鲜版
 		const sv = st ? String(st.tag_name).replace(/^v/, '') : '0.0.0', pv = pr ? String(pr.tag_name).replace(/^v/, '') : '';
 		await H.setMeta('prerel', pv && okVer(pv) && verLt(sv, pv) ? { tag: pr.tag_name, ver: pv, at: pr.published_at || '' } : null);
 	} catch (e) {}

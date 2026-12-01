@@ -28,6 +28,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0   # 要完整历史和标签：算 App 上次改动是哪个版本
+      # 单独发过 App（app-v6.1.2）以后，路由器版本号要比它大（用户 12/01「接着往上数」）：不然 App 版本号重复、安卓装不上
+      - name: 核对版本号（要比单独发过的 App 大）
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          V="${VERSION#v}"
+          A=$(git tag -l 'app-v*' | sed 's/^app-v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -n "$A" ] && { [ "$A" = "$V" ] || [ "$(printf '%s\n%s\n' "$A" "$V" | sort -V | tail -1)" != "$V" ]; }; then
+            echo "::error::v$V 不比单独发过的 App $A 大：版本号接着往上数"; exit 1
+          fi
       - name: 装面板精简工具
         run: npm ci --prefix tools/minify --no-audit --no-fund
       # 手动输入的版本号先放进环境变量再用（不直接拼进命令里）

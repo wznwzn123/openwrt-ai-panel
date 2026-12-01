@@ -54,6 +54,14 @@ export function changelogOf(list) {
 		if (!m || +m[2] === 0) continue; // V0 = 正式版原样（只用来退回），不列
 		(hot['v' + m[1]] = hot['v' + m[1]] || []).push({ n: +m[2], at: Date.parse(r.published_at || r.created_at || '') || 0, items: hotItems(r.body) });
 	}
+	// 单独发的安卓 App（预发布 app-v<版本>，用户 12/01 22:2x 弹窗「列出来」）：单独一条，app: true
+	for (const r of Array.isArray(list) ? list : []) {
+		const v = String((r && r.tag_name) || '');
+		if (!r || r.draft || !/^app-v\d+\.\d+\.\d+$/.test(v)) continue;
+		const { groups, note } = parseNotes(String(r.body || ''));
+		if (!groups.length) continue;
+		out.push({ v, app: true, at: Date.parse(r.published_at || r.created_at || '') || 0, must: false, major: false, sec: false, first: false, groups, note });
+	}
 	for (const r of Array.isArray(list) ? list : []) {
 		if (!r || r.draft || r.prerelease) continue;
 		const v = String(r.tag_name || '');
@@ -72,8 +80,8 @@ export function changelogOf(list) {
 			...(hot[v] ? { hot: hot[v].sort((a, b) => b.n - a.n).slice(0, 30) } : {}),
 		});
 	}
-	const num = (v) => v.slice(1).split('.').map(Number);
-	out.sort((a, b) => { const x = num(a.v), y = num(b.v); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; });
+	const num = (v) => v.replace(/^(app-)?v/, '').split('.').map(Number);
+	out.sort((a, b) => { const x = num(a.v), y = num(b.v); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return (b.at || 0) - (a.at || 0); });
 	return out;
 }
 // 在 tar 流里找一个文件（只认名字，忽略开头的 ./）：{ data, mtime }；文件太大、读超过 limit 字节、没找到都回 null

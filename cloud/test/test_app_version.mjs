@@ -90,6 +90,21 @@ try {
 	const nx = (am || '6.0.2').replace(/\d+$/, (d) => String(+d + 1));
 	r = run('v' + nx);
 	ok('现在的 release-notes.md 照抄到下一版（' + nx + '）：App 不强制', r.version === nx && r.force === false, JSON.stringify({ v: r.version, f: r.force }));
+
+	// 只发 App（用户 12/01 22:2x）：App 改了以后先单独发 app-v6.3.1，路由器 6.3.0 不变；之后发路由器 6.3.2 时 App 没再改
+	git('tag', 'v6.3.0');
+	put('android/app/a.txt', '5');
+	put('tools/app-notes.md', '只更新安卓 App\n\n## 这个版本的更新\n\n- App 的修复\n');
+	put('tools/release-notes.md', '说明\n\n最低版本：v6.0.1【必须更新】\n\nApp 最低版本：v6.3.2\n');
+	commit('app 6.3.1'); git('tag', 'app-v6.3.1');
+	put('src/x', '2'); commit('6.3.2');
+	r = run('v6.3.2');
+	ok('[只发 App] 之后发路由器、App 没再改：App 版本沿用单独发的 6.3.1', r.version === '6.3.1', JSON.stringify(r.version));
+	ok('[只发 App] 说明用 app-notes.md、不强制（release-notes 里别的行不算）', r.force === false && r.body.includes('App 的修复') && !r.body.includes('App 最低版本'), JSON.stringify(r));
+	git('tag', 'v6.3.2');
+	put('android/app/a.txt', '6'); put('tools/release-notes.md', '说明\n\n- 又改了 App\n'); commit('6.3.3');
+	r = run('v6.3.3');
+	ok('[只发 App] 单独发过以后 App 又改了、跟路由器一起发：App 版本 = 这次的 6.3.3', r.version === '6.3.3' && /又改了 App/.test(r.body), JSON.stringify(r.version));
 } finally {
 	fs.rmSync(dir, { recursive: true, force: true });
 }

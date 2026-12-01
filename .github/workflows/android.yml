@@ -1,6 +1,7 @@
 # 安卓 App 打包
 # - 单独运行（Actions → 构建安卓 App → Run workflow）：打一个测试包，放在这次运行的「Artifacts」里下载
 # - 发布新版本时会自动调用：打正式包（用签名密钥），传到这个版本的 Release 里，文件名 router-panel.apk
+# - 只发 App（app-release.yml）时也调用它：传到预发布 app-v<版本> 里
 # 正式签名需要仓库密钥 ANDROID_SIGNING_PASS（解开 android/signing/router-panel.jks.enc 的密码）
 name: 构建安卓 App
 on:
@@ -19,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      tag:
+        description: 传到哪个 Release（不填 = 跟版本号同名；只发 App 时是 app-v6.1.2）
+        required: false
+        type: string
+        default: ''
     secrets:
       ANDROID_SIGNING_PASS:
         required: false
@@ -83,4 +89,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-        run: gh release upload "$VERSION" router-panel.apk --clobber
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "${TAG:-$VERSION}" router-panel.apk --clobber

@@ -2069,7 +2069,7 @@ async function versionList(env, H) {
 		// GitHub 接口被限流（Cloudflare 的出口 IP 大家共用，用户 11/28 截图：下拉里只有「不限」）：拼别处存下的——
 		// 更新日志存的正式版、尝鲜版（每小时记一次）、最新正式版（走不限流的跳转），补丁按编号顺着试下载地址
 		const fb = [], add = (x) => { if (!fb.some((y) => y.v === x.v)) fb.push(x); };
-		try { for (const x of ((await H.meta('clog')) || {}).list || []) add({ v: String(x.v).replace(/^v/, ''), pre: false, at: x.at || 0 }); } catch (e) {}
+		try { for (const x of ((await H.meta('clog')) || {}).list || []) if (!x.app) add({ v: String(x.v).replace(/^v/, ''), pre: false, at: x.at || 0 }); } catch (e) {}
 		try { const p = await H.meta('prerel'); if (p && p.ver) add({ v: String(p.ver).replace(/^v/, ''), pre: true, at: Date.parse(p.at || '') || 0 }); } catch (e) {}
 		try { const x = await latestRelease(env); if (x && x.tag) add({ v: String(x.tag).replace(/^v/, ''), pre: false, at: x.at ? Date.parse(x.at) || 0 : 0 }); } catch (e) {}
 		for (const b of fb.slice().sort((a, c) => verCmp(c.v, a.v)).slice(0, 3)) {
@@ -2150,26 +2150,56 @@ async function appMeta(env) {
 		return j && typeof j.version === 'string' && /^v?\d+(\.\d+){0,2}$/.test(j.version) ? j : null;
 	} catch (e) { return null; }
 }
+// 单独发的 App（用户 12/01 22:2x：只发补丁和新 App，不发路由器正式版 → 弹窗「做只发 App 的办法」「版本号接着往上数」）：
+// GitHub 上一个预发布 app-v<版本>（App 安装包 + app-version.json），另一个固定的预发布 app-latest 里放 app.json { tag, version } 指着最新那个。
+// 预发布不会变成「最新正式版」：路由器的一键更新、安装包、补丁都不受影响。只走下载地址的跳转，不走 GitHub 接口（常被限流）
+export const APP_TAG = /^app-v(\d+\.\d+\.\d+)$/;
+async function appOnly(env) {
+	const base = 'https://github.com/' + repoOf(env) + '/releases/download/', H = { 'user-agent': 'router-panel-hub' };
+	try {
+		const r = await fetch(base + 'app-latest/app.json', { redirect: 'follow', headers: H });
+		if (!r.ok) return null;
+		const p = await r.json(), m = APP_TAG.exec(String((p && p.tag) || ''));
+		if (!m) return null;
+		const r2 = await fetch(base + p.tag + '/app-version.json', { redirect: 'follow', headers: H });
+		if (!r2.ok) return null;
+		const j = await r2.json();
+		if (!j || String(j.version || '').replace(/^v/, '') !== m[1]) return null;
+		return { tag: p.tag, version: m[1], body: String(j.body || ''), at: String(j.at || p.at || '') };
+	} catch (e) { return null; }
+}
+// App 现在该装哪个：正式版里的 App 和单独发的 App 比，版本新的那个（一样新用单独发的）。tag 有值 = 单独发的
+async function appInfo(env) {
+	return cached('app-version-2', 1800, async () => {
+		const x = await latestRelease(env);
+		// GitHub 暂时连不上：用上一次查到的（存在开通中心里），不至于没有更新提示
+		if (!x) { try { return (await hubObj(env).meta('appver')) || null; } catch (e) { return null; } }
+		let o = null;
+		if (!x.none && x.apk) {
+			// 强制更新：发布说明里写「【必须更新】」，或者写「最低版本：1.2.1」（比这个旧的必须更新）
+			const m = await appMeta(env);
+			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
+			o = m
+				? { version: m.version.replace(/^v/, ''), notes: notesOf(m.body || ''), apk: '/app/router-panel.apk', at: m.at || x.at, force: m.force !== false, min: '' }
+				// 老的发布没有 app-version.json：照旧用发布的版本号
+				: { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: mustUpdate(x.body, x.tag), min: mv ? mv[1] : '' };
+		}
+		// 单独发的 App 比正式版里的新（或一样新）：用它，不强制
+		const a = await appOnly(env);
+		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: '', tag: a.tag };
+		if (!o) return null;
+		try { await hubObj(env).setMeta('appver', o); } catch (e) {}
+		return o;
+	});
+}
 async function appVersion(env) {
 	const cors = { 'access-control-allow-origin': '*' };
 	const out = (o, st) => { const res = J(o, st); for (const [k, x] of Object.entries(cors)) res.headers.set(k, x); return res; };
 	try {
-		const v = await cached('app-version', 1800, async () => {
-			const x = await latestRelease(env);
-			// GitHub 暂时连不上：用上一次查到的（存在开通中心里），不至于没有更新提示
-			if (!x) { try { return (await hubObj(env).meta('appver')) || null; } catch (e) { return null; } }
-			if (x.none || !x.apk) return null;
-			// 强制更新：发布说明里写「【必须更新】」，或者写「最低版本：1.2.1」（比这个旧的必须更新）
-			const m = await appMeta(env);
-			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
-			const o = m
-				? { version: m.version.replace(/^v/, ''), notes: notesOf(m.body || ''), apk: '/app/router-panel.apk', at: m.at || x.at, force: m.force !== false, min: '' }
-				// 老的发布没有 app-version.json：照旧用发布的版本号
-				: { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: mustUpdate(x.body, x.tag), min: mv ? mv[1] : '' };
-			try { await hubObj(env).setMeta('appver', o); } catch (e) {}
-			return o;
-		});
-		return v ? out({ ok: true, ...v }, 200) : out({ ok: false, error: '还没有发布安卓 App' }, 404);
+		const v = await appInfo(env);
+		if (!v) return out({ ok: false, error: '还没有发布安卓 App' }, 404);
+		const { tag, ...pub } = v;
+		return out({ ok: true, ...pub }, 200);
 	} catch (e) { return out({ ok: false, error: '检查更新失败' }, 502); }
 }
 // 路由器的最新版本：就是最新发布的版本号和更新说明
@@ -2208,9 +2238,10 @@ async function changelogApi(env) {
 // 说明和时间读不到就从补丁包里的 hot.json 读
 async function clogHot(env, list) {
 	const out = [];
+	let k = 0;
 	for (let i = 0; i < list.length; i++) {
 		const x = list[i];
-		if (i >= 3) { out.push(x); continue; }
+		if (x.app || k++ >= 3) { out.push(x); continue; } // 单独发的 App 没有补丁；补丁只查最新的 3 个路由器版本
 		let hl = [];
 		try { hl = (await hotList(env, x.v.slice(1))).filter((h) => h.n > 0); } catch (e) {}
 		const have = new Map((x.hot || []).map((h) => [h.n, h]));
@@ -2409,7 +2440,7 @@ async function latestTag(env) { try { const v = await routerVerInfo(env); return
 const vcmp = (a, b) => { const x = String(a).split('.').map((n) => +n || 0), y = String(b).split('.').map((n) => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 // 后台「官网存的安装包」（用户 11/30 00:42「后台按钮要做」）：按标签列出存了几个文件、多大、什么时候存的；
 // 同一个版本号在 GitHub 上删了重发时，点「清掉」把这个标签下的都删了，下次有人下载时官网重新从 GitHub 拿
-export const DLC_TAG = /^(v\d+\.\d+\.\d+|hot-\d+\.\d+\.\d+-\d{1,4}|cfd\/\d+\.\d+\.\d+)$/;
+export const DLC_TAG = /^(v\d+\.\d+\.\d+|app-v\d+\.\d+\.\d+|hot-\d+\.\d+\.\d+-\d{1,4}|cfd\/\d+\.\d+\.\d+)$/;
 export async function r2List(env) {
 	if (!env.F) return null;
 	const m = new Map();
@@ -2462,7 +2493,11 @@ async function routerVersion(env) {
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
 }
 async function appApk(env) {
-	const H = { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' }, t = await latestTag(env), gh = 'https://github.com/' + repoOf(env) + '/releases/';
+	const H = { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' }, gh = 'https://github.com/' + repoOf(env) + '/releases/';
+	// 单独发的 App 是现在该装的：下它（也按版本在 R2 存一份：r/app-v6.1.2/router-panel.apk）
+	let info = null; try { info = await appInfo(env); } catch (e) {}
+	if (info && info.tag && APP_TAG.test(info.tag)) { const r = await r2Dl(env, 'r/' + info.tag + '/router-panel.apk', gh + 'download/' + info.tag + '/router-panel.apk', H); if (r) return r; }
+	const t = await latestTag(env);
 	// #115：知道现在的版本就按版本存一份（r/v6.0.2/router-panel.apk），不知道照旧转发最新的
 	const r = t ? await r2Dl(env, 'r/' + t + '/router-panel.apk', gh + 'download/' + t + '/router-panel.apk', H) : await ghPass(gh + 'latest/download/router-panel.apk', H);
 	return r || J({ error: '还没有发布安卓 App' }, 404);
