@@ -1,4 +1,7 @@
 {
+"适用于本网站和托管服务，自建版路由器发到本网站的数据也按这份处理。最后更新：2026 年 12 月 2 日":"Applies to this website and the hosted service, and to data that self-hosted routers send to this website. Last updated: December 2, 2026. This English version is a translation for convenience. If it differs from the Chinese version, the Chinese version applies.",
+"。最后更新：2026 年 12 月 2 日":". Last updated: December 2, 2026",
+"页面上次显示的内容：6.1 的补丁起，面板把首页、设备、流量统计等页面上次读到的内容存在这台手机的浏览器里，下次打开先显示、再换成新的。上网统计、连接、日志、文件、配置和订阅、敏感信息不存；开了面板锁不存；退出登录清掉。不上传。":"What pages showed last time: from the 6.1 patches, the panel keeps what Home, Devices, Traffic stats and similar pages last loaded in this phone’s browser, shows it first next time, then replaces it with new data. Usage stats, connections, logs, files, configs and subscriptions, and sensitive info are not kept; nothing is kept with the panel lock on; signing out clears it. Not uploaded.",
 "% 在线":"% uptime",
 "&copy; 2026 路由器面板 开源项目 MIT 许可证":"&copy; 2026 OpenWrt AI Panel, open source under the MIT license",
 "0 个":"0",
