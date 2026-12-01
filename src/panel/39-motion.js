@@ -561,9 +561,22 @@ function sknEnd(el, fade) {
 	try { el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(k, 8) * 25, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }); } catch (e) {}
 }
 function sknOff() { document.querySelectorAll('.skn').forEach((e) => sknEnd(e, false)); }
+/* 12/02 一样的内容不重画（流畅度）：页面隔几秒刷新一次、后台先读好的页进去后又读回同样的数据时，跟上次写进去的一模一样、
+   而且写进去以后没被改过（再取一次 HTML 还是那时的样子），就不再整块重建（省掉重排和过渡的测量，换页滑动时不卡一下）。
+   里面有输入框、开关、下拉框的不算（用户拨过的开关不在 HTML 里，有的地方靠重画把开关拨回去） */
+const MX_FORM = /<(input|select|textarea|video|audio|iframe|canvas)\b/i;
+function mxSame(el, v) {
+	const h = el._mxH;
+	if (h == null || typeof v !== 'string' || v !== h || v.length < 64 || v.length > 200000) return false;
+	return D0H.get.call(el) === el._mxS;
+}
+function mxMark(el, v) {
+	if (typeof v !== 'string' || v.length < 64 || v.length > 200000 || MX_FORM.test(v) || el.nodeType !== 1 || !el.closest('section.page')) { el._mxH = null; return; }
+	el._mxH = v; el._mxS = D0H.get.call(el);
+}
 const D0H = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), D0T = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
 if (D0H && D0H.set && D0T && D0T.set && window.Element && Element.prototype.animate) {
-	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0H); if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); } });
+	Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: D0H.enumerable, get: D0H.get, set(v) { if (this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0H); if (mxSame(this, v)) return; if (mxOk(this)) try { mxPre(this); } catch (e) {} D0H.set.call(this, v); mxMark(this, v); } });
 	Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: D0T.enumerable, get: D0T.get, set(v) { if (this.nodeType === 1 && this.id) pcTouch(this); if (this._skn) return sknSet(this, v, D0T); if (this.nodeType === 1 && mxOk(this) && String(v) !== D0T.get.call(this)) try { mxPre(this); } catch (e) {} D0T.set.call(this, v); } });
 }
 
