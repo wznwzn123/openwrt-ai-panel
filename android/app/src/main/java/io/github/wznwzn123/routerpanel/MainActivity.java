@@ -172,6 +172,14 @@ public class MainActivity extends AppCompatActivity {
         applyBars();
         showHome();
         ui.post(barPoll);
+        // 6.1.3（用户 12/02 定）：只有一台路由器、从桌面图标打开 App：马上进它的面板，不再等首页查更新（原来最多等 1.5 秒）。
+        // 首页照样在下面加载、查更新：必须更新的把人拉回首页（home.html 调 home()），普通新版本面板里会弹「App 有新版本」
+        if (plain) {
+            JSONArray a = routers();
+            JSONObject r = a.length() == 1 ? a.optJSONObject(0) : null;
+            String u = r != null ? r.optString("url", "") : "";
+            if (u.startsWith("http")) { plain = false; openUrl(u); }
+        }
         // 只在调试包里：自动化测试用 am start --es open 网址 / --ez scan true
         if (BuildConfig.DEBUG) {
             String o = getIntent().getStringExtra("open");
@@ -583,6 +591,8 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface public String routers() { return MainActivity.this.routers().toString(); }
         @JavascriptInterface public void saveRouters(String json) { try { save(new JSONArray(json)); } catch (Exception e) {} }
         @JavascriptInterface public void open(String url) { runOnUiThread(() -> openUrl(url)); }
+        // 6.1.3：首页查到必须更新时把首页拿到前面（面板已经直接打开了）
+        @JavascriptInterface public void home() { runOnUiThread(() -> { if (site.getVisibility() == View.VISIBLE) showHome(); }); }
         @JavascriptInterface public void openTemp(String url) {
             Uri u = Uri.parse(url);
             if (!"http".equals(u.getScheme()) || !SpeedWidget.lanHost(u.getHost())) return;

@@ -206,7 +206,7 @@ $('scrim').onclick = closeSheet;
 let dlgLock = false;
 function openDlg(html, bind, lock) { $('dlgBox').innerHTML = html; $('dlg').classList.remove('hidden'); dlgLock = !!lock; if (bind) bind($('dlgBox')); }
 function closeDlg() { $('dlg').classList.add('hidden'); $('dlgBox').innerHTML = ''; dlgLock = false; }
-$('dlg').onclick = (e) => { if (e.target === $('dlg') && !dlgLock) { closeDlg(); if (autoWait) { autoWait = false; A.open(list[0].url); } } };
+$('dlg').onclick = (e) => { if (e.target === $('dlg') && !dlgLock) closeDlg(); };
 
 /* ---------- 添加路由器 ---------- */
 const BADADDR = '不是登录地址。登录地址像这样：https://…/cgi-bin/mcp/…';
@@ -345,12 +345,11 @@ function startUpdate(j) {
 	document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在下载…'; });
 	A.update(url);
 }
-let autoWait = false; // 只有一台路由器、因为弹了新版本先停在首页：「以后再说」以后再进面板
 function showUpdate(j, force) {
 	openDlg(`<h3>发现新版本</h3><div class="v">${esc(A.version())} → ${esc(j.version)}</div><div class="notes">${esc(j.notes || '')}</div>${force ? '<div class="must">这个版本必须更新，更新后才能继续使用。</div>' : ''}<button class="btn pri" data-upgo>立即更新</button>${force ? '' : '<button class="btn" data-later style="background:none;color:var(--muted);margin-top:2px">以后再说</button>'}`, (b) => {
 		b.querySelector('[data-upgo]').onclick = () => startUpdate(j);
 		const l = b.querySelector('[data-later]');
-		if (l) l.onclick = () => { try { localStorage.setItem('upd_later', j.version + '@' + new Date().toDateString()); } catch (e) {} closeDlg(); if (autoWait) { autoWait = false; A.open(list[0].url); } };
+		if (l) l.onclick = () => { try { localStorage.setItem('upd_later', j.version + '@' + new Date().toDateString()); } catch (e) {} closeDlg(); };
 	}, force);
 }
 async function checkUpdate(manual) {
@@ -363,7 +362,7 @@ async function checkUpdate(manual) {
 			$('updBtn').setAttribute('data-upgo', ''); $('updBtn').onclick = () => startUpdate(j);
 			const force = !!j.force || (!!j.min && newer(j.min, A.version()));
 			let later = ''; try { later = localStorage.getItem('upd_later') || ''; } catch (e) {}
-			if (manual || force || later !== j.version + '@' + new Date().toDateString()) { showUpdate(j, force); return true; }
+			if (manual || force || later !== j.version + '@' + new Date().toDateString()) { showUpdate(j, force); if (force && !manual && A.home) A.home(); return true; }
 		} else if (manual) toast('已经是最新版');
 	} catch (e) { if (manual) toast('检查更新失败，稍后再试'); }
 }
@@ -373,13 +372,10 @@ $('chk').onclick = () => checkUpdate(true);
 load();
 render();
 findLan();
-// 打开 App：只有一台路由器时直接进它的面板（用户 11/28 定）。App 带着网址打开（官网登录回来、调试）时不进；
-// 先等检查更新最多 1.5 秒：有新版本的卡片弹出来了就先停在首页（用户 12/01「软件更新时它直接跳进面板里面，不会弹出软件更新」）：
-// 普通新版本点「以后再说」再进面板，必须更新的不进；1.5 秒内没查到的，面板里还会弹一次 App 新版本的小卡片
+// 打开 App：只有一台路由器时直接进它的面板（用户 11/28 定）。App 带着网址打开（官网登录回来、调试）时不进。
+// 6.1.3（用户 12/02 定）：不再等检查更新，马上进（6.1.3 起 App 自己在启动时就直接打开了，这里是保底）。
+// 更新照样在这里查：必须更新的把首页拿到前面（A.home），卡片关不掉；普通新版本卡片留在首页，面板里会弹「App 有新版本」
 const auto = list.length === 1 && (!A.plainLaunch || A.plainLaunch());
-Promise.race([checkUpdate(false), new Promise((r) => setTimeout(r, 1500))]).then((shown) => {
-	if (!auto) return;
-	if (shown === true) { autoWait = !dlgLock; return; }
-	if (!dlgLock) A.open(list[0].url);
-});
+if (auto) A.open(list[0].url);
+checkUpdate(false);
 </script></body></html>

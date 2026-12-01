@@ -23,7 +23,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 			let routers = o.routers || [];
 			window.__opened = []; window.__temp = []; window.__disc = 0; window.__saved = null; window.__scan = 0; window.__pick = 0; window.__upd = null;
 			window.App = { version: () => '6.0.0', dark: () => dark, hub: () => 'https://panel.example', routers: () => JSON.stringify(routers), saveRouters: (j) => { window.__saved = JSON.parse(j); routers = window.__saved; }, open: (u) => window.__opened.push(u), openTemp(u) { window.__temp.push(u); this.open(u); }, external() {}, scan: () => window.__scan++, pickQr: () => window.__pick++, clipboard: () => o.clip || '', update: (u) => (window.__upd = u),
-				plainLaunch: () => !!o.plain,
+				plainLaunch: () => !!o.plain, home: () => { window.__home = (window.__home || 0) + 1; },
 				discover: () => { window.__disc++; setTimeout(() => window.onFound([{ ip: '192.168.1.1', url: 'http://192.168.1.1:906/panel/' }, { ip: '192.168.6.1', url: 'http://192.168.6.1:906/panel/' }]), 200); } };
 			window.fetch = async () => new Response(JSON.stringify(o.upd || {}));
 		}, [dark, o]);
@@ -135,7 +135,8 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await page.click('#main [data-a=paste]'); await W(500);
 	ok('粘贴：不是登录地址就放进输入框给你看', (await page.inputValue('#addr')) === '随便一段字' && /不是登录地址/.test(await page.textContent('#aerr')));
 	await ctx.close();
-	// 只有一台：从桌面图标打开直接进；带着网址打开不进；有必须更新不进
+	// 只有一台：从桌面图标打开直接进（6.1.3 起不等查更新）；带着网址打开不进；有必须更新时把首页拿到前面、卡片关不掉
+	// （6.1.3 起 App 启动时自己就直接打开面板了，plainLaunch 回 false；这里测的是首页的保底）
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true }));
 	await W(1200);
 	ok('只有一台、从桌面打开：直接进它的面板', JSON.stringify(await page.evaluate(() => window.__opened)) === JSON.stringify([ONE[0].url]));
@@ -148,7 +149,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true, upd: { version: '6.0.2', force: true, notes: '- 首页重做' } }));
 	await W(1200);
-	ok('有必须更新：不自动进，卡片关不掉', (await page.evaluate(() => window.__opened.length)) === 0 && (await page.isVisible('#dlg')) && !(await page.isVisible('#dlg [data-later]')));
+	ok('有必须更新：首页拿到前面（A.home），卡片关不掉', (await page.evaluate(() => window.__home)) === 1 && (await page.isVisible('#dlg')) && !(await page.isVisible('#dlg [data-later]')));
 	ok('必须更新：返回键关不掉（退出 App）', (await page.evaluate(() => window.appBack())) === false && (await page.isVisible('#dlg')));
 	await page.screenshot({ path: path.join(SHOT, 'apphome-force.png') });
 	await page.click('#dlg [data-upgo]');
@@ -158,16 +159,16 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true, upd: { version: '6.0.2', force: false, notes: '- 首页重做' } }));
 	await W(1200);
-	// 用户 12/01「软件更新时它直接跳进面板里面，不会弹出软件更新」：普通新版本也先停在首页弹出来，「以后再说」再进面板
-	ok('普通新版本：先停在首页弹更新，不自动进面板', (await page.evaluate(() => window.__opened.length)) === 0 && (await page.isVisible('#dlg')) && (await page.isVisible('#upd')));
+	// 6.1.3（用户 12/02 定）：不等查更新，马上进面板；普通新版本卡片留在首页（回首页能看到），面板里另外弹「App 有新版本」，不把首页拿到前面
+	ok('普通新版本：马上进面板，卡片留在首页，不拿到前面', JSON.stringify(await page.evaluate(() => window.__opened)) === JSON.stringify([ONE[0].url]) && (await page.isVisible('#dlg')) && (await page.isVisible('#upd')) && !(await page.evaluate(() => window.__home)));
 	await page.screenshot({ path: path.join(SHOT, 'apphome-upd-first.png') });
 	await page.click('#dlg [data-later]'); await W(200);
-	ok('「以后再说」：关掉、进面板，顶上的更新条还在', !(await page.isVisible('#dlg')) && (await page.isVisible('#upd')) && JSON.stringify(await page.evaluate(() => window.__opened)) === JSON.stringify([ONE[0].url]));
+	ok('「以后再说」：关掉，顶上的更新条还在，不再打开一次面板', !(await page.isVisible('#dlg')) && (await page.isVisible('#upd')) && JSON.stringify(await page.evaluate(() => window.__opened)) === JSON.stringify([ONE[0].url]));
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true, upd: { version: '6.0.2', force: false, notes: '- 首页重做' } }));
 	await W(1200);
 	await page.mouse.click(10, 10); await W(200);
-	ok('普通新版本：点卡片外面关掉也进面板', !(await page.isVisible('#dlg')) && (await page.evaluate(() => window.__opened.length)) === 1);
+	ok('普通新版本：点卡片外面关掉，面板只打开过一次', !(await page.isVisible('#dlg')) && (await page.evaluate(() => window.__opened.length)) === 1);
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: false, upd: { version: '6.0.2', force: false, notes: '- 首页重做' } }));
 	await W(1200);
