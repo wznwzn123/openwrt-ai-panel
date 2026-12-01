@@ -9,8 +9,12 @@
   .nav:not(.is-open) .nav__actions > a.nav__me .nm { display: none; }
 }
 @media (max-width: 639px) { .nav__cta-l { display: none; } }
-/* 375–419 宽：头像、「我的路由器」、菜单放不下（12/01 用户截图：菜单按钮被挤出屏幕）。头像和「我的路由器」都去 /app，这段宽度只留按钮；374 以下「我的路由器」本来就藏着 */
-@media (min-width: 375px) and (max-width: 419px) { .nav:not(.is-open) .nav__actions > a.nav__me { display: none; } }
+/* 手机上打开菜单：头像那行跟 GitHub、「我的路由器」一样宽、居中（原来最宽 200px，首页短一截、其他页偏左） */
+@media (max-width: 1023px) { .nav.is-open .nav__actions > a.nav__me { max-width: none; justify-content: center; } }
+/* 419 以下：头像、「我的路由器」、菜单放不下（12/01 用户截图：菜单按钮被挤出屏幕）。两个都去 /app，留头像（用户 12/01 23:40「头像没了」），跟首页一样；374 以下没登录的「我的路由器」本来就藏着 */
+@media (max-width: 419px) { .nav:not(.is-open) .nav__actions > a.nav__me ~ .btn--primary { display: none; } }
+/* 英文页 359 以下登录后：「OpenWrt AI Panel」加头像、语言、菜单放不下（菜单按钮被切掉一截），名字收起只留图标 */
+@media (max-width: 359px) { html[lang="en"] .nav.has-me:not(.is-open) .nav__logo { font-size: 0; gap: 0; } }
 </style>
 <script>
 // 登录了：顶栏换成头像和名字；去注册的按钮换成「进入我的路由器」
@@ -21,7 +25,7 @@
     if (!me || !me.email) return;
     const name = me.name || me.email.split('@')[0], a = document.getElementById('navLogin');
     if (a) {
-      a.className = 'nav__link nav__me'; a.href = '/app'; a.setAttribute('aria-label', '我的主页：' + name);
+      a.className = 'nav__link nav__me'; a.href = '/app'; const nv = a.closest('.nav'); if (nv) nv.classList.add('has-me'); a.setAttribute('aria-label', '我的主页：' + name);
       a.innerHTML = '<span class="av' + (me.avatar ? ' has-img' : '') + '"' + (me.avatar ? ' style="background-image:url(&quot;' + esc(me.avatar) + '&quot;)"' : '') + '>' + (me.avatar ? '' : esc(name.trim().slice(0, 1))) + '</span><span class="nm">' + esc(name) + '</span>';
     }
     if (done) return; done = true;

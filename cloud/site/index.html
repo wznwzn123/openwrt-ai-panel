@@ -121,6 +121,8 @@ html[lang="en"] .nw { white-space: normal; }
   .nav:not(.is-open) .nav__actions:has(> a.nav__me) > :not(.nav__me) { display: none; }
   .nav:not(.is-open) .nav__actions:has(> a.nav__me) + .nav__toggle { margin-left: 0; }
 }
+/* 手机：地球、头像、菜单之间 8px（跟其他页一样）。原来 28px，登录后 320 宽菜单按钮被挤出屏幕 */
+@media (max-width: 639px) { .nav__bar { gap: 8px; } }
 
 /* 画面：电脑 手机 截图框 */
 .laptop { width: min(100%, 900px); margin: 0 auto; }

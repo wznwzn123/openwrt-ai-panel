@@ -653,14 +653,17 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		await ctx.close();
 	}
 	// 12/01 用户截图：登录了官网账号，手机顶栏的菜单按钮被挤出屏幕（375–419 宽：头像、「我的路由器」、菜单放不下）
-	for (const w of [320, 360, 375, 386, 393, 414, 420, 430]) {
+	// 12/01 23:40 用户截图「头像没了」：首页 375–419 宽头像被藏、空一块。改成 419 以下只留头像（首页本来就只有头像），420 起头像 +「我的路由器」；英文页 359 以下登录后名字收起只留图标
+	for (const p of ['/changelog', '/', '/en/', '/en/changelog']) for (const w of [320, 340, 360, 375, 386, 393, 414, 420, 430]) {
 		const c = await browser.newContext({ viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true });
 		const pg = await c.newPage();
-		await pg.goto(B + '/changelog'); await W(500);
+		await pg.goto(B + p); await W(500);
 		await pg.evaluate(() => window.navMe && window.navMe({ email: 'someone@example.com', name: '测试用户', avatar: '' }));
 		await W(200);
-		const r = await pg.evaluate(() => { const t = document.querySelector('.nav__toggle'), cta = document.querySelector('.nav .nav__actions .btn--primary'), me = document.querySelector('.nav .nav__me'); const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; return { t: Math.round(t.getBoundingClientRect().right), cta: vis(cta), me: vis(me), W: innerWidth }; });
-		ok(`[顶栏 登录了 ${w}] 菜单按钮在屏幕里${r.cta ? '，有「我的路由器」' : ''}${r.me ? '，有头像' : ''}`, r.t <= r.W && (w < 375 || r.cta) && (w < 375 || w >= 420 ? r.me : !r.me), JSON.stringify(r));
+		const r = await pg.evaluate(() => { const t = document.querySelector('.nav__toggle'), cta = document.querySelector('.nav .nav__actions .btn--primary'), me = document.querySelector('.nav .nav__me'), lg = document.querySelector('.lang-btn'); const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; const b = (e) => e.getBoundingClientRect(); return { t: Math.round(b(t).right), cta: vis(cta), me: vis(me), meL: Math.round(b(me).left), lgR: Math.round(b(lg).right), tL: Math.round(b(t).left), meR: Math.round(b(me).right), W: innerWidth, sx: document.documentElement.scrollWidth }; });
+		const kit = !p.endsWith('/') || p === '/changelog';
+		const wantCta = kit && w >= 420 && !(p.startsWith('/en') && w < 460);
+		ok(`[顶栏 登录了 ${p} ${w}] 有头像，菜单按钮在屏幕里，不横向滚动${wantCta ? '，有「我的路由器」' : '，没有「我的路由器」'}`, r.me && r.t <= r.W && r.sx <= w && r.cta === wantCta && r.meL > r.lgR && r.meR < r.tL, JSON.stringify(r));
 		await c.close();
 	}
 	for (const [u, k] of [['/notice', 'notice'], ['/terms', 'terms']]) {
