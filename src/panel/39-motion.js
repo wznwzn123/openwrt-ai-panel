@@ -587,7 +587,8 @@ if (D0H && D0H.set && D0T && D0T.set && window.Element && Element.prototype.anim
    开了面板锁、托管版家里地址只放这次的（rp_once）都不存；退出登录清掉；存的时候带上这台手机钥匙的编号和账号角色，换了就不认 */
 const PC_OK = new Set(['main', 'home', 'dev', 'traf', 'wd', 'proxy', 'apps', 'black', 'auto', 'notice', 'oaf', 'pf', 'split']);
 const PCT = {}, PCL = {}, PCS = {};
-const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[0] + '|' + ME_ROLE.role + '|' + (ME_ROLE.perms || []).join(','); } catch (e) { return ''; } };
+// 面板换了版本（更新、补丁）也不认：页面结构可能变了
+const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[0] + '|' + ME_ROLE.role + '|' + (ME_ROLE.perms || []).join(',') + '|' + (document.querySelector('meta[name="panel-ver"]')?.content || ''); } catch (e) { return ''; } };
 const pcLock = () => { try { return !!(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
 function pcClear() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('rp_pc:')) localStorage.removeItem(k); } } catch (e) {} }
 function pcOk(p) { if (!PC_OK.has(p) || ONCE()) return false; if (pcLock()) { pcClear(); return false; } return true; }
