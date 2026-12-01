@@ -266,7 +266,9 @@ function main() {
 	if (type(msg) == 'array') {
 		let res = [];
 		for (let m in msg) {
-			let r = handle(m);
+			// 12/02 面板打开时把小请求合成一次发：每一个照样记耗时（cmcp-compat 的性能统计用）
+			let t0 = clock(true), r = handle(m);
+			reqlog(m, t0, r);
 			if (r != null) push(res, r);
 		}
 		if (length(res)) reply('200 OK', res); else reply('202 Accepted', null);

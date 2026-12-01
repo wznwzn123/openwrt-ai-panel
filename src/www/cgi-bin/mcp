@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.b8b6a753c1dda565.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.7a931621c6705728.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -9981,7 +9981,9 @@ function main() {
 	if (type(msg) == 'array') {
 		let res = [];
 		for (let m in msg) {
-			let r = handle(m);
+			// 12/02 面板打开时把小请求合成一次发：每一个照样记耗时（cmcp-compat 的性能统计用）
+			let t0 = clock(true), r = handle(m);
+			reqlog(m, t0, r);
 			if (r != null) push(res, r);
 		}
 		if (length(res)) reply('200 OK', res); else reply('202 Accepted', null);
