@@ -1017,18 +1017,18 @@ html,body{overscroll-behavior-y:contain}
 /* 按下：按钮、选项、能点的行都有回馈 */
 /* #130 按压回弹：按下 .1s 很快缩下去，松开用弹簧回来（略微冲过头再回）。一套比例：底栏、铃铛、快捷 .92，按钮和选项 .95，卡片 .97，整行 .985
    （:active 里写的过渡管「按下去」，平时写的管「弹回来」） */
-.chip{transition:background-color .22s var(--ease),color .22s var(--ease),transform .55s var(--bnc)}
+.chip,.dvpick{transition:background-color .22s var(--ease),color .22s var(--ease),transform .55s var(--bnc)}
 .btn{transition:transform .55s var(--bnc),opacity .15s,background-color .25s var(--ease),color .25s,box-shadow .25s}
-:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact){transition:background-color .18s var(--ease),transform .55s var(--bnc)}
+:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow){transition:background-color .18s var(--ease),transform .55s var(--bnc)}
 .card.tap,.stat4 .card.tap{transition:transform .55s var(--bnc),box-shadow .25s var(--ease)}
 .dock button,.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
-.chip:active,.btn:active,.card.tap:active,.dock button:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
-:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact):active{transition-duration:.1s;transition-timing-function:var(--ease)}
-.chip:active,.btn:active{transform:scale(.95)}
+.chip:active,.btn:active,.dvpick:active,.card.tap:active,.dock button:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
+:is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow):active{transition-duration:.1s;transition-timing-function:var(--ease)}
+.chip:active,.btn:active,.dvpick:active{transform:scale(.95)}
 .btn:active{opacity:.85}
-:is(button.file,.file[role=button],.pfrow,.stgrp,.mact):active{transform:scale(.985)}
+:is(button.file,.file[role=button],.pfrow,.stgrp,.mact,.qnn,.spcn,.tfrow):active{transform:scale(.985)}
 /* 没有跟手波纹的老浏览器（不认 pointer 事件）按下时整行变灰 */
-html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp):active{background-color:var(--fill)!important}
+html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):active{background-color:var(--fill)!important}
 .card.tap:active,.stat4 .card.tap:active{transform:scale(.97)}
 .dock button:active,.bell:active,.qbtn:active{transform:scale(.92)}
 /* 铃铛来新通知时摇一下 */

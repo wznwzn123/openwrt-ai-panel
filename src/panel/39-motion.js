@@ -147,7 +147,7 @@ function roll(el, v, fmt) {
 
 /* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
-const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.dock button,.sidenav button';
+const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
 	addEventListener('pointerdown', (e) => {
@@ -195,7 +195,9 @@ function flipRows(box, sel, key) {
 /* ---------- #130 等高骨架屏：页面开始加载（refresh 不是静默的那次）时，这些地方要是空的或只写着「读取中…」，
    先放跟真实内容一样结构、一样高的灰块（用同样的 class，字透明），数据回来页面自己重画就换掉了；
    读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
-const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2] };
+const SK = { dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
+	// 12/01 整体检查补上的（用户「看哪里的动画没补到」）：打开时只写「读取中…」的页面
+	ppList: ['row', 5], pfList: ['row', 4], myfbList: ['card', 2], stBody: ['card', 2], bkBody: ['card', 2], auCard: ['card', 2], wanSt: ['line', 2], wsSt: ['line', 2], lsBody: ['card', 2], xpBody: ['card', 2], splBody: ['card', 2], fwBody: ['card', 2], wgBody: ['card', 2], mvBody: ['card', 2], ssBody: ['card', 2] };
 const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
 const skCard = () => '<section class="card skel"><b class="sk" style="font-size:17px">占位的标题</b><span class="sk" style="margin-top:10px">占位的一行说明文字比较长一些</span><span class="sk" style="margin-top:8px">占位的一行说明</span><span class="sk" style="margin-top:8px">占位的一行说明文字</span></section>';
 const skDev = () => '<article class="card dvcard skel"><div class="dvtop"><span class="dvic sk"></span><div class="dvmain"><b class="dvname sk">占位的设备名</b><div class="sub dvaddr"><span class="sk">192.168.1.100</span></div><div class="sub sk" style="font-size:12px">已在线 3 小时</div></div><span class="pill sk">在线</span></div><div class="rowbtns"><span class="btn sm sk">暂停上网</span><span class="btn sm sk">更多</span></div></article>';

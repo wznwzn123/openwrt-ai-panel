@@ -42,6 +42,20 @@ async function setup(browser, o = {}) {
 	return { ctx, page, st, touch };
 }
 
+// 弹窗每一帧画出来的位置：requestAnimationFrame 里量，同一帧里 ResizeObserver（面板的先跑，改完 transform）再跑过的话用它量的覆盖
+// （setInterval 量会量到「内容刚插进去、面板还没调整」那一瞬间的位置，那个位置从来不会画出来）
+const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
+	const out = [], end = performance.now() + ms; let b = null, ro = null;
+	const m = () => [Math.round(b.getBoundingClientRect().top), Math.round(b.offsetHeight)];
+	const tick = () => {
+		const nb = document.querySelector('.modal .modalbox');
+		if (nb && nb !== b) { b = nb; if (ro) ro.disconnect(); ro = new ResizeObserver(() => { if (out.length) out[out.length - 1] = m(); }); ro.observe(b); }
+		if (b) out.push(m());
+		if (performance.now() < end) requestAnimationFrame(tick); else { if (ro) ro.disconnect(); res(out); }
+	};
+	requestAnimationFrame(tick);
+}), ms);
+
 (async () => {
 	const browser = await chromium.launch();
 	{
@@ -209,7 +223,7 @@ async function setup(browser, o = {}) {
 		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1800);
 		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(600);
 		const t0 = await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top));
-		const tops = await page.evaluate(() => new Promise((res) => { const v = []; const t = setInterval(() => v.push(Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top)), 16); setTimeout(() => { clearInterval(t); res(v); }, 1600); }));
+		const tops = (await frameTops(page, 1600)).map((x) => x[0]);
 		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { top: Math.round(b.getBoundingClientRect().top), half: b.classList.contains('dthalf'), rows: b.querySelectorAll('.qnrow').length }; });
 		ok('快捷操作：节点读完不跳到全屏，停在原来的高度', s1.rows === 40 && s1.half && Math.abs(s1.top - t0) <= 12, JSON.stringify({ t0, ...s1 }));
 		ok('快捷操作：节点读到那一下弹窗没有往上跳', Math.min(...tops) >= t0 - 12, tops.join(' '));
@@ -224,7 +238,7 @@ async function setup(browser, o = {}) {
 		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1800);
 		st.delay = 900;
 		await page.locator('.dock [data-d="ip"]').click(); await page.waitForTimeout(600);
-		const v = await page.evaluate(() => new Promise((res) => { const out = []; const t = setInterval(() => { const b = document.querySelector('.modal .modalbox'); if (b) out.push([Math.round(b.getBoundingClientRect().top), Math.round(b.offsetHeight)]); }, 16); setTimeout(() => { clearInterval(t); res(out); }, 1500); }));
+		const v = await frameTops(page, 1500);
 		const grew = v.length && v[v.length - 1][1] - v[0][1], jumps = v.slice(1).map((x, i) => v[i][0] - x[0]).filter((d) => d > 60);
 		ok('内容后读到的弹窗：变长了（IP 检查出结果）', grew > 60, JSON.stringify(v.slice(0, 3)) + ' … ' + JSON.stringify(v.slice(-2)));
 		ok('内容后读到的弹窗：变长时滑过去，一帧里往上跳不超过 60px', jumps.length === 0, v.map((x) => x[0]).join(' '));
