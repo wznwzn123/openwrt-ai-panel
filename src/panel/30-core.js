@@ -118,8 +118,15 @@ async function rpcFetch(url, body, signal) {
  * 平时的请求只带通行证（放在这个页面的会话存储里，关掉就没了），走 cgi-bin/mcp/pass；快过期或路由器重启作废了，
  * 就拿手机钥匙去换一张新的（路由器每 12 小时顺便给一把新钥匙）。旧手机还存着登录密钥的，第一次用时换成手机钥匙 */
 const PS = { pass: '', exp: 0, p: null, lkp: null };
-try { const o = JSON.parse(sessionStorage.getItem('rp_pass') || 'null'); if (o && o.exp > Date.now() + 60e3 && /^[a-z0-9]{32}$/.test(o.pass)) { PS.pass = o.pass; PS.exp = o.exp; } } catch (e) {}
-function passClear() { PS.pass = ''; PS.exp = 0; try { sessionStorage.removeItem('rp_pass'); } catch (e) {} }
+// 12/02 用户弹窗「两样都做」：安卓 App 里 1 小时内重开 App 沿用上次的通行证（App 每次重开会话存储都是空的，要多来回一趟）。
+// 开了面板锁、托管版家里地址只放这次打开的（rp_once）不沿用。手机钥匙 rp_dev 本来就长期存在手机上，多存一张 1 小时的通行证不多暴露什么
+const passKeep = () => { try { return /RouterPanelApp\//.test(navigator.userAgent) && sessionStorage.getItem('rp_once') !== '1' && !(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
+try {
+	let o = JSON.parse(sessionStorage.getItem('rp_pass') || 'null');
+	if (!o) { o = passKeep() ? JSON.parse(localStorage.getItem('rp_pass_app') || 'null') : null; if (!passKeep()) localStorage.removeItem('rp_pass_app'); }
+	if (o && o.exp > Date.now() + 60e3 && /^[a-z0-9]{32}$/.test(o.pass)) { PS.pass = o.pass; PS.exp = o.exp; }
+} catch (e) {}
+function passClear() { PS.pass = ''; PS.exp = 0; try { sessionStorage.removeItem('rp_pass'); localStorage.removeItem('rp_pass_app'); } catch (e) {} }
 const oldToken = () => store.get('rp_token') || store.get('cmcp_token');
 // 托管版还是自建版（以前用「有没有手机钥匙」判断，6.0 起两种都有手机钥匙了）：路由器 whoami 说的为准，还没问过就看有没有官网地址
 const isHosted = () => { const h = store.get('rp_host'); return h ? h === '1' : !!store.get('rp_hub'); };
@@ -138,12 +145,15 @@ function passGet() {
 		rpcResult(j);
 		if (j.result.dev) store.set('rp_dev', j.result.dev); // 路由器给了新钥匙
 		PS.pass = j.result.pass; PS.exp = j.result.exp;
-		try { sessionStorage.setItem('rp_pass', JSON.stringify({ pass: PS.pass, exp: PS.exp })); } catch (e) {}
+		try { const v = JSON.stringify({ pass: PS.pass, exp: PS.exp }); sessionStorage.setItem('rp_pass', v); if (passKeep()) localStorage.setItem('rp_pass_app', v); else localStorage.removeItem('rp_pass_app'); } catch (e) {}
 		forgetToken(); // 换到了通行证：旧的登录密钥不用再留在手机上
 		return PS.pass;
 	})().finally(() => { PS.p = null; });
 	return PS.p;
 }
+// 12/02 用户弹窗「两样都做」：脚本一跑就去换通行证，不等页面画完（首页第一个请求接着用这一次，省掉等待）。
+// 只在已经有手机钥匙、没开面板锁、不是官网开票 / 家里免密打开 / 登录地址这几种要先换钥匙的打开方式时
+try { if (store.get('rp_dev') && !oldToken() && !pendOpen && !pendLan && !/^#(login|code|open|lopen)=/.test(location.hash) && !(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on && !(PS.pass && PS.exp - Date.now() > 60e3)) passGet().catch(() => {}); } catch (e) {}
 // 旧手机（6.0 以前直接存着登录密钥）或刚扫码 / 粘贴登录地址：用登录密钥换这台手机的钥匙
 let DFT = null;
 function devFromToken(pw) {

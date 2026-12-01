@@ -426,7 +426,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 const LOCK_MIN = 5, LK_WIPE = 20;
 const LK = { on: false, entry: '', last: Date.now(), el: null, fpBusy: false, forgot: 0 };
 function lkCfg() { try { return JSON.parse(store.get('rp_lock') || 'null'); } catch (e) { return null; } }
-const lkSave = (c) => (c ? store.set('rp_lock', JSON.stringify(c)) : store.del('rp_lock'));
+// 开了面板锁：App 里沿用到下次打开的通行证也删掉（每次打开都要解锁，12/02）
+const lkSave = (c) => { if (c) store.set('rp_lock', JSON.stringify(c)); else store.del('rp_lock'); if (c && c.on) try { localStorage.removeItem('rp_pass_app'); } catch (e) {} };
 // 同一次使用中（没关掉 App）下拉刷新不用重新解锁：解锁后把「最近一次操作时间」记在会话存储里，
 // 关掉 App 就清空；一锁上马上删掉，所以锁着时刷新也绕不过去
 const lkSess = {
