@@ -55,7 +55,7 @@ ok('热补丁：版本还是预发布（尝鲜）时不显示；没有补丁的�
 
 // ---------- 接口 ----------
 const mod = await load();
-let gh = { mode: 'ok', calls: 0, pkg: 0 }, HOTPKG = null;
+let gh = { mode: 'ok', calls: 0, pkg: 0 }, HOTPKG = null, APPONLY = false;
 const REL = JSON.parse(fs.readFileSync(new URL('./fixtures/releases.json', import.meta.url), 'utf8'));
 // 热补丁也在发布列表里（预发布）：不算版本数，挂在 v5.2.1 下面
 const HOTREL = [rel('hot-5.2.1-1', '软件中心修好了\n\n只给 v5.2.1 的路由器，自动静默安装。', '2026-11-16T06:00:00Z', { prerelease: true }), rel('hot-5.2.1-2', '- 热补丁装完马上自检\n- AI 确认弹窗不用刷新就出来\n\n只给 v5.2.1 的路由器，自动静默安装。', '2026-11-16T08:00:00Z', { prerelease: true })];
@@ -69,6 +69,9 @@ globalThis.fetch = async (input, init = {}) => {
 	// 补丁包（GitHub 接口被限流时，官网顺着下载地址找补丁、从包里读说明：用户 11/28 16:50）
 	if (u.hostname === 'github.com' && HOTPKG && u.pathname.endsWith('/releases/download/hot-5.3.0-1/SHA256SUMS.sig2')) return new Response('', { status: 200 });
 	if (u.hostname === 'github.com' && HOTPKG && u.pathname.endsWith('/releases/download/hot-5.3.0-1/hot.tar.gz')) { gh.pkg++; return new Response(HOTPKG); }
+	// 单独发的 App：指针 app-latest/app.json → app-v5.3.1/app-version.json（下载地址，不限流）
+	if (u.hostname === 'github.com' && APPONLY && u.pathname.endsWith('/releases/download/app-latest/app.json')) return new Response(JSON.stringify({ tag: 'app-v5.3.1', version: '5.3.1' }));
+	if (u.hostname === 'github.com' && APPONLY && u.pathname.endsWith('/releases/download/app-v5.3.1/app-version.json')) return new Response(JSON.stringify({ version: '5.3.1', body: '## 这个版本的更新\n\n- 只发 App 的一条', force: false, at: '2026-12-01T15:08:59Z' }));
 	if (u.hostname === 'github.com') return new Response('', { status: 404 });
 	return new Response('{}');
 };
@@ -104,6 +107,11 @@ ok('接口：GitHub 接口被限流（403）：用上次存下的，再把最新
 	ok('读包：超过上限就不读了', big === null);
 	HOTPKG = null;
 }
+// 被限流时单独发的 App 也补上（12/01 发 App 6.1.2 时线上正被限流，更新日志里没有它）
+APPONLY = true;
+a = await get('/api/changelog');
+ok('接口：被限流时单独发的 App 照样列出来，排在最前面', a.st === 200 && a.j.list[0].v === 'app-v5.3.1' && a.j.list[0].app === true && a.j.list[0].groups[0].items[0] === '只发 App 的一条' && a.j.list[1].v === 'v5.3.0' && a.j.list.filter((x) => x.app).length === 1, JSON.stringify(a.j.list.slice(0, 2).map((x) => x.v)));
+APPONLY = false;
 // 一次都没成功过、又被限流：只有最新一版
 env.H = ns(mod.Hub);
 a = await get('/api/changelog');

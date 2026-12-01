@@ -14,7 +14,7 @@ import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
 import { installInst, instAccount, instAdmin } from './inst.js';
 import { installFiles, filesRoute, filesScheduled, fileStartFor, signFiles } from './files.js';
-import { changelogOf, hotItems, tarFind } from './changelog.js';
+import { changelogOf, hotItems, tarFind, sortRel } from './changelog.js';
 import { installHelp, helpPublic, helpAdmin, statusScheduled } from './help.js';
 import { installTotp } from './totp.js';
 import { installEdition, edDev, edAccount, ED_NAME } from './edition.js';
@@ -2221,6 +2221,12 @@ async function changelogApi(env) {
 			if (x && x.tag && !(o && o.list || []).some((y) => y.v === x.tag)) {
 				const n = changelogOf([{ tag_name: x.tag, body: x.body, published_at: x.at || '' }]);
 				if (n.length) o = { list: [...n, ...((o && o.list) || [])], at: Date.now() };
+			}
+			// 单独发的 App 也补上（走下载地址，不限流；用户 12/01 发 App 6.1.2 时接口正被限流，更新日志里没有它）
+			const ap = await appOnly(env).catch(() => null);
+			if (ap && !((o && o.list) || []).some((y) => y.v === ap.tag)) {
+				const n = changelogOf([{ tag_name: ap.tag, body: ap.body, published_at: ap.at || '', prerelease: true }]);
+				if (n.length) o = { list: sortRel([...n, ...((o && o.list) || [])]), at: (o && o.at) || Date.now() };
 			}
 			return o && o.list && o.list.length ? o : null;
 		});

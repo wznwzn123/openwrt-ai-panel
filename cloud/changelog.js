@@ -80,9 +80,12 @@ export function changelogOf(list) {
 			...(hot[v] ? { hot: hot[v].sort((a, b) => b.n - a.n).slice(0, 30) } : {}),
 		});
 	}
-	const num = (v) => v.replace(/^(app-)?v/, '').split('.').map(Number);
-	out.sort((a, b) => { const x = num(a.v), y = num(b.v); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return (b.at || 0) - (a.at || 0); });
-	return out;
+	return sortRel(out);
+}
+// 版本新的在前：路由器版本 v6.1.1 和单独发的 App app-v6.1.2 放一起按版本号排，一样的按时间
+export function sortRel(out) {
+	const num = (v) => String(v).replace(/^(app-)?v/, '').split('.').map(Number);
+	return out.sort((a, b) => { const x = num(a.v), y = num(b.v); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return (b.at || 0) - (a.at || 0); });
 }
 // 在 tar 流里找一个文件（只认名字，忽略开头的 ./）：{ data, mtime }；文件太大、读超过 limit 字节、没找到都回 null
 export async function tarFind(stream, want, maxSize, limit) {
