@@ -56,7 +56,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 最近查过的
 		ok('最近查过的出现在下面' + T, /www\.baidu\.com/.test(await page.textContent('#ndRecent')));
 		// 域名查询
-		await page.click('#ndTool [data-nt="dns"]'); await W(200);
+		await page.click('#ndTool [data-nt="dns"]'); await W(500); // 12/02 上次的结果淡出完
 		ok('换工具：清掉上次结果，提示只填域名' + T, (await page.textContent('#ndOut')).trim() === '' && (await page.getAttribute('#ndAddr', 'placeholder')) === '域名');
 		await page.fill('#ndAddr', 'www.google.com'); await page.press('#ndAddr', 'Enter'); await W(1200);
 		t = await page.textContent('#ndOut');

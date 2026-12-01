@@ -89,7 +89,7 @@ const lay = (page) => page.evaluate(() => {
 		// 软件栏搜索（用户 11/28：打字即出；中文名、拼音、英文、网址都能搜；官网表里几百个）
 		const qph = await page.getAttribute('#splQ', 'placeholder');
 		ok('软件栏有搜索框，写着一共多少个软件（系统后台的不算）' + T, qph === '搜软件 共 4 个', qph);
-		const qs = async (v) => { await page.fill('#splQ', v); await W(150); return page.textContent('#splAL'); };
+		const qs = async (v) => { await page.fill('#splQ', v); await W(550); return page.textContent('#splAL'); }; // 12/02 筛掉的行淡出完再读
 		let qt = await qs('aqy');
 		ok('搜拼音首字母「aqy」：出来爱奇艺（官网表里的，写分类），别的不出来；光标还在框里' + T, /爱奇艺/.test(qt) && /视频/.test(qt) && !/ChatGPT/.test(qt) && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'splQ', qt);
 		qt = await qs('bili');

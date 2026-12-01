@@ -99,7 +99,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('App 按时间排；Telegram 是按服务器地址认出来的（两个地址：时间取最长、流量相加）' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '抖音,微博,Telegram,哔哩哔哩') && /Telegram\s*20 分钟 · 7\.0 MB/.test(md), md);
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `usage-dev-${w}-dark.png`) });
 		// 搜索（用户 12/01 16:40「每个设备里面的上网统计都要加个搜索」）：打字即出，App 和网站一起筛，网站也按对上的 App 名找
-		await page.fill('.modal [data-usq]', '微'); await W(200);
+		await page.fill('.modal [data-usq]', '微'); await W(700); // 12/02 筛掉的行淡出、标签数字滚完
 		ok('搜索：App 只剩对上的（微博），标签数字跟着变' + T, await page.$$eval('.modal [data-usp="app"] .ofu b', (l) => l.map((x) => x.textContent).join() === '微博') && /App 1/.test(await txt('.modal [data-ust="app"]')) && /网站 2/.test(await txt('.modal [data-ust="site"]')));
 		await page.fill('.modal [data-usq]', 'telegram'); await W(200);
 		ok('搜索：按服务器地址认出来的 App 也能搜到' + T, /Telegram/.test(await txt('.modal [data-usp="app"]')));

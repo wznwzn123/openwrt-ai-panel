@@ -393,6 +393,7 @@ const MX_ROW = '.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qn
 const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
 const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
 const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;
+const MX_NOROLL = /(端口|UDP|TCP|[vV#]|版本|编号|ID|:)\s*$/;
 function mxOk(el) {
 	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
 	if (RM() || document.hidden) return false;
@@ -466,7 +467,8 @@ function mxRoll(el, a, b) {
 const mxN = (t) => { const m = MX_NUM.exec((t || '').trim()); return m ? { p: m[1], v: parseFloat(m[2]), raw: m[2], d: (m[2].split('.')[1] || '').length, s: m[3] } : null; };
 function mxText(a, b, el, ghostHost) {
 	const na = mxN(a.t), nb = mxN(b.t);
-	if (na && nb && na.p === nb.p && na.s === nb.s && na.v !== nb.v && mxRoll(el, na, nb)) return;
+	// 端口、版本号、编号这种不是数量的不滚（UDP 51820 → 51999 一路数上去很怪），文字淡出淡入
+	if (na && nb && na.p === nb.p && na.s === nb.s && na.v !== nb.v && !MX_NOROLL.test(nb.p) && mxRoll(el, na, nb)) return;
 	const r = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
 	if (a.el && r.height < lh * 1.6 && a.t.trim()) mxGhost(a.el, ghostHost || el.parentElement, r.left, r.top, 0, false, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], 160);
 	el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: a.el ? 70 : 0, easing: 'ease-out', fill: 'backwards' });

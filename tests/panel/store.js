@@ -50,7 +50,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		await page.screenshot({ path: path.join(SHOT, `store-closed-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#stList .stgrp[data-g="net"]'); await W(250);
 		ok('点开「网络」：列出 4 个' + T, (await rows.count()) === 5 && (await page.locator('#stList .stgrp.open').count()) === 2);
-		await page.click('#stList .stgrp[data-g="net"]'); await W(250);
+		await page.click('#stList .stgrp[data-g="net"]'); await W(650); // 12/02 收起的行淡出完
 		ok('再点收起' + T, (await rows.count()) === 1);
 		await expandAll(page);
 		ok('全部插件：七个（含第三方、iStore 的），已装的标「已装」，能更新的标「可更新」' + T, (await rows.count()) === 7 && /已装/.test(await page.locator('.strow[data-n="luci-app-firewall"]').textContent()) && (await page.locator('.stgrp[data-g="upd"] + .strow[data-n="luci-app-ddns"]').count()) === 1);

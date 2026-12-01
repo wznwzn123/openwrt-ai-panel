@@ -67,7 +67,7 @@ const server = http.createServer((req, res) => {
 		await F('radio1', 'ssid').fill('客厅');
 		await F('radio1', 'key').fill('Better-Pass-77'); await page.waitForTimeout(200);
 		ok(`[${tag}] 新密码显示强度`, /强度：强/.test(await C('radio1').locator('[data-st]').textContent()), await C('radio1').locator('[data-st]').textContent());
-		await F('radio0', 'channel').selectOption('11'); await page.waitForTimeout(200);
+		await F('radio0', 'channel').selectOption('11'); await page.waitForTimeout(700); // 12/02 改了几项的数字从旧值滚到新值（0.6 秒）
 		ok(`[${tag}] 保存条显示改了几项，在底栏上面不被挡住`, /3 项修改/.test(await page.textContent('#wfN')) && await (async () => { const a = await page.locator('#wfBar').boundingBox(), d = await page.locator('.dock').boundingBox(); return a && (!d || a.y + a.height <= d.y + 1); })(), await page.textContent('#wfN'));
 		await page.screenshot({ path: path.join(SHOT, `wifi-edit-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#wfSave'); await page.waitForTimeout(500);

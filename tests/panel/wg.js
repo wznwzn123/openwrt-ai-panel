@@ -107,7 +107,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		await page.click('#wgPort'); await W(300);
 		await page.fill('.modal [data-a="v"]', '51999'); await page.click('.modal [data-ok]'); await W(300);
 		ok('改端口：已加的手机要重新扫码，先确认' + T, /要重新扫码/.test(await page.textContent('.modal')));
-		await page.click('.modal [data-v="true"]'); await W(500);
+		await page.click('.modal [data-v="true"]'); await W(900); // 12/02 数字从旧值滚到新值
 		ok('端口改好' + T, /UDP 51999/.test(await page.textContent('#wgBody')));
 		// 改地址
 		await page.click('#wgHost'); await W(300);

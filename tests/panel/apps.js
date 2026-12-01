@@ -54,10 +54,10 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('软件：cloudflared（面板要用，没有「卸载」）' + T, (await rows.count()) === 1 && !(await page.locator('#apList .aprow[data-n="cloudflared"] [data-rm]').count()) && /软件/.test(await page.textContent('#apTitle')));
 		await page.click('#apView [data-v="dep"]'); await W(300);
 		ok('依赖：ruby（被使用，没有「卸载」）' + T, (await rows.count()) === 1 && !(await page.locator('#apList .aprow[data-n="ruby"] [data-rm]').count()));
-		await page.click('#apView [data-v="rom"]'); await W(300);
+		await page.click('#apView [data-v="rom"]'); await W(650); // 12/02 换分类时上一类的行淡出完
 		ok('系统：固件自带的' + T, (await rows.count()) === 1 && (await page.locator('#apList .aprow[data-n="luci-app-firewall"]').count()) === 1);
 		await page.screenshot({ path: path.join(SHOT, `apps-rom-${w}${dark ? '-dark' : ''}.png`) });
-		await page.fill('#apFilter', 'clash'); await W(200);
+		await page.fill('#apFilter', 'clash'); await W(650);
 		ok('搜索时四类一起搜，写着分类' + T, (await rows.count()) === 1 && /插件/.test(await rows.nth(0).textContent()) && /搜索结果/.test(await page.textContent('#apTitle')));
 		await page.fill('#apFilter', ''); await W(200);
 		await page.click('#apView [data-v="rom"]'); await W(200);
