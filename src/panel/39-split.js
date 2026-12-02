@@ -83,16 +83,16 @@ function splAppList() {
 	hits.sort((x, y) => y[0] - x[0]);
 	return hits.length ? hits.slice(0, 60).map((x) => x[1]).join('') : `<div class="empty">${SPL.tbl ? '没有搜到' : '没有搜到 软件表还在下载'}</div>`;
 }
-// 开着「绕过中国大陆」时选了代理（用户 11/29 00:0x 定的清单）：中国大陆不让选（lock）；软件、网站、设备选的时候弹确认框（msg），列表那一行标出来（tag）
+// 开着「绕过中国大陆」时选了代理（用户 11/29 00:0x 定的清单；标签 12/02 17:0x 用户定统一写「可能受绕过大陆影响」，以前「部分直连」「大陆直连」会被当成识别出了大陆 IP）：中国大陆不让选（lock）；软件、网站、设备选的时候弹确认框（msg），列表那一行标出来（tag）
 function splByp(k, id, t) {
 	const d = SPL.d, b = d && d.byp, px = SPL_PX(d);
 	if (!b || !b.on || !t || t === 'DIRECT' || k === 'own') return null;
 	const head = `${px} 开着「绕过中国大陆」\n`;
 	if (k === 'geo') return id === 'CN' ? { tag: '不生效', lock: `开着「绕过中国大陆」 选代理不生效\n要走代理 先在 ${px} 里关掉它` } : null;
-	if (k === 'dev') return { tag: '大陆直连', msg: head + '这台设备访问大陆网站还是直连' };
-	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '部分直连', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表'} 重启后生效\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
-	if (b.fix === 'list') return { tag: '部分直连', msg: head + '自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连' };
-	return { tag: '大陆直连', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
+	if (k === 'dev') return { tag: '可能受绕过大陆影响', msg: head + '这台设备访问大陆网站还是直连' };
+	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '可能受绕过大陆影响', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表'} 重启后生效\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
+	if (b.fix === 'list') return { tag: '可能受绕过大陆影响', msg: head + '自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连' };
+	return { tag: '可能受绕过大陆影响', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
 }
 // 选了代理时弹确认框：点「照样设置」才保存
 async function splBypOk(k, id, t, name) {

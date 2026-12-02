@@ -363,10 +363,10 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const tagOf = (sel) => page.$eval(sel, (r) => [...r.querySelectorAll('.spltag')].map((x) => x.textContent).join());
-		ok('设备选了节点：标「大陆直连」' + T, (await tagOf('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:09"]')) === '大陆直连');
+		ok('设备选了节点：标「可能受绕过大陆影响」' + T, (await tagOf('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:09"]')) === '可能受绕过大陆影响');
 		await page.screenshot({ path: path.join(SHOT, `split-byp-dev-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('[data-st="app"]'); await W(300);
-		ok('软件选了代理：标「部分直连」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '部分直连' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
+		ok('软件选了代理：标「可能受绕过大陆影响」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
 		let l = await lay(page); ok('带标记的行不错位、名字不压到去向' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-app-${w}${dark ? '-dark' : ''}.png`) });
 		// 选代理：先弹确认框
