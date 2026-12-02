@@ -197,7 +197,8 @@
 			const pz = n.style.position, zz = n.style.zIndex, bz = n.style.background;
 			if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
 			n.style.zIndex = back ? '0' : '2'; n.style.background = bg;
-			n.animate(back ? [{ transform: 'translateX(-28%)', filter: 'brightness(.82)' }, { transform: 'none', filter: 'brightness(1)' }] : [{ transform: 'translateX(100%)' }, { transform: 'none' }], E).onfinish = () => { n.style.position = pz; n.style.zIndex = zz; n.style.background = bz; };
+			// 先删掉旧的那份再把新的一屏放回原来的层级（反过来的话旧的会在最上面闪一下）
+			n.animate(back ? [{ transform: 'translateX(-28%)', filter: 'brightness(.82)' }, { transform: 'none', filter: 'brightness(1)' }] : [{ transform: 'translateX(100%)' }, { transform: 'none' }], E).onfinish = () => { g.remove(); root.style.overflowX = ox; n.style.position = pz; n.style.zIndex = zz; n.style.background = bz; };
 		}
 		setTimeout(() => { g.remove(); root.style.overflowX = ox; }, D + 30);
 		return sy;
