@@ -352,6 +352,10 @@
 
 /* ── 数据表格 ───────────────────────────────────────────────── */
 .table-wrap { position: relative; }
+/* 12/02 重新读数据：右上角蓝点闪（跟面板一样），数据不变暗 */
+.table-wrap.is-refreshing::after { content: ''; position: absolute; top: 10px; right: 10px; z-index: 3; width: 7px; height: 7px; border-radius: 50%; background: #0a84ff; box-shadow: 0 0 0 3px color-mix(in oklab, #0a84ff 22%, transparent); animation: dt-dot 1s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes dt-dot { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .table-wrap.is-refreshing::after { animation: none; } }
 /* 表格首尾两列和卡片里其它内容对齐 */
 .table th:first-child, .table td:first-child { padding-left: var(--edge, var(--cell-px)); }
 .table th:last-child, .table td:last-child { padding-right: var(--edge, var(--cell-px)); }

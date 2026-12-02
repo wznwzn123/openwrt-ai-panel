@@ -1,10 +1,10 @@
 <script setup lang="ts" generic="Row extends Record<string, any>">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUpdate, onUpdated, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import Checkbox from './Checkbox.vue'
 import HScroll from './HScroll.vue'
 import EmptyState from './EmptyState.vue'
-import { revealRows } from '@/composables/motion'
+import { prefersReducedMotion, revealRows } from '@/composables/motion'
 
 export interface Column {
   key: string
@@ -100,11 +100,12 @@ watch(() => props.data, (rows) => {
     expanded.value = collectKeys(rows, props.expandDepth)
     initialized = true
   }
-  // 换了一批数据才按阅读序显现；原地修改（如切换开关）不重播
+  // 第一次有数据才按阅读序显现；后来换数据走下面的 FLIP（12/02：留下的行滑过去、新行淡入、没了的行压在下面淡出）
   const signature = rows.map(row => row[props.rowKey]).join(',')
   if (signature === lastSignature) return
+  const first = !lastSignature
   lastSignature = signature
-  nextTick(() => { if (body.value) revealRows(body.value.querySelectorAll('tr.data-row')) })
+  if (first) nextTick(() => { if (body.value) revealRows(body.value.querySelectorAll('tr.data-row')) })
 }, { immediate: true })
 
 function cellStyle(col: Column) {
@@ -116,10 +117,69 @@ function cellStyle(col: Column) {
 }
 
 defineExpose({ expandAll, collapseAll })
+
+/* 12/02 表格数据变了的过渡（用户勾的，照面板 design/motion-1202 的最低标准）：
+   留下的行从旧位置滑到新位置（0.4 秒）、变了的格子新内容从下面 5 像素淡入、新行淡入（每行隔 25 毫秒）、
+   没了的行复制成一行的小表格放回原来的位置，压在下面淡出；滑动的行临时铺上底色，不叠字 */
+type Snap = { top: number; left: number; width: number; cells: string[]; el: HTMLTableRowElement; widths: number[] }
+let snap: Map<string, Snap> | null = null
+const EZ = 'cubic-bezier(.2,.7,.3,1)'
+function solidBg(el: HTMLElement | null): string {
+  for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c }
+  return ''
+}
+onBeforeUpdate(() => {
+  snap = null
+  const b = body.value
+  if (!b || prefersReducedMotion() || document.hidden || !b.isConnected || !lastSignature) return
+  const m = new Map<string, Snap>()
+  b.querySelectorAll<HTMLTableRowElement>('tr.data-row[data-k]').forEach((tr) => {
+    const r = tr.getBoundingClientRect()
+    m.set(tr.dataset.k as string, { top: r.top, left: r.left, width: r.width, cells: [...tr.cells].map(c => c.textContent || ''), el: tr.cloneNode(true) as HTMLTableRowElement, widths: [...tr.cells].map(c => c.getBoundingClientRect().width) })
+  })
+  snap = m.size ? m : null
+})
+onUpdated(() => {
+  const old = snap; snap = null
+  const b = body.value
+  if (!old || !b || !b.isConnected) return
+  const rows = [...b.querySelectorAll<HTMLTableRowElement>('tr.data-row[data-k]')]
+  if (!rows.length) return
+  const keep = new Set<string>(), bg = solidBg(b)
+  let n = 0, gone = 0
+  old.forEach((_, k) => { if (!rows.some(tr => tr.dataset.k === k)) gone++ })
+  for (const tr of rows) {
+    const k = tr.dataset.k as string, o = old.get(k)
+    if (!o) { tr.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(n++, 8) * 25, easing: 'ease-out', fill: 'backwards' }); continue }
+    keep.add(k)
+    const dy = o.top - tr.getBoundingClientRect().top
+    if (Math.abs(dy) > 0.5 && Math.abs(dy) < innerHeight * 0.8) {
+      if (gone && bg) { tr.style.background = bg; setTimeout(() => { tr.style.background = '' }, 420) }
+      tr.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 400, easing: EZ })
+    }
+    ;[...tr.cells].forEach((c, i) => { if (o.cells[i] != null && (c.textContent || '') !== o.cells[i]) c.firstElementChild ? (c.firstElementChild as HTMLElement).animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 70, easing: 'ease-out', fill: 'backwards' }) : c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 70, fill: 'backwards' }) })
+  }
+  if (!gone) return
+  const host = b.closest('.table-wrap') as HTMLElement | null, tbl = b.closest('table') as HTMLTableElement | null
+  if (!host || !tbl) return
+  const hr = host.getBoundingClientRect()
+  host.style.isolation = 'isolate'
+  old.forEach((o, k) => {
+    if (keep.has(k)) return
+    const g = document.createElement('table')
+    g.className = tbl.className; g.setAttribute('aria-hidden', 'true'); g.inert = true
+    Object.assign(g.style, { position: 'absolute', left: `${o.left - hr.left}px`, top: `${o.top - hr.top}px`, width: `${o.width}px`, tableLayout: 'fixed', pointerEvents: 'none', zIndex: '-1', margin: '0', minWidth: '0' })
+    const cg = document.createElement('colgroup'); o.widths.forEach(w => { const c = document.createElement('col'); c.style.width = `${w}px`; cg.appendChild(c) })
+    const tb = document.createElement('tbody'); tb.appendChild(o.el)
+    g.append(cg, tb); host.appendChild(g)
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove()
+  })
+})
 </script>
 
 <template>
-  <HScroll class="table-wrap" label="表格可以左右滑">
+  <!-- 12/02 重新读数据时不再整个变暗（以前 55%），数据留着、右上角蓝点闪 -->
+  <HScroll :class="['table-wrap', loading && data.length && 'is-refreshing']" label="表格可以左右滑">
     <table class="table" :style="minWidth ? { minWidth: `${minWidth}px` } : undefined" :aria-busy="loading">
       <thead>
         <tr>
@@ -148,7 +208,7 @@ defineExpose({ expandAll, collapseAll })
             v-for="item in flatRows"
             :key="item.row[rowKey]"
             :class="['data-row', selected.includes(item.row[rowKey]) && 'is-selected']"
-            :style="loading ? { opacity: .55 } : undefined"
+            :data-k="String(item.row[rowKey])"
             @click="emit('row-click', item.row)"
           >
             <td v-if="selectable" class="col-check">

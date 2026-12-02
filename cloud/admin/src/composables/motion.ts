@@ -113,22 +113,57 @@ export function trackGlow(event: PointerEvent) {
 }
 
 /* ── 页面切换：离场退纵深，进场推进，子元素按阅读序显现 ── */
+/* ── 换页（12/02 用户勾的，照面板 design/motion-1202 的最低标准）：两页一起动 ──
+   往侧边栏后面的页走：新页实心底色从右边推进来（0.36 秒），旧页往左让开 28% 并变暗（不变透明，免得两页的字叠在一起）；
+   往前面的页走反过来（0.32 秒）。旧页先钉在原来看得见的位置（absolute），内容区滚回顶，新页在原地。
+   第一次打开（没有旧页）照旧走下面的依次显现 */
+const PG_E = 'cubic-bezier(.2,.7,.3,1)'
+let navDir = 1
+let leaving: HTMLElement | null = null
+/** AppShell 在路由变了的时候先告诉方向：1 往后面的页（从右边进来），-1 往前面的页 */
+export function setNavDir(d: number) { navDir = d < 0 ? -1 : 1 }
+function solidBg(el: HTMLElement | null): string {
+  for (let e = el; e; e = e.parentElement) {
+    const c = getComputedStyle(e).backgroundColor
+    if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c
+  }
+  return getComputedStyle(document.documentElement).backgroundColor || '#fff'
+}
+
 export function pageLeave(el: Element, done: () => void) {
-  // out-in 模式下同步调用 done 会让 Vue 在补丁过程中重渲染，必须推迟到本轮之后
-  if (skipMotion()) {
+  const page = el as HTMLElement, box = page.parentElement as HTMLElement | null
+  if (skipMotion() || !box || !page.animate) {
+    box?.scrollTo({ top: 0 })
     setTimeout(done, 0)
     return
   }
-  gsap.to(el, {
-    opacity: 0,
-    scale: 0.988,
-    duration: DUR.pageOut,
-    ease: EASE.exit,
-    onComplete: done,
-  })
+  const br = box.getBoundingClientRect(), r = page.getBoundingClientRect()
+  Object.assign(page.style, { position: 'absolute', top: `${r.top - br.top}px`, left: `${r.left - br.left}px`, width: `${r.width}px`, margin: '0', zIndex: navDir > 0 ? '1' : '3', pointerEvents: 'none', background: navDir > 0 ? '' : solidBg(box) })
+  box.scrollTo({ top: 0 })
+  leaving = page
+  const back = navDir < 0
+  const a = page.animate(back
+    ? [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }]
+    : [{ transform: 'translateX(0)', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }],
+  { duration: back ? 320 : 360, easing: PG_E, fill: 'forwards' })
+  a.onfinish = a.oncancel = () => { if (leaving === page) leaving = null; done() }
 }
 
 export function pageEnter(el: Element, done: () => void) {
+  const page = el as HTMLElement
+  if (!leaving || skipMotion() || !page.animate) return pageCascade(el, done)
+  page.classList.add('is-entrance-ready')
+  const box = page.parentElement as HTMLElement | null
+  const back = navDir < 0
+  Object.assign(page.style, { position: 'relative', zIndex: back ? '1' : '2', background: back ? '' : solidBg(box), minHeight: box ? `${box.clientHeight}px` : '' })
+  const a = page.animate(back
+    ? [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'translateX(0)', filter: 'brightness(1)' }]
+    : [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }],
+  { duration: back ? 320 : 360, easing: PG_E })
+  a.onfinish = a.oncancel = () => { Object.assign(page.style, { position: '', zIndex: '', background: '', minHeight: '' }); done() }
+}
+
+function pageCascade(el: Element, done: () => void) {
   const page = el as HTMLElement
   if (skipMotion()) {
     page.classList.add('is-entrance-ready')

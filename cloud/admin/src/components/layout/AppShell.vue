@@ -9,7 +9,7 @@ import { logout, startBadges, setNewChatHandler } from '@/composables/auth'
 import { pushToast } from '@/composables/toast'
 import { useBackLayer } from '@/composables/back'
 import { appearance } from '@/composables/appearance'
-import { pageEnter, pageLeave, playShellEntrance } from '@/composables/motion'
+import { pageEnter, pageLeave, playShellEntrance, setNavDir } from '@/composables/motion'
 import { confirm } from '@/composables/confirm'
 
 const route = useRoute()
@@ -77,6 +77,9 @@ function onGlobalKey(event: KeyboardEvent) {
 }
 
 watch(() => route.fullPath, () => { mobileOpen.value = false })
+// 12/02 换页方向：按侧边栏的顺序，往后面的页从右边推进来，往前面的页反过来（motion.ts pageLeave / pageEnter）
+const pageOrder = (p: string) => { const kids = (router.options.routes.find(r => r.name === 'root')?.children || []); const i = kids.findIndex(r => r.path && !r.path.startsWith(':') && (p === '/' + r.path || (r.path.includes(':') && p.startsWith('/' + r.path.split('/:')[0] + '/')))); return i < 0 ? 999 : i }
+watch(() => route.path, (n, o) => { if (o) setNavDir(pageOrder(n) >= pageOrder(o) ? 1 : -1) }, { flush: 'pre' })
 
 onMounted(() => {
   syncMobile()
@@ -105,7 +108,7 @@ onBeforeUnmount(() => {
         />
         <main ref="content" class="content" tabindex="-1" @scroll.passive="onContentScroll">
           <router-view v-slot="{ Component }">
-            <Transition mode="out-in" :css="false" appear @leave="pageLeave" @after-leave="content?.scrollTo({ top: 0 }); scrolled = false" @enter="pageEnter">
+            <Transition :css="false" appear @leave="pageLeave" @after-leave="scrolled = false" @enter="pageEnter">
               <component :is="Component" :key="route.path" />
             </Transition>
           </router-view>
