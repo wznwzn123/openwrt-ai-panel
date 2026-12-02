@@ -1990,7 +1990,10 @@ export async function hubFetch(req, env) {
 	if (p.startsWith('/k/') && (req.method === 'GET' || req.method === 'HEAD')) {
 		const f = Object.prototype.hasOwnProperty.call(KIT_FILES, p.slice(3)) ? KIT_FILES[p.slice(3)] : null;
 		if (!f) return J({ error: 'not found' }, 404);
-		return new Response(req.method === 'HEAD' ? null : f.body, { headers: { 'content-type': f.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
+		// 12/02：页面里写的带 ?v=内容摘要（打包时加的），对得上就长期缓存；不带的（组件之间互相加载的）每次问一下，没变回 304
+		const et = '"' + (f.h || '') + '"', imm = !!f.h && u.searchParams.get('v') === f.h;
+		if (!imm && f.h && req.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });
+		return new Response(req.method === 'HEAD' ? null : f.body, { headers: { 'content-type': f.type, 'cache-control': imm ? 'public, max-age=31536000, immutable' : 'no-cache', etag: et, 'x-content-type-options': 'nosniff' } });
 	}
 	// 6.0 第 8 项：脚本只放行本站文件和打包时算好摘要的页面内联脚本（不再 'unsafe-inline'）；违反的上报到 /api/csp，记进后台「出错记录」
 	if (p === '/api/csp' && req.method === 'POST') {

@@ -252,7 +252,8 @@ function sp_prov_nodes() {
 		if (type(c) == 'object' && c.sig == sig && type(c.names) == 'object' && time() - (+c.at || 0) < 600 && +c.at <= time()) { SP_PVC = c.names; return SP_PVC; }
 	}
 	if (f) r = cmcp_readj(f, null);
-	else try { r = api('GET', '/providers/proxies', null, 5); } catch (e) {}
+	// 12/02：只要节点名，先去掉测速历史再解析（1.1 MB 的订阅整个解析要几十 MB，每 10 分钟一次）
+	else try { r = api('GET', '/providers/proxies', null, 5, PV_SLIM); } catch (e) {}
 	for (let k in (type(r?.providers) == 'object' ? r.providers : {})) {
 		let pv = r.providers[k];
 		if (k == 'default' || pv?.vehicleType == 'Compatible') continue;

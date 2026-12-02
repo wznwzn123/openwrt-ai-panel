@@ -9476,20 +9476,23 @@ function ntLabel(x) {
 const ntProb = (x) => x.c === 'sys' && x.kind && (x.lvl === 'err' || x.lvl === 'warn');
 // 同一件事：出问题（err / warn）之后同一类的「恢复」（ok）合成一条；3 天内的才合
 function ntMerge(all) {
-	const asc = all.slice().sort((a, b) => a.t - b.t), open = {}, gone = new Set(), out = [];
+	// runs：同一类从上次恢复到现在连着报的几条（12/02 用户：分流节点连不上 → 换节点 → 又报 → 恢复，只有最后一条算恢复、前两条一直算「还没恢复」）
+	const asc = all.slice().sort((a, b) => a.t - b.t), open = {}, runs = {}, gone = new Set(), out = [];
 	for (const x of asc) {
 		if (x.c !== 'sys' || !x.kind) { out.push(x); continue; }
 		const key = x.src + '/' + x.kind;
 		// 内存耗尽是一下子的事（程序被结束，内存马上就空出来了），不算「还没恢复」（12/02 用户截图：22 小时前那次还挂在待处理里）
-		if (ntProb(x)) { if (!(x.kind === 'mem' && x.lvl === 'err')) open[key] = x; out.push(x); continue; }
+		if (ntProb(x)) { if (!(x.kind === 'mem' && x.lvl === 'err')) { open[key] = x; (runs[key] = runs[key] || []).push(x); } out.push(x); continue; }
 		const p = open[key];
 		if (x.lvl === 'ok' && p && x.t - p.t < 3 * 864e5) {
-			// 合成一条：标题写「什么事 + 多久 + 已恢复」，下面写当时的原因
-			gone.add(p); delete open[key];
+			// 合成一条：标题写「什么事 + 多久 + 已恢复」（从连着报的第一条算起），下面写最后那条的原因；前面几条留在列表里，也算已恢复
+			const run = (runs[key] || [p]).filter((y) => x.t - y.t < 3 * 864e5), p0 = run[0] || p;
+			gone.add(p); delete open[key]; delete runs[key];
 			const why = p.body || (String(p.title).split(/[：:]/)[1] || '').trim();
-			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p.t) / 1000)) + (NT_AUTO.includes(x.kind) ? '，已自动重启' : '，已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && p.lvl === 'err' ? 'err' : 'ok', from: p.t, to: x.t, merged: true, kind: x.kind });
+			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p0.t) / 1000)) + (NT_AUTO.includes(x.kind) ? '，已自动重启' : '，已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && run.some((y) => y.lvl === 'err') ? 'err' : 'ok', from: p0.t, froms: run.map((y) => y.t), to: x.t, merged: true, kind: x.kind });
 			continue;
 		}
+		if (x.lvl === 'ok') delete runs[key];
 		out.push(x);
 	}
 	return { list: out.filter((x) => !gone.has(x)).sort((a, b) => b.t - a.t), open };
@@ -9505,7 +9508,7 @@ function ntWeek(all) {
 function ntSummary(probs, merged) {
 	if (!probs.length) return '近 7 天没出问题';
 	const g = new Map();
-	for (const x of probs) { const l = ntLabel(x); const o = g.get(l) || { n: 0, fixed: 0, auto: NT_AUTO.includes(x.kind) }; o.n++; if (merged.some((m) => m.merged && m.from === x.t && m.kind === x.kind)) o.fixed++; g.set(l, o); }
+	for (const x of probs) { const l = ntLabel(x); const o = g.get(l) || { n: 0, fixed: 0, auto: NT_AUTO.includes(x.kind) }; o.n++; if (merged.some((m) => m.merged && (m.froms || [m.from]).includes(x.t) && m.kind === x.kind)) o.fixed++; g.set(l, o); }
 	const lines = [...g.entries()].sort((a, b) => b[1].n - a[1].n).map(([l, o]) => `${l} ${o.n} 次` + (o.fixed === o.n ? (o.n > 1 ? '，都已' : '，已') + (o.auto ? '自动重启' : '恢复') : o.fixed ? `，${o.n - o.fixed} 次还没恢复` : ''));
 	const more = lines.length > 3 ? lines.length - 2 : 0;
 	const show = more ? lines.slice(0, 2).concat('还有 ' + more + ' 类问题') : lines;
