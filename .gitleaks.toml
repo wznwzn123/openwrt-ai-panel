@@ -7,7 +7,8 @@ useDefault = true
 
 [allowlist]
 description = "历史提交里测试用的假令牌（不是真的密钥）"
-regexes = ['''^tok1234567890abcdefgh$''', '''^AGE-SECRET-KEY-1ABCDEF$''']
+# 12/03 手动跑全历史扫描又报出 3 个测试里的假值（局域网设置测试的保留编号、访客 Wi-Fi 测试密码、官网测试的注册密码），都不是真的密钥
+regexes = ['''^tok1234567890abcdefgh$''', '''^AGE-SECRET-KEY-1ABCDEF$''', '''^abcdefgh23456789$''', '''^k7m2-p9xw-4hr$''', '''^Str0ng-pass-123$''']
 # cloud/apps-data.js：分流识别软件用的「网址 → App」表，由 tools/gen-apps.mjs 从 v2fly/domain-list-community 生成，只有网址
 # （里面的 xn-- 开头的国际化域名会被 generic-api-key 当成密钥，用户 11/28 选放过这个文件）
 paths = ['''^cloud/apps-data\.js$''']
