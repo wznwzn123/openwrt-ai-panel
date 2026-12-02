@@ -409,6 +409,14 @@ function modal(html, onMount, opts) {
 		const close = (v) => {
 			if (m.classList.contains('closing')) return;
 			m.classList.add('closing');
+			// 停在一半、拖起来展开过的弹窗（.dt，39-motion.js）：CSS 的关闭动画被 .dt 停掉了，原来是原地顿 0.3 秒一下子没了。
+			// 改成从现在的位置滑下去（用户 12/02 10:11「完全展开的时候点关闭会顿一下，不会有动效才关闭」，点上面空白关也一样）
+			const bx = m.firstElementChild;
+			if (bx && bx.classList.contains('dt') && bx.animate && !RM()) {
+				const cur = getComputedStyle(bx).transform;
+				bx.classList.remove('dtmv', 'drag');
+				bx.animate([{ transform: cur && cur !== 'none' ? cur : 'translateY(0)' }, { transform: 'translateY(100%)' }], { duration: 260, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+			}
 			hsShut(m);
 			setTimeout(() => { m.remove(); popFree(); }, 300);
 			resolve(v);
