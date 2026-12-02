@@ -80,15 +80,16 @@ function nt_seen() {
 	if (type(s.ack) != 'array') { s.ack = slice(s.pop); writefile(NT_SEEN, sprintf('%J', s)); }
 	return s;
 }
-// 安卓 App 的最新版本（6 小时问一次官网）。12/02：过期了先回上次的，后台去取新的（swr_bg）；force：后台那次真的去取
+// 安卓 App 的最新版本（12/02 起 30 分钟问一次官网，以前 6 小时：发了新 App 要等好几个小时面板才弹「App 有新版本」）。
+// 过期了先回上次的，后台去取新的（swr_bg），面板不用等；force：后台那次真的去取
 function app_ver(force) {
 	let cf = '/tmp/cmcp_appver.json', app = null;
 	try { app = json(readfile(cf) ?? 'null'); } catch (e) {}
-	if (!force && type(app) == 'object' && time() - (app.at ?? 0) <= 21600) return app;
+	if (!force && type(app) == 'object' && time() - (app.at ?? 0) <= 1800) return app;
 	if (!force && type(app) == 'object' && app.version) { swr_bg('appver'); return app; }
 	let j = null;
 	try { j = json(sh(sprintf("curl -s -m 8 -A 'router-panel' %s", shq(CL.ann_hub() + '/api/app/version'))).out); } catch (e) {}
-	app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 20000, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
+	app = type(j) == 'object' && j.version ? { at: time(), version: j.version, notes: j.notes ?? '', rel: j.at ?? '', force: !!j.force, min: j.min ?? '' } : { at: time() - 1200, version: app?.version ?? '' , notes: app?.notes ?? '', rel: app?.rel ?? '', force: !!app?.force, min: app?.min ?? '' };
 	writefile(cf, sprintf('%J', app));
 	return app;
 }
