@@ -56,11 +56,12 @@
       m.dataset.kbg = '1';
       const x = m.querySelector('[data-x]');
       if (x) x.click(); else m.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      if (m.isConnected) m.remove();
+      if (m.isConnected && !m.classList.contains('closing')) m.remove();
       return;
     }
     const lm = document.querySelector('.lang-menu');
-    if (lm && !lm.hidden) { lm.dataset.kbg = '1'; const b = document.querySelector('.lang-btn'); if (b) b.click(); else lm.hidden = true; return; }
+    const lb = document.querySelector('.lang-btn');
+    if (lm && !lm.hidden && (!lb || lb.getAttribute('aria-expanded') === 'true')) { lm.dataset.kbg = '1'; if (lb) lb.click(); else lm.hidden = true; return; }
     const nv = nav();
     if (nv && nv.classList.contains('is-open')) { nv.dataset.kbg = '1'; const t = nv.querySelector('.nav__toggle'); if (t) t.click(); else nv.classList.remove('is-open'); return; }
     if (ST()) history.back(); // 退到了一个已经关掉的弹窗 / 菜单那一步：再退一步
@@ -76,11 +77,13 @@ document.addEventListener('click', (e) => { const a = e.target.closest && e.targ
 (() => {
   const dd = document.querySelector('.lang-dd'); if (!dd) return;
   const b = dd.querySelector('.lang-btn'), m = dd.querySelector('.lang-menu');
-  const set = (o) => { m.hidden = !o; b.setAttribute('aria-expanded', String(o)); };
+  // 12/02：从按钮那边落下来、关的时候收回去（/k/mx.js）；开没开看按钮上的 aria-expanded（关的动画没做完时菜单还没藏起来）
+  const on = () => b.getAttribute('aria-expanded') === 'true';
+  const set = (o) => { b.setAttribute('aria-expanded', String(o)); if (window.SMX && SMX.pop) SMX.pop(m, o); else m.hidden = !o; };
   m.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
-  b.addEventListener('click', (e) => { e.stopPropagation(); set(m.hidden); if (!m.hidden) (m.querySelector('[aria-checked="true"]') || m.querySelector('a')).focus(); });
-  document.addEventListener('click', (e) => { if (!m.hidden && !dd.contains(e.target)) set(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
+  b.addEventListener('click', (e) => { e.stopPropagation(); set(!on()); if (on()) (m.querySelector('[aria-checked="true"]') || m.querySelector('a')).focus(); });
+  document.addEventListener('click', (e) => { if (on() && !dd.contains(e.target)) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && on()) { set(false); b.focus(); } });
   m.addEventListener('keydown', (e) => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const a = [...m.querySelectorAll('a')], i = a.indexOf(document.activeElement); a[(i + (e.key === 'ArrowDown' ? 1 : a.length - 1)) % a.length].focus(); });
 })();
 </script>

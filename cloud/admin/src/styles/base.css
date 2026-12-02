@@ -3,6 +3,8 @@
    ============================================================ */
 
 *, *::before, *::after { box-sizing: border-box; }
+/* 12/02 安卓点按钮、链接时不画系统的蓝框（按下有自己的效果） */
+html, html * { -webkit-tap-highlight-color: transparent; }
 
 html, body { margin: 0; height: 100%; }
 

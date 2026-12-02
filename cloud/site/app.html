@@ -137,6 +137,17 @@ body:not(.authmode) .nav__actions > .btn--primary { display: none; }
 .d-stat b { display: block; font-size: 34px; line-height: 1.1; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .d-stat span { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
 .d-stat.live b { color: var(--accent); text-shadow: 0 0 24px color-mix(in oklab, var(--accent) 50%, transparent); }
+/* 12/02 再打开账号页：这个浏览器上次登录着就马上显示我的主页。有上次的数据先显示上次的（「我的主页」后面蓝点闪着在读新的），没有就先显示流光骨架 */
+.dsk :is(#meName, #who, #meSince, .d-stat b) { position: relative; overflow: hidden; color: transparent !important; text-shadow: none !important; background: rgba(127, 127, 127, .14); border-radius: 8px; width: max-content; max-width: 100%; }
+.dsk :is(#meName, #who, #meSince, .d-stat b)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: skSh 1.5s ease-in-out infinite; }
+@media (prefers-color-scheme: dark) { .dsk :is(#meName, #who, #meSince, .d-stat b)::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent); } }
+.dsk .me-dot, .dsk #outBtn { visibility: hidden; }
+.dsk #meAvImg { background: rgba(127, 127, 127, .14) !important; color: transparent !important; }
+.dsk .d-stat b { display: inline-block; min-width: 1.4em; }
+.stale .d-hero .hi::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: 2px; animation: udBlink 1s ease-in-out infinite alternate; }
+@keyframes udBlink { from { opacity: .25; } to { opacity: 1; } }
+.stale #devs { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .dsk :is(#meName, #who, #meSince, .d-stat b)::after { display: none; } .stale .d-hero .hi::after { animation: none; } }
 .d-body { padding-top: clamp(24px, 4vw, 40px); }
 .sech { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 2px 2px; }
 .sech h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
@@ -147,7 +158,9 @@ body:not(.authmode) .nav__actions > .btn--primary { display: none; }
 #vDash .card ul { margin: 0 0 14px; padding-left: 18px; }
 /* 路由器卡片 */
 #devs { display: grid; gap: 14px; }
-.dev { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-items: center; animation: lgPop .55s cubic-bezier(.22,1,.36,1) both; }
+.dev { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-items: center; }
+/* 12/02 路由器卡片不再自己半透明弹 0.55 秒：由 k/mx.js 统一从下面 5 像素淡入（每张隔 25 毫秒），留下的不动 */
+.dev.skel { animation: none; }
 .dev:nth-child(2) { animation-delay: .07s; } .dev:nth-child(3) { animation-delay: .14s; } .dev:nth-child(n+4) { animation-delay: .2s; }
 .dev .ic { grid-row: span 2; position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--muted); border: 1px solid var(--hair); }
 .dev .ic svg { width: 26px; height: 26px; }
@@ -186,7 +199,9 @@ button.pill { border: 0; font-family: inherit; line-height: inherit; cursor: poi
 .fbq { display: flex; gap: 10px; margin-top: 12px; }
 .fbq .input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .12em; font-family: var(--font-mono); }
 .fbq .input::placeholder { text-transform: none; letter-spacing: 0; font-family: var(--font-text); }
-.fbrow { display: block; color: inherit; text-decoration: none; padding: 16px 0; border-bottom: 1px solid var(--hair); transition: background .2s; }
+.fbrow { display: block; color: inherit; text-decoration: none; padding: 16px 0; border-bottom: 1px solid var(--hair); transition: background .2s; background: var(--p-surface); }
+/* 12/02 列表读取时的骨架（反馈、登录设备、两步验证） */
+.lsk-r { display: grid; gap: 8px; padding: 12px 0; } .lsk-r + .lsk-r { border-top: 1px solid var(--hair); } .lsk-r .sk { height: 15px; }
 .fbrow:first-child { padding-top: 2px; }
 .fbrow:last-child { border-bottom: 0; }
 .fbrow:hover .t { color: var(--ink); }
@@ -214,7 +229,7 @@ button.pill { border: 0; font-family: inherit; line-height: inherit; cursor: poi
 .fbfoot { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .fbfoot > b { font-size: 15px; }
 /* 登录过的设备 */
-.sess { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.sess { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); background: var(--p-surface); }
 .sess:first-child { padding-top: 0; }
 .sess:last-child { border-bottom: 0; }
 .sess .l { flex: 1; min-width: 0; }
@@ -306,9 +321,11 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 @media (min-width: 1024px) { .blk[data-w="full"] .help2 { grid-template-columns: 1fr 1fr; gap: 40px; } }
 @media (max-width: 1023px) { .blks { grid-template-columns: minmax(0, 1fr); } .blk[data-w] { grid-column: 1 / -1; } .lay-tools [data-lw] { display: none; } }
 /* 弹窗 */
-.mask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadein .25s ease both; }
-@keyframes fadein { from { opacity: 0; } }
-.mask .card { width: 100%; max-width: 420px; padding: 26px 24px 22px; border-radius: 26px; background: var(--p-surface); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); box-shadow: 0 40px 90px -30px #000, 0 0 60px -20px color-mix(in oklab, var(--accent) 40%, transparent); text-align: center; max-height: calc(100vh - 32px); overflow-y: auto; animation: lgPop .45s cubic-bezier(.22,1.3,.36,1) both; }
+.mask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: maskIn .25s ease both; }
+/* 12/02 打开弹窗：只有背后那层慢慢变暗，卡片一开始就是实心的、从下面升上来（以前整个一起半透明淡入，后面的字会透出来） */
+@keyframes maskIn { from { background-color: rgb(0 0 0 / 0); backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(28px) scale(.97); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+.mask .card { width: 100%; max-width: 420px; padding: 26px 24px 22px; border-radius: 26px; background: var(--p-surface); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); box-shadow: 0 40px 90px -30px #000, 0 0 60px -20px color-mix(in oklab, var(--accent) 40%, transparent); text-align: center; max-height: calc(100vh - 32px); overflow-y: auto; animation: cardIn .34s cubic-bezier(.2, .7, .3, 1) both; }
 .mask .card h3 { margin: 0; font-size: 20px; font-weight: 650; }
 .mask .card .muted { color: var(--muted); }
 .mask .apcard { text-align: left; }
@@ -323,7 +340,8 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 .me { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(16px, 2.4vw, 28px); align-items: center; min-width: 0; }
 .me > .me-av { grid-row: 1 / span 2; }
 .me > .me-acts { grid-column: 2; }
-.me-av { --avs: 96px; position: relative; flex: none; width: var(--avs); height: var(--avs); padding: 0; border: 0; border-radius: 30px; background: none; cursor: pointer; box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 20px 50px -18px rgb(0 0 0 / .9), 0 0 50px -12px color-mix(in oklab, var(--accent) 55%, transparent); animation: lgPop .7s cubic-bezier(.22,1,.36,1) both; }
+.me-av { --avs: 96px; position: relative; flex: none; width: var(--avs); height: var(--avs); padding: 0; border: 0; border-radius: 30px; background: none; cursor: pointer; box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 20px 50px -18px rgb(0 0 0 / .9), 0 0 50px -12px color-mix(in oklab, var(--accent) 55%, transparent); }
+/* 12/02 头像不再每次显示我的主页都弹一遍（再打开时先显示上次的、从骨架换上时由 k/mx.js 淡入） */
 .me-av::after { content: ""; position: absolute; inset: -7px; border-radius: 36px; border: 1.5px solid color-mix(in oklab, var(--accent) 60%, transparent); opacity: 0; animation: ring 3s ease-out infinite; pointer-events: none; }
 .me-av > i { position: absolute; right: -6px; bottom: -6px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #04140a; border: 3px solid var(--p-bg); transition: transform .25s; }
 .me-av > i svg { width: 16px; height: 16px; }
@@ -334,7 +352,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 .me-mail #who { color: color-mix(in oklab, var(--ink) 82%, var(--bg)); overflow-wrap: anywhere; }
 .me-dot { opacity: .5; }
 .me-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-.me-acts .btn svg { width: 16px; height: 16px; }
+.me-acts .btn svg { width: 16px; height: 16px; flex: none; } /* 12/02 320 宽时图标被挤成一个点 */
 .me-out { color: var(--muted) !important; }
 @media (max-width: 639px) { .me > .me-av { grid-row: 1; } .me > .me-acts { grid-column: 1 / -1; margin-top: 16px; } .me-acts { flex-wrap: nowrap; } .me-acts .btn { flex: 1 1 auto; padding: 0 10px; } .me-out { flex: 0 0 auto !important; } }
 .d-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -517,7 +535,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 				<section class="blk" data-blk="fb" data-w="half" data-name="我的反馈">
 					<div class="sech" id="fbSec"><h2>我的反馈</h2><span class="muted" id="fbCnt"></span></div>
 				<div class="card fxc">
-					<div id="fbList"><p class="muted" style="margin:0">读取中…</p></div>
+					<div id="fbList"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div><div class="lsk-r"><b class="sk" style="width:58%">　</b><span class="sk" style="width:36%">　</span></div></div></div>
 					<div class="fbfoot">
 						<b>输入受理编号查进度</b>
 						<form class="fbq" id="fFbq" autocomplete="off"><input class="input" name="c" maxlength="20" placeholder="比如 K7F2Q9AB" autocapitalize="characters" spellcheck="false" aria-label="受理编号"><button class="btn primary">查询</button></form>
@@ -561,11 +579,11 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		</section>
 		<section>
 			<div class="sech"><h2>两步验证</h2></div>
-			<div class="card" id="tfCard"><p class="muted" style="margin:0">读取中…</p></div>
+			<div class="card" id="tfCard"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div></div></div>
 		</section>
 		<section>
 			<div class="sech"><h2>登录邮箱和登录着的设备</h2><button class="btn sm hidden" id="sessAll">退出其他所有设备</button></div>
-			<div class="card"><div id="sessList"><p class="muted" style="margin:0">读取中…</p></div>
+			<div class="card"><div id="sessList"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div><div class="lsk-r"><b class="sk" style="width:58%">　</b><span class="sk" style="width:36%">　</span></div></div></div>
 			<p class="s-note">这里是登录着官网账号的手机和电脑。能打开路由器面板的手机在面板里管。</p></div>
 		</section>
 		<section>
@@ -622,7 +640,14 @@ function edAskGo(me) {
 	if (edAsk === 'local' && mine.length) return toast('你的路由器都是 AI 版，在外面也能打开');
 }
 let mailOn = false, regFull = false;
-function show(v) { document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); if (v === 'dash' && window.SMX && !show._dash) { show._dash = 1; [$('outBtn'), document.getElementById('navLogin')].forEach((e, i) => e && SMX.fadeIn(e, i, 80)); } }
+// 12/02 登录 ↔ 我的主页跟换页一样两屏一起动（k/mx.js 的 swap）：进我的主页新的一屏从右边推进来，退出反过来。刚打开页面那一下不动
+function show(v) {
+	const nxt = v === 'dash' ? $('vDash') : $('vAuth'), cur = [$('vDash'), $('vAuth')].find((e) => !e.classList.contains('hidden'));
+	const apply = () => { document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); if (v === 'dash' && window.SMX && !show._dash) { show._dash = 1; [$('outBtn'), document.getElementById('navLogin')].forEach((e, i) => e && SMX.fadeIn(e, i, 80)); } };
+	if (show._ready && cur && cur !== nxt && window.SMX && SMX.swap) SMX.swap(cur === $('vDash') && document.body.classList.contains('setmode') ? $('vSet') : cur, apply, () => nxt, v === 'auth');
+	else apply();
+	if (!show._ready) setTimeout(() => { show._ready = 1; }, 60);
+}
 function tab(t) {
 	document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === (t === 'code' || t === 'totp' ? 'login' : t)));
 	$('fLogin').classList.toggle('hidden', t !== 'login'); $('fReg').classList.toggle('hidden', t !== 'reg'); $('fWait').classList.toggle('hidden', true); $('fReg').querySelector('[data-fullnote]').classList.toggle('hidden', !regFull); $('fReset').classList.toggle('hidden', t !== 'reset'); $('fCode').classList.toggle('hidden', t !== 'code'); $('fTotp').classList.toggle('hidden', t !== 'totp'); document.querySelector('#lgCard .tabs').classList.toggle('hidden', t === 'code' || t === 'totp');
@@ -648,9 +673,10 @@ let setFrom = false;
 function setSync() {
 	const on = location.hash === '#settings' && !$('vDash').classList.contains('hidden') && !document.body.classList.contains('authmode');
 	const was = document.body.classList.contains('setmode');
-	document.body.classList.toggle('setmode', on);
+	const apply = () => { document.body.classList.toggle('setmode', on); if (on !== was) scrollTo({ top: 0 }); };
 	document.title = on ? '账号设置 · 路由器面板' : '我的路由器 · 账号';
-	if (on !== was) scrollTo({ top: 0 });
+	// 12/02 我的主页 ↔ 账号设置也是两屏一起动
+	if (on !== was && show._ready && window.SMX && SMX.swap) SMX.swap(on ? $('vDash') : $('vSet'), apply, () => (on ? $('vSet') : $('vDash')), !on); else apply();
 	if (!on && location.hash !== '#settings') setFrom = false;
 }
 window.addEventListener('hashchange', setSync);
@@ -971,6 +997,10 @@ async function joinBox(code) {
 	document.body.appendChild(m);
 }
 function render(me) {
+	// 12/02 从骨架换成内容：骨架原地消失、内容从下面 5 像素淡入；从上次的数据换成新的：变了的地方平滑换
+	const sk = document.body.classList.contains('dsk');
+	if (sk) { ['meName', 'who', 'meSince'].forEach((id) => { $(id).textContent = ''; }); document.body.classList.remove('dsk'); }
+	document.body.classList.remove('stale');
 	$('who').textContent = me.email;
 	renderMe(me);
 	if (!document.body.classList.contains('lay-edit')) layApply(me.layout);
@@ -1022,6 +1052,8 @@ function render(me) {
 	}));
 	$('devs').querySelectorAll('[data-upcmd]').forEach((b) => (b.onclick = async () => { const c = upCmd(); try { await navigator.clipboard.writeText(c); toast('已复制升级命令：在路由器后台「服务 → 终端」里粘贴运行，问装哪个版本时直接回车；网址和设置都保留'); } catch (e) { prompt('复制升级命令，到路由器后台「服务 → 终端」里运行：', c); } }));
 	$('devs').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => edBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
+	if (sk && window.SMX) [$('meAvImg'), $('meName'), $('who'), $('meSince')].forEach((e, i) => SMX.fadeIn(e, i));
+	PC.put({ name: me.name || me.email.split('@')[0], who: me.email, since: $('meSince').textContent, av: me.avatar && me.avatar.length < 60000 ? me.avatar : '', s: STATS.map((id) => +$(id).dataset.v || 0), cnt: n ? n + ' 台' : '', devs: devsH });
 	$('devs').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openPanel(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub), b)));
 	$('devs').querySelectorAll('[data-leave]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub); if (!confirm('退出「' + d.name + '」？退出以后你的手机就打不开这台路由器的面板了，要主账号重新发加入码才能回来。')) return; try { await api('fam/leave', { sub }); toast('已退出'); await load(); } catch (x) { toast(x.message, true); } }));
 	edPoll(me);
@@ -1280,8 +1312,9 @@ async function loadSess() {
 	}
 	if (r.email) $('setWho').textContent = r.email;
 	const L = r.list || [], others = L.filter((x) => !x.cur).length;
-	$('sessAll').classList.toggle('hidden', !others); roll($('sSess'), L.length);
-	$('sessList').innerHTML = L.map((x) => `<div class="sess" data-sess="${esc(x.id)}"><div class="l"><b>${esc(x.ua || '以前登录的（没有记录设备信息）')}${x.cur ? ' <span class="pill">这台设备</span>' : ''}</b><span>${x.place ? esc(x.place) + ' · ' : ''}${x.at ? when(x.at) + ' 登录' : ''}${x.cur ? '' : ' · 最近使用 ' + ago(x.last)}</span></div>${x.cur ? '' : '<button class="btn sm danger" data-out>退出</button>'}</div>`).join('') || '<p class="muted" style="margin:0">没有别的设备</p>';
+	$('sessAll').classList.toggle('hidden', !others); roll($('sSess'), L.length); PC.put({ s: STATS.map((id) => +$(id).dataset.v || 0) });
+	const sessH = L.map((x) => `<div class="sess" data-sess="${esc(x.id)}"><div class="l"><b>${esc(x.ua || '以前登录的（没有记录设备信息）')}${x.cur ? ' <span class="pill">这台设备</span>' : ''}</b><span>${x.place ? esc(x.place) + ' · ' : ''}${x.at ? when(x.at) + ' 登录' : ''}${x.cur ? '' : ' · 最近使用 ' + ago(x.last)}</span></div>${x.cur ? '' : '<button class="btn sm danger" data-out>退出</button>'}</div>`).join('') || '<p class="muted" style="margin:0">没有别的设备</p>';
+	if (window.SMX) SMX.morph($('sessList'), () => { $('sessList').innerHTML = sessH; }, { key: (e) => e.dataset.sess || e.dataset.k || null }); else $('sessList').innerHTML = sessH;
 }
 $('sessList').onclick = async (e) => {
 	const b = e.target.closest('[data-out]'); if (!b) return;
@@ -1300,8 +1333,10 @@ $('sessAll').onclick = async () => {
 async function loadFb() {
 	let r; try { r = await api('fb', {}); } catch (e) { $('fbList').innerHTML = '<p class="muted" style="margin:0">' + esc(e.message) + '</p>'; return; }
 	const L = r.list || [];
-	$('fbCnt').textContent = L.length ? L.length + ' 条' : ''; roll($('sFb'), L.length);
-	$('fbList').innerHTML = L.length ? L.map((x) => {
+	const fbc = L.length ? L.length + ' 条' : '';
+	if (window.SMX) SMX.text($('fbCnt'), fbc); else $('fbCnt').textContent = fbc;
+	roll($('sFb'), L.length);
+	const fbH = L.length ? L.map((x) => {
 		const st = x.state || 'open', stage = Math.max(x.stage || 1, x.reply ? 2 : 1);
 		const pill = st === 'fixed' ? '<span class="st ok">已修复</span>' : st === 'nofix' ? '<span class="st bad">无法修复</span>' : stage >= 2 ? '<span class="st">开发人员已收到</span>' : '<span class="st wait">等开发人员查看</span>';
 		const steps = ['反馈成功', '开发人员已收到', '已修复'].map((t, i) => { const on = i < stage, bad = on && i === 2 && st === 'nofix'; return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}"><i>${bad ? '✕' : on ? '✓' : i + 1}</i><b>${bad ? '无法修复' : t}</b></div>`; }).join('');
@@ -1309,6 +1344,9 @@ async function loadFb() {
 			<p class="t">${esc(x.text || '')}</p><span class="m">${esc(x.name ? x.name + ' · ' : '')}${esc(x.kind)} · 编号 <b>${esc(x.code)}</b> · 查看详情 ›</span>
 			<div class="fsteps">${steps}</div></a>`;
 	}).join('') : '<p class="muted" style="margin:0;font-size:14px;line-height:1.6">还没有反馈。在路由器面板里点「问题反馈」，或者在官网<a href="/security#report">报告问题</a>，发过的都会显示在这里。</p>';
+	// 12/02 跟上次的比：留下的滑过去、新的淡入、没了的压在下面淡出
+	if (window.SMX) SMX.morph($('fbList'), () => { $('fbList').innerHTML = fbH; }, { key: (e) => e.getAttribute('href') || e.dataset.k || (e.matches('p') ? 'empty' : null) }); else $('fbList').innerHTML = fbH;
+	PC.put({ fb: fbH, fbc, s: STATS.map((id) => +$(id).dataset.v || 0) });
 }
 $('fFbq').onsubmit = (e) => {
 	e.preventDefault(); const v = e.target.c.value.trim().toUpperCase().replace(/\s+/g, ''), er = $('fbqErr');
@@ -1336,12 +1374,37 @@ function showLogin() {
 }
 let firstLoad = true;
 // 这个浏览器上次是登录着的（只是个提示，不存任何账号信息）：有它就直接读账号，不多问一次「登录了吗」，打开更快
-const wasIn = { get() { try { return localStorage.getItem('acct_in') === '1'; } catch (e) { return false; } }, set(v) { try { if (v) localStorage.setItem('acct_in', '1'); else localStorage.removeItem('acct_in'); } catch (e) {} } };
+const wasIn = { get() { try { return localStorage.getItem('acct_in') === '1'; } catch (e) { return false; } }, set(v) { try { if (v) localStorage.setItem('acct_in', '1'); else { localStorage.removeItem('acct_in'); PC.clear(); } } catch (e) {} } };
+// 12/02 再打开先显示上次的数据（只在这个浏览器上次登录着时；退出、登录失效、注销时清掉，14 天没打开也不用）。只存我的主页上看得到的：打了码的邮箱、名字、路由器列表、反馈列表、几个数字。
+// 没有上次的就先显示流光骨架；读到新的以后变了的地方平滑换上（k/mx.js）
+const PC = {
+	get() { try { const v = JSON.parse(localStorage.getItem('acct_pc') || 'null'); return v && v.v === 1 && Date.now() - v.t < 14 * 86400e3 ? v : null; } catch (e) { return null; } },
+	put(o) { try { localStorage.setItem('acct_pc', JSON.stringify(Object.assign(PC.get() || {}, o, { v: 1, t: Date.now() }))); } catch (e) {} },
+	clear() { try { localStorage.removeItem('acct_pc'); } catch (e) {} },
+};
+const STATS = ['sRouters', 'sOnline', 'sFb', 'sSess'];
+function skelOn() {
+	if (ME || document.body.classList.contains('dsk')) return;
+	document.body.classList.add('dsk');
+	$('meName').textContent = '你好'; $('who').textContent = 'abc***@mail.com'; $('meSince').textContent = '注册于 2026 年 1 月 1 日';
+}
+function paintEarly() {
+	const c = PC.get();
+	if (!c || !c.who) { skelOn(); show('dash'); return; }
+	document.body.classList.add('stale');
+	$('meName').textContent = c.name || ''; $('who').textContent = c.who; $('meSince').textContent = c.since || '';
+	avPaint($('meAvImg'), { avatar: c.av || '', name: c.name, email: c.who });
+	STATS.forEach((id, i) => { const n = (c.s || [])[i] || 0; $(id).textContent = n; $(id).dataset.v = n; });
+	if (c.devs != null) { $('cnt').textContent = c.cnt || ''; $('devs').innerHTML = c.devs; $('devs').removeAttribute('aria-busy'); }
+	if (c.fb != null) { $('fbCnt').textContent = c.fbc || ''; $('fbList').innerHTML = c.fb; }
+	show('dash');
+}
 async function load(after) {
 	let me;
 	const first = firstLoad; firstLoad = false;
 	// 刚打开页面（只这一次）：先问「登录了吗」（没登录也回 200，浏览器控制台里不会留一条 401 报错），确实没登录就直接显示登录框；
 	// 问不到（网络、服务出错）就照旧去读账号，出错照旧报给开发者。刚登录 / 注册成功（after）和登录后的刷新不走这一步
+	if (first && !after && wasIn.get()) paintEarly();
 	if (first && !after && !wasIn.get()) {
 		let b = null;
 		try { const r = await fetch('/api/account/brief', { credentials: 'same-origin' }); if (r.ok) b = await r.json(); } catch (e) {}
@@ -1368,6 +1431,7 @@ async function load(after) {
 	}
 	// 已经登录了：后面就算哪一块显示出错，也留在账号页（不再退回登录页），把错误报给开发者
 	wasIn.set(true);
+	skelOn();
 	show('dash');
 	try {
 		loadSess(); loadFb();

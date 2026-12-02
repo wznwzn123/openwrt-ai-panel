@@ -126,11 +126,7 @@ html:not([data-motion="off"]) .footer ul a:hover { color: var(--ink); }
   html:not([data-motion="off"]) .menu-col a:hover { transition-duration: var(--m-in); }
   html:not([data-motion="off"]) .menu-card .panel { transition: border-color var(--m-out) var(--m-ease); }
 }
-/* the phone sheet slides in 8px and fades (system.js opens it) */
-@media (max-width: 1023px) {
-  html:not([data-motion="off"]) .nav.is-open .nav__links { transition: opacity var(--m-panel) var(--m-ease), transform var(--m-panel) var(--m-ease); }
-  @starting-style { html:not([data-motion="off"]) .nav.is-open .nav__links { opacity: 0; transform: translateY(-8px); } }
-}
+/* the phone sheet: 12/02 用户嫌半透明淡入会透出后面的页面，改成 /k/mx.js 的 SMX.sheet（实心的一块往下展开，关的时候收回去） */
 
 /* ---------------------------------------------------------------- tabs: the indicator slides */
 html:not([data-motion="off"]) .tabs.m-has-ind { position: relative; isolation: isolate; }

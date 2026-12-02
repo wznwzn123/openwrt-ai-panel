@@ -183,6 +183,22 @@ html:not([data-motion="off"]) .btn:active, html .lgbig:active { transform: scale
 .skel .sk::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 100%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: skSh 1.5s ease-in-out infinite; }
 @media (prefers-color-scheme: dark) { .skel .sk::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent); } }
 @keyframes skSh { to { transform: translateX(100%); } }
+/* 12/02 换页两页一起动（跟面板一样）：新页面实心底色从右边推进来，旧页面往左让开并变暗；按返回反过来（/k/mx.js 分前进返回）。顶栏不动。
+   浏览器不支持的照旧直接换；减少动态效果时不动 */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+.nav { view-transition-name: site-nav; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .7, .3, 1); animation-fill-mode: both; mix-blend-mode: normal; }
+::view-transition-old(root) { animation-name: smxOut; }
+::view-transition-new(root) { animation-name: smxIn; }
+html:active-view-transition-type(back)::view-transition-old(root) { animation-name: smxOutB; z-index: 2; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation-name: smxInB; }
+::view-transition-group(site-nav) { animation-duration: .38s; }
+@keyframes smxOut { to { transform: translateX(-28%); filter: brightness(.82); } }
+@keyframes smxIn { from { transform: translateX(100%); } }
+@keyframes smxOutB { to { transform: translateX(100%); } }
+@keyframes smxInB { from { transform: translateX(-28%); filter: brightness(.82); } }
+.lang-menu { transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) { .skel .sk::after { display: none; } }
 .toast.hide { opacity: 0; transform: translateY(-12px) scale(.94); pointer-events: none; }
 </style>
