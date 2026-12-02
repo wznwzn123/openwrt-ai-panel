@@ -19,6 +19,14 @@ function px_detect(fresh) {
 }
 // （问题反馈要用到上面的 px_detect：ucode 里函数要先声明后用，所以放在它后面）
 /* ---------- 问题反馈 / 建议：托管版发到开通中心（管理员在管理页看、有邮件提醒）；自建版去 GitHub 提 ---------- */
+// 30 天内装更新失败过：带上原因和更新日志最后几行（官网反馈的诊断信息最多 1500 字，日志只留最后 800 字）
+function fb_updfail() {
+	let u = upd_fail();
+	if (!u || time() - u.first > 30 * 86400) return '';
+	let l = trim(readfile(ETC + '/upd_fail.log') ?? '');
+	if (length(l) > 800) l = '…' + substr(l, -800);
+	return '\n更新没装上：v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
+}
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
 	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
@@ -30,7 +38,7 @@ function fb_diag() {
 		'代理插件：' + (length(pl) ? join('、', pl) : '没装'),
 		'可用内存：' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
 		'已运行：' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
-	]);
+	]) + fb_updfail();
 }
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
 const FB_CODES = '/etc/claude-mcp/fb.codes', FB_CACHE = '/tmp/cmcp_fbr.json';

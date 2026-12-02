@@ -39,6 +39,10 @@ auto() {
 	sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' "$ST" 2>/dev/null
 }
 fails() { cat "$D/autoupd_fail" 2>/dev/null; }
+# 装失败的记录（用户 12/03：必须更新装失败宽限 7 天）：uf 键 → 值
+uf() { sed -n "s/^$1=//p" "$D/upd_fail" 2>/dev/null; }
+ufset() { sed -i "s/^$1=.*/$1=$2/" "$D/upd_fail"; }
+NOW=$(date +%s)
 
 setv 6.0.0
 api '{"ok":true,"version":"9.9.9","force":true,"min":""}'
@@ -47,13 +51,25 @@ ok "必须更新、现在的版本旧：自动开始更新（走到安装，假�
 ok "自动更新没成功：记下这个版本失败 1 次" $([ "$(fails)" = "9.9.9 1" ] ; echo $?) "$(fails)"
 s=$(auto)
 ok "第二天再试：失败 2 次" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 2" ] ; echo $?) "$s / $(fails)"
+ok "装失败记一笔：版本、次数、第一次失败的时间、原因，日志另存" $([ "$(uf v)" = 9.9.9 ] && [ "$(uf n)" = 2 ] && [ "$(uf first)" -ge $((NOW - 600)) ] && [ -n "$(uf why)" ] && [ -s "$D/upd_fail.log" ] ; echo $?) "$(cat "$D/upd_fail" 2>/dev/null)"
+F1=$(uf first)
 s=$(auto); s=$(auto)
-ok "同一个版本失败 3 次以后不再自动试" $([ -z "$s" ] && [ "$(fails)" = "9.9.9 3" ] ; echo $?) "状态：$s / $(fails)"
+ok "7 天内每天夜里都试（以前试满 3 次就停）" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 4" ] && [ "$(uf n)" = 4 ] && [ "$(uf first)" = "$F1" ] ; echo $?) "$s / $(fails) / n=$(uf n) first=$(uf first)"
+ufset first $((NOW - 8 * 86400))
+s=$(auto)
+ok "第一次失败过了 7 天：夜里不再自动试" $([ -z "$s" ] ; echo $?) "状态：$s"
+ufset first $((NOW - 6 * 86400))
+s=$(auto)
+ok "第 6 天：照样试" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ufset first ''
+s=$(auto)
+ok "当时路由器时间不对没记下第一次失败的时间：照样试，这次补上时间" $([ "$s" = rolledback ] && [ "$(uf first)" -ge $((NOW - 600)) ] ; echo $?) "$s / first=$(uf first)"
 api '{"ok":true,"version":"9.9.9","force":true,"min":"","next":1}'
 printf '9.9.8 5\n' > "$D/autoupd_fail"
+printf 'v=9.9.8\nn=9\nfirst=%s\nlast=%s\nwhy=x\n' $((NOW - 30 * 86400)) $NOW > "$D/upd_fail"
 s=$(auto)
-ok "换了新的必须更新版本：失败次数从头算，照样自动试" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 1" ] ; echo $?) "$s / $(fails)"
-rm -f "$D/autoupd_fail"
+ok "换了新的必须更新版本：失败次数和 7 天都从头算，照样自动试" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 1" ] && [ "$(uf v)" = 9.9.9 ] && [ "$(uf n)" = 1 ] && [ "$(uf first)" -ge $((NOW - 600)) ] ; echo $?) "$s / $(fails) / $(cat "$D/upd_fail")"
+rm -f "$D/autoupd_fail" "$D/upd_fail"
 
 api '{"ok":true,"version":"9.9.9","force":false,"min":""}'
 s=$(auto)
@@ -88,10 +104,12 @@ rm -f "$T/ver.json"
 s=$(auto)
 ok "连不上官网：什么都不做" $([ -z "$s" ] ; echo $?) "状态：$s"
 # 用户自己点的一键更新失败：不算进自动更新的失败次数
-rm -f "$D/autoupd_fail"; rm -f "$ST"
+rm -f "$D/autoupd_fail" "$D/upd_fail"; rm -f "$ST"
 env CMCP_ROOT="$T/root" CMCP_DL="file://$T/dl" CMCP_GH="file://$T/dl" CMCP_ST="$ST" CMCP_NOSVC=1 \
 	CMCP_UPUB="$K_UPUB" CMCP_PPUB="$K_PPUB" CMCP_STSIG="$K_STSIG" sh "$REPO/src/bin/cmcp-update" run >/dev/null 2>&1
 ok "用户自己点的更新失败：不记自动更新的失败" $([ ! -e "$D/autoupd_fail" ] && grep -q rolledback "$ST" ; echo $?) "$(cat "$ST")"
+ok "用户自己点的更新失败：也记进装失败记录（宽限从这次算）" $([ "$(uf v)" = 9.9.9 ] && [ "$(uf n)" = 1 ] && [ -n "$(uf why)" ] ; echo $?) "$(cat "$D/upd_fail" 2>/dev/null)"
+ok "装好了删掉装失败记录" $(grep -A2 'state done "已更新到 v\$TO"' src/bin/cmcp-update | grep -q 'rm -f "\$UF" "\$UFL"' ; echo $?)
 ok "安装脚本：加了每天夜里 3–5 点的自动更新定时任务，重装时先删旧的" $(grep -q 'cmcp-update auto' install.sh && grep -q '% 3 + 3 )) \* \* \* /usr/sbin/cmcp-update auto' install.sh && grep -q 'cmcp-compat\\|\\/usr\\/sbin\\/cmcp-update/d' install.sh ; echo $?)
 
 if [ $fail = 0 ]; then echo "通过 $pass/$pass"; else echo "失败 $fail/$((pass + fail))"; exit 1; fi

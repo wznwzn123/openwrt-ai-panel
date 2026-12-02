@@ -9067,6 +9067,8 @@ function updMarkSeen(hide = true) {
 	if (UPD.seen !== UPD.latest) { UPD.seen = UPD.latest; store.set('rp_upd_seen', UPD.latest); P('notices_seen', { upd: UPD.latest }).catch(() => {}); }
 	if (hide) $('rUpd').classList.add('hidden');
 }
+// 必须更新装失败过（路由器 update_check 的 ufail：n 次数、why 原因、left 宽限还剩几天、exp 过了 7 天）
+const updGrace = () => { try { return !!(UPD && UPD.force && UPD.ufail && !UPD.ufail.exp && sessionStorage.getItem('rp_ufok') === UPD.latest); } catch (e) { return false; } };
 let updAt = 0;
 // 面板一直开着（App 放后台再切回来、或者一直亮着）时，隔一会儿再查一次，这样发布了必须更新的版本也能弹出来
 const updMaybe = () => { if (token && !LK.on && Date.now() - updAt > 600e3) updCheck(false); };
@@ -9112,7 +9114,8 @@ async function updCheck(force) {
 		// 首页只放前 3 行；「查看完整更新内容」在弹窗里能上下滑着看全
 		$('rUpdLater').classList.toggle('hidden', !!UPD.force);
 		// 必须更新：弹窗关不掉
-		if (UPD.force && !document.querySelector('.modal[data-upd]')) { if (popBusy() && !force) UPD_WAIT = true; else updSheet(true); }
+		// 必须更新装失败过、还在 7 天宽限里、这次打开点过「先用着」：这次不再拦（下次打开再弹，用户 12/03）
+		if (UPD.force && !updGrace() && !document.querySelector('.modal[data-upd]')) { if (popBusy() && !force) UPD_WAIT = true; else updSheet(true); }
 		// 普通新版本：自动检查时（不是用户自己点开的）没弹过就弹一次；有别的弹窗时等它关掉马上弹；面板锁着时先不弹
 		else if (!force && !UPD.force && !later && !LK.on) { if (popBusy()) UPD_WAIT = true; else updSheet(true); }
 	}
@@ -9170,12 +9173,21 @@ async function updSheet(forced) {
 	if (u.newer) {
 		// 普通新版本：不管是自动弹的、还是点推送 / 横幅 / 检查更新打开的，看过一次就记下（每个版本只弹一次）
 		if (!u.force) updMarkSeen(false);
+		// 必须更新装失败过（用户 12/03）：写上次的原因；7 天宽限里能「先用着」，过了能「反馈问题」，都能「再试一次」
+		const uf = u.force && u.ufail ? u.ufail : null;
+		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
+			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
+			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>先用着 还剩 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>再试一次</button>';
 		modal(`<div class="sheethead"><h3>${u.force ? '这个版本必须更新' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
 		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
+		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次没装上</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
 		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
-		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">${u.force ? '更新后才能继续使用。' : ''}设置都保留，面板断开 10–30 秒，不会断网。</p>
-		<div class="btngrid${u.force ? ' one' : ''}">${u.force ? '' : '<button class="btn" data-v="close">以后再说</button>'}<button class="btn primary" data-go>一键更新</button></div></div>`,
+		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">${u.force && !(uf && !uf.exp) ? '更新后才能继续使用。' : ''}设置都保留，面板断开 10–30 秒，不会断网。</p>
+		<div class="btngrid${u.force && !uf ? ' one' : ''}">${btns}</div></div>`,
 		(m, close) => { m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; m.querySelector('[data-go]').onclick = () => { close(null); updStart(true); };
+			const lt2 = m.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} close(null); };
+			// 反馈问题：先关掉这张卡片，反馈写好原因（诊断信息里路由器会带上失败原因和更新日志）；反馈关了以后这张卡片再弹回来
+			const fb = m.querySelector('[data-fb]'); if (fb) fb.onclick = () => { close(null); UPD_WAIT = true; feedbackSheet('v' + u.latest + ' 必须更新一直装不上：' + (uf.why || '')).then(() => { if (!document.querySelector('.modal')) { UPD_WAIT = false; updSheet(true); } }); };
 			// 卡片底部的「以后再说」：首页横幅也一起收起，直到发了更新的版本（顶部的「关闭」只关卡片）
 			const lt = m.querySelector('.cfoot [data-v="close"]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true)); }, { compact: true });
 		return;

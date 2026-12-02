@@ -6,7 +6,8 @@
 #       cmcp-update status   看进度（/tmp/cmcp_update.json）
 #       cmcp-update run      真正干活（start 会调用它，一般不用手动运行）
 #       cmcp-update auto     6.0 第 86 项：定时任务每天夜里跑一次，最新版是「必须更新」才自动装（普通更新照样等用户点）。
-#                            面板「系统操作 → 检查更新」里能关（$D/autoupd_off）；同一个版本自动装连续失败 3 次就不再自动试
+#                            面板「系统操作 → 检查更新」里能关（$D/autoupd_off）；同一个版本从第一次装失败起 7 天内每天夜里都试，过了 7 天不再自动试
+#                            （用户 12/03：必须更新装失败宽限 7 天，面板能「先用着」；以前是试满 3 次就停）
 # 测试用环境变量：CMCP_ROOT（假根目录）、CMCP_DL / CMCP_GH（下载地址）、CMCP_ST（进度文件）、CMCP_NOSVC=1（不重启服务）
 R=${CMCP_ROOT:-}
 D=$R/etc/claude-mcp
@@ -89,6 +90,9 @@ fi
 [ -n "$FROM" ] || FROM=旧版
 TO=""
 AU_OFF=$D/autoupd_off AU_FAIL=$D/autoupd_fail
+# 装失败的记录（用户 12/03）：v= 版本、n= 次数、first= 第一次失败的时间、last=、why= 原因；upd_fail.log 是那次更新日志的最后 20 行。
+# 面板（update_check 的 ufail）按 first 算宽限 7 天；装好了删掉
+UF=$D/upd_fail UFL=$D/upd_fail.log
 # 退回 6.0 以前的版本前，停掉老版本管不了的东西（见下面 run 里的说明）。测试时（CMCP_NOSVC=1）只记日志、只动 $R 下的文件
 old_clean() {
 	echo "退回 6.0 以前的版本：停掉限速、设备暂停、自动拉黑、原版后台菜单和 6.0 才有的定时任务" >>"$LOG"
@@ -113,6 +117,26 @@ old_clean() {
 	fi
 	for b in bkcrypt edition guard guest hot lfull netguard ratelimit sched weekly; do rm -f "$R/usr/sbin/cmcp-$b"; done
 }
+# 装失败（用户自己点的和夜里自动装的都算）：记下来，原因同时记进匿名兼容上报（功能 update，隐私政策里已写「开不了的功能、原因」）
+updfail() {
+	local v="$1" why first="" n=0 now
+	case "$v" in ''|*[!0-9.]*) return 0 ;; esac
+	now=$(date +%s)
+	why=$(sed -n 's/.*"msg":"\(.*\)","from".*/\1/p' "$ST" 2>/dev/null | head -n 1)
+	[ -n "$why" ] || why=$(tail -n 1 "$LOG" 2>/dev/null)
+	why=$(printf '%s' "$why" | tr '\n\r\t' '   ' | cut -c1-300)
+	if [ "$(sed -n 's/^v=//p' "$UF" 2>/dev/null)" = "$v" ]; then first=$(sed -n 's/^first=//p' "$UF"); n=$(sed -n 's/^n=//p' "$UF"); fi
+	case "$n" in ''|*[!0-9]*) n=0 ;; esac
+	case "$first" in ''|*[!0-9]*) first="" ;; esac
+	# 路由器还没对上网络时间（2023 年以前的时间）：第一次失败的时间先空着，等时间对了的那次再记，免得宽限期一下子就算过了
+	[ -z "$first" ] && [ "$now" -ge 1700000000 ] && first=$now
+	printf 'v=%s\nn=%s\nfirst=%s\nlast=%s\nwhy=%s\n' "$v" $((n + 1)) "$first" "$now" "$why" > "$UF.tmp" 2>/dev/null && mv -f "$UF.tmp" "$UF"
+	tail -n 20 "$LOG" > "$UFL" 2>/dev/null
+	[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "v$v 没装上：$why" >/dev/null 2>&1
+	return 0
+}
+# 面板问过的最新版本（update_check 的缓存）：下载那一步就失败、还不知道下到的是哪一版时用它
+lastv() { sed -n 's/.*"latest":"\([0-9.]*\)".*/\1/p' /tmp/cmcp_latest.json 2>/dev/null | head -n 1; }
 notify() { [ -x "$R/usr/sbin/cmcp-notify" ] && [ "$CMCP_NOSVC" != 1 ] && "$R/usr/sbin/cmcp-notify" "$@" >/dev/null 2>&1; }
 # 自动更新没成功：记下这个版本失败了几次（「版本 次数」），第一次失败推送告诉用户
 autofail() {
@@ -176,8 +200,11 @@ auto)
 	vlt "$FROM" "$LV" || exit 0
 	# 只装必须更新：发布说明写了【必须更新】，或者现在的版本低于「最低版本」
 	[ "$FC" = true ] || { [ -n "$MN" ] && vlt "$FROM" "$MN"; } || exit 0
-	f=$(cat "$AU_FAIL" 2>/dev/null)
-	if [ "${f%% *}" = "$LV" ]; then n=${f##* }; case "$n" in ''|*[!0-9]*) n=0 ;; esac; [ "$n" -ge 3 ] && exit 0; fi
+	# 同一个版本：第一次装失败起 7 天内每天夜里都试，过了 7 天不再自动试（面板里点「再试一次」照样能装）
+	if [ "$(sed -n 's/^v=//p' "$UF" 2>/dev/null)" = "$LV" ]; then
+		uf1=$(sed -n 's/^first=//p' "$UF"); case "$uf1" in ''|*[!0-9]*) uf1="" ;; esac
+		[ -n "$uf1" ] && [ $(( $(date +%s) - uf1 )) -ge 604800 ] && exit 0
+	fi
 	"$0" start auto "$LV" ;;
 run)
 	mkdir "$LOCK" 2>/dev/null || exit 0
@@ -186,7 +213,7 @@ run)
 	while [ -d "$HSWAP" ] && [ $(( $(date +%s) - $(stat -c %Y "$HSWAP" 2>/dev/null || echo 0) )) -lt 120 ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
 	AUTO=""; [ "$2" = auto ] && AUTO=$3
 	# 自动更新（必须更新）没成功的：退出时记一笔、第一次推送告诉用户
-	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT
+	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ $rc != 0 ] && updfail "${TO:-${AUTO:-$(lastv)}}"; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT
 	: > "$LOG"
 	# 尝鲜版：从指定版本下载（官网 /dl/t/版本/，不行再直连 GitHub 这个版本）；退回正式版：允许装比现在旧的「最新正式版」
 	CH=""
@@ -255,6 +282,7 @@ run)
 	fi
 	if [ $ok = 1 ]; then
 		state done "已更新到 v$TO"
+		rm -f "$UF" "$UFL"
 		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "这是必须更新（安全修复），夜里自动装好了，设置都保留。不想自动装：面板「系统操作 → 检查更新」里关掉" update
 		else notify info update "路由器面板已更新到 v$TO" "从 v$FROM 一键更新" update; fi
 		rm -rf "$W" "$BK"

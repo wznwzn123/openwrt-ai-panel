@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a013108325067cd4.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.57d5cb0d56ad130e.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3351,6 +3351,20 @@ P.login_link = function(a) {
 	need_sudo(a, true);
 	return { token: conf().token, pw: login_pw_on() };
 };
+// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：必须更新装失败宽限 7 天）
+// 返回 { v, n, why, first, left（宽限还剩几天，向上取整）, exp（7 天过了） }；没有记录返回 null
+function upd_fail() {
+	let t = readfile(ETC + '/upd_fail');
+	if (!t) return null;
+	let x = {};
+	for (let l in split(t, '\n')) { let i = index(l, '='); if (i > 0) x[substr(l, 0, i)] = substr(l, i + 1); }
+	if (!re_all(x.v ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) return null;
+	let now = time(), first = +(x.first ?? 0) || 0;
+	// 没记下第一次失败的时间（当时路由器时间不对）、或者比现在还晚：按今天第一次失败算
+	if (first < 1700000000 || first > now + 86400) first = now;
+	let gone = now - first, left = int((604800 - gone + 86399) / 86400);
+	return { v: x.v, n: +(x.n ?? 1) || 1, why: substr(trim(x.why ?? ''), 0, 200), first, left: left > 0 ? left : 0, exp: gone >= 604800 };
+}
 P.update_check = function(a) {
 	let v = ver_info(), cf = '/tmp/cmcp_latest.json', c = null, hubdown = false;
 	try { c = json(readfile(cf) ?? 'null'); } catch (e) {}
@@ -3467,6 +3481,14 @@ function px_detect(fresh) {
 }
 // （问题反馈要用到上面的 px_detect：ucode 里函数要先声明后用，所以放在它后面）
 /* ---------- 问题反馈 / 建议：托管版发到开通中心（管理员在管理页看、有邮件提醒）；自建版去 GitHub 提 ---------- */
+// 30 天内装更新失败过：带上原因和更新日志最后几行（官网反馈的诊断信息最多 1500 字，日志只留最后 800 字）
+function fb_updfail() {
+	let u = upd_fail();
+	if (!u || time() - u.first > 30 * 86400) return '';
+	let l = trim(readfile(ETC + '/upd_fail.log') ?? '');
+	if (length(l) > 800) l = '…' + substr(l, -800);
+	return '\n更新没装上：v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
+}
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
 	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
@@ -3478,7 +3500,7 @@ function fb_diag() {
 		'代理插件：' + (length(pl) ? join('、', pl) : '没装'),
 		'可用内存：' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
 		'已运行：' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
-	]);
+	]) + fb_updfail();
 }
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
 const FB_CODES = '/etc/claude-mcp/fb.codes', FB_CACHE = '/tmp/cmcp_fbr.json';
@@ -4481,6 +4503,8 @@ P.update_check = function(a) {
 	if (length(r.cur ?? '') && ver_newer(r.cur, r.latest ?? '0')) r.ahead = true; // 现在用的比正式版新（尝鲜版）
 	r.auto = !stat(AU_OFF); // 6.0 第 86 项：必须更新夜里自动装（默认开）
 	r.seen = '' + (nt_seen().upd ?? ''); // 6.0 第 85 项：哪个新版本已经弹过（记在路由器上，换手机也不再弹）
+	// 必须更新装失败过（用户 12/03）：面板在 7 天宽限里能「先用着」，过了只能「再试一次」或「反馈问题」
+	if (r.force) { let uf = upd_fail(); if (uf && uf.v == r.latest) r.ufail = { n: uf.n, why: uf.why, left: uf.left, exp: uf.exp }; }
 	return r;
 };
 // 6.0 第 86 项：必须更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。只有主账号能改

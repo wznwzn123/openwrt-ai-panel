@@ -1,3 +1,17 @@
+// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：必须更新装失败宽限 7 天）
+// 返回 { v, n, why, first, left（宽限还剩几天，向上取整）, exp（7 天过了） }；没有记录返回 null
+function upd_fail() {
+	let t = readfile(ETC + '/upd_fail');
+	if (!t) return null;
+	let x = {};
+	for (let l in split(t, '\n')) { let i = index(l, '='); if (i > 0) x[substr(l, 0, i)] = substr(l, i + 1); }
+	if (!re_all(x.v ?? '', /^[0-9]+\.[0-9]+\.[0-9]+$/)) return null;
+	let now = time(), first = +(x.first ?? 0) || 0;
+	// 没记下第一次失败的时间（当时路由器时间不对）、或者比现在还晚：按今天第一次失败算
+	if (first < 1700000000 || first > now + 86400) first = now;
+	let gone = now - first, left = int((604800 - gone + 86399) / 86400);
+	return { v: x.v, n: +(x.n ?? 1) || 1, why: substr(trim(x.why ?? ''), 0, 200), first, left: left > 0 ? left : 0, exp: gone >= 604800 };
+}
 P.update_check = function(a) {
 	let v = ver_info(), cf = '/tmp/cmcp_latest.json', c = null, hubdown = false;
 	try { c = json(readfile(cf) ?? 'null'); } catch (e) {}

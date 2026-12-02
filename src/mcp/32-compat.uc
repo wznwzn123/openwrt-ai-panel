@@ -65,6 +65,8 @@ P.update_check = function(a) {
 	if (length(r.cur ?? '') && ver_newer(r.cur, r.latest ?? '0')) r.ahead = true; // 现在用的比正式版新（尝鲜版）
 	r.auto = !stat(AU_OFF); // 6.0 第 86 项：必须更新夜里自动装（默认开）
 	r.seen = '' + (nt_seen().upd ?? ''); // 6.0 第 85 项：哪个新版本已经弹过（记在路由器上，换手机也不再弹）
+	// 必须更新装失败过（用户 12/03）：面板在 7 天宽限里能「先用着」，过了只能「再试一次」或「反馈问题」
+	if (r.force) { let uf = upd_fail(); if (uf && uf.v == r.latest) r.ufail = { n: uf.n, why: uf.why, left: uf.left, exp: uf.exp }; }
 	return r;
 };
 // 6.0 第 86 项：必须更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。只有主账号能改
