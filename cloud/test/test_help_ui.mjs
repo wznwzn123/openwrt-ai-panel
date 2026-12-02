@@ -71,10 +71,10 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - 
 	const p = await page(390, 844, true);
 	await p.goto(B + '/help'); await p.waitForSelector('.hp-q');
 	ok('[常见问题] 全部 ' + N + ' 条都在', (await p.locator('.hp-q').count()) === N);
-	await p.locator('.hp-cats button', { hasText: '更新' }).click(); await W(150);
+	await p.locator('.hp-cats button', { hasText: '更新' }).click(); await W(700); /* 12/02 别的分类淡出完 */
 	ok('[常见问题] 按分类看', (await p.locator('.hp-q').count()) === FAQ_DEFAULT.filter((x) => x.cat === 'update').length && (await p.locator('.hp-grp h2').textContent()) === '更新');
 	await p.locator('.hp-cats button', { hasText: '全部' }).click();
-	const search = async (q) => { await p.fill('#hpQ', q); await W(350); return { n: await p.locator('.hp-q').count(), first: (await p.locator('.hp-q').first().textContent().catch(() => '')).trim() }; };
+	const search = async (q) => { await p.fill('#hpQ', q); await W(700); /* 12/02 筛掉的问题压在下面淡出、高度平滑 */ return { n: await p.locator('.hp-q').count(), first: (await p.locator('.hp-q').first().textContent().catch(() => '')).trim() }; };
 	let r = await search('换手机');
 	ok('[常见问题] 搜「换手机」：最相关的那条排第一，自动展开', r.n <= 3 && r.first.startsWith('换了手机') && (await p.locator('.hp-q').first().getAttribute('aria-expanded')) === 'true', JSON.stringify(r));
 	r = await search('续期码');

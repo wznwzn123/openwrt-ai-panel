@@ -59,7 +59,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
 </head>
 <body>
 <!--KIT_NAV-->
-<main id="main">
+<main id="main" data-pgin>
   <div class="pg-hero hp-hero">
     <div class="pg-fx" data-fx="grid-pulse" data-fx-seed="31" aria-hidden="true"></div>
     <div class="wrap">
@@ -152,7 +152,9 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
       $('hpCount').textContent = '';
       html = CATS.filter((c) => cat === 'all' || c.k === cat).map((c) => { const l = pool.filter((it) => it.cat === c.k); return l.length ? '<section class="hp-grp"><h2>' + esc(c.t) + '</h2><ul class="hp-list">' + l.map((it) => itemHtml(it, [], it.id === focusId)).join('') + '</ul></section>' : ''; }).join('');
     }
-    $('hpOut').innerHTML = html;
+    // 12/02 列表变化有过渡（k/mx.js）：留下的滑过去、新的淡入、没了的压在下面淡出、高度平滑
+    const out = $('hpOut'), put = () => { out.innerHTML = html; };
+    if (window.SMX) SMX.morph(out, put, { sel: ':scope > *, .hp-list > li', key: (e) => e.id ? 'i:' + e.id : e.matches('.hp-grp') ? 'g:' + (e.querySelector('h2') || {}).textContent : e.matches('.hp-list') ? 'l' : e.matches('.hp-none') ? 'n' : null }); else put();
     if (focusId) { const el = document.getElementById(focusId); if (el) el.scrollIntoView({ block: 'start' }); }
   }
   function cats() {
@@ -170,23 +172,28 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
       return;
     }
     const b = e.target.closest('.hp-q'); if (!b) return;
-    const open = b.getAttribute('aria-expanded') !== 'true';
-    b.setAttribute('aria-expanded', String(open)); b.nextElementSibling.hidden = !open;
+    const open = b.getAttribute('aria-expanded') !== 'true', a = b.nextElementSibling;
+    const f = () => { b.setAttribute('aria-expanded', String(open)); a.hidden = !open; };
+    // 12/02 点开收起：高度平滑，展开时答案从下面淡入、收起时淡出
+    if (window.SMX) { SMX.grow(b.closest('.hp-it'), f, open ? null : a); if (open) SMX.fadeIn(a, 0, 60); } else f();
   });
   // 同一页里点了别的问题链接（地址栏 # 变了）：回到全部、清掉搜索，展开那一条
   addEventListener('hashchange', () => { const id = decodeURIComponent(location.hash.slice(1)); if (!ITEMS.some((x) => x.id === id)) return; cat = 'all'; q = ''; $('hpQ').value = ''; cats(); render(id); });
   function toast(t, err) { t = String(t == null ? '' : t); const e = document.getElementById('toast'), busy = !err && /…$/.test(t); e.textContent = t; e.className = 'toast' + (err ? ' err' : busy ? ' busy' : ''); e.onclick = () => e.classList.add('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hide'), busy ? 20000 : Math.min(7000, 2600 + Math.max(0, t.length - 24) * 60)); }
 
-  (async () => {
+  // 12/02 读不出来写原因、能点「重试」
+  $('hpOut').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) { $('hpOut').innerHTML = '<p class="hp-count">正在读取…</p>'; boot(); } });
+  const boot = async () => {
     try {
-      const r = await fetch('/api/help' + (document.documentElement.lang === 'en' ? '?lang=en' : '')); if (!r.ok) throw new Error();
+      const r = await fetch('/api/help' + (document.documentElement.lang === 'en' ? '?lang=en' : '')); if (!r.ok) throw new Error('官网出错（' + r.status + '）');
       const j = await r.json(); CATS = j.cats || []; ITEMS = (j.items || []).map((x) => ({ ...x, kw: x.kw || '' }));
-    } catch (e) { $('hpOut').innerHTML = '<div class="hp-none"><h2>常见问题暂时读不出来</h2><p>稍后刷新再看。</p></div>'; return; }
+    } catch (e) { const why = /官网出错/.test(e.message) ? e.message : '连不上官网'; $('hpOut').innerHTML = '<div class="hp-none"><h2>常见问题读不出来</h2><p>' + esc(why) + '</p><button type="button" class="btn sm" data-retry style="margin-top:12px">重试</button></div>'; return; }
     const id = decodeURIComponent(location.hash.slice(1));
     const pre = new URLSearchParams(location.search).get('q');
     if (pre) { $('hpQ').value = pre; q = pre; }
     cats(); render(ITEMS.some((x) => x.id === id) ? id : '');
-  })();
+  };
+  boot();
 })();
 </script>
 </body>

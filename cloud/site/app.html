@@ -589,6 +589,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let tt;
 // 以「…」结尾的是进行中：转圈，等结果换掉；出错的第二个参数传 true
+// 12/02 弹窗关的时候卡片缩小淡出、背后那层淡掉（k/mx.js），关的过程中不算「开着的弹窗」
+function mclose(m) { if (!m || m.classList.contains('closing')) return; m.classList.add('closing'); if (window.SMX) SMX.close(m, () => m.remove()); else m.remove(); }
 function toast(t, err) { t = String(t == null ? '' : t); const e = $('toast'), busy = !err && /…$/.test(t); e.textContent = t; e.className = 'toast' + (err ? ' err' : busy ? ' busy' : ''); e.onclick = () => e.classList.add('hide'); clearTimeout(tt); tt = setTimeout(() => e.classList.add('hide'), busy ? 20000 : Math.min(7000, 2600 + Math.max(0, t.length - 24) * 60)); }
 async function api(path, body) {
 	const r = await fetch('/api/account/' + path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -620,7 +622,7 @@ function edAskGo(me) {
 	if (edAsk === 'local' && mine.length) return toast('你的路由器都是 AI 版，在外面也能打开');
 }
 let mailOn = false, regFull = false;
-function show(v) { document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); }
+function show(v) { document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); if (v === 'dash' && window.SMX && !show._dash) { show._dash = 1; [$('outBtn'), document.getElementById('navLogin')].forEach((e, i) => e && SMX.fadeIn(e, i, 80)); } }
 function tab(t) {
 	document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === (t === 'code' || t === 'totp' ? 'login' : t)));
 	$('fLogin').classList.toggle('hidden', t !== 'login'); $('fReg').classList.toggle('hidden', t !== 'reg'); $('fWait').classList.toggle('hidden', true); $('fReg').querySelector('[data-fullnote]').classList.toggle('hidden', !regFull); $('fReset').classList.toggle('hidden', t !== 'reset'); $('fCode').classList.toggle('hidden', t !== 'code'); $('fTotp').classList.toggle('hidden', t !== 'totp'); document.querySelector('#lgCard .tabs').classList.toggle('hidden', t === 'code' || t === 'totp');
@@ -844,9 +846,9 @@ function sudoBox(next) {
 		<label class="f" style="text-align:left">${tf ? '邮箱验证码或验证器上的码' : '邮箱验证码'}</label><div class="row" style="flex-wrap:nowrap"><input class="input" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code"><button type="button" class="btn" data-send>发送</button></div>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>确认</button></div></div>`;
 	const er = m.querySelector('[data-err]');
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-send]').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api('sudo_code', {}); er.textContent = ''; toast(r.mail ? '验证码已发到 ' + r.mail : '已发送'); } catch (x) { er.textContent = x.message; } setTimeout(() => (b.disabled = false), 60e3); };
-	m.querySelector('[data-ok]').onclick = async () => { try { await api('sudo', { code: m.querySelector('[data-c]').value.trim() }); m.remove(); await next(); } catch (x) { er.textContent = x.message; } };
+	m.querySelector('[data-ok]').onclick = async () => { try { await api('sudo', { code: m.querySelector('[data-c]').value.trim() }); mclose(m); await next(); } catch (x) { er.textContent = x.message; } };
 	document.body.appendChild(m);
 }
 // 6.0 第 94 项：托管版的版本（本地版 = 不装隧道，只能在家里打开面板）
@@ -871,14 +873,14 @@ function edPoll(me) {
 	if (!w.length) return;
 	edPollT = setTimeout(async () => {
 		// 页面在后台、弹着框：先不刷新，过一会儿再看
-		if (document.hidden || document.querySelector('.mask')) return edPoll(me);
+		if (document.hidden || document.querySelector('.mask:not(.closing)')) return edPoll(me);
 		let m2; try { m2 = await api('me'); } catch (e) { return edPoll(me); }
 		for (const d of w) {
 			const n = (m2.devs || []).find((x) => x.sub === d.sub), j = n && n.edJob;
 			if (!j || j.id !== d.edJob.id || j.state === 'wait') continue;
 			toast(j.state === 'ok' ? '「' + n.name + '」已换成' + edN(j.to) : '「' + n.name + '」换成' + edN(j.to) + '没成功，已退回原来的版本', j.state !== 'ok');
 		}
-		if (document.querySelector('.mask')) return edPoll(me);
+		if (document.querySelector('.mask:not(.closing)')) return edPoll(me);
 		render(m2);
 	}, 8000);
 }
@@ -894,14 +896,14 @@ function edBox(d, pre) {
 		<p class="muted" data-what style="font-size:13px;line-height:1.7;margin:12px 0 0;text-align:left;text-wrap:pretty"></p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok disabled>换</button></div></div>`;
 	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]'), what = m.querySelector('[data-what]');
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelectorAll('input[name=edto]').forEach((r) => (r.onchange = () => {
 		ok.disabled = false; ok.textContent = '换成' + edN(r.value);
 		what.textContent = r.value === 'local' ? '换好以后在外面打不开面板，AI 连接器地址也要换成家里的地址；推送、云端备份照常。路由器会删掉隧道程序（cloudflared）。'
 			: cur === 'noai' ? '打开以后能用 AI 连接器地址（在面板「我的主页 → 敏感信息」里）。' : '路由器要下载隧道程序（约 30 MB，闪存不够就放在内存里），2 分钟左右。没装上会自动退回本地版。';
 	}));
-	const go = async () => { const to = m.querySelector('input[name=edto]:checked').value; await api('edition', { sub: d.sub, to }); m.remove(); toast('已发给路由器：3 分钟内换好，完成后会推送通知你'); await load(); };
-	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await go(); } catch (x) { if (x.data && x.data.sudo) { m.remove(); sudoBox(() => go().catch((e) => toast(e.message, true))); } else er.textContent = x.message; } finally { ok.disabled = false; } };
+	const go = async () => { const to = m.querySelector('input[name=edto]:checked').value; await api('edition', { sub: d.sub, to }); mclose(m); toast('已发给路由器：3 分钟内换好，完成后会推送通知你'); await load(); };
+	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await go(); } catch (x) { if (x.data && x.data.sudo) { mclose(m); sudoBox(() => go().catch((e) => toast(e.message, true))); } else er.textContent = x.message; } finally { ok.disabled = false; } };
 	document.body.appendChild(m);
 	if (pre && pre !== cur) { const r = m.querySelector('input[value=' + pre + ']'); if (r) { r.checked = true; r.onchange(); } }
 }
@@ -911,8 +913,8 @@ function localHint(go) {
 	const m = document.createElement('div'); m.className = 'mask';
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>本地版只能在家里打开</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-wrap:pretty">手机要连着家里的 Wi-Fi。在外面打不开；想在外面也能用，点这台路由器的「换版本」换成 AI 版。</p>
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>打开面板</button></div></div>`;
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
-	m.querySelector('[data-ok]').onclick = () => { try { localStorage.setItem('rp_lochint', '1'); } catch (e) {} m.remove(); go(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
+	m.querySelector('[data-ok]').onclick = () => { try { localStorage.setItem('rp_lochint', '1'); } catch (e) {} mclose(m); go(); };
 	document.body.appendChild(m);
 }
 // 打开面板：官网发一张两分钟有效的票，跳到面板，面板凭它认出你是谁
@@ -937,7 +939,7 @@ function pickBox(d, r) {
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-go>发验证码给他</button></div></div>`;
 	const er = m.querySelector('[data-err]'), go = m.querySelector('[data-go]');
 	let step = 1;
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	go.onclick = async () => {
 		er.textContent = '';
 		try {
@@ -947,7 +949,7 @@ function pickBox(d, r) {
 				m.querySelector('[data-mail]').textContent = x.mail || ''; m.querySelector('.pk2').classList.remove('hidden'); m.querySelector('.pk').classList.add('locked'); go.textContent = '确认'; step = 2;
 			} else {
 				await api('fam/pick', { sub: d.sub, code: m.querySelector('[data-c]').value.trim() });
-				m.remove(); toast('选好了，其他人都收到了邮件通知'); await load();
+				mclose(m); toast('选好了，其他人都收到了邮件通知'); await load();
 			}
 		} catch (x) { er.textContent = x.message; }
 	};
@@ -964,8 +966,8 @@ async function joinBox(code) {
 		<h3 style="margin-top:12px">${esc(r.owner)} 邀请你加入</h3><p class="muted" style="margin:6px 0 0;font-size:14px">路由器「${esc(r.router)}」 · 你会成为子账号</p>
 		<div class="jperm"><b>你能做的</b><ul>${perms.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>${r.subExp ? '<p class="muted" style="margin:6px 0 0;font-size:13px">' + esc(ymd(r.subExp)) + ' 到期</p>' : ''}</div>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>先不加入</button><button type="button" class="btn primary" data-ok>加入</button></div></div>`;
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
-	m.querySelector('[data-ok]').onclick = async () => { try { const x = await api('fam/join', { code }); m.remove(); toast('已加入「' + x.name + '」'); history.replaceState(null, '', '/app'); await load(); } catch (e) { m.querySelector('[data-err]').textContent = e.message; } };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
+	m.querySelector('[data-ok]').onclick = async () => { try { const x = await api('fam/join', { code }); mclose(m); toast('已加入「' + x.name + '」'); history.replaceState(null, '', '/app'); await load(); } catch (e) { m.querySelector('[data-err]').textContent = e.message; } };
 	document.body.appendChild(m);
 }
 function render(me) {
@@ -974,11 +976,11 @@ function render(me) {
 	if (!document.body.classList.contains('lay-edit')) layApply(me.layout);
 	renderInst(me);
 	const links = me.links || [], n = me.devs.length + links.length;
-	$('cnt').textContent = n ? n + ' 台' : '';
+	if (window.SMX) SMX.text($('cnt'), n ? n + ' 台' : ''); else $('cnt').textContent = n ? n + ' 台' : '';
 	const onl = me.devs.filter((d) => !d.off && !d.expired && d.last && Date.now() - d.last < 360e3).length;
 	roll($('sRouters'), n); roll($('sOnline'), onl);
 	$('devs').removeAttribute('aria-busy'); // #130 换掉加载时的骨架
-	$('devs').innerHTML = n ? famSort(me.devs).map((d, i, L) => {
+	const devsH = n ? famSort(me.devs).map((d, i, L) => {
 		const on = !d.off && d.last && Date.now() - d.last < 360e3;
 		const left = d.exp ? Math.ceil((d.exp - Date.now()) / 86400e3) : null;
 		const ap = d.apply, apTxt = !ap ? '' : ap.status === 'pending' ? `<br>📝 续期申请已提交（${esc(ymd(ap.at))}），等待审核`
@@ -992,6 +994,9 @@ function render(me) {
 	}).join('') + links.map((l) => `<div class="card dev fxc" data-link="${esc(l.id)}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></div><b>${esc(l.name)}</b>
 		<div class="meta">自建版 · ${esc(l.url.replace(/^https:\/\//, '').replace(/\/panel\/$/, ''))}</div>
 		<div class="acts"><a class="btn sm primary" href="${esc(l.url)}" rel="noopener">打开面板</a><button class="btn sm danger" data-unl>移除</button></div></div>`).join('') : `<div class="card empty fxc"><div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1.5"/></svg></div><p class="muted">还没有路由器。在下面「添加路由器 → 装新路由器」里领试用或兑换邀请码，复制安装命令到路由器上运行，装好会自动出现在这里。</p></div>`;
+	// 12/02 只动变了的那张：留下的不再重新弹一遍、滑到新位置、变了的字淡出淡入，新绑的弹出来，移除的压在下面淡出（k/mx.js）
+	if (window.SMX) SMX.morph($('devs'), () => { $('devs').innerHTML = devsH; }, { key: (e) => e.dataset.sub ? 's:' + e.dataset.sub : e.dataset.link ? 'l:' + e.dataset.link : e.classList.contains('dgroup') ? 'g:' + e.textContent : e.classList.contains('empty') ? 'empty' : null });
+	else $('devs').innerHTML = devsH;
 	$('devs').querySelectorAll('[data-lc]').forEach((b) => (b.onclick = async () => {
 		const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub);
 		b.disabled = true;
@@ -1000,7 +1005,7 @@ function render(me) {
 	$('devs').querySelectorAll('[data-apply]').forEach((b) => (b.onclick = () => applyBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub), me.email)));
 	// 有路由器到期暂停了、还没申请（或者上次被拒）：打开页面就弹出申请表（每次打开只弹一次）
 	const due = me.devs.find((x) => x.expired && !(x.apply && x.apply.status === 'pending'));
-	if (due && !document.querySelector('.mask') && !applyShown[due.sub]) { applyShown[due.sub] = 1; applyBox(due, me.email, true); }
+	if (due && !document.querySelector('.mask:not(.closing)') && !applyShown[due.sub]) { applyShown[due.sub] = 1; applyBox(due, me.email, true); }
 	$('devs').querySelectorAll('[data-renew]').forEach((b) => (b.onclick = async () => {
 		const sub = b.closest('[data-sub]').dataset.sub, code = prompt('输入续期码（找提供服务的人要）：');
 		if (!code || !code.trim()) return;
@@ -1027,12 +1032,12 @@ let ME = null;
 const avPaint = (el, me) => { if (!el) return; const a = me && me.avatar; el.classList.toggle('has-img', !!a); el.style.backgroundImage = a ? 'url("' + a + '")' : ''; el.textContent = a ? '' : ((me && (me.name || me.email)) || '?').trim().slice(0, 1); };
 function renderMe(me) {
 	ME = me;
-	$('meName').textContent = me.name || me.email.split('@')[0];
+	if (window.SMX) SMX.text($('meName'), me.name || me.email.split('@')[0]); else $('meName').textContent = me.name || me.email.split('@')[0];
 	avPaint($('meAvImg'), me); avPaint($('setAvImg'), me);
 	$('setName').textContent = me.name || me.email.split('@')[0]; $('setWho').textContent = me.email;
 	renderTotp(me.totp);
 	const d = new Date(me.created || Date.now());
-	$('meSince').textContent = '注册于 ' + d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+	const since = '注册于 ' + d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; if (window.SMX) SMX.text($('meSince'), since); else $('meSince').textContent = since;
 	if (window.navMe) window.navMe(me);
 }
 // ===== 6.0 第 5 项：两步验证（验证器 App）=====
@@ -1070,12 +1075,12 @@ async function tfSetup() {
 		<input class="input tf-in" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code" aria-label="验证器上的 6 位数字">
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>开启</button></div></div>`;
 	const er = m.querySelector('[data-err]'), inp = m.querySelector('[data-c]');
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(r.secret); toast('密钥已复制'); } catch (x) { toast('复制不了，请手动抄下来', true); } };
 	const go = async () => {
 		const b = m.querySelector('[data-ok]'); b.disabled = true; er.textContent = '';
-		try { const x = await api('totp_on', { code: inp.value.trim() }); m.remove(); await load(); tfCodes(x.codes, true); }
-		catch (x) { er.textContent = x.message; if (x.again) setTimeout(() => m.remove(), 2400); }
+		try { const x = await api('totp_on', { code: inp.value.trim() }); mclose(m); await load(); tfCodes(x.codes, true); }
+		catch (x) { er.textContent = x.message; if (x.again) setTimeout(() => mclose(m), 2400); }
 		finally { b.disabled = false; }
 	};
 	m.querySelector('[data-ok]').onclick = go;
@@ -1090,7 +1095,7 @@ function tfCodes(codes, fresh) {
 		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0">手机丢了、验证器删了，用它们登录，每个只能用一次。<b style="color:var(--ink)">这里只显示这一次</b>，请存到密码管理器或者抄在纸上。</p>
 		<ul class="tf-codes">${codes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
 		<div class="acts"><button type="button" class="btn" data-copy>复制</button><button type="button" class="btn" data-dl>存成文件</button><button type="button" class="btn primary" data-x>我存好了</button></div></div>`;
-	m.querySelector('[data-x]').onclick = () => m.remove();
+	m.querySelector('[data-x]').onclick = () => mclose(m);
 	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('恢复码已复制'); } catch (x) { toast('复制不了，请手动抄下来', true); } };
 	m.querySelector('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' })); a.download = '路由器面板-恢复码.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
 	document.body.appendChild(m);
@@ -1102,8 +1107,8 @@ function tfAsk(o, fn) {
 		<input class="input tf-in" data-c maxlength="9" placeholder="6 位数字或恢复码" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" aria-label="验证器上的码或备用恢复码">
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn ${o.danger ? 'danger' : 'primary'}" data-ok>${esc(o.ok)}</button></div></div>`;
 	const er = m.querySelector('[data-err]'), inp = m.querySelector('[data-c]');
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
-	const go = async () => { const b = m.querySelector('[data-ok]'); b.disabled = true; er.textContent = ''; try { await fn(inp.value.trim()); m.remove(); } catch (x) { er.textContent = x.message; } finally { b.disabled = false; } };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
+	const go = async () => { const b = m.querySelector('[data-ok]'); b.disabled = true; er.textContent = ''; try { await fn(inp.value.trim()); mclose(m); } catch (x) { er.textContent = x.message; } finally { b.disabled = false; } };
 	m.querySelector('[data-ok]').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 	document.body.appendChild(m); setTimeout(() => inp.focus(), 60);
 }
@@ -1149,12 +1154,12 @@ function profBox(me) {
 	const paint = () => { avPaint(m.querySelector('#pfAv'), { avatar: av, name: m.querySelector('#pfName').value || me.name, email: me.email }); m.querySelector('[data-rm]').classList.toggle('hidden', !av); };
 	paint();
 	m.querySelector('#pfName').oninput = paint;
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) { avTarget = null; m.remove(); } };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) { avTarget = null; mclose(m); } };
 	m.querySelector('[data-pick]').onclick = () => { avTarget = (a) => { av = a; avTarget = null; paint(); }; $('avFile').click(); };
 	m.querySelector('[data-rm]').onclick = () => { av = ''; paint(); };
 	m.querySelector('[data-save]').onclick = async (e) => {
 		const b = e.currentTarget, err = m.querySelector('[data-err]'); b.disabled = true; err.textContent = '';
-		try { const r = await api('profile', { name: m.querySelector('#pfName').value, avatar: av }); ME.name = r.name; ME.avatar = r.avatar; renderMe(ME); m.remove(); toast('资料已保存'); }
+		try { const r = await api('profile', { name: m.querySelector('#pfName').value, avatar: av }); ME.name = r.name; ME.avatar = r.avatar; renderMe(ME); mclose(m); toast('资料已保存'); }
 		catch (x) { err.textContent = x.message; b.disabled = false; }
 	};
 	document.body.appendChild(m);
@@ -1230,7 +1235,7 @@ function applyBox(d, email, auto) {
 			<div class="acts"><button type="button" class="btn" data-x>${auto ? '以后再说' : '取消'}</button><button class="btn primary">提交申请</button></div>
 			<p class="muted" style="font-size:12px;margin:10px 0 0">提交后要等审核完成才能再次提交。有续期码的，关掉这个窗口，点路由器下面的「续期码」输入。</p>
 		</form></div>`;
-	m.onclick = (e) => { if (e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target.closest('[data-x]')) mclose(m); };
 	const f = m.querySelector('#fApply');
 	f.src.onchange = () => f.srcx.classList.toggle('hidden', !['其他', '朋友介绍'].includes(f.src.value));
 	f.onsubmit = async (e) => {
@@ -1238,7 +1243,7 @@ function applyBox(d, email, auto) {
 		const err = f.querySelector('[data-err]'), btn = f.querySelector('button.primary'); err.textContent = '';
 		const source = f.src.value + (f.srcx.value.trim() ? '：' + f.srcx.value.trim() : '');
 		btn.disabled = true;
-		try { const r = await api('apply', { sub: d.sub, source, contact: f.contact.value.trim(), note: f.note.value.trim() }); m.remove(); toast(r.mailNote ? '申请已提交。' + r.mailNote + '，审核结果在这一页看' : '申请已提交，等待审核'); await load(); }
+		try { const r = await api('apply', { sub: d.sub, source, contact: f.contact.value.trim(), note: f.note.value.trim() }); mclose(m); toast(r.mailNote ? '申请已提交。' + r.mailNote + '，审核结果在这一页看' : '申请已提交，等待审核'); await load(); }
 		catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
 	};
 	document.body.appendChild(m);
@@ -1250,7 +1255,7 @@ function codeBox(code, d, fresh) {
 		<div class="lcode">${esc(code.slice(0, 4))} ${esc(code.slice(4))}</div>
 		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:0">10 分钟内有效，用一次就作废。<br>在要登录的手机上打开这台路由器的面板，出现「输入登录码」时填进去。<br>点下面「打开面板」会自动填好（已经登录过的手机不用再输）。</p>
 		<div class="acts"><button class="btn" data-cp>复制</button><a class="btn primary" href="https://${esc(d.host)}/panel/#code=${esc(code)}" rel="noopener">打开面板</a><button class="btn" data-x>关闭</button></div></div>`;
-	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); };
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-cp]').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('已复制'); } catch (e) { toast('复制不了，长按登录码手动复制', true); } };
 	document.body.appendChild(m);
 }
@@ -1370,11 +1375,11 @@ async function load(after) {
 		render(me); if (window.fxCards) window.fxCards($('vDash'));
 	} catch (e) { report('显示「我的路由器」出错', e); toast('页面有一部分没显示出来，刷新一下试试', true); }
 	if (pair && !sessionStorage.getItem('paired:' + pair)) { sessionStorage.setItem('paired:' + pair, '1'); $('fBind').closest('details').open = true; $('fBind').code.value = pair; $('fBind').requestSubmit(); }
-	if (joinCode && !sessionStorage.getItem('joined:' + joinCode) && !document.querySelector('.mask')) { sessionStorage.setItem('joined:' + joinCode, '1'); joinBox(joinCode); }
-	if (okCode && /^[a-z2-9]{8}$/.test(okCode) && !document.querySelector('.mask')) appOkBox(okCode);
-	if (blCode && !document.querySelector('.mask')) blBox(blCode);
-	if (ovOff && !blCode && !document.querySelector('.mask')) ovOffBox(ovOff);
-	if (edAsk && !document.querySelector('.mask')) edAskGo(me);
+	if (joinCode && !sessionStorage.getItem('joined:' + joinCode) && !document.querySelector('.mask:not(.closing)')) { sessionStorage.setItem('joined:' + joinCode, '1'); joinBox(joinCode); }
+	if (okCode && /^[a-z2-9]{8}$/.test(okCode) && !document.querySelector('.mask:not(.closing)')) appOkBox(okCode);
+	if (blCode && !document.querySelector('.mask:not(.closing)')) blBox(blCode);
+	if (ovOff && !blCode && !document.querySelector('.mask:not(.closing)')) ovOffBox(ovOff);
+	if (edAsk && !document.querySelector('.mask:not(.closing)')) edAskGo(me);
 	return me;
 }
 // App 里：要授权码，「登录或注册」在弹出的页面里确认（App 6.0.2 起是 App 里弹出的 Chrome 页，以前是手机浏览器）（或者另一台登录着的手机扫码），App 每 2 秒问一次
@@ -1412,7 +1417,7 @@ async function appOkBox(code) {
 		<p class="muted" style="margin:6px 0 0;font-size:13.5px">不是你自己点的，就拒绝。</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>拒绝</button><button type="button" class="btn primary" data-ok>允许</button></div></div>`;
 	// 安卓：允许以后自动回到 App（App 里弹出的确认页随之关掉）；跳不回去时还有「回到 App」按钮
-	const done = (t) => { history.replaceState(null, '', '/app'); const back = /Android/.test(navigator.userAgent) && t === '已允许'; m.querySelector('.card').innerHTML = `<h3>${t}</h3><div class="acts">${back ? '<a class="btn primary" href="routerpanel://auth">回到 App</a>' : '<button type="button" class="btn primary" data-x>好的</button>'}</div>`; m.querySelector('[data-x]')?.addEventListener('click', () => m.remove()); if (back) setTimeout(() => { location.href = 'routerpanel://auth'; }, 300); };
+	const done = (t) => { history.replaceState(null, '', '/app'); const back = /Android/.test(navigator.userAgent) && t === '已允许'; m.querySelector('.card').innerHTML = `<h3>${t}</h3><div class="acts">${back ? '<a class="btn primary" href="routerpanel://auth">回到 App</a>' : '<button type="button" class="btn primary" data-x>好的</button>'}</div>`; m.querySelector('[data-x]')?.addEventListener('click', () => mclose(m)); if (back) setTimeout(() => { location.href = 'routerpanel://auth'; }, 300); };
 	const go = async (ok, b) => { b.disabled = true; try { await api('app_ok', { code, ok }); done(ok ? '已允许' : '已拒绝'); } catch (e) { b.disabled = false; m.querySelector('[data-err]').textContent = e.message; } };
 	m.querySelector('[data-ok]').onclick = (e) => go(true, e.currentTarget);
 	m.querySelector('[data-no]').onclick = (e) => go(false, e.currentTarget);
@@ -1425,7 +1430,7 @@ function blBox(lk) {
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>关联尝鲜申请</h3>
 		<p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">${bad ? '链接不完整。回到路由器面板重新点「登录官网账号」。' : '审核结果发到这个账号的邮箱。不是你自己点的就取消。'}</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button>${bad ? '' : '<button type="button" class="btn primary" data-ok>关联</button>'}</div></div>`;
-	const end = () => { history.replaceState(null, '', '/app'); m.remove(); };
+	const end = () => { history.replaceState(null, '', '/app'); mclose(m); };
 	m.querySelector('[data-no]').onclick = end;
 	const ok = m.querySelector('[data-ok]');
 	if (ok) ok.onclick = async () => {
@@ -1434,7 +1439,7 @@ function blBox(lk) {
 			const r = await api('beta_link', { lk });
 			history.replaceState(null, '', '/app');
 			m.querySelector('.card').innerHTML = `<h3>已关联</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">邮箱 ${esc(r.mail || '')}<br>回到路由器面板点「申请」。</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
-			m.querySelector('[data-x]').onclick = () => m.remove();
+			m.querySelector('[data-x]').onclick = () => mclose(m);
 		} catch (e) { ok.disabled = false; m.querySelector('[data-err]').textContent = e.message; }
 	};
 	document.body.appendChild(m);
@@ -1444,7 +1449,7 @@ async function ovOffBox(sub) {
 	let info;
 	try { info = await api('ov_off', { sub, peek: true }); } catch (e) { info = { error: e.message }; }
 	const m = document.createElement('div'); m.className = 'mask';
-	const end = () => { history.replaceState(null, '', '/app'); m.remove(); };
+	const end = () => { history.replaceState(null, '', '/app'); mclose(m); };
 	m.innerHTML = info.error
 		? `<div class="card" role="dialog" aria-modal="true"><h3>关不了升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">${esc(info.error)}</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
 		: info.off
@@ -1458,7 +1463,7 @@ async function ovOffBox(sub) {
 			await api('ov_off', { sub });
 			history.replaceState(null, '', '/app');
 			m.querySelector('.card').innerHTML = `<h3>已关掉升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不会再收到。</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
-			m.querySelector('[data-x]').onclick = () => m.remove();
+			m.querySelector('[data-x]').onclick = () => mclose(m);
 		} catch (e) { ok.disabled = false; m.querySelector('[data-err]').textContent = e.message; }
 	};
 	document.body.appendChild(m);

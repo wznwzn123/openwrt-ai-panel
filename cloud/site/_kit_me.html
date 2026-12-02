@@ -25,6 +25,7 @@
       a.className = 'nav__link nav__me'; a.href = '/app'; const nv = a.closest('.nav'); if (nv) nv.classList.add('has-me'); a.setAttribute('aria-label', '我的主页：' + name);
       a.innerHTML = '<span class="av' + (me.avatar ? ' has-img' : '') + '"' + (me.avatar ? ' style="background-image:url(&quot;' + esc(me.avatar) + '&quot;)"' : '') + '>' + (me.avatar ? '' : esc(name.trim().slice(0, 1))) + '</span><span class="nm">' + esc(name) + '</span>';
     }
+    if (!done && a && window.SMX) SMX.fadeIn(a); // 12/02 登录后顶栏换成头像：淡入
     if (done) return; done = true;
     document.querySelectorAll('a.btn[href="/app#reg"]').forEach((b) => {
       if (b.closest('.nav')) { b.remove(); return; }
