@@ -105,6 +105,13 @@ button.row:active,.row.tap:active{transform:scale(.985);transition-duration:.1s;
 .dlg:not(.hidden) .box{animation:dlgIn .38s cubic-bezier(.16,1,.3,1) both}
 @keyframes dlgDim{from{background-color:transparent}}
 @keyframes dlgIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+/* 6.1.4 跟手波纹（从手指按的地方扩散，在圆角卡片里按卡片的圆角画） */
+.rpc{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.rpd{position:absolute;border-radius:50%;background:currentColor;opacity:.1;pointer-events:none;transform:scale(0)}
+#main{position:relative}
+.card{isolation:isolate;position:relative}
+.card>.row{background:var(--card)}
+.mxg{position:absolute;pointer-events:none;z-index:-1;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="wrap">
 <div class="head" id="head"><svg class="logo" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg><b>路由器面板</b><button class="ibtn hidden" id="addTop" aria-label="添加路由器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -162,12 +169,25 @@ function onScan(t) { const u = parse(t); if (u) { closeSheet(); A.open(u); } els
 
 /* ---------- 底部面板（添加、单台路由器的操作）和居中小卡片（更新、确认） ---------- */
 let sheetOn = false;
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches, EZ = 'cubic-bezier(.2,.7,.3,1)';
 function openSheet(html, bind) {
 	const s = $('sheet'), c = $('scrim');
+	if (sheetOn && !RM() && s.animate) return sheetSwap(s, html, bind);
 	s.innerHTML = '<div class="grab"></div>' + html;
 	s.classList.remove('hidden'); c.classList.remove('hidden');
 	void s.offsetWidth; s.classList.add('on'); c.classList.add('on');
 	sheetOn = true;
+	if (bind) bind(s);
+}
+// 6.1.4：面板开着时换内容（比如「⋯」里点改名）：旧内容往上淡出、新内容从下面 5 像素淡入，面板高度从旧的平滑变到新的
+function sheetSwap(s, html, bind) {
+	const h0 = s.offsetHeight, old = [...s.children].filter((e) => !e.classList.contains('grab')).map((e) => { const r = e.getBoundingClientRect(); return { e, r }; });
+	const sr = s.getBoundingClientRect();
+	s.innerHTML = '<div class="grab"></div>' + html;
+	const h1 = s.offsetHeight;
+	old.forEach(({ e, r }) => { const g = e.cloneNode(true); g.classList.add('mxg'); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); g.inert = true; Object.assign(g.style, { left: r.left - sr.left + 'px', top: r.top - sr.top + 'px', width: r.width + 'px', zIndex: 0 }); s.appendChild(g); g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove(); });
+	[...s.children].filter((e) => !e.classList.contains('grab') && !e.classList.contains('mxg')).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 70 + Math.min(i, 8) * 25, easing: 'ease-out', fill: 'backwards' }));
+	if (Math.abs(h1 - h0) > 1) { s.style.overflow = 'hidden'; s.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 320, easing: EZ }).onfinish = () => { s.style.overflow = ''; }; }
 	if (bind) bind(s);
 }
 function closeSheet() {
@@ -204,10 +224,87 @@ $('scrim').onclick = closeSheet;
 	}, { passive: true });
 }
 let dlgLock = false;
-function openDlg(html, bind, lock) { $('dlgBox').innerHTML = html; $('dlg').classList.remove('hidden'); dlgLock = !!lock; if (bind) bind($('dlgBox')); }
-function closeDlg() { $('dlg').classList.add('hidden'); $('dlgBox').innerHTML = ''; dlgLock = false; }
+let dlgOut = null; // 正在关的动画（关到一半又打开：停掉）
+function dlgStop() { if (!dlgOut) return; clearTimeout(dlgOut.t); dlgOut.a.forEach((x) => x.cancel()); $('dlg').style.pointerEvents = ''; dlgOut = null; }
+function openDlg(html, bind, lock) { dlgStop(); $('dlgBox').innerHTML = html; $('dlg').classList.remove('hidden'); dlgLock = !!lock; if (bind) bind($('dlgBox')); }
+// 6.1.4：关的时候卡片缩小淡出、背后变暗的那层淡掉（以前一关就没了）
+function closeDlg() {
+	const d = $('dlg'), b = $('dlgBox'); dlgLock = false;
+	if (dlgOut || d.classList.contains('hidden')) return;
+	const done = () => { d.classList.add('hidden'); b.innerHTML = ''; };
+	if (RM() || !b.animate) return done();
+	d.style.pointerEvents = 'none';
+	const a = [b.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.95)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }), d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' })];
+	dlgOut = { a, t: setTimeout(() => { dlgStop(); done(); }, 200) };
+}
 $('dlg').onclick = (e) => { if (e.target === $('dlg') && !dlgLock) closeDlg(); };
 
+/* ---------- 6.1.4 动效（照面板 design/motion-1202 的最低标准）---------- */
+// 列表变化：留下的行滑到新位置（0.4 秒）、名字变了的旧字往上淡出新字从下面淡入、新的行淡入、没了的行压在下面淡出、卡片高度平滑
+function morph(root, apply) {
+	if (RM() || !root.animate || !root.firstElementChild) return apply();
+	const rect = (e) => e.getBoundingClientRect(), rr0 = rect(root), old = new Map();
+	root.querySelectorAll('[data-k]').forEach((e) => old.set(e.dataset.k, { e, r: rect(e), b: e.querySelector(':scope > .tx > b'), sp: e.querySelector(':scope > .tx > span') }));
+	const oldT = new Map([...old].map(([k, o]) => [k, { b: o.b ? o.b.textContent : null, sp: o.sp ? o.sp.textContent : null, br: o.b && rect(o.b), spr: o.sp && rect(o.sp) }]));
+	apply();
+	const rr = rect(root), now = new Map(), dy = new Map();
+	if (Math.abs(rr.height - rr0.height) > 0.5) root.animate([{ height: rr0.height + 'px' }, { height: rr.height + 'px' }], { duration: 320, easing: EZ });
+	root.querySelectorAll('[data-k]').forEach((e) => now.set(e.dataset.k, e));
+	let n = 0;
+	now.forEach((e, k) => {
+		const o = old.get(k), r = rect(e), pk = e.parentElement.closest('[data-k]');
+		if (!o) { e.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: Math.min(n++, 8) * 25, easing: 'ease-out', fill: 'backwards' }); return; }
+		const d = (o.r.top - rr0.top) - (r.top - rr.top) - (pk ? dy.get(pk.dataset.k) || 0 : 0);
+		dy.set(k, d + (pk ? dy.get(pk.dataset.k) || 0 : 0));
+		if (Math.abs(d) > 0.5) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 400, easing: EZ });
+		if (e.classList.contains('card') && Math.abs(o.r.height - r.height) > 0.5) e.animate([{ height: o.r.height + 'px' }, { height: r.height + 'px' }], { duration: 320, easing: EZ });
+		const t = oldT.get(k);
+		[['b', ':scope > .tx > b', 'br'], ['sp', ':scope > .tx > span', 'spr']].forEach(([f, sel, fr]) => {
+			const x = e.querySelector(sel); if (!x || t[f] == null || x.textContent === t[f]) return;
+			const g = o[f].cloneNode(true), xr = rect(e); g.classList.add('mxg'); g.inert = true;
+			Object.assign(g.style, { left: t[fr].left - xr.left + 'px', top: t[fr].top - o.r.top + 'px', width: t[fr].width + 'px', zIndex: 0, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+			e.appendChild(g);
+			g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
+			x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 70, easing: 'ease-out', fill: 'backwards' });
+		});
+	});
+	// 没了的：复制一份放回原来的位置，压在下面淡出（它在的卡片还在就放卡片里，不然放外面）
+	old.forEach((o, k) => {
+		if (now.has(k)) return;
+		const pk = o.e.parentElement && o.e.parentElement.closest('[data-k]');
+		if (pk && !now.has(pk.dataset.k) && old.has(pk.dataset.k)) return; // 整张卡片没了：卡片自己淡出就行
+		const host = pk && now.get(pk.dataset.k) || root, hr = host === root ? rr : rect(host);
+		const g = o.e.cloneNode(true); g.classList.add('mxg'); g.removeAttribute('data-k'); g.querySelectorAll('[data-k],[data-i],[data-m],[data-fo]').forEach((x) => { delete x.dataset.k; delete x.dataset.i; delete x.dataset.m; delete x.dataset.fo; }); g.inert = true;
+		Object.assign(g.style, { left: o.r.left - hr.left + 'px', top: o.r.top - (host === root ? rr0.top : hr.top + (dy.get(pk.dataset.k) || 0)) + 'px', width: o.r.width + 'px', height: o.r.height + 'px' });
+		host.appendChild(g);
+		g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+	});
+}
+// 跟手波纹：按下就从手指那里扩散，松开淡掉
+{
+	const SEL = 'button.row, .row.tap, .btn, .sbtn, .ibtn, .more';
+	document.addEventListener('pointerdown', (ev) => {
+		if (ev.button > 0 || RM()) return;
+		const el = ev.target.closest && ev.target.closest(SEL); if (!el || el.disabled || !el.animate) return;
+		const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+		if (cs.position === 'static') el.style.position = 'relative';
+		let c = el.querySelector(':scope > .rpc');
+		if (!c) {
+			c = document.createElement('span'); c.className = 'rpc'; c.setAttribute('aria-hidden', 'true');
+			// 自己是直角、在圆角卡片里（卡片的第一行、最后一行）：按卡片的圆角画
+			const cd = el.closest('.card'), rad = cd ? getComputedStyle(cd).borderTopLeftRadius : '';
+			if (cd && cd !== el && parseFloat(cs.borderTopLeftRadius) === 0) { const cr = cd.getBoundingClientRect(), t = Math.abs(r.top - cr.top) < 1 ? rad : '0', b = Math.abs(r.bottom - cr.bottom) < 1 ? rad : '0'; c.style.borderRadius = `${t} ${t} ${b} ${b}`; }
+			el.appendChild(c);
+		}
+		const x = ev.clientX - r.left, y = ev.clientY - r.top, R0 = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+		const d = document.createElement('span'); d.className = 'rpd';
+		Object.assign(d.style, { left: x - R0 + 'px', top: y - R0 + 'px', width: R0 * 2 + 'px', height: R0 * 2 + 'px' });
+		c.appendChild(d);
+		const grow = d.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+		const end = () => { document.removeEventListener('pointerup', end, true); document.removeEventListener('pointercancel', end, true); const go = () => d.animate([{ opacity: .1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }).onfinish = () => d.remove(); if (grow.playState === 'finished') go(); else grow.onfinish = go; };
+		document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+	}, { passive: true });
+}
 /* ---------- 添加路由器 ---------- */
 const BADADDR = '不是登录地址。登录地址像这样：https://…/cgi-bin/mcp/…';
 function tryAdd(t, errEl) {
@@ -254,19 +351,19 @@ let list = [], found = [];
 function load() { try { list = JSON.parse(A.routers()); } catch (e) { list = []; } list.sort((a, b) => (b.at || 0) - (a.at || 0)); }
 function render() {
 	const have = list.map((r) => r.url), fd = found.filter((x) => !have.includes(x.url));
-	const lan = fd.length ? `<div class="lbl">在家里找到</div><div class="card">${fd.map((x, i) => `<div class="row"><span class="ic lan">${ic('router')}</span><span class="tx"><b>${esc(x.ip)}</b><span>家里 Wi-Fi</span></span><button class="sbtn" data-fo="${i}">打开</button></div>`).join('')}</div>` : '';
+	const lan = fd.length ? `<div class="lbl" data-k="l:lan">在家里找到</div><div class="card" data-k="c:lan">${fd.map((x, i) => `<div class="row" data-k="f:${esc(x.url)}"><span class="ic lan">${ic('router')}</span><span class="tx"><b>${esc(x.ip)}</b><span>家里 Wi-Fi</span></span><button class="sbtn" data-fo="${i}">打开</button></div>`).join('')}</div>` : '';
 	let h;
 	if (list.length) {
-		h = `<div class="lbl">我的路由器</div><div class="card">${list.map((r, i) => {
+		h = `<div class="lbl" data-k="l:my">我的路由器</div><div class="card" data-k="c:my">${list.map((r, i) => {
 			const host = hostOf(r.url), sub = (r.name !== host && host.split(':')[0] !== r.name ? host + ' · ' : '') + ago(r.at);  // 名字就是地址（没改过名）时不再写一遍
-			return `<div class="row tap" data-i="${i}"><span class="ic">${ic('router')}</span><span class="tx"><b>${esc(r.name)}</b><span>${esc(sub)}</span></span><button class="more" data-m="${i}" aria-label="更多">${ic('dots')}</button></div>`;
-		}).join('')}</div>${lan}<div class="lbl"></div><div class="card mini"><button class="row" data-a="add"><span class="ic">${ic('plus', 2)}</span><span class="tx"><b>添加路由器</b></span>${CHEV}</button>${HUB ? `<button class="row" data-a="hub"><span class="ic">${ic('user')}</span><span class="tx"><b>官网账号</b></span>${CHEV}</button>` : ''}</div>`;
+			return `<div class="row tap" data-i="${i}" data-k="r:${esc(r.url)}"><span class="ic">${ic('router')}</span><span class="tx"><b>${esc(r.name)}</b><span>${esc(sub)}</span></span><button class="more" data-m="${i}" aria-label="更多">${ic('dots')}</button></div>`;
+		}).join('')}</div>${lan}<div class="lbl" data-k="l:add"></div><div class="card mini" data-k="c:add"><button class="row" data-a="add"><span class="ic">${ic('plus', 2)}</span><span class="tx"><b>添加路由器</b></span>${CHEV}</button>${HUB ? `<button class="row" data-a="hub"><span class="ic">${ic('user')}</span><span class="tx"><b>官网账号</b></span>${CHEV}</button>` : ''}</div>`;
 	} else {
 		h = `<div class="hero"><svg class="logo" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg><h1>路由器面板</h1><p>管理家里的 OpenWrt 路由器</p></div>${lan}`
 			+ (HUB ? `<div class="lbl">${fd.length ? '托管版' : '托管版、家人加入'}</div><button class="btn pri" data-a="hub">${ic('user', 2)}登录官网账号</button>` : '')
 			+ `<div class="lbl">自建版</div><div class="card mini">${ADD_ROWS().replace(/^<button class="row" data-a="hub">[\s\S]*?<\/button>/, '')}</div>`;
 	}
-	$('main').innerHTML = h;
+	morph($('main'), () => { $('main').innerHTML = h; });
 	$('addTop').classList.toggle('hidden', !list.length);
 	$('head').classList.toggle('hidden', !list.length);  // 没有路由器时顶上就是大图标，不再重复一个小的
 	$('main').querySelectorAll('[data-i]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('[data-m]')) return; A.open(list[+el.dataset.i].url); }; });

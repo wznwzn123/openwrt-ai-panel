@@ -103,7 +103,8 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		ok('移除先确认：标题写对象，正文写后果' + T, /移除「192\.168\.6\.1」/.test(await page.textContent('#dlg')) && /路由器本身不受影响/.test(await page.textContent('#dlg')));
 		await page.screenshot({ path: path.join(SHOT, `apphome-del-${w}.png`) });
 		ok('移除确认的两个按钮都在卡片里' + T, await page.evaluate(() => { const c = document.querySelector('#dlgBox').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .two .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); }));
-		ok('确认卡片按返回键能关' + T, (await page.evaluate(() => window.appBack())) === true && !(await page.isVisible('#dlg')));
+		{ const back = await page.evaluate(() => window.appBack()); await W(260); // 6.1.4 关的时候缩小淡出 0.2 秒
+		ok('确认卡片按返回键能关' + T, back === true && !(await page.isVisible('#dlg'))); }
 		await page.click('[data-m="1"]'); await W(450); await page.click('#sheet [data-x=del]'); await W(450); await page.click('#dlg [data-y]'); await W(300);
 		ok('移除：存下来，只剩一台' + T, (await page.evaluate(() => window.__saved.length)) === 1 && !/192\.168\.6\.1:906/.test(await page.textContent('#main')));
 		ok('没有脚本报错' + T, !errs.length, errs.join('；'));
