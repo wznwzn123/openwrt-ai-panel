@@ -5638,9 +5638,13 @@ function pgSlide(old, nw, back) {
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
 		const bs = glass ? '' : `${-g}px 0 0 0 var(--bg),${g}px 0 0 0 var(--bg)`, bg = glass ? '' : 'var(--bg)';
+		// 12/02 19:03 用户截图：旧页面滚下去过时，钉住的旧页面会从新页面上面跟顶栏之间那一条（还有顶栏下面的圆角）露出来。
+		// 新页面的底色往上多铺到顶栏后面（顶栏在最上层，盖住多铺的部分）
+		const tb = $('topbar'), up = tb ? Math.max(0, Math.ceil(nw.getBoundingClientRect().top - tb.getBoundingClientRect().bottom)) + 30 : 0;
+		const nbs = glass ? '' : `0 0 0 ${Math.max(g, up)}px var(--bg)`;
 		old.classList.add('pgfx');
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
-		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: bs, background: bg });
+		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
 		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
 		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
 		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
