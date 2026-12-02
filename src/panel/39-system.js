@@ -1930,7 +1930,8 @@ function ntMerge(all) {
 	for (const x of asc) {
 		if (x.c !== 'sys' || !x.kind) { out.push(x); continue; }
 		const key = x.src + '/' + x.kind;
-		if (ntProb(x)) { open[key] = x; out.push(x); continue; }
+		// 内存耗尽是一下子的事（程序被结束，内存马上就空出来了），不算「还没恢复」（12/02 用户截图：22 小时前那次还挂在待处理里）
+		if (ntProb(x)) { if (!(x.kind === 'mem' && x.lvl === 'err')) open[key] = x; out.push(x); continue; }
 		const p = open[key];
 		if (x.lvl === 'ok' && p && x.t - p.t < 3 * 864e5) {
 			// 合成一条：标题写「什么事 + 多久 + 已恢复」，下面写当时的原因

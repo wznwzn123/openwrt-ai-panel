@@ -313,6 +313,13 @@ P.unlock = function(a) {
 		push(cmd, sprintf('timeout 60 lua %s/openclash_streaming_unlock.lua %s check > %s/%s 2>/dev/null &', OC_SH, shq(UNLOCK_LABELS[k]), d, k));
 	}
 	if (!length(ks)) die('没有可检测的服务');
+	// 12/02：每个检测要起好几个小程序（一起测时 20 多个、约 40 MB）。可用内存加剩下的交换空间不到 100 MB 时一次只测 2 个，免得把内存挤爆
+	let mi = readfile('/proc/meminfo') ?? '', free = (+(match(mi, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) + +(match(mi, /SwapFree:\s+(\d+)/)?.[1] ?? 0)) / 1024;
+	if (match(mi, /MemAvailable:/) && free < (+getenv('CMCP_UNLOCK_MINMB') || 100)) {
+		let c2 = slice(cmd, 0, 2), ls = slice(cmd, 2);
+		for (let i = 0; i < length(ls); i += 2) push(c2, join('\n', slice(ls, i, i + 2)) + '\nwait');
+		cmd = c2;
+	}
 	sh(join('\n', cmd) + '\nwait');
 	// 同时检测时偶尔会有个别服务失败（互相抢资源），失败的再单独测一次
 	let rd = (k) => { let r = null; for (let l in split(readfile(d + '/' + k) ?? '', '\n')) if (match(l, /^\{/)) try { r = json(l); } catch (e) {} return r; };
@@ -326,9 +333,12 @@ P.unlock = function(a) {
 	return { results: out, all: keys(UNLOCK_LABELS) };
 };
 
+// 12/02：订阅里每个节点都带几十条测速历史，整个解析要几十 MB（用户路由器 1.1 MB 的订阅、一个进程 62 MB，跟流媒体检测赶在一起把内存挤爆、OpenClash 被系统结束）。
+// 这里只要订阅名、节点数、更新时间、流量，先把历史去掉再解析（1.1 MB → 0.28 MB，37 MB → 9 MB）；去不掉也照样解析
+const PV_SLIM = (t) => replace(t, /"history":\[[^]]*\]/g, '"history":[]');
 P.providers = function() {
 	let px = {}, rs = {};
-	try { px = api('GET', '/providers/proxies')?.providers ?? {}; } catch (e) {}
+	try { px = api('GET', '/providers/proxies', null, null, PV_SLIM)?.providers ?? {}; } catch (e) {}
 	try { rs = api('GET', '/providers/rules')?.providers ?? {}; } catch (e) {}
 	let out = { proxies: [], rules: [] };
 	for (let n, p in px) {

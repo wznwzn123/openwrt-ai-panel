@@ -113,7 +113,8 @@ function controller() {
 	return (_ctlc = { base, secret });
 }
 
-function api(method, path, body, timeout) {
+// pre：解析成 JSON 之前先处理一下原文（比如去掉用不到的大块，省内存）
+function api(method, path, body, timeout, pre) {
 	let ctl = controller();
 	let cmd = sprintf("curl -sS --noproxy '*' -m %d -X %s", timeout || 10, method);
 	if (length(ctl.secret))
@@ -134,6 +135,7 @@ function api(method, path, body, timeout) {
 		die(sprintf('无法连接 Clash 控制接口 %s（OpenClash 是否在运行？）%s', ctl.base, trim_nl(out)));
 
 	let data = null;
+	if (length(text) && pre) try { let t = pre(text); if (type(t) == 'string') text = t; } catch (e) {}
 	if (length(text))
 		try { data = json(text); } catch (e) { data = text; }
 

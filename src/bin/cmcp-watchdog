@@ -47,6 +47,8 @@ clue() {
 }
 # 内核里这些字样说明出问题了（死机前常见的征兆）：驱动出错、要不到内存、卡住
 KERR_RE='Oops|BUG:|WARNING:|Call trace|page allocation failure|Unable to handle|hung_task|blocked for more than|soft lockup|rcu.*stall|ath11k.*(crash|firmware crashed|failed to|timed out|timeout)|nss.*(fail|crash|timeout)'
+# 内核报错的那些行，去掉内存耗尽时内核打的那一段（从 invoked oom-killer 到 Killed process，里面的 Call trace 是同一件事；最多跳 400 行）
+kerr_lines() { dmesg 2>/dev/null | awk -v re="$KERR_RE" '/invoked oom-killer/ { s = 400 } s > 0 { s--; if (/[Kk]illed process|Out of memory/) s = 0; next } $0 ~ re'; }
 # 推送到手机（后台发，不耽误检查）
 cloud_push() {
 	[ -f "$D/cloud.conf" ] && [ "$DRYRUN" != 1 ] || return 0
@@ -534,17 +536,25 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	if [ "${m:-999}" -lt 25 ] && [ "$MEMW" = 0 ]; then MEMW=1; ev warn mem "内存快用完了（只剩 ${m}MB），可能导致程序被系统杀掉" "$(top -bn1 2>/dev/null | head -n 12 | cut -c1-120)"; clue "内存快用完了（只剩 ${m}MB）"; fi
 	[ "${m:-999}" -gt 50 ] && MEMW=0
 	mem_guard "$m" "$t"
-	# 内存耗尽时内核会强行结束程序（OOM），记下来是谁被杀了
+	# 内存耗尽时内核会强行结束程序（OOM），记下来是谁被杀了（12/02：标题写清楚结束的是哪个程序）
 	local oom; oom=${FAKE_OOM:-$(dmesg 2>/dev/null | grep -c -i -E 'out of memory|oom-kill')}
 	if [ -n "$OOMN" ] && [ "${oom:-0}" -gt "$OOMN" ]; then
-		ev err mem "内存耗尽，系统强行结束了程序" "$(dmesg 2>/dev/null | grep -i -E 'killed process|out of memory' | tail -n 3 | cut -c1-200)"
-		clue "内存耗尽，系统强行结束了程序"
+		local kn kl; kn=$(dmesg 2>/dev/null | grep -o -i 'killed process [0-9]* ([^)]*)' | tail -n 1 | sed 's/.*(\(.*\))/\1/')
+		case "$kn" in
+			clash|mihomo*|sing-box|xray|v2ray|ssr-*|trojan*|hysteria*|tuic*) kl="${PXNAME:-代理插件} 内核（$kn）" ;;
+			cloudflared) kl="面板远程访问（cloudflared）" ;;
+			'') kl="程序" ;;
+			*) kl="$kn" ;;
+		esac
+		ev err mem "内存不够，系统结束了 $kl" "$(dmesg 2>/dev/null | grep -i -E 'killed process|out of memory' | tail -n 3 | cut -c1-200)"
+		clue "内存不够，系统结束了 $kl"
 	fi
 	OOMN=${oom:-0}
 	# 内核报错：记一条、推送到手机、存一份线索（开机时内核自己打出来的不算：第一次只记下有几条）
-	local kc; kc=${FAKE_KERR:-$(dmesg 2>/dev/null | grep -c -E "$KERR_RE")}
+	# 12/02：内存耗尽时内核打的那一段（里面有 Call trace）是同一件事，上面已经记了，这里不再算一次内核报错
+	local kc; kc=${FAKE_KERR:-$(kerr_lines | grep -c .)}
 	if [ -n "$KERRN" ] && [ "${kc:-0}" -gt "$KERRN" ]; then
-		ev warn kernel "内核报错了（驱动出错或要不到内存，死机前常见的征兆）" "$(dmesg 2>/dev/null | grep -E "$KERR_RE" | tail -n 4 | cut -c1-200)"
+		ev warn kernel "内核报错了（驱动出错或要不到内存，死机前常见的征兆）" "$(kerr_lines | tail -n 4 | cut -c1-200)"
 		clue "内核报错"
 	fi
 	KERRN=${kc:-0}
