@@ -9178,11 +9178,11 @@ async function updSheet(forced) {
 		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
 			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
 			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>先用着 还剩 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>再试一次</button>';
-		modal(`<div class="sheethead"><h3>${u.force ? '这个版本必须更新' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
+		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
 		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
 		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次没装上</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
 		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
-		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">${u.force && !(uf && !uf.exp) ? '更新后才能继续使用。' : ''}设置都保留，面板断开 10–30 秒，不会断网。</p>
+		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置都保留，面板断开 10–30 秒，不会断网。</p>
 		<div class="btngrid${u.force && !uf ? ' one' : ''}">${btns}</div></div>`,
 		(m, close) => { m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; m.querySelector('[data-go]').onclick = () => { close(null); updStart(true); };
 			const lt2 = m.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} close(null); };

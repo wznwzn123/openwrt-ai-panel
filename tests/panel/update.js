@@ -75,7 +75,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	U.force = true; U.latest = '1.4.0'; U.cur = '1.3.0';
 	U.seen = '1.4.0'; // 就算这个版本「弹过」，必须更新照样每次拦着
 	await page.goto('http://localhost:8183/panel/'); await W(6500);
-	ok('必须更新：自动弹窗（弹过也照样弹），没有「以后再说」和「关闭」', (await page.locator('.modal[data-upd]').count()) === 1 && !/以后再说|关闭/.test(await page.textContent('.modal[data-upd]')) && /必须更新/.test(await page.textContent('.modal[data-upd]')));
+	ok('必须更新：自动弹窗（弹过也照样弹），没有「以后再说」和「关闭」', (await page.locator('.modal[data-upd]').count()) === 1 && !/以后再说|关闭/.test(await page.textContent('.modal[data-upd]')) && /^需要更新才能继续使用$/.test(await page.textContent('.modal[data-upd] h3')));
 	await page.mouse.click(10, 10); await W(500);
 	ok('必须更新：点背景关不掉', (await page.locator('.modal[data-upd]').count()) === 1);
 	ok('必须更新：首页提示也没有「以后再说」', !(await page.isVisible('#rUpdLater')));
