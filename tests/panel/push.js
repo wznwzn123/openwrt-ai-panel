@@ -1,5 +1,6 @@
 // 手机通知：开启 / 测试 / 关闭，后台服务收到推送后显示通知，点通知打开断线记录（真实 HTTP 服务器 + 真实 Service Worker）
 const { chromium } = require('playwright');
+const { settle } = require('./fast'); // 长等待：等页面上的事做完就往下走，最长还是原来的时长
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -116,7 +117,7 @@ async function swUnit() {
 	await page.addInitScript(() => { Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); Notification.requestPermission = async () => 'granted'; ServiceWorkerRegistration.prototype.showNotification = async function (t, o) { (window.__local = window.__local || []).push({ t, ...o }); }; });
 
 	// ?p=wd 直接打开断线记录（点通知进来就是这样）
-	await page.goto(BASE + '?p=wd'); await page.waitForTimeout(2500);
+	await page.goto(BASE + '?p=wd'); await settle(page, 2500);
 	ok('带 ?p=wd 打开直接到断线记录', (await page.textContent('#pageTitle')) === '断线记录');
 	ok('打开后地址栏去掉参数', !page.url().includes('?p='));
 	ok('有「手机通知」卡片，显示未开启', (await page.textContent('#pushPill')) === '未开启' && (await page.locator('[data-pushon]').count()) === 1);
@@ -136,13 +137,13 @@ async function swUnit() {
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-01b-wx.png'), fullPage: false });
 	await page.click('[data-wxtest]'); await page.waitForTimeout(800);
 	ok('微信「发一条测试」', CL.wxs[1] === '测试' && /已发到微信/.test(await page.textContent('#toast')));
-	await page.reload(); await page.waitForTimeout(2500);
+	await page.reload(); await settle(page, 2500);
 	ok('重开面板后微信仍显示已开启', /已开启 · token …c3d4/.test(await page.textContent('#pushCard')));
 	await page.click('[data-wxoff]'); await page.waitForTimeout(800);
 	ok('关闭微信推送', CL.wx === null && (await page.locator('[data-wxin]').count()) === 1 && (await page.textContent('#pushPill')) === '未开启');
 
 	// 开启
-	await page.click('[data-pushon]'); await page.waitForTimeout(1500);
+	await page.click('[data-pushon]'); await settle(page, 1500);
 	const subCall = CL.calls.find((c) => c.op === 'sub');
 	ok('订阅时用了云端的公钥、只发看得见的通知', await page.evaluate(() => window.__subOpt && window.__subOpt.uv === true && window.__subOpt.keyLen === 65));
 	ok('把订阅交给云端，带上手机型号', subCall && subCall.sub.endpoint.startsWith('https://fcm.') && subCall.name === '23127PN0CC', subCall && subCall.name);
@@ -150,7 +151,7 @@ async function swUnit() {
 	ok('开启后马上发一条测试', CL.calls.some((c) => c.op === 'test'));
 	ok('卡片变成已开启', (await page.textContent('#pushPill')) === '已开启' && /这台手机已开启|已开启/.test(await page.textContent('#pushCard')));
 	ok('有提示', /通知已开启/.test(await page.textContent('#toast')));
-	await page.waitForTimeout(3500);
+	await settle(page, 3500);
 	ok('手机回报收到后：显示已送到这台手机', /已经收到了/.test(await page.textContent('#pushCard')) && /已送到这台手机/.test(await page.textContent('#pushCard')), await page.textContent('#pushCard'));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-02-on.png') });
 
@@ -159,12 +160,12 @@ async function swUnit() {
 	const n0 = CL.calls.filter((c) => c.op === 'test').length;
 	await page.click('[data-pushtest]'); await page.waitForTimeout(500);
 	ok('发出后显示「正在等手机回应」', /正在等手机回应/.test(await page.textContent('#pushCard')));
-	await page.waitForTimeout(3500);
+	await settle(page, 3500);
 	ok('「发一条测试」', CL.calls.filter((c) => c.op === 'test').length === n0 + 1);
 	ok('收到但弹不出来：说明原因和怎么打开', /弹不出来/.test(await page.textContent('#pushCard')) && /设置 → 应用 → Edge → 通知/.test(await page.textContent('#pushCard')));
 	// 手机根本没收到
 	CL.mode = 'none';
-	await page.click('[data-pushtest]'); await page.waitForTimeout(23000);
+	await page.click('[data-pushtest]'); await settle(page, 23000);
 	const t3 = await page.textContent('#pushCard');
 	ok('20 秒没收到：提示省电策略 / 换 Chrome', /20 秒内手机没收到/.test(t3) && /省电策略/.test(t3) && /手机没回应/.test(t3), t3);
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-03-none.png') });
@@ -174,7 +175,7 @@ async function swUnit() {
 	ok('「本机弹一条」直接在本机显示通知（不经过推送服务）', (await page.evaluate(() => window.__local && window.__local[0] && window.__local[0].t)) === '本机通知测试' && /本机弹了一条/.test(await page.textContent('#toast')));
 
 	// 刷新后状态还在（重新从云端读）
-	await page.reload(); await page.waitForTimeout(2500);
+	await page.reload(); await settle(page, 2500);
 	ok('重开面板后仍显示已开启', (await page.textContent('#pushPill')) === '已开启');
 
 	// 后台服务收到推送 → 系统通知（无头浏览器不能弹通知，这部分在 Node 里模拟后台服务环境来测）
@@ -187,7 +188,7 @@ async function swUnit() {
 	ok('点通知时面板开着：自动切到断线记录', (await page.textContent('#pageTitle')) === '断线记录');
 
 	// 关闭
-	await page.click('[data-pushoff]'); await page.waitForTimeout(1200);
+	await page.click('[data-pushoff]'); await settle(page, 1200);
 	ok('关闭：云端删掉订阅、手机退订', CL.subs.length === 0 && (await page.evaluate(() => window.__unsub)) === 1);
 	ok('卡片回到未开启', (await page.textContent('#pushPill')) === '未开启');
 
@@ -196,13 +197,13 @@ async function swUnit() {
 	const p2 = await ctx2.newPage();
 	await p2.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); Object.defineProperty(Notification, 'permission', { get: () => 'denied' }); });
 	await p2.addInitScript(fakePush);
-	await p2.goto(BASE + '?p=wd'); await p2.waitForTimeout(2500);
+	await p2.goto(BASE + '?p=wd'); await settle(p2, 2500);
 	ok('权限被拒绝时告诉怎么打开', /通知权限被关掉了/.test(await p2.textContent('#pushCard')));
 	// 浏览器不支持
 	const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	const p3 = await ctx3.newPage();
 	await p3.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); delete window.PushManager; });
-	await p3.goto(BASE + '?p=wd'); await p3.waitForTimeout(2500);
+	await p3.goto(BASE + '?p=wd'); await settle(p3, 2500);
 	ok('不支持推送的浏览器给出提示，但微信推送照样能开', /不支持推送/.test(await p3.textContent('#pushCard')) && (await p3.locator('[data-wxin]').count()) === 1);
 
 	await browser.close(); server.close();

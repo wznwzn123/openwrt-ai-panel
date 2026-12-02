@@ -42,6 +42,8 @@ const SHOT = process.argv.includes('--shots');
 	ok('点「日落」立刻换背景并保存', s.wall === 'sunset' && (await page.evaluate(() => localStorage.getItem('rp_wall'))) === 'sunset' && (await page.getAttribute('.wtile[data-w="sunset"]', 'class')).includes('on'));
 	await page.$eval('[data-dim]', (e) => { e.value = 30; e.dispatchEvent(new Event('input')); });
 	await page.$eval('[data-blur]', (e) => { e.value = 8; e.dispatchEvent(new Event('input')); });
+	// 12/02 起旁边的数字从旧值滚到新值（约 0.3 秒）：等它滚到 30% 再看（以前马上读，读到的是滚到一半的数）
+	await page.waitForFunction(() => document.querySelector('[data-dv]')?.textContent === '30%', null, { timeout: 3000 }).catch(() => {});
 	s = await st();
 	ok('拖动滑块：变暗 30%、模糊 8，马上生效', s.dim === '0.3' && s.blur === '8px' && /30%/.test(await page.textContent('[data-dv]')), JSON.stringify(s));
 	// 相册选图（造一张 3000×2000 的图）

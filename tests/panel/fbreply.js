@@ -2,6 +2,10 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { respond } = require('./mock');
+const { until } = require('./until');
+// 以前打开后写死等 11 秒：面板打开 1 秒查一次反馈回复（42-proc.js），下一次要 55 秒以后。改成等查过、弹窗该出的出来（最长还是 11 秒）
+const popped = async (page, n0) => { await until(() => FBN > n0, 11000); await page.waitForSelector('.modal[data-fbr]', { state: 'visible', timeout: 9000 }).catch(() => {}); await page.waitForTimeout(500); };
+const quiet = async (page, n0, ms = 1500) => { await until(() => FBN > n0, 11000); await page.waitForTimeout(ms); };
 const ROOT = (process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel')), OUT = path.join(__dirname, 'shots');
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note || '']);
 let FBNOTE = null; // 6.0 第 77 项：官网今天发不了确认邮件时，路由器带回来的提醒
@@ -43,12 +47,12 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	};
 	// 1 没有回复：不弹
 	LIST = [{ code: 'WAIT2345', at: Date.now() - 86400e3, done: 0, reply: '', updated: 0, seen: 0 }];
-	let { ctx, page, errs } = await open(false); await page.waitForTimeout(11000);
+	let f0 = FBN; let { ctx, page, errs } = await open(false); await quiet(page, f0);
 	ok('没有回复的反馈：不弹窗，不打扰', FBN >= 1 && !(await page.isVisible('.modal[data-fbr]')));
 	await ctx.close();
 	// 2 处理好了、写了回复：弹一次
 	LIST = [{ code: 'K7F2Q9AB', at: Date.now() - 2 * 86400e3, done: 1, reply: '是首页卡片的问题。\n已经在 v3.1.0 修好，点「一键更新」就行。', replyAt: Date.now() - 3600e3, updated: Date.now() - 3600e3, seen: 0, track: 'https://yrlove520.com/r/K7F2Q9AB' }];
-	({ ctx, page, errs } = await open(false)); await page.waitForTimeout(11000);
+	f0 = FBN; ({ ctx, page, errs } = await open(false)); await popped(page, f0);
 	ok('修好了：打开面板提示「你反馈的问题修好了」', await page.isVisible('.modal[data-fbr]') && /你反馈的问题修好了/.test(await page.textContent('.modal[data-fbr]')));
 	ok('进度条：只有三段文字「反馈成功 / 开发人员已收到 / 已修复」，三段都亮', (await page.textContent('.modal[data-fbr] .fsteps')).replace(/[✓✕\d\s]/g, '') === '反馈成功开发人员已收到已修复' && (await page.locator('.modal[data-fbr] .fsteps > .on').count()) === 3, await page.textContent('.modal[data-fbr] .fsteps'));
 	const txt = await page.textContent('.modal[data-fbr]');
@@ -63,12 +67,12 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	ok('页面没有报错', !errs.length, errs.join(' | '));
 	await ctx.close();
 	// 3 看过以后再打开：不再弹
-	({ ctx, page } = await open(false)); await page.waitForTimeout(11000);
+	f0 = FBN; ({ ctx, page } = await open(false)); await quiet(page, f0);
 	ok('看过的回复：再打开面板不再提示', !(await page.isVisible('.modal[data-fbr]')));
 	await ctx.close();
 	// 4 还在处理、有新回复：深色模式下看看样子
 	LIST = [{ code: 'WAIT2345', at: Date.now() - 86400e3, done: 0, reply: '收到了，正在查是哪一步出的问题，明天告诉你。', replyAt: Date.now() - 600e3, updated: Date.now() - 600e3, seen: 0 }];
-	({ ctx, page } = await open(true)); await page.waitForTimeout(11000);
+	f0 = FBN; ({ ctx, page } = await open(true)); await popped(page, f0);
 	ok('还在处理、有说明：提示「你的反馈有新的说明」', await page.isVisible('.modal[data-fbr]') && /有新的说明/.test(await page.textContent('.modal[data-fbr]')));
 	ok('写了说明但没标已收到（旧数据）：进度条也亮到第二段', (await page.getAttribute('.modal[data-fbr] .fsteps', 'data-stage')) === '2');
 	ok('没有网页网址时也能「查看完整记录」（在面板里看）', await page.isVisible('.modal[data-fbr] [data-track]') && (await noOverlap(page, '.modal[data-fbr]')) === '');
@@ -80,7 +84,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	const NOFX = [{ code: 'NOFX2345', at: Date.now() - 86400e3, done: 0, nofix: 1, stage: 3, ackAt: Date.now() - 7200e3, reply: '这是固件自带的 opkg 的问题，面板这边改不了。\n换成 Kwrt 稳定版以后可以再试一次。', updated: Date.now() - 600e3, seen: 0, track: 'https://yrlove520.com/r/NOFX2345' }]; SEEN = [];
 	for (const dark of [false, true]) {
 		LIST = NOFX.map((x) => ({ ...x }));
-		({ ctx, page, errs } = await open(dark)); await page.waitForTimeout(11000);
+		f0 = FBN; ({ ctx, page, errs } = await open(dark)); await popped(page, f0);
 		const tx = await page.textContent('.modal[data-fbr]').catch(() => '');
 		if (!dark) {
 			ok('无法修复：提示「你反馈的问题暂时没法修复」，写着原因', /暂时没法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
@@ -94,7 +98,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	}
 	// 4b 回复很长：先折叠，点「查看全部」展开，再点收起；短的不折叠
 	LIST = [{ code: 'LONG2345', at: Date.now() - 86400e3, done: 1, reply: Array.from({ length: 14 }, (_, i) => '第 ' + (i + 1) + ' 行：这是一段比较长的回复，说明问题的原因和处理办法。').join('\n'), updated: Date.now(), seen: 0 }];
-	({ ctx, page } = await open(false)); await page.waitForTimeout(11000);
+	f0 = FBN; ({ ctx, page } = await open(false)); await popped(page, f0);
 	const h0 = await page.evaluate(() => document.querySelector('.modal[data-fbr] [data-txt]').getBoundingClientRect().height);
 	ok('回复很长：先折叠（只显示几行），有「查看全部」', await page.isVisible('.modal[data-fbr] [data-more]') && h0 < 200 && (await page.textContent('.modal[data-fbr] [data-more]')) === '查看全部', String(h0));
 	await page.screenshot({ path: OUT + '/fbreply-long.png' });
@@ -108,14 +112,14 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	ok('再点「收起」：又折叠回去', Math.abs((await page.evaluate(() => document.querySelector('.modal[data-fbr] [data-txt]').getBoundingClientRect().height)) - h0) < 2);
 	await ctx.close();
 	LIST = [{ code: 'SHRT2345', at: Date.now() - 86400e3, done: 1, reply: '修好了。', updated: Date.now(), seen: 0 }];
-	({ ctx, page } = await open(false)); await page.waitForTimeout(11000);
+	f0 = FBN; ({ ctx, page } = await open(false)); await popped(page, f0);
 	ok('回复很短：不折叠，没有「查看全部」', await page.isVisible('.modal[data-fbr]') && !(await page.isVisible('.modal[data-fbr] [data-more]')));
 	await ctx.close();
 	// 5 有更新提示（必须更新弹窗）开着时：不叠在一起
 	LIST = [{ code: 'K7F2Q9AB', at: Date.now(), done: 1, reply: 'x', updated: Date.now(), seen: 0 }];
 	// 现在打开面板马上就查反馈（用户 11/26）：假的弹窗在页面一出来就放进去
 	({ ctx, page } = await open(false, () => document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.className = 'modal'; d.id = 'fake'; document.body.appendChild(d); })));
-	await page.waitForTimeout(9000);
+	await page.waitForTimeout(3000); // 面板打开 1 秒查一次（这时有弹窗开着就记下等），下一次要 55 秒以后：3 秒够看出弹没弹（以前写 9 秒）
 	ok('别的弹窗开着时不弹（不叠在一起）', !(await page.isVisible('.modal[data-fbr]')));
 	await ctx.close();
 	// 6 发反馈：弹「反馈已发送」卡片，编号能复制、能打开进度页

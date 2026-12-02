@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { respond, MENU } = require('./mock');
+const { until } = require('./until');
 const ROOT = (process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel'));
 const results = [], problems = [];
 const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if (!cond) problems.push(name + (note ? '：' + note : '')); };
@@ -30,7 +31,7 @@ const server = http.createServer((req, res) => {
 	const page = await ctx.newPage();
 	page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
 	await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
-	await page.goto('http://localhost:8094/panel/?p=home'); await page.waitForTimeout(4000);
+	await page.goto('http://localhost:8094/panel/?p=home'); await until(() => menuCalls >= 1, 6000); await page.waitForTimeout(600);
 	ok('打开面板后读一次 Kwrt 菜单', menuCalls === 1);
 	const groups = await page.$$eval('#sidenav .nghead span', (e) => e.map((x) => x.textContent));
 	ok('不再单独分「其他插件」组', !groups.includes('其他插件'), groups.join(','));
@@ -56,7 +57,8 @@ const server = http.createServer((req, res) => {
 	const p2 = await snap();
 	await page.screenshot({ path: require('path').join(__dirname, 'shots', 'refresh-slow.png') });
 	slowRpc = false;
-	await page.waitForTimeout(9000);
+	// 慢请求 5.5 秒回来后转圈收起（以前写死等 9 秒）
+	await page.waitForFunction(() => !document.getElementById('ptr').classList.contains('run'), null, { timeout: 12000 }).catch(() => {}); await page.waitForTimeout(400);
 	const p3 = await snap();
 	ok('点「在线」：转圈后面写「正在刷新」，居中，一直转；没有加载线、没有另一个提示', p1.run && p1.t === '正在刷新' && p1.op === '1' && p1.mid < 2 && p1.spin === 'spin' && !p1.tl && !p1.toast, JSON.stringify(p1));
 	ok('超过 4 秒：变成「正在刷新 内容较多请耐心等待」，不出屏幕', p2.run && p2.t === '正在刷新 内容较多请耐心等待' && p2.l >= 0 && p2.r <= p2.W && p2.mid < 2, JSON.stringify(p2));
@@ -71,7 +73,7 @@ const server = http.createServer((req, res) => {
 	await tp('touchEnd'); await page.waitForTimeout(400);
 	const seen = await page.evaluate(() => window.__ptrT);
 	ok('下拉：先写「下拉刷新」，拉够了「松开刷新」，松手「正在刷新」；拉的时候圈不转', seen.includes('下拉刷新') && pr.t === '松开刷新' && (pr.tr === 'none' || pr.tr === 'matrix(1, 0, 0, 1, 0, 0)') && seen.includes('正在刷新'), JSON.stringify({ pr, seen }));
-	await page.waitForTimeout(3000);
+	await page.waitForFunction(() => !document.getElementById('ptr').classList.contains('run'), null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(300);
 	await page.unroute('**/cgi-bin/mcp/**');
 	ok('有子页面的插件可以展开', (await page.locator('#sidenav [data-g="服务/ZeroTier"] button[data-p="k:admin/vpn/zerotier/base"]').count()) === 1);
 	// 点「服务」里的 OpenClash：展开「代理 › OpenClash 原版」
@@ -107,12 +109,12 @@ const server = http.createServer((req, res) => {
 	ok('重开面板：直接回到上次的插件页面', (await page.textContent('#pageTitle')) === 'Frp 内网穿透');
 	// 卸载了插件 → 侧边栏里消失
 	MENU.items = MENU.items.filter((x) => x.p !== 'admin/services/frpc' && x.p !== 'admin/vpn/zerotier');
-	await page.reload(); await page.waitForTimeout(4000);
+	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	const svc2 = await page.textContent('#sidenav [data-g="服务"]');
 	ok('插件卸载后，从「服务」里消失', !/Frp|ZeroTier/.test(svc2) && /FastNet/.test(svc2), svc2);
 	// 卸载了 AdGuard Home 和易有云 → 原来写好的这两项也消失；Docker 只剩装了的子页面
 	MENU.items = MENU.items.filter((x) => x.p !== 'admin/services/adguardhome' && x.p !== 'admin/services/linkease' && x.p !== 'admin/dockerman/containers');
-	await page.reload(); await page.waitForTimeout(4000);
+	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	const svc3 = await page.textContent('#sidenav [data-g="服务"]');
 	ok('卸载了的原有插件（AdGuard、易有云）也会消失', !/AdGuard|易有云/.test(svc3) && /应用过滤/.test(svc3) && /FastNet/.test(svc3), svc3);
 	ok('Docker 只显示还在的子页面', (await page.locator('#sidenav [data-g="服务/Docker"] button[data-p="k:admin/dockerman/overview"]').count()) === 1 && (await page.locator('#sidenav [data-g="服务/Docker"] button[data-p="k:admin/dockerman/containers"]').count()) === 0);
@@ -120,7 +122,7 @@ const server = http.createServer((req, res) => {
 	const savedM = MENU.items.slice();
 	MENU.items = MENU.items.filter((x) => x.p !== 'admin/services/passwall' && x.p !== 'admin/system/partexp' && x.p !== 'admin/package-manager')
 		.concat([{ p: 'admin/network/mwan3', t: '多线多拨', g: '网络', kids: [] }, { p: 'admin/system/opkg', t: '软件包', g: '系统', kids: [] }]);
-	await page.reload(); await page.waitForTimeout(4000);
+	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	const nav1 = await page.textContent('#sidenav');
 	ok('没装 PassWall：「代理」和「服务」里都没有 PassWall', !/PassWall/.test(nav1));
 	ok('没有的原版页面（分区扩容）不显示', (await page.locator('#sidenav button[data-p="k:admin/system/partexp"]').count()) === 0);
@@ -128,12 +130,12 @@ const server = http.createServer((req, res) => {
 	ok('老版本固件：「软件包」自动换成 admin/system/opkg，只出现一次', (await page.locator('#sidenav button[data-p="k:admin/system/opkg"]').count()) === 1 && (await page.locator('#sidenav button[data-p="k:admin/package-manager"]').count()) === 0);
 	// 保护：读到的菜单里一个「网络」页面都没有（多半是没读全）→ 网络组照原样显示
 	MENU.items = savedM.filter((x) => !/^admin\/network\//.test(x.p));
-	await page.reload(); await page.waitForTimeout(4000);
+	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	ok('菜单没读全（缺整个「网络」）：网络组照原样显示，不会被藏掉', (await page.locator('#sidenav [data-g="网络"] button[data-p="k:admin/network/dhcp"]').count()) === 1);
 	MENU.items = savedM;
 	// 一个插件都没装
 	MENU.items = MENU.items.filter((x) => !/^admin\/(services|dockerman|vpn)\//.test(x.p));
-	await page.reload(); await page.waitForTimeout(4000);
+	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	const svc4 = await page.textContent('#sidenav [data-g="服务"]');
 	ok('没装任何插件：「服务」里提示去安装新的插件', /还没有安装插件，请去安装新的插件/.test(svc4) && (await page.locator('#sidenav [data-g="服务"] button[data-p="k:admin/package-manager"]').count()) === 1, svc4);
 	await page.click('#menuBtn'); await page.waitForTimeout(400);

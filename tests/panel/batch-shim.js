@@ -72,17 +72,19 @@ try {
 		};
 		const R = (o) => { if (!o || o.__bs) return o; o.__bs = 1; const r = o.route.bind(o); o.route = (u, h, opt) => r(u, typeof h === 'function' ? wrap(h) : h, opt); return o; };
 		const P = (o, k) => { const f = o[k].bind(o); o[k] = async (...a) => R(await f(...a)); };
-		const C = (c) => { R(c); const np = c.newPage.bind(c); c.newPage = async (...a) => { const p = R(await np(...a)); return p; }; return c; };
+		// 测试加速模式（fast.js）：每个浏览器环境注入加速脚本，页面的短等待改成等动画停
+		const F = require('./fast');
+		const C = async (c) => { R(c); await F.ctx(c); const np = c.newPage.bind(c); c.newPage = async (...a) => { const p = R(await np(...a)); return F.page(p); }; return c; };
 		for (const bt of ['chromium', 'firefox', 'webkit']) {
 			const t = pw[bt]; if (!t) continue;
 			const l = t.launch.bind(t);
 			t.launch = async (...a) => {
 				const b = await l(...a);
-				const nc = b.newContext.bind(b); b.newContext = async (...x) => C(await nc(...x));
-				const np = b.newPage.bind(b); b.newPage = async (...x) => { const p = R(await np(...x)); R(p.context()); return p; };
+				const nc = b.newContext.bind(b); b.newContext = async (...x) => await C(await nc(...x));
+				const np = b.newPage.bind(b); b.newPage = async (...x) => { const p = R(await np(...x)); R(p.context()); await F.ctx(p.context()); return F.page(p); };
 				return b;
 			};
-			if (t.launchPersistentContext) { const lp = t.launchPersistentContext.bind(t); t.launchPersistentContext = async (...a) => C(await lp(...a)); }
+			if (t.launchPersistentContext) { const lp = t.launchPersistentContext.bind(t); t.launchPersistentContext = async (...a) => await C(await lp(...a)); }
 		}
 	}
 } catch (e) {}
