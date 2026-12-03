@@ -117,7 +117,7 @@ function handle(msg) {
 		let fn = P[substr(msg.method, 6)];
 		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在：' + msg.method);
 		ERR_CODE = null;
-		try { return rpc_result(id, fn(p)); }
+		try { let r = fn(p); if (NC_BUMP_P[substr(msg.method, 6)]) nc_bump(); return rpc_result(id, r); }
 		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, emsg(e, msg.method)); }
 	}
 
@@ -147,6 +147,7 @@ function handle(msg) {
 			// 6.0 第 11 项：AI 连接器（和不是手机面板的客户端）做危险操作要先在手机上确认
 			if (MODE == 'ai' || msg.client != 'panel') ai_gate(p.name, p.arguments ?? {});
 			let text = fn(p.arguments ?? {});
+			if (NC_BUMP_T[p.name]) nc_bump();
 			return rpc_result(id, { content: [{ type: 'text', text: '' + text }] });
 		} catch (e) {
 			let m = emsg(e, 'tool/' + p.name);
@@ -203,6 +204,7 @@ function main() {
 			else if (k == 'upd') P.update_check({ force: true, nohot: true });
 			else if (k == 'svc') P.svc_info({ force: true });
 			else if (k == 'appver') app_ver(true);
+			else if (k == 'nc_ip' || k == 'nc_site' || k == 'nc_unl') nc_run(substr(k, 3)); // 概览检测共用（39-netcheck.uc）
 		} catch (e) {}
 		return;
 	}

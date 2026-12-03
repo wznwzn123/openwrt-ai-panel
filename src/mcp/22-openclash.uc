@@ -240,8 +240,13 @@ P.versions = function(a) {
 	return { core: st.core, plugin: st.plugin, latest, branch: br };
 };
 
+// 临时目录每次单独一个（以前固定一个，两台手机同时测会互相删掉对方的结果，12/03）；被打断留下的，10 分钟后顺手清掉
+// 测试里换成假的 curl（只能由路由器自己的环境变量设，网页请求改不了）
+const NC_CURL = getenv('CMCP_CURL') || 'curl';
+function tmpd(n) { let t = clock(true); return sprintf('/tmp/cmcp_%s.%d%09d', n, t[0], t[1]); }
+const TMPD_GC = (n) => sprintf('find /tmp -maxdepth 1 -name %s -mmin +10 -exec rm -rf {} \\; 2>/dev/null', shq('cmcp_' + n + '.*'));
 P.myip = function() {
-	let d = '/tmp/cmcp_ip';
+	let d = tmpd('ip');
 	const Q = {
 		ipip: 'http://myip.ipip.net',
 		cn3322: 'http://ip.3322.net',
@@ -251,10 +256,10 @@ P.myip = function() {
 		// 中文的归属地和运营商，还能看出是不是机房 IP
 		ipapi: 'http://ip-api.com/json/?lang=zh-CN&fields=status,query,country,regionName,city,isp,as,hosting,proxy,mobile',
 	};
-	let cmd = ['rm -rf ' + d, 'mkdir -p ' + d];
-	for (let k, u in Q) push(cmd, sprintf("curl -sS -m 8 -A 'Mozilla/5.0 (Linux; Android 14)' %s > %s/%s 2>/dev/null &", shq(u), d, k));
+	let cmd = [TMPD_GC('ip'), 'mkdir -p ' + d];
+	for (let k, u in Q) push(cmd, sprintf(NC_CURL + " -sS -m 8 -A 'Mozilla/5.0 (Linux; Android 14)' %s > %s/%s 2>/dev/null &", shq(u), d, k));
 	// IPv6：只走 IPv6 去问，问得到就是有 IPv6
-	push(cmd, sprintf("curl -6 -sS -m 6 %s > %s/v6 2>/dev/null &", shq('https://api6.ipify.org'), d));
+	push(cmd, sprintf(NC_CURL + " -6 -sS -m 6 %s > %s/v6 2>/dev/null &", shq('https://api6.ipify.org'), d));
 	sh(join('\n', cmd) + '\nwait');
 	let rd = (k) => trim(readfile(d + '/' + k) ?? '');
 	let out = { domestic: null, overseas: [], v6: null };
@@ -285,10 +290,10 @@ P.site_check = function(a) {
 		{ key: 'google', url: 'https://www.google.com/generate_204' }, { key: 'github', url: 'https://github.com' },
 		{ key: 'youtube', url: 'https://www.youtube.com' }, { key: 'claude', url: 'https://claude.ai' },
 	];
-	let d = '/tmp/cmcp_site', cmd = ['rm -rf ' + d, 'mkdir -p ' + d], i = 0;
+	let d = tmpd('site'), cmd = [TMPD_GC('site'), 'mkdir -p ' + d], i = 0;
 	for (let s in sites) {
 		if (!re_all(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
-		push(cmd, sprintf("curl -sk -o /dev/null -m 8 -A 'Mozilla/5.0' -w '%%{http_code} %%{time_connect} %%{time_starttransfer}' %s > %s/%d 2>/dev/null &", shq(s.url), d, i++));
+		push(cmd, sprintf(NC_CURL + " -sk -o /dev/null -m 8 -A 'Mozilla/5.0' -w '%%{http_code} %%{time_connect} %%{time_starttransfer}' %s > %s/%d 2>/dev/null &", shq(s.url), d, i++));
 	}
 	sh(join('\n', cmd) + '\nwait');
 	let out = [];
@@ -305,7 +310,7 @@ P.site_check = function(a) {
 P.unlock = function(a) {
 	let list = a.services;
 	if (type(list) != 'array' || !length(list)) list = split(uci_get('openclash.config.unlock_check_services') || 'netflix,ytb,openai,claude', ',');
-	let d = '/tmp/cmcp_unlock', cmd = ["rm -rf " + d, "mkdir -p " + d], ks = [];
+	let d = tmpd('unlock'), cmd = [TMPD_GC('unlock'), 'mkdir -p ' + d], ks = [];
 	for (let k in list) {
 		k = trim(k);
 		if (!UNLOCK_LABELS[k] || index(ks, k) >= 0) continue;

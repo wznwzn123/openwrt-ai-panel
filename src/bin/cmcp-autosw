@@ -5,7 +5,7 @@
 // 设置：/etc/claude-mcp/autosw.json {"enabled":true,"group":"选过的策略组"}；没选过、或者选的组没了，自动认主策略组（cmcp.lib 的 main_group）
 'use strict';
 import * as L from 'cmcp.lib';
-import { mkdir, stat, readfile } from 'fs';
+import { mkdir, stat, readfile, writefile } from 'fs';
 
 const CF = L.D + '/autosw.json', SF = '/tmp/cmcp_autosw.json', HF = L.D + '/autosw_hist.json';
 const TEST = 'https://www.gstatic.com/generate_204', TEST2 = 'http://cp.cloudflare.com/generate_204';
@@ -16,6 +16,8 @@ if (!cfg.enabled && arg != 'test') exit(0);
 const T = arg == 'test';
 if (!T && !mkdir('/tmp/cmcp_autosw.lock')) { let s = stat('/tmp/cmcp_autosw.lock'); if (s && L.now() - s.mtime < 120) exit(0); }
 const out = (o) => { if (T) print(sprintf('%J\n', o)); };
+// 换了节点：概览的检测结果作废（接口程序 39-netcheck.uc 的 nc_bump，6.2 第 2 项）
+const ncBump = () => { try { mkdir('/tmp/cmcp_nc'); let c = clock(true); writefile('/tmp/cmcp_nc/gen', sprintf('%d.%09d', c[0], c[1])); } catch (e) {} };
 const done = (code) => { if (!T) L.sh('rmdir /tmp/cmcp_autosw.lock'); exit(code ?? 0); };
 
 let st = L.readj(SF, { last: 0, allfail: false });
@@ -97,6 +99,7 @@ function back() {
 	if (!o.ok) { o.ok = t; return; }
 	if (t - o.ok < 600) return;
 	L.api('PUT', '/proxies/' + L.enc(GRP), { name: o.from }, 6);
+	ncBump();
 	let n = cut(cur);
 	hist({ t, from: cur, to: o.from, back: true });
 	st.orig = null; st.last = t;
@@ -144,6 +147,7 @@ if (!pick) {
 }
 
 L.api('PUT', '/proxies/' + L.enc(GRP), { name: pick.n }, 6);
+ncBump();
 const n = cut(cur);
 // 记下原来的节点：它恢复后（连续正常 10 分钟）换回去；连着换了几次，只记最早那个
 st.orig = { from: st.orig?.from ?? cur, to: pick.n, at: t, ok: 0 };
