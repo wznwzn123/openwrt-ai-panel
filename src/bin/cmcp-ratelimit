@@ -183,7 +183,8 @@ function ipt_got(b) {
 const ipt_want = (c, b) => length(filter(c, (x) => index(x, b + ' -A ' + CH + ' ') == 0 && index(x, '-m hashlimit') > 0));
 const ipt_drop = (b) => ['for h in FORWARD INPUT OUTPUT; do while ' + b + ' -D $h -j ' + CH + ' 2>/dev/null; do :; done; done', b + ' -F ' + CH + ' 2>/dev/null', b + ' -X ' + CH + ' 2>/dev/null'];
 function apply(force) {
-	let P = plan(), G = guest(), sig = sprintf('%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '');
+	// sig 开头的 v2（12/03 晚）：老版本写的 sig 没有核对过限速规则，升级后看门狗第一次检查要重新生成一次、核对一次（不然缺模块的老用户一直不显示「没生效」）
+	let P = plan(), G = guest(), sig = sprintf('v2|%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '');
 	if (!force && readfile(SIG) == sig && hooked(P, G)) return { ok: true, n: length(P), guest: !!G, changed: false };
 	// 上次就没加上、设置和模块都没变：不再每 30 秒白试一次（装好模块或改了设置再试）
 	let fl = null; try { fl = json(readfile(FAILF) ?? 'null'); } catch (e) {}

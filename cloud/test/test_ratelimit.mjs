@@ -115,7 +115,12 @@ try {
 	fs.writeFileSync(HX, '');
 	clr(); ar = JSON.parse(await rl('check', { ...EG, CMCP_RL_HLGOT: '2' }) || 'null'); lg = runs();
 	ok('装好模块以后：看门狗自己补上规则，删掉失败记录', /iptables -A CMCP_RL -d 192\.168\.33\.0\/24 -m hashlimit --hashlimit-name cmcprl_gd/.test(lg) && !fs.existsSync(FAILF) && fs.existsSync(SIGF), lg);
-	fs.rmSync(ETC + '/guest.json'); fs.rmSync(HX); fs.rmSync(SIGF, { force: true });
+	// 升级：老版本写的 sig（没有 v2、没核对过）跟这次设置一样，看门狗也要重新生成、核对一次
+	fs.rmSync(HX); fs.rmSync(FAILF, { force: true });
+	fs.writeFileSync(SIGF, fs.readFileSync(SIGF, 'utf8').replace(/^v2\|/, ''));
+	clr(); await rl('check', { ...EG, CMCP_RL_HLGOT: '0' });
+	ok('升级后看门狗第一次检查：老 sig 不算数，重新生成并核对（缺模块的老用户也显示没生效）', /iptables -A CMCP_RL/.test(runs()) && fs.existsSync(FAILF), runs().slice(0, 200));
+	fs.rmSync(ETC + '/guest.json'); fs.rmSync(SIGF, { force: true }); fs.rmSync(FAILF, { force: true });
 	// 加速
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));
