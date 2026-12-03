@@ -137,6 +137,14 @@ allDown = false; apiDown = false;
 	k = await (await get('/api/app/version')).json();
 	ok('[只发 App] 单独发的 App 比正式版里的新：报它的版本、它的说明、不强制', k.version === '2.0.5' && k.notes === '• 只发 App 的修复' && k.force === false && k.min === '', JSON.stringify(k));
 	ok('[只发 App] 回答里不带发布标签', !('tag' in k), JSON.stringify(k));
+	// 12/03 晚：正式版更新说明里的「App 最低版本」单独发 App 以后也要带着（比它旧的 App 强制，新的不强制）
+	rel.body = '## 这个版本的更新\n\n- 路由器修复\n\n最低版本：v2.0.6【必须更新】\nApp 最低版本：v2.0.2'; rel.published_at = '2026-11-10T00:00:01Z';
+	k = await (await get('/api/app/version')).json();
+	ok('[只发 App] 正式版写了「App 最低版本」：单独发的 App 也带上 min（路由器的最低版本不算）', k.version === '2.0.5' && k.force === false && k.min === '2.0.2', JSON.stringify(k));
+	ptr = null;
+	k = await (await get('/api/app/version')).json();
+	ok('[App 版本] 正式版里的 App（有 app-version.json）也带上 App 最低版本', k.version === '2.0.4' && k.min === '2.0.2', JSON.stringify(k));
+	ptr = { tag: 'app-v2.0.5', version: '2.0.5' }; rel.body = '## 这个版本的更新\n\n- 路由器修复'; rel.published_at = '2026-11-10T00:00:02Z';
 	r = await get('/app/router-panel.apk'); const bb = new Uint8Array(await r.arrayBuffer());
 	ok('[只发 App] 下载安装包：拿单独发的那个', r.status === 200 && bb[2] === 9 && apkGot.some((u) => u.endsWith('/app-v2.0.5/router-panel.apk')), r.status + ' ' + bb.join(','));
 	k = await (await get('/api/router/version')).json();

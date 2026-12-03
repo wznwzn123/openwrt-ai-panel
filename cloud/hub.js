@@ -2178,18 +2178,21 @@ async function appInfo(env) {
 		// GitHub 暂时连不上：用上一次查到的（存在开通中心里），不至于没有更新提示
 		if (!x) { try { return (await hubObj(env).meta('appver')) || null; } catch (e) { return null; } }
 		let o = null;
+		// App 最低版本（12/03 晚，用户弹窗「恢复」）：正式版更新说明里的「App 最低版本：x.y.z」（11/28 定的 6.0.2）一直带着，
+		// 不管最新的 App 是正式版里的还是单独发的；App 比它旧的自己判断要强制更新（v1.3.0 起的 App 都认 min）。12/01 起单独发 App 时漏了这个
+		const amm = /App 最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.none ? '' : String(x.body || '')), amin = amm ? amm[1] : '';
 		if (!x.none && x.apk) {
 			// 强制更新：发布说明里写「【必须更新】」，或者写「最低版本：1.2.1」（比这个旧的必须更新）
 			const m = await appMeta(env);
 			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
 			o = m
-				? { version: m.version.replace(/^v/, ''), notes: notesOf(m.body || ''), apk: '/app/router-panel.apk', at: m.at || x.at, force: m.force !== false, min: '' }
+				? { version: m.version.replace(/^v/, ''), notes: notesOf(m.body || ''), apk: '/app/router-panel.apk', at: m.at || x.at, force: m.force !== false, min: amin }
 				// 老的发布没有 app-version.json：照旧用发布的版本号
 				: { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: mustUpdate(x.body, x.tag), min: mv ? mv[1] : '' };
 		}
 		// 单独发的 App 比正式版里的新（或一样新）：用它，不强制
 		const a = await appOnly(env);
-		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: '', tag: a.tag };
+		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: amin, tag: a.tag };
 		if (!o) return null;
 		try { await hubObj(env).setMeta('appver', o); } catch (e) {}
 		return o;
