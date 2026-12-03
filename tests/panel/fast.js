@@ -3,7 +3,7 @@
 // 1 秒以上的不动（等的是面板自己的定时器）。
 // 关掉：PANEL_REAL=1（发正式版前用真动画再跑一遍全套）；查动画本身的测试（REAL 名单）一直用真动画。
 const path = require('path');
-const REAL = new Set(['toast', 'apps', 'hotui', 'menu', 'motion', 'motion-audit', 'rip-shots']);
+const REAL = new Set(['toast', 'apps', 'hotui', 'menu', 'motion', 'motion-audit', 'rip-shots', 'smallfix']);
 const me = path.basename(process.argv[1] || '', '.js');
 const ON = process.env.PANEL_REAL !== '1' && !REAL.has(me);
 // 用了 Playwright 假时钟（page.clock）的测试：定时器归假时钟管，不再包 setTimeout（两边一起包会无限递归）

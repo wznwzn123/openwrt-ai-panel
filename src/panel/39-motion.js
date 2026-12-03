@@ -267,8 +267,13 @@ function sheetFit(m) {
 	const b = m.querySelector(':scope>.modalbox');
 	if (!b) return;
 	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
-	// 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来
-	if (b.scrollHeight < vh * 1.3 || off < 60) return sheetGrow(b, !!m.dataset.hold);
+	// 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来。
+	// 标了 data-hold 的（快捷操作这种，下面没有固定按钮）放不下就算长：矮屏先停在中间，不一下子顶到 90%（12/03 第 3 项）
+	// 已经占到八成屏高的也先停中间：后面读到节点列表多半放不下，免得先弹到八九成再缩回 64%（录像里看着像弹了一下）
+	const long = m.dataset.hold ? b.scrollHeight > b.clientHeight + 2 || H >= vh * 0.8 : b.scrollHeight >= vh * 1.3;
+	if (!long || off < 60) return sheetGrow(b, !!m.dataset.hold);
+	// 标了 data-hold 的：高度先定住，后读到的内容在里面滚，盒子不再变高（变高的那一下停在中间的弹窗会先往上冒一截再落回去）
+	if (m.dataset.hold) b.style.height = Math.round(Math.min(vh * 0.9, Math.max(H, b.scrollHeight))) + 'px';
 	b._dt = off;
 	b.classList.add('dt', 'dthalf');
 	b.style.transform = 'translateY(100%)';
@@ -277,7 +282,7 @@ function sheetFit(m) {
 	dtWire(b);
 }
 /* 内容后来才读到的弹窗（先写「读取中…」）：高度变了从原来的位置滑过去，不跳一下。
-   标了 data-hold 的（下面是一长串列表，比如快捷操作里的换节点）读完要顶到最高时，停在原来的高度（不低于 64% 屏高），
+   标了 data-hold 的（下面是一长串列表，比如快捷操作里的换节点）读完要顶到最高时，停在原来的高度（不低于 64% 屏高；原来就占八成以上的打开时已经停在 64%），
    往上拖、在里面滑才展开（用户 12/01 16:28「节点读完了又自己成全屏了」）。手指碰过弹窗以后就不再自己停到中间 */
 function sheetGrow(b, hold) {
 	if (!window.ResizeObserver) return;
@@ -289,12 +294,30 @@ function sheetGrow(b, hold) {
 		const m = b.parentElement;
 		if (!b.isConnected || !m || m.classList.contains('closing') || b.classList.contains('dt')) return ro.disconnect();
 		const h = b.offsetHeight, d = h - h0;
+		// 弹窗已经顶到最高（高度不再变）、里面后读到的内容还在长、放不下了（矮屏的快捷操作读完节点）：停到中间（12/03 第 3 项）
+		if (!d && hold && !touched && !b.scrollTop && b.scrollHeight > b.clientHeight + 2 && !b.classList.contains('drag') && !b.style.transform && !RM()) {
+			const keep = Math.round(innerHeight * DT_H), off = h - keep;
+			if (off >= 60) {
+				const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
+				const vis = b.getBoundingClientRect().top;
+				b.classList.add('dt');
+				const nat = b.getBoundingClientRect().top;
+				b._dt = off; b._dtK = keep;
+				b.classList.add('dthalf');
+				b.style.transform = `translateY(${run ? Math.round(vis - nat) : 0}px)`;
+				void b.offsetWidth;
+				dtTo(b, off, true);
+				ro.disconnect();
+				return dtWire(b);
+			}
+		}
 		if (!d) return;
 		h0 = h;
 		if (b.classList.contains('drag') || b.style.transform || RM()) return;
 		// 正在弹出来（弹出动画还在跑）：动画自己会走到新位置
 		const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
 		if (hold && !touched && d > 0 && !b.scrollTop && b.scrollHeight > b.clientHeight + 2) {
+			// 停在原来的高度（不低于 64%，用户 12/01）。矮屏上原来就占八成以上的，打开时 sheetFit 已经先停在 64% 了（12/03 第 3 项）
 			const keep = Math.max(h - d, Math.round(innerHeight * DT_H)), off = h - keep;
 			if (off >= 60) {
 				const vis = b.getBoundingClientRect().top;
@@ -309,9 +332,13 @@ function sheetGrow(b, hold) {
 				return dtWire(b);
 			}
 		}
-		if (Math.abs(d) >= 40 && !run && b.animate) try { b.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' }); } catch (e) {}
+		// 高度变了从原来的位置滑过去。正在弹出来时以前不管（以为弹出动画会接着走），可弹出动画快结束时变高，就是一下子往上跳（12/03 录像：快捷操作读完节点跳了 118 像素）：
+		// 能用 translate 属性的叠加在弹出动画上面一起滑，不能的照旧只在没在弹的时候滑
+		if (Math.abs(d) >= 40 && b.animate && (IND || !run)) try { b.animate(IND ? [{ translate: `0 ${d}px` }, { translate: '0 0' }] : [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' }); } catch (e) {}
 	});
 	ro.observe(b);
+	// 里面的内容长了、盒子高度没变（已经顶到最高）也要知道
+	if (hold) for (const c of b.children) ro.observe(c);
 }
 function dtWire(b) {
 	// 点输入框、或者用键盘跳到藏在屏幕下面的按钮：展开
@@ -324,7 +351,8 @@ function dtWire(b) {
 			if (!b.isConnected) return ro.disconnect();
 			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
 			const o = Math.round(b.offsetHeight - (b._dtK || innerHeight * DT_H));
-			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { b._dt = o; b.style.transform = `translateY(${o}px)`; }
+			// 高度变了（后读到的内容）：露出来的高度不变，同一帧里改位置、不走过渡（不然先往上冒一截再慢慢落回去，12/03 录像里看到的）；正在滑（刚弹出来）就让它接着滑到新位置
+			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { const mv = b.classList.contains('dtmv'), go = b.getAnimations && b.getAnimations().some((x) => x.playState === 'running'); if (!go) b.classList.remove('dtmv'); b._dt = o; b.style.transform = `translateY(${o}px)`; void b.offsetWidth; if (mv) b.classList.add('dtmv'); }
 		});
 		ro.observe(b);
 	}

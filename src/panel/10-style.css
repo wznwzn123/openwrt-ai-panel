@@ -96,7 +96,7 @@ h1,h2,h3{letter-spacing:-.02em}
 /* 系统字体调大（130%）时数字和单位放不下：单位换到下一行，两列不叠在一起（11/27 全面检查第 32 条） */
 .mrates b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:3px;font-size:30px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}.mrates b small{font-size:.62em;font-weight:650}
 .mchart{display:block;width:100%;height:120px;margin-top:6px;border-top:.5px solid var(--line)}
-.mtot{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0 2px}.mtot b{font-size:28px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtot{display:flex;gap:2px 22px;flex-wrap:wrap;margin:14px 0 2px}.mtot b{font-size:clamp(22px,7.4vw,28px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .msub{font-size:13px;margin-bottom:6px}
 .mrow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:15.5px}.mrow svg{width:18px;height:18px;flex:none;color:var(--muted)}.mrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
 .mdev{display:flex;align-items:center;gap:28px;margin-top:12px}.mdev>b{font-size:54px;font-weight:700;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums}.mdev .muted{font-size:15px;line-height:1.55}.mdev .faint{opacity:.7;font-size:14px}
@@ -732,8 +732,12 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .dock,:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .dock,:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
-:root.glass .modal{background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-:root.glass .modal.clear{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root.glass .modal{background:transparent;animation:none}
+/* 12/03 第 3 项：遮罩的暗色和模糊放在垫层（::before）上。以前直接放在 .modal 上，浏览器把它当成「磨砂的边界」，里面弹窗自己的磨砂只能磨到这一层、磨不到后面的页面，后面的字透过弹窗看得出灰影 */
+:root.glass .modal::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;animation:mvIn .3s var(--ease) both}
+:root.glass .modal.closing::before{animation:mvOut .3s var(--ease) both}
+@keyframes mvIn{from{opacity:0}}@keyframes mvOut{to{opacity:0}}
+:root.glass .modal.clear::before{display:none}
 :root.glass .modalbox{background:rgba(242,242,247,.74);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 20px 60px rgba(0,0,0,.22)}
 :root.glass.dark .modalbox{background:rgba(30,30,34,.74);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 20px 60px rgba(0,0,0,.5)}
 :root.glass .modalbox .card{background:rgba(255,255,255,.86)}:root.glass.dark .modalbox .card{background:rgba(52,52,58,.66)}
@@ -769,7 +773,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
 :root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
 :root.lowfx.glass .modalbox{background:rgba(242,242,247,.97)}:root.lowfx.glass.dark .modalbox{background:rgba(30,30,34,.97)}
-:root.lowfx.glass .modal{background:rgba(0,0,0,.32)}
+:root.lowfx.glass .modal::before{background:rgba(0,0,0,.32)}
 :root.lowfx .top,:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
 :root.lowfx.dark .top,:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 

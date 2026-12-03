@@ -7,7 +7,7 @@
 # 默认是加速模式（fast.js：动画 1 毫秒、1 秒以下的等待改成等动画停）；PANEL_REAL=1 用真动画（发正式版前再跑一遍全套）
 cd "$(dirname "$0")" || exit 1
 mkdir -p shots
-ALL="main me devname devcard heic busytext aiask oldbrowser cssfallback wifi guest plan own qnode quickedit lan edition apps store ndiag mon pf wan lanset wisp rl oaf sched svcsw fwup split splitpx sidesw apphome nikki subflow xpage hotui tour relay fileconflict leak topbar svc auto pxs logincode update ufail updbanner verfix run nav net dash wd toast push swpush asw pause traf menu sc back speed bk quick lock loginpw lfull sec daily lite theme hosted pair rotate svcexp barcolor forcepage fbreply notice chat files offline layout"
+ALL="main me devname devcard heic busytext aiask oldbrowser cssfallback wifi guest plan own qnode quickedit lan edition apps store ndiag mon pf wan lanset wisp rl oaf sched svcsw fwup split splitpx sidesw apphome nikki subflow xpage hotui tour relay fileconflict leak topbar svc auto pxs logincode update ufail updbanner verfix run nav net dash wd toast push swpush asw pause traf menu sc back speed bk quick lock loginpw lfull sec daily lite theme hosted pair rotate svcexp barcolor smallfix forcepage fbreply notice chat files offline layout"
 [ $# -gt 0 ] && ALL="$*"
 echo "模式：$([ "$PANEL_REAL" = 1 ] && echo 真动画 || echo 加速)"
 T0=$(date +%s)
