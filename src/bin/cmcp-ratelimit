@@ -123,7 +123,8 @@ function nft_rules(P, G) {
 	// 访客网络：整个网段共用一个下载额度、一个上传额度（直连走 forward，走代理的在 input / output）
 	if (G?.down) { push(o, sprintf('\tlimit gd { rate over %d kbytes/second burst %d kbytes }', kB(G.down), kB(G.down))); push(fwd, sprintf('ip daddr %s limit name "gd" drop', G.net)); push(outp, sprintf('ip daddr %s limit name "gd" drop', G.net)); }
 	if (G?.up) { push(o, sprintf('\tlimit gu { rate over %d kbytes/second burst %d kbytes }', kB(G.up), kB(G.up))); push(fwd, sprintf('ip saddr %s limit name "gu" drop', G.net)); push(inp, sprintf('ip saddr %s limit name "gu" drop', G.net)); }
-	for (let c in [['fwd', 'forward', fwd], ['inp', 'input', inp], ['outp', 'output', outp]]) {
+	// 链名不能叫 fwd（nft 的关键字，整个文件语法错、表建不起来）：12/04 用真的 nft 测出来，6.0 起 fw4 的限速一直没加上
+	for (let c in [['rl_fwd', 'forward', fwd], ['rl_in', 'input', inp], ['rl_out', 'output', outp]]) {
 		push(o, sprintf('\tchain %s {', c[0]), sprintf('\t\ttype filter hook %s priority -5; policy accept;', c[1]));
 		for (let r in c[2]) push(o, '\t\t' + r);
 		push(o, '\t}');
@@ -196,6 +197,13 @@ function apply(force) {
 		let cmds = ['nft delete table ' + NT + ' 2>/dev/null'];
 		if (length(P) || G) { writefile(TMP + '/cmcp_rl.nft', nft_rules(P, G)); push(cmds, 'nft -f ' + L.shq(TMP + '/cmcp_rl.nft')); }
 		run(cmds);
+		// 加完核对（12/04）：表真的建起来了（原来不核对，链名是关键字整个文件被拒，面板照样说限速了）
+		if ((length(P) || G) && !RUN && index(L.sh('nft list table ' + NT), 'hook forward') < 0) {
+			unlink(SIG);
+			let why = '防火墙没接受限速规则';
+			writefile(FAILF, sprintf('%J', { sig, hl: true, why }));
+			return { ok: false, why, n: length(P), guest: !!G, changed: true };
+		}
 		let inc = nft_inc(P, G), old = readfile(INC);
 		if ((old ?? '') != inc) {
 			if (length(inc)) { L.sh('mkdir -p ' + L.shq(replace(INC, /\/[^\/]*$/, ''))); writefile(INC, inc); } else unlink(INC);

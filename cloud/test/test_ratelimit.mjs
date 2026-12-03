@@ -6,7 +6,7 @@ import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 const UC = process.env.UCODE;
 if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
@@ -34,8 +34,13 @@ try {
 	ok('只限有上限的设备（都是 0 的不算）', o.n === 1);
 	ok('nft：下载 10 Mbps = 1250 kbytes/s、上传 2 Mbps = 250 kbytes/s，命名限速', /limit d0 \{ rate over 1250 kbytes\/second burst 1250 kbytes \}/.test(nf) && /limit u0 \{ rate over 250 kbytes\/second/.test(nf), nf);
 	ok('nft：IPv4、IPv6 都限，不限 fe80 和失效的邻居', /ip daddr 192\.168\.1\.20 limit name "d0" drop/.test(nf) && /ip6 daddr 2408:8000::20 limit name "d0" drop/.test(nf) && !/fe80/.test(nf) && !/192\.168\.1\.99/.test(nf));
-	ok('nft：直连（forward）和走代理（input / output）都限，下载用同一个额度', /chain fwd \{\n\t\ttype filter hook forward priority -5;[^}]*ip daddr 192\.168\.1\.20 limit name "d0" drop[^}]*ip saddr 192\.168\.1\.20 limit name "u0" drop/.test(nf) && /chain outp \{[^}]*ip daddr 192\.168\.1\.20 limit name "d0" drop/.test(nf) && /chain inp \{[^}]*ip saddr 192\.168\.1\.20 limit name "u0" drop/.test(nf), nf);
+	ok('nft：直连（forward）和走代理（input / output）都限，下载用同一个额度', /chain rl_fwd \{\n\t\ttype filter hook forward priority -5;[^}]*ip daddr 192\.168\.1\.20 limit name "d0" drop[^}]*ip saddr 192\.168\.1\.20 limit name "u0" drop/.test(nf) && /chain rl_out \{[^}]*ip daddr 192\.168\.1\.20 limit name "d0" drop/.test(nf) && /chain rl_in \{[^}]*ip saddr 192\.168\.1\.20 limit name "u0" drop/.test(nf), nf);
 	ok('nft：先删旧表再装', /nft delete table inet cmcp_rl[\s\S]*nft -f/.test(runs()), runs());
+	// 12/04：生成的文件真的 nft 能认（原来链名叫 fwd 是 nft 的关键字，整个文件语法错，fw4 上的限速一直没加上；只记命令的测法测不出来）
+	if (spawnSync('sh', ['-c', 'command -v unshare && command -v nft']).status === 0) {
+		const chk = spawnSync('unshare', ['-rn', 'sh', '-c', 'nft -f ' + JSON.stringify(TMP + '/cmcp_rl.nft') + ' && nft list table inet cmcp_rl'], { encoding: 'utf8' });
+		ok('nft：真的 nft 能建这张表（转发、入站、出站三个钩子都在）', chk.status === 0 && /hook forward/.test(chk.stdout) && /hook input/.test(chk.stdout) && /hook output/.test(chk.stdout), chk.stderr);
+	}
 	const inc = fs.existsSync(INC) ? fs.readFileSync(INC, 'utf8') : '';
 	ok('开着流量卸载：只让被限速的设备的已建立连接在 fw4 最前面放行（不进卸载），并重载 fw4', /ip daddr \{ 192\.168\.1\.20 \} ct state established,related accept/.test(inc) && /ip6 saddr \{ 2408:8000::20 \} ct state established,related accept/.test(inc) && !/192\.168\.1\.30/.test(inc) && /fw4 reload/.test(runs()), inc);
 	clr();
@@ -70,7 +75,7 @@ try {
 	clr(); o = JSON.parse(await rl('apply', { CMCP_RL_GNET: '192.168.66.1' }));
 	let gf = fs.readFileSync(TMP + '/cmcp_rl.nft', 'utf8');
 	ok('nft：访客整个网段共用一个下载 2500、上传 500 kbytes/s', o.guest === true && /limit gd \{ rate over 2500 kbytes\/second burst 2500 kbytes \}/.test(gf) && /limit gu \{ rate over 500 kbytes\/second/.test(gf), gf);
-	ok('nft：直连（forward）和走代理（input / output）都算进同一个额度', /chain fwd \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf) && /chain outp \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop/.test(gf) && /chain inp \{[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf), gf);
+	ok('nft：直连（forward）和走代理（input / output）都算进同一个额度', /chain rl_fwd \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf) && /chain rl_out \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop/.test(gf) && /chain rl_in \{[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf), gf);
 	ok('nft：开着流量卸载时访客网段不进卸载', /ip daddr \{ 192\.168\.66\.0\/24 \} ct state established,related accept/.test(fs.readFileSync(INC, 'utf8')));
 	fs.writeFileSync(LEASES, '1900000000 aa:bb:cc:00:00:01 192.168.66.120 phone *\n'); fs.writeFileSync(NEIGH, '');
 	fs.writeFileSync(ETC + '/ratelimit.json', JSON.stringify({ 'aa:bb:cc:00:00:01': { down: 1000, up: 0 } }));

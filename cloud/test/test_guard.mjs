@@ -59,6 +59,11 @@ log('luci: failed login on /admin for root from 198.51.100.8');
 run();
 const nft = fs.readFileSync(NFT, 'utf8');
 ok('10 分钟内错到 5 次：建好自己的防火墙表，封 1 小时（3600 秒）', /^-f /m.test(nft) && /add element inet cmcp_ban v4 \{ 198\.51\.100\.7 timeout 3600s \}/.test(nft), nft);
+// 12/04：建表的文件真的 nft 能认（原来链名叫 fwd 是 nft 的关键字，整个文件语法错，fw4 上自动拉黑一直没生效；假的 nft 测不出来）
+if (spawnSync('sh', ['-c', 'command -v unshare && command -v nft']).status === 0) {
+	const chk = spawnSync('unshare', ['-rn', 'sh', '-c', 'nft -f ' + JSON.stringify(T + '/cmcp_ban.nft') + ' && nft list table inet cmcp_ban'], { encoding: 'utf8' });
+	ok('真的 nft 能建自动拉黑的表（入站、转发两个钩子）', chk.status === 0 && /hook input/.test(chk.stdout) && /hook forward/.test(chk.stdout), chk.stderr + chk.stdout);
+}
 ok('封了就推送，地址只显示前半段，说明到期自动解开、能手动解封', /warn\|ban\|已自动封禁 198\.51\.\*\.\*\|.*到期自动解开.*解封/.test(notes()) && !/198\.51\.100\.7/.test(notes()), notes());
 ok('只错 1 次的不封', !/198\.51\.100\.8/.test(nft));
 for (let i = 0; i < 6; i++) ssh_fail('192.168.1.50');

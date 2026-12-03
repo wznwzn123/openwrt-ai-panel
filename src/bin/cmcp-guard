@@ -61,8 +61,9 @@ function ban_tool() {
 function ban_setup(tool) {
 	if (tool == 'nft') {
 		if (sh('nft list table inet cmcp_ban >/dev/null 2>&1 && echo y') == '') {
+			// 链名不能叫 fwd（nft 的关键字，整个文件语法错、表建不起来）：12/04 用真的 nft 测出来，6.0 起 fw4 的自动拉黑一直没生效
 			let f = T + '/cmcp_ban.nft';
-			writefile(f, 'table inet cmcp_ban {\n\tset v4 { type ipv4_addr; flags timeout; }\n\tset v6 { type ipv6_addr; flags timeout; }\n\tchain input { type filter hook input priority -5; policy accept; ip saddr @v4 drop; ip6 saddr @v6 drop; }\n\tchain fwd { type filter hook forward priority -5; policy accept; ip saddr @v4 drop; ip6 saddr @v6 drop; }\n}\n');
+			writefile(f, 'table inet cmcp_ban {\n\tset v4 { type ipv4_addr; flags timeout; }\n\tset v6 { type ipv6_addr; flags timeout; }\n\tchain input { type filter hook input priority -5; policy accept; ip saddr @v4 drop; ip6 saddr @v6 drop; }\n\tchain ban_fwd { type filter hook forward priority -5; policy accept; ip saddr @v4 drop; ip6 saddr @v6 drop; }\n}\n');
 			sh('nft -f ' + shq(f));
 		}
 		return true;
