@@ -5,8 +5,11 @@
  *   只能上外网，进不了家里网络和路由器后台（只放行 DHCP、DNS），访客之间也互相看不到（isolate）。
  *   DNS 直接给公共 DNS（223.5.5.5、119.29.29.29）：不经过路由器上的代理插件，访客默认直连（风险 11）。
  * 有家里 Wi-Fi 的频段都开（同名同密码），只有一个就开那一个（用户 11/25 定）。
- * 第一次打开要加网络、防火墙、DHCP 设置：用「90 秒确认」（cmcp-netguard），家里网络出问题会自动撤销。 */
-const GU_UNTIL = ETC + '/guest_until', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5.5,119.29.29.29';
+ * 第一次打开要加网络、防火墙、DHCP 设置：用「90 秒确认」（cmcp-netguard），家里网络出问题会自动撤销。
+ * 12/03 第 6b 项（用户 18:2x 定）：能选「一直开着」（不写 guest_until，看门狗不关，不提醒）；密码「每次打开换新」或「固定」
+ *   （自己输，不能跟家里 Wi-Fi 一样，关了再开还是它）；整个访客网络共用一个限速上限（cmcp-ratelimit 按访客网段生成规则）。
+ *   这些设置存 guest.json：{ fixed, key, limit: { down, up }（kbit/s）, at（上次打开的时间） }。 */
+const GU_UNTIL = ETC + '/guest_until', GU_CFG = ETC + '/guest.json', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5.5,119.29.29.29';
 const GU_HOURS = [2, 24, 168];
 
 function v4int(ip) {
@@ -86,6 +89,15 @@ function gu_can() {
 	return { radios: ok };
 }
 function gu_until() { let u = +trim(readfile(GU_UNTIL) ?? '0'); return u > 0 ? u : 0; }
+// 限速能不能用（跟 40-rl.uc 的 rl_caps 一样；那个文件在后面，这里调不到）
+function gu_rl_caps() {
+	let c = null;
+	try { c = json(trim(sh(SBIN + '/cmcp-ratelimit caps').out)); } catch (e) {}
+	return type(c) == 'object' ? c : { ok: false, why: '路由器上的限速程序没装好，先一键更新' };
+}
+function gu_cfg() { let o = cmcp_readj(GU_CFG, {}); return type(o) == 'object' ? o : {}; }
+// 固定密码（没设就是 null）；Wi-Fi 设置页改家里密码时也用它查重
+function gu_fixed_key() { let c = gu_cfg(); return c.fixed && type(c.key) == 'string' && length(c.key) ? c.key : null; }
 function gu_net_addr() {
 	for (let s in (uci_load('network') ?? [])) if (s['.name'] == GU_NET) return s.ipaddr ?? null;
 	return null;
@@ -112,16 +124,22 @@ function gu_state() {
 		push(bands, { id: g.device, name: x ? x.nm : g.device, up });
 	}
 	// 刚打开 40 秒内 Wi-Fi 还在启动，不算「没开起来」
-	if (time() - (stat(GU_UNTIL)?.mtime ?? 0) < 40) for (let b in bands) if (b.up === false) b.up = null;
+	let cfg = gu_cfg(), lim = type(cfg.limit) == 'object' ? cfg.limit : {};
+	if (time() - (+cfg.at || stat(GU_UNTIL)?.mtime || 0) < 40) for (let b in bands) if (b.up === false) b.up = null;
 	let u = gu_until(), addr = gu_net_addr();
 	if (on && u && u <= time()) on = false; // 到点了，看门狗马上会关
 	return {
-		can: !c.why, why: c.why ?? null, on, until: on ? u : 0, left: on && u ? u - time() : 0,
-		ssid: length(gs) ? gs[0].ssid : null, key: on && length(gs) ? (gs[0].key ?? '') : null,
+		can: !c.why, why: c.why ?? null, on, until: on ? u : 0, left: on && u ? u - time() : 0, forever: on && !u,
+		ssid: length(gs) ? gs[0].ssid : null, key: on && length(gs) ? (gs[0].key ?? '') : gu_fixed_key(), fixed: !!gu_fixed_key(),
+		limit: { down: +lim.down || 0, up: +lim.up || 0 },
 		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending()
 	};
 }
-P.guest_get = function() { return gu_state(); };
+P.guest_get = function(a) {
+	let s = gu_state();
+	if (a?.caps) s.caps = gu_rl_caps(); // 限速能不能用（面板打开限速设置时才要，省一次进程）
+	return s;
+};
 
 // 新密码：去掉容易看错的 0 o 1 l i，分成三段好念
 function gu_key() {
@@ -158,17 +176,20 @@ P.guest_set = function(a) {
 		}
 		return gu_state();
 	}
+	// extend：一直开着的改成 h 小时后关；定时的往后延；0 = 改成一直开着
 	if (exists(a ?? {}, 'extend')) {
 		let h = +a.extend, s = gu_state();
-		if (index(GU_HOURS, h) < 0) die('只能延长 2 小时、1 天或 7 天');
+		if (h != 0 && index(GU_HOURS, h) < 0) die('只能延长 2 小时、1 天、7 天或一直开着');
 		if (!s.on) die('访客 Wi-Fi 已经关了，重新打开就行');
+		if (h == 0) { unlink(GU_UNTIL); return gu_state(); }
 		let u = gu_until(), nu = (u > time() ? u : time()) + h * 3600;
 		if (nu > time() + 7 * 86400) nu = time() + 7 * 86400;
 		writefile(GU_UNTIL, '' + nu);
 		return gu_state();
 	}
-	let h = +(a?.hours ?? 0);
-	if (index(GU_HOURS, h) < 0) die('只能开 2 小时、1 天或 7 天');
+	// hours：2 / 24 / 168，0 = 一直开着
+	let h = a?.hours == null ? -1 : +a.hours;
+	if (h != 0 && index(GU_HOURS, h) < 0) die('只能开 2 小时、1 天、7 天或一直开着');
 	let c = gu_can();
 	if (c.why) { if (c.hw) compat_die('wifi', c.why); die(c.why); }
 	ng_busy();
@@ -198,7 +219,7 @@ P.guest_set = function(a) {
 		push(cmds, U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option'));
 		push(cmds, U + ' add_list ' + shq('dhcp.' + GU_NET + '.dhcp_option=' + GU_DNS));
 	}
-	let key = gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
+	let key = gu_fixed_key() ?? gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
 	for (let x in c.radios) {
 		let sid = 'cmcp_guest_' + x.id;
 		want[sid] = 1;
@@ -226,10 +247,60 @@ P.guest_set = function(a) {
 		if (setup) { sh(join('; ', map(cfgs, (f) => U + ' revert ' + f + '; cp -f ' + shq(NG + '/files/' + f) + ' ' + shq(ucdir() + '/' + f))) + '; rm -rf ' + shq(NG)); }
 		die('打开失败，没有改：' + trim_nl(r.out));
 	}
-	writefile(GU_UNTIL, '' + (time() + h * 3600));
+	if (h) writefile(GU_UNTIL, '' + (time() + h * 3600)); else unlink(GU_UNTIL);
+	let cfg = gu_cfg(); cfg.at = time(); cmcp_writej(GU_CFG, cfg);
+	// 设了限速：第一次打开要等防火墙重新加载完再生成（fw3 重新加载会冲掉规则；看门狗 30 秒内也会补）
+	if (cfg.limit && stat(SBIN + '/cmcp-ratelimit')) bg((setup ? 'sleep 8; ' : '') + SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	if (setup) bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s CMCP_GUEST_ETC=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), shq(ETC), SBIN, tok));
 	else gu_reload('wifi reload');
 	let s = gu_state();
 	s.token = tok; s.wait = tok ? NG_WAIT : 0;
 	return s;
+};
+
+// 访客 Wi-Fi 的设置（12/03 第 6b 项）：
+//   { key: '自己的密码' } 固定密码；{ key: null } 改回每次打开换新（开着的话马上换一个新的）
+//   { limit: { down, up } } 整个访客网络的限速（kbit/s，0 = 不限）
+P.guest_cfg = function(a) {
+	let cfg = gu_cfg(), U = conf().uci;
+	if (exists(a ?? {}, 'limit')) {
+		let n = (v, what) => {
+			v = +(v ?? 0);
+			if (v != v || v < 0) die(what + '不对');
+			if (v > 0 && v < 100) die(what + '最小 0.1 Mbps');
+			if (v > 10000000) die(what + '最大 10000 Mbps');
+			return +sprintf('%.0f', v);
+		};
+		let down = n(a.limit?.down, '下载上限'), up = n(a.limit?.up, '上传上限');
+		if (down || up) {
+			let c = gu_rl_caps();
+			if (!c.ok) compat_die('ratelimit', c.why);
+			cfg.limit = { down, up };
+		} else delete cfg.limit;
+		cmcp_writej(GU_CFG, cfg);
+		// 看门狗只在有 ratelimit.json 时才每 30 秒检查一次规则在不在（防火墙重新加载会冲掉）：没有就建一个空的
+		if (cfg.limit && !stat(ETC + '/ratelimit.json')) cmcp_writej(ETC + '/ratelimit.json', {});
+		sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
+		return gu_state();
+	}
+	if (!exists(a ?? {}, 'key')) die('要改什么？');
+	let k = a.key == null || a.key === '' ? null : '' + a.key;
+	if (k != null) {
+		key_check(k);
+		for (let s in (uci_load('wireless') ?? [])) if (s['.type'] == 'wifi-iface' && s.cmcp_guest != '1' && s.mode != 'sta' && s.key == k) die('不能跟家里 Wi-Fi 的密码一样');
+		cfg.fixed = true; cfg.key = k;
+	} else { delete cfg.fixed; delete cfg.key; }
+	let s = gu_state(), cmds = [];
+	// 开着：马上换成新密码（固定的就用它，改回随机的换一个新的）；关着：下次打开时用
+	if (s.on) {
+		let nk = k ?? gu_key();
+		for (let g in gu_secs()) push(cmds, U + ' set ' + shq('wireless.' + g['.name'] + '.key=' + nk));
+	}
+	cmcp_writej(GU_CFG, cfg);
+	if (length(cmds)) {
+		let r = sh(join(' && ', cmds) + ' && ' + U + ' commit wireless');
+		if (r.code != 0) die('改不了密码：' + trim_nl(r.out));
+		gu_reload('wifi reload');
+	}
+	return gu_state();
 };

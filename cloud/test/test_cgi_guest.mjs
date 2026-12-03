@@ -1,4 +1,5 @@
 // 6.0 第 15 项：访客 Wi-Fi——单独的网络和防火墙区域、随机密码、两个频段都开、到点自动关、第一次打开要 90 秒确认
+// 12/03 第 6b 项：一直开着、固定密码（不能跟家里一样）、整个访客网络共用限速（guest_cfg）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_guest.mjs（在 cloud 目录里运行）
 // uci 用 test/fake/uci.py 代替；等待时间改成 3 秒；重新加载只记下来不真跑；会写 /tmp/dhcp.leases（跑完还原）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -14,6 +15,9 @@ const D = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpguest-'));
 const CFG = D + '/config', SB = D + '/sbin', NG = D + '/ng', RUN = D + '/reload.log', NOTE = D + '/notify.log';
 const LEASES = '/tmp/dhcp.leases', LBAK = fs.existsSync(LEASES) ? fs.readFileSync(LEASES) : null;
 fs.mkdirSync(CFG); fs.mkdirSync(SB);
+const RLOG = D + '/rl.log';
+// 限速程序换成假的：caps 看 RLCAPS，apply 记一笔
+fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nif [ "$1" = caps ]; then if [ -n "$RLCAPS" ]; then echo "$RLCAPS"; else echo '{"ok":true,"mode":"nft"}'; fi; else echo "$@" >> ${RLOG}; fi\n`); fs.chmodSync(SB + '/cmcp-ratelimit', 0o755);
 for (const b of ['cmcp-netguard', 'cmcp-guest']) { fs.copyFileSync(path.resolve('../src/bin/' + b), SB + '/' + b); fs.chmodSync(SB + '/' + b, 0o755); }
 fs.writeFileSync(SB + '/cmcp-notify', `#!/bin/sh\necho "$@" >> ${NOTE}\n`); fs.chmodSync(SB + '/cmcp-notify', 0o755);
 fs.writeFileSync(SB + '/cmcp-compat', '#!/bin/sh\nexit 0\n'); fs.chmodSync(SB + '/cmcp-compat', 0o755);
@@ -91,14 +95,14 @@ const reset = (o = {}) => {
 	fs.writeFileSync(CFG + '/wireless', o.wl ?? WL); fs.writeFileSync(CFG + '/network', o.net ?? NET);
 	if (o.fw !== null) fs.writeFileSync(CFG + '/firewall', o.fw ?? FW);
 	fs.writeFileSync(CFG + '/dhcp', DH);
-	fs.rmSync(NG, { recursive: true, force: true }); fs.rmSync(D + '/guest_until', { force: true }); fs.rmSync(RUN, { force: true }); fs.rmSync(NOTE, { force: true });
+	fs.rmSync(NG, { recursive: true, force: true }); fs.rmSync(D + '/guest_until', { force: true }); fs.rmSync(D + '/guest.json', { force: true }); fs.rmSync(D + '/ratelimit.json', { force: true }); fs.rmSync(RLOG, { force: true }); fs.rmSync(RUN, { force: true }); fs.rmSync(NOTE, { force: true });
 };
 const R = (f) => fs.readFileSync(CFG + '/' + f, 'utf8');
 fs.writeFileSync(D + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30), uci: UCI, uci_dir: CFG, wifi_bin: D + '/wifi' }));
 const ENV = { CMCP_SBIN: SB, CMCP_NG: NG, CMCP_NG_WAIT: '3', CMCP_NG_RUN: RUN, CMCP_GUEST_ETC: D, CMCP_UCI: UCI, CMCP_UCI_DIR: CFG };
-const cgi = (method, params) => new Promise((z) => {
+const cgi = (method, params, env = {}) => new Promise((z) => {
 	const msg = { jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' }, body = JSON.stringify(msg);
-	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, ...ENV, CLAUDE_MCP_CONF: D + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
+	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, ...ENV, ...env, CLAUDE_MCP_CONF: D + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
 	let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; });
 	p.on('close', () => { const i = out.indexOf('\r\n\r\n'); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z(j || { raw: out }); });
 	p.stdin.end(body);
@@ -112,7 +116,9 @@ try {
 	let r = await cgi('guest_get');
 	ok('没开过：能开，现在关着', r.result?.can === true && r.result.on === false && r.result.net === null && r.result.key === null, JSON.stringify(r));
 	r = await cgi('guest_set', { on: true, hours: 5 });
-	ok('只能开 2 小时、1 天、7 天', /2 小时、1 天或 7 天/.test(r.error?.message || ''));
+	ok('只能开 2 小时、1 天、7 天或一直开着', /2 小时、1 天、7 天或一直开着/.test(r.error?.message || ''));
+	r = await cgi('guest_set', { on: true });
+	ok('没说开多久：不开', /一直开着/.test(r.error?.message || '') && !/cmcp_guest/.test(R('wireless')));
 	// ---- 第一次打开 ----
 	r = await cgi('guest_set', { on: true, hours: 2 });
 	const g = r.result || {};
@@ -174,6 +180,63 @@ try {
 	ok('看门狗跑 tick：关掉、推送', /option disabled '1'/.test(sec(wl, 'cmcp_guest_radio0')) && !fs.existsSync(D + '/guest_until') && /info guest 访客 Wi-Fi 已关/.test(fs.readFileSync(NOTE, 'utf8')) && runs()[0] === 'wifi reload');
 	fs.rmSync(NOTE, { force: true }); guest('tick');
 	ok('没开着的时候 tick 什么都不做', !fs.existsSync(NOTE));
+	// ---- 一直开着（12/03 第 6b 项）----
+	fs.rmSync(RUN, { force: true });
+	r = await cgi('guest_set', { on: true, hours: 0 });
+	ok('一直开着：不写到期时间、看门狗不会关', r.result?.on === true && r.result.forever === true && r.result.until === 0 && !fs.existsSync(D + '/guest_until'), JSON.stringify(r).slice(0, 300));
+	guest('tick');
+	ok('一直开着：tick 不关', /option disabled '0'/.test(sec(R('wireless'), 'cmcp_guest_radio0')) && !fs.existsSync(NOTE));
+	r = await cgi('guest_set', { extend: 24 });
+	ok('一直开着改成 1 天后关', r.result?.forever === false && Math.abs(r.result.until - (Date.now() / 1000 + 86400)) < 5 && fs.existsSync(D + '/guest_until'));
+	r = await cgi('guest_set', { extend: 0 });
+	ok('定时的改回一直开着', r.result?.forever === true && !fs.existsSync(D + '/guest_until'));
+	r = await cgi('guest_set', { extend: 5 });
+	ok('延长只能 2 小时、1 天、7 天或一直开着', /一直开着/.test(r.error?.message || ''));
+	// ---- 固定密码 ----
+	r = await cgi('guest_cfg', { key: 'Home-Pass-2024!' });
+	ok('固定密码不能跟家里 Wi-Fi 一样', /不能跟家里 Wi-Fi 的密码一样/.test(r.error?.message || ''), JSON.stringify(r));
+	r = await cgi('guest_cfg', { key: 'short' });
+	ok('固定密码至少 8 位', /至少 8 位/.test(r.error?.message || ''));
+	r = await cgi('guest_cfg', { key: '12345678' });
+	ok('太容易猜的不让用', /太容易被猜到/.test(r.error?.message || ''));
+	r = await cgi('guest_cfg', { key: '中文密码中文密码' });
+	ok('只能英文字母数字符号', /英文字母/.test(r.error?.message || ''));
+	fs.rmSync(RUN, { force: true });
+	r = await cgi('guest_cfg', { key: "Tea's-Room 2026" });
+	wl = R('wireless');
+	ok('开着设固定密码：马上换、两个频段都换、重新加载 Wi-Fi', r.result?.fixed === true && r.result.key === "Tea's-Room 2026" && ['radio0', 'radio1'].every((x) => sec(wl, 'cmcp_guest_' + x).includes("option key 'Tea'\\''s-Room 2026'")) && await waitFor(() => runs()[0] === 'wifi reload', 3000), JSON.stringify(r).slice(0, 300));
+	await cgi('guest_set', { on: false });
+	r = await cgi('guest_get');
+	ok('关着也看得到固定密码', r.result?.on === false && r.result.fixed === true && r.result.key === "Tea's-Room 2026");
+	r = await cgi('guest_set', { on: true, hours: 2 });
+	ok('固定密码：关了再开还是它', r.result?.key === "Tea's-Room 2026");
+	r = await cgi('wifi_set', { radios: [{ id: 'radio0', key: "Tea's-Room 2026" }] });
+	ok('家里 Wi-Fi 也不能改成访客的固定密码', /不能跟访客 Wi-Fi 的密码一样/.test(r.error?.message || ''), JSON.stringify(r).slice(0, 200));
+	fs.rmSync(RUN, { force: true });
+	r = await cgi('guest_cfg', { key: null });
+	ok('改回每次换新：开着马上换一个随机的', r.result?.fixed === false && /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/.test(r.result.key || '') && sec(R('wireless'), 'cmcp_guest_radio0').includes(r.result.key) && await waitFor(() => runs()[0] === 'wifi reload', 3000));
+	const k1 = r.result.key;
+	await cgi('guest_set', { on: false });
+	r = await cgi('guest_set', { on: true, hours: 2 });
+	ok('每次换新：再开换了一个', r.result?.key !== k1 && r.result.fixed === false);
+	// ---- 限速 ----
+	r = await cgi('guest_get');
+	ok('没设限速：不限，平时不查限速能不能用', r.result?.limit?.down === 0 && r.result.limit.up === 0 && r.result.caps === undefined);
+	r = await cgi('guest_get', { caps: true });
+	ok('打开限速设置时带上能不能用', r.result?.caps?.ok === true);
+	await waitFor(() => !execFileSync('ps', ['ax', '-o', 'args']).toString().includes(RUN), 5000); fs.rmSync(RUN, { force: true });
+	r = await cgi('guest_cfg', { limit: { down: 20000, up: 5000 } });
+	ok('设限速：存起来、马上生成规则、看门狗要的 ratelimit.json 建好', r.result?.limit?.down === 20000 && r.result.limit.up === 5000 && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000 && fs.readFileSync(RLOG, 'utf8').includes('apply') && JSON.stringify(JSON.parse(fs.readFileSync(D + '/ratelimit.json', 'utf8'))) === '{}', JSON.stringify(r).slice(0, 300));
+	await sleep(1500);
+	ok('设限速不重新加载 Wi-Fi 和网络', runs().length === 0, runs().join('|'));
+	for (const [p, re] of [[{ down: 50 }, /最小 0\.1 Mbps/], [{ down: -1 }, /下载上限不对/], [{ up: 2e7 }, /最大 10000 Mbps/]]) { r = await cgi('guest_cfg', { limit: p }); ok('限速不让设：' + re.source, re.test(r.error?.message || '')); }
+	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLCAPS: '{"ok":false,"why":"缺限速模块 kmod-ipt-hashlimit","pkg":"kmod-ipt-hashlimit"}' });
+	ok('缺限速模块：说清楚（-32020），设置不变', r.error?.code === -32020 && /kmod-ipt-hashlimit/.test(r.error.message) && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000);
+	fs.writeFileSync(D + '/ratelimit.json', '{"aa:bb:cc:00:00:01":{"down":1000,"up":0}}');
+	r = await cgi('guest_cfg', { limit: { down: 0, up: 0 } });
+	ok('取消限速：删掉设置、重新生成规则、设备限速不动', r.result?.limit?.down === 0 && !('limit' in JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8'))) && fs.readFileSync(D + '/ratelimit.json', 'utf8').includes('aa:bb:cc'));
+	r = await cgi('guest_cfg', {});
+	ok('什么都没给：报错', !!r.error);
 	// ---- 卸载 ----
 	// 前面的改动在后台还没记完的重新加载（cmcp-netguard、「sleep 1; …」）：等它们结束再数（机器忙的时候会晚几秒）
 	await waitFor(() => { const ps = execFileSync('ps', ['ax', '-o', 'args']).toString(); return !ps.includes(SB + '/cmcp-netguard') && !ps.includes(RUN); }, 30000);
@@ -224,7 +287,7 @@ try {
 	// ---- 权限 ----
 	const src = fs.readFileSync(path.resolve('../src/mcp/26-backup.uc'), 'utf8');
 	const grp = (n) => (src.match(new RegExp('\\t' + n + ": \\[([^\\]]*)\\]")) || [])[1] || '';
-	ok('子账号要「完全控制」', grp('net').includes("'guest_get'") && grp('net').includes("'guest_set'") && !grp('view').includes("'guest_"));
+	ok('子账号要「完全控制」', grp('net').includes("'guest_get'") && grp('net').includes("'guest_set'") && grp('net').includes("'guest_cfg'") && !grp('view').includes("'guest_"));
 	ok('看门狗每分钟调 tick；安装、卸载都带上', /cmcp-guest tick/.test(fs.readFileSync(path.resolve('../src/bin/cmcp-watchdog'), 'utf8')) && /cmcp-guest remove/.test(fs.readFileSync(path.resolve('../uninstall.sh'), 'utf8')) && /\/usr\/sbin\/cmcp-guest /.test(fs.readFileSync(path.resolve('../install.sh'), 'utf8')));
 } catch (e) { ok('出错：' + e.stack, false); }
 if (LBAK) fs.writeFileSync(LEASES, LBAK); else fs.rmSync(LEASES, { force: true });

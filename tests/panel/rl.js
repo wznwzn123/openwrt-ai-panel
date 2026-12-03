@@ -13,6 +13,8 @@ function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'lan_scan') return S.scan;
 	if (m === 'rl_get') return { devs: S.devs, caps: S.caps };
+	if (m === 'store_install') { S.calls.push({ m, p }); S.caps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { ok: true }; }
+	if (m === 'store_state') return { state: { st: 'ok', what: '安装「kmod-ipt-hashlimit」' } };
 	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps }; }
 	return mock.respond(m, p);
 }
@@ -74,6 +76,15 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
 		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
 		ok('用不了的固件：直接说原因，不弹设置', /缺 iptables 限速模块/.test(await page.textContent('#toast')) && !(await page.locator('.modal [data-r="down"]').count()));
+		// 12/03 第 6b 项：缺的是能装的模块（带 pkg）：主账号先问要不要装，装好接着打开限速设置
+		S.caps = { ok: false, mode: 'ipt', why: '缺限速模块 kmod-ipt-hashlimit', pkg: 'kmod-ipt-hashlimit', warn: null };
+		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
+		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
+		ok('缺能装的模块：问要不要装', /安装限速模块/.test(await page.locator('.modal').last().textContent()) && /kmod-ipt-hashlimit/.test(await page.locator('.modal').last().textContent()));
+		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(3500);
+		ok('装好：接着打开限速设置', S.calls.some((c) => c.m === 'store_install' && c.p.name === 'kmod-ipt-hashlimit') && (await page.locator('.modal [data-r="down"]').count()) === 1);
+		await page.locator('.modal').last().locator('[data-v="close"]').click().catch(() => {}); await W(400);
 		// 6.0 第 26 项：深度扫描
 		await page.locator('.modal').last().locator('[data-v="close"]').click().catch(() => {}); await W(400);
 		ok('设备页有「扫描」按钮', await page.locator('#dvScan').isVisible());

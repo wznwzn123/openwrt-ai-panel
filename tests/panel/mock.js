@@ -151,7 +151,8 @@ const WIFI = { st: null, keys: {}, sets: [], calls: [], pend: null, none: null, 
 		{ id: 'radio0', band: '2g', name: '2.4G', on: true, channel: 6, chans: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], wifi: { ssid: 'Home', hidden: false, kind: 'psk', key: true }, sta: null },
 		{ id: 'radio1', band: '5g', name: '5G', on: true, channel: 'auto', chans: [36, 40, 44, 48, 149, 153, 157, 161, 165], wifi: { ssid: 'Home-5G', hidden: false, kind: 'psk', key: true }, sta: null }], same: false };
 	WIFI.keys = { radio0: 'Home-Pass-2024!', radio1: 'Home-Pass-2024!' }; WIFI.sets = []; WIFI.calls = []; WIFI.pend = null; WIFI.none = null;
-	WIFI.g = { can: true, why: null, on: false, until: 0, left: 0, ssid: null, key: null, bands: [], devs: 0, net: null }; WIFI.gsets = []; WIFI.gwhat = null;
+	WIFI.g = { can: true, why: null, on: false, until: 0, left: 0, forever: false, ssid: null, key: null, fixed: false, limit: { down: 0, up: 0 }, bands: [], devs: 0, net: null }; WIFI.gsets = []; WIFI.gwhat = null;
+	WIFI.gcfg = []; WIFI.gcaps = { ok: true, mode: 'nft', why: null, pkg: null, warn: null }; WIFI.inst = []; WIFI.instSt = 'ok';
 } };
 WIFI.reset();
 const wfPend = () => (WIFI.pend && WIFI.pend.until > Date.now() ? { token: WIFI.pend.token, what: WIFI.gwhat || 'Wi-Fi 设置', left: Math.ceil((WIFI.pend.until - Date.now()) / 1000) } : null);
@@ -288,14 +289,28 @@ function respond(method, p) {
 	case 'dev_own': return { own: JSON.parse(JSON.stringify(OWNM.own)), limit: OWNM.limit, ...(OWNM.sub ? { cands: OWNM.cands } : {}) };
 	case 'dev_claim': OWNM.calls.push(['claim', p.mac]); OWNM.own[p.mac] = { uid: 'kidaaaaaaaa2', ok: false, how: 'claim', at: 1 }; return { ok: true, own: OWNM.own[p.mac] };
 	case 'dev_own_set': OWNM.calls.push(['set', p.mac, p.uid]); if (p.uid) OWNM.own[p.mac] = { uid: p.uid, ok: true, how: 'set', at: 1 }; else delete OWNM.own[p.mac]; return { ok: true, own: JSON.parse(JSON.stringify(OWNM.own)) };
-	case 'guest_get': return { ...JSON.parse(JSON.stringify(WIFI.g)), pending: wfPend() };
+	case 'guest_get': return { ...JSON.parse(JSON.stringify(WIFI.g)), pending: wfPend(), ...(p.caps ? { caps: JSON.parse(JSON.stringify(WIFI.gcaps)) } : {}) };
+	// 12/03 第 6b 项：固定密码 / 每次换新、共用限速
+	case 'guest_cfg': {
+		WIFI.gcfg.push(p); const G = WIFI.g;
+		if ('limit' in p) { if ((p.limit.down || p.limit.up) && !WIFI.gcaps.ok) throw new Error(WIFI.gcaps.why); G.limit = { down: p.limit.down || 0, up: p.limit.up || 0 }; return JSON.parse(JSON.stringify(G)); }
+		if (p.key === 'Home-Pass-2024!') throw new Error('不能跟家里 Wi-Fi 的密码一样');
+		if (p.key) { G.fixed = true; G.key = p.key; } else { G.fixed = false; G.key = G.on ? 'n3w5-k7m2-qq' + (WIFI.gcfg.length % 10) : null; }
+		return JSON.parse(JSON.stringify(G));
+	}
+	case 'store_install': WIFI.inst.push(p.name); return { ok: true, need: { kb: 20, n: 1 } };
+	case 'store_state': { const st = WIFI.instSt; if (st === 'ok' && WIFI.inst.length) WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { state: { st, what: '安装「kmod-ipt-hashlimit」', msg: st === 'fail' ? '下载失败' : '' } }; }
 	case 'guest_set': {
 		WIFI.gsets.push(p); const G = WIFI.g, now = Math.floor(Date.now() / 1000);
-		if (p.on === false) { Object.assign(G, { on: false, until: 0, left: 0, key: null, bands: [], devs: 0 }); return { ...G }; }
-		if ('extend' in p) { if (!G.on) throw new Error('访客 Wi-Fi 已经关了，重新打开就行'); G.until = Math.min(G.until + p.extend * 3600, now + 7 * 86400); G.left = G.until - now; return { ...G }; }
-		if (![2, 24, 168].includes(p.hours)) throw new Error('只能开 2 小时、1 天或 7 天');
+		if (p.on === false) { Object.assign(G, { on: false, until: 0, left: 0, forever: false, key: G.fixed ? G.key : null, bands: [], devs: 0 }); return { ...G }; }
+		if ('extend' in p) {
+			if (!G.on) throw new Error('访客 Wi-Fi 已经关了，重新打开就行');
+			if (p.extend === 0) Object.assign(G, { until: 0, left: 0, forever: true }); else { G.until = Math.min((G.forever ? now : G.until) + p.extend * 3600, now + 7 * 86400); G.left = G.until - now; G.forever = false; }
+			return { ...G };
+		}
+		if (![0, 2, 24, 168].includes(p.hours)) throw new Error('只能开 2 小时、1 天、7 天或一直开着');
 		const first = !G.net;
-		Object.assign(G, { on: true, until: now + p.hours * 3600, left: p.hours * 3600, ssid: 'Home-Guest', key: 'k7m2-p9xw-4hr' + (WIFI.gsets.length % 10), bands: [{ id: 'radio0', name: '2.4G', up: null }, { id: 'radio1', name: '5G', up: null }], devs: 0, net: '192.168.66.1' });
+		Object.assign(G, { on: true, until: p.hours ? now + p.hours * 3600 : 0, left: p.hours * 3600, forever: !p.hours, ssid: 'Home-Guest', key: G.fixed ? G.key : 'k7m2-p9xw-4hr' + (WIFI.gsets.length % 10), bands: [{ id: 'radio0', name: '2.4G', up: null }, { id: 'radio1', name: '5G', up: null }], devs: 0, net: '192.168.66.1' });
 		let token = null; if (first) { WIFI.pend = { token: 'gu' + 'y'.repeat(14), until: Date.now() + (WIFI.wait || 90) * 1000 }; WIFI.gwhat = '访客 Wi-Fi'; token = WIFI.pend.token; }
 		return { ...G, token, wait: token ? (WIFI.wait || 90) : 0 };
 	}

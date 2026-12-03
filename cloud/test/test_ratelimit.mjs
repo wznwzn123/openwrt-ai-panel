@@ -62,6 +62,35 @@ try {
 	ok('iptables：已建立的连接放行（不进 FLOWOFFLOAD），FORWARD / INPUT / OUTPUT 第一条跳过来，先删旧的', /-A CMCP_RL -d 192\.168\.1\.21 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT/.test(ip) && /iptables -I FORWARD 1 -j CMCP_RL/.test(ip) && /iptables -I OUTPUT 1 -j CMCP_RL/.test(ip) && /while iptables -D FORWARD -j CMCP_RL/.test(ip) && ip.indexOf('-D FORWARD') < ip.indexOf('-I FORWARD'));
 	clr(); await rl('off', { CMCP_RL_MODE: 'ipt' });
 	ok('iptables：off 把链删掉、不再跳过来', /iptables -F CMCP_RL/.test(runs()) && /iptables -X CMCP_RL/.test(runs()) && !/-I FORWARD/.test(runs()));
+	// ---- 访客 Wi-Fi 共用限速（12/03 第 6b 项）----
+	fs.writeFileSync(ETC + '/ratelimit.json', '{}');
+	fs.writeFileSync(ETC + '/guest.json', JSON.stringify({ fixed: true, key: 'x', limit: { down: 20000, up: 4000 } }));
+	clr(); o = JSON.parse(await rl('apply', { CMCP_RL_GNET: '' }));
+	ok('访客网络还没建：不生成', o.guest === false && o.n === 0 && !/nft -f/.test(runs()), runs());
+	clr(); o = JSON.parse(await rl('apply', { CMCP_RL_GNET: '192.168.66.1' }));
+	let gf = fs.readFileSync(TMP + '/cmcp_rl.nft', 'utf8');
+	ok('nft：访客整个网段共用一个下载 2500、上传 500 kbytes/s', o.guest === true && /limit gd \{ rate over 2500 kbytes\/second burst 2500 kbytes \}/.test(gf) && /limit gu \{ rate over 500 kbytes\/second/.test(gf), gf);
+	ok('nft：直连（forward）和走代理（input / output）都算进同一个额度', /chain fwd \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf) && /chain outp \{[^}]*ip daddr 192\.168\.66\.0\/24 limit name "gd" drop/.test(gf) && /chain inp \{[^}]*ip saddr 192\.168\.66\.0\/24 limit name "gu" drop/.test(gf), gf);
+	ok('nft：开着流量卸载时访客网段不进卸载', /ip daddr \{ 192\.168\.66\.0\/24 \} ct state established,related accept/.test(fs.readFileSync(INC, 'utf8')));
+	fs.writeFileSync(LEASES, '1900000000 aa:bb:cc:00:00:01 192.168.66.120 phone *\n'); fs.writeFileSync(NEIGH, '');
+	fs.writeFileSync(ETC + '/ratelimit.json', JSON.stringify({ 'aa:bb:cc:00:00:01': { down: 1000, up: 0 } }));
+	clr(); await rl('apply', { CMCP_RL_GNET: '192.168.66.1' }); gf = fs.readFileSync(TMP + '/cmcp_rl.nft', 'utf8');
+	ok('访客设备也单独限了：两个都在（取小的）', /limit d0 \{ rate over 125 kbytes/.test(gf) && /ip daddr 192\.168\.66\.120 limit name "d0" drop/.test(gf) && /limit name "gd"/.test(gf));
+	clr(); await rl('check', { CMCP_RL_GNET: '192.168.66.1' });
+	ok('没变化：check 不动', runs() === '', runs());
+	fs.writeFileSync(ETC + '/ratelimit.json', '{}');
+	clr(); await rl('apply', { CMCP_RL_MODE: 'ipt', CMCP_RL_GNET: '192.168.66.1' });
+	const gi = runs();
+	ok('iptables：访客网段不带 --hashlimit-mode（一个桶）', /iptables -A CMCP_RL -d 192\.168\.66\.0\/24 -m hashlimit --hashlimit-name cmcprl_gd --hashlimit-above 2500kb\/s -j DROP/.test(gi) && /iptables -A CMCP_RL -s 192\.168\.66\.0\/24 -m hashlimit --hashlimit-name cmcprl_gu --hashlimit-above 500kb\/s -j DROP/.test(gi) && !/hashlimit-mode[^\n]*66\.0/.test(gi), gi);
+	ok('iptables：访客已建立的连接放行（不进 FLOWOFFLOAD），三个钩子都跳过来；ip6tables 不加访客', /-A CMCP_RL -s 192\.168\.66\.0\/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT/.test(gi) && /iptables -I INPUT 1 -j CMCP_RL/.test(gi) && !/ip6tables -A CMCP_RL -[ds] 192\.168/.test(gi) && /ip6tables -X CMCP_RL/.test(gi), gi);
+	fs.writeFileSync(ETC + '/guest.json', JSON.stringify({ limit: { down: 0, up: 0 } }));
+	clr(); await rl('check', { CMCP_RL_GNET: '192.168.66.1' });
+	ok('访客限速取消：规则删掉', /nft delete table inet cmcp_rl/.test(runs()) && !/nft -f/.test(runs()) && !fs.existsSync(INC), runs());
+	fs.rmSync(ETC + '/guest.json');
+	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'ipt', CMCP_RL_HASHLIMIT: '0' }));
+	ok('fw3 缺 hashlimit：说清楚，带包名（面板给「安装限速模块」）', !c.ok && c.pkg === 'kmod-ipt-hashlimit' && /缺限速模块/.test(c.why), JSON.stringify(c));
+	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'ipt', CMCP_RL_HASHLIMIT: '1' }));
+	ok('fw3 有 hashlimit：能用，不带包名', c.ok && c.pkg === null);
 	// 加速
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));

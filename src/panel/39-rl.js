@@ -9,8 +9,15 @@ function rlSub(mac) {
 	return [e.down ? '下载 ' + rlMb(e.down) : '', e.up ? '上传 ' + rlMb(e.up) : ''].filter(Boolean).join(' · ') + ' Mbps';
 }
 async function rlSheet(d) {
-	const c = DRL.caps;
-	if (c && !c.ok) return toast(c.why, true);
+	let c = DRL.caps;
+	// fw3 缺 hashlimit 模块：主账号能一键装（12/03 第 6b 项），装好再打开
+	if (c && !c.ok) {
+		if (!c.pkg || ME_ROLE.role === 'sub') return toast(c.why, true);
+		if (!(await rlInstall(c.pkg, null))) return;
+		try { DRL = await P('rl_get', {}); } catch (e) { return toast(e.message, true); }
+		if (DRL.caps && !DRL.caps.ok) return toast(DRL.caps.why, true);
+	}
+	c = DRL.caps;
 	const e = (DRL.devs || {})[d.mac] || {}, nm = d.name || d.ip;
 	const fld = (k, t, v) => `<div class="fld"><div class="lb"><b>${t}</b></div><div class="ctl rlin"><input class="input" data-r="${k}" inputmode="decimal" autocomplete="off" placeholder="不限" value="${v ? rlMb(v) : ''}"><span class="muted">Mbps</span></div></div>`;
 	const v = await modal(`<h3>限速「${esc(nm)}」</h3>

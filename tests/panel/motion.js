@@ -137,6 +137,19 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.mouse.up(); await page.waitForTimeout(900);
 		ok('松开后波纹去掉', (await page.locator('x-rip').count()) === 0);
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+		// 6b（12/03 第 6b 项）：访客 Wi-Fi 卡片上能点的「密码」「限速」两行：跟手波纹从手指处扩散；密码抽屉的分段开关有白块、选「固定」白块滑过去
+		await page.goto('http://panel.test/panel/?p=wifi'); await page.waitForTimeout(1800);
+		const gr = page.locator('#wfGuest .wfgr').first(); await gr.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+		const rb = await gr.boundingBox();
+		await page.mouse.move(rb.x + rb.width - 70, rb.y + rb.height / 2); await page.mouse.down(); await page.waitForTimeout(120);
+		const rip2 = await page.evaluate(() => { const w = document.querySelector('#wfGuest x-rip > x-ri'); if (!w) return null; const a = w.getBoundingClientRect(); return { cx: Math.round(a.left + a.width / 2), cy: Math.round(a.top + a.height / 2) }; });
+		ok('访客 Wi-Fi「密码」行：按下有波纹，从手指处扩散', rip2 && Math.abs(rip2.cx - (rb.x + rb.width - 70)) < 3 && Math.abs(rip2.cy - (rb.y + rb.height / 2)) < 3, JSON.stringify(rip2));
+		await page.mouse.up(); await page.waitForTimeout(900);
+		const th0 = await page.evaluate(() => { const t = document.querySelector('#guKeySeg .segthumb'); return t ? t.getBoundingClientRect().left : null; });
+		await page.locator('.modal').last().locator('[data-m="1"]').click(); await page.waitForTimeout(700);
+		const th1 = await page.evaluate(() => { const t = document.querySelector('#guKeySeg .segthumb'), on = document.querySelector('#guKeySeg .chip.on'); return t && on ? { l: t.getBoundingClientRect().left, ol: on.getBoundingClientRect().left, c: getComputedStyle(on).color } : null; });
+		ok('访客 Wi-Fi 密码抽屉：分段白块滑到「固定」、字看得见', th0 != null && th1 && Math.abs(th1.l - th1.ol) < 4 && th1.l > th0 + 20 && !/255, 255, 255/.test(th1.c), JSON.stringify([th0, th1]));
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
 
 		// 7. 液态滑块：分段白块用 translate 走、路上拉宽
 		await page.goto('http://panel.test/panel/?p=traf'); await page.waitForTimeout(1500);

@@ -221,6 +221,9 @@ P.wifi_set = function(a) {
 				let k = '' + (q.key ?? ''), kind = enc_kind(m.encryption);
 				if (kind == 'ent' || kind == 'wep') die(nm + ' 用的是' + (kind == 'wep' ? ' WEP 加密' : '企业认证') + '，密码要在原版后台里改');
 				key_check(k);
+				// 访客 Wi-Fi 的固定密码（34-guest.uc 的 guest.json）不能拿来当家里的（12/03 第 6b 项）
+				let gc = cmcp_readj(ETC + '/guest.json', {});
+				if (k != (m.key ?? '') && type(gc) == 'object' && gc.fixed && gc.key == k) die('不能跟访客 Wi-Fi 的密码一样');
 				if (k != (m.key ?? '')) set(sid + '.key', k);
 				if (kind == 'open') set(sid + '.encryption', 'psk2');
 			}
