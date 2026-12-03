@@ -162,6 +162,30 @@ try {
 	INFO = { n: 6, tag: 'hot-6.0.0-6', notes: '' }; setInfo();
 	const a = run({}, ['ask', 'force']);
 	ok('cmcp-hot ask：打印官网的回复，不装', /"n":6/.test(a.stdout) && /^HOT=0$/m.test(ver()) && /&f=1$/.test(last('ask.log')), a.stdout + ' ' + last('ask.log'));
+	// 12/03 第 4 项：面板跟着路由器现在的存法走（以前每个补丁都把完整的面板写回 index.html，压缩存放的路由器多占约 800 KB）
+	const SRC = fs.readFileSync(path.resolve('../src/bin/cmcp-hot'), 'utf8'), INST = fs.readFileSync(path.resolve('../install.sh'), 'utf8');
+	const stubOf = (s) => (/printf '(<!doctype html><meta charset="utf-8"><meta http-equiv="refresh"[^']*)'/.exec(s) || [])[1];
+	ok('跳转页跟 install.sh 的一模一样', stubOf(SRC) && stubOf(SRC) === stubOf(INST), stubOf(SRC));
+	const STUB = spawnSync('sh', ['-c', "printf '" + stubOf(INST) + "'"], { encoding: 'utf8' }).stdout;
+	const P = 'www-claude-mcp/panel/';
+	// 没用压缩存放（路由器上没有 index.zh）：不放 index.zh，index.html 照旧换成完整的
+	fs.rmSync(R + '/' + P + 'index.zh', { force: true });
+	INFO = { n: 6, tag: 'hot-6.0.0-6', notes: '' }; setInfo();
+	mkhot('6.0.0', 6, { [P + 'index.html']: 'FULL6', [P + 'index.zh']: 'ZH6' });
+	run({ CMCP_HOT_CHECK: 'true' });
+	ok('没用压缩存放：index.html 换成完整的、不多放 index.zh', /^HOT=6$/m.test(ver()) && rd(P + 'index.html') === 'FULL6' && !fs.existsSync(R + '/' + P + 'index.zh'), ver());
+	// 压缩存放，而且 index.html 已经被以前的补丁写成完整版：index.zh 换新、index.html 换回跳转页
+	fs.writeFileSync(R + '/' + P + 'index.zh', 'ZH6');
+	INFO = { n: 7, tag: 'hot-6.0.0-7', notes: '' }; setInfo();
+	mkhot('6.0.0', 7, { [P + 'index.html']: 'FULL7', [P + 'index.zh']: 'ZH7', 'usr/sbin/cmcp-gz': 'GZ7' });
+	run({ CMCP_HOT_CHECK: 'true' });
+	ok('压缩存放：index.zh 换新，index.html 换回跳转页（不再写完整的面板）', /^HOT=7$/m.test(ver()) && rd(P + 'index.zh') === 'ZH7' && rd(P + 'index.html') === STUB && rd('usr/sbin/cmcp-gz') === 'GZ7', rd(P + 'index.html'));
+	// 压缩存放、自检不过：index.zh、index.html、cmcp-gz 都退回原来的
+	INFO = { n: 8, tag: 'hot-6.0.0-8', notes: '' }; setInfo();
+	fs.writeFileSync(R + '/' + P + 'index.html', 'FULL7 old');
+	mkhot('6.0.0', 8, { [P + 'index.html']: 'FULL8', [P + 'index.zh']: 'ZH8', 'usr/sbin/cmcp-gz': 'GZ8' });
+	run({ CMCP_HOT_CHECK: 'false' });
+	ok('压缩存放、装完面板打不开：全部退回原来的', /^HOT=7$/m.test(ver()) && rd(P + 'index.zh') === 'ZH7' && rd(P + 'index.html') === 'FULL7 old' && rd('usr/sbin/cmcp-gz') === 'GZ7', rd(P + 'index.html'));
 } finally {
 	srv.kill(); fs.rmSync(E, { recursive: true, force: true });
 }

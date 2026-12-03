@@ -29,9 +29,19 @@ okpath() {
 	esac
 	return 1
 }
+# 压缩存放的路由器上 index.html 只是跳转页（跟 install.sh 里的一模一样）
+pstub() { printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><script>location.replace("./"+location.search+location.hash)</script><a href="./">打开面板</a>\n'; }
 selfcheck() {
 	[ -n "$CMCP_HOT_CHECK" ] && { sh -c "$CMCP_HOT_CHECK"; return; }
 	[ "$(curl -s -m 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/panel/manifest.json)" = 200 ] || return 1
+	# 面板网页本身也要打得开（补丁带着 cmcp-gz，压缩存放的路由器发面板靠它；12/03 第 4 项）：
+	# 压缩存放的，发出来的要跟 index.zh 一模一样（不用路由器上的 gzip 解开，没有 gzip 的也照样能判断）；不是的，要看得到面板版本号
+	if [ -f "$R/www-claude-mcp/panel/index.zh" ]; then
+		curl -s -m 8 -H 'Accept-Encoding: gzip' -o "$W/pchk" http://127.0.0.1:18765/panel/ || return 1
+		[ "$(sha256sum < "$W/pchk")" = "$(sha256sum < "$R/www-claude-mcp/panel/index.zh")" ] || return 1
+	else
+		curl -s -m 8 http://127.0.0.1:18765/panel/ | grep -q 'name="panel-ver"' || return 1
+	fi
 	# 用真的登录密钥和路由器自己的钥匙问一次 whoami，要拿到结果才算好（6.0.0 用的假地址 /x 只会得到 404，补丁永远装不上：11/27 线上）
 	curl -s -m 8 -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"panel/whoami\",\"params\":{},\"client\":\"panel\",\"dev\":\"local.$(cat "$D/local.key" 2>/dev/null)\"}" "http://127.0.0.1:18765/cgi-bin/mcp/$(jsonfilter -i "$D/config.json" -e '@.token' 2>/dev/null)" | grep -q '"result"'
 }
@@ -92,6 +102,17 @@ mkdir x && tar xzf hot.tar.gz -C x 2>>"$LOG" || fail "解压失败"
 [ "$(jsonfilter -i x/hot.json -e '@.base' 2>/dev/null)" = "$VER" ] && [ "$(jsonfilter -i x/hot.json -e '@.n' 2>/dev/null)" = "$N" ] || fail "补丁跟这个版本对不上"
 # 说明以补丁包里的为准（官网限流时用的备用查法拿不到说明，通知里原来只写「已更新到 Vn」：11/27 全面检查第 4 条）
 PN=$(jsonfilter -i x/hot.json -e '@.notes' 2>/dev/null); [ -n "$PN" ] && NOTES=$PN
+# 面板跟着这台路由器现在的存法走（12/03 第 4 项：以前每个补丁都把完整的面板写回 index.html，压缩存放的路由器多占约 800 KB 闪存）：
+#   压缩存放（安装时确认能用才只留 index.zh）：补丁里的 index.html 换成跳转页；以前的补丁写成完整版的，这次也换回跳转页
+#   没用压缩存放（安装时检测不能用）：不放 index.zh，照旧只换 index.html
+PP=www-claude-mcp/panel
+if [ -f "x/root/$PP/index.zh" ]; then
+	if [ -f "$R/$PP/index.zh" ]; then
+		[ -f "x/root/$PP/index.html" ] && pstub > "x/root/$PP/index.html"
+	else
+		rm -f "x/root/$PP/index.zh"
+	fi
+fi
 FILES=$(cd x/root 2>/dev/null && find . -type f | sed 's|^\./||')
 [ -n "$FILES" ] || fail "补丁是空的"
 for f in $FILES; do okpath "$f" || fail "补丁里有不允许换的文件：$f"; done
