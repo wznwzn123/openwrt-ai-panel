@@ -7,7 +7,9 @@
 //                    （/usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft），用户 11/26 定：只让被限速的设备不走加速，别的照旧。
 //   fw3（iptables）：filter 表 FORWARD / INPUT / OUTPUT 第一条跳到 CMCP_RL，用 hashlimit（同名共用额度）；已建立的连接在 CMCP_RL 里放行，
 //                    也就跳过了 fw3 的 FLOWOFFLOAD。没有 hashlimit 模块就用不了，说清楚。
-//   硬件 / 快速转发加速（shortcut-fe、高通 NSS ECM、联发科 HNAT）绕过防火墙，管不到：开着的时候提示限速不准、在哪关。
+//   硬件 / 快速转发加速（shortcut-fe、高通 NSS ECM、联发科 HNAT）把直连的连接交出去以后不再经过防火墙，限不住；
+//   走代理的连接在路由器本机终结，加速不管，能限住。12/04 用户路由器（NSS）实测：停掉 ECM 后 Wi-Fi 转发只剩 1–2 Mbps，
+//   连上 Wi-Fi 还会被自动打开，所以 NSS 不建议关加速；Turbo ACC、硬件 NAT 能关，关了转发慢一些
 // 访客 Wi-Fi 限速（12/03 第 6b 项，用户定：整个访客网络共用一个上限）：/etc/claude-mcp/guest.json 的 limit {down, up}，
 //   按访客网段（network.cmcpguest 的 /24）算，fw4 是命名限速 gd / gu，fw3 是不带 --hashlimit-mode 的 hashlimit（一个桶），
 //   跟设备限速走同一张表 / 同一条链，开着流量卸载时也一样不进卸载。访客网络还没建（没开过访客 Wi-Fi）就不生成。
@@ -45,10 +47,11 @@ function offload() {
 	return trim(L.sh("uci -q get firewall.@defaults[0].flow_offloading")) == '1';
 }
 // 绕过防火墙的加速：管不到
+const ACC_WHY = '直连网站不能限速，走代理的能限速';
 function accel() {
-	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return 'Turbo ACC（快速转发）';
-	if (stat(SYS + '/module/ecm') || stat(SYS + '/module/qca_nss_ecm')) return 'NSS 硬件加速';
-	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '硬件 NAT 加速';
+	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return '开着「Turbo ACC（快速转发）」：' + ACC_WHY + '。关掉 Turbo ACC 就能限速，转发会慢一些';
+	if (stat(SYS + '/module/ecm') || stat(SYS + '/module/qca_nss_ecm')) return '开着「NSS 硬件加速」：' + ACC_WHY;
+	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '开着「硬件 NAT 加速」：' + ACC_WHY + '。关掉硬件 NAT 就能限速，转发会慢一些';
 	return null;
 }
 // fw3 的 hashlimit 要两半：内核模块（kmod-ipt-hashlimit）和 iptables 的扩展（iptables-mod-hashlimit，装它会把内核模块一起带上）。
@@ -70,7 +73,7 @@ function caps() {
 		if (!hl_ok()) { why = HL_WHY; pkg = HL_PKG; }
 	}
 	let a = accel();
-	return { ok: !why, mode: MODE, why, pkg, warn: a ? '开着「' + a + '」：被限速的设备也会被加速，限速不准。在原版后台关掉加速才准' : null };
+	return { ok: !why, mode: MODE, why, pkg, warn: a };
 }
 // 这台设备现在的 IP（IPv4 从 DHCP 和邻居表找，IPv6 从邻居表找）
 function ips(mac) {

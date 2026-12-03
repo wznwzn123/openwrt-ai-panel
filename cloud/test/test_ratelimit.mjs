@@ -124,8 +124,17 @@ try {
 	// 加速
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));
-	ok('开着 Turbo ACC（shortcut-fe）：能设，但提示限速不准、在哪关', c.ok && /Turbo ACC/.test(c.warn) && /限速不准/.test(c.warn));
+	ok('开着 Turbo ACC（shortcut-fe）：能设，说清楚直连限不住、关掉能限住', c.ok && /Turbo ACC/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /关掉 Turbo ACC 就能限速/.test(c.warn), c.warn);
 	fs.rmSync(SYS + '/module/shortcut_fe', { recursive: true });
+	// 12/04：NSS 关了加速 Wi-Fi 转发只剩 1–2 Mbps（用户路由器实测），不能再建议关
+	fs.mkdirSync(SYS + '/module/ecm', { recursive: true });
+	c = JSON.parse(await rl('caps'));
+	ok('开着 NSS 硬件加速：说直连限不住、走代理能限住，不建议关加速', c.ok && /NSS 硬件加速/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /走代理的能限速/.test(c.warn) && !/关/.test(c.warn), c.warn);
+	fs.rmSync(SYS + '/module/ecm', { recursive: true });
+	fs.mkdirSync(SYS + '/module/mtkhnat', { recursive: true });
+	c = JSON.parse(await rl('caps'));
+	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关掉硬件 NAT 就能限速/.test(c.warn), c.warn);
+	fs.rmSync(SYS + '/module/mtkhnat', { recursive: true });
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'none' }));
 	ok('没有 nftables 也没有 iptables：说清楚', !c.ok && /没有 nftables 也没有 iptables/.test(c.why));
 	// ---- 路由器接口 ----
