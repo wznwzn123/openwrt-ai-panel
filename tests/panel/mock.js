@@ -155,6 +155,7 @@ const WIFI = { st: null, keys: {}, sets: [], calls: [], pend: null, none: null, 
 	WIFI.keys = { radio0: 'Home-Pass-2024!', radio1: 'Home-Pass-2024!' }; WIFI.sets = []; WIFI.calls = []; WIFI.pend = null; WIFI.none = null;
 	WIFI.g = { can: true, why: null, on: false, until: 0, left: 0, forever: false, ssid: null, key: null, fixed: false, limit: { down: 0, up: 0 }, bands: [], devs: 0, net: null }; WIFI.gsets = []; WIFI.gwhat = null;
 	WIFI.gcfg = []; WIFI.gcaps = { ok: true, mode: 'nft', why: null, pkg: null, warn: null }; WIFI.inst = []; WIFI.instSt = 'ok';
+	WIFI.ocf = []; WIFI.ocfLive = 0; // 12/04：ocf_setup 调了几次；ocfLive = 几点以后 OpenClash 算重启好了（px.live）
 } };
 WIFI.reset();
 const wfPend = () => (WIFI.pend && WIFI.pend.until > Date.now() ? { token: WIFI.pend.token, what: WIFI.gwhat || 'Wi-Fi 设置', left: Math.ceil((WIFI.pend.until - Date.now()) / 1000) } : null);
@@ -291,10 +292,21 @@ function respond(method, p) {
 	case 'dev_own': return { own: JSON.parse(JSON.stringify(OWNM.own)), limit: OWNM.limit, ...(OWNM.sub ? { cands: OWNM.cands } : {}) };
 	case 'dev_claim': OWNM.calls.push(['claim', p.mac]); OWNM.own[p.mac] = { uid: 'kidaaaaaaaa2', ok: false, how: 'claim', at: 1 }; return { ok: true, own: OWNM.own[p.mac] };
 	case 'dev_own_set': OWNM.calls.push(['set', p.mac, p.uid]); if (p.uid) OWNM.own[p.mac] = { uid: p.uid, ok: true, how: 'set', at: 1 }; else delete OWNM.own[p.mac]; return { ok: true, own: JSON.parse(JSON.stringify(OWNM.own)) };
-	case 'guest_get': return { ...JSON.parse(JSON.stringify(WIFI.g)), pending: wfPend(), ...(p.caps ? { caps: JSON.parse(JSON.stringify(WIFI.gcaps)) } : {}) };
+	case 'guest_get': {
+		if (WIFI.ocfLive && Date.now() >= WIFI.ocfLive && WIFI.g.px) { WIFI.g.px.live = true; WIFI.g.px.ready = true; WIFI.ocfLive = 0; }
+		return { ...JSON.parse(JSON.stringify(WIFI.g)), pending: wfPend(), ...(p.caps ? { caps: JSON.parse(JSON.stringify(WIFI.gcaps)) } : {}) };
+	}
+	// 12/04：进 OpenClash 的设置（重启 OpenClash，1.5 秒后算起来了）
+	case 'ocf_setup': {
+		WIFI.ocf.push(p);
+		if (!WIFI.g.px || WIFI.g.px.kind !== 'oc') throw new Error('暂不支持该功能');
+		WIFI.g.px.ready = true; WIFI.ocfLive = Date.now() + 1500;
+		return { ok: true, restarting: true };
+	}
 	// 12/03 第 6b 项：固定密码 / 每次换新、共用限速
 	case 'guest_cfg': {
 		WIFI.gcfg.push(p); const G = WIFI.g;
+		if ('proxy' in p) { if (G.px?.kind !== 'oc') throw new Error('暂不支持该功能'); if (!G.px.live) throw new Error('要先设置一次（重启 OpenClash）'); G.proxy = !!p.proxy; return JSON.parse(JSON.stringify(G)); }
 		if ('limit' in p) { if ((p.limit.down || p.limit.up) && !WIFI.gcaps.ok) throw new Error(WIFI.gcaps.why); G.limit = { down: p.limit.down || 0, up: p.limit.up || 0 }; return JSON.parse(JSON.stringify(G)); }
 		if (p.key === 'Home-Pass-2024!') throw new Error('不能跟家里 Wi-Fi 的密码一样');
 		if (p.key) { G.fixed = true; G.key = p.key; } else { G.fixed = false; G.key = G.on ? 'n3w5-k7m2-qq' + (WIFI.gcfg.length % 10) : null; }

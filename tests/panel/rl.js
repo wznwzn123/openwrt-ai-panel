@@ -15,7 +15,7 @@ function handle(m, p) {
 	if (m === 'rl_get') return { devs: S.devs, caps: S.caps, bad: S.bad || null };
 	if (m === 'store_install') { S.calls.push({ m, p }); S.caps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { ok: true }; }
 	if (m === 'store_state') return { state: { st: 'ok', what: '安装「kmod-ipt-hashlimit」' } };
-	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps }; }
+	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps, ...(p.ocf ? { setup: { restarting: true } } : {}) }; }
 	return mock.respond(m, p);
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => {
@@ -71,6 +71,29 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('开着加速：弹窗里说直连限不住、怎么才能限住', /Turbo ACC/.test(await page.locator('.modal').last().textContent()) && /直连网站不能限速/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'rl-warn-390.png') });
 		await page.locator('.modal').last().locator('[data-v="close"]').click(); await W(500);
+		// 12/04：OpenClash 在跑、还没设置「进 OpenClash」：保存前问要不要重启 OpenClash，点了带 ocf 一起设置；取消就不存
+		S.calls = []; S.caps = { ...S.caps, oc: { run: true, ready: false, live: false } };
+		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
+		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
+		await page.locator('.modal').last().locator('[data-r="down"]').fill('10'); await page.locator('.modal').last().locator('[data-v="save"]').click(); await W(500);
+		ok('OpenClash 还没设置：保存前问重启 OpenClash', /重启 OpenClash/.test(await page.locator('.modal').last().textContent()) && /代理断 10 到 30 秒/.test(await page.locator('.modal').last().textContent()));
+		await page.screenshot({ path: path.join(SHOT, 'rl-ocf-390.png') });
+		await page.locator('.modal').last().locator('[data-v="false"]').click(); await W(400);
+		ok('取消：不存', !S.calls.some((c) => c.m === 'rl_set'));
+		await page.locator('.modal').last().locator('[data-v="save"]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(900);
+		const so = S.calls.filter((c) => c.m === 'rl_set').pop();
+		ok('点「重启」：限速带 ocf 一起设置', so && so.p.ocf === true && so.p.down === 10000 && /已限速「TV」/.test(await page.textContent('#toast')), JSON.stringify(so && so.p));
+		// 设置好了：路由器不再给加速提示，不问
+		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'nft', why: null, warn: null, oc: { run: true, ready: true, live: true } };
+		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
+		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
+		ok('设置好了：限速弹窗里没有加速提示', !/直连网站不能限速/.test(await page.locator('.modal').last().textContent()));
+		await page.locator('.modal').last().locator('[data-r="down"]').fill('10'); await page.locator('.modal').last().locator('[data-v="save"]').click(); await W(800);
+		const s2 = S.calls.filter((c) => c.m === 'rl_set').pop();
+		ok('设置好了：直接存，不带 ocf', s2 && !s2.p.ocf && !/重启 OpenClash/.test(await page.locator('.modal').last().textContent().catch(() => '')));
 		S.caps = { ok: false, mode: 'ipt', why: '固件缺 iptables 限速模块（iptables-mod-hashlimit）', warn: null };
 		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
 		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);

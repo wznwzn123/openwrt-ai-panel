@@ -1,6 +1,7 @@
 /* ---------- 6.0 第 20 项：每台设备限速 ----------
  * 设备「更多 → 上网控制 → 限速」：下载、上传上限（Mbps，选填，不填不限）。路由器那边按设备现在的 IP 生效，换 IP 跟着走。
- * 开着绕过防火墙的加速时路由器会说直连的流量限不住，这里照写。 */
+ * 开着绕过防火墙的加速时路由器会说直连的流量限不住，这里照写。
+ * 12/04：OpenClash 用户第一次限速时设置一次「进 OpenClash」（重启 OpenClash），之后直连的也限得住，不再提示（39-wifi.js 的 ocfSetup） */
 let DRL = { devs: {}, caps: null };
 const rlMb = (k) => { const v = k / 1000; return (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ''; };
 function rlSub(mac) {
@@ -34,9 +35,13 @@ async function rlSheet(d) {
 			if (isNaN(down)) return m.querySelector('[data-r="down"]').focus();
 			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
 			busy(save, async () => {
-				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined });
+				// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
+				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && ME_ROLE.role !== 'sub');
+				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
+				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
 				DRL = r; close('ok');
 				toast(down || up ? '已限速「' + nm + '」：' + rlSub(d.mac) : '已取消「' + nm + '」的限速');
+				if (oc && r.setup) ocfWait();
 			});
 		});
 		m.querySelector('[data-r="down"]').focus({ preventScroll: true });

@@ -896,7 +896,7 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .wfgr{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}.fld.row .val.bad{color:var(--warnt)}.wfc.off .fld.wfgr{opacity:1}.wfgr .lb{flex:none}.fld.row.wfgr .val{margin-left:auto;max-width:none;min-width:0}.wfgr>.chev{width:15px;height:15px;margin-left:-4px;color:var(--muted)}
 .wfgr:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 #guKeySeg{margin:4px 0 2px}.gukfx .fld{border-bottom:0;padding-bottom:4px}@keyframes gukIn{from{opacity:0;transform:translateY(5px)}}.gukfx:not(.hidden){animation:gukIn .25s ease-out}@media(prefers-reduced-motion:reduce){.gukfx:not(.hidden){animation:none}}.gucapb{width:100%;margin:8px 0 2px}.gucap .notice{margin:4px 0 0}.wfgo .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap}
-#wfGuest:not(:empty){margin-top:12px}
+#wfGuest:not(:empty){margin-top:12px}.wfgsw .sw{margin-left:auto}
 .wfc .fld .val.mono{font-family:var(--mono);font-weight:600;letter-spacing:.02em}
 .wfqr{max-width:min(220px,30vh);cursor:default;margin:4px auto 10px;background:#fff;border-radius:16px;padding:10px}.wfqr svg{display:block;width:100%;height:auto}
 .plwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}.plwk .chip{padding:8px 0;text-align:center;min-width:0}
@@ -6916,7 +6916,8 @@ async function pushTag() {
 }
 /* ---------- 6.0 第 20 项：每台设备限速 ----------
  * 设备「更多 → 上网控制 → 限速」：下载、上传上限（Mbps，选填，不填不限）。路由器那边按设备现在的 IP 生效，换 IP 跟着走。
- * 开着绕过防火墙的加速时路由器会说直连的流量限不住，这里照写。 */
+ * 开着绕过防火墙的加速时路由器会说直连的流量限不住，这里照写。
+ * 12/04：OpenClash 用户第一次限速时设置一次「进 OpenClash」（重启 OpenClash），之后直连的也限得住，不再提示（39-wifi.js 的 ocfSetup） */
 let DRL = { devs: {}, caps: null };
 const rlMb = (k) => { const v = k / 1000; return (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ''; };
 function rlSub(mac) {
@@ -6950,9 +6951,13 @@ async function rlSheet(d) {
 			if (isNaN(down)) return m.querySelector('[data-r="down"]').focus();
 			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
 			busy(save, async () => {
-				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined });
+				// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
+				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && ME_ROLE.role !== 'sub');
+				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
+				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
 				DRL = r; close('ok');
 				toast(down || up ? '已限速「' + nm + '」：' + rlSub(d.mac) : '已取消「' + nm + '」的限速');
+				if (oc && r.setup) ocfWait();
 			});
 		});
 		m.querySelector('[data-r="down"]').focus({ preventScroll: true });
@@ -11754,7 +11759,9 @@ function wfResume() {
  * Wi-Fi 页下面一张卡片：关着时直接点「开 2 小时 / 1 天 / 7 天 / 一直开着」；开着时显示名字、密码、还剩多久、几台设备，能出二维码、延长、关掉。
  * 第一次打开要加访客网络：先弹「家里还能上网吗？」倒数确认，点「保留」后出二维码。
  * 12/03 第 6b 项：「一直开着」（不提醒）；卡片上「密码」「限速」两行点进去改：密码每次打开换新或固定（不能跟家里一样），
- *   限速是整个访客网络共用一个上限（fw3 缺 hashlimit 模块的给「安装限速模块」，设备限速也用这个） */
+ *   限速是整个访客网络共用一个上限（fw3 缺 hashlimit 模块的给「安装限速模块」，设备限速也用这个）
+ * 12/04（用户定）：OpenClash 用户多一行「走代理」（开关，默认关 = 访客直连；访客借代理也打不开家里的设备），
+ *   第一次要设置一次（重启 OpenClash，ocfSetup）；其他代理插件写「暂不支持该功能」，没装代理插件不显示这一行 */
 const GU = { d: null };
 const guLeft = (s) => { const M = Math.max(1, Math.ceil((s | 0) / 60)), d = Math.floor(M / 1440), h = Math.floor(M % 1440 / 60), m = M % 60; return d ? `${d} 天${h ? ' ' + h + ' 小时' : ''}` : h ? `${h} 小时${m ? ' ' + m + ' 分' : ''}` : `${m} 分钟`; };
 function guAt(t) {
@@ -11766,13 +11773,48 @@ const guQrText = (g) => { const e = (x) => String(x).replace(/([\;,:"])/g, '\\$1
 const guLim = (l) => (l && (l.down || l.up) ? [l.down ? '下载 ' + rlMb(l.down) : '', l.up ? '上传 ' + rlMb(l.up) : ''].filter(Boolean).join(' · ') + ' Mbps' : '不限');
 const GU_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const guRow = (k, t, v, cls) => `<div class="fld row wfgr" data-gu="${k}" role="button" tabindex="0"><div class="lb"><b>${t}</b></div><span class="val${cls ? ' ' + cls : ''}">${esc(v)}</span>${GU_CHEV}</div>`;
+// 「走代理」那一行：OpenClash 生效了是开关；没设置 / 没生效能点（设置一次）；OpenClash 没在跑、其他插件只写状态
+function guPxRow(g) {
+	const p = g.px || {}, st = (v) => `<div class="fld row"><div class="lb"><b>走代理</b></div><span class="val muted">${v}</span></div>`;
+	if (p.kind === 'oc' && p.live) return `<div class="fld row wfgr wfgsw"><div class="lb"><b>走代理</b></div><label class="sw"><input type="checkbox" data-gupx${g.proxy ? ' checked' : ''} aria-label="访客走代理"><i></i></label></div>`;
+	if (p.kind === 'oc' && p.run) return ME_ROLE.role === 'sub' ? st(p.ready ? '未生效' : '未设置') : guRow('px', '走代理', p.ready ? '未生效' : '未设置', 'muted');
+	if (p.kind === 'oc') return st('OpenClash 没在运行');
+	if (p.kind === 'other') return st('暂不支持该功能');
+	return '';
+}
+// 第一次设置「进 OpenClash」（访客、被限速的设备）：重启 OpenClash，等它起来
+const OCF_TXT = '代理断 10 到 30 秒\n被限速的设备和访客以后也经过它\nOpenClash 卡住时这些设备会断网';
+const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && ME_ROLE.role !== 'sub');
+let OCF_W = 0;
+async function ocfWait() {
+	const me = ++OCF_W;
+	for (let i = 0; i < 25; i++) {
+		await new Promise((z) => setTimeout(z, 3000));
+		if (me !== OCF_W) return;
+		let g = null;
+		try { g = await P('guest_get', {}, 10000); } catch (e) { continue; }
+		if (g?.px?.live) {
+			GU.d = g; guRender();
+			try { DRL = await P('rl_get', {}); } catch (e) {}
+			return toast('OpenClash 已重启');
+		}
+	}
+	if (me === OCF_W) toast('OpenClash 还没起来', true);
+}
+async function ocfSetup(ask = true) {
+	if (ask && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return false;
+	try { await P('ocf_setup', {}, 20000); } catch (x) { toast(x.message, true); return false; }
+	toast('正在重启 OpenClash…');
+	ocfWait();
+	return true;
+}
 function guRender() {
 	const box = $('wfGuest'), g = GU.d;
 	if (!box) return;
 	if (!g || WF.d?.none) { box.innerHTML = ''; return; }
 	const st = g.on ? `${g.forever ? '一直开着' : '还剩 ' + guLeft(g.left)} · ${g.devs ? g.devs + ' 台设备连着' : '没有设备连着'}` : g.can ? '关着' : g.why;
 	const down = g.on ? (g.bands || []).filter((b) => b.up === false) : [];
-	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = g.limit_bad ? guRow('lim', '限速', '没生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted');
+	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = (g.limit_bad ? guRow('lim', '限速', '没生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted')) + guPxRow(g);
 	box.innerHTML = `<section class="card wfc wfg${g.on ? '' : ' off'}">
 		<div class="wfhd"><div><b>访客 Wi-Fi</b><span class="muted">${esc(st)}</span></div>${g.on ? '<span class="pill good">开着</span>' : ''}</div>
 		${g.on ? `<div class="fld row"><div class="lb"><b>名字</b></div><span class="val">${esc(g.ssid)}</span></div>
@@ -11861,9 +11903,11 @@ async function guLimSheet() {
 		<div class="btngrid" style="margin:14px 0 0">${has ? '<button class="btn" data-v="clear">取消限速</button>' : '<button class="btn" data-v="close">取消</button>'}<button class="btn primary" data-ok>保存</button></div>`,
 	(m, close) => {
 		const save = m.querySelector('[data-ok]'), cap = m.querySelector('.gucap');
+		let lastCaps = null;
 		const caps = async () => {
 			let c = null;
 			try { c = (await P('guest_get', { caps: true }, 15000)).caps; } catch (e) { c = null; }
+			lastCaps = c;
 			if (!m.isConnected) return;
 			const sub = ME_ROLE.role === 'sub';
 			// 12/03 晚：存了限速但规则没加上（缺模块以外的原因）也说出来；缺模块的上面已经说了，装好以后保存一次就补上
@@ -11882,9 +11926,13 @@ async function guLimSheet() {
 			if (isNaN(down)) return m.querySelector('[data-r="down"]').focus();
 			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
 			busy(save, async () => {
+				// OpenClash 还没设置：开着硬件加速时直连的限不住，先设置一次（重启 OpenClash）。取消就不存
+				const oc = (down || up) && lastCaps?.warn && ocfNeed(GU.d?.px);
+				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
 				GU.d = await P('guest_cfg', { limit: { down, up } }, 20000);
 				guRender(); close('ok');
 				toast(down || up ? '访客 Wi-Fi 已限速：' + guLim(GU.d.limit) : '访客 Wi-Fi 已取消限速');
+				if (oc) ocfSetup(false);
 			});
 		});
 	});
@@ -11898,6 +11946,7 @@ $('wfGuest').addEventListener('click', async (e) => {
 	if (v === 'qr') return guQr();
 	if (v === 'key') return guKeySheet();
 	if (v === 'lim') return guLimSheet();
+	if (v === 'px') return ocfSetup();
 	if (v === 'off') {
 		if (!(await confirmBox('关掉访客 Wi-Fi？', g.devs ? `连着访客 Wi-Fi 的 ${g.devs} 台设备会断开。` : g.fixed ? '下次打开还是这个密码。' : '下次打开会换一个新密码。', '关掉', true))) return;
 		return busy(b, async () => { GU.d = await P('guest_set', { on: false }, 20000); guRender(); toast('访客 Wi-Fi 已关'); });
@@ -11912,18 +11961,30 @@ $('wfGuest').addEventListener('click', async (e) => {
 		return;
 	}
 	const hours = +v, first = !g.net, len = hours === 2 ? '2 小时' : hours === 24 ? '1 天' : hours === 168 ? '7 天' : '';
+	// OpenClash 还没设置：打开时一起设置（访客默认直连、借代理也打不开家里的设备），重启一次 OpenClash
+	const oc = ocfNeed(g.px);
 	const txt = (hours ? '' : '不会自动关。\n') + (first ? '第一次打开要给访客加一个单独的网络：路由器的网络会重新加载，家里的设备断开几秒。\n加好后 90 秒内点「保留」，不点就自动撤销。'
-		: 'Wi-Fi 会断开几秒再连上。访客只能上外网，进不了家里的设备和路由器后台。');
+		: 'Wi-Fi 会断开几秒再连上。访客只能上外网，进不了家里的设备和路由器后台。') + (oc ? '\nOpenClash 会重启一次，代理断 10 到 30 秒。' : '');
 	if (!(await confirmBox(hours ? `打开访客 Wi-Fi ${len}？` : '打开访客 Wi-Fi？', txt, '打开'))) return;
 	await busy(b, async () => {
 		try {
 			const r = await P('guest_set', { on: true, hours }, 20000);
 			GU.d = r; guRender();
-			if (r.token) wfConfirm(r.token, r.wait + 2, null, '访客 Wi-Fi', guQr);
-			else guQr();
+			const after = oc ? () => { guQr(); ocfSetup(false); } : guQr;
+			if (r.token) wfConfirm(r.token, r.wait + 2, null, '访客 Wi-Fi', after);
+			else after();
 		} catch (x) { toast(x.message, true); }
 	});
 });
+// 「走代理」开关：改了马上生效（路由器刷新规则集、断开访客现有的连接）；点这一行别处也算点开关
+$('wfGuest').addEventListener('change', async (e) => {
+	const i = e.target.closest('[data-gupx]'); if (!i) return;
+	const want = i.checked;
+	i.disabled = true;
+	try { GU.d = await P('guest_cfg', { proxy: want }, 20000); guRender(); toast(want ? '访客已走代理' : '访客已直连'); }
+	catch (x) { i.checked = !want; i.disabled = false; toast(x.message, true); }
+});
+$('wfGuest').addEventListener('click', (e) => { const r = e.target.closest('.wfgsw'); if (r && !e.target.closest('.sw')) r.querySelector('input')?.click(); });
 $('wfGuest').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.wfgr')) { e.preventDefault(); e.target.click(); } });
 // 有没保存的修改：离开这一页先问；面板装了新补丁也先不换新（11/27 全面检查第 3 条）
 DIRTY.wifi = () => !$('wfBar').classList.contains('hidden');
