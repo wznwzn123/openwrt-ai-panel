@@ -767,7 +767,8 @@ function sp_two_write(o, kind) {
 	for (let l in lists) {
 		let r = sp_trk(pk[l[0]], l[2], l[1]);
 		pk[l[0]] = r[1];
-		if (join(' ', r[0]) != join(' ', l[2])) { push(cmds, 'delete ' + shq(cfg + '.' + sec + '.' + l[0])); for (let v in r[0]) push(cmds, 'add_list ' + shq(cfg + '.' + sec + '.' + l[0] + '=' + v)); }
+		// 原来没有这个列表就不删（真 uci 删不存在的选项会失败，保存整个失败：HomeProxy、SSR Plus+ 第一次加设备就是这样，12/03 查到）
+		if (join(' ', r[0]) != join(' ', l[2])) { if (length(l[2])) push(cmds, 'delete ' + shq(cfg + '.' + sec + '.' + l[0])); for (let v in r[0]) push(cmds, 'add_list ' + shq(cfg + '.' + sec + '.' + l[0] + '=' + v)); }
 	}
 	for (let f in files) {
 		let ls = sp_list_read(f[1]), cur = sp_list_cur(ls), r = sp_trk(pk[f[0]], cur, f[2]);

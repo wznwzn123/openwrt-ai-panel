@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a41115493aecb98a.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.1f5120e3b0cb389c.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -5149,7 +5149,9 @@ P.guest_set = function(a) {
 		set('firewall.cmcp_guest_dns.proto', 'tcp udp'); set('firewall.cmcp_guest_dns.dest_port', '53'); set('firewall.cmcp_guest_dns.target', 'ACCEPT');
 		set('dhcp.' + GU_NET, 'dhcp'); set('dhcp.' + GU_NET + '.interface', GU_NET); set('dhcp.' + GU_NET + '.start', '100');
 		set('dhcp.' + GU_NET + '.limit', '150'); set('dhcp.' + GU_NET + '.leasetime', '2h');
-		push(cmds, U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option'));
+		// 真 uci 删不存在的选项退出码是 1（-q 也不打印）：新建的段里本来就没有，只是防原来有的重复。{ …|| true; } 包起来，免得把前后的失败也吞了
+		// （12/03 用户路由器第一次打开就失败在这：「打开失败，没有改：」后面什么都没有。6.0 起所有路由器第一次打开访客 Wi-Fi 都会这样）
+		push(cmds, '{ ' + U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option') + ' || true; }');
 		push(cmds, U + ' add_list ' + shq('dhcp.' + GU_NET + '.dhcp_option=' + GU_DNS));
 	}
 	let key = gu_fixed_key() ?? gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
@@ -5178,7 +5180,8 @@ P.guest_set = function(a) {
 	let r = sh(join(' && ', cmds) + ' && ' + join(' && ', map(cfgs, (f) => U + ' commit ' + f)));
 	if (r.code != 0) {
 		if (setup) { sh(join('; ', map(cfgs, (f) => U + ' revert ' + f + '; cp -f ' + shq(NG + '/files/' + f) + ' ' + shq(ucdir() + '/' + f))) + '; rm -rf ' + shq(NG)); }
-		die('打开失败，没有改：' + trim_nl(r.out));
+		let why = trim_nl(r.out);
+		die('打开失败，没有改' + (length(why) ? '：' + why : ''));
 	}
 	if (h) writefile(GU_UNTIL, '' + (time() + h * 3600)); else unlink(GU_UNTIL);
 	let cfg = gu_cfg(); cfg.at = time(); cmcp_writej(GU_CFG, cfg);
@@ -8241,7 +8244,8 @@ function sp_two_write(o, kind) {
 	for (let l in lists) {
 		let r = sp_trk(pk[l[0]], l[2], l[1]);
 		pk[l[0]] = r[1];
-		if (join(' ', r[0]) != join(' ', l[2])) { push(cmds, 'delete ' + shq(cfg + '.' + sec + '.' + l[0])); for (let v in r[0]) push(cmds, 'add_list ' + shq(cfg + '.' + sec + '.' + l[0] + '=' + v)); }
+		// 原来没有这个列表就不删（真 uci 删不存在的选项会失败，保存整个失败：HomeProxy、SSR Plus+ 第一次加设备就是这样，12/03 查到）
+		if (join(' ', r[0]) != join(' ', l[2])) { if (length(l[2])) push(cmds, 'delete ' + shq(cfg + '.' + sec + '.' + l[0])); for (let v in r[0]) push(cmds, 'add_list ' + shq(cfg + '.' + sec + '.' + l[0] + '=' + v)); }
 	}
 	for (let f in files) {
 		let ls = sp_list_read(f[1]), cur = sp_list_cur(ls), r = sp_trk(pk[f[0]], cur, f[2]);
@@ -9364,7 +9368,7 @@ function wg_only_cmds(o) {
 	let U = conf().uci, cmds = [], ip = sp_ipmap();
 	for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
 	if (type(o.only) == 'array') {
-		push(cmds, U + ' -q delete firewall.cmcp_wg_f || true');
+		push(cmds, '{ ' + U + ' -q delete firewall.cmcp_wg_f || true; }'); // 包起来：不包的话「前面 && 这条 || true」会把前面的失败也吞了
 		let n = 0;
 		for (let d in o.only) {
 			let a = (d.mac && ip[d.mac]) || d.ip;
@@ -9409,11 +9413,11 @@ P.wg_set = function(a) {
 			push(cmds, U + ' set network.cmcp_wg=interface', U + ' set network.cmcp_wg.proto=wireguard', U + ' set ' + shq('network.cmcp_wg.private_key=' + wg_key('genkey')),
 				U + ' set ' + shq('network.cmcp_wg.listen_port=' + port), U + ' add_list ' + shq('network.cmcp_wg.addresses=' + net + '.1/24'));
 		}
-		push(cmds, U + ' -q delete network.cmcp_wg.disabled || true',
+		push(cmds, '{ ' + U + ' -q delete network.cmcp_wg.disabled || true; }',
 			U + ' set firewall.cmcp_wg_z=zone', U + ' set firewall.cmcp_wg_z.name=cmcp_wg', U + ' set firewall.cmcp_wg_z.network=cmcp_wg',
 			U + ' set firewall.cmcp_wg_z.input=ACCEPT', U + ' set firewall.cmcp_wg_z.output=ACCEPT', U + ' set firewall.cmcp_wg_z.forward=REJECT',
 			U + ' set firewall.cmcp_wg_in=rule', U + ' set firewall.cmcp_wg_in.name=cmcp-wg', U + ' set firewall.cmcp_wg_in.src=wan', U + ' set firewall.cmcp_wg_in.proto=udp',
-			U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + port), U + ' set firewall.cmcp_wg_in.target=ACCEPT', U + ' -q delete firewall.cmcp_wg_in.enabled || true');
+			U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + port), U + ' set firewall.cmcp_wg_in.target=ACCEPT', '{ ' + U + ' -q delete firewall.cmcp_wg_in.enabled || true; }');
 		for (let x in wg_only_cmds(o)) push(cmds, x);
 		wg_uci(cmds, ['network', 'firewall']);
 		wg_apply();

@@ -99,7 +99,7 @@ function wg_only_cmds(o) {
 	let U = conf().uci, cmds = [], ip = sp_ipmap();
 	for (let s in (uci_load('firewall') ?? [])) if (re_all(s['.name'] ?? '', /^cmcp_wg_d[0-9]+$/)) push(cmds, U + ' delete ' + shq('firewall.' + s['.name']));
 	if (type(o.only) == 'array') {
-		push(cmds, U + ' -q delete firewall.cmcp_wg_f || true');
+		push(cmds, '{ ' + U + ' -q delete firewall.cmcp_wg_f || true; }'); // 包起来：不包的话「前面 && 这条 || true」会把前面的失败也吞了
 		let n = 0;
 		for (let d in o.only) {
 			let a = (d.mac && ip[d.mac]) || d.ip;
@@ -144,11 +144,11 @@ P.wg_set = function(a) {
 			push(cmds, U + ' set network.cmcp_wg=interface', U + ' set network.cmcp_wg.proto=wireguard', U + ' set ' + shq('network.cmcp_wg.private_key=' + wg_key('genkey')),
 				U + ' set ' + shq('network.cmcp_wg.listen_port=' + port), U + ' add_list ' + shq('network.cmcp_wg.addresses=' + net + '.1/24'));
 		}
-		push(cmds, U + ' -q delete network.cmcp_wg.disabled || true',
+		push(cmds, '{ ' + U + ' -q delete network.cmcp_wg.disabled || true; }',
 			U + ' set firewall.cmcp_wg_z=zone', U + ' set firewall.cmcp_wg_z.name=cmcp_wg', U + ' set firewall.cmcp_wg_z.network=cmcp_wg',
 			U + ' set firewall.cmcp_wg_z.input=ACCEPT', U + ' set firewall.cmcp_wg_z.output=ACCEPT', U + ' set firewall.cmcp_wg_z.forward=REJECT',
 			U + ' set firewall.cmcp_wg_in=rule', U + ' set firewall.cmcp_wg_in.name=cmcp-wg', U + ' set firewall.cmcp_wg_in.src=wan', U + ' set firewall.cmcp_wg_in.proto=udp',
-			U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + port), U + ' set firewall.cmcp_wg_in.target=ACCEPT', U + ' -q delete firewall.cmcp_wg_in.enabled || true');
+			U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + port), U + ' set firewall.cmcp_wg_in.target=ACCEPT', '{ ' + U + ' -q delete firewall.cmcp_wg_in.enabled || true; }');
 		for (let x in wg_only_cmds(o)) push(cmds, x);
 		wg_uci(cmds, ['network', 'firewall']);
 		wg_apply();

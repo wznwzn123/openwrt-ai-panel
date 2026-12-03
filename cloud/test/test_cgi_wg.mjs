@@ -129,6 +129,9 @@ try {
 	ok('再打开：还是原来的钥匙和手机', r.result.on === true && r.result.peers.length === 2 && !/disabled/.test(cfg('network')));
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
 	ok('只有主账号能用（不在任何权限组里）', !/'wg_(get|set)'/.test(fam));
+	// 12/03：命令用 && 连起来跑时，「x || true」要写成「{ x || true; }」，不然前面任何一条失败都会被吞掉、照样 commit（46-wg.uc 原来三处）
+	const bad = fs.readdirSync(path.resolve('../src/mcp')).filter((f) => f.endsWith('.uc')).flatMap((f) => fs.readFileSync(path.resolve('../src/mcp/' + f), 'utf8').split('\n').filter((l) => /\|\| true'/.test(l) && !/\|\| true; \}'/.test(l)).map((l) => f + '：' + l.trim().slice(0, 80)));
+	ok('路由器接口里没有不包起来的「|| true」（会吞掉前面的失败）', bad.length === 0, bad.join('\n'));
 } finally {
 	srv.close(); fs.rmSync(E, { recursive: true, force: true }); if (!LK0) fs.rmSync(LKF, { force: true });
 	if (SUDO0) fs.writeFileSync(SUDOF, SUDO0); else fs.rmSync(SUDOF, { force: true });

@@ -216,7 +216,9 @@ P.guest_set = function(a) {
 		set('firewall.cmcp_guest_dns.proto', 'tcp udp'); set('firewall.cmcp_guest_dns.dest_port', '53'); set('firewall.cmcp_guest_dns.target', 'ACCEPT');
 		set('dhcp.' + GU_NET, 'dhcp'); set('dhcp.' + GU_NET + '.interface', GU_NET); set('dhcp.' + GU_NET + '.start', '100');
 		set('dhcp.' + GU_NET + '.limit', '150'); set('dhcp.' + GU_NET + '.leasetime', '2h');
-		push(cmds, U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option'));
+		// 真 uci 删不存在的选项退出码是 1（-q 也不打印）：新建的段里本来就没有，只是防原来有的重复。{ …|| true; } 包起来，免得把前后的失败也吞了
+		// （12/03 用户路由器第一次打开就失败在这：「打开失败，没有改：」后面什么都没有。6.0 起所有路由器第一次打开访客 Wi-Fi 都会这样）
+		push(cmds, '{ ' + U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option') + ' || true; }');
 		push(cmds, U + ' add_list ' + shq('dhcp.' + GU_NET + '.dhcp_option=' + GU_DNS));
 	}
 	let key = gu_fixed_key() ?? gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
@@ -245,7 +247,8 @@ P.guest_set = function(a) {
 	let r = sh(join(' && ', cmds) + ' && ' + join(' && ', map(cfgs, (f) => U + ' commit ' + f)));
 	if (r.code != 0) {
 		if (setup) { sh(join('; ', map(cfgs, (f) => U + ' revert ' + f + '; cp -f ' + shq(NG + '/files/' + f) + ' ' + shq(ucdir() + '/' + f))) + '; rm -rf ' + shq(NG)); }
-		die('打开失败，没有改：' + trim_nl(r.out));
+		let why = trim_nl(r.out);
+		die('打开失败，没有改' + (length(why) ? '：' + why : ''));
 	}
 	if (h) writefile(GU_UNTIL, '' + (time() + h * 3600)); else unlink(GU_UNTIL);
 	let cfg = gu_cfg(); cfg.at = time(); cmcp_writej(GU_CFG, cfg);

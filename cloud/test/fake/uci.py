@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # 测试用的假 uci 命令（云端测试环境里没有 uci）：只支持面板用到的 show / get / set / delete / add_list / reorder / commit / revert。
-# set / delete 直接写进文件（不像真 uci 那样先暂存），commit / revert 什么都不做。
+# set / delete 直接写进文件（不像真 uci 那样先暂存），commit / revert 什么都不做。删不存在的节或选项跟真 uci 一样退出码 1。
 # dump 配置名：打印 JSON（给 fake/uci.uc 用：测试里代替 ucode 的 uci 模块，#113 补测试 11/30）
 import os, re, shlex, sys
 a = sys.argv[1:]
@@ -92,6 +92,8 @@ elif cmd in ('set', 'delete'):
     s = find(secs, p[1]) if len(p) > 1 else None
     if not s: die('Invalid argument')
     if cmd == 'delete' and len(p) == 2: secs.remove(s)
+    # 真 uci 删一个不存在的选项也是失败（退出码 1，-q 时什么都不打印）：12/03 用户路由器第一次开访客 Wi-Fi 就是栽在这
+    elif cmd == 'delete' and not any(x[0] == p[2] for x in s['o']): die('Entry not found')
     else:
         s['o'] = [x for x in s['o'] if x[0] != p[2]]
         if cmd == 'set': s['o'].append([p[2], val])
