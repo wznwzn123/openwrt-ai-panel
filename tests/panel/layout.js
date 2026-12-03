@@ -5,7 +5,7 @@ const path = require('path');
 const { respond } = require('./mock');
 const ROOT = (process.env.PANEL_WWW || path.join(__dirname, '..', '..', 'src', 'www'));
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note || '']);
-const PAGES = ['home', 'proxy', 'subs', 'cfg', 'ow', 'rules', 'set', 'log', 'dev', 'traf', 'notice', 'chat', 'myfb', 'speed', 'cbk', 'conn', 'black', 'files', 'wd', 'auto', 'slog', 'proc', 'more'];
+const PAGES = process.env.PAGES ? process.env.PAGES.split(',') : ['home', 'proxy', 'subs', 'cfg', 'ow', 'rules', 'set', 'log', 'dev', 'traf', 'notice', 'chat', 'myfb', 'speed', 'cbk', 'conn', 'black', 'files', 'wd', 'auto', 'slog', 'proc', 'more'];
 const DEV = {
 	'安卓 360': { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36 EdgA/124' },
 	'iPhone SE': { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1' },
