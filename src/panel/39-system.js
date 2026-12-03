@@ -59,12 +59,14 @@ async function dvImgLoad() {
 }
 const DV_PEN = '<svg class="dvpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 const devEdit = (d) => !!d.mac && canPerm('parent');
+// 连着访客 Wi-Fi 的设备：名字旁边标「访客」（12/03 晚，路由器按设备连的网络判断）
+const devGu = (d, nameHtml) => d.guest ? `<div class="dvnr">${nameHtml}<span class="dvgu">访客</span></div>` : nameHtml;
 // 设备卡片（6.0 第 84、88 项）：图标点一下换、名字点一下改；卡片上只留常用的按钮，其余在「更多」里
 const devCard = (d, i, attr) => { const pz = attr === 'data-i' && d.mac ? PZ.devs[d.mac] : null, k = devKind(d), ed = attr === 'data-i' && devEdit(d), bl = isBlack(d);
 	const nm = esc(d.name || '未命名设备');
 	return `<article class="card dvcard${d.online ? '' : ' off'}" ${attr}="${i}">
 	<div class="dvtop">${dvTile(d, k, ed)}
-		<div class="dvmain">${ed ? `<button class="dvname" data-ren aria-label="改名字：${nm}"><span class="ell">${nm}</span>${DV_PEN}</button>` : `<b class="dvname ell">${nm}</b>`}
+		<div class="dvmain">${devGu(d, ed ? `<button class="dvname" data-ren aria-label="改名字：${nm}"><span class="ell">${nm}</span>${DV_PEN}</button>` : `<b class="dvname ell">${nm}</b>`)}
 			<div class="sub dvaddr"><span>${esc(d.ip)}</span>${d.mac ? `<span>${esc(d.mac)}</span>` : ''}</div>${d.renamed && d.orig && d.orig !== d.name ? `<div class="sub ell" style="font-size:12px">原名：${esc(d.orig)}</div>` : ''}${d.online && d.since ? `<div class="sub" style="font-size:12px">已在线 ${esc(dur(Date.now() / 1000 - d.since))}</div>` : ''}</div>
 		<span class="pill ${pz && pz.on ? 'warnc' : bl ? 'red' : d.online ? 'good' : ''}">${pz && pz.on ? '已暂停' : bl ? '不走代理' : d.online ? '在线' : '离线'}</span></div>
 	${pz ? `<div class="pzline">${pzDesc(pz)}</div>` : ''}
@@ -83,7 +85,8 @@ async function loadDev() {
 	renderPz(); ownRender();
 	setStatus(true, '在线');
 	const online = devices.filter((d) => d.online).length, off = devices.length - online;
-	$('dvOnline').textContent = online + ' 台在线';
+	const gon = devices.filter((d) => d.online && d.guest).length;
+	$('dvOnline').textContent = online + ' 台在线' + (gon ? ` · ${gon} 台访客` : '');
 	$('dvCount').textContent = devices.length + ' 台';
 	const cl = $('dvClear'); if (cl) cl.classList.toggle('hidden', !off || !canPerm('parent'));
 	$('dvScan').classList.toggle('hidden', !canPerm('parent') || !!blk.own); // 6.0 第 26 项：只管自己设备的家人不扫

@@ -22,7 +22,8 @@ P.devices = function() {
 	}
 	let stats = {};
 	if (!DEV_LITE) try {
-		for (let c in (api('GET', '/connections', null, 5)?.connections ?? [])) {
+		let cf = getenv('CMCP_DEV_CONNS'); // 测试用：假的连接列表文件
+		for (let c in ((cf ? json(readfile(cf) ?? '{}') : api('GET', '/connections', null, 5))?.connections ?? [])) {
 			let ip = c.metadata?.sourceIP;
 			if (!ip) continue;
 			if (!stats[ip]) stats[ip] = { conns: 0, dl: 0, ul: 0, proxied: 0 };
@@ -50,7 +51,15 @@ P.devices = function() {
 	}
 	for (let ip in keys(leases)) add(ip);
 	for (let ip in keys(arp)) add(ip);
-	for (let ip in keys(stats)) if (match(ip, /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./)) add(ip);
+	// 路由器自己的地址不算设备（12/03 晚：OpenClash 自己发的连接（测延迟、更新订阅）来源是路由器的 WAN 地址，原来多出一台「未命名设备」）。
+	// 只有连接统计里有内网地址时才查一次本机地址；CMCP_SELF_IPS（逗号隔开）是测试用的
+	let self = {};
+	if (length(filter(keys(stats), (ip) => !leases[ip] && !arp[ip]))) {
+		let sv = getenv('CMCP_SELF_IPS');
+		if (sv != null) for (let a in split(sv, ',')) self[lc(trim(a))] = 1;
+		else for (let l in split(sh('ip -o addr show 2>/dev/null').out ?? '', '\n')) { let m = match(l, /\binet6? ([0-9a-fA-F.:]+)\//); if (m) self[lc(m[1])] = 1; }
+	}
+	for (let ip in keys(stats)) if (!self[lc(ip)] && match(ip, /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./)) add(ip);
 	if (hch) { writefile(DH_PATH + '.tmp', sprintf('%J', hid)); rename(DH_PATH + '.tmp', DH_PATH); }
 	list = sort(list, (x, y) => ((y.online ? 1 : 0) - (x.online ? 1 : 0)) || ((y.stats?.dl ?? 0) - (x.stats?.dl ?? 0)));
 	return { devices: list };

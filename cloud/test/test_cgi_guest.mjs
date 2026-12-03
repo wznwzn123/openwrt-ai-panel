@@ -150,6 +150,15 @@ try {
 	fs.writeFileSync(LEASES, `${T} aa:00:00:00:00:01 192.168.66.120 phone *\n${T} aa:00:00:00:00:02 192.168.66.121 pad *\n${T} aa:00:00:00:00:03 192.168.1.50 pc *\n`);
 	r = await cgi('guest_get');
 	ok('显示几台访客设备连着', r.result?.devs === 2, JSON.stringify(r.result));
+	// 12/03 晚：设备列表标出访客。在线的看网卡（br-cmcpguest），离线的看 IP 在不在访客网段；家里的不标
+	const ARPF = D + '/arp';
+	fs.writeFileSync(ARPF, 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.66.120   0x1         0x2         aa:00:00:00:00:01     *        br-cmcpguest\n192.168.1.50     0x1         0x2         aa:00:00:00:00:03     *        br-lan\n');
+	const dl = ((await cgi('devices', {}, { CMCP_ARP: ARPF })).result?.devices) || [], dv = (m) => dl.find((x) => x.mac === 'aa:00:00:00:00:0' + m) || {};
+	ok('设备列表：连着访客 Wi-Fi 的标出来（按网卡）', dv(1).guest === true && dv(1).online === true, JSON.stringify(dl).slice(0, 400));
+	ok('设备列表：离线的访客设备按访客网段标出来', dv(2).guest === true && !dv(2).online, JSON.stringify(dv(2)));
+	ok('设备列表：家里的设备不标', !dv(3).guest && dv(3).online === true, JSON.stringify(dv(3)));
+	const bs = ((await cgi('black_state', {}, { CMCP_ARP: ARPF })).result?.devices) || [];
+	ok('设备页用的 black_state 也带上访客标记', bs.find((x) => x.mac === 'aa:00:00:00:00:01')?.guest === true && !bs.find((x) => x.mac === 'aa:00:00:00:00:03')?.guest);
 	// ---- 再打开（已经有访客网络了） ----
 	fs.rmSync(RUN, { force: true });
 	r = await cgi('guest_set', { on: true, hours: 24 });

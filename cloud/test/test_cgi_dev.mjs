@@ -19,9 +19,9 @@ const T = Math.floor(Date.now() / 1000) + 3600;
 fs.writeFileSync('/tmp/dhcp.leases', [`${T} aa:00:00:00:00:01 10.77.0.11 iPhone *`, `${T} aa:00:00:00:00:02 10.77.0.12 kid-pad *`, `${T} aa:00:00:00:00:03 10.77.0.13 old-pc *`, `${T} aa:00:00:00:00:04 10.77.0.14 tv *`].join('\n') + '\n');
 fs.writeFileSync('/etc/claude-mcp/pause.json', JSON.stringify({ 'aa:00:00:00:00:02': { name: 'kid-pad', sched: [{ from: '22:00', to: '07:00' }] } }));
 fs.writeFileSync('/etc/claude-mcp/blacklist.json', '[]');
-const cgi = (method, params) => new Promise((z) => {
+const cgi = (method, params, env = {}) => new Promise((z) => {
 	const msg = { jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' }, body = JSON.stringify(msg);
-	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: D + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)), CMCP_SBIN: '/nonexistent' } });
+	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, ...env, CLAUDE_MCP_CONF: D + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)), CMCP_SBIN: '/nonexistent' } });
 	let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; });
 	p.on('close', () => { const i = out.indexOf('\r\n\r\n'); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z(j || { raw: out }); });
 	p.stdin.end(body);
@@ -30,6 +30,13 @@ const devs = async () => ((await cgi('devices')).result || {}).devices || [];
 const by = (l, m) => l.find((d) => d.mac === m);
 const DN = () => JSON.parse(fs.readFileSync(D + '/devnames.json', 'utf8'));
 try {
+	// 12/03 晚：OpenClash 自己发的连接（来源是路由器的 WAN 地址）不能算成一台设备
+	const CONNS = D + '/conns.json';
+	fs.writeFileSync(CONNS, JSON.stringify({ connections: [['10.77.0.11', 'DIRECT'], ['192.168.5.16', 'Proxy'], ['192.168.5.16', 'DIRECT'], ['10.77.0.99', 'Proxy']].map(([ip, ch], i) => ({ id: 'c' + i, upload: 100, download: 1000, chains: [ch], metadata: { sourceIP: ip } })) }));
+	const sl = ((await cgi('devices', {}, { CMCP_DEV_CONNS: CONNS, CMCP_SELF_IPS: '192.168.5.16,10.77.0.1,fe80::1' })).result || {}).devices || [];
+	ok('路由器自己的地址（WAN 口）不算设备', !sl.some((d) => d.ip === '192.168.5.16'), JSON.stringify(sl.map((d) => d.ip)));
+	ok('只在连接里出现的家里设备（固定 IP）照样列出来、算在线', sl.some((d) => d.ip === '10.77.0.99' && d.online && d.stats?.conns === 1), JSON.stringify(sl.find((d) => d.ip === '10.77.0.99')));
+	ok('DHCP 里的设备带上连接统计', sl.some((d) => d.ip === '10.77.0.11' && d.online && d.stats?.conns === 1));
 	let l = await devs();
 	ok('读到 4 台离线设备', ['01', '02', '03', '04'].every((x) => by(l, 'aa:00:00:00:00:' + x) && !by(l, 'aa:00:00:00:00:' + x).online), JSON.stringify(l).slice(0, 300));
 	// ---- 第 84 项：图标 ----

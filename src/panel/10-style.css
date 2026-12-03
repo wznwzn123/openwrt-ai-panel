@@ -585,6 +585,8 @@ button.dvic{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dvname{display:flex;align-items:center;gap:5px;max-width:100%;min-height:26px;font:inherit;font-size:16px;font-weight:700;color:var(--text);background:none;border:0;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 b.dvname{display:block;line-height:26px}
 .dvname .ell{min-width:0}
+.dvnr{display:flex;align-items:center;gap:6px;min-width:0}.dvnr .dvname{min-width:0}
+.dvgu{flex:none;font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:9px;color:var(--brand);background:rgba(10,132,255,.12);background:color-mix(in srgb,var(--brand) 14%,transparent)}
 .dvpen{width:14px;height:14px;flex:none;color:var(--muted)}
 .dvin{height:34px;font-size:16px;font-weight:600;padding:4px 10px;margin:-4px 0 2px;width:100%}
 .dvaddr{font-size:12.5px;display:flex;flex-wrap:wrap;column-gap:8px;white-space:nowrap;overflow:visible}

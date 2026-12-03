@@ -142,6 +142,8 @@ const MENU = { items: [...JSON.parse(require('fs').readFileSync(__dirname + '/re
 	{ p: 'admin/vpn/zerotier', t: 'ZeroTier', g: 'VPN', kids: [['admin/vpn/zerotier/base', '基本设置'], ['admin/vpn/zerotier/interface', '接口信息']] },
 ] };
 const PZ = { devs: {}, calls: [], schedOn: false };
+// 12/03 晚：标成访客的设备（MAC → 1），black_state 里带 guest: true
+const DEVGUEST = {};
 const OWNM = { own: {}, limit: false, sub: false, cands: [], calls: [] };
 // 设备改名字（5.2.3）：MAC → 名字
 const DN = {}, DI = {}, DH = {}, DEVFORGET = [], DIMG = {};
@@ -316,7 +318,7 @@ function respond(method, p) {
 	}
 	case 'dev_imgs': return { imgs: Object.fromEntries((p.macs || []).filter((m) => DIMG[m]).map((m) => [m, DIMG[m].u])) };
 	case 'dev_forget': { let n = 0; for (const it of p.items || []) { const k = it.mac || 'ip:' + it.ip; if (p.only_plain && it.mac && (DN[it.mac] || DI[it.mac] || PZ.devs[it.mac])) continue; DH[k] = 1; if (it.mac) { delete DN[it.mac]; delete DI[it.mac]; delete PZ.devs[it.mac]; } n++; } DEVFORGET.push(p); return { ok: true, n, skip: { online: 0, set: 0 } }; }
-	case 'black_state': { const r = (() => { return { entries: BL, devices: dnApply([{ ip: '192.168.5.8', mac: 'aa:bb:cc:dd:ee:ff', name: 'iPhone', online: true, stats: { conns: 12, dl: 123456789, ul: 1234567, proxied: 3 } }, { ip: '192.168.5.20', mac: '11:22:33:44:55:66', name: 'TV', online: true }, { ip: '192.168.5.9', mac: null, name: null, online: false }, { ip: '192.168.5.30', mac: '5c:cf:7f:12:34:56', name: 'ESP_1A2B3C', online: false }, { ip: '192.168.5.31', mac: '7a:11:22:33:44:55', name: null, online: false }, { ip: '192.168.5.32', mac: '00:11:32:aa:bb:cc', name: 'DiskStation', online: false }]).map((d) => (d.mac === '11:22:33:44:55:66' ? { ...d, since: Math.floor(Date.now() / 1000) - 8100 } : d)), ready: BLREADY.v, live: BLREADY.v, custom_on: true, lan_ac_mode: '0' }; })(); if (OWNM.limit) { r.devices = r.devices.filter((d) => d.mac && OWNM.own[d.mac] && OWNM.own[d.mac].ok); r.own = true; } return r; }
+	case 'black_state': { const r = (() => { return { entries: BL, devices: dnApply([{ ip: '192.168.5.8', mac: 'aa:bb:cc:dd:ee:ff', name: 'iPhone', online: true, stats: { conns: 12, dl: 123456789, ul: 1234567, proxied: 3 } }, { ip: '192.168.5.20', mac: '11:22:33:44:55:66', name: 'TV', online: true }, { ip: '192.168.5.9', mac: null, name: null, online: false }, { ip: '192.168.5.30', mac: '5c:cf:7f:12:34:56', name: 'ESP_1A2B3C', online: false }, { ip: '192.168.5.31', mac: '7a:11:22:33:44:55', name: null, online: false }, { ip: '192.168.5.32', mac: '00:11:32:aa:bb:cc', name: 'DiskStation', online: false }]).map((d) => (d.mac === '11:22:33:44:55:66' ? { ...d, since: Math.floor(Date.now() / 1000) - 8100 } : d)).map((d) => (DEVGUEST[d.mac] ? { ...d, guest: true } : d)), ready: BLREADY.v, live: BLREADY.v, custom_on: true, lan_ac_mode: '0' }; })(); if (OWNM.limit) { r.devices = r.devices.filter((d) => d.mac && OWNM.own[d.mac] && OWNM.own[d.mac].ok); r.own = true; } return r; }
 	case 'black_set': if (p.on) BL.push({ mac: p.mac || null, ip: p.ip, name: p.name || null, pinned: !!p.mac, at: 1793169000 }); else BL.splice(BL.findIndex((e) => (e.mac || e.ip) === (p.mac || p.ip)), 1); return { ok: true, ip: p.ip, pinned: !!p.mac, live: BLREADY.v, need_setup: !BLREADY.v };
 	case 'black_setup': BLREADY.v = true; return { ok: true, restarting: true };
 	case 'term': return { out: p.cmd.startsWith('cd ') ? '' : 'output of ' + p.cmd + '\nline2', code: p.cmd === 'false' ? 1 : 0, cwd: p.cmd.startsWith('cd ') ? p.cmd.slice(3) : p.cwd };
@@ -384,4 +386,4 @@ const DYD = { d: null, runs: 0 };
 const FSUM = { v: 'S1', saved: [] };
 // 一次 JSON-RPC 回答：方法报错时按路由器的格式回错误（带错误码，比如 6.0 的面板锁 -32014）
 function reply(id, method, params) { try { return { jsonrpc: '2.0', id, result: respond(method, params) }; } catch (e) { return { jsonrpc: '2.0', id, error: { code: e.code || -32000, message: e.message, data: e.data } }; } }
-module.exports = { reply, WIFI, OWNM, FSUM, DN, DI, DH, DEVFORGET, DIMG, PXM, AUTO, DYD, respond, WD, cloudStatus, OC, LK, KILLED, ASW, PZ, TFD, MENU, PASSM };
+module.exports = { reply, DEVGUEST, WIFI, OWNM, FSUM, DN, DI, DH, DEVFORGET, DIMG, PXM, AUTO, DYD, respond, WD, cloudStatus, OC, LK, KILLED, ASW, PZ, TFD, MENU, PASSM };

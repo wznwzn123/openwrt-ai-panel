@@ -111,6 +111,14 @@ function gu_net_addr() {
 	for (let s in (uci_load('network') ?? [])) if (s['.name'] == GU_NET) return s.ipaddr ?? null;
 	return null;
 }
+// 设备列表标出访客（12/03 晚，用户定：名字旁边标「访客」）：在线的看连在哪个网卡上（br-cmcpguest），
+// 离线的（没有网卡）看 IP 在不在访客网段。包在 21-devices.uc 的 P.devices 外面；35-own.uc 再包一层（家人只看自己的），black_state 调用时才找 P.devices，也带上
+const GU_DEVICES = P.devices;
+P.devices = function(a) {
+	let r = GU_DEVICES(a), br = 'br-' + GU_NET, m = match('' + (gu_net_addr() ?? ''), /^(\d+\.\d+\.\d+)\./), pre = m ? m[1] + '.' : null;
+	for (let d in (r?.devices ?? [])) if (d.iface ? d.iface == br : pre && index('' + d.ip, pre) == 0) d.guest = true;
+	return r;
+};
 function gu_devs(addr) {
 	let n = 0, m = match('' + addr, /^(\d+\.\d+\.\d+)\./);
 	if (!m) return 0;
