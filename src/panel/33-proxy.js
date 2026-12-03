@@ -118,7 +118,7 @@ $('pxList').addEventListener('click', async (e) => {
 				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) return;
 			}
 			await tool('switch_proxy', { group: g.name, node: n.name, close_connections: $('pxClose').checked });
-			NC.at = {};
+			ncStale();
 			g.now = n.name; renderProxy(); toast(`已切换到 ${n.name}`);
 		});
 	}

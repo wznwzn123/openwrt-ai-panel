@@ -195,6 +195,8 @@ function respond(method, p) {
 	case 'core_ps': return { running: true, pid: 10645, rss: 74260480 };
 	case 'sub_info': return { ok: true, upload: 1e9, download: 6.2e10, total: 2e11, expire: 1830000000 };
 	case 'jobs': return { jobs: state.jobs, log: '' };
+	// 6.2 概览检测共用：一次回三样，都是刚测好的（各测试要测「后台在测」「超时」的自己接管 netcheck）
+	case 'netcheck': { const o = {}; for (const k of (p.jobs || ['ip', 'site', 'unl'])) o[k] = { res: respond(k === 'ip' ? 'myip' : k === 'site' ? 'site_check' : 'unlock', k === 'unl' ? { services: p.services } : {}), age: 0, run: false, err: null }; return o; }
 	case 'myip': return { domestic: { src: 'IPIP.net', ip: '36.1.2.3', geo: '中国 台湾 台北 中华电信' }, overseas: [{ src: 'IP.SB', ip: '45.1.2.3', geo: 'Hong Kong HK 某机房' }, { src: 'ip-api', ip: '45.1.2.3', geo: '香港 香港 某云', kind: '机房 IP', asn: 'AS1 X' }, { src: 'Cloudflare', ip: '45.1.2.3', geo: 'HK · 机房 HKG' }], v6: null };
 	case 'site_check': return { sites: [{ key: 'baidu', ok: true, code: 200, ms: 45 }, { key: 'taobao', ok: true, code: 200, ms: 117 }, { key: 'google', ok: true, code: 204, ms: 260 }, { key: 'github', ok: true, code: 200, ms: 640 }, { key: 'youtube', ok: true, code: 200, ms: 1500 }, { key: 'claude', ok: false, code: 0, ms: null }] };
 	case 'unlock': { const ST = { ytb: [0, ''], claude: [1, ''] }; return { results: (p.services || ['claude']).map((k) => ({ key: k, label: k, st: (ST[k] || [2])[0], region: (ST[k] || [2, 'HK'])[1], node: '🇭🇰香港02 专线 3x' })) }; }

@@ -594,6 +594,9 @@ html:not(.rpl) .mact:active{background:var(--fill)}
 .nc+.nc{margin-top:10px}
 .nch{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted);margin:0 2px 10px}
 .nch .spin{font-size:13px;color:var(--brand)}
+.ncnote:empty{display:none}
+.ncnote{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 0;font-size:13px;color:var(--warnt)}
+.ncnote .btn{flex:none}
 .ipl{display:grid;grid-template-columns:auto 1fr;gap:10px 10px;align-items:center}
 .ipl .tg{font-size:11.5px;font-weight:700;padding:4px 8px;border-radius:8px;background:var(--soft);color:var(--brand)}
 .ipl .tg.cn{background:var(--wsoft);color:var(--warnt)}.ipl .tg.v6{background:var(--oksoft);color:var(--okt)}

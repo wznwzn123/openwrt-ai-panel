@@ -106,6 +106,8 @@ try {
 	ok('面板接口、AI 工具做成功以后作废（切节点、切模式、运行模式、重启、规则、分流都在名单里）', /NC_BUMP_P\[substr\(msg\.method, 6\)\]\) nc_bump\(\)/.test(src) && /NC_BUMP_T\[p\.name\]\) nc_bump\(\)/.test(src)
 		&& ['set_mode', 'run_mode', 'quick', 'cfg_switch', 'px_switch', 'px_set', 'split_set', 'nk_use'].every((k) => new RegExp('\\b' + k + ': 1').test(nsrc.match(/NC_BUMP_P = \{[^}]*\}/)[0]))
 		&& ['switch_proxy', 'set_mode', 'set_custom_rules', 'restart_openclash'].every((k) => new RegExp('\\b' + k + ': 1').test(nsrc.match(/NC_BUMP_T = \{[^}]*\}/)[0])));
+	const fam = fs.readFileSync(path.resolve('../src/mcp/26-backup.uc'), 'utf8');
+	ok('家人都能用 netcheck（看的权限）；流媒体结果还是要「代理设置」权限（netcheck 里另外查）', /view: \[[^\]]*'netcheck'/.test(fam) && /proxy: \[[^\]]*'unlock'/.test(fam) && /fam_allowed\('unlock', a\)/.test(nsrc));
 	ok('节点自动切换换了节点也作废（两处都改 gen）', (asw.match(/ncBump\(\);/g) || []).length === 2);
 	// 10 网页请求带不进后台那一半的开关
 	const before = cache('ip')?.tried;

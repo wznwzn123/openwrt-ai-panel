@@ -12,6 +12,8 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		if (m === 'svc_info') return R(SVC);
 		if (m === 'svc_renew') { if (body.params.code !== 'RENEW23456') return E('续期码不对'); SVC = { ...SVC, exp: SVC.exp + 90 * DAY }; return R({ exp: SVC.exp, days: 90 }); }
 		if (m === 'myip') return R({ domestic: { src: 'IPIP.net', ip: '36.1.2.3', geo: '中国 台湾 台北 中华电信' }, overseas: [{ src: 'IP.SB', ip: '45.1.2.3', geo: 'HK' }, { src: 'ip-api', ip: '45.1.2.3', geo: '香港 某云', kind: '机房 IP' }], v6: '2001:db8::1' });
+		// 6.2 概览的检测走 netcheck（一次问三样）：出口 IP 用上面这份
+		if (m === 'netcheck') { const o = respond(m, body.params || {}); if (o.ip) o.ip.res = { domestic: { src: 'IPIP.net', ip: '36.1.2.3', geo: '中国 台湾 台北 中华电信' }, overseas: [{ src: 'IP.SB', ip: '45.1.2.3', geo: 'HK' }, { src: 'ip-api', ip: '45.1.2.3', geo: '香港 某云', kind: '机房 IP' }], v6: '2001:db8::1' }; return R(o); }
 		if (m === 'cloud_info') return R({ enabled: false });
 		if (m === 'fam') return R(body.params.op === 'me' ? { ok: true, me: { uid: 'abcdefghijk2', name: '小明', email: 'xi***@qq.com', avatar: '' }, role: 'main', perms: [], router: { name: '客厅', model: 'x86', created: Date.now() - 864e5 } } : body.params.op === 'members' ? { ok: true, owner: null, subs: [], joins: [] } : { ok: true, list: [] });
 		if (m === 'whoami') return R({ hosted: true, role: 'owner', perms: [] });

@@ -18,6 +18,7 @@
 | 28-proxy-plugins.uc | 各代理插件的节点 |
 | 29-chat-notice.uc | 实时联系开发者、通知 |
 | 30-plugin-switch.uc | 插件切换、节点测速、黑名单等 |
+| 39-netcheck.uc | 概览的网络检测共用一份（6.2）：先回上次的结果、后台只跑一份 |
 | 90-rpc.uc | 请求入口 |
 
 改完运行 `node tools/build-src.mjs` 重新拼。

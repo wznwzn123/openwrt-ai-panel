@@ -282,7 +282,7 @@ function applyMode(m) {
 	S.mode = m;
 	$$('#modeChips .chip').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
 	pxRender(PX.running, m, PX.live);
-	NC.at = {};
+	ncStale();
 	netCheckSoon();
 }
 $$('#modeChips .chip').forEach((b) => (b.onclick = () => busy(null, async () => { if (!b.classList.contains('on')) await setMode(b.dataset.mode); })));
@@ -460,8 +460,9 @@ const UNL = [
 	{ key: 'claude', t: 'Claude', ic: 'C', bg: 'linear-gradient(135deg,#e7a37c,#c9774f)' },
 	{ key: 'gemini', t: 'Gemini', ic: 'G', bg: 'linear-gradient(135deg,#9a8cff,#6a5cf0)' },
 ];
-const NC = { ip: null, site: null, unl: null, at: {}, run: {} };
-try { Object.assign(NC, JSON.parse(store.get('rp_net') || '{}'), { run: {} }); } catch (e) {}
+// at：结果是什么时候测的（按路由器回的 age 算）；ask：上次问路由器、它说不用测的时间；err：超时或出错；unlNone：路由器没有 OpenClash 的检测脚本
+const NC = { ip: null, site: null, unl: null, at: {}, run: {}, ask: {}, err: {}, unlNone: false };
+try { Object.assign(NC, JSON.parse(store.get('rp_net') || '{}'), { run: {}, ask: {}, err: {} }); } catch (e) {}
 const tileHtml = (x, st, cls) => `<div class="tile"><span class="ic" style="background:${x.bg}">${esc(x.ic)}</span><span class="nm">${esc(x.t)}</span><span class="st ${cls || ''}">${st}</span></div>`;
 function ipRender() {
 	const r = NC.ip, el = $('ipList');
@@ -505,39 +506,72 @@ function ncAgo() {
 	$('ncLive').classList.toggle('off', !t || document.hidden);
 	$('ncAgo').textContent = busyNow ? '检测中' : !t ? '实时' : Date.now() - t < 15e3 ? '刚刚' : Date.now() - t < 3600e3 ? Math.round((Date.now() - t) / 60e3) ? Math.round((Date.now() - t) / 60e3) + ' 分钟前' : Math.round((Date.now() - t) / 1e3) + ' 秒前' : '很久前';
 }
+/* 6.2 第 2 项（用户 12/03）：几台手机共用路由器上的一份检测结果。一个 netcheck 请求马上拿到上次的结果和测了多久，
+ * 过期的路由器在后台测（几台手机只跑一份），这边每 2.5 秒问一次好了没，好了换上新的（39-motion 的过渡）。
+ * 出口 IP、网站 1 分钟，流媒体 5 分钟；换节点、切模式路由器那边自己作废；没在用 OpenClash 不显示流媒体 */
 const NC_JOB = {
-	ip: { box: 'ncIp', every: 60e3, run: () => P('myip', {}, 40000), render: ipRender },
-	site: { box: 'ncSite', every: 60e3, run: () => P('site_check', {}, 40000), render: siteRender },
-	unl: { box: 'ncUnl', every: 300e3, run: () => P('unlock', { services: UNL.map((x) => x.key) }, 100000), render: unlRender },
+	ip: { box: 'ncIp', every: 60e3, render: ipRender },
+	site: { box: 'ncSite', every: 60e3, render: siteRender },
+	unl: { box: 'ncUnl', every: 300e3, render: unlRender },
 };
-async function ncRun(k) {
-	const j = NC_JOB[k];
-	if (NC.run[k]) return;
-	NC.run[k] = true;
-	$(j.box).classList.add('busyc');
+const ncUnlOn = () => pxOC() && !NC.unlNone;
+const ncShow = () => $('ncUnl').classList.toggle('hidden', !ncUnlOn());
+// 卡片底下：超时、出错写一行，加「重试」
+function ncNote(k) {
+	const el = document.querySelector(`.ncnote[data-nn="${k}"]`), e = !NC.run[k] && NC.err[k];
+	const h = e ? `<span>${e === 'timeout' ? '检测超时' : '检测失败'}</span><button class="btn sm" data-ncre="${k}">重试</button>` : '';
+	if (!el || el.innerHTML === h) return;
+	// 多出、收起这一行时卡片高度平滑变（下面的卡片跟着慢慢移），字淡入 / 先淡出再收（39-motion 的 mxHeight）
+	const card = el.parentElement, set = (v) => { const h0 = card.offsetHeight; MX.off++; el.innerHTML = v; MX.off--; if (!RM()) mxHeight(card, h0, card.offsetHeight); };
+	if (RM() || !el.animate) { MX.off++; el.innerHTML = h; MX.off--; return; }
+	if (!h) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' }).onfinish = function () { this.cancel(); if (!NC.err[k] || NC.run[k]) set(''); }; return; }
+	set(h);
+	el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 80, easing: MXE, fill: 'backwards' });
+}
+const ncSave = () => store.set('rp_net', JSON.stringify({ ip: NC.ip, site: NC.site, unl: NC.unl, at: NC.at, unlNone: NC.unlNone }));
+let ncPoll = 0, ncT0 = 0;
+async function ncAsk(jobs, force) {
+	jobs = jobs.filter((k) => k !== 'unl' || ncUnlOn());
+	if (!jobs.length) return;
+	clearTimeout(ncPoll); ncPoll = 0;
+	jobs.forEach((k) => { NC.run[k] = true; $(NC_JOB[k].box).classList.add('busyc'); });
 	ncAgo();
-	try {
-		NC[k] = await j.run();
-		NC.at[k] = Date.now();
-		store.set('rp_net', JSON.stringify({ ip: NC.ip, site: NC.site, unl: NC.unl, at: NC.at }));
-	} catch (e) {
-		if (!NC[k]) NC[k] = k === 'ip' ? {} : k === 'site' ? { sites: [] } : { results: [] };
-	} finally {
-		NC.run[k] = false;
-		$(j.box).classList.remove('busyc');
-		j.render();
-		ncAgo();
+	let r = null;
+	try { r = await P('netcheck', { jobs, force: !!force, services: UNL.map((x) => x.key) }, 20000); }
+	catch (e) { jobs.forEach((k) => { NC.run[k] = false; NC.err[k] = e.message || 'err'; NC.ask[k] = Date.now(); }); }
+	const more = [];
+	if (r) for (const k of jobs) {
+		const x = r[k] || {};
+		NC.run[k] = !!x.run;
+		if (k === 'unl') NC.unlNone = !!x.none;
+		if (x.deny) NC.unl = { results: [] };
+		if (x.res) { NC[k] = x.res; NC.at[k] = Date.now() - (+x.age || 0) * 1000; }
+		NC.err[k] = x.err || null;
+		if (x.run) more.push(k); else NC.ask[k] = Date.now();
 	}
+	ncSave();
+	// 等太久（路由器那边 60 / 120 秒会算超时，这边多给 10 秒）：不再问，写超时
+	if (more.length && !ncT0) ncT0 = Date.now();
+	if (more.length && Date.now() - ncT0 > 130e3) { more.forEach((k) => { NC.run[k] = false; NC.err[k] = 'timeout'; NC.ask[k] = Date.now(); }); more.length = 0; }
+	if (!more.length) ncT0 = 0;
+	for (const k of jobs) { $(NC_JOB[k].box).classList.toggle('busyc', !!NC.run[k]); NC_JOB[k].render(); ncNote(k); }
+	ncShow(); ncAgo();
+	if (more.length) ncPoll = setTimeout(() => { ncPoll = 0; if (page === 'home' && !document.hidden) ncAsk(more); else more.forEach((k) => { NC.run[k] = false; $(NC_JOB[k].box).classList.remove('busyc'); }); }, 2500);
 }
 let ncSoon = 0;
-// force：马上全部重测（切换节点、改模式、点刷新后）；否则只测过期的
+// 路由走法变了（切节点、改模式）：这边下次马上去问（路由器那边已经作废，会重测）
+const ncStale = () => { NC.ask = {}; };
+// force：马上全部重测（点刷新、改模式后）；否则只问到点的（正在测的由轮询接着问）
 function netCheck(force) {
 	if (page !== 'home' || document.hidden) return;
+	ncShow();
 	if (!force && ncSoon) return; // 已经约好马上全部重测（刚改了模式），定时刷新就别抢先测一遍
-	for (const k in NC_JOB) if (force || Date.now() - (NC.at[k] || 0) > NC_JOB[k].every) ncRun(k);
+	const due = Object.keys(NC_JOB).filter((k) => force ? true : !NC.run[k] && Date.now() - (NC.ask[k] || 0) > NC_JOB[k].every);
+	ncAsk(due, force);
 }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-ncre]'); if (b) ncAsk([b.dataset.ncre], true); });
 const netCheckSoon = (ms) => { clearTimeout(ncSoon); ncSoon = setTimeout(() => { ncSoon = 0; netCheck(true); }, ms || 2500); };
-ipRender(); siteRender(); unlRender(); ncAgo();
+ipRender(); siteRender(); unlRender(); ncShow(); ncAgo();
 $('ncBtn').onclick = () => netCheck(true);
 // 底部快捷栏「IP 检查」用的弹窗
 async function checkIp(btn, box) {
@@ -648,7 +682,7 @@ function qnRender(box) {
 					else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开，在家里 Wi-Fi 下打开的这个面板也可能打不开。`, '仍然切换', true))) return;
 				}
 				await tool('switch_proxy', { group: g.name, node: n.name });
-				g.now = n.name; NC.at = {}; qnRender(box);
+				g.now = n.name; ncStale(); qnRender(box);
 				toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? '，10 分钟内不会被自动换走' : ''));
 			}, false);
 		}
