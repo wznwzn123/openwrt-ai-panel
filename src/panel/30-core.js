@@ -344,6 +344,13 @@ const base = (p) => String(p || '').split('/').pop();
 /* ---------- 提示与弹窗 ---------- */
 let toastT = 0, toastX = 0;
 let TOAST_MUTE = '';
+/* 提示左边的图标（12/03 用户「打勾动效整体出现 0.6 秒，打勾动效慢点」）：照 design/motion-1202 演示用 SVG 描边——
+   成功：绿圆 0.3 秒弹出，勾从 0.15 秒沿笔画画到 0.6 秒；出错 / 提醒：感叹号竖线画下来、点再弹出，出错整条轻晃两下；
+   转圈的接着出结果：圈收拢成实心圆再画（不一下子换掉）。pathLength=1 让虚线长度按 0–1 算，不用量路径多长 */
+const TIC = {
+	ok: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>',
+	ex: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M12 6.5v7"/><circle class="td" cx="12" cy="17.6" r="1.7"/></svg>'
+};
 function toast(s, err) {
 	if (err && SVC_POP && /托管服务(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
 	s = String(s ?? '');
@@ -351,10 +358,11 @@ function toast(s, err) {
 	// 以「…」结尾的是进行中（「正在卸载…」「读取中…」）：转圈，等结果出来再换掉（最多留 20 秒）
 	const busy = !err && /…$/.test(s);
 	const t = $('toast'), dur = busy ? 20000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
-	const shown = !t.classList.contains('hidden') && !t.classList.contains('out');
+	const shown = !t.classList.contains('hidden') && !t.classList.contains('out'), wasBusy = shown && t.classList.contains('busy');
 	clearTimeout(toastT); clearTimeout(toastX);
-	t.firstElementChild.textContent = s;
-	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : '');
+	t.querySelector('span').textContent = s;
+	t.querySelector('.tic').innerHTML = busy ? '' : err ? TIC.ex : TIC.ok;
+	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
 	toastT = setTimeout(toastHide, dur);
@@ -520,7 +528,9 @@ const isOnline = () => $('statusDot').classList.contains('on');
 // 网络诊断的结果留 30 秒：离线时首页每几秒刷新一次，不用每次都重新测，状态也不会来回跳
 let DG = { at: 0, v: null };
 function setStatus(ok, text) {
-	$('statusDot').className = 'dot ' + (ok ? 'on' : 'off');
+	// 在线 / 离线变了：颜色过渡，圆点轻弹一下（12/03）；没变不动
+	const sd = $('statusDot'), nc = 'dot ' + (ok ? 'on' : 'off'), was = sd.className.replace(/\s*pop\b/, '');
+	if (was !== nc && /\b(on|off)\b/.test(was)) { sd.className = nc; void sd.offsetWidth; sd.className = nc + ' pop'; } else if (was !== nc) sd.className = nc;
 	$('statusText').textContent = text;
 	$('statusPill').setAttribute('aria-label', '状态：' + text + '，点一下刷新');
 }

@@ -205,7 +205,8 @@ textarea.input.wrapit{white-space:pre-wrap;word-break:break-all;min-height:90px}
 input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-align:-3px}
 .pill{display:inline-flex;align-items:center;gap:5px;flex:none;white-space:nowrap;padding:4px 9px;border-radius:99px;background:var(--fill);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .red{background:var(--dsoft);color:var(--dangert)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;transition:background-color .3s var(--ease)}
+.dot.pop{animation:dotPop .45s var(--bnc)}@keyframes dotPop{40%{transform:scale(1.6)}}
 .dot.on{background:var(--ok)}.dot.off{background:var(--danger)}.dot.busy{background:var(--warn);animation:pulse 1s ease-in-out infinite}
 /* 顶部细进度条：点了按钮在等路由器回应时显示，让人知道点到了 */
 /* 开关 */
@@ -274,7 +275,14 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .fsteps>div+div::before{content:'';position:absolute;top:10px;right:calc(50% + 15px);width:calc(100% - 30px);height:3px;border-radius:2px;background:var(--line)}
 .fsteps>div.on::before{background:var(--ok)}.fsteps>div.bad::before{background:var(--danger)}
 .fsteps i{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:var(--fill);color:var(--muted)}
-.fsteps .on i{background:var(--ok);color:#fff}.fsteps .bad i{background:var(--danger);color:#fff}
+.fsteps .on i{background:var(--ok);color:#fff}
+/* 反馈进度依次点亮（12/03）：第 i 段在 i×0.2 秒时连线长出来，圆点弹出，勾沿笔画画；动画都用 both，关了动画停在画完的样子 */
+.fsteps i svg{width:13px;height:13px;overflow:visible}.fsteps i .tk{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:0}
+.fsteps>div.on i{animation:fsPop .3s var(--bnc) calc(var(--i,0)*.2s) both}
+.fsteps>div.on i .tk{animation:tkStroke .4s cubic-bezier(.45,0,.25,1) calc(var(--i,0)*.2s + .15s) both}
+.fsteps>div.on i .tk+.tk{animation-delay:calc(var(--i,0)*.2s + .3s)}
+.fsteps>div.on+div.on::before{transform-origin:left center;animation:fsLine .25s var(--ease) calc(var(--i,0)*.2s - .12s) both}
+@keyframes fsLine{from{transform:scaleX(0)}}@keyframes fsPop{from{transform:scale(0)}}.fsteps .bad i{background:var(--danger);color:#fff}
 .fsteps .cur i{box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}.fsteps .bad.cur i{box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 22%,transparent)}
 .fsteps b{display:block;font-size:12.5px;font-weight:600;margin-top:7px;line-height:1.3;word-break:keep-all}
 .fsteps .off b{color:var(--muted);font-weight:500}.fsteps .bad b{color:var(--dangert)}
@@ -516,11 +524,26 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 .ndtags{display:flex;gap:6px;flex:none;align-items:center}#p-ndiag .sectitle b.ell{min-width:0}
 /* 灵动岛（11/25 用户选的方案 B：毛玻璃白卡）：左边图标说明结果——成功打勾、出错感叹号、进行中转圈 */
 .toast span{min-width:0}
-.toast::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/12px no-repeat}
-.toast.err::before{background-color:var(--danger);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 6.5v7'/%3E%3Cpath d='M12 17.6v.1'/%3E%3C/svg%3E")}
 .toast.err span{color:var(--dangert)}
-.toast.warn::before{background-color:var(--warn);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 6.5v7'/%3E%3Cpath d='M12 17.6v.1'/%3E%3C/svg%3E")}
-.toast.busy::before{width:16px;height:16px;margin:2px;background:none;border:2.2px solid var(--brand);border-right-color:transparent;animation:toastSpin .8s linear infinite}
+/* 提示左边的图标（12/03）：<i class="tic"> 里放 SVG，笔画按 pathLength=1 画；动画都用 both，关了动画（系统设置）停在画完的样子 */
+.toast .tic{flex:none;position:relative;width:20px;height:20px;border-radius:50%;background:var(--ok)}
+.toast .tic svg{position:absolute;left:4px;top:4px;width:12px;height:12px;overflow:visible}
+.toast .tic .tk{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:0}
+.toast .tic .td{fill:#fff;transform-origin:12px 17.6px;transform-box:view-box}
+.toast.err .tic{background:var(--danger)}.toast.warn .tic{background:var(--warn)}
+.toast.busy .tic{width:16px;height:16px;margin:2px;background:none;border:2.2px solid var(--brand);border-right-color:transparent;animation:toastSpin .8s linear infinite}
+.toast.in:not(.busy) .tic,.toast.re:not(.busy) .tic{animation:tkPop .3s var(--bnc) both}
+.toast.in.fromb .tic,.toast.re.fromb .tic{animation:tkFill .3s cubic-bezier(.2,.8,.2,1) both}
+.toast.in .tic .tk,.toast.re .tic .tk{animation:tkStroke .45s cubic-bezier(.45,0,.25,1) .15s both}
+.toast.err.in .tic .tk,.toast.err.re .tic .tk,.toast.warn.in .tic .tk,.toast.warn.re .tic .tk{animation-duration:.3s}
+.toast.in .tic .td,.toast.re .tic .td{animation:tkDot .3s var(--bnc) .42s both}
+.toast.err.in{animation:toastIn .46s var(--spring) both,tkShake .4s cubic-bezier(.36,.07,.19,.97) .42s}
+.toast.err.re{animation:toastRe .32s var(--spring) both,tkShake .4s cubic-bezier(.36,.07,.19,.97) .3s}
+@keyframes tkPop{from{transform:scale(.3)}}
+@keyframes tkFill{from{transform:scale(.8);background-color:transparent;box-shadow:inset 0 0 0 2.2px var(--brand)}}
+@keyframes tkStroke{from{stroke-dashoffset:1}}
+@keyframes tkDot{from{transform:scale(0)}}
+@keyframes tkShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 :root.dark .toast{background:rgba(44,44,46,.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
 .toast.in{animation:toastIn .46s var(--spring) both}
 .toast.re{animation:toastRe .32s var(--spring) both}
@@ -729,7 +752,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 @media(min-width:761px){.modal{place-items:center}.modalbox{animation:popIn .32s var(--spring) both}.modal.closing .modalbox{animation:dimOut .25s both;opacity:0}.modalbox::before{display:none}.formgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 @media(max-width:760px){.two,.tasks{grid-template-columns:1fr}}
 @media(max-width:380px){.qbtn i{width:44px;height:44px;border-radius:13px}.qbtn{font-size:11.5px}.stat4 b{font-size:19px}.stat4{gap:6px}.stat4 .muted{font-size:11.5px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.toast.busy::before{animation:toastSpin 1.6s linear infinite!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.toast.busy .tic{animation:toastSpin 1.6s linear infinite!important}}
 
 /* ---------- 玻璃主题：背景图 + 半透明磨砂卡片（:root.glass）；关掉就是原来的简洁样式 ---------- */
 #wall{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;display:none;background:var(--bg)}
@@ -951,7 +974,7 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .top .brand{gap:10px}
 .tid{min-width:0}
 .top .title{font-size:16px;font-weight:650;letter-spacing:-.015em}
-.top .tid .sub{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;min-width:0}
+.top .tid .sub{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;min-width:0;padding-left:3px;margin-left:-3px}/* 左边留 3px：状态点弹一下放大时不被裁掉，位置不变 */
 .top .tid .sub .dot{width:6px;height:6px;flex:none}
 #statusText{display:inline!important}
 .top .tsep{opacity:.6}
@@ -1002,6 +1025,17 @@ html,body{overscroll-behavior-y:contain}
 .nodes .file+.file::before{content:'';position:absolute;left:8px;right:8px;top:0;height:1px;background:var(--line)}
 .nodes .file.cur{background:var(--soft)}
 .nodes .file.cur::before,.nodes .file.cur+.file::before{display:none}
+/* 切换节点（12/03）：滑动的浅蓝底（x-pxhl）垫在行下面；滑的时候新那行自己的底先不显示；切换中和刚切完点别的行轻晃一下 */
+.grp .nodes{position:relative}.nodes .file{z-index:1}
+x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-radius:12px;background:var(--soft);pointer-events:none}
+.nodes .file.cur.hlmv{background:transparent}
+/* 「· 正在用」一直在页面里、只在正在用的那行显示：这样换节点时整行的字不算变了，不会整行淡出淡入（12/03 逐帧看到旧节点名字空白一帧） */
+.nodes .file .nowt{font-style:normal;display:none}.nodes .file.cur .nowt{display:inline}
+.nodes .file.hlmv b{animation:hlCurIn .3s var(--ease) both}.nodes .file.hlmv .nowt{animation:hlTagIn .25s ease-out .12s both}
+.nodes .file.hlo b{animation:hlCurOut .3s var(--ease) both}
+@keyframes hlCurIn{from{color:var(--text)}}@keyframes hlCurOut{from{color:var(--brand)}}@keyframes hlTagIn{from{opacity:0}}
+.nodes .file.pxno{animation:pxNo .32s cubic-bezier(.36,.07,.19,.97)}
+@keyframes pxNo{25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
 /* ===== 动效（用户 11/26：所有动效都做好，尤其细节和弹窗）=====
    一套节奏：进场 .3–.46s 带一点回弹（--in），退场更快 .2–.26s 往外加速（--out）；按下 .12s 缩一点；
    系统开了「减少动态效果」时全部关掉（上面的全局规则），转圈除外。 */
@@ -1074,7 +1108,7 @@ html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):act
 .rowin{animation:rise .34s var(--in) both;animation-delay:calc(var(--i,0) * 22ms)}
 .stchev{transition:transform .3s var(--in)}
 /* 状态点：在线的点慢慢呼吸一下；连接中闪 */
-#statusDot.on{animation:dotBreath 3.2s var(--ease) infinite}
+#statusDot.on{animation:dotBreath 3.2s var(--ease) infinite}#statusDot.on.pop{animation:dotPop .45s var(--bnc),dotBreath 3.2s var(--ease) .45s infinite}#statusDot.off.pop{animation:dotPop .45s var(--bnc)}
 @keyframes dotBreath{0%,100%{box-shadow:0 0 0 0 rgba(127,127,127,.25);box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}50%{box-shadow:0 0 0 4px transparent;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 0%,transparent)}}
 /* 数字变化：轻轻往上换 */
 .tick{animation:tick .36s var(--in)}
@@ -1107,12 +1141,6 @@ input[type=checkbox]:disabled{opacity:.45;cursor:default}
 /* 开关里藏着的复选框不吃上面这套（12/01 用户截图：概览读取中开关灰着时，圆钮上露出一个方块）：一直透明、铺满整个开关 */
 .sw input[type=checkbox],.sw input[type=checkbox]:disabled,.sw input[type=checkbox]:checked{opacity:0;width:100%;height:100%;border-radius:0;background:none}
 input[type=checkbox]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-/* 提示里成功的勾：绿圆弹出来，勾跟着画出来（出错、提醒、进行中不画） */
-.toast::before{background:linear-gradient(var(--ok),var(--ok)) right center/0% 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4'/%3E%3C/svg%3E") center/12px 12px no-repeat var(--ok)}
-.toast.err::before,.toast.warn::before{background-position:center;background-size:12px 12px}
-.toast.in:not(.err):not(.warn):not(.busy)::before,.toast.re:not(.err):not(.warn):not(.busy)::before{animation:tkPop .5s var(--bnc) both,tkDraw .45s cubic-bezier(.45,0,.25,1) .16s both}
-@keyframes tkPop{from{transform:scale(.3)}to{transform:none}}
-@keyframes tkDraw{from{background-size:100% 100%,12px 12px}to{background-size:0% 100%,12px 12px}}
 /* 跟手波纹：列表行、底栏、侧边菜单按下时，从手指的位置扩散一圈浅色（39-motion.js 放进去；用自定义标签 x-rip，免得碰到「最后一个 span」这类样式） */
 .ripc{position:relative}
 x-rip{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;overflow:hidden;pointer-events:none;-webkit-mask-image:-webkit-radial-gradient(white,black)}
@@ -1148,7 +1176,7 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 /* 分段式底部抽屉（手机）：很长的弹窗先停在大约 2/3 屏高，往上拖到全屏，往下拖关掉；停在中间时里面不滚，往上一拖就展开 */
 .modalbox.dt{animation:none!important}
 .modalbox.dtmv{transition:transform .5s var(--bnc2)!important}
-@media(prefers-reduced-motion:reduce){.toast::before{background-size:0% 100%,12px 12px}.skel .sk::after{display:none}x-rip,x-spk{display:none}}
+@media(prefers-reduced-motion:reduce){.skel .sk::after{display:none}x-rip,x-spk{display:none}}
 
 /* 6.0 第 24 项：上网设置 */
 .wanhd{display:flex;flex-direction:column;gap:3px}
@@ -1826,7 +1854,7 @@ svg.skn{border-radius:10px;border-top-color:transparent}
 </nav>
 </div>
 
-<div id="toast" class="toast hidden" role="status" aria-live="polite"><span></span></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"><i class="tic" aria-hidden="true"></i><span></span></div>
 
 <script>
 (() => {
@@ -2175,6 +2203,13 @@ const base = (p) => String(p || '').split('/').pop();
 /* ---------- 提示与弹窗 ---------- */
 let toastT = 0, toastX = 0;
 let TOAST_MUTE = '';
+/* 提示左边的图标（12/03 用户「打勾动效整体出现 0.6 秒，打勾动效慢点」）：照 design/motion-1202 演示用 SVG 描边——
+   成功：绿圆 0.3 秒弹出，勾从 0.15 秒沿笔画画到 0.6 秒；出错 / 提醒：感叹号竖线画下来、点再弹出，出错整条轻晃两下；
+   转圈的接着出结果：圈收拢成实心圆再画（不一下子换掉）。pathLength=1 让虚线长度按 0–1 算，不用量路径多长 */
+const TIC = {
+	ok: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>',
+	ex: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M12 6.5v7"/><circle class="td" cx="12" cy="17.6" r="1.7"/></svg>'
+};
 function toast(s, err) {
 	if (err && SVC_POP && /托管服务(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
 	s = String(s ?? '');
@@ -2182,10 +2217,11 @@ function toast(s, err) {
 	// 以「…」结尾的是进行中（「正在卸载…」「读取中…」）：转圈，等结果出来再换掉（最多留 20 秒）
 	const busy = !err && /…$/.test(s);
 	const t = $('toast'), dur = busy ? 20000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
-	const shown = !t.classList.contains('hidden') && !t.classList.contains('out');
+	const shown = !t.classList.contains('hidden') && !t.classList.contains('out'), wasBusy = shown && t.classList.contains('busy');
 	clearTimeout(toastT); clearTimeout(toastX);
-	t.firstElementChild.textContent = s;
-	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : '');
+	t.querySelector('span').textContent = s;
+	t.querySelector('.tic').innerHTML = busy ? '' : err ? TIC.ex : TIC.ok;
+	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
 	toastT = setTimeout(toastHide, dur);
@@ -2351,7 +2387,9 @@ const isOnline = () => $('statusDot').classList.contains('on');
 // 网络诊断的结果留 30 秒：离线时首页每几秒刷新一次，不用每次都重新测，状态也不会来回跳
 let DG = { at: 0, v: null };
 function setStatus(ok, text) {
-	$('statusDot').className = 'dot ' + (ok ? 'on' : 'off');
+	// 在线 / 离线变了：颜色过渡，圆点轻弹一下（12/03）；没变不动
+	const sd = $('statusDot'), nc = 'dot ' + (ok ? 'on' : 'off'), was = sd.className.replace(/\s*pop\b/, '');
+	if (was !== nc && /\b(on|off)\b/.test(was)) { sd.className = nc; void sd.offsetWidth; sd.className = nc + ' pop'; } else if (was !== nc) sd.className = nc;
 	$('statusText').textContent = text;
 	$('statusPill').setAttribute('aria-label', '状态：' + text + '，点一下刷新');
 }
@@ -4017,8 +4055,29 @@ function renderProxy() {
 		</section>`;
 	}).join('');
 }
+// 切换节点（12/03）：busy = 正在切；until = 成功以后这个时间之前不能再切（2 秒）
+const PXSW = { busy: false, until: 0 };
+// 「正在用」的浅蓝底从旧节点滑到新节点：重画前记下旧那行的位置，重画后放一块同色的底从旧位置滑过去（0.4 秒，跟行滑一样）
+function pxHlSnap(gi) {
+	const c = document.querySelector(`#pxList .grp[data-g="${gi}"] .nodes`), r = c && c.querySelector('.file.cur');
+	return r ? { top: r.offsetTop, h: r.offsetHeight, n: r.dataset.n } : null;
+}
+function pxHlSlide(gi, from) {
+	const c = document.querySelector(`#pxList .grp[data-g="${gi}"] .nodes`), r = c && c.querySelector('.file.cur');
+	if (!from || !r || !r.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	const to = { top: r.offsetTop, h: r.offsetHeight };
+	if (Math.abs(to.top - from.top) < 2) return;
+	c.querySelectorAll('x-pxhl').forEach((x) => x.remove());
+	const hl = document.createElement('x-pxhl');
+	// 行自己的底有 0.35 秒的颜色过渡：藏起来、放回去都要一下子（不然跟滑动的底叠成两块）
+	const o = c.querySelector(`.file[data-n="${from.n}"]`);
+	r.style.transition = 'none'; c.prepend(hl); r.classList.add('hlmv'); if (o) o.classList.add('hlo'); void r.offsetWidth; r.style.transition = '';
+	const a = hl.animate([{ transform: `translateY(${from.top}px)`, height: from.h + 'px' }, { transform: `translateY(${to.top}px)`, height: to.h + 'px' }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+	const end = () => { r.style.transition = 'none'; hl.remove(); r.classList.remove('hlmv'); if (o) o.classList.remove('hlo'); void r.offsetWidth; r.style.transition = ''; };
+	a.onfinish = end; a.oncancel = end;
+}
 const nodesHtml = (g) => g.nodes.map((n, ni) => `<button class="file ${n.name === g.now ? 'cur' : ''}" data-n="${ni}" ${g.type === 'Selector' ? '' : 'style="cursor:default"'}>
-	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在用' : ''}</span></div>
+	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}<em class="nowt"> · 正在用</em></span></div>
 	${n.group ? '' : delayPill(n.delay)}</button>`).join('');
 $('pxList').addEventListener('click', async (e) => {
 	const card = e.target.closest('.grp'); if (!card) return;
@@ -4030,18 +4089,28 @@ $('pxList').addEventListener('click', async (e) => {
 		const n = g.nodes[+nb.dataset.n];
 		if (g.type !== 'Selector') return toast(`「${g.name}」是自动选择的策略组，不能手动切换`);
 		if (n.name === g.now) return;
-		return busy(null, async () => {
+		// 12/03 用户定：点下去马上动（高亮滑过去、提示转圈），路由器回了再画勾，失败滑回原来的；切换中和成功后 2 秒内不能再切（点了轻晃一下）
+		if (PXSW.busy || Date.now() < PXSW.until) { nb.classList.remove('pxno'); void nb.offsetWidth; nb.classList.add('pxno'); return; }
+		PXSW.busy = true;
+		const gi = +card.dataset.g, prev = g.now;
+		const go = (name) => { const G = groups.find((x) => x.name === g.name) || g, f = pxHlSnap(gi); G.now = name; g.now = name; renderProxy(); pxHlSlide(gi, f); };
+		go(n.name);
+		try {
 			// 没测过或上次测不通的节点，先测一下；测不通就提醒（面板在家里 Wi-Fi 下也走代理节点）
 			if (!(n.delay > 0)) {
 				toast('先测一下这个节点…');
 				const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
-				if (c.ok) { n.delay = c.delay; toastHide(); }
-				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) return;
+				if (c.ok) n.delay = c.delay;
+				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) { go(prev); toastHide(); return; }
 			}
+			toast(`正在切换到 ${n.name}…`);
 			await tool('switch_proxy', { group: g.name, node: n.name, close_connections: $('pxClose').checked });
 			ncStale();
-			g.now = n.name; renderProxy(); toast(`已切换到 ${n.name}`);
-		});
+			toast(`已切换到 ${n.name}`);
+			PXSW.until = Date.now() + 2000;
+		} catch (er) { go(prev); toast(er.message || '没切换成功', true); }
+		finally { PXSW.busy = false; }
+		return;
 	}
 	if (e.target.closest('[data-toggle]')) {
 		const open = !card.classList.contains('open');
@@ -4073,7 +4142,11 @@ async function pxAutoTest(gs, btn) {
 }
 async function loadProxyPage() {
 	await loadProxy();
-	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') { groups = (await P('groups')).groups || []; renderProxy(); }
+	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') {
+		const gs = (await P('groups')).groups || [];
+		if (PXSW.busy) return; // 正在切节点：这份可能是切之前读的，别把高亮弄回去
+		groups = gs; renderProxy();
+	}
 }
 $('pxAuto').checked = pxAutoOn();
 $('pxAuto').onchange = (e) => { store.set('rp_autodelay', e.target.checked ? '1' : '0'); if (e.target.checked) { for (const k in PXA_AT) delete PXA_AT[k]; loadProxyPage(); } };
@@ -9245,7 +9318,7 @@ async function updSheet(forced) {
 		const T0 = '正在检查更新 请耐心等待…';
 		toast(T0);
 		const r = await updCheck(true);
-		if ($('toast').firstElementChild.textContent === T0) toastHide();
+		if ($('toast').querySelector('span').textContent === T0) toastHide();
 		if (!r) return;
 	}
 	const u = UPD;
@@ -9313,7 +9386,9 @@ const fbCodeBind = (m, code, close) => {
 };
 // 进度条：只有三段（反馈成功 → 开发人员已收到 → 已修复；没法修的第三段是「无法修复」），补充说明写在下面
 const fbSteps = (stage, nofix) => `<div class="fsteps" data-stage="${stage}" style="margin:12px 0 0;padding:12px 2px 10px;border-radius:14px;background:var(--fill)">${['反馈成功', '开发人员已收到', '已修复'].map((x, i) => { const on = i < stage, bad = on && i === 2 && nofix;
-	return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}"><i>${bad ? '✕' : on ? '✓' : i + 1}</i><b>${bad ? '无法修复' : x}</b></div>`; }).join('')}</div>`;
+	// 12/03：走到的每一段依次点亮（隔 0.2 秒）：连线从左往右长出来、圆点弹出、勾 / 叉沿笔画画出来
+	const ic = bad ? '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M7 7l10 10"/><path class="tk" pathLength="1" d="M17 7 7 17"/></svg>' : '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>';
+	return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}" style="--i:${i}"><i>${on ? ic : i + 1}</i><b>${bad ? '无法修复' : x}</b></div>`; }).join('')}</div>`;
 // 发送成功：编号能复制，能直接打开处理进度页（不用登录）
 function fbSent(r) {
 	modal(`<div class="sheethead"><h3>反馈已发送</h3></div>

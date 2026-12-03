@@ -1615,7 +1615,7 @@ async function updSheet(forced) {
 		const T0 = '正在检查更新 请耐心等待…';
 		toast(T0);
 		const r = await updCheck(true);
-		if ($('toast').firstElementChild.textContent === T0) toastHide();
+		if ($('toast').querySelector('span').textContent === T0) toastHide();
 		if (!r) return;
 	}
 	const u = UPD;
@@ -1683,7 +1683,9 @@ const fbCodeBind = (m, code, close) => {
 };
 // 进度条：只有三段（反馈成功 → 开发人员已收到 → 已修复；没法修的第三段是「无法修复」），补充说明写在下面
 const fbSteps = (stage, nofix) => `<div class="fsteps" data-stage="${stage}" style="margin:12px 0 0;padding:12px 2px 10px;border-radius:14px;background:var(--fill)">${['反馈成功', '开发人员已收到', '已修复'].map((x, i) => { const on = i < stage, bad = on && i === 2 && nofix;
-	return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}"><i>${bad ? '✕' : on ? '✓' : i + 1}</i><b>${bad ? '无法修复' : x}</b></div>`; }).join('')}</div>`;
+	// 12/03：走到的每一段依次点亮（隔 0.2 秒）：连线从左往右长出来、圆点弹出、勾 / 叉沿笔画画出来
+	const ic = bad ? '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M7 7l10 10"/><path class="tk" pathLength="1" d="M17 7 7 17"/></svg>' : '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>';
+	return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}" style="--i:${i}"><i>${on ? ic : i + 1}</i><b>${bad ? '无法修复' : x}</b></div>`; }).join('')}</div>`;
 // 发送成功：编号能复制，能直接打开处理进度页（不用登录）
 function fbSent(r) {
 	modal(`<div class="sheethead"><h3>反馈已发送</h3></div>

@@ -182,9 +182,21 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		// 9. 提示里的勾：画出来（成功的有动画，出错的没有）
 		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(900);
 		await page.locator('.modal [data-q="flush_dns"]').click(); await page.waitForTimeout(80);
-		const ta = await page.evaluate(() => { const t = document.getElementById('toast'); return { cls: t.className, an: getComputedStyle(t, '::before').animationName }; });
-		ok('成功提示的勾画出来（tkPop、tkDraw）', /tkDraw/.test(ta.an) && /tkPop/.test(ta.an), JSON.stringify(ta));
+		const ta = await page.evaluate(() => { const t = document.getElementById('toast'), i = t.querySelector('.tic'), p = i.querySelector('.tk'); return { cls: t.className, an: getComputedStyle(i).animationName, pn: p && getComputedStyle(p).animationName, dur: p && getComputedStyle(p).animationDuration, dl: p && getComputedStyle(p).animationDelay, pd: getComputedStyle(i).animationDuration }; });
+		// 12/03 用户：「打勾动效整体出现 0.6 秒，打勾动效慢点」→ 绿圆 0.3 秒弹出，勾沿笔画从 0.15 秒画到 0.6 秒
+		ok('成功提示：绿圆 0.3 秒弹出（tkPop），勾沿笔画 0.15 秒起画 0.45 秒（tkStroke）', /tkPop/.test(ta.an) && ta.pd === '0.3s' && /tkStroke/.test(ta.pn) && ta.dur === '0.45s' && ta.dl === '0.15s', JSON.stringify(ta));
 		await page.screenshot({ path: path.join(OUT, 'motion-toast.png'), clip: { x: 0, y: 40, width: 390, height: 100 } });
+
+		// 10. 顶栏状态点：在线 / 离线变了才轻弹一下（dotPop），没变不弹；放大时不被裁掉（12/03）
+		const dot = () => page.evaluate(() => { const d = document.getElementById('statusDot'); return { cls: d.className, an: getComputedStyle(d).animationName }; });
+		await page.route('**/cgi-bin/mcp/**', (r) => r.abort());
+		await page.click('#statusPill'); await page.waitForTimeout(2500); const d1 = await dot();
+		await page.unroute('**/cgi-bin/mcp/**');
+		await page.click('#statusPill'); await page.waitForTimeout(2500); const d2 = await dot();
+		ok('状态点：断网变「离线」时弹一下（dotPop）', /\boff\b/.test(d1.cls) && /\bpop\b/.test(d1.cls) && /dotPop/.test(d1.an), JSON.stringify(d1));
+		ok('状态点：恢复「在线」时弹一下，接着呼吸（dotPop, dotBreath）', /\bon\b/.test(d2.cls) && /dotPop.*dotBreath/.test(d2.an), JSON.stringify(d2));
+		const pad = await page.evaluate(() => { const s = document.getElementById('statusPill'), d = document.getElementById('statusDot'); return d.getBoundingClientRect().left - s.getBoundingClientRect().left; });
+		ok('状态点左边留了位置，放大 1.6 倍不被裁掉', pad >= 2.4, String(pad));
 		await ctx.close();
 	}
 	// 10. 分段式底部抽屉：矮屏上的设备「更多」（比屏幕还高）先停在中间，往上拖全屏，往下拖关；短的弹窗不变

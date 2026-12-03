@@ -74,6 +74,8 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	LIST = [{ code: 'WAIT2345', at: Date.now() - 86400e3, done: 0, reply: '收到了，正在查是哪一步出的问题，明天告诉你。', replyAt: Date.now() - 600e3, updated: Date.now() - 600e3, seen: 0 }];
 	f0 = FBN; ({ ctx, page } = await open(true)); await popped(page, f0);
 	ok('还在处理、有说明：提示「你的反馈有新的说明」', await page.isVisible('.modal[data-fbr]') && /有新的说明/.test(await page.textContent('.modal[data-fbr]')));
+	{ const fa = await page.evaluate(() => [...document.querySelectorAll('.modal[data-fbr] .fsteps > .on')].map((d) => ({ i: getComputedStyle(d.querySelector('i')).animationName, tk: getComputedStyle(d.querySelector('i .tk')).animationName, ln: getComputedStyle(d, '::before').animationName })));
+		ok('进度条动效：每段圆点弹出（fsPop）、勾沿笔画画出（tkStroke），后两段连线长出来（fsLine）', fa.length >= 2 && fa.every((x) => x.i === 'fsPop' && x.tk === 'tkStroke') && fa.slice(1).every((x) => x.ln === 'fsLine'), JSON.stringify(fa)); }
 	ok('写了说明但没标已收到（旧数据）：进度条也亮到第二段', (await page.getAttribute('.modal[data-fbr] .fsteps', 'data-stage')) === '2');
 	ok('没有网页网址时也能「查看完整记录」（在面板里看）', await page.isVisible('.modal[data-fbr] [data-track]') && (await noOverlap(page, '.modal[data-fbr]')) === '');
 	await page.screenshot({ path: OUT + '/fbreply-dark.png' });
@@ -88,7 +90,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		const tx = await page.textContent('.modal[data-fbr]').catch(() => '');
 		if (!dark) {
 			ok('无法修复：提示「你反馈的问题暂时没法修复」，写着原因', /暂时没法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
-			ok('无法修复：进度条第三段是红色的「✕ 无法修复」，没有「已修复」', (await page.textContent('.modal[data-fbr] .fsteps .bad')) === '✕无法修复' && !/已修复/.test(await page.textContent('.modal[data-fbr] .fsteps')));
+			ok('无法修复：进度条第三段是红色的「✕ 无法修复」，没有「已修复」', (await page.textContent('.modal[data-fbr] .fsteps .bad')) === '无法修复' && (await page.locator('.modal[data-fbr] .fsteps .bad i svg .tk').count()) === 2 && !/已修复/.test(await page.textContent('.modal[data-fbr] .fsteps')));
 			ok('无法修复：看过以后编号不再问', SEEN.length === 1 && SEEN[0].code === 'NOFX2345' && SEEN[0].done === 1, JSON.stringify(SEEN));
 			ok('无法修复弹窗：排版不重叠', (await noOverlap(page, '.modal[data-fbr]')) === '', await noOverlap(page, '.modal[data-fbr]'));
 			ok('页面没有报错', !errs.length, errs.join(' | '));

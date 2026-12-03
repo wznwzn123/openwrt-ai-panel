@@ -39,8 +39,8 @@ async function open(browser, opt = {}) {
 	return { page, ctx, calls, ctl };
 }
 const T = (page) => page.evaluate(() => {
-	const t = document.getElementById('toast'), r = t.getBoundingClientRect(), ic = getComputedStyle(t, '::before'), sp = t.querySelector('span');
-	return { cls: t.className, text: t.textContent, x: r.left, r: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, bg: getComputedStyle(t).backgroundColor, blur: getComputedStyle(t).backdropFilter, fg: getComputedStyle(sp).color, icBg: ic.backgroundColor, icImg: ic.backgroundImage, icAnim: ic.animationName, icW: parseFloat(ic.width), bar: !!t.querySelector('.tbar'), z: +getComputedStyle(t).zIndex, sw: document.documentElement.scrollWidth };
+	const t = document.getElementById('toast'), r = t.getBoundingClientRect(), ice = t.querySelector('.tic'), ic = getComputedStyle(ice), sp = t.querySelector('span');
+	return { cls: t.className, text: t.textContent, x: r.left, r: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, bg: getComputedStyle(t).backgroundColor, blur: getComputedStyle(t).backdropFilter, fg: getComputedStyle(sp).color, icBg: ic.backgroundColor, icImg: ice.innerHTML, icAnim: ic.animationName, icW: parseFloat(ic.width), bar: !!t.querySelector('.tbar'), z: +getComputedStyle(t).zIndex, sw: document.documentElement.scrollWidth };
 });
 // 去掉「已选中」和点击放在同一步：中间要是赶上概览每 4 秒刷新一次，按钮又会被标回「已选中」，点了就没反应
 const tapRule = async (page) => { await page.evaluate(() => { const b = document.querySelector('#modeChips .chip[data-mode="rule"]'); b.classList.remove('on'); b.click(); }); };
@@ -116,7 +116,11 @@ const tapRule = async (page) => { await page.evaluate(() => { const b = document
 		await page.waitForTimeout(1200);
 		ctl.fail = 'overview';
 		await page.click('#statusPill');
-		await page.waitForTimeout(600);
+		// 出错提示弹出后 0.42 秒起左右轻晃 0.4 秒（12/03）：晃的时候量位置会偏，先看晃了，晃完再量
+		await page.waitForTimeout(560);
+		const shk = await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'tkShake' && a.playState === 'running'));
+		ok('出错：提示左右轻晃（tkShake）', shk);
+		await page.waitForTimeout(500);
 		const s = await T(page);
 		ok('出错：左边红色感叹号，文字深红（白底看得清）', /255, 59, 48/.test(s.icBg) && /svg/.test(s.icImg) && /215, 0, 21/.test(s.fg), s.icBg + ' ' + s.fg);
 		ok('长文字自动换行，宽度不超过 360，仍居中', s.w <= 360.5 && s.h > 40 && Math.abs(s.x - (s.vw - s.r)) <= 2, `${Math.round(s.w)}×${Math.round(s.h)}`);

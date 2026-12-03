@@ -96,8 +96,29 @@ function renderProxy() {
 		</section>`;
 	}).join('');
 }
+// 切换节点（12/03）：busy = 正在切；until = 成功以后这个时间之前不能再切（2 秒）
+const PXSW = { busy: false, until: 0 };
+// 「正在用」的浅蓝底从旧节点滑到新节点：重画前记下旧那行的位置，重画后放一块同色的底从旧位置滑过去（0.4 秒，跟行滑一样）
+function pxHlSnap(gi) {
+	const c = document.querySelector(`#pxList .grp[data-g="${gi}"] .nodes`), r = c && c.querySelector('.file.cur');
+	return r ? { top: r.offsetTop, h: r.offsetHeight, n: r.dataset.n } : null;
+}
+function pxHlSlide(gi, from) {
+	const c = document.querySelector(`#pxList .grp[data-g="${gi}"] .nodes`), r = c && c.querySelector('.file.cur');
+	if (!from || !r || !r.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	const to = { top: r.offsetTop, h: r.offsetHeight };
+	if (Math.abs(to.top - from.top) < 2) return;
+	c.querySelectorAll('x-pxhl').forEach((x) => x.remove());
+	const hl = document.createElement('x-pxhl');
+	// 行自己的底有 0.35 秒的颜色过渡：藏起来、放回去都要一下子（不然跟滑动的底叠成两块）
+	const o = c.querySelector(`.file[data-n="${from.n}"]`);
+	r.style.transition = 'none'; c.prepend(hl); r.classList.add('hlmv'); if (o) o.classList.add('hlo'); void r.offsetWidth; r.style.transition = '';
+	const a = hl.animate([{ transform: `translateY(${from.top}px)`, height: from.h + 'px' }, { transform: `translateY(${to.top}px)`, height: to.h + 'px' }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+	const end = () => { r.style.transition = 'none'; hl.remove(); r.classList.remove('hlmv'); if (o) o.classList.remove('hlo'); void r.offsetWidth; r.style.transition = ''; };
+	a.onfinish = end; a.oncancel = end;
+}
 const nodesHtml = (g) => g.nodes.map((n, ni) => `<button class="file ${n.name === g.now ? 'cur' : ''}" data-n="${ni}" ${g.type === 'Selector' ? '' : 'style="cursor:default"'}>
-	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}${n.name === g.now ? ' · 正在用' : ''}</span></div>
+	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}<em class="nowt"> · 正在用</em></span></div>
 	${n.group ? '' : delayPill(n.delay)}</button>`).join('');
 $('pxList').addEventListener('click', async (e) => {
 	const card = e.target.closest('.grp'); if (!card) return;
@@ -109,18 +130,28 @@ $('pxList').addEventListener('click', async (e) => {
 		const n = g.nodes[+nb.dataset.n];
 		if (g.type !== 'Selector') return toast(`「${g.name}」是自动选择的策略组，不能手动切换`);
 		if (n.name === g.now) return;
-		return busy(null, async () => {
+		// 12/03 用户定：点下去马上动（高亮滑过去、提示转圈），路由器回了再画勾，失败滑回原来的；切换中和成功后 2 秒内不能再切（点了轻晃一下）
+		if (PXSW.busy || Date.now() < PXSW.until) { nb.classList.remove('pxno'); void nb.offsetWidth; nb.classList.add('pxno'); return; }
+		PXSW.busy = true;
+		const gi = +card.dataset.g, prev = g.now;
+		const go = (name) => { const G = groups.find((x) => x.name === g.name) || g, f = pxHlSnap(gi); G.now = name; g.now = name; renderProxy(); pxHlSlide(gi, f); };
+		go(n.name);
+		try {
 			// 没测过或上次测不通的节点，先测一下；测不通就提醒（面板在家里 Wi-Fi 下也走代理节点）
 			if (!(n.delay > 0)) {
 				toast('先测一下这个节点…');
 				const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
-				if (c.ok) { n.delay = c.delay; toastHide(); }
-				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) return;
+				if (c.ok) n.delay = c.delay;
+				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) { go(prev); toastHide(); return; }
 			}
+			toast(`正在切换到 ${n.name}…`);
 			await tool('switch_proxy', { group: g.name, node: n.name, close_connections: $('pxClose').checked });
 			ncStale();
-			g.now = n.name; renderProxy(); toast(`已切换到 ${n.name}`);
-		});
+			toast(`已切换到 ${n.name}`);
+			PXSW.until = Date.now() + 2000;
+		} catch (er) { go(prev); toast(er.message || '没切换成功', true); }
+		finally { PXSW.busy = false; }
+		return;
 	}
 	if (e.target.closest('[data-toggle]')) {
 		const open = !card.classList.contains('open');
@@ -152,7 +183,11 @@ async function pxAutoTest(gs, btn) {
 }
 async function loadProxyPage() {
 	await loadProxy();
-	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') { groups = (await P('groups')).groups || []; renderProxy(); }
+	if (await pxAutoTest(groups.filter((g) => g.type === 'Selector'), $('pxTestAll')) && page === 'proxy') {
+		const gs = (await P('groups')).groups || [];
+		if (PXSW.busy) return; // 正在切节点：这份可能是切之前读的，别把高亮弄回去
+		groups = gs; renderProxy();
+	}
 }
 $('pxAuto').checked = pxAutoOn();
 $('pxAuto').onchange = (e) => { store.set('rp_autodelay', e.target.checked ? '1' : '0'); if (e.target.checked) { for (const k in PXA_AT) delete PXA_AT[k]; loadProxyPage(); } };
