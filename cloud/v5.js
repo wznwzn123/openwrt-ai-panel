@@ -33,6 +33,9 @@ export async function totp(secret, t = Date.now(), step = 0) {
 	return String(n).padStart(6, '0');
 }
 async function totpOk(secret, code) { code = String(code || '').replace(/\D/g, ''); if (code.length !== 6) return false; for (const s of [-1, 0, 1]) if ((await totp(secret, Date.now(), s)) === code) return true; return false; }
+// 管理后台两步验证的通行证：不勾「记住」12 小时；勾了 30 天、每次用往后续（12/03 用户定）
+const SESS_SHORT = 12 * 3600e3, SESS_LONG = 30 * 864e5;
+const sessExp = (v) => (typeof v === 'number' ? v : (v && v.e) || 0);
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const rnd = (n) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/[^A-Za-z0-9]/g, '').slice(0, n);
 
@@ -235,6 +238,9 @@ export function installV5(Hub) {
 		},
 		async tfaDisable(code) { const t = await this.tfa(); if (!t) return { st: 200, ok: true }; if (!(await totpOk(t.sec, code))) return { st: 400, error: '验证码不对' }; await this.ctx.storage.delete('adm:2fa'); await this.ctx.storage.delete('adm:sess'); return { st: 200, ok: true }; },
 		// 开了两步验证：登录时输入验证码换一个 12 小时有效的通行证，之后每个请求带着它；GitHub 里的自动任务用 HUB_TOTP_SECRET 现算验证码
+		// 12/03（用户弹窗）：登录时勾了「在这台设备上记住」的通行证 30 天，每次用往后续（一天最多续一次，省存储写入）；
+		//   adm:sess 里老的值是到期时间（数字，12 小时），记住的是 { e: 到期时间, r: 1 }；最多留 50 张，最早到期的先删。
+		//   「让所有设备重新验证」= 整张表删掉（这台也要重新输验证码）
 		// 只收两个请求头的值：Durable Object 之间传 Request 会把请求内容（body）一起搬走，后面就读不到了
 		// 安全加固（第二轮）：验证码用过就记下来（登录和请求头共用一张表，2 分钟内有效）
 		// 登录用过的码不能再用；请求头里的码只认第一次用它的那个 IP（GitHub 自动任务一次要连发几个请求，都从同一台机器发出），换个 IP 拿去用不行
@@ -253,14 +259,21 @@ export function installV5(Hub) {
 			const t = await this.tfa();
 			if (!t) return true;
 			s = String(s || ''); otp = String(otp || '');
-			if (s) { const l = (await this.ctx.storage.get('adm:sess')) || {}, h = await sha(s); if (l[h] && l[h] > Date.now()) return true; }
+			if (s) {
+				const l = (await this.ctx.storage.get('adm:sess')) || {}, h = await sha(s), v = l[h], e = sessExp(v), now = Date.now();
+				if (e > now) {
+					if (v && v.r && e - now < SESS_LONG - 864e5) { l[h] = { e: now + SESS_LONG, r: 1 }; await this.ctx.storage.put('adm:sess', l); }
+					return true;
+				}
+			}
 			if (!otp) return false;
 			const cd = otp.replace(/\D/g, '');
 			if (!(await totpOk(t.sec, cd))) return 'bad';
 			return (await this._tfaUse(cd, String(ip || ''), 'otp')) ? true : 'bad';
 		},
-		tfaLogin(code) { return this._tfaQ(() => this._tfaLogin(code)); },
-		async _tfaLogin(code) {
+		tfaLogin(code, remember) { return this._tfaQ(() => this._tfaLogin(code, remember)); },
+		tfaRevokeAll() { return this._tfaQ(() => this.ctx.storage.delete('adm:sess')); },
+		async _tfaLogin(code, remember) {
 			const t = await this.tfa();
 			if (!t) return { st: 200, ok: true, sess: '' };
 			if (!(await totpOk(t.sec, code))) return { st: 401, error: '验证码不对', need2fa: true };
@@ -268,8 +281,10 @@ export function installV5(Hub) {
 			const cd = String(code || '').replace(/\D/g, '');
 			if (!(await this._tfaUse(cd, '', 'login'))) return { st: 401, error: '这个验证码已经用过了，等手机上换一个新的再输', need2fa: true };
 			const s = rnd(32), l = (await this.ctx.storage.get('adm:sess')) || {}, now = Date.now();
-			for (const k in l) if (l[k] < now) delete l[k];
-			l[await sha(s)] = now + 12 * 3600e3;
+			for (const k in l) if (sessExp(l[k]) < now) delete l[k];
+			l[await sha(s)] = remember ? { e: now + SESS_LONG, r: 1 } : now + SESS_SHORT;
+			const ks = Object.keys(l);
+			if (ks.length > 50) for (const k of ks.sort((x, y) => sessExp(l[x]) - sessExp(l[y])).slice(0, ks.length - 50)) delete l[k];
 			await this.ctx.storage.put('adm:sess', l);
 			return { st: 200, ok: true, sess: s };
 		},
@@ -389,6 +404,8 @@ export async function v5Admin(req, a, H, body, u, env) {
 	// 两步验证
 	if (a[0] === '2fa' && a[1] === 'begin' && m === 'POST') { if (await H.tfa()) return J({ error: '已经开着了' }, 400); const sec = await H.tfaBegin(); return J({ ok: true, secret: sec, uri: `otpauth://totp/${encodeURIComponent('路由器托管服务:管理员')}?secret=${sec}&issuer=${encodeURIComponent('路由器托管服务')}&period=30&digits=6` }); }
 	if (a[0] === '2fa' && a[1] === 'enable' && m === 'POST') { const { st, ...r } = await H.tfaEnable(((await body()) || {}).code); if (st === 200) await H.alog('2fa_on', '', '开启两步验证'); return J(r, st); }
+	// 让所有设备重新验证（手机丢了时用）：记住的、没记住的通行证全部作废，这台也要重新输验证码
+	if (a[0] === '2fa' && a[1] === 'revoke' && m === 'POST') { await H.tfaRevokeAll(); await H.alog('2fa_revoke', '', '让所有设备重新验证'); return J({ ok: true }); }
 	if (a[0] === '2fa' && a[1] === 'disable' && m === 'POST') { const { st, ...r } = await H.tfaDisable(((await body()) || {}).code); if (st === 200) await H.alog('2fa_off', '', '关闭两步验证'); return J(r, st); }
 	// 数据备份
 	if (a[0] === 'backups' && !a[1] && m === 'GET') return J({ ok: true, list: (await H.bak().bakList()).map(({ parts, ...x }) => x) });

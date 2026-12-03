@@ -603,7 +603,7 @@
 "装好就能在外面用":"Works away from home right after install",
 "装插件 换版本 卸载":"Install plugins, switch versions, uninstall",
 "装着 OpenClash 和 PassWall":"With OpenClash and PassWall installed",
-"要密钥加手机上的两步验证码才能登录，每个验证码只能用一次；在新的地方登录会发邮件提醒。":"needs a key plus a two-step code from a phone to sign in, and each code works once. Sign-ins from new places trigger an email alert.",
+"要密钥加手机上的两步验证码才能登录，每个验证码只能用一次；在新的地方登录会发邮件提醒。勾了「记住」的设备 30 天没打开要再输验证码，后台能一键让所有设备重新验证。": "needs a key plus a two-step code from a phone to sign in, and each code works once. Sign-ins from new places trigger an email alert. Devices set to “remember” ask for a code again after 30 days unused, and the admin can make every device verify again in one step.",
 "要求删除。":" to request deletion.",
 "觉得被别人动过了，怎么办":"Think someone tampered with it? What to do",
 "设备":"Devices",

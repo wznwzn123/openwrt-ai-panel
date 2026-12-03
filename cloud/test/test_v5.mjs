@@ -201,6 +201,42 @@ ok('[两步验证] 自动任务用过的码：不能拿去登录', r.status === 
 T += 13 * 3600e3; SESS = sess0;
 r = await adm('GET', '/overview');
 ok('[两步验证] 通行证 12 小时后过期', r.status === 401);
+ok('[两步验证] 过期回的是 need2fa（前端只要重新输验证码，不删密钥）', (await r.json()).need2fa === true);
+// 12/03：勾了「记住」的通行证 30 天，每次用往后续（一天最多续一次）
+{
+	const lg = async (b) => { T += 31e3; return (await (await adm('POST', '/login', { code: await v5.totp(sec, T), ...b })).json()).sess; };
+	const sl = await lg({ remember: true }), sp = await lg({}), sx = await lg({ remember: '1' });
+	SESS = sl; T += 13 * 3600e3; r = await adm('GET', '/overview');
+	ok('[记住] 勾了记住：过了 13 小时还能用', r.status === 200);
+	SESS = sp; r = await adm('GET', '/overview');
+	ok('[记住] 没勾：照旧 12 小时过期', r.status === 401);
+	SESS = sx; r = await adm('GET', '/overview');
+	ok('[记住] remember 不是 true（字符串）：当没勾', r.status === 401);
+	const st0 = (await H.ctx.storage.get('adm:sess')) || {}, n0 = Object.keys(st0).length;
+	SESS = sl; T += 20 * 864e5; r = await adm('GET', '/overview');
+	ok('[记住] 第 20 天打开：能用，往后续 30 天', r.status === 200);
+	T += 25 * 864e5; r = await adm('GET', '/overview');
+	ok('[记住] 再过 25 天（离登录 45 天）：还能用', r.status === 200);
+	const st1 = JSON.stringify((await H.ctx.storage.get('adm:sess')) || {});
+	r = await adm('GET', '/overview');
+	ok('[记住] 同一天再打开：不再写一次', JSON.stringify((await H.ctx.storage.get('adm:sess')) || {}) === st1);
+	T += 31 * 864e5; r = await adm('GET', '/overview');
+	ok('[记住] 31 天没打开：过期，要重新输验证码', r.status === 401 && (await r.json()).need2fa === true);
+	// 升级前发的老通行证（值是数字）照常认
+	T += 31e3; const so = await lg({});
+	ok('[记住] 老的通行证（数字）照常能用', n0 >= 1 && typeof Object.values(st0).find((v) => typeof v === 'number') === 'number' && (SESS = so, (await adm('GET', '/overview')).status === 200));
+	// 让所有设备重新验证
+	const sa = await lg({ remember: true }), sb = await lg({ remember: true });
+	SESS = sa; r = await adm('POST', '/2fa/revoke');
+	ok('[记住] 让所有设备重新验证：成功、记进操作记录', r.status === 200 && ((await H.ctx.storage.get('alog')) || [])[0]?.op === '2fa_revoke');
+	SESS = sa; r = await adm('GET', '/overview'); const ra = r.status;
+	SESS = sb; r = await adm('GET', '/overview');
+	ok('[记住] 之后这台和别的记住的设备都要重新输验证码', ra === 401 && r.status === 401);
+	// 最多留 50 张，最早到期的先删
+	for (let i = 0; i < 55; i++) await lg({ remember: i % 2 === 0 });
+	ok('[记住] 通行证最多留 50 张', Object.keys((await H.ctx.storage.get('adm:sess')) || {}).length === 50);
+	T += 61e3; // 下面接着用的验证码要换一个时间段（同一个码 2 分钟内不能再登录）
+}
 SESS = (await (await adm('POST', '/login', { code: await v5.totp(sec, T) })).json()).sess;
 r = await adm('POST', '/2fa/disable', { code: '111111' });
 ok('[两步验证] 关掉要验证码，错了不关', r.status === 400);

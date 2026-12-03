@@ -6,6 +6,8 @@ import type { NavGroup } from '@/data'
    登录态：只有一个管理员密钥。菜单是固定的，按区分类。
    ============================================================ */
 export const authed = ref<boolean>(!!adminKey.get())
+// 两步验证的通行证过期或作废：只扔掉通行证，密钥留着，登录页只要输验证码（12/03：以前连密钥一起删，过了 12 小时就要重输密钥）
+export const tfaAgain = ref(false)
 export const currentUser = ref({ nickname: '管理员', username: 'admin' })
 
 export const navGroups = ref<NavGroup[]>([
@@ -63,14 +65,23 @@ export function startBadges() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBadges() })
 }
 
+// remember：勾了「在这台设备上记住」——密钥存在本机，两步验证的通行证 30 天、每次用往后续（12/03）
 export async function login(key: string, remember: boolean, code = '') {
-  const r = await call<{ sess?: string }>('POST', 'login', code ? { code } : {}, key)
+  const r = await call<{ sess?: string }>('POST', 'login', code ? { code, remember } : { remember }, key)
   adminKey.set(key, remember)
   adminSess.set(r.sess || '', remember)
+  tfaAgain.value = false
   authed.value = true
 }
 export function clearSession() {
   adminKey.clear()
+  authed.value = false
+  clearInterval(timer)
+  lastChat = -1
+}
+export function dropTfa() {
+  adminSess.set('', false)
+  tfaAgain.value = !!adminKey.get()
   authed.value = false
   clearInterval(timer)
   lastChat = -1

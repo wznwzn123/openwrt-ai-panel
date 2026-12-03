@@ -158,6 +158,12 @@
 .captcha-code { display: inline-flex; gap: 4px; font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
 .captcha-code span { display: inline-block; }
 .login-options { display: flex; align-items: center; justify-content: space-between; }
+/* 两步验证过期、密钥还记着：不再显示密钥框（12/03） */
+.key-kept { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(var(--shade), .06); border: 1px solid rgba(var(--shade), .08); font-size: 13.5px; color: var(--ink-soft); }
+.key-kept span { flex: 1; min-width: 0; }
+.login-form .fx-in { animation: fxIn .25s ease-out both; }
+@keyframes fxIn { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .login-form .fx-in { animation: none; } }
 .login-error {
   display: flex;
   align-items: center;

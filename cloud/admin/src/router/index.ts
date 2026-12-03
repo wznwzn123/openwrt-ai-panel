@@ -1,7 +1,7 @@
 import { backLayer } from '@/composables/back' // 要最先引入：比路由早一步记下「按了返回」
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import { setUnauthorizedHandler } from '@/api'
-import { authed, clearSession, navGroups } from '@/composables/auth'
+import { authed, clearSession, dropTfa, navGroups } from '@/composables/auth'
 import { pushToast } from '@/composables/toast'
 import { APP } from '@/data'
 import AppShell from '@/components/layout/AppShell.vue'
@@ -56,11 +56,12 @@ router.beforeEach((to) => {
 })
 router.afterEach((to) => { document.title = to.meta.title ? `${to.meta.title} · ${APP.shortName}` : APP.shortName })
 
-setUnauthorizedHandler(() => {
+setUnauthorizedHandler((need2fa) => {
   if (!authed.value) return
-  clearSession()
-  pushToast('管理员密钥失效了，请重新登录', 'danger')
-  router.replace({ name: 'login' })
+  const back = router.currentRoute.value.fullPath
+  if (need2fa) { dropTfa(); pushToast('两步验证过期了，输一次验证码', 'info') }
+  else { clearSession(); pushToast('管理员密钥不对，请重新登录', 'danger') }
+  router.replace({ name: 'login', query: back && back !== '/' && !back.startsWith('/login') ? { redirect: back } : undefined })
 })
 
 export default router

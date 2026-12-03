@@ -6,8 +6,8 @@ import Button from '@/components/ui/Button.vue'
 import Field from '@/components/ui/Field.vue'
 import TextInput from '@/components/ui/TextInput.vue'
 import Checkbox from '@/components/ui/Checkbox.vue'
-import { ApiError } from '@/api'
-import { login } from '@/composables/auth'
+import { ApiError, adminKey, keyRemembered } from '@/api'
+import { clearSession, login, tfaAgain } from '@/composables/auth'
 import { EASE, afterTwoFrames, gsap, motionSkipped, prefersReducedMotion, trackGlow } from '@/composables/motion'
 import { required, validate } from '@/utils/validate'
 import { APP } from '@/data'
@@ -15,11 +15,27 @@ import { APP } from '@/data'
 const router = useRouter()
 const route = useRoute()
 
-const form = reactive({ key: '', code: '' })
+// 两步验证的通行证过期了（tfaAgain）：密钥还记着，不用再输，只要验证码；「记住」照上次的勾法（12/03）
+const keyKept = ref(tfaAgain.value && !!adminKey.get())
+const form = reactive({ key: keyKept.value ? adminKey.get() : '', code: '' })
 // 开了两步验证：密钥对了以后再要手机上的验证码
-const need2fa = ref(false)
+const need2fa = ref(keyKept.value)
 const errors = ref<Partial<Record<keyof typeof form, string>>>({})
-const remember = ref(false)
+const remember = ref(keyKept.value ? keyRemembered() : false)
+const keyFx = ref(false) // 从「密钥已记住」换回密钥框时才淡入（第一次打开登录页有自己的开场动画）
+// 不用记着的密钥了：换一个输。表单高度从旧的平滑过渡到新的（不一下子顶开），新出来的密钥框从下面 5 像素淡入
+function forgetKey() {
+  const f = root.value?.querySelector<HTMLElement>('.login-form'), h0 = f?.offsetHeight || 0
+  clearSession(); tfaAgain.value = false
+  keyFx.value = true; keyKept.value = false; need2fa.value = false; remember.value = false; form.key = ''; form.code = ''; errors.value = {}; formError.value = ''
+  // 要在改完状态以后再等下一帧：先登记 nextTick 的话，量的是还没更新的高度
+  nextTick(() => {
+    if (!f || prefersReducedMotion() || !f.animate) return
+    const h1 = f.offsetHeight
+    if (Math.abs(h1 - h0) > 2) f.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' })
+  })
+  nextTick(() => root.value?.querySelector<HTMLInputElement>('input[type=password]')?.focus())
+}
 const submitting = ref(false)
 const formError = ref('')
 const root = ref<HTMLElement | null>(null)
@@ -111,7 +127,11 @@ async function submit() {
       need2fa.value = true
       await nextTick()
       root.value?.querySelector<HTMLInputElement>('.code-field input')?.focus()
-    } else formError.value = error instanceof ApiError ? (error.status === 401 ? '管理员密钥不对' : error.message) : '登录失败，请稍后重试'
+    } else {
+      // 记着的密钥本身不对了（比如换过 ADMIN_KEY）：删掉、出密钥框
+      if (keyKept.value && error instanceof ApiError && error.status === 401) forgetKey()
+      formError.value = error instanceof ApiError ? (error.status === 401 ? '管理员密钥不对' : error.message) : '登录失败，请稍后重试'
+    }
   } finally {
     submitting.value = false
   }
@@ -163,6 +183,7 @@ onMounted(() => {
     tiltY = gsap.quickTo(card.value, 'rotationY', { duration: 0.6, ease: 'power3.out' })
   }
   playIntro()
+  if (keyKept.value) nextTick(() => root.value?.querySelector<HTMLInputElement>('.code-field input')?.focus({ preventScroll: true }))
   window.addEventListener('pointerdown', fastForward, { once: true })
   window.addEventListener('keydown', fastForward, { once: true })
   document.addEventListener('visibilitychange', onVisibility)
@@ -244,12 +265,13 @@ onBeforeUnmount(() => {
         <div class="login-card-inner">
           <span class="eyebrow">管理员登录</span>
           <h2 id="login-heading" class="login-card-title">登录</h2>
-          <p class="login-card-sub">输入部署时设置的管理员密钥（ADMIN_KEY）</p>
+          <p class="login-card-sub">{{ keyKept ? '两步验证过期了，输一次验证码' : '输入部署时设置的管理员密钥（ADMIN_KEY）' }}</p>
 
           <form class="login-form" novalidate @submit.prevent="submit">
-            <Field label="管理员密钥" :error="errors.key">
+            <Field v-if="!keyKept" :class="{ 'fx-in': keyFx }" label="管理员密钥" :error="errors.key">
               <TextInput v-model="form.key" type="password" icon="key" placeholder="请输入管理员密钥" autocomplete="current-password" :invalid="!!errors.key" />
             </Field>
+            <div v-else class="key-kept"><Icon name="key" :size="15" /><span>密钥已记住</span><Button size="sm" variant="secondary" @click="forgetKey">换密钥</Button></div>
             <Field v-if="need2fa" class="code-field" label="两步验证码" :error="errors.code" hint="打开手机上的验证码 App（比如 Google Authenticator），输入「路由器托管服务」那一行的 6 位数字">
               <TextInput v-model="form.code" icon="shield" inputmode="numeric" :maxlength="6" placeholder="6 位数字" autocomplete="one-time-code" :invalid="!!errors.code" />
             </Field>

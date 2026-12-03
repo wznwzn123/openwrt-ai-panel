@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import qrcode from 'qrcode-generator'
 import Panel from '@/components/ui/Panel.vue'
 import Button from '@/components/ui/Button.vue'
 import TextInput from '@/components/ui/TextInput.vue'
-import { adminKey, adminSess, get, post } from '@/api'
+import { adminKey, adminSess, get, keyRemembered, post } from '@/api'
+import { dropTfa } from '@/composables/auth'
 import { ask } from '@/composables/ask'
 import { pushToast, toastError } from '@/composables/toast'
 
@@ -29,8 +31,8 @@ async function enable() {
   try {
     await post('2fa/enable', { code: code.value.trim() })
     // 这台浏览器直接换一张通行证，不用马上重新登录
-    const r = await post<{ sess: string }>('login', { code: code.value.trim() })
-    let remember = false; try { remember = !!localStorage.getItem('hub.adminKey') } catch { /* 忽略 */ }
+    const remember = keyRemembered()
+    const r = await post<{ sess: string }>('login', { code: code.value.trim(), remember })
     adminSess.set(r.sess || '', remember)
     on.value = true; setup.value = null; code.value = ''
     pushToast('两步验证打开了。以后登录要输验证码')
@@ -40,6 +42,18 @@ async function disable() {
   const v = await ask({ title: '关闭两步验证', message: '关掉以后，只要有管理员密钥就能登录。', input: { label: '手机验证码 App 里的 6 位数字', numeric: true, required: '要输入验证码', maxlength: 6 }, confirmText: '关闭', danger: true })
   if (!v) return
   try { await post('2fa/disable', { code: v.value.trim() }); on.value = false; pushToast('两步验证关掉了') } catch (e) { toastError(e, '没关掉') }
+}
+// 手机丢了：记住的、没记住的通行证全部作废，这台也要重新输验证码（12/03 用户定）
+const router = useRouter()
+async function revoke() {
+  const v = await ask({ title: '让所有设备重新验证', message: '所有登录着的设备都要重新输验证码，这台也是。', confirmText: '重新验证', danger: true })
+  if (!v) return
+  try {
+    await post('2fa/revoke')
+    dropTfa()
+    pushToast('已让所有设备重新验证')
+    router.replace({ name: 'login' })
+  } catch (e) { toastError(e, '没成功') }
 }
 async function copy(t: string) { try { await navigator.clipboard.writeText(t); pushToast('复制好了') } catch { pushToast('复制不了，手动选中复制', 'danger') } }
 void adminKey
@@ -51,10 +65,11 @@ onMounted(load)
     <div class="hub-row">
       <div class="hub-row-main">
         <div class="hub-row-title">{{ on ? '已开启' : '没开（默认）' }}</div>
-        <div class="hub-row-meta">开了以后，登录后台除了管理员密钥，还要输入手机验证码 App（Google Authenticator、Microsoft Authenticator 都行）里的 6 位数字。密钥万一泄露，别人没有你的手机也进不来。登录一次管 12 小时。</div>
+        <div class="hub-row-meta">开了以后，登录后台除了管理员密钥，还要输入手机验证码 App（Google Authenticator、Microsoft Authenticator 都行）里的 6 位数字。密钥万一泄露，别人没有你的手机也进不来。勾了「记住」的设备 30 天没打开才要再输，没勾的管 12 小时。</div>
       </div>
       <div class="hub-row-acts">
         <Button v-if="!on && !setup" icon="shield" :loading="busy" @click="begin">开启两步验证</Button>
+        <Button v-if="on" variant="secondary" @click="revoke">让所有设备重新验证</Button>
         <Button v-if="on" variant="ghost" @click="disable">关闭</Button>
       </div>
     </div>

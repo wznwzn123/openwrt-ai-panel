@@ -50,5 +50,7 @@ export { dismiss as dismissToast }
 
 /** 统一的失败提示：后端返回的业务消息优先，其次给出兜底文案 */
 export function toastError(error: unknown, fallback: string) {
+  // 401（密钥不对、两步验证过期）：跳登录页那里已经提示过怎么办了，这里不再弹一条红的（12/03）
+  if (error instanceof ApiError && error.status === 401) return
   pushToast(error instanceof ApiError ? error.message : fallback, 'danger')
 }

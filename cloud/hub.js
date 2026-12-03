@@ -1818,7 +1818,7 @@ export async function hubFetch(req, env) {
 		const a = p.slice('/api/admin/'.length).split('/');
 		// 管理后台登录：只在输入密钥进来时记一次（之后每个请求不记）；开了两步验证的还要验证码，换一个 12 小时的通行证
 		if (a[0] === 'login' && req.method === 'POST') {
-			const b = await body(), t = await H.tfaLogin(b.code);
+			const b = await body(), t = await H.tfaLogin(b.code, b.remember === true);
 			if (t.st !== 200) { if (b.code) await H.admFail(aip, aua, apl, '登录', '两步验证码不对'); return J({ error: b.code ? t.error : '要输入两步验证码', need2fa: true }, 401); }
 			await H.loginLog({ k: 'admin', who: '管理后台', ok: true, why: '登录成功', ip: aip, ua: aua, place: apl });
 			try { await H.admLoginSeen(aip, aua, apl); } catch (e) {}

@@ -22,8 +22,11 @@ export const adminSess = {
 }
 export const authHeaders = (key?: string): Record<string, string> => { const h: Record<string, string> = { authorization: 'Bearer ' + (key ?? adminKey.get()) }; const s = adminSess.get(); if (s && key === undefined) h['x-adm-sess'] = s; return h }
 
-let onUnauthorized: (() => void) | null = null
-export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn }
+// 401 时叫它：need2fa = 只是两步验证的通行证过期或作废了（密钥没问题，留着，只要重新输验证码）
+let onUnauthorized: ((need2fa: boolean) => void) | null = null
+export function setUnauthorizedHandler(fn: (need2fa: boolean) => void) { onUnauthorized = fn }
+// 密钥是不是记在这台设备上（勾了「记住」）
+export const keyRemembered = (): boolean => { try { return !!localStorage.getItem(KEY) } catch { return false } }
 
 export async function call<T = any>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, key?: string): Promise<T> {
   let r: Response
@@ -39,7 +42,7 @@ export async function call<T = any>(method: 'GET' | 'POST' | 'DELETE', path: str
   }
   let j: any = {}
   try { j = await r.json() } catch { /* 不是 JSON */ }
-  if (r.status === 401 && !key) { onUnauthorized?.(); throw new ApiError(j.need2fa ? '两步验证过期了，请重新登录' : '管理员密钥不对或已失效，请重新登录', 401, !!j.need2fa) }
+  if (r.status === 401 && !key) { onUnauthorized?.(!!j.need2fa); throw new ApiError(j.need2fa ? '两步验证过期了，输一次验证码' : '管理员密钥不对，请重新登录', 401, !!j.need2fa) }
   if (!r.ok) throw new ApiError(j.error || `出错了（${r.status}）`, r.status, !!j.need2fa)
   return j as T
 }
