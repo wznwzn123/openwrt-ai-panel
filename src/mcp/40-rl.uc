@@ -11,7 +11,7 @@ function rl_read() { let o = cmcp_readj(RL_F, {}); return type(o) == 'object' ? 
 P.rl_get = function() {
 	let o = rl_read();
 	if (own_only()) { let mine = own_mine(); for (let k in keys(o)) if (!mine[k]) delete o[k]; }
-	return { devs: o, caps: rl_caps() };
+	return { devs: o, caps: rl_caps(), bad: length(o) ? rl_bad() : null };
 };
 // a: { mac, down, up（kbit/s，0 = 不限）, name }
 P.rl_set = function(a) {
@@ -32,6 +32,6 @@ P.rl_set = function(a) {
 		o[mac] = { down, up, name: substr(replace('' + (a?.name ?? ''), /[[:cntrl:]<>"]/g, ''), 0, 40) || null };
 	} else delete o[mac];
 	cmcp_writej(RL_F, o);
-	sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
+	if (down || up) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	return P.rl_get();
 };

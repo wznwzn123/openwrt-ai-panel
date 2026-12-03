@@ -299,7 +299,7 @@ function respond(method, p) {
 		return JSON.parse(JSON.stringify(G));
 	}
 	case 'store_install': WIFI.inst.push(p.name); return { ok: true, need: { kb: 20, n: 1 } };
-	case 'store_state': { const st = WIFI.instSt; if (st === 'ok' && WIFI.inst.length) WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { state: { st, what: '安装「kmod-ipt-hashlimit」', msg: st === 'fail' ? '下载失败' : '' } }; }
+	case 'store_state': { const st = WIFI.instSt; if (st === 'ok' && WIFI.inst.length) WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { state: { st, what: '安装「iptables-mod-hashlimit」', msg: st === 'fail' ? '下载失败' : '' } }; }
 	case 'guest_set': {
 		WIFI.gsets.push(p); const G = WIFI.g, now = Math.floor(Date.now() / 1000);
 		if (p.on === false) { Object.assign(G, { on: false, until: 0, left: 0, forever: false, key: G.fixed ? G.key : null, bands: [], devs: 0 }); return { ...G }; }

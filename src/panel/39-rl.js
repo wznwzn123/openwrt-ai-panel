@@ -6,6 +6,7 @@ const rlMb = (k) => { const v = k / 1000; return (v >= 10 ? Math.round(v) : Math
 function rlSub(mac) {
 	const e = mac && (DRL.devs || {})[mac];
 	if (!e) return '';
+	if (DRL.bad) return '没生效'; // 12/03 晚：规则没加上（比如缺限速模块），不再照写上限
 	return [e.down ? '下载 ' + rlMb(e.down) : '', e.up ? '上传 ' + rlMb(e.up) : ''].filter(Boolean).join(' · ') + ' Mbps';
 }
 async function rlSheet(d) {

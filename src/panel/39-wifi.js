@@ -231,7 +231,7 @@ function guRender() {
 	if (!g || WF.d?.none) { box.innerHTML = ''; return; }
 	const st = g.on ? `${g.forever ? '一直开着' : '还剩 ' + guLeft(g.left)} · ${g.devs ? g.devs + ' 台设备连着' : '没有设备连着'}` : g.can ? '关着' : g.why;
 	const down = g.on ? (g.bands || []).filter((b) => b.up === false) : [];
-	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted');
+	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = g.limit_bad ? guRow('lim', '限速', '没生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted');
 	box.innerHTML = `<section class="card wfc wfg${g.on ? '' : ' off'}">
 		<div class="wfhd"><div><b>访客 Wi-Fi</b><span class="muted">${esc(st)}</span></div>${g.on ? '<span class="pill good">开着</span>' : ''}</div>
 		${g.on ? `<div class="fld row"><div class="lb"><b>名字</b></div><span class="val">${esc(g.ssid)}</span></div>
@@ -289,7 +289,7 @@ async function guKeySheet() {
 		});
 	});
 }
-// 装限速模块（fw3 缺 kmod-ipt-hashlimit）：软件中心那套（store_install），装完再看一次能不能用
+// 装限速模块（fw3 缺 iptables-mod-hashlimit，它带着内核模块 kmod-ipt-hashlimit 一起装）：软件中心那套（store_install），装完再看一次能不能用
 async function rlInstall(pkg, btn) {
 	if (!(await confirmBox('安装限速模块', `从软件源下载 ${pkg}。\n装好后访客 Wi-Fi 和设备都能限速。`, '安装'))) return false;
 	try { await busy(btn, () => P('store_install', { name: pkg }, 30000)); }
@@ -325,8 +325,10 @@ async function guLimSheet() {
 			try { c = (await P('guest_get', { caps: true }, 15000)).caps; } catch (e) { c = null; }
 			if (!m.isConnected) return;
 			const sub = ME_ROLE.role === 'sub';
+			// 12/03 晚：存了限速但规则没加上（缺模块以外的原因）也说出来；缺模块的上面已经说了，装好以后保存一次就补上
+			const bad = GU.d?.limit_bad && c?.ok && !/缺限速模块/.test(GU.d.limit_bad) ? `<div class="notice w">限速没生效：${esc(GU.d.limit_bad)}</div>` : '';
 			cap.innerHTML = !c ? '' : !c.ok ? `<div class="notice w">${esc(c.why)}</div>${c.pkg && !sub ? '<button class="btn primary gucapb" type="button" data-inst>安装限速模块</button>' : ''}`
-				: c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : '';
+				: bad || (c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : '');
 			save.disabled = !!(c && !c.ok);
 			const ib = cap.querySelector('[data-inst]');
 			if (ib) ib.onclick = async () => { if (await rlInstall(c.pkg, ib)) caps(); };

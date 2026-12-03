@@ -16,8 +16,8 @@ const CFG = D + '/config', SB = D + '/sbin', NG = D + '/ng', RUN = D + '/reload.
 const LEASES = '/tmp/dhcp.leases', LBAK = fs.existsSync(LEASES) ? fs.readFileSync(LEASES) : null;
 fs.mkdirSync(CFG); fs.mkdirSync(SB);
 const RLOG = D + '/rl.log';
-// 限速程序换成假的：caps 看 RLCAPS，apply 记一笔
-fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nif [ "$1" = caps ]; then if [ -n "$RLCAPS" ]; then echo "$RLCAPS"; else echo '{"ok":true,"mode":"nft"}'; fi; else echo "$@" >> ${RLOG}; fi\n`); fs.chmodSync(SB + '/cmcp-ratelimit', 0o755);
+// 限速程序换成假的：caps 看 RLCAPS，apply 记一笔（RLAPPLY 有值就当 apply 的结果打出来）
+fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nif [ "$1" = caps ]; then if [ -n "$RLCAPS" ]; then echo "$RLCAPS"; else echo '{"ok":true,"mode":"nft"}'; fi; else echo "$@" >> ${RLOG}; [ "$1" = apply ] && [ -n "$RLAPPLY" ] && echo "$RLAPPLY"; fi\n`); fs.chmodSync(SB + '/cmcp-ratelimit', 0o755);
 for (const b of ['cmcp-netguard', 'cmcp-guest']) { fs.copyFileSync(path.resolve('../src/bin/' + b), SB + '/' + b); fs.chmodSync(SB + '/' + b, 0o755); }
 fs.writeFileSync(SB + '/cmcp-notify', `#!/bin/sh\necho "$@" >> ${NOTE}\n`); fs.chmodSync(SB + '/cmcp-notify', 0o755);
 fs.writeFileSync(SB + '/cmcp-compat', '#!/bin/sh\nexit 0\n'); fs.chmodSync(SB + '/cmcp-compat', 0o755);
@@ -230,8 +230,17 @@ try {
 	await sleep(1500);
 	ok('设限速不重新加载 Wi-Fi 和网络', runs().length === 0, runs().join('|'));
 	for (const [p, re] of [[{ down: 50 }, /最小 0\.1 Mbps/], [{ down: -1 }, /下载上限不对/], [{ up: 2e7 }, /最大 10000 Mbps/]]) { r = await cgi('guest_cfg', { limit: p }); ok('限速不让设：' + re.source, re.test(r.error?.message || '')); }
-	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLCAPS: '{"ok":false,"why":"缺限速模块 kmod-ipt-hashlimit","pkg":"kmod-ipt-hashlimit"}' });
-	ok('缺限速模块：说清楚（-32020），设置不变', r.error?.code === -32020 && /kmod-ipt-hashlimit/.test(r.error.message) && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000);
+	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLCAPS: '{"ok":false,"why":"缺限速模块 iptables-mod-hashlimit","pkg":"iptables-mod-hashlimit"}' });
+	ok('缺限速模块：说清楚（-32020），设置不变', r.error?.code === -32020 && /iptables-mod-hashlimit/.test(r.error.message) && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000);
+	// 12/03 晚：规则加不上不能再说「已限速」
+	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLAPPLY: '{"ok":false,"why":"防火墙没接受限速规则"}' });
+	ok('规则没加上：报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速没加上：防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	const RT = D + '/rltmp'; fs.mkdirSync(RT, { recursive: true }); fs.writeFileSync(RT + '/cmcp_rl.fail', JSON.stringify({ sig: 'x', hl: false, why: '缺限速模块 iptables-mod-hashlimit' }));
+	r = await cgi('guest_get', {}, { CMCP_RL_TMP: RT });
+	ok('有加不上的记录：状态带「没生效」的原因', r.result?.limit_bad === '缺限速模块 iptables-mod-hashlimit', JSON.stringify(r.result?.limit_bad));
+	fs.rmSync(RT + '/cmcp_rl.fail');
+	r = await cgi('guest_get', {}, { CMCP_RL_TMP: RT });
+	ok('没有加不上的记录：不带', r.result?.limit_bad === null);
 	fs.writeFileSync(D + '/ratelimit.json', '{"aa:bb:cc:00:00:01":{"down":1000,"up":0}}');
 	r = await cgi('guest_cfg', { limit: { down: 0, up: 0 } });
 	ok('取消限速：删掉设置、重新生成规则、设备限速不动', r.result?.limit?.down === 0 && !('limit' in JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8'))) && fs.readFileSync(D + '/ratelimit.json', 'utf8').includes('aa:bb:cc'));

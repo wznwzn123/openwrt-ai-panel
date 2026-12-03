@@ -95,6 +95,15 @@ function gu_rl_caps() {
 	try { c = json(trim(sh(SBIN + '/cmcp-ratelimit caps').out)); } catch (e) {}
 	return type(c) == 'object' ? c : { ok: false, why: '路由器上的限速程序没装好，先一键更新' };
 }
+// 限速规则加没加上（12/03 晚）：cmcp-ratelimit 加不上时留 /tmp/cmcp_rl.fail，面板显示「没生效」。40-rl.uc 也用这两个
+const RL_FAIL = (getenv('CMCP_RL_TMP') || '/tmp') + '/cmcp_rl.fail';
+function rl_bad() { let f = cmcp_readj(RL_FAIL, null); return type(f) == 'object' ? '' + (f.why ?? '没生效') : null; }
+// 马上生成规则，加不上就报原因（设置已经存了：装好模块以后看门狗 30 秒内补上）。老的 cmcp-ratelimit 不返回 ok，照旧当成功
+function rl_apply() {
+	let r = null;
+	try { r = json(trim(sh(SBIN + '/cmcp-ratelimit apply').out)); } catch (e) {}
+	if (type(r) == 'object' && r.ok === false) compat_die('ratelimit', '限速没加上：' + r.why);
+}
 function gu_cfg() { let o = cmcp_readj(GU_CFG, {}); return type(o) == 'object' ? o : {}; }
 // 固定密码（没设就是 null）；Wi-Fi 设置页改家里密码时也用它查重
 function gu_fixed_key() { let c = gu_cfg(); return c.fixed && type(c.key) == 'string' && length(c.key) ? c.key : null; }
@@ -131,7 +140,7 @@ function gu_state() {
 	return {
 		can: !c.why, why: c.why ?? null, on, until: on ? u : 0, left: on && u ? u - time() : 0, forever: on && !u,
 		ssid: length(gs) ? gs[0].ssid : null, key: on && length(gs) ? (gs[0].key ?? '') : gu_fixed_key(), fixed: !!gu_fixed_key(),
-		limit: { down: +lim.down || 0, up: +lim.up || 0 },
+		limit: { down: +lim.down || 0, up: +lim.up || 0 }, limit_bad: +lim.down || +lim.up ? rl_bad() : null,
 		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending()
 	};
 }
@@ -283,7 +292,7 @@ P.guest_cfg = function(a) {
 		cmcp_writej(GU_CFG, cfg);
 		// 看门狗只在有 ratelimit.json 时才每 30 秒检查一次规则在不在（防火墙重新加载会冲掉）：没有就建一个空的
 		if (cfg.limit && !stat(ETC + '/ratelimit.json')) cmcp_writej(ETC + '/ratelimit.json', {});
-		sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
+		if (cfg.limit) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 		return gu_state();
 	}
 	if (!exists(a ?? {}, 'key')) die('要改什么？');

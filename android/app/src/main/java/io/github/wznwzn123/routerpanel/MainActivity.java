@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
     // 状态栏：App 画到状态栏下面（状态栏透明）。面板页面声明了支持（RP_EDGE）就让背景一直铺到顶上；
     // 别的页面往下让开状态栏的高度，状态栏那一条涂成页面给的颜色（meta theme-color）
     private int sbh = 0;                 // 状态栏高度（像素）
+    private int kbh = 0;                 // 输入法挡住网页的高度（像素，12/03 晚）
     private boolean edge = false;        // 现在显示的网页支持铺到状态栏下面
     private int barColor = 0;            // 网页给的顶部颜色（0 = 没给）
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -157,7 +158,17 @@ public class MainActivity extends AppCompatActivity {
         setContentView(root);
         // 内容画到状态栏下面，状态栏本身透明；状态栏多高由系统告诉我们
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, ins) -> { sbh = ins.getInsets(WindowInsetsCompat.Type.statusBars()).top; layoutBars(); return ins; });
+        // 输入法（12/03 晚，用户截图：面板里限速弹窗的输入框被输入法挡住）：开着 LAYOUT_FULLSCREEN 时 adjustResize 不缩小窗口，
+        // 网页不知道键盘出来了。这里自己算键盘挡住网页多少，把两个网页的底边抬上去（网页变矮，贴底的弹窗就到键盘上面）。
+        // 安卓 10 及以下没有单独的输入法高度：用 systemWindowInsetBottom（键盘开着时就是键盘高度）
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, ins) -> {
+            sbh = ins.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int ime = ins.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            if (Build.VERSION.SDK_INT < 30) ime = Math.max(ime, ins.getSystemWindowInsetBottom());
+            kbh = kbCover(ime);
+            layoutBars();
+            return ins;
+        });
         setupHome();
         setupSite();
         ContextCompat.registerReceiver(this, onDownload, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED);
@@ -230,11 +241,26 @@ public class MainActivity extends AppCompatActivity {
         root.setBackgroundColor(c);
         setTop(home, sbh);
         setTop(site, onSite && edge ? 0 : sbh);
+        setBottom(home, kbh);
+        setBottom(site, kbh);
         double lum = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255;
         View dv = getWindow().getDecorView();
         int f = dv.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
         f = lum > 0.6 ? (f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) : (f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         if (f != dv.getSystemUiVisibility()) dv.setSystemUiVisibility(f);
+    }
+    // 键盘实际挡住网页多少：按屏幕上的位置算，不直接用键盘高度（导航栏那段本来就没被网页用；系统哪天自己缩小了窗口，这里就是 0，不会让两次）
+    private int kbCover(int ime) {
+        if (ime <= 0 || root == null) return 0;
+        View dv = getWindow().getDecorView();
+        int[] r = new int[2], d = new int[2];
+        root.getLocationOnScreen(r); dv.getLocationOnScreen(d);
+        int imeTop = d[1] + dv.getHeight() - ime;
+        return Math.max(0, r[1] + root.getHeight() - imeTop);
+    }
+    private void setBottom(View v, int b) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+        if (lp != null && lp.bottomMargin != b) { lp.bottomMargin = b; v.setLayoutParams(lp); }
     }
     private void setTop(View v, int top) {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();

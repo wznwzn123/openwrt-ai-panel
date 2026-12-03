@@ -12,7 +12,7 @@ const S = { scan: { found: 5, fresh: [{ ip: '192.168.5.77', mac: 'aa:00:00:00:00
 function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'lan_scan') return S.scan;
-	if (m === 'rl_get') return { devs: S.devs, caps: S.caps };
+	if (m === 'rl_get') return { devs: S.devs, caps: S.caps, bad: S.bad || null };
 	if (m === 'store_install') { S.calls.push({ m, p }); S.caps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { ok: true }; }
 	if (m === 'store_state') return { state: { st: 'ok', what: '安装「kmod-ipt-hashlimit」' } };
 	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps }; }
@@ -71,20 +71,29 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('开着加速：弹窗里提示限速不准、在哪关', /Turbo ACC/.test(await page.locator('.modal').last().textContent()) && /限速不准/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'rl-warn-390.png') });
 		await page.locator('.modal').last().locator('[data-v="close"]').click(); await W(500);
-		S.caps = { ok: false, mode: 'ipt', why: '固件缺 iptables 限速模块（kmod-ipt-hashlimit）', warn: null };
+		S.caps = { ok: false, mode: 'ipt', why: '固件缺 iptables 限速模块（iptables-mod-hashlimit）', warn: null };
 		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
 		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
 		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
 		ok('用不了的固件：直接说原因，不弹设置', /缺 iptables 限速模块/.test(await page.textContent('#toast')) && !(await page.locator('.modal [data-r="down"]').count()));
 		// 12/03 第 6b 项：缺的是能装的模块（带 pkg）：主账号先问要不要装，装好接着打开限速设置
-		S.caps = { ok: false, mode: 'ipt', why: '缺限速模块 kmod-ipt-hashlimit', pkg: 'kmod-ipt-hashlimit', warn: null };
+		S.caps = { ok: false, mode: 'ipt', why: '缺限速模块 iptables-mod-hashlimit', pkg: 'iptables-mod-hashlimit', warn: null };
 		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
 		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
 		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
-		ok('缺能装的模块：问要不要装', /安装限速模块/.test(await page.locator('.modal').last().textContent()) && /kmod-ipt-hashlimit/.test(await page.locator('.modal').last().textContent()));
+		ok('缺能装的模块：问要不要装', /安装限速模块/.test(await page.locator('.modal').last().textContent()) && /iptables-mod-hashlimit/.test(await page.locator('.modal').last().textContent()));
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(3500);
-		ok('装好：接着打开限速设置', S.calls.some((c) => c.m === 'store_install' && c.p.name === 'kmod-ipt-hashlimit') && (await page.locator('.modal [data-r="down"]').count()) === 1);
+		ok('装好：接着打开限速设置', S.calls.some((c) => c.m === 'store_install' && c.p.name === 'iptables-mod-hashlimit') && (await page.locator('.modal [data-r="down"]').count()) === 1);
 		await page.locator('.modal').last().locator('[data-v="close"]').click().catch(() => {}); await W(400);
+		// 12/03 晚：设了限速但规则没加上（路由器留了失败记录）：「更多」里写「没生效」，不再照写上限
+		S.devs = { [TV]: { down: 10000, up: 2500, name: null } }; S.bad = '缺限速模块 iptables-mod-hashlimit'; S.caps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null };
+		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
+		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
+		const rlt = await page.locator('.modal').last().locator('[data-v="rl"]').textContent();
+		ok('规则没加上：「更多」里的限速写「没生效」', /没生效/.test(rlt) && !/10 · 上传/.test(rlt), rlt);
+		await page.screenshot({ path: path.join(SHOT, 'rl-bad-390.png') });
+		await page.locator('.modal').last().locator('[data-v="close"]').click().catch(() => {}); await W(400);
+		S.bad = null; S.devs = {};
 		// 6.0 第 26 项：深度扫描
 		await page.locator('.modal').last().locator('[data-v="close"]').click().catch(() => {}); await W(400);
 		ok('设备页有「扫描」按钮', await page.locator('#dvScan').isVisible());

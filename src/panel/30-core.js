@@ -525,6 +525,32 @@ async function busy(btn, fn, label) {
 }
 // 连不上时的云端查询、网络诊断要几秒：回来时已经重新连上了，就不再把状态改回「连不上」
 const isOnline = () => $('statusDot').classList.contains('on');
+/* 输入法（12/03 晚，用户截图：手机上限速弹窗的输入框被输入法挡住）：
+   安卓 Chrome / Edge 108 起默认不缩小页面，贴底的弹窗留在键盘下面；head 里 interactive-widget=resizes-content 让页面跟着缩小（App 那边自己让出键盘高度）。
+   不认它的（iOS Safari、部分国产浏览器）：用 visualViewport 算键盘挡住页面底部多少（--kb），弹窗底下垫高这么多。
+   键盘开着时（html.kbon）底部导航淡出，不占输入区；输入框滚到看得见的地方 */
+{
+	const R = document.documentElement, vv = window.visualViewport;
+	let H0 = innerHeight, on = false, q = 0;
+	const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|color|file|image|hidden)$/i.test(a.type || ''))); };
+	const kb = () => {
+		q = 0;
+		const t = typing();
+		if (!t) H0 = innerHeight; // 没在打字：现在的高度就是没有键盘的高度（转屏也跟着更新）
+		const cover = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0, shrunk = H0 - innerHeight;
+		const now = t && (cover > 80 || shrunk > 80);
+		R.style.setProperty('--kb', (now && cover > 80 ? cover : 0) + 'px');
+		if (now !== on) {
+			on = now; R.classList.toggle('kbon', on);
+			if (on) requestAnimationFrame(() => { const a = document.activeElement; try { a && a.scrollIntoView({ block: 'nearest' }); } catch (e) {} });
+		}
+	};
+	const later = () => { if (!q) q = requestAnimationFrame(kb); };
+	addEventListener('resize', later);
+	if (vv) { vv.addEventListener('resize', later); vv.addEventListener('scroll', later); }
+	document.addEventListener('focusin', () => setTimeout(later, 50));
+	document.addEventListener('focusout', () => setTimeout(later, 50));
+}
 // 网络诊断的结果留 30 秒：离线时首页每几秒刷新一次，不用每次都重新测，状态也不会来回跳
 let DG = { at: 0, v: null };
 function setStatus(ok, text) {

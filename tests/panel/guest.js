@@ -141,16 +141,25 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 重新打开面板：还是问访客网络`, /访客网络加好了/.test(await page.locator('.modal[data-ng]').textContent()));
 		await page.locator('.modal[data-ng] [data-back]').click(); await page.waitForTimeout(1500);
 		ok(`[${tag}] 点「撤销」`, WIFI.calls.some((c) => c[0] === 'net_revert') && /正在撤销访客 Wi-Fi/.test(await toastT()) && (await page.locator('.modal[data-guqr]').count()) === 0, await toastT());
-		// ---- 缺限速模块：一键安装（fw3 缺 kmod-ipt-hashlimit）----
-		WIFI.reset(); WIFI.gcaps = { ok: false, mode: 'ipt', why: '缺限速模块 kmod-ipt-hashlimit', pkg: 'kmod-ipt-hashlimit', warn: null };
+		// ---- 12/03 晚：设了限速但规则没加上：卡片写「没生效」；缺模块以外的原因在限速设置里说出来 ----
+		WIFI.reset(); Object.assign(WIFI.g, { limit: { down: 10000, up: 5000 }, limit_bad: '防火墙没接受限速规则' });
+		await page.reload(); await page.waitForTimeout(2200);
+		const lbv = card.locator('[data-gu="lim"] .val');
+		ok(`[${tag}] 规则没加上：卡片的限速写「没生效」（橙色）`, (await lbv.textContent()) === '没生效' && (await lbv.evaluate((e) => e.classList.contains('bad'))), await lbv.textContent());
+		await card.screenshot({ path: path.join(SHOT, `guest-limbad-${w}${dark ? '-dark' : ''}.png`) });
+		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
+		ok(`[${tag}] 规则没加上：限速设置里写原因`, /限速没生效：防火墙没接受限速规则/.test(await last().textContent()));
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+		// ---- 缺限速模块：一键安装（fw3 缺 iptables-mod-hashlimit）----
+		WIFI.reset(); WIFI.gcaps = { ok: false, mode: 'ipt', why: '缺限速模块 iptables-mod-hashlimit', pkg: 'iptables-mod-hashlimit', warn: null };
 		await page.reload(); await page.waitForTimeout(2200);
 		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 缺限速模块：写原因、给「安装限速模块」、不能保存`, /缺限速模块/.test(await last().textContent()) && (await last().locator('[data-inst]').count()) === 1 && await last().locator('[data-ok]').isDisabled());
 		await page.screenshot({ path: path.join(SHOT, `guest-limmod-${w}${dark ? '-dark' : ''}.png`) });
 		await last().locator('[data-inst]').click(); await page.waitForTimeout(400);
-		ok(`[${tag}] 安装前确认`, /安装限速模块/.test(await last().textContent()) && /kmod-ipt-hashlimit/.test(await last().textContent()));
+		ok(`[${tag}] 安装前确认`, /安装限速模块/.test(await last().textContent()) && /iptables-mod-hashlimit/.test(await last().textContent()));
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(3200);
-		ok(`[${tag}] 装好：提示、提示条没了、能保存`, WIFI.inst[0] === 'kmod-ipt-hashlimit' && /已装好限速模块/.test(await toastT()) && (await last().locator('.gucap .notice').count()) === 0 && !(await last().locator('[data-ok]').isDisabled()), await toastT());
+		ok(`[${tag}] 装好：提示、提示条没了、能保存`, WIFI.inst[0] === 'iptables-mod-hashlimit' && /已装好限速模块/.test(await toastT()) && (await last().locator('.gucap .notice').count()) === 0 && !(await last().locator('[data-ok]').isDisabled()), await toastT());
 		await last().locator('[data-v="close"]').click(); await page.waitForTimeout(500);
 		// 开不了
 		WIFI.reset(); Object.assign(WIFI.g, { can: false, why: '这台路由器的无线驱动（mtwifi）不支持在面板里加访客 Wi-Fi' });

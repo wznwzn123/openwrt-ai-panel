@@ -88,9 +88,34 @@ try {
 	ok('访客限速取消：规则删掉', /nft delete table inet cmcp_rl/.test(runs()) && !/nft -f/.test(runs()) && !fs.existsSync(INC), runs());
 	fs.rmSync(ETC + '/guest.json');
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'ipt', CMCP_RL_HASHLIMIT: '0' }));
-	ok('fw3 缺 hashlimit：说清楚，带包名（面板给「安装限速模块」）', !c.ok && c.pkg === 'kmod-ipt-hashlimit' && /缺限速模块/.test(c.why), JSON.stringify(c));
+	ok('fw3 缺 hashlimit：说清楚，带包名 iptables-mod-hashlimit（它带着内核模块一起装；面板给「安装限速模块」）', !c.ok && c.pkg === 'iptables-mod-hashlimit' && /缺限速模块 iptables-mod-hashlimit/.test(c.why), JSON.stringify(c));
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'ipt', CMCP_RL_HASHLIMIT: '1' }));
 	ok('fw3 有 hashlimit：能用，不带包名', c.ok && c.pkg === null);
+	// 12/03 晚：内核有 hashlimit、iptables 缺扩展（用户路由器：iptables: Couldn't load match `hashlimit'，退出 2）
+	const FI = D + '/fakeipt', HX = D + '/hl_ext', SIGF = TMP + '/cmcp_rl.sig', FAILF = TMP + '/cmcp_rl.fail';
+	fs.writeFileSync(FI, `#!/bin/sh\nif [ "$1 $2" = "-m hashlimit" ] && [ -f ${HX} ]; then exit 0; fi\necho "iptables v1.8.10 (legacy): Couldn't load match hashlimit" >&2; exit 2\n`); fs.chmodSync(FI, 0o755);
+	const E3 = { CMCP_RL_MODE: 'ipt', CMCP_RL_HLK: '1', CMCP_RL_IPT: FI };
+	c = JSON.parse(await rl('caps', E3));
+	ok('fw3 内核有 hashlimit、iptables 缺扩展：说缺 iptables-mod-hashlimit（原来说能用）', !c.ok && c.pkg === 'iptables-mod-hashlimit' && /缺限速模块 iptables-mod-hashlimit/.test(c.why), JSON.stringify(c));
+	fs.writeFileSync(HX, '');
+	c = JSON.parse(await rl('caps', E3));
+	ok('fw3 内核和 iptables 扩展都有：能用', c.ok && c.pkg === null, JSON.stringify(c));
+	c = JSON.parse(await rl('caps', { ...E3, CMCP_RL_HLK: '0' }));
+	ok('fw3 只有 iptables 扩展、内核没有：也说缺模块', !c.ok && c.pkg === 'iptables-mod-hashlimit', JSON.stringify(c));
+	// 加完核对：hashlimit 那几条没加上，不能假装限速了
+	fs.rmSync(HX); fs.writeFileSync(ETC + '/ratelimit.json', '{}'); fs.writeFileSync(ETC + '/guest.json', JSON.stringify({ limit: { down: 10000, up: 5000 } }));
+	for (const f of [SIGF, FAILF]) fs.rmSync(f, { force: true });
+	const EG = { ...E3, CMCP_RL_GNET: '192.168.33.1' };
+	clr(); let ar = JSON.parse(await rl('apply', { ...EG, CMCP_RL_HLGOT: '0' })), lg = runs();
+	ok('加完核对：hashlimit 没加上，返回没生效和原因', ar.ok === false && /缺限速模块 iptables-mod-hashlimit/.test(ar.why), JSON.stringify(ar));
+	ok('加不上：加了一半的放行规则撤掉（钩子删了、链删了），不留半截', lg.lastIndexOf('iptables -I OUTPUT 1 -j CMCP_RL') < lg.indexOf('while iptables -D $h -j CMCP_RL') && /iptables -X CMCP_RL/.test(lg.slice(lg.indexOf('while iptables -D $h'))), lg);
+	ok('加不上：留失败记录（面板显示没生效），不写 sig', fs.existsSync(FAILF) && !fs.existsSync(SIGF) && /缺限速模块/.test(JSON.parse(fs.readFileSync(FAILF, 'utf8')).why));
+	clr(); await rl('check', EG);
+	ok('设置和模块都没变：看门狗不再每 30 秒白试', runs() === '', runs());
+	fs.writeFileSync(HX, '');
+	clr(); ar = JSON.parse(await rl('check', { ...EG, CMCP_RL_HLGOT: '2' }) || 'null'); lg = runs();
+	ok('装好模块以后：看门狗自己补上规则，删掉失败记录', /iptables -A CMCP_RL -d 192\.168\.33\.0\/24 -m hashlimit --hashlimit-name cmcprl_gd/.test(lg) && !fs.existsSync(FAILF) && fs.existsSync(SIGF), lg);
+	fs.rmSync(ETC + '/guest.json'); fs.rmSync(HX); fs.rmSync(SIGF, { force: true });
 	// 加速
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));
@@ -120,6 +145,12 @@ try {
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 1000 }, { RLMODE: 'none' });
 	ok('接口：用不了的固件说清楚原因（-32020）', /没有 nftables 也没有 iptables/.test(r.error?.message || '') && r.error.code === -32020, JSON.stringify(r).slice(0, 200));
 	ok('接口：rl_get', !!(await cgi('rl_get', {})).result?.caps);
+	// 12/03 晚：fw3 规则加不上，设备限速不能再说已限速；rl_get 带「没生效」
+	fs.writeFileSync(HX, ''); fs.rmSync(FAILF, { force: true });
+	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 1000 }, { RLMODE: 'ipt', CMCP_RL_HLK: '1', CMCP_RL_IPT: FI, CMCP_RL_HLGOT: '0' });
+	ok('接口：设备限速规则没加上，报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速没加上：防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	r = await cgi('rl_get', {}, { RLMODE: 'ipt', CMCP_RL_HLK: '1', CMCP_RL_IPT: FI, CMCP_RL_TMP: TMP });
+	ok('接口：rl_get 带「没生效」的原因', r.result?.bad === '防火墙没接受限速规则', JSON.stringify(r.result).slice(0, 200));
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });
 }

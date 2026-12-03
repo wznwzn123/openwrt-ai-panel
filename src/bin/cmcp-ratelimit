@@ -18,7 +18,10 @@
 //       cmcp-ratelimit off    删掉全部规则（卸载时用）
 // 测试用环境变量：CMCP_RL_ETC、CMCP_RL_TMP、CMCP_RL_MODE（nft / ipt / none）、CMCP_RL_RUN（把要执行的命令写到这个文件，不真执行）、
 //                 CMCP_RL_LEASES、CMCP_RL_NEIGH、CMCP_RL_INC（fw4 的 include 文件）、CMCP_RL_SYS（代替 /sys）、CMCP_RL_OFFLOAD（1 = 开着流量卸载）、
-//                 CMCP_RL_GNET（访客网络地址，代替 uci）、CMCP_RL_HASHLIMIT（0 = 当作缺 hashlimit 模块）
+//                 CMCP_RL_GNET（访客网络地址，代替 uci）、CMCP_RL_HASHLIMIT（0 = 当作缺 hashlimit 模块）、
+//                 CMCP_RL_HLK（0 / 1 = 内核里有没有 hashlimit）、CMCP_RL_IPT（检查 iptables 扩展用的程序）、
+//                 CMCP_RL_HLGOT（跟 CMCP_RL_RUN 一起用：当作加完以后 CMCP_RL 里有几条 hashlimit）
+// 加不上的记录：/tmp/cmcp_rl.fail {sig, hl, why}；面板读它显示「没生效」，看门狗在设置或模块变了以后才重试
 'use strict';
 import * as L from 'cmcp.lib';
 import { access, readfile, writefile, unlink, stat } from 'fs';
@@ -29,7 +32,7 @@ const LEASES = getenv('CMCP_RL_LEASES') || '/tmp/dhcp.leases', SYS = getenv('CMC
 const INC = getenv('CMCP_RL_INC') || '/usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft';
 const RUN = getenv('CMCP_RL_RUN');
 const MODE = getenv('CMCP_RL_MODE') || (access('/sbin/fw4', 'x') && access('/usr/sbin/nft', 'x') ? 'nft' : access('/usr/sbin/iptables', 'x') ? 'ipt' : 'none');
-const NT = 'inet cmcp_rl', CH = 'CMCP_RL';
+const NT = 'inet cmcp_rl', CH = 'CMCP_RL', FAILF = TMP + '/cmcp_rl.fail', IPT = getenv('CMCP_RL_IPT') || 'iptables';
 
 function run(cmds) {
 	if (!length(cmds)) return '';
@@ -48,13 +51,23 @@ function accel() {
 	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '硬件 NAT 加速';
 	return null;
 }
+// fw3 的 hashlimit 要两半：内核模块（kmod-ipt-hashlimit）和 iptables 的扩展（iptables-mod-hashlimit，装它会把内核模块一起带上）。
+// 12/03 晚：原来只看内核那一半，用户路由器缺扩展（iptables: Couldn't load match `hashlimit'）也说能用，规则加不上、面板照样说限速了
+function hl_ok() {
+	let hl = getenv('CMCP_RL_HASHLIMIT');
+	if (hl != null) return hl != '0';
+	let k = getenv('CMCP_RL_HLK');
+	if (!(k != null ? k != '0' : index(readfile('/proc/net/ip_tables_matches') ?? '', 'hashlimit') >= 0 || length(trim(L.sh('ls /lib/modules/*/xt_hashlimit.ko 2>/dev/null'))))) return false;
+	// 扩展在：-h 打印帮助退出 0；缺：退出 2
+	return trim(L.sh(IPT + ' -m hashlimit -h >/dev/null 2>&1 && echo y')) == 'y';
+}
+const HL_PKG = 'iptables-mod-hashlimit', HL_WHY = '缺限速模块 ' + HL_PKG;
 function caps() {
-	let why = null, pkg = null, hl = getenv('CMCP_RL_HASHLIMIT');
+	let why = null, pkg = null;
 	if (MODE == 'none') why = '这台路由器没有 nftables 也没有 iptables，限速用不了';
-	else if (MODE == 'ipt' && (hl != null || !getenv('CMCP_RL_MODE'))) {
-		let ok = hl != null ? hl != '0' : index(readfile('/proc/net/ip_tables_matches') ?? '', 'hashlimit') >= 0 || length(trim(L.sh('ls /lib/modules/*/xt_hashlimit.ko 2>/dev/null')));
+	else if (MODE == 'ipt' && (getenv('CMCP_RL_HASHLIMIT') != null || getenv('CMCP_RL_HLK') != null || !getenv('CMCP_RL_MODE'))) {
 		// 缺的模块能在软件中心一键装（12/03 第 6b 项）：带 pkg，面板给「安装限速模块」按钮
-		if (!ok) { why = '缺限速模块 kmod-ipt-hashlimit'; pkg = 'kmod-ipt-hashlimit'; }
+		if (!hl_ok()) { why = HL_WHY; pkg = HL_PKG; }
 	}
 	let a = accel();
 	return { ok: !why, mode: MODE, why, pkg, warn: a ? '开着「' + a + '」：被限速的设备也会被加速，限速不准。在原版后台关掉加速才准' : null };
@@ -162,9 +175,19 @@ function hooked(P, G) {
 	if (MODE == 'ipt') return (!length(P) && !G) || trim(L.sh("iptables -S FORWARD | sed -n 2p")) == '-A FORWARD -j ' + CH;
 	return true;
 }
+// 规则里实际有几条 hashlimit（测试时用 CMCP_RL_HLGOT 代替；没给就不核对）
+function ipt_got(b) {
+	if (RUN) { let v = getenv('CMCP_RL_HLGOT'); return b == 'iptables' && v != null ? +v : null; }
+	return +trim(L.sh(b + ' -S ' + CH + " 2>/dev/null | grep -c -- '-m hashlimit'"));
+}
+const ipt_want = (c, b) => length(filter(c, (x) => index(x, b + ' -A ' + CH + ' ') == 0 && index(x, '-m hashlimit') > 0));
+const ipt_drop = (b) => ['for h in FORWARD INPUT OUTPUT; do while ' + b + ' -D $h -j ' + CH + ' 2>/dev/null; do :; done; done', b + ' -F ' + CH + ' 2>/dev/null', b + ' -X ' + CH + ' 2>/dev/null'];
 function apply(force) {
 	let P = plan(), G = guest(), sig = sprintf('%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '');
-	if (!force && readfile(SIG) == sig && hooked(P, G)) return { n: length(P), guest: !!G, changed: false };
+	if (!force && readfile(SIG) == sig && hooked(P, G)) return { ok: true, n: length(P), guest: !!G, changed: false };
+	// 上次就没加上、设置和模块都没变：不再每 30 秒白试一次（装好模块或改了设置再试）
+	let fl = null; try { fl = json(readfile(FAILF) ?? 'null'); } catch (e) {}
+	if (!force && fl?.sig == sig && fl.hl == (MODE == 'ipt' ? hl_ok() : true)) return { ok: false, why: fl.why, n: length(P), guest: !!G, changed: false };
 	if (MODE == 'nft') {
 		let cmds = ['nft delete table ' + NT + ' 2>/dev/null'];
 		if (length(P) || G) { writefile(TMP + '/cmcp_rl.nft', nft_rules(P, G)); push(cmds, 'nft -f ' + L.shq(TMP + '/cmcp_rl.nft')); }
@@ -174,14 +197,30 @@ function apply(force) {
 			if (length(inc)) { L.sh('mkdir -p ' + L.shq(replace(INC, /\/[^\/]*$/, ''))); writefile(INC, inc); } else unlink(INC);
 			run(['fw4 reload >/dev/null 2>&1']);
 		}
-	} else if (MODE == 'ipt') run(ipt_cmds(P, G));
+	} else if (MODE == 'ipt') {
+		let c = ipt_cmds(P, G);
+		run(c);
+		// 加完核对：限速的规则真的在（缺扩展时 hashlimit 那几条加不上，放行的照样加上，原来就这样假装限速了）
+		let w4 = ipt_want(c, 'iptables'), g4 = w4 ? ipt_got('iptables') : null;
+		if (g4 != null && g4 < w4) {
+			run([...ipt_drop('iptables'), ...ipt_drop('ip6tables')]);
+			unlink(SIG);
+			let hl = hl_ok(), why = hl ? '防火墙没接受限速规则' : HL_WHY;
+			writefile(FAILF, sprintf('%J', { sig, hl, why }));
+			return { ok: false, why, n: length(P), guest: !!G, changed: true };
+		}
+		// IPv6 的加不上（固件没有 IPv6 防火墙支持）：只撤掉 IPv6 那半，IPv4 照样限
+		let w6 = ipt_want(c, 'ip6tables');
+		if (w6 && !RUN && ipt_got('ip6tables') < w6) run(ipt_drop('ip6tables'));
+	}
 	writefile(SIG, sig);
-	return { n: length(P), guest: !!G, changed: true };
+	unlink(FAILF);
+	return { ok: true, n: length(P), guest: !!G, changed: true };
 }
 function off() {
 	if (MODE == 'nft') { run(['nft delete table ' + NT + ' 2>/dev/null']); if (stat(INC)) { unlink(INC); run(['fw4 reload >/dev/null 2>&1']); } }
 	else if (MODE == 'ipt') run(ipt_cmds([], null));
-	unlink(SIG);
+	unlink(SIG); unlink(FAILF);
 }
 
 let cmd = ARGV[0];

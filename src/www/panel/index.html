@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="panel-ver" content="dev"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="panel-ver" content="dev"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <!-- 6.0 第 94 项（安全）：不让别的网页把面板套在框里（点击劫持）；本地版走 http，路由器那边也加了 X-Frame-Options -->
 <script>if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.location.href; } catch (e) {} }</script>
 <meta name="theme-color" id="tcm" content="#f2f2f7">
@@ -267,6 +267,10 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 /* 字体调大时一行放不下就折成两行（「重启 / 插件」），不截成「重…」 */
 .dock button span{max-width:100%;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-wrap:balance}
 .dock button svg{width:22px;height:22px;color:var(--brand)}
+/* 输入法开着（html.kbon，30-core.js）：底部导航淡出；页面没跟着缩小的浏览器（iOS Safari 等）弹窗底下垫高键盘挡住的部分（--kb） */
+.dock{transition:opacity .2s var(--ease),visibility 0s}.kbon .dock{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s var(--ease),visibility 0s .2s}
+.kbon .modal{padding-bottom:calc(8px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
+.kbon .modalbox{max-height:calc(90vh - var(--kb,0px))}.kbon .modal.compact .modalbox{max-height:min(calc(70vh - var(--kb,0px)),600px)}
 .dock button:active{transform:scale(.9);background:var(--fill)}
 .dock button.run svg{animation:spin .9s linear infinite}
 .notice{padding:11px 12px;border-radius:14px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.55}
@@ -887,7 +891,7 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .wfcd{display:flex;align-items:baseline;gap:8px;margin:6px 0 12px}.wfcd b{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}.wfcd span{color:var(--muted);font-size:14px}
 .wfgo{display:grid;gap:8px;margin-top:12px}.wfgo.three{grid-template-columns:repeat(3,minmax(0,1fr))}.wfgo.four{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:761px){.wfgo.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* 12/03 第 6b 项：访客 Wi-Fi 卡片上能点的「密码」「限速」两行、密码和限速抽屉 */
-.wfgr{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}.wfc.off .fld.wfgr{opacity:1}.wfgr .lb{flex:none}.fld.row.wfgr .val{margin-left:auto;max-width:none;min-width:0}.wfgr>.chev{width:15px;height:15px;margin-left:-4px;color:var(--muted)}
+.wfgr{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}.fld.row .val.bad{color:var(--warnt)}.wfc.off .fld.wfgr{opacity:1}.wfgr .lb{flex:none}.fld.row.wfgr .val{margin-left:auto;max-width:none;min-width:0}.wfgr>.chev{width:15px;height:15px;margin-left:-4px;color:var(--muted)}
 .wfgr:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 #guKeySeg{margin:4px 0 2px}.gukfx .fld{border-bottom:0;padding-bottom:4px}@keyframes gukIn{from{opacity:0;transform:translateY(5px)}}.gukfx:not(.hidden){animation:gukIn .25s ease-out}@media(prefers-reduced-motion:reduce){.gukfx:not(.hidden){animation:none}}.gucapb{width:100%;margin:8px 0 2px}.gucap .notice{margin:4px 0 0}.wfgo .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap}
 #wfGuest:not(:empty){margin-top:12px}
@@ -2384,6 +2388,32 @@ async function busy(btn, fn, label) {
 }
 // 连不上时的云端查询、网络诊断要几秒：回来时已经重新连上了，就不再把状态改回「连不上」
 const isOnline = () => $('statusDot').classList.contains('on');
+/* 输入法（12/03 晚，用户截图：手机上限速弹窗的输入框被输入法挡住）：
+   安卓 Chrome / Edge 108 起默认不缩小页面，贴底的弹窗留在键盘下面；head 里 interactive-widget=resizes-content 让页面跟着缩小（App 那边自己让出键盘高度）。
+   不认它的（iOS Safari、部分国产浏览器）：用 visualViewport 算键盘挡住页面底部多少（--kb），弹窗底下垫高这么多。
+   键盘开着时（html.kbon）底部导航淡出，不占输入区；输入框滚到看得见的地方 */
+{
+	const R = document.documentElement, vv = window.visualViewport;
+	let H0 = innerHeight, on = false, q = 0;
+	const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|color|file|image|hidden)$/i.test(a.type || ''))); };
+	const kb = () => {
+		q = 0;
+		const t = typing();
+		if (!t) H0 = innerHeight; // 没在打字：现在的高度就是没有键盘的高度（转屏也跟着更新）
+		const cover = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0, shrunk = H0 - innerHeight;
+		const now = t && (cover > 80 || shrunk > 80);
+		R.style.setProperty('--kb', (now && cover > 80 ? cover : 0) + 'px');
+		if (now !== on) {
+			on = now; R.classList.toggle('kbon', on);
+			if (on) requestAnimationFrame(() => { const a = document.activeElement; try { a && a.scrollIntoView({ block: 'nearest' }); } catch (e) {} });
+		}
+	};
+	const later = () => { if (!q) q = requestAnimationFrame(kb); };
+	addEventListener('resize', later);
+	if (vv) { vv.addEventListener('resize', later); vv.addEventListener('scroll', later); }
+	document.addEventListener('focusin', () => setTimeout(later, 50));
+	document.addEventListener('focusout', () => setTimeout(later, 50));
+}
 // 网络诊断的结果留 30 秒：离线时首页每几秒刷新一次，不用每次都重新测，状态也不会来回跳
 let DG = { at: 0, v: null };
 function setStatus(ok, text) {
@@ -6890,6 +6920,7 @@ const rlMb = (k) => { const v = k / 1000; return (v >= 10 ? Math.round(v) : Math
 function rlSub(mac) {
 	const e = mac && (DRL.devs || {})[mac];
 	if (!e) return '';
+	if (DRL.bad) return '没生效'; // 12/03 晚：规则没加上（比如缺限速模块），不再照写上限
 	return [e.down ? '下载 ' + rlMb(e.down) : '', e.up ? '上传 ' + rlMb(e.up) : ''].filter(Boolean).join(' · ') + ' Mbps';
 }
 async function rlSheet(d) {
@@ -11736,7 +11767,7 @@ function guRender() {
 	if (!g || WF.d?.none) { box.innerHTML = ''; return; }
 	const st = g.on ? `${g.forever ? '一直开着' : '还剩 ' + guLeft(g.left)} · ${g.devs ? g.devs + ' 台设备连着' : '没有设备连着'}` : g.can ? '关着' : g.why;
 	const down = g.on ? (g.bands || []).filter((b) => b.up === false) : [];
-	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted');
+	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = g.limit_bad ? guRow('lim', '限速', '没生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted');
 	box.innerHTML = `<section class="card wfc wfg${g.on ? '' : ' off'}">
 		<div class="wfhd"><div><b>访客 Wi-Fi</b><span class="muted">${esc(st)}</span></div>${g.on ? '<span class="pill good">开着</span>' : ''}</div>
 		${g.on ? `<div class="fld row"><div class="lb"><b>名字</b></div><span class="val">${esc(g.ssid)}</span></div>
@@ -11794,7 +11825,7 @@ async function guKeySheet() {
 		});
 	});
 }
-// 装限速模块（fw3 缺 kmod-ipt-hashlimit）：软件中心那套（store_install），装完再看一次能不能用
+// 装限速模块（fw3 缺 iptables-mod-hashlimit，它带着内核模块 kmod-ipt-hashlimit 一起装）：软件中心那套（store_install），装完再看一次能不能用
 async function rlInstall(pkg, btn) {
 	if (!(await confirmBox('安装限速模块', `从软件源下载 ${pkg}。\n装好后访客 Wi-Fi 和设备都能限速。`, '安装'))) return false;
 	try { await busy(btn, () => P('store_install', { name: pkg }, 30000)); }
@@ -11830,8 +11861,10 @@ async function guLimSheet() {
 			try { c = (await P('guest_get', { caps: true }, 15000)).caps; } catch (e) { c = null; }
 			if (!m.isConnected) return;
 			const sub = ME_ROLE.role === 'sub';
+			// 12/03 晚：存了限速但规则没加上（缺模块以外的原因）也说出来；缺模块的上面已经说了，装好以后保存一次就补上
+			const bad = GU.d?.limit_bad && c?.ok && !/缺限速模块/.test(GU.d.limit_bad) ? `<div class="notice w">限速没生效：${esc(GU.d.limit_bad)}</div>` : '';
 			cap.innerHTML = !c ? '' : !c.ok ? `<div class="notice w">${esc(c.why)}</div>${c.pkg && !sub ? '<button class="btn primary gucapb" type="button" data-inst>安装限速模块</button>' : ''}`
-				: c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : '';
+				: bad || (c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : '');
 			save.disabled = !!(c && !c.ok);
 			const ib = cap.querySelector('[data-inst]');
 			if (ib) ib.onclick = async () => { if (await rlInstall(c.pkg, ib)) caps(); };
