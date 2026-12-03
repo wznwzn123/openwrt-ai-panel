@@ -62,6 +62,16 @@ avail_mb() {
 free_mb() { if [ -d /overlay ]; then avail_mb /overlay; else avail_mb /; fi; }
 # 各分区的原始情况（空间不够时附在报错和上报里，开发者能看到真实情况）
 df_raw() { df -h / /overlay /tmp 2>/dev/null | awk '!s[$0]++' | head -n 8 | sed 's/^/    /'; }
+# 闪存里自己装的东西占得最多的 5 个（12/03 用户反馈：360 T7 闪存满了装不上，只说「删掉用不上的插件」不知道删哪个）：
+# 只看 /overlay/upper（自己装的、改过的；固件自带的不算），/usr 下看到第三层（/usr/share/passwall），别的看到第二层（/etc/openclash），1 MB 以下不列
+big_list() {
+	local U=${CMCP_OVERLAY:-/overlay/upper} p
+	[ -d "$U" ] || return 0
+	{
+		for p in "$U"/*/*; do case "$p" in "$U"/usr/*) continue ;; esac; [ -e "$p" ] && du -sk "$p"; done
+		for p in "$U"/usr/*/*; do [ -e "$p" ] && du -sk "$p"; done
+	} 2>/dev/null | sort -rn | awk -v U="$U" '$1 >= 1024 { p = $2; if (index(p, U) == 1) p = substr(p, length(U) + 1); printf "    %s %d MB\n", p, int($1 / 1024 + 0.5) }' | head -n 5
+}
 ask()  { # ask 变量名 提示 默认值 [必填]
 	local v n=0
 	if [ "$YES" = 1 ]; then eval "$1=\"\$3\""; return; fi
@@ -109,6 +119,8 @@ fail_report() {
 闪存剩余：$(free_mb) MB
 分区情况：
 $(df_raw)
+闪存占得最多：
+$(big_list)
 内存：$(free 2>/dev/null | awk '/^Mem/{print "共 " int($2/1024) " MB，可用 " int((NF >= 7 ? $7 : $4)/1024) " MB"}')
 有没有：ucode $(command -v ucode >/dev/null && echo 有 || echo 没有) · cloudflared $(command -v cloudflared >/dev/null && echo 有 || { [ "${CFD_RAM:-0}" = 1 ] && echo '没有（小闪存模式，下载到内存）' || echo 没有; }) · curl $(command -v curl >/dev/null && echo 有 || echo 没有) · $(command -v opkg >/dev/null && echo opkg || { command -v apk >/dev/null && echo apk || echo 没有软件包管理器; }) · 防火墙 $(command -v fw4 >/dev/null 2>&1 && echo fw4 || { command -v fw3 >/dev/null 2>&1 && echo fw3 || echo 不知道; })
 代理插件：${px:-没有}
@@ -507,8 +519,14 @@ LOWHW=""
 [ "$CPUS" -le 1 ] && LOWHW="${LOWHW:+$LOWHW、}单核"
 ok "这台路由器：内存 ${MEMT} MB · 闪存剩 ${FREE} MB · ${CPUS} 核${LOWHW:+ → $LOWHW，已自动开启省资源设置（功能不变）}"
 # 面板本身加上面这几个小依赖，大约要 5 MB
-[ "$FREE" -lt 6 ] && die "闪存只剩 $FREE MB，装面板至少要 6 MB。先删掉用不上的插件（在路由器后台「系统 → 软件包」里卸载），再装一次。路由器上各分区的情况：
+if [ "$FREE" -lt 6 ]; then
+	BIG=$(big_list)
+	die "闪存只剩 $FREE MB，还差 $((6 - FREE)) MB（装面板至少要 6 MB）。在路由器后台「系统 → 软件包」里卸掉用不上的插件，空出来再装一次。${BIG:+
+闪存里占得最多的：
+$BIG}
+路由器上各分区的情况：
 $(df_raw)"
+fi
 if [ -n "$need" ]; then
 	say "安装依赖：$need"
 	if ! pkg_add $need; then

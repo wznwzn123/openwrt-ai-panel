@@ -85,7 +85,9 @@ try {
 		r = run('v' + am);
 		ok('现在的 release-notes.md：App ' + am + ' 这一版强制', r.version === am && r.force === true, JSON.stringify({ v: r.version, f: r.force }));
 		const mu = (body, ver) => { ver = String(ver).replace(/^v/, ''); const re = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})\s*【必须更新】/, m = re.exec(body); return !!((m && m[1] === ver) || body.replace(re, '').includes('【必须更新】')); };
-		ok('现在的 release-notes.md：路由器不强制（最低版本那行还是 v6.0.1）', mu(cur, 'v' + am) === false && mu(cur, 'v6.0.1') === true);
+		// 路由器最低版本那行：写的是哪一版就是那一版强制（6.2.0 这次强制，用户 12/02 23:38）；「App 最低版本」那行不会让路由器强制
+		const rv = (/(?:^|\n)最低版本[:：]\s*v?(\d+\.\d+\.\d+)\s*【必须更新】/.exec(cur) || [])[1];
+		ok('现在的 release-notes.md：路由器只有最低版本那一版（' + rv + '）强制，App ' + am + ' 那行不让路由器强制', !!rv && mu(cur, 'v' + rv) === true && mu(cur, 'v' + am) === false, rv);
 	}
 	const nx = (am || '6.0.2').replace(/\d+$/, (d) => String(+d + 1));
 	r = run('v' + nx);
