@@ -146,7 +146,8 @@ ok('英文页一条都没有被内容安全策略拦下、没有页面出错', !
 	ok('点地球 → 展开（简体中文 打勾）', await p.isVisible('.lang-menu') && (await p.getAttribute('.lang-btn', 'aria-expanded')) === 'true' && (await p.getAttribute('.lang-menu a[data-lang=zh]', 'aria-checked')) === 'true');
 	await p.mouse.click(10, 600); await W(200);
 	ok('点外面 → 收起', !(await p.isVisible('.lang-menu')) && (await p.getAttribute('.lang-btn', 'aria-expanded')) === 'false');
-	await p.click('.lang-btn'); await W(150); await p.keyboard.press('Escape'); await W(150);
+	// 收起有一段淡出（12/02 动效），等它真的藏起来再看（以前只等 150 毫秒，机器忙的时候误报）
+	await p.click('.lang-btn'); await W(150); await p.keyboard.press('Escape'); await p.waitForSelector('.lang-menu', { state: 'hidden', timeout: 1500 }).catch(() => {});
 	ok('按 Esc → 收起', !(await p.isVisible('.lang-menu')));
 	await p.click('.lang-btn'); await W(150); await p.click('.lang-menu a[data-lang=en]'); await p.waitForLoadState(); await W(400);
 	const c3 = (await ctx.cookies()).find((c) => c.name === 'lang');

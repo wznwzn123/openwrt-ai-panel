@@ -12,29 +12,84 @@
 @media (max-width: 1023px) { .nav.is-open .nav__actions > a.nav__me { max-width: none; justify-content: center; } }
 /* 英文页 359 以下登录后：「OpenWrt AI Panel」加头像、语言、菜单放不下（菜单按钮被切掉一截），名字收起只留图标 */
 @media (max-width: 359px) { html[lang="en"] .nav.has-me:not(.is-open) .nav__logo { font-size: 0; gap: 0; } }
+/* 12/03 账号页读账号时：顶栏先放流光圆点占位（以前一直写「登录」，读完才换成头像） */
+.nav__wait .av, .nav__wait .nm { position: relative; overflow: hidden; color: transparent; background: rgba(127, 127, 127, .16); box-shadow: none; }
+.nav__wait .nm { width: 64px; height: 14px; border-radius: 7px; }
+.nav__wait .av::after, .nav__wait .nm::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: navSk 1.5s ease-in-out infinite; }
+@media (prefers-color-scheme: dark) { .nav__wait .av::after, .nav__wait .nm::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent); } }
+@keyframes navSk { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .nav__wait .av::after, .nav__wait .nm::after { animation: none; } }
 </style>
 <script>
 // 登录了：顶栏换成头像和名字、去掉顶栏的注册按钮；正文里去注册的按钮换成「进入我的路由器」
 (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  let done = false;
+  let done = false, wait = false;
+  // 原来的「登录」和顶栏的「免费试用 7 天」：账号页上退出、登录失效时换回来（英文页的顶栏也是这份，所以记原样，不写死中文）
+  const a0 = document.getElementById('navLogin'), orig = a0 && { cls: a0.className, html: a0.innerHTML, label: a0.getAttribute('aria-label') };
+  const trial = [];
+  // 顶栏这一块换内容（占位 → 头像和名字、头像 → 「登录」）时宽度会变：从旧宽度平滑过渡到新宽度，旁边的 GitHub、语言不会一下子跳过去
+  const swapW = (a, fn, fade) => {
+    const r0 = a.getBoundingClientRect(), w0 = r0.width;
+    // 占位换成头像：占位原地淡出（复制一份放在原来的位置，不能点、读屏不读）
+    // 放在顶栏里、垫在内容下面（旁边的 GitHub 滑过来时不叠字；顶栏是 fixed，自成一层）
+    const host = a.closest('.nav');
+    if (fade && w0 && host && a.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const g = a.cloneNode(true), hr = host.getBoundingClientRect(); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+      Object.assign(g.style, { position: 'absolute', left: r0.left - hr.left + 'px', top: r0.top - hr.top + 'px', width: w0 + 'px', height: r0.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '-1' });
+      host.appendChild(g);
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+    }
+    fn();
+    const w1 = a.getBoundingClientRect().width;
+    if (!w0 || !w1 || Math.abs(w1 - w0) < 2 || !a.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    a.style.overflow = 'hidden';
+    const an = a.animate([{ width: w0 + 'px' }, { width: w1 + 'px' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' });
+    an.onfinish = an.oncancel = () => { a.style.overflow = ''; };
+  };
   window.navMe = (me) => {
     if (!me || !me.email) return;
     const name = me.name || me.email.split('@')[0], a = document.getElementById('navLogin');
     if (a) {
-      a.className = 'nav__link nav__me'; a.href = '/app'; const nv = a.closest('.nav'); if (nv) nv.classList.add('has-me'); a.setAttribute('aria-label', '我的主页：' + name);
-      a.innerHTML = '<span class="av' + (me.avatar ? ' has-img' : '') + '"' + (me.avatar ? ' style="background-image:url(&quot;' + esc(me.avatar) + '&quot;)"' : '') + '>' + (me.avatar ? '' : esc(name.trim().slice(0, 1))) + '</span><span class="nm">' + esc(name) + '</span>';
+      const fromWait = wait; wait = false;
+      swapW(a, () => {
+        a.className = 'nav__link nav__me'; a.href = '/app'; a.removeAttribute('aria-busy'); const nv = a.closest('.nav'); if (nv) nv.classList.add('has-me'); a.setAttribute('aria-label', '我的主页：' + name);
+        a.innerHTML = '<span class="av' + (me.avatar ? ' has-img' : '') + '"' + (me.avatar ? ' style="background-image:url(&quot;' + esc(me.avatar) + '&quot;)"' : '') + '>' + (me.avatar ? '' : esc(name.trim().slice(0, 1))) + '</span><span class="nm">' + esc(name) + '</span>';
+      }, fromWait);
     }
     if (!done && a && window.SMX) SMX.fadeIn(a); // 12/02 登录后顶栏换成头像：淡入
     if (done) return; done = true;
     document.querySelectorAll('a.btn[href="/app#reg"]').forEach((b) => {
-      if (b.closest('.nav')) { b.remove(); return; }
+      if (b.closest('.nav')) { trial.push([b, b.parentNode, b.nextSibling]); b.remove(); return; }
       b.href = '/app';
       const arrow = b.querySelector('svg');
       b.textContent = '进入我的路由器';
       if (arrow) b.appendChild(arrow);
     });
     document.querySelectorAll('[data-guest]').forEach((e) => (e.hidden = true));
+  };
+  // 账号页：这个浏览器上次登录着、还没读到账号（没有上次的数据）：顶栏先放占位，顶栏的注册按钮先收起来
+  window.navWait = () => {
+    const a = document.getElementById('navLogin');
+    if (!a || done || wait) return;
+    wait = true;
+    a.className = 'nav__link nav__me nav__wait'; a.removeAttribute('aria-label'); a.setAttribute('aria-busy', 'true');
+    a.innerHTML = '<span class="av"></span><span class="nm"></span>';
+    const nv = a.closest('.nav'); if (nv) nv.classList.add('has-me');
+    document.querySelectorAll('.nav a.btn[href="/app#reg"]').forEach((b) => { trial.push([b, b.parentNode, b.nextSibling]); b.remove(); });
+  };
+  // 账号页：退出、登录失效、上次登录着但这次没登录上：换回「登录」和「免费试用 7 天」（淡入）
+  window.navGuest = () => {
+    const a = document.getElementById('navLogin');
+    if (!a || !orig || (!done && !wait)) return;
+    done = false; wait = false;
+    swapW(a, () => {
+      a.className = orig.cls; a.innerHTML = orig.html; a.removeAttribute('aria-busy');
+      if (orig.label == null) a.removeAttribute('aria-label'); else a.setAttribute('aria-label', orig.label);
+      const nv = a.closest('.nav'); if (nv) nv.classList.remove('has-me');
+    });
+    for (const [b, par, nx] of trial.splice(0)) par.insertBefore(b, nx && nx.parentNode === par ? nx : null);
+    if (window.SMX) { SMX.fadeIn(a, 0, 80); const t = document.querySelector('.nav a.btn[href="/app#reg"]'); if (t) SMX.fadeIn(t, 1, 80); }
   };
   if (location.pathname !== '/app') fetch('/api/account/brief', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && j.ok && window.navMe(j)).catch(() => {});
 })();

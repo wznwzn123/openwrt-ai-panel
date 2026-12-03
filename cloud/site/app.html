@@ -308,7 +308,7 @@ body.lay-edit .blk.is-hidden { display: grid; opacity: .45; }
 body.lay-edit .blk > :not(.lay-tools) { pointer-events: none; }
 body.lay-edit .blk.is-hidden > :not(.lay-tools) { filter: grayscale(1); }
 body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; align-items: center; gap: 6px; }
-.lay-tools b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lay-tools b { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lay-tools button { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--hair); background: var(--p-surface); color: var(--ink); font: 600 13px var(--font-text); cursor: pointer; }
 .lay-tools button:hover { border-color: color-mix(in oklab, var(--accent) 50%, transparent); }
 .lay-tools button:disabled { opacity: .35; cursor: default; }
@@ -494,7 +494,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 	</div>
 	<div class="d-body">
 		<div class="wrap">
-			<div class="lay-bar" id="layBar" hidden><div><b>调整布局</b><span>用箭头换顺序，「整行 / 半行」改宽窄（电脑上），眼睛图标隐藏不常用的。</span></div><div class="row"><button type="button" class="btn sm" id="layReset">恢复默认</button><button type="button" class="btn sm primary" id="layDone">完成</button></div></div>
+			<div class="lay-bar" id="layBar" hidden><div><b>调整布局</b></div><div class="row"><button type="button" class="btn sm" id="layReset">恢复默认</button><button type="button" class="btn sm primary" id="layDone">完成</button></div></div>
 			<div class="blks" id="blks">
 				<section class="blk" data-blk="devs" data-w="full" data-name="我的路由器">
 					<div class="sech"><h2>我的路由器</h2><span class="muted" id="cnt"></span></div>
@@ -643,7 +643,7 @@ let mailOn = false, regFull = false;
 // 12/02 登录 ↔ 我的主页跟换页一样两屏一起动（k/mx.js 的 swap）：进我的主页新的一屏从右边推进来，退出反过来。刚打开页面那一下不动
 function show(v) {
 	const nxt = v === 'dash' ? $('vDash') : $('vAuth'), cur = [$('vDash'), $('vAuth')].find((e) => !e.classList.contains('hidden'));
-	const apply = () => { document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); if (v === 'dash' && window.SMX && !show._dash) { show._dash = 1; [$('outBtn'), document.getElementById('navLogin')].forEach((e, i) => e && SMX.fadeIn(e, i, 80)); } };
+	const apply = () => { if (v === 'auth' && window.navGuest) window.navGuest(); document.body.classList.toggle('authmode', v === 'auth'); setTimeout(setSync, 0); if (v === 'dash' && /^#(login|reg|reset)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } $('vAuth').classList.toggle('hidden', v !== 'auth'); $('vDash').classList.toggle('hidden', v !== 'dash'); $('who').classList.toggle('hidden', v !== 'dash'); $('outBtn').classList.toggle('hidden', v !== 'dash'); if (v === 'dash' && window.SMX && !show._dash) { show._dash = 1; [$('outBtn'), document.getElementById('navLogin')].forEach((e, i) => e && SMX.fadeIn(e, i, 80)); } };
 	if (show._ready && cur && cur !== nxt && window.SMX && SMX.swap) SMX.swap(cur === $('vDash') && document.body.classList.contains('setmode') ? $('vSet') : cur, apply, () => nxt, v === 'auth');
 	else apply();
 	if (!show._ready) setTimeout(() => { show._ready = 1; }, 60);
@@ -1222,7 +1222,9 @@ function layTools() {
 		let t = b.querySelector(':scope > .lay-tools');
 		if (!t) { t = document.createElement('div'); t.className = 'lay-tools'; b.prepend(t); }
 		const hid = b.classList.contains('is-hidden');
-		t.innerHTML = `<b>${esc(b.dataset.name)}${hid ? '（已隐藏）' : ''}</b><button type="button" data-lu aria-label="往前" ${i ? '' : 'disabled'}>${icon('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button><button type="button" data-ld aria-label="往后" ${i < L.length - 1 ? '' : 'disabled'}>${icon('<path d="M12 5v14M5 12l7 7 7-7"/>')}</button><button type="button" data-lw>${b.dataset.w === 'full' ? '半行' : '整行'}</button><button type="button" data-lh aria-label="${hid ? '显示' : '隐藏'}">${hid ? EYE_OFF : EYE}</button>`;
+		// 12/03 工具条不再写区块名字（区块自己有标题，以前调整布局时每块名字写两遍）；隐藏了的写「已隐藏」；读屏照样读得到是哪一块
+		const nm = esc(b.dataset.name);
+		t.innerHTML = `<b>${hid ? '已隐藏' : ''}</b><button type="button" data-lu aria-label="${nm}往前" ${i ? '' : 'disabled'}>${icon('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button><button type="button" data-ld aria-label="${nm}往后" ${i < L.length - 1 ? '' : 'disabled'}>${icon('<path d="M12 5v14M5 12l7 7 7-7"/>')}</button><button type="button" data-lw aria-label="${nm}改成${b.dataset.w === 'full' ? '半行' : '整行'}">${b.dataset.w === 'full' ? '半行' : '整行'}</button><button type="button" data-lh aria-label="${hid ? '显示' : '隐藏'}${nm}">${hid ? EYE_OFF : EYE}</button>`;
 	});
 }
 BLKS.addEventListener('click', (e) => {
@@ -1386,6 +1388,7 @@ const STATS = ['sRouters', 'sOnline', 'sFb', 'sSess'];
 function skelOn() {
 	if (ME || document.body.classList.contains('dsk')) return;
 	document.body.classList.add('dsk');
+	if (window.navWait) window.navWait();
 	$('meName').textContent = '你好'; $('who').textContent = 'abc***@mail.com'; $('meSince').textContent = '注册于 2026 年 1 月 1 日';
 }
 function paintEarly() {
@@ -1394,6 +1397,7 @@ function paintEarly() {
 	document.body.classList.add('stale');
 	$('meName').textContent = c.name || ''; $('who').textContent = c.who; $('meSince').textContent = c.since || '';
 	avPaint($('meAvImg'), { avatar: c.av || '', name: c.name, email: c.who });
+	if (window.navMe) window.navMe({ name: c.name, email: c.who, avatar: c.av || '' }); // 12/03 顶栏也马上用上次的头像和名字（以前读完账号前一直写「登录」）
 	STATS.forEach((id, i) => { const n = (c.s || [])[i] || 0; $(id).textContent = n; $(id).dataset.v = n; });
 	if (c.devs != null) { $('cnt').textContent = c.cnt || ''; $('devs').innerHTML = c.devs; $('devs').removeAttribute('aria-busy'); }
 	if (c.fb != null) { $('fbCnt').textContent = c.fbc || ''; $('fbList').innerHTML = c.fb; }

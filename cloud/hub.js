@@ -2333,18 +2333,35 @@ async function hotAll(env) {
 async function hotList(env, v) {
 	const repo = repoOf(env), H = { 'user-agent': 'router-panel-hub' };
 	let l = await hotAll(env);
-	if (!l) l = await cached('hot-fb-' + v, 300, async () => {
-		let o = [];
-		try { o = (await hubObj(env).meta('hotl')) || []; } catch (e) {}
-		let n = 0;
-		for (const x of o) { const m = HOT_TAG.exec(x.tag); if (m && m[1] === v) n = Math.max(n, +m[2]); }
-		for (let i = 0; i < 20; i++) {
-			const tag = 'hot-' + v + '-' + (n + 1);
-			if (!(await ghHas('https://github.com/' + repo + '/releases/download/' + tag + '/SHA256SUMS.sig2', H))) break;
-			o = [...o, { tag, body: '' }]; n++;
+	// 接口被限流：从上次存的列表接着往后试下载地址。GitHub 偶尔出错（5xx、网络断一下）就再试一次，还不行就用已经知道的
+	// （以前一出错整个接口回 502，路由器和面板「检查更新」都查不到补丁：12/03 第 5 项）；这个版本一个都不知道才算查不到。出错时查到的不缓存，下次重新试
+	if (!l) {
+		let part = null;
+		try {
+			l = await cached('hot-fb-' + v, 300, async () => {
+				let o = [];
+				try { o = (await hubObj(env).meta('hotl')) || []; } catch (e) {}
+				let n = 0;
+				for (const x of o) { const m = HOT_TAG.exec(x.tag); if (m && m[1] === v) n = Math.max(n, +m[2]); }
+				for (let i = 0; i < 20; i++) {
+					const tag = 'hot-' + v + '-' + (n + 1), url = 'https://github.com/' + repo + '/releases/download/' + tag + '/SHA256SUMS.sig2';
+					let has;
+					try { has = await ghHas(url, H); }
+					catch (e) {
+						await new Promise((ok) => setTimeout(ok, 400));
+						try { has = await ghHas(url, H); } catch (e2) { part = o; throw e2; }
+					}
+					if (!has) break;
+					o = [...o, { tag, body: '' }]; n++;
+				}
+				return o;
+			});
+		} catch (e) {
+			// 这个版本一个补丁都不知道：不能说「没有补丁」，照旧算查不到
+			if (!part || !part.some((x) => { const m = HOT_TAG.exec(x.tag); return m && m[1] === v; })) throw e;
+			l = part;
 		}
-		return o;
-	});
+	}
 	const out = new Map();
 	// #109：说明里「尝鲜要点：a；b」那一行（hot.yml 写的），后台「补丁」页列出来
 	const hotCk = (b) => { const m = /^尝鲜要点：(.+)$/m.exec(String(b || '')); return m ? m[1].split('；').map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 3) : []; };

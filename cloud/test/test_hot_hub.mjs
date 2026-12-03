@@ -13,13 +13,15 @@ const GH = []; let limited = false, PKG = null, PKGN = 0;
 	execSync('touch -d @' + (Math.floor(Date.now() / 1000) + 60) + ' hot.json && tar czf p.tgz ./root ./hot.json', { cwd: d }); // 包是分批上线以后打的
 	PKG = fs.readFileSync(d + '/p.tgz'); fs.rmSync(d, { recursive: true, force: true });
 }
-let renamed = false;
+let renamed = false, flaky = 0, down = false; // flaky：hot-6.0.0-6 的下载地址先出错几次；down：GitHub 下载地址全出错
 globalThis.fetch = async (input, init = {}) => {
 	const url = typeof input === 'string' ? input : input.url; GH.push(url);
 	// 仓库改名以后：旧名的网页和下载地址一律先 301 到新名（11/29：hub 以前把这个 301 也当成「有这个补丁」）
 	if (renamed && /^https:\/\/github\.com\/wznwzn123\/openwrt-claude-panel\//.test(url)) return new Response(null, { status: 301, headers: { location: url.replace('/openwrt-claude-panel/', '/openwrt-ai-panel/') } });
 	if (renamed && init.method === 'HEAD' && /openwrt-ai-panel\/releases\/download\/hot-6\.0\.4-1\/SHA256SUMS\.sig2$/.test(url)) return new Response(null, { status: 302, headers: { location: 'https://release-assets.githubusercontent.com/x' } });
 	if (url.includes('api.github.com') && limited) return new Response('rate limited', { status: 403 });
+	if (init.method === 'HEAD' && down) return new Response('busy', { status: 503 });
+	if (init.method === 'HEAD' && flaky > 0 && /\/hot-6\.0\.0-6\/SHA256SUMS\.sig2$/.test(url)) { flaky--; return new Response('busy', { status: 503 }); }
 	if (url.includes('api.github.com') && url.includes('/releases?')) return new Response(JSON.stringify([
 		{ tag_name: 'v6.0.0', body: '正式版' }, { tag_name: 'hot-6.0.0-1', body: '修了订阅页\n细节' }, { tag_name: 'hot-6.0.0-3', body: '加了横幅公告\n…' },
 		{ tag_name: 'hot-6.0.0-4', body: '草稿', draft: true }, { tag_name: 'hot-5.2.3-9', body: '老版本的' }]));
@@ -73,6 +75,21 @@ j = JSON.parse((await get('/api/router/hot?v=6.0.1')).t);
 ok('限流时没有补丁的版本：n = 0', j.ok && j.n === 0, JSON.stringify(j));
 j = JSON.parse((await get('/api/notices?v=6.0.0&k=h')).t);
 ok('限流时公告接口也带对补丁编号', j.ok && j.hot === 5, JSON.stringify(j));
+// 12/03 第 5 项：限流时顺着试下载地址，GitHub 偶尔出错（5xx），以前整个接口回 502
+flaky = 1;
+r = await get('/api/router/hot?v=6.0.0'); j = JSON.parse(r.t);
+ok('限流时 GitHub 下载地址出错一次：再试一次，照常找到第 5 个', r.st === 200 && j.ok && j.n === 5 && flaky === 0, r.st + ' ' + r.t);
+flaky = 5;
+r = await get('/api/router/hot?v=6.0.0'); j = JSON.parse(r.t);
+ok('限流时 GitHub 一直出错：用已经知道的（存的列表 + 已经试出来的），不回 502', r.st === 200 && j.ok && j.n === 5, r.st + ' ' + r.t);
+flaky = 0; down = true;
+r = await get('/api/router/hot?v=6.0.0'); j = JSON.parse(r.t);
+ok('限流时下载地址全出错：用上次存的列表（第 3 个），不回 502', r.st === 200 && j.ok && j.n === 3, r.st + ' ' + r.t);
+r = await get('/api/router/hot?v=6.0.7');
+ok('这个版本一个补丁都不知道、又查不了：照旧回 502（不能说成没有补丁）', r.st === 502, r.st + ' ' + r.t);
+down = false;
+r = await get('/api/router/hot?v=6.0.0'); j = JSON.parse(r.t);
+ok('GitHub 好了：出错时的结果没缓存，马上又找到第 5 个', j.ok && j.n === 5, r.t);
 // 仓库改名以后（旧名一律 301 到新名）：跟着跳到新名再看，不能把 301 当成有补丁
 renamed = true;
 j = JSON.parse((await get('/api/router/hot?v=6.0.4&h=0&k=i:aaaaaaaaaaaaaaaa&f=1')).t);
