@@ -4,7 +4,7 @@
 #   cmcp-guest off      马上关掉（面板「关掉」）
 #   cmcp-guest remove   卸载时用：访客 Wi-Fi、访客网络、防火墙区域、DHCP 设置全部删掉
 # 面板加的配置都带 cmcp 前缀：wireless.cmcp_guest_<频段>、network.cmcpguest（新版还有 network.cmcp_guest_dev）、
-# firewall.cmcp_guest_zone / cmcp_guest_fwd / cmcp_guest_dhcp / cmcp_guest_dns、dhcp.cmcpguest
+# firewall.cmcp_guest_zone / cmcp_guest_fwd / cmcp_guest_dhcp / cmcp_guest_dns / cmcp_guest_lan（12/04：挡光猫和上级路由器）、dhcp.cmcpguest
 E=${CMCP_GUEST_ETC:-/etc/claude-mcp}
 SB=${CMCP_SBIN:-/usr/sbin}
 U=${CMCP_UCI:-uci}
@@ -33,7 +33,7 @@ remove)
 	[ -n "$(ifaces)" ] || $U -q get network.cmcpguest >/dev/null || exit 0
 	for s in $(ifaces); do $U -q delete "wireless.$s"; done
 	$U -q delete network.cmcpguest; $U -q delete network.cmcp_guest_dev
-	for s in cmcp_guest_zone cmcp_guest_fwd cmcp_guest_dhcp cmcp_guest_dns; do $U -q delete "firewall.$s"; done
+	for s in cmcp_guest_zone cmcp_guest_fwd cmcp_guest_dhcp cmcp_guest_dns cmcp_guest_lan; do $U -q delete "firewall.$s"; done
 	$U -q delete dhcp.cmcpguest
 	for c in wireless network firewall dhcp; do $U commit $c; done
 	rm -f "$E/guest_until"

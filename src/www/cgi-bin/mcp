@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.ab84bcee4860edcc.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3f8ec97821f41168.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3488,7 +3488,7 @@ const PXN = {
 function px_detect(fresh) {
 	let cf = '/tmp/cmcp_px.json', j = null;
 	if (!fresh) { try { let c = json(readfile(cf) ?? 'null'); if (c && time() - c.at < 8) return c.px; } catch (e) {} }
-	try { j = json(sh('/usr/sbin/cmcp-proxy json').out); } catch (e) {}
+	try { j = json(sh(SBIN + '/cmcp-proxy json').out); } catch (e) {}
 	if (type(j) != 'object') return { active: '', list: [] };
 	writefile(cf, sprintf('%J', { at: time(), px: j }));
 	return j;
@@ -3995,12 +3995,33 @@ P.black_state = function() {
 	};
 };
 
+/* 访客 Wi-Fi 挡家里地址（12/04）：自定义规则里面板的另一段，cmcp_guard → REJECT，一定放在所有规则最前面
+ * （「不走代理」那行是直连，访客的走直连以前要先挡掉家里的地址；分流、你自己写的规则也一样） */
+const OCF_GUARD_LINE = '- RULE-SET,cmcp_guard,REJECT ' + CL.OCF_MARK;
+function ocf_first(s) {
+	if (index(s, OCF_GUARD_LINE) < 0) return s;
+	let ls = filter(split(s, '\n'), (l) => l != OCF_GUARD_LINE), i = 0;
+	while (i < length(ls) && !re_all(ls[i], /^rules:[ \t]*$/)) i++;
+	if (i >= length(ls)) return s;
+	splice(ls, i + 1, 0, OCF_GUARD_LINE);
+	return join('\n', ls);
+}
 // 把「不走代理」那一段加进自定义规则的内容里（放在 rules: 下面第一行，要最先匹配）；已经有了或者没有 rules: 行返回 null
 function bl_block_add(s) {
 	if (s == null) s = 'rules:\n';
 	if (index(s, BL_MARK) >= 0 || !match(s, /(^|\n)rules:[ \t]*(\n|$)/)) return null;
 	let entry = sprintf('  %s: %s 由路由器面板「不走代理」管理，请勿修改\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_blacklist.yaml\n', BL_PROVIDER, BL_MARK);
 	s = replace(s, /(^|\n)rules:[ \t]*(\n|$)/, (m, p1) => p1 + 'rules:\n' + sprintf('- RULE-SET,%s,DIRECT %s\n', BL_PROVIDER, BL_MARK));
+	if (match(s, /(^|\n)rule-providers:[ \t]*\n/)) s = replace(s, /(^|\n)rule-providers:[ \t]*\n/, (m, p1) => p1 + 'rule-providers:\n' + entry);
+	else s = 'rule-providers:\n' + entry + s;
+	return ocf_first(s);
+}
+// 加上面板这一段（已经有了、没有 rules: 行返回 null）
+function ocf_block_add(s) {
+	if (s == null) s = 'rules:\n';
+	if (index(s, OCF_GUARD_LINE) >= 0 || !match(s, /(^|\n)rules:[ \t]*(\n|$)/)) return null;
+	let entry = sprintf('  cmcp_guard: %s 由路由器面板「访客 Wi-Fi」管理，请勿修改\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_guard.yaml\n', CL.OCF_MARK);
+	s = replace(s, /(^|\n)rules:[ \t]*(\n|$)/, (m, p1) => p1 + 'rules:\n' + OCF_GUARD_LINE + '\n');
 	if (match(s, /(^|\n)rule-providers:[ \t]*\n/)) s = replace(s, /(^|\n)rule-providers:[ \t]*\n/, (m, p1) => p1 + 'rule-providers:\n' + entry);
 	else s = 'rule-providers:\n' + entry + s;
 	return s;
@@ -4950,9 +4971,23 @@ P.net_pending = function() { return { pending: ng_pending() }; };
  * 第一次打开要加网络、防火墙、DHCP 设置：用「90 秒确认」（cmcp-netguard），家里网络出问题会自动撤销。
  * 12/03 第 6b 项（用户 18:2x 定）：能选「一直开着」（不写 guest_until，看门狗不关，不提醒）；密码「每次打开换新」或「固定」
  *   （自己输，不能跟家里 Wi-Fi 一样，关了再开还是它）；整个访客网络共用一个限速上限（cmcp-ratelimit 按访客网段生成规则）。
- *   这些设置存 guest.json：{ fixed, key, limit: { down, up }（kbit/s）, at（上次打开的时间） }。 */
+ *   这些设置存 guest.json：{ fixed, key, limit: { down, up }（kbit/s）, at（上次打开的时间）, proxy }。
+ * 12/04（用户定）：访客打不开光猫、上级路由器和它下面的设备（防火墙 cmcp_guest_lan，所有用户）；
+ *   OpenClash 用户：访客「走代理」开关（默认关 = 访客直连）、访客借代理也打不开家里的地址（规则集 cmcp_guard），见 lib.uc 和 40-rl.uc 的 ocf_setup；
+ *   其他代理插件显示「暂不支持该功能」。 */
 const GU_UNTIL = ETC + '/guest_until', GU_CFG = ETC + '/guest.json', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5.5,119.29.29.29';
 const GU_HOURS = [2, 24, 168];
+// 访客不能去的私网（光猫、上级路由器和它下面的设备；家里网络本来就不转发）。访客只有 IPv4
+const GU_PRIV = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16'];
+function gu_lan_has() { for (let s in (uci_load('firewall') ?? [])) if (s['.name'] == 'cmcp_guest_lan') return true; return false; }
+// 加「访客 → 外网区的私网地址：拒绝」的 uci 命令
+function gu_lan_cmds(U, cmds, wz) {
+	let set = (k, v) => push(cmds, U + ' set ' + shq(k + '=' + v));
+	set('firewall.cmcp_guest_lan', 'rule'); set('firewall.cmcp_guest_lan.name', 'Block-Guest-LAN'); set('firewall.cmcp_guest_lan.src', GU_NET);
+	set('firewall.cmcp_guest_lan.dest', wz); set('firewall.cmcp_guest_lan.proto', 'all'); set('firewall.cmcp_guest_lan.family', 'ipv4'); set('firewall.cmcp_guest_lan.target', 'REJECT');
+	push(cmds, '{ ' + U + ' -q delete firewall.cmcp_guest_lan.dest_ip || true; }');
+	for (let x in GU_PRIV) push(cmds, U + ' add_list ' + shq('firewall.cmcp_guest_lan.dest_ip=' + x));
+}
 
 function v4int(ip) {
 	let m = re_all('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -5070,6 +5105,18 @@ function gu_devs(addr) {
 	}
 	return n;
 }
+// 代理插件：{ kind: none（没装）| other（不是 OpenClash，暂不支持访客走代理）| oc, name, run, ready（自定义规则里有面板那段）, live（Clash 里生效了）}
+function gu_px() {
+	let p = px_detect(true), a = p?.active ?? '', it = null;
+	for (let x in (p?.list ?? [])) if (x.id == a) it = x;
+	if (!a || !it) return { kind: 'none' };
+	if (a != 'openclash') return { kind: 'other', name: it.name };
+	let ready = CL.ocf_ready() && uci_get('openclash.config.enable_custom_clash_rules') == '1', live = false;
+	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live };
+}
+// 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
+function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }
 function gu_state() {
 	let gs = gu_secs(), c = gu_can(), ws = wifi_state(), st = wifi_ifnames(), bands = [];
 	let on = false;
@@ -5091,7 +5138,8 @@ function gu_state() {
 		can: !c.why, why: c.why ?? null, on, until: on ? u : 0, left: on && u ? u - time() : 0, forever: on && !u,
 		ssid: length(gs) ? gs[0].ssid : null, key: on && length(gs) ? (gs[0].key ?? '') : gu_fixed_key(), fixed: !!gu_fixed_key(),
 		limit: { down: +lim.down || 0, up: +lim.up || 0 }, limit_bad: +lim.down || +lim.up ? rl_bad() : null,
-		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending()
+		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending(),
+		proxy: cfg.proxy === true, px: gu_px()
 	};
 }
 P.guest_get = function(a) {
@@ -5133,6 +5181,7 @@ P.guest_set = function(a) {
 			if (r.code != 0) die('关不掉：' + trim_nl(r.out));
 			gu_reload('wifi reload');
 		}
+		gu_sync();
 		return gu_state();
 	}
 	// extend：一直开着的改成 h 小时后关；定时的往后延；0 = 改成一直开着
@@ -5173,6 +5222,7 @@ P.guest_set = function(a) {
 		set('firewall.cmcp_guest_dhcp.proto', 'udp'); set('firewall.cmcp_guest_dhcp.dest_port', '67-68'); set('firewall.cmcp_guest_dhcp.target', 'ACCEPT');
 		set('firewall.cmcp_guest_dns', 'rule'); set('firewall.cmcp_guest_dns.name', 'Allow-Guest-DNS'); set('firewall.cmcp_guest_dns.src', GU_NET);
 		set('firewall.cmcp_guest_dns.proto', 'tcp udp'); set('firewall.cmcp_guest_dns.dest_port', '53'); set('firewall.cmcp_guest_dns.target', 'ACCEPT');
+		gu_lan_cmds(U, cmds, gu_wan_zone());
 		set('dhcp.' + GU_NET, 'dhcp'); set('dhcp.' + GU_NET + '.interface', GU_NET); set('dhcp.' + GU_NET + '.start', '100');
 		set('dhcp.' + GU_NET + '.limit', '150'); set('dhcp.' + GU_NET + '.leasetime', '2h');
 		// 真 uci 删不存在的选项退出码是 1（-q 也不打印）：新建的段里本来就没有，只是防原来有的重复。{ …|| true; } 包起来，免得把前后的失败也吞了
@@ -5180,6 +5230,9 @@ P.guest_set = function(a) {
 		push(cmds, '{ ' + U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option') + ' || true; }');
 		push(cmds, U + ' add_list ' + shq('dhcp.' + GU_NET + '.dhcp_option=' + GU_DNS));
 	}
+	// 以前建的访客网络没有挡私网那条（12/04 起才有）：这次打开时补上，防火墙重新加载一次
+	let lanfix = !setup && !gu_lan_has();
+	if (lanfix) gu_lan_cmds(U, cmds, gu_wan_zone());
 	let key = gu_fixed_key() ?? gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
 	for (let x in c.radios) {
 		let sid = 'cmcp_guest_' + x.id;
@@ -5190,7 +5243,7 @@ P.guest_set = function(a) {
 	}
 	// 家里 Wi-Fi 关掉了的频段：上面的访客也关掉
 	for (let g in old) if (!want[g['.name']] && g.disabled != '1') set('wireless.' + g['.name'] + '.disabled', '1');
-	let cfgs = setup ? ['network', 'firewall', 'dhcp', 'wireless'] : ['wireless'], tok = null;
+	let cfgs = setup ? ['network', 'firewall', 'dhcp', 'wireless'] : lanfix ? ['firewall', 'wireless'] : ['wireless'], tok = null;
 	if (setup) {
 		tok = rand_str(16);
 		if (!tok) die('路由器生成不了随机数，稍后再试');
@@ -5214,7 +5267,8 @@ P.guest_set = function(a) {
 	// 设了限速：第一次打开要等防火墙重新加载完再生成（fw3 重新加载会冲掉规则；看门狗 30 秒内也会补）
 	if (cfg.limit && stat(SBIN + '/cmcp-ratelimit')) bg((setup ? 'sleep 8; ' : '') + SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	if (setup) bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s CMCP_GUEST_ETC=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), shq(ETC), SBIN, tok));
-	else gu_reload('wifi reload');
+	else gu_reload(lanfix ? '/etc/init.d/firewall reload; wifi reload' : 'wifi reload');
+	gu_sync();
 	let s = gu_state();
 	s.token = tok; s.wait = tok ? NG_WAIT : 0;
 	return s;
@@ -5243,6 +5297,18 @@ P.guest_cfg = function(a) {
 		// 看门狗只在有 ratelimit.json 时才每 30 秒检查一次规则在不在（防火墙重新加载会冲掉）：没有就建一个空的
 		if (cfg.limit && !stat(ETC + '/ratelimit.json')) cmcp_writej(ETC + '/ratelimit.json', {});
 		if (cfg.limit) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
+		return gu_state();
+	}
+	// 「走代理」（12/04）：只有 OpenClash，要先设置过（ocf_setup，重启一次 OpenClash）；改了马上生效（刷新规则集、断开访客现有的连接）
+	if (exists(a ?? {}, 'proxy')) {
+		let px = gu_px();
+		if (px.kind != 'oc') die('暂不支持该功能');
+		if (!px.live) die('要先设置一次（重启 OpenClash）');
+		if (a.proxy === true) cfg.proxy = true; else delete cfg.proxy;
+		cmcp_writej(GU_CFG, cfg);
+		sh(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1');
+		let m = match('' + (gu_net_addr() ?? ''), /^(\d+\.\d+\.\d+)\./);
+		if (m) try { for (let cn in (api('GET', '/connections', null, 5)?.connections ?? [])) if (index('' + cn.metadata?.sourceIP, m[1] + '.') == 0) try { api('DELETE', '/connections/' + cn.id, null, 3); } catch (e) {} } catch (e) {}
 		return gu_state();
 	}
 	if (!exists(a ?? {}, 'key')) die('要改什么？');
@@ -6755,7 +6821,9 @@ P.oaf_usage = function(a) {
 };
 /* ---------------- 6.0 第 20 项：每台设备限速 ----------------
  * 设置存 /etc/claude-mcp/ratelimit.json（按 MAC），规则由 cmcp-ratelimit 生成（fw4 / fw3 都行，见那个脚本）；看门狗每 30 秒跟着设备的 IP 更新。
- * 子账号只能限自己名下的设备（own_check）。 */
+ * 子账号只能限自己名下的设备（own_check）。
+ * 12/04（用户定）：OpenClash 用户设限速时，被限速的设备、设了限速的访客「进 OpenClash」（国内网站也进，硬件加速下直连的也限得住），
+ *   第一次要设置一次（ocf_setup，重启 OpenClash）；做法见 cmcp-ratelimit「进 OpenClash」一段。 */
 const RL_F = ETC + '/ratelimit.json';
 function rl_caps() {
 	let c = null;
@@ -6768,6 +6836,61 @@ P.rl_get = function() {
 	if (own_only()) { let mine = own_mine(); for (let k in keys(o)) if (!mine[k]) delete o[k]; }
 	return { devs: o, caps: rl_caps(), bad: length(o) ? rl_bad() : null };
 };
+/* ---------- 进 OpenClash 的设置（12/04 用户定）----------
+ * 一次装好三样，然后重启一次 OpenClash：
+ *   1. 自定义规则「优先匹配」里面板的一段：cmcp_guard → REJECT（最前面）、「不走代理」cmcp_blacklist → DIRECT（访客直连用它）
+ *   2. 自定义防火墙脚本里一段：OpenClash 每次建好防火墙规则后调 cmcp-ratelimit oc，马上补上「进 OpenClash」（不用等看门狗）
+ *   3. 两个规则集文件；ratelimit.json（看门狗按它每 30 秒核对）；ocf.json（设置过，AI 整份改了自定义规则要补回）
+ * 访客网络建过、还没挡私网那条的，顺便补上（防火墙重新加载一次）。 */
+const OCF_JSON = ETC + '/ocf.json';
+const OCF_FW_BLOCK = ['# [cmcp-ocf] 路由器面板：访客和被限速的设备进 OpenClash（直连的也能限速），请勿修改', '[ -x /usr/sbin/cmcp-ratelimit ] && ( /usr/sbin/cmcp-ratelimit oc >/dev/null 2>&1 & ) # [cmcp-ocf]'];
+// 自定义防火墙脚本：放在最后一个 exit 前面（默认内容最后是 exit 0）；已经有了返回 null
+function ocf_fw_add(s) {
+	if (s == null) s = '#!/bin/sh\n';
+	if (index(s, CL.OCF_MARK) >= 0) return null;
+	let ls = split(s, '\n'), at = -1;
+	for (let i = length(ls) - 1; i >= 0; i--) if (re_all(trim(ls[i]), /^exit( 0)?$/)) { at = i; break; }
+	if (at < 0) return replace(s, /\n*$/, '\n') + join('\n', OCF_FW_BLOCK) + '\n';
+	return join('\n', [...slice(ls, 0, at), ...OCF_FW_BLOCK, ...slice(ls, at)]);
+}
+function ocf_write(p, s) { writefile(p + '.cmcp_tmp', s); rename(p + '.cmcp_tmp', p); }
+// 装面板那两段（已经有了不动）。返回自定义规则改没改
+function ocf_install() {
+	let p = conf().custom_dir + '/openclash_custom_rules.list', s = readfile(p) ?? 'rules:\n', ch = false;
+	if (!match(s, /(^|\n)rules:[ \t]*(\n|$)/)) die('自定义规则文件里找不到「rules:」行，没有修改');
+	let t = ocf_block_add(s);
+	if (t != null) { s = t; ch = true; }
+	t = bl_block_add(s);
+	if (t != null) { s = t; ch = true; }
+	if (ch) {
+		if (!getenv('CMCP_OC_DIR')) oc_backup_file('custom', p);
+		sh('mkdir -p ' + shq(conf().custom_dir));
+		ocf_write(p, s);
+	}
+	let f = conf().custom_dir + '/openclash_custom_firewall_rules.sh', fw = ocf_fw_add(readfile(f));
+	if (fw != null) { ocf_write(f, fw); sh('chmod 755 ' + shq(f)); }
+	if (uci_get('openclash.config.enable_custom_clash_rules') != '1') sh(conf().uci + ' set openclash.config.enable_custom_clash_rules=1 && ' + conf().uci + ' commit openclash');
+	if (!stat(RL_F)) cmcp_writej(RL_F, {});
+	cmcp_writej(OCF_JSON, { at: time() });
+	CL.guard_write(); CL.bl_ruleset_write();
+	return ch;
+}
+function ocf_setup0() {
+	let px = gu_px();
+	if (px.kind != 'oc') die('暂不支持该功能');
+	ocf_install();
+	// 以前建的访客网络补上挡私网那条
+	let fwr = false;
+	if (gu_net_addr() && !gu_lan_has()) {
+		let U = conf().uci, cmds = [];
+		gu_lan_cmds(U, cmds, gu_wan_zone());
+		if (sh(join(' && ', cmds) + ' && ' + U + ' commit firewall').code == 0) fwr = true;
+	}
+	let cmd = (fwr ? '/etc/init.d/firewall reload >/dev/null 2>&1; ' : '') + conf().init_dir + '/openclash restart >/dev/null 2>&1';
+	let f = getenv('CMCP_NG_RUN');
+	bg(f ? 'echo ' + shq(cmd) + ' >> ' + shq(f) : 'sleep 2; ' + cmd);
+	return { restarting: true };
+}
 // a: { mac, down, up（kbit/s，0 = 不限）, name }
 P.rl_set = function(a) {
 	let mac = lc(trim('' + (a?.mac ?? '')));
@@ -6788,8 +6911,23 @@ P.rl_set = function(a) {
 	} else delete o[mac];
 	cmcp_writej(RL_F, o);
 	if (down || up) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
-	return P.rl_get();
+	// 第一次在 OpenClash 上限速：同时设置「进 OpenClash」（会重启 OpenClash；只有主账号）
+	let r = P.rl_get();
+	if ((down || up) && a?.ocf && ROLE != 'sub') r.setup = ocf_setup0();
+	return r;
 };
+
+P.ocf_setup = function() { return { ok: true, ...ocf_setup0() }; };
+// AI 整份改了自定义规则、还原了备份：面板这一段没了就补回去（设置过才补）
+push(RULES_KEEP, (p) => {
+	if (!stat(OCF_JSON)) return null;
+	let t = ocf_block_add(readfile(p));
+	if (t == null) return null;
+	ocf_write(p, t);
+	let f = conf().custom_dir + '/openclash_custom_firewall_rules.sh', fw = ocf_fw_add(readfile(f));
+	if (fw != null) { ocf_write(f, fw); sh('chmod 755 ' + shq(f)); }
+	return '访客 Wi-Fi';
+});
 /* ---------------- 6.0 第 26 项：局域网深度扫描（找出没走 DHCP、手动设了 IP 的设备） ----------------
  * 用户 11/26 定：设备页点「扫描」才扫，不定时扫。只扫家里网段（太大的网段只扫路由器所在的那个 /24）：
  * 对每个地址 ping 一下（设备不回 ping 也会回 ARP），然后看 ARP 表；DHCP 里没有的记进 scan.json，设备列表里一直留着（30 天没再见到就删）。

@@ -37,8 +37,11 @@ for t in iptables ip6tables; do
 	while $t -t mangle -D PREROUTING -j CMCP_PAUSE 2>/dev/null; do :; done
 	$t -t mangle -F CMCP_PAUSE 2>/dev/null; $t -t mangle -X CMCP_PAUSE 2>/dev/null
 done
-# 限速（6.0）：nft 表、iptables 链、fw4 里的「不走流量卸载」都删掉
+# 限速（6.0）：nft 表、iptables 链、fw4 里的「不走流量卸载」都删掉；12/04 起还有「进 OpenClash」插在 OpenClash 链里的跳转和自己的链
 [ -x /usr/sbin/cmcp-ratelimit ] && /usr/sbin/cmcp-ratelimit off
+# 「进 OpenClash」（12/04）：OpenClash 自定义防火墙脚本里那两行删掉；挡家里地址的规则集清空（自定义规则里那一行留着，跟「不走代理」一样）
+sed -i '/\[cmcp-ocf\]/d' /etc/openclash/custom/openclash_custom_firewall_rules.sh 2>/dev/null
+[ -f /etc/openclash/rule_provider/cmcp_guard.yaml ] && printf '# 路由器面板已卸载\npayload: []\n' > /etc/openclash/rule_provider/cmcp_guard.yaml
 # 流量统计的防火墙计数（nft 表 / iptables 链），连接跟踪计数是面板打开的就改回去
 [ -x /usr/sbin/cmcp-traffic ] && /usr/sbin/cmcp-traffic off
 # 访客 Wi-Fi（6.0）：面板加的访客 Wi-Fi、访客网络、防火墙区域、DHCP 设置一起删掉
@@ -87,7 +90,7 @@ RT=${CMCP_ROOT:-}
 [ "$1" = --purge ] && for f in $UCF_LIST; do rm -f "$RT$f"; done
 if [ "$1" = --purge ]; then rm -rf /etc/claude-mcp; echo "已卸载（包括所有设置和记录）"
 else echo "已卸载。设置和记录还在 /etc/claude-mcp，彻底删除请运行：sh /etc/claude-mcp/uninstall.sh --purge"; fi
-echo "提示：OpenClash 自定义规则里「不走代理」加的那几行（带 # [cmcp-blacklist]）没有删，不要的话在 OpenClash 里自己删。"
+echo "提示：OpenClash 自定义规则里「不走代理」「访客 Wi-Fi」加的那几行（带 # [cmcp-blacklist]、# [cmcp-ocf]）没有删，不要的话在 OpenClash 里自己删。"
 # 分流清掉以后要重启插件才生效：在终端里先问一次，回车默认不重启（用户 11/29 定：重启会断网 10 到 30 秒）。不在终端里运行的不重启
 SPRS=$(printf '%s' "$SPR" | jsonfilter -e '@.restart[*]' 2>/dev/null | tr '\n' ' ')
 if [ -n "$SPRS" ]; then
@@ -112,6 +115,7 @@ chk "程序文件已删除" '! ls /usr/sbin/cmcp-* 2>/dev/null | grep -v /usr/sb
 chk "小闪存模式下载的 cloudflared 已删除" '[ ! -e /tmp/cmcp-cfd ]'
 chk "定时任务已删除" '! grep -q "/usr/sbin/cmcp-" /etc/crontabs/root 2>/dev/null'
 chk "防火墙规则（限速）已删除" '! { iptables -S 2>/dev/null; ip6tables -S 2>/dev/null; } | grep -q CMCP_RL && ! nft list table inet cmcp_rl >/dev/null 2>&1 && [ ! -e /usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft ]'
+chk "访客和被限速设备进 OpenClash 的规则已删除" '! { iptables -t nat -S 2>/dev/null; iptables -t mangle -S 2>/dev/null; nft list table inet fw4 2>/dev/null; } | grep -q cmcp_oc && ! grep -qs "\[cmcp-ocf\]" /etc/openclash/custom/openclash_custom_firewall_rules.sh'
 chk "防火墙规则（设备暂停）已删除" '! { iptables -t mangle -S 2>/dev/null; ip6tables -t mangle -S 2>/dev/null; } | grep -q CMCP_PAUSE'
 chk "隧道直连设置已删除（dnsmasq、各代理插件的直连名单）" '! find /tmp /var/etc -maxdepth 3 -name cmcp-tunnel.conf 2>/dev/null | grep -q . && ! grep -rqs "\[cmcp-tunnel\]" /etc/openclash/custom /etc/passwall /usr/share/passwall /usr/share/passwall2 /etc/ssrplus'
 chk "分流加进代理插件的规则已删除" '! grep -qs "\[cmcp-split\]" /etc/openclash/custom/openclash_custom_rules.list /etc/openclash/custom/openclash_custom_chnroute_pass.list /etc/openclash/custom/openclash_custom_chnroute6_pass.list /usr/share/passwall/rules/proxy_host /etc/passwall/rules/proxy_host && ! { uci -q show nikki; uci -q show passwall; uci -q show passwall2; uci -q show homeproxy; } 2>/dev/null | grep -q "\.cmcp_sp_"'

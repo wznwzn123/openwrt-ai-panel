@@ -185,12 +185,33 @@ P.black_state = function() {
 	};
 };
 
+/* 访客 Wi-Fi 挡家里地址（12/04）：自定义规则里面板的另一段，cmcp_guard → REJECT，一定放在所有规则最前面
+ * （「不走代理」那行是直连，访客的走直连以前要先挡掉家里的地址；分流、你自己写的规则也一样） */
+const OCF_GUARD_LINE = '- RULE-SET,cmcp_guard,REJECT ' + CL.OCF_MARK;
+function ocf_first(s) {
+	if (index(s, OCF_GUARD_LINE) < 0) return s;
+	let ls = filter(split(s, '\n'), (l) => l != OCF_GUARD_LINE), i = 0;
+	while (i < length(ls) && !re_all(ls[i], /^rules:[ \t]*$/)) i++;
+	if (i >= length(ls)) return s;
+	splice(ls, i + 1, 0, OCF_GUARD_LINE);
+	return join('\n', ls);
+}
 // 把「不走代理」那一段加进自定义规则的内容里（放在 rules: 下面第一行，要最先匹配）；已经有了或者没有 rules: 行返回 null
 function bl_block_add(s) {
 	if (s == null) s = 'rules:\n';
 	if (index(s, BL_MARK) >= 0 || !match(s, /(^|\n)rules:[ \t]*(\n|$)/)) return null;
 	let entry = sprintf('  %s: %s 由路由器面板「不走代理」管理，请勿修改\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_blacklist.yaml\n', BL_PROVIDER, BL_MARK);
 	s = replace(s, /(^|\n)rules:[ \t]*(\n|$)/, (m, p1) => p1 + 'rules:\n' + sprintf('- RULE-SET,%s,DIRECT %s\n', BL_PROVIDER, BL_MARK));
+	if (match(s, /(^|\n)rule-providers:[ \t]*\n/)) s = replace(s, /(^|\n)rule-providers:[ \t]*\n/, (m, p1) => p1 + 'rule-providers:\n' + entry);
+	else s = 'rule-providers:\n' + entry + s;
+	return ocf_first(s);
+}
+// 加上面板这一段（已经有了、没有 rules: 行返回 null）
+function ocf_block_add(s) {
+	if (s == null) s = 'rules:\n';
+	if (index(s, OCF_GUARD_LINE) >= 0 || !match(s, /(^|\n)rules:[ \t]*(\n|$)/)) return null;
+	let entry = sprintf('  cmcp_guard: %s 由路由器面板「访客 Wi-Fi」管理，请勿修改\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_guard.yaml\n', CL.OCF_MARK);
+	s = replace(s, /(^|\n)rules:[ \t]*(\n|$)/, (m, p1) => p1 + 'rules:\n' + OCF_GUARD_LINE + '\n');
 	if (match(s, /(^|\n)rule-providers:[ \t]*\n/)) s = replace(s, /(^|\n)rule-providers:[ \t]*\n/, (m, p1) => p1 + 'rule-providers:\n' + entry);
 	else s = 'rule-providers:\n' + entry + s;
 	return s;

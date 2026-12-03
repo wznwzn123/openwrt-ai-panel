@@ -13,11 +13,20 @@
 // 访客 Wi-Fi 限速（12/03 第 6b 项，用户定：整个访客网络共用一个上限）：/etc/claude-mcp/guest.json 的 limit {down, up}，
 //   按访客网段（network.cmcpguest 的 /24）算，fw4 是命名限速 gd / gu，fw3 是不带 --hashlimit-mode 的 hashlimit（一个桶），
 //   跟设备限速走同一张表 / 同一条链，开着流量卸载时也一样不进卸载。访客网络还没建（没开过访客 Wi-Fi）就不生成。
+// OpenClash 用户（12/04 用户定「访客和被限速设备进 OpenClash」）：设了限速的访客网段、被限速的设备（按 MAC）跳过 OpenClash 的
+//   「绕过中国大陆」那条，国内网站也进 Clash、按规则直连（从路由器本机连出去），CMCP_RL 的 INPUT / OUTPUT 就管得到，硬件加速也不碍事。
+//   做法见下面「进 OpenClash」一段；这些设备的 IPv6 不上外网（用户 12/04 定：限速期间不走 IPv6，App 退回 IPv4）。
+//   还维护面板在 OpenClash 里的两个规则集：cmcp_guard（访客打不开家里的地址）、cmcp_blacklist 里的访客直连（见 lib.uc）
 // 数据：/etc/claude-mcp/ratelimit.json {"MAC":{"down":kbit/s,"up":kbit/s,"name":..}}（0 或没有 = 不限）
 // 用法：cmcp-ratelimit apply  重新生成规则（面板改了以后）
-//       cmcp-ratelimit check  看门狗每 30 秒：设备换了 IP、规则被防火墙重载冲掉了，就重新生成
+//       cmcp-ratelimit check  看门狗每 30 秒：设备换了 IP、规则被防火墙重载冲掉了，就重新生成；OpenClash 重启了把「进 OpenClash」补上
+//       cmcp-ratelimit sync   访客 Wi-Fi 开关、「走代理」改了以后：更新规则集、补上「进 OpenClash」
+//       cmcp-ratelimit oc     OpenClash 建好防火墙规则后调（自定义防火墙脚本里那一段，后台跑）：等控制接口能用了再补上「进 OpenClash」
 //       cmcp-ratelimit caps   打印能不能用：{"ok":true,"mode":"nft","why":null,"warn":null}
 //       cmcp-ratelimit off    删掉全部规则（卸载时用）
+// 测试用环境变量（进 OpenClash）：CMCP_OCF_FAKE（{"run","ready","live","mode"} 代替查 OpenClash）、CMCP_OCF_IPT_NAT / CMCP_OCF_IPT_MANGLE
+//                 （代替 iptables -t nat|mangle -S 的输出，跟 CMCP_RL_RUN 一起用）、CMCP_OCF_NFTL_<链名>（代替 nft -a list chain 的输出）；
+//                 不设这些、也不设 CMCP_RL_RUN 就真的跑 iptables / nft（测试在 unshare -rn 里跑）
 // 测试用环境变量：CMCP_RL_ETC、CMCP_RL_TMP、CMCP_RL_MODE（nft / ipt / none）、CMCP_RL_RUN（把要执行的命令写到这个文件，不真执行）、
 //                 CMCP_RL_LEASES、CMCP_RL_NEIGH、CMCP_RL_INC（fw4 的 include 文件）、CMCP_RL_SYS（代替 /sys）、CMCP_RL_OFFLOAD（1 = 开着流量卸载）、
 //                 CMCP_RL_GNET（访客网络地址，代替 uci）、CMCP_RL_HASHLIMIT（0 = 当作缺 hashlimit 模块）、
@@ -65,6 +74,194 @@ function hl_ok() {
 	return trim(L.sh(IPT + ' -m hashlimit -h >/dev/null 2>&1 && echo y')) == 'y';
 }
 const HL_PKG = 'iptables-mod-hashlimit', HL_WHY = '缺限速模块 ' + HL_PKG;
+/* ---------------- 进 OpenClash（12/04 用户定）----------------
+ * 只有设了限速的访客网段、被限速的设备进（用户 03:4x 弹窗：没限速的访客国内网站照旧直连走硬件加速）。
+ * OpenClash 的链（fw3：nat / mangle 表的 openclash；fw4：inet fw4 的 openclash、openclash_mangle）里有一条「绕过中国大陆」：
+ *   china_ip_route 里的目的地址 RETURN（不进 Clash，直连，被硬件加速接走就限不住）。
+ * 在它前面插一条跳到 cmcp_ocm：要进的（访客网段 -s、设备 -m mac / ether saddr）再跳 cmcp_ocf，cmcp_ocf 是 china 那条后面的规则原样复制一份
+ * （REDIRECT 到 Clash、MARK / TPROXY 给 Clash），所以跟 OpenClash 自己的走法一模一样，只是不绕过中国大陆。MARK 不是终结动作：
+ * 从 cmcp_ocf 回来会碰到 china 那条直接 RETURN，标记已经打上了。china_ip_route=0（不绕过）本来就全进，不用插。
+ * 条件：OpenClash 在跑、自定义规则里有面板那段并且已经生效（控制接口里有 cmcp_guard）、不是全局模式（全局模式下国内网站也会走代理）。
+ * 不满足、或者 OpenClash 的链跟想的不一样（找不到、复制不上），就全部撤掉：访客照常上网，只是直连的限不住（面板照旧提示）。
+ * 名单变了只改 cmcp_ocm；看门狗每 30 秒核对一次，OpenClash 重启后自定义防火墙脚本里那一段马上补（cmcp-ratelimit oc）。 */
+const OCF_ST = TMP + '/cmcp_ocf.json', LOCK = TMP + '/cmcp_rl.lock';
+const MACRE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+// OpenClash 现在的样子：{ run, ready（自定义规则里有面板那段，开着自定义规则）, live（Clash 里有 cmcp_guard）, mode }
+function oc_st() {
+	let f = getenv('CMCP_OCF_FAKE');
+	if (f != null) { try { return json(f); } catch (e) { return { run: false }; } }
+	if (!access('/etc/init.d/openclash', 'x') || !length(trim(L.sh('pidof clash')))) return { run: false };
+	let ready = L.ocf_ready() && L.uci('openclash.config.enable_custom_clash_rules') == '1', live = false, mode = null;
+	if (ready) {
+		live = !!L.api('GET', '/providers/rules', null, 4)?.json?.providers?.cmcp_guard;
+		mode = lc('' + (L.api('GET', '/configs', null, 4)?.json?.mode ?? ''));
+	}
+	return { run: true, ready, live, mode };
+}
+// 要进的：设了限速的访客网段 + 被限速的设备（在不在线都算，按 MAC 认，不用跟着 IP 走）
+function ocf_members(G) {
+	let p = L.readj(F, {}), macs = [];
+	if (type(p) != 'object') p = {};
+	for (let mac in p) if (L.re_all(mac, MACRE) && (+p[mac]?.down > 0 || +p[mac]?.up > 0)) push(macs, mac);
+	return { nets: G ? [G.net] : [], macs: sort(macs) };
+}
+// 该不该进：{ on, m, why }（why：oc_off 没在跑 / setup 还没设置或没生效 / global 全局模式）
+function ocf_want(G, st) {
+	let m = ocf_members(G);
+	if (!length(m.nets) && !length(m.macs)) return { on: false, m, why: null };
+	st ??= oc_st();
+	if (!st.run) return { on: false, m, why: 'oc_off' };
+	if (!st.ready || !st.live) return { on: false, m, why: 'setup' };
+	if (st.mode == 'global') return { on: false, m, why: 'global' };
+	return { on: true, m };
+}
+const OC_FAIL = { nochain: '找不到 OpenClash 的防火墙规则', copy: '这个版本的 OpenClash 暂不支持' };
+function ocf_status(o) { writefile(OCF_ST, sprintf('%J', { ...o, at: time() })); return o; }
+// iptables：一张表里 OpenClash 的链。{ ls（规则，不带 -A openclash），pos（china 那条在不算我们的跳转时是第几条，没有是 0），jumps（我们的跳转在哪几条），ok（正好一条、就在 china 前面）}
+function ipt_oc(t) {
+	let txt = getenv('CMCP_OCF_IPT_' + uc(t)) ?? L.sh('iptables -t ' + t + ' -S openclash');
+	let all = map(filter(split(txt, '\n'), (l) => index(l, '-A openclash ') == 0), (l) => substr(l, 13));
+	if (!length(all) && index(txt, '-N openclash') < 0) return null;
+	let ls = [], jumps = [], pos = 0, before = false;
+	for (let i = 0; i < length(all); i++) {
+		if (all[i] == '-j cmcp_ocm') { push(jumps, i + 1); continue; }
+		push(ls, all[i]);
+		if (!pos && match(all[i], /--match-set china_ip_route dst/) && match(all[i], / -j RETURN$/)) { pos = length(ls); before = i > 0 && all[i - 1] == '-j cmcp_ocm'; }
+	}
+	return { ls, pos, jumps, rules: pos ? slice(ls, pos) : [], ok: pos && length(jumps) == 1 && before };
+}
+const ipt_list = (t, ch) => map(filter(split(getenv('CMCP_OCF_IPT_' + uc(t) + '_' + ch) ?? L.sh('iptables -t ' + t + ' -S ' + ch), '\n'), (l) => index(l, '-A ' + ch + ' ') == 0), (l) => substr(l, length(ch) + 4));
+function ipt_ocm(m) {
+	let r = [];
+	for (let n in m.nets) push(r, '-s ' + n + ' -j cmcp_ocf');
+	for (let x in m.macs) push(r, '-m mac --mac-source ' + uc(x) + ' -j cmcp_ocf');
+	return r;
+}
+const ipt_ocf_off = (t) => ['while iptables -t ' + t + ' -D openclash -j cmcp_ocm 2>/dev/null; do :; done', 'iptables -t ' + t + ' -F cmcp_ocm 2>/dev/null', 'iptables -t ' + t + ' -X cmcp_ocm 2>/dev/null', 'iptables -t ' + t + ' -F cmcp_ocf 2>/dev/null', 'iptables -t ' + t + ' -X cmcp_ocf 2>/dev/null'];
+// 一张表要不要改、改成什么。返回 { has（这张表有 OpenClash 的链），need（china 那条在，要插），cmds（要执行的，没有就是空）}
+function ipt_ocf_plan(t, want) {
+	let o = ipt_oc(t);
+	let mine = length(ipt_list(t, 'cmcp_ocm')) || length(ipt_list(t, 'cmcp_ocf')) || (o && length(o.jumps));
+	if (!want || !o || !o.pos) return { has: !!o, need: false, cmds: mine ? ipt_ocf_off(t) : [] };
+	let wm = ipt_ocm(want), sh_ok = o.ok && join('\n', ipt_list(t, 'cmcp_ocf')) == join('\n', o.rules) && lc(join('\n', ipt_list(t, 'cmcp_ocm'))) == lc(join('\n', wm));
+	if (sh_ok) return { has: true, need: true, cmds: [] };
+	let c = ['iptables -t ' + t + ' -N cmcp_ocf 2>/dev/null', 'iptables -t ' + t + ' -F cmcp_ocf'];
+	for (let r in o.rules) push(c, 'iptables -t ' + t + ' -A cmcp_ocf ' + r);
+	push(c, 'iptables -t ' + t + ' -N cmcp_ocm 2>/dev/null', 'iptables -t ' + t + ' -F cmcp_ocm');
+	for (let r in wm) push(c, 'iptables -t ' + t + ' -A cmcp_ocm ' + r);
+	push(c, 'while iptables -t ' + t + ' -D openclash -j cmcp_ocm 2>/dev/null; do :; done', sprintf('iptables -t %s -I openclash %d -j cmcp_ocm', t, o.pos));
+	return { has: true, need: true, cmds: c };
+}
+// nft（fw4）：OpenClash 的链在 inet fw4 里。nat 是 openclash（我们的 cmcp_ocm / cmcp_ocf），mangle 是 openclash_mangle（cmcp_ocm_m / cmcp_ocf_m）
+const NFT_CH = [['openclash', 'cmcp_ocm', 'cmcp_ocf'], ['openclash_mangle', 'cmcp_ocm_m', 'cmcp_ocf_m']];
+function nft_list(ch) {
+	let txt = getenv('CMCP_OCF_NFTL_' + ch) ?? L.sh('nft -a list chain inet fw4 ' + ch);
+	if (!match(txt, /chain [A-Za-z0-9_]+ \{/)) return null;
+	let out = [];
+	for (let l in split(txt, '\n')) {
+		l = trim(l);
+		let m = L.re_all(l, /^(.+) # handle ([0-9]+)$/);
+		if (!m || match(m[1], /^(chain|table|type) /)) continue;
+		push(out, { r: replace(m[1], /counter packets [0-9]+ bytes [0-9]+/g, 'counter'), h: +m[2] });
+	}
+	return out;
+}
+function nft_oc(ch, ocm) {
+	let all = nft_list(ch);
+	if (all == null) return null;
+	let ls = [], jumps = [], china = null, before = false;
+	for (let i = 0; i < length(all); i++) {
+		if (all[i].r == 'jump ' + ocm) { push(jumps, all[i].h); continue; }
+		push(ls, all[i]);
+		if (!china && match(all[i].r, /@china_ip_route( |$)/) && match(all[i].r, / return$/)) { china = all[i]; before = i > 0 && all[i - 1].r == 'jump ' + ocm; }
+	}
+	let rules = [];
+	if (china) { let k = index(ls, china); rules = map(slice(ls, k + 1), (x) => x.r); }
+	return { china, jumps, rules, ok: china && length(jumps) == 1 && before };
+}
+function nft_ocm(m, ocf) {
+	let r = [];
+	for (let n in m.nets) push(r, 'ip saddr ' + n + ' jump ' + ocf);
+	for (let x in m.macs) push(r, 'ether saddr ' + x + ' jump ' + ocf);
+	return r;
+}
+function nft_ocf_off(c, ch, ocm, ocf) {
+	let o = nft_oc(ch, ocm);
+	if (o) for (let h in o.jumps) push(c, sprintf('delete rule inet fw4 %s handle %d', ch, h));
+	for (let x in [ocm, ocf]) if (nft_list(x) != null) push(c, 'flush chain inet fw4 ' + x, 'delete chain inet fw4 ' + x);
+}
+function nft_ocf_plan(want) {
+	let c = [], has = false, need = false;
+	for (let x in NFT_CH) {
+		let ch = x[0], ocm = x[1], ocf = x[2], o = nft_oc(ch, ocm);
+		if (o) has = true;
+		if (!want || !o || !o.china) { nft_ocf_off(c, ch, ocm, ocf); continue; }
+		need = true;
+		let wm = nft_ocm(want, ocf), cur = (n) => map(nft_list(n) ?? [], (y) => y.r);
+		if (o.ok && join('\n', cur(ocf)) == join('\n', o.rules) && join('\n', cur(ocm)) == join('\n', wm)) continue;
+		push(c, 'add chain inet fw4 ' + ocf, 'flush chain inet fw4 ' + ocf);
+		for (let r in o.rules) push(c, 'add rule inet fw4 ' + ocf + ' ' + r);
+		push(c, 'add chain inet fw4 ' + ocm, 'flush chain inet fw4 ' + ocm);
+		for (let r in wm) push(c, 'add rule inet fw4 ' + ocm + ' ' + r);
+		for (let h in o.jumps) push(c, sprintf('delete rule inet fw4 %s handle %d', ch, h));
+		push(c, sprintf('insert rule inet fw4 %s position %d jump %s', ch, o.china.h, ocm));
+	}
+	return { has, need, cmds: c };
+}
+// 核对、补上或撤掉。返回 { on（真的进了，或者不绕过中国大陆本来就全进）, why }
+function ocf_sync(w) {
+	let want = w.on ? w.m : null, r = null;
+	if (MODE == 'nft') {
+		let p = nft_ocf_plan(want);
+		if (length(p.cmds)) {
+			writefile(TMP + '/cmcp_ocf.nft', join('\n', p.cmds) + '\n');
+			run(['nft -f ' + L.shq(TMP + '/cmcp_ocf.nft')]);
+		}
+		r = p;
+		// 复制过去的规则 nft 不认（各版本 OpenClash 写法不一样）：整个事务没生效，撤掉我们的
+		if (want && p.need && length(p.cmds) && !RUN && length(nft_ocf_plan(want).cmds)) {
+			let c = []; for (let x in NFT_CH) nft_ocf_off(c, x[0], x[1], x[2]);
+			if (length(c)) { writefile(TMP + '/cmcp_ocf.nft', join('\n', c) + '\n'); run(['nft -f ' + L.shq(TMP + '/cmcp_ocf.nft')]); }
+			return ocf_status({ on: false, why: 'copy', want: true });
+		}
+	} else if (MODE == 'ipt') {
+		let a = ipt_ocf_plan('nat', want), b = ipt_ocf_plan('mangle', want);
+		run([...a.cmds, ...b.cmds]);
+		r = { has: a.has || b.has, need: a.need || b.need, cmds: [...a.cmds, ...b.cmds] };
+		if (want && r.need && length(r.cmds) && !RUN && (length(ipt_ocf_plan('nat', want).cmds) || length(ipt_ocf_plan('mangle', want).cmds))) {
+			run([...ipt_ocf_off('nat'), ...ipt_ocf_off('mangle')]);
+			return ocf_status({ on: false, why: 'copy', want: true });
+		}
+	} else return ocf_status({ on: false, why: w.why, want: !!want });
+	if (!want) return ocf_status({ on: false, why: w.why, want: false });
+	if (!r.has) return ocf_status({ on: false, why: 'nochain', want: true });
+	return ocf_status({ on: true, want: true, all: !r.need });
+}
+// 面板在 OpenClash 里的两个规则集：内容变了刷新（不用重启）。没装 OpenClash、也没用过面板那段的不碰
+function ocf_rules() {
+	// 测试时 CMCP_OC_DIR 换目录才跑（CMCP_RL_RUN 那些测试不碰这一块）
+	let t = getenv('CMCP_OC_DIR') != null;
+	if (!t && (RUN || !access('/etc/init.d/openclash', 'x'))) return;
+	let bl = readfile(L.oc_dir() + '/rule_provider/cmcp_blacklist.yaml') ?? '', gn = L.gu_net();
+	if (!L.ocf_ready() && !(gn && index(bl, 'SRC-IP-CIDR,' + gn + '\n') >= 0)) return;
+	let ch = [];
+	if (L.ocf_ready() && L.guard_write()) push(ch, 'cmcp_guard');
+	if (L.bl_ruleset_write()) push(ch, 'cmcp_blacklist');
+	if (!length(ch)) return;
+	if (t) { if (RUN) run(map(ch, (p) => 'PUT /providers/rules/' + p)); return; }
+	if (length(trim(L.sh('pidof clash')))) for (let p in ch) L.api('PUT', '/providers/rules/' + p, null, 10);
+}
+// 几个程序同时改防火墙（看门狗、面板、OpenClash 的自定义脚本）：一个一个来。锁超过 60 秒算没放掉
+function lock() {
+	for (let i = 0; i < 20; i++) {
+		if (L.sh('mkdir ' + L.shq(LOCK) + ' 2>/dev/null && echo y') == 'y\n') return true;
+		let s = stat(LOCK);
+		if (s && time() - s.mtime > 60) { L.sh('rmdir ' + L.shq(LOCK)); continue; }
+		L.sh('sleep 1');
+	}
+	return false;
+}
+const unlock = () => L.sh('rmdir ' + L.shq(LOCK));
 function caps() {
 	let why = null, pkg = null;
 	if (MODE == 'none') why = '这台路由器没有 nftables 也没有 iptables，限速用不了';
@@ -72,8 +269,15 @@ function caps() {
 		// 缺的模块能在软件中心一键装（12/03 第 6b 项）：带 pkg，面板给「安装限速模块」按钮
 		if (!hl_ok()) { why = HL_WHY; pkg = HL_PKG; }
 	}
-	let a = accel();
-	return { ok: !why, mode: MODE, why, pkg, warn: a };
+	let a = accel(), st = oc_st(), oc = null;
+	// OpenClash 在跑：面板在 OpenClash 里那段生效了（live），被限速的就进 OpenClash，直连的也限得住，不用提示加速；
+	// 还没设置（没有 live）面板让用户设置一次（要重启 OpenClash）；全局模式、这个版本复制不上的照旧提示
+	if (st.run) {
+		let o = L.readj(OCF_ST, null), bad = o?.why && OC_FAIL[o.why] ? OC_FAIL[o.why] : null;
+		oc = { run: true, ready: !!st.ready, live: !!st.live, global: st.mode == 'global', bad };
+		if (a && oc.live && !oc.global && !bad) a = null;
+	}
+	return { ok: !why, mode: MODE, why, pkg, warn: a, oc };
 }
 // 这台设备现在的 IP（IPv4 从 DHCP 和邻居表找，IPv6 从邻居表找）
 function ips(mac) {
@@ -93,7 +297,7 @@ function guest() {
 	let g = L.readj(GF, {}), l = type(g) == 'object' ? g.limit : null;
 	if (type(l) != 'object' || !(+l.down > 0 || +l.up > 0)) return null;
 	let a = getenv('CMCP_RL_GNET') ?? trim(L.sh('uci -q get network.cmcpguest.ipaddr'));
-	let m = match(a, /^(\d+)\.(\d+)\.(\d+)\.\d+(\/\d+)?$/);
+	let m = L.re_all(a, /^(\d+)\.(\d+)\.(\d+)\.\d+(\/\d+)?$/);
 	if (!m || +m[1] > 255 || +m[2] > 255 || +m[3] > 255) return null;
 	return { net: m[1] + '.' + m[2] + '.' + m[3] + '.0/24', down: +l.down || 0, up: +l.up || 0 };
 }
@@ -108,8 +312,10 @@ function plan() {
 	}
 	return out;
 }
-function nft_rules(P, G) {
+function nft_rules(P, G, B) {
 	let o = ['table ' + NT + ' {'], fwd = [], inp = [], outp = [];
+	// 进了 OpenClash 的设备 IPv6 不上外网（用户 12/04 定：限速期间不走 IPv6）
+	for (let m in (B ?? [])) push(fwd, 'meta nfproto ipv6 ether saddr ' + m + ' reject with icmpv6 type admin-prohibited');
 	for (let i = 0; i < length(P); i++) {
 		let x = P[i];
 		if (x.down) push(o, sprintf('\tlimit d%d { rate over %d kbytes/second burst %d kbytes }', i, kB(x.down), kB(x.down)));
@@ -173,6 +379,15 @@ function ipt_cmds(P, G) {
 	}
 	return c;
 }
+// 进了 OpenClash 的设备 IPv6 不上外网（用户 12/04 定）：只从 FORWARD 跳过来（-m mac 不能放在 OUTPUT 跳得到的链里），路由器自己和家里的 IPv6 照常
+function ipt6b_cmds(B) {
+	if (!RUN && !access('/usr/sbin/ip6tables', 'x')) return [];
+	let c = ['ip6tables -N CMCP_RL6B 2>/dev/null', 'ip6tables -F CMCP_RL6B 2>/dev/null', 'while ip6tables -D FORWARD -j CMCP_RL6B 2>/dev/null; do :; done'];
+	if (!length(B)) { push(c, 'ip6tables -X CMCP_RL6B 2>/dev/null'); return c; }
+	for (let m in B) push(c, 'ip6tables -A CMCP_RL6B -m mac --mac-source ' + uc(m) + ' -j REJECT --reject-with icmp6-adm-prohibited');
+	push(c, 'ip6tables -I FORWARD 1 -j CMCP_RL6B');
+	return c;
+}
 function hooked(P, G) {
 	if (RUN) return true;
 	if (MODE == 'nft') return (!length(P) && !G) || index(L.sh('nft list table ' + NT + ' 2>/dev/null'), 'hook forward') >= 0;
@@ -186,19 +401,23 @@ function ipt_got(b) {
 }
 const ipt_want = (c, b) => length(filter(c, (x) => index(x, b + ' -A ' + CH + ' ') == 0 && index(x, '-m hashlimit') > 0));
 const ipt_drop = (b) => ['for h in FORWARD INPUT OUTPUT; do while ' + b + ' -D $h -j ' + CH + ' 2>/dev/null; do :; done; done', b + ' -F ' + CH + ' 2>/dev/null', b + ' -X ' + CH + ' 2>/dev/null'];
-function apply(force) {
+
+
+function limits(force, P, G, B) {
 	// sig 开头的 v2（12/03 晚）：老版本写的 sig 没有核对过限速规则，升级后看门狗第一次检查要重新生成一次、核对一次（不然缺模块的老用户一直不显示「没生效」）
-	let P = plan(), G = guest(), sig = sprintf('v2|%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '');
+	// 进了 OpenClash 的设备（B，挡 IPv6）放在最后：没有的时候 sig 跟以前一样，升级不用重新生成
+	let sig = sprintf('v2|%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '') + (length(B) ? '|' + join(',', B) : '');
+	let any = length(P) || G || length(B);
 	if (!force && readfile(SIG) == sig && hooked(P, G)) return { ok: true, n: length(P), guest: !!G, changed: false };
 	// 上次就没加上、设置和模块都没变：不再每 30 秒白试一次（装好模块或改了设置再试）
 	let fl = null; try { fl = json(readfile(FAILF) ?? 'null'); } catch (e) {}
 	if (!force && fl?.sig == sig && fl.hl == (MODE == 'ipt' ? hl_ok() : true)) return { ok: false, why: fl.why, n: length(P), guest: !!G, changed: false };
 	if (MODE == 'nft') {
 		let cmds = ['nft delete table ' + NT + ' 2>/dev/null'];
-		if (length(P) || G) { writefile(TMP + '/cmcp_rl.nft', nft_rules(P, G)); push(cmds, 'nft -f ' + L.shq(TMP + '/cmcp_rl.nft')); }
+		if (any) { writefile(TMP + '/cmcp_rl.nft', nft_rules(P, G, B)); push(cmds, 'nft -f ' + L.shq(TMP + '/cmcp_rl.nft')); }
 		run(cmds);
 		// 加完核对（12/04）：表真的建起来了（原来不核对，链名是关键字整个文件被拒，面板照样说限速了）
-		if ((length(P) || G) && !RUN && index(L.sh('nft list table ' + NT), 'hook forward') < 0) {
+		if (any && !RUN && index(L.sh('nft list table ' + NT), 'hook forward') < 0) {
 			unlink(SIG);
 			let why = '防火墙没接受限速规则';
 			writefile(FAILF, sprintf('%J', { sig, hl: true, why }));
@@ -211,11 +430,11 @@ function apply(force) {
 		}
 	} else if (MODE == 'ipt') {
 		let c = ipt_cmds(P, G);
-		run(c);
+		run([...c, ...ipt6b_cmds(B)]);
 		// 加完核对：限速的规则真的在（缺扩展时 hashlimit 那几条加不上，放行的照样加上，原来就这样假装限速了）
 		let w4 = ipt_want(c, 'iptables'), g4 = w4 ? ipt_got('iptables') : null;
 		if (g4 != null && g4 < w4) {
-			run([...ipt_drop('iptables'), ...ipt_drop('ip6tables')]);
+			run([...ipt_drop('iptables'), ...ipt_drop('ip6tables'), ...ipt6b_cmds([])]);
 			unlink(SIG);
 			let hl = hl_ok(), why = hl ? '防火墙没接受限速规则' : HL_WHY;
 			writefile(FAILF, sprintf('%J', { sig, hl, why }));
@@ -229,15 +448,45 @@ function apply(force) {
 	unlink(FAILF);
 	return { ok: true, n: length(P), guest: !!G, changed: true };
 }
+function apply0(force) {
+	let P = plan(), G = guest();
+	ocf_rules();
+	let w = ocf_want(G), B = w.on ? w.m.macs : [];
+	let r = limits(force, P, G, B);
+	// 进 OpenClash：要进、上次进了或者上次想进（要撤掉或者重试）才核对，别的路由器不多跑命令。复制不上的 10 分钟再试
+	let prev = L.readj(OCF_ST, null);
+	if (MODE != 'none' && (w.on || prev?.on || prev?.want) && !(w.on && prev?.why == 'copy' && time() - (+prev.at || 0) < 600 && !force)) {
+		let o = ocf_sync(w);
+		r.oc = o.on;
+		if (o.why && OC_FAIL[o.why]) r.oc_why = OC_FAIL[o.why];
+	}
+	return r;
+}
+function apply(force) {
+	let locked = !RUN && lock();
+	let r = apply0(force);
+	if (locked) unlock();
+	return r;
+}
 function off() {
-	if (MODE == 'nft') { run(['nft delete table ' + NT + ' 2>/dev/null']); if (stat(INC)) { unlink(INC); run(['fw4 reload >/dev/null 2>&1']); } }
-	else if (MODE == 'ipt') run(ipt_cmds([], null));
-	unlink(SIG); unlink(FAILF);
+	if (MODE == 'nft') {
+		run(['nft delete table ' + NT + ' 2>/dev/null']); if (stat(INC)) { unlink(INC); run(['fw4 reload >/dev/null 2>&1']); }
+		let c = []; for (let x in NFT_CH) nft_ocf_off(c, x[0], x[1], x[2]);
+		if (length(c)) { writefile(TMP + '/cmcp_ocf.nft', join('\n', c) + '\n'); run(['nft -f ' + L.shq(TMP + '/cmcp_ocf.nft')]); }
+	}
+	else if (MODE == 'ipt') run([...ipt_cmds([], null), ...ipt6b_cmds([]), ...ipt_ocf_off('nat'), ...ipt_ocf_off('mangle')]);
+	unlink(SIG); unlink(FAILF); unlink(OCF_ST);
 }
 
 let cmd = ARGV[0];
 if (cmd == 'caps') print(sprintf('%J\n', caps()));
 else if (cmd == 'apply') print(sprintf('%J\n', apply(true)));
-else if (cmd == 'check') { if (stat(F) || stat(SIG) || guest()) apply(false); }
+else if (cmd == 'check') { if (stat(F) || stat(SIG) || guest() || stat(OCF_ST) || L.ocf_ready()) apply(false); }
+else if (cmd == 'sync') print(sprintf('%J\n', apply(false)));
+else if (cmd == 'oc') {
+	// OpenClash 刚建好防火墙规则（它的自定义防火墙脚本里那一段在后台调）：内核起来、控制接口能用了再补，最多等 60 秒
+	for (let i = 0; i < 20; i++) { let st = oc_st(); if (!st.run || !st.ready || st.live) break; L.sh('sleep 3'); }
+	apply(false);
+}
 else if (cmd == 'off') off();
-else { print('用法：cmcp-ratelimit apply|check|caps|off\n'); exit(1); }
+else { print('用法：cmcp-ratelimit apply|check|sync|oc|caps|off\n'); exit(1); }

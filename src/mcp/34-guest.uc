@@ -8,9 +8,23 @@
  * 第一次打开要加网络、防火墙、DHCP 设置：用「90 秒确认」（cmcp-netguard），家里网络出问题会自动撤销。
  * 12/03 第 6b 项（用户 18:2x 定）：能选「一直开着」（不写 guest_until，看门狗不关，不提醒）；密码「每次打开换新」或「固定」
  *   （自己输，不能跟家里 Wi-Fi 一样，关了再开还是它）；整个访客网络共用一个限速上限（cmcp-ratelimit 按访客网段生成规则）。
- *   这些设置存 guest.json：{ fixed, key, limit: { down, up }（kbit/s）, at（上次打开的时间） }。 */
+ *   这些设置存 guest.json：{ fixed, key, limit: { down, up }（kbit/s）, at（上次打开的时间）, proxy }。
+ * 12/04（用户定）：访客打不开光猫、上级路由器和它下面的设备（防火墙 cmcp_guest_lan，所有用户）；
+ *   OpenClash 用户：访客「走代理」开关（默认关 = 访客直连）、访客借代理也打不开家里的地址（规则集 cmcp_guard），见 lib.uc 和 40-rl.uc 的 ocf_setup；
+ *   其他代理插件显示「暂不支持该功能」。 */
 const GU_UNTIL = ETC + '/guest_until', GU_CFG = ETC + '/guest.json', GU_NET = 'cmcpguest', GU_DNS = '6,223.5.5.5,119.29.29.29';
 const GU_HOURS = [2, 24, 168];
+// 访客不能去的私网（光猫、上级路由器和它下面的设备；家里网络本来就不转发）。访客只有 IPv4
+const GU_PRIV = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16'];
+function gu_lan_has() { for (let s in (uci_load('firewall') ?? [])) if (s['.name'] == 'cmcp_guest_lan') return true; return false; }
+// 加「访客 → 外网区的私网地址：拒绝」的 uci 命令
+function gu_lan_cmds(U, cmds, wz) {
+	let set = (k, v) => push(cmds, U + ' set ' + shq(k + '=' + v));
+	set('firewall.cmcp_guest_lan', 'rule'); set('firewall.cmcp_guest_lan.name', 'Block-Guest-LAN'); set('firewall.cmcp_guest_lan.src', GU_NET);
+	set('firewall.cmcp_guest_lan.dest', wz); set('firewall.cmcp_guest_lan.proto', 'all'); set('firewall.cmcp_guest_lan.family', 'ipv4'); set('firewall.cmcp_guest_lan.target', 'REJECT');
+	push(cmds, '{ ' + U + ' -q delete firewall.cmcp_guest_lan.dest_ip || true; }');
+	for (let x in GU_PRIV) push(cmds, U + ' add_list ' + shq('firewall.cmcp_guest_lan.dest_ip=' + x));
+}
 
 function v4int(ip) {
 	let m = re_all('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -128,6 +142,18 @@ function gu_devs(addr) {
 	}
 	return n;
 }
+// 代理插件：{ kind: none（没装）| other（不是 OpenClash，暂不支持访客走代理）| oc, name, run, ready（自定义规则里有面板那段）, live（Clash 里生效了）}
+function gu_px() {
+	let p = px_detect(true), a = p?.active ?? '', it = null;
+	for (let x in (p?.list ?? [])) if (x.id == a) it = x;
+	if (!a || !it) return { kind: 'none' };
+	if (a != 'openclash') return { kind: 'other', name: it.name };
+	let ready = CL.ocf_ready() && uci_get('openclash.config.enable_custom_clash_rules') == '1', live = false;
+	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live };
+}
+// 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
+function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }
 function gu_state() {
 	let gs = gu_secs(), c = gu_can(), ws = wifi_state(), st = wifi_ifnames(), bands = [];
 	let on = false;
@@ -149,7 +175,8 @@ function gu_state() {
 		can: !c.why, why: c.why ?? null, on, until: on ? u : 0, left: on && u ? u - time() : 0, forever: on && !u,
 		ssid: length(gs) ? gs[0].ssid : null, key: on && length(gs) ? (gs[0].key ?? '') : gu_fixed_key(), fixed: !!gu_fixed_key(),
 		limit: { down: +lim.down || 0, up: +lim.up || 0 }, limit_bad: +lim.down || +lim.up ? rl_bad() : null,
-		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending()
+		bands: on ? bands : [], devs: on ? gu_devs(addr) : 0, net: addr, pending: ng_pending(),
+		proxy: cfg.proxy === true, px: gu_px()
 	};
 }
 P.guest_get = function(a) {
@@ -191,6 +218,7 @@ P.guest_set = function(a) {
 			if (r.code != 0) die('关不掉：' + trim_nl(r.out));
 			gu_reload('wifi reload');
 		}
+		gu_sync();
 		return gu_state();
 	}
 	// extend：一直开着的改成 h 小时后关；定时的往后延；0 = 改成一直开着
@@ -231,6 +259,7 @@ P.guest_set = function(a) {
 		set('firewall.cmcp_guest_dhcp.proto', 'udp'); set('firewall.cmcp_guest_dhcp.dest_port', '67-68'); set('firewall.cmcp_guest_dhcp.target', 'ACCEPT');
 		set('firewall.cmcp_guest_dns', 'rule'); set('firewall.cmcp_guest_dns.name', 'Allow-Guest-DNS'); set('firewall.cmcp_guest_dns.src', GU_NET);
 		set('firewall.cmcp_guest_dns.proto', 'tcp udp'); set('firewall.cmcp_guest_dns.dest_port', '53'); set('firewall.cmcp_guest_dns.target', 'ACCEPT');
+		gu_lan_cmds(U, cmds, gu_wan_zone());
 		set('dhcp.' + GU_NET, 'dhcp'); set('dhcp.' + GU_NET + '.interface', GU_NET); set('dhcp.' + GU_NET + '.start', '100');
 		set('dhcp.' + GU_NET + '.limit', '150'); set('dhcp.' + GU_NET + '.leasetime', '2h');
 		// 真 uci 删不存在的选项退出码是 1（-q 也不打印）：新建的段里本来就没有，只是防原来有的重复。{ …|| true; } 包起来，免得把前后的失败也吞了
@@ -238,6 +267,9 @@ P.guest_set = function(a) {
 		push(cmds, '{ ' + U + ' -q delete ' + shq('dhcp.' + GU_NET + '.dhcp_option') + ' || true; }');
 		push(cmds, U + ' add_list ' + shq('dhcp.' + GU_NET + '.dhcp_option=' + GU_DNS));
 	}
+	// 以前建的访客网络没有挡私网那条（12/04 起才有）：这次打开时补上，防火墙重新加载一次
+	let lanfix = !setup && !gu_lan_has();
+	if (lanfix) gu_lan_cmds(U, cmds, gu_wan_zone());
 	let key = gu_fixed_key() ?? gu_key(), old = gu_secs(), ssid = length(old) ? old[0].ssid : gu_ssid(c.radios[0].main.ssid), want = {};
 	for (let x in c.radios) {
 		let sid = 'cmcp_guest_' + x.id;
@@ -248,7 +280,7 @@ P.guest_set = function(a) {
 	}
 	// 家里 Wi-Fi 关掉了的频段：上面的访客也关掉
 	for (let g in old) if (!want[g['.name']] && g.disabled != '1') set('wireless.' + g['.name'] + '.disabled', '1');
-	let cfgs = setup ? ['network', 'firewall', 'dhcp', 'wireless'] : ['wireless'], tok = null;
+	let cfgs = setup ? ['network', 'firewall', 'dhcp', 'wireless'] : lanfix ? ['firewall', 'wireless'] : ['wireless'], tok = null;
 	if (setup) {
 		tok = rand_str(16);
 		if (!tok) die('路由器生成不了随机数，稍后再试');
@@ -272,7 +304,8 @@ P.guest_set = function(a) {
 	// 设了限速：第一次打开要等防火墙重新加载完再生成（fw3 重新加载会冲掉规则；看门狗 30 秒内也会补）
 	if (cfg.limit && stat(SBIN + '/cmcp-ratelimit')) bg((setup ? 'sleep 8; ' : '') + SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	if (setup) bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s CMCP_GUEST_ETC=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), shq(ETC), SBIN, tok));
-	else gu_reload('wifi reload');
+	else gu_reload(lanfix ? '/etc/init.d/firewall reload; wifi reload' : 'wifi reload');
+	gu_sync();
 	let s = gu_state();
 	s.token = tok; s.wait = tok ? NG_WAIT : 0;
 	return s;
@@ -301,6 +334,18 @@ P.guest_cfg = function(a) {
 		// 看门狗只在有 ratelimit.json 时才每 30 秒检查一次规则在不在（防火墙重新加载会冲掉）：没有就建一个空的
 		if (cfg.limit && !stat(ETC + '/ratelimit.json')) cmcp_writej(ETC + '/ratelimit.json', {});
 		if (cfg.limit) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
+		return gu_state();
+	}
+	// 「走代理」（12/04）：只有 OpenClash，要先设置过（ocf_setup，重启一次 OpenClash）；改了马上生效（刷新规则集、断开访客现有的连接）
+	if (exists(a ?? {}, 'proxy')) {
+		let px = gu_px();
+		if (px.kind != 'oc') die('暂不支持该功能');
+		if (!px.live) die('要先设置一次（重启 OpenClash）');
+		if (a.proxy === true) cfg.proxy = true; else delete cfg.proxy;
+		cmcp_writej(GU_CFG, cfg);
+		sh(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1');
+		let m = match('' + (gu_net_addr() ?? ''), /^(\d+\.\d+\.\d+)\./);
+		if (m) try { for (let cn in (api('GET', '/connections', null, 5)?.connections ?? [])) if (index('' + cn.metadata?.sourceIP, m[1] + '.') == 0) try { api('DELETE', '/connections/' + cn.id, null, 3); } catch (e) {} } catch (e) {}
 		return gu_state();
 	}
 	if (!exists(a ?? {}, 'key')) die('要改什么？');

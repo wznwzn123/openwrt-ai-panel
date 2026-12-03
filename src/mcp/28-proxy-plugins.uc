@@ -12,7 +12,7 @@ const PXN = {
 function px_detect(fresh) {
 	let cf = '/tmp/cmcp_px.json', j = null;
 	if (!fresh) { try { let c = json(readfile(cf) ?? 'null'); if (c && time() - c.at < 8) return c.px; } catch (e) {} }
-	try { j = json(sh('/usr/sbin/cmcp-proxy json').out); } catch (e) {}
+	try { j = json(sh(SBIN + '/cmcp-proxy json').out); } catch (e) {}
 	if (type(j) != 'object') return { active: '', list: [] };
 	writefile(cf, sprintf('%J', { at: time(), px: j }));
 	return j;

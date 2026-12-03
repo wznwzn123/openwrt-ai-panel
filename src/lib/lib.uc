@@ -176,6 +176,74 @@ function panel_domain() {
 }
 // 面板现在走直连还是走代理（cmcp-route 自动选）
 function panel_direct() { return !!readj(D + '/panel_route.json', {})?.direct; }
+/* ---------- 访客 Wi-Fi 和 OpenClash（12/04 用户定）----------
+ * OpenClash 不分网口劫持 DNS、转发 TCP，访客其实也经过它；代理从路由器本机发起连接，不受访客区隔离：
+ * 访客用一个解析到家里地址的域名（或 127.0.0.1）就能借代理打开家里的设备和路由器后台。
+ * 面板在自定义规则最前面加一个规则集 cmcp_guard（访客 → 家里的地址 → 拒绝），访客 Wi-Fi 开着才有内容；
+ * 「走代理」开关关着（默认）时访客网段加进「不走代理」规则集（直连）。这两样都要自定义规则里有面板那一段（OCF_MARK），装那一段要重启一次 OpenClash。
+ * mihomo v1.19.12（2025 年 7 月）起规则按需查 DNS：AND 里前一个子规则（访客网段）不中就不查；更早的内核会先查（只在访客 Wi-Fi 开着时，用户 12/04 定照样挡） */
+const OCF_MARK = '# [cmcp-ocf]';
+function oc_dir() { return getenv('CMCP_OC_DIR') || '/etc/openclash'; }
+function oc_custom() { return oc_dir() + '/custom/openclash_custom_rules.list'; }
+// 自定义规则里有面板这一段（不代表 OpenClash 已经按它重启过：那个看控制接口里有没有 cmcp_guard）
+function ocf_ready() { return index(readfile(oc_custom()) ?? '', OCF_MARK) >= 0; }
+const v4n = (ip) => { let m = re_all('' + ip, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); return m ? ((+m[1]) * 16777216 + (+m[2]) * 65536 + (+m[3]) * 256 + (+m[4])) : null; };
+// 访客网段（a.b.c.0/24）：没建过访客网络是 null
+function gu_net() {
+	let a = getenv('CMCP_GNET') ?? uci('network.cmcpguest.ipaddr'), m = re_all(a, /^(\d+)\.(\d+)\.(\d+)\.\d+(\/\d+)?$/);
+	if (!m || +m[1] > 255 || +m[2] > 255 || +m[3] > 255) return null;
+	return m[1] + '.' + m[2] + '.' + m[3] + '.0/24';
+}
+// 访客 Wi-Fi 开着（有一个面板加的访客 Wi-Fi 没关）
+function gu_on() {
+	let e = getenv('CMCP_GON');
+	if (e != null) return e == '1';
+	let s = sh('uci -q show wireless'), on = false;
+	for (let l in split(s, '\n')) {
+		let m = re_all(l, /^wireless\.([A-Za-z0-9_]+)\.cmcp_guest='1'$/);
+		if (m && index(s, 'wireless.' + m[1] + ".disabled='1'") < 0) on = true;
+	}
+	return on;
+}
+// 访客「走代理」开关（guest.json 的 proxy，默认关 = 直连）
+function gu_proxy(etc) { let g = readj((etc ?? getenv('CMCP_GUEST_ETC') ?? D) + '/guest.json', {}); return type(g) == 'object' && g.proxy === true; }
+// 访客不能去的地址：私网、本机、链路本地，加上路由器自己的公网 IPv4 和家里的 IPv6 前缀（访客没有 IPv6，代理开着 IPv6 时也挡）
+const GUARD4 = [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16]];
+function v4_in(ip, net, len) { let a = v4n(ip), b = v4n(net), s = 1; for (let i = 0; i < 32 - len; i++) s *= 2; return a != null && b != null && a - a % s == b - b % s; }
+function guard_dst() {
+	let v4 = map(GUARD4, (x) => x[0] + '/' + x[1]), v6 = ['::/128', '::1/128', 'fc00::/7', 'fe80::/10'], seen = {};
+	let a4 = getenv('CMCP_GADDR4') ?? sh('ip -4 -o addr show'), r6 = getenv('CMCP_GROUTE6') ?? sh('ip -6 route show');
+	for (let l in split(a4, '\n')) {
+		let m = match(l, /inet ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\//);
+		if (!m || seen[m[1]]) continue;
+		seen[m[1]] = 1;
+		let p = false;
+		for (let x in GUARD4) if (v4_in(m[1], x[0], x[1])) p = true;
+		if (!p && !v4_in(m[1], '198.18.0.0', 15)) push(v4, m[1] + '/32'); // 198.18 是 fake-ip 的网段
+	}
+	for (let l in split(r6, '\n')) {
+		// 家里拿到的 IPv6 前缀（br-lan 上的 /64、整个下发的前缀、外网口的前缀）：只认 2000::/3 里、不比 /32 更大的
+		let m = match(l, /^(unreachable )?([23][0-9a-f]{0,3}:[0-9a-f:]*\/(\d+)) /);
+		if (m && +m[3] >= 32 && +m[3] <= 128 && !seen[m[2]]) { seen[m[2]] = 1; push(v6, m[2]); }
+	}
+	return { v4, v6 };
+}
+// 写 cmcp_guard 规则集；内容变了返回 true
+function guard_write() {
+	let f = oc_dir() + '/rule_provider/cmcp_guard.yaml', net = gu_net(), pl = [];
+	if (net && gu_on()) {
+		let d = guard_dst();
+		for (let x in d.v4) push(pl, '  - AND,((SRC-IP-CIDR,' + net + '),(IP-CIDR,' + x + '))');
+		for (let x in d.v6) push(pl, '  - AND,((SRC-IP-CIDR,' + net + '),(IP-CIDR6,' + x + '))');
+	}
+	let s = '# 由路由器面板「访客 Wi-Fi」自动生成，不要手动修改：访客打不开家里的设备、光猫和路由器\n' + (length(pl) ? 'payload:\n' + join('\n', pl) + '\n' : 'payload: []\n');
+	if (readfile(f) == s) return false;
+	mkdir(oc_dir()); mkdir(oc_dir() + '/rule_provider');
+	writefile(f + '.tmp', s);
+	rename(f + '.tmp', f);
+	return true;
+}
+// 内容变了才写（看门狗每 30 秒会调，免得一直写闪存）；变了返回 true
 function bl_ruleset_write() {
 	let l = readj(D + '/blacklist.json', []), dom = panel_domain();
 	if (type(l) != 'array') l = [];
@@ -193,9 +261,15 @@ function bl_ruleset_write() {
 	let m2ip = {};
 	for (let k in fix) if (fix[k].ip && fix[k].mac) for (let mm in split(fix[k].mac, ' ')) m2ip[mm] = fix[k].ip;
 	for (let e in l) { let ip = (e?.mac && m2ip[lc(e.mac)]) || e?.ip; if (ip) push(lines, sprintf('  - SRC-IP-CIDR,%s/32', ip)); }
-	mkdir('/etc/openclash'); mkdir('/etc/openclash/rule_provider');
-	writefile(BL_RULESET + '.tmp', join('\n', lines) + '\n');
-	rename(BL_RULESET + '.tmp', BL_RULESET);
+	// 访客「走代理」关着（默认）：整个访客网段直连。要先有挡家里地址的那条（cmcp_guard 在自定义规则最前面），不然直连的访客能借路由器连家里
+	let gn = gu_net();
+	if (gn && ocf_ready() && gu_on() && !gu_proxy()) push(lines, '  - SRC-IP-CIDR,' + gn);
+	let s = join('\n', lines) + '\n', f = oc_dir() + '/rule_provider/cmcp_blacklist.yaml';
+	if (readfile(f) == s) return false;
+	mkdir(oc_dir()); mkdir(oc_dir() + '/rule_provider');
+	writefile(f + '.tmp', s);
+	rename(f + '.tmp', f);
+	return true;
 }
 // 路由器自己的小工具调用面板接口用的钥匙（只在路由器上，托管版不用输登录码）
 function local_key() {
@@ -386,4 +460,4 @@ function plan_rules(slots, off) {
 	return out;
 }
 
-export { re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };
+export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };
