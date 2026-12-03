@@ -62,6 +62,8 @@ avail_mb() {
 free_mb() { if [ -d /overlay ]; then avail_mb /overlay; else avail_mb /; fi; }
 # 各分区的原始情况（空间不够时附在报错和上报里，开发者能看到真实情况）
 df_raw() { df -h / /overlay /tmp 2>/dev/null | awk '!s[$0]++' | head -n 8 | sed 's/^/    /'; }
+# 压缩存放的路由器上 index.html 只是跳转页（有人直接打开 index.html 的旧书签：跳回面板）。cmcp-hot 里有一模一样的一份（cloud/test/test_hot.mjs 比对）
+pstub() { printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><script>location.replace("./"+location.search+location.hash)</script><a href="./">打开面板</a>\n'; }
 # 闪存里自己装的东西占得最多的 5 个（12/03 用户反馈：360 T7 闪存满了装不上，只说「删掉用不上的插件」不知道删哪个）：
 # 只看 /overlay/upper（自己装的、改过的；固件自带的不算），/usr 下看到第三层（/usr/share/passwall），别的看到第二层（/etc/openclash），1 MB 以下不列
 big_list() {
@@ -518,10 +520,14 @@ LOWHW=""
 [ "$MEMT" -gt 0 ] && [ "$MEMT" -le 256 ] && LOWHW="内存小"
 [ "$CPUS" -le 1 ] && LOWHW="${LOWHW:+$LOWHW、}单核"
 ok "这台路由器：内存 ${MEMT} MB · 闪存剩 ${FREE} MB · ${CPUS} 核${LOWHW:+ → $LOWHW，已自动开启省资源设置（功能不变）}"
-# 面板本身加上面这几个小依赖，大约要 5 MB
-if [ "$FREE" -lt 6 ]; then
+# 面板本身加上面这几个小依赖，大约要 5 MB：全新安装要 6 MB。
+# 升级（面板已经装着、不缺依赖）是覆盖原来的文件，临时多占最多约 1 MB（接口程序先写新的再换掉旧的）；下载的包和回滚用的备份都在 /tmp。
+# 写满了安装会停下（set -e），一键更新用备份退回。所以升级只要 2 MB（12/03 用户弹窗选：以前也要 6 MB，剩 2–6 MB 的老用户更新不了）
+MINF=6; [ "$UPGRADE" = 1 ] && [ -z "$need" ] && MINF=2
+if [ "$FREE" -lt "$MINF" ]; then
 	BIG=$(big_list)
-	die "闪存只剩 $FREE MB，还差 $((6 - FREE)) MB（装面板至少要 6 MB）。在路由器后台「系统 → 软件包」里卸掉用不上的插件，空出来再装一次。${BIG:+
+	if [ "$MINF" = 2 ]; then MWHAT="更新至少要 2 MB"; MAGAIN="再更新一次"; else MWHAT="装面板至少要 6 MB"; MAGAIN="再装一次"; fi
+	die "闪存只剩 $FREE MB，还差 $((MINF - FREE)) MB（$MWHAT）。在路由器后台「系统 → 软件包」里卸掉用不上的插件，空出来$MAGAIN。${BIG:+
 闪存里占得最多的：
 $BIG}
 路由器上各分区的情况：
@@ -604,7 +610,12 @@ ok "依赖齐全"
 say "复制文件"
 mkdir -p $WWW/cgi-bin $WWW/panel/sc2 $D /usr/share/ucode/cmcp /etc/hotplug.d/ntp
 cp -f "$SRC/www/cgi-bin/mcp" $WWW/cgi-bin/mcp.new && chmod 755 $WWW/cgi-bin/mcp.new && mv -f $WWW/cgi-bin/mcp.new $WWW/cgi-bin/mcp
-cp -f "$SRC"/www/panel/*.* $WWW/panel/
+# 升级、这台本来就是压缩存放（有 index.zh）、新包里也有压缩版：index.html 直接写跳转页，不先写一份完整的面板再换掉（省约 840 KB 临时空间）；
+# 后面核对压缩版在这台上用不了的话，再换回完整的（12/03）
+ZPRE=0; [ "$UPGRADE" = 1 ] && [ -f $WWW/panel/index.zh ] && [ -f "$SRC/www/panel/index.zh" ] && ZPRE=1
+for f in "$SRC"/www/panel/*.*; do
+	if [ $ZPRE = 1 ] && [ "${f##*/}" = index.html ]; then pstub > $WWW/panel/index.html; else cp -f "$f" $WWW/panel/; fi
+done
 cp -f "$SRC"/www/panel/sc2/* $WWW/panel/sc2/
 cp -f "$SRC/lib/lib.uc" /usr/share/ucode/cmcp/lib.uc
 for f in "$SRC"/bin/cmcp-*; do
@@ -865,17 +876,20 @@ code=$(curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/panel/
 if [ -f $WWW/panel/index.zh ]; then
 	zok=0
 	if command -v gzip >/dev/null 2>&1 && [ -x /usr/sbin/cmcp-gz ]; then
-		curl -s -m 8 -H 'Accept-Encoding: gzip' -o /tmp/cmcp_zchk.gz http://127.0.0.1:18765/panel/ 2>/dev/null
+		# 整个安装开着 set -e：取不到（面板服务刚重启、8 秒没回）只算这次核对不过，不能让安装直接退出（12/03 查到）
+		curl -s -m 8 -H 'Accept-Encoding: gzip' -o /tmp/cmcp_zchk.gz http://127.0.0.1:18765/panel/ 2>/dev/null || true
 		gzip -dc /tmp/cmcp_zchk.gz 2>/dev/null | grep -q 'name="panel-ver"' && zok=1
 		[ $zok = 1 ] && { curl -s -m 8 http://127.0.0.1:18765/panel/ 2>/dev/null | grep -q 'name="panel-ver"' || zok=0; }
 		rm -f /tmp/cmcp_zchk.gz
 	fi
 	if [ $zok = 1 ]; then
 		# 有人直接打开 index.html（旧书签）：跳回面板
-		printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><script>location.replace("./"+location.search+location.hash)</script><a href="./">打开面板</a>\n' > $WWW/panel/index.html
+		pstub > $WWW/panel/index.html
 		ok "面板压缩存放（省闪存约 $(( ($(wc -c < "$SRC/www/panel/index.html") - $(wc -c < $WWW/panel/index.zh)) / 1024 )) KB）"
 	else
+		# 压缩版在这台上用不了：换回完整的面板（升级时上面直接写的是跳转页）
 		rm -f $WWW/panel/index.zh
+		cp -f "$SRC/www/panel/index.html" $WWW/panel/index.html
 	fi
 fi
 
