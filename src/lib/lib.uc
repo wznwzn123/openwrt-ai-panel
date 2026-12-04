@@ -58,6 +58,25 @@ function api(method, path, body, tmo) {
 	return { code, json: j };
 }
 
+// 断开 Clash 里来自这些地址（ips 整个对上，pfx 开头对上）的连接，返回断了几个（12/05 内存保护：退回时腾内存）。
+// 连接很多时整份 JSON 有几 MB，内存正紧张，不整份解析：grep 流式取出 id 和 sourceIP（id 在 metadata 前面），curl 一次删 100 个
+function clash_kill(ips, pfx) {
+	let c = ctl(), cu = getenv('CMCP_CURL') ?? 'curl', base = 'http://127.0.0.1:' + c.port + '/connections', h = shq('Authorization: Bearer ' + c.secret);
+	let want = ' ' + join(' ', ips ?? []) + ' ', pf = join(' ', pfx ?? []);
+	if (want == '  ' && !length(pf)) return 0;
+	let f = '/tmp/cmcp_kill.' + time();
+	sh(sprintf("%s -s -m 15 -H %s %s | grep -oE '\"id\":\"[0-9a-f-]+\"|\"sourceIP\":\"[^\"]*\"' | awk -F'\"' -v w=%s -v p=%s 'BEGIN{n=split(p,P,\" \")} $2==\"id\"{id=$4;next} $2==\"sourceIP\"{s=$4;k=index(w,\" \" s \" \")>0;for(i=1;i<=n&&!k;i++)if(index(s,P[i])==1)k=1;if(k&&id!=\"\")print id;id=\"\"}' > %s",
+		cu, h, shq(base), shq(want), shq(pf), shq(f)));
+	let n = +trim(sh('wc -l < ' + shq(f)));
+	if (n > 0) sh(sprintf("sed 's#^#%s/#' %s | xargs -n 100 %s -s -m 20 -o /dev/null -X DELETE -H %s >/dev/null", base, shq(f), cu, h));
+	sh('rm -f ' + shq(f));
+	return n;
+}
+// 可用内存（MB）：/proc/meminfo 的 MemAvailable，读不到是 null（测试用 CMCP_MEMINFO 换文件）
+function mem_mb() {
+	let m = match(readfile(getenv('CMCP_MEMINFO') ?? '/proc/meminfo') ?? '', /MemAvailable:[ \t]+([0-9]+) kB/);
+	return m ? int(+m[1] / 1024) : null;
+}
 // 发通知（记录 + 推送到手机）
 function notify(lvl, kind, title, body, tag) {
 	sh(sprintf('/usr/sbin/cmcp-notify %s %s %s %s %s', shq(lvl), shq(kind), shq(title), shq(body ?? ''), shq(tag ?? kind)));
@@ -460,4 +479,4 @@ function plan_rules(slots, off) {
 	return out;
 }
 
-export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };
+export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, clash_kill, mem_mb, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };

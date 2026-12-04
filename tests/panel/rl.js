@@ -15,7 +15,7 @@ function handle(m, p) {
 	if (m === 'rl_get') return { devs: S.devs, caps: S.caps, bad: S.bad || null };
 	if (m === 'store_install') { S.calls.push({ m, p }); S.caps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: null }; return { ok: true }; }
 	if (m === 'store_state') return { state: { st: 'ok', what: '安装「kmod-ipt-hashlimit」' } };
-	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps, ...(p.ocf ? { setup: { restarting: true } } : {}) }; }
+	if (m === 'rl_set') { if (p.down || p.up) S.devs[p.mac] = { down: p.down, up: p.up, name: p.name || null }; else delete S.devs[p.mac]; return { devs: S.devs, caps: S.caps, ...(p.ocf ? (S.setupWhy ? { setup_why: S.setupWhy } : { setup: { restarting: true } }) : {}) }; }
 	return mock.respond(m, p);
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => {
@@ -94,6 +94,15 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.locator('.modal').last().locator('[data-r="down"]').fill('10'); await page.locator('.modal').last().locator('[data-v="save"]').click(); await W(800);
 		const s2 = S.calls.filter((c) => c.m === 'rl_set').pop();
 		ok('设置好了：直接存，不带 ocf', s2 && !s2.p.ocf && !/重启 OpenClash/.test(await page.locator('.modal').last().textContent().catch(() => '')));
+		// 12/05 内存保护：设置时内存不够（路由器兜底返回 setup_why）：限速照存，提示原因，不等 OpenClash 重启
+		S.calls = []; S.devs = {}; S.setupWhy = '内存只剩 55 MB，至少要 60 MB 才能设置'; S.caps = { ok: true, mode: 'nft', why: null, warn: '开着「NSS 硬件加速」：直连网站不能限速，走代理的能限速', oc: { run: true, ready: false, live: false, low: null } };
+		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
+		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="rl"]').click(); await W(600);
+		await page.locator('.modal').last().locator('[data-r="down"]').fill('10'); await page.locator('.modal').last().locator('[data-v="save"]').click(); await W(500);
+		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(900);
+		ok('设置时内存不够：限速照存，提示「内存只剩 55 MB，至少要 60 MB 才能设置」', S.devs[TV]?.down === 10000 && /内存只剩 55 MB，至少要 60 MB 才能设置/.test(await page.textContent('#toast')), await page.textContent('#toast'));
+		delete S.setupWhy;
 		S.caps = { ok: false, mode: 'ipt', why: '固件缺 iptables 限速模块（iptables-mod-hashlimit）', warn: null };
 		await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000);
 		await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500);
@@ -126,6 +135,32 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		S.scan = { found: 3, fresh: [], range: '10.0.1.0/24', part: true };
 		await page.click('#dvScan'); await W(900);
 		ok('没有新设备、网段太大只扫了一段：都说清楚', /没有新设备（只扫了 10\.0\.1\.0\/24）/.test(await page.textContent('#toast')));
+		await ctx.close();
+	}
+	// 12/05 内存保护：还没设置、内存不够（不问重启、直接存）；内存不够自动退回中（写几点再试）。四种屏幕都截图看
+	for (const [w, h, tag, dark] of [[390, 844, '手机', false], [320, 640, '小屏 深色', true], [430, 932, '大屏', false], [1280, 800, '电脑', false]]) {
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 800, hasTouch: w < 800, colorScheme: dark ? 'dark' : 'light' });
+		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push(`[${tag}] 页面错误：` + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		const sfx = `${w}${dark ? '-dark' : ''}`, M = () => page.locator('.modal').last();
+		const open = async () => { await page.goto('http://localhost:8177/panel/?p=dev'); await W(2000); await page.locator('#dvList [data-i="1"] [data-more]').click(); await W(500); await M().locator('[data-v="rl"]').click(); await W(600); };
+		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'ipt', why: null, warn: '内存只剩 55 MB，只能限走代理的', oc: { run: true, ready: false, live: false, low: 55 } };
+		await open();
+		ok(`[${tag}] 内存不够设置：弹窗写剩多少内存`, /内存只剩 55 MB，只能限走代理的/.test(await M().textContent()));
+		ok(`[${tag}] 内存不够的提示一行放得下（不掉字）`, await M().locator('.notice').evaluate((n) => n.offsetHeight < 50), String(await M().locator('.notice').evaluate((n) => n.offsetHeight)));
+		ok(`[${tag}] 提示不横向滚动、不截断`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await M().locator('.notice').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+		await page.screenshot({ path: path.join(SHOT, `rl-lowmem-${sfx}.png`) });
+		await M().locator('[data-r="down"]').fill('10'); await M().locator('[data-v="save"]').click(); await W(800);
+		const sl = S.calls.filter((c) => c.m === 'rl_set').pop();
+		ok(`[${tag}] 内存不够设置：直接存，不问重启 OpenClash、不带 ocf`, sl && !sl.p.ocf && sl.p.down === 10000 && /已限速「TV」/.test(await page.textContent('#toast')), JSON.stringify(sl && sl.p));
+		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'ipt', why: null, warn: '内存不够，只限走代理的，18:47 再试', oc: { run: true, ready: true, live: true, mem: { until: 1900003630, mb: 40, n: 1 }, low: null } };
+		await open();
+		ok(`[${tag}] 内存不够退回中：弹窗写几点再试`, /内存不够，只限走代理的，18:47 再试/.test(await M().textContent()));
+		ok(`[${tag}] 退回中的提示一行放得下（不掉字）`, await M().locator('.notice').evaluate((n) => n.offsetHeight < 50), String(await M().locator('.notice').evaluate((n) => n.offsetHeight)));
+		await page.screenshot({ path: path.join(SHOT, `rl-memtrip-${sfx}.png`) });
+		await M().locator('[data-r="down"]').fill('10'); await M().locator('[data-v="save"]').click(); await W(800);
+		const st2 = S.calls.filter((c) => c.m === 'rl_set').pop();
+		ok(`[${tag}] 退回中：设置过了，直接存，不问`, st2 && !st2.p.ocf && !/重启 OpenClash/.test(await M().textContent().catch(() => '')));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

@@ -231,6 +231,8 @@ const guRow = (k, t, v, cls) => `<div class="fld row wfgr" data-gu="${k}" role="
 function guPxRow(g) {
 	const p = g.px || {}, st = (v) => `<div class="fld row"><div class="lb"><b>走代理</b></div><span class="val muted">${v}</span></div>`;
 	if (p.kind === 'oc' && p.live) return `<div class="fld row wfgr wfgsw"><div class="lb"><b>走代理</b></div><label class="sw"><input type="checkbox" data-gupx${g.proxy ? ' checked' : ''} aria-label="访客走代理"><i></i></label></div>`;
+	// 还没生效、可用内存不到 60 MB（12/05 内存保护）：不让设置，只写原因
+	if (p.kind === 'oc' && p.run && p.low != null) return st('内存不够');
 	if (p.kind === 'oc' && p.run) return ME_ROLE.role === 'sub' ? st(p.ready ? '未生效' : '未设置') : guRow('px', '走代理', p.ready ? '未生效' : '未设置', 'muted');
 	if (p.kind === 'oc') return st('OpenClash 没在运行');
 	if (p.kind === 'other') return st('暂不支持该功能');
@@ -238,7 +240,7 @@ function guPxRow(g) {
 }
 // 第一次设置「进 OpenClash」（访客、被限速的设备）：重启 OpenClash，等它起来
 const OCF_TXT = '代理断 10 到 30 秒\n被限速的设备和访客以后也经过它\nOpenClash 卡住时这些设备会断网';
-const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && ME_ROLE.role !== 'sub');
+const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && ME_ROLE.role !== 'sub');
 let OCF_W = 0;
 async function ocfWait() {
 	const me = ++OCF_W;

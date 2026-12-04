@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3f8ec97821f41168.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.783e8897ee9692a7.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -5106,6 +5106,8 @@ function gu_devs(addr) {
 	return n;
 }
 // 代理插件：{ kind: none（没装）| other（不是 OpenClash，暂不支持访客走代理）| oc, name, run, ready（自定义规则里有面板那段）, live（Clash 里生效了）}
+// 第一次设置「进 OpenClash」至少要的可用内存（MB）
+const OCF_MEM = 60;
 function gu_px() {
 	let p = px_detect(true), a = p?.active ?? '', it = null;
 	for (let x in (p?.list ?? [])) if (x.id == a) it = x;
@@ -5113,7 +5115,9 @@ function gu_px() {
 	if (a != 'openclash') return { kind: 'other', name: it.name };
 	let ready = CL.ocf_ready() && uci_get('openclash.config.enable_custom_clash_rules') == '1', live = false;
 	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
-	return { kind: 'oc', name: it.name, run: !!it.running, ready, live };
+	// 还没生效、可用内存不到 60 MB：不让设置（12/05 内存保护第 3 层，跟 cmcp-ratelimit 的 MEM_SETUP 一样）
+	let mb = live ? null : CL.mem_mb();
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null };
 }
 // 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
 function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }
@@ -6878,6 +6882,7 @@ function ocf_install() {
 function ocf_setup0() {
 	let px = gu_px();
 	if (px.kind != 'oc') die('暂不支持该功能');
+	if (px.low != null) die(sprintf('内存只剩 %d MB，至少要 %d MB 才能设置', px.low, OCF_MEM));
 	ocf_install();
 	// 以前建的访客网络补上挡私网那条
 	let fwr = false;
@@ -6913,7 +6918,8 @@ P.rl_set = function(a) {
 	if (down || up) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	// 第一次在 OpenClash 上限速：同时设置「进 OpenClash」（会重启 OpenClash；只有主账号）
 	let r = P.rl_get();
-	if ((down || up) && a?.ocf && ROLE != 'sub') r.setup = ocf_setup0();
+	// 内存不够设置（面板不会发 ocf，这里兜底）：限速照存，只是不设置
+	if ((down || up) && a?.ocf && ROLE != 'sub') { try { r.setup = ocf_setup0(); } catch (e) { r.setup_why = '' + (e?.message ?? e); } }
 	return r;
 };
 

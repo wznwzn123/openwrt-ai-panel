@@ -105,6 +105,19 @@ const ON = () => Object.assign(WIFI.g, { on: true, until: 0, left: 0, forever: t
 		ok(`[${tag}] 设置好了：限速里不再提示加速`, (await last().locator('.gucap .notice').count()) === 0);
 		await last().locator('[data-r="down"]').fill('20'); await last().locator('[data-ok]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 设置好了：直接存，不问`, JSON.stringify(WIFI.gcfg.at(-1)) === JSON.stringify({ limit: { down: 20000, up: 0 } }) && WIFI.ocf.length === 1);
+		// 12/05 内存保护：还没设置、可用内存不到 60 MB：「走代理 内存不够」不能点；访客限速直接存，不问重启
+		WIFI.reset(); WIFI.g.px = { kind: 'oc', name: 'OpenClash', run: true, ready: false, live: false, low: 55 }; ON();
+		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '内存只剩 55 MB，只能限走代理的', oc: { run: true, ready: false, live: false, low: 55 } };
+		await go();
+		const lw = card.locator('.fld.row').filter({ hasText: '走代理' });
+		ok(`[${tag}] 内存不够：「走代理 内存不够」，不能点`, (await lw.count()) === 1 && /内存不够/.test(await lw.textContent()) && !(await lw.getAttribute('data-gu')) && (await lw.locator('.chev').count()) === 0, await lw.textContent());
+		ok(`[${tag}] 内存不够：一行放得下、不横向滚动`, await lw.evaluate((r) => r.offsetHeight < 60) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+		await card.screenshot({ path: path.join(SHOT, `guestpx-lowmem-${sfx}.png`) });
+		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
+		ok(`[${tag}] 内存不够：访客限速里写剩多少内存`, /内存只剩 55 MB，只能限走代理的/.test(await last().textContent()), await last().textContent());
+		await page.screenshot({ path: path.join(SHOT, `guestpx-lowmem-lim-${sfx}.png`) });
+		await last().locator('[data-r="down"]').fill('10'); await last().locator('[data-ok]').click(); await page.waitForTimeout(900);
+		ok(`[${tag}] 内存不够：访客限速直接存，不问重启、不设置`, JSON.stringify(WIFI.gcfg.at(-1)) === JSON.stringify({ limit: { down: 10000, up: 0 } }) && WIFI.ocf.length === 0, JSON.stringify(WIFI.gcfg));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

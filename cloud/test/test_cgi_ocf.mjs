@@ -52,7 +52,9 @@ const reset = () => {
 	CL.live = false; CL.put = []; CL.del = [];
 };
 fs.writeFileSync(D + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30), uci: UCI, uci_dir: CFG, wifi_bin: D + '/wifi', api_base: 'http://127.0.0.1:' + PORT, api_secret: '', custom_dir: OC + '/custom', init_dir: D + '/init.d' }));
-const ENV = { CMCP_SBIN: SB, CMCP_NG_RUN: RUN, CMCP_GUEST_ETC: D, CMCP_UCI: UCI, CMCP_UCI_DIR: CFG, CMCP_OC_DIR: OC, CMCP_GNET: '192.168.66.1', CMCP_GON: '1', CMCP_GADDR4: '', CMCP_GROUTE6: '', FAKE_PX: 'openclash:111' };
+const MI = D + '/meminfo', memi = (mb) => fs.writeFileSync(MI, `MemTotal:  415968 kB\nMemAvailable:   ${mb * 1024} kB\n`);
+memi(200);
+const ENV = { CMCP_MEMINFO: MI, CMCP_SBIN: SB, CMCP_NG_RUN: RUN, CMCP_GUEST_ETC: D, CMCP_UCI: UCI, CMCP_UCI_DIR: CFG, CMCP_OC_DIR: OC, CMCP_GNET: '192.168.66.1', CMCP_GON: '1', CMCP_GADDR4: '', CMCP_GROUTE6: '', FAKE_PX: 'openclash:111' };
 const cgi = (method, params, env = {}) => new Promise((z) => {
 	const msg = { jsonrpc: '2.0', id: 1, method: method.includes('/') ? method : 'panel/' + method, params: params || {}, client: 'panel' }, body = JSON.stringify(msg);
 	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, ...ENV, ...env, CLAUDE_MCP_CONF: D + '/config.json', PATH_INFO: '/tok' + 'q'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
@@ -76,6 +78,14 @@ try {
 	ok('其他插件：ocf_setup 也是「暂不支持该功能」，什么都没改', r.error?.message === '暂不支持该功能' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES);
 	r = await cgi('guest_get');
 	ok('OpenClash 在跑、还没设置：px oc，ready / live 都是 false', r.result?.px?.kind === 'oc' && r.result.px.run === true && r.result.px.ready === false && r.result.px.live === false, JSON.stringify(r.result?.px));
+	ok('内存够：px.low 是 null（面板照常让设置）', r.result?.px?.low === null, JSON.stringify(r.result?.px));
+	// 12/05 内存保护第 3 层：可用内存不到 60 MB 不让设置
+	memi(55);
+	r = await cgi('guest_get');
+	ok('可用内存不到 60 MB：px.low 带剩多少（面板写「内存不够」、不让点）', r.result?.px?.low === 55, JSON.stringify(r.result?.px));
+	r = await cgi('ocf_setup');
+	ok('可用内存不到 60 MB：ocf_setup 不设置，说剩多少、要多少，什么都没改', r.error?.message === '内存只剩 55 MB，至少要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES && !runs(), JSON.stringify(r));
+	memi(200);
 	r = await cgi('guest_cfg', { proxy: true });
 	ok('没设置过：不能开走代理（先设置一次）', /要先设置一次/.test(r.error?.message || '') && !fs.existsSync(D + '/guest.json'));
 	// ---- 设置 ----
@@ -130,6 +140,10 @@ try {
 	fs.writeFileSync('/tmp/dhcp.leases.cmcpocf', '');
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:01', down: 10000, up: 0, ocf: true });
 	ok('设备限速带 ocf：存下限速，同时设置（要重启）', r.result?.devs?.['aa:bb:cc:00:00:01']?.down === 10000 && r.result.setup?.restarting === true && /cmcp_guard/.test(R(OC + '/custom/openclash_custom_rules.list')), JSON.stringify(r).slice(0, 400));
+	reset(); memi(55);
+	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:01', down: 10000, up: 0, ocf: true });
+	ok('设备限速带 ocf、内存不够：限速照存，不设置，带上原因（面板提示）', r.result?.devs?.['aa:bb:cc:00:00:01']?.down === 10000 && !r.result.setup && r.result.setup_why === '内存只剩 55 MB，至少要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES, JSON.stringify(r).slice(0, 400));
+	memi(200);
 	reset();
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:01', down: 10000, up: 0 });
 	ok('不带 ocf：只限速，不动 OpenClash', !r.result?.setup && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES);

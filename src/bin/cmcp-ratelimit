@@ -36,7 +36,7 @@
 // 加不上的记录：/tmp/cmcp_rl.fail {sig, hl, why}；面板读它显示「没生效」，看门狗在设置或模块变了以后才重试
 'use strict';
 import * as L from 'cmcp.lib';
-import { access, readfile, writefile, unlink, stat } from 'fs';
+import { access, readfile, writefile, unlink, stat, open } from 'fs';
 
 const E = getenv('CMCP_RL_ETC') || L.D, TMP = getenv('CMCP_RL_TMP') || '/tmp';
 const F = E + '/ratelimit.json', GF = E + '/guest.json', SIG = TMP + '/cmcp_rl.sig';
@@ -87,6 +87,41 @@ const HL_PKG = 'iptables-mod-hashlimit', HL_WHY = '缺限速模块 ' + HL_PKG;
  * 名单变了只改 cmcp_ocm；看门狗每 30 秒核对一次，OpenClash 重启后自定义防火墙脚本里那一段马上补（cmcp-ratelimit oc）。 */
 const OCF_ST = TMP + '/cmcp_ocf.json', LOCK = TMP + '/cmcp_rl.lock';
 const MACRE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+/* 内存保护（12/05 用户路由器 416 MB、平时只剩 70 MB：一台手机 2000 多个连接进了 Clash，内存用光死机重启。用户弹窗定三层）：
+ * 1. 每台设备（访客按每个 IP）同时最多 OCF_CONN 个连接进 Clash，超出的新连接照旧直连（不限速）。只在 nat 那条链上数（只看新连接）；
+ *    mangle 每个包都过，conncount 每个包要把这台的连接扫一遍、同一个 jiffy 里还会重复记，不加（UDP 靠第 2 层）。防火墙没有这个模块就不加
+ * 2. 可用内存低于 MEM_TRIP、隔 25 秒以上还低（看门狗 30 秒查一次 = 连续两次）：全部退回只限走代理的，断开它们在 Clash 里的连接腾内存，发通知；
+ *    1 小时后可用内存回到 MEM_BACK 以上再进，一天第 3 次就停到第二天 0 点（看门狗原来的保护是剩 30 MB 重启 OpenClash，这一层要在它前面）
+ * 3. 第一次设置时可用内存不到 MEM_SETUP 不让设（40-rl.uc 的 ocf_setup0、gu_px） */
+const OCF_CONN = 200, MEM_TRIP = 50, MEM_BACK = 80, MEM_SETUP = 60, MEMF = TMP + '/cmcp_ocf_mem.json', CCF = TMP + '/cmcp_ocf_cc';
+const NOW = () => +(getenv('CMCP_RL_NOW') ?? time());
+function mem_mb() {
+	let m = match(readfile(getenv('CMCP_RL_MEMINFO') ?? '/proc/meminfo') ?? '', /MemAvailable:[ \t]+([0-9]+) kB/);
+	return m ? int(+m[1] / 1024) : null;
+}
+// 本地时间：今天是哪天、明天 0 点
+const lday = (t) => { let d = localtime(t); return sprintf('%d-%02d-%02d', d.year, d.mon, d.mday); };
+const lmidnight = (t) => { let d = localtime(t); return t - d.hour * 3600 - d.min * 60 - d.sec + 86400; };
+const lhm = (t) => { let d = localtime(t); return sprintf('%02d:%02d', d.hour, d.min); };
+// 防火墙能不能按连接数分（结果存在 /tmp，开机后第一次用到时查）
+function cc_ok() {
+	let e = getenv('CMCP_OCF_CC');
+	if (e != null) return e == '1';
+	let c = readfile(CCF);
+	if (c == '1' || c == '0') return c == '1';
+	let y = false;
+	if (MODE == 'ipt') y = (index(readfile('/proc/net/ip_tables_matches') ?? '', 'connlimit') >= 0 || length(trim(L.sh('ls /lib/modules/*/xt_connlimit.ko 2>/dev/null')))) && trim(L.sh('iptables -m connlimit -h >/dev/null 2>&1 && echo y')) == 'y';
+	else if (MODE == 'nft') {
+		writefile(TMP + '/cmcp_cc.nft', 'add table inet cmcp_cct\nadd set inet cmcp_cct s { type ipv4_addr; size 16; flags dynamic; }\nadd chain inet cmcp_cct c\nadd rule inet cmcp_cct c add @s { ip saddr ct count over 1 } return\n');
+		y = trim(L.sh('nft -c -f ' + L.shq(TMP + '/cmcp_cc.nft') + ' >/dev/null 2>&1 && echo y')) == 'y';
+		unlink(TMP + '/cmcp_cc.nft');
+	}
+	writefile(CCF, y ? '1' : '0');
+	return y;
+}
+const IPT_CC = ' -m connlimit --connlimit-upto ' + OCF_CONN + ' --connlimit-mask 32 --connlimit-saddr';
+const NFT_CC = 'add @cmcp_cc { ip saddr ct count over ' + OCF_CONN + ' } return';
+const NFT_CCSET = 'add set inet fw4 cmcp_cc { type ipv4_addr; size 65535; flags dynamic; }';
 // OpenClash 现在的样子：{ run, ready（自定义规则里有面板那段，开着自定义规则）, live（Clash 里有 cmcp_guard）, mode }
 function oc_st() {
 	let f = getenv('CMCP_OCF_FAKE');
@@ -132,10 +167,10 @@ function ipt_oc(t) {
 	return { ls, pos, jumps, rules: pos ? slice(ls, pos) : [], ok: pos && length(jumps) == 1 && before };
 }
 const ipt_list = (t, ch) => map(filter(split(getenv('CMCP_OCF_IPT_' + uc(t) + '_' + ch) ?? L.sh('iptables -t ' + t + ' -S ' + ch), '\n'), (l) => index(l, '-A ' + ch + ' ') == 0), (l) => substr(l, length(ch) + 4));
-function ipt_ocm(m) {
-	let r = [];
-	for (let n in m.nets) push(r, '-s ' + n + ' -j cmcp_ocf');
-	for (let x in m.macs) push(r, '-m mac --mac-source ' + uc(x) + ' -j cmcp_ocf');
+function ipt_ocm(m, t) {
+	let r = [], cc = t == 'nat' && cc_ok() ? IPT_CC : '';
+	for (let n in m.nets) push(r, '-s ' + n + cc + ' -j cmcp_ocf');
+	for (let x in m.macs) push(r, '-m mac --mac-source ' + uc(x) + cc + ' -j cmcp_ocf');
 	return r;
 }
 const ipt_ocf_off = (t) => ['while iptables -t ' + t + ' -D openclash -j cmcp_ocm 2>/dev/null; do :; done', 'iptables -t ' + t + ' -F cmcp_ocm 2>/dev/null', 'iptables -t ' + t + ' -X cmcp_ocm 2>/dev/null', 'iptables -t ' + t + ' -F cmcp_ocf 2>/dev/null', 'iptables -t ' + t + ' -X cmcp_ocf 2>/dev/null'];
@@ -144,7 +179,7 @@ function ipt_ocf_plan(t, want) {
 	let o = ipt_oc(t);
 	let mine = length(ipt_list(t, 'cmcp_ocm')) || length(ipt_list(t, 'cmcp_ocf')) || (o && length(o.jumps));
 	if (!want || !o || !o.pos) return { has: !!o, need: false, cmds: mine ? ipt_ocf_off(t) : [] };
-	let wm = ipt_ocm(want), sh_ok = o.ok && join('\n', ipt_list(t, 'cmcp_ocf')) == join('\n', o.rules) && lc(join('\n', ipt_list(t, 'cmcp_ocm'))) == lc(join('\n', wm));
+	let wm = ipt_ocm(want, t), sh_ok = o.ok && join('\n', ipt_list(t, 'cmcp_ocf')) == join('\n', o.rules) && lc(join('\n', ipt_list(t, 'cmcp_ocm'))) == lc(join('\n', wm));
 	if (sh_ok) return { has: true, need: true, cmds: [] };
 	let c = ['iptables -t ' + t + ' -N cmcp_ocf 2>/dev/null', 'iptables -t ' + t + ' -F cmcp_ocf'];
 	for (let r in o.rules) push(c, 'iptables -t ' + t + ' -A cmcp_ocf ' + r);
@@ -180,16 +215,19 @@ function nft_oc(ch, ocm) {
 	if (china) { let k = index(ls, china); rules = map(slice(ls, k + 1), (x) => x.r); }
 	return { china, jumps, rules, ok: china && length(jumps) == 1 && before };
 }
-function nft_ocm(m, ocf) {
+function nft_ocm(m, ocf, cc) {
 	let r = [];
-	for (let n in m.nets) push(r, 'ip saddr ' + n + ' jump ' + ocf);
-	for (let x in m.macs) push(r, 'ether saddr ' + x + ' jump ' + ocf);
+	for (let n in m.nets) { if (cc) push(r, 'ip saddr ' + n + ' ' + NFT_CC); push(r, 'ip saddr ' + n + ' jump ' + ocf); }
+	for (let x in m.macs) { if (cc) push(r, 'ether saddr ' + x + ' ' + NFT_CC); push(r, 'ether saddr ' + x + ' jump ' + ocf); }
 	return r;
 }
+const nft_has_set = () => index(getenv('CMCP_OCF_NFTSET') ?? L.sh('nft list set inet fw4 cmcp_cc'), 'cmcp_cc') >= 0;
 function nft_ocf_off(c, ch, ocm, ocf) {
 	let o = nft_oc(ch, ocm);
 	if (o) for (let h in o.jumps) push(c, sprintf('delete rule inet fw4 %s handle %d', ch, h));
 	for (let x in [ocm, ocf]) if (nft_list(x) != null) push(c, 'flush chain inet fw4 ' + x, 'delete chain inet fw4 ' + x);
+	// 数连接的集合只在 nat 那条链里用：链删了再删它
+	if (ocm == 'cmcp_ocm' && nft_has_set()) push(c, 'delete set inet fw4 cmcp_cc');
 }
 function nft_ocf_plan(want) {
 	let c = [], has = false, need = false;
@@ -198,10 +236,11 @@ function nft_ocf_plan(want) {
 		if (o) has = true;
 		if (!want || !o || !o.china) { nft_ocf_off(c, ch, ocm, ocf); continue; }
 		need = true;
-		let wm = nft_ocm(want, ocf), cur = (n) => map(nft_list(n) ?? [], (y) => y.r);
+		let cc = ocm == 'cmcp_ocm' && cc_ok(), wm = nft_ocm(want, ocf, cc), cur = (n) => map(nft_list(n) ?? [], (y) => y.r);
 		if (o.ok && join('\n', cur(ocf)) == join('\n', o.rules) && join('\n', cur(ocm)) == join('\n', wm)) continue;
 		push(c, 'add chain inet fw4 ' + ocf, 'flush chain inet fw4 ' + ocf);
 		for (let r in o.rules) push(c, 'add rule inet fw4 ' + ocf + ' ' + r);
+		if (cc) push(c, NFT_CCSET);
 		push(c, 'add chain inet fw4 ' + ocm, 'flush chain inet fw4 ' + ocm);
 		for (let r in wm) push(c, 'add rule inet fw4 ' + ocm + ' ' + r);
 		for (let h in o.jumps) push(c, sprintf('delete rule inet fw4 %s handle %d', ch, h));
@@ -275,8 +314,15 @@ function caps() {
 	// 还没设置（没有 live）面板让用户设置一次（要重启 OpenClash）；全局模式、这个版本复制不上的照旧提示
 	if (st.run) {
 		let o = L.readj(OCF_ST, null), bad = o?.why && OC_FAIL[o.why] ? OC_FAIL[o.why] : null;
-		oc = { run: true, ready: !!st.ready, live: !!st.live, global: st.mode == 'global', bad };
-		if (a && oc.live && !oc.global && !bad) a = null;
+		let ms = L.readj(MEMF, null), mb = mem_mb(), t = NOW();
+		oc = { run: true, ready: !!st.ready, live: !!st.live, global: st.mode == 'global', bad, mem: null, low: null };
+		// 内存保护：退回中（第 2 层）；还没设置、可用内存不到 60 MB（第 3 层，面板不再让设置）
+		if (ms?.until) oc.mem = { until: ms.until, mb: ms.mb, n: ms.n };
+		if (!oc.live && mb != null && mb < MEM_SETUP) oc.low = mb;
+		if (a && oc.live && !oc.global && !bad && !oc.mem) a = null;
+		// 320 宽的手机上一行放得下（12/05 截图：长了最后两个字掉到下一行）
+		if (a && oc.mem) a = '内存不够，只限走代理的，' + (ms.n >= 3 ? '明天再试' : (t >= ms.until ? '够了就恢复' : lhm(ms.until) + ' 再试'));
+		else if (a && oc.low != null) a = sprintf('内存只剩 %d MB，只能限走代理的', oc.low);
 	}
 	return { ok: !why, mode: MODE, why, pkg, warn: a, oc };
 }
@@ -453,10 +499,51 @@ function limits(force, P, G, B) {
 	unlink(FAILF);
 	return { ok: true, n: length(P), guest: !!G, changed: true };
 }
+// 内存保护第 2 层：看要不要退回、能不能再进。改 w（退回中 on=false why=mem）。返回 { trip: 这次刚退回, back: 这次刚恢复 }
+function ocf_mem(w) {
+	let s = L.readj(MEMF, null), t = NOW(), mb = mem_mb(), ch = false, out = {};
+	if (type(s) != 'object') s = {};
+	let save = () => writefile(MEMF, sprintf('%J', s));
+	if (s.day != lday(t)) { s.day = lday(t); s.n = 0; ch = true; }
+	if (s.until) {
+		if (t >= s.until && mb != null && mb >= MEM_BACK && s.n < 3) { delete s.until; delete s.mb; delete s.low; ch = true; out.back = true; }
+		else { if (ch) save(); if (w.on) { w.on = false; w.why = 'mem'; } return out; }
+	}
+	if (!w.on || mb == null || mb >= MEM_TRIP) {
+		if (s.low) { delete s.low; ch = true; }
+		if (ch) save();
+		return out;
+	}
+	if (!s.low || t - s.low > 300) { s.low = t; save(); return out; }
+	if (t - s.low < 25) { if (ch) save(); return out; }
+	s.n++; s.mb = mb; delete s.low;
+	s.until = s.n >= 3 ? lmidnight(t) : t + 3600;
+	save();
+	w.on = false; w.why = 'mem';
+	return { trip: true, mb, n: s.n, until: s.until };
+}
+// 退回（warn）记下并推送到手机；恢复（info）只记在路由器的事件记录里，不推送
+const NOTI = getenv('CMCP_RL_NOTIFY');
+function notify(lvl, title, body) {
+	if (NOTI) return writefile(NOTI, (readfile(NOTI) ?? '') + sprintf('%J\n', { lvl, title, body }));
+	if (RUN) return;
+	if (lvl == 'warn') return L.notify(lvl, 'mem', title, body, 'ocf_mem');
+	let fh = open(L.D + '/events.log', 'a');
+	if (fh) { fh.write(sprintf('%J\n', { t: time(), lvl, kind: 'mem', msg: title, detail: body, from: 0, to: 0 })); fh.close(); }
+}
+// 退回时断开进了 Clash 的那些设备的连接（访客按网段前缀），腾出内存；OpenClash 不重启，家里别的设备不受影响
+function ocf_kill(P, G) {
+	let ips = [], pfx = G ? [replace(G.net, /0\/24$/, '')] : [];
+	for (let x in P) for (let ip in x.ips) if (!v6(ip)) push(ips, ip);
+	if (RUN) { run(['ocf_kill ' + join(',', ips) + ' ' + join(',', pfx)]); return 0; }
+	return L.clash_kill(ips, pfx);
+}
 function apply0(force) {
 	let P = plan(), G = guest();
 	ocf_rules();
-	let w = ocf_want(G), B = w.on ? w.m.macs : [];
+	let w = ocf_want(G);
+	let mt = MODE == 'none' ? {} : ocf_mem(w);
+	let B = w.on ? w.m.macs : [];
 	let r = limits(force, P, G, B);
 	// 进 OpenClash：要进、上次进了或者上次想进（要撤掉或者重试）才核对，别的路由器不多跑命令。复制不上的 10 分钟再试
 	let prev = L.readj(OCF_ST, null);
@@ -465,6 +552,14 @@ function apply0(force) {
 		r.oc = o.on;
 		if (o.why && OC_FAIL[o.why]) r.oc_why = OC_FAIL[o.why];
 	}
+	if (mt.trip) {
+		let k = ocf_kill(P, G);
+		notify('warn', sprintf('内存只剩 %d MB：限速暂时只管走代理的流量', mt.mb),
+			'被限速的设备和访客不再经过 OpenClash' + (k ? sprintf('，断开了它们的 %d 个连接', k) : '') + '。' +
+			(mt.n >= 3 ? '今天第 3 次，明天再恢复' : lhm(mt.until) + ' 以后内存够了自动恢复'));
+		r.oc_mem = true;
+	}
+	if (mt.back) notify('info', '内存够了：被限速的设备又经过 OpenClash', '直连的流量也能限速了');
 	return r;
 }
 function apply(force) {
@@ -480,7 +575,7 @@ function off() {
 		if (length(c)) { writefile(TMP + '/cmcp_ocf.nft', join('\n', c) + '\n'); run(['nft -f ' + L.shq(TMP + '/cmcp_ocf.nft')]); }
 	}
 	else if (MODE == 'ipt') run([...ipt_cmds([], null), ...ipt6b_cmds([]), ...ipt_ocf_off('nat'), ...ipt_ocf_off('mangle')]);
-	unlink(SIG); unlink(FAILF); unlink(OCF_ST);
+	unlink(SIG); unlink(FAILF); unlink(OCF_ST); unlink(MEMF);
 }
 
 let cmd = ARGV[0];

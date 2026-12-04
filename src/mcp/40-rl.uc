@@ -57,6 +57,7 @@ function ocf_install() {
 function ocf_setup0() {
 	let px = gu_px();
 	if (px.kind != 'oc') die('暂不支持该功能');
+	if (px.low != null) die(sprintf('内存只剩 %d MB，至少要 %d MB 才能设置', px.low, OCF_MEM));
 	ocf_install();
 	// 以前建的访客网络补上挡私网那条
 	let fwr = false;
@@ -92,7 +93,8 @@ P.rl_set = function(a) {
 	if (down || up) rl_apply(); else sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	// 第一次在 OpenClash 上限速：同时设置「进 OpenClash」（会重启 OpenClash；只有主账号）
 	let r = P.rl_get();
-	if ((down || up) && a?.ocf && ROLE != 'sub') r.setup = ocf_setup0();
+	// 内存不够设置（面板不会发 ocf，这里兜底）：限速照存，只是不设置
+	if ((down || up) && a?.ocf && ROLE != 'sub') { try { r.setup = ocf_setup0(); } catch (e) { r.setup_why = '' + (e?.message ?? e); } }
 	return r;
 };
 

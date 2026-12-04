@@ -143,6 +143,8 @@ function gu_devs(addr) {
 	return n;
 }
 // 代理插件：{ kind: none（没装）| other（不是 OpenClash，暂不支持访客走代理）| oc, name, run, ready（自定义规则里有面板那段）, live（Clash 里生效了）}
+// 第一次设置「进 OpenClash」至少要的可用内存（MB）
+const OCF_MEM = 60;
 function gu_px() {
 	let p = px_detect(true), a = p?.active ?? '', it = null;
 	for (let x in (p?.list ?? [])) if (x.id == a) it = x;
@@ -150,7 +152,9 @@ function gu_px() {
 	if (a != 'openclash') return { kind: 'other', name: it.name };
 	let ready = CL.ocf_ready() && uci_get('openclash.config.enable_custom_clash_rules') == '1', live = false;
 	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
-	return { kind: 'oc', name: it.name, run: !!it.running, ready, live };
+	// 还没生效、可用内存不到 60 MB：不让设置（12/05 内存保护第 3 层，跟 cmcp-ratelimit 的 MEM_SETUP 一样）
+	let mb = live ? null : CL.mem_mb();
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null };
 }
 // 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
 function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }

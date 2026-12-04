@@ -25,7 +25,10 @@ for (const d of [LIBD + '/cmcp', TMP, ETC, D + '/sys/module', OC + '/custom', OC
 fs.copyFileSync(path.resolve('../src/lib/lib.uc'), LIBD + '/cmcp/lib.uc');
 const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
 const LIVE = '{"run":true,"ready":true,"live":true,"mode":"rule"}';
-const BASE = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_LEASES: D + '/leases', CMCP_RL_NEIGH: D + '/neigh', CMCP_RL_INC: D + '/inc.nft', CMCP_RL_SYS: D + '/sys', CMCP_RL_HASHLIMIT: '1', CMCP_RL_OFFLOAD: '0' };
+const BASE = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_LEASES: D + '/leases', CMCP_RL_NEIGH: D + '/neigh', CMCP_RL_INC: D + '/inc.nft', CMCP_RL_SYS: D + '/sys', CMCP_RL_HASHLIMIT: '1', CMCP_RL_OFFLOAD: '0', CMCP_OCF_CC: '1', CMCP_RL_MEMINFO: D + '/meminfo' };
+const mem = (mb) => fs.writeFileSync(D + '/meminfo', `MemTotal:         415968 kB\nMemFree:           23896 kB\nMemAvailable:   ${mb * 1024} kB\n`);
+mem(200);
+const CC = ' -m connlimit --connlimit-upto 200 --connlimit-mask 32 --connlimit-saddr';
 const rl = (cmd, env = {}) => {
 	const r = spawnSync('sh', ['-c', UC + ` -L '${LIBD}/*.uc' ` + JSON.stringify(path.resolve('../src/bin/cmcp-ratelimit')) + ' ' + cmd], { encoding: 'utf8', env: { ...process.env, ...BASE, CMCP_OCF_FAKE: LIVE, ...env } });
 	return (r.stdout || '') + (r.stderr || '');
@@ -62,7 +65,8 @@ try {
 	let nat = S('nat', 'openclash'), ci = nat.findIndex((l) => /china_ip_route dst/.test(l));
 	ok('fw3 nat：china 那条前面正好一条跳到 cmcp_ocm，别的没动', ci > 0 && nat[ci - 1] === '-j cmcp_ocm' && nat.filter((l) => l === '-j cmcp_ocm').length === 1 && JSON.stringify(nat.filter((l) => l !== '-j cmcp_ocm')) === JSON.stringify(OC_NAT), nat.join('\n'));
 	ok('fw3 nat：cmcp_ocf 是 china 后面那条（转给 Clash）', JSON.stringify(S('nat', 'cmcp_ocf')) === JSON.stringify(['-p tcp -j REDIRECT --to-ports 7892']), S('nat', 'cmcp_ocf').join('\n'));
-	ok('fw3 nat：cmcp_ocm 是访客网段 + 被限速设备的 MAC', JSON.stringify(S('nat', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-s 192.168.66.0/24 -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:01 -j cmcp_ocf']), S('nat', 'cmcp_ocm').join('\n'));
+	ok('fw3 nat：cmcp_ocm 是访客网段 + 被限速设备的 MAC，每个 IP 最多 200 个连接进（超出的照旧直连）', JSON.stringify(S('nat', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-s 192.168.66.0/24' + CC + ' -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:01' + CC + ' -j cmcp_ocf']), S('nat', 'cmcp_ocm').join('\n'));
+	ok('fw3 mangle：cmcp_ocm 不数连接（每个包都过这里，数连接只在 nat 看新连接时做）', JSON.stringify(S('mangle', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-s 192.168.66.0/24 -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:01 -j cmcp_ocf']), S('mangle', 'cmcp_ocm').join('\n'));
 	let mg = S('mangle', 'openclash'), mi = mg.findIndex((l) => /china_ip_route dst/.test(l));
 	ok('fw3 mangle：china 前面一条跳转，cmcp_ocf 是后面三条原样（UPnP、ICMP 标记、UDP 标记）', mi > 0 && mg[mi - 1] === '-j cmcp_ocm' && JSON.stringify(S('mangle', 'cmcp_ocf')) === JSON.stringify(OC_MG.slice(5)), S('mangle', 'cmcp_ocf').join('\n'));
 	ok('fw3：被限速设备的 IPv6 不上外网（只从 FORWARD 跳）', /-A FORWARD -j CMCP_RL6B/.test(sh('ip6tables -S FORWARD')) && /-A CMCP_RL6B -m mac --mac-source aa:bb:cc:00:00:01 -j REJECT --reject-with icmp6-adm-prohibited/i.test(sh('ip6tables -S CMCP_RL6B')) && !/CMCP_RL6B/.test(sh('ip6tables -S INPUT') + sh('ip6tables -S OUTPUT')), sh('ip6tables -S'));
@@ -74,10 +78,69 @@ try {
 	rl('check', E3);
 	nat = S('nat', 'openclash'); ci = nat.findIndex((l) => /china_ip_route dst/.test(l));
 	ok('fw3：OpenClash 重建了链，check 补回跳转（还是一条、在 china 前面）', nat[ci - 1] === '-j cmcp_ocm' && nat.filter((l) => l === '-j cmcp_ocm').length === 1 && S('mangle', 'openclash').filter((l) => l === '-j cmcp_ocm').length === 1, nat.join('\n'));
+	// 防火墙没有数连接的模块：不数，照样进
+	rl('check', { ...E3, CMCP_OCF_CC: '0' });
+	ok('fw3：没有 connlimit 模块：cmcp_ocm 不数连接，照样进', JSON.stringify(S('nat', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-s 192.168.66.0/24 -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:01 -j cmcp_ocf']), S('nat', 'cmcp_ocm').join('\n'));
+	rl('check', E3);
+	// ---------- 内存保护第 2 层：可用内存不够自动退回（12/05 用户路由器内存用光死机）----------
+	{
+		const MF = TMP + '/cmcp_ocf_mem.json', NF = D + '/notify.log', KF = D + '/kill.log';
+		fs.mkdirSync(D + '/sysnss/module/qca_nss_ecm', { recursive: true });
+		fs.writeFileSync(D + '/curl', `#!/bin/sh\nfor a in "$@"; do [ "$a" = DELETE ] && del=1; done\nif [ "$del" = 1 ]; then for a in "$@"; do case "$a" in http*) echo "$a" >> ${KF};; esac; done; exit 0; fi\nprintf '%s' '{"connections":[{"id":"aa-1","metadata":{"network":"tcp","sourceIP":"192.168.1.20","uid":0}},{"id":"bb-2","metadata":{"sourceIP":"192.168.66.9"}},{"id":"cc-3","metadata":{"sourceIP":"192.168.1.200"}}]}'\n`);
+		fs.chmodSync(D + '/curl', 0o755);
+		const T0 = 1900000000, mid = (t) => Math.floor(t / 86400) * 86400 + 86400;
+		const EM = (t) => ({ ...E3, CMCP_RL_NOW: String(t), CMCP_RL_NOTIFY: NF, CMCP_CURL: D + '/curl', TZ: 'UTC' });
+		const notes = () => (fs.existsSync(NF) ? fs.readFileSync(NF, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+		const ms = () => JSON.parse(fs.readFileSync(MF, 'utf8'));
+		const inOc = () => S('nat', 'openclash').includes('-j cmcp_ocm');
+		mem(40); rl('check', EM(T0));
+		ok('内存保护：第一次低于 50 MB 先记下，不退回', inOc() && ms().low === T0, JSON.stringify(ms()));
+		rl('check', EM(T0 + 10));
+		ok('内存保护：不到 25 秒（同一轮面板又调了一次）不退回', inOc());
+		rl('check', EM(T0 + 30));
+		let m = ms(), nt = notes();
+		ok('内存保护：隔 30 秒还低于 50 MB：退回（跳转、IPv6 那条都撤），状态写 mem，1 小时后再试', !inOc() && !/CMCP_RL6B/.test(sh('ip6tables -S')) && st()?.why === 'mem' && m.until === T0 + 30 + 3600 && m.n === 1 && m.mb === 40, JSON.stringify(m) + JSON.stringify(st()));
+		ok('内存保护：限速规则照旧在（走代理的照样限）', /cmcprl_d0/.test(sh('iptables -S CMCP_RL')));
+		ok('内存保护：断开这台设备和访客在 Clash 里的连接，别的设备的不断', fs.existsSync(KF) && fs.readFileSync(KF, 'utf8').trim().split('\n').sort().join(',') === 'http://127.0.0.1:9090/connections/aa-1,http://127.0.0.1:9090/connections/bb-2', fs.existsSync(KF) ? fs.readFileSync(KF, 'utf8') : '没断');
+		ok('内存保护：推送通知，写剩多少内存、断了几个、几点恢复', nt.length === 1 && nt[0].lvl === 'warn' && nt[0].title === '内存只剩 40 MB：限速暂时只管走代理的流量' && nt[0].body === '被限速的设备和访客不再经过 OpenClash，断开了它们的 2 个连接。18:47 以后内存够了自动恢复', JSON.stringify(nt));
+		let cm = JSON.parse(rl('caps', { ...EM(T0 + 60), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
+		ok('内存保护：caps 带 oc.mem，提示改成「内存不够，只限走代理的，几点再试」', cm.oc?.mem?.until === T0 + 3630 && cm.warn === '内存不够，只限走代理的，18:47 再试', JSON.stringify(cm));
+		mem(90); rl('check', EM(T0 + 600));
+		ok('内存保护：内存回来了、不到 1 小时：不进', !inOc() && st()?.why === 'mem');
+		mem(70); rl('check', EM(T0 + 30 + 3601));
+		ok('内存保护：到 1 小时、可用不到 80 MB：不进', !inOc());
+		cm = JSON.parse(rl('caps', { ...EM(T0 + 30 + 3601), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
+		ok('内存保护：到点了还不够：提示写「够了就恢复」', cm.warn === '内存不够，只限走代理的，够了就恢复', cm.warn);
+		mem(90); rl('check', EM(T0 + 30 + 3602));
+		nt = notes();
+		ok('内存保护：到点、可用 80 MB 以上：又进了，记一条（info，不推送）', inOc() && st()?.on === true && !ms().until && nt.length === 2 && nt[1].lvl === 'info' && nt[1].title === '内存够了：被限速的设备又经过 OpenClash', JSON.stringify(nt));
+		cm = JSON.parse(rl('caps', { ...EM(T0 + 30 + 3602), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
+		ok('内存保护：恢复以后 caps 不再带 mem、不提示', cm.oc?.mem === null && cm.warn === null, JSON.stringify(cm));
+		mem(40); rl('check', EM(T0 + 5000)); mem(60); rl('check', EM(T0 + 5030)); mem(40); rl('check', EM(T0 + 5060));
+		ok('内存保护：中间回到 50 MB 以上就重新算', inOc() && ms().low === T0 + 5060, JSON.stringify(ms()));
+		rl('check', EM(T0 + 5090));
+		ok('内存保护：第 2 次退回', !inOc() && ms().n === 2);
+		mem(90); rl('check', EM(T0 + 5090 + 3601));
+		mem(40); rl('check', EM(T0 + 9000)); rl('check', EM(T0 + 9030));
+		m = ms(); nt = notes();
+		ok('内存保护：一天第 3 次：停到第二天 0 点，通知写「明天再恢复」', !inOc() && m.n === 3 && m.until === mid(T0 + 9030) && /今天第 3 次，明天再恢复$/.test(nt[nt.length - 1].body), JSON.stringify(m) + JSON.stringify(nt[nt.length - 1]));
+		cm = JSON.parse(rl('caps', { ...EM(T0 + 9100), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
+		ok('内存保护：第 3 次以后提示写「明天再试」', cm.warn === '内存不够，只限走代理的，明天再试', cm.warn);
+		mem(90); rl('check', EM(mid(T0 + 9030) - 60));
+		ok('内存保护：还没到 0 点不进', !inOc());
+		rl('check', EM(mid(T0 + 9030) + 5));
+		ok('内存保护：第二天、内存够：又进了，次数从 0 算', inOc() && ms().n === 0 && !ms().until, JSON.stringify(ms()));
+		const n0 = notes().length;
+		setLimits({}, null); mem(40); rl('check', EM(mid(T0 + 9030) + 100)); rl('check', EM(mid(T0 + 9030) + 140));
+		ok('内存保护：没有被限速的设备和访客：内存低也不退回、不发通知', notes().length === n0 && !ms().until && !ms().low, JSON.stringify(ms()));
+		mem(200); fs.rmSync(MF, { force: true }); fs.rmSync(NF, { force: true });
+		setLimits({ [MAC]: { down: 10000, up: 5000 } }, { down: 10000, up: 5000 });
+		rl('check', E3);
+	}
 	// 名单变：取消访客限速、多一台设备
 	setLimits({ [MAC]: { down: 10000 }, [MAC2]: { up: 2000 } }, null);
 	rl('check', E3);
-	ok('fw3：名单变了只改 cmcp_ocm（访客没限速就不进）', JSON.stringify(S('nat', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-m mac --mac-source aa:bb:cc:00:00:01 -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:02 -j cmcp_ocf']) && S('nat', 'openclash').filter((l) => l === '-j cmcp_ocm').length === 1, S('nat', 'cmcp_ocm').join('\n'));
+	ok('fw3：名单变了只改 cmcp_ocm（访客没限速就不进）', JSON.stringify(S('nat', 'cmcp_ocm').map((l) => l.toLowerCase())) === JSON.stringify(['-m mac --mac-source aa:bb:cc:00:00:01' + CC + ' -j cmcp_ocf', '-m mac --mac-source aa:bb:cc:00:00:02' + CC + ' -j cmcp_ocf']) && S('nat', 'openclash').filter((l) => l === '-j cmcp_ocm').length === 1, S('nat', 'cmcp_ocm').join('\n'));
 	// 不满足条件：OpenClash 里面板那段没生效 / 全局模式 / 没在跑
 	rl('check', { ...E3, CMCP_OCF_FAKE: '{"run":true,"ready":true,"live":false,"mode":"rule"}' });
 	ok('fw3：面板那段没生效：全部撤掉（跳转、两条链、IPv6 那条）', !/cmcp_ocm/.test(sh('iptables-save -t nat') + sh('iptables-save -t mangle')) && !/CMCP_RL6B/.test(sh('ip6tables -S')) && st()?.on === false && st()?.why === 'setup', JSON.stringify(st()));
@@ -153,7 +216,9 @@ ${NFT_MG.map((r) => 'add rule inet fw4 openclash_mangle ' + r).join('\n')}
 	let oc4 = NL('openclash'), c4 = oc4.findIndex((l) => /@china_ip_route /.test(l));
 	ok('fw4：apply 报进了，china 前面一条 jump cmcp_ocm', o.oc === true && c4 > 0 && oc4[c4 - 1] === 'jump cmcp_ocm' && oc4.filter((l) => l === 'jump cmcp_ocm').length === 1, JSON.stringify(o) + '\n' + oc4.join('\n') + '\n' + fs.readFileSync(TMP + '/cmcp_ocf.nft', 'utf8'));
 	ok('fw4：cmcp_ocf 是 china 后面那条（redirect）', JSON.stringify(NL('cmcp_ocf')) === JSON.stringify(['ip protocol tcp counter redirect to :7892']), NL('cmcp_ocf').join('\n'));
-	ok('fw4：cmcp_ocm 是访客网段 + 设备 MAC', JSON.stringify(NL('cmcp_ocm')) === JSON.stringify(['ip saddr 192.168.66.0/24 jump cmcp_ocf', 'ether saddr aa:bb:cc:00:00:01 jump cmcp_ocf']), NL('cmcp_ocm').join('\n'));
+	const NCC = ' add @cmcp_cc { ip saddr ct count over 200 } return';
+	ok('fw4：cmcp_ocm 是访客网段 + 设备 MAC，每个 IP 超过 200 个连接的照旧直连', JSON.stringify(NL('cmcp_ocm')) === JSON.stringify(['ip saddr 192.168.66.0/24' + NCC, 'ip saddr 192.168.66.0/24 jump cmcp_ocf', 'ether saddr aa:bb:cc:00:00:01' + NCC, 'ether saddr aa:bb:cc:00:00:01 jump cmcp_ocf']) && /set cmcp_cc \{[^}]*type ipv4_addr[^}]*flags dynamic/.test(sh('nft list set inet fw4 cmcp_cc')), NL('cmcp_ocm').join('\n'));
+	ok('fw4 mangle：cmcp_ocm_m 不数连接', JSON.stringify(NL('cmcp_ocm_m')) === JSON.stringify(['ip saddr 192.168.66.0/24 jump cmcp_ocf_m', 'ether saddr aa:bb:cc:00:00:01 jump cmcp_ocf_m']), NL('cmcp_ocm_m').join('\n'));
 	let mg4 = NL('openclash_mangle'), m4 = mg4.findIndex((l) => /@china_ip_route /.test(l));
 	ok('fw4 mangle：china 前面跳转，cmcp_ocf_m 是后面两条（UPnP、TPROXY）', mg4[m4 - 1] === 'jump cmcp_ocm_m' && NL('cmcp_ocf_m').length === 2 && /jump openclash_upnp/.test(NL('cmcp_ocf_m')[0]) && /tproxy ip to 127\.0\.0\.1:7895/.test(NL('cmcp_ocf_m')[1]), NL('cmcp_ocf_m').join('\n'));
 	ok('fw4：被限速设备的 IPv6 不上外网（限速表的 forward 链）', /ether saddr aa:bb:cc:00:00:01 reject with icmpv6 (type )?admin-prohibited/.test(sh('nft list table inet cmcp_rl')), sh('nft list table inet cmcp_rl'));
@@ -166,13 +231,13 @@ ${NFT_MG.map((r) => 'add rule inet fw4 openclash_mangle ' + r).join('\n')}
 	ok('fw4：OpenClash 重建了链（flush 掉跳转），check 补回', oc4[c4 - 1] === 'jump cmcp_ocm' && oc4.filter((l) => l === 'jump cmcp_ocm').length === 1 && NL('openclash_mangle').filter((l) => l === 'jump cmcp_ocm_m').length === 1, oc4.join('\n'));
 	setLimits({ [MAC2]: { down: 1000 } }, null);
 	rl('check', E4);
-	ok('fw4：名单变了只改 cmcp_ocm', JSON.stringify(NL('cmcp_ocm')) === JSON.stringify(['ether saddr aa:bb:cc:00:00:02 jump cmcp_ocf']), NL('cmcp_ocm').join('\n'));
+	ok('fw4：名单变了只改 cmcp_ocm', JSON.stringify(NL('cmcp_ocm')) === JSON.stringify(['ether saddr aa:bb:cc:00:00:02' + NCC, 'ether saddr aa:bb:cc:00:00:02 jump cmcp_ocf']), NL('cmcp_ocm').join('\n'));
 	rl('check', { ...E4, CMCP_OCF_FAKE: '{"run":true,"ready":false,"live":false,"mode":"rule"}' });
-	ok('fw4：不满足条件全部撤掉', !/cmcp_oc/.test(sh('nft list table inet fw4')) && JSON.stringify(NL('openclash')) === OC0 && JSON.stringify(NL('openclash_mangle')) === MG0, sh('nft list table inet fw4') + fs.readFileSync(TMP + '/cmcp_ocf.nft', 'utf8'));
+	ok('fw4：不满足条件全部撤掉（连数连接的集合）', !/cmcp_oc|cmcp_cc/.test(sh('nft list table inet fw4')) && JSON.stringify(NL('openclash')) === OC0 && JSON.stringify(NL('openclash_mangle')) === MG0, sh('nft list table inet fw4') + fs.readFileSync(TMP + '/cmcp_ocf.nft', 'utf8'));
 	setLimits({ [MAC]: { down: 10000 } }, null);
 	rl('check', E4);
 	rl('off', E4);
-	ok('fw4：off 删干净，OpenClash 的规则一条没少', !/cmcp_oc/.test(sh('nft list ruleset')) && !/cmcp_rl/.test(sh('nft list tables')) && JSON.stringify(NL('openclash')) === OC0 && JSON.stringify(NL('openclash_mangle')) === MG0);
+	ok('fw4：off 删干净（连数连接的集合），OpenClash 的规则一条没少', !/cmcp_oc|cmcp_cc/.test(sh('nft list ruleset')) && !/cmcp_rl/.test(sh('nft list tables')) && JSON.stringify(NL('openclash')) === OC0 && JSON.stringify(NL('openclash_mangle')) === MG0);
 	// nft 不认复制过去的规则（各版本 OpenClash 写法不一样）：整个事务没生效，撤掉、说「暂不支持」，OpenClash 的不动
 	fs.rmSync(TMP + '/cmcp_ocf.json', { force: true });
 	o = JSON.parse(rl('apply', { ...E4, CMCP_OCF_NFTL_openclash: 'table inet fw4 {\n\tchain openclash {\n\t\tip daddr @china_ip_route counter packets 0 bytes 0 return # handle 900\n\t\tbogus thing counter packets 0 bytes 0 # handle 901\n\t}\n}\n' }) || '{}');
