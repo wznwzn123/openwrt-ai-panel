@@ -609,7 +609,7 @@
 "设备":"Devices",
 "访客 Wi-Fi 跟家里隔开":"Guest Wi-Fi kept apart from home",
 "访客扫码就能连":"Guests join by scanning a code",
-"访客走单独的网络和防火墙区域：防火墙只放行访客上外网，不放行到家里设备和路由器后台的连接，访客之间也互相隔开；每次打开换新密码，到时间自动关。":"Guests use a separate network and firewall zone: the firewall only lets guests reach the internet, not home devices or the router admin page, and guests are isolated from each other. Each time it’s turned on the password changes, and it turns off automatically when time’s up.",
+"访客走单独的网络和防火墙区域：防火墙只放行访客上外网，不放行到家里设备、光猫、上级路由器和路由器后台的连接，访客之间也互相隔开；用 OpenClash 的，访客借代理也连不到这些地址；密码默认每次打开换新，定了时间的到点自动关。":"Guests use a separate network and firewall zone: the firewall only lets guests reach the internet, not home devices, the modem, the upstream router or the router admin page, and guests are isolated from each other. With OpenClash, guests can’t reach these addresses through the proxy either. By default the password changes each time it is turned on, and a timed guest Wi-Fi turns off when time is up.",
 "试了好几次，或者官网在防攻击":"Too many tries, or the website is under attack protection",
 "试密码会被拉黑":"Password guessing gets blocked",
 "试用到期后申请续期或输续期码":"After the trial, request a renewal or enter a renewal code",
