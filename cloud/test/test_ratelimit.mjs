@@ -86,8 +86,31 @@ try {
 	fs.writeFileSync(ETC + '/ratelimit.json', '{}');
 	clr(); await rl('apply', { CMCP_RL_MODE: 'ipt', CMCP_RL_GNET: '192.168.66.1' });
 	const gi = runs();
-	ok('iptables：访客网段不带 --hashlimit-mode（一个桶）', /iptables -A CMCP_RL -d 192\.168\.66\.0\/24 -m hashlimit --hashlimit-name cmcprl_gd --hashlimit-above 2500kb\/s -j DROP/.test(gi) && /iptables -A CMCP_RL -s 192\.168\.66\.0\/24 -m hashlimit --hashlimit-name cmcprl_gu --hashlimit-above 500kb\/s -j DROP/.test(gi) && !/hashlimit-mode[^\n]*66\.0/.test(gi), gi);
+	ok('iptables：访客网段不带 --hashlimit-mode（一个桶）', /iptables -A CMCP_RL -d 192\.168\.66\.0\/24 -m conntrack --ctdir REPLY -m hashlimit --hashlimit-name cmcprl_gd --hashlimit-above 2500kb\/s -j DROP/.test(gi) && /iptables -A CMCP_RL -s 192\.168\.66\.0\/24 -m conntrack --ctdir ORIGINAL -m hashlimit --hashlimit-name cmcprl_gu --hashlimit-above 500kb\/s -j DROP/.test(gi) && !/hashlimit-mode[^\n]*66\.0/.test(gi), gi);
 	ok('iptables：访客已建立的连接放行（不进 FLOWOFFLOAD），三个钩子都跳过来；ip6tables 不加访客', /-A CMCP_RL -s 192\.168\.66\.0\/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT/.test(gi) && /iptables -I INPUT 1 -j CMCP_RL/.test(gi) && !/ip6tables -A CMCP_RL -[ds] 192\.168/.test(gi) && /ip6tables -X CMCP_RL/.test(gi), gi);
+	// 12/05 用户路由器实测：访客走 OpenClash（REDIRECT）时，路由器发给访客的包源地址是路由器的访客地址（也在访客网段里），
+	// 访客发给路由器的包目标地址也是它，原来按网段配 -d / -s 两条都会算上 → 下载也吃上传的额度（测 9.91、实际只放行 5 Mbps）。
+	// 改成按连接方向：访客收到的（REPLY）算下载、访客发出的（ORIGINAL）算上传。这里用真的 iptables 在 unshare -rn 里跑流量
+	ok('iptables：访客下载只看收到的方向、上传只看发出的方向', /-A CMCP_RL -d 192\.168\.66\.0\/24 -m conntrack --ctdir REPLY -m hashlimit --hashlimit-name cmcprl_gd/.test(gi) && /-A CMCP_RL -s 192\.168\.66\.0\/24 -m conntrack --ctdir ORIGINAL -m hashlimit --hashlimit-name cmcprl_gu/.test(gi), gi);
+	if (spawnSync('sh', ['-c', 'command -v unshare && command -v iptables && command -v python3 && unshare -rn iptables -m hashlimit -h >/dev/null 2>&1']).status === 0) {
+		const PY = path.resolve('test/rl_guestdir.py');
+		const live = async (lim, dir) => {
+			fs.writeFileSync(ETC + '/guest.json', JSON.stringify({ limit: lim }));
+			clr(); await rl('apply', { CMCP_RL_MODE: 'ipt', CMCP_RL_GNET: '127.0.0.1' });
+			const cmds = runs().split('\n').filter((l) => /^(while )?iptables /.test(l)).join('\n');
+			fs.writeFileSync(D + '/gd.sh', `python3 ${JSON.stringify(PY)} lo\n${cmds}\npython3 ${JSON.stringify(PY)} ${dir}\n`);
+			const r = spawnSync('unshare', ['-rn', 'sh', D + '/gd.sh'], { encoding: 'utf8' });
+			return { n: +((r.stdout || '').trim().split('\n').pop()), err: r.stderr };
+		};
+		let t = await live({ down: 100000, up: 16 }, 'down');
+		ok('真 iptables：访客上传只有 16 kbit/s，经 OpenClash 的下载不被上传额度卡（200 个包都到）', t.n >= 190, JSON.stringify(t));
+		t = await live({ down: 16, up: 100000 }, 'up');
+		ok('真 iptables：访客下载只有 16 kbit/s，经 OpenClash 的上传不被下载额度卡（200 个包都到）', t.n >= 190, JSON.stringify(t));
+		t = await live({ down: 16, up: 100000 }, 'down');
+		ok('真 iptables：访客下载 16 kbit/s 照样限住（200 个包只到几个）', t.n >= 0 && t.n < 50, JSON.stringify(t));
+		t = await live({ down: 100000, up: 16 }, 'up');
+		ok('真 iptables：访客上传 16 kbit/s 照样限住', t.n >= 0 && t.n < 50, JSON.stringify(t));
+	}
 	fs.writeFileSync(ETC + '/guest.json', JSON.stringify({ limit: { down: 0, up: 0 } }));
 	clr(); await rl('check', { CMCP_RL_GNET: '192.168.66.1' });
 	ok('访客限速取消：规则删掉', /nft delete table inet cmcp_rl/.test(runs()) && !/nft -f/.test(runs()) && !fs.existsSync(INC), runs());
@@ -119,10 +142,16 @@ try {
 	ok('设置和模块都没变：看门狗不再每 30 秒白试', runs() === '', runs());
 	fs.writeFileSync(HX, '');
 	clr(); ar = JSON.parse(await rl('check', { ...EG, CMCP_RL_HLGOT: '2' }) || 'null'); lg = runs();
-	ok('装好模块以后：看门狗自己补上规则，删掉失败记录', /iptables -A CMCP_RL -d 192\.168\.33\.0\/24 -m hashlimit --hashlimit-name cmcprl_gd/.test(lg) && !fs.existsSync(FAILF) && fs.existsSync(SIGF), lg);
+	ok('装好模块以后：看门狗自己补上规则，删掉失败记录', /iptables -A CMCP_RL -d 192\.168\.33\.0\/24 -m conntrack --ctdir REPLY -m hashlimit --hashlimit-name cmcprl_gd/.test(lg) && !fs.existsSync(FAILF) && fs.existsSync(SIGF), lg);
 	// 升级：老版本写的 sig（没有 v2、没核对过）跟这次设置一样，看门狗也要重新生成、核对一次
 	fs.rmSync(HX); fs.rmSync(FAILF, { force: true });
-	fs.writeFileSync(SIGF, fs.readFileSync(SIGF, 'utf8').replace(/^v2\|/, ''));
+	// 12/05：fw3 有访客限速的 sig 是 v3（访客按连接方向分）；6.2.0 写的 v2 跟这次设置一样，热补丁后看门狗也要换掉旧规则
+	const sig3 = fs.readFileSync(SIGF, 'utf8');
+	ok('fw3 有访客限速：sig 是 v3', /^v3\|ipt\|/.test(sig3), sig3.slice(0, 40));
+	fs.writeFileSync(SIGF, sig3.replace(/^v3\|/, 'v2|'));
+	clr(); await rl('check', { ...EG, CMCP_RL_HLGOT: '2' });
+	ok('热补丁后看门狗第一次检查：6.2.0 的 v2 sig 不算数，访客规则换成按方向分的', /--ctdir REPLY -m hashlimit --hashlimit-name cmcprl_gd/.test(runs()) && /^v3\|/.test(fs.readFileSync(SIGF, 'utf8')), runs().slice(0, 300));
+	fs.writeFileSync(SIGF, fs.readFileSync(SIGF, 'utf8').replace(/^v3\|/, ''));
 	clr(); await rl('check', { ...EG, CMCP_RL_HLGOT: '0' });
 	ok('升级后看门狗第一次检查：老 sig 不算数，重新生成并核对（缺模块的老用户也显示没生效）', /iptables -A CMCP_RL/.test(runs()) && fs.existsSync(FAILF), runs().slice(0, 200));
 	fs.rmSync(ETC + '/guest.json'); fs.rmSync(SIGF, { force: true }); fs.rmSync(FAILF, { force: true });

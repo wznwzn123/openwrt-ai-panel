@@ -11,7 +11,8 @@
 //   走代理的连接在路由器本机终结，加速不管，能限住。12/04 用户路由器（NSS）实测：停掉 ECM 后 Wi-Fi 转发只剩 1–2 Mbps，
 //   连上 Wi-Fi 还会被自动打开，所以 NSS 不建议关加速；Turbo ACC、硬件 NAT 能关，关了转发慢一些
 // 访客 Wi-Fi 限速（12/03 第 6b 项，用户定：整个访客网络共用一个上限）：/etc/claude-mcp/guest.json 的 limit {down, up}，
-//   按访客网段（network.cmcpguest 的 /24）算，fw4 是命名限速 gd / gu，fw3 是不带 --hashlimit-mode 的 hashlimit（一个桶），
+//   按访客网段（network.cmcpguest 的 /24）算，fw4 是命名限速 gd / gu，fw3 是不带 --hashlimit-mode 的 hashlimit（一个桶，
+//   再按连接方向分下载 / 上传：经 OpenClash 的包两头里有一个是路由器自己的访客地址，只按网段配会两个额度都算），
 //   跟设备限速走同一张表 / 同一条链，开着流量卸载时也一样不进卸载。访客网络还没建（没开过访客 Wi-Fi）就不生成。
 // OpenClash 用户（12/04 用户定「访客和被限速设备进 OpenClash」）：设了限速的访客网段、被限速的设备（按 MAC）跳过 OpenClash 的
 //   「绕过中国大陆」那条，国内网站也进 Clash、按规则直连（从路由器本机连出去），CMCP_RL 的 INPUT / OUTPUT 就管得到，硬件加速也不碍事。
@@ -366,10 +367,13 @@ function ipt_cmds(P, G) {
 			}
 		}
 		// 访客网络只有 IPv4；不带 --hashlimit-mode = 整个网段一个桶
+		// 按连接方向分（12/05 用户路由器实测）：走 OpenClash（REDIRECT）时路由器发给访客的包源地址是路由器的访客地址、
+		// 访客发给路由器的包目标地址也是它，都在访客网段里；只按 -d / -s 配，下载也吃上传的额度（测 9.91、实际 5 Mbps）。
+		// 访客的连接都是访客发起的：收到的（REPLY）是下载、发出的（ORIGINAL）是上传。fw4 按钩子分（output 只配下载、input 只配上传），没这个问题
 		if (G && b == 'iptables') {
 			any = true;
-			if (G.down) push(c, sprintf('%s -A %s -d %s -m hashlimit --hashlimit-name cmcprl_gd --hashlimit-above %dkb/s -j DROP', b, CH, G.net, kB(G.down)));
-			if (G.up) push(c, sprintf('%s -A %s -s %s -m hashlimit --hashlimit-name cmcprl_gu --hashlimit-above %dkb/s -j DROP', b, CH, G.net, kB(G.up)));
+			if (G.down) push(c, sprintf('%s -A %s -d %s -m conntrack --ctdir REPLY -m hashlimit --hashlimit-name cmcprl_gd --hashlimit-above %dkb/s -j DROP', b, CH, G.net, kB(G.down)));
+			if (G.up) push(c, sprintf('%s -A %s -s %s -m conntrack --ctdir ORIGINAL -m hashlimit --hashlimit-name cmcprl_gu --hashlimit-above %dkb/s -j DROP', b, CH, G.net, kB(G.up)));
 		}
 		if (!any) { push(c, b + ' -X ' + CH + ' 2>/dev/null'); continue; }
 		// 已建立的连接在这里就放行：不再进 fw3 的 FLOWOFFLOAD（只在 FORWARD 上有用；INPUT / OUTPUT 放行也一样）
@@ -406,7 +410,8 @@ const ipt_drop = (b) => ['for h in FORWARD INPUT OUTPUT; do while ' + b + ' -D $
 function limits(force, P, G, B) {
 	// sig 开头的 v2（12/03 晚）：老版本写的 sig 没有核对过限速规则，升级后看门狗第一次检查要重新生成一次、核对一次（不然缺模块的老用户一直不显示「没生效」）
 	// 进了 OpenClash 的设备（B，挡 IPv6）放在最后：没有的时候 sig 跟以前一样，升级不用重新生成
-	let sig = sprintf('v2|%s|%J|%J', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '') + (length(B) ? '|' + join(',', B) : '');
+	// fw3 有访客限速时是 v3（12/05 访客按连接方向分）：升级后看门狗第一次检查就换掉旧规则；别的情况照旧 v2，不用重新生成
+	let sig = sprintf('%s|%s|%J|%J', MODE == 'ipt' && G ? 'v3' : 'v2', MODE, P, G) + (MODE == 'nft' ? '|' + offload() : '') + (length(B) ? '|' + join(',', B) : '');
 	let any = length(P) || G || length(B);
 	if (!force && readfile(SIG) == sig && hooked(P, G)) return { ok: true, n: length(P), guest: !!G, changed: false };
 	// 上次就没加上、设置和模块都没变：不再每 30 秒白试一次（装好模块或改了设置再试）
