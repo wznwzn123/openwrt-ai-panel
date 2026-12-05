@@ -25,7 +25,7 @@ for (const d of [LIBD + '/cmcp', TMP, ETC, D + '/sys/module', OC + '/custom', OC
 fs.copyFileSync(path.resolve('../src/lib/lib.uc'), LIBD + '/cmcp/lib.uc');
 const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
 const LIVE = '{"run":true,"ready":true,"live":true,"mode":"rule"}';
-const BASE = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_LEASES: D + '/leases', CMCP_RL_NEIGH: D + '/neigh', CMCP_RL_INC: D + '/inc.nft', CMCP_RL_SYS: D + '/sys', CMCP_RL_HASHLIMIT: '1', CMCP_RL_OFFLOAD: '0', CMCP_OCF_CC: '1', CMCP_RL_MEMINFO: D + '/meminfo' };
+const BASE = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_LEASES: D + '/leases', CMCP_RL_NEIGH: D + '/neigh', CMCP_RL_INC: D + '/inc.nft', CMCP_RL_SYS: D + '/sys', CMCP_RL_HASHLIMIT: '1', CMCP_RL_OFFLOAD: '0', CMCP_OCF_CC: '1', CMCP_RL_MEMINFO: D + '/meminfo', CMCP_RL_INITD: D + '/initd' };
 const mem = (mb) => fs.writeFileSync(D + '/meminfo', `MemTotal:         415968 kB\nMemFree:           23896 kB\nMemAvailable:   ${mb * 1024} kB\n`);
 mem(200);
 const CC = ' -m connlimit --connlimit-upto 200 --connlimit-mask 32 --connlimit-saddr';
@@ -178,8 +178,14 @@ try {
 	ok('caps：还没设置：照旧提示，带上 oc.live=false 让面板问要不要设置', /直连网站不能限速/.test(c.warn || '') && c.oc?.run === true && c.oc.live === false, JSON.stringify(c));
 	c = cp('{"run":true,"ready":true,"live":true,"mode":"global"}');
 	ok('caps：全局模式照旧提示', /直连网站不能限速/.test(c.warn || '') && c.oc?.global === true);
+	// 12/05：没装代理插件的写「限不住速」；OpenClash 在跑就算装了（不用再看 init.d）
+	ok('caps：OpenClash 在跑、init.d 里没有也算装了（上面两条照旧提示走代理的能限速）', !fs.existsSync(D + '/initd/openclash'));
 	c = cp('{"run":false}');
-	ok('caps：没用 OpenClash：照旧提示，没有 oc', /直连网站不能限速/.test(c.warn || '') && c.oc === null);
+	ok('caps：没装代理插件（OpenClash 也没在跑）：限不住速，没有 oc', c.warn === '开着「NSS 硬件加速」：限不住速' && c.oc === null, JSON.stringify(c));
+	fs.mkdirSync(D + '/initd', { recursive: true }); fs.writeFileSync(D + '/initd/openclash', '#!/bin/sh\n'); fs.chmodSync(D + '/initd/openclash', 0o755);
+	c = cp('{"run":false}');
+	ok('caps：装了 OpenClash 没在跑：照旧提示，没有 oc', /直连网站不能限速，走代理的能限速/.test(c.warn || '') && c.oc === null, JSON.stringify(c));
+	fs.rmSync(D + '/initd/openclash');
 
 	// ---------- fw4：照 OpenClash 的 init.d（fake-ip，nft）搭 ----------
 	sh('iptables -t nat -F; iptables -t mangle -F; iptables -t nat -X; iptables -t mangle -X; ip6tables -F; ip6tables -X');

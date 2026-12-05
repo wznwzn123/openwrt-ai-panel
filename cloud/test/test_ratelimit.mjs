@@ -11,10 +11,10 @@ const UC = process.env.UCODE;
 if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcprl-'));
-const LIBD = D + '/lib', SB = D + '/sbin', TMP = D + '/tmp', ETC = D + '/etc', RUN = D + '/run.log', NEIGH = D + '/neigh', LEASES = D + '/leases', INC = D + '/inc/cmcp_rl.nft', SYS = D + '/sys';
-for (const d of [LIBD + '/cmcp', SB, TMP, ETC, SYS + '/module']) fs.mkdirSync(d, { recursive: true });
+const LIBD = D + '/lib', SB = D + '/sbin', TMP = D + '/tmp', ETC = D + '/etc', RUN = D + '/run.log', NEIGH = D + '/neigh', LEASES = D + '/leases', INC = D + '/inc/cmcp_rl.nft', SYS = D + '/sys', INITD = D + '/initd';
+for (const d of [LIBD + '/cmcp', SB, TMP, ETC, SYS + '/module', INITD]) fs.mkdirSync(d, { recursive: true });
 fs.copyFileSync(path.resolve('../src/lib/lib.uc'), LIBD + '/cmcp/lib.uc');
-const ENV = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_RUN: RUN, CMCP_RL_LEASES: LEASES, CMCP_RL_NEIGH: NEIGH, CMCP_RL_INC: INC, CMCP_RL_SYS: SYS };
+const ENV = { CMCP_RL_ETC: ETC, CMCP_RL_TMP: TMP, CMCP_RL_RUN: RUN, CMCP_RL_LEASES: LEASES, CMCP_RL_NEIGH: NEIGH, CMCP_RL_INC: INC, CMCP_RL_SYS: SYS, CMCP_RL_INITD: INITD };
 const runUc = (args, env) => new Promise((z) => {
 	const p = spawn('sh', ['-c', UC + ` -L '${LIBD}/*.uc' ` + JSON.stringify(path.resolve('../src/bin/cmcp-ratelimit')) + ' ' + args], { env: { ...process.env, ...ENV, ...env } });
 	let out = ''; p.stdout.on('data', (x) => (out += x)); p.stderr.on('data', (x) => (out += x)); p.on('close', () => z(out));
@@ -155,25 +155,45 @@ try {
 	clr(); await rl('check', { ...EG, CMCP_RL_HLGOT: '0' });
 	ok('升级后看门狗第一次检查：老 sig 不算数，重新生成并核对（缺模块的老用户也显示没生效）', /iptables -A CMCP_RL/.test(runs()) && fs.existsSync(FAILF), runs().slice(0, 200));
 	fs.rmSync(ETC + '/guest.json'); fs.rmSync(SIGF, { force: true }); fs.rmSync(FAILF, { force: true });
-	// 加速
+	// 加速（装了代理插件的照旧；没装的 12/05 用户定写「限不住速」：没有走代理的流量）
+	const px = (on) => { if (on) { fs.writeFileSync(INITD + '/passwall', '#!/bin/sh\n'); fs.chmodSync(INITD + '/passwall', 0o755); } else fs.rmSync(INITD + '/passwall', { force: true }); };
+	px(true);
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));
 	ok('开着 Turbo ACC（shortcut-fe）：能设，说清楚直连限不住、关掉能限住', c.ok && /Turbo ACC/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /关掉 Turbo ACC 就能限速/.test(c.warn), c.warn);
+	px(false); c = JSON.parse(await rl('caps'));
+	ok('没装代理插件、开着 Turbo ACC：限不住速，关掉能限住，不提走代理', c.ok && c.warn === '开着「Turbo ACC（快速转发）」：限不住速。关掉 Turbo ACC 就能限速，转发会慢一些', c.warn);
 	fs.rmSync(SYS + '/module/shortcut_fe', { recursive: true });
 	// 12/04：NSS 关了加速 Wi-Fi 转发只剩 1–2 Mbps（用户路由器实测），不能再建议关
 	fs.mkdirSync(SYS + '/module/ecm', { recursive: true });
-	c = JSON.parse(await rl('caps'));
+	px(true); c = JSON.parse(await rl('caps'));
 	ok('开着 NSS 硬件加速：说直连限不住、走代理能限住，不建议关加速', c.ok && /NSS 硬件加速/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /走代理的能限速/.test(c.warn) && !/关/.test(c.warn), c.warn);
+	px(false); c = JSON.parse(await rl('caps'));
+	ok('没装代理插件、开着 NSS 硬件加速：只写限不住速（不提走代理、不建议关）', c.ok && c.warn === '开着「NSS 硬件加速」：限不住速', c.warn);
+	fs.writeFileSync(INITD + '/openclash', '#!/bin/sh\n');
+	c = JSON.parse(await rl('caps'));
+	ok('init.d 里的文件不能执行：不算装了', c.warn === '开着「NSS 硬件加速」：限不住速', c.warn);
+	fs.chmodSync(INITD + '/openclash', 0o755); c = JSON.parse(await rl('caps'));
+	ok('装了 OpenClash（没在跑）：照旧说走代理的能限速', /走代理的能限速/.test(c.warn || ''), c.warn);
+	fs.rmSync(INITD + '/openclash');
+	for (const id of ['nikki', 'passwall2', 'homeproxy', 'shadowsocksr']) {
+		fs.writeFileSync(INITD + '/' + id, '#!/bin/sh\n'); fs.chmodSync(INITD + '/' + id, 0o755);
+		c = JSON.parse(await rl('caps'));
+		ok('装了 ' + id + '：照旧说走代理的能限速', /走代理的能限速/.test(c.warn || ''), c.warn);
+		fs.rmSync(INITD + '/' + id);
+	}
 	fs.rmSync(SYS + '/module/ecm', { recursive: true });
 	fs.mkdirSync(SYS + '/module/mtkhnat', { recursive: true });
-	c = JSON.parse(await rl('caps'));
-	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关掉硬件 NAT 就能限速/.test(c.warn), c.warn);
+	px(true); c = JSON.parse(await rl('caps'));
+	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关掉硬件 NAT 就能限速/.test(c.warn) && /走代理的能限速/.test(c.warn), c.warn);
+	px(false); c = JSON.parse(await rl('caps'));
+	ok('没装代理插件、开着硬件 NAT：限不住速，关掉能限住', c.ok && c.warn === '开着「硬件 NAT 加速」：限不住速。关掉硬件 NAT 就能限速，转发会慢一些', c.warn);
 	fs.rmSync(SYS + '/module/mtkhnat', { recursive: true });
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'none' }));
 	ok('没有 nftables 也没有 iptables：说清楚', !c.ok && /没有 nftables 也没有 iptables/.test(c.why));
 	// ---- 路由器接口 ----
 	fs.writeFileSync(ETC + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30) }));
-	fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nexec env CMCP_RL_ETC=${ETC} CMCP_RL_TMP=${TMP} CMCP_RL_RUN=${RUN} CMCP_RL_LEASES=${LEASES} CMCP_RL_NEIGH=${NEIGH} CMCP_RL_INC=${INC} CMCP_RL_SYS=${SYS} CMCP_RL_MODE=\${RLMODE:-nft} CMCP_RL_OFFLOAD=1 sh -c "${UC.replace(/"/g, '\\"')} -L '${LIBD}/*.uc' ${path.resolve('../src/bin/cmcp-ratelimit')} $*"\n`);
+	fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nexec env CMCP_RL_ETC=${ETC} CMCP_RL_TMP=${TMP} CMCP_RL_RUN=${RUN} CMCP_RL_LEASES=${LEASES} CMCP_RL_NEIGH=${NEIGH} CMCP_RL_INC=${INC} CMCP_RL_SYS=${SYS} CMCP_RL_INITD=${INITD} CMCP_RL_MODE=\${RLMODE:-nft} CMCP_RL_OFFLOAD=1 sh -c "${UC.replace(/"/g, '\\"')} -L '${LIBD}/*.uc' ${path.resolve('../src/bin/cmcp-ratelimit')} $*"\n`);
 	fs.writeFileSync(SB + '/cmcp-compat', '#!/bin/sh\n');
 	for (const f of ['cmcp-ratelimit', 'cmcp-compat']) fs.chmodSync(SB + '/' + f, 0o755);
 	const cgi = (method, params, env = {}) => new Promise((z) => {

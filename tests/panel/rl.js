@@ -153,6 +153,21 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await M().locator('[data-r="down"]').fill('10'); await M().locator('[data-v="save"]').click(); await W(800);
 		const sl = S.calls.filter((c) => c.m === 'rl_set').pop();
 		ok(`[${tag}] 内存不够设置：直接存，不问重启 OpenClash、不带 ocf`, sl && !sl.p.ocf && sl.p.down === 10000 && /已限速「TV」/.test(await page.textContent('#toast')), JSON.stringify(sl && sl.p));
+		// 12/05 用户定：没装代理插件、开着 NSS 硬件加速只写「限不住速」；没有 OpenClash，直接存，不问
+		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'ipt', why: null, warn: '开着「NSS 硬件加速」：限不住速', oc: null };
+		await open();
+		ok(`[${tag}] 没装代理插件开着 NSS：弹窗写「限不住速」，不提走代理`, /开着「NSS 硬件加速」：限不住速/.test(await M().textContent()) && !/走代理/.test(await M().textContent()));
+		ok(`[${tag}] 没装代理插件开着 NSS：提示一行放得下、不截断`, await M().locator('.notice').evaluate((n) => n.offsetHeight < 50 && n.scrollWidth <= n.clientWidth + 1), String(await M().locator('.notice').evaluate((n) => n.offsetHeight)));
+		await page.screenshot({ path: path.join(SHOT, `rl-noproxy-${sfx}.png`) });
+		await M().locator('[data-r="down"]').fill('10'); await M().locator('[data-v="save"]').click(); await W(800);
+		const sn = S.calls.filter((c) => c.m === 'rl_set').pop();
+		ok(`[${tag}] 没装代理插件：直接存，不问重启 OpenClash`, sn && !sn.p.ocf && sn.p.down === 10000 && /已限速「TV」/.test(await page.textContent('#toast')), JSON.stringify(sn && sn.p));
+		// 没装代理插件、开着 Turbo ACC：限不住速加怎么关（最长的一句，看 320 宽换行）
+		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'ipt', why: null, warn: '开着「Turbo ACC（快速转发）」：限不住速。关掉 Turbo ACC 就能限速，转发会慢一些', oc: null };
+		await open();
+		ok(`[${tag}] 没装代理插件开着 Turbo ACC：不横向滚动、不截断`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await M().locator('.notice').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+		await page.screenshot({ path: path.join(SHOT, `rl-noproxy-turbo-${sfx}.png`) });
+		await M().locator('[data-v="close"]').click().catch(() => {}); await W(400);
 		S.calls = []; S.devs = {}; S.caps = { ok: true, mode: 'ipt', why: null, warn: '内存不够，只限走代理的，18:47 再试', oc: { run: true, ready: true, live: true, mem: { until: 1900003630, mb: 40, n: 1 }, low: null } };
 		await open();
 		ok(`[${tag}] 内存不够退回中：弹窗写几点再试`, /内存不够，只限走代理的，18:47 再试/.test(await M().textContent()));

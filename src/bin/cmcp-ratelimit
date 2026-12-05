@@ -32,7 +32,8 @@
 //                 CMCP_RL_LEASES、CMCP_RL_NEIGH、CMCP_RL_INC（fw4 的 include 文件）、CMCP_RL_SYS（代替 /sys）、CMCP_RL_OFFLOAD（1 = 开着流量卸载）、
 //                 CMCP_RL_GNET（访客网络地址，代替 uci）、CMCP_RL_HASHLIMIT（0 = 当作缺 hashlimit 模块）、
 //                 CMCP_RL_HLK（0 / 1 = 内核里有没有 hashlimit）、CMCP_RL_IPT（检查 iptables 扩展用的程序）、
-//                 CMCP_RL_HLGOT（跟 CMCP_RL_RUN 一起用：当作加完以后 CMCP_RL 里有几条 hashlimit）
+//                 CMCP_RL_HLGOT（跟 CMCP_RL_RUN 一起用：当作加完以后 CMCP_RL 里有几条 hashlimit）、
+//                 CMCP_RL_INITD（代替 /etc/init.d，看装了哪个代理插件）
 // 加不上的记录：/tmp/cmcp_rl.fail {sig, hl, why}；面板读它显示「没生效」，看门狗在设置或模块变了以后才重试
 'use strict';
 import * as L from 'cmcp.lib';
@@ -56,13 +57,21 @@ function offload() {
 	if (o != null) return o == '1';
 	return trim(L.sh("uci -q get firewall.@defaults[0].flow_offloading")) == '1';
 }
-// 绕过防火墙的加速：管不到
-const ACC_WHY = '直连网站不能限速，走代理的能限速';
-function accel() {
-	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return '开着「Turbo ACC（快速转发）」：' + ACC_WHY + '。关掉 Turbo ACC 就能限速，转发会慢一些';
-	if (stat(SYS + '/module/ecm') || stat(SYS + '/module/qca_nss_ecm')) return '开着「NSS 硬件加速」：' + ACC_WHY;
-	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '开着「硬件 NAT 加速」：' + ACC_WHY + '。关掉硬件 NAT 就能限速，转发会慢一些';
+// 绕过防火墙的加速：管不到。没装代理插件就没有走代理的流量，一点都限不住
+// （用户 12/05 13:1x 弹窗定 NSS 写「限不住速」，19:1x 弹窗定 Turbo ACC、硬件 NAT 一起改；装了代理插件的照旧）
+const ACC_WHY = '直连网站不能限速，走代理的能限速', ACC_NONE = '限不住速';
+function accel(px) {
+	let w = px ? ACC_WHY : ACC_NONE;
+	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return '开着「Turbo ACC（快速转发）」：' + w + '。关掉 Turbo ACC 就能限速，转发会慢一些';
+	if (stat(SYS + '/module/ecm') || stat(SYS + '/module/qca_nss_ecm')) return '开着「NSS 硬件加速」：' + w;
+	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '开着「硬件 NAT 加速」：' + w + '。关掉硬件 NAT 就能限速，转发会慢一些';
 	return null;
+}
+// 装了代理插件没有：跟 cmcp-proxy 的 installed 一样看 /etc/init.d 里有没有这 6 个（只看文件，不跑脚本；caps 每次打开限速都要调）
+const PX_IDS = ['openclash', 'nikki', 'passwall', 'passwall2', 'homeproxy', 'shadowsocksr'], INITD = getenv('CMCP_RL_INITD') || '/etc/init.d';
+function has_px() {
+	for (let id in PX_IDS) if (access(INITD + '/' + id, 'x')) return true;
+	return false;
 }
 // fw3 的 hashlimit 要两半：内核模块（kmod-ipt-hashlimit）和 iptables 的扩展（iptables-mod-hashlimit，装它会把内核模块一起带上）。
 // 12/03 晚：原来只看内核那一半，用户路由器缺扩展（iptables: Couldn't load match `hashlimit'）也说能用，规则加不上、面板照样说限速了
@@ -309,7 +318,7 @@ function caps() {
 		// 缺的模块能在软件中心一键装（12/03 第 6b 项）：带 pkg，面板给「安装限速模块」按钮
 		if (!hl_ok()) { why = HL_WHY; pkg = HL_PKG; }
 	}
-	let a = accel(), st = oc_st(), oc = null;
+	let st = oc_st(), a = accel(st.run || has_px()), oc = null;
 	// OpenClash 在跑：面板在 OpenClash 里那段生效了（live），被限速的就进 OpenClash，直连的也限得住，不用提示加速；
 	// 还没设置（没有 live）面板让用户设置一次（要重启 OpenClash）；全局模式、这个版本复制不上的照旧提示
 	if (st.run) {

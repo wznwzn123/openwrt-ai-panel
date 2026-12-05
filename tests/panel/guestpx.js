@@ -39,6 +39,14 @@ const ON = () => Object.assign(WIFI.g, { on: true, until: 0, left: 0, forever: t
 		WIFI.reset(); WIFI.g.px = { kind: 'none' }; ON();
 		await go();
 		ok(`[${tag}] 没装代理插件：没有「走代理」这一行`, (await card.count()) === 1 && !/走代理/.test(await card.textContent()));
+		// 12/05 用户定：没装代理插件、开着 NSS 硬件加速：访客限速里只写「限不住速」，直接存，不问重启
+		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '开着「NSS 硬件加速」：限不住速', oc: null };
+		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
+		ok(`[${tag}] 没装代理插件开着 NSS：访客限速写「限不住速」，不提走代理`, /开着「NSS 硬件加速」：限不住速/.test(await last().textContent()) && !/走代理/.test(await last().textContent()), await last().textContent());
+		ok(`[${tag}] 没装代理插件开着 NSS：提示一行放得下、不横向滚动`, await last().locator('.notice').evaluate((n) => n.offsetHeight < 50 && n.scrollWidth <= n.clientWidth + 1) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), String(await last().locator('.notice').evaluate((n) => n.offsetHeight)));
+		await page.screenshot({ path: path.join(SHOT, `guestpx-noproxy-lim-${sfx}.png`) });
+		await last().locator('[data-r="down"]').fill('10'); await last().locator('[data-ok]').click(); await page.waitForTimeout(900);
+		ok(`[${tag}] 没装代理插件：访客限速直接存，不问重启、不设置`, JSON.stringify(WIFI.gcfg.at(-1)) === JSON.stringify({ limit: { down: 10000, up: 0 } }) && WIFI.ocf.length === 0 && !/重启 OpenClash/.test(await page.locator('.modal').last().textContent().catch(() => '')), JSON.stringify(WIFI.gcfg));
 		// 其他代理插件
 		WIFI.reset(); WIFI.g.px = { kind: 'other', name: 'PassWall' }; ON();
 		await go();
