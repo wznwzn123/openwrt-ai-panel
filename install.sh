@@ -238,6 +238,7 @@ fb_reply() {
 	[ -n "$st" ] || { [ "$(jsonfilter -s "$r" -e '@.done' 2>/dev/null || true)" = 1 ] && st=fixed || st=open; }
 	case "$stage" in 1|2|3) ;; *) [ "$st" = open ] && stage=1 || stage=3 ;; esac
 	echo
+	RPTSHOWN=1 # 下面问安装码时提醒「不是上面的上报编号」（#136⑤：有人把上报编号当成安装码输了）
 	case "$st" in
 		fixed) printf '\033[1;32m==> 你上次上报的安装问题（编号 %s），开发者已经修好了\033[0m\n' "$code" ;;
 		nofix) printf '\033[1;31m==> 你上次上报的安装问题（编号 %s），开发者说暂时没法修复\033[0m\n' "$code" ;;
@@ -332,15 +333,18 @@ need=""
 have_pkg() { [ -n "$(command -v "$1")" ]; }
 mem_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024) }' "${CMCP_MEMINFO:-/proc/meminfo}" 2>/dev/null; }
 # 装软件包。opkg / apk 自己崩溃（Segmentation fault 这类，退出码 ≥ 128）时，清掉软件源列表重试一次
-PKGERR="" PKGFEEDS="" PKGNONE=""
+PKGERR="" PKGFEEDS="" PKGNONE="" PKGGONE=""
 UPLOG=/tmp/cmcp_pkgupdate.log
 # 更新软件源失败时，从报错里找出连不上的软件源地址（最多 3 个，给用户和上报看）
 pkg_feeds() { grep -i -e fail -e error -e warn "$UPLOG" 2>/dev/null | grep -o 'https\{0,1\}://[^ ,:"]*[^ ,:".]' | sed 's#/Packages\(\.gz\|\.sig\)\{0,1\}$##; s#/APKINDEX\.tar\.gz$##' | awk '!s[$0]++' | head -n 3; }
+# #136①（12/06）：返回 404 的软件源（软件源网站把这个版本下线了，比如 Kwrt 24.10）：opkg 先写「Downloading 地址」，
+# 下一行 uclient-fetch 写「HTTP error 404」（curl 版写「error: 404」）；apk 的报错跟地址在同一行
+pkg_gone() { awk '/^Downloading https?:\/\// { u = $2 } /HTTP error 404|error: 404|404 Not Found/ { if (match($0, /https?:\/\/[^ ,:"]*[^ ,:".]/)) print substr($0, RSTART, RLENGTH); else if (u != "") print u }' "$UPLOG" 2>/dev/null | sed 's#/Packages\(\.gz\|\.sig\)\{0,1\}$##; s#/APKINDEX\.tar\.gz$##; s#/packages\.adb$##' | awk '!s[$0]++' | head -n 3; }
 # 软件源里根本没有的包（更新成功、但列表里找不到）
 pkg_none() { local p n=""; for p in "$@"; do if have_pkg apk; then apk search -e "$p" 2>/dev/null | grep -q . || n="$n $p"; else opkg list "$p" 2>/dev/null | grep -q "^$p " || n="$n $p"; fi; done; echo "${n# }"; }
 pkg_add() {
 	local rc=0
-	PKGERR="" PKGFEEDS="" PKGNONE=""
+	PKGERR="" PKGFEEDS="" PKGNONE="" PKGGONE=""
 	if have_pkg apk; then
 		apk update >"$UPLOG" 2>&1 || PKGERR=net
 		apk add "$@" || rc=$?
@@ -360,16 +364,23 @@ pkg_add() {
 	else PKGERR=nopm; return 1; fi
 	[ $rc -eq 0 ] && return 0
 	[ $rc -gt 128 ] && [ $rc -lt 160 ] && PKGERR=crash
-	[ "$PKGERR" = net ] && PKGFEEDS=$(pkg_feeds)
+	[ "$PKGERR" = net ] && { PKGFEEDS=$(pkg_feeds); PKGGONE=$(pkg_gone); }
 	[ -z "$PKGERR" ] && { PKGNONE=$(pkg_none "$@"); [ -n "$PKGNONE" ] && PKGERR=none; }
 	return 1
 }
 # 软件源出问题的说明（连不上哪几个 / 里面没有哪些包），给 pkg_die 和 ucode 补装失败时用
 pkg_why() {
 	case "$PKGERR" in
-		net) if [ -n "$PKGFEEDS" ]; then printf '路由器连不上这几个软件源：\n%s\n可能是路由器没联网，或者固件里设置的软件源地址已经失效（路由器后台「系统 → 软件包 → 配置」里能看、能改）' "$(echo "$PKGFEEDS" | sed 's/^/    /')"
+		net) if [ -n "$PKGGONE" ]; then
+				printf '这几个软件源已经下线（打开是 404）：\n%s' "$(echo "$PKGGONE" | sed 's/^/    /')"
+				echo "$PKGGONE" | grep -q 'dl\.openwrt\.ai/releases/24\.10' && printf '\nKwrt 已经不提供 24.10 的软件源了，建议刷 Kwrt 25.12 或者官方 OpenWrt'
+				printf '\n软件源地址在路由器后台「系统 → 软件包 → 配置」里能改'
+			elif [ -n "$PKGFEEDS" ]; then printf '路由器连不上这几个软件源：\n%s\n可能是路由器没联网，或者固件里设置的软件源地址已经失效（路由器后台「系统 → 软件包 → 配置」里能看、能改）' "$(echo "$PKGFEEDS" | sed 's/^/    /')"
 			else printf '更新软件源列表时出错了，可能是路由器连不上软件源：检查路由器能不能上网、软件源地址对不对'; fi ;;
-		none) printf '这个固件的软件源里没有 %s。面板要用 ucode（OpenWrt 22.03 以后才有），这个固件可能比较旧，或者不是标准的 OpenWrt' "$PKGNONE" ;;
+		none) case " $PKGNONE " in
+				*" ucode"*) printf '这个固件的软件源里没有 %s。面板要用 ucode（OpenWrt 22.03 以后才有），这个固件可能比较旧，或者不是标准的 OpenWrt' "$PKGNONE" ;;
+				*) printf '这个固件的软件源里没有 %s' "$PKGNONE" ;;
+			esac ;;
 		*) printf '在路由器后台「系统 → 软件包」里搜一下这几个包，看看能不能手动装上' ;;
 	esac
 }
@@ -502,6 +513,56 @@ cfd_ram_check() {
 	[ -n "$why" ] && die "$1，小闪存模式也用不了：$why。可以先删掉用不上的插件（在路由器后台「系统 → 软件包」里卸载），让闪存剩 ${CFD_NEED:-40} MB 以上再装一次"
 	return 0
 }
+# #136②（12/06）：uhttpd、usign 从软件源装不上（软件源下线了、固件的软件源里没有）时，从 OpenWrt 官方补：
+# 按固件的大版本（/etc/openwrt_release 里的 23.05、24.10）和架构，下载同一大版本的包和还缺的依赖；
+# 先官方，不通换中科大、清华镜像（用户 12/06 04:38 弹窗定）；用安装包里带的 SHA256 核对（pkgfix.sums，打包时从 OpenWrt 官方拿），对不上不装；
+# 用 opkg 装下载好的文件（不走软件源）。apk 的固件（OpenWrt 25.12 起）还不支持。测试：tests/update/pkgfix.sh
+FIX_SUMS="$SRC/etc/pkgfix.sums"
+fix_series() { sed -n "s/^DISTRIB_RELEASE=['\"]\{0,1\}\([^'\"]*\).*/\1/p" $RT/etc/openwrt_release 2>/dev/null | head -n 1 | grep -o '[0-9][0-9]\.[0-9][0-9]' | head -n 1; }
+fix_dl() { # fix_dl 存到哪 网址
+	if have_pkg curl; then curl -fsSL --connect-timeout 10 -m 180 -o "$1" "$2" 2>/dev/null
+	elif have_pkg uclient-fetch; then uclient-fetch -q -T 30 -O "$1" "$2" 2>/dev/null
+	else wget -q -T 30 -O "$1" "$2" 2>/dev/null; fi
+}
+fix_has() { opkg status "$1" 2>/dev/null | grep -q '^Status:.* installed'; }
+fix_line() { awk -v s="$1" -v a="$2" -v p="$3" '$1 == s && $3 == a && $4 == p { print; exit }' "$FIX_SUMS"; }
+pkgfix() { # pkgfix 包名…：成功返回 0；失败返回 1，原因在 FIXWHY
+	local a s t want p d line rel f h deps u got todo out
+	FIXWHY=""
+	have_pkg opkg || { FIXWHY="这个固件用 apk 装软件，还不能自动补装"; return 1; }
+	[ -s "$FIX_SUMS" ] || { FIXWHY="这个安装包里没有补装用的校验值"; return 1; }
+	have_pkg sha256sum || { FIXWHY="系统里没有 sha256sum，没法校验下载的文件"; return 1; }
+	a=$(uc_arch); s=$(fix_series)
+	[ -n "$s" ] || { FIXWHY="认不出固件是 OpenWrt 哪个版本"; return 1; }
+	awk -v s="$s" -v a="$a" '$1 == s && $3 == a' "$FIX_SUMS" | grep -q . || { FIXWHY="补装只支持 OpenWrt 23.05、24.10 这两个大版本，这台是 $s（${a:-架构认不出来}）"; return 1; }
+	# 要装的包，加上还没装的依赖（依赖的依赖也算；libc 这类固件自带的看 opkg 里装没装）
+	want="" todo="$*"
+	while [ -n "$todo" ]; do
+		set -- $todo; p=$1; shift; todo="$*"
+		case " $want " in *" $p "*) continue ;; esac
+		line=$(fix_line "$s" "$a" "$p")
+		if [ -z "$line" ]; then fix_has "$p" && continue; FIXWHY="还缺 $p，补装校验值里没有它"; return 1; fi
+		want="$want $p"
+		deps=$(echo "$line" | awk '{ print $7 }' | tr ',' ' '); [ "$deps" = - ] && deps=""
+		for d in $deps; do fix_has "$d" || todo="$todo $d"; done
+	done
+	t=$(mktemp -d /tmp/cmcp_fix.XXXXXX 2>/dev/null) || { FIXWHY="建不了临时目录"; return 1; }
+	for p in $want; do
+		line=$(fix_line "$s" "$a" "$p"); rel=$(echo "$line" | awk '{ print $2 }'); f=$(echo "$line" | awk '{ print $5 }'); h=$(echo "$line" | awk '{ print $6 }')
+		case "$f" in */*|..*|'') FIXWHY="补装校验值里 $p 的文件名不对"; rm -rf "$t"; return 1 ;; esac
+		got=0
+		for u in https://downloads.openwrt.org https://mirrors.ustc.edu.cn/openwrt https://mirrors.tuna.tsinghua.edu.cn/openwrt; do
+			fix_dl "$t/$f" "$u/releases/$rel/packages/$a/base/$f" || { rm -f "$t/$f"; continue; }
+			[ "$(sha256sum "$t/$f" | cut -d' ' -f1)" = "$h" ] && { got=1; break; }
+			rm -f "$t/$f"
+		done
+		[ $got = 1 ] || { FIXWHY="下载 $p 失败（OpenWrt 官网和中科大、清华镜像都没下成，或者文件校验不对）"; rm -rf "$t"; return 1; }
+	done
+	# 用下载好的文件装，不走软件源（文件已经按校验值核对过）
+	out=$(opkg install "$t"/*.ipk 2>&1) || { FIXWHY="opkg 装下载好的包没成功：$(echo "$out" | grep -v '^ *$' | tail -n 1 | cut -c1-160)"; rm -rf "$t"; return 1; }
+	rm -rf "$t"
+	return 0
+}
 # 以前装过面板自带的 ucode、而且还能用：系统的 ucode 就不用管了
 UC_PRIV=0
 uc_priv_ok && UC_PRIV=1
@@ -510,6 +571,7 @@ if [ $UC_PRIV = 0 ]; then
 	[ -f /usr/lib/ucode/fs.so ] || need="$need ucode-mod-fs"
 	[ -f /usr/lib/ucode/uci.so ] || need="$need ucode-mod-uci"
 fi
+UH0=0; [ -x /usr/sbin/uhttpd ] && UH0=1
 [ -x /usr/sbin/uhttpd ] || need="$need uhttpd"
 have_pkg curl || need="$need curl"
 FREE=$(free_mb); FREE=${FREE:-0}
@@ -536,14 +598,19 @@ fi
 if [ -n "$need" ]; then
 	say "安装依赖：$need"
 	if ! pkg_add $need; then
-		# 还缺哪些：ucode 那几个可以从 OpenWrt 官方补；别的（uhttpd、curl）补不了
+		# 还缺哪些：ucode 那几个、uhttpd 可以从 OpenWrt 官方补；curl 补不了
+		if [ ! -x /usr/sbin/uhttpd ] && [ "$PKGERR" != crash ] && [ "$PKGERR" != nopm ]; then
+			warn "软件源里装不上 uhttpd（$(pkg_why | head -n 1 | sed 's/：$//')），改从 OpenWrt 官方下载补上（先核对校验值）"
+			if pkgfix uhttpd && [ -x /usr/sbin/uhttpd ]; then ok "uhttpd 已从 OpenWrt 官方补上，校验通过"
+			else UHWHY=${FIXWHY:-装完还是找不到 /usr/sbin/uhttpd}; warn "从 OpenWrt 官方补装 uhttpd 也不行：$UHWHY"; fi
+		fi
 		uneed="" oneed=""
 		[ -x /usr/bin/ucode ] || uneed="$uneed ucode"
 		[ -f /usr/lib/ucode/fs.so ] || uneed="$uneed ucode-mod-fs"
 		[ -f /usr/lib/ucode/uci.so ] || uneed="$uneed ucode-mod-uci"
 		[ -x /usr/sbin/uhttpd ] || oneed="$oneed uhttpd"
 		have_pkg curl || oneed="$oneed curl"
-		{ [ "$PKGERR" = crash ] || [ "$PKGERR" = nopm ] || [ -n "$oneed" ]; } && pkg_die "${uneed# }${oneed}"
+		{ [ "$PKGERR" = crash ] || [ "$PKGERR" = nopm ] || [ -n "$oneed" ]; } && pkg_die "${uneed# }${oneed}${UHWHY:+（uhttpd 从 OpenWrt 官方补装也不行：$UHWHY）}"
 		if [ -n "$uneed" ]; then
 			warn "软件源里装不上 ucode（$(pkg_why | head -n 1 | sed 's/：$//')），改从 OpenWrt 官方下载补上（会先核对校验值，只补缺的文件）"
 			if ucode_fetch; then
@@ -603,6 +670,19 @@ if [ "$CFD_RAM" = 1 ]; then
 	CFD_SUMS="$SRC/etc/cfd.sums" CFD_HUB="$cfh" sh "$SRC/bin/cmcp-cfd" fetch \
 		|| die "下载 cloudflared 失败：官网和 GitHub 都没下成，或者下载的文件校验不对。检查路由器能不能上网，过一会儿再装一次"
 	ok "cloudflared 已下载到内存，校验通过（不占闪存；路由器重启后会自动重新下载）"
+fi
+# #136③（12/06）：固件原来没有 uhttpd（后台多半是 nginx）、这次才装上的：uhttpd 安装包会打开它自带的网页服务（占 80 / 443），
+# 开机可能抢在 nginx 前面，原来的后台就打不开了。关掉它（面板用的两个 uhttpd 由面板自己的服务启动，不受影响）
+if [ "$UH0" = 0 ] && [ -x /usr/sbin/uhttpd ] && [ -x /etc/init.d/uhttpd ]; then
+	/etc/init.d/uhttpd disable 2>/dev/null || true
+	/etc/init.d/uhttpd stop 2>/dev/null || true
+	ok "uhttpd 是这次新装的：关掉了它自带的网页服务（免得跟原来的后台抢 80 端口），面板不受影响"
+fi
+# #136②：一键更新和补丁要验签（usign 或 openssl）。都没有时现在装上 usign：以后软件源下线了，一键更新就装不上它了
+if ! have_pkg usign && ! have_pkg openssl; then
+	if pkg_add usign >/dev/null 2>&1 && have_pkg usign; then ok "装好了 usign（一键更新和补丁验签用）"
+	elif pkgfix usign && have_pkg usign; then ok "usign 从 OpenWrt 官方补上了，校验通过（一键更新和补丁验签用）"
+	else warn "没装上 usign（$(pkg_why | head -n 1 | sed 's/：$//')；从 OpenWrt 官方补装：${FIXWHY:-没成功}）。面板照常能用，以后一键更新和补丁会装不上"; fi
 fi
 ok "依赖齐全"
 
@@ -737,7 +817,7 @@ if [ -n "$HUB" ]; then
 		fi
 		while [ -z "$SUB" ]; do
 			try=$((try+1))
-			[ -n "$INV" ] || ask INV "安装码（官网「装新路由器」里拿）" "" 1
+			[ -n "$INV" ] || ask INV "安装码（10 位，官网「装新路由器」里拿${RPTSHOWN:+，不是上面的上报编号}）" "" 1
 			inv=$(printf '%s' "$INV" | tr -cd 'A-Za-z0-9')
 			[ -n "$inv" ] || die "托管版需要安装码：手机打开 $HUB/app 注册账号，在「添加路由器 → 装新路由器」里拿，复制那里的安装命令运行"
 			say "向托管服务申请专属网址"
@@ -986,6 +1066,15 @@ else
 	fi
 fi
 rm -f /etc/cmcp-report
+# #136⑦（12/06）：装完闪存不到 2 MB：以后一键更新至少要 2 MB，先提醒卸掉用不上的插件（用户弹窗定 2 MB）
+LEFT=$(free_mb); LEFT=${LEFT:-0}
+if [ "$LEFT" -lt 2 ]; then
+	BIG=$(big_list)
+	echo
+	warn "闪存只剩 $LEFT MB：以后一键更新至少要 2 MB。在路由器后台「系统 → 软件包」里卸掉用不上的插件${BIG:+
+闪存里占得最多的：
+$BIG}"
+fi
 echo
 echo "卸载：cmcp-uninstall"
 # 安装包是解压在内存（/tmp）里的：装完就删掉，省内存（一键更新用的临时目录由更新程序自己删）

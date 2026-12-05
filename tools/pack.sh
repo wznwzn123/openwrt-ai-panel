@@ -44,6 +44,28 @@ elif [ "$UC_SKIP" != 1 ]; then
 	echo "ucode 校验值：$(grep -c ' ucode ' dist/ucode.sums) 个架构"
 	[ "$(grep -c ' ucode ' dist/ucode.sums)" -ge 20 ] || { echo "ucode 校验值太少，OpenWrt 官网可能出问题了"; exit 1; }
 fi
+# #136②（12/06）：uhttpd、usign 补装用的校验值。固件的软件源下线了（Kwrt 24.10 那样）、或者软件源里没有时，安装脚本按固件的大版本
+# 从 OpenWrt 官方（不通换中科大、清华镜像）下载同一大版本的这几个包，用这里的 SHA256 核对，对不上不装。
+# 每行：大版本 发布号 架构 包名 文件 SHA256 依赖（逗号分隔、去掉版本条件，没有写 -）。只带 opkg（ipk）的版本：25.12 起官方是 apk。
+# 本地测试可以用 FIX_SUMS_FILE 指定现成的；FIX_SKIP=1 不带
+FIX_RELS="23.05.5 24.10.5"
+if [ -n "$FIX_SUMS_FILE" ]; then cp "$FIX_SUMS_FILE" dist/pkgfix.sums
+elif [ "$FIX_SKIP" != 1 ]; then
+	: > dist/pkgfix.sums
+	for r in $FIX_RELS; do
+		for a in $(curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$r/packages/" | grep -o 'href="[a-z0-9_-]*/"' | sed 's/href="//; s#/"##'); do
+			curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$r/packages/$a/base/Packages.gz" | gunzip | awk -v r="$r" -v a="$a" 'BEGIN { RS = ""; FS = "\n"; split(r, v, "."); s = v[1] "." v[2] } {
+				p = f = h = d = ""
+				for (i = 1; i <= NF; i++) { if ($i ~ /^Package: /) p = substr($i, 10); if ($i ~ /^Filename: /) f = substr($i, 11); if ($i ~ /^SHA256sum: /) h = substr($i, 12); if ($i ~ /^Depends: /) d = substr($i, 10) }
+				if (p !~ /^(uhttpd|usign|libubox[0-9]*|libblobmsg-json[0-9]*|libjson-script[0-9]*|libjson-c[0-9]*)$/ || f == "" || h == "") next
+				gsub(/ *\([^)]*\)/, "", d); gsub(/ /, "", d); if (d == "") d = "-"
+				print s, r, a, p, f, h, d }' >> dist/pkgfix.sums
+		done
+		n=$(awk -v r="$r" '$2 == r && $4 == "uhttpd"' dist/pkgfix.sums | wc -l)
+		echo "uhttpd 补装校验值（$r）：$n 个架构"
+		[ "$n" -ge 20 ] || { echo "uhttpd 补装校验值太少（$r），OpenWrt 官网可能出问题了"; exit 1; }
+	done
+fi
 # 打进安装包的面板精简一下、再压缩一份（省路由器闪存；仓库里的源文件不动，功能不变）：
 #   去掉源文件目录（src/panel、src/mcp 只是开发用的，拼好的在 src/www 里）
 #   面板脚本和样式去掉空白注释（tools/minify，要先 npm ci --prefix tools/minify）
@@ -72,6 +94,7 @@ for ai in ai noai; do
 		cp -r src docs install.sh uninstall.sh README.md LICENSE "$d/"
 		[ -s dist/cfd.sums ] && cp dist/cfd.sums "$d/src/etc/cfd.sums"
 		[ -s dist/ucode.sums ] && cp dist/ucode.sums "$d/src/etc/ucode.sums"
+		[ -s dist/pkgfix.sums ] && cp dist/pkgfix.sums "$d/src/etc/pkgfix.sums"
 		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"${V#v}\">/" "$d/src/www/panel/index.html"
 		slim "$d"
 		cp "docs/install-$k.md" "$d/INSTALL.md"
@@ -105,6 +128,7 @@ if [ -n "$HUB_URL" ]; then
 		cp -r src docs install.sh uninstall.sh README.md LICENSE "$d/"
 		[ -s dist/cfd.sums ] && cp dist/cfd.sums "$d/src/etc/cfd.sums"
 		[ -s dist/ucode.sums ] && cp dist/ucode.sums "$d/src/etc/ucode.sums"
+		[ -s dist/pkgfix.sums ] && cp dist/pkgfix.sums "$d/src/etc/pkgfix.sums"
 		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"${V#v}\">/" "$d/src/www/panel/index.html"
 		slim "$d"
 		cp docs/install-hosted.md "$d/INSTALL.md"
@@ -129,6 +153,6 @@ for k in any hosted; do
 	[ $k = any ] && cp docs/install-phone.md "$t/openwrt-claude-panel/INSTALL.md"
 	tar -C "$t" -czf "dist/openwrt-claude-panel$( [ $k = hosted ] && echo -hosted ).tar.gz" openwrt-claude-panel
 done
-rm -rf dist/tmp dist/cfd.sums dist/ucode.sums
+rm -rf dist/tmp dist/cfd.sums dist/ucode.sums dist/pkgfix.sums
 (cd dist && sha256sum *.tar.gz > SHA256SUMS)
 ls -la dist
