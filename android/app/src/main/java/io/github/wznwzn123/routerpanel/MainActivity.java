@@ -659,13 +659,20 @@ public class MainActivity extends AppCompatActivity {
     // 网络变了：等 1.5 秒（连上 Wi-Fi 后地址还在分配），再让面板重新核对；短时间里变好几次只叫一次
     private final Runnable netTell = () -> { if (site != null) site.evaluateJavascript("window.rpNet && rpNet()", null); };
     private void netChanged() { ui.removeCallbacks(netTell); ui.postDelayed(netTell, 1500); }
-    // 手机现在连着的 Wi-Fi（或有线），不算 VPN；没有就是 null
+    // 手机现在连着的 Wi-Fi（或有线），不算 VPN；没有就是 null。
+    // 同一个网络一直用同一个 Network 对象：连接池跟着对象走，每次换新对象就每次新建连接（12/06 真机实测路由器上积了 80 多条）
+    private volatile Network lanNetLast;
     private Network lanNet() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             for (Network n : cm.getAllNetworks()) {
                 NetworkCapabilities c = cm.getNetworkCapabilities(n);
-                if (c != null && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return n;
+                if (c != null && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) {
+                    Network last = lanNetLast;
+                    if (n.equals(last)) return last;
+                    lanNetLast = n;
+                    return n;
+                }
             }
         } catch (Exception e) {}
         return null;
