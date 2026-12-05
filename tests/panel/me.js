@@ -287,18 +287,19 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		await ctx2.close();
 	}
 	// 12/05 隧道线路那一行：390 深色、430 也截图看；直连也看一次（写「直连 · 洛杉矶」）
-	for (const [w, h, dark, via] of [[390, 844, true, 'proxy'], [430, 932, false, 'direct']]) {
+	// 12/06 stray（记录走代理、隧道不在 OpenClash 里）：写「正在重连」，四种屏幕都看
+	for (const [w, h, dark, via] of [[390, 844, true, 'proxy'], [430, 932, false, 'direct'], [320, 640, false, 'stray'], [390, 844, true, 'stray'], [430, 932, false, 'stray'], [1280, 800, false, 'stray']]) {
 		hosted = true; ROLE = 'owner'; EMERG = false; DELAY = 0;
-		TUN = via === 'proxy' ? { on: true, via: 'proxy', edges: ['香港'], manual: false } : { on: true, via: 'direct', edges: ['洛杉矶'], manual: false };
+		TUN = via === 'proxy' ? { on: true, via: 'proxy', edges: ['香港'], manual: false } : via === 'stray' ? { on: true, via: 'proxy', edges: ['洛杉矶'], manual: false, stray: true } : { on: true, via: 'direct', edges: ['洛杉矶'], manual: false };
 		const cx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
 		await cx.route('https://panel.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '官网' }));
 		const pg = await cx.newPage(); pg.on('pageerror', (e) => problems.push('页面错误：' + e.message));
 		await pg.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await pg.goto('http://localhost:8181/panel/?p=me'); await W(2600);
 		const tt = await pg.textContent('#meBox');
-		ok(`隧道线路［${w}${dark ? ' 深色' : ''}］：${via === 'proxy' ? '走代理 · 香港' : '直连 · 洛杉矶'}`, via === 'proxy' ? /隧道线路\s*走代理\s·\s香港/.test(tt) : /隧道线路\s*直连\s·\s洛杉矶/.test(tt), tt.slice(0, 500));
+		ok(`隧道线路［${w}${dark ? ' 深色' : ''}］：${via === 'proxy' ? '走代理 · 香港' : via === 'stray' ? '正在重连' : '直连 · 洛杉矶'}`, via === 'proxy' ? /隧道线路\s*走代理\s·\s香港/.test(tt) : via === 'stray' ? /隧道线路\s*正在重连/.test(tt) && !/隧道线路\s*走代理/.test(tt) : /隧道线路\s*直连\s·\s洛杉矶/.test(tt), tt.slice(0, 500));
 		ok(`隧道线路［${w}］：不横向滚动`, (await pg.evaluate(() => document.documentElement.scrollWidth)) <= w);
-		await pg.locator('#meBox .mp-kv').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center' })); await W(300); await pg.locator('#meBox .mp-kv').nth(1).screenshot({ path: path.join(SHOT, `me-tun-${w}${dark ? '-dark' : ''}.png`) }).catch(() => {});
+		await pg.locator('#meBox .mp-kv').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center' })); await W(300); await pg.locator('#meBox .mp-kv').nth(1).screenshot({ path: path.join(SHOT, `me-tun-${via === 'stray' ? 'stray-' : ''}${w}${dark ? '-dark' : ''}.png`) }).catch(() => {});
 		await cx.close();
 	}
 	TUN = { on: true, via: 'proxy', edges: ['香港'], manual: false };

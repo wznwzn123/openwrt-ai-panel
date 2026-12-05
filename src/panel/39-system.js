@@ -2563,7 +2563,8 @@ function mpDevsHtml(dl, note) {
 function lanAddr() { try { const l = JSON.parse(store.get('rp_lan') || 'null'); return l && l.url ? l : null; } catch (e) { return null; } }
 // 12/05 隧道现在走哪条、连在哪：「直连 · 洛杉矶」「走代理 · 香港」
 // 中间用不换行空格：说明一行放不下时「走代理 · 香港」整体换到下一行，不会只剩「香港」两个字掉下去
-const tunText = (t) => (t.via === 'proxy' ? '走代理' : '直连') + (t.edges && t.edges.length ? '\u00a0·\u00a0' + t.edges.join('、') : '');
+// 12/06 记录是走代理、隧道却不在 OpenClash 里（OpenClash 重启过，隧道直连重连上了，路由器等没人用时重连）：写「正在重连」，不写「走代理 · 香港」
+const tunText = (t) => (t.stray ? '正在重连' : (t.via === 'proxy' ? '走代理' : '直连') + (t.edges && t.edges.length ? '\u00a0·\u00a0' + t.edges.join('、') : ''));
 function tunRow() { const t = MP.tun; return t ? `<dt>隧道线路</dt><dd>${esc(tunText(t))}</dd>` : ''; }
 function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd><button type="button" class="mp-lanbtn" data-mp="lancp" title="复制">${esc(l.ip + ':' + l.port)}</button></dd>` : ''; }
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证

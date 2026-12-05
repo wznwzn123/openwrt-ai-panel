@@ -29,6 +29,7 @@ const applyRun = () => {
 	}
 };
 const step = (args, env) => { clr(); const r = route(args, env); applyRun(); return r; };
+let s = null;
 try {
 	// ---- 直连 → 代理：要连续 3 次（每 30 分钟测一次）都快一半以上，直连超过 120 毫秒 ----
 	step('--tunnel', { CMCP_TR_FAKE: '170,55' });
@@ -91,7 +92,7 @@ try {
 	ok('手动关了隧道直连：不测、不切、不碰 tunbypass', !cur() && !/cmcp-tunbypass/.test(runs()));
 	clr(); route('--tundown', { CMCP_TR_WAIT: '0', CMCP_TR_READY: '0' });
 	ok('手动关的：--tundown 也不管', runs() === '');
-	let s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: 'cloudflared_tunnel_server_locations{connection_id="0",edge_location="lax11"} 1\ncloudflared_tunnel_server_locations{connection_id="1",edge_location="hkg03"} 1\ncloudflared_tunnel_server_locations{connection_id="2",edge_location="lax13"} 1' }).stdout);
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: 'cloudflared_tunnel_server_locations{connection_id="0",edge_location="lax11"} 1\ncloudflared_tunnel_server_locations{connection_id="1",edge_location="hkg03"} 1\ncloudflared_tunnel_server_locations{connection_id="2",edge_location="lax13"} 1' }).stdout);
 	ok('--tunstatus：手动关的写 manual、走代理，机房写城市名去重', s.manual === true && s.via === 'proxy' && JSON.stringify(s.edges) === '["洛杉矶","香港"]' && s.on === true, JSON.stringify(s));
 	fs.writeFileSync(ETC + '/tunbypass.off', '自动：直连连不上 ' + T + '\n');
 	for (let i = 0; i < 3; i++) { T += 1800; step('--tunnel', { CMCP_TR_FAKE: '200,60' }); }
@@ -115,6 +116,36 @@ try {
 	fs.writeFileSync(RL, `${T - 200} tools/call:run_command 900 ok\n`);
 	step('--tunnel', { CMCP_TR_IDLE: '', CMCP_TR_REQLOG: RL });
 	ok('AI 的请求超过 2 分钟了：切', cur()?.via === 'direct');
+	// ---- 12/06 最终报告①：走代理时核对隧道真的在 Clash 里（OpenClash 重启后隧道会直连重连上，一直不回代理）----
+	const px = () => { fs.writeFileSync(ETC + '/tunroute.json', JSON.stringify({ via: 'proxy', at: T })); fs.writeFileSync(ETC + '/tunbypass.off', '线路：x ' + T + '\n'); fs.writeFileSync(TMP, JSON.stringify({ last: T, hist: [] })); };
+	const FK = { CMCP_TR_FAKE: '180,52' };
+	px(); T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '4,4' });
+	ok('核对：隧道 4 条都在 Clash 里：不重连，记下 4 条', !/pidof cloudflared/.test(runs()) && tmp()?.cn?.n === 4, runs() + JSON.stringify(tmp()));
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout);
+	ok('核对：在 Clash 里：状态不是 stray', s.via === 'proxy' && s.stray === false, JSON.stringify(s));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0', CMCP_TR_IDLE: '0' });
+	ok('核对：Clash 里没有隧道、有人在用面板：先不重连', !/pidof cloudflared/.test(runs()) && tmp()?.cn?.n === 0, runs());
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout);
+	ok('核对：没在 Clash 里：状态写 stray（面板写「正在重连」）', s.via === 'proxy' && s.stray === true, JSON.stringify(s));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0' });
+	ok('核对：没人用了：重连一次隧道，不碰 tunbypass、记录还是走代理', /pidof cloudflared/.test(runs()) && !/cmcp-tunbypass/.test(runs()) && cur()?.via === 'proxy' && tmp()?.rc === T, runs() + JSON.stringify(tmp()));
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout);
+	ok('核对：刚重连：不再算 stray', s.stray === false, JSON.stringify(s));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0' });
+	ok('核对：重连后 5 分钟还没进 Clash：30 分钟内不再重连', !/pidof cloudflared/.test(runs()));
+	T += 1600; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0' });
+	ok('核对：过了 30 分钟还不在：再重连一次', /pidof cloudflared/.test(runs()));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '' });
+	ok('核对：Clash 接口查不到：不重连，也不算 stray', !/pidof cloudflared/.test(runs()) && tmp()?.cn === undefined && JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout).stray === false, runs() + JSON.stringify(tmp()));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0', CMCP_TR_READY: '0' });
+	ok('核对：隧道没连上：交给 --tundown，这里不重连', !/pidof cloudflared/.test(runs()));
+	// ---- 12/06 最终报告③：OpenClash 没开「路由本机代理」：切了也是直连 ----
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '4,4', CMCP_TR_SELF: '0' });
+	ok('本机代理关着、走着代理：改回直连，不重启隧道（本来就直连）', cur()?.via === 'direct' && /cmcp-tunbypass on/.test(runs()) && !/pidof cloudflared/.test(runs()) && /路由本机代理/.test(cur()?.why || ''), runs() + JSON.stringify(cur()));
+	for (let i = 0; i < 3; i++) { T += 1800; step('--tunnel', { CMCP_TR_FAKE: '200,60', CMCP_TR_SELF: '0' }); }
+	ok('本机代理关着：代理再快也不切', cur()?.via === 'direct' && !/cmcp-tunbypass/.test(runs()));
+	for (let i = 0; i < 3; i++) { T += 1800; step('--tunnel', { CMCP_TR_FAKE: '200,60', CMCP_TR_SELF: '1' }); }
+	ok('本机代理打开以后：照常测、够条件切到代理', cur()?.via === 'proxy');
 	// ---- 规则集：tunbypass.off 在，cloudflared 直连两行去掉 ----
 	const bl = (env) => { const r = spawnSync('sh', ['-c', UC + ` -L '${LIBD}/*.uc' -e 'import * as L from "cmcp.lib"; L.bl_ruleset_write();'`], { encoding: 'utf8', env: { ...process.env, CMCP_OC_DIR: OC, ...env } }); return (r.stderr || '') + (fs.existsSync(OC + '/rule_provider/cmcp_blacklist.yaml') ? fs.readFileSync(OC + '/rule_provider/cmcp_blacklist.yaml', 'utf8') : ''); };
 	let y = bl({ CMCP_TB_OFF: D + '/nope' });

@@ -36,12 +36,16 @@ if (arg == '--status') { print(sprintf('%J\n', st)); exit(0); }
  *   切换 = cmcp-tunbypass off「线路：…」/ on（规则集里 cloudflared 直连两行跟着去掉、加回），再重启隧道让它重连（面板和 AI 断 5 到 10 秒）：
  *   只在最近 2 分钟没有面板、AI 请求时切，有人在用就等下一次
  *   隧道断了（--tundown，看门狗发现隧道没连上时在后台调）：走代理时等 20 秒还没连上，马上切回直连、重启隧道，1 小时内不再切到代理
+ * 走代理时每 5 分钟核对一次隧道真的在 Clash 里（12/06 最终报告）：OpenClash 重启的那十几秒没有转发规则，cloudflared 马上直连重连，
+ *   起来以后 nat 只管新连接，隧道就一直直连（洛杉矶），记录还写走代理。Clash 的连接里没有目的端口 7844 的 → 没人用面板时重连一次隧道（30 分钟最多一次）
+ * OpenClash 没开「路由本机代理」（router_self_proxy=0）：路由器自己的流量不进 Clash，切了也是直连，不切；走着代理的改回直连（不重启隧道，它本来就直连）
  * 只做 OpenClash（换线路靠它的规则集和测速接口，不用重启插件）。用户手动关了「隧道直连」、直连连不上自动关的（tunbypass.off 原因不是「线路」开头）不管
  * 文件：/etc/claude-mcp/tunroute.json（现在走哪条，切换时才写）、/tmp/cmcp_tunroute.json（测的记录）、/etc/claude-mcp/off.tunroute（自动处理里关掉）
  * 用法：cmcp-route --tunnel [now]   看一次（now：马上连测 3 次，排查和实测用）
  *       cmcp-route --tundown         隧道断了（看门狗调）
  *       cmcp-route --tunstatus       现在走哪条（面板用）
  * 测试用：CMCP_TR_FAKE="直连毫秒,代理毫秒"（0 = 测不通）、CMCP_TR_READY（隧道连上几条）、CMCP_TR_IDLE（1 / 0 = 有没有人在用）、CMCP_TR_OC（OpenClash 在不在跑）、
+ *         CMCP_TR_CONNS（"几条,其中走代理几条"，Clash 里隧道的连接；空 = 查不到）、CMCP_TR_SELF（1 / 0 = 路由本机代理开没开）、
  *         CMCP_TR_RUN（要执行的命令写到这个文件，不真的切换）、CMCP_TR_TMP、CMCP_TR_ETC、CMCP_TR_WAIT（--tundown 等几秒）、CMCP_TR_REQLOG、CMCP_TR_EDGES */
 const TR_ETC = ENV('CMCP_TR_ETC') || L.D, TR_F = TR_ETC + '/tunroute.json', TR_T = ENV('CMCP_TR_TMP') || '/tmp/cmcp_tunroute.json';
 const TB_OFF = TR_ETC + '/tunbypass.off', TR_RUN = ENV('CMCP_TR_RUN');
@@ -104,6 +108,24 @@ function oc_on() {
 	if (ENV('CMCP_TR_OC') != '') return ENV('CMCP_TR_OC') == '1';
 	return !!stat('/etc/init.d/openclash') && length(trim(L.sh('pidof clash') ?? '')) > 0;
 }
+// OpenClash「路由本机代理」开没开（没设过算开着，OpenClash 默认开）
+function tr_self() {
+	if (ENV('CMCP_TR_SELF') != '') return ENV('CMCP_TR_SELF') == '1';
+	return trim(L.uci('openclash.config.router_self_proxy') ?? '') != '0';
+}
+// Clash 里隧道的连接（目的端口 7844）：{ n 几条, px 其中不是 DIRECT / REJECT 的几条 }；查不到返回 null。
+// 连接多时整份 JSON 有几 MB：不整份解析，grep 流式取 destinationPort 和 chains（chains 在 metadata 后面）
+function tr_conns() {
+	let e = getenv('CMCP_TR_CONNS');
+	if (e != null) { if (e == '') return null; let a = split(e, ','); return { n: +a[0], px: +(a[1] ?? a[0]) }; }
+	let c = L.clash_ctl();
+	if (!c) return null;
+	let o = L.sh(sprintf("curl -s -m 8 -w '\\n%%{http_code}' -H %s %s 2>/dev/null | grep -oE '\"destinationPort\":\"?[0-9]+\"?|\"chains\":\\[[^]]*\\]|^[0-9]{3}$' | awk '/^[0-9]+$/{c=$0;next} /destinationPort/{gsub(/[^0-9]/,\"\",$0);t=($0==\"7844\");next} /chains/{if(t){n++;if($0!~/^\"chains\":\\[\"(DIRECT|REJECT)\"\\]$/)p++};t=0} END{print c+0, n+0, p+0}'",
+		L.shq('Authorization: Bearer ' + c.secret), L.shq('http://127.0.0.1:' + c.port + '/connections')));
+	let m = L.re_all(trim(o ?? ''), /^([0-9]+) ([0-9]+) ([0-9]+)$/);
+	if (!m || +m[1] != 200) return null;
+	return { n: +m[2], px: +m[3] };
+}
 // 测 3 下：至少 2 下通才算通，取通了的中间那个
 function tr_delay(px) {
 	let r = [];
@@ -121,11 +143,11 @@ function tr_delay(px) {
 function tun_restart() {
 	tr_run('P=$(pidof cloudflared | cut -d" " -f1); [ -n "$P" ] && { kill $P; i=0; while [ $i -lt 5 ] && kill -0 $P 2>/dev/null; do sleep 1; i=$((i+1)); done; kill -0 $P 2>/dev/null && kill -9 $P; }; true');
 }
-function tr_switch(via, why, extra) {
+function tr_switch(via, why, extra, keep) {
 	let c = { via, at: NOW, why, ...(extra ?? {}) };
 	tr_run(via == 'proxy' ? '/usr/sbin/cmcp-tunbypass off ' + L.shq('线路：' + why) : '/usr/sbin/cmcp-tunbypass on');
 	L.writej(TR_F, c);
-	tun_restart();
+	if (!keep) tun_restart(); // keep：隧道本来就直连着（没开路由本机代理），不用断
 	L.notify('info', 'tunnel', via == 'proxy' ? '隧道改走 OpenClash 代理' : '隧道改回直连 Cloudflare', why, 'tunroute');
 	return c;
 }
@@ -133,8 +155,11 @@ function tr_switch(via, why, extra) {
 function tr_status() {
 	let c = tr_cur(), t = L.readj(TR_T, {}), on = !stat(TR_ETC + '/off.tunroute');
 	if (type(t) != 'object') t = {};
-	return { on, via: length(tb_off()) ? 'proxy' : 'direct', at: c.at ?? null, why: tr_mine() ? (c.why ?? null) : null, d: t.d ?? null, p: t.p ?? null, grp: t.grp ?? null,
-		edges: tun_edges(), manual: !tr_mine(), cool: (c.cool ?? 0) > NOW ? c.cool : null };
+	let via = length(tb_off()) ? 'proxy' : 'direct';
+	// stray：记录是走代理、最近一次核对（10 分钟内）隧道却不在 Clash 里，正等着重连（面板写「正在重连」，不写「走代理 · 香港」）
+	let stray = via == 'proxy' && tr_mine() && type(t.cn) == 'object' && t.cn.n == 0 && NOW - (+t.cn.at || 0) < 600;
+	return { on, via, at: c.at ?? null, why: tr_mine() ? (c.why ?? null) : null, d: t.d ?? null, p: t.p ?? null, grp: t.grp ?? null,
+		edges: tun_edges(), manual: !tr_mine(), cool: (c.cool ?? 0) > NOW ? c.cool : null, stray };
 }
 if (arg == '--tunstatus') { print(sprintf('%J\n', tr_status())); exit(0); }
 if (arg == '--tundown') {
@@ -172,6 +197,20 @@ if (arg == '--tunnel') {
 	// 走代理断了切回直连的 1 小时冷却期里不测（用户定「代理恢复 1 小时后再重新比」）
 	if (!proxy && (c.cool ?? 0) > NOW) exit(0);
 	if (!oc_on()) exit(0); // OpenClash 停着：路由器自己的流量本来就不进它，不测（走代理的记录留着，起来以后接着用）
+	// 没开「路由本机代理」：走代理是假的，改回直连（不重启隧道），也不再测
+	if (!tr_self()) {
+		if (proxy) { tr_switch('direct', 'OpenClash 没开「路由本机代理」', {}, true); delete t.pend; t.hist = []; L.writej(TR_T, t); }
+		exit(0);
+	}
+	// 走代理：隧道真的在 Clash 里吗（每 5 分钟看一次）。不在（OpenClash 重启过、隧道直连重连上了）→ 没人用面板时重连一次，30 分钟最多一次
+	if (proxy && !t.pend && tun_ready() > 0) {
+		let cn = tr_conns();
+		if (cn) {
+			t.cn = { n: cn.n, at: NOW };
+			if (cn.n == 0 && tr_idle() && NOW - (+t.rc || 0) >= TR_EVERY) { tun_restart(); t.rc = NOW; t.cn.n = -1; }
+		} else delete t.cn;
+		L.writej(TR_T, t);
+	}
 	if (!now_ && NOW - (+t.last || 0) < TR_EVERY) exit(0);
 	let g = FAKE || ENV('CMCP_TR_FAKE') != '' ? 'Proxy' : tr_group();
 	let hist = type(t.hist) == 'array' ? t.hist : [];

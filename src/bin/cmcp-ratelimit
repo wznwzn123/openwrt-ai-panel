@@ -100,9 +100,9 @@ const MACRE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
  * 1. 每台设备（访客按每个 IP）同时最多 OCF_CONN 个连接进 Clash，超出的新连接照旧直连（不限速）。只在 nat 那条链上数（只看新连接）；
  *    mangle 每个包都过，conncount 每个包要把这台的连接扫一遍、同一个 jiffy 里还会重复记，不加（UDP 靠第 2 层）。防火墙没有这个模块就不加
  * 2. 可用内存低于 MEM_TRIP、隔 25 秒以上还低（看门狗 30 秒查一次 = 连续两次）：全部退回只限走代理的，断开它们在 Clash 里的连接腾内存，发通知；
- *    1 小时后可用内存回到 MEM_BACK 以上再进，一天第 3 次就停到第二天 0 点（看门狗原来的保护是剩 30 MB 重启 OpenClash，这一层要在它前面）
+ *    1 小时后可用内存回到 MEM_BACK 以上再进（12/06 用户定 80 → 65：用户那台平时只有 70–82 MB，80 退回一次就回不来；反复退回有一天 3 次挡着），一天第 3 次就停到第二天 0 点（看门狗原来的保护是剩 30 MB 重启 OpenClash，这一层要在它前面）
  * 3. 第一次设置时可用内存不到 MEM_SETUP 不让设（40-rl.uc 的 ocf_setup0、gu_px） */
-const OCF_CONN = 200, MEM_TRIP = 50, MEM_BACK = 80, MEM_SETUP = 60, MEMF = TMP + '/cmcp_ocf_mem.json', CCF = TMP + '/cmcp_ocf_cc';
+const OCF_CONN = 200, MEM_TRIP = 50, MEM_BACK = 65, MEM_SETUP = 60, MEMF = TMP + '/cmcp_ocf_mem.json', CCF = TMP + '/cmcp_ocf_cc';
 const NOW = () => +(getenv('CMCP_RL_NOW') ?? time());
 function mem_mb() {
 	let m = match(readfile(getenv('CMCP_RL_MEMINFO') ?? '/proc/meminfo') ?? '', /MemAvailable:[ \t]+([0-9]+) kB/);

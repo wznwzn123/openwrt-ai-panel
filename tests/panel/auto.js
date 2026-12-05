@@ -177,6 +177,13 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 		}
 		await ctx.close();
 	}
+	// 12/06 stray：标题后面写「正在重连」
+	AUTO.tr = { on: true, via: 'proxy', edges: ['洛杉矶'], manual: false, stray: true };
+	({ page, ctx } = await open(browser, { vp: { width: 390, height: 844 }, mobile: true }));
+	await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
+	{ const st = page.locator('#auCard [data-au="tunroute"] .austate'); ok('隧道自动选线路：隧道不在 OpenClash 里时标题后面写「正在重连」', (await st.count()) && (await st.textContent()) === '正在重连', await st.count() ? await st.textContent() : '');
+	  await page.locator('#auCard [data-au="tunroute"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, 'tunroute-auto-stray-390.png') }); }
+	await ctx.close();
 	AUTO.tr = null;
 	({ page, ctx } = await open(browser));
 	await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
