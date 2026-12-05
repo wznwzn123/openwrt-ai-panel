@@ -1992,6 +1992,80 @@ function relayStart() {
 async function rpcFetch(url, body, signal) {
 	return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body, signal, cache: 'no-store' });
 }
+/* ---------- 12/06 App 在家直连（用户 00:2x 弹窗：只读的走家里、先核对路由器、不显示、不加开关）----------
+ * 面板开在专属网址（https，走隧道）。在安卓 App 里、手机连着家里 Wi-Fi 时，只读名单里的请求交给 App（RPLan 通道），
+ * 由 App 直接发到家里地址（http://路由器:906/cgi-bin/mcp/pass），少走一趟隧道。
+ *   1. 经隧道问路由器要家里地址、一张家里通行证（只认家里局域网来的、只能读名单里的，路由器把关），和 sha256(路由器的密钥:n)
+ *   2. App 问家里地址同一个 n（panel/lan_hi），对得上才是这台路由器（别人家同网段的、冒充的算不出来）
+ *   3. 之后名单里的请求走家里；连不上、超时、通行证不认，这一个马上改走隧道重发（都是只读，重发不会做两遍），并停用家里直连
+ *   4. App 发现换了网络（进门出门、切流量）、回到前台时叫 rpNet()，重新核对
+ * 名单跟路由器 36-lan.uc 的 LAN_RD 一样；带密码的、敏感内容、所有写操作、换通行证照旧走隧道 */
+const LAN_RD = new Set(['whoami', 'remote_flags', 'jobs', 'svc_info', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks', 'wd', 'groups', 'connections', 'node_check', 'devices', 'netcheck', 'core_ps'].map((m) => 'panel/' + m));
+// st：0 没在用（at 上次核对的时间）、2 能用、3 这台路由器不支持（这次打开不再试）；busy == gen 表示正在核对（换一张家里通行证时照旧用旧的）
+const LN = { st: 0, at: 0, ok: 0, gen: 0, busy: -1, ip: '', port: 0, lp: '', exp: 0, q: new Map(), id: 0, t: 0 };
+const lanBridge = () => { try { return IN_APP && location.protocol === 'https:' && !LAN_HOME && !!window.RPLan && typeof window.RPLan.postMessage === 'function'; } catch (e) { return false; } };
+function lanReset(again) { LN.gen++; if (LN.st !== 3) LN.st = 0; LN.lp = ''; LN.exp = 0; if (again) LN.at = 0; }
+// App 原生通道：发一个请求到家里地址，回 { st: HTTP 状态（连不上是 0）, body }
+// path 是 'wifi' 时只问手机现在连没连着 Wi-Fi（或有线），回 { wifi }
+function lanCall(ip, port, path, body, tmo) {
+	return new Promise((ok, no) => {
+		const id = ++LN.id, t = setTimeout(() => { LN.q.delete(id); no(new Error('lan timeout')); }, tmo + 2000);
+		LN.q.set(id, (m) => { clearTimeout(t); ok(m); });
+		try {
+			if (!window.RPLan.onmessage) window.RPLan.onmessage = (ev) => { let m = null; try { m = JSON.parse(ev.data); } catch (e) {} const f = m && LN.q.get(m.id); if (f) { LN.q.delete(m.id); f(m); } };
+			window.RPLan.postMessage(JSON.stringify(path === 'wifi' ? { id, op: 'wifi' } : { id, ip, port, path, body, tmo }));
+		} catch (e) { clearTimeout(t); LN.q.delete(id); no(e); }
+	});
+}
+const lanNonce = () => { const a = new Uint8Array(32); crypto.getRandomValues(a); return Array.from(a, (x) => '0123456789abcdefghijklmnopqrstuvwxyz'[x % 36]).join(''); };
+async function lanCheck() {
+	if (!lanBridge() || LN.busy === LN.gen || LN.st === 3 || !store.get('rp_dev') || (typeof LK !== 'undefined' && LK.on)) return;
+	const g = LN.gen;
+	LN.busy = g; LN.at = Date.now();
+	try {
+		// 手机没连 Wi-Fi（在外面用流量）：不用问路由器
+		const w = await lanCall('', 0, 'wifi', '', 3000);
+		if (g !== LN.gen) return;
+		if (!w || !w.wifi) throw new Error('no wifi');
+		const n = lanNonce(), r = await P('lan_pass', { n });
+		if (g !== LN.gen) return;
+		if (!r || !/^\d+\.\d+\.\d+\.\d+$/.test(r.ip || '') || !/^[a-z0-9]{32}$/.test(r.lp || '') || !/^[0-9a-f]{64}$/.test(r.chk || '')) throw new Error('bad');
+		const h = await lanCall(r.ip, +r.port, 'lan', JSON.stringify({ jsonrpc: '2.0', id: ++seq, method: 'panel/lan_hi', params: { n }, client: 'panel' }), 4000);
+		let j = null; try { j = JSON.parse(h.body); } catch (e) {}
+		if (g !== LN.gen) return;
+		if (h.st !== 200 || !j || !j.result || j.result.chk !== r.chk) throw new Error('not this router');
+		// 过期时间按手机自己的钟算（路由器给的是它的钟，两边可能差几分钟）：家里通行证 1 小时，这里按 55 分钟
+		Object.assign(LN, { st: 2, busy: -1, ok: Date.now(), ip: r.ip, port: +r.port, lp: r.lp, exp: Date.now() + 3300e3 });
+	} catch (e) {
+		if (g !== LN.gen) return;
+		// 路由器还没装这一版（没有这个接口）、关了家里局域网打开面板：这次打开不再试
+		LN.busy = -1; LN.st = /面板接口不存在|已关闭/.test(e && e.message || '') ? 3 : 0; LN.lp = ''; LN.exp = 0;
+	}
+}
+// 该不该核对一次：没在用的 5 分钟最多试一次（换网络、回前台由 App 叫 rpNet 马上试）；在用的快过期了换一张
+function lanKick() {
+	if (LN.t || LN.busy === LN.gen || !lanBridge()) return;
+	const due = (LN.st === 0 && Date.now() - LN.at > 300e3) || (LN.st === 2 && LN.exp - Date.now() < 300e3);
+	if (due) LN.t = setTimeout(() => { LN.t = 0; lanCheck(); }, 800);
+}
+window.rpNet = () => { lanReset(true); lanKick(); };
+// 这一批能不能走家里：家里直连能用、每一个都在名单里、都带着通行证
+function lanFor(bodyObj) {
+	if (LN.st !== 2 || LN.exp - Date.now() < 60e3) return false;
+	const L = Array.isArray(bodyObj) ? bodyObj : [bodyObj];
+	return L.length > 0 && L.every((x) => x && x.pass && LAN_RD.has(x.method));
+}
+// 走家里：成功回路由器的回答；不成（连不上、超时、不是 200、通行证不认）回 null，调用的地方改走隧道
+async function lanPost(bodyObj, timeoutMs) {
+	const g = LN.gen, L = Array.isArray(bodyObj) ? bodyObj : [bodyObj];
+	const body = JSON.stringify(Array.isArray(bodyObj) ? L.map((x) => ({ ...x, pass: LN.lp })) : { ...bodyObj, pass: LN.lp });
+	let h = null, j = null;
+	try { h = await lanCall(LN.ip, LN.port, 'pass', body, Math.min(timeoutMs, 8000)); j = h && h.st === 200 ? JSON.parse(h.body) : null; } catch (e) {}
+	const bad = !j || (Array.isArray(bodyObj) ? !Array.isArray(j) || j.some((x) => x && x.error && x.error.code === -32013) : !!(j.error && j.error.code === -32013));
+	// 连不上（出门了）：5 分钟内不再试（换网络 App 会叫 rpNet）；通行证不认（路由器重启、锁屏）：马上重新核对，15 秒内刚核对过的就等 5 分钟，免得来回折腾
+	if (bad) { if (g === LN.gen) { const ok = LN.ok; lanReset(); LN.at = j && Date.now() - ok > 15e3 ? 0 : Date.now(); } return null; }
+	return j;
+}
 /* ---------- 6.0 第 6 项：手机钥匙 + 1 小时通行证 ----------
  * 平时的请求只带通行证（放在这个页面的会话存储里，关掉就没了），走 cgi-bin/mcp/pass；快过期或路由器重启作废了，
  * 就拿手机钥匙去换一张新的（路由器每 12 小时顺便给一把新钥匙）。旧手机还存着登录密钥的，第一次用时换成手机钥匙 */
@@ -2004,7 +2078,7 @@ try {
 	if (!o) { o = passKeep() ? JSON.parse(localStorage.getItem('rp_pass_app') || 'null') : null; if (!passKeep()) localStorage.removeItem('rp_pass_app'); }
 	if (o && o.exp > Date.now() + 60e3 && /^[a-z0-9]{32}$/.test(o.pass)) { PS.pass = o.pass; PS.exp = o.exp; }
 } catch (e) {}
-function passClear() { PS.pass = ''; PS.exp = 0; try { sessionStorage.removeItem('rp_pass'); localStorage.removeItem('rp_pass_app'); } catch (e) {} }
+function passClear() { PS.pass = ''; PS.exp = 0; try { sessionStorage.removeItem('rp_pass'); localStorage.removeItem('rp_pass_app'); } catch (e) {} lanReset(true); } // 通行证作废了（锁上、退出、路由器重启）：家里通行证一起作废，过一会儿重新核对
 const oldToken = () => store.get('rp_token') || store.get('cmcp_token');
 // 托管版还是自建版（以前用「有没有手机钥匙」判断，6.0 起两种都有手机钥匙了）：路由器 whoami 说的为准，还没问过就看有没有官网地址
 const isHosted = () => { const h = store.get('rp_host'); return h ? h === '1' : !!store.get('rp_hub'); };
@@ -2110,6 +2184,11 @@ function rpcResult(j, method) {
 	throw new Error(e.message);
 }
 async function rpcPost(path, bodyObj, timeoutMs, read) {
+	// 12/06 App 在家直连：只读名单里的先走家里，不成马上改走隧道
+	if (path === 'cgi-bin/mcp/pass') {
+		lanKick();
+		if (lanFor(bodyObj)) { const j = await lanPost(bodyObj, timeoutMs); if (j) return j; }
+	}
 	const ctl = new AbortController();
 	const timer = setTimeout(() => ctl.abort(), timeoutMs);
 	const rel = relayFor(path);
