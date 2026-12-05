@@ -276,6 +276,8 @@
 "安全问题（漏洞、可能被入侵）":"Security issue (vulnerability, possible break-in)",
 "安卓 7.0 及以上":"Android 7.0 or later",
 "安卓 App":"Android app",
+"App 在家直连":"App direct connection at home",
+"（App 6.2.2 起）：安卓 App 连着家里 Wi-Fi 时，面板读状态的请求由 App 直接发到路由器的家里地址，走 http，不经过 Cloudflare，不加密。用的是单独的家里通行证：只认家里局域网来的请求，只能读概览、设备、连接这类状态，1 小时作废。改设置、带密码和密钥的请求照旧走专属网址（https）。App 先核对家里地址确实是这台路由器才发，连不上马上改回专属网址。":"(App 6.2.2+): when the Android app is on home Wi-Fi, the panel’s status-reading requests go straight from the app to the router’s home address over http, without Cloudflare and without encryption. They use a separate home pass that is only accepted from the home network, can only read status such as the overview, devices and connections, and expires after 1 hour. Requests that change settings or carry passwords and keys still go through the dedicated address (https). The app first checks that the home address really is this router before sending anything, and switches back to the dedicated address as soon as it can’t connect.",
 "安装":"Install",
 "安装包和更新":"Install packages and updates",
 "安装命令":"install command",
