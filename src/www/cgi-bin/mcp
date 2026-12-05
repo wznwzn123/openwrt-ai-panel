@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3609163ddc4e79f4.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.8e2a258692f90c98.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3855,7 +3855,7 @@ P.px_delay = function(a) {
 const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
 // 12/05「隧道自动选线路」现在走哪条（cmcp-route --tunstatus）：只有装了 OpenClash、有隧道（不是本地版）才有，别的返回 null
 function tun_route_st() {
-	if (!stat('/etc/init.d/openclash') || stat('/etc/claude-mcp/local') || !stat(SBIN + '/cmcp-route')) return null;
+	if (!stat(getenv('CMCP_OC_INIT') || '/etc/init.d/openclash') || stat(ETC + '/local') || !stat(SBIN + '/cmcp-route')) return null;
 	let r = null; try { r = json(trim(sh(SBIN + '/cmcp-route --tunstatus').out)); } catch (e) {}
 	return type(r) == 'object' ? r : null;
 }
@@ -3863,7 +3863,7 @@ P.tun_route = function() { return tun_route_st(); };
 // 默认关、要自己打开的（打开 = on.名字）：公网 IP 变化（宽带每天重拨的会天天推）
 const AUTO_OPTIN = ['ipchange'];
 P.auto = function(a) {
-	let D = '/etc/claude-mcp', px = px_detect(), oc = length(px.list ?? []) > 0, mg = D + '/memguard.off';
+	let D = ETC, px = px_detect(), oc = length(px.list ?? []) > 0, mg = D + '/memguard.off'; // ETC 一般就是 /etc/claude-mcp（测试时换目录）
 	if (a?.set) {
 		if (a.memguard != null) {
 			if (a.memguard) sh('rm -f ' + mg);
@@ -3894,7 +3894,8 @@ P.auto = function(a) {
 	let ban = null; try { ban = json(sh(SBIN + '/cmcp-guard list').out); } catch (e) {}
 	return {
 		oc, px: act?.name ?? '', memguard: !stat(mg),
-		tb: { on: st == '已开启', want: oc && !stat(D + '/tunbypass.off'), auto: !!match(off, /^自动/), at: +(split(off, ' ')[1] ?? 0) || 0, status: st },
+		// 「隧道自动选线路」切到代理（原因「线路」开头）不算用户关了隧道直连：开关照旧显示开着
+		tb: { on: st == '已开启', want: oc && (!stat(D + '/tunbypass.off') || !!match(off, /^线路/)), auto: !!match(off, /^自动/), at: +(split(off, ' ')[1] ?? 0) || 0, status: st },
 		on, autosw: act?.kind == 'clash' ? !!cmcp_readj(D + '/autosw.json', { enabled: true }).enabled : null,
 		// 哪些用得上：云端备份要完整版或托管版；面板线路自动选择要 OpenClash
 		// 6.0 第 42、43 项（用户 11/26：能支持的都支持，做不到的说清楚）：OpenClash、Nikki 有 Clash 控制接口，能自动换节点；
