@@ -90,12 +90,21 @@ const n0 = ((await st.get('regfail')) || []).length;
 r = await reg(C, '3.3.3.3');
 ok('开通成功不记', r.sub && ((await st.get('regfail')) || []).length === n0, JSON.stringify(r).slice(0, 120));
 
-// 刷的：同一个 IP 一小时最多记 30 条（照样回错误提示）
-for (let i = 0; i < 40; i++) await reg('ZZ' + i, '9.9.9.9');
+// 刷的：同一个 IP 一小时输错 20 次就先停（用户 12/06 04:1x 弹窗「安装码输错次数加限制」），停的这段时间不再记
+for (let i = 0; i < 20; i++) await reg('ZZ' + i, '9.9.9.9');
 const fl = (await st.get('regfail')) || [];
-ok('同一个 IP 一小时最多记 30 条', fl.filter((x) => x.ip === '9.9.9.9').length === 30, fl.filter((x) => x.ip === '9.9.9.9').length);
+ok('输错的 20 次都记下', fl.filter((x) => x.ip === '9.9.9.9').length === 20, fl.filter((x) => x.ip === '9.9.9.9').length);
 r = await reg('ZZ99', '9.9.9.9');
-ok('  超过了照样回具体提示', /有 10 位/.test(r.error), r.error);
+ok('第 21 次：先停一小时（不以「安装码」开头，安装脚本不再让重输）', r.st === 429 && r.error === '输错太多次了：一小时后再试' && !retry(r.error), JSON.stringify(r));
+const C2 = (await (await adm('POST', '/invites', { direct: true, max: 1, days: 30 })).json()).invite.code;
+r = await reg(C2, '9.9.9.9');
+ok('停的时候对的码也不让开通（不然可以接着猜）', r.st === 429 && !r.sub, JSON.stringify(r).slice(0, 120));
+ok('停的时候不再记', ((await st.get('regfail')) || []).filter((x) => x.ip === '9.9.9.9').length === 20);
+r = await reg(C2, '8.8.8.8');
+ok('别的 IP 不受影响', !!r.sub, JSON.stringify(r).slice(0, 120));
+const rk = (await st.get('r:rfx:9.9.9.9')) || []; await st.put('r:rfx:9.9.9.9', rk.map((t) => t - 3601e3));
+r = await reg('ZZ98', '9.9.9.9');
+ok('过了一小时又能试', r.st === 403 && /有 10 位/.test(r.error), JSON.stringify(r));
 ok('最多留 200 条', fl.length <= 200, fl.length);
 
 // 30 天后删（每小时的清理）

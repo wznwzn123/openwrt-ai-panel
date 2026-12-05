@@ -58,6 +58,7 @@ export const safeEq = (a, b) => {
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const clean = (s, n) => String(s || '').replace(/[^\p{L}\p{N} ._()\-]/gu, '').slice(0, n);
 const DAY = 86400e3;
+const REG_FAIL_MAX = 20; // 开通时同一个 IP 一小时最多输错几次（#136，12/06）
 // 比较版本号（6.0 > 5.2.3 > 5.2）：返回 -1 / 0 / 1
 function verCmp(a, b, n = 3) { const x = String(a).split('.').map((n) => +n || 0), y = String(b).split('.').map((n) => +n || 0); for (let i = 0; i < n; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1; } return 0; }
 // 公告的版本范围可以细到修复补丁（用户 11/28：后台从列表里选，含尝鲜版和补丁）：「6.0.0.7」= 6.0.0 V7。
@@ -326,6 +327,8 @@ export class Hub extends DurableObject {
 	 * 只记码的前 4 位和位数、原因、IP、时间、认得出的账号编号；30 天后删（gcRate），最多 200 条；同一个 IP 一小时最多记 30 条（刷的不占满） */
 	async regFail(code, why, ip, inv) {
 		ip = String(ip || '').slice(0, 45);
+		// 输错次数（用户 12/06 04:1x「安装码输错次数加限制」）：同一个 IP 一小时 20 次就先停，见 _register 开头
+		await this.hit('rfx:' + (ip || '?'), REG_FAIL_MAX, 3600e3);
 		if (!(await this.hit('rf:' + (ip || '?'), 30, 3600e3))) return;
 		const now = Date.now(), l = ((await this.ctx.storage.get('regfail')) || []).filter((x) => x.at > now - 30 * DAY);
 		l.unshift({ at: now, c: code.slice(0, 4), n: code.length, why, ip, ...(inv && inv.uid ? { uid: inv.uid } : {}) });
@@ -339,6 +342,9 @@ export class Hub extends DurableObject {
 	async _register({ invite, ip, name, model, rid, local }) {
 		local = local === true;
 		const now = Date.now();
+		// 同一个 IP 一小时里输错 20 次：先停（对的码也不收，不然能接着猜）。不以「安装码」开头：安装脚本不再让重输
+		const fx = ((await this.ctx.storage.get('r:rfx:' + (String(ip || '').slice(0, 45) || '?'))) || []).filter((t) => t > now - 3600e3);
+		if (fx.length >= REG_FAIL_MAX) return { st: 429, error: '输错太多次了：一小时后再试' };
 		const code = String(invite || '').trim().toUpperCase();
 		const inv = code && (await this.ctx.storage.get('i:' + code));
 		if (!inv || inv.off) {
