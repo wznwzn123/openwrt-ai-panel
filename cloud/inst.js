@@ -36,7 +36,12 @@ export function installInst(Hub) {
 			if (!(await this.hit('rd:' + uid, 20, DAY))) return { st: 429, error: '今天试太多次了，明天再试' };
 			code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 			const now = Date.now(), inv = code && (await this.ctx.storage.get('i:' + code));
-			if (!inv || inv.off) return { st: 400, error: '邀请码不对，再检查一下' };
+			if (!inv || inv.off) {
+				// 12/06：说清楚哪里不对（邀请码 10 位，跟安装码一样没有 0 1 L O）
+				if (code.length !== 10) return { st: 400, error: '邀请码有 10 位，你输的是 ' + code.length + ' 位' };
+				if (/[01LO]/.test(code)) return { st: 400, error: '邀请码里没有 0、1、L、O，看看是不是认错了' };
+				return { st: 400, error: '邀请码不对，再检查一下' };
+			}
 			if (inv.uid) return { st: 400, error: inv.uid === uid ? '这已经是你的安装码了：在下面「我的安装码」里复制安装命令就行' : '这是别人的安装码，不能兑换。找提供服务的人要邀请码' };
 			if (inv.exp && inv.exp < now) return { st: 400, error: '邀请码已经过期了' };
 			if (inv.used >= inv.max) return { st: 400, error: '邀请码已经用完了' };

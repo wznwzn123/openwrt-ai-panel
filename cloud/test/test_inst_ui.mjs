@@ -65,7 +65,8 @@ for (const [w, h] of [[390, 844], [1280, 860]]) {
 	await card.locator('.cmdalt summary').click(); await W(200);
 	// 兑换邀请码
 	await p.fill('#fRedeem input', 'WRONGCODE1'); await p.click('#fRedeem button'); await W(800);
-	ok('邀请码填错：在框下面说不对' + T, /不对/.test(await p.locator('[data-segp="new"] [data-err]').first().textContent()));
+	ok('邀请码填错（带 O 和 1）：在框下面说认错了（12/06 写具体）' + T, /没有 0、1、L、O/.test(await p.locator('[data-segp="new"] [data-err]').first().textContent()));
+	if (SHOTS) { await p.locator('#fRedeem').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/redeem-err-${w}.png` }); }
 	await p.fill('#fRedeem input', inv.toLowerCase()); await p.click('#fRedeem button'); await W(1500);
 	ok('兑换邀请码：多一张安装码卡片（开通后用 30 天）' + T, (await p.locator('.inst').count()) === 2 && /开通后用 30 天/.test(await p.locator('.inst').first().textContent()));
 	if (SHOTS) { await p.locator('.inst').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/inst-codes-${w}.png` }); }

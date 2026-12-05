@@ -70,6 +70,9 @@ ok('没成功的不占名额', (await inv(INV)).used === 0);
 // 2. 兑换
 ok('没登录不能兑换', (await call(jar(), '/api/account/redeem', { code: INV })).st === 401);
 ok('邀请码写错：说不对', /不对/.test((await call(UA, '/api/account/redeem', { code: 'ZZZZZZZZZZ' })).error));
+// 12/06（用户 04:1x 弹窗「官网兑换邀请码也写具体原因」）：位数不对、认错 0 1 L O 说出来
+ok('邀请码位数不对：写要几位、输了几位', (await call(UA, '/api/account/redeem', { code: 'ABC12' })).error === '邀请码有 10 位，你输的是 5 位');
+ok('邀请码里有 0 1 L O：提示认错了', (await call(UA, '/api/account/redeem', { code: 'ABCDEFGH10' })).error === '邀请码里没有 0、1、L、O，看看是不是认错了');
 r = await call(UA, '/api/account/redeem', { code: INV.toLowerCase() });
 ok('兑换成功（不分大小写）：拿到 10 位安装码，7 天有效', r.st === 200 && /^[A-Z2-9]{10}$/.test(r.code) && Math.abs(r.exp - (T + 7 * DAY)) < 5 && r.svc === 30, JSON.stringify(r));
 const IC = r.code;
