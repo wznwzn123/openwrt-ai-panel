@@ -638,6 +638,7 @@ public class MainActivity extends AppCompatActivity {
      * 系统 WebView 太旧（没有 WEB_MESSAGE_LISTENER）的不加通道，面板照旧走隧道 */
     private final ExecutorService lanPool = Executors.newFixedThreadPool(4);
     private ConnectivityManager.NetworkCallback netCb;
+    private long netCbAt = 0;
     private void setupLan() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         try {
@@ -646,8 +647,10 @@ public class MainActivity extends AppCompatActivity {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             NetworkRequest rq = new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build();
+            // 注册时系统会马上把现在连着的 Wi-Fi 报一次 onAvailable：那不是换网络（面板打开时本来就会核对），头 3 秒的不算
+            netCbAt = System.currentTimeMillis();
             netCb = new ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(Network n) { netChanged(); }
+                @Override public void onAvailable(Network n) { if (System.currentTimeMillis() - netCbAt > 3000) netChanged(); }
                 @Override public void onLost(Network n) { netChanged(); }
             };
             cm.registerNetworkCallback(rq, netCb);
@@ -725,12 +728,14 @@ public class MainActivity extends AppCompatActivity {
             java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
             if (in != null) try (InputStream i = in) {
                 byte[] t = new byte[16384]; int n;
-                while ((n = i.read(t)) > 0) { buf.write(t, 0, n); if (buf.size() > 4 * 1024 * 1024) return lanOut(id, 0, ""); }
+                while ((n = i.read(t)) > 0) { buf.write(t, 0, n); if (buf.size() > 4 * 1024 * 1024) { h.disconnect(); return lanOut(id, 0, ""); } }
             }
+            // 读完、关掉输入流：连接放回连接池，下一个请求接着用（实测每秒一个请求时，每次新建连接，路由器上积了 80 多条没关完的连接）
             return lanOut(id, st, buf.toString("UTF-8"));
         } catch (Exception e) {
+            if (h != null) h.disconnect();
             return lanOut(id, 0, "");
-        } finally { if (h != null) h.disconnect(); }
+        }
     }
 
     private void js(WebView w, String code) { runOnUiThread(() -> w.evaluateJavascript(code, null)); }
