@@ -64,7 +64,9 @@ function chat_peek() {
 	if (!id) return null;
 	let c = null; try { c = json(readfile(chat_peek_path()) ?? 'null'); } catch (e) {}
 	if (type(c) == 'object' && time() - (c.at ?? 0) < 50) return c;
-	try { P.chat({ op: 'peek' }); c = json(readfile(chat_peek_path()) ?? 'null'); } catch (e) {}
+	// 12/05（用户定「客服回复后台问」）：不再当场问官网（大陆的路由器连官网一次要 0.6–1 秒，打开面板时公告这一项要等 2 秒多）。
+	// 先回上次的，后台去问；面板开着每 30 秒刷一次通知，新回复最多晚 30 秒出来
+	swr_bg('chatpeek', me_uid() || null);
 	return type(c) == 'object' ? c : null;
 }
 /* 通知（4.0）：路由器上的断线/故障记录、公告、反馈进度一次给面板；云端的（断电、托管服务）面板自己去云端拿。

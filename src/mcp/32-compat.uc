@@ -191,7 +191,9 @@ P.update_check = function(a) {
 	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
 	// 12/02：问过但超过 10 分钟了：先用上次问到的，后台再问（swr_bg）
 	else if (!a?.force && type(c) == 'object' && c.v == (r.cur ?? '') && time() - (+c.at || 0) < 86400) { p = vp_ok(c.push, r.cur); swr_bg('upd'); }
-	else if (!r.stale) p = vp_ask(r.cur);
+	// 12/05（用户定「单独推送后台问」）：没问过或超过一天也不当场问（一次要 1–3 秒），后台去问；自己点「检查更新」（force）照旧当场问
+	else if (!r.stale && a?.force) p = vp_ask(r.cur);
+	else if (!r.stale) swr_bg('upd');
 	if (p) r.vpush = p;
 	return r;
 };

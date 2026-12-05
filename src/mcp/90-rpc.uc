@@ -204,6 +204,7 @@ function main() {
 			else if (k == 'upd') P.update_check({ force: true, nohot: true });
 			else if (k == 'svc') P.svc_info({ force: true });
 			else if (k == 'appver') app_ver(true);
+			else if (k == 'chatpeek') P.chat({ op: 'peek' }); // 12/05 客服回复后台问（29-chat-notice.uc chat_peek）
 			else if (k == 'nc_ip' || k == 'nc_site' || k == 'nc_unl') nc_run(substr(k, 3)); // 概览检测共用（39-netcheck.uc）
 		} catch (e) {}
 		return;

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.8e2a258692f90c98.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d29fdc7fe1ff0f83.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1165,7 +1165,21 @@ P.live = function() {
 	return o;
 };
 // 连在 Wi-Fi 上的设备（MAC 地址）
+// 12/05（用户定「查 Wi-Fi 设备提速」）：mac80211 的驱动在 debugfs 里每个连着的设备一个目录，直接列（约 1 毫秒）；
+// 原来跑 iw 每个接口一遍要 0.1 秒多，首页统计每次都要等。没有 debugfs（闭源驱动、没挂载）照旧用 iw / iwinfo
+function wifi_macs_fs() {
+	let FS = require('fs'), base = getenv('CMCP_WIFI_DBG') ?? '/sys/kernel/debug/ieee80211', m = {}, n = 0;
+	for (let ph in (FS.lsdir(base) ?? []))
+		for (let nd in (FS.lsdir(base + '/' + ph) ?? [])) {
+			if (index(nd, 'netdev:') != 0) continue;
+			n++;
+			for (let s in (FS.lsdir(base + '/' + ph + '/' + nd + '/stations') ?? [])) { s = lc(s); if (re_all(s, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[s] = 1; }
+		}
+	return n ? m : null;
+}
 function wifi_macs() {
+	let fm = wifi_macs_fs();
+	if (fm) return fm;
 	let out = sh("for i in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do iw dev $i station dump 2>/dev/null | awk '/^Station/{print $2}'; done").out;
 	if (!length(trim(out)))
 		out = sh("for i in $(iwinfo 2>/dev/null | awk '/ESSID/{print $1}'); do iwinfo $i assoclist 2>/dev/null | awk '/^[0-9A-Fa-f][0-9A-Fa-f]:/{print $1}'; done").out;
@@ -3654,7 +3668,9 @@ function chat_peek() {
 	if (!id) return null;
 	let c = null; try { c = json(readfile(chat_peek_path()) ?? 'null'); } catch (e) {}
 	if (type(c) == 'object' && time() - (c.at ?? 0) < 50) return c;
-	try { P.chat({ op: 'peek' }); c = json(readfile(chat_peek_path()) ?? 'null'); } catch (e) {}
+	// 12/05（用户定「客服回复后台问」）：不再当场问官网（大陆的路由器连官网一次要 0.6–1 秒，打开面板时公告这一项要等 2 秒多）。
+	// 先回上次的，后台去问；面板开着每 30 秒刷一次通知，新回复最多晚 30 秒出来
+	swr_bg('chatpeek', me_uid() || null);
 	return type(c) == 'object' ? c : null;
 }
 /* 通知（4.0）：路由器上的断线/故障记录、公告、反馈进度一次给面板；云端的（断电、托管服务）面板自己去云端拿。
@@ -4675,7 +4691,9 @@ P.update_check = function(a) {
 	if ((r.stale || (!a?.force && time() - (+c?.at || 0) < 600)) && type(c) == 'object' && c.v == (r.cur ?? '')) p = vp_ok(c.push, r.cur);
 	// 12/02：问过但超过 10 分钟了：先用上次问到的，后台再问（swr_bg）
 	else if (!a?.force && type(c) == 'object' && c.v == (r.cur ?? '') && time() - (+c.at || 0) < 86400) { p = vp_ok(c.push, r.cur); swr_bg('upd'); }
-	else if (!r.stale) p = vp_ask(r.cur);
+	// 12/05（用户定「单独推送后台问」）：没问过或超过一天也不当场问（一次要 1–3 秒），后台去问；自己点「检查更新」（force）照旧当场问
+	else if (!r.stale && a?.force) p = vp_ask(r.cur);
+	else if (!r.stale) swr_bg('upd');
 	if (p) r.vpush = p;
 	return r;
 };
@@ -10335,6 +10353,7 @@ function main() {
 			else if (k == 'upd') P.update_check({ force: true, nohot: true });
 			else if (k == 'svc') P.svc_info({ force: true });
 			else if (k == 'appver') app_ver(true);
+			else if (k == 'chatpeek') P.chat({ op: 'peek' }); // 12/05 客服回复后台问（29-chat-notice.uc chat_peek）
 			else if (k == 'nc_ip' || k == 'nc_site' || k == 'nc_unl') nc_run(substr(k, 3)); // 概览检测共用（39-netcheck.uc）
 		} catch (e) {}
 		return;

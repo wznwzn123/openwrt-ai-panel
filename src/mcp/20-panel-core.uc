@@ -178,7 +178,21 @@ P.live = function() {
 	return o;
 };
 // 连在 Wi-Fi 上的设备（MAC 地址）
+// 12/05（用户定「查 Wi-Fi 设备提速」）：mac80211 的驱动在 debugfs 里每个连着的设备一个目录，直接列（约 1 毫秒）；
+// 原来跑 iw 每个接口一遍要 0.1 秒多，首页统计每次都要等。没有 debugfs（闭源驱动、没挂载）照旧用 iw / iwinfo
+function wifi_macs_fs() {
+	let FS = require('fs'), base = getenv('CMCP_WIFI_DBG') ?? '/sys/kernel/debug/ieee80211', m = {}, n = 0;
+	for (let ph in (FS.lsdir(base) ?? []))
+		for (let nd in (FS.lsdir(base + '/' + ph) ?? [])) {
+			if (index(nd, 'netdev:') != 0) continue;
+			n++;
+			for (let s in (FS.lsdir(base + '/' + ph + '/' + nd + '/stations') ?? [])) { s = lc(s); if (re_all(s, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[s] = 1; }
+		}
+	return n ? m : null;
+}
 function wifi_macs() {
+	let fm = wifi_macs_fs();
+	if (fm) return fm;
 	let out = sh("for i in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do iw dev $i station dump 2>/dev/null | awk '/^Station/{print $2}'; done").out;
 	if (!length(trim(out)))
 		out = sh("for i in $(iwinfo 2>/dev/null | awk '/ESSID/{print $1}'); do iwinfo $i assoclist 2>/dev/null | awk '/^[0-9A-Fa-f][0-9A-Fa-f]:/{print $1}'; done").out;
