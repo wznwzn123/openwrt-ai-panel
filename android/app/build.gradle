@@ -41,6 +41,7 @@ android {
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.browser:browser:1.8.0'   // 官网登录确认页在 App 里弹出（Custom Tabs），不跳出 App
+    implementation 'androidx.webkit:webkit:1.8.0'     // 12/06 App 在家直连：面板网页和 App 之间的通道（只给面板网址，WebMessageListener）
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     implementation 'com.google.zxing:core:3.4.1'   // 从相册图片里识别二维码
 }

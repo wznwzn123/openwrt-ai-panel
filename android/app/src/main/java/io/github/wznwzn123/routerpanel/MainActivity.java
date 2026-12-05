@@ -38,6 +38,16 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.RouteInfo;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -86,7 +96,9 @@ import org.json.JSONObject;
 /**
  * 两个 WebView：
  * - home：App 自己的首页（assets/home.html），有 App 接口（扫码、保存路由器列表、检查更新）
- * - site：打开路由器面板和官网，没有任何 App 接口（远程网页碰不到手机功能）
+ * - site：打开路由器面板和官网，没有任何 App 接口（远程网页碰不到手机功能）。
+ *   唯一的例外是 12/06 的 RPLan 通道（App 在家直连）：只认面板的专属网址，只能往家里局域网地址的
+ *   /cgi-bin/mcp/pass、/cgi-bin/mcp/lan 发 JSON，碰不到手机的其他功能
  * 路由器的登录密钥只存在 site 里那个网址自己的本地存储中，App 不读取、不保存。
  */
 public class MainActivity extends AppCompatActivity {
@@ -294,7 +306,16 @@ public class MainActivity extends AppCompatActivity {
         if (home != null) js(home, "window.setDark && setDark(" + isDark() + ")");
     }
 
-    @Override protected void onDestroy() { ui.removeCallbacks(barPoll); try { unregisterReceiver(onDownload); } catch (Exception e) {} super.onDestroy(); }
+    @Override protected void onDestroy() {
+        ui.removeCallbacks(barPoll); try { unregisterReceiver(onDownload); } catch (Exception e) {}
+        try { if (netCb != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Exception e) {}
+        lanPool.shutdownNow();
+        super.onDestroy();
+    }
+    // 回到前台：离开超过 1 分钟的（可能出过门、换过网络）让面板重新核对家里直连
+    private long pausedAt = 0;
+    @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); }
+    @Override protected void onResume() { super.onResume(); if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000) netChanged(); }
 
     /* ---------- App 首页 ---------- */
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -358,6 +379,7 @@ public class MainActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setUserAgentString(s.getUserAgentString() + " RouterPanelApp/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptCookie(true);
+        setupLan();
         site.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -602,6 +624,113 @@ public class MainActivity extends AppCompatActivity {
             String t = new String(buf, 0, len, StandardCharsets.UTF_8);
             return t.startsWith("HTTP/1.") && t.contains("RP_EDGE");
         } catch (Exception e) { return false; }
+    }
+
+    /* ---------- 12/06 App 在家直连（用户 00:2x 弹窗：只读的走家里、先核对路由器、不显示、不加开关）----------
+     * 面板开在专属网址（https，走隧道）。手机连着家里 Wi-Fi 时，面板把只读的请求交给这里，直接发到家里地址
+     * （http://路由器:906/cgi-bin/mcp/pass），少走一趟隧道。面板先核对家里地址是不是这台路由器、用单独的家里通行证
+     * （只认家里局域网来的、只能读），这些都在面板和路由器那边（30-core.js、36-lan.uc）。这里只管：
+     *   · 只认面板的网址（托管服务的路由器子域名、保存过的自建版网址，主页面），官网和别的网页用不了
+     *   · 只能发到家里局域网的私有地址（10.x、172.16–31.x、192.168.x），只能发 /cgi-bin/mcp/pass 和 /cgi-bin/mcp/lan 两个地址、
+     *     POST JSON；pass 每一个都要带通行证、lan 只能问 lan_hi（别的网页想拿它猜路由器密码也不行）
+     *   · 绑在 Wi-Fi（或有线）上发：手机开着 VPN 也直连家里；没连 Wi-Fi 当场回连不上
+     *   · 换网络（进门出门、切流量）、离开 1 分钟以上回到前台：叫面板 rpNet() 重新核对
+     * 系统 WebView 太旧（没有 WEB_MESSAGE_LISTENER）的不加通道，面板照旧走隧道 */
+    private final ExecutorService lanPool = Executors.newFixedThreadPool(4);
+    private ConnectivityManager.NetworkCallback netCb;
+    private void setupLan() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        try {
+            WebViewCompat.addWebMessageListener(site, "RPLan", java.util.Collections.singleton("*"), (view, msg, origin, main, reply) -> lanMsg(msg, origin, main, reply));
+        } catch (Exception e) { return; }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkRequest rq = new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build();
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { netChanged(); }
+                @Override public void onLost(Network n) { netChanged(); }
+            };
+            cm.registerNetworkCallback(rq, netCb);
+        } catch (Exception e) { netCb = null; }
+    }
+    // 网络变了：等 1.5 秒（连上 Wi-Fi 后地址还在分配），再让面板重新核对；短时间里变好几次只叫一次
+    private final Runnable netTell = () -> { if (site != null) site.evaluateJavascript("window.rpNet && rpNet()", null); };
+    private void netChanged() { ui.removeCallbacks(netTell); ui.postDelayed(netTell, 1500); }
+    // 手机现在连着的 Wi-Fi（或有线），不算 VPN；没有就是 null
+    private Network lanNet() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities c = cm.getNetworkCapabilities(n);
+                if (c != null && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return n;
+            }
+        } catch (Exception e) {}
+        return null;
+    }
+    // 要发的内容对不对：lan 只能是 panel/lan_hi；pass 每一个都要带 32 位通行证、方法是 panel/ 开头
+    private static boolean lanBodyOk(String path, String body) {
+        try {
+            Object o = new JSONTokener(body).nextValue();
+            if ("lan".equals(path)) return o instanceof JSONObject && "panel/lan_hi".equals(((JSONObject) o).optString("method"));
+            JSONArray a = o instanceof JSONArray ? (JSONArray) o : o instanceof JSONObject ? new JSONArray().put(o) : null;
+            if (a == null || a.length() == 0 || a.length() > 30) return false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject x = a.optJSONObject(i);
+                if (x == null || !x.optString("pass").matches("[a-z0-9]{32}") || !x.optString("method").startsWith("panel/")) return false;
+            }
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    private void lanMsg(WebMessageCompat msg, Uri origin, boolean main, JavaScriptReplyProxy reply) {
+        String data = msg == null ? null : msg.getData();
+        if (data == null || !main || origin == null || !"https".equals(origin.getScheme())) return;
+        String host = origin.getHost();
+        if (host == null || host.equals(hubHost()) || !allowed(host)) return;
+        JSONObject m;
+        try { m = new JSONObject(data); } catch (Exception e) { return; }
+        int id = m.optInt("id");
+        if ("wifi".equals(m.optString("op"))) {
+            boolean w = lanNet() != null;
+            try { reply.postMessage(new JSONObject().put("id", id).put("wifi", w).toString()); } catch (Exception e) {}
+            return;
+        }
+        String ip = m.optString("ip"), path = m.optString("path"), body = m.optString("body");
+        int port = m.optInt("port"), tmo = Math.max(1000, Math.min(30000, m.optInt("tmo", 10000)));
+        String ua = site.getSettings().getUserAgentString();
+        boolean ok = SpeedWidget.lanHost(ip) && port > 0 && port < 65536 && ("pass".equals(path) || "lan".equals(path)) && body.length() <= 262144 && lanBodyOk(path, body);
+        lanPool.execute(() -> {
+            String out = ok ? lanPost(id, ip, port, path, body, tmo, ua) : lanOut(id, 0, "");
+            ui.post(() -> { try { reply.postMessage(out); } catch (Exception e) {} });
+        });
+    }
+    private static String lanOut(int id, int st, String body) {
+        try { return new JSONObject().put("id", id).put("st", st).put("body", body).toString(); } catch (Exception e) { return "{}"; }
+    }
+    private String lanPost(int id, String ip, int port, String path, String body, int tmo, String ua) {
+        Network net = lanNet();
+        if (net == null) return lanOut(id, 0, "");
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) net.openConnection(new URL("http", ip, port, "/cgi-bin/mcp/" + path));
+            h.setConnectTimeout(1500); h.setReadTimeout(tmo);
+            h.setRequestMethod("POST"); h.setDoOutput(true); h.setUseCaches(false); h.setInstanceFollowRedirects(false);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setRequestProperty("Accept", "application/json");
+            if (ua != null) h.setRequestProperty("User-Agent", ua);
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            h.setFixedLengthStreamingMode(b.length);
+            try (OutputStream o = h.getOutputStream()) { o.write(b); }
+            int st = h.getResponseCode();
+            InputStream in = st >= 400 ? h.getErrorStream() : h.getInputStream();
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            if (in != null) try (InputStream i = in) {
+                byte[] t = new byte[16384]; int n;
+                while ((n = i.read(t)) > 0) { buf.write(t, 0, n); if (buf.size() > 4 * 1024 * 1024) return lanOut(id, 0, ""); }
+            }
+            return lanOut(id, st, buf.toString("UTF-8"));
+        } catch (Exception e) {
+            return lanOut(id, 0, "");
+        } finally { if (h != null) h.disconnect(); }
     }
 
     private void js(WebView w, String code) { runOnUiThread(() -> w.evaluateJavascript(code, null)); }
