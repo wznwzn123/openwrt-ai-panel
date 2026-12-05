@@ -138,19 +138,28 @@ p_can() {
 		*) return 1 ;;
 	esac
 }
-apply() {
-	local ps f c=0 p
-	ps=$(plugins)
-	[ -n "$ps" ] || return 0
-	[ -f "$OFF" ] && return 0
-	for p in $ps; do p_add $p && c=1; done
-	# dnsmasq（在 /tmp 里，重启路由器就没了，看门狗会补）
+# 「隧道自动选线路」切到了代理（关掉的原因「线路」开头）：只去掉各插件直连名单里的隧道地址段，argotunnel.com 照旧交给国内 DNS 解析。
+# 12/05 用户路由器实测：一起去掉的话 OpenClash 只给两个假 IP（region1、region2 各一个），cloudflared 只连得上 2 条（平时 4 条）；
+# 留着真实地址，4 条都能连上，照样被 OpenClash 的本机转发送进代理；切换时也不用重启 dnsmasq
+route_off() { [ -f "$OFF" ] && grep -q '^线路' "$OFF"; }
+# dnsmasq（在 /tmp 里，重启路由器就没了，看门狗会补）；改了返回 0
+dns_apply() {
+	local f
 	f=$(dnsdir)/cmcp-tunnel.conf
 	mkdir -p "${f%/*}"
-	if [ "$(cat "$f" 2>/dev/null)" != "$(conf)" ]; then
-		conf > "$f"; c=1
-		live /etc/init.d/dnsmasq restart
-	fi
+	[ "$(cat "$f" 2>/dev/null)" = "$(conf)" ] && return 1
+	conf > "$f"
+	live /etc/init.d/dnsmasq restart
+	return 0
+}
+apply() {
+	local ps c=0 p
+	ps=$(plugins)
+	[ -n "$ps" ] || return 0
+	if route_off; then dns_apply && echo changed; return 0; fi
+	[ -f "$OFF" ] && return 0
+	for p in $ps; do p_add $p && c=1; done
+	dns_apply && c=1
 	[ $c = 1 ] && echo changed
 	return 0
 }
@@ -180,7 +189,10 @@ case "$1" in
 		# 自动关掉的（直连连不上），过一天再试一次
 		if [ -f "$OFF" ] && grep -q '^自动' "$OFF" && [ $(( ${TB_NOW:-$(date +%s)} - $(cut -d' ' -f2 "$OFF") )) -gt 86400 ]; then rm -f "$OFF"; echo retry; apply; rules
 		else apply; fi ;;
-	off) mkdir -p "$D"; echo "${2:-手动关闭} ${TB_NOW:-$(date +%s)}" > "$OFF"; remove; rules ;;
+	off) mkdir -p "$D"; echo "${2:-手动关闭} ${TB_NOW:-$(date +%s)}" > "$OFF"
+		if route_off; then for p in openclash nikki passwall passwall2 homeproxy shadowsocksr; do p_rm $p; done; [ -n "$(plugins)" ] && dns_apply >/dev/null
+		else remove; fi
+		rules ;;
 	on) rm -f "$OFF"; apply; rules ;;
 	remove) remove ;;
 	status) status ;;

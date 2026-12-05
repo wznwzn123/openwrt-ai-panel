@@ -122,6 +122,26 @@ try {
 	fs.writeFileSync(D + '/tboff', '线路：x 1\n');
 	y = bl({ CMCP_TB_OFF: D + '/tboff' });
 	ok('规则集：tunbypass.off 在（走代理）：去掉 cloudflared、7844 两行，云端报告那行留着', !/PROCESS-NAME,cloudflared/.test(y) && !/DST-PORT,7844/.test(y) && /api\.cloudflare\.com/.test(y), y);
+	// ---- cmcp-tunbypass：「线路」开头的关掉只去掉插件名单里的地址段，国内 DNS 那份留着（12/05 实测：去掉的话只连得上 2 条）----
+	const R = D + '/root', DNS = D + '/dns', WD = D + '/wd', LN = R + '/etc/openclash/custom/openclash_custom_localnetwork_ipv4.list';
+	for (const d of [R + '/etc/openclash/custom', DNS, WD]) fs.mkdirSync(d, { recursive: true });
+	const tb = (a) => spawnSync('sh', [path.resolve('../src/bin/cmcp-tunbypass'), ...a], { encoding: 'utf8', env: { ...process.env, TB_ROOT: R, TB_DNSDIR: DNS, TB_DRY: '1', FAKE_PX: 'openclash:111', WD_DIR: WD, TB_PX: path.resolve('../src/bin/cmcp-proxy'), TB_NOW: String(T) } });
+	const has = () => fs.existsSync(LN) && /^198\.41\.192\.0\/20$/m.test(fs.readFileSync(LN, 'utf8'));
+	const dns = () => fs.existsSync(DNS + '/cmcp-tunnel.conf');
+	tb(['apply']);
+	ok('tunbypass apply：OpenClash 直连名单有隧道地址段、国内 DNS 那份写了', has() && dns());
+	tb(['off', '线路：经「Final」连 Cloudflare 55 毫秒，直连 157 毫秒']);
+	ok('tunbypass off「线路…」：名单里的地址段去掉，国内 DNS 那份留着', !has() && dns(), fs.existsSync(LN) ? fs.readFileSync(LN, 'utf8') : '');
+	ok('tunbypass status：已关闭（原因第一段）', /^已关闭：线路/.test(tb(['status']).stdout));
+	fs.rmSync(DNS + '/cmcp-tunnel.conf');
+	tb(['check']);
+	ok('tunbypass check（路由器重启后）：「线路」关着只补国内 DNS，不把地址段加回名单', !has() && dns());
+	tb(['on']);
+	ok('tunbypass on：地址段加回名单', has() && dns());
+	tb(['off', '面板关闭']);
+	ok('tunbypass off（用户自己关）：名单和国内 DNS 都去掉（照旧）', !has() && !dns());
+	tb(['check']);
+	ok('tunbypass check：用户自己关的不动', !has() && !dns());
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });
 }
