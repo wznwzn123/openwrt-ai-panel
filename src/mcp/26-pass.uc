@@ -17,13 +17,14 @@ function pass_write(m) {
 	cmcp_writej(PASS_F, m); sh('chmod 600 ' + shq(PASS_F));
 }
 // 发一张通行证；每台手机同时最多 5 张（开了几个页面）
-function pass_issue(id) {
+// lan：家里通行证（12/06 App 在家直连，见 36-lan.uc）：只认家里局域网来的、只能读名单里的，每台手机最多 2 张，跟普通的分开算
+function pass_issue(id, lan) {
 	let p = rand_str(32);
 	if (!p) die('生成通行证失败，再试一次');
 	let m = pass_read(), t = time();
-	let mine = sort(filter(keys(m), (k) => m[k]?.dev == id), (a, b) => (m[a].exp ?? 0) - (m[b].exp ?? 0));
-	while (length(mine) >= 5) delete m[shift(mine)];
-	m[p] = { dev: id, exp: t + PASS_TTL };
+	let mine = sort(filter(keys(m), (k) => m[k]?.dev == id && !!m[k]?.lan == !!lan), (a, b) => (m[a].exp ?? 0) - (m[b].exp ?? 0));
+	while (length(mine) >= (lan ? 2 : 5)) delete m[shift(mine)];
+	m[p] = lan ? { dev: id, exp: t + PASS_TTL, lan: true } : { dev: id, exp: t + PASS_TTL };
 	pass_write(m);
 	return { pass: p, exp: (t + PASS_TTL) * 1000 };
 }
@@ -33,10 +34,12 @@ function pass_drop_dev(id) {
 	if (ch) pass_write(m);
 }
 // 请求带的通行证对不对；对的话记下是哪台手机（DEV_ID / DEV）
-function pass_ok(p) {
+// lan_ok：这个请求能不能用家里通行证（家里局域网来的、方法在只读名单里，90-rpc.uc 算好传进来）；不传就不认家里通行证
+function pass_ok(p, lan_ok) {
 	if (type(p) != 'string' || !re_all(p, /^[a-z0-9]{32}$/)) return false;
 	let e = pass_read()[p];
 	if (type(e) != 'object' || !(e.exp > time())) return false;
+	if (e.lan && !lan_ok) return false;
 	let d = devs_read()[e.dev];
 	if (type(d) != 'object' || dev_lan_gone(d)) return false;
 	DEV_ID = e.dev; DEV = d;
@@ -123,7 +126,7 @@ function pass_new_rpc(id, p) {
 			} else {
 				// 手上的通行证还没过期（正在用、快到期续一张）：接着用，不用再输
 				let pv = type(p?.prev) == 'string' ? pass_read()[p.prev] : null;
-				if (!(type(pv) == 'object' && pv.dev == r.id && pv.exp > time())) {
+				if (!(type(pv) == 'object' && pv.dev == r.id && pv.exp > time() && !pv.lan)) {
 					// 新开的会话（锁屏后、关掉重开、过期了）：只开了密码的要输密码；开了指纹的（指纹只能在手机上验证）每天至少输一次
 					if (!r.d.lk.fp) return err(-32014, '输面板锁密码解锁', { need_pin: true, salt: r.d.lk.salt, len: r.d.lk.len });
 					if (!lkok_fresh(r.id)) return err(-32014, '今天第一次解锁，要输一次面板锁密码', { need_pin: true, salt: r.d.lk.salt, len: r.d.lk.len });

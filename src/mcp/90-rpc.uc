@@ -54,8 +54,9 @@ function handle(msg) {
 	// 6.0 第 82 项：家里局域网（:906）登录：只能用原版后台给的票，或者输路由器后台密码换手机钥匙（只认局域网来的请求）
 	if (MODE == 'lan') {
 		// 第 25 项：改了路由器地址，在新地址上点「保留」（凭改的时候发的编号）
-		if (msg.method != 'panel/lan_open' && msg.method != 'panel/lan_pw' && msg.method != 'panel/lan_keep') return is_notification ? null : rpc_error(id, -32601, 'not found');
-		try { return rpc_result(id, msg.method == 'panel/lan_open' ? P.lan_open(p) : msg.method == 'panel/lan_keep' ? P.lan_keep(p) : P.lan_pw(p)); }
+		// 12/06 App 在家直连：核对是不是这台路由器（panel/lan_hi，36-lan.uc）
+		if (msg.method != 'panel/lan_open' && msg.method != 'panel/lan_pw' && msg.method != 'panel/lan_keep' && msg.method != 'panel/lan_hi') return is_notification ? null : rpc_error(id, -32601, 'not found');
+		try { return rpc_result(id, msg.method == 'panel/lan_open' ? P.lan_open(p) : msg.method == 'panel/lan_keep' ? P.lan_keep(p) : msg.method == 'panel/lan_hi' ? P.lan_hi(p) : P.lan_pw(p)); }
 		catch (e) { return rpc_error(id, -32000, emsg(e, msg.method)); }
 	}
 	// 6.0 第 38 项：桌面小组件的地址：只能拿网速和在线设备数（凭小组件钥匙）
@@ -67,7 +68,8 @@ function handle(msg) {
 	// 6.0 第 6 项：通行证地址。只有「拿手机钥匙换通行证」不用带通行证；别的请求都要带，并且只给手机面板用
 	if (MODE == 'pass') {
 		if (msg.method == 'panel/pass_new') return is_notification ? null : pass_new_rpc(id, p);
-		if (!pass_ok(msg.pass)) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证过期了' } };
+		// 家里通行证（12/06 App 在家直连）只在家里局域网来的、只读名单里的请求才认；别的地方拿它当过期处理
+		if (!pass_ok(msg.pass, lan_rd_ok(msg.method))) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证过期了' } };
 		if (msg.client != 'panel') return is_notification ? null : rpc_error(id, -32001, '这个地址只给手机面板用');
 	}
 	// 自建版开了「登录要输路由器密码」（第 12 项）：登录地址只能用来换手机钥匙，不能直接操作路由器

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d29fdc7fe1ff0f83.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.402eace6cf34cc74.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2974,7 +2974,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -3184,13 +3184,14 @@ function pass_write(m) {
 	cmcp_writej(PASS_F, m); sh('chmod 600 ' + shq(PASS_F));
 }
 // 发一张通行证；每台手机同时最多 5 张（开了几个页面）
-function pass_issue(id) {
+// lan：家里通行证（12/06 App 在家直连，见 36-lan.uc）：只认家里局域网来的、只能读名单里的，每台手机最多 2 张，跟普通的分开算
+function pass_issue(id, lan) {
 	let p = rand_str(32);
 	if (!p) die('生成通行证失败，再试一次');
 	let m = pass_read(), t = time();
-	let mine = sort(filter(keys(m), (k) => m[k]?.dev == id), (a, b) => (m[a].exp ?? 0) - (m[b].exp ?? 0));
-	while (length(mine) >= 5) delete m[shift(mine)];
-	m[p] = { dev: id, exp: t + PASS_TTL };
+	let mine = sort(filter(keys(m), (k) => m[k]?.dev == id && !!m[k]?.lan == !!lan), (a, b) => (m[a].exp ?? 0) - (m[b].exp ?? 0));
+	while (length(mine) >= (lan ? 2 : 5)) delete m[shift(mine)];
+	m[p] = lan ? { dev: id, exp: t + PASS_TTL, lan: true } : { dev: id, exp: t + PASS_TTL };
 	pass_write(m);
 	return { pass: p, exp: (t + PASS_TTL) * 1000 };
 }
@@ -3200,10 +3201,12 @@ function pass_drop_dev(id) {
 	if (ch) pass_write(m);
 }
 // 请求带的通行证对不对；对的话记下是哪台手机（DEV_ID / DEV）
-function pass_ok(p) {
+// lan_ok：这个请求能不能用家里通行证（家里局域网来的、方法在只读名单里，90-rpc.uc 算好传进来）；不传就不认家里通行证
+function pass_ok(p, lan_ok) {
 	if (type(p) != 'string' || !re_all(p, /^[a-z0-9]{32}$/)) return false;
 	let e = pass_read()[p];
 	if (type(e) != 'object' || !(e.exp > time())) return false;
+	if (e.lan && !lan_ok) return false;
 	let d = devs_read()[e.dev];
 	if (type(d) != 'object' || dev_lan_gone(d)) return false;
 	DEV_ID = e.dev; DEV = d;
@@ -3290,7 +3293,7 @@ function pass_new_rpc(id, p) {
 			} else {
 				// 手上的通行证还没过期（正在用、快到期续一张）：接着用，不用再输
 				let pv = type(p?.prev) == 'string' ? pass_read()[p.prev] : null;
-				if (!(type(pv) == 'object' && pv.dev == r.id && pv.exp > time())) {
+				if (!(type(pv) == 'object' && pv.dev == r.id && pv.exp > time() && !pv.lan)) {
 					// 新开的会话（锁屏后、关掉重开、过期了）：只开了密码的要输密码；开了指纹的（指纹只能在手机上验证）每天至少输一次
 					if (!r.d.lk.fp) return err(-32014, '输面板锁密码解锁', { need_pin: true, salt: r.d.lk.salt, len: r.d.lk.len });
 					if (!lkok_fresh(r.id)) return err(-32014, '今天第一次解锁，要输一次面板锁密码', { need_pin: true, salt: r.d.lk.salt, len: r.d.lk.len });
@@ -5625,6 +5628,48 @@ function lan_addr() {
 	let ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
 	return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
 }
+/* ---------- 12/06 App 在家直连（用户 00:2x 弹窗：只读的走家里、先核对路由器、不显示、不加开关）----------
+ * 托管 AI 版、自建版的面板开在专属网址（https，走隧道）。在安卓 App 里、手机连着家里 Wi-Fi 时，面板把只读的请求交给 App，
+ * 由 App 直接发到家里地址（http://路由器:906/cgi-bin/mcp/pass），少走一趟隧道。
+ *   · panel/lan_pass（经隧道、带普通通行证）：给家里地址、一张家里通行证，和 sha256(路由器自己的密钥:n)
+ *   · panel/lan_hi（家里地址 /cgi-bin/mcp/lan，只认局域网来的）：回同一个 sha256；面板核对对上了才走家里
+ *     （别人家同网段的路由器、冒充的都算不出来，也就拿不到家里通行证）
+ *   · 家里通行证：只认家里局域网来的、只能用 LAN_RD 里的方法（都是只读、不含密钥和订阅这类内容），1 小时；
+ *     在家里 Wi-Fi 上是明文，被截到也只能在家里看 1 小时状态，改不了东西
+ * 密钥放内存（/tmp），路由器重启就换一把，面板会重新核对 */
+const LAN_KEY_F = getenv('CMCP_LANKEY_F') || '/tmp/cmcp_lankey';
+const LAN_RD = { whoami: 1, remote_flags: 1, jobs: 1, svc_info: 1, edition_state: 1, home_stats: 1, live: 1, overview: 1, black_state: 1,
+	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1 };
+// 这个请求能不能用家里通行证：家里局域网来的，方法在只读名单里
+function lan_rd_ok(method) { return substr('' + method, 0, 6) == 'panel/' && !!LAN_RD[substr(method, 6)] && !!lan_client(); }
+function lan_key(make) {
+	let k = trim(readfile(LAN_KEY_F) ?? '');
+	if (re_all(k, /^[a-z0-9]{32}$/)) return k;
+	if (!make) return null;
+	k = rand_str(32);
+	if (!k) die('生成密钥失败，再试一次');
+	writefile(LAN_KEY_F, k); sh('chmod 600 ' + shq(LAN_KEY_F));
+	// 两个请求同时生成：以最后写进去的为准
+	k = trim(readfile(LAN_KEY_F) ?? '');
+	return re_all(k, /^[a-z0-9]{32}$/) ? k : die('生成密钥失败，再试一次');
+}
+function lan_chk(n, make) {
+	if (!re_all('' + (n ?? ''), /^[a-z0-9]{32}$/)) die('核对码不对');
+	let k = lan_key(make);
+	if (!k) die('还没发过家里通行证');
+	return hash_str(k + ':' + n);
+}
+P.lan_pass = function(a) {
+	if (MODE != 'pass' || !DEV_ID) die('先登录');
+	let l = lan_addr();
+	if (!l) die('家里局域网打开面板已关闭');
+	let c = lan_chk(a?.n, true), ps = pass_issue(DEV_ID, true);
+	return { ip: l.ip, port: l.port, lp: ps.pass, exp: ps.exp, chk: c };
+};
+P.lan_hi = function(a) {
+	if (!lan_client()) die('只能在家里局域网里用');
+	return { chk: lan_chk(a?.n, false) };
+};
 const LAN_WHO0 = P.whoami;
 P.whoami = function(a) {
 	let r = LAN_WHO0(a);
@@ -10203,8 +10248,9 @@ function handle(msg) {
 	// 6.0 第 82 项：家里局域网（:906）登录：只能用原版后台给的票，或者输路由器后台密码换手机钥匙（只认局域网来的请求）
 	if (MODE == 'lan') {
 		// 第 25 项：改了路由器地址，在新地址上点「保留」（凭改的时候发的编号）
-		if (msg.method != 'panel/lan_open' && msg.method != 'panel/lan_pw' && msg.method != 'panel/lan_keep') return is_notification ? null : rpc_error(id, -32601, 'not found');
-		try { return rpc_result(id, msg.method == 'panel/lan_open' ? P.lan_open(p) : msg.method == 'panel/lan_keep' ? P.lan_keep(p) : P.lan_pw(p)); }
+		// 12/06 App 在家直连：核对是不是这台路由器（panel/lan_hi，36-lan.uc）
+		if (msg.method != 'panel/lan_open' && msg.method != 'panel/lan_pw' && msg.method != 'panel/lan_keep' && msg.method != 'panel/lan_hi') return is_notification ? null : rpc_error(id, -32601, 'not found');
+		try { return rpc_result(id, msg.method == 'panel/lan_open' ? P.lan_open(p) : msg.method == 'panel/lan_keep' ? P.lan_keep(p) : msg.method == 'panel/lan_hi' ? P.lan_hi(p) : P.lan_pw(p)); }
 		catch (e) { return rpc_error(id, -32000, emsg(e, msg.method)); }
 	}
 	// 6.0 第 38 项：桌面小组件的地址：只能拿网速和在线设备数（凭小组件钥匙）
@@ -10216,7 +10262,8 @@ function handle(msg) {
 	// 6.0 第 6 项：通行证地址。只有「拿手机钥匙换通行证」不用带通行证；别的请求都要带，并且只给手机面板用
 	if (MODE == 'pass') {
 		if (msg.method == 'panel/pass_new') return is_notification ? null : pass_new_rpc(id, p);
-		if (!pass_ok(msg.pass)) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证过期了' } };
+		// 家里通行证（12/06 App 在家直连）只在家里局域网来的、只读名单里的请求才认；别的地方拿它当过期处理
+		if (!pass_ok(msg.pass, lan_rd_ok(msg.method))) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证过期了' } };
 		if (msg.client != 'panel') return is_notification ? null : rpc_error(id, -32001, '这个地址只给手机面板用');
 	}
 	// 自建版开了「登录要输路由器密码」（第 12 项）：登录地址只能用来换手机钥匙，不能直接操作路由器

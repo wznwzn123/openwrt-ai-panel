@@ -53,6 +53,48 @@ function lan_addr() {
 	let ip = trim(split(split(uci_get('network.lan.ipaddr') ?? '', ' ')[0], '/')[0]);
 	return re_all(ip, /^\d+\.\d+\.\d+\.\d+$/) ? { ip, port, url: 'http://' + ip + ':' + port + '/panel/' } : null;
 }
+/* ---------- 12/06 App 在家直连（用户 00:2x 弹窗：只读的走家里、先核对路由器、不显示、不加开关）----------
+ * 托管 AI 版、自建版的面板开在专属网址（https，走隧道）。在安卓 App 里、手机连着家里 Wi-Fi 时，面板把只读的请求交给 App，
+ * 由 App 直接发到家里地址（http://路由器:906/cgi-bin/mcp/pass），少走一趟隧道。
+ *   · panel/lan_pass（经隧道、带普通通行证）：给家里地址、一张家里通行证，和 sha256(路由器自己的密钥:n)
+ *   · panel/lan_hi（家里地址 /cgi-bin/mcp/lan，只认局域网来的）：回同一个 sha256；面板核对对上了才走家里
+ *     （别人家同网段的路由器、冒充的都算不出来，也就拿不到家里通行证）
+ *   · 家里通行证：只认家里局域网来的、只能用 LAN_RD 里的方法（都是只读、不含密钥和订阅这类内容），1 小时；
+ *     在家里 Wi-Fi 上是明文，被截到也只能在家里看 1 小时状态，改不了东西
+ * 密钥放内存（/tmp），路由器重启就换一把，面板会重新核对 */
+const LAN_KEY_F = getenv('CMCP_LANKEY_F') || '/tmp/cmcp_lankey';
+const LAN_RD = { whoami: 1, remote_flags: 1, jobs: 1, svc_info: 1, edition_state: 1, home_stats: 1, live: 1, overview: 1, black_state: 1,
+	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1 };
+// 这个请求能不能用家里通行证：家里局域网来的，方法在只读名单里
+function lan_rd_ok(method) { return substr('' + method, 0, 6) == 'panel/' && !!LAN_RD[substr(method, 6)] && !!lan_client(); }
+function lan_key(make) {
+	let k = trim(readfile(LAN_KEY_F) ?? '');
+	if (re_all(k, /^[a-z0-9]{32}$/)) return k;
+	if (!make) return null;
+	k = rand_str(32);
+	if (!k) die('生成密钥失败，再试一次');
+	writefile(LAN_KEY_F, k); sh('chmod 600 ' + shq(LAN_KEY_F));
+	// 两个请求同时生成：以最后写进去的为准
+	k = trim(readfile(LAN_KEY_F) ?? '');
+	return re_all(k, /^[a-z0-9]{32}$/) ? k : die('生成密钥失败，再试一次');
+}
+function lan_chk(n, make) {
+	if (!re_all('' + (n ?? ''), /^[a-z0-9]{32}$/)) die('核对码不对');
+	let k = lan_key(make);
+	if (!k) die('还没发过家里通行证');
+	return hash_str(k + ':' + n);
+}
+P.lan_pass = function(a) {
+	if (MODE != 'pass' || !DEV_ID) die('先登录');
+	let l = lan_addr();
+	if (!l) die('家里局域网打开面板已关闭');
+	let c = lan_chk(a?.n, true), ps = pass_issue(DEV_ID, true);
+	return { ip: l.ip, port: l.port, lp: ps.pass, exp: ps.exp, chk: c };
+};
+P.lan_hi = function(a) {
+	if (!lan_client()) die('只能在家里局域网里用');
+	return { chk: lan_chk(a?.n, false) };
+};
 const LAN_WHO0 = P.whoami;
 P.whoami = function(a) {
 	let r = LAN_WHO0(a);
