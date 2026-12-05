@@ -83,6 +83,22 @@ ok('更新插件：opkg upgrade', r.result?.started && ran() === "opkg upgrade '
 finish(1);
 r = await cgi('store_state');
 ok('失败：状态是失败', r.result?.state?.st === 'fail');
+// #136⑧（12/06）：软件源下线（Kwrt 24.10 的 dl.openwrt.ai 全是 404）、连不上：从输出认出来，写清原因（以前只给最后一行「Cannot install package」）
+const why = async (log) => { fs.writeFileSync(SD + '/log', log); return (await cgi('store_state')).result?.state; };
+const K = 'https://dl.openwrt.ai/releases/24.10/packages/aarch64_cortex-a53/kiddin9';
+let s = await why(`Installing luci-app-ddns (2.9-r1) to root...\nDownloading ${K}/luci-app-ddns_2.9-r1_all.ipk\nHTTP error 404\nCollected errors:\n * opkg_download: Failed to download ${K}/luci-app-ddns_2.9-r1_all.ipk, wget returned 8.\n * opkg_install_pkg: Failed to download luci-app-ddns. Perhaps you need to run 'opkg update'?\n * opkg_install_cmd: Cannot install package luci-app-ddns.`);
+ok('软件源返回 404：写「软件源已下线」和哪个网站', s?.st === 'fail' && s.msg === '软件源已下线（dl.openwrt.ai）', JSON.stringify(s?.msg));
+s = await why(`Downloading ${K}/x.ipk\n * opkg_download: Failed to download ${K}/x.ipk, curl returned 22.\n * opkg_install_cmd: Cannot install package x.`);
+ok('只有「curl returned 22」（服务器回错误没写几号）：写软件源出错、可能已下线', s?.msg === '软件源出错（dl.openwrt.ai），可能已下线', JSON.stringify(s?.msg));
+s = await why(`Downloading https://downloads.openwrt.org/releases/23.05.3/packages/x/luci/Packages.gz\nUpdated list of available packages in /var/opkg-lists/openwrt_luci\nDownloading ${K}/Packages.gz\nHTTP error 404\n*** Failed to download the package list from ${K}/Packages.gz\nCollected errors:\n * opkg_download: Failed to download ${K}/Packages.gz, wget returned 8.`);
+ok('更新软件源：好几个源只有一个下线，写出下线的那个', s?.msg === '软件源已下线（dl.openwrt.ai）', JSON.stringify(s?.msg));
+s = await why(`Downloading https://downloads.openwrt.org/releases/23.05.3/packages/x/luci/Packages.gz\nFailed to send request: Operation not permitted\n*** Failed to download the package list from https://downloads.openwrt.org/releases/23.05.3/packages/x/luci/Packages.gz\n * opkg_download: Failed to download https://downloads.openwrt.org/releases/23.05.3/packages/x/luci/Packages.gz, wget returned 4.`);
+ok('连不上（wget returned 4）：写「连不上软件源」', s?.msg === '连不上软件源（downloads.openwrt.org）', JSON.stringify(s?.msg));
+s = await why(`ERROR: https://dl.openwrt.ai/packages/x/kiddin9/packages.adb: remote server returned error (try 'apk update')\nERROR: unable to select packages:\n  luci-app-wol (no such package):`);
+ok('apk：服务器回错误也认得出', s?.msg === '软件源出错（dl.openwrt.ai），可能已下线', JSON.stringify(s?.msg));
+s = await why(`Installing luci-app-ddns (2.9-r1) to root...\nCollected errors:\n * check_data_file_clashes: Package luci-app-ddns wants to install file /etc/config/ddns\n\tBut that file is already provided by package  * ddns-scripts\n * opkg_install_cmd: Cannot install package luci-app-ddns.`);
+ok('不是软件源的问题：不乱写原因（面板照旧显示最后一行）', s?.st === 'fail' && !s.msg && /Cannot install package/.test(s.log), JSON.stringify(s?.msg));
+fs.rmSync(SD + '/log', { force: true });
 r = await cgi('store_refresh');
 ok('更新软件源：opkg update', r.result?.started && ran() === 'opkg update');
 finish(0);

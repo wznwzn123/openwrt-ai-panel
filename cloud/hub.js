@@ -322,14 +322,38 @@ export class Hub extends DurableObject {
 		if (!keep && inv.trial && u.trial && u.trial.sub === sub) { u.trialUsed = Math.max(0, (u.trialUsed || 1) - 1); u.trial = { ...u.trial, used: 0, sub: '' }; }
 		await this.ctx.storage.put('u:' + inv.uid, u);
 	}
+	/* #136（12/06）：开通失败记下来，后台「邀请码」页能帮用户查（用户在终端里输了什么，以前官网不记）。
+	 * 只记码的前 4 位和位数、原因、IP、时间、认得出的账号编号；30 天后删（gcRate），最多 200 条；同一个 IP 一小时最多记 30 条（刷的不占满） */
+	async regFail(code, why, ip, inv) {
+		ip = String(ip || '').slice(0, 45);
+		if (!(await this.hit('rf:' + (ip || '?'), 30, 3600e3))) return;
+		const now = Date.now(), l = ((await this.ctx.storage.get('regfail')) || []).filter((x) => x.at > now - 30 * DAY);
+		l.unshift({ at: now, c: code.slice(0, 4), n: code.length, why, ip, ...(inv && inv.uid ? { uid: inv.uid } : {}) });
+		await this.ctx.storage.put('regfail', l.slice(0, 200));
+	}
+	async regFails() {
+		const l = (await this.ctx.storage.get('regfail')) || [], em = new Map();
+		for (const x of l) if (x.uid && !em.has(x.uid)) { const u = await this.ctx.storage.get('u:' + x.uid); em.set(x.uid, u ? u.email : ''); }
+		return l.map(({ uid, ...x }) => (uid ? { ...x, email: em.get(uid) || '（账号已删除）' } : x));
+	}
 	async _register({ invite, ip, name, model, rid, local }) {
 		local = local === true;
 		const now = Date.now();
 		const code = String(invite || '').trim().toUpperCase();
 		const inv = code && (await this.ctx.storage.get('i:' + code));
-		if (!inv || inv.off) return { st: 403, error: '邀请码（安装码）不对' };
+		if (!inv || inv.off) {
+			// #136：码不存在时说清楚哪里不对（安装码 10 位，字母表跟 ABC 一样没有 0 1 L O；上报编号 8 位同一套字母，就在终端里输安装码那行上面）。
+			// 只看输入的样子，不去查上报编号存不存在（不给猜编号的人开口子）。开头保持「安装码」：安装脚本认这个才让用户重输
+			const ok = (s) => [...s.toLowerCase()].every((ch) => ABC.includes(ch));
+			const why = code.length === 8 && ok(code) ? 'report' : code.length !== 10 ? 'len' : !ok(code) ? 'chars' : 'none';
+			await this.regFail(code, why, ip);
+			if (why === 'report') return { st: 403, error: '安装码不对：这是上报编号，不是安装码。安装码有 10 位，在官网「添加路由器 → 装新路由器」里拿' };
+			if (why === 'len') return { st: 403, error: '安装码不对：安装码有 10 位，你输的是 ' + code.length + ' 位' };
+			if (why === 'chars') return { st: 403, error: '安装码不对：安装码里没有 0、1、L、O，看看是不是认错了' };
+			return { st: 403, error: '邀请码（安装码）不对' };
+		}
 		// 5.2：托管版要先在官网注册账号。管理后台发的邀请码要在官网兑换成安装码，才能在路由器上装（装好自动加到账号里）
-		if (!inv.uid && !inv.direct) return { st: 403, error: '邀请码要先在官网兑换成安装码：手机打开 https://' + this.env.BASE_DOMAIN + '/app 注册账号，在「添加路由器 → 装新路由器」里输入邀请码，复制那里给的安装命令到路由器上运行' };
+		if (!inv.uid && !inv.direct) { await this.regFail(code, 'raw', ip, inv); return { st: 403, error: '邀请码要先在官网兑换成安装码：手机打开 https://' + this.env.BASE_DOMAIN + '/app 注册账号，在「添加路由器 → 装新路由器」里输入邀请码，复制那里给的安装命令到路由器上运行' }; }
 		// 同一台路由器重试：拿回上一次的开通结果（只认同一个安装码 + 同一个 rid，别人拿不到）
 		const rh = /^[A-Za-z0-9]{16,64}$/.test(String(rid || '')) ? await sha256hex('rid:' + rid) : '';
 		if (rh) {
@@ -341,9 +365,9 @@ export class Hub extends DurableObject {
 		}
 		// 卸载后用同一个码重装（6.0 第 90 项，用户 11/25 定）：到期时间接着原来的；服务到期了就不能再装
 		const keep = inv.keep && (!inv.keep.exp || now < inv.keep.exp) ? inv.keep : null;
-		if (inv.keep && !keep) return { st: 403, error: '这台路由器的托管服务已经到期了，这个码不能再用来重装' + (inv.uid ? '。在官网账号里申请续期，或者重新拿一个安装码' : '') };
-		if (!keep && inv.exp && now > inv.exp) return { st: 403, error: inv.uid ? '安装码已经过期了：回官网「添加路由器 → 装新路由器」重新拿一个' : '邀请码已经过期' };
-		if (inv.used >= inv.max) return { st: 403, error: inv.uid ? '这个安装码已经用过了：每个安装码只能装一台。回官网「添加路由器 → 装新路由器」重新拿一个' : '邀请码已经用完了' };
+		if (inv.keep && !keep) { await this.regFail(code, 'svcend', ip, inv); return { st: 403, error: '这台路由器的托管服务已经到期了，这个码不能再用来重装' + (inv.uid ? '。在官网账号里申请续期，或者重新拿一个安装码' : '') }; }
+		if (!keep && inv.exp && now > inv.exp) { await this.regFail(code, 'expired', ip, inv); return { st: 403, error: inv.uid ? '安装码已经过期了：回官网「添加路由器 → 装新路由器」重新拿一个' : '邀请码已经过期' }; }
+		if (inv.used >= inv.max) { await this.regFail(code, 'used', ip, inv); return { st: 403, error: inv.uid ? '这个安装码已经用过了：每个安装码只能装一台。回官网「添加路由器 → 装新路由器」重新拿一个' : '邀请码已经用完了' }; }
 		if ((await this.count()) >= (await this.maxN())) return { st: 403, error: '名额已满，暂时不能开通' };
 		// 上次开通时 Cloudflare 的子域名名额满了：一天内、路由器数量没减少之前直接说名额已满，不再去建隧道（过一天再试一次，升级了套餐也能自己恢复）
 		const full = await this.ctx.storage.get('dnsfull');
@@ -1427,6 +1451,9 @@ export class Hub extends DurableObject {
 		n += del.length;
 		const rl = await this.ctx.storage.get('rl');
 		if (rl) { const hr = now - 3600e3; for (const k in rl.ip) { rl.ip[k] = rl.ip[k].filter((t) => t > hr); if (!rl.ip[k].length) { delete rl.ip[k]; n++; } } rl.all = rl.all.filter((t) => t > hr); await this.ctx.storage.put('rl', rl); }
+		// #136 开通失败记录：30 天后删
+		const rf = await this.ctx.storage.get('regfail');
+		if (rf) { const k = rf.filter((x) => x.at > now - 30 * DAY); n += rf.length - k.length; if (!k.length) await this.ctx.storage.delete('regfail'); else if (k.length < rf.length) await this.ctx.storage.put('regfail', k); }
 		return n;
 	}
 	async feedbacks() { return (await this.ctx.storage.get('fbl')) || []; }
@@ -1926,6 +1953,7 @@ export async function hubFetch(req, env) {
 		if (a[0] === 'log' && !a[1] && req.method === 'GET') return J({ ok: true, list: await H.adminLog() });
 		if (a[0] === 'invites' && !a[1] && req.method === 'GET') { await H.instSweep(); return J({ ok: true, list: await H.invites() }); }
 		if (a[0] === 'invites' && !a[1] && req.method === 'POST') { const inv = await H.addInvite(await body()); await H.alog('invite', inv.code, `能开通 ${inv.max} 台 · ${inv.svc ? '试用 ' + inv.svc + ' 天' : '不限期'}${inv.note ? ' · ' + inv.note : ''}`); return J({ ok: true, invite: inv }); }
+		if (a[0] === 'regfail' && !a[1] && req.method === 'GET') return J({ ok: true, list: await H.regFails() });
 		if (a[0] === 'invites' && a[1] && req.method === 'DELETE') { const ok = await H.delInvite(a[1]); if (ok) await H.alog('invite-del', String(a[1]).toUpperCase(), '作废'); return J({ ok }); }
 		if (a[0] === 'renewals' && !a[1] && req.method === 'GET') return J({ ok: true, list: await H.renewals() });
 		if (a[0] === 'renewals' && !a[1] && req.method === 'POST') { const list = await H.addRenewals(await body()); await H.alog('renewal', list.map((x) => x.code).join('、'), `续 ${list[0]?.days} 天 × ${list.length} 个${list[0]?.note ? ' · ' + list[0].note : ''}`); return J({ ok: true, list }); }

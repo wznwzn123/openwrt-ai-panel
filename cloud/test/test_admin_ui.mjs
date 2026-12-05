@@ -44,6 +44,9 @@ const inv = (await api('/api/admin/invites', { direct: true,  max: 5, svc: 7, no
 const R1 = await api('/api/register', { invite: inv, name: '客厅 Kwrt', model: 'JDCloud AX1800 Pro' });
 const R2 = await api('/api/register', { invite: inv, name: 'OpenWrt', model: 'Xiaomi AX3000T' });
 await api('/api/admin/renewals', { days: 90, count: 2, note: '阿明' }, ADM);
+// #136：开通失败（输成上报编号、位数不对），后台「邀请码」页能查
+await api('/api/register', { invite: 'PKIUD8WX', name: 'OpenWrt', model: 'Redmi AX6' }, { 'x-ip': '36.27.8.9' });
+await api('/api/register', { invite: 'ABC12', name: 'OpenWrt', model: 'Redmi AX6' }, { 'x-ip': '36.27.8.9' });
 await api('/api/admin/ann', { title: '4.0 发布了', body: '面板里新加了「通知」和「实时联系开发者」。', level: 'important', days: 7 }, ADM);
 await api('/api/admin/ann', { title: '今晚 2 点维护', body: '官网维护 10 分钟，家里上网不受影响。', level: 'normal' }, ADM);
 const PNG = 'data:image/png;base64,' + (await import('fs')).readFileSync(new URL('./fixtures/shot.png', import.meta.url)).toString('base64');
@@ -238,6 +241,11 @@ for (const [dn, dv] of Object.entries(DEV)) for (const dark of [false, true]) {
 		const n0 = (await api('/api/admin/invites', null, ADM)).list.length;
 		await page.click('button:has-text("生成邀请码")'); await W(1000);
 		ok('邀请码：生成了' + sfx, (await api('/api/admin/invites', null, ADM)).list.length === n0 + 1);
+		ok('邀请码：开通失败那块列出输错的码、原因、IP' + sfx, /开通失败/.test(await page.textContent('.content')) && /PKIU…/.test(await page.textContent('.content')) && /输成上报编号/.test(await page.textContent('.content')) && /36\.27\.8\.9/.test(await page.textContent('.content')));
+		await page.fill('input[placeholder="搜码、IP、邮箱"]', 'ABC'); await W(400);
+		ok('邀请码：开通失败能按码找' + sfx, /位数不对/.test(await page.textContent('.content')) && !/输成上报编号/.test(await page.textContent('.content')));
+		if (SHOTS) await page.screenshot({ path: SHOTS + '/invites-regfail-' + dn + (dark ? '-dark' : '') + '.png', fullPage: true });
+		await page.fill('input[placeholder="搜码、IP、邮箱"]', ''); await W(300);
 		// 登录记录：有管理后台密钥错的记录（带 IP）
 		await page.goto(B + '/admin#/logins'); await W(1000);
 		ok('登录记录：账号登录失败、管理后台密钥错都在' + sfx, /没有这个账号/.test(await page.textContent('.content')) && /密钥不对/.test(await page.textContent('.content')));

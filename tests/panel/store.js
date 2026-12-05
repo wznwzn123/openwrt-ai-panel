@@ -21,7 +21,7 @@ function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'store_list') { const l = p.q ? [...S.list, { name: 'dnsmasq-full', title: 'dnsmasq-full', ver: '2.90', size: 200000, plugin: false, installed: '2.89', upd: false }].filter((x) => (x.name + x.title + x.desc).toLowerCase().includes(p.q.toLowerCase())) : S.list; return { pm: 'opkg', age: S.age, feeds: [{ name: 'openwrt_core', kind: 'dist' }, { name: 'kenzo', kind: 'custom' }, { name: 'istore_meta', kind: 'istore' }], istore: true, total: l.length, list: S.age == null ? [] : l, upd: S.list.filter((x) => x.upd).length, free: 20480, state: S.state }; }
 	if (m === 'store_install' || m === 'store_upgrade' || m === 'store_refresh') { S.state = { st: 'run', what: m === 'store_install' ? '安装「网络唤醒」' : m === 'store_upgrade' ? '更新「动态 DNS」' : '更新软件源', at: 1 }; S.polls = 0; return { ok: true, started: true }; }
-	if (m === 'store_state') { if (S.state && S.state.st === 'run' && ++S.polls >= 2) { S.state = { ...S.state, st: S.state.what.includes('动态') ? 'fail' : 'ok', log: 'Collected errors:\n * opkg_install_cmd: Cannot install package luci-app-ddns.' }; if (S.state.st === 'ok') { const w = S.list.find((x) => x.name === 'luci-app-wol'); w.installed = w.ver; } } return { state: S.state }; }
+	if (m === 'store_state') { if (S.state && S.state.st === 'run' && ++S.polls >= 2) { S.state = { ...S.state, st: S.state.what.includes('动态') || S.why ? 'fail' : 'ok', ...(S.why ? { msg: S.why } : {}), log: 'Collected errors:\n * opkg_install_cmd: Cannot install package luci-app-ddns.' }; if (S.state.st === 'ok') { const w = S.list.find((x) => x.name === 'luci-app-wol'); w.installed = w.ver; } } return { state: S.state }; }
 	if (m === 'whoami') return { ...mock.respond(m, p), role: S.role, perms: S.role === 'sub' ? ['sys'] : [] };
 	return mock.respond(m, p);
 }
@@ -101,6 +101,27 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		await page.goto('http://localhost:8179/panel/?p=store'); await W(1800);
 		ok('软件源没更新过（路由器重启后列表就没了）：自动更新一次', S.calls.filter((c) => c.m === 'store_refresh').length === 1 && /正在更新软件源…/.test(await page.textContent('#toast')));
 		ok('还写着软件源没更新过', /软件源没更新过/.test(await page.textContent('#stList')));
+		await ctx.close();
+	}
+	// #136⑧ 软件源下线：更新软件源没成功，提示和空列表都写原因（路由器从 opkg 输出认出来的 msg），按钮写「再试一次」
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（${w}${dark ? ' 深色' : ''}）`;
+		S.list = []; S.state = null; S.age = null; S.role = 'owner'; S.why = '软件源已下线（dl.openwrt.ai）';
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(w < 1000 ? { isMobile: true, hasTouch: true } : {}), colorScheme: dark ? 'dark' : 'light' }); const page = await ctx.newPage();
+		page.on('pageerror', (e) => problems.push('页面错误（软件源下线）' + T + '：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		await page.goto('http://localhost:8179/panel/?p=store'); await W(1800);
+		ok('软件源下线：自动更新一次' + T, S.calls.filter((c) => c.m === 'store_refresh').length >= 1);
+		await W(4500);
+		ok('没成功：提示写「软件源已下线」和哪个网站' + T, /更新软件源没成功：软件源已下线（dl\.openwrt\.ai）/.test(await page.textContent('#toast')), await page.textContent('#toast'));
+		ok('空列表写原因，按钮「再试一次」' + T, /软件源已下线（dl\.openwrt\.ai）/.test(await page.textContent('#stList')) && /再试一次/.test(await page.textContent('#stList [data-ref]')) && !/没更新过/.test(await page.textContent('#stList')), await page.textContent('#stList'));
+		ok('一个插件都没有（只有一个来源）：来源那一排不出现（以前 display:grid!important 压过 .hidden 一直露着「全部 0」）' + T, !(await page.isVisible('#stView')));
+		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+		await page.screenshot({ path: path.join(SHOT, `store-offline-${w}${dark ? '-dark' : ''}.png`) });
+		const n0 = S.calls.filter((c) => c.m === 'store_refresh').length;
+		await page.click('#stList [data-ref]'); await W(600);
+		ok('点「再试一次」：再更新一次' + T, S.calls.filter((c) => c.m === 'store_refresh').length === n0 + 1);
+		S.why = null;
 		await ctx.close();
 	}
 	// 子账号

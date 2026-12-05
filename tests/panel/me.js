@@ -11,7 +11,7 @@ const AV = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 let hosted = true, accs = [{ uid: 'abcdefghijk2', email: 'al***@x.com', name: '小明', avatar: AV, at: Date.now() - 864e5 }, { uid: 'bcdefghijk23', email: 'bo***@y.com', name: '', avatar: '', at: 2 }];
 let dev = { name: '王开发', avatar: '' }, me = { name: '小明', avatar: AV };
 const calls = [];
-let ROLE = 'owner', EMERG = false, DELAY = 0;
+let ROLE = 'owner', EMERG = false, DELAY = 0, PV = '';
 let TUN = { on: true, via: 'proxy', edges: ['香港'], d: 177, p: 55, grp: 'Final', manual: false, cool: null };
 const DEVS0 = () => ({ abcd1234: { name: '安卓手机 · Edge', at: Math.floor(Date.now() / 1000) - 3600, via: '官网账号 xi***@qq.com' }, app00001: { name: '安卓手机 23127PN0CC · App', at: Math.floor(Date.now() / 1000) - 86400, via: '官网账号 xi***@qq.com' }, old00001: { name: '旧手机 · Chrome', at: Math.floor(Date.now() / 1000) - 9 * 86400, via: '账号 xi***@qq.com' } });
 let DEVS = DEVS0();
@@ -50,6 +50,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		if (m === 'svc_info') result = hosted ? { hosted: true, hub: 'https://panel.example', exp: Date.now() + 7 * 864e5 - 3600e3, off: false } : { hosted: false };
 		else if (m === 'cloud_info') result = hosted ? { enabled: true, url: 'https://ab3cd4ef.panel.example/cloud', tablet: true, pkey: 'p'.repeat(32), hosted: true, hub: 'https://panel.example' } : { enabled: false };
 		else if (m === 'hub_accounts') result = accs;
+		else if (m === 'update_check' && PV) result = { cur: '6.2.0', pv: PV, hot: 4, code: 'hosted-ai', latest: '6.2.0', notes: '', newer: false, force: false };
 		else if (m === 'tun_route') result = TUN; // 12/05 隧道自动选线路：我的主页「这台路由器」写隧道走哪条
 		else if (m === 'split_get') result = { kind: 'openclash', fam: { ...SPF } };
 		else if (m === 'split_set') { if (body.params.fam.on) SPF[body.params.fam.uid] = 'DIRECT'; else delete SPF[body.params.fam.uid]; result = { kind: 'openclash', fam: { ...SPF }, restart: true }; }
@@ -68,7 +69,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })); }
 	if (u.pathname.startsWith('/cloud/')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"subs":[]}'); }
 	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(''); }
-	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(fs.readFileSync(f)); }); });
+	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(PV && p === 'index.html' ? fs.readFileSync(f, 'utf8').replace('<meta name="panel-ver" content="dev">', `<meta name="panel-ver" content="${PV}">`) : fs.readFileSync(f)); }); });
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const SHOT = path.join(__dirname, 'shots');
 // 顶栏里的按钮互相不重叠、不超出屏幕
@@ -303,6 +304,22 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		await cx.close();
 	}
 	TUN = { on: true, via: 'proxy', edges: ['香港'], manual: false };
+	// 12/06 用户：「检查更新」写 v6.2.0 V4，我的主页「面板版本」却写 6.2.0-h4（网页里核对版本用的写法）。统一成 v6.2.0 V4
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（面板版本 ${w}${dark ? ' 深色' : ''}）`;
+		PV = '6.2.0-h4'; ROLE = 'owner';
+		const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
+		const pg = await c.newPage(); pg.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		await pg.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await pg.goto('http://localhost:8181/panel/?p=me'); await W(2400);
+		const tv = await pg.textContent('#meBox');
+		ok('装了补丁：面板版本写「v6.2.0 V4」，跟检查更新一样' + T, /面板版本\s*v6\.2\.0 V4/.test(tv) && !/-h4/.test(tv), (tv.match(/面板版本.{0,20}/) || [''])[0]);
+		await pg.locator('#meBox dt', { hasText: '面板版本' }).scrollIntoViewIfNeeded(); await W(300);
+		await pg.screenshot({ path: path.join(SHOT, `me-pver-${w}${dark ? '-dark' : ''}.png`) });
+		PV = '6.2.0'; await pg.reload(); await W(2400);
+		ok('没装补丁：写「v6.2.0」' + T, /面板版本\s*v6\.2\.0(?! V)/.test(await pg.textContent('#meBox')));
+		PV = ''; await c.close();
+	}
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + String(r[2]).slice(0, 300) + '）' : '')).join('\n'));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));

@@ -1476,6 +1476,8 @@ let UPD = null;
 /* 路由器升级后，手机里缓存的还是旧面板（面板先从缓存打开，新版下次打开才生效）：
    发现路由器上的版本跟这份面板不一样，就把缓存换成新版、自动刷新一次 */
 const PANEL_VER = document.querySelector('meta[name="panel-ver"]')?.content || '';
+// 给人看的版本：6.2.0-h4 → v6.2.0 V4（跟「检查更新」、补丁通知一样；-h 是网页核对版本用的写法。用户 12/06）
+const pverText = (v) => (!v ? '—' : /^\d/.test(v) ? 'v' + v.replace(/-h(\d+)$/, ' V$1') : v);
 async function refreshPanel() {
 	try {
 		const sw = navigator.serviceWorker, reg = sw && await sw.getRegistration();
@@ -2702,7 +2704,7 @@ function mpDraw() {
 	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">去官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
 	// 这台路由器
 	h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">
-	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(PANEL_VER || '—')}</dd>${edRow()}${lanRow()}${tunRow()}
+	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(pverText(PANEL_VER))}</dd>${edRow()}${lanRow()}${tunRow()}
 	${ME.role === 'sub' && ME.subExp ? `<dt>你能用到</dt><dd>${esc(ymd(ME.subExp))}</dd>` : ''}</dl>
 	${ME.role === 'sub' ? `<div class="mp-perm">${Object.keys(PERM_N).map((k) => `<span class="${(ME.perms || []).includes(k) ? 'on' : ''}">${(ME.perms || []).includes(k) ? '✓' : '✕'} ${esc(PERM_N[k])}</span>`).join('')}</div><p class="mp-note" style="text-align:left">你是子账号：上面打勾的你能用，其他的由主账号决定。</p>` : ''}</section>`;
 	// 家人

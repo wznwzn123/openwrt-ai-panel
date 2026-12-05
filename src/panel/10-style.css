@@ -917,6 +917,8 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .chip.on{background:var(--text);color:var(--card)}
 :root.dark .chip.on{background:#eef0f4;color:#0b0c0f}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"]){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:11px;padding:2px;gap:2px!important;overflow:hidden}
+/* 上面这条 display:grid!important 带 ID，比 .hidden 的 !important 优先：要藏起来的整排（软件中心只有一个来源时的 #stView）一直露着。12/06 补 */
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"]).hidden{display:none!important}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip{background:transparent;border-radius:9px;padding:6px 6px;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.hidden{display:none}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12)}

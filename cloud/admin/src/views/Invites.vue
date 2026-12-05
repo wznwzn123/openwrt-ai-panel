@@ -10,7 +10,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import { del, get, post } from '@/api'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
-import { copy, day } from '@/utils/fmt'
+import { copy, day, dt } from '@/utils/fmt'
 
 /* 邀请码（5.2）：用户先在官网注册账号，用邀请码兑换成安装码（7 天有效、只能装一台）再装；没用掉的安装码过期后名额自动退回。
    可以限制能开通几台、几天内能用、开通后试用几天；官网自助试用每个账号能领几次也在这里设 */
@@ -25,8 +25,9 @@ const trial = reactive({ max: 1, days: 7, val: '1', busy: false })
 const own = (i: any) => !i.uid
 async function load() {
   try {
-    const [i, d, t] = await Promise.all([get('invites'), get('devices'), get('trialmax').catch(() => null)])
+    const [i, d, t, f] = await Promise.all([get('invites'), get('devices'), get('trialmax').catch(() => null), get('regfail').catch(() => null)])
     list.value = i.list.filter(own).sort((a: any, b: any) => b.created - a.created); all.value = i.list; devs.value = d.list
+    if (f) fails.value = f.list
     if (t) { trial.max = t.max; trial.days = t.days; trial.val = String(t.max) }
   } catch (e) { toastError(e, '邀请码读不出来') } finally { loading.value = false }
 }
@@ -46,6 +47,14 @@ async function remove(code: string) {
   if (!(await confirm({ title: '作废邀请码', message: `作废邀请码 ${code}？已经开通的路由器不受影响。`, confirmText: '作废', danger: true }))) return
   try { await del('invites/' + code); pushToast('已作废'); load() } catch (e) { toastError(e, '没成功') }
 }
+// #136（12/06）：路由器开通失败的记录（30 天）：只有输的码前 4 位和位数、原因、IP、时间、认得出的账号。用户说装不上时按 IP、码、邮箱找
+const fails = ref<any[]>([])
+const fq = ref('')
+const WHY: Record<string, string> = { report: '输成上报编号', len: '位数不对', chars: '有 0 1 L O', none: '没有这个码', raw: '邀请码没兑换', expired: '已过期', used: '已用过', svcend: '服务已到期' }
+const failShown = computed(() => {
+  const q = fq.value.trim().toUpperCase()
+  return (q ? fails.value.filter((x: any) => x.c.startsWith(q.slice(0, 4)) || String(x.ip).toUpperCase().includes(q) || String(x.email || '').toUpperCase().includes(q)) : fails.value).slice(0, 50)
+})
 const dead = (i: any) => (i.exp && i.exp < Date.now()) || i.used >= i.max
 const by = (i: any) => devs.value.filter(d => d.invite === i.code || (i.reds || []).some((r: any) => r.code === d.invite))
 onMounted(load)
@@ -80,6 +89,18 @@ onMounted(load)
             <div class="hub-row-acts"><Button size="sm" icon="copy" @click="copy(i.code).then(ok => pushToast(ok ? '已复制' : '复制不了，手动选一下', ok ? 'ok' : 'danger'))">复制</Button><Button size="sm" variant="ghost" @click="remove(i.code)">作废</Button></div>
           </div>
           <EmptyState v-if="!loading && !list.length" title="还没有邀请码" icon="ticket" />
+        </div>
+      </Panel>
+      <Panel title="开通失败" :meta="fails.length + ' 次 · 30 天'" class="reveal">
+        <TextInput v-if="fails.length" v-model="fq" icon="search" placeholder="搜码、IP、邮箱" clearable style="margin-bottom: 8px" />
+        <div class="hub-list">
+          <div v-for="x in failShown" :key="x.at + x.ip" class="hub-row">
+            <div class="hub-row-main">
+              <div class="hub-row-title"><code style="font-size: 14px">{{ x.c }}{{ x.n > 4 ? '…' : '' }}</code><span>{{ x.n }} 位</span><Tag tone="neutral">{{ WHY[x.why] || x.why }}</Tag></div>
+              <div class="hub-row-meta">{{ dt(x.at) }} · IP {{ x.ip || '—' }}{{ x.email ? ' · ' + x.email : '' }}</div>
+            </div>
+          </div>
+          <EmptyState v-if="!loading && !failShown.length" :title="fq ? '没找到' : '30 天内没有开通失败'" icon="ticket" />
         </div>
       </Panel>
     </div>

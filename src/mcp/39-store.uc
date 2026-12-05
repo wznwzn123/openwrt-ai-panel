@@ -78,6 +78,27 @@ function st_index(pm) {
 	return { idx, age };
 }
 function st_free() { let f = getenv('CMCP_STORE_FREE'); if (f) return +f; let m = match(sh('df -k /overlay 2>/dev/null | awk \'NR==2 { print $4 }\'').out, /([0-9]+)/); return m ? +m[1] : null; }
+/* #136⑧（12/06）：装、更新、更新软件源没成功时，从 opkg / apk 的输出认出是不是软件源的问题，写清原因
+ * （以前只给最后一行「Cannot install package …」）。Kwrt 24.10 的 dl.openwrt.ai 源下线后全是 404：
+ *   uclient-fetch「HTTP error 404」、curl 版 opkg「returned error: 404」、apk「remote server returned error」、
+ *   opkg「wget returned 8」「curl returned 22」（服务器回了错误，没写几号）；连不上：「wget returned 4」、解析不了域名、超时
+ * 认不出返回 null，照旧显示最后一行 */
+function st_why(log) {
+	if (!length(log)) return null;
+	let host = null;
+	for (let l in split(log, '\n')) {
+		let m = match(l, /https?:\/\/([A-Za-z0-9.-]+)/);
+		if (!m) continue;
+		// 优先报错的那一行里的地址，没有就用最后一个下载地址
+		if (match(l, /fail|error|returned|cannot|unable/i)) { host = m[1]; break; }
+		host = m[1];
+	}
+	let at = host ? '（' + host + '）' : '';
+	if (match(log, /HTTP error 404|error: 404|404 Not Found|HTTP\/[0-9.]+ 404|returned 404/i)) return '软件源已下线' + at;
+	if (match(log, /wget returned 8|curl returned 22|remote server returned error|HTTP error [45][0-9][0-9]/i)) return '软件源出错' + at + '，可能已下线';
+	if (match(log, /wget returned [45]\b|curl returned (6|7|28|35)\b|Connection error|Failed to resolve|Could not resolve|Connection refused|timed out|network error|DNS lookup error|Failed to send request/i)) return '连不上软件源' + at;
+	return null;
+}
 function st_state() {
 	let s = cmcp_readj(ST_DIR + '/state', null);
 	if (type(s) != 'object') return null;
@@ -85,7 +106,9 @@ function st_state() {
 	let rc = trim(readfile(ST_DIR + '/rc') ?? '');
 	if (s.st == 'run' && length(rc)) s.st = rc == '0' ? 'ok' : 'fail';
 	else if (s.st == 'run' && !getenv('CMCP_STORE_RUN') && time() - (s.at ?? 0) > 10 && (!stat(ST_DIR + '/pid') || !stat('/proc/' + trim(readfile(ST_DIR + '/pid') ?? 'x')))) { s.st = 'fail'; s.msg = '没做完就停了'; }
-	s.log = substr(trim(readfile(ST_DIR + '/log') ?? ''), -1500);
+	let lg = trim(readfile(ST_DIR + '/log') ?? '');
+	s.log = substr(lg, -1500);
+	if (s.st == 'fail' && !s.msg) { let w = st_why(substr(lg, -65536)); if (w) s.msg = w; }
 	return s;
 }
 function st_busy() { let s = st_state(); if (s && s.st == 'run') die('正在' + (s.what ?? '处理') + '，等它做完'); }

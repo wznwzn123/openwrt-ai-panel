@@ -940,6 +940,8 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .chip.on{background:var(--text);color:var(--card)}
 :root.dark .chip.on{background:#eef0f4;color:#0b0c0f}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"]){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:11px;padding:2px;gap:2px!important;overflow:hidden}
+/* 上面这条 display:grid!important 带 ID，比 .hidden 的 !important 优先：要藏起来的整排（软件中心只有一个来源时的 #stView）一直露着。12/06 补 */
+:is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#splTab,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"]).hidden{display:none!important}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip{background:transparent;border-radius:9px;padding:6px 6px;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.hidden{display:none}
 :is(#modeChips,#runChips,#stView,#apView,#wgSeg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,#ofMode,.ustabs,.mp-useg,[data-k="proto"])>.chip.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 8px -2px rgba(0,0,0,.12)}
@@ -7663,7 +7665,9 @@ function stDraw() {
 	const l = stQ ? r.list : P0.filter((x) => stView === 'all' || stKind(x) === stView);
 	$('stTitle').textContent = stQ ? '搜索结果' : stView === 'all' ? '插件' : ST_SRC[stView];
 	$('stCount').textContent = stQ && r.total > r.list.length ? r.list.length + '+' : l.length;
-	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">软件源没更新过<br><button class="btn sm blue" style="margin-top:10px" data-ref>更新软件源</button></div>`; return; }
+	// #136⑧：更新软件源没成功（软件源下线、连不上）：空列表那里写原因，不再一直写「没更新过」
+	const sf = r.state && r.state.st === 'fail' && r.state.what === '更新软件源' && r.state.msg;
+	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">${sf ? esc(r.state.msg) : '软件源没更新过'}<br><button class="btn sm blue" style="margin-top:10px" data-ref>${sf ? '再试一次' : '更新软件源'}</button></div>`; return; }
 	if (!l.length) { $('stList').innerHTML = `<div class="empty">${stQ ? '没有符合的' : '没有'}</div>`; return; }
 	// 分组：可更新在最前，然后按用途
 	const G = [['upd', '可更新', l.filter((x) => x.upd)]];
@@ -9299,6 +9303,8 @@ let UPD = null;
 /* 路由器升级后，手机里缓存的还是旧面板（面板先从缓存打开，新版下次打开才生效）：
    发现路由器上的版本跟这份面板不一样，就把缓存换成新版、自动刷新一次 */
 const PANEL_VER = document.querySelector('meta[name="panel-ver"]')?.content || '';
+// 给人看的版本：6.2.0-h4 → v6.2.0 V4（跟「检查更新」、补丁通知一样；-h 是网页核对版本用的写法。用户 12/06）
+const pverText = (v) => (!v ? '—' : /^\d/.test(v) ? 'v' + v.replace(/-h(\d+)$/, ' V$1') : v);
 async function refreshPanel() {
 	try {
 		const sw = navigator.serviceWorker, reg = sw && await sw.getRegistration();
@@ -10525,7 +10531,7 @@ function mpDraw() {
 	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">去官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
 	// 这台路由器
 	h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">
-	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(PANEL_VER || '—')}</dd>${edRow()}${lanRow()}${tunRow()}
+	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(pverText(PANEL_VER))}</dd>${edRow()}${lanRow()}${tunRow()}
 	${ME.role === 'sub' && ME.subExp ? `<dt>你能用到</dt><dd>${esc(ymd(ME.subExp))}</dd>` : ''}</dl>
 	${ME.role === 'sub' ? `<div class="mp-perm">${Object.keys(PERM_N).map((k) => `<span class="${(ME.perms || []).includes(k) ? 'on' : ''}">${(ME.perms || []).includes(k) ? '✓' : '✕'} ${esc(PERM_N[k])}</span>`).join('')}</div><p class="mp-note" style="text-align:left">你是子账号：上面打勾的你能用，其他的由主账号决定。</p>` : ''}</section>`;
 	// 家人

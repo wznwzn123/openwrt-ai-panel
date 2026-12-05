@@ -41,7 +41,9 @@ function stDraw() {
 	const l = stQ ? r.list : P0.filter((x) => stView === 'all' || stKind(x) === stView);
 	$('stTitle').textContent = stQ ? '搜索结果' : stView === 'all' ? '插件' : ST_SRC[stView];
 	$('stCount').textContent = stQ && r.total > r.list.length ? r.list.length + '+' : l.length;
-	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">软件源没更新过<br><button class="btn sm blue" style="margin-top:10px" data-ref>更新软件源</button></div>`; return; }
+	// #136⑧：更新软件源没成功（软件源下线、连不上）：空列表那里写原因，不再一直写「没更新过」
+	const sf = r.state && r.state.st === 'fail' && r.state.what === '更新软件源' && r.state.msg;
+	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">${sf ? esc(r.state.msg) : '软件源没更新过'}<br><button class="btn sm blue" style="margin-top:10px" data-ref>${sf ? '再试一次' : '更新软件源'}</button></div>`; return; }
 	if (!l.length) { $('stList').innerHTML = `<div class="empty">${stQ ? '没有符合的' : '没有'}</div>`; return; }
 	// 分组：可更新在最前，然后按用途
 	const G = [['upd', '可更新', l.filter((x) => x.upd)]];
