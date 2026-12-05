@@ -10,7 +10,7 @@ const results = [], problems = [];
 const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if (!cond) problems.push(name + (note ? '：' + note : '')); };
 
 async function open(browser, opt = {}) {
-	const ctx = await browser.newContext({ viewport: opt.vp || { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: !opt.vp, hasTouch: !opt.vp, colorScheme: opt.dark ? 'dark' : 'light' });
+	const ctx = await browser.newContext({ viewport: opt.vp || { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: opt.mobile ?? !opt.vp, hasTouch: opt.mobile ?? !opt.vp, colorScheme: opt.dark ? 'dark' : 'light' });
 	if (opt.storage) await ctx.addInitScript((st) => { for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); if (st.rp_page) sessionStorage.setItem('rp_page', st.rp_page); /* 面板默认打开首页；测试里模拟「同一个标签页里刷新，停在原来那页」 */ }, opt.storage);
 	const page = await ctx.newPage();
 	const calls = [];
@@ -156,6 +156,31 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto_dark.png') });
 	ok('没装代理插件：每周报告的说明不提节点（用户 11/29）', /断线几次、流量最多的设备和新设备/.test(s.txt) && !/断线几次、节点/.test(s.txt), s.txt.slice(0, 300));
 	ok('没装代理插件、没开云端：只显示用得上的（隧道重启、面板重启、清缓存、每日体检、每周报告、新设备提醒、安全和状态提醒）', s.rows.map((r) => r.split(':')[0]).join() === 'tunrestart,panelrestart,cacheclean,daily,weekly,newdev,loginalert,autoban,ipchange,health,diskfull' && /没装代理插件/.test(s.txt), JSON.stringify(s));
+	await ctx.close();
+	// 12/05 隧道自动选线路：装了 OpenClash、有隧道才有这一项；说明末尾写现在走哪条、连在哪；关掉发 tunroute:false。四种屏幕截图看
+	Object.assign(AUTO, { oc: true, px: 'OpenClash', tr: { on: true, via: 'proxy', edges: ['香港'], d: 177, p: 55, grp: 'Final', manual: false, cool: null } });
+	AUTO.on.tunroute = true;
+	for (const [w, h, dark, tag] of [[320, 640, true, '320 深色'], [390, 844, false, '390'], [430, 932, false, '430'], [1280, 800, false, '电脑']]) {
+		let c2;
+		({ page, ctx, calls: c2 } = await open(browser, { vp: { width: w, height: h }, mobile: w < 800, dark }));
+		await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
+		const it = page.locator('#auCard [data-au="tunroute"]');
+		const t = (await it.count()) ? await it.textContent() : '';
+		ok(`［${tag}］隧道自动选线路：在「网络」里，默认开，标题后面写「走代理 · 香港」`, /隧道自动选线路/.test(t) && (await it.locator('.austate').textContent()).replace(/\s/g, ' ') === '走代理 · 香港' && await it.locator('input').isChecked(), t);
+		ok(`［${tag}］隧道自动选线路：不横向滚动、开关不被挤出去`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await it.evaluate((e) => { const s = e.querySelector('.sw').getBoundingClientRect(), r = e.getBoundingClientRect(); return s.right <= r.right + 1 && s.width > 20; }));
+		await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+		await page.screenshot({ path: path.join(OUT, `tunroute-auto-${w}${dark ? '-dark' : ''}.png`) });
+		if (w === 390) {
+			await it.locator('.sw').click(); await page.waitForTimeout(900);
+			ok('关掉隧道自动选线路：发 tunroute:false，提示已关闭', AUTO.on.tunroute === false && /已关闭：隧道自动选线路/.test(await txt(page, '#toast')), await txt(page, '#toast'));
+			AUTO.on.tunroute = true;
+		}
+		await ctx.close();
+	}
+	AUTO.tr = null;
+	({ page, ctx } = await open(browser));
+	await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
+	ok('没有隧道或没装 OpenClash（tr 是 null）：不显示这一项', (await page.locator('#auCard [data-au="tunroute"]').count()) === 0);
 	await ctx.close();
 	await browser.close();
 	for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '（' + note + '）'));

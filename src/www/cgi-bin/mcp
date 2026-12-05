@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.783e8897ee9692a7.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3609163ddc4e79f4.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2960,7 +2960,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'fam', 'device_list', 'device_remove', 'widget_new',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -3852,7 +3852,14 @@ P.px_delay = function(a) {
 };
 
 /* ---------- 自动处理的开关：内存不够时自动重启代理插件、隧道直连 Cloudflare ---------- */
-const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
+const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
+// 12/05「隧道自动选线路」现在走哪条（cmcp-route --tunstatus）：只有装了 OpenClash、有隧道（不是本地版）才有，别的返回 null
+function tun_route_st() {
+	if (!stat('/etc/init.d/openclash') || stat('/etc/claude-mcp/local') || !stat(SBIN + '/cmcp-route')) return null;
+	let r = null; try { r = json(trim(sh(SBIN + '/cmcp-route --tunstatus').out)); } catch (e) {}
+	return type(r) == 'object' ? r : null;
+}
+P.tun_route = function() { return tun_route_st(); };
 // 默认关、要自己打开的（打开 = on.名字）：公网 IP 变化（宽带每天重拨的会天天推）
 const AUTO_OPTIN = ['ipchange'];
 P.auto = function(a) {
@@ -3876,6 +3883,8 @@ P.auto = function(a) {
 			else sh('rm -f ' + D + '/on.' + k);
 		}
 		if (a.autosw != null) { let f = D + '/autosw.json', c = cmcp_readj(f, { enabled: true }); c.enabled = !!a.autosw; cmcp_writej(f, c); }
+		// 关掉「隧道自动选线路」时正走着代理：马上切回直连（隧道要重连，等这次回答发出去再切）
+		if (a.tunroute === false) bg('sleep 2; ' + SBIN + '/cmcp-route --tunnel');
 	}
 	let st = oc ? trim(sh('/usr/sbin/cmcp-tunbypass status').out) : '', off = trim(readfile(D + '/tunbypass.off') ?? '');
 	let act = null; for (let x in px.list ?? []) if (x.id == px.active) act = x;
@@ -3896,6 +3905,7 @@ P.auto = function(a) {
 		// 面板线路自动选择要「不走代理」（以前叫「拉黑名单」）规则集启用了才起作用（换路线就是刷新这个规则集）
 		route_ready: !!stat('/etc/init.d/openclash') ? bl_custom_ready() : null,
 		ban: ban ? { tool: ban.tool, ips: ban.ips } : null,
+		tr: tun_route_st(),
 	};
 };
 

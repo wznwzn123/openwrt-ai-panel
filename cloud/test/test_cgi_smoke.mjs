@@ -52,7 +52,7 @@ const smoke = async (kind, name, args, check) => {
 const res = (r) => r.result;
 try {
 	// ---- 面板接口：只读、汇总类 ----
-	for (const m of ['autosw', 'beta_who', 'client_error', 'core_ps', 'daily', 'feedback_diag', 'home_stats', 'jobs', 'lock_check', 'lock_state', 'logs', 'myip', 'procs', 'providers', 'px', 'remote_flags', 'site_check', 'slog', 'speed_last', 'unlock', 'update_status', 'wd', 'wd_check', 'versions', 'dashboard_state', 'oc_state', 'groups', 'sub_update', 'speedtest']) await smoke('p', m, {});
+	for (const m of ['autosw', 'beta_who', 'client_error', 'core_ps', 'daily', 'feedback_diag', 'home_stats', 'jobs', 'lock_check', 'lock_state', 'logs', 'myip', 'procs', 'providers', 'px', 'remote_flags', 'site_check', 'slog', 'speed_last', 'unlock', 'update_status', 'wd', 'wd_check', 'versions', 'dashboard_state', 'oc_state', 'groups', 'sub_update', 'speedtest', 'tun_route']) await smoke('p', m, {});
 	await smoke('p', 'client_error', { msg: 'TypeError: x is undefined', src: 'panel', line: 3 });
 	await smoke('p', 'procs', {}, (r) => Array.isArray(res(r)?.list) && res(r).list.some((x) => x.pid === 1));
 	await smoke('p', 'versions', {}, (r) => res(r) && typeof res(r) === 'object');

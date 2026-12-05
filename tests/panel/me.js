@@ -12,6 +12,7 @@ let hosted = true, accs = [{ uid: 'abcdefghijk2', email: 'al***@x.com', name: '�
 let dev = { name: '王开发', avatar: '' }, me = { name: '小明', avatar: AV };
 const calls = [];
 let ROLE = 'owner', EMERG = false, DELAY = 0;
+let TUN = { on: true, via: 'proxy', edges: ['香港'], d: 177, p: 55, grp: 'Final', manual: false, cool: null };
 const DEVS0 = () => ({ abcd1234: { name: '安卓手机 · Edge', at: Math.floor(Date.now() / 1000) - 3600, via: '官网账号 xi***@qq.com' }, app00001: { name: '安卓手机 23127PN0CC · App', at: Math.floor(Date.now() / 1000) - 86400, via: '官网账号 xi***@qq.com' }, old00001: { name: '旧手机 · Chrome', at: Math.floor(Date.now() / 1000) - 9 * 86400, via: '账号 xi***@qq.com' } });
 let DEVS = DEVS0();
 const F = { name: '小明', avatar: AV, subs: [{ uid: 'sub000000002', name: '爸爸', email: 'ba***@x.com', avatar: '', perms: ['msg', 'node', 'speed'], exp: 0, off: false, at: Date.now() - 3 * 864e5 }], joins: [], sudo: '', sessOut: 0 };
@@ -49,6 +50,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		if (m === 'svc_info') result = hosted ? { hosted: true, hub: 'https://panel.example', exp: Date.now() + 7 * 864e5 - 3600e3, off: false } : { hosted: false };
 		else if (m === 'cloud_info') result = hosted ? { enabled: true, url: 'https://ab3cd4ef.panel.example/cloud', tablet: true, pkey: 'p'.repeat(32), hosted: true, hub: 'https://panel.example' } : { enabled: false };
 		else if (m === 'hub_accounts') result = accs;
+		else if (m === 'tun_route') result = TUN; // 12/05 隧道自动选线路：我的主页「这台路由器」写隧道走哪条
 		else if (m === 'split_get') result = { kind: 'openclash', fam: { ...SPF } };
 		else if (m === 'split_set') { if (body.params.fam.on) SPF[body.params.fam.uid] = 'DIRECT'; else delete SPF[body.params.fam.uid]; result = { kind: 'openclash', fam: { ...SPF }, restart: true }; }
 		else if (m === 'split_restart') result = { ok: true };
@@ -98,6 +100,8 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('打开我的主页：只问一次（page），不再一个接一个问 me / members / log' + T, fc0.join() === 'page', fc0.join());
 		ok('点开是「我的主页」整页：头像、名字、打码邮箱、主账号' + T, (await page.textContent('#pageTitle')) === '我的主页' && /小明/.test(t) && /xi\*\*\*@qq\.com/.test(t) && /主账号/.test(t), t.slice(0, 200));
 		ok('有托管服务、这台路由器、家人、敏感信息、操作记录、我的反馈' + T, ['托管服务', '这台路由器', '家人', '敏感信息', '操作记录', '我的反馈'].every((x) => t.includes(x)));
+		ok('这台路由器：隧道线路「走代理 · 香港」' + T, /隧道线路\s*走代理\s·\s香港/.test(t), t.slice(0, 600));
+		await page.locator('#meBox .mp-kv').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center' })); await W(300); await page.locator('#meBox .mp-kv').nth(1).screenshot({ path: path.join(SHOT, `me-tun-${w}.png`) }).catch(() => {});
 		ok('这台路由器：显示版本（本地版），主账号有「换」' + T, /版本\s*本地版/.test(t) && await page.isVisible('#meBox [data-mp="edsw"]'), t.slice(0, 400));
 		ok('托管服务：到期时间、专属网址、输入续期码' + T, /还剩 7 天/.test(t) && /localhost:8181/.test(t) && await page.isVisible('[data-mp="renew"]'));
 		ok('家人：列出爸爸（家人权限），能管理、添加、转让' + T, /爸爸/.test(t) && /家人/.test(t) && await page.isVisible('[data-mp="sub"]') && await page.isVisible('[data-mp="join"]') && await page.isVisible('[data-mp="transfer"]'));
@@ -282,6 +286,22 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('自建版：顶部没有头像；侧边栏有「我的主页」' + T, !(await p2.isVisible('#meBtn')) && (await p2.locator('#sideMe').evaluate((e) => !e.classList.contains('hidden'))) && /敏感信息/.test(await p2.textContent('#sideMe')));
 		await ctx2.close();
 	}
+	// 12/05 隧道线路那一行：390 深色、430 也截图看；直连也看一次（写「直连 · 洛杉矶」）
+	for (const [w, h, dark, via] of [[390, 844, true, 'proxy'], [430, 932, false, 'direct']]) {
+		hosted = true; ROLE = 'owner'; EMERG = false; DELAY = 0;
+		TUN = via === 'proxy' ? { on: true, via: 'proxy', edges: ['香港'], manual: false } : { on: true, via: 'direct', edges: ['洛杉矶'], manual: false };
+		const cx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
+		await cx.route('https://panel.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '官网' }));
+		const pg = await cx.newPage(); pg.on('pageerror', (e) => problems.push('页面错误：' + e.message));
+		await pg.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await pg.goto('http://localhost:8181/panel/?p=me'); await W(2600);
+		const tt = await pg.textContent('#meBox');
+		ok(`隧道线路［${w}${dark ? ' 深色' : ''}］：${via === 'proxy' ? '走代理 · 香港' : '直连 · 洛杉矶'}`, via === 'proxy' ? /隧道线路\s*走代理\s·\s香港/.test(tt) : /隧道线路\s*直连\s·\s洛杉矶/.test(tt), tt.slice(0, 500));
+		ok(`隧道线路［${w}］：不横向滚动`, (await pg.evaluate(() => document.documentElement.scrollWidth)) <= w);
+		await pg.locator('#meBox .mp-kv').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center' })); await W(300); await pg.locator('#meBox .mp-kv').nth(1).screenshot({ path: path.join(SHOT, `me-tun-${w}${dark ? '-dark' : ''}.png`) }).catch(() => {});
+		await cx.close();
+	}
+	TUN = { on: true, via: 'proxy', edges: ['香港'], manual: false };
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + String(r[2]).slice(0, 300) + '）' : '')).join('\n'));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));

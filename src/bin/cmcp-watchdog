@@ -493,6 +493,8 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	$(tunlog)"
 				LAST_RS=0; RSN=0
 			fi
+			# 12/05「隧道自动选线路」：隧道正走着代理（香港专线这类），断了就后台等 20 秒，还没连上就切回直连（cmcp-route --tundown 自己判断、加锁）
+			[ "$DRYRUN" != 1 ] && [ "$NET" = ok ] && [ -x /usr/sbin/cmcp-route ] && grep -q '"via": *"proxy"' "$D/tunroute.json" 2>/dev/null && ( /usr/sbin/cmcp-route --tundown >/dev/null 2>&1 & )
 			# 外网是通的才重启隧道，断网时重启没用
 			# 自动处理里关掉了「隧道断了自动重启」：只记录，不重启
 			[ "$TFAIL" -ge 2 ] && [ "$NET" = ok ] && [ ! -f "$D/off.tunrestart" ] && ! updating && restart_tunnel
@@ -581,6 +583,8 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	if [ $(( t - TB_T )) -ge 300 ] && [ "$DRYRUN" != 1 ] && [ -x /usr/sbin/cmcp-tunbypass ] && [ ! -f "$D/local" ]; then
 		TB_T=$t
 		case "$(/usr/sbin/cmcp-tunbypass check 2>/dev/null)" in *retry*) ev info tunnel "重新试一次隧道直连 Cloudflare（不经过 OpenClash）" "" ;; esac
+		# 12/05「隧道自动选线路」：每 30 分钟比一次直连和走代理连 Cloudflare 的快慢，明显快才换（cmcp-route --tunnel 自己算时间，后台跑）
+		[ -x /usr/sbin/cmcp-route ] && ( /usr/sbin/cmcp-route --tunnel >/dev/null 2>&1 & )
 	fi
 	# 暂停上网：规则被防火墙重载冲掉了就补回来、到期自动恢复、每天定时断网开始时断开现有连接（用过这个功能才检查）
 	[ "$DRYRUN" != 1 ] && [ -f "$D/pause.json" ] && [ -x /usr/sbin/cmcp-pause ] && /usr/sbin/cmcp-pause check >/dev/null 2>&1

@@ -13,7 +13,8 @@
 #      能马上生效的顺便加进插件正在用的地址集合；Nikki 要等它下次重启才生效
 # 用法：cmcp-tunbypass apply | check | off [原因] | on | remove | status
 #   check：看门狗每 5 分钟调用，路由器重启、插件升级后被冲掉的设置补回来
-#   off：关掉（看门狗发现直连连不上时自动关，改回走代理）；on：重新打开
+#   off：关掉（看门狗发现直连连不上时自动关，改回走代理；cmcp-route「隧道自动选线路」测出走代理明显快时也用它，原因写「线路：…」）；on：重新打开
+#   off / on 以后 OpenClash 规则集里 cloudflared 直连的两行跟着去掉 / 加回（12/05 以前没跟着去掉，off 了隧道其实还是直连出去）
 # 测试用环境变量：TB_ROOT（假根目录）、TB_DNSDIR（dnsmasq 配置目录）、TB_DRY=1（不重启 dnsmasq、不改正在用的地址集合）、
 #                 TB_NOW（当前时间）、FAKE_PX（见 cmcp-proxy）
 
@@ -161,6 +162,8 @@ remove() {
 	for p in openclash nikki passwall passwall2 homeproxy shadowsocksr; do p_rm $p; done
 	return 0
 }
+# OpenClash「不走代理」规则集里 cloudflared 直连那两行跟着 off / on 去掉、加回（cmcp-route --init 重写规则集并让 OpenClash 重新读，不重启插件）
+rules() { [ -z "$R" ] && [ "$TB_DRY" != 1 ] && [ -x /usr/sbin/cmcp-route ] && /usr/sbin/cmcp-route --init >/dev/null 2>&1; return 0; }
 status() {
 	local ps p ok=1
 	ps=$(plugins)
@@ -175,10 +178,10 @@ case "$1" in
 	apply) apply ;;
 	check)
 		# 自动关掉的（直连连不上），过一天再试一次
-		if [ -f "$OFF" ] && grep -q '^自动' "$OFF" && [ $(( ${TB_NOW:-$(date +%s)} - $(cut -d' ' -f2 "$OFF") )) -gt 86400 ]; then rm -f "$OFF"; echo retry; fi
-		apply ;;
-	off) mkdir -p "$D"; echo "${2:-手动关闭} ${TB_NOW:-$(date +%s)}" > "$OFF"; remove ;;
-	on) rm -f "$OFF"; apply ;;
+		if [ -f "$OFF" ] && grep -q '^自动' "$OFF" && [ $(( ${TB_NOW:-$(date +%s)} - $(cut -d' ' -f2 "$OFF") )) -gt 86400 ]; then rm -f "$OFF"; echo retry; apply; rules
+		else apply; fi ;;
+	off) mkdir -p "$D"; echo "${2:-手动关闭} ${TB_NOW:-$(date +%s)}" > "$OFF"; remove; rules ;;
+	on) rm -f "$OFF"; apply; rules ;;
 	remove) remove ;;
 	status) status ;;
 	*) echo "用法：$0 apply | check | off [原因] | on | remove | status"; exit 1 ;;

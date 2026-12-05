@@ -195,6 +195,9 @@ function panel_domain() {
 }
 // 面板现在走直连还是走代理（cmcp-route 自动选）
 function panel_direct() { return !!readj(D + '/panel_route.json', {})?.direct; }
+// 隧道走不走代理插件：cmcp-tunbypass off 了就走（手动关「隧道直连」、直连连不上自动关、12/05 起「隧道自动选线路」测出走代理明显快）。
+// 12/05 以前 off 了规则集里照样写着 cloudflared 直连，隧道进了 OpenClash 还是直连出去，说是「改回走代理」其实没走
+function tun_proxy() { return !!stat(getenv('CMCP_TB_OFF') || D + '/tunbypass.off'); }
 /* ---------- 访客 Wi-Fi 和 OpenClash（12/04 用户定）----------
  * OpenClash 不分网口劫持 DNS、转发 TCP，访客其实也经过它；代理从路由器本机发起连接，不受访客区隔离：
  * 访客用一个解析到家里地址的域名（或 127.0.0.1）就能借代理打开家里的设备和路由器后台。
@@ -268,7 +271,8 @@ function bl_ruleset_write() {
 	if (type(l) != 'array') l = [];
 	let lines = ['# 由路由器面板「不走代理」（以前叫「拉黑名单」）自动生成，不要手动修改', 'payload:'];
 	// 路由器自己连 Cloudflare 的流量（隧道、云端报告）走直连：不受代理节点抽风影响
-	push(lines, '  - PROCESS-NAME,cloudflared', '  - DST-PORT,7844', '  - AND,((DOMAIN,api.cloudflare.com),(PROCESS-NAME,curl))');
+	if (!tun_proxy()) push(lines, '  - PROCESS-NAME,cloudflared', '  - DST-PORT,7844');
+	push(lines, '  - AND,((DOMAIN,api.cloudflare.com),(PROCESS-NAME,curl))');
 	if (dom) {
 		push(lines, '  - AND,((DOMAIN-SUFFIX,' + dom + '),(PROCESS-NAME,curl))');
 		// 手机打开面板：代理节点打不开、或者直连明显更快时，cmcp-route 会把面板改成直连
@@ -479,4 +483,4 @@ function plan_rules(slots, off) {
 	return out;
 }
 
-export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, clash_kill, mem_mb, notify, lan_devices, panel_domain, panel_direct, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };
+export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, clash_kill, mem_mb, notify, lan_devices, panel_domain, panel_direct, tun_proxy, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };

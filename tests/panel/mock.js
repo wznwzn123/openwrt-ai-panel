@@ -235,10 +235,11 @@ function respond(method, p) {
 	case 'feedback': PXM.calls.push(['fb', p.text, p.contact, p.diag, (p.images || []).length, (p.images || []).every((x) => /^data:image\/jpeg;base64,/.test(x))]); return PXM.selfbuilt ? { ok: true, sent: 'github', url: 'https://github.com/x/y/issues/new?title=a' } : { ok: true, sent: 'hub', images: (p.images || []).length };
 	case 'auto': {
 		if (p && p.set) { if (p.memguard != null) AUTO.memguard = !!p.memguard; if (p.tunbypass != null) { if (AUTO.failSet) throw new Error('设置失败：测试'); AUTO.tb = { on: !!p.tunbypass, want: !!p.tunbypass, auto: false, at: 0, status: p.tunbypass ? '已开启' : '已关闭：面板关闭' }; }
-			for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull']) if (p[k] != null) AUTO.on[k] = !!p[k];
+			for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull']) if (p[k] != null) AUTO.on[k] = !!p[k];
 			if (p.autosw != null) { AUTO.autosw = !!p.autosw; ASW.enabled = !!p.autosw; } } // 路由器上两边读写的是同一个 autosw.json
-		return { oc: AUTO.oc, px: AUTO.px || (AUTO.oc ? 'OpenClash' : ''), memguard: AUTO.memguard, tb: AUTO.tb, on: { ...AUTO.on }, autosw: AUTO.autosw === null ? null : AUTO.oc ? ASW.enabled !== false && AUTO.autosw !== false : null, autosw_why: AUTO.autosw_why || null, route_why: AUTO.route_why || null, cloud: AUTO.cloud, route: AUTO.route === false ? false : AUTO.oc, ban: JSON.parse(JSON.stringify(AUTO.ban)) };
+		return { tr: AUTO.tr ?? null, oc: AUTO.oc, px: AUTO.px || (AUTO.oc ? 'OpenClash' : ''), memguard: AUTO.memguard, tb: AUTO.tb, on: { ...AUTO.on }, autosw: AUTO.autosw === null ? null : AUTO.oc ? ASW.enabled !== false && AUTO.autosw !== false : null, autosw_why: AUTO.autosw_why || null, route_why: AUTO.route_why || null, cloud: AUTO.cloud, route: AUTO.route === false ? false : AUTO.oc, ban: JSON.parse(JSON.stringify(AUTO.ban)) };
 	}
+	case 'tun_route': return AUTO.tr ?? null; // 12/05 隧道自动选线路
 	case 'ban_del': AUTO.unbans.push(p.ip); delete AUTO.ban.ips[p.ip]; return { ok: true };
 	case 'daily': if (p && p.run) { DYD.runs++; DYD.d = { t: Math.floor(Date.now() / 1000), ok: false, summary: '发现 2 个问题', items: [{ lvl: 'ok', title: '过去 24 小时没有断线', detail: '' }, { lvl: 'warn', title: '24 小时内有 1 台新设备连上', detail: 'iPhone（192.168.5.50）' }, { lvl: 'ok', title: '内存正常（可用 61 MB）', detail: '' }, { lvl: 'err', title: '温度过高：88°C', detail: '检查通风' }] }; } return DYD.d || { none: true };
 	case 'luci_menu': return { items: MENU.items };

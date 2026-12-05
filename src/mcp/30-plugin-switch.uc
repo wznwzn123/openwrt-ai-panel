@@ -42,7 +42,14 @@ P.px_delay = function(a) {
 };
 
 /* ---------- 自动处理的开关：内存不够时自动重启代理插件、隧道直连 Cloudflare ---------- */
-const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
+const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
+// 12/05「隧道自动选线路」现在走哪条（cmcp-route --tunstatus）：只有装了 OpenClash、有隧道（不是本地版）才有，别的返回 null
+function tun_route_st() {
+	if (!stat('/etc/init.d/openclash') || stat('/etc/claude-mcp/local') || !stat(SBIN + '/cmcp-route')) return null;
+	let r = null; try { r = json(trim(sh(SBIN + '/cmcp-route --tunstatus').out)); } catch (e) {}
+	return type(r) == 'object' ? r : null;
+}
+P.tun_route = function() { return tun_route_st(); };
 // 默认关、要自己打开的（打开 = on.名字）：公网 IP 变化（宽带每天重拨的会天天推）
 const AUTO_OPTIN = ['ipchange'];
 P.auto = function(a) {
@@ -66,6 +73,8 @@ P.auto = function(a) {
 			else sh('rm -f ' + D + '/on.' + k);
 		}
 		if (a.autosw != null) { let f = D + '/autosw.json', c = cmcp_readj(f, { enabled: true }); c.enabled = !!a.autosw; cmcp_writej(f, c); }
+		// 关掉「隧道自动选线路」时正走着代理：马上切回直连（隧道要重连，等这次回答发出去再切）
+		if (a.tunroute === false) bg('sleep 2; ' + SBIN + '/cmcp-route --tunnel');
 	}
 	let st = oc ? trim(sh('/usr/sbin/cmcp-tunbypass status').out) : '', off = trim(readfile(D + '/tunbypass.off') ?? '');
 	let act = null; for (let x in px.list ?? []) if (x.id == px.active) act = x;
@@ -86,6 +95,7 @@ P.auto = function(a) {
 		// 面板线路自动选择要「不走代理」（以前叫「拉黑名单」）规则集启用了才起作用（换路线就是刷新这个规则集）
 		route_ready: !!stat('/etc/init.d/openclash') ? bl_custom_ready() : null,
 		ban: ban ? { tool: ban.tool, ips: ban.ips } : null,
+		tr: tun_route_st(),
 	};
 };
 

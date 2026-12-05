@@ -1271,6 +1271,8 @@ b.skn,span.skn,em.skn{display:inline-block;min-width:3.2em;line-height:1.15}
 svg.skn{border-radius:10px;border-top-color:transparent}
 @keyframes sknSh{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.skn{animation:none}}
+/* 12/05 自动处理里一项现在的状态（隧道自动选线路：走代理 · 香港），跟在标题后面整体不拆行 */
+.austate{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -8469,7 +8471,7 @@ function loadAuto(b) {
 // 每一项自动任务：key、标题、说明（关掉以后会怎样也写清楚）
 function autoItems(d) {
 	const pn = d.px || '代理插件', on = d.on || {}, L = [];
-	const add = (g, k, v, t, desc) => L.push({ g, k, v, t, desc });
+	const add = (g, k, v, t, desc, st) => L.push({ g, k, v, t, desc, st }); // st：现在的状态，跟在标题后面（不放进说明里）
 	add('出问题时自动修', 'tunrestart', on.tunrestart !== false, '隧道断了自动重启', '连不上 Cloudflare 时自动重启隧道（间隔逐渐拉长，不会一直重启）。关掉后只记录，要自己重启');
 	add('出问题时自动修', 'panelrestart', on.panelrestart !== false, '面板服务卡住自动重启', '面板没响应时自动重启面板服务。关掉后面板卡住只能自己重启路由器或服务');
 	add('出问题时自动修', 'cacheclean', on.cacheclean !== false, '内存快满时清理缓存', '内存快用完时先清理系统缓存，不影响上网');
@@ -8478,6 +8480,8 @@ function autoItems(d) {
 	if (d.autosw != null) add('出问题时自动修', 'autosw', !!d.autosw, '节点挂了自动换', '每分钟测一次正在用的节点，连续 3 分钟都不通才换：先换同地区同类型同倍率的（专线换专线、3x 换 3x），没有再往下退；原来的恢复 10 分钟后换回。你手动换节点后 10 分钟内不会把它换走');
 	// 开关看「有没有打开」（want）；打开了但有的插件还没生效，下面另外提示
 	if (d.oc) add('网络', 'tunbypass', !!(d.tb && (d.tb.want ?? d.tb.on)), '隧道直连 Cloudflare', '面板和 AI 用的隧道不经过代理插件，' + pn + ' 重启、节点卡住时不会跟着断。直连连不上时会自动改回走代理' + (d.px === 'Nikki' ? '（Nikki 要等它下次重启才生效）' : ''));
+	// 12/05 隧道自动选线路（装了 OpenClash、有隧道才有 d.tr）
+	if (d.tr) add('网络', 'tunroute', on.tunroute !== false, '隧道自动选线路', '直连 Cloudflare 明显慢时，隧道改走 ' + pn + ' 代理，每 30 分钟比一次。走代理期间 ' + pn + ' 重启时，面板和 AI 会断开一会儿再自动连上', tunText(d.tr));
 	// 面板线路自动选择靠「不走代理」那个规则集换路线：规则集没启用时开着也不起作用，要说清楚
 	if (!d.route && d.route_why) L.push({ g: '网络', k: 'route', t: '面板线路自动选择', desc: d.route_why, na: true });
 	if (d.route) add('网络', 'route', on.route !== false, '面板线路自动选择', '连着家里 Wi-Fi 时，自动选能打开面板的那条路（直连或走代理）。关掉后保持现在的走法' + (d.route_ready === false ? '。现在还没起作用：要先在「不走代理」页启用' : ''));
@@ -8525,7 +8529,7 @@ function renderAuto() {
 	const el = $('auCard'), pl = $('auPill'); if (!el) return;
 	const d = AU.d;
 	if (!d) { pl.textContent = '—'; pl.className = 'pill'; return; }
-	const row = (x) => x.na ? `<div class="kv aswon auna"><span><b>${esc(x.t)}</b><span class="muted">${esc(x.desc)}</span></span><span class="pill">用不了</span></div>` : `<label class="kv aswon" data-au="${x.k}"><span><b>${esc(x.t)}</b><span class="muted">${esc(x.desc)}</span></span><span class="sw"><input type="checkbox" ${x.v ? 'checked' : ''}><i></i></span></label>`;
+	const row = (x) => x.na ? `<div class="kv aswon auna"><span><b>${esc(x.t)}</b><span class="muted">${esc(x.desc)}</span></span><span class="pill">用不了</span></div>` : `<label class="kv aswon" data-au="${x.k}"><span><b>${esc(x.t)}${x.st ? `<span class="austate">${esc(x.st)}</span>` : ''}</b><span class="muted">${esc(x.desc)}</span></span><span class="sw"><input type="checkbox" ${x.v ? 'checked' : ''}><i></i></span></label>`;
 	const day = (t) => { const x = new Date(t * 1000); return (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日 ' + hm(t * 1000); };
 	const items = autoItems(d);
 	// 每一组一张卡片，标题在卡片外面（跟其他页面一样）
@@ -10301,12 +10305,16 @@ function mpDevsHtml(dl, note) {
 }
 // 6.0 第 82 项：家里局域网直接打开的地址（连着家里 Wi-Fi 时用，不走外网）。点一下复制
 function lanAddr() { try { const l = JSON.parse(store.get('rp_lan') || 'null'); return l && l.url ? l : null; } catch (e) { return null; } }
+// 12/05 隧道现在走哪条、连在哪：「直连 · 洛杉矶」「走代理 · 香港」
+// 中间用不换行空格：说明一行放不下时「走代理 · 香港」整体换到下一行，不会只剩「香港」两个字掉下去
+const tunText = (t) => (t.via === 'proxy' ? '走代理' : '直连') + (t.edges && t.edges.length ? '\u00a0·\u00a0' + t.edges.join('、') : '');
+function tunRow() { const t = MP.tun; return t ? `<dt>隧道线路</dt><dd>${esc(tunText(t))}</dd>` : ''; }
 function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd><button type="button" class="mp-lanbtn" data-mp="lancp" title="复制">${esc(l.ip + ':' + l.port)}</button></dd>` : ''; }
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证
 function mpLocalDraw() {
 	const box = $('meBox'), hosted = isHosted(), ver = sudoOn() && SUDO.kind === 'local';
 	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '你是在家里局域网直接登录的' : '你是用路由器终端的应急登录码进来的') + '，看不到官网账号的信息；从官网「我的路由器」点「打开面板」进来，这里会显示完整的主页。' : '这台路由器没有用官网账号。'}这里放着这台路由器的敏感信息，验证是你本人后才能看。</p></section>`;
-	if (lanAddr() || edNow()) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}</dl></section>`;
+	if (lanAddr() || edNow() || MP.tun) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}${tunRow()}</dl></section>`;
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '换登录密钥' : '添加新手机的二维码、换登录密钥']];
 		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '能让 AI 控制路由器的地址']);
@@ -10346,7 +10354,8 @@ function mpLocalDraw() {
 		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁上';
 	}, 1000);
 }
-const MP = { sec: null, log: null, logAll: false, mem: null, devs: null, h: '' };
+const MP = { sec: null, log: null, logAll: false, mem: null, devs: null, h: '', tun: null };
+try { MP.tun = JSON.parse(store.get('rp_tun') || 'null'); } catch (e) {}
 let mpTimer = 0, mpSeq = 0;
 // 上次读到的家人、操作记录（只存在这台手机上）：再打开「我的主页」先显示这些，后台再拿最新的
 try { const c = JSON.parse(store.get('rp_mp') || 'null'); if (c && c.dev && c.dev === devTag()) { MP.mem = c.mem || null; MP.log = c.log || null; } } catch (e) {}
@@ -10382,6 +10391,14 @@ async function loadMe(quiet) {
 	// 自建版、应急登录：只有路由器的敏感信息（路由器后台密码验证）
 	const showWhy = () => { MP.h = ''; mpLocalDraw(); };
 	if (!sudoOn()) { MP.sec = null; MP.devs = null; }
+	// 12/05 隧道现在走哪条：单独读（不挡别的），回来了有变化再画一遍（过渡由 39-motion.js 自动加）
+	P('tun_route').then((t) => {
+		const v = JSON.stringify(t || null);
+		if (v === JSON.stringify(MP.tun)) return;
+		MP.tun = t || null; store.set('rp_tun', v);
+		if (my !== mpSeq || page !== 'me') return;
+		if (SVC && !why() && ME && ME.me) mpDraw(); else if (SVC && why()) { MP.h = ''; mpLocalDraw(); }
+	}).catch(() => {});
 	// 先把上次的显示出来（打开就有内容），后台再拿最新的
 	if (SVC && !why() && ME && ME.me) mpDraw();
 	else if (!(SVC && why())) mpEmpty('<section class="card empty">读取中…</section>');
@@ -10428,7 +10445,7 @@ function mpDraw() {
 	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">去官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
 	// 这台路由器
 	h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">
-	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(PANEL_VER || '—')}</dd>${edRow()}${lanRow()}
+	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(PANEL_VER || '—')}</dd>${edRow()}${lanRow()}${tunRow()}
 	${ME.role === 'sub' && ME.subExp ? `<dt>你能用到</dt><dd>${esc(ymd(ME.subExp))}</dd>` : ''}</dl>
 	${ME.role === 'sub' ? `<div class="mp-perm">${Object.keys(PERM_N).map((k) => `<span class="${(ME.perms || []).includes(k) ? 'on' : ''}">${(ME.perms || []).includes(k) ? '✓' : '✕'} ${esc(PERM_N[k])}</span>`).join('')}</div><p class="mp-note" style="text-align:left">你是子账号：上面打勾的你能用，其他的由主账号决定。</p>` : ''}</section>`;
 	// 家人
