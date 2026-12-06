@@ -169,6 +169,27 @@ const SHOT = path.join(__dirname, 'shots');
 		ok('家人有「完全控制」：有「这一类都允许」，没有「全部都允许」' + T, (await p3.locator('.modal [data-ans="always"]').count()) === 1 && (await p3.locator('.modal [data-ans="all"]').count()) === 0);
 		await c3.close();
 	}
+	// 12/06：命令会读到密钥（路由器在 detail 第一行写「会读到密钥：…」）：确认卡最上面标红，下面只放命令
+	for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false], [1280, 800, true]]) {
+		const T = `［密钥 ${w}${dark ? ' 深色' : ''}］`, t0 = now();
+		S.mode = 'ask'; S.role = 'owner'; S.perms = []; S.calls = [];
+		S.list = [{ id: 'sssssssss1', title: '执行命令', detail: '会读到密钥：/etc/claude-mcp/tunnel_token\ncat /etc/claude-mcp/tunnel_token', at: t0 - 2, exp: t0 + 298, st: 'wait', pt: '执行任何命令' }];
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
+		const page = await ctx.newPage();
+		page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_ai', '1'); });
+		await page.goto('http://localhost:8097/panel/?p=home&ask=ai'); await W(2600);
+		const sec = (await page.locator('.modal .aiask-sec').count()) ? await page.textContent('.modal .aiask-sec') : '';
+		const pre = (await page.locator('.modal .aiask-d').count()) ? await page.textContent('.modal .aiask-d') : '';
+		ok('会读到密钥：确认卡最上面标红写出来' + T, /^会读到密钥：.*tunnel_token$/.test(sec.trim()), sec);
+		ok('下面只放命令（不重复那一行）' + T, pre.trim() === 'cat /etc/claude-mcp/tunnel_token', pre);
+		const col = await page.evaluate(() => { const e = document.querySelector('.modal .aiask-sec'); return e ? getComputedStyle(e).color : ''; });
+		ok('标红的那块是红字' + T, /rgb\((1[5-9]\d|2\d\d), (\d{1,2}|1[0-2]\d), (\d{1,2}|1[0-2]\d)\)/.test(col), col);
+		const ov = await page.evaluate(() => { const W = document.documentElement.clientWidth, b = document.querySelector('.modal .modalbox').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, W, l: b.left, r: b.right }; });
+		ok('不超出屏幕、不横向滚动' + T, ov.sw <= ov.W && ov.l >= 0 && ov.r <= ov.W + 0.5, JSON.stringify(ov));
+		await page.screenshot({ path: path.join(SHOT, `aiask-sec-${w}${dark ? '-dark' : ''}.png`) });
+		await ctx.close();
+	}
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + String(r[2]).slice(0, 300) + '）' : '')).join('\n'));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));

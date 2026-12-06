@@ -58,14 +58,130 @@ function ro_command(cmd) {
 	for (let s in split(cmd, '|')) if (!ro_segment(s)) return false;
 	return true;
 }
+/* 12/06 安全修复（用户 17:2x–17:3x 定：用户自己的路由器全部开放，只挡密钥）：AI 连接器读不到这台路由器的密钥——
+   隧道密钥、跟官网通信的钥匙、手机登录用的钥匙和后台密码、组网私钥。以前 cat 算「只看」的命令不用确认，
+   只读档也能 cat /etc/claude-mcp/tunnel_token：连接器地址泄露了，别人能读走隧道密钥冒用专属网址。
+   - 不用确认就能跑的只看命令：碰到密钥文件就改成要确认（只读档直接挡）；会把文件内容截一段、换个样子输出的命令（grep -o、cut、head -c、tr 这些）
+     碰到「混着密钥」的来源也一样：ps / top 的命令行（隧道密钥在 cloudflared 的参数里）、uci 的 network（组网私钥）、/proc 里的命令行和环境变量、
+     uci 设置备份。这些只能单独跑（不接管道），输出里的密钥换成 ******
+   - grep 递归搜、uci 换配置目录（-c -p -P）：会读到任何文件，一律要确认
+   - 所有档位：AI 工具的输出里出现密钥原文都换成 ******（完全放开、永久允许执行任何命令时能换着花样读，挡不死，只防原样出现）
+   - 要确认的命令碰到密钥：手机确认卡第一行写「会读到密钥」
+   Wi-Fi 密码、宽带拨号密码不挡（用户 17:3x 定）。测试：cloud/test/test_cgi_aisec.mjs */
+const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes'];
+const SEC_READ = { cat: 1, head: 1, tail: 1, grep: 1, egrep: 1, fgrep: 1, cut: 1, sort: 1, uniq: 1 }; // 会把文件内容输出来的只看命令
+let AI_SEC_WHY = null; // 这次为什么要确认（碰到了哪个密钥），给挡下时的话和确认卡用
+function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路径、~）展开后的真实路径；不存在的读不到，不管
+	if (!length(l)) return [];
+	let s = '';
+	for (let w in l) {
+		if (substr(w, 0, 1) == '~') w = '/root' + substr(w, 1);
+		// 只留通配符起作用，别的字符都转义（参数已经过 ro_command：没有 $ ; & ` < > 括号 换行）
+		if (substr(w, 0, 1) == '-') w = './' + w;
+		let e = replace(w, /([^*?\[\]A-Za-z0-9\/._-])/g, '\\$1');
+		s += 'for f in ' + e + '; do [ -e "$f" ] && readlink -f "$f"; done\n';
+	}
+	return filter(split(sh(s).out ?? '', '\n'), (x) => length(x));
+}
+function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着密钥 / null
+	for (let f in SEC_FILES) if (p == etc + '/' + f) return 'secret';
+	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode') return 'secret';
+	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(mem|fd\/.*)/)) return 'secret';
+	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(cmdline|environ)/)) return 'mixed';
+	if (substr(p, 0, length(etc) + 12) == etc + '/uci-backup/') return 'mixed';
+	if (ud && p == ud + '/network') return 'mixed';
+	return null;
+}
+// 只看的命令会不会读到密钥：会就返回碰到了什么（文件路径或哪种用法，要确认），不会返回 null
+function ai_sec_cmd(cmd) {
+	let segs = split('' + (cmd ?? ''), '|'), multi = length(segs) > 1;
+	let etc = null, ud = null;
+	for (let seg in segs) {
+		let w = filter(map(split(trim(seg), /[ \t]+/), (x) => replace(x, /['"\\]/g, '')), (x) => length(x));
+		if (!length(w)) continue;
+		let c = replace(w[0], /^\/(usr\/)?s?bin\//, ''), a = slice(w, 1);
+		let opt = filter(a, (x) => substr(x, 0, 1) == '-'), pos = filter(a, (x) => substr(x, 0, 1) != '-');
+		if ((c == 'grep' || c == 'egrep' || c == 'fgrep') && length(filter(opt, (x) => match(x, /^(-[A-Za-z]*[rR]|--recursive|--dereference-recursive|--directories|-d)/))))
+			return '递归搜文件';
+		if (c == 'ps' || c == 'top') { if (multi) return 'ps / top 接管道（命令行里有隧道密钥）'; continue; }
+		if (c == 'uci') {
+			if (length(filter(opt, (x) => match(x, /^-[a-zA-Z]*[cpP]/)))) return 'uci 换配置目录';
+			if (multi && (length(pos) < 2 || match(pos[1], /^network(\.|$)/))) return 'uci 的 network 接管道（里面有组网私钥）';
+			continue;
+		}
+		if (!SEC_READ[c]) continue;
+		let cand = [];
+		for (let x in a) {
+			if (substr(x, 0, 1) != '-') { push(cand, x); continue; }
+			let eq = index(x, '=');
+			if (eq > 0) push(cand, substr(x, eq + 1));
+			else if (substr(x, 1, 1) != '-' && length(x) > 2 && match(substr(x, 2, 1), /[\/.~]/)) push(cand, substr(x, 2));
+		}
+		if (!length(cand)) continue;
+		if (etc == null) { let r = sec_real([ETC, conf().uci_dir || '/etc/config']); etc = r[0] ?? ETC; ud = r[1] ?? null; }
+		for (let p in sec_real(cand)) {
+			let k = sec_kind(p, etc, ud);
+			if (k == 'secret') return p;
+			if (k == 'mixed' && (multi || c != 'cat')) return p + '（混着密钥，只能单独用 cat 看）';
+		}
+	}
+	return null;
+}
+// 要确认的命令（什么都能写）：按字面猜会不会碰到密钥，只用来在确认卡上提醒
+function sec_hint(cmd) {
+	cmd = '' + (cmd ?? '');
+	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'uci-backup', 'private_key', 'preshared_key']])
+		for (let f in l) if (index(cmd, f) >= 0) return f;
+	if (match(cmd, /\/proc\/[^ ]*\/(environ|cmdline|mem|fd)/)) return '进程的命令行和环境变量';
+	return null;
+}
 // 这一步是哪一类：read（只看）/ light（日常）/ danger（要确认）
 function ai_class(name, a) {
+	AI_SEC_WHY = null;
 	if (AI_READ[name]) return 'read';
 	if (AI_LIGHT[name]) return 'light';
 	if (name == 'packages') return index(['install', 'remove'], a?.action ?? 'list') >= 0 ? 'danger' : 'read';
 	if (name == 'uci_backups') return a?.restore ? 'danger' : 'read';
-	if (name == 'run_command') return ro_command(a?.command) ? 'read' : 'danger';
+	if (name == 'run_command') {
+		if (!ro_command(a?.command)) return 'danger';
+		AI_SEC_WHY = ai_sec_cmd(a?.command);
+		return AI_SEC_WHY ? 'danger' : 'read';
+	}
 	return 'danger';
+}
+/* AI 工具的输出：这台路由器的密钥原文换成 ******（所有档位）。密钥从各个文件现读（一次请求读一次） */
+let AI_SEC_VALS = null;
+function sec_walk(o, re, add) { // JSON 里键名像密钥的字符串值（re 为空：所有字符串）
+	if (type(o) == 'object') { for (let k in o) { if (type(o[k]) == 'string' && (re == null || match(k, re))) add(o[k], 12); else sec_walk(o[k], re, add); } }
+	else if (type(o) == 'array') { for (let x in o) { if (type(x) == 'string' && re == null) add(x, 12); else sec_walk(x, re, add); } }
+}
+function sec_vals() {
+	if (AI_SEC_VALS != null) return AI_SEC_VALS;
+	let v = {}, add = (s, n) => { s = trim('' + (s ?? '')); if (length(s) >= (n ?? 8)) v[s] = 1; };
+	let rd = (f) => readfile(ETC + '/' + f) ?? '';
+	let walk = (o, re) => sec_walk(o, re, add);
+	add(rd('tunnel_token'));
+	for (let f in ['hub.conf', 'cloud.conf'])
+		for (let l in split(rd(f), '\n')) { let m = re_all(l, /[A-Za-z_]+=(.*)/); if (m && !match(m[1], /^https?:/)) add(m[1], 12); }
+	// 手机钥匙存在 devices.json 每台手机的 s 里；自建版联系开发者的身份在 chat.conf 的 ckey
+	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
+	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
+	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
+	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
+	for (let l in split(rd('fb.codes'), '\n')) add(l, 8);
+	for (let l in split(sh(sprintf('%s -q show network 2>/dev/null', conf().uci || 'uci')).out ?? '', '\n')) {
+		let m = match(l, /\.(private_key|preshared_key)='?([^']*)'?$/); if (m) add(m[2], 20);
+	}
+	return (AI_SEC_VALS = sort(keys(v), (a, b) => length(b) - length(a)));
+}
+function ai_mask(t) {
+	t = '' + (t ?? '');
+	if (!length(t)) return t;
+	for (let s in sec_vals()) if (index(t, s) >= 0) t = join('******', split(t, s));
+	// 认不出是谁的也按样子打码：组网私钥、命令行里的 --token
+	t = replace(t, /(private_key|preshared_key|PrivateKey|PresharedKey)([^A-Za-z0-9+\/]{1,4})([A-Za-z0-9+\/]{15}[A-Za-z0-9+\/]+=?)/g, (m, k, s) => k + s + '******');
+	t = replace(t, /(--token[= ])[^ \t\n]+/g, (m, k) => k + '******');
+	return t;
 }
 // 手机上要看清楚 AI 想做什么（设置里的密码类值打码）
 function ai_detail(name, a) {
@@ -135,6 +251,7 @@ function ai_stop(msg) { AI_STOP = true; die(msg); }
 function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
+	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
 	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里把「AI 能做什么」改成「危险操作要确认」。');
 	if (cls == 'light') return;
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
@@ -148,7 +265,8 @@ function ai_gate(name, a) {
 	if (!x) {
 		let w = length(filter(o.list, (y) => y.st == 'wait'));
 		if (w >= 10) ai_stop('手机上已经有 10 个请求在等确认了，请用户先在手机面板里处理。');
-		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
+		let sw = name == 'run_command' ? (AI_SEC_WHY ?? sec_hint(a?.command)) : null;
+		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: (sw ? '会读到密钥：' + sw + '\n' : '') + ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
 		push(o.list, x); ai_write(o);
 		try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 想要：' + x.title), shq('点开面板确认，点「允许」才会执行，5 分钟内有效。' + (length(x.detail) ? '\n' + substr(x.detail, 0, 120) : '')), shq('aiask-' + x.id))); } catch (e) {}
 	}

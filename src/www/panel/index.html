@@ -10808,7 +10808,7 @@ function aiModesBind(box) {
 	box.onclick = async (e) => {
 		const b = e.target.closest('[data-aim]'); if (!b || b.classList.contains('on')) return;
 		const k = b.dataset.aim;
-		if (k === 'full' && !(await confirmBox('改成「完全放开」？', 'AI 做任何事都不用你确认了，包括重启路由器、改设置、执行命令。拿到连接器地址的人也一样。', '改成完全放开', true))) return;
+		if (k === 'full' && !(await confirmBox('改成「完全放开」？', 'AI 做任何事都不用你确认了，包括重启路由器、改设置、执行命令。拿到连接器地址的人也一样，能控制整台路由器、读走隧道密钥。', '改成完全放开', true))) return;
 		busy(b, async () => { const r = await secP('ai_mode', { mode: k }); box.innerHTML = aiModesHtml(r.mode); toast('已改成「' + AI_MODES.find((x) => x[0] === r.mode)[1] + '」'); });
 	};
 }
@@ -10839,11 +10839,13 @@ async function aiCheck(force) {
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);
 }
 function aiAskBox(x, n) {
+	// 12/06：命令会读到这台路由器的密钥时，路由器在 detail 第一行写「会读到密钥：…」，这里拿出来标红放在最上面
+	const sec = (x.detail || '').startsWith('会读到密钥：') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));
 	const mmss = () => Math.floor(left() / 60) + ':' + String(left() % 60).padStart(2, '0');
 	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true">✦</div><h3>AI 想要：${esc(x.title)}</h3>
 	<p class="muted" style="margin:6px 0 0;line-height:1.65">AI 连接器发来的请求，你点「允许」才会执行。</p></div>
-	<div class="cscroll">${x.detail ? `<pre class="out aiask-d">${esc(x.detail)}</pre>` : ''}
+	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
 	<div class="notice" style="margin-top:10px;text-align:left">不是你让 AI 做的：点「拒绝」，再到「我的主页 → 敏感信息」换一下 AI 连接器地址。</div></div>
 	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">这一类都允许</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">全部都允许</button>' : ''}</div>` : ''}</div>`,
@@ -10864,7 +10866,7 @@ function aiAskBox(x, n) {
 				if (!sudoOn()) { AIQ.all = x.id; clearInterval(t); close(null); toast('先在「我的主页 → 敏感信息」里验证是你本人', true); go('me'); return; }
 				// 问的时候先把下面这张卡藏起来，屏幕上只有一张卡（不叠在一起）
 				m.classList.add('under');
-				const yes = await confirmBox('全部允许 AI 的操作', '以后 AI 做什么都不问你，包括重启路由器、改网络。拿到连接器地址的人也一样。', '全部都允许', true, { compact: true });
+				const yes = await confirmBox('全部允许 AI 的操作', '以后 AI 做什么都不问你，包括重启路由器、改网络。拿到连接器地址的人也一样，能控制整台路由器、读走隧道密钥。', '全部都允许', true, { compact: true });
 				m.classList.remove('under');
 				if (!yes) return;
 			}

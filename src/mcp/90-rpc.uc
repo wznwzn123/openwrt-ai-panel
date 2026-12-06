@@ -130,7 +130,8 @@ function handle(msg) {
 			capabilities: { tools: { listChanged: false } },
 			serverInfo: { name: 'openwrt-router', title: '我的路由器', version: VERSION },
 			instructions: '这是用户家里 OpenWrt 路由器（可能装有 OpenClash、OAF 应用过滤等插件，先用工具查看实际情况）的完整管理工具，可查看状态、设备、网速，控制服务，读写任意 uci 配置，执行命令。断网类操作（改 network/firewall、重启路由器或网络、停止服务）一旦出错，用户会失去网络、你也会失去连接，执行前必须说明影响并得到用户确认。修改规则前先 get_custom_rules 读取原文件并在其基础上修改；节点名必须用 list_proxy_groups 返回的准确名称（含国旗和空格）。set_custom_rules / restart_openclash 会让网络中断 10–30 秒，执行前告诉用户。' +
-				(MODE == 'ai' || msg.client != 'panel' ? (ai_mode() == 'ro' ? '\n现在是「只读」：只能查看，不能修改；命令行只能跑只看的命令（cat、ls、logread、uci show 等，不能用 ; & $ > <）。' : ai_mode() == 'ask' ? '\n重启、改设置、装卸软件、改规则、执行会改东西的命令，要用户先在手机上点「允许」：工具会推送到手机并等 30 秒，等不到会告诉你，等用户确认后原样再调用一次。只看的命令（cat、ls、logread、uci show 等）直接执行。' : '') : '')
+				(MODE == 'ai' || msg.client != 'panel' ? (ai_mode() == 'ro' ? '\n现在是「只读」：只能查看，不能修改；命令行只能跑只看的命令（cat、ls、logread、uci show 等，不能用 ; & $ > <）。' : ai_mode() == 'ask' ? '\n重启、改设置、装卸软件、改规则、执行会改东西的命令，要用户先在手机上点「允许」：工具会推送到手机并等 30 秒，等不到会告诉你，等用户确认后原样再调用一次。只看的命令（cat、ls、logread、uci show 等）直接执行。' : '') +
+					'\n这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看：碰到这些文件的命令要用户确认（只读时不能执行），输出里的密钥换成 ******。' : '')
 		});
 	case 'ping':
 		return rpc_result(id, {});
@@ -150,9 +151,12 @@ function handle(msg) {
 			if (MODE == 'ai' || msg.client != 'panel') ai_gate(p.name, p.arguments ?? {});
 			let text = fn(p.arguments ?? {});
 			if (NC_BUMP_T[p.name]) nc_bump();
+			// 12/06：AI 看到的输出里，这台路由器的密钥原文换成 ******（31-ai-guard.uc ai_mask）
+			if (MODE == 'ai' || msg.client != 'panel') text = ai_mask(text);
 			return rpc_result(id, { content: [{ type: 'text', text: '' + text }] });
 		} catch (e) {
 			let m = emsg(e, 'tool/' + p.name);
+			if (MODE == 'ai' || msg.client != 'panel') m = ai_mask(m);
 			return rpc_result(id, { content: [{ type: 'text', text: (AI_STOP ? '' : '出错：') + m }], isError: true });
 		}
 	}
