@@ -11,6 +11,9 @@ const DAY = 86400e3;
 export const FILE_MAX = 200 * 1024 * 1024, FILE_PART = 8 * 1024 * 1024, FILE_KEEP_DAYS = 30;
 const DAY_N = 30, DAY_BYTES = 1024 * 1024 * 1024, TOTAL_BYTES = 8 * 1024 * 1024 * 1024, PER_MSG = 5;
 const ANON_N = 10, ANON_BYTES = 300 * 1024 * 1024, IP_N = 60, IP_BYTES = 2 * 1024 * 1024 * 1024;
+// 12/07 全面检查 M4：每台路由器（家人的算在这台头上）没过期的文件加起来最多 2 GB（用户 12/07 弹窗定）；管理员（公告、回复）不受全站 8 GB 限制，多留 1 GB
+const OWN_BYTES = 2 * 1024 * 1024 * 1024, ADMIN_EXTRA = 1024 * 1024 * 1024;
+const grpOf = (owner) => (owner[0] === 'd' ? owner.split('.')[0] : owner);
 const PEND_MS = 3600e3 + 300e3, ANON_PEND = 1024 * 1024 * 1024, ANON_DAY = 3 * 1024 * 1024 * 1024, KEEP_FREE = 2 * 1024 * 1024 * 1024;
 const ID_RE = /^[a-z2-9]{16}$/, TOK_RE = /^[a-z2-9]{32}$/;
 // 同一个网络：IPv4 按地址；IPv6 按前 64 位（一户人家一般拿到一整个 /64，里面的地址随便换）
@@ -44,9 +47,12 @@ export function installFiles(Hub) {
 			if (size > FILE_MAX) return { st: 400, error: '文件太大了：最大 200MB' };
 			if (!['chat', 'fb', 'ann'].includes(ctx)) return { st: 400, error: '不支持' };
 			const now = Date.now(), day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
-			const pend = await this._filePend(now), anon = owner[0] === 'a';
+			// 匿名对话的身份是 a + 编号；管理员（admin）也是 a 开头，以前被当成匿名的：最后 2GB 用不了、正在传的算进匿名的 1GB（12/07 全面检查顺带查出）
+			const pend = await this._filePend(now), anon = owner[0] === 'a' && owner !== 'admin';
 			const tot = (await this.ctx.storage.get('m:fbytes')) || 0;
-			if (tot + size > TOTAL_BYTES - (anon ? KEEP_FREE : 0)) return { st: 507, error: '文件存储快满了，暂时发不了文件，先发文字吧' };
+			if (tot + size > TOTAL_BYTES - (anon ? KEEP_FREE : 0) + (owner === 'admin' ? ADMIN_EXTRA : 0)) return { st: 507, error: '文件存储快满了，暂时发不了文件，先发文字吧' };
+			const gk = owner === 'admin' ? '' : 'fo:' + grpOf(owner), gb = (gk && (await this.ctx.storage.get(gk))) || 0;
+			if (gk && gb + size > OWN_BYTES) return { st: 429, error: '这台路由器存着的文件到 2GB 了（每个文件留 30 天），过几天再发' };
 			let ak = '', aq = null;
 			if (anon) {
 				const ap = pend.filter((x) => x.anon).reduce((n, x) => n + x.size, 0);
@@ -56,7 +62,7 @@ export function installFiles(Hub) {
 			if (owner !== 'admin') {
 				const mn = anon ? ANON_N : DAY_N, mb = anon ? ANON_BYTES : DAY_BYTES;
 				// 每台路由器的额度：家人各自的对话（d路由器.账号）也算在这台路由器头上
-				const qk = 'fq:' + (owner[0] === 'd' ? owner.split('.')[0] : owner) + ':' + day, q = (await this.ctx.storage.get(qk)) || { n: 0, b: 0 };
+				const qk = 'fq:' + grpOf(owner) + ':' + day, q = (await this.ctx.storage.get(qk)) || { n: 0, b: 0 };
 				if (q.n + 1 > mn || q.b + size > mb) return { st: 429, error: `今天发的文件太多了（每天最多 ${mn} 个、${anon ? '300MB' : '1GB'}），明天再发` };
 				const ig = ipGroup(ip), ik = ig ? 'fq:ip:' + ig + ':' + day : '', iq = (ik && (await this.ctx.storage.get(ik))) || { n: 0, b: 0 };
 				if (ik && (iq.n + 1 > IP_N || iq.b + size > IP_BYTES)) return { st: 429, error: '今天这个网络发的文件太多了，明天再发' };
@@ -67,7 +73,7 @@ export function installFiles(Hub) {
 			let id; do { id = rnd(16); } while (await this.ctx.storage.get('fl:' + id));
 			const nm = cleanFileName(name), t = safeType(type), tok = rnd(32);
 			const f = { id, key: (ctx === 'ann' ? 'a/' : 'u/') + id, name: nm, size, type: t, owner, ctx, at: now, exp: ctx === 'ann' ? 0 : now + FILE_KEEP_DAYS * DAY, state: 'up', up: '', parts: [] };
-			await this.ctx.storage.put({ ['fl:' + id]: f, ['ut:' + tok]: { id, exp: now + 3600e3 }, 'm:fbytes': tot + size, 'm:fup': [...pend, { id, size, at: now, anon }].slice(-5000) });
+			await this.ctx.storage.put({ ['fl:' + id]: f, ['ut:' + tok]: { id, exp: now + 3600e3 }, 'm:fbytes': tot + size, 'm:fup': [...pend, { id, size, at: now, anon }].slice(-5000), ...(gk ? { [gk]: gb + size } : {}) });
 			return { st: 200, ok: true, id, key: f.key, tok, type: t };
 		},
 		// 正在传的（领了票、还没传完）：票 1 小时有效，过了还没传完的作废、额度退回
@@ -109,7 +115,10 @@ export function installFiles(Hub) {
 		async fileGone(ids) {
 			let tot = (await this.ctx.storage.get('m:fbytes')) || 0;
 			const keys = [];
-			for (const id of ids) { const f = await this.ctx.storage.get('fl:' + id); if (!f) continue; keys.push({ key: f.key, up: f.state === 'up' ? f.up : '' }); tot -= f.size; await this.ctx.storage.delete('fl:' + id); }
+			const own = {};
+			for (const id of ids) { const f = await this.ctx.storage.get('fl:' + id); if (!f) continue; keys.push({ key: f.key, up: f.state === 'up' ? f.up : '' }); tot -= f.size; if (f.owner && f.owner !== 'admin') own['fo:' + grpOf(f.owner)] = (own['fo:' + grpOf(f.owner)] || 0) + f.size; await this.ctx.storage.delete('fl:' + id); }
+			// 每台存着多少（M4）：12/07 以前传的没记在里面，减到 0 为止
+			for (const [k, n] of Object.entries(own)) { const left = ((await this.ctx.storage.get(k)) || 0) - n; if (left > 0) await this.ctx.storage.put(k, left); else await this.ctx.storage.delete(k); }
 			await this.ctx.storage.put('m:fbytes', Math.max(0, tot));
 			await this._fileUnpend(ids);
 			if (keys.length) { const q = (await this.ctx.storage.get('fdel')) || []; await this.ctx.storage.put('fdel', [...q, ...keys].slice(-2000)); }

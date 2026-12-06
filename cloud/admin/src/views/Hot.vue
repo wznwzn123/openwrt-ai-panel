@@ -12,7 +12,7 @@ import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, dt } from '@/utils/fmt'
 
-/* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停。
+/* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停（12/07 起只认托管版和尝鲜通过的自建版，没尝鲜的自建版只记不暂停）。
    推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁
    #110（11/29）：每个补丁按型号列装好 / 装失败 / 退回（只算开着兼容上报的）
    #115（11/30）：最下面「官网存的安装包」：官网从 GitHub 拿过就存一份（R2），同一个版本号在 GitHub 上删了重发时点「清掉」 */
@@ -47,7 +47,8 @@ const ckPts = (x: any) => {
   return out
 }
 const nf = (x: any, soft: boolean) => new Set(x.fails.filter((f: any) => !!f.soft === soft && !f.back).map((f: any) => f.kh)).size
-const who = (k: string) => (k.startsWith('s:') ? '托管版 ' + k.slice(2) : '自建版 ' + k.slice(2, 6))
+// 12/07：谁报的失败。b = 尝鲜通过的自建版，u = 没尝鲜的自建版（编号谁都能编，只记不暂停）；12/07 以前的自建版记录（kind s）照旧写「自建版」
+const who = (x: any) => { const k = String(typeof x === 'string' ? x : x.key), kd = typeof x === 'string' ? '' : x.kind; return k.startsWith('s:') ? '托管版 ' + k.slice(2) : (kd === 'b' ? '尝鲜自建版 ' : '自建版 ') + k.slice(2, 6) }
 const left = (t: number) => { const s = Math.max(0, t - Date.now()) / 1000; return s < 3600 ? Math.max(1, Math.round(s / 60)) + ' 分钟' : Math.round(s / 3600) + ' 小时' }
 function when(x: any) {
   if (x.stage === 'paused') return '暂停前在 ' + (ST[x.prev]?.n || '10%') + ' · ' + ago(x.at) + '暂停'
@@ -101,7 +102,7 @@ onMounted(() => { load(); loadDl() })
 
 <template>
   <div class="page">
-    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。有一台装失败或尝鲜用户说不正常就自动暂停。新补丁一发，还没推完的旧补丁停下。点了「检查更新」的直接装。">
+    <PageHeader title="补丁" desc="修复补丁分批推送：尝鲜 → 10% → 50% → 全部，每批 6 小时。托管版或尝鲜的路由器有一台装失败、尝鲜用户说不正常就自动暂停。新补丁一发，还没推完的旧补丁停下。点了「检查更新」的直接装。">
       <Tag tone="info">尝鲜 {{ info.beta }} 台 · 4 天内打开过面板 {{ info.active }} 台</Tag>
     </PageHeader>
     <div class="hub-stack">
@@ -118,7 +119,7 @@ onMounted(() => { load(); loadDl() })
               </div>
               <div v-if="x.n && x.fails.length" class="hot-fails">
                 <div v-for="f in x.fails.slice(0, open[id(x)] ? 50 : 3)" :key="f.kh + f.err" class="hub-note hot-fail">
-                  <span><b>{{ who(f.key) }}</b> {{ f.err }}<template v-if="f.c > 1"> × {{ f.c }}</template> · {{ ago(f.at) }}<Tag v-if="f.soft" tone="neutral">网络</Tag><Tag v-if="f.back" tone="neutral">退回时</Tag></span>
+                  <span><b>{{ who(f) }}</b> {{ f.err }}<template v-if="f.c > 1"> × {{ f.c }}</template> · {{ ago(f.at) }}<Tag v-if="f.soft" tone="neutral">网络</Tag><Tag v-if="f.back" tone="neutral">退回时</Tag><Tag v-if="f.kind === 'u' && !f.soft && !f.back" tone="neutral">没尝鲜 不暂停</Tag></span>
                   <Button size="sm" @click="pin(f.key, x.base, x.n)">退回这台</Button>
                 </div>
               </div>

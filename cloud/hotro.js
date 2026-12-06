@@ -149,6 +149,7 @@ export function installHotRo(Hub) {
 		// 路由器装完报一次：{ v, n, ok, err, back, s + rk（托管版）| id（自建版）}
 		hotRep(b, ip) { return this.lock(async () => {
 			b = b && typeof b === 'object' ? b : {};
+			try { await this.spike('hotrep'); } catch (e) {}
 			const base = str(b.v, 16), n = Math.floor(+b.n);
 			if (!VER_RE.test(base) || !(n >= 0 && n < 10000)) return { st: 400, error: '版本或补丁号不对' };
 			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY))) return { st: 429, error: '报得太频繁了' };
@@ -156,8 +157,10 @@ export function installHotRo(Hub) {
 			if (SUB_RE.test(String(b.s || ''))) {
 				if (!(await this.devOk(String(b.s), String(b.rk || '')))) return { st: 403, error: '认不出这台路由器' };
 				key = 's:' + b.s; kind = 'h';
-			} else if (ID_RE.test(String(b.id || '')) && (await this.ctx.storage.get('cp:' + b.id))) { key = 'i:' + b.id; kind = 's'; }
+			} else if (ID_RE.test(String(b.id || '')) && (await this.ctx.storage.get('cp:' + b.id))) { key = 'i:' + b.id; kind = (await this._hrBeta()).has(String(b.id)) ? 'b' : 'u'; }
 			// 认不出的（没开兼容上报的自建版）不记：免得谁都能报一条失败让推送停下来
+			// 12/07 全面检查 M2：兼容记录谁都能建（/api/compat 不用钥匙），所以只有托管版（h）和尝鲜通过的自建版（b）报失败才自动暂停；
+			// 其余自建版（u）照样记下、后台看得到，不暂停（用户 12/07 弹窗定）
 			else return { st: 200, ok: true, skip: true };
 			if (!(await this.hit('hrk:' + key, 12, DAY))) return { st: 429, error: '报得太频繁了' };
 			const k = 'hr:' + base + '-' + n, r = await this._hrGet(k);
@@ -178,15 +181,17 @@ export function installHotRo(Hub) {
 			if (f) { f.c = (f.c || 1) + 1; f.at = now; } else r.fails.push({ kh, key, kind, err, at: now, c: 1, soft, back });
 			if (!soft && !back) setDm(r, kh, model, 'fail');
 			let paused = false;
-			if (!soft && !back && LIVE.includes(r.stage)) {
+			if (!soft && !back && kind !== 'u' && LIVE.includes(r.stage)) {
 				r.prev = r.stage; r.stage = 'paused'; r.at = now; paused = true;
-				say(r, (kind === 'h' ? '托管版' : '自建版') + '路由器装失败 自动暂停：' + err, now);
+				say(r, (kind === 'h' ? '托管版' : '尝鲜的自建版') + '路由器装失败 自动暂停：' + err, now);
 			}
+			// 没尝鲜的自建版最多留 20 条（编号能随便编：不让它把托管版、尝鲜的失败记录挤出去）
+			if (kind === 'u') { const us = r.fails.filter((x) => x.kind === 'u'); if (us.length > 20) { const cut = new Set(us.slice(0, us.length - 20)); r.fails = r.fails.filter((x) => !cut.has(x)); } }
 			await this._hrPut(k, r);
 			if (paused) {
 				const t = '热补丁 v' + base + ' V' + n + ' 已自动暂停';
 				try { await this.admPush({ title: '⏸ ' + t, body: '有路由器装失败：' + err, tag: 'hot-' + base + '-' + n, url: '/admin/#/hot' }); } catch (e) {}
-				try { await this.notifyAdmin(t, `有一台${kind === 'h' ? '托管版' : '自建版'}路由器装失败了：${err}\n\n装失败的已经自动退回原来的，上网不受影响。还没装的先不推了。\n到管理后台「补丁」看原因，没问题点「继续」，有问题点「全部退回」。\n\n管理页：https://${this.env.BASE_DOMAIN}/admin/#/hot`); } catch (e) {}
+				try { await this.notifyAdmin(t, `有一台${kind === 'h' ? '托管版' : '尝鲜的自建版'}路由器装失败了：${err}\n\n装失败的已经自动退回原来的，上网不受影响。还没装的先不推了。\n到管理后台「补丁」看原因，没问题点「继续」，有问题点「全部退回」。\n\n管理页：https://${this.env.BASE_DOMAIN}/admin/#/hot`); } catch (e) {}
 				try { await this.alog('hot_pause', base + '-' + n, '装失败自动暂停：' + err, 'system'); } catch (e) {}
 			}
 			return { st: 200, ok: true, paused };

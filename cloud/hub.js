@@ -67,6 +67,7 @@ const verIn = (q, lo, hi) => (!lo || verCmp(q, lo, Math.min(4, String(lo).split(
 const ymd = (t) => new Date(t + 8 * 3600e3).toISOString().slice(0, 10); // 按北京 / 台北时间显示日期
 export const LIMITS = { perIpHour: 5, allHour: 60, idleDays: 90, pendingMs: 3600e3 };
 export const TRASH_DAYS = 30;
+const FB_KEEP = 300, FB_ANON = 100; // 反馈列表一共留几条、其中认不出是谁的最多几条（12/07 全面检查 M3）
 const FB_CHUNK = 120 * 1024;   // 反馈截图切块存（每个值 128KB 上限）
 const noteText = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);  // 管理员删除的路由器在回收站里留多久
 
@@ -366,7 +367,8 @@ export class Hub extends DurableObject {
 			const rr = await this.ctx.storage.get('rr:' + rh);
 			if (rr && rr.code === code && now - rr.at < DAY) {
 				const d = await this.ctx.storage.get('d:' + rr.sub);
-				if (d && d.state === 'ok') { await this.alog('reg-again', rr.sub, '路由器重新拿回了开通结果（上次没收到回复），没有再扣安装码', 'router'); return { st: 200, ...rr.res, again: true }; }
+				// 12/07 全面检查 M3：同一次开通的重拿只记 3 条操作记录（以前不限次，能把操作记录冲掉）
+				if (d && d.state === 'ok') { if (await this.hit('rga:' + rh.slice(0, 24), 3, DAY)) await this.alog('reg-again', rr.sub, '路由器重新拿回了开通结果（上次没收到回复），没有再扣安装码', 'router'); return { st: 200, ...rr.res, again: true }; }
 			}
 		}
 		// 卸载后用同一个码重装（6.0 第 90 项，用户 11/25 定）：到期时间接着原来的；服务到期了就不能再装
@@ -466,9 +468,10 @@ export class Hub extends DurableObject {
 		const d0 = await this.ctx.storage.get('d:' + sub);
 		await this._remove(sub);
 		// 6.0 第 90 项（用户 11/25 定）：卸载后安装码退回，记住原来的到期时间；到期前用同一个码重装，接着用（不会变长）
-		const now = Date.now(), can = d0 && d0.invite && !(d0.exp && now >= d0.exp) && d0.offWhy !== 'exp';
+		// 12/07 全面检查 M1：封禁的、放进回收站的不退码（以前卸载一次就拿回安装码、换个新网址重装，封禁白做）
+		const now = Date.now(), ban = !!(d0 && d0.off && d0.offWhy !== 'exp'), can = d0 && d0.invite && !d0.off && !(d0.exp && now >= d0.exp) && d0.offWhy !== 'exp';
 		if (can) await this._refund(d0.invite, sub, { exp: d0.exp || 0, at: now });
-		await this.alog('unregister', sub, '路由器上运行了卸载，网址自动交还' + (d0 && d0.name ? '（' + d0.name + '）' : '') + (can ? '；安装码退回，' + (d0.exp ? ymd(d0.exp) + ' 前' : '') + '可以用同一个码重装' : ''), 'router');
+		await this.alog('unregister', sub, '路由器上运行了卸载，网址自动交还' + (d0 && d0.name ? '（' + d0.name + '）' : '') + (can ? '；安装码退回，' + (d0.exp ? ymd(d0.exp) + ' 前' : '') + '可以用同一个码重装' : ban ? '；' + (d0.offWhy === 'deleted' ? '在回收站里' : '封禁中') + '，安装码没退回' : ''), 'router');
 		return { st: 200, ok: true, again: can ? { exp: d0.exp || 0 } : null };
 	}
 	async seen(sub, t) {
@@ -1393,7 +1396,7 @@ export class Hub extends DurableObject {
 			await this.ctx.storage.put(put);
 			fb.imgs.push({ type: m[1], size: u8.length, n });
 		}
-		const drop = await this.lock(async () => { const l = (await this.ctx.storage.get('fbl')) || []; l.unshift(fb); await this.ctx.storage.put('fbl', l.slice(0, 300)); return l.slice(300); });
+		const drop = await this._fbAdd(fb);
 		for (const x of drop) await this.fbImgRm(x);
 		await this.track('fb');
 		await this.notifyAdmin('问题反馈：' + fb.name, `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${contact ? '联系方式：' + contact + '\n' : ''}账号：${emails.join('、') || '没有绑定'}\n路由器：${fb.name}（${sub}）${diag ? '\n\n' + diag : ''}${fb.imgs.length ? '\n\n附了 ' + fb.imgs.length + ' 张截图，在管理页看' : ''}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
@@ -1418,15 +1421,17 @@ export class Hub extends DurableObject {
 		// install：安装脚本失败时，用户在终端里输入 y 同意后发来的（版本、失败步骤、错误、系统情况）
 		const KIND = { security: '安全问题', privacy: '隐私和数据', abuse: '滥用举报', install: '安装失败', other: '其他' };
 		if (!KIND[kind]) kind = 'other';
+		try { await this.spike('report'); } catch (e) {}
 		text = String(text || '').trim().slice(0, 4000); contact = String(contact || '').trim().slice(0, 120);
 		if (text.length < 10) return { st: 400, error: '多写几句，说清楚是什么问题（至少 10 个字）' };
 		if (!(await this.hit('rp:' + (ip || '?'), 5, DAY))) return { st: 429, error: '今天提交太多次了，明天再试' };
-		if (!(await this.hit('rp:all', 100, DAY))) return { st: 429, error: '今天提交的人太多了，明天再试' };
 		// 邮箱：表单里填的；登录了官网账号又没填的，用账号邮箱（处理好了能发邮件告诉他，账号页也能看到这条）
 		email = String(email || '').trim().slice(0, 120);
 		if (email && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return { st: 400, error: '邮箱格式不对' };
 		// 安全加固（第二轮）：安装失败上报认得出账号的（安装码 / 路由器钥匙），就发到账号自己的邮箱，不用再填；认不出的，填的邮箱只记下，不马上发信
 		const acct = kind === 'install' ? await this.reportAcct({ inv, sub, rkey }) : null;
+		// 12/07 全面检查 M3：全站每天 100 条只管认不出是谁的（没登录、认不出账号的），认得出的不会被匿名刷满挡在外面
+		if (!acct && !uid && !(await this.hit('rp:all', 100, DAY))) return { st: 429, error: '今天提交的人太多了，明天再试' };
 		if (acct) email = acct.email;
 		const fb = { id: rnd(10), code: rnd(8), at: Date.now(), sub: '', name: kind === 'install' ? '安装失败（终端上报）' : '官网 · ' + KIND[kind], kind, web: 1, emails: email ? [email] : [], text, contact, diag: '', done: 0, imgs: [] };
 		if (uid && kind !== 'install') fb.uid = uid;
@@ -1434,7 +1439,7 @@ export class Hub extends DurableObject {
 		// 安装失败带的安装日志（用户同意后发来，已经在路由器上遮住了邀请码、令牌、域名）：单独存，列表里只记有多长
 		log = kind === 'install' ? String(log || '').slice(-64000) : '';
 		if (log) { await this.ctx.storage.put('fblog:' + fb.id, log); fb.log = log.length; }
-		const drop = await this.lock(async () => { const l = (await this.ctx.storage.get('fbl')) || []; l.unshift(fb); await this.ctx.storage.put('fbl', l.slice(0, 300)); return l.slice(300); });
+		const drop = await this._fbAdd(fb);
 		for (const x of drop) await this.fbImgRm(x);
 		await this.notifyAdmin(kind === 'install' ? '有人安装失败了' : '官网报告（' + KIND[kind] + '）', `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${email ? '邮箱：' + email + '\n' : ''}${contact ? '联系方式：' + contact : email ? '' : '没留联系方式'}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
 		// 留了邮箱的：发一封「收到了」，带受理编号和查进度的网址
@@ -1463,6 +1468,16 @@ export class Hub extends DurableObject {
 		return n;
 	}
 	async feedbacks() { return (await this.ctx.storage.get('fbl')) || []; }
+	// 12/07 全面检查 M3：反馈列表一共留 300 条，其中认不出是谁的（官网表单没登录、终端上报认不出账号）最多 100 条。
+	// 以前匿名的每天能进 100 条、3 天就把路由器发来的反馈连截图一起挤掉；现在匿名的只挤匿名的
+	_fbAdd(fb) { return this.lock(async () => {
+		const l = (await this.ctx.storage.get('fbl')) || [], anon = (x) => !!x.web && !x.uid, keep = [], drop = [];
+		l.unshift(fb);
+		let na = 0;
+		for (const x of l) { if (anon(x) && ++na > FB_ANON) drop.push(x); else keep.push(x); }
+		await this.ctx.storage.put('fbl', keep.slice(0, FB_KEEP));
+		return [...drop, ...keep.slice(FB_KEEP)];
+	}); }
 	async fbStatus(code, ip) {
 		code = String(code || '').toLowerCase();
 		if (!/^[a-z2-9]{8}$/.test(code)) return { st: 404, error: '没有这个编号' };
@@ -1804,7 +1819,7 @@ export async function hubFetch(req, env) {
 		const anns = (await H.anns(false)).filter((a) => (!a.ed || !qk || a.ed === qk) && (qv0 ? verIn(qv, a.vmin, a.vmax) : oldOk(a)));
 		// 路由器带着匿名编号来拿：记下「这台收到了」（公告统计用；编号是路由器随机生成的，跟账号、IP 都没关系）
 		const rid = u.searchParams.get('r') || '';
-		if (rid && anns.length) { try { await H.annGot(rid, anns.slice(0, 20).map((a) => a.id)); } catch (e) {} }
+		if (rid && anns.length) { try { await H.spike('notices'); await H.annGot(rid, anns.slice(0, 20).map((a) => a.id)); } catch (e) {} }
 		const list = await Promise.all(anns.slice(0, 20).map(async (a) => ({ id: a.id, title: a.title, body: a.body, level: a.level, at: a.at, upd: a.upd || a.at, exp: a.exp || 0, ...(a.files && a.files.length ? { files: await signFiles(env, H, a.files, 30 * DAY) } : {}) })));
 		// 6.0：顺便说这个版本最新的热补丁是第几个（路由器每 30 分钟问一次公告，紧急补丁不用等 6 小时的定时检查）
 		// 分批推送（用户 11/28）：hot = 正在推的最新补丁（没轮到这台的，问 /api/router/hot 时官网会说先不装）；

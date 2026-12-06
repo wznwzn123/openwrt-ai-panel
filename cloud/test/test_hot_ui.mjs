@@ -55,6 +55,9 @@ const rsm = await api('/api/admin/hot/6.0.0-10/resume', {}, ADM); // V11 退回�
 await env.W.get('dev:' + R1.sub).ctx.storage.put('cfg', { ...(await env.W.get('dev:' + R1.sub).ctx.storage.get('cfg')), rkey: R1.rkey });
 const rp = await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '装完面板打不开，已退回原来的', s: R1.sub, rk: R1.rkey });
 await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '下载失败', id: 'b2b2b2b2b2b2b2b2' });
+// 12/07：没尝鲜的自建版（兼容编号谁都能建）报装失败：记下、不暂停，后台写「没尝鲜 不暂停」
+await S.put('cp:d4d4d4d4d4d4d4d4', { last: Date.now(), model: 'Redmi AX6000' });
+await api('/api/router/hotrep', { v: '6.0.0', n: 10, ok: 0, err: '解压补丁失败', id: 'd4d4d4d4d4d4d4d4' });
 // #109 尝鲜要点：V9、V10 带要点；一台尝鲜的说 V9 都正常，另一台说 V10 不正常
 for (const r of REL) { if (r.tag_name === 'hot-6.0.0-9') r.body += '\n\n尝鲜要点：节点页搜软件；首页看识别出的软件'; if (r.tag_name === 'hot-6.0.0-10') r.body += '\n\n尝鲜要点：没装代理插件的路由器打开流量统计'; }
 await S.put('cp:c3c3c3c3c3c3c3c3', { last: Date.now(), model: 'Xiaomi AX3000T', ap: { st: 'ok' } }); H._hrb = null;
@@ -115,6 +118,7 @@ for (const [dn, dv] of Object.entries(DEV)) {
 		await page.goto(B + '/admin#/hot'); await W(1500);
 		const txt = await page.textContent('.content');
 		ok('「补丁」页：每个补丁一行，批次、说明、失败原因' + sfx, /V10/.test(txt) && /已暂停/.test(txt) && /已退回/.test(txt) && /已被取代/.test(txt) && /有了 V10 不再往下推 · 停在50%/.test(txt) && /装完面板打不开/.test(txt) && /网络/.test(txt), txt.slice(0, 300));
+		ok('12/07 失败是谁报的：托管版、尝鲜自建版、没尝鲜的自建版带「没尝鲜 不暂停」' + sfx, /托管版 /.test(txt) && /尝鲜自建版 b2b2\s*下载失败/.test(txt) && /自建版 d4d4\s*解压补丁失败.*没尝鲜 不暂停/.test(txt), txt.slice(0, 1500));
 		ok('暂停着的补丁：菜单上有红点' + sfx, /1/.test(await page.locator('.nav-badge').allTextContents().then((a) => a.join(' '))));
 		ok('#109 尝鲜要点：列出要点和几台正常、不正常，不正常的写着型号和那句话' + sfx, /要点：节点页搜软件\s*正常 1/.test(txt) && /要点：没装代理插件的路由器打开流量统计\s*正常 0 · 不正常 1/.test(txt) && /Xiaomi AX3000T 说「没装代理插件的路由器打开流量统计」不正常：一直转圈 没有数字/.test(txt), txt.slice(0, 400));
 		const o = await overlap(page), sw = await page.evaluate(() => document.documentElement.scrollWidth);

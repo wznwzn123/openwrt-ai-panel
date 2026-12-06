@@ -16,7 +16,27 @@ const BOT_RE = /bot|spider|crawl|slurp|curl|wget|python|go-http|headless|monitor
 export const isBot = (ua) => !ua || BOT_RE.test(ua);
 const pad = (n) => String(n).padStart(8, '0');
 
+// 12/07 优化（用户弹窗定）：不用登录的入口被刷时推送管理员。这一小时的次数超过前 24 小时平均每小时的 10 倍（最少 30 次）就推一次，一小时最多推一次
+export const SPIKE = { report: ['官网报告和安装失败上报', 'feedback'], compat: ['兼容上报', 'compat'], cerr: ['面板报错', 'errors'], anon: ['自建版匿名对话', 'chat'], hotrep: ['补丁结果上报', 'hot'], notices: ['公告统计', 'ann'] };
+const SPIKE_MIN = 30;
+
 const M = {
+	async spike(name, now = Date.now()) {
+		if (!SPIKE[name]) return false;
+		const k = 'sp:' + name, h = Math.floor(now / 3600e3), s = (await this.ctx.storage.get(k)) || { h, n: 0, hist: [] };
+		if (s.h !== h) { const gap = h - s.h; if (gap > 24) s.hist = []; else if (gap > 0) { s.hist.push(s.n); for (let i = 1; i < gap; i++) s.hist.push(0); } s.hist = s.hist.slice(-24); s.h = h; s.n = 0; } // 隔了一天以上：前面的不算
+		s.n++;
+		const avg = s.hist.length ? s.hist.reduce((a, b) => a + b, 0) / s.hist.length : 0, lim = Math.max(SPIKE_MIN, Math.ceil(avg * 10));
+		let told = false;
+		if (s.n > lim && s.told !== h) { s.told = h; told = true; }
+		await this.ctx.storage.put(k, s);
+		if (told) {
+			const [label, page] = SPIKE[name], body = `这一小时已经 ${s.n} 次，前 24 小时平均每小时 ${Math.round(avg * 10) / 10} 次`;
+			try { await this.admPush({ title: '⚠ ' + label + '被刷', body, tag: 'spike-' + name, url: '/admin/#/' + page }); } catch (e) {}
+			try { await this.alog('spike', name, label + '被刷：' + body, 'system'); } catch (e) {}
+		}
+		return told;
+	},
 	/* ---------- 统计：按天计数 ---------- */
 	// n：计数名（pv 访问、login_ok、login_fail、reg、reset、adm_ok、adm_fail、fb、report、install_fail、chat_in、chat_out、err、mail_ok、mail_fail、dev_reg）
 	async track(n, x = {}) {
@@ -119,10 +139,12 @@ const M = {
 		let pg = ''; try { pg = new URL(page).pathname; } catch (e) {}
 		await this.errLog('CSP ' + clip(pg, 60), '浏览器拦下了：' + clip(dir, 60) + ' ← ' + clip(String(blocked).replace(/\?.*$/, ''), 160));
 	},
-	async errLog(path, msg) {
+	// cli：面板、后台浏览器里报上来的错（/api/cerr 不用登录）。12/07 全面检查 M3：这种最多占 100 条，刷再多也挤不掉官网程序自己的出错记录
+	async errLog(path, msg, cli) {
 		const l = (await this.ctx.storage.get('el')) || [];
-		l.unshift({ t: Date.now(), path: clip(path, 120), msg: clip(msg, 500) });
-		await this.ctx.storage.put('el', l.slice(0, 300));
+		l.unshift({ t: Date.now(), path: clip(path, 120), msg: clip(msg, 500), ...(cli ? { c: 1 } : {}) });
+		let nc = 0;
+		await this.ctx.storage.put('el', l.filter((x) => !x.c || ++nc <= 100).slice(0, 300));
 		await this.track('err');
 	},
 	// 管理后台读出错记录、邮件记录（路由代码拿到的是 Durable Object 的远程句柄，只能调方法，不能直接读存储）
@@ -137,6 +159,7 @@ const M = {
 	/* ---------- 实时对话：用户在面板里「实时联系开发者」，开发者在管理后台回复 ---------- */
 	// 自建版没有托管身份：第一次用时给这台路由器一个匿名身份（只存钥匙的哈希）
 	async chatAnon({ ip, name, model }) {
+		try { await this.spike('anon'); } catch (e) {}
 		// IPv6 按 /64 网段算同一个网络（一户人家的地址可以随便换）
 		if (!(await this.hit('can:' + ipGroup(ip), 5, DAY))) return { st: 429, error: '今天建的对话太多了，明天再试' };
 		const cid = rnd(12), ckey = rnd(32);

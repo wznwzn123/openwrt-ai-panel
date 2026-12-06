@@ -202,6 +202,7 @@ export function installV5(Hub) {
 
 		/* 前端报错（面板经路由器转发、管理后台直接报）：同一条一小时只记一次 */
 		async clientErr(src, e, ip) {
+			if (src === '面板') { try { await this.spike('cerr'); } catch (er) {} }
 			const msg = clip(e.msg, 300).replace(/[?#&](token|key|k|rkey|ckey|code|sess)=[^\s&'"]+/gi, '$1=…');
 			const where = clip(e.where, 120).replace(/[?#].*$/, '');
 			if (!msg) return false;
@@ -209,7 +210,7 @@ export function installV5(Hub) {
 			if (!(await this.hit('ce:' + h.slice(0, 16), 1, 3600e3))) return false;
 			if (ip && !(await this.hit('cei:' + ip, 30, 3600e3))) return false;
 			const info = [e.ver ? 'v' + clip(e.ver, 20) : '', clip(e.ua, 60), e.w ? `${+e.w || 0}×${+e.h || 0}` : '', e.page ? '页面 ' + clip(e.page, 30) : ''].filter(Boolean).join(' · ');
-			await this.errLog(src + '前端 ' + where, msg + (e.stack ? '\n' + clip(e.stack, 600).replace(/https?:\/\/[^\s)]+\//g, '') : '') + (info ? '\n' + info : ''));
+			await this.errLog(src + '前端 ' + where, msg + (e.stack ? '\n' + clip(e.stack, 600).replace(/https?:\/\/[^\s)]+\//g, '') : '') + (info ? '\n' + info : ''), src !== '管理后台');
 			return true;
 		},
 

@@ -109,6 +109,7 @@ export function installCompat(Hub) {
 			return { st: 200, ok: true, open: !!open };
 		},
 		async _compatPut(b, ip) {
+			try { await this.spike('compat'); } catch (e) {}
 			const id = String(b.id || '');
 			if (!ID_RE.test(id)) return { st: 400, error: 'bad id' };
 			if (!(await this.hit('cpi:' + (await ipKey(ip)), 40, DAY)) || !(await this.hit('cpd:' + id, 8, DAY))) return { st: 429, error: '报得太频繁了' };

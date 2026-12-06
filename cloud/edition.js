@@ -69,7 +69,8 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			const c = await this.watch(sub).getCfg();
 			if (c && c.cmd && c.cmd.id === id) await this.watch(sub).setCmd(null);
 			if (ok) await this.rlog(sub, to === 'local' ? '🏠' : '🌐', '换成了' + EN(to) + (to === 'local' ? '：只能在家里打开面板' : '：在哪都能打开面板'));
-			else {
+			// 12/07 全面检查 M3：失败回报每台每小时只记 5 条（以前不限次，一台路由器几秒就能把 500 条操作记录冲掉）
+			else if (await this.hit('edf:' + sub, 5, 3600e3)) {
 				await this.rlog(sub, '⚠️', '换成' + EN(to) + '没成功（' + ED_STEP[step] + '）' + (why ? '：' + why : '') + '，已退回原来的版本');
 				await this.alog('edfail', sub, '换成' + EN(to) + '失败：' + ED_STEP[step] + (why ? '，' + why : ''), 'router');
 			}
