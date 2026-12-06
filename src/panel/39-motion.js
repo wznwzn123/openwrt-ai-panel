@@ -10,7 +10,7 @@
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
 const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
-const SEG_SEL = '#modeChips,#runChips,#stView,#apView,#wgSeg,#ofMode,.ustabs,.mp-useg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,[data-k="proto"]';
+const SEG_SEL = '#aicSeg,#modeChips,#runChips,#stView,#apView,#wgSeg,#ofMode,.ustabs,.mp-useg,#logSeg,#logLevel,#ruSeg,#cfgSeg,#ndTool,#tfRange,#slSeg,#prSort,#cnChips,#wanMode,#lsLease,#wsBand,#guKeySeg,[data-k="proto"]';
 function segPlace(box, now) {
 	if (!box.isConnected) return;
 	box.classList.add('segon');
@@ -150,7 +150,7 @@ function roll(el, v, fmt) {
 /* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
 const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
-const RIP_SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
+const RIP_SEL = 'button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
 	addEventListener('pointerdown', (e) => {

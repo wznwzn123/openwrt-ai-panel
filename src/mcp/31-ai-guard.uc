@@ -350,3 +350,44 @@ P.ckey_info = function(a) {
 	if (r?.ai) { r.mode = ai_mode(); r.asks = P.ai_asks().list; r.allows = map(ai_allows(), (y) => ({ k: y.k, t: y.t, at: y.at, by: y.by ?? null })); }
 	return r;
 };
+
+/* ---------- 12/06 接入 AI：哪些 AI 连上过 ----------
+   AI 连 MCP 时先握手（initialize），会报自己的名字（clientInfo.name，比如 claude-ai、openai-mcp、cursor-vscode）。
+   记下名字、版本、User-Agent 和时间；之后同一个 User-Agent 调工具就更新时间。面板「接入 AI」显示「已接入 N 个」「豆包刚刚用过」。
+   只记在路由器上：/tmp 里随时写（1 分钟最多一次），/etc 里只在来了新的 AI 或隔了一天才写（省闪存，重启后还记得）；最多 8 个 */
+const AI_SEEN_T = '/tmp/cmcp_ai_seen.json', AI_SEEN_E = ETC + '/ai_seen.json';
+function ai_seen_read() {
+	for (let f in [AI_SEEN_T, AI_SEEN_E]) { let l = null; try { l = json(readfile(f) ?? 'null'); } catch (e) {} if (type(l) == 'array') return l; }
+	return [];
+}
+const ai_seen_ok = (s) => type(s) == 'string' && length(s) >= 1 && length(s) <= 60 && !match(s, /[[:cntrl:]"\\<>`]/);
+function ai_seen(name, ver) {
+	try {
+		let ua = substr(getenv('HTTP_USER_AGENT') ?? '', 0, 160), now = time(), l = ai_seen_read(), e = null, isnew = false;
+		if (name != null) {
+			name = trim('' + name);
+			if (!ai_seen_ok(name)) return;
+			for (let x in l) if (x?.n == name) e = x;
+			if (!e) { e = { n: name, t: 0, ft: 0 }; push(l, e); isnew = true; }
+			e.v = ai_seen_ok('' + (ver ?? '')) ? '' + ver : null;
+			e.ua = ua;
+		} else {
+			if (!ua) return;
+			for (let x in l) if (x?.ua == ua) e = x;
+			if (!e) return;
+		}
+		if (!isnew && now - (+e.t || 0) < 60 && name == null) return;
+		e.t = now;
+		let flash = isnew || now - (+e.ft || 0) > 86400;
+		if (flash) e.ft = now;
+		l = slice(sort(filter(l, (x) => type(x) == 'object' && ai_seen_ok(x.n)), (a, b) => (+b.t || 0) - (+a.t || 0)), 0, 8);
+		writefile(AI_SEEN_T + '.tmp', sprintf('%J', l)); rename(AI_SEEN_T + '.tmp', AI_SEEN_T);
+		if (flash) {
+			writefile(AI_SEEN_E + '.tmp', sprintf('%J', map(l, (x) => ({ n: x.n, v: x.v, t: x.t, ft: x.ft })))); rename(AI_SEEN_E + '.tmp', AI_SEEN_E);
+		}
+	} catch (err) {}
+}
+// 面板「接入 AI」：只有主账号（子账号看不到 AI 连接器，也不给看这个）
+P.ai_clients = function() {
+	return { ai: conf().ai !== false, mode: ai_mode(), list: map(ai_seen_read(), (x) => ({ n: '' + x.n, v: x.v ?? null, t: +x.t || 0 })) };
+};

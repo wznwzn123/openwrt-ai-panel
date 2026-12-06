@@ -3086,9 +3086,11 @@ async function ckeySheet() {
 	let r;
 	try { r = await secP('ckey_info'); } catch (e) { return toast(e.message, true); }
 	if (!r.ai) return toast('这台路由器装的是纯面板版，没有 AI 连接器', true);
+	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「接入 AI」来的：要复制的是哪种
 	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（还没有网址）')}<span>点一下显示</span></div>
-	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:10px">怎么添加到 Claude、ChatGPT 等 AI</button>
+	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
+	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">怎么加到 Claude、豆包、千问等 AI</button>
 	<div class="notice w" style="margin-top:12px">拿到这个地址就能控制你的路由器，不要发给别人。泄露了点「换一个地址」</div>
 	<div class="subhd">AI 能做什么</div>
 	<div class="aimodes" data-aimodes>${aiModesHtml(r.mode || 'ask')}</div>
@@ -3096,12 +3098,16 @@ async function ckeySheet() {
 	${r.asks && r.asks.length ? `<div class="subhd">最近的请求</div><div class="ailog">${r.asks.slice().reverse().slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.title)}<em class="muted"> · ${esc(ago(x.at * 1000))}</em></span><b class="${x.st === 'done' || x.st === 'ok' || x.st === 'auto' ? 'ok' : x.st === 'no' ? 'bad' : ''}">${{ wait: '等你确认', ok: '已允许', done: '已执行', no: '已拒绝', exp: '过期了', auto: '这一类都允许' }[x.st] || ''}</b></div>`).join('')}</div>` : ''}
 	${r.url && /^http:/.test(r.url) ? '<div class="notice" style="margin-top:10px">本地版：只有连着家里 Wi-Fi 的电脑、手机能用这个地址。</div>' : ''}
 	${r.hosted ? '<div class="notice" style="margin-top:10px">以前在 AI 应用里用「登录地址」加过连接器的：托管版现在不能用了，把它删掉，用这个地址重新添加。</div>' : ''}
-	<div class="btngrid three" style="margin:12px 0 0"><button class="btn danger" data-rot>换一个地址</button><button class="btn" data-copy>复制</button><button class="btn primary" data-v="close">完成</button></div>`,
+	<div class="btngrid three" style="margin:12px 0 0"><button class="btn danger" data-rot>换一个地址</button><button class="btn${wa && !wa.cmd && !wa.json ? ' primary' : ''}" data-copy>复制</button><button class="btn${wa && !wa.cmd && !wa.json ? '' : ' primary'}" data-v="close">完成</button></div>`,
 	(m, close) => {
 		qrReveal(m);
-		m.querySelector('[data-copy]').onclick = () => copyText(r.url);
-		// 11/27 全面检查第 23 条：ChatGPT 这些怎么接，原来只写「看官网常见问题」，没有链接
-		m.querySelector('[data-howto]').onclick = () => window.open((store.get('rp_hub') || 'https://yrlove520.com').replace(/\/$/, '') + '/help#ai-clients-6', '_blank', 'noopener');
+		// 12/06 接入 AI：从「接入 AI」点「去复制」进来的，复制完回到接入 AI 等它连上（40-aic.js）
+		const cp = (t) => { copyText(t); aicCopied(want); };
+		m.querySelector('[data-copy]').onclick = () => cp(r.url);
+		m.querySelector('[data-ccmd]').onclick = () => cp(aicCmd(want === 'kimi' ? 'kimi' : 'claude', r.url));
+		m.querySelector('[data-cjson]').onclick = () => cp(aicJson(r.url));
+		// 怎么接：原来跳官网常见问题，12/06 起去面板里的「接入 AI」
+		m.querySelector('[data-howto]').onclick = () => { close(null); go('aic'); };
 		aiModesBind(m.querySelector('[data-aimodes]'));
 		aiAllowBind(m.querySelector('[data-aiallow]'));
 		m.querySelector('[data-rot]').onclick = async () => {

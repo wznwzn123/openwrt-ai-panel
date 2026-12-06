@@ -1252,3 +1252,71 @@ svg.skn{border-radius:10px;border-top-color:transparent}
 @media(prefers-reduced-motion:reduce){.skn{animation:none}}
 /* 12/05 自动处理里一项现在的状态（隧道自动选线路：走代理 · 香港），跟在标题后面整体不拆行 */
 .austate{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
+
+/* ---------- 12/06 接入 AI（40-aic.js）---------- */
+.aitwo{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"st" "pick" "pr"}
+.ai-st{grid-area:st}.ai-pick{grid-area:pick}.ai-pr{grid-area:pr}
+@media(min-width:900px){.aitwo{grid-template-columns:minmax(0,380px) minmax(0,1fr);grid-template-areas:"st pick" "pr pick";gap:0 20px;align-items:start}.aitiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+.aist{padding:14px 16px 4px}
+.aihd{display:flex;align-items:center;gap:12px;padding-bottom:10px}
+.aihd>div{flex:1;min-width:0}
+.aihd b{display:block;font-size:17px;font-weight:700;text-wrap:pretty}
+.aihd .muted{display:block;font-size:13px;margin-top:2px}
+.aiic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--brand);transition:background-color .3s,color .3s}
+.aiic svg{width:22px;height:22px}
+.aiic.ok{background:var(--oksoft);color:var(--okt)}
+.aiic.draw svg path{stroke-dasharray:24;animation:aidraw .5s cubic-bezier(.65,0,.35,1) both}
+@keyframes aidraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+.aiwt{display:inline-flex;align-items:center;gap:6px}
+.aiwt i{width:7px;height:7px;border-radius:50%;background:var(--brand);animation:aipl 1s ease-in-out infinite}
+@keyframes aipl{50%{opacity:.25}}
+.aist .kv.aicrow{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
+.aicrow>span:first-child{display:flex;align-items:center;gap:10px;color:var(--text)!important;font-weight:600;min-width:0;flex:1 1 auto!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aicrow>span:last-child{flex:none;font-weight:400}
+.aist>.file{border-top:.5px solid var(--line)}
+.aimono{--c:#5e5ce6;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);font-weight:700;font-size:14px;letter-spacing:-.02em}
+:root.dark .aimono{background:color-mix(in srgb,var(--c) 26%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.aimono.s{width:28px;height:28px;border-radius:9px;font-size:12px}
+.aiseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--fill);border-radius:11px;padding:2px;margin:0 0 12px}
+.aiseg .chip{text-align:center;padding:7px 4px;background:none;border-radius:9px;font-weight:600;color:var(--muted)}
+.aiseg .chip.on{color:var(--text)!important}
+.aitiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:6px}
+button.aitile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;margin:0;text-align:left;min-width:0;width:100%}
+.aitile .aimono{margin-bottom:6px}
+.aitile b{font-size:15.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aitile .muted{font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%}
+.aiask{padding:2px 14px;margin-bottom:10px}
+.aiaskh{font-size:12.5px;padding:10px 2px 2px;text-align:left}
+.aiask .file b{font-weight:500}
+.aicp{width:18px;height:18px;color:var(--muted);flex:none}
+.aishd{display:flex;align-items:center;gap:12px;min-width:0}
+.aishd h3{margin:0}
+.aishd .muted{font-size:13px}
+.aisteps{list-style:none;margin:4px 0 14px;padding:0}
+.aisteps li{display:flex;gap:12px;padding:0 0 16px;position:relative}
+.aisteps li:not(:last-child)::before{content:"";position:absolute;left:13px;top:30px;bottom:4px;width:2px;border-radius:1px;background:var(--fill2)}
+.ainum{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--soft);color:var(--brand);font-weight:700;font-size:14px}
+.aisteps li>div{flex:1;min-width:0;padding-top:3px}
+.aisteps b{display:block;font-size:15px;line-height:1.45;text-wrap:pretty}
+.aisteps .muted{display:block;margin-top:3px;line-height:1.5;font-size:13.5px;text-wrap:pretty}
+.aikv{margin-top:8px;border-radius:12px;background:var(--fill);padding:0 12px}
+.aikv>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:.5px solid var(--line);font-size:14px;min-height:40px}
+.aikv>div:first-child{border-top:0}
+.aikv .muted{display:inline;margin:0;flex:none}
+.aikv b{display:inline;font-size:14px;text-align:right}
+.aival{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:7px;background:var(--card);color:var(--brand);font-weight:600;font-size:14px;max-width:100%}
+.aival svg{width:13px;height:13px;flex:none}
+.aival:active{transform:scale(.92)}
+.aicode{display:block;margin-top:6px;padding:9px 11px;border-radius:10px;background:var(--fill);font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.aicode em{font-style:normal;color:var(--brand);font-weight:600}
+.aiacts{display:grid;gap:8px}
+.aiacts .btn{width:100%;padding:13px 16px;font-size:15.5px}
+.aierr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 12px}
+.aierr b{display:block;color:var(--dangert)}
+.aierr .muted{font-size:13px}
+.aiintro{text-align:center}
+.aiintro .aiic{margin:4px auto 12px;width:52px;height:52px;border-radius:16px}
+.aiintro .aiic svg{width:26px;height:26px}
+.aiintro h3{margin:0 0 6px;font-size:18px}
+.aiintro p{margin:0;font-size:14px;line-height:1.6}
+.navnew{margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:var(--danger);border-radius:99px;padding:1px 7px;flex:none}

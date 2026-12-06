@@ -65,13 +65,16 @@ OpenWrt 21.02 这类自带老版本 ucode 的固件（比如部分 GL.iNet、iSt
 分流加进代理插件的规则一起删掉，只删面板加的。删完问一次要不要重启插件：会断网 10 到 30 秒，直接回车不重启，等插件下次重启才失效。分流设置和设备的固定 IP 留着，重装后接着用；彻底删除时一起删。`, '卸载 删除 不用了 移除 分流'),
 	Q('install-self', 'install', '不想用托管服务，可以吗？', `可以。用自己的 Cloudflare 账号和域名，或者只在家里局域网用。四个自建版本和教程都在 [GitHub](https://github.com/wznwzn123/openwrt-ai-panel)。`, '自建 自己的域名 Cloudflare 局域网 不用官网'),
 
-	Q('ai-clients-6', 'install', '能接哪些 AI？怎么接？', `AI 版的「AI 连接器地址」是一个标准的 MCP 连接器（远程、Streamable HTTP、不用登录），支持添加远程 MCP 连接器的 AI 应用都能接。地址在面板「我的主页 → 敏感信息 → AI 连接器地址」（验证后）里复制：
+	Q('ai-clients-6', 'install', '能接哪些 AI？怎么接？', `AI 版的「AI 连接器地址」是一个标准的 MCP 连接器（远程、Streamable HTTP、不用登录），能添加远程 MCP 连接器的 AI 应用都能接。手机面板菜单「工具 → 接入 AI」里按你用的 AI 一步一步写好了，点「去复制地址」验证后就能复制。
 
-- **Claude**（网页版、App）：设置 → 连接器 → 添加自定义连接器，填地址，不用填 OAuth
-- **ChatGPT**：在 [chatgpt.com/plugins](https://chatgpt.com/plugins) 点「+」→ Add custom MCP server，填地址，认证选 No authentication（要看你的套餐和工作区是否允许自定义连接器）
-- **Cherry Studio 等支持 MCP 的客户端**（可以接 DeepSeek、通义千问、Kimi 等模型）：设置里添加 MCP 服务器，类型选 Streamable HTTP（可流式传输的 HTTP），填地址；对话时打开这个 MCP 服务器
+- **Claude**（网页版加，App 里也能用）：设置 → 连接器 → 添加自定义连接器，填地址，不用填 OAuth
+- **ChatGPT**：在 [chatgpt.com/plugins](https://chatgpt.com/plugins) 点「+」→ 添加自定义 MCP 服务器，填地址，身份验证选「无需身份验证」（要看你的套餐和工作区是否允许）
+- **豆包**（电脑版）：左侧「技能 · 连接器 · 伙伴」→ 新建 → 新建自定义连接器，传输类型 HTTP，Headers 不填
+- **千问办公**（电脑版）：连接器 → 添加 → 手动填写配置，类型 Streamable HTTP
+- **Cherry Studio**（可以接 DeepSeek、Kimi、智谱等模型）：设置 → MCP 服务器 → 添加，类型选可流式传输的 HTTP
+- **编程工具**：Claude Code、Kimi Code 用 \`mcp add --transport http\` 命令，Cursor、TRAE 粘贴 JSON 配置；「AI 连接器地址」里能直接复制整条命令和配置
 
-各家的菜单名会变，以应用里的为准。不管接哪个 AI，重启、改设置、装卸软件这类危险操作都要你在手机上点「允许」才执行。`, 'AI ChatGPT DeepSeek 通义千问 Kimi Cherry Studio MCP 连接器 怎么接 支持哪些'),
+元宝、Kimi、智谱清言、文心、DeepSeek 的 App 现在还不能自己加连接器。各家的菜单名会变，以应用里的为准。不管接哪个 AI，重启、改设置、装卸软件这类危险操作都要你在手机上点「允许」才执行。`, 'AI ChatGPT DeepSeek 通义千问 千问 豆包 Kimi Cherry Studio Cursor MCP 连接器 怎么接 支持哪些 接入 AI'),
 	Q('ai-confirm-6', 'install', 'AI 要我在手机上点「允许」是怎么回事？能关掉吗？', `6.0 起，AI 连接器默认「危险操作要确认」：查看状态、换节点、测速照常；**重启路由器、改设置、装卸软件、改代理规则、执行会改东西的命令**，路由器会先推送到你手机（没开推送的，打开手机面板也会弹出来），你看清楚要做什么、点「允许」才执行，5 分钟内有效，批准一次只能执行一次。Claude 等不到确认时，会告诉你去手机上确认，确认后它再做一次。
 
 只看的命令（比如 \`cat\`、\`ls\`、\`logread\`、\`uci show\`、\`ping\`）直接执行，不用确认。

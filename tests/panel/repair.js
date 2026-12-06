@@ -37,7 +37,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		S.files = FILES2(); S.seq = []; S.started = []; S.role = 'owner'; S.perms = [];
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
-		await page.addInitScript((t) => { localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
+		await page.addInitScript((t) => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
 		await page.goto('http://localhost:8191/panel/?p=more'); await W(5500);
 		ok('系统操作：「检查更新」下面有「修复面板」，右边写改过几个' + T, /修复面板/.test(await page.textContent('[data-t="repair"]')) && (await page.textContent('#repairState')) === '2 个文件被改过', await page.textContent('#repairState'));
 		await page.locator('[data-t="repair"]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `repair-${tag}-01-row.png`) });
@@ -89,7 +89,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 			S.files = FILES2(); S.role = 'sub'; S.perms = ['dev'];
 			const c2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 			const p2 = await c2.newPage(); p2.on('pageerror', (e) => problems.push('页面错误（子账号）：' + e.message));
-			await p2.addInitScript((t) => { localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_role', JSON.stringify({ role: 'sub', perms: ['dev'] })); }, TOK);
+			await p2.addInitScript((t) => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_role', JSON.stringify({ role: 'sub', perms: ['dev'] })); }, TOK);
 			await p2.goto('http://localhost:8191/panel/?p=notice'); await W(5000);
 			ok('子账号没有系统操作权限：待处理里没有「面板文件被改过」', !/面板文件被改过/.test(await p2.textContent('#ntPin')));
 			await c2.close();

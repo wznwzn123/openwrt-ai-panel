@@ -131,7 +131,10 @@ AI 连接器地址（在 AI 应用里添加连接器时填它，比如 Claude「
 1. 打开你用的 AI 应用，添加连接器：
    - **Claude**（网页版 https://claude.ai 或 App）→ **设置 → 连接器 → 添加自定义连接器**
    - **ChatGPT**：chatgpt.com/plugins 点「+」→ Add custom MCP server，认证选 No authentication
+   - **豆包**（电脑版）：「技能 · 连接器 · 伙伴」→ 新建 → 新建自定义连接器，传输类型 HTTP
+   - **千问办公**（电脑版）：连接器 → 添加 → 手动填写配置，类型 Streamable HTTP
    - **Cherry Studio 等支持 MCP 的客户端**：添加 MCP 服务器，类型选 Streamable HTTP
+   - 每个 AI 怎么填，面板菜单「工具 → 接入 AI」里一步一步写着
 2. 名称填「我的路由器」，URL 填 **AI 连接器地址**（第 4 步显示的，不是登录地址；忘了在面板「我的主页 → 敏感信息」（验证后）的「AI 连接器地址」里复制），不用填 OAuth，保存
 3. 新开一个对话，试试：
 

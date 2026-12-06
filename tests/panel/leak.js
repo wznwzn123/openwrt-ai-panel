@@ -40,7 +40,7 @@ const leaks = (html) => Object.entries(SECRETS).filter(([, v]) => html.includes(
 	const browser = await chromium.launch();
 	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 	const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
-	await page.addInitScript((t) => localStorage.setItem('rp_token', t), TOKEN);
+	await page.addInitScript((t) => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', t); }, TOKEN);
 	await page.goto('http://localhost:8186/panel/'); await W(2000);
 	// 页面列表从面板源码的 TITLES 读（以后加了页面自动扫到）
 	const core = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'panel', '30-core.js'), 'utf8');

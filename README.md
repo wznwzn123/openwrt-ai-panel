@@ -1,6 +1,6 @@
 # OpenWrt AI Panel（路由器面板）
 
-OpenWrt 路由器的**手机控制面板**（PWA，可添加到主屏幕），还可以选择接入 **AI**（Claude、ChatGPT，或者在 Cherry Studio 这类应用里用 DeepSeek、通义千问等），用中文对话管理路由器。
+OpenWrt 路由器的**手机控制面板**（PWA，可添加到主屏幕），还可以选择接入 **AI**（Claude、ChatGPT、豆包和千问的电脑版，或者在 Cherry Studio 这类应用里用 DeepSeek、Kimi 等），用中文对话管理路由器。怎么接在面板菜单「工具 → 接入 AI」里一步一步写着。
 
 🌐 **官网：[yrlove520.com](https://yrlove520.com)** · 托管版（注册账号就能装，自带专属网址）、账号登录、安卓 App 下载都在这里。
 

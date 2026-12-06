@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.68291c4a6a3af189.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a3990c70dad3f598.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4635,6 +4635,47 @@ P.ckey_info = function(a) {
 	let r = CKEY_INFO0(a);
 	if (r?.ai) { r.mode = ai_mode(); r.asks = P.ai_asks().list; r.allows = map(ai_allows(), (y) => ({ k: y.k, t: y.t, at: y.at, by: y.by ?? null })); }
 	return r;
+};
+
+/* ---------- 12/06 接入 AI：哪些 AI 连上过 ----------
+   AI 连 MCP 时先握手（initialize），会报自己的名字（clientInfo.name，比如 claude-ai、openai-mcp、cursor-vscode）。
+   记下名字、版本、User-Agent 和时间；之后同一个 User-Agent 调工具就更新时间。面板「接入 AI」显示「已接入 N 个」「豆包刚刚用过」。
+   只记在路由器上：/tmp 里随时写（1 分钟最多一次），/etc 里只在来了新的 AI 或隔了一天才写（省闪存，重启后还记得）；最多 8 个 */
+const AI_SEEN_T = '/tmp/cmcp_ai_seen.json', AI_SEEN_E = ETC + '/ai_seen.json';
+function ai_seen_read() {
+	for (let f in [AI_SEEN_T, AI_SEEN_E]) { let l = null; try { l = json(readfile(f) ?? 'null'); } catch (e) {} if (type(l) == 'array') return l; }
+	return [];
+}
+const ai_seen_ok = (s) => type(s) == 'string' && length(s) >= 1 && length(s) <= 60 && !match(s, /[[:cntrl:]"\\<>`]/);
+function ai_seen(name, ver) {
+	try {
+		let ua = substr(getenv('HTTP_USER_AGENT') ?? '', 0, 160), now = time(), l = ai_seen_read(), e = null, isnew = false;
+		if (name != null) {
+			name = trim('' + name);
+			if (!ai_seen_ok(name)) return;
+			for (let x in l) if (x?.n == name) e = x;
+			if (!e) { e = { n: name, t: 0, ft: 0 }; push(l, e); isnew = true; }
+			e.v = ai_seen_ok('' + (ver ?? '')) ? '' + ver : null;
+			e.ua = ua;
+		} else {
+			if (!ua) return;
+			for (let x in l) if (x?.ua == ua) e = x;
+			if (!e) return;
+		}
+		if (!isnew && now - (+e.t || 0) < 60 && name == null) return;
+		e.t = now;
+		let flash = isnew || now - (+e.ft || 0) > 86400;
+		if (flash) e.ft = now;
+		l = slice(sort(filter(l, (x) => type(x) == 'object' && ai_seen_ok(x.n)), (a, b) => (+b.t || 0) - (+a.t || 0)), 0, 8);
+		writefile(AI_SEEN_T + '.tmp', sprintf('%J', l)); rename(AI_SEEN_T + '.tmp', AI_SEEN_T);
+		if (flash) {
+			writefile(AI_SEEN_E + '.tmp', sprintf('%J', map(l, (x) => ({ n: x.n, v: x.v, t: x.t, ft: x.ft })))); rename(AI_SEEN_E + '.tmp', AI_SEEN_E);
+		}
+	} catch (err) {}
+}
+// 面板「接入 AI」：只有主账号（子账号看不到 AI 连接器，也不给看这个）
+P.ai_clients = function() {
+	return { ai: conf().ai !== false, mode: ai_mode(), list: map(ai_seen_read(), (x) => ({ n: '' + x.n, v: x.v ?? null, t: +x.t || 0 })) };
 };
 /* 6.0 第 57、58、60 项：兼容情况上报（匿名，默认开，设置里能关）、尝鲜、修好了通知（实际干活的是 /usr/sbin/cmcp-compat） */
 const CP_OFF = ETC + '/compat_off', CP_BW = ETC + '/beta_want', CP_RES = ETC + '/compat_res.json';
@@ -10477,6 +10518,8 @@ function handle(msg) {
 
 	switch (msg.method) {
 	case 'initialize':
+		// 12/06 接入 AI：记下是哪个 AI 连上来的（手机面板不算）
+		if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(p?.clientInfo?.name, p?.clientInfo?.version);
 		return rpc_result(id, {
 			protocolVersion: index(PROTOCOLS, p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[1],
 			capabilities: { tools: { listChanged: false } },
@@ -10501,6 +10544,7 @@ function handle(msg) {
 		try {
 			// 6.0 第 11 项：AI 连接器（和不是手机面板的客户端）做危险操作要先在手机上确认
 			if (MODE == 'ai' || msg.client != 'panel') ai_gate(p.name, p.arguments ?? {});
+			if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(null);
 			let text = fn(p.arguments ?? {});
 			if (NC_BUMP_T[p.name]) nc_bump();
 			// 12/06：AI 看到的输出里，这台路由器的密钥原文换成 ******（31-ai-guard.uc ai_mask）

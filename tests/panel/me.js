@@ -84,7 +84,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 		await ctx.route('https://panel.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '官网' }));
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
-		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await page.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await page.goto('http://localhost:8181/panel/'); await W(2000);
 		// 第 76 项：顶栏不再放头像，手机上从菜单（侧边栏）进我的主页
 		const btn = '#sideMe', openMe = async (pg) => { if (w < 900) { await pg.click('#menuBtn'); await W(500); } await pg.click(btn); };
@@ -236,7 +236,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ROLE = 'sub';
 		const c3 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 		const p3 = await c3.newPage(); p3.on('pageerror', (e) => problems.push('页面错误3' + T + '：' + e.message)); p3.on('dialog', (d) => d.accept());
-		await p3.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await p3.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await p3.goto('http://localhost:8181/panel/?p=me'); await W(2400);
 		const t3 = await p3.textContent('#meBox');
 		ok('[子账号] 标着子账号 · 家人，列出能用的功能（打勾）和主账号' + T, /子账号 · 家人/.test(t3) && /✓ 切换节点/.test(t3) && /✕ 系统操作/.test(t3) && /妈妈/.test(t3), t3.slice(0, 300));
@@ -249,7 +249,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ROLE = 'owner'; EMERG = true;
 		const c4 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 		const p4 = await c4.newPage(); p4.on('pageerror', (e) => problems.push('页面错误4' + T + '：' + e.message));
-		await p4.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await p4.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await p4.goto('http://localhost:8181/panel/?p=more'); await W(2400);
 		ok('[应急登录码] 系统操作里没有「已登录的手机」「连接器地址」「换登录密钥」了' + T, (await p4.locator('#devsBtn, #ckeyBtn, [data-t="rotatekey"]').count()) === 0);
 		await p4.goto('http://localhost:8181/panel/?p=me'); await W(2200);
@@ -267,7 +267,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		F.totp = true; F.sudo = '';
 		const c5 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 		const p5 = await c5.newPage(); p5.on('pageerror', (e) => problems.push('页面错误5' + T + '：' + e.message));
-		await p5.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); sessionStorage.clear(); localStorage.removeItem('rp_sudo_sent'); });
+		await p5.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); sessionStorage.clear(); localStorage.removeItem('rp_sudo_sent'); });
 		await p5.goto('http://localhost:8181/panel/?p=me'); await W(2400);
 		ok('[两步验证] 敏感信息锁着时：除了发邮箱验证码，还有「用验证器 App 上的码」' + T, await p5.isVisible('#meBox [data-cwrap] [data-tf]') && await p5.isVisible('#meBox [data-cwrap] [data-send]'));
 		const s5 = calls.filter((c) => c.m === 'fam' && c.p.op === 'sudo_code').length;
@@ -282,7 +282,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		hosted = false; ROLE = 'owner';
 		const ctx2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
 		const p2 = await ctx2.newPage(); p2.on('pageerror', (e) => problems.push('页面错误2' + T + '：' + e.message));
-		await p2.addInitScript(() => localStorage.setItem('rp_token', 'testtoken1234567890abc'));
+		await p2.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); });
 		await p2.goto('http://localhost:8181/panel/'); await W(1500);
 		ok('自建版：顶部没有头像；侧边栏有「我的主页」' + T, !(await p2.isVisible('#meBtn')) && (await p2.locator('#sideMe').evaluate((e) => !e.classList.contains('hidden'))) && /敏感信息/.test(await p2.textContent('#sideMe')));
 		await ctx2.close();
@@ -295,7 +295,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		const cx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
 		await cx.route('https://panel.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '官网' }));
 		const pg = await cx.newPage(); pg.on('pageerror', (e) => problems.push('页面错误：' + e.message));
-		await pg.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await pg.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await pg.goto('http://localhost:8181/panel/?p=me'); await W(2600);
 		const tt = await pg.textContent('#meBox');
 		ok(`隧道线路［${w}${dark ? ' 深色' : ''}］：${via === 'proxy' ? '走代理 · 香港' : via === 'stray' ? '正在重连' : '直连 · 洛杉矶'}`, via === 'proxy' ? /隧道线路\s*走代理\s·\s香港/.test(tt) : via === 'stray' ? /隧道线路\s*正在重连/.test(tt) && !/隧道线路\s*走代理/.test(tt) : /隧道线路\s*直连\s·\s洛杉矶/.test(tt), tt.slice(0, 500));
@@ -310,7 +310,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		PV = '6.2.0-h4'; ROLE = 'owner';
 		const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
 		const pg = await c.newPage(); pg.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
-		await pg.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
+		await pg.addInitScript(() => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); });
 		await pg.goto('http://localhost:8181/panel/?p=me'); await W(2400);
 		const tv = await pg.textContent('#meBox');
 		ok('装了补丁：面板版本写「v6.2.0 V4」，跟检查更新一样' + T, /面板版本\s*v6\.2\.0 V4/.test(tv) && !/-h4/.test(tv), (tv.match(/面板版本.{0,20}/) || [''])[0]);

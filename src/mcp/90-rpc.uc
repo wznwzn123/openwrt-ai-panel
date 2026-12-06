@@ -125,6 +125,8 @@ function handle(msg) {
 
 	switch (msg.method) {
 	case 'initialize':
+		// 12/06 接入 AI：记下是哪个 AI 连上来的（手机面板不算）
+		if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(p?.clientInfo?.name, p?.clientInfo?.version);
 		return rpc_result(id, {
 			protocolVersion: index(PROTOCOLS, p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[1],
 			capabilities: { tools: { listChanged: false } },
@@ -149,6 +151,7 @@ function handle(msg) {
 		try {
 			// 6.0 第 11 项：AI 连接器（和不是手机面板的客户端）做危险操作要先在手机上确认
 			if (MODE == 'ai' || msg.client != 'panel') ai_gate(p.name, p.arguments ?? {});
+			if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(null);
 			let text = fn(p.arguments ?? {});
 			if (NC_BUMP_T[p.name]) nc_bump();
 			// 12/06：AI 看到的输出里，这台路由器的密钥原文换成 ******（31-ai-guard.uc ai_mask）
