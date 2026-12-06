@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.5ed35f743942d641.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.bbfb302ed76dfdb9.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -6342,7 +6342,7 @@ function st_why(log) {
 	}
 	let at = host ? '（' + host + '）' : '';
 	if (match(log, /HTTP error 404|error: 404|404 Not Found|HTTP\/[0-9.]+ 404|returned 404/i)) return '软件源已下线' + at;
-	if (match(log, /wget returned 8|curl returned 22|remote server returned error|HTTP error [45][0-9][0-9]/i)) return '软件源出错' + at + '，可能已下线';
+	if (match(log, /wget returned 8|exited with error 8|curl returned 22|remote server returned error|HTTP error [45][0-9][0-9]/i)) return '软件源出错' + at + '，可能已下线';
 	if (match(log, /wget returned [45]\b|curl returned (6|7|28|35)\b|Connection error|Failed to resolve|Could not resolve|Connection refused|timed out|network error|DNS lookup error|Failed to send request/i)) return '连不上软件源' + at;
 	return null;
 }

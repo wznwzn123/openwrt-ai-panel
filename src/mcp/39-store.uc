@@ -95,7 +95,7 @@ function st_why(log) {
 	}
 	let at = host ? '（' + host + '）' : '';
 	if (match(log, /HTTP error 404|error: 404|404 Not Found|HTTP\/[0-9.]+ 404|returned 404/i)) return '软件源已下线' + at;
-	if (match(log, /wget returned 8|curl returned 22|remote server returned error|HTTP error [45][0-9][0-9]/i)) return '软件源出错' + at + '，可能已下线';
+	if (match(log, /wget returned 8|exited with error 8|curl returned 22|remote server returned error|HTTP error [45][0-9][0-9]/i)) return '软件源出错' + at + '，可能已下线';
 	if (match(log, /wget returned [45]\b|curl returned (6|7|28|35)\b|Connection error|Failed to resolve|Could not resolve|Connection refused|timed out|network error|DNS lookup error|Failed to send request/i)) return '连不上软件源' + at;
 	return null;
 }

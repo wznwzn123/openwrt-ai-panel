@@ -44,6 +44,21 @@ ck "① 真连不上（wget returned 4）：照旧写连不上、可能没联网
 printf 'ERROR: https://dl.openwrt.ai/packages/x/kiddin9/packages.adb: HTTP 404 Not Found\n' > "$T/upapk.log"
 o=$(why "$T/upapk.log" net)
 ck "① apk：报错跟地址在同一行也认得出" 'echo "$o" | grep -q "已经下线" && echo "$o" | grep -q "kiddin9$" && ! echo "$o" | grep -q "Kwrt 已经不提供"' "$o"
+# OprX 25.12-SNAPSHOT（12/06 16:2x 上报）：软件源指到交大镜像没有的 25.12-SNAPSHOT 目录，apk 只报「exited with error 8」，没有 404 字样
+M=https://mirror.sjtu.edu.cn/openwrt/releases/25.12-SNAPSHOT/packages/x86_64
+printf 'ERROR: wget: exited with error 8\nWARNING: updating and opening %s/base/packages.adb: unexpected end of file\nERROR: wget: exited with error 8\nWARNING: updating and opening %s/luci/packages.adb: unexpected end of file\nERROR: wget: exited with error 8\nWARNING: updating and opening %s/packages/packages.adb: unexpected end of file\n' "$M" "$M" "$M" > "$T/upsnap.log"
+whyapk() { ( have_pkg() { [ "$1" = apk ]; }; UPLOG=$1; PKGERR=net; . "$T/f.sh" 2>/dev/null; PKGFEEDS=$(pkg_feeds); PKGGONE=$(pkg_gone); pkg_why ) 2>&1; }
+o=$(whyapk "$T/upsnap.log")
+ck "错误码 8（服务器回了错误）：不说没联网" 'echo "$o" | grep -q "这几个软件源打不开（服务器回了错误，不是路由器没联网）" && ! echo "$o" | grep -q "可能是路由器没联网"' "$o"
+ck "镜像站的 SNAPSHOT 目录：说镜像没有 25.12-SNAPSHOT，给出换成官方的命令（apk）" 'echo "$o" | grep -q "镜像站一般只同步正式版，没有 25.12-SNAPSHOT" && echo "$o" | grep -qF "sed -i '"'"'s#https://mirror.sjtu.edu.cn/openwrt/releases/25.12-SNAPSHOT#https://downloads.openwrt.org/releases/25.12-SNAPSHOT#g'"'"' /etc/apk/repositories.d/*.list && apk update"' "$o"
+ck "列出来的地址去掉 packages.adb" 'echo "$o" | grep -q "x86_64/base$"' "$o"
+U2=https://mirrors.ustc.edu.cn/openwrt/releases/24.10-SNAPSHOT/packages/mipsel_24kc/base/Packages.gz
+printf 'Downloading %s\n*** Failed to download the package list from %s\n * opkg_download: Failed to download %s, wget returned 8.\n' "$U2" "$U2" "$U2" > "$T/upsnap2.log"
+o=$(why "$T/upsnap2.log" net)
+ck "opkg「wget returned 8」+ 镜像 SNAPSHOT：命令改 /etc/opkg/*.conf、opkg update" 'echo "$o" | grep -q "服务器回了错误" && echo "$o" | grep -qF "/etc/opkg/*.conf && opkg update" && echo "$o" | grep -q "没有 24.10-SNAPSHOT"' "$o"
+printf 'ERROR: wget: exited with error 8\nWARNING: updating and opening https://downloads.openwrt.org/releases/25.12-SNAPSHOT/packages/x86_64/base/packages.adb: unexpected end of file\n' > "$T/upsnap3.log"
+o=$(whyapk "$T/upsnap3.log")
+ck "官方自己的 SNAPSHOT 打不开：不让换成官方（已经是官方）" 'echo "$o" | grep -q "服务器回了错误" && ! echo "$o" | grep -q "镜像站"' "$o"
 o=$(why /dev/null none uhttpd)
 ck "软件源里没有 uhttpd：不再扯到 ucode（以前一律写「面板要用 ucode」）" 'echo "$o" | grep -q "软件源里没有 uhttpd" && ! echo "$o" | grep -q ucode' "$o"
 o=$(why /dev/null none "ucode ucode-mod-fs")

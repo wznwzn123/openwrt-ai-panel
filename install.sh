@@ -336,7 +336,12 @@ mem_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024) }' "${CMCP_MEMINFO:-/p
 PKGERR="" PKGFEEDS="" PKGNONE="" PKGGONE=""
 UPLOG=/tmp/cmcp_pkgupdate.log
 # 更新软件源失败时，从报错里找出连不上的软件源地址（最多 3 个，给用户和上报看）
-pkg_feeds() { grep -i -e fail -e error -e warn "$UPLOG" 2>/dev/null | grep -o 'https\{0,1\}://[^ ,:"]*[^ ,:".]' | sed 's#/Packages\(\.gz\|\.sig\)\{0,1\}$##; s#/APKINDEX\.tar\.gz$##' | awk '!s[$0]++' | head -n 3; }
+pkg_feeds() { grep -i -e fail -e error -e warn "$UPLOG" 2>/dev/null | grep -o 'https\{0,1\}://[^ ,:"]*[^ ,:".]' | sed 's#/Packages\(\.gz\|\.sig\)\{0,1\}$##; s#/APKINDEX\.tar\.gz$##; s#/packages\.adb$##' | awk '!s[$0]++' | head -n 3; }
+# 12/06 OprX 25.12-SNAPSHOT 上报：软件源服务器回了错误（apk「exited with error 8」、opkg「wget returned 8」、curl 22），
+# 不是路由器没联网，多半是地址不对。以前一律写成「可能是路由器没联网」
+pkg_srverr() { grep -q -i -e 'exited with error 8' -e 'wget returned 8' -e 'curl returned 22' -e 'remote server returned error' -e 'HTTP error [45][0-9][0-9]' "$UPLOG" 2>/dev/null; }
+# 镜像站（不是 downloads.openwrt.org）的 xx.yy-SNAPSHOT 目录：镜像站一般只同步正式版（交大镜像只有 25.12.0 到 25.12.6），输出到 SNAPSHOT 为止的那段地址
+pkg_snap() { printf '%s\n' "$@" | sed -n 's#^\(https\{0,1\}://[^/]*/.*releases/[0-9][0-9]\.[0-9][0-9]-SNAPSHOT\)/.*#\1#p' | grep -v '^https\{0,1\}://downloads\.openwrt\.org/' | head -n 1; }
 # #136①（12/06）：返回 404 的软件源（软件源网站把这个版本下线了，比如 Kwrt 24.10）：opkg 先写「Downloading 地址」，
 # 下一行 uclient-fetch 写「HTTP error 404」（curl 版写「error: 404」）；apk 的报错跟地址在同一行
 pkg_gone() { awk '/^Downloading https?:\/\// { u = $2 } /HTTP error 404|error: 404|404 Not Found/ { if (match($0, /https?:\/\/[^ ,:"]*[^ ,:".]/)) print substr($0, RSTART, RLENGTH); else if (u != "") print u }' "$UPLOG" 2>/dev/null | sed 's#/Packages\(\.gz\|\.sig\)\{0,1\}$##; s#/APKINDEX\.tar\.gz$##; s#/packages\.adb$##' | awk '!s[$0]++' | head -n 3; }
@@ -371,10 +376,18 @@ pkg_add() {
 # 软件源出问题的说明（连不上哪几个 / 里面没有哪些包），给 pkg_die 和 ucode 补装失败时用
 pkg_why() {
 	case "$PKGERR" in
-		net) if [ -n "$PKGGONE" ]; then
-				printf '这几个软件源已经下线（打开是 404）：\n%s' "$(echo "$PKGGONE" | sed 's/^/    /')"
-				echo "$PKGGONE" | grep -q 'dl\.openwrt\.ai/releases/24\.10' && printf '\nKwrt 已经不提供 24.10 的软件源了，建议刷 Kwrt 25.12 或者官方 OpenWrt'
-				printf '\n软件源地址在路由器后台「系统 → 软件包 → 配置」里能改'
+		net) if [ -n "$PKGGONE" ] || { [ -n "$PKGFEEDS" ] && pkg_srverr; }; then
+				local l=${PKGGONE:-$PKGFEEDS} b v f
+				if [ -n "$PKGGONE" ]; then printf '这几个软件源已经下线（打开是 404）：\n%s' "$(echo "$l" | sed 's/^/    /')"
+				else printf '这几个软件源打不开（服务器回了错误，不是路由器没联网）：\n%s' "$(echo "$l" | sed 's/^/    /')"; fi
+				echo "$l" | grep -q 'dl\.openwrt\.ai/releases/24\.10' && printf '\nKwrt 已经不提供 24.10 的软件源了，建议刷 Kwrt 25.12 或者官方 OpenWrt'
+				b=$(pkg_snap $l)
+				if [ -n "$b" ]; then
+					v=${b##*/}
+					if have_pkg apk; then f='/etc/apk/repositories.d/*.list && apk update'; else f='/etc/opkg/*.conf && opkg update'; fi
+					printf '\n镜像站一般只同步正式版，没有 %s。在终端运行这行换成 OpenWrt 官方的软件源：\n    sed -i '"'"'s#%s#https://downloads.openwrt.org/releases/%s#g'"'"' %s' "$v" "$b" "$v" "$f"
+					printf '\n也可以在路由器后台「系统 → 软件包 → 配置」里改'
+				else printf '\n软件源地址在路由器后台「系统 → 软件包 → 配置」里能改'; fi
 			elif [ -n "$PKGFEEDS" ]; then printf '路由器连不上这几个软件源：\n%s\n可能是路由器没联网，或者固件里设置的软件源地址已经失效（路由器后台「系统 → 软件包 → 配置」里能看、能改）' "$(echo "$PKGFEEDS" | sed 's/^/    /')"
 			else printf '更新软件源列表时出错了，可能是路由器连不上软件源：检查路由器能不能上网、软件源地址对不对'; fi ;;
 		none) case " $PKGNONE " in

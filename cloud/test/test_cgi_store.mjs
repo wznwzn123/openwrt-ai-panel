@@ -98,6 +98,8 @@ s = await why(`ERROR: https://dl.openwrt.ai/packages/x/kiddin9/packages.adb: rem
 ok('apk：服务器回错误也认得出', s?.msg === '软件源出错（dl.openwrt.ai），可能已下线', JSON.stringify(s?.msg));
 s = await why(`Installing luci-app-ddns (2.9-r1) to root...\nCollected errors:\n * check_data_file_clashes: Package luci-app-ddns wants to install file /etc/config/ddns\n\tBut that file is already provided by package  * ddns-scripts\n * opkg_install_cmd: Cannot install package luci-app-ddns.`);
 ok('不是软件源的问题：不乱写原因（面板照旧显示最后一行）', s?.st === 'fail' && !s.msg && /Cannot install package/.test(s.log), JSON.stringify(s?.msg));
+s = await why(`ERROR: wget: exited with error 8\nWARNING: updating and opening https://mirror.sjtu.edu.cn/openwrt/releases/25.12-SNAPSHOT/packages/x86_64/base/packages.adb: unexpected end of file\nERROR: unable to select packages:\n  luci-app-wol (no such package):`);
+ok('apk「exited with error 8」（12/06 OprX 上报）：认成软件源出错', s?.msg === '软件源出错（mirror.sjtu.edu.cn），可能已下线', JSON.stringify(s?.msg));
 fs.rmSync(SD + '/log', { force: true });
 r = await cgi('store_refresh');
 ok('更新软件源：opkg update', r.result?.started && ran() === 'opkg update');
