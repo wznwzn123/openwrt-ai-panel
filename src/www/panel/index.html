@@ -9836,7 +9836,7 @@ function ntPending(all, mg, seen) {
 	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '怎么更新']] });
 	// 12/06 面板文件被改过：一直挂在待处理里，修好了（看门狗下次核对对上了）才消失
 	const fs = NT.d && NT.d.files;
-	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'sys', col: 'orange', title: '面板文件被改过：' + filesNames(fs.files, 3), body: '面板出了怪问题可以换回原版，改过的那份会先存起来', btns: [['repair', '修复面板', 1], ['filesinfo', '是哪些']] });
+	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被改过：' + filesNames(fs.files, 3), body: '出了怪问题可以换回原版 改过的会先存起来', btns: [['repair', '修复面板', 1], ['filesinfo', '是哪些']] });
 	return out;
 }
 const ntFirst = (t) => String(t || '').split('\n').map((l) => l.replace(/^[\s•\-*·]+/, '').trim()).filter(Boolean)[0] || '';
@@ -10157,7 +10157,7 @@ async function filesGet() { try { const f = await P('files_state', {}, 15000); i
 function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f && f.n ? f.n + ' 个文件被改过' : ''; }
 async function repairSheet() {
 	const f = await filesGet();
-	const row = (x) => `<div class="kv"><span style="word-break:break-all">${esc(x.f)}</span><b>${x.w === 'missing' ? '被删了' : '改过'}</b></div>`;
+	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '被删了' : '改过'}</b></div>`;
 	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
 	${f.n ? `<p class="muted" style="margin:0 0 8px">面板自己的程序被改过 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '查的' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板的程序都是原版' : '还没核对过，路由器每小时查一次'}</p>`}
 	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">存过的改动 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''}：/etc/claude-mcp/modified/</div>` : ''}
@@ -10170,7 +10170,7 @@ const REP_STEPS = [['downloading', '下载原版安装包'], ['installing', '换
 async function updStart(noConfirm, channel, vp) {
 	const rep = channel === 'repair';
 	if (!UPD) await updCheck(true);
-	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '把面板的程序换回 v' + (UPD?.cur || f.ver || '现在版本的') + ' 原版，再装回补丁。' + (f.n ? '\n被改过的：' + filesNames(f.files, 3) + '。改过的那份先存到 /etc/claude-mcp/modified/。' : '') + '\n设置都保留；面板会断开 10–30 秒，不会断网。', '开始修复'))) return; }
+	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '面板程序换回 v' + (UPD?.cur || f.ver || '现在版本的') + ' 原版 再装回补丁' + (f.n ? '\n被改过的：' + filesNames(f.files, 3) + '\n改过的那份先存到 /etc/claude-mcp/modified/' : '') + '\n设置都保留 面板会断开 10–30 秒 不会断网', '开始修复'))) return; }
 	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置都保留；面板会断开 10–30 秒，不会断网。', '开始更新'))) return;
 	// #96 开发者推的版本：告诉官网「主人点了装」，路由器装推的那个版本（照样验签）
 	try { if (vp) { await P('vpush_answer', { id: vp.id, ok: true }, 30000); if (UPD) UPD.vpush = null; } else await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }

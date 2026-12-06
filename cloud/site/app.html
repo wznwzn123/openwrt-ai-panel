@@ -898,7 +898,7 @@ const repWait = (d) => !!(d && d.repJob && (d.repJob.st === 'wait' || d.repJob.s
 function repLine(d) {
 	const j = d.repJob, fresh = j && Date.now() - j.at < 86400e3;
 	if (repWait(d)) return `<div class="expline">${j.st === 'run' ? '正在修复面板：面板会断开一会儿，不会断网' : '正在修复面板：等路由器执行（3 分钟内）'}</div>`;
-	if (fresh && j.st === 'fail') return '<div class="expline bad">面板没修好：已换回修复前的文件，路由器照常上网</div>';
+	if (fresh && j.st === 'fail') return '<div class="expline bad">面板没修好：已换回修复前的文件 路由器照常上网</div>';
 	if (fresh && j.st === 'lost') return '<div class="expline bad">路由器没有执行修复：等它在线了再点一次</div>';
 	if (d.fc > 0) return `<div class="expline warn">面板文件被改过 ${d.fc} 个</div>`;
 	return '';
@@ -906,7 +906,7 @@ function repLine(d) {
 function repBox(d) {
 	if (repWait(d)) return toast('正在修复面板：等几分钟');
 	const m = document.createElement('div'); m.className = 'mask';
-	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>修复「${esc(d.name)}」的面板</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">面板程序换回 v${esc(String(d.ver || '').replace(/^v/, ''))} 原版，再装回补丁。被改过的那份先存在路由器的 /etc/claude-mcp/modified/。<br>设置都保留。面板会断开一会儿，不会断网。</p>
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>修复「${esc(d.name)}」的面板</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">面板程序换回 v${esc(String(d.ver || '').replace(/^v/, ''))} 原版 再装回补丁<br>被改过的那份先存在路由器的 /etc/claude-mcp/modified/<br>设置都保留 面板会断开一会儿 不会断网</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>开始修复</button></div></div>`;
 	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
