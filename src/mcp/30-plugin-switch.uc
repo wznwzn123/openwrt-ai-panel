@@ -117,6 +117,8 @@ function luci_gate_sync() {
 	if (!stat(dst) || readfile(dst) == n) return;
 	if (writefile(dst + '.new', n) != length(n)) { unlink(dst + '.new'); return; }
 	sh(sprintf('chmod 755 %s && mv -f %s %s', shq(dst + '.new'), shq(dst + '.new'), shq(dst)));
+	// 12/06：面板自己换的，重新记校验值（不算「被改过」）
+	if (stat('/usr/sbin/cmcp-files')) sh('/usr/sbin/cmcp-files mark etc/claude-mcp/luci-gate >/dev/null 2>&1');
 }
 P.luci_key = function() {
 	luci_gate_sync();

@@ -246,7 +246,10 @@ export class Watch extends DurableObject {
 		const hot = Math.floor(+rep.hot) || 0;
 		// px：装着的代理插件（6.0.1 V4 起报「编号:开着:在跑」，逗号隔开）；没报的是 null（老版本）
 		const px = typeof rep.px === 'string' && /^[a-z0-9:,]{0,200}$/.test(rep.px) ? rep.px.split(',').filter(Boolean).map((x) => { const [id, en, run] = x.split(':'); return { id, en: en === '1', run: run === '1' }; }).slice(0, 8) : null;
-		return { last: (r && r.last) || 0, state: (s && s.state) || 'wait', ver: String(rep.ver || '').slice(0, 20), ed: ['ai', 'local', 'noai'].includes(rep.ed) ? rep.ed : '', lan, po: (+m.get('po') || 0) * 1000, hot: hot > 0 && hot < 10000 ? hot : 0, px };
+		// 12/06 修复面板：fc = 面板程序文件被改过几个（null = 路由器这版还不会核对，官网不显示「修复面板」）；rp = 官网让修复的那次 { id, st: run|ok|fail }
+		const fc = rep.fc != null && Number.isInteger(+rep.fc) && +rep.fc >= 0 && +rep.fc < 10000 ? +rep.fc : null;
+		const rpm = /^([a-z2-9]{10}):(run|ok|fail)$/.exec(String(rep.rp || '')), rp = rpm ? { id: rpm[1], st: rpm[2] } : null;
+		return { fc, rp, last: (r && r.last) || 0, state: (s && s.state) || 'wait', ver: String(rep.ver || '').slice(0, 20), ed: ['ai', 'local', 'noai'].includes(rep.ed) ? rep.ed : '', lan, po: (+m.get('po') || 0) * 1000, hot: hot > 0 && hot < 10000 ? hot : 0, px };
 	}
 	// 6.0 第 94 项：换版本。探测地址（本地版没有隧道，不探测）；官网发给路由器的「换版本」指令（路由器下次心跳时带回去）
 	async setProbe(url) { const c = await this.getCfg(); if (!c) return; c.probe = url || ''; await this.ctx.storage.put('cfg', c); if (!url) await this.ctx.storage.delete('probe'); }
@@ -432,7 +435,10 @@ export class Watch extends DurableObject {
 				try { await this.env.H.get(this.env.H.idFromName('hub')).seen(c.sub, now); } catch (e) {}
 			}
 			// 官网让路由器换版本：每次心跳都带上，直到路由器报回结果（一天没执行就作废）
-			if (c && c.cmd) { if (now - (c.cmd.at || 0) > 86400e3) await this.setCmd(null); else out = { ...(out || {}), cmd: { id: c.cmd.id, to: c.cmd.to } }; }
+			// 修复面板：路由器报了这次的编号（开始做了 / 做完了）就不再带
+			if (c && c.cmd && c.cmd.to === 'repair' && rep && typeof rep.rp === 'string' && rep.rp.startsWith(c.cmd.id + ':')) { delete c.cmd; await this.ctx.storage.put('cfg', c); }
+			// 修复面板的指令 20 分钟没送到就作废（账号页这时写「没有执行」，路由器过后再上线也不会突然修复）
+			if (c && c.cmd) { if (now - (c.cmd.at || 0) > (c.cmd.to === 'repair' ? 20 * 60e3 : 86400e3)) await this.setCmd(null); else out = { ...(out || {}), cmd: { id: c.cmd.id, to: c.cmd.to } }; }
 			// 按台退回补丁：只带一次（路由器没收到的话，6 小时一次的定时检查也会装）
 			if (c && c.hotc) { delete c.hotc; await this.ctx.storage.put('cfg', c); out = { ...(out || {}), hotc: 1 }; }
 		}
@@ -568,7 +574,8 @@ export class Watch extends DurableObject {
 // 只看会影响判断的字段（隧道连接数 ready 会在 2～4 之间跳，不算变化）
 // po（最后有人用手机面板的时间）、hot（修复补丁编号）变了也要交过去：后台列表要用（用户 11/28）
 // px（装着的代理插件，6.0.1 V4 起报）变了也交过去（后台排查用，用户 11/28 18:12）
-const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px'];
+// fc（面板程序文件被改过几个）、rp（官网让修复面板的那次做到哪了）变了也交过去（12/06 修复面板）
+const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp'];
 export const beatSig = (rep) => JSON.stringify(BEAT_KEYS.map((k) => (rep && rep[k] != null ? rep[k] : null)));
 async function beatRoute(req, env, u, who, key) {
 	if (who !== 'r' && who !== 't') return J({ error: 'not found' }, 404);

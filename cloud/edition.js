@@ -90,6 +90,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			if (b.ver && !/^(6|[7-9]|\d{2,})\./.test(b.ver)) return { st: 409, error: '路由器上的面板版本太旧：先升级到 6.0 再换' };
 			const j = d.edJob;
 			if (j && j.state === 'wait' && Date.now() - j.at < 10 * 60e3) return { st: 409, error: '上一次换版本还没做完，等几分钟' };
+		{ const c = await this.watch(sub).getCfg(); if (c && c.cmd && c.cmd.to === 'repair' && Date.now() - (c.cmd.at || 0) < 10 * 60e3) return { st: 409, error: '正在修复面板：等它做完再换' }; }
 			if (!(await this.hit('eda:' + sub, 6, 3600e3))) return { st: 429, error: '换得太频繁了：一小时后再试' };
 			const id = rnd(10), now = Date.now();
 			d.edJob = { id, to, at: now, state: 'wait', by: 'web' };
@@ -97,6 +98,37 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			await this.watch(sub).setCmd({ id, to, at: now });
 			await this.rlog(sub, '🔁', (await this.rname(uid)) + ' 在官网让路由器换成' + EN(to));
 			return { st: 200, ok: true, job: this.edJobOut(d) };
+		},
+
+		/* ---- 12/06 官网「我的路由器 → 修复面板」：主账号让路由器换回现在这个版本的原版（设置都保留）----
+		 * 跟换版本共用「下次心跳带回去」的指令；路由器开始做、做完都在心跳里报（rp = 编号:run|ok|fail），这里不另记结果 */
+		repJobOut(d, b) {
+			const j = d && d.repJob;
+			if (!j) return null;
+			const rp = b && b.rp && b.rp.id === j.id ? b.rp.st : '', age = Date.now() - j.at;
+			// 路由器一直没报：20 分钟算没收到（不在线、或者看门狗被改坏了）；开始了 30 分钟还没报完也算没做完
+			const st = rp === 'ok' || rp === 'fail' ? rp : rp === 'run' ? (age > 30 * 60e3 ? 'lost' : 'run') : age > 20 * 60e3 ? 'lost' : 'wait';
+			return { id: j.id, at: j.at, st };
+		},
+		accRepair(uid, sub) { return this.lock(() => this._accRepair(uid, sub)); },
+		async _accRepair(uid, sub) {
+			const d = await this.ctx.storage.get('d:' + sub);
+			if (!d || d.state !== 'ok' || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能修复面板' };
+			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务到期了：续期以后再修复' : '这台路由器的托管服务停用了' };
+			let b = null; try { b = await this.watch(sub).brief(); } catch (e) {}
+			if (!b || !b.last || Date.now() - b.last > 10 * 60e3) return { st: 409, error: '路由器现在不在线：等它连上官网再修复' };
+			if (b.fc == null) return { st: 409, error: '路由器上的面板版本太旧：先更新到最新版' };
+			const o = this.repJobOut(d, b);
+			if (o && (o.st === 'wait' || o.st === 'run')) return { st: 409, error: '正在修复：等几分钟' };
+			const c = await this.watch(sub).getCfg();
+			if (c && c.cmd && Date.now() - (c.cmd.at || 0) < 10 * 60e3) return { st: 409, error: '正在换版本：等它做完再修复' };
+			if (!(await this.hit('rpa:' + sub, 6, 3600e3))) return { st: 429, error: '修复得太频繁了：一小时后再试' };
+			const id = rnd(10), now = Date.now();
+			d.repJob = { id, at: now, by: uid };
+			await this.ctx.storage.put('d:' + sub, d);
+			await this.watch(sub).setCmd({ id, to: 'repair', at: now });
+			await this.rlog(sub, '🛠️', (await this.rname(uid)) + ' 在官网让路由器修复面板');
+			return { st: 200, ok: true, job: this.repJobOut(d, b) };
 		},
 	});
 }
@@ -110,6 +142,8 @@ export async function edDev(p, H, b) {
 }
 // 官网账号的接口
 export async function edAccount(a, H, me, b, sid) {
+	// 修复面板：只换回原版程序、设置都不动，跟面板里点「修复面板」一样不用再确认本人
+	if (a === 'repair') { const { st, ...rest } = await H.accRepair(me.uid, String(b.sub || '')); return J(rest, st); }
 	if (a !== 'edition') return null;
 	// 换版本会让面板在外面打不开（换成本地版）、或者开到公网上（换成 AI 版）：先确认是本人
 	if (!(await H.webSudoOk(sid))) return J({ error: '要先确认是你本人（邮箱验证码）', sudo: true }, 403);

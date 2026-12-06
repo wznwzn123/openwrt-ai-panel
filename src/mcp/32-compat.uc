@@ -77,10 +77,10 @@ P.autoupd_set = function(a) {
 };
 const UPD_START0 = P.update_start;
 P.update_start = function(a) {
-	if (a?.channel != 'beta' && a?.channel != 'stable') return UPD_START0(a);
+	if (a?.channel != 'beta' && a?.channel != 'stable' && a?.channel != 'repair') return UPD_START0(a);
 	if (a?.confirm != 'UPDATE') die('需要确认');
 	if (ROLE == 'sub' && index(PERMS, 'sys') < 0) die('主账号没有给你开「系统操作」权限');
-	let arg = 'stable';
+	let arg = a.channel == 'repair' ? 'repair' : 'stable'; // 12/06 修复面板：换回跟现在同一个版本的原版（cmcp-update start repair）
 	if (a.channel == 'beta') {
 		let b = stat(CP_BW) ? compat_res().beta ?? null : null;
 		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');

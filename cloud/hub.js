@@ -711,7 +711,7 @@ export class Hub extends DurableObject {
 		// 用户 11/28：列表写「打开面板 x 前」（路由器跟着心跳报）+ 现在在不在线（看最后一次心跳，不再用 6 小时才记一次的 seen）
 		const pins = await this.hotPins();
 		const vps = await this.vpMap(list.map((d) => d.sub)); // #96 开发者给这台推的版本
-		for (const [i, d] of list.entries()) out.push({ ...d, ver: vers[i], hot: (brs[i] && brs[i].hot) || 0, hotPin: pins[d.sub] || null, vp: vpView(vps.get(d.sub), vers[i]), po: (brs[i] && brs[i].po) || 0, px: (brs[i] && brs[i].px) || null, last: (brs[i] && brs[i].last) || 0, live: (brs[i] && brs[i].state) || '', ed: d.state === 'ok' ? this.edOf(d, brs[i]) : '', ov: ovm.get(d.sub) || null, ovOff: ovo.has(d.sub), prot: await this.isProtected(d), renewed: !!d.grants || rs.has(d.sub), purgeAt: d.offWhy === 'deleted' && d.delAt ? d.delAt + TRASH_DAYS * DAY : 0 });
+		for (const [i, d] of list.entries()) out.push({ ...d, ver: vers[i], hot: (brs[i] && brs[i].hot) || 0, hotPin: pins[d.sub] || null, vp: vpView(vps.get(d.sub), vers[i]), po: (brs[i] && brs[i].po) || 0, px: (brs[i] && brs[i].px) || null, fc: brs[i] ? brs[i].fc ?? null : null, last: (brs[i] && brs[i].last) || 0, live: (brs[i] && brs[i].state) || '', ed: d.state === 'ok' ? this.edOf(d, brs[i]) : '', ov: ovm.get(d.sub) || null, ovOff: ovo.has(d.sub), prot: await this.isProtected(d), renewed: !!d.grants || rs.has(d.sub), purgeAt: d.offWhy === 'deleted' && d.delAt ? d.delAt + TRASH_DAYS * DAY : 0 });
 		return out;
 	}
 	// 后台「详细信息」（用户 11/30 12:01「在路由器加一个详细信息，要全部信息」）：官网存的这台路由器的全部记录、
@@ -1007,7 +1007,7 @@ export class Hub extends DurableObject {
 			try { b = await this.watch(x.sub).brief(); } catch (e) {}
 			const role = this.famRole(d, uid), fo = this.famOf(d), sx = fo.subs[uid];
 			const fam = { role, owner: role === 'main' || !fo.owner ? null : await this.famPerson(fo.owner), perms: sx ? permsOf(sx) : null, subExp: sx ? sx.exp || 0 : 0, nsub: Object.keys(fo.subs).length };
-			devs.push({ ...fam, sub: x.sub, host: host(this.env, x.sub), name: x.alias || d.name || x.sub, model: d.model || '', off: !!d.off, last: b.last, state: b.state, ver: b.ver || '', ed: this.edOf(d, b), edJob: role === 'main' ? this.edJobOut(d) : null, bound: x.at, exp: d.exp || 0, expired: !!(d.off && d.offWhy === 'exp'), trashed: d.offWhy === 'deleted' ? (d.delAt || 0) + TRASH_DAYS * DAY : 0, apply: await this.applyBrief(x.sub, uid) });
+			devs.push({ ...fam, sub: x.sub, host: host(this.env, x.sub), name: x.alias || d.name || x.sub, model: d.model || '', off: !!d.off, last: b.last, state: b.state, ver: b.ver || '', ed: this.edOf(d, b), edJob: role === 'main' ? this.edJobOut(d) : null, fc: role === 'main' ? b.fc ?? null : null, repJob: role === 'main' ? this.repJobOut(d, b) : null, bound: x.at, exp: d.exp || 0, expired: !!(d.off && d.offWhy === 'exp'), trashed: d.offWhy === 'deleted' ? (d.delAt || 0) + TRASH_DAYS * DAY : 0, apply: await this.applyBrief(x.sub, uid) });
 		}
 		const links = (u.links || []).map((x) => ({ id: x.id, url: x.url, name: x.name, at: x.at }));
 		const td = this.trialDays(), ts = td ? await this.trialState(u) : null, inst = await this.instList(u);

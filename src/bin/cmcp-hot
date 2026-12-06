@@ -121,6 +121,12 @@ for f in $FILES; do okpath "$f" || fail "补丁里有不允许换的文件：$f"
 for f in $FILES; do [ -e "$R/$f" ] && echo "$f" >> bk.list || echo "$f" >> new.list; done
 if [ -s bk.list ]; then ( cd "${R:-/}" && tar czf "$W/bk.tgz" $(cat "$W/bk.list") ) 2>>"$LOG" || fail "备份失败"; fi
 restore() { [ -s "$W/bk.tgz" ] && ( cd "${R:-/}" && tar xzf "$W/bk.tgz" ) 2>>"$LOG"; while read -r f; do rm -f "$R/$f"; done < "$W/new.list"; }
+# 12/06：用户改过的面板文件（跟 cmcp-files 记的校验值对不上）要被补丁换掉：先压缩存一份，装好了再通知（补丁本身照旧不通知）
+KEPT=""; SKIP=""
+if [ -x "$R/usr/sbin/cmcp-files" ]; then
+	KO=$(CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" keep $FILES 2>/dev/null)
+	KEPT=$(printf '%s\n' "$KO" | sed -n 's/^kept //p'); SKIP=$(printf '%s\n' "$KO" | sed -n 's/^skip-[a-z]* //p')
+fi
 # 开始换文件：先立记号，再看一次一键更新有没有开始、版本有没有变（这时候不算失败，下次再装）
 mkdir "$SWAP" 2>/dev/null || touch "$SWAP"
 if ubusy || [ "$(sed -n 's/^VER=//p' "$D/version" 2>/dev/null)" != "$VER" ]; then log "热补丁 $N 先不装：一键更新正在进行或者版本变了"; rmdir "$SWAP" 2>/dev/null; cd / && rm -rf "${W:?}"; exit 0; fi
@@ -139,6 +145,12 @@ if [ -z "$BACK" ] && grep -q '"checks"' x/hot.json 2>/dev/null; then cp -f x/hot
 # 记下现在是第几个补丁（面板据此发现自己该换新的）
 { grep -v '^HOT=' "$D/version"; echo "HOT=$N"; } > "$D/version.tmp" && mv -f "$D/version.tmp" "$D/version"
 rmdir "$SWAP" 2>/dev/null
+# 12/06：换上去的这几个记下新的校验值；换掉了用户改过的才通知（说清楚存在哪；太大或者闪存不够没存的也说）
+[ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark $FILES >/dev/null 2>&1
+if [ -n "$KEPT$SKIP" ] && [ -x "$R/usr/sbin/cmcp-notify" ]; then
+	nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }'; }
+	"$R/usr/sbin/cmcp-notify" warn files "补丁换掉了改过的面板文件：$(nm "$(printf '%s\n%s' "$KEPT" "$SKIP")")" "$( [ -n "$KEPT" ] && echo "改过的那份存在 /etc/claude-mcp/modified/。")$( [ -n "$SKIP" ] && echo "$(nm "$SKIP") 太大或者闪存不够，没存。")" files >/dev/null 2>&1
+fi
 # 装好、退回都不在「通知」里记（用户 11/28 18:55「从现在开始更新补丁不用通知用户」），只记在补丁日志里
 if [ -n "$BACK" ]; then log "退回到补丁 $N 了"; else log "热补丁 $N 装好了：$NOTES"; fi
 rep 1 ""

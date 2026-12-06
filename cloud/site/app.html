@@ -862,7 +862,7 @@ function devActs(d, left, ap) {
 	if (d.role === 'sub' || d.role === 'off' || d.role === 'expired') return open + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-leave>退出</button>';
 	return open + (ticketOk(d) ? '' : '<button class="btn sm" data-lc>获取登录码</button>')
 		+ (d.exp && (d.expired || left <= 7) ? `<button class="btn sm${d.expired ? ' primary' : ''}" data-apply ${ap && ap.status === 'pending' ? 'disabled' : ''}>${ap && ap.status === 'pending' ? '审核中' : '申请续期'}</button>` : '')
-		+ (d.exp ? '<button class="btn sm" data-renew>续期码</button>' : '') + (d.role === 'main' && d.ed && !d.off ? '<button class="btn sm" data-ed>换版本</button>' : '') + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-unb>解绑</button>';
+		+ (d.exp ? '<button class="btn sm" data-renew>续期码</button>' : '') + (d.role === 'main' && d.ed && !d.off ? '<button class="btn sm" data-ed>换版本</button>' : '') + (d.role === 'main' && !d.off && (d.fc > 0 || repWait(d)) ? '<button class="btn sm" data-rep>修复面板</button>' : '') + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-unb>解绑</button>';
 }
 // 确认是本人（邮箱验证码）：主账号解绑之类的操作前要做一次，10 分钟内有效
 function sudoBox(next) {
@@ -893,17 +893,39 @@ function edLine(d) {
 // （用户 11/28 17:14：在外面换成 AI 版以后页面还写着本地版，「本地版」点不了，换不回去）
 let edPollT = 0;
 const edWait = (d) => !!(d && d.edJob && d.edJob.state === 'wait' && Date.now() - d.edJob.at < 30 * 60e3);
+// 12/06 修复面板：等路由器执行（下次心跳 3 分钟内）、正在换回原版
+const repWait = (d) => !!(d && d.repJob && (d.repJob.st === 'wait' || d.repJob.st === 'run'));
+function repLine(d) {
+	const j = d.repJob, fresh = j && Date.now() - j.at < 86400e3;
+	if (repWait(d)) return `<div class="expline">${j.st === 'run' ? '正在修复面板：面板会断开一会儿，不会断网' : '正在修复面板：等路由器执行（3 分钟内）'}</div>`;
+	if (fresh && j.st === 'fail') return '<div class="expline bad">面板没修好：已换回修复前的文件，路由器照常上网</div>';
+	if (fresh && j.st === 'lost') return '<div class="expline bad">路由器没有执行修复：等它在线了再点一次</div>';
+	if (d.fc > 0) return `<div class="expline warn">面板文件被改过 ${d.fc} 个</div>`;
+	return '';
+}
+function repBox(d) {
+	if (repWait(d)) return toast('正在修复面板：等几分钟');
+	const m = document.createElement('div'); m.className = 'mask';
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>修复「${esc(d.name)}」的面板</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">面板程序换回 v${esc(String(d.ver || '').replace(/^v/, ''))} 原版，再装回补丁。被改过的那份先存在路由器的 /etc/claude-mcp/modified/。<br>设置都保留。面板会断开一会儿，不会断网。</p>
+		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>开始修复</button></div></div>`;
+	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]');
+	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
+	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('repair', { sub: d.sub }); mclose(m); toast('已发给路由器：3 分钟内开始修复，修好了会推送通知你'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
+	document.body.appendChild(m);
+}
 function edPoll(me) {
 	clearTimeout(edPollT);
-	const w = ((me && me.devs) || []).filter(edWait);
+	const w = ((me && me.devs) || []).filter((d) => edWait(d) || repWait(d));
 	if (!w.length) return;
 	edPollT = setTimeout(async () => {
 		// 页面在后台、弹着框：先不刷新，过一会儿再看
 		if (document.hidden || document.querySelector('.mask:not(.closing)')) return edPoll(me);
 		let m2; try { m2 = await api('me'); } catch (e) { return edPoll(me); }
 		for (const d of w) {
-			const n = (m2.devs || []).find((x) => x.sub === d.sub), j = n && n.edJob;
-			if (!j || j.id !== d.edJob.id || j.state === 'wait') continue;
+			const n = (m2.devs || []).find((x) => x.sub === d.sub), r = n && n.repJob;
+			if (repWait(d) && r && r.id === d.repJob.id && !repWait(n)) toast(r.st === 'ok' ? '「' + n.name + '」的面板修好了' : r.st === 'lost' ? '「' + n.name + '」没有执行修复：等它在线了再点一次' : '「' + n.name + '」的面板没修好，已换回修复前的文件', r.st !== 'ok');
+			const j = n && n.edJob;
+			if (!edWait(d) || !j || j.id !== d.edJob.id || j.state === 'wait') continue;
 			toast(j.state === 'ok' ? '「' + n.name + '」已换成' + edN(j.to) : '「' + n.name + '」换成' + edN(j.to) + '没成功，已退回原来的版本', j.state !== 'ok');
 		}
 		if (document.querySelector('.mask:not(.closing)')) return edPoll(me);
@@ -1019,7 +1041,7 @@ function render(me) {
 			: `<div class="expline${left <= 3 ? ' warn' : ''}">托管服务到期：${esc(ymd(d.exp))}（还剩 ${left} 天）${left <= 3 ? '，快到期了，可以点「申请续期」' : ''}${apTxt}</div>`;
 		return `${famHead(d, i, L)}<div class="card dev fxc${on && !d.expired && !d.off ? ' is-on' : ''}" data-sub="${esc(d.sub)}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1.5"/></svg></div><b>${esc(d.name)}</b>
 		<div class="meta"><i class="dot ${d.off ? 'off' : on ? 'on' : ''}"></i>${d.expired ? '已到期' : d.off ? '已被停用' : on ? '在线' : d.last ? '离线 · 最后上线 ' + ago(d.last) : '还没上线'}${d.model ? ' · ' + esc(d.model) : ''}${d.ver ? ' · v' + esc(String(d.ver).replace(/^v/, '')) : ''}${latest && (d.ver ? newer(latest, d.ver) : d.last) ? (oldSelf(d.ver) ? ' <button type="button" class="pill up" data-upcmd title="这个版本的一键更新用不了：复制升级命令，到路由器终端里运行一次"><span>要手动升级一次</span><span>· 复制命令</span></button>' : ' <span class="pill up" title="在面板「系统操作 → 检查更新」里一键更新">可更新到 v' + esc(latest) + '</span>') : ''}${famPill(d) || (d.ed && d.ed !== 'ai') ? '<span class="frole">' + famPill(d) + (d.ed && d.ed !== 'ai' ? ' <span class="pill">' + esc(ED_NAME[d.ed]) + '</span>' : '') + '</span>' : ''}</div>
-		${expTxt}${d.role === 'main' ? edLine(d) : ''}
+		${expTxt}${d.role === 'main' ? edLine(d) + repLine(d) : ''}
 		<div class="acts">${devActs(d, left, ap)}</div></div>`;
 	}).join('') + links.map((l) => `<div class="card dev fxc" data-link="${esc(l.id)}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></div><b>${esc(l.name)}</b>
 		<div class="meta">自建版 · ${esc(l.url.replace(/^https:\/\//, '').replace(/\/panel\/$/, ''))}</div>
@@ -1052,6 +1074,7 @@ function render(me) {
 	}));
 	$('devs').querySelectorAll('[data-upcmd]').forEach((b) => (b.onclick = async () => { const c = upCmd(); try { await navigator.clipboard.writeText(c); toast('已复制升级命令：在路由器后台「服务 → 终端」里粘贴运行，问装哪个版本时直接回车；网址和设置都保留'); } catch (e) { prompt('复制升级命令，到路由器后台「服务 → 终端」里运行：', c); } }));
 	$('devs').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => edBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
+	$('devs').querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => repBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	if (sk && window.SMX) [$('meAvImg'), $('meName'), $('who'), $('meSince')].forEach((e, i) => SMX.fadeIn(e, i));
 	PC.put({ name: me.name || me.email.split('@')[0], who: me.email, since: $('meSince').textContent, av: me.avatar && me.avatar.length < 60000 ? me.avatar : '', s: STATS.map((id) => +$(id).dataset.v || 0), cnt: n ? n + ' 台' : '', devs: devsH });
 	$('devs').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openPanel(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub), b)));

@@ -106,7 +106,7 @@ P.notices = function(a) {
 	// 在安卓 App 里打开的：顺便看 App 有没有新版本（6 小时问一次；App 自己首页会弹更新）
 	if (a?.app) app = app_ver(false);
 	let cp = null; try { cp = chat_peek(); } catch (e) {}
-	return { now: time(), app, chat: cp, ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
+	return { now: time(), app, chat: cp, files: files_state(), ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
 };
 P.notices_seen = function(a) {
 	let s = nt_seen(), ch = false, t = +(a?.t ?? 0), lim = time() * 1000 + 60000;

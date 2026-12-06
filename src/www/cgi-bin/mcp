@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.e26fd9c5a11d1642.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.68291c4a6a3af189.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2987,7 +2987,7 @@ const FAM_GROUPS = {
 	// 安全加固（第二轮）：「完全控制」——能在路由器上以 root 运行任何东西的都在这组：原版后台、恢复备份（会换掉内核和脚本）、下载覆写模块；
 	// 另外写 OpenClash 自定义脚本 / 覆写文件、改覆写模块的设置，也按这组算（见 fam_group）
 	net: ['wisp_get', 'wisp_scan', 'wisp_set', 'lanset_get', 'lanset_set', 'lan_host_set', 'wan_get', 'wan_set', 'pf_list', 'pf_set', 'guest_get', 'guest_set', 'guest_cfg', 'wifi_key', 'wifi_set', 'net_confirm', 'net_revert', 'luci_menu', 'luci_key', 'luci_full', 'restore', 'overwrite_fetch', 'ai_asks', 'ai_answer', 'ai_mode', 'ai_allow_del'],
-	sys: ['store_list', 'store_state', 'store_refresh', 'store_install', 'store_upgrade', 'app_list', 'app_remove', 'netdiag', 'netdiag_caps', 'compat_set', 'beta_set', 'update_start', 'auto', 'ban_del', 'slog', 'procs', 'kill', 'diag', 'wd_clear',
+	sys: ['store_list', 'store_state', 'store_refresh', 'store_install', 'store_upgrade', 'app_list', 'app_remove', 'netdiag', 'netdiag_caps', 'compat_set', 'beta_set', 'update_start', 'files_state', 'auto', 'ban_del', 'slog', 'procs', 'kill', 'diag', 'wd_clear',
 		'tools:system_info', 'tools:network_info', 'tools:firewall_overview', 'tools:list_services', 'tools:system_log', 'tools:service_control', 'tools:reboot_router']
 };
 function fam_group(m, p) {
@@ -3438,6 +3438,16 @@ P.update_start = function(a) {
 	if (r.busy) die('已经在更新了，等一会儿');
 	return { started: true };
 };
+/* 12/06 修复面板：面板自己的程序文件被改过没有（cmcp-files 看门狗每小时核对一次，这里只读上次的结果，不重新算）。
+   files：[{ f: 路径, w: changed|missing }]；kept：修复、补丁、一键更新时存起来的用户改过的那份（/etc/claude-mcp/modified/） */
+function files_state() {
+	let s = null; try { s = json(readfile(ETC + '/files.state') ?? 'null'); } catch (e) {}
+	if (type(s) != 'object' || type(s.files) != 'array') s = { at: 0, n: 0, files: [] };
+	let kept = filter(map(split(sh('cd ' + shq(ETC + '/modified') + ' 2>/dev/null && find . -type f -name "*.gz" | sort | head -n 50').out ?? '', '\n'), (x) => replace(trim(x), /^\.\/|\.gz$/g, '')), (x) => length(x));
+	return { at: +s.at || 0, n: length(s.files), files: slice(s.files, 0, 30), kept, kat: trim(readfile(ETC + '/modified/.at') ?? '') };
+}
+P.files_state = function() { return files_state(); };
+
 P.update_status = function() {
 	let s = null;
 	try { s = json(readfile('/tmp/cmcp_update.json') ?? 'null'); } catch (e) {}
@@ -3520,6 +3530,11 @@ function fb_updfail() {
 	if (length(l) > 800) l = '…' + substr(l, -800);
 	return '\n更新没装上：v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
 }
+// 12/06 面板程序文件被改过（看门狗每小时核对的结果）：排查「面板出怪问题」时先看这个，只列路径
+function fb_files() {
+	let f = files_state();
+	return f.n ? '\n面板文件改过 ' + f.n + ' 个：' + join('、', map(slice(f.files, 0, 6), (x) => replace('' + x.f, /^.*\//, '') + (x.w == 'missing' ? '（被删了）' : ''))) : '';
+}
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
 	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
@@ -3531,7 +3546,7 @@ function fb_diag() {
 		'代理插件：' + (length(pl) ? join('、', pl) : '没装'),
 		'可用内存：' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
 		'已运行：' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
-	]) + fb_updfail();
+	]) + fb_files() + fb_updfail();
 }
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
 const FB_CODES = '/etc/claude-mcp/fb.codes', FB_CACHE = '/tmp/cmcp_fbr.json';
@@ -3713,7 +3728,7 @@ P.notices = function(a) {
 	// 在安卓 App 里打开的：顺便看 App 有没有新版本（6 小时问一次；App 自己首页会弹更新）
 	if (a?.app) app = app_ver(false);
 	let cp = null; try { cp = chat_peek(); } catch (e) {}
-	return { now: time(), app, chat: cp, ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
+	return { now: time(), app, chat: cp, files: files_state(), ann: an?.list ?? [], annAt: an?.at ?? 0, annFail: !!an?.fail, events: ev, fb: fb?.list ?? [], hosted: !!fb?.hosted, seen: { t: s.t, pop: s.pop, ack: s.ack, since: +(s.since ?? 0), upd: '' + (s.upd ?? '') } };
 };
 P.notices_seen = function(a) {
 	let s = nt_seen(), ch = false, t = +(a?.t ?? 0), lim = time() * 1000 + 60000;
@@ -3946,6 +3961,8 @@ function luci_gate_sync() {
 	if (!stat(dst) || readfile(dst) == n) return;
 	if (writefile(dst + '.new', n) != length(n)) { unlink(dst + '.new'); return; }
 	sh(sprintf('chmod 755 %s && mv -f %s %s', shq(dst + '.new'), shq(dst + '.new'), shq(dst)));
+	// 12/06：面板自己换的，重新记校验值（不算「被改过」）
+	if (stat('/usr/sbin/cmcp-files')) sh('/usr/sbin/cmcp-files mark etc/claude-mcp/luci-gate >/dev/null 2>&1');
 }
 P.luci_key = function() {
 	luci_gate_sync();
@@ -4698,10 +4715,10 @@ P.autoupd_set = function(a) {
 };
 const UPD_START0 = P.update_start;
 P.update_start = function(a) {
-	if (a?.channel != 'beta' && a?.channel != 'stable') return UPD_START0(a);
+	if (a?.channel != 'beta' && a?.channel != 'stable' && a?.channel != 'repair') return UPD_START0(a);
 	if (a?.confirm != 'UPDATE') die('需要确认');
 	if (ROLE == 'sub' && index(PERMS, 'sys') < 0) die('主账号没有给你开「系统操作」权限');
-	let arg = 'stable';
+	let arg = a.channel == 'repair' ? 'repair' : 'stable'; // 12/06 修复面板：换回跟现在同一个版本的原版（cmcp-update start repair）
 	if (a.channel == 'beta') {
 		let b = stat(CP_BW) ? compat_res().beta ?? null : null;
 		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');

@@ -27,6 +27,11 @@ function fb_updfail() {
 	if (length(l) > 800) l = '…' + substr(l, -800);
 	return '\n更新没装上：v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
 }
+// 12/06 面板程序文件被改过（看门狗每小时核对的结果）：排查「面板出怪问题」时先看这个，只列路径
+function fb_files() {
+	let f = files_state();
+	return f.n ? '\n面板文件改过 ' + f.n + ' 个：' + join('、', map(slice(f.files, 0, 6), (x) => replace('' + x.f, /^.*\//, '') + (x.w == 'missing' ? '（被删了）' : ''))) : '';
+}
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
 	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
@@ -38,7 +43,7 @@ function fb_diag() {
 		'代理插件：' + (length(pl) ? join('、', pl) : '没装'),
 		'可用内存：' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
 		'已运行：' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
-	]) + fb_updfail();
+	]) + fb_files() + fb_updfail();
 }
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
 const FB_CODES = '/etc/claude-mcp/fb.codes', FB_CACHE = '/tmp/cmcp_fbr.json';

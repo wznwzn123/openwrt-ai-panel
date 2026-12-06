@@ -1,0 +1,117 @@
+#!/bin/sh
+# 面板自己的程序文件被改过没有（12/06，用户 18:0x–18:08 定）：只通知，不自动修；用户自己点「修复面板」才换回原版。
+# 用户的 AI（或别的插件、手改）改了面板的程序，面板出了怪问题我们也看得出来；补丁、一键更新、修复要换掉改过的文件时，先把改过的那份存起来。
+# 记的是面板自己的程序（小工具、网页、接口、共用库、开机脚本、LuCI 插件那几个），设置和数据文件不算（用户改设置不会误报）。
+# 用法：
+#   cmcp-files mark [文件…]      记下校验值（不带文件 = 全部重记；带文件 = 只更新这几个，路径相对根目录，跟补丁包里的一样）
+#   cmcp-files check             列出改过的：每行「changed 路径」或「missing 路径」；还没有记录时拿现在的当基准，输出 baseline
+#   cmcp-files notify            看门狗每小时：有改过的、跟上次通知的不是同一批，就发一条通知（面板「通知」里带「修复面板」）
+#   cmcp-files keep 文件…|--all  这些文件要被换掉之前：改过的先压缩存一份到 /etc/claude-mcp/modified/，输出存了哪些
+#   cmcp-files status            面板、问题反馈、上报用：上次核对的结果（JSON，不重新算）
+# 测试用环境变量：CMCP_ROOT（假根目录）、CMCP_NOTIFY（通知命令）、CMCP_FREE_KB（假的剩余闪存）
+R=${CMCP_ROOT:-}
+D=$R/etc/claude-mcp
+SUMS=$D/files.sums
+ST=$D/files.state
+NOTED=$D/files.noted
+KEEP=$D/modified
+NOTIFY=${CMCP_NOTIFY:-/usr/sbin/cmcp-notify}
+
+# 面板的程序文件（相对根目录）。/www-claude-mcp/panel/dl 是导出文件用的下载目录，不算
+list() {
+	( cd "${R:-/}" 2>/dev/null || exit 0
+	  for p in usr/sbin/cmcp-* usr/share/ucode/cmcp www-claude-mcp etc/init.d/claude-mcp etc/init.d/cmcp-watchdog \
+		etc/hotplug.d/ntp/90-cmcp-synced etc/claude-mcp/luci-gate etc/claude-mcp/oc_cbi.lua etc/claude-mcp/oc_line.lua \
+		usr/libexec/rpcd/cmcp usr/share/rpcd/acl.d/luci-app-cmcp.json usr/share/luci/menu.d/luci-app-cmcp.json \
+		www/luci-static/resources/view/cmcp usr/lib/lua/luci/controller/cmcp.lua; do
+		[ -e "$p" ] && find "$p" -type f 2>/dev/null
+	  done ) | grep -v -e '^www-claude-mcp/panel/dl/' -e '\.hotnew$' -e '\.new$' -e '\.tmp$' | sort
+}
+# 现在这些文件的校验值：「校验值  路径」
+sums() { ( cd "${R:-/}" && list | xargs -r sha256sum 2>/dev/null ); }
+
+mark() {
+	mkdir -p "$D" || return 1
+	if [ $# = 0 ] || [ ! -s "$SUMS" ]; then
+		sums > "$SUMS.tmp" && mv -f "$SUMS.tmp" "$SUMS" || return 1
+		rm -f "$NOTED"; state ""
+		# 热补丁装上的路由器：安装脚本没把它写进升级系统时保留的列表，这里补上（升级系统后看门狗还能核对）
+		[ -z "$R" ] && [ -f /etc/sysupgrade.conf ] && ! grep -qxF /usr/sbin/cmcp-files /etc/sysupgrade.conf && echo /usr/sbin/cmcp-files >> /etc/sysupgrade.conf
+		return 0
+	fi
+	cp -f "$SUMS" "$SUMS.tmp" || return 1
+	for f in "$@"; do
+		f=${f#/}
+		awk -v f="$f" '$2 != f' "$SUMS.tmp" > "$SUMS.tmp2" && mv -f "$SUMS.tmp2" "$SUMS.tmp"
+		[ -f "$R/$f" ] && list | grep -qxF "$f" && ( cd "${R:-/}" && sha256sum "$f" ) >> "$SUMS.tmp"
+	done
+	sort -k2 "$SUMS.tmp" > "$SUMS" && rm -f "$SUMS.tmp"
+	# 只换了几个（补丁、门禁脚本同步）：别的改过的还在，重新核对一次给面板看；已经通知过的不再通知
+	state "$(diffs)"
+}
+# 改过的：changed（内容变了）/ missing（被删了）。新多出来的文件不算（用户自己加的小工具）
+diffs() { sums | awk 'NR == FNR { cur[$2] = $1; next } !($2 in cur) { print "missing", $2; next } cur[$2] != $1 { print "changed", $2 }' - "$SUMS"; }
+
+# 记下这次核对的结果给面板用：{"at":时间,"n":几个,"files":[{"f":"路径","w":"changed|missing"}…]}
+state() {
+	local l n
+	l=$(printf '%s\n' "$1" | awk 'NF == 2 { gsub(/["\\]/, "", $2); printf "%s{\"f\":\"%s\",\"w\":\"%s\"}", (n++ ? "," : ""), $2, $1 }')
+	n=$(printf '%s\n' "$1" | awk 'NF == 2' | wc -l)
+	printf '{"at":%s,"n":%s,"files":[%s]}\n' "$(date +%s)" "$n" "$l" > "$ST.tmp" && mv -f "$ST.tmp" "$ST"
+}
+
+# 装过一次（install.sh 每次都重写 version）以后还没重新记：拿现在的当基准，不把新版本当成被改过
+# （以前的安装脚本装完不记、装到一半看门狗正好核对，都靠这个）
+check() {
+	if [ ! -s "$SUMS" ] || [ "$D/version" -nt "$SUMS" ]; then mark; echo baseline; return 0; fi
+	local d; d=$(diffs)
+	state "$d"
+	[ -n "$d" ] && printf '%s\n' "$d"
+	return 0
+}
+
+# 有新改过的（上次通知里没有的）才通知；都改回去了就清掉记录，以后再改还会通知
+notify() {
+	local d n names
+	d=$(check)
+	[ "$d" = baseline ] && return 0
+	if [ -z "$d" ]; then rm -f "$NOTED"; return 0; fi
+	if [ -f "$NOTED" ] && [ -z "$(printf '%s\n' "$d" | grep -vxF -f "$NOTED")" ]; then printf '%s\n' "$d" > "$NOTED"; return 0; fi
+	printf '%s\n' "$d" > "$NOTED"
+	n=$(printf '%s\n' "$d" | wc -l)
+	names=$(printf '%s\n' "$d" | awk '{ n = split($2, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }')
+	[ "$n" -gt 3 ] && names="$names 等 $n 个"
+	"$NOTIFY" warn files "面板文件被改过：$names" "面板出了怪问题可以点「修复面板」换回原版，改过的那份会先存到 /etc/claude-mcp/modified/" files >/dev/null 2>&1
+	return 0
+}
+
+# 要被换掉之前：改过的（跟记的校验值对不上的）先压缩存一份；每个文件只留最新一份；闪存不到 2 MB 或者文件大于 1 MB 不存
+keep() {
+	local all="" f h cur dst free got=""
+	[ -s "$SUMS" ] || return 0
+	if [ "$1" = --all ]; then all=$(diffs | awk '$1 == "changed" { print $2 }'); set -- $all; fi
+	for f in "$@"; do
+		f=${f#/}
+		h=$(awk -v f="$f" '$2 == f { print $1; exit }' "$SUMS")
+		[ -n "$h" ] && [ -f "$R/$f" ] || continue
+		cur=$(sha256sum "$R/$f" | cut -d' ' -f1)
+		[ "$cur" = "$h" ] && continue
+		[ "$(wc -c < "$R/$f")" -le 1048576 ] || { echo "skip-big $f"; continue; }
+		free=${CMCP_FREE_KB:-$(df -k "$D" 2>/dev/null | awk 'NR == 2 { print $4 }')}
+		[ "${free:-0}" -ge 2048 ] || { echo "skip-space $f"; continue; }
+		dst=$KEEP/$f.gz
+		mkdir -p "$(dirname "$dst")" && gzip -c "$R/$f" > "$dst.tmp" && mv -f "$dst.tmp" "$dst" && { echo "kept $f"; got=1; }
+	done
+	[ -n "$got" ] && date '+%Y-%m-%d %H:%M' > "$KEEP/.at"
+	return 0
+}
+
+case "$1" in
+	list) list ;;
+	mark) shift; mark "$@" ;;
+	check) check ;;
+	notify) notify ;;
+	keep) shift; keep "$@" ;;
+	status) cat "$ST" 2>/dev/null || echo '{"at":0,"n":0,"files":[]}' ;;
+	*) echo "用法：cmcp-files mark [文件…] | check | notify | keep 文件…|--all | status | list"; exit 1 ;;
+esac

@@ -54,6 +54,16 @@ P.update_start = function(a) {
 	if (r.busy) die('已经在更新了，等一会儿');
 	return { started: true };
 };
+/* 12/06 修复面板：面板自己的程序文件被改过没有（cmcp-files 看门狗每小时核对一次，这里只读上次的结果，不重新算）。
+   files：[{ f: 路径, w: changed|missing }]；kept：修复、补丁、一键更新时存起来的用户改过的那份（/etc/claude-mcp/modified/） */
+function files_state() {
+	let s = null; try { s = json(readfile(ETC + '/files.state') ?? 'null'); } catch (e) {}
+	if (type(s) != 'object' || type(s.files) != 'array') s = { at: 0, n: 0, files: [] };
+	let kept = filter(map(split(sh('cd ' + shq(ETC + '/modified') + ' 2>/dev/null && find . -type f -name "*.gz" | sort | head -n 50').out ?? '', '\n'), (x) => replace(trim(x), /^\.\/|\.gz$/g, '')), (x) => length(x));
+	return { at: +s.at || 0, n: length(s.files), files: slice(s.files, 0, 30), kept, kat: trim(readfile(ETC + '/modified/.at') ?? '') };
+}
+P.files_state = function() { return files_state(); };
+
 P.update_status = function() {
 	let s = null;
 	try { s = json(readfile('/tmp/cmcp_update.json') ?? 'null'); } catch (e) {}

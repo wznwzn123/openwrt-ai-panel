@@ -269,6 +269,7 @@ onMounted(load)
                 <Tag v-if="d.ed === 'local'" tone="info">本地版</Tag>
                 <Tag v-else-if="d.ed === 'noai'" tone="neutral">纯面板版（旧）</Tag>
                 <Tag v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" tone="danger">换版本失败</Tag>
+                <Tag v-if="d.fc > 0" tone="warn">面板文件改过 {{ d.fc }} 个</Tag>
               </div>
               <div v-if="d.offWhy === 'deleted'" class="hub-row-meta">{{ day(d.delAt) }} {{ d.delWhy === 'idle' ? '因为 90 天没上线被放进回收站' : '删除' }} · <b class="bad">{{ day(d.purgeAt) }} 彻底删除</b> · {{ (d.users || []).length }} 个账号</div>
               <div v-else class="hub-row-meta">{{ status(d) }} · {{ d.exp ? '到期 ' + day(d.exp) : '不限期' }}{{ d.renewed ? ' · 续过期' : d.exp ? ' · 试用' : '' }} · {{ d.model || '未知型号' }} · {{ day(d.created) }} 开通 · {{ (d.users || []).length }} 个账号{{ d.owner ? '' : (d.users || []).length > 1 ? '（还没选主账号）' : '' }} · 邀请码 {{ d.invite || '—' }}{{ d.ov ? ` · 提醒过升级 ${d.ov.n || 1} 次（最近 ${ago(d.ov.at)}）` : '' }}{{ d.ovOff ? ' · 升级提醒已关' : '' }}</div>

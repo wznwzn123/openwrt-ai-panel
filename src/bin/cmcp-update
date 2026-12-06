@@ -3,6 +3,9 @@
 # 用法：cmcp-update start    面板点「一键更新」时调用：把自己复制到 /tmp 再转到后台运行，马上返回
 #       cmcp-update start beta v6.0.2   更新到尝鲜版（6.0 第 58 项：官网挑中的尝鲜用户；照样验签）
 #       cmcp-update start stable        退回正式版（尝鲜版比正式版新，退回时允许装比现在旧的正式版；只从「最新正式版」下载）
+#       cmcp-update start repair     修复面板（12/06）：装回跟现在同一个版本的原版、再装回补丁，设置都保留；用户改过的面板文件先存到 /etc/claude-mcp/modified/
+#       cmcp-update repair           同上，在终端里用（转到后台跑，进度用 cmcp-update status 看）
+#       cmcp-update remote-repair 编号  官网「我的路由器 → 修复面板」发来的（看门狗调用，同一个编号只做一次；结果记在 /etc/claude-mcp/repair.job）
 #       cmcp-update status   看进度（/tmp/cmcp_update.json）
 #       cmcp-update run      真正干活（start 会调用它，一般不用手动运行）
 #       cmcp-update auto     6.0 第 86 项：定时任务每天夜里跑一次，最新版是「必须更新」才自动装（普通更新照样等用户点）。
@@ -16,6 +19,7 @@ LOCK=/tmp/cmcp_update.lock
 W=/tmp/cmcp_upd
 BK=/tmp/cmcp_upd_backup.tgz
 LOG=/tmp/cmcp_update.log
+REPID=""
 GHR=${CMCP_GHR:-https://github.com/wznwzn123/openwrt-ai-panel/releases}
 GH=${CMCP_GH:-$GHR/latest/download}
 # 安全加固：发布时用开发者的私钥给 SHA256SUMS 签名（私钥只在 GitHub 的仓库密钥里），这里用写死的公钥验签：
@@ -30,6 +34,8 @@ STSIG=${CMCP_STSIG:-RWQntnhab0CCxEGcPEWzgNGBeUdU5x/InuejhMO1FAru/xNCMM0Za/TJ7w7n
 esc() { printf '%s' "$1" | tr '\t\r\n' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 state() { # state 状态 说明 [目标版本]
 	printf '{"state":"%s","msg":"%s","from":"%s","to":"%s","code":"%s","t":%s}\n' "$1" "$(esc "$2")" "$FROM" "${3:-$TO}" "$CODE" "$(date +%s)" > "$ST.tmp" && mv -f "$ST.tmp" "$ST"
+	# 官网发来的修复（编号 REPID）：做完记下结果，看门狗心跳时报给官网
+	if [ -n "$REPID" ]; then case "$1" in done) echo "$REPID ok" > "$D/repair.job" ;; failed|rolledback) echo "$REPID fail" > "$D/repair.job" ;; esac; fi
 }
 # vlt a b：版本 a 比 b 旧就返回 0（只比较像 5.2.1 这样的纯数字版本；有一边不是这种写法，算不旧）
 vlt() {
@@ -135,6 +141,8 @@ updfail() {
 	[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "v$v 没装上：$why" >/dev/null 2>&1
 	return 0
 }
+# 修复面板没成功：推送说原因（官网点的修复人不在面板前，要靠这条知道结果）
+repfail() { notify warn files "面板没修好" "$(sed -n 's/.*"msg":"\(.*\)","from".*/\1/p' "$ST" 2>/dev/null | head -n 1 | cut -c1-200)" files; return 0; }
 # 面板问过的最新版本（update_check 的缓存）：下载那一步就失败、还不知道下到的是哪一版时用它
 lastv() { sed -n 's/.*"latest":"\([0-9.]*\)".*/\1/p' /tmp/cmcp_latest.json 2>/dev/null | head -n 1; }
 notify() { [ -x "$R/usr/sbin/cmcp-notify" ] && [ "$CMCP_NOSVC" != 1 ] && "$R/usr/sbin/cmcp-notify" "$@" >/dev/null 2>&1; }
@@ -163,6 +171,18 @@ verify)
 	pick_v || inst_v || { cd /; rm -rf "${vd:?}"; exit 2; }
 	$VT "$2" "$3"; rc=$?
 	cd /; rm -rf "${vd:?}"; exit $rc ;;
+remote-repair)
+	# 官网「我的路由器 → 修复面板」（看门狗收到指令时调用）：同一个编号只做一次；正在更新就算这次没做成
+	id=$(printf '%s' "$2" | tr -cd 'a-z0-9' | cut -c1-16)
+	[ -n "$id" ] || exit 1
+	[ "$(cut -d' ' -f1 "$D/repair.job" 2>/dev/null)" = "$id" ] && exit 0
+	echo "$id run" > "$D/repair.job"
+	o=$(/bin/sh "$0" start repair "$id"); case "$o" in *busy*) echo "$id fail" > "$D/repair.job" ;; esac
+	exit 0 ;;
+repair)
+	# 终端里修复面板：跟面板里点「修复面板」一样
+	o=$(/bin/sh "$0" start repair); case "$o" in *busy*) echo "正在更新或修复，等一会儿再试"; exit 1 ;; esac
+	echo "开始修复面板（后台跑，面板会断开一会儿，不会断网）。看进度：cmcp-update status"; exit 0 ;;
 start)
 	if [ -d "$LOCK" ] && [ $(( $(date +%s) - $(stat -c %Y "$LOCK" 2>/dev/null || echo 0) )) -lt 900 ]; then echo '{"busy":true}'; exit 0; fi
 	rmdir "$LOCK" 2>/dev/null
@@ -213,7 +233,7 @@ run)
 	while [ -d "$HSWAP" ] && [ $(( $(date +%s) - $(stat -c %Y "$HSWAP" 2>/dev/null || echo 0) )) -lt 120 ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
 	AUTO=""; [ "$2" = auto ] && AUTO=$3
 	# 自动更新（必须更新）没成功的：退出时记一笔、第一次推送告诉用户
-	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ $rc != 0 ] && updfail "${TO:-${AUTO:-$(lastv)}}"; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT
+	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ $rc != 0 ] && [ "$CH" != repair ] && updfail "${TO:-${AUTO:-$(lastv)}}"; [ $rc != 0 ] && [ "$CH" = repair ] && repfail; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT
 	: > "$LOG"
 	# 尝鲜版：从指定版本下载（官网 /dl/t/版本/，不行再直连 GitHub 这个版本）；退回正式版：允许装比现在旧的「最新正式版」
 	CH=""
@@ -221,11 +241,15 @@ run)
 		beta) echo "$3" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "尝鲜版的版本号不对"; exit 1; }
 			CH=beta; BASE="${CMCP_DL:-${HUB:-https://yrlove520.com}/dl}/t/$3"; GH="$GHR/download/$3" ;;
 		stable) CH=stable; CMCP_ALLOW_OLD=1 ;;
+		# 12/06 修复面板（用户点了才做）：下载跟现在同一个版本的安装包（官网 /dl/t/版本/，不行再直连 GitHub 这个版本），照样验签，同版本也装
+		repair) REPID=$(printf '%s' "$3" | tr -cd 'a-z0-9' | cut -c1-16)
+			echo "$FROM" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "认不出现在是哪个版本，没法修复：用官网的安装命令重装一次"; exit 1; }
+			CH=repair; BASE="${CMCP_DL:-${HUB:-https://yrlove520.com}/dl}/t/v$FROM"; GH="$GHR/download/v$FROM" ;;
 	esac
 	rm -rf "$W"; mkdir -p "$W" && cd "$W" || { state failed "临时目录建不了"; exit 1; }
 	# 1. 下载：先走官网（大陆快），不行再直连 GitHub
 	# 2. 校验：校验值文件的签名对得上、安装包跟校验值对得上才装（6.0 起一律验签，没有验签工具先自动装）；官网那份不对就再试 GitHub 的
-	state downloading "正在下载新版安装包"
+	if [ "$CH" = repair ]; then state downloading "正在下载 v$FROM 原版"; else state downloading "正在下载新版安装包"; fi
 	if ! pick_v; then
 		echo "这台路由器没有能用的验签工具（usign，或者能验 Ed25519 签名的 openssl）：先自动安装" >>"$LOG"
 		state downloading "正在安装验签工具（usign）"
@@ -252,12 +276,18 @@ run)
 	[ -n "$got" ] || { state failed "${bad:-$why}"; exit 1; }
 	tar xzf "$PKG" 2>>"$LOG" && [ -f openwrt-claude-panel/install.sh ] || { state failed "安装包解压失败"; exit 1; }
 	TO=$(sed -n 's/^PKG_VER=//p' openwrt-claude-panel/EDITION 2>/dev/null)
-	if [ -n "$TO" ] && [ "$TO" = "$FROM" ] && [ "$2" != force ] && [ "$CH" != stable ]; then state done "已经是最新版（v$TO）"; rm -rf "$W"; exit 0; fi
+	if [ "$CH" = repair ] && [ "$TO" != "$FROM" ]; then state failed "下载到的是 v$TO，不是现在的 v$FROM，没有修复"; rm -rf "$W"; exit 1; fi
+	if [ -n "$TO" ] && [ "$TO" = "$FROM" ] && [ "$2" != force ] && [ "$CH" != stable ] && [ "$CH" != repair ]; then state done "已经是最新版（v$TO）"; rm -rf "$W"; exit 0; fi
 	# 安全加固（第二轮）：不装比现在旧的版本——有人把以前发布过、签名也对的旧安装包放到下载地址，路由器也不会退回到有已知问题的旧版本。
 	# 真要退回旧版：在路由器终端运行 CMCP_ALLOW_OLD=1 cmcp-update run
 	if [ -n "$TO" ] && [ -n "$FROM" ] && vlt "$TO" "$FROM" && [ "$CMCP_ALLOW_OLD" != 1 ]; then echo "下载到的版本 $TO 比现在的 $FROM 旧，没有安装" >>"$LOG"; state failed "下载到的是旧版本（v$TO，比现在的 v$FROM 旧），为了安全没有安装"; rm -rf "$W"; exit 1; fi
 	# 3. 备份现在的程序（设置不动，安装本来就会保留设置）
-	state installing "正在安装 v$TO（面板会断开一会儿，不会断网）"
+	if [ "$CH" = repair ]; then state installing "正在换回 v$TO 原版（面板会断开一会儿，不会断网）"; else state installing "正在安装 v$TO（面板会断开一会儿，不会断网）"; fi
+	# 12/06：用户改过的面板文件（跟 cmcp-files 记的对不上）先压缩存一份到 /etc/claude-mcp/modified/，装好了告诉用户
+	KO=""; [ -x "$R/usr/sbin/cmcp-files" ] && KO=$(CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" keep --all 2>/dev/null)
+	KEPT=$(printf '%s\n' "$KO" | sed -n 's/^kept //p'); SKIP=$(printf '%s\n' "$KO" | sed -n 's/^skip-[a-z]* //p')
+	# 记的校验值也备份：安装脚本装完会重新记，装不上退回旧文件时要放回去（不然退回的文件全被当成「改过」，用户改过的也看不出来了）
+	cp -f "$D/files.sums" "$W/files.sums.bak" 2>/dev/null
 	( cd "${R:-/}" && tar czf "$BK" www-claude-mcp usr/share/ucode/cmcp usr/sbin/cmcp-* etc/init.d/claude-mcp etc/init.d/cmcp-watchdog \
 		etc/hotplug.d/ntp/90-cmcp-synced etc/claude-mcp/luci-gate etc/claude-mcp/oc_cbi.lua etc/claude-mcp/oc_line.lua etc/claude-mcp/version 2>>"$LOG" ) || true
 	# 退回 6.0 以前的正式版（尝鲜用户点「退回正式版」）：老版本管不了的先停掉——限速、设备暂停和上网计划的 nft 表、自动拉黑、
@@ -281,6 +311,19 @@ run)
 		done
 	fi
 	if [ $ok = 1 ]; then
+		# 修复：再把这个版本的补丁装回来（更新锁还在我们手里，告诉补丁别等它）
+		if [ "$CH" = repair ] && [ -x "$R/usr/sbin/cmcp-hot" ]; then state installing "正在装回补丁"; CMCP_ULOCK=/nonexistent CMCP_ROOT=$R "$R/usr/sbin/cmcp-hot" check force >>"$LOG" 2>&1; fi
+		# 现在的文件就是原版：重新记校验值（以后改了才看得出来）
+		[ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark >/dev/null 2>&1
+		nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }'; }
+		KM=""; [ -n "$KEPT" ] && KM="改过的 $(nm "$KEPT") 存在 /etc/claude-mcp/modified/。"; [ -n "$SKIP" ] && KM="$KM$(nm "$SKIP") 太大或者闪存不够，没存。"
+		if [ "$CH" = repair ]; then
+			state done "面板修好了：换回了 v$TO 原版"
+			notify ok files "面板修好了" "换回了 v$TO 原版，设置都保留。$KM" files
+			rm -f "$UF" "$UFL"; rm -rf "$W" "$BK"
+			exit 0
+		fi
+		[ -n "$KM" ] && notify warn files "更新换掉了改过的面板文件" "$KM" files
 		state done "已更新到 v$TO"
 		rm -f "$UF" "$UFL"
 		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "这是必须更新（安全修复），夜里自动装好了，设置都保留。不想自动装：面板「系统操作 → 检查更新」里关掉" update
@@ -291,9 +334,11 @@ run)
 	# 6. 不行：退回旧版本
 	state rollback "新版没能正常启动，正在退回 v$FROM"
 	if [ -s "$BK" ]; then ( cd "${R:-/}" && tar xzf "$BK" ) >>"$LOG" 2>&1; fi
+	if [ -s "$W/files.sums.bak" ]; then cp -f "$W/files.sums.bak" "$D/files.sums"; touch "$D/files.sums"; fi
 	[ -s "$W/cron.bak" ] && cp -f "$W/cron.bak" "$R/etc/crontabs/root" && svc cron restart
 	svc claude-mcp restart; svc cmcp-watchdog restart
-	state rolledback "更新没成功，已经退回 v$FROM，一切照旧。原因：$(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"
+	if [ "$CH" = repair ]; then state rolledback "修复没成功，已经换回修复前的文件。原因：$(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"
+	else state rolledback "更新没成功，已经退回 v$FROM，一切照旧。原因：$(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"; fi
 	exit 1 ;;
 *)
 	echo "用法：$0 start | status | run | auto | verify 文件 签名"; exit 1 ;;

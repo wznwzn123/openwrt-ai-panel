@@ -122,11 +122,13 @@ check)
 build) build ;;
 fixsb)
 	[ -x "$PRIV" ] || exit 0
-	n=0
+	n=0; FX=""
 	for f in "$R"/usr/sbin/cmcp-* "$M"; do
-		[ -f "$f" ] && [ "$(head -n 1 "$f")" = '#!/usr/bin/ucode' ] && sed -i '1s|^#!/usr/bin/ucode$|#!/usr/libexec/cmcp-ucode|' "$f" && n=$((n + 1))
+		[ -f "$f" ] && [ "$(head -n 1 "$f")" = '#!/usr/bin/ucode' ] && sed -i '1s|^#!/usr/bin/ucode$|#!/usr/libexec/cmcp-ucode|' "$f" && n=$((n + 1)) && FX="$FX ${f#"$R"/}"
 	done
 	[ $n -gt 0 ] && log "面板自带 ucode：$n 个程序第一行改回自带的"
+	# 12/06：这是面板自己改的，重新记校验值（不算「被改过」）
+	[ $n -gt 0 ] && [ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark $FX >/dev/null 2>&1
 	exit 0 ;;
 clean) clean_all ;;
 *) echo "用法：$0 check | build | fixsb | clean"; exit 1 ;;

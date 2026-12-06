@@ -1835,6 +1835,7 @@ svg.skn{border-radius:10px;border-top-color:transparent}
 	<div class="sectitle"><b>管理</b></div>
 	<section class="card list">
 		<button class="file" data-t="update"><div><b>检查更新</b><span class="muted" id="updState">—</span></div><span class="muted">›</span></button>
+		<button class="file" data-t="repair"><div><b>修复面板</b><span class="muted" id="repairState"></span></div><span class="muted">›</span></button>
 		<button class="file" data-t="compat"><div><b>帮助改进、尝鲜</b><span class="muted" id="compatState"></span></div><span class="muted">›</span></button>
 		<button class="file" data-t="services"><div><b>服务管理</b></div><span class="muted">›</span></button>
 		<button class="file" data-t="look"><div><b>主题与背景</b><span class="muted" id="lookState">—</span></div><span class="muted">›</span></button>
@@ -9077,6 +9078,7 @@ const T = {
 	ckey() { ckeySheet(); },
 	compat() { compatSheet(); },
 	update() { updSheet(); },
+	repair() { repairSheet(); },
 	hubbind() { hubBind(); },
 	logout() { signOut(); },
 	feedback() { feedbackSheet(); },
@@ -9592,6 +9594,7 @@ $('myfbList').onclick = (e) => {
    路由器那边一次给：断线记录、公告、反馈进度、开发者有没有新回复、看到哪儿了（notices.seen，换手机也一样）；云端的面板自己去拿 */
 const NT = { d: null, at: 0, f: 'all', view: null, n: 0, more: 0 };
 try { NT.d = JSON.parse(store.get('rp_nt') || 'null'); } catch (e) {}
+filesLabel(NT.d && NT.d.files);
 const APP_VER = (navigator.userAgent.match(/RouterPanelApp\/([\d.]+)/) || [])[1] || '';
 const ntMs = (v) => typeof v === 'number' ? (v < 1e11 ? v * 1000 : v) : Date.parse(v || '') || 0;
 const verNewer = (a, b) => { const x = String(a || '').replace(/^v/, '').split('.').map((n) => +n || 0), y = String(b || '').replace(/^v/, '').split('.').map((n) => +n || 0); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
@@ -9638,7 +9641,7 @@ async function ntFetch() {
 	const cp = cloudFetch(false).catch(() => null);
 	const d = await P('notices', APP_VER ? { app: 1 } : {}, 30000);
 	await cp;
-	NT.d = d; NT.at = Date.now(); store.set('rp_nt', JSON.stringify(d));
+	NT.d = d; NT.at = Date.now(); store.set('rp_nt', JSON.stringify(d)); filesLabel(d.files);
 	return d;
 }
 // 定时查：铃铛上的数字；重要公告没弹过的弹一次（有别的弹窗、正在更新时先不弹）
@@ -9831,6 +9834,9 @@ function ntPending(all, mg, seen) {
 	if (c) out.push({ k: c.k, ic: 'chat', col: 'green', title: c.title, body: c.body, btns: [['chat', '去看看']] });
 	const a = all.find((x) => x.upd === 'app');
 	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '怎么更新']] });
+	// 12/06 面板文件被改过：一直挂在待处理里，修好了（看门狗下次核对对上了）才消失
+	const fs = NT.d && NT.d.files;
+	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'sys', col: 'orange', title: '面板文件被改过：' + filesNames(fs.files, 3), body: '面板出了怪问题可以换回原版，改过的那份会先存起来', btns: [['repair', '修复面板', 1], ['filesinfo', '是哪些']] });
 	return out;
 }
 const ntFirst = (t) => String(t || '').split('\n').map((l) => l.replace(/^[\s•\-*·]+/, '').trim()).filter(Boolean)[0] || '';
@@ -9900,6 +9906,8 @@ $('ntPin').onclick = async (e) => {
 	if (a === 'wd') return go('wd');
 	if (a === 'upd') return updStart();
 	if (a === 'updinfo') return updSheet(false);
+	if (a === 'repair') return updStart(false, 'repair');
+	if (a === 'filesinfo') return repairSheet();
 	if (a === 'app') return toast('回到 App 首页（路由器列表），会提示一键更新');
 	if (a === 'fb') { FB_FOCUS = x.fb; return go('myfb'); }
 	if (a === 'chat') return go('chat');
@@ -10142,20 +10150,38 @@ async function fbCheck() {
 	}, { compact: true });
 	P('fb_seen', { code: x.code, updated: x.updated, done: x.done || x.nofix ? 1 : 0 }).catch(() => {});
 }
+/* 12/06 面板文件被改过、修复面板（用户 18:0x–18:08 定：只通知不自动修，用户自己点「修复面板」才换回原版；改过的那份先存起来）。
+   被改过的由路由器的看门狗每小时核对一次（cmcp-files），这里只看上次的结果 */
+const filesNames = (l, n) => { const a = (l || []).map((x) => String(x.f || '').split('/').pop()); return a.slice(0, n).join('、') + (a.length > n ? ' 等 ' + a.length + ' 个' : ''); };
+async function filesGet() { try { const f = await P('files_state', {}, 15000); if (NT.d) NT.d.files = f; filesLabel(f); return f; } catch (e) { return (NT.d && NT.d.files) || { n: 0, files: [], kept: [] }; } }
+function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f && f.n ? f.n + ' 个文件被改过' : ''; }
+async function repairSheet() {
+	const f = await filesGet();
+	const row = (x) => `<div class="kv"><span style="word-break:break-all">${esc(x.f)}</span><b>${x.w === 'missing' ? '被删了' : '改过'}</b></div>`;
+	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
+	${f.n ? `<p class="muted" style="margin:0 0 8px">面板自己的程序被改过 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '查的' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板的程序都是原版' : '还没核对过，路由器每小时查一次'}</p>`}
+	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">存过的改动 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''}：/etc/claude-mcp/modified/</div>` : ''}
+	<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-go>修复面板</button></div>`,
+	(m, close) => { m.querySelector('[data-go]').onclick = () => { close(null); updStart(false, 'repair'); }; });
+}
 const UPD_STEPS = [['downloading', '下载新版安装包'], ['installing', '安装（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
+// 12/06 修复面板：跟一键更新同一套进度，只是装回现在这个版本的原版（cmcp-update start repair）
+const REP_STEPS = [['downloading', '下载原版安装包'], ['installing', '换回原版（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
 async function updStart(noConfirm, channel, vp) {
+	const rep = channel === 'repair';
 	if (!UPD) await updCheck(true);
-	if (!noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置都保留；面板会断开 10–30 秒，不会断网。', '开始更新'))) return;
+	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '把面板的程序换回 v' + (UPD?.cur || f.ver || '现在版本的') + ' 原版，再装回补丁。' + (f.n ? '\n被改过的：' + filesNames(f.files, 3) + '。改过的那份先存到 /etc/claude-mcp/modified/。' : '') + '\n设置都保留；面板会断开 10–30 秒，不会断网。', '开始修复'))) return; }
+	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置都保留；面板会断开 10–30 秒，不会断网。', '开始更新'))) return;
 	// #96 开发者推的版本：告诉官网「主人点了装」，路由器装推的那个版本（照样验签）
 	try { if (vp) { await P('vpush_answer', { id: vp.id, ok: true }, 30000); if (UPD) UPD.vpush = null; } else await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }
 	let lost = 0, t0 = Date.now(), fin = false;
-	modal(`<h3>正在更新路由器面板</h3><ul class="updsteps" data-steps></ul><p class="muted" data-msg style="font-size:13px;margin:6px 0 0">开始…</p><div class="btngrid hidden" data-end style="margin:12px 0 0"><button class="btn primary" data-done>完成</button></div>`,
+	modal(`<h3>${rep ? '正在修复面板' : '正在更新路由器面板'}</h3><ul class="updsteps" data-steps></ul><p class="muted" data-msg style="font-size:13px;margin:6px 0 0">开始…</p><div class="btngrid hidden" data-end style="margin:12px 0 0"><button class="btn primary" data-done>完成</button></div>`,
 	(m, close) => {
 		m.dataset.lock = 1; m.dataset.upd = 1;
 		const draw = (st, msg, reloading) => {
 			const idx = { queued: 0, downloading: 0, installing: 1, rollback: 2, done: 3, rolledback: 3, failed: 3 }[st] ?? 0;
 			const cur = reloading ? 2 : idx;
-			m.querySelector('[data-steps]').innerHTML = UPD_STEPS.map((x, i) => `<li class="${i < cur || (st === 'done' && i === 3) ? 'ok' : i === cur && st !== 'failed' && st !== 'rolledback' ? 'on' : ''}">${esc(x[1])}</li>`).join('');
+			m.querySelector('[data-steps]').innerHTML = (rep ? REP_STEPS : UPD_STEPS).map((x, i) => `<li class="${i < cur || (st === 'done' && i === 3) ? 'ok' : i === cur && st !== 'failed' && st !== 'rolledback' ? 'on' : ''}">${esc(x[1])}</li>`).join('');
 			m.querySelector('[data-msg]').textContent = msg;
 		};
 		const end = (ok, msg) => {
@@ -10171,7 +10197,7 @@ async function updStart(noConfirm, channel, vp) {
 			try {
 				const s = await P('update_status', {}, 8000);
 				lost = 0;
-				if (s.state === 'done') return end(true, s.msg + '。点「完成」刷新面板，就是新版了。');
+				if (s.state === 'done') return end(true, s.msg + (rep ? '。点「完成」刷新面板。' : '。点「完成」刷新面板，就是新版了。'));
 				if (s.state === 'rolledback' || s.state === 'failed') return end(false, s.msg);
 				draw(s.state, s.msg || '');
 			} catch (e) {
@@ -10180,7 +10206,7 @@ async function updStart(noConfirm, channel, vp) {
 			}
 			setTimeout(poll, 2000);
 		};
-		draw('downloading', '正在下载新版安装包');
+		draw('downloading', rep ? '正在下载原版安装包' : '正在下载新版安装包');
 		setTimeout(poll, 1500);
 	});
 }
