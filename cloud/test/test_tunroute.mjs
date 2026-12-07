@@ -135,6 +135,17 @@ try {
 	ok('核对：重连后 5 分钟还没进 Clash：30 分钟内不再重连', !/pidof cloudflared/.test(runs()));
 	T += 1600; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0' });
 	ok('核对：过了 30 分钟还不在：再重连一次', /pidof cloudflared/.test(runs()));
+	// 12/07：只进了一部分（4 条里 3 条在 Clash）也算没全进；在 Clash 里但走 DIRECT 的不算
+	T += 1800; step('--tunnel', { ...FK, CMCP_TR_CONNS: '3,3', CMCP_TR_READY: '4', CMCP_TR_IDLE: '0' });
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout);
+	ok('核对：4 条里只有 3 条在 Clash、有人在用：先不重连，状态写 stray', !/pidof cloudflared/.test(runs()) && s.stray === true && tmp()?.cn?.n === 3 && tmp()?.cn?.r === 4, runs() + JSON.stringify(tmp()));
+	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '3,3', CMCP_TR_READY: '4' });
+	ok('核对：4 条里只有 3 条在 Clash、没人用了：重连一次', /pidof cloudflared/.test(runs()), runs());
+	T += 1800; step('--tunnel', { ...FK, CMCP_TR_CONNS: '4,2', CMCP_TR_READY: '4' });
+	ok('核对：4 条都在 Clash 里但 2 条走 DIRECT：也算没全进，重连', /pidof cloudflared/.test(runs()), runs());
+	T += 1800; step('--tunnel', { ...FK, CMCP_TR_CONNS: '5,5', CMCP_TR_READY: '4' });
+	s = JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout);
+	ok('核对：Clash 里比隧道条数多（旧连接还没清）：不重连，不算 stray', !/pidof cloudflared/.test(runs()) && s.stray === false, runs());
 	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '' });
 	ok('核对：Clash 接口查不到：不重连，也不算 stray', !/pidof cloudflared/.test(runs()) && tmp()?.cn === undefined && JSON.parse(route('--tunstatus', { CMCP_TR_EDGES: '' }).stdout).stray === false, runs() + JSON.stringify(tmp()));
 	T += 300; step('--tunnel', { ...FK, CMCP_TR_CONNS: '0,0', CMCP_TR_READY: '0' });

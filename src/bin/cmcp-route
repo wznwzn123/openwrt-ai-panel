@@ -37,7 +37,7 @@ if (arg == '--status') { print(sprintf('%J\n', st)); exit(0); }
  *   只在最近 2 分钟没有面板、AI 请求时切，有人在用就等下一次
  *   隧道断了（--tundown，看门狗发现隧道没连上时在后台调）：走代理时等 20 秒还没连上，马上切回直连、重启隧道，1 小时内不再切到代理
  * 走代理时每 5 分钟核对一次隧道真的在 Clash 里（12/06 最终报告）：OpenClash 重启的那十几秒没有转发规则，cloudflared 马上直连重连，
- *   起来以后 nat 只管新连接，隧道就一直直连（洛杉矶），记录还写走代理。Clash 的连接里没有目的端口 7844 的 → 没人用面板时重连一次隧道（30 分钟最多一次）
+ *   起来以后 nat 只管新连接，隧道就一直直连（洛杉矶），记录还写走代理。Clash 里走代理的 7844 连接比隧道连上的条数少（一条都没有或只进了一部分）→ 没人用面板时重连一次隧道（30 分钟最多一次）
  * OpenClash 没开「路由本机代理」（router_self_proxy=0）：路由器自己的流量不进 Clash，切了也是直连，不切；走着代理的改回直连（不重启隧道，它本来就直连）
  * 只做 OpenClash（换线路靠它的规则集和测速接口，不用重启插件）。用户手动关了「隧道直连」、直连连不上自动关的（tunbypass.off 原因不是「线路」开头）不管
  * 文件：/etc/claude-mcp/tunroute.json（现在走哪条，切换时才写）、/tmp/cmcp_tunroute.json（测的记录）、/etc/claude-mcp/off.tunroute（自动处理里关掉）
@@ -156,8 +156,8 @@ function tr_status() {
 	let c = tr_cur(), t = L.readj(TR_T, {}), on = !stat(TR_ETC + '/off.tunroute');
 	if (type(t) != 'object') t = {};
 	let via = length(tb_off()) ? 'proxy' : 'direct';
-	// stray：记录是走代理、最近一次核对（10 分钟内）隧道却不在 Clash 里，正等着重连（面板写「正在重连」，不写「走代理 · 香港」）
-	let stray = via == 'proxy' && tr_mine() && type(t.cn) == 'object' && t.cn.n == 0 && NOW - (+t.cn.at || 0) < 600;
+	// stray：记录是走代理、最近一次核对（10 分钟内）隧道没全在 Clash 里，正等着重连（面板写「正在重连」，不写「走代理 · 香港」）
+	let stray = via == 'proxy' && tr_mine() && type(t.cn) == 'object' && t.cn.n >= 0 && t.cn.n < (+t.cn.r || 1) && NOW - (+t.cn.at || 0) < 600; // 没全进 Clash（一条都没有或者只进了一部分）
 	return { on, via, at: c.at ?? null, why: tr_mine() ? (c.why ?? null) : null, d: t.d ?? null, p: t.p ?? null, grp: t.grp ?? null,
 		edges: tun_edges(), manual: !tr_mine(), cool: (c.cool ?? 0) > NOW ? c.cool : null, stray };
 }
@@ -203,11 +203,14 @@ if (arg == '--tunnel') {
 		exit(0);
 	}
 	// 走代理：隧道真的在 Clash 里吗（每 5 分钟看一次）。不在（OpenClash 重启过、隧道直连重连上了）→ 没人用面板时重连一次，30 分钟最多一次
-	if (proxy && !t.pend && tun_ready() > 0) {
+	// 12/07 用户路由器实测：OpenClash 重启前隧道就一半一半（4 条里 3 条在 Clash、1 条直连），以前只在「一条都没有」时重连。
+	// 改成：Clash 里走代理的隧道连接比隧道连上的条数少，就算没全进（用户弹窗定），一样等没人用面板时重连，30 分钟最多一次
+	let rd = proxy && !t.pend ? tun_ready() : 0;
+	if (rd > 0) {
 		let cn = tr_conns();
 		if (cn) {
-			t.cn = { n: cn.n, at: NOW };
-			if (cn.n == 0 && tr_idle() && NOW - (+t.rc || 0) >= TR_EVERY) { tun_restart(); t.rc = NOW; t.cn.n = -1; }
+			t.cn = { n: cn.px, r: rd, at: NOW };
+			if (cn.px < rd && tr_idle() && NOW - (+t.rc || 0) >= TR_EVERY) { tun_restart(); t.rc = NOW; t.cn.n = -1; }
 		} else delete t.cn;
 		L.writej(TR_T, t);
 	}
