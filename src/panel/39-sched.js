@@ -4,19 +4,24 @@ const SCH = { d: null };
 const SCH_DAY = ['日', '一', '二', '三', '四', '五', '六'];
 async function loadSched() {
 	try { SCH.d = await P('sched_get'); } catch (e) { SCH.d = null; }
+	SCH.done = true;
 	schRender();
 }
-const schDays = (d) => (d.length === 7 ? '每天' : d.join() === '1,2,3,4,5' ? '周一到周五' : d.join() === '0,6' ? '周末' : '周' + d.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => SCH_DAY[x]).join('、'));
+// 12/07：6 天写「除周日」（演示里 320 宽「周一二三四五六」会被省略）
+const schDays = (d) => (d.length === 7 ? '每天' : d.join() === '1,2,3,4,5' ? '周一到周五' : d.join() === '0,6' ? '周末' : d.length === 6 ? '除周' + SCH_DAY[[0, 1, 2, 3, 4, 5, 6].find((x) => !d.includes(x))] : '周' + d.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => SCH_DAY[x]).join('、'));
+// 12/07 特色功能页照演示 A：一行一个（名字 + 什么时候 + 开关），点名字那块打开设置；子账号只能看
 function schRender() {
 	const d = SCH.d, box = $('scBox');
 	if (!box) return;
+	if (!d && !SCH.done && page === 'auto') { box.innerHTML = `<div class="sectitle"><b>定时</b></div><section class="card aulst skel">${['定时重启', '定时关 Wi-Fi'].map((t) => `<div class="aur"><div class="aurh aursk"><b class="sk">${t}</b><span class="sk ausw0"></span></div></div>`).join('')}</section>`; return; }
 	if (!d || !d.reboot || !d.wifi) { box.innerHTML = ''; return; }
 	const r = d.reboot, w = d.wifi, ro = !d.owner;
-	const row = (k, t, on, sub) => `<div class="kv aswon schrow" data-sch="${k}"><span><b>${t}</b><span class="muted">${esc(sub)}</span></span>${ro ? `<span class="pill">${on ? '开着' : '关着'}</span>` : `<button class="btn sm" data-sch-set="${k}" type="button">设置</button><span class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></span>`}</div>`;
-	box.innerHTML = `<div class="sectitle"><b>定时</b>${ro ? '<span class="muted" style="font-size:13px">只有主账号能设</span>' : ''}</div><section class="card aucard">
+	const chev = mIc('<path d="M9 6l6 6-6 6"/>');
+	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '开着' : '关着'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
+	box.innerHTML = `<div class="sectitle"><b>定时</b>${ro ? '<span class="muted auro">只有主账号能设</span>' : ''}</div><section class="card aulst">
 		${row('reboot', '定时重启', r.on, r.on ? schDays(r.days) + ' ' + r.at : '关着')}
-		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关，' + w.on_at + ' 开' : '关着')}
-		${w.on && d.sta ? '<div class="notice w" style="margin:2px 0 8px">在用无线中继上网，到点不会关</div>' : ''}</section>`;
+		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关 ' + w.on_at + ' 开' : '关着')}
+		${w.on && d.sta ? '<div class="notice w auntc austa">在用无线中继上网，到点不会关</div>' : ''}</section>`;
 }
 async function schSheet(k) {
 	const d = SCH.d, cur = d[k], isR = k === 'reboot', days = new Set(cur.days);

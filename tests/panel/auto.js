@@ -44,18 +44,18 @@ async function open(browser, opt = {}) {
 		if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
 		return route.fulfill({ status: 200, contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync(f) });
 	});
-	await page.addInitScript(() => localStorage.setItem('rp_token', 'testtoken1234567890'));
+	await page.addInitScript((all) => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_aic1', '1'); if (all) sessionStorage.setItem('rp_auopen', JSON.stringify(['tunrestart', 'panelrestart', 'cacheclean', 'memguard', 'autosw', 'tunbypass', 'tunroute', 'rlpx', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull'])); }, opt.openAll !== false);
 	return { page, ctx, calls, ctl };
 }
 const txt = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent || '', sel);
 const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="auto"]'); await page.waitForTimeout(900); };
 const loadAgain = async (page) => { await page.reload(); await page.waitForTimeout(1200); await goWd(page); };
 const goWdReal = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(900); };
-const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPill')?.textContent, rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
+const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt .austhd b')?.textContent || '').replace('自动处理开了 ', '').replace(/^(\d+) \/ \1 项$/, '全部开启').replace(/^0 \/ \d+ 项$/, '全部关闭').replace(/^(\d+ \/ \d+ 项)$/, '开了 $1'), rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('.aurh input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
 (async () => {
 	const ALL = ['tunrestart', 'panelrestart', 'cacheclean', 'memguard', 'autosw', 'tunbypass', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull'];
 	// 先滚到屏幕中间再点：贴着屏幕底部时开关的一半在底部快捷栏下面（真机手指点得到，这里的自动点击会偶尔落空）
-	const flip = async (page, k) => { const l = page.locator(`#auCard [data-au="${k}"] .sw`); await l.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); await l.click(); await page.waitForTimeout(600); };
+	const flip = async (page, k) => { const l = page.locator(`#auCard [data-au="${k}"] .aurh > .sw`); await l.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); await l.click(); await page.waitForTimeout(600); };
 	const browser = await chromium.launch();
 	let { page, ctx } = await open(browser);
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
@@ -63,14 +63,14 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	let s = await st(page);
 	ok('装了代理插件：每周报告的说明写节点', /断线几次、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
 	ok('自动任务页：所有自动任务都有开关（16 项），默认只有「公网 IP 变了提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '开了 15 / 16 项', JSON.stringify(s));
-	ok('分成五组，每组一张卡片：出问题时自动修、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .sectitle b')].map((x) => x.textContent).join()) === '出问题时自动修,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
+	ok('分成五组，每组一张卡片：出问题时自动修、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .augh')].map((x) => x.textContent).join()) === '出问题时自动修,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
 	ok('侧边栏「特色功能」（以前叫自动任务）用的是画好的图标（跟其他项一样）', await page.evaluate(() => !!document.querySelector('#sidenav [data-p="auto"] .nic svg')));
 	ok('每一项都写清楚关掉以后会怎样', /关掉后只记录/.test(s.txt) && /关掉后保持现在的走法/.test(s.txt) && /「现在体检」照样能用/.test(s.txt) && /「立即备份」照样能用/.test(s.txt) && /在「设备」页能看到/.test(s.txt));
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto.png') });
 	ok('自动任务是侧边栏里单独的一页，标题「特色功能」', /特色功能/.test(await txt(page, '#pageTitle')) && await page.isVisible('#p-auto #auCard'));
 	// 6.0 第 70 项：改名「特色功能」，特色功能的入口也在这一页；搜旧名也找得到；老用户第一次进来说一声
-	ok('[第 70 项] 特色功能页：按用途分组列出 Wi-Fi、访客 Wi-Fi、上网计划、不走代理、流量统计、云端备份这些入口', /上网管理/.test(await txt(page, '#auGo')) && /Wi-Fi 设置/.test(await txt(page, '#auGo')) && /访客 Wi-Fi/.test(await txt(page, '#auGo')) && /上网计划/.test(await txt(page, '#auGo')) && /流量统计/.test(await txt(page, '#auGo')), await txt(page, '#auGo'));
-	ok('[第 70 项] 老用户第一次进来：说一声改名了', /「自动任务」改名叫「特色功能」了/.test(await txt(page, '#auNew')));
+	ok('[第 70 项] 特色功能页：列出 Wi-Fi、访客 Wi-Fi、上网计划、不走代理、流量统计、云端备份这些入口', /Wi-Fi/.test(await txt(page, '#auGo')) && /访客 Wi-Fi/.test(await txt(page, '#auGo')) && /上网计划/.test(await txt(page, '#auGo')) && /流量统计/.test(await txt(page, '#auGo')), await txt(page, '#auGo'));
+	ok('改名提示去掉了（用户 12/07）', !/改名叫/.test(await txt(page, '#p-auto')));
 	await page.fill('#sideQ', '自动任务').catch(() => {}); await page.waitForTimeout(300);
 	ok('[第 70 项] 搜旧名「自动任务」也找得到', (await page.locator('#sidenav [data-p="auto"]').count()) >= 1 && /特色功能/.test(await page.locator('#sidenav').textContent()));
 	await page.fill('#sideQ', '').catch(() => {});
@@ -166,12 +166,12 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 		await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
 		const it = page.locator('#auCard [data-au="tunroute"]');
 		const t = (await it.count()) ? await it.textContent() : '';
-		ok(`［${tag}］隧道自动选线路：在「网络」里，默认开，标题后面写「走代理 · 香港」`, /隧道自动选线路/.test(t) && (await it.locator('.austate').textContent()).replace(/\s/g, ' ') === '走代理 · 香港' && await it.locator('input').isChecked(), t);
-		ok(`［${tag}］隧道自动选线路：不横向滚动、开关不被挤出去`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await it.evaluate((e) => { const s = e.querySelector('.sw').getBoundingClientRect(), r = e.getBoundingClientRect(); return s.right <= r.right + 1 && s.width > 20; }));
+		ok(`［${tag}］隧道自动选线路：在「网络」里，默认开，标题后面写「走代理 · 香港」`, /隧道自动选线路/.test(t) && (await it.locator('.aust2').textContent()).replace(/\s/g, ' ') === '走代理 · 香港' && await it.locator('.aurh input').isChecked(), t);
+		ok(`［${tag}］隧道自动选线路：不横向滚动、开关不被挤出去`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await it.evaluate((e) => { const s = e.querySelector('.aurh > .sw').getBoundingClientRect(), r = e.getBoundingClientRect(); return s.right <= r.right + 1 && s.width > 20; }));
 		await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
 		await page.screenshot({ path: path.join(OUT, `tunroute-auto-${w}${dark ? '-dark' : ''}.png`) });
 		if (w === 390) {
-			await it.locator('.sw').click(); await page.waitForTimeout(900);
+			await it.locator('.aurh > .sw').click(); await page.waitForTimeout(900);
 			ok('关掉隧道自动选线路：发 tunroute:false，提示已关闭', AUTO.on.tunroute === false && /已关闭：隧道自动选线路/.test(await txt(page, '#toast')), await txt(page, '#toast'));
 			AUTO.on.tunroute = true;
 		}
@@ -181,7 +181,7 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	AUTO.tr = { on: true, via: 'proxy', edges: ['洛杉矶'], manual: false, stray: true };
 	({ page, ctx } = await open(browser, { vp: { width: 390, height: 844 }, mobile: true }));
 	await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
-	{ const st = page.locator('#auCard [data-au="tunroute"] .austate'); ok('隧道自动选线路：隧道不在 OpenClash 里时标题后面写「正在重连」', (await st.count()) && (await st.textContent()) === '正在重连', await st.count() ? await st.textContent() : '');
+	{ const st = page.locator('#auCard [data-au="tunroute"] .aust2'); ok('隧道自动选线路：隧道不在 OpenClash 里时标题后面写「正在重连」', (await st.count()) && (await st.textContent()) === '正在重连', await st.count() ? await st.textContent() : '');
 	  await page.locator('#auCard [data-au="tunroute"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, 'tunroute-auto-stray-390.png') }); }
 	await ctx.close();
 	AUTO.tr = null;
@@ -189,6 +189,49 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
 	ok('没有隧道或没装 OpenClash（tr 是 null）：不显示这一项', (await page.locator('#auCard [data-au="tunroute"]').count()) === 0);
 	await ctx.close();
+	// ---------- 12/07 用户选 A「一页看完」：默认收起、点一行展开、状态卡片（要处理的、最近 3 件事、全部记录）、入口只写名字 ----------
+	{
+		const n = Math.floor(Date.now() / 1000);
+		WD.base = n;
+		WD.extra = [{ t: n - 1200, lvl: 'warn', kind: 'node', msg: '节点自动切换：香港 01 → 香港 03', detail: '', from: 0, to: 0 },
+			{ t: n - 1300, lvl: 'warn', kind: 'mem', msg: '内存只剩 20MB（清理缓存后还是不够），已自动重启 OpenClash 释放内存（测试模式，没有真的重启）', detail: '', from: 0, to: 0 },
+			{ t: n - 86400 - 3600, lvl: 'warn', kind: 'ban', msg: '已自动封禁 45.83.*.*', detail: '这个外网地址 10 分钟内后台或 SSH 密码错了 5 次，封 1 小时（到期自动解开）', from: 0, to: 0 },
+			{ t: n - 2 * 86400, lvl: 'warn', kind: 'mem', msg: '内存只剩 38MB（清理缓存后还是不够），已自动重启 OpenClash 释放内存，会断网十几秒', detail: '', from: 0, to: 0 }];
+		({ page, ctx } = await open(browser, { openAll: false }));
+		await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
+		ok('[A] 默认都收起来：只有名字和开关，说明不显示', (await page.locator('#auCard .aux').count()) === 0 && !/关掉后只记录/.test(await txt(page, '#auCard')));
+		const ev = await page.evaluate(() => [...document.querySelectorAll('#auSt .auev')].map((e) => e.querySelector('b').textContent + '|' + e.querySelector('.auevt>span').textContent));
+		ok('[A] 状态卡片：最近 3 件事，每条「做了什么」+「为什么」，测试模式的不算', ev.length === 3 && ev[0] === '已重启隧道|连不上 Cloudflare' && ev[1] === '换到「香港 03」|「香港 01」测不通' && ev.some((x) => x === '已重启隧道|连不上 Cloudflare') && ev.some((x) => x === '已拉黑 45.83.*.*|密码错 5 次 · 封 1 小时') && !ev.some((x) => /20 MB/.test(x)), JSON.stringify(ev));
+		ok('[A] 状态卡片：最近 7 天处理了几次', /最近 7 天处理了 4 次/.test(await txt(page, '#auSt')), await txt(page, '#auSt'));
+		ok('[A] 入口只写名字（不多读接口）', await page.evaluate(() => [...document.querySelectorAll('#auGo .aut')].every((b) => b.textContent.trim() === b.querySelector('b').textContent) && document.querySelectorAll('#auGo .aut').length >= 8));
+		await page.click('#auSt [data-augo="wd"]'); await page.waitForTimeout(900);
+		ok('[A] 「全部记录」进断线记录', /断线记录/.test(await txt(page, '#pageTitle')));
+		await page.goBack(); await page.waitForTimeout(900);
+		await page.locator('[data-auex="daily"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.click('[data-auex="daily"]'); await page.waitForTimeout(700);
+		ok('[A] 点一行：就地展开说明', (await page.locator('#auCard [data-k="x-daily"]').count()) === 1 && /「现在体检」照样能用/.test(await txt(page, '#auCard [data-k="x-daily"]')) && (await page.getAttribute('[data-auex="daily"]', 'aria-expanded')) === 'true');
+		await page.click('[data-auex="daily"]'); await page.waitForTimeout(700);
+		ok('[A] 再点一下收起来', (await page.locator('#auCard [data-k="x-daily"]').count()) === 0);
+		// 要处理的放状态卡片最上面：面板线路没起作用（点了展开那一行，有跳转按钮）
+		AUTO.route_ready = false;
+		await loadAgain(page);
+		const wr = page.locator('#auSt [data-aufix="route"]');
+		ok('[A] 要处理的放状态卡片最上面：面板线路自动选择 · 没起作用', (await wr.count()) === 1 && /面板线路自动选择/.test(await wr.textContent()) && /没起作用/.test(await wr.textContent()) && await page.evaluate(() => { const w = document.querySelector('#auSt .auwr'), e = document.querySelector('#auSt .auev'); return !e || (w.compareDocumentPosition(e) & 4) > 0; }));
+		ok('[A] 有要处理的：状态图标不是绿色的勾', !(await page.locator('#auSt .austic.ok').count()));
+		await wr.click(); await page.waitForTimeout(1200);
+		ok('[A] 点要处理的：展开那一行，没起作用时有跳转按钮', (await page.locator('#auCard [data-k="x-route"] [data-augo="black"]').count()) === 1 && /没起作用：「不走代理」页还没启用/.test(await txt(page, '#auCard [data-k="x-route"]')));
+		{ const g = await page.evaluate(() => { const n = document.querySelector('#auCard [data-k="x-route"] .notice'), b = n.nextElementSibling; return b.getBoundingClientRect().top - n.getBoundingClientRect().bottom; }); ok('[A] 黄条和下面的按钮之间留了间距（12/07 用户截图）', g >= 8, String(g)); }
+		await page.click('#auCard [data-k="x-route"] [data-augo="black"]'); await page.waitForTimeout(900);
+		ok('[A] 跳转按钮去「不走代理」页，左上角是返回', /不走代理/.test(await txt(page, '#pageTitle')) && await page.evaluate(() => document.getElementById('tbl').classList.contains('sub')));
+		delete AUTO.route_ready;
+		// 节点页「节点挂了自动换」那一行点进来：展开那一行
+		await page.click('#backBtn'); await page.waitForTimeout(900);
+		await page.evaluate(() => sessionStorage.removeItem('rp_auopen'));
+		await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="proxy"]'); await page.waitForTimeout(1200);
+		await page.click('#aswSum'); await page.waitForTimeout(1500);
+		ok('[A] 节点页点「节点挂了自动换」：进特色功能，展开那一行', /特色功能/.test(await txt(page, '#pageTitle')) && (await page.locator('#auCard [data-k="x-autosw"]').count()) === 1);
+		await ctx.close();
+		WD.extra = [];
+	}
 	await browser.close();
 	for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '（' + note + '）'));
 	if (problems.length) console.log('问题：\n' + [...new Set(problems)].join('\n'));

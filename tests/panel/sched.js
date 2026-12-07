@@ -53,6 +53,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('定时关 Wi-Fi：关、开两个时间，写后果' + T, (await m.locator('[data-t="off"]').count()) === 1 && (await m.locator('[data-t="on_at"]').count()) === 1 && /都会断开/.test(await m.textContent()));
 		await m.locator('[data-v="close"]').click(); await W(500);
 		ok('取消：开关回到关着' + T, !(await page.isChecked('[data-sch-on="wifi"]')));
+		// 12/07：点名字那块也能打开设置；6 天写「除周日」
+		await page.click('[data-sch-set="reboot"]'); await W(500);
+		m = page.locator('.modal').last();
+		ok('点「定时重启」那一行：打开设置' + T, /定时重启/.test(await m.textContent()));
+		await m.locator('[data-d="6"]').click(); await m.locator('[data-v="save"]').click(); await W(700);
+		ok('6 天写「除周日」' + T, /除周日 04:30/.test(await page.textContent('#scBox')), await page.textContent('#scBox'));
 		// 关掉定时重启
 		await page.locator('[data-sch-on="reboot"]').evaluate((e) => e.click()); await W(600);
 		ok('关掉定时重启' + T, S.calls.filter((c) => c.m === 'sched_set').pop().p.reboot.on === false && /已关掉定时重启/.test(await page.textContent('#toast')));

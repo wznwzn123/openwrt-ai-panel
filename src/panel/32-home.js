@@ -388,7 +388,7 @@ function renderQuick(el, after) {
 	const mine = quickItems();
 	if (mine) {
 		el.innerHTML = mine.length ? mine.map(quickTile).join('') : '<div class="qgh">还没有快捷操作</div>';
-		el.onclick = (e) => { const b = e.target.closest('[data-q],[data-qp]'); if (!b) return; if (after) after(); if (b.dataset.qp) go(b.dataset.qp); else runQuick(b.dataset.q, b); };
+		el.onclick = (e) => { const b = e.target.closest('[data-q],[data-qp]'); if (!b) return; if (after) after(); if (b.dataset.qp) go(b.dataset.qp, 'menu'); else runQuick(b.dataset.q, b); };
 		return;
 	}
 	el.innerHTML = QUICK.map((q) => (q.g ? `<div class="qgh">${esc(q.g)}</div>` : `<button class="qbtn" data-q="${q.k}" aria-label="${esc(q.n || q.t)}"><i style="--qc:${q.col}">${QI(q.i)}</i><span>${esc(q.t)}</span></button>`)).join('');
@@ -603,7 +603,7 @@ dockDraw();
 $('dock').onclick = async (e) => {
 	const b = e.target.closest('[data-d]'); if (!b) return;
 	const d = b.dataset.d;
-	if (d === 'dev' || d === 'mon' || d === 'ndiag') return go(d);
+	if (d === 'dev' || d === 'mon' || d === 'ndiag') return go(d, 'menu');
 	const a = pxAct();
 	if (d === 'restart') {
 		if (!a) return toast('这台路由器没装代理插件');

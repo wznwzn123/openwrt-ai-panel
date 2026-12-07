@@ -57,7 +57,7 @@
 <header class="top" id="topbar">
 	<div class="topin">
 		<div class="brand">
-			<button class="logo toplogo" id="menuBtn" type="button" aria-label="打开菜单"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></button>
+			<span class="tbl" id="tbl"><button class="tbk" id="backBtn" type="button" aria-label="返回" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="logo toplogo" id="menuBtn" type="button" aria-label="打开菜单"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></button></span>
 			<div class="tid"><div class="title" id="topSub">正在连接…</div><div class="sub" id="statusPill" role="button" tabindex="0" aria-label="状态：连接中，点一下刷新"><i class="dot" id="statusDot"></i><span id="statusText">连接中</span><span class="tsep" aria-hidden="true">·</span><span id="pageTitle">我的路由器</span></div></div>
 		</div>
 		<div class="actions">
@@ -403,15 +403,13 @@
 
 <!-- 断线记录 -->
 <section class="page" id="p-wd"><div id="wdBody"></div></section>
-<!-- 特色功能（6.0 第 70 项：以前叫「自动任务」） -->
+<!-- 特色功能（6.0 第 70 项：以前叫「自动任务」；12/07 用户选 A「一页看完」重做，演示 design/auto-1207）：
+     状态卡片（开了几项、要处理的、最近自动做过的 3 件事）→ 入口方块 → 定时 → 自动处理 5 组（点一行就地展开说明和详细设置）。电脑上左右两栏 -->
 <section class="page" id="p-auto">
-	<div class="hero">
-		<div class="herohead"><h1>特色功能</h1><span class="pill" id="auPill">—</span></div>
-		<div id="auNew"></div>
+	<div class="aucols">
+		<div class="aucl"><div id="auSt"></div><div id="auGo"></div><div id="scBox"></div></div>
+		<div class="aucr" id="auCard"></div>
 	</div>
-	<div id="auGo"></div>
-	<div id="scBox"></div>
-	<div id="auCard"><section class="card"><div class="muted" style="font-size:13px">读取中…</div></section></div>
 </section>
 
 <!-- 系统 -->

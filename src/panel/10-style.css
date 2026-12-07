@@ -1274,8 +1274,8 @@ svg.skn{border-radius:10px;border-top-color:transparent}
 .aicrow>span:first-child{display:flex;align-items:center;gap:10px;color:var(--text)!important;font-weight:600;min-width:0;flex:1 1 auto!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aicrow>span:last-child{flex:none;font-weight:400}
 .aist>.file{border-top:.5px solid var(--line)}
-.aimono{--c:#5e5ce6;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);font-weight:700;font-size:14px;letter-spacing:-.02em}
-:root.dark .aimono{background:color-mix(in srgb,var(--c) 26%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.aimono{--c:#5e5ce6;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--fill);background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);font-weight:700;font-size:14px;letter-spacing:-.02em}
+:root.dark .aimono{background:var(--fill);background:color-mix(in srgb,var(--c) 26%,transparent);color:var(--c);color:color-mix(in srgb,var(--c) 70%,#fff)}
 .aimono.s{width:28px;height:28px;border-radius:9px;font-size:12px}
 .aiseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--fill);border-radius:11px;padding:2px;margin:0 0 12px}
 .aiseg .chip{text-align:center;padding:7px 4px;background:none;border-radius:9px;font-weight:600;color:var(--muted)}
@@ -1320,3 +1320,112 @@ button.aitile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;
 .aiintro h3{margin:0 0 6px;font-size:18px}
 .aiintro p{margin:0;font-size:14px;line-height:1.6}
 .navnew{margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:var(--danger);border-radius:99px;padding:1px 7px;flex:none}
+/* ---------- 12/07 特色功能页（用户看演示选 A「一页看完」，design/auto-1207）：状态卡片、入口方块、定时、自动处理（点一行就地展开）---------- */
+.nw{white-space:nowrap}
+#p-auto .aucols>div{min-width:0}
+#p-auto .aucl>div:first-child>.aust{margin-top:4px}
+@media(min-width:1060px){#p-auto .aucols{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:0 22px;align-items:start}#p-auto .aucr>.sectitle:first-child{margin-top:4px}}
+.aust{padding:14px 16px 4px}
+.austhd{display:flex;align-items:center;gap:12px;padding-bottom:12px}
+.austhd>div{flex:1;min-width:0}
+.austhd b{display:block;font-size:17px;font-weight:700;line-height:1.35;letter-spacing:-.01em}
+.austhd .muted{display:block;font-size:13px;margin-top:2px}
+.austhd .aun{font-variant-numeric:tabular-nums}
+.austic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--brand);transition:background-color .3s var(--ease),color .3s var(--ease)}
+.austic.ok{background:var(--oksoft);color:var(--okt)}.austic svg{width:22px;height:22px}
+.auev,.auwr{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 0;border:0;border-top:.5px solid var(--line);background:none;text-align:left;font:inherit;font-size:14px;line-height:1.45;color:var(--text)}
+.auwr{color:var(--warnt);cursor:pointer;border-radius:0}
+.auevi{--c:#0a84ff;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;margin-top:-3px;background:var(--fill);background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+:root.dark .auevi{background:var(--fill);background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--c);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.auevi svg{width:16px;height:16px}
+.auevt{flex:1;min-width:0}
+.auevt>b{display:block;font-weight:500;text-wrap:pretty;overflow-wrap:anywhere}
+.auevt>span{display:block;font-size:12.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auwr .auevt>b{font-weight:600}.auwr .auevt>span{color:var(--warnt);opacity:.85}
+.aumgo{flex:none;font-size:20px;line-height:1.1;color:var(--warnt)}
+.auevm{flex:none;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.aust .auall{border-top:.5px solid var(--line)!important;padding:12px 2px!important;margin:0!important;background:none!important;border-radius:0}
+.aust .auall>.muted{font-size:18px}
+.aust .auevi.sk{border-radius:9px}.aust .auevt .sk{margin-top:3px}
+/* 入口方块：3 个一行，只写名字（用户 12/07 没要入口上的状态） */
+.autl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.aut{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;padding:12px 11px 11px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);text-align:left;font:inherit;color:var(--text);cursor:pointer}
+.aut b{display:block;max-width:100%;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aumono{--c:#5e5ce6;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--fill);background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+:root.dark .aumono{background:var(--fill);background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--c);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.aumono svg{width:17px;height:17px}
+@media(max-width:340px){.autl{gap:7px}.aut{padding:11px 9px 10px}.aut b{font-size:14px}}
+/* 开关一行：名字 + 状态 + 开关；点名字那块展开说明和详细设置 */
+.augh{font-size:13px;font-weight:600;color:var(--muted);margin:16px 6px 7px}
+.sectitle+.augh{margin-top:4px}
+.card.aulst{padding:0 14px}
+.aur{border-top:.5px solid var(--line);border-radius:0}
+.aulst>.aur:first-child{border-top:0}
+.aurh{display:flex;align-items:center;gap:10px}
+.aurh>.sw,.aurh>.pill{flex:none}
+.aurb{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:12px 0;min-height:52px;border:0;border-radius:0;background:none;text-align:left;font:inherit;color:var(--text);cursor:pointer}
+.aurb:disabled{cursor:default;opacity:1}
+.aurn{flex:1;min-width:0}
+.aurn>b{display:block;font-size:15px;font-weight:600;line-height:1.38;text-wrap:pretty}
+.aust2{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aust2:empty{display:none}.aust2.w{color:var(--warnt)}
+.auchev{width:15px;height:15px;flex:none;display:grid;color:var(--muted);opacity:.65}
+.auchev svg{width:15px;height:15px}
+.aur.open>.aurh .auchev{transform:rotate(90deg)}
+.aur.tgo>.aurh .auchev{animation:auChO .3s var(--in) both}.aur.tgc>.aurh .auchev{animation:auChC .3s var(--in) both}
+@keyframes auChO{from{transform:none}to{transform:rotate(90deg)}}@keyframes auChC{from{transform:rotate(90deg)}to{transform:none}}
+.aur.auna .aurb{cursor:pointer}
+.aursk{padding:14px 0;min-height:52px;justify-content:space-between}.aursk b.sk{font-size:15px}
+.ausw0{display:block;width:51px;height:31px;border-radius:99px!important}
+.aux{padding:0 0 14px}
+.auxp{margin:0;font-size:13.5px;line-height:1.65;color:var(--muted);text-wrap:pretty}
+.aux .subhd{margin:14px 0 2px;padding-top:0;border-top:0;color:var(--muted)}
+.notice.auntc{margin:10px 0 0;font-size:13.5px;line-height:1.6}
+/* 按钮跟上面的黄条留间距（12/07 演示里用户圈出来贴在一起） */
+.btn.aubig{display:block;width:100%;margin:10px 0 0;padding:12px 16px;border-radius:13px;font-size:15px;color:var(--brand);background:var(--fill)}
+.aufoot{font-size:12.5px;color:var(--muted);margin:12px 6px 0;line-height:1.55}
+.auflash{animation:auFl 1.2s var(--ease)}
+@keyframes auFl{0%,100%{background:transparent}25%{background:var(--soft)}}
+.aubanr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:.5px solid var(--line)}
+.aux .banlist{margin:0}.aux .banlist>.aubanr:first-child{border-top:0}
+.aubanr>span{min-width:0}.aubanr b{display:block;font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.aubanr .muted{display:block;font-size:12.5px;margin-top:1px}
+.austa{margin:0 0 12px}
+.auro{font-size:13px}
+/* 节点挂了自动换：展开后的详细设置 */
+.aukvs{margin-top:10px;border-radius:12px;background:var(--fill);padding:0 12px}
+.aukvr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px;min-height:42px}
+.aukvr:first-child{border-top:0}
+.aukvr>.muted{flex:none;font-size:13.5px}
+.aukvr>span:last-child{font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.auval{display:inline-flex;align-items:center;gap:4px;max-width:62%;padding:3px 9px;border:0;border-radius:8px;background:var(--card);color:var(--brand);font:inherit;font-weight:600;font-size:14px;cursor:pointer;transition:transform .55s var(--bnc)}
+.auval>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auval:active{transform:scale(.92);transition-duration:.1s}
+.auval svg{width:13px;height:13px;flex:none}
+.auhist>.auhr:first-child{border-top:0}
+.auhr{padding:8px 0;border-top:.5px solid var(--line);font-size:14px;line-height:1.45}
+.auhr>span{display:block}
+.auhr i{font-style:normal;font-size:11.5px;font-weight:600;color:var(--warnt);background:var(--wsoft);border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.auhr .muted{font-size:12.5px;margin-top:1px;font-variant-numeric:tabular-nums}
+.audry{display:block;font-size:12.5px;margin-top:3px;opacity:.8}
+.auolst{border-radius:14px;background:var(--fill);padding:0 12px}
+.auolst .file{background:none;margin:0;border-radius:0;padding:11px 0;border-top:.5px solid var(--line)}
+.auolst .file:first-child{border-top:0}
+.auolst .file .muted{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auokm{color:var(--brand);flex:none;display:grid}.auokm svg{width:20px;height:20px}
+/* 按压回弹（跟列表行、按钮一样） */
+.aurb,.auwr,.aut{transition:background-color .18s var(--ease),transform .55s var(--bnc)}
+.aurb:not(:disabled):active,.auwr:active{transform:scale(.985);transition-duration:.1s;transition-timing-function:var(--ease)}
+.aut:active{transform:scale(.95);transition-duration:.1s;transition-timing-function:var(--ease)}
+html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(--fill)}
+@media(prefers-reduced-motion:reduce){.aur.tgo>.aurh .auchev,.aur.tgc>.aurh .auchev,.auflash{animation:none}}
+/* 12/07 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮 */
+.top .tbl{position:relative;width:38px;height:38px;flex:none;display:block}
+.top .tbl>button{position:absolute;top:0;right:0;bottom:0;left:0;transition:opacity .22s var(--ease),transform .42s var(--bnc2)}
+.top .tbk{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);color:var(--brand);cursor:pointer}
+.top .tbk svg{width:22px;height:22px}
+.top .tbl.sub>.toplogo,.top .tbl:not(.sub)>.tbk{opacity:0;pointer-events:none}
+.top .tbl.sub>.toplogo{transform:scale(.6) rotate(-25deg)}
+.top .tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
+.top .tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
+@media(prefers-reduced-motion:reduce){.top .tbl>button{transition:none}}

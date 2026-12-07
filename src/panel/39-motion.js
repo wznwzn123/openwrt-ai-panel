@@ -151,7 +151,7 @@ function roll(el, v, fmt) {
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
 const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
 const RIP_END = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'scroll'];
-const RIP_SEL = 'button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
+const RIP_SEL = '.aurb:not(:disabled),.auwr,.aut,button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
 	addEventListener('pointerdown', (e) => {
@@ -427,7 +427,7 @@ function pgSlide(old, nw, back) {
    不做：减少动态效果、页面在后台、自己会滚的数字（roll）、骨架放上去的那一下、终端 / 日志这类大块文字、标了 data-nomx 的 */
 const MX = { off: 0, q: null };
 const MXE = 'cubic-bezier(.2,.7,.3,1)';
-const MX_ROW = '.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.dvtile,.urow,.usdev,.wfgr';
+const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.dvtile,.urow,.usdev,.wfgr';
 const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
 const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
 const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;

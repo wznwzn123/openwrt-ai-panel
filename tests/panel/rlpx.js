@@ -51,7 +51,7 @@ const txt = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textC
 const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="auto"]'); await page.waitForTimeout(900); };
 const loadAgain = async (page) => { await page.reload(); await page.waitForTimeout(1200); await goWd(page); };
 const goWdReal = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(900); };
-const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPill')?.textContent, rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
+const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPill')?.textContent, rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('.aurh input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
 
 (async () => {
 	const browser = await chromium.launch();
@@ -67,9 +67,9 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 			({ page, ctx } = await open(browser, { vp: { width: w, height: h }, mobile: w < 800, dark, storage: { rp_page: 'auto' } }));
 			await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
 			const it = page.locator('#auCard [data-au="rlpx"]');
-			const st = (await it.locator('.austate').count()) ? (await it.locator('.austate').textContent()).trim() : '';
-			ok(`［${tag} ${cn}］在「网络」里，开关 ${x.on ? '开' : '关'}，标题后面写「${want}」`, (await it.count()) === 1 && (await it.locator('input').isChecked()) === (x.on !== false) && st === want, st);
-			ok(`［${tag} ${cn}］不横向滚动、开关不被挤出去`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await it.evaluate((e) => { const s = e.querySelector('.sw').getBoundingClientRect(), r = e.getBoundingClientRect(); return s.right <= r.right + 1 && s.left > r.left; }));
+			const st = (await it.locator('.aust2').count()) ? (await it.locator('.aust2').textContent()).trim() : '';
+			ok(`［${tag} ${cn}］在「网络」里，开关 ${x.on ? '开' : '关'}，标题后面写「${want}」`, (await it.count()) === 1 && (await it.locator('.aurh input').isChecked()) === (x.on !== false) && st === want, st);
+			ok(`［${tag} ${cn}］不横向滚动、开关不被挤出去`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await it.evaluate((e) => { const s = e.querySelector('.aurh > .sw').getBoundingClientRect(), r = e.getBoundingClientRect(); return s.right <= r.right + 1 && s.left > r.left; }));
 			await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
 			await page.screenshot({ path: path.join(OUT, `rlpx-${cn}-${w}${dark ? '-dark' : ''}.png`) });
 			await ctx.close();
@@ -83,11 +83,11 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 		await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
 		const it = page.locator('#auCard [data-au="rlpx"]');
 		await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
-		await it.locator('.sw').click(); await page.waitForTimeout(1200);
+		await it.locator('.aurh > .sw').click(); await page.waitForTimeout(1200);
 		const box = await page.locator('.modal h3').count() ? (await page.locator('.modal h3').first().textContent()).trim() : '';
 		ok(`［打开 ${cn}］${need ? '弹「重启 OpenClash」' : '不弹框'}`, need ? box === '重启 OpenClash' : box === '', box);
 		if (click) { await page.click(`.modal [data-v="${click}"]`); await page.waitForTimeout(800); }
-		ok(`［打开 ${cn}］${click === 'true' ? '调了 ocf_setup' : '没调 ocf_setup'}，开关开着`, WIFI.ocf.length === (click === 'true' ? 1 : 0) && (await it.locator('input').isChecked()), 'ocf ' + WIFI.ocf.length);
+		ok(`［打开 ${cn}］${click === 'true' ? '调了 ocf_setup' : '没调 ocf_setup'}，开关开着`, WIFI.ocf.length === (click === 'true' ? 1 : 0) && (await it.locator('.aurh input').isChecked()), 'ocf ' + WIFI.ocf.length);
 		await ctx.close();
 	}
 	await browser.close();

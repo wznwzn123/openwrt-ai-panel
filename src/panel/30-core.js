@@ -481,9 +481,23 @@ function hsNav(p, how) {
 	if (how === 'pop') return;
 	if (how === 'boot') { HS.ready = true; hsSet({ p, root: 1 }); return; }
 	if (!HS.ready || p === page) return;
-	if (hsAdopt({ p }) || hsS().side) return hsSet({ p });
-	if (hsAct()) hsSet({ p }, true);
+	// 12/07 从菜单（侧边菜单、底部快捷栏、快捷里的页面）进的记 mr：左上角照旧是菜单按钮；从别的页面点进来的左上角是返回
+	const st = how === 'menu' ? { p, mr: 1 } : { p };
+	if (hsAdopt(st) || hsS().side) return hsSet(st);
+	if (hsAct()) hsSet(st, true);
 }
+/* ---------- 12/07 左上角返回按钮（用户：「有些地方点进去的话，建议加个返回按钮。这样也可以方便苹果用户或者浏览器要不然就是电脑」）----------
+   从别的页面点进来的（特色功能 → Wi-Fi、首页卡片 → 实时监控……）：左上角菜单按钮换成返回按钮（菜单图标转着缩小，返回从右边弹进来），点了回上一页；
+   从菜单进的（侧边菜单、底部快捷栏、快捷里的页面）和刚打开面板的那页：照旧是菜单按钮。全部页面都一样，判断看这一步历史记录（hsS） */
+const hsSub = () => { const s = hsS(); return !!(HS.ready && s.cmcp && s.p === page && !s.root && !s.mr && !s.m && !s.side); };
+function topBack() {
+	const t = $('tbl'); if (!t) return;
+	const sub = hsSub();
+	t.classList.toggle('sub', sub);
+	$('backBtn').tabIndex = sub ? 0 : -1; $('menuBtn').tabIndex = sub ? -1 : 0;
+	$('menuBtn').setAttribute('aria-hidden', sub ? 'true' : 'false'); $('backBtn').setAttribute('aria-hidden', sub ? 'false' : 'true');
+}
+$('backBtn').onclick = () => { if (hsSub()) history.back(); else go('home', 'menu'); };
 // opts.compact：打开面板时自己弹出来的（必须更新、重要公告、反馈有回复）——手机上也是居中的小卡片，不占满屏幕；
 // 长内容放在卡片里的 .cscroll 里上下滑，按钮一直在下面
 // 打开面板时要自己弹出来的（新手引导、必须更新、重要公告、反馈回复）一个接一个：前一个关掉马上出下一个（用户 11/26）
@@ -974,6 +988,7 @@ async function go(p, how) {
 	hsNav(p, how);
 	const prev = page;
 	page = p;
+	topBack();
 	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
@@ -1037,16 +1052,16 @@ $('sidenav').addEventListener('click', (e) => {
 	if (b) {
 		if (b.dataset.p === page && page.startsWith('k:')) { sideOpen(false); return; }
 		const mp = b.dataset.mp;
-		go(b.dataset.p);
+		go(b.dataset.p, 'menu');
 		// 搜出来的敏感信息：验证过的直接打开那一项；没验证的停在我的主页，滚到验证那里
 		if (mp) setTimeout(() => { const t = document.querySelector('#meBox [data-mp="' + mp + '"]') || document.querySelector('#meBox [data-pwf], #meBox .mp-lock'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (t.dataset.mp === mp) t.click(); } }, 900);
 	}
 });
 $('sideQ').addEventListener('input', renderNav);
-$('sideQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('sidenav').querySelector('button[data-p]'); if (b && $('sideQ').value.trim()) { $('sideQ').value = ''; go(b.dataset.p); renderNav(); } } });
+$('sideQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('sidenav').querySelector('button[data-p]'); if (b && $('sideQ').value.trim()) { $('sideQ').value = ''; go(b.dataset.p, 'menu'); renderNav(); } } });
 renderNav();
 // 顶栏 logo 就是菜单按钮（#menuBtn）：手机上打开菜单；电脑上菜单一直在左边，点了回概览
-$('menuBtn').onclick = () => (matchMedia('(min-width:900px)').matches && document.body.classList.contains('app') ? go('home') : sideOpen(true));
+$('menuBtn').onclick = () => (matchMedia('(min-width:900px)').matches && document.body.classList.contains('app') ? go('home', 'menu') : sideOpen(true));
 $('scrim').onclick = () => sideOpen(false);
 // 从屏幕左边缘往右滑：能返回就返回（苹果手机添加到主屏幕后没有系统的侧滑返回），已经在第一页就打开菜单。
 // 苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢
@@ -1057,7 +1072,7 @@ $('scrim').onclick = () => sideOpen(false);
 	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24; x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
 	addEventListener('touchend', (e) => {
 		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
-		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { const s = hsS(); if (s.cmcp && !s.root && HS.ready) history.back(); else sideOpen(true); return; }
+		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
 		if (dx < -60) sideOpen(false);
 	}, { passive: true });
 })();

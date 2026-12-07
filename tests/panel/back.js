@@ -125,11 +125,13 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('苹果手机 Safari：左边缘右滑不开菜单（那是 Safari 的返回）', !(await page.evaluate(() => document.getElementById('side').classList.contains('open'))));
 	// 苹果手机添加到主屏幕：没有系统侧滑返回，面板自己做
 	page = await mk(IPH, { solo: true });
-	await nav(page, 'dev', '设备');
+	// 12/07 用户看演示定：从别的页面点进来的，左边缘右滑 = 返回（左上角也是返回按钮）；从菜单进的，左边缘右滑开菜单（左上角是菜单按钮）
+	await nav(page, 'auto', '特色功能');
+	await page.click('#auGo [data-augo="traf"]'); await page.waitForTimeout(900);
 	await swipe(page); await page.waitForTimeout(800);
-	ok('添加到主屏幕：左边缘往右滑 = 返回上一页', (await title(page)) === t0, await title(page));
+	ok('添加到主屏幕：从别的页面点进来的，左边缘往右滑 = 返回上一页', (await title(page)) === '特色功能', await title(page));
 	await swipe(page); await page.waitForTimeout(500);
-	ok('添加到主屏幕：已经在第一页时，左边缘右滑打开菜单', await page.evaluate(() => document.getElementById('side').classList.contains('open')));
+	ok('添加到主屏幕：从菜单进的页面，左边缘右滑打开菜单', await page.evaluate(() => document.getElementById('side').classList.contains('open')));
 	// 安卓：先回上一页，到第一页才提示「再按一次退出」
 	page = await mk(AND);
 	await page.click('#pageTitle'); await page.waitForTimeout(200);
