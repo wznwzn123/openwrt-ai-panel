@@ -58,7 +58,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		await page.goto('http://localhost:8209/panel/'); await W(1500);
 		const txt = async (s) => ((await page.textContent(s).catch(() => '')) || '').replace(/\s+/g, ' ');
 		// 去上网统计这一页：手机上先点左上角开菜单；已经在这一页就点顶上的「在线」刷新
-		const goU = async () => { if ((await page.evaluate(() => document.querySelector('#p-usage')?.classList.contains('on') || false))) { await page.click('#statusPill'); await W(1300); return; } if (!(await page.evaluate(() => { const r = document.querySelector('#sidenav [data-p="usage"]').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; }))) { await page.click('#menuBtn'); await W(600); } await page.click('#sidenav [data-p="usage"]'); await W(1300); };
+		const goU = async () => { if ((await page.evaluate(() => document.querySelector('#p-usage')?.classList.contains('on') || false))) { await page.click('#statusPill'); await W(1300); return; } if (!(await page.evaluate(() => { const r = document.querySelector('#sidenav [data-p="usage"]').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; }))) { await page.evaluate(() => document.getElementById('menuBtn').click()); await W(600); } await page.click('#sidenav [data-p="usage"]'); await W(1300); };
 		const sw = () => page.evaluate(() => document.documentElement.scrollWidth);
 		ok('菜单「状态」里有「上网统计」，标题对' + T, (await page.locator('#sidenav [data-p="usage"]').count()) === 1 && (await txt('#pageTitle')) === '上网统计');
 		// 1. 没打开

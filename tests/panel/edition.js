@@ -31,7 +31,7 @@ const handler = (req, res) => { let b = ''; req.on('data', (d) => (b += d)); req
 }); };
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const noH = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_hub', 'https://hub.example'); };
+const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_hub', 'https://hub.example'); localStorage.setItem('rp_aic1', '1'); }; // rp_aic1：「接入 AI」第一次打开的小卡片不来挡（mock 的 whoami 一律 ai:true）
 (async () => {
 	const s1 = http.createServer(handler), s2 = http.createServer(handler);
 	await new Promise((r) => s1.listen(9906, r)); await new Promise((r) => s2.listen(8198, r));
@@ -116,7 +116,7 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		await page.locator('.modal.compact [data-v="go"]').click(); await W(500);
 		ok('点「看看」：换版本里第一项是「打开 AI 功能」', /打开 AI 功能/.test(await page.locator('.modal').last().textContent()));
 		await page.reload(); await W(3000);
-		ok('提示只弹一次', !(await page.locator('.modal.compact').count()));
+		ok('提示只弹一次', !(await page.locator('.modal.compact').count()), await page.locator('.modal.compact').last().textContent().catch(() => ''));
 		await ctx.close();
 	}
 	// 托管服务到期

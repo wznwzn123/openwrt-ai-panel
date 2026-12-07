@@ -52,7 +52,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.screenshot({ path: path.join(SHOT, `apps-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#apView [data-v="soft"]'); await W(300);
 		ok('软件：cloudflared（面板要用，没有「卸载」）' + T, (await rows.count()) === 1 && !(await page.locator('#apList .aprow[data-n="cloudflared"] [data-rm]').count()) && /软件/.test(await page.textContent('#apTitle')));
-		await page.click('#apView [data-v="dep"]'); await W(300);
+		await page.click('#apView [data-v="dep"]'); await W(650); // 上一类的行淡出完（淡出的影子也是 .aprow）
 		ok('依赖：ruby（被使用，没有「卸载」）' + T, (await rows.count()) === 1 && !(await page.locator('#apList .aprow[data-n="ruby"] [data-rm]').count()));
 		await page.click('#apView [data-v="rom"]'); await W(650); // 12/02 换分类时上一类的行淡出完
 		ok('系统：固件自带的' + T, (await rows.count()) === 1 && (await page.locator('#apList .aprow[data-n="luci-app-firewall"]').count()) === 1);
@@ -78,7 +78,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('卸 OpenClash 前确认：一句话说代理会停' + T, /卸载 OpenClash/.test(mt) && /代理会停，节点、规则等页面不可用/.test(mt), mt);
 		await page.screenshot({ path: path.join(SHOT, `apps-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(400);
-		const ts = await page.evaluate(() => { const t = document.getElementById('toast'); return { cls: t.className, txt: t.textContent, an: getComputedStyle(t, '::before').animationName }; });
+		const ts = await page.evaluate(() => { const t = document.getElementById('toast'); return { cls: t.className, txt: t.textContent, an: getComputedStyle(t.querySelector('.tic')).animationName }; });
 		ok('卸载中：灵动岛写「正在卸载…」，转圈' + T, /busy/.test(ts.cls) && ts.txt === '正在卸载…' && ts.an === 'toastSpin', JSON.stringify(ts));
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, 'toast-busy-dark.png'), clip: { x: 0, y: 0, width: w, height: 200 } });
 		await W(1500);

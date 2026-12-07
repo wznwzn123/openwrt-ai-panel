@@ -140,7 +140,8 @@ const OUT = path.join(__dirname, 'shots');
 		await p.locator('#ntPin .ntact', { hasText: 'App 新版本' }).locator('[data-pa="app"]').click(); await p.waitForTimeout(300);
 		ok('点 App 新版本：提示回 App 首页更新', /App 首页/.test(await p.textContent('#toast')));
 		// 侧边栏
-		await p.click('#menuBtn'); await p.waitForTimeout(500);
+		// 12/07 起从铃铛点进来的通知页左上角是返回按钮（菜单按钮藏在下面）：测试里直接叫菜单出来
+		await p.evaluate(() => document.getElementById('menuBtn').click()); await p.waitForTimeout(500);
 		const nav = await p.textContent('#sidenav');
 		ok('侧边栏有「消息与帮助」分组：通知、实时联系开发者、我的反馈', /消息与帮助/.test(nav) && /通知/.test(nav) && /实时联系开发者/.test(nav) && /我的反馈/.test(nav));
 		await p.screenshot({ path: path.join(OUT, 'nt-side' + sfx + '.png') });
