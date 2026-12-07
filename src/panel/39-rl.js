@@ -36,7 +36,7 @@ async function rlSheet(d) {
 			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
 			busy(save, async () => {
 				// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
-				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && ME_ROLE.role !== 'sub');
+				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && !c.oc.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不提示重启
 				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
 				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
 				DRL = r; close('ok');

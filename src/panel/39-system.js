@@ -831,6 +831,8 @@ function setAuto(lb) {
 	busy(null, async () => {
 		try {
 			await loadAuto({ set: true, [k]: on }); toast((on ? '已开启：' : '已关闭：') + (it ? it.t : ''));
+			// 12/07 打开「限速也管直连」、有被限速的设备或访客、OpenClash 里那段还没设置过：照旧先问再重启 OpenClash（用户弹窗定）；取消就先不设置，开关照旧开着
+			if (k === 'rlpx' && on && AU.d?.rlpx?.need && ME_ROLE.role !== 'sub') { if (await ocfSetup(true)) setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			// 用的是 Nikki：打开隧道直连后问要不要现在重启（不重启就等它下次重启）
 			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '还没生效') {
 				if (await confirmBox('现在重启 Nikki？', '重启后马上生效，断网 10–30 秒；不重启就等它下次重启。', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }

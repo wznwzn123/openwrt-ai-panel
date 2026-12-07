@@ -7113,7 +7113,7 @@ async function rlSheet(d) {
 			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
 			busy(save, async () => {
 				// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
-				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && ME_ROLE.role !== 'sub');
+				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && !c.oc.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不提示重启
 				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
 				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
 				DRL = r; close('ok');
@@ -8736,6 +8736,8 @@ function setAuto(lb) {
 	busy(null, async () => {
 		try {
 			await loadAuto({ set: true, [k]: on }); toast((on ? '已开启：' : '已关闭：') + (it ? it.t : ''));
+			// 12/07 打开「限速也管直连」、有被限速的设备或访客、OpenClash 里那段还没设置过：照旧先问再重启 OpenClash（用户弹窗定）；取消就先不设置，开关照旧开着
+			if (k === 'rlpx' && on && AU.d?.rlpx?.need && ME_ROLE.role !== 'sub') { if (await ocfSetup(true)) setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			// 用的是 Nikki：打开隧道直连后问要不要现在重启（不重启就等它下次重启）
 			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '还没生效') {
 				if (await confirmBox('现在重启 Nikki？', '重启后马上生效，断网 10–30 秒；不重启就等它下次重启。', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
@@ -12009,7 +12011,7 @@ function guPxRow(g) {
 }
 // 第一次设置「进 OpenClash」（访客、被限速的设备）：重启 OpenClash，等它起来
 const OCF_TXT = '代理断 10 到 30 秒\n被限速的设备和访客以后也经过它\nOpenClash 卡住时这些设备会断网';
-const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && ME_ROLE.role !== 'sub');
+const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && !px.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不设置
 let OCF_W = 0;
 async function ocfWait() {
 	const me = ++OCF_W;

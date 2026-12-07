@@ -18,7 +18,10 @@ const TR = { on: true, via: 'proxy', at: 1, why: '经「Final」连 Cloudflare 5
 fs.writeFileSync(SB + '/cmcp-route', `#!/bin/sh\necho "$*" >> ${LOG}\n[ "$1" = --tunstatus ] && echo '${JSON.stringify(TR)}'\nexit 0\n`);
 fs.writeFileSync(SB + '/cmcp-tunbypass', `#!/bin/sh\n[ "$1" = status ] && { [ -f ${E}/tunbypass.off ] && echo "已关闭：x" || echo 已开启; }\nexit 0\n`);
 fs.writeFileSync(SB + '/cmcp-guard', '#!/bin/sh\necho "{}"\n');
-for (const f of ['cmcp-proxy', 'cmcp-route', 'cmcp-tunbypass', 'cmcp-guard']) fs.chmodSync(SB + '/' + f, 0o755);
+// 12/07「限速也管直连」：假的 cmcp-ratelimit，ocst 照 off.rlpx 回开没开，apply 记一笔
+const RLOG = E + '/rl.log';
+fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\necho "$*" >> ${RLOG}\n[ "$1" = ocst ] && { [ -f ${E}/off.rlpx ] && on=false || on=true; echo "{\\"on\\":$on,\\"n\\":2,\\"guest\\":true,\\"run\\":true,\\"live\\":true,\\"low\\":null,\\"mem\\":null,\\"need\\":false}"; }\nexit 0\n`);
+for (const f of ['cmcp-proxy', 'cmcp-route', 'cmcp-tunbypass', 'cmcp-guard', 'cmcp-ratelimit']) fs.chmodSync(SB + '/' + f, 0o755);
 fs.writeFileSync(OCI, '#!/bin/sh\n');
 const cgi = (method, params, env = {}) => new Promise((z) => {
 	const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' });
@@ -55,6 +58,15 @@ try {
 	ok('关掉以后过 2 秒在后台跑一次 cmcp-route --tunnel（走着代理就切回直连）', /--tunnel/.test(fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : ''), fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '没有记录');
 	r = await cgi('auto', { set: true, tunroute: true });
 	ok('auto：再打开：删掉 off.tunroute', !fs.existsSync(E + '/off.tunroute') && r.result?.on?.tunroute === true);
+	r = await cgi('auto');
+	ok('auto：装了 OpenClash：带 rlpx（cmcp-ratelimit ocst），默认开着', r.result?.rlpx?.on === true && r.result?.rlpx?.n === 2 && r.result?.rlpx?.guest === true, JSON.stringify(r.result?.rlpx));
+	fs.rmSync(RLOG, { force: true });
+	r = await cgi('auto', { set: true, rlpx: false });
+	ok('auto：关掉限速也管直连：放 off.rlpx、马上跑一次 cmcp-ratelimit apply，回来的 rlpx.on 是 false', fs.existsSync(E + '/off.rlpx') && /^apply/m.test(fs.readFileSync(RLOG, 'utf8')) && r.result?.rlpx?.on === false, (fs.existsSync(RLOG) ? fs.readFileSync(RLOG, 'utf8') : '') + JSON.stringify(r.result?.rlpx));
+	r = await cgi('auto', { set: true, rlpx: true });
+	ok('auto：再打开：删掉 off.rlpx', !fs.existsSync(E + '/off.rlpx') && r.result?.rlpx?.on === true);
+	r = await cgi('auto', {}, { CMCP_OC_INIT: E + '/nope' });
+	ok('auto：没装 OpenClash：没有 rlpx', r.result?.rlpx === null, JSON.stringify(r.result?.rlpx));
 } finally {
 	fs.rmSync(E, { recursive: true, force: true });
 	fs.rmSync('/tmp/cmcp_px.json', { force: true });

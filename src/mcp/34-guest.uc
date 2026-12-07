@@ -154,7 +154,8 @@ function gu_px() {
 	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
 	// 还没生效、可用内存不到 60 MB：不让设置（12/05 内存保护第 3 层，跟 cmcp-ratelimit 的 MEM_SETUP 一样）
 	let mb = live ? null : CL.mem_mb();
-	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null };
+	// off：「限速也管直连」关着（12/07）：不进 OpenClash，面板不再提示设置、不重启 OpenClash
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null, off: !!stat(ETC + '/off.rlpx') };
 }
 // 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
 function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }

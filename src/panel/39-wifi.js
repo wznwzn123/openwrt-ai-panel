@@ -240,7 +240,7 @@ function guPxRow(g) {
 }
 // 第一次设置「进 OpenClash」（访客、被限速的设备）：重启 OpenClash，等它起来
 const OCF_TXT = '代理断 10 到 30 秒\n被限速的设备和访客以后也经过它\nOpenClash 卡住时这些设备会断网';
-const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && ME_ROLE.role !== 'sub');
+const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && !px.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不设置
 let OCF_W = 0;
 async function ocfWait() {
 	const me = ++OCF_W;

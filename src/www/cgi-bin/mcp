@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a3990c70dad3f598.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.459e96a1ddecd569.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3886,7 +3886,7 @@ P.px_delay = function(a) {
 };
 
 /* ---------- 自动处理的开关：内存不够时自动重启代理插件、隧道直连 Cloudflare ---------- */
-const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban'];
+const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban', 'rlpx'];
 // 12/05「隧道自动选线路」现在走哪条（cmcp-route --tunstatus）：只有装了 OpenClash、有隧道（不是本地版）才有，别的返回 null
 function tun_route_st() {
 	if (!stat(getenv('CMCP_OC_INIT') || '/etc/init.d/openclash') || stat(ETC + '/local') || !stat(SBIN + '/cmcp-route')) return null;
@@ -3894,6 +3894,12 @@ function tun_route_st() {
 	return type(r) == 'object' ? r : null;
 }
 P.tun_route = function() { return tun_route_st(); };
+// 12/07「限速也管直连」：装了 OpenClash 才有（cmcp-ratelimit ocst：开没开、几台设备、访客、内存不够退回中、要不要先设置一次）
+function rlpx_st() {
+	if (!stat(getenv('CMCP_OC_INIT') || '/etc/init.d/openclash') || !stat(SBIN + '/cmcp-ratelimit')) return null;
+	let r = null; try { r = json(trim(sh(SBIN + '/cmcp-ratelimit ocst').out)); } catch (e) {}
+	return type(r) == 'object' ? r : null;
+}
 // 默认关、要自己打开的（打开 = on.名字）：公网 IP 变化（宽带每天重拨的会天天推）
 const AUTO_OPTIN = ['ipchange'];
 P.auto = function(a) {
@@ -3919,6 +3925,8 @@ P.auto = function(a) {
 		if (a.autosw != null) { let f = D + '/autosw.json', c = cmcp_readj(f, { enabled: true }); c.enabled = !!a.autosw; cmcp_writej(f, c); }
 		// 关掉「隧道自动选线路」时正走着代理：马上切回直连（隧道要重连，等这次回答发出去再切）
 		if (a.tunroute === false) bg('sleep 2; ' + SBIN + '/cmcp-route --tunnel');
+		// 「限速也管直连」：马上按开关进出 OpenClash（关掉时断开已经进去的连接）。要先设置一次的由面板问过用户再调 ocf_setup
+		if (a.rlpx != null && stat(SBIN + '/cmcp-ratelimit')) sh(SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
 	}
 	let st = oc ? trim(sh('/usr/sbin/cmcp-tunbypass status').out) : '', off = trim(readfile(D + '/tunbypass.off') ?? '');
 	let act = null; for (let x in px.list ?? []) if (x.id == px.active) act = x;
@@ -3940,7 +3948,7 @@ P.auto = function(a) {
 		// 面板线路自动选择要「不走代理」（以前叫「拉黑名单」）规则集启用了才起作用（换路线就是刷新这个规则集）
 		route_ready: !!stat('/etc/init.d/openclash') ? bl_custom_ready() : null,
 		ban: ban ? { tool: ban.tool, ips: ban.ips } : null,
-		tr: tun_route_st(),
+		tr: tun_route_st(), rlpx: rlpx_st(),
 	};
 };
 
@@ -5325,7 +5333,8 @@ function gu_px() {
 	if (ready && it.running) try { live = !!api('GET', '/providers/rules', null, 4)?.providers?.cmcp_guard; } catch (e) {}
 	// 还没生效、可用内存不到 60 MB：不让设置（12/05 内存保护第 3 层，跟 cmcp-ratelimit 的 MEM_SETUP 一样）
 	let mb = live ? null : CL.mem_mb();
-	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null };
+	// off：「限速也管直连」关着（12/07）：不进 OpenClash，面板不再提示设置、不重启 OpenClash
+	return { kind: 'oc', name: it.name, run: !!it.running, ready, live, low: mb != null && mb < OCF_MEM ? mb : null, off: !!stat(ETC + '/off.rlpx') };
 }
 // 访客 Wi-Fi 开关、「走代理」变了：OpenClash 里面板的两个规则集跟着改（不用重启）。没设置过的不跑
 function gu_sync() { if (CL.ocf_ready() && stat(SBIN + '/cmcp-ratelimit')) bg(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1'); }

@@ -95,12 +95,14 @@ const HL_PKG = 'iptables-mod-hashlimit', HL_WHY = '缺限速模块 ' + HL_PKG;
  * 不满足、或者 OpenClash 的链跟想的不一样（找不到、复制不上），就全部撤掉：访客照常上网，只是直连的限不住（面板照旧提示）。
  * 名单变了只改 cmcp_ocm；看门狗每 30 秒核对一次，OpenClash 重启后自定义防火墙脚本里那一段马上补（cmcp-ratelimit oc）。 */
 const OCF_ST = TMP + '/cmcp_ocf.json', LOCK = TMP + '/cmcp_rl.lock';
+// 12/07「限速也管直连」开关（特色功能 → 网络，默认开）：关掉 = 放 off.rlpx，不进 OpenClash、马上断开已经进去的连接，只限走代理的（省内存）
+const OFF_F = E + '/off.rlpx';
 const MACRE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 /* 内存保护（12/05 用户路由器 416 MB、平时只剩 70 MB：一台手机 2000 多个连接进了 Clash，内存用光死机重启。用户弹窗定三层）：
  * 1. 每台设备（访客按每个 IP）同时最多 OCF_CONN 个连接进 Clash，超出的新连接照旧直连（不限速）。只在 nat 那条链上数（只看新连接）；
  *    mangle 每个包都过，conncount 每个包要把这台的连接扫一遍、同一个 jiffy 里还会重复记，不加（UDP 靠第 2 层）。防火墙没有这个模块就不加
  * 2. 可用内存低于 MEM_TRIP、隔 25 秒以上还低（看门狗 30 秒查一次 = 连续两次）：全部退回只限走代理的，断开它们在 Clash 里的连接腾内存，发通知；
- *    1 小时后可用内存回到 MEM_BACK 以上再进（12/06 用户定 80 → 65：用户那台平时只有 70–82 MB，80 退回一次就回不来；反复退回有一天 3 次挡着），一天第 3 次就停到第二天 0 点（看门狗原来的保护是剩 30 MB 重启 OpenClash，这一层要在它前面）
+ *    （12/07 起按开始进 OpenClash 前的可用内存算，见 ocf_mem）1 小时后可用内存回到 MEM_BACK 以上再进（12/06 用户定 80 → 65：用户那台平时只有 70–82 MB，80 退回一次就回不来；反复退回有一天 3 次挡着），一天第 3 次就停到第二天 0 点（看门狗原来的保护是剩 30 MB 重启 OpenClash，这一层要在它前面）
  * 3. 第一次设置时可用内存不到 MEM_SETUP 不让设（40-rl.uc 的 ocf_setup0、gu_px） */
 const OCF_CONN = 200, MEM_TRIP = 50, MEM_BACK = 65, MEM_SETUP = 60, MEMF = TMP + '/cmcp_ocf_mem.json', CCF = TMP + '/cmcp_ocf_cc';
 const NOW = () => +(getenv('CMCP_RL_NOW') ?? time());
@@ -154,6 +156,7 @@ function ocf_members(G) {
 function ocf_want(G, st) {
 	let m = ocf_members(G);
 	if (!length(m.nets) && !length(m.macs)) return { on: false, m, why: null };
+	if (stat(OFF_F)) return { on: false, m, why: 'off' };
 	st ??= oc_st();
 	if (!st.run) return { on: false, m, why: 'oc_off' };
 	if (!st.ready || !st.live) return { on: false, m, why: 'setup' };
@@ -324,11 +327,12 @@ function caps() {
 	if (st.run) {
 		let o = L.readj(OCF_ST, null), bad = o?.why && OC_FAIL[o.why] ? OC_FAIL[o.why] : null;
 		let ms = L.readj(MEMF, null), mb = mem_mb(), t = NOW();
-		oc = { run: true, ready: !!st.ready, live: !!st.live, global: st.mode == 'global', bad, mem: null, low: null };
+		oc = { run: true, ready: !!st.ready, live: !!st.live, global: st.mode == 'global', bad, mem: null, low: null, off: !!stat(OFF_F) };
 		// 内存保护：退回中（第 2 层）；还没设置、可用内存不到 60 MB（第 3 层，面板不再让设置）
 		if (ms?.until) oc.mem = { until: ms.until, mb: ms.mb, n: ms.n };
 		if (!oc.live && mb != null && mb < MEM_SETUP) oc.low = mb;
-		if (a && oc.live && !oc.global && !bad && !oc.mem) a = null;
+		if (a && oc.live && !oc.global && !bad && !oc.mem && !oc.off) a = null;
+		if (a && oc.off) a = '「限速也管直连」关着，只限走代理的';
 		// 320 宽的手机上一行放得下（12/05 截图：长了最后两个字掉到下一行）
 		if (a && oc.mem) a = '内存不够，只限走代理的，' + (ms.n >= 3 ? '明天再试' : (t >= ms.until ? '够了就恢复' : lhm(ms.until) + ' 再试'));
 		else if (a && oc.low != null) a = sprintf('内存只剩 %d MB，只能限走代理的', oc.low);
@@ -514,11 +518,16 @@ function ocf_mem(w) {
 	if (type(s) != 'object') s = {};
 	let save = () => writefile(MEMF, sprintf('%J', s));
 	if (s.day != lday(t)) { s.day = lday(t); s.n = 0; ch = true; }
+	// 12/07 用户弹窗定：按开始进 OpenClash 前的可用内存（base）算。平时就只剩 55 MB 的路由器，固定 50 MB 一开就退回、65 MB 退回了就回不来：
+	// 退回 = 比开始时少 15 MB 且低于 50（最低 35，要在看门狗 30 MB 重启 OpenClash 之前）；恢复 = 回到开始时减 5（40 到 65 之间）
+	if (!w.on && w.why != 'mem' && !s.until) { if (s.base != null) { delete s.base; ch = true; } }
+	else if (w.on && s.base == null && mb != null && !s.until) { s.base = mb; ch = true; }
+	let b = s.base ?? MEM_BACK + 15, trip = min(MEM_TRIP, max(35, b - 15)), back = min(MEM_BACK, max(40, b - 5));
 	if (s.until) {
-		if (t >= s.until && mb != null && mb >= MEM_BACK && s.n < 3) { delete s.until; delete s.mb; delete s.low; ch = true; out.back = true; }
+		if (t >= s.until && mb != null && mb >= back && s.n < 3) { delete s.until; delete s.mb; delete s.low; ch = true; out.back = true; }
 		else { if (ch) save(); if (w.on) { w.on = false; w.why = 'mem'; } return out; }
 	}
-	if (!w.on || mb == null || mb >= MEM_TRIP) {
+	if (!w.on || mb == null || mb >= trip) {
 		if (s.low) { delete s.low; ch = true; }
 		if (ch) save();
 		return out;
@@ -561,6 +570,8 @@ function apply0(force) {
 		r.oc = o.on;
 		if (o.why && OC_FAIL[o.why]) r.oc_why = OC_FAIL[o.why];
 	}
+	// 刚关掉「限速也管直连」：已经进了 Clash 的连接马上断开（用户 12/07 弹窗定：马上生效），设备重新连上就走直连、只限走代理的
+	if (w.why == 'off' && prev?.on) r.oc_kill = ocf_kill(P, G);
 	if (mt.trip) {
 		let k = ocf_kill(P, G);
 		notify('warn', sprintf('内存只剩 %d MB：限速暂时只管走代理的流量', mt.mb),
@@ -598,4 +609,10 @@ else if (cmd == 'oc') {
 	apply(false);
 }
 else if (cmd == 'off') off();
-else { print('用法：cmcp-ratelimit apply|check|sync|oc|caps|off\n'); exit(1); }
+// 特色功能里「限速也管直连」那一行要的：开没开、几台设备、访客、内存不够退回中、OpenClash 里那段生效没有、要不要先设置一次
+else if (cmd == 'ocst') {
+	let G = guest(), m = ocf_members(G), st = oc_st(), ms = L.readj(MEMF, null), mb = st.live ? null : mem_mb(), low = mb != null && mb < MEM_SETUP ? mb : null;
+	print(sprintf('%J\n', { on: !stat(OFF_F), n: length(m.macs), guest: !!length(m.nets), run: !!st.run, live: !!st.live, low,
+		mem: ms?.until ? { until: ms.until, n: ms.n } : null, need: !!st.run && !st.live && low == null && !!(length(m.macs) || length(m.nets)) }));
+}
+else { print('用法：cmcp-ratelimit apply|check|sync|oc|caps|ocst|off\n'); exit(1); }

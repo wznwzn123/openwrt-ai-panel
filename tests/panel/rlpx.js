@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { respond, WD, cloudStatus, AUTO } = require('./mock');
+const { respond, WD, cloudStatus, AUTO, WIFI } = require('./mock');
 
 const ROOT = (process.env.PANEL_WWW || path.join(__dirname, '..', '..', 'src', 'www'));
 const OUT = path.join(__dirname, 'shots');
@@ -74,6 +74,21 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 			await page.screenshot({ path: path.join(OUT, `rlpx-${cn}-${w}${dark ? '-dark' : ''}.png`) });
 			await ctx.close();
 		}
+	}
+	// 12/07 打开开关：有被限速的、OpenClash 里那段没设置过（need）→ 先问再重启 OpenClash；不用设置的不问；子账号不问
+	for (const [cn, need, click] of [['要设置、点重启', true, 'true'], ['要设置、点取消', true, 'false'], ['不用设置', false, null]]) {
+		WIFI.reset(); WIFI.g.px = { kind: 'oc', name: 'OpenClash', run: true, ready: false, live: false, low: null };
+		AUTO.rlpx = { on: false, n: 1, guest: false, mem: null, live: false, need };
+		const { page, ctx } = await open(browser, { vp: { width: 390, height: 844 }, mobile: true, storage: { rp_page: 'auto' } });
+		await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(1500);
+		const it = page.locator('#auCard [data-au="rlpx"]');
+		await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+		await it.locator('.sw').click(); await page.waitForTimeout(1200);
+		const box = await page.locator('.modal h3').count() ? (await page.locator('.modal h3').first().textContent()).trim() : '';
+		ok(`［打开 ${cn}］${need ? '弹「重启 OpenClash」' : '不弹框'}`, need ? box === '重启 OpenClash' : box === '', box);
+		if (click) { await page.click(`.modal [data-v="${click}"]`); await page.waitForTimeout(800); }
+		ok(`［打开 ${cn}］${click === 'true' ? '调了 ocf_setup' : '没调 ocf_setup'}，开关开着`, WIFI.ocf.length === (click === 'true' ? 1 : 0) && (await it.locator('input').isChecked()), 'ocf ' + WIFI.ocf.length);
+		await ctx.close();
 	}
 	await browser.close();
 	for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '（' + note + '）'));
