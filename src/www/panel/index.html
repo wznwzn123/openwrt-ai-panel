@@ -5736,6 +5736,7 @@ function roll(el, v, fmt) {
 /* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
 const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
+const RIP_END = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'scroll'];
 const RIP_SEL = 'button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
@@ -5767,11 +5768,16 @@ if (window.PointerEvent) {
 		i.style.cssText = `left:${x - R}px;top:${y - R}px;width:${R * 2}px;height:${R * 2}px`;
 		w.appendChild(i); el.appendChild(w);
 		const t0 = Date.now();
+		// 12/07 用户截图：苹果手机上滑动停下那一下按的，有时收不到 pointerup / pointercancel，波纹一直挂在那一行上。
+		// 结束事件多听几个（触摸、鼠标、页面滚动），再加 1.2 秒兜底，只收一次
+		let done = false, tm = 0;
 		const up = () => {
-			removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+			if (done) return; done = true; clearTimeout(tm);
+			RIP_END.forEach((n) => removeEventListener(n, up, true));
 			setTimeout(() => { w.classList.add('up'); setTimeout(() => w.remove(), 400); }, Math.max(0, 220 - (Date.now() - t0)));
 		};
-		addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+		RIP_END.forEach((n) => addEventListener(n, up, { capture: true, passive: true }));
+		tm = setTimeout(up, 1200);
 	}, { passive: true, capture: true });
 }
 

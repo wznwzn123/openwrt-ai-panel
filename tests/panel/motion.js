@@ -136,6 +136,10 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.screenshot({ path: path.join(OUT, 'motion-ripple.png'), clip: { x: 0, y: r.y - 10, width: 390, height: 100 } });
 		await page.mouse.up(); await page.waitForTimeout(900);
 		ok('松开后波纹去掉', (await page.locator('x-rip').count()) === 0);
+		// 12/07：苹果手机上有时收不到 pointerup / pointercancel，波纹不能一直挂着（1.2 秒兜底）
+		await page.evaluate(() => { const el = document.querySelector('#cnList .file'), b = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, button: 0, clientX: b.left + 40, clientY: b.top + 15 })); });
+		await page.waitForTimeout(300); ok('收不到松开时先有波纹', (await page.locator('x-rip').count()) === 1);
+		await page.waitForTimeout(1500); ok('收不到松开 1.2 秒后波纹也去掉', (await page.locator('x-rip').count()) === 0);
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
 		// 6b（12/03 第 6b 项）：访客 Wi-Fi 卡片上能点的「密码」「限速」两行：跟手波纹从手指处扩散；密码抽屉的分段开关有白块、选「固定」白块滑过去
 		await page.goto('http://panel.test/panel/?p=wifi'); await page.waitForTimeout(1800);
