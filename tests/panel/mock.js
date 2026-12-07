@@ -237,7 +237,8 @@ function respond(method, p) {
 		if (p && p.set) { if (p.memguard != null) AUTO.memguard = !!p.memguard; if (p.tunbypass != null) { if (AUTO.failSet) throw new Error('设置失败：测试'); AUTO.tb = { on: !!p.tunbypass, want: !!p.tunbypass, auto: false, at: 0, status: p.tunbypass ? '已开启' : '已关闭：面板关闭' }; }
 			for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull']) if (p[k] != null) AUTO.on[k] = !!p[k];
 			if (p.autosw != null) { AUTO.autosw = !!p.autosw; ASW.enabled = !!p.autosw; } } // 路由器上两边读写的是同一个 autosw.json
-		return { tr: AUTO.tr ?? null, oc: AUTO.oc, px: AUTO.px || (AUTO.oc ? 'OpenClash' : ''), memguard: AUTO.memguard, tb: AUTO.tb, on: { ...AUTO.on }, autosw: AUTO.autosw === null ? null : AUTO.oc ? ASW.enabled !== false && AUTO.autosw !== false : null, autosw_why: AUTO.autosw_why || null, route_why: AUTO.route_why || null, cloud: AUTO.cloud, route: AUTO.route === false ? false : AUTO.oc, ban: JSON.parse(JSON.stringify(AUTO.ban)) };
+		if (p && p.set && p.rlpx != null && AUTO.rlpx) AUTO.rlpx = { ...AUTO.rlpx, on: !!p.rlpx }; // 12/07「限速也管直连」
+		return { rlpx: AUTO.rlpx ?? null, tr: AUTO.tr ?? null, oc: AUTO.oc, px: AUTO.px || (AUTO.oc ? 'OpenClash' : ''), memguard: AUTO.memguard, tb: AUTO.tb, on: { ...AUTO.on }, autosw: AUTO.autosw === null ? null : AUTO.oc ? ASW.enabled !== false && AUTO.autosw !== false : null, autosw_why: AUTO.autosw_why || null, route_why: AUTO.route_why || null, cloud: AUTO.cloud, route: AUTO.route === false ? false : AUTO.oc, ban: JSON.parse(JSON.stringify(AUTO.ban)) };
 	}
 	case 'tun_route': return AUTO.tr ?? null; // 12/05 隧道自动选线路
 	case 'ban_del': AUTO.unbans.push(p.ip); delete AUTO.ban.ips[p.ip]; return { ok: true };
