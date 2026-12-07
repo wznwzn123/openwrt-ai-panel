@@ -29,6 +29,15 @@ fs.writeFileSync(E + '/luci_pass', LP + '\n');
 fs.writeFileSync(E + '/devices.json', JSON.stringify({ d1abcdef: { s: DK, name: '小米 14', at: 1, via: '官网账号 a@b.com' } })); // 跟 open_login 写的一样：手机钥匙在 s 里
 fs.writeFileSync(E + '/wg.json', JSON.stringify({ priv: WG }));
 fs.writeFileSync(E + '/ratelimit.json', '{"10.0.0.175":{"down":10,"up":5}}');
+// 12/08 全面检查 H1：同一份密钥换一条路径（路由器上 /overlay/upper/etc/claude-mcp/… 跟 /etc/claude-mcp/… 是同一份）、改了名字的拷贝、整块闪存
+const UP = fs.mkdtempSync(path.join(os.tmpdir(), 'overlay-upper-'));
+fs.writeFileSync(UP + '/tunnel_token', TT);
+fs.writeFileSync(UP + '/hub.conf', `HUB=https://panel.example\nRKEY=${RK}\n`);
+fs.writeFileSync(UP + '/notes.txt', '一些别的字\n' + TT + '\n还有别的字\n');
+fs.writeFileSync(UP + '/plain.txt', 'hello router\n');
+let BLK = UP + '/mmcblk0p18';
+const mk = spawn('mknod', [BLK, 'b', '7', '200']); await new Promise((z) => mk.on('close', z));
+if (!fs.existsSync(BLK)) BLK = null;
 const cgi = (pathInfo, msg) => new Promise((z) => {
 	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CMCP_SBIN: SB, CMCP_AI_WAIT: '1', PATH: SB + ':' + process.env.PATH, CLAUDE_MCP_CONF: E + '/config.json', PATH_INFO: pathInfo, REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(JSON.stringify(msg))) } });
 	let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
@@ -70,6 +79,18 @@ for (const mode of ['ask', 'ro']) {
 	await blocked('uci -c 换配置目录：不直接执行', `uci -c ${E} show hub`);
 	await blocked('ps 接管道（命令行里有隧道密钥）：不直接执行', 'ps aux | grep sleep');
 	await blocked('/proc 里的命令行接管道：不直接执行', `cat /proc/${proc.pid}/cmdline | tr a-z A-Z`);
+	await blocked('[H1] 换一条路径读隧道密钥（overlay 上层目录），cut 分段：不直接执行', `cut -c1-30 ${UP}/tunnel_token`);
+	await blocked('[H1] 换一条路径，cut 第二段：不直接执行', `cut -c31-60 ${UP}/tunnel_token`);
+	await blocked('[H1] 换一条路径，head 截官网通信钥匙：不直接执行', `head -c 40 ${UP}/hub.conf`);
+	await blocked('[H1] 改了名字、混在别的字里的拷贝（看内容认）：grep -o 不直接执行', `grep -o eyJ[A-Za-z0-9]* ${UP}/notes.txt`);
+	await blocked('[H1] 换一条路径接管道：不直接执行', `cat ${UP}/tunnel_token | cut -c1-30`);
+	if (BLK) await blocked('[H1] 整块闪存（块设备）：不直接执行', `grep -a -o eyJ ${BLK}`);
+	{ const r1 = await run(`cat ${UP}/tunnel_token`);
+	  ok('[H1] 换一条路径单独 cat：' + (mode === 'ro' ? '照常' : '照常') + '，整段打星号' + M, !isErr(r1) && !leaks(txt(r1)).length && /\*\*\*\*\*\*/.test(txt(r1)), txt(r1).slice(0, 120));
+	  const r2 = await run(`cut -c1-5 ${UP}/plain.txt`);
+	  ok('[H1] 内容里没有密钥的文件：cut 照常直接读' + M, !isErr(r2) && /hello/.test(txt(r2)), txt(r2));
+	  const r3 = await run('head -c 8 /dev/zero | wc -c');
+	  ok('[H1] /dev/zero、/dev/null 这些照常' + M, !isErr(r3) && /\b8\b/.test(txt(r3)), txt(r3)); }
 	let r = await run(`cat ${E}/ratelimit.json`);
 	ok('不是密钥的面板文件：照常直接读' + M, !isErr(r) && /10\.0\.0\.175/.test(txt(r)), txt(r));
 	r = await run(`ls ${E}`);

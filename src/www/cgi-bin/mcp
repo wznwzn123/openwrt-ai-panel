@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.459e96a1ddecd569.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.5f3965aa4c565c29.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4386,6 +4386,60 @@ function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着�
 	if (ud && p == ud + '/network') return 'mixed';
 	return null;
 }
+/* AI 工具的输出：这台路由器的密钥原文换成 ******（所有档位）。密钥从各个文件现读（一次请求读一次） */
+let AI_SEC_VALS = null;
+function sec_walk(o, re, add) { // JSON 里键名像密钥的字符串值（re 为空：所有字符串）
+	if (type(o) == 'object') { for (let k in o) { if (type(o[k]) == 'string' && (re == null || match(k, re))) add(o[k], 12); else sec_walk(o[k], re, add); } }
+	else if (type(o) == 'array') { for (let x in o) { if (type(x) == 'string' && re == null) add(x, 12); else sec_walk(x, re, add); } }
+}
+function sec_vals() {
+	if (AI_SEC_VALS != null) return AI_SEC_VALS;
+	let v = {}, add = (s, n) => { s = trim('' + (s ?? '')); if (length(s) >= (n ?? 8)) v[s] = 1; };
+	let rd = (f) => readfile(ETC + '/' + f) ?? '';
+	let walk = (o, re) => sec_walk(o, re, add);
+	add(rd('tunnel_token'));
+	for (let f in ['hub.conf', 'cloud.conf'])
+		for (let l in split(rd(f), '\n')) { let m = re_all(l, /[A-Za-z_]+=(.*)/); if (m && !match(m[1], /^https?:/)) add(m[1], 12); }
+	// 手机钥匙存在 devices.json 每台手机的 s 里；自建版联系开发者的身份在 chat.conf 的 ckey
+	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
+	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
+	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
+	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
+	for (let l in split(rd('fb.codes'), '\n')) add(l, 8);
+	for (let l in split(sh(sprintf('%s -q show network 2>/dev/null', conf().uci || 'uci')).out ?? '', '\n')) {
+		let m = match(l, /\.(private_key|preshared_key)='?([^']*)'?$/); if (m) add(m[2], 20);
+	}
+	return (AI_SEC_VALS = sort(keys(v), (a, b) => length(b) - length(a)));
+}
+// 12/08 H1：按内容认（ai_sec_cmd 里按路径没认出来时用）。'dev' 设备和管道（/dev/null、/dev/zero、随机数这几个除外）/ 'mixed' 内容里有这台路由器的密钥，
+// 或者太大没看完（16 MB 以上）/ null。按 256 KB 一块往下读，块和块接头处留一段，密钥跨两块也认得
+const SEC_SCAN_MAX = 16777216, SEC_DEV_OK = { '/dev/null': 1, '/dev/zero': 1, '/dev/random': 1, '/dev/urandom': 1, '/dev/full': 1 };
+function sec_body(p) {
+	if (SEC_DEV_OK[p]) return null;
+	if (p == '/proc/kcore' || substr(p, 0, 5) == '/dev/') return 'dev';
+	let st = stat(p);
+	if (!st) return null;
+	if (st.type == 'directory') return null;
+	if (st.type != 'file') return 'dev';
+	let v = sec_vals(), keep = 0;
+	if (!length(v)) return null;
+	for (let s in v) if (length(s) > keep) keep = length(s);
+	let f = fs_open(p, 'r');
+	if (!f) return null;
+	let n = 0, tail = '', hit = false, more = false;
+	while (true) {
+		let c = f.read(262144);
+		if (c == null || !length(c)) break;
+		if (n >= SEC_SCAN_MAX) { more = true; break; }
+		n += length(c);
+		let t = tail + c;
+		for (let s in v) if (index(t, s) >= 0) { hit = true; break; }
+		if (hit) break;
+		tail = substr(t, -(keep - 1));
+	}
+	f.close();
+	return hit || more ? 'mixed' : null;
+}
 // 只看的命令会不会读到密钥：会就返回碰到了什么（文件路径或哪种用法，要确认），不会返回 null
 function ai_sec_cmd(cmd) {
 	let segs = split('' + (cmd ?? ''), '|'), multi = length(segs) > 1;
@@ -4415,7 +4469,12 @@ function ai_sec_cmd(cmd) {
 		if (etc == null) { let r = sec_real([ETC, conf().uci_dir || '/etc/config']); etc = r[0] ?? ETC; ud = r[1] ?? null; }
 		for (let p in sec_real(cand)) {
 			let k = sec_kind(p, etc, ud);
+			// 12/08 全面检查 H1：同一份密钥还有别的路径（路由器上 /overlay/upper/etc/claude-mcp/… 跟 /etc/claude-mcp/… 是同一份）、
+			// 整块闪存（/dev/mmcblk0p18、mtdblock、ubi 这类）。只按路径认的话，cut 一次读一段，每段不是完整密钥、输出不打码，拼起来就是密钥。
+			// 改成：不是普通文件的（设备、管道）一律要确认；普通文件看内容里有没有这台路由器的密钥，有就按「混着密钥」算
+			if (!k) k = sec_body(p);
 			if (k == 'secret') return p;
+			if (k == 'dev') return p + '（整块闪存或设备，能读到所有文件）';
 			if (k == 'mixed' && (multi || c != 'cat')) return p + '（混着密钥，只能单独用 cat 看）';
 		}
 	}
@@ -4442,31 +4501,6 @@ function ai_class(name, a) {
 		return AI_SEC_WHY ? 'danger' : 'read';
 	}
 	return 'danger';
-}
-/* AI 工具的输出：这台路由器的密钥原文换成 ******（所有档位）。密钥从各个文件现读（一次请求读一次） */
-let AI_SEC_VALS = null;
-function sec_walk(o, re, add) { // JSON 里键名像密钥的字符串值（re 为空：所有字符串）
-	if (type(o) == 'object') { for (let k in o) { if (type(o[k]) == 'string' && (re == null || match(k, re))) add(o[k], 12); else sec_walk(o[k], re, add); } }
-	else if (type(o) == 'array') { for (let x in o) { if (type(x) == 'string' && re == null) add(x, 12); else sec_walk(x, re, add); } }
-}
-function sec_vals() {
-	if (AI_SEC_VALS != null) return AI_SEC_VALS;
-	let v = {}, add = (s, n) => { s = trim('' + (s ?? '')); if (length(s) >= (n ?? 8)) v[s] = 1; };
-	let rd = (f) => readfile(ETC + '/' + f) ?? '';
-	let walk = (o, re) => sec_walk(o, re, add);
-	add(rd('tunnel_token'));
-	for (let f in ['hub.conf', 'cloud.conf'])
-		for (let l in split(rd(f), '\n')) { let m = re_all(l, /[A-Za-z_]+=(.*)/); if (m && !match(m[1], /^https?:/)) add(m[1], 12); }
-	// 手机钥匙存在 devices.json 每台手机的 s 里；自建版联系开发者的身份在 chat.conf 的 ckey
-	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
-	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
-	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
-	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
-	for (let l in split(rd('fb.codes'), '\n')) add(l, 8);
-	for (let l in split(sh(sprintf('%s -q show network 2>/dev/null', conf().uci || 'uci')).out ?? '', '\n')) {
-		let m = match(l, /\.(private_key|preshared_key)='?([^']*)'?$/); if (m) add(m[2], 20);
-	}
-	return (AI_SEC_VALS = sort(keys(v), (a, b) => length(b) - length(a)));
 }
 function ai_mask(t) {
 	t = '' + (t ?? '');
