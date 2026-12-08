@@ -59,16 +59,24 @@ for (const [w, h, dark] of [[1280, 860, 0], [390, 844, 1], [320, 640, 0]]) {
 	ok('读账号中、有上次的数据：顶栏马上显示上次的头像和名字' + T, n.me && !n.wait && n.txt.length > 0, JSON.stringify(n));
 	await W(DELAY + 900); slow = false;
 	ok('读完不留下占位的影子' + T, await p.evaluate(() => document.querySelectorAll('.nav .nav__wait').length === 0));
-	// 12/08 用户截图：「我的路由器」出现一下就没了（账号里藏起来了）：再打开时不能先在原位置闪一下
-	const layHide = async () => { await p.evaluate(() => document.getElementById('layEdit').click()); await W(600); await p.evaluate(() => document.querySelector('.blk[data-blk="devs"] [data-lh]').click()); await W(300); await p.evaluate(() => document.getElementById('layDone').click()); await W(900); };
-	await layHide();
+	// 12/08 用户截图：「我的路由器」出现一下就没了（账号里藏起来了）
+	// 藏起来的板块：再打开时不能先在原位置闪一下
+	const layHelp = async () => { await p.evaluate(() => document.getElementById('layEdit').click()); await W(600); await p.evaluate(() => document.querySelector('.blk[data-blk="help"] [data-lh]').click()); await W(300); await p.evaluate(() => document.getElementById('layDone').click()); await W(900); };
+	await layHelp();
 	slow = true; await p.reload(); await W(450);
-	const hidNow = await p.evaluate(() => document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden'));
+	const hidNow = await p.evaluate(() => document.querySelector('.blk[data-blk="help"]').classList.contains('is-hidden'));
 	await W(DELAY + 900); slow = false;
-	const hidLater = await p.evaluate(() => document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden'));
-	ok('藏起来的「我的路由器」：再打开时不先闪出来，读完账号也还藏着' + T, hidNow && hidLater, JSON.stringify({ hidNow, hidLater }));
-	await layHide(); // 换回来
-	ok('取消隐藏后又显示' + T, await p.evaluate(() => !document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden')));
+	const hidLater = await p.evaluate(() => document.querySelector('.blk[data-blk="help"]').classList.contains('is-hidden'));
+	ok('藏起来的板块：再打开时不先闪出来，读完账号也还藏着' + T, hidNow && hidLater, JSON.stringify({ hidNow, hidLater }));
+	await layHelp(); // 换回来
+	// 「我的路由器」不让藏（用户弹窗）：没有眼睛按钮；以前存了藏起来的也照样显示
+	await p.evaluate(() => document.getElementById('layEdit').click()); await W(600);
+	ok('调整布局：「我的路由器」没有隐藏按钮，其他板块有' + T, await p.evaluate(() => !document.querySelector('.blk[data-blk="devs"] [data-lh]') && document.querySelectorAll('.blk [data-lh]').length === 3));
+	await p.evaluate(() => document.getElementById('layDone').click()); await W(500);
+	await p.evaluate(() => fetch('/api/account/profile', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: [{ id: 'add', w: 'full' }, { id: 'devs', w: 'full', hide: true }, { id: 'fb', w: 'half' }, { id: 'help', w: 'half' }] }) }));
+	await p.reload(); await W(2600);
+	ok('以前存了把「我的路由器」藏起来：照样显示' + T, await p.evaluate(() => { const b = document.querySelector('.blk[data-blk="devs"]'); return !b.classList.contains('is-hidden') && getComputedStyle(b).display !== 'none'; }));
+	await p.evaluate(() => fetch('/api/account/profile', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: [] }) }));
 	// 退出
 	await p.evaluate(() => document.getElementById('outBtn').click()); await W(1500);
 	n = await navOf(p);

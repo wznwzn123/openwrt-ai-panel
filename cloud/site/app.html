@@ -1230,11 +1230,13 @@ document.querySelectorAll('.seg [data-seg]').forEach((b) => (b.onclick = () => {
 const BLKS = $('blks'), DEF = [...BLKS.querySelectorAll('.blk')].map((b) => ({ id: b.dataset.blk, w: b.dataset.w, hide: false }));
 const icon = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const EYE = icon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), EYE_OFF = icon('<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>');
+// 12/08 用户弹窗：「我的路由器」不让藏（藏了就找不到「打开面板」），只能换位置；以前藏了的自动显示回来
+const LAY_KEEP = new Set(['devs']);
 function layNow() { return [...BLKS.querySelectorAll('.blk')].map((b) => ({ id: b.dataset.blk, w: b.dataset.w, hide: b.classList.contains('is-hidden') })); }
 function layApply(L) {
 	if (!Array.isArray(L) || !L.length) L = DEF;
 	const seen = new Set();
-	for (const x of L) { const b = BLKS.querySelector('[data-blk="' + x.id + '"]'); if (!b || seen.has(x.id)) continue; seen.add(x.id); BLKS.appendChild(b); b.dataset.w = x.w === 'full' ? 'full' : 'half'; b.classList.toggle('is-hidden', !!x.hide); }
+	for (const x of L) { const b = BLKS.querySelector('[data-blk="' + x.id + '"]'); if (!b || seen.has(x.id)) continue; seen.add(x.id); BLKS.appendChild(b); b.dataset.w = x.w === 'full' ? 'full' : 'half'; b.classList.toggle('is-hidden', !!x.hide && !LAY_KEEP.has(x.id)); }
 	// 新加的板块（以后版本加的）排在最后
 	for (const d of DEF) if (!seen.has(d.id)) BLKS.appendChild(BLKS.querySelector('[data-blk="' + d.id + '"]'));
 	layTools();
@@ -1247,7 +1249,7 @@ function layTools() {
 		const hid = b.classList.contains('is-hidden');
 		// 12/03 工具条不再写区块名字（区块自己有标题，以前调整布局时每块名字写两遍）；隐藏了的写「已隐藏」；读屏照样读得到是哪一块
 		const nm = esc(b.dataset.name);
-		t.innerHTML = `<b>${hid ? '已隐藏' : ''}</b><button type="button" data-lu aria-label="${nm}往前" ${i ? '' : 'disabled'}>${icon('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button><button type="button" data-ld aria-label="${nm}往后" ${i < L.length - 1 ? '' : 'disabled'}>${icon('<path d="M12 5v14M5 12l7 7 7-7"/>')}</button><button type="button" data-lw aria-label="${nm}改成${b.dataset.w === 'full' ? '半行' : '整行'}">${b.dataset.w === 'full' ? '半行' : '整行'}</button><button type="button" data-lh aria-label="${hid ? '显示' : '隐藏'}${nm}">${hid ? EYE_OFF : EYE}</button>`;
+		t.innerHTML = `<b>${hid ? '已隐藏' : ''}</b><button type="button" data-lu aria-label="${nm}往前" ${i ? '' : 'disabled'}>${icon('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button><button type="button" data-ld aria-label="${nm}往后" ${i < L.length - 1 ? '' : 'disabled'}>${icon('<path d="M12 5v14M5 12l7 7 7-7"/>')}</button><button type="button" data-lw aria-label="${nm}改成${b.dataset.w === 'full' ? '半行' : '整行'}">${b.dataset.w === 'full' ? '半行' : '整行'}</button>${LAY_KEEP.has(b.dataset.blk) ? '' : `<button type="button" data-lh aria-label="${hid ? '显示' : '隐藏'}${nm}">${hid ? EYE_OFF : EYE}</button>`}`;
 	});
 }
 BLKS.addEventListener('click', (e) => {
