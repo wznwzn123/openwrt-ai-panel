@@ -2335,7 +2335,7 @@ async function meLoad(force) {
 	meRender();
 	return ME;
 }
-$('sideMe').onclick = () => go('me');
+$('sideMe').onclick = () => go('me', 'menu'); // 12/08 从侧边菜单进的：左上角照旧是菜单按钮
 // 确认是本人：发邮箱验证码，10 分钟内有效（只记在这个浏览器标签页里）
 let SUDO = (() => { try { const x = JSON.parse(sessionStorage.getItem('rp_sudo') || 'null'); return x && x.exp > Date.now() ? x : null; } catch (e) { return null; } })();
 const sudoOn = () => !!(SUDO && SUDO.exp > Date.now() + 3000);

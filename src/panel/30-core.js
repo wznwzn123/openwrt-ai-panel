@@ -489,10 +489,12 @@ function hsNav(p, how) {
 /* ---------- 12/07 左上角返回按钮（用户：「有些地方点进去的话，建议加个返回按钮。这样也可以方便苹果用户或者浏览器要不然就是电脑」）----------
    从别的页面点进来的（特色功能 → Wi-Fi、首页卡片 → 实时监控……）：左上角菜单按钮换成返回按钮（菜单图标转着缩小，返回从右边弹进来），点了回上一页；
    从菜单进的（侧边菜单、底部快捷栏、快捷里的页面）和刚打开面板的那页：照旧是菜单按钮。全部页面都一样，判断看这一步历史记录（hsS） */
-const hsSub = () => { const s = hsS(); return !!(HS.ready && s.cmcp && s.p === page && !s.root && !s.mr && !s.m && !s.side); };
+// 12/08 安卓第一页垫的那一步（guard，用来提示「再按一次退出」）也算第一页：不然从别的页面退回首页，左上角还是返回
+// 首页（main）是第一页：不管从哪回来（远程页面「回到路由器面板」、没权限被送回来）左上角都是菜单
+const hsSub = () => { const s = hsS(); return !!(HS.ready && page !== 'main' && s.cmcp && s.p === page && !s.root && !s.guard && !s.mr && !s.m && !s.side); };
 function topBack() {
 	const t = $('tbl'); if (!t) return;
-	const sub = hsSub();
+	const sub = hsSub(); HS.pst = hsS(); // 记下这一页的那一步：按返回又选了留下时原样补回（不然「从菜单进」的标记会丢）
 	t.classList.toggle('sub', sub);
 	$('backBtn').tabIndex = sub ? 0 : -1; $('menuBtn').tabIndex = sub ? -1 : 0;
 	$('menuBtn').setAttribute('aria-hidden', sub ? 'true' : 'false'); $('backBtn').setAttribute('aria-hidden', sub ? 'false' : 'true');
@@ -986,7 +988,7 @@ const DIRTY = {};
 async function go(p, how) {
 	if (!canPage(p)) { toast(PAGE_PERM[p] === 'owner' ? '只有主账号能用这个功能' : '主账号没有给你开这个功能'); p = 'main'; }
 	if (REMOTE_OFF.has(p)) { toast('这个功能暂时关了，修好后会自动打开'); p = 'main'; }
-	if (p !== page && DIRTY[page] && DIRTY[page]() && !(await confirmBox('还有没保存的修改', '离开这一页会丢掉这些修改。', '不保存，离开', true))) { if (how === 'pop') hsSet({ p: page }, true); return; }
+	if (p !== page && DIRTY[page] && DIRTY[page]() && !(await confirmBox('还有没保存的修改', '离开这一页会丢掉这些修改。', '不保存，离开', true))) { if (how === 'pop') { const k = HS.pst && HS.pst.p === page ? HS.pst : { p: page }; hsSet({ p: page, root: k.root, mr: k.mr }, true); } return; }
 	hsNav(p, how);
 	const prev = page;
 	page = p;

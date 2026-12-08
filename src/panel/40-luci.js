@@ -119,7 +119,7 @@ $('lffOut').onclick = async () => {
 	if (!(await confirmBox('退出完整原版后台', '退出后要再用，得重新输路由器密码。', '退出'))) return;
 	// 先让原版后台自己退出（会话作废），再回到概览
 	try { const w = $('lff').contentWindow; if (w && /\/cgi-bin\/luci/.test(w.location.pathname)) { $('lff').src = '../cgi-bin/luci/admin/logout'; await new Promise((r) => setTimeout(r, 900)); } } catch (e) {}
-	go('home');
+	go('home', 'menu'); // 12/08 退出原版后台回概览：左上角是菜单
 };
 $('lff').addEventListener('load', async () => {
 	if (!lffOn) return;
