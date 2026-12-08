@@ -59,6 +59,16 @@ for (const [w, h, dark] of [[1280, 860, 0], [390, 844, 1], [320, 640, 0]]) {
 	ok('读账号中、有上次的数据：顶栏马上显示上次的头像和名字' + T, n.me && !n.wait && n.txt.length > 0, JSON.stringify(n));
 	await W(DELAY + 900); slow = false;
 	ok('读完不留下占位的影子' + T, await p.evaluate(() => document.querySelectorAll('.nav .nav__wait').length === 0));
+	// 12/08 用户截图：「我的路由器」出现一下就没了（账号里藏起来了）：再打开时不能先在原位置闪一下
+	const layHide = async () => { await p.evaluate(() => document.getElementById('layEdit').click()); await W(600); await p.evaluate(() => document.querySelector('.blk[data-blk="devs"] [data-lh]').click()); await W(300); await p.evaluate(() => document.getElementById('layDone').click()); await W(900); };
+	await layHide();
+	slow = true; await p.reload(); await W(450);
+	const hidNow = await p.evaluate(() => document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden'));
+	await W(DELAY + 900); slow = false;
+	const hidLater = await p.evaluate(() => document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden'));
+	ok('藏起来的「我的路由器」：再打开时不先闪出来，读完账号也还藏着' + T, hidNow && hidLater, JSON.stringify({ hidNow, hidLater }));
+	await layHide(); // 换回来
+	ok('取消隐藏后又显示' + T, await p.evaluate(() => !document.querySelector('.blk[data-blk="devs"]').classList.contains('is-hidden')));
 	// 退出
 	await p.evaluate(() => document.getElementById('outBtn').click()); await W(1500);
 	n = await navOf(p);

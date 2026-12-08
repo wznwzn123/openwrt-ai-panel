@@ -1076,7 +1076,7 @@ function render(me) {
 	$('devs').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => edBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	$('devs').querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => repBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	if (sk && window.SMX) [$('meAvImg'), $('meName'), $('who'), $('meSince')].forEach((e, i) => SMX.fadeIn(e, i));
-	PC.put({ name: me.name || me.email.split('@')[0], who: me.email, since: $('meSince').textContent, av: me.avatar && me.avatar.length < 60000 ? me.avatar : '', s: STATS.map((id) => +$(id).dataset.v || 0), cnt: n ? n + ' 台' : '', devs: devsH });
+	PC.put({ name: me.name || me.email.split('@')[0], who: me.email, since: $('meSince').textContent, av: me.avatar && me.avatar.length < 60000 ? me.avatar : '', s: STATS.map((id) => +$(id).dataset.v || 0), cnt: n ? n + ' 台' : '', devs: devsH, lay: me.layout || [] });
 	$('devs').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openPanel(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub), b)));
 	$('devs').querySelectorAll('[data-leave]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub); if (!confirm('退出「' + d.name + '」？退出以后你的手机就打不开这台路由器的面板了，要主账号重新发加入码才能回来。')) return; try { await api('fam/leave', { sub }); toast('已退出'); await load(); } catch (x) { toast(x.message, true); } }));
 	edPoll(me);
@@ -1269,7 +1269,7 @@ $('layDone').onclick = async () => {
 	document.body.classList.remove('lay-edit'); $('layBar').hidden = true;
 	const L = layNow();
 	if (JSON.stringify(L) === JSON.stringify(layBefore)) return;
-	try { await api('profile', { layout: L }); if (ME) ME.layout = L; toast('布局已保存，换手机登录也一样'); } catch (x) { toast('布局没保存上：' + x.message, true); }
+	try { await api('profile', { layout: L }); if (ME) ME.layout = L; PC.put({ lay: L }); toast('布局已保存，换手机登录也一样'); } catch (x) { toast('布局没保存上：' + x.message, true); }
 };
 layTools();
 // 续期申请表：到期弹窗里填；提交后等管理员审核（审核完才能再提交）
@@ -1422,6 +1422,8 @@ function paintEarly() {
 	avPaint($('meAvImg'), { avatar: c.av || '', name: c.name, email: c.who });
 	if (window.navMe) window.navMe({ name: c.name, email: c.who, avatar: c.av || '' }); // 12/03 顶栏也马上用上次的头像和名字（以前读完账号前一直写「登录」）
 	STATS.forEach((id, i) => { const n = (c.s || [])[i] || 0; $(id).textContent = n; $(id).dataset.v = n; });
+	// 12/08 上次的布局也先套上：不然藏起来或挪到下面的板块会先在原位置闪一下再没了（用户截图：「我的路由器」出现一下就没了）
+	if (c.lay) layApply(c.lay);
 	if (c.devs != null) { $('cnt').textContent = c.cnt || ''; $('devs').innerHTML = c.devs; $('devs').removeAttribute('aria-busy'); }
 	if (c.fb != null) { $('fbCnt').textContent = c.fbc || ''; $('fbList').innerHTML = c.fb; }
 	show('dash');
