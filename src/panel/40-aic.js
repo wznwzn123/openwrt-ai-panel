@@ -52,6 +52,7 @@ function aicStatus() {
 		<div class="aihd"><span class="aiic${ok ? ' ok' : ''}" data-k="aiic">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg>'}</span>
 			<div><b>${ttl}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</div></div>
 		${l.map((x) => { const a = aicName(x.n); return `<div class="kv aicrow" data-k="ac-${esc(x.key)}"><span>${aicMono(a, 1)}${esc(a.n)}</span><span class="muted">${esc(ago(x.t * 1000))}</span></div>`; }).join('')}
+		<div class="kv aikey" data-k="aikey"><span>这台路由器的密钥</span><span class="muted">AI 读不到</span></div>
 		<button class="file" data-aic="perm" data-k="aiperm"><div><b>AI 的权限</b></div><span class="muted">${esc(modeT)} ›</span></button>
 	</section>`;
 }

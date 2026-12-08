@@ -817,7 +817,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 .ailog .kv b.ok{color:var(--okt)}.ailog .kv b.bad{color:var(--dangert)}
 .ailog .kv em{font-style:normal;font-size:12.5px}
 .aiask{text-align:center}
-.aiask-ic{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 10px;border-radius:15px;background:var(--card2);color:var(--brand);font-size:22px}
+.aiask-ic{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 10px;border-radius:15px;background:#ff9500;color:#fff;font-size:22px}.aiask-ic svg{width:26px;height:26px}
 .aiask h3{margin:0;font-size:18px;overflow-wrap:anywhere}
 .aiask-d{margin:12px 0 0;text-align:left;max-height:none}
 .aiask-t{margin:10px 0 0;font-size:13px}
@@ -1429,3 +1429,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .top .tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
 .top .tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
 @media(prefers-reduced-motion:reduce){.top .tbl>button{transition:none}}
+/* 12/08 接入 AI：「这台路由器的密钥 AI 读不到」一行，跟 AI 列表行一样的分隔线 */
+.aist .kv.aikey{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
+.aikey>span:first-child{color:var(--text)!important;font-weight:600}
