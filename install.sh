@@ -843,7 +843,10 @@ if [ -n "$HUB" ]; then
 				[ ${#RID} -ge 16 ] || RID=$(printf '%s%s%s' "$(date +%s)" "$$" "$(cat /proc/sys/kernel/random/uuid 2>/dev/null)" | md5sum | cut -c1-32)
 				(umask 077; printf '%s\n' "$RID" > $D/reg_rid)
 			fi
-			R=$(curl -s -m 90 -X POST -H 'Content-Type: application/json' -d "{\"invite\":\"$inv\",\"name\":\"$nm\",\"model\":\"$md\",\"rid\":\"$RID\"$( [ "$LOCAL" = 1 ] && echo ',\"local\":true' )}" "$HUB/api/register" || true)
+			# 12/08 用户转来的截图：选本地版一直「安装码有 10 位，你输的是 0 位」。以前写在 -d "…$( echo ',\"local\":true' )" 里，
+			# 单引号里的 \" 原样带着反斜杠，发出去的不是合法 JSON，官网读不到安装码（11/26 起本地版全新安装都这样）。单独一行，tests/update/regjson.sh 核对
+			REGJ="{\"invite\":\"$inv\",\"name\":\"$nm\",\"model\":\"$md\",\"rid\":\"$RID\"$( [ "$LOCAL" = 1 ] && echo ',"local":true' )}"
+			R=$(curl -s -m 90 -X POST -H 'Content-Type: application/json' -d "$REGJ" "$HUB/api/register" || true)
 			SUB=$(jf sub)
 			[ -n "$SUB" ] && break
 			e=$(jf error)

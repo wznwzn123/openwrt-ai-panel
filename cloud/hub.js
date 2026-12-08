@@ -1783,7 +1783,12 @@ export async function hubFetch(req, env) {
 	// 第 46 项：再加一个「满没满」（注册页满了改成留邮箱排队），不给具体数量
 	if (p === '/api/ping') return J({ ok: true, mail: !!env.RESEND_API_KEY, full: await H.isFull() });
 	if (p === '/api/register' && req.method === 'POST') {
-		const b = await body();
+		// 12/08 用户转来的截图：v6.2.3 和以前的安装脚本选本地版时，请求里是 ,\"local\":true（多了反斜杠，不是合法 JSON），
+		// 官网读不到安装码，一直说「你输的是 0 位」。安装脚本已改（REGJ）；这里也认老脚本的写法，已经发出去的安装包不用重新下也能装本地版
+		const t = (await req.text().catch(() => '')).slice(0, 4096);
+		let b = null;
+		try { b = JSON.parse(t); } catch (e) { try { b = JSON.parse(t.replace(/,\\"local\\":true\}$/, ',"local":true}')); } catch (e2) {} }
+		if (!b || typeof b !== 'object') b = {};
 		const r = await H.register({ invite: b.invite, name: b.name, model: b.model, rid: b.rid, local: b.local === true, ip: req.headers.get('cf-connecting-ip') || '' });
 		const { st, ...rest } = r;
 		return J(rest, st);

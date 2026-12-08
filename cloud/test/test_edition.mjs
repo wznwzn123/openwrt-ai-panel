@@ -163,6 +163,19 @@ await beat(R2, { ver: '5.2.3', ed: 'noai' });
 r = await call(B, '/api/account/edition', { sub: R2.sub, to: 'local' });
 ok('路由器还是旧版面板：先升级再换', /太旧/.test(r.j.error || ''), JSON.stringify(r.j));
 
+// ---------- 12/08：v6.2.3 和以前的安装脚本选本地版，请求里多了反斜杠（,\"local\":true），官网也要认 ----------
+{
+	const C = { sid: '' };
+	await call(C, '/api/account/register', { email: 'carol@x.com', password: 'pass-carol-123' });
+	const tr3 = (await call(C, '/api/account/trial', {})).j;
+	const raw = '{"invite":"' + tr3.code + '","name":"Kwrt","model":"JDCloud RE-SS-01","rid":"0123456789abcdef0123"' + ',\\"local\\":true}';
+	let j3 = {}; const r3 = await mod.default.fetch(new Request('https://panel.example/api/register', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '9.9.9.3' }, body: raw }), env);
+	try { j3 = await r3.json(); } catch (e) {}
+	ok('12/08 老安装脚本选本地版（JSON 里多了反斜杠）：照样开通本地版，不说「你输的是 0 位」', r3.status === 200 && j3.sub && j3.local === true, raw + ' → ' + JSON.stringify(j3).slice(0, 160));
+	const r4 = await mod.default.fetch(new Request('https://panel.example/api/register', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '9.9.9.4' }, body: '{"invite":"' }), env);
+	ok('12/08 别的坏 JSON：照旧当没填安装码', r4.status === 403 && /0 位/.test((await r4.json()).error || ''));
+}
+
 let fail = 0;
 for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + note)); if (!c) fail++; }
 console.log(`\n${results.length - fail}/${results.length} 通过`);

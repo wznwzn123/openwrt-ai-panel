@@ -48,11 +48,24 @@ try {
 	ok('调工具：按 User-Agent 更新这个 AI 的时间', c && Date.now() / 1000 - c.t < 10, JSON.stringify(r.list));
 	ok('调工具不写闪存（一天内）', rd(E).find((x) => x.n === 'claude-ai').ft === ft0);
 	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'unknown-ua');
-	ok('不认识的 User-Agent 调工具：不加新的', (await clients()).list.length === 2);
+	r = await clients();
+	ok('12/08 没握手过的 User-Agent 调工具：也记一笔，认不出写「AI」', r.list.length === 3 && r.list[0].n === 'AI', JSON.stringify(r.list));
+	await cgi('initialize', { clientInfo: { name: 'Some Client', version: '2.0' } }, null, 'unknown-ua');
+	r = await clients();
+	ok('12/08 同一个 User-Agent 后来握手报了名字：换成真名字，不另起一行', r.list.length === 3 && r.list.some((x) => x.n === 'Some Client') && !r.list.some((x) => x.n === 'AI'), JSON.stringify(r.list));
 	for (let i = 0; i < 10; i++) await cgi('initialize', { clientInfo: { name: 'ai-' + i } }, null, 'ua-' + i);
 	ok('最多记 8 个', (await clients()).list.length === 8);
 	fs.rmSync(T, { force: true });
 	ok('重启后（内存里的没了）照样从闪存读出来', (await clients()).list.length === 8);
+	// 12/08 用户：V5 之前就连着的 Claude 一直写「还没有 AI 连上」（没记录、路由器重启过）：调工具就记成 Claude
+	fs.rmSync(T, { force: true }); fs.rmSync(E, { force: true });
+	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'Claude-User');
+	r = await clients();
+	ok('12/08 以前连上的 Claude（没有记录）调工具：记成 Claude', r.list.length === 1 && r.list[0].n === 'Claude' && Date.now() / 1000 - r.list[0].t < 10, JSON.stringify(r.list));
+	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'openai-mcp/1.0');
+	ok('12/08 ChatGPT 的 User-Agent：记成 ChatGPT', (await clients()).list.some((x) => x.n === 'ChatGPT'));
+	await cgi('tools/call', { name: 'router_status', arguments: {} }, 'panel', 'Mozilla/5.0');
+	ok('12/08 手机面板调接口不算', (await clients()).list.length === 2);
 	const src = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
 	ok('ai_clients 不在任何子账号权限组里（只有主账号能看）', !/'ai_clients'/.test(src));
 } finally {

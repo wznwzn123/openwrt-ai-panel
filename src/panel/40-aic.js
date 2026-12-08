@@ -30,6 +30,11 @@ function aicName(raw) {
 	for (const [re, k] of R) if (re.test(s)) return aicByK(k);
 	return { k: '', n: s.slice(0, 40) || '其他 AI', m: (s.trim()[0] || '?').toUpperCase(), c: '#8e8e93' };
 }
+function aicMerge(list) {
+	const out = [];
+	for (const x of list) { const a = aicName(x.n), key = a.k || 'n:' + x.n, e = out.find((y) => y.key === key); if (!e) out.push({ key, n: x.n, t: x.t }); else if (x.t > e.t) { e.t = x.t; e.n = x.n; } }
+	return out.sort((a, b) => b.t - a.t);
+}
 const aicMono = (a, sm) => `<span class="aimono${sm ? ' s' : ''}" style="--c:${a.c}" aria-hidden="true">${esc(a.m)}</span>`;
 const aicCmd = (k, url) => k + ' mcp add --transport http router ' + url;
 const aicJson = (url) => JSON.stringify({ mcpServers: { router: { url } } }, null, 2);
@@ -37,7 +42,8 @@ const aicOk = () => store.get('rp_ai') === '1' && ME_ROLE.role !== 'sub';
 function aicStatus() {
 	const d = AIC.d, w = AIC.wait && aicByK(AIC.wait);
 	if (!d) return `<section class="card aist" data-k="aist">${AIC.err ? `<div class="aierr"><span><b>读不到连接记录</b><span class="muted">${esc(AIC.err)}</span></span><button class="btn sm" data-aic="retry">重试</button></div>` : `<div class="aihd"><span class="aiic sk"></span><div><b class="sk" style="width:130px;height:18px"></b></div></div>`}</section>`;
-	const l = d.list || [], n = l.length, got = w && l.find((x) => x.t >= AIC.waitAt - 5);
+	// 12/08：同一个 AI 握手时会报好几个名字（Claude 报「Anthropic/ClaudeAI」「Anthropic/Toolbox」「Anthropic」），认得出是同一个的合成一行，时间取最近的
+	const l = aicMerge(d.list || []), n = l.length, got = w && (d.list || []).find((x) => x.t >= AIC.waitAt - 5);
 	const ok = n > 0 && !(w && !got);
 	const ttl = w && !got ? aicZh('等 ' + w.n + ' 连上') : n ? `已接入 <span data-n="aicn">${n}</span> 个 AI` : '还没有 AI 连上';
 	const sub = w && !got ? '<span class="aiwt"><i></i>加好以后自动更新</span>' : n ? esc(aicZh(aicName(l[0].n).n + ' ' + ago(l[0].t * 1000) + '用过')) : '';
@@ -45,7 +51,7 @@ function aicStatus() {
 	return `<section class="card aist" data-k="aist">
 		<div class="aihd"><span class="aiic${ok ? ' ok' : ''}" data-k="aiic">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg>'}</span>
 			<div><b>${ttl}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</div></div>
-		${l.map((x) => { const a = aicName(x.n); return `<div class="kv aicrow" data-k="ac-${esc(x.n)}"><span>${aicMono(a, 1)}${esc(a.n)}</span><span class="muted">${esc(ago(x.t * 1000))}</span></div>`; }).join('')}
+		${l.map((x) => { const a = aicName(x.n); return `<div class="kv aicrow" data-k="ac-${esc(x.key)}"><span>${aicMono(a, 1)}${esc(a.n)}</span><span class="muted">${esc(ago(x.t * 1000))}</span></div>`; }).join('')}
 		<button class="file" data-aic="perm" data-k="aiperm"><div><b>AI 的权限</b></div><span class="muted">${esc(modeT)} ›</span></button>
 	</section>`;
 }

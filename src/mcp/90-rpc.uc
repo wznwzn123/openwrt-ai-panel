@@ -126,7 +126,7 @@ function handle(msg) {
 	switch (msg.method) {
 	case 'initialize':
 		// 12/06 接入 AI：记下是哪个 AI 连上来的（手机面板不算）
-		if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(p?.clientInfo?.name, p?.clientInfo?.version);
+		if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(p?.clientInfo?.name, p?.clientInfo?.version, true);
 		return rpc_result(id, {
 			protocolVersion: index(PROTOCOLS, p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[1],
 			capabilities: { tools: { listChanged: false } },

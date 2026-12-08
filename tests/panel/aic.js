@@ -97,6 +97,12 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		S.list = [{ n: 'claude-code', v: '2.0', t: now() }, { n: 'Doubao Desktop', v: '1.2', t: now() - 60 }];
 		await W(3800);
 		ok('第二个连上：已接入 2 个 AI、Claude Code 排第一' + T, /已接入\s*2\s*个 AI/.test(await page.textContent('#aicSt')) && /Claude Code/.test(await page.locator('#aicSt .aicrow').first().textContent()));
+		// 12/08 用户截图：Claude 握手会报三个名字，合成一行
+		S.list = [{ n: 'Anthropic/ClaudeAI', v: '1.0.0', t: now() }, { n: 'Anthropic/Toolbox', v: '1.0.0', t: now() - 3 }, { n: 'Anthropic', v: '1.0.0', t: now() - 6 }, ...S.list];
+		await page.evaluate(() => scrollTo(0, 0)); await page.click('#statusPill'); await W(1800);
+		{ const rows = await page.locator('#aicSt .aicrow').allTextContents(); ok('同一个 AI 报了好几个名字：合成一行（Claude、Claude Code、豆包 3 个）' + T, /已接入\s*3\s*个 AI/.test(await page.textContent('#aicSt')) && rows.length === 3 && rows.filter((r) => /Claude/.test(r) && !/Claude Code/.test(r)).length === 1, JSON.stringify(rows)); }
+		S.list = S.list.slice(3);
+		await page.click('#statusPill'); await W(1800);
 		// JSON 配置
 		await page.click('#aicTiles [data-ai="cursor"]'); await W(800); await page.click('.modal [data-go]'); await W(1200);
 		ok('Cursor：「复制 JSON 配置」是主按钮' + T, await page.evaluate(() => document.querySelector('.modal [data-cjson]').classList.contains('primary')));

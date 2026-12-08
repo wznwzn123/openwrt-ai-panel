@@ -395,20 +395,28 @@ function ai_seen_read() {
 	return [];
 }
 const ai_seen_ok = (s) => type(s) == 'string' && length(s) >= 1 && length(s) <= 60 && !match(s, /[[:cntrl:]"\\<>`]/);
-function ai_seen(name, ver) {
+function ai_seen(name, ver, hs) {
 	try {
+		if (hs && name == null) return; // 握手没报名字：不记（不当成调用工具去猜名字）
 		let ua = substr(getenv('HTTP_USER_AGENT') ?? '', 0, 160), now = time(), l = ai_seen_read(), e = null, isnew = false;
 		if (name != null) {
 			name = trim('' + name);
 			if (!ai_seen_ok(name)) return;
 			for (let x in l) if (x?.n == name) e = x;
+			// 12/08：调用工具时先记下的（g，名字是猜的）同一个 UA 报了真名字：换成真名字，不另起一行
+			if (!e && ua) for (let x in l) if (x?.g && x?.ua == ua) { e = x; e.n = name; delete e.g; }
 			if (!e) { e = { n: name, t: 0, ft: 0 }; push(l, e); isnew = true; }
 			e.v = ai_seen_ok('' + (ver ?? '')) ? '' + ver : null;
 			e.ua = ua;
 		} else {
 			if (!ua) return;
 			for (let x in l) if (x?.ua == ua) e = x;
-			if (!e) return;
+			// 12/08 用户：V5 之前就连着的 AI 一直写「还没有 AI 连上」（只在握手时记名字，以后调用工具都不算；路由器重启后 /tmp 里的 UA 也没了）。
+			// 调用工具时找不到这个 UA 也记一笔：认得出写 Claude / ChatGPT，认不出写 AI；等它下次握手报了真名字再换（g 标着名字是猜的）
+			if (!e) {
+				let gn = match(ua, /claude|anthropic/i) ? 'Claude' : match(ua, /openai|chatgpt/i) ? 'ChatGPT' : 'AI';
+				e = { n: gn, t: 0, ft: 0, ua, g: 1 }; push(l, e); isnew = true;
+			}
 		}
 		if (!isnew && now - (+e.t || 0) < 60 && name == null) return;
 		e.t = now;
