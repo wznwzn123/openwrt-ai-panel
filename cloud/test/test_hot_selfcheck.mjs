@@ -42,7 +42,7 @@ const out = r.stdout.toString(), i = out.indexOf('\\r\\n\\r\\n'); process.stdout
 `, { mode: 0o755 });
 // 从 cmcp-hot 里取出 selfcheck 函数单独跑
 const fnOf = (src) => { const i = src.indexOf('selfcheck() {'); const j = src.indexOf('\n}\n', i); return src.slice(i, j + 3); };
-const NEW = fnOf(fs.readFileSync(path.resolve('../src/bin/cmcp-hot'), 'utf8'));
+const NEW = ((s) => s.slice(s.indexOf('selfcheck1() {'), s.indexOf('\n}\n', s.indexOf('selfcheck() {')) + 3))(fs.readFileSync(path.resolve('../src/bin/cmcp-hot'), 'utf8')); // 6.3：selfcheck 最多试 3 遍 selfcheck1
 let OLD = '';
 try { OLD = fnOf(execFileSync('git', ['show', 'v6.0.0:src/bin/cmcp-hot'], { cwd: path.resolve('..') }).toString()); } catch (e) {}
 // 面板网页：R 是假根目录（index.zh 放在它的 www-claude-mcp/panel 下就是压缩存放），W 是 cmcp-hot 的临时目录
@@ -50,9 +50,19 @@ const RT = E + '/root', PD = RT + '/www-claude-mcp/panel', HP = E + '/served';
 for (const d of [PD, HP]) fs.mkdirSync(d, { recursive: true });
 const serve = (gz, html) => { for (const [k, v] of [['gz', gz], ['html', html]]) { if (v == null) fs.rmSync(HP + '/' + k, { force: true }); else fs.writeFileSync(HP + '/' + k, v); } };
 serve(null, '<meta name="panel-ver" content="6.2.0">');
-const run = (fn) => spawnSync('sh', ['-c', fn + '\nselfcheck && echo PASS || echo FAIL'], { env: { ...process.env, PATH: BIN + ':' + process.env.PATH, D: E, R: RT, W: E, UCODE: UC, HC_CGI: CGI, HC_CONF: E + '/config.json', HC_PANEL: HP } }).stdout.toString().trim();
+const run = (fn) => spawnSync('sh', ['-c', fn + '\nselfcheck && echo PASS || echo FAIL'], { env: { ...process.env, PATH: BIN + ':' + process.env.PATH, D: E, R: RT, W: E, CMCP_HOT_NAP: '0', UCODE: UC, HC_CGI: CGI, HC_CONF: E + '/config.json', HC_PANEL: HP } }).stdout.toString().trim();
 ok('新的自检：用 config.json 里的登录密钥问 whoami，接口正常就通过', run(NEW) === 'PASS', run(NEW));
 ok('新的自检不再用假地址 /x', !/cgi-bin\/mcp\/x\b/.test(NEW) && /config\.json/.test(NEW) && /"result"/.test(NEW));
+// 6.3：慢的路由器第一次打开要重新编译，8 秒编不完。前两遍没回应、第三遍回了就算好；一直不回才算坏。每一遍等得更久
+{
+	const SC = BIN + '/slow', T = E + '/tries'; fs.mkdirSync(SC); fs.renameSync(BIN + '/curl', SC + '/curl-real');
+	fs.writeFileSync(BIN + '/curl', `#!/bin/sh\nm=0; a=; for x in "$@"; do [ "$a" = -m ] && m=$x; a=$x; done\ncase "$*" in *whoami*) echo "$m" >> ${T}; [ -n "$SLOW" ] && [ "$(wc -l < ${T})" -lt "$SLOW" ] && exit 28 ;; esac\nexec ${SC}/curl-real "$@"\n`, { mode: 0o755 });
+	const slow = (n) => { fs.rmSync(T, { force: true }); process.env.SLOW = String(n); const r = run(NEW); delete process.env.SLOW; return [r, fs.readFileSync(T, 'utf8').trim().split('\n').join(',')]; };
+	const a = slow(3), b = slow(99), c = slow(1);
+	ok('慢的路由器：前两遍没等到，第三遍等到了就算好（以前一遍 8 秒，好的补丁也被退回）', a[0] === 'PASS' && a[1] === '8,20,40', a.join(' '));
+	ok('三遍都打不开：不通过', b[0] === 'FAIL' && b[1] === '8,20,40', b.join(' ')); ok('第一遍就好：不多试', c[0] === 'PASS' && c[1] === '8', c.join(' '));
+	fs.rmSync(BIN + '/curl'); fs.renameSync(SC + '/curl-real', BIN + '/curl');
+}
 if (OLD) {
 	ok('6.0.0 的自检（问 /x）：新接口能通过（6.0.0 的路由器才装得上修好的补丁）', run(OLD) === 'PASS', run(OLD));
 	ok('6.0.0 的自检确实问的是 /x（找对了原因）', /cgi-bin\/mcp\/x/.test(OLD));

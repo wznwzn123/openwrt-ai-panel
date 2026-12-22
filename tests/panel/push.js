@@ -9,7 +9,7 @@ const { respond } = require('./mock');
 const ROOT = (process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel'));
 const results = [], problems = [];
 const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if (!cond) problems.push(name + (note ? '：' + note : '')); };
-const CL = { subs: [], calls: [], mode: 'shown', wx: null, wxs: [] };
+const CL = { subs: [], calls: [], mode: 'shown', wx: null, wxs: [], bot: { on: false }, botErr: null };
 const server = http.createServer((req, res) => {
 	const u = new URL(req.url, 'http://x');
 	let b = '';
@@ -31,10 +31,17 @@ const server = http.createServer((req, res) => {
 				CL.wx = x.wx ? { on: true, tail: x.wx.slice(-4), ok: Date.now(), err: null } : null;
 				if (x.wx) CL.wxs.push('微信推送已开启');
 			}
+			if (x.op === 'bot') {
+				if (x.test) { if (CL.botErr) { CL.bot.err = CL.botErr; CL.bot.errAt = Date.now() + 5; } else { CL.bot.ok = Date.now() + 5; CL.bot.err = null; } return J({ ok: true, bot: CL.bot }); }
+				if (!x.bot) { CL.bot = { on: false }; return J({ ok: true, bot: CL.bot }); }
+				if (CL.botErr) return J({ error: '没发出去：' + CL.botErr }, 400);
+				CL.bot = { on: true, k: 'ding', name: /dingtalk/.test(x.bot) ? '钉钉' : /weixin/.test(x.bot) ? '企业微信' : '飞书', tail: x.bot.slice(-4), sec: !!x.sec, ok: Date.now(), err: null, errAt: 0 };
+				return J({ ok: true, bot: CL.bot });
+			}
 			if (x.op === 'test' && CL.wx) { CL.wxs.push('测试'); CL.wx.ok = Date.now(); }
 			const ep = x.endpoint || x.sub?.endpoint;
 			const wxi = CL.wx || { on: false };
-			if (x.op !== 'wx') return J({ ok: true, wx: wxi, sent: x.op === 'test' ? CL.subs.length : undefined, subs: CL.subs.map((s) => ({ name: s.name, at: 1, sent: s.sent || 0, recv: s.recv || null, me: s.endpoint === ep })) });
+			if (x.op !== 'wx') return J({ ok: true, wx: wxi, ...(CL.nobot ? {} : { bot: CL.bot }), sent: x.op === 'test' ? CL.subs.length : undefined, subs: CL.subs.map((s) => ({ name: s.name, at: 1, sent: s.sent || 0, recv: s.recv || null, me: s.endpoint === ep })) });
 				return J({ ok: true, wx: wxi, subs: [] });
 		}
 		if (u.pathname === '/cloud/s') return J({ error: 'x' }, 403);
@@ -205,6 +212,38 @@ async function swUnit() {
 	await p3.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); delete window.PushManager; });
 	await p3.goto(BASE + '?p=wd'); await settle(p3, 2500);
 	ok('不支持推送的浏览器给出提示，但微信推送照样能开', /不支持推送/.test(await p3.textContent('#pushCard')) && (await p3.locator('[data-wxin]').count()) === 1);
+
+	// 群机器人（6.3）：四种屏幕都走一遍
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `［${w}${dark ? ' 深色' : ''}］群机器人：`; CL.bot = { on: false }; CL.botErr = null; CL.wx = null; CL.subs = [];
+		const c = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light', isMobile: w < 800, hasTouch: w < 800, deviceScaleFactor: w < 800 ? 2 : 1 }), p = await c.newPage();
+		await p.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour6', '1'); }); await p.addInitScript(fakePush);
+		await p.goto(BASE + '?p=wd'); await settle(p, 2500);
+		const txt = () => p.textContent('#pushCard'), DT = 'https://oapi.dingtalk.com/robot/send?access_token=' + 'a1b2'.repeat(16);
+		ok(T + '有三步做法和一个输入框；还没粘时不出加签', /群机器人/.test(await txt()) && (await p.locator('[data-botin]').count()) === 1 && !(await p.locator('[data-botsec]').isVisible()));
+		const fits = () => p.evaluate(() => { const c = document.querySelector('#pushCard').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#pushCard *')].every((e) => { const x = e.getBoundingClientRect(); return !x.width || (x.left >= c.left - 1 && x.right <= c.right + 1); }); });
+		await p.locator('[data-botin]').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-off-${w}${dark ? '-dark' : ''}.png`) });
+		await p.fill('[data-botin]', 'https://example.com/x'); await p.click('[data-boton]'); await p.waitForTimeout(400);
+		ok(T + '别的网址：直接说认不出，不发出去', /认不出这个网址/.test(await p.textContent('#toast')) && !CL.calls.some((x) => x.bot === 'https://example.com/x'));
+		await p.fill('[data-botin]', 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693a91f6-7abc-4bc4-97a0-0ec2abcd5678'); await p.waitForTimeout(500);
+		ok(T + '认出企业微信，没有加签那格', (await p.textContent('[data-botk]')) === '企业微信' && !(await p.locator('[data-botsec]').isVisible()));
+		await p.fill('[data-botin]', DT); await p.waitForTimeout(500);
+		ok(T + '认出钉钉，出现加签密钥（选填），排得下', (await p.textContent('[data-botk]')) === '钉钉' && (await p.locator('[data-botsec]').isVisible()) && await fits());
+		await p.fill('[data-botsec]', 'SECabc123'); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-fill-${w}${dark ? '-dark' : ''}.png`) });
+		await p.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { pushed: true } }))); await p.waitForTimeout(600);
+		ok(T + '切出去复制再回来，重新画了也不丢正在填的', (await p.inputValue('[data-botin]')) === DT && (await p.inputValue('[data-botsec]')) === 'SECabc123' && (await p.locator('[data-botsec]').isVisible()));
+		CL.botErr = '关键词对不上，在机器人的安全设置里加一个关键词「路由器」'; await p.click('[data-boton]'); await p.waitForTimeout(700);
+		ok(T + '发不出去：写原因，填的还在', /加一个关键词「路由器」/.test(await p.textContent('#toast')) && (await p.inputValue('[data-botin]')) === DT && (await p.textContent('#pushPill')) === '未开启');
+		CL.botErr = null; await p.click('[data-boton]'); await p.waitForTimeout(700); const last = CL.calls.filter((x) => x.op === 'bot').pop();
+		ok(T + '开启：写哪家、网址最后 4 位、上一条，网址不留在页面上', last.bot === DT && last.sec === 'SECabc123' && /钉钉/.test(await txt()) && /网址 …a1b2/.test(await txt()) && /已发到群里/.test(await txt()) && !(await p.content()).includes('a1b2a1b2') && (await p.textContent('#pushPill')) === '已开启' && await fits());
+		await p.locator('[data-bottest]').scrollIntoViewIfNeeded(); await p.waitForTimeout(2600); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-on-${w}${dark ? '-dark' : ''}.png`) });
+		CL.botErr = '网址不对，或者机器人已经删了'; await p.click('[data-bottest]'); await p.waitForTimeout(700);
+		ok(T + '发测试失败：写原因', /机器人已经删了/.test(await p.textContent('#toast')) && /发送失败：网址不对，或者机器人已经删了/.test(await txt()) && await fits());
+		CL.botErr = null; await p.click('[data-bottest]'); await p.waitForTimeout(700); ok(T + '又好了：不再写失败', !/发送失败/.test(await txt()) && /已发到群里/.test(await p.textContent('#toast')));
+		await p.click('[data-botoff]'); await p.waitForTimeout(700); ok(T + '关闭', CL.bot.on === false && (await p.locator('[data-botin]').count()) === 1 && (await p.inputValue('[data-botin]')) === '' && (await p.textContent('#pushPill')) === '未开启');
+		if (w === 390) { CL.nobot = 1; await p.reload(); await settle(p, 2500); ok('云端还没更新（没有群机器人）：不显示这一块', !/群机器人/.test(await txt()) && /微信推送/.test(await txt())); CL.nobot = 0; }
+		await c.close();
+	}
 
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));

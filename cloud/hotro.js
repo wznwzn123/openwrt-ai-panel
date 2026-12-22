@@ -20,7 +20,8 @@ const SUB_RE = /^[a-z2-9]{8}$/, ID_RE = /^[a-z2-9]{16}$/;
 export const HR_KEY = /^(s:[a-z2-9]{8}|i:[a-z2-9]{16})$/;
 const VER_RE = /^\d+\.\d+\.\d+$/;
 // 下载不下来（网络不好、连不上 GitHub）不是补丁的问题：记下来，但不暂停
-const SOFT = /^下载失败/;
+// 没有验签工具也是那台路由器自己的事（6.3）
+const SOFT = /^(下载失败|没有验签工具)/;
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const sha = async (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));

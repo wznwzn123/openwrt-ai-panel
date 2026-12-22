@@ -18,7 +18,7 @@ const s = f ? require('fs').readFileSync(f, 'utf8') : require('fs').readFileSync
 let o; try { o = JSON.parse(s); } catch (x) { process.exit(1); }
 const v = e.replace(/^@\\./, '').split('.').reduce((x, k) => (x == null ? x : x[k]), o); if (v === undefined || v === null) process.exit(1); console.log(v);
 `, { mode: 0o755 });
-fs.writeFileSync(BIN + '/verify', '#!/bin/sh\n[ "$VERIFY_OK" = 1 ]\n', { mode: 0o755 });
+fs.writeFileSync(BIN + '/verify', '#!/bin/sh\n[ "$VERIFY_OK" = 2 ] && exit 2\ngrep -q bad "$2" && exit 1\n[ "$VERIFY_OK" = 1 ]\n', { mode: 0o755 });
 const V = (s) => fs.writeFileSync(R + '/etc/claude-mcp/version', s);
 V('VER=6.0.0\nCODE=hosted-ai\n');
 fs.writeFileSync(R + '/www-claude-mcp/panel/index.html', 'OLD PANEL');
@@ -38,7 +38,7 @@ let INFO = { n: 1, tag: 'hot-6.0.0-1', notes: '修了订阅页的显示问题' }
 const setInfo = () => fs.writeFileSync(SRV + '/info.json', JSON.stringify(INFO));
 setInfo();
 // 问补丁的网址记在 SRV/ask.log，报结果（POST /rep）记在 SRV/rep.log
-const srv = spawn(process.execPath, ['-e', `const http=require('http'),fs=require('fs'),path=require('path');const D=${JSON.stringify(SRV)};http.createServer((q,s)=>{const u=new URL(q.url,'http://x');if(u.pathname==='/rep'){let b='';q.on('data',(x)=>b+=x);q.on('end',()=>{fs.appendFileSync(D+'/rep.log',b+'\\n');s.end('{"ok":true}');});return;}if(u.pathname==='/hot')fs.appendFileSync(D+'/ask.log',q.url+'\\n');const f=D+'/'+(u.pathname==='/hot'?'info.json':path.basename(u.pathname));if(fs.existsSync(f))return s.end(fs.readFileSync(f));s.statusCode=404;s.end();}).listen(8763,'127.0.0.1',()=>console.log('up'));`]);
+const srv = spawn(process.execPath, ['-e', `const http=require('http'),fs=require('fs'),path=require('path');const D=${JSON.stringify(SRV)};http.createServer((q,s)=>{const u=new URL(q.url,'http://x');if(u.pathname==='/rep'){let b='';q.on('data',(x)=>b+=x);q.on('end',()=>{fs.appendFileSync(D+'/rep.log',b+'\\n');s.end('{"ok":true}');});return;}if(u.pathname==='/hot')fs.appendFileSync(D+'/ask.log',q.url+'\\n');let f=D+'/'+(u.pathname==='/hot'?'info.json':path.basename(u.pathname));if(u.pathname.startsWith('/gh/')&&fs.existsSync(D+'/gh'))f=D+'/gh/'+path.basename(u.pathname);if(fs.existsSync(f))return s.end(fs.readFileSync(f));s.statusCode=404;s.end();}).listen(8763,'127.0.0.1',()=>console.log('up'));`]);
 await new Promise((z) => srv.stdout.once('data', z));
 const run = (env = {}, args = ['check']) => spawnSync('sh', [path.resolve('../src/bin/cmcp-hot'), ...args], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH, CMCP_ROOT: R, CMCP_HOT_URL: 'http://127.0.0.1:8763/hot', CMCP_HOT_DL: 'http://127.0.0.1:8763/dl', CMCP_HOT_GH: 'http://127.0.0.1:8763/gh', CMCP_HOT_REP: 'http://127.0.0.1:8763/rep', CMCP_POPEN: E + '/popen', CMCP_VERIFY: BIN + '/verify', CMCP_HOT_CHECK: 'grep -q NEW ' + R + '/www-claude-mcp/panel/index.html', VERIFY_OK: '1', NO_PROXY: '*', ...env } });
 const rd = (p) => (fs.existsSync(R + '/' + p) ? fs.readFileSync(R + '/' + p, 'utf8') : null);
@@ -186,6 +186,18 @@ try {
 	mkhot('6.0.0', 8, { [P + 'index.html']: 'FULL8', [P + 'index.zh']: 'ZH8', 'usr/sbin/cmcp-gz': 'GZ8' });
 	run({ CMCP_HOT_CHECK: 'false' });
 	ok('压缩存放、装完面板打不开：全部退回原来的', /^HOT=7$/m.test(ver()) && rd(P + 'index.zh') === 'ZH7' && rd(P + 'index.html') === 'FULL7 old' && rd('usr/sbin/cmcp-gz') === 'GZ7', rd(P + 'index.html'));
+	// 6.3（12/23 V2 有一台报「签名不对」、把补丁对所有人停了）：官网那份不对就换 GitHub 的；没有验签工具单独说，不算补丁的错
+	INFO = { n: 9, tag: 'hot-6.0.0-9', notes: '' }; setInfo();
+	mkhot('6.0.0', 9, { [P + 'index.html']: 'FULL9' }); fs.mkdirSync(SRV + '/gh'); for (const f of ['hot.tar.gz', 'SHA256SUMS', 'SHA256SUMS.sig2']) fs.copyFileSync(SRV + '/' + f, SRV + '/gh/' + f);
+	fs.writeFileSync(R + '/etc/claude-mcp/hot_fail', '');
+	fs.writeFileSync(SRV + '/SHA256SUMS.sig2', 'bad\n'); fs.writeFileSync(SRV + '/gh/SHA256SUMS.sig2', 'bad\n'); run({ CMCP_HOT_CHECK: 'true' });
+	ok('两边的签名都不对：不装，报「签名不对」，算一次失败', /^HOT=7$/m.test(ver()) && reps().slice(-1)[0].err === '签名不对' && /^9=1$/m.test(rd('etc/claude-mcp/hot_fail')));
+	run({ CMCP_HOT_CHECK: 'true', VERIFY_OK: '2' });
+	ok('没有验签工具：不装，说清楚，不算补丁的失败次数', /^HOT=7$/m.test(ver()) && /^没有验签工具/.test(reps().slice(-1)[0].err) && /^9=1$/m.test(rd('etc/claude-mcp/hot_fail')), rl('rep.log').slice(-1)[0]);
+	fs.writeFileSync(SRV + '/gh/SHA256SUMS.sig2', 'sig\n'); fs.writeFileSync(SRV + '/SHA256SUMS.sig2', 'sig\n'); fs.writeFileSync(SRV + '/hot.tar.gz', 'half'); fs.writeFileSync(SRV + '/gh/SHA256SUMS', 'x'); run({ CMCP_HOT_CHECK: 'true' });
+	ok('官网那份下坏了、GitHub 的校验值也不对：不装，报「文件校验不对」', /^HOT=7$/m.test(ver()) && reps().slice(-1)[0].err === '文件校验不对', rl('rep.log').slice(-1)[0]);
+	fs.copyFileSync(SRV + '/SHA256SUMS', SRV + '/gh/SHA256SUMS'); fs.writeFileSync(SRV + '/SHA256SUMS.sig2', 'bad\n'); run({ CMCP_HOT_CHECK: 'true' });
+	ok('官网那份签名不对、GitHub 的是好的：装上 GitHub 的（以前直接算失败）', /^HOT=9$/m.test(ver()) && rd(P + 'index.html') === 'FULL9' && reps().slice(-1)[0].ok === 1, ver());
 } finally {
 	srv.kill(); fs.rmSync(E, { recursive: true, force: true });
 }

@@ -826,11 +826,23 @@ function devName() {
 async function pushState(force) {
 	if (!force && PUSH.st && Date.now() - PUSH.at < 60e3) return PUSH.st;
 	const ok = pushOk();
-	let sub = null, subs = null, err = null, wx = null;
+	let sub = null, subs = null, err = null, wx = null, bot = null;
 	if (ok) try { sub = await (await swReg()).pushManager.getSubscription(); } catch (e) { err = e.message; }
-	try { const r = await cloudPush({ op: 'list', endpoint: sub ? sub.endpoint : '' }); subs = r.subs; wx = r.wx || null; } catch (e) { err = err || e.message; }
+	try { const r = await cloudPush({ op: 'list', endpoint: sub ? sub.endpoint : '' }); subs = r.subs; wx = r.wx || null; bot = r.bot || null; } catch (e) { err = err || e.message; }
 	PUSH.at = Date.now();
-	return (PUSH.st = { ok, perm: ok ? Notification.permission : 'default', sub, subs, err, wx });
+	return (PUSH.st = { ok, perm: ok ? Notification.permission : 'default', sub, subs, err, wx, bot });
+}
+// 粘进来的是哪家的群机器人（跟云端的 botParse 一样，只认官方域名）
+function botKind(v) {
+	v = String(v || '').replace(/&amp;/g, '&').replace(/\s+/g, '');
+	return /^https:\/\/oapi\.dingtalk\.(com|io)\/robot\/send\?access_token=\w{20,}/.test(v) ? '钉钉' : /^https:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=[\w-]{20,}/.test(v) ? '企业微信' : /^https:\/\/open\.(feishu\.cn|larksuite\.com)\/open-apis\/bot\/v2\/hook\/[\w-]{8,}/.test(v) ? '飞书' : '';
+}
+// 认出来了就写是哪家；钉钉、飞书多一格加签密钥（企业微信没有）
+function botHint(el) {
+	const i = el.querySelector('[data-botin]'), w = el.querySelector('[data-botsw]'); if (!i || !w) return;
+	const k = botKind(i.value); if (k) el.querySelector('[data-botk]').textContent = k;
+	el.querySelector('[data-botsec]').hidden = k === '企业微信';
+	w.classList.toggle('on', !!k);
 }
 function pushRender() {
 	const el = $('pushCard');
@@ -839,9 +851,9 @@ function pushRender() {
 	const pill = $('pushPill');
 	if (!s) { pushState().then(pushRender).catch(() => {}); return; }
 	const on = s.ok && s.sub && s.perm === 'granted' && (s.subs || []).some((x) => x.me);
-	const wx = s.wx || {}, wOn = !!wx.on;
-	pill.className = 'pill ' + (on || wOn ? 'good' : '');
-	pill.textContent = on || wOn ? '已开启' : '未开启';
+	const wx = s.wx || {}, wOn = !!wx.on, bt = s.bot, bOn = !!(bt && bt.on);
+	pill.className = 'pill ' + (on || wOn || bOn ? 'good' : '');
+	pill.textContent = on || wOn || bOn ? '已开启' : '未开启';
 	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>备用设备停止报告</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
@@ -852,10 +864,20 @@ function pushRender() {
 		: `<div class="subhd">微信推送 <span class="tagrec">推荐</span></div>
 		<ol class="steps wxsteps"><li>在微信里打开 <b>www.pushplus.plus</b>（把网址发给「文件传输助手」再点开），用微信登录，按提示关注公众号。</li><li>在「一对一推送」页面复制你的 <b>token</b>（一串字母和数字）。</li><li>粘贴到下面点「开启」，微信会马上收到一条消息。</li></ol>
 		<div class="addrow"><input class="input" data-wxin placeholder="粘贴 PushPlus 的 token" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" type="button" data-wxon>开启</button></div>`;
+	// 群机器人（6.3）：钉钉、企业微信、飞书，粘一个网址自己认是哪家；云端还没更新的（没回 bot）不显示
+	const both = !bt ? '' : bOn ? `<div class="subhd">群机器人</div>
+		<div class="kv"><span>${esc(bt.name || '群')}</span><span class="okc">已开启 · 网址 …${esc(bt.tail || '')}</span></div>
+		${bt.ok ? `<div class="kv"><span>上一条</span><span class="okc">${hm(bt.ok)} 已发到群里</span></div>` : ''}
+		${bt.err && (bt.errAt || 0) > (bt.ok || 0) ? `<div class="notice w" style="margin-top:8px">${hm(bt.errAt)} 发送失败：${esc(bt.err)}</div>` : ''}
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn blue" type="button" data-bottest>发一条测试</button><button class="btn" type="button" data-botoff>关闭群机器人</button></div>`
+		: `<div class="subhd">群机器人</div>
+		<ol class="steps wxsteps"><li>在钉钉、企业微信或飞书的群设置里添加<b>自定义机器人</b>。企业微信里叫「消息推送」。</li><li>钉钉和飞书要选安全设置：选<b>关键词</b>，填「路由器」。</li><li>复制 Webhook 地址，粘贴到下面点「开启」。</li></ol>
+		<div class="addrow"><input class="input" data-botin placeholder="粘贴 Webhook 地址" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn primary" type="button" data-boton>开启</button></div>
+		<div class="botsec" data-botsw><div><span class="pill good" data-botk></span><input class="input" data-botsec placeholder="加签密钥（选填）" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>`;
 	// 浏览器通知（部分浏览器收不到，比如安卓 Edge）
 	let bh;
 	const others = (s.subs || []).filter((x) => !x.me);
-	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '在家里地址（http）打开面板时，浏览器不让开推送通知：用下面的微信推送，或者从官网打开面板再开。' : '这个浏览器不支持推送通知。'}</p>`;
+	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '在家里地址（http）打开面板时，浏览器不让开推送通知：用上面的微信推送或群机器人，或者从官网打开面板再开。' : '这个浏览器不支持推送通知。'}</p>`;
 	else if (s.perm === 'denied') bh = `<div class="notice w">通知权限被关掉了：到手机「设置 → 应用 → 浏览器 → 通知」里打开，再回来点开启。</div>`;
 	else if (!on) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">弹在手机通知栏。安卓 Edge 收不到，要用 Chrome。</p>
 		${s.err ? `<div class="notice w" style="margin-top:8px">${esc(s.err)}</div>` : ''}
@@ -867,8 +889,33 @@ function pushRender() {
 		${PUSH.diag ? `<div class="notice ${PUSH.diag.ok ? '' : 'w'}" style="margin-top:8px">${PUSH.diag.html}</div>` : ''}
 		<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-pushtest>发一条测试</button><button class="btn" data-pushlocal>本机弹一条</button><button class="btn" data-pushoff>关闭</button></div>`;
 	}
-	el.innerHTML = list + wxh + `<div class="subhd">浏览器通知</div>` + bh + (others.length ? `<div class="kv"><span>其他设备的浏览器</span><span>${others.map((x) => esc(x.name)).join('、')}</span></div>` : '');
+	// 重画时留着正在填的（去群里复制网址再切回来，会重新读一次）
+	const kept = ['wxin', 'botin', 'botsec'].map((k) => [k, (el.querySelector(`[data-${k}]`) || {}).value]);
+	el.innerHTML = list + wxh + both + `<div class="subhd">浏览器通知</div>` + bh + (others.length ? `<div class="kv"><span>其他设备的浏览器</span><span>${others.map((x) => esc(x.name)).join('、')}</span></div>` : '');
+	for (const [k, v] of kept) { const i = v && el.querySelector(`[data-${k}]`); if (i) i.value = v; }
+	el.oninput = (e) => { if (e.target.closest('[data-botin]')) botHint(el); }; botHint(el);
 	el.onclick = async (e) => {
+		const boton = e.target.closest('[data-boton]'), bott = e.target.closest('[data-bottest]'), botoff = e.target.closest('[data-botoff]');
+		if (boton) busy(boton, async () => {
+			const v = el.querySelector('[data-botin]').value.replace(/\s+/g, ''), k = botKind(v);
+			if (!v) return toast('先粘贴 Webhook 地址', true);
+			if (!k) return toast('认不出这个网址，要用群机器人的 Webhook 地址', true);
+			const r = await cloudPush({ op: 'bot', bot: v, sec: k === '企业微信' ? '' : el.querySelector('[data-botsec]').value.trim() });
+			el.querySelector('[data-botin]').value = ''; el.querySelector('[data-botsec]').value = '';
+			PUSH.st.bot = r.bot; pushRender();
+			toast('已开启，看看群里收到没有');
+		}, '验证中');
+		if (bott) busy(bott, async () => {
+			const r = await cloudPush({ op: 'bot', test: true });
+			PUSH.st.bot = r.bot; pushRender();
+			if (r.bot && r.bot.err && (r.bot.errAt || 0) > (r.bot.ok || 0)) toast('没发出去：' + r.bot.err, true);
+			else toast('已发到群里');
+		}, '发送中');
+		if (botoff) busy(botoff, async () => {
+			const r = await cloudPush({ op: 'bot' });
+			PUSH.st.bot = r.bot; pushRender();
+			toast('已关闭群机器人');
+		});
 		const on1 = e.target.closest('[data-pushon]'), t = e.target.closest('[data-pushtest]'), off1 = e.target.closest('[data-pushoff]'), loc = e.target.closest('[data-pushlocal]');
 		const wxon = e.target.closest('[data-wxon]'), wxt = e.target.closest('[data-wxtest]'), wxoff = e.target.closest('[data-wxoff]');
 		if (wxon) busy(wxon, async () => {
@@ -1712,13 +1759,19 @@ async function ntCheck() {
 	annBarDraw();
 	// 有别的弹窗（新手引导、必须更新…）：等它关掉马上弹
 	if (popBusy()) { NT.popWait = true; return; }
-	const pop = (NT.d.seen && NT.d.seen.pop) || [];
-	// 6.0 第 85 项：新装的路由器只弹开始记之前 7 天以内发的重要公告（更早的在「通知」里能翻到，不一打开就刷屏）。
-	// 从老版本升上来的没有 since，照旧（弹过的都记着，不会重弹）
-	const since = +(NT.d.seen && NT.d.seen.since) || 0;
-	const a = (NT.d.ann || []).find((x) => x.level === 'important' && !pop.includes(x.id) && ntMs(x.at || x.upd) >= since - 7 * 864e5);
+	const a = ntPopNext();
 	if (a) return void ntAnnPop(a);
 	appUpdPop();
+}
+// 接下来弹哪条重要公告。since = 这台第一次打开面板的时间（从老版本升上来的没有，照旧每条弹一次）：
+// 以后发的每条都弹；装好以前发的，新用户只弹最近的一条，别的在「通知 → 公告」里看（用户 12/23）
+const ntAnnOld = (a) => { const s = (NT.d && NT.d.seen) || {}; return !!+s.since && ntMs(a.at || a.upd) < +s.since; };
+function ntPopNext() {
+	const s = NT.d.seen || {}, pop = s.pop || [], imp = (NT.d.ann || []).filter((x) => x.level === 'important'), at = (x) => ntMs(x.at || x.upd);
+	const a = imp.find((x) => !pop.includes(x.id) && !ntAnnOld(x));
+	if (a) return a;
+	if (!+s.since || (+NT.d.now * 1000 || Date.now()) - +s.since > 864e5 || imp.some((x) => pop.includes(x.id))) return null;
+	return imp.sort((x, y) => at(y) - at(x))[0] || null;
 }
 /* App 有新版本（用户 12/01 20:38「软件更新时它直接跳进面板里面，不会弹出软件更新」→ 弹窗「两边都改」）：
  * 只有一台路由器时 App 一打开就进面板，App 首页的更新提示看不到。在 App 里打开面板、App 有新版本时弹一张小卡片，每个版本只弹一次；
@@ -1883,7 +1936,7 @@ function ntPending(all, mg, seen) {
 	for (const x of Object.values(mg.open)) if (x.lvl === 'err' && Date.now() - x.t < 864e5) out.push({ k: x.k, ic: 'sys', col: 'red', title: ntLabel(x) + '，还没恢复', body: x.title, btns: [['wd', '看断线记录', 1]] });
 	const u = all.find((x) => x.upd === 'router');
 	if (u && u.force) out.push({ k: u.k, ic: 'upd', col: 'red', tag: '必须更新', title: u.title, body: ntFirst(u.body), btns: [['upd', '一键更新', 1], ['updinfo', '更新内容']] });
-	for (const x of all.filter((y) => y.imp && !ack.includes(y.ann.id) && Date.now() - y.t < 30 * 864e5)) out.push({ k: x.k, ic: 'ann', col: 'orange', tag: '重要', title: x.title, body: x.body, ann: x.ann, btns: [['annfull', '看全文'], ['ack', '知道了']] });
+	for (const x of all.filter((y) => y.imp && !ack.includes(y.ann.id) && Date.now() - y.t < 30 * 864e5 && !(ntAnnOld(y.ann) && !((d.seen && d.seen.pop) || []).includes(y.ann.id)))) out.push({ k: x.k, ic: 'ann', col: 'orange', tag: '重要', title: x.title, body: x.body, ann: x.ann, btns: [['annfull', '看全文'], ['ack', '知道了']] });
 	if (u && !u.force) out.push({ k: u.k, ic: 'upd', col: 'blue', title: u.title, body: ntFirst(u.body), btns: [['upd', '一键更新', 1], ['updinfo', '更新内容']] });
 	const fbs = new Map();
 	for (const x of all) if (x.fb && x.t > seen && !fbs.has(x.fb)) fbs.set(x.fb, x);

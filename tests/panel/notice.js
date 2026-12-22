@@ -171,17 +171,27 @@ const OUT = path.join(__dirname, 'shots');
 		await c.close(); }
 	// 6.0 第 85 项：新装的路由器（since = 刚开始记）只弹 7 天以内发的重要公告；更早的不弹，在「通知」里能看到
 	ANN.push({ id: 'cdefghijkm', title: '十天前的重要公告', body: '旧的', level: 'important', at: T - 10 * 864e5, upd: T - 10 * 864e5 });
+	ANN.push({ id: 'defghijkmn', title: '前天的重要公告', body: '也是装好之前发的', level: 'important', at: Date.now() - 50 * 3600e3, upd: Date.now() - 50 * 3600e3 });
 	SEEN = { t: T, since: T, pop: [] }; SEENCALLS = [];
 	{ const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.clock.install();
 		await p.goto('http://localhost:8155/panel/'); await p.clock.runFor(9000); await p.waitForTimeout(600);
-		ok('新装的路由器：7 天内的重要公告照样弹', await p.isVisible('.modal[data-ann]') && /4\.0 发布了/.test(await p.textContent('.modal[data-ann]')));
+		ok('新用户：装好之前发的重要公告只弹最近一条（用户 12/23）', await p.isVisible('.modal[data-ann]') && /4\.0 发布了/.test(await p.textContent('.modal[data-ann]')));
 		await p.click('.modal[data-ann] [data-v="close"]'); await p.waitForTimeout(300);
 		await p.waitForTimeout(500); ok('公告弹窗点「知道了」：记下来，不再放进「待处理」', SEENCALLS.some((x) => x.ack === 'abcdefghij'), JSON.stringify(SEENCALLS));
 		await p.clock.runFor(75000); await p.waitForTimeout(800);
-		ok('新装的路由器：十天前的重要公告不弹', !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.pop === 'cdefghijkm'), JSON.stringify(SEENCALLS));
+		ok('新用户：前天的、十天前的重要公告都不弹', !(await p.isVisible('.modal[data-ann]')) && SEENCALLS.filter((x) => x.pop).length === 1, JSON.stringify(SEENCALLS));
 		await p.click('#bellBtn'); await p.waitForTimeout(900);
-		ok('十天前的那条在「通知」里还能看到', (await p.textContent('#p-notice')).includes('十天前的重要公告'));
+		ok('没弹的在「通知」里都看得到，不放进「待处理」', (await p.textContent('#ntList')).includes('十天前的重要公告') && (await p.textContent('#ntList')).includes('前天的重要公告') && !(await p.textContent('#ntPin')).includes('重要公告'), await p.textContent('#ntPin'));
 		await c.close(); }
+	// 装好以后发的重要公告：每条都弹；装好超过一天、一条都没弹过的，也不补弹以前的
+	SEEN = { t: T, since: T - 5 * 864e5, pop: [] }; SEENCALLS = [];
+	{ const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.clock.install();
+		await p.goto('http://localhost:8155/panel/'); await p.clock.runFor(9000); await p.waitForTimeout(600); const t1 = await p.textContent('.modal[data-ann]'); await p.click('.modal[data-ann] [data-v="close"]'); await p.waitForTimeout(500);
+		for (let i = 0; i < 4 && !(await p.isVisible('.modal[data-ann]')); i++) { await p.clock.runFor(75000); await p.waitForTimeout(600); }
+		const t2 = (await p.isVisible('.modal[data-ann]')) ? await p.textContent('.modal[data-ann]') : ''; if (t2) await p.click('.modal[data-ann] [data-v="close"]'); await p.waitForTimeout(500); await p.clock.runFor(150000); await p.waitForTimeout(600);
+		ok('装好以后发的重要公告：每条都弹一次；装好之前的不弹', t1 !== t2 && [t1, t2].every((x) => /4\.0 发布了|前天的重要公告/.test(x)) && !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.pop === 'cdefghijkm'), t1 + ' | ' + t2 + JSON.stringify(SEENCALLS));
+		await c.close(); }
+	ANN.splice(ANN.findIndex((x) => x.id === 'defghijkmn'), 1);
 	// 从老版本升上来的（没有 since）：照旧，没弹过的重要公告都弹（弹过的记着，不会重弹）
 	SEEN = { t: T - 3 * 3600e3, pop: ['abcdefghij'] }; SEENCALLS = [];
 	{ const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.clock.install();

@@ -219,6 +219,53 @@ export async function sendWx(token, msg) {
 	if (j && j.code === 200) return { ok: true };
 	return { ok: false, err: (j && j.msg) || 'PushPlus 返回 ' + r.status, code: j ? j.code : r.status };
 }
+// 群机器人（6.3，用户反馈：能不能把通知发到钉钉群）：钉钉、企业微信、飞书的自定义机器人。
+// 用户只粘一个网址，自己认是哪家；只认这几家的官方域名，网址按认出来的编号重新拼，不会替人访问别的地址。
+// 钉钉、飞书可以设「加签」，算法两家不一样：钉钉拿密钥签「毫秒\n密钥」；飞书拿「秒\n密钥」当钥匙签空内容。
+export const BOTS = { ding: '钉钉', wecom: '企业微信', feishu: '飞书' };
+export function botParse(txt) {
+	const t = String(txt || '').replace(/&amp;/g, '&').trim();
+	let m;
+	if ((m = /^https:\/\/(oapi\.dingtalk\.(?:com|io))\/robot\/send\?access_token=([A-Za-z0-9]{20,128})(?:&|$)/.exec(t))) return { k: 'ding', h: m[1], key: m[2] };
+	if ((m = /^https:\/\/(qyapi\.weixin\.qq\.com)\/cgi-bin\/webhook\/send\?key=([A-Za-z0-9-]{20,64})(?:&|$)/.exec(t))) return { k: 'wecom', h: m[1], key: m[2] };
+	if ((m = /^https:\/\/(open\.(?:feishu\.cn|larksuite\.com))\/open-apis\/bot\/v2\/hook\/([A-Za-z0-9_-]{8,80})\/?$/.exec(t))) return { k: 'feishu', h: m[1], key: m[2] };
+	return null;
+}
+async function hmac64(key, data) {
+	const k = await crypto.subtle.importKey('raw', te.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+	return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, te.encode(data)))));
+}
+export async function botReq(b, text, now) {
+	if (b.k === 'ding') {
+		const q = b.sec ? `&timestamp=${now}&sign=${encodeURIComponent(await hmac64(b.sec, now + '\n' + b.sec))}` : '';
+		return { url: `https://${b.h}/robot/send?access_token=${b.key}${q}`, body: { msgtype: 'text', text: { content: text } } };
+	}
+	if (b.k === 'wecom') return { url: `https://${b.h}/cgi-bin/webhook/send?key=${b.key}`, body: { msgtype: 'text', text: { content: text } } };
+	const ts = Math.floor(now / 1000);
+	return { url: `https://${b.h}/open-apis/bot/v2/hook/${b.key}`, body: { ...(b.sec ? { timestamp: String(ts), sign: await hmac64(ts + '\n' + b.sec, '') } : {}), msg_type: 'text', content: { text } } };
+}
+// 各家的错误换成看得懂、知道怎么改的话
+export function botErr(k, code, msg) {
+	const m = String(msg || ''), n = BOTS[k];
+	if (/keyword|key words/i.test(m) || (k === 'feishu' && code === 19024)) return '关键词对不上，在机器人的安全设置里加一个关键词「路由器」';
+	if (/whitelist|ip not allowed/i.test(m) || (k === 'feishu' && code === 19022)) return '机器人限制了 IP，改用关键词「路由器」或加签';
+	if (/sign|timestamp/i.test(m) || (k === 'feishu' && code === 19021)) return '加签密钥不对，重新复制一次';
+	if (/token|webhook url|invalid key|access token/i.test(m) || (k === 'ding' && code === 300001) || (k === 'wecom' && code === 93000) || (k === 'feishu' && code === 19001)) return '网址不对，或者机器人已经删了';
+	if (/too fast|too frequent|freq|limit/i.test(m) || (k === 'ding' && code === 130101) || (k === 'wecom' && code === 45009) || (k === 'feishu' && (code === 9499 || code === 11232))) return '发得太快，' + n + '暂时不收';
+	return n + '返回 ' + (code ?? '') + (m ? '：' + m.replace(/https?:\/\/\S+/g, '').slice(0, 80) : '');
+}
+export async function sendBot(b, msg) {
+	const now = Date.now();
+	// 正文里固定带「路由器」三个字：钉钉、飞书选「关键词」时要对得上。企业微信一条最多 2048 字节
+	const text = String(msg.title || '路由器通知').slice(0, 100) + (msg.body ? '\n' + String(msg.body).slice(0, 500) : '') + '\n' + fmtT(msg.t || now) + ' · 我的路由器';
+	const q = await botReq(b, text, now);
+	let r, j = null;
+	try { r = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(q.body), redirect: 'manual', signal: AbortSignal.timeout(10000) }); } catch (e) { return { ok: false, err: '连不上' + BOTS[b.k] }; }
+	try { j = await r.json(); } catch (e) {}
+	const code = j ? (j.errcode ?? j.code ?? j.StatusCode) : null;
+	if (r.status === 200 && code === 0) return { ok: true };
+	return { ok: false, err: botErr(b.k, code ?? r.status, j && (j.errmsg || j.msg)) };
+}
 // 云端事件 → 要不要推送、推什么
 export function pushFor(e) {
 	if (e.kind === 'cloud') {
@@ -276,8 +323,8 @@ export class Watch extends DurableObject {
 			await this.ctx.storage.put('nlog', nl.slice(0, 100));
 		}
 		const subs = this.env.VAPID_PRIV ? (await this.ctx.storage.get('subs')) || [] : [];
-		const wx = await this.ctx.storage.get('wx');
-		if (!subs.length && !(wx && wx.token)) return 0;
+		const wx = await this.ctx.storage.get('wx'), bot = await this.ctx.storage.get('bot');
+		if (!subs.length && !(wx && wx.token) && !(bot && bot.key)) return 0;
 		const last = (await this.ctx.storage.get('pushLast')) || {};
 		const now = Date.now(), k = (msg.tag || '') + '|' + msg.title;
 		if (!msg.force && last[k] && now - last[k] < 30e3) return 0;
@@ -309,7 +356,31 @@ export class Watch extends DurableObject {
 				await this.ctx.storage.put('wx', cur);
 			}
 		}
+		if (bot && bot.key && await this.botSend(bot, { ...msg, t: now })) sent++;
 		return sent;
+	}
+	// 发一条到群里，记下上一条什么时候发的、为什么没发出去；发的时候换过机器人就不动新的那份
+	async botSend(bot, msg) {
+		const r = await sendBot(bot, msg).catch(() => ({ ok: false, err: '没发出去' })), cur = await this.ctx.storage.get('bot');
+		if (cur && cur.key === bot.key) {
+			if (r.ok) { cur.ok = Date.now(); cur.err = null; } else { cur.err = r.err; cur.errAt = Date.now(); }
+			await this.ctx.storage.put('bot', cur);
+		}
+		return r.ok;
+	}
+	// 网址和加签密钥只存在这里，给面板的只有哪一家、网址最后 4 位
+	async botInfo() {
+		const b = await this.ctx.storage.get('bot');
+		return b && b.key ? { on: true, k: b.k, name: BOTS[b.k], tail: b.key.slice(-4), sec: !!b.sec, ok: b.ok || 0, err: b.err || null, errAt: b.errAt || 0, at: b.at } : { on: false };
+	}
+	async botSet(b) {
+		if (b) await this.ctx.storage.put('bot', { ...b, at: Date.now(), ok: Date.now() }); else await this.ctx.storage.delete('bot');
+		return this.botInfo();
+	}
+	async botTest() {
+		const b = await this.ctx.storage.get('bot');
+		if (b && b.key) await this.botSend(b, { title: '测试通知 🔔', body: '路由器断电、断网、出问题时会发到这个群。', t: Date.now() });
+		return this.botInfo();
 	}
 	async wxInfo() {
 		const w = await this.ctx.storage.get('wx');
@@ -772,7 +843,7 @@ async function handleCore(req, env) {
 			}
 			if (b.op === 'test') {
 				const sent = await w.push({ title: '测试通知 🔔', body: '能看到这条，说明路由器有情况时会推送到这台手机', tag: 'test', lvl: 'info', force: true , nolog: true });
-				return J({ ok: true, sent, subs: await w.subs('list', b), wx: await w.wxInfo() });
+				return J({ ok: true, sent, subs: await w.subs('list', b), wx: await w.wxInfo(), bot: await w.botInfo() });
 			}
 			// 微信推送：设置 / 删除 PushPlus 的 token，设置后马上发一条测试
 			if (b.op === 'wx') {
@@ -784,7 +855,18 @@ async function handleCore(req, env) {
 				await w.wxSet(t);
 				return J({ ok: true, wx: await w.wxInfo(), subs: await w.subs('list', b) });
 			}
-			return J({ ok: true, subs: await w.subs(b.op || 'list', b), wx: await w.wxInfo() });
+			// 群机器人：开启时先发一条，发得出去才存；没填就是关掉；test 只发到群里，不打扰手机和微信
+			if (b.op === 'bot') {
+				if (b.test) return J({ ok: true, bot: await w.botTest() });
+				if (!b.bot) return J({ ok: true, bot: await w.botSet(null) });
+				const n = botParse(b.bot), sec = String(b.sec || '').trim();
+				if (!n) return J({ error: '认不出这个网址。要用钉钉、企业微信、飞书群机器人的 Webhook 地址' }, 400);
+				if (sec && n.k !== 'wecom') { if (!/^[\x21-\x7e]{6,128}$/.test(sec)) return J({ error: '加签密钥不对，重新复制一次' }, 400); n.sec = sec; }
+				const r = await sendBot(n, { title: '群机器人已开启 🔔', body: '以后路由器断电、断网、出问题和恢复正常，都会发到这个群。' });
+				if (!r.ok) return J({ error: '没发出去：' + r.err }, 400);
+				return J({ ok: true, bot: await w.botSet(n) });
+			}
+			return J({ ok: true, subs: await w.subs(b.op || 'list', b), wx: await w.wxInfo(), bot: await w.botInfo() });
 		}
 		if (p[1] === 's' && req.method === 'POST') {
 			let b = {};

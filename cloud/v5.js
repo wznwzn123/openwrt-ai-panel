@@ -178,7 +178,7 @@ export function installV5(Hub) {
 		async annGot(rid, ids) {
 			if (!RID_RE.test(rid)) return;
 			const now = Date.now();
-			for (const id of ids.slice(0, 20)) {
+			for (const id of ids.slice(0, 50)) {
 				const k = 'as:' + id, s = (await this.ctx.storage.get(k)) || { got: {}, seen: {} };
 				if (s.got[rid]) continue;
 				if (Object.keys(s.got).length >= 5000) continue;
@@ -189,7 +189,7 @@ export function installV5(Hub) {
 		async annSeen(rid, ids) {
 			if (!RID_RE.test(rid)) return false;
 			const live = new Set((await this.anns(false)).map((a) => a.id)), now = Date.now();
-			for (const id of ids.slice(0, 20)) {
+			for (const id of ids.slice(0, 50)) {
 				if (!ANN_RE.test(id) || !live.has(id)) continue;
 				const k = 'as:' + id, s = (await this.ctx.storage.get(k)) || { got: {}, seen: {} };
 				if (s.seen[rid] || Object.keys(s.seen).length >= 5000) continue;

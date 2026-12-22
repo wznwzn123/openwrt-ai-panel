@@ -169,7 +169,7 @@ verify)
 	vd=$(mktemp -d /tmp/cmcp_vf.XXXXXX) || exit 2
 	cd "$vd" || exit 2
 	pick_v || inst_v || { cd /; rm -rf "${vd:?}"; exit 2; }
-	$VT "$2" "$3"; rc=$?
+	$VT "$2" "$3"; rc=$?; [ $rc = 0 ] || rc=1 # 2 只表示没有验签工具
 	cd /; rm -rf "${vd:?}"; exit $rc ;;
 remote-repair)
 	# 官网「我的路由器 → 修复面板」（看门狗收到指令时调用）：同一个编号只做一次；正在更新就算这次没做成

@@ -92,6 +92,7 @@ await env.W.get('dev:abcd2345').ctx.storage.put('cfg', { sub: 'abcd2345', rkey: 
 let r = await rep({ v: '6.0.0', n: 5, ok: 0, err: '装完面板打不开，已退回原来的', s: 'abcd2345', rk: 'wrong' });
 ok('钥匙不对的报告不收', r.st === 403 && (await hr('6.0.0', 5)).stage === 'beta', r.t);
 r = await rep({ v: '6.0.0', n: 5, ok: 0, err: '下载失败', id: BETA });
+{ const q = await rep({ v: '6.0.0', n: 5, ok: 0, err: '没有验签工具（usign），自动安装没成功', id: BETA }), h = await hr('6.0.0', 5); ok('6.3 没有验签工具：那台自己的事，记下来，不暂停', q.st === 200 && h.stage === 'beta' && h.fails.some((x) => x.soft && /验签工具/.test(x.err)), q.t); }
 ok('下载失败（多半是网络）：记下来，不暂停', r.st === 200 && (await hr('6.0.0', 5)).stage === 'beta' && (await hr('6.0.0', 5)).fails.some((x) => x.soft), r.t);
 r = await rep({ v: '6.0.0', n: 5, ok: 0, err: '装完面板打不开，已退回原来的', id: 'zzzzzzzzzzzzzzzz' });
 ok('认不出的路由器（没有兼容上报记录）报的失败：不算', r.j.skip && (await hr('6.0.0', 5)).stage === 'beta');

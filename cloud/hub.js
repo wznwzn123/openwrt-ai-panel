@@ -1588,7 +1588,11 @@ export class Hub extends DurableObject {
 				else x.level = 'normal';
 				replaced.push(x.title);
 			}
-			await this.annPut(l.slice(0, 50));
+			// 最多存 50 条：满了先去掉最早过期的，都没过期才去掉最早发的（用户 12/23：没过期的都要在公告里）
+			const keep = l.slice();
+			while (keep.length > 50) { const i = keep.findLastIndex((x) => x !== a && x.exp && x.exp <= now); keep.splice(i >= 0 ? i : keep.length - 1, 1); }
+			const gone = l.filter((x) => !keep.includes(x) && x.files && x.files.length).flatMap((x) => x.files.map((f) => f.id)); if (gone.length) await this.fileGone(gone);
+			await this.annPut(keep);
 			return { st: 200, ok: true, ann: a, ...(replaced.length ? { replaced } : {}) };
 		});
 	}
@@ -1827,8 +1831,9 @@ export async function hubFetch(req, env) {
 		const anns = (await H.anns(false)).filter((a) => (!a.ed || !qk || a.ed === qk) && (qv0 ? verIn(qv, a.vmin, a.vmax) : oldOk(a)));
 		// 路由器带着匿名编号来拿：记下「这台收到了」（公告统计用；编号是路由器随机生成的，跟账号、IP 都没关系）
 		const rid = u.searchParams.get('r') || '';
-		if (rid && anns.length) { try { await H.spike('notices'); await H.annGot(rid, anns.slice(0, 20).map((a) => a.id)); } catch (e) {} }
-		const list = await Promise.all(anns.slice(0, 20).map(async (a) => ({ id: a.id, title: a.title, body: a.body, level: a.level, at: a.at, upd: a.upd || a.at, exp: a.exp || 0, ...(a.files && a.files.length ? { files: await signFiles(env, H, a.files, 30 * DAY) } : {}) })));
+		if (rid && anns.length) { try { await H.spike('notices'); await H.annGot(rid, anns.map((a) => a.id)); } catch (e) {} }
+		// 没过期的全给（用户 12/23；最多存 50 条）。6.2 以前的路由器自己只留前 20 条
+		const list = await Promise.all(anns.map(async (a) => ({ id: a.id, title: a.title, body: a.body, level: a.level, at: a.at, upd: a.upd || a.at, exp: a.exp || 0, ...(a.files && a.files.length ? { files: await signFiles(env, H, a.files, 30 * DAY) } : {}) })));
 		// 6.0：顺便说这个版本最新的热补丁是第几个（路由器每 30 分钟问一次公告，紧急补丁不用等 6 小时的定时检查）
 		// 分批推送（用户 11/28）：hot = 正在推的最新补丁（没轮到这台的，问 /api/router/hot 时官网会说先不装）；
 		// hotw = 退回过的最小编号：装着它或更新的马上问一次，好退回去

@@ -241,7 +241,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok('[云端] 时间线按时间排序', await page.$$eval('.wdev .tm:first-child', (x) => x.length > 0));
 		await page.click('[data-tablet]'); await page.waitForTimeout(500);
 		const m = await txt(page, '.modal');
-		ok('[云端] 设置备用设备：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连这台路由器的 Wi-Fi') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
+		ok('[云端] 设置备用设备：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连这台') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
 		await page.screenshot({ path: path.join(OUT, 'wd-tablet.png') });
 		await page.click('.modal [data-v="close"]'); await page.waitForTimeout(400);
 		await page.screenshot({ path: path.join(OUT, 'wd-cloud.png'), fullPage: true });
@@ -281,7 +281,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		const { page, ctx } = await open(browser, { tablet: false, storage: { rp_page: 'wd' } });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1500);
-		ok('[云端] 没设置平板时提示加平板', (await txt(page, '[data-cloud]')).includes('还没设置') && (await txt(page, '[data-cloud]')).includes('加一台平板作证'));
+		ok('[云端] 没设置时提示加一台备用设备', (await txt(page, '[data-cloud]')).includes('还没设置') && (await txt(page, '[data-cloud]')).includes('加一台备用设备'));
 		await ctx.close();
 	}
 	// ===== 手机自己网络不好 =====

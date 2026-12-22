@@ -71,7 +71,7 @@ function chat_peek() {
 }
 /* 通知（4.0）：路由器上的断线/故障记录、公告、反馈进度一次给面板；云端的（断电、托管服务）面板自己去云端拿。
    看到哪儿了记在 notices.seen（t：这个时间以前的都看过了；pop：弹过的重要公告），换手机打开也一样。
-   6.0 第 85 项：since：从什么时候开始记（新装的路由器只弹 since 前 7 天以内发的重要公告）；upd：弹过的新版本（每个版本只弹一次） */
+   6.0 第 85 项：since：从什么时候开始记（新装的路由器，以前发的重要公告只弹最近一条，用户 12/23）；upd：弹过的新版本（每个版本只弹一次） */
 const NT_SEEN = ETC + '/notices.seen'; // 路由器上就是 /etc/claude-mcp/notices.seen（ETC 在测试时可以换目录）
 function nt_seen() {
 	let s = null; try { s = json(readfile(NT_SEEN) ?? 'null'); } catch (e) {}
@@ -125,7 +125,7 @@ P.notices_seen = function(a) {
 		let ids = [], c = null;
 		try { c = json(readfile('/tmp/cmcp_ann.json') ?? 'null'); } catch (e) {}
 		for (let x in (type(c?.list) == 'array' ? c.list : [])) if (type(x) == 'object' && re_all('' + x.id, /^[a-z2-9]{10}$/) && (x.id == id || (t > 0 && +(x.upd ?? x.at ?? 0) <= t))) push(ids, x.id);
-		if (length(ids)) try { sh(sprintf("(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s >/dev/null 2>&1 &)", shq(sprintf('%J', { r: CL.ann_rid(), ids: slice(ids, 0, 20) })), shq(CL.ann_hub() + '/api/notices/seen'))); } catch (e) {}
+		if (length(ids)) try { sh(sprintf("(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s >/dev/null 2>&1 &)", shq(sprintf('%J', { r: CL.ann_rid(), ids: slice(ids, 0, 50) })), shq(CL.ann_hub() + '/api/notices/seen'))); } catch (e) {}
 	}
 	return { ok: true, seen: s };
 };

@@ -205,6 +205,48 @@ ok('微信发送失败时记下原因', r.wx.err === '用户token不存在');
 wxCode = 200;
 r = await (await call('POST', '/cloud/push', { token: 'pt', op: 'wx', wx: '' })).json();
 ok('关闭微信推送', r.wx.on === false && !(await storage.get('wx')));
+// 群机器人（6.3）：钉钉、企业微信、飞书
+{
+	const { createHmac } = await import('node:crypto'), DT = 'd'.repeat(60) + '1234', WK = '693a91f6-7abc-4bc4-97a0-0ec2abcd5678', FK = 'aaaabbbb-cccc-dddd-eeee-ffff00009999', got = [];
+	let ans = { errcode: 0, errmsg: 'ok' }, st = 200, down = false;
+	globalThis.fetch = async (u, init) => { if (/^https:\/\/(oapi|qyapi|open)\./.test(String(u))) { if (down) throw new Error('x'); got.push({ u: new URL(String(u)), b: JSON.parse(init.body), i: init }); return new Response(JSON.stringify(ans), { status: st }); } return new Response('{}', { status: 200 }); };
+	const go = async (b) => { const q = await call('POST', '/cloud/push', { token: 'pt', ...b }); return { s: q.status, j: await q.json() }; }, L = () => got[got.length - 1];
+	const D = 'https://oapi.dingtalk.com/robot/send?access_token=' + DT, W = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=' + WK, F = 'https://open.feishu.cn/open-apis/bot/v2/hook/' + FK;
+	ok('[群机器人] 要面板密钥', (await call('POST', '/cloud/push', { token: 'bad', op: 'bot', bot: D })).status === 403);
+	let bad = 0; const BAD = ['http://oapi.dingtalk.com/robot/send?access_token=' + DT, 'https://oapi.dingtalk.com.evil.com/robot/send?access_token=' + DT, 'https://evil.com/?u=' + D, 'https://a@evil.com/robot/send?access_token=' + DT, 'https://oapi.dingtalk.com/other?access_token=' + DT, 'https://open.feishu.cn/open-apis/bot/v2/hook/../../x', 'http://192.168.1.1/', 'abc'];
+	for (const u of BAD) { const q = await go({ op: 'bot', bot: u }); if (q.s === 400 && /认不出这个网址/.test(q.j.error)) bad++; }
+	ok('[群机器人] 只认三家的官方域名，别的网址不访问、不保存', bad === BAD.length && got.length === 0 && !(await storage.get('bot')), bad);
+	r = await go({ op: 'bot', bot: D });
+	ok('[群机器人] 钉钉：先发一条，成功才存', r.s === 200 && r.j.bot.on && r.j.bot.k === 'ding' && r.j.bot.name === '钉钉' && r.j.bot.tail === '1234' && L().u.host === 'oapi.dingtalk.com' && L().u.searchParams.get('access_token') === DT && L().b.msgtype === 'text' && /群机器人已开启/.test(L().b.text.content), JSON.stringify(r.j));
+	ok('[群机器人] 没填加签就不带签名；不跟着跳转', !L().u.searchParams.has('sign') && L().i.redirect === 'manual');
+	r = await go({ op: 'list' });
+	ok('[群机器人] 面板读不到完整网址', !JSON.stringify(r.j).includes(DT) && r.j.bot.on && r.j.wx.on === false);
+	await storage.put('subs', []);
+	r = await (await call('POST', '/cloud/n/rk', { lvl: 'err', kind: 'bot1', title: '隧道断开了', body: '正在自动重启' })).json();
+	ok('[群机器人] 只开了群机器人，路由器的通知也发；带「路由器」三个字（关键词要用）、北京时间', r.sent === 1 && /^⚠️ 隧道断开了\n正在自动重启\n\d+月\d+日 \d\d:\d\d:\d\d · 我的路由器$/.test(L().b.text.content), L().b.text.content);
+	await call('POST', '/cloud/n/rk', { lvl: 'warn', kind: 'long', title: '长', body: '内容'.repeat(3000) });
+	ok('[群机器人] 内容很长时截短（企业微信一条最多 2048 字节）', Buffer.byteLength(L().b.text.content) < 2048, Buffer.byteLength(L().b.text.content));
+	r = await go({ op: 'bot', bot: D, sec: ' SECabcdef0123456789 ' });
+	{ const q = L().u.searchParams, S = 'SECabcdef0123456789', t = q.get('timestamp'); ok('[群机器人] 钉钉加签：毫秒时间，密钥签「时间\\n密钥」，网址里转义', r.j.bot.sec === true && /^\d{13}$/.test(t) && q.get('sign') === createHmac('sha256', S).update(t + '\n' + S).digest('base64') && !/sign=[^&]*[+/=]/.test(L().u.search), L().u.search.slice(-120)); }
+	ok('[群机器人] 密钥也不给面板', !JSON.stringify((await go({ op: 'list' })).j).includes('SECabcdef'));
+	ans = { StatusCode: 0, StatusMessage: 'success', code: 0, data: {}, msg: 'success' };
+	r = await go({ op: 'bot', bot: F, sec: 'Zk3abcDEF456' });
+	ok('[群机器人] 飞书加签：秒，「时间\\n密钥」当钥匙签空内容，放在正文里', r.j.bot.k === 'feishu' && r.j.bot.tail === '9999' && /^\d{10}$/.test(L().b.timestamp) && L().b.sign === createHmac('sha256', L().b.timestamp + '\nZk3abcDEF456').update('').digest('base64') && L().b.msg_type === 'text' && /路由器/.test(L().b.content.text), JSON.stringify(L().b));
+	ans = { errcode: 0, errmsg: 'ok' };
+	r = await go({ op: 'bot', bot: W.replace('?', '?') + '&debug=1', sec: 'xx' });
+	ok('[群机器人] 企业微信：没有加签，填了也不管；网址按编号重新拼', r.j.bot.k === 'wecom' && r.j.bot.sec === false && L().u.search === '?key=' + WK);
+	const E = [['ding', D, { errcode: 310000, errmsg: 'description:关键词不匹配;keywords not in content' }, /关键词「路由器」/], ['ding', D, { errcode: 310000, errmsg: 'sign not match, more: [https://ding-doc]' }, /加签密钥不对/], ['ding', D, { errcode: 310000, errmsg: 'ip 1.1.1.1 not in whitelist' }, /限制了 IP/], ['ding', D, { errcode: 300001, errmsg: 'token is not exist' }, /网址不对，或者机器人已经删了/], ['ding', D, { errcode: 130101, errmsg: 'send too fast' }, /发得太快，钉钉暂时不收/], ['wecom', W, { errcode: 93000, errmsg: 'invalid webhook url, hint: [x], from ip: 1.1.1.1' }, /网址不对/], ['wecom', W, { errcode: 45009, errmsg: 'api freq out of limit' }, /发得太快，企业微信/], ['feishu', F, { code: 19021, msg: 'sign match fail or timestamp is not within one hour from current time' }, /加签密钥不对/], ['feishu', F, { code: 19022, msg: 'Ip Not Allowed' }, /限制了 IP/], ['feishu', F, { code: 19024, msg: 'Key Words Not Found' }, /关键词「路由器」/], ['feishu', F, { code: 19001, msg: 'param invalid: incoming webhook access token invalid' }, /网址不对/], ['feishu', F, { code: 123, msg: 'see https://x.y/z?a=' + FK }, /^没发出去：飞书返回 123：see $|^没发出去：飞书返回 123：see/]];
+	let good = 0; const why = [];
+	for (const [, u, a, re] of E) { ans = a; const q = await go({ op: 'bot', bot: u }); if (q.s === 400 && re.test(q.j.error) && !q.j.error.includes(FK)) good++; else why.push(q.j.error); }
+	ok('[群机器人] 三家的错误都换成看得懂的话，不带网址', good === E.length, why.join(' | '));
+	ok('[群机器人] 换新的没成功，原来的还在', (await go({ op: 'list' })).j.bot.k === 'wecom');
+	ans = {}; st = 502; r = await go({ op: 'bot', test: true });
+	ok('[群机器人] 发测试失败：记下原因，不算成功', r.s === 200 && /企业微信返回 502/.test(r.j.bot.err) && r.j.bot.errAt >= r.j.bot.ok, JSON.stringify(r.j.bot));
+	st = 200; down = true; r = await go({ op: 'bot', test: true }); ok('[群机器人] 连不上', r.j.bot.err === '连不上企业微信'); down = false;
+	ans = { errcode: 0 }; await new Promise((z) => setTimeout(z, 5)); r = await go({ op: 'bot', test: true }); ok('[群机器人] 又好了：原因清掉', r.j.bot.err === null && r.j.bot.ok >= r.j.bot.errAt);
+	r = await go({ op: 'bot' }); ok('[群机器人] 关闭：网址和密钥都删掉', r.j.bot.on === false && !(await storage.get('bot')));
+	const g0 = got.length; await call('POST', '/cloud/n/rk', { lvl: 'warn', kind: 'zz', title: '关了以后', body: '' }); ok('[群机器人] 关了以后不再发', got.length === g0);
+}
 // 没配置 VAPID 时不报错
 const obj2 = new mod.Watch({ storage }, { ...env, VAPID_PRIV: '' });
 ok('没配置推送密钥时安静跳过', (await obj2.push({ title: 'x' })) === 0);

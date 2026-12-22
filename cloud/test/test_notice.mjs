@@ -96,7 +96,15 @@ for (let i = 0; i < 55; i++) await adm('POST', '/ann', { title: '第' + i + '条
 j = await (await adm('GET', '/ann')).json();
 ok('[公告] 最多留 50 条', j.list.length === 50 && j.list[0].title === '第54条');
 j = await (await api('GET', '/api/notices')).json();
-ok('[公告] 公开最多给 20 条', j.list.length === 20);
+ok('[公告] 没过期的全部公开（用户 12/23；以前只给 20 条）', j.list.length === 50 && j.list[49].title === '第5条', j.list.length);
+{
+	// 满 50 条再发：先去掉过期的，没过期的都留着
+	const l = (await (await adm('GET', '/ann')).json()).list, S = env.H.get('hub').ctx.storage, raw = await S.get('ann'); raw[10].exp = T - 1000; raw[30].exp = T - 1000; await S.put('ann', raw);
+	const n1 = await (await adm('POST', '/ann', { title: '新的一条' })).json(), l2 = (await (await adm('GET', '/ann')).json()).list;
+	ok('[公告] 满了再发：先去掉最早过期的，没过期的还在', n1.ok && l2.length === 50 && !l2.some((x) => x.id === l[30].id) && l2.some((x) => x.id === l[10].id) && l2.some((x) => x.id === l[49].id) && l2[0].title === '新的一条', l2.length);
+	const q = await (await api('GET', '/api/notices?r=' + 'a2b3c4d5e6f7g8h9' + '&v=6.3.0&k=h')).json(); let got = 0; for (const x of q.list) { const s = await S.get('as:' + x.id); if (s && Object.keys(s.got).length) got++; }
+	ok('[公告] 收到了几台：20 条以后的也统计', q.list.length === 49 && got === 49, got + '/' + q.list.length);
+}
 r = await adm('POST', '/ann', { title: 'x'.repeat(300), body: 'y'.repeat(5000), days: 9999 }); j = await r.json();
 ok('[公告] 标题、正文、天数都有上限', j.ann.title.length === 80 && j.ann.body.length === 2000 && j.ann.exp === T + 365 * DAY);
 

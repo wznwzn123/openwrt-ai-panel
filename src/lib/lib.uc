@@ -130,7 +130,7 @@ function ann_fetch(tmo) {
 		let it = { id: a.id, title: a.title, body: type(a.body) == 'string' ? a.body : '', level: a.level == 'important' || a.level == 'banner' ? a.level : 'normal', at: +a.at || 0, upd: +a.upd || +a.at || 0 };
 		if (length(fs)) it.files = fs;
 		push(out, it);
-		if (length(out) >= 20) break;
+		if (length(out) >= 50) break; // 没过期的都要（用户 12/23）；官网最多存 50 条
 	}
 	let c = { at: now(), list: out, ...(ANN_HOT != null ? { hot: ANN_HOT } : {}), ...(ANN_HOTW != null ? { hotw: ANN_HOTW } : {}) };
 	writej(ANN_CACHE, c);
