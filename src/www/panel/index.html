@@ -6524,6 +6524,12 @@ function mxHeight(root, h0, h1) {
 	const cp = root.style.clipPath;
 	if (h1 > h0) root.style.clipPath = 'inset(-40px -40px 0 -40px)';
 	const an = root.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 320, easing: MXE });
+	// 动画偶尔有一帧停在 0 毫秒、还没盖上去，那一帧会先整个撑到新高度再缩回来（IP 检查弹窗十几次里跳一次，12/23 逐帧量出来的）：
+	// 动画真的走起来之前用固定高度垫着，走起来了再拿掉
+	root.style.height = h0 + 'px';
+	const hv = root.style.height, rel = () => { if (root.style.height === hv) root.style.height = ''; };
+	let n = 0; const tick = () => { if (an.currentTime > 0 || n++ > 8) rel(); else requestAnimationFrame(tick); };
+	requestAnimationFrame(tick); setTimeout(rel, 260);
 	an.onfinish = an.oncancel = () => { root.style.clipPath = cp; };
 }
 function mxRun(root, A) {
