@@ -47,6 +47,7 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [1280, 860, fal
 	await p.waitForSelector('.mask', { timeout: 8000 }).catch(() => {}); await W(300);
 	const mt = await p.textContent('.mask').catch(() => '');
 	ok('登录后：弹「关联尝鲜申请」 说清楚结果发到账号邮箱' + T, /关联尝鲜申请/.test(mt) && /审核结果发到这个账号的邮箱/.test(mt), mt);
+	await W(900); // 登录后页面是从右边滑进来的，等它走完再量（量早了会差几像素）
 	const box = await p.locator('.mask .card').boundingBox();
 	ok('弹窗在屏幕里 不横向滚动' + T, box && box.x >= 0 && box.x + box.width <= w + 1 && (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/bl-box-${w}${dark ? '-d' : ''}.png` });

@@ -1389,7 +1389,7 @@ function sp_node_watch(o, kind, want, names) {
 	}
 	if (!length(ev)) return;
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
-	let z = sp_read(), day = '' + int((now + 28800) / 86400);
+	let z = sp_read(), day = '' + (now + 28800) / 86400; // 不用 int()：30-plugin-switch.uc 里有个同名的；整数相除本来就是整数
 	z.swl ??= []; z.fl ??= {};
 	for (let e in ev) if (e[0] == 'to') unshift(z.swl, { at: now, a: e[3] || e[1], b: e[2] }); else if (e[0] == 'back' && e[2]) unshift(z.swl, { at: now, a: e[2], b: e[1] });
 	z.swl = slice(z.swl, 0, 10);
@@ -1433,7 +1433,7 @@ function sp_mac_watch(o) {
 }
 // 推一条分流的通知
 function sp_msg(l, a, b) { try { sh(sprintf('%s/cmcp-notify %s split %s %s split >/dev/null 2>&1', SBIN, l, shq(a), shq(b))); } catch (e) {} }
-const sp_setv = (o, x, t) => { if (x[0] == 'dev' || x[0] == 'capp') o[x[0]][x[1]].t = t; else o[x[0]][x[1]] = t; };
+function sp_setv(o, x, t) { if (x[0] == 'dev' || x[0] == 'capp') o[x[0]][x[1]].t = t; else o[x[0]][x[1]] = t; }
 // 选的节点没了：从现在的订阅里找同地区的（同类型同倍率 → 同类型 → 同地区），先挑测得通的；认不出地区、同地区一个都没有返回 null（改走主策略组）
 // 用户 12/23：以前一律走主策略组，用户的主策略组是香港，选台湾的 Claude 就用不了
 function sp_region(n, kind) {
@@ -1522,7 +1522,7 @@ function sp_refs_dns(names) {
 		if (first) { first = false; continue; }
 		if (match(l, /^[A-Za-z]/)) break;
 		// 「- https://1.1.1.1/dns-query#组名&h3=true」；# 后面带 = 的是参数，RULES 是按规则走
-		let m = match(l, /^[ \t]*-[ \t]*["']?((https|tls|quic|tcp|udp):\/\/[^"'# ]+|[0-9.:\[\]]+)#([^"']+)["']?[ \t]*$/);
+		let m = re_all(l, /^[ \t]*-[ \t]*["']?((https|tls|quic|tcp|udp):\/\/[^"'# ]+|[0-9.:\[\]]+)#([^"']+)["']?[ \t]*$/);
 		if (!m) continue;
 		for (let g in split(sp_uesc(m[3]), '&')) {
 			g = trim(g);
