@@ -59,6 +59,41 @@ def find(secs, name):
     return None
 if not a: die('no command')
 cmd = a.pop(0)
+# batch：从标准输入一行一条命令（跟真 uci 一样：不认识的命令只打印一句，退出码还是 0）。一行失败不影响后面的
+if cmd == 'batch':
+    import subprocess
+    pre = [sys.executable, os.path.abspath(__file__), '-c', d]
+    memo = {}
+    buf = ''
+    for ln in sys.stdin.read().split('\n'):
+        buf += ln
+        try: t = shlex.split(buf)
+        except ValueError: buf += '\n'; continue
+        buf = ''
+        if not t: continue
+        if t[0] == 'commit': continue
+        cfg = re.split(r'[.=]', t[1])[0] if len(t) > 1 else ''
+        # set / add_list 直接在内存里改，几百条也快；别的命令交给自己再跑一次
+        if t[0] in ('set', 'add_list') and os.path.isfile(os.path.join(d, cfg)):
+            if cfg not in memo: memo[cfg] = load(cfg)
+            key, _, val = t[1].partition('='); p = key.split('.'); secs = memo[cfg]
+            if t[0] == 'set' and len(p) == 2:
+                if not find(secs, p[1]): secs.append({'type': val, 'name': p[1], 'anon': False, 'idx': 0, 'o': []})
+                continue
+            s = find(secs, p[1]) if len(p) > 2 else None
+            if not s: print('uci: Invalid argument', file=sys.stderr); continue
+            if t[0] == 'set': s['o'] = [x for x in s['o'] if x[0] != p[2]] + [[p[2], val]]
+            else:
+                for x in s['o']:
+                    if x[0] == p[2]:
+                        if not isinstance(x[1], list): x[1] = [x[1]]
+                        x[1].append(val); break
+                else: s['o'].append([p[2], [val]])
+            continue
+        for c in list(memo): save(c, memo.pop(c))
+        subprocess.run(pre + t)
+    for c in memo: save(c, memo[c])
+    sys.exit(0)
 if cmd == 'show':
     cfg = a[0].split('.')[0]; secs = load(cfg)
     for s in secs:

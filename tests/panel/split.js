@@ -28,6 +28,7 @@ function handle(m, p) {
 	}
 	if (m === 'split_apps') { S.tblCalls = (S.tblCalls || 0) + 1; return p.v === 'tv1' ? { v: 'tv1', same: true } : { v: 'tv1', cats: { social: '社交', video: '视频', game: '游戏', sys: '系统后台' }, apps: [['wechat', '微信', 'WeChat Weixin', 'social', 'weixin wx', ['weixin.qq.com', 'wechat.com']], ['iqiyi', '爱奇艺', 'iQIYI', 'video', 'aiqiyi aqy', ['iqiyi.com', 'qy.net']], ['tgame', '腾讯游戏', 'Tencent Games 王者荣耀', 'game', 'tengxunyouxi txyx', ['game.qq.com']], ['bilibili', '哔哩哔哩', 'Bilibili B站', 'video', 'bilibili blbl', ['bilibili.com']], ['sys_check', '联网检测', 'Connectivity', 'sys', '', ['captive.apple.com']]] }; }
 	if (m === 'split_set') {
+		if (p.ack) { d.moved = []; return d; }
 		const dom = (v) => String(v || '').toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#:].*$/, '').replace(/^www\./, '');
 		if (p.site) { if (p.site.old) delete d.site[dom(p.site.old)]; if (p.site.t) d.site[dom(p.site.d)] = p.site.t; else delete d.site[dom(p.site.d)]; d.pending = true; return { ...d, restart: true }; }
 		if (p.capp) { const x = p.capp, id = x.id || 'c' + Object.keys(d.capp).length; if (x.del) delete d.capp[id]; else d.capp[id] = { name: x.name ?? d.capp[id]?.name, doms: (x.doms ?? d.capp[id]?.doms).map(dom), t: 't' in x ? x.t || null : d.capp[id]?.t ?? null }; return { ...d, restart: true }; }
@@ -243,9 +244,34 @@ const lay = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（节点预告）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
+		ok(`［${w}${dark ? ' 深色' : ''}］选的节点平时只一行，写几个正常；点开才看（用户 12/23）`, await page.evaluate(() => { const c = document.querySelector('.splpvc'); return !!c && !c.querySelector('.splpv') && /选的节点/.test(c.textContent) && c.getBoundingClientRect().height < 80 && document.querySelector('#splPvH').getBoundingClientRect().height >= 44; }));
+		await page.click('#splPvH'); await page.waitForTimeout(700);
 		const r = await page.evaluate(() => { const c = document.querySelector('.splpvc'); if (!c) return null; const b = c.getBoundingClientRect(); return { t: c.textContent, inside: [...c.querySelectorAll('*')].every((e) => { const x = e.getBoundingClientRect(); return !x.width || (x.left >= b.left - 1 && x.right <= b.right + 1); }), sw: document.documentElement.scrollWidth <= innerWidth }; });
 		ok(`［${w}${dark ? ' 深色' : ''}］选的节点：写多少毫秒、挂了换哪个；没有同地区的写不换；最近切换；不超出卡片`, r && /49 ms/.test(r.t) && /挂了换「🇹🇼台湾02 专线 3x」 61 ms/.test(r.t) && /没有同地区的节点，挂了不换/.test(r.t) && /最近切换/.test(r.t) && /🇹🇼台湾03 专线 3x → 🇹🇼台湾02 专线 3x/.test(r.t) && r.inside && r.sw, JSON.stringify(r));
 		await page.locator('.splpvc').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `split-pv-${w}${dark ? '-dark' : ''}.png`) });
+		await ctx.close();
+	}
+	// 12/23：「节点没了」合成一条、能点 × 关掉；网站和软件写了同一个网址要提示；识别认错的 .lan
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（${w}${dark ? ' 深色' : ''}）`, at = Math.floor(Date.now() / 1000) - 3600, TW = '🇹🇼【亚洲】台湾家宽01丨专线【3x】', HK = '🇭🇰【亚洲】香港家宽01丨专线【3x】';
+		S = fresh({ main: '宝可梦', moved: [{ g: '🇹🇼台湾03 专线 2x', at, node: true, to: TW, n: 5 }, { g: '🇺🇸美国家宽01 专线 5x', at, node: true, to: 'PROXY', n: 1 }], site: { 'claude.ai': TW }, capp: { c1: { name: 'Claude', doms: ['ai.lan'], t: TW } } });
+		S.d.apps.push({ id: 'claude', name: 'Claude', doms: ['claude.ai', 'claude.com', 'anthropic.com'] }); S.d.app.claude = HK;
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 1000, hasTouch: w < 1000, colorScheme: dark ? 'dark' : 'light' });
+		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour6', '1'); sessionStorage.setItem('rp_page', 'split'); });
+		await page.goto('http://localhost:8195/panel/'); await page.waitForSelector('#splBody .splmv', { timeout: 9000 }); await W(900);
+		const t = await page.textContent('#splBody .splmv');
+		ok('节点没了：两个节点合成一条，写清楚现在走哪' + T, (await page.locator('#splBody .splmv').count()) === 1 && t.includes(`先走同地区的「${TW}」`) && t.includes('已改走代理（宝可梦）'), t);
+		ok('× 够大好点（44 像素），排版不超出' + T, await page.evaluate(() => { const r = document.querySelector('#splMvX').getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth; }) && !(await lay(page)).length, (await lay(page)).join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-moved-${w}.png`) });
+		await page.click('#splBody [data-st="app"]'); await W(700);
+		const row = await page.textContent('#splBody [data-sk="app"][data-sid="claude"]'), own = await page.textContent('#splBody [data-sk="capp"]');
+		ok('软件里的网址在网站栏单独设了别的去向：那一行写出来' + T, row.includes(`claude.ai 单独设了走「${TW}」`), row);
+		ok('识别认错的 .lan：写明不起作用' + T, own.includes('这条不起作用'), own);
+		ok('软件栏排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
+		await page.screenshot({ path: path.join(SHOT, `split-dup-${w}.png`) });
+		await page.click('#splMvX'); await W(900);
+		ok('点 ×：马上消失，记到路由器上' + T, (await page.locator('#splBody .splmv').count()) === 0 && S.calls.some((c) => c.m === 'split_set' && c.p.ack === true));
 		await ctx.close();
 	}
 	// 策略组没了、插件没在跑、Nikki、不支持
@@ -257,7 +283,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const t = await page.textContent('#splBody');
 		ok('Nikki：「重启 Nikki 后生效」；没在运行说明；策略组没了的记录', /重启 Nikki 后生效/.test(t) && /Nikki 没在运行/.test(t) && /策略组「🎬 流媒体」没了，已改走代理（节点选择）/.test(t), t.slice(0, 200));
-		ok('选的节点连不上：写换到哪个；同地区都连不上写「先不换」（用户 11/28）', /节点「🇯🇵 日本 01」连不上，暂时换到「🇯🇵 日本 02」/.test(t) && /节点「🇹🇼台湾03 专线 3x」连不上，同地区的节点也连不上，先不换/.test(t), t.slice(0, 300));
+		ok('选的节点连不上：写换到哪个；同地区都连不上写「先不换」（用户 11/28）', /节点「🇯🇵 日本 01」连不上，暂时走「🇯🇵 日本 02」/.test(t) && /节点「🇹🇼台湾03 专线 3x」连不上，同地区的节点也连不上，先不换/.test(t), t.slice(0, 300));
 		await page.screenshot({ path: path.join(SHOT, 'split-nikki.png') });
 		S.d = { kind: null };
 		await page.reload(); await W(1500);

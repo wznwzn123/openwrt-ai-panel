@@ -257,7 +257,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('[应急登录码] 我的主页：说明是应急登录，敏感信息要输路由器后台密码' + T, /应急登录/.test(t4) && /输路由器后台密码验证/.test(t4) && /登录着的设备/.test(t4) && !/安卓手机/.test(t4), t4.slice(0, 200));
 		await p4.fill('#meBox [data-pw]', 'rootpw'); await p4.click('#meBox [data-pwok]'); await W(1200);
 		const t5 = await p4.textContent('#meBox');
-		ok('[应急登录码] 验证后：登录着的手机、连接器地址、平板网址、换登录密钥都在这一处' + T, /登录着的设备 · \d+ 台/.test(t5) && /安卓手机/.test(t5) && /这台路由器的钥匙/.test(t5) && (await p4.locator('#meBox [data-mp="ktab"], #meBox [data-mp="krot"]').count()) === 2, t5.slice(0, 300));
+		ok('[应急登录码] 验证后：登录着的手机、连接器地址、备用设备网址、换登录密钥都在这一处' + T, /登录着的设备 · \d+ 台/.test(t5) && /安卓手机/.test(t5) && /这台路由器的钥匙/.test(t5) && (await p4.locator('#meBox [data-mp="ktab"], #meBox [data-mp="krot"]').count()) === 2, t5.slice(0, 300));
 		ok('[应急登录码] 托管版的「添加新手机」不在钥匙里（扫码只是打开官网，留在系统操作）' + T, (await p4.locator('#meBox [data-mp="kphone"]').count()) === 0);
 		await p4.screenshot({ path: path.join(SHOT, `me-emerg-${w}.png`), fullPage: true });
 		await p4.click('#meBox [data-mp="ktab"]'); await W(700);

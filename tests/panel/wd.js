@@ -235,13 +235,13 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await settle(page, 1500);
 		const b = await txt(page, '#wdBody');
 		ok('[云端] 显示云端监测卡片', b.includes('云端监测') && (await page.$('[data-cloud]')) !== null);
-		ok('[云端] 在线时显示一切正常', (await txt(page, '[data-cloud]')).includes('平板（证人）') && b.includes('一切正常'));
+		ok('[云端] 在线时显示一切正常', (await txt(page, '[data-cloud]')).includes('备用设备') && b.includes('一切正常'));
 		ok('[云端] 平板在报告', (await txt(page, '[data-cloud] .okc')).startsWith('正常'), await txt(page, '[data-cloud] .okc'));
 		ok('[云端] 云端事件合并进时间线', (await page.$$eval('.wdev', (x) => x.some((e) => e.textContent.includes('云端') && e.textContent.includes('离线共 5 分钟')))));
 		ok('[云端] 时间线按时间排序', await page.$$eval('.wdev .tm:first-child', (x) => x.length > 0));
 		await page.click('[data-tablet]'); await page.waitForTimeout(500);
 		const m = await txt(page, '.modal');
-		ok('[云端] 平板设置方法：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连这台路由器的 Wi-Fi') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
+		ok('[云端] 设置备用设备：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连这台路由器的 Wi-Fi') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
 		await page.screenshot({ path: path.join(OUT, 'wd-tablet.png') });
 		await page.click('.modal [data-v="close"]'); await page.waitForTimeout(400);
 		await page.screenshot({ path: path.join(OUT, 'wd-cloud.png'), fullPage: true });

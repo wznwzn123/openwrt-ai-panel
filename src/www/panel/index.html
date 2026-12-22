@@ -1455,6 +1455,16 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 /* 12/08 接入 AI：「这台路由器的密钥 AI 读不到」一行，跟 AI 列表行一样的分隔线 */
 .aist .kv.aikey{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
 .aikey>span:first-child{color:var(--text)!important;font-weight:600}
+
+/* 12/23 分流顶上「节点没了」：合成一条，右上角 × 关掉（按的地方 44 像素，图标小一点） */
+#splBody .splmv{display:flex;align-items:flex-start;gap:4px;padding-right:6px}
+#splBody .splmvl{flex:1;min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}
+#splBody .splx{flex:none;width:44px;height:44px;margin:-11px 0 -11px;display:grid;place-items:center;border:0;background:none;color:inherit;opacity:.75;border-radius:50%;position:relative;overflow:hidden}
+#splBody .splx:active{opacity:1;transform:scale(.92)}
+#splBody .splpvh{display:flex;align-items:center;gap:10px;width:calc(100% + 24px);min-height:44px;margin:-8px -12px;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:14px;position:relative;overflow:hidden}
+#splBody .splpvh>b{flex:1}#splBody .splpvh .warnc{color:var(--warnt)}
+#splBody .splpva{flex:none;color:var(--muted);font-size:20px;line-height:1;transition:transform .25s cubic-bezier(.2,.8,.2,1)}#splBody .splpva.open{transform:rotate(90deg)}
+#splBody .splpvb{margin-top:14px}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -6143,7 +6153,7 @@ function roll(el, v, fmt) {
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
 const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
 const RIP_END = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'scroll'];
-const RIP_SEL = '.aurb:not(:disabled),.auwr,.aut,button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button,.wfgr';
+const RIP_SEL = '.aurb:not(:disabled),.auwr,.aut,button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.splpvh,.splx,.tfrow,.dock button,.sidenav button,.wfgr';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
 	addEventListener('pointerdown', (e) => {
@@ -7647,6 +7657,20 @@ function splOwnWhy(x, d) {
 	return (SPL_TY[x.ty] || x.ty) + ' 这种写法分流管不了';
 }
 // 撞车提示（分流自己的这一行下面）
+/* 软件里的网址，网站栏或者自己加的软件也写了、去向不一样：那几个按它的走（网站 > 自己加的软件 > 软件；范围小的优先）。
+ * 12/23：以前改了软件没用也不提示——用户路由器上网站里有 claude.ai，改软件 Claude 对它不生效 */
+function splDup(k, id, t) {
+	const d = SPL.d;
+	if (!t || (k !== 'app' && k !== 'capp')) return '';
+	const doms = k === 'app' ? (d.apps.find((a) => a.id === id) || {}).doms || [] : (d.capp[id] || {}).doms || [], hit = [];
+	const see = (dm, to) => { if (to && to !== t && !hit.some((x) => x[0] === dm) && doms.some((x) => dm === x || dm.endsWith('.' + x))) hit.push([dm, to]); };
+	for (const [dm, to] of Object.entries(d.site || {})) see(dm, to);
+	if (k === 'app') for (const c of Object.values(d.capp || {})) for (const dm of c.doms || []) see(dm, c.t);
+	if (!hit.length) return '';
+	return `<span class="splov">${esc(hit.slice(0, 2).map((x) => x[0]).join('、'))}${hit.length > 2 ? ` 等 ${hit.length} 个` : ''} 单独设了走「${esc(splName(hit[0][1]))}」</span>`;
+}
+// 自己加的软件里全是家里局域网的名字（以前识别软件把 claude.ai.lan 认成了 ai.lan）：这条不起作用
+const splLan = (ds) => ds.length > 0 && ds.every((x) => /(^|\.)(lan|local|localdomain|home|internal|arpa)$/.test(x));
 function splOvLine(o) { return o ? `<span class="splov">${o.part ? `部分网址按覆写的走「${esc(splName(o.t))}」` : `覆写里写了走「${esc(splName(o.t))}」 按覆写的走`}</span>` : ''; }
 /* 软件栏的搜索（用户 11/28：打字即出，内置软件扩到几百个，中文名、拼音、英文都能搜）：
  * 没搜的时候列自己加的、覆写里的、分流里已有的（内置的 + 从官网表里选过的）；搜的时候再加上官网「网址 → App」表里的（系统后台的不列），按像不像排，最多 60 个 */
@@ -7693,7 +7717,7 @@ async function splBypOk(k, id, t, name) {
 }
 function splRows() {
 	const d = SPL.d, own = splOwn(), OWN = '覆写里的';
-	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`; };
+	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}${ov ? '' : splDup(k, id, t)}${k === 'capp' && splLan((d.capp[id] || {}).doms || []) ? '<span class="splov">网址认错了 这条不起作用 可以删掉</span>' : ''}</div>${splPill(t)}</button>`; };
 	const ovOf = (k, id) => (d.ov || {})[k + ':' + id];
 	if (SPL.tab === 'app') {
 		const mine = Object.entries(d.capp || {}).map(([id, c]) => row('capp', id, c.name, (c.doms || []).join('、'), c.t, '自己加的', ovOf('capp', id))).join('');
@@ -7733,10 +7757,12 @@ function splRender() {
 		$('splBody').innerHTML = `<section class="card" style="margin-top:12px"><b style="display:block;margin-bottom:6px">${esc(SPL_PX(d))} 的主节点要换成分流节点</b><p class="muted" style="margin:0 0 12px">现在用的「${esc(cap.cur || '没选')}」</p><button class="btn primary" id="splPrep" type="button" style="width:100%">换成分流节点</button></section>`;
 		return;
 	}
-	const mv = (d.moved || []).filter((x) => Date.now() / 1000 - x.at < 7 * 86400).map((x) => `<div class="notice w" style="margin-top:12px">${x.node ? '节点' : '策略组'}「${esc(x.g)}」没了，已改走代理（${esc(d.main || '主策略组')}）</div>`).join('');
+	// 节点、策略组没了（订阅更新后）：合成一条，重新选过就没了，点 × 不再显示（用户 12/23：「怎么一直在？不能直接取消吗？」）
+	const ml = (d.moved || []).map((x) => `<div>${x.node ? '节点' : '策略组'}「${esc(x.g)}」没了，${x.to && x.to !== 'PROXY' ? `先走同地区的「${esc(x.to)}」` : `已改走代理（${esc(d.main || '主策略组')}）`}</div>`).join('');
+	const mv = ml ? `<div class="notice w splmv" data-k="splmv" style="margin-top:12px"><div class="splmvl">${ml}</div><button class="splx" type="button" id="splMvX" aria-label="不再提示"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>` : '';
 	// 选的节点连不上，暂时改走主策略组（11/27 全面检查第 14 条）
 	// 用户 11/28：只换同地区同名的（去掉编号后一样），都挂了不换
-	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">节点「${esc(n)}」连不上，${x && x.to ? `暂时换到「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}</div>`).join('');
+	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">节点「${esc(n)}」连不上，${x && x.to ? `暂时走「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}</div>`).join('');
 	// 国家地区这一栏只有设过的才显示（用户 11/28：没设过的看不到；设过的照常生效）
 	const geo = Object.values(d.geo || {}).some(Boolean);
 	if (!geo && SPL.tab === 'geo') SPL.tab = 'dev';
@@ -7753,7 +7779,10 @@ function splPvHtml(d) {
 	if (!pv.length && !sw.length) return '';
 	const row = (x) => `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="muted">${x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`;
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
-	return `<section class="card splpvc" style="margin-top:12px">${pv.map(row).join('')}${log}</section>`;
+	// 收成一行（用户 12/23：上面占了半个屏幕）：几个节点、有没有连不上的，点开看每个节点挂了换谁和最近切换
+	const bad = pv.filter((x) => (d.nd || {})[x.n]).length, open = !!SPL.pvOpen;
+	const sum = !pv.length ? '' : bad ? `<span class="warnc">${bad} 个连不上</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
+	return `<section class="card splpvc" data-k="splpvc" style="margin-top:12px"><button class="splpvh" type="button" id="splPvH" aria-expanded="${open}"><b>选的节点</b>${sum}<span class="splpva${open ? ' open' : ''}" aria-hidden="true">›</span></button>${open ? `<div class="splpvb" data-k="splpvb">${pv.map(row).join('')}${log}</div>` : ''}</section>`;
 }
 // 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
 // 策略组和「代理」不再列（PassWall 的负载均衡 / 自动选择组一样，用户 11/29 03:5x 定）：已经选了的照常生效，最上面写「现在走 X」。extra：底下多几个按钮（改网址、删除）
@@ -8090,6 +8119,12 @@ $('splBody').addEventListener('click', async (e) => {
 		if (sa.dataset.sa === 'learn') return splLearn();
 		if (sa.dataset.sa === 'capp') return splCappAdd();
 		if (sa.dataset.sa === 'site') return splSiteAdd();
+	}
+	if (e.target.closest('#splPvH')) { SPL.pvOpen = !SPL.pvOpen; return splRender(); }
+	if (e.target.closest('#splMvX')) {
+		const old = SPL.d.moved;
+		SPL.d.moved = []; splRender();
+		return P('split_set', { ack: true }, 15000).catch((er) => { SPL.d.moved = old; splRender(); toast(er.message, true); });
 	}
 	if (e.target.id === 'splPrep') {
 		const c = SPL.d.cap || {};
@@ -8932,7 +8967,7 @@ async function loadBlack() {
 }
 
 /* ---------- 断线记录 ---------- */
-const WDK = { sub: '订阅', node: '节点', tunnel: '隧道', wan: '宽带', net: '外网', dns: 'DNS', panel: '面板服务', clash: '代理插件', boot: '开机', reboot: '关机', watchdog: '看门狗', mem: '内存', cloud: '云端', tablet: '平板' };
+const WDK = { sub: '订阅', node: '节点', tunnel: '隧道', wan: '宽带', net: '外网', dns: 'DNS', panel: '面板服务', clash: '代理插件', boot: '开机', reboot: '关机', watchdog: '看门狗', mem: '内存', cloud: '云端', tablet: '备用设备' };
 let wdData = null;
 /* 云端监测（Cloudflare）：路由器断线时也能读到，因为 /cloud/ 在隧道之前就被 Cloudflare 接住了 */
 let cloud = null, cloudAt = 0, cloudErr = null, cinfo = null;
@@ -9082,9 +9117,9 @@ function renderWd(err) {
 			${c && cs !== 'ok' && cs !== 'wait' ? `<div class="notice ${cls === 'red' ? 'd' : 'w'}" style="margin-bottom:8px">${esc(cloudLine(c))}</div>` : ''}
 			<div class="kv"><span>路由器报告</span><span>${rAgo}</span></div>
 			<div class="kv"><span>隧道探测</span><span>${pr}</span></div>
-			<div class="kv"><span>平板（证人）</span><span class="${c && c.t ? (tFresh ? 'okc' : 'badc') : ''}">${tb}</span></div>
-			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 一直在收路由器的心跳（一切正常时每 3 分钟记一次），路由器断电、断网时也照常判断和记录。${!c || !c.t ? '加一台平板作证，断线时就能分清是断电还是断网。' : ''}</p>
-			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-tablet>平板设置方法</button></div>
+			<div class="kv"><span>备用设备</span><span class="${c && c.t ? (tFresh ? 'okc' : 'badc') : ''}">${tb}</span></div>
+			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 一直在收路由器的心跳（一切正常时每 3 分钟记一次），路由器断电、断网时也照常判断和记录。${!c || !c.t ? '加一台备用设备，断线时能分清是断电还是断网。' : ''}</p>
+			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-tablet>设置备用设备</button></div>
 		</section>`;
 	}
 	html += `<div class="sectitle"><b>每日体检</b><span class="pill" id="dyPill">—</span></div><section class="card" id="dyCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
@@ -9158,7 +9193,7 @@ function pushRender() {
 	const wx = s.wx || {}, wOn = !!wx.on;
 	pill.className = 'pill ' + (on || wOn ? 'good' : '');
 	pill.textContent = on || wOn ? '已开启' : '未开启';
-	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>平板（证人）停止报告</li></ul>`;
+	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>备用设备停止报告</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
 		<div class="kv"><span>微信</span><span class="okc">已开启 · token …${esc(wx.tail || '')}</span></div>
@@ -9266,18 +9301,18 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
-	modal(`<div class="sheethead"><h3>平板设置方法</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin-top:0">让平板每分钟向 Cloudflare 报告一次。路由器没声音而平板还在报告，就是路由器断电；两个都没声音，就是家里断网。</p>
+	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<p class="muted" style="margin-top:0">找一台闲置的安卓手机或平板，每分钟报一次平安。路由器没声音、它还在报，是路由器断电；两个都没声音，是家里断网。</p>
 		<ol class="steps">
-			<li><b>连另一个网络</b>（光猫或另一台路由器的 Wi-Fi），不要连这台路由器的 Wi-Fi。在「设置 → WLAN → 高级设置」里把「休眠时保持 WLAN 连接」设为始终（如果有这个选项）。</li>
-			<li><b>安装 MacroDroid</b>：在应用商店搜，搜不到就用浏览器打开 macrodroid.com 下载安装包。免费版就够用。</li>
-			<li><b>新建一个宏</b>：<br>触发器选「日期/时间 → 定时触发（Regular Interval）」，间隔 1 分钟；<br>动作选「连接 → HTTP 请求（HTTP Request）」，方法 GET，网址填下面这个；<br>名字随便起，比如「路由器证人」，保存。</li>
-			<li><b>不让系统关掉它</b>：设置 → 应用 → 应用管理 → MacroDroid：打开「自启动」，电池/耗电管理设为「不限制」或「允许后台运行」。再在最近任务里把 MacroDroid 的卡片往下拉锁住。</li>
-			<li><b>插着电放着</b>，屏幕可以关。</li>
-			<li>回到这一页，「云端监测」里的「平板（证人）」变成「正常」就设置好了（最多等 1 分钟）。</li>
+			<li><b>连另一个网络</b>：光猫或另一台路由器的 Wi-Fi，不要连这台。「设置 → WLAN」里有「休眠时保持连接」的，设成始终。</li>
+			<li><b>装 MacroDroid</b>：应用商店搜不到，就用浏览器打开 macrodroid.com 下载。免费版够用。</li>
+			<li><b>新建一个宏</b>：<br>触发器选「日期/时间 → 定时触发（Regular Interval）」，间隔 1 分钟<br>动作选「连接 → HTTP 请求（HTTP Request）」，方法 GET，网址点下面「去拿网址」复制<br>名字随便起，保存</li>
+			<li><b>不让系统关掉它</b>：在「应用管理 → MacroDroid」打开自启动，电池设为不限制。最近任务里把它的卡片锁住。</li>
+			<li><b>一直插着电</b>：屏幕可以关。</li>
+			<li><b>看结果</b>：「云端监测」里「备用设备」显示「正常」就好了，最多等 1 分钟。</li>
 		</ol>
-		<div class="notice" style="margin-top:4px">平板要访问的网址带着平板的钥匙，放在「我的主页 → 敏感信息」里，验证是你本人后才能看和复制。</div>
-		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>去看网址</button></div>`,
+		<div class="notice" style="margin-top:4px">网址里带着钥匙，在「我的主页 → 敏感信息」里验证后才能看。</div>
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>去拿网址</button></div>`,
 	(m, close) => { const b = m.querySelector('[data-me]'); if (b && u) b.onclick = () => { close(null); go('me'); }; });
 }
 
@@ -10780,7 +10815,7 @@ function mpKeysHtml() {
 	const self = !isHosted(), ai = store.get('rp_ai') === '1', tab = !!(cinfo && cinfo.tablet);
 	const row = (k, t, d) => `<button class="file" data-mp="${k}" style="background:none;margin:4px 0"><div><b>${t}</b>${d ? `<span class="muted">${d}</span>` : ''}</div><span class="muted">›</span></button>`;
 	const lpw = store.get('rp_lpw') === '1';
-	return `<div class="mp-sub">这台路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录要输路由器后台密码', lpw ? '已开启' : '没开') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '平板（证人）网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '换登录密钥', '')}</section>`;
+	return `<div class="mp-sub">这台路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录要输路由器后台密码', lpw ? '已开启' : '没开') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '备用设备网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '换登录密钥', '')}</section>`;
 }
 // 登录着的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
@@ -10804,7 +10839,7 @@ function mpLocalDraw() {
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '换登录密钥' : '添加新手机的二维码、换登录密钥']];
 		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '能让 AI 控制路由器的地址']);
-		if (cinfo && cinfo.tablet) L.push(['平板（证人）网址', '平板报平安用的网址']);
+		if (cinfo && cinfo.tablet) L.push(['备用设备网址', '报平安用的网址']);
 		L.push(['登录着的设备', '哪些手机能打开这个面板，不认识的马上移除']);
 		if (!hosted) L.push(['登录要输路由器后台密码', '开了以后光有登录地址进不来']);
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
@@ -10955,7 +10990,7 @@ function mpDraw() {
 	if (!sudoOn() || !MP.sec) {
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
 		<h3>验证一下才能看</h3>
-		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>哪些手机能打开这个面板，不认识的马上移除</span></li><li><b>登录记录</b><span>最近 30 天什么时候、在哪登录官网，成功还是失败</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>这台路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '平板网址、' : '') + '换登录密钥</span></li>'}</ul>
+		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>哪些手机能打开这个面板，不认识的马上移除</span></li><li><b>登录记录</b><span>最近 30 天什么时候、在哪登录官网，成功还是失败</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>这台路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '换登录密钥</span></li>'}</ul>
 		<div data-cwrap>${codeHtml(me.email)}</div>
 		<p class="mp-note">验证一次，这个页面 10 分钟内不用再输</p></section>`;
 	} else {
@@ -11186,15 +11221,15 @@ async function widgetAdd() {
 	} catch (e) { toast(e.message, true); } finally { widgetBusy = false; }
 }
 const agoS = (t) => { if (!t) return '—'; const s = Date.now() / 1000 - t; return s < 120 ? '刚刚' : s < 3600 ? Math.round(s / 60) + ' 分钟前' : s < 86400 ? Math.round(s / 3600) + ' 小时前' : Math.round(s / 86400) + ' 天前'; };
-// 平板（证人）网址：带着平板的钥匙，只在「我的主页 → 敏感信息」验证后给
+// 备用设备网址：带着平板的钥匙，只在「我的主页 → 敏感信息」验证后给
 async function tabletUrlSheet() {
 	let r;
 	try { r = await secP('tablet_url'); } catch (e) { return toast(e.message, true); }
-	if (!r.url) return toast('这台路由器没开云端监测，没有平板网址', true);
-	modal(`<div class="sheethead"><h3>平板（证人）网址</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px">在平板的 MacroDroid 里每分钟访问这个网址（设置方法在「断线记录 → 云端监测 → 平板设置方法」）。点一下显示：</p>
+	if (!r.url) return toast('这台路由器没开云端监测，没有备用设备网址', true);
+	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	<p class="muted" style="margin:0 0 10px">填进备用设备的 MacroDroid，每分钟访问一次。做法在「断线记录 → 设置备用设备」。</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点一下显示</span></div>
-	<div class="notice w" style="margin-top:12px">⚠️ 只给家里那台平板用，别发给别人：别人拿到能冒充平板报平安，断电断网就判断不准了。</div>
+	<div class="notice w" style="margin-top:12px">⚠️ 别发给别人：拿到的人能冒充它报平安，断电断网就判断不准了。</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(r.url); });
 }

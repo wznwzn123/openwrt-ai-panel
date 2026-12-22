@@ -60,9 +60,9 @@ export function judge({ r, t, probe }, now) {
 	// 路由器没心跳了
 	if (!tunDown && probeOk) return { state: 'noreport', msg: '路由器能连上，但它的报告发不出来（可能是代理节点或 DNS 出了问题）' };
 	if (!tunDown) return null; // 隧道只失败了 1 次，还没确定，保持原状态等下一次探测
-	if (tKnown && tFresh) return { state: 'power', msg: '平板还在报告，家里宽带是好的；可能是路由器断电、死机，或它和上级路由器（光猫）之间的网线断了' };
-	if (tKnown) return { state: 'net', msg: '路由器和平板都没有报告；可能是宽带、光猫或上级路由器出了问题，也可能是家里停电' };
-	return { state: 'down', msg: '可能断电，也可能家里断网（没有平板作证，暂时分不清是哪一种）' };
+	if (tKnown && tFresh) return { state: 'power', msg: '备用设备还在报告，家里宽带是好的；可能是路由器断电、死机，或它和上级路由器（光猫）之间的网线断了' };
+	if (tKnown) return { state: 'net', msg: '路由器和备用设备都没有报告；可能是宽带、光猫或上级路由器出了问题，也可能是家里停电' };
+	return { state: 'down', msg: '可能断电，也可能家里断网（没设置备用设备，分不清是哪一种）' };
 }
 
 // ---------- 看门狗统计（用户 11/30 16:33「后台再加一个统计看门狗报告的各种类型问题，要详细」；16:36「还能点进去查看是哪个路由器报错」） ----------
@@ -155,10 +155,10 @@ export function step(db, now) {
 	if (db.t && db.t.first) {
 		if (!tFresh && tw === 'ok' && (j.state === 'ok' || j.state === 'partial')) {
 			ntw = 'down';
-			ev.push({ t: now, lvl: 'warn', kind: 'tablet', msg: '平板停止报告了：断电断线时就分不清原因了。检查平板是否开着、连着另一个网络（不是这台路由器）、MacroDroid 是否在运行', detail: '', from: Math.round(db.t.last / 1000), to: 0 });
+			ev.push({ t: now, lvl: 'warn', kind: 'tablet', msg: '备用设备停止报告了：断线时分不清是断电还是断网。看它是否开着、连着另一个网络（不是这台路由器）、MacroDroid 是否在运行', detail: '', from: Math.round(db.t.last / 1000), to: 0 });
 		} else if (tFresh && tw !== 'ok') {
 			ntw = 'ok';
-			ev.push({ t: now, lvl: 'ok', kind: 'tablet', msg: tw === 'none' ? '平板开始报告，以后断线能分清是断电还是断网了' : '平板恢复报告', detail: '', from: 0, to: 0 });
+			ev.push({ t: now, lvl: 'ok', kind: 'tablet', msg: tw === 'none' ? '备用设备开始报告，以后断线能分清是断电还是断网' : '备用设备恢复报告', detail: '', from: 0, to: 0 });
 		}
 	}
 	return { s, tw: ntw, ev };
@@ -227,7 +227,7 @@ export function pushFor(e) {
 		const i = e.msg.indexOf('：');
 		return { title: '⚠️ ' + (i > 0 ? e.msg.slice(0, i) : '路由器出问题了'), body: i > 0 ? e.msg.slice(i + 1) : e.msg, tag: 'cloud', lvl: e.lvl };
 	}
-	if (e.kind === 'tablet' && e.lvl === 'warn') return { title: '平板（证人）停止报告了', body: e.msg.replace(/^平板停止报告了：/, ''), tag: 'tablet', lvl: 'warn' };
+	if (e.kind === 'tablet' && e.lvl === 'warn') return { title: '备用设备停止报告了', body: e.msg.replace(/^(平板|备用设备)停止报告了：/, ''), tag: 'tablet', lvl: 'warn' };
 	return null;
 }
 

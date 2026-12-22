@@ -192,8 +192,13 @@ let seen = {}, hosts = {}, dips = {}, ctseen = {}, viaClash = {}, nohost = 0, er
 const MODE = L.readj(F, null)?.mode, DNS = MODE == 'dns', CDNS = MODE == 'clash+dns';
 let dhosts = {}; // Clash 模式下从 DNS 记录补的网址（日志里没有的才算进结果）
 const nhost = () => length(keys(hosts));
+// 家里局域网的名字不是网址（跟上网统计一样）：DNS 查不到时手机、电脑会自动补上 .lan 再查一次，
+// 12/23 用户识别 Claude 时记到 81 次 claude.ai.lan，被合成 ai.lan 加成了软件，完全没用。路由器自己设的本地域名（dhcp 的 domain）也算
+const LDOM = lc(trim(L.sh(U + ' -q get ' + L.shq(DQ + 'domain'))));
+function lanname(h) { return !!match(h, /(^|\.)(lan|local|localdomain|home|internal|arpa)$/) || (length(LDOM) && (h == LDOM || substr(h, -length(LDOM) - 1) == '.' + LDOM)); }
 function add(h) {
 	h = lc('' + (h ?? ''));
+	if (lanname(h)) return true;
 	if (length(h) && length(h) <= 253 && L.re_all(h, /^[a-z0-9_.-]+$/) && !L.re_all(h, /^[0-9.]+$/) && index(h, ':') < 0) { if (hosts[h] || nhost() < 2000) hosts[h] = (hosts[h] ?? 0) + 1; return true; }
 	nohost++;
 	return false;
@@ -304,7 +309,7 @@ function dns_read() {
 		let m = match(l, /query\[(A|AAAA|HTTPS)\] ([^ ]+) from ([0-9a-fA-F.:]+)/);
 		if (m) {
 			if (DNS) { logok = true; if (ips[lc(m[3])]) { ok = true; add(m[2]); } }
-			else if (ips[lc(m[3])]) { let h = lc(m[2]); if (length(h) <= 253 && L.re_all(h, /^[a-z0-9_.-]+$/) && !L.re_all(h, /^[0-9.]+$/) && (dhosts[h] || length(keys(dhosts)) < 2000)) dhosts[h] = (dhosts[h] ?? 0) + 1; }
+			else if (ips[lc(m[3])]) { let h = lc(m[2]); if (!lanname(h) && length(h) <= 253 && L.re_all(h, /^[a-z0-9_.-]+$/) && !L.re_all(h, /^[0-9.]+$/) && (dhosts[h] || length(keys(dhosts)) < 2000)) dhosts[h] = (dhosts[h] ?? 0) + 1; }
 			continue;
 		}
 		m = match(l, /(reply|cached) [^ ]+ is ([0-9a-fA-F.:]+)$/);
@@ -335,7 +340,7 @@ function oaf_read() {
 		if (baseline) continue;
 		ok = true;
 		let h = lc(p[0]);
-		if (length(h) > 253 || !L.re_all(h, /^[a-z0-9_.-]+$/) || L.re_all(h, /^[0-9.]+$/)) continue;
+		if (length(h) > 253 || lanname(h) || !L.re_all(h, /^[a-z0-9_.-]+$/) || L.re_all(h, /^[0-9.]+$/)) continue;
 		resolved[lc(p[4])] = 1;
 		add(h);
 	}

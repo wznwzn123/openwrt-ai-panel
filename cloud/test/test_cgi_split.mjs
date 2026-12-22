@@ -128,7 +128,7 @@ try {
 	// 订阅更新后节点没了
 	fs.writeFileSync(PX, JSON.stringify({ proxies: { GLOBAL: { type: 'Selector', all: ['节点选择', '🇯🇵 日本 03'] }, '节点选择': { type: 'Selector' }, '🇯🇵 日本 03': { type: 'Vmess' } } }));
 	r = await cgi('split_check');
-	ok('[节点] 节点没了：改走主策略组、推送写「节点」、重启', JSON.stringify(r.result?.moved) === '["🇯🇵 日本 01"]' && (await cgi('split_get')).result.app.youtube === 'PROXY' && /openclash restart/.test(rd(RUN)), JSON.stringify(r.result));
+	ok('[节点] 节点没了：先走同地区的（日本 03，用户 12/23）、推送写「节点」、重启', JSON.stringify(r.result?.moved) === '["🇯🇵 日本 01"]' && (await cgi('split_get')).result.app.youtube === '🇯🇵 日本 03' && /openclash restart/.test(rd(RUN)), JSON.stringify(r.result) + JSON.stringify((await cgi('split_get')).result.app) + rd(E + '/notified') + rd(RUN));
 	ok('[节点] 推送写清楚是节点', /分流：节点「🇯🇵 日本 01」没了/.test(rd(E + '/notified')), rd(E + '/notified'));
 	await cgi('split_set', { app: { id: 'youtube', t: '' } });
 	// ---- 选的单个节点连不上（用户 11/28 改）：连续 3 分钟不通，换到同地区同名（去掉编号后一样、倍率要一样）里通的那个；
@@ -150,14 +150,17 @@ try {
 		await cgi('split_check');
 		r = await cgi('split_get');
 		ok('[节点挂了] 不通 3 分钟：换到同名里延迟最低的（台湾02），自定义规则不变、不重启，推送', ytIn() === N3 && rd(CUS) === cus0 && rd(RUN) === '' && r.result.nd[N1]?.to === N3 && r.result.app.youtube === N1 && /连不上，已换到「🇹🇼台湾02 专线 3x」/.test(rd(E + '/notified')), JSON.stringify(r.result.nd) + rd(E + '/notified'));
-		setD({ [N1]: 0, [N3]: 0 }); await cgi('split_check');
+		setD({ [N1]: 0, [N3]: 0 }); await cgi('split_check'); await cgi('split_check');
+		ok('[节点挂了] 换过去的只断了 2 分钟：不动（用户 12/23：以前断一次就来回换）', ytIn() === N3 && rd(RUN) === '');
+		await cgi('split_check');
 		ok('[节点挂了] 换过去的也不通：再换一个同名的（台湾01）', ytIn() === N2 && rd(RUN) === '');
-		setD({ [N1]: 0, [N2]: 0, [N3]: 0 }); await cgi('split_check');
+		setD({ [N1]: 0, [N2]: 0, [N3]: 0 }); for (let i = 0; i < 3; i++) await cgi('split_check');
 		ok('[节点挂了] 同名的都不通：换同地区的（台湾04 专线 2x），不去别的地区', ytIn() === NX);
 		fs.rmSync(E + '/notified', { force: true });
-		setD({ [N1]: 0, [N2]: 0, [N3]: 0, [NX]: 0 }); await cgi('split_check');
+		{ const o = JSON.parse(rd(E + '/split.json')); for (const k in o.fl) o.fl[k].p = 0; fs.writeFileSync(E + '/split.json', JSON.stringify(o)); } // 一天最多推 3 条：前面已经推了 3 条，清掉再看这一条
+		setD({ [N1]: 0, [N2]: 0, [N3]: 0, [NX]: 0 }); for (let i = 0; i < 3; i++) await cgi('split_check');
 		r = await cgi('split_get');
-		ok('[节点挂了] 同地区的都不通：不换（回到原节点，不去别的地区），推送说清楚', ytIn() === N1 && r.result.nd[N1] && r.result.nd[N1].to === null && /同地区的节点也都连不上，先不换/.test(rd(E + '/notified')), JSON.stringify(r.result.nd));
+		ok('[节点挂了] 同地区的都不通：留在换过去的那个（原节点也断着，不去别的地区），推送说清楚', ytIn() === NX && r.result.nd[N1]?.to === NX && /同地区的节点也都连不上，先不换/.test(rd(E + '/notified')), JSON.stringify(r.result.nd));
 		setD({ [N1]: 0, [N2]: 0, [NX]: 0 }); await cgi('split_check');
 		ok('[节点挂了] 同名的有一个恢复了：换过去', ytIn() === N3);
 		r = await cgi('split_get');
@@ -180,9 +183,13 @@ try {
 		setD({ [N1]: 0 }); await cgi('split_check'); await cgi('split_check'); await cgi('split_check');
 		ok('[不换到] 不通 3 分钟：换到台湾01，不换到名单里的台湾02', ytIn() === N2, JSON.stringify((await cgi('split_get')).result.nd));
 		setD({}); await cgi('split_check');
-		{ const ns2 = JSON.parse(rd(NS)); ns2[N1].ok -= 700; fs.writeFileSync(NS, JSON.stringify(ns2)); }
-		await cgi('split_check');
-		ok('[不换到] 原节点恢复 10 分钟：照样换回（名单不管换回）', ytIn() === N1);
+		const ago = async (s) => { const ns2 = JSON.parse(rd(NS)); ns2[N1].ok = Math.floor(Date.now() / 1000) - s; fs.writeFileSync(NS, JSON.stringify(ns2)); await cgi('split_check'); };
+		await ago(700);
+		ok('[换得越来越晚] 一天里第 2 次断：恢复 10 分钟先不换回（用户 12/23）', ytIn() === N2);
+		await ago(1900);
+		ok('[换得越来越晚] 恢复 30 分钟：换回（名单不管换回）', ytIn() === N1, JSON.stringify(JSON.parse(rd(E + '/split.json')).fl));
+		{ fs.writeFileSync(E + '/notified', ''); setD({ [N1]: 0 }); for (let i = 0; i < 3; i++) await cgi('split_check'); const to3 = ytIn(); setD({}); await cgi('split_check'); await ago(1900); const still = ytIn(); await ago(7300); ok('[换得越来越晚] 第 3 次断：恢复 2 小时才换回', to3 !== N1 && still === to3 && ytIn() === N1, [to3, still, ytIn()].join(' ')); }
+		ok('[推送] 一天最多 3 条，第 3 条说明后面不再提醒', JSON.parse(rd(E + '/split.json')).fl[N1].p > 3 && (rd(E + '/notified').match(/分流：节点/g) || []).length <= 3, rd(E + '/notified'));
 		ok('[不换到] 清空名单', JSON.stringify((await cgi('node_skip', { skip: [] })).result.skip) === '[]');
 		ok('[不换到] 太多不让存', /最多 200 个/.test(JSON.stringify(await cgi('node_skip', { skip: Array.from({ length: 201 }, (_, i) => 'n' + i) }))));
 		// 中间又不通：重新计时
@@ -206,7 +213,7 @@ try {
 	ok('[网站] 选「跟随全局」：删掉', !r.result?.site?.['example.org']);
 	r = await cgi('split_set', { capp: { name: '我的游戏', doms: ['game.example', 'cdn.game.example', 'https://api.game.example/v1'], t: 'DIRECT' } });
 	const cid = Object.keys(r.result?.capp || {})[0];
-	ok('[软件] 自己加软件：名字和几个网址，网址规则跟去向走', cid && r.result.capp[cid].name === '我的游戏' && JSON.stringify(r.result.capp[cid].doms) === '["game.example","cdn.game.example","api.game.example"]' && /DOMAIN-SUFFIX,cdn\.game\.example/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')), err(r) || JSON.stringify(r.result?.capp));
+	ok('[软件] 自己加软件：名字和几个网址，网址规则跟去向走', cid && r.result.capp[cid].name === '我的游戏' && JSON.stringify(r.result.capp[cid].doms) === '["game.example","cdn.game.example","api.game.example"]' && /DOMAIN-SUFFIX,game\.example\n(?!.*cdn\.game)/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')), err(r) || JSON.stringify(r.result?.capp));
 	ok('[软件] 没名字、没网址、网址不对：都不收', /起个名字/.test(err(await cgi('split_set', { capp: { name: '', doms: ['a.com'], t: 'DIRECT' } }))) && /至少填一个网址/.test(err(await cgi('split_set', { capp: { name: 'x', doms: [], t: 'DIRECT' } }))) && /网址不对/.test(err(await cgi('split_set', { capp: { name: 'x', doms: ['$(reboot)'], t: 'DIRECT' } }))));
 	r = await cgi('split_set', { capp: { id: cid, doms: ['game.example'] } });
 	ok('[软件] 只改网址：去向不变', r.result?.capp?.[cid]?.t === 'DIRECT' && r.result.capp[cid].doms.length === 1);
@@ -298,7 +305,7 @@ try {
 		ok('[软件表] split_get 带表的版本', (await cgi('split_get', {}, TE)).result?.av === 'abc123def0');
 		r = await cgi('split_set', { app: { id: 'mygame', t: 'DIRECT' } }, TE);
 		const sj = JSON.parse(rd(E + '/split.json'));
-		ok('[软件表] 选表里的软件：名字和网址存进 split.json（表没了也照样分流），规则里有它的网址', r.result?.app?.mygame === 'DIRECT' && sj.appd?.mygame?.doms?.join() === 'mygame.example,cdn.mygame.example' && /DOMAIN-SUFFIX,cdn\.mygame\.example/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')) && r.result.apps.some((a) => a.id === 'mygame' && a.tbl), JSON.stringify(sj.appd));
+		ok('[软件表] 选表里的软件：名字和网址存进 split.json（表没了也照样分流），规则里有它的网址', r.result?.app?.mygame === 'DIRECT' && sj.appd?.mygame?.doms?.join() === 'mygame.example,cdn.mygame.example' && /DOMAIN-SUFFIX,mygame\.example/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')) && r.result.apps.some((a) => a.id === 'mygame' && a.tbl), JSON.stringify(sj.appd));
 		fs.rmSync(TBL); fs.rmSync(HUBD + '/api/apps');
 		r = await cgi('split_get', {}, { ...TE });
 		ok('[软件表] 内存盘里的表没了（重启）：选过的照样在、照样分流', r.result?.apps?.some((a) => a.id === 'mygame') && r.result.app.mygame === 'DIRECT');
@@ -492,22 +499,31 @@ try {
 	// 用户 11/29 00:0x 定的清单：开着「绕过中国大陆」时大陆 IP 不进 OpenClash，选了代理的软件、网站写进它的「不绕过」名单；中国大陆选代理直接不让选
 	{
 		KIND = 'openclash';
-		const PASS = E + '/openclash_custom_chnroute_pass.list', PASS6 = E + '/openclash_custom_chnroute6_pass.list', XE = { CMCP_SP_OCPASS: PASS };
+		const PASS = E + '/openclash_custom_chnroute_pass.list', PASS6 = E + '/openclash_custom_chnroute6_pass.list', XE = { CMCP_SP_OCPASS: PASS, CMCP_SP_CNT: E + '/cnt.json' };
+		fs.writeFileSync(E + '/cnt.json', JSON.stringify({ 'foreign.example': 0, 'guonei.example': 1 }));
 		const ocCfg = (rd2) => fs.writeFileSync(CFG + '/openclash', `config openclash 'config'\n\toption china_ip_route '1'\n\toption enable_redirect_dns '${rd2}'\n`);
 		ocCfg(1); fs.writeFileSync(PASS, '# 用户自己写的\nmy.cn\n');
 		r = await cgi('split_get', {}, XE);
 		ok('读：OpenClash 开着绕过中国大陆、DNS 经过 dnsmasq → byp {on, fix: ocpass}', r.result?.byp?.on === true && r.result.byp.fix === 'ocpass', JSON.stringify(r.result?.byp));
 		r = await cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }, XE);
 		let ps = rd(PASS);
-		ok('软件选代理：网址写进「不绕过」名单（一段，开头结尾带标记），你自己写的行不动，IPv6 的名单也写，要重启', /^# 用户自己写的\nmy\.cn\n# \[cmcp-split\][^\n]*\n[\s\S]*netflix\.com\n[\s\S]*# \[cmcp-split\] 到这里\n$/.test(ps) && /netflix\.com/.test(rd(PASS6)) && r.result?.restart === true, ps);
+		ok('国外软件选代理：不写进「不绕过」名单（12/23：写进去 OpenClash 会逼着查真实 IP，DNS 一坏先断的就是它们）', ps === '# 用户自己写的\nmy.cn\n', ps);
+		await cgi('split_set', { site: { d: 'foreign.example', t: 'PROXY' } }, XE); await cgi('split_set', { site: { d: 'guonei.example', t: 'PROXY' } }, XE); await cgi('split_set', { site: { d: 'zhidao.example', t: 'PROXY' } }, XE);
+		ps = rd(PASS);
+		ok('自己加的网站：问一次 IP 在不在大陆，国外的不写、国内的写、查不出来的照旧写', !/foreign/.test(ps) && /guonei\.example/.test(ps) && /zhidao\.example/.test(ps) && JSON.parse(rd(E + '/split_cn.json'))['site:foreign.example'][0] === 0, ps + rd(E + '/split_cn.json'));
+		for (const d of ['foreign.example', 'guonei.example', 'zhidao.example']) await cgi('split_set', { site: { d, t: '' } }, XE);
+		await cgi('split_set', { app: { id: 'netflix', t: '' } }, XE);
+		r = await cgi('split_set', { app: { id: 'bilibili', t: 'PROXY' } }, XE);
+		ps = rd(PASS);
+		ok('国内软件选代理：网址写进「不绕过」名单（一段，开头结尾带标记），你自己写的行不动，IPv6 的名单也写，要重启', /^# 用户自己写的\nmy\.cn\n# \[cmcp-split\][^\n]*\n[\s\S]*bilibili\.com\n[\s\S]*# \[cmcp-split\] 到这里\n$/.test(ps) && /bilibili\.com/.test(rd(PASS6)) && r.result?.restart === true, ps);
 		r = await cgi('split_set', { site: { d: 'bbs.example.cn', t: '节点选择' } }, XE);
 		await cgi('split_set', { site: { d: 'direct.example.cn', t: 'DIRECT' } }, XE);
 		ps = rd(PASS);
 		ok('网站选策略组也写；选直连的不写', /bbs\.example\.cn/.test(ps) && !/direct\.example\.cn/.test(ps), ps);
 		fs.writeFileSync(PASS, ps.replace('my.cn\n', 'my.cn\nlater.cn\n'));
-		await cgi('split_set', { app: { id: 'netflix', t: '' } }, XE);
+		r = await cgi('split_set', { app: { id: 'bilibili', t: '' } }, XE);
 		ps = rd(PASS);
-		ok('改回跟随全局：从名单里删掉，你后来自己加的行留着', !/netflix\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
+		ok('改回跟随全局：从名单里删掉，你后来自己加的行留着', !/bilibili\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
 		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 OpenClash 里关掉它/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
 		await cgi('split_set', { geo: { id: 'CN', t: '' } }, XE);
 		ocCfg(2);

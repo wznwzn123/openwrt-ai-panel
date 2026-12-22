@@ -1432,3 +1432,13 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 /* 12/08 接入 AI：「这台路由器的密钥 AI 读不到」一行，跟 AI 列表行一样的分隔线 */
 .aist .kv.aikey{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
 .aikey>span:first-child{color:var(--text)!important;font-weight:600}
+
+/* 12/23 分流顶上「节点没了」：合成一条，右上角 × 关掉（按的地方 44 像素，图标小一点） */
+#splBody .splmv{display:flex;align-items:flex-start;gap:4px;padding-right:6px}
+#splBody .splmvl{flex:1;min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}
+#splBody .splx{flex:none;width:44px;height:44px;margin:-11px 0 -11px;display:grid;place-items:center;border:0;background:none;color:inherit;opacity:.75;border-radius:50%;position:relative;overflow:hidden}
+#splBody .splx:active{opacity:1;transform:scale(.92)}
+#splBody .splpvh{display:flex;align-items:center;gap:10px;width:calc(100% + 24px);min-height:44px;margin:-8px -12px;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:14px;position:relative;overflow:hidden}
+#splBody .splpvh>b{flex:1}#splBody .splpvh .warnc{color:var(--warnt)}
+#splBody .splpva{flex:none;color:var(--muted);font-size:20px;line-height:1;transition:transform .25s cubic-bezier(.2,.8,.2,1)}#splBody .splpva.open{transform:rotate(90deg)}
+#splBody .splpvb{margin-top:14px}

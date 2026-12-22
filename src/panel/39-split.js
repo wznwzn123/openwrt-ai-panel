@@ -55,6 +55,20 @@ function splOwnWhy(x, d) {
 	return (SPL_TY[x.ty] || x.ty) + ' 这种写法分流管不了';
 }
 // 撞车提示（分流自己的这一行下面）
+/* 软件里的网址，网站栏或者自己加的软件也写了、去向不一样：那几个按它的走（网站 > 自己加的软件 > 软件；范围小的优先）。
+ * 12/23：以前改了软件没用也不提示——用户路由器上网站里有 claude.ai，改软件 Claude 对它不生效 */
+function splDup(k, id, t) {
+	const d = SPL.d;
+	if (!t || (k !== 'app' && k !== 'capp')) return '';
+	const doms = k === 'app' ? (d.apps.find((a) => a.id === id) || {}).doms || [] : (d.capp[id] || {}).doms || [], hit = [];
+	const see = (dm, to) => { if (to && to !== t && !hit.some((x) => x[0] === dm) && doms.some((x) => dm === x || dm.endsWith('.' + x))) hit.push([dm, to]); };
+	for (const [dm, to] of Object.entries(d.site || {})) see(dm, to);
+	if (k === 'app') for (const c of Object.values(d.capp || {})) for (const dm of c.doms || []) see(dm, c.t);
+	if (!hit.length) return '';
+	return `<span class="splov">${esc(hit.slice(0, 2).map((x) => x[0]).join('、'))}${hit.length > 2 ? ` 等 ${hit.length} 个` : ''} 单独设了走「${esc(splName(hit[0][1]))}」</span>`;
+}
+// 自己加的软件里全是家里局域网的名字（以前识别软件把 claude.ai.lan 认成了 ai.lan）：这条不起作用
+const splLan = (ds) => ds.length > 0 && ds.every((x) => /(^|\.)(lan|local|localdomain|home|internal|arpa)$/.test(x));
 function splOvLine(o) { return o ? `<span class="splov">${o.part ? `部分网址按覆写的走「${esc(splName(o.t))}」` : `覆写里写了走「${esc(splName(o.t))}」 按覆写的走`}</span>` : ''; }
 /* 软件栏的搜索（用户 11/28：打字即出，内置软件扩到几百个，中文名、拼音、英文都能搜）：
  * 没搜的时候列自己加的、覆写里的、分流里已有的（内置的 + 从官网表里选过的）；搜的时候再加上官网「网址 → App」表里的（系统后台的不列），按像不像排，最多 60 个 */
@@ -101,7 +115,7 @@ async function splBypOk(k, id, t, name) {
 }
 function splRows() {
 	const d = SPL.d, own = splOwn(), OWN = '覆写里的';
-	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}</div>${splPill(t)}</button>`; };
+	const row = (k, id, name, sub, t, tag, ov) => { const w = splByp(k, id, t); return `<button class="file splrow" type="button" data-sk="${k}" data-sid="${esc(id)}"><div style="flex:1;min-width:0"><b class="splnm"><span class="ell">${esc(name)}</span>${tag ? `<span class="spltag${tag === OWN ? ' own' : ''}">${tag}</span>` : ''}${w ? `<span class="spltag own">${w.tag}</span>` : ''}</b>${sub ? `<span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span>` : ''}${splOvLine(ov)}${ov ? '' : splDup(k, id, t)}${k === 'capp' && splLan((d.capp[id] || {}).doms || []) ? '<span class="splov">网址认错了 这条不起作用 可以删掉</span>' : ''}</div>${splPill(t)}</button>`; };
 	const ovOf = (k, id) => (d.ov || {})[k + ':' + id];
 	if (SPL.tab === 'app') {
 		const mine = Object.entries(d.capp || {}).map(([id, c]) => row('capp', id, c.name, (c.doms || []).join('、'), c.t, '自己加的', ovOf('capp', id))).join('');
@@ -141,10 +155,12 @@ function splRender() {
 		$('splBody').innerHTML = `<section class="card" style="margin-top:12px"><b style="display:block;margin-bottom:6px">${esc(SPL_PX(d))} 的主节点要换成分流节点</b><p class="muted" style="margin:0 0 12px">现在用的「${esc(cap.cur || '没选')}」</p><button class="btn primary" id="splPrep" type="button" style="width:100%">换成分流节点</button></section>`;
 		return;
 	}
-	const mv = (d.moved || []).filter((x) => Date.now() / 1000 - x.at < 7 * 86400).map((x) => `<div class="notice w" style="margin-top:12px">${x.node ? '节点' : '策略组'}「${esc(x.g)}」没了，已改走代理（${esc(d.main || '主策略组')}）</div>`).join('');
+	// 节点、策略组没了（订阅更新后）：合成一条，重新选过就没了，点 × 不再显示（用户 12/23：「怎么一直在？不能直接取消吗？」）
+	const ml = (d.moved || []).map((x) => `<div>${x.node ? '节点' : '策略组'}「${esc(x.g)}」没了，${x.to && x.to !== 'PROXY' ? `先走同地区的「${esc(x.to)}」` : `已改走代理（${esc(d.main || '主策略组')}）`}</div>`).join('');
+	const mv = ml ? `<div class="notice w splmv" data-k="splmv" style="margin-top:12px"><div class="splmvl">${ml}</div><button class="splx" type="button" id="splMvX" aria-label="不再提示"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>` : '';
 	// 选的节点连不上，暂时改走主策略组（11/27 全面检查第 14 条）
 	// 用户 11/28：只换同地区同名的（去掉编号后一样），都挂了不换
-	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">节点「${esc(n)}」连不上，${x && x.to ? `暂时换到「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}</div>`).join('');
+	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">节点「${esc(n)}」连不上，${x && x.to ? `暂时走「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}</div>`).join('');
 	// 国家地区这一栏只有设过的才显示（用户 11/28：没设过的看不到；设过的照常生效）
 	const geo = Object.values(d.geo || {}).some(Boolean);
 	if (!geo && SPL.tab === 'geo') SPL.tab = 'dev';
@@ -161,7 +177,10 @@ function splPvHtml(d) {
 	if (!pv.length && !sw.length) return '';
 	const row = (x) => `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="muted">${x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`;
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
-	return `<section class="card splpvc" style="margin-top:12px">${pv.map(row).join('')}${log}</section>`;
+	// 收成一行（用户 12/23：上面占了半个屏幕）：几个节点、有没有连不上的，点开看每个节点挂了换谁和最近切换
+	const bad = pv.filter((x) => (d.nd || {})[x.n]).length, open = !!SPL.pvOpen;
+	const sum = !pv.length ? '' : bad ? `<span class="warnc">${bad} 个连不上</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
+	return `<section class="card splpvc" data-k="splpvc" style="margin-top:12px"><button class="splpvh" type="button" id="splPvH" aria-expanded="${open}"><b>选的节点</b>${sum}<span class="splpva${open ? ' open' : ''}" aria-hidden="true">›</span></button>${open ? `<div class="splpvb" data-k="splpvb">${pv.map(row).join('')}${log}</div>` : ''}</section>`;
 }
 // 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
 // 策略组和「代理」不再列（PassWall 的负载均衡 / 自动选择组一样，用户 11/29 03:5x 定）：已经选了的照常生效，最上面写「现在走 X」。extra：底下多几个按钮（改网址、删除）
@@ -498,6 +517,12 @@ $('splBody').addEventListener('click', async (e) => {
 		if (sa.dataset.sa === 'learn') return splLearn();
 		if (sa.dataset.sa === 'capp') return splCappAdd();
 		if (sa.dataset.sa === 'site') return splSiteAdd();
+	}
+	if (e.target.closest('#splPvH')) { SPL.pvOpen = !SPL.pvOpen; return splRender(); }
+	if (e.target.closest('#splMvX')) {
+		const old = SPL.d.moved;
+		SPL.d.moved = []; splRender();
+		return P('split_set', { ack: true }, 15000).catch((er) => { SPL.d.moved = old; splRender(); toast(er.message, true); });
 	}
 	if (e.target.id === 'splPrep') {
 		const c = SPL.d.cap || {};

@@ -28,6 +28,7 @@ import { installOpenStats } from './openstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
+import { SPLIT_APPS, SPLIT_V } from './split-data.js';
 import { IPS_ORGS, IPS_V, IPS_AT } from './ips-data.js';
 
 let APPS_JSON = null, IPS_JSON = null; // /api/apps、/api/apps/ips 的回复（第一次用到才拼）
@@ -1799,9 +1800,11 @@ export async function hubFetch(req, env) {
 	// 6.0「网址 → App」公开表（用户 11/28 选「官网放公开表 路由器下载对照」）：路由器一天来拿一次，放在内存里对照识别软件、给软件页搜索；
 	// 只是下载，路由器什么都不传上来（访问记录不出路由器）。网址来自社区列表 v2fly/domain-list-community（MIT），中文名是我们加的
 	if (p === '/api/apps' && (req.method === 'GET' || req.method === 'HEAD')) {
-		if (req.headers.get('if-none-match') === '"' + APPS_V + '"') return new Response(null, { status: 304, headers: { etag: '"' + APPS_V + '"' } });
-		APPS_JSON ??= JSON.stringify({ ok: true, v: APPS_V, src: 'https://github.com/v2fly/domain-list-community (MIT)', cats: APPS_CATS, apps: APPS });
-		return new Response(req.method === 'HEAD' ? null : APPS_JSON, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', etag: '"' + APPS_V + '"', 'access-control-allow-origin': '*' } });
+		// 12/23：b = 分流内置软件的网址（bv 版本号），路由器每 7 天拿一次，内置的也跟着更新
+		const tag = '"' + APPS_V + '-' + SPLIT_V + '"';
+		if (req.headers.get('if-none-match') === tag) return new Response(null, { status: 304, headers: { etag: tag } });
+		APPS_JSON ??= JSON.stringify({ ok: true, v: APPS_V, bv: SPLIT_V, b: SPLIT_APPS, src: 'https://github.com/v2fly/domain-list-community (MIT)', cats: APPS_CATS, apps: APPS });
+		return new Response(req.method === 'HEAD' ? null : APPS_JSON, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', etag: tag, 'access-control-allow-origin': '*' } });
 	}
 	// 6.1「服务器地址 → 公司 / App」公开表（上网统计「按服务器地址认 App」，用户 11/30 18:45）：面板打开一台设备、有对不上网址的地址时，经路由器拿一次，
 	// 对照在手机上做，什么都不传上来。地址段来自 ipverse/as-ip-blocks（CC0）

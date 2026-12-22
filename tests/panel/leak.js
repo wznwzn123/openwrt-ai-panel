@@ -63,10 +63,10 @@ const leaks = (html) => Object.entries(SECRETS).filter(([, v]) => html.includes(
 		const l = leaks(await dump(page)); if (l.length) bad2.push(t + '：' + l.join('、'));
 	}
 	ok('没验证：「系统操作」里的每个弹窗都没有这些（点了 ' + acts.filter((x) => !SKIP.includes(x)).length + ' 个）', !bad2.length, bad2.join('；'));
-	// 断线记录的「平板设置方法」：不给网址
+	// 断线记录的「设置备用设备」：不给网址
 	await page.goto('http://localhost:8186/panel/?p=wd'); await W(1500);
-	await page.click('[data-tablethelp], button:has-text("平板设置方法"), button:has-text("加一台平板")').catch(() => {}); await W(500);
-	ok('没验证：「平板设置方法」里没有平板网址', !leaks(await dump(page)).length);
+	await page.click('[data-tablethelp], button:has-text("设置备用设备")').catch(() => {}); await W(500);
+	ok('没验证：「设置备用设备」里没有平板网址', !leaks(await dump(page)).length);
 	// 验证以后，钥匙只在「我的主页 → 敏感信息」里出现
 	await page.goto('http://localhost:8186/panel/?p=me'); await W(1500);
 	await page.fill('#meBox [data-pw]', 'rootpw'); await page.click('#meBox [data-pwok]'); await W(1000);

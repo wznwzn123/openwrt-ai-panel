@@ -101,7 +101,12 @@ try {
 	clr(E + '/notified'); clr(RUN);
 	await cgi('split_check');
 	r = (await cgi('split_get')).result;
-	ok('选的节点从订阅里没了：改走代理并推送、重启', r.app?.netflix === 'PROXY' && /日本 02/.test(rd(E + '/notified')) && /restart/.test(rd(RUN)), JSON.stringify(r.app) + rd(E + '/notified'));
+	ok('选的节点从订阅里没了：先走同地区的（日本 03）并推送、重启（用户 12/23）', r.app?.netflix === '日本 03' && r.moved?.[0]?.to === '日本 03' && /日本 02/.test(rd(E + '/notified')) && /restart/.test(rd(RUN)), JSON.stringify(r.app) + rd(E + '/notified'));
+	fs.writeFileSync(CFG + '/passwall2', rd(CFG + '/passwall2').replace("option remarks '日本 03'", "option remarks '新加坡 01'")); await cgi('split_check');
+	ok('同地区一个都没有：改走代理', (await cgi('split_get')).result.app.netflix === 'PROXY');
+	fs.writeFileSync(CFG + '/passwall2', rd(CFG + '/passwall2').replace("option remarks '新加坡 01'", "option remarks '日本 02'")); await cgi('split_check');
+	r = (await cgi('split_get')).result;
+	ok('原来选的又有了（换回原来的订阅）：自动换回去，提示消失', r.app.netflix === '日本 02' && r.moved.length === 0, JSON.stringify([r.app, r.moved]));
 	// 老版本：没有 e.source，不能按设备
 	fs.writeFileSync(R + '/usr/lib/lua/luci/passwall2/util_xray.lua', '-- old\n');
 	r = (await cgi('split_get')).result;

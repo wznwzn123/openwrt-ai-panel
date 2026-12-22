@@ -616,7 +616,7 @@ async function loadBlack() {
 }
 
 /* ---------- 断线记录 ---------- */
-const WDK = { sub: '订阅', node: '节点', tunnel: '隧道', wan: '宽带', net: '外网', dns: 'DNS', panel: '面板服务', clash: '代理插件', boot: '开机', reboot: '关机', watchdog: '看门狗', mem: '内存', cloud: '云端', tablet: '平板' };
+const WDK = { sub: '订阅', node: '节点', tunnel: '隧道', wan: '宽带', net: '外网', dns: 'DNS', panel: '面板服务', clash: '代理插件', boot: '开机', reboot: '关机', watchdog: '看门狗', mem: '内存', cloud: '云端', tablet: '备用设备' };
 let wdData = null;
 /* 云端监测（Cloudflare）：路由器断线时也能读到，因为 /cloud/ 在隧道之前就被 Cloudflare 接住了 */
 let cloud = null, cloudAt = 0, cloudErr = null, cinfo = null;
@@ -766,9 +766,9 @@ function renderWd(err) {
 			${c && cs !== 'ok' && cs !== 'wait' ? `<div class="notice ${cls === 'red' ? 'd' : 'w'}" style="margin-bottom:8px">${esc(cloudLine(c))}</div>` : ''}
 			<div class="kv"><span>路由器报告</span><span>${rAgo}</span></div>
 			<div class="kv"><span>隧道探测</span><span>${pr}</span></div>
-			<div class="kv"><span>平板（证人）</span><span class="${c && c.t ? (tFresh ? 'okc' : 'badc') : ''}">${tb}</span></div>
-			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 一直在收路由器的心跳（一切正常时每 3 分钟记一次），路由器断电、断网时也照常判断和记录。${!c || !c.t ? '加一台平板作证，断线时就能分清是断电还是断网。' : ''}</p>
-			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-tablet>平板设置方法</button></div>
+			<div class="kv"><span>备用设备</span><span class="${c && c.t ? (tFresh ? 'okc' : 'badc') : ''}">${tb}</span></div>
+			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 一直在收路由器的心跳（一切正常时每 3 分钟记一次），路由器断电、断网时也照常判断和记录。${!c || !c.t ? '加一台备用设备，断线时能分清是断电还是断网。' : ''}</p>
+			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-tablet>设置备用设备</button></div>
 		</section>`;
 	}
 	html += `<div class="sectitle"><b>每日体检</b><span class="pill" id="dyPill">—</span></div><section class="card" id="dyCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
@@ -842,7 +842,7 @@ function pushRender() {
 	const wx = s.wx || {}, wOn = !!wx.on;
 	pill.className = 'pill ' + (on || wOn ? 'good' : '');
 	pill.textContent = on || wOn ? '已开启' : '未开启';
-	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>平板（证人）停止报告</li></ul>`;
+	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>备用设备停止报告</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
 		<div class="kv"><span>微信</span><span class="okc">已开启 · token …${esc(wx.tail || '')}</span></div>
@@ -950,18 +950,18 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
-	modal(`<div class="sheethead"><h3>平板设置方法</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin-top:0">让平板每分钟向 Cloudflare 报告一次。路由器没声音而平板还在报告，就是路由器断电；两个都没声音，就是家里断网。</p>
+	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<p class="muted" style="margin-top:0">找一台闲置的安卓手机或平板，每分钟报一次平安。路由器没声音、它还在报，是路由器断电；两个都没声音，是家里断网。</p>
 		<ol class="steps">
-			<li><b>连另一个网络</b>（光猫或另一台路由器的 Wi-Fi），不要连这台路由器的 Wi-Fi。在「设置 → WLAN → 高级设置」里把「休眠时保持 WLAN 连接」设为始终（如果有这个选项）。</li>
-			<li><b>安装 MacroDroid</b>：在应用商店搜，搜不到就用浏览器打开 macrodroid.com 下载安装包。免费版就够用。</li>
-			<li><b>新建一个宏</b>：<br>触发器选「日期/时间 → 定时触发（Regular Interval）」，间隔 1 分钟；<br>动作选「连接 → HTTP 请求（HTTP Request）」，方法 GET，网址填下面这个；<br>名字随便起，比如「路由器证人」，保存。</li>
-			<li><b>不让系统关掉它</b>：设置 → 应用 → 应用管理 → MacroDroid：打开「自启动」，电池/耗电管理设为「不限制」或「允许后台运行」。再在最近任务里把 MacroDroid 的卡片往下拉锁住。</li>
-			<li><b>插着电放着</b>，屏幕可以关。</li>
-			<li>回到这一页，「云端监测」里的「平板（证人）」变成「正常」就设置好了（最多等 1 分钟）。</li>
+			<li><b>连另一个网络</b>：光猫或另一台路由器的 Wi-Fi，不要连这台。「设置 → WLAN」里有「休眠时保持连接」的，设成始终。</li>
+			<li><b>装 MacroDroid</b>：应用商店搜不到，就用浏览器打开 macrodroid.com 下载。免费版够用。</li>
+			<li><b>新建一个宏</b>：<br>触发器选「日期/时间 → 定时触发（Regular Interval）」，间隔 1 分钟<br>动作选「连接 → HTTP 请求（HTTP Request）」，方法 GET，网址点下面「去拿网址」复制<br>名字随便起，保存</li>
+			<li><b>不让系统关掉它</b>：在「应用管理 → MacroDroid」打开自启动，电池设为不限制。最近任务里把它的卡片锁住。</li>
+			<li><b>一直插着电</b>：屏幕可以关。</li>
+			<li><b>看结果</b>：「云端监测」里「备用设备」显示「正常」就好了，最多等 1 分钟。</li>
 		</ol>
-		<div class="notice" style="margin-top:4px">平板要访问的网址带着平板的钥匙，放在「我的主页 → 敏感信息」里，验证是你本人后才能看和复制。</div>
-		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>去看网址</button></div>`,
+		<div class="notice" style="margin-top:4px">网址里带着钥匙，在「我的主页 → 敏感信息」里验证后才能看。</div>
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>去拿网址</button></div>`,
 	(m, close) => { const b = m.querySelector('[data-me]'); if (b && u) b.onclick = () => { close(null); go('me'); }; });
 }
 
@@ -2464,7 +2464,7 @@ function mpKeysHtml() {
 	const self = !isHosted(), ai = store.get('rp_ai') === '1', tab = !!(cinfo && cinfo.tablet);
 	const row = (k, t, d) => `<button class="file" data-mp="${k}" style="background:none;margin:4px 0"><div><b>${t}</b>${d ? `<span class="muted">${d}</span>` : ''}</div><span class="muted">›</span></button>`;
 	const lpw = store.get('rp_lpw') === '1';
-	return `<div class="mp-sub">这台路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录要输路由器后台密码', lpw ? '已开启' : '没开') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '平板（证人）网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '换登录密钥', '')}</section>`;
+	return `<div class="mp-sub">这台路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录要输路由器后台密码', lpw ? '已开启' : '没开') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '备用设备网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '换登录密钥', '')}</section>`;
 }
 // 登录着的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
@@ -2488,7 +2488,7 @@ function mpLocalDraw() {
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '换登录密钥' : '添加新手机的二维码、换登录密钥']];
 		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '能让 AI 控制路由器的地址']);
-		if (cinfo && cinfo.tablet) L.push(['平板（证人）网址', '平板报平安用的网址']);
+		if (cinfo && cinfo.tablet) L.push(['备用设备网址', '报平安用的网址']);
 		L.push(['登录着的设备', '哪些手机能打开这个面板，不认识的马上移除']);
 		if (!hosted) L.push(['登录要输路由器后台密码', '开了以后光有登录地址进不来']);
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
@@ -2639,7 +2639,7 @@ function mpDraw() {
 	if (!sudoOn() || !MP.sec) {
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
 		<h3>验证一下才能看</h3>
-		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>哪些手机能打开这个面板，不认识的马上移除</span></li><li><b>登录记录</b><span>最近 30 天什么时候、在哪登录官网，成功还是失败</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>这台路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '平板网址、' : '') + '换登录密钥</span></li>'}</ul>
+		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>哪些手机能打开这个面板，不认识的马上移除</span></li><li><b>登录记录</b><span>最近 30 天什么时候、在哪登录官网，成功还是失败</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>这台路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '换登录密钥</span></li>'}</ul>
 		<div data-cwrap>${codeHtml(me.email)}</div>
 		<p class="mp-note">验证一次，这个页面 10 分钟内不用再输</p></section>`;
 	} else {
@@ -2870,15 +2870,15 @@ async function widgetAdd() {
 	} catch (e) { toast(e.message, true); } finally { widgetBusy = false; }
 }
 const agoS = (t) => { if (!t) return '—'; const s = Date.now() / 1000 - t; return s < 120 ? '刚刚' : s < 3600 ? Math.round(s / 60) + ' 分钟前' : s < 86400 ? Math.round(s / 3600) + ' 小时前' : Math.round(s / 86400) + ' 天前'; };
-// 平板（证人）网址：带着平板的钥匙，只在「我的主页 → 敏感信息」验证后给
+// 备用设备网址：带着平板的钥匙，只在「我的主页 → 敏感信息」验证后给
 async function tabletUrlSheet() {
 	let r;
 	try { r = await secP('tablet_url'); } catch (e) { return toast(e.message, true); }
-	if (!r.url) return toast('这台路由器没开云端监测，没有平板网址', true);
-	modal(`<div class="sheethead"><h3>平板（证人）网址</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px">在平板的 MacroDroid 里每分钟访问这个网址（设置方法在「断线记录 → 云端监测 → 平板设置方法」）。点一下显示：</p>
+	if (!r.url) return toast('这台路由器没开云端监测，没有备用设备网址', true);
+	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	<p class="muted" style="margin:0 0 10px">填进备用设备的 MacroDroid，每分钟访问一次。做法在「断线记录 → 设置备用设备」。</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点一下显示</span></div>
-	<div class="notice w" style="margin-top:12px">⚠️ 只给家里那台平板用，别发给别人：别人拿到能冒充平板报平安，断电断网就判断不准了。</div>
+	<div class="notice w" style="margin-top:12px">⚠️ 别发给别人：拿到的人能冒充它报平安，断电断网就判断不准了。</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(r.url); });
 }
