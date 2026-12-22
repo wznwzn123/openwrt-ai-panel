@@ -14,7 +14,9 @@ try {
 	fs.writeFileSync(E + '/r.json', JSON.stringify({ ok: true, list, hot: 0 }));
 	fs.writeFileSync(E + '/curl', `#!/bin/sh\ncat ${E}/r.json\n`, { mode: 0o755 });
 	fs.writeFileSync(E + '/t.uc', "import * as L from 'cmcp.lib';\nlet c = L.ann_fetch(3); printf('%J', { n: length(c.list), a: c.list[0].title, z: c.list[length(c.list) - 1].title, imp: length(filter(c.list, (x) => x.level == 'important')) });\n");
-	const r = spawnSync('sh', ['-c', UC + ' ' + E + '/t.uc'], { encoding: 'utf8', env: { ...process.env, PATH: E + ':' + process.env.PATH } });
+	// 共用库里写死了先找系统的命令：测试用一份改过查找顺序的拷贝，先找到上面假的 curl
+	fs.mkdirSync(E + '/l/cmcp', { recursive: true }); const src = fs.readFileSync('../src/lib/lib.uc', 'utf8'); fs.writeFileSync(E + '/l/cmcp/lib.uc', src.replace('export PATH=/usr/sbin', 'export PATH=' + E + ':/usr/sbin'));
+	const r = spawnSync('sh', ['-c', UC.replace(/ -L /, " -L '" + E + "/l/*.uc' -L ") + ' ' + E + '/t.uc'], { encoding: 'utf8' });
 	let j = {}; try { j = JSON.parse(r.stdout); } catch (e) {}
 	ok('官网给多少条没过期的就留多少（最多 50），顺序不变', j.n === 50 && j.a === '第0条' && j.z === '第49条' && j.imp === 6, r.stdout + r.stderr);
 } finally { fs.rmSync(E, { recursive: true, force: true }); if (had) fs.writeFileSync(CA, had); else fs.rmSync(CA, { force: true }); }
