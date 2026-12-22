@@ -398,7 +398,8 @@ function sp_rules(o, mg) {
 	let out = [], all = [], T = {}, L = {}, oc = sp_kind() == 'openclash';
 	// 先记下所有条目，再分组：节点连不上（o.nd）时它的条目改放进换到的同名节点那一组，分组和名字不变（只换规则集内容，不用重启 OpenClash）
 	let add = (k, t, line) => push(all, { k, t, line, lv: 0 });
-	let addd = (t, dm) => { if (T[dm] != null || match(dm, SP_LAN)) return; T[dm] = sp_target(t, mg) ?? ''; push(all, { k: 'a', t, line: 'DOMAIN-SUFFIX,' + dm, lv: 0, dm }); };
+	// 家里局域网的名字不写，但占着它去向的那一组（空的）：以前加错的 .lan 去掉以后别的规则不挪位置，升级完不用重启 OpenClash
+	let addd = (t, dm) => { if (T[dm] != null) return; if (match(dm, SP_LAN)) return oc && add('a', t, null); T[dm] = sp_target(t, mg) ?? ''; push(all, { k: 'a', t, line: 'DOMAIN-SUFFIX,' + dm, lv: 0, dm }); };
 	// 设备现在的固定 IP 优先（改了局域网网段，固定 IP 跟着搬了），没有再用设的时候记下的
 	let ipm = length(o.dev ?? {}) ? sp_ipmap() : {};
 	// IPv6：只给 OpenClash 加（地址变了每分钟检查时只换规则集内容，不用重启）；Nikki 改规则要重启，地址又常变，不加

@@ -136,6 +136,15 @@ try {
 		const rj = JSON.parse(fs.readFileSync('../src/etc/remote.json', 'utf8')), D = await import(path.resolve('split-data.js'));
 		ok('程序里、remote.json、官网三份名单一样', JSON.stringify(rj.split_apps) === JSON.stringify(D.SPLIT_APPS) && rj.split_v === D.SPLIT_V && fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes('const SP_APPS_V = ' + D.SPLIT_V + ';') && D.SPLIT_APPS.every((a) => fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes("['" + a[0] + "', '" + a[1] + "', [" + a[2].map((x) => "'" + x + "'").join(', ') + ']')));
 	}
+	{ // 从 6.2 升上来（照用户路由器 12/23 的真实设置）：有个识别错的软件只有 ai.lan，占着一组
+		const T = '🇹🇼台湾家宽01丨专线', T2 = '🇹🇼台湾家宽02丨专线', H = '🇭🇰香港家宽01丨专线', D = '🇹🇼台湾家宽01丨直连', L = [T, H, D, T2], M = ' # [cmcp-split]', s = env('openclash'); s.px([['宝可梦', 'Selector']], L);
+		fs.writeFileSync(s.E + '/split.json', JSON.stringify({ app: { claude: T, chatgpt: T }, site: { 'claude.ai': T, 'anthropic.com': T }, capp: { c1: { name: 'muse', doms: ['meta.ai'], t: H }, c2: { name: 'Claude', doms: ['ai.lan'], t: D } }, nk: L, sib: { [T]: { s: [T2], r: [D] }, [H]: { s: [], r: [] }, [D]: { s: [], r: [T, T2] } }, moved: [] }));
+		fs.writeFileSync(s.CUS, 'rule-providers:\n' + L.map((_, i) => `  cmcp_sp_a${i}:${M}\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a${i}.yaml\n`).join('') + 'rules:\n' + L.map((n, i) => `- RULE-SET,cmcp_sp_a${i},${n}${M}\n`).join('') + '##- DOMAIN,x.com,DIRECT\n');
+		const y = (a) => '# x\npayload:' + (a.length ? '\n' + a.map((x) => '  - DOMAIN-SUFFIX,' + x + '\n').join('') : ' []\n'); [['claude.ai', 'anthropic.com', 'openai.com'], ['meta.ai'], ['ai.lan'], []].forEach((a, i) => fs.writeFileSync(s.RS + `/cmcp_sp_a${i}.yaml`, y(a)));
+		const c0 = s.rd(s.CUS); await s.cgi('split_check'); const g = (await s.cgi('split_get')).result;
+		ok('升级后第一次检查：规则行一行不动，不重启、不提示重启、不推送', s.rd(s.CUS) === c0 && s.rd(s.RUN) === '' && !g.pending && nt(s) === '', s.rd(s.CUS).slice(-400) + nt(s));
+		ok('……漏掉的 claude.com 马上加进去并刷新，ai.lan 去掉', s.match('claude.com') === T && s.match('ai.lan') === null && s.match('meta.ai') === H && /cmcp_sp_a0/.test(s.rd(s.E + '/reload')), s.rd(s.E + '/reload'));
+	}
 	{ // 绕过中国大陆
 		const s = env('openclash', { CMCP_SP_BYP: '{"on":true,"fix":"ocpass"}' }); s.px([['A', 'Selector']]); await s.cgi('split_set', { app: { id: 'netflix', t: 'A' } }); await s.cgi('split_restart'); fs.rmSync(s.E + '/reload', { force: true });
 		const r = await s.cgi('split_set', { app: { id: 'claude', t: 'A' } });
