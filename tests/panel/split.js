@@ -244,7 +244,7 @@ const lay = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（节点预告）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
-		ok(`［${w}${dark ? ' 深色' : ''}］选的节点平时只一行，写几个正常；点开才看（用户 12/23）`, await page.evaluate(() => { const c = document.querySelector('.splpvc'); return !!c && !c.querySelector('.splpv') && /选的节点/.test(c.textContent) && c.getBoundingClientRect().height < 80 && document.querySelector('#splPvH').getBoundingClientRect().height >= 44; }));
+		ok(`［${w}${dark ? ' 深色' : ''}］选的节点平时只一行，写几个正常；点开才看（用户 12/23）`, await page.evaluate(() => { const c = document.querySelector('.splpvc'); return !!c && getComputedStyle(c.querySelector('.splpvw')).visibility === 'hidden' && c.querySelector('.splpvw').inert !== false && /选的节点/.test(c.textContent) && c.getBoundingClientRect().height < 80 && document.querySelector('#splPvH').getBoundingClientRect().height >= 44; }));
 		await page.click('#splPvH'); await page.waitForTimeout(700);
 		const r = await page.evaluate(() => { const c = document.querySelector('.splpvc'); if (!c) return null; const b = c.getBoundingClientRect(); return { t: c.textContent, inside: [...c.querySelectorAll('*')].every((e) => { const x = e.getBoundingClientRect(); return !x.width || (x.left >= b.left - 1 && x.right <= b.right + 1); }), sw: document.documentElement.scrollWidth <= innerWidth }; });
 		ok(`［${w}${dark ? ' 深色' : ''}］选的节点：写多少毫秒、挂了换哪个；没有同地区的写不换；最近切换；不超出卡片`, r && /49 ms/.test(r.t) && /挂了换「🇹🇼台湾02 专线 3x」 61 ms/.test(r.t) && /没有同地区的节点，挂了不换/.test(r.t) && /最近切换/.test(r.t) && /🇹🇼台湾03 专线 3x → 🇹🇼台湾02 专线 3x/.test(r.t) && r.inside && r.sw, JSON.stringify(r));
@@ -273,6 +273,19 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('#splMvX'); await W(900);
 		ok('点 ×：马上消失，记到路由器上' + T, (await page.locator('#splBody .splmv').count()) === 0 && S.calls.some((c) => c.m === 'split_set' && c.p.ack === true));
 		await ctx.close();
+	}
+	// 6.3：选的节点里有连不上的：收起来写几个连不上（没有底色），点开写现在走哪个
+	{
+		const T0 = Math.floor(Date.now() / 1000) - 300;
+		S = fresh({ nd: { '🇯🇵 日本 01': { at: T0, to: '🇯🇵 日本 02' }, '🇹🇼台湾03 专线 3x': { at: T0, to: null } }, pv: [{ n: '🇯🇵 日本 01', d: 0, sibs: 2, to: '🇯🇵 日本 02', td: 60 }, { n: '🇹🇼台湾03 专线 3x', d: 0, sibs: 1, to: '', td: 0 }, { n: '🇭🇰 香港 01', d: 40, sibs: 1, to: '🇭🇰 香港 02', td: 50 }], swl: [] });
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
+		const h = await page.evaluate(() => { const e = document.querySelector('#splPvH .splbad'); return e && { t: e.textContent, bg: getComputedStyle(e).backgroundColor }; });
+		await page.click('#splPvH'); await W(600); const t = await page.textContent('.splpvb');
+		ok('选的节点：收起来写「2 个连不上」，没有多出来的底色', h && h.t === '2 个连不上' && /rgba\(0, 0, 0, 0\)|transparent/.test(h.bg), JSON.stringify(h));
+		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01连不上暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x连不上同地区的节点也连不上，先不换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
+		await page.screenshot({ path: path.join(SHOT, 'split-pvbad.png') }); await ctx.close();
 	}
 	// 策略组没了、插件没在跑、Nikki、不支持
 	{

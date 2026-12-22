@@ -23,10 +23,11 @@ async function setup(browser, o = {}) {
 			const body = JSON.parse(route.request().postData() || '{}');
 			await new Promise((r) => setTimeout(r, st.delay));
 			if (st.fail) return route.fulfill({ status: 502, body: 'bad gateway' });
-			let result = body.method === 'panel/groups' ? JSON.parse(JSON.stringify(G)) : respond(body.method, body.params || {});
+			let result = o.over && o.over[body.method] ? o.over[body.method](body.params || {}) : body.method === 'panel/groups' ? JSON.parse(JSON.stringify(G)) : respond(body.method, body.params || {});
 			if (st.cpu != null && result && result.system) result.system.cpu = st.cpu;
 			return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
 		}
+		if (o.cloud && u.pathname === '/cloud/push') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o.cloud(JSON.parse(route.request().postData() || '{}'))) });
 		let f = path.join(ROOT, u.pathname);
 		if (f.endsWith('/')) f += 'index.html';
 		if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
@@ -330,6 +331,26 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		const h = (await page.locator('#sheet').boundingBox()).height;
 		await drag([30, 60, 90, 120, 150, Math.round(h / 3) + 20]); await page.waitForTimeout(500);
 		ok('App 底部面板往下拖过 1/4 关掉', await page.evaluate(() => document.getElementById('sheet').classList.contains('hidden')));
+		await ctx.close();
+	}
+	// 6.3（用户 12/23 问「特效动效你有加和优化吗」）：分流顶上的提示收起、节点卡片展开、群机器人的加签那一行
+	for (const rm of [false, true]) {
+		const at = Math.floor(Date.now() / 1000) - 3600, D = { kind: 'openclash', live: true, groups: ['Zou'], main: 'Zou', pending: false, moved: [{ g: '台湾 03', at, node: true, to: '台湾 01', n: 2 }, { g: '美国 01', at, node: true, to: 'PROXY', n: 1 }], dev: {}, app: {}, geo: {}, site: {}, capp: {}, geos: [], apps: [], nodes: [], pv: [{ n: '台湾 01', d: 90, sibs: 2, to: '台湾 02', td: 60 }, { n: '香港 01', d: 40, sibs: 2, to: '香港 02', td: 50 }], swl: [], devices: [{ mac: '42:c9:ea:c7:1a:54', name: 'A', ip: '192.168.1.8', online: true }] };
+		let bot = { on: false };
+		const { ctx, page } = await setup(browser, { rm, over: { 'panel/split_get': () => D, 'panel/split_set': () => ({ ...D, moved: [] }) }, cloud: (b) => { if (b.op === 'bot') bot = b.bot ? { on: true, k: 'ding', name: '钉钉', tail: 'abcd', ok: Date.now(), err: null } : { on: false }; return { ok: true, subs: [], wx: { on: false }, bot }; } });
+		const rec = (click, sel) => page.evaluate(([click, sel]) => new Promise((z) => { const L = [], t0 = performance.now(), f = () => { L.push(Math.round(document.querySelector(sel).getBoundingClientRect().top)); if (performance.now() - t0 < 650) requestAnimationFrame(f); else z(L); }; L.push(Math.round(document.querySelector(sel).getBoundingClientRect().top)); if (click.fill) { const i = document.querySelector(click.fill); i.value = click.v; i.dispatchEvent(new Event('input', { bubbles: true })); } else document.querySelector(click).click(); f(); }), [click, sel]);
+		// 平滑：从头到尾一直朝一个方向走，中间至少停在 5 个不同的位置，没有一步跳完一大半；减少动态效果：最多一步到位
+		const smooth = (L) => { const a = L[0], b = L[L.length - 1], d = b - a, mid = new Set(L.filter((y) => y !== a && y !== b)).size, step = Math.max(...L.slice(1).map((y, i) => Math.abs(y - L[i]))), mono = L.slice(1).every((y, i) => (y - L[i]) * Math.sign(d) >= -1); return rm ? Math.abs(d) > 20 && mid <= 1 : Math.abs(d) > 20 && mid >= 5 && step < Math.abs(d) * .6 && mono; };
+		const T = rm ? '减少动态效果：' : '';
+		await page.goto('http://panel.test/panel/?p=split'); await page.waitForSelector('#splBody .splmv'); await page.waitForTimeout(1200);
+		let L = await rec('#splPvH', '#splTab'); ok(T + (rm ? '分流节点卡片直接展开' : '分流「选的节点」展开：下面的东西平滑移下去，不跳'), smooth(L), [...new Set(L)].join(' '));
+		if (!rm) ok('箭头转过去（不是重画出来的）', await page.evaluate(() => getComputedStyle(document.querySelector('.splpva')).transitionProperty.includes('transform') && document.querySelector('.splpva').classList.contains('open')));
+		L = await rec('#splPvH', '#splTab'); ok(T + '分流「选的节点」收起也一样', smooth(L), [...new Set(L)].join(' '));
+		L = await rec('#splMvX', '#splTab'); ok(T + (rm ? '点 × 直接去掉' : '点 ×：提示原地收起来，下面的东西平滑移上去'), smooth(L) && !(await page.locator('.splmv').count()), [...new Set(L)].join(' '));
+		await page.goto('http://panel.test/panel/?p=wd'); await page.waitForSelector('[data-botin]'); await page.waitForTimeout(1200); await page.locator('[data-botin]').scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+		L = await rec({ fill: '[data-botin]', v: 'https://oapi.dingtalk.com/robot/send?access_token=' + 'a1b2'.repeat(16) }, '#pushCard .subhd:last-of-type'); ok(T + (rm ? '认出钉钉：加签那一行直接出现' : '认出钉钉：加签那一行平滑展开'), smooth(L), [...new Set(L)].join(' '));
+		L = await rec('[data-boton]', '#pushCard .subhd:last-of-type'); ok(T + '群机器人开启后换成已开启的样子，下面的东西不跳', smooth(L) || Math.abs(L[L.length - 1] - L[0]) <= 20, [...new Set(L)].join(' '));
+		if (!rm) { await page.waitForTimeout(500); ok('动完不留东西（没有多出来的残影、没有写死的高度）', await page.evaluate(() => !document.querySelector('#pushCard .mxg') && !document.querySelector('#pushCard').style.height)); }
 		await ctx.close();
 	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));

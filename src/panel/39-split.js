@@ -167,7 +167,7 @@ function splRender() {
 	$('splBody').innerHTML = `${d.pending ? `<div class="notice w splpend" style="margin-top:12px"><span>重启 ${SPL_PX(d)} 后生效</span><button class="btn sm" id="splRs" type="button">现在重启</button></div>` : ''}
 		${d.live || !splClash(d) ? '' : `<div class="notice" style="margin-top:12px">${SPL_PX(d)} 没在运行，策略组是从配置文件里读的，现在选不了节点</div>`}${nd}${mv}${splPvHtml(d)}
 		${cap.dev === false && SPL.tab === 'dev' ? `<div class="notice" style="margin-top:12px">这个版本的 ${esc(SPL_PX(d))} 不能按设备分流 升级后再设</div>` : ''}
-		<div class="spltabs${geo ? '' : ' three'}" id="splTab" role="tablist">${[['dev', '设备'], ['app', '软件'], ['site', '网站'], ...(geo ? [['geo', '国家地区']] : [])].map(([k, t]) => `<button type="button" role="tab" aria-selected="${SPL.tab === k}" class="${SPL.tab === k ? 'on' : ''}" data-st="${k}">${t}</button>`).join('')}</div>
+		<div class="spltabs${geo ? '' : ' three'}" id="splTab" data-k="spltab" role="tablist">${[['dev', '设备'], ['app', '软件'], ['site', '网站'], ...(geo ? [['geo', '国家地区']] : [])].map(([k, t]) => `<button type="button" role="tab" aria-selected="${SPL.tab === k}" class="${SPL.tab === k ? 'on' : ''}" data-st="${k}">${t}</button>`).join('')}</div>
 		${splRows()}`;
 }
 // 选的单个节点：现在多少毫秒、挂了换哪个（先同名、再同地区，都挂了不换）+ 最近切换（跟特色功能「节点挂了自动换」一样，用户 11/28）
@@ -175,12 +175,13 @@ const splMD = (t) => { const x = new Date(t * 1000); return `${x.getMonth() + 1}
 function splPvHtml(d) {
 	const pv = d.pv || [], sw = (d.swl || []).slice(0, 5);
 	if (!pv.length && !sw.length) return '';
-	const row = (x) => `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="muted">${x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`;
+	// 正连不上的：右边写「连不上」，下面写现在走哪个（跟顶上那条说的一样）
+	const row = (x) => { const b = (d.nd || {})[x.n]; return `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="${b ? 'splbad' : 'muted'}">${b ? '连不上' : x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${b ? (b.to ? `暂时走「${esc(b.to)}」` : '同地区的节点也连不上，先不换') : x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`; };
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
 	// 收成一行（用户 12/23：上面占了半个屏幕）：几个节点、有没有连不上的，点开看每个节点挂了换谁和最近切换
 	const bad = pv.filter((x) => (d.nd || {})[x.n]).length, open = !!SPL.pvOpen;
-	const sum = !pv.length ? '' : bad ? `<span class="warnc">${bad} 个连不上</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
-	return `<section class="card splpvc" data-k="splpvc" style="margin-top:12px"><button class="splpvh" type="button" id="splPvH" aria-expanded="${open}"><b>选的节点</b>${sum}<span class="splpva${open ? ' open' : ''}" aria-hidden="true">›</span></button>${open ? `<div class="splpvb" data-k="splpvb">${pv.map(row).join('')}${log}</div>` : ''}</section>`;
+	const sum = !pv.length ? '' : bad ? `<span class="splbad">${bad} 个连不上</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
+	return `<section class="card splpvc" data-k="splpvc" style="margin-top:12px"><button class="splpvh" type="button" id="splPvH" aria-expanded="${open}"><b>选的节点</b>${sum}<span class="splpva${open ? ' open' : ''}" aria-hidden="true">›</span></button><div class="splpvw${open ? ' on' : ''}"${open ? '' : ' inert'}><div><div class="splpvb">${pv.map(row).join('')}${log}</div></div></div></section>`;
 }
 // 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
 // 策略组和「代理」不再列（PassWall 的负载均衡 / 自动选择组一样，用户 11/29 03:5x 定）：已经选了的照常生效，最上面写「现在走 X」。extra：底下多几个按钮（改网址、删除）
@@ -518,10 +519,19 @@ $('splBody').addEventListener('click', async (e) => {
 		if (sa.dataset.sa === 'capp') return splCappAdd();
 		if (sa.dataset.sa === 'site') return splSiteAdd();
 	}
-	if (e.target.closest('#splPvH')) { SPL.pvOpen = !SPL.pvOpen; return splRender(); }
+	// 展开、收起不重画：高度平滑变，箭头转过去，下面的东西跟着移（用户 12/23 问动效）
+	const ph = e.target.closest('#splPvH');
+	if (ph) {
+		const on = (SPL.pvOpen = !SPL.pvOpen), w = ph.parentElement.querySelector('.splpvw');
+		ph.setAttribute('aria-expanded', on); ph.querySelector('.splpva').classList.toggle('open', on); w.classList.toggle('on', on); w.toggleAttribute('inert', !on);
+		return;
+	}
 	if (e.target.closest('#splMvX')) {
 		const old = SPL.d.moved;
-		SPL.d.moved = []; splRender();
+		SPL.d.moved = [];
+		// 原地收起来再拿掉，下面的东西平滑移上去。不整页重画：重画时外边距算法不一样，下面会多弹 12 像素
+		const m = e.target.closest('.splmv'), done = () => m.remove();
+		if (m && m.animate && !RM()) { m.style.overflow = 'hidden'; m.style.pointerEvents = 'none'; const a = m.animate([{ height: m.offsetHeight + 'px', opacity: 1 }, { opacity: 0, offset: .6 }, { height: 0, opacity: 0, marginTop: 0, paddingTop: 0, paddingBottom: 0 }], { duration: 320, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }); a.onfinish = done; } else done();
 		return P('split_set', { ack: true }, 15000).catch((er) => { SPL.d.moved = old; splRender(); toast(er.message, true); });
 	}
 	if (e.target.id === 'splPrep') {

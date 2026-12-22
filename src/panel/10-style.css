@@ -1439,9 +1439,10 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 #splBody .splx{flex:none;width:44px;height:44px;margin:-11px 0 -11px;display:grid;place-items:center;border:0;background:none;color:inherit;opacity:.75;border-radius:50%;position:relative;overflow:hidden}
 #splBody .splx:active{opacity:1;transform:scale(.92)}
 #splBody .splpvh{display:flex;align-items:center;gap:10px;width:calc(100% + 24px);min-height:44px;margin:-8px -12px;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:14px;position:relative;overflow:hidden}
-#splBody .splpvh>b{flex:1}#splBody .splpvh .warnc{color:var(--warnt)}
+#splBody .splpvh>b{flex:1}#splBody .splbad{color:var(--warnt)}
 #splBody .splpva{flex:none;color:var(--muted);font-size:20px;line-height:1;transition:transform .25s cubic-bezier(.2,.8,.2,1)}#splBody .splpva.open{transform:rotate(90deg)}
-#splBody .splpvb{margin-top:14px}
+#splBody .splpvb{padding-top:14px}#splBody .splpvw{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .32s cubic-bezier(.2,.7,.3,1),opacity .25s,visibility 0s .32s}#splBody .splpvw>div{overflow:hidden;min-height:0}#splBody .splpvw.on{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .32s cubic-bezier(.2,.7,.3,1),opacity .25s .05s}
+@media (prefers-reduced-motion:reduce){#splBody .splpvw,#splBody .splpvw.on,#splBody .splpva,.botsec{transition:none}}
 /* 群机器人：认出是哪家以后，下面平滑展开一行（哪家 + 加签密钥） */
 .botsec{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s cubic-bezier(.2,.8,.2,1),opacity .25s;visibility:hidden}.botsec.on{grid-template-rows:1fr;opacity:1;visibility:visible}
 .botsec>div{overflow:hidden;min-height:0;display:flex;align-items:center;gap:10px;margin:0 -4px;padding:0 4px}.botsec.on>div{padding-bottom:4px}.botsec .pill{flex:none;margin-top:10px}.botsec .input{flex:1;min-width:0;margin-top:10px}
