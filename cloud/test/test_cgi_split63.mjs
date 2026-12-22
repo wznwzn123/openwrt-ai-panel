@@ -1,4 +1,4 @@
-// 6.3 分流全面检查（用户 12/23）：每一条都是先复现、再修的，注释写着修之前会怎样。清单在私有仓库 docs/1223-分流全面检查.md
+// 6.3 分流全面检查（用户 12/23）：每一条都是先复现、再修的，注释写着修之前会怎样
 // 需要本机能跑 ucode：UCODE="…" node test/test_cgi_split63.mjs（在 cloud 目录里运行）
 import './nonet.mjs';
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn, execSync } from 'child_process';
@@ -63,16 +63,16 @@ try {
 		const s = env('openclash'); s.px([['Zou', 'Selector']]); await s.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); await s.cgi('split_restart'); fs.writeFileSync(s.RUN, '');
 		await s.cgi('split_check');
 		ok('组都在：不写、不重启、不推', s.rd(s.RUN) === '' && nt(s) === '');
-		s.px([['宝可梦', 'Selector']]); await s.cgi('split_check');
-		ok('换订阅后主策略组改名：选「代理」的跟着改、重启、推送（以前还写着旧名字，OpenClash 悄悄跳过）', s.match('netflix.com') === '宝可梦' && RT.test(s.rd(s.RUN)) && /主策略组「Zou」没了/.test(nt(s)), nt(s));
+		s.px([['新机场', 'Selector']]); await s.cgi('split_check');
+		ok('换订阅后主策略组改名：选「代理」的跟着改、重启、推送（以前还写着旧名字，OpenClash 悄悄跳过）', s.match('netflix.com') === '新机场' && RT.test(s.rd(s.RUN)) && /主策略组「Zou」没了/.test(nt(s)), nt(s));
 		// 主策略组还在、你在「节点选择」里换来换去：不跟着重启
 		const k = env('openclash'); k.px([['A', 'Selector'], ['B', 'Selector']]); await k.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); await k.cgi('split_restart'); fs.writeFileSync(k.RUN, '');
 		fs.writeFileSync(k.E + '/autosw.json', JSON.stringify({ group: 'B' })); await k.cgi('split_check');
 		ok('主策略组换了一个、原来的还在：每分钟检查不跟着换（不然一直重启）', k.match('netflix.com') === 'A' && k.rd(k.RUN) === '');
 		// 以前装的没记主策略组名字：从写好的规则里认
 		const j = env('openclash'); j.px([['Zou', 'Selector']]); await j.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); { const o = js(j); delete o.mg; delete o.kd; fs.writeFileSync(j.E + '/split.json', JSON.stringify(o)); }
-		j.px([['宝可梦', 'Selector']]); await j.cgi('split_check');
-		ok('从旧版本升上来的（没记名字）：从规则里认出旧的组', j.match('netflix.com') === '宝可梦' && /主策略组「Zou」没了/.test(nt(j)), nt(j));
+		j.px([['新机场', 'Selector']]); await j.cgi('split_check');
+		ok('从旧版本升上来的（没记名字）：从规则里认出旧的组', j.match('netflix.com') === '新机场' && /主策略组「Zou」没了/.test(nt(j)), nt(j));
 		const n = env('nikki'); n.px([['Zou', 'Selector']]); await n.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); fs.writeFileSync(n.PX, 'null'); fs.writeFileSync(n.RUN, '');
 		fs.writeFileSync(n.YML, 'proxy-groups:\n  - name: "\\U0001F1F9\\U0001F1FC \\u53f0"\n    type: select\nrules:\n');
 		await n.cgi('split_check');
@@ -84,7 +84,7 @@ try {
 		const TW = '🇹🇼台湾03 专线 2x', N = ['🇭🇰【亚洲】香港01丨直连', '🇹🇼【亚洲】台湾01丨直连', '🇹🇼【亚洲】台湾03丨专线【3x】', '剩余流量：120 GB 台湾'];
 		const s = env('openclash'); s.px([['Zou', 'Selector']], [TW]); await s.cgi('split_set', { app: { id: 'claude', t: TW } }); await s.cgi('split_set', { site: { d: 'foo.com', t: TW } });
 		fs.writeFileSync(s.E + '/delay.json', JSON.stringify({ [N[2]]: 90, [N[1]]: 50, [N[0]]: 10 }));
-		s.px([['宝可梦', 'Selector']], N); fs.writeFileSync(s.RUN, ''); await s.cgi('split_check'); let g = (await s.cgi('split_get')).result;
+		s.px([['新机场', 'Selector']], N); fs.writeFileSync(s.RUN, ''); await s.cgi('split_check'); let g = (await s.cgi('split_get')).result;
 		ok('换订阅，选的台湾节点没了：先走新订阅里的台湾节点，同类型优先（以前一律走主策略组 → 香港，Claude 用不了）', s.match('claude.ai') === N[2] && s.match('foo.com') === N[2] && RT.test(s.rd(s.RUN)), s.match('claude.ai'));
 		ok('提示：哪个没了、现在走哪、几条', g.moved.length === 1 && g.moved[0].g === TW && g.moved[0].to === N[2] && g.moved[0].n === 2 && g.moved[0].node === true, JSON.stringify(g.moved));
 		ok('推送写清楚，说会自动换回来', nt(s).includes(`「${TW}」先走同地区的「${N[2]}」`) && /换回原来的订阅会自动换回来/.test(nt(s)), nt(s));
@@ -136,8 +136,8 @@ try {
 		const rj = JSON.parse(fs.readFileSync('../src/etc/remote.json', 'utf8')), D = await import(path.resolve('split-data.js'));
 		ok('程序里、remote.json、官网三份名单一样', JSON.stringify(rj.split_apps) === JSON.stringify(D.SPLIT_APPS) && rj.split_v === D.SPLIT_V && fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes('const SP_APPS_V = ' + D.SPLIT_V + ';') && D.SPLIT_APPS.every((a) => fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes("['" + a[0] + "', '" + a[1] + "', [" + a[2].map((x) => "'" + x + "'").join(', ') + ']')));
 	}
-	{ // 从 6.2 升上来（照用户路由器 12/23 的真实设置）：有个识别错的软件只有 ai.lan，占着一组
-		const T = '🇹🇼台湾家宽01丨专线', T2 = '🇹🇼台湾家宽02丨专线', H = '🇭🇰香港家宽01丨专线', D = '🇹🇼台湾家宽01丨直连', L = [T, H, D, T2], M = ' # [cmcp-split]', s = env('openclash'); s.px([['宝可梦', 'Selector']], L);
+	{ // 从 6.2 升上来：有个识别错的软件只有 ai.lan，占着一组
+		const T = '🇹🇼台湾家宽01丨专线', T2 = '🇹🇼台湾家宽02丨专线', H = '🇭🇰香港家宽01丨专线', D = '🇹🇼台湾家宽01丨直连', L = [T, H, D, T2], M = ' # [cmcp-split]', s = env('openclash'); s.px([['新机场', 'Selector']], L);
 		fs.writeFileSync(s.E + '/split.json', JSON.stringify({ app: { claude: T, chatgpt: T }, site: { 'claude.ai': T, 'anthropic.com': T }, capp: { c1: { name: 'muse', doms: ['meta.ai'], t: H }, c2: { name: 'Claude', doms: ['ai.lan'], t: D } }, nk: L, sib: { [T]: { s: [T2], r: [D] }, [H]: { s: [], r: [] }, [D]: { s: [], r: [T, T2] } }, moved: [] }));
 		fs.writeFileSync(s.CUS, 'rule-providers:\n' + L.map((_, i) => `  cmcp_sp_a${i}:${M}\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a${i}.yaml\n`).join('') + 'rules:\n' + L.map((n, i) => `- RULE-SET,cmcp_sp_a${i},${n}${M}\n`).join('') + '##- DOMAIN,x.com,DIRECT\n');
 		const y = (a) => '# x\npayload:' + (a.length ? '\n' + a.map((x) => '  - DOMAIN-SUFFIX,' + x + '\n').join('') : ' []\n'); [['claude.ai', 'anthropic.com', 'openai.com'], ['meta.ai'], ['ai.lan'], []].forEach((a, i) => fs.writeFileSync(s.RS + `/cmcp_sp_a${i}.yaml`, y(a)));
@@ -188,8 +188,8 @@ try {
 		ok('改完以后插件重启过（从原版后台、更新订阅）：提示自己消失', (await s.cgi('split_get', {}, { CMCP_SP_AGE: '20' })).result.pending === false && !js(s).pending);
 	}
 	{ // 组没了就提醒
-		const s = env('openclash'); s.px([['宝可梦', 'Selector']], ['HK01']);
-		fs.writeFileSync(s.E + '/run.yaml', 'mixed-port: 7890\ndns:\n  enable: true\n  nameserver:\n  - https://1.1.1.1/dns-query#Final\n  - "https://8.8.8.8/dns-query#Final&h3=true"\n  - https://9.9.9.9/dns-query#RULES\n  - tls://1.0.0.1#HK01\n  - 223.5.5.5#lo\n  - "https://a.b/dns-query#\\u5b9d\\u53ef\\u68a6"\nproxies:\n- name: x#Nope\n');
+		const s = env('openclash'); s.px([['新机场', 'Selector']], ['HK01']);
+		fs.writeFileSync(s.E + '/run.yaml', 'mixed-port: 7890\ndns:\n  enable: true\n  nameserver:\n  - https://1.1.1.1/dns-query#Final\n  - "https://8.8.8.8/dns-query#Final&h3=true"\n  - https://9.9.9.9/dns-query#RULES\n  - tls://1.0.0.1#HK01\n  - 223.5.5.5#lo\n  - "https://a.b/dns-query#\\u65b0\\u673a\\u573a"\nproxies:\n- name: x#Nope\n');
 		fs.writeFileSync(s.CUS, 'rules:\n- DOMAIN,a.com,Zou\n- DOMAIN-SUFFIX,b.com,Zou\n- DOMAIN,c.com,DIRECT\n- DOMAIN,d.com,HK01\n');
 		await s.cgi('split_check'); let t = nt(s);
 		ok('DNS 写着没有的组：说清楚是哪几行（12/22 用户就是这样断的）；参数、RULES、网卡名、\\u 写法不误报', /DNS 写了没有的策略组「Final」/.test(t) && t.includes('https://1.1.1.1/dns-query#Final') && t.includes('https://8.8.8.8/dns-query#Final') && !/9\.9\.9\.9|223\.5|a\.b|Nope/.test(t), t);

@@ -254,14 +254,14 @@ const lay = (page) => page.evaluate(() => {
 	// 12/23：「节点没了」合成一条、能点 × 关掉；网站和软件写了同一个网址要提示；识别认错的 .lan
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `（${w}${dark ? ' 深色' : ''}）`, at = Math.floor(Date.now() / 1000) - 3600, TW = '🇹🇼【亚洲】台湾家宽01丨专线【3x】', HK = '🇭🇰【亚洲】香港家宽01丨专线【3x】';
-		S = fresh({ main: '宝可梦', moved: [{ g: '🇹🇼台湾03 专线 2x', at, node: true, to: TW, n: 5 }, { g: '🇺🇸美国家宽01 专线 5x', at, node: true, to: 'PROXY', n: 1 }], site: { 'claude.ai': TW }, capp: { c1: { name: 'Claude', doms: ['ai.lan'], t: TW } } });
+		S = fresh({ main: '新机场', moved: [{ g: '🇹🇼台湾03 专线 2x', at, node: true, to: TW, n: 5 }, { g: '🇺🇸美国家宽01 专线 5x', at, node: true, to: 'PROXY', n: 1 }], site: { 'claude.ai': TW }, capp: { c1: { name: 'Claude', doms: ['ai.lan'], t: TW } } });
 		S.d.apps.push({ id: 'claude', name: 'Claude', doms: ['claude.ai', 'claude.com', 'anthropic.com'] }); S.d.app.claude = HK;
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 1000, hasTouch: w < 1000, colorScheme: dark ? 'dark' : 'light' });
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour6', '1'); sessionStorage.setItem('rp_page', 'split'); });
 		await page.goto('http://localhost:8195/panel/'); await page.waitForSelector('#splBody .splmv', { timeout: 9000 }); await W(900);
 		const t = await page.textContent('#splBody .splmv');
-		ok('节点没了：两个节点合成一条，写清楚现在走哪' + T, (await page.locator('#splBody .splmv').count()) === 1 && t.includes(`先走同地区的「${TW}」`) && t.includes('已改走代理（宝可梦）'), t);
+		ok('节点没了：两个节点合成一条，写清楚现在走哪' + T, (await page.locator('#splBody .splmv').count()) === 1 && t.includes(`先走同地区的「${TW}」`) && t.includes('已改走代理（新机场）'), t);
 		ok('× 够大好点（44 像素），排版不超出' + T, await page.evaluate(() => { const r = document.querySelector('#splMvX').getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth; }) && !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-moved-${w}.png`) });
 		await page.click('#splBody [data-st="app"]'); await W(700);
