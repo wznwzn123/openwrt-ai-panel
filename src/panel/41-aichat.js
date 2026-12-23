@@ -434,7 +434,7 @@ function axAttDraw() {
 	if (box._h !== h) { const n0 = box.childElementCount; box._h = h; box.innerHTML = h; if (AX.att.length > n0) for (let i = n0; i < box.children.length; i++) axIn(box.children[i]); box.scrollLeft = 1e5; }
 }
 function axRm(i) { const a = AX.att[i]; if (!a) return; a.gone = true; AX.att.splice(i, 1); axAttDraw(); a.ids.forEach((id) => P('aic_updel', { id }).catch(() => {})); }
-const axPick = (accept, cap) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = true; i.onchange = () => { if (i.files.length) axAdd(i.files); }; i.click(); };
+const axPick = (accept, cap) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = true; AX.pk = i; i.onchange = () => { AX.pk = null; if (i.files.length) axAdd(i.files); }; i.click(); }; // AX.pk：留着它，不然 iPhone 选图的那一会儿可能被回收，选完没反应
 async function axPlus() {
 	const touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 900), cam = touch && (!IN_APP || /RouterPanelApp\/(6\.([4-9]|\d\d)|[7-9]|\d\d)/.test(navigator.userAgent)); // 老 App 不认「直接拍照」
 	const v = await moreSheet({ t: '加到对话里' }, [{ items: [cam ? { v: 'cam', ic: AX_IC.cam, t: '拍照' } : null, { v: 'img', ic: AX_IC.img, t: '照片和视频', sub: '视频只看画面 不听声音' }, { v: 'file', ic: AX_IC.file, t: '文件', sub: 'PDF Word Excel PPT 文本 日志' }] }]);
