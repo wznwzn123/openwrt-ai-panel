@@ -297,7 +297,7 @@ function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
 	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
-	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点对话最上面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里') + '把「AI 能做什么」改成「危险操作要确认」。');
+	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里') + '把「AI 能做什么」改成「危险操作要确认」。');
 	if (cls == 'light') return;
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
 	let p1 = ai_pkey_one(name, a);
