@@ -14,7 +14,7 @@ import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
 import { installInst, instAccount, instAdmin } from './inst.js';
 import { installFiles, filesRoute, filesScheduled, fileStartFor, signFiles } from './files.js';
-import { changelogOf, hotItems, tarFind, sortRel } from './changelog.js';
+import { changelogOf, hotItems, tarFind, sortRel, markMajor } from './changelog.js';
 import { installHelp, helpPublic, helpAdmin, statusScheduled } from './help.js';
 import { installTotp } from './totp.js';
 import { installEdition, edDev, edAccount, ED_NAME } from './edition.js';
@@ -2304,7 +2304,7 @@ async function changelogApi(env) {
 		// 全部退回了的补丁不再列出来（用户 11/28：补丁能退回）
 		let bs = null; try { bs = await hubObj(env).hotBackSet(); } catch (e) {}
 		const list = bs && bs.size ? all.map((x) => (x.hot ? { ...x, hot: x.hot.filter((h) => !bs.has(x.v.slice(1) + '-' + h.n)) } : x)) : all;
-		return J({ ok: true, list, at: v.at });
+		return J({ ok: true, list: markMajor(list), at: v.at });
 	} catch (e) { return J({ ok: false, error: '暂时读不到更新日志' }, 502); }
 }
 // 更新日志补上修复补丁（用户 11/28 16:50「官网更新记录怎么没看到补丁」）：GitHub 接口从官网服务器上常被限流，

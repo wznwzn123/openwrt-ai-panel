@@ -4,10 +4,18 @@ import http from 'http';
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { load, memStorage } from './load.mjs';
-import { parseNotes, changelogOf } from '../changelog.js';
+import { parseNotes, changelogOf, markMajor } from '../changelog.js';
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 
 // ---------- 解析 ----------
+// 大版本 = 每一代的第一个正式版（用户 12/23：6.0 正式版从 v6.0.1 起，以前漏了）
+{
+	const mk = (l) => markMajor(l.map((v) => ({ v, app: v.startsWith('app-'), major: /^v\d+\.0\.0$/.test(v) }))).filter((r) => r.major).map((r) => r.v).join();
+	ok('大版本：v6.0.0 没发过正式版，v6.0.1 算', mk(['v6.4.0', 'app-v6.2.2', 'v6.1.0', 'v6.0.2', 'v6.0.1', 'v5.3.1', 'v5.0.0', 'v4.0.1', 'v4.0.0', 'v1.1.0', 'v1.0.0']) === 'v6.0.1,v5.0.0,v4.0.0,v1.0.0');
+	ok('大版本：最老那一代没读全时不乱标', mk(['v6.0.1', 'v5.3.1', 'v5.2.0']) === 'v6.0.1');
+	ok('大版本：被限流只有最新一版时不标', mk(['v6.4.0']) === '');
+	ok('大版本：新一代第一版马上标', mk(['v7.0.0', 'v6.4.0', 'v6.0.1', 'v5.0.0']) === 'v7.0.0,v6.0.1,v5.0.0');
+}
 const B521 = '简介。\n\n最低版本：v5.2.1【必须更新】（安全更新）\n\n## 这个版本的更新\n\n**安全更新（建议所有人都更新）：**\n- **一键更新会验证安装包的签名**：就算下载的中转站被人改了也装不上\n- 对话里收到的 PDF 改成下载后打开\n\n**其它：**\n- 开发者这边：[管理后台](https://x.example/a)的两步验证码只能用一次；`cmcp-update` 更稳\n\nv5.2.0 的更新：\n**家里人一起用：**\n- 这是上一个版本的，不该算进来\n\n## 下载哪个？\n| a | b |';
 const p1 = parseNotes(B521);
 ok('只取「这个版本的更新」：两组（安全更新、其它），上一个版本的不算', p1.groups.length === 2 && p1.groups[0].t === '安全更新（建议所有人都更新）' && p1.groups[0].items.length === 2 && p1.groups[1].t === '其它' && !JSON.stringify(p1).includes('上一个版本'), JSON.stringify(p1));

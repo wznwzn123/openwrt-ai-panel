@@ -254,7 +254,7 @@
       s += '<rect class="cl-bar' + (r.major ? ' major' : '') + (last ? ' last' : '') + '" data-i="' + i + '" x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (H - bot - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + (bw / 2).toFixed(1) + '" style="transform-origin:' + x(i).toFixed(1) + 'px ' + (H - bot) + 'px"/>';
       if (last) s += '<circle class="cl-halo" cx="' + x(i).toFixed(1) + '" cy="' + (H - bot - hh).toFixed(1) + '" r="' + (bw * .9).toFixed(1) + '"/>';
       // 大版本、第一版、最新一版在柱子上方写版本号（电脑上写全，手机上只写大版本号）
-      if ((r.major && (n - 1 - i) * gap >= (W < 560 ? 52 : 70)) || last) { const lab = W < 560 && !last ? vl(r).replace(/\.0\.0$/, '') : vl(r); s += '<text class="cl-lab v" x="' + x(i).toFixed(1) + '" y="' + (H - bot - hh - (last ? 12 + bw : 9)).toFixed(1) + '" text-anchor="' + (last ? 'end' : i === 0 ? 'start' : 'middle') + '" dx="' + (last ? bw / 2 : i === 0 ? -bw / 2 : 0) + '">' + esc(lab) + '</text>'; }
+      if ((r.major && (n - 1 - i) * gap >= (W < 560 ? 52 : 70)) || last) { const lab = W < 560 && !last ? vl(r).replace(/^(v\d+)\..*$/, '$1') : vl(r); s += '<text class="cl-lab v" x="' + x(i).toFixed(1) + '" y="' + (H - bot - hh - (last ? 12 + bw : 9)).toFixed(1) + '" text-anchor="' + (last ? 'end' : i === 0 ? 'start' : 'middle') + '" dx="' + (last ? bw / 2 : i === 0 ? -bw / 2 : 0) + '">' + esc(lab) + '</text>'; }
     });
     // 下面的日期：第一天、每个大版本那天、最后一天（挤不下就不写）
     let lastX = -999, lastLab = '';

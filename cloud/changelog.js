@@ -1,6 +1,6 @@
 // 官网「更新日志」（/changelog）：从 GitHub 的发布记录里取每个版本自己的「这个版本的更新」那一节，整理成结构化数据。
 // 内容全部来自真实的发布说明，不另外写；新版本发布后几分钟内自动出现（官网缓存 5 分钟）。
-// 每个版本：{ v: 'v5.2.1', at: 毫秒时间, must: 是否强制更新, major: x.0.0, sec: 有没有安全相关, groups: [{ t: '小标题', items: ['…'] }], note: '更新后用法…' }
+// 每个版本：{ v: 'v5.2.1', at: 毫秒时间, must: 是否强制更新, major: 是不是大版本（markMajor）, sec: 有没有安全相关, groups: [{ t: '小标题', items: ['…'] }], note: '更新后用法…' }
 // 文字里只保留两种标记：**加粗**、`代码`（页面上先转义再换成标签）；链接只留文字
 
 const clean = (s) => String(s || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
@@ -81,6 +81,15 @@ export function changelogOf(list) {
 		});
 	}
 	return sortRel(out);
+}
+// 大版本 = 每一代的第一个正式版（用户 12/23 21:42「为什么官网的大版本没有六点零」：v6.0.0 只发给了尝鲜，正式版从 v6.0.1 起，只认 x.0.0 就漏了）。
+// 列表里最老的那一代可能没读全（发布太多时只读最近的），那一代只认 x.0.0
+export function markMajor(list) {
+	const g = {}, num = (v) => String(v).slice(1).split('.').map(Number), older = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+	const rs = list.filter((r) => !r.app && /^v\d+\.\d+\.\d+$/.test(r.v));
+	for (const r of rs) { const n = num(r.v), x = g[n[0]]; if (!x || older(n, num(x))) g[n[0]] = r.v; }
+	const gens = Object.keys(g).map(Number), min = Math.min(...gens);
+	return list.map((r) => { if (r.app || !g[num(r.v)[0]]) return r; const n = num(r.v), major = g[n[0]] === r.v && (n[0] > min || (n[1] === 0 && n[2] === 0)); return r.major === major ? r : { ...r, major }; });
 }
 // 版本新的在前：路由器版本 v6.1.1 和单独发的 App app-v6.1.2 放一起按版本号排，一样的按时间
 export function sortRel(out) {
