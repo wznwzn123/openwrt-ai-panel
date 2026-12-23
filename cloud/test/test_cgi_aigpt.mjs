@@ -62,7 +62,14 @@ const done = (cid, ms) => wait(cid, (r) => !r.on, ms);
 const cat = () => fs.readFileSync(E + '/aichat.json', 'utf8');
 
 let r = await P('aic_gpt_start'); ok('没确认本人不能登录', /确认是你本人/.test(r.err), r);
-fs.writeFileSync(E + '/hub.conf', 'HUB=https://x\n'); r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: { sudo: SU }, client: 'panel' }); ok('托管版不开', !!r.error, r); fs.rmSync(E + '/hub.conf');
+{ // 托管版也能登录（用户 12/23 21:50）：用一台登录着的手机（带钥匙）去问，不带的本来就进不来
+	const H0 = 'HUB=http://127.0.0.1:9\nSUB=abcdefgh\n', dk = 'abcd2345.' + 'd'.repeat(32), sf = '/tmp/cmcp_sudo.json', s0 = fs.readFileSync(sf, 'utf8'), S2 = 't'.repeat(32), H = async (p) => cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: p, client: 'panel', dev: dk });
+	fs.writeFileSync(E + '/hub.conf', H0); fs.writeFileSync(E + '/devices.json', JSON.stringify({ abcd2345: { s: 'd'.repeat(32), emerg: true, name: 'x', at: 1 } })); fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(s0), [S2]: { exp: Math.floor(Date.now() / 1000) + 3000, dev: 'abcd2345', kind: 'pw' } }));
+	r = await H({}); ok('托管版：没确认本人照样不行', /确认是你本人/.test((r.error || {}).message), r);
+	r = await H({ sudo: S2 }); ok('托管版也能用 ChatGPT 账号登录', !r.error && /\/authorize\?/.test(r.result.url), r);
+	fs.rmSync(E + '/hub.conf'); fs.rmSync(E + '/devices.json'); fs.writeFileSync(sf, s0);
+}
+fs.writeFileSync(E + '/remote.json', '{"off":["gpt"]}'); r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: { sudo: SU }, client: 'panel' }); ok('远程开关关掉：说清楚', /暂时关了/.test((r.error || {}).message), r); fs.rmSync(E + '/remote.json');
 r = await P('aic_gpt_start', { sudo: SU }); let u = new URL(r.url), g = u.searchParams;
 ok('登录网址照 OpenAI 的写法', u.pathname === '/auth/authorize' && g.get('client_id') === 'dynamic_agent_client' && g.get('agent_name_hint') === 'OpenWrt AI Panel' && g.get('redirect_uri') === 'http://127.0.0.1:1455/auth/callback' && g.get('response_type') === 'code' && g.get('resource') === 'https://api.openai.com/v1' && /offline_access resource.invoke chatgpt.tokens.use.direct$/.test(g.get('scope')) && /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(g.get('ext_agent_host_id')) && g.get('code_challenge_method') === 'S256', r);
 const host = g.get('ext_agent_host_id'); const cb = (o) => 'http://127.0.0.1:1455/auth/callback?' + new URLSearchParams(o);

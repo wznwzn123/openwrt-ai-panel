@@ -1,4 +1,4 @@
-// 6.0 新手引导：第一次打开（含升级的老用户）在概览上出 4 步——左上角图标是菜单、往下拉刷新、铃铛、底部快捷栏；
+// 6.0 新手引导：第一次打开（含升级的老用户；6.4 起所有人重新出一遍，用户 12/23 21:45）出 5 步——左上角图标是菜单、菜单里的「AI 助手」（自己打开菜单）、往下拉刷新、铃铛、底部快捷栏；
 // 每步高亮那一处、卡片不出屏幕；能跳过；看过不再出；有弹窗时不出；电脑宽屏换成「点 ● 在线 刷新」。
 // 同时测：下拉刷新（拉够了刷新、拉一点不刷新、有弹窗不刷新）、点「● 在线」刷新、左上角图标打开菜单
 const { chromium } = require('playwright');
@@ -43,23 +43,30 @@ async function drag(page, x, y0, y1) {
 		ok('一打开：2 秒内出引导' + T, await page.isVisible('.tour'), JSON.stringify(await page.evaluate(() => ({ dot: document.getElementById('statusDot').className, modal: [...document.querySelectorAll('.modal')].map((m) => m.textContent.slice(0, 40)), url: location.href }))));
 		if (!(await page.isVisible('.tour'))) break;
 		let t = await page.textContent('.tourcard');
-		ok('第 1 步：左上角图标是菜单，写着从这里切换' + T, /点这里打开菜单/.test(t) && /切换/.test(t) && /1 \/ 4/.test(t), t);
+		ok('第 1 步：左上角图标是菜单，写着从这里切换' + T, /点这里打开菜单/.test(t) && /切换/.test(t) && /1 \/ 5/.test(t), t);
 		const hb = await page.locator('.tourhole').boundingBox(), mb = await page.locator('#menuBtn').boundingBox();
 		ok('高亮框罩住左上角图标' + T, hb && mb && hb.x <= mb.x && hb.y <= mb.y && hb.x + hb.width >= mb.x + mb.width && hb.y + hb.height >= mb.y + mb.height);
 		ok('卡片在屏幕里' + T, await inView(page, '.tourcard'));
 		await page.screenshot({ path: path.join(SHOT, `tour-1-${w}${dark ? '-dark' : ''}.png`) });
-		await page.click('.tournext'); await W(400);
+		await page.click('.tournext'); await W(900);
 		t = await page.textContent('.tourcard');
-		ok('第 2 步：往下拉刷新' + T, /往下拉刷新/.test(t) && await inView(page, '.tourcard'));
+		const ab = await page.locator('#sidenav .navtop[data-p="aic"]').boundingBox(), hb2 = await page.locator('.tourhole').boundingBox();
+		ok('第 2 步：自己打开菜单，圈住「AI 助手」' + T, /新加的 AI 助手/.test(t) && await page.evaluate(() => document.getElementById('side').classList.contains('open')) && ab && hb2 && hb2.x <= ab.x + 1 && hb2.y <= ab.y && hb2.x + hb2.width >= ab.x + ab.width - 1 && hb2.y + hb2.height >= ab.y + ab.height && hb2.height < ab.height + 20, JSON.stringify([ab, hb2]));
+		ok('第 2 步：卡片在屏幕里，不挡住「AI 助手」' + T, await inView(page, '.tourcard') && (await page.locator('.tourcard').boundingBox()).y >= ab.y + ab.height);
+		await page.screenshot({ path: path.join(SHOT, `tour-ai-${w}${dark ? '-dark' : ''}.png`) });
+		await page.click('.tournext'); await W(700);
+		ok('下一步：菜单自己收起' + T, await page.evaluate(() => !document.getElementById('side').classList.contains('open')) && await page.isVisible('.tour'));
+		t = await page.textContent('.tourcard');
+		ok('第 3 步：往下拉刷新' + T, /往下拉刷新/.test(t) && await inView(page, '.tourcard'));
 		await page.screenshot({ path: path.join(SHOT, `tour-2-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.tournext'); await W(400);
-		ok('第 3 步：铃铛是通知' + T, /通知在这里/.test(await page.textContent('.tourcard')) && await inView(page, '.tourcard'));
+		ok('第 4 步：铃铛是通知' + T, /通知在这里/.test(await page.textContent('.tourcard')) && await inView(page, '.tourcard'));
 		await page.click('.tournext'); await W(400);
 		t = await page.textContent('.tourcard');
-		ok('第 4 步：底部快捷栏，卡片在它上面，按钮是「知道了」，没有「跳过」' + T, /常用操作/.test(t) && /知道了/.test(t) && !(await page.isVisible('.tourskip')) && (await page.locator('.tourcard').boundingBox()).y < (await page.locator('#dock').boundingBox()).y);
+		ok('第 5 步：底部快捷栏，卡片在它上面，按钮是「知道了」，没有「跳过」' + T, /常用操作/.test(t) && /知道了/.test(t) && !(await page.isVisible('.tourskip')) && (await page.locator('.tourcard').boundingBox()).y < (await page.locator('#dock').boundingBox()).y);
 		await page.screenshot({ path: path.join(SHOT, `tour-4-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.tournext'); await W(300);
-		ok('看完：关掉，记下来' + T, !(await page.isVisible('.tour')) && (await page.evaluate(() => localStorage.getItem('rp_tour6'))) === '1');
+		ok('看完：关掉，记下来' + T, !(await page.isVisible('.tour')) && (await page.evaluate(() => localStorage.getItem('rp_tour64'))) === '1');
 		await page.reload(); await W(6000);
 		ok('再打开：不再出' + T, !(await page.isVisible('.tour')));
 		// 下拉刷新
@@ -83,6 +90,31 @@ async function drag(page, x, y0, y1) {
 		ok('浏览器自己的下拉重新加载关掉了' + T, await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY === 'contain'));
 		await ctx.close();
 	}
+	// 老用户（以前看过 rp_tour6 的）：重新出一遍；停在「AI 助手」那步点跳过，菜单也收起；家人账号没有这一步
+	{
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误（老用户）：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); localStorage.setItem('rp_tour6', '1'); localStorage.setItem('rp_tour', '9'); });
+		await page.goto('http://localhost:8173/panel/?p=home'); await W(2500); ok('看过老引导的：重新出一遍', await page.isVisible('.tour'));
+		await page.click('.tournext'); await W(900); await page.click('.tourskip'); await W(600);
+		ok('停在 AI 助手那步点「跳过」：菜单也收起，停在原来的页面', !(await page.isVisible('.tour')) && await page.evaluate(() => !document.getElementById('side').classList.contains('open') && !document.getElementById('scrim').classList.contains('open')) && await page.isVisible('#p-home'));
+		await page.reload(); await W(3000); ok('只出这一遍', !(await page.isVisible('.tour'))); await ctx.close();
+	}
+	// 有 AI 连接器、没看过「AI 助手」小卡片的：引导开着时小卡片不叠上来，看完引导也不再弹（用户 12/23 21:54）
+	{
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); localStorage.setItem('rp_ai', '1'); });
+		await page.goto('http://localhost:8173/panel/?p=home'); await W(6000);
+		ok('引导开着：「AI 助手」小卡片不叠上来', await page.isVisible('.tour') && !(await page.$('.aiintro')));
+		await page.click('.tourskip'); await W(9000); ok('看完引导：小卡片也不再弹', !(await page.$('.aiintro')) && !(await page.isVisible('.tour'))); await ctx.close();
+	}
+	// 家人账号：用不了 AI 助手，不出那一步
+	{
+		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); localStorage.setItem('rp_role', JSON.stringify({ role: 'sub', perms: ['sys', 'net'] })); });
+		await page.route('**/cgi-bin/mcp/**', async (r) => { const b = JSON.parse(r.request().postData() || '{}'); if (b.method === 'panel/whoami') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: { ...mock.respond('whoami', {}), role: 'sub', perms: ['sys', 'net'] } }) }); r.continue(); });
+		await page.goto('http://localhost:8173/panel/?p=home'); await W(2500); const t = await page.textContent('.tourcard'); await page.click('.tournext'); await W(700);
+		ok('家人账号：没有「AI 助手」那步', /1 \/ 4/.test(t) && /往下拉刷新/.test(await page.textContent('.tourcard')), t); await ctx.close();
+	}
 	// 跳过
 	{
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
@@ -94,7 +126,7 @@ async function drag(page, x, y0, y1) {
 		ok('在别的页面（升级完刷新后）：也马上出引导', await page.isVisible('.tour'));
 		await page.goto('http://localhost:8173/panel/?p=home'); await W(2500);
 		await page.click('.tourskip'); await W(300);
-		ok('点「跳过」：关掉，以后不再出', !(await page.isVisible('.tour')) && (await page.evaluate(() => localStorage.getItem('rp_tour6'))) === '1');
+		ok('点「跳过」：关掉，以后不再出', !(await page.isVisible('.tour')) && (await page.evaluate(() => localStorage.getItem('rp_tour64'))) === '1');
 		await ctx.close();
 	}
 	// 电脑宽屏：没有菜单那一步，刷新是「点这里」
@@ -104,7 +136,9 @@ async function drag(page, x, y0, y1) {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); });
 		await page.goto('http://localhost:8173/panel/?p=home'); await W(6500);
 		const t = await page.textContent('.tourcard');
-		ok('电脑：第 1 步就是「点这里刷新」（高亮「● 在线」），共 3 步', /点这里刷新/.test(t) && /1 \/ 3/.test(t), t);
+		ok('电脑：第 1 步圈住左边菜单里的「AI 助手」，共 4 步', /新加的 AI 助手/.test(t) && /1 \/ 4/.test(t) && await inView(page, '.tourcard'), t);
+		await page.screenshot({ path: path.join(SHOT, 'tour-desktop-ai.png') }); await page.click('.tournext'); await W(500);
+		ok('电脑：第 2 步「点这里刷新」（高亮「● 在线」）', /点这里刷新/.test(await page.textContent('.tourcard')));
 		await page.screenshot({ path: path.join(SHOT, 'tour-desktop.png') });
 		await ctx.close();
 	}
@@ -112,9 +146,9 @@ async function drag(page, x, y0, y1) {
 	for (const [w, h] of [[700, 800], [390, 800]]) {
 		const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误（窄窗口）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); });
-		await page.goto('http://localhost:8173/panel/?p=home'); await W(6500); await page.click('.tournext'); await W(700);
+		await page.goto('http://localhost:8173/panel/?p=home'); await W(6500); await page.click('.tournext'); await W(900); await page.click('.tournext'); await W(900);
 		{ const o = await page.evaluate(() => { const h = document.querySelector('.tourhole').getBoundingClientRect(), t = document.querySelector('#topSub').getBoundingClientRect(), p = document.querySelector('#statusPill').getBoundingClientRect(); return [h.top - t.bottom, h.width - p.width, getComputedStyle(document.querySelector('.tourhole')).borderRadius, h.top <= p.top + 3 && h.bottom >= p.bottom - 3]; }); ok(`电脑窄窗口 ${w}：框是圆角、不压标题、圈住「● 在线」`, o[0] >= -3 && o[2] !== '0px' && o[3], JSON.stringify(o)); }
-		const t = await page.textContent('.tourcard'); ok(`电脑窄窗口 ${w}：第 2 步是「点这里刷新」`, /点这里刷新/.test(t) && !/往下拉/.test(t) && /2 \/ 4/.test(t), t);
+		const t = await page.textContent('.tourcard'); ok(`电脑窄窗口 ${w}：第 3 步是「点这里刷新」`, /点这里刷新/.test(t) && !/往下拉/.test(t) && /3 \/ 5/.test(t), t);
 		await page.screenshot({ path: path.join(SHOT, `tour-narrow-${w}.png`) }); await ctx.close();
 	}
 	// 自动化环境默认不出（不挡别的测试）

@@ -79,18 +79,18 @@ function axHead() {
 }
 const axStop = () => { clearTimeout(AX.timer); AX.timer = 0; };
 const axRow = (at, ic, t, s, r) => `<button class="file" type="button" ${at}>${ic}<div><b>${esc(t)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><span class="muted">${r || '›'}</span></button>`;
-const axGptOk = () => !AX.d.hosted && !(AX.d.list || []).some((x) => x.v === 'gpt' && !x.lost);
+const axGptOk = () => !REMOTE_OFF.has('gpt') && !(AX.d.list || []).some((x) => x.v === 'gpt' && !x.lost);
 function axView() {
 	const box = $('axBody'); if (!box || !axOwn()) return;
 	if (AX.err && !AX.d) { AX.view = 'err'; const h = `<section class="card empty">读不到：${esc(AX.err)}<div style="margin-top:12px"><button class="btn sm" type="button" data-ax="reload">重试</button></div></section>`; box.innerHTML = h; $('axLk').innerHTML = AX.tab === 'link' ? h : ''; axHead(); return; }
 	const d = AX.d;
 	// 接入 AI 这一格：面板里用的
 	$('axLk').innerHTML = `<div class="sectitle"><b>在面板里聊</b></div><section class="card list axways">${(d.list || []).map((x) => axRow(`data-ax="one" data-pv="${x.v}" data-k="w-${x.v}"`, axMono(x.v), x.n, x.lost ? '要重新填' : [x.model, x.em || (x.k4 ? 'Key …' + x.k4 : '')].filter(Boolean).join(' · '), x.v === d.cur ? '正在用 ›' : '›')).join('')}
-		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'DeepSeek Kimi 智谱 千问 豆包 Claude 等')}
+		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}
 		${axCon() ? '' : axRow('data-ax="mode" data-k="w-m"', `<span class="aimono s" style="--c:#5e5ce6">${axSvg('ok', 2.6)}</span>`, 'AI 能做什么', axModeT(d.mode))}</section>`;
 	if (!d.cur) { // 还没接：三种接法
 		AX.view = 'none';
-		box.innerHTML = `<div class="axhi axno"><h2>先接一个 AI</h2><section class="card list axways">${axGptOk() ? axRow('data-ax="gpt"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'DeepSeek Kimi 智谱 千问 豆包 Claude 等')}${axCon() ? axRow('data-ax="claude"', axMono('claude'), '用 Claude 打开', '用你的 Claude 账号') : ''}</section></div>`;
+		box.innerHTML = `<div class="axhi axno"><h2>先接一个 AI</h2><section class="card list axways">${axGptOk() ? axRow('data-ax="gpt"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}${axCon() ? axRow('data-ax="claude"', axMono('claude'), '用 Claude 打开', '用你的 Claude 账号') : ''}</section></div>`;
 		axHead(); return;
 	}
 	if (AX.view !== 'chat') {

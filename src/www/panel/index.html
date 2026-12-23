@@ -11727,15 +11727,16 @@ function compatFailPop(msg, method) {
 	(m, close) => { m.dataset.cpf = 1; m.querySelector('[data-rep]').onclick = () => { close(null); feedbackSheet('功能开不了：' + msg + (method ? '（' + method + '）' : '')); }; }, { compact: true });
 }
 /* ---------- 6.0 新手引导（用户 11/26：第一次用的、升级到 6.0 的老用户都要有，怕不知道左上角图标是切换） ----------
-   4 步：左上角图标（菜单）、往下拉刷新（没有触摸屏的电脑是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
-   每台手机只出一次（rp_tour6）；能跳过。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
-const TOUR_KEY = 'rp_tour6';
+   5 步：左上角图标（菜单）、菜单里的「AI 助手」（6.4 加的，只有主账号有；手机上这一步自己打开菜单，下一步收起）、往下拉刷新（没有触摸屏的电脑是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
+   每台手机只出一次（rp_tour64）；能跳过。用户 12/23 21:45：6.4 起新用户、老用户都重新出一遍（以前记的 rp_tour6 不认了）。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
+const TOUR_KEY = 'rp_tour64';
 function tourSteps() {
 	const wide = matchMedia('(min-width:900px)').matches && document.body.classList.contains('app');
 	// 鼠标拉不动页面：没有触摸屏的电脑，窗口再窄也是点「● 在线」刷新（用户 12/23 问「有教电脑怎么刷新吗」查出来的）
 	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点这里打开菜单', d: '所有页面都在菜单里，从这里切换。' },
+		axOwn() && pxShow(NAV_AI) ? { el: '#sidenav .navtop[data-p="aic"]', t: '新加的 AI 助手', d: '直接跟 AI 说话 让它查问题 改设置', side: !wide } : null,
 		click ? { el: '#statusPill', t: '点这里刷新', d: '' } : { el: '#topbar', t: '往下拉刷新', d: '在页面最上面往下拉，松手就刷新。', pull: true },
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
 		{ el: '#dock', t: '常用操作', d: '' },
@@ -11749,19 +11750,25 @@ function tourReady() {
 function tourRun() {
 	const steps = tourSteps();
 	if (!steps.length) return;
+	try { localStorage.setItem('rp_aic1', '1'); } catch (e) {} // 引导里已经介绍「AI 助手」：40-aic.js 那张小卡片不再弹（用户 12/23 21:54 问会不会冲突）
 	let i = 0;
 	const ov = document.createElement('div');
 	ov.className = 'tour'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '新手引导');
 	ov.innerHTML = '<div class="tourhole"></div><div class="tourcard"><b></b><p></p><div class="tourbar"><span class="tourn"></span><button class="btn sm tourskip" type="button">跳过</button><button class="btn sm primary tournext" type="button"></button></div></div>';
 	document.body.appendChild(ov);
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
-	const end = () => { try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	let mine = false; // 菜单是引导打开的：走开这一步就收起
+	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
+	const end = () => { side(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
 	function draw() {
-		const s = steps[i], e = document.querySelector(s.el);
+		const s = steps[i]; side(!!s.side);
+		const e = document.querySelector(s.el);
 		if (!e) return end();
 		// 「● 在线」那一行跟标题一样宽、紧挨着标题：只圈住字（12/23 看截图：直角的框把上面的标题切了半截）
 		const st = s.el === '#statusPill', rg = document.createRange(); if (st) rg.selectNodeContents(e);
-		const r = (st ? rg : e).getBoundingClientRect(), pad = s.el === '#topbar' ? 0 : 6, py = st ? 0 : pad, br = getComputedStyle(e).borderRadius;
+		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
+		let r = (st ? rg : e).getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		const pad = s.el === '#topbar' ? 0 : 6, py = st ? 0 : pad, br = getComputedStyle(e).borderRadius;
 		const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - py), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + py * 2;
 		Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.el === '#topbar' ? '0 0 18px 18px' : st ? '9px' : br && br !== '0px' ? br : '14px' });
 		hole.classList.toggle('pull', !!s.pull);
@@ -11785,10 +11792,12 @@ function tourRun() {
 	draw();
 	card.querySelector('.tournext').focus({ preventScroll: true });
 }
+// 引导还没出过（马上要出）：别的介绍先等着
+function tourDue() { try { return !(localStorage.getItem(TOUR_KEY) || (navigator.webdriver && !localStorage.getItem('rp_tourtest'))); } catch (e) { return false; } }
 // 打开面板就等时机：连上路由器、没有别的弹窗就马上出来（每 0.3 秒看一次，最多等 30 分钟）
 (function tourWait() {
 	// 自动化测试（navigator.webdriver）里不出，免得挡住别的测试；测引导本身时设 rp_tourtest=1
-	try { if (localStorage.getItem(TOUR_KEY) || (navigator.webdriver && !localStorage.getItem('rp_tourtest'))) return; } catch (e) { return; }
+	if (!tourDue()) return;
 	let n = 0;
 	const t = setInterval(() => {
 		if (++n > 6000) return clearInterval(t);
@@ -13083,7 +13092,7 @@ document.addEventListener('click', (e) => {
 // 第一次打开：AI 版的主账号弹一次居中小卡片（用户 21:5x：这一版更新以后所有人都弹一次，所以用新的键）
 function aicIntro(n) {
 	if (!aicOk() || store.get('rp_aic1') || !token) return;
-	if (document.querySelector('.modal') || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
+	if (popBusy() || tourDue() || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
 	store.set('rp_aic1', '1');
 	modal(`<div class="aiintro"><span class="aiic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span><h3>AI 助手</h3>
 		<p class="muted">在面板里直接跟 AI 说话<br>就能查问题 改设置<br>会改东西的先问你</p></div>
@@ -13315,18 +13324,18 @@ function axHead() {
 }
 const axStop = () => { clearTimeout(AX.timer); AX.timer = 0; };
 const axRow = (at, ic, t, s, r) => `<button class="file" type="button" ${at}>${ic}<div><b>${esc(t)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><span class="muted">${r || '›'}</span></button>`;
-const axGptOk = () => !AX.d.hosted && !(AX.d.list || []).some((x) => x.v === 'gpt' && !x.lost);
+const axGptOk = () => !REMOTE_OFF.has('gpt') && !(AX.d.list || []).some((x) => x.v === 'gpt' && !x.lost);
 function axView() {
 	const box = $('axBody'); if (!box || !axOwn()) return;
 	if (AX.err && !AX.d) { AX.view = 'err'; const h = `<section class="card empty">读不到：${esc(AX.err)}<div style="margin-top:12px"><button class="btn sm" type="button" data-ax="reload">重试</button></div></section>`; box.innerHTML = h; $('axLk').innerHTML = AX.tab === 'link' ? h : ''; axHead(); return; }
 	const d = AX.d;
 	// 接入 AI 这一格：面板里用的
 	$('axLk').innerHTML = `<div class="sectitle"><b>在面板里聊</b></div><section class="card list axways">${(d.list || []).map((x) => axRow(`data-ax="one" data-pv="${x.v}" data-k="w-${x.v}"`, axMono(x.v), x.n, x.lost ? '要重新填' : [x.model, x.em || (x.k4 ? 'Key …' + x.k4 : '')].filter(Boolean).join(' · '), x.v === d.cur ? '正在用 ›' : '›')).join('')}
-		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'DeepSeek Kimi 智谱 千问 豆包 Claude 等')}
+		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}
 		${axCon() ? '' : axRow('data-ax="mode" data-k="w-m"', `<span class="aimono s" style="--c:#5e5ce6">${axSvg('ok', 2.6)}</span>`, 'AI 能做什么', axModeT(d.mode))}</section>`;
 	if (!d.cur) { // 还没接：三种接法
 		AX.view = 'none';
-		box.innerHTML = `<div class="axhi axno"><h2>先接一个 AI</h2><section class="card list axways">${axGptOk() ? axRow('data-ax="gpt"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'DeepSeek Kimi 智谱 千问 豆包 Claude 等')}${axCon() ? axRow('data-ax="claude"', axMono('claude'), '用 Claude 打开', '用你的 Claude 账号') : ''}</section></div>`;
+		box.innerHTML = `<div class="axhi axno"><h2>先接一个 AI</h2><section class="card list axways">${axGptOk() ? axRow('data-ax="gpt"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}${axCon() ? axRow('data-ax="claude"', axMono('claude'), '用 Claude 打开', '用你的 Claude 账号') : ''}</section></div>`;
 		axHead(); return;
 	}
 	if (AX.view !== 'chat') {

@@ -481,16 +481,16 @@ P.aic_poll = function(a) {
 	return out;
 };
 
-/* ---------- ChatGPT 账号（用户 12/23 17:16：用套餐额度，不用 API Key；弹窗定托管版先不开）----------
+/* ---------- ChatGPT 账号（用户 12/23 17:16：用套餐额度，不用 API Key；12/23 21:50 用户：托管版也开）----------
    OpenAI 的「Sign in with ChatGPT」给开源、装在用户自己设备上的软件用的那条路（developers.openai.com/siwc/token-sharing-open-source）：
    去 OpenAI 网站登录、同意 → 跳回 http://127.0.0.1:1455/auth/callback?code=…（只准跳本机，手机上打不开）→ 用户把网址粘贴回面板 → 路由器换钥匙。
-   access token 1 小时，refresh token 30 天、每次续都换新的；都加密存。收费、远程托管的软件要先向 OpenAI 申请，所以托管版不开 */
+   access token 1 小时，refresh token 30 天、每次续都换新的；都加密存在路由器上，托管服务拿不到 */
 const AIC_GR = 'http://127.0.0.1:1455/auth/callback', AIC_GS = 'chatgpt.tokens.use.direct';
 function aic_b64u(s) { return replace(replace(replace(s, /\+/g, '-'), /\//g, '_'), /=+$/, ''); }
 function aic_unb64u(s) { s = replace(replace('' + s, /-/g, '+'), /_/g, '/'); while (length(s) % 4) s += '='; return b64dec(s); }
 function aic_form(o) { return join('&', map(keys(o), (k) => k + '=' + urlenc(o[k]))); }
 function aic_unurl(s) { return replace(replace(s, /\+/g, ' '), /%([0-9A-Fa-f][0-9A-Fa-f])/g, (m, h) => chr(hex(h))); }
-function aic_gpt_ok() { aic_own(); if (is_hosted()) die('托管版暂时不能用 ChatGPT 账号登录'); }
+function aic_gpt_ok() { aic_own(); if (index(P.remote_flags()?.off ?? [], 'gpt') >= 0) die('ChatGPT 账号登录暂时关了'); } // 要关的时候 remote.json 的 off 里加 gpt，不用发版本
 P.aic_gpt_start = function(a) {
 	aic_gpt_ok(); need_sudo(a, true); aic_dir();
 	let o = aic_set(), h = seal_rand(16);

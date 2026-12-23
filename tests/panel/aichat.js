@@ -184,8 +184,8 @@ function zip(files) {
 		await page.fill('#axText', '电视 再看'); await page.click('#axSend'); await W(300); await goP('dev'); await W(800); ok('离开以后底栏回来' + T, !(await page.evaluate(() => document.body.classList.contains('chatp'))));
 		await W(1500); await goP('aic'); await W(5000); ok('回来接着看到结果' + T, /国内网站不变/.test(await page.textContent('#axList')), await page.textContent('#axList'));
 		ok('Key 不存在这台手机上、对话也不存' + T, !(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).match(/sk-good|国内网站不变/));
-		/* 托管版没有 ChatGPT 登录；子账号不能用 */
-		if (w === 390) { reset({ hosted: true }); await page.reload(); await W(2500); await goP('aic'); await W(1500); ok('托管版先不显示 ChatGPT 登录' + T, !/ChatGPT/.test(await page.textContent('#axBody')) && /用 Claude 打开/.test(await page.textContent('#axBody')));
+		/* 托管版也有 ChatGPT 登录（用户 12/23 21:50）；子账号不能用 */
+		if (w === 390) { reset({ hosted: true }); await page.reload(); await W(2500); await goP('aic'); await W(1500); ok('托管版也能用 ChatGPT 账号登录' + T, /用 ChatGPT 账号登录/.test(await page.textContent('#axBody')) && /用 Claude 打开/.test(await page.textContent('#axBody')));
 			S.role = 'sub'; await page.reload(); await W(3000); ok('子账号：菜单里没有' + T, (await page.locator('#sidenav button[data-p="aic"]').count()) === 0); }
 		await ctx.close();
 	}

@@ -130,7 +130,7 @@ document.addEventListener('click', (e) => {
 // 第一次打开：AI 版的主账号弹一次居中小卡片（用户 21:5x：这一版更新以后所有人都弹一次，所以用新的键）
 function aicIntro(n) {
 	if (!aicOk() || store.get('rp_aic1') || !token) return;
-	if (document.querySelector('.modal') || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
+	if (popBusy() || tourDue() || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
 	store.set('rp_aic1', '1');
 	modal(`<div class="aiintro"><span class="aiic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span><h3>AI 助手</h3>
 		<p class="muted">在面板里直接跟 AI 说话<br>就能查问题 改设置<br>会改东西的先问你</p></div>
