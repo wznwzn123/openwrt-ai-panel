@@ -246,6 +246,7 @@ const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3
 r = await P('aic_up', { k: 'img', name: 'a.jpg', data: Buffer.from('<svg/>').toString('base64') }); ok('不是图片不收', /只能传图片/.test(r.err), r);
 r = await P('aic_up', { k: 'img', name: '截图.jpg', data: jpg }); const im = r.id; ok('传图片', /^[a-z0-9]{10}$/.test(im), r);
 r = await P('aic_up', { k: 'txt', name: '日志.txt', data: '第一行\n第二行' }); const tx = r.id;
+r = await P('aic_up', { k: 'txt', name: '不要了.txt', data: 'x' }); { const id = r.id; await P('aic_updel', { id }); ok('选了又去掉的：路由器上也删掉', !fs.existsSync(M + '/aic/a_' + id) && !JSON.parse(fs.readFileSync(M + '/aic/att.json', 'utf8'))[id]); await P('aic_updel', { id: '../../etc' }); ok('去掉附件：只认编号', fs.existsSync(M + '/aic/a_' + tx)); }
 reqs.length = 0; plan = [fin('看到了')]; r = await P('aic_send', { text: '', att: [im, tx, '../../etc'] }); const c2 = r.cid; r = await done(c2);
 q = reqs[0].j.messages; let u = q[q.length - 1].content;
 ok('图片和文件都发出去了', Array.isArray(u) && u[0].image_url.url === 'data:image/jpeg;base64,' + jpg && /【文件 日志.txt】\n第一行\n第二行/.test(u[1].text), JSON.stringify(u).slice(0, 200));
@@ -277,6 +278,7 @@ r = await P('aic_get'); ok('最多 10 段，删最早的', r.hist.length === 10 
 ok('删掉的连附件一起删', !fs.existsSync(M + '/aic/a_' + im) && !fs.existsSync(M + '/aic/c_' + c2 + '.json'));
 fs.writeFileSync(M + '/meminfo', 'MemAvailable: 40000 kB\n'); // 上限 2 MB
 const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(600000, 9)]).toString('base64');
+await P('aic_updel', { id: im }); ok('已经发出去的附件：这个接口删不掉', fs.existsSync(M + '/aic/a_' + im));
 const up = []; for (let i = 0; i < 3; i++) up.push(await P('aic_up', { k: 'img', name: i + '.jpg', data: big }));
 ok('内存小：放不下就说清楚', up[0].id && up[1].id && /放不下/.test(up[2].err), up.map((z) => z.err || 1));
 fs.writeFileSync(M + '/meminfo', 'MemAvailable: 15000 kB\n');
