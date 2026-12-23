@@ -77,6 +77,10 @@ try {
 		const mustUpdate = (body, ver) => { ver = String(ver).replace(/^v/, ''); const re = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})\s*【(?:强制|必须)更新】/, m = re.exec(body); return !!((m && m[1] === ver) || body.replace(re, '').match(/【(?:强制|必须)更新】/)); };
 		ok('同一份说明路由器不强制（mustUpdate 不认「App 最低版本」那行）', mustUpdate(r.body, 'v6.2.0') === false && mustUpdate(r.body, 'v6.0.0') === false);
 	}
+	// 路由器强制、App 不强制（用户 12/23：6.4.0）：「App 最低版本」写的是旧版本，App 只看这一行
+	put('tools/release-notes.md', '说明\n\n最低版本：v6.2.0【强制更新】\n\nApp 最低版本：v6.0.2\n');
+	r = run('v6.2.0');
+	ok('路由器这一版强制，App 最低版本是旧的：App 不强制', r.version === '6.2.0' && r.force === false);
 	put('tools/release-notes.md', '说明\n\n最低版本：v6.0.1【必须更新】\n\nApp 最低版本：v6.1.0\n');
 	r = run('v6.2.0');
 	ok('「App 最低版本」写的是旧版本：不强制', r.force === false);

@@ -11,7 +11,7 @@ if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = []; const ok = (n, c, note) => { results.push([n, !!c, note]); if (process.env.V) console.log(c ? '✓' : '✗', n, c ? '' : note); };
 const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
 const E = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaic-')), M = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaim-')), SB = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaib-'));
-const TOKEN = 'tok' + 'a'.repeat(30), CKEY = 'k'.repeat(40), KEY = 'sk-testKEY1234567890abcdWXYZ', TT = 'eyJhIjoiZmFrZXR1bm5lbHRva2VuZm9ydGVzdGluZzEyMzQ1Njc4OTAi';
+const TOKEN = 'tok' + 'a'.repeat(30), CKEY = 'k'.repeat(40), KEY = 'sk-' + 'testKEY1234567890abcdWXYZ', TT = 'eyJhIjoiZmFrZXR1bm5lbHRva2VuZm9ydGVzdGluZzEyMzQ1Njc4OTAi';
 for (const f of ['/tmp/cmcp_ai_ask.json', '/tmp/cmcp_sudo.json']) try { fs.rmSync(f); } catch (e) {}
 const setConf = (x) => fs.writeFileSync(E + '/config.json', JSON.stringify({ token: TOKEN, ckey: CKEY, uci: SB + '/uci', uci_dir: E, ...x }));
 setConf({});

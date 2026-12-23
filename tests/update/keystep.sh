@@ -10,7 +10,7 @@ pass=0; fail=0
 ok() { if [ "$2" = 0 ]; then echo "✓ $1"; pass=$((pass+1)); else echo "✗ $1${3:+：$3}"; fail=$((fail+1)); fi; }
 mkroot() { # 新的假路由器：每次从头来
 	rm -rf "${W:?}/r" "${W:?}/bin"; mkdir -p "$W/r/etc/claude-mcp" "$W/r/etc/config" "$W/r/etc/crontabs" "$W/r/etc/init.d" "$W/r/usr/sbin" "$W/bin"
-	printf '{ "token": "abcdefghijklmnopqrstuvwx1234567890abcdef", "ckey": "zyxwvutsrqponmlkjihgfedcba0987654321zyxw" }\n' > "$W/r/etc/claude-mcp/config.json"
+	printf '{ "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ckey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }\n' > "$W/r/etc/claude-mcp/config.json"
 	printf 'URL=\n' > "$W/r/etc/claude-mcp/cloud.conf"; : > "$W/r/etc/config/rpcd"; : > "$W/r/etc/crontabs/root"; : > "$W/r/etc/sysupgrade.conf"
 	for x in rpcd cron; do printf '#!/bin/sh\nexit 0\n' > "$W/r/etc/init.d/$x"; done
 	printf '#!/bin/sh\necho "mark $*" >> %s/files.log\nexit 0\n' "$W" > "$W/r/usr/sbin/cmcp-files"
@@ -46,7 +46,7 @@ for SH in sh "busybox sh"; do
 	# uci 怎么都写不进去
 	mkroot; export UCIBAD=1; run "$SH"; end; ok "$SH rpcd 写不进去：提醒一句，接着装" $? "$(tail -n 2 "$W/out")"; grep -q '原版后台' "$W/out"; ok "$SH 写清楚影响什么" $?; unset UCIBAD
 	# jsonfilter 读不出来，但 config.json 是好的
-	mkroot; printf '#!/bin/sh\nexit 1\n' > "$W/bin/jsonfilter"; run "$SH"; end; ok "$SH jsonfilter 坏了：换个办法读，原来的钥匙不变" $? "$(tail -n 2 "$W/out")"; grep -q abcdefghijklmnopqrstuvwx1234567890abcdef "$W/r/etc/claude-mcp/config.json"; ok "$SH 登录钥匙没变" $?
+	mkroot; printf '#!/bin/sh\nexit 1\n' > "$W/bin/jsonfilter"; run "$SH"; end; ok "$SH jsonfilter 坏了：换个办法读，原来的钥匙不变" $? "$(tail -n 2 "$W/out")"; grep -q aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "$W/r/etc/claude-mcp/config.json"; ok "$SH 登录钥匙没变" $?
 	# config.json 坏了：写清楚
 	mkroot; echo '{ "ai": false }' > "$W/r/etc/claude-mcp/config.json"; run "$SH"; end; [ $? != 0 ] && grep -q 'config.json 里的 token 不对' "$W/out"; ok "$SH 真的没有登录钥匙：停下并写清楚原因" $? "$(tail -n 2 "$W/out")"
 	# 没有定时任务目录；完整版但云端设置没了

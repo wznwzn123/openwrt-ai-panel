@@ -5,6 +5,7 @@
 #   沿用上一版的这一行不算（用户 11/28 14:35：只有 6.0.1 这一次强制，后面不强制）；说明里别处另外写了【强制更新】照旧强制
 #   只让 App 强制、路由器不强制（用户 11/28 16:17：App 6.0.2 这次强制，以后的不强制）：更新说明里写一行「App 最低版本：x.y.z」，
 #   x.y.z 就是这个 App 版本才强制；这一行没有【强制更新】，官网判断路由器（mustUpdate）不认它，路由器照样不强制
+#   写了「App 最低版本」的，App 强不强制只看这一行：路由器强制、App 不强制也行（用户 12/23 20:45：6.4.0 路由器强制、App 不强制）
 #   没改动 → 沿用 App 上一次改动时的版本号，App 不弹更新
 #   App 上一次改动是单独发的（预发布 app-v6.1.2，tools/app-release 那套，用户 12/01）→ 沿用那个版本号和它的 tools/app-notes.md，不强制
 # 用法：sh tools/app-version.sh v2.1.0 > dist/app-version.json   （需要完整的 git 历史和标签）
@@ -25,4 +26,4 @@ if [ "$T" = "$V" ]; then body=$(cat tools/release-notes.md); else body=$(git sho
 RE='最低版本[:：]\s*v?(?<m>\d+(?:\.\d+){0,2})\s*【(?:强制|必须)更新】'
 ARE='App 最低版本[:：]\s*v?(?<a>\d+(?:\.\d+){0,2})'
 jq -n --arg v "${T#v}" --arg b "$body" --arg re "$RE" --arg are "$ARE" \
-	'(first($b | capture($re) | .m) // null) as $m | (first($b | capture($are) | .a) // null) as $a | {version: $v, body: $b, force: ($m == $v or $a == $v or ($b | sub($re; "") | test("【(?:强制|必须)更新】")))}'
+	'(first($b | capture($re) | .m) // null) as $m | (first($b | capture($are) | .a) // null) as $a | {version: $v, body: $b, force: ((if $a != null then $a == $v else $m == $v end) or ($b | sub($re; "") | test("【(?:强制|必须)更新】")))}'

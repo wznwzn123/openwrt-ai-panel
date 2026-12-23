@@ -81,7 +81,7 @@ function zip(files) {
 		const shot = async (n, full) => page.screenshot({ path: path.join(SHOT, `aichat-${tag}-${String(++sn).padStart(2, '0')}-${n}.png`), fullPage: !!full });
 		const goP = (k) => page.evaluate((p) => document.querySelector(`#sidenav button[data-p="${p}"]`).click(), k);
 		const lay = async (n) => { const b = await bad(page); ok('不溢出、不截断：' + n + T, !b.length, b.join('；')); };
-		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_tour', '1'); });
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_tour', '1'); });
 		reset(); S.jpg = fs.readFileSync(path.join(__dirname, 'devphoto.png')).toString('base64');
 		await page.goto('http://localhost:8197/panel/?p=main'); await W(3000);
 		if (w < 900) { await page.click('#menuBtn').catch(() => {}); await W(600); }
