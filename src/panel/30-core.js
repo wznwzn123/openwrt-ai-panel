@@ -718,10 +718,12 @@ function watchJobs(onDone) {
 }
 
 /* ---------- 页面切换 ---------- */
-const TITLES = { aic: '接入 AI', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
+const TITLES = { aic: 'AI 助手', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
 /* 侧边栏目录：{p} 是面板自己的页面；[路径, 名称] 是在面板里打开的 Kwrt 原版页面；kids 是可展开的下一级 */
 // 首页：不归任何分类，放在最上面
 const NAV_TOP = { p: 'main', i: '⌂', t: '首页' };
+// 用户 12/23 18:15：AI 助手放在首页下面，也不归分类
+const NAV_AI = { p: 'aic', i: '✦', t: 'AI 助手', kw: 'ai 对话 聊天 问 ai 接入 ai api key 密钥 gpt 智谱 gemini openai ai 连接器 mcp claude chatgpt 豆包 千问 qwen deepseek kimi cursor cherry 接 ai 怎么接' };
 const NAV = [
 	{ g: '状态', items: [
 		{ p: 'home', i: '◉', t: '概览' },
@@ -794,7 +796,6 @@ const NAV = [
 		['admin/system/flash', '备份 / 升级', '⇪'],
 	] },
 	{ g: '工具', items: [
-		{ p: 'aic', i: '✦', t: '接入 AI', ai: 1, kw: 'ai 连接器 mcp claude chatgpt 豆包 千问 qwen deepseek kimi cursor cherry 接 ai 怎么接' },
 		{ p: 'term', i: '›_', t: '终端' },
 		{ p: 'files', i: '▣', t: '文件管理' },
 		{ p: 'cbk', i: '☁', t: '云端备份' },
@@ -937,7 +938,7 @@ function navBtn(x, kid, noic) {
 	if (Array.isArray(x)) return `<button data-p="k:${esc(x[0])}"${noic ? ' class="noic"' : ''}>${kid || noic ? '' : navIc(x[0], x[2])}<span>${esc(x[1])}</span></button>`;
 	const lab = `<span>${esc(x.t)}${x.hint ? `<span class="path">${esc(x.hint)}</span>` : ''}</span>`;
 	if (x.jump) return `<button data-jump="${esc(x.jump)}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.jump, x.i)}${lab}</button>`;
-	return `<button data-p="${x.p}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.p, x.i)}${lab}${x.p === 'aic' && !store.get('rp_aicv') ? '<span class="navnew">新</span>' : ''}</button>`;
+	return `<button data-p="${x.p}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.p, x.i)}${lab}${x.p === 'aic' && !store.get('rp_axv') ? '<span class="navnew">新</span>' : ''}</button>`;
 }
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
@@ -957,10 +958,11 @@ function renderNav() {
 		// 只在搜索时出现的：「我的主页 → 敏感信息」里的几样（11/27 全面检查第 22 条：菜单搜「AI」「连接器」搜不到）。点了去我的主页，验证过的直接打开
 		for (const x of NAV_FIND) if (!(x.ai && store.get('rp_ai') !== '1') && (x.t + ' ' + x.kw).toLowerCase().includes(q)) hits.push([x.t.toLowerCase().includes(q) ? 0 : 1, `<button data-p="me" data-mp="${x.mp}">${navIc(x.ic, '✦')}<span>${esc(x.t)}<span class="path">我的主页 › 敏感信息</span></span></button>`]);
 		const hs = hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
+		if (pxShow(NAV_AI) && (NAV_AI.t + ' ' + NAV_AI.kw).toLowerCase().includes(q)) hs.unshift(navBtn(NAV_AI, false, false));
 		if ('首页 主页 home'.includes(q)) hs.unshift(navBtn(NAV_TOP, false, false));
 		nav.innerHTML = hs.length ? hs.join('') : '<div class="empty">没有找到这个功能</div>';
 	} else {
-		nav.innerHTML = navBtn(NAV_TOP, false, false).replace('<button', '<button class="navtop"') + NAV.filter((g) => !g.items.length || g.items.some(pxShow)).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
+		nav.innerHTML = navBtn(NAV_TOP, false, false).replace('<button', '<button class="navtop"') + (pxShow(NAV_AI) ? navBtn(NAV_AI, false, false).replace('<button', '<button class="navtop"') : '') + NAV.filter((g) => !g.items.length || g.items.some(pxShow)).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
 			// 「服务」里只剩面板自己的页面（比如应用过滤）也算没装插件
 			(g.empty && !g.items.some((x) => Array.isArray(x) || x.kids || x.link) ? `<div class="navhint">路由器上还没有安装插件，请去安装新的插件<button data-p="k:${PKG_PAGE}">去安装 ›</button></div>` : '') +
 			g.items.filter(pxShow).map((it) => {
@@ -1015,7 +1017,8 @@ async function go(p, how) {
 		try { pcRestore(sec); } catch (e) {}
 		$$('section.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + sec));
 		document.body.classList.toggle('luci', sec === 'luci' || sec === 'lfull');
-		document.body.classList.toggle('chatp', sec === 'chat');
+		document.body.classList.toggle('chatp', sec === 'chat' || (sec === 'aic' && AX.tab === 'chat'));
+		if (sec !== 'aic') axStop();
 		if (sec !== 'chat') chStop();
 		if (sec !== 'luci' && prev && prev.startsWith('k:')) lfClose();
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();

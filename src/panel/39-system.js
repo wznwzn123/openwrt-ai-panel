@@ -2973,7 +2973,7 @@ async function aiCheck(force) {
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
 	AIQ.on = !!(r && r.ai && r.mode === 'ask');
 	// 点了「全部都允许」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
-	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()));
+	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);
 }
 function aiAskBox(x, n) {
@@ -2982,10 +2982,10 @@ function aiAskBox(x, n) {
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));
 	const mmss = () => Math.floor(left() / 60) + ':' + String(left() % 60).padStart(2, '0');
 	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC.aic[0]}</svg></div><h3>AI 想要：${esc(x.title)}</h3>
-	<p class="muted" style="margin:6px 0 0;line-height:1.65">AI 连接器发来的请求，你点「允许」才会执行。</p></div>
+	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '面板里的 AI 对话发来的' : 'AI 连接器发来的请求'}，你点「允许」才会执行。</p></div>
 	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
-	<div class="notice" style="margin-top:10px;text-align:left">不是你让 AI 做的：点「拒绝」，再到「我的主页 → 敏感信息」换一下 AI 连接器地址。</div></div>
+	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 做的，点「拒绝」。' : '不是你让 AI 做的：点「拒绝」，再到「我的主页 → 敏感信息」换一下 AI 连接器地址。'}</div></div>
 	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">这一类都允许</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">全部都允许</button>' : ''}</div>` : ''}</div>`,
 	(m, close) => {
 		m.dataset.lock = '1';
@@ -3026,7 +3026,7 @@ async function ckeySheet() {
 	let r;
 	try { r = await secP('ckey_info'); } catch (e) { return toast(e.message, true); }
 	if (!r.ai) return toast('这台路由器装的是纯面板版，没有 AI 连接器', true);
-	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「接入 AI」来的：要复制的是哪种
+	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「AI 助手 → 接入 AI」来的：要复制的是哪种
 	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（还没有网址）')}<span>点一下显示</span></div>
 	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
@@ -3047,7 +3047,7 @@ async function ckeySheet() {
 		m.querySelector('[data-ccmd]').onclick = () => cp(aicCmd(want === 'kimi' ? 'kimi' : 'claude', r.url));
 		m.querySelector('[data-cjson]').onclick = () => cp(aicJson(r.url));
 		// 怎么接：原来跳官网常见问题，12/06 起去面板里的「接入 AI」
-		m.querySelector('[data-howto]').onclick = () => { close(null); go('aic'); };
+		m.querySelector('[data-howto]').onclick = () => { close(null); aiLink(); };
 		aiModesBind(m.querySelector('[data-aimodes]'));
 		aiAllowBind(m.querySelector('[data-aiallow]'));
 		m.querySelector('[data-rot]').onclick = async () => {

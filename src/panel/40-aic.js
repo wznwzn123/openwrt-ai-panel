@@ -73,7 +73,6 @@ function aicDraw() {
 }
 async function loadAic(quiet) {
 	if (!aicOk()) { aicDraw(); return; }
-	if (!store.get('rp_aicv')) { store.set('rp_aicv', '1'); try { renderNav(); } catch (e) {} } // 菜单里的「新」看过就去掉
 	aicDraw();
 	try { AIC.d = await P('ai_clients', {}, 15000); AIC.err = ''; }
 	catch (e) { AIC.err = e instanceof OfflineError ? '路由器没响应' : e.message; } // 错误写在状态卡里（不再弹页面顶上的那条）
@@ -97,10 +96,11 @@ function aicSheet(k) {
 	const a = aicByK(k), what = a.cmd ? '命令' : a.json ? '配置' : '地址';
 	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm" data-v="close">关闭</button></div>
 		${aicSteps(a)}
-		<div class="aiacts"><button class="btn primary" data-go>去复制${what}</button>${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
+		<div class="aiacts"><button class="btn primary" data-go>去复制${what}</button>${k === 'claude' ? '<button class="btn" type="button" data-cl>带着问题打开</button>' : ''}${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
 	(m, close) => {
 		m.addEventListener('click', (e) => { const v = e.target.closest('[data-aiv]'); if (v) copyText(v.dataset.aiv); });
 		m.querySelector('[data-go]').onclick = () => { close(null); aicToKey(k); };
+		const cl = m.querySelector('[data-cl]'); if (cl) cl.onclick = () => { close(null); axClaude(); };
 	});
 }
 // 去敏感信息复制：验证过的直接打开「AI 连接器地址」；没验证的去我的主页，验证完自动打开
@@ -115,7 +115,7 @@ window.addEventListener('cmcp-sudo', () => { if (AIC.want && page === 'me') setT
 function aicCopied(want) {
 	if (!want) return;
 	AIC.wait = want; AIC.waitAt = Math.floor(Date.now() / 1000);
-	setTimeout(() => { document.querySelectorAll('.modal [data-v="close"]').forEach((b) => b.click()); if (page !== 'aic') go('aic'); else { aicDraw(); aicPoll(); } }, 700);
+	setTimeout(() => { document.querySelectorAll('.modal [data-v="close"]').forEach((b) => b.click()); if (page !== 'aic' || AX.tab !== 'link') aiLink(); else { aicDraw(); aicPoll(); } }, 700);
 }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('#aicBody [data-aic]');
@@ -124,7 +124,7 @@ document.addEventListener('click', (e) => {
 	if (t === 'tab') { if (b.classList.contains('on')) return; AIC.tab = b.dataset.g; $$('#aicSeg .chip').forEach((x) => x.classList.toggle('on', x === b)); setTimeout(() => { const tl = $('aicTiles'); if (tl) tl.innerHTML = aicTiles(); }, 60); return; }
 	if (t === 'ai') return aicSheet(b.dataset.ai);
 	if (t === 'copy') return copyText(b.dataset.v);
-	if (t === 'perm') return aicToKey(null);
+	if (t === 'perm') return axMode(); // 6.4：跟面板里的 AI 对话是同一个设置，在这里就能改
 	if (t === 'retry') { AIC.err = ''; aicDraw(); refresh(); }
 });
 // 第一次打开：AI 版的主账号弹一次居中小卡片（用户 21:5x：这一版更新以后所有人都弹一次，所以用新的键）
@@ -132,9 +132,9 @@ function aicIntro(n) {
 	if (!aicOk() || store.get('rp_aic1') || !token) return;
 	if (document.querySelector('.modal') || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
 	store.set('rp_aic1', '1');
-	modal(`<div class="aiintro"><span class="aiic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span><h3>接入 AI</h3>
-		<p class="muted">Claude 豆包 千问这些 AI 加上地址<br>就能查看和设置这台路由器<br>会改东西的先推送给你确认</p></div>
-		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>看看怎么接</button></div>`,
+	modal(`<div class="aiintro"><span class="aiic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span><h3>AI 助手</h3>
+		<p class="muted">在面板里直接跟 AI 说话<br>就能查问题 改设置<br>会改东西的先问你</p></div>
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>去看看</button></div>`,
 	(m, close) => { m.querySelector('[data-go]').onclick = () => { close(null); go('aic'); }; }, { compact: true });
 }
 let aicIntroT = 0;

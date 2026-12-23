@@ -379,7 +379,11 @@
 
 <!-- 不走代理的设备（以前叫「拉黑名单」） -->
 <section class="page" id="p-black"><div id="blBody"></div></section>
-<section class="page" id="p-aic"><div class="herohead"><h1>接入 AI</h1></div><div id="aicBody"></div></section>
+<section class="page" id="p-aic">
+	<div class="axhead"><div class="chips aiseg" id="aiTab"><button class="chip on" type="button" data-ax="tab" data-axt="chat">AI 对话(beta)</button><button class="chip" type="button" data-ax="tab" data-axt="link">接入 AI</button></div><span class="sp"></span><button class="axib hidden" type="button" data-ax="hist" aria-label="以前的对话" title="以前的对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button><button class="axib hidden" type="button" data-ax="new" aria-label="新对话" title="新对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+	<div id="axBody"></div>
+	<div id="axLink" class="hidden"><div id="axLk"></div><div id="axApp"><div class="sectitle"><b>在 AI App 里用</b></div><div id="aicBody"></div></div></div>
+</section>
 <section class="page" id="p-nksub"><div id="nsBody"></div></section>
 <section class="page" id="p-nkcfg"><div id="ncBody"></div></section>
 

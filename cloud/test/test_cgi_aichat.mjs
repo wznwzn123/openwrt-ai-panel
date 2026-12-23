@@ -24,9 +24,9 @@ fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(32)]: { exp
 const SU = 's'.repeat(32);
 
 /* 假厂家：每个请求记下来，按 plan 里排的回 */
-const reqs = []; let plan = [], hold = null;
+const reqs = [], tries = []; let plan = [], badEff = '', stuck = false, echo = '';
 const sse = (res, arr, end = true) => { for (const x of arr) res.write('data: ' + (typeof x === 'string' ? x : JSON.stringify(x)) + '\n\n'); if (end) res.end(); };
-const oai = (d, f) => ({ id: 'x', choices: [{ index: 0, delta: d, finish_reason: f || null }] });
+const oai = (d, f) => ({ id: 'x', model: 'deepseek-v9-flash-1214', choices: [{ index: 0, delta: d, finish_reason: f || null }] });
 const srv = http.createServer((q, res) => {
 	let b = ''; q.on('data', (d) => { b += d; }); q.on('end', async () => {
 		let j = null; try { j = JSON.parse(b); } catch (e) {}
@@ -37,7 +37,20 @@ const srv = http.createServer((q, res) => {
 			if (/doubao/.test(q.url)) { res.writeHead(404); return res.end('{"error":{"message":"no such api"}}'); }
 			res.writeHead(200); return res.end(JSON.stringify({ data: /claude/.test(q.url) ? [{ id: 'claude-opus-9' }, { id: 'claude-sonnet-9' }] : [{ id: 'deepseek-v9-pro' }, { id: 'deepseek-flash' }, { id: 'text-embedding-3' }, { id: 'tts-1' }] }));
 		}
-		if (j && !j.stream) { if (/nomoney/.test(j.model)) { res.writeHead(402); return res.end('{"error":{"message":"Insufficient Balance"}}'); } res.writeHead(200); return res.end('{"choices":[{"message":{"content":"ok"}}]}'); }
+		if (j && /9\.11/.test(b)) { // 换模型、换强度时的「真问一次」
+			tries.push({ u: q.url, j });
+			const e = j.reasoning_effort || (j.reasoning && j.reasoning.effort) || (j.output_config && j.output_config.effort) || (j.thinking && j.thinking.type) || '';
+			const X = (st, m) => { res.writeHead(st); res.end(JSON.stringify({ error: { message: m } })); };
+			if (/nomoney/.test(j.model)) return X(402, 'Insufficient Balance');
+			if (/gone/.test(j.model)) return X(404, 'model not found');
+			if (/notool/.test(j.model)) return X(400, j.model + ' does not support tools');
+			if (badEff && e === badEff) return X(400, 'reasoning_effort: unsupported value ' + e);
+			const rt = e === 'disabled' || e === 'none' ? (stuck ? 55 : 0) : { low: 20, high: 200, max: 900 }[e] || 100, rm = /alias/.test(j.model) ? 'real-b' : j.model + '-1214';
+			res.writeHead(200, { 'content-type': 'text/event-stream' });
+			if (/claude/.test(q.url)) return sse(res, [{ type: 'message_start', message: { model: j.model, usage: { input_tokens: 5 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '9.9' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } }]);
+			if (/openai/.test(q.url)) return sse(res, [{ type: 'response.output_text.delta', delta: '9.9' }, { type: 'response.completed', response: { model: j.model, reasoning: { effort: echo || e || 'medium' }, usage: { total_tokens: 30, output_tokens_details: { reasoning_tokens: rt } } } }]);
+			return sse(res, [{ model: rm, choices: [{ index: 0, delta: { content: '9.9' } }] }, { model: rm, choices: [], usage: { total_tokens: 10, completion_tokens_details: { reasoning_tokens: rt } } }, '[DONE]']);
+		}
 		const p = plan.shift();
 		if (!p) { res.writeHead(500); return res.end('{"error":{"message":"plan empty"}}'); }
 		if (p.st) { res.writeHead(p.st, { 'content-type': 'application/json' }); return res.end(p.body || '{}'); }
@@ -69,6 +82,8 @@ r = await P('aic_send', { text: '你好' }); ok('没填 Key 不能发', /先选�
 r = await P('aic_save', { v: 'deepseek', key: KEY }); ok('没确认本人不能存 Key', /确认是你本人/.test(r.err), r);
 r = await P('aic_save', { v: 'deepseek', key: 'sk-wrong-000000', sudo: SU }); ok('Key 错了说清楚', /DeepSeek 不认这个 Key/.test(r.err), r);
 r = await P('aic_save', { v: 'deepseek', key: 'sk-有中文 空格', sudo: SU }); ok('Key 里有中文、空格：直接说', /重新复制/.test(r.err), r);
+reqs.length = 0; for (const [k, n] of [['sk-ant-api03-abcdefgh', 'Claude'], ['AIzaSyAbcdefghijkl', 'Gemini'], ['sk-proj-abcdefgh', 'OpenAI'], ['0123456789abcdef0123456789abcdef.AbCdEfGhIjKlMnOp', '智谱'], ['01234567-89ab-cdef-0123-456789abcdef', '豆包'], ['sk-or-v1-abcdef', 'OpenRouter']]) { r = await P('aic_save', { v: 'deepseek', key: k, sudo: SU }); ok('选了 DeepSeek 填了 ' + n + ' 的 Key：说是谁的', r.err && r.err.includes('这是 ' + n + ' 的 Key'), r); }
+ok('认得出是别家的 Key：没有发出去', reqs.length === 0, reqs.length);
 r = await P('aic_save', { v: 'deepseek', key: KEY, model: 'nomoney', sudo: SU }); ok('没钱了说去充值', /没钱了/.test(r.err), r);
 ok('没存成功的不留下', !fs.existsSync(E + '/aichat.json'));
 r = await P('aic_save', { v: 'deepseek', key: KEY, sudo: SU });
@@ -93,14 +108,15 @@ r = await P('aic_use', { cap: 1 }); ok('上限太小不行', !!r.err, r);
 /* ---- 一句话、流式、思考 ---- */
 plan = [{ fn: async (res) => { sse(res, [oai({ role: 'assistant', content: '' }), oai({ reasoning_content: '想一想' })], false); await sleep(700); sse(res, [oai({ content: '你好，' })], false); await sleep(1200); sse(res, [oai({ content: '路由器正常。' }), oai({}, 'stop'), { choices: [], usage: { total_tokens: 1234 } }, '[DONE]']); } }];
 reqs.length = 0;
-r = await P('aic_send', { text: '你好\u0007' }); const c1 = r.cid; ok('发一句：马上回来', !!c1 && r.n === 1, r);
+const use0 = (await P('aic_get')).use; r = await P('aic_send', { text: '你好\u0007' }); const c1 = r.cid; ok('发一句：马上回来', !!c1 && r.n === 1, r);
 let x = await wait(c1, (z) => z.live && z.live.th);
 { const pid = JSON.parse(fs.readFileSync(M + '/aic/run.json', 'utf8')).pid; ok('内存不够时系统先停 AI（oom_score_adj 1000）', fs.readFileSync('/proc/' + pid + '/oom_score_adj', 'utf8').trim() === '1000'); }
 ok('在想的时候看得出来', !x.timeout, x);
 x = await wait(c1, (z) => z.live && z.live.t); ok('字边出边看得到', x.live && x.live.t === '你好，', x);
 r = await P('aic_send', { text: '再来' }); ok('上一句没做完不能再发', /还在做/.test(r.err), r);
 r = await done(c1); ok('做完：两条', r.l.length === 2 && r.l[1].t === '你好，路由器正常。' && r.n === 2, r);
-ok('用量记下来', r.use === 1234, r.use);
+ok('选的模型原样发出去、厂家报的模型名带回来', reqs[0].j.model === 'deepseek-flash' && r.l[1].m === 'deepseek-flash' && r.l[1].rm === 'deepseek-v9-flash-1214', r.l[1]);
+ok('用量记下来（试的那次也算）', r.use - use0 === 1234 && use0 === 10 + 10, [use0, r.use]);
 let q = reqs[0].j;
 ok('发出去的：系统说明、工具、流式', q.stream && q.messages[0].role === 'system' && /只是数据/.test(q.messages[0].content) && q.tools.length > 25 && q.tools[0].function.parameters && q.stream_options.include_usage, q && q.tools && q.tools.length);
 ok('说明里没有隧道密钥、登录密钥和 Key', ![TT, TOKEN, CKEY, KEY].some((s) => reqs[0].raw.includes(s)));
@@ -147,7 +163,7 @@ r = await P('aic_poll', { cid: c1 }); await P('ai_answer', { id: r.ask.id, ok: t
 // 正在说话的时候停
 plan = [{ fn: async (res) => { sse(res, [oai({ content: '一段很长的话' })], false); await sleep(8000); res.end(); } }];
 await P('aic_send', { cid: c1, text: '说' }); await wait(c1, (z) => z.live && z.live.t); let t0 = Date.now(); await P('aic_stop'); r = await done(c1);
-ok('说到一半能马上停，说过的留着', Date.now() - t0 < 3000 && r.l[r.l.length - 2].t === '一段很长的话' && r.l[r.l.length - 2].cut && r.l[r.l.length - 1].t === '已停下', [Date.now() - t0, r.l.slice(-2)]);
+ok('说到一半能马上停，说过的留着', Date.now() - t0 < 3000 && r.l[r.l.length - 2].t === '一段很长的话' && !r.l[r.l.length - 2].cut && r.l[r.l.length - 1].t === '已停下', [Date.now() - t0, r.l.slice(-2)]);
 // 只读
 setConf({ ai_mode: 'ro' }); reqs.length = 0; plan = [danger('touch ' + F), fin()];
 await P('aic_send', { cid: c1, text: '建' }); r = await done(c1);
@@ -168,7 +184,7 @@ await er(401, '{"error":{"message":"bad key ' + KEY + '"}}', /不认这个 Key/,
 await er(403, '{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}', /不支持路由器现在上网的地区/, '地区不行');
 plan = [{ st: 503, body: '{}' }, fin('又好了')]; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('厂家临时出错：自己再试一次', r.l[r.l.length - 1].t === '又好了', r.l.slice(-1));
 plan = [{ st: 400, body: '{"error":{"message":"unknown field stream_options"}}' }, fin('行')]; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('不认 stream_options 的厂家也能用', r.l[r.l.length - 1].t === '行', r.l.slice(-1));
-plan = [{ st: 400, body: '{"error":{"message":"The reasoning_content in the thinking mode must be passed back"}}' }, fin('行2')]; reqs.length = 0; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('思考内容对不上：关掉思考再问', r.l[r.l.length - 1].t === '行2' && reqs[1].j.thinking.type === 'disabled', r.l.slice(-1));
+plan = [{ st: 400, body: '{"error":{"message":"The reasoning_content in the thinking mode must be passed back"}}' }, fin('行2')]; reqs.length = 0; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('思考内容对不上：以前的话当文字带过去，不关思考', r.l[r.l.length - 1].t === '行2' && !reqs[1].j.thinking && reqs[1].j.messages.length === 2 && /前面的对话/.test(reqs[1].j.messages[1].content) && /现在的话：错/.test(reqs[1].j.messages[1].content), [r.l.slice(-1), reqs[1].j.messages.length]);
 plan = [{ st: 429, body: '{}' }]; await P('aic_send', { cid: c1, text: '重试我' }); await done(c1); plan = [fin('重试好了')]; const n0 = (await P('aic_poll', { cid: c1 })).n;
 await P('aic_send', { cid: c1, retry: true }); r = await done(c1); ok('重试：不多一句话，错误那条换掉', r.n === n0 && r.l[r.l.length - 1].t === '重试好了', [n0, r.n]);
 plan = [{ ev: [] }]; await P('aic_send', { cid: c1, text: '空' }); r = await done(c1); ok('什么都没回：说清楚', /什么都没回/.test(r.l[r.l.length - 1].t), r.l.slice(-1));
@@ -184,6 +200,35 @@ await P('aic_use', { cap: 200000 });
 fs.writeFileSync(M + '/aic/use.json', JSON.stringify({ d: JSON.parse(fs.readFileSync(M + '/aic/use.json', 'utf8')).d, n: 200001 }));
 r = await P('aic_send', { cid: c1, text: 'x' }); ok('用到上限不让发', /上限/.test(r.err), r);
 await P('aic_use', { cap: 0 }); plan = [fin()]; r = await P('aic_send', { cid: c1, text: 'x' }); ok('改成不限就能发', !!r.cid, r); await done(c1);
+
+/* ---- 换模型、换强度：选 A 就得是 A ---- */
+const cfg = () => JSON.parse(cat()).pv.deepseek; tries.length = 0;
+r = await P('aic_use', { v: 'deepseek', model: 'deepseek-v9-pro' });
+ok('换模型：真的用新模型问了一次，带着工具；厂家报的名字带回来', tries.length === 1 && tries[0].j.model === 'deepseek-v9-pro' && tries[0].j.tools.length === 1 && r.rm === 'deepseek-v9-pro-1214' && cfg().model === 'deepseek-v9-pro', [tries.length, r.rm, r.err]);
+r = await P('aic_use', { v: 'deepseek', model: 'gone-1' }); ok('厂家没有这个模型：不换，还是原来的', /没有这个模型/.test(r.err) && cfg().model === 'deepseek-v9-pro', r);
+r = await P('aic_use', { v: 'deepseek', model: 'notool-1' }); ok('不能用工具的模型：不换', /不能用工具/.test(r.err) && cfg().model === 'deepseek-v9-pro', r);
+r = await P('aic_use', { v: 'deepseek', model: 'alias-a' }); ok('厂家给的是别的模型：先不换，回来问', r.diff === true && r.rm === 'real-b' && cfg().model === 'deepseek-v9-pro', r);
+r = await P('aic_use', { v: 'deepseek', model: 'alias-a', force: true }); ok('用户说用这个才换', cfg().model === 'alias-a' && r.rm === 'real-b', r);
+await P('aic_use', { v: 'deepseek', model: 'deepseek-v9-pro' });
+r = await P('aic_get'); ok('DeepSeek 只有真的那几档（没有「中」）', JSON.stringify(r.list.find((z) => z.v === 'deepseek').efs) === '["off","low","high","max"]', r.list);
+r = await P('aic_eff', { v: 'deepseek', e: 'medium' }); ok('没有的档位选不了', /没有这一档/.test(r.err), r);
+tries.length = 0; r = await P('aic_eff', { v: 'deepseek', e: 'max' }); ok('换强度：用这一档真问了一次，回来想了多少', tries[0].j.reasoning_effort === 'max' && tries[0].j.thinking.type === 'enabled' && r.rt === 900 && r.list.find((z) => z.v === 'deepseek').ef === 'max', [tries[0] && tries[0].j, r.err]);
+reqs.length = 0; plan = [{ ev: [oai({ content: '答' }), { ...oai({}, 'stop'), usage: { total_tokens: 9, completion_tokens_details: { reasoning_tokens: 777 } } }] }]; await P('aic_send', { cid: c1, text: '难题' }); r = await done(c1); let la = r.l[r.l.length - 1];
+ok('下一句就按新的来：发出去的是新模型、新强度，回答记着强度和想了多少', reqs[0].j.model === 'deepseek-v9-pro' && reqs[0].j.reasoning_effort === 'max' && la.ef === 'max' && la.rt === 777 && la.m === 'deepseek-v9-pro', [reqs[0].j.model, reqs[0].j.reasoning_effort, la]);
+reqs.length = 0; plan = [danger('echo a'), fin()]; plan[0] = { ev: [oai({ tool_calls: [{ index: 0, id: 'e1', function: { name: 'run_command', arguments: '{"command":"echo a"}' } }] }), oai({}, 'tool_calls')] }; await P('aic_send', { cid: c1, text: '两步' }); await done(c1); ok('用工具的每一步都带着同一档', reqs.length === 2 && reqs.every((z) => z.j.reasoning_effort === 'max' && z.j.model === 'deepseek-v9-pro'), reqs.map((z) => z.j.reasoning_effort));
+badEff = 'low'; r = await P('aic_eff', { v: 'deepseek', e: 'low' }); ok('厂家不认：说用不了，还是原来那档', /「低」这一档用不了/.test(r.err) && !/用不了了/.test(r.err) && cfg().ef['deepseek-v9-pro'] === 'max', r); badEff = '';
+stuck = true; r = await P('aic_eff', { v: 'deepseek', e: 'off' }); ok('选了不想、其实还在想：不算换成', /关不掉思考/.test(r.err) && cfg().ef['deepseek-v9-pro'] === 'max', r); stuck = false;
+r = await P('aic_eff', { v: 'deepseek', e: 'off' }); reqs.length = 0; plan = [fin()]; await P('aic_send', { cid: c1, text: '快答' }); await done(c1); ok('不想：真的关掉', r.rt === 0 && reqs[0].j.thinking.type === 'disabled' && !('reasoning_effort' in reqs[0].j), [r.rt, reqs[0].j.thinking]);
+await P('aic_eff', { v: 'deepseek', e: 'high' }); plan = [{ st: 400, body: '{"error":{"message":"reasoning_effort high is no longer supported"}}' }, fin('偷偷答')]; await P('aic_send', { cid: c1, text: '半路' }); r = await done(c1); la = r.l[r.l.length - 1];
+ok('聊到一半厂家不认这一档：停下说清楚，不偷偷按默认的答', la.r === 'e' && la.t === '「高」这一档用不了 重新选思考强度' && plan.length === 1, la);
+await P('aic_use', { v: 'deepseek', model: 'deepseek-flash' }); r = await P('aic_get'); ok('强度每个模型各记各的：换到别的模型是自动', r.list.find((z) => z.v === 'deepseek').ef === null && cfg().ef['deepseek-v9-pro'] === 'high', r.list);
+reqs.length = 0; plan = [fin()]; await P('aic_send', { cid: c1, text: '默认' }); await done(c1); ok('自动：不带强度', !('reasoning_effort' in reqs[0].j) && !reqs[0].j.thinking, reqs[0].j.reasoning_effort);
+plan = [{ fn: async (res) => { sse(res, [oai({ content: '说着' })], false); await sleep(2500); sse(res, [oai({}, 'stop')]); } }]; await P('aic_send', { cid: c1, text: '慢' }); await wait(c1, (z) => z.live && z.live.t);
+const mid = [await P('aic_use', { v: 'deepseek', model: 'deepseek-v9-pro' }), await P('aic_eff', { v: 'deepseek', e: 'low' }), await P('aic_use', { v: 'doubao' })]; ok('正在回答时不让换模型、强度、厂家', mid.every((z) => /等它说完或者先停下/.test(z.err)) && cfg().model === 'deepseek-flash', mid); await done(c1);
+r = await P('aic_save', { v: 'openai', key: KEY, model: 'gpt-9', sudo: SU }); ok('OpenAI 走 Responses 接口', r.ok && tries[tries.length - 1].u === '/openai/responses' && r.list.find((z) => z.v === 'openai').efs.length === 6, r.err || tries[tries.length - 1].u);
+r = await P('aic_eff', { v: 'openai', e: 'xhigh' }); ok('OpenAI 强度', tries[tries.length - 1].j.reasoning.effort === 'xhigh' && r.list.find((z) => z.v === 'openai').ef === 'xhigh', r.err);
+echo = 'medium'; r = await P('aic_eff', { v: 'openai', e: 'high' }); ok('厂家说按别的档算的：不算换成', /厂家按「中」算的/.test(r.err) && JSON.parse(cat()).pv.openai.ef['gpt-9'] === 'xhigh', r); echo = '';
+await P('aic_use', { v: 'deepseek' });
 
 /* ---- 图片和文件 ---- */
 const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString('base64');
@@ -208,7 +253,7 @@ plan = [{ ev: cl([{ type: 'message_start', message: { usage: { input_tokens: 10,
 reqs.length = 0; const u0 = (await P('aic_get')).use; r = await P('aic_send', { cid: c2, text: '用 Claude' }); r = await done(c2);
 ok('Claude 做完', r.l[r.l.length - 1].t === 'Claude 好了' && r.use - u0 === 24, [r.l.slice(-1), r.use - u0]);
 q = reqs[0]; ok('Claude 的头和格式', q.u === '/claude/messages' && q.h['anthropic-version'] === '2023-06-01' && q.h['x-api-key'] === KEY && !q.h.authorization && q.j.max_tokens > 1000 && q.j.system[0].cache_control && q.j.tools[0].input_schema && !q.j.messages.some((z) => z.role === 'system'), q.j && Object.keys(q.j));
-q = reqs[1].j.messages; ok('Claude 工具结果带回去、思考块原样带回', q[q.length - 2].content[0].signature === 'SIG' && q[q.length - 2].content[2].input.command === 'echo CC' && q[q.length - 1].content.length === 2 && q[q.length - 1].content[0].tool_use_id === 'tu1' && /CC/.test(q[q.length - 1].content[0].content), q.slice(-2));
+q = reqs[1].j.messages; ok('Claude 工具结果带回去、思考块原样带回', q[q.length - 2].content[0].signature === 'SIG' && q[q.length - 2].content.map((z) => z.type).join() === 'thinking,text,tool_use,tool_use' && q[q.length - 2].content[1].text === '看看' && q[q.length - 2].content[2].input.command === 'echo CC' && q[q.length - 1].content.length === 2 && q[q.length - 1].content[0].tool_use_id === 'tu1' && /CC/.test(q[q.length - 1].content[0].content), q.slice(-2));
 ok('从别家换过来：不带别家的思考内容', !reqs[0].raw.includes('reasoning_content'));
 plan = [{ ev: [{ type: 'message_start', message: { usage: {} } }, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }] }, { ev: [{ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }] }]; await P('aic_send', { cid: c2, text: '忙' }); r = await done(c2, 20000);
 ok('Claude 忙：试一次还不行就说清楚', plan.length === 0 && /那边出错了/.test(r.l[r.l.length - 1].t), r.l.slice(-1));

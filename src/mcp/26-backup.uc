@@ -410,7 +410,7 @@ P.open_login = function(a) {
 	let o = null;
 	try { o = json(r.out); } catch (e) {}
 	if (type(o) != 'object') die('连不上官网，稍后再试；急的话在路由器后台终端运行 cmcp-logincode 拿一个应急登录码');
-	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了了：回到官网重新点「打开面板」');
+	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了：回到官网重新点「打开面板」');
 	let id = rand_str(8), sec = rand_str(32);
 	if (!id || !sec) die('生成手机钥匙失败，再试一次');
 	let d = devs_read();

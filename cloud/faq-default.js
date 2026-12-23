@@ -65,7 +65,7 @@ OpenWrt 21.02 这类自带老版本 ucode 的固件（比如部分 GL.iNet、iSt
 分流加进代理插件的规则一起删掉，只删面板加的。删完问一次要不要重启插件：会断网 10 到 30 秒，直接回车不重启，等插件下次重启才失效。分流设置和设备的固定 IP 留着，重装后接着用；彻底删除时一起删。`, '卸载 删除 不用了 移除 分流'),
 	Q('install-self', 'install', '不想用托管服务，可以吗？', `可以。用自己的 Cloudflare 账号和域名，或者只在家里局域网用。四个自建版本和教程都在 [GitHub](https://github.com/wznwzn123/openwrt-ai-panel)。`, '自建 自己的域名 Cloudflare 局域网 不用官网'),
 
-	Q('ai-clients-6', 'install', '能接哪些 AI？怎么接？', `AI 版的「AI 连接器地址」是一个标准的 MCP 连接器（远程、Streamable HTTP、不用登录），能添加远程 MCP 连接器的 AI 应用都能接。手机面板菜单「工具 → 接入 AI」里按你用的 AI 一步一步写好了，点「去复制地址」验证后就能复制。
+	Q('ai-clients-6', 'install', '能接哪些 AI？怎么接？', `AI 版的「AI 连接器地址」是一个标准的 MCP 连接器（远程、Streamable HTTP、不用登录），能添加远程 MCP 连接器的 AI 应用都能接。手机面板菜单「AI 助手 → 接入 AI」里按你用的 AI 一步一步写好了，点「去复制地址」验证后就能复制。
 
 - **Claude**（网页版加，App 里也能用）：设置 → 连接器 → 添加自定义连接器，填地址，不用填 OAuth
 - **ChatGPT**：在 [chatgpt.com/plugins](https://chatgpt.com/plugins) 点「+」→ 添加自定义 MCP 服务器，填地址，身份验证选「无需身份验证」（要看你的套餐和工作区是否允许）
@@ -75,7 +75,25 @@ OpenWrt 21.02 这类自带老版本 ucode 的固件（比如部分 GL.iNet、iSt
 - **编程工具**：Claude Code、Kimi Code 用 \`mcp add --transport http\` 命令，Cursor、TRAE 粘贴 JSON 配置；「AI 连接器地址」里能直接复制整条命令和配置
 
 元宝、Kimi、智谱清言、文心、DeepSeek 的 App 现在还不能自己加连接器。各家的菜单名会变，以应用里的为准。不管接哪个 AI，重启、改设置、装卸软件这类危险操作都要你在手机上点「允许」才执行。`, 'AI ChatGPT DeepSeek 通义千问 千问 豆包 Kimi Cherry Studio Cursor MCP 连接器 怎么接 支持哪些 接入 AI'),
-	Q('ai-api', 'install', '只有 API Key，没有订阅，怎么让 AI 管路由器？', `能用，路由器要装 AI 版。在面板「工具 → 接入 AI」点「去复制地址」，验证后复制「AI 连接器地址」。
+	Q('ai-chat-64', 'install', '在面板里直接跟 AI 聊，要准备什么？', `6.4 起，面板菜单「AI 助手」的「AI 对话(beta)」里能直接说话，让 AI 查问题、改设置。beta 就是测试版，遇到问题在「实时联系开发者」里说。哪个版本都能用，只有主账号能用。两种接法选一种：
+
+- **填 API Key**：DeepSeek、Kimi、智谱、通义千问、豆包、Claude、OpenAI、Gemini，或者任何 OpenAI 格式的接口（家里电脑上的 Ollama 也行）。按用量付费，钱直接付给厂家，跟我们无关
+- **用 ChatGPT 账号登录**：Plus 或 Pro 会员用套餐里的额度，不用 Key。登录完会跳到一个打不开的页面，这是正常的，把那个网址复制回面板就连上了。托管版暂时没有这一项
+
+Claude 不允许别的软件用会员账号，要么用 API Key，要么点「用 Claude 打开」，带着问题跳到你自己的 Claude 里问。
+
+**规矩跟 AI 连接器一样**：重启、改设置、装卸软件这些先在对话里问你，点「允许」才做；在「AI 能做什么」里能改。
+
+**换模型和思考强度**：点输入框下面的模型名。只列这个模型真有的档位，换的时候当场向厂家试一次，厂家认了才换。每条回答下面写着厂家报的模型名和想了多少 token；接第三方中转站的，它报的不一定是真的。
+
+**能发什么**：图片、视频（只看画面，不听声音）、PDF、Word、Excel、PPT 和文本。模型要能看图才看得懂图片。
+
+**存在哪**：Key 加密存在路由器上，备份被人拿到也解不开，AI 也读不到；刷固件以后要重新填。对话只在路由器内存里，最多 10 段，重启就没了。你说的话和路由器查到的内容直接发给你选的厂家，不经过我们的官网。
+
+**要花多少**：问一次大约 1.5 万到 3 万 token。默认每天最多用 100 万，点对话框下面的模型名能改。`, 'AI 助手 AI 对话 聊天 API Key ChatGPT 账号 Plus Pro DeepSeek Kimi 智谱 千问 豆包 Claude Gemini Ollama 面板里 token 上限 图片 视频 文件 打不开的页面 127.0.0.1'),
+	Q('ai-api', 'install', '只有 API Key，没有订阅，怎么让 AI 管路由器？', `最省事的是在面板里直接用（6.4 起）：菜单「AI 助手」点「填 API Key」，填好就能聊，不用装别的。
+
+想在别的软件里用，路由器要装 AI 版。在「AI 助手 → 接入 AI」点「去复制地址」，验证后复制「AI 连接器地址」。
 
 - 不写代码：用 **Cherry Studio**。在「模型服务」里填你的 API Key，在「MCP 服务器」里添加这个地址，类型选可流式传输的 HTTP。聊天时在输入框下面打开这个服务器，模型要选支持工具调用的
 - 写代码，用 Claude API：请求里加 mcp_servers，写法见 [Claude 的说明](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector)

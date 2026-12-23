@@ -361,6 +361,7 @@ function quickCfg() { try { const c = JSON.parse(store.get('rp_quick') || 'null'
 // 侧边栏里的一页：名字、图标
 function navFind(k) {
 	if (k === 'main') return { t: NAV_TOP.t, k, it: NAV_TOP };
+	if (k === 'aic') return { t: NAV_AI.t, k, it: NAV_AI };
 	for (const g of NAV) for (const it of g.items) {
 		const one = (x) => (Array.isArray(x) ? ('k:' + x[0] === k ? { t: x[1], k, path: x[0], it: x } : null) : x.p === k ? { t: x.t, k, it: x } : null);
 		const r = one(it); if (r) return r;
@@ -720,7 +721,7 @@ function quickEdit(onDone) {
 			if (b.dataset.qpage != null) {
 				// 侧边栏里的页面，按分组列出来；已经加过的、没权限的不列
 				const have = new Set(items.filter((k) => k.startsWith('p:')).map((k) => k.slice(2)));
-				const groups = [{ t: '', items: [NAV_TOP] }, ...NAV.map((g) => ({ t: g.g, items: g.items.flatMap((it) => (it.kids ? it.kids : [it])) }))].map((g) => ({ t: g.t, items: g.items.map((x) => { const k = Array.isArray(x) ? 'k:' + x[0] : x.p; const f = k && navFind(k); if (!f || !navOk(f) || have.has(k)) return null; const ic = NAV_IC[f.path || k]; return { v: k, ic: ic ? ic[0] : '<circle cx="12" cy="12" r="3"/>', t: f.t }; }).filter(Boolean) }));
+				const groups = [{ t: '', items: [NAV_TOP, NAV_AI].filter(pxShow) }, ...NAV.map((g) => ({ t: g.g, items: g.items.flatMap((it) => (it.kids ? it.kids : [it])) }))].map((g) => ({ t: g.t, items: g.items.map((x) => { const k = Array.isArray(x) ? 'k:' + x[0] : x.p; const f = k && navFind(k); if (!f || !navOk(f) || have.has(k)) return null; const ic = NAV_IC[f.path || k]; return { v: k, ic: ic ? ic[0] : '<circle cx="12" cy="12" r="3"/>', t: f.t }; }).filter(Boolean) }));
 				const v = await moreSheet({ t: '添加「打开某一页」' }, groups);
 				if (v && v !== 'close') { save([...items, 'p:' + v]); redo(); toast('已添加'); }
 			}
