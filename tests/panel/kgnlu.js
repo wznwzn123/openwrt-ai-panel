@@ -16,8 +16,8 @@ const show = (r) => r.acts.map((a) => (a.how ? '?' : '') + a.i + (macs(a) ? ':' 
 const acting = (r) => r.st === 'do' && r.acts.some((a) => /[dc]/.test(KG_I[a.i].k) && !a.how);
 let set = 1, n = 0, bad = [], harm = [], slow = 0;
 // KG_TXT=别的考题文件 node kgnlu.js -v：教新说法时单独考一份
-const run = () => { set = 1; n = slow = 0; bad = []; harm = [];
-for (const L of fs.readFileSync(process.env.KG_TXT || path.join(__dirname, 'kgnlu.txt'), 'utf8').split('\n')) {
+const run = (file) => { set = 1; n = slow = 0; bad = []; harm = [];
+for (const L of fs.readFileSync(file || process.env.KG_TXT || path.join(__dirname, 'kgnlu.txt'), 'utf8').split('\n')) {
 	if (!L.trim() || L[0] === '#') continue; if (L[0] === '@') { set = +L[1]; continue; }
 	let [t, e] = L.split(' => '); e = e.trim(); const ctx = { ...base, ...SET[set] }, m = /^\[(.+?)\]\s*(.*)$/.exec(t);
 	if (m) { t = m[2]; const [k, x] = m[1].split('='); ctx[k] = k === 'last' ? { i: x.split(':')[0], dev: [...(x.split(':')[1] || '')] } : true; }
@@ -38,6 +38,7 @@ ok(`${n} 句里听错还动手的不超过 4 句（现在 ${harm.length} 句）`
 ok(`对了 ${n - bad.length - harm.length} 句，至少 97%`, (n - bad.length - harm.length) / n >= 0.97, bad.join('\n   ')); if (process.argv[2] === '-v') console.log('   ' + bad.join('\n   '));
 ok('最慢的一句不到 60 毫秒', slow < 60, slow.toFixed(1) + ' 毫秒');
 kgOff(); run(); ok(`没有小模型也能用：只靠规则对 ${Math.round((n - bad.length - harm.length) / n * 100)}%，不少于 80%`, (n - bad.length - harm.length) / n > 0.8); load();
+if (!process.env.KG_TXT) { run(path.join(__dirname, 'kgnlu-new.txt')); ok(`没教过的 ${n} 句对了 ${n - bad.length - harm.length} 句，至少 95%，没有听错还动手的`, !harm.length && (n - bad.length) / n >= 0.95, harm.concat(bad).join('\n   ')); }
 // 自己教的话：说法一样就做，时间能换着说
 const T = { ...base, ...SET[2], taught: [{ say: ['让小孩歇会儿', '孩子休息一下'], acts: [{ i: 'pause', dev: ['c'], t: { min: 30 } }] }, { say: ['我要睡了'], acts: [{ i: 'ledoff' }, { i: 'pause', dev: ['c'] }] }] };
 let r = kgParse('我要睡了', T); ok('教过的话：几件事按顺序', r.st === 'do' && show(r) === 'ledoff+pause:c', show(r));
