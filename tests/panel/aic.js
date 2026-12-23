@@ -124,25 +124,26 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		const p2 = await c2.newPage(); p2.on('pageerror', (e) => problems.push('页面错误（小卡片）' + T + '：' + e.message));
 		await p2.addInitScript((t) => { localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
 		await p2.goto('http://localhost:8193/panel/?p=main'); await W(7500);
-		t = await p2.textContent('.modal').catch(() => '');
+		t = await p2.textContent('.modal', { timeout: 1500 }).catch(() => '');
 		ok('第一次打开：弹「AI 助手」小卡片（以后再说 / 去看看）' + T, /AI 助手/.test(t) && /会改东西的先问你/.test(t) && /以后再说/.test(t) && /去看看/.test(t), t.slice(0, 120));
 		ok('小卡片居中、不超过屏幕 70% 高' + T, await p2.evaluate(() => { const b = document.querySelector('.modal .modalbox'); if (!b) return false; const r = b.getBoundingClientRect(); return r.height <= innerHeight * 0.72 && r.left >= 0 && r.right <= innerWidth; }));
 		await p2.screenshot({ path: path.join(SHOT, `aic-${tag}-08-intro.png`) });
 		await p2.click('.modal [data-go]'); await W(1500);
 		ok('点「去看看」到 AI 助手' + T, await p2.isVisible('#p-aic'));
 		await p2.goto('http://localhost:8193/panel/?p=main'); await W(7000);
-		ok('再打开不再弹' + T, !/在面板里直接跟 AI 说话/.test(await p2.textContent('.modal').catch(() => '')));
+		ok('再打开不再弹' + T, !/在面板里直接跟 AI 说话/.test(await p2.textContent('.modal', { timeout: 1500 }).catch(() => '')));
 		await c2.close();
 	}
-	// 纯面板版、子账号：没有这一项、不弹
+	// 纯面板版、子账号：有这一项，不弹介绍
 	for (const [who, init] of [['纯面板版', { rp_ai: '0' }], ['子账号', { rp_ai: '1', rp_role: JSON.stringify({ role: 'sub', perms: ['sys', 'net'] }) }]]) {
 		S.ai = who !== '纯面板版'; S.role = who === '子账号' ? 'sub' : null;
 		const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 		const p3 = await c3.newPage();
 		await p3.addInitScript(([t, o]) => { localStorage.setItem('rp_token', t); for (const k in o) localStorage.setItem(k, o[k]); }, [TOK, init]);
 		await p3.goto('http://localhost:8193/panel/?p=main'); await W(7000);
-		ok(who + (who === '子账号' ? '：菜单没有「AI 助手」' : '：菜单有「AI 助手」（面板里能聊）'), (await p3.locator('#sidenav button[data-p="aic"]').count()) === (who === '子账号' ? 0 : 1));
-		ok(who + '：不弹小卡片', !/在面板里直接跟 AI 说话/.test(await p3.textContent('.modal').catch(() => '')));
+		ok(who + '：菜单有「AI 助手」（12/24 起家人也能跟かぐや说）', (await p3.locator('#sidenav button[data-p="aic"]').count()) === 1);
+		if (who === '子账号') { await p3.evaluate(() => document.querySelector('#sidenav button[data-p="aic"]').click()); await W(1500); ok('子账号：没有「接入 AI」那格', !(await p3.isVisible('#aiTab')) && !(await p3.isVisible('#axLink'))); }
+		ok(who + '：不弹小卡片', !/在面板里直接跟 AI 说话/.test(await p3.textContent('.modal', { timeout: 1500 }).catch(() => '')));
 		await c3.close();
 	}
 	await browser.close(); server.close();
