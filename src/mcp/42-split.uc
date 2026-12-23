@@ -760,7 +760,7 @@ function sp_cn_ask(doms) {
 	let out = {}, f = getenv('CMCP_SP_CNT');
 	if (f) { let m = cmcp_readj(f, {}); for (let d in doms) out[d] = m[d]; return out; }
 	if (!length(doms) || getenv('CMCP_SP_KIND')) return out;
-	let t = '/tmp/cmcp_cn.' + rand_str(8), c = 'mkdir ' + t + '; if ipset -n list china_ip_route >/dev/null 2>&1; then T() { ipset -q test china_ip_route "$1"; }; else T() { nft get element inet fw4 china_ip_route "{ $1 }"; }; nft list set inet fw4 china_ip_route >/dev/null 2>&1 || exit 0; fi; ' +
+	let t = '/tmp/cmcp_cn.' + rand_str(8), c = 'mkdir ' + t + '; if ipset -n list china_ip_route >/dev/null 2>&1; then T() { ipset -q test china_ip_route "$1"; }; else T() { nft get element inet $S "{ $1 }"; }; if nft list set inet fw4 china_ip_route >/dev/null 2>&1; then S="fw4 china_ip_route"; elif nft list set inet nikki china_ip >/dev/null 2>&1; then S="nikki china_ip"; else exit 0; fi; fi; ' +
 		'q() { for h in "$1" "www.$1"; do i=$(nslookup "$h" 223.5.5.5 2>/dev/null | awk \'/^Name/{f=1} f && /^Address/{x=$NF; if (x ~ /^[0-9.]+$/) {print x; exit}}\'); [ -n "$i" ] && { T "$i" >/dev/null 2>&1 && echo 1 > ' + t + '/$2 || echo 0 > ' + t + '/$2; return; }; done; }; ';
 	for (let i = 0; i < length(doms); i++) c += sprintf('q %s %d & ', shq(doms[i]), i);
 	// 最多等 6 秒，没问到的下次再问
@@ -787,6 +787,16 @@ function sp_cn(l) {
 		c[x[0]] = [v, now]; chg = true; out[x[0]] = v !== 0;
 	}
 	if (chg) { for (let k in keys(c)) if (now - (+c[k]?.[1] || 0) > 60 * 86400) delete c[k]; cmcp_writej(SP_CNF, c); }
+	return out;
+}
+// 开着「绕过中国大陆」时，确定没有大陆网址的（用户 12/23 选「只给有大陆网址的写」：Claude、ChatGPT 这些也标着「可能受绕过大陆影响」，跟它们没关系）。只看问过的结果，这里不问 DNS；没问到的照旧标
+function sp_fgn(o) {
+	let c = cmcp_readj(SP_CNF, {}), out = [];
+	if (type(c) != 'object') c = {};
+	let t = (k, ck, ds) => { if (type(c[ck]) == 'array' && c[ck][0] === 0 && !length(filter(ds, (d) => match(d, /\.cn$/)))) push(out, k); };
+	for (let a in sp_apps(o)) if (a[4] == null) t('app:' + a[0], 'app:' + a[0], a[2]); else if (!a[4]) push(out, 'app:' + a[0]);
+	for (let d in o.site) t('site:' + d, 'site:' + d, [d]);
+	for (let id in o.capp) { let ds = o.capp[id]?.doms ?? []; t('capp:' + id, 'capp:' + id + ':' + length(ds), ds); }
 	return out;
 }
 // cn：只要国内的（OpenClash）
@@ -1303,9 +1313,11 @@ function sp_nd_view(o) {
 	}
 	return r;
 }
-P.split_get = function() {
+P.split_get = function(a) {
 	let kind = sp_kind(), o = sp_read();
 	if (!kind) return { kind: null };
+	// 选代理之前问一下这几个网址有没有大陆的（没有就不弹确认框）
+	if (type(a?.cn) == 'array') { let l = []; for (let x in slice(a.cn, 0, 200)) { let d = sp_dom(x); if (d) push(l, d); } return { cn: length(l) ? sp_cn([['q:' + join(',', slice(sort(l), 0, 5)) + ':' + length(l), l]])['q:' + join(',', slice(sort(l), 0, 5)) + ':' + length(l)] : true }; }
 	sp_pend_gc(o, kind);
 	let cap = sp_cap(kind);
 	// 选的节点 / 策略组没了（o.orig）：还没重新选、没点 × 的才列（用户 12/23）
@@ -1336,9 +1348,9 @@ P.split_get = function() {
 			push(pv, { n, d: dm[n] ?? 0, sibs: length(sb.s) + length(sb.r), to: best, td: best ? dm[best] : 0, same: !!best && index(sb.s, best) >= 0 });
 		}
 	}
-	let own = sp_own(kind);
+	let own = sp_own(kind), byp = sp_byp(kind);
 	return {
-		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: gl, nd: sp_nd_view(o), pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
+		kind, pxn: SP_PXN[kind] ?? kind, cap, byp, fgn: byp?.on ? sp_fgn(o) : [], live, groups, main: sp_main(groups), pending: !!o.pending, moved: gl, nd: sp_nd_view(o), pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
 		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes, skip: node_skip_get(),
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
@@ -1956,6 +1968,8 @@ P.split_check = function() {
 		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; o.rsat = l; cmcp_writej(SP_F, o); sp_run(sp_restart_cmd(kind)); }
 		else sp_pend(o);
 	}
+	// 选了代理的里面哪些有大陆网址：没问过的问一次（记 30 天），列表里只给有的标出来
+	if (any) try { let b = sp_byp(kind); if (b.on && b.fix != 'ocpass') sp_byp_doms(o, true); } catch (e) {}
 	if (live && sp_clash(kind)) sp_refchk(kind, names);
 	o = sp_read();
 	if (!any) { if (length(o.nd) || length(o.orig) || length(o.sib)) { for (let k in ['nd', 'orig', 'sib', 'fl']) delete o[k]; cmcp_writej(SP_F, o); } return ret; }

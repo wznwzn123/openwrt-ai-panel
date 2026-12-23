@@ -180,6 +180,16 @@ try {
 		await u.cgi('split_check', {}, X); ok('旧版本写的、还没重启的：换新名字，照样提示重启，一个都不重新读', js(u).pending === true && !/cmcp_sp_a[012]\b/.test(u.rd(u.CUS)) && u.match('claude.ai') === T && u.match('foo.com') === H && u.rd(u.E + '/reload') === '' && u.rd(u.RUN) === '', u.rd(u.CUS));
 		const c1 = u.rd(u.CUS); await u.cgi('split_check', {}, X); ok('……下一分钟不再改', u.rd(u.CUS) === c1);
 	}
+	{ // 橙色标签只给有大陆网址的写（用户 12/23 14:2x 选）
+		const B = { CMCP_SP_BYP: JSON.stringify({ on: true, fix: 'ocpass' }) }, s = env('openclash'); s.px([['A', 'Selector']]); fs.writeFileSync(s.E + '/cn.json', JSON.stringify({ 'foreign.com': 0, 'weibo.com': 1, 'dual.com': 0 })); const X = { ...B, CMCP_SP_CNT: s.E + '/cn.json' };
+		for (const p of [{ app: { id: 'claude', t: 'A' } }, { app: { id: 'bilibili', t: 'A' } }, { site: { d: 'foreign.com', t: 'A' } }, { site: { d: 'weibo.com', t: 'A' } }, { site: { d: 'unknown.com', t: 'A' } }, { capp: { name: '甲', doms: ['foreign.com', 'dual.com'], t: 'A' } }, { capp: { name: '乙', doms: ['foreign.com', 'x.cn'], t: 'A' } }]) await s.cgi('split_set', p, X);
+		const g = (await s.cgi('split_get', {}, X)).result, f = g.fgn, id = (n) => 'capp:' + Object.keys(g.capp).find((k) => g.capp[k].name === n);
+		ok('确定没有大陆网址的列出来：Claude、国外网站、国外软件', f.includes('app:claude') && f.includes('app:chatgpt') && f.includes('site:foreign.com') && f.includes(id('甲')), JSON.stringify(f));
+		ok('……有大陆网址的、查不出来的不列', !f.includes('app:bilibili') && !f.includes('site:weibo.com') && !f.includes('site:unknown.com') && !f.includes(id('乙')), JSON.stringify(f));
+		ok('……没开绕过大陆：不用算', (await s.cgi('split_get', {}, { CMCP_SP_BYP: '{"on":false}' })).result.fgn.length === 0);
+		const q = async (l) => (await s.cgi('split_get', { cn: l }, X)).result.cn; ok('选之前问一下：国外的回 false，有大陆的、问不到的回 true，乱写的不出错', (await q(['foreign.com', 'dual.com'])) === false && (await q(['foreign.com', 'weibo.com'])) === true && (await q(['nope.com'])) === true && (await q(['$(reboot)', null, {}])) === true);
+		const n = env('nikki'); n.px([['A', 'Selector']]); const Y = { CMCP_SP_BYP: '{"on":true,"fix":null}', CMCP_SP_CNT: s.E + '/cn.json' }; await n.cgi('split_set', { site: { d: 'foreign.com', t: 'A' } }, Y); await n.cgi('split_check', {}, Y); ok('Nikki：每分钟检查时问一次，之后不标', (await n.cgi('split_get', {}, Y)).result.fgn.includes('site:foreign.com'));
+	}
 	{ // 名单更新
 		const s = env('openclash'); s.px([['G', 'Selector']]); await s.cgi('split_set', { app: { id: 'claude', t: 'G' } }); await s.cgi('split_restart');
 		ok('内置名单：claude.com、claudemcpcontent.com 都有（以前只有 3 个网址）', s.match('claude.com') === 'G' && s.match('www.claudemcpcontent.com') === 'G');

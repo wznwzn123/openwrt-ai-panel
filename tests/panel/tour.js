@@ -108,6 +108,14 @@ async function drag(page, x, y0, y1) {
 		await page.screenshot({ path: path.join(SHOT, 'tour-desktop.png') });
 		await ctx.close();
 	}
+	// 电脑窗口拉窄：鼠标拉不动页面，还是教「点这里刷新」（用户 12/23 14:36 问「有教电脑怎么刷新吗」，以前按宽度判断，窄窗口写成往下拉）
+	for (const [w, h] of [[700, 800], [390, 800]]) {
+		const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误（窄窗口）：' + e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); });
+		await page.goto('http://localhost:8173/panel/?p=home'); await W(6500); await page.click('.tournext'); await W(700);
+		const t = await page.textContent('.tourcard'); ok(`电脑窄窗口 ${w}：第 2 步是「点这里刷新」`, /点这里刷新/.test(t) && !/往下拉/.test(t) && /2 \/ 4/.test(t), t);
+		await page.screenshot({ path: path.join(SHOT, `tour-narrow-${w}.png`) }); await ctx.close();
+	}
 	// 自动化环境默认不出（不挡别的测试）
 	{
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const page = await ctx.newPage();

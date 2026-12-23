@@ -17,7 +17,7 @@ const fresh = (o = {}) => ({ calls: [], d: { kind: 'openclash', live: true, grou
 function handle(m, p) {
 	S.calls.push({ m, p });
 	const d = S.d;
-	if (m === 'split_get') return d;
+	if (m === 'split_get') return p.cn ? { cn: p.cn.some((x) => !/openai|chatgpt|foreign/.test(x)) } : d;
 	if (m === 'whoami' && S.role) return { ...mock.respond('whoami', p), role: S.role, perms: S.perms || [] };
 	if (m === 'split_learn') {
 		if (p.act === 'start') S.learn = { ip: p.ip, name: p.name, at: Date.now() / 1000, until: Date.now() / 1000 + 180, run: true, hosts: [], nohost: 0 };
@@ -430,6 +430,15 @@ const lay = (page) => page.evaluate(() => {
 		ok('软件选了代理：标「可能受绕过大陆影响」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
 		let l = await lay(page); ok('带标记的行不错位、名字不压到去向' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-app-${w}${dark ? '-dark' : ''}.png`) });
+		// 用户 12/23 14:2x 选「只给有大陆网址的写」：确定没有大陆网址的不标、不弹确认框
+		S.d.app.chatgpt = 'PROXY'; S.d.capp = { c1: { name: '国外软件', doms: ['foreign.example'], t: 'PROXY' }, c2: { name: '国内软件', doms: ['weibo.com'], t: 'PROXY' } }; S.d.fgn = ['app:chatgpt', 'capp:c1'];
+		await page.click('[data-st="dev"]'); await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(400);
+		ok('只给有大陆网址的标：ChatGPT、国外软件不标，国内软件、问不到的标' + T, (await tagOf('[data-sk="app"][data-sid="chatgpt"]')) === '' && (await tagOf('[data-sk="capp"][data-sid="c1"]')) === '自己加的' && /可能受绕过大陆影响/.test(await tagOf('[data-sk="capp"][data-sid="c2"]')) && (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响');
+		l = await lay(page); ok('……这一页不错位' + T, !l.length, l.join('；')); await page.screenshot({ path: path.join(SHOT, `split-fgn-${w}${dark ? '-dark' : ''}.png`) });
+		{ const n1 = S.calls.filter((c) => c.m === 'split_set').length; await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(500);
+			ok('……国外软件选节点：不弹确认框，直接设上' + T, !(await page.$('.modal')) && S.calls.filter((c) => c.m === 'split_set').length === n1 + 1 && S.d.app.chatgpt === '🇯🇵 日本 01');
+			S.d.fgn = []; S.d.app.chatgpt = ''; await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(400); await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(700);
+			ok('……还没查过的：先问路由器，没有大陆网址就不弹' + T, S.calls.some((c) => c.m === 'split_get' && c.p.cn && c.p.cn.includes('openai.com')) && !(await page.$('.modal')) && S.d.app.chatgpt === '🇯🇵 日本 01'); S.d.capp = {}; delete S.d.app.chatgpt; }
 		// 选代理：先弹确认框
 		let n0 = S.calls.filter((c) => c.m === 'split_set').length;
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);

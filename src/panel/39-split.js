@@ -101,6 +101,7 @@ function splAppList() {
 function splByp(k, id, t) {
 	const d = SPL.d, b = d && d.byp, px = SPL_PX(d);
 	if (!b || !b.on || !t || t === 'DIRECT' || k === 'own') return null;
+	if ((d.fgn || []).includes(k + ':' + id)) return null; // 确定没有大陆网址（用户 12/23 选「只给有大陆网址的写」）
 	const head = `${px} 开着「绕过中国大陆」\n`;
 	if (k === 'geo') return id === 'CN' ? { tag: '不生效', lock: `开着「绕过中国大陆」 选代理不生效\n要走代理 先在 ${px} 里关掉它` } : null;
 	if (k === 'dev') return { tag: '可能受绕过大陆影响', msg: head + '这台设备访问大陆网站还是直连' };
@@ -109,9 +110,12 @@ function splByp(k, id, t) {
 	return { tag: '可能受绕过大陆影响', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
 }
 // 选了代理时弹确认框：点「照样设置」才保存
-async function splBypOk(k, id, t, name) {
+async function splBypOk(k, id, t, name, doms) {
 	const w = splByp(k, id, t);
-	return !w || !w.msg || confirmBox(`「${name}」走${splName(t)}`, w.msg, '照样设置', false, { compact: true });
+	if (!w || !w.msg) return true;
+	// 还不知道有没有大陆网址：先问路由器，确定没有就不弹
+	if (doms && doms.length) try { if ((await P('split_get', { cn: doms }, 12000)).cn === false) return true; } catch (e) { /* 问不到：照旧弹 */ }
+	return confirmBox(`「${name}」走${splName(t)}`, w.msg, '照样设置', false, { compact: true });
 }
 function splRows() {
 	const d = SPL.d, own = splOwn(), OWN = '覆写里的';
@@ -311,12 +315,12 @@ async function splOwnCard(key) {
 }
 async function splOwnMove(keys) {
 	if (!keys.length) return;
-	if (!(await confirmBox('交给分流管', '从覆写里删掉这几行，改在分流里管。原文件先备份。重启后生效。', '交给分流管', false, { compact: true }))) return;
+	if (!(await confirmBox('交给分流管', '从覆写里删掉这几行，改在分流里管。原文件先备份。', '交给分流管', false, { compact: true }))) return;
 	try {
 		const r = await P('split_own_move', { keys }, 30000);
 		SPL.d = r; splRender();
 		const sk = r.skip || [];
-		toast(`已交给分流管 ${r.movedN || 0} 条` + (sk.length ? ` ${sk.length} 条搬不了：${sk[0]}` : ''));
+		toast(`已交给分流管 ${r.movedN || 0} 条` + (r.pending ? ` 重启 ${SPL_PX(r)} 后生效` : '') + (sk.length ? ` ${sk.length} 条搬不了：${sk[0]}` : ''));
 	} catch (e) { toast(e.message, true); }
 }
 async function splPick(k, id) {
@@ -339,7 +343,7 @@ async function splPick(k, id) {
 	if (r.x === 'del') { if (await confirmBox('删除 ' + id, '这个网站以后跟随全局。', '删除', true)) splSave({ site: { d: id, t: '' } }, '已删除'); return; }
 	if (r.x === 'edit') { const nd = await promptBox('改网址', '比如 example.com', id); if (nd && nd !== id) splSave({ site: { d: nd, old: id, t: cur } }, '已改网址'); return; }
 	if (r.t === cur) return;
-	if (!(await splBypOk(k, id, r.t, name))) return;
+	if (!(await splBypOk(k, id, r.t, name, k === 'site' ? [id] : k === 'app' ? d.apps.find((a) => a.id === id)?.doms : null))) return;
 	const body = k === 'dev' ? { dev: { mac: id, ip: d.devices.find((x) => x.mac === id)?.ip, name, t: r.t } } : { [k]: k === 'site' ? { d: id, t: r.t } : { id, t: r.t } };
 	splSave(body, `已设置：${name} → ${splName(r.t)}`);
 }
@@ -370,7 +374,7 @@ async function splCappAdd(pre) {
 	if (!f.doms.length) return toast('至少填一个网址', true);
 	const r = await splChoose(f.name + ' 走哪里', '');
 	if (!r || r.x) return;
-	if (!(await splBypOk('capp', '', r.t, f.name))) return;
+	if (!(await splBypOk('capp', '', r.t, f.name, f.doms))) return;
 	splSave({ capp: { name: f.name, doms: f.doms, t: r.t } }, '已添加：' + f.name);
 }
 async function splCappEdit(id) {
@@ -380,7 +384,7 @@ async function splCappEdit(id) {
 	if (r.x === 'del') { if (await confirmBox('删除 ' + c.name, '这个软件的网址以后跟随全局。', '删除', true)) splSave({ capp: { id, del: true } }, '已删除'); return; }
 	if (r.x === 'edit') { const f = await splCappForm({ id, ...c }); if (f && typeof f === 'object') splSave({ capp: { id, name: f.name, doms: f.doms } }, '已保存'); return; }
 	if (r.t === (c.t || '')) return;
-	if (!(await splBypOk('capp', id, r.t, c.name))) return;
+	if (!(await splBypOk('capp', id, r.t, c.name, c.doms))) return;
 	splSave({ capp: { id, t: r.t } }, `已设置：${c.name} → ${splName(r.t)}`);
 }
 /* 识别软件：选设备 → 路由器记 3 分钟它访问的网址（实时日志 + 连接列表，按 MAC 认 IPv4 和 IPv6）→ 按官网的「网址 → App」表认出软件，
@@ -433,7 +437,7 @@ async function splPickKnown(k) {
 	if ((SPL.d.apps || []).some((a) => a.id === k.id)) return splPick('app', k.id);
 	const r = await splChoose(k.name, '');
 	if (!r || r.x || !r.t) return;
-	if (!(await splBypOk('app', k.id, r.t, k.name))) return;
+	if (!(await splBypOk('app', k.id, r.t, k.name, SPL.tbl?.apps.find((a) => a[0] === k.id)?.[5]))) return;
 	splSave({ app: { id: k.id, t: r.t } }, `已设置：${k.name} → ${splName(r.t)}`);
 }
 function splLearnSheet() {

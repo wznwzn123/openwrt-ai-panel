@@ -1,12 +1,14 @@
 /* ---------- 6.0 新手引导（用户 11/26：第一次用的、升级到 6.0 的老用户都要有，怕不知道左上角图标是切换） ----------
-   4 步：左上角图标（菜单）、往下拉刷新（电脑上是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
+   4 步：左上角图标（菜单）、往下拉刷新（没有触摸屏的电脑是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
    每台手机只出一次（rp_tour6）；能跳过。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「必须更新」公告这些叠在一起。 */
 const TOUR_KEY = 'rp_tour6';
 function tourSteps() {
 	const wide = matchMedia('(min-width:900px)').matches && document.body.classList.contains('app');
+	// 鼠标拉不动页面：没有触摸屏的电脑，窗口再窄也是点「● 在线」刷新（用户 12/23 问「有教电脑怎么刷新吗」查出来的）
+	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点这里打开菜单', d: '所有页面都在菜单里，从这里切换。' },
-		wide ? { el: '#statusPill', t: '点这里刷新', d: '' } : { el: '#topbar', t: '往下拉刷新', d: '在页面最上面往下拉，松手就刷新。', pull: true },
+		click ? { el: '#statusPill', t: '点这里刷新', d: '' } : { el: '#topbar', t: '往下拉刷新', d: '在页面最上面往下拉，松手就刷新。', pull: true },
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
 		{ el: '#dock', t: '常用操作', d: '' },
 	];
