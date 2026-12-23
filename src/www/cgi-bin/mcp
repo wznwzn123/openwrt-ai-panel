@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.896fe634cc7fa169.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.86711691390cbe27.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -6617,6 +6617,8 @@ function st_lists_dir() {
  * 换了别家软件源、自己编译的固件用官方软件源、快照版固件过一阵再装，都会碰到。
  * 路由器的内核看包记录（opkg 和 apk 就是拿它比的），先看固件自带的那份（/rom）；两份不一样 = 已经被改坏过（moved） */
 function st_knum(v) { return v == null ? null : replace(v, /[-~].*$/, ''); } // 6.12.108~1-r1、5.15.150-1-abc → 6.12.108、5.15.150
+// 驱动自己的版本号：内核号后面可能还跟着驱动的号（kmod-oaf 6.12.108.6.1.2-r1），只取前三段
+function st_k3(v) { let m = match(v ?? '', /^[0-9]+\.[0-9]+\.[0-9]+/); return m ? m[0] : st_knum(v); }
 function st_krec(f, line, key) {
 	let s = '\n' + (readfile(f) ?? ''), i = index(s, '\n' + line + '\n');
 	if (i < 0) return null;
@@ -6643,7 +6645,7 @@ function st_apk_deps(idx, need) {
 		if (m) { need[n] ??= []; push(need[n], { v: m[2], feed: null, kind: 'dist' }); }
 		if (idx[n] && idx[n].ver == k.Version) { idx[n].deps = app_dep_names(k.Depends); idx[n].prv = k.Provides; }
 	}
-	if (!got) for (let n in keys(idx)) if (match(n, /^kmod-/)) need[n] = [{ v: st_knum(idx[n].ver), num: 1, feed: null, kind: 'dist' }];
+	if (!got) for (let n in keys(idx)) if (match(n, /^kmod-/)) need[n] = [{ v: st_k3(idx[n].ver), num: 1, feed: null, kind: 'dist' }];
 }
 // 别名（Provides）→ 哪些包提供它。有的软件源每个包都写（Kwrt 一万多个），只在有对不上的驱动时才整理
 function st_prov(I) {
@@ -6760,7 +6762,7 @@ function st_index(pm) {
 			if (!m) continue;
 			if (!idx[m[1]]) idx[m[1]] = { ver: m[2], size: 0, isize: 0, desc: '', deps: [], feed: null, kind: 'dist' };
 			// apk list 不写依赖：先看内核包和驱动的版本号，有对不上的再问 apk query（列表大，平时不问）
-			if (K && (m[1] == 'kernel' ? m[2] != K.ver : substr(m[1], 0, 5) == 'kmod-' && st_knum(m[2]) != K.num)) odd = true;
+			if (K && (m[1] == 'kernel' ? m[2] != K.ver : substr(m[1], 0, 5) == 'kmod-' && st_k3(m[2]) != K.num)) odd = true;
 		}
 		if (odd) st_apk_deps(idx, need);
 		let t = +trim(readfile(ST_DIR + '/apk_at') ?? '');
