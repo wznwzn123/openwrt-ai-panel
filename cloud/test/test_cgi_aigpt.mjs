@@ -77,7 +77,7 @@ ok('登录网址照 OpenAI 的写法', u.pathname === '/auth/authorize' && g.get
 const cb = (o) => 'http://127.0.0.1:1455/auth/callback?' + new URLSearchParams(o);
 r = await P('aic_gpt_done', { sudo: SU, url: 'https://chatgpt.com/' }); ok('粘贴错网址：说要哪个', /127.0.0.1:1455/.test(r.err), r);
 r = await P('aic_gpt_done', { sudo: SU, url: cb({ error: 'access_denied', state: g.get('state') }) }); ok('没点同意', /没有点同意/.test(r.err), r);
-r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C', state: 'old', client_id: 'app_1' }) }); ok('上一次的网址不认', /上一次/.test(r.err), r);
+r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C', state: 'old', client_id: 'app_1' }) }); ok('不是这台路由器给的网址不认', /过期了 从第 1 步/.test(r.err), r);
 tok.nonce = 'wrong'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C1', state: g.get('state'), client_id: 'app_1' }) }); ok('信息对不上（不是这次登录的）', /对不上/.test(r.err), r);
 tok.nonce = g.get('nonce'); tok.scope = 'openid'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C2', state: g.get('state'), client_id: 'app_1' }) }); ok('没同意用额度：说清楚', /没有同意用套餐额度/.test(r.err), r);
 ok('没登录成不留下', !(await P('aic_get')).list.length);
@@ -87,13 +87,19 @@ ok('没登录成不留下', !(await P('aic_get')).list.length);
 	tok.bad = 'invalid_grant'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D1', state: z.get('state'), client_id: 'oaiapp_A' }) });
 	const z2 = r.again && new URL(r.again).searchParams;
 	ok('被拒一次：自动给新的登录网址，用登记到的编号、换新的 state', z2 && z2.get('client_id') === 'oaiapp_A' && !z2.get('agent_name_hint') && z2.get('state') !== z.get('state') && z2.get('code_challenge') !== z.get('code_challenge') && JSON.parse(cat()).gc === 'oaiapp_A', r);
-	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D1', state: z.get('state'), client_id: 'oaiapp_A' }) }); ok('旧网址再粘贴一次不认', /上一次/.test(r.err), r);
+	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D1', state: z.get('state'), client_id: 'oaiapp_A' }) }); ok('用过的网址再粘贴一次不认', /过期了 从第 1 步/.test(r.err), r);
 	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D2', state: z2.get('state'), client_id: 'oaiapp_B' }) }); ok('回来的编号变了：不收，下次重新登记', /对不上/.test(r.err) && !JSON.parse(cat()).gc, r);
 	z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D3', state: z.get('state'), client_id: 'oaiapp_A' }) }); let z3 = new URL(r.again).searchParams;
 	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D4', state: z3.get('state') }) }); ok('连着被拒两次：说清楚、忘掉编号', /没通过这次登录/.test(r.err) && !JSON.parse(cat()).gc, r);
 	tok.bad = null; z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; tok.nonce = z.get('nonce'); tok.scope = 'openid chatgpt.tokens.use.direct';
 	tok.nomodel = true; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D5', state: z.get('state'), client_id: 'oaiapp_A' }) }); const e1 = r.err; tok.nomodel = false;
 	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D5', state: z.get('state'), client_id: 'oaiapp_A' }) }); ok('钥匙换到了、读模型没成：再点一次接着连上，不再拿用过的网址去换', !!e1 && r.ok && JSON.parse(cat()).pv.gpt.cid === 'oaiapp_A', { e1, r });
+	// 12/23 22:45 用户：点了两下弹出两层，粘贴的是前一次的网址，说「上一次登录的」。哪一次的都要认
+	{ const a = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams, b = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; tok.nonce = a.get('nonce');
+		r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D7', state: a.get('state'), client_id: 'oaiapp_A' }) }); const f = reqs.filter((x) => x.f.code === 'D7')[0].f;
+		ok('点了两次：粘贴前一次的网址也连得上，验证码用那一次的', a.get('state') !== b.get('state') && r.ok && createHash('sha256').update(f.code_verifier).digest('base64url') === a.get('code_challenge'), r);
+		for (let i = 0; i < 7; i++) await P('aic_gpt_start', { sudo: SU }); const L = JSON.parse(fs.readFileSync(M + '/aic/gl.json', 'utf8')).l; L[0].at -= 1900; fs.writeFileSync(M + '/aic/gl.json', JSON.stringify({ l: L }));
+		r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D8', state: L[0].state, client_id: 'oaiapp_A' }) }); ok('最多记 5 次，过了 30 分钟的不认', L.length === 5 && /过期了/.test(r.err), r); }
 	reqs.length = 0; await P('aic_del', { v: 'gpt' }); ok('退出：用换钥匙的那个编号，编号也忘掉', reqs[0].f.client_id === 'oaiapp_A' && reqs[0].f.token_type_hint === 'refresh_token' && !JSON.parse(cat()).gc, reqs[0]);
 	const q9 = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D6', state: q9.get('state'), client_id: 'dynamic_agent_client' }) }); ok('没给真编号：不拿通用编号去换', /没有给编号/.test(r.err), r);
 }

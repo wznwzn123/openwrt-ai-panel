@@ -495,12 +495,15 @@ function aic_unb64u(s) { s = replace(replace('' + s, /-/g, '+'), /_/g, '/'); whi
 function aic_form(o) { return join('&', map(keys(o), (k) => k + '=' + urlenc(o[k]))); }
 function aic_unurl(s) { return replace(replace(s, /\+/g, ' '), /%([0-9A-Fa-f][0-9A-Fa-f])/g, (m, h) => chr(hex(h))); }
 function aic_gpt_ok() { aic_own(); if (index(P.remote_flags()?.off ?? [], 'gpt') >= 0) die('ChatGPT 账号登录暂时关了'); } // 要关的时候 remote.json 的 off 里加 gpt，不用发版本
+// 正在登录的（最近 5 次、30 分钟内）：点了两下、关掉重开都会多出一次，哪一次的网址粘贴回来都认（12/23 22:45 用户：弹出两层，前一次的就连不上了）
+function aic_gls() { let l = aic_rd('gl.json', null)?.l, n = time(); return type(l) == 'array' ? filter(l, (x) => n - +(x?.at ?? 0) <= 1800) : []; }
+function aic_glput(g, gone) { let l = filter(aic_gls(), (x) => x.state != g.state); if (!gone) push(l, g); while (length(l) > 5) shift(l); aic_wr('gl.json', { l }); }
 function aic_gpt_url(n) { // 新的登录网址；n = 1：上一次被 OpenAI 拒了，这是自动再来的那次
 	let o = aic_set(), g = { state: seal_rand(16), nonce: seal_rand(16), ver: seal_rand(32), cid: o.gc ?? null, n: n ?? 0, at: time() };
 	writefile(AIC_D + '/gv', g.ver);
 	let x = substr(trim(sh('sha256sum ' + shq(AIC_D + '/gv') + '; rm -f ' + shq(AIC_D + '/gv')).out ?? ''), 0, 64);
 	if (!re_all(x, /^[0-9a-f]+$/) || length(x) != 64) die('路由器上没有 sha256sum 登录不了');
-	aic_wr('gl.json', g);
+	aic_glput(g);
 	return AIC_GA0 + '/authorize?' + aic_form({ client_id: g.cid ?? 'dynamic_agent_client', ...(g.cid ? {} : { agent_name_hint: 'OpenWrt AI Panel' }), response_type: 'code', redirect_uri: AIC_GR,
 		resource: 'https://api.openai.com/v1', scope: 'openid profile email offline_access resource.invoke ' + AIC_GS, state: g.state, nonce: g.nonce, code_challenge: aic_b64u(b64enc(hexdec(x))), code_challenge_method: 'S256' });
 }
@@ -526,8 +529,7 @@ function aic_gpt_put(o, t, cid) {
 }
 P.aic_gpt_done = function(a) {
 	aic_gpt_ok(); need_sudo(a, true); aic_dir();
-	let g = aic_rd('gl.json', null), u = trim('' + (a?.url ?? '')), q = {};
-	if (!g || time() - +(g.at ?? 0) > 1800) die('登录等太久了 从第 1 步重新来');
+	let g = null, u = trim('' + (a?.url ?? '')), q = {};
 	if (length(u) > 6000) die('这个网址不对');
 	u = replace(replace(u, /#.*$/, ''), /^[^?]*\?/, '');
 	for (let x in split(u, '&')) { let i = index(x, '='); if (i > 0) q[substr(x, 0, i)] = aic_unurl(substr(x, i + 1)); }
@@ -535,7 +537,8 @@ P.aic_gpt_done = function(a) {
 	let drop = () => { let o = aic_set(); if (o.gc) { delete o.gc; aic_set_save(o); } };
 	if (q.error) { if (q.error != 'access_denied') drop(); die(q.error == 'access_denied' ? '你在 OpenAI 那边没有点同意 重新登录一次' : 'OpenAI 那边没登录成：' + aic_u8(q.error_description ?? q.error, 120)); }
 	if (!q.code || !q.state) die('要复制地址栏里完整的网址 开头是 http://127.0.0.1:1455');
-	if (q.state != g.state) die('这个网址是上一次登录的 用刚刚这次的');
+	for (let x in aic_gls()) if (x.state == q.state) g = x;
+	if (!g) die('这个网址过期了 从第 1 步重新来');
 	let cid = q.client_id ?? g.cid;
 	if (!cid || cid == 'dynamic_agent_client' || !re_n(cid, /^[A-Za-z0-9_.:-]+$/, 4, 200)) die('OpenAI 没有给编号 重新登录一次');
 	if (g.cid && cid != g.cid) { drop(); die('OpenAI 给的信息对不上 重新登录一次'); }
@@ -543,7 +546,7 @@ P.aic_gpt_done = function(a) {
 	if (g.t) { let t = null; try { t = json(seal_dec(g.t)); } catch (e) {} if (t?.access_token) return aic_gpt_fin(g, cid, t); }
 	if (!g.cid) { let o = aic_set(); o.gc = cid; delete o.gh; aic_set_save(o); }
 	let t = aic_gpt_token({ grant_type: 'authorization_code', client_id: cid, code: q.code, code_verifier: g.ver, redirect_uri: AIC_GR, resource: 'https://api.openai.com/v1' });
-	if (!t) { if (!g.n) return { again: aic_gpt_url(1) }; drop(); unlink(AIC_D + '/gl.json'); die('OpenAI 没通过这次登录 过几分钟再从第 1 步来'); }
+	if (!t) { aic_glput(g, true); if (!g.n) return { again: aic_gpt_url(1) }; drop(); die('OpenAI 没通过这次登录 过几分钟再从第 1 步来'); }
 	// id_token 是直接从 OpenAI 的 https 接口拿的，不是别人转交的：核对发给谁、是不是这一次的
 	let i = null; try { i = json(aic_unb64u(split(t.id_token, '.')[1])); } catch (e) {}
 	let au = i?.aud; if (type(au) != 'array') au = [au];
@@ -551,7 +554,7 @@ P.aic_gpt_done = function(a) {
 	let sc = type(t.scope) == 'array' ? t.scope : split('' + (t.scope ?? ''), ' ');
 	if (index(sc, AIC_GS) < 0) die('登录了 但没有同意用套餐额度 重新登录一次 把那一项勾上');
 	t = { access_token: t.access_token, refresh_token: t.refresh_token, end: time() + (+(t.expires_in ?? 0) || 3600), email: '' + (i.email ?? '') };
-	g.t = seal_enc(sprintf('%J', t)); aic_wr('gl.json', g);
+	g.t = seal_enc(sprintf('%J', t)); aic_glput(g);
 	return aic_gpt_fin(g, cid, t);
 };
 aic_gpt_fin = function(g, cid, t) { // 钥匙到手以后：读模型、挑一个、存下

@@ -45,7 +45,7 @@ function api(m, p) {
 	if (m === 'ai_clients') return { ai: true, mode: S.mode, list: [{ n: 'claude-ai', t: now() - 300 }] };
 	if (m === 'ai_asks') return { ai: true, mode: 'ask', list: S.run && S.run.ask ? [{ ...S.run.ask, st: 'wait', src: 'chat', at: now() }] : [] };
 	if (m === 'sudo_local') { if (p.pw !== 'rootpw') E('密码不对，还能试 4 次'); return { sudo: SU, exp: Date.now() + 600e3 }; }
-	if (m === 'aic_gpt_start') { if (p.sudo !== SU) E('要先确认是你本人'); return { url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc' }; }
+	if (m === 'aic_gpt_start') { S.gs = (S.gs || 0) + 1; if (p.sudo !== SU) E('要先确认是你本人'); return { url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc' }; }
 	if (m === 'aic_gpt_done') { S.gd = (S.gd || 0) + 1; if (/code=BAD/.test(p.url)) return { again: 'https://auth.openai.com/api/accounts/authorize?client_id=oaiapp_1&state=abc' }; if (!/state=abc/.test(p.url)) E('这个网址是上一次登录的 用刚刚这次的'); S.list.push({ v: 'gpt', n: 'ChatGPT 账号', model: 'gpt-8.1', k4: '', ef: null, efs: ['off', 'low', 'medium', 'high', 'xhigh', 'max'], em: 'zh***@gmail.com' }); S.cur = 'gpt'; return { ok: true, ...pub() }; }
 	return undefined;
 }
@@ -108,7 +108,11 @@ function zip(files) {
 		await page.fill('.modal [data-pw]', 'rootpw'); await page.click('.modal [data-ok]'); await W(900);
 		ok('Key 错了：说清楚，填的还在' + T, /不认这个 Key/.test(await page.textContent('body')) && (await page.inputValue('[data-f="key"]')) === 'sk-bad-1234567'); await page.click('.modal:not(.closing) [data-v="close"]'); await W(500);
 		/* ChatGPT 登录说明 */
-		await page.click('#axBody [data-ax="gpt"]'); await W(900); t = await page.textContent('.modal');
+		// 12/23 22:45：手快连点两下只弹一层；登录页也只开一个
+		S.gs = 0; await page.evaluate(() => { const b = document.querySelector('#axBody [data-ax="gpt"]'); b.click(); b.click(); }); await W(900); await page.evaluate(() => document.querySelector('#axBody [data-ax="gpt"]').click()); await W(300);
+		ok('连点几下「用 ChatGPT 账号登录」：只弹一层、只问一次' + T, (await page.$$('.modal:not(.closing) [data-gpt]')).length === 1 && S.gs === 1, (await page.$$('.modal')).length + ' ' + S.gs);
+		ok('连点两下「打开登录页」：第二下不开' + T, await page.evaluate(() => { const a = document.querySelector('.modal a[data-go]'), o = []; const h = (e) => { if (e.target === a) { o.push(e.defaultPrevented); e.preventDefault(); } }; document.addEventListener('click', h); a.click(); a.click(); document.removeEventListener('click', h); return o.join() === 'false,true'; }));
+		t = await page.textContent('.modal');
 		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /去 OpenAI 登录 点同意/.test(t) && /打不开的页面/.test(t) && /这是正常的/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
 		await lay('ChatGPT 登录'); await shot('gpt');
 		ok('写清楚在哪断开、在哪限额' + T, /退出登录/.test(t) && /安全和登录/.test(t) && /限额/.test(t), t);

@@ -497,9 +497,11 @@ async function axSave(f, close) {
 }
 // ChatGPT 账号登录（用户 17:24：「记得在这种专用的连接页面补个说明」）
 async function axGpt() {
-	const r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号').catch((e) => { toast(e.message, true); return null; });
+	// 路由器出网址要一两秒：这时候再点不再弹第二层，等的时候右上角转圈
+	if (AX.gpt || document.querySelector('.modal [data-gpt]')) return; AX.gpt = true;
+	let r = null; try { await busy(null, async () => { r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号'); }); } finally { AX.gpt = false; }
 	if (!r) return;
-	modal(`<div class="sheethead"><div class="aishd">${axMono('gpt')}<div><h3>用 ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>用 ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
 	<ol class="aisteps"><li><span class="ainum">1</span><div><b>去 OpenAI 登录 点同意</b><span class="muted">要 Plus 或 Pro。密码只在 OpenAI 的网站上输，面板看不到</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳到一个打不开的页面</b><span class="muted">这是正常的，说明登录好了。网址开头是 http://127.0.0.1:1455</span></div></li>
 	<li><span class="ainum">3</span><div><b>复制地址栏里的整个网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连上</button></div></li></ol>
@@ -508,8 +510,9 @@ async function axGpt() {
 		const t = m.querySelector('[data-u]'), b = m.querySelector('[data-ok]'), lk = m.querySelector('[data-go]'), go = () => { if (b.disabled) return; if (!t.value.trim()) return t.focus(); // 粘贴会自动提交，再点「连上」不重复交（网址只能用一次）
 			busy(b, async () => { const x = await axSec('aic_gpt_done', { url: t.value.trim() }, 90000, '登录 ChatGPT 账号'); if (!x) return;
 				// OpenAI 没认这一次：路由器已经换好新的登录网址，从第 1 步再点一次
-				if (x.again) { lk.href = x.again; lk.textContent = '再登录一次'; t.value = ''; lk.scrollIntoView({ block: 'center', behavior: 'smooth' }); lk.classList.add('axpulse'); setTimeout(() => lk.classList.remove('axpulse'), 2400); toast('OpenAI 没通过这一次 点「再登录一次」', true); return; }
+				if (x.again) { at = 0; lk.href = x.again; lk.textContent = '再登录一次'; t.value = ''; lk.scrollIntoView({ block: 'center', behavior: 'smooth' }); lk.classList.add('axpulse'); setTimeout(() => lk.classList.remove('axpulse'), 2400); toast('OpenAI 没通过这一次 点「再登录一次」', true); return; }
 				close(null); axDone(x, '连上了 ChatGPT 账号'); }, '正在连接'); };
+		let at = 0; lk.onclick = (e) => { if (Date.now() - at < 3000) e.preventDefault(); else at = Date.now(); }; // 浏览器打开要一会儿，连点两下只开一个
 		b.onclick = go; t.onpaste = () => setTimeout(() => { if (/[?&]code=/.test(t.value) && /[?&]state=/.test(t.value)) go(); }, 30);
 	});
 }
