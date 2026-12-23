@@ -430,6 +430,10 @@ const lay = (page) => page.evaluate(() => {
 		ok('软件选了代理：标「可能受绕过大陆影响」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
 		let l = await lay(page); ok('带标记的行不错位、名字不压到去向' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-app-${w}${dark ? '-dark' : ''}.png`) });
+		// 还没生效的写什么时候生效（用户 12/23 16:27「不管怎么样都不用重启」）：自己会好的不写重启、好了自己收起来
+		{ const tx = () => page.textContent('#splBody .splpend').catch(() => ''); for (const [y, re, b] of [['start', /刚启动 1 分钟内自动生效/, false], ['busy', /配置正在更新 稍后自动生效/, false], ['mem', /内存不够 稍后自动再试/, true], [null, /重启 OpenClash 后生效/, true]]) {
+			S.d.pending = true; S.d.why = y; await page.reload(); await W(1500); const t = await tx(); ok(`还没生效（${y || '要重启'}）：写清楚${b ? '、有按钮' : '、没有重启按钮'}` + T, re.test(t) && !!(await page.$('#splRs')) === b, t); const l0 = await lay(page); ok(`……不错位（${y || '要重启'}）` + T, !l0.length, l0.join('；')); if (y) await page.screenshot({ path: path.join(SHOT, `split-why-${y}-${w}${dark ? '-dark' : ''}.png`) }); }
+		S.d.why = 'start'; await page.reload(); await W(1500); S.d.pending = false; S.d.why = null; await page.waitForFunction(() => !document.querySelector('#splBody .splpend'), null, { timeout: 25000 }).catch(() => {}); ok('……路由器那边好了：提示自己收起来、说一声' + T, !(await page.$('#splBody .splpend')) && /分流已生效/.test(await page.textContent('#toast'))); }
 		// 用户 12/23 14:2x 选「只给有大陆网址的写」：确定没有大陆网址的不标、不弹确认框
 		S.d.app.chatgpt = 'PROXY'; S.d.capp = { c1: { name: '国外软件', doms: ['foreign.example'], t: 'PROXY' }, c2: { name: '国内软件', doms: ['weibo.com'], t: 'PROXY' } }; S.d.fgn = ['app:chatgpt', 'capp:c1'];
 		await page.click('[data-st="dev"]'); await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(400);
@@ -443,7 +447,7 @@ const lay = (page) => page.evaluate(() => {
 		let n0 = S.calls.filter((c) => c.m === 'split_set').length;
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
 		const mt = await page.textContent('.modal');
-		ok('软件选节点：确认框写「「YouTube」走🇯🇵 日本 01」、网址加进不绕过名单、重启后生效、自己查 DNS 的 App 大陆部分还是直连' + T, /「YouTube」走🇯🇵 日本 01/.test(mt) && /OpenClash 开着「绕过中国大陆」/.test(mt) && /「不绕过」名单/.test(mt) && /重启后生效/.test(mt) && /微博/.test(mt) && /照样设置/.test(mt), mt.slice(0, 200));
+		ok('软件选节点：确认框写「「YouTube」走🇯🇵 日本 01」、网址加进不绕过名单、不用重启、自己查 DNS 的 App 大陆部分还是直连' + T, /「YouTube」走🇯🇵 日本 01/.test(mt) && /OpenClash 开着「绕过中国大陆」/.test(mt) && /「不绕过」名单/.test(mt) && !/重启/.test(mt) && /微博/.test(mt) && /照样设置/.test(mt), mt.slice(0, 200));
 		l = await lay(page); ok('确认框不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="false"]'); await W(400);
