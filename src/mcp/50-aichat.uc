@@ -430,6 +430,8 @@ P.aic_send = function(a) {
 	if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) die('今天用到上限了 点输入框下面的模型名能改');
 	let f = aic_free();
 	if (f != null && f < 20971520) die('路由器可用内存不到 20 MB 先不跑了 重启一下路由器再试');
+	// kx：前面かぐや直接做的事（12/24），一起带给 AI，不显示在对话里
+	let kx = aic_u8(trim('' + (a?.kx ?? '')), 3000);
 	let t = trim(aic_u8('' + (a?.text ?? ''))), ids = type(a?.att) == 'array' ? slice(a.att, 0, 12) : [], att = aic_rd('att.json', {});
 	if (length(t) > 60000) die('一句话太长了 存成文件再发');
 	let c = a?.cid ? aic_conv(a.cid) : null, now = time();
@@ -442,7 +444,7 @@ P.aic_send = function(a) {
 		if (!c) c = { id: rand_str(10), t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : al[0].n, 60), at: now, l: [] };
 		for (let x in al) att[x.id].cid = c.id;
 		if (length(al)) aic_wr('att.json', att);
-		push(c.l, { r: 'u', t, at: now, ...(length(al) ? { a: al } : {}) });
+		push(c.l, { r: 'u', t, at: now, ...(length(al) ? { a: al } : {}), ...(length(kx) ? { kx } : {}) });
 	}
 	c.at = now;
 	aic_wr('c_' + c.id + '.json', c);
@@ -633,6 +635,7 @@ function aic_turns(c, noimg) {
 		let x = l[i];
 		if (x.r == 'u') {
 			let t = x.t, im = [];
+			if (length(x.kx ?? '')) t = '（这句之前，面板自带的助手已经做过这些，供参考：\n' + x.kx + '\n）\n\n' + (length(t) ? t : '看看这个');
 			for (let f in x.a ?? []) {
 				if (f.k == 'txt') { let d = readfile(AIC_D + '/a_' + f.id); t += '\n\n【文件 ' + f.n + '】\n' + (d ?? '（已经清掉了）') + '\n【文件结束】'; }
 				else if (ims[i] && stat(AIC_D + '/a_' + f.id)) push(im, { id: f.id, mime: aic_rd('att.json', {})[f.id]?.mime ?? 'image/jpeg' });

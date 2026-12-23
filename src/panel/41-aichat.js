@@ -14,7 +14,6 @@ const axPv = (v) => AX_PV.find((x) => x.v === v) || { v, n: v, m: '?', c: '#8e8e
 const AX_T = { router_status: '看状态', list_proxy_groups: '看节点', test_delay: '测节点', switch_proxy: '换节点', set_mode: '换模式', list_connections: '看连接', close_connections: '断开连接', list_rules: '看规则', get_logs: '看代理日志', get_custom_rules: '看自定义规则',
 	set_custom_rules: '改自定义规则', restore_custom_rules: '还原自定义规则', restart_openclash: '重启 OpenClash', openclash_log: '看 OpenClash 日志', oaf_show: '看应用过滤', oaf_find_app: '找应用', oaf_uci: '改应用过滤', system_info: '看系统', net_speed: '看网速', device_list: '看设备', network_info: '看网络',
 	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', run_command: '执行命令', reboot_router: '重启路由器' };
-const AX_Q = [['<path d="M4 13a8 8 0 0 1 16 0"/><path d="M12 13l4-3.5"/>', '网速慢 帮我查原因'], ['<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', '现在谁在用流量'], ['<path d="M5 7h14M5 12h9M5 17h5"/>', '看看今天的日志有没有问题'], ['<path d="M4 8h13l-3-3M20 16H7l3 3"/>', '挑一个最快的节点换上']];
 const AX_IC = {
 	hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', add: '<path d="M12 5v14M5 12h14"/>', dn: '<path d="M6 9l6 6 6-6"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', no: '<path d="M7 7l10 10M17 7L7 17"/>',
 	send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>', cam: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.5-2h4.8l1.5 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/>',
@@ -51,7 +50,8 @@ async function axSec(m, a, t, why) {
 async function loadAi() {
 	if (!store.get('rp_axv')) { store.set('rp_axv', '1'); try { renderNav(); } catch (e) {} } // 菜单里的「新」看过就去掉
 	axHead();
-	if (!axOwn()) { $('axBody').innerHTML = '<section class="card empty">只有主账号能用 AI 助手</section>'; return; }
+	kyLoad().catch(() => {}); // かぐや：设备、节点、教过的话（42-kaguya.js）
+	if (!axOwn()) { AX.tab = 'chat'; AX.d = { list: [], cur: null, hist: [] }; axView(); return; } // 家人：只有かぐや，交给 AI 只有主账号能用
 	const con = AX.tab === 'link' && axCon() ? loadAic() : null;
 	if (!AX.d && !$('axBody').firstChild) $('axBody').innerHTML = '<div class="axsk skel" aria-hidden="true"><i></i><i></i><i></i></div>';
 	try { AX.d = await P('aic_get', {}, 20000); AX.err = ''; AX.use = AX.d.use; } catch (e) { AX.err = e.message; if (!AX.d) { axView(); return con; } }
@@ -69,10 +69,11 @@ function axTab(t, quiet) {
 }
 function aiLink() { if (page === 'aic') return axTab('link'); axTab('link', true); go('aic'); } // 直接到「接入 AI」那一格
 function axHead() {
-	const ch = AX.tab === 'chat', on = ch && AX.view === 'chat';
+	const ch = AX.tab === 'chat', on = ch && AX.view === 'chat', own = axOwn();
+	$('aiTab').classList.toggle('hidden', !own);
 	$$('#aiTab .chip').forEach((b) => b.classList.toggle('on', b.dataset.axt === AX.tab));
 	requestAnimationFrame(() => { try { segPlace($('aiTab')); } catch (e) {} });
-	$$('#p-aic .axhead .axib').forEach((b) => b.classList.toggle('hidden', !on));
+	$$('#p-aic .axhead .axib').forEach((b) => b.classList.toggle('hidden', !on || (b.dataset.ax === 'hist' ? !own || !(AX.d && AX.d.cur) : !AX.l.length && !KY.l.length)));
 	$('axBody').classList.toggle('hidden', !ch); $('axLink').classList.toggle('hidden', ch); $('axApp').classList.toggle('hidden', !axCon());
 	$('p-aic').classList.toggle('axchat', on);
 	if (page === 'aic') document.body.classList.toggle('chatp', ch);
@@ -81,34 +82,30 @@ const axStop = () => { clearTimeout(AX.timer); AX.timer = 0; };
 const axRow = (at, ic, t, s, r) => `<button class="file" type="button" ${at}>${ic}<div><b>${esc(t)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><span class="muted">${r || '›'}</span></button>`;
 const axGptOk = () => !REMOTE_OFF.has('gpt') && !(AX.d.list || []).some((x) => x.v === 'gpt' && !x.lost);
 function axView() {
-	const box = $('axBody'); if (!box || !axOwn()) return;
+	const box = $('axBody'); if (!box) return;
 	if (AX.err && !AX.d) { AX.view = 'err'; const h = `<section class="card empty">读不到：${esc(AX.err)}<div style="margin-top:12px"><button class="btn sm" type="button" data-ax="reload">重试</button></div></section>`; box.innerHTML = h; $('axLk').innerHTML = AX.tab === 'link' ? h : ''; axHead(); return; }
 	const d = AX.d;
+	if (!axOwn()) $('axLk').innerHTML = ''; else
 	// 接入 AI 这一格：面板里用的
 	$('axLk').innerHTML = `<div class="sectitle"><b>在面板里聊</b></div><section class="card list axways">${(d.list || []).map((x) => axRow(`data-ax="one" data-pv="${x.v}" data-k="w-${x.v}"`, axMono(x.v), x.n, x.lost ? '要重新填' : [x.model, x.em || (x.k4 ? 'Key …' + x.k4 : '')].filter(Boolean).join(' · '), x.v === d.cur ? '正在用 ›' : '›')).join('')}
 		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}
 		${axCon() ? '' : axRow('data-ax="mode" data-k="w-m"', `<span class="aimono s" style="--c:#5e5ce6">${axSvg('ok', 2.6)}</span>`, 'AI 能做什么', axModeT(d.mode))}</section>`;
-	if (!d.cur) { // 还没接：三种接法
-		AX.view = 'none';
-		box.innerHTML = `<div class="axhi axno"><h2>先接一个 AI</h2><section class="card list axways">${axGptOk() ? axRow('data-ax="gpt"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}${axCon() ? axRow('data-ax="claude"', axMono('claude'), '用 Claude 打开', '用你的 Claude 账号') : ''}</section></div>`;
-		axHead(); return;
-	}
 	if (AX.view !== 'chat') {
 		AX.view = 'chat';
 		box.innerHTML = `<div class="axlist" id="axList" data-nomx></div>
 		<div class="chbox axbox"><div class="axatt hidden" id="axAtt" data-nomx></div>
-		<div class="chin"><button type="button" data-ax="plus" aria-label="加图片、视频或文件" title="加图片、视频或文件">${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="让 AI 帮你看看" aria-label="跟 AI 说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
-		<div class="axft" data-nomx><button class="axmd" type="button" data-ax="menu"></button><span id="axFt"></span></div></div>`;
+		<div class="chin"><button type="button"${axOwn() ? '' : ' hidden'} data-ax="plus" aria-label="加图片、视频或文件" title="加图片、视频或文件">${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="跟かぐや说" aria-label="跟かぐや说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
+		<div class="axft" data-nomx><button class="axmd" type="button" data-ax="menu"></button><button type="button" class="kywhat" data-kys="help">能说什么 ›</button><span id="axFt"></span></div></div>`;
 		const t = $('axText'); t.value = AX.draft; t.oninput = () => { AX.draft = t.value; axGrow(); };
 		t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover) and (pointer:fine)').matches) { e.preventDefault(); axSend(); } };
-		t.onpaste = (e) => { const f = [...((e.clipboardData && e.clipboardData.files) || [])]; if (f.length) { e.preventDefault(); axAdd(f); } };
-		axGrow(); axAttDraw();
+		t.onpaste = (e) => { if (!axOwn()) return; const f = [...((e.clipboardData && e.clipboardData.files) || [])]; if (f.length) { e.preventDefault(); axAdd(f); } };
+		axGrow(); axAttDraw(); kyBg();
 		AX.drawn = 0;
 	}
 	axHead(); axDraw(true);
 }
 const axGrow = () => { const t = $('axText'); if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight) + 'px'; };
-function axNew(quiet) { axStop(); Object.assign(AX, { cid: '', l: [], on: false, live: null, step: null, ask: null, ty: null, t: '', drawn: 0 }); if (!quiet) axDraw(true); }
+function axNew(quiet) { axStop(); if (KY.pend) KY.pend.done(null); if (!quiet || AX.cid) { KY.l = []; KY.note = []; } Object.assign(AX, { cid: '', l: [], on: false, live: null, step: null, ask: null, ty: null, t: '', drawn: 0 }); if (!quiet) axDraw(true); }
 function axOpen(cid, quiet) { axNew(true); AX.cid = cid; if (!quiet) { axDraw(true); axPoll(); } }
 
 /* ---- 对话 ---- */
@@ -177,15 +174,20 @@ function axGrowBox(el, fn) {
 function axDraw(full) {
 	const box = $('axList'); if (!box || AX.view !== 'chat') return;
 	const d = AX.d, cur = (d.list || []).find((x) => x.v === d.cur) || {}, near = axNear();
-	const md = document.querySelector('#axBody .axmd'), mh = `<span class="ell">${esc(cur.v === 'gpt' ? 'ChatGPT · ' + (cur.model || '') : (cur.n || '') + ' · ' + (cur.model || ''))}</span>${axSvg('dn', 3)}`;
+	// 左下角：听不懂的现在交给谁、想多深；没接的写一句，点开能接
+	const ai = kyAi(), md = document.querySelector('#axBody .axmd'), mh = `<span class="ell">${esc(ai ? (cur.v === 'gpt' ? 'ChatGPT' : cur.n || '') + (cur.ef ? ' ' + axEfT(cur.ef) : '') : d.cur ? '没交给 AI' : '还没接 AI')}</span>${axSvg('dn', 3)}`;
+	md.classList.toggle('hidden', !axOwn()); document.querySelector('#axBody .kywhat').classList.toggle('hidden', ai);
 	if (md._h !== mh) { md._h = mh; md.innerHTML = mh; }
-	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; }
+	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; }
 	// 空的：先给几个能直接点的
-	if (!AX.cid && !AX.l.length) {
-		if (!box.querySelector('.axhi')) box.innerHTML = `<div class="axhi"><h2>想让它做什么？</h2><div class="axqs">${AX_Q.map(([i, t]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span>${esc(t)}</span></button>`).join('')}</div></div>`;
+	if (!AX.cid && !AX.l.length && !KY.l.length) {
+		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kyHome(); }
 	} else { const hi = box.querySelector('.axhi'); if (hi) hi.remove(); }
 	const lost = cur.lost ? '刷过固件 要重新填一次 Key' : '';
+	// かぐや 自己做的那几条：整页重画时按原来的先后放回去（平时是直接接在后面的）
+	const kyIn = (n) => { if (!full) return; while (AX.kyn < KY.l.length && KY.l[AX.kyn].at <= n) box.appendChild(KY.l[AX.kyn++].el); };
 	for (; AX.drawn < AX.l.length; AX.drawn++) {
+		kyIn(AX.drawn);
 		const x = AX.l[AX.drawn], anim = !full;
 		if (x.r === 't') {
 			let g = box.lastElementChild; if (AX.wait && g === AX.wait) { AX.wait.remove(); AX.wait = null; g = box.lastElementChild; }
@@ -200,6 +202,7 @@ function axDraw(full) {
 		if (AX.wait) { AX.wait.remove(); AX.wait = null; }
 		const n = axNode(x); box.appendChild(anim && x.r !== 'u' ? axIn(n) : n);
 	}
+	kyIn(1e9);
 	// 正在写的字
 	const lt = AX.on && AX.live && AX.live.t;
 	if (lt) {
@@ -230,7 +233,7 @@ function axDraw(full) {
 	if (!AX.on && last && last.r === 'e' && last.t !== '已停下') { const e = box.querySelectorAll('.axer'), z = e[e.length - 1]; if (z) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.dataset.ax = /重新填|不认这个 Key|重新登录/.test(last.t) ? 'rekey' : /重新选思考强度/.test(last.t) ? 'eff' : 'retry'; b.textContent = b.dataset.ax === 'rekey' ? (d.cur === 'gpt' ? '重新登录' : '重新填') : b.dataset.ax === 'eff' ? '重新选' : '重试'; z.appendChild(b); } }
 	axImgs(box);
 	const s = $('axSend'), stop = AX.on ? '1' : ''; if (s && s.dataset.stop !== stop) { s.dataset.stop = stop; s.innerHTML = stop ? '<span class="axsq"></span>' : axSvg('send', 2.1); s.setAttribute('aria-label', stop ? '停下' : '发送'); s.title = stop ? '停下' : '发送'; }
-	const ft = $('axFt'), f = lost || (AX.fails > 2 ? '连不上路由器 正在重试' : `今天 ${axWan(AX.use)}${d.cap ? ' / ' + axWan(d.cap) : ''} token`); if (ft && ft.textContent !== f) { ft.textContent = f; ft.classList.toggle('bad', !!lost || AX.fails > 2); }
+	const ft = $('axFt'), f = ai && lost ? lost : AX.fails > 2 ? '连不上路由器 正在重试' : ai ? `今天 ${axWan(AX.use)}${d.cap ? ' / ' + axWan(d.cap) : ''} token` : ''; if (ft && ft.textContent !== f) { ft.textContent = f; ft.classList.toggle('bad', !!lost || AX.fails > 2); }
 	if (near || full) axDown(!full);
 }
 // 字从一段一段变成一个个出来：落后得越多出得越快，约 0.9 秒追上
@@ -297,16 +300,27 @@ function axPoll(ms) {
 	}, ms == null ? 0 : ms);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && axOnp() && AX.cid) axPoll(); });
-async function axSend(retry) {
+async function axSend(retry, toAi) {
 	if (AX.busy) return;
 	if (AX.on) { AX.busy = true; try { await P('aic_stop', {}, 15000); } catch (e) { toast(e.message, true); } AX.busy = false; return axPoll(200); }
 	const t = $('axText'), text = t.value.trim();
 	if (!retry && AX.att.some((a) => a.st === 'run')) return toast('还在处理附件 好了再发');
 	const att = AX.att.filter((a) => a.st === 'ok');
 	if (!retry && !text && !att.length) return t.focus();
+	// 先给かぐや：常用的话她直接做；带了图片、文件的一律交给 AI（不能因为字像「关灯」就只关灯）
+	if (!retry && !toAi) {
+		if (att.length && !kyAi()) { const b = kyRow(); kyTx(b, '看图片和文件要接 AI，附件先留着，接好直接能发'); kyChips(b, [AX.d.cur ? ['交给 AI', kyAiSheet, 1] : ['接一个 AI', () => aiLink(), 1]]); return; }
+		if (!att.length) {
+			AX.busy = true; let own = true; t.value = ''; AX.draft = ''; axGrow();
+			try { own = await kyHear(text); } catch (e) { handleErr(e); } AX.busy = false;
+			if (own !== false) return; t.value = text; AX.draft = text;
+		}
+	}
+	if (!AX.d.cur) return aiLink();
+	const kx = retry ? '' : kyFor();
 	AX.busy = true; const s = $('axSend'); s.disabled = true;
 	try {
-		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids }, 30000);
+		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids, kx: kx || undefined }, 30000);
 		if (!retry) { att.forEach((a) => a.ids.forEach((id, i) => { if (a.src[i]) AX.img[id] = a.src[i]; })); AX.att = []; axAttDraw(); t.value = ''; AX.draft = ''; axGrow(); }
 		if (AX.cid !== r.cid) { AX.cid = r.cid; AX.l = []; }
 		if (retry) { while (AX.l.length && AX.l[AX.l.length - 1].r === 'e') AX.l.pop(); axDraw(true); }
@@ -530,22 +544,7 @@ function axClaude() {
 	});
 }
 
-/* ---- 点模型名：换一家、换模型、AI 能做什么、每天最多用 ---- */
-async function axMenu() {
-	const d = AX.d, cur = d.list.find((x) => x.v === d.cur) || {}, v = await moreSheet({ t: cur.n || 'AI 对话', sub: cur.model }, [
-		{ items: [cur.lost ? null : { v: 'model', ic: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', t: '换模型', sub: cur.model }, cur.lost ? null : { v: 'eff', ic: '<path d="M9.5 18h5M10 21h4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.8.7 1.2 1.4 1.2 2.3h5c0-.9.4-1.6 1.2-2.3A6 6 0 0 0 12 3z"/>', t: '思考强度', sub: (cur.efs || []).length ? axEfT(cur.ef) : '这个模型不能调' }] },
-		{ t: '用哪家', items: [...d.list.map((x) => ({ v: 'p:' + x.v, ic: x.v === d.cur ? AX_IC.ok : '<circle cx="12" cy="12" r="8"/>', t: x.n, sub: x.lost ? '要重新填' : [x.model, x.em || (x.k4 ? 'Key …' + x.k4 : '')].filter(Boolean).join(' · ') })), { v: 'add', ic: AX_IC.add, t: '加一家' }] },
-		{ items: [{ v: 'mode', ic: '<path d="M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z"/>', t: 'AI 能做什么', sub: axModeT(d.mode) }, { v: 'cap', ic: '<path d="M4 13a8 8 0 0 1 16 0"/><path d="M12 13l4-3.5"/>', t: '每天最多用', sub: d.cap ? axWan(d.cap) + ' token' : '不限' }, axCon() ? { v: 'claude', ic: AX_IC.out, t: '用 Claude 打开' } : null] },
-	]);
-	if (!v || v === 'close') return;
-	if (v === 'model') return axModel(d.cur);
-	if (v === 'eff') return (cur.efs || []).length ? axEff(cur) : toast(cur.model + ' 不能调思考强度');
-	if (v === 'add') return aiLink();
-	if (v === 'claude') return axClaude();
-	if (v === 'mode') return axMode();
-	if (v === 'cap') return axCap();
-	if (v.startsWith('p:')) return axOne(v.slice(2));
-}
+/* ---- 一家：用它、换模型、换 Key、删掉（点左下角的模型名在 42-kaguyaset.js kyAiSheet）---- */
 async function axOne(v) {
 	const x = AX.d.list.find((y) => y.v === v), on = v === AX.d.cur, a = await moreSheet({ t: x.n, sub: x.model }, [{ items: [on || x.lost ? null : { v: 'use', ic: AX_IC.ok, t: '用这家' }, x.lost ? null : { v: 'model', ic: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', t: '换模型' }, { v: 'key', ic: AX_IC.key, t: v === 'gpt' ? '重新登录' : '换 Key' }] }, { items: [{ v: 'del', ic: AX_IC.bin, t: v === 'gpt' ? '退出登录' : '删掉 Key', danger: true }] }]);
 	if (a === 'use') return busy(null, async () => { AX.d = await P('aic_use', { v }, 20000); axView(); toast('换成 ' + aicZh(x.n)); });
@@ -617,9 +616,9 @@ $('p-aic').addEventListener('click', (e) => {
 	if (k === 'retry') return void axSend(true);
 	if (k === 'q') { $('axText').value = b.dataset.axt; AX.draft = b.dataset.axt; return void axSend(); }
 	if (k === 'plus') return void axPlus();
-	if (k === 'menu') return void axMenu();
+	if (k === 'menu') return AX.d.cur ? void kyAiSheet() : aiLink();
 	if (k === 'hist') return axHist();
-	if (k === 'new') { if (AX.on) return toast('上一句还在做 先停下'); axNew(); $('axText').focus(); return; }
+	if (k === 'new') { if (AX.on || KY.busy && !KY.pend) return toast('上一句还在做 先停下'); axNew(); axHead(); $('axText').focus(); return; }
 	if (k === 'rekey') return AX.d.cur === 'gpt' ? void axGpt() : axKey(AX.d.cur);
 	if (k === 'eff') { const c = AX.d.list.find((x) => x.v === AX.d.cur); return c && (c.efs || []).length ? void axEff(c) : toast('这个模型不能调思考强度'); }
 	if (k === 'reload') return void refresh();

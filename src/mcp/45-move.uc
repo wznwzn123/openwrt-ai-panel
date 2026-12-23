@@ -5,8 +5,8 @@
  * 家人（子账号和权限）一起转到新路由器（官网那边做，旧路由器上的家人去掉）。只能搬到同一个主账号的路由器，只有主账号能做。
  * 规则都按 MAC 记，换了路由器设备照样认得；按 IP 生效的（不走代理、分流）搬过来后按新路由器分到的 IP 重新对上。
  * 测试用：CMCP_MV_CRYPT（加密工具，默认 /usr/sbin/cmcp-bkcrypt） */
-const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json'];
-const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面' };
+const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json', 'kaguya.json'];
+const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面', 'kaguya.json': '教かぐや的话' };
 const MV_BKC = getenv('CMCP_MV_CRYPT') || SBIN + '/cmcp-bkcrypt';
 function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!re_all(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
 // 搬家码里的钥匙（16 字节）→ 加密钥匙、校验钥匙（各 32 字节），写成 cmcp-bkcrypt 认的两行

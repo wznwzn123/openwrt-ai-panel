@@ -580,7 +580,7 @@ function kgSmart(s, ctx, R) {
 		if (cl.neg === 'no' && !kgAct(ri)) return done('do', { acts: [{ i: 'keep', k: 'm' }] });
 		if (stopw || p < (top === ri ? 0.55 : 0.8)) return done('guess', { alts: alts(), was: r0 });
 	} else if (top === ri && /^(?:do|pick|ask)$/.test(R.st)) return R;
-	else if (p < 0.5) return R.st === 'do' && !kgAct(ri) ? R : done(R.st === 'none' && p < 0.3 ? 'none' : 'guess', { alts: alts() });
+	else if (p < (/布置|规划|分析|建议|推荐|怎么选|值得|区别|原理/.test(s) ? 0.9 : /^(?:do|pick|ask)$/.test(R.st) ? 0.5 : 0.65)) return R.st === 'do' && !kgAct(ri) ? R : done(R.st === 'none' && p < 0.3 ? 'none' : 'guess', { alts: alts() });
 	if (/^(?:do|pick|ask)$/.test(R.st) && ri !== top && p < 0.75) return kgAct(ri) || kgAct(top) ? done('guess', { alts: alts(), was: r0 }) : R;
 	const a = kgMake(top, s, ctx).a; a.k = (KG_I[a.i] || { k: 'm' }).k; if (a.i === 'go' && !a.p) return done('guess', { alts: alts() });
 	return done(a.ask ? 'ask' : a.pick || a.nodes || a.or ? 'pick' : 'do', { acts: [a] });
