@@ -28,7 +28,7 @@ for (const L of fs.readFileSync(path.join(__dirname, 'kgnlu.txt'), 'utf8').split
 }
 const res = [], ok = (s, c, x) => { res.push(!!c); console.log((c ? '✓ ' : '✗ ') + s + (c || !x ? '' : '\n   ' + x)); };
 ok(`${n} 句里没有听错还动手的`, !harm.length, harm.join('\n   '));
-ok(`对了 ${n - bad.length - harm.length} 句，至少 97%`, (n - bad.length - harm.length) / n >= 0.97, bad.join('\n   '));
+ok(`对了 ${n - bad.length - harm.length} 句，至少 97%`, (n - bad.length - harm.length) / n >= 0.97, bad.join('\n   ')); if (process.argv[2] === '-v') console.log('   ' + bad.join('\n   '));
 ok('最慢的一句不到 60 毫秒', slow < 60, slow.toFixed(1) + ' 毫秒');
 // 自己教的话：说法一样就做，时间能换着说
 const T = { ...base, ...SET[2], taught: [{ say: ['让小孩歇会儿', '孩子休息一下'], acts: [{ i: 'pause', dev: ['c'], t: { min: 30 } }] }, { say: ['我要睡了'], acts: [{ i: 'ledoff' }, { i: 'pause', dev: ['c'] }] }] };
