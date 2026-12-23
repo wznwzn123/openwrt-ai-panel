@@ -291,7 +291,7 @@ P.store_list = function(a) {
 		if (match(n, /^luci-i18n-/) || match(n, /^kmod-/) && !length(q)) continue;
 		let t = x.kind == 'istore' && match(n, /^app-meta-/) ? (length(x.desc) && length(x.desc) <= 24 ? x.desc : substr(n, 9)) : app_title(n);
 		if (length(q) && index(lc(n + ' ' + t + ' ' + x.desc), q) < 0) continue;
-		push(L, { name: n, title: t, ver: x.ver, size: x.size, isize: x.isize, desc: x.desc, plugin, cat: st_cat(n), installed: inst[n] ?? null, upd: inst[n] != null && inst[n] != x.ver && !match(n, APP_CORE), src: x.kind == 'dist' ? null : x.kind == 'istore' ? 'iStore' : x.feed, no: I.no[n] ? 1 : null });
+		push(L, { name: n, title: t, ver: x.ver, size: x.size, isize: x.isize, desc: x.desc, plugin, cat: st_cat(n), installed: inst[n] ?? null, upd: inst[n] != null && inst[n] != x.ver && !I.no[n] && !match(n, APP_CORE), src: x.kind == 'dist' ? null : x.kind == 'istore' ? 'iStore' : x.feed, no: I.no[n] && inst[n] == null ? 1 : null });
 	}
 	L = sort(L, (p, r) => (r.plugin - p.plugin) || (p.name < r.name ? -1 : 1));
 	let upd = filter(L, (x) => x.upd);

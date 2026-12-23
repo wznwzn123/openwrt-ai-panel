@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.54f34f141d01ae58.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.896fe634cc7fa169.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -6852,7 +6852,7 @@ P.store_list = function(a) {
 		if (match(n, /^luci-i18n-/) || match(n, /^kmod-/) && !length(q)) continue;
 		let t = x.kind == 'istore' && match(n, /^app-meta-/) ? (length(x.desc) && length(x.desc) <= 24 ? x.desc : substr(n, 9)) : app_title(n);
 		if (length(q) && index(lc(n + ' ' + t + ' ' + x.desc), q) < 0) continue;
-		push(L, { name: n, title: t, ver: x.ver, size: x.size, isize: x.isize, desc: x.desc, plugin, cat: st_cat(n), installed: inst[n] ?? null, upd: inst[n] != null && inst[n] != x.ver && !match(n, APP_CORE), src: x.kind == 'dist' ? null : x.kind == 'istore' ? 'iStore' : x.feed, no: I.no[n] ? 1 : null });
+		push(L, { name: n, title: t, ver: x.ver, size: x.size, isize: x.isize, desc: x.desc, plugin, cat: st_cat(n), installed: inst[n] ?? null, upd: inst[n] != null && inst[n] != x.ver && !I.no[n] && !match(n, APP_CORE), src: x.kind == 'dist' ? null : x.kind == 'istore' ? 'iStore' : x.feed, no: I.no[n] && inst[n] == null ? 1 : null });
 	}
 	L = sort(L, (p, r) => (r.plugin - p.plugin) || (p.name < r.name ? -1 : 1));
 	let upd = filter(L, (x) => x.upd);

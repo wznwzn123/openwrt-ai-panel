@@ -128,8 +128,44 @@ fs.writeFileSync(E + '/apklist', 'luci-app-ddns-2.9-r1 noarch {luci-app-ddns} (G
 r = await cgi('store_list', {}, { CMCP_APPS_PM: 'apk', CMCP_STORE_APKLIST: E + '/apklist' });
 ok('apk：列出插件、已装、可更新；软件源认出固件自带和第三方', r.result && r.result.pm === 'apk' && r.result.list.length === 2 && r.result.list.find((x) => x.name === 'luci-app-ddns').upd === true && JSON.stringify(r.result.feeds.map((f) => [f.name, f.kind])) === '[["kiddin9","custom"],["luci","dist"]]', JSON.stringify(r).slice(0, 400));
 r = await cgi('store_install', { name: 'luci-app-wol' }, { CMCP_APPS_PM: 'apk', CMCP_STORE_APKLIST: E + '/apklist' });
-ok('apk：apk add', r.result?.started && ran() === "apk add 'luci-app-wol'", ran());
+ok('apk：先模拟一遍（不下载），会动内核就停下，不会才真的装', r.result?.started && /^o=\$\(apk add --simulate 'luci-app-wol' 2>&1\); if echo "\$o" \| grep -Eq /.test(ran()) && ran().endsWith("exit 1; fi; apk add 'luci-app-wol'"), ran());
 finish(0);
+// #136⑨ 内核对不对得上（12/24）。真的 opkg、apk 整条跑一遍的在内部仓库 tools/1224/kernel-e2e.py，这里只看判断对不对
+{
+	const K = '6.12.108~1-r1', st = (k) => `Package: kernel\nVersion: ${k}\nStatus: install ok installed\n\nPackage: kmod-old\nVersion: 6.12.108-r1\nStatus: install user installed\n\nPackage: luci-app-ddns\nVersion: 1\nStatus: install user installed\n\nPackage: tun-any\nVersion: 1\nProvides: have-any\nStatus: install user installed\n`;
+	const feed = (k) => { const v = k.replace(/[-~].*/, ''); return [`Package: kmod-old\nVersion: ${v}-r1\nDepends: kernel (=${k})`, `Package: kmod-tun\nVersion: ${v}-r1\nDepends: kernel (=${k})\nProvides: kmod-tun-any`, `Package: kmod-usb\nVersion: ${v}-r1\nDepends: kernel (= ${k}), kmod-old`, 'Package: luci-app-a\nVersion: 1\nDepends: libc, core-a', 'Package: core-a\nVersion: 1\nDepends: kmod-tun', 'Package: luci-app-b\nVersion: 1\nDepends: kmod-tun-any', 'Package: luci-app-c\nVersion: 1\nDepends: kmod-old, have-any', 'Package: luci-app-d\nVersion: 1\nDepends: kmod-usb | kmod-old', 'Package: luci-app-ddns\nVersion: 2\nDepends: kmod-usb'].join('\n\n') + '\n'; };
+	const set = (src, now = K, rom = K, extra) => { fs.rmSync(R, { recursive: true, force: true }); mk('/usr/lib/opkg/status', st(now)); mk('/rom/usr/lib/opkg/status', st(rom)); mk('/etc/opkg/distfeeds.conf', 'src/gz core https://a.example/core\n'); mk('/rom/etc/opkg/distfeeds.conf', '# 出厂\nsrc/gz core https://a.example/core\n'); mkgz('/var/opkg-lists/core', feed(src)); if (extra) { mk('/etc/opkg/customfeeds.conf', 'src/gz mine https://b.example/x\n'); mkgz('/var/opkg-lists/mine', feed(extra)); } };
+	const no = (r) => r.result.list.filter((x) => x.no).map((x) => x.name).join(), U = { CMCP_STORE_UNAME: '6.12.108' };
+	set(K); r = await cgi('store_list', {}, U);
+	ok('内核对得上：没有提醒，一个都不标，能更新的照常能更新', r.result.kern === null && no(r) === '' && r.result.upd === 1, JSON.stringify(r.result.kern) + no(r));
+	set('6.12.120~x-r1'); r = await cgi('store_list', {}, U);
+	ok('源里的内核更新：提醒；隔一层用到的、用别名的都标上；驱动已经装着的、写「或者」的不标', JSON.stringify(r.result.kern) === '{"cur":"6.12.108","src":"6.12.120","moved":false,"swap":false}' && no(r) === 'luci-app-a,luci-app-b', JSON.stringify(r.result.kern) + no(r));
+	ok('要新驱动的更新：不算可更新', r.result.upd === 0);
+	fs.rmSync(RUN, { force: true });
+	const e = (await cgi('store_install', { name: 'luci-app-a' }, U)).error?.message, e2 = (await cgi('store_upgrade', { name: 'luci-app-ddns' }, U)).error?.message, e3 = (await cgi('store_install', { name: 'kmod-tun' }, U)).error?.message;
+	ok('装、更新、直接装驱动：都拦住，什么命令都没跑', e === '「a」装不了：它的驱动要内核 6.12.120，路由器是 6.12.108' && e2 === '「动态 DNS」更新不了：它的驱动要内核 6.12.120，路由器是 6.12.108' && /装不了/.test(e3) && !fs.existsSync(RUN), [e, e2, e3].join(' / '));
+	r = await cgi('store_install', { name: 'luci-app-c' }, U);
+	ok('驱动已经装着、别的都齐：直接装，不用模拟', r.result?.started && ran() === "opkg install 'luci-app-c'", ran()); finish(0);
+	r = await cgi('store_install', { name: 'luci-app-d' }, U);
+	ok('写「这个或者那个」的：先模拟一遍再装', r.result?.started && /^o=\$\(opkg --noaction install 'luci-app-d'/.test(ran()), ran()); finish(0);
+	ok('就是固件自带的源（只差注释）：不给换', /现在用的就是固件自带的软件源/.test((await cgi('store_rom', {}, U)).error?.message || ''));
+	mk('/etc/opkg/distfeeds.conf', 'src/gz core https://c.example/core\n'); r = await cgi('store_list', {}, U);
+	const r2 = await cgi('store_rom', {}, U);
+	ok('源被换过：能换回；先核对再换，先备份，只动 distfeeds', r.result.kern.swap === true && r2.result?.started && ran().indexOf("kernel(=6.12.108~1-r1)") > 0 && ran().indexOf('/bak') > ran().indexOf('kernel(=') && !/customfeeds/.test(ran()), ran().slice(0, 300)); finish(0);
+	set('6.12.108~x-r1'); r = await cgi('store_list', {}, U);
+	ok('内核号一样、编译不同：照样拦', r.result.kern?.src === '6.12.108' && /是给别的固件编译的/.test((await cgi('store_install', { name: 'luci-app-a' }, U)).error?.message || ''));
+	set('6.12.108~1-r1', K, K, '6.12.120~x-r1'); r = await cgi('store_list', {}, U); const r3 = await cgi('store_install', { name: 'luci-app-a' }, U);
+	ok('只有第三方源里的驱动对不上：最上面不提醒；装的时候先模拟，记下是哪个源', r.result.kern === null && no(r) === '' && r3.result?.started && /--noaction/.test(ran()) && JSON.parse(fs.readFileSync(SD + '/state', 'utf8')).feed === 'mine', ran().slice(0, 200));
+	finish(1); let q = await why('Installing luci-app-a (1) to root...\nUpgrading kernel on root from 6.12.108~1-r1 to 6.12.120~x-r1...\n');
+	ok('没装成写「它的驱动跟路由器的内核对不上（第三方软件源 mine）」', q.msg === '它的驱动跟路由器的内核对不上（第三方软件源 mine）', JSON.stringify(q));
+	q = await why("ERROR: unable to select packages:\n  kernel-6.12.108~aaaa1111-r1:\n    breaks: kmod-tun-6.12.120-r1[kernel=6.12.120~bbbb2222-r1]\n    satisfies: world[kernel=6.12.108~aaaa1111-r1]"); ok('apk 自己拒绝的也认得出', /跟路由器的内核对不上/.test(q.msg || ''), JSON.stringify(q.msg));
+	set('6.12.108~1-r1', '6.12.120~x-r1'); r = await cgi('store_list', {}, U);
+	ok('包记录里的内核被改过（跟固件自带的、跟正在跑的都不一样）：说清楚，不给换源', r.result.kern?.moved === true && r.result.kern.swap === false && /内核记录被改过/.test((await cgi('store_install', { name: 'luci-app-a' }, U)).error?.message || ''));
+	r = await cgi('store_list', {}, { CMCP_STORE_UNAME: '6.12.120' }); ok('正在跑的就是记录里那个：以它为准，不算被改过', r.result.kern?.moved === false && r.result.kern.cur === '6.12.120', JSON.stringify(r.result.kern));
+	set('5.15.150-1-abcdef', '5.15.150-1-abcdef', '5.15.150-1-abcdef'); r = await cgi('store_list', {}, { CMCP_STORE_UNAME: '5.15.150' }); ok('老固件的写法（5.15.150-1-abcdef）：认得，对得上', r.result.kern === null && no(r) === '', JSON.stringify(r.result.kern));
+	set('5.15.167-1-abcdef', '5.15.150-1-abcdef', '5.15.150-1-abcdef'); r = await cgi('store_list', {}, { CMCP_STORE_UNAME: '5.15.150' }); ok('老固件的写法：对不上也认得', r.result.kern?.src === '5.15.167' && r.result.kern.cur === '5.15.150', JSON.stringify(r.result.kern));
+	const sub = (await cgi('packages', {}, U)); ok('面板接口里没有 packages（只给 AI 用）', !!sub.error);
+}
 fs.rmSync(E, { recursive: true, force: true });
 let fail = 0;
 for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + String(note).slice(0, 400))); if (!c) fail++; }

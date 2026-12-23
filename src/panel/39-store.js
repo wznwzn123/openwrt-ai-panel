@@ -21,11 +21,30 @@ async function loadStore() {
 	else if (r.age == null && !stQ && !stAuto) { stAuto = true; stRefresh(); }
 }
 function stRow(x, owner, run, showSrc) {
-	return `<div class="file strow" data-n="${esc(x.name)}">${apIcHtml(x.name)}<div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.title)}${x.installed && !x.upd ? ' <span class="pill" style="font-size:11px">已装</span>' : ''}${showSrc && x.src ? ` <span class="pill stsrc" style="font-size:11px">${esc(x.src)}</span>` : ''}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.name)} · ${esc(x.upd ? x.installed + ' → ' + x.ver : x.ver)}${x.size ? ' · ' + apSize(x.size) : ''}</span></div>
-		${owner && !run ? (!x.installed ? '<button class="btn sm" data-act="install">安装</button>' : x.upd ? '<button class="btn sm" data-act="upgrade">更新</button>' : '') : ''}</div>`;
+	return `<div class="file strow" data-n="${esc(x.name)}">${apIcHtml(x.name)}<div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.title)}${x.installed && !x.upd ? ' <span class="pill" style="font-size:11px">已装</span>' : ''}${showSrc && x.src ? ` <span class="pill stsrc" style="font-size:11px">${esc(x.src)}</span>` : ''}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.name)} · ${esc(x.upd ? x.installed + ' → ' + x.ver : x.installed || x.ver)}${x.size ? ' · ' + apSize(x.size) : ''}</span></div>
+		${x.no ? '<span class="stno">内核对不上</span>' : owner && !run ? (!x.installed ? '<button class="btn sm" data-act="install">安装</button>' : x.upd ? '<button class="btn sm" data-act="upgrade">更新</button>' : '') : ''}</div>`;
 }
+// #136⑨ 软件源里的驱动不是给这个固件的：带驱动的插件装不了（路由器拦着），最上面写两边的内核；软件源被换过的能换回固件自带的
+const stNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+function stKernHtml(k, run) {
+	const no = '带驱动的插件装不了，其他照常装。不要在别处「全部升级」，驱动会丢。';
+	const [t, p] = k.moved ? ['驱动装不了', '路由器的内核记录被改过，以前装过别的内核的驱动。升级或重刷固件能修好。']
+		: k.src === k.cur ? ['软件源的驱动不是给这个固件的', '内核都是 ' + k.cur + '，但不是同一个固件的。' + no]
+		: ['软件源跟路由器的内核不一样', '软件源 ' + k.src + '，路由器 ' + k.cur + '。' + no + (!k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 就能装。' : '')];
+	return `<section class="card stkern"><b>${esc(t)}</b><p>${esc(p)}</p>${k.swap ? `<button class="btn sm" data-kern${run ? ' disabled' : ''}>换回固件自带的软件源</button>` : ''}</section>`;
+}
+async function stRom(btn) {
+	if (!(await confirmBox('换回固件自带的软件源', '先核对固件自带的，能用才换。\n现在的会先备份，自己加的第三方软件源不动。', '换回'))) return;
+	await busy(btn, async () => {
+		await P('store_rom', {}, 15000);
+		toast('正在换回…');
+		SC.state = { st: 'run' }; stDraw(); stPoll();
+	}, false);
+}
+$('stKern').addEventListener('click', (e) => { const b = e.target.closest('[data-kern]'); if (b) stRom(b); });
 function stDraw() {
-	const r = SC;
+	const r = SC, kh = r.kern ? stKernHtml(r.kern, r.state && r.state.st === 'run') : '';
+	$('stKern').innerHTML = kh;
 	$('stAge').textContent = (r.age == null ? '软件源没更新过' : stAge(r.age)) + (r.feeds && r.feeds.length ? ' · ' + r.feeds.length + ' 个软件源' : '');
 	$('stFree').textContent = r.free != null ? '剩 ' + apSize(r.free * 1024) : r.pm;
 	const P0 = r.list.filter((x) => x.plugin), n = { all: P0.length, dist: 0, custom: 0, istore: 0 };
