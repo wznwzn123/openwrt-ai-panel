@@ -2,6 +2,16 @@
 'use strict';
 import { readfile, writefile, popen, rename, stat, mkdir } from 'fs';
 
+// OpenWrt 22.03.0–22.03.2 自带的 ucode 没有 slice（12/23）
+if (type(global.slice) != 'function') global.slice = function(a, s, e) {
+	if (type(a) != 'array') return null;
+	let n = length(a), o = [];
+	s = +(s ?? 0); e = e == null ? n : +e;
+	if (s < 0) s = s + n < 0 ? 0 : s + n;
+	if (e < 0) e += n; else if (e > n) e = n;
+	for (let i = s; i < e; i++) push(o, a[i]);
+	return o;
+};
 const D = '/etc/claude-mcp';
 
 // ucode 的正则 ^ $ 认每一行（「随便什么\n合格的」也对得上）：检查输入要整串都对上（11/29，-3）。返回跟 match() 一样
