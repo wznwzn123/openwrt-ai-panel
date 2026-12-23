@@ -1,4 +1,4 @@
-// かぐや 听不听得懂话：考题在 kgnlu.txt（3000 多句）。规矩：会改东西的听错还动手，整套最多几句（下面写着）；其他至少对 97%
+// かぐや 听不听得懂话：考题在 kgnlu.txt（3000 多句）。规矩：听错还动手的一句都不能有；其他至少对 97%
 // 规则（41-kgnlu.js）+ 猜意思的小模型（kg.bin）一起考；再单独用规则考一遍（模型没下到的时候）
 const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../../src/panel/41-kgnlu.js'), 'utf8');
@@ -34,7 +34,7 @@ for (const L of fs.readFileSync(file || process.env.KG_TXT || path.join(__dirnam
 } };
 run();
 const res = [], ok = (s, c, x) => { res.push(!!c); console.log((c ? '✓ ' : '✗ ') + s + (c || !x ? '' : '\n   ' + x)); };
-ok(`${n} 句里听错还动手的不超过 4 句（现在 ${harm.length} 句）`, harm.length <= 4, harm.join('\n   '));
+ok(`${n} 句里没有听错还动手的`, !harm.length, harm.join('\n   '));
 ok(`对了 ${n - bad.length - harm.length} 句，至少 97%`, (n - bad.length - harm.length) / n >= 0.97, bad.join('\n   ')); if (process.argv[2] === '-v') console.log('   ' + bad.join('\n   '));
 ok('最慢的一句不到 60 毫秒', slow < 60, slow.toFixed(1) + ' 毫秒');
 kgOff(); run(); ok(`没有小模型也能用：只靠规则对 ${Math.round((n - bad.length - harm.length) / n * 100)}%，不少于 80%`, (n - bad.length - harm.length) / n > 0.8); load();
