@@ -1546,7 +1546,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kyef{padding:12px 0;border-top:.5px solid var(--line)}.kyef>b{font-size:15px}.kyseg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;margin-top:9px;padding:3px;border-radius:12px;background:var(--fill)}.kyseg button{border:0;background:none;padding:8px 0;border-radius:9px;font:600 13px inherit;font-family:inherit;color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}.kyseg .on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.14)}:root.dark .kyseg .on{background:var(--fill2)}
 .kyck1{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}.kyck{margin-left:auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.8px var(--fill2);color:transparent;transition:background .2s}.kyck.on{background:var(--brand);color:#fff;box-shadow:none}.kyck svg{width:12px;height:12px}
 .kyar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:15px;min-width:0}.kyar+.kyar,.file+.kyar,.kyar+.kysf{border-top:.5px solid var(--line)}.kyar .btn{flex:none}.kysm{font-size:14.5px;min-height:44px}.kymis{color:var(--dangert)}.kysf{display:flex;gap:8px;padding:9px 0;align-items:center}.kysf .input{flex:1;min-width:0}.kysf .btn{flex:none}
-@media(max-width:350px){.kyqs .axq{padding:12px 9px;font-size:13.5px;gap:7px}.kyt.n{flex-basis:46%}.kyl{gap:8px;font-size:14px}.kyv{font-size:12.5px}}
+@media(max-width:350px){.axlist>.axok{margin-left:0}.kyqs .axq{padding:12px 9px;font-size:13.5px;gap:7px}.kyt.n{flex-basis:46%}.kyl{gap:8px;font-size:14px}.kyv{font-size:12.5px}}
 @media(min-width:900px){.axhead,#axBody,#axLink{max-width:860px;width:100%;margin-left:auto;margin-right:auto}.axqs{grid-template-columns:1fr 1fr}.axpv{grid-template-columns:repeat(5,minmax(0,1fr))}.axbox{margin:0}}
 @media(prefers-reduced-motion:reduce){.axsr i.run,.axth span,.axcur{animation-duration:2.4s}.axsr i.ok svg path{animation:none}}
 </style></head><body>
@@ -14817,7 +14817,7 @@ const KY_DO = {
 		kyCard(b, l, [kyGo('看实时监控', 'mon'), a.w === 'disk' && kyCan('reboot') ? kyGo('看空间', 'store') : null]);
 	},
 	async uptime(b) { const o = await P('overview'), s = o.system || {}; kyCard(b, [{ t: '路由器开机', s: dur(s.uptime) }, { t: '上次开机', s: new Date(Date.now() - s.uptime * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }, o.wan && o.wan.up ? { t: '宽带连着', s: dur(o.wan.uptime) } : null]); },
-	async info(b) { const s = (await P('overview')).system || {}, m = document.querySelector('meta[name="panel-version"]'); kyCard(b, [{ t: '型号', s: s.model }, { t: '系统', sub: s.firmware || '' }, m ? { t: '面板', s: 'v' + m.content } : null], [kyGo('我的主页', 'me')]); },
+	async info(b) { const s = (await P('overview')).system || {}, m = document.querySelector('meta[name="panel-ver"]'); kyCard(b, [{ t: '型号', s: s.model }, { t: '系统', sub: s.firmware || '' }, m ? { t: '面板', s: 'v' + m.content } : null], [kyGo('我的主页', 'me')]); },
 	async myip(b) {
 		const r = await kyDo(b, '正在查出口 IP', () => P('myip', {}, 30000)), o = (r.overseas || []).find((x) => x.kind) || (r.overseas || [])[0];
 		if (!r.domestic && !o) return kyTx(b, '没查到，网可能不通');

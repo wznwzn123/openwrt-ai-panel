@@ -30,7 +30,8 @@ function kgy_act(a) {
 	for (let k in ['mode', 'p', 'w', 'site', 'node', 'name', 'app', 'id']) if (a[k] != null) { let v = kgy_str(a[k], 120); if (v == null) die('这句太长了'); o[k] = v; }
 	for (let k in ['ys', 'mo', 'top', 're', 'st', 'all', 'sw', 'tr']) if (a[k]) o[k] = true;
 	if (type(a.dev) == 'array') { o.dev = []; for (let m in slice(a.dev, 0, 60)) if (re_all('' + m, MAC_RE)) push(o.dev, m); }
-	if (type(a.t) == 'object') { o.t = {}; if (+a.t.min > 0 && +a.t.min <= 10080) o.t.min = int(+a.t.min); if (re_all('' + (a.t.hm ?? ''), /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) o.t.hm = a.t.hm; if (a.t.inf) o.t.inf = true; }
+	// 取整用 aic_int，不能用 int()：30-plugin-switch.uc 里有同名变量盖住了它
+	if (type(a.t) == 'object') { o.t = {}; if (+a.t.min > 0 && +a.t.min <= 10080) o.t.min = aic_int(a.t.min); if (re_all('' + (a.t.hm ?? ''), /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) o.t.hm = a.t.hm; if (a.t.inf) o.t.inf = true; }
 	if (type(a.rate) == 'object') { let v = +a.rate.v; if (!(v > 0 && v <= 10000)) die('网速不对'); o.rate = { v }; if (a.rate.up) o.rate.up = true; if (a.rate.dn) o.rate.dn = true; }
 	return o;
 }

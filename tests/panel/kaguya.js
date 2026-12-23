@@ -89,6 +89,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await say('暂停小米14', 800); t = await last(); ok('停的是正在用的这台：先问' + T, /正在用的这台手机/.test(t) && !S.pause[M(3)], t); await tap('取消', 700); ok('取消了没停' + T, !S.pause[M(3)]);
 		await say('关灯然后把客厅电视限速 10M', 1700); ok('一句话两件事：按顺序做' + T, S.led === false && (S.rl[M(4)] || {}).down === 10000, [S.led, S.rl]); await shot('two');
 		await say('客人来了', 900); await tap('1 天', 700); await tap('打开', 1100); t = await last(); ok('来客人：问开多久、写会断几秒，开好给密码和二维码' + T, S.guest && /Home-Guest/.test(t) && /abcd-efgh-jkmn/.test(t) && /二维码/.test(t), t); await lay('访客'); await shot('guest');
+		await say('面板是什么版本', 900); t = await last(); ok('型号和版本：面板版本写得出来' + T, /Xiaomi AX3000T/.test(t) && /面板\s*v/.test(t), t);
 		// 查为什么：查完一步看结果再定下一步
 		await say('网怎么这么慢', 5200); t = await last(); ok('都正常：说正常，列依据，有每一步' + T, /路由器这边都正常/.test(t) && /看宽带和插件/.test(t) && /测现在的节点/.test(t) && /百度/.test(t), t); await lay('查原因'); await shot('why-ok');
 		S.dead = true; await say('谷歌打不开', 3500); t = await last(); ok('节点死了：再去测别的，说换哪个' + T, /「香港 02」连不上/.test(t) && /「香港 01」是通的/.test(t) && /测别的节点/.test(t) && !/看谁在占网速/.test(t), t); await shot('why-node'); await tap('换过去', 1200); ok('点「换过去」就换' + T, S.node === '香港 01', S.node); S.dead = false;
