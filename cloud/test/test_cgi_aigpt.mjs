@@ -24,7 +24,7 @@ fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(32)]: { exp
 const SU = 's'.repeat(32);
 
 import { createHash } from 'crypto';
-const reqs = []; let plan = [], tok = { n: 0, live: 'AT0', rt: 'RT0-abcdefghijklmnop', scope: 'openid resource.invoke chatgpt.tokens.use.direct', aud: null, nonce: null, exp: 3600, bad: null };
+const reqs = []; let plan = [], tok = { n: 0, live: 'AT0', rt: 'RT0-abcdefghijklmnop', scope: 'openid resource.invoke chatgpt.tokens.use.direct', aud: null, nonce: null, exp: 3600, bad: null, used: new Set(), nomodel: false };
 const jwt = (o) => 'aaa.' + Buffer.from(JSON.stringify(o)).toString('base64url') + '.sig';
 const srv = http.createServer((q, res) => {
 	let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
@@ -34,11 +34,13 @@ const srv = http.createServer((q, res) => {
 		if (q.url === '/auth/oauth/token') {
 			if (tok.bad) return J(400, { error: tok.bad });
 			if (f.grant_type === 'refresh_token' && f.refresh_token !== tok.rt) return J(400, { error: 'invalid_grant' });
+			if (f.grant_type === 'authorization_code') { if (tok.used.has(f.code) || f.client_id === 'dynamic_agent_client') return J(400, { error: 'invalid_grant' }); tok.used.add(f.code); }
 			tok.n++; tok.live = 'AT' + tok.n + '-' + 'x'.repeat(40); tok.rt = 'RT' + tok.n + '-abcdefghijklmnop';
 			return J(200, { access_token: tok.live, refresh_token: tok.rt, expires_in: tok.exp, scope: tok.scope, token_type: 'Bearer', id_token: jwt({ iss: 'x', aud: tok.aud || f.client_id, nonce: tok.nonce, email: 'zhangsan@gmail.com', exp: Math.floor(Date.now() / 1000) + 600 }) });
 		}
 		if (q.url === '/auth/oauth/revoke') return J(200, {});
 		if (q.headers.authorization !== 'Bearer ' + tok.live) return J(401, { error: { message: 'bad token' } });
+		if (/models/.test(q.url) && tok.nomodel) return J(503, { error: { message: 'busy' } });
 		if (/models/.test(q.url)) return J(200, { data: [{ id: 'gpt-8.1-sol' }, { id: 'gpt-image-3' }, { id: 'gpt-8.1' }] });
 		const p = plan.shift(); if (!p) return J(500, {});
 		if (p.st) return J(p.st, p.body);
@@ -71,20 +73,37 @@ let r = await P('aic_gpt_start'); ok('没确认本人不能登录', /确认是�
 }
 fs.writeFileSync(E + '/remote.json', '{"off":["gpt"]}'); r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: { sudo: SU }, client: 'panel' }); ok('远程开关关掉：说清楚', /暂时关了/.test((r.error || {}).message), r); fs.rmSync(E + '/remote.json');
 r = await P('aic_gpt_start', { sudo: SU }); let u = new URL(r.url), g = u.searchParams;
-ok('登录网址照 OpenAI 的写法', u.pathname === '/auth/authorize' && g.get('client_id') === 'dynamic_agent_client' && g.get('agent_name_hint') === 'OpenWrt AI Panel' && g.get('redirect_uri') === 'http://127.0.0.1:1455/auth/callback' && g.get('response_type') === 'code' && g.get('resource') === 'https://api.openai.com/v1' && /offline_access resource.invoke chatgpt.tokens.use.direct$/.test(g.get('scope')) && /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(g.get('ext_agent_host_id')) && g.get('code_challenge_method') === 'S256', r);
-const host = g.get('ext_agent_host_id'); const cb = (o) => 'http://127.0.0.1:1455/auth/callback?' + new URLSearchParams(o);
+ok('登录网址照 OpenAI 的写法', u.pathname === '/auth/authorize' && g.get('client_id') === 'dynamic_agent_client' && g.get('agent_name_hint') === 'OpenWrt AI Panel' && g.get('redirect_uri') === 'http://127.0.0.1:1455/auth/callback' && g.get('response_type') === 'code' && g.get('resource') === 'https://api.openai.com/v1' && /offline_access resource.invoke chatgpt.tokens.use.direct$/.test(g.get('scope')) && !g.has('ext_agent_host_id') && g.get('code_challenge_method') === 'S256', r);
+const cb = (o) => 'http://127.0.0.1:1455/auth/callback?' + new URLSearchParams(o);
 r = await P('aic_gpt_done', { sudo: SU, url: 'https://chatgpt.com/' }); ok('粘贴错网址：说要哪个', /127.0.0.1:1455/.test(r.err), r);
 r = await P('aic_gpt_done', { sudo: SU, url: cb({ error: 'access_denied', state: g.get('state') }) }); ok('没点同意', /没有点同意/.test(r.err), r);
 r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C', state: 'old', client_id: 'app_1' }) }); ok('上一次的网址不认', /上一次/.test(r.err), r);
 tok.nonce = 'wrong'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C1', state: g.get('state'), client_id: 'app_1' }) }); ok('信息对不上（不是这次登录的）', /对不上/.test(r.err), r);
-tok.nonce = g.get('nonce'); tok.scope = 'openid'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C1', state: g.get('state'), client_id: 'app_1' }) }); ok('没同意用额度：说清楚', /没有同意用套餐额度/.test(r.err), r);
+tok.nonce = g.get('nonce'); tok.scope = 'openid'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C2', state: g.get('state'), client_id: 'app_1' }) }); ok('没同意用额度：说清楚', /没有同意用套餐额度/.test(r.err), r);
 ok('没登录成不留下', !(await P('aic_get')).list.length);
+// 12/23 22:15 用户真登录：OpenAI 回 invalid_grant。存下编号、换新网址再来一次；第二次还不行就忘掉编号
+{
+	fs.rmSync(E + '/aichat.json'); let z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; ok('没登记过的从头登记', z.get('client_id') === 'dynamic_agent_client', [...z]);
+	tok.bad = 'invalid_grant'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D1', state: z.get('state'), client_id: 'oaiapp_A' }) });
+	const z2 = r.again && new URL(r.again).searchParams;
+	ok('被拒一次：自动给新的登录网址，用登记到的编号、换新的 state', z2 && z2.get('client_id') === 'oaiapp_A' && !z2.get('agent_name_hint') && z2.get('state') !== z.get('state') && z2.get('code_challenge') !== z.get('code_challenge') && JSON.parse(cat()).gc === 'oaiapp_A', r);
+	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D1', state: z.get('state'), client_id: 'oaiapp_A' }) }); ok('旧网址再粘贴一次不认', /上一次/.test(r.err), r);
+	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D2', state: z2.get('state'), client_id: 'oaiapp_B' }) }); ok('回来的编号变了：不收，下次重新登记', /对不上/.test(r.err) && !JSON.parse(cat()).gc, r);
+	z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D3', state: z.get('state'), client_id: 'oaiapp_A' }) }); let z3 = new URL(r.again).searchParams;
+	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D4', state: z3.get('state') }) }); ok('连着被拒两次：说清楚、忘掉编号', /没通过这次登录/.test(r.err) && !JSON.parse(cat()).gc, r);
+	tok.bad = null; z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; tok.nonce = z.get('nonce'); tok.scope = 'openid chatgpt.tokens.use.direct';
+	tok.nomodel = true; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D5', state: z.get('state'), client_id: 'oaiapp_A' }) }); const e1 = r.err; tok.nomodel = false;
+	r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D5', state: z.get('state'), client_id: 'oaiapp_A' }) }); ok('钥匙换到了、读模型没成：再点一次接着连上，不再拿用过的网址去换', !!e1 && r.ok && JSON.parse(cat()).pv.gpt.cid === 'oaiapp_A', { e1, r });
+	reqs.length = 0; await P('aic_del', { v: 'gpt' }); ok('退出：用换钥匙的那个编号，编号也忘掉', reqs[0].f.client_id === 'oaiapp_A' && reqs[0].f.token_type_hint === 'refresh_token' && !JSON.parse(cat()).gc, reqs[0]);
+	const q9 = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'D6', state: q9.get('state'), client_id: 'dynamic_agent_client' }) }); ok('没给真编号：不拿通用编号去换', /没有给编号/.test(r.err), r);
+}
+r = await P('aic_gpt_start', { sudo: SU }); u = new URL(r.url); g = u.searchParams; tok.nonce = g.get('nonce');
 tok.scope = 'openid resource.invoke chatgpt.tokens.use.direct'; reqs.length = 0;
 r = await P('aic_gpt_done', { sudo: SU, url: '  ' + cb({ code: 'C+1/=', state: g.get('state'), client_id: 'app_1' }) + '  ' });
 ok('粘贴回来就连上了、自动挑模型、邮箱打码', r.ok && r.cur === 'gpt' && r.model === 'gpt-8.1' && r.list[0].em === 'zh***@gmail.com' && r.list[0].n === 'ChatGPT 账号', r);
 const tq = reqs[0].f; ok('换钥匙带的都对', tq.grant_type === 'authorization_code' && tq.client_id === 'app_1' && tq.code === 'C+1/=' && tq.redirect_uri === 'http://127.0.0.1:1455/auth/callback' && createHash('sha256').update(tq.code_verifier).digest('base64url') === g.get('code_challenge') && /form-urlencoded/.test(reqs[0].h['content-type']), tq);
 ok('钥匙加密存', !cat().includes(tok.live) && !cat().includes(tok.rt) && (fs.statSync(E + '/aichat.json').mode & 0o777) === 0o600);
-ok('重新登录用拿到的编号，不再报名字', await (async () => { const z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; return z.get('client_id') === 'app_1' && !z.get('agent_name_hint') && z.get('ext_agent_host_id') === host; })());
+ok('重新登录用拿到的编号，不再报名字', await (async () => { const z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; return z.get('client_id') === 'app_1' && !z.get('agent_name_hint') && !z.has('ext_agent_host_id'); })());
 /* Responses 格式 */
 const done1 = (use) => ({ type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 3, total_tokens: use } } });
 plan = [[{ type: 'response.output_item.added', item: { type: 'reasoning' } }, { type: 'response.output_item.done', item: { type: 'reasoning', id: 'rs1', summary: [], encrypted_content: 'ENC' } }, { type: 'response.output_text.delta', delta: '我看看' }, { type: 'response.output_item.done', item: { type: 'function_call', call_id: 'fc1', name: 'run_command', arguments: '{"command":"echo GG"}' } }, done1(100)],

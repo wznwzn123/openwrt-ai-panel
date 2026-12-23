@@ -46,7 +46,7 @@ function api(m, p) {
 	if (m === 'ai_asks') return { ai: true, mode: 'ask', list: S.run && S.run.ask ? [{ ...S.run.ask, st: 'wait', src: 'chat', at: now() }] : [] };
 	if (m === 'sudo_local') { if (p.pw !== 'rootpw') E('密码不对，还能试 4 次'); return { sudo: SU, exp: Date.now() + 600e3 }; }
 	if (m === 'aic_gpt_start') { if (p.sudo !== SU) E('要先确认是你本人'); return { url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc' }; }
-	if (m === 'aic_gpt_done') { if (!/state=abc/.test(p.url)) E('这个网址是上一次登录的 用刚刚这次的'); S.list.push({ v: 'gpt', n: 'ChatGPT 账号', model: 'gpt-8.1', k4: '', ef: null, efs: ['off', 'low', 'medium', 'high', 'xhigh', 'max'], em: 'zh***@gmail.com' }); S.cur = 'gpt'; return { ok: true, ...pub() }; }
+	if (m === 'aic_gpt_done') { S.gd = (S.gd || 0) + 1; if (/code=BAD/.test(p.url)) return { again: 'https://auth.openai.com/api/accounts/authorize?client_id=oaiapp_1&state=abc' }; if (!/state=abc/.test(p.url)) E('这个网址是上一次登录的 用刚刚这次的'); S.list.push({ v: 'gpt', n: 'ChatGPT 账号', model: 'gpt-8.1', k4: '', ef: null, efs: ['off', 'low', 'medium', 'high', 'xhigh', 'max'], em: 'zh***@gmail.com' }); S.cur = 'gpt'; return { ok: true, ...pub() }; }
 	return undefined;
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { const u = new URL(req.url, 'http://x');
@@ -111,6 +111,11 @@ function zip(files) {
 		await page.click('#axBody [data-ax="gpt"]'); await W(900); t = await page.textContent('.modal');
 		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /去 OpenAI 登录 点同意/.test(t) && /打不开的页面/.test(t) && /这是正常的/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
 		await lay('ChatGPT 登录'); await shot('gpt');
+		ok('写清楚在哪断开、在哪限额' + T, /退出登录/.test(t) && /安全和登录/.test(t) && /限额/.test(t), t);
+		// 12/23 22:15 OpenAI 没认这一次：换上新的登录网址，写「再登录一次」；粘贴自动提交，马上再点「连上」不重复交
+		S.gd = 0; await page.evaluate(() => { const t = document.querySelector('.modal [data-u]'), b = document.querySelector('.modal [data-ok]'); t.value = 'http://127.0.0.1:1455/auth/callback?code=BAD&state=abc'; t.onpaste(); setTimeout(() => { b.click(); t.onpaste(); }, 32); }); await W(900);
+		ok('没通过：按钮变「再登录一次」、换成新网址、输入框清空' + T, (await page.textContent('.modal a[data-go]')) === '再登录一次' && /oaiapp_1/.test(await page.getAttribute('.modal a[data-go]', 'href')) && (await page.inputValue('.modal [data-u]')) === '' && /OpenAI 没通过这一次/.test(await page.textContent('body')));
+		ok('一个网址只交一次' + T, S.gd === 1, String(S.gd)); await lay('再登录一次'); await shot('gpt-again');
 		await page.fill('.modal [data-u]', 'http://127.0.0.1:1455/auth/callback?code=C&state=abc&client_id=app'); await page.click('.modal [data-ok]'); await W(1200);
 		ok('粘贴网址就连上，进到对话' + T, await page.isVisible('#axText') && /ChatGPT · gpt-8.1/.test(await page.textContent('.axmd')), await page.textContent('#axBody'));
 		/* 加一家 DeepSeek */

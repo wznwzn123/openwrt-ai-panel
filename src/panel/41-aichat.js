@@ -503,9 +503,13 @@ async function axGpt() {
 	<ol class="aisteps"><li><span class="ainum">1</span><div><b>去 OpenAI 登录 点同意</b><span class="muted">要 Plus 或 Pro。密码只在 OpenAI 的网站上输，面板看不到</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳到一个打不开的页面</b><span class="muted">这是正常的，说明登录好了。网址开头是 http://127.0.0.1:1455</span></div></li>
 	<li><span class="ainum">3</span><div><b>复制地址栏里的整个网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连上</button></div></li></ol>
-	<div class="notice" style="margin-top:4px">用的是你套餐里的额度，跟 ChatGPT 里聊的记录不通。30 天没用要重新登录。在 ChatGPT 的设置里能随时断开，也能限制最多用多少。</div>`,
+	<div class="notice" style="margin-top:4px">用的是你套餐里的额度，跟 ChatGPT 里聊的记录不通。30 天没用要重新登录。<br>断开：在面板里点「退出登录」，或 ChatGPT 设置 → 安全和登录 → Sign in with ChatGPT<br>限额：ChatGPT 设置 → 用量</div>`,
 	(m, close) => {
-		const t = m.querySelector('[data-u]'), b = m.querySelector('[data-ok]'), go = () => { if (!t.value.trim()) return t.focus(); busy(b, async () => { const x = await axSec('aic_gpt_done', { url: t.value.trim() }, 90000, '登录 ChatGPT 账号'); if (!x) return; close(null); axDone(x, '连上了 ChatGPT 账号'); }, '正在连接'); };
+		const t = m.querySelector('[data-u]'), b = m.querySelector('[data-ok]'), lk = m.querySelector('[data-go]'), go = () => { if (b.disabled) return; if (!t.value.trim()) return t.focus(); // 粘贴会自动提交，再点「连上」不重复交（网址只能用一次）
+			busy(b, async () => { const x = await axSec('aic_gpt_done', { url: t.value.trim() }, 90000, '登录 ChatGPT 账号'); if (!x) return;
+				// OpenAI 没认这一次：路由器已经换好新的登录网址，从第 1 步再点一次
+				if (x.again) { lk.href = x.again; lk.textContent = '再登录一次'; t.value = ''; lk.scrollIntoView({ block: 'center', behavior: 'smooth' }); lk.classList.add('axpulse'); setTimeout(() => lk.classList.remove('axpulse'), 2400); toast('OpenAI 没通过这一次 点「再登录一次」', true); return; }
+				close(null); axDone(x, '连上了 ChatGPT 账号'); }, '正在连接'); };
 		b.onclick = go; t.onpaste = () => setTimeout(() => { if (/[?&]code=/.test(t.value) && /[?&]state=/.test(t.value)) go(); }, 30);
 	});
 }
@@ -544,7 +548,7 @@ async function axOne(v) {
 	if (a === 'use') return busy(null, async () => { AX.d = await P('aic_use', { v }, 20000); axView(); toast('换成 ' + aicZh(x.n)); });
 	if (a === 'model') return axModel(v);
 	if (a === 'key') { return v === 'gpt' ? axGpt() : axKey(v); }
-	if (a === 'del' && await confirmBox(v === 'gpt' ? '退出 ChatGPT 账号' : '删掉 ' + x.n + ' 的 Key', '以前的对话留着。要再用得重新' + (v === 'gpt' ? '登录。' : '填。'), v === 'gpt' ? '退出' : '删掉', true)) return busy(null, async () => { AX.d = await P('aic_del', { v }, 30000); toast('删掉了'); axView(); });
+	if (a === 'del' && await confirmBox(v === 'gpt' ? '退出 ChatGPT 账号' : '删掉 ' + x.n + ' 的 Key', '以前的对话留着。要再用得重新' + (v === 'gpt' ? '登录。' : '填。'), v === 'gpt' ? '退出' : '删掉', true)) return busy(null, async () => { AX.d = await P('aic_del', { v }, 30000); toast(v === 'gpt' ? '退出了' : '删掉了'); axView(); });
 }
 // 换思考强度：选了以后路由器当场向厂家试一次，认了才换（用户 18:21：「必须要是真实切换能用的」）
 async function axEff(x) {
