@@ -465,7 +465,7 @@ const lay = (page) => page.evaluate(() => {
 		// Nikki：修不了，只能提示去关掉
 		S.d.kind = 'nikki'; S.d.byp = { on: true, fix: null };
 		await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(300);
-		await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
+		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
 		const nt = await page.textContent('.modal');
 		ok('Nikki：确认框写连大陆 IP 的部分不走代理、在 Nikki 里关掉' + T, /Nikki 开着「绕过中国大陆」/.test(nt) && /连大陆 IP 的部分不走代理/.test(nt) && /在 Nikki 里关掉它/.test(nt), nt.slice(0, 200));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-nikki-${w}${dark ? '-dark' : ''}.png`) });
