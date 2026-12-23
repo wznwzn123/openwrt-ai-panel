@@ -59,6 +59,9 @@ function aic_u8(s, n) {
 	}
 	return o + substr(s, a);
 }
+// 想了什么（用户 12/24 01:58「要，收起来，点开看」）：厂家给原文的是原文，只给摘要的是摘要，不给的没有；想了多久自己掐表
+function aic_thx(rc, bl) { if (length(rc ?? '')) return rc; let o = ''; for (let b in bl ?? []) if (type(b?.thinking) == 'string') o += (length(o) ? '\n' : '') + b.thinking; return o; }
+function aic_tail(s, n) { if (length(s) <= n) return aic_u8(s); let i = length(s) - n; while (i < length(s) && (ord(s, i) & 0xC0) == 0x80) i++; return aic_u8(substr(s, i)); }
 // 太长的输出：留开头和结尾（日志要紧的常在最后）
 function aic_mid(s, n) {
 	if (length(s) <= n) return s;
@@ -431,7 +434,7 @@ P.aic_send = function(a) {
 	let f = aic_free();
 	if (f != null && f < 20971520) die('路由器可用内存不到 20 MB 先不跑了 重启一下路由器再试');
 	// kx：前面かぐや直接做的事（12/24），一起带给 AI，不显示在对话里
-	let kx = aic_u8(trim('' + (a?.kx ?? '')), 3000);
+	let kx = aic_u8(trim('' + (a?.kx ?? '')), 9000);
 	let t = trim(aic_u8('' + (a?.text ?? ''))), ids = type(a?.att) == 'array' ? slice(a.att, 0, 12) : [], att = aic_rd('att.json', {});
 	if (length(t) > 60000) die('一句话太长了 存成文件再发');
 	let c = a?.cid ? aic_conv(a.cid) : null, now = time();
@@ -480,7 +483,7 @@ P.aic_poll = function(a) {
 	let c = aic_conv(cid);
 	if (!c) die('这段对话已经清掉了');
 	out.n = length(c.l); out.t = c.t;
-	out.l = map(slice(c.l, after), (x) => x.r == 't' ? { r: 't', name: x.name, b: x.b, ok: x.ok, ms: x.ms, o: aic_mid(x.o, 3000) } : x.r == 'a' ? { r: 'a', t: x.t, cut: x.cut, m: x.m, rm: x.rm, ef: x.ef, rt: x.rt, c: length(x.c ?? []) || null } : { r: x.r, t: x.t, a: x.a, d: x.d });
+	out.l = map(slice(c.l, after), (x) => x.r == 't' ? { r: 't', name: x.name, b: x.b, ok: x.ok, ms: x.ms, o: aic_mid(x.o, 3000) } : x.r == 'a' ? { r: 'a', t: x.t, cut: x.cut, m: x.m, rm: x.rm, ef: x.ef, rt: x.rt, c: length(x.c ?? []) || null, ...(x.hm ? { hm: x.hm, h: aic_mid(aic_thx(x.rc, x.tb), 12000) } : {}) } : { r: x.r, t: x.t, a: x.a, d: x.d });
 	return out;
 };
 
@@ -635,7 +638,7 @@ function aic_turns(c, noimg) {
 		let x = l[i];
 		if (x.r == 'u') {
 			let t = x.t, im = [];
-			if (length(x.kx ?? '')) t = '（这句之前，面板自带的助手已经做过这些，供参考：\n' + x.kx + '\n）\n\n' + (length(t) ? t : '看看这个');
+			if (length(x.kx ?? '')) t = '（面板带给你的参考，用户看不到这段：\n' + x.kx + '\n）\n\n' + (length(t) ? t : '看看这个');
 			for (let f in x.a ?? []) {
 				if (f.k == 'txt') { let d = readfile(AIC_D + '/a_' + f.id); t += '\n\n【文件 ' + f.n + '】\n' + (d ?? '（已经清掉了）') + '\n【文件结束】'; }
 				else if (ims[i] && stat(AIC_D + '/a_' + f.id)) push(im, { id: f.id, mime: aic_rd('att.json', {})[f.id]?.mime ?? 'image/jpeg' });
@@ -784,7 +787,9 @@ function aic_ask(v, p, key, px) {
 			try { o = json(j); } catch (e) { continue; }
 			aic_ev(fmt, S, o);
 			let was = AIC_R.live, th = S.th && !length(S.t);
-			AIC_R.live = { t: S.t, th }; aic_tick(was.th != th || (!length(was.t) && length(S.t) > 0)); // 开始想、开始说马上写，别的隔 0.35 秒
+			if (th && !S.h0) S.h0 = aic_ms();
+			if (S.h0 && !S.hm && (length(S.t) || length(S.calls) || (o.type == 'content_block_start' && o.content_block?.type == 'tool_use'))) S.hm = aic_ms() - S.h0;
+			AIC_R.live = { t: S.t, th, ...(S.h0 ? { hs: S.hm ?? aic_ms() - S.h0, h: aic_tail(aic_thx(S.rc, map(keys(S.bl), (k) => S.bl[k])), 2500) } : {}) }; aic_tick(was.th != th || (!length(was.t) && length(S.t) > 0)); // 开始想、开始说马上写，别的隔 0.35 秒
 		} else if (substr(l, 0, 2) == '@@') S.st = +trim(substr(l, 2));
 		else if (length(S.raw) < 6000 && substr(l, 0, 6) != 'event:' && substr(l, 0, 1) != ':') S.raw += l;
 	}
@@ -878,7 +883,7 @@ function aic_worker() {
 		let half = S.net != 0 || S.fin == 'length' || S.fin == 'max_tokens';
 		// 说到一半断了的工具调用不能执行（参数可能不完整）
 		if (half && length(S.calls)) { for (let k in S.calls) if (!aic_args(k.a)) { S.calls = []; break; } }
-		add({ r: 'a', t: aic_u8(S.t), v, m: p.model, at: time(), ...(type(S.rm) == 'string' ? { rm: aic_u8(replace(S.rm, /^models\//, ''), 80) } : {}), ...(S.re || p.ef?.[p.model] ? { ef: S.re == 'none' ? 'off' : S.re ?? p.ef[p.model] } : {}), ...(!length(S.calls) && think != null ? { rt: think } : {}), ...(length(S.rc) ? { rc: aic_u8(S.rc) } : {}), ...(length(S.tb) ? { tb: S.tb } : {}), ...(length(S.calls) ? { c: S.calls } : {}), ...(half && !length(S.calls) ? { cut: 1 } : {}) });
+		add({ r: 'a', t: aic_u8(S.t), v, m: p.model, at: time(), ...(type(S.rm) == 'string' ? { rm: aic_u8(replace(S.rm, /^models\//, ''), 80) } : {}), ...(S.re || p.ef?.[p.model] ? { ef: S.re == 'none' ? 'off' : S.re ?? p.ef[p.model] } : {}), ...(!length(S.calls) && think != null ? { rt: think } : {}), ...(S.h0 ? { hm: S.hm ?? aic_ms() - S.h0 } : {}), ...(length(S.rc) ? { rc: aic_u8(S.rc) } : {}), ...(length(S.tb) ? { tb: S.tb } : {}), ...(length(S.calls) ? { c: S.calls } : {}), ...(half && !length(S.calls) ? { cut: 1 } : {}) });
 		if (!length(S.calls)) break;
 		for (let k in S.calls) { if (aic_stopped()) break; add(aic_do(k)); AIC_R.step = null; }
 		aic_fit(65536, c.id);

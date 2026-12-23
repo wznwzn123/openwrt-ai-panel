@@ -150,6 +150,14 @@ const AX_EF = { off: ['不想 直接答', '最快 最省'], on: ['想一想再�
 const axEfT = (e) => (e ? (AX_EF[e] || [e])[0] : '自动');
 const axTail = (x) => (x.cut ? '<p class="muted axcut">没说完 回「继续」接着说</p>' : '') + (x.rm && !x.c ? (axSame(x.m, x.rm) ? `<p class="axm">${esc(x.rm)}${axThk(x)}</p>` : `<p class="axm df">选的是 ${esc(x.m)} 实际用了 ${esc(x.rm)}${axThk(x)}</p>`) : '');
 function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.rt != null ? ' · ' + (x.rt > 0 ? '想了 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '没有想') : ''); }
+// 想了什么：平时一行「正在想 8 秒」，点开看内容；厂家不给内容的只有时间
+const axHkS = (ms) => (ms < 1000 ? '不到 1 秒' : ms < 60000 ? Math.round(ms / 1000) + ' 秒' : Math.floor(ms / 60000) + ' 分 ' + Math.round(ms % 60000 / 1000) + ' 秒');
+function axHk(el, run, ms, h) {
+	if (!el) { el = document.createElement('details'); el.className = 'axhk'; el.innerHTML = '<summary><i></i><span></span></summary><div class="axht"></div>'; el.querySelector('summary').onclick = (e) => { if (el.classList.contains('no')) e.preventDefault(); }; }
+	const s = el.querySelector('span'), b = el.querySelector('.axht'), t = (run ? '正在想 ' : '想了 ') + axHkS(ms); el.classList.toggle('run', !!run); el.classList.toggle('no', !h); if (s.textContent !== t) s.textContent = t;
+	if (h && b.textContent !== h) { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 30; b.textContent = h; if (low) b.scrollTop = b.scrollHeight; }
+	return el;
+}
 function axNode(x) { // 一条 → 一块（工具那几步并在一张卡片里）
 	if (x.r === 'u') {
 		const a = (x.a || []).map((f) => f.k === 'img' ? `<span class="axim" data-im="${esc(f.id)}">${AX.img[f.id] ? `<img src="${esc(AX.img[f.id])}" alt="${esc(f.n)}">` : ''}</span>` : `<span class="axfc">${axSvg('file', 1.9)}<span class="ell">${esc(f.n)}</span></span>`).join('');
@@ -178,7 +186,7 @@ function axDraw(full) {
 	const ai = kyAi(), md = document.querySelector('#axBody .axmd'), mh = `<span class="ell">${esc(ai ? (cur.v === 'gpt' ? 'ChatGPT' : cur.n || '') + (cur.ef ? ' ' + axEfT(cur.ef) : '') : d.cur ? '没交给 AI' : '还没接 AI')}</span>${axSvg('dn', 3)}`;
 	md.classList.toggle('hidden', !axOwn()); document.querySelector('#axBody .kywhat').classList.toggle('hidden', ai);
 	if (md._h !== mh) { md._h = mh; md.innerHTML = mh; }
-	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; }
+	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; AX.hk = null; }
 	// 空的：先给几个能直接点的
 	if (!AX.cid && !AX.l.length && !KY.l.length) {
 		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kyHome(); }
@@ -197,12 +205,16 @@ function axDraw(full) {
 			continue;
 		}
 		if (AX.runEl) { const g = AX.runEl.parentElement; AX.runEl.remove(); AX.runEl = null; if (g && !g.firstElementChild) g.remove(); }
+		if (x.r === 'a' && x.hm) { if (AX.hk) { axHk(AX.hk, 0, x.hm, x.h); AX.hk = null; } else { if (AX.wait) { AX.wait.remove(); AX.wait = null; } const e = axHk(null, 0, x.hm, x.h); box.appendChild(anim ? axIn(e) : e); } }
 		if (x.r === 'a' && !x.t && !x.cut) continue;
 		if (x.r === 'a' && AX.ty && !AX.ty.done) { AX.ty.text = x.t; AX.ty.done = true; AX.ty.x = x; continue; } // 正在一个字一个字出来的那块：接着出完
 		if (AX.wait) { AX.wait.remove(); AX.wait = null; }
 		const n = axNode(x); box.appendChild(anim && x.r !== 'u' ? axIn(n) : n);
 	}
 	kyIn(1e9);
+	// 正在想：一秒一秒走，点开看它想到哪
+	const lv = AX.on ? AX.live : null; if (lv && lv.hs != null && (lv.th || AX.hk)) { if (!AX.hk) { if (AX.wait) { AX.wait.remove(); AX.wait = null; } AX.hk = axHk(null, 1, lv.hs, lv.h); box.appendChild(axIn(AX.hk)); } AX.hk._t = Date.now() - lv.hs; AX.hk._r = !!lv.th; axHk(AX.hk, lv.th, lv.hs, lv.h); if (!AX.hkT) AX.hkT = setInterval(() => { const e = AX.hk; if (!e || !e._r || !e.isConnected || !AX.on) { clearInterval(AX.hkT); AX.hkT = 0; return; } const s = e.querySelector('span'), t = '正在想 ' + axHkS(Date.now() - e._t); if (s.textContent !== t) s.textContent = t; }, 500); }
+	else if (AX.hk && !AX.on) { axHk(AX.hk, 0, Date.now() - AX.hk._t, AX.hk.querySelector('.axht').textContent); AX.hk = null; }
 	// 正在写的字
 	const lt = AX.on && AX.live && AX.live.t;
 	if (lt) {
@@ -223,7 +235,7 @@ function axDraw(full) {
 	} else if (AX.runEl) { const g = AX.runEl.parentElement; AX.runEl.remove(); AX.runEl = null; if (g && !g.firstElementChild) g.remove(); }
 	axAskDraw(box);
 	// 还没出字、没在做工具：在想
-	const w = AX.on && !lt && !st && !(AX.ty && !AX.ty.done);
+	const w = AX.on && !lt && !st && !(AX.ty && !AX.ty.done) && !(AX.hk && AX.live && AX.live.th);
 	if (w && !AX.wait) { AX.wait = axEl('axth', '<span></span><span></span><span></span>'); AX.wait.setAttribute('aria-label', '正在想'); box.appendChild(axIn(AX.wait)); }
 	if (!w && AX.wait) { AX.wait.remove(); AX.wait = null; }
 	if (w && AX.wait) box.appendChild(AX.wait);
@@ -317,7 +329,7 @@ async function axSend(retry, toAi) {
 		}
 	}
 	if (!AX.d.cur) return aiLink();
-	const kx = retry ? '' : kyFor();
+	const kx = retry ? '' : kyFor(text);
 	AX.busy = true; const s = $('axSend'); s.disabled = true;
 	try {
 		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids, kx: kx || undefined }, 30000);

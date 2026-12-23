@@ -111,10 +111,17 @@ function kyLost(b, text, r) {
 	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
 	kyChips(b, [axOwn() ? ['教她这句', () => kyTeach({ say: [text.slice(0, 28)] }), 1] : null, !axOwn() ? null : AX.d && AX.d.cur ? ['交给 AI', () => kyAsAi(text)] : ['接一个 AI', () => aiLink()]]);
 }
+// 标准做法：交给别的 AI 时先给它参考（用户 12/24 03:03「最好让它先参考一下我们的标准答案」）。跟 kyWhy 的查法是同一套，改一处另一处也要改
+const KY_STD0 = '先参考面板的标准做法，情况不合适再换别的，并说明为什么。能不断网解决的先用；重启路由器、重启代理插件会全家断网，放最后，先说后果再让用户定。用户说不行的就换办法。没查到的不要猜。';
+const KY_STD = {
+	slow: '网慢的标准查法，按顺序，查到原因就停：1 那台设备有没有被限速、暂停；2 宽带连着没有；3 代理插件在不在运行、什么模式；4 百度和谷歌打开要多久；5 现在的节点延迟，超过 300 毫秒就换最快的；6 谁在大量下载，先给那台限速，用户同意才暂停；7 内存剩不到 20 MB 才考虑重启；8 都正常就是那台设备 Wi-Fi 信号弱，靠近路由器或换 5G。',
+	down: '上不了网的标准查法，按顺序，查到原因就停：1 那台设备有没有被暂停、连没连上路由器；2 宽带断了看光猫的灯，报修；3 百度谷歌都打不开，先清 DNS，再重启代理插件；4 只有海外打不开，看代理插件停了没有、是不是直连模式、节点通不通。',
+	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点。',
+};
 // 前面她做过的，交给 AI 时一起带过去
-function kyFor() {
-	const out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
-	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return out.join('\n').slice(0, 2800);
+function kyFor(text) {
+	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
+	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1800) : '')).slice(0, 2900);
 }
 function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false, true); }
 

@@ -102,6 +102,10 @@ try {
 	ok('只管自己的家人：还没有自己的设备 → 一台都看不到', r.result && r.result.devices.length === 0 && r.result.own === true, JSON.stringify(r).slice(0, 200));
 	ok('别人的流量看不到', Object.keys((await call(devB, 'traffic')).result.days[day] || {}).length === 0);
 	ok('别人的暂停设置看不到', Object.keys((await call(devB, 'pause_list')).result.devs).length === 0);
+	// かぐや（12/24）：家人用得到教过的话，带命令的看不到，不能教、不能跑命令
+	{ fs.writeFileSync(ETC + '/kaguya.json', JSON.stringify({ say: [{ id: 'a1', say: ['睡觉'], acts: [{ i: 'ledoff' }] }, { id: 'a2', say: ['跑一下'], acts: [{ i: 'cmd', id: 'c1' }] }] })); fs.writeFileSync(ETC + '/kgcmd.json', JSON.stringify({ c1: { n: 'x', c: 'id', ask: false } }));
+		const K = async (m, p) => { const r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 79, method: 'panel/' + m, params: p || {}, client: 'panel', dev: devB }); return r.result || { err: (r.error || {}).message }; }; let r = await K('kg_get');
+		ok('かぐや：家人只看得到不带命令的话，看不到命令原文', r.say && r.say.length === 1 && r.say[0].id === 'a1' && !Object.keys(r.cmds).length && r.shell === false, JSON.stringify(r)); ok('かぐや：家人不能教、不能换头像', !!(await K('kg_set', { del: 'a1' })).err && !!(await K('kg_set', { img: '' })).err); ok('かぐや：家人不能跑命令', !!(await K('kg_run', { id: 'c1', ok: true })).err); fs.rmSync(ETC + '/kaguya.json'); fs.rmSync(ETC + '/kgcmd.json'); }
 	ok('AI 工具里的设备列表不给', !!(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB })).error || /只能看自己的设备/.test(JSON.stringify(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 78, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB }))));
 	// 自动认：B 在家里用手机打开面板（局域网直连，来源是 bob-phone）
 	r = await call(devB, 'devices', {}, { REMOTE_ADDR: '10.66.0.21' });

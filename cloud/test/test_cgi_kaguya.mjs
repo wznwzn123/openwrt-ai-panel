@@ -1,0 +1,46 @@
+// かぐや（路由器）：自己教的话、头像、自己写的命令
+// 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_kaguya.mjs（在 cloud 目录里运行）；家人那部分在 test_cgi_own.mjs
+import './nonet.mjs';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn, execFileSync } from 'child_process';
+const UC = process.env.UCODE;
+if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
+const results = [], ok = (n, c, note) => { results.push([n, !!c, note]); };
+const E = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpkg-')), SU = 's'.repeat(32), TOKEN = 'tok' + 'k'.repeat(30);
+const conf = (x) => fs.writeFileSync(E + '/config.json', JSON.stringify({ token: TOKEN, uci: 'false', uci_dir: E, ...x })); conf({});
+fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ [SU]: { exp: Math.floor(Date.now() / 1000) + 3000, dev: '', kind: 'pw' } }));
+fs.writeFileSync(E + '/tunnel_token', 'eyJhIjoiZmFrZXR1bm5lbHRva2VuZm9ydGVzdGluZzEyMzQ1Njc4OTAi');
+const P = (method, params) => new Promise((z) => {
+	const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' });
+	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: E + '/config.json', CMCP_ETC: E, PATH_INFO: '/' + TOKEN, REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
+	let out = ''; p.stdout.on('data', (x) => (out += x)); p.on('close', () => { let j = null; try { j = JSON.parse(out.slice(out.indexOf('\r\n\r\n') + 4)); } catch (e) {} z(j ? (j.error ? { err: j.error.message } : j.result) : { err: 'raw ' + out.slice(0, 300) }); }); p.stdin.end(body); });
+const M1 = 'aa:bb:cc:00:00:01', rd = (f) => { try { return fs.readFileSync(E + '/' + f, 'utf8'); } catch (e) { return ''; } };
+try {
+	let r = await P('kg_get', { me: true }); ok('一开始：没教过，常用的直接做、交给 AI 都开着', Array.isArray(r.say) && !r.say.length && r.first === true && r.ai === true && r.av === null && r.shell === true, r);
+	r = await P('kg_set', { say: { say: ['我要睡了', '睡觉啦'], acts: [{ i: 'ledoff' }, { i: 'pause', dev: [M1, 'rm -rf /'], t: { hm: '07:00', min: -5 } }, { i: 'limit', dev: [M1], rate: { v: 10, up: true } }] } }); const id = r.say && r.say[0].id;
+	ok('教一句：两种说法三件事，不认得的设备和时间去掉', r.say.length === 1 && r.say[0].say.length === 2 && r.say[0].acts.length === 3 && r.say[0].acts[1].dev.length === 1 && r.say[0].acts[1].t.hm === '07:00' && !('min' in r.say[0].acts[1].t) && r.say[0].acts[2].rate.up === true, r);
+	r = await P('kg_set', { say: { say: ['睡觉啦'], acts: [{ i: 'ledon' }] } }); ok('同一句不能教两次', /已经教过/.test(r.err), r);
+	r = await P('kg_set', { say: { id, say: ['睡觉啦'], acts: [{ i: 'ledon' }] } }); ok('改原来那句', r.say.length === 1 && r.say[0].id === id && r.say[0].acts[0].i === 'ledon', r);
+	for (const [n, x, w] of [['没写说法', { say: ['  '], acts: [{ i: 'ledon' }] }, /写上要说的话/], ['没选事', { say: ['甲'], acts: [] }, /选一件/], ['说法太长', { say: ['长'.repeat(40)], acts: [{ i: 'ledon' }] }, /30 个字/], ['动作乱写', { say: ['甲'], acts: [{ i: 'x;reboot' }] }, /认不出/], ['网速不对', { say: ['甲'], acts: [{ i: 'limit', rate: { v: -1 } }] }, /网速不对/], ['没有的命令', { say: ['甲'], acts: [{ i: 'cmd', id: 'nope' }] }, /没有了/]]) { r = await P('kg_set', { say: x }); ok('拦住：' + n, w.test(r.err), r); }
+	r = await P('kg_set', { first: false, ai: false }); ok('开关存得住', r.first === false && r.ai === false && r.say.length === 1); await P('kg_set', { first: true, ai: true });
+	// 头像
+	r = await P('kg_set', { img: 'data:image/svg+xml;base64,PHN2Zz4=' }); ok('头像只收 jpg png webp', /用不了/.test(r.err), r); r = await P('kg_set', { img: 'data:image/png;base64,' + 'A'.repeat(60001) }); ok('头像太大不收', /太大/.test(r.err), r);
+	r = await P('kg_set', { img: 'data:image/webp;base64,QUJD' }); ok('换头像', !!r.av && (await P('kg_img')).u === 'data:image/webp;base64,QUJD', r); r = await P('kg_set', { img: '' }); ok('用回原来的', r.av === null && (await P('kg_img')).u === null, r);
+	// 命令
+	r = await P('kg_set', { cmd: { n: '看时间', c: 'date' } }); ok('加命令要先确认本人', /确认是你本人/.test(r.err) && !rd('kgcmd.json'), r);
+	r = await P('kg_set', { cmd: { n: '看时间', c: 'echo hi; cat ' + E + '/tunnel_token', ask: true }, sudo: SU }); const c = r.cid; ok('确认过就能加，权限 600', !!c && r.cmds[c].ask === true && (fs.statSync(E + '/kgcmd.json').mode & 0o777) === 0o600, r);
+	ok('命令和教的话分开放（备份和搬家不带命令）', !rd('kaguya.json').includes('echo hi') && /kgcmd\\\.json/.test(fs.readFileSync('../src/bin/cmcp-backup', 'utf8')) && /'kaguya\.json'/.test(fs.readFileSync('../src/mcp/45-move.uc', 'utf8')) && !/kgcmd/.test(fs.readFileSync('../src/mcp/45-move.uc', 'utf8')));
+	r = await P('kg_run', { id: c }); ok('每次先问的：没点过不跑', /先问你/.test(r.err), r);
+	r = await P('kg_run', { id: c, ok: true }); ok('点了才跑，里面的密钥打码', r.code === 0 && /^hi/.test(r.out) && !r.out.includes('ZmFrZXR1bm5lbH') && /\*{6}/.test(r.out), r);
+	r = await P('kg_run', { id: 'zzz', command: 'id', c: 'id', ok: true }); ok('只认存好的编号，不能直接给命令', /没有了/.test(r.err), r);
+	r = await P('kg_set', { cmd: { id: c, n: '看时间', c: 'echo 1', ask: false } }); ok('关掉「每次先问」也要确认本人', /确认是你本人/.test(r.err), r);
+	r = await P('kg_set', { cmd: { id: c, n: '看时间', c: 'exit 3', ask: false }, sudo: SU }); ok('改命令', r.cid === c && r.cmds[c].ask === false); r = await P('kg_run', { id: c }); ok('关了就直接跑，出错的写退出码', r.code === 3, r);
+	r = await P('kg_set', { say: { say: ['看看几点'], acts: [{ i: 'cmd', id: c }] } }); ok('一句话里带命令只存编号', r.say.length === 2 && r.say[1].acts[0].id === c, r);
+	conf({ allow_shell: false }); r = await P('kg_run', { id: c }); ok('路由器上关了命令行：不能跑', /关掉了/.test(r.err), r); r = await P('kg_set', { cmd: { n: 'a', c: 'id' }, sudo: SU }); ok('也不能加', /关掉了/.test(r.err), r); ok('页面知道不能用命令', (await P('kg_get')).shell === false); conf({});
+	r = await P('kg_set', { cmd: { id: c, del: true }, sudo: SU }); ok('删命令', !Object.keys(r.cmds).length, r); r = await P('kg_set', { del: id }); ok('删一句', r.say.length === 1, r);
+	for (let i = 0; i < 60; i++) await P('kg_set', { say: { say: ['第' + i + '句'], acts: [{ i: 'ledon' }] } }); r = await P('kg_set', { say: { say: ['再来一句'], acts: [{ i: 'ledon' }] } }); ok('最多 60 句', /最多教 60 句/.test(r.err), r);
+} catch (e) { ok('中途出错', false, e.stack); }
+fs.rmSync(E, { recursive: true, force: true }); try { fs.rmSync('/tmp/cmcp_sudo.json'); } catch (e) {}
+const bad = results.filter((x) => !x[1]); for (const b of bad) console.log('✗ ' + b[0], JSON.stringify(b[2] || '').slice(0, 500)); console.log(`かぐや（路由器）：${results.length - bad.length}/${results.length} 通过`); process.exit(bad.length ? 1 : 0);

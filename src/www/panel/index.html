@@ -1530,7 +1530,9 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kyqs{grid-template-columns:repeat(2,minmax(0,1fr))}.kyqs .axq{gap:9px;padding:13px 12px;font-size:14px;min-width:0}.kyqs .axq>svg{width:18px;height:18px}.kyqs .axq span{min-width:0;white-space:normal;overflow:visible;line-height:1.3;overflow-wrap:anywhere}
 .kytodo{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}.kytodo>div{flex:1;min-width:0}.kytodo b{display:block;font-size:14.5px;line-height:1.4}.kytodo span{display:block;font-size:12.5px;color:var(--muted)}.kytodo .btn{flex:none}
 .kyr{display:flex;gap:9px;align-items:flex-start;min-width:0;margin:2px 0}.kyb{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.axlist>.axai,.axlist>.axst,.axlist>.axth,.axlist>.axok,.axlist>.axer{margin-left:39px}.axlist>.axai{position:relative;padding-left:0;min-height:32px}.axlist>.axai::before{content:"";position:absolute;left:-39px;top:3px;width:30px;height:30px;border-radius:50%;background:#101C40 var(--kyav) center/78% no-repeat;box-shadow:0 2px 8px rgba(16,28,64,.26)}.axlist.kyim>.axai::before{background-size:cover}
+.axhk{font-size:13.5px;color:var(--muted);min-width:0}.axhk>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;list-style:none;font-variant-numeric:tabular-nums}.axhk>summary::-webkit-details-marker{display:none}.axhk>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .22s;margin-left:1px;opacity:.7}.axhk[open]>summary::after{transform:rotate(45deg) translate(-1px,-1px)}.axhk.no>summary{cursor:default}.axhk.no>summary::after{display:none}.axhk i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;opacity:.6}.axhk.run i{background:var(--brand);opacity:1;animation:axdt 1.1s ease-in-out infinite}
+.axht{max-height:240px;overflow:auto;margin:2px 0 8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.axhk[open] .axht{animation:kyin .26s cubic-bezier(.2,.7,.3,1)}@keyframes kyin{from{opacity:0;transform:translateY(-4px)}}
+.axlist>.axhk,.axlist>.axai,.axlist>.axst,.axlist>.axth,.axlist>.axok,.axlist>.axer{margin-left:39px}.axlist>.axai{position:relative;padding-left:0;min-height:32px}.axlist>.axai::before{content:"";position:absolute;left:-39px;top:3px;width:30px;height:30px;border-radius:50%;background:#101C40 var(--kyav) center/78% no-repeat;box-shadow:0 2px 8px rgba(16,28,64,.26)}.axlist.kyim>.axai::before{background-size:cover}
 .kysay{font-size:15.5px;line-height:1.55;padding:3px 0 1px;overflow-wrap:anywhere;text-wrap:pretty}.kych{display:flex;flex-wrap:wrap;gap:8px}.kych .btn,.kybs .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kyh{font-size:12.5px;font-weight:600;color:var(--muted);margin:4px 0 -2px}
 .kyst{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--muted);min-height:26px}.kyst i,.kyl i.ok,.kyl i.bad{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--ok);color:#fff}.kyst i{width:16px;height:16px}.kyst i.run{background:none;border:2px solid var(--fill2);border-top-color:var(--brand);animation:axsp .8s linear infinite}.kyst i.bad,.kyl i.bad{background:var(--warn)}.kyst svg,.kyl i svg{width:11px;height:11px}.kyst i.ok svg path,.kyl i.ok svg path{stroke-dasharray:24;animation:aidraw .35s cubic-bezier(.65,0,.35,1) both}
 .kycd{border-radius:16px;background:var(--card);box-shadow:var(--shadow);padding:3px 14px;min-width:0;transition:opacity .25s}.kycd.off{opacity:.6}.kyl{display:flex;align-items:center;gap:10px;min-height:45px;font-size:14.5px;min-width:0;padding:5px 0}.kyl+.kyl,.kybs{border-top:.5px solid var(--line)}.kyt{flex:1 1 auto;min-width:0}.kyt.n{flex:0 1 38%}.kyt b{display:block;font-weight:600}.kyt small{display:block;font-size:12.5px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}.kyv{margin-left:auto;flex:0 1 auto;max-width:62%;text-align:right;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.kyv.mono{font-family:var(--mono);font-size:12.5px;user-select:text;-webkit-user-select:text}
@@ -13447,6 +13449,14 @@ const AX_EF = { off: ['不想 直接答', '最快 最省'], on: ['想一想再�
 const axEfT = (e) => (e ? (AX_EF[e] || [e])[0] : '自动');
 const axTail = (x) => (x.cut ? '<p class="muted axcut">没说完 回「继续」接着说</p>' : '') + (x.rm && !x.c ? (axSame(x.m, x.rm) ? `<p class="axm">${esc(x.rm)}${axThk(x)}</p>` : `<p class="axm df">选的是 ${esc(x.m)} 实际用了 ${esc(x.rm)}${axThk(x)}</p>`) : '');
 function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.rt != null ? ' · ' + (x.rt > 0 ? '想了 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '没有想') : ''); }
+// 想了什么：平时一行「正在想 8 秒」，点开看内容；厂家不给内容的只有时间
+const axHkS = (ms) => (ms < 1000 ? '不到 1 秒' : ms < 60000 ? Math.round(ms / 1000) + ' 秒' : Math.floor(ms / 60000) + ' 分 ' + Math.round(ms % 60000 / 1000) + ' 秒');
+function axHk(el, run, ms, h) {
+	if (!el) { el = document.createElement('details'); el.className = 'axhk'; el.innerHTML = '<summary><i></i><span></span></summary><div class="axht"></div>'; el.querySelector('summary').onclick = (e) => { if (el.classList.contains('no')) e.preventDefault(); }; }
+	const s = el.querySelector('span'), b = el.querySelector('.axht'), t = (run ? '正在想 ' : '想了 ') + axHkS(ms); el.classList.toggle('run', !!run); el.classList.toggle('no', !h); if (s.textContent !== t) s.textContent = t;
+	if (h && b.textContent !== h) { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 30; b.textContent = h; if (low) b.scrollTop = b.scrollHeight; }
+	return el;
+}
 function axNode(x) { // 一条 → 一块（工具那几步并在一张卡片里）
 	if (x.r === 'u') {
 		const a = (x.a || []).map((f) => f.k === 'img' ? `<span class="axim" data-im="${esc(f.id)}">${AX.img[f.id] ? `<img src="${esc(AX.img[f.id])}" alt="${esc(f.n)}">` : ''}</span>` : `<span class="axfc">${axSvg('file', 1.9)}<span class="ell">${esc(f.n)}</span></span>`).join('');
@@ -13475,7 +13485,7 @@ function axDraw(full) {
 	const ai = kyAi(), md = document.querySelector('#axBody .axmd'), mh = `<span class="ell">${esc(ai ? (cur.v === 'gpt' ? 'ChatGPT' : cur.n || '') + (cur.ef ? ' ' + axEfT(cur.ef) : '') : d.cur ? '没交给 AI' : '还没接 AI')}</span>${axSvg('dn', 3)}`;
 	md.classList.toggle('hidden', !axOwn()); document.querySelector('#axBody .kywhat').classList.toggle('hidden', ai);
 	if (md._h !== mh) { md._h = mh; md.innerHTML = mh; }
-	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; }
+	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; AX.hk = null; }
 	// 空的：先给几个能直接点的
 	if (!AX.cid && !AX.l.length && !KY.l.length) {
 		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kyHome(); }
@@ -13494,12 +13504,16 @@ function axDraw(full) {
 			continue;
 		}
 		if (AX.runEl) { const g = AX.runEl.parentElement; AX.runEl.remove(); AX.runEl = null; if (g && !g.firstElementChild) g.remove(); }
+		if (x.r === 'a' && x.hm) { if (AX.hk) { axHk(AX.hk, 0, x.hm, x.h); AX.hk = null; } else { if (AX.wait) { AX.wait.remove(); AX.wait = null; } const e = axHk(null, 0, x.hm, x.h); box.appendChild(anim ? axIn(e) : e); } }
 		if (x.r === 'a' && !x.t && !x.cut) continue;
 		if (x.r === 'a' && AX.ty && !AX.ty.done) { AX.ty.text = x.t; AX.ty.done = true; AX.ty.x = x; continue; } // 正在一个字一个字出来的那块：接着出完
 		if (AX.wait) { AX.wait.remove(); AX.wait = null; }
 		const n = axNode(x); box.appendChild(anim && x.r !== 'u' ? axIn(n) : n);
 	}
 	kyIn(1e9);
+	// 正在想：一秒一秒走，点开看它想到哪
+	const lv = AX.on ? AX.live : null; if (lv && lv.hs != null && (lv.th || AX.hk)) { if (!AX.hk) { if (AX.wait) { AX.wait.remove(); AX.wait = null; } AX.hk = axHk(null, 1, lv.hs, lv.h); box.appendChild(axIn(AX.hk)); } AX.hk._t = Date.now() - lv.hs; AX.hk._r = !!lv.th; axHk(AX.hk, lv.th, lv.hs, lv.h); if (!AX.hkT) AX.hkT = setInterval(() => { const e = AX.hk; if (!e || !e._r || !e.isConnected || !AX.on) { clearInterval(AX.hkT); AX.hkT = 0; return; } const s = e.querySelector('span'), t = '正在想 ' + axHkS(Date.now() - e._t); if (s.textContent !== t) s.textContent = t; }, 500); }
+	else if (AX.hk && !AX.on) { axHk(AX.hk, 0, Date.now() - AX.hk._t, AX.hk.querySelector('.axht').textContent); AX.hk = null; }
 	// 正在写的字
 	const lt = AX.on && AX.live && AX.live.t;
 	if (lt) {
@@ -13520,7 +13534,7 @@ function axDraw(full) {
 	} else if (AX.runEl) { const g = AX.runEl.parentElement; AX.runEl.remove(); AX.runEl = null; if (g && !g.firstElementChild) g.remove(); }
 	axAskDraw(box);
 	// 还没出字、没在做工具：在想
-	const w = AX.on && !lt && !st && !(AX.ty && !AX.ty.done);
+	const w = AX.on && !lt && !st && !(AX.ty && !AX.ty.done) && !(AX.hk && AX.live && AX.live.th);
 	if (w && !AX.wait) { AX.wait = axEl('axth', '<span></span><span></span><span></span>'); AX.wait.setAttribute('aria-label', '正在想'); box.appendChild(axIn(AX.wait)); }
 	if (!w && AX.wait) { AX.wait.remove(); AX.wait = null; }
 	if (w && AX.wait) box.appendChild(AX.wait);
@@ -13614,7 +13628,7 @@ async function axSend(retry, toAi) {
 		}
 	}
 	if (!AX.d.cur) return aiLink();
-	const kx = retry ? '' : kyFor();
+	const kx = retry ? '' : kyFor(text);
 	AX.busy = true; const s = $('axSend'); s.disabled = true;
 	try {
 		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids, kx: kx || undefined }, 30000);
@@ -15153,10 +15167,17 @@ function kyLost(b, text, r) {
 	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
 	kyChips(b, [axOwn() ? ['教她这句', () => kyTeach({ say: [text.slice(0, 28)] }), 1] : null, !axOwn() ? null : AX.d && AX.d.cur ? ['交给 AI', () => kyAsAi(text)] : ['接一个 AI', () => aiLink()]]);
 }
+// 标准做法：交给别的 AI 时先给它参考（用户 12/24 03:03「最好让它先参考一下我们的标准答案」）。跟 kyWhy 的查法是同一套，改一处另一处也要改
+const KY_STD0 = '先参考面板的标准做法，情况不合适再换别的，并说明为什么。能不断网解决的先用；重启路由器、重启代理插件会全家断网，放最后，先说后果再让用户定。用户说不行的就换办法。没查到的不要猜。';
+const KY_STD = {
+	slow: '网慢的标准查法，按顺序，查到原因就停：1 那台设备有没有被限速、暂停；2 宽带连着没有；3 代理插件在不在运行、什么模式；4 百度和谷歌打开要多久；5 现在的节点延迟，超过 300 毫秒就换最快的；6 谁在大量下载，先给那台限速，用户同意才暂停；7 内存剩不到 20 MB 才考虑重启；8 都正常就是那台设备 Wi-Fi 信号弱，靠近路由器或换 5G。',
+	down: '上不了网的标准查法，按顺序，查到原因就停：1 那台设备有没有被暂停、连没连上路由器；2 宽带断了看光猫的灯，报修；3 百度谷歌都打不开，先清 DNS，再重启代理插件；4 只有海外打不开，看代理插件停了没有、是不是直连模式、节点通不通。',
+	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点。',
+};
 // 前面她做过的，交给 AI 时一起带过去
-function kyFor() {
-	const out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
-	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return out.join('\n').slice(0, 2800);
+function kyFor(text) {
+	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
+	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1800) : '')).slice(0, 2900);
 }
 function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false, true); }
 

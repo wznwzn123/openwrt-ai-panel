@@ -112,6 +112,7 @@ const use0 = (await P('aic_get')).use; r = await P('aic_send', { text: '你好\u
 let x = await wait(c1, (z) => z.live && z.live.th);
 { const pid = JSON.parse(fs.readFileSync(M + '/aic/run.json', 'utf8')).pid; ok('内存不够时系统先停 AI（oom_score_adj 1000）', fs.readFileSync('/proc/' + pid + '/oom_score_adj', 'utf8').trim() === '1000'); }
 ok('在想的时候看得出来', !x.timeout, x);
+ok('在想的时候：想了多久、想的内容（12/24）', x.live.hs >= 0 && x.live.h === '想一想', x.live);
 x = await wait(c1, (z) => z.live && z.live.t); ok('字边出边看得到', x.live && x.live.t === '你好，', x);
 r = await P('aic_send', { text: '再来' }); ok('上一句没做完不能再发', /还在做/.test(r.err), r);
 r = await done(c1); ok('做完：两条', r.l.length === 2 && r.l[1].t === '你好，路由器正常。' && r.n === 2, r);
