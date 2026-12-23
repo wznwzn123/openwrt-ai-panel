@@ -191,7 +191,7 @@ function kgDevs(s, ctx) {
 	seg = [].concat.apply([], seg.map((x) => { const t1 = kgType(x); if (!t1) return [x]; const rest = x.slice(t1.i + t1.w.length), t2 = kgType(rest), t0 = kgType(x.slice(0, t1.i)); if (t2 && t2.w !== t1.w && !/的$/.test(rest.slice(0, t2.i))) return [x.slice(0, t1.i + t1.w.length), rest]; if (t0 && t0.w !== t1.w) return [x.slice(0, t1.i), x.slice(t1.i)]; return [x]; }));
 	for (const x of seg) {
 		const r = kgOne(x, ctx, plural && !!kgType(x)); o.w += ' ' + r.w;
-		if (r.l.length) { if (plural && r.ty) { const nm = kgOne(x, ctx); if (nm.l.length && nm.l.length < r.l.length && nm.l.length === 1 && seg.length > 1) o.g.push(nm.l); else r.l.forEach((d) => o.g.push([d])); } else o.g.push(r.l); if (r.loose) o.loose = r.kin; } else if (r.q) o.q = r.q;
+		if (r.l.length) { if (plural && r.ty) { const nm = kgOne(x, ctx); if (nm.l.length && nm.l.length < r.l.length && nm.l.length === 1) o.g.push(nm.l); else r.l.forEach((d) => o.g.push([d])); } else o.g.push(r.l); if (r.loose) o.loose = r.kin; } else if (r.q) o.q = r.q;
 	}
 	const seen = {}; o.g = o.g.filter((l) => { if (l.length > 1) return true; if (seen[l[0].mac]) return false; seen[l[0].mac] = 1; return true; });
 	return o;
@@ -371,7 +371,7 @@ function kgRule(c, F, ctx) {
 	return null;
 }
 // 说的是别的事（问后果、说已经发生的、讲条件、转述）：里面就算有「重启」「暂停」也不做
-const KG_NOTCMD = /会不会|^(?:是)?谁把|会.{0,6}(?:吗|么)$|能不能好|失败|成功了?吗|没成功|(?:暂停|停|关|重启|断|恢复|切|换)不(?:了|掉)|忘(?:了|记)?关|^(?:昨|前天|半夜|今早|凌晨).*了$|试过|没用$|(?:停|断|关|启)了(?:但|可|却|还|三|两|几|\d)|停不住|没停住|好像|准备|打算|考虑|犹豫|(?:之后|以后|完)(?:会|还|能|要|再|呢|怎么|为什么|电|手|平)|刚(?:刚|才)?.{0,10}(?:完|过|了$)|再不.{1,10}就|要是|如果|假如|万一|除非|不如|应不应该|该不该|要不要|是不是|是谁|谁(?:停|暂停|关|重启|弄|改|动)|说(?:他|她|它|是|要|的)|^我(?:把|刚|已经).*了$|朋友家|别人家|影响|后果|区别|什么意思|好处|坏处|有没有用|到后天|自己(?:重启|断|停|关)|本来|原来是|怀疑|感觉|觉得|好像|似乎|听说|据说|决定/;
+const KG_NOTCMD = /会不会|(?:合适|有必要|安全|对|值得|划算)吗|偷偷|擅自|居然|竟然|(?:不让|不许|不给|不准|让|叫)我(?!们?(?:的|家|上|用|玩|看|儿子|女儿|孩子))|^(?:是)?谁把|会.{0,6}(?:吗|么)$|能不能好|失败|成功了?吗|没成功|(?:暂停|停|关|重启|断|恢复|切|换)不(?:了|掉)|忘(?:了|记)?关|^(?:昨|前天|半夜|今早|凌晨).*了$|试过|没用$|(?:停|断|关|启)了(?:但|可|却|还|三|两|几|\d)|停不住|没停住|好像|准备|打算|考虑|犹豫|(?:之后|以后|完)(?:会|还|能|要|再|呢|怎么|为什么|电|手|平)|刚(?:刚|才)?.{0,10}(?:完|过|了$)|再不.{1,10}就|要是|如果|假如|万一|除非|不如|应不应该|该不该|要不要|是不是|是谁|谁(?:停|暂停|关|重启|弄|改|动)|说(?:他|她|它|是|要|的)|^我(?:把|刚|已经).*了$|朋友家|别人家|影响|后果|区别|什么意思|好处|坏处|有没有用|到后天|自己(?:重启|断|停|关)|本来|原来是|怀疑|感觉|觉得|好像|似乎|听说|据说|决定/;
 const KG_CHAT = [['doing', /^(?:你|かぐや)?(?:在干什么|在做什么|在忙什么|忙(?:什么|不忙)|在不在忙)(?:呢|呀|啊)?$/], ['night', /^(?:晚安|睡了|我(?:要|先)?睡(?:觉)?(?:了|啦)|去睡了|好梦)(?:呀|啦|哦)?$/], ['morning', /^(?:早安|早呀|早啊|早上好呀?|起床了|我醒了)$/], ['love', /^(?:我)?(?:喜欢|爱|想)你(?:了|呀|啊|哦)?$|^(?:你)?(?:喜欢|爱|想)我吗$|做我(?:女朋友|老婆)|嫁给我/], ['cute', /^(?:你)?(?:好|真|太|很|最)?(?:可爱|漂亮|好看|美|萌|聪明|懂事|贴心)(?:了|啊|呀|哦)?$/], ['age', /你(?:几岁|多大了?|什么时候(?:出生|生日)|生日)/], ['where', /你(?:住|在|来自|从)(?:哪|什么地方)/], ['who', /谁(?:做|造|开发|写)(?:的你|了你|你的)|你(?:的)?(?:主人|爸爸|妈妈|作者)/], ['name', /(?:名字|かぐや)(?:是)?(?:什么意思|怎么来|怎么读|怎么念)|为什么叫/], ['eat', /^(?:你)?(?:吃(?:饭)?了(?:吗|没)|饿(?:不饿|了吗)|喜欢吃什么)$|^我(?:好)?饿(?:了|啦)?$/], ['bored', /^(?:我)?(?:好|很|太|真)?无聊(?:啊|呀|了|哦)?$|陪我(?:聊|玩|说)|聊(?:聊)?天|说说话/], ['tired', /^(?:我|今天)?(?:好|很|太|真)?(?:累|困|烦)(?:啊|呀|了|哦|死了)?$/], ['happy', /^(?:我|今天)?(?:好|很|太|真)?(?:开心|高兴)(?:啊|呀|了|哦)?$|^(?:哈哈+|嘿嘿+|嘻嘻+|233+|笑死)$/], ['back', /^(?:我)?(?:回来了|到家了|下班了|放学了)$/], ['out', /^(?:我)?(?:出门了|上班去了|走啦|先走了)$/], ['sorry', /^(?:对不起|抱歉|不好意思)(?:啊|呀)?$/], ['real', /你(?:有感情|会(?:累|难过|生气|做梦)|是真的)/], ['ok', /^(?:哦+|噢+|嗯嗯|知道了|明白了?|了解|懂了|原来如此|这样啊|收到)$/], ['new', /新年快乐|圣诞快乐|节日快乐|生日快乐|中秋快乐|春节快乐|元旦快乐/]];
 /* ---- 拆成几小句，一句一句认 ---- */
 const KG_VERB = /暂停|停|断|恢复|关|开|换|切|测|查|重启|更新|限|撤|清|看|改|让|不让|别/;
@@ -392,7 +392,7 @@ function kgClause(raw, ctx, from) {
 	do { p = c; c = c.replace(KG_FILL, (m) => (/^(?:能|可以|你|你能|现在|想|我要|再帮我)$/.test(m) && c.length - m.length < 2 ? m : '')).trim(); } while (c !== p && c); if (!c) c = raw.trim();
 	F.ask = /\?|吗|嘛$/.test(c); c = c.replace(KG_TAIL, '') || c;
 	F.polite = /^(?:能否|可否|可以|能|你能)/.test(raw.trim()) || /(?:[^还]好吗|(?:^|[^运进])行吗|可以吗|[^好]好不好|行不行)\W*$/.test(raw);
-	F.how = /怎么(?!感觉|觉得|[^,\s]{1,5}了(?:$|[\s,?])|.{1,3}不(?:了|到|上|出|动|见)|样|回事|连|办|又|老|总|还|这么|那么|上不|打不|连不|不|没|了|都|啦|会|突然|样)|如何(?!了|$)|怎样(?:才|能|设|改|开|关)|教我|怎么(?:才)?能|怎样(?=暂停|停|关|开|换|重启|限|恢复)/.test(c) && !/怎么(?:关|停|断|灭|开|换|重启)了/.test(c);
+	F.how = /怎么(?!感觉|觉得|[^,\s]{1,5}了(?:$|[\s,?])|.{1,3}不(?:了|到|上|出|动|见)|样|回事|连|办|又|老|总|还|这么|那么|上不|打不|连不|不|没|了|都|啦|会|突然|样)|如何(?!了|$)|怎样(?:才|能|设|改|开|关|可以|让|把)|怎么(?:让|把|可以)|教我|怎么(?:才)?能|怎样(?=暂停|停|关|开|换|重启|限|恢复)/.test(c) && !/怎么(?:关|停|断|灭|开|换|重启)了/.test(c);
 	F.q = !F.polite && (/(?:了|着|过|中)(?:吗|没有?|嘛)$|是不是|是否|有没有|(?:什么时候|几点).*的$|多少|几个|几台|哪|什么|吗|谁|没有?$|怎么样|多久/.test(raw.replace(/[?？\s]+$/, '')) && !/^(?:把|给|让|别让|不让)/.test(c));
 	F.neg = /(?:别|不用|不要|不必|无需|取消|甭|先不)(?:再)?(?:继续)?.{0,8}(?:暂停|停|断网|断|限速|限|禁|关)(?:.{0,8})了$|(?:不用|别|不要)(?:再)?(?:停|断|限|禁|关)(?:网|速)?了/.test(c) ? 'end' : /^(?!.*(?:不要|别|不用)限速)(?:.{0,8})(?:别|不要|不用|先别|千万别|不想|不准备|甭)(?:再)?(?:把|给)?[^了\s,]{0,6}(?:暂停|停|断网?|重启|换|切|关|开|限|动|改|清|更新|测)/.test(c) && !/(?:不要|别)让/.test(c) ? 'no' : '';
 	F.rep = /每(?:天|晚|日|周|个?星期|早|到)|天天|定时|定期|到点|工作日|周末|周[一二三四五六日天]|星期[一二三四五六日天]|以后(?:都|每|晚|平时)|自动(?=重启|关|开|断)|平时/.test(c);
@@ -537,6 +537,7 @@ function kgSmart(s, ctx, R) {
 	const G = kgGuess(kgMask(s, ctx)), top = G[0][0], p = G[0][1], px = (G.find((x) => x[0] === 'x') || [0, 0])[1]; let r0 = R.acts[0] || R.was, ri = r0 && r0.i; const done = (st, x) => Object.assign({ st, acts: [], alts: [], g: top, p: +p.toFixed(2) }, x || {});
 	const alts = () => { const o = []; if (ri && KG_I[ri] && KG_I[ri].k !== 'm') o.push(ri); G.slice(0, 4).forEach((x) => { if (x[1] > 0.05 && x[0] !== 'x' && KG_I[x[0]] && KG_I[x[0]].k !== 'm' && o.indexOf(x[0]) < 0) o.push(x[0]); }); return o.slice(0, 3); };
 	// 聊天本身的（撤回、好、不对是电视、教一句…）、好几件事、话里点了「别」「等会儿」的：规则说了算
+	if (ri === 'keep' && R.st === 'do' && p > 0.9 && /^(?:pxoff|ledoff|unguest)$/.test(top) && /(?:别|不要|不用|不)(?:再)?(?:开|亮)/.test(s)) { R = { st: 'guess', acts: [], alts: [] }; r0 = ri = undefined; }
 	if (R.st === 'do' && ri && /^(?:fix|yes|no|pickn|later|keep|forget|save|care)$/.test(ri)) return R;
 	if (ctx.pend && /^(?:yes|no|stop|pickn)$/.test(ri || '')) return R;
 	if (R.acts.length > 1 && /^(?:do|pick|ask)$/.test(R.st)) {
@@ -544,24 +545,30 @@ function kgSmart(s, ctx, R) {
 		const mine = R.acts.filter((a) => a.i === top), odd = R.acts.some((a) => a.ask) || ['pause:resume', 'limit:unlimit', 'pxon:pxoff', 'ledon:ledoff', 'guest:unguest', 'bypass:unbypass'].some((x) => x.split(':').every((i) => R.acts.some((a) => a.i === i)));
 		// 「路由器重启下吧 卡死了」「客人要连网 密码多少」：另一截是在说原因
 		const why = mine.length === 1 && p > 0.6 && R.acts.every((a) => a.i === top || /^(?:slow|down|nosite|stat)$/.test(a.i) || (a.i === 'guest' && top === 'guestpw'));
-		if (!mine.length && p > 0.85) { R = { st: 'guess', acts: [], alts: [] }; r0 = ri = undefined; }
+		if (!mine.length && p > 0.85 && top !== 'x') { R = { st: 'guess', acts: [], alts: [] }; r0 = ri = undefined; }
 		else return !odd && !why ? R : mine.length === 1 && p > 0.6 ? done(mine[0].ask ? 'ask' : mine[0].pick ? 'pick' : 'do', { acts: mine }) : done('guess', { alts: alts() });
 	}
 	if (R.st === 'do' && r0.how) { if ((KG_I[ri] || {}).k === 'p') { delete r0.how; if (ri === 'go' && !r0.p) return R; } return R; }
 	let cl = kgClause(s, ctx, s).F, tail = s;
 	// 「节点好像挂了 换一个」：前面是在说情况，后面才是叫她做的；要不要拦看后面那截
-	{ const ps = s.split(/[,;。\s]+/).filter(Boolean), z = ps[ps.length - 1]; if (ps.length > 1 && z.length > 1 && kgAct(top)) { const g = kgGuess(kgMask(z, ctx))[0]; if (g[0] === top && g[1] > 0.5) { const f = kgClause(z, ctx, z).F; if (f.neg !== 'no' && !f.later && !f.how) { cl = Object.assign({}, cl, { neg: f.neg, later: f.later, how: f.how }); tail = z; } } } }
+	if (kgAct(top)) { const ps = s.split(/[,;。\s]+/).filter((x) => x.length > 1); if (ps.length > 1) for (let i = ps.length - 1; i >= 0; i--) { const z = ps[i], g = kgGuess(kgMask(z, ctx))[0]; if (!(g[0] === top && g[1] > 0.5) && !(p > 0.9 && /重启/.test(z) && /^(?:reboot|pxre)$/.test(g[0]) && /^(?:reboot|pxre)$/.test(top))) continue;
+		const f = kgClause(z, ctx, z).F; if (f.neg !== 'no' && !f.later && !f.how && !KG_NOTCMD.test(z) && !/^(?:如果|要是|假如|万一|等|只要)/.test(s)) { cl = Object.assign({}, cl, { neg: f.neg, later: f.later, how: f.how }); tail = z; break; } } }
 	if (ri === 'teach' && !/^(?:以后|今后|往后|从|记住|教|我|下次|听到|只要|当|再)/.test(s) && (G.find((x) => x[0] === 'teach') || [0, 0])[1] < 0.2) R.st = 'guess';
 	if (R.st === 'do' && /^(?:undo|stop|redo|teach|web)$/.test(ri) && (top === ri || p < 0.9 || !kgAct(top))) return R;
 	// 「打开电视」「关电脑」：她管不了开关，只能停它的网，先问
 	if (cl.dv.g.length === 1 && /^<(?:帮我|给我|把|请|麻烦|你|那?就)*(?:(?:打开|关掉?|关上|关闭|开|开一下|关一下)D|D(?:打开|开一?下?|关掉?|关了|关上|关一?下|关闭))(?:吧|了|一下)?>$/.test(kgMask(s, ctx)) && cl.dv.g[0].every((d) => /^(?:tv|pc|laptop|iot|speaker|camera|printer)$/.test(d.kind))) return done('guess', { alts: [/关/.test(s) ? 'pause' : 'resume'], was: { i: /关/.test(s) ? 'pause' : 'resume', dev: cl.dv.g[0].map((d) => d.mac) } });
 	const pr = (G.find((x) => x[0] === ri) || [0, 0])[1];
 	if (!(R.st === 'do' && top === ri && p > 0.8)) { const cs = s.split(/[,;。\n]+|\s*(?:然后|接着|随后|顺便|再(?=把|给|换|关|开|测|停|打开|恢复|切|重启|清|更新|限)|并且|同时)\s*|\s+/).filter((x) => x && x.length > 1);
-		if (cs.length > 1 && cs.length < 5) { const gs = cs.map((x) => kgGuess(kgMask(x, ctx))[0]), okk = gs.every((x) => x[1] > 0.7 && KG_I[x[0]] && KG_I[x[0]].k !== 'm') && gs.some((x) => kgAct(x[0])), df = gs.some((x, i) => i && x[0] !== gs[i - 1][0]);
+		if (cs.length > 1 && cs.length < 5) { const gs = cs.map((x) => kgGuess(kgMask(x, ctx))[0]), okk = cs.every((x) => KG_VERB.test(x) || /启动|打开|关掉|放开|放行|屏蔽|刷新|拉|连|用|来个|选|挑/.test(x)) && !(p > 0.85 && gs.some((x) => x[0] === top) && gs.some((x) => x[0] !== top && !kgAct(x[0]) && !/^(?:speed|site|delay)$/.test(x[0]))) && gs.every((x) => x[1] > 0.7 && KG_I[x[0]] && KG_I[x[0]].k !== 'm') && gs.some((x) => kgAct(x[0])), df = gs.some((x, i) => i && x[0] !== gs[i - 1][0]);
 			if (okk && df && !cl.later && !cl.how && !KG_NOTCMD.test(s)) { const as = cs.map((x) => { const q = kgRules(x, ctx), a = q.st !== 'guess' && q.acts.length === 1 ? q.acts[0] : null; const z = a && !a.how ? a : kgMake(kgGuess(kgMask(x, ctx))[0][0], x, ctx).a; z.k = (KG_I[z.i] || { k: 'm' }).k; return z; });
 				if (new Set(as.map((a) => a.i + JSON.stringify(a.dev || a.pick || ''))).size === as.length) return done(as.some((a) => a.ask) ? 'ask' : as.some((a) => a.pick || a.nodes || a.or) ? 'pick' : 'do', { acts: as }); } } }
 	// 规则每个字都认得，小模型也觉得有可能：就照规则
 	if (R.st === 'do' && R.clean && kgAct(ri) && pr > 0.12 && px < 0.8 && !cl.later && !cl.how && cl.neg !== 'no' && !KG_NOTCMD.test(s)) return R;
+	// 「给儿子手机断网 他作业还没写」：好几截里只有一截是在叫她做事，那一截听清楚了就行
+	if (!ctx.part && !(top === ri && R.st === 'do') && !(kgAct(top) && p > 0.9) && !/^(?:如果|要是|假如|万一|等|只要|除非)|(?:说|问|让我|叫我|要我|求我)/.test(s)) {
+		const ps = s.split(/[,;。\s]+/).filter((x) => x.length > 1), hit = ps.length > 1 && ps.length < 6 ? ps.map((z) => [z, kgGuess(kgMask(z, ctx))[0]]).filter((x) => kgAct(x[1][0]) && x[1][1] > 0.85 && KG_VERB.test(x[0])) : [];
+		if (hit.length === 1) { const z = hit[0][0], C = Object.assign({}, ctx, { part: 1 }); let q = kgSmart(z, C, kgRules(z, C)); if (q.st === 'ask' && q.acts.length === 1 && q.acts[0].ask === 'dev') { const a = kgMake(q.acts[0].i, s, ctx).a; a.k = KG_I[a.i].k; q = done(a.ask ? 'ask' : a.pick ? 'pick' : 'do', { acts: [a] }); } if (/^(?:do|pick|ask)$/.test(q.st)) return q; }
+	}
 	// 不是在叫她做事
 	if (top === 'x') { if (/^(?:do|pick|ask)$/.test(R.st) && kgAct(ri)) return p < 0.35 ? R : done('guess', { alts: alts(), was: r0 }); if (R.st === 'do' && p < 0.75) return R; return done('ai', { alts: p < 0.6 ? alts() : [] }); }
 	if (kgAct(top)) {
