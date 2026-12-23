@@ -160,7 +160,7 @@ rmdir "$SWAP" 2>/dev/null
 # 12/06：换上去的这几个记下新的校验值；换掉了用户改过的才通知（说清楚存在哪；太大或者闪存不够没存的也说）
 [ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark $FILES >/dev/null 2>&1
 if [ -n "$KEPT$SKIP" ] && [ -x "$R/usr/sbin/cmcp-notify" ]; then
-	nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }'; }
+	nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }'; }
 	"$R/usr/sbin/cmcp-notify" warn files "补丁换掉了改过的面板文件：$(nm "$(printf '%s\n%s' "$KEPT" "$SKIP")")" "$( [ -n "$KEPT" ] && echo "改过的那份存在 /etc/claude-mcp/modified/。")$( [ -n "$SKIP" ] && echo "$(nm "$SKIP") 太大或者闪存不够，没存。")" files >/dev/null 2>&1
 fi
 # 装好、退回都不在「通知」里记（用户 11/28 18:55「从现在开始更新补丁不用通知用户」），只记在补丁日志里

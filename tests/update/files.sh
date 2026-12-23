@@ -166,7 +166,7 @@ ok "看门狗：官网指令 to=repair 交给 cmcp-update remote-repair，别的
 ok "补丁：换之前存改过的、换上以后重记这几个" $(grep -q 'cmcp-files" keep $FILES' src/bin/cmcp-hot && grep -q 'cmcp-files" mark $FILES' src/bin/cmcp-hot ; echo $?)
 ok "自带 ucode 的路由器改第一行以后：重记那几个（不算被改过）" $(grep -q 'cmcp-files" mark $FX' src/bin/cmcp-pc ; echo $?)
 ok "门禁脚本同步以后：重记（不算被改过）" $(grep -q "cmcp-files mark etc/claude-mcp/luci-gate" src/mcp/30-plugin-switch.uc ; echo $?)
-ok "安装脚本：写完 version 就记校验值；升级系统时保留 cmcp-files" $(grep -A2 "printf 'VER=%s" install.sh | grep -q 'cmcp-files mark' && grep -q '/usr/sbin/cmcp-files /usr/sbin/cmcp-pc; do' install.sh ; echo $?)
+ok "安装脚本：写完 version 就记校验值；升级系统时保留 cmcp-files" $(grep -A5 "printf 'VER=%s" install.sh | grep -q 'cmcp-files mark' && grep -q '/usr/sbin/cmcp-files /usr/sbin/cmcp-pc; do' install.sh ; echo $?)
 ok "修复成功：装回补丁、全部重记" $(grep -q 'CMCP_ULOCK=/nonexistent CMCP_ROOT=$R "$R/usr/sbin/cmcp-hot" check force' src/bin/cmcp-update && grep -B1 -A3 '现在的文件就是原版' src/bin/cmcp-update | grep -q 'cmcp-files" mark' ; echo $?)
 
 if [ $fail = 0 ]; then echo "通过 $pass/$pass"; else echo "失败 $fail/$((pass + fail))"; exit 1; fi

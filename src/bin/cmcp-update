@@ -315,7 +315,7 @@ run)
 		if [ "$CH" = repair ] && [ -x "$R/usr/sbin/cmcp-hot" ]; then state installing "正在装回补丁"; CMCP_ULOCK=/nonexistent CMCP_ROOT=$R "$R/usr/sbin/cmcp-hot" check force >>"$LOG" 2>&1; fi
 		# 现在的文件就是原版：重新记校验值（以后改了才看得出来）
 		[ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark >/dev/null 2>&1
-		nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }'; }
+		nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }'; }
 		KM=""; [ -n "$KEPT" ] && KM="改过的 $(nm "$KEPT") 存在 /etc/claude-mcp/modified/。"; [ -n "$SKIP" ] && KM="$KM$(nm "$SKIP") 太大或者闪存不够，没存。"
 		if [ "$CH" = repair ]; then
 			state done "面板修好了：换回了 v$TO 原版"

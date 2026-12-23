@@ -28,12 +28,15 @@ list() {
 	  done ) | grep -v -e '^www-claude-mcp/panel/dl/' -e '\.hotnew$' -e '\.new$' -e '\.tmp$' | sort
 }
 # 现在这些文件的校验值：「校验值  路径」
-sums() { ( cd "${R:-/}" && list | xargs -r sha256sum 2>/dev/null ); }
+# 固件里没有 sha256sum 的（有的精简 BusyBox）用 md5sum，记的和核对的是同一个就行
+SUMC=sha256sum; command -v sha256sum >/dev/null 2>&1 || SUMC=md5sum
+sums() { ( cd "${R:-/}" && list | xargs -r $SUMC 2>/dev/null ); }
 
 mark() {
 	mkdir -p "$D" || return 1
 	if [ $# = 0 ] || [ ! -s "$SUMS" ]; then
-		sums > "$SUMS.tmp" && mv -f "$SUMS.tmp" "$SUMS" || return 1
+		sums > "$SUMS.tmp"; [ -s "$SUMS.tmp" ] || { rm -f "$SUMS.tmp"; return 1; } # 核对中间有文件正好被换掉：别的照样记
+		mv -f "$SUMS.tmp" "$SUMS" || return 1
 		rm -f "$NOTED"; state ""
 		# 热补丁装上的路由器：安装脚本没把它写进升级系统时保留的列表，这里补上（升级系统后看门狗还能核对）
 		[ -z "$R" ] && [ -f /etc/sysupgrade.conf ] && ! grep -qxF /usr/sbin/cmcp-files /etc/sysupgrade.conf && echo /usr/sbin/cmcp-files >> /etc/sysupgrade.conf
@@ -43,7 +46,7 @@ mark() {
 	for f in "$@"; do
 		f=${f#/}
 		awk -v f="$f" '$2 != f' "$SUMS.tmp" > "$SUMS.tmp2" && mv -f "$SUMS.tmp2" "$SUMS.tmp"
-		[ -f "$R/$f" ] && list | grep -qxF "$f" && ( cd "${R:-/}" && sha256sum "$f" ) >> "$SUMS.tmp"
+		[ -f "$R/$f" ] && list | grep -qxF "$f" && ( cd "${R:-/}" && $SUMC "$f" ) >> "$SUMS.tmp"
 	done
 	sort -k2 "$SUMS.tmp" > "$SUMS" && rm -f "$SUMS.tmp"
 	# 只换了几个（补丁、门禁脚本同步）：别的改过的还在，重新核对一次给面板看；已经通知过的不再通知
@@ -79,7 +82,7 @@ notify() {
 	if [ -f "$NOTED" ] && [ -z "$(printf '%s\n' "$d" | grep -vxF -f "$NOTED")" ]; then printf '%s\n' "$d" > "$NOTED"; return 0; fi
 	printf '%s\n' "$d" > "$NOTED"
 	n=$(printf '%s\n' "$d" | wc -l)
-	names=$(printf '%s\n' "$d" | awk '{ n = split($2, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }')
+	names=$(printf '%s\n' "$d" | awk '{ n = split($2, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }')
 	[ "$n" -gt 3 ] && names="$names 等 $n 个"
 	"$NOTIFY" warn files "面板文件被改过：$names" "面板出了怪问题可以点「修复面板」换回原版，改过的那份会先存到 /etc/claude-mcp/modified/" files >/dev/null 2>&1
 	return 0
@@ -94,7 +97,7 @@ keep() {
 		f=${f#/}
 		h=$(awk -v f="$f" '$2 == f { print $1; exit }' "$SUMS")
 		[ -n "$h" ] && [ -f "$R/$f" ] || continue
-		cur=$(sha256sum "$R/$f" | cut -d' ' -f1)
+		cur=$($SUMC "$R/$f" | cut -d' ' -f1)
 		[ "$cur" = "$h" ] && continue
 		[ "$(wc -c < "$R/$f")" -le 1048576 ] || { echo "skip-big $f"; continue; }
 		free=${CMCP_FREE_KB:-$(df -k "$D" 2>/dev/null | awk 'NR == 2 { print $4 }')}

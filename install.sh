@@ -40,9 +40,9 @@ WWW=/www-claude-mcp
 D=/etc/claude-mcp
 ED=""; AI=""; LOCAL=""; DOMAIN=""; TTOK=""; CURL_=""; YES=0; HUB=""; INV=""; BOUND=0
 
-STEP="开始安装"; ERR=""; ABORT=0
+STEP="开始安装"; ERR=""; ABORT=0; DONE=""
 say()  { STEP="$*"; printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-ok()   { printf '\033[1;32m ✓\033[0m %s\n' "$*"; }
+ok()   { DONE="$*"; printf '\033[1;32m ✓\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m !\033[0m %s\n' "$*"; }
 die()  { ERR="$*"; printf '\033[1;31m ✗ %s\033[0m\n' "$*"; exit 1; }
 # 某个目录所在分区还剩多少 MB。
@@ -114,6 +114,7 @@ fail_report() {
 	info="面板版本：${PKG_VER:-开发版}（${PKG_CODE:-源码}）
 失败的步骤：$STEP
 错误：${ERR:-命令出错退出（代码 $rc）}
+上一步做完的：${DONE:-还没有}
 系统：$( (. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_DESCRIPTION:-不是 OpenWrt？}（${DISTRIB_ID:-?} ${DISTRIB_RELEASE:-?} ${DISTRIB_REVISION:-}）") )
 平台：$( (. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_TARGET:-?} · ${DISTRIB_ARCH:-?}") )
 型号：$( { ubus call system board 2>/dev/null | sed -n 's/.*"model": *"\([^"]*\)".*/\1/p'; cat /tmp/sysinfo/model 2>/dev/null; } | head -n1 )
@@ -774,7 +775,9 @@ if [ ! -s $D/config.json ]; then
 	TOKEN=$(rnd 40)
 	printf '{ "token": "%s" }\n' "$TOKEN" > $D/config.json
 else
-	TOKEN=$(jsonfilter -i $D/config.json -e '@.token')
+	# 12/23 用户转来的上报（QWRT 21.02 停在这一段、只写「代码 1」）：set -e 下这里读不出来会一声不响地整个停掉；换个办法再读一次，真没有才停、写清楚
+	TOKEN=$(jsonfilter -i $D/config.json -e '@.token' 2>/dev/null || true)
+	[ ${#TOKEN} -ge 16 ] || TOKEN=$(sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' $D/config.json 2>/dev/null | head -n1)
 fi
 [ ${#TOKEN} -ge 16 ] || die "config.json 里的 token 不对"
 # AI 开关：纯面板版在 config.json 里写 "ai": false，连接器只接受手机面板的请求
@@ -789,19 +792,24 @@ $UCX -e 'let fs = require("fs"), f = ARGV[0], c = json(fs.readfile(f)); if (ARGV
 # 原版页面的门禁钥匙：6.0 起换登录密钥、移除手机时都会换；从 6.0 以前升上来先换一次（以前移除的手机手上可能还留着旧的）
 if [ ! -s $D/luci_key ] || [ ! -e $D/luci_key.v6 ]; then rnd 32 > $D/luci_key; : > $D/luci_key.v6; fi
 if [ ! -s $D/luci_pass ]; then rnd 32 > $D/luci_pass; NEWPASS=1; fi
-# 面板打开 LuCI 原版页面用的专用账号（只给面板内部自动登录用）
-if ! uci -q show rpcd | grep -q "username='cmcp'" || [ "$NEWPASS" = 1 ]; then
+# 面板打开 LuCI 原版页面用的专用账号（只给面板内部自动登录用）。加不上只影响「原版后台」自动登录，不让整个安装停下
+rpcd_acct() {
+	local sec
+	[ -e /etc/config/rpcd ] || : > /etc/config/rpcd || return 1
 	sec=$(uci -q show rpcd | sed -n "s/^rpcd\.\(@login\[[0-9]*\]\)\.username='cmcp'$/\1/p" | head -n1)
-	[ -n "$sec" ] || sec=$(uci add rpcd login)
-	uci set rpcd.$sec.username=cmcp
-	uci set rpcd.$sec.password="$(uhttpd -m "$(cat $D/luci_pass)")"
+	[ -n "$sec" ] || sec=$(uci add rpcd login) || return 1
+	uci set rpcd.$sec.username=cmcp || return 1
+	uci set rpcd.$sec.password="$(uhttpd -m "$(cat $D/luci_pass)")" || return 1
 	uci -q delete rpcd.$sec.read || true; uci -q delete rpcd.$sec.write || true
-	uci add_list rpcd.$sec.read='*'; uci add_list rpcd.$sec.write='*'
-	uci commit rpcd
+	uci add_list rpcd.$sec.read='*' && uci add_list rpcd.$sec.write='*' && uci commit rpcd || return 1
 	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+}
+if ! uci -q show rpcd | grep -q "username='cmcp'" || [ "$NEWPASS" = 1 ]; then
+	rpcd_acct || warn "原版后台的自动登录没设好（写不进 /etc/config/rpcd），打开原版后台时要自己输密码，别的功能不受影响"
 fi
 umask 022
 ok "密钥已就绪"
+STEP="写设置"
 
 # ---------- 托管版：用邀请码开通专属网址（隧道、子域名、云端钥匙都由托管服务自动分配） ----------
 if [ -n "$HUB" ]; then
@@ -908,11 +916,12 @@ if [ "$ED" = full ] && [ -z "$HUB" ]; then
 		(umask 077; printf 'URL=%s\nRKEY=%s\nTKEY=%s\n' "$CURL_" "$RKEY" "$TKEY" > $D/cloud.conf)
 	fi
 fi
-[ "$ED" = full ] && . $D/cloud.conf
+[ "$ED" = full ] && { [ -s $D/cloud.conf ] || die "云端设置文件没了（$D/cloud.conf），重新运行安装命令，填一次云端地址"; . $D/cloud.conf; }
 
 # ---------- 定时任务 ----------
+STEP="定时任务"
 CR=/etc/crontabs/root
-touch $CR
+mkdir -p /etc/crontabs; touch $CR
 sed -i '/\/usr\/sbin\/cmcp-backup\|\/usr\/sbin\/cmcp-daily\|\/usr\/sbin\/cmcp-weekly\|\/usr\/sbin\/cmcp-hot\|\/usr\/sbin\/cmcp-route\|\/usr\/sbin\/cmcp-ann\|\/usr\/sbin\/cmcp-compat\|\/usr\/sbin\/cmcp-update/d' $CR
 echo '0 9 * * * /usr/sbin/cmcp-daily >/dev/null 2>&1' >> $CR
 echo '10 9 * * 1 /usr/sbin/cmcp-weekly >/dev/null 2>&1' >> $CR
@@ -945,11 +954,16 @@ CODE=$( [ "$AI" = 1 ] && echo ai || echo noai )
 if [ -n "$HUB" ]; then CODE=hosted-$CODE; else CODE=$CODE-$ED; fi
 printf 'VER=%s\nCODE=%s\nAT=%s\n' "${PKG_VER:-dev}" "$CODE" "$(date +%s)" > $D/version
 # 12/06：记下面板程序文件的校验值（以后被改过，看门狗每小时核对时看得出来，面板提示可以「修复面板」）
-[ -x /usr/sbin/cmcp-files ] && /usr/sbin/cmcp-files mark >/dev/null 2>&1
+# 记不下来（比如固件里没有 sha256sum）不影响用：以前这里失败会让整个安装停下，只写「代码 1」
+STEP="记校验值"
+[ -x /usr/sbin/cmcp-files ] && { /usr/sbin/cmcp-files mark >/dev/null 2>&1 || true; }
 
 # ---------- 隧道直连 Cloudflare（不经过 OpenClash，OpenClash 重启、节点卡住时面板不跟着断）----------
 # 认出装了哪些代理插件（OpenClash、Nikki、PassWall、PassWall2、HomeProxy、SSR Plus+），面板按它显示
-PXL=$(/usr/sbin/cmcp-proxy list 2>/dev/null | cut -d' ' -f4- | awk 'NF { s = s (s == "" ? "" : "、") $0 } END { printf "%s", s }')
+# 12/23 用户转来的上报：老版 BusyBox（1.33 及更早，OpenWrt 21.02、19.07、18.06）的 awk 把「变量 空格 括号」当成调用函数，报错以后整个安装停掉。
+# 不写成 s (…)（cloud/test/test_awk_old.mjs 会查）；认不出来也不能让安装停
+STEP="认代理插件"
+PXL=$(/usr/sbin/cmcp-proxy list 2>/dev/null | cut -d' ' -f4- | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }' || true)
 [ -n "$PXL" ] && ok "认出代理插件：$PXL" || ok "没装代理插件（以后装了 OpenClash、PassWall 等，面板会自动认出来）"
 [ ! -f $D/local ] && [ "$(/usr/sbin/cmcp-tunbypass apply 2>/dev/null)" = changed ] && ok "隧道改成直连 Cloudflare：代理插件重启或节点卡住时，面板和 AI 不会再跟着断"
 
