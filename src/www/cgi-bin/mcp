@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d6b3cac9a8156bdf.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.009ea1a620cb493d.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -6866,11 +6866,11 @@ P.lanset_get = function() {
 	if (!lan) return { none: '没有家里网络（lan）的设置' };
 	let d = ls_dhcp(), size = pow2(32 - lan.pl), base = v4int(lan.ip) - v4int(lan.ip) % size;
 	let start = +(d?.start ?? 100), limit = +(d?.limit ?? 150);
-	let from = base + start, to = base + start + limit - 1;
-	if (to > base + size - 2) to = base + size - 2;
+	let lo = base + start, hi = base + start + limit - 1; // 不能叫 from：OpenWrt 22.03、23.05.0–23.05.2 的 ucode 当保留字，整个程序都读不了（12/23）
+	if (hi > base + size - 2) hi = base + size - 2;
 	return {
 		ip: lan.ip, mask: v4mask(lan.pl), pl: lan.pl,
-		dhcp: d ? { on: (d.ignore ?? '0') != '1', from: ls_int2ip(from), to: ls_int2ip(to), lease: ls_lease_norm(d.leasetime) } : null,
+		dhcp: d ? { on: (d.ignore ?? '0') != '1', from: ls_int2ip(lo), to: ls_int2ip(hi), lease: ls_lease_norm(d.leasetime) } : null,
 		port: +trim(readfile(ETC + '/lan_port') ?? '') || 906, owner: ROLE == 'owner', pending: ng_pending(), hosts: ls_hosts()
 	};
 };
@@ -9076,10 +9076,10 @@ function sp_hot_edit(s, kind, rules, add, old, own) {
 	for (let i = re; i < n; i++) push(out, ls[i]);
 	if (!oc) return join('\n', out);
 	// 规则集声明
-	let pv = [], skip = -1, res = [], hit = false, p2 = pi < 0 ? null : trim(substr(ls[pi], 15)), pin = null;
+	let pv = [], skip = -1, res = [], hit = 0, p2 = pi < 0 ? null : trim(substr(ls[pi], 15)), pin = null;
 	if (pi >= 0 && length(p2) && p2 != '{}') return null;
 	for (let l in out) {
-		if (!hit) { if (substr(l, 0, 15) != 'rule-providers:') { push(res, l); continue; } hit = true; push(res, 'rule-providers:', null); continue; }
+		if (!hit) { if (substr(l, 0, 15) != 'rule-providers:') { push(res, l); continue; } push(res, 'rule-providers:'); hit = length(res); continue; }
 		if (skip != -2) {
 			let m = match(l, /^([ \t]*)[^ \t]/), d = m ? length(m[1]) : 99;
 			if (!d) skip = -2; // 出了这一段
@@ -9095,8 +9095,7 @@ function sp_hot_edit(s, kind, rules, add, old, own) {
 	pin ??= '  ';
 	for (let g in rules) push(pv, pin + g.name + ':', pin + '  type: file', pin + '  behavior: classical', pin + '  path: ./rule_provider/' + g.name + '.yaml');
 	if (!hit) { if (length(pv)) { while (length(res) && !length(trim(res[length(res) - 1]))) pop(res); push(res, 'rule-providers:', ...pv, ''); } return join('\n', res); }
-	let i = index(res, null);
-	return join('\n', [...slice(res, 0, i), ...pv, ...slice(res, i + 1)]);
+	return join('\n', [...slice(res, 0, hit), ...pv, ...slice(res, hit)]);
 }
 // 顶层的一项换成 v（没有就加在最前面）
 function sp_hot_top(s, k, v) {
@@ -9683,7 +9682,8 @@ function sp_node_watch(o, kind, want, names) {
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
 	let z = sp_read(), day = '' + (now + 28800) / 86400; // 不用 int()：30-plugin-switch.uc 里有个同名的；整数相除本来就是整数
 	z.swl ??= []; z.fl ??= {};
-	for (let e in ev) if (e[0] == 'to') unshift(z.swl, { at: now, a: e[3] || e[1], b: e[2] }); else if (e[0] == 'back' && e[2]) unshift(z.swl, { at: now, a: e[2], b: e[1] });
+	// 不用 unshift：OpenWrt 22.03 的 ucode 往空数组前面插会没反应（12/23）
+	for (let e in ev) if (e[0] == 'to') z.swl = [{ at: now, a: e[3] || e[1], b: e[2] }, ...z.swl]; else if (e[0] == 'back' && e[2]) z.swl = [{ at: now, a: e[2], b: e[1] }, ...z.swl];
 	z.swl = slice(z.swl, 0, 10);
 	for (let e in ev) {
 		if (e[0] == 'back' && e[3]) continue; // 断了一两分钟、没换也没说过：不推

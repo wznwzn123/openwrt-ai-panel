@@ -78,12 +78,12 @@ const delay = (n, tmo, url) => +(L.api('GET', '/proxies/' + L.enc(n) + '/delay?t
 // 通不通：先测谷歌的，测不通再换 Cloudflare 的测一次，任何一个通就算通（用户 11/25：只测一个网址，它偶尔抽风也会被当成节点挂了）
 const alive = (n, tmo) => delay(n, tmo) || delay(n, tmo, TEST2);
 // 断开还挂在某个节点上的连接，让它们马上走新节点（面板自己的连接保留）
-function cut(from) {
+function cut(nd) { // 不能叫 from（老版 ucode 的保留字）
 	const hp = split(trim(readfile('/etc/claude-mcp/hostname') ?? ''), '.');
 	const host = length(hp) > 2 ? join('.', slice(hp, 1)) : join('.', hp);
 	let n = 0;
 	for (let c in (L.api('GET', '/connections', null, 8).json?.connections ?? [])) {
-		if (!(from in (c.chains ?? []))) continue;
+		if (!(nd in (c.chains ?? []))) continue;
 		if (host && index(c.metadata?.host ?? '', host) >= 0) continue;
 		L.api('DELETE', '/connections/' + L.enc(c.id), null, 3); n++;
 	}

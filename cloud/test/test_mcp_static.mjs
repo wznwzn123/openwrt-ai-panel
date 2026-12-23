@@ -98,6 +98,18 @@ if (process.env.UCODE) {
 	}
 	ok(`[路由器程序] 拼好的接口程序和 ${bins.length} 个 ucode 小工具都能编译`, !bad.length, bad.join('；'));
 }
+// OpenWrt 22.03 和 23.05.0–23.05.2 自带的 ucode（2022-12、2023-06）比测试用的旧：from、as 是保留字，变量叫这个名字整个程序都读不了（6.0.2–6.3.0 就这样，12/23 才发现）；
+// 22.03 的 unshift 往空数组前面插没反应、一次插几个顺序是反的。用真的旧版跑全部测试：私有仓库 tools/1223/old-ucode.sh
+{
+	const bins = fs.readdirSync(path.join(dir, '../bin')).filter((f) => /^#!\/usr\/bin\/ucode/.test(fs.readFileSync(path.join(dir, '../bin', f), 'utf8'))).map((f) => path.join(dir, '../bin', f));
+	const bad = [];
+	for (const f of [...files.map((x) => path.join(dir, x)), path.join(dir, '../lib/lib.uc'), ...bins]) strip(fs.readFileSync(f, 'utf8')).split('\n').forEach((l, i) => {
+		if (/^\s*import\b/.test(l)) return;
+		if (/(?<![\w$.])(from|as)(?![\w$])(?!\s*:(?!:))/.test(l)) bad.push(`${path.basename(f)}:${i + 1} ${l.trim().slice(0, 70)}`);
+		if (/(?<![\w$.])unshift\(/.test(l)) bad.push(`${path.basename(f)}:${i + 1} unshift`);
+	});
+	ok('[路由器程序] 没用旧版 ucode（OpenWrt 22.03、23.05.0–23.05.2）不认的写法：变量叫 from / as、unshift', !bad.length, bad.join('；'));
+}
 console.log(results.map(([n, c, note]) => (c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '（' + String(note).slice(0, 600) + '）')).join('\n'));
 const pass = results.filter((x) => x[1]).length;
 console.log(`\n通过 ${pass}/${results.length}`);

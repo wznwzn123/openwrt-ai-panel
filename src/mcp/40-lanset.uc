@@ -35,11 +35,11 @@ P.lanset_get = function() {
 	if (!lan) return { none: '没有家里网络（lan）的设置' };
 	let d = ls_dhcp(), size = pow2(32 - lan.pl), base = v4int(lan.ip) - v4int(lan.ip) % size;
 	let start = +(d?.start ?? 100), limit = +(d?.limit ?? 150);
-	let from = base + start, to = base + start + limit - 1;
-	if (to > base + size - 2) to = base + size - 2;
+	let lo = base + start, hi = base + start + limit - 1; // 不能叫 from：OpenWrt 22.03、23.05.0–23.05.2 的 ucode 当保留字，整个程序都读不了（12/23）
+	if (hi > base + size - 2) hi = base + size - 2;
 	return {
 		ip: lan.ip, mask: v4mask(lan.pl), pl: lan.pl,
-		dhcp: d ? { on: (d.ignore ?? '0') != '1', from: ls_int2ip(from), to: ls_int2ip(to), lease: ls_lease_norm(d.leasetime) } : null,
+		dhcp: d ? { on: (d.ignore ?? '0') != '1', from: ls_int2ip(lo), to: ls_int2ip(hi), lease: ls_lease_norm(d.leasetime) } : null,
 		port: +trim(readfile(ETC + '/lan_port') ?? '') || 906, owner: ROLE == 'owner', pending: ng_pending(), hosts: ls_hosts()
 	};
 };

@@ -31,9 +31,11 @@ function tourRun() {
 	function draw() {
 		const s = steps[i], e = document.querySelector(s.el);
 		if (!e) return end();
-		const r = e.getBoundingClientRect(), pad = s.el === '#topbar' ? 0 : 6;
-		const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
-		Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.el === '#topbar' ? '0 0 18px 18px' : getComputedStyle(e).borderRadius || '14px' });
+		// 「● 在线」那一行跟标题一样宽、紧挨着标题：只圈住字（12/23 看截图：直角的框把上面的标题切了半截）
+		const st = s.el === '#statusPill', rg = document.createRange(); if (st) rg.selectNodeContents(e);
+		const r = (st ? rg : e).getBoundingClientRect(), pad = s.el === '#topbar' ? 0 : 6, py = st ? 0 : pad, br = getComputedStyle(e).borderRadius;
+		const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - py), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + py * 2;
+		Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.el === '#topbar' ? '0 0 18px 18px' : st ? '9px' : br && br !== '0px' ? br : '14px' });
 		hole.classList.toggle('pull', !!s.pull);
 		card.querySelector('b').textContent = s.t;
 		const p = card.querySelector('p'); p.textContent = s.d; p.classList.toggle('hidden', !s.d);

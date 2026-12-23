@@ -113,6 +113,7 @@ async function drag(page, x, y0, y1) {
 		const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误（窄窗口）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); });
 		await page.goto('http://localhost:8173/panel/?p=home'); await W(6500); await page.click('.tournext'); await W(700);
+		{ const o = await page.evaluate(() => { const h = document.querySelector('.tourhole').getBoundingClientRect(), t = document.querySelector('#topSub').getBoundingClientRect(), p = document.querySelector('#statusPill').getBoundingClientRect(); return [h.top - t.bottom, h.width - p.width, getComputedStyle(document.querySelector('.tourhole')).borderRadius, h.top <= p.top + 3 && h.bottom >= p.bottom - 3]; }); ok(`电脑窄窗口 ${w}：框是圆角、不压标题、圈住「● 在线」`, o[0] >= -3 && o[2] !== '0px' && o[3], JSON.stringify(o)); }
 		const t = await page.textContent('.tourcard'); ok(`电脑窄窗口 ${w}：第 2 步是「点这里刷新」`, /点这里刷新/.test(t) && !/往下拉/.test(t) && /2 \/ 4/.test(t), t);
 		await page.screenshot({ path: path.join(SHOT, `tour-narrow-${w}.png`) }); await ctx.close();
 	}

@@ -1105,10 +1105,10 @@ function sp_hot_edit(s, kind, rules, add, old, own) {
 	for (let i = re; i < n; i++) push(out, ls[i]);
 	if (!oc) return join('\n', out);
 	// 规则集声明
-	let pv = [], skip = -1, res = [], hit = false, p2 = pi < 0 ? null : trim(substr(ls[pi], 15)), pin = null;
+	let pv = [], skip = -1, res = [], hit = 0, p2 = pi < 0 ? null : trim(substr(ls[pi], 15)), pin = null;
 	if (pi >= 0 && length(p2) && p2 != '{}') return null;
 	for (let l in out) {
-		if (!hit) { if (substr(l, 0, 15) != 'rule-providers:') { push(res, l); continue; } hit = true; push(res, 'rule-providers:', null); continue; }
+		if (!hit) { if (substr(l, 0, 15) != 'rule-providers:') { push(res, l); continue; } push(res, 'rule-providers:'); hit = length(res); continue; }
 		if (skip != -2) {
 			let m = match(l, /^([ \t]*)[^ \t]/), d = m ? length(m[1]) : 99;
 			if (!d) skip = -2; // 出了这一段
@@ -1124,8 +1124,7 @@ function sp_hot_edit(s, kind, rules, add, old, own) {
 	pin ??= '  ';
 	for (let g in rules) push(pv, pin + g.name + ':', pin + '  type: file', pin + '  behavior: classical', pin + '  path: ./rule_provider/' + g.name + '.yaml');
 	if (!hit) { if (length(pv)) { while (length(res) && !length(trim(res[length(res) - 1]))) pop(res); push(res, 'rule-providers:', ...pv, ''); } return join('\n', res); }
-	let i = index(res, null);
-	return join('\n', [...slice(res, 0, i), ...pv, ...slice(res, i + 1)]);
+	return join('\n', [...slice(res, 0, hit), ...pv, ...slice(res, hit)]);
 }
 // 顶层的一项换成 v（没有就加在最前面）
 function sp_hot_top(s, k, v) {
@@ -1712,7 +1711,8 @@ function sp_node_watch(o, kind, want, names) {
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
 	let z = sp_read(), day = '' + (now + 28800) / 86400; // 不用 int()：30-plugin-switch.uc 里有个同名的；整数相除本来就是整数
 	z.swl ??= []; z.fl ??= {};
-	for (let e in ev) if (e[0] == 'to') unshift(z.swl, { at: now, a: e[3] || e[1], b: e[2] }); else if (e[0] == 'back' && e[2]) unshift(z.swl, { at: now, a: e[2], b: e[1] });
+	// 不用 unshift：OpenWrt 22.03 的 ucode 往空数组前面插会没反应（12/23）
+	for (let e in ev) if (e[0] == 'to') z.swl = [{ at: now, a: e[3] || e[1], b: e[2] }, ...z.swl]; else if (e[0] == 'back' && e[2]) z.swl = [{ at: now, a: e[2], b: e[1] }, ...z.swl];
 	z.swl = slice(z.swl, 0, 10);
 	for (let e in ev) {
 		if (e[0] == 'back' && e[3]) continue; // 断了一两分钟、没换也没说过：不推

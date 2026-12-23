@@ -380,7 +380,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('[data-sk="app"][data-sid="netflix"]'); await W(400);
 		await page.click('.modal [data-v="move"]'); await W(400);
 		const cf = await page.textContent('.modal:last-of-type');
-		ok('交给分流管：先确认，说从覆写里删掉、原文件先备份、重启后生效' + T, /交给分流管/.test(cf) && /从覆写里删掉这几行，改在分流里管。原文件先备份。重启后生效。/.test(cf), cf);
+		ok('交给分流管：先确认，说从覆写里删掉、原文件先备份' + T, /交给分流管/.test(cf) && /从覆写里删掉这几行，改在分流里管。原文件先备份。/.test(cf) && !/重启/.test(cf), cf);
 		await page.screenshot({ path: path.join(SHOT, `split-own-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="true"]'); await W(500);
 		let mvc = S.calls.filter((c) => c.m === 'split_own_move').pop();
