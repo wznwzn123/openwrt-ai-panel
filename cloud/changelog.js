@@ -1,6 +1,6 @@
 // 官网「更新日志」（/changelog）：从 GitHub 的发布记录里取每个版本自己的「这个版本的更新」那一节，整理成结构化数据。
 // 内容全部来自真实的发布说明，不另外写；新版本发布后几分钟内自动出现（官网缓存 5 分钟）。
-// 每个版本：{ v: 'v5.2.1', at: 毫秒时间, must: 是否必须更新, major: x.0.0, sec: 有没有安全相关, groups: [{ t: '小标题', items: ['…'] }], note: '更新后用法…' }
+// 每个版本：{ v: 'v5.2.1', at: 毫秒时间, must: 是否强制更新, major: x.0.0, sec: 有没有安全相关, groups: [{ t: '小标题', items: ['…'] }], note: '更新后用法…' }
 // 文字里只保留两种标记：**加粗**、`代码`（页面上先转义再换成标签）；链接只留文字
 
 const clean = (s) => String(s || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
@@ -72,7 +72,7 @@ export function changelogOf(list) {
 		const all = groups.flatMap((g) => [g.t, ...g.items]).join('\n');
 		out.push({
 			v, at: Date.parse(r.published_at || r.created_at || '') || 0,
-			must: new RegExp('最低版本[:：]\\s*' + v.replace(/\./g, '\\.') + '\\s*【必须更新】').test(body),
+			must: new RegExp('最低版本[:：]\\s*' + v.replace(/\./g, '\\.') + '\\s*【(?:强制|必须)更新】').test(body),
 			major: /^v\d+\.0\.0$/.test(v),
 			sec: groups.some((g) => /安全/.test(g.t)) || /安全更新/.test(all),
 			first: /^首个版本/.test(body.trim()),

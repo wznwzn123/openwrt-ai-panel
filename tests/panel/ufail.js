@@ -1,4 +1,4 @@
-// 必须更新装失败宽限 7 天（用户 12/03）：上次没装上的原因、「先用着 还剩 N 天」（这次打开不再拦，下次打开再弹）、
+// 强制更新装失败宽限 7 天（用户 12/03）：上次没装上的原因、「先用着 还剩 N 天」（这次打开不再拦，下次打开再弹）、
 // 过了 7 天「反馈问题」（反馈关了卡片再弹回来）、「再试一次」；没装失败过的照旧只有「一键更新」。320 / 390 深色 / 430 / 电脑截图
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -50,7 +50,7 @@ const card = (p) => p.locator('.modal[data-upd]');
 	U.ufail = null;
 	let { ctx, page } = await open();
 	let t = await card(page).textContent().catch(() => '');
-	ok('没装失败过：标题「需要更新才能继续使用」，只有「一键更新」', (await card(page).count()) === 1 && (await page.textContent('.modal[data-upd] h3')) === '需要更新才能继续使用' && (await page.locator('.modal[data-upd] .btngrid > .btn').count()) === 1 && /一键更新/.test(t) && !/上次没装上|先用着|这个版本必须更新/.test(t) && (t.match(/继续使用/g) || []).length === 1, t);
+	ok('没装失败过：标题「需要更新才能继续使用」，只有「一键更新」', (await card(page).count()) === 1 && (await page.textContent('.modal[data-upd] h3')) === '需要更新才能继续使用' && (await page.locator('.modal[data-upd] .btngrid > .btn').count()) === 1 && /一键更新/.test(t) && !/上次没装上|先用着|这个版本强制更新/.test(t) && (t.match(/继续使用/g) || []).length === 1, t);
 	await ctx.close();
 	// 2 装失败过、7 天宽限里
 	U.ufail = { n: 2, why: WHY, left: 6, exp: false };
@@ -90,7 +90,7 @@ const card = (p) => p.locator('.modal[data-upd]');
 	await page.click('.modal[data-upd] [data-fb]');
 	await page.waitForSelector('.modal textarea[data-tx]', { state: 'visible', timeout: 5000 }).catch(() => {});
 	await page.waitForTimeout(600);
-	ok('点「反馈问题」：打开问题反馈，写好了版本和原因', (await page.inputValue('.modal textarea[data-tx]').catch(() => '')).includes('v6.2.0 必须更新一直装不上：' + WHY) && (await card(page).count()) === 0, await page.inputValue('.modal textarea[data-tx]').catch(() => ''));
+	ok('点「反馈问题」：打开问题反馈，写好了版本和原因', (await page.inputValue('.modal textarea[data-tx]').catch(() => '')).includes('v6.2.0 强制更新一直装不上：' + WHY) && (await card(page).count()) === 0, await page.inputValue('.modal textarea[data-tx]').catch(() => ''));
 	await page.screenshot({ path: path.join(OUT, 'ufail-fb-390.png') });
 	await page.click('.modal [data-v="close"]');
 	await page.waitForSelector('.modal[data-upd]', { state: 'visible', timeout: 6000 }).catch(() => {});

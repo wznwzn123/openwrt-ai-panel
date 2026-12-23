@@ -1,4 +1,4 @@
-// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：必须更新装失败宽限 7 天）
+// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：强制更新装失败宽限 7 天）
 // 返回 { v, n, why, first, left（宽限还剩几天，向上取整）, exp（7 天过了） }；没有记录返回 null
 function upd_fail() {
 	let t = readfile(ETC + '/upd_fail');

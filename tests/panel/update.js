@@ -1,4 +1,4 @@
-// 一键更新：首页提示、以后再说、检查更新、进度（中途面板服务重启）、成功、失败自动退回、必须更新
+// 一键更新：首页提示、以后再说、检查更新、进度（中途面板服务重启）、成功、失败自动退回、强制更新
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { respond } = require('./mock');
@@ -71,14 +71,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.click('.modal [data-go]'); await W(8000);
 	ok('更新失败：说明已经自动退回旧版本', /已经退回 v1\.3\.0/.test(await page.textContent('.modal')));
 	await page.click('.modal [data-done]'); await W(500);
-	// 必须更新
+	// 强制更新
 	U.force = true; U.latest = '1.4.0'; U.cur = '1.3.0';
-	U.seen = '1.4.0'; // 就算这个版本「弹过」，必须更新照样每次拦着
+	U.seen = '1.4.0'; // 就算这个版本「弹过」，强制更新照样每次拦着
 	await page.goto('http://localhost:8183/panel/'); await W(6500);
-	ok('必须更新：自动弹窗（弹过也照样弹），没有「以后再说」和「关闭」', (await page.locator('.modal[data-upd]').count()) === 1 && !/以后再说|关闭/.test(await page.textContent('.modal[data-upd]')) && /^需要更新才能继续使用$/.test(await page.textContent('.modal[data-upd] h3')));
+	ok('强制更新：自动弹窗（弹过也照样弹），没有「以后再说」和「关闭」', (await page.locator('.modal[data-upd]').count()) === 1 && !/以后再说|关闭/.test(await page.textContent('.modal[data-upd]')) && /^需要更新才能继续使用$/.test(await page.textContent('.modal[data-upd] h3')));
 	await page.mouse.click(10, 10); await W(500);
-	ok('必须更新：点背景关不掉', (await page.locator('.modal[data-upd]').count()) === 1);
-	ok('必须更新：首页提示也没有「以后再说」', !(await page.isVisible('#rUpdLater')));
+	ok('强制更新：点背景关不掉', (await page.locator('.modal[data-upd]').count()) === 1);
+	ok('强制更新：首页提示也没有「以后再说」', !(await page.isVisible('#rUpdLater')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-04-force.png') });
 	// 已经是最新版
 	U.force = false; U.latest = U.cur = '1.4.0';
@@ -110,8 +110,8 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('没有更新的补丁：直接写「已经是最新版」', /^v[0-9.]+ V2 · 已经是最新版$/.test(await p3.textContent('#updState')), await p3.textContent('#updState'));
 		await p3.close(); U.hot = 0; U.hotn = undefined;
 	}
-	// 6.0 第 86 项：必须更新夜里自动装（默认开，关掉要确认）
-	ok('检查更新里有「必须更新自动装」开关，默认开', /必须更新自动装/.test(await page.textContent('.modal')) && await page.isChecked('.modal [data-au]'));
+	// 6.0 第 86 项：强制更新夜里自动装（默认开，关掉要确认）
+	ok('检查更新里有「强制更新自动装」开关，默认开', /强制更新自动装/.test(await page.textContent('.modal')) && await page.isChecked('.modal [data-au]'));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-05-auto.png') });
 	await page.click('.modal label.sw'); await W(500);
 	ok('关掉时先问一句（说清楚安全修复要等自己点）', (await page.locator('.modal').count()) === 2 && /要等你打开面板/.test(await page.locator('.modal').last().textContent()));

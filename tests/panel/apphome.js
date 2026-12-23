@@ -2,7 +2,7 @@
 // 有路由器：「我的路由器」列表，点一行打开，「⋯」里打开 / 改名 / 移除；右上角「+」和「添加路由器」弹出添加方式
 // 没有路由器：大图标 +「登录官网账号」+ 自建版的扫码 / 相册 / 粘贴 / 输入登录地址
 // 家里 Wi-Fi 下找到的路由器列在「在家里找到」，点「打开」只是打开（不自动登录），已经在列表里的不重复列
-// 只有一台路由器、从桌面图标打开 App：直接进它的面板；有必须更新时不进
+// 只有一台路由器、从桌面图标打开 App：直接进它的面板；有强制更新时不进
 // 返回键先关弹出的面板和卡片；320 / 390 深色 / 430 不错位
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -136,7 +136,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await page.click('#main [data-a=paste]'); await W(500);
 	ok('粘贴：不是登录地址就放进输入框给你看', (await page.inputValue('#addr')) === '随便一段字' && /不是登录地址/.test(await page.textContent('#aerr')));
 	await ctx.close();
-	// 只有一台：从桌面图标打开直接进（6.1.3 起不等查更新）；带着网址打开不进；有必须更新时把首页拿到前面、卡片关不掉
+	// 只有一台：从桌面图标打开直接进（6.1.3 起不等查更新）；带着网址打开不进；有强制更新时把首页拿到前面、卡片关不掉
 	// （6.1.3 起 App 启动时自己就直接打开面板了，plainLaunch 回 false；这里测的是首页的保底）
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true }));
 	await W(1200);
@@ -150,8 +150,8 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true, upd: { version: '6.0.2', force: true, notes: '- 首页重做' } }));
 	await W(1200);
-	ok('有必须更新：首页拿到前面（A.home），卡片关不掉', (await page.evaluate(() => window.__home)) === 1 && (await page.isVisible('#dlg')) && !(await page.isVisible('#dlg [data-later]')));
-	ok('必须更新：返回键关不掉（退出 App）', (await page.evaluate(() => window.appBack())) === false && (await page.isVisible('#dlg')));
+	ok('有强制更新：首页拿到前面（A.home），卡片关不掉', (await page.evaluate(() => window.__home)) === 1 && (await page.isVisible('#dlg')) && !(await page.isVisible('#dlg [data-later]')));
+	ok('强制更新：返回键关不掉（退出 App）', (await page.evaluate(() => window.appBack())) === false && (await page.isVisible('#dlg')));
 	await page.screenshot({ path: path.join(SHOT, 'apphome-force.png') });
 	await page.click('#dlg [data-upgo]');
 	ok('点「立即更新」：从官网下载新版', (await page.evaluate(() => window.__upd)) === 'https://panel.example/app/router-panel.apk' && /正在下载/.test(await page.textContent('#dlg [data-upgo]')));

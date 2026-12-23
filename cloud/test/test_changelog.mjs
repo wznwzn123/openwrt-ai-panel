@@ -19,7 +19,7 @@ ok('首个版本（没有「这个版本的更新」）：第一段说明 + 表�
 ok('乱七八糟的输入不出错', parseNotes(null).groups.length === 0 && parseNotes('<script>alert(1)</script>').groups.every((g) => g.items.every((x) => !/<script/i.test(x))));
 const rel = (tag, body, at, extra = {}) => ({ tag_name: tag, body, published_at: at, draft: false, prerelease: false, ...extra });
 const L = changelogOf([
-	rel('v5.2.0', '最低版本：v5.2.0【必须更新】\n## 这个版本的更新\n**家里人一起用：**\n- 加入码', '2026-11-15T19:42:12Z'),
+	rel('v5.2.0', '最低版本：v5.2.0【强制更新】\n## 这个版本的更新\n**家里人一起用：**\n- 加入码', '2026-11-15T19:42:12Z'),
 	rel('v5.2.1', B521, '2026-11-16T04:49:28Z'),
 	rel('v5.0.0', '最低版本：v4.0.0\n## 这个版本的更新\n- 更省内存', '2026-11-14T15:16:14Z'),
 	rel('v9.9.9', '## 这个版本的更新\n- 草稿', '2026-11-17T00:00:00Z', { draft: true }),
@@ -28,7 +28,7 @@ const L = changelogOf([
 	rel('v1.0.0', '首个版本。面板。', '2026-10-31T03:32:42Z'),
 ]);
 ok('版本从新到旧；草稿、预览版、不是版本号的标签不要', L.map((x) => x.v).join() === 'v5.2.1,v5.2.0,v5.0.0,v1.0.0', L.map((x) => x.v).join());
-ok('必须更新只认「最低版本」写的就是这个版本；大版本、安全、首个版本、发布时间', L[0].must && L[0].sec && !L[0].major && L[1].must && !L[2].must && L[2].major && L[3].first && L[0].at === Date.parse('2026-11-16T04:49:28Z'));
+ok('强制更新（新旧两种写法）只认「最低版本」写的就是这个版本；大版本、安全、首个版本、发布时间', L[0].must && L[0].sec && !L[0].major && L[1].must && !L[2].must && L[2].major && L[3].first && L[0].at === Date.parse('2026-11-16T04:49:28Z'));
 
 // 热补丁（11/27 全面检查第 26 条）：hot-<版本>-<编号> 挂到那个版本的「修复补丁」，新的在前，去掉「只给 vX 的路由器」那行；版本本身是预发布时不显示
 const H = changelogOf([

@@ -1,6 +1,6 @@
 // 6.0 第 86 项：还停在旧版本的托管路由器，提醒主账号升级（推送到手机 + 发邮件）
-// 自动提醒：最新版是「必须更新」（发布说明写了【必须更新】，或者路由器低于「最低版本」）、路由器 30 天内上过线。
-//   用户 11/27 定：同一个必须更新的版本最多自动提醒 3 次（发现时、1 周后、再 2 周后），之后不再发；有新的必须更新版本再从头算。
+// 自动提醒：最新版是「强制更新」（发布说明写了【强制更新】，或者路由器低于「最低版本」）、路由器 30 天内上过线。
+//   用户 11/27 定：同一个强制更新的版本最多自动提醒 3 次（发现时、1 周后、再 2 周后），之后不再发；有新的强制更新版本再从头算。
 //   升级了就不再提醒。邮件底下有「不再提醒这台路由器」（官网 /app?ovoff=专属网址编号，主账号登录后确认），点了自动、手动都不再发。
 //   每 6 小时（或者发了新版本时）看一遍，一次最多提醒 25 台。
 // 手动提醒：管理后台「路由器」筛「旧版本」→「提醒升级」，只要有新版本就提醒（同一台 12 小时内只提醒一次）。
@@ -47,7 +47,7 @@ export function installOldVer(Hub) {
 				try { b = await this.watch(d.sub).brief(); } catch (e) { if (want) out.skip++; continue; }
 				const k = 'ov:' + d.sub, rec = await this.ctx.storage.get(k);
 				if (!b.last || now - b.last > OV_SEEN || !ovNeed(rv, b.ver, !!want)) {
-					// 升级了（或者不用提醒了）：清掉记录，下次有新的必须更新再从头提醒
+					// 升级了（或者不用提醒了）：清掉记录，下次有新的强制更新再从头提醒
 					if (rec && ovNeed(rv, b.ver, true) === false) await this.ctx.storage.delete(k);
 					if (want) out.skip++;
 					continue;
@@ -66,9 +66,9 @@ export function installOldVer(Hub) {
 		async ovSend(d, ver, rv) {
 			const v = clean(ver), self = ovSelf(v), host = this.env.BASE_DOMAIN, nm = String(d.name || d.sub).slice(0, 40);
 			const cur = v ? 'v' + v : '很旧的版本', must = ovNeed(rv, v, false);
-			const title = (must ? '路由器面板必须更新到 v' : '路由器面板可以更新到 v') + rv.version;
+			const title = (must ? '路由器面板强制更新到 v' : '路由器面板可以更新到 v') + rv.version;
 			const body = self
-				? `「${nm}」还是 ${cur}${must ? '，这次是必须更新' : ''}。打开面板，在弹出的提示里点「一键更新」，一两分钟就好，网址和设置都保留。`
+				? `「${nm}」还是 ${cur}${must ? '，这次是强制更新' : ''}。打开面板，在弹出的提示里点「一键更新」，一两分钟就好，网址和设置都保留。`
 				: `「${nm}」还是 ${cur}，太旧了，一键更新用不了：在官网「我的路由器」里点「要手动升级一次」复制升级命令，到路由器后台的终端里运行一次就好，网址和设置都保留。`;
 			let push = 0;
 			try { push = (await this.watch(d.sub).push({ title, body, tag: 'upd', lvl: 'warn', url: './?p=home&ask=update', force: true })) || 0; } catch (e) {}
@@ -78,7 +78,7 @@ export function installOldVer(Hub) {
 				const steps = self
 					? `<ol><li>打开 <a href="https://${esc(host)}/app">官网「我的路由器」</a>，点这台路由器的「打开面板」</li><li>在弹出的提示里点「一键更新」，等一两分钟</li></ol>`
 					: `<p>这台路由器的版本太旧，面板里的「一键更新」用不了，要手动升级一次：</p><ol><li>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器，用户名 root）</li><li>粘贴下面这条命令，回车：<pre style="white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:8px;border-radius:6px">${esc(ovCmd(host))}</pre></li><li>问「装哪个版本」时直接回车（默认就是现在装的），等它装完</li></ol><p>命令也可以在 <a href="https://${esc(host)}/app">官网「我的路由器」</a>里点「要手动升级一次」复制。</p>`;
-				const html = `<p>你好，</p><p>你的路由器「<b>${esc(nm)}</b>」上的路由器面板还是 <b>${esc(cur)}</b>，最新是 <b>v${esc(rv.version)}</b>${must ? '，这次是<b>必须更新</b>' : ''}。</p>${steps}<p>升级不会断网，网址、登录着的手机和所有设置都保留。</p><p style="color:#71717a">升级好就不会再收到。这个版本最多提醒 3 次。<br><a style="color:#71717a" href="https://${esc(host)}/app?ovoff=${encodeURIComponent(d.sub)}">不再提醒这台路由器</a></p>`;
+				const html = `<p>你好，</p><p>你的路由器「<b>${esc(nm)}</b>」上的路由器面板还是 <b>${esc(cur)}</b>，最新是 <b>v${esc(rv.version)}</b>${must ? '，这次是<b>强制更新</b>' : ''}。</p>${steps}<p>升级不会断网，网址、登录着的手机和所有设置都保留。</p><p style="color:#71717a">升级好就不会再收到。这个版本最多提醒 3 次。<br><a style="color:#71717a" href="https://${esc(host)}/app?ovoff=${encodeURIComponent(d.sub)}">不再提醒这台路由器</a></p>`;
 				try { mail = await this.mail(u.email, title, html); } catch (e) {}
 			}
 			return { push, mail };

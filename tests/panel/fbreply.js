@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	f0 = FBN; ({ ctx, page } = await open(false)); await popped(page, f0);
 	ok('回复很短：不折叠，没有「查看全部」', await page.isVisible('.modal[data-fbr]') && !(await page.isVisible('.modal[data-fbr] [data-more]')));
 	await ctx.close();
-	// 5 有更新提示（必须更新弹窗）开着时：不叠在一起
+	// 5 有更新提示（强制更新弹窗）开着时：不叠在一起
 	LIST = [{ code: 'K7F2Q9AB', at: Date.now(), done: 1, reply: 'x', updated: Date.now(), seen: 0 }];
 	// 现在打开面板马上就查反馈（用户 11/26）：假的弹窗在页面一出来就放进去
 	({ ctx, page } = await open(false, () => document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.className = 'modal'; d.id = 'fake'; document.body.appendChild(d); })));

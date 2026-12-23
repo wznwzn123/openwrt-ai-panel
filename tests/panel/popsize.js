@@ -1,4 +1,4 @@
-// 打开面板时自己弹出来的弹窗（必须更新、重要公告、反馈有回复）：手机上是居中的小卡片，不占满屏幕；
+// 打开面板时自己弹出来的弹窗（强制更新、重要公告、反馈有回复）：手机上是居中的小卡片，不占满屏幕；
 // 内容很长时在卡片里上下滑，按钮一直看得到；不横向滚动、不截断
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -31,7 +31,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	const browser = await chromium.launch();
 	for (const mode of ['force', 'ann', 'fb']) {
 		MODE = mode;
-		const sel = { force: '.modal[data-upd]', ann: '.modal[data-ann]', fb: '.modal[data-fbr]' }[mode], name = { force: '必须更新', ann: '重要公告', fb: '反馈有回复' }[mode];
+		const sel = { force: '.modal[data-upd]', ann: '.modal[data-ann]', fb: '.modal[data-fbr]' }[mode], name = { force: '强制更新', ann: '重要公告', fb: '反馈有回复' }[mode];
 		for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false], [1280, 800, true]]) {
 			const T = `［${name} ${w}${dark ? ' 深色' : ''}］`;
 			const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' });
@@ -54,7 +54,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 				await page.screenshot({ path: path.join(__dirname, 'shots', `pop-${mode}-${w}${dark ? '-dark' : ''}.png`) });
 				if (mode === 'force') {
 					await page.mouse.click(4, 4); await W(400);
-					ok('必须更新：点外面关不掉' + T, (await page.locator(sel).count()) === 1);
+					ok('强制更新：点外面关不掉' + T, (await page.locator(sel).count()) === 1);
 				}
 			}
 			await ctx.close();

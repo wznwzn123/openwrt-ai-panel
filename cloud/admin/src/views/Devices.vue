@@ -197,7 +197,7 @@ async function op(d: any, o: string) {
     load()
   } catch (e) { toastError(e, '没成功') }
 }
-// 6.0 第 86 项：提醒旧版本路由器升级（推送 + 给主账号发邮件）。必须更新时官网每周自动提醒；这里是马上手动提醒一次
+// 6.0 第 86 项：提醒旧版本路由器升级（推送 + 给主账号发邮件）。强制更新时官网每周自动提醒；这里是马上手动提醒一次
 async function remind() {
   const L = shown.value.filter(d => live(d) && !d.off)
   if (!L.length) return
@@ -253,7 +253,7 @@ onMounted(load)
         </FilterBar>
         <p v-if="vdist.length" class="hub-row-meta" style="margin-top: 0; margin-bottom: 6px">各版本：<template v-for="(x, i) in vdist" :key="x.v"><b :class="x.old && 'bad'">{{ x.v === '?' ? '版本未知' : 'v' + x.v }}</b> {{ x.n }} 台<template v-if="i < vdist.length - 1"> · </template></template><template v-if="latest"> · 最新 v{{ latest }}</template></p>
         <div v-if="f !== 'bin' && vpMany.length > 1" class="hub-note ov-bar"><span>筛选出来 {{ vpMany.length }} 台</span><Button size="sm" @click="vpBatch">给这 {{ vpMany.length }} 台推版本</Button></div>
-        <div v-if="f === 'old'" class="hub-note ov-bar"><span>必须更新时自动提醒这些路由器的主人：同一个版本最多 3 次（发现时、1 周后、再 2 周后），升级了或关了提醒就停。每台的提醒能在下面单独开关，也可以现在手动提醒一次。</span><Button size="sm" variant="primary" icon="bell" :disabled="!shown.some(d => live(d) && !d.off)" @click="remind">提醒升级</Button></div>
+        <div v-if="f === 'old'" class="hub-note ov-bar"><span>强制更新时自动提醒这些路由器的主人：同一个版本最多 3 次（发现时、1 周后、再 2 周后），升级了或关了提醒就停。每台的提醒能在下面单独开关，也可以现在手动提醒一次。</span><Button size="sm" variant="primary" icon="bell" :disabled="!shown.some(d => live(d) && !d.off)" @click="remind">提醒升级</Button></div>
         <p v-if="f === 'bin'" class="hub-row-meta">回收站：网址已停用，隧道和数据都还在，随时可以恢复；到期自动彻底删除。</p>
         <div class="hub-list">
           <div v-for="d in shown" :key="d.sub" class="hub-row">

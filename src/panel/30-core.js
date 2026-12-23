@@ -500,9 +500,9 @@ function topBack() {
 	$('menuBtn').setAttribute('aria-hidden', sub ? 'true' : 'false'); $('backBtn').setAttribute('aria-hidden', sub ? 'false' : 'true');
 }
 $('backBtn').onclick = () => { if (hsSub()) history.back(); else go('home', 'menu'); };
-// opts.compact：打开面板时自己弹出来的（必须更新、重要公告、反馈有回复）——手机上也是居中的小卡片，不占满屏幕；
+// opts.compact：打开面板时自己弹出来的（强制更新、重要公告、反馈有回复）——手机上也是居中的小卡片，不占满屏幕；
 // 长内容放在卡片里的 .cscroll 里上下滑，按钮一直在下面
-// 打开面板时要自己弹出来的（新手引导、必须更新、重要公告、反馈回复）一个接一个：前一个关掉马上出下一个（用户 11/26）
+// 打开面板时要自己弹出来的（新手引导、强制更新、重要公告、反馈回复）一个接一个：前一个关掉马上出下一个（用户 11/26）
 const popBusy = () => !!document.querySelector('.modal, .tour');
 function popFree() { if (!popBusy()) dispatchEvent(new Event('cmcp-popfree')); }
 function modal(html, onMount, opts) {

@@ -7,13 +7,13 @@ const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 /* ---------- 纯函数 ---------- */
 {
 	const rvF = { version: '6.0.0', force: true, min: '' }, rvN = { version: '6.0.1', force: false, min: '' }, rvM = { version: '6.0.1', force: false, min: '6.0.0' };
-	ok('必须更新：旧版本要提醒', ov.ovNeed(rvF, '5.2.3'));
-	ok('必须更新：已经是最新不提醒', !ov.ovNeed(rvF, '6.0.0') && !ov.ovNeed(rvF, 'v6.0.0'));
-	ok('必须更新：报不上版本的算很旧', ov.ovNeed(rvF, ''));
+	ok('强制更新：旧版本要提醒', ov.ovNeed(rvF, '5.2.3'));
+	ok('强制更新：已经是最新不提醒', !ov.ovNeed(rvF, '6.0.0') && !ov.ovNeed(rvF, 'v6.0.0'));
+	ok('强制更新：报不上版本的算很旧', ov.ovNeed(rvF, ''));
 	ok('dev 这类不是数字的版本不管', !ov.ovNeed(rvF, 'dev'));
-	ok('不是必须更新：自动不提醒', !ov.ovNeed(rvN, '5.2.3'));
-	ok('不是必须更新：手动提醒照样提醒', ov.ovNeed(rvN, '5.2.3', true));
-	ok('低于最低版本也算必须更新', ov.ovNeed(rvM, '5.2.3') && !ov.ovNeed(rvM, '6.0.0'));
+	ok('不是强制更新：自动不提醒', !ov.ovNeed(rvN, '5.2.3'));
+	ok('不是强制更新：手动提醒照样提醒', ov.ovNeed(rvN, '5.2.3', true));
+	ok('低于最低版本也算强制更新', ov.ovNeed(rvM, '5.2.3') && !ov.ovNeed(rvM, '6.0.0'));
 	ok('最新版本信息不对就不提醒', !ov.ovNeed(null, '1.0.0') && !ov.ovNeed({ version: 'x' }, '1.0.0'));
 	ok('v2.0.2 起一键更新能用', ov.ovSelf('2.0.2') && ov.ovSelf('5.2.3') && ov.ovSelf('v3.0.0'));
 	ok('v2.0.1 及更早、报不上版本的一键更新用不了', !ov.ovSelf('2.0.1') && !ov.ovSelf('1.3.1') && !ov.ovSelf(''));
@@ -58,7 +58,7 @@ const subsOf = (L) => L.map((x) => x.sub).sort().join(',');
 ok('定时任务：该提醒的都提醒了一次', subsOf(PUSH) === 'aaaaaaaa,bbbbbbbb,cccccccc,gggggggg', subsOf(PUSH));
 ok('已是最新、40 天没上线、到期暂停、开通中、没发过心跳的都不提醒', !PUSH.some((p) => ['dddddddd', 'eeeeeeee', 'ffffffff', 'hhhhhhhh', 'jjjjjjjj'].includes(p.sub)));
 const pa = PUSH.find((p) => p.sub === 'aaaaaaaa'), pb = PUSH.find((p) => p.sub === 'bbbbbbbb'), pc = PUSH.find((p) => p.sub === 'cccccccc');
-ok('能一键更新的：推送说打开面板点一键更新', /一键更新/.test(pa.body) && /必须更新/.test(pa.title) && /v5\.2\.3/.test(pa.body) && pa.tag === 'upd', pa.body);
+ok('能一键更新的：推送说打开面板点一键更新', /一键更新/.test(pa.body) && /强制更新/.test(pa.title) && /v5\.2\.3/.test(pa.body) && pa.tag === 'upd', pa.body);
 ok('v2.0.1：推送说要手动升级一次', /要手动升级一次/.test(pb.body) && /用不了/.test(pb.body), pb.body);
 ok('报不上版本的：推送说「很旧的版本」', /很旧的版本/.test(pc.body), pc.body);
 ok('推送点开回面板首页检查更新', pa.url === './?p=home&ask=update');
@@ -123,25 +123,25 @@ T += 8 * DAY; n0 = PUSH.length; await mod.default.scheduled({}, env);
 ok('升级了就不再提醒', !PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa'));
 ok('升级后提醒记录清掉', !(await S().get('ov:aaaaaaaa')));
 
-/* ---------- 发了新的必须更新：马上再扫、从第 1 次算 ---------- */
+/* ---------- 发了新的强制更新：马上再扫、从第 1 次算 ---------- */
 REL = { tag_name: 'v6.0.1', body: '## 这个版本的更新\n- 修复\n\n【必须更新】', published_at: '2026-12-20T00:00:00Z' };
 await beat('aaaaaaaa', '6.0.0'); await beat('bbbbbbbb', '2.0.1');
 // 版本缓存在测试里没有（caches 不存在），新版本马上能读到；6 小时内也因为版本变了而重新扫
 T += 3600e3; n0 = PUSH.length; await mod.default.scheduled({}, env);
-ok('发了新的必须更新：6 小时内也马上提醒', PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa' && /v6\.0\.1/.test(p.title)));
+ok('发了新的强制更新：6 小时内也马上提醒', PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa' && /v6\.0\.1/.test(p.title)));
 ok('换了目标版本：从第 1 次算', (await S().get('ov:aaaaaaaa')).n === 1 && (await S().get('ov:aaaaaaaa')).to === '6.0.1');
 
-/* ---------- 不是必须更新：不自动提醒 ---------- */
+/* ---------- 不是强制更新：不自动提醒 ---------- */
 REL = { tag_name: 'v6.0.2', body: '## 这个版本的更新\n- 小改进', published_at: '2026-12-25T00:00:00Z' };
 await S().delete('ov:aaaaaaaa'); await beat('aaaaaaaa', '6.0.1');
 T += 3600e3; n0 = PUSH.length; await mod.default.scheduled({}, env);
-ok('不是必须更新：不自动提醒', !PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa'));
+ok('不是强制更新：不自动提醒', !PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa'));
 
 /* ---------- 管理后台：手动提醒 ---------- */
 await beat('dddddddd', '6.0.2'); // 这台跟着升到了最新
 let r =await adm('POST', '/oldver', { subs: ['aaaaaaaa', 'dddddddd', 'ffffffff', 'nope', 'eeeeeeee'] });
 let j = await r.json();
-ok('手动提醒：不是必须更新也提醒；最新、停用、很久没上线的跳过', r.status === 200 && j.sent === 1 && j.list.join() === 'aaaaaaaa' && j.skip === 3, JSON.stringify(j));
+ok('手动提醒：不是强制更新也提醒；最新、停用、很久没上线的跳过', r.status === 200 && j.sent === 1 && j.list.join() === 'aaaaaaaa' && j.skip === 3, JSON.stringify(j));
 const pm = PUSH.at(-1);
 ok('手动提醒的说法：可以更新（不说必须）', /可以更新到 v6\.0\.2/.test(pm.title) && !/必须/.test(pm.body), pm.title + ' / ' + pm.body);
 ok('手动提醒记成 admin', (await S().get('ov:aaaaaaaa')).by === 'admin');

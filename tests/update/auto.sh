@@ -1,5 +1,5 @@
 #!/bin/sh
-# 6.0 第 86 项：必须更新每天夜里自动装（cmcp-update auto）。不需要真路由器：
+# 6.0 第 86 项：强制更新每天夜里自动装（cmcp-update auto）。不需要真路由器：
 # 版本接口和下载地址都用 file://，假安装包装的时候故意失败、马上退回，所以不会真装任何东西
 # 用法：sh tests/update/auto.sh      每项一行，最后打印「通过 n/n」或「失败 n/n」
 # 要有 node（生成临时测试密钥、签名）和 openssl 3
@@ -39,7 +39,7 @@ auto() {
 	sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' "$ST" 2>/dev/null
 }
 fails() { cat "$D/autoupd_fail" 2>/dev/null; }
-# 装失败的记录（用户 12/03：必须更新装失败宽限 7 天）：uf 键 → 值
+# 装失败的记录（用户 12/03：强制更新装失败宽限 7 天）：uf 键 → 值
 uf() { sed -n "s/^$1=//p" "$D/upd_fail" 2>/dev/null; }
 ufset() { sed -i "s/^$1=.*/$1=$2/" "$D/upd_fail"; }
 NOW=$(date +%s)
@@ -47,7 +47,7 @@ NOW=$(date +%s)
 setv 6.0.0
 api '{"ok":true,"version":"9.9.9","force":true,"min":""}'
 s=$(auto)
-ok "必须更新、现在的版本旧：自动开始更新（走到安装，假包失败后退回）" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ok "强制更新、现在的版本旧：自动开始更新（走到安装，假包失败后退回）" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
 ok "自动更新没成功：记下这个版本失败 1 次" $([ "$(fails)" = "9.9.9 1" ] ; echo $?) "$(fails)"
 s=$(auto)
 ok "第二天再试：失败 2 次" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 2" ] ; echo $?) "$s / $(fails)"
@@ -68,15 +68,15 @@ api '{"ok":true,"version":"9.9.9","force":true,"min":"","next":1}'
 printf '9.9.8 5\n' > "$D/autoupd_fail"
 printf 'v=9.9.8\nn=9\nfirst=%s\nlast=%s\nwhy=x\n' $((NOW - 30 * 86400)) $NOW > "$D/upd_fail"
 s=$(auto)
-ok "换了新的必须更新版本：失败次数和 7 天都从头算，照样自动试" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 1" ] && [ "$(uf v)" = 9.9.9 ] && [ "$(uf n)" = 1 ] && [ "$(uf first)" -ge $((NOW - 600)) ] ; echo $?) "$s / $(fails) / $(cat "$D/upd_fail")"
+ok "换了新的强制更新版本：失败次数和 7 天都从头算，照样自动试" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 1" ] && [ "$(uf v)" = 9.9.9 ] && [ "$(uf n)" = 1 ] && [ "$(uf first)" -ge $((NOW - 600)) ] ; echo $?) "$s / $(fails) / $(cat "$D/upd_fail")"
 rm -f "$D/autoupd_fail" "$D/upd_fail"
 
 api '{"ok":true,"version":"9.9.9","force":false,"min":""}'
 s=$(auto)
-ok "不是必须更新：不自动装（普通更新等用户点）" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "不是强制更新：不自动装（普通更新等用户点）" $([ -z "$s" ] ; echo $?) "状态：$s"
 api '{"ok":true,"version":"9.9.9","force":false,"min":"6.5.0"}'
 s=$(auto)
-ok "低于「最低版本」也算必须更新：自动装" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ok "低于「最低版本」也算强制更新：自动装" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
 rm -f "$D/autoupd_fail"
 api '{"ok":true,"version":"6.0.0","force":true,"min":""}'
 s=$(auto)

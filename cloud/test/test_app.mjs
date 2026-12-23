@@ -116,6 +116,7 @@ rel.body = '## 这个版本的更新\n\n- 安全修复【必须更新】\n\n最�
 k = await (await get('/api/router/version')).json();
 ok('[路由器版本] 别处另外写了【必须更新】：照样强制', k.force === true, JSON.stringify(k));
 ok('[路由器版本] 判断函数：v 前缀、全角半角冒号都认', mod.mustUpdate('最低版本: 1.2【必须更新】', 'v1.2') === true && mod.mustUpdate('最低版本：1.1【必须更新】', '1.2') === false && mod.mustUpdate('', '1.2') === false);
+ok('[路由器版本] 新写法【强制更新】也认（用户 12/23）', mod.mustUpdate('最低版本：v1.2【强制更新】', 'v1.2') === true && mod.mustUpdate('最低版本：v1.1【强制更新】', '1.2') === false && mod.mustUpdate('- 安全修复【强制更新】', '1.2') === true && mod.mustUpdate('- 「必须更新」改叫「强制更新」', '1.2') === false);
 allDown = true; apiDown = true;
 k = await (await get('/api/router/version')).json();
 ok('[路由器版本] GitHub 连不上：用上一次查到的', k.version === '2.0.4', JSON.stringify(k));

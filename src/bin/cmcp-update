@@ -8,9 +8,9 @@
 #       cmcp-update remote-repair 编号  官网「我的路由器 → 修复面板」发来的（看门狗调用，同一个编号只做一次；结果记在 /etc/claude-mcp/repair.job）
 #       cmcp-update status   看进度（/tmp/cmcp_update.json）
 #       cmcp-update run      真正干活（start 会调用它，一般不用手动运行）
-#       cmcp-update auto     6.0 第 86 项：定时任务每天夜里跑一次，最新版是「必须更新」才自动装（普通更新照样等用户点）。
+#       cmcp-update auto     6.0 第 86 项：定时任务每天夜里跑一次，最新版是「强制更新」才自动装（普通更新照样等用户点）。
 #                            面板「系统操作 → 检查更新」里能关（$D/autoupd_off）；同一个版本从第一次装失败起 7 天内每天夜里都试，过了 7 天不再自动试
-#                            （用户 12/03：必须更新装失败宽限 7 天，面板能「先用着」；以前是试满 3 次就停）
+#                            （用户 12/03：强制更新装失败宽限 7 天，面板能「先用着」；以前是试满 3 次就停）
 # 测试用环境变量：CMCP_ROOT（假根目录）、CMCP_DL / CMCP_GH（下载地址）、CMCP_ST（进度文件）、CMCP_NOSVC=1（不重启服务）
 R=${CMCP_ROOT:-}
 D=$R/etc/claude-mcp
@@ -154,7 +154,7 @@ autofail() {
 	case "$n" in ''|*[!0-9]*) n=0 ;; esac
 	n=$((n + 1))
 	echo "$1 $n" > "$AU_FAIL"
-	[ "$n" = 1 ] && notify warn update "必须更新的 v$1 没能自动装上" "已经退回原来的版本，家里上网不受影响。打开面板「系统操作 → 检查更新」点「一键更新」再试，那里能看到原因" update
+	[ "$n" = 1 ] && notify warn update "强制更新 v$1 没能自动装上" "已经退回原来的版本，家里上网不受影响。打开面板「系统操作 → 检查更新」点「一键更新」再试，那里能看到原因" update
 	return 0
 }
 HUB=$(sed -n 's/^HUB=//p' $D/hub.conf 2>/dev/null)
@@ -218,7 +218,7 @@ auto)
 	case "$LV" in ''|*[!0-9.]*) exit 0 ;; esac
 	# 现在的比最新的旧才装（现在的版本号不是纯数字，比如开发版，不管；尝鲜版比正式版新，也不会被换回去）
 	vlt "$FROM" "$LV" || exit 0
-	# 只装必须更新：发布说明写了【必须更新】，或者现在的版本低于「最低版本」
+	# 只装强制更新：发布说明写了【强制更新】，或者现在的版本低于「最低版本」
 	[ "$FC" = true ] || { [ -n "$MN" ] && vlt "$FROM" "$MN"; } || exit 0
 	# 同一个版本：第一次装失败起 7 天内每天夜里都试，过了 7 天不再自动试（面板里点「再试一次」照样能装）
 	if [ "$(sed -n 's/^v=//p' "$UF" 2>/dev/null)" = "$LV" ]; then
@@ -232,7 +232,7 @@ run)
 	HSWAP=${CMCP_HOT_SWAP:-/tmp/cmcp_hot.swap}; i=0
 	while [ -d "$HSWAP" ] && [ $(( $(date +%s) - $(stat -c %Y "$HSWAP" 2>/dev/null || echo 0) )) -lt 120 ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
 	AUTO=""; [ "$2" = auto ] && AUTO=$3
-	# 自动更新（必须更新）没成功的：退出时记一笔、第一次推送告诉用户
+	# 自动更新（强制更新）没成功的：退出时记一笔、第一次推送告诉用户
 	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ $rc != 0 ] && [ "$CH" != repair ] && updfail "${TO:-${AUTO:-$(lastv)}}"; [ $rc != 0 ] && [ "$CH" = repair ] && repfail; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT
 	: > "$LOG"
 	# 尝鲜版：从指定版本下载（官网 /dl/t/版本/，不行再直连 GitHub 这个版本）；退回正式版：允许装比现在旧的「最新正式版」
@@ -326,7 +326,7 @@ run)
 		[ -n "$KM" ] && notify warn files "更新换掉了改过的面板文件" "$KM" files
 		state done "已更新到 v$TO"
 		rm -f "$UF" "$UFL"
-		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "这是必须更新（安全修复），夜里自动装好了，设置都保留。不想自动装：面板「系统操作 → 检查更新」里关掉" update
+		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "这是强制更新（安全修复），夜里自动装好了，设置都保留。不想自动装：面板「系统操作 → 检查更新」里关掉" update
 		else notify info update "路由器面板已更新到 v$TO" "从 v$FROM 一键更新" update; fi
 		rm -rf "$W" "$BK"
 		exit 0

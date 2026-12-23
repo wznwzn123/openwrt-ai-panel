@@ -1,4 +1,4 @@
-// 必须更新装失败宽限 7 天（用户 12/03）：路由器 update_check 带上 ufail（次数、原因、还剩几天、过没过期），反馈的诊断信息带上失败原因和日志
+// 强制更新装失败宽限 7 天（用户 12/03）：路由器 update_check 带上 ufail（次数、原因、还剩几天、过没过期），反馈的诊断信息带上失败原因和日志
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_ufail.mjs（在 cloud 目录里运行）
 import './nonet.mjs';
 import fs from 'fs';
@@ -46,7 +46,7 @@ try {
 	uf({ v: '6.2.0', n: 3, first: NOW - 86400, last: NOW, why: 'x' });
 	latest(false);
 	c = await cgi('update_check');
-	ok('不是必须更新：不带 ufail（普通更新照旧能「以后再说」）', c.result && !c.result.force && !('ufail' in c.result), JSON.stringify(c.result).slice(0, 200));
+	ok('不是强制更新：不带 ufail（普通更新照旧能「以后再说」）', c.result && !c.result.force && !('ufail' in c.result), JSON.stringify(c.result).slice(0, 200));
 	uf({ v: '6.2.0', n: 3, first: NOW - 86400, last: NOW, why: '新版没能正常启动' });
 	fs.writeFileSync(D + '/upd_fail.log', Array.from({ length: 60 }, (_, i) => '第 ' + i + ' 行 更新日志').join('\n'));
 	c = await cgi('feedback_diag');

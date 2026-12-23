@@ -155,7 +155,7 @@
         <button type="button" data-f="all" aria-pressed="true">全部<span id="fAll"></span></button>
         <button type="button" data-f="major" aria-pressed="false">大版本<span id="fMajor"></span></button>
         <button type="button" data-f="sec" aria-pressed="false">安全<span id="fSec"></span></button>
-        <button type="button" data-f="must" aria-pressed="false">必须更新<span id="fMust"></span></button>
+        <button type="button" data-f="must" aria-pressed="false">强制更新<span id="fMust"></span></button>
       </div>
       <ol class="cl-list" id="clList"><li class="cl-empty">正在读取更新日志…</li></ol>
       <p class="cl-src">内容来自 <a href="https://github.com/wznwzn123/openwrt-ai-panel/releases" rel="noopener">GitHub 发布页</a>。</p>
@@ -188,7 +188,7 @@
     if (isNew) tags.push('<span class="cl-tag new">刚刚发布</span>');
     if (r.first) tags.push('<span class="cl-tag first">首个版本</span>');
     else if (r.major) tags.push('<span class="cl-tag major">大版本</span>');
-    if (r.must) tags.push('<span class="cl-tag must">必须更新</span>');
+    if (r.must) tags.push('<span class="cl-tag must">强制更新</span>');
     if (r.sec) tags.push('<span class="cl-tag sec">安全</span>');
     let shown = 0;
     const gs = r.groups.map((g) => {

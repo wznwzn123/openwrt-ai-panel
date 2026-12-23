@@ -833,7 +833,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 .aiopts[hidden]{display:none}
 .aiopts .btn:only-child{grid-column:1 / -1}
 
-/* 打开面板时自己弹出来的弹窗（必须更新、重要公告、反馈有回复）：手机上也是居中的小卡片，不占满屏幕 */
+/* 打开面板时自己弹出来的弹窗（强制更新、重要公告、反馈有回复）：手机上也是居中的小卡片，不占满屏幕 */
 .modal.compact{place-items:center;padding:20px 16px}
 .modal.compact .modalbox{width:min(440px,100%);max-height:min(70vh,600px);display:flex;flex-direction:column;overflow:hidden;padding:20px 18px 16px;border-radius:26px;animation:popIn .32s var(--spring) both}
 .modal.compact .modalbox::before{display:none}
@@ -1036,7 +1036,7 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 @keyframes sheetOut{to{transform:translateY(100%)}}
 .modalbox.drag{animation:none!important;transition:none!important}
 .modalbox.back{transition:transform .32s var(--in)!important}
-/* 居中的小卡片（必须更新、公告、确认）和电脑上的弹窗：从 .94 放大、往上浮一点；关的时候缩一点、淡出 */
+/* 居中的小卡片（强制更新、公告、确认）和电脑上的弹窗：从 .94 放大、往上浮一点；关的时候缩一点、淡出 */
 .modal.compact .modalbox{animation:cardIn .38s var(--in) both}
 .modal.compact.closing .modalbox{animation:cardOut .2s var(--out) both}
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}

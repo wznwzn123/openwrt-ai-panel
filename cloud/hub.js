@@ -2206,7 +2206,7 @@ async function latestRelease(env) {
 	} catch (e) { return null; }
 }
 // App 自己的版本：发布时如果 App 的代码没改，就沿用上一次改动时的版本号（写在 Release 的 app-version.json 里）
-// 这样只是路由器那边更新时，App 不会跟着弹窗；App 真改了才提示，而且必须更新
+// 这样只是路由器那边更新时，App 不会跟着弹窗；App 真改了才提示，而且强制更新
 async function appMeta(env) {
 	try {
 		const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/app-version.json', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
@@ -2244,7 +2244,7 @@ async function appInfo(env) {
 		// 不管最新的 App 是正式版里的还是单独发的；App 比它旧的自己判断要强制更新（v1.3.0 起的 App 都认 min）。12/01 起单独发 App 时漏了这个
 		const amm = /App 最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.none ? '' : String(x.body || '')), amin = amm ? amm[1] : '';
 		if (!x.none && x.apk) {
-			// 强制更新：发布说明里写「【必须更新】」，或者写「最低版本：1.2.1」（比这个旧的必须更新）
+			// 强制更新：发布说明里写「【强制更新】」，或者写「最低版本：1.2.1」（比这个旧的强制更新）
 			const m = await appMeta(env);
 			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
 			o = m
@@ -2344,16 +2344,16 @@ async function hotPack(env, tag) {
 	try { await hubObj(env).setMeta(k, v); } catch (e) {}
 	return v;
 }
-// 这一版本身是不是「必须更新」：
-// 「最低版本：x.y.z【必须更新】」这一行说的是「比 x.y.z 旧的必须更新」——x.y.z 就是这一版时这一版强制，是更早的版本时这一版不强制
-// （5.2.3 就是因为沿用了上一版的「最低版本：v5.2.2【必须更新】」，结果已经是 5.2.2 的也被强制更新）；
-// 说明里别处另外写了【必须更新】（比如某条修复后面）照旧算强制
+// 这一版本身是不是「强制更新」（用户 12/23 19:23 把「必须更新」改叫「强制更新」；以前发的说明里写的是【必须更新】，两种都认）：
+// 「最低版本：x.y.z【强制更新】」这一行说的是「比 x.y.z 旧的强制更新」——x.y.z 就是这一版时这一版强制，是更早的版本时这一版不强制
+// （5.2.3 就是因为沿用了上一版的「最低版本：v5.2.2【强制更新】」，结果已经是 5.2.2 的也被强制更新）；
+// 说明里别处另外写了【强制更新】（比如某条修复后面）照旧算强制
 export function mustUpdate(body, ver) {
 	body = String(body || ''); ver = String(ver || '').replace(/^v/, '');
-	const re = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})\s*【必须更新】/, m = re.exec(body);
-	return !!((m && m[1] === ver) || body.replace(re, '').includes('【必须更新】'));
+	const re = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})\s*【(?:强制|必须)更新】/, m = re.exec(body);
+	return !!((m && m[1] === ver) || body.replace(re, '').match(/【(?:强制|必须)更新】/));
 }
-// 路由器的最新版本（版本号、更新说明、是不是必须更新、最低版本）：路由器检查更新和提醒旧版本（6.0 第 86 项）共用
+// 路由器的最新版本（版本号、更新说明、是不是强制更新、最低版本）：路由器检查更新和提醒旧版本（6.0 第 86 项）共用
 export function routerVerInfo(env) {
 	return cached('router-version', 600, async () => {
 		const x = await latestRelease(env);

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.cbe7f0e2069d80cd.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3f98fd8b3640c0a8.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3384,7 +3384,7 @@ P.login_link = function(a) {
 	need_sudo(a, true);
 	return { token: conf().token, pw: login_pw_on() };
 };
-// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：必须更新装失败宽限 7 天）
+// 装失败的记录（cmcp-update 写的 /etc/claude-mcp/upd_fail，用户 12/03：强制更新装失败宽限 7 天）
 // 返回 { v, n, why, first, left（宽限还剩几天，向上取整）, exp（7 天过了） }；没有记录返回 null
 function upd_fail() {
 	let t = readfile(ETC + '/upd_fail');
@@ -4810,7 +4810,7 @@ P.ai_clients = function() {
 };
 /* 6.0 第 57、58、60 项：兼容情况上报（匿名，默认开，设置里能关）、尝鲜、修好了通知（实际干活的是 /usr/sbin/cmcp-compat） */
 const CP_OFF = ETC + '/compat_off', CP_BW = ETC + '/beta_want', CP_RES = ETC + '/compat_res.json';
-const AU_OFF = ETC + '/autoupd_off'; // 6.0 第 86 项：有这个文件 = 关掉「必须更新夜里自动装」
+const AU_OFF = ETC + '/autoupd_off'; // 6.0 第 86 项：有这个文件 = 关掉「强制更新夜里自动装」
 function compat_res() { let r = null; try { r = json(readfile(CP_RES) ?? 'null'); } catch (e) {} return type(r) == 'object' ? r : {}; }
 // 尝鲜申请（第 95 项）：beta_want 里是申请时间、留言（邮箱一律用官网账号的，不在路由器上填）
 function beta_app() { let a = null; try { a = json(readfile(CP_BW) ?? 'null'); } catch (e) {} return type(a) == 'object' ? a : (stat(CP_BW) ? { at: 0 } : null); }
@@ -4873,13 +4873,13 @@ P.update_check = function(a) {
 	if (!stat(CP_BW)) b = null; // 退出了尝鲜
 	if (b?.ok && re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/) && ver_newer(b.ver, r.cur ?? '0') && ver_newer(b.ver, r.latest ?? '0')) r.beta = { ver: b.ver, tag: b.tag };
 	if (length(r.cur ?? '') && ver_newer(r.cur, r.latest ?? '0')) r.ahead = true; // 现在用的比正式版新（尝鲜版）
-	r.auto = !stat(AU_OFF); // 6.0 第 86 项：必须更新夜里自动装（默认开）
+	r.auto = !stat(AU_OFF); // 6.0 第 86 项：强制更新夜里自动装（默认开）
 	r.seen = '' + (nt_seen().upd ?? ''); // 6.0 第 85 项：哪个新版本已经弹过（记在路由器上，换手机也不再弹）
-	// 必须更新装失败过（用户 12/03）：面板在 7 天宽限里能「先用着」，过了只能「再试一次」或「反馈问题」
+	// 强制更新装失败过（用户 12/03）：面板在 7 天宽限里能「先用着」，过了只能「再试一次」或「反馈问题」
 	if (r.force) { let uf = upd_fail(); if (uf && uf.v == r.latest) r.ufail = { n: uf.n, why: uf.why, left: uf.left, exp: uf.exp }; }
 	return r;
 };
-// 6.0 第 86 项：必须更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。只有主账号能改
+// 6.0 第 86 项：强制更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。只有主账号能改
 P.autoupd_set = function(a) {
 	if (ROLE == 'sub') die('只有主账号能改');
 	if (a?.on === false) writefile(AU_OFF, '1'); else sh('rm -f ' + shq(AU_OFF) + ' ' + shq(ETC + '/autoupd_fail'));

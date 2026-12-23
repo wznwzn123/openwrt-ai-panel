@@ -1549,7 +1549,7 @@ async function ovOffBox(sub) {
 		? `<div class="card" role="dialog" aria-modal="true"><h3>关不了升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">${esc(info.error)}</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
 		: info.off
 		? `<div class="card" role="dialog" aria-modal="true"><h3>已经关了</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不会再收到升级提醒。</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
-		: `<div class="card" role="dialog" aria-modal="true"><h3>不再提醒「${esc(info.name)}」升级</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">以后有必须更新也不发推送和邮件<br>打开面板时照样会提示更新</p><div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button><button type="button" class="btn primary" data-ok>不再提醒</button></div></div>`;
+		: `<div class="card" role="dialog" aria-modal="true"><h3>不再提醒「${esc(info.name)}」升级</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">以后有强制更新也不发推送和邮件<br>打开面板时照样会提示更新</p><div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button><button type="button" class="btn primary" data-ok>不再提醒</button></div></div>`;
 	m.querySelector('[data-no]').onclick = end;
 	const ok = m.querySelector('[data-ok]');
 	if (ok) ok.onclick = async () => {
