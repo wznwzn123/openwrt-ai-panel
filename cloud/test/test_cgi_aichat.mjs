@@ -251,6 +251,7 @@ reqs.length = 0; plan = [fin('看到了')]; r = await P('aic_send', { text: '', 
 q = reqs[0].j.messages; let u = q[q.length - 1].content;
 ok('图片和文件都发出去了', Array.isArray(u) && u[0].image_url.url === 'data:image/jpeg;base64,' + jpg && /【文件 日志.txt】\n第一行\n第二行/.test(u[1].text), JSON.stringify(u).slice(0, 200));
 ok('对话里记着附件', r.l[0].a.length === 2 && r.l[0].a[0].n === '截图.jpg' && r.t === '截图.jpg', r.l[0]);
+await P('aic_updel', { id: im }); ok('已经发出去的附件：这个接口删不掉', fs.existsSync(M + '/aic/a_' + im));
 r = await P('aic_att', { id: im }); ok('以前的图片能看', r.data === jpg && r.mime === 'image/jpeg', r.err);
 plan = [{ st: 400, body: '{"error":{"message":"unknown variant `image_url`, expected `text`"}}' }]; await P('aic_send', { cid: c2, text: '再看' }); r = await done(c2);
 ok('看不了图片的模型：说清楚', r.l[r.l.length - 1].t === '这个模型看不了图片 换一个', r.l.slice(-1));
@@ -278,7 +279,6 @@ r = await P('aic_get'); ok('最多 10 段，删最早的', r.hist.length === 10 
 ok('删掉的连附件一起删', !fs.existsSync(M + '/aic/a_' + im) && !fs.existsSync(M + '/aic/c_' + c2 + '.json'));
 fs.writeFileSync(M + '/meminfo', 'MemAvailable: 40000 kB\n'); // 上限 2 MB
 const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(600000, 9)]).toString('base64');
-await P('aic_updel', { id: im }); ok('已经发出去的附件：这个接口删不掉', fs.existsSync(M + '/aic/a_' + im));
 const up = []; for (let i = 0; i < 3; i++) up.push(await P('aic_up', { k: 'img', name: i + '.jpg', data: big }));
 ok('内存小：放不下就说清楚', up[0].id && up[1].id && /放不下/.test(up[2].err), up.map((z) => z.err || 1));
 fs.writeFileSync(M + '/meminfo', 'MemAvailable: 15000 kB\n');
