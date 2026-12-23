@@ -137,6 +137,49 @@ try {
 			ok(K + '没在等换回的点了：说已经换回来了', /已经换回来了/.test(err(await s.cgi('split_set', { back: B }))) && /已经换回来了/.test(err(await s.cgi('split_set', { back: '__proto__' }))));
 		}
 	}
+	{ // 能不重启就不重启（用户 12/23 14:23「为什么要重启，我没改东西啊」：删了一个没用的软件，后面的组往前挪了一位）
+		const T = '🇹🇼 01', T2 = '🇹🇼 02', H = '🇭🇰 01', H2 = '🇭🇰 02', J = '🇯🇵 01', X = { CMCP_SP_AGE: '99999' };
+		const s = env('openclash'); s.px([['G', 'Selector']], [T, T2, H, H2, J]);
+		const set = (b, x) => s.cgi('split_set', b, { ...X, ...x }), rl = () => s.rd(s.CUS).split('\n').filter((l) => /^- RULE-SET/.test(l)), rst = () => { fs.writeFileSync(s.RUN, ''); fs.rmSync(s.E + '/reload', { force: true }); }, re = () => s.rd(s.E + '/reload');
+		let r = await set({ capp: { name: '没用的', doms: ['nouse.example'], t: J } }); const cid = Object.keys(r.result.capp)[0];
+		r = await set({ app: { id: 'claude', t: T } }); r = await set({ site: { d: 'foo.com', t: H } });
+		ok('选了没用过的节点：要重启', r.result.restart === true && r.result.pending === true);
+		await s.cgi('split_restart', {}, X); await s.cgi('split_check', {}, X); rst(); const L0 = rl();
+		r = await set({ capp: { id: cid, del: true } });
+		ok('删掉一个软件：不用重启，规则行一行不动，马上重新读', !err(r) && r.result.restart === false && !r.result.pending && rl().join() === L0.join() && s.match('nouse.example') === null && /cmcp_sp_a\d+/.test(re()) && s.rd(s.RUN) === '', err(r) + re());
+		rst(); r = await set({ site: { d: 'foo.com', t: '' } });
+		ok('改回跟随全局：不用重启', r.result.restart === false && !r.result.pending && s.match('foo.com') === null && re() !== '');
+		rst(); r = await set({ site: { d: 'foo.com', t: T2 } });
+		ok('换到已经占好位置的同地区节点：不用重启', r.result.restart === false && s.match('foo.com') === T2 && re() !== '');
+		rst(); r = await set({ site: { d: 'foo.com', t: J } });
+		ok('再选刚删掉的那个去向：位置还在，不用重启', r.result.restart === false && s.match('foo.com') === J && re() !== '');
+		await s.cgi('split_check', {}, X); ok('每分钟检查：不改、不提示重启、不推送', rl().join() === L0.join() && !js(s).pending && nt(s) === '' && s.rd(s.RUN) === '');
+		// 订阅里同地区多了个节点：以前会冒出「重启后生效」
+		s.px([['G', 'Selector']], [T, T2, H, H2, J, '🇹🇼 05']); rst(); await s.cgi('split_check', {}, X);
+		ok('订阅里同地区多了节点：悄悄占好位置，不提示重启', !js(s).pending && rl().some((l) => l.includes('🇹🇼 05')) && nt(s) === '' && s.rd(s.RUN) === '', nt(s));
+		const nw = rl().find((l) => l.includes('🇹🇼 05')).match(/cmcp_sp_a\d+/)[0];
+		rst(); r = await set({ site: { d: 'foo.com', t: '🇹🇼 05' } }, { CMCP_SP_MISS: nw });
+		ok('……跑着的 OpenClash 里还没有那一组时选它：发现了，提示重启', r.result.restart === true && r.result.pending === true && s.match('foo.com') === '🇹🇼 05');
+		// 名字不回头用
+		await s.cgi('split_restart', {}, X); const used = rl().map((l) => l.match(/cmcp_sp_[dag](\d+)/)[1] | 0), mx = Math.max(...used);
+		ok('重启时顺便清掉没用到的（日本 01）', !rl().some((l) => l.includes(J)) && rl().some((l) => l.includes(T2)), rl().join('\n'));
+		r = await set({ site: { d: 'bar.com', t: J } }); const jn = rl().find((l) => l.includes(J)).match(/cmcp_sp_a(\d+)/)[1] | 0;
+		ok('再加回来：用新的名字，不会跟跑着的旧名字撞', jn > mx && r.result.restart === true, jn + ' ' + mx);
+		// 全部去掉
+		await s.cgi('split_restart', {}, X); rst(); await set({ site: { d: 'bar.com', t: '' } }); await set({ site: { d: 'foo.com', t: '' } }); r = await set({ app: { id: 'claude', t: '' } });
+		ok('全部去掉：先读成空的再删干净，不用重启', r.result.restart === false && !r.result.pending && !/cmcp/.test(s.rd(s.CUS)) && !fs.readdirSync(s.RS).some((f) => /cmcp_sp/.test(f)) && re() !== '', s.rd(s.CUS));
+		// 范围小的优先：先后要变时才重启，而且全换新名字
+		const m = env('openclash'); m.px([['A', 'Selector'], ['B', 'Selector']]); await m.cgi('split_set', { app: { id: 'google', t: 'A' } }, X); await m.cgi('split_restart', {}, X); const n0 = m.rd(m.CUS).match(/cmcp_sp_a\d+/)[0];
+		r = await m.cgi('split_set', { app: { id: 'gemini', t: 'B' } }, X); ok('范围小的要排到前面：要重启，照样排对', r.result.restart === true && m.match('gemini.google.com') === 'B' && m.match('www.google.com') === 'A');
+		await m.cgi('split_restart', {}, X); r = await m.cgi('split_set', { app: { id: 'gemini', t: '' } }, X); ok('……去掉里面那个：不用重启', r.result.restart === false && m.match('gemini.google.com') === 'A');
+		r = await m.cgi('split_set', { app: { id: 'gemini', t: 'B' } }, X); ok('……再加回来：位置还在前面，不用重启', r.result.restart === false && m.match('gemini.google.com') === 'B' && m.match('www.google.com') === 'A', m.rd(m.CUS));
+		// 旧版本写的、正提示重启的（用户路由器现在就是这样）：全部换新名字，不拿旧名字重新读
+		const u = env('openclash'), M = ' # [cmcp-split]'; u.px([['G', 'Selector']], [T, T2, H]); const y = (a) => '# x\npayload:' + (a.length ? '\n' + a.map((x) => '  - DOMAIN-SUFFIX,' + x + '\n').join('') : ' []\n');
+		fs.writeFileSync(u.E + '/split.json', JSON.stringify({ app: { claude: T }, site: { 'foo.com': H }, nk: [T, H], kd: 'openclash', mg: 'G', pending: true, pat: Math.floor(Date.now() / 1000) - 50, avt: Math.floor(Date.now() / 1000), sib: { [T]: { s: [T2], r: [] }, [H]: { s: [], r: [] } } }));
+		fs.writeFileSync(u.CUS, 'rule-providers:\n' + [0, 1, 2].map((i) => `  cmcp_sp_a${i}:${M}\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a${i}.yaml\n`).join('') + 'rules:\n' + [T, H, T2].map((n, i) => `- RULE-SET,cmcp_sp_a${i},${n}${M}\n`).join('')); [['claude.ai'], ['foo.com'], []].forEach((a, i) => fs.writeFileSync(u.RS + `/cmcp_sp_a${i}.yaml`, y(a)));
+		await u.cgi('split_check', {}, X); ok('旧版本写的、还没重启的：换新名字，照样提示重启，一个都不重新读', js(u).pending === true && !/cmcp_sp_a[012]\b/.test(u.rd(u.CUS)) && u.match('claude.ai') === T && u.match('foo.com') === H && u.rd(u.E + '/reload') === '' && u.rd(u.RUN) === '', u.rd(u.CUS));
+		const c1 = u.rd(u.CUS); await u.cgi('split_check', {}, X); ok('……下一分钟不再改', u.rd(u.CUS) === c1);
+	}
 	{ // 名单更新
 		const s = env('openclash'); s.px([['G', 'Selector']]); await s.cgi('split_set', { app: { id: 'claude', t: 'G' } }); await s.cgi('split_restart');
 		ok('内置名单：claude.com、claudemcpcontent.com 都有（以前只有 3 个网址）', s.match('claude.com') === 'G' && s.match('www.claudemcpcontent.com') === 'G');

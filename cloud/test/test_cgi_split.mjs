@@ -94,7 +94,7 @@ try {
 	ok('家人：不对的编号', /选一个家人/.test(err(await cgi('split_set', { fam: { uid: 'a b', on: true } }))));
 	r = await cgi('split_set', { fam: { uid: 'u1', on: true } });
 	const famRs = () => fs.readdirSync(RS).filter((f) => /cmcp_sp_d/.test(f)).map((f) => rd(RS + '/' + f)).join('');
-	ok('家人不走代理：只算他名下确认过的设备，要重启一次', r.result?.fam?.u1 === 'DIRECT' && r.result.restart === true && /192\.168\.1\.31\/32/.test(famRs()) && !/\.32\//.test(famRs()) && !/\.33\//.test(famRs()) && /cmcp_sp_d0,DIRECT/.test(rd(CUS)), famRs());
+	ok('家人不走代理：只算他名下确认过的设备，要重启一次', r.result?.fam?.u1 === 'DIRECT' && r.result.restart === true && /192\.168\.1\.31\/32/.test(famRs()) && !/\.32\//.test(famRs()) && !/\.33\//.test(famRs()) && /cmcp_sp_d[0-9]+,DIRECT/.test(rd(CUS)), famRs());
 	await cgi('split_restart'); fs.writeFileSync(RUN, '');
 	const own = JSON.parse(rd(E + '/devown.json')); own['bb:bb:bb:bb:bb:02'].ok = true; fs.writeFileSync(E + '/devown.json', JSON.stringify(own));
 	const cus1 = rd(CUS);
@@ -340,7 +340,7 @@ try {
 			const cur = rd(CUS), last = (cur.match(/^- RULE-SET,(cmcp_sp_[dag][0-9]+),[^\n]*# \[cmcp-split\]$/gm) || []).pop(), nm = last && last.match(/cmcp_sp_[dag][0-9]+/)[0];
 			fs.writeFileSync(CUS, cur.split('\n').filter((l) => l !== last).join('\n'));
 			await cgi('split_check');
-			ok('[补回] 分流那段还在、只是少了一组（补丁换了写法）：补齐，不推送「被改掉了」，标「还没生效」，不自动重启', n0 >= 2 && nm && lines() === n0 && rd(CUS).includes('RULE-SET,' + nm + ',') && !fs.existsSync(E + '/notified') && (await cgi('split_get')).result.pending === true && rd(RUN) === '', rd(E + '/notified') + rd(CUS));
+			ok('[补回] 分流那段还在、只是少了一组（补丁换了写法）：补齐，不推送「被改掉了」，标「还没生效」，不自动重启', n0 >= 2 && nm && lines() === n0 && !rd(CUS).includes('RULE-SET,' + nm + ',') /* 6.3.1 起名字不回头用 */ && !fs.existsSync(E + '/notified') && (await cgi('split_get')).result.pending === true && rd(RUN) === '', rd(E + '/notified') + rd(CUS));
 		}
 		// AI（或面板的规则编辑）整份写自定义规则：写的时候就补上，不用多重启一次
 		const OC = E + '/oc'; fs.mkdirSync(OC, { recursive: true });

@@ -72,7 +72,8 @@ P.move_in = function(a) {
 		if (kind == 'openclash') try { bl_write_ruleset(bl); } catch (e) {}
 		else for (let f in BL_HOOK) try { f(true); } catch (e) {} // Nikki：同步到它的访问控制
 	}
-	let so = sp_read(); for (let mac in so.dev) if (ip[mac]) so.dev[mac].ip = ip[mac];
+	let so = sp_read(); for (let k in ['pending', 'pat', 'pw', 'hf', 'hn']) delete so[k]; // 旧路由器上「重启后生效」这些状态不带过来
+	for (let mac in so.dev) if (ip[mac]) so.dev[mac].ip = ip[mac];
 	if (type(pkg.files['split.json']) == 'string') cmcp_writej(SP_F, so);
 	// 让设置生效：定时任务、限速、分流
 	if (type(pkg.files['sched.json']) == 'string') try { sc_cron(sc_read()); } catch (e) {}

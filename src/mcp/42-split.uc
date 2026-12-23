@@ -455,7 +455,7 @@ function sp_rules(o, mg) {
 	return out;
 }
 // OpenClash：自定义规则里自己那一段 + 规则集文件。返回要不要重启；内容变了的规则集记在 SP_CHG（只让 OpenClash 重新读这几个）
-let SP_CHG = [];
+let SP_CHG = [], SP_NE = {};
 // 自定义规则「rules:」那一段的结束位置（下一个顶格的键之前）；有 MATCH 就放在它前面
 function sp_oc_insert(s, rl) {
 	let ls = split(s, '\n'), i = 0, n = length(ls);
@@ -500,17 +500,76 @@ function sp_oc_ln(g) {
 function sp_oc_files(rules) {
 	mkdir(SP_DIR);
 	let old = split(trim(sh('ls ' + shq(SP_DIR) + ' 2>/dev/null').out ?? ''), '\n'), want = {};
-	SP_CHG = [];
+	SP_CHG = []; SP_NE = {};
+	for (let g in rules) if (length(g.lines)) SP_NE[g.name] = 1;
 	for (let g in rules) want[g.name + '.yaml'] = '# 由路由器面板「分流」自动生成，不要手动修改\n' + (length(g.lines) ? 'payload:\n' + join('', map(g.lines, (l) => '  - ' + l + '\n')) : 'payload: []\n');
 	for (let f in old) if (re_all(f, /^cmcp_sp_[dag][0-9]+\.yaml$/) && !want[f]) unlink(SP_DIR + '/' + f);
 	for (let f in want) if (readfile(SP_DIR + '/' + f) != want[f]) { writefile(SP_DIR + '/' + f, want[f]); push(SP_CHG, replace(f, /\.yaml$/, '')); }
 }
-// 让 OpenClash 马上重新读变了的规则集（不断网）
-function sp_oc_reload() { if (!getenv('CMCP_SP_PROXIES')) for (let n in SP_CHG) try { api('PUT', '/providers/rules/' + n, null, 10); } catch (e) {} else if (getenv('CMCP_SP_RELOAD')) writefile(getenv('CMCP_SP_RELOAD'), join('\n', SP_CHG)); }
+// 让 OpenClash 马上重新读变了的规则集（不断网）。返回 false：有内容的那一组它还没有（刚加的，还没重启过），要重启才生效
+function sp_oc_reload() {
+	let bad = false;
+	if (getenv('CMCP_SP_PROXIES')) { // 测试：重新读了哪些写进文件；CMCP_SP_MISS = 跑着的配置里没有的那几组
+		if (getenv('CMCP_SP_RELOAD')) writefile(getenv('CMCP_SP_RELOAD'), join('\n', SP_CHG));
+		for (let n in split(getenv('CMCP_SP_MISS') ?? '', ',')) if (index(SP_CHG, n) >= 0 && SP_NE[n]) bad = true;
+		if (getenv('CMCP_SP_HCFG')) { let s = readfile(getenv('CMCP_SP_HCFG')) ?? ''; for (let n in SP_CHG) if (SP_NE[n] && index(s, n + ':') < 0) bad = true; }
+		return !bad;
+	}
+	for (let n in SP_CHG) try { api('PUT', '/providers/rules/' + n, null, 10); } catch (e) { if (SP_NE[n]) bad = true; }
+	if (bad) try { api('GET', '/version', null, 5); } catch (e) { return true; } // 没在跑：下次启动自己会读
+	return !bad;
+}
 // 自定义规则里分流那几行跟应该写的一不一样（只看自己的行，不管你把别的规则加在前面还是后面）
 function sp_oc_cmp(rules) {
 	let ls = split(readfile(SP_CUSTOM) ?? '', '\n'), cur = filter(ls, (l) => index(l, SP_MARK) >= 0 && match(l, /^- '?RULE-SET,cmcp_sp_/));
 	return { have: length(cur), same: join('\n', cur) == join('\n', map(rules, sp_oc_ln)) && length(filter(ls, (l) => index(l, SP_MARK) >= 0 && match(l, /^[ \t]+cmcp_sp_[a-z0-9]+:/))) == length(rules) };
+}
+// 自定义规则里现在写着的那几组：[{ name, kind, to, n 编号 }]；有一行认不出就返回 null（整段重写）
+function sp_oc_cur() {
+	let out = [];
+	for (let l in split(readfile(SP_CUSTOM) ?? '', '\n')) {
+		if (index(l, SP_MARK) < 0 || !match(l, /^- '?RULE-SET,cmcp_sp_/)) continue;
+		let r = trim(substr(l, 2, length(l) - 2 - length(SP_MARK)));
+		if (substr(r, 0, 1) == "'") r = replace(substr(r, 1, length(r) - 2), /''/g, "'");
+		let a = split(r, ','), nm = a[1] ?? '', to = join(',', slice(a, 2));
+		if (!re_all(nm, /^cmcp_sp_[dag][0-9]+$/) || sp_oc_ln({ name: nm, to }) != l) return null;
+		push(out, { name: nm, kind: substr(nm, 8, 1), to, n: +substr(nm, 9) });
+	}
+	return out;
+}
+/* 能不挪就不挪（用户 12/23 14:2x「为什么要重启，我没改东西啊」）：以前每次都从 0 重新编号，删掉一个软件，后面的组全往前挪一位，就要重启 OpenClash。
+   现在一个名字只对一个去向，编号只往上加（split.json 的 nx），不回头用：跑着的 OpenClash 里这个名字指的一定还是这个去向，随时能重新读，不会走错。
+   已经写着的组留在原来的位置，没用到的留空；要加的排到同一类的最后面。返回 { rules, add: 加了有内容的组（要重启才生效）, nx }。
+   空的组（先占好的同地区节点、家人直连）加进去不用重启，真要用到时 sp_oc_reload 会发现跑着的里面还没有。
+   范围小的优先（lv 有好几层）时先后不能乱：现在的位置排不出来就整段换新的名字重写。drop：没用到的组去掉（马上要重启时用） */
+function sp_oc_lay(o, rules, drop) {
+	let cur = sp_oc_cur(), nx = +(o.nx ?? 0), lvs = {}, used = {}, miss = [], lo = 0, hi = -1, lv = null;
+	for (let c in (cur ?? [])) if (c.n >= nx) nx = c.n + 1;
+	// 旧版本写的、还没重启：同一个名字在跑着的配置里可能是别的去向，全部换新名字
+	let fresh = cur == null || (o.pending && o.nx == null);
+	if (o.pending && o.nx == null && nx < 500) nx = 500; // 旧版本每次都从 0 编号，跑着的里面可能有更大的编号：跳开
+	if (nx > 9000) { nx = 0; fresh = true; }
+	for (let g in rules) if (g.kind == 'a') lvs[g.lv] = 1;
+	let multi = length(keys(lvs)) > 1;
+	if (!fresh) for (let g in rules) {
+		if (g.kind == 'a' && multi && g.lv !== lv) { lo = hi + 1; lv = g.lv; }
+		let at = -1;
+		for (let i = 0; i < length(cur); i++) if (!used[i] && cur[i].kind == g.kind && cur[i].to == g.to && (g.kind != 'a' || i >= lo)) { at = i; break; }
+		if (at < 0) { if (!multi || length(g.lines)) push(miss, g); continue; }
+		used[at] = g;
+		if (g.kind == 'a' && at > hi) hi = at;
+	}
+	if (multi && length(filter(miss, (g) => g.kind == 'a'))) fresh = true;
+	let mk = (g) => ({ name: sprintf('cmcp_sp_%s%d', g.kind, nx++), kind: g.kind, to: g.to, lines: g.lines }), out = [];
+	if (fresh) out = map(rules, mk);
+	else {
+		miss = map(miss, mk);
+		for (let k in ['d', 'a', 'g']) {
+			for (let i = 0; i < length(cur); i++) if (cur[i].kind == k && (used[i] || !drop)) push(out, { name: cur[i].name, kind: k, to: cur[i].to, lines: used[i]?.lines ?? [] });
+			for (let g in miss) if (g.kind == k) push(out, g);
+		}
+	}
+	return { rules: out, add: length(filter(fresh ? out : miss, (g) => length(g.lines))) > 0, nx };
 }
 function sp_oc_write(rules) {
 	sp_oc_files(rules);
@@ -925,7 +984,8 @@ function sp_px_write(o, kind) {
 	return need;
 }
 // 标「重启后生效」，记下时间：以后看到插件在这之后重启过（从别的地方重启的）就自己去掉（12/23）
-function sp_pend(o) { o.pending = true; o.pat = time(); cmcp_writej(SP_F, o); }
+// why：等的不是分流规则（覆写、「不走代理」、「不绕过」名单），分流直接生效了也不能去掉这个提示
+function sp_pend(o, why) { o.pending = true; o.pat = time(); if (why) o.pw = 1; cmcp_writej(SP_F, o); }
 // 插件这次运行了多少秒（没在跑、看不出来返回 null）。测试用 CMCP_SP_AGE
 function sp_age(kind) {
 	let e = getenv('CMCP_SP_AGE');
@@ -942,13 +1002,208 @@ function sp_pend_gc(o, kind) {
 	if (!o.pat) { o.pat = time(); cmcp_writej(SP_F, o); return false; }
 	let a = sp_age(kind);
 	if (a == null || time() - a <= o.pat + 25) return false;
-	delete o.pending; delete o.pat; cmcp_writej(SP_F, o);
+	delete o.pending; delete o.pat; delete o.pw; delete o.hn; cmcp_writej(SP_F, o);
 	return true;
 }
 // 「代理」写成哪个组：keep（每分钟检查）时上次写的那个还在就不换——主策略组会跟着你选的节点变，跟着换就要一直重启
 function sp_mg(o, kind, keep) {
 	let groups = sp_groups() ?? sp_cfg_groups(kind);
 	return keep && o.mg && index(groups ?? [], o.mg) >= 0 ? o.mg : sp_main(groups);
+}
+/* 不重启就生效（用户 12/23 14:35「它就不能不用重启就能立马生效」）：把分流那几行改进正在跑的那份配置，让内核自己重新读一遍（PUT /configs，Nikki 的「快速重载」也是这样）。
+   真内核上试过（tools/1223/hot-real.py）：0.1 秒左右，在用的连接不断，TUN 网卡、假 IP、选的节点、模式都不变；写错了它不收，接着用原来的。
+   看不准的时候不动，跟以前一样提示重启：刚启动不到 1 分钟、配置文件启动后又被改过（正在更新订阅、重新生成到一半）、剩的内存不够、格式认不出来 */
+const SP_HOTX = getenv('CMCP_SP_HOTX') || '/tmp/cmcp_sphot_bad';
+let SP_HDROP = [];   // 「交给分流管」搬走的你自己写的规则（类型,内容,去向）：正在跑的配置里也要去掉
+// 正在跑的内核启动时读的那份配置文件，看不准返回 null。测试用 CMCP_SP_HCFG（文件）
+function sp_hot_file(kind, o) {
+	let f = getenv('CMCP_SP_HCFG'), a = sp_age(kind);
+	if ((getenv('CMCP_SP_KIND') && !f) || a == null || a < 60) return null;
+	if (!f) {
+		let l = split(sh('p=$(pidof ' + (kind == 'nikki' ? 'mihomo' : 'clash') + " | tr ' ' '\\n' | head -n 1); [ -n \"$p\" ] && tr '\\0' '\\n' < /proc/$p/cmdline").out ?? '', '\n'), i = index(l, '-f'), d = index(l, '-d');
+		f = i >= 0 ? l[i + 1] : d >= 0 ? l[d + 1] + '/config.yaml' : null;
+	}
+	if (!f || substr(f, 0, 1) != '/') return null;
+	let st = stat(f), mi = getenv('CMCP_SP_HMEM') ?? match(readfile('/proc/meminfo') ?? '', /MemAvailable:\s+(\d+)/)?.[1];
+	if (!st || st.size < 20 || st.size > 8388608) return null;
+	// 只认它启动时读的那一份，或者上次自己改好的那一份
+	if (!(o.hf?.f == f && o.hf?.m == st.mtime && o.hf?.s == st.size) && st.mtime > time() - a + 20) return null;
+	if (mi != null && +mi < 24000 + st.size / 50) return null;
+	return { f, size: st.size };
+}
+// 配置里的一行规则还原成原文：「- "RULE-SET,x,\U0001F1F9…"」→「RULE-SET,x,🇹…」
+function sp_hot_raw(l) {
+	let t = trim(replace(l, /^[ \t]*-[ \t]+/, '')), q = substr(t, 0, 1);
+	if (q == '"' || q == "'") { // 自定义规则里引号后面还可以有注释
+		let e = rindex(t, q);
+		t = substr(t, 1, (e > 0 ? e : length(t)) - 1);
+		t = q == '"' ? sp_uesc(t) : replace(t, /''/g, "'");
+	} else t = replace(t, /[ \t]+#.*$/, '');
+	return replace(t, /,no-resolve$/, '');
+}
+/* 改那份配置，返回新的内容；格式认不出来返回 null。
+   add：现在该有的几行；OpenClash 的旧行按名字认（cmcp_sp_*），Nikki 的没有名字，要整段跟 old（现在跑着的那几行）对得上；own：你自己写的（排在分流前面） */
+function sp_hot_edit(s, kind, rules, add, old, own) {
+	let ls = split(s, '\n'), n = length(ls), oc = kind == 'openclash', ri = -1, pi = -1, re = n;
+	for (let i = 0; i < n; i++) {
+		let c = ord(ls[i], 0);
+		if (c == null || c == 32 || c == 45 || c == 35 || c == 9) continue; // 空行、缩进、「- 」、注释
+		if (ri >= 0 && re == n && i > ri) re = i;
+		if (re_all(ls[i], /^rules:[ \t\r]*$/)) { if (ri >= 0) return null; ri = i; }
+		if (substr(ls[i], 0, 15) == 'rule-providers:') { if (pi >= 0) return null; pi = i; }
+	}
+	if (ri < 0) return null;
+	// 规则一条一条拆开：长的会折成好几行（下一行缩进更深）
+	let its = [], ind = null;
+	for (let i = ri + 1; i < re; i++) {
+		let m = match(ls[i], /^([ \t]*)-[ \t]/);
+		if (m && (ind == null || m[1] == ind)) { ind = m[1]; push(its, { l: [ls[i]] }); }
+		else if (!length(its)) { if (length(trim(ls[i]))) return null; }
+		else push(its[length(its) - 1].l, ls[i]);
+	}
+	ind ??= '  ';
+	let raw = (x) => (x.r ??= sp_hot_raw(length(x.l) > 1 ? join(' ', map(x.l, (l, i) => i ? trim(l) : l)) : x.l[0]));
+	let at = -1, keep = [];
+	if (oc) {
+		for (let x in its) { if (match(x.l[0], /^[ \t]*-[ \t]+["']?RULE-SET,cmcp_sp_[dag][0-9]+,/)) { if (at < 0) at = length(keep); } else push(keep, x); }
+		// 排在你自己写的后面：以前写进去的在哪就从哪往后让；没写过就从最上面找
+		let k = {}, j = at;
+		for (let w in own) k[w] = 1;
+		if (j < 0) { j = 0; for (let i = 0; i < length(keep) && i < 30; i++) if (k[raw(keep[i])]) { j = i; break; } }
+		while (j < length(keep) && k[raw(keep[j])]) j++;
+		at = j;
+	} else if (length(old)) {
+		for (let i = 0; at < 0 && i + length(old) <= length(its); i++) { let j = 0; while (j < length(old) && raw(its[i + j]) == old[j]) j++; if (j == length(old)) at = i; }
+		if (at < 0) return null;
+		keep = [...slice(its, 0, at), ...slice(its, at + length(old))];
+	} else {
+		for (let i = 0; i < length(own); i++) if (!its[i] || raw(its[i]) != own[i]) return null;
+		at = length(own); keep = its;
+	}
+	for (let d in SP_HDROP) {
+		let i = 0;
+		while (i < length(keep) && raw(keep[i]) != d) i++;
+		if (i >= length(keep)) return null;
+		keep = [...slice(keep, 0, i), ...slice(keep, i + 1)];
+		if (i < at) at--;
+	}
+	let out = slice(ls, 0, ri + 1), q = (t) => ind + "- '" + replace(t, /'/g, "''") + "'";
+	for (let i = 0; i <= length(keep); i++) {
+		if (i == at) for (let t in add) push(out, q(t));
+		if (i < length(keep)) for (let l in keep[i].l) push(out, l);
+	}
+	for (let i = re; i < n; i++) push(out, ls[i]);
+	if (!oc) return join('\n', out);
+	// 规则集声明
+	let pv = [], skip = -1, res = [], hit = false, p2 = pi < 0 ? null : trim(substr(ls[pi], 15)), pin = null;
+	if (pi >= 0 && length(p2) && p2 != '{}') return null;
+	for (let l in out) {
+		if (!hit) { if (substr(l, 0, 15) != 'rule-providers:') { push(res, l); continue; } hit = true; push(res, 'rule-providers:', null); continue; }
+		if (skip != -2) {
+			let m = match(l, /^([ \t]*)[^ \t]/), d = m ? length(m[1]) : 99;
+			if (!d) skip = -2; // 出了这一段
+			else {
+				pin ??= m[1];
+				if (skip >= 0 && d > skip) continue;
+				skip = -1;
+				if (match(l, /^[ \t]+["']?cmcp_sp_[dag][0-9]+["']?:/)) { skip = d; continue; }
+			}
+		}
+		push(res, l);
+	}
+	pin ??= '  ';
+	for (let g in rules) push(pv, pin + g.name + ':', pin + '  type: file', pin + '  behavior: classical', pin + '  path: ./rule_provider/' + g.name + '.yaml');
+	if (!hit) { if (length(pv)) { while (length(res) && !length(trim(res[length(res) - 1]))) pop(res); push(res, 'rule-providers:', ...pv, ''); } return join('\n', res); }
+	let i = index(res, null);
+	return join('\n', [...slice(res, 0, i), ...pv, ...slice(res, i + 1)]);
+}
+// 顶层的一项换成 v（没有就加在最前面）
+function sp_hot_top(s, k, v) {
+	let i = substr(s, 0, length(k) + 1) == k + ':' ? 0 : index(s, '\n' + k + ':');
+	if (i < 0) return substr(s, 0, 3) == '---' ? s : k + ': ' + v + '\n' + s;
+	if (i) i++;
+	let e = index(substr(s, i), '\n');
+	return substr(s, 0, i) + k + ': ' + v + (e < 0 ? '' : substr(s, i + e));
+}
+function sp_hot_put(t) {
+	if (getenv('CMCP_SP_PROXIES')) { let f = getenv('CMCP_SP_HOUT'); if (f) writefile(f, t); return +(getenv('CMCP_SP_HCODE') ?? 204); } // 测试
+	let ctl = controller(), f = '/tmp/cmcp_hot.' + rand_str(8);
+	sh('umask 077; : > ' + shq(f));
+	writefile(f, sprintf('%J', { payload: t }));
+	let r = sh(sprintf("curl -s --noproxy '*' -m 40 -X PUT %s -H 'Content-Type: application/json' -H 'Expect:' --data-binary @%s -o %s.o -w '%%{http_code}' %s", length(ctl.secret) ? '-H ' + shq('Authorization: Bearer ' + ctl.secret) : '', shq(f), shq(f), shq(ctl.base + '/configs?force=false')));
+	let c = +trim(r.out ?? '') || 0;
+	if (c != 204) writefile(SP_HOTX, c + ' ' + substr(readfile(f + '.o') ?? '', 0, 300));
+	unlink(f); unlink(f + '.o');
+	return c;
+}
+// 返回 true：已经生效；false：没成，要重启。auto：每分钟检查自己来的（刚失败过，10 分钟内不再试）
+function sp_hot(kind, o, rules, old, auto) {
+	if (!sp_clash(kind)) return false;
+	if (auto) { let b = stat(SP_HOTX); if (b && time() - b.mtime < 600) return false; }
+	let h = sp_hot_file(kind, o);
+	if (!h) return false;
+	let s = readfile(h.f), own = [], add = [], oc = kind == 'openclash';
+	if (!s || length(s) != h.size) return false;
+	if (oc) {
+		// 自定义规则里不是分流的（你自己写的、「不走代理」那几行）都排在分流前面
+		let inr = false;
+		for (let l in split(readfile(SP_CUSTOM) ?? '', '\n')) {
+			if (match(l, /^[A-Za-z_-]+:/)) { inr = !!match(l, /^rules:/); continue; }
+			if (inr && match(l, /^[ \t]*-[ \t]/) && index(l, SP_MARK) < 0) push(own, sp_hot_raw(l));
+		}
+		// OpenClash 启动时会跳过去向不存在的规则，这里也跳过（不然内核整份都不收）
+		let nm = sp_names(), pvn = sp_prov_nodes(), has = { DIRECT: 1, REJECT: 1, 'REJECT-DROP': 1, PASS: 1, GLOBAL: 1 };
+		if (nm == null) return false;
+		for (let x in nm) if (!pvn[x]) has[x] = 1;
+		for (let g in rules) if (has[g.to]) push(add, 'RULE-SET,' + g.name + ',' + g.to);
+	} else {
+		if (old == null) return false;
+		own = map(sp_own(kind), (x) => x.ty + ',' + x.v + ',' + x.t);
+		for (let g in rules) for (let l in g.lines) push(add, l + ',' + g.to);
+	}
+	let t = sp_hot_edit(s, kind, rules, add, old, own);
+	if (t == null) return false;
+	if (t == s) return 'same';
+	let sel = null, c0 = null, test = !!getenv('CMCP_SP_PROXIES'), t2 = t;
+	if (!test) try {
+		// 模式、日志等级可能临时改过，照现在的写进去，不然会变回文件里的
+		c0 = api('GET', '/configs', null, 5);
+		for (let k in ['mode', 'log-level']) if (length(c0?.[k] ?? '')) t2 = sp_hot_top(t2, k, lc(c0[k]));
+		// 没开「记住选的节点」的，读完要自己选回来
+		if (!match(s, /\n[ \t]+store-selected:[ \t]*true/)) sel = api('GET', '/proxies', null, 10)?.proxies;
+	} catch (e) { return false; }
+	if (sp_hot_put(t2) != 204) { if (test) writefile(SP_HOTX, 'x'); return false; }
+	unlink(SP_HOTX);
+	if (!test) try {
+		if (sel) {
+			let nw = api('GET', '/proxies', null, 10)?.proxies ?? {};
+			for (let n in sel) if (sel[n]?.type == 'Selector' && nw[n] && nw[n].now != sel[n].now) try { api('PUT', '/proxies/' + urlenc(n), { name: sel[n].now }, 5); } catch (e) {}
+		}
+		let c1 = api('GET', '/configs', null, 5);
+		if (c1?.mode != c0.mode || !!c1?.tun?.enable != !!c0?.tun?.enable) { sp_hot_put(s); return false; }
+		if (oc) { let p = api('GET', '/providers/rules', null, 10)?.providers ?? {}; for (let g in rules) if (!p[g.name]) return false; }
+	} catch (e) { return false; }
+	// 那份文件也写成一样的：内核自己崩了重新拉起来时读的是它
+	let tmp = h.f + '.cmcp_tmp';
+	sh('cp -p ' + shq(h.f) + ' ' + shq(tmp));
+	writefile(tmp, t);
+	if (stat(tmp)?.size == length(t) && rename(tmp, h.f)) { let st = stat(h.f); o.hf = { f: h.f, m: st.mtime, s: st.size }; }
+	else unlink(tmp);
+	return true;
+}
+// 直接生效以后，「重启后生效」还要不要留着：有别的东西也在等重启（o.pw），「不绕过」名单、你自己写的规则跑着的还没有，就留着
+function sp_hot_done(o, kind) {
+	if (!o.pending || o.pw) return;
+	if (kind == 'openclash') {
+		let s = readfile(o.hf?.f ?? getenv('CMCP_SP_HCFG') ?? '') ?? '', ps = readfile(SP_OCPASS) ?? '', a = index(ps, SP_BLK0), z = index(ps, SP_BLK1), lv = null;
+		for (let x in sp_own(kind)) if (index(s, x.ty + ',' + x.v + ',') < 0) return;
+		if (a >= 0 && z > a) for (let d in split(substr(ps, a, z - a), '\n')) {
+			if (!length(trim(d)) || substr(d, 0, 1) == '#') continue;
+			lv ??= getenv('CMCP_SP_KIND') ? readfile(getenv('CMCP_SP_PASSL') ?? '') ?? '' : sh('cat /tmp/dnsmasq*.d/dnsmasq_openclash_chnroute_pass.conf 2>/dev/null').out ?? '';
+			if (index(lv, '/' + trim(d) + '/') < 0) return;
+		}
+	}
+	delete o.pending; delete o.pat; delete o.hn;
 }
 function sp_apply(o, kind, keep) {
 	sp_mark(o);
@@ -959,23 +1214,43 @@ function sp_apply(o, kind, keep) {
 		if (need) sp_pend(o); else if (o.kd != kd0) cmcp_writej(SP_F, o);
 		return { restart: need, chg: need ? (have ? 'old' : 'gone') : null };
 	}
-	let mg = sp_mg(o, kind, keep), rules = sp_rules(o, mg), need = false, chg = null;
+	let mg = sp_mg(o, kind, keep), rules = sp_rules(o, mg), need = false, chg = null, dirty = false, hot = false;
 	o.mg = mg;
 	if (kind == 'nikki') {
 		let have = length(filter(uci_load('nikki') ?? [], (x) => x['.type'] == 'rule' && match(x['.name'], /^cmcp_sp_/)));
+		// 现在跑着的是哪几行：没在等重启就是改之前写着的
+		let run = o.pending ? o.hn : map(filter(uci_load('nikki') ?? [], (x) => x['.type'] == 'rule' && match(x['.name'], /^cmcp_sp_/)), (x) => x.type + ',' + x.matcher + ',' + x.node);
 		need = sp_nk_write(rules, keep);
 		if (need) chg = have ? 'old' : 'gone';
+		if ((need || (o.pending && run != null && !o.pw) || length(SP_HDROP)) && (hot = !!sp_hot(kind, o, rules, run, keep))) { need = false; dirty = true; sp_hot_done(o, kind); }
+		else if (need && !o.pending) o.hn = run;
 	} else {
-		let c = sp_oc_cmp(rules);
+		let bad = !keep && sp_oc_order_bad(), l = sp_oc_lay(o, rules), c = sp_oc_cmp(l.rules);
 		// 每分钟检查：自己那几行没变就只换规则集内容，不碰自定义规则文件
-		if (keep && c.same) sp_oc_files(rules); else need = sp_oc_write(rules);
+		if (keep && c.same) sp_oc_files(l.rules); else need = sp_oc_write(l.rules) && (l.add || bad || !c.have);
+		// 没加新去向：规则集马上重新读，不用重启（「不绕过」名单加了网址另外提示重启）
+		if (!need && !sp_oc_reload()) need = true;
 		if (need) chg = c.have ? 'old' : 'gone';
-		// 自定义规则没变：规则集马上重新读，不用重启（「不绕过」名单加了网址另外提示重启）。变了的先不读：跑着的配置里组的名字对的还是旧的去向
-		else sp_oc_reload();
-		if (sp_oc_pass(o, kind)) need = true;
+		// 分流全去掉了：上面已经让它读成空的，那几行也去掉，不用重启。没用到的攒太多也清一次
+		else if (!length(rules) || length(l.rules) - length(rules) > 80) { l = { rules: sp_oc_lay(o, rules, true).rules, nx: l.nx }; sp_oc_write(l.rules); sp_hot(kind, o, l.rules, null, keep); }
+		if (o.nx != l.nx) { o.nx = l.nx; dirty = true; }
+		// 要加新的一组、要换先后：直接改正在跑的配置，不用重启。返回 'same' = 文件里已经是这样、跑着的却没有，这种还是要重启
+		if (need || (o.pending && !o.pw) || length(SP_HDROP)) {
+			let r = sp_hot(kind, o, l.rules, null, keep);
+			if (r === true || (r == 'same' && !need)) { hot = r === true; need = false; dirty = true; sp_hot_done(o, kind); }
+		}
+		if (sp_oc_pass(o, kind)) { need = true; hot = false; }
 	}
-	if (need) sp_pend(o); else if (o.kd != kd0 || o.mg != mg0) cmcp_writej(SP_F, o);
-	return { restart: need, chg };
+	if (need) sp_pend(o); else if (dirty || o.kd != kd0 || o.mg != mg0) cmcp_writej(SP_F, o);
+	return { restart: need, chg, hot };
+}
+// 马上要重启 OpenClash 了：顺便把没用到的空组、指向已经没了的组和节点的去掉
+function sp_oc_tidy(kind) {
+	if (kind != 'openclash') return;
+	let o = sp_read(), l = sp_oc_lay(o, sp_rules(o, sp_mg(o, kind, true)), true);
+	if (sp_oc_cmp(l.rules).same) return;
+	try { sp_oc_write(l.rules); } catch (e) { return; }
+	if (o.nx != l.nx) { o.nx = l.nx; cmcp_writej(SP_F, o); }
 }
 function sp_pin(mac, ip) {
 	for (let s in (uci_load('dhcp') ?? [])) if (s['.type'] == 'host' && index(lc(join(' ', as_list(s.mac))), mac) >= 0) return s.ip ?? ip;
@@ -1118,10 +1393,13 @@ P.split_own_move = function(a) {
 	let del = map(filter(moved, (x) => x.src == 'nk'), (x) => 'delete ' + shq('nikki.' + substr(x.k, 3)));
 	if (length(del)) { let U = conf().uci, r = sh(join(' && ', map(del, (c) => U + ' ' + c)) + ' && ' + U + ' commit nikki'); if (r.code != 0) die('保存失败：' + trim(r.err ?? r.out ?? '')); }
 	cmcp_writej(SP_F, o);
-	sp_apply(o, kind);
-	o = sp_read(); sp_pend(o); // 覆写改了，要重启插件才生效
+	// 覆写改了：正在跑的配置里也去掉那几条，成了就不用重启
+	SP_HDROP = map(moved, (x) => x.ty + ',' + x.v + ',' + x.t);
+	let ar = sp_apply(o, kind);
+	SP_HDROP = [];
+	o = sp_read(); if (!ar.hot) sp_pend(o, 1);
 	let g = P.split_get();
-	g.restart = true; g.movedN = length(moved); g.skip = skip;
+	g.restart = !ar.hot || g.pending; g.movedN = length(moved); g.skip = skip;
 	return g;
 };
 // a: { dev: { mac, ip, name, t } } / { app: { id, t } } / { geo: { id, t } }；t 为空 = 跟随全局（去掉）；DIRECT / PROXY / 策略组名
@@ -1300,7 +1578,8 @@ push(NG_KEPT, function(what) {
 P.split_restart = function() {
 	let kind = sp_kind(), o = sp_read();
 	if (!kind) die('没有在用的代理插件');
-	delete o.pending; delete o.pat; cmcp_writej(SP_F, o);
+	sp_oc_tidy(kind); o = sp_read();
+	delete o.pending; delete o.pat; delete o.pw; delete o.hn; cmcp_writej(SP_F, o);
 	sp_run(sp_restart_cmd(kind));
 	return { ok: true };
 };
@@ -1333,9 +1612,11 @@ function sp_keep() {
 	if (sp_kind() != 'openclash') return false;
 	let o = sp_read();
 	if (readfile(SP_CUSTOM) == null || !length(sp_each(o)) && !length(o.fam)) return false;
-	let rules = sp_rules(o, sp_mg(o, 'openclash', true)), c = sp_oc_cmp(rules);
+	let l = sp_oc_lay(o, sp_rules(o, sp_mg(o, 'openclash', true))), c = sp_oc_cmp(l.rules);
 	if (c.same) return false;
-	return sp_oc_write(rules) ? (c.have ? 'old' : 'gone') : false;
+	let w = sp_oc_write(l.rules);
+	if (o.nx != l.nx) { o.nx = l.nx; cmcp_writej(SP_F, o); }
+	return w ? (c.have ? 'old' : 'gone') : false;
 }
 // AI 整份覆盖 / 还原自定义规则时顺手补上（它本来就要重启 OpenClash，不用多重启一次）
 push(RULES_KEEP, (p) => p == SP_CUSTOM && sp_keep() ? '分流' : null);
@@ -1412,8 +1693,8 @@ function sp_node_watch(o, kind, want, names) {
 	if (moved || chg) {
 		// OpenClash 只换规则集内容（同名节点的组事先占好了）；第一次用（还没占好）或者 Nikki 要重启插件，节点已经不通了，重启比一直不通好
 		let r = sp_apply(o, kind, true);
-		// 之前写好了还没重启（pending：比如补丁换了写法、事先占好的组还没加载）也要重启，不然挪过去的条目在跑着的配置里没有对应的组
-		if ((r.restart || sp_read().pending) && moved) { sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; cmcp_writej(SP_F, z); }
+		// 跑着的配置里还没有要挪过去的那一组时先直接改正在跑的配置（sp_hot），不成才重启；Nikki 之前写好了还没重启的也要重启
+		if ((r.restart || (kind == 'nikki' && sp_read().pending)) && moved) { sp_oc_tidy(kind); sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; delete z.pw; delete z.hn; cmcp_writej(SP_F, z); }
 	}
 	if (!length(ev)) return;
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
@@ -1637,22 +1918,25 @@ P.split_check = function() {
 		let kd = o.kd, a = {};
 		try { a = sp_apply(o, kind, true); } catch (e) {}
 		o = sp_read();
+		// 直接生效了、或者只换了规则集内容：不用重启
+		if (rs && live && sp_clash(kind) && a.restart === false && !o.pending) rs = false;
 		if (a.chg == 'gone' && !rs) {
-			if (kd && kd != kind) sp_msg('info', '分流已经写进 ' + (SP_PXN[kind] ?? kind), '换了代理插件，原来的分流设置接着用。重启 ' + (SP_PXN[kind] ?? kind) + ' 后生效：在「分流」里点「现在重启」。');
+			if (kd && kd != kind) sp_msg('info', '分流已经写进 ' + (SP_PXN[kind] ?? kind), '换了代理插件，原来的分流设置接着用。' + (a.hot ? '' : '重启 ' + (SP_PXN[kind] ?? kind) + ' 后生效：在「分流」里点「现在重启」。'));
+			else if (a.hot) sp_msg('info', '「分流」的规则被改掉了，已补回', (kind == 'openclash' ? 'OpenClash 的自定义规则被整份改过' : (SP_PXN[kind] ?? kind) + ' 的配置被改过') + '，面板加的那几行没了。补回后已经生效，不用重启。');
 			else push(fixed, '分流');
 		}
 	}
 	// 自定义规则被原版后台或别的东西整份改掉了，「不走代理」「分流」那几段补回去；要重启才生效，标「还没生效」并推送（不自动重启）
 	if (length(fixed)) {
-		o = sp_read(); sp_pend(o);
+		o = sp_read(); sp_pend(o, index(fixed, '不走代理') >= 0);
 		if (!rs) sp_msg('warn', '「' + join('」「', fixed) + '」的规则被改掉了，已补回', (kind == 'openclash' ? 'OpenClash 的自定义规则被整份改过' : (SP_PXN[kind] ?? kind) + ' 的配置被改过') + '，面板加的那几行没了。重启后生效：在「分流」里点「现在重启」。');
 	}
 	if (kind == 'openclash') {
 		// 6.0 V9 以前分流那段放在你自己写的规则前面：跟你写的撞了才挪到后面（你写的优先，用户 11/28），标「还没生效」并推送，不自动重启
 		o = sp_read();
 		if (sp_oc_order_bad() && length(keys(sp_conflicts(o, sp_own(kind))))) {
-			sp_apply(o, kind);
-			sp_msg('info', '分流：改成覆写里你自己写的优先', '分流跟你在覆写里写的规则撞了的，按你写的走。重启 OpenClash 后生效：在「分流」里点「现在重启」。');
+			let r = sp_apply(o, kind);
+			sp_msg('info', '分流：改成覆写里你自己写的优先', '分流跟你在覆写里写的规则撞了的，按你写的走。' + (r.restart ? '重启 OpenClash 后生效：在「分流」里点「现在重启」。' : ''));
 		}
 	}
 	// Nikki：你后来加的规则排到了面板的后面、又跟分流撞了：面板的挪到最后（你写的优先），要重启 Nikki 才生效，标「还没生效」并推送
@@ -1661,15 +1945,15 @@ P.split_check = function() {
 		for (let x in (uci_load('nikki') ?? [])) if (x['.type'] == 'rule') { if (match(x['.name'], /^cmcp_sp_/)) seenMine = true; else if (seenMine) bad = true; }
 		o = sp_read();
 		if (bad && length(keys(sp_conflicts(o, sp_own(kind))))) {
-			sp_apply(o, kind);
-			sp_msg('info', '分流：改成你自己写的规则优先', '分流跟你在 Nikki 里写的规则撞了的，按你写的走。重启 Nikki 后生效：在「分流」里点「现在重启」。');
+			let r = sp_apply(o, kind);
+			sp_msg('info', '分流：改成你自己写的规则优先', '分流跟你在 Nikki 里写的规则撞了的，按你写的走。' + (r.restart ? '重启 Nikki 后生效：在「分流」里点「现在重启」。' : ''));
 		}
 	}
 	// 去向变了要马上重启插件（跟以前一样）；10 分钟里最多自动重启 3 次，再多就标「还没生效」留给你点，免得一直断网
 	if (rs) {
 		o = sp_read();
 		let now = time(), l = filter(type(o.rsat) == 'array' ? o.rsat : [], (t) => t <= now && now - t < 600);
-		if (length(l) < 3) { push(l, now); delete o.pending; delete o.pat; o.rsat = l; cmcp_writej(SP_F, o); sp_run(sp_restart_cmd(kind)); }
+		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; o.rsat = l; cmcp_writej(SP_F, o); sp_run(sp_restart_cmd(kind)); }
 		else sp_pend(o);
 	}
 	if (live && sp_clash(kind)) sp_refchk(kind, names);
