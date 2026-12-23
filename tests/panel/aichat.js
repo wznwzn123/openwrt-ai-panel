@@ -19,7 +19,7 @@ function script(q) {
 	if (/档位/.test(q)) return [[400, { end: [{ r: 'e', t: '「高」这一档用不了 重新选思考强度', d: '400 unsupported' }] }]];
 	if (/出错/.test(q)) return [[600, { end: [{ r: 'e', t: 'DeepSeek 账户没钱了 去充值再用', d: '402 Insufficient Balance' }] }]];
 	if (/很长/.test(q)) return [[300, { live: { t: '先说一段话', th: false } }]];
-	if (/代码/.test(q)) return [[300, { end: [{ r: 'a', t: '<img src=x onerror="window.__xss=1"> `<b>x</b>` [点我](javascript:alert(1)) [好的](https://example.com/a?b=1&c=2)\n\n```\n<script>window.__xss=1</script>\nuci show\n```\n| 节点 | 延迟 |\n|---|---|\n| 香港 01 | 55 |\n| 台湾 01 | 62 |' }] }]];
+	if (/代码/.test(q)) return [[300, { end: [{ r: 'a', t: '<img src=x onerror="window.__xss=1"> `<b>x</b>` [点我](javascript:alert(1)) [好的](https://example.com/a?b=1&c=2)\n\n```\n<script>window.__xss=1</script>\nuci show\n```\n| 节点 | 延迟 |\n|---|---|\n| 香港 01 | 55 |\n| 台湾 01 | 62 |', m: 'deepseek-flash', rm: 'deepseek-flash-1214', ef: 'high', rt: 50 }] }]];
 	return [[0, { live: { t: '', th: true } }], [700, { step: { name: 'device_list', b: '电视' } }], [1500, { add: [T0], step: { name: 'test_delay', b: '节点选择' } }], [2600, { add: [{ r: 't', name: 'test_delay', b: '节点选择', ok: true, ms: 3100, o: '香港 01 55ms' }], step: null, live: { t: '电视的视频走的是「香港 02」，这个节点现在延迟 460 毫秒，比别的慢很多。\n\n- 香港 01：55 毫秒\n', th: false } }],
 		[3600, { end: [{ r: 'a', t: '电视的视频走的是「香港 02」，这个节点现在延迟 460 毫秒，比别的慢很多。\n\n- 香港 01：55 毫秒\n- 台湾 01：62 毫秒\n\n要我换到 **香港 01** 吗？只会影响走代理的，国内网站不变。', m: 'deepseek-flash', rm: 'deepseek-flash-1214', ef: 'high', rt: 1234 }] }]];
 }
@@ -143,6 +143,7 @@ function zip(files) {
 		await page.fill('#axText', '档位'); await page.click('#axSend'); await W(2000); ok('聊到一半这一档用不了：按钮是「重新选」' + T, (await page.textContent('.axer .btn')) === '重新选'); await page.click('.axer .btn'); await W(600); ok('点「重新选」直接打开强度' + T, /思考强度/.test(await page.textContent('.modal:not(.closing)'))); await page.click('.modal:not(.closing) [data-v="close"]'); await W(400);
 		/* AI 写的网页代码不执行 */
 		await page.fill('#axText', '代码'); await page.click('#axSend'); await W(4500);
+		{ const g = await page.evaluate(() => { const m = [...document.querySelectorAll('.axai .axm')].pop().getBoundingClientRect(), b = document.querySelector('.axbox').getBoundingClientRect(); return [Math.round(m.bottom), Math.round(b.top)]; }); ok('答完自己滑到底，模型名那行没被输入框压住' + T, g[0] <= g[1], g.join(' / ')); }
 		ok('AI 写的网页代码当文字显示，不执行；只认 https 链接；表格能看' + T, !(await page.evaluate(() => window.__xss)) && !(await page.$('.axai img')) && (await page.$$('.axai a')).length === 1 && (await page.getAttribute('.axai a', 'href')) === 'https://example.com/a?b=1&c=2' && (await page.$$('.axtb td')).length === 4 && /window.__xss=1/.test(await page.textContent('.axai pre')), await page.evaluate(() => [...document.querySelectorAll('.axai')].pop().innerHTML)); await lay('表格'); await shot('md');
 		/* 附件 */
 		const docx = zip([['word/document.xml', '<w:document><w:p><w:r><w:t>第一段 &amp; 说明</w:t></w:r></w:p><w:p><w:r><w:t>第二段</w:t></w:r></w:p></w:document>']]);

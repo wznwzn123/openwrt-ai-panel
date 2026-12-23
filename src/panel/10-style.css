@@ -1453,7 +1453,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .axsk{display:grid;gap:12px;margin-top:8px;background:none!important}.axsk i{height:58px;border-radius:18px;background:var(--fill)}.axsk i:first-child{width:62%;height:34px}
 .axhead{display:flex;align-items:center;gap:8px;margin:2px 0 8px;min-height:38px}.axhead .aiseg{margin:0;flex:0 1 232px;min-width:0;grid-template-columns:1.32fr 1fr}.axhead .aiseg .chip{white-space:nowrap;padding:7px 2px}.axhead .sp{flex:1 1 0;min-width:0}.axhead .aiseg .chip{font-size:14px}
 .axchat .axhead{position:sticky;top:calc(var(--toph,64px) + 4px);z-index:4}.axib.hidden{display:none}
-.axchat .axhead::before{content:"";position:absolute;inset:-10px -16px -8px;z-index:-1;background:linear-gradient(var(--bg) 72%,transparent)}
+.axchat .axhead::before{content:"";position:absolute;inset:-10px -16px -16px;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg) calc(100% - 14px),transparent)}
 .axmd{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;margin-left:-2px;border-radius:99px;border:0;background:var(--fill);font:600 12px/1 inherit;font-family:inherit;color:var(--text);min-width:0;cursor:pointer;transition:transform .2s var(--spring)}
 .axmd svg{width:10px;height:10px;color:var(--muted);flex:none}.axmd .ell{min-width:0;line-height:1.4}
 .axib{width:36px;height:36px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--text);flex:none;cursor:pointer;padding:0;transition:transform .2s var(--spring)}.axib svg{width:17px;height:17px}

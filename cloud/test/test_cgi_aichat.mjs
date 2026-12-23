@@ -181,7 +181,18 @@ await er(402, '{"error":{"message":"Insufficient Balance"}}', /没钱了/, '没�
 await er(400, '{"error":{"message":"This model\'s maximum context length is 8192"}}', /太长了/, '太长');
 await er(404, '{"error":{"message":"model not found"}}', /没有这个模型/, '模型没了');
 await er(401, '{"error":{"message":"bad key ' + KEY + '"}}', /不认这个 Key/, 'Key 失效').then((z) => ok('厂家把 Key 写在错误里也打码', !z.d.includes(KEY), z));
-await er(403, '{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}', /不支持路由器现在上网的地区/, '地区不行');
+await er(403, '{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}', /不支持路由器现在上网的地区 让路由器走代理再试/, '地区不行');
+/* 两条路：直连、本机代理。连不上或者厂家说不支持这个地区，换另一条再试一次 */
+{ const REG = '{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}', hit = []; let pr = null;
+  const px = http.createServer((q, res) => { q.resume(); q.on('end', () => { hit.push(q.url); if (pr) { res.writeHead(pr.st); return res.end(pr.body); } res.writeHead(200, { 'content-type': 'text/event-stream' }); sse(res, fin('从代理来的').ev); }); });
+  await new Promise((z) => px.listen(0, '127.0.0.1', z)); ENV.CMCP_AIC_PX = 'http://127.0.0.1:' + px.address().port;
+  Object.assign(ENV, { NO_PROXY: '', no_proxy: '', ALL_PROXY: '', all_proxy: '', HTTP_PROXY: '', http_proxy: '' }); const base = (u) => { const f = E + '/aichat.json', o = JSON.parse(fs.readFileSync(f, 'utf8')); o.pv.deepseek.u = u + '/deepseek'; fs.writeFileSync(f, JSON.stringify(o)); };
+  const way = () => { try { return JSON.parse(fs.readFileSync(M + '/aic/way.json', 'utf8')); } catch (e) { return {}; } };
+  let z; plan = [{ st: 403, body: REG }]; await P('aic_send', { cid: c1, text: '直连被拒绝' }); z = await done(c1, 40000); ok('直连被厂家拒绝：从本机代理再试一次', z.l[z.l.length - 1].t === '从代理来的' && hit.length === 1, [hit, z.l.slice(-1)]); fs.rmSync(M + '/aic/way.json', { force: true }); hit.length = 0;
+  base('http://127.0.0.1:9'); await P('aic_send', { cid: c1, text: '连不上' }); z = await done(c1, 40000); ok('直连不通：走本机代理', z.l[z.l.length - 1].t === '从代理来的' && hit.length > 0, z.l.slice(-1)); ok('记住这家走代理通', Object.values(way()).includes('px'), way());
+  base(BASE); hit.length = 0; pr = { st: 403, body: REG }; plan = [fin('直连回来的')]; await P('aic_send', { cid: c1, text: '节点在不支持的地区' }); z = await done(c1, 40000); ok('从代理出去被拒绝：改回直连', hit.length === 1 && z.l[z.l.length - 1].t === '直连回来的' && !Object.values(way()).includes('px'), [hit, z.l.slice(-1), way()]);
+  fs.writeFileSync(M + '/aic/way.json', JSON.stringify({ deepseek: 'px' })); base('http://127.0.0.1:9'); await P('aic_send', { cid: c1, text: '两条都不行' }); z = await done(c1, 40000); ok('代理被拒绝、直连也不通：写的是地区，不是连不上', /不支持路由器现在上网的地区/.test(z.l[z.l.length - 1].t), z.l.slice(-1));
+  base(BASE); ENV.CMCP_AIC_PX = ''; fs.rmSync(M + '/aic/way.json', { force: true }); px.close(); }
 plan = [{ st: 503, body: '{}' }, fin('又好了')]; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('厂家临时出错：自己再试一次', r.l[r.l.length - 1].t === '又好了', r.l.slice(-1));
 plan = [{ st: 400, body: '{"error":{"message":"unknown field stream_options"}}' }, fin('行')]; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('不认 stream_options 的厂家也能用', r.l[r.l.length - 1].t === '行', r.l.slice(-1));
 plan = [{ st: 400, body: '{"error":{"message":"The reasoning_content in the thinking mode must be passed back"}}' }, fin('行2')]; reqs.length = 0; await P('aic_send', { cid: c1, text: '错' }); r = await done(c1); ok('思考内容对不上：以前的话当文字带过去，不关思考', r.l[r.l.length - 1].t === '行2' && !reqs[1].j.thinking && reqs[1].j.messages.length === 2 && /前面的对话/.test(reqs[1].j.messages[1].content) && /现在的话：错/.test(reqs[1].j.messages[1].content), [r.l.slice(-1), reqs[1].j.messages.length]);

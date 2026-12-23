@@ -117,6 +117,8 @@ const AIC_ROUTE_BAD = { '5': 1, '6': 1, '7': 1, '16': 1, '28': 1, '35': 1, '52':
 function aic_ways(v) { let px = aic_px(), w = aic_rd('way.json', {})[v]; return !length(px) ? [''] : w == 'px' ? [px, ''] : ['', px]; }
 function aic_way_ok(v, px) { let w = aic_rd('way.json', {}), n = length(px) ? 'px' : 'di'; if ((w[v] ?? 'di') != n) { w[v] = n; aic_wr('way.json', w); } }
 function aic_region(st, s) { return (st == 403 || st == 400) && !!match('' + s, /[Cc]ountry|[Rr]egion|[Tt]erritory|location is not supported|Request not allowed/); }
+// 换不换另一条路（直连、本机代理）：连不上，或者厂家说不支持这个地区
+function aic_next(st, raw) { return !st || aic_region(st, raw); }
 // 不用流式的小请求（列模型、测试）：{ st, body, net }；net 是 curl 的错误号
 function aic_http(v, key, u, path, body, tmo) {
 	let r = null;
@@ -126,8 +128,9 @@ function aic_http(v, key, u, path, body, tmo) {
 		let k = aic_curl(v, key, u, px, 'tk', form);
 		let x = sh(sprintf("curl -s %s --connect-timeout 8 -m %d %s -w '\\n@@%%{http_code}' %s", k, tmo ?? 20, body != null ? '--data-binary @' + shq(AIC_D + '/tq') : '', shq(u + path)));
 		let out = x.out ?? '', i = rindex(out, '\n@@'), st = i >= 0 ? +substr(out, i + 3) : 0;
-		r = { st, body: i >= 0 ? substr(out, 0, i) : '', net: x.code };
-		if (r.st && !aic_region(r.st, r.body)) { aic_way_ok(v, px); break; }
+		if (st || !r?.st) r = { st, body: i >= 0 ? substr(out, 0, i) : '', net: x.code };
+		if (st && !aic_region(st, r.body)) aic_way_ok(v, px);
+		if (!aic_next(st, r.body)) break;
 	}
 	sh('rm -f ' + shq(AIC_D + '/tk') + ' ' + shq(AIC_D + '/tq'));
 	return r;
@@ -142,7 +145,7 @@ function aic_emsg(raw) { // 厂家回的错误里那句话
 function aic_err(v, st, raw, net, img) {
 	let n = v == 'other' ? '你填的地址' : v == 'gpt' ? 'ChatGPT' : AIC_PV[v]?.n ?? '厂家', m = aic_emsg(raw), s = '' + (raw ?? '');
 	let t = !st ? '路由器连不上 ' + n + (net == 28 ? '：等太久没回' : net == 6 ? '：域名解析不到' : net == 60 || net == 35 ? '：安全连接建不起来' : '')
-		: aic_region(st, s) ? n + ' 不支持路由器现在上网的地区 让它走代理再试'
+		: aic_region(st, s) ? n + ' 不支持路由器现在上网的地区 让路由器走代理再试'
 		: v == 'gpt' && match(s, /not_eligible/) ? '这个 ChatGPT 账号用不了套餐额度 要 Plus 或 Pro'
 		: v == 'gpt' && match(s, /usage_limit/) ? 'ChatGPT 套餐额度用完了 等恢复了再用'
 		: v == 'gpt' && st == 401 ? 'ChatGPT 登录失效了 重新登录一次'
@@ -505,7 +508,7 @@ function aic_gpt_token(f) { // 换钥匙、续钥匙
 	try { o = json(r.body); } catch (e) {}
 	if (r.st == 200 && type(o) == 'object' && o.access_token) return o;
 	if (!r.st) die('路由器连不上 OpenAI 让路由器走代理再试');
-	if (aic_region(r.st, r.body)) die('OpenAI 不支持路由器现在上网的地区 让它走代理再试');
+	if (aic_region(r.st, r.body)) die('OpenAI 不支持路由器现在上网的地区 让路由器走代理再试');
 	if (match('' + r.body, /invalid_grant|expired|invalid_request/)) die(f.grant_type == 'refresh_token' ? 'ChatGPT 登录过期了 重新登录一次' : '这个网址用过了或者过期了 重新登录一次');
 	die('OpenAI 没给钥匙 重新登录一次（' + r.st + ' ' + aic_emsg(r.body) + '）');
 }
@@ -820,10 +823,10 @@ function aic_worker() {
 		let sz = 0;
 		try { sz = aic_write(aic_body(v, p, c, sys, mk, opt), mk); } catch (e) { return fail(AIC_EM(e, 'aichat')); }
 		let S = null, px0 = '';
-		for (let px in aic_ways(v)) { S = aic_ask(v, p, key, px); px0 = px; if (aic_stopped() || length(S.t) || length(S.calls) || (S.st && !aic_region(S.st, S.raw))) break; }
+		for (let px in aic_ways(v)) { let z = aic_ask(v, p, key, px); if (z.st || !S?.st) { S = z; px0 = px; } if (aic_stopped() || length(z.t) || length(z.calls) || !aic_next(z.st, z.raw)) break; }
 		unlink(AIC_D + '/rq');
 		let good = S.st == 200 && (length(S.t) || length(S.calls));
-		if (S.st) aic_way_ok(v, px0);
+		if (S.st && !aic_region(S.st, S.raw)) aic_way_ok(v, px0);
 		if (S.rt != null) think = (think ?? 0) + S.rt;
 		if (S.use || good || length(S.t)) aic_use(S.use || (sz + length(S.t) + length(S.rc)) / 3);
 		if (aic_stopped()) {

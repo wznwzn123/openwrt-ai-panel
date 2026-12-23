@@ -234,7 +234,7 @@ function axDraw(full) {
 	if (near || full) axDown(!full);
 }
 // 字从一段一段变成一个个出来：落后得越多出得越快，约 0.9 秒追上
-function axTyEnd() { const y = AX.ty; if (!y) return; clearTimeout(y.t); AX.ty = null; y.el.innerHTML = axMd(y.text) + (y.x ? axTail(y.x) : ''); }
+function axTyEnd() { const y = AX.ty; if (!y) return; clearTimeout(y.t); AX.ty = null; const near = axNear(); y.el.innerHTML = axMd(y.text) + (y.x ? axTail(y.x) : ''); const m = y.el.querySelector('.axm'); if (m) axIn(m); if (near) axDown(true); } // 模型名那行也要露出来，不能压在输入框后面
 function axType() {
 	const y = AX.ty; if (!y || y.t) return;
 	const step = () => {
