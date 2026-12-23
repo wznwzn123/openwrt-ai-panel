@@ -13748,7 +13748,7 @@ async function axGpt() {
 	let r = null; try { await busy(null, async () => { r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号'); }); } finally { AX.gpt = false; }
 	if (!r) return;
 	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>用 ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
-	<ol class="aisteps"><li><span class="ainum">1</span><div><b>去 OpenAI 登录 点同意</b><span class="muted">要 Plus 或 Pro。密码只在 OpenAI 的网站上输，面板看不到</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
+	<ol class="aisteps"><li><span class="ainum">1</span><div><b>去 OpenAI 登录 点同意</b><span class="muted">要 Plus 或 Pro 会员，免费账号用不了。密码只在 OpenAI 的网站上输，面板看不到</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳到一个打不开的页面</b><span class="muted">这是正常的，说明登录好了。网址开头是 http://127.0.0.1:1455</span></div></li>
 	<li><span class="ainum">3</span><div><b>复制地址栏里的整个网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连上</button></div></li></ol>
 	<div class="notice" style="margin-top:4px">用的是你套餐里的额度，跟 ChatGPT 里聊的记录不通。30 天没用要重新登录。<br>断开：在面板里点「退出登录」，或 ChatGPT 设置 → 安全和登录 → Sign in with ChatGPT<br>限额：ChatGPT 设置 → 用量</div>`,

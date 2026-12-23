@@ -546,7 +546,7 @@ P.aic_gpt_done = function(a) {
 	if (g.t) { let t = null; try { t = json(seal_dec(g.t)); } catch (e) {} if (t?.access_token) return aic_gpt_fin(g, cid, t); }
 	if (!g.cid) { let o = aic_set(); o.gc = cid; delete o.gh; aic_set_save(o); }
 	let t = aic_gpt_token({ grant_type: 'authorization_code', client_id: cid, code: q.code, code_verifier: g.ver, redirect_uri: AIC_GR, resource: 'https://api.openai.com/v1' });
-	if (!t) { aic_glput(g, true); if (!g.n) return { again: aic_gpt_url(1) }; drop(); die('OpenAI 没通过这次登录 过几分钟再从第 1 步来'); }
+	if (!t) { aic_glput(g, true); if (!g.n) return { again: aic_gpt_url(1) }; drop(); die('OpenAI 没通过这次登录 免费账号用不了 是 Plus 或 Pro 就过几分钟再试'); }
 	// id_token 是直接从 OpenAI 的 https 接口拿的，不是别人转交的：核对发给谁、是不是这一次的
 	let i = null; try { i = json(aic_unb64u(split(t.id_token, '.')[1])); } catch (e) {}
 	let au = i?.aud; if (type(au) != 'array') au = [au];
