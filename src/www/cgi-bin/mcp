@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.636acc0f0273cc2b.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a6678c01220a917b.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -11361,6 +11361,7 @@ P.usage_set = function(a) {
 const AIC_F = ETC + '/aichat.json', AIC_D = getenv('CMCP_AIC_D') || '/tmp/cmcp_aic';
 const AIC_ROUNDS = 20, AIC_SECS = 600, AIC_CONVS = 10, AIC_CAP = 1000000;
 const AIC_TU = getenv('CMCP_AIC_U'); // 测试：假厂家的地址（网页请求改不了 CGI 的环境变量）
+const AIC_GA0 = AIC_TU ? AIC_TU + '/auth' : 'https://auth.openai.com/api/accounts';
 const AIC_PV = {
 	deepseek: { n: 'DeepSeek', u: ['https://api.deepseek.com'], pick: ['flash', 'chat'] },
 	kimi: { n: 'Kimi', u: ['https://api.moonshot.cn/v1', 'https://api.moonshot.ai/v1'], pick: ['^kimi-k[0-9.]+-pro$', '^kimi-k[0-9.]+$', '^kimi'] },
@@ -11370,6 +11371,7 @@ const AIC_PV = {
 	claude: { n: 'Claude', u: ['https://api.anthropic.com/v1'], fmt: 'claude', pick: ['sonnet', 'claude'] },
 	openai: { n: 'OpenAI', u: ['https://api.openai.com/v1'], pick: ['^gpt-[0-9.]+$', '^gpt-[0-9.]+-[a-z]+$', '^gpt-[0-9]'] },
 	gemini: { n: 'Gemini', u: ['https://generativelanguage.googleapis.com/v1beta/openai'], pick: ['^gemini-[0-9.]+-flash$', 'flash', '^gemini'] },
+	gpt: { n: 'ChatGPT 账号', u: ['https://api.openai.com/v1'], fmt: 'resp', pick: ['^gpt-[0-9.]+$', '^gpt-[0-9.]+-[a-z]+$', '^gpt-[0-9]'] }, // 用套餐额度，见下面
 	other: { n: '其他', u: [], pick: [''] },
 };
 // 不是用来聊天的模型不列出来（画图、语音、向量这些）
@@ -11386,7 +11388,8 @@ function aic_set_save(o) {
 	if (writefile(t, sprintf('%J', o)) == null) die('存不进去：路由器闪存可能满了');
 	rename(t, AIC_F); AI_SEC_VALS = null;
 }
-function aic_key(p) { return p?.key ? seal_dec(p.key) : ''; } // null = 解不开（刷过固件），要重新填
+let aic_gpt_key = null; // ChatGPT 账号的钥匙（快过期了自动续），在后面
+function aic_key(p, v) { return v == 'gpt' ? aic_gpt_key() : p?.key ? seal_dec(p.key) : ''; } // null = 解不开（刷过固件），要重新填
 // 整数（ucode 没有除号取整的写法，int() 在接口程序里不用）
 function aic_int(x) { return +sprintf('%d', +x || 0); }
 /* 文字：去掉不合格的 UTF-8 和控制字符（设备名、日志里会有乱码，原样发给厂家会整个被拒）；n：最多几个字节，不从一个字中间切开 */
@@ -11451,9 +11454,9 @@ function aic_px() {
 	return port && re_all('' + port, /^[0-9]+$/) ? 'http://' + au + '127.0.0.1:' + port : '';
 }
 // 密钥和代理密码写进只有 root 能读的 curl 配置文件，不出现在进程命令行里
-function aic_curl(v, key, u, px, f) {
+function aic_curl(v, key, u, px, f, form) {
 	let q = (s) => '"' + replace(replace('' + s, /\\/g, '\\\\'), /"/g, '\\"') + '"', c = '';
-	c += 'header = ' + q('Content-Type: application/json') + '\n';
+	c += 'header = ' + q('Content-Type: application/' + (form ? 'x-www-form-urlencoded' : 'json')) + '\n';
 	if ((AIC_PV[v]?.fmt ?? '') == 'claude') c += 'header = ' + q('x-api-key: ' + key) + '\nheader = ' + q('anthropic-version: 2023-06-01') + '\n';
 	else if (length(key ?? '')) c += 'header = ' + q('Authorization: Bearer ' + key) + '\n';
 	if (length(px)) c += 'proxy = ' + q(px) + '\n';
@@ -11469,9 +11472,10 @@ function aic_region(st, s) { return (st == 403 || st == 400) && !!match('' + s, 
 // 不用流式的小请求（列模型、测试）：{ st, body, net }；net 是 curl 的错误号
 function aic_http(v, key, u, path, body, tmo) {
 	let r = null;
-	if (body != null) writefile(AIC_D + '/tq', sprintf('%J', body));
+	let form = type(body) == 'string'; // 换钥匙的接口收表单
+	if (body != null) writefile(AIC_D + '/tq', form ? body : sprintf('%J', body));
 	for (let px in aic_ways(v)) {
-		let k = aic_curl(v, key, u, px, 'tk');
+		let k = aic_curl(v, key, u, px, 'tk', form);
 		let x = sh(sprintf("curl -s %s --connect-timeout 8 -m %d %s -w '\\n@@%%{http_code}' %s", k, tmo ?? 20, body != null ? '--data-binary @' + shq(AIC_D + '/tq') : '', shq(u + path)));
 		let out = x.out ?? '', i = rindex(out, '\n@@'), st = i >= 0 ? +substr(out, i + 3) : 0;
 		r = { st, body: i >= 0 ? substr(out, 0, i) : '', net: x.code };
@@ -11488,9 +11492,12 @@ function aic_emsg(raw) { // 厂家回的错误里那句话
 }
 // 出错时给用户看的话：说清楚怎么办，原文放后面
 function aic_err(v, st, raw, net, img) {
-	let n = AIC_PV[v]?.n == '其他' ? '你填的地址' : v == 'gpt' ? 'ChatGPT' : AIC_PV[v]?.n ?? '厂家', m = aic_emsg(raw), s = '' + (raw ?? '');
+	let n = v == 'other' ? '你填的地址' : v == 'gpt' ? 'ChatGPT' : AIC_PV[v]?.n ?? '厂家', m = aic_emsg(raw), s = '' + (raw ?? '');
 	let t = !st ? '路由器连不上 ' + n + (net == 28 ? '：等太久没回' : net == 6 ? '：域名解析不到' : net == 60 || net == 35 ? '：安全连接建不起来' : '')
 		: aic_region(st, s) ? n + ' 不支持路由器现在上网的地区 让它走代理再试'
+		: v == 'gpt' && match(s, /not_eligible/) ? '这个 ChatGPT 账号用不了套餐额度 要 Plus 或 Pro'
+		: v == 'gpt' && match(s, /usage_limit/) ? 'ChatGPT 套餐额度用完了 等恢复了再用'
+		: v == 'gpt' && st == 401 ? 'ChatGPT 登录失效了 重新登录一次'
 		: st == 401 || (st == 403 && !match(s, /quota|balance|billing/)) || (st == 400 && match(s, /[Aa][Pp][Ii][ _]?[Kk]ey/)) ? n + ' 不认这个 Key 检查是不是复制全了'
 		: st == 402 || match(s, /[Ii]nsufficient|insufficient_quota|余额|欠费|[Bb]alance|credit balance|arrear/) ? n + ' 账户没钱了 去充值再用'
 		: img && match(s, /[Ii]mage|[Vv]ision|[Mm]ulti-?modal|modalit|图/) ? '这个模型看不了图片 换一个'
@@ -11518,10 +11525,10 @@ function aic_list(v, key, u) {
 function aic_pick(v, l) { for (let p in AIC_PV[v].pick) for (let m in l) if (match(m, regexp(p))) return m; return l[0] ?? null; }
 
 /* ---------- 设置 ---------- */
-function aic_name(v) { return v == 'gpt' ? 'ChatGPT 账号' : AIC_PV[v]?.n ?? v; }
+function aic_name(v) { return AIC_PV[v]?.n ?? v; }
 function aic_pub(o) { // 给面板看的：Key 只有最后 4 位
 	let l = [];
-	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v] || v == 'gpt') push(l, { v, n: aic_name(v), model: p.model, k4: p.k4 ?? '', lost: p.key && aic_key(p) == null ? true : null, u: v == 'other' ? p.u : null, at: p.at ?? null }); }
+	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v]) push(l, { v, n: aic_name(v), model: p.model, k4: p.k4 ?? '', lost: (p.key ?? p.rt) && seal_dec(p.key ?? p.rt) == null ? true : null, em: p.em ?? null, u: v == 'other' ? p.u : null, at: p.at ?? null }); }
 	return l;
 }
 P.aic_get = function(a) {
@@ -11534,7 +11541,7 @@ P.aic_get = function(a) {
 P.aic_save = function(a) {
 	aic_own(); need_sudo(a, true); aic_dir();
 	let v = '' + (a?.v ?? '');
-	if (!AIC_PV[v]) die('没有这个厂家');
+	if (!AIC_PV[v] || v == 'gpt') die('没有这个厂家');
 	let key = v == 'other' && !length(trim('' + (a?.key ?? ''))) ? '' : aic_key_ok(a?.key);
 	let us = v == 'other' ? [aic_url(a?.u)] : aic_urls(v, null), L = null, u = null;
 	for (let x in us) { u = x; L = aic_list(v, key, x); if (!L.e || !L.st) break; } // 国内站和国际站的 Key 不通用：哪个认就用哪个
@@ -11558,7 +11565,7 @@ P.aic_models = function(a) {
 	if (!p || !AIC_PV[v]) die('还没填这家的 Key');
 	let c = aic_rd('m_' + v + '.json', null);
 	if (c && !a?.force && time() - +(c.at ?? 0) < 3600) return { l: c.l };
-	let key = aic_key(p);
+	let key = aic_key(p, v);
 	if (key == null) die('刷过固件 要重新填一次 Key');
 	let L = aic_list(v, key, p.u ?? aic_urls(v, p)[0]);
 	if (L.e) die(L.e.t + (L.e.d ? '（' + L.e.d + '）' : ''));
@@ -11578,6 +11585,8 @@ P.aic_del = function(a) {
 	aic_own(); aic_dir();
 	let o = aic_set(), v = '' + (a?.v ?? '');
 	if (!o.pv[v]) die('已经没有了');
+	// ChatGPT 账号：顺便让 OpenAI 那边也断开（连不上就算了，用户在 ChatGPT 设置里也能断）
+	if (v == 'gpt') { let rt = seal_dec(o.pv.gpt.rt); if (rt) aic_http('gpt', '', AIC_GA0, '/oauth/revoke', 'token=' + urlenc(rt) + '&client_id=' + urlenc(o.gc ?? ''), 8); }
 	delete o.pv[v];
 	if (o.cur == v) o.cur = keys(o.pv)[0] ?? null;
 	aic_set_save(o); sh('rm -f ' + shq(AIC_D + '/m_' + (AIC_PV[v] ? v : 'x') + '.json'));
@@ -11717,9 +11726,84 @@ P.aic_poll = function(a) {
 	return out;
 };
 
-/* ---------- ChatGPT 账号（下一步做，见 51-aigpt.uc）---------- */
-const AIC_GPT_API = AIC_TU ? AIC_TU + '/gpt' : 'https://api.openai.com/v1';
-let aic_gpt_key = null;
+/* ---------- ChatGPT 账号（用户 12/23 17:16：用套餐额度，不用 API Key；弹窗定托管版先不开）----------
+   OpenAI 的「Sign in with ChatGPT」给开源、装在用户自己设备上的软件用的那条路（developers.openai.com/siwc/token-sharing-open-source）：
+   去 OpenAI 网站登录、同意 → 跳回 http://127.0.0.1:1455/auth/callback?code=…（只准跳本机，手机上打不开）→ 用户把网址粘贴回面板 → 路由器换钥匙。
+   access token 1 小时，refresh token 30 天、每次续都换新的；都加密存。收费、远程托管的软件要先向 OpenAI 申请，所以托管版不开 */
+const AIC_GR = 'http://127.0.0.1:1455/auth/callback', AIC_GS = 'chatgpt.tokens.use.direct';
+function aic_b64u(s) { return replace(replace(replace(s, /\+/g, '-'), /\//g, '_'), /=+$/, ''); }
+function aic_unb64u(s) { s = replace(replace('' + s, /-/g, '+'), /_/g, '/'); while (length(s) % 4) s += '='; return b64dec(s); }
+function aic_form(o) { return join('&', map(keys(o), (k) => k + '=' + urlenc(o[k]))); }
+function aic_unurl(s) { return replace(replace(s, /\+/g, ' '), /%([0-9A-Fa-f][0-9A-Fa-f])/g, (m, h) => chr(hex(h))); }
+function aic_gpt_ok() { aic_own(); if (is_hosted()) die('托管版暂时不能用 ChatGPT 账号登录'); }
+P.aic_gpt_start = function(a) {
+	aic_gpt_ok(); need_sudo(a, true); aic_dir();
+	let o = aic_set(), h = seal_rand(16);
+	if (!o.gh) { o.gh = 'urn:uuid:' + substr(h, 0, 8) + '-' + substr(h, 8, 4) + '-4' + substr(h, 13, 3) + '-a' + substr(h, 17, 3) + '-' + substr(h, 20, 12); aic_set_save(o); }
+	let g = { state: seal_rand(16), nonce: seal_rand(16), ver: seal_rand(32), cid: o.gc ?? null, at: time() };
+	writefile(AIC_D + '/gv', g.ver);
+	let x = substr(trim(sh('sha256sum ' + shq(AIC_D + '/gv') + '; rm -f ' + shq(AIC_D + '/gv')).out ?? ''), 0, 64);
+	if (!re_all(x, /^[0-9a-f]+$/) || length(x) != 64) die('路由器上没有 sha256sum 登录不了');
+	aic_wr('gl.json', g);
+	return { url: AIC_GA0 + '/authorize?' + aic_form({ client_id: g.cid ?? 'dynamic_agent_client', ...(g.cid ? {} : { agent_name_hint: 'OpenWrt AI Panel' }), ext_agent_host_id: o.gh, response_type: 'code', redirect_uri: AIC_GR,
+		resource: 'https://api.openai.com/v1', scope: 'openid profile email offline_access resource.invoke ' + AIC_GS, state: g.state, nonce: g.nonce, code_challenge: aic_b64u(b64enc(hexdec(x))), code_challenge_method: 'S256' }) };
+};
+function aic_gpt_token(f) { // 换钥匙、续钥匙
+	let r = aic_http('gpt', '', AIC_GA0, '/oauth/token', aic_form(f), 25), o = null;
+	try { o = json(r.body); } catch (e) {}
+	if (r.st == 200 && type(o) == 'object' && o.access_token) return o;
+	if (!r.st) die('路由器连不上 OpenAI 让路由器走代理再试');
+	if (aic_region(r.st, r.body)) die('OpenAI 不支持路由器现在上网的地区 让它走代理再试');
+	if (match('' + r.body, /invalid_grant|expired|invalid_request/)) die(f.grant_type == 'refresh_token' ? 'ChatGPT 登录过期了 重新登录一次' : '这个网址用过了或者过期了 重新登录一次');
+	die('OpenAI 没给钥匙 重新登录一次（' + r.st + ' ' + aic_emsg(r.body) + '）');
+}
+function aic_gpt_put(o, t) {
+	let p = o.pv.gpt ?? {};
+	p.tk = seal_enc(t.access_token); p.exp = time() + (+(t.expires_in ?? 0) || 3600);
+	if (t.refresh_token) p.rt = seal_enc(t.refresh_token);
+	o.pv.gpt = p;
+}
+P.aic_gpt_done = function(a) {
+	aic_gpt_ok(); need_sudo(a, true); aic_dir();
+	let g = aic_rd('gl.json', null), u = trim('' + (a?.url ?? '')), q = {};
+	if (!g || time() - +(g.at ?? 0) > 1800) die('登录等太久了 从第 1 步重新来');
+	if (length(u) > 6000) die('这个网址不对');
+	u = replace(replace(u, /#.*$/, ''), /^[^?]*\?/, '');
+	for (let x in split(u, '&')) { let i = index(x, '='); if (i > 0) q[substr(x, 0, i)] = aic_unurl(substr(x, i + 1)); }
+	if (q.error) die(q.error == 'access_denied' ? '你在 OpenAI 那边没有点同意 重新登录一次' : 'OpenAI 那边没登录成：' + aic_u8(q.error_description ?? q.error, 120));
+	if (!q.code || !q.state) die('要复制地址栏里完整的网址 开头是 http://127.0.0.1:1455');
+	if (q.state != g.state) die('这个网址是上一次登录的 用刚刚这次的');
+	let cid = q.client_id ?? g.cid;
+	if (!cid || !re_n(cid, /^[A-Za-z0-9_.:-]+$/, 4, 200)) die('OpenAI 没有给编号 重新登录一次');
+	let t = aic_gpt_token({ grant_type: 'authorization_code', client_id: cid, code: q.code, code_verifier: g.ver, redirect_uri: AIC_GR, resource: 'https://api.openai.com/v1' });
+	// id_token 是直接从 OpenAI 的 https 接口拿的，不是别人转交的：核对发给谁、是不是这一次的
+	let i = null; try { i = json(aic_unb64u(split(t.id_token, '.')[1])); } catch (e) {}
+	let au = i?.aud; if (type(au) != 'array') au = [au];
+	if (type(i) != 'object' || (!AIC_TU && i.iss != 'https://auth.openai.com') || index(au, cid) < 0 || i.nonce != g.nonce || +(i.exp ?? 0) < time() - 300) die('OpenAI 给的信息对不上 重新登录一次');
+	let sc = type(t.scope) == 'array' ? t.scope : split('' + (t.scope ?? ''), ' ');
+	if (index(sc, AIC_GS) < 0) die('登录了 但没有同意用套餐额度 重新登录一次 把那一项勾上');
+	let o = aic_set();
+	aic_gpt_put(o, t); o.gc = cid; o.pv.gpt.at = time();
+	let em = split('' + (i.email ?? ''), '@'); o.pv.gpt.em = length(em) == 2 ? aic_u8(substr(em[0], 0, 2), 8) + '***@' + aic_u8(em[1], 60) : '';
+	let L = aic_list('gpt', t.access_token, aic_urls('gpt', null)[0]);
+	if (L.e) die(L.e.t + (L.e.d ? '（' + L.e.d + '）' : ''));
+	let m = aic_pick('gpt', L.l ?? []);
+	if (!m) die('这个账号没有能用的模型 要 Plus 或 Pro');
+	o.pv.gpt.model = m; o.cur = 'gpt'; aic_set_save(o);
+	unlink(AIC_D + '/gl.json'); aic_wr('m_gpt.json', { at: time(), l: L.l });
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话接上了 ChatGPT 账号'), shq('不是你操作的话，到「我的主页 → 敏感信息」看看有哪些手机登录着。'))); } catch (e) {}
+	return { ok: true, model: m, ...P.aic_get() };
+};
+aic_gpt_key = function() {
+	let o = aic_set(), p = o.pv.gpt, tk = p?.tk ? seal_dec(p.tk) : null;
+	if (!p) die('ChatGPT 账号还没登录');
+	if (tk && +(p.exp ?? 0) - time() > 90) return tk;
+	let rt = p.rt ? seal_dec(p.rt) : null;
+	if (!rt) die('ChatGPT 登录过期了 重新登录一次');
+	let t = aic_gpt_token({ grant_type: 'refresh_token', client_id: o.gc, refresh_token: rt, resource: 'https://api.openai.com/v1' });
+	aic_gpt_put(o, t); aic_set_save(o);
+	return t.access_token;
+};
 
 /* ---------- 后台那一轮 ---------- */
 let AIC_R = null, AIC_T = 0; // 正在跑的状态（run.json）、上次写它的时间
@@ -11790,7 +11874,7 @@ function aic_turns(c, noimg) {
 }
 function aic_args(s) { let o = null; try { o = json(length(trim(s ?? '')) ? s : '{}'); } catch (e) {} return type(o) == 'object' ? o : null; }
 // 三种格式：claude = Anthropic Messages，resp = OpenAI Responses（ChatGPT 账号），其余 = OpenAI 兼容的 Chat Completions
-function aic_fmt(v) { return v == 'gpt' ? 'resp' : AIC_PV[v]?.fmt ?? 'oai'; }
+function aic_fmt(v) { return AIC_PV[v]?.fmt ?? 'oai'; }
 function aic_body(v, p, c, sys, mk, opt) {
 	let fmt = aic_fmt(v), T0 = aic_turns(c, c.noimg == p.model), ms = [], tl = aic_tools(), im = (i) => 'data:' + i.mime + ';base64,' + mk + i.id + mk;
 	if (fmt == 'claude') {
@@ -11892,7 +11976,7 @@ function aic_ev(fmt, S, o) {
 }
 // 问一次模型，边收边写进 run.json。返回 { st, net, raw, t, rc, tb, calls, use, fin }
 function aic_ask(v, p, key, px) {
-	let fmt = aic_fmt(v), u = v == 'gpt' ? AIC_GPT_API : p.u ?? aic_urls(v, p)[0], S = { t: '', rc: '', tb: [], calls: [], bl: {}, use: 0, ut: 0, raw: '', st: 0, th: false };
+	let fmt = aic_fmt(v), u = p.u ?? aic_urls(v, p)[0], S = { t: '', rc: '', tb: [], calls: [], bl: {}, use: 0, ut: 0, raw: '', st: 0, th: false };
 	let k = aic_curl(v, key, u, px, 'rk');
 	let cmd = sprintf("export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; echo $$ > %s; exec curl -s -N %s --connect-timeout 10 -m 420 --speed-limit 1 --speed-time 150 --data-binary @%s -w '\\n@@%%{http_code}\\n' %s 2>/dev/null",
 		shq(AIC_D + '/cpid'), k, shq(AIC_D + '/rq'), shq(u + (fmt == 'claude' ? '/messages' : fmt == 'resp' ? '/responses' : '/chat/completions')));
@@ -11951,8 +12035,8 @@ function aic_worker() {
 	if (!c || !p) { AIC_R.st = 'err'; delete AIC_R.pid; aic_wr('run.json', AIC_R); return; }
 	AIC_R.n = length(c.l); aic_tick(true);
 	AI_W = { wait: (id) => { let w0 = time(), x = aic_wait(id); waited += time() - w0; return x; } };
-	let key = v == 'gpt' ? null : aic_key(p);
-	if (v != 'gpt' && key == null) return fail('刷过固件 要重新填一次 Key');
+	let key = v == 'gpt' ? '' : aic_key(p, v);
+	if (key == null) return fail('刷过固件 要重新填一次 Key');
 	let ua = c.at, mk = '@@' + rand_str(16) + '@@';
 	for (let x in c.l) if (x.r == 'u') ua = x.at;
 	let sys = aic_sys(ua);

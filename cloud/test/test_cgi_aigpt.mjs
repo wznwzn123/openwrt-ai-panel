@@ -1,0 +1,107 @@
+// 6.4 AI 对话用 ChatGPT 账号登录（src/mcp/50-aichat.uc 的 aic_gpt_*）：假的 OpenAI，登录、换钥匙、续、Responses 格式、额度用完、断开
+// 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_aigpt.mjs（在 cloud 目录里运行）
+import './nonet.mjs';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import http from 'http';
+import { spawn } from 'child_process';
+const UC = process.env.UCODE;
+if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
+const results = []; const ok = (n, c, note) => { results.push([n, !!c, note]); if (process.env.V) console.log(c ? '✓' : '✗', n, c ? '' : note); };
+const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
+const E = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaic-')), M = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaim-')), SB = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpaib-'));
+const TOKEN = 'tok' + 'a'.repeat(30), CKEY = 'k'.repeat(40), KEY = 'sk-testKEY1234567890abcdWXYZ', TT = 'eyJhIjoiZmFrZXR1bm5lbHRva2VuZm9ydGVzdGluZzEyMzQ1Njc4OTAi';
+for (const f of ['/tmp/cmcp_ai_ask.json', '/tmp/cmcp_sudo.json']) try { fs.rmSync(f); } catch (e) {}
+const setConf = (x) => fs.writeFileSync(E + '/config.json', JSON.stringify({ token: TOKEN, ckey: CKEY, uci: SB + '/uci', uci_dir: E, ...x }));
+setConf({});
+fs.writeFileSync(E + '/tunnel_token', TT);
+fs.writeFileSync(SB + '/uci', '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+fs.writeFileSync(SB + '/cmcp-notify', `#!/bin/sh\necho "$1|$2|$3" >> ${SB}/push\n`, { mode: 0o755 });
+const pushes = () => { try { return fs.readFileSync(SB + '/push', 'utf8'); } catch (e) { return ''; } };
+fs.writeFileSync(M + '/meminfo', 'MemTotal: 500000 kB\nMemAvailable: 300000 kB\n');
+fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(32)]: { exp: Math.floor(Date.now() / 1000) + 3000, dev: '', kind: 'pw' } }));
+const SU = 's'.repeat(32);
+
+import { createHash } from 'crypto';
+const reqs = []; let plan = [], tok = { n: 0, live: 'AT0', rt: 'RT0-abcdefghijklmnop', scope: 'openid resource.invoke chatgpt.tokens.use.direct', aud: null, nonce: null, exp: 3600, bad: null };
+const jwt = (o) => 'aaa.' + Buffer.from(JSON.stringify(o)).toString('base64url') + '.sig';
+const srv = http.createServer((q, res) => {
+	let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
+		const f = Object.fromEntries(new URLSearchParams(b)); let j = null; try { j = JSON.parse(b); } catch (e) {}
+		reqs.push({ u: q.url, h: q.headers, f, j, raw: b });
+		const J = (st, o) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+		if (q.url === '/auth/oauth/token') {
+			if (tok.bad) return J(400, { error: tok.bad });
+			if (f.grant_type === 'refresh_token' && f.refresh_token !== tok.rt) return J(400, { error: 'invalid_grant' });
+			tok.n++; tok.live = 'AT' + tok.n + '-' + 'x'.repeat(40); tok.rt = 'RT' + tok.n + '-abcdefghijklmnop';
+			return J(200, { access_token: tok.live, refresh_token: tok.rt, expires_in: tok.exp, scope: tok.scope, token_type: 'Bearer', id_token: jwt({ iss: 'x', aud: tok.aud || f.client_id, nonce: tok.nonce, email: 'zhangsan@gmail.com', exp: Math.floor(Date.now() / 1000) + 600 }) });
+		}
+		if (q.url === '/auth/oauth/revoke') return J(200, {});
+		if (q.headers.authorization !== 'Bearer ' + tok.live) return J(401, { error: { message: 'bad token' } });
+		if (/models/.test(q.url)) return J(200, { data: [{ id: 'gpt-8.1-sol' }, { id: 'gpt-image-3' }, { id: 'gpt-8.1' }] });
+		const p = plan.shift(); if (!p) return J(500, {});
+		if (p.st) return J(p.st, p.body);
+		res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const x of p) res.write('event: ' + x.type + '\ndata: ' + JSON.stringify(x) + '\n\n'); res.end();
+	});
+});
+await new Promise((z) => srv.listen(0, '127.0.0.1', z));
+const BASE = 'http://127.0.0.1:' + srv.address().port;
+const ENV = { CMCP_SBIN: SB, CMCP_AIC_D: M + '/aic', CMCP_AIC_U: BASE, CMCP_AIC_LO: '1', CMCP_AIC_PX: '', CMCP_MEMINFO: M + '/meminfo', CMCP_SEAL_K: M + '/seal/k', CLAUDE_MCP_CONF: E + '/config.json', SCRIPT_FILENAME: M + '/mcp', PATH: SB + ':' + process.env.PATH };
+fs.writeFileSync(M + '/mcp', `#!/bin/sh\nexec env ${UC} ${path.resolve('../src/www/cgi-bin/mcp')}\n`);
+const cgi = (pi, msg) => new Promise((z) => {
+	const p = spawn('sh', ['-c', UC + ' ' + path.resolve('../src/www/cgi-bin/mcp')], { env: { ...process.env, ...ENV, PATH_INFO: pi, REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(JSON.stringify(msg))) } });
+	let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+	p.on('close', () => { const i = out.indexOf('\r\n\r\n'); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z(j || { raw: out }); });
+	p.stdin.end(JSON.stringify(msg));
+});
+let rid = 0; const seen = [];
+const P = async (m, a) => { const r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: ++rid, method: 'panel/' + m, params: a || {}, client: 'panel' }); seen.push(JSON.stringify(r)); return r.error ? { err: r.error.message } : r.result ?? r; };
+const wait = async (cid, f, ms = 15000) => { const t = Date.now(); let r; while (Date.now() - t < ms) { r = await P('aic_poll', { cid, after: 0 }); if (f(r)) return r; await sleep(150); } return { ...r, timeout: true }; };
+const done = (cid, ms) => wait(cid, (r) => !r.on, ms);
+const cat = () => fs.readFileSync(E + '/aichat.json', 'utf8');
+
+let r = await P('aic_gpt_start'); ok('没确认本人不能登录', /确认是你本人/.test(r.err), r);
+fs.writeFileSync(E + '/hub.conf', 'HUB=https://x\n'); r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: { sudo: SU }, client: 'panel' }); ok('托管版不开', !!r.error, r); fs.rmSync(E + '/hub.conf');
+r = await P('aic_gpt_start', { sudo: SU }); let u = new URL(r.url), g = u.searchParams;
+ok('登录网址照 OpenAI 的写法', u.pathname === '/auth/authorize' && g.get('client_id') === 'dynamic_agent_client' && g.get('agent_name_hint') === 'OpenWrt AI Panel' && g.get('redirect_uri') === 'http://127.0.0.1:1455/auth/callback' && g.get('response_type') === 'code' && g.get('resource') === 'https://api.openai.com/v1' && /offline_access resource.invoke chatgpt.tokens.use.direct$/.test(g.get('scope')) && /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(g.get('ext_agent_host_id')) && g.get('code_challenge_method') === 'S256', r);
+const host = g.get('ext_agent_host_id'); const cb = (o) => 'http://127.0.0.1:1455/auth/callback?' + new URLSearchParams(o);
+r = await P('aic_gpt_done', { sudo: SU, url: 'https://chatgpt.com/' }); ok('粘贴错网址：说要哪个', /127.0.0.1:1455/.test(r.err), r);
+r = await P('aic_gpt_done', { sudo: SU, url: cb({ error: 'access_denied', state: g.get('state') }) }); ok('没点同意', /没有点同意/.test(r.err), r);
+r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C', state: 'old', client_id: 'app_1' }) }); ok('上一次的网址不认', /上一次/.test(r.err), r);
+tok.nonce = 'wrong'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C1', state: g.get('state'), client_id: 'app_1' }) }); ok('信息对不上（不是这次登录的）', /对不上/.test(r.err), r);
+tok.nonce = g.get('nonce'); tok.scope = 'openid'; r = await P('aic_gpt_done', { sudo: SU, url: cb({ code: 'C1', state: g.get('state'), client_id: 'app_1' }) }); ok('没同意用额度：说清楚', /没有同意用套餐额度/.test(r.err), r);
+ok('没登录成不留下', !(await P('aic_get')).list.length);
+tok.scope = 'openid resource.invoke chatgpt.tokens.use.direct'; reqs.length = 0;
+r = await P('aic_gpt_done', { sudo: SU, url: '  ' + cb({ code: 'C+1/=', state: g.get('state'), client_id: 'app_1' }) + '  ' });
+ok('粘贴回来就连上了、自动挑模型、邮箱打码', r.ok && r.cur === 'gpt' && r.model === 'gpt-8.1' && r.list[0].em === 'zh***@gmail.com' && r.list[0].n === 'ChatGPT 账号', r);
+const tq = reqs[0].f; ok('换钥匙带的都对', tq.grant_type === 'authorization_code' && tq.client_id === 'app_1' && tq.code === 'C+1/=' && tq.redirect_uri === 'http://127.0.0.1:1455/auth/callback' && createHash('sha256').update(tq.code_verifier).digest('base64url') === g.get('code_challenge') && /form-urlencoded/.test(reqs[0].h['content-type']), tq);
+ok('钥匙加密存', !cat().includes(tok.live) && !cat().includes(tok.rt) && (fs.statSync(E + '/aichat.json').mode & 0o777) === 0o600);
+ok('重新登录用拿到的编号，不再报名字', await (async () => { const z = new URL((await P('aic_gpt_start', { sudo: SU })).url).searchParams; return z.get('client_id') === 'app_1' && !z.get('agent_name_hint') && z.get('ext_agent_host_id') === host; })());
+/* Responses 格式 */
+const done1 = (use) => ({ type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 3, total_tokens: use } } });
+plan = [[{ type: 'response.output_item.added', item: { type: 'reasoning' } }, { type: 'response.output_item.done', item: { type: 'reasoning', id: 'rs1', summary: [], encrypted_content: 'ENC' } }, { type: 'response.output_text.delta', delta: '我看看' }, { type: 'response.output_item.done', item: { type: 'function_call', call_id: 'fc1', name: 'run_command', arguments: '{"command":"echo GG"}' } }, done1(100)],
+	[{ type: 'response.output_text.delta', delta: '好了' }, done1(50)]];
+reqs.length = 0; r = await P('aic_send', { text: '看一下' }); const c = r.cid; r = await done(c);
+ok('ChatGPT 账号能聊、能用工具', r.l.length === 4 && /GG/.test(r.l[2].o) && r.l[3].t === '好了' && r.use === 150, r.l);
+let q = reqs[0].j; ok('照预览版的规矩发', q.stream === true && q.store === false && q.instructions && !('temperature' in q) && !('max_output_tokens' in q) && !q.input.some((z) => z.role === 'system') && q.tools[0].type === 'function' && q.tools[0].name && reqs[0].u === '/gpt/responses', Object.keys(q));
+q = reqs[1].j.input; ok('思考内容、工具结果带回去', q.some((z) => z.type === 'reasoning' && z.encrypted_content === 'ENC') && q[q.length - 1].type === 'function_call_output' && q[q.length - 1].call_id === 'fc1', q);
+/* 快过期自动续 */
+{ const o = JSON.parse(cat()); o.pv.gpt.exp = Math.floor(Date.now() / 1000) + 10; fs.writeFileSync(E + '/aichat.json', JSON.stringify(o)); }
+const n0 = tok.n; plan = [[{ type: 'response.output_text.delta', delta: '续上了' }, done1(1)]]; await P('aic_send', { cid: c, text: 'x' }); r = await done(c);
+ok('快过期自动续，用新钥匙', tok.n === n0 + 1 && r.l[r.l.length - 1].t === '续上了', r.l.slice(-1));
+plan = [{ st: 429, body: { error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'limit' } } }]; await P('aic_send', { cid: c, text: 'x' }); r = await done(c); ok('额度用完：说清楚', /套餐额度用完了/.test(r.l[r.l.length - 1].t), r.l.slice(-1));
+plan = [{ st: 403, body: { error: { code: 'subscription_sharing_user_not_eligible' } } }]; await P('aic_send', { cid: c, text: 'x' }); r = await done(c); ok('免费账号：说要 Plus 或 Pro', /Plus 或 Pro/.test(r.l[r.l.length - 1].t), r.l.slice(-1));
+{ const o = JSON.parse(cat()); o.pv.gpt.exp = 1; fs.writeFileSync(E + '/aichat.json', JSON.stringify(o)); } tok.bad = 'invalid_grant'; await P('aic_send', { cid: c, text: 'x' }); r = await done(c); ok('30 天没用过期了：说重新登录', /登录过期了 重新登录/.test(r.l[r.l.length - 1].t), r.l.slice(-1)); tok.bad = null;
+/* AI 看不到钥匙 */
+setConf({ ai_mode: 'full' }); fs.writeFileSync(M + '/leak', tok.rt); r = await cgi('/' + CKEY, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run_command', arguments: { command: 'cat ' + M + '/leak' } } }); ok('AI 输出里碰到 ChatGPT 钥匙也打码', /\*{6}/.test(JSON.stringify(r)) && !JSON.stringify(r).includes(tok.rt), r); setConf({});
+reqs.length = 0; const rt = tok.rt; r = await P('aic_del', { v: 'gpt' }); ok('退出登录：OpenAI 那边也断开', !r.list.length && reqs[0].u === '/auth/oauth/revoke' && reqs[0].f.token === rt, reqs[0]);
+ok('所有回给面板的都没有钥匙', !seen.some((s) => /AT\d+-x|RT\d+-abc/.test(s)));
+
+srv.close();
+for (const f of ['/tmp/cmcp_ai_ask.json', '/tmp/cmcp_sudo.json']) try { fs.rmSync(f); } catch (e) {}
+for (const d of [E, M, SB]) fs.rmSync(d, { recursive: true, force: true });
+const bad = results.filter((z) => !z[1]);
+for (const [n, , note] of bad) console.log('✗ ' + n + '：' + (typeof note === 'string' ? note : JSON.stringify(note) || '').slice(0, 900));
+console.log(`AI 对话（ChatGPT 账号）：${results.length - bad.length}/${results.length} 通过`);
+process.exit(bad.length ? 1 : 0);
