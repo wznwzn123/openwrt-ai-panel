@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.3f98fd8b3640c0a8.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.08c13c116d66e265.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -11351,7 +11351,7 @@ P.usage_set = function(a) {
 	if (!j.ok) die(j.error ?? (on ? '打开失败' : '关掉失败'));
 	return P.usage_get({});
 };
-/* 6.4 面板里直接跟 AI 对话（用户 12/23 14:28、15:24、17:1x 定；方案在内部仓库 docs/1223-AI对话方案.md）
+/* 6.4 面板里直接跟 AI 对话
    - 用户自己的 API Key（或 ChatGPT 账号）；路由器直接连厂家，不经过官网和 Cloudflare
    - 规矩跟 AI 连接器一样：同一批工具（T.*）、同一个「AI 能做什么」（ai_gate）、输出里的密钥换成 ******（ai_mask）
    - 发一句就起一个后台进程（90-rpc.uc main 里的 CMCP_CLI=aichat，只能从路由器自己的命令行起）：问模型 → 要用工具就过 ai_gate 执行 → 结果给回模型。
