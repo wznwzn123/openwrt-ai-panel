@@ -123,8 +123,9 @@ jset() { printf '{"op":"%s","id":"%s","state":"%s","msg":"%s","size":%s,"at":%s}
 # 还原时保持现在的：登录密钥和连接器钥匙、登录着的手机、原版页面门禁钥匙、「登录要输路由器密码」开关、路由器小工具钥匙、托管和云端钥匙、备份加密密钥
 # （不然之后移除的手机、换掉的登录地址又能用了）。Wi-Fi、插件这些设置照常还原；现在没有的文件，还原后也删掉
 # 托管和隧道的身份（hub.conf、cloud.conf、tunnel_token、hostname）也保持现在的：备份之后隧道重新开过的话，换回旧的就连不上了
+# 6.4：AI 对话的 Key（aichat.json）不进备份，还原时留着现在的
 # 面板自己的程序文件（version、luci-gate 等）也保持现在的版本，见下面 PROG
-KEEP="config.json devices.json luci_key luci_key.v6 login_pw local.key hub.conf cloud.conf tunnel_token hostname bk.key version luci-gate oc_cbi.lua oc_line.lua cfd.sums cfd.ram ucode.files"
+KEEP="config.json devices.json luci_key luci_key.v6 login_pw local.key hub.conf cloud.conf tunnel_token hostname bk.key aichat.json version luci-gate oc_cbi.lua oc_line.lua cfd.sums cfd.ram ucode.files"
 # 面板程序保持现在的版本（用户 11/22 定）：还原的只是设置，不会把面板换回备份时的旧版本
 PROG="/www-claude-mcp /usr/share/ucode/cmcp /usr/share/claude-mcp/ucrt /usr/libexec/cmcp-ucode /etc/init.d/claude-mcp /etc/init.d/cmcp-watchdog /etc/hotplug.d/ntp/90-cmcp-synced"
 prog_save() {
@@ -195,7 +196,7 @@ kind=${1:-manual}
 fail() { echo "$1"; [ "$kind" = auto ] && $NOTIFY warn backup "云端自动备份失败" "$1"; exit 1; }
 { sysupgrade -l 2>/dev/null; find /www-claude-mcp -type f 2>/dev/null; } | \
 	grep -v -E '^/etc/openclash/(core|history|cache\.db|.*\.(dat|mmdb|metadb|db))' | \
-	grep -v -E '/etc/claude-mcp/(bak/|.*\.bak$|panel-index\.before-|traffic/)' | \
+	grep -v -E '/etc/claude-mcp/(bak/|.*\.bak$|panel-index\.before-|traffic/|aichat\.json)' | \
 	grep -v -E '\.(dat|mmdb|metadb)$' | sort -u > "$T/cmcp_bk.list"
 tar czf "$T/cmcp_bk.tgz" -T "$T/cmcp_bk.list" 2>/dev/null
 sz=$(wc -c < "$T/cmcp_bk.tgz")

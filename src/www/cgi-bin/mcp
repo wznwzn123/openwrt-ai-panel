@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d92de61e4cac7e86.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.636acc0f0273cc2b.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4295,6 +4295,70 @@ const TOOLS = [
 
 /* ---------------- MCP / JSON-RPC ---------------- */
 
+/* 6.4 加密存密钥（用户 12/23 17:40「那这种密钥跟登录不用加密保护一下吗？」「我怕到时候会泄露了」）
+   用户自己的 API Key、ChatGPT 账号的钥匙：ChaCha20（RFC 8439，256 位密钥、每次新的随机数）加密以后再写进 aichat.json。
+   解密用的那把单独放在 /usr/share/claude-mcp/.seal（600）：不在「升级系统时保留」的名单里，也不进云端备份和后台导出的备份，
+   所以设置备份被别人拿到、或者拷到别的路由器都解不开。代价：刷固件以后这把就没了，要重新填一次 Key。
+   挡不住的：能以 root 进这台路由器的人两个文件都看得到 */
+const SEAL_K = getenv('CMCP_SEAL_K') || '/usr/share/claude-mcp/.seal', SEAL_M = 'cmcp1|';
+let SEAL_V = null;
+function seal_rand(n) {
+	let f = fs_open('/dev/urandom', 'r'), s = f ? f.read(n) : null;
+	if (f) f.close();
+	if (s == null || length(s) != n) die('路由器给不出随机数');
+	let o = ''; for (let i = 0; i < n; i++) o += sprintf('%02x', ord(s, i));
+	return o;
+}
+function seal_key(make) { // 十六进制 64 位；没有就建一把（make）
+	if (SEAL_V) return SEAL_V;
+	let s = trim(readfile(SEAL_K) ?? '');
+	if (length(s) == 64 && re_all(s, /^[0-9a-f]+$/)) return (SEAL_V = s);
+	if (!make) return null;
+	s = seal_rand(32);
+	sh('mkdir -p ' + shq(replace(SEAL_K, /\/[^\/]*$/, '')) + '; rm -f ' + shq(SEAL_K) + '; umask 077; : > ' + shq(SEAL_K));
+	if (writefile(SEAL_K, s) == null || trim(readfile(SEAL_K) ?? '') != s) die('存不进去：路由器闪存可能满了');
+	return (SEAL_V = s);
+}
+// 32 位小端字的数组
+function seal_words(h) { let a = []; for (let i = 0; i < length(h); i += 8) push(a, hex(substr(h, i + 6, 2) + substr(h, i + 4, 2) + substr(h, i + 2, 2) + substr(h, i, 2))); return a; }
+const SEAL_Q = [[0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], [0, 5, 10, 15], [1, 6, 11, 12], [2, 7, 8, 13], [3, 4, 9, 14]];
+function seal_block(s) {
+	let x = slice(s), M = 0xffffffff;
+	for (let r = 0; r < 10; r++) for (let q in SEAL_Q) {
+		let a = x[q[0]], b = x[q[1]], c = x[q[2]], d = x[q[3]], t;
+		a = (a + b) & M; t = d ^ a; d = ((t << 16) | (t >> 16)) & M;
+		c = (c + d) & M; t = b ^ c; b = ((t << 12) | (t >> 20)) & M;
+		a = (a + b) & M; t = d ^ a; d = ((t << 8) | (t >> 24)) & M;
+		c = (c + d) & M; t = b ^ c; b = ((t << 7) | (t >> 25)) & M;
+		x[q[0]] = a; x[q[1]] = b; x[q[2]] = c; x[q[3]] = d;
+	}
+	for (let i = 0; i < 16; i++) x[i] = (x[i] + s[i]) & M;
+	return x;
+}
+// 加密、解密是同一个操作：get(i) 给第 i 个字节，put(字节) 收结果
+function seal_run(k, n, len, get, put) {
+	let s = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574, ...seal_words(k), 0, ...seal_words(n)], b = null;
+	for (let i = 0; i < len; i++) {
+		if (i % 64 == 0) { b = seal_block(s); s[12]++; }
+		let j = i % 64;
+		put(get(i) ^ ((b[j >> 2] >> ((j & 3) * 8)) & 255));
+	}
+}
+function seal_enc(t) {
+	t = SEAL_M + t;
+	let n = seal_rand(12), o = [];
+	seal_run(seal_key(true), n, length(t), (i) => ord(t, i), (c) => push(o, sprintf('%02x', c)));
+	return n + join('', o);
+}
+// 解不开（换了固件、文件是别的路由器的、被改过）返回 null
+function seal_dec(h) {
+	let k = seal_key(false);
+	if (!k || type(h) != 'string' || length(h) < 38 || length(h) % 2 || !re_all(h, /^[0-9a-f]+$/)) return null;
+	let o = [];
+	seal_run(k, substr(h, 0, 24), (length(h) - 24) / 2, (i) => hex(substr(h, 24 + i * 2, 2)), (c) => push(o, chr(c)));
+	let s = join('', o);
+	return substr(s, 0, length(SEAL_M)) == SEAL_M ? substr(s, length(SEAL_M)) : null;
+}
 /* 6.0 第 11 项：AI 能做什么（只给 AI 连接器用，手机面板不受影响）
    - 只读（ro）：只能查看；命令行只能跑「只看」的命令
    - 危险操作要确认（ask，默认，新装和升级都是这一档）：查看、换节点、换模式、断开连接照常；重启、改设置、装卸软件、改规则、
@@ -4383,7 +4447,7 @@ function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路�
 }
 function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着密钥 / null
 	for (let f in SEC_FILES) if (p == etc + '/' + f) return 'secret';
-	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/') return 'secret';
+	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/' || p == SEAL_K) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(mem|fd\/.*)/)) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(cmdline|environ)/)) return 'mixed';
 	if (substr(p, 0, length(etc) + 12) == etc + '/uci-backup/') return 'mixed';
@@ -4405,8 +4469,9 @@ function sec_vals() {
 	for (let f in ['hub.conf', 'cloud.conf'])
 		for (let l in split(rd(f), '\n')) { let m = re_all(l, /[A-Za-z_]+=(.*)/); if (m && !match(m[1], /^https?:/)) add(m[1], 12); }
 	// 手机钥匙存在 devices.json 每台手机的 s 里；自建版联系开发者的身份在 chat.conf 的 ckey
-	// 6.4 AI 对话：用户自己的 API Key、ChatGPT 账号的钥匙（aichat.json）
-	for (let f in ['chat.conf', 'devices.json', 'wg.json', 'aichat.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
+	// 6.4 AI 对话：用户自己的 API Key、ChatGPT 账号的钥匙（aichat.json 里是加密的，原文也要认得出）
+	{ let o = null; try { o = json(rd('aichat.json')); } catch (e) {} for (let k in o?.pv ?? {}) for (let f in ['key', 'rt', 'tk']) if (o.pv[k]?.[f]) add(seal_dec(o.pv[k][f])); add(seal_key(false)); }
+	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
 	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
 	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
 	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
@@ -4488,7 +4553,7 @@ function ai_sec_cmd(cmd) {
 // 要确认的命令（什么都能写）：按字面猜会不会碰到密钥，只用来在确认卡上提醒
 function sec_hint(cmd) {
 	cmd = '' + (cmd ?? '');
-	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', 'uci-backup', 'private_key', 'preshared_key']])
+	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', '.seal', 'uci-backup', 'private_key', 'preshared_key']])
 		for (let f in l) if (index(cmd, f) >= 0) return f;
 	if (match(cmd, /\/proc\/[^ ]*\/(environ|cmdline|mem|fd)/)) return '进程的命令行和环境变量';
 	return null;
@@ -11291,7 +11356,7 @@ P.usage_set = function(a) {
    - 规矩跟 AI 连接器一样：同一批工具（T.*）、同一个「AI 能做什么」（ai_gate）、输出里的密钥换成 ******（ai_mask）
    - 发一句就起一个后台进程（90-rpc.uc main 里的 CMCP_CLI=aichat，只能从路由器自己的命令行起）：问模型 → 要用工具就过 ai_gate 执行 → 结果给回模型。
      手机关掉也接着跑；要确认的在对话里点，面板没开着才推送
-   - 只有主账号能用。Key 存 /etc/claude-mcp/aichat.json（600），存和换要先确认本人，接口只回最后 4 位
+   - 只有主账号能用。Key 加密以后存 /etc/claude-mcp/aichat.json（600，30-seal.uc），存和换要先确认本人，接口只回最后 4 位；云端备份、搬家包都不带
    - 对话和图片只在内存里（/tmp/cmcp_aic），有上限（用户：「存在内存里吧，然后加一个限制，我怕有些人内存爆了」） */
 const AIC_F = ETC + '/aichat.json', AIC_D = getenv('CMCP_AIC_D') || '/tmp/cmcp_aic';
 const AIC_ROUNDS = 20, AIC_SECS = 600, AIC_CONVS = 10, AIC_CAP = 1000000;
@@ -11321,6 +11386,7 @@ function aic_set_save(o) {
 	if (writefile(t, sprintf('%J', o)) == null) die('存不进去：路由器闪存可能满了');
 	rename(t, AIC_F); AI_SEC_VALS = null;
 }
+function aic_key(p) { return p?.key ? seal_dec(p.key) : ''; } // null = 解不开（刷过固件），要重新填
 // 整数（ucode 没有除号取整的写法，int() 在接口程序里不用）
 function aic_int(x) { return +sprintf('%d', +x || 0); }
 /* 文字：去掉不合格的 UTF-8 和控制字符（设备名、日志里会有乱码，原样发给厂家会整个被拒）；n：最多几个字节，不从一个字中间切开 */
@@ -11455,7 +11521,7 @@ function aic_pick(v, l) { for (let p in AIC_PV[v].pick) for (let m in l) if (mat
 function aic_name(v) { return v == 'gpt' ? 'ChatGPT 账号' : AIC_PV[v]?.n ?? v; }
 function aic_pub(o) { // 给面板看的：Key 只有最后 4 位
 	let l = [];
-	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v] || v == 'gpt') push(l, { v, n: aic_name(v), model: p.model, k4: length(p.key ?? '') >= 12 ? substr(p.key, -4) : '', u: v == 'other' ? p.u : null, at: p.at ?? null }); }
+	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v] || v == 'gpt') push(l, { v, n: aic_name(v), model: p.model, k4: p.k4 ?? '', lost: p.key && aic_key(p) == null ? true : null, u: v == 'other' ? p.u : null, at: p.at ?? null }); }
 	return l;
 }
 P.aic_get = function(a) {
@@ -11480,7 +11546,7 @@ P.aic_save = function(a) {
 	let r = aic_http(v, key, u, cl ? '/messages' : '/chat/completions', cl ? { model: m, max_tokens: 64, messages: ms } : { model: m, messages: ms }, 45);
 	if (r.st != 200) { let e = aic_err(v, r.st, r.body, r.net); if (L.l == null && r.st != 401) return { need: 'model', err: e.t, d: e.d }; die(e.t + (e.d ? '（' + e.d + '）' : '')); }
 	let o = aic_set();
-	o.pv[v] = { key, u, model: m, at: time() }; o.cur = v;
+	o.pv[v] = { key: length(key) ? seal_enc(key) : null, k4: length(key) >= 12 ? substr(key, -4) : '', u, model: m, at: time() }; o.cur = v;
 	aic_set_save(o);
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
 	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话接上了 ' + aic_name(v)), shq('不是你操作的话，到「我的主页 → 敏感信息」看看有哪些手机登录着。'))); } catch (e) {}
@@ -11492,7 +11558,9 @@ P.aic_models = function(a) {
 	if (!p || !AIC_PV[v]) die('还没填这家的 Key');
 	let c = aic_rd('m_' + v + '.json', null);
 	if (c && !a?.force && time() - +(c.at ?? 0) < 3600) return { l: c.l };
-	let L = aic_list(v, p.key, p.u ?? aic_urls(v, p)[0]);
+	let key = aic_key(p);
+	if (key == null) die('刷过固件 要重新填一次 Key');
+	let L = aic_list(v, key, p.u ?? aic_urls(v, p)[0]);
 	if (L.e) die(L.e.t + (L.e.d ? '（' + L.e.d + '）' : ''));
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
 	return { l: L.l ?? [] };
@@ -11883,6 +11951,8 @@ function aic_worker() {
 	if (!c || !p) { AIC_R.st = 'err'; delete AIC_R.pid; aic_wr('run.json', AIC_R); return; }
 	AIC_R.n = length(c.l); aic_tick(true);
 	AI_W = { wait: (id) => { let w0 = time(), x = aic_wait(id); waited += time() - w0; return x; } };
+	let key = v == 'gpt' ? null : aic_key(p);
+	if (v != 'gpt' && key == null) return fail('刷过固件 要重新填一次 Key');
 	let ua = c.at, mk = '@@' + rand_str(16) + '@@';
 	for (let x in c.l) if (x.r == 'u') ua = x.at;
 	let sys = aic_sys(ua);
@@ -11892,7 +11962,6 @@ function aic_worker() {
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天用到上限了 点上面的模型名能改');
 		let fr = aic_free();
 		if (fr != null && fr < 15728640) return fail('路由器可用内存太少 先停在这');
-		let key = p.key;
 		if (v == 'gpt') { try { key = aic_gpt_key(); } catch (e) { return fail(e.message); } }
 		let sz = 0;
 		try { sz = aic_write(aic_body(v, p, c, sys, mk, opt), mk); } catch (e) { return fail(AIC_EM(e, 'aichat')); }

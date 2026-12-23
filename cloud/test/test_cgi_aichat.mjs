@@ -48,7 +48,7 @@ const srv = http.createServer((q, res) => {
 });
 await new Promise((z) => srv.listen(0, '127.0.0.1', z));
 const BASE = 'http://127.0.0.1:' + srv.address().port;
-const ENV = { CMCP_SBIN: SB, CMCP_AIC_D: M + '/aic', CMCP_AIC_U: BASE, CMCP_AIC_LO: '1', CMCP_AIC_PX: '', CMCP_MEMINFO: M + '/meminfo', CLAUDE_MCP_CONF: E + '/config.json', SCRIPT_FILENAME: M + '/mcp', PATH: SB + ':' + process.env.PATH };
+const ENV = { CMCP_SBIN: SB, CMCP_AIC_D: M + '/aic', CMCP_AIC_U: BASE, CMCP_AIC_LO: '1', CMCP_AIC_PX: '', CMCP_MEMINFO: M + '/meminfo', CMCP_SEAL_K: M + '/seal/k', CLAUDE_MCP_CONF: E + '/config.json', SCRIPT_FILENAME: M + '/mcp', PATH: SB + ':' + process.env.PATH };
 fs.writeFileSync(M + '/mcp', `#!/bin/sh\nexec env ${UC} ${path.resolve('../src/www/cgi-bin/mcp')}\n`);
 const cgi = (pi, msg) => new Promise((z) => {
 	const p = spawn('sh', ['-c', UC + ' ' + path.resolve('../src/www/cgi-bin/mcp')], { env: { ...process.env, ...ENV, PATH_INFO: pi, REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(JSON.stringify(msg))) } });
@@ -74,6 +74,11 @@ ok('没存成功的不留下', !fs.existsSync(E + '/aichat.json'));
 r = await P('aic_save', { v: 'deepseek', key: KEY, sudo: SU });
 ok('存好：自动挑模型、只回最后 4 位', r.ok && r.model === 'deepseek-flash' && r.list[0].k4 === 'WXYZ' && !JSON.stringify(r).includes(KEY), r);
 ok('Key 文件只有 root 能读', (fs.statSync(E + '/aichat.json').mode & 0o777) === 0o600);
+ok('Key 加密存的：文件里没有原文', !cat().includes(KEY) && !cat().includes(KEY.slice(4, 16)), cat());
+{ // 用 Node 的 ChaCha20 解一遍，证明算法是标准的
+	const { createDecipheriv } = await import('crypto'), h = Buffer.from(JSON.parse(cat()).pv.deepseek.key, 'hex'), k = Buffer.from(fs.readFileSync(M + '/seal/k', 'utf8'), 'hex');
+	const d = createDecipheriv('chacha20', k, Buffer.concat([Buffer.alloc(4), h.subarray(0, 12)])); ok('加密是标准的 ChaCha20（Node 解得开）', d.update(h.subarray(12)).toString() === 'cmcp1|' + KEY && (fs.statSync(M + '/seal/k').mode & 0o777) === 0o600);
+}
 r = await P('aic_models', { v: 'deepseek' }); ok('模型名单去掉不能聊天的', JSON.stringify(r.l) === '["deepseek-v9-pro","deepseek-flash"]', r);
 r = await P('aic_save', { v: 'doubao', key: KEY, sudo: SU }); ok('厂家不给名单：要自己填模型名', r.need === 'model', r);
 r = await P('aic_save', { v: 'doubao', key: KEY, model: 'doubao-seed-9', sudo: SU }); ok('自己填的模型名能存', r.ok && r.cur === 'doubao', r);
@@ -235,6 +240,10 @@ r = await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + path.reso
 ok('网页请求起不了后台那一轮', /"ok": *true/.test(r), r);
 ok('所有回给面板的都没有完整的 Key', !seen.some((s) => s.includes(KEY)));
 ok('用完不留带 Key 的临时文件', !fs.readdirSync(M + '/aic').some((z) => /^(rk|tk|rq|tq|h)$/.test(z)), fs.readdirSync(M + '/aic'));
+r = await cgi('/' + CKEY, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run_command', arguments: { command: 'cat ' + M + '/seal/k' } } }); ok('AI 连接器读解密用的那把：要确认', /手机上确认/.test(JSON.stringify(r)), r);
+// 刷过固件：解密的那把没了
+fs.renameSync(M + '/seal/k', M + '/seal/k0'); r = await P('aic_get'); ok('刷过固件：标出来要重新填', r.list.every((z) => z.lost === true || z.v === 'other'), r.list);
+r = await P('aic_send', { text: 'x' }); r = await done(r.cid); ok('刷过固件再发：写清楚要重新填 Key', /重新填一次 Key/.test(r.l[r.l.length - 1].t), r.l.slice(-1)); fs.renameSync(M + '/seal/k0', M + '/seal/k');
 r = await P('aic_del', { v: 'claude' }); ok('删掉一家', !r.list.some((z) => z.v === 'claude') && !JSON.parse(cat()).pv.claude, r);
 
 srv.close();

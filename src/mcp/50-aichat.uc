@@ -3,7 +3,7 @@
    - 规矩跟 AI 连接器一样：同一批工具（T.*）、同一个「AI 能做什么」（ai_gate）、输出里的密钥换成 ******（ai_mask）
    - 发一句就起一个后台进程（90-rpc.uc main 里的 CMCP_CLI=aichat，只能从路由器自己的命令行起）：问模型 → 要用工具就过 ai_gate 执行 → 结果给回模型。
      手机关掉也接着跑；要确认的在对话里点，面板没开着才推送
-   - 只有主账号能用。Key 存 /etc/claude-mcp/aichat.json（600），存和换要先确认本人，接口只回最后 4 位
+   - 只有主账号能用。Key 加密以后存 /etc/claude-mcp/aichat.json（600，30-seal.uc），存和换要先确认本人，接口只回最后 4 位；云端备份、搬家包都不带
    - 对话和图片只在内存里（/tmp/cmcp_aic），有上限（用户：「存在内存里吧，然后加一个限制，我怕有些人内存爆了」） */
 const AIC_F = ETC + '/aichat.json', AIC_D = getenv('CMCP_AIC_D') || '/tmp/cmcp_aic';
 const AIC_ROUNDS = 20, AIC_SECS = 600, AIC_CONVS = 10, AIC_CAP = 1000000;
@@ -33,6 +33,7 @@ function aic_set_save(o) {
 	if (writefile(t, sprintf('%J', o)) == null) die('存不进去：路由器闪存可能满了');
 	rename(t, AIC_F); AI_SEC_VALS = null;
 }
+function aic_key(p) { return p?.key ? seal_dec(p.key) : ''; } // null = 解不开（刷过固件），要重新填
 // 整数（ucode 没有除号取整的写法，int() 在接口程序里不用）
 function aic_int(x) { return +sprintf('%d', +x || 0); }
 /* 文字：去掉不合格的 UTF-8 和控制字符（设备名、日志里会有乱码，原样发给厂家会整个被拒）；n：最多几个字节，不从一个字中间切开 */
@@ -167,7 +168,7 @@ function aic_pick(v, l) { for (let p in AIC_PV[v].pick) for (let m in l) if (mat
 function aic_name(v) { return v == 'gpt' ? 'ChatGPT 账号' : AIC_PV[v]?.n ?? v; }
 function aic_pub(o) { // 给面板看的：Key 只有最后 4 位
 	let l = [];
-	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v] || v == 'gpt') push(l, { v, n: aic_name(v), model: p.model, k4: length(p.key ?? '') >= 12 ? substr(p.key, -4) : '', u: v == 'other' ? p.u : null, at: p.at ?? null }); }
+	for (let v in o.pv) { let p = o.pv[v]; if (AIC_PV[v] || v == 'gpt') push(l, { v, n: aic_name(v), model: p.model, k4: p.k4 ?? '', lost: p.key && aic_key(p) == null ? true : null, u: v == 'other' ? p.u : null, at: p.at ?? null }); }
 	return l;
 }
 P.aic_get = function(a) {
@@ -192,7 +193,7 @@ P.aic_save = function(a) {
 	let r = aic_http(v, key, u, cl ? '/messages' : '/chat/completions', cl ? { model: m, max_tokens: 64, messages: ms } : { model: m, messages: ms }, 45);
 	if (r.st != 200) { let e = aic_err(v, r.st, r.body, r.net); if (L.l == null && r.st != 401) return { need: 'model', err: e.t, d: e.d }; die(e.t + (e.d ? '（' + e.d + '）' : '')); }
 	let o = aic_set();
-	o.pv[v] = { key, u, model: m, at: time() }; o.cur = v;
+	o.pv[v] = { key: length(key) ? seal_enc(key) : null, k4: length(key) >= 12 ? substr(key, -4) : '', u, model: m, at: time() }; o.cur = v;
 	aic_set_save(o);
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
 	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话接上了 ' + aic_name(v)), shq('不是你操作的话，到「我的主页 → 敏感信息」看看有哪些手机登录着。'))); } catch (e) {}
@@ -204,7 +205,9 @@ P.aic_models = function(a) {
 	if (!p || !AIC_PV[v]) die('还没填这家的 Key');
 	let c = aic_rd('m_' + v + '.json', null);
 	if (c && !a?.force && time() - +(c.at ?? 0) < 3600) return { l: c.l };
-	let L = aic_list(v, p.key, p.u ?? aic_urls(v, p)[0]);
+	let key = aic_key(p);
+	if (key == null) die('刷过固件 要重新填一次 Key');
+	let L = aic_list(v, key, p.u ?? aic_urls(v, p)[0]);
 	if (L.e) die(L.e.t + (L.e.d ? '（' + L.e.d + '）' : ''));
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
 	return { l: L.l ?? [] };
@@ -595,6 +598,8 @@ function aic_worker() {
 	if (!c || !p) { AIC_R.st = 'err'; delete AIC_R.pid; aic_wr('run.json', AIC_R); return; }
 	AIC_R.n = length(c.l); aic_tick(true);
 	AI_W = { wait: (id) => { let w0 = time(), x = aic_wait(id); waited += time() - w0; return x; } };
+	let key = v == 'gpt' ? null : aic_key(p);
+	if (v != 'gpt' && key == null) return fail('刷过固件 要重新填一次 Key');
 	let ua = c.at, mk = '@@' + rand_str(16) + '@@';
 	for (let x in c.l) if (x.r == 'u') ua = x.at;
 	let sys = aic_sys(ua);
@@ -604,7 +609,6 @@ function aic_worker() {
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天用到上限了 点上面的模型名能改');
 		let fr = aic_free();
 		if (fr != null && fr < 15728640) return fail('路由器可用内存太少 先停在这');
-		let key = p.key;
 		if (v == 'gpt') { try { key = aic_gpt_key(); } catch (e) { return fail(e.message); } }
 		let sz = 0;
 		try { sz = aic_write(aic_body(v, p, c, sys, mk, opt), mk); } catch (e) { return fail(AIC_EM(e, 'aichat')); }

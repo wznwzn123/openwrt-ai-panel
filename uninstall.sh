@@ -76,6 +76,8 @@ rm -rf /usr/share/ucode/cmcp /www-claude-mcp
 rm -f /var/run/cmcp_mcp.* /var/run/cmcp_pc.* /var/run/cmcp_sp_prov.json /tmp/cmcp_pc.log; rmdir /var/run/cmcp_pc.lock 2>/dev/null
 # 固件自带的 ucode 太旧时给面板单独装的那套 ucode（只有面板用，系统原有的 ucode 不受影响）
 rm -rf /usr/share/claude-mcp/ucrt /usr/share/claude-mcp/ucrt.new /usr/share/claude-mcp/ucrt.old /usr/libexec/cmcp-ucode
+# 6.4 AI 对话的 Key 和解密用的那把：不管留不留设置都删掉；对话也清掉
+rm -f /usr/share/claude-mcp/.seal /etc/claude-mcp/aichat.json; rm -rf /tmp/cmcp_aic
 rmdir /usr/share/claude-mcp 2>/dev/null
 rm -f /etc/hotplug.d/ntp/90-cmcp-synced
 rm -f /etc/cmcp-report
@@ -112,6 +114,7 @@ echo "卸载检查："
 chk "面板和看门狗服务已删除" '[ ! -e /etc/init.d/claude-mcp ] && [ ! -e /etc/init.d/cmcp-watchdog ]'
 chk "面板网页服务、面板隧道已停止" '! ps w 2>/dev/null | grep -v grep | grep -q "uhttpd.*18765\|claude-mcp-tunnel"'
 chk "程序文件已删除" '! ls /usr/sbin/cmcp-* 2>/dev/null | grep -v /usr/sbin/cmcp-uninstall | grep -q . && [ ! -e /www-claude-mcp ] && [ ! -e /usr/share/ucode/cmcp ] && [ ! -e /usr/libexec/cmcp-ucode ] && [ ! -e /etc/hotplug.d/ntp/90-cmcp-synced ]'
+chk "AI 对话的 Key 已删除" '[ ! -e /etc/claude-mcp/aichat.json ] && [ ! -e /usr/share/claude-mcp/.seal ] && [ ! -e /tmp/cmcp_aic ]'
 chk "小闪存模式下载的 cloudflared 已删除" '[ ! -e /tmp/cmcp-cfd ]'
 chk "定时任务已删除" '! grep -q "/usr/sbin/cmcp-" /etc/crontabs/root 2>/dev/null'
 chk "防火墙规则（限速）已删除" '! { iptables -S 2>/dev/null; ip6tables -S 2>/dev/null; } | grep -q CMCP_RL && ! nft list table inet cmcp_rl >/dev/null 2>&1 && [ ! -e /usr/share/nftables.d/chain-pre/forward/cmcp_rl.nft ]'
