@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d375178c63bae426.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.668be8e1dd94afcb.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -8963,6 +8963,42 @@ function sp_unpin(mac) {
 		sp_run('/etc/init.d/dnsmasq reload');
 	}
 }
+// 节点通不通（谷歌、Cloudflare 两个网址任何一个通就算通，跟节点自动换一样）。测试用 CMCP_SP_DELAY（{ 节点: 延迟 }）
+let SP_DL = {};
+// 一次测好几个（12/23：以前一个一个测，选了 3 个节点每分钟检查要 2–3 秒，大半在等）
+function sp_delays(ns) {
+	if (getenv('CMCP_SP_DELAY')) return;
+	ns = filter(ns, (n, i) => n && SP_DL[n] == null && index(ns, n) == i);
+	if (length(ns) < 2) return;
+	let c = controller(), t = '/tmp/cmcp_dl.' + rand_str(8), q = 'mkdir ' + t + '; ', h = length(c.secret) ? ' -H ' + shq('Authorization: Bearer ' + c.secret) : '';
+	for (let i = 0; i < length(ns); i++) q += sprintf("curl -s --noproxy '*' -m 6%s -o %s/%d %s & ", h, t, i, shq(c.base + '/proxies/' + urlenc(ns[i]) + '/delay?timeout=3000&url=' + urlenc('https://www.gstatic.com/generate_204')));
+	sh(q + 'wait');
+	// 只记测通的；没测通的 sp_delay 会再用另一个网址测一次
+	for (let i = 0; i < length(ns); i++) { let d = +cmcp_readj(t + '/' + i, {})?.delay || 0; if (d > 0) SP_DL[ns[i]] = d; }
+	sh('rm -rf ' + shq(t));
+}
+function sp_delay(n) {
+	let f = getenv('CMCP_SP_DELAY');
+	if (f) return +(cmcp_readj(f, {})[n] ?? 0);
+	if (SP_DL[n] != null) return SP_DL[n];
+	SP_DL[n] = 0;
+	for (let u in ['https://www.gstatic.com/generate_204', 'http://cp.cloudflare.com/generate_204']) {
+		let d = 0; try { d = +(api('GET', '/proxies/' + urlenc(n) + '/delay?timeout=3000&url=' + urlenc(u), null, 8)?.delay ?? 0); } catch (e) {}
+		if (d > 0) return (SP_DL[n] = d);
+	}
+	return 0;
+}
+const SP_NS = '/tmp/cmcp_spnode.json';
+const sp_wait = (c) => c <= 1 ? 600 : c == 2 ? 1800 : 7200;
+// 连不上、先走别的节点的那些（o.nd），给面板看：left = 已经通了，还要等几秒换回（null = 还没通）
+function sp_nd_view(o) {
+	let r = {}, st = cmcp_readj(getenv('CMCP_SP_NS') ?? SP_NS, {}), now = time();
+	for (let n in keys(o.nd ?? {})) {
+		let x = o.nd[n], ok = type(st) == 'object' ? +st[n]?.ok || 0 : 0;
+		r[n] = type(x) == 'object' ? { at: x.at, to: x.to, left: x.to && ok ? max(0, sp_wait(+(o.fl ?? {})[n]?.c || 1) - (now - ok)) : null } : x;
+	}
+	return r;
+}
 P.split_get = function() {
 	let kind = sp_kind(), o = sp_read();
 	if (!kind) return { kind: null };
@@ -8998,7 +9034,7 @@ P.split_get = function() {
 	}
 	let own = sp_own(kind);
 	return {
-		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: gl, nd: o.nd ?? {}, pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
+		kind, pxn: SP_PXN[kind] ?? kind, cap, byp: sp_byp(kind), live, groups, main: sp_main(groups), pending: !!o.pending, moved: gl, nd: sp_nd_view(o), pv, swl: o.swl ?? [], own, ov: sp_conflicts(o, own),
 		dev: o.dev, app: o.app, geo: o.geo, fam: o.fam, site: o.site, capp: o.capp, nodes, skip: node_skip_get(),
 		apps: map(sp_apps(o), (a) => ({ id: a[0], name: a[1], doms: a[2], ...(a[3] ? { tbl: true } : {}) })), av: trim(readfile(SP_TBL + '.v') ?? '') || null, geos: map(SP_GEO, (g) => ({ id: g[0], name: g[1] })),
 		devices: map(filter(devs, (d) => d.mac), (d) => ({ mac: d.mac, name: d.name ?? d.hostname ?? '', ip: d.ip, online: !!d.online }))
@@ -9080,6 +9116,22 @@ P.split_set = function(a) {
 	SP_SJ0 = readfile(SP_F);
 	// 顶上「节点没了」的提示点了 ×：不再显示，换回原来的订阅照样自动换回
 	if (a?.ack) { let z = sp_read(); for (let k in (z.orig ?? {})) z.orig[k].ak = 1; cmcp_writej(SP_F, z); return P.split_get(); }
+	// 「现在换回」（用户 12/23）：反复断的节点最长要等 2 小时才自动换回，这里不等了。先测一次，通才换；这个节点的等待时间和当天推送条数都从头算
+	if (a?.back != null) {
+		let n = '' + a.back;
+		if (!sp_read().nd?.[n]?.to) die('已经换回来了');
+		if (!(sp_delay(n) > 0)) die('「' + n + '」还连不上，先不换回');
+		let z = sp_read(), c = z.nd?.[n], NF = getenv('CMCP_SP_NS') ?? SP_NS, st = cmcp_readj(NF, {}); // 测要几秒，测完重新读一遍设置
+		if (!c?.to) die('已经换回来了');
+		SP_SJ0 = readfile(SP_F);
+		delete z.nd[n]; if (z.fl) delete z.fl[n];
+		z.swl = slice([{ at: time(), a: c.to, b: n }, ...(z.swl ?? [])], 0, 10);
+		cmcp_writej(SP_F, z);
+		let r = sp_apply_safe(z, kind);
+		if (type(st) == 'object') { st[n] = { f: 0, ok: 0 }; cmcp_writej(NF, st); }
+		let g = P.split_get(); g.restart = r.restart || g.pending;
+		return g;
+	}
 	let o = sp_read(), x = a?.dev ?? a?.app ?? a?.geo ?? a?.site ?? a?.capp, t = x?.t ? '' + x.t : null;
 	if ((a?.dev || a?.fam) && !cap.dev) die('这个版本的 ' + nm + ' 不能按设备分流：升级 ' + nm + ' 后再设');
 	if (a?.geo && t && !cap.geo) die(nm + ' 不能按国家和地区分流');
@@ -9258,31 +9310,6 @@ function sp_keep() {
 }
 // AI 整份覆盖 / 还原自定义规则时顺手补上（它本来就要重启 OpenClash，不用多重启一次）
 push(RULES_KEEP, (p) => p == SP_CUSTOM && sp_keep() ? '分流' : null);
-// 节点通不通（谷歌、Cloudflare 两个网址任何一个通就算通，跟节点自动换一样）。测试用 CMCP_SP_DELAY（{ 节点: 延迟 }）
-let SP_DL = {};
-// 一次测好几个（12/23：以前一个一个测，选了 3 个节点每分钟检查要 2–3 秒，大半在等）
-function sp_delays(ns) {
-	if (getenv('CMCP_SP_DELAY')) return;
-	ns = filter(ns, (n, i) => n && SP_DL[n] == null && index(ns, n) == i);
-	if (length(ns) < 2) return;
-	let c = controller(), t = '/tmp/cmcp_dl.' + rand_str(8), q = 'mkdir ' + t + '; ', h = length(c.secret) ? ' -H ' + shq('Authorization: Bearer ' + c.secret) : '';
-	for (let i = 0; i < length(ns); i++) q += sprintf("curl -s --noproxy '*' -m 6%s -o %s/%d %s & ", h, t, i, shq(c.base + '/proxies/' + urlenc(ns[i]) + '/delay?timeout=3000&url=' + urlenc('https://www.gstatic.com/generate_204')));
-	sh(q + 'wait');
-	// 只记测通的；没测通的 sp_delay 会再用另一个网址测一次
-	for (let i = 0; i < length(ns); i++) { let d = +cmcp_readj(t + '/' + i, {})?.delay || 0; if (d > 0) SP_DL[ns[i]] = d; }
-	sh('rm -rf ' + shq(t));
-}
-function sp_delay(n) {
-	let f = getenv('CMCP_SP_DELAY');
-	if (f) return +(cmcp_readj(f, {})[n] ?? 0);
-	if (SP_DL[n] != null) return SP_DL[n];
-	SP_DL[n] = 0;
-	for (let u in ['https://www.gstatic.com/generate_204', 'http://cp.cloudflare.com/generate_204']) {
-		let d = 0; try { d = +(api('GET', '/proxies/' + urlenc(n) + '/delay?timeout=3000&url=' + urlenc(u), null, 8)?.delay ?? 0); } catch (e) {}
-		if (d > 0) return (SP_DL[n] = d);
-	}
-	return 0;
-}
 // 挑一个通的：同名的里有通的就挑延迟最低的，没有再看同地区的；excl 是刚试过不通的
 function sp_pick(sb, excl) {
 	let sk = node_skip_get(); // 「挂了不换到这些节点」（用户 11/29）
@@ -9300,8 +9327,6 @@ function sp_pick(sb, excl) {
 //   原节点恢复后等多久换回：10 分钟；一天内又断，30 分钟；再断，2 小时。同一个节点一天最多推 3 条
 // 记在 split.json 的 nd（节点 → { at: 什么时候挪走的, to: 换到哪个，null = 没有能换的 }）、sib（节点 → 同名节点）、fl（节点 → { c: 一天内断了几次, at, d: 哪天, p: 推了几条 }）；
 // 每分钟的计数放内存盘 /tmp/cmcp_spnode.json（_n = 节点名单，没变就不重新算同名节点）
-const SP_NS = '/tmp/cmcp_spnode.json';
-const sp_wait = (c) => c <= 1 ? 600 : c == 2 ? 1800 : 7200;
 function sp_node_watch(o, kind, want, names) {
 	let nodes = filter(want, (t) => index(o.nk ?? [], t) >= 0 && index(names, t) >= 0);
 	o.nd ??= {}; o.sib ??= {}; o.fl ??= {};
@@ -9321,7 +9346,10 @@ function sp_node_watch(o, kind, want, names) {
 	let old = length(filter(keys(st), (k) => k != '_n'));
 	if (!length(nodes) && !old && !chg && !dirty) return;
 	if (length(nodes)) keep._n = nl;
+	// 测要几秒：这期间在面板上改了分流的，这一分钟不管，下一分钟按新的来（不然会拿旧设置盖掉刚改的）
+	let raw = readfile(SP_F);
 	sp_delays([...nodes, ...map(filter(nodes, (n) => o.nd[n]?.to), (n) => o.nd[n].to)]);
+	if (readfile(SP_F) != raw) return;
 	// 断了一次：记次数
 	let hit = (n) => { let f = o.fl[n] ?? { c: 0 }; f.c = (+f.c || 0) + 1; f.at = now; o.fl[n] = f; dirty = true; };
 	for (let n in nodes) {

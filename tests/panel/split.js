@@ -7,7 +7,7 @@ const ROOT = (process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') 
 const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true });
 const results = [], problems = [];
 const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problems.push(n + (note ? '：' + note : '')); };
-let S;
+let S, BACKERR = '';
 const fresh = (o = {}) => ({ calls: [], d: { kind: 'openclash', live: true, groups: ['节点选择', '🎬 流媒体（Netflix、Disney+、HBO 这些都走这里的超长名字）', '♻️ 自动选择'], main: '节点选择', pending: false, moved: [],
 	dev: { 'aa:aa:aa:aa:aa:09': { t: 'DIRECT', ip: '192.168.1.50', name: '旧电视' } }, app: { netflix: '🎬 流媒体（Netflix、Disney+、HBO 这些都走这里的超长名字）' }, geo: {},
 	apps: [{ id: 'chatgpt', name: 'ChatGPT', doms: ['openai.com', 'chatgpt.com'] }, { id: 'netflix', name: 'Netflix', doms: ['netflix.com'] }, { id: 'youtube', name: 'YouTube', doms: ['youtube.com', 'ytimg.com'] }, { id: 'meta', name: 'Facebook / Instagram / WhatsApp', doms: ['facebook.com'] }, { id: 'bilibili', name: '哔哩哔哩', doms: ['bilibili.com'] }],
@@ -28,6 +28,7 @@ function handle(m, p) {
 	}
 	if (m === 'split_apps') { S.tblCalls = (S.tblCalls || 0) + 1; return p.v === 'tv1' ? { v: 'tv1', same: true } : { v: 'tv1', cats: { social: '社交', video: '视频', game: '游戏', sys: '系统后台' }, apps: [['wechat', '微信', 'WeChat Weixin', 'social', 'weixin wx', ['weixin.qq.com', 'wechat.com']], ['iqiyi', '爱奇艺', 'iQIYI', 'video', 'aiqiyi aqy', ['iqiyi.com', 'qy.net']], ['tgame', '腾讯游戏', 'Tencent Games 王者荣耀', 'game', 'tengxunyouxi txyx', ['game.qq.com']], ['bilibili', '哔哩哔哩', 'Bilibili B站', 'video', 'bilibili blbl', ['bilibili.com']], ['sys_check', '联网检测', 'Connectivity', 'sys', '', ['captive.apple.com']]] }; }
 	if (m === 'split_set') {
+		if (p.back != null) { if (BACKERR) throw new Error(BACKERR); const x = S.d.nd[p.back]; delete S.d.nd[p.back]; S.d.swl = [{ at: Math.floor(Date.now() / 1000), a: x.to, b: p.back }]; return { ...S.d, restart: false }; }
 		if (p.ack) { d.moved = []; return d; }
 		const dom = (v) => String(v || '').toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#:].*$/, '').replace(/^www\./, '');
 		if (p.site) { if (p.site.old) delete d.site[dom(p.site.old)]; if (p.site.t) d.site[dom(p.site.d)] = p.site.t; else delete d.site[dom(p.site.d)]; d.pending = true; return { ...d, restart: true }; }
@@ -286,6 +287,27 @@ const lay = (page) => page.evaluate(() => {
 		ok('选的节点：收起来写「2 个连不上」，没有多出来的底色', h && h.t === '2 个连不上' && /rgba\(0, 0, 0, 0\)|transparent/.test(h.bg), JSON.stringify(h));
 		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01连不上暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x连不上同地区的节点也连不上，先不换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
 		await page.screenshot({ path: path.join(SHOT, 'split-pvbad.png') }); await ctx.close();
+	}
+	// 「现在换回」（用户 12/23 14:11）：原节点又通了、在等换回
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T0 = Math.floor(Date.now() / 1000) - 3000, L = '🇹🇼【亚洲】台湾家宽01丨专线【3x】', L2 = '🇹🇼【亚洲】台湾家宽02丨专线【3x】', T = `［${w}${dark ? ' 深色' : ''}］现在换回：`;
+		S = fresh({ nd: { [L]: { at: T0, to: L2, left: 6650 }, '🇯🇵 日本 01': { at: T0, to: '🇯🇵 日本 02', left: null } }, pv: [{ n: L, d: 92, sibs: 2, to: L2, td: 60 }, { n: '🇯🇵 日本 01', d: 0, sibs: 2, to: '🇯🇵 日本 02', td: 60 }], swl: [] });
+		const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light', isMobile: w < 800, hasTouch: w < 800, deviceScaleFactor: w < 800 ? 2 : 1 }); const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
+		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
+		const top = await page.evaluate(() => [...document.querySelectorAll('#splBody > .notice.w')].map((e) => e.textContent).join('|'));
+		ok(T + '顶上写恢复了、还要多久；断着的照旧写连不上', top.includes(`节点「${L}」恢复了，1 小时 51 分钟后换回`) && /节点「🇯🇵 日本 01」连不上，暂时走/.test(top), top);
+		ok(T + '收起来只数真连不上的', /1 个连不上/.test(await page.textContent('#splPvH')));
+		await page.click('#splPvH'); await W(600);
+		ok(T + '只有恢复了的有按钮，写毫秒和还要多久', (await page.locator('[data-spback]').count()) === 1 && /92 ms/.test(await page.textContent('.splpvb')) && /1 小时 51 分钟后换回/.test(await page.textContent('.splpvk')));
+		const g = await page.evaluate(() => { const b = document.querySelector('[data-spback]').getBoundingClientRect(), c = document.querySelector('.splpvc').getBoundingClientRect(), t = document.querySelector('.splpvk span').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth <= innerWidth, inn: b.right <= c.right && t.left >= c.left, gap: b.left - t.right, h: b.height, w: b.width }; });
+		ok(T + '按钮一行、不挤出去、不盖住字', g.sw && g.inn && g.gap >= 0 && g.h < 48 && g.w > 60, JSON.stringify(g));
+		await page.locator('[data-spback]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `split-back-${w}${dark ? '-dark' : ''}.png`) });
+		BACKERR = '「' + L + '」还连不上，先不换回'; await page.click('[data-spback]'); await W(700);
+		ok(T + '又断了：写原因，按钮还在', (await page.textContent('#toast')).includes('还连不上，先不换回') && (await page.locator('[data-spback]').isEnabled()));
+		BACKERR = ''; await page.click('[data-spback]'); await W(900);
+		ok(T + '点了：换回，写结果，提示和按钮都没了', (await page.textContent('#toast')).includes(`已换回「${L}」`) && !(await page.locator('[data-spback]').count()) && !(await page.textContent('#splBody')).includes('恢复了') && !errs.length, errs.join());
+		await ctx.close();
 	}
 	// 策略组没了、插件没在跑、Nikki、不支持
 	{

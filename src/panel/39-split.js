@@ -160,7 +160,7 @@ function splRender() {
 	const mv = ml ? `<div class="notice w splmv" data-k="splmv" style="margin-top:12px"><div class="splmvl">${ml}</div><button class="splx" type="button" id="splMvX" aria-label="不再提示"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>` : '';
 	// 选的节点连不上，暂时改走主策略组（11/27 全面检查第 14 条）
 	// 用户 11/28：只换同地区同名的（去掉编号后一样），都挂了不换
-	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">节点「${esc(n)}」连不上，${x && x.to ? `暂时走「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}</div>`).join('');
+	const nd = Object.entries(d.nd || {}).map(([n, x]) => `<div class="notice w" style="margin-top:12px">${splBack(x) ? `节点「${esc(n)}」恢复了，${splLeft(x)}换回，暂时走「${esc(x.to)}」` : `节点「${esc(n)}」连不上，${x && x.to ? `暂时走「${esc(x.to)}」` : '同地区的节点也连不上，先不换'}`}</div>`).join('');
 	// 国家地区这一栏只有设过的才显示（用户 11/28：没设过的看不到；设过的照常生效）
 	const geo = Object.values(d.geo || {}).some(Boolean);
 	if (!geo && SPL.tab === 'geo') SPL.tab = 'dev';
@@ -172,15 +172,19 @@ function splRender() {
 }
 // 选的单个节点：现在多少毫秒、挂了换哪个（先同名、再同地区，都挂了不换）+ 最近切换（跟特色功能「节点挂了自动换」一样，用户 11/28）
 const splMD = (t) => { const x = new Date(t * 1000); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+// 原节点已经通了、在等换回（left 秒；连着的那一分钟内没断才算）
+const splBack = (x) => !!(x && x.to && x.left != null);
+const splLeft = (x) => { const m = Math.max(1, Math.ceil(x.left / 60)); return m >= 60 ? `${Math.floor(m / 60)} 小时${m % 60 ? ` ${m % 60} 分钟` : ''}后` : `${m} 分钟后`; };
 function splPvHtml(d) {
 	const pv = d.pv || [], sw = (d.swl || []).slice(0, 5);
 	if (!pv.length && !sw.length) return '';
 	// 正连不上的：右边写「连不上」，下面写现在走哪个（跟顶上那条说的一样）
-	const row = (x) => { const b = (d.nd || {})[x.n]; return `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="${b ? 'splbad' : 'muted'}">${b ? '连不上' : x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${b ? (b.to ? `暂时走「${esc(b.to)}」` : '同地区的节点也连不上，先不换') : x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`; };
+	// 又通了、在等换回的：右边写毫秒，下面写还要等多久，点「现在换回」不等（用户 12/23）
+	const row = (x) => { const b = (d.nd || {})[x.n]; if (splBack(b)) return `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="okc">${x.d ? x.d + ' ms' : '恢复了'}</span></div><div class="splpvn splpvk muted"><span>暂时走「${esc(b.to)}」，${splLeft(b)}换回</span><button class="btn sm" type="button" data-spback="${esc(x.n)}">现在换回</button></div>`; return `<div class="splpv"><b class="ell">${esc(x.n)}</b><span class="${b ? 'splbad' : 'muted'}">${b ? '连不上' : x.d ? x.d + ' ms' : '没测过'}</span></div><div class="splpvn muted">${b ? (b.to ? `暂时走「${esc(b.to)}」` : '同地区的节点也连不上，先不换') : x.to ? `挂了换「${esc(x.to)}」${x.td ? ' ' + x.td + ' ms' : ''}` : x.sibs ? '同地区的节点现在都没测通，挂了先不换' : '没有同地区的节点，挂了不换'}</div>`; };
 	const log = sw.length ? `<div class="mgt" style="margin:12px 0 4px">最近切换</div>${sw.map((x) => `<div class="splsw"><span class="muted">${splMD(x.at)}</span><span class="ell">${esc(x.a)} → ${esc(x.b)}</span></div>`).join('')}` : '';
 	// 收成一行（用户 12/23：上面占了半个屏幕）：几个节点、有没有连不上的，点开看每个节点挂了换谁和最近切换
-	const bad = pv.filter((x) => (d.nd || {})[x.n]).length, open = !!SPL.pvOpen;
-	const sum = !pv.length ? '' : bad ? `<span class="splbad">${bad} 个连不上</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
+	const bad = pv.filter((x) => (d.nd || {})[x.n] && !splBack(d.nd[x.n])).length, wait = pv.filter((x) => splBack((d.nd || {})[x.n])).length, open = !!SPL.pvOpen;
+	const sum = !pv.length ? '' : bad ? `<span class="splbad">${bad} 个连不上</span>` : wait ? `<span class="splbad">${wait} 个等换回</span>` : `<span class="okc">${pv.length} 个都正常</span>`;
 	return `<section class="card splpvc" data-k="splpvc" style="margin-top:12px"><button class="splpvh" type="button" id="splPvH" aria-expanded="${open}"><b>选的节点</b>${sum}<span class="splpva${open ? ' open' : ''}" aria-hidden="true">›</span></button><div class="splpvw${open ? ' on' : ''}"${open ? '' : ' inert'}><div><div class="splpvb">${pv.map(row).join('')}${log}</div></div></div></section>`;
 }
 // 选去向（用户 11/29 03:39–03:44 选方案 A）：上面只有「跟随全局」「直连」（只能选直连 / 代理的插件多一个「代理」）；下面是节点：搜索、地区小按钮、按地区分组、按延迟排。
@@ -526,6 +530,11 @@ $('splBody').addEventListener('click', async (e) => {
 		ph.setAttribute('aria-expanded', on); ph.querySelector('.splpva').classList.toggle('open', on); w.classList.toggle('on', on); w.toggleAttribute('inert', !on);
 		return;
 	}
+	const bk = e.target.closest('[data-spback]');
+	if (bk) return busy(bk, async () => {
+		const n = bk.dataset.spback;
+		if (await splSave({ back: n })) toast(SPL.d.pending ? `重启 ${SPL_PX(SPL.d)} 后换回` : `已换回「${n}」`);
+	}, '测试中');
 	if (e.target.closest('#splMvX')) {
 		const old = SPL.d.moved;
 		SPL.d.moved = [];

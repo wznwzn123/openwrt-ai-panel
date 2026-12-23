@@ -1446,3 +1446,4 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 /* 群机器人：认出是哪家以后，下面平滑展开一行（哪家 + 加签密钥） */
 .botsec{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s cubic-bezier(.2,.8,.2,1),opacity .25s;visibility:hidden}.botsec.on{grid-template-rows:1fr;opacity:1;visibility:visible}
 .botsec>div{overflow:hidden;min-height:0;display:flex;align-items:center;gap:10px;margin:0 -4px;padding:0 4px}.botsec.on>div{padding-bottom:4px}.botsec .pill{flex:none;margin-top:10px}.botsec .input{flex:1;min-width:0;margin-top:10px}
+#splBody .splpvk{display:flex;align-items:center;gap:10px;justify-content:space-between}#splBody .splpvk span{flex:1;min-width:0;overflow-wrap:anywhere}#splBody .splpvk .btn{flex:none}

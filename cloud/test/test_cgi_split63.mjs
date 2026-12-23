@@ -115,6 +115,28 @@ try {
 		const u = env('openclash'); u.px([['G', 'Selector']], [B, A]); fs.writeFileSync(u.E + '/delay.json', '{}'); await u.cgi('split_set', { app: { id: 'claude', t: A } }); for (let i = 0; i < 8; i++) await u.cgi('split_check');
 		ok('一直都不通：说一次「先不换」就够', nt(u).trim().split('\n').length === 1 && /先不换/.test(nt(u)), nt(u));
 	}
+	{ // 「现在换回」（用户 12/23 14:11）
+		const A = '🇹🇼台湾 03', B = '🇹🇼台湾 01';
+		for (const kind of ['openclash', 'nikki']) {
+			const s = env(kind), K = kind === 'nikki' ? 'Nikki：' : ''; s.px([['G', 'Selector']], [B, A]); const D = (o) => fs.writeFileSync(s.E + '/delay.json', JSON.stringify(o)), nd = async () => (await s.cgi('split_get')).result.nd[A];
+			D({ [A]: 50, [B]: 50 }); await s.cgi('split_set', { app: { id: 'claude', t: A } }); await s.cgi('split_restart'); await s.cgi('split_check');
+			{ const o = js(s); o.fl = { [A]: { c: 2, at: Math.floor(Date.now() / 1000) - 100, d: 'x', p: 5 } }; fs.writeFileSync(s.E + '/split.json', JSON.stringify(o)); }
+			D({ [B]: 50 }); for (let i = 0; i < 3; i++) await s.cgi('split_check');
+			const n1 = await nd();
+			ok(K + '断着：先走 B，不写还要等多久', s.match('claude.ai') === B && n1.to === B && n1.left === null, JSON.stringify(n1));
+			const e = await s.cgi('split_set', { back: A });
+			ok(K + '还没通就点「现在换回」：先测一次，不通不换', /还连不上，先不换回/.test(err(e)) && s.match('claude.ai') === B && js(s).nd[A].to === B, err(e));
+			D({ [A]: 50, [B]: 50 }); await s.cgi('split_check'); const n2 = await nd();
+			ok(K + '通了：写还要等多久，今天第 3 次断要等 2 小时', s.match('claude.ai') === B && n2.left > 7190 && n2.left <= 7200, JSON.stringify(n2));
+			fs.writeFileSync(s.RUN, ''); fs.writeFileSync(s.E + '/notified', ''); const r = await s.cgi('split_set', { back: A }), o = js(s);
+			ok(K + '点「现在换回」：马上换回，记进最近切换，不推送', !err(r) && s.match('claude.ai') === A && !r.result.nd[A] && r.result.swl[0].a === B && r.result.swl[0].b === A && nt(s) === '', err(r) + s.match('claude.ai'));
+			ok(K + (kind === 'nikki' ? '要重启才生效，标「还没生效」，不自己重启' : 'OpenClash 只换规则集内容，不用重启'), !/restart/.test(s.rd(s.RUN)) && r.result.pending === (kind === 'nikki'), JSON.stringify([r.result.pending, s.rd(s.RUN)]));
+			ok(K + '等待时间和推送条数都从头算', !(o.fl || {})[A]);
+			D({ [B]: 50 }); for (let i = 0; i < 3; i++) await s.cgi('split_check'); D({ [A]: 50, [B]: 50 }); await s.cgi('split_check'); const n3 = await nd();
+			ok(K + '又断了：等 10 分钟就换回，也会推送', n3.left > 590 && n3.left <= 600 && js(s).fl[A].p === 1 && /已换到/.test(nt(s)), JSON.stringify(n3) + nt(s));
+			ok(K + '没在等换回的点了：说已经换回来了', /已经换回来了/.test(err(await s.cgi('split_set', { back: B }))) && /已经换回来了/.test(err(await s.cgi('split_set', { back: '__proto__' }))));
+		}
+	}
 	{ // 名单更新
 		const s = env('openclash'); s.px([['G', 'Selector']]); await s.cgi('split_set', { app: { id: 'claude', t: 'G' } }); await s.cgi('split_restart');
 		ok('内置名单：claude.com、claudemcpcontent.com 都有（以前只有 3 个网址）', s.match('claude.com') === 'G' && s.match('www.claudemcpcontent.com') === 'G');
