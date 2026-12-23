@@ -1167,18 +1167,20 @@ function tfAsk(o, fn) {
 	m.querySelector('[data-ok]').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 	document.body.appendChild(m); setTimeout(() => inp.focus(), 60);
 }
-// 图片裁成正方形、缩到 192×192、压缩（能用 webp 就用 webp），一般 10KB 左右
+// 图片裁成正方形、缩到 320×320、压缩（能用 webp 就用 webp），一般 20 到 30 KB。主页显示 76 到 96 点，手机屏幕一个点是 3 个多像素，以前存 192 会糊（用户 12/24 00:24）
 function shrink(file) {
 	return new Promise((ok, no) => {
 		if (!file || !/^image\//.test(file.type)) return no(new Error('请选一张图片'));
 		// 网页只允许加载 data: 图片（不允许 blob:），所以先读成 data: 再画
 		const im = new Image(), fr = new FileReader();
 		im.onload = () => {
-			const S = 192, c = document.createElement('canvas'); c.width = c.height = S;
-			const g = c.getContext('2d'), m = Math.min(im.naturalWidth, im.naturalHeight);
-			g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
-			g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, S, S);
-			let q = 0.86, out = c.toDataURL('image/webp', q);
+			// 大图一次缩到很小会发糊、有锯齿：先一半一半地缩，每次都用最好的画质；原图小的不放大
+			let c = im, m = Math.min(im.naturalWidth, im.naturalHeight), x = (im.naturalWidth - m) / 2, y = (im.naturalHeight - m) / 2;
+			const S = Math.max(1, Math.min(320, Math.round(m)));
+			const to = (n) => { const d = document.createElement('canvas'); d.width = d.height = n; const g = d.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; g.drawImage(c, x, y, m, m, 0, 0, n, n); c = d; m = n; x = y = 0; };
+			while (m > S * 2) to(Math.max(S, Math.min(2048, Math.round(m / 2))));
+			to(S);
+			let q = 0.9, out = c.toDataURL('image/webp', q);
 			if (!/^data:image\/webp/.test(out)) out = c.toDataURL('image/jpeg', q);
 			while (out.length > 58000 && q > 0.4) { q -= 0.12; out = out.startsWith('data:image/webp') ? c.toDataURL('image/webp', q) : c.toDataURL('image/jpeg', q); }
 			out.length > 58000 ? no(new Error('图片太复杂了，换一张试试')) : ok(out);
