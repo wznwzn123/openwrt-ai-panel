@@ -53,7 +53,7 @@ function wan_ip_check(ip, what) {
 function wan_txt(v, what, max) {
 	v = '' + (v ?? '');
 	if (length(v) > max) die(what + '太长');
-	if (match(v, /[\x01-\x1f\x7f]/)) die(what + '里有不能用的字符');
+	if (match(v, /[[:cntrl:]]/)) die(what + '里有不能用的字符');
 	return v;
 }
 // a: { proto: dhcp|pppoe|static, user, pw（留空 = 不改）, ip, mask, gw, dns: [..], dns_auto }

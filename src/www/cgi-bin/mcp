@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.6627e5e25b62aab9.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.98c1dc45823d5739.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1303,7 +1303,7 @@ P.dev_rename = function(a) {
 	if (type(d) != 'object') d = {};
 	let e = type(d[mac]) == 'object' ? d[mac] : {};
 	if (exists(a, 'name') || !exists(a, 'icon')) {
-		let name = trim(replace('' + (a.name ?? ''), /[\x01-\x1f\x7f]/g, ''));
+		let name = trim(replace('' + (a.name ?? ''), /[[:cntrl:]]/g, ''));
 		if (length(name) > 60) die('名字太长了，短一点（20 个字以内）');
 		if (length(name)) e.name = name; else delete e.name;
 	}
@@ -5124,7 +5124,7 @@ function key_check(k) {
 function ssid_check(s) {
 	if (!length(s)) die('Wi-Fi 名字不能是空的');
 	if (length(s) > 32) die('Wi-Fi 名字太长：最多 32 个字节（中文大约 10 个字）');
-	if (match(s, /[\x01-\x1f\x7f]/)) die('Wi-Fi 名字里有不能用的字符');
+	if (match(s, /[[:cntrl:]]/)) die('Wi-Fi 名字里有不能用的字符');
 }
 function ng_busy() {
 	let p = ng_pending();
@@ -6742,7 +6742,7 @@ function wan_ip_check(ip, what) {
 function wan_txt(v, what, max) {
 	v = '' + (v ?? '');
 	if (length(v) > max) die(what + '太长');
-	if (match(v, /[\x01-\x1f\x7f]/)) die(what + '里有不能用的字符');
+	if (match(v, /[[:cntrl:]]/)) die(what + '里有不能用的字符');
 	return v;
 }
 // a: { proto: dhcp|pppoe|static, user, pw（留空 = 不改）, ip, mask, gw, dns: [..], dns_auto }
@@ -7113,7 +7113,7 @@ P.oaf_rule = function(a) {
 		return P.oaf_get();
 	}
 	let name = trim('' + (a?.name ?? ''));
-	if (!length(name) || length(name) > 48 || match(name, /[\x01-\x1f\x7f<>"]/)) die('名字不对（最多 16 个字）');
+	if (!length(name) || length(name) > 48 || match(name, /[[:cntrl:]<>"]/)) die('名字不对（最多 16 个字）');
 	let mode = +a?.mode == 2 ? 2 : 1, mac = lc(trim('' + (a?.mac ?? '')));
 	if (mode == 1 && own_only()) die('你只能给自己的设备设规则');
 	if (mode == 2) { if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }
@@ -7457,7 +7457,7 @@ P.svcsw_set = function(a) {
 		if (!K) die('没装文件共享');
 		if (x.add) {
 			let nm = trim('' + (x.add.name ?? '')), p = replace(trim('' + (x.add.path ?? '')), /\/+$/, '');
-			if (!length(nm) || length(nm) > 48 || match(nm, /[\x01-\x1f\x7f]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字不对（不能有 / \\ : * ? " < > | 这些符号）');
+			if (!length(nm) || length(nm) > 48 || match(nm, /[[:cntrl:]]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字不对（不能有 / \\ : * ? " < > | 这些符号）');
 			if (!match(p, SS_SHARE_DIR) || match(p, /(^|\/)\.\.?(\/|$)/)) die('只能共享 /mnt、/media 下面的文件夹（插的硬盘、U 盘）');
 			let st = stat(SS_ROOT + p);
 			if (!st || st.type != 'directory') die('没有这个文件夹：' + p);
@@ -7676,7 +7676,7 @@ P.wisp_set = function(a) {
 		for (let r in ws.radios) if (r.id == a?.radio) x = r;
 		if (!x || (x.band != '2g' && x.band != '5g')) die('没有这个频段');
 		let ssid = '' + (a?.ssid ?? '');
-		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[\x01-\x1f\x7f]/)) die('Wi-Fi 名字不对');
+		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[[:cntrl:]]/)) die('Wi-Fi 名字不对');
 		let enc = a?.enc ?? 'psk2';
 		if (index(['none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae'], enc) < 0) die('这种加密方式连不了（企业认证、WEP 不支持）');
 		if (enc == 'sae' && !wisp_sae_ok()) compat_die('wisp_sae', '上级 Wi-Fi 只用 WPA3，这台路由器的无线组件不支持');
@@ -7684,7 +7684,7 @@ P.wisp_set = function(a) {
 		if (enc != 'none' && enc != 'owe') {
 			if (!length(key) && m && m.ssid == ssid && length(m.key ?? '')) key = m.key; // 同一个 Wi-Fi 重新连：密码不填就用原来的
 			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
-			if (match(key, /[\x01-\x1f\x7f]/)) die('密码里有不能用的字符');
+			if (match(key, /[[:cntrl:]]/)) die('密码里有不能用的字符');
 		}
 		// 中继放到另一个频段：先把原来那个去掉，信道改回去
 		if (m && m.device != x.id) { del('wireless.' + WISP_IF); if (length(m.cmcp_ch ?? '')) set('wireless.' + m.device + '.channel', m.cmcp_ch); m = null; }
@@ -10356,7 +10356,7 @@ function xp_set_dev(o, a) {
 	if (a.op == 'ddel') l = filter(l, (x) => x.id != '' + a.id);
 	else {
 		let name = trim('' + (a.name ?? '')), ip = trim('' + (a.ip ?? '')), port = +a.port, path = trim('' + (a.path ?? '/')) || '/', mac = lc(trim('' + (a.mac ?? '')));
-		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
 		let bad = xp_ipok(ip); if (bad) die(bad);
 		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
@@ -10377,7 +10377,7 @@ P.xp_set = function(a) {
 	if (a?.op == 'del') l = filter(l, (x) => +x.port != +a.port);
 	else {
 		let name = trim('' + (a?.name ?? '')), port = +a?.port, path = trim('' + (a?.path ?? '/')) || '/';
-		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
 		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
 		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
@@ -10666,7 +10666,7 @@ P.wg_set = function(a) {
 		need_sudo(a, true);
 		if (!uci_get('network.cmcp_wg.private_key')) die('先开启加密通道');
 		let name = trim('' + a.add);
-		if (!length(name) || length(name) > 30 || match(name, /[<>"'\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 30 || match(name, /[<>"'[:cntrl:]]/)) die('名字不对');
 		let ps = wg_peers();
 		if (length(ps) >= 20) die('最多 20 台手机');
 		let net = wg_net(), used = {}, n = 0, id = 1;

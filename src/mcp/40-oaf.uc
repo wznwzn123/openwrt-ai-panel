@@ -64,7 +64,7 @@ P.oaf_rule = function(a) {
 		return P.oaf_get();
 	}
 	let name = trim('' + (a?.name ?? ''));
-	if (!length(name) || length(name) > 48 || match(name, /[\x01-\x1f\x7f<>"]/)) die('名字不对（最多 16 个字）');
+	if (!length(name) || length(name) > 48 || match(name, /[[:cntrl:]<>"]/)) die('名字不对（最多 16 个字）');
 	let mode = +a?.mode == 2 ? 2 : 1, mac = lc(trim('' + (a?.mac ?? '')));
 	if (mode == 1 && own_only()) die('你只能给自己的设备设规则');
 	if (mode == 2) { if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('选一台设备'); own_check(mac); }

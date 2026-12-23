@@ -108,7 +108,7 @@ P.svcsw_set = function(a) {
 		if (!K) die('没装文件共享');
 		if (x.add) {
 			let nm = trim('' + (x.add.name ?? '')), p = replace(trim('' + (x.add.path ?? '')), /\/+$/, '');
-			if (!length(nm) || length(nm) > 48 || match(nm, /[\x01-\x1f\x7f]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字不对（不能有 / \\ : * ? " < > | 这些符号）');
+			if (!length(nm) || length(nm) > 48 || match(nm, /[[:cntrl:]]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字不对（不能有 / \\ : * ? " < > | 这些符号）');
 			if (!match(p, SS_SHARE_DIR) || match(p, /(^|\/)\.\.?(\/|$)/)) die('只能共享 /mnt、/media 下面的文件夹（插的硬盘、U 盘）');
 			let st = stat(SS_ROOT + p);
 			if (!st || st.type != 'directory') die('没有这个文件夹：' + p);

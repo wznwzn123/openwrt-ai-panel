@@ -190,7 +190,7 @@ P.wg_set = function(a) {
 		need_sudo(a, true);
 		if (!uci_get('network.cmcp_wg.private_key')) die('先开启加密通道');
 		let name = trim('' + a.add);
-		if (!length(name) || length(name) > 30 || match(name, /[<>"'\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 30 || match(name, /[<>"'[:cntrl:]]/)) die('名字不对');
 		let ps = wg_peers();
 		if (length(ps) >= 20) die('最多 20 台手机');
 		let net = wg_net(), used = {}, n = 0, id = 1;

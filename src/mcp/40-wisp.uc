@@ -133,7 +133,7 @@ P.wisp_set = function(a) {
 		for (let r in ws.radios) if (r.id == a?.radio) x = r;
 		if (!x || (x.band != '2g' && x.band != '5g')) die('没有这个频段');
 		let ssid = '' + (a?.ssid ?? '');
-		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[\x01-\x1f\x7f]/)) die('Wi-Fi 名字不对');
+		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[[:cntrl:]]/)) die('Wi-Fi 名字不对');
 		let enc = a?.enc ?? 'psk2';
 		if (index(['none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae'], enc) < 0) die('这种加密方式连不了（企业认证、WEP 不支持）');
 		if (enc == 'sae' && !wisp_sae_ok()) compat_die('wisp_sae', '上级 Wi-Fi 只用 WPA3，这台路由器的无线组件不支持');
@@ -141,7 +141,7 @@ P.wisp_set = function(a) {
 		if (enc != 'none' && enc != 'owe') {
 			if (!length(key) && m && m.ssid == ssid && length(m.key ?? '')) key = m.key; // 同一个 Wi-Fi 重新连：密码不填就用原来的
 			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
-			if (match(key, /[\x01-\x1f\x7f]/)) die('密码里有不能用的字符');
+			if (match(key, /[[:cntrl:]]/)) die('密码里有不能用的字符');
 		}
 		// 中继放到另一个频段：先把原来那个去掉，信道改回去
 		if (m && m.device != x.id) { del('wireless.' + WISP_IF); if (length(m.cmcp_ch ?? '')) set('wireless.' + m.device + '.channel', m.cmcp_ch); m = null; }

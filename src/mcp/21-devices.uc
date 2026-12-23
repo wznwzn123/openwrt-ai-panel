@@ -81,7 +81,7 @@ P.dev_rename = function(a) {
 	if (type(d) != 'object') d = {};
 	let e = type(d[mac]) == 'object' ? d[mac] : {};
 	if (exists(a, 'name') || !exists(a, 'icon')) {
-		let name = trim(replace('' + (a.name ?? ''), /[\x01-\x1f\x7f]/g, ''));
+		let name = trim(replace('' + (a.name ?? ''), /[[:cntrl:]]/g, ''));
 		if (length(name) > 60) die('名字太长了，短一点（20 个字以内）');
 		if (length(name)) e.name = name; else delete e.name;
 	}

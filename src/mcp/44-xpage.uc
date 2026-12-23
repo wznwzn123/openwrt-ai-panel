@@ -176,7 +176,7 @@ function xp_set_dev(o, a) {
 	if (a.op == 'ddel') l = filter(l, (x) => x.id != '' + a.id);
 	else {
 		let name = trim('' + (a.name ?? '')), ip = trim('' + (a.ip ?? '')), port = +a.port, path = trim('' + (a.path ?? '/')) || '/', mac = lc(trim('' + (a.mac ?? '')));
-		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
 		let bad = xp_ipok(ip); if (bad) die(bad);
 		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
@@ -197,7 +197,7 @@ P.xp_set = function(a) {
 	if (a?.op == 'del') l = filter(l, (x) => +x.port != +a.port);
 	else {
 		let name = trim('' + (a?.name ?? '')), port = +a?.port, path = trim('' + (a?.path ?? '/')) || '/';
-		if (!length(name) || length(name) > 40 || match(name, /[<>"\x01-\x1f]/)) die('名字不对');
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
 		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
 		if (index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
 		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');

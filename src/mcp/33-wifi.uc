@@ -176,7 +176,7 @@ function key_check(k) {
 function ssid_check(s) {
 	if (!length(s)) die('Wi-Fi 名字不能是空的');
 	if (length(s) > 32) die('Wi-Fi 名字太长：最多 32 个字节（中文大约 10 个字）');
-	if (match(s, /[\x01-\x1f\x7f]/)) die('Wi-Fi 名字里有不能用的字符');
+	if (match(s, /[[:cntrl:]]/)) die('Wi-Fi 名字里有不能用的字符');
 }
 function ng_busy() {
 	let p = ng_pending();

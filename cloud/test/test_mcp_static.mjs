@@ -108,7 +108,9 @@ if (process.env.UCODE) {
 		if (/(?<![\w$.])(from|as)(?![\w$])(?!\s*:(?!:))/.test(l)) bad.push(`${path.basename(f)}:${i + 1} ${l.trim().slice(0, 70)}`);
 		if (/(?<![\w$.])unshift\(/.test(l)) bad.push(`${path.basename(f)}:${i + 1} unshift`);
 	});
-	ok('[路由器程序] 没用旧版 ucode（OpenWrt 22.03、23.05.0–23.05.2）不认的写法：变量叫 from / as、unshift', !bad.length, bad.join('；'));
+	// 22.03.0–22.03.2 的正则不认 \\x01 这种写法（会当成普通字母，把名字里的字删掉）：用 [[:cntrl:]]
+	for (const f of [...files.map((x) => path.join(dir, x)), path.join(dir, '../lib/lib.uc'), ...bins]) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (!/^\s*(\/\/|\*|\/\*)/.test(l) && /\/[^\/]*\\x[0-9a-f]{2}[^\/]*\/[gis]*/.test(l.replace(/\/\/ .*$/, ''))) bad.push(`${path.basename(f)}:${i + 1} 正则里的 \\x`); });
+	ok('[路由器程序] 没用旧版 ucode（OpenWrt 22.03、23.05.0–23.05.2）不认的写法：变量叫 from / as、unshift、正则里的 \\x01', !bad.length, bad.join('；'));
 }
 console.log(results.map(([n, c, note]) => (c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '（' + String(note).slice(0, 600) + '）')).join('\n'));
 const pass = results.filter((x) => x[1]).length;

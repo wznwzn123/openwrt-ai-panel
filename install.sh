@@ -421,6 +421,8 @@ uc_arch() {
 # 结果用拼出来的字（出错时 ucode 会把程序原文打出来，原文里不能直接有「通过」的字样）
 UC_TRY='let fs = require("fs"), uci = require("uci"); print((type(fs.readfile) == "function" && type(uci.cursor) == "function") ? "UCODE" + "-PASS" : "UCODE" + "-BAD");'
 uc_ok() { if [ -n "$CMCP_UCCHROOT" ]; then chroot "$CMCP_UCCHROOT" /usr/bin/ucode -e "$UC_TRY" 2>&1; else $RT/usr/bin/ucode -e "$UC_TRY" 2>&1; fi; }
+# 系统自带的 ucode 是不是太旧：OpenWrt 22.03.0–22.03.2 的没有 slice、正则不认 \d，面板跑不起来（12/23）。明确回答 OLD 才算，跑不出结果的照旧往下装
+uc_old() { [ "$($RT/usr/bin/ucode -e 'print(type(slice) == "function" && match("5", /\d/) ? "NEW" : "OLD");' 2>/dev/null)" = OLD ]; }
 # 系统里有没有这个库（几个可能的位置，有一个就算有）
 uc_has() { local f; for f in "$@"; do [ -e "$f" ] && return 0; done; return 1; }
 ucode_fetch() {
@@ -637,6 +639,12 @@ if [ -n "$need" ]; then
 			fi
 		fi
 	fi
+fi
+if [ "$UC_PRIV" = 0 ] && [ -z "$CMCP_UCCHROOT" ] && uc_old; then
+	warn "系统自带的 ucode 太旧（OpenWrt 22.03.0 到 22.03.2 是这样），给面板单独装一套（系统原有的不动）"
+	ucode_private || die "系统自带的 ucode 太旧，给面板单独装也没成：$UCWHY。把固件升级到 OpenWrt 22.03.3 或更新再装"
+	UC_PRIV=1
+	ok "面板自带的 ucode 装好了，校验通过，试运行正常（只给面板用，系统原有的 ucode 没动）"
 fi
 # cloudflared（远程访问必需，约 30 MB）：闪存放得下就装进闪存（跟以前一样）；
 # 放不下、或者软件源里没有，但内存够的，用小闪存模式：不装进闪存，开机时下载到内存里运行

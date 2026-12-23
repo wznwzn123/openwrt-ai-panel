@@ -165,7 +165,7 @@ function name_clean(s) {
 	if (match(s, /%[0-9A-Fa-f][0-9A-Fa-f]/)) s = replace(s, /%([0-9A-Fa-f][0-9A-Fa-f])/g, (m, h) => chr(hex(h)));
 	if (match(s, /\\[0-7][0-7][0-7]/)) s = replace(s, /\\([0-7][0-7][0-7])/g, (m, o) => chr(oct3(o)));
 	if (match(s, /\\x[0-9A-Fa-f][0-9A-Fa-f]/)) s = replace(s, /\\x([0-9A-Fa-f][0-9A-Fa-f])/g, (m, h) => chr(hex(h)));
-	s = trim(replace(s, /[\x01-\x1f\x7f]/g, ''));
+	s = trim(replace(s, /[[:cntrl:]]/g, ''));
 	return length(s) ? s : null;
 }
 // 显示用的名字：改过的 → 静态分配起的 → DHCP 报上来的（解码后）
