@@ -261,8 +261,9 @@ P.black_setup = function(a) {
 	}
 	let c = ucur();
 	if (c.get('openclash', 'config', 'enable_custom_clash_rules') != '1') { c.set('openclash', 'config', 'enable_custom_clash_rules', '1'); c.commit('openclash'); }
-	if (a.restart) restart_openclash_bg();
-	return { ok: true, restarting: !!a.restart };
+	let hot = false; for (let f in HOT_HOOK) try { if (f()) hot = true; } catch (e) {}
+	if (a.restart && !hot) restart_openclash_bg();
+	return { ok: true, restarting: !!a.restart && !hot, hot };
 };
 
 P.black_set = function(a) {

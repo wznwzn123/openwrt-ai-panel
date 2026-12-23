@@ -105,9 +105,19 @@ function splByp(k, id, t) {
 	const head = `${px} 开着「绕过中国大陆」\n`;
 	if (k === 'geo') return id === 'CN' ? { tag: '不生效', lock: `开着「绕过中国大陆」 选代理不生效\n要走代理 先在 ${px} 里关掉它` } : null;
 	if (k === 'dev') return { tag: '可能受绕过大陆影响', msg: head + '这台设备访问大陆网站还是直连' };
-	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '可能受绕过大陆影响', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表'} 重启后生效\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
+	if (b.fix === 'ocpass' || b.fix === 'pwproxy') return { tag: '可能受绕过大陆影响', msg: head + `网址会加进${b.fix === 'ocpass' ? '「不绕过」名单' : '代理列表 重启后生效'}\n自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连` };
 	if (b.fix === 'list') return { tag: '可能受绕过大陆影响', msg: head + '自己查 DNS 的 App（比如微博）连大陆 IP 的部分还是直连' };
 	return { tag: '可能受绕过大陆影响', msg: head + `连大陆 IP 的部分不走代理\n要全部走代理 在 ${px} 里关掉它` };
+}
+// 还没生效的写什么时候生效：start 刚启动、busy 配置正在更新、mem 内存不够，路由器每分钟自己再试；别的要重启
+const splWhen = (d, v) => d.why ? `稍后自动${v}` : `重启 ${SPL_PX(d)} 后${v}`;
+function splPendHtml(d) {
+	clearTimeout(SPL.pt);
+	if (!d.pending) return '';
+	const t = { start: `${SPL_PX(d)} 刚启动 1 分钟内自动生效`, busy: '配置正在更新 稍后自动生效', mem: '内存不够 稍后自动再试' }[d.why];
+	// 自己会好的：开着这一页就隔一会儿看一次，好了提示自己收起来
+	if (t) SPL.pt = setTimeout(async () => { if (page !== 'split' || document.hidden || document.querySelector('.modal')) { if (page === 'split') splRender(); return; } try { const n = await P('split_get', {}, 20000); if (page !== 'split') return; const ok = !n.pending; SPL.d = n; splRender(); if (ok) toast('分流已生效'); } catch (e) { if (page === 'split') splRender(); } }, 15000);
+	return `<div class="notice w splpend" data-k="splpend" style="margin-top:12px"><span>${t || `重启 ${SPL_PX(d)} 后生效`}</span>${!t || d.why === 'mem' ? '<button class="btn sm" id="splRs" type="button">现在重启</button>' : ''}</div>`;
 }
 // 选了代理时弹确认框：点「照样设置」才保存
 async function splBypOk(k, id, t, name, doms) {
@@ -168,7 +178,7 @@ function splRender() {
 	// 国家地区这一栏只有设过的才显示（用户 11/28：没设过的看不到；设过的照常生效）
 	const geo = Object.values(d.geo || {}).some(Boolean);
 	if (!geo && SPL.tab === 'geo') SPL.tab = 'dev';
-	$('splBody').innerHTML = `${d.pending ? `<div class="notice w splpend" style="margin-top:12px"><span>重启 ${SPL_PX(d)} 后生效</span><button class="btn sm" id="splRs" type="button">现在重启</button></div>` : ''}
+	$('splBody').innerHTML = `${splPendHtml(d)}
 		${d.live || !splClash(d) ? '' : `<div class="notice" style="margin-top:12px">${SPL_PX(d)} 没在运行，策略组是从配置文件里读的，现在选不了节点</div>`}${nd}${mv}${splPvHtml(d)}
 		${cap.dev === false && SPL.tab === 'dev' ? `<div class="notice" style="margin-top:12px">这个版本的 ${esc(SPL_PX(d))} 不能按设备分流 升级后再设</div>` : ''}
 		<div class="spltabs${geo ? '' : ' three'}" id="splTab" data-k="spltab" role="tablist">${[['dev', '设备'], ['app', '软件'], ['site', '网站'], ...(geo ? [['geo', '国家地区']] : [])].map(([k, t]) => `<button type="button" role="tab" aria-selected="${SPL.tab === k}" class="${SPL.tab === k ? 'on' : ''}" data-st="${k}">${t}</button>`).join('')}</div>
@@ -320,7 +330,7 @@ async function splOwnMove(keys) {
 		const r = await P('split_own_move', { keys }, 30000);
 		SPL.d = r; splRender();
 		const sk = r.skip || [];
-		toast(`已交给分流管 ${r.movedN || 0} 条` + (r.pending ? ` 重启 ${SPL_PX(r)} 后生效` : '') + (sk.length ? ` ${sk.length} 条搬不了：${sk[0]}` : ''));
+		toast(`已交给分流管 ${r.movedN || 0} 条` + (r.pending ? ' ' + splWhen(r, '生效') : '') + (sk.length ? ` ${sk.length} 条搬不了：${sk[0]}` : ''));
 	} catch (e) { toast(e.message, true); }
 }
 async function splPick(k, id) {
@@ -537,7 +547,7 @@ $('splBody').addEventListener('click', async (e) => {
 	const bk = e.target.closest('[data-spback]');
 	if (bk) return busy(bk, async () => {
 		const n = bk.dataset.spback;
-		if (await splSave({ back: n })) toast(SPL.d.pending ? `重启 ${SPL_PX(SPL.d)} 后换回` : `已换回「${n}」`);
+		if (await splSave({ back: n })) toast(SPL.d.pending ? splWhen(SPL.d, '换回') : `已换回「${n}」`);
 	}, '测试中');
 	if (e.target.closest('#splMvX')) {
 		const old = SPL.d.moved;

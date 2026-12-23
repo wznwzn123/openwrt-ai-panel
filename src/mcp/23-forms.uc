@@ -453,6 +453,8 @@ function bl_save(l) { writefile(BL_FILE + '.tmp', sprintf('%J', l)); rename(BL_F
 // 规则集的内容在共用库里生成（cmcp-route 也要用）：不走代理的设备、路由器自己的隧道、面板走直连时的面板域名
 // BL_HOOK：名单变了以后还要做的（48-nikki.uc：同步到 Nikki 的访问控制）；写在后面文件里的函数这里调不到，用钩子
 const BL_HOOK = [];
+// 不重启就把自定义规则里面板那几行加进正在跑的 OpenClash（42-split.uc 的 sp_hot_now）；返回 true = 已经生效
+const HOT_HOOK = [];
 function bl_write_ruleset(l) { CL.bl_ruleset_write(); for (let f in BL_HOOK) try { f(true); } catch (e) {} }
 function bl_custom_ready() { return index(readfile(BL_CUSTOM) ?? '', BL_MARK) >= 0; }
 function bl_live() { try { let r = api('GET', '/providers/rules', null, 4); return !!(r?.providers?.[BL_PROVIDER]); } catch (e) { return false; } }

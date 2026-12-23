@@ -576,8 +576,9 @@ async function blackToggle(d, on, btn) {
 	}, false);
 }
 async function blackSetup() {
-	if (!(await confirmBox('启用「不走代理」', '第一次使用需要把这条规则加到「优先匹配」自定义规则里，并重启 OpenClash 一次（断网 10–30 秒）。之后添加、恢复都不用再重启。', '启用并重启'))) return;
-	await P('black_setup', { restart: true });
+	if (!(await confirmBox('启用「不走代理」', '往 OpenClash 的自定义规则里加一行。一般马上生效；换不了时会重启一次 OpenClash，断网 10–30 秒。', '启用'))) return;
+	const r = await P('black_setup', { restart: true });
+	if (!r.restarting) return toast('已启用');
 	toast('正在重启 OpenClash，完成后立即生效');
 	setStatus(false, '重启中'); watchJobs();
 }
