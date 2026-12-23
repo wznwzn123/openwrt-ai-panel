@@ -44,6 +44,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import androidx.core.content.FileProvider;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
@@ -53,6 +54,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import android.webkit.WebSettings;
@@ -137,6 +139,26 @@ public class MainActivity extends AppCompatActivity {
         fileCb.onReceiveValue(res);
         fileCb = null;
     });
+
+    // 6.4 面板里跟 AI 对话点「拍照」：直接打开相机，拍完的照片给网页（用户 12/23 17:2x：图片、视频、文件安卓、苹果、电脑都要适配）。
+    // 清单里写了相机权限（扫码用的），所以没给权限时要先问，不然打开相机会被系统拒绝
+    private Uri camUri;
+    private final ActivityResultLauncher<Uri> shot = registerForActivityResult(new ActivityResultContracts.TakePicture(), ok -> shotDone(Boolean.TRUE.equals(ok) && camUri != null ? new Uri[]{camUri} : null));
+    private final ActivityResultLauncher<String> camAsk = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
+        if (Boolean.TRUE.equals(ok)) takePhoto();
+        else { shotDone(null); toast("没有相机权限 在手机设置里打开"); }
+    });
+    private void shotDone(Uri[] u) { if (fileCb != null) { fileCb.onReceiveValue(u); fileCb = null; } }
+    private void takePhoto() {
+        try {
+            File d = new File(getCacheDir(), "shot");
+            if (!d.isDirectory() && !d.mkdirs()) throw new java.io.IOException("shot");
+            File[] old = d.listFiles(); // 以前拍的，网页早就读完了
+            if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 600000) f.delete();
+            camUri = FileProvider.getUriForFile(this, getPackageName() + ".shot", new File(d, System.currentTimeMillis() + ".jpg"));
+            shot.launch(camUri);
+        } catch (Exception e) { shotDone(null); toast("打不开相机"); }
+    }
 
     // 更新包下载完成后打开安装界面
     private final BroadcastReceiver onDownload = new BroadcastReceiver() {
@@ -428,6 +450,11 @@ public class MainActivity extends AppCompatActivity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
+                if (p.isCaptureEnabled() && p.getAcceptTypes().length > 0 && p.getAcceptTypes()[0].startsWith("image/")) {
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto();
+                    else camAsk.launch(android.Manifest.permission.CAMERA);
+                    return true;
+                }
                 try { picker.launch(p.createIntent()); } catch (Exception e) { fileCb = null; toast("打不开文件选择"); return false; }
                 return true;
             }

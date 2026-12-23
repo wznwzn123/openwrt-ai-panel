@@ -44,6 +44,14 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_speed_info" />
         </receiver>
+        <!-- 6.4 AI 对话里拍的照片：放 App 自己的缓存里，只给相机写、给面板网页读 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.shot"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shot_paths" />
+        </provider>
         <!-- 扫码界面跟着手机方向转，不强制横屏 -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
