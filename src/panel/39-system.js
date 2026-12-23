@@ -180,13 +180,24 @@ async function imgOpen(f, bad) {
 	}
 }
 const imgFile = (f) => f && (/^image\//.test(f.type || 'image/') || /\.hei[cf]$/i.test(f.name || ''));
+// 裁成正方形缩到 n×n（原图比 n 小就不放大）。大图一次缩到很小会发糊、有锯齿：先一半一半地缩，每次都用最好的画质
+function sqCrop(img, n) {
+	let sz = Math.min(img.naturalWidth, img.naturalHeight), x = (img.naturalWidth - sz) / 2, y = (img.naturalHeight - sz) / 2, src = img;
+	const to = (m) => {
+		const c = document.createElement('canvas'), g = c.getContext('2d');
+		c.width = c.height = m; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+		g.drawImage(src, x, y, sz, sz, 0, 0, m, m); src = c; x = y = 0; sz = m;
+	};
+	n = Math.max(1, Math.min(n, Math.round(sz)));
+	while (sz > n * 2) to(Math.max(n, Math.min(2048, Math.round(sz / 2))));
+	to(n);
+	return src;
+}
 // 选图标：内置的十几种，或者从相册选一张照片（裁成方形小图再传，不到 40 KB）
 async function devPhoto(f) {
 	const { img, done } = await imgOpen(f);
 	try {
-		const c = document.createElement('canvas'), n = 128, sz = Math.min(img.naturalWidth, img.naturalHeight);
-		c.width = c.height = n;
-		c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, n, n);
+		const c = sqCrop(img, 144);
 		for (const [t, q] of [['image/webp', 0.82], ['image/jpeg', 0.82], ['image/jpeg', 0.6]]) { const u = c.toDataURL(t, q); if (u.startsWith('data:' + t) && u.length < 40000) return u; }
 		throw new Error('图片太大了，换一张试试');
 	} finally { done(); }
@@ -2729,14 +2740,12 @@ function mpDraw() {
 		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁上';
 	}, 1000);
 }
-// 头像：裁成正方形、缩小、压缩（小于 60 KB）
+// 头像：裁成正方形、缩小、压缩（小于 60 KB）。存 320：主页上显示 84 点，手机屏幕一个点是 3 到 3.5 个像素，存 160 会被放大一半多，看着糊（用户 12/24 00:23）
 async function mpAvatar(f) {
 	const { img, done } = await imgOpen(f);
 	try {
-		const c = document.createElement('canvas'), n = 160, sz = Math.min(img.naturalWidth, img.naturalHeight);
-		c.width = c.height = n;
-		c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, n, n);
-		for (const [t, q] of [['image/webp', 0.85], ['image/jpeg', 0.85], ['image/jpeg', 0.6]]) { const d = c.toDataURL(t, q); if (d.startsWith('data:' + t) && d.length < 60000) return d; }
+		const c = sqCrop(img, 320);
+		for (const [t, q] of [['image/webp', 0.9], ['image/webp', 0.8], ['image/webp', 0.65], ['image/jpeg', 0.9], ['image/jpeg', 0.8], ['image/jpeg', 0.6]]) { const d = c.toDataURL(t, q); if (d.startsWith('data:' + t) && d.length < 60000) return d; }
 		throw new Error('图片太大了，换一张小一点的');
 	} finally { done(); }
 }

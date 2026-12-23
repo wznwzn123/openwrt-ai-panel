@@ -47,6 +47,7 @@ try {
 	const c = r.list.find((x) => x.n === 'claude-ai');
 	ok('调工具：按 User-Agent 更新这个 AI 的时间', c && Date.now() / 1000 - c.t < 10, JSON.stringify(r.list));
 	ok('调工具不写闪存（一天内）', rd(E).find((x) => x.n === 'claude-ai').ft === ft0);
+	await new Promise((z) => setTimeout(z, 1100)); // 时间按秒记：同一秒里的谁排前面不一定
 	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'unknown-ua');
 	r = await clients();
 	ok('12/08 没握手过的 User-Agent 调工具：也记一笔，认不出写「AI」', r.list.length === 3 && r.list[0].n === 'AI', JSON.stringify(r.list));

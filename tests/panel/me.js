@@ -118,6 +118,9 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-mp="av"]')]);
 		await fc.setFiles(path.join(__dirname, '..', '..', 'cloud', 'test', 'fixtures', 'shot.png')); await W(1500);
 		ok('换头像：裁小压缩后上传（不用验证码）' + T, /^data:image\/(webp|jpeg);base64,/.test(F.avatar) && F.avatar.length < 60000, F.avatar.slice(0, 30));
+		// 用户 12/24：换完头像很糊（以前缩到 160，手机上要用 250 多像素）。现在最多存 320，原图小的照原图（这张短边 240）
+		const avn = await page.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return i.naturalWidth + 'x' + i.naturalHeight; }, F.avatar);
+		ok('换头像：存得够清楚，不再缩到 160' + T, avn === '240x240', avn);
 		// 敏感信息：发验证码 → 输错（输满 6 位自动核对）→ 去邮箱复制验证码再回来（自动刷新）→ 关掉重开 → 输对
 		const sc0 = calls.filter((c) => c.m === 'fam' && c.p.op === 'sudo_code').length;
 		await page.click('#meBox [data-cwrap] [data-send]'); await W(700);

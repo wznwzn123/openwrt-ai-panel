@@ -16,17 +16,22 @@ const loaded = ref(false)
 onMounted(async () => {
   try { const r = await get<{ name: string; avatar: string }>('devprofile'); name.value = r.name === '开发者' ? '' : r.name; avatar.value = r.avatar; loaded.value = true } catch (e) { toastError(e, '读不出来') }
 })
-// 裁成正方形、缩到 192×192、压缩（能用 webp 就用 webp）
+// 裁成正方形、缩到 320×320、压缩（能用 webp 就用 webp）：跟账号页的头像一样，存小了手机上会糊
 function square(f: File): Promise<string> {
   return new Promise((ok, no) => {
     if (!/^image\//.test(f.type || '')) return no(new Error('只能选图片'))
     const r = new FileReader(), im = new Image()
     im.onload = () => {
-      const S = 192, c = document.createElement('canvas'); c.width = c.height = S
-      const g = c.getContext('2d')!, m = Math.min(im.naturalWidth, im.naturalHeight)
-      g.fillStyle = '#131a17'; g.fillRect(0, 0, S, S)
-      g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, S, S)
-      let q = 0.86, d = c.toDataURL('image/webp', q)
+      let c = document.createElement('canvas'), src: CanvasImageSource = im, m = Math.min(im.naturalWidth, im.naturalHeight), x = (im.naturalWidth - m) / 2, y = (im.naturalHeight - m) / 2
+      const S = Math.max(1, Math.min(320, Math.round(m)))
+      const to = (n: number) => {
+        c = document.createElement('canvas'); c.width = c.height = n
+        const g = c.getContext('2d')!; g.fillStyle = '#131a17'; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'
+        g.drawImage(src, x, y, m, m, 0, 0, n, n); src = c; m = n; x = y = 0
+      }
+      while (m > S * 2) to(Math.max(S, Math.min(2048, Math.round(m / 2))))
+      to(S)
+      let q = 0.9, d = c.toDataURL('image/webp', q)
       if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', q)
       while (d.length > 58000 && q > 0.4) { q -= 0.12; d = d.startsWith('data:image/webp') ? c.toDataURL('image/webp', q) : c.toDataURL('image/jpeg', q) }
       d.length > 58000 ? no(new Error('图片太复杂了，换一张试试')) : ok(d)
