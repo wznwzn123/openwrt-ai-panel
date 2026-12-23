@@ -800,7 +800,7 @@ T.run_command = function(a) {
 	if (t > 110) t = 110;
 	let has_to = length(trim(sh('command -v timeout').out)) > 0;
 	let r = sh(has_to ? sprintf('timeout %d sh -c %s', t, shq(a.command)) : 'sh -c ' + shq(a.command));
-	let out = r.out;
+	let out = join(' ', split(r.out, '\0')); // 空字符换成空格：不然下面 sprintf 到空字符就停，后面的都没了（比如 cat /proc/…/cmdline）
 	if (length(out) > 40000) out = substr(out, 0, 40000) + '\n……（输出过长已截断）';
 	return sprintf('退出码 %d%s\n%s', r.code, r.code == 124 || r.code == 143 ? '（超时被终止）' : '', out);
 };

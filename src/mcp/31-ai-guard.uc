@@ -8,6 +8,7 @@
 const AI_ASK = '/tmp/cmcp_ai_ask.json';
 const AI_TTL = 300, AI_LOCK = '/tmp/cmcp_ai_wait';
 const AI_WAIT = +(getenv('CMCP_AI_WAIT') ?? '') || 30; // 测试用的环境变量（网页请求改不了 CGI 的环境变量）
+let AI_W = null; // 6.4 面板里的 AI 对话（50-aichat.uc）：后台跑的，等确认换成在对话里点（AI_W.wait）
 let AI_STOP = false; // 这次不是出错，是在等确认 / 被挡下（回给 AI 的话前面不加「出错：」）
 const AI_READ = { router_status: 1, list_proxy_groups: 1, test_delay: 1, list_connections: 1, list_rules: 1, get_logs: 1, get_custom_rules: 1, openclash_log: 1,
 	oaf_show: 1, oaf_find_app: 1, system_info: 1, net_speed: 1, device_list: 1, network_info: 1, list_services: 1, firewall_overview: 1, uci_show: 1, system_log: 1 };
@@ -68,7 +69,7 @@ function ro_command(cmd) {
    - 所有档位：AI 工具的输出里出现密钥原文都换成 ******（完全放开、永久允许执行任何命令时能换着花样读，挡不死，只防原样出现）
    - 要确认的命令碰到密钥：手机确认卡第一行写「会读到密钥」
    Wi-Fi 密码、宽带拨号密码不挡（用户 17:3x 定）。测试：cloud/test/test_cgi_aisec.mjs */
-const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes'];
+const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json'];
 const SEC_READ = { cat: 1, head: 1, tail: 1, grep: 1, egrep: 1, fgrep: 1, cut: 1, sort: 1, uniq: 1 }; // 会把文件内容输出来的只看命令
 let AI_SEC_WHY = null; // 这次为什么要确认（碰到了哪个密钥），给挡下时的话和确认卡用
 function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路径、~）展开后的真实路径；不存在的读不到，不管
@@ -85,7 +86,7 @@ function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路�
 }
 function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着密钥 / null
 	for (let f in SEC_FILES) if (p == etc + '/' + f) return 'secret';
-	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode') return 'secret';
+	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/') return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(mem|fd\/.*)/)) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(cmdline|environ)/)) return 'mixed';
 	if (substr(p, 0, length(etc) + 12) == etc + '/uci-backup/') return 'mixed';
@@ -107,7 +108,8 @@ function sec_vals() {
 	for (let f in ['hub.conf', 'cloud.conf'])
 		for (let l in split(rd(f), '\n')) { let m = re_all(l, /[A-Za-z_]+=(.*)/); if (m && !match(m[1], /^https?:/)) add(m[1], 12); }
 	// 手机钥匙存在 devices.json 每台手机的 s 里；自建版联系开发者的身份在 chat.conf 的 ckey
-	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
+	// 6.4 AI 对话：用户自己的 API Key、ChatGPT 账号的钥匙（aichat.json）
+	for (let f in ['chat.conf', 'devices.json', 'wg.json', 'aichat.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
 	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
 	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
 	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
@@ -189,7 +191,7 @@ function ai_sec_cmd(cmd) {
 // 要确认的命令（什么都能写）：按字面猜会不会碰到密钥，只用来在确认卡上提醒
 function sec_hint(cmd) {
 	cmd = '' + (cmd ?? '');
-	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'uci-backup', 'private_key', 'preshared_key']])
+	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', 'uci-backup', 'private_key', 'preshared_key']])
 		for (let f in l) if (index(cmd, f) >= 0) return f;
 	if (match(cmd, /\/proc\/[^ ]*\/(environ|cmdline|mem|fd)/)) return '进程的命令行和环境变量';
 	return null;
@@ -280,13 +282,21 @@ function ai_read() {
 function ai_write(o) { cmcp_writej(AI_ASK, o); sh('chmod 600 ' + AI_ASK + ' 2>/dev/null'); }
 function ai_find(o, id) { for (let x in o.list) if (x.id == id) return x; return null; }
 function ai_stop(msg) { AI_STOP = true; die(msg); }
+function ai_push(x) {
+	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 想要：' + x.title), shq('点开面板确认，点「允许」才会执行，5 分钟内有效。' + (length(x.detail) ? '\n' + substr(x.detail, 0, 120) : '')), shq('aiask-' + x.id))); } catch (e) {}
+}
 
+// 告诉 AI 这是什么、哪些事要小心（AI 连接器握手和面板里的 AI 对话共用）
+function ai_instr() {
+	return '这是用户家里 OpenWrt 路由器（可能装有 OpenClash、OAF 应用过滤等插件，先用工具查看实际情况）的完整管理工具，可查看状态、设备、网速，控制服务，读写任意 uci 配置，执行命令。断网类操作（改 network/firewall、重启路由器或网络、停止服务）一旦出错，用户会失去网络、你也会失去连接，执行前必须说明影响并得到用户确认。修改规则前先 get_custom_rules 读取原文件并在其基础上修改；节点名必须用 list_proxy_groups 返回的准确名称（含国旗和空格）。set_custom_rules / restart_openclash 会让网络中断 10–30 秒，执行前告诉用户。';
+}
+const AI_INSTR_SEC = '\n这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看：碰到这些文件的命令要用户确认（只读时不能执行），输出里的密钥换成 ******。';
 /* 工具调用前问一下：能直接做就返回；要等确认就推送到手机，最多等 30 秒；等不到就让 AI 稍后原样再调一次 */
 function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
 	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
-	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里把「AI 能做什么」改成「危险操作要确认」。');
+	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点对话最上面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里') + '把「AI 能做什么」改成「危险操作要确认」。');
 	if (cls == 'light') return;
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
 	let p1 = ai_pkey_one(name, a);
@@ -295,25 +305,28 @@ function ai_gate(name, a) {
 		return;
 	}
 	// 同样的请求已经在等 / 已经批准：接着用这条（不会重复推送）
-	for (let y in o.list) if (y.name == name && y.args == args && (y.st == 'wait' || y.st == 'ok') && y.exp > now) x = y;
+	for (let y in o.list) if (y.name == name && y.args == args && (y.st == 'wait' || y.st == 'ok') && y.exp > now && (y.src ?? '') == (AI_W ? 'chat' : '')) x = y;
 	if (!x) {
 		let w = length(filter(o.list, (y) => y.st == 'wait'));
 		if (w >= 10) ai_stop('手机上已经有 10 个请求在等确认了，请用户先在手机面板里处理。');
 		let sw = name == 'run_command' ? (AI_SEC_WHY ?? sec_hint(a?.command)) : null;
-		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: (sw ? '会读到密钥：' + sw + '\n' : '') + ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
+		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: (sw ? '会读到密钥：' + sw + '\n' : '') + ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(AI_W ? { src: 'chat' } : {}), ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
 		push(o.list, x); ai_write(o);
-		try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 想要：' + x.title), shq('点开面板确认，点「允许」才会执行，5 分钟内有效。' + (length(x.detail) ? '\n' + substr(x.detail, 0, 120) : '')), shq('aiask-' + x.id))); } catch (e) {}
+		if (!AI_W) ai_push(x);
 	}
 	let id = x.id;
 	// 面板服务同时只能处理 4 个请求：同一时间只让一个请求在这里等，别的直接让 AI 稍后再调（免得把手机面板堵住）
 	let lk = stat(AI_LOCK);
 	if (lk && time() - lk.mtime > AI_WAIT + 10) sh('rmdir ' + AI_LOCK + ' 2>/dev/null');
-	if (x.st == 'wait' && mkdir(AI_LOCK)) {
+	if (AI_W) { if (x.st == 'wait') x = AI_W.wait(id); }
+	else if (x.st == 'wait' && mkdir(AI_LOCK)) {
 		try { for (let i = 0; i < AI_WAIT && x.st == 'wait'; i++) { sh('sleep 1'); x = ai_find(ai_read(), id) ?? { st: 'exp' }; } }
 		catch (e) {}
 		sh('rmdir ' + AI_LOCK + ' 2>/dev/null');
 	}
 	if (x.st == 'ok') { o = ai_read(); let z = ai_find(o, id); if (z) { z.st = 'done'; z.done = time(); ai_write(o); } return; }
+	if (x.st == 'stop') ai_stop('没有执行：用户停掉了。');
+	if (AI_W && x.st != 'no') ai_stop('用户 5 分钟没有确认，这一步没有执行。');
 	if (x.st == 'no') ai_stop('用户在手机上点了「拒绝」，这一步没有执行。');
 	if (x.st == 'wait') ai_stop('这一步要用户在手机上确认：已经推送到手机（没开推送的打开手机面板也会弹出来），点「允许」才执行，5 分钟内有效。请告诉用户去手机上确认，确认后再原样调用一次这个工具（参数完全一样）。');
 	ai_stop('这个请求过期了（5 分钟内没确认），没有执行。需要的话再调用一次，会重新发到手机上。');
@@ -322,7 +335,7 @@ function ai_gate(name, a) {
 /* 面板：看在等确认的请求、允许 / 拒绝（主账号和有「完全控制」的家人才行，见 FAM_GROUPS 的 net） */
 P.ai_asks = function(a) {
 	let o = ai_read(), ai = conf().ai !== false;
-	return { ai, mode: ai_mode(), list: map(slice(o.list, -10), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null })) };
+	return { ai, mode: ai_mode(), list: map(slice(o.list, -10), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null })) };
 };
 P.ai_answer = function(a) {
 	let o = ai_read(), x = ai_find(o, '' + (a?.id ?? ''));
