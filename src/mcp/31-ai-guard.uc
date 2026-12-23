@@ -293,12 +293,14 @@ function ai_instr() {
 }
 const AI_INSTR_SEC = '\n这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看：碰到这些文件的命令要用户确认（只读时不能执行），输出里的密钥换成 ******。';
 /* 工具调用前问一下：能直接做就返回；要等确认就推送到手机，最多等 30 秒；等不到就让 AI 稍后原样再调一次 */
+const AI_PRE = {}; // 问用户之前先看一眼：注定做不成的直接说原因，不让用户白点一次「允许」（软件中心：驱动跟内核对不上，见 39-store.uc）
 function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
 	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
 	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里') + '把「AI 能做什么」改成「危险操作要确认」。');
 	if (cls == 'light') return;
+	if (AI_PRE[name]) AI_PRE[name](a);
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
 	let p1 = ai_pkey_one(name, a);
 	if (length(filter(ai_allows(), (y) => y.k == pk.k || (p1 && y.k == p1.k)))) {

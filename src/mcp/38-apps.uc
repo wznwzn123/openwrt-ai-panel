@@ -35,6 +35,8 @@ function app_kv(b, sep) {
 	return o;
 }
 function app_dep_names(s) { let o = []; for (let d in split(s ?? '', /[, ]+/)) { d = replace(d, /[<>=~].*$/, ''); if (re_all(d, /^[A-Za-z0-9_.+-]+$/) && !match(d, /^so:|^cmd:|^pc:/)) push(o, d); } return o; }
+const APP_PROV = {}; // 装着的包提供的别名（Provides）：软件中心看依赖齐不齐时用
+function app_prov(s) { if (s) for (let d in app_dep_names(s)) APP_PROV[d] = 1; }
 function app_scan() {
 	let pm = app_pm();
 	if (!pm) die('没有 opkg 或 apk');
@@ -44,6 +46,7 @@ function app_scan() {
 			let k = app_kv(b, ':'), n = k.Package;
 			if (!n || !match(k.Status ?? '', /installed/)) continue;
 			let c = app_kv(readfile(APP_ROOT + '/usr/lib/opkg/info/' + n + '.control') ?? '', ':');
+			app_prov(k.Provides ?? c.Provides);
 			push(L, { name: n, ver: k.Version ?? c.Version ?? '', at: +k['Installed-Time'] || null, size: +(c['Installed-Size'] ?? k['Installed-Size'] ?? 0) || 0,
 				desc: split(c.Description ?? k.Description ?? '', '\n')[0], deps: app_dep_names(k.Depends ?? c.Depends),
 				auto: (k['Auto-Installed'] ?? '') == 'yes', rom: !!stat(APP_ROOT + '/rom/usr/lib/opkg/info/' + n + '.control') });
@@ -57,6 +60,7 @@ function app_scan() {
 		for (let b in app_blocks('/lib/apk/db/installed')) {
 			let k = app_kv(b, ':'), n = k.P;
 			if (!n) continue;
+			app_prov(k.p);
 			let st = stat(APP_ROOT + '/lib/apk/packages/' + n + '.list'), at = st?.mtime ?? null;
 			if (!at) { if (!seen[n]) { seen[n] = fresh ? -1 : now; ch = true; } at = seen[n] > 0 ? seen[n] : null; }
 			push(L, { name: n, ver: k.V ?? '', at, size: +(k.I ?? 0) || 0, desc: k.T ?? '', deps: app_dep_names(k.D),
