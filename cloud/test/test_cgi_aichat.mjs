@@ -24,7 +24,9 @@ fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(32)]: { exp
 const SU = 's'.repeat(32);
 
 /* 假厂家：每个请求记下来，按 plan 里排的回 */
-const reqs = [], tries = []; let plan = [], badEff = '', stuck = false, echo = '';
+const reqs = [], tries = []; let plan = [], badEff = '', stuck = false, echo = '', bind = null; // bind：照 Claude 新模型那样核对想过的内容前面有没有变过
+// 一块想过的内容前面有什么：说明、工具、每一句（不算 cache_control 和想过的内容本身）
+const pre = (j, mi, bi) => JSON.stringify([j.system, j.tools, j.messages.slice(0, mi + 1).map((m, i) => ({ role: m.role, content: m.content.slice(0, i === mi ? bi : undefined).filter((z) => !/thinking/.test(z.type)) }))], (k, v) => (k === 'cache_control' ? undefined : v));
 const sse = (res, arr, end = true) => { for (const x of arr) res.write('data: ' + (typeof x === 'string' ? x : JSON.stringify(x)) + '\n\n'); if (end) res.end(); };
 const oai = (d, f) => ({ id: 'x', model: 'deepseek-v9-flash-1214', choices: [{ index: 0, delta: d, finish_reason: f || null }] });
 const srv = http.createServer((q, res) => {
@@ -50,6 +52,17 @@ const srv = http.createServer((q, res) => {
 			if (/claude/.test(q.url)) return sse(res, [{ type: 'message_start', message: { model: j.model, usage: { input_tokens: 5 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '9.9' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } }]);
 			if (/openai/.test(q.url)) return sse(res, [{ type: 'response.output_text.delta', delta: '9.9' }, { type: 'response.completed', response: { model: j.model, reasoning: { effort: echo || e || 'medium' }, usage: { total_tokens: 30, output_tokens_details: { reasoning_tokens: rt } } } }]);
 			return sse(res, [{ model: rm, choices: [{ index: 0, delta: { content: '9.9' } }] }, { model: rm, choices: [], usage: { total_tokens: 10, completion_tokens_details: { reasoning_tokens: rt } } }, '[DONE]']);
+		}
+		if (bind && /claude/.test(q.url)) {
+			for (let mi = 0; mi < j.messages.length; mi++) for (let bi = 0; bi < j.messages[mi].content.length; bi++) {
+				const z = j.messages[mi].content[bi]; if (z.type !== 'thinking' || (!bind.always && bind.m[z.signature] === pre(j, mi, bi))) continue;
+				bind.bad++; res.writeHead(400, { 'content-type': 'application/json' });
+				return res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: `messages.${mi}.content.${bi}: Invalid \`signature\` in \`thinking\` block. The block is bound to a different conversation. Remove the block, or set \`thinking.block_binding.prefix_mismatch_behavior\` to "drop_block". That setting requires the \`thinking-binding-controls-2026-08-01\` value in the \`anthropic-beta\` header.` } }));
+			}
+			if (bind.always > 1) { res.writeHead(400); return res.end('{"error":{"message":"Invalid `signature` in `thinking` block. The block is bound to a different conversation."}}'); }
+			const sig = 'S' + ++bind.n; bind.m[sig] = pre({ ...j, messages: [...j.messages, { role: 'assistant', content: [] }] }, j.messages.length, 0);
+			res.writeHead(200, { 'content-type': 'text/event-stream' });
+			return sse(res, [{ type: 'message_start', message: { model: j.model, usage: { input_tokens: 9 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: '想' } }, { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: sig } }, { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: '答' + bind.n } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } }]);
 		}
 		const p = plan.shift();
 		if (!p) { res.writeHead(500); return res.end('{"error":{"message":"plan empty"}}'); }
@@ -270,6 +283,26 @@ q = reqs[1].j.messages; ok('Claude 工具结果带回去、思考块原样带回
 ok('从别家换过来：不带别家的思考内容', !reqs[0].raw.includes('reasoning_content'));
 plan = [{ ev: [{ type: 'message_start', message: { usage: {} } }, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }] }, { ev: [{ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }] }]; await P('aic_send', { cid: c2, text: '忙' }); r = await done(c2, 20000);
 ok('Claude 忙：试一次还不行就说清楚', plan.length === 0 && /那边出错了/.test(r.l[r.l.length - 1].t), r.l.slice(-1));
+
+/* ---- Claude 新模型核对想过的内容（用户 12/24 22:57：同一段问第二句就报「思考强度用不了」）---- */
+const two = (n) => String(n).padStart(2, '0'), when = (t) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+// 当成前面几句都是两分钟前问的：对话里存的时间、假厂家记下来的那份一起往前挪
+const older = (cid) => {
+	const f = M + '/aic/c_' + cid + '.json', c = JSON.parse(fs.readFileSync(f)); for (const z of c.l) if (z.r === 'u') z.at -= 120; fs.writeFileSync(f, JSON.stringify(c));
+	for (const k in bind.m) bind.m[k] = bind.m[k].replace(/20\d\d-\d\d-\d\d \d\d:\d\d/g, (t) => when(new Date(t.replace(' ', 'T') + ':00').getTime() / 1000 - 120));
+};
+bind = { m: {}, n: 0, bad: 0 }; r = await P('aic_send', { text: '第一句' }); const c5 = r.cid; r = await done(c5); ok('想过的内容：第一句能回', r.l[r.l.length - 1].t === '答1', r.l.slice(-1));
+older(c5); reqs.length = 0; await P('aic_send', { cid: c5, text: '第二句' }); r = await done(c5);
+ok('想过的内容：过两分钟问第二句，一次就过、想过的原样带回', r.l[r.l.length - 1].t === '答2' && bind.bad === 0 && reqs.length === 1 && reqs[0].raw.includes('"S1"'), [bind.bad, r.l.slice(-1)]);
+ok('说明里没有时间，时间在每句话后面', !/20\d\d-\d\d-\d\d/.test(reqs[0].j.system[0].text) && reqs[0].j.messages.filter((z) => z.role === 'user').every((z) => /（面板：20\d\d-\d\d-\d\d \d\d:\d\d）$/.test(z.content[z.content.length - 1].text)), reqs[0].j.messages);
+ok('面板上看不到加的时间', !r.l.some((z) => /（面板：/.test(z.t || '')), r.l);
+await P('aic_eff', { v: 'claude', e: 'high' }); await P('ai_mode', { mode: 'full', sudo: SU }); reqs.length = 0; await P('aic_send', { cid: c5, text: '第三句' }); r = await done(c5);
+ok('改了 AI 能做什么再问：自己去掉想过的重发一次，不报错', r.l[r.l.length - 1].t === '答3' && bind.bad === 1 && reqs.length === 2 && !/"thinking"/.test(JSON.stringify(reqs[1].j.messages)) && /答1/.test(reqs[1].raw) && /答2/.test(reqs[1].raw) && !r.l.some((z) => z.r === 'e'), [bind.bad, reqs.length, r.l.slice(-1)]);
+older(c5); reqs.length = 0; await P('aic_send', { cid: c5, text: '第四句' }); r = await done(c5);
+ok('重发以后接着聊：不再报，新想的照样带', r.l[r.l.length - 1].t === '答4' && bind.bad === 1 && reqs.length === 1 && reqs[0].raw.includes('"S3"') && !reqs[0].raw.includes('"S2"'), [bind.bad, r.l.slice(-1)]);
+bind.always = 2; await P('aic_send', { cid: c5, text: '第五句' }); r = await done(c5); q = r.l[r.l.length - 1];
+ok('去掉了还不行：让他开新对话，不说是思考强度', q.t === '这段对话接不上了 开个新对话' && /^400 /.test(q.d) && bind.bad === 2, [q, bind.bad]);
+bind = null; await P('ai_mode', { mode: 'ask', sudo: SU }); await P('aic_eff', { v: 'claude', e: '' }); await P('aic_hdel', { id: c5 });
 
 /* ---- 内存上限、清理 ---- */
 r = await P('aic_get'); ok('以前的对话列得出来', r.hist.length === 2 && r.hist[0].id === c2, r.hist);
