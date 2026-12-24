@@ -45,10 +45,10 @@ fetch() {
 	a=$(arch) || { log "不支持这个架构：$(uname -m)"; echo "不支持这个架构：$(uname -m)"; return 2; }
 	v=$(ver); s=$(want "$a")
 	[ -n "$v" ] && [ ${#s} -eq 64 ] || { log "安装包里没有 cloudflared 的校验值"; echo "安装包里没有 cloudflared 的校验值"; return 2; }
-	command -v sha256sum >/dev/null || { echo "没有 sha256sum，没法校验下载的程序"; return 2; }
+	command -v sha256sum >/dev/null || { echo "没有 sha256sum 无法校验下载的程序"; return 2; }
 	[ -x "$BIN" ] && [ "$(sum "$BIN")" = "$s" ] && return 0
 	mkdir -p "$DIR"
-	[ "$(tmpfree)" -ge 60 ] 2>/dev/null || { log "内存里空间不够（/tmp 剩 $(tmpfree) MB，要 60 MB）"; echo "内存里空间不够（/tmp 剩 $(tmpfree) MB，要 60 MB）"; return 1; }
+	[ "$(tmpfree)" -ge 60 ] 2>/dev/null || { log "内存空间不足（/tmp 剩余 $(tmpfree) MB 需要 60 MB）"; echo "内存空间不足（/tmp 剩余 $(tmpfree) MB 需要 60 MB）"; return 1; }
 	hub=${CFD_HUB:-$(sed -n 's/^HUB=//p' $D/hub.conf 2>/dev/null)}; hub=${hub:-https://yrlove520.com}; hub=${hub%/}
 	: > "$DIR/fetching"
 	# 先从官网下（国内连 GitHub 常常很慢），不行再直接从 GitHub 官方发布下
@@ -66,7 +66,7 @@ fetch() {
 		fi
 	done
 	rm -f "$BIN.part" "$DIR/fetching"
-	echo "下载 cloudflared 失败（官网和 GitHub 都没下成，详情：$LOG）"
+	echo "下载 cloudflared 失败（无法从官网和 GitHub 下载 详情 $LOG）"
 	return 1
 }
 

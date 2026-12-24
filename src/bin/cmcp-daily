@@ -23,15 +23,15 @@ for (let e in evs) if (e.lvl == 'ok' && e.kind in NET && e.from && e.to && e.to 
 if (length(outs)) {
 	let kinds = {}; for (let e in outs) kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
 	const KN = { wan: '宽带断开', net: '外网不通', tunnel: '隧道断开', boot: '意外重启', dns: 'DNS 故障', clash: '代理插件停止', panel: '面板服务' };
-	add(length(outs) >= 3 ? 'err' : 'warn', '过去 24 小时出问题 ' + length(outs) + ' 次' + (longest ? '，最长 ' + mins(longest) : ''),
+	add(length(outs) >= 3 ? 'err' : 'warn', '过去 24 小时异常 ' + length(outs) + ' 次' + (longest ? ' 最长 ' + mins(longest) : ''),
 		join('、', map(keys(kinds), (k) => (KN[k] ?? k) + ' ' + kinds[k] + ' 次')));
-} else add('ok', '过去 24 小时没有断线');
+} else add('ok', '过去 24 小时无断线');
 
 // 2) 内存
 let mi = readfile('/proc/meminfo') ?? '', av = int(+(match(mi, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024);
 let ooms = filter(evs, (e) => e.kind == 'mem' && e.lvl == 'err');
-if (length(ooms)) add('err', '内存耗尽 ' + length(ooms) + ' 次，系统强行结束过程序', ooms[0].detail);
-else if (av < 30) add('warn', '可用内存偏少：' + av + ' MB', '在「进程」页可以看是谁占的');
+if (length(ooms)) add('err', '内存耗尽 ' + length(ooms) + ' 次 系统结束了部分程序', ooms[0].detail);
+else if (av < 30) add('warn', '可用内存偏少 ' + av + ' MB', '可在「进程」页查看占用');
 else add('ok', '内存正常（可用 ' + av + ' MB）');
 
 // 3) 节点：OpenClash / Nikki 测当前节点；别的代理插件看在不在跑；没装就不提
@@ -44,14 +44,14 @@ let g = mg ? L.api('GET', '/proxies/' + L.enc(mg), null, 6).json : null;
 if (!pa) {}
 else if (pa.kind != 'clash') {
 	if (pa.running) add('ok', pa.name + ' 正在运行');
-	else if (pa.enabled) add('err', pa.name + ' 开着，但没在运行', '要走代理的网站会打不开，可以在面板概览里重启插件');
+	else if (pa.enabled) add('err', pa.name + ' 已开启但未运行', '需要代理的网站无法打开 可在面板概览中重启插件');
 }
 else if (g?.now) {
 	let d = +(L.api('GET', '/proxies/' + L.enc(g.now) + '/delay?timeout=5000&url=' + L.enc('https://www.gstatic.com/generate_204'), null, 8).json?.delay ?? 0);
 	let sw = filter(evs, (e) => e.kind == 'node');
-	if (d <= 0) add('err', '当前节点「' + g.now + '」测不通', ac.enabled ? '自动切换会处理' : '自动切换没开，需要手动换节点');
-	else add(length(sw) >= 3 ? 'warn' : 'ok', '节点「' + g.now + '」正常（' + d + ' ms）' + (length(sw) ? '，24 小时内自动切换了 ' + length(sw) + ' 次' : ''), length(sw) >= 3 ? '切换太频繁，可能这个地区的节点都不太稳' : '');
-} else add('warn', pa.name + ' 没在运行，测不了节点');
+	if (d <= 0) add('err', '当前节点「' + g.now + '」无法连接', ac.enabled ? '将自动切换' : '未开启自动切换 需要手动切换节点');
+	else add(length(sw) >= 3 ? 'warn' : 'ok', '节点「' + g.now + '」正常（' + d + ' ms）' + (length(sw) ? ' 24 小时内自动切换 ' + length(sw) + ' 次' : ''), length(sw) >= 3 ? '切换频繁 这个地区的节点可能不稳定' : '');
+} else add('warn', pa.name + ' 未运行 无法测试节点');
 
 // 4) 订阅流量 / 到期（用面板自己的接口拿）
 // 登录密钥在 config.json 里（以前读的 token 文件新装的路由器没有，换过登录密钥的也是旧的）
@@ -88,7 +88,7 @@ let known = L.readj(L.D + '/known_devices.json', {});
 let nd = [];
 for (let m in known) if (known[m].first >= since) push(nd, (known[m].name ?? '未知设备') + '（' + known[m].ip + '）');
 if (length(nd)) add('warn', '24 小时内有 ' + length(nd) + ' 台新设备连上', join('\n', nd));
-else add('ok', '没有陌生设备连上');
+else add('ok', '无陌生设备连接');
 
 // 6) 存储空间 / 温度
 // 分区名很长时 BusyBox df 会换行：把数据行拼起来、从后往前数（总共、已用、可用）
@@ -101,8 +101,8 @@ else if (temp > 0) add('ok', '温度正常（' + int(temp) + '°C）');
 
 // 7) 备份
 let bl = +trim(readfile(L.D + '/backup_last') ?? '0');
-if (!bl) add('warn', '还没有云端备份', '在「云端备份」页点「立即备份」');
-else if (t - bl > 2 * 86400) add('warn', '云端备份已经 ' + int((t - bl) / 86400) + ' 天没更新了', '每天 4:07 应该自动备份一次，可能上传失败了');
+if (!bl) add('warn', '暂无云端备份', '请在「云端备份」页点按「立即备份」');
+else if (t - bl > 2 * 86400) add('warn', '云端备份已 ' + int((t - bl) / 86400) + ' 天未更新', '每天 4:07 自动备份一次 可能上传失败');
 else add('ok', '云端备份正常（' + (t - bl < 86400 ? int((t - bl) / 3600) + ' 小时前' : int((t - bl) / 86400) + ' 天前') + '）');
 
 let bad = filter(items, (i) => i.lvl != 'ok');

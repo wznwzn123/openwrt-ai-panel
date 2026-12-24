@@ -25,17 +25,17 @@ let outs = filter(evs, (e) => e.lvl == 'err' && e.kind in NET), longest = 0, kin
 for (let e in evs) if (e.lvl == 'ok' && e.kind in NET && e.from && e.to && e.to - e.from > longest) longest = e.to - e.from;
 for (let e in outs) kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
 let net = { n: length(outs), longest, kinds };
-if (length(outs)) { lvl = 'warn'; push(lines, '断线 ' + length(outs) + ' 次' + (longest ? '，最长 ' + mins(longest) : '') + '：' + join('、', map(keys(kinds), (k) => (KN[k] ?? k) + ' ' + kinds[k] + ' 次'))); }
-else push(lines, '没断过线');
+if (length(outs)) { lvl = 'warn'; push(lines, '断线 ' + length(outs) + ' 次' + (longest ? ' 最长 ' + mins(longest) : '') + ' ' + join('、', map(keys(kinds), (k) => (KN[k] ?? k) + ' ' + kinds[k] + ' 次'))); }
+else push(lines, '无断线');
 
 // 2) 节点：自动切换几次、所有节点都不通几次（没装代理插件、也没有节点记录的不写）
 let sw = 0, dead = 0;
 for (let e in evs) if (e.kind == 'node') { if (e.lvl == 'err') dead++; else if (e.lvl == 'warn') sw++; }
 let pxon = getenv('CMCP_WK_PX') ?? (stat('/etc/init.d/openclash') || stat('/etc/init.d/nikki') ? '1' : '0');
 let node = { sw, dead };
-if (dead) { lvl = 'warn'; push(lines, '所有节点都连不上 ' + dead + ' 次' + (sw ? '，自动换节点 ' + sw + ' 次' : '')); }
-else if (sw) push(lines, '节点自动换了 ' + sw + ' 次');
-else if (pxon == '1') push(lines, '节点没出过问题');
+if (dead) { lvl = 'warn'; push(lines, '所有节点无法连接 ' + dead + ' 次' + (sw ? ' 自动切换节点 ' + sw + ' 次' : '')); }
+else if (sw) push(lines, '节点自动切换 ' + sw + ' 次');
+else if (pxon == '1') push(lines, '节点无异常');
 
 // 3) 流量最多的设备（经过代理插件统计的，按 7 天合计）
 let tot = {}, names = {}, all = 0;
@@ -54,13 +54,13 @@ let top = slice(sort(filter(keys(tot), (k) => tot[k] > 0), (a, b) => tot[b] - to
 let known = L.readj(D + '/known_devices.json', {});
 const dn = (m) => known[m]?.name || names[m] || '未知设备';
 let traf = { all, top: map(top, (m) => ({ name: dn(m), b: tot[m] })) };
-if (length(top)) push(lines, '流量最多：' + join('、', map(traf.top, (x) => x.name + ' ' + gb(x.b))) + '（全家 ' + gb(all) + '）');
+if (length(top)) push(lines, '流量最多 ' + join('、', map(traf.top, (x) => x.name + ' ' + gb(x.b))) + '（全家 ' + gb(all) + '）');
 
 // 4) 新设备（只写名字，不带 IP）
 let nd = [];
 for (let m in known) if (+known[m].first >= since && +known[m].first < t) push(nd, known[m].name || '未知设备');
-if (length(nd)) push(lines, '新设备 ' + length(nd) + ' 台：' + join('、', slice(nd, 0, 6)) + (length(nd) > 6 ? ' 等' : ''));
-else push(lines, '没有新设备');
+if (length(nd)) push(lines, '新设备 ' + length(nd) + ' 台 ' + join('、', slice(nd, 0, 6)) + (length(nd) > 6 ? ' 等' : ''));
+else push(lines, '无新设备');
 
 let title = '每周报告（' + md(since) + '–' + md(t - 86400) + '）';
 let rep = { t, from: since, title, lvl, net, node, traf, newdev: nd, lines };

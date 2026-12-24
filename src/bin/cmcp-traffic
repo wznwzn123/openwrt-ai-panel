@@ -169,13 +169,13 @@ function acct_off() {
 }
 // 读一次：{ mode, add: { MAC: [上传, 下载] }, warn }；用不了返回 { mode: 'none' }
 function acct_read(devs) {
-	let mode = amode(), a = accel(), warn = a ? '开着「' + a + '」：被加速的流量数不到，每台设备的用量会偏少' : null;
+	let mode = amode(), a = accel(), warn = a ? '开着「' + a + '」：被加速的流量无法统计 每台设备的用量会偏少' : null;
 	if (mode == 'none') return { mode, add: null, warn };
 	let st = L.readj(AS, null);
 	if (type(st) != 'object' || st.mode != mode) st = { mode };
 	let dl = devmap(devs), sig = sprintf('%J', dl), add = {};
 	if (mode == 'ct') {
-		if (offload() && !getenv('CMCP_TR_MODE') && index(L.sh('nft list flowtables 2>/dev/null'), 'counter') < 0 && access('/usr/sbin/nft', 'x')) warn ??= '开着流量卸载：卸载后的连接数不全，每台设备的用量会偏少';
+		if (offload() && !getenv('CMCP_TR_MODE') && index(L.sh('nft list flowtables 2>/dev/null'), 'counter') < 0 && access('/usr/sbin/nft', 'x')) warn ??= '已开启流量卸载 每台设备的用量会偏少';
 		if (trim(readfile(ACF) ?? '1') == '0') { writefile(ACF, '1'); writefile(ACT_ON, '1'); }
 		let ip2mac = {};
 		for (let x in dl) { for (let i in x.v4) ip2mac[i] = x.mac; for (let i in x.v6) ip2mac[i] = x.mac; }
@@ -351,9 +351,9 @@ if (readfile(TE + '/off.newdev') == null) for (let d in fresh) {
 	let same = null;
 	if (rnd_mac(d.mac) && !generic(d.name)) for (let m in known) if (m != d.mac && known[m].name == d.name) { same = known[m]; break; }
 	if (same)
-		L.notify('info', 'newdev', '「' + d.name + '」换了一个地址连上来', sprintf('IP %s · MAC %s（私有地址）\n手机打开「私有 Wi-Fi 地址」时就会这样，是你自己的设备就不用管；不认识的话点「暂停它上网」', d.ip, d.mac), 'newdev-' + d.mac);
+		L.notify('info', 'newdev', '「' + d.name + '」更换地址后连接', sprintf('IP %s · MAC %s（私有地址）\n开启「私有 Wi-Fi 地址」的手机会更换地址 不认识时请点按「暂停它上网」', d.ip, d.mac), 'newdev-' + d.mac);
 	else
-		L.notify('warn', 'newdev', '新设备连上了：' + (d.name ?? '未知设备') + (rnd_mac(d.mac) ? '（私有地址）' : ''), sprintf('IP %s · MAC %s\n不认识的话，点「暂停它上网」，或者在面板「设备」里管它', d.ip, d.mac), 'newdev-' + d.mac);
+		L.notify('warn', 'newdev', '新设备已连接 ' + (d.name ?? '未知设备') + (rnd_mac(d.mac) ? '（私有地址）' : ''), sprintf('IP %s · MAC %s\n不认识时请点按「暂停它上网」 或在面板「设备」中管理', d.ip, d.mac), 'newdev-' + d.mac);
 }
 
 // 3) 每台设备在线多久（面板「设备」里显示）：第一次看到在线时记下时间，离线就清掉；

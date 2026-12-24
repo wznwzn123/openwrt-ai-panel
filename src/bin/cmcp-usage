@@ -95,13 +95,13 @@ function running(id) {
 }
 // 现在有没有别的程序把家里设备的 DNS 查询拦走（dnsmasq 看不到）：有就返回原因，没有返回 null。会变（代理插件开关），每 5 分钟查一次
 function dns_block() {
-	if (running('openclash') && trim(sh(U + ' -q get openclash.config.enable_redirect_dns')) == '2') return 'OpenClash 用防火墙转发 DNS，dnsmasq 看不到查询';
-	if (running('nikki')) return 'Nikki 接管了 DNS，dnsmasq 看不到查询';
+	if (running('openclash') && trim(sh(U + ' -q get openclash.config.enable_redirect_dns')) == '2') return 'OpenClash 用防火墙转发 DNS dnsmasq 无法记录查询';
+	if (running('nikki')) return 'Nikki 接管了 DNS dnsmasq 无法记录查询';
 	let p = getenv('CMCP_US_PORT53');
 	if (p == null) p = trim(sh("netstat -lnup 2>/dev/null | awk '$4 ~ /:53$/ { n = $NF; sub(/^[0-9]+\\//, \"\", n); print n; exit }'"));
-	if (length(p) && !match(p, /^dnsmasq/)) return p + ' 占着 53 端口，dnsmasq 看不到查询';
+	if (length(p) && !match(p, /^dnsmasq/)) return p + ' 占用 53 端口 dnsmasq 无法记录查询';
 	let port = ug('port');
-	if (length(port) && port != '53') return 'dnsmasq 没在 53 端口（端口 ' + port + '）';
+	if (length(port) && port != '53') return 'dnsmasq 未使用 53 端口（端口 ' + port + '）';
 	return null;
 }
 // 能不能让 dnsmasq 记查询（配置文件写死了不记、又放不了副本的不能；这个不会自己变）
@@ -136,7 +136,7 @@ function restore(s) {
 	if (ch) dns_rs();
 }
 function turn_on() {
-	if (spl_busy()) { print('{"ok":false,"error":"识别软件正在进行，等它结束再开"}\n'); return; }
+	if (spl_busy()) { print('{"ok":false,"error":"识别软件正在进行 请在结束后开启"}\n'); return; }
 	let s = st_read();
 	if (s.on) { print('{"ok":true}\n'); return; }
 	let c = dns_conf(), b = c.ok ? dns_block() : null, n = { on: true, at: time(), lg: false, dns: false, why: c.why ?? null };
@@ -152,9 +152,9 @@ function turn_on() {
 		n.ov = ov; if (ov) n.ovm = stat(MAINC)?.mtime ?? 0;
 		// 先记下要放回什么，再改：中途断电，下次 off 照着放回
 		L.writej(ST, { ...n, on: false, pending: true });
-		if (ov && !ov_write(ov)) { L.writej(ST, { on: false }); print('{"ok":false,"error":"放不了 dnsmasq 的配置副本"}\n'); return; }
+		if (ov && !ov_write(ov)) { L.writej(ST, { on: false }); print('{"ok":false,"error":"无法写入 dnsmasq 的配置副本"}\n'); return; }
 		if (ov) keep_ov(ov, true);
-		if (length(cmds) && index(sh(join(' && ', cmds) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"改不了 dnsmasq 的设置"}\n'); return; }
+		if (length(cmds) && index(sh(join(' && ', cmds) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"无法修改 dnsmasq 的设置"}\n'); return; }
 		if (length(cmds) || ov) {
 			dns_rs();
 			let up = false;
@@ -162,7 +162,7 @@ function turn_on() {
 			// 起不来马上放回，免得家里没有 DNS
 			// 本来就被别的程序拦着的（比如 dnsmasq 挪了端口、53 端口没人听，查不通）：放回以后照样打开，只是不记网站
 			if (!up && b) { restore(n); n = { on: true, at: time(), lg: false, dns: false, why: b }; L.writej(ST, n); print(sprintf('%J\n', { ok: true, dns: false, why: b })); return; }
-			if (!up) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"打开 DNS 记录后 dnsmasq 没起来，已经恢复原样"}\n'); return; }
+			if (!up) { restore(n); L.writej(ST, { on: false }); print('{"ok":false,"error":"开启 DNS 记录后 dnsmasq 启动失败 已恢复"}\n'); return; }
 		}
 		n.lg = true; n.dns = !b; n.why = b;
 	}
@@ -170,7 +170,7 @@ function turn_on() {
 	print(sprintf('%J\n', { ok: true, dns: n.dns, why: n.why }));
 }
 function turn_off() {
-	if (ARGV[1] != 'force' && spl_busy()) { print('{"ok":false,"error":"识别软件正在进行，等它结束再关"}\n'); return; }
+	if (ARGV[1] != 'force' && spl_busy()) { print('{"ok":false,"error":"识别软件正在进行 请在结束后关闭"}\n'); return; }
 	let s = st_read();
 	restore(s);
 	L.writej(ST, { on: false, at: time() });

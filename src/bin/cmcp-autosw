@@ -25,7 +25,7 @@ const save = () => L.writej(SF, st);
 const t = L.now();
 
 // 家里断网时不折腾节点
-if (!length(L.sh('ping -c1 -W2 223.5.5.5 >/dev/null && echo y || ping -c1 -W2 119.29.29.29 >/dev/null && echo y'))) { out({ err: '家里宽带现在上不了网，先不动节点' }); done(); }
+if (!length(L.sh('ping -c1 -W2 223.5.5.5 >/dev/null && echo y || ping -c1 -W2 119.29.29.29 >/dev/null && echo y'))) { out({ err: '家里宽带无法上网 暂不切换节点' }); done(); }
 
 const GROUPS = ['Selector', 'URLTest', 'Fallback', 'LoadBalance', 'Relay', 'Smart'];
 const INFO = /剩余|到期|官网|流量|过期|套餐|更新|客户端|网址|订阅|重置|公告|群/;
@@ -61,9 +61,9 @@ const day = (x) => trim(L.sh('date -d @' + x + ' +%Y-%m-%d'));
 
 const px = L.api('GET', '/proxies', null, 8).json?.proxies ?? {};
 const GRP = L.main_group(px, cfg.group);
-if (!GRP) { out({ err: '找不到手动选择的策略组（OpenClash / Nikki 没在运行）' }); done(); }
+if (!GRP) { out({ err: '未找到手动选择的策略组（OpenClash / Nikki 未运行）' }); done(); }
 const g = L.api('GET', '/proxies/' + L.enc(GRP), null, 6);
-if (g.code != 200 || g.json?.type != 'Selector') { out({ err: '找不到手动选择的策略组「' + GRP + '」（OpenClash / Nikki 没在运行，或者组名变了）' }); done(); }
+if (g.code != 200 || g.json?.type != 'Selector') { out({ err: '未找到手动选择的策略组「' + GRP + '」（OpenClash / Nikki 未运行或组名已改变）' }); done(); }
 const cur = g.json.now, all = g.json.all ?? [];
 const isNode = (n) => px[n] && !(px[n].type in GROUPS) && !(px[n].type in ['Direct', 'Reject', 'RejectDrop', 'Pass', 'Compatible']) && !match(n, INFO);
 // 当前选的是另一个策略组（比如「自动选择」）或直连：它自己会处理，不管
@@ -103,7 +103,7 @@ function back() {
 	let n = cut(cur);
 	hist({ t, from: cur, to: o.from, back: true });
 	st.orig = null; st.last = t;
-	L.notify('ok', 'node', '节点已换回：' + o.from, '「' + o.from + '」已经连续正常 10 分钟，从「' + cur + '」换回来了，断开了 ' + n + ' 条旧连接', 'node');
+	L.notify('ok', 'node', '节点已切回 ' + o.from, '「' + o.from + '」已连续正常 10 分钟 从「' + cur + '」切回 断开 ' + n + ' 条旧连接', 'node');
 }
 let d1 = alive(cur, 5000);
 if (!T) {
@@ -111,7 +111,7 @@ if (!T) {
 		st.fail = 0; st.allfail = false;
 		// 节点正常时顺便更新订阅信息（6 小时一次）；续费了就清掉「用光了」的标记
 		let si = subinfo(false);
-		if (st.subbad && !subbad(si)) { st.subbad = null; L.notify('ok', 'sub', '机场订阅恢复正常', '剩余流量 ' + GB(si.total - si.up - si.down) + (si.expire ? '，' + day(si.expire) + ' 到期' : '') + '。节点自动切换照常工作。', 'sub'); }
+		if (st.subbad && !subbad(si)) { st.subbad = null; L.notify('ok', 'sub', '机场订阅恢复正常', '剩余流量 ' + GB(si.total - si.up - si.down) + (si.expire ? ' ' + day(si.expire) + ' 到期' : '') + ' 节点自动切换已恢复', 'sub'); }
 		back();
 		save(); done();
 	}
@@ -127,8 +127,8 @@ if (!T) {
 		if (st.subbad != bad) {
 			st.subbad = bad;
 			L.notify('err', 'sub', bad == 'traffic' ? '机场订阅流量用光了' : '机场订阅已经到期',
-				(bad == 'traffic' ? '订阅「' + si.name + '」已用 ' + GB(si.up + si.down) + '，共 ' + GB(si.total) + '。' : '订阅「' + si.name + '」' + day(si.expire) + ' 到期了。') +
-				'节点连不上是因为这个，换节点也没用，所以没有自动切换。续费或重置流量后会自动恢复。', 'sub');
+				(bad == 'traffic' ? '订阅「' + si.name + '」已用 ' + GB(si.up + si.down) + ' 共 ' + GB(si.total) + ' ' : '订阅「' + si.name + '」' + day(si.expire) + ' 已到期 ') +
+				'节点因此无法连接 切换节点无效 未自动切换 续费或重置流量后自动恢复', 'sub');
 		}
 		save(); done();
 	}
@@ -142,7 +142,7 @@ const cands = map(filter(all, (n) => n != cur && isNode(n) && index(SKIP, n) < 0
 const pick = L.node_pick(cur, cands), meta = L.node_meta(cur);
 if (T) { let si = subinfo(true); out({ sub: si, subbad: subbad(si), cur, node: isNode(cur), curDelay: d1, region: meta.reg, kind: meta.kind, mult: meta.mult, pick, same: !!pick && pick.tier < 3, tested: length(cands), ok: length(filter(cands, (x) => x.d > 0)) }); done(); }
 if (!pick) {
-	if (!st.allfail) { st.allfail = true; L.notify('err', 'node', '所有节点都连不上', '策略组「' + GRP + '」里的节点全部测不通，可能是机场出了问题或订阅过期了', 'node'); }
+	if (!st.allfail) { st.allfail = true; L.notify('err', 'node', '所有节点都无法连接', '策略组「' + GRP + '」中的节点均测试失败 可能是机场异常或订阅已过期', 'node'); }
 	save(); done();
 }
 
@@ -156,6 +156,6 @@ st.last = t; st.fail = 0; st.allfail = false;
 // 切换记录存到闪存（很少写，重启也不丢）
 hist({ t, from: cur, to: pick.n, d: pick.d, same: pick.tier < 3, tier: pick.tier, why: pick.why });
 save();
-L.notify('warn', 'node', '节点自动切换：' + cur + ' → ' + pick.n,
-	'「' + cur + '」连不上了，已换到' + pick.why + '的「' + pick.n + '」（延迟 ' + pick.d + ' ms），断开了 ' + n + ' 条旧连接。原来的节点恢复 10 分钟后会自动换回去', 'node');
+L.notify('warn', 'node', '节点自动切换 ' + cur + ' → ' + pick.n,
+	'「' + cur + '」无法连接 已切换到' + pick.why + '的「' + pick.n + '」（延迟 ' + pick.d + ' ms） 断开 ' + n + ' 条旧连接\n原节点恢复 10 分钟后自动切回', 'node');
 done();

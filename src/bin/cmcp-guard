@@ -158,7 +158,7 @@ for (let l in fresh) {
 if (on('loginalert')) for (let x in logins) {
 	// 面板替手机自动登录走的是路由器内部（127.0.0.1），不算
 	if (x.ip == '127.0.0.1' || x.ip == '::1') continue;
-	notify(private_ip(x.ip) ? 'info' : 'warn', 'login', '有人登录了' + x.kind, sprintf('来自 %s%s。不是你自己的话，马上改路由器密码%s。', who(x.ip), private_ip(x.ip) ? '（家里的设备）' : '（外网）', x.kind == 'SSH' ? '，并在「系统 → 管理权」里关掉不用的 SSH' : ''), 'login-' + x.ip);
+	notify(private_ip(x.ip) ? 'info' : 'warn', 'login', '有人登录了' + x.kind, sprintf('来自 %s%s\n不是你本人时 请立即修改路由器密码%s', who(x.ip), private_ip(x.ip) ? '（家里的设备）' : '（外网）', x.kind == 'SSH' ? ' 并在「系统 → 管理权」中关闭不用的 SSH' : ''), 'login-' + x.ip);
 }
 // 自动拉黑：同一个外部地址 10 分钟内错 5 次
 let B = bans(), tool = null, changed = false;
@@ -179,12 +179,12 @@ for (let ip in keys(S.fail)) {
 	changed = true;
 	if (tool && ban_setup(tool)) {
 		ban_apply(tool, ip, secs);
-		notify('warn', 'ban', '已自动封禁 ' + mask(ip), sprintf('这个外网地址 10 分钟内后台或 SSH 密码错了 5 次，封 %s（到期自动解开；面板「特色功能」里能马上解封）。家里的设备不会被封。', secs >= 86400 ? '1 天' : (secs / 3600) + ' 小时'), 'ban-' + ip);
+		notify('warn', 'ban', '已自动封禁 ' + mask(ip), sprintf('这个外网地址 10 分钟内后台或 SSH 密码错误 5 次 封禁 %s 到期自动解封\n可在面板「特色功能」中立即解封 家里的设备不会被封禁', secs >= 86400 ? '1 天' : (secs / 3600) + ' 小时'), 'ban-' + ip);
 	} else {
 		B.ips[ip].noblock = true;
 		// 6.0 第 57 项：记下来，下次兼容情况上报时一起报（用户关了上报就只记在本机）
-		sh('/usr/sbin/cmcp-compat fail ban ' + shq('防火墙没法自动封禁：没有 nftables，也没有 ipset') + ' >/dev/null 2>&1');
-		notify('warn', 'ban', '有人在试路由器密码：' + mask(ip), '这个外网地址 10 分钟内后台或 SSH 密码错了 5 次。这台路由器的防火墙没法自动封禁（没有 nftables，也没有 ipset），建议改一个强密码，并关掉外网访问后台和 SSH。', 'ban-' + ip);
+		sh('/usr/sbin/cmcp-compat fail ban ' + shq('防火墙不支持自动封禁 没有 nftables 和 ipset') + ' >/dev/null 2>&1');
+		notify('warn', 'ban', '有人尝试登录路由器 ' + mask(ip), '这个外网地址 10 分钟内后台或 SSH 密码错误 5 次\n路由器的防火墙不支持自动封禁（没有 nftables 和 ipset） 建议更换强密码 并关闭外网访问后台和 SSH', 'ban-' + ip);
 	}
 }
 // 清掉太久以前的封禁记录（一周没再犯，再犯从 1 小时算起）
@@ -215,13 +215,13 @@ if (on('health')) {
 	for (let f in glob(R + '/sys/class/thermal/thermal_zone*/temp') ?? []) { let v = +trim(readfile(f) ?? ''); if (v > 1000) v /= 1000; if (v > 0 && (tmax == null || v > tmax)) tmax = v; }
 	if (tmax != null && tmax >= 90 && now - (S.last.temp ?? 0) > 6 * 3600) {
 		S.last.temp = now;
-		notify('warn', 'health', sprintf('路由器温度很高：%d°C', tmax), '太热会自动降速、死机甚至损坏。放到通风的地方，别堆东西在上面；一直这么热的话考虑加个散热风扇。', 'temp');
+		notify('warn', 'health', sprintf('路由器温度过高 %d°C', tmax), '温度过高会导致降速、死机或损坏 请放在通风处 不要在上面堆放物品\n持续过热时 建议加装散热风扇', 'temp');
 	}
 	let la = +split(trim(readfile(R + '/proc/loadavg') ?? '0'), ' ')[0], cpus = length(filter(split(readfile(R + '/proc/cpuinfo') ?? '', '\n'), (l) => match(l, /^processor\s*:/))) || 1;
 	S.hi = la >= cpus * 3 ? (S.hi ?? 0) + 1 : 0;
 	if (S.hi >= 5 && now - (S.last.load ?? 0) > 6 * 3600) {
 		S.last.load = now;
-		notify('warn', 'health', '路由器负载一直很高', sprintf('最近 5 分钟负载都在 %.1f 以上（%d 核）。可能有设备在大量下载，或者某个插件卡住了；面板「进程」里能看到谁在占着。', la, cpus), 'load');
+		notify('warn', 'health', '路由器负载持续过高', sprintf('最近 5 分钟负载在 %.1f 以上（%d 核） 可能有设备正在大量下载或插件无响应\n可在面板「进程」中查看占用', la, cpus), 'load');
 	}
 }
 
@@ -234,11 +234,11 @@ if (on('diskfull') && (now - (S.last.diskchk ?? 0) >= 600)) {
 		if (length(f) < 6 || !re_all(f[1], /^\d+$/)) continue;
 		let mp = f[5], size = +f[1], free = +f[3], pct = size ? 100 - free * 100 / size : 0;
 		let full = null;
-		if (mp == '/overlay' && size > 0 && free < 2048) full = sprintf('闪存只剩 %d KB', free);
-		else if (match(mp, /^\/mnt\//) && size > 102400 && pct >= 95) full = sprintf('%s 用了 %d%%', mp, int(pct));
+		if (mp == '/overlay' && size > 0 && free < 2048) full = sprintf('闪存剩余 %d KB', free);
+		else if (match(mp, /^\/mnt\//) && size > 102400 && pct >= 95) full = sprintf('%s 已用 %d%%', mp, int(pct));
 		if (full && now - (S.last.disk[mp] ?? 0) > 86400) {
 			S.last.disk[mp] = now;
-			notify('warn', 'diskfull', '存储快满了：' + full, mp == '/overlay' ? '闪存满了会装不了插件、设置保存失败。在面板「文件管理」或「系统 → 软件包」里删掉不用的东西。' : '硬盘满了下载、备份会失败。清理一下不用的文件。', 'disk-' + mp);
+			notify('warn', 'diskfull', '存储空间不足 ' + full, mp == '/overlay' ? '闪存已满时无法安装插件和保存设置\n请在面板「文件管理」或「系统 → 软件包」中删除不用的内容' : '硬盘已满时下载和备份会失败 请清理不用的文件', 'disk-' + mp);
 		}
 	}
 }

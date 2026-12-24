@@ -84,7 +84,7 @@ notify() {
 	n=$(printf '%s\n' "$d" | wc -l)
 	names=$(printf '%s\n' "$d" | awk '{ n = split($2, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }')
 	[ "$n" -gt 3 ] && names="$names 等 $n 个"
-	"$NOTIFY" warn files "面板文件被改过：$names" "面板出了怪问题可以点「修复面板」换回原版，改过的那份会先存到 /etc/claude-mcp/modified/" files >/dev/null 2>&1
+	"$NOTIFY" warn files "面板文件被修改 $names" "面板异常时可点按「修复面板」恢复原版 修改过的文件先保存到 /etc/claude-mcp/modified/" files >/dev/null 2>&1
 	return 0
 }
 

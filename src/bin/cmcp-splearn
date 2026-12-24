@@ -268,12 +268,12 @@ function dns_start() {
 	// 配置文件里把日志扔掉了（/dev/null）：不能再加一个（会起不来）。在 /etc/dnsmasq.conf 里的放一份去掉这一行的副本；别的情况不动 dnsmasq
 	if (cf.lf == '/dev/null' || (cf.lf != null && !length(cf.lf))) {
 		ov = ov_ok(cf);
-		if (!ov) { nodns = true; if (DNS) err = '这台路由器的 dnsmasq 设了不记查询（' + cf.lff + ' 里的 log-facility=/dev/null），识别不了 在「网站」里手动加网址'; return; }
+		if (!ov) { nodns = true; if (DNS) err = '这台路由器的 dnsmasq 设了不记查询（' + cf.lff + ' 里的 log-facility=/dev/null） 无法识别 请在「网站」中手动添加网址'; return; }
 		cf.lf = null;
 	}
 	// 先记下要放回什么（副本的路径也记上），再放副本：中途断电，看门狗照着这个文件删副本
 	L.writej(DNSON, { logqueries: lq, logfacility: lf, at: time(), ov });
-	if (ov && !ov_write(ov)) { unlink(DNSON); nodns = true; if (DNS) err = '放不了 dnsmasq 的临时配置，识别不了 在「网站」里手动加网址'; return; }
+	if (ov && !ov_write(ov)) { unlink(DNSON); nodns = true; if (DNS) err = '无法写入 dnsmasq 的临时配置 无法识别 请在「网站」中手动添加网址'; return; }
 	let c = [];
 	if (!cf.lq) push(c, U + ' set ' + L.shq(DQ + 'logqueries=1'));
 	// 日志记到哪：配置文件里写了的照它（不从 uci 再加）；原来没设：记到内存盘的单独文件；设了文件：读那个文件新写的；记到系统日志的：跟着系统日志读
@@ -283,12 +283,12 @@ function dns_start() {
 	else { dlog = DLOG; writefile(DLOG, ''); follow = true; }
 	if (!length(c) && !ov) { dnsok = true; if (follow) { let p = trim(L.sh(sprintf('logread -f -e dnsmasq >> %s 2>/dev/null & echo $!', L.shq(DLOG)))); if (L.re_all(p, /^[0-9]+$/)) dpid = p; } unlink(DNSON); return; }
 	// 改到一半失败：照记下的放回（副本也删掉）
-	if (length(c) && index(L.sh(join(' && ', c) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { dns_off(); err = '改不了 dnsmasq 的设置'; return; }
+	if (length(c) && index(L.sh(join(' && ', c) + ' && ' + U + ' commit dhcp && echo ok'), 'ok') < 0) { dns_off(); err = '无法修改 dnsmasq 的设置'; return; }
 	dns_rs();
 	let up = false;
 	for (let i = 0; i < 8 && !up; i++) { L.sh('sleep 1'); up = dns_up(); }
 	// 起不来就马上放回去，免得家里没有 DNS
-	if (!up) { dns_off(); err = '打开 DNS 记录后 dnsmasq 没起来 已经恢复'; return; }
+	if (!up) { dns_off(); err = '开启 DNS 记录后 dnsmasq 启动失败 已恢复'; return; }
 	if (follow) { let p = trim(L.sh(sprintf('logread -f -e dnsmasq >> %s 2>/dev/null & echo $!', L.shq(DLOG)))); if (L.re_all(p, /^[0-9]+$/)) dpid = p; }
 	dnsok = true;
 }
@@ -349,7 +349,7 @@ function conns() {
 	let f = getenv('CMCP_SPL_CONNS');
 	if (f) { try { return json(readfile(f) ?? 'null')?.connections ?? []; } catch (e) { return []; } }
 	let r = L.api('GET', '/connections', null, 5);
-	if (r.code != 200) { err = r.code == 401 ? 'OpenClash / Nikki 的接口密钥不对' : '连不上 OpenClash / Nikki 的接口'; return null; }
+	if (r.code != 200) { err = r.code == 401 ? 'OpenClash / Nikki 的接口密钥不对' : '无法连接 OpenClash / Nikki 的接口'; return null; }
 	err = null;
 	return r.json?.connections ?? [];
 }

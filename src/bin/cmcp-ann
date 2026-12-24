@@ -33,7 +33,7 @@ if (type(cc) == 'object' && L.re_all(cc.cid ?? '', /^[a-z2-9]{12}$/) && L.re_all
 	let j = null;
 	try { j = json(L.sh(sprintf("curl -s -m 15 -X POST -H 'Content-Type: application/json' -d %s %s", L.shq(sprintf('%J', { op: 'get', cid: cc.cid, ckey: cc.ckey, after: 99999999 })), L.shq(cc.hub + '/api/chat')))); } catch (e) {}
 	if (type(j) == 'object' && +j.uu > 0 && +j.seq > +(st.cseq ?? 0)) {
-		L.sh(sprintf('CMCP_NOLOG=1 /usr/sbin/cmcp-notify info chat %s %s chat', L.shq('💬 开发者回复了你'), L.shq('有 ' + j.uu + ' 条新回复，打开面板「实时联系开发者」看看')));
+		L.sh(sprintf('CMCP_NOLOG=1 /usr/sbin/cmcp-notify info chat %s %s chat', L.shq('💬 开发者回复了你'), L.shq('有 ' + j.uu + ' 条新回复 请在面板「实时联系开发者」中查看')));
 		st.cseq = +j.seq; changed = true;
 	}
 }

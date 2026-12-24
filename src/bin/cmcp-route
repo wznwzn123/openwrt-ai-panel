@@ -38,7 +38,7 @@ if (arg == '--status') { print(sprintf('%J\n', st)); exit(0); }
  *   隧道断了（--tundown，看门狗发现隧道没连上时在后台调）：走代理时等 20 秒还没连上，马上切回直连、重启隧道，1 小时内不再切到代理
  * 走代理时每 5 分钟核对一次隧道真的在 Clash 里（12/06 最终报告）：OpenClash 重启的那十几秒没有转发规则，cloudflared 马上直连重连，
  *   起来以后 nat 只管新连接，隧道就一直直连（洛杉矶），记录还写走代理。Clash 里走代理的 7844 连接比隧道连上的条数少（一条都没有或只进了一部分）→ 没人用面板时重连一次隧道（30 分钟最多一次）
- * OpenClash 没开「路由本机代理」（router_self_proxy=0）：路由器自己的流量不进 Clash，切了也是直连，不切；走着代理的改回直连（不重启隧道，它本来就直连）
+ * OpenClash 未开启「路由本机代理」（router_self_proxy=0）：路由器自己的流量不进 Clash，切了也是直连，不切；走着代理的改回直连（不重启隧道，它本来就直连）
  * 只做 OpenClash（换线路靠它的规则集和测速接口，不用重启插件）。用户手动关了「隧道直连」、直连连不上自动关的（tunbypass.off 原因不是「线路」开头）不管
  * 文件：/etc/claude-mcp/tunroute.json（现在走哪条，切换时才写）、/tmp/cmcp_tunroute.json（测的记录）、/etc/claude-mcp/off.tunroute（自动处理里关掉）
  * 用法：cmcp-route --tunnel [now]   看一次（now：马上连测 3 次，排查和实测用）
@@ -169,7 +169,7 @@ if (arg == '--tundown') {
 	if (L.sh('mkdir ' + lk + ' 2>/dev/null && echo y') != 'y\n') exit(0);
 	L.sh('sleep ' + (+(ENV('CMCP_TR_WAIT') || 20)));
 	if (tun_ready() > 0) { L.sh('rmdir ' + lk); exit(0); }
-	tr_switch('direct', '走代理时隧道断了 20 秒还没连上', { cool: NOW + TR_COOL });
+	tr_switch('direct', '走代理时隧道中断 20 秒未恢复', { cool: NOW + TR_COOL });
 	L.writej(TR_T, { ...L.readj(TR_T, {}), hist: [] });
 	L.sh('rmdir ' + lk);
 	exit(0);
@@ -186,7 +186,7 @@ if (arg == '--tunnel') {
 	const cf = ENV('CMCP_TR_READY') != '' || length(trim(L.sh('pidof cloudflared') ?? '')) > 0;
 	// 关掉了、没有隧道（本地版）、没装 OpenClash：走着代理就切回直连，然后不再测
 	if (off || !cf || !stat('/etc/init.d/openclash') && ENV('CMCP_TR_OC') == '') {
-		if (proxy) tr_switch('direct', off ? '自动处理里关掉了隧道自动选线路' : '没有 OpenClash 了');
+		if (proxy) tr_switch('direct', off ? '自动处理里关掉了隧道自动选线路' : '未安装 OpenClash');
 		exit(0);
 	}
 	// 等着切换（上次有人在用）
@@ -199,7 +199,7 @@ if (arg == '--tunnel') {
 	if (!oc_on()) exit(0); // OpenClash 停着：路由器自己的流量本来就不进它，不测（走代理的记录留着，起来以后接着用）
 	// 没开「路由本机代理」：走代理是假的，改回直连（不重启隧道），也不再测
 	if (!tr_self()) {
-		if (proxy) { tr_switch('direct', 'OpenClash 没开「路由本机代理」', {}, true); delete t.pend; t.hist = []; L.writej(TR_T, t); }
+		if (proxy) { tr_switch('direct', 'OpenClash 未开启「路由本机代理」', {}, true); delete t.pend; t.hist = []; L.writej(TR_T, t); }
 		exit(0);
 	}
 	// 走代理：隧道真的在 Clash 里吗（每 5 分钟看一次）。不在（OpenClash 重启过、隧道直连重连上了）→ 没人用面板时重连一次，30 分钟最多一次
@@ -229,11 +229,11 @@ if (arg == '--tunnel') {
 	let want = proxy ? 'proxy' : 'direct', why = '';
 	const all3 = (f) => length(hist) == 3 && length(filter(hist, f)) == 3;
 	if (!proxy && all3((x) => x[1] > 120 && x[2] > 0 && x[2] < x[1] * 0.5)) {
-		want = 'proxy'; why = sprintf('经「%s」连 Cloudflare %d 毫秒，直连 %d 毫秒', g, last[2], last[1]);
+		want = 'proxy'; why = sprintf('经「%s」连接 Cloudflare %d 毫秒 直连 %d 毫秒', g, last[2], last[1]);
 	} else if (proxy) {
 		let fail2 = length(hist) >= 2 && !hist[-1][2] && !hist[-2][2];
 		if (fail2) { want = 'direct'; why = '代理连 Cloudflare 测不通'; }
-		else if (all3((x) => x[2] > 0 && x[1] > 0 && x[2] >= x[1] * 0.8)) { want = 'direct'; why = sprintf('代理不再明显更快（代理 %d 毫秒，直连 %d 毫秒）', last[2], last[1]); }
+		else if (all3((x) => x[2] > 0 && x[1] > 0 && x[2] >= x[1] * 0.8)) { want = 'direct'; why = sprintf('代理不再明显更快（代理 %d 毫秒 直连 %d 毫秒）', last[2], last[1]); }
 	}
 	if (want != (proxy ? 'proxy' : 'direct')) {
 		if (tr_idle()) { tr_switch(want, why, want == 'proxy' ? { d: last[1], p: last[2], grp: g } : {}); delete t.pend; t.hist = []; }
@@ -288,8 +288,8 @@ else if (d && p) {
 	// 只因为快慢：最近 3 次都明显更快，而且离上次换路线超过 1 小时
 	const steady = (f) => length(hist) == KEEP && length(filter(hist, (x) => x[0] > 0 && x[1] > 0 && f(x[0], x[1]))) == KEEP;
 	const gap_ok = NOW - (st.switched ?? 0) >= GAP;
-	if (!prev && gap_ok && steady((a, b) => a < b * 0.7)) { want = true; why = sprintf('直连一直更快（%dms，代理 %dms）', d, p); }
-	else if (prev && gap_ok && steady((a, b) => b < a * 0.6)) { want = false; why = sprintf('代理一直更快（%dms，直连 %dms）', p, d); }
+	if (!prev && gap_ok && steady((a, b) => a < b * 0.7)) { want = true; why = sprintf('直连持续更快（%d ms 代理 %d ms）', d, p); }
+	else if (prev && gap_ok && steady((a, b) => b < a * 0.6)) { want = false; why = sprintf('代理持续更快（%d ms 直连 %d ms）', p, d); }
 }
 st = { direct: want, at: NOW, why, d, p, group: g, hist, switched: want != prev ? NOW : (st.switched ?? 0) };
 if (DRY) { print(sprintf('%J\n', { direct: want, changed: want != prev, loud, why })); L.writej(ST, st); exit(0); }

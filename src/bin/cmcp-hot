@@ -150,7 +150,7 @@ for f in $FILES; do
 done
 # 面板自带 ucode 的路由器：补丁里的小工具第一行是系统的 ucode，跟安装时一样改成自带的（11/29：以前这类路由器补丁一直装不上）
 [ -x "$R/usr/sbin/cmcp-pc" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-pc" fixsb >/dev/null 2>&1
-if ! selfcheck; then restore; fail "装完面板打不开，已退回原来的"; fi
+if ! selfcheck; then restore; fail "安装后面板无法打开 已退回原来的版本"; fi
 # #109 尝鲜「调查问卷」：补丁带了要点就记下来（面板只给尝鲜通过的看，用过要点里说的那一页再问）；退回或者没带要点就清掉
 # （整个 hot.json 拷过去：签过名的补丁包里的；装好的时间就是这个文件的时间）
 if [ -z "$BACK" ] && grep -q '"checks"' x/hot.json 2>/dev/null; then cp -f x/hot.json "$D/hot_checks.json.tmp" && mv -f "$D/hot_checks.json.tmp" "$D/hot_checks.json"; else rm -f "$D/hot_checks.json"; fi
@@ -161,7 +161,7 @@ rmdir "$SWAP" 2>/dev/null
 [ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark $FILES >/dev/null 2>&1
 if [ -n "$KEPT$SKIP" ] && [ -x "$R/usr/sbin/cmcp-notify" ]; then
 	nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }'; }
-	"$R/usr/sbin/cmcp-notify" warn files "补丁换掉了改过的面板文件：$(nm "$(printf '%s\n%s' "$KEPT" "$SKIP")")" "$( [ -n "$KEPT" ] && echo "改过的那份存在 /etc/claude-mcp/modified/。")$( [ -n "$SKIP" ] && echo "$(nm "$SKIP") 太大或者闪存不够，没存。")" files >/dev/null 2>&1
+	"$R/usr/sbin/cmcp-notify" warn files "补丁更换了修改过的面板文件 $(nm "$(printf '%s\n%s' "$KEPT" "$SKIP")")" "$( [ -n "$KEPT" ] && echo "修改过的文件保存在 /etc/claude-mcp/modified/ ")$( [ -n "$SKIP" ] && echo "$(nm "$SKIP") 过大或闪存不足 未保存")" files >/dev/null 2>&1
 fi
 # 装好、退回都不在「通知」里记（用户 11/28 18:55「从现在开始更新补丁不用通知用户」），只记在补丁日志里
 if [ -n "$BACK" ]; then log "退回到补丁 $N 了"; else log "热补丁 $N 装好了：$NOTES"; fi

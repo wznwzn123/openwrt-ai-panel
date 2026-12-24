@@ -127,7 +127,7 @@ try {
 	const last = (f) => rl(f).slice(-1)[0] || '';
 	ok('问补丁时带上现在第几个（h）；没有兼容上报编号、不是托管版：不带 k / id（最后一批）', /\?v=6\.0\.0&h=5$/.test(last('ask.log')), last('ask.log'));
 	ok('装好了报一次成功', reps().some((x) => x.n === 5 && x.ok === 1 && x.v === '6.0.0' && !x.s && !x.id), rl('rep.log').join(' | '));
-	ok('装失败报原因（固定的话）', reps().some((x) => x.n === 2 && x.ok === 0 && /装完面板打不开/.test(x.err)), rl('rep.log').join(' | '));
+	ok('装失败报原因（固定的话）', reps().some((x) => x.n === 2 && x.ok === 0 && /安装后面板无法打开/.test(x.err)), rl('rep.log').join(' | '));
 	ok('签名不对也报', reps().some((x) => x.ok === 0 && x.err === '签名不对'));
 	// 托管版：k = s:专属网址编号，报结果带路由器钥匙；兼容上报的编号 id 也带上（认尝鲜）
 	fs.writeFileSync(R + '/etc/claude-mcp/hub.conf', 'HUB=http://127.0.0.1:8763\nSUB=abcd2345\n');

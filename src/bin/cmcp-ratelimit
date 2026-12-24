@@ -59,12 +59,12 @@ function offload() {
 }
 // 绕过防火墙的加速：管不到。没装代理插件就没有走代理的流量，一点都限不住
 // （用户 12/05 13:1x 弹窗定 NSS 写「限不住速」，19:1x 弹窗定 Turbo ACC、硬件 NAT 一起改；装了代理插件的照旧）
-const ACC_WHY = '直连网站不能限速，走代理的能限速', ACC_NONE = '限不住速';
+const ACC_WHY = '直连网站不能限速 走代理的可以限速', ACC_NONE = '限不住速';
 function accel(px) {
 	let w = px ? ACC_WHY : ACC_NONE;
-	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return '开着「Turbo ACC（快速转发）」：' + w + '。关掉 Turbo ACC 就能限速，转发会慢一些';
+	if (stat(SYS + '/module/shortcut_fe') || stat(SYS + '/module/fast_classifier')) return '开着「Turbo ACC（快速转发）」：' + w + ' 关闭 Turbo ACC 后可限速 转发会变慢';
 	if (stat(SYS + '/module/ecm') || stat(SYS + '/module/qca_nss_ecm')) return '开着「NSS 硬件加速」：' + w;
-	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '开着「硬件 NAT 加速」：' + w + '。关掉硬件 NAT 就能限速，转发会慢一些';
+	if (stat(SYS + '/module/mtkhnat') || stat(SYS + '/module/hw_nat') || stat(SYS + '/kernel/debug/hnat')) return '开着「硬件 NAT 加速」：' + w + ' 关闭硬件 NAT 后可限速 转发会变慢';
 	return null;
 }
 // 装了代理插件没有：跟 cmcp-proxy 的 installed 一样看 /etc/init.d 里有没有这 6 个（只看文件，不跑脚本；caps 每次打开限速都要调）
@@ -316,7 +316,7 @@ function lock() {
 const unlock = () => L.sh('rmdir ' + L.shq(LOCK));
 function caps() {
 	let why = null, pkg = null;
-	if (MODE == 'none') why = '这台路由器没有 nftables 也没有 iptables，限速用不了';
+	if (MODE == 'none') why = '路由器没有 nftables 和 iptables 无法限速';
 	else if (MODE == 'ipt' && (getenv('CMCP_RL_HASHLIMIT') != null || getenv('CMCP_RL_HLK') != null || !getenv('CMCP_RL_MODE'))) {
 		// 缺的模块能在软件中心一键装（12/03 第 6b 项）：带 pkg，面板给「安装限速模块」按钮
 		if (!hl_ok()) { why = HL_WHY; pkg = HL_PKG; }
@@ -334,8 +334,8 @@ function caps() {
 		if (a && oc.live && !oc.global && !bad && !oc.mem && !oc.off) a = null;
 		if (a && oc.off) a = '「限速也管直连」关着，只限走代理的';
 		// 320 宽的手机上一行放得下（12/05 截图：长了最后两个字掉到下一行）
-		if (a && oc.mem) a = '内存不够，只限走代理的，' + (ms.n >= 3 ? '明天再试' : (t >= ms.until ? '够了就恢复' : lhm(ms.until) + ' 再试'));
-		else if (a && oc.low != null) a = sprintf('内存只剩 %d MB，只能限走代理的', oc.low);
+		if (a && oc.mem) a = '内存不足 仅限走代理的 ' + (ms.n >= 3 ? '明天重试' : (t >= ms.until ? '够了就恢复' : lhm(ms.until) + ' 重试'));
+		else if (a && oc.low != null) a = sprintf('内存剩余 %d MB 仅能限走代理的', oc.low);
 	}
 	return { ok: !why, mode: MODE, why, pkg, warn: a, oc };
 }
@@ -575,8 +575,8 @@ function apply0(force) {
 	if (mt.trip) {
 		let k = ocf_kill(P, G);
 		notify('warn', sprintf('内存只剩 %d MB：限速暂时只管走代理的流量', mt.mb),
-			'被限速的设备和访客不再经过 OpenClash' + (k ? sprintf('，断开了它们的 %d 个连接', k) : '') + '。' +
-			(mt.n >= 3 ? '今天第 3 次，明天再恢复' : lhm(mt.until) + ' 以后内存够了自动恢复'));
+			'被限速的设备和访客不再经过 OpenClash' + (k ? sprintf(' 断开了 %d 个连接', k) : '') + '。' +
+			(mt.n >= 3 ? '今天第 3 次 明天恢复' : lhm(mt.until) + ' 以后内存够了自动恢复'));
 		r.oc_mem = true;
 	}
 	if (mt.back) notify('info', '内存够了：被限速的设备又经过 OpenClash', '直连的流量也能限速了');

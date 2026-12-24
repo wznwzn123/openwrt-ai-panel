@@ -488,7 +488,7 @@ async function kyWhy(b, a) {
 /* ---- 打开先说要处理的事 ---- */
 async function kyTodo() {
 	const out = [], w = await P('wd', { limit: 120 }).catch(() => null), now = Date.now() / 1000, seen = +(store.get('rp_kysn') || 0), ev = (w && w.events) || [];
-	const n = ev.find((e) => e.t > now - 86400 && e.t > seen && /新设备连上/.test(e.msg || ''));
+	const n = ev.find((e) => e.t > now - 86400 && e.t > seen && /新设备(?:连上|已连接)/.test(e.msg || ''));
 	if (n) out.push({ t: '多了一台没见过的设备', s: (String(n.detail || n.msg).split('\n')[0].slice(0, 40) + ' ' + hm(n.t * 1000)).trim(), b: '看看', f: () => { store.set('rp_kysn', String(n.t)); go('dev'); } });
 	try { await ntCheck(); const all = ntItems(), l = ntPending(all, ntMerge(all), ntSeenT()); for (const x of l) if (x.ic === 'sys' || x.ic === 'upd') out.push({ t: x.title, s: ntFirst(x.body), b: '看看', f: () => go('notice') }); } catch (e) {}
 	const bad = ev.filter((e) => e.t > now - 43200 && e.lvl === 'err' && /^(?:wan|net)$/.test(e.kind || '')); if (bad.length > 1 && !out.length) out.push({ t: '今天断过 ' + bad.length + ' 次网', s: '最近一次 ' + hm(bad[0].t * 1000), b: '看看', f: () => go('wd') });

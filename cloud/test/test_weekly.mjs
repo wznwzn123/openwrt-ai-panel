@@ -43,11 +43,11 @@ try {
 	try { r = JSON.parse(out); } catch (e) {}
 	ok('跑通，写 weekly.json', r && fs.existsSync(D + '/weekly.json'), out.slice(0, 400));
 	ok('标题：上周的日期范围', r?.title === '每周报告（11/16–11/22）', r?.title);
-	ok('断线：只算这 7 天的 2 次，最长 12 分钟，分类写清楚', r?.net?.n === 2 && r.lines[0] === '断线 2 次，最长 12 分钟：宽带断开 1 次、代理插件停止 1 次', r?.lines?.[0]);
-	ok('节点：自动换了 2 次', r?.lines?.includes('节点自动换了 2 次'), JSON.stringify(r?.lines));
-	ok('流量最多：前三台按 7 天合计，名字从流量记录或设备记录里来；全家合计含其他', r?.traf?.top?.length === 3 && r.traf.top[0].name === '小米手机' && r.traf.top[0].b === 4 * G && r.traf.top[1].name === 'iPad' && r.traf.top[2].name === '客厅电视' && r.lines.includes('流量最多：小米手机 4.0 GB、iPad 1.0 GB、客厅电视 300 MB（全家 6.3 GB）'), JSON.stringify(r?.lines));
+	ok('断线：只算这 7 天的 2 次，最长 12 分钟，分类写清楚', r?.net?.n === 2 && r.lines[0] === '断线 2 次 最长 12 分钟 宽带断开 1 次、代理插件停止 1 次', r?.lines?.[0]);
+	ok('节点：自动换了 2 次', r?.lines?.includes('节点自动切换 2 次'), JSON.stringify(r?.lines));
+	ok('流量最多：前三台按 7 天合计，名字从流量记录或设备记录里来；全家合计含其他', r?.traf?.top?.length === 3 && r.traf.top[0].name === '小米手机' && r.traf.top[0].b === 4 * G && r.traf.top[1].name === 'iPad' && r.traf.top[2].name === '客厅电视' && r.lines.includes('流量最多 小米手机 4.0 GB、iPad 1.0 GB、客厅电视 300 MB（全家 6.3 GB）'), JSON.stringify(r?.lines));
 	ok('上上周的流量、断线不算', !JSON.stringify(r?.traf).includes('50') && r?.net?.n === 2);
-	ok('新设备：只写名字，没名字写「未知设备」，不带 IP', r?.newdev?.length === 2 && r.lines.includes('新设备 2 台：客厅电视、未知设备') && !/192\.168/.test(JSON.stringify(r)), JSON.stringify(r?.lines));
+	ok('新设备：只写名字，没名字写「未知设备」，不带 IP', r?.newdev?.length === 2 && r.lines.includes('新设备 2 台 客厅电视、未知设备') && !/192\.168/.test(JSON.stringify(r)), JSON.stringify(r?.lines));
 	const n = note();
 	ok('推送：不记进事件记录，类型 weekly，标题和每行内容', /^1\|warn\|weekly\|每周报告（11\/16–11\/22）\|断线 2 次/.test(n) && n.includes('没有新设备') === false && n.includes('新设备 2 台'), n.slice(0, 300));
 	// 关掉了：不推送；local 照样算
@@ -60,9 +60,9 @@ try {
 	// 一切正常的一周、没装代理插件
 	fs.writeFileSync(D + '/events.log', ''); fs.writeFileSync(D + '/known_devices.json', '{}'); fs.rmSync(D + '/traffic', { recursive: true }); fs.writeFileSync(NOTE, '');
 	r = JSON.parse(await run('', { CMCP_WK_PX: '0' }));
-	ok('平静的一周：没断过线、没有新设备，不写节点和流量', JSON.stringify(r.lines) === '["没断过线","没有新设备"]' && r.lvl === 'info', JSON.stringify(r.lines));
+	ok('平静的一周：没断过线、没有新设备，不写节点和流量', JSON.stringify(r.lines) === '["无断线","无新设备"]' && r.lvl === 'info', JSON.stringify(r.lines));
 	r = JSON.parse(await run('local'));
-	ok('装了代理插件：写「节点没出过问题」', r.lines.includes('节点没出过问题'));
+	ok('装了代理插件：写「节点没出过问题」', r.lines.includes('节点无异常'));
 	ok('报告里没有密钥、令牌字样', !/token|key|密钥/i.test(fs.readFileSync(D + '/weekly.json', 'utf8')));
 } finally {
 	fs.rmSync(D, { recursive: true, force: true }); fs.rmSync(LIBD, { recursive: true, force: true });

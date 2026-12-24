@@ -109,13 +109,13 @@ function plan_watch(p, t) {
 		let st = plan_state(e, t), nm = name_of(m, e);
 		if (st.ok && st.at && st.at - t <= 600 && st.at > t && w.end[m] != st.at && online(m)) {
 			w.end[m] = st.at; ch = true;
-			notify('info', 'plan', '「' + nm + '」' + int((st.at - t + 59) / 60) + ' 分钟后停网', '按上网计划 ' + hm_of(st.at) + ' 停网。要多给点时间，点开延长 30 分钟或 1 小时。', 'plan-' + m, e.plan.by);
+			notify('info', 'plan', '「' + nm + '」' + int((st.at - t + 59) / 60) + ' 分钟后停网', '按上网计划 ' + hm_of(st.at) + ' 停网 点按可延长 30 分钟或 1 小时', 'plan-' + m, e.plan.by);
 		}
 		let host = lc(e.plan.host ?? '');
 		if (length(host) && host != '*') for (let x in leases) {
 			if (x.mac == m || lc(x.host) != host || p[x.mac] || w.mac[x.mac]) continue;
 			w.mac[x.mac] = t; ch = true;
-			notify('warn', 'planmac', '「' + nm + '」可能换了 MAC 地址', '有一台新设备（' + x.mac + '）用的名字也是「' + x.host + '」，上网计划管不到它。点开把计划也用到它。', 'planmac-' + x.mac + '-' + m, e.plan.by);
+			notify('warn', 'planmac', '「' + nm + '」可能更换了 MAC 地址', '新设备（' + x.mac + '）使用相同的名字「' + x.host + '」 不受上网计划限制 点按可将计划用于它', 'planmac-' + x.mac + '-' + m, e.plan.by);
 		}
 	}
 	for (let m in w.end) if (!p[m]) { delete w.end[m]; ch = true; }

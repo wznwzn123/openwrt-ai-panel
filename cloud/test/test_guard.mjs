@@ -64,7 +64,7 @@ if (spawnSync('sh', ['-c', 'command -v unshare && command -v nft']).status === 0
 	const chk = spawnSync('unshare', ['-rn', 'sh', '-c', 'nft -f ' + JSON.stringify(T + '/cmcp_ban.nft') + ' && nft list table inet cmcp_ban'], { encoding: 'utf8' });
 	ok('真的 nft 能建自动拉黑的表（入站、转发两个钩子）', chk.status === 0 && /hook input/.test(chk.stdout) && /hook forward/.test(chk.stdout), chk.stderr + chk.stdout);
 }
-ok('封了就推送，地址只显示前半段，说明到期自动解开、能手动解封', /warn\|ban\|已自动封禁 198\.51\.\*\.\*\|.*到期自动解开.*解封/.test(notes()) && !/198\.51\.100\.7/.test(notes()), notes());
+ok('封了就推送，地址只显示前半段，说明到期自动解开、能手动解封', /warn\|ban\|已自动封禁 198\.51\.\*\.\*\|[\s\S]*到期自动解封[\s\S]*立即解封/.test(notes()) && !/198\.51\.100\.7/.test(notes()), notes());
 ok('只错 1 次的不封', !/198\.51\.100\.8/.test(nft));
 for (let i = 0; i < 6; i++) ssh_fail('192.168.1.50');
 for (let i = 0; i < 6; i++) ssh_fail('100.101.102.103');
@@ -99,7 +99,7 @@ fs.rmSync(E + '/off.autoban');
 fs.writeFileSync(BIN + '/nft', '#!/bin/sh\nexit 1\n', { mode: 0o755 }); fs.writeFileSync(BIN + '/ipset', '#!/bin/sh\nexit 1\n', { mode: 0o755 });
 for (let i = 0; i < 5; i++) ssh_fail('203.0.113.88');
 run();
-ok('防火墙没法封（没有 nftables、ipset）：照样推送，说明原因和怎么办', /有人在试路由器密码：203\.0\.\*\.\*\|.*没法自动封禁.*强密码/.test(notes()), notes());
+ok('防火墙没法封（没有 nftables、ipset）：照样推送，说明原因和怎么办', /有人尝试登录路由器 203\.0\.\*\.\*\|[\s\S]*不支持自动封禁[\s\S]*强密码/.test(notes()), notes());
 
 // 公网 IP 变化（默认关）
 fs.writeFileSync(NOTES, '');
@@ -118,14 +118,14 @@ ok('IPv6 前缀变了也推', /IPv6 前缀变了/.test(notes()));
 // 温度、负载
 fs.writeFileSync(NOTES, '');
 fs.writeFileSync(R + '/sys/class/thermal/thermal_zone0/temp', '93000\n'); run();
-ok('温度到 90°C 以上：推送，说清楚怎么办', /warn\|health\|路由器温度很高：93°C\|.*通风/.test(notes()), notes());
+ok('温度到 90°C 以上：推送，说清楚怎么办', /warn\|health\|路由器温度过高 93°C\|.*通风/.test(notes()), notes());
 run();
-ok('6 小时内同一类只推一次', (notes().match(/温度很高/g) || []).length === 1);
+ok('6 小时内同一类只推一次', (notes().match(/温度过高 93/g) || []).length === 1);
 fs.writeFileSync(R + '/proc/loadavg', '9.50 9.00 8.00 1/80 1234\n');
 for (let i = 0; i < 4; i++) run();
 ok('负载高不到 5 分钟：不推', !/负载/.test(notes()));
 run();
-ok('负载连续 5 分钟很高：推送，说明去哪看', /路由器负载一直很高\|.*「进程」/.test(notes()));
+ok('负载连续 5 分钟很高：推送，说明去哪看', /路由器负载持续过高\|[\s\S]*「进程」/.test(notes()));
 fs.writeFileSync(E + '/off.health', ''); fs.writeFileSync(NOTES, '');
 fs.writeFileSync(R + '/sys/class/thermal/thermal_zone0/temp', '99000\n');
 const S0 = JSON.parse(fs.readFileSync(T + '/cmcp_guard.json', 'utf8')); S0.last.temp = 0; fs.writeFileSync(T + '/cmcp_guard.json', JSON.stringify(S0));
@@ -136,11 +136,11 @@ ok('关掉「温度、负载提醒」：不推', notes() === '');
 fs.writeFileSync(T + '/df', 'Filesystem 1024-blocks Used Available Capacity Mounted on\noverlayfs:/overlay 20000 18800 1200 94% /overlay\n/dev/sda1 1000000 970000 30000 97% /mnt/sda1\n/dev/sdb1 50000 49900 100 99% /mnt/tiny\n');
 const S1 = JSON.parse(fs.readFileSync(T + '/cmcp_guard.json', 'utf8')); S1.last.diskchk = 0; fs.writeFileSync(T + '/cmcp_guard.json', JSON.stringify(S1));
 run();
-ok('闪存剩不到 2 MB：推送，说怎么清理', /diskfull\|存储快满了：闪存只剩 1200 KB/.test(notes()), notes());
-ok('挂载的硬盘用了 95% 以上：推送', /存储快满了：\/mnt\/sda1 用了 97%/.test(notes()));
+ok('闪存剩不到 2 MB：推送，说怎么清理', /diskfull\|存储空间不足 闪存剩余 1200 KB/.test(notes()), notes());
+ok('挂载的硬盘用了 95% 以上：推送', /存储空间不足 \/mnt\/sda1 已用 97%/.test(notes()));
 ok('太小的分区（不到 100 MB）不提醒', !/\/mnt\/tiny/.test(notes()));
 run();
-ok('一天只推一次', (notes().match(/存储快满了/g) || []).length === 2);
+ok('一天只推一次', (notes().match(/存储空间不足/g) || []).length === 2);
 
 // 热补丁换了看门狗（用户 11/27）：看门狗是一直在跑的程序，文件比进程新就重启一次（10 分钟最多一次）；重启不碰网络
 {

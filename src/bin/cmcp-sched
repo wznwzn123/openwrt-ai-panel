@@ -14,12 +14,12 @@ case "$1" in
 reboot)
 	# 刚开机 20 分钟内不重启（时间不准、或者刚重启过），免得反复重启
 	[ "$up" -lt 1200 ] && exit 0
-	"$SB/cmcp-notify" info sched "按计划重启路由器" "大约 2 分钟后恢复。" sched >/dev/null 2>&1
+	"$SB/cmcp-notify" info sched "按计划重启路由器" "约 2 分钟后恢复" sched >/dev/null 2>&1
 	sleep 2
 	run reboot
 	;;
 wifioff)
-	if sta; then "$SB/cmcp-notify" warn sched "没有关 Wi-Fi" "在用无线中继上网，关了会断网。" sched >/dev/null 2>&1; exit 0; fi
+	if sta; then "$SB/cmcp-notify" warn sched "未关闭 Wi-Fi" "正在使用无线中继上网 关闭后会断网" sched >/dev/null 2>&1; exit 0; fi
 	run wifi down
 	;;
 wifion)

@@ -39,12 +39,12 @@ report() {
 	local ok=$1 step=$2 why=$3
 	hub /api/dev/edres "$(printf ',"id":"%s","to":"%s","ok":%s,"step":"%s","why":"%s"' "$ID" "$TO" "$ok" "$step" "$(esc "$why")")" 20 >/dev/null
 	[ "$ok" = true ] && return 0
-	"$SB/cmcp-compat" fail tunnel "换成$NAME失败（$step）：$why" >/dev/null 2>&1
-	"$SB/cmcp-notify" warn edition "换成$NAME没成功，已退回原来的版本" "$why" edition >/dev/null 2>&1
+	"$SB/cmcp-compat" fail tunnel "切换到$NAME失败（$step）：$why" >/dev/null 2>&1
+	"$SB/cmcp-notify" warn edition "切换到$NAME失败 已退回原来的版本" "$why" edition >/dev/null 2>&1
 	return 0
 }
 fail() { state fail "$1" "$2"; report false "$1" "$2"; rm -rf "$LK"; exit 1; }
-done_ok() { state ok "" "$1"; report true "" ""; "$SB/cmcp-notify" info edition "已换成$NAME" "$1" edition >/dev/null 2>&1; rm -rf "$LK"; exit 0; }
+done_ok() { state ok "" "$1"; report true "" ""; "$SB/cmcp-notify" info edition "已切换到$NAME" "$1" edition >/dev/null 2>&1; rm -rf "$LK"; exit 0; }
 restart() { run /etc/init.d/claude-mcp restart; }
 
 free_mb() { [ -n "$CMCP_ED_FREE" ] && { echo "$CMCP_ED_FREE"; return; }; df -k /overlay 2>/dev/null | awk 'NR==2 { print int($4 / 1024) }'; }
@@ -84,7 +84,7 @@ to_local() {
 	[ -f "$D/local" ] && done_ok "已经是本地版了"
 	state run "" "官网改网址"
 	R=$(hub /api/dev/edition ',"to":"local"')
-	[ "$(jf "$R" ok)" = true ] || fail hub "$(jf "$R" error | sed 's/^$/连不上官网：检查路由器能不能上网，过一会儿再试/')"
+	[ "$(jf "$R" ok)" = true ] || fail hub "$(jf "$R" error | sed 's/^$/无法连接官网 请检查路由器网络后重试/')"
 	state run "" "停掉隧道"
 	if ! { : > "$D/local"; } 2>/dev/null; then
 		# 写不进去（闪存满了、只读）：官网那边换回去，路由器照旧
@@ -101,10 +101,10 @@ to_local() {
 	rm -rf /tmp/cmcp-cfd "$D/cfd.ram"
 	kept=""
 	if cfd_flash; then
-		if cfd_shared; then kept="（cloudflared 还被别的插件用着，没删）"
+		if cfd_shared; then kept=" cloudflared 正在被其他插件使用 已保留"
 		else pkg_rm cloudflared; rm -f "$D/fake_cfd"; fi
 	fi
-	done_ok "在家里连着 Wi-Fi 打开 $(lan_url)。在外面打不开面板了；想换回 AI 版，在面板「我的主页」或官网「我的路由器」里点。$kept"
+	done_ok "连接家里 Wi-Fi 时打开 $(lan_url) 在外面无法打开面板 如需切换到 AI 版 请在面板「我的主页」或官网「我的路由器」中操作$kept"
 }
 
 to_ai() {
@@ -112,7 +112,7 @@ to_ai() {
 		# 已经有隧道：AI 版不用换；旧的纯面板版打开 AI 功能
 		grep -q '"ai": *false' "$D/config.json" 2>/dev/null || done_ok "已经是 AI 版了"
 		ai_on || fail write "路由器上写不进设置（闪存可能满了）"
-		done_ok "AI 连接器地址在面板「我的主页 → 敏感信息」里，验证后能看到"
+		done_ok "AI 连接器地址在面板「我的主页 → 敏感信息」中 验证身份后查看"
 	fi
 	# 1. 隧道程序：闪存放得下就装进闪存，放不下用小闪存模式（开机下载到内存）
 	state run "" "安装隧道程序"
@@ -123,11 +123,11 @@ to_ai() {
 		else
 			cfd_flash && pkg_rm cloudflared
 			m=$(mem_mb); m=${m:-0}
-			case "$(uname -m)" in aarch64|arm64|armv7*|armv8l|x86_64|i386|i486|i586|i686) ;; *) fail space "闪存只剩 $free MB，放不下隧道程序（约 30 MB），这台路由器的架构也用不了小闪存模式。删掉用不上的插件，让闪存剩 $need MB 以上再试" ;; esac
-			[ "$m" -ge 120 ] || fail space "闪存只剩 $free MB，放不下隧道程序（约 30 MB）；可用内存只有 $m MB，小闪存模式要 120 MB 以上。删掉用不上的插件，让闪存剩 $need MB 以上再试"
+			case "$(uname -m)" in aarch64|arm64|armv7*|armv8l|x86_64|i386|i486|i586|i686) ;; *) fail space "闪存剩余 $free MB 不足以安装隧道程序（约 30 MB） 路由器的架构不支持小闪存模式 请删除不用的插件 闪存剩余 $need MB 以上后重试" ;; esac
+			[ "$m" -ge 120 ] || fail space "闪存剩余 $free MB 不足以安装隧道程序（约 30 MB） 可用内存 $m MB 小闪存模式需要 120 MB 以上 请删除不用的插件 闪存剩余 $need MB 以上后重试"
 			state run "" "下载隧道程序到内存"
-			if [ -n "$CMCP_ED_RUN" ]; then echo "cmcp-cfd fetch" >> "$CMCP_ED_RUN"; [ -f "$D/fake_cfd_fail" ] && fail download "下载隧道程序失败：官网和 GitHub 都没下成。检查路由器能不能上网，过一会儿再试"
-			else CFD_HUB=$(conf HUB "$D/hub.conf") "$SB/cmcp-cfd" fetch >/dev/null 2>&1 || fail download "下载隧道程序失败：官网和 GitHub 都没下成，或者下载的文件校验不对。检查路由器能不能上网，过一会儿再试"; fi
+			if [ -n "$CMCP_ED_RUN" ]; then echo "cmcp-cfd fetch" >> "$CMCP_ED_RUN"; [ -f "$D/fake_cfd_fail" ] && fail download "下载隧道程序失败 无法从官网和 GitHub 下载 请检查路由器网络后重试"
+			else CFD_HUB=$(conf HUB "$D/hub.conf") "$SB/cmcp-cfd" fetch >/dev/null 2>&1 || fail download "下载隧道程序失败 无法从官网和 GitHub 下载或文件校验失败 请检查路由器网络后重试"; fi
 			: > "$D/cfd.ram"; NEW=ram
 		fi
 	fi
@@ -135,7 +135,7 @@ to_ai() {
 	# 2. 官网开通隧道
 	state run "" "官网开通隧道"
 	R=$(hub /api/dev/edition ',"to":"ai"' 90)
-	if [ "$(jf "$R" ok)" != true ]; then undo_cfd; fail hub "$(jf "$R" error | sed 's/^$/连不上官网：检查路由器能不能上网，过一会儿再试/')"; fi
+	if [ "$(jf "$R" ok)" != true ]; then undo_cfd; fail hub "$(jf "$R" error | sed 's/^$/无法连接官网 请检查路由器网络后重试/')"; fi
 	t=$(jf "$R" token)
 	# 3. 写设置、启动隧道
 	if [ -z "$t" ] || ! (umask 077; printf '%s' "$t" > "$D/tunnel_token") 2>/dev/null || ! ai_on; then
@@ -156,27 +156,27 @@ to_ai() {
 		: > "$D/local"; rm -f "$D/tunnel_token"
 		hub /api/dev/edition ',"to":"local"' >/dev/null
 		restart; undo_cfd
-		fail tunnel "隧道 $WAIT 秒都没接上 Cloudflare，已退回本地版。可能是网络挡了 Cloudflare，过一会儿再试${why:+。隧道程序说：$why}"
+		fail tunnel "隧道 $WAIT 秒内未连接 Cloudflare 已退回本地版 可能是网络限制 请稍后重试${why:+ 隧道程序返回 $why}"
 	fi
 	run "$SB/cmcp-tunbypass" apply
 	run "$SB/cmcp-route" --init
-	done_ok "在哪都能从官网「我的路由器」打开面板；AI 连接器地址在面板「我的主页 → 敏感信息」里"
+	done_ok "可在任何地方从官网「我的路由器」打开面板 AI 连接器地址在面板「我的主页 → 敏感信息」中"
 }
 
 go() {
 	TO=$1; ID=$2
 	case "$ID" in [a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9]) ;; *) ID=$(tr -dc 'a-km-np-z2-9' < /dev/urandom 2>/dev/null | head -c 10) ;; esac
 	[ "$TO" = local ] && NAME=本地版 || NAME=" AI 版"
-	[ -s "$D/hub.conf" ] || { state fail other "只有托管版能切换版本"; exit 1; }
+	[ -s "$D/hub.conf" ] || { state fail other "仅托管版可以切换版本"; exit 1; }
 	# 同时只换一次；上一次卡住超过 10 分钟的不算
 	if ! mkdir "$LK" 2>/dev/null; then
 		if [ -n "$(find "$LK" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rm -rf "$LK"; mkdir "$LK" 2>/dev/null || exit 1
-		else echo "正在切换版本，等这次做完"; exit 2; fi
+		else echo "正在切换版本 请等待完成"; exit 2; fi
 	fi
 	# 官网发来的指令：拿到锁以后才记下编号（没拿到锁，下次心跳还会再带来）
 	[ -n "$REMOTE_ID" ] && echo "$REMOTE_ID" > "$D/ed_last"
 	# 一键更新正在装：等它装完再换
-	[ -f /tmp/cmcp_upd.lock ] && fail busy "正在更新面板，更新完再换"
+	[ -f /tmp/cmcp_upd.lock ] && fail busy "正在更新面板 完成后再切换"
 	[ "$TO" = local ] && to_local || to_ai
 }
 

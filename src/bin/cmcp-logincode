@@ -2,9 +2,9 @@
 # 托管版的应急登录码：官网打不开、或者路由器还没绑定官网账号时用
 # 在路由器后台的终端里运行（LuCI「服务 → 终端」或者 SSH，不是手机面板里的终端），拿一个 10 分钟有效、只能用一次的登录码
 D=/etc/claude-mcp
-if [ ! -s $D/hub.conf ]; then echo "这台路由器装的不是托管版，打开面板不需要登录码。"; exit 1; fi
+if [ ! -s $D/hub.conf ]; then echo "这台路由器不是托管版，打开面板不需要登录码。"; exit 1; fi
 C=$(tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' < /dev/urandom 2>/dev/null | head -c 8)
-[ ${#C} = 8 ] || { echo "生成登录码失败，再运行一次"; exit 1; }
+[ ${#C} = 8 ] || { echo "生成登录码失败，请重新运行"; exit 1; }
 umask 077
 echo "$C $(( $(date +%s) + 600 ))" > /tmp/cmcp_logincode
 H=$(cat $D/hostname 2>/dev/null)

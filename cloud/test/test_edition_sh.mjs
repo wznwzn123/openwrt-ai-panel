@@ -74,7 +74,7 @@ ok('路由器：记成本地版，隧道令牌删掉', ex('local') && !ex('tunne
 ok('重启面板服务（停掉隧道）、去掉隧道直连设置、更新面板域名规则', /claude-mcp restart/.test(rd(RUN)) && /cmcp-tunbypass remove/.test(rd(RUN)) && /cmcp-route --init/.test(rd(RUN)), rd(RUN));
 ok('删掉隧道程序（省空间）', /opkg remove cloudflared/.test(rd(RUN)), rd(RUN));
 ok('报结果给官网（成功、带编号）', res().some((x) => x.ok === true && x.id === 'abcdefghjk' && x.to === 'local'));
-ok('推送：说在家里怎么打开', /已换成本地版/.test(rd(BIN + '/notify.log')) && /192\.168\.8\.1:906/.test(rd(BIN + '/notify.log')), rd(BIN + '/notify.log'));
+ok('推送：说在家里怎么打开', /已切换到本地版/.test(rd(BIN + '/notify.log')) && /192\.168\.8\.1:906/.test(rd(BIN + '/notify.log')), rd(BIN + '/notify.log'));
 r = await run(['to-local']);
 ok('已经是本地版再换：直接说已经是了', r.code === 0 && /已经是本地版/.test(st().msg));
 
@@ -84,7 +84,7 @@ HUB.edition.local = { ok: false, error: '官网这边改不了网址：Cloudflar
 r = await run(['to-local', 'bbbbbbbbbb']);
 ok('官网那边失败：路由器什么都不动', r.code !== 0 && !ex('local') && ex('tunnel_token') && !/restart/.test(rd(RUN)));
 ok('失败在哪一步、原因都写清楚', st().state === 'fail' && st().step === 'hub' && /改不了网址/.test(st().msg));
-ok('报给官网（失败）、推送、兼容性上报', res().some((x) => x.ok === false && x.step === 'hub') && /没成功/.test(rd(BIN + '/notify.log')) && /tunnel/.test(rd(BIN + '/compat.log')));
+ok('报给官网（失败）、推送、兼容性上报', res().some((x) => x.ok === false && x.step === 'hub') && /失败/.test(rd(BIN + '/notify.log')) && /tunnel/.test(rd(BIN + '/compat.log')));
 HUB.edition.local = { ok: true, local: true };
 
 // ---------- 本地版 → AI 版 ----------
@@ -102,12 +102,12 @@ r = await run(['to-ai', 'dddddddddd'], { FAKE_READY: '0' });
 ok('隧道接不上：退回本地版（记号回来、令牌删掉）', r.code !== 0 && ex('local') && !ex('tunnel_token'), r.out);
 ok('隧道接不上：官网那边也关掉隧道', HUBLOG.filter((x) => x.p === '/api/dev/edition').map((x) => x.j.to).join() === 'ai,local');
 ok('隧道接不上：刚装的隧道程序删掉', /opkg remove cloudflared/.test(rd(RUN)) && !ex('fake_cfd'));
-ok('隧道接不上：失败在「连接隧道」，说清楚', st().step === 'tunnel' && /没接上/.test(st().msg) && res().some((x) => x.ok === false && x.step === 'tunnel'));
+ok('隧道接不上：失败在「连接隧道」，说清楚', st().step === 'tunnel' && /未连接/.test(st().msg) && res().some((x) => x.ok === false && x.step === 'tunnel'));
 
 // 闪存不够、内存也不够
 reset(true);
 r = await run(['to-ai'], { CMCP_ED_FREE: '5', CMCP_ED_MEM: '60' });
-ok('空间不够：不问官网，说清楚闪存和内存各剩多少', r.code !== 0 && st().step === 'space' && /闪存只剩 5 MB/.test(st().msg) && /60 MB/.test(st().msg) && !HUBLOG.some((x) => x.p === '/api/dev/edition'));
+ok('空间不够：不问官网，说清楚闪存和内存各剩多少', r.code !== 0 && st().step === 'space' && /闪存剩余 5 MB/.test(st().msg) && /60 MB/.test(st().msg) && !HUBLOG.some((x) => x.p === '/api/dev/edition'));
 ok('空间不够：还是本地版', ex('local'));
 // 闪存不够、内存够：下载到内存（小闪存模式）
 reset(true);
@@ -147,7 +147,7 @@ ok('正在换的时候再来：不做', r.code === 2 && !HUBLOG.length);
 // 自建版
 reset(true); fs.rmSync(D + '/hub.conf');
 r = await run(['to-ai']);
-ok('自建版：说只有托管版能换', r.code !== 0 && /只有托管版/.test(st().msg));
+ok('自建版：说只有托管版能换', r.code !== 0 && /仅托管版/.test(st().msg));
 
 server.close();
 fs.rmSync(D, { recursive: true, force: true }); fs.rmSync(BIN, { recursive: true, force: true });

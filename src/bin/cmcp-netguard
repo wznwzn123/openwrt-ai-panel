@@ -30,7 +30,7 @@ back() {
 	[ -f "$P/drop" ] && while read -r f; do case "$f" in "${CMCP_GUEST_ETC:-/etc/claude-mcp}"/*) case "$f" in *..*) ;; *) rm -f "$f" ;; esac ;; esac; done < "$P/drop"
 	reload
 	rm -rf "${P:?}"
-	[ "$1" = auto ] && "$SB/cmcp-notify" warn net "${what:-网络设置}已改回原来的" "改完 $WAIT 秒内没有点「保留」，已自动改回原来的设置。" net >/dev/null 2>&1
+	[ "$1" = auto ] && "$SB/cmcp-notify" warn net "${what:-网络设置}已恢复" "$WAIT 秒内未点按「保留」 已自动恢复原来的设置" net >/dev/null 2>&1
 	return 0
 }
 

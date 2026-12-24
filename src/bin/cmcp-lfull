@@ -75,7 +75,7 @@ let S = load();
 // 入口票
 let tk = CK.cmcp_f ?? '', T = re_all(tk, /^[0-9a-f]{32}$/) ? S.t[tk] : null;
 if (!T || (T.exp ?? 0) < now)
-	page('403 Forbidden', '入口过期了', '完整原版后台的入口只在面板里打开时有效。回到面板，重新打开「完整原版后台」。');
+	page('403 Forbidden', '入口已过期', '请回到面板 重新打开「完整原版后台」');
 // 已经登录：只认这里登录的会话，30 分钟没操作就退出
 let sid = CK.sysauth_https ?? CK.sysauth ?? '';
 if (re_all(sid, /^[0-9a-f]{32}$/)) {
@@ -94,7 +94,7 @@ if (re_all(sid, /^[0-9a-f]{32}$/)) {
 let ck = cookie_without_sysauth();
 // 锁着：连登录页都不给
 if ((S.fail.until ?? 0) > now)
-	page('403 Forbidden', '暂时不能登录', sprintf('路由器密码输错太多次，%d 分钟后再试。已经推送提醒到你的手机；不是你自己在试的话，马上在面板「我的主页 → 敏感信息」把不认识的手机移除，并改路由器密码。', int(((S.fail.until - now) + 59) / 60)));
+	page('403 Forbidden', '暂时不能登录', sprintf('路由器密码错误次数过多 请 %d 分钟后重试 已推送提醒到手机\n不是你本人操作时 请立即在面板「我的主页 → 敏感信息」中移除不认识的手机 并修改路由器密码', int(((S.fail.until - now) + 59) / 60)));
 // 登录：LuCI 登录页提交的用户名和密码，在这里核对（不交给 LuCI 自己登录）
 let len = +(getenv('CONTENT_LENGTH') ?? 0);
 if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv('CONTENT_TYPE') ?? '', /^application\/x-www-form-urlencoded/)) {
@@ -111,8 +111,8 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 			if (S.fail.n >= MAXFAIL) {
 				S.fail = { n: 0, until: now + LOCK };
 				save(S);
-				notify('warn', '完整原版后台：密码输错 5 次，锁 15 分钟', sprintf('从「%s」登录完整原版后台时路由器密码连续输错。不是你自己的话，马上在面板「我的主页 → 敏感信息」移除这台手机，并改路由器密码。', T.name ?? '手机'));
-				page('403 Forbidden', '暂时不能登录', '路由器密码连续输错 5 次，15 分钟后再试。已经推送提醒到你的手机。');
+				notify('warn', '完整原版后台密码错误 5 次 已锁定 15 分钟', sprintf('从「%s」登录完整原版后台时密码连续错误\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
+				page('403 Forbidden', '暂时不能登录', '路由器密码连续错误 5 次 请 15 分钟后重试 已推送提醒到手机');
 			}
 			save(S);
 			pass(10, ck);   // 交给 LuCI：它会显示「用户名或密码不对」
@@ -120,7 +120,7 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 		if (weak(pw, user)) {
 			ubus('destroy', { ubus_rpc_session: nsid });
 			unlink('/tmp/cmcp_lf.' + PID + '.body');
-			page('403 Forbidden', '路由器密码太弱，先改一个', '从外面登录完整原版后台，路由器密码不能太简单（至少 8 位，不能是 admin、12345678、跟用户名一样这类）。先在面板「系统 → 管理权 → 路由器密码」改一个强密码，再来登录。');
+			page('403 Forbidden', '路由器密码过于简单', '从外面登录完整原版后台需要强密码（至少 8 位 不能是 admin、12345678 或与用户名相同）\n请先在面板「系统 → 管理权 → 路由器密码」中修改');
 		}
 		ubus('set', { ubus_rpc_session: nsid, values: { token: rnd(16), username: user, cmcp_full: 1, cmcp_dev: T.dev ?? '' } });
 		// 记下这个会话：换门禁钥匙（更换登录密钥、移除手机）时一起退出
@@ -132,7 +132,7 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 		save(S);
 		unlink('/tmp/cmcp_lf.' + PID + '.body');
 		// 同一台手机 1 分钟内又登录一次（登录页的表单交了两次）：只推一条（11/27 全面检查第 25 条：用户收到两条一样的）
-		if (!(S.ln?.dev == (T.dev ?? '') && now - (S.ln?.at ?? 0) < 60)) notify('info', '有人登录了完整原版后台', sprintf('从「%s」用路由器密码登录。不是你自己的话，马上在面板「我的主页 → 敏感信息」移除这台手机，并改路由器密码。', T.name ?? '手机'));
+		if (!(S.ln?.dev == (T.dev ?? '') && now - (S.ln?.at ?? 0) < 60)) notify('info', '有人登录了完整原版后台', sprintf('从「%s」用路由器密码登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
 		S.ln = { dev: T.dev ?? '', at: now }; save(S);
 		// 22.03 起 LuCI 认 sysauth_https；21.02 及更早只认 sysauth：两个都发
 		let sec = sec_attr();

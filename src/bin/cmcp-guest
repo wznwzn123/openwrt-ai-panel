@@ -25,7 +25,7 @@ tick)
 	u=$(cat "$E/guest_until")
 	[ "$(date +%s)" -ge "${u:-0}" ] 2>/dev/null || exit 0
 	off
-	"$SB/cmcp-notify" info guest "访客 Wi-Fi 已关" "到了设定的时间，访客 Wi-Fi 已自动关掉。要再用就在面板里重新打开，会换一个新密码。" guest >/dev/null 2>&1
+	"$SB/cmcp-notify" info guest "访客 Wi-Fi 已关闭" "已到设定的时间 访客 Wi-Fi 自动关闭 可在面板中重新开启" guest >/dev/null 2>&1
 	;;
 off) off ;;
 remove)

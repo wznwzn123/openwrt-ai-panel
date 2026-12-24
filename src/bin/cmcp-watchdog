@@ -150,9 +150,9 @@ p_dns() {
 		# 53 端口上没有程序：DHCP 把 DNS 交给了别的设备（dhcp_option 6）或这台不发地址，就看路由器自己的上游
 		if uci -q get dhcp.lan.dhcp_option 2>/dev/null | grep -qE '(^| )6,' || [ "$(uci -q get dhcp.lan.ignore 2>/dev/null)" = 1 ]; then
 			for s in $(awk '$1 == "nameserver" && $2 !~ /^(127\.|::1$)/ { print $2 }' ${WD_RESOLV:-/etc/resolv.conf} 2>/dev/null | head -n 2); do nsq2 "$s" && return 0; done
-			DNSN='上游 DNS 没回应'; DNSW="$r · 53 端口没有程序 · 上游$NSR"; return 1
+			DNSN='上游 DNS 无响应'; DNSW="$r · 53 端口没有程序 · 上游$NSR"; return 1
 		fi
-		DNSN='53 端口没有程序在听，家里设备问不到 DNS'; DNSW="$r · 53 端口没有程序"; return 1
+		DNSN='53 端口无程序监听 家里设备无法查询 DNS'; DNSW="$r · 53 端口没有程序"; return 1
 	fi
 	p=$(uprog 53); [ -n "$p" ] || p='DNS 程序'
 	# 程序名是英文时后面空一格（「dnsmasq 没回应」「DNS 程序没回应」）
@@ -161,7 +161,7 @@ p_dns() {
 	DNSW="$r · 53 端口：$p"
 	for f in $(dfwd); do
 		if uhas "$f"; then s=$(uprog "$f"); DNSW="$DNSW · 转给 $f 端口（${s:-有程序}）"
-		else DNSW="$DNSW · 转给的 $f 端口没有程序"; n="${q}转给的 $f 端口没有程序在听"; fi
+		else DNSW="$DNSW · 转给的 $f 端口没有程序"; n="${q}转给的 $f 端口无程序监听"; fi
 	done
 	DNSN=$n
 	return 1
@@ -208,7 +208,7 @@ tunlog() {
 	local l
 	[ -f "$TL" ] && l=$(grep -v precheck "$TL" | grep -i -E '"level":"(error|warn)"|unregist|terminat|retry|fail' | grep -v -E 'ping_group|ICMP proxy|Group ID|config.yml was empty|fetch features|context canceled|ended abruptly' | tail -n 6 | cut -c1-300)
 	[ -n "$l" ] && echo "隧道日志：
-$l" || echo "隧道日志里没有错误记录"
+$l" || echo "隧道日志中没有错误记录"
 }
 wanlog() { logread 2>/dev/null | grep -E "netifd: .*(wan|Interface|link)|udhcpc|pppd|odhcp6c" | grep -v -i -E 'wifi|radio|phy[0-9]' | tail -n 6 | cut -c1-200; }
 oclog() { grep -v '^time=' /tmp/openclash.log 2>/dev/null | tail -n "${1:-6}" | cut -c1-200; }
@@ -233,16 +233,16 @@ mem_guard() {
 	if [ -f "$D/off.cacheclean" ]; then m2=$m; else drop_caches; m2=${FAKE_MEM2:-$(memavail)}; fi
 	if [ "${m2:-0}" -ge "$MEM_LOW" ]; then
 		# 清缓存就够了：半小时最多记一条，不推送
-		[ $(( t - MDL_T )) -ge 1800 ] && { MDL_T=$t; ev info mem "内存只剩 ${m}MB，已自动清理缓存，现在可用 ${m2}MB" ""; }
+		[ $(( t - MDL_T )) -ge 1800 ] && { MDL_T=$t; ev info mem "内存剩余 ${m} MB 已自动清理缓存 当前可用 ${m2} MB" ""; }
 		MLOW=0; return
 	fi
 	day=$(( (t + 28800) / 86400 )); [ "$MG_D" != "$day" ] && { MG_D=$day; MGN=0; }
 	[ -n "$PXID" ] || px_now
 	if [ -f "$D/memguard.off" ] || [ -z "$PXID" ] || [ "$PXEN" != 1 ] || [ "$PXRUN" != 1 ] || [ $(( t - MG_T )) -lt 1800 ] || [ "$MGN" -ge 6 ]; then return; fi
-	MG_T=$t; MGN=$((MGN + 1)); clue "内存只剩 ${m2}MB，自动重启 $PXNAME 释放内存"
-	if [ "$DRYRUN" = 1 ]; then ev warn mem "内存只剩 ${m2}MB（清理缓存后还是不够），已自动重启 $PXNAME 释放内存（测试模式，没有真的重启）" "$(memtop)"
+	MG_T=$t; MGN=$((MGN + 1)); clue "内存剩余 ${m2} MB 自动重启 $PXNAME 释放内存"
+	if [ "$DRYRUN" = 1 ]; then ev warn mem "内存剩余 ${m2} MB 清理缓存后仍不足 已自动重启 $PXNAME 释放内存（测试模式 未实际重启）" "$(memtop)"
 	else
-		ev warn mem "内存只剩 ${m2}MB（清理缓存后还是不够），已自动重启 $PXNAME 释放内存，会断网十几秒" "避免内存耗尽导致路由器死机重启。今天第 ${MGN} 次。
+		ev warn mem "内存剩余 ${m2} MB 清理缓存后仍不足 已自动重启 $PXNAME 释放内存 断网十几秒" "避免内存耗尽导致路由器死机重启 今天第 ${MGN} 次
 当时占内存最多的程序：
 $(memtop)"
 		( sh "$PXCMD" restart "$PXID" >/dev/null 2>&1 & )
@@ -292,7 +292,7 @@ boot_check() {
 	if [ -f "$CS" ]; then
 		reason="路由器重启了（正常重启：执行了重启命令或在网页上点了重启）"; lvl=info; last=$(cat "$CS"); rm -f "$CS"
 	else
-		reason="路由器意外重启：断电、拔了电源或系统死机（重启前没有正常关机）"; lvl=err
+		reason="路由器意外重启 断电、拔电源或系统死机（重启前未正常关机）"; lvl=err
 	fi
 	[ -n "$last" ] && [ "$last" -lt "$bt" ] 2>/dev/null || last=$bt
 	detail="开机时间 $(fmt $bt)"
@@ -304,7 +304,7 @@ boot_check() {
 		set -- $mem
 		detail="$detail
 断电前最后一次记录的内存：可用 ${1}MB，内核占用 ${2}MB，交换区已用 ${3}MB"
-		[ "${1:-999}" -lt 45 ] 2>/dev/null && detail="$detail（内存很紧张，很可能是内存不够导致死机）"
+		[ "${1:-999}" -lt 45 ] 2>/dev/null && detail="$detail（内存紧张 可能是内存不足导致死机）"
 	fi
 	detail="$detail$note"
 	# 死机前存下来的线索（断电前 30 分钟以内的才算）
@@ -335,12 +335,12 @@ restart_tunnel() {
 		if [ "$TGONE" != 1 ]; then
 			TGONE=1
 			if [ -s "$D/hub.conf" ]; then
-				ev err watchdog "托管网址已被删除：Cloudflare 上找不到这台路由器的隧道，重启隧道也没用" "家里上网和路由器上的设置都不受影响。恢复方法：
-① 联系提供服务的人：如果是 30 天内删的，他可以在管理页一键恢复，恢复后什么都不用做；
-② 已经彻底删除了：找他要一个新的邀请码，手机连家里 Wi-Fi，打开路由器后台「服务 → 终端」，把安装命令再运行一次，加上 --invite 新邀请码（网址会换成新的，设置都保留）。
+				ev err watchdog "托管网址已被删除 Cloudflare 上没有这台路由器的隧道 重启隧道无效" "家里上网和路由器的设置不受影响
+30 天内删除的 请联系服务提供者在管理页恢复
+已彻底删除的 请向服务提供者索取新的邀请码 手机连接家里 Wi-Fi 在路由器后台「服务 → 终端」重新运行安装命令并加上 --invite 新邀请码 网址会更换 设置保留
 $(tunlog)"
 			else
-				ev err watchdog "隧道已被删除：Cloudflare 上找不到这条隧道（或者隧道 token 作废了），重启隧道也没用" "到 Cloudflare Zero Trust 重新建一条隧道，把新的 token 用安装脚本重新填一次。
+				ev err watchdog "隧道已被删除 Cloudflare 上没有这条隧道或隧道 token 已失效 重启隧道无效" "请在 Cloudflare Zero Trust 中新建隧道 并用安装脚本重新填写 token
 $(tunlog)"
 			fi
 		fi
@@ -351,8 +351,8 @@ $(tunlog)"
 	[ $(( t - LAST_RS )) -lt $gap ] && return
 	RSN=$((RSN + 1)); LAST_RS=$t
 	# 前 3 次每次记一笔；第 4 次说明「之后改成慢慢重试」；再往后不记（隧道恢复时会记总共断了多久）
-	if [ "$RSN" -le 3 ]; then ev warn watchdog "已自动重启隧道（连续第 $RSN 次）$([ "$DRYRUN" = 1 ] && echo '，测试模式，没有真的重启')" ""
-	elif [ "$RSN" -eq 4 ]; then ev err watchdog "隧道重启了 3 次还是连不上，之后改成每 30 分钟、每小时再试一次" "$(tunlog)"
+	if [ "$RSN" -le 3 ]; then ev warn watchdog "已自动重启隧道（连续第 $RSN 次）$([ "$DRYRUN" = 1 ] && echo ' 测试模式 未实际重启')" ""
+	elif [ "$RSN" -eq 4 ]; then ev err watchdog "隧道重启 3 次后仍无法连接 之后每 30 分钟、每小时重试一次" "$(tunlog)"
 	fi
 	if [ "$DRYRUN" != 1 ] && [ -n "$TP" ]; then
 		# 卡死的进程可能不理普通 kill，5 秒后还在就强制结束；procd 会自动重新拉起
@@ -449,29 +449,29 @@ check() {
 
 	# 宽带 / 上级网络 / 外网 / DNS
 	if p_wan; then
-		if [ "$WAN" != ok ]; then ev ok wan "宽带恢复连接（断了 $(mins $WAN_T $t)）" "" "$WAN_T" "$t"; WAN=ok; fi
+		if [ "$WAN" != ok ]; then ev ok wan "宽带已恢复（中断 $(mins $WAN_T $t)）" "" "$WAN_T" "$t"; WAN=ok; fi
 		if p_net; then
-			if [ "$NET" != ok ]; then ev ok net "外网恢复（断了 $(mins $NET_T $t)）" "" "$NET_T" "$t"; NET=ok; fi
+			if [ "$NET" != ok ]; then ev ok net "外网已恢复（中断 $(mins $NET_T $t)）" "" "$NET_T" "$t"; NET=ok; fi
 		else
 			if [ "$NET" = ok ]; then
 				NET=down; NET_T=$t
 				if [ "$WANIF" = none ]; then
-					if p_gw; then ev err net "主路由能连上，但上不了外网（主路由或运营商没网）" "网关 $(gw) 能连上，但 223.5.5.5 / 119.29.29.29 / 1.1.1.1 都 ping 不通"
-					else ev err net "连不上主路由（网关 $(gw) 没反应）" "这台是旁路由：没有连着的 WAN 口，默认路由经局域网走主路由"; fi
-				elif p_gw; then ev err net "宽带连着，但上不了外网（上级路由器或运营商没网）" "网关 $(gw) 能连上，但 223.5.5.5 / 119.29.29.29 / 1.1.1.1 都 ping 不通"
-				else ev err net "连不上上级路由器 / 光猫（网关 $(gw) 没反应）" "$(wanlog)"; fi
+					if p_gw; then ev err net "主路由可连接 但无法访问外网（主路由或运营商断网）" "网关 $(gw) 可连接 但 223.5.5.5 / 119.29.29.29 / 1.1.1.1 均无法 ping 通"
+					else ev err net "无法连接主路由（网关 $(gw) 无响应）" "这台是旁路由 没有已连接的 WAN 口 默认路由经局域网使用主路由"; fi
+				elif p_gw; then ev err net "宽带已连接 但无法访问外网（上级路由器或运营商断网）" "网关 $(gw) 可连接 但 223.5.5.5 / 119.29.29.29 / 1.1.1.1 均无法 ping 通"
+				else ev err net "无法连接上级路由器或光猫（网关 $(gw) 无响应）" "$(wanlog)"; fi
 			fi
 		fi
 	else
 		NET=down
-		if [ "$WAN" = ok ]; then WAN=down; WAN_T=$t; NET_T=$t; ev err wan "宽带断开（WAN 口没有连接）" "$(wanlog)"; fi
+		if [ "$WAN" = ok ]; then WAN=down; WAN_T=$t; NET_T=$t; ev err wan "宽带断开（WAN 口未连接）" "$(wanlog)"; fi
 	fi
 	if [ "$NET" = ok ]; then
 		if p_dns; then
-			if [ "$DNS" != ok ]; then ev ok dns "DNS 恢复正常（坏了 $(mins $DNS_T $t)）" "" "$DNS_T" "$t"; DNS=ok; fi; DFAIL=0; DNSW=; DNSN=
+			if [ "$DNS" != ok ]; then ev ok dns "DNS 已恢复（中断 $(mins $DNS_T $t)）" "" "$DNS_T" "$t"; DNS=ok; fi; DFAIL=0; DNSW=; DNSN=
 		else
 			DFAIL=$((DFAIL + 1))
-			if [ "$DNS" = ok ] && [ "$DFAIL" -ge 2 ]; then DNS=down; DNS_T=$t; ev err dns "DNS 解析失败：外网是通的，${DNSN:-但域名解析不出来}" "$DNSW
+			if [ "$DNS" = ok ] && [ "$DFAIL" -ge 2 ]; then DNS=down; DNS_T=$t; ev err dns "DNS 解析失败 外网正常 ${DNSN:-但无法解析域名}" "$DNSW
 $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|chinadns|passwall|homeproxy|nikki|mihomo' | grep -v -E 'luci|dispatcher|uhttpd' | tail -n 5 | cut -c1-200)"; fi
 		fi
 	fi
@@ -481,28 +481,28 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	else
 		TP=$(tpid); RDY=$(ready)
 		if [ -n "$TP" ] && [ "${RDY:-0}" -gt 0 ] 2>/dev/null; then
-			if [ "$TUN" != ok ]; then ev ok tunnel "隧道恢复，面板和 AI 可以连上了（断了 $(mins $TUN_T $t)）" "原因：$TCAUSE$([ "$RSN" -gt 0 ] && echo "，期间自动重启了 $RSN 次隧道")" "$TUN_T" "$t"; TUN=ok; fi
+			if [ "$TUN" != ok ]; then ev ok tunnel "隧道已恢复 面板和 AI 可连接（中断 $(mins $TUN_T $t)）" "原因 $TCAUSE$([ "$RSN" -gt 0 ] && echo " 期间自动重启隧道 $RSN 次")" "$TUN_T" "$t"; TUN=ok; fi
 			TFAIL=0; TCAUSE=; RSN=0; TGONE=0
 		else
 			TFAIL=$((TFAIL + 1))
 			local cause det
 			if [ "$WAN" != ok ]; then cause="宽带断开"
 			elif [ "$NET" != ok ]; then cause="外网不通"
-			elif [ -z "$TP" ] && [ -f /tmp/cmcp-cfd/fetching ]; then cause="正在把隧道程序下载到内存（小闪存模式，开机后要先下载）"
-			elif [ -z "$TP" ]; then cause="隧道程序没在运行"
-			else cause="隧道程序在运行，但连不上 Cloudflare"
+			elif [ -z "$TP" ] && [ -f /tmp/cmcp-cfd/fetching ]; then cause="正在将隧道程序下载到内存（小闪存模式 开机后需要先下载）"
+			elif [ -z "$TP" ]; then cause="隧道程序未运行"
+			else cause="隧道程序运行中 但无法连接 Cloudflare"
 			fi
 			# 第 2 次检查还不行才算断（避免一瞬间的抖动）
 			if [ "$TUN" = ok ] && [ "$TFAIL" -ge 2 ]; then
 				TUN=down; TUN_T=$((t - INTERVAL)); TCAUSE=$cause
 				case "$cause" in 宽带断开|外网不通) det="跟着$cause一起断的，网络恢复后隧道会自己连回来" ;; *) det=$(tunlog) ;; esac
-				ev err tunnel "隧道断开：$cause（这段时间面板和 AI 都连不上路由器）" "$det"
+				ev err tunnel "隧道断开 $cause（期间面板和 AI 无法连接路由器）" "$det"
 			fi
 			[ "$TUN" != ok ] && [ "$NET" = ok ] && [ "$TCAUSE" != "$cause" ] && TCAUSE="$TCAUSE → $cause"
 			# 直连 Cloudflare 断了 15 分钟还连不上（外网是通的、隧道也没被删）：可能直连被挡了，改回走 OpenClash 代理
 			if [ "$TUN" != ok ] && [ "$NET" = ok ] && [ "$TGONE" != 1 ] && [ $(( t - TUN_T )) -ge 900 ] && tb_on; then
 				tb_off
-				ev warn tunnel "隧道直连 Cloudflare 一直连不上，已改回走 OpenClash 代理" "直连断了 $(mins $TUN_T $t)，可能是网络屏蔽了直连。一天后会自动再试一次直连；想一直走代理：cmcp-tunbypass off
+				ev warn tunnel "隧道直连 Cloudflare 持续不通 已改回 OpenClash 代理" "直连中断 $(mins $TUN_T $t) 可能是网络限制 一天后自动重试直连 如需始终走代理请运行 cmcp-tunbypass off
 	$(tunlog)"
 				LAST_RS=0; RSN=0
 			fi
@@ -517,16 +517,16 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 
 	# 面板服务
 	if p_panel; then
-		[ "$PANEL" != ok ] && ev ok panel "面板服务恢复" ""
+		[ "$PANEL" != ok ] && ev ok panel "面板服务已恢复" ""
 		PANEL=ok; PFAIL=0
 	else
 		PFAIL=$((PFAIL + 1))
 		if [ "$PFAIL" -ge 2 ] && [ "$PANEL" = ok ]; then
 			PANEL=down
-			if updating; then ev info panel "面板服务没响应：正在一键更新，等更新装完" ""
-			elif [ -f "$D/off.panelrestart" ]; then ev err panel "面板服务没响应（自动重启已关掉，没有重启）" ""
-			elif [ "$DRYRUN" = 1 ]; then ev err panel "面板服务没响应，已自动重启（测试模式，没有真的重启）" ""
-			else /etc/init.d/claude-mcp restart >/dev/null 2>&1; ev err panel "面板服务没响应，已自动重启" ""; fi
+			if updating; then ev info panel "面板服务无响应 正在一键更新 请等待更新完成" ""
+			elif [ -f "$D/off.panelrestart" ]; then ev err panel "面板服务无响应（自动重启已关闭 未重启）" ""
+			elif [ "$DRYRUN" = 1 ]; then ev err panel "面板服务无响应 已自动重启（测试模式 未实际重启）" ""
+			else /etc/init.d/claude-mcp restart >/dev/null 2>&1; ev err panel "面板服务无响应 已自动重启" ""; fi
 		fi
 	fi
 
@@ -535,12 +535,12 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	if [ -n "$PXID" ] && [ "$PXEN" = 1 ]; then
 		local cp; cp=$(px_pid)
 		if [ -n "$cp" ]; then
-			if [ "$CLASH" != ok ]; then ev ok clash "$PXNAME 恢复运行（停了 $(mins $CLASH_T $t)）" "" "$CLASH_T" "$t"; CLASH=ok
-			elif [ -n "$CLASH_PID" ] && [ "${CLASH_PID%%:*}" = "$PXID" ] && [ "$cp" != run ] && [ "$PXID:$cp" != "$CLASH_PID" ]; then ev info clash "$PXNAME 重启了（期间会断网十几秒）" "$(pxlog 6)"; fi
+			if [ "$CLASH" != ok ]; then ev ok clash "$PXNAME 已恢复运行（停止 $(mins $CLASH_T $t)）" "" "$CLASH_T" "$t"; CLASH=ok
+			elif [ -n "$CLASH_PID" ] && [ "${CLASH_PID%%:*}" = "$PXID" ] && [ "$cp" != run ] && [ "$PXID:$cp" != "$CLASH_PID" ]; then ev info clash "$PXNAME 已重启（期间断网十几秒）" "$(pxlog 6)"; fi
 			CLASH_PID=$PXID:$cp; CFAIL=0
 		else
 			CFAIL=$((CFAIL + 1))
-			if [ "$CLASH" = ok ] && [ "$CFAIL" -ge 3 ]; then CLASH=down; CLASH_T=$((t - 2 * INTERVAL)); ev err clash "$PXNAME 开着，但没在运行（要走代理的网站会打不开）" "$(pxlog 8)"; fi
+			if [ "$CLASH" = ok ] && [ "$CFAIL" -ge 3 ]; then CLASH=down; CLASH_T=$((t - 2 * INTERVAL)); ev err clash "$PXNAME 已开启但未运行（需要代理的网站无法打开）" "$(pxlog 8)"; fi
 		fi
 	else
 		CLASH=ok; CLASH_PID=
@@ -548,7 +548,7 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 
 	# 内存
 	local m; m=$(memavail)
-	if [ "${m:-999}" -lt 25 ] && [ "$MEMW" = 0 ]; then MEMW=1; ev warn mem "内存快用完了（只剩 ${m}MB），可能导致程序被系统杀掉" "$(top -bn1 2>/dev/null | head -n 12 | cut -c1-120)"; clue "内存快用完了（只剩 ${m}MB）"; fi
+	if [ "${m:-999}" -lt 25 ] && [ "$MEMW" = 0 ]; then MEMW=1; ev warn mem "内存即将用完（剩余 ${m} MB） 程序可能被系统结束" "$(top -bn1 2>/dev/null | head -n 12 | cut -c1-120)"; clue "内存快用完了（只剩 ${m}MB）"; fi
 	[ "${m:-999}" -gt 50 ] && MEMW=0
 	mem_guard "$m" "$t"
 	# 内存耗尽时内核会强行结束程序（OOM），记下来是谁被杀了（12/02：标题写清楚结束的是哪个程序）
@@ -561,15 +561,15 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 			'') kl="程序" ;;
 			*) kl="$kn" ;;
 		esac
-		ev err mem "内存不够，系统结束了 $kl" "$(dmesg 2>/dev/null | grep -i -E 'killed process|out of memory' | tail -n 3 | cut -c1-200)"
-		clue "内存不够，系统结束了 $kl"
+		ev err mem "内存不足 系统结束了 $kl" "$(dmesg 2>/dev/null | grep -i -E 'killed process|out of memory' | tail -n 3 | cut -c1-200)"
+		clue "内存不足 系统结束了 $kl"
 	fi
 	OOMN=${oom:-0}
 	# 内核报错：记一条、推送到手机、存一份线索（开机时内核自己打出来的不算：第一次只记下有几条）
 	# 12/02：内存耗尽时内核打的那一段（里面有 Call trace）是同一件事，上面已经记了，这里不再算一次内核报错
 	local kc; kc=${FAKE_KERR:-$(kerr_lines | grep -c .)}
 	if [ -n "$KERRN" ] && [ "${kc:-0}" -gt "$KERRN" ]; then
-		ev warn kernel "内核报错了（驱动出错或要不到内存，死机前常见的征兆）" "$(kerr_lines | tail -n 4 | cut -c1-200)"
+		ev warn kernel "内核报错（驱动出错或内存不足 可能导致死机）" "$(kerr_lines | tail -n 4 | cut -c1-200)"
 		clue "内核报错"
 	fi
 	KERRN=${kc:-0}
@@ -595,7 +595,7 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 	# 隧道直连 Cloudflare（不经过 OpenClash）：路由器重启后 /tmp 里的设置没了就补回来；自动关掉的过一天再试
 	if [ $(( t - TB_T )) -ge 300 ] && [ "$DRYRUN" != 1 ] && [ -x /usr/sbin/cmcp-tunbypass ] && [ ! -f "$D/local" ]; then
 		TB_T=$t
-		case "$(/usr/sbin/cmcp-tunbypass check 2>/dev/null)" in *retry*) ev info tunnel "重新试一次隧道直连 Cloudflare（不经过 OpenClash）" "" ;; esac
+		case "$(/usr/sbin/cmcp-tunbypass check 2>/dev/null)" in *retry*) ev info tunnel "正在重试隧道直连 Cloudflare（不经过 OpenClash）" "" ;; esac
 		# 12/05「隧道自动选线路」：每 30 分钟比一次直连和走代理连 Cloudflare 的快慢，明显快才换（cmcp-route --tunnel 自己算时间，后台跑）
 		[ -x /usr/sbin/cmcp-route ] && ( /usr/sbin/cmcp-route --tunnel >/dev/null 2>&1 & )
 	fi
@@ -636,7 +636,7 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 case "$1" in
 	run)
 		rmdir /tmp/cmcp_wd.lock 2>/dev/null
-		load; [ -f "$EV" ] || ev info watchdog "看门狗已启动，开始记录断线原因" ""
+		load; [ -f "$EV" ] || ev info watchdog "看门狗已启动 开始记录断线原因" ""
 		# 面板自带 ucode 的路由器：热补丁换上去的小工具第一行是系统的 ucode，改回自带的（11/29：以前这类路由器补丁一直装不上）
 		[ "$DRYRUN" != 1 ] && [ -x /usr/sbin/cmcp-pc ] && /usr/sbin/cmcp-pc fixsb >/dev/null 2>&1
 		while true; do check; sleep $INTERVAL; done ;;

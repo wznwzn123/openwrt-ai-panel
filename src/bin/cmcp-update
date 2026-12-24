@@ -77,7 +77,7 @@ inst_v() {
 		elif command -v apk >/dev/null 2>&1; then
 			{ apk update; apk add "$p"; } >>"$LOG" 2>&1
 		else
-			echo "没有软件包管理器（opkg / apk），装不了验签工具" >>"$LOG"; return 1
+			echo "没有软件包管理器（opkg / apk） 无法安装验签工具" >>"$LOG"; return 1
 		fi
 		pick_v && return 0
 	done
@@ -138,11 +138,11 @@ updfail() {
 	[ -z "$first" ] && [ "$now" -ge 1700000000 ] && first=$now
 	printf 'v=%s\nn=%s\nfirst=%s\nlast=%s\nwhy=%s\n' "$v" $((n + 1)) "$first" "$now" "$why" > "$UF.tmp" 2>/dev/null && mv -f "$UF.tmp" "$UF"
 	tail -n 20 "$LOG" > "$UFL" 2>/dev/null
-	[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "v$v 没装上：$why" >/dev/null 2>&1
+	[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "v$v 安装失败 $why" >/dev/null 2>&1
 	return 0
 }
 # 修复面板没成功：推送说原因（官网点的修复人不在面板前，要靠这条知道结果）
-repfail() { notify warn files "面板没修好" "$(sed -n 's/.*"msg":"\(.*\)","from".*/\1/p' "$ST" 2>/dev/null | head -n 1 | cut -c1-200)" files; return 0; }
+repfail() { notify warn files "面板修复失败" "$(sed -n 's/.*"msg":"\(.*\)","from".*/\1/p' "$ST" 2>/dev/null | head -n 1 | cut -c1-200)" files; return 0; }
 # 面板问过的最新版本（update_check 的缓存）：下载那一步就失败、还不知道下到的是哪一版时用它
 lastv() { sed -n 's/.*"latest":"\([0-9.]*\)".*/\1/p' /tmp/cmcp_latest.json 2>/dev/null | head -n 1; }
 notify() { [ -x "$R/usr/sbin/cmcp-notify" ] && [ "$CMCP_NOSVC" != 1 ] && "$R/usr/sbin/cmcp-notify" "$@" >/dev/null 2>&1; }
@@ -154,7 +154,8 @@ autofail() {
 	case "$n" in ''|*[!0-9]*) n=0 ;; esac
 	n=$((n + 1))
 	echo "$1 $n" > "$AU_FAIL"
-	[ "$n" = 1 ] && notify warn update "强制更新 v$1 没能自动装上" "已经退回原来的版本，家里上网不受影响。打开面板「系统操作 → 检查更新」点「一键更新」再试，那里能看到原因" update
+	[ "$n" = 1 ] && notify warn update "强制更新 v$1 自动安装失败" "已退回原来的版本 家里上网不受影响
+请在面板「系统操作 → 检查更新」中点按「一键更新」重试 并查看原因" update
 	return 0
 }
 HUB=$(sed -n 's/^HUB=//p' $D/hub.conf 2>/dev/null)
@@ -181,8 +182,8 @@ remote-repair)
 	exit 0 ;;
 repair)
 	# 终端里修复面板：跟面板里点「修复面板」一样
-	o=$(/bin/sh "$0" start repair); case "$o" in *busy*) echo "正在更新或修复，等一会儿再试"; exit 1 ;; esac
-	echo "开始修复面板（后台跑，面板会断开一会儿，不会断网）。看进度：cmcp-update status"; exit 0 ;;
+	o=$(/bin/sh "$0" start repair); case "$o" in *busy*) echo "正在更新或修复 请稍后重试"; exit 1 ;; esac
+	echo "开始在后台修复面板 面板会短暂断开 不断网 查看进度 cmcp-update status"; exit 0 ;;
 start)
 	if [ -d "$LOCK" ] && [ $(( $(date +%s) - $(stat -c %Y "$LOCK" 2>/dev/null || echo 0) )) -lt 900 ]; then echo '{"busy":true}'; exit 0; fi
 	rmdir "$LOCK" 2>/dev/null
@@ -243,19 +244,20 @@ run)
 		stable) CH=stable; CMCP_ALLOW_OLD=1 ;;
 		# 12/06 修复面板（用户点了才做）：下载跟现在同一个版本的安装包（官网 /dl/t/版本/，不行再直连 GitHub 这个版本），照样验签，同版本也装
 		repair) REPID=$(printf '%s' "$3" | tr -cd 'a-z0-9' | cut -c1-16)
-			echo "$FROM" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "认不出现在是哪个版本，没法修复：用官网的安装命令重装一次"; exit 1; }
+			echo "$FROM" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "无法识别当前版本 不能修复 请使用官网的安装命令重新安装"; exit 1; }
 			CH=repair; BASE="${CMCP_DL:-${HUB:-https://yrlove520.com}/dl}/t/v$FROM"; GH="$GHR/download/v$FROM" ;;
 	esac
-	rm -rf "$W"; mkdir -p "$W" && cd "$W" || { state failed "临时目录建不了"; exit 1; }
+	rm -rf "$W"; mkdir -p "$W" && cd "$W" || { state failed "无法创建临时目录"; exit 1; }
 	# 1. 下载：先走官网（大陆快），不行再直连 GitHub
 	# 2. 校验：校验值文件的签名对得上、安装包跟校验值对得上才装（6.0 起一律验签，没有验签工具先自动装）；官网那份不对就再试 GitHub 的
 	if [ "$CH" = repair ]; then state downloading "正在下载 v$FROM 原版"; else state downloading "正在下载新版安装包"; fi
 	if ! pick_v; then
-		echo "这台路由器没有能用的验签工具（usign，或者能验 Ed25519 签名的 openssl）：先自动安装" >>"$LOG"
+		echo "路由器没有可用的验签工具（usign 或支持 Ed25519 的 openssl） 正在自动安装" >>"$LOG"
 		state downloading "正在安装验签工具（usign）"
 		if ! inst_v; then
-			[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "没有验签工具（usign / openssl），自动安装 usign 也没成功" >/dev/null 2>&1
-			state failed "这台路由器没有能验证安装包签名的工具（usign），自动安装也没成功（可能连不上软件源），为了安全没有更新。在路由器后台「系统 → 软件包」里装 usign 后再试，或者在路由器终端运行官网上的安装命令手动更新"
+			[ -x "$R/usr/sbin/cmcp-compat" ] && "$R/usr/sbin/cmcp-compat" fail update "没有验签工具（usign / openssl） 自动安装 usign 失败" >/dev/null 2>&1
+			state failed "路由器没有验证安装包签名的工具（usign） 自动安装失败（可能无法连接软件源） 为了安全未更新
+请在路由器后台「系统 → 软件包」中安装 usign 后重试 或在路由器终端运行官网的安装命令手动更新"
 			exit 1
 		fi
 		state downloading "正在下载新版安装包"
@@ -266,23 +268,23 @@ run)
 	if [ "$CH" = stable ]; then set -- "$GH" "$BASE"; else set -- "$BASE" "$GH"; fi
 	for b in "$@"; do
 		rm -f "$PKG" SHA256SUMS SHA256SUMS.sig2 one.sum
-		if ! curl -fsSL -m 180 -o "$PKG" "$b/$PKG" 2>>"$LOG" || ! curl -fsSL -m 30 -o SHA256SUMS "$b/SHA256SUMS" 2>>"$LOG"; then why="下载失败：连不上官网和 GitHub，稍后再试"; continue; fi
-		if ! curl -fsSL -m 30 -o SHA256SUMS.sig2 "$b/SHA256SUMS.sig2" 2>>"$LOG"; then bad="安装包没有签名，为了安全没有安装，稍后再试"; echo "没有签名：$b" >>"$LOG"; continue; fi
-		if ! $VT SHA256SUMS SHA256SUMS.sig2; then bad="安装包的签名不对，为了安全没有安装，稍后再试"; echo "签名不对：$b" >>"$LOG"; continue; fi
+		if ! curl -fsSL -m 180 -o "$PKG" "$b/$PKG" 2>>"$LOG" || ! curl -fsSL -m 30 -o SHA256SUMS "$b/SHA256SUMS" 2>>"$LOG"; then why="下载失败 无法连接官网和 GitHub 请稍后重试"; continue; fi
+		if ! curl -fsSL -m 30 -o SHA256SUMS.sig2 "$b/SHA256SUMS.sig2" 2>>"$LOG"; then bad="安装包没有签名 为了安全未安装 请稍后重试"; echo "没有签名：$b" >>"$LOG"; continue; fi
+		if ! $VT SHA256SUMS SHA256SUMS.sig2; then bad="安装包签名无效 为了安全未安装 请稍后重试"; echo "签名不对：$b" >>"$LOG"; continue; fi
 		grep " $PKG\$" SHA256SUMS > one.sum 2>/dev/null
-		if [ ! -s one.sum ] || ! sha256sum -c one.sum >>"$LOG" 2>&1; then bad="安装包校验没通过（可能下载不完整），没有安装，稍后再试"; continue; fi
+		if [ ! -s one.sum ] || ! sha256sum -c one.sum >>"$LOG" 2>&1; then bad="安装包校验失败（可能下载不完整） 未安装 请稍后重试"; continue; fi
 		got=$b; break
 	done
 	[ -n "$got" ] || { state failed "${bad:-$why}"; exit 1; }
 	tar xzf "$PKG" 2>>"$LOG" && [ -f openwrt-claude-panel/install.sh ] || { state failed "安装包解压失败"; exit 1; }
 	TO=$(sed -n 's/^PKG_VER=//p' openwrt-claude-panel/EDITION 2>/dev/null)
-	if [ "$CH" = repair ] && [ "$TO" != "$FROM" ]; then state failed "下载到的是 v$TO，不是现在的 v$FROM，没有修复"; rm -rf "$W"; exit 1; fi
+	if [ "$CH" = repair ] && [ "$TO" != "$FROM" ]; then state failed "下载到的是 v$TO 与当前的 v$FROM 不同 未修复"; rm -rf "$W"; exit 1; fi
 	if [ -n "$TO" ] && [ "$TO" = "$FROM" ] && [ "$2" != force ] && [ "$CH" != stable ] && [ "$CH" != repair ]; then state done "已经是最新版（v$TO）"; rm -rf "$W"; exit 0; fi
 	# 安全加固（第二轮）：不装比现在旧的版本——有人把以前发布过、签名也对的旧安装包放到下载地址，路由器也不会退回到有已知问题的旧版本。
 	# 真要退回旧版：在路由器终端运行 CMCP_ALLOW_OLD=1 cmcp-update run
-	if [ -n "$TO" ] && [ -n "$FROM" ] && vlt "$TO" "$FROM" && [ "$CMCP_ALLOW_OLD" != 1 ]; then echo "下载到的版本 $TO 比现在的 $FROM 旧，没有安装" >>"$LOG"; state failed "下载到的是旧版本（v$TO，比现在的 v$FROM 旧），为了安全没有安装"; rm -rf "$W"; exit 1; fi
+	if [ -n "$TO" ] && [ -n "$FROM" ] && vlt "$TO" "$FROM" && [ "$CMCP_ALLOW_OLD" != 1 ]; then echo "下载到的版本 $TO 比现在的 $FROM 旧，没有安装" >>"$LOG"; state failed "下载到的是旧版本（v$TO 低于当前的 v$FROM） 为了安全未安装"; rm -rf "$W"; exit 1; fi
 	# 3. 备份现在的程序（设置不动，安装本来就会保留设置）
-	if [ "$CH" = repair ]; then state installing "正在换回 v$TO 原版（面板会断开一会儿，不会断网）"; else state installing "正在安装 v$TO（面板会断开一会儿，不会断网）"; fi
+	if [ "$CH" = repair ]; then state installing "正在恢复 v$TO 原版（面板短暂断开 不断网）"; else state installing "正在安装 v$TO（面板短暂断开 不断网）"; fi
 	# 12/06：用户改过的面板文件（跟 cmcp-files 记的对不上）先压缩存一份到 /etc/claude-mcp/modified/，装好了告诉用户
 	KO=""; [ -x "$R/usr/sbin/cmcp-files" ] && KO=$(CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" keep --all 2>/dev/null)
 	KEPT=$(printf '%s\n' "$KO" | sed -n 's/^kept //p'); SKIP=$(printf '%s\n' "$KO" | sed -n 's/^skip-[a-z]* //p')
@@ -316,29 +318,30 @@ run)
 		# 现在的文件就是原版：重新记校验值（以后改了才看得出来）
 		[ -x "$R/usr/sbin/cmcp-files" ] && CMCP_ROOT=$R "$R/usr/sbin/cmcp-files" mark >/dev/null 2>&1
 		nm() { printf '%s\n' "$1" | awk 'NF { n = split($0, a, "/"); print a[n] }' | head -n 3 | awk 'NF { s = (s == "" ? "" : s "、") $0 } END { printf "%s", s }'; }
-		KM=""; [ -n "$KEPT" ] && KM="改过的 $(nm "$KEPT") 存在 /etc/claude-mcp/modified/。"; [ -n "$SKIP" ] && KM="$KM$(nm "$SKIP") 太大或者闪存不够，没存。"
+		KM=""; [ -n "$KEPT" ] && KM="改过的 $(nm "$KEPT") 保存在 /etc/claude-mcp/modified/"; [ -n "$SKIP" ] && KM="$KM$(nm "$SKIP") 过大或闪存不足 未保存"
 		if [ "$CH" = repair ]; then
-			state done "面板修好了：换回了 v$TO 原版"
-			notify ok files "面板修好了" "换回了 v$TO 原版，设置都保留。$KM" files
+			state done "面板已修复 恢复到 v$TO 原版"
+			notify ok files "面板修好了" "已恢复 v$TO 原版 设置全部保留 $KM" files
 			rm -f "$UF" "$UFL"; rm -rf "$W" "$BK"
 			exit 0
 		fi
-		[ -n "$KM" ] && notify warn files "更新换掉了改过的面板文件" "$KM" files
+		[ -n "$KM" ] && notify warn files "更新替换了修改过的面板文件" "$KM" files
 		state done "已更新到 v$TO"
 		rm -f "$UF" "$UFL"
-		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "这是强制更新（安全修复），夜里自动装好了，设置都保留。不想自动装：面板「系统操作 → 检查更新」里关掉" update
+		if [ -n "$AUTO" ]; then rm -f "$AU_FAIL"; notify info update "路由器面板已自动更新到 v$TO" "强制更新（安全修复）已在夜里自动安装 设置全部保留
+可在面板「系统操作 → 检查更新」中关闭自动安装" update
 		else notify info update "路由器面板已更新到 v$TO" "从 v$FROM 一键更新" update; fi
 		rm -rf "$W" "$BK"
 		exit 0
 	fi
 	# 6. 不行：退回旧版本
-	state rollback "新版没能正常启动，正在退回 v$FROM"
+	state rollback "新版启动失败 正在退回 v$FROM"
 	if [ -s "$BK" ]; then ( cd "${R:-/}" && tar xzf "$BK" ) >>"$LOG" 2>&1; fi
 	if [ -s "$W/files.sums.bak" ]; then cp -f "$W/files.sums.bak" "$D/files.sums"; touch "$D/files.sums"; fi
 	[ -s "$W/cron.bak" ] && cp -f "$W/cron.bak" "$R/etc/crontabs/root" && svc cron restart
 	svc claude-mcp restart; svc cmcp-watchdog restart
-	if [ "$CH" = repair ]; then state rolledback "修复没成功，已经换回修复前的文件。原因：$(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"
-	else state rolledback "更新没成功，已经退回 v$FROM，一切照旧。原因：$(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"; fi
+	if [ "$CH" = repair ]; then state rolledback "修复失败 已恢复修复前的文件 原因 $(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"
+	else state rolledback "更新失败 已退回 v$FROM 原因 $(tail -n 3 "$LOG" | tr '\n' ' ' | cut -c1-200)" "$TO"; fi
 	exit 1 ;;
 *)
 	echo "用法：$0 start | status | run | auto | verify 文件 签名"; exit 1 ;;
