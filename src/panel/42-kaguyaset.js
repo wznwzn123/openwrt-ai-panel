@@ -11,7 +11,7 @@ async function kyRun(acts, b0) {
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '只有主账号能用这个' : '主账号没有给你开「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
-				if (/[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
+				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
 		if (bad && acts.length > 1 && i < acts.length - 1) kyTx(b, '停在第 ' + (i + 1) + ' 件，后面 ' + (acts.length - i - 1) + ' 件没做');
@@ -35,7 +35,7 @@ async function kyFix(b0, a, from) {
 }
 
 /* ---- 听到一句话 ---- */
-const KY_PT = { proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
+const KY_PT = { main: '首页', proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
 const kyPage = (p) => (canPage(p) ? kyGo('打开「' + (KY_PT[p] || '那一页') + '」', p) : null);
 const KY_SAY = {
 	doing: ['在看着你家的网', '等你说话'], night: ['晚安，网我看着'], morning: ['早，今天的网也正常就好'], love: ['我也喜欢你家的网，一直不断线的那种'], cute: ['谢谢，我记住这句了'], age: ['2026 年 12 月 24 日凌晨写出来的，刚出生'], where: ['住在你这台手机的面板里'], who: ['路由器面板的开发者做的'],
@@ -43,7 +43,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
+	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return [s, () => kyHear(s)]; })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -97,7 +97,7 @@ async function kyMeta(b, a, I, text) {
 	case 'web': { const q = (a.q || '').trim(); if (!q) return kyTx(b, '要搜什么？'); return kyFind(b, q); }
 	case 'teach': {
 		if (!axOwn()) return kyTx(b, '只有主账号能教我'); if (!a.say || !a.what) return kyTeach({});
-		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && !x.how && !x.ask && !x.pick) }); }
+		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how && x.i !== 'lay'); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && x.i !== 'lay' && !x.how && !x.ask && !x.pick) }); }
 		const A = q.acts.map(kySlim); kyCard(b, [{ t: '听到「' + a.say + '」' }].concat(A.map((x, i) => ({ t: (i + 1) + ' ' + kyActN(x), s: kyActS(x) }))), [['保存', async () => { await kySave({ say: [a.say], acts: A }); }, 1], ['改一改', () => kyTeach({ say: [a.say], acts: A })]]); return;
 	}
 	case 'save': { if (!axOwn()) return kyTx(b, '只有主账号能存'); if (!KY.hist.length) return kyTx(b, '刚才还没做过能存的事'); return kyTeach({ say: a.say ? [a.say] : [], acts: KY.hist.slice(-4).map(kySlim) }); }

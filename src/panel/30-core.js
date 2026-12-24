@@ -940,6 +940,29 @@ function navBtn(x, kid, noic) {
 	if (x.jump) return `<button data-jump="${esc(x.jump)}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.jump, x.i)}${lab}</button>`;
 	return `<button data-p="${x.p}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.p, x.i)}${lab}${x.p === 'aic' && !store.get('rp_axv') ? '<span class="navnew">新</span>' : ''}</button>`;
 }
+/* ---------- 6.7 自己排布局（用户 12/24 定）：首页和概览的卡片、左边菜单 ----------
+   存在路由器上，每个人一份（src/mcp/52-layout.uc），跟着「我是谁」回来；手机上留一份，打开时马上按它排。怎么改在 42-layout.js。
+   这里只管「现在是什么样」：读不懂就用默认；以后新加的卡片自动排在默认位置 */
+const LY_M = ['live', 'today', 'dev', 'fb'], LY_H = ['net', 'px', 'stat', 'pg', 'oc', 'quick', 'nc', 'wan', 'sys'];
+const lyWho = () => ME_ROLE.role + '|' + (ME_ROLE.uid || '');
+function lyNorm(l) {
+	const o = { main: [], home: [], hide: [], pin: [], nhide: [] }, A = (x) => (Array.isArray(x) ? x.filter((y, i, a) => typeof y === 'string' && a.indexOf(y) === i) : []);
+	if (l && typeof l === 'object') { const all = LY_M.concat(LY_H); o.main = A(l.main).filter((x) => all.includes(x)); o.home = A(l.home).filter((x) => LY_H.includes(x) && !o.main.includes(x)); o.hide = A(l.hide).filter((x) => all.includes(x)); o.pin = A(l.pin); o.nhide = A(l.nhide).filter((x) => x !== 'more' && x !== 'main' && !o.pin.includes(x)); }
+	// 没提到的：排在默认顺序里它前面那一张的后面
+	const fill = (L, D, skip) => D.forEach((x, i) => { if (L.includes(x) || skip.includes(x)) return; let at = 0; for (let j = i - 1; j >= 0; j--) { const k = L.indexOf(D[j]); if (k >= 0) { at = k + 1; break; } } L.splice(at, 0, x); });
+	fill(o.main, LY_M, []); fill(o.home, LY_H, o.main); return o;
+}
+const LY = { n: lyNorm(null), def: true, seq: 0, t: 0 };
+const lyIsDef = (n) => JSON.stringify(n) === JSON.stringify(lyNorm(null));
+function lyPut(l) { LY.n = lyNorm(l); LY.def = lyIsDef(LY.n); }
+try { const o = JSON.parse(store.get('rp_lay') || 'null'); if (o && o.w === lyWho()) lyPut(o.l); } catch (e) {}
+// 这张卡片现在看得到吗（在当前这一页、没藏起来）
+const lyOn = (id) => !LY.n.hide.includes(id) && (page === 'main' ? LY.n.main : page === 'home' ? LY.n.home : []).includes(id);
+// 首页上有从概览搬来的卡片：要跟着读概览的数据
+const lyHm = () => LY.n.main.some((x) => LY_H.includes(x) && !LY.n.hide.includes(x));
+// 菜单里一项的编号：面板的页 split、原版页面 k:路径、能展开的 g:组/名字
+const lyNavK = (g, it) => (Array.isArray(it) ? 'k:' + it[0] : it.p ? it.p : it.link ? 'l:' + it.t : 'g:' + (g.g || '') + '/' + it.t);
+const lyNavOff = (g, it) => (it.link ? LY.n.nhide.includes('g:' + it.jump) : LY.n.nhide.includes(lyNavK(g, it)));
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
 	const nav = $('sidenav');
@@ -962,14 +985,17 @@ function renderNav() {
 		if ('首页 主页 home'.includes(q)) hs.unshift(navBtn(NAV_TOP, false, false));
 		nav.innerHTML = hs.length ? hs.join('') : '<div class="empty">没有找到这个功能</div>';
 	} else {
-		nav.innerHTML = navBtn(NAV_TOP, false, false).replace('<button', '<button class="navtop"') + (pxShow(NAV_AI) ? navBtn(NAV_AI, false, false).replace('<button', '<button class="navtop"') : '') + NAV.filter((g) => !g.items.length || g.items.some(pxShow)).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
+		const kidsBox = (g, it, noic) => {
+			const id = g.g + '/' + it.t;
+			return `<div class="ng${navOpen[id] ? ' open' : ''}" data-g="${esc(id)}"><button class="nsub${noic ? ' noic' : ''}" data-ng="${esc(id)}" aria-expanded="${!!navOpen[id]}">${noic ? '' : navIc(id, it.i)}<span>${esc(it.t)}</span><s class="chev">›</s></button><div class="ngb kids"><div>${it.kids.map((k) => navBtn(k, true)).join('')}</div></div></div>`;
+		}, top = (x) => navBtn(x, false, false).replace('<button', '<button class="navtop"');
+		// 6.7 置顶的排在首页、AI 助手下面，按自己排的先后；藏起来的不画（搜索照样搜得到）
+		const pin = new Map(); for (const g of NAV) for (const it of g.items) if (!it.link && pxShow(it) && LY.n.pin.includes(lyNavK(g, it))) pin.set(lyNavK(g, it), it.kids ? kidsBox(g, it, false) : top(it));
+		const show = (g) => g.items.filter((it) => pxShow(it) && !lyNavOff(g, it) && !pin.has(lyNavK(g, it)));
+		nav.innerHTML = top(NAV_TOP) + (pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? top(NAV_AI) : '') + LY.n.pin.map((k) => pin.get(k) || '').join('') + NAV.filter((g) => !g.items.length || show(g).length).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
 			// 「服务」里只剩面板自己的页面（比如应用过滤）也算没装插件
 			(g.empty && !g.items.some((x) => Array.isArray(x) || x.kids || x.link) ? `<div class="navhint">路由器上还没有安装插件，请去安装新的插件<button data-p="k:${PKG_PAGE}">去安装 ›</button></div>` : '') +
-			g.items.filter(pxShow).map((it) => {
-				if (!it.kids) return navBtn(it, false, g.noic);
-				const id = g.g + '/' + it.t;
-				return `<div class="ng${navOpen[id] ? ' open' : ''}" data-g="${esc(id)}"><button class="nsub${g.noic ? ' noic' : ''}" data-ng="${esc(id)}" aria-expanded="${!!navOpen[id]}">${g.noic ? '' : navIc(id, it.i)}<span>${esc(it.t)}</span><s class="chev">›</s></button><div class="ngb kids"><div>${it.kids.map((k) => navBtn(k, true)).join('')}</div></div></div>`;
-			}).join('')}</div></div></div>`).join('');
+			show(g).map((it) => (it.kids ? kidsBox(g, it, g.noic) : navBtn(it, false, g.noic))).join('')}</div></div></div>`).join('');
 	}
 	navMark();
 	// 侧边栏重画以后，「实时联系开发者」上的红点要补回来（原来打开侧边栏时重画就没了）
@@ -982,6 +1008,7 @@ function navMark() {
 function navReveal(p) {
 	const pth = NAVK[p]?.path || (() => { for (const g of NAV) for (const it of g.items) { if (it.link) continue; if (it.p === p) return [g.g]; if (it.kids && it.kids.some((k) => k.p === p)) return [g.g, it.t]; } return []; })();
 	let ch = false;
+	if (LY.n.pin.includes(p)) return; // 置顶的就在最上面，不用展开它原来那一组
 	if (pth[0] && !navOpen[pth[0]]) { navOpen[pth[0]] = 1; ch = true; }
 	if (pth[1] && !navOpen[pth[0] + '/' + pth[1]]) { navOpen[pth[0] + '/' + pth[1]] = 1; ch = true; }
 	if (ch) { store.set('rp_nav', JSON.stringify(navOpen)); if (!$('sideQ').value.trim()) renderNav(); }

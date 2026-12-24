@@ -285,7 +285,7 @@ export class Watch extends DurableObject {
 	async getCfg() { return (await this.ctx.storage.get('cfg')) || null; }
 	// 给官网「我的路由器」看的在线状态（只读，不启动定时器）
 	async brief() {
-		const m = await this.ctx.storage.get(['r', 's', 'po']); const r = m.get('r'), s = m.get('s'), rep = (r && r.rep) || {};
+		const m = await this.ctx.storage.get(['r', 's', 'po', 'cfg']); const r = m.get('r'), s = m.get('s'), rep = (r && r.rep) || {};
 		// 6.0 第 94 项：ed = 路由器报的版本（ai / local / noai），lan = 家里局域网的面板地址（本地版从官网打开要用）
 		// 只认家里局域网的地址（10.x、172.16–31.x、192.168.x），官网「打开面板」不会被带到外面的网址
 		const lan = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):\d{2,5}$/.test(String(rep.lan || '')) ? rep.lan : '';
@@ -296,12 +296,16 @@ export class Watch extends DurableObject {
 		// 12/06 修复面板：fc = 面板程序文件被改过几个（null = 路由器这版还不会核对，官网不显示「修复面板」）；rp = 官网让修复的那次 { id, st: run|ok|fail }
 		const fc = rep.fc != null && Number.isInteger(+rep.fc) && +rep.fc >= 0 && +rep.fc < 10000 ? +rep.fc : null;
 		const rpm = /^([a-z2-9]{10}):(run|ok|fail)$/.exec(String(rep.rp || '')), rp = rpm ? { id: rpm[1], st: rpm[2] } : null;
-		return { fc, rp, last: (r && r.last) || 0, state: (s && s.state) || 'wait', ver: String(rep.ver || '').slice(0, 20), ed: ['ai', 'local', 'noai'].includes(rep.ed) ? rep.ed : '', lan, po: (+m.get('po') || 0) * 1000, hot: hot > 0 && hot < 10000 ? hot : 0, px };
+		// 6.7 面板布局：ly = 哪几个账号改过（没报 = 这版还不会）；lyw = 官网让恢复默认、路由器还没做完的账号
+		const ly = typeof rep.ly === 'string' && /^[a-z0-9,]{0,200}$/.test(rep.ly) ? rep.ly.split(',').filter(Boolean) : [], cf = m.get('cfg'), lyw = cf && cf.lyr && Date.now() - cf.lyr.at < 20 * 60e3 ? cf.lyr.uids : [];
+		return { ly, lyw, fc, rp, last: (r && r.last) || 0, state: (s && s.state) || 'wait', ver: String(rep.ver || '').slice(0, 20), ed: ['ai', 'local', 'noai'].includes(rep.ed) ? rep.ed : '', lan, po: (+m.get('po') || 0) * 1000, hot: hot > 0 && hot < 10000 ? hot : 0, px };
 	}
 	// 6.0 第 94 项：换版本。探测地址（本地版没有隧道，不探测）；官网发给路由器的「换版本」指令（路由器下次心跳时带回去）
 	async setProbe(url) { const c = await this.getCfg(); if (!c) return; c.probe = url || ''; await this.ctx.storage.put('cfg', c); if (!url) await this.ctx.storage.delete('probe'); }
 	async setX(port) { const c = await this.getCfg(); if (!c) return; if (port) c.x = port; else delete c.x; await this.ctx.storage.put('cfg', c); }
 	async setCmd(cmd) { const c = await this.getCfg(); if (!c) return; if (cmd) c.cmd = cmd; else delete c.cmd; await this.ctx.storage.put('cfg', c); }
+	// 6.7 恢复默认布局：好几个人先后点的合成一次（换个编号），路由器做完报这个编号
+	async addLay(id, uids) { const c = await this.getCfg(); if (!c) return; const now = Date.now(), old = c.lyr && now - c.lyr.at < 20 * 60e3 ? c.lyr.uids : []; c.lyr = { id, uids: [...new Set([...old, ...uids])].slice(0, 12), at: now }; await this.ctx.storage.put('cfg', c); }
 	// 后台把这台路由器固定在某个补丁（按台退回）：下一次心跳回复里带上 hotc，路由器马上问一次补丁（用户 11/28）
 	async setHotc() { const c = await this.getCfg(); if (!c) return; c.hotc = Date.now(); await this.ctx.storage.put('cfg', c); }
 	async setOff(off) { const c = await this.getCfg(); if (!c) return; c.off = !!off; await this.ctx.storage.put('cfg', c); }
@@ -510,6 +514,8 @@ export class Watch extends DurableObject {
 			if (c && c.cmd && c.cmd.to === 'repair' && rep && typeof rep.rp === 'string' && rep.rp.startsWith(c.cmd.id + ':')) { delete c.cmd; await this.ctx.storage.put('cfg', c); }
 			// 修复面板的指令 20 分钟没送到就作废（账号页这时写「没有执行」，路由器过后再上线也不会突然修复）
 			if (c && c.cmd) { if (now - (c.cmd.at || 0) > (c.cmd.to === 'repair' ? 20 * 60e3 : 86400e3)) await this.setCmd(null); else out = { ...(out || {}), cmd: { id: c.cmd.id, to: c.cmd.to } }; }
+			// 恢复默认布局：路由器报了这个编号（做完了）就不再带；20 分钟没送到作废
+			if (c && c.lyr) { if ((rep && rep.lyd === c.lyr.id) || now - (c.lyr.at || 0) > 20 * 60e3) { delete c.lyr; await this.ctx.storage.put('cfg', c); } else out = { ...(out || {}), lyr: c.lyr.id + ':' + c.lyr.uids.join(',') }; }
 			// 按台退回补丁：只带一次（路由器没收到的话，6 小时一次的定时检查也会装）
 			if (c && c.hotc) { delete c.hotc; await this.ctx.storage.put('cfg', c); out = { ...(out || {}), hotc: 1 }; }
 		}
@@ -646,7 +652,8 @@ export class Watch extends DurableObject {
 // po（最后有人用手机面板的时间）、hot（修复补丁编号）变了也要交过去：后台列表要用（用户 11/28）
 // px（装着的代理插件，6.0.1 V4 起报）变了也交过去（后台排查用，用户 11/28 18:12）
 // fc（面板程序文件被改过几个）、rp（官网让修复面板的那次做到哪了）变了也交过去（12/06 修复面板）
-const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp'];
+// ly（谁改过面板布局）、lyd（恢复默认布局做完的编号）也一样（6.7）
+const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp', 'ly', 'lyd'];
 export const beatSig = (rep) => JSON.stringify(BEAT_KEYS.map((k) => (rep && rep[k] != null ? rep[k] : null)));
 async function beatRoute(req, env, u, who, key) {
 	if (who !== 'r' && who !== 't') return J({ error: 'not found' }, 404);
@@ -672,11 +679,11 @@ async function beatRoute(req, env, u, who, key) {
 	}
 	const r = await w.beatIn(who, key, rep);
 	if (r === 'off') return J({ error: 'not found' }, 404);
-	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc))) return J({ error: 'bad key' }, 403);
+	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc || r.lyr))) return J({ error: 'bad key' }, 403);
 	// 钥匙核对过了、轮到探测隧道：在这里（Durable Object 外面）探，结果交回去判断
 	if (r.probe) { const code = await probeFetch(r.probe, r.at); try { await w.probeIn(r.at, code); } catch (e) {} }
 	if (cache) { try { await cache.put(ck, new Response(JSON.stringify({ at: Date.now(), sig, kh }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) { why += ',puterr:' + String(e && e.message || e).slice(0, 80); } }
-	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(await annv(env)) });
+	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(r && r.lyr ? { lyr: r.lyr } : {}), ...(await annv(env)) });
 }
 // 心跳回复里带上公告版本号（用户 11/27：后台发出、修改公告，所有路由器 1–2 分钟内收到）；读不到就不带
 async function annv(env) { try { const v = await annVer(env); return v == null ? {} : { annv: v }; } catch (e) { return {}; } }

@@ -57,6 +57,8 @@ const KG_I = {
 	pxre: { k: 'c', n: '重启代理插件', p: 'home', x: ['重启 OpenClash', '重启代理'] },
 	pxoff: { k: 'c', n: '停止代理', p: 'home', x: ['关掉代理', '停止 OpenClash'] },
 	pxon: { k: 'd', n: '启动代理', p: 'home', x: ['打开代理', '启动 OpenClash'] },
+	lay: { k: 'd', n: '改面板布局', p: 'main', x: ['在线设备放最上面', '分流置顶', '恢复默认布局'] },
+	look: { k: 'd', n: '换深色浅色', p: 'more', x: ['换成深色', '换成浅色'] },
 	app: { k: 'p', n: '不让用某个 App', p: 'oaf', x: ['不让平板玩游戏', '禁用抖音', '屏蔽王者荣耀'] },
 	plan: { k: 'p', n: '孩子上网计划', p: 'dev', x: ['平板每天晚上 10 点断网', '设置上网时间'] },
 	sched: { k: 'p', n: '定时重启、定时关 Wi-Fi', p: 'auto', x: ['每天凌晨重启路由器', '晚上自动关 Wi-Fi'] },
@@ -606,9 +608,73 @@ function kgWk(text, s, ctx) {
 	const q = m[1].replace(/^(?:一下|这个词|这个|那个|的)|(?:这个词|这个|到底|究竟|都|又|就)$/g, '').trim(); if (!q || (w && /^(?:上不去|打不开|进不去|用不了|连不上|能|可以|怎么)/.test(q)) || /^かぐや|kaguya/.test(q) || /^(?:这|那|它|他|她|你|我|现在|当前|今天|昨天|刚才|家里|路由器|网(?:$|络|速|怎么)|我家|咱|谁|哪)|(?:这台|我的|你的|我家|家里|现在|刚才|当前|密码|二维码|版本|型号|模式|节点$|ip$|原因|红点|消息|通知|名字$|(?:我的?|本机|外网|公网|出口)ip$)|^我/.test(q)) return null;
 	if ((ctx.devs || []).some((d) => kgNorm(d.name).replace(/\s/g, '') === q)) return null; const re = new RegExp(q.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), raw = re.exec(String(text)) || re.exec(kgNorm(text)); return { q: raw ? raw[0].trim() : q, w };
 }
+/* ---- 改面板布局、深色浅色（6.7）----
+   先把话里的卡片名、菜单名换成一个记号，剩下的字要一段一段全对上才算；多出一个不认得的字就不是在说布局。
+   「隐藏 Wi-Fi」「删掉系统日志」这种容易跟别的事混的不认，说了「菜单」「首页」「卡片」才认 */
+const KG_LC = [['live', /实时(?:流量|网速|速度)|(?:网速|流量)曲线/y], ['today', /今[日天]的?流量/y], ['dev', /在线的?设备/y], ['fb', /反馈(?:卡片|入口|按钮)?/y], ['net', /网络状态/y], ['px', /代理(?:的?开关)?(?!插件|日志|设置|规则)/y], ['stat', /(?:连接和负载|(?:cpu|内存|温度|负载)(?:(?:和|、)?(?:cpu|内存|温度|负载))*)/y], ['pg', /代理插件/y], ['oc', /openclash(?:信息)?/y], ['quick', /快捷(?:操作|按钮)/y], ['nc', /网络检测|出口ip|流媒体(?:解锁|检测)?|网站访问|解锁检测/y], ['wan', /宽带(?:信息)?/y], ['sys', /系统(?:信息|(?=卡片|那?[块栏]))/y]];
+const KG_LR = (() => {
+	const T = '[\uE000-\uE0FF]', J = '(?:[这那](?:个|块|栏|些|张|几个|两个|两块)?)?(?:卡片|页面|菜单|按钮|图标)?', L = '((?:' + T + J + '(?:和|跟|与|还有|以及|、|,)?)*' + T + ')' + J + '(?:也|都|全部|全|就|直接|给我|帮我)*';
+	const W = '(?:(?:左边|左侧)?的?(?:首页|主页|概览|菜单|侧边栏|左边栏?)(?:页面?|栏)?(?:里面?|上面?|中)?的?(?:把|将)?)?', M = '(?:要|得|想|应该)?(?:放|移动?|挪|搬|排|调|摆|拖|弄|提|拉|换|加|设)', TO = '(?:到|在|去|成|为|进)?(?:(?:首页|主页|概览|菜单|侧边栏|左边栏?|页面|屏幕)(?:里面?|中)?的?)?的?';
+	const FR = '(?:我?(?:用不[到上着]|不用|不看))?(?:从(?:首页|主页|概览|菜单|侧边栏)(?:里面?|上面?|中)?)?', UP = '(?:最?(?:上面|上边|上头|顶上|顶部|顶端|前面|前边|开头)|第一(?:个|位|行|块|张)?|最[上前]|顶)', DN = '(?:最?(?:下面|下边|底下|底部|后面|后边|末尾)|最(?:下|后)(?:一[个位块张])?|末尾|最后)', X = (s) => new RegExp('^' + W + s);
+	return [
+		['bef', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:上面|上边|前面|前边|之前|之上)')], ['aft', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:下面|下边|后面|后边|之后|之下)')],
+		['home', X(L + M + '(?:到|在|去|进|上)*(?:首页|主页)(?:里面?|上(?!面|边|头)|中|来|去)*(?:的?(?:' + UP + '|(' + DN + ')))?')], ['home', X('(?:首页|主页)(?:里|上)?(?:加上?|放上?|显示|要有?)(?:一?个)?' + L)],
+		['back', X(L + M + '?(?:回到?|到)概览(?:里面?|去|页)*')], ['back', X(L + '(?:搬|移|挪|放)回(?:去|原处|原来的?(?:地方|位置))')],
+		['unpin', X(L + '(?:取消|不要?|别|不用|去掉)置顶')], ['unpin', X('取消' + L + '的?置顶')], ['unpin', X('(?:取消|不要?|别)(?:再)?置顶' + L)], ['pin', X(L + '(?:设为|设成|要)?置顶(?:显示)?')], ['pin', X('置顶' + L)], ['top', X('(?:的)?' + UP + '(?:放|显示|排|摆|是)' + L)], ['top', X(L + '(?:' + M + '(?:到|在|去)?最?上去|' + M + TO + UP + '|排?第一(?:个|位)?|(?:要|在)?最[上前]面)')],
+		['bot', X(L + '(?:' + M + TO + DN + '|置底)')],
+		['up', X(L + '(?:(?:往|向)?上' + M + '|(?:往|向)上|' + M + '上去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')], ['dn', X(L + '(?:(?:往|向)?下' + M + '|(?:往|向)下|' + M + '下去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')],
+		['show', X('(?:(?:刚才|刚刚|之前)?(?:隐藏|藏(?:起来|着)?)(?:了)?的)?' + L + '(?:显示(?:出来|回来)?|' + M + '(?:回来|出来)|[找要](?:回来|出来)|恢复显示|重新显示|取消隐藏|(?:别|不要?|不用)(?:再)?(?:隐藏|藏)(?:了|着)*)')], ['show', X('(?:重新显示|恢复显示|取消隐藏|显示(?:出)?)' + L)],
+		['hide', X(L + FR + '(?:隐藏(?:掉|起来|了)*|藏(?:起来|掉|了)*|我?(?:不要?|不用|不想|别)(?:再)?(?:显示|看(?:到|见)?|出现)|收起来)')], ['hide', X('(?:隐藏(?:掉|一下)?|藏(?:起来|掉|起)?|(?:不要?|不用|别)(?:再)?显示|不想(?:再)?看(?:到|见)?)' + W + L)],
+		['weak', X(L + FR + '(?:不(?:需)?要|去掉|去除|拿掉|删掉|删了|删除|移除|撤掉)')], ['weak', X('(?:不(?:需)?要|去掉|去除|拿掉|删掉|删除|移除|撤掉)' + W + L)],
+	];
+})();
+const KG_LF = /^(?:帮我|请|麻烦你?|给我|我想要?|我要|你|能否|可否|可以|能|把|将|让|先|再|然后|接着|同时|并且|顺便|另外|还有|也|和|,|;|。|\.|了|吧|啊|呀|哦|嘛|呢|一下|谢谢|好吗|行吗|好不好|吗|\?)+/;
+const KG_LKD = '(?:深色|暗色|暗黑|黑夜|夜间|黑色(?=模式|主题|界面|背景|的))', KG_LKL = '(?:浅色|亮色|明亮|白天|日间|白色(?=模式|主题|界面|背景|的))', KG_LKN = '(?:的)?(?:模式|主题|界面|背景|外观|颜色)?的?';
+const KG_LOOK = [['light', new RegExp('^(?:关(?:掉|闭|了)?|退出|不要?|取消|别|不)(?:再)?用?' + KG_LKD + KG_LKN)], ['light', new RegExp('^' + KG_LKD + KG_LKN + '(?:关(?:掉|闭|了)|不要)')], ['auto', /^(?:(?:面板|界面|主题|颜色|外观|深色|浅色|深浅色)(?:模式)?)(?:跟(?:随|着)?(?:系统|手机)(?:走|变|设置)?|自动切换|自动)/], ['glass', /^(?:打开|开启|开|用|换成)(?:毛)?玻璃(?:效果|主题|模式)?/], ['plain', /^(?:关掉|关闭|关|不要|取消)(?:毛)?玻璃(?:效果|主题|模式)?/]].concat([['dark', KG_LKD], ['light', KG_LKL]].map(([w, c]) => [w, new RegExp('^(?:(?:面板|界面|主题|颜色|背景|皮肤|外观)(?:的颜色)?)?(?:换|切换?|改|调|变|弄|设|用|打开|开启|开|进入?)(?:到|成|为|回|一下|一?个)*' + c + KG_LKN)])).concat([['dark', new RegExp('^' + KG_LKD + '(?:模式|主题|界面)$')], ['light', new RegExp('^' + KG_LKL + '(?:模式|主题|界面)$')]]);
+function kgLay(text, ctx) {
+	const sg = kgNorm(text).split(/[\s,;。\uE000-\uE0FF]+/).filter(Boolean); while (sg.length > 1 && /^.{0,5}(?:太.{1,4}|好(?:乱|多|长|刺眼|亮))了?$/.test(sg[0])) sg.shift(); // 「菜单太长了 把终端藏起来」：前面那截是原因
+	let s = sg.join(''); if (!s || s.length > 60 || /我的主页|为什么|怎么回事|底部|底栏|手机桌面/.test(s)) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x)], alts: [] });
+	const z = s.replace(KG_LF, '').replace(/(?:了|吧|啊|呀|哦|嘛|呢|一下|谢谢|好吗|行吗|吗|\?)+$/, '');
+	// 恢复默认、打开「调整布局」、改快捷操作
+	{ const m = /^(?:面板|界面|页面)?(?:的)?(首页|主页|概览|菜单|侧边栏)?(?:的)?(布局|排版|排列|顺序|卡片|样子|界面)?(?:全部|都|给我)*(?:恢复|还原|重置|变回|改回|换回|弄回|调回|回到|用回)(?:成|到|为|来|去)?(默认|原来|原始|初始|最初|一开始|原样)?的?(首页|主页|概览|菜单|侧边栏)?的?(布局|排版|排列|顺序|卡片|样子|界面)?$/.exec(z), n = m && (m[1] || m[4]), w = m && (m[2] || m[5]);
+		if (m && (/布局|排版|排列/.test(w || '') || (n && (m[3] || /顺序|卡片/.test(w || ''))) || (m[3] && /界面|卡片|顺序/.test(w || '')))) return D('lay', { ops: [{ op: 'reset', w: /菜单|侧边栏/.test(n || '') ? 'nav' : n ? 'card' : undefined }] });
+		if (/^默认(?:的)?布局$|^(?:取消|撤销)(?:所有|全部)的?布局(?:改动|修改)?$/.test(z)) return D('lay', { ops: [{ op: 'reset' }] }); }
+	if (/^(?:我?想|要)?(?:怎么|怎样|如何|在哪里?|哪里)?(?:可以|能)?(?:自己)?(?:调整?|改变?|修改|编辑|自定义|更改|换|设置|排)(?:一下|个)?(?:面板|首页|主页|概览|菜单|页面|界面|左边)?(?:的|上的)?(?:布局|排版|排列|卡片(?:的)?(?:顺序|位置)?|菜单(?:的)?(?:顺序|位置)|顺序)(?:在哪里?|怎么弄|要怎么改)?$|^(?:布局|排版|(?:首页|概览|菜单|卡片)(?:的)?(?:布局|顺序|排版))(?:可以|能)?(?:怎么|在哪里?|如何|自己)?(?:改|调整?|换|设置|弄|自定义)?$|^(?:首页|概览|菜单)(?:可以|能)?(?:怎么|自己)?(?:自定义|排序|改布局|换顺序)$|^(?:首页|概览|菜单)(?:可以|能)?自己(?:排|改|调|定)$|^自己(?:排|改|调)(?:首页|概览|菜单)$|^布局(?:被)?(?:我)?(?:弄|改|搞)?乱(?:了|掉)?$/.test(z)) return D('lay', { ops: [{ op: 'open' }] });
+	if (/^(?:改|编辑|调整?|自定义|换|修改|设置)(?:一下)?(?:首页的?|概览的?)?快捷操作$|^快捷操作(?:怎么)?(?:改|编辑|自定义)$/.test(z)) return D('lay', { ops: [{ op: 'quick' }] });
+	// 名字换成记号：菜单名和卡片名，长的先
+	const nav = (ctx.nav || []).map((x) => [x[0], kgNorm(x[1]).replace(/\s+/g, '')]).filter((x) => x[1]).sort((a, b) => b[1].length - a[1].length), tk = []; let m = '';
+	for (let i = 0; i < s.length;) {
+		let c = null, n = null, w = 0; for (const x of KG_LC) { x[1].lastIndex = i; const r = x[1].exec(s); if (r && r[0].length > w) { c = x[0]; w = r[0].length; } }
+		const v = nav.find((x) => s.startsWith(x[1], i) && !(x[0] === 'home' && !/^概览(?:那?一?页)?(?:取消)?(?:置顶|隐藏|藏)/.test(s.slice(i)))); if (v && v[1].length >= w) { n = v[0]; if (v[1].length > w) c = null; w = v[1].length; }
+		if (!w) { m += s[i++]; continue; } if (n === 'dev' && !c) c = '~dev'; tk.push([c, n]); m += String.fromCharCode(0xE000 + tk.length - 1); i += w;
+	}
+	const ops = [], look = [], hid = ctx.hid || [], G = (x) => [...x].filter((c) => c >= '\uE000' && c <= '\uE0FF').map((c) => tk[c.charCodeAt(0) - 0xE000]); let r = m;
+	for (let g = 0; g < 9; g++) {
+		r = r.replace(KG_LF, ''); if (!r) break; let hit = null;
+		for (const [w, re] of KG_LOOK) { const q = re.exec(r); if (q) { look.push(w); hit = q; break; } }
+		if (!hit) for (const [op0, re] of KG_LR) {
+			const q = re.exec(r); if (!q) continue; let op = op0; const t = G(q[1]), all = q[0], menu = /菜单|侧边栏|左边/.test(all), card = /首页|主页|概览|卡片/.test(all) || op === 'bef' || op === 'aft' || op === 'home' || op === 'back', o = { op, c: [], n: [] };
+			if (op === 'home' && q[2]) o.at = 'bot'; else if (op === 'home' && new RegExp('(?:最|第一|顶|上面|前面)').test(all.slice(all.search(/首页|主页/)))) o.at = 'top';
+			if (op === 'bef' || op === 'aft') { const z1 = G(q[2])[0]; o.to = z1 && z1[0] && z1[0].replace('~', ''); if (!o.to) return null; }
+			for (const [c0, n0] of t) { // 这个名字指的是卡片还是菜单
+				const c = c0 && (c0[0] !== '~' || card) ? c0.replace('~', '') : null, toN = menu ? n0 : /^(?:un)?pin$/.test(op) ? (card && c ? null : n0) : card && c ? null : c && !menu ? null : n0;
+				if (menu && !n0) return null; if (toN) o.n.push(toN); else if (c) o.c.push(c); else return null;
+			}
+			if (op === 'weak') { if (!menu && !card && !o.c.every((x) => /^(?:live|today|dev|fb|quick|nc)$/.test(x))) return null; if (!menu && !card && o.n.length) return null; op = 'hide'; }
+			if (op === 'hide' && !menu && o.n.some((x) => /^(?:wifi|guest)$/.test(x))) return null; // 「隐藏 Wi-Fi」多半是说信号
+			if (op === 'show' && !o.c.concat(o.n).every((x) => hid.includes(x)) && !/回来|出来|重新|恢复|取消隐藏|别|不/.test(all)) return null;
+			if (op === 'pin' && o.c.length) { ops.push({ op: 'top', c: o.c, n: [] }); o.c = []; } if (op === 'unpin' && o.c.length) return null;
+			if (op === 'top' && o.n.length) { ops.push({ op: 'pin', c: [], n: o.n }); o.n = []; } if (/^(?:bot|up|dn|bef|aft|back)$/.test(op) && o.n.length) return null;
+			o.op = op; if (o.c.length || o.n.length) ops.push(o); hit = q; break;
+		}
+		if (!hit || !hit[0]) return null; r = r.slice(hit[0].length);
+	}
+	if (r || (!ops.length && !look.length)) return null; const acts = []; if (ops.length) acts.push({ i: 'lay', k: 'd', ops }); if (look.length) acts.push({ i: 'look', k: 'd', w: look[look.length - 1] }); return { st: 'do', acts, alts: [] };
+}
 function kgEasy(text, ctx) {
 	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
 	const s = kgNorm(text).replace(/\s+/g, '').replace(/识别/g, '认').replace(/别人/g, '有人'); if (!s || s.length > 60) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] });
+	const ly = kgLay(text, ctx); if (ly) return ly;
 	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
 	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
 	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);

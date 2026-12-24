@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.fc19770e499ede4a.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d927411b8f3fd233.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2976,7 +2976,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'layout_get', 'layout_set',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -4288,6 +4288,11 @@ const TOOLS = [
 	{ name: 'packages', title: '软件包', annotations: DX,
 	  description: '管理软件包：list（已安装，可用 name 过滤）/ search / upgradable / install / remove。安装和卸载前要征得用户同意。',
 	  inputSchema: S({ action: { type: 'string', enum: ['list', 'search', 'upgradable', 'install', 'remove'] }, name: str('包名或关键字') }) },
+	{ name: 'panel_layout', title: '面板布局', annotations: RW,
+	  description: '看和改用户手机面板的布局：首页、概览的卡片怎么排、藏哪些，左边菜单哪些置顶、藏哪些。不影响网络，能改回来。改之前先用 action=show 看现在的样子和编号。set 时只写要改的那几项，写了的整项换掉：home_cards 是首页卡片的先后（概览的卡片写进来就是搬到首页），overview_cards 是概览的先后。',
+	  inputSchema: S({ action: { type: 'string', enum: ['show', 'set', 'reset'], description: 'show 看，set 改，reset 恢复默认' },
+		home_cards: { type: 'array', items: { type: 'string' }, description: '首页卡片，从上到下' }, overview_cards: { type: 'array', items: { type: 'string' }, description: '概览卡片，从上到下' },
+		hide: { type: 'array', items: { type: 'string' }, description: '藏起来的卡片' }, menu_top: { type: 'array', items: { type: 'string' }, description: '菜单置顶的页面编号' }, menu_hide: { type: 'array', items: { type: 'string' }, description: '菜单里藏起来的页面编号' } }, ['action']) },
 	{ name: 'run_command', title: '执行命令', annotations: DX,
 	  description: '以 root 身份在路由器上执行 shell 命令（最长 110 秒）。其他工具做不到时再用。执行会修改系统的命令前，先告诉用户要做什么。不要执行会切断网络或停止 claude-mcp / cloudflared 的命令。',
 	  inputSchema: S({ command: str('shell 命令'), timeout: int('超时秒数，默认 30') }, ['command']) },
@@ -4563,6 +4568,7 @@ function ai_class(name, a) {
 	AI_SEC_WHY = null;
 	if (AI_READ[name]) return 'read';
 	if (AI_LIGHT[name]) return 'light';
+	if (name == 'panel_layout') return (a?.action ?? 'show') == 'show' ? 'read' : 'light'; // 6.7 面板布局：能改回来、不碰网络
 	if (name == 'packages') return index(['install', 'remove'], a?.action ?? 'list') >= 0 ? 'danger' : 'read';
 	if (name == 'uci_backups') return a?.restore ? 'danger' : 'read';
 	if (name == 'run_command') {
@@ -10793,8 +10799,8 @@ P.xp_set = function(a) {
  * 家人（子账号和权限）一起转到新路由器（官网那边做，旧路由器上的家人去掉）。只能搬到同一个主账号的路由器，只有主账号能做。
  * 规则都按 MAC 记，换了路由器设备照样认得；按 IP 生效的（不走代理、分流）搬过来后按新路由器分到的 IP 重新对上。
  * 测试用：CMCP_MV_CRYPT（加密工具，默认 /usr/sbin/cmcp-bkcrypt） */
-const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json', 'kaguya.json'];
-const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面', 'kaguya.json': '教かぐや的话' };
+const MV_FILES = ['devnames.json', 'devown.json', 'known_devices.json', 'blacklist.json', 'pause.json', 'ratelimit.json', 'sched.json', 'split.json', 'autosw.json', 'xpage.json', 'kaguya.json', 'layout.json'];
+const MV_NAME = { 'devnames.json': '设备名字和图标', 'devown.json': '设备归谁（家人的设备）', 'known_devices.json': '见过的设备', 'blacklist.json': '不走代理的设备', 'pause.json': '暂停上网和上网计划', 'ratelimit.json': '限速', 'sched.json': '定时重启、定时关 Wi-Fi', 'split.json': '分流', 'autosw.json': '节点自动换', 'xpage.json': '远程页面里加的页面', 'kaguya.json': '教かぐや的话', 'layout.json': '面板布局' };
 const MV_BKC = getenv('CMCP_MV_CRYPT') || SBIN + '/cmcp-bkcrypt';
 function mv_tmp() { let t = trim(sh('mktemp -d /tmp/cmcp_mv.XXXXXX').out); if (!re_all(t, /^\/tmp\/cmcp_mv\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return t; }
 // 搬家码里的钥匙（16 字节）→ 加密钥匙、校验钥匙（各 32 字节），写成 cmcp-bkcrypt 认的两行
@@ -12572,6 +12578,89 @@ P.kg_faq = function(a) {
 	if (type(o) != 'object' || type(o.items) != 'array' || !length(o.v ?? '')) return { none: true };
 	return a?.v && a.v == o.v ? { v: o.v, same: true } : o;
 };
+/* ---------------- 6.7 面板布局：首页、概览的卡片和左边菜单怎么排（用户 12/24 定，说话能改、手动也能改）----------------
+ * 每个人一份，存 layout.json：{ who: "账号,账号", u: { 账号: { main, home, hide, pin, nhide, at } } }
+ *   main 首页的卡片（按顺序，概览的卡片能搬过来）· home 概览剩下的 · hide 藏起来的卡片 · pin 菜单置顶 · nhide 菜单里藏起来的
+ * 只存先后和藏了哪些，不碰面板文件，所以改不坏；跟默认一样就整条删掉。怎么画在面板 src/panel/43-layout.js。
+ * who 给看门狗用：心跳里报哪几个账号改过，官网才在他自己的「我的路由器」里显示「恢复默认布局」。
+ * 主账号从家里地址、应急登录码进来，还有 AI 改的时候，都没有账号编号：用官网缓存里的主账号编号，再用上次记下的 own，都没有就记成 owner */
+const LAY_F = ETC + '/layout.json';
+const LAY_M = ['live', 'today', 'dev', 'fb'], LAY_H = ['net', 'px', 'stat', 'pg', 'oc', 'quick', 'nc', 'wan', 'sys'];
+const LAY_N = { live: '实时流量', today: '今日流量', dev: '在线设备', fb: '反馈', net: '网络状态', px: '代理', stat: '连接和负载', pg: '代理插件', oc: 'OpenClash', quick: '快捷操作', nc: '网络检测', wan: '宽带', sys: '系统' };
+const LAY_P = { aic: 'AI 助手', home: '概览', conn: '连接', traf: '流量统计', usage: '上网统计', speed: '网速测试', wd: '断线记录', auto: '特色功能', slog: '系统日志', proc: '进程', mon: '实时监控', proxy: '节点', split: '分流', subs: '订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', black: '不走代理', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', wan: '上网设置', wisp: '无线中继', lanset: '局域网设置', pf: '端口转发', ndiag: '网络诊断', oaf: '应用过滤', apps: '应用管理', fwup: '固件升级', svcsw: '常用服务', store: '软件中心', term: '终端', files: '文件管理', cbk: '云端备份', move: '换路由器', lfull: '完整原版后台', wg: '加密通道', xpage: '远程页面', notice: '通知', chat: '实时联系开发者', myfb: '我的反馈' };
+function lay_read() { let o = cmcp_readj(LAY_F, {}); return { u: type(o) == 'object' && type(o.u) == 'object' ? o.u : {}, own: '' + (o?.own ?? '') }; }
+function lay_write(o) {
+	let ks = sort(keys(o.u), (x, y) => +(o.u[y].at ?? 0) - +(o.u[x].at ?? 0));
+	for (let i = 14; i < length(ks); i++) delete o.u[ks[i]]; // 一台路由器最多 1 个主账号、10 个家人，多出来的是以前的人
+	ks = keys(o.u);
+	if (!length(ks)) unlink(LAY_F); else cmcp_writej(LAY_F, { who: join(',', ks), own: o.own, u: o.u });
+}
+// 现在是谁
+function lay_key(o) {
+	for (let u in [DEV?.uid, fam_read()?.owner, o.own]) { u = '' + (u ?? ''); if (length(u) == 12 && re_all(u, /^[a-z2-9]+$/)) return u; }
+	return 'owner';
+}
+const lay_own = () => ROLE != 'sub';
+function lay_cur(o) { let x = o.u[lay_key(o)] ?? (lay_own() ? o.u.owner : null); return type(x) == 'object' ? x : null; }
+function lay_same(a, b) { return sprintf('%J', a) == sprintf('%J', b); }
+// 只收认得的卡片；没提到的补在后面（以后版本新加的卡片，面板会放到默认位置）；跟默认一样回 null
+function lay_clean(l) {
+	if (type(l) != 'object') die('布局不对');
+	let L = (x) => (type(x) == 'array' ? x : []), all = [...LAY_M, ...LAY_H], o = { main: [], home: [], hide: [], pin: [], nhide: [] };
+	for (let x in L(l.main)) if (index(all, x) >= 0 && index(o.main, x) < 0) push(o.main, x);
+	for (let x in L(l.home)) if (index(LAY_H, x) >= 0 && index(o.main, x) < 0 && index(o.home, x) < 0) push(o.home, x);
+	for (let x in LAY_M) if (index(o.main, x) < 0) push(o.main, x);
+	for (let x in LAY_H) if (index(o.main, x) < 0 && index(o.home, x) < 0) push(o.home, x);
+	for (let x in L(l.hide)) if (index(all, x) >= 0 && index(o.hide, x) < 0) push(o.hide, x);
+	for (let k in ['pin', 'nhide']) for (let x in L(l[k])) {
+		if (type(x) != 'string' || !length(x) || length(x) > 90 || match(x, /[[:cntrl:]<>"'\\]/) || length(o[k]) >= (k == 'pin' ? 30 : 150)) continue;
+		if (index(o[k], x) < 0 && x != 'main' && !(k == 'nhide' && (x == 'more' || index(o.pin, x) >= 0))) push(o[k], x);
+	}
+	return lay_same(o, { main: LAY_M, home: LAY_H, hide: [], pin: [], nhide: [] }) ? null : o;
+}
+function lay_save(l) {
+	let o = lay_read(), k = lay_key(o);
+	if (lay_own()) { delete o.u.owner; o.own = k == 'owner' ? '' : k; }
+	if (l) o.u[k] = { ...l, at: time() }; else delete o.u[k];
+	lay_write(o);
+}
+function lay_out(x) { return x ? { main: x.main, home: x.home, hide: x.hide, pin: x.pin, nhide: x.nhide } : null; }
+P.layout_get = function() { return { l: lay_out(lay_cur(lay_read())) }; };
+P.layout_set = function(a) { let l = a?.reset ? null : lay_clean(a?.l); lay_save(l); return { l: lay_out(l) }; };
+// 官网点的「恢复默认布局」：看门狗在路由器上跑 CMCP_CLI=layout_reset，网页请求进不来（90-rpc.uc main）
+function lay_reset(s) {
+	let o = lay_read(), n = 0;
+	for (let k in split('' + (s ?? ''), ',')) if (exists(o.u, k)) { delete o.u[k]; n++; }
+	if (n) lay_write(o);
+	return { n };
+}
+// 打开面板时「我是谁」顺便带上布局，不多发一次请求
+const lay_who0 = P.whoami;
+P.whoami = function(a) { let r = lay_who0(a); try { r.lay = lay_out(lay_cur(lay_read())); } catch (e) { r.lay = null; } return r; };
+
+/* 给 AI 用的：看、改、恢复。改的是主账号自己的那份（连接器和对话都只有主账号能用） */
+T.panel_layout = function(a) {
+	let act = '' + (a?.action ?? 'show'), cur = lay_cur(lay_read()) ?? { main: LAY_M, home: LAY_H, hide: [], pin: [], nhide: [] };
+	let nm = (l, m) => (length(l) ? join('、', map(l, (x) => (m[x] ?? replace(x, /^[kg]:/, '')) + '（' + x + '）')) : '没有');
+	let txt = (l) => '首页：' + nm(filter(l.main, (x) => index(l.hide, x) < 0), LAY_N) + '\n概览：' + nm(filter(l.home, (x) => index(l.hide, x) < 0), LAY_N) + '\n藏起来的卡片：' + nm(l.hide, LAY_N) + '\n菜单置顶：' + nm(l.pin, LAY_P) + '\n菜单里藏起来的：' + nm(l.nhide, LAY_P);
+	if (act == 'show') return txt(cur) + '\n菜单页面编号：' + join('，', map(keys(LAY_P), (k) => k + ' ' + LAY_P[k]));
+	if (act == 'reset') { lay_save(null); return '已恢复默认布局。用户下次打开首页就能看到'; }
+	if (act != 'set') die('action 只能是 show、set、reset');
+	let all = [...LAY_M, ...LAY_H], G = (k, ok, tip) => {
+		if (a[k] == null) return null;
+		if (type(a[k]) != 'array') die(k + ' 要是数组');
+		for (let x in a[k]) if (!ok(x)) die(k + ' 里的 ' + x + ' 不认识。' + tip);
+		return a[k];
+	};
+	let ct = '卡片编号：' + join('，', map(all, (x) => x + ' ' + LAY_N[x])), pt = '先用 action=show 看页面编号', pok = (x) => exists(LAY_P, '' + x) || !!match('' + x, /^[kg]:/);
+	let hc = G('home_cards', (x) => index(all, x) >= 0, ct), oc = G('overview_cards', (x) => index(LAY_H, x) >= 0, '只有概览自己的卡片能放回概览。' + ct), hd = G('hide', (x) => index(all, x) >= 0, ct), pi = G('menu_top', pok, pt), nh = G('menu_hide', pok, pt);
+	if (hc == null && oc == null && hd == null && pi == null && nh == null) die('没写要改什么');
+	let mn = hc != null ? [...hc, ...filter(cur.main, (x) => index(LAY_M, x) >= 0 && index(hc, x) < 0)] : filter(cur.main, (x) => index(oc ?? [], x) < 0);
+	let home = oc != null ? [...oc, ...filter(cur.home, (x) => index(oc, x) < 0)] : [...cur.home, ...filter(cur.main, (x) => index(LAY_H, x) >= 0 && index(mn, x) < 0)];
+	let l = lay_clean({ main: mn, home, hide: hd ?? cur.hide, pin: pi ?? cur.pin, nhide: nh ?? filter(cur.nhide, (x) => index(pi ?? [], x) < 0) });
+	lay_save(l);
+	return '改好了：\n' + (l ? txt(l) : '跟默认布局一样') + '\n用户回到首页就能看到。';
+};
 function rpc_result(id, result) { return { jsonrpc: '2.0', id, result }; }
 function rpc_error(id, code, message) { return { jsonrpc: '2.0', id, error: { code, message } }; }
 
@@ -12793,6 +12882,8 @@ function main() {
 		} catch (e) {}
 		return;
 	}
+	// 6.7 官网「恢复默认布局」：看门狗收到指令以后跑（52-layout.uc）
+	if (getenv('CMCP_CLI') == 'layout_reset' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', lay_reset(getenv('CMCP_LAY')))); return; }
 	// 6.4 面板里的 AI 对话：发一句以后在后台跑的那一轮（50-aichat.uc P.aic_send 起的）
 	if (getenv('CMCP_CLI') == 'aichat' && getenv('REQUEST_METHOD') == null) { aic_worker(); return; }
 	let c = conf();

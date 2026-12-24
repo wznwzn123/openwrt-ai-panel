@@ -429,7 +429,7 @@ function pgSlide(old, nw, back) {
    不做：减少动态效果、页面在后台、自己会滚的数字（roll）、骨架放上去的那一下、终端 / 日志这类大块文字、标了 data-nomx 的 */
 const MX = { off: 0, q: null };
 const MXE = 'cubic-bezier(.2,.7,.3,1)';
-const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.kyh4';
+const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.kyh4,.lyrow';
 const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
 const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
 const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;
@@ -588,7 +588,7 @@ let sknN = 0, sknR = 0;
 function sknAdd(pg) {
 	let n = 0;
 	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
-		if (e._skn || e.closest('.hidden, [hidden], .modal')) return;
+		if (e._skn || e.closest('.hidden, .lyhide, [hidden], .modal')) return;
 		const t = (D0T.get.call(e) || '').trim();
 		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
 		e._skn = 1; e.classList.add('skn'); n++;

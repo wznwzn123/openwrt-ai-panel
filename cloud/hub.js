@@ -1011,7 +1011,7 @@ export class Hub extends DurableObject {
 			try { b = await this.watch(x.sub).brief(); } catch (e) {}
 			const role = this.famRole(d, uid), fo = this.famOf(d), sx = fo.subs[uid];
 			const fam = { role, owner: role === 'main' || !fo.owner ? null : await this.famPerson(fo.owner), perms: sx ? permsOf(sx) : null, subExp: sx ? sx.exp || 0 : 0, nsub: Object.keys(fo.subs).length };
-			devs.push({ ...fam, sub: x.sub, host: host(this.env, x.sub), name: x.alias || d.name || x.sub, model: d.model || '', off: !!d.off, last: b.last, state: b.state, ver: b.ver || '', ed: this.edOf(d, b), edJob: role === 'main' ? this.edJobOut(d) : null, fc: role === 'main' ? b.fc ?? null : null, repJob: role === 'main' ? this.repJobOut(d, b) : null, bound: x.at, exp: d.exp || 0, expired: !!(d.off && d.offWhy === 'exp'), trashed: d.offWhy === 'deleted' ? (d.delAt || 0) + TRASH_DAYS * DAY : 0, apply: await this.applyBrief(x.sub, uid) });
+			devs.push({ ...fam, sub: x.sub, host: host(this.env, x.sub), name: x.alias || d.name || x.sub, model: d.model || '', off: !!d.off, last: b.last, state: b.state, ver: b.ver || '', ed: this.edOf(d, b), edJob: role === 'main' ? this.edJobOut(d) : null, fc: role === 'main' ? b.fc ?? null : null, repJob: role === 'main' ? this.repJobOut(d, b) : null, ...(role === 'main' || role === 'sub' ? this.layOut(d, uid, b) : {}), bound: x.at, exp: d.exp || 0, expired: !!(d.off && d.offWhy === 'exp'), trashed: d.offWhy === 'deleted' ? (d.delAt || 0) + TRASH_DAYS * DAY : 0, apply: await this.applyBrief(x.sub, uid) });
 		}
 		const links = (u.links || []).map((x) => ({ id: x.id, url: x.url, name: x.name, at: x.at }));
 		const td = this.trialDays(), ts = td ? await this.trialState(u) : null, inst = await this.instList(u);

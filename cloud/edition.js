@@ -131,6 +131,26 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			await this.rlog(sub, '🛠️', (await this.rname(uid)) + ' 在官网让路由器修复面板');
 			return { st: 200, ok: true, job: this.repJobOut(d, b) };
 		},
+
+		/* ---- 6.7 官网「我的路由器 → 恢复默认布局」：面板首页、概览、菜单被自己排乱了，面板又打不开时用。
+		 * 只恢复点的这个人自己的，家人也能点；路由器下次心跳带回去，做完报编号（worker.js lyr / lyd）---- */
+		layKeys(d, uid) { return this.famRole(d, uid) === 'main' ? [uid, 'owner'] : [uid]; },
+		layOut(d, uid, b) { const k = this.layKeys(d, uid), has = (l) => (l || []).some((x) => k.includes(x)); return { lay: has(b && b.ly), layWait: has(b && b.lyw) }; },
+		accLayReset(uid, sub) { return this.lock(() => this._accLayReset(uid, sub)); },
+		async _accLayReset(uid, sub) {
+			const d = await this.ctx.storage.get('d:' + sub), role = d && d.state === 'ok' ? this.famRole(d, uid) : '';
+			if (role !== 'main' && role !== 'sub') return { st: 403, error: '你不是这台路由器的成员' };
+			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务到期了：续期以后再恢复' : '这台路由器的托管服务停用了' };
+			let b = null; try { b = await this.watch(sub).brief(); } catch (e) {}
+			if (!b || !b.last || Date.now() - b.last > 10 * 60e3) return { st: 409, error: '路由器现在不在线：等它连上官网再恢复' };
+			const o = this.layOut(d, uid, b);
+			if (o.layWait) return { st: 409, error: '正在恢复：等几分钟' };
+			if (!o.lay) return { st: 400, error: '现在就是默认布局' };
+			if (!(await this.hit('lay:' + sub + ':' + uid, 6, 3600e3))) return { st: 429, error: '恢复得太频繁了：一小时后再试' };
+			await this.watch(sub).addLay(rnd(10), this.layKeys(d, uid));
+			await this.rlog(sub, '🧩', (await this.rname(uid)) + ' 在官网恢复了自己的默认布局');
+			return { st: 200, ok: true };
+		},
 	});
 }
 
@@ -145,6 +165,7 @@ export async function edDev(p, H, b) {
 export async function edAccount(a, H, me, b, sid) {
 	// 修复面板：只换回原版程序、设置都不动，跟面板里点「修复面板」一样不用再确认本人
 	if (a === 'repair') { const { st, ...rest } = await H.accRepair(me.uid, String(b.sub || '')); return J(rest, st); }
+	if (a === 'layreset') { const { st, ...rest } = await H.accLayReset(me.uid, String(b.sub || '')); return J(rest, st); }
 	if (a !== 'edition') return null;
 	// 换版本会让面板在外面打不开（换成本地版）、或者开到公网上（换成 AI 版）：先确认是本人
 	if (!(await H.webSudoOk(sid))) return J({ error: '要先确认是你本人（邮箱验证码）', sudo: true }, 403);

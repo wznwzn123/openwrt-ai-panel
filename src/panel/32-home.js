@@ -175,7 +175,7 @@ function renderOv(o, cached) {
 	$('modeBox').classList.toggle('hidden', kind !== 'clash');
 	$('runBox').classList.toggle('hidden', !isOC);
 	// 统一概览：没装代理插件就不显示代理卡片（首屏只有网络状态和网速，占满一行）
-	$('pxCard').classList.toggle('hidden', kind === 'none'); $('homeTop').classList.toggle('two', kind !== 'none');
+	$('pxCard').classList.toggle('hidden', kind === 'none'); lyTwo();
 	$('ocHead').classList.toggle('hidden', kind !== 'clash'); $('ocCard').classList.toggle('hidden', kind !== 'clash');
 	$('oDash').classList.toggle('hidden', !isOC);
 	$$('#ocCard .oconly').forEach((x) => x.classList.toggle('hidden', !isOC));
@@ -557,14 +557,14 @@ async function ncAsk(jobs, force) {
 	if (!more.length) ncT0 = 0;
 	for (const k of jobs) { $(NC_JOB[k].box).classList.toggle('busyc', !!NC.run[k]); NC_JOB[k].render(); ncNote(k); }
 	ncShow(); ncAgo();
-	if (more.length) ncPoll = setTimeout(() => { ncPoll = 0; if (page === 'home' && !document.hidden) ncAsk(more); else more.forEach((k) => { NC.run[k] = false; $(NC_JOB[k].box).classList.remove('busyc'); }); }, 2500);
+	if (more.length) ncPoll = setTimeout(() => { ncPoll = 0; if (lyOn('nc') && !document.hidden) ncAsk(more); else more.forEach((k) => { NC.run[k] = false; $(NC_JOB[k].box).classList.remove('busyc'); }); }, 2500);
 }
 let ncSoon = 0;
 // 路由走法变了（切节点、改模式）：这边下次马上去问（路由器那边已经作废，会重测）
 const ncStale = () => { NC.ask = {}; };
 // force：马上全部重测（点刷新、改模式后）；否则只问到点的（正在测的由轮询接着问）
 function netCheck(force) {
-	if (page !== 'home' || document.hidden) return;
+	if (!lyOn('nc') || document.hidden) return; // 6.7 藏起来了就不测
 	ncShow();
 	if (!force && ncSoon) return; // 已经约好马上全部重测（刚改了模式），定时刷新就别抢先测一遍
 	const due = Object.keys(NC_JOB).filter((k) => force ? true : !NC.run[k] && Date.now() - (NC.ask[k] || 0) > NC_JOB[k].every);

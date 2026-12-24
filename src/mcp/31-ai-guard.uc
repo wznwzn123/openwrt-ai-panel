@@ -202,6 +202,7 @@ function ai_class(name, a) {
 	AI_SEC_WHY = null;
 	if (AI_READ[name]) return 'read';
 	if (AI_LIGHT[name]) return 'light';
+	if (name == 'panel_layout') return (a?.action ?? 'show') == 'show' ? 'read' : 'light'; // 6.7 面板布局：能改回来、不碰网络
 	if (name == 'packages') return index(['install', 'remove'], a?.action ?? 'list') >= 0 ? 'danger' : 'read';
 	if (name == 'uci_backups') return a?.restore ? 'danger' : 'read';
 	if (name == 'run_command') {

@@ -1528,3 +1528,22 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 @media(max-width:350px){.axlist>.axok{margin-left:0}.kyqs .axq{padding:12px 9px;font-size:13.5px;gap:7px}.kyt.n{flex-basis:46%}.kyl{gap:8px;font-size:14px}.kyv{font-size:12.5px}}
 @media(min-width:900px){.axhead,#axBody,#axLink{max-width:860px;width:100%;margin-left:auto;margin-right:auto}.axqs{grid-template-columns:1fr 1fr}.axpv{grid-template-columns:repeat(5,minmax(0,1fr))}.axbox{margin:0}}
 @media(prefers-reduced-motion:reduce){.axsr i.run,.axth span,.axcur{animation-duration:2.4s}.axsr i.ok svg path{animation:none}}
+/* 6.7 自己排布局（42-layout.js）：藏起来的卡片、搬到首页的概览卡片、「调整布局」弹窗、聊天里的小图 */
+.lyhide{display:none!important}
+#p-main>[data-lc]{margin-bottom:12px}#p-main>.mfb{margin-top:0}#p-main>.stat4{margin-top:0}
+#p-main>.lyw>.sectitle{margin-top:4px}#p-main>.lyw+.lyw>.sectitle,#p-main>.card+.lyw>.sectitle{margin-top:16px}
+#p-home>[data-lc]+.hero,#p-home>.lyw+#homeTop,#p-home>.stat4+#homeTop,#p-home>.lyw+.hero{margin-top:12px}#p-home>[data-lc]:first-child{margin-top:0}#p-home>.lyw:first-child>.sectitle{margin-top:4px}
+.lyend{display:flex;justify-content:center;padding:4px 0 12px}
+.lyseg{margin:2px 0 4px}
+.lyrow{display:flex;align-items:center;gap:4px;min-height:52px;min-width:0}.lyrow+.lyrow{border-top:.5px solid var(--line)}
+.lyrow>b{flex:1;min-width:0;font-size:15.5px;font-weight:500}.lyrow>b .ell{display:block}.lyrow.off>b{color:var(--muted)}
+.lyrow>i{flex:none;margin-right:8px;font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}.lyrow>i:not(.nic){background:var(--fill);color:var(--muted);font-size:13px}.lyrow>i svg{width:17px;height:17px}.lyrow.off>i{opacity:.45}
+.lyrow .btn{flex:none}.lyb{width:38px;height:44px;border-radius:12px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--text);flex:none;transition:transform .3s var(--bnc,ease),background-color .2s}.lyb svg{width:19px;height:19px}.lyb[disabled]{opacity:.22}.lyb:not([disabled]):active{transform:scale(.86);background:var(--fill)}.lyrow.off .lyb{color:var(--muted)}
+.lmp{display:flex;align-items:center;justify-content:center;gap:min(14px,3vw);padding:14px 0 12px}
+.lmf{width:104px;flex:0 1 auto;min-width:0}.lmf>small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:7px}
+.lms{display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.lms i{display:flex;align-items:center;padding:0 8px;border-radius:7px;background:var(--fill);font-size:10.5px;line-height:1;font-weight:500;font-style:normal;color:var(--muted);height:var(--h,26px);flex:none;white-space:nowrap;overflow:hidden}
+.lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
+.lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
+.lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
+.kycd.off .lmp{opacity:.45;transition:opacity .25s}

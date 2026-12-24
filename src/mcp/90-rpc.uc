@@ -219,6 +219,8 @@ function main() {
 		} catch (e) {}
 		return;
 	}
+	// 6.7 官网「恢复默认布局」：看门狗收到指令以后跑（52-layout.uc）
+	if (getenv('CMCP_CLI') == 'layout_reset' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', lay_reset(getenv('CMCP_LAY')))); return; }
 	// 6.4 面板里的 AI 对话：发一句以后在后台跑的那一轮（50-aichat.uc P.aic_send 起的）
 	if (getenv('CMCP_CLI') == 'aichat' && getenv('REQUEST_METHOD') == null) { aic_worker(); return; }
 	let c = conf();

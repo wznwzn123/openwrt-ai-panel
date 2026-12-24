@@ -13,7 +13,7 @@ const axPv = (v) => AX_PV.find((x) => x.v === v) || { v, n: v, m: '?', c: '#8e8e
 // 每一步在做什么（路由器回的是工具名）
 const AX_T = { router_status: '看状态', list_proxy_groups: '看节点', test_delay: '测节点', switch_proxy: '换节点', set_mode: '换模式', list_connections: '看连接', close_connections: '断开连接', list_rules: '看规则', get_logs: '看代理日志', get_custom_rules: '看自定义规则',
 	set_custom_rules: '改自定义规则', restore_custom_rules: '还原自定义规则', restart_openclash: '重启 OpenClash', openclash_log: '看 OpenClash 日志', oaf_show: '看应用过滤', oaf_find_app: '找应用', oaf_uci: '改应用过滤', system_info: '看系统', net_speed: '看网速', device_list: '看设备', network_info: '看网络',
-	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', run_command: '执行命令', reboot_router: '重启路由器' };
+	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', panel_layout: '面板布局', run_command: '执行命令', reboot_router: '重启路由器' };
 const AX_IC = {
 	hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', add: '<path d="M12 5v14M5 12h14"/>', dn: '<path d="M6 9l6 6 6-6"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', no: '<path d="M7 7l10 10M17 7L7 17"/>',
 	send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>', cam: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.5-2h4.8l1.5 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/>',
@@ -199,6 +199,7 @@ function axDraw(full) {
 		const x = AX.l[AX.drawn], anim = !full;
 		if (x.r === 't') {
 			let g = box.lastElementChild; if (AX.wait && g === AX.wait) { AX.wait.remove(); AX.wait = null; g = box.lastElementChild; }
+			if (x.name === 'panel_layout' && !full) lyPull(); // 6.7 AI 改了布局：马上跟着变
 			const row = axStepRow(x), ran = AX.runEl && AX.runEl.isConnected;
 			if (ran) { AX.runEl.replaceWith(row); AX.runEl = null; } // 转圈那一行原地打勾
 			else if (g && g.classList.contains('axst')) axGrowBox(g, () => g.appendChild(row)); else { const n = axEl('axst'); n.appendChild(row); box.appendChild(anim ? axIn(n) : n); }

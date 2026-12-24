@@ -90,29 +90,31 @@
 		<p class="muted" id="rUpdN"></p><div class="updfoot"><button class="linkbtn" id="rUpdMore">查看完整更新内容</button><button class="linkbtn" id="rUpdLater">以后再说</button></div></div>
 	<div class="card updcard hidden" id="mSvc"><div class="updtop"><div><b id="mSvcT">托管服务快到期了</b><span class="muted" id="mSvcD"></span></div><button class="btn sm primary" id="mSvcGo">申请续期</button></div></div>
 	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>连不上路由器</b><div id="mOff" class="hidden"></div></div>
-	<section class="card mcard mlink" id="mLive" role="button" tabindex="0" data-mgo="mon">
+	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
 		<div class="mrates"><div><span class="muted"><s class="dn">↓</s> 下行</span><b class="dn" id="mRx">—</b></div><div><span class="muted"><s class="up">↑</s> 上行</span><b class="up" id="mTx">—</b></div></div>
 		<svg class="mchart" id="mChart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-label="最近 2 分钟的网速曲线"></svg>
 	</section>
-	<section class="card mcard mlink" id="mToday" role="button" tabindex="0" data-mgo="traf">
+	<section class="card mcard mlink" id="mToday" data-lc="today" role="button" tabindex="0" data-mgo="traf">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="11" width="3" height="9" rx="1"/><rect x="9" y="6" width="3" height="14" rx="1"/><rect x="14" y="9" width="3" height="11" rx="1"/><rect x="19" y="13" width="2.5" height="7" rx="1"/></svg></span><div><b>今日流量</b></div><s class="mgo">›</s></div>
 		<div class="mtot"><b class="dn" id="mDl">—</b><b class="up" id="mUl">—</b></div>
 		<div class="muted msub" id="mTopT">今天用得最多</div>
 		<div id="mTop"></div>
 	</section>
-	<section class="card mcard mlink" id="mDev" role="button" tabindex="0" data-mgo="dev">
+	<section class="card mcard mlink" id="mDev" data-lc="dev" role="button" tabindex="0" data-mgo="dev">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h15"/><rect x="17.5" y="8" width="4.5" height="10" rx="1.2"/></svg></span><div><b>在线设备</b></div><s class="mgo">›</s></div>
 		<div class="mdev"><b id="mOn">—</b><div class="muted"><div>无线 <span id="mWifi">—</span></div><div>有线 <span id="mWired">—</span></div><div class="faint">共 <span id="mAll">—</span> 台</div></div></div>
 	</section>
-	<button class="card mfb" id="mFb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题、想要新功能？</b><span class="muted">直接告诉开发者</span></span><span class="muted">›</span></button>
+	<button class="card mfb" id="mFb" data-lc="fb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题、想要新功能？</b><span class="muted">直接告诉开发者</span></span><span class="muted">›</span></button>
+	<!-- 6.7 首页、概览的卡片和菜单能自己排（42-layout.js）：data-lc 是能搬的一块，更新、到期、连不上那几条不能搬 -->
+	<div class="lyend" id="lyEnd"><button class="btn sm" id="lyBtn" type="button">调整布局</button></div>
 </section>
 
 <!-- 概览 -->
 <section class="page" id="p-home">
 	<!-- 6.0 概览（用户 11/27 定）：首屏人人一样——网络状态和网速；装了代理插件的旁边（手机上是下面）多一张「代理」卡片，没装就没有这张，不写说明 -->
 	<section class="grid two" id="homeTop">
-		<div class="hero" id="netHero">
+		<div class="hero" id="netHero" data-lc="net">
 			<div class="herohead"><h1 id="hHead">正在读取…</h1></div>
 			<p class="muted" id="hDesc">&nbsp;</p>
 			<div class="urgent hspd">
@@ -120,7 +122,7 @@
 				<div class="muted" style="text-align:right">上传 <b id="hTx" style="font-size:15px">—</b><br>开机累计 <b id="hTotal" style="font-size:13px">—</b><br><span id="hDev"></span></div>
 			</div>
 		</div>
-		<div class="hero pxcard" id="pxCard">
+		<div class="hero pxcard" id="pxCard" data-lc="px">
 			<div class="herohead"><b class="pxh">代理</b><span class="pill" id="ocPill">—</span></div>
 			<p class="muted hidden" id="pxDesc"></p>
 			<label class="pxrow" id="pxRow"><span class="pxtxt"><b id="pxTitle">代理</b><span class="muted" id="pxSub">读取中…</span></span><span class="sw"><input type="checkbox" id="pxSw" disabled aria-label="代理开关"><i></i></span><span class="pxlog" id="pxLog"></span></label>
@@ -139,12 +141,13 @@
 			</div></div>
 		</div>
 	</section>
-	<section class="stat4">
+	<section class="stat4" data-lc="stat">
 		<div class="card"><b id="sConn" style="white-space:nowrap">—</b><div class="muted" id="sConnL">连接</div></div>
 		<div class="card"><b id="sCpu">—</b><div class="bar" id="sCpuBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">CPU</div></div>
 		<div class="card"><b id="sMem">—</b><div class="bar" id="sMemBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">内存</div></div>
 		<div class="card"><b id="sTemp">—</b><div class="muted">温度</div></div>
 	</section>
+	<div class="lyw" data-lc="pg">
 	<div class="sectitle hidden" id="pgHead"><b id="pgName">代理插件</b><button class="btn sm blue" id="pgLuci">插件原版页面 ›</button></div>
 	<section class="card list hidden" id="pgCard">
 		<div class="kv"><span>当前节点</span><span><button class="btn sm" id="pgNode"><span id="pgCur">—</span> ›</button></span></div>
@@ -152,6 +155,8 @@
 		<div class="kv"><span>节点数</span><span id="pgCnt">—</span></div>
 		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">换节点 / 测延迟</button><button class="btn" id="pgRestart">重启插件</button></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="oc">
 	<div class="sectitle" id="ocHead"><b id="ocName">OpenClash</b><button class="btn sm blue" id="oDash">打开控制面板</button></div>
 	<section class="card list" id="ocCard">
 		<div class="kv oconly"><span>配置文件</span><span><button class="btn sm" id="oCfgBtn"><span id="oCfg">—</span> ›</button></span></div>
@@ -161,24 +166,33 @@
 		<div class="kv oconly"><span>内核内存</span><span id="oRss">—</span></div>
 		<div class="kv"><span>累计流量</span><span id="oTotal">—</span></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="quick">
 	<div class="sectitle" id="qHead"><b>快捷操作</b><button class="btn sm" id="qEdit">编辑</button></div>
 	<section class="card" id="qCard"><div class="qgrid" id="qGrid"></div></section>
+	</div>
+	<div class="lyw" data-lc="nc">
 	<div class="sectitle"><b>网络检测</b><span class="actions" style="flex-wrap:nowrap"><span class="live off" id="ncLive"><i></i><span id="ncAgo">实时</span></span><button class="btn sm" id="ncBtn" aria-label="重新检测">↻</button></span></div>
 	<section class="card nc" id="ncIp"><div class="nch"><span>出口 IP</span><a class="ipfull" href="https://ipcheck.ing/" target="_blank" rel="noopener">完整检测 ↗</a></div><div class="ipl" id="ipList"></div><div class="ncnote" data-nn="ip"></div></section>
 	<section class="card nc" id="ncSite"><div class="nch"><span>网站访问</span></div><div class="tiles" id="siteTiles"></div><div class="ncnote" data-nn="site"></div></section>
 	<section class="card nc" id="ncUnl"><div class="nch"><span>流媒体 / AI 解锁</span><span class="muted" id="unlNode" style="font-weight:500;font-size:12px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></div><div class="tiles" id="unlTiles"></div><div class="ncnote" data-nn="unl"></div></section>
+	</div>
+	<div class="lyw" data-lc="wan">
 	<div class="sectitle"><b>宽带</b><span class="pill" id="wanPill">—</span></div>
 	<section class="card list">
 		<div class="kv"><span>公网 IP</span><span id="wIp">—</span></div>
 		<div class="kv"><span>拨号方式</span><span id="wProto">—</span></div>
 		<div class="kv"><span>已连接</span><span id="wUp">—</span></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="sys">
 	<div class="sectitle"><b>系统</b></div>
 	<section class="card list">
 		<div class="kv"><span>型号</span><span id="yModel">—</span></div>
 		<div class="kv"><span>固件</span><span id="yFw">—</span></div>
 		<div class="kv"><span>运行时间</span><span id="yUp">—</span></div>
 	</section>
+	</div>
 </section>
 
 <!-- 节点 -->

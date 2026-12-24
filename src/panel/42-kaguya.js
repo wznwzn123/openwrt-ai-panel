@@ -34,7 +34,7 @@ const kyNodes = () => { const g = kyGrp(); return g ? g.nodes.filter((n) => !n.g
 const kyDev = (m) => KY.devs.find((d) => d.mac === m) || { mac: m, name: (PZ.devs[m] || {}).name };
 const kyN = (m) => { const d = kyDev(m); return d.name || d.ip || m; };
 const kyNs = (l) => (l.length > 3 ? kyN(l[0]) + ' 等 ' + l.length + ' 台' : l.map(kyN).join('、'));
-const kyCtx = () => ({ now: Date.now(), me: KY.cfg.me, devs: KY.devs.map((d) => ({ mac: d.mac, name: d.name || d.ip || '', kind: devKind(d) })), nodes: kyNodes().map((n) => n.name), last: KY.last, pend: KY.pend ? 1 : undefined, taught: KY.cfg.say });
+const kyCtx = () => ({ now: Date.now(), me: KY.cfg.me, devs: KY.devs.map((d) => ({ mac: d.mac, name: d.name || d.ip || '', kind: devKind(d) })), nodes: kyNodes().map((n) => n.name), last: KY.last, pend: KY.pend ? 1 : undefined, taught: KY.cfg.say, ...lyCtx() });
 // 时间：{ min } { hm } { to } { inf } → 到什么时候（秒），没说就是一直
 function kyUntil(t) {
 	const n = Date.now();

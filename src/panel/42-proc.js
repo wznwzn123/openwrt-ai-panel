@@ -97,6 +97,7 @@ async function loadMain() {
 	if (!MH.statsAt) { try { const o = JSON.parse(store.get('rp_mstats') || 'null'); if (o) mStatsRender(o); } catch (e) {} }
 	const tasks = [mLive().then(() => { mOff(''); setStatus(true, '在线'); })];
 	if (Date.now() - MH.statsAt > 30e3) tasks.push(mStats());
+	if (lyHm()) tasks.push(loadHome().catch((e) => { if (e instanceof AuthError || e instanceof NeedCodeError) throw e; })); // 概览搬来的卡片；连不连得上看 mLive
 	await Promise.all(tasks);
 }
 // 首页在前台时每 2 秒刷新网速，每 30 秒刷新今日流量和设备
@@ -268,7 +269,7 @@ async function openTicket(t) {
 // 我是主账号还是子账号、能用哪些功能（侧边栏按这个显示）
 async function loadRole() {
 	try {
-		const r = await P('whoami');
+		const lySeq = LY.seq, r = await P('whoami');
 		const n = { role: r.role === 'sub' ? 'sub' : 'owner', perms: r.perms || [], uid: r.uid || '', emerg: !!r.emerg, lanin: !!r.lanin, ed: r.ed || null };
 		const ch = JSON.stringify(n) !== JSON.stringify(ME_ROLE);
 		ME_ROLE = n; store.set('rp_role', JSON.stringify(n));
@@ -278,6 +279,7 @@ async function loadRole() {
 		// 路由器上这台手机有面板锁、手机上的设置却没了（被清掉）：按路由器的补回来（第 13 项）
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
+		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务到期了，续期以后才能用：在官网「我的路由器」申请续期，或者在这里输入续期码' : '这台路由器的托管服务停用了：请联系提供服务的人');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换
 		if (r.lan !== undefined) { if (r.lan) store.set('rp_lan', JSON.stringify(r.lan)); else store.del('rp_lan'); } // 家里局域网的面板地址（第 82 项）
@@ -307,7 +309,7 @@ window.addEventListener('hashchange', () => { const m = /^#code=([A-Za-z0-9]{8})
 $('lcInput').onkeydown = (e) => { if (e.key === 'Enter') ncGo(); };
 $('lcOut').onclick = (e) => { e.preventDefault(); logout(''); };
 
-let ticker, wdTick = 0, aiTick = 0;
+let ticker, wdTick = 0, aiTick = 0, lyBusy = false;
 function start() {
 	$('login').classList.add('hidden');
 	$('app').classList.remove('hidden');
@@ -350,10 +352,10 @@ function start() {
 	// 先用上次的数据把首页画出来，路由器回来后再刷新
 	try {
 		const o = JSON.parse(store.get('rp_ov') || 'null');
-		if (o) { delete o.speed; if (!validPage(p) || p === 'home') renderOv(o, true); else renderSub(o); setStatus(false, '连接中…'); }
+		if (o) { delete o.speed; if (!validPage(p) || p === 'home' || (p === 'main' && lyHm())) renderOv(o, true); else renderSub(o); setStatus(false, '连接中…'); }
 	} catch (e) {}
 	go(p, 'boot');
-	if (validPage(p) && p !== 'home') setTimeout(() => P('overview').then((o) => { store.set('rp_ov', JSON.stringify(o)); renderSub(o); }).catch(() => {}), 1200);
+	if (validPage(p) && p !== 'home' && !(p === 'main' && lyHm())) setTimeout(() => P('overview').then((o) => { store.set('rp_ov', JSON.stringify(o)); renderSub(o); }).catch(() => {}), 1200);
 	mTick();
 	clearInterval(ticker);
 	ticker = setInterval(() => {
@@ -361,7 +363,9 @@ function start() {
 		if (((page === 'home' || page === 'conn') && !(lowRouter && ++lowTick % 2)) || (page === 'wd' && ++wdTick % 3 === 0)) refresh(true);
 		if (page === 'log' && $('logAuto').checked) refresh(true);
 		if (page === 'slog' && $('slAuto').checked) refresh(true);
-		if (page === 'home') ncAgo();
+		if (lyOn('nc')) ncAgo();
+		// 6.7 概览的卡片搬到了首页：跟概览一样每 4 秒读一次；只搬了宽带、系统这种不怎么变的，每 32 秒一次
+		if (page === 'main' && lyHm() && !lyBusy && !(lowRouter && ++lowTick % 2) && (LY.n.main.some((x) => /^(net|px|stat|oc)$/.test(x) && !LY.n.hide.includes(x)) || ++wdTick % 8 === 0)) { lyBusy = true; loadHome(true).catch(() => {}).then(() => { lyBusy = false; }); }
 		if (page === 'proc' && ++wdTick % 2 === 0) refresh(true);
 		if (page === 'traf' && ++wdTick % 15 === 0) refresh(true);
 		if (page === 'myfb' && ++wdTick % 15 === 0) refresh(true);

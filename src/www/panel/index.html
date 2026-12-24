@@ -1551,6 +1551,25 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 @media(max-width:350px){.axlist>.axok{margin-left:0}.kyqs .axq{padding:12px 9px;font-size:13.5px;gap:7px}.kyt.n{flex-basis:46%}.kyl{gap:8px;font-size:14px}.kyv{font-size:12.5px}}
 @media(min-width:900px){.axhead,#axBody,#axLink{max-width:860px;width:100%;margin-left:auto;margin-right:auto}.axqs{grid-template-columns:1fr 1fr}.axpv{grid-template-columns:repeat(5,minmax(0,1fr))}.axbox{margin:0}}
 @media(prefers-reduced-motion:reduce){.axsr i.run,.axth span,.axcur{animation-duration:2.4s}.axsr i.ok svg path{animation:none}}
+/* 6.7 自己排布局（42-layout.js）：藏起来的卡片、搬到首页的概览卡片、「调整布局」弹窗、聊天里的小图 */
+.lyhide{display:none!important}
+#p-main>[data-lc]{margin-bottom:12px}#p-main>.mfb{margin-top:0}#p-main>.stat4{margin-top:0}
+#p-main>.lyw>.sectitle{margin-top:4px}#p-main>.lyw+.lyw>.sectitle,#p-main>.card+.lyw>.sectitle{margin-top:16px}
+#p-home>[data-lc]+.hero,#p-home>.lyw+#homeTop,#p-home>.stat4+#homeTop,#p-home>.lyw+.hero{margin-top:12px}#p-home>[data-lc]:first-child{margin-top:0}#p-home>.lyw:first-child>.sectitle{margin-top:4px}
+.lyend{display:flex;justify-content:center;padding:4px 0 12px}
+.lyseg{margin:2px 0 4px}
+.lyrow{display:flex;align-items:center;gap:4px;min-height:52px;min-width:0}.lyrow+.lyrow{border-top:.5px solid var(--line)}
+.lyrow>b{flex:1;min-width:0;font-size:15.5px;font-weight:500}.lyrow>b .ell{display:block}.lyrow.off>b{color:var(--muted)}
+.lyrow>i{flex:none;margin-right:8px;font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}.lyrow>i:not(.nic){background:var(--fill);color:var(--muted);font-size:13px}.lyrow>i svg{width:17px;height:17px}.lyrow.off>i{opacity:.45}
+.lyrow .btn{flex:none}.lyb{width:38px;height:44px;border-radius:12px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--text);flex:none;transition:transform .3s var(--bnc,ease),background-color .2s}.lyb svg{width:19px;height:19px}.lyb[disabled]{opacity:.22}.lyb:not([disabled]):active{transform:scale(.86);background:var(--fill)}.lyrow.off .lyb{color:var(--muted)}
+.lmp{display:flex;align-items:center;justify-content:center;gap:min(14px,3vw);padding:14px 0 12px}
+.lmf{width:104px;flex:0 1 auto;min-width:0}.lmf>small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:7px}
+.lms{display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.lms i{display:flex;align-items:center;padding:0 8px;border-radius:7px;background:var(--fill);font-size:10.5px;line-height:1;font-weight:500;font-style:normal;color:var(--muted);height:var(--h,26px);flex:none;white-space:nowrap;overflow:hidden}
+.lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
+.lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
+.lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
+.kycd.off .lmp{opacity:.45;transition:opacity .25s}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -1643,29 +1662,31 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 		<p class="muted" id="rUpdN"></p><div class="updfoot"><button class="linkbtn" id="rUpdMore">查看完整更新内容</button><button class="linkbtn" id="rUpdLater">以后再说</button></div></div>
 	<div class="card updcard hidden" id="mSvc"><div class="updtop"><div><b id="mSvcT">托管服务快到期了</b><span class="muted" id="mSvcD"></span></div><button class="btn sm primary" id="mSvcGo">申请续期</button></div></div>
 	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>连不上路由器</b><div id="mOff" class="hidden"></div></div>
-	<section class="card mcard mlink" id="mLive" role="button" tabindex="0" data-mgo="mon">
+	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
 		<div class="mrates"><div><span class="muted"><s class="dn">↓</s> 下行</span><b class="dn" id="mRx">—</b></div><div><span class="muted"><s class="up">↑</s> 上行</span><b class="up" id="mTx">—</b></div></div>
 		<svg class="mchart" id="mChart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-label="最近 2 分钟的网速曲线"></svg>
 	</section>
-	<section class="card mcard mlink" id="mToday" role="button" tabindex="0" data-mgo="traf">
+	<section class="card mcard mlink" id="mToday" data-lc="today" role="button" tabindex="0" data-mgo="traf">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="11" width="3" height="9" rx="1"/><rect x="9" y="6" width="3" height="14" rx="1"/><rect x="14" y="9" width="3" height="11" rx="1"/><rect x="19" y="13" width="2.5" height="7" rx="1"/></svg></span><div><b>今日流量</b></div><s class="mgo">›</s></div>
 		<div class="mtot"><b class="dn" id="mDl">—</b><b class="up" id="mUl">—</b></div>
 		<div class="muted msub" id="mTopT">今天用得最多</div>
 		<div id="mTop"></div>
 	</section>
-	<section class="card mcard mlink" id="mDev" role="button" tabindex="0" data-mgo="dev">
+	<section class="card mcard mlink" id="mDev" data-lc="dev" role="button" tabindex="0" data-mgo="dev">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h15"/><rect x="17.5" y="8" width="4.5" height="10" rx="1.2"/></svg></span><div><b>在线设备</b></div><s class="mgo">›</s></div>
 		<div class="mdev"><b id="mOn">—</b><div class="muted"><div>无线 <span id="mWifi">—</span></div><div>有线 <span id="mWired">—</span></div><div class="faint">共 <span id="mAll">—</span> 台</div></div></div>
 	</section>
-	<button class="card mfb" id="mFb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题、想要新功能？</b><span class="muted">直接告诉开发者</span></span><span class="muted">›</span></button>
+	<button class="card mfb" id="mFb" data-lc="fb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题、想要新功能？</b><span class="muted">直接告诉开发者</span></span><span class="muted">›</span></button>
+	<!-- 6.7 首页、概览的卡片和菜单能自己排（42-layout.js）：data-lc 是能搬的一块，更新、到期、连不上那几条不能搬 -->
+	<div class="lyend" id="lyEnd"><button class="btn sm" id="lyBtn" type="button">调整布局</button></div>
 </section>
 
 <!-- 概览 -->
 <section class="page" id="p-home">
 	<!-- 6.0 概览（用户 11/27 定）：首屏人人一样——网络状态和网速；装了代理插件的旁边（手机上是下面）多一张「代理」卡片，没装就没有这张，不写说明 -->
 	<section class="grid two" id="homeTop">
-		<div class="hero" id="netHero">
+		<div class="hero" id="netHero" data-lc="net">
 			<div class="herohead"><h1 id="hHead">正在读取…</h1></div>
 			<p class="muted" id="hDesc">&nbsp;</p>
 			<div class="urgent hspd">
@@ -1673,7 +1694,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 				<div class="muted" style="text-align:right">上传 <b id="hTx" style="font-size:15px">—</b><br>开机累计 <b id="hTotal" style="font-size:13px">—</b><br><span id="hDev"></span></div>
 			</div>
 		</div>
-		<div class="hero pxcard" id="pxCard">
+		<div class="hero pxcard" id="pxCard" data-lc="px">
 			<div class="herohead"><b class="pxh">代理</b><span class="pill" id="ocPill">—</span></div>
 			<p class="muted hidden" id="pxDesc"></p>
 			<label class="pxrow" id="pxRow"><span class="pxtxt"><b id="pxTitle">代理</b><span class="muted" id="pxSub">读取中…</span></span><span class="sw"><input type="checkbox" id="pxSw" disabled aria-label="代理开关"><i></i></span><span class="pxlog" id="pxLog"></span></label>
@@ -1692,12 +1713,13 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 			</div></div>
 		</div>
 	</section>
-	<section class="stat4">
+	<section class="stat4" data-lc="stat">
 		<div class="card"><b id="sConn" style="white-space:nowrap">—</b><div class="muted" id="sConnL">连接</div></div>
 		<div class="card"><b id="sCpu">—</b><div class="bar" id="sCpuBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">CPU</div></div>
 		<div class="card"><b id="sMem">—</b><div class="bar" id="sMemBar"><i style="width:0"></i></div><div class="muted" style="margin-top:5px">内存</div></div>
 		<div class="card"><b id="sTemp">—</b><div class="muted">温度</div></div>
 	</section>
+	<div class="lyw" data-lc="pg">
 	<div class="sectitle hidden" id="pgHead"><b id="pgName">代理插件</b><button class="btn sm blue" id="pgLuci">插件原版页面 ›</button></div>
 	<section class="card list hidden" id="pgCard">
 		<div class="kv"><span>当前节点</span><span><button class="btn sm" id="pgNode"><span id="pgCur">—</span> ›</button></span></div>
@@ -1705,6 +1727,8 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 		<div class="kv"><span>节点数</span><span id="pgCnt">—</span></div>
 		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">换节点 / 测延迟</button><button class="btn" id="pgRestart">重启插件</button></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="oc">
 	<div class="sectitle" id="ocHead"><b id="ocName">OpenClash</b><button class="btn sm blue" id="oDash">打开控制面板</button></div>
 	<section class="card list" id="ocCard">
 		<div class="kv oconly"><span>配置文件</span><span><button class="btn sm" id="oCfgBtn"><span id="oCfg">—</span> ›</button></span></div>
@@ -1714,24 +1738,33 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 		<div class="kv oconly"><span>内核内存</span><span id="oRss">—</span></div>
 		<div class="kv"><span>累计流量</span><span id="oTotal">—</span></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="quick">
 	<div class="sectitle" id="qHead"><b>快捷操作</b><button class="btn sm" id="qEdit">编辑</button></div>
 	<section class="card" id="qCard"><div class="qgrid" id="qGrid"></div></section>
+	</div>
+	<div class="lyw" data-lc="nc">
 	<div class="sectitle"><b>网络检测</b><span class="actions" style="flex-wrap:nowrap"><span class="live off" id="ncLive"><i></i><span id="ncAgo">实时</span></span><button class="btn sm" id="ncBtn" aria-label="重新检测">↻</button></span></div>
 	<section class="card nc" id="ncIp"><div class="nch"><span>出口 IP</span><a class="ipfull" href="https://ipcheck.ing/" target="_blank" rel="noopener">完整检测 ↗</a></div><div class="ipl" id="ipList"></div><div class="ncnote" data-nn="ip"></div></section>
 	<section class="card nc" id="ncSite"><div class="nch"><span>网站访问</span></div><div class="tiles" id="siteTiles"></div><div class="ncnote" data-nn="site"></div></section>
 	<section class="card nc" id="ncUnl"><div class="nch"><span>流媒体 / AI 解锁</span><span class="muted" id="unlNode" style="font-weight:500;font-size:12px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></div><div class="tiles" id="unlTiles"></div><div class="ncnote" data-nn="unl"></div></section>
+	</div>
+	<div class="lyw" data-lc="wan">
 	<div class="sectitle"><b>宽带</b><span class="pill" id="wanPill">—</span></div>
 	<section class="card list">
 		<div class="kv"><span>公网 IP</span><span id="wIp">—</span></div>
 		<div class="kv"><span>拨号方式</span><span id="wProto">—</span></div>
 		<div class="kv"><span>已连接</span><span id="wUp">—</span></div>
 	</section>
+	</div>
+	<div class="lyw" data-lc="sys">
 	<div class="sectitle"><b>系统</b></div>
 	<section class="card list">
 		<div class="kv"><span>型号</span><span id="yModel">—</span></div>
 		<div class="kv"><span>固件</span><span id="yFw">—</span></div>
 		<div class="kv"><span>运行时间</span><span id="yUp">—</span></div>
 	</section>
+	</div>
 </section>
 
 <!-- 节点 -->
@@ -3090,6 +3123,29 @@ function navBtn(x, kid, noic) {
 	if (x.jump) return `<button data-jump="${esc(x.jump)}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.jump, x.i)}${lab}</button>`;
 	return `<button data-p="${x.p}"${noic ? ' class="noic"' : ''}>${noic ? '' : navIc(x.p, x.i)}${lab}${x.p === 'aic' && !store.get('rp_axv') ? '<span class="navnew">新</span>' : ''}</button>`;
 }
+/* ---------- 6.7 自己排布局（用户 12/24 定）：首页和概览的卡片、左边菜单 ----------
+   存在路由器上，每个人一份（src/mcp/52-layout.uc），跟着「我是谁」回来；手机上留一份，打开时马上按它排。怎么改在 42-layout.js。
+   这里只管「现在是什么样」：读不懂就用默认；以后新加的卡片自动排在默认位置 */
+const LY_M = ['live', 'today', 'dev', 'fb'], LY_H = ['net', 'px', 'stat', 'pg', 'oc', 'quick', 'nc', 'wan', 'sys'];
+const lyWho = () => ME_ROLE.role + '|' + (ME_ROLE.uid || '');
+function lyNorm(l) {
+	const o = { main: [], home: [], hide: [], pin: [], nhide: [] }, A = (x) => (Array.isArray(x) ? x.filter((y, i, a) => typeof y === 'string' && a.indexOf(y) === i) : []);
+	if (l && typeof l === 'object') { const all = LY_M.concat(LY_H); o.main = A(l.main).filter((x) => all.includes(x)); o.home = A(l.home).filter((x) => LY_H.includes(x) && !o.main.includes(x)); o.hide = A(l.hide).filter((x) => all.includes(x)); o.pin = A(l.pin); o.nhide = A(l.nhide).filter((x) => x !== 'more' && x !== 'main' && !o.pin.includes(x)); }
+	// 没提到的：排在默认顺序里它前面那一张的后面
+	const fill = (L, D, skip) => D.forEach((x, i) => { if (L.includes(x) || skip.includes(x)) return; let at = 0; for (let j = i - 1; j >= 0; j--) { const k = L.indexOf(D[j]); if (k >= 0) { at = k + 1; break; } } L.splice(at, 0, x); });
+	fill(o.main, LY_M, []); fill(o.home, LY_H, o.main); return o;
+}
+const LY = { n: lyNorm(null), def: true, seq: 0, t: 0 };
+const lyIsDef = (n) => JSON.stringify(n) === JSON.stringify(lyNorm(null));
+function lyPut(l) { LY.n = lyNorm(l); LY.def = lyIsDef(LY.n); }
+try { const o = JSON.parse(store.get('rp_lay') || 'null'); if (o && o.w === lyWho()) lyPut(o.l); } catch (e) {}
+// 这张卡片现在看得到吗（在当前这一页、没藏起来）
+const lyOn = (id) => !LY.n.hide.includes(id) && (page === 'main' ? LY.n.main : page === 'home' ? LY.n.home : []).includes(id);
+// 首页上有从概览搬来的卡片：要跟着读概览的数据
+const lyHm = () => LY.n.main.some((x) => LY_H.includes(x) && !LY.n.hide.includes(x));
+// 菜单里一项的编号：面板的页 split、原版页面 k:路径、能展开的 g:组/名字
+const lyNavK = (g, it) => (Array.isArray(it) ? 'k:' + it[0] : it.p ? it.p : it.link ? 'l:' + it.t : 'g:' + (g.g || '') + '/' + it.t);
+const lyNavOff = (g, it) => (it.link ? LY.n.nhide.includes('g:' + it.jump) : LY.n.nhide.includes(lyNavK(g, it)));
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
 	const nav = $('sidenav');
@@ -3112,14 +3168,17 @@ function renderNav() {
 		if ('首页 主页 home'.includes(q)) hs.unshift(navBtn(NAV_TOP, false, false));
 		nav.innerHTML = hs.length ? hs.join('') : '<div class="empty">没有找到这个功能</div>';
 	} else {
-		nav.innerHTML = navBtn(NAV_TOP, false, false).replace('<button', '<button class="navtop"') + (pxShow(NAV_AI) ? navBtn(NAV_AI, false, false).replace('<button', '<button class="navtop"') : '') + NAV.filter((g) => !g.items.length || g.items.some(pxShow)).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
+		const kidsBox = (g, it, noic) => {
+			const id = g.g + '/' + it.t;
+			return `<div class="ng${navOpen[id] ? ' open' : ''}" data-g="${esc(id)}"><button class="nsub${noic ? ' noic' : ''}" data-ng="${esc(id)}" aria-expanded="${!!navOpen[id]}">${noic ? '' : navIc(id, it.i)}<span>${esc(it.t)}</span><s class="chev">›</s></button><div class="ngb kids"><div>${it.kids.map((k) => navBtn(k, true)).join('')}</div></div></div>`;
+		}, top = (x) => navBtn(x, false, false).replace('<button', '<button class="navtop"');
+		// 6.7 置顶的排在首页、AI 助手下面，按自己排的先后；藏起来的不画（搜索照样搜得到）
+		const pin = new Map(); for (const g of NAV) for (const it of g.items) if (!it.link && pxShow(it) && LY.n.pin.includes(lyNavK(g, it))) pin.set(lyNavK(g, it), it.kids ? kidsBox(g, it, false) : top(it));
+		const show = (g) => g.items.filter((it) => pxShow(it) && !lyNavOff(g, it) && !pin.has(lyNavK(g, it)));
+		nav.innerHTML = top(NAV_TOP) + (pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? top(NAV_AI) : '') + LY.n.pin.map((k) => pin.get(k) || '').join('') + NAV.filter((g) => !g.items.length || show(g).length).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
 			// 「服务」里只剩面板自己的页面（比如应用过滤）也算没装插件
 			(g.empty && !g.items.some((x) => Array.isArray(x) || x.kids || x.link) ? `<div class="navhint">路由器上还没有安装插件，请去安装新的插件<button data-p="k:${PKG_PAGE}">去安装 ›</button></div>` : '') +
-			g.items.filter(pxShow).map((it) => {
-				if (!it.kids) return navBtn(it, false, g.noic);
-				const id = g.g + '/' + it.t;
-				return `<div class="ng${navOpen[id] ? ' open' : ''}" data-g="${esc(id)}"><button class="nsub${g.noic ? ' noic' : ''}" data-ng="${esc(id)}" aria-expanded="${!!navOpen[id]}">${g.noic ? '' : navIc(id, it.i)}<span>${esc(it.t)}</span><s class="chev">›</s></button><div class="ngb kids"><div>${it.kids.map((k) => navBtn(k, true)).join('')}</div></div></div>`;
-			}).join('')}</div></div></div>`).join('');
+			show(g).map((it) => (it.kids ? kidsBox(g, it, g.noic) : navBtn(it, false, g.noic))).join('')}</div></div></div>`).join('');
 	}
 	navMark();
 	// 侧边栏重画以后，「实时联系开发者」上的红点要补回来（原来打开侧边栏时重画就没了）
@@ -3132,6 +3191,7 @@ function navMark() {
 function navReveal(p) {
 	const pth = NAVK[p]?.path || (() => { for (const g of NAV) for (const it of g.items) { if (it.link) continue; if (it.p === p) return [g.g]; if (it.kids && it.kids.some((k) => k.p === p)) return [g.g, it.t]; } return []; })();
 	let ch = false;
+	if (LY.n.pin.includes(p)) return; // 置顶的就在最上面，不用展开它原来那一组
 	if (pth[0] && !navOpen[pth[0]]) { navOpen[pth[0]] = 1; ch = true; }
 	if (pth[1] && !navOpen[pth[0] + '/' + pth[1]]) { navOpen[pth[0] + '/' + pth[1]] = 1; ch = true; }
 	if (ch) { store.set('rp_nav', JSON.stringify(navOpen)); if (!$('sideQ').value.trim()) renderNav(); }
@@ -3827,7 +3887,7 @@ function renderOv(o, cached) {
 	$('modeBox').classList.toggle('hidden', kind !== 'clash');
 	$('runBox').classList.toggle('hidden', !isOC);
 	// 统一概览：没装代理插件就不显示代理卡片（首屏只有网络状态和网速，占满一行）
-	$('pxCard').classList.toggle('hidden', kind === 'none'); $('homeTop').classList.toggle('two', kind !== 'none');
+	$('pxCard').classList.toggle('hidden', kind === 'none'); lyTwo();
 	$('ocHead').classList.toggle('hidden', kind !== 'clash'); $('ocCard').classList.toggle('hidden', kind !== 'clash');
 	$('oDash').classList.toggle('hidden', !isOC);
 	$$('#ocCard .oconly').forEach((x) => x.classList.toggle('hidden', !isOC));
@@ -4209,14 +4269,14 @@ async function ncAsk(jobs, force) {
 	if (!more.length) ncT0 = 0;
 	for (const k of jobs) { $(NC_JOB[k].box).classList.toggle('busyc', !!NC.run[k]); NC_JOB[k].render(); ncNote(k); }
 	ncShow(); ncAgo();
-	if (more.length) ncPoll = setTimeout(() => { ncPoll = 0; if (page === 'home' && !document.hidden) ncAsk(more); else more.forEach((k) => { NC.run[k] = false; $(NC_JOB[k].box).classList.remove('busyc'); }); }, 2500);
+	if (more.length) ncPoll = setTimeout(() => { ncPoll = 0; if (lyOn('nc') && !document.hidden) ncAsk(more); else more.forEach((k) => { NC.run[k] = false; $(NC_JOB[k].box).classList.remove('busyc'); }); }, 2500);
 }
 let ncSoon = 0;
 // 路由走法变了（切节点、改模式）：这边下次马上去问（路由器那边已经作废，会重测）
 const ncStale = () => { NC.ask = {}; };
 // force：马上全部重测（点刷新、改模式后）；否则只问到点的（正在测的由轮询接着问）
 function netCheck(force) {
-	if (page !== 'home' || document.hidden) return;
+	if (!lyOn('nc') || document.hidden) return; // 6.7 藏起来了就不测
 	ncShow();
 	if (!force && ncSoon) return; // 已经约好马上全部重测（刚改了模式），定时刷新就别抢先测一遍
 	const due = Object.keys(NC_JOB).filter((k) => force ? true : !NC.run[k] && Date.now() - (NC.ask[k] || 0) > NC_JOB[k].every);
@@ -6526,7 +6586,7 @@ function pgSlide(old, nw, back) {
    不做：减少动态效果、页面在后台、自己会滚的数字（roll）、骨架放上去的那一下、终端 / 日志这类大块文字、标了 data-nomx 的 */
 const MX = { off: 0, q: null };
 const MXE = 'cubic-bezier(.2,.7,.3,1)';
-const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.kyh4';
+const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.kyh4,.lyrow';
 const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
 const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
 const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;
@@ -6685,7 +6745,7 @@ let sknN = 0, sknR = 0;
 function sknAdd(pg) {
 	let n = 0;
 	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
-		if (e._skn || e.closest('.hidden, [hidden], .modal')) return;
+		if (e._skn || e.closest('.hidden, .lyhide, [hidden], .modal')) return;
 		const t = (D0T.get.call(e) || '').trim();
 		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
 		e._skn = 1; e.classList.add('skn'); n++;
@@ -11794,7 +11854,7 @@ function tourSteps() {
 	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点这里打开菜单', d: '所有页面都在菜单里，从这里切换。' },
-		axOwn() && pxShow(NAV_AI) ? { el: '#sidenav .navtop[data-p="aic"]', t: '新加的 AI 助手', d: '直接跟 AI 说话 让它查问题 改设置', side: !wide } : null,
+		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: '新加的 AI 助手', d: '直接跟 AI 说话 让它查问题 改设置', side: !wide } : null,
 		click ? { el: '#statusPill', t: '点这里刷新', d: '' } : { el: '#topbar', t: '往下拉刷新', d: '在页面最上面往下拉，松手就刷新。', pull: true },
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
 		{ el: '#dock', t: '常用操作', d: '' },
@@ -13316,7 +13376,7 @@ const axPv = (v) => AX_PV.find((x) => x.v === v) || { v, n: v, m: '?', c: '#8e8e
 // 每一步在做什么（路由器回的是工具名）
 const AX_T = { router_status: '看状态', list_proxy_groups: '看节点', test_delay: '测节点', switch_proxy: '换节点', set_mode: '换模式', list_connections: '看连接', close_connections: '断开连接', list_rules: '看规则', get_logs: '看代理日志', get_custom_rules: '看自定义规则',
 	set_custom_rules: '改自定义规则', restore_custom_rules: '还原自定义规则', restart_openclash: '重启 OpenClash', openclash_log: '看 OpenClash 日志', oaf_show: '看应用过滤', oaf_find_app: '找应用', oaf_uci: '改应用过滤', system_info: '看系统', net_speed: '看网速', device_list: '看设备', network_info: '看网络',
-	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', run_command: '执行命令', reboot_router: '重启路由器' };
+	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', panel_layout: '面板布局', run_command: '执行命令', reboot_router: '重启路由器' };
 const AX_IC = {
 	hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', add: '<path d="M12 5v14M5 12h14"/>', dn: '<path d="M6 9l6 6 6-6"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', no: '<path d="M7 7l10 10M17 7L7 17"/>',
 	send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>', cam: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.5-2h4.8l1.5 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/>',
@@ -13502,6 +13562,7 @@ function axDraw(full) {
 		const x = AX.l[AX.drawn], anim = !full;
 		if (x.r === 't') {
 			let g = box.lastElementChild; if (AX.wait && g === AX.wait) { AX.wait.remove(); AX.wait = null; g = box.lastElementChild; }
+			if (x.name === 'panel_layout' && !full) lyPull(); // 6.7 AI 改了布局：马上跟着变
 			const row = axStepRow(x), ran = AX.runEl && AX.runEl.isConnected;
 			if (ran) { AX.runEl.replaceWith(row); AX.runEl = null; } // 转圈那一行原地打勾
 			else if (g && g.classList.contains('axst')) axGrowBox(g, () => g.appendChild(row)); else { const n = axEl('axst'); n.appendChild(row); box.appendChild(anim ? axIn(n) : n); }
@@ -14010,6 +14071,8 @@ const KG_I = {
 	pxre: { k: 'c', n: '重启代理插件', p: 'home', x: ['重启 OpenClash', '重启代理'] },
 	pxoff: { k: 'c', n: '停止代理', p: 'home', x: ['关掉代理', '停止 OpenClash'] },
 	pxon: { k: 'd', n: '启动代理', p: 'home', x: ['打开代理', '启动 OpenClash'] },
+	lay: { k: 'd', n: '改面板布局', p: 'main', x: ['在线设备放最上面', '分流置顶', '恢复默认布局'] },
+	look: { k: 'd', n: '换深色浅色', p: 'more', x: ['换成深色', '换成浅色'] },
 	app: { k: 'p', n: '不让用某个 App', p: 'oaf', x: ['不让平板玩游戏', '禁用抖音', '屏蔽王者荣耀'] },
 	plan: { k: 'p', n: '孩子上网计划', p: 'dev', x: ['平板每天晚上 10 点断网', '设置上网时间'] },
 	sched: { k: 'p', n: '定时重启、定时关 Wi-Fi', p: 'auto', x: ['每天凌晨重启路由器', '晚上自动关 Wi-Fi'] },
@@ -14559,9 +14622,73 @@ function kgWk(text, s, ctx) {
 	const q = m[1].replace(/^(?:一下|这个词|这个|那个|的)|(?:这个词|这个|到底|究竟|都|又|就)$/g, '').trim(); if (!q || (w && /^(?:上不去|打不开|进不去|用不了|连不上|能|可以|怎么)/.test(q)) || /^かぐや|kaguya/.test(q) || /^(?:这|那|它|他|她|你|我|现在|当前|今天|昨天|刚才|家里|路由器|网(?:$|络|速|怎么)|我家|咱|谁|哪)|(?:这台|我的|你的|我家|家里|现在|刚才|当前|密码|二维码|版本|型号|模式|节点$|ip$|原因|红点|消息|通知|名字$|(?:我的?|本机|外网|公网|出口)ip$)|^我/.test(q)) return null;
 	if ((ctx.devs || []).some((d) => kgNorm(d.name).replace(/\s/g, '') === q)) return null; const re = new RegExp(q.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), raw = re.exec(String(text)) || re.exec(kgNorm(text)); return { q: raw ? raw[0].trim() : q, w };
 }
+/* ---- 改面板布局、深色浅色（6.7）----
+   先把话里的卡片名、菜单名换成一个记号，剩下的字要一段一段全对上才算；多出一个不认得的字就不是在说布局。
+   「隐藏 Wi-Fi」「删掉系统日志」这种容易跟别的事混的不认，说了「菜单」「首页」「卡片」才认 */
+const KG_LC = [['live', /实时(?:流量|网速|速度)|(?:网速|流量)曲线/y], ['today', /今[日天]的?流量/y], ['dev', /在线的?设备/y], ['fb', /反馈(?:卡片|入口|按钮)?/y], ['net', /网络状态/y], ['px', /代理(?:的?开关)?(?!插件|日志|设置|规则)/y], ['stat', /(?:连接和负载|(?:cpu|内存|温度|负载)(?:(?:和|、)?(?:cpu|内存|温度|负载))*)/y], ['pg', /代理插件/y], ['oc', /openclash(?:信息)?/y], ['quick', /快捷(?:操作|按钮)/y], ['nc', /网络检测|出口ip|流媒体(?:解锁|检测)?|网站访问|解锁检测/y], ['wan', /宽带(?:信息)?/y], ['sys', /系统(?:信息|(?=卡片|那?[块栏]))/y]];
+const KG_LR = (() => {
+	const T = '[\uE000-\uE0FF]', J = '(?:[这那](?:个|块|栏|些|张|几个|两个|两块)?)?(?:卡片|页面|菜单|按钮|图标)?', L = '((?:' + T + J + '(?:和|跟|与|还有|以及|、|,)?)*' + T + ')' + J + '(?:也|都|全部|全|就|直接|给我|帮我)*';
+	const W = '(?:(?:左边|左侧)?的?(?:首页|主页|概览|菜单|侧边栏|左边栏?)(?:页面?|栏)?(?:里面?|上面?|中)?的?(?:把|将)?)?', M = '(?:要|得|想|应该)?(?:放|移动?|挪|搬|排|调|摆|拖|弄|提|拉|换|加|设)', TO = '(?:到|在|去|成|为|进)?(?:(?:首页|主页|概览|菜单|侧边栏|左边栏?|页面|屏幕)(?:里面?|中)?的?)?的?';
+	const FR = '(?:我?(?:用不[到上着]|不用|不看))?(?:从(?:首页|主页|概览|菜单|侧边栏)(?:里面?|上面?|中)?)?', UP = '(?:最?(?:上面|上边|上头|顶上|顶部|顶端|前面|前边|开头)|第一(?:个|位|行|块|张)?|最[上前]|顶)', DN = '(?:最?(?:下面|下边|底下|底部|后面|后边|末尾)|最(?:下|后)(?:一[个位块张])?|末尾|最后)', X = (s) => new RegExp('^' + W + s);
+	return [
+		['bef', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:上面|上边|前面|前边|之前|之上)')], ['aft', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:下面|下边|后面|后边|之后|之下)')],
+		['home', X(L + M + '(?:到|在|去|进|上)*(?:首页|主页)(?:里面?|上(?!面|边|头)|中|来|去)*(?:的?(?:' + UP + '|(' + DN + ')))?')], ['home', X('(?:首页|主页)(?:里|上)?(?:加上?|放上?|显示|要有?)(?:一?个)?' + L)],
+		['back', X(L + M + '?(?:回到?|到)概览(?:里面?|去|页)*')], ['back', X(L + '(?:搬|移|挪|放)回(?:去|原处|原来的?(?:地方|位置))')],
+		['unpin', X(L + '(?:取消|不要?|别|不用|去掉)置顶')], ['unpin', X('取消' + L + '的?置顶')], ['unpin', X('(?:取消|不要?|别)(?:再)?置顶' + L)], ['pin', X(L + '(?:设为|设成|要)?置顶(?:显示)?')], ['pin', X('置顶' + L)], ['top', X('(?:的)?' + UP + '(?:放|显示|排|摆|是)' + L)], ['top', X(L + '(?:' + M + '(?:到|在|去)?最?上去|' + M + TO + UP + '|排?第一(?:个|位)?|(?:要|在)?最[上前]面)')],
+		['bot', X(L + '(?:' + M + TO + DN + '|置底)')],
+		['up', X(L + '(?:(?:往|向)?上' + M + '|(?:往|向)上|' + M + '上去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')], ['dn', X(L + '(?:(?:往|向)?下' + M + '|(?:往|向)下|' + M + '下去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')],
+		['show', X('(?:(?:刚才|刚刚|之前)?(?:隐藏|藏(?:起来|着)?)(?:了)?的)?' + L + '(?:显示(?:出来|回来)?|' + M + '(?:回来|出来)|[找要](?:回来|出来)|恢复显示|重新显示|取消隐藏|(?:别|不要?|不用)(?:再)?(?:隐藏|藏)(?:了|着)*)')], ['show', X('(?:重新显示|恢复显示|取消隐藏|显示(?:出)?)' + L)],
+		['hide', X(L + FR + '(?:隐藏(?:掉|起来|了)*|藏(?:起来|掉|了)*|我?(?:不要?|不用|不想|别)(?:再)?(?:显示|看(?:到|见)?|出现)|收起来)')], ['hide', X('(?:隐藏(?:掉|一下)?|藏(?:起来|掉|起)?|(?:不要?|不用|别)(?:再)?显示|不想(?:再)?看(?:到|见)?)' + W + L)],
+		['weak', X(L + FR + '(?:不(?:需)?要|去掉|去除|拿掉|删掉|删了|删除|移除|撤掉)')], ['weak', X('(?:不(?:需)?要|去掉|去除|拿掉|删掉|删除|移除|撤掉)' + W + L)],
+	];
+})();
+const KG_LF = /^(?:帮我|请|麻烦你?|给我|我想要?|我要|你|能否|可否|可以|能|把|将|让|先|再|然后|接着|同时|并且|顺便|另外|还有|也|和|,|;|。|\.|了|吧|啊|呀|哦|嘛|呢|一下|谢谢|好吗|行吗|好不好|吗|\?)+/;
+const KG_LKD = '(?:深色|暗色|暗黑|黑夜|夜间|黑色(?=模式|主题|界面|背景|的))', KG_LKL = '(?:浅色|亮色|明亮|白天|日间|白色(?=模式|主题|界面|背景|的))', KG_LKN = '(?:的)?(?:模式|主题|界面|背景|外观|颜色)?的?';
+const KG_LOOK = [['light', new RegExp('^(?:关(?:掉|闭|了)?|退出|不要?|取消|别|不)(?:再)?用?' + KG_LKD + KG_LKN)], ['light', new RegExp('^' + KG_LKD + KG_LKN + '(?:关(?:掉|闭|了)|不要)')], ['auto', /^(?:(?:面板|界面|主题|颜色|外观|深色|浅色|深浅色)(?:模式)?)(?:跟(?:随|着)?(?:系统|手机)(?:走|变|设置)?|自动切换|自动)/], ['glass', /^(?:打开|开启|开|用|换成)(?:毛)?玻璃(?:效果|主题|模式)?/], ['plain', /^(?:关掉|关闭|关|不要|取消)(?:毛)?玻璃(?:效果|主题|模式)?/]].concat([['dark', KG_LKD], ['light', KG_LKL]].map(([w, c]) => [w, new RegExp('^(?:(?:面板|界面|主题|颜色|背景|皮肤|外观)(?:的颜色)?)?(?:换|切换?|改|调|变|弄|设|用|打开|开启|开|进入?)(?:到|成|为|回|一下|一?个)*' + c + KG_LKN)])).concat([['dark', new RegExp('^' + KG_LKD + '(?:模式|主题|界面)$')], ['light', new RegExp('^' + KG_LKL + '(?:模式|主题|界面)$')]]);
+function kgLay(text, ctx) {
+	const sg = kgNorm(text).split(/[\s,;。\uE000-\uE0FF]+/).filter(Boolean); while (sg.length > 1 && /^.{0,5}(?:太.{1,4}|好(?:乱|多|长|刺眼|亮))了?$/.test(sg[0])) sg.shift(); // 「菜单太长了 把终端藏起来」：前面那截是原因
+	let s = sg.join(''); if (!s || s.length > 60 || /我的主页|为什么|怎么回事|底部|底栏|手机桌面/.test(s)) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x)], alts: [] });
+	const z = s.replace(KG_LF, '').replace(/(?:了|吧|啊|呀|哦|嘛|呢|一下|谢谢|好吗|行吗|吗|\?)+$/, '');
+	// 恢复默认、打开「调整布局」、改快捷操作
+	{ const m = /^(?:面板|界面|页面)?(?:的)?(首页|主页|概览|菜单|侧边栏)?(?:的)?(布局|排版|排列|顺序|卡片|样子|界面)?(?:全部|都|给我)*(?:恢复|还原|重置|变回|改回|换回|弄回|调回|回到|用回)(?:成|到|为|来|去)?(默认|原来|原始|初始|最初|一开始|原样)?的?(首页|主页|概览|菜单|侧边栏)?的?(布局|排版|排列|顺序|卡片|样子|界面)?$/.exec(z), n = m && (m[1] || m[4]), w = m && (m[2] || m[5]);
+		if (m && (/布局|排版|排列/.test(w || '') || (n && (m[3] || /顺序|卡片/.test(w || ''))) || (m[3] && /界面|卡片|顺序/.test(w || '')))) return D('lay', { ops: [{ op: 'reset', w: /菜单|侧边栏/.test(n || '') ? 'nav' : n ? 'card' : undefined }] });
+		if (/^默认(?:的)?布局$|^(?:取消|撤销)(?:所有|全部)的?布局(?:改动|修改)?$/.test(z)) return D('lay', { ops: [{ op: 'reset' }] }); }
+	if (/^(?:我?想|要)?(?:怎么|怎样|如何|在哪里?|哪里)?(?:可以|能)?(?:自己)?(?:调整?|改变?|修改|编辑|自定义|更改|换|设置|排)(?:一下|个)?(?:面板|首页|主页|概览|菜单|页面|界面|左边)?(?:的|上的)?(?:布局|排版|排列|卡片(?:的)?(?:顺序|位置)?|菜单(?:的)?(?:顺序|位置)|顺序)(?:在哪里?|怎么弄|要怎么改)?$|^(?:布局|排版|(?:首页|概览|菜单|卡片)(?:的)?(?:布局|顺序|排版))(?:可以|能)?(?:怎么|在哪里?|如何|自己)?(?:改|调整?|换|设置|弄|自定义)?$|^(?:首页|概览|菜单)(?:可以|能)?(?:怎么|自己)?(?:自定义|排序|改布局|换顺序)$|^(?:首页|概览|菜单)(?:可以|能)?自己(?:排|改|调|定)$|^自己(?:排|改|调)(?:首页|概览|菜单)$|^布局(?:被)?(?:我)?(?:弄|改|搞)?乱(?:了|掉)?$/.test(z)) return D('lay', { ops: [{ op: 'open' }] });
+	if (/^(?:改|编辑|调整?|自定义|换|修改|设置)(?:一下)?(?:首页的?|概览的?)?快捷操作$|^快捷操作(?:怎么)?(?:改|编辑|自定义)$/.test(z)) return D('lay', { ops: [{ op: 'quick' }] });
+	// 名字换成记号：菜单名和卡片名，长的先
+	const nav = (ctx.nav || []).map((x) => [x[0], kgNorm(x[1]).replace(/\s+/g, '')]).filter((x) => x[1]).sort((a, b) => b[1].length - a[1].length), tk = []; let m = '';
+	for (let i = 0; i < s.length;) {
+		let c = null, n = null, w = 0; for (const x of KG_LC) { x[1].lastIndex = i; const r = x[1].exec(s); if (r && r[0].length > w) { c = x[0]; w = r[0].length; } }
+		const v = nav.find((x) => s.startsWith(x[1], i) && !(x[0] === 'home' && !/^概览(?:那?一?页)?(?:取消)?(?:置顶|隐藏|藏)/.test(s.slice(i)))); if (v && v[1].length >= w) { n = v[0]; if (v[1].length > w) c = null; w = v[1].length; }
+		if (!w) { m += s[i++]; continue; } if (n === 'dev' && !c) c = '~dev'; tk.push([c, n]); m += String.fromCharCode(0xE000 + tk.length - 1); i += w;
+	}
+	const ops = [], look = [], hid = ctx.hid || [], G = (x) => [...x].filter((c) => c >= '\uE000' && c <= '\uE0FF').map((c) => tk[c.charCodeAt(0) - 0xE000]); let r = m;
+	for (let g = 0; g < 9; g++) {
+		r = r.replace(KG_LF, ''); if (!r) break; let hit = null;
+		for (const [w, re] of KG_LOOK) { const q = re.exec(r); if (q) { look.push(w); hit = q; break; } }
+		if (!hit) for (const [op0, re] of KG_LR) {
+			const q = re.exec(r); if (!q) continue; let op = op0; const t = G(q[1]), all = q[0], menu = /菜单|侧边栏|左边/.test(all), card = /首页|主页|概览|卡片/.test(all) || op === 'bef' || op === 'aft' || op === 'home' || op === 'back', o = { op, c: [], n: [] };
+			if (op === 'home' && q[2]) o.at = 'bot'; else if (op === 'home' && new RegExp('(?:最|第一|顶|上面|前面)').test(all.slice(all.search(/首页|主页/)))) o.at = 'top';
+			if (op === 'bef' || op === 'aft') { const z1 = G(q[2])[0]; o.to = z1 && z1[0] && z1[0].replace('~', ''); if (!o.to) return null; }
+			for (const [c0, n0] of t) { // 这个名字指的是卡片还是菜单
+				const c = c0 && (c0[0] !== '~' || card) ? c0.replace('~', '') : null, toN = menu ? n0 : /^(?:un)?pin$/.test(op) ? (card && c ? null : n0) : card && c ? null : c && !menu ? null : n0;
+				if (menu && !n0) return null; if (toN) o.n.push(toN); else if (c) o.c.push(c); else return null;
+			}
+			if (op === 'weak') { if (!menu && !card && !o.c.every((x) => /^(?:live|today|dev|fb|quick|nc)$/.test(x))) return null; if (!menu && !card && o.n.length) return null; op = 'hide'; }
+			if (op === 'hide' && !menu && o.n.some((x) => /^(?:wifi|guest)$/.test(x))) return null; // 「隐藏 Wi-Fi」多半是说信号
+			if (op === 'show' && !o.c.concat(o.n).every((x) => hid.includes(x)) && !/回来|出来|重新|恢复|取消隐藏|别|不/.test(all)) return null;
+			if (op === 'pin' && o.c.length) { ops.push({ op: 'top', c: o.c, n: [] }); o.c = []; } if (op === 'unpin' && o.c.length) return null;
+			if (op === 'top' && o.n.length) { ops.push({ op: 'pin', c: [], n: o.n }); o.n = []; } if (/^(?:bot|up|dn|bef|aft|back)$/.test(op) && o.n.length) return null;
+			o.op = op; if (o.c.length || o.n.length) ops.push(o); hit = q; break;
+		}
+		if (!hit || !hit[0]) return null; r = r.slice(hit[0].length);
+	}
+	if (r || (!ops.length && !look.length)) return null; const acts = []; if (ops.length) acts.push({ i: 'lay', k: 'd', ops }); if (look.length) acts.push({ i: 'look', k: 'd', w: look[look.length - 1] }); return { st: 'do', acts, alts: [] };
+}
 function kgEasy(text, ctx) {
 	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
 	const s = kgNorm(text).replace(/\s+/g, '').replace(/识别/g, '认').replace(/别人/g, '有人'); if (!s || s.length > 60) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] });
+	const ly = kgLay(text, ctx); if (ly) return ly;
 	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
 	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
 	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
@@ -14650,7 +14777,7 @@ const kyNodes = () => { const g = kyGrp(); return g ? g.nodes.filter((n) => !n.g
 const kyDev = (m) => KY.devs.find((d) => d.mac === m) || { mac: m, name: (PZ.devs[m] || {}).name };
 const kyN = (m) => { const d = kyDev(m); return d.name || d.ip || m; };
 const kyNs = (l) => (l.length > 3 ? kyN(l[0]) + ' 等 ' + l.length + ' 台' : l.map(kyN).join('、'));
-const kyCtx = () => ({ now: Date.now(), me: KY.cfg.me, devs: KY.devs.map((d) => ({ mac: d.mac, name: d.name || d.ip || '', kind: devKind(d) })), nodes: kyNodes().map((n) => n.name), last: KY.last, pend: KY.pend ? 1 : undefined, taught: KY.cfg.say });
+const kyCtx = () => ({ now: Date.now(), me: KY.cfg.me, devs: KY.devs.map((d) => ({ mac: d.mac, name: d.name || d.ip || '', kind: devKind(d) })), nodes: kyNodes().map((n) => n.name), last: KY.last, pend: KY.pend ? 1 : undefined, taught: KY.cfg.say, ...lyCtx() });
 // 时间：{ min } { hm } { to } { inf } → 到什么时候（秒），没说就是一直
 function kyUntil(t) {
 	const n = Date.now();
@@ -15110,7 +15237,7 @@ async function kyRun(acts, b0) {
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '只有主账号能用这个' : '主账号没有给你开「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
-				if (/[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
+				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
 		if (bad && acts.length > 1 && i < acts.length - 1) kyTx(b, '停在第 ' + (i + 1) + ' 件，后面 ' + (acts.length - i - 1) + ' 件没做');
@@ -15134,7 +15261,7 @@ async function kyFix(b0, a, from) {
 }
 
 /* ---- 听到一句话 ---- */
-const KY_PT = { proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
+const KY_PT = { main: '首页', proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
 const kyPage = (p) => (canPage(p) ? kyGo('打开「' + (KY_PT[p] || '那一页') + '」', p) : null);
 const KY_SAY = {
 	doing: ['在看着你家的网', '等你说话'], night: ['晚安，网我看着'], morning: ['早，今天的网也正常就好'], love: ['我也喜欢你家的网，一直不断线的那种'], cute: ['谢谢，我记住这句了'], age: ['2026 年 12 月 24 日凌晨写出来的，刚出生'], where: ['住在你这台手机的面板里'], who: ['路由器面板的开发者做的'],
@@ -15142,7 +15269,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
+	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return [s, () => kyHear(s)]; })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -15196,7 +15323,7 @@ async function kyMeta(b, a, I, text) {
 	case 'web': { const q = (a.q || '').trim(); if (!q) return kyTx(b, '要搜什么？'); return kyFind(b, q); }
 	case 'teach': {
 		if (!axOwn()) return kyTx(b, '只有主账号能教我'); if (!a.say || !a.what) return kyTeach({});
-		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && !x.how && !x.ask && !x.pick) }); }
+		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how && x.i !== 'lay'); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && x.i !== 'lay' && !x.how && !x.ask && !x.pick) }); }
 		const A = q.acts.map(kySlim); kyCard(b, [{ t: '听到「' + a.say + '」' }].concat(A.map((x, i) => ({ t: (i + 1) + ' ' + kyActN(x), s: kyActS(x) }))), [['保存', async () => { await kySave({ say: [a.say], acts: A }); }, 1], ['改一改', () => kyTeach({ say: [a.say], acts: A })]]); return;
 	}
 	case 'save': { if (!axOwn()) return kyTx(b, '只有主账号能存'); if (!KY.hist.length) return kyTx(b, '刚才还没做过能存的事'); return kyTeach({ say: a.say ? [a.say] : [], acts: KY.hist.slice(-4).map(kySlim) }); }
@@ -15589,6 +15716,163 @@ async function qrRun(f) {
 }
 const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选' : '选图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
 KY_DO.qr = async function(b) { kyTx(b, '拍一张，或者选有二维码的图'); kyChips(b, qrBtns()); };
+/* ---------- 6.7 自己排布局（用户 12/24 定，效果图在内部仓库 design/layout-1224/）----------
+   现在是什么样在 30-core.js 的 LY；这里管：把卡片放到该在的地方、「调整布局」弹窗、跟かぐや说一句就改、深色浅色。
+   只动先后和藏不藏，不复制卡片（id 只有一个）；更新、到期、连不上那几条和菜单里的「系统操作」藏不了 */
+const LY_N = { live: '实时流量', today: '今日流量', dev: '在线设备', fb: '反馈', net: '网络状态', px: '代理', stat: '连接和负载', pg: '代理插件', oc: 'OpenClash', quick: '快捷操作', nc: '网络检测', wan: '宽带', sys: '系统' };
+const LY_PH = { live: 34, today: 34, dev: 24, fb: 18, net: 30, px: 38, stat: 20, pg: 28, oc: 28, quick: 32, nc: 38, wan: 22, sys: 22 }; // 小图里各多高
+const lyEl = (id) => document.querySelector(`[data-lc="${id}"]`);
+// 这台路由器上有没有这张卡片（没装代理插件就没有代理那几张）
+function lyHas(id) { const a = pxAct(), k = a ? a.kind : 'none'; return id === 'px' ? k !== 'none' : id === 'oc' ? k === 'clash' : id === 'pg' ? k === 'other' : id === 'quick' ? quickShown() : true; }
+const lySee = (n, p) => n[p].filter((x) => !n.hide.includes(x) && lyHas(x));
+const lyCopy = () => JSON.parse(JSON.stringify(LY.n));
+// 网络状态和代理挨着、都在概览：电脑上左右两张
+function lyTwo() { const T = $('homeTop'); T.classList.toggle('two', !!pxAct() && ['netHero', 'pxCard'].every((x) => T.contains($(x)) && !$(x).classList.contains('lyhide'))); }
+function lyApply(anim) {
+	const M = $('p-main'), H = $('p-home'), T = $('homeTop'), n = LY.n, pg = anim ? document.querySelector('#p-main.on, #p-home.on') : null;
+	const was = new Map(); if (pg) pg.querySelectorAll('[data-lc]').forEach((e) => { if (e.offsetWidth) was.set(e.dataset.lc, 1); });
+	const fl = pg ? flipRows(pg, '[data-lc]', (e) => e.dataset.lc) : null;
+	LY_M.concat(LY_H).forEach((id) => lyEl(id).classList.toggle('lyhide', n.hide.includes(id)));
+	const put = (box, l, end) => { // 已经是这个先后就不动（重新放一遍会打断里面的动画）
+		const now = [...box.children].filter((e) => e.dataset.lc || e === T); if (now.length === l.length && now.every((e, i) => e === l[i])) return;
+		l.forEach((e) => box.insertBefore(e, end));
+	};
+	const L = n.home.filter((x) => !n.hide.includes(x)), a = L.indexOf('net'), b = L.indexOf('px'), pair = a >= 0 && b >= 0 && Math.abs(a - b) === 1, out = [];
+	n.home.forEach((x) => { if (x === 'net' || (pair && x === 'px')) { if (!out.includes(T)) out.push(T); } else out.push(lyEl(x)); });
+	put(M, n.main.map(lyEl), $('lyEnd')); put(T, pair ? (a < b ? ['net', 'px'] : ['px', 'net']).map(lyEl) : n.home.includes('net') ? [lyEl('net')] : [], null);
+	if (!out.includes(T)) H.appendChild(T); put(H, out, null); T.classList.toggle('lyhide', !T.querySelector('[data-lc]:not(.lyhide)')); lyTwo();
+	if (fl) { fl(pg); if (!RM()) pg.querySelectorAll('[data-lc]').forEach((e) => { if (!was.has(e.dataset.lc) && e.offsetWidth && e.animate) e.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: MXE }); }); }
+}
+/* ---- 存 ---- */
+const lyKeep = () => { if (LY.def) store.del('rp_lay'); else store.set('rp_lay', JSON.stringify({ w: lyWho(), l: LY.n })); };
+// 换成新的样子：页面、菜单马上变；首页上新来的概览卡片马上读一次
+function lyShow(l) {
+	const o = LY.n, hm = lyHm(); lyPut(l); lyKeep(); lyApply(true);
+	if (JSON.stringify([o.pin, o.nhide]) !== JSON.stringify([LY.n.pin, LY.n.nhide]) && !$('sideQ').value.trim()) renderNav();
+	if ((page === 'main' && lyHm() && !hm) || (page === 'home' && lyOn('nc') && o.hide.includes('nc'))) refresh(true);
+}
+async function lySave() { // 一个接一个存，只存最后的样子；没存上就退回路由器上的
+	clearTimeout(LY.t); LY.t = 0; if (LY.sv) { LY.more = true; return LY.sv; }
+	LY.sv = (async () => { do { LY.more = false; await P('layout_set', LY.def ? { reset: true } : { l: LY.n }, 15000); } while (LY.more); })();
+	try { await LY.sv; } catch (e) { LY.more = false; LY.sv = null; lyShow(LY.ok || null); throw e; } LY.sv = null; LY.ok = lyCopy();
+}
+// 改一次：先变样，再存。wait：连着点的时候等 0.5 秒一起存
+function lySet(n, wait) { LY.seq++; lyShow(n); if (!wait) return lySave(); clearTimeout(LY.t); LY.t = setTimeout(() => lySave().catch(handleErr), 500); }
+// 路由器上的样子（打开面板时、AI 改过、没存上）
+function lyTake(l) { const n = lyNorm(l); LY.ok = n; if (JSON.stringify(n) !== JSON.stringify(LY.n)) lyShow(n); else lyKeep(); }
+async function lyPull() { const s = LY.seq; try { const r = await P('layout_get', {}, 10000); if (s === LY.seq) lyTake(r.l); } catch (e) {} }
+
+/* ---- 「调整布局」---- */
+const LY_IC = { up: '<path d="M12 19V5M6 11l6-6 6 6"/>', dn: '<path d="M12 5v14M6 13l6 6 6-6"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', off: '<path d="M4 4l16 16M10 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.5 7.3A15.5 15.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
+// 菜单里能排的：[编号, 名字, 图标, 哪一组]
+function lyNavL() { const o = []; if (pxShow(NAV_AI)) o.push(['aic', NAV_AI.t, navIc('aic', ''), '']); for (const g of NAV) for (const it of g.items) if (!it.link && pxShow(it)) { const k = lyNavK(g, it), ik = Array.isArray(it) ? it[0] : it.p || g.g + '/' + it.t; o.push([k, Array.isArray(it) ? it[1] : it.t, navIc(ik, Array.isArray(it) ? it[2] : it.i), g.g]); } return o; }
+const lyNavN = (k) => (lyNavL().find((x) => x[0] === k) || [0, k.replace(/^[kg]:/, '')])[1];
+// 菜单里置顶的先后只算看得到的；看不到的（插件卸了）留着，装回来还在
+function lyMove(L, seen, x, d) { const i = seen.indexOf(x), y = seen[i + d]; if (i < 0 || y == null) return false; const a = L.indexOf(x), b = L.indexOf(y); L[a] = y; L[b] = x; return true; }
+function lyToMain(n, x, at) { n.home = n.home.filter((y) => y !== x); n.main = n.main.filter((y) => y !== x); if (at === 'bot') n.main.push(x); else n.main.unshift(x); n.hide = n.hide.filter((y) => y !== x); }
+function lyToHome(n, x) { n.main = n.main.filter((y) => y !== x); const m = lyNorm({ main: n.main, home: n.home }); n.home = m.home; n.hide = n.hide.filter((y) => y !== x); }
+function lySheet(tab) {
+	let t = tab || 'main';
+	const b = (k, x, nm, dis) => `<button type="button" class="lyb" data-ly="${k}" data-x="${esc(x)}" aria-label="${{ up: '上移', dn: '下移', eye: '隐藏', off: '显示' }[k]} ${esc(nm)}"${dis ? ' disabled' : ''}>${axSvg(LY_IC[k])}</button>`;
+	const act = (k, x, s) => `<button type="button" class="btn sm" data-ly="${k}" data-x="${esc(x)}">${s}</button>`;
+	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b>${h}</div>`;
+	const cards = (p) => {
+		const n = LY.n, on = lySee(n, p), hid = n[p].filter((x) => n.hide.includes(x) && lyHas(x));
+		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]))).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
+	};
+	const html = () => {
+		const n = LY.n; let h;
+		if (t === 'main') { const l = n.home.filter(lyHas); h = `<section class="card kyc" data-key="c">${cards('main')}</section>${l.length ? `<h4 class="kyh4" data-key="h">概览里的</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('in', x, '搬到首页'))).join('')}</section>` : ''}`; }
+		else if (t === 'home') { const l = n.main.filter((x) => LY_H.includes(x) && lyHas(x)); h = `<section class="card kyc" data-key="c">${cards('home')}</section>${l.length ? `<h4 class="kyh4" data-key="h">搬到首页的</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('back', x, '搬回概览'))).join('')}</section>` : ''}`; }
+		else {
+			const A = lyNavL(), P0 = n.pin.map((k) => A.find((x) => x[0] === k)).filter(Boolean), G = [];
+			A.forEach((x) => { if (n.pin.includes(x[0])) return; let g = G.find((y) => y[0] === x[3]); if (!g) G.push(g = [x[3], []]); g[1].push(x); });
+			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2])).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
+		}
+		return h + `<button class="btn" type="button" data-ly="reset" style="width:100%;margin-top:14px"${LY.def ? ' disabled' : ''}>恢复默认</button>`;
+	};
+	return modal(`<div class="sheethead"><h3>调整布局</h3><button class="btn sm" data-v="close">完成</button></div><div class="kyseg lyseg" style="--n:3">${[['main', '首页'], ['home', '概览'], ['nav', '菜单']].map(([k, s]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-lt="${k}">${s}</button>`).join('')}</div><div data-b>${html()}</div>`, (m) => {
+		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox');
+		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
+		B0.addEventListener('click', async (e) => {
+			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
+			if (k === 'reset') { if (!(await confirmBox('恢复默认布局', '首页、概览、菜单都变回原来的样子。', '恢复'))) return; lySet(null, 1); B0.innerHTML = html(); return toast('已恢复默认布局'); }
+			if (k === 'up' || k === 'dn') { const L = nav ? n.pin : n[t], A = nav ? lyNavL().map((z) => z[0]) : null; if (!lyMove(L, nav ? L.filter((z) => A.includes(z)) : lySee(n, t), x, k === 'up' ? -1 : 1)) return; }
+			else if (k === 'eye') n[H].push(x); else if (k === 'off') n[H] = n[H].filter((z) => z !== x);
+			else if (k === 'in') lyToMain(n, x, 'bot'); else if (k === 'back') lyToHome(n, x);
+			else if (k === 'pin') n.pin.push(x); else if (k === 'unpin') n.pin = n.pin.filter((z) => z !== x);
+			lySet(n, 1); B0.innerHTML = html(); if (k === 'in') toast('「' + LY_N[x] + '」搬到首页了');
+		});
+	}).then(() => { if (LY.t) return lySave().catch(handleErr); });
+}
+$('lyBtn').onclick = () => lySheet();
+
+/* ---- 跟かぐや说一句就改 ---- */
+// 听懂话要知道的：菜单里有哪些、哪些藏着
+const lyCtx = () => ({ nav: lyNavL().map((x) => [x[0], x[1]]), hid: LY.n.hide.concat(LY.n.nhide) });
+const LY_AT = { bef: '上面', aft: '下面' };
+// 照着改：回 { n, rows, ch }。rows 每件事一行；ch 真的变了
+function lyDoOps(ops) {
+	const n = lyCopy(), rows = [], add = (ok, t, s) => rows.push({ [ok ? 'ok' : 'bad']: 1, t, s });
+	for (const o of ops) {
+		if (o.op === 'reset') { const d = lyNorm(null); if (!o.w) Object.assign(n, d); else if (o.w === 'nav') { n.pin = []; n.nhide = []; } else { Object.assign(n, { main: d.main, home: d.home, hide: [] }); } add(1, { nav: '菜单', card: '首页、概览' }[o.w] || '首页、概览、菜单', '恢复默认了'); continue; }
+		const g = {}, put = (s, t, bad) => { (g[(bad ? '!' : '') + s] = g[(bad ? '!' : '') + s] || []).push(t); };
+		const cs = (o.c || []).filter((x) => { if (lyHas(x)) return true; put('这台没有', LY_N[x], 1); return false; }), seq = o.op === 'top' || o.op === 'aft' || (o.op === 'home' && o.at !== 'bot') ? cs.slice().reverse() : cs;
+		const has = (x) => (n.main.includes(x) ? 'main' : 'home'), un = (x) => { n.hide = n.hide.filter((y) => y !== x); }, S = {};
+		for (const x of seq) {
+			const p = has(x), L = n[p], w = p === 'home' ? '概览' : '';
+			if (o.op === 'top') { un(x); n[p] = [x].concat(L.filter((y) => y !== x)); S[x] = w + '最上面'; }
+			else if (o.op === 'bot') { un(x); n[p] = L.filter((y) => y !== x).concat(x); S[x] = w + '最下面'; }
+			else if (o.op === 'up' || o.op === 'dn') { un(x); S[x] = lyMove(L, lySee(n, p), x, o.op === 'up' ? -1 : 1) ? (o.op === 'up' ? '往上一格' : '往下一格') : o.op === 'up' ? '已经在最上面' : '已经在最下面'; }
+			else if (o.op === 'hide') { S[x] = n.hide.includes(x) ? '本来就藏着' : '隐藏了'; if (!n.hide.includes(x)) n.hide.push(x); }
+			else if (o.op === 'show') { S[x] = n.hide.includes(x) ? '显示了' : '本来就显示着'; un(x); }
+			else if (o.op === 'home') { if (p === 'main' && !o.at) { S[x] = n.hide.includes(x) ? '在首页显示了' : '本来就在首页'; un(x); } else { lyToMain(n, x, o.at); S[x] = (p === 'main' ? '首页' : '搬到首页') + (o.at === 'bot' ? '最下面' : '最上面'); } }
+			else if (o.op === 'back') { if (LY_M.includes(x)) { S[x] = '!只能放首页'; } else if (p === 'home') S[x] = '本来就在概览'; else { lyToHome(n, x); S[x] = '搬回概览'; } }
+			else if (o.op === 'bef' || o.op === 'aft') {
+				const q = has(o.to); if (x === o.to) continue; if (q === 'home' && LY_M.includes(x)) { S[x] = '!只能放首页'; continue; }
+				un(x); un(o.to); n.main = n.main.filter((y) => y !== x); n.home = n.home.filter((y) => y !== x); n[q].splice(n[q].indexOf(o.to) + (o.op === 'aft' ? 1 : 0), 0, x); S[x] = '在' + LY_N[o.to] + LY_AT[o.op];
+			}
+		}
+		cs.forEach((x) => { if (S[x]) put(S[x].replace(/^!/, ''), LY_N[x], S[x][0] === '!'); });
+		const ns = o.op === 'pin' ? (o.n || []).slice().reverse() : o.n || [], R = {};
+		for (const k of ns) {
+			if (o.op === 'pin') { if (k === 'aic') { R[k] = '本来就在最上面'; n.nhide = n.nhide.filter((y) => y !== k); } else { n.pin = [k].concat(n.pin.filter((y) => y !== k)); n.nhide = n.nhide.filter((y) => y !== k); R[k] = '菜单最上面'; } }
+			else if (o.op === 'unpin') { R[k] = n.pin.includes(k) ? '不置顶了' : '本来就没置顶'; n.pin = n.pin.filter((y) => y !== k); }
+			else if (o.op === 'hide') { if (k === 'more') { R[k] = '!不能藏'; continue; } R[k] = n.nhide.includes(k) ? '本来就藏着' : '隐藏了'; n.pin = n.pin.filter((y) => y !== k); if (!n.nhide.includes(k)) n.nhide.push(k); }
+			else if (o.op === 'show') { R[k] = n.nhide.includes(k) ? '显示了' : '本来就显示着'; n.nhide = n.nhide.filter((y) => y !== k); }
+			else R[k] = '!是一整页 只能在菜单里置顶';
+		}
+		(o.n || []).forEach((k) => put(R[k].replace(/^!/, ''), lyNavN(k), R[k][0] === '!'));
+		for (const s in g) add(s[0] !== '!', g[s].join('、'), s.replace(/^!/, ''));
+	}
+	return { n, rows, ch: JSON.stringify(n) !== JSON.stringify(LY.n) };
+}
+// 小图：左边原来，右边现在；动过的蓝色，藏掉的划线放最下面
+function lyPic(a, z, ops) {
+	const mv = new Set([].concat(...ops.map((o) => (o.op === 'reset' ? [] : o.c || [])))), p = JSON.stringify(lySee(a, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : JSON.stringify(lySee(a, 'home')) !== JSON.stringify(lySee(z, 'home')) ? 'home' : ''; if (!p) return '';
+	const A = lySee(a, p), Z = lySee(z, p), gone = A.filter((x) => z.hide.includes(x)), sum = (l) => l.reduce((s, x) => s + LY_PH[x] + 4, 0), H = Math.min(196, Math.max(136, sum(A), sum(Z) + gone.length * 22)), k = Math.min(1, H / Math.max(1, sum(A)), H / Math.max(1, sum(Z) + gone.length * 22));
+	const box = (l, g, c) => `<div class="lmf"><div class="lms" style="height:${H + 14}px">${l.map((x) => `<i${c && mv.has(x) ? ' class="mv"' : ''} style="--h:${Math.max(14, Math.floor(LY_PH[x] * k))}px">${LY_N[x]}</i>`).join('')}${g.map((x, i) => `<i class="gone${i ? '' : ' g1'}" style="--h:18px">${LY_N[x]}</i>`).join('')}</div><small>${c ? '现在' : '原来'}</small></div>`;
+	return `<div class="lmp" aria-hidden="true">${box(A, [], 0)}<span class="lmar">${axSvg(LY_IC.go)}</span>${box(Z, gone, 1)}</div>`;
+}
+KY_DO.lay = async function (b, a) {
+	const ops = a.ops || [];
+	if (ops.some((o) => o.op === 'open')) { kyTx(b, '说一句就能改，比如「在线设备放最上面」「不要今日流量」「分流置顶」'); return kyChips(b, [['调整布局', () => lySheet(), 1], LY.def ? null : ['恢复默认布局', () => kyRun([{ i: 'lay', ops: [{ op: 'reset' }] }])]]); }
+	if (ops.some((o) => o.op === 'quick')) { kyTx(b, '快捷操作里放哪些，在这里选'); return kyChips(b, [['编辑快捷操作', () => quickEdit(), 1]]); }
+	const old = LY.def ? null : lyCopy(), was = lyCopy(), r = lyDoOps(ops); if (ops.every((o) => o.op === 'reset') && LY.def) return kyTx(b, '现在就是默认布局');
+	if (!r.ch) { kyCard(b, r.rows); return kyChips(b, r.rows.some((x) => x.bad) ? [['调整布局', () => lySheet()]] : []); }
+	await kyDo(b, '正在改', () => lySet(r.n));
+	const x = kyDid({ i: 'lay', n: '改面板布局', undo: async () => { await lySet(old); } }), pic = lyPic(was, LY.n, ops), z = LY.n, card = z.main.join() !== was.main.join() || z.hide.join() !== was.hide.join() || z.home.join() !== was.home.join(), pg = JSON.stringify(lySee(was, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : 'home';
+	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('去看看', pg) : innerWidth < 900 ? ['去看看', () => sideOpen(true)] : null]); if (pic) { x.card.insertAdjacentHTML('afterbegin', pic); axDown(true); }
+};
+KY_DO.look = async function (b, a) {
+	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass'), put = (k, v) => (v == null ? store.del(k) : store.set(k, v)), sys = () => matchMedia('(prefers-color-scheme: dark)').matches;
+	const draw = () => { const d = store.get('rp_dark'); R.classList.toggle('dark', d === '1' || (d == null && sys())); themeLabel(); lookApply(); };
+	const dk = R.classList.contains('dark'), N = { dark: '深色', light: '浅色', auto: '跟随系统', glass: '玻璃效果', plain: '简洁' }[a.w]; if (!N) return kyTx(b, '说「换成深色」「换成浅色」或者「跟随系统」');
+	if (a.w === 'dark' ? dk && od === '1' : a.w === 'light' ? !dk && od === '0' : a.w === 'auto' ? od == null : LOOK.glass() === (a.w === 'glass')) return kyTx(b, '现在就是' + N);
+	if (a.w === 'glass' || a.w === 'plain') store.set('rp_glass', a.w === 'glass' ? '1' : '0'); else put('rp_dark', a.w === 'dark' ? '1' : a.w === 'light' ? '0' : null); draw();
+	const x = kyDid({ i: 'look', n: '换成' + N, undo: async () => { put('rp_dark', od); put('rp_glass', og); draw(); } }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
+};
+LY.ok = lyCopy(); lyApply();
 /* =====================================================================
    进程
    ===================================================================== */
@@ -15688,6 +15972,7 @@ async function loadMain() {
 	if (!MH.statsAt) { try { const o = JSON.parse(store.get('rp_mstats') || 'null'); if (o) mStatsRender(o); } catch (e) {} }
 	const tasks = [mLive().then(() => { mOff(''); setStatus(true, '在线'); })];
 	if (Date.now() - MH.statsAt > 30e3) tasks.push(mStats());
+	if (lyHm()) tasks.push(loadHome().catch((e) => { if (e instanceof AuthError || e instanceof NeedCodeError) throw e; })); // 概览搬来的卡片；连不连得上看 mLive
 	await Promise.all(tasks);
 }
 // 首页在前台时每 2 秒刷新网速，每 30 秒刷新今日流量和设备
@@ -15859,7 +16144,7 @@ async function openTicket(t) {
 // 我是主账号还是子账号、能用哪些功能（侧边栏按这个显示）
 async function loadRole() {
 	try {
-		const r = await P('whoami');
+		const lySeq = LY.seq, r = await P('whoami');
 		const n = { role: r.role === 'sub' ? 'sub' : 'owner', perms: r.perms || [], uid: r.uid || '', emerg: !!r.emerg, lanin: !!r.lanin, ed: r.ed || null };
 		const ch = JSON.stringify(n) !== JSON.stringify(ME_ROLE);
 		ME_ROLE = n; store.set('rp_role', JSON.stringify(n));
@@ -15869,6 +16154,7 @@ async function loadRole() {
 		// 路由器上这台手机有面板锁、手机上的设置却没了（被清掉）：按路由器的补回来（第 13 项）
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
+		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务到期了，续期以后才能用：在官网「我的路由器」申请续期，或者在这里输入续期码' : '这台路由器的托管服务停用了：请联系提供服务的人');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换
 		if (r.lan !== undefined) { if (r.lan) store.set('rp_lan', JSON.stringify(r.lan)); else store.del('rp_lan'); } // 家里局域网的面板地址（第 82 项）
@@ -15898,7 +16184,7 @@ window.addEventListener('hashchange', () => { const m = /^#code=([A-Za-z0-9]{8})
 $('lcInput').onkeydown = (e) => { if (e.key === 'Enter') ncGo(); };
 $('lcOut').onclick = (e) => { e.preventDefault(); logout(''); };
 
-let ticker, wdTick = 0, aiTick = 0;
+let ticker, wdTick = 0, aiTick = 0, lyBusy = false;
 function start() {
 	$('login').classList.add('hidden');
 	$('app').classList.remove('hidden');
@@ -15941,10 +16227,10 @@ function start() {
 	// 先用上次的数据把首页画出来，路由器回来后再刷新
 	try {
 		const o = JSON.parse(store.get('rp_ov') || 'null');
-		if (o) { delete o.speed; if (!validPage(p) || p === 'home') renderOv(o, true); else renderSub(o); setStatus(false, '连接中…'); }
+		if (o) { delete o.speed; if (!validPage(p) || p === 'home' || (p === 'main' && lyHm())) renderOv(o, true); else renderSub(o); setStatus(false, '连接中…'); }
 	} catch (e) {}
 	go(p, 'boot');
-	if (validPage(p) && p !== 'home') setTimeout(() => P('overview').then((o) => { store.set('rp_ov', JSON.stringify(o)); renderSub(o); }).catch(() => {}), 1200);
+	if (validPage(p) && p !== 'home' && !(p === 'main' && lyHm())) setTimeout(() => P('overview').then((o) => { store.set('rp_ov', JSON.stringify(o)); renderSub(o); }).catch(() => {}), 1200);
 	mTick();
 	clearInterval(ticker);
 	ticker = setInterval(() => {
@@ -15952,7 +16238,9 @@ function start() {
 		if (((page === 'home' || page === 'conn') && !(lowRouter && ++lowTick % 2)) || (page === 'wd' && ++wdTick % 3 === 0)) refresh(true);
 		if (page === 'log' && $('logAuto').checked) refresh(true);
 		if (page === 'slog' && $('slAuto').checked) refresh(true);
-		if (page === 'home') ncAgo();
+		if (lyOn('nc')) ncAgo();
+		// 6.7 概览的卡片搬到了首页：跟概览一样每 4 秒读一次；只搬了宽带、系统这种不怎么变的，每 32 秒一次
+		if (page === 'main' && lyHm() && !lyBusy && !(lowRouter && ++lowTick % 2) && (LY.n.main.some((x) => /^(net|px|stat|oc)$/.test(x) && !LY.n.hide.includes(x)) || ++wdTick % 8 === 0)) { lyBusy = true; loadHome(true).catch(() => {}).then(() => { lyBusy = false; }); }
 		if (page === 'proc' && ++wdTick % 2 === 0) refresh(true);
 		if (page === 'traf' && ++wdTick % 15 === 0) refresh(true);
 		if (page === 'myfb' && ++wdTick % 15 === 0) refresh(true);

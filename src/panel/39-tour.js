@@ -8,7 +8,7 @@ function tourSteps() {
 	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点这里打开菜单', d: '所有页面都在菜单里，从这里切换。' },
-		axOwn() && pxShow(NAV_AI) ? { el: '#sidenav .navtop[data-p="aic"]', t: '新加的 AI 助手', d: '直接跟 AI 说话 让它查问题 改设置', side: !wide } : null,
+		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: '新加的 AI 助手', d: '直接跟 AI 说话 让它查问题 改设置', side: !wide } : null,
 		click ? { el: '#statusPill', t: '点这里刷新', d: '' } : { el: '#topbar', t: '往下拉刷新', d: '在页面最上面往下拉，松手就刷新。', pull: true },
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
 		{ el: '#dock', t: '常用操作', d: '' },
