@@ -71,7 +71,7 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-need-${tag}.png`) });
 		await page.click('#splPrep'); await W(500);
-		ok('点了先问：新建分流节点 默认走原来的 原来的设置先备份' + T, /新建分流节点 默认使用「美国 01 一个很长的节点名字」。原来的设置先备份/.test(await page.textContent('.modal')));
+		ok('点了先问：新建分流节点 默认走原来的 原来的设置先备份' + T, /新建分流节点 默认使用「美国 01 一个很长的节点名字」 原来的设置自动备份/.test(await page.textContent('.modal')));
 		await page.locator('.modal button', { hasText: '更换为分流节点' }).last().click(); await W(1000);
 		ok('换好：调 split_prep，出现分栏和「重启 PassWall 后生效」' + T, calls('split_prep').length === 1 && await page.locator('#splTab').count() === 1 && /重启 PassWall 后生效/.test(await page.textContent('#splBody')));
 		await ctx.close();
@@ -97,7 +97,7 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		await page.locator('#splTab button', { hasText: '软件' }).click(); await W(400);
 		await page.locator('#splBody .splrow', { hasText: 'Netflix' }).first().click(); await W(600);
 		const o2 = await page.locator('.modal .spctb, .modal .spcn').allTextContents();
-		ok('SSR Plus+ 选去向：最上面写只能直连或代理、代理走哪个；三个按钮，无节点' + T, /SSR Plus\+ 仅支持直连或代理/.test(await page.textContent('.modal .splim')) && /代理走「新加坡/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2[2] === '代理', o2.join('|'));
+		ok('SSR Plus+ 选去向：最上面写只能直连或代理、代理走哪个；三个按钮，无节点' + T, /SSR Plus\+ 仅支持直连或代理/.test(await page.textContent('.modal .splim')) && /代理使用「新加坡/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2[2] === '代理', o2.join('|'));
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-ssr-pick-${tag}.png`) });
 		await page.locator('.modal [data-v="close"]').click(); await W(300);

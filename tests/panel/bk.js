@@ -57,7 +57,7 @@ const server = http.createServer((req, res) => {
 			await page.reload(); await page.waitForTimeout(1500);
 			const rows = await page.$$eval('.bkrow', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
 			ok('列表：最新在前，自动 / 手动标签，大小和文件数', rows.length === 3 && /手动/.test(rows[0]) && /自动/.test(rows[1]) && /1\.2 MB · 187 个文件/.test(rows[0]), rows.join(' | '));
-			ok('[加密] 新备份标「已加密」，以前的标「没加密」', /已加密/.test(rows[0]) && /没加密/.test(rows[1]) && /没加密/.test(rows[2]) && !/没加密/.test(rows[0]), rows.join(' | '));
+			ok('[加密] 新备份标「已加密」，以前的标「没加密」', /已加密/.test(rows[0]) && /未加密/.test(rows[1]) && /未加密/.test(rows[2]) && !/未加密/.test(rows[0]), rows.join(' | '));
 			const tb = await page.textContent('#bkBody');
 			ok('[加密] 一律加密：写明「备份一律加密」「已开启」，没有关掉的开关', /备份一律加密/.test(tb) && /已开启/.test(tb) && await page.locator('#bkEnc').count() === 0);
 			ok('[加密] 还有以前没加密的：说明下次备份后会自动加密换掉、照样能还原', /下次备份成功后自动加密/.test(tb) && /标有「未加密」的是以前的备份/.test(tb));
@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
 			{ const keep = list; list = keep.filter((x) => x.enc); await page.reload(); await page.waitForTimeout(1500);
 			ok('[加密] 全都加密了：不再显示旧备份提醒', !/下次备份成功后自动加密/.test(await page.textContent('#bkBody')));
 			crypt = 'builtin'; list = keep; await page.reload(); await page.waitForTimeout(1500);
-			ok('[加密] 没有 openssl：用面板自带的方式加密，说清楚不用装东西、慢的话要一两分钟', /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /分钟后查看/.test(await page.textContent('#bkBody')));
+			ok('[加密] 没有 openssl：用面板自带的方式加密，说清楚不用装东西、慢的话要一两分钟', /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /1–2 分钟/.test(await page.textContent('#bkBody')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-ssl.png'), fullPage: true });
 			// 离开再回来时后台还在做：显示正在做什么，做完自动刷新
 			job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; setTimeout(() => { job = { ...job, state: 'done', size: 1 }; }, 3500);
@@ -95,7 +95,7 @@ const server = http.createServer((req, res) => {
 			calls = [];
 			await page.locator('.bkrow').nth(1).locator('[data-bkrs]').click(); await page.waitForTimeout(400);
 			const mt = await page.textContent('.modal');
-			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /恢复到这份备份/.test(mt) && /这份备份之后的设置修改会丢失/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /面板版本、登录密钥和已登录的手机保持不变/.test(mt) && /面板保持当前版本/.test(mt), mt);
+			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /恢复到这份备份/.test(mt) && /这份备份之后的设置修改会丢失/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /面板版本、登录密钥和已登录的手机保持不变/.test(mt) && /面板版本/.test(mt), mt);
 			// 说明变长了：最窄的手机（320 宽）上也要完整显示、按钮看得见
 			await page.setViewportSize({ width: 320, height: 640 }); await page.waitForTimeout(300);
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-restore-320' + (dark ? '-dark' : '') + '.png') });

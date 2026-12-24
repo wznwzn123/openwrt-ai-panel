@@ -57,7 +57,7 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		const sh = page.locator('.modal').last();
 		ok(`[${tag}] 认领：列出没主的设备，在线的写在线`, /选择你的设备/.test(await sh.textContent()) && /TV/.test(await sh.textContent()) && /在线/.test(await sh.textContent()) && (await sh.locator('[data-cl]').count()) === 2);
 		await sh.locator(`[data-cl="${TV}"]`).click(); await page.waitForTimeout(700);
-		ok(`[${tag}] 点「认领」：发给主账号确认`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['claim', TV]) && /已提交主账号确认/.test(await toastT()) && /等确认/.test(await sh.textContent()));
+		ok(`[${tag}] 点「认领」：发给主账号确认`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['claim', TV]) && /已提交主账号确认/.test(await toastT()) && /等待确认/.test(await sh.textContent()));
 		await page.screenshot({ path: path.join(SHOT, `own-claim-${w}${dark ? '-dark' : ''}.png`) });
 		await sh.locator('[data-v="close"]').click(); await page.waitForTimeout(500);
 		ok(`[${tag}] 设备页上方写着哪些在等确认`, /等待主账号确认/.test(await page.textContent('#ownBox')) && /TV/.test(await page.textContent('#ownBox')));
@@ -92,7 +92,7 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		await page.goto('http://localhost:8101/panel/?p=me'); await page.waitForTimeout(3000);
 		const meT = await page.textContent('#meBox').catch(() => '');
 		ok(`[${tag}] 家人列表：写清楚仅管理自己的设备 / 所有设备`, /仅管理自己的设备/.test(meT) && /所有设备/.test(meT), meT.slice(0, 400));
-		ok(`[${tag}] 6.0 以前加入的家人：提示主账号自己决定`, /「爸爸」是 6\.0 以前加入的，还可查看和管理所有设备/.test(meT));
+		ok(`[${tag}] 6.0 以前加入的家人：提示主账号自己决定`, /「爸爸」是 6\.0 以前加入的 可查看和管理所有设备/.test(meT));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

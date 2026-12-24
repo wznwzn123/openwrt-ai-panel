@@ -123,7 +123,7 @@ async function submit() {
   } catch (error) {
     succeeded.value = false
     if (error instanceof ApiError && error.need2fa) {
-      if (need2fa.value) formError.value = '验证码不对：看看手机上的时间准不准，或者等下一个验证码'
+      if (need2fa.value) formError.value = '验证码错误 请检查手机时间或等待下一个验证码'
       need2fa.value = true
       await nextTick()
       root.value?.querySelector<HTMLInputElement>('.code-field input')?.focus()

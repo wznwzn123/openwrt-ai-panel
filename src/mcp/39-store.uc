@@ -132,7 +132,7 @@ function st_mark(I, inst) {
 function st_no(I, n) {
 	let v = I.no[n], K = I.K;
 	if (!v) return null;
-	return '「' + app_title(n) + '」无法安装 ' + (K.moved ? '内核记录不对 '+(K.norom ? '升级或重刷固件后恢复' : '请在软件中心修复') : st_knum(v) != K.num ? '需要内核 ' + st_knum(v) + ' 路由器是 ' + K.num : '驱动不适用于这个固件');
+	return '「' + app_title(n) + '」无法安装 ' + (K.moved ? '内核记录不匹配 '+(K.norom ? '升级或重刷固件后恢复' : '请在软件中心修复') : st_knum(v) != K.num ? '需要内核 ' + st_knum(v) + ' 路由器是 ' + K.num : '驱动不适用于这个固件');
 }
 // opkg：要不要先模拟一遍。驱动在几个软件源里有对得上的也有对不上的（opkg 挑版本高的，不一定是对的那个），或者看不出会装哪个，才要
 // （模拟会先下载一遍，小内存的路由器平时不做）；返回 null = 不用，否则是对不上的那个软件源的名字（不知道是空）

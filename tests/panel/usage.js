@@ -63,7 +63,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('菜单「状态」里有「上网统计」，标题对' + T, (await page.locator('#sidenav [data-p="usage"]').count()) === 1 && (await txt('#pageTitle')) === '上网统计');
 		// 1. 没打开
 		let b = await txt('#usBody');
-		ok('没打开：写「没打开」，有「打开」按钮，不加解释的小字' + T, /上网统计/.test(b) && /没打开/.test(b) && (await page.locator('[data-uson]').isEnabled()) && !/记下每台设备/.test(b), b);
+		ok('没打开：写「没打开」，有「打开」按钮，不加解释的小字' + T, /上网统计/.test(b) && /未开启/.test(b) && (await page.locator('[data-uson]').isEnabled()) && !/记下每台设备/.test(b), b);
 		await page.screenshot({ path: path.join(SHOT, `usage-off-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('[data-uson]'); await W(500);
 		const cf = await txt('.modal:last-of-type');
@@ -71,7 +71,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `usage-confirm-${w}.png`) });
 		await page.locator('.modal').last().locator('button:has-text("取消")').click(); await W(400);
 		ok('点取消：不打开' + T, !S.calls.some((c) => c.m === 'usage_set'));
-		await page.click('[data-uson]'); await W(400); await page.locator('.modal').last().locator('button:has-text("打开")').click(); await W(1500);
+		await page.click('[data-uson]'); await W(400); await page.locator('.modal').last().locator('button:has-text("开启")').click(); await W(1500);
 		ok('确认后打开：叫 usage_set on，马上显示设备列表' + T, S.calls.some((c) => c.m === 'usage_set' && c.p.on === true) && (await page.locator('[data-usdev]').count()) === 3);
 		// 2. 列表
 		b = await txt('#usBody');
@@ -150,8 +150,8 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		// 7. 关掉
 		await page.click('[data-usoff]'); await W(400);
 		ok('关掉前确认：今天的记录会删掉' + T, /关闭上网统计/.test(await txt('.modal:last-of-type')) && /今天的记录会删除/.test(await txt('.modal:last-of-type')));
-		await page.locator('.modal').last().locator('button:has-text("关掉")').click(); await W(1500);
-		ok('关掉后回到「没打开」' + T, S.calls.some((c) => c.m === 'usage_set' && c.p.on === false) && /没打开/.test(await txt('#usBody')));
+		await page.locator('.modal').last().locator('button:has-text("关闭")').click(); await W(1500);
+		ok('关掉后回到「没打开」' + T, S.calls.some((c) => c.m === 'usage_set' && c.p.on === false) && /未开启/.test(await txt('#usBody')));
 		// 8. 没打开、记不了网站、识别软件正在进行
 		S.d.oaf = null; S.d.busy = true;
 		await goU();

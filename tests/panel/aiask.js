@@ -1,4 +1,4 @@
-// 6.0 第 11 项：Claude 想做危险操作 → 面板弹出「允许 / 拒绝」；「AI 连接器地址」里选 AI 能做什么（只读 / 危险操作要确认 / 完全放开）
+// 6.0 第 11 项：Claude 想做危险操作 → 面板弹出「允许 / 拒绝」；「AI 连接器地址」里选 AI 的权限（只读 / 危险操作要确认 / 完全放开）
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
@@ -53,7 +53,7 @@ const SHOT = path.join(__dirname, 'shots');
 		const box = async () => (await page.locator('.modal .aiask').count()) ? page.textContent('.modal:has(.aiask) .modalbox') : '';
 		let t = await box();
 		ok('推送点进来：马上弹出 AI 的请求，写着想做什么、具体内容、多久后过期' + T, /AI 请求 执行命令/.test(t) && /opkg install luci-app-ttyd/.test(t) && /后过期/.test(t) && /后面还有 1 个/.test(t), t.slice(0, 120));
-		ok('说清楚不是自己让做的怎么办' + T, /请拒绝/.test(t) && /敏感信息」中退出这台手机并更换登录密钥 AI 连接器地址/.test(t));
+		ok('说清楚不是自己让做的怎么办' + T, /请拒绝/.test(t) && /敏感信息」中更换 AI 连接器地址/.test(t));
 		ok('点外面关不掉（必须选允许或拒绝）' + T, await (async () => { await page.mouse.click(5, 5); await W(400); return (await page.locator('.modal .aiask').count()) === 1; })());
 		const ov = await page.evaluate(() => { const W = document.documentElement.clientWidth, b = document.querySelector('.modal .modalbox').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, W, l: b.left, r: b.right }; });
 		ok('弹窗不超出屏幕、不横向滚动' + T, ov.sw <= ov.W && ov.l >= 0 && ov.r <= ov.W + 0.5, JSON.stringify(ov));
@@ -80,7 +80,7 @@ const SHOT = path.join(__dirname, 'shots');
 		ok('点小箭头：在下面展开「始终允许这一类」「始终允许全部」，并排，跟上面隔开 8px 以上，不出屏幕不折行' + T, ab && ab.t === '始终允许这一类' && ab.a === '始终允许全部' && ab.ex === 'true' && ab.gap >= 8 && ab.row && ab.inView && ab.oneLine, JSON.stringify(ab));
 		await page.screenshot({ path: path.join(SHOT, `aiask-open-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-ans="always"]'); await W(1400);
-		ok('点「始终允许这一类」：告诉路由器允许并且以后这一类不问，提示以后什么不问' + T, S.calls.some((c) => c.m === 'ai_answer' && c.p.id === 'aaaaaaaaa3' && c.p.ok === true && c.p.always === true) && /以后修改设置 wireless不再询问/.test(await page.textContent('#toast')), await page.textContent('#toast'));
+		ok('点「始终允许这一类」：告诉路由器允许并且以后这一类不问，提示以后什么不问' + T, S.calls.some((c) => c.m === 'ai_answer' && c.p.id === 'aaaaaaaaa3' && c.p.ok === true && c.p.always === true) && /已允许 修改设置 wireless 不再询问/.test(await page.textContent('#toast')), await page.textContent('#toast'));
 		// 用户 11/27：App 切回来要刷新才弹出——窗口拿回焦点时马上查（不等 8 秒）
 		await W(3500);
 		{
@@ -136,9 +136,9 @@ const SHOT = path.join(__dirname, 'shots');
 		await page.goto('http://localhost:8097/panel/?p=me'); await W(2200);
 		await page.click('#meBox [data-mp="kckey"]'); await W(1200);
 		t = await page.textContent('.modal');
-		ok('「AI 连接器地址」里有「AI 能做什么」三档，现在是「危险操作要确认」（推荐）' + T, /AI 能做什么/.test(t) && /只读/.test(t) && /完全放开/.test(t) && (await page.getAttribute('.modal [data-aim="ask"]', 'aria-pressed')) === 'true' && /推荐/.test(t));
+		ok('「AI 连接器地址」里有「AI 的权限」三档，现在是「危险操作要确认」（推荐）' + T, /AI 的权限/.test(t) && /只读/.test(t) && /完全放开/.test(t) && (await page.getAttribute('.modal [data-aim="ask"]', 'aria-pressed')) === 'true' && /推荐/.test(t));
 		ok('「始终允许这一类」列表：写着允许了哪一类、谁点的' + T, /始终允许这一类/.test(t) && /修改设置 wireless/.test(t) && /我的手机/.test(t), t.slice(0, 300));
-		ok('最近的请求：已拒绝、已执行、过期了，时间写对' + T, /已拒绝/.test(t) && /已执行/.test(t) && /过期了/.test(t) && /1 小时前/.test(t) && !/天前/.test(t), t);
+		ok('最近的请求：已拒绝、已执行、过期了，时间写对' + T, /已拒绝/.test(t) && /已执行/.test(t) && /已过期/.test(t) && /1 小时前/.test(t) && !/天前/.test(t), t);
 		const ov2 = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, W: document.documentElement.clientWidth, bad: [...document.querySelectorAll('.modal .aimode, .modal .ailog .kv')].filter((e) => e.scrollWidth > e.clientWidth + 1).length }));
 		ok('档位和请求列表不超出、不截断' + T, ov2.sw <= ov2.W && !ov2.bad, JSON.stringify(ov2));
 		await page.screenshot({ path: path.join(SHOT, `aimode-${w}${dark ? '-dark' : ''}.png`), fullPage: true });

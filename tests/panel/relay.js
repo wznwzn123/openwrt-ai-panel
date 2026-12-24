@@ -55,7 +55,7 @@ async function scene(browser, opt) {
 	ok('[中转] 改走中转后，不再每次先试直连（10 分钟后再试）', d1 <= 3, '直连次数 ' + d1);
 	// 2) 中转也不通，官网打不开，国内网站能开：说「连不上 Cloudflare」
 	r = await scene(browser, { tag: 'cf', name: '连不上CF', direct: false, relay: false, official: false, cn: true, wait: 30000 });
-	ok('[诊断] 手机有网但连不上 Cloudflare：说清楚，不说成手机未联网', /连不上 Cloudflare/.test(r.desc) && !/手机未联网/.test(r.desc), r.desc + ' ' + r.cnt);
+	ok('[诊断] 手机有网但连不上 Cloudflare：说清楚，不说成手机未联网', /无法连接 Cloudflare/.test(r.desc) && !/手机未联网/.test(r.desc), r.desc + ' ' + r.cnt);
 	ok('[布局] 顶部状态写短词，路由器名字不被截断', r.titleW >= 48 && String(r.status).trim().length <= 6, r.titleW + 'px ' + r.status);
 	// 3) 都打不开：说手机未联网
 	r = await scene(browser, { tag: 'nonet', name: '没网', direct: false, relay: false, official: false, cn: false, wait: 30000 });

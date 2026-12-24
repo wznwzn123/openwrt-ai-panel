@@ -160,7 +160,7 @@ finish(0);
 	ok('没装成写「驱动跟路由器的内核不匹配（第三方软件源 mine）」', q.msg === '驱动跟路由器的内核不匹配（第三方软件源 mine）', JSON.stringify(q));
 	q = await why("ERROR: unable to select packages:\n  kernel-6.12.108~aaaa1111-r1:\n    breaks: kmod-tun-6.12.120-r1[kernel=6.12.120~bbbb2222-r1]\n    satisfies: world[kernel=6.12.108~aaaa1111-r1]"); ok('apk 自己拒绝的也认得出', /跟路由器的内核不匹配/.test(q.msg || ''), JSON.stringify(q.msg));
 	set('6.12.108~1-r1', '6.12.120~x-r1'); r = await cgi('store_list', {}, U);
-	ok('包记录里的内核被改过（跟固件自带的、跟正在跑的都不一样）：说清楚，不给换源', r.result.kern?.moved === true && r.result.kern.swap === false && r.result.kern.fix === true && r.result.kern.src === '6.12.120' && /内核记录不对 请在软件中心修复/.test((await cgi('store_install', { name: 'luci-app-a' }, U)).error?.message || ''));
+	ok('包记录里的内核被改过（跟固件自带的、跟正在跑的都不一样）：说清楚，不给换源', r.result.kern?.moved === true && r.result.kern.swap === false && r.result.kern.fix === true && r.result.kern.src === '6.12.120' && /内核记录不匹配 请在软件中心修复/.test((await cgi('store_install', { name: 'luci-app-a' }, U)).error?.message || ''));
 	r = await cgi('store_list', {}, { CMCP_STORE_UNAME: '6.12.120' }); ok('正在跑的就是记录里那个：以它为准，不算被改过', r.result.kern?.moved === false && r.result.kern.cur === '6.12.120', JSON.stringify(r.result.kern));
 	// 第 22 项 修内核记录（真 opkg、apk 装坏再修的整条在内部仓库 tools/1224/kernel-e2e.py --fix）
 	set('6.12.108~1-r1', '6.12.120~x-r1'); fs.rmSync(RUN, { force: true }); r = await cgi('store_kfix', {}, U);

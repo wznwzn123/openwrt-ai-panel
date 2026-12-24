@@ -17,7 +17,7 @@ export function installKimp(Hub) {
 	Object.assign(Hub.prototype, {
 		kimpPut(b, ip) { return this.lock(async () => {
 			const id = String((b && b.id) || ''), S = this.ctx.storage, now = Date.now(); if (!ID_RE.test(id)) return { st: 400, error: 'bad id' };
-			if (!(await this.hit('kii:' + (await hex('kii|' + (ip || '?'), 8)), 60, DAY)) || !(await this.hit('kid:' + id, 40, DAY))) return { st: 429, error: '今天发太多了' };
+			if (!(await this.hit('kii:' + (await hex('kii|' + (ip || '?'), 8)), 60, DAY)) || !(await this.hit('kid:' + id, 40, DAY))) return { st: 429, error: '今天发送过多' };
 			await this._kimpSweep(now); let n = 0; const me = (await S.get('kim:' + id)) || { l: [] };
 			for (const x of Array.isArray(b.l) ? b.l.slice(0, 10) : []) {
 				if (!x || typeof x !== 'object' || !KIND[x.k]) continue; const q = kiText(x.q), a = kiText(x.a), w = kiText(x.w); if (!q) continue;

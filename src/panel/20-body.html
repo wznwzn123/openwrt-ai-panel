@@ -153,7 +153,7 @@
 		<div class="kv"><span>当前节点</span><span><button class="btn sm" id="pgNode"><span id="pgCur">—</span> ›</button></span></div>
 		<div class="kv"><span>状态</span><span id="pgSt">—</span></div>
 		<div class="kv"><span>节点数</span><span id="pgCnt">—</span></div>
-		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">切换节点 / 测延迟</button><button class="btn" id="pgRestart">重启插件</button></div>
+		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">切换节点 / 测速</button><button class="btn" id="pgRestart">重启插件</button></div>
 	</section>
 	</div>
 	<div class="lyw" data-lc="oc">
@@ -330,7 +330,7 @@
 		<div class="chtop"><div class="chav" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
 			<div style="min-width:0;flex:1"><h1>实时联系开发者</h1><div class="muted" id="chSub">直接联系面板开发者</div></div>
 			<button class="btn sm" id="chTipBtn" type="button">说明</button></div>
-		<div class="chtips" id="chTips"><b>使用说明</b>遇到问题或有建议时 可在这里直接联系开发者
+		<div class="chtips" id="chTips"><b>使用说明</b><br>遇到问题或有建议时 可在这里直接联系开发者
 			<ul><li>通常当天回复 回复会<b>推送到手机</b> 打开这个页面也可查看</li>
 			<li>请说明<b>所在页面、操作步骤和显示的提示</b> 可点按输入框左侧的图片按钮<b>截图</b> 录屏、日志等文件点按旁边的回形针发送 最大 200MB</li>
 			<li><b>请勿发送密码、密钥、订阅链接</b> 开发者不会索取这些信息</li>
@@ -372,7 +372,7 @@
 <section class="page" id="p-cbk">
 	<div class="hero">
 		<div class="herohead"><h1>云端备份</h1><span class="pill" id="bkPill">—</span></div>
-		<p class="muted" style="margin:6px 0 0">将路由器的全部设置（网络、Wi‑Fi、OpenClash 配置和规则、面板）备份到 Cloudflare 上传前在路由器上加密 密钥仅保存在这台路由器上 云端无法查看内容 每天 4:07 自动备份 最多保留 10 份 超出时自动删除最旧的</p>
+		<p class="muted" style="margin:6px 0 0">将路由器的全部设置（网络、Wi‑Fi、OpenClash 配置和规则、面板）备份到 Cloudflare<br>每天 4:07 自动备份 最多保留 10 份</p>
 		<button class="btn primary" id="bkNow" style="width:100%;padding:12px;margin-top:12px">立即备份</button>
 	</div>
 	<div id="bkBody" style="margin-top:14px"><section class="card empty">读取中…</section></div>
@@ -395,7 +395,7 @@
 <!-- 不走代理的设备（以前叫「拉黑名单」） -->
 <section class="page" id="p-black"><div id="blBody"></div></section>
 <section class="page" id="p-aic">
-	<div class="axhead"><div class="chips aiseg" id="aiTab"><button class="chip on" type="button" data-ax="tab" data-axt="chat">AI 对话(beta)</button><button class="chip" type="button" data-ax="tab" data-axt="link">接入 AI</button></div><span class="sp"></span><button class="axib hidden" type="button" data-ax="hist" aria-label="以前的对话" title="以前的对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button><button class="axib hidden" type="button" data-ax="new" aria-label="新对话" title="新对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="axib hidden" type="button" data-ax="set" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+	<div class="axhead"><div class="chips aiseg" id="aiTab"><button class="chip on" type="button" data-ax="tab" data-axt="chat">AI 对话(beta)</button><button class="chip" type="button" data-ax="tab" data-axt="link">接入 AI</button></div><span class="sp"></span><button class="axib hidden" type="button" data-ax="hist" aria-label="历史对话" title="历史对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button><button class="axib hidden" type="button" data-ax="new" aria-label="新对话" title="新对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="axib hidden" type="button" data-ax="set" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 	<div id="axBody"></div>
 	<div id="axLink" class="hidden"><div id="axLk"></div><div id="axApp"><div class="sectitle"><b>在 AI App 中使用</b></div><div id="aicBody"></div></div></div>
 </section>

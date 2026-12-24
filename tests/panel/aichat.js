@@ -38,7 +38,7 @@ function api(m, p) {
 	if (m === 'aic_updel') { delete S.up[p.id]; return { ok: true }; }
 	if (m === 'aic_att') return { mime: 'image/jpeg', data: S.jpg };
 	if (m === 'aic_send') { const cid = p.cid || 'conv' + String(Object.keys(S.conv).length).padStart(6, '0'), c = S.conv[cid] || (S.conv[cid] = []); if (p.retry) { while (c.length && c[c.length - 1].r === 'e') c.pop(); } else c.push({ r: 'u', t: p.text, a: (p.att || []).map((id) => ({ id, k: S.up[id].k, n: S.up[id].name })) }); S.hist = [{ id: cid, t: (c[0].t || '图片').slice(0, 30), at: now() }, ...S.hist.filter((x) => x.id !== cid)]; S.run = { cid, at: Date.now(), s: script(p.retry ? '看看' : p.text) }; return { cid, n: c.length }; }
-	if (m === 'aic_stop') { if (S.run) { const c = S.conv[S.run.cid]; if (S.run.live && S.run.live.t) c.push({ r: 'a', t: S.run.live.t }); c.push({ r: 'e', t: '已停下' }); S.run = null; } return { ok: true }; }
+	if (m === 'aic_stop') { if (S.run) { const c = S.conv[S.run.cid]; if (S.run.live && S.run.live.t) c.push({ r: 'a', t: S.run.live.t }); c.push({ r: 'e', t: '已停止' }); S.run = null; } return { ok: true }; }
 	if (m === 'aic_poll') { tick(); const c = S.conv[p.cid]; if (!c) E('这段对话已清除'); const r = S.run && S.run.cid === p.cid ? S.run : null; return { on: !!r, use: S.use, n: c.length, l: c.slice(p.after || 0), live: r ? r.live : null, step: r ? r.step : null, ask: r ? r.ask : null }; }
 	if (m === 'talk_clear') { S.hist = S.hist.filter((x) => x.id !== p.c); delete S.conv[p.c]; return { ok: true, cs: 0 }; } // 存云端的那些在 talk.js 里测
 	if (m === 'ai_answer') { const r = S.run; r.ask = null; S.conv[r.cid].push({ r: 't', name: 'uci_set', b: 'set wireless.guest.key=******', ok: p.ok, ms: 900, o: p.ok ? '改好了' : '用户在手机上点了「拒绝」' }); S.ans = p; r.step = null; r.at = Date.now(); r.s = [[500, { end: [{ r: 'a', t: p.ok ? '访客 Wi-Fi 的密码改好了。' : '好，没有改。', m: 'deepseek-flash', rm: 'other-mini' }] }]]; return { ok: true, st: 'ok' }; }
@@ -94,10 +94,10 @@ function zip(files) {
 		ok('两格：AI 对话(beta)、接入 AI，字不截断' + T, (await page.$$eval('#aiTab .chip', (b) => b.map((x) => x.textContent).join('|'))) === 'AI 对话(beta)|接入 AI' && await page.$$eval('#aiTab .chip', (b) => b.every((x) => x.scrollWidth <= x.clientWidth + 1)));
 		ok('「对话」那格有白块' + T, await page.evaluate(() => { const t = document.querySelector('#aiTab .segthumb'); return !!t && getComputedStyle(t).opacity === '1' && t.offsetWidth > 60; })); await lay('第一次用'); await shot('none');
 		await page.click('#aiTab [data-axt="link"]'); await W(1800); t = await page.textContent('#axLink');
-		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板中对话/.test(t) && /在 AI App 里用/.test(t) && /选择你使用的 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板中对话') < t.indexOf('在 AI App 中使用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
+		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板中对话/.test(t) && /在 AI App 中使用/.test(t) && /选择你使用的 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板中对话') < t.indexOf('在 AI App 中使用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
 		await page.click('#aiTab [data-axt="chat"]'); await W(600); ok('切回对话' + T, await page.isVisible('#axBody') && !(await page.isVisible('#axLink')));
 		await page.click('#axBody [data-ax="menu"]'); await W(900); ok('点「还没接 AI」：到「接入 AI」那格' + T, await page.isVisible('#axLk [data-ax="gpt"]') && await page.isVisible('#axLk [data-ax="key"]')); await page.click('#axLk [data-ax="key"]'); await W(700); t = await page.textContent('.modal');
-		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发送对象' + T, (await page.$$('.modal .axpv button')).length === 9 && /Key 怎么来/.test(t) && /解不开/.test(t) && /对话、图片、文件和路由器查询到的内容（设备名、IP、日志）直接发送给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
+		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发送对象' + T, (await page.$$('.modal .axpv button')).length === 9 && /获取 Key/.test(t) && /备份和 AI 都无法读取/.test(t) && /对话、图片、文件和路由器查询到的内容（设备名、IP、日志）直接发送给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
 		await page.click('.axpv [data-pv="doubao"]'); await W(400); ok('豆包：要填模型 ID' + T, await page.isVisible('[data-f="model"]') && /开通的模型 ID/.test(await page.textContent('.modal')));
 		await page.click('.axpv [data-pv="other"]'); await W(400); ok('其他：填接口地址' + T, await page.isVisible('[data-f="u"]') && /Ollama/.test(await page.textContent('.modal'))); await lay('其他'); await shot('other');
 		await page.click('.axpv [data-pv="deepseek"]'); await W(300);
@@ -125,7 +125,7 @@ function zip(files) {
 		ok('粘贴网址就连上，进到对话' + T, await page.isVisible('#axText') && /^ChatGPT$/.test((await page.textContent('.axmd')).trim()), await page.textContent('#axBody'));
 		/* 加一家 DeepSeek */
 		await page.click('[data-ax="menu"]'); await W(500); t = await page.textContent('.modal'); ok('点模型名：几家、权限、上限、用 Claude 打开' + T, /ChatGPT 账号/.test(t) && /gpt-8.1/.test(t) && /添加服务/.test(t) && /危险操作要确认/.test(t) && /100 万 token/.test(t) && /用 Claude 打开/.test(t), t); await lay('菜单'); await shot('menu');
-		await page.click('.modal [data-k="add"]'); await W(1500); ok('加一家：到「接入 AI」那格，正在用的标出来' + T, /ChatGPT 账号/.test(await page.textContent('#axLk')) && /正在用/.test(await page.textContent('#axLk'))); await shot('link2'); await page.click('#axLk [data-ax="key"]'); await W(600); await page.fill('[data-f="key"]', 'sk-good-1234567'); await page.click('.axgo'); await W(900);
+		await page.click('.modal [data-k="add"]'); await W(1500); ok('加一家：到「接入 AI」那格，正在用的标出来' + T, /ChatGPT 账号/.test(await page.textContent('#axLk')) && /正在使用/.test(await page.textContent('#axLk'))); await shot('link2'); await page.click('#axLk [data-ax="key"]'); await W(600); await page.fill('[data-f="key"]', 'sk-good-1234567'); await page.click('.axgo'); await W(900);
 		ok('加好 DeepSeek，进到对话、有几个能直接点的' + T, /DeepSeek/.test(await page.textContent('.axmd')) && (await page.$$('.axq')).length >= 4 && /今天 3.2 万 \/ 100 万 token/.test(await page.textContent('#axFt'))); await lay('空对话'); await shot('empty');
 		/* 发一句 */
 		await page.fill('#axText', '电视看视频老卡 帮我看看'); await page.click('#axSend'); await W(450);
@@ -135,7 +135,7 @@ function zip(files) {
 		await W(1500); ok('做完的打勾、写用时' + T, (await page.$$('.axsr i.ok')).length >= 1 && /看设备/.test(await page.textContent('.axst')) && /0.4 秒/.test(await page.textContent('.axst')), await page.textContent('#axList')); await shot('stream');
 		await W(4200); t = await page.textContent('#axList');
 		ok('说完：两步、列表、粗体、没有光标' + T, (await page.$$('.axst .axsr')).length === 2 && (await page.$$('.axai li')).length === 2 && (await page.$$('.axai b')).length === 1 && !(await page.$('.axcur')) && (await page.$$('.axai')).length === 1 && /国内网站不变/.test(t), t);
-		ok('回答下面写厂家报的模型名、强度、想了多少（只多了日期的算同一个）' + T, (await page.textContent('.axai .axm')) === 'deepseek-flash-1214 · 强度 高 · 想了 1234 token' && !(await page.$('.axm.df')));
+		ok('回答下面写厂家报的模型名、强度、想了多少（只多了日期的算同一个）' + T, (await page.textContent('.axai .axm')) === 'deepseek-flash-1214 · 强度 高 · 思考 1234 token' && !(await page.$('.axm.df')));
 		ok('用量更新、按钮变回发送' + T, /今天 4.4 万/.test(await page.textContent('#axFt')) && (await page.getAttribute('#axSend', 'aria-label')) === '发送', await page.textContent('#axFt'));
 		await page.click('.axsr summary'); await W(300); ok('点一步看原始输出' + T, /192.168.1.20 在线/.test(await page.textContent('.axsr[open] pre'))); await lay('说完'); await shot('done');
 		/* 要确认 */
@@ -144,13 +144,13 @@ function zip(files) {
 		await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await W(1500); ok('不会再弹一个 AI 确认框' + T, !(await page.$('.modal')));
 		await page.click('.axok [data-axa="ok"]'); await W(2600);
 		ok('点允许：执行、接着说' + T, S.ans && S.ans.ok === true && !(await page.$('.axok')) && /密码改好了/.test(await page.textContent('#axList')), await page.textContent('#axList'));
-		ok('跟选的对不上：写「选的是 A 实际用了 B」' + T, (await page.textContent('.axm.df')) === '选的是 deepseek-flash 实际用了 other-mini');
+		ok('跟选的对不上：写「选的是 A 实际用了 B」' + T, (await page.textContent('.axm.df')) === '选择 deepseek-flash 实际用了 other-mini');
 		/* 停、出错、重试 */
 		await page.fill('#axText', '说一段很长的'); await page.click('#axSend'); await W(1800); await page.click('#axSend'); await W(1500);
-		ok('停下：说过的留着' + T, /先说一段话/.test(await page.textContent('#axList')) && /已停下/.test(await page.textContent('#axList')) && (await page.getAttribute('#axSend', 'aria-label')) === '发送');
+		ok('停下：说过的留着' + T, /先说一段话/.test(await page.textContent('#axList')) && /已停止/.test(await page.textContent('#axList')) && (await page.getAttribute('#axSend', 'aria-label')) === '发送');
 		await page.fill('#axText', '出错'); await page.click('#axSend'); await W(2200); ok('出错：说清楚、有重试' + T, /账户余额不足/.test(await page.textContent('.axer')) && await page.isVisible('.axer [data-ax="retry"]')); await lay('出错'); await shot('err');
 		await page.click('.axer [data-ax="retry"]'); await W(6500); ok('重试：错误那条没了，重新做完' + T, !(await page.$('.axer')) && (await page.$$('.axai')).length >= 4, await page.textContent('#axList'));
-		await page.fill('#axText', '档位'); await page.click('#axSend'); await W(2000); ok('聊到一半这一档用不了：按钮是「重新选」' + T, (await page.textContent('.axer .btn')) === '重新选'); await page.click('.axer .btn'); await W(600); ok('点「重新选」直接打开强度' + T, /思考强度/.test(await page.textContent('.modal:not(.closing)'))); await page.click('.modal:not(.closing) [data-v="close"]'); await W(400);
+		await page.fill('#axText', '档位'); await page.click('#axSend'); await W(2000); ok('聊到一半这一档用不了：按钮是「重新选」' + T, (await page.textContent('.axer .btn')) === '重新选择'); await page.click('.axer .btn'); await W(600); ok('点「重新选」直接打开强度' + T, /思考强度/.test(await page.textContent('.modal:not(.closing)'))); await page.click('.modal:not(.closing) [data-v="close"]'); await W(400);
 		/* AI 写的网页代码不执行 */
 		await page.fill('#axText', '给我看点代码'); await page.click('#axSend'); await W(4500);
 		{ const g = await page.evaluate(() => { const m = [...document.querySelectorAll('.axai .axm')].pop().getBoundingClientRect(), b = document.querySelector('.axbox').getBoundingClientRect(); return [Math.round(m.bottom), Math.round(b.top)]; }); ok('答完自己滑到底，模型名那行没被输入框压住' + T, g[0] <= g[1], g.join(' / ')); }
@@ -174,14 +174,14 @@ function zip(files) {
 		await page.click('[data-ax="plus"]'); await W(500); t = await page.textContent('.modal'); ok('加号：手机有拍照，电脑没有' + T, /照片和视频/.test(t) && /文件/.test(t) && /拍照/.test(t) === (w < 900), t); await lay('加号'); if (w === 390) await shot('plus'); await page.click('.modal [data-v="close"]'); await W(400);
 		/* 想了什么（12/24）：平时一行，点开看，想完留着 */
 		await page.fill('#axText', '想明白 再告诉我'); await page.click('#axSend'); await W(1700); t = await page.innerText('.axhk'); ok('在想：一行写想了几秒，内容收着' + T, /正在思考 \d 秒/.test(t) && !/先看电视/.test(t) && !(await page.$('.axth')), t); await shot('thinking'); await page.click('.axhk > summary'); await W(400); ok('点开看想到哪' + T, /先看电视走选择节点/.test(await page.innerText('.axhk'))); await lay('在想'); await W(3800);
-		t = await page.innerText('#axList'); ok('想完：写想了多久，点开的还开着，内容当文字' + T, /想了 4 秒/.test(t) && /再比延迟 <b>x<\/b>/.test(t) && /想好了/.test(t) && (await page.$$('.axhk')).length === 1, t.slice(-200)); await shot('thought');
+		t = await page.innerText('#axList'); ok('想完：写想了多久，点开的还开着，内容当文字' + T, /思考 4 秒/.test(t) && /再比延迟 <b>x<\/b>/.test(t) && /想好了/.test(t) && (await page.$$('.axhk')).length === 1, t.slice(-200)); await shot('thought');
 		/* 换模型、上限、权限：左下角点开「未听懂时交给」（12/24 かぐや，效果图-换模型）；换完还在这一层，马上写成新的 */
 		const top = '.modal:not(.closing)', menu = async () => { while (await page.$(top)) { await page.locator(top + ' [data-v="close"], ' + top + ' [data-v="false"]').last().click(); await W(450); } await page.click('[data-ax="menu"]'); await W(500); }, mt = async () => (await page.locator(top).last().innerText());
 		await menu(); await page.click(top + ' [data-k="model"]'); await W(800); ok('模型名单能搜' + T, (await page.$$(top + ' [data-m]')).length === 4); await page.fill(top + ' [data-q]', 'pro'); await W(100); await lay('换模型'); await shot('model'); await page.click(top + ' [data-m]'); await W(900); ok('换好模型，写厂家回的名字' + T, /deepseek-v4-pro/.test(await mt()) && /已更换 厂家返回的是 deepseek-v4-pro-1214/.test(await page.textContent('body')), await mt());
 		await page.click(top + ' [data-k="model"]'); await W(700); await page.click(top + ' [data-m="alias-x"]'); await W(800); ok('厂家给的是别的模型：先问，不自己换' + T, /厂家返回 real-y/.test(await mt()) && S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro'); await lay('厂家给的是别的'); if (w === 390) await shot('diff'); await page.click(top + ' [data-v="false"]'); await W(600); ok('点取消：还是原来的' + T, S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro' && /deepseek-v4-pro/.test(await mt()));
 		/* 思考强度 */
 		await menu(); t = (await page.$$eval(top + ' [data-ef]', (b) => b.map((x) => x.textContent).join('|'))); ok('思考强度 只列真有的几档，没有「中」' + T, /^自动\|关\|低\|/.test(t) && /最高$/.test(t) && !/中/.test(t), t); await lay('思考强度'); await shot('eff');
-		await page.click(top + ' [data-ef="max"]'); await W(800); ok('换好强度，写刚试的那次想了多少' + T, S.effs.pop() === 'max' && /已更换 想了 312 token/.test(await page.textContent('body')));
+		await page.click(top + ' [data-ef="max"]'); await W(800); ok('换好强度，写刚试的那次想了多少' + T, S.effs.pop() === 'max' && /已更换 思考 312 token/.test(await page.textContent('body')));
 		ok('写着现在是哪档' + T, (await page.textContent(top + ' [data-ef].on')) === '最高' && /DeepSeek 最高/.test(await page.textContent('.axmd'))); await page.click(top + ' [data-ef="low"]'); await W(800); ok('厂家不认：说用不了，还是原来那档' + T, /「低」不支持这个档位/.test(await page.textContent('body')) && S.list.find((x) => x.v === 'deepseek').ef === 'max' && (await page.textContent(top + ' [data-ef].on')) === '最高', await page.textContent(top + ' [data-ef].on'));
 		await page.click(top + ' [data-k="cap"]'); await W(600); await page.click(top + ' .mact:has-text("20 万")'); await W(700); ok('改上限' + T, S.cap === 200000 && /\/ 20 万 token/.test(await page.textContent('#axFt')));
 		await menu(); await page.click(top + ' [data-k="mode"]'); await W(900); t = await mt(); ok('权限跟 AI 连接器是同一个设置' + T, /AI 连接器也用这个设置/.test(t) && /只读/.test(t), t); await lay('权限'); if (w === 390) await shot('mode'); await page.click(top + ' [data-aim="ro"]'); await W(600); ok('改成只读' + T, S.mode === 'ro');

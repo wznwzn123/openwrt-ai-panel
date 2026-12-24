@@ -50,7 +50,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await W(4500);
 		const exp = new Date((NOW + 40 * 86400) * 1000), md = `${exp.getMonth() + 1}/${exp.getDate()}`;
 		let t = await page.textContent('#toast');
-		ok('更新完：提示条写「订阅已更新 · 剩多少，哪天到期」' + T, t.includes('订阅已更新 · 剩 270') && t.includes(md + ' 到期'), t);
+		ok('更新完：提示条写「订阅已更新 · 剩多少，哪天到期」' + T, t.includes('订阅已更新 · 剩余 270') && t.includes(md + ' 到期'), t);
 		await page.screenshot({ path: path.join(SHOT, `subflow-one-${w}${dark ? '-dark' : ''}.png`) });
 		// 订阅页：单个订阅的「更新」，快用完
 		S.info = { cfg29b6bc: { ok: true, upload: 0, download: 290 * G, total: 300 * G, expire: NOW + 3 * 86400 } };

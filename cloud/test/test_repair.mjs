@@ -44,7 +44,7 @@ await beat(R1, B0);
 let dv = await mine(A, R1.sub);
 ok('老版本路由器（心跳不报 fc）：账号页 fc 是 null（不显示「修复面板」）', dv && dv.fc === null && dv.repJob === null, JSON.stringify(dv).slice(0, 300));
 r = await call(A, '/api/account/repair', { sub: R1.sub });
-ok('老版本路由器：先更新到最新版', r.st === 409 && /太旧/.test(r.j.error || ''), JSON.stringify(r.j));
+ok('老版本路由器：先更新到最新版', r.st === 409 && /版本过低/.test(r.j.error || ''), JSON.stringify(r.j));
 await beat(R1, { ...B0, fc: 3, rp: '' });
 dv = await mine(A, R1.sub);
 ok('心跳报了改过 3 个：账号页显示', dv.fc === 3, JSON.stringify(dv).slice(0, 300));
@@ -119,7 +119,7 @@ for (let i = 0; i < 8; i++) {
 	if (r.st === 429) { lim = i; break; }
 	const j = r.j.job; await beat(R1, { ...B0, fc: 1, rp: j.id + ':fail' });
 }
-ok('一小时最多 6 次', lim != null && lim <= 6 && /太频繁/.test(r.j.error || ''), 'lim=' + lim + ' ' + JSON.stringify(r.j));
+ok('一小时最多 6 次', lim != null && lim <= 6 && /过于频繁/.test(r.j.error || ''), 'lim=' + lim + ' ' + JSON.stringify(r.j));
 
 // 到期：不能修
 await hub()._setOff(R1.sub, true, 'exp');

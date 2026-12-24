@@ -18,20 +18,20 @@ export function installXpage(Hub, { cf, host }) {
 		// 路由器（凭 RKEY）：把「子域名-x」指到本机某个端口（port=0 关掉）
 		devXTarget(a) { return this.lock(() => this._devXTarget(a)); },
 		async _devXTarget({ sub, rkey, port, https, ip }) {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 			port = +port || 0;
 			if (port && !PORT_OK(port)) return { st: 400, error: '这个端口不能开' };
 			ip = port && ip ? String(ip) : '';
 			if (ip && !LAN_IP(ip)) return { st: 400, error: '只能开家里局域网的设备' };
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || d.state !== 'ok') return { st: 404, error: '没有这台路由器' };
+			if (!d || d.state !== 'ok') return { st: 404, error: '路由器不存在' };
 			if (d.off) return { st: 403, error: '这台路由器的托管服务停用了' };
-			if (d.local || !d.tunnel) return { st: 409, error: '本地版没有隧道：在家里局域网直接打开' };
-			if (port && !(await this.hit('xh:' + sub, 60, 3600e3))) return { st: 429, error: '切换得太频繁了：一小时后再试' };
+			if (d.local || !d.tunnel) return { st: 409, error: '本地版没有隧道 请在家里局域网直接打开' };
+			if (port && !(await this.hit('xh:' + sub, 60, 3600e3))) return { st: 429, error: '切换过于频繁 请 1 小时后重试' };
 			const env = this.env, acc = env.CF_ACCOUNT_ID, xh = host(env, sub + X_SUFFIX);
 			if (port && !d.xdns) {
 				try { d.xdns = (await cf(env, 'POST', `/zones/${env.CF_ZONE_ID}/dns_records`, { type: 'CNAME', name: xh, content: d.tunnel + '.cfargotunnel.com', proxied: true, comment: 'cmcp x ' + sub })).id; }
-				catch (e) { return { st: 502, error: (e.codes || []).includes(81045) || /quota|limit|exceed/i.test(e.message || '') ? '官网的网址名额满了，暂时开不了' : '官网这边开不了：' + e.message }; }
+				catch (e) { return { st: 502, error: (e.codes || []).includes(81045) || /quota|limit|exceed/i.test(e.message || '') ? '官网的网址名额已满 暂时无法开启' : '官网开启失败 ' + e.message }; }
 				await this.ctx.storage.put('d:' + sub, d);
 			}
 			const svc = port ? (https ? 'https://' : 'http://') + (ip || '127.0.0.1') + ':' + port : 'http_status:404';
@@ -39,7 +39,7 @@ export function installXpage(Hub, { cf, host }) {
 			if (d.xdns) ing.push({ hostname: xh, service: svc, ...(https ? { originRequest: { noTLSVerify: true } } : {}) });
 			ing.push({ service: 'http_status:404' });
 			try { await cf(env, 'PUT', `/accounts/${acc}/cfd_tunnel/${d.tunnel}/configurations`, { config: { ingress: ing } }); }
-			catch (e) { return { st: 502, error: '官网这边切换不了：' + e.message }; }
+			catch (e) { return { st: 502, error: '官网切换失败 ' + e.message }; }
 			const t = port ? (ip ? ip + ':' + port : port) : 0;
 			d.xport = t; d.xat = Date.now();
 			await this.ctx.storage.put('d:' + sub, d);
@@ -49,16 +49,16 @@ export function installXpage(Hub, { cf, host }) {
 		// 6.0 第 55 项：加密通道的地址「子域名-w」，跟着家里的 IP 变（不走 Cloudflare 代理：手机直接连家里）；off 删掉
 		devWgDns(a) { return this.lock(() => this._devWgDns(a)); },
 		async _devWgDns({ sub, rkey, ip4, ip6, off }) {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || d.state !== 'ok') return { st: 404, error: '没有这台路由器' };
+			if (!d || d.state !== 'ok') return { st: 404, error: '路由器不存在' };
 			if (d.off) return { st: 403, error: '这台路由器的托管服务停用了' };
 			const env = this.env, wh = host(env, sub + W_SUFFIX), have = d.wdns || {};
 			if (!off) {
 				if (ip4 && !PUB4(ip4)) return { st: 400, error: '不是公网 IPv4' };
 				if (ip6 && !PUB6(ip6)) return { st: 400, error: '不是公网 IPv6' };
 				if (!ip4 && !ip6) return { st: 400, error: '没有公网地址' };
-				if (!(await this.hit('wd:' + sub, 30, 3600e3))) return { st: 429, error: '改得太频繁了：一小时后再试' };
+				if (!(await this.hit('wd:' + sub, 30, 3600e3))) return { st: 429, error: '更改过于频繁 请 1 小时后重试' };
 			}
 			const want = off ? {} : { A: ip4 || '', AAAA: ip6 || '' }, next = {};
 			try {
@@ -68,7 +68,7 @@ export function installXpage(Hub, { cf, host }) {
 					else if (ip) next[t] = (await cf(env, 'POST', `/zones/${env.CF_ZONE_ID}/dns_records`, { type: t, name: wh, content: ip, proxied: false, ttl: 60, comment: 'cmcp w ' + sub })).id;
 					else if (id) { try { await cf(env, 'DELETE', `/zones/${env.CF_ZONE_ID}/dns_records/${id}`); } catch (e) {} }
 				}
-			} catch (e) { return { st: 502, error: (e.codes || []).includes(81045) || /quota|limit|exceed/i.test(e.message || '') ? '官网的网址名额满了，暂时开不了' : '官网这边改不了：' + e.message }; }
+			} catch (e) { return { st: 502, error: (e.codes || []).includes(81045) || /quota|limit|exceed/i.test(e.message || '') ? '官网的网址名额已满 暂时无法开启' : '官网更改失败 ' + e.message }; }
 			if (Object.keys(next).length) d.wdns = next; else delete d.wdns;
 			await this.ctx.storage.put('d:' + sub, d);
 			return off ? { st: 200, ok: true } : { st: 200, ok: true, host: wh };
@@ -116,7 +116,7 @@ export async function xGate(req, sub, cfg) {
 	const ck = (req.headers.get('cookie') || '').split(/;\s*/).find((x) => x.startsWith(CK + '='));
 	// 值是「目标.到期.签名」，目标里可能有点（IP）：从后面拆
 	const parts = ck ? ck.slice(CK.length + 1).split('.') : [], s = parts.pop(), e = parts.pop(), p = parts.join('.');
-	if (!(await check(p || '', e || '', s))) return page(ck ? '链接过期了，或者已经切到别的页面' : '要从面板打开', 403);
+	if (!(await check(p || '', e || '', s))) return page(ck ? '链接已过期或已切换到其他页面' : '要从面板打开', 403);
 	// 放行到隧道（路由器上的那个页面）；把自己的 Cookie 拿掉，不给后面的页面看到
 	const h = new Headers(req.headers);
 	const rest = (req.headers.get('cookie') || '').split(/;\s*/).filter((x) => x && !x.startsWith(CK + '=')).join('; ');

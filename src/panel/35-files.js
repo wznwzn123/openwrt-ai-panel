@@ -46,8 +46,8 @@ async function fileSheet(kind, f) {
 async function fileSave(args) {
 	try { return await P('file_save', args); }
 	catch (e) {
-		if (/被别处改过|其他位置修改/.test(e.message) && !args.overwrite && await confirmBox('文件已在其他位置修改', e.message + '\n\n用当前内容覆盖？\n取消后重新打开可查看最新内容', '覆盖', true)) return fileSave({ ...args, overwrite: true });
-		if (/校验没通过|校验失败/.test(e.message) && !args.force && await confirmBox('格式检查未通过', e.message + '\n\n仍然保存？', '强制保存', true)) return fileSave({ ...args, force: true });
+		if (/被别处改过|其他位置修改/.test(e.message) && !args.overwrite && await confirmBox('文件已在其他位置修改', e.message + '\n覆盖后 其他位置的修改会丢失', '覆盖', true)) return fileSave({ ...args, overwrite: true });
+		if (/校验没通过|校验失败/.test(e.message) && !args.force && await confirmBox('格式检查未通过', e.message, '强制保存', true)) return fileSave({ ...args, force: true });
 		throw e;
 	}
 }
@@ -119,7 +119,7 @@ function renderBackup(box) {
 		<div class="sectitle"><b>备份</b></div>
 		<section class="card list">${BK.map(([k, t, d]) => `<button class="file" data-bk="${k}"><div><b>${t}</b>${d ? `<span class="muted">${d}</span>` : ''}</div><span class="pill blue">下载</span></button>`).join('')}</section>
 		<div class="sectitle"><b>恢复</b></div>
-		<section class="card"><p class="muted" style="margin-top:0">选择之前下载的 OpenClash 备份（.tar.gz 3MB 以内）\n恢复前自动保存当前设置</p><button class="btn primary" data-rs style="width:100%;padding:12px">从手机选择备份文件</button></section>
+		<section class="card"><p class="muted" style="margin-top:0">选择之前下载的 OpenClash 备份（.tar.gz 3MB 以内）<br>恢复前自动保存当前设置</p><button class="btn primary" data-rs style="width:100%;padding:12px">从手机选择备份文件</button></section>
 		<div class="sectitle"><b>重置</b></div>
 		<section class="card"><p class="muted" style="margin-top:0">将 OpenClash 的设置恢复为默认值 配置文件不会删除</p><button class="btn danger" data-reset style="width:100%;padding:12px">恢复默认设置</button></section>`;
 	box.onclick = async (e) => {
@@ -133,7 +133,7 @@ function renderBackup(box) {
 		}
 		if (e.target.closest('[data-reset]')) {
 			if (!(await confirmBox('恢复默认设置', 'OpenClash 将停止 所有插件设置恢复为默认值\n之后需要重新选择配置文件并启动\n当前设置自动备份到路由器', '继续', true))) return;
-			if (!(await confirmBox('再次确认', '将 OpenClash 恢复为默认设置？', '确定恢复', true))) return;
+			if (!(await confirmBox('再次确认', '当前的 OpenClash 设置会全部清除', '恢复默认设置', true))) return;
 			return busy(e.target.closest('[data-reset]'), async () => { await P('oc_reset', { confirm: 'RESET' }); toast('已恢复默认设置 OpenClash 已停止'); S.state = null; });
 		}
 	};

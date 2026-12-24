@@ -13,11 +13,11 @@ export function installMove(Hub) {
 		// 旧路由器：放密文
 		devMovePut(a) { return this.lock(() => this._devMovePut(a)); },
 		async _devMovePut({ sub, rkey, blob }) {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
-			if (typeof blob !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 400000) return { st: 400, error: '搬家包不对（太大或者格式不对）' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
+			if (typeof blob !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(blob) || blob.length > 400000) return { st: 400, error: '搬家包无效（过大或格式不正确）' };
 			const d = await this.ctx.storage.get('d:' + sub), owner = this.moveOwner(d);
 			if (!owner) return { st: 400, error: '这台路由器还没有主账号' };
-			if (!(await this.hit('mvp:' + sub, 10, 3600e3))) return { st: 429, error: '打包得太频繁了：一小时后再试' };
+			if (!(await this.hit('mvp:' + sub, 10, 3600e3))) return { st: 429, error: '打包过于频繁 请 1 小时后重试' };
 			// 重新打包：之前的搬家码作废
 			const old = await this.ctx.storage.get('mvs:' + sub);
 			if (old) await this.ctx.storage.delete('mv:' + old);
@@ -28,11 +28,11 @@ export function installMove(Hub) {
 		// 新路由器：拿密文（主账号要是同一个人）
 		devMoveGet(a) { return this.lock(() => this._devMoveGet(a)); },
 		async _devMoveGet({ sub, rkey, id }) {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
-			if (!(await this.hit('mvg:' + sub, 20, 3600e3))) return { st: 429, error: '试得太多了：一小时后再试' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
+			if (!(await this.hit('mvg:' + sub, 20, 3600e3))) return { st: 429, error: '尝试次数过多 请 1 小时后重试' };
 			const m = MV_RE.test(id || '') ? await this.ctx.storage.get('mv:' + id) : null;
-			if (!m || m.exp < Date.now()) return { st: 404, error: '搬家码不对或者过期了：在旧路由器上重新打包' };
-			if (m.from === sub) return { st: 400, error: '这就是旧路由器：在新路由器上输搬家码' };
+			if (!m || m.exp < Date.now()) return { st: 404, error: '搬家码错误或已过期 请在旧路由器上重新打包' };
+			if (m.from === sub) return { st: 400, error: '当前是旧路由器 请在新路由器上输入搬家码' };
 			const d = await this.ctx.storage.get('d:' + sub);
 			if (this.moveOwner(d) !== m.owner) return { st: 403, error: '只能搬到你自己账号下的路由器（两台的主账号要是同一个人）' };
 			const od = await this.ctx.storage.get('d:' + m.from);
@@ -41,9 +41,9 @@ export function installMove(Hub) {
 		// 新路由器搬完：家人转过来、搬家包删掉
 		devMoveDone(a) { return this.lock(() => this._devMoveDone(a)); },
 		async _devMoveDone({ sub, rkey, id, fam }) {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 			const m = MV_RE.test(id || '') ? await this.ctx.storage.get('mv:' + id) : null;
-			if (!m) return { st: 404, error: '搬家码不对或者过期了' };
+			if (!m) return { st: 404, error: '搬家码错误或已过期' };
 			const d = await this.ctx.storage.get('d:' + sub), od = await this.ctx.storage.get('d:' + m.from);
 			if (!d || this.moveOwner(d) !== m.owner) return { st: 403, error: '只能搬到你自己账号下的路由器' };
 			let moved = 0;
@@ -64,8 +64,8 @@ export function installMove(Hub) {
 			}
 			await this.ctx.storage.delete(['mv:' + id, 'mvs:' + m.from]);
 			const nm = (od && od.name) || m.from;
-			await this.rlog(sub, '📦', '从「' + nm + '」搬来了面板设置' + (moved ? '，家人 ' + moved + ' 个一起转过来了' : ''));
-			if (od) await this.rlog(m.from, '📦', '面板设置搬到了「' + (d.name || sub) + '」' + (moved ? '，家人也转过去了' : ''));
+			await this.rlog(sub, '📦', '从「' + nm + '」迁入面板设置' + (moved ? ' 包含 ' + moved + ' 位家人' : ''));
+			if (od) await this.rlog(m.from, '📦', '面板设置已迁移到「' + (d.name || sub) + '」' + (moved ? ' 包含家人' : ''));
 			return { st: 200, ok: true, fam: moved };
 		},
 	});

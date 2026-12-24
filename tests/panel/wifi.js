@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
 		const s1 = WIFI.sets[0]?.radios || [];
 		ok(`[${tag}] 只发改了的`, s1.length === 2 && s1.find((q) => q.id === 'radio0')?.channel === 11 && Object.keys(s1.find((q) => q.id === 'radio0')).length === 2 && s1.find((q) => q.id === 'radio1')?.ssid === '客厅' && s1.find((q) => q.id === 'radio1')?.key === 'Better-Pass-77', JSON.stringify(s1));
 		const ng = page.locator('.modal[data-ng]');
-		ok(`[${tag}] 弹出倒数卡片：还剩多少秒、先连上「客厅」`, (await ng.count()) === 1 && +(await ng.locator('[data-n]').textContent()) >= 88 && /先连上「客厅」/.test(await ng.textContent()));
+		ok(`[${tag}] 弹出倒数卡片：还剩多少秒、先连上「客厅」`, (await ng.count()) === 1 && +(await ng.locator('[data-n]').textContent()) >= 88 && /先连接「客厅」/.test(await ng.textContent()));
 		const bx = await ng.locator('.modalbox').boundingBox();
 		ok(`[${tag}] 卡片不占满屏幕（不超过 70%）`, bx && bx.height <= h * 0.7 && bx.width < w, JSON.stringify(bx));
 		await page.screenshot({ path: path.join(SHOT, `wifi-keep-${w}${dark ? '-dark' : ''}.png`) });
@@ -121,11 +121,11 @@ const server = http.createServer((req, res) => {
 		await cf2.locator('[data-v="true"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 只发开关`, JSON.stringify(WIFI.sets[0]?.radios) === JSON.stringify([{ id: 'radio0', on: false }, { id: 'radio1', on: false }]), JSON.stringify(WIFI.sets[0]));
 		await page.waitForTimeout(5000);
-		ok(`[${tag}] 不点：时间到卡片关掉，提示已改回`, !(await page.locator('.modal[data-ng]').count()) && /已恢复原来的名字 Wi-Fi 设置/.test(await toastT()), await toastT());
+		ok(`[${tag}] 不点：时间到卡片关掉，提示已改回`, !(await page.locator('.modal[data-ng]').count()) && /已恢复原来的 Wi-Fi 设置/.test(await toastT()), await toastT());
 		// 无无线
 		WIFI.reset(); WIFI.none = 'nocfg';
 		await page.reload(); await page.waitForTimeout(2000);
-		ok(`[${tag}] 无无线：说清楚原因，不显示保存`, /无无线配置/.test(await page.textContent('#wfBody')) && await page.locator('#wfBar').isHidden());
+		ok(`[${tag}] 无无线：说清楚原因，不显示保存`, /没有无线配置/.test(await page.textContent('#wfBody')) && await page.locator('#wfBar').isHidden());
 		await ctx.close();
 	}
 	// 子账号没有「完全控制」：看不到 Wi-Fi 页

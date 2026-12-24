@@ -60,7 +60,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			await page.goto('http://localhost:8196/panel/?p=me'); await W(1500);
 			await page.fill('#meBox [data-pw]', 'rootpw'); await page.click('#meBox [data-pwok]'); await W(1200);
 			ok('敏感信息：显示「登录验证后台密码 · 已开启」', /登录验证后台密码/.test(await page.textContent('#meBox')) && /已开启/.test(await page.textContent('#meBox [data-mp="kpw"]')));
-			ok('敏感信息：自建版也能看到「登录着的设备」', /登录着的设备/.test(await page.textContent('#meBox')) && /登录地址 \+ 路由器密码/.test(await page.textContent('#meBox')));
+			ok('敏感信息：自建版也能看到「已登录的设备」', /已登录的设备/.test(await page.textContent('#meBox')) && /登录地址 \+ 路由器密码/.test(await page.textContent('#meBox')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'loginpw-me.png'), fullPage: true });
 			await page.click('#meBox [data-mp="kpw"]'); await W(400);
 			ok('关掉前先确认，说清楚后果', /拥有登录地址即可登录新手机/.test(await page.textContent('.modal')));

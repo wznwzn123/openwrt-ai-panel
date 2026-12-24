@@ -69,7 +69,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 
 		/* 换手机、两台手机 */
 		const p1 = page; await phone(); await open(3200); ok('换手机：最近那段直接看到' + T, (await seq()).includes('关灯') && (await seq()).includes('暂停小米平板半小时'), await seq()); ok('别的手机上做的事，这台没有撤销按钮' + T, !(await page.locator('#axList button:has-text("撤销")').count())); await lay('换手机'); await shot('newphone');
-		await say('开灯', 1200); await sync(); const p2 = page; page = p1; await page.click('.kytk'); await W(600); await sync(900); ok('另一台说的，这台接上了' + T, (await seq()).includes('开灯'), await seq());
+		await say('开灯', 1200); await sync(); const p2 = page; page = p1; await page.click('.kytk'); await W(600); await sync(900); ok('另一台说的，这台接上了' + T, (await seq()).includes('开启指示灯'), await seq());
 		page = p2; await page.click('[data-ax="new"]'); await W(500); await say('暂停客厅电视半小时', 1300); await sync(); await page.click('[data-ax="hist"]'); await W(900); ok('以前的对话：两段，写着存在哪' + T, (await page.$$('.modal .axh')).length === 2 && /云端加密保存/.test(await page.textContent('.modal'))); await lay('以前的对话'); await shot('hist');
 		await page.click('.modal .axh:nth-child(2) [data-o]'); await W(900); ok('点一段就看那段' + T, (await seq()).includes('关灯') && !(await seq()).includes('暂停客厅电视半小时'));
 		await page.click('[data-ax="hist"]'); await W(900); await page.click('.modal .axh:nth-child(2) [data-d]'); await W(600); ok('删一段先问' + T, /无法恢复/.test(await page.locator('.modal').last().innerText())); await shot('del'); await page.locator('.modal').last().locator('.btn:has-text("删掉")').last().click(); await W(900); ok('删了：云端也没了，正看着的回到首页' + T, (await page.$$('.modal .axh')).length === 1 && !/关灯/.test(JSON.stringify(C.pcs().filter((x) => x.k === 'k'))) && !!(await page.$('.axhi')), C.pcs());
@@ -77,7 +77,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		C.api('talk_clear', { all: true }); await sync(900); ok('另一台清空了：这台也清掉' + T, !(await st()).p.length && !C.l.length && !/继续上次对话/.test(await body()), await st()); await p2.context().close();
 
 		/* 没网先放手机 */
-		C.err = '无法连接官网'; await say('关灯', 1200); await sync(); ok('存不上：先放手机，编号是 0' + T, (await st()).p[0].s === 0 && !C.l.length); C.err = ''; await sync(); ok('通了补上' + T, C.l.length === 1 && (await st()).p[0].s > 0); C.drop = true; await say('开灯', 1200); await sync(); await open(); ok('路由器都无法连接 刷新后还在手机里' + T, (await seq()).includes('开灯')); C.drop = false; await sync(); ok('没有存重' + T, C.pcs().filter((x) => x.x[0].u === '开灯').length === 1, C.pcs()); await ctx.close(); await p1.context().close();
+		C.err = '无法连接官网'; await say('关灯', 1200); await sync(); ok('存不上：先放手机，编号是 0' + T, (await st()).p[0].s === 0 && !C.l.length); C.err = ''; await sync(); ok('通了补上' + T, C.l.length === 1 && (await st()).p[0].s > 0); C.drop = true; await say('开灯', 1200); await sync(); await open(); ok('路由器都无法连接 刷新后还在手机里' + T, (await seq()).includes('开启指示灯')); C.drop = false; await sync(); ok('没有存重' + T, C.pcs().filter((x) => x.x[0].u === '开灯').length === 1, C.pcs()); await ctx.close(); await p1.context().close();
 
 		/* 跟 AI 的 */
 		reset(); await phone(); await open(); await say('暂停小米平板半小时', 1300); await say('电视晚上看视频老卡 为什么', 2600); ok('かぐや说到一半交给 AI：同一段' + T, S.hist.length === 1 && /第 1 次回答/.test(await body()), [S.sent, S.hist]); await W(4600); await sync(); P = C.pcs(); ok('两边的排得回去' + T, new Set(P.map((x) => x.c)).size === 1 && P.some((x) => x.k === 'a') && P.some((x) => x.k === 'k'), P);

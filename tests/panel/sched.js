@@ -34,7 +34,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8180/panel/?p=auto'); await W(1800);
-		ok('特色功能里有「定时」：定时重启、定时关闭 Wi-Fi，都关着' + T, (await page.locator('#scBox .schrow').count()) === 2 && !(await page.isChecked('[data-sch-on="reboot"]')) && /关着/.test(await page.textContent('#scBox')));
+		ok('特色功能里有「定时」：定时重启、定时关闭 Wi-Fi，都关着' + T, (await page.locator('#scBox .schrow').count()) === 2 && !(await page.isChecked('[data-sch-on="reboot"]')) && /已关闭/.test(await page.textContent('#scBox')));
 		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await page.locator('#scBox').screenshot({ path: path.join(SHOT, `sched-${w}${dark ? '-dark' : ''}.png`) });
 		// 打开定时重启：弹设置

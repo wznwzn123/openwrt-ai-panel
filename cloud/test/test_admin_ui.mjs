@@ -248,7 +248,7 @@ for (const [dn, dv] of Object.entries(DEV)) for (const dark of [false, true]) {
 		await page.fill('input[placeholder="搜码、IP、邮箱"]', ''); await W(300);
 		// 登录记录：有管理后台密钥错的记录（带 IP）
 		await page.goto(B + '/admin#/logins'); await W(1000);
-		ok('登录记录：账号登录失败、管理后台密钥错都在' + sfx, /没有这个账号/.test(await page.textContent('.content')) && /密钥不对/.test(await page.textContent('.content')));
+		ok('登录记录：账号登录失败、管理后台密钥错都在' + sfx, /账号不存在/.test(await page.textContent('.content')) && /密钥不对/.test(await page.textContent('.content')));
 		// 访问统计
 		await page.goto(B + '/admin#/visits'); await W(1500);
 		ok('访问统计：首页、账号页、查进度都有次数，有访客 IP' + sfx, /首页/.test(await page.textContent('.content')) && /账号页/.test(await page.textContent('.content')) && (await page.locator('.content td .mono').count()) >= 1);

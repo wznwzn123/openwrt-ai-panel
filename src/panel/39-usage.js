@@ -114,7 +114,7 @@ function usHead(d) {
 		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">未开启</span></div>
 			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)} 无法记录网站${d.oaf === 'fwx' ? '' : ' 识别的 App 不完整'} 流量正常统计</div>` : ''}
 			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行 请在结束后开启</div>' : ''}
-			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>打开</button></section>`;
+			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>开启</button></section>`;
 	}
 	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
 	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
@@ -135,7 +135,7 @@ function usList(d, tbl) {
 async function usClick(e) {
 	const t = e.target;
 	if (t.closest('[data-uson]')) {
-		if (!(await confirmBox('开启上网统计', '路由器会记录全家每台设备访问的网址\n仅保存今天的记录 存放在路由器内存中 不上传\n开启时 DNS 中断不到 1 秒', '打开'))) return;
+		if (!(await confirmBox('开启上网统计', '路由器会记录全家每台设备访问的网址\n仅保存今天的记录 存放在路由器内存中 不上传\n开启时 DNS 中断不到 1 秒', '开启'))) return;
 		return busy(t.closest('[data-uson]'), async () => { await P('usage_set', { on: true }, 40000); toast('已开启 1–2 分钟后有记录'); await loadUsage(); }, '正在开启…');
 	}
 	if (t.closest('[data-usoff]')) {

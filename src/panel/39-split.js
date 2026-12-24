@@ -222,11 +222,11 @@ async function splChoose(title, cur, extra, lock) {
 	const regs = Object.keys(by).sort((a, b) => (a === '?') - (b === '?') || by[b].length - by[a].length);
 	const rn = (r) => SPL_REG[r] || (r === '?' ? '其他' : r);
 	const ms = (n) => n.p ? '<span class="spcms x">订阅合集中的不能选择</span>' : n.d > 0 ? `<span class="spcms ${splMsC(n.d)}">${n.d} ms</span>` : live && n.d === 0 ? '<span class="spcms x">无法连接</span>' : '';
-	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">失效时切换到它</span>' : ''}${sk.includes(n.n) ? '<span class="spctag no">不切换到 </span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
+	const row = (n) => { const sel = n.n === c, off = n.p || !!lock; return `<button class="spcn${sel ? ' on' : ''}${live && n.d === 0 && !n.p ? ' dim' : ''}" type="button" data-q="${esc((n.n + ' ' + rn(n.reg)).toLowerCase())}"${off ? ' disabled' : ` data-v="o:${esc(n.n)}"`}><span class="ell">${esc(n.n)}</span>${n.n === nxt ? '<span class="spctag">失效时切换到它</span>' : ''}${sk.includes(n.n) ? '<span class="spctag no">不切换</span>' : ''}${ms(n)}${sel ? '<span class="splck">✓</span>' : ''}</button>`; };
 	const ord = (l) => l.slice().sort((a, b) => (!!a.p - !!b.p) || ((a.d > 0 ? a.d : 1e9) - (b.d > 0 ? b.d : 1e9)));
 	const list = regs.map((r) => `<div class="spcg" data-rg="${esc(r)}"><div class="mgt">${esc(rn(r))}</div><div class="spcrows">${ord(by[r]).map(row).join('')}</div></div>`).join('');
 	const chips = regs.length > 1 ? `<div class="chips spcchips"><button class="chip on" type="button" data-rf="">全部 ${nodes.length}</button>${regs.map((r) => `<button class="chip" type="button" data-rf="${esc(r)}">${esc(rn(r))} ${by[r].length}</button>`).join('')}</div>` : '';
-	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排 · ' : ''}${nodes.length} 个</span></div>
+	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排序 · ' : ''}${nodes.length} 个</span></div>
 		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜索节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜索节点名或地区">${chips}</div>
 		<div class="spclist">${list}<div class="empty spcnone" hidden>未找到</div></div>` : '';
 	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>

@@ -130,7 +130,7 @@ async function swUnit() {
 	ok('有「手机通知」卡片，显示未开启', (await page.textContent('#pushPill')) === '未开启' && (await page.locator('[data-pushon]').count()) === 1);
 	ok('说明会推送哪些情况', /断电、断网/.test(await page.textContent('#pushCard')));
 	ok('微信推送放在前面，标「推荐」，有获取 token 的步骤', /微信推送\s*推荐/.test(await page.textContent('#pushCard')) && /pushplus\.plus/.test(await page.textContent('#pushCard')) && (await page.locator('[data-wxin]').count()) === 1);
-	ok('浏览器通知说明 Edge 收不到', /Edge 不再收到尝鲜版/.test(await page.textContent('#pushCard')));
+	ok('浏览器通知说明 Edge 收不到', /安卓 Edge 无法接收 请使用 Chrome/.test(await page.textContent('#pushCard')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-01-off.png') });
 
 	// 微信：先填个错的
@@ -232,13 +232,13 @@ async function swUnit() {
 		await p.fill('[data-botsec]', 'SECabc123'); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-fill-${w}${dark ? '-dark' : ''}.png`) });
 		await p.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { pushed: true } }))); await p.waitForTimeout(600);
 		ok(T + '切出去复制再回来，重新画了也不丢正在填的', (await p.inputValue('[data-botin]')) === DT && (await p.inputValue('[data-botsec]')) === 'SECabc123' && (await p.locator('[data-botsec]').isVisible()));
-		CL.botErr = '关键词对不上，在机器人的安全设置里加一个关键词「路由器」'; await p.click('[data-boton]'); await p.waitForTimeout(700);
-		ok(T + '发不出去：写原因，填的还在', /加一个关键词「路由器」/.test(await p.textContent('#toast')) && (await p.inputValue('[data-botin]')) === DT && (await p.textContent('#pushPill')) === '未开启');
+		CL.botErr = '关键词不匹配 请在机器人的安全设置中添加关键词「路由器」'; await p.click('[data-boton]'); await p.waitForTimeout(700);
+		ok(T + '发不出去：写原因，填的还在', /添加关键词「路由器」/.test(await p.textContent('#toast')) && (await p.inputValue('[data-botin]')) === DT && (await p.textContent('#pushPill')) === '未开启');
 		CL.botErr = null; await p.click('[data-boton]'); await p.waitForTimeout(700); const last = CL.calls.filter((x) => x.op === 'bot').pop();
 		ok(T + '开启：写哪家、网址最后 4 位、上一条，网址不留在页面上', last.bot === DT && last.sec === 'SECabc123' && /钉钉/.test(await txt()) && /网址 …a1b2/.test(await txt()) && /已发送到群/.test(await txt()) && !(await p.content()).includes('a1b2a1b2') && (await p.textContent('#pushPill')) === '已开启' && await fits());
 		await p.locator('[data-bottest]').scrollIntoViewIfNeeded(); await p.waitForTimeout(2600); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-on-${w}${dark ? '-dark' : ''}.png`) });
-		CL.botErr = '网址不对，或者机器人已经删了'; await p.click('[data-bottest]'); await p.waitForTimeout(700);
-		ok(T + '发测试失败：写原因', /机器人已经删了/.test(await p.textContent('#toast')) && /发送失败：网址不对，或者机器人已经删了/.test(await txt()) && await fits());
+		CL.botErr = '网址无效或机器人已删除'; await p.click('[data-bottest]'); await p.waitForTimeout(700);
+		ok(T + '发测试失败：写原因', /机器人已删除/.test(await p.textContent('#toast')) && /发送失败 网址无效或机器人已删除/.test(await txt()) && await fits());
 		CL.botErr = null; await p.click('[data-bottest]'); await p.waitForTimeout(700); ok(T + '又好了：不再写失败', !/发送失败/.test(await txt()) && /已发送到群/.test(await p.textContent('#toast')));
 		await p.click('[data-botoff]'); await p.waitForTimeout(700); ok(T + '关闭', CL.bot.on === false && (await p.locator('[data-botin]').count()) === 1 && (await p.inputValue('[data-botin]')) === '' && (await p.textContent('#pushPill')) === '未开启');
 		if (w === 390) { CL.nobot = 1; await p.reload(); await settle(p, 2500); ok('云端还没更新（没有群机器人）：不显示这一块', !/群机器人/.test(await txt()) && /微信推送/.test(await txt())); CL.nobot = 0; }

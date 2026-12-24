@@ -52,7 +52,7 @@ ok('没确认本人：不能发加入码', (await fam(R1, 'join_create', { uid: 
 ok('别的路由器的钥匙：不行', (await post('/api/dev/fam/members', { sub: R1.sub, rkey: 'x'.repeat(32), uid: ua })).st === 403);
 env.RESEND_API_KEY = 're_test';
 ok('发确认验证码到主账号邮箱', (await fam(R1, 'sudo_code', { uid: ua })).j.mail === 'al***@x.com' && MAIL.slice(-1)[0].to[0] === 'alice@x.com');
-ok('验证码错：不给凭证', (await fam(R1, 'sudo', { uid: ua, code: lastCode() === '111111' ? '222222' : '111111' })).j.error === '验证码不对');
+ok('验证码错：不给凭证', (await fam(R1, 'sudo', { uid: ua, code: lastCode() === '111111' ? '222222' : '111111' })).j.error === '验证码错误');
 let SU = (await fam(R1, 'sudo', { uid: ua, code: lastCode() })).j.sudo;
 ok('验证码对：拿到 10 分钟的凭证', /^[a-z2-9]{24}$/.test(SU || ''));
 ok('凭证不能拿去给别的账号用', (await fam(R1, 'join_create', { uid: ub, sudo: SU, name: 'x' })).j.sudo === true);
@@ -72,7 +72,7 @@ ok('凭证不能拿去给别的账号用', (await fam(R1, 'join_create', { uid: 
 	await S().delete('r:su1:' + ua);
 	await fam(R1, 'sudo_code', { uid: ua });
 	const w = (await fam(R1, 'sudo', { uid: ua, code: lastCode() === '111111' ? '222222' : '111111', want: 'secret' })).j;
-	ok('验证码错、要敏感信息：不给凭证也不给敏感信息', w.error === '验证码不对' && !w.secret && !w.sudo);
+	ok('验证码错、要敏感信息：不给凭证也不给敏感信息', w.error === '验证码错误' && !w.secret && !w.sudo);
 	const w2 = (await fam(R1, 'sudo', { uid: ua, code: lastCode() })).j;
 	ok('没要敏感信息：照旧只回凭证', /^[a-z2-9]{24}$/.test(w2.sudo || '') && w2.secret === undefined);
 	SU = w2.sudo;
@@ -88,7 +88,7 @@ ok('家人加入成功', (await call(B, '/api/account/fam/join', { code: jc.code
 ok('主账号收到「谁加入了」的邮件', MAIL.length === n0 + 1 && MAIL.slice(-1)[0].to[0] === 'alice@x.com' && /加入了/.test(MAIL.slice(-1)[0].subject));
 dv = (await call(B, '/api/account/me')).j.devs.find((x) => x.sub === R1.sub);
 ok('子账号的「我的路由器」：标着子账号、主账号是谁、有什么权限', dv && dv.role === 'sub' && dv.owner && dv.owner.name === 'al***' && JSON.stringify(dv.perms) === '["msg","node","speed"]', JSON.stringify(dv));
-ok('加入码只能用一次', /不对或已过期/.test((await call(C, '/api/account/fam/join', { code: jc.code })).j.error || ''));
+ok('加入码只能用一次', /错误或已过期/.test((await call(C, '/api/account/fam/join', { code: jc.code })).j.error || ''));
 ok('主账号不能加入自己的路由器', await (async () => { const x = (await fam(R1, 'join_create', { uid: ua, sudo: SU, name: 'x' })).j; const r = await call(A, '/api/account/fam/join', { code: x.code }); await fam(R1, 'join_cancel', { uid: ua, sudo: SU, code: x.code }); return /主账号/.test(r.j.error || ''); })());
 // 过期的加入码
 { const x = (await fam(R1, 'join_create', { uid: ua, sudo: SU, name: 'x' })).j; const v = await S().get('jc:' + x.code); v.exp = Date.now() - 1; await S().put('jc:' + x.code, v); ok('过期的加入码：不能用', /过期/.test((await call(C, '/api/account/fam/join', { code: x.code })).j.error || '')); }
@@ -129,7 +129,7 @@ ok('成员列表：主账号、子账号（邮箱打码）', mem.owner.uid === u
 jc = (await fam(R1, 'join_create', { uid: ua, sudo: SU, name: '卡罗', perms: [] })).j;
 await call(C, '/api/account/fam/join', { code: jc.code });
 ok('子账号自己退出', (await call(C, '/api/account/fam/leave', { sub: R1.sub })).j.ok && !(await call(C, '/api/account/me')).j.devs.some((x) => x.sub === R1.sub) && /退出/.test(MAIL.slice(-1)[0].subject));
-ok('主账号不能直接退出', /转给别人/.test((await call(A, '/api/account/fam/leave', { sub: R1.sub })).j.error || ''));
+ok('主账号不能直接退出', /转让主账号/.test((await call(A, '/api/account/fam/leave', { sub: R1.sub })).j.error || ''));
 // 移除子账号
 jc = (await fam(R1, 'join_create', { uid: ua, sudo: SU, name: 'D' })).j; await call(D, '/api/account/fam/join', { code: jc.code });
 ok('主账号移除子账号：他的账号里就没有这台了，还发邮件告诉他', (await fam(R1, 'sub_remove', { uid: ua, sudo: SU, target: ud })).j.ok && !(await call(D, '/api/account/me')).j.devs.some((x) => x.sub === R1.sub) && MAIL.slice(-1)[0].to[0] === 'dave@x.com');
@@ -148,7 +148,7 @@ op = (await call(D, '/api/account/fam/open', { sub: R2.sub })).j;
 ok('老路由器绑了 3 个账号：打开面板先要选主账号，列出这 3 个人', op.pick === true && op.users.length === 3 && !op.url);
 ok('选主账号：验证码发到被选的人邮箱', (await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ue })).j.mail === 'ev***@x.com' && MAIL.slice(-1)[0].to[0] === 'eve@x.com');
 ok('只能从已绑定的人里选', /只能从/.test((await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ua })).j.error || ''));
-ok('验证码错：不算', (await call(D, '/api/account/fam/pick', { sub: R2.sub, code: '000000' })).j.error === '验证码不对');
+ok('验证码错：不算', (await call(D, '/api/account/fam/pick', { sub: R2.sub, code: '000000' })).j.error === '验证码错误');
 await S().delete('r:pk1:' + R2.sub); await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ue });
 const n1 = MAIL.length;
 ok('验证码对：选好了', (await call(D, '/api/account/fam/pick', { sub: R2.sub, code: lastCode() })).j.ok === true);

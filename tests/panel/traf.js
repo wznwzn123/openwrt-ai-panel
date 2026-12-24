@@ -35,7 +35,7 @@ const server = http.createServer((req, res) => {
 		ok(T + '打开流量统计页', (await page.textContent('#pageTitle')) === '流量统计');
 		if (dark) {
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'traf-01-dark.png') });
-			const keep3 = TFD.d; TFD.d = { ...keep3, acct: 'nft', nx: { [keep3.today]: 1 }, warn: '开着「NSS 硬件加速」：被加速的流量数不到，每台设备的用量会偏少' };
+			const keep3 = TFD.d; TFD.d = { ...keep3, acct: 'nft', nx: { [keep3.today]: 1 }, warn: '已开启「NSS 硬件加速」 被加速的流量数不到，每台设备的用量会偏少' };
 			await page.click('#statusPill'); await page.waitForTimeout(1200);
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'traf-03-nx-390-dark.png'), fullPage: true });
 			TFD.d = keep3; await ctx.close(); continue;
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
 		ok('顶部显示今天用量', /^今天 4\.9\d? GB$/.test(await page.textContent('#tfPill')), await page.textContent('#tfPill'));
 		const names = await page.$$eval('.tfrow .tfn b:first-child', (e) => e.map((x) => x.textContent));
 		ok('按设备从多到少排', names[0] === 'iPhone' && names[1] === 'TV', names.join(','));
-		ok('路由器自己、断开的连接、不认识的设备都有名字', names.includes('路由器自己') && names.includes('已断开的连接') && names.includes('未知设备 00:01'), names.join(','));
+		ok('路由器自己、断开的连接、不认识的设备都有名字', names.includes('路由器本身') && names.includes('已断开的连接') && names.includes('未知设备 00:01'), names.join(','));
 		ok('14 天柱状图', (await page.locator('.tfcol').count()) === 14 && (await page.locator('.tfcol.in').count()) === 1);
 		ok('柱状图下标日期，今天加粗', (await page.textContent('.tfx span.now')) === '29');
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'traf-01.png'), fullPage: true });
@@ -71,7 +71,7 @@ const server = http.createServer((req, res) => {
 			const reload = async () => { await page.click('#statusPill'); await page.waitForTimeout(1200); };
 			TFD.d = { ...keep2, acct: 'nft', warn: null, nx: {} }; await reload();
 			ok('防火墙计数：分开显示走代理和直连，不再写「没运行时算不到」', /走代理/.test(await body()) && !/未运行时的流量不计入/.test(await body()));
-			TFD.d = { ...keep2, acct: 'nft', nx: { [td]: 1 }, warn: '开着「Turbo ACC（快速转发）」：被加速的流量数不到，每台设备的用量会偏少' }; await reload();
+			TFD.d = { ...keep2, acct: 'nft', nx: { [td]: 1 }, warn: '已开启「Turbo ACC（快速转发）」 被加速的流量数不到，每台设备的用量会偏少' }; await reload();
 			const b2 = await body();
 			ok('用 PassWall 等的日子：只显示总数，不分走代理和直连', (await page.locator('#tfBody .tfleg, #tfBody .tfsplit').count()) === 0 && !/代理 [0-9]/.test(b2) && /的日期不区分代理和直连/.test(b2) && /↓ /.test(b2), b2.slice(0, 300));
 			ok('开着绕过内核的加速：提示数不全', /Turbo ACC/.test(b2));

@@ -106,7 +106,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	const dbg0 = await page.evaluate(() => JSON.stringify(history.state) + ' len=' + history.length + ' bar=' + (document.querySelector('#setBody .savebar, .savebar') ? document.querySelector('.savebar').className : '-'));
 	await back(page);
 	const ask = await page.locator('.modal:not(.closing)').textContent().catch(() => '');
-	ok('有没保存的修改时后退：先问，不直接丢掉', /没保存的修改/.test(ask) && (await title(page)) === '插件设置', ask + ' | ' + dbg0 + ' | ' + page.url() + ' ' + (await title(page).catch(() => '?')));
+	ok('有没保存的修改时后退：先问，不直接丢掉', /未保存的修改/.test(ask) && (await title(page)) === '插件设置', ask + ' | ' + dbg0 + ' | ' + page.url() + ' ' + (await title(page).catch(() => '?')));
 	await page.click('.modal:not(.closing) [data-v="false"]', { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(500);
 	ok('选「取消」：还在插件设置页', (await title(page)) === '插件设置' && (await page.locator('.modal:not(.closing)').count()) === 0);
 	await back(page);

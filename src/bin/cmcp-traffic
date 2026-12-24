@@ -169,7 +169,7 @@ function acct_off() {
 }
 // 读一次：{ mode, add: { MAC: [上传, 下载] }, warn }；用不了返回 { mode: 'none' }
 function acct_read(devs) {
-	let mode = amode(), a = accel(), warn = a ? '开着「' + a + '」：被加速的流量无法统计 每台设备的用量会偏少' : null;
+	let mode = amode(), a = accel(), warn = a ? '已开启「' + a + '」 被加速的流量无法统计 每台设备的用量会偏少' : null;
 	if (mode == 'none') return { mode, add: null, warn };
 	let st = L.readj(AS, null);
 	if (type(st) != 'object' || st.mode != mode) st = { mode };

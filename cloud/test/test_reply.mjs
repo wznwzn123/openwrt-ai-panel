@@ -43,7 +43,7 @@ const f0 = globalThis.fetch; globalThis.fetch = async (input, init = {}) => { co
 let T = Date.now(); Date.now = () => T;
 env.ADMIN_EMAIL = 'boss@x.com';
 const H = hub();
-// 6.0 第 67 项：官网报告问题要先登录官网账号（安装失败上报不用）。这里用一个登录着的账号 rep@x.com 报告
+// 6.0 第 67 项：官网报告问题要先登录官网账号（安装失败上报不用）。这里用一个已登录的账号 rep@x.com 报告
 const RUID = 'r' + 'p'.repeat(9), RSID = 'c'.repeat(32);
 await H.ctx.storage.put('u:' + RUID, { uid: RUID, email: 'rep@x.com', devs: [], sids: [RSID] });
 await H.ctx.storage.put('s:' + RSID, { uid: RUID, exp: Date.now() + 3650 * DAY, kid: 'k2', at: Date.now(), last: Date.now() });
@@ -142,7 +142,7 @@ j = await (await st(code)).json();
 ok('[查询] 再标已修复但没写说明：显示已修复，回复是上一条说明', j.done === 1 && j.reply === '还有一种情况没修好', JSON.stringify(j));
 
 // 编号不对、格式不对
-r = await st('abcd2345'); ok('[查询] 不存在的编号：404，说清楚', r.status === 404 && /没有这个编号/.test((await r.json()).error));
+r = await st('abcd2345'); ok('[查询] 不存在的编号：404，说清楚', r.status === 404 && /编号(不存在|错误或已删除)/.test((await r.json()).error));
 r = await st('../admin'); ok('[查询] 格式不对：404', r.status === 404);
 r = await st('abc'); ok('[查询] 太短：404', r.status === 404);
 

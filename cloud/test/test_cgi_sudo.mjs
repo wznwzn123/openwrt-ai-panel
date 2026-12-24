@@ -1,4 +1,4 @@
-// 6.0 第 63 项：敏感信息只有一个入口——路由器这边没确认本人就不返回登录密钥、AI 连接器地址、平板网址、登录着的手机
+// 6.0 第 63 项：敏感信息只有一个入口——路由器这边没确认本人就不返回登录密钥、AI 连接器地址、平板网址、已登录的手机
 // 托管版用官网发的凭证（邮箱验证码），自建版 / 应急登录用路由器后台密码换的凭证
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_fam.mjs
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -74,7 +74,7 @@ const err = (r) => (r && r.error && r.error.message) || '';
 // ---------- 托管版：没确认本人，什么钥匙都拿不到 ----------
 ok('[托管] AI 连接器地址：没确认本人不给', /请先验证身份/.test(err(await call(devA, 'ckey_info'))));
 ok('[托管] 平板网址：没确认本人不给', /请先验证身份/.test(err(await call(devA, 'tablet_url'))));
-ok('[托管] 登录着的手机：没确认本人不给', /请先验证身份/.test(err(await call(devA, 'device_list'))));
+ok('[托管] 已登录的手机：没确认本人不给', /请先验证身份/.test(err(await call(devA, 'device_list'))));
 ok('[托管] 移除别的手机：没确认本人不行', /请先验证身份/.test(err(await call(devA, 'device_remove', { id: devB.slice(0, 8) }))) && !!devs()[devB.slice(0, 8)]);
 ok('[托管] 更换登录密钥：没确认本人不行，密钥没变', /请先验证身份/.test(err(await call(devA, 'rotate_key', { confirm: 'ROTATE' }))) && JSON.parse(fs.readFileSync(ETC + '/config.json', 'utf8')).token === TOKEN);
 ok('[托管] 乱写的凭证不行', /请先验证身份/.test(err(await call(devA, 'ckey_info', { sudo: 'abcdefghijkmnpqrstuvwxyz' }))));
@@ -84,7 +84,7 @@ ok('[托管] 云端信息里不再带平板网址（只说有没有）', !/beat\
 const suA = (await call(devA, 'fam', { op: 'sudo', code: '' })).result.sudo;
 const ck = await call(devA, 'ckey_info', { sudo: suA });
 ok('[托管] 确认本人后：连接器地址给了（测试环境没有专属网址，所以是空的）', ck.result && ck.result.ai === true && !ck.error, JSON.stringify(ck));
-ok('[托管] 确认本人后：登录着的手机给了', ((await call(devA, 'device_list', { sudo: suA })).result || {}).list?.length >= 2);
+ok('[托管] 确认本人后：已登录的手机给了', ((await call(devA, 'device_list', { sudo: suA })).result || {}).list?.length >= 2);
 ok('[托管] 凭证记在路由器上，只认发给的那台手机', JSON.parse(fs.readFileSync('/tmp/cmcp_sudo.json', 'utf8'))[suA]?.dev === devA.slice(0, 8));
 ok('[托管] 同一个账号的另一台手机拿这个凭证也不行', /请先验证身份/.test(err(await call(devA2, 'ckey_info', { sudo: suA }))));
 const suB = (await call(devB, 'fam', { op: 'sudo', code: '' })).result.sudo;

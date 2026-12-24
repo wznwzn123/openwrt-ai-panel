@@ -161,7 +161,7 @@ const M = {
 	async chatAnon({ ip, name, model }) {
 		try { await this.spike('anon'); } catch (e) {}
 		// IPv6 按 /64 网段算同一个网络（一户人家的地址可以随便换）
-		if (!(await this.hit('can:' + ipGroup(ip), 5, DAY))) return { st: 429, error: '今天建的对话太多了，明天再试' };
+		if (!(await this.hit('can:' + ipGroup(ip), 5, DAY))) return { st: 429, error: '今天新建的对话过多 请明天重试' };
 		const cid = rnd(12), ckey = rnd(32);
 		await this.ctx.storage.put('ca:' + cid, { kh: await sha(ckey), at: Date.now(), name: clip(name, 40), model: clip(model, 60) });
 		return { st: 200, ok: true, cid, ckey };
@@ -200,17 +200,17 @@ const M = {
 		let im = null;
 		if (img) {
 			const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
-			if (!m) return { st: 400, error: '图片格式不对（只支持 JPG、PNG、WebP）' };
+			if (!m) return { st: 400, error: '图片格式不支持 请使用 JPG、PNG 或 WebP' };
 			let u8; try { u8 = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)); } catch (e) { return { st: 400, error: '图片读不出来' }; }
-			if (!u8.length || u8.length > CHAT_IMG) return { st: 400, error: '图片太大了（最大 1MB）' };
+			if (!u8.length || u8.length > CHAT_IMG) return { st: 400, error: '图片过大 最大 1 MB' };
 			im = { type: m[1], size: u8.length, u8 };
 		}
 		const files = Array.isArray(extra.files) ? extra.files : [];
 		if (!text && !im && !files.length) return { st: 400, error: '写点什么再发吧' };
 		const l = await this.chatThreads(), now = Date.now();
 		let t = l.find((x) => x.tid === who.tid);
-		if (t && t.blocked && from === 'u') return { st: 403, error: '暂时不能发消息了。有问题可以在官网报告问题' };
-		if (!t) { if (from === 'a') return { st: 404, error: '没有这个对话' }; t = { tid: who.tid, kind: who.kind, sub: who.sub || '', ...(who.uid ? { uid: who.uid, mname: who.mname || '' } : {}), at: now, seq: 0, ua: 0, uu: 0, n: 0 }; l.unshift(t); }
+		if (t && t.blocked && from === 'u') return { st: 403, error: '暂时无法发送消息 请在官网报告问题' };
+		if (!t) { if (from === 'a') return { st: 404, error: '对话不存在' }; t = { tid: who.tid, kind: who.kind, sub: who.sub || '', ...(who.uid ? { uid: who.uid, mname: who.mname || '' } : {}), at: now, seq: 0, ua: 0, uu: 0, n: 0 }; l.unshift(t); }
 		if (from === 'u') { t.name = who.name; t.model = who.model; for (const [k, v] of Object.entries(extra)) if (v && k !== 'files') t[k] = v; }
 		const seq = ++t.seq, msg = { s: seq, f: from, t: now, x: text };
 		if (bot) msg.auto = 1;
@@ -262,9 +262,9 @@ const M = {
 	async _chatRecall(tid, from, seq) {
 		seq = Math.floor(+seq || 0);
 		const k = 'cm:' + tid + ':' + pad(seq), m = seq > 0 ? await this.ctx.storage.get(k) : null;
-		if (!m || m.f !== from || m.auto) return { st: 404, error: '没有这条消息' };
+		if (!m || m.f !== from || m.auto) return { st: 404, error: '消息不存在' };
 		if (m.rc) return { st: 200, ok: true, msg: m };
-		if (Date.now() - m.t > CHAT_RECALL) return { st: 400, error: '发出超过 2 分钟，不能撤回了' };
+		if (Date.now() - m.t > CHAT_RECALL) return { st: 400, error: '发送超过 2 分钟 无法撤回' };
 		if (m.img) { const ks = []; for (let i = 0; i < m.img.n; i++) ks.push('cmi:' + tid + ':' + pad(seq) + ':' + i); await this.ctx.storage.delete(ks); }
 		if (m.files && m.files.length && this.fileGone) await this.fileGone(m.files.map((f) => f.id));
 		const r = { s: m.s, f: m.f, t: m.t, rc: Date.now() };
@@ -305,16 +305,16 @@ export async function chatApi(req, env, H, body) {
 	const op = s(b.op);
 	if (op === 'anon') { const { st, ...r } = await H.chatAnon({ ip, name: s(b.name), model: s(b.model) }); return J(r, st); }
 	const who = await H.chatWho({ sub: s(b.sub), rkey: s(b.rkey), uid: s(b.uid), cid: s(b.cid), ckey: s(b.ckey) });
-	if (!who) return J({ error: '身份不对（路由器的钥匙对不上）', relogin: !!b.cid }, 403);
+	if (!who) return J({ error: '身份验证失败（路由器的钥匙不匹配）', relogin: !!b.cid }, 403);
 	// 管理员封禁 / 放进回收站的路由器：还能看对话（开发者可能写了原因），不能再发消息、传文件
-	if (who.off && (op === 'send' || op === 'up')) return J({ error: '这台路由器的托管服务已停用，暂时不能发消息' }, 403);
+	if (who.off && (op === 'send' || op === 'up')) return J({ error: '路由器的托管服务已停用 暂时无法发送消息' }, 403);
 	if (op === 'get') { const { st, ...r } = await H.chatGet(who, b.after, !!b.read); const pf = !(+b.after) && st === 200 ? await H.chatProfiles(who) : {}; return J({ ...r, ...pf, files: !!env.F, msgs: await signMsgs(env, H, (r.msgs || []).map(pubMsg)) }, st); }
 	// 5.2 发文件：领上传票（对话 chat、反馈 fb；反馈只有托管版）
-	if (op === 'up') { const ctx = s(b.ctx) === 'fb' ? 'fb' : 'chat'; if (ctx === 'fb' && who.kind !== 'hosted') return J({ error: '自建版的反馈还不能带文件，请在对话里发' }, 400); const { st, ...r } = await fileStartFor(env, H, who.tid, ctx, b, ip); return J(r, st); }
+	if (op === 'up') { const ctx = s(b.ctx) === 'fb' ? 'fb' : 'chat'; if (ctx === 'fb' && who.kind !== 'hosted') return J({ error: '自建版的反馈不支持文件 请在对话中发送' }, 400); const { st, ...r } = await fileStartFor(env, H, who.tid, ctx, b, ip); return J(r, st); }
 	if (op === 'img') { const im = await H.chatImg(who.tid, Math.floor(+b.seq || 0)); if (!im) return J({ error: '图片没有了' }, 404); let bin = ''; for (let i = 0; i < im.buf.length; i += 0x8000) bin += String.fromCharCode(...im.buf.subarray(i, i + 0x8000)); return J({ ok: true, data: 'data:' + im.type + ';base64,' + btoa(bin) }); }
 	if (op === 'recall') { const { st, ...r } = await H.chatRecall(who.tid, 'u', b.seq); return J(st === 200 ? { ok: true, msg: pubMsg(r.msg) } : r, st); }
 	if (op === 'send') {
-		if (!(await H.hit('cs:' + who.tid, 20, 600e3)) || !(await H.hit('csd:' + who.tid, 200, DAY))) return J({ error: '发得太快了，歇一会儿再发' }, 429);
+		if (!(await H.hit('cs:' + who.tid, 20, 600e3)) || !(await H.hit('csd:' + who.tid, 200, DAY))) return J({ error: '发送过于频繁 请稍后重试' }, 429);
 		let files = [];
 		if (Array.isArray(b.files) && b.files.length) { const c = await H.fileClaim(b.files, who.tid, 'chat'); if (c.error) return J({ error: c.error }, 400); files = c.files; }
 		const { st, ...r } = await H.chatSend(who, 'u', s(b.text), b.img ? s(b.img) : '', { ver: s(b.ver).slice(0, 20), place: placeOf(req.cf), dev: uaLabel(s(b.ua)), files });
@@ -345,13 +345,13 @@ export async function opsAdmin(req, a, H, body, u, env = {}) {
 		const tid = a[1] || '';
 		if (!TID_RE.test(tid)) return J({ error: 'not found' }, 404);
 		if (!a[2] && m === 'GET') {
-			const t = await H.chatThread(tid); if (!t) return J({ error: '没有这个对话' }, 404);
+			const t = await H.chatThread(tid); if (!t) return J({ error: '对话不存在' }, 404);
 			if (u.searchParams.get('read') === '1' && t.ua) { await H.chatSet(tid, 'ua', 0); await H.chatSet(tid, 'adminSeen', t.seq); }
 			return J({ ok: true, thread: t, files: !!env.F, msgs: await signMsgs(env, H, (await H.chatMsgs(tid, u.searchParams.get('after'), 200)).map(pubMsg)) });
 		}
 		if (!a[2] && m === 'POST') {
 			const b = await body(), t = await H.chatThread(tid);
-			if (!t) return J({ error: '没有这个对话' }, 404);
+			if (!t) return J({ error: '对话不存在' }, 404);
 			let files = [];
 			if (Array.isArray(b.files) && b.files.length) { const c = await H.fileClaim(b.files, 'admin', 'chat'); if (c.error) return J({ error: c.error }, 400); files = c.files; }
 			const { st, ...r } = await H.chatSend({ tid, kind: t.kind, sub: t.sub, name: t.name, model: t.model }, 'a', String(b.text || ''), b.img ? String(b.img) : '', { files });

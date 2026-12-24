@@ -90,7 +90,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	ok('搜索结果显示所在位置', /网络 › 防火墙/.test(await page.locator('#sidenav button[data-p="k:admin/network/firewall/rules"] .path').textContent()));
 	await shot('nav-03-search');
 	await page.fill('#sideQ', '没有这个功能xyz'); await page.waitForTimeout(150);
-	ok('搜不到有提示', /没有找到/.test(await page.locator('#sidenav').textContent()));
+	ok('搜不到有提示', /未找到/.test(await page.locator('#sidenav').textContent()));
 	await page.fill('#sideQ', 'dhcp'); await page.waitForTimeout(150);
 	await page.press('#sideQ', 'Enter'); await page.waitForTimeout(900);
 	ok('回车打开第一个结果', await page.evaluate(() => localStorage.getItem('rp_page')) === 'k:admin/network/dhcp');

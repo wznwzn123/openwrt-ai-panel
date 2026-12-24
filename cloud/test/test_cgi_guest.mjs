@@ -242,8 +242,8 @@ try {
 	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLCAPS: '{"ok":false,"why":"缺限速模块 iptables-mod-hashlimit","pkg":"iptables-mod-hashlimit"}' });
 	ok('缺限速模块：说清楚（-32020），设置不变', r.error?.code === -32020 && /iptables-mod-hashlimit/.test(r.error.message) && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000);
 	// 12/03 晚：规则加不上不能再说「已限速」
-	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLAPPLY: '{"ok":false,"why":"防火墙没接受限速规则"}' });
-	ok('规则没加上：报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速失败 防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLAPPLY: '{"ok":false,"why":"防火墙拒绝了限速规则"}' });
+	ok('规则没加上：报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速失败 防火墙拒绝了限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 	const RT = D + '/rltmp'; fs.mkdirSync(RT, { recursive: true }); fs.writeFileSync(RT + '/cmcp_rl.fail', JSON.stringify({ sig: 'x', hl: false, why: '缺限速模块 iptables-mod-hashlimit' }));
 	r = await cgi('guest_get', {}, { CMCP_RL_TMP: RT });
 	ok('有加不上的记录：状态带「没生效」的原因', r.result?.limit_bad === '缺限速模块 iptables-mod-hashlimit', JSON.stringify(r.result?.limit_bad));

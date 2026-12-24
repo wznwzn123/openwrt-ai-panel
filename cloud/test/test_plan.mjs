@@ -105,7 +105,7 @@ print(sprintf('%J\\n', {
 	fs.writeFileSync(LEASES, `${E} ${MAC} 192.168.1.30 kid-pad *\n${E} ${NEW} 192.168.1.31 KID-PAD *\n${E} 11:22:33:44:55:66 192.168.1.32 tv *\n`);
 	await pause('check', bj(2, 22, 0));
 	n = notes();
-	ok('[换 MAC] 新地址用了一样的名字：推送给家长', n.length === 3 && n[2][1] === 'planmac' && n[2][2] === '「kid-pad」可能换了 MAC 地址' && n[2][3].includes(NEW) && n[2][4] === `planmac-${NEW}-${MAC}` && n[2][5] === 'dadaaaaaaaa2', JSON.stringify(n[2]));
+	ok('[换 MAC] 新地址用了一样的名字：推送给家长', n.length === 3 && n[2][1] === 'planmac' && n[2][2] === '「kid-pad」可能更换了 MAC 地址' && n[2][3].includes(NEW) && n[2][4] === `planmac-${NEW}-${MAC}` && n[2][5] === 'dadaaaaaaaa2', JSON.stringify(n[2]));
 	await pause('check', bj(2, 22, 1));
 	ok('[换 MAC] 同一个新地址只推一次', notes().length === 3);
 	putPause({ [MAC]: { name: 'kid-pad', plan: { slots: SLOTS, by: 'dadaaaaaaaa2', host: 'kid-pad' } }, [NEW]: { plan: { slots: SLOTS } } });
@@ -159,7 +159,7 @@ print(sprintf('%J\\n', {
 		});
 		const PJ = () => JSON.parse(fs.readFileSync('/etc/claude-mcp/pause.json', 'utf8'));
 		r = await cgi('pause_set', { mac: MAC, plan: [{ d: [], from: '1:00', to: '2:00' }] });
-		ok('[接口] 计划里一个有效时段都没有：不让存', /至少要有一个能上网的时段/.test(r.error?.message || ''));
+		ok('[接口] 计划里一个有效时段都没有：不让存', /至少需要一个可上网的时段/.test(r.error?.message || ''));
 		r = await cgi('pause_set', { mac: MAC, ext: 30 });
 		ok('[接口] 没有计划不能延长', /没有上网计划/.test(r.error?.message || ''));
 		// 一个现在一直能上网、但今天还有停网时间的计划（按北京时间算现在）

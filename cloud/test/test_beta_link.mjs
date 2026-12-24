@@ -36,7 +36,7 @@ r = await call(null, '/api/compat/who', { app: { lk: LK } });
 ok('关联后：路由器问到打码的邮箱', r.j.ok && r.j.login === false && r.j.mail === 'al***@x.com', JSON.stringify(r.j));
 ok('不回完整邮箱', !JSON.stringify(r.j).includes('alice@'));
 r = await call(null, '/api/compat/who', { app: { sub: 'nosuch', rkey: 'x' } });
-ok('托管版钥匙不对：认不出 不让登录关联', r.j.ok && !r.j.mail && r.j.login === false && /认不出/.test(r.j.why), JSON.stringify(r.j));
+ok('托管版钥匙不对：认不出 不让登录关联', r.j.ok && !r.j.mail && r.j.login === false && /无法识别/.test(r.j.why), JSON.stringify(r.j));
 const bad = results.filter((x) => !x[1]);
 for (const [n, p, note] of results) console.log((p ? '✓ ' : '✗ ') + n + (p || !note ? '' : '  ' + note));
 console.log(bad.length ? `失败 ${bad.length}/${results.length}` : `通过 ${results.length}/${results.length}`);

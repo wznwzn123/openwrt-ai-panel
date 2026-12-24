@@ -200,7 +200,7 @@ try {
 		fs.writeFileSync(ST, JSON.stringify({ state: 'rolledback', msg: '', t: Math.floor(Date.now() / 1000) + 2 }));
 		u = await cgi('update_check', { force: true });
 		vpf = await H().ctx.storage.get('vp:' + SUB);
-		ok('自检没过退回原来的版本：查更新时报上去', vpf.st === 'fail' && /自检没过，已退回/.test(vpf.why), JSON.stringify(vpf));
+		ok('自检没过退回原来的版本：查更新时报上去', vpf.st === 'fail' && /自检未通过 已退回/.test(vpf.why), JSON.stringify(vpf));
 		// 旧的失败记录（点装之前的）：不算
 		await api('/api/admin/vpush', { sub: SUB, ch: 'beta', note: '' }, ADM);
 		const id2c = (await H().ctx.storage.get('vp:' + SUB)).id;

@@ -76,12 +76,12 @@ ok('乱写的票不行', !!(await open('abcdefghijkmnpqrstuvwxyz', 'x')).error);
 ok('/open 地址只能换钥匙，调别的接口不行', (await cgi('/open', { jsonrpc: '2.0', id: 1, method: 'panel/overview', params: {}, client: 'panel' })).error?.code === -32601);
 const wa = await call(devA, 'whoami');
 ok('主账号：whoami 是 owner，有全部权限', wa.result && wa.result.role === 'owner' && wa.result.uid === ua && wa.result.perms.length === 9 && wa.result.perms.includes('usage'), JSON.stringify(wa));
-ok('手机管理：没确认本人看不到登录着的手机（6.0 第 63 项）', /请先验证身份/.test((await call(devA, 'device_list')).error?.message || ''));
+ok('手机管理：没确认本人看不到已登录的手机（6.0 第 63 项）', /请先验证身份/.test((await call(devA, 'device_list')).error?.message || ''));
 
 // 2. 主账号确认本人 → 发加入码 → B 加入
 const su = await call(devA, 'fam', { op: 'sudo', code: '' });
 ok('主账号在面板里确认本人', su.result && /^[a-z2-9]{24}$/.test(su.result.sudo), JSON.stringify(su));
-ok('主账号确认本人后能看登录着的手机', !!(await call(devA, 'device_list', { sudo: su.result.sudo })).result);
+ok('主账号确认本人后能看已登录的手机', !!(await call(devA, 'device_list', { sudo: su.result.sudo })).result);
 const jc = await call(devA, 'fam', { op: 'join_create', sudo: su.result.sudo, name: 'Bob', perms: ['msg', 'node', 'speed'] });
 ok('主账号在面板里生成加入码', jc.result && /^[A-Z2-9]{8}$/.test(jc.result.code), JSON.stringify(jc));
 ok('没确认本人不能生成加入码', !!(await call(devA, 'fam', { op: 'join_create', sudo: 'x', name: 'x', perms: [] })).error);
@@ -223,7 +223,7 @@ ok('[主页] 操作记录：有加入、移除、换主账号，不出现邮箱'
 ok('[主页] 敏感信息没确认本人拿不到', !!(await call(devC, 'fam', { op: 'secret', sudo: 'x' })).error);
 const su2 = (await call(devC, 'fam', { op: 'sudo', code: '' })).result.sudo;
 const sec = await call(devC, 'fam', { op: 'secret', sudo: su2 });
-ok('[主页] 确认本人后：完整邮箱、官网登录着的设备、登录记录', sec.result && sec.result.email === 'carol@x.com' && Array.isArray(sec.result.sessions) && sec.result.logins.some((x) => x.k === 'reg'), JSON.stringify(sec).slice(0, 300));
+ok('[主页] 确认本人后：完整邮箱、官网已登录的设备、登录记录', sec.result && sec.result.email === 'carol@x.com' && Array.isArray(sec.result.sessions) && sec.result.logins.some((x) => x.k === 'reg'), JSON.stringify(sec).slice(0, 300));
 const so = await call(devC, 'fam', { op: 'sess_out', sudo: su2, all: true });
 ok('[主页] 官网所有设备退出', so.result && (await S().get('u:' + uc)).sids.length === 0, JSON.stringify(so));
 const nb = Object.keys(devs()).length;

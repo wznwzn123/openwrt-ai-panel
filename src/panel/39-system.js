@@ -109,7 +109,7 @@ $('dvClear') && $('dvClear').addEventListener('click', (e) => devClearOff(e.curr
 // 6.0 第 26 项：深度扫描，找出手动设了 IP、不走 DHCP 的设备（点了才扫）
 $('dvScan').addEventListener('click', (e) => busy(e.currentTarget, async () => {
 	const r = await P('lan_scan', {}, 90000), n = (r.fresh || []).length;
-	toast((n ? `扫到 ${n} 台新设备` : '无新设备') + (r.part ? `（仅扫描 ${r.range}）` : ''));
+	toast((n ? `发现 ${n} 台新设备` : '无新设备') + (r.part ? `（仅扫描 ${r.range}）` : ''));
 	await loadDev();
 }, '扫描中'));
 
@@ -263,7 +263,7 @@ async function devForget(d) {
 	if (d.online) return toast('在线的设备不能删除', true);
 	const sets = devSets(d), nm = d.name || d.ip;
 	const txt = (sets.length ? '以下设置会一起删除\n• ' + sets.join('\n• ') + '\n\n' : '') + '设备再次连接时会作为新设备出现' + (sets.length ? ' 以上设置需要重新设置' : '');
-	if (!(await confirmBox('从列表删除「' + nm + '」？', txt, '删除', true))) return;
+	if (!(await confirmBox('从列表删除「' + nm + '」', txt, '删除', true))) return;
 	await busy(null, async () => {
 		const r = await P('dev_forget', { items: [{ mac: d.mac || undefined, ip: d.ip }] });
 		toast(r.n ? '已删除「' + nm + '」' : r.skip && r.skip.online ? '设备刚刚重新连接 未删除' : '列表中已没有这台设备');
@@ -291,7 +291,7 @@ const dshift = (day, n) => { const x = new Date(day + 'T00:00:00Z'); x.setUTCDat
 const tfSum = (list) => list.reduce((s, a) => [s[0] + a[0], s[1] + a[1], s[2] + a[2], s[3] + a[3]], [0, 0, 0, 0]);
 const tfTot = (a) => a[0] + a[1] + a[2] + a[3];
 function tfName(k) {
-	if (k === 'router') return '路由器自己';
+	if (k === 'router') return '路由器本身';
 	if (k === 'other') return '已断开的连接';
 	const n = TF.d.names && TF.d.names[k];
 	return n || (/^[0-9a-f:]{17}$/.test(k) ? '未知设备 ' + k.slice(-5) : k);
@@ -393,7 +393,7 @@ function renderSpeed() {
 	const box = $('stBody'); if (!box) return;
 	const p = ST.d && ST.d.proxy;
 	$('stPill').textContent = p ? '代理 ↓ ' + stNum(p.down) + ' Mbps' : '—';
-	box.innerHTML = stCard('proxy') + stCard('direct') + '<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">走代理使用 Cloudflare 测速服务器 宽带直连使用阿里云、腾讯云镜像\n结果由路由器测得 手机或电脑经过 Wi‑Fi 会更慢 路由器重启后记录清空</p>';
+	box.innerHTML = stCard('proxy') + stCard('direct') + '<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">走代理使用 Cloudflare 测速服务器 宽带直连使用阿里云、腾讯云镜像<br>结果由路由器测得 手机或电脑经过 Wi‑Fi 会更慢 路由器重启后记录清空</p>';
 }
 $('stBody').addEventListener('click', async (e) => {
 	const b = e.target.closest('[data-st]'); if (!b || ST.run) return;
@@ -451,12 +451,12 @@ function renderBk() {
 	const old = list.some((b) => !b.enc);
 	// 6.0 起一律加密：说明用哪种方式加密；后台有任务时说正在做什么
 	const j = d.job, jt = bkBusy(j) ? (j.state === 'restoring' ? '正在恢复 路由器即将重启' : (j.msg || BK_OP[j.op] || '正在处理') + '…') : '';
-	const encBox = `<section class="card" style="margin-bottom:12px;padding-top:8px;padding-bottom:8px"><div class="kv aswon" style="cursor:default;border-bottom:0"><span><b>备份一律加密</b><span class="muted">${d.crypt === 'builtin' ? '在路由器上加密后上传\n路由器没有 openssl 使用面板自带的加密 备份和下载可能需要 1–2 分钟' : '在路由器上加密后上传'}密钥仅保存在这台路由器上 云端无法查看内容</span></span><span class="bktag e" style="flex:none;white-space:nowrap">已开启</span></div>${jt ? `<div class="muted" id="bkJob" style="margin-top:8px"><span class="spin">↻</span> ${esc(jt)}</div>` : ''}</section>`;
+	const encBox = `<section class="card" style="margin-bottom:12px;padding-top:8px;padding-bottom:8px"><div class="kv aswon" style="cursor:default;border-bottom:0"><span><b>备份一律加密</b><span class="muted">${d.crypt === 'builtin' ? '在路由器上加密后上传<br>路由器没有 openssl 使用面板自带的加密 备份和下载可能需要 1–2 分钟' : '在路由器上加密后上传'}<br>密钥仅保存在这台路由器上 云端无法查看内容</span></span><span class="bktag e" style="flex:none;white-space:nowrap">已开启</span></div>${jt ? `<div class="muted" id="bkJob" style="margin-top:8px"><span class="spin">↻</span> ${esc(jt)}</div>` : ''}</section>`;
 	box.innerHTML = `${encBox}${old ? '<div class="notice" style="margin-bottom:12px">标有「未加密」的是以前的备份 下次备份成功后自动加密 日期不变 仍可恢复</div>' : ''}<div class="sectitle"><b>备份列表</b>${last ? `<span class="pill">最近 ${esc(ago(new Date(last.at).toISOString()))}</span>` : ''}</div>
 	<section class="card">${list.length ? list.map((b) => `<div class="bkrow" data-bk="${esc(b.id)}">
 		<div><b>${bkWhen(b.at)}<span class="bktag ${b.kind === 'auto' ? '' : 'm'}">${b.kind === 'auto' ? '自动' : '手动'}</span>${b.enc ? '<span class="bktag e">已加密</span>' : '<span class="bktag o">未加密</span>'}</b><span class="muted">${B(b.size)} · ${b.files || '—'} 个文件</span></div>
 		<div class="actions"><button class="btn sm" data-bkdl>下载</button><button class="btn sm blue" data-bkrs>恢复</button><button class="btn sm danger" data-bkrm>删除</button></div></div>`).join('') : '<div class="empty">云端暂无备份 点按上方的「立即备份」</div>'}</section>
-	<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${d.auto ? '自动备份已开启（每天 4:07）' : '自动备份未开启'}下载时路由器先解密 手机得到的是普通备份 格式与 LuCI「系统 → 备份 / 升级」导出的相同 也可在那里恢复\n恢复前自动备份当前设置</p>`;
+	<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${d.auto ? '自动备份已开启（每天 4:07）' : '自动备份未开启'}<br>下载时路由器先解密 手机得到的是普通备份 格式与 LuCI「系统 → 备份 / 升级」导出的相同 也可在那里恢复<br>恢复前自动备份当前设置</p>`;
 }
 $('bkNow').addEventListener('click', (e) => busy(e.currentTarget, async () => {
 	await P('bk_now', {}, 30000);
@@ -534,19 +534,19 @@ async function askPause(mac) {
 	pauseSheet({ mac, name: d.name || '' });
 }
 function pauseSheet(d) {
-	if (!d.mac) return toast('读取不到设备的 MAC 地址 无法暂停', true);
+	if (!d.mac) return toast('无法读取设备的 MAC 地址 无法暂停', true);
 	const name = d.name || d.ip || d.mac;
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, sched = e.sched || [];
 		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm" data-v="close">关闭</button></div>
 		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : ''}
 		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>` : ''}
-		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '改成' : ''}暂停时长 到时间自动恢复</p>
+		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '更改' : ''}暂停时长 到时间自动恢复</p>
 		<div class="pzgrid"><button class="btn" data-pz="30">30 分钟</button><button class="btn" data-pz="60">1 小时</button><button class="btn" data-pz="120">2 小时</button><button class="btn" data-pz="am">到 7:00</button><button class="btn danger" data-pz="ever" style="grid-column:1/-1">一直暂停 直到手动恢复</button></div>
 		<div class="subhd">每天定时断网</div>
 		${sched.length ? sched.map((s, i) => `<div class="kv" style="align-items:center"><span style="color:var(--text);font-weight:600">${esc(s.from)} – ${esc(s.to)}${mins(s.to) <= mins(s.from) ? '<span class="muted" style="font-weight:400">（第二天）</span>' : ''}</span><button class="btn sm" data-pzdel="${i}">删除</button></div>`).join('') : '<p class="muted" style="margin:4px 0 0;font-size:13px">例如每天 23:00 到第二天 07:00 自动断网 适合孩子的平板、游戏机</p>'}
 		<div class="pzadd"><input class="input" type="time" data-from value="23:00"><span class="muted">到</span><input class="input" type="time" data-to value="07:00"><button class="btn blue" data-pz="add">添加</button></div>
-		<p class="muted" style="margin:12px 0 0;font-size:12.5px;line-height:1.6">暂停期间设备无法访问任何网站 Wi-Fi 保持连接 正在使用的连接立即断开\n暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`;
+		<p class="muted" style="margin:12px 0 0;font-size:12.5px;line-height:1.6">暂停期间设备无法访问任何网站 Wi-Fi 保持连接 正在使用的连接立即断开<br>暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`;
 	};
 	const mins = (t) => { const m = /^(\d+):(\d+)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
 	modal(html(), (m) => {
@@ -576,7 +576,7 @@ function pauseSheet(d) {
 
 /* ---------- 不走代理的设备（以前叫「拉黑名单」；内部名字 black 不变，已有设置照用） ---------- */
 async function blackToggle(d, on, btn) {
-	if (on && !(await confirmBox('让「' + (d.name || d.ip) + '」不走代理', `设备的所有流量都不走代理\n国内网站和 App 正常 海外网站和 App（谷歌、YouTube、Claude 等）无法打开\n${d.mac ? '将固定 IP（' + d.ip + '） IP 改变后仍然有效' : '读取不到设备的 MAC 地址 只能按 IP 设置 IP 改变后需要重新设置'}\n立即生效 无需重启`, '不走代理', true))) return;
+	if (on && !(await confirmBox('让「' + (d.name || d.ip) + '」不走代理', `设备的所有流量都不走代理\n国内网站和 App 正常 海外网站和 App（谷歌、YouTube、Claude 等）无法打开\n${d.mac ? '将固定 IP（' + d.ip + '） IP 改变后仍然有效' : '无法读取设备的 MAC 地址 只能按 IP 设置 IP 改变后需要重新设置'}\n立即生效 无需重启`, '不走代理', true))) return;
 	await busy(btn, async () => {
 		const r = await P('black_set', { mac: d.mac || undefined, ip: d.ip, name: d.name || undefined, on });
 		if (on && r.need_setup) {
@@ -600,7 +600,7 @@ async function loadBlack() {
 	const ok = blk.ready && blk.live && blk.custom_on;
 	const others = devs.map((d, i) => [d, i]).filter(([d]) => !isBlack(d));
 	box.innerHTML = `<div class="hero"><div class="herohead"><h1>不走代理</h1><span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span></div>
-		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开\n添加和恢复立即生效 无需重启\n需要完全断网时 请使用「设备」中的「暂停」</p>
+		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开<br>添加和恢复立即生效 无需重启<br>需要完全断网时 请使用「设备」中的「暂停」</p>
 		${ok ? '' : `<div class="notice w" style="margin-bottom:10px">${!blk.custom_on ? '「自定义规则」总开关已关闭 「不走代理」不生效' : '「不走代理」未启用 需要重启一次 OpenClash'}</div><button class="btn primary" data-setup style="width:100%;padding:12px">启用「不走代理」</button>`}</div>
 		<div class="sectitle"><b>不走代理的设备</b><span class="pill">${blk.entries.length} 台</span></div>
 		<section class="card list">${blk.entries.length ? blk.entries.map((e, i) => `<div class="file" data-e="${i}"><div><b>${esc((devs.find((d) => d.mac && d.mac === e.mac) || {}).name || e.name || e.ip)}</b><span class="muted">${esc(e.ip)}${e.mac ? ' · ' + esc(e.mac) : ' · 按 IP'}${e.at ? ' · ' + ts(e.at) + ' 加入' : ''}</span></div><button class="btn sm good" data-un>解除</button></div>`).join('') : '<div class="empty">暂无不走代理的设备</div>'}</section>
@@ -757,8 +757,8 @@ function renderWd(err) {
 	const sum = [['隧道断开', cnt((e) => e.kind === 'tunnel' && e.lvl === 'err')], ['宽带/外网断开', cnt((e) => (e.kind === 'wan' || e.kind === 'net') && e.lvl === 'err')], ['意外重启', cnt((e) => e.kind === 'boot' && e.lvl === 'err')], ['自动修复', cnt((e) => e.kind === 'watchdog' && e.lvl === 'warn' || e.kind === 'panel' && e.lvl === 'err')]];
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
 	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
-		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因\n记录保存在路由器闪存中 断电重启后保留</p>
-		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器 ${esc(err.message)}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定\n手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下路由器记录是${ago(d.synced)}同步 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
+		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
+		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下路由器记录是${ago(d.synced)}同步 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
@@ -785,7 +785,7 @@ function renderWd(err) {
 	}
 	html += `<div class="sectitle"><b>每日体检</b><span class="pill" id="dyPill">—</span></div><section class="card" id="dyCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
 	html += `<section class="card list" style="margin-top:12px"><button class="file" data-goauto><div><b>特色功能</b></div><span class="muted">›</span></button></section>`;
-	html += noCloud() ? `<div class="sectitle"><b>手机通知</b><span class="pill">未启用</span></div><section class="card"><div class="muted" style="font-size:13px">手机推送、微信推送、云端备份和断电断网判断需要 Cloudflare 云端（完整版）\n部署云端后 在路由器上重新运行安装脚本并选择完整版</div></section>`
+	html += noCloud() ? `<div class="sectitle"><b>手机通知</b><span class="pill">未启用</span></div><section class="card"><div class="muted" style="font-size:13px">手机推送、微信推送、云端备份和断电断网判断需要 Cloudflare 云端（完整版）<br>部署云端后 在路由器上重新运行安装脚本并选择完整版</div></section>`
 		: `<div class="sectitle"><b>手机通知</b><span class="pill" id="pushPill">—</span></div><section class="card" id="pushCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
 	html += `<div class="sectitle"><b>最近 7 天</b></div><div class="wdsum">${sum.map(([k, n]) => `<span class="pill ${n ? (k === '自动修复' ? 'blue' : 'red') : ''}">${k} ${n} 次</span>`).join('')}</div>`;
 	if (!evs.length) html += `<div class="card empty" style="margin-top:12px">${d ? '暂无记录 一切正常' : '暂无记录'}</div>`;
@@ -889,7 +889,7 @@ function pushRender() {
 	// 浏览器通知（部分浏览器收不到，比如安卓 Edge）
 	let bh;
 	const others = (s.subs || []).filter((x) => !x.me);
-	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '用家里的地址（http）打开面板时 浏览器不允许开启推送通知\n请使用上方的微信推送或群机器人 或从官网打开面板后开启' : '浏览器不支持推送通知'}</p>`;
+	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '用家里的地址（http）打开面板时 浏览器不允许开启推送通知<br>请使用上方的微信推送或群机器人 或从官网打开面板后开启' : '浏览器不支持推送通知'}</p>`;
 	else if (s.perm === 'denied') bh = `<div class="notice w">通知权限已关闭 请在手机「设置 → 应用 → 浏览器 → 通知」中打开后重新开启</div>`;
 	else if (!on) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">显示在手机通知栏 安卓 Edge 无法接收 请使用 Chrome</p>
 		${s.err ? `<div class="notice w" style="margin-top:8px">${esc(s.err)}</div>` : ''}
@@ -991,7 +991,7 @@ async function pushTest() {
 	if (!ep) throw new Error('手机未开启通知');
 	PUSH.diag = { ok: true, html: '测试已发送 正在等待手机响应…' }; pushRender();
 	const r = await cloudPush({ op: 'test', endpoint: ep });
-	if (!r.sent) { PUSH.diag = { ok: false, html: '云端发送失败 推送服务已拒绝\n请点按「关闭通知」后重新开启' }; pushRender(); return; }
+	if (!r.sent) { PUSH.diag = { ok: false, html: '云端发送失败 推送服务已拒绝<br>请点按「关闭通知」后重新开启' }; pushRender(); return; }
 	let me = null;
 	for (let i = 0; i < 10; i++) {
 		await new Promise((res) => setTimeout(res, 2000));
@@ -999,9 +999,9 @@ async function pushTest() {
 		me = (PUSH.st.subs || []).find((x) => x.me);
 		if (me && me.recv) break;
 	}
-	if (me && me.recv && me.recv.shown) PUSH.diag = { ok: true, html: '<b>手机已收到</b>通知栏没有显示时 是系统隐藏了浏览器的通知\n请在「设置 → 应用 → Edge → 通知」中打开通知和「网站」类别 并允许横幅或悬浮通知' };
-	else if (me && me.recv) PUSH.diag = { ok: false, html: '<b>手机已收到 但无法显示</b>（' + esc(me.recv.err || me.recv.perm || '无权限') + '） 请在「设置 → 应用 → Edge → 通知」中打开通知 再在 Edge 的「网站设置 → 通知」中允许这个网站' };
-	else PUSH.diag = { ok: false, html: '<b>云端已发送 但手机 20 秒内未收到</b>可能是系统限制了 Edge 后台运行 请在「设置 → 应用 → Edge → 省电策略」中改为「无限制」 并允许自启动和后台运行\n仍未收到时 请用 Chrome 打开面板重新开启' };
+	if (me && me.recv && me.recv.shown) PUSH.diag = { ok: true, html: '<b>手机已收到</b><br>通知栏没有显示时 是系统隐藏了浏览器的通知<br>请在「设置 → 应用 → Edge → 通知」中打开通知和「网站」类别 并允许横幅或悬浮通知' };
+	else if (me && me.recv) PUSH.diag = { ok: false, html: '<b>手机已收到 但无法显示</b>（' + esc(me.recv.err || me.recv.perm || '无权限') + '）<br>请在「设置 → 应用 → Edge → 通知」中打开通知 再在 Edge 的「网站设置 → 通知」中允许这个网站' };
+	else PUSH.diag = { ok: false, html: '<b>云端已发送 但手机 20 秒内未收到</b><br>可能是系统限制了 Edge 后台运行 请在「设置 → 应用 → Edge → 省电策略」中改为「无限制」 并允许自启动和后台运行<br>仍未收到时 请用 Chrome 打开面板重新开启' };
 	pushRender();
 }
 // 点通知打开面板时，后台服务会告诉面板该去哪一页
@@ -1010,9 +1010,9 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
 	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin-top:0">使用一台闲置的安卓手机或平板 每分钟上报一次\n仅路由器停止上报时是路由器断电 两者都停止时是家里断网</p>
+		<p class="muted" style="margin-top:0">使用一台闲置的安卓手机或平板 每分钟上报一次<br>仅路由器停止上报时是路由器断电 两者都停止时是家里断网</p>
 		<ol class="steps">
-			<li><b>连接另一个网络</b> 光猫或另一台路由器的 Wi-Fi 不要连接这台\n「设置 → WLAN」中有「休眠时保持连接」时 设为始终</li>
+			<li><b>连接另一个网络</b> 光猫或另一台路由器的 Wi-Fi 不要连接这台<br>「设置 → WLAN」中有「休眠时保持连接」时 设为始终</li>
 			<li><b>安装 MacroDroid</b> 应用商店没有时 用浏览器打开 macrodroid.com 下载 免费版即可</li>
 			<li><b>新建宏</b><br>触发器选择「日期/时间 → 定时触发（Regular Interval）」 间隔 1 分钟<br>动作选择「连接 → HTTP 请求（HTTP Request）」 方法 GET 网址点按下方「获取网址」复制<br>输入任意名字并保存</li>
 			<li><b>禁止系统关闭它</b> 在「应用管理 → MacroDroid」中打开自启动 电池设为不限制 在最近任务中锁定它的卡片</li>
@@ -1175,7 +1175,7 @@ const T = {
 				const name = b.closest('[data-s]').dataset.s, a = b.dataset.a;
 				const label = { restart: '重启', stop: '停止', start: '启动' }[a];
 				const risky = ['network', 'firewall', 'openclash', 'dnsmasq', 'odhcpd', 'uhttpd'].includes(name);
-				if (!(await confirmBox(`${label} ${name}`, risky ? '这个服务与上网有关 操作期间网络短暂中断' : `确定要${label}这个服务？`, label, a === 'stop'))) return;
+				if (!(await confirmBox(`${label} ${name}`, risky ? '这个服务与上网有关 操作期间网络短暂中断' : '', label, a === 'stop'))) return;
 				await busy(b, async () => toast((await tool('service_control', { name, action: a })).split('\n')[0]));
 			}));
 		});
@@ -1183,7 +1183,7 @@ const T = {
 	theme() { document.documentElement.classList.toggle('dark'); store.set('rp_dark', document.documentElement.classList.contains('dark') ? '1' : '0'); themeLabel(); rpBar(); },
 	async reboot() {
 		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟 期间面板无法使用', '重启', true))) return;
-		if (!(await confirmBox('再次确认', '现在重启路由器？', '确定重启', true))) return;
+		if (!(await confirmBox('再次确认', '全家断网约 1–2 分钟', '立即重启', true))) return;
 		try { await tool('reboot_router', { confirm: true }); setStatus(false, '重启中'); toast('路由器正在重启 约 2 分钟后自动重连'); setTimeout(() => refresh(true), 120000); } catch (e) { handleErr(e); }
 	},
 	async lock() { lockSettings(); },
@@ -1222,7 +1222,7 @@ async function feedbackSheet(prefill) {
 	let dg = '', hosted = true;
 	try { const r = await P('feedback_diag', {}, 15000); dg = r.text || ''; hosted = r.hosted !== false; } catch (e) {}
 	// 6.0 第 67 项：托管版要登录着官网账号才能反馈（用应急登录码进来的，先从官网打开面板）
-	if (hosted && store.get('rp_dev') && ME_ROLE.emerg) return toast('请先从官网「我的路由器」打开面板再反馈 ' + (ME_ROLE.lanin ? '家里局域网登录' : '应急登录码登录') + '设备不能发送反馈', true);
+	if (hosted && store.get('rp_dev') && ME_ROLE.emerg) return toast('请先从官网「我的路由器」打开面板再反馈\n' + (ME_ROLE.lanin ? '家里局域网登录' : '应急登录码登录') + '的设备不能发送反馈', true);
 	// 5.2：托管服务开了文件存储才显示「添加视频或文件」（老的缓存里没有这一项，就问一次）
 	if (hosted && !(SVC && 'files' in SVC)) await svcLoad(false);
 	const IM = [];
@@ -1414,7 +1414,7 @@ async function addPhone() {
 	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 12px">用新手机的相机扫码 打开后直接登录面板 无需粘贴登录地址${lk.pw ? '<br>路由器已开启「登录验证后台密码」 新手机打开后还需要输入一次后台密码' : ''}</p>
 	<div class="qrbox blur">${qrSvg(url)}<span>点按显示二维码</span></div>
-	<div class="notice w" style="margin-top:12px">扫描后即获得路由器的全部权限\n仅供自己或家人的手机扫描 扫描后请关闭 不要截图或发给别人</div>
+	<div class="notice w" style="margin-top:12px">扫描后即获得路由器的全部权限<br>仅供自己或家人的手机扫描 扫描后请关闭 不要截图或发给别人</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(url); });
 }
@@ -1600,10 +1600,10 @@ async function updSheet(forced) {
 	<div class="kv"><span>当前版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（无版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
 	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
 	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
-	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>强制更新自动安装</b><span class="muted">每天夜里检查一次 仅自动安装「强制更新」\n安装失败自动退回原来的版本 安装完成后推送通知\n普通更新需要手动安装</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="强制更新自动安装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">仅主账号可以修改</p>' : ''}` : ''}
+	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>强制更新自动安装</b><span class="muted">每天夜里检查一次 仅自动安装「强制更新」<br>安装失败自动退回原来的版本 安装完成后推送通知<br>普通更新需要手动安装</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="强制更新自动安装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">仅主账号可以修改</p>' : ''}` : ''}
 	${u.vpush ? `<div class="notice vprow" style="margin-top:12px;line-height:1.6"><span>开发者推送了 <b>v${esc(u.vpush.ver)}</b>${u.vpush.ch === 'beta' ? '（尝鲜版）' : ''}${u.vpush.note ? '<br>' + esc(u.vpush.note) : ''}</span><button class="btn sm primary" data-vpgo>查看</button></div>` : ''}
 	${u.beta ? `<div class="notice" style="margin-top:12px;line-height:1.6">你是尝鲜用户 可先安装 <b>v${esc(u.beta.ver)}</b>（尚未正式发布） 可随时退回正式版</div>` : ''}
-	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">正在使用尝鲜版 比正式版新\n可退回正式版 设置全部保留</p>' : '<p class="muted" style="margin:12px 0 0">已是最新正式版</p>'}
+	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">正在使用尝鲜版 比正式版新<br>可退回正式版 设置全部保留</p>' : '<p class="muted" style="margin:12px 0 0">已是最新正式版</p>'}
 	<div class="btngrid" style="margin:12px 0 0">${u.beta ? '<button class="btn primary" data-ch="beta">安装尝鲜版 v' + esc(u.beta.ver) + '</button>' : u.ahead ? '<button class="btn" data-ch="stable">退回正式版 v' + esc(u.latest) + '</button>' : ''}<button class="btn${u.beta || u.ahead ? '' : ' primary'}" data-v="close">好的</button></div>`,
 	(m, close) => {
 		m.dataset.upd = 1;
@@ -1613,7 +1613,7 @@ async function updSheet(forced) {
 		const au = m.querySelector('[data-au]');
 		if (au) au.onchange = async () => {
 			const on = au.checked;
-			if (!on && !(await confirmBox('关闭自动安装', '关闭后 强制更新（安全修复）需要打开面板并手动点按「一键更新」才会安装 确认关闭？', '关闭'))) { au.checked = true; return; }
+			if (!on && !(await confirmBox('关闭自动安装', '关闭后 强制更新（安全修复）需要打开面板并手动点按「一键更新」才会安装', '关闭'))) { au.checked = true; return; }
 			au.disabled = true;
 			try { const r = await P('autoupd_set', { on }, 15000); UPD.auto = r.auto; au.checked = r.auto; toast(r.auto ? '已开启 强制更新会在夜里自动安装' : '已关闭 强制更新需要手动点按「一键更新」'); }
 			catch (e) { au.checked = !on; toast(e.message, true); }
@@ -2226,7 +2226,7 @@ $('chSend').onclick = async () => {
 	if (CHA.bad()) return toast('有文件未上传 请点按 × 移除后发送', true);
 	const files = CHA.ids(), names = CHA.names();
 	if (!x && !img && !files.length) return toast('请输入内容');
-	if (/(密码|password|passwd)\s*[:：=]\s*\S{4,}|ss:\/\/|vmess:\/\/|trojan:\/\/|vless:\/\//i.test(x) && !confirm('内容可能包含密码或节点链接 确认发送？')) return;
+	if (/(密码|password|passwd)\s*[:：=]\s*\S{4,}|ss:\/\/|vmess:\/\/|trojan:\/\/|vless:\/\//i.test(x) && !confirm('内容可能包含密码或节点链接 是否发送')) return;
 	$('chText').value = ''; chGrow(); CH.img = ''; $('chPre').classList.add('hidden'); CHA.clear();
 	chSend(x, img, files, names);
 };
@@ -2337,16 +2337,16 @@ async function updStart(noConfirm, channel, vp) {
 
 // 换一把新的登录密钥：这台手机自动换成新的；其他手机、AI 连接器要重新填
 async function rotateKey() {
-	if (!(await confirmBox('更换登录密钥', '更换后\n· 旧的登录地址立即失效\n· 已登录的手机（包括这台）使用各自的钥匙 不受影响 不认识的手机请在下方「登录着的设备」中移除\n· 用「AI 连接器地址」添加的 AI 连接器不受影响 用旧登录地址添加的需要更换', '更换密钥', true))) return;
+	if (!(await confirmBox('更换登录密钥', '更换后\n· 旧的登录地址立即失效\n· 已登录的手机（包括这台）使用各自的钥匙 不受影响 不认识的手机请在下方「已登录的设备」中移除\n· 用「AI 连接器地址」添加的 AI 连接器不受影响 用旧登录地址添加的需要更换', '更换密钥', true))) return;
 	let r;
 	try { r = await secP('rotate_key', { confirm: 'ROTATE' }, 30000); } catch (e) { return toast(e.message, true); }
 	// 6.0：手机用的是自己的钥匙，更换登录密钥不影响这台手机，新密钥也不存在手机上
 	const login = location.origin + '/cgi-bin/mcp/' + r.token;
 	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px">旧的登录地址已失效 新的登录地址点按显示 </p>
+	<p class="muted" style="margin:0 0 10px">旧的登录地址已失效 新的登录地址点按显示</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(login)}<span>点按显示</span></div>
 	${r.selfcloud ? '<div class="notice w" style="margin-top:12px">自建完整版还需要将 Cloudflare Worker 的密钥 <b>PANEL_TOKEN</b> 更换为新的登录密钥（地址最后一段） 否则推送和云端备份无法连接</div>' : ''}
-	<div class="notice" style="margin-top:12px">已登录的手机不受影响\n添加新手机请在「我的主页 → 敏感信息 → 添加新手机」扫码\nAI 应用使用旧的登录地址时 请更换为「AI 连接器地址」</div>
+	<div class="notice" style="margin-top:12px">已登录的手机不受影响<br>添加新手机请在「我的主页 → 敏感信息 → 添加新手机」扫码<br>AI 应用使用旧的登录地址时 请更换为「AI 连接器地址」</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制新地址</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(login); });
 }
@@ -2363,7 +2363,7 @@ function svcRender() {
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
 	const warn = s.exp && left <= 3;
 	$('mSvc').classList.toggle('hidden', !warn);
-	if (warn) { $('mSvcT').textContent = left <= 0 ? '托管服务已到期' : '托管服务剩余 ' + left + ' 天到期'; $('mSvcD').textContent = left <= 0 ? SVC_EXP_MSG() : '到期时间 ' + ymd(s.exp) + '\n请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装'; }
+	if (warn) { $('mSvcT').textContent = left <= 0 ? '托管服务已到期' : '托管服务 ' + left + ' 天后到期'; $('mSvcD').textContent = left <= 0 ? SVC_EXP_MSG() : '到期时间 ' + ymd(s.exp) + '\n请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装'; }
 }
 /* ---------- 我的主页（5.2）：我是谁、托管服务、这台路由器、家人（主账号 / 子账号）、敏感信息（要邮箱验证码）、操作记录、我的反馈 ---------- */
 let ME = null;
@@ -2384,7 +2384,7 @@ const PERM_RISK = ['net'];
 async function mpRiskOk(perms, old, who) {
 	const add = PERM_RISK.filter((k) => perms.includes(k) && !(old || []).includes(k));
 	if (!add.length) return true;
-	return confirmBox('给' + (who ? '「' + who + '」' : '他') + '允许完全控制？', '拥有「完全控制」的人可以进入路由器原版后台、修改 OpenClash 脚本、恢复备份 权限与主账号相同\n收回权限后 他的修改可能仍然保留\n仅授权给完全信任的家人', '确认授权', true);
+	return confirmBox('允许' + (who ? '「' + who + '」' : '他') + '完全控制', '拥有「完全控制」的人可以进入路由器原版后台、修改 OpenClash 脚本、恢复备份 权限与主账号相同\n收回权限后 他的修改可能仍然保留\n仅授权给完全信任的家人', '确认授权', true);
 }
 const tplName = (perms) => { const k = Object.keys(TPLS).find((t) => tplKey(TPLS[t][1]) === tplKey(perms)); return k ? TPLS[k][0] : '自定义'; };
 function meRender() {
@@ -2514,7 +2514,7 @@ async function famSudo(op, args, why) {
 	try { return await P('fam', { op, sudo: tok, ...args }, 30000); }
 	catch (e) { if (/确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); tok = await needSudo(why); if (!tok) return null; return P('fam', { op, sudo: tok, ...args }, 30000); } throw e; }
 }
-/* 6.0 第 63 项：路由器上的钥匙（登录密钥、AI 连接器地址、平板网址、登录着的手机）只在「我的主页 → 敏感信息」里；
+/* 6.0 第 63 项：路由器上的钥匙（登录密钥、AI 连接器地址、平板网址、已登录的手机）只在「我的主页 → 敏感信息」里；
    路由器那边没确认本人就不给（凭证只认发给的这台手机）。有官网账号的用邮箱验证码；自建版、应急登录的用路由器后台密码 */
 async function secP(method, args, tmo) {
 	if (!sudoOn()) { toast('请先在「我的主页 → 敏感信息」中验证身份', true); go('me'); throw new Error('请先验证身份'); }
@@ -2532,9 +2532,9 @@ function mpKeysHtml() {
 	const lpw = store.get('rp_lpw') === '1';
 	return `<div class="mp-sub">路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录验证后台密码', lpw ? '已开启' : '未开启') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '备用设备网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '更换登录密钥', '')}</section>`;
 }
-// 登录着的手机（托管版）：移除不认识的
+// 已登录的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
-	return `<div class="mp-sub">登录着的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启后未使用')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
+	return `<div class="mp-sub">已登录的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启前')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
 		${dl && dl.length > 1 ? '<button class="btn sm danger" data-mp="drmall" style="width:100%;margin-top:6px">移除其他全部手机</button>' : ''}</section>
 		<p class="mp-note" style="text-align:left;margin:7px 4px 0!important">${note}</p>`;
 }
@@ -2549,23 +2549,23 @@ function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证
 function mpLocalDraw() {
 	const box = $('meBox'), hosted = isHosted(), ver = sudoOn() && SUDO.kind === 'local';
-	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息\n从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}验证身份后查看这台路由器的敏感信息</p></section>`;
+	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息<br>从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}<br>验证身份后查看这台路由器的敏感信息</p></section>`;
 	if (lanAddr() || edNow() || MP.tun) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}${tunRow()}</dl></section>`;
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '更换登录密钥' : '添加新手机的二维码、更换登录密钥']];
 		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '用于 AI 控制路由器的地址']);
 		if (cinfo && cinfo.tablet) L.push(['备用设备网址', '备用设备上报的网址']);
-		L.push(['登录着的设备', '可以打开面板的手机 不认识的请立即移除']);
+		L.push(['已登录的设备', '可以打开面板的手机 不认识的请立即移除']);
 		if (!hosted) L.push(['登录验证后台密码', '开启后仅有登录地址无法登录']);
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
 		<h3>用路由器后台密码验证</h3>
 		<ul class="mp-lockl">${L.map((x) => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul>
 		<form data-pwf class="mp-pwf"><input class="input" type="password" data-pw autocomplete="current-password" placeholder="路由器后台密码" aria-label="路由器后台密码"><button class="btn primary" type="submit" data-pwok style="width:100%;margin-top:10px">确认</button></form>
-		<p class="mp-note">登录路由器原版后台（如 192.168.1.1）的密码 由路由器核对 面板不保存\n验证后 10 分钟内无需再次输入 输错 5 次锁定 15 分钟</p></section>`;
+		<p class="mp-note">登录路由器原版后台（如 192.168.1.1）的密码 由路由器核对 面板不保存<br>验证后 10 分钟内无需再次输入 输错 5 次锁定 15 分钟</p></section>`;
 	} else {
 		const mins = Math.max(0, Math.ceil((SUDO.exp - Date.now()) / 1000));
 		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁定</span></div>`;
-		h += mpDevsHtml(MP.devs && MP.devs.list, hosted ? '这些手机可以打开面板\n移除后需要从官网重新打开' : '这些手机可以打开面板 每台有独立的钥匙\n移除后需要重新打开登录地址 登录地址可能泄露时 请同时更换登录密钥');
+		h += mpDevsHtml(MP.devs && MP.devs.list, hosted ? '这些手机可以打开面板<br>移除后需要从官网重新打开' : '这些手机可以打开面板 每台有独立的钥匙<br>移除后需要重新打开登录地址 登录地址可能泄露时 请同时更换登录密钥');
 		h += mpKeysHtml() + '<button class="btn" data-mp="lock" style="width:100%;margin-top:10px">立即锁定</button>';
 	}
 	if (h !== MP.h || !box.firstElementChild) { box.innerHTML = h; MP.h = h; }
@@ -2673,12 +2673,12 @@ function mpDraw() {
 	<h1 class="mp-name"><span>${esc(meName(me))}</span><button class="mp-pen" type="button" data-mp="name" aria-label="重命名">${pen}</button></h1>
 	<div class="m">${esc(me.email || '')}${me.created ? ' · ' + esc(ymdz(me.created)) + '注册' : ''}</div>
 	<div class="mp-badges"><span class="pill">托管版</span>${roleP}</div>
-	<p class="mp-tip">点按头像更换 点按名字旁的笔重命名 官网和对话中同步更新</p></section>`;
+	<p class="mp-tip">官网和对话中同步更新</p></section>`;
 	// 托管服务
 	h += `<div class="sectitle"><b>托管服务</b></div><section class="card"><dl class="mp-kv">
 	<dt>到期时间</dt><dd class="${left != null && left <= 7 ? 'mp-warn' : ''}">${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</dd>
 	<dt>专属网址</dt><dd>${esc(location.host)}</dd>${ME.router && ME.router.created ? `<dt>开通时间</dt><dd>${esc(ymd(ME.router.created))}</dd>` : ''}</dl>
-	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">在官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
+	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
 	// 这台路由器
 	h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">
 	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(pverText(PANEL_VER))}</dd>${edRow()}${lanRow()}${tunRow()}
@@ -2689,10 +2689,10 @@ function mpDraw() {
 	h += `<div class="sectitle"><b>${main ? '家人（子账号）' : '路由器的主账号'}</b>${main && mm ? `<span class="muted" style="font-size:13px">${(mm.subs || []).length} / 10</span>` : ''}</div><section class="card">`;
 	if (!mm) h += '<p class="muted" style="margin:0">读取失败 请稍后重试</p>';
 	else if (main) {
-		h += (mm.subs || []).map((x) => `<div class="mp-fb"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')} · ${x.off ? '已停用' : x.expired ? '期限已到' : esc(tplName(x.perms)) + ' · ' + ((x.perms || []).includes('alldev') ? '所有设备' : '仅管理自己的设备')}${x.exp && !x.expired ? ' · 到 ' + esc(ymd(x.exp)) : ''}</span>${!x.off && !x.expired && (x.perms || []).includes('net') ? '<span class="pill red mp-root">有完全控制</span>' : ''}</div></div><button class="btn sm" data-mp="sub" data-u="${esc(x.uid)}">管理</button></div>`).join('') || '<p class="muted" style="margin:0 0 4px;font-size:13.5px;line-height:1.7">暂无子账号\n生成加入码发给家人 注册官网账号后加入 权限由你决定</p>';
+		h += (mm.subs || []).map((x) => `<div class="mp-fb"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')} · ${x.off ? '已停用' : x.expired ? '期限已到' : esc(tplName(x.perms)) + ' · ' + ((x.perms || []).includes('alldev') ? '所有设备' : '仅管理自己的设备')}${x.exp && !x.expired ? ' · 到 ' + esc(ymd(x.exp)) : ''}</span>${!x.off && !x.expired && (x.perms || []).includes('net') ? '<span class="pill red mp-root">有完全控制</span>' : ''}</div></div><button class="btn sm" data-mp="sub" data-u="${esc(x.uid)}">管理</button></div>`).join('') || '<p class="muted" style="margin:0 0 4px;font-size:13.5px;line-height:1.7">暂无子账号<br>生成加入码发给家人 注册官网账号后加入 权限由你决定</p>';
 		// 6.0 第 17 项（风险 16）：6.0 以前加入的家人照旧可查看和管理所有设备，提示主账号自己决定
 		const olds = (mm.subs || []).filter((x) => x.old && (x.perms || []).includes('alldev') && !x.off);
-		if (olds.length) h += `<div class="notice" style="margin:8px 0 0">${olds.map((x) => '「' + esc(meName(x)) + '」').join('')}是 6.0 以前加入的 可查看和管理所有设备\n如需仅管理自己的设备 请点按「管理」并取消「查看和管理所有设备」</div>`;
+		if (olds.length) h += `<div class="notice" style="margin:8px 0 0">${olds.map((x) => '「' + esc(meName(x)) + '」').join('')}是 6.0 以前加入的 可查看和管理所有设备<br>如需仅管理自己的设备 请点按「管理」并取消「查看和管理所有设备」</div>`;
 		h += (mm.joins || []).map((j) => `<div class="mp-fb"><div><b>加入码 <span class="mono">${esc(j.code)}</span></b><span>给「${esc(j.name || '家人')}」 · ${esc(tplName(j.perms))} · ${esc(ymdhm(j.exp))} 过期 · 未使用</span></div><button class="btn sm" data-mp="jcancel" data-c="${esc(j.code)}">撤回</button></div>`).join('');
 		h += `<div class="mp-acts"><button class="btn primary" data-mp="join"${(mm.subs || []).length + (mm.joins || []).length >= 10 ? ' disabled' : ''}>添加家人</button><button class="btn" data-mp="transfer"${(mm.subs || []).length ? '' : ' disabled'}>转让主账号</button></div>`;
 	} else {
@@ -2705,7 +2705,7 @@ function mpDraw() {
 	if (!sudoOn() || !MP.sec) {
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
 		<h3>验证身份后查看</h3>
-		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>可以打开面板的手机 不认识的请立即移除</span></li><li><b>登录记录</b><span>最近 30 天登录官网的时间、地点和结果</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '更换登录密钥</span></li>'}</ul>
+		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>已登录的设备</b><span>可以打开面板的手机 不认识的请立即移除</span></li><li><b>登录记录</b><span>最近 30 天登录官网的时间、地点和结果</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '更换登录密钥</span></li>'}</ul>
 		<div data-cwrap>${codeHtml(me.email)}</div>
 		<p class="mp-note">验证后 10 分钟内无需再次输入</p></section>`;
 	} else {
@@ -2713,7 +2713,7 @@ function mpDraw() {
 		const dl = D && D.list ? D.list : null;
 		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁定</span></div>
 		<div class="mp-sub">联系方式</div><section class="card"><dl class="mp-kv"><dt>登录邮箱</dt><dd>${esc(x.email)} <span class="${x.verified ? 'mp-ok' : 'mp-warn'}" style="font-size:12px">${x.verified ? '已验证' : '未验证'}</span></dd></dl></section>
-		${mpDevsHtml(dl, (ME_ROLE.role === 'sub' ? '你的账号已登录的手机' : '这些手机可以打开面板') + '移除后需要从官网重新打开才能登录')}
+		${mpDevsHtml(dl, (ME_ROLE.role === 'sub' ? '你的账号已登录的手机' : '这些手机可以打开面板') + '<br>移除后需要从官网重新打开才能登录')}
 		<div class="mp-sub">登录记录 · 最近 30 天</div><section class="card"><ul class="mp-tl">${(x.logins || []).slice(0, 20).map((l) => `<li><div class="d"${l.ok ? '' : ' style="color:#ff3b30"'}>${l.ok ? '✓' : '✕'}</div><div><b>${esc(l.ok ? ({ reg: '注册账号', reset: '重置密码' }[l.k] || '登录成功') : (l.why || '登录失败'))}</b><span>${esc([ymdhm(l.t), l.place, l.ua].filter(Boolean).join(' · '))}</span></div></li>`).join('') || '<li style="display:block"><span>最近 30 天无登录记录</span></li>'}</ul></section>
 		${hub ? `<div class="mp-sub">官网账号</div><section class="card list" style="padding:4px 12px"><a class="file" href="${esc(hub + '/app#settings')}" target="_blank" rel="noopener" style="background:none;margin:4px 0"><div><b>官网账号设置</b><span class="muted">官网已登录 ${(x.sessions || []).length} 台设备</span></div><span class="muted">›</span></a></section>` : ''}
 		${mpKeysHtml()}
@@ -2757,7 +2757,7 @@ function mpPermForm(perms, exp, us) {
 	<div class="mp-perms">${Object.keys(PERM_N).map((k) => `<label class="mp-chk"><input type="checkbox" value="${k}"${perms.includes(k) ? ' checked' : ''}> ${esc(PERM_N[k])}</label>`).join('')}</div>
 	<div class="mp-us" data-us hidden><b>上网统计查看范围</b><div class="chips mp-useg">${US_M.map(([k, t]) => `<button type="button" class="chip${u.m === k ? ' on' : ''}" data-usm="${k}">${t}</button>`).join('')}</div><div class="mp-usdev" data-usdev data-macs="${esc((u.macs || []).join(' '))}" hidden></div></div>
 	<p class="mp-risk" data-risk hidden>「完全控制」可进入原版后台、修改 OpenClash 脚本、恢复备份 权限与主账号相同 仅授权给完全信任的人</p>
-	<p class="muted" style="font-size:12.5px;margin:6px 0 12px">所有人都可查看首页、网速、设备\n终端、文件管理、更换密钥、托管服务设置仅限主账号</p>
+	<p class="muted" style="font-size:12.5px;margin:6px 0 12px">所有人都可查看首页、网速、设备<br>终端、文件管理、更换密钥、托管服务设置仅限主账号</p>
 	<label class="lglabel" style="margin-top:0">使用期限</label><select class="input" data-exp><option value="0">长期有效</option><option value="7">7 天</option><option value="30">30 天</option><option value="90">90 天</option><option value="365">一年</option>${exp ? `<option value="keep" selected>到 ${esc(ymd(exp))}（不变）</option>` : ''}</select>`;
 }
 function mpPermBind(m) {
@@ -2789,7 +2789,7 @@ function mpPermBind(m) {
 }
 async function mpJoin() {
 	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成加入码（24 小时内有效 只能使用一次）发给家人\n他注册官网账号并用加入码加入后 可从官网打开面板</p>
+	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成加入码（24 小时内有效 只能使用一次）发给家人<br>他注册官网账号并用加入码加入后 可从官网打开面板</p>
 	<label class="lglabel" style="margin-top:0">对他的称呼</label><input class="input" data-n maxlength="20" placeholder="如 爸爸、小明">
 	<label class="lglabel">权限</label>${mpPermForm(TPLS.family[1], 0)}
 	<button class="btn primary" data-ok style="width:100%;margin-top:14px">生成加入码</button>`, (m, close) => {
@@ -2804,7 +2804,7 @@ async function mpJoin() {
 	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<div class="paircode">${esc(r.code.slice(0, 4) + ' ' + r.code.slice(4))}</div>
 	${window.qrcode ? `<div class="qrbox">${qrSvg(r.link)}</div>` : ''}
-	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">让家人用手机扫码或打开链接 注册或登录官网账号后确认加入\n也可在官网「我的路由器 → 添加路由器 → 加入家人」中输入加入码\n24 小时内有效 只能使用一次</p>
+	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">让家人用手机扫码或打开链接 注册或登录官网账号后确认加入<br>也可在官网「我的路由器 → 添加路由器 → 加入家人」中输入加入码<br>24 小时内有效 只能使用一次</p>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><button class="btn primary" data-v="close">完成</button></div>`, (m) => { m.querySelector('[data-copy]').onclick = () => copyText(r.link); });
 	loadMe();
 }
@@ -2846,7 +2846,7 @@ async function mpTransfer(uid) {
 	const L = (MP.mem && MP.mem.subs) || [];
 	if (!uid) {
 		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 10px;line-height:1.7">选择一位家人作为主账号\n转让后你变为子账号（权限「几乎全部」） 你的手机需要从官网重新打开面板</p>
+		<p class="muted" style="margin:0 0 10px;line-height:1.7">选择一位家人作为主账号<br>转让后你变为子账号（权限「几乎全部」） 你的手机需要从官网重新打开面板</p>
 		${L.map((x) => `<button class="mp-fb mp-pick" data-v="${esc(x.uid)}"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')}</span></div></div><span class="muted">›</span></button>`).join('')}`);
 		if (!uid || uid === 'close') return;
 	}
@@ -2874,7 +2874,7 @@ $('meBox').addEventListener('click', async (e) => {
 	else if (k === 'ktab') tabletUrlSheet();
 	else if (k === 'kppp') pppSheet();
 	else if (k === 'krot') rotateKey();
-	// 能打开这个面板的手机：移除一台 / 除了这台全部移除（原来在「我的主页 → 敏感信息 → 登录着的设备」）
+	// 能打开这个面板的手机：移除一台 / 除了这台全部移除（原来在「我的主页 → 敏感信息 → 已登录的设备」）
 	else if (k === 'drm' || k === 'drmall') {
 		const one = k === 'drm', nm = one ? (b.closest('.mp-fb').querySelector('b').firstChild || {}).textContent || '这台手机' : '';
 		if (!(await confirmBox(one ? '移除这台手机' : '移除其他所有手机', one ? '「' + nm.trim() + '」需要从官网重新打开才能登录' : '除这台外 其他手机都需要从官网重新打开才能登录', one ? '移除' : '全部移除', true))) return;
@@ -2906,8 +2906,8 @@ async function svcSheet() {
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
 	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<div class="kv"><span>到期时间</span><b>${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</b></div>
-	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">即将到期时 请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装或更换码\n有续期码时可在此输入</p>
-	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">在官网申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">路由器不限期 无需续期</p>'}`,
+	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">即将到期时 请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装或更换码<br>有续期码时可在此输入</p>
+	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">路由器不限期 无需续期</p>'}`,
 	(m, close) => {
 		const b = m.querySelector('[data-code]');
 		if (b) b.onclick = async () => {
@@ -2946,8 +2946,8 @@ async function tabletUrlSheet() {
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(r.url); });
 }
-/* 6.0 第 11 项：AI 能做什么（只读 / 危险操作要确认 / 完全放开），危险操作的请求推送到手机，点「允许」才执行 */
-const AI_MODES = [['ro', '只读', '只能查看状态、设置和日志 不能修改'], ['ask', '危险操作要确认', '可直接查看和切换节点\n重启、修改设置、安装或卸载软件、修改规则需要在手机上允许'], ['full', '完全放开', '所有操作直接执行（6.0 以前的方式）\n连接器地址泄露时 别人也能直接修改']];
+/* 6.0 第 11 项：AI 的权限（只读 / 危险操作要确认 / 完全放开），危险操作的请求推送到手机，点「允许」才执行 */
+const AI_MODES = [['ro', '只读', '只能查看状态、设置和日志 不能修改'], ['ask', '危险操作要确认', '可直接查看和切换节点<br>重启、修改设置、安装或卸载软件、修改规则需要在手机上允许'], ['full', '完全放开', '所有操作直接执行（6.0 以前的方式）<br>连接器地址泄露时 别人也能直接修改']];
 function aiModesHtml(cur) {
 	return AI_MODES.map(([k, t, d]) => `<button class="aimode${k === cur ? ' on' : ''}" data-aim="${k}" aria-pressed="${k === cur}"><b>${t}${k === 'ask' ? ' <span class="pill blue">推荐</span>' : ''}</b><span class="muted">${d}</span></button>`).join('');
 }
@@ -2956,7 +2956,7 @@ function aiModesBind(box) {
 	box.onclick = async (e) => {
 		const b = e.target.closest('[data-aim]'); if (!b || b.classList.contains('on')) return;
 		const k = b.dataset.aim;
-		if (k === 'full' && !(await confirmBox('更改为「完全放开」？', 'AI 的所有操作不再需要确认 包括重启路由器、修改设置、执行命令\n拥有连接器地址的人可以控制整台路由器并读取隧道密钥', '更改为完全放开', true))) return;
+		if (k === 'full' && !(await confirmBox('更改为「完全放开」', 'AI 的所有操作不再需要确认 包括重启路由器、修改设置、执行命令\n拥有连接器地址的人可以控制整台路由器并读取隧道密钥', '更改为完全放开', true))) return;
 		busy(b, async () => { const r = await secP('ai_mode', { mode: k }); box.innerHTML = aiModesHtml(r.mode); toast('已改为「' + AI_MODES.find((x) => x[0] === r.mode)[1] + '」'); });
 	};
 }
@@ -2996,7 +2996,7 @@ function aiAskBox(x, n) {
 	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
 	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
-	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝\n并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
+	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝<br>并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
 	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
 	(m, close) => {
 		m.dataset.lock = '1';
@@ -3042,8 +3042,8 @@ async function ckeySheet() {
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（暂无网址）')}<span>点按显示</span></div>
 	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
 	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">如何添加到 Claude、豆包、千问等 AI</button>
-	<div class="notice w" style="margin-top:12px">拥有这个地址即可控制路由器 请勿发给别人\n泄露时请点按「更换地址」</div>
-	<div class="subhd">AI 能做什么</div>
+	<div class="notice w" style="margin-top:12px">拥有这个地址即可控制路由器 请勿发给别人<br>泄露时请点按「更换地址」</div>
+	<div class="subhd">AI 的权限</div>
 	<div class="aimodes" data-aimodes>${aiModesHtml(r.mode || 'ask')}</div>
 	<div data-aiallow>${aiAllowHtml(r.allows)}</div>
 	${r.asks && r.asks.length ? `<div class="subhd">最近的请求</div><div class="ailog">${r.asks.slice().reverse().slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.title)}<em class="muted"> · ${esc(ago(x.at * 1000))}</em></span><b class="${x.st === 'done' || x.st === 'ok' || x.st === 'auto' ? 'ok' : x.st === 'no' ? 'bad' : ''}">${{ wait: '等待确认', ok: '已允许', done: '已执行', no: '已拒绝', exp: '已过期', auto: '始终允许这一类' }[x.st] || ''}</b></div>`).join('')}</div>` : ''}
@@ -3096,7 +3096,7 @@ function hubBind() {
 				<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">打开官网</a></div>
 				<div class="subhd">已绑定这台路由器的账号</div>
 				${accs.length ? accs.map((a) => `<div class="kv"><span>${esc(a.email)}</span><button class="btn sm danger" data-unb="${esc(a.uid)}">移除</button></div>`).join('') : '<div class="muted" style="font-size:13px;margin-top:6px">暂无绑定的账号</div>'}
-				<p class="muted" style="font-size:12.5px;margin:12px 0 0">已绑定的账号可在官网获取「登录码」 新手机首次打开面板时需要输入一次 还需要登录地址或用「添加新手机」扫码\n不认识的账号请立即移除</p>`;
+				<p class="muted" style="font-size:12.5px;margin:12px 0 0">已绑定的账号可在官网获取「登录码」 新手机首次打开面板时需要输入一次 还需要登录地址或用「添加新手机」扫码<br>不认识的账号请立即移除</p>`;
 				box.querySelector('[data-copy]').onclick = () => copyText(p.url);
 				box.querySelectorAll('[data-unb]').forEach((b) => (b.onclick = async () => {
 					if (!(await confirmBox('移除账号', '把 ' + b.closest('.kv').firstElementChild.textContent + ' 从这台路由器移除？\n对方的官网账号将不再显示这台路由器', '移除', true))) return;
@@ -3129,7 +3129,7 @@ function betaLine(b) {
 async function betaApply() {
 	let who = null, tm = 0;
 	const v = await modal(`<h3>申请尝鲜</h3><div class="cscroll">
-		<p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅上报型号、系统、版本、闪存、内存和当前留言内容\n审核通过后将以邮件的形式通知您</p>
+		<p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅上报型号、系统、版本、闪存、内存和当前留言内容<br>审核通过后将以邮件的形式通知您</p>
 		<label class="lglabel" for="btMail" style="margin-top:12px">邮箱</label><div style="display:flex;gap:8px;align-items:center"><input id="btMail" class="input" disabled placeholder="正在读取…" style="flex:1;min-width:0"><button class="btn sm hidden" data-login style="flex:none">登录官网账号</button></div>
 		<label class="lglabel" for="btNote" style="margin-top:12px">留言（选填）</label><textarea id="btNote" class="input" rows="2" maxlength="200" placeholder="如 闪存只有 16 MB" style="min-height:0;resize:none;font-family:inherit"></textarea>
 		<div class="formerr hidden" data-err></div></div>

@@ -152,7 +152,7 @@ r = await pas('', 'pass_new', { dev: D1 });
 r = await pas(r.result?.pass, 'sudo_local', { pw: 'right-pw' });
 const SU = r.result?.sudo;
 r = await pas((await pas('', 'pass_new', { dev: D1 })).result?.pass, 'device_list', { sudo: SU });
-ok('托管版：登录着的设备里不再列出作废的', Array.isArray(r.result?.list) && !r.result.list.some((x) => x.id === D4.split('.')[0]) && !devs()[D4.split('.')[0]], JSON.stringify(r).slice(0, 300));
+ok('托管版：已登录的设备里不再列出作废的', Array.isArray(r.result?.list) && !r.result.list.some((x) => x.id === D4.split('.')[0]) && !devs()[D4.split('.')[0]], JSON.stringify(r).slice(0, 300));
 fs.rmSync(E + '/hub.conf');
 // 自建版：照旧记住
 clean();

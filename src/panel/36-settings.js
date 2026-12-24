@@ -21,7 +21,7 @@ function specialSettings(page) {
 		switch (o.cls) {
 		case 'openclash/switch_mode':
 		case 'openclash/oix_login':
-			return o.cls === 'openclash/oix_login' ? '<div class="notice">oixCloud 是第三方云端账号服务 需要网页登录授权\n请在电脑版 LuCI 的「插件设置 → oixCloud」中登录</div>' : '';
+			return o.cls === 'openclash/oix_login' ? '<div class="notice">oixCloud 是第三方云端账号服务 需要网页登录授权<br>请在电脑版 LuCI 的「插件设置 → oixCloud」中登录</div>' : '';
 		case 'openclash/flush_dns_cache':
 			return `<div class="fld row" style="border:0;padding:0"><div class="lb"><b>${esc(o.t || '清理 DNS 缓存')}</b><div class="ds">清空内核的 DNS 缓存和 Fake-IP 缓存</div></div><button class="btn blue" type="button" data-qa="flush_dns">清理</button></div>`;
 		case 'openclash/flush_smart_cache':
@@ -230,7 +230,7 @@ async function renderModules(box) {
 	box.querySelector('[data-l] .list').addEventListener('change', async (e) => {
 		const sw = e.target.closest('[data-mod]'); if (!sw) return;
 		const en = sw.querySelector('input');
-		try { await P('oc_sec', { op: 'edit', type: 'config_overwrite', sid: sw.dataset.mod, values: { enable: en.checked ? '1' : '0' } }); toast((en.checked ? '已启用' : '已停用') + '（重启 OpenClash 后生效）'); }
+		try { await P('oc_sec', { op: 'edit', type: 'config_overwrite', sid: sw.dataset.mod, values: { enable: en.checked ? '1' : '0' } }); toast((en.checked ? '已启用' : '已停用') + ' 重启 OpenClash 后生效'); }
 		catch (x) { en.checked = !en.checked; handleErr(x); }
 	});
 	box.querySelector('[data-f]').onclick = (e) => { const b = e.target.closest('[data-fn]'); if (b) editFile('overwrite', b.dataset.fn, false, { after: () => renderModules(box) }); };

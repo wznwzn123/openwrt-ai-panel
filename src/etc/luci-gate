@@ -4,7 +4,7 @@ K=$(cat /etc/claude-mcp/luci_key 2>/dev/null)
 ck() { printf '; %s;' "$HTTP_COOKIE" | sed -n "s/.*; *$1=\([^;]*\);.*/\1/p"; }
 deny() {
 	printf 'Status: 403 Forbidden\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-	printf '<meta name="viewport" content="width=device-width,initial-scale=1"><p style="font:15px sans-serif;padding:24px;color:#888">请从路由器面板里打开这个页面。</p>'
+	printf '<meta name="viewport" content="width=device-width,initial-scale=1"><p style="font:15px sans-serif;padding:24px;color:#888">请从路由器面板打开这个页面</p>'
 	exit 0
 }
 [ -n "$K" ] && [ "$(ck cmcp_l)" = "$K" ] || deny

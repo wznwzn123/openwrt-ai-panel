@@ -236,7 +236,7 @@ async function saveMain(form, restart) {
 	form.commit();
 	S.state = null;
 	if (restart) { await P('quick', { action: 'restart' }); toast('已保存 OpenClash 正在重启'); setStatus(false, '重启中'); watchJobs(); }
-	else toast(n + nf ? `已保存 ${n + nf} 项（重启 OpenClash 后生效）` : '没有修改');
+	else toast(n + nf ? `已保存 ${n + nf} 项 重启 OpenClash 后生效` : '没有修改');
 }
 
 /* 列表型条目（订阅、DNS 服务器、认证、黑白名单、覆写模块）的编辑弹窗 */

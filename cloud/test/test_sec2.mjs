@@ -61,7 +61,7 @@ const router = async () => { const inv = (await req('/api/admin/invites', { body
 	{ const d = await hub().ctx.storage.get('d:' + R.sub); d.users = [ua]; d.owner = ua; d.subs = {}; await hub().ctx.storage.put('d:' + R.sub, d); const u = await hub().ctx.storage.get('u:' + ua); u.devs = [{ sub: R.sub, at: Date.now() }]; await hub().ctx.storage.put('u:' + ua, u); }
 	const B = await reg('bob@x.com', 'bob-pass-12');
 	const r = await req('/api/account/unbind', { body: { sub: R.sub }, cookie: '__Host-sid=' + B.sid });
-	ok('[解绑] 外人拿别人路由器的编号解绑：说没有这台路由器（以前回「成功」）', r.st === 404, r.st + ' ' + JSON.stringify(r.j));
+	ok('[解绑] 外人拿别人路由器的编号解绑：说路由器不存在（以前回「成功」）', r.st === 404, r.st + ' ' + JSON.stringify(r.j));
 	const d = await hub().ctx.storage.get('d:' + R.sub);
 	ok('[解绑] 主人的绑定没动', d.users.includes(ua) && d.owner === ua);
 }

@@ -105,7 +105,7 @@ function kyAsk(b, q, opts, hear) {
 function kyOk(b, t, s, yes, pre) {
 	const el = kyAdd(b, axEl('axok', `<h4>${esc(t)}</h4>${s ? `<p class="kyp">${esc(s)}</p>` : ''}${pre ? `<pre>${esc(pre)}</pre>` : ''}<div class="btngrid">${kyBt('取消', () => p.done(false)).replace('btn sm', 'btn')}${kyBt(yes, () => p.done(true), 1).replace('btn sm', 'btn')}</div>`));
 	const r = kyWait((x, y) => { const i = (y.acts[0] || {}).i; return i === 'yes' ? true : /^(?:no|stop|keep)$/.test(i || '') ? false : undefined; }, (v) => {
-		const g = el.querySelector('.btngrid'); axGrowBox(el, () => { el.classList.add('off'); g.outerHTML = `<p class="kyp">${v ? '好，去做' : '没有做'}</p>`; });
+		const g = el.querySelector('.btngrid'); axGrowBox(el, () => { el.classList.add('off'); g.outerHTML = `<p class="kyp">${v ? '已允许' : '已取消'}</p>`; });
 	}); const p = KY.pend; return r.then(Boolean);
 }
 const kyDevOpt = (l) => l.map((d) => [kyN(d.mac || d), [d.mac || d]]);
@@ -177,7 +177,7 @@ const KY_DO = {
 	/* 看 */
 	async who(b) {
 		const cl = (pxAct() || {}).kind === 'clash'; let top = [], l0 = null, l1 = null;
-		await kyDo(b, '正在看 2 秒', async () => {
+		await kyDo(b, '正在查看 约 2 秒', async () => {
 			if (cl) { const x = await P('connections'), t0 = Date.now(); l0 = await P('live').catch(() => null); await new Promise((r) => setTimeout(r, 2000)); const y = await P('connections'), dt = (Date.now() - t0) / 1000, o = {}, m = {}; (x.connections || []).forEach((c) => { o[c.id] = c.dl + c.ul; });
 				(y.connections || []).forEach((c) => { const d = c.dl + c.ul - (o[c.id] == null ? c.dl + c.ul : o[c.id]); if (d > 0) m[c.src] = { n: c.src_name || c.src, v: ((m[c.src] || {}).v || 0) + d / dt }; }); top = Object.keys(m).map((k) => m[k]).sort((p, q) => q.v - p.v).filter((z) => z.v > 2048).slice(0, 5); }
 			else { await P('live').catch(() => null); await new Promise((r) => setTimeout(r, 1500)); }
@@ -186,73 +186,73 @@ const KY_DO = {
 		const all = l1 && l1.rx != null ? l1.rx + (l1.tx || 0) : null, sum = top.reduce((n, x) => n + x.v, 0);
 		if (!top.length) {
 			kyTx(b, all == null ? '现在看不出来' : all < 51200 ? '现在没人在大量用网，全家 ' + kyMB(all) : '全家现在 ' + kyMB(all) + '，分不出是哪台：没经过代理插件的看不到');
-			return kyChips(b, [['今天谁用得多', () => kyRun([{ i: 'traf', top: true }])]]);
+			return kyChips(b, [['今天用量排行', () => kyRun([{ i: 'traf', top: true }])]]);
 		}
-		kyCard(b, top.map((x) => ({ t: x.n, bar: x.v / top[0].v, s: kyMB(x.v) })), [kyCan('pause') && top[0].v > 1e6 ? ['暂停' + (top.length > 1 ? '第一台' : '它'), () => { const d = KY.devs.find((z) => (z.name || z.ip) === top[0].n); return d && kyRun([{ i: 'pause', dev: [d.mac] }]); }] : null, kyGo('看连接', 'conn')]);
+		kyCard(b, top.map((x) => ({ t: x.n, bar: x.v / top[0].v, s: kyMB(x.v) })), [kyCan('pause') && top[0].v > 1e6 ? ['暂停' + (top.length > 1 ? '第一台' : '它'), () => { const d = KY.devs.find((z) => (z.name || z.ip) === top[0].n); return d && kyRun([{ i: 'pause', dev: [d.mac] }]); }] : null, kyGo('查看连接', 'conn')]);
 		if (all != null && all > sum * 1.6 && all - sum > 512000) kyTx(b, '还有 ' + kyMB(all - sum) + ' 没经过代理插件，分不出是哪台');
 	},
 	async devs(b) {
 		await kyLoad(true); const on = KY.devs.filter((d) => d.online);
 		if (!on.length) return kyTx(b, KY.devs.length ? '现在没有设备在线' : '没读到设备');
-		kyTx(b, on.length + ' 台在线'); kyCard(b, on.slice(0, 8).map((d) => ({ t: d.name || '未命名设备', s: d.since ? dur(Date.now() / 1000 - d.since) : d.ip })), [on.length > 8 ? kyGo('看全部 ' + on.length + ' 台', 'dev') : kyGo('打开设备页', 'dev')]);
+		kyTx(b, on.length + ' 台在线'); kyCard(b, on.slice(0, 8).map((d) => ({ t: d.name || '未命名设备', s: d.since ? dur(Date.now() / 1000 - d.since) : d.ip })), [on.length > 8 ? kyGo('查看全部 ' + on.length + ' 台', 'dev') : kyGo('打开设备页', 'dev')]);
 	},
 	async newdev(b) {
 		await kyLoad(true); const w = await P('wd', { limit: 300 }), t = Date.now() / 1000 - 7 * 86400, l = (w.events || []).filter((e) => e.t > t && /新设备|没见过/.test(e.msg || '')).slice(0, 5);
-		if (!l.length) { kyTx(b, '7 天内没有新设备连上'); return kyChips(b, [kyGo('看全部设备', 'dev')]); }
-		kyCard(b, l.map((e) => ({ t: e.msg, sub: String(e.detail || '').split('\n')[0].slice(0, 80), s: ago(e.t * 1000) })), [kyGo('看设备', 'dev'), kyGo('改 Wi-Fi 密码', 'wifi')]);
+		if (!l.length) { kyTx(b, '7 天内没有新设备连上'); return kyChips(b, [kyGo('查看全部设备', 'dev')]); }
+		kyCard(b, l.map((e) => ({ t: e.msg, sub: String(e.detail || '').split('\n')[0].slice(0, 80), s: ago(e.t * 1000) })), [kyGo('查看设备', 'dev'), kyGo('更改 Wi-Fi 密码', 'wifi')]);
 	},
 	async devinfo(b, a) {
 		if (!(a.dev || []).length) return KY_DO.devs(b);
-		const [t] = await kyDo(b, '正在看', () => Promise.all([P('traffic').catch(() => null), P('rl_get').then((r) => { DRL = r; }).catch(() => {}), kyLoad(true)])), day = t && t.days && t.days[t.today];
+		const [t] = await kyDo(b, '正在查看', () => Promise.all([P('traffic').catch(() => null), P('rl_get').then((r) => { DRL = r; }).catch(() => {}), kyLoad(true)])), day = t && t.days && t.days[t.today];
 		for (const m of a.dev.slice(0, 4)) {
 			const d = kyDev(m), u = day && day[m], z = PZ.devs[m];
-			kyCard(b, [{ t: kyN(m), s: d.online ? '在线' : '不在线' }, d.ip ? { t: 'IP', s: d.ip, mono: 1 } : null, u ? { t: '今天用了', s: B((+u[0] || 0) + (+u[1] || 0) + (+u[2] || 0) + (+u[3] || 0)) } : null, z && z.on ? { t: '已暂停', s: z.until ? kyWhen(z.until) : '定时断网' } : null, rlSub(m) ? { t: '限速', s: rlSub(m) } : null],
-				[kyCan('pause') ? (z && z.on ? ['恢复上网', () => kyRun([{ i: 'resume', dev: [m] }])] : ['暂停上网', () => kyRun([{ i: 'pause', dev: [m] }])]) : null, kyCan('devuse') ? ['在用什么', () => usOpen(m)] : null]);
+			kyCard(b, [{ t: kyN(m), s: d.online ? '在线' : '不在线' }, d.ip ? { t: 'IP', s: d.ip, mono: 1 } : null, u ? { t: '今日用量', s: B((+u[0] || 0) + (+u[1] || 0) + (+u[2] || 0) + (+u[3] || 0)) } : null, z && z.on ? { t: '已暂停', s: z.until ? kyWhen(z.until) : '定时断网' } : null, rlSub(m) ? { t: '限速', s: rlSub(m) } : null],
+				[kyCan('pause') ? (z && z.on ? ['恢复上网', () => kyRun([{ i: 'resume', dev: [m] }])] : ['暂停上网', () => kyRun([{ i: 'pause', dev: [m] }])]) : null, kyCan('devuse') ? ['查看使用情况', () => usOpen(m)] : null]);
 		}
 	},
 	async devuse(b, a) {
 		if (!(a.dev || []).length) { const v = await kyAsk(b, '看哪台？', kyDevOpt(KY.devs.slice(0, 8)), kyHearDev(a.i, KY.devs)); if (!v) return false; a.dev = v; }
-		const m = a.dev[0], r = await kyDo(b, '正在看 ' + kyN(m), async () => { const [u, t] = await Promise.all([P('usage_get', { mac: m }, 20000), splTbl().catch(() => null)]); return { u, t }; });
-		if (!r.u.on) { kyTx(b, '上网统计没打开，看不到用了什么'); return kyChips(b, [kyGo('去打开', 'usage')]); }
+		const m = a.dev[0], r = await kyDo(b, '正在查看 ' + kyN(m), async () => { const [u, t] = await Promise.all([P('usage_get', { mac: m }, 20000), splTbl().catch(() => null)]); return { u, t }; });
+		if (!r.u.on) { kyTx(b, '上网统计没打开，看不到用了什么'); return kyChips(b, [kyGo('前往开启', 'usage')]); }
 		const x = r.u.det || {}, l = usGroup(x.doms || [], r.t).apps.slice().sort((p, q) => q.mins - p.mins).slice(0, 5);
 		if (!l.length) return kyTx(b, kyN(m) + ' 今天还没有记录');
-		kyCard(b, l.map((p) => ({ t: p.name, bar: p.mins / Math.max(1, l[0].mins), s: usMin(p.mins) })), [['看全部', () => usOpen(m)]]);
+		kyCard(b, l.map((p) => ({ t: p.name, bar: p.mins / Math.max(1, l[0].mins), s: usMin(p.mins) })), [['查看全部', () => usOpen(m)]]);
 	},
 	async traf(b, a) {
-		const t = await kyDo(b, '正在算', () => P('traffic')), days = t.days || {}, td = t.today || new Date().toISOString().slice(0, 10), pick = {};
+		const t = await kyDo(b, '正在计算', () => P('traffic')), days = t.days || {}, td = t.today || new Date().toISOString().slice(0, 10), pick = {};
 		const add = (d) => { for (const k in days[d] || {}) { const v = days[d][k]; if (Array.isArray(v)) pick[k] = (pick[k] || 0) + v.reduce((n, x) => n + (+x || 0), 0); } };
 		let nm = '今天'; if (a.mo) { nm = '这个月'; Object.keys(days).filter((d) => d.slice(0, 7) === td.slice(0, 7)).forEach(add); } else if (a.ys) { nm = '昨天'; const y = new Date(td + 'T12:00:00'); y.setDate(y.getDate() - 1); add(y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0')); } else add(td);
-		if ((a.dev || []).length) return kyCard(b, a.dev.slice(0, 6).map((m) => ({ t: kyN(m), s: B(pick[m] || 0) })), [kyGo('看流量统计', 'traf')]);
+		if ((a.dev || []).length) return kyCard(b, a.dev.slice(0, 6).map((m) => ({ t: kyN(m), s: B(pick[m] || 0) })), [kyGo('查看流量统计', 'traf')]);
 		const l = Object.keys(pick).filter((k) => pick[k] > 0).sort((x, y) => pick[y] - pick[x]), sum = l.reduce((n, k) => n + pick[k], 0);
 		if (!l.length) { kyTx(b, nm + '还没有记录'); return; }
 		kyTx(b, nm + '用了 ' + B(sum)); const top = l.filter((k) => k !== 'other').slice(0, 5);
-		kyCard(b, top.map((k) => ({ t: k === 'router' ? '路由器自己' : (t.names || {})[k] || kyN(k), bar: pick[k] / pick[top[0]], s: B(pick[k]) })), [kyGo('看流量统计', 'traf')]);
+		kyCard(b, top.map((k) => ({ t: k === 'router' ? '路由器本身' : (t.names || {})[k] || kyN(k), bar: pick[k] / pick[top[0]], s: B(pick[k]) })), [kyGo('查看流量统计', 'traf')]);
 	},
 	async stat(b) {
-		const [o, h] = await kyDo(b, '正在看', () => Promise.all([P('overview'), P('home_stats').catch(() => null)])), a = pxAct(), run = o.clash && o.clash.running, s = o.system || {}, low = s.mem_avail && s.mem_avail < 25e6;
+		const [o, h] = await kyDo(b, '正在查看', () => Promise.all([P('overview'), P('home_stats').catch(() => null)])), a = pxAct(), run = o.clash && o.clash.running, s = o.system || {}, low = s.mem_avail && s.mem_avail < 25e6;
 		KY.home = { o, h };
-		kyCard(b, [o.wan ? { [o.wan.up ? 'ok' : 'bad']: 1, t: '宽带' + (o.wan.up ? '正常' : '断了'), s: o.wan.up && o.wan.uptime ? '连着 ' + dur(o.wan.uptime) : '' } : null,
-			a ? { [(a.kind === 'clash' ? run : a.running) ? 'ok' : 'bad']: 1, t: a.name + ((a.kind === 'clash' ? run : a.running) ? ' 运行中' : ' 没在运行'), s: run && o.clash.mode ? MODE[o.clash.mode] + '模式' : '' } : null,
-			h && h.devices ? { t: '在线', s: h.devices.online + ' 台' } : null, o.speed ? { t: '现在网速', s: '↓ ' + kyMB(o.speed.rx) + ' ↑ ' + kyMB(o.speed.tx) } : null, low ? { bad: 1, t: '内存快用完了', s: '剩 ' + B(s.mem_avail) } : null], [['仔细查一遍', () => kyRun([{ i: 'slow' }])]]);
+		kyCard(b, [o.wan ? { [o.wan.up ? 'ok' : 'bad']: 1, t: '宽带' + (o.wan.up ? '正常' : '已断开'), s: o.wan.up && o.wan.uptime ? '已连接 ' + dur(o.wan.uptime) : '' } : null,
+			a ? { [(a.kind === 'clash' ? run : a.running) ? 'ok' : 'bad']: 1, t: a.name + ((a.kind === 'clash' ? run : a.running) ? ' 运行中' : ' 未运行'), s: run && o.clash.mode ? MODE[o.clash.mode] + '模式' : '' } : null,
+			h && h.devices ? { t: '在线', s: h.devices.online + ' 台' } : null, o.speed ? { t: '当前网速', s: '↓ ' + kyMB(o.speed.rx) + ' ↑ ' + kyMB(o.speed.tx) } : null, low ? { bad: 1, t: '内存不足', s: '剩余 ' + B(s.mem_avail) } : null], [['详细检查', () => kyRun([{ i: 'slow' }])]]);
 	},
 	async node(b) {
-		await kyDo(b, '正在看', kyGroups()); const g = kyGrp(); if (!g) return kyTx(b, '现在读不到节点');
+		await kyDo(b, '正在查看', kyGroups()); const g = kyGrp(); if (!g) return kyTx(b, '现在读不到节点');
 		const n = g.nodes.find((x) => x.name === g.now) || {}, deep = n.group ? (KY.groups.find((x) => x.name === g.now) || {}).now : '';
-		kyCard(b, [{ t: g.now || '没选', sub: g.name + (deep ? '，现在走 ' + deep : ''), s: n.delay > 0 ? n.delay + ' 毫秒' : '' }], [kyCan('best') ? ['换最快的', () => kyRun([{ i: 'best' }])] : null, kyGo('看节点', 'proxy')]);
+		kyCard(b, [{ t: g.now || '没选', sub: g.name + (deep ? '，现在走 ' + deep : ''), s: n.delay > 0 ? n.delay + ' 毫秒' : '' }], [kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'best' }])] : null, kyGo('查看节点', 'proxy')]);
 	},
 	async nodes(b) {
-		await kyDo(b, '正在看', kyGroups()); const l = kyNodes(), g = kyGrp(); if (!l.length) return kyTx(b, '现在读不到节点');
-		kyTx(b, '「' + g.name + '」里有 ' + l.length + ' 个节点'); kyCard(b, l.slice().sort((x, y) => (x.delay > 0 ? x.delay : 1e9) - (y.delay > 0 ? y.delay : 1e9)).slice(0, 6).map((n) => ({ [n.name === g.now ? 'ok' : 'x']: 1, t: n.name, s: n.delay > 0 ? n.delay + ' 毫秒' : '没测过' })), [kyCan('delay') ? ['测一下', () => kyRun([{ i: 'delay' }])] : null, kyGo('看全部', 'proxy')]);
+		await kyDo(b, '正在查看', kyGroups()); const l = kyNodes(), g = kyGrp(); if (!l.length) return kyTx(b, '现在读不到节点');
+		kyTx(b, '「' + g.name + '」里有 ' + l.length + ' 个节点'); kyCard(b, l.slice().sort((x, y) => (x.delay > 0 ? x.delay : 1e9) - (y.delay > 0 ? y.delay : 1e9)).slice(0, 6).map((n) => ({ [n.name === g.now ? 'ok' : 'x']: 1, t: n.name, s: n.delay > 0 ? n.delay + ' 毫秒' : '未测试' })), [kyCan('delay') ? ['开始测速', () => kyRun([{ i: 'delay' }])] : null, kyGo('查看全部', 'proxy')]);
 	},
 	async pxstat(b) {
 		const a = pxAct(); if (!a) return kyTx(b, '这台路由器没装代理插件');
-		const o = await kyDo(b, '正在看', () => P('overview')), on = a.kind === 'clash' ? o.clash && o.clash.running : a.running, m = o.clash && o.clash.mode;
-		kyCard(b, [{ [on ? 'ok' : 'bad']: 1, t: a.name + (on ? ' 在运行' : ' 没在运行'), s: on && m ? MODE[m] + '模式' : '' }], [kyCan('pxon') ? (on ? null : ['启动', () => kyRun([{ i: 'pxon' }])]) : null, on && m === 'direct' && kyCan('mode') ? ['换成规则模式', () => kyRun([{ i: 'mode', mode: 'rule' }])] : null]);
+		const o = await kyDo(b, '正在查看', () => P('overview')), on = a.kind === 'clash' ? o.clash && o.clash.running : a.running, m = o.clash && o.clash.mode;
+		kyCard(b, [{ [on ? 'ok' : 'bad']: 1, t: a.name + (on ? ' 运行中' : ' 未运行'), s: on && m ? MODE[m] + '模式' : '' }], [kyCan('pxon') ? (on ? null : ['启动', () => kyRun([{ i: 'pxon' }])]) : null, on && m === 'direct' && kyCan('mode') ? ['切换到规则模式', () => kyRun([{ i: 'mode', mode: 'rule' }])] : null]);
 	},
 	async guestpw(b) {
-		GU.d = await kyDo(b, '正在看', () => P('guest_get')); const g = GU.d;
+		GU.d = await kyDo(b, '正在查看', () => P('guest_get')); const g = GU.d;
 		if (!g.on) { kyTx(b, '访客 Wi-Fi 没开'); return kyChips(b, [['打开', () => kyRun([{ i: 'guest' }]), 1]]); }
-		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开着' : guAt(g.until) + ' 关' }, { t: '密码', s: g.key, mono: 1, sec: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开启' : guAt(g.until) + ' 关闭' }, { t: '密码', s: g.key, mono: 1, sec: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关闭', () => kyRun([{ i: 'unguest' }])]]);
 	},
 	async paused(b, a) {
 		PZ = await P('pause_list'); const l = Object.keys(PZ.devs || {}).filter((m) => PZ.devs[m].on && (!(a.dev || []).length || a.dev.includes(m)));
@@ -260,57 +260,57 @@ const KY_DO = {
 		kyCard(b, l.slice(0, 8).map((m) => ({ t: kyN(m), s: PZ.devs[m].until ? kyWhen(PZ.devs[m].until) : '定时断网' })), [kyCan('resume') && l.some((m) => PZ.devs[m].until) ? [l.length > 1 ? '全部恢复' : '恢复上网', () => kyRun([{ i: 'resume', dev: l.filter((m) => PZ.devs[m].until) }])] : null]);
 	},
 	async outage(b) {
-		const w = await kyDo(b, '正在看记录', () => P('wd', { limit: 300 })), t = Date.now() / 1000 - 7 * 86400, l = (w.events || []).filter((e) => e.t > t && e.lvl === 'err');
+		const w = await kyDo(b, '正在读取记录', () => P('wd', { limit: 300 })), t = Date.now() / 1000 - 7 * 86400, l = (w.events || []).filter((e) => e.t > t && e.lvl === 'err');
 		if (!l.length) { kyTx(b, '近 7 天没有断过'); return; }
-		kyTx(b, '近 7 天出过 ' + l.length + ' 次问题'); kyCard(b, l.slice(0, 5).map((e) => ({ t: e.msg, s: ago(e.t * 1000) })), [kyGo('看断线记录', 'wd')]);
+		kyTx(b, '近 7 天出过 ' + l.length + ' 次问题'); kyCard(b, l.slice(0, 5).map((e) => ({ t: e.msg, s: ago(e.t * 1000) })), [kyGo('查看断线记录', 'wd')]);
 	},
 	async hw(b, a) {
-		const s = (await kyDo(b, '正在看', () => P('overview'))).system || {}, R = [['temp', s.temp ? { t: '温度', s: Math.round(s.temp) + ' °C' } : null], ['mem', s.mem_avail ? { t: '内存', s: '剩 ' + B(s.mem_avail) + ' / ' + B(s.mem_total), bar: 1 - s.mem_avail / s.mem_total } : null], ['cpu', s.cpu != null ? { t: 'CPU', s: Math.round(s.cpu) + '%', bar: s.cpu / 100 } : null]];
-		const l = R.filter((x) => x[1] && (!a.w || a.w === 'disk' || x[0] === a.w)).map((x) => x[1]); if (!l.length) return kyTx(b, a.w === 'temp' ? '这台路由器读不到温度' : '读不到');
-		kyCard(b, l, [kyGo('看实时监控', 'mon'), a.w === 'disk' && kyCan('reboot') ? kyGo('看空间', 'store') : null]);
+		const s = (await kyDo(b, '正在查看', () => P('overview'))).system || {}, R = [['temp', s.temp ? { t: '温度', s: Math.round(s.temp) + ' °C' } : null], ['mem', s.mem_avail ? { t: '内存', s: '剩余 ' + B(s.mem_avail) + ' / ' + B(s.mem_total), bar: 1 - s.mem_avail / s.mem_total } : null], ['cpu', s.cpu != null ? { t: 'CPU', s: Math.round(s.cpu) + '%', bar: s.cpu / 100 } : null]];
+		const l = R.filter((x) => x[1] && (!a.w || a.w === 'disk' || x[0] === a.w)).map((x) => x[1]); if (!l.length) return kyTx(b, a.w === 'temp' ? '这台路由器读不到温度' : '无法读取');
+		kyCard(b, l, [kyGo('查看实时监控', 'mon'), a.w === 'disk' && kyCan('reboot') ? kyGo('查看空间', 'store') : null]);
 	},
-	async uptime(b) { const o = await P('overview'), s = o.system || {}; kyCard(b, [{ t: '路由器开机', s: dur(s.uptime) }, { t: '上次开机', s: new Date(Date.now() - s.uptime * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }, o.wan && o.wan.up ? { t: '宽带连着', s: dur(o.wan.uptime) } : null]); },
+	async uptime(b) { const o = await P('overview'), s = o.system || {}; kyCard(b, [{ t: '路由器开机', s: dur(s.uptime) }, { t: '上次开机', s: new Date(Date.now() - s.uptime * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }, o.wan && o.wan.up ? { t: '宽带已连接', s: dur(o.wan.uptime) } : null]); },
 	async info(b) { const s = (await P('overview')).system || {}, m = document.querySelector('meta[name="panel-ver"]'); kyCard(b, [{ t: '型号', s: s.model }, { t: '系统', sub: s.firmware || '' }, m ? { t: '面板', s: 'v' + m.content } : null], [kyGo('我的主页', 'me')]); },
 	async myip(b) {
-		const r = await kyDo(b, '正在查出口 IP', () => P('myip', {}, 30000)), o = (r.overseas || []).find((x) => x.kind) || (r.overseas || [])[0];
+		const r = await kyDo(b, '正在查询出口 IP', () => P('myip', {}, 30000)), o = (r.overseas || []).find((x) => x.kind) || (r.overseas || [])[0];
 		if (!r.domestic && !o) return kyTx(b, '没查到，网可能不通');
-		kyCard(b, [r.domestic ? { t: '国内网站看到的', sub: r.domestic.geo, s: r.domestic.ip, mono: 1 } : null, o ? { t: '海外网站看到的', sub: o.geo + (o.kind ? ' ' + o.kind : ''), s: o.ip, mono: 1 } : null]);
+		kyCard(b, [r.domestic ? { t: '国内出口', sub: r.domestic.geo, s: r.domestic.ip, mono: 1 } : null, o ? { t: '海外出口', sub: o.geo + (o.kind ? ' ' + o.kind : ''), s: o.ip, mono: 1 } : null]);
 	},
 	async subinfo(b) {
-		const l = await kyDo(b, '正在问机场', async () => {
+		const l = await kyDo(b, '正在查询订阅', async () => {
 			if (pxOC()) { const st = await state(), s = (st.subs || []).filter((x) => x.enabled !== '0').slice(0, 4); return Promise.all(s.map((x) => P('sub_info', { sid: x.sid }, 30000).then((i) => ({ n: x.name, i }), () => ({ n: x.name })))); }
 			const L = await P('subx_list'); return Promise.all((L.subs || []).slice(0, 4).map((x) => P('subx_info', { id: x.id }, 30000).then((i) => ({ n: x.name, i }), () => ({ n: x.name }))));
 		});
 		if (!l.length) return kyTx(b, '还没有订阅');
-		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩 ' + B(Math.max(0, tot - use)) : '机场没提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
+		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩余 ' + B(Math.max(0, tot - use)) : '机场未提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
 	},
-	async todo(b) { const l = await kyDo(b, '正在看', kyTodo); if (!l.length) return kyTx(b, '没有要处理的'); l.slice(0, 4).forEach((x) => kyCard(b, [{ t: x.t, sub: x.s }], [[x.b, x.f, 1]])); },
+	async todo(b) { const l = await kyDo(b, '正在查看', kyTodo); if (!l.length) return kyTx(b, '没有要处理的'); l.slice(0, 4).forEach((x) => kyCard(b, [{ t: x.t, sub: x.s }], [[x.b, x.f, 1]])); },
 	/* 测 */
 	async speed(b, a) {
 		const k = a.px ? 'proxy' : 'direct', r = await kyDo(b, a.px ? '正在测走代理的网速 约 20 秒' : '正在测宽带 约 10 秒', () => P('speedtest', { kind: k }, 90000));
-		if (!(r.down > 0)) { kyTx(b, '没测出来，' + (a.px ? '节点可能不通' : '宽带可能断了')); return kyChips(b, [['查一下为什么', () => kyRun([{ i: 'slow' }])]]); }
-		kyCard(b, [{ ok: 1, t: a.px ? '走代理' : '宽带', sub: r.via || '' , s: '↓ ' + stNum(r.down) + (r.up != null ? ' ↑ ' + stNum(r.up) : '') + ' Mbps' }, r.ping > 0 ? { t: '延迟', s: Math.round(r.ping) + ' 毫秒' } : null], [!a.px && pxOC() && (pxAct() || {}).running !== false ? ['测走代理的', () => kyRun([{ i: 'speed', px: true }])] : null]);
+		if (!(r.down > 0)) { kyTx(b, '没测出来，' + (a.px ? '节点可能不通' : '宽带可能断了')); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow' }])]]); }
+		kyCard(b, [{ ok: 1, t: a.px ? '走代理' : '宽带', sub: r.via || '' , s: '↓ ' + stNum(r.down) + (r.up != null ? ' ↑ ' + stNum(r.up) : '') + ' Mbps' }, r.ping > 0 ? { t: '延迟', s: Math.round(r.ping) + ' 毫秒' } : null], [!a.px && pxOC() && (pxAct() || {}).running !== false ? ['测试代理', () => kyRun([{ i: 'speed', px: true }])] : null]);
 	},
 	async delay(b) {
 		await kyGroups(); const g = kyGrp(); if (!g) return kyTx(b, '现在没有能测的节点');
-		await kyDo(b, '正在测 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
-		const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), now = kyGrp().now; if (!l.length) { kyTx(b, '一个都没测通'); return kyChips(b, [['查一下为什么', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [l[0].name !== now && kyCan('best') ? ['换到最快的', () => kyRun([{ i: 'tonode', node: l[0].name }]), 1] : null]);
+		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
+		const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), now = kyGrp().now; if (!l.length) { kyTx(b, '一个都没测通'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
+		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [l[0].name !== now && kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'tonode', node: l[0].name }]), 1] : null]);
 	},
 	async site(b, a) { return kySites(b, a); },
 	/* 日常 */
 	async pause(b, a) {
 		const l = a.dev, me = KY.cfg.me && l.includes(KY.cfg.me), u = kyUntil(a.t), old = l.map((m) => [m, (PZ.devs[m] || {}).until]);
-		if (me && !(await kyOk(b, '暂停你正在用的这台手机', '面板也会打不开，用手机流量还能打开', '暂停'))) return false;
+		if (me && !(await kyOk(b, '暂停正在使用的这台手机', '面板无法打开 可改用手机流量打开', '暂停'))) return false;
 		if (!me && l.length > 3 && !(await kyOk(b, '暂停 ' + l.length + ' 台设备上网', kyNs(l), '暂停'))) return false;
 		await kyDo(b, '正在暂停', async () => { for (const m of l) PZ = await P('pause_set', { mac: m, name: kyDev(m).name || undefined, until: u }); });
 		const x = kyDid({ i: 'pause', dev: l, n: '暂停 ' + kyNs(l), un: old.map(([m, o]) => ['pause_set', { mac: m, until: o || 0 }]) });
-		const far = pzFar(u); x.card = kyCard(b, l.length > 3 ? [{ ok: 1, t: l.length + ' 台已暂停', s: kyWhen(u) }] : l.map((m) => ({ ok: 1, t: kyN(m) + ' 已暂停', s: kyWhen(u) })), [kyUn(x), far ? ['改成 30 分钟', () => kyFix(b, { t: { min: 30 } }, x)] : ['再加 30 分钟', () => kyFix(b, { add: 1, t: { min: 30 } }, x)]]);
+		const far = pzFar(u); x.card = kyCard(b, l.length > 3 ? [{ ok: 1, t: l.length + ' 台已暂停', s: kyWhen(u) }] : l.map((m) => ({ ok: 1, t: kyN(m) + ' 已暂停', s: kyWhen(u) })), [kyUn(x), far ? ['改为 30 分钟', () => kyFix(b, { t: { min: 30 } }, x)] : ['延长 30 分钟', () => kyFix(b, { add: 1, t: { min: 30 } }, x)]]);
 		x.until = u;
 	},
 	async resume(b, a) {
 		PZ = await P('pause_list'); const l = a.dev, old = l.map((m) => [m, (PZ.devs[m] || {}).until]).filter((x) => x[1]), sch = l.filter((m) => (PZ.devs[m] || {}).on && !PZ.devs[m].until);
-		if (!old.length) { kyTx(b, sch.length ? kyNs(sch) + ' 现在是定时断网的时间' : kyNs(l) + ' 没有被暂停'); if (sch.length) kyChips(b, [['改定时', () => pauseSheet(kyDev(sch[0]))]]); return; }
+		if (!old.length) { kyTx(b, sch.length ? kyNs(sch) + ' 现在是定时断网的时间' : kyNs(l) + ' 没有被暂停'); if (sch.length) kyChips(b, [['更改定时', () => pauseSheet(kyDev(sch[0]))]]); return; }
 		await kyDo(b, '正在恢复', async () => { for (const [m] of old) PZ = await P('pause_set', { mac: m, resume: true }); });
 		const x = kyDid({ i: 'resume', dev: old.map((z) => z[0]), n: '恢复 ' + kyNs(old.map((z) => z[0])), un: old.map(([m, o]) => ['pause_set', { mac: m, until: o }]) });
 		x.card = kyCard(b, old.slice(0, 6).map(([m]) => ({ ok: 1, t: kyN(m) + ' 能上网了' })), [kyUn(x)]);
@@ -320,7 +320,7 @@ const KY_DO = {
 		const r = kyRate(a.rate), old = a.dev.map((m) => [m, DRL.devs[m] || {}]);
 		await kyDo(b, '正在限速', async () => { for (const [m, o] of old) DRL = await P('rl_set', { mac: m, down: r.down != null ? r.down : o.down || 0, up: r.up != null ? r.up : o.up || 0, name: kyDev(m).name || undefined }, 20000); });
 		const x = kyDid({ i: 'limit', dev: a.dev, n: '限速 ' + kyNs(a.dev), un: old.map(([m, o]) => ['rl_set', { mac: m, down: o.down || 0, up: o.up || 0 }]) });
-		x.card = kyCard(b, a.dev.map((m) => ({ [DRL.bad ? 'bad' : 'ok']: 1, t: kyN(m), s: rlSub(m) })), [kyUn(x), DRL.caps && DRL.caps.warn ? ['直连网站限不住', () => rlSheet(kyDev(a.dev[0]))] : null]);
+		x.card = kyCard(b, a.dev.map((m) => ({ [DRL.bad ? 'bad' : 'ok']: 1, t: kyN(m), s: rlSub(m) })), [kyUn(x), DRL.caps && DRL.caps.warn ? ['直连网站无法限速', () => rlSheet(kyDev(a.dev[0]))] : null]);
 	},
 	async unlimit(b, a) {
 		DRL = await P('rl_get'); const old = a.dev.map((m) => [m, DRL.devs[m]]).filter((x) => x[1]); if (!old.length) return kyTx(b, kyNs(a.dev) + ' 没有限速');
@@ -329,95 +329,95 @@ const KY_DO = {
 		x.card = kyCard(b, old.map(([m]) => ({ ok: 1, t: kyN(m) + ' 不限速了' })), [kyUn(x)]);
 	},
 	async bypass(b, a) {
-		if (!(await kyOk(b, kyNs(a.dev) + ' 不走代理', '国内网站和 App 正常，谷歌、YouTube 这些会打不开', '不走代理'))) return false;
-		let need = false; await kyDo(b, '正在改', async () => { for (const m of a.dev) { const d = kyDev(m), r = await P('black_set', { mac: m, ip: d.ip, name: d.name || undefined, on: true }); need = need || r.need_setup; } });
+		if (!(await kyOk(b, kyNs(a.dev) + ' 不走代理', '国内网站和 App 正常 谷歌、YouTube 等无法打开', '不走代理'))) return false;
+		let need = false; await kyDo(b, '正在修改', async () => { for (const m of a.dev) { const d = kyDev(m), r = await P('black_set', { mac: m, ip: d.ip, name: d.name || undefined, on: true }); need = need || r.need_setup; } });
 		const x = kyDid({ i: 'bypass', dev: a.dev, n: kyNs(a.dev) + ' 不走代理', un: a.dev.map((m) => ['black_set', { mac: m, ip: kyDev(m).ip, on: false }]) });
-		x.card = kyCard(b, a.dev.map((m) => ({ [need ? 'bad' : 'ok']: 1, t: kyN(m) + (need ? ' 还没生效' : ' 不走代理了') })), [need ? ['启用', blackSetup, 1] : null, kyUn(x)]);
+		x.card = kyCard(b, a.dev.map((m) => ({ [need ? 'bad' : 'ok']: 1, t: kyN(m) + (need ? ' 尚未生效' : ' 已不走代理') })), [need ? ['启用', blackSetup, 1] : null, kyUn(x)]);
 	},
 	async unbypass(b, a) {
-		await kyDo(b, '正在改', async () => { for (const m of a.dev) await P('black_set', { mac: m, ip: kyDev(m).ip, on: false }); });
+		await kyDo(b, '正在修改', async () => { for (const m of a.dev) await P('black_set', { mac: m, ip: kyDev(m).ip, on: false }); });
 		const x = kyDid({ i: 'unbypass', dev: a.dev, n: kyNs(a.dev) + ' 恢复走代理', un: a.dev.map((m) => ['black_set', { mac: m, ip: kyDev(m).ip, name: kyDev(m).name || undefined, on: true }]) });
 		x.card = kyCard(b, a.dev.map((m) => ({ ok: 1, t: kyN(m) + ' 走代理了' })), [kyUn(x)]);
 	},
 	async rename(b, a) {
-		const m = a.dev[0], d = kyDev(m), o = d.renamed ? d.name : ''; await kyDo(b, '正在改', () => P('dev_rename', { mac: m, name: a.name }));
+		const m = a.dev[0], d = kyDev(m), o = d.renamed ? d.name : ''; await kyDo(b, '正在修改', () => P('dev_rename', { mac: m, name: a.name }));
 		const was = kyN(m), x = kyDid({ i: 'rename', dev: [m], n: '改名', un: [['dev_rename', { mac: m, name: o }]] }); await kyLoad(true);
-		x.card = kyCard(b, [{ ok: 1, t: '改名叫 ' + a.name, s: '原来 ' + was }], [kyUn(x)]);
+		x.card = kyCard(b, [{ ok: 1, t: '已重命名为 ' + a.name, s: '原名 ' + was }], [kyUn(x)]);
 	},
 	async best(b) {
 		await kyGroups(); let g = kyGrp(); if (!g) { kyTx(b, '现在没有能换的节点'); return; }
-		await kyDo(b, '正在测 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
+		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
 		g = kyGrp(); const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), cur = g.nodes.find((n) => n.name === g.now) || {};
-		if (!l.length) { kyTx(b, '一个都没测通，换了也没用'); return kyChips(b, [['查一下为什么', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		if (l[0].name === g.now || (cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('看节点', 'proxy')]);
+		if (!l.length) { kyTx(b, '一个都没测通，换了也没用'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
+		if (l[0].name === g.now || (cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('查看节点', 'proxy')]);
 		return kySwitch(b, g, l[0], cur);
 	},
 	async tonode(b, a) {
 		await kyGroups(); const g = kyGrp(), n = g && g.nodes.find((x) => x.name === a.node); if (!n) { kyTx(b, '找不到这个节点了'); return; }
 		if (g.now === n.name) return kyTx(b, '现在用的就是 ' + n.name);
-		if (!(n.delay > 0)) { const c = await kyDo(b, '先看看通不通', () => P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }))); if (c.ok) n.delay = c.delay; else if (!(await kyOk(b, n.name + ' 现在连不上', '换过去以后海外网站会打不开', '还是要换'))) return false; }
+		if (!(n.delay > 0)) { const c = await kyDo(b, '正在测试节点', () => P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }))); if (c.ok) n.delay = c.delay; else if (!(await kyOk(b, n.name + ' 无法连接', '切换后海外网站无法打开', '仍然切换'))) return false; }
 		return kySwitch(b, g, n, g.nodes.find((x) => x.name === g.now) || {});
 	},
 	async mode(b, a) {
 		const o = await P('overview'), was = o.clash && o.clash.mode; if (!pxAct() || pxAct().kind !== 'clash') { kyTx(b, ((pxAct() || {}).name || '这台路由器') + ' 不能这样换模式'); return; }
 		if (was === a.mode) return kyTx(b, '现在就是' + MODE[a.mode] + '模式');
-		if (a.mode !== 'rule' && !(await kyOk(b, '换成' + MODE[a.mode] + '模式', a.mode === 'global' ? '国内网站也走代理，可能变慢' : '都不走代理，海外网站会打不开', '换'))) return false;
-		await kyDo(b, '正在换', () => P('set_mode', { mode: a.mode })); applyMode(a.mode);
-		const x = kyDid({ i: 'mode', n: '换成' + MODE[a.mode] + '模式', un: was ? [['set_mode', { mode: was }]] : [] });
+		if (a.mode !== 'rule' && !(await kyOk(b, '切换到' + MODE[a.mode] + '模式', a.mode === 'global' ? '国内网站也走代理 可能变慢' : '所有流量不走代理 海外网站无法打开', '切换'))) return false;
+		await kyDo(b, '正在切换', () => P('set_mode', { mode: a.mode })); applyMode(a.mode);
+		const x = kyDid({ i: 'mode', n: '切换到' + MODE[a.mode] + '模式', un: was ? [['set_mode', { mode: was }]] : [] });
 		x.card = kyCard(b, [{ ok: 1, t: MODE[a.mode] + '模式', s: MODE_DO[a.mode] }], [was ? kyUn(x) : null]);
 	},
-	async conns(b) { if (!(await kyOk(b, '断开所有连接', '正在下载的、打着的电话会断一下', '断开'))) return false; await kyDo(b, '正在断开', () => tool('close_connections', {})); kyCard(b, [{ ok: 1, t: '都断开了', s: 'App 会自己重连' }]); },
-	async dns(b) { if (!pxOC()) { kyTx(b, '只有 OpenClash 能在这里清'); return; } await kyDo(b, '正在清', () => P('quick', { action: 'flush_dns' })); kyCard(b, [{ ok: 1, t: 'DNS 缓存清掉了' }]); },
+	async conns(b) { if (!(await kyOk(b, '断开所有连接', '正在下载的内容和通话可能中断', '断开'))) return false; await kyDo(b, '正在断开', () => tool('close_connections', {})); kyCard(b, [{ ok: 1, t: '已断开所有连接', s: 'App 会自动重连' }]); },
+	async dns(b) { if (!pxOC()) { kyTx(b, '只有 OpenClash 能在这里清'); return; } await kyDo(b, '正在清理', () => P('quick', { action: 'flush_dns' })); kyCard(b, [{ ok: 1, t: '已清空 DNS 缓存' }]); },
 	async sub(b) { await updateSubs(null); },
 	async guest(b, a) {
-		GU.d = await kyDo(b, '正在看', () => P('guest_get')); const g = GU.d; if (!g.can) { kyTx(b, g.why); return; } if (g.on) return KY_DO.guestpw(b);
+		GU.d = await kyDo(b, '正在查看', () => P('guest_get')); const g = GU.d; if (!g.can) { kyTx(b, g.why); return; } if (g.on) return KY_DO.guestpw(b);
 		let h = a.t ? (a.t.inf ? 0 : a.t.min && a.t.min <= 120 ? 2 : a.t.min && a.t.min <= 1440 ? 24 : a.t.min ? 168 : a.t.to || a.t.hm ? 24 : null) : a.h != null ? +a.h : null;
-		if (h == null) { h = await kyAsk(b, '开多久？', [['2 小时', 2], ['1 天', 24], ['7 天', 168], ['一直开着', 0]]); if (h == null) return false; }
-		const first = !g.net; if (!(await kyOk(b, '打开访客 Wi-Fi ' + (h ? (h === 2 ? '2 小时' : h === 24 ? '1 天' : '7 天') : '一直开着'), first ? '第一次开要加一个网络，家里设备断开几秒。开好 90 秒内要点「保留」' : 'Wi-Fi 会断开几秒再连上', '打开'))) return false;
-		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开着' : guAt(r.until) + ' 关' }, { t: '密码', s: r.key, mono: 1, sec: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		if (h == null) { h = await kyAsk(b, '开多久？', [['2 小时', 2], ['1 天', 24], ['7 天', 168], ['一直开启', 0]]); if (h == null) return false; }
+		const first = !g.net; if (!(await kyOk(b, '开启访客 Wi-Fi ' + (h ? (h === 2 ? '2 小时' : h === 24 ? '1 天' : '7 天') : '一直开启'), first ? '首次开启需要添加网络 家里设备断开几秒 请在 90 秒内点按「保留」' : 'Wi-Fi 断开几秒后自动重连', '开启'))) return false;
+		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开启' : guAt(r.until) + ' 关闭' }, { t: '密码', s: r.key, mono: 1, sec: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关闭', () => kyRun([{ i: 'unguest' }])]]);
 		if (r.token) wfConfirm(r.token, r.wait + 2, null, '访客 Wi-Fi', show); else show();
 	},
 	async unguest(b) {
 		GU.d = await P('guest_get'); const g = GU.d; if (!g.on) return kyTx(b, '访客 Wi-Fi 没开着');
-		if (g.devs && !(await kyOk(b, '关掉访客 Wi-Fi', '连着的 ' + g.devs + ' 台设备会断开', '关掉'))) return false;
-		GU.d = await kyDo(b, '正在关', () => P('guest_set', { on: false }, 20000)); kyCard(b, [{ ok: 1, t: '访客 Wi-Fi 关了' }], [['重新打开', () => kyRun([{ i: 'guest' }])]]);
+		if (g.devs && !(await kyOk(b, '关闭访客 Wi-Fi', '已连接的 ' + g.devs + ' 台设备会断开', '关闭'))) return false;
+		GU.d = await kyDo(b, '正在关闭', () => P('guest_set', { on: false }, 20000)); kyCard(b, [{ ok: 1, t: '访客 Wi-Fi 已关闭' }], [['重新打开', () => kyRun([{ i: 'guest' }])]]);
 	},
 	async ledoff(b, a) { return kyLed(b, false); },
 	async ledon(b, a) { return kyLed(b, true); },
 	/* 要点确认的 */
 	async reboot(b) { if (!(await kyOk(b, '重启路由器', '全家断网约 2 分钟', '重启'))) return false; await kyDo(b, '正在重启', () => tool('reboot_router', { confirm: true })); setStatus(false, '重启中'); kyTx(b, '在重启了，约 2 分钟后自动连上'); setTimeout(() => refresh(true), 120000); },
 	async pxre(b) {
-		const a = pxAct(); if (!a) { kyTx(b, '这台路由器没装代理插件'); return; } if (!(await kyOk(b, '重启 ' + a.name, '全家断网 10 到 30 秒', '重启'))) return false;
+		const a = pxAct(); if (!a) { kyTx(b, '这台路由器没装代理插件'); return; } if (!(await kyOk(b, '重启 ' + a.name, '全家断网 10–30 秒', '重启'))) return false;
 		await kyDo(b, '正在重启 ' + a.name, () => (a.id === 'openclash' ? P('quick', { action: 'restart' }) : P('px_ctl', { id: a.id, op: 'restart' }))); setStatus(false, '重启中'); S.state = null; if (a.id === 'openclash') watchJobs(); kyTx(b, '在重启了，等十几秒');
 	},
 	async pxoff(b) {
 		const a = pxAct(); if (!a) { kyTx(b, '这台路由器没装代理插件'); return; } if (a.kind === 'clash') return KY_DO.mode(b, { mode: 'direct' });
-		if (!(await kyOk(b, '关掉 ' + a.name, '全家断网十几秒，海外网站会打不开', '关掉'))) return false; await kyDo(b, '正在关', () => P('px_ctl', { id: a.id, op: /^passwall/.test(a.id) ? 'disable' : 'stop' })); kyCard(b, [{ ok: 1, t: a.name + ' 关了' }], [['重新打开', () => kyRun([{ i: 'pxon' }])]]);
+		if (!(await kyOk(b, '关闭 ' + a.name, '全家断网十几秒 海外网站无法打开', '关闭'))) return false; await kyDo(b, '正在关闭', () => P('px_ctl', { id: a.id, op: /^passwall/.test(a.id) ? 'disable' : 'stop' })); kyCard(b, [{ ok: 1, t: a.name + ' 关了' }], [['重新打开', () => kyRun([{ i: 'pxon' }])]]);
 	},
 	async pxon(b) {
 		const a = pxAct(); if (!a) { kyTx(b, '这台路由器没装代理插件'); return; } const o = await P('overview'), run = a.kind === 'clash' ? o.clash && o.clash.running : a.running;
 		if (run) { if (a.kind === 'clash' && o.clash.mode === 'direct') return KY_DO.mode(b, { mode: store.get('rp_lastmode') || 'rule' }); return kyTx(b, a.name + ' 本来就在运行'); }
-		if (!(await kyOk(b, '启动 ' + a.name, '全家断网 10 到 30 秒', '启动'))) return false;
+		if (!(await kyOk(b, '启动 ' + a.name, '全家断网 10–30 秒', '启动'))) return false;
 		await kyDo(b, '正在启动 ' + a.name, () => (a.id === 'openclash' ? P('quick', { action: 'start' }) : P('px_ctl', { id: a.id, op: a.kind === 'clash' || /^passwall/.test(a.id) ? 'enable' : 'start' }))); setStatus(false, '启动中'); S.state = null; if (a.id === 'openclash') watchJobs(); kyTx(b, '在启动了，等十几秒');
 	},
 	async cmd(b, a) {
 		const c = (KY.cfg.cmds || {})[a.id]; if (!c) { kyTx(b, '这条命令没有了，重新加一次'); return kyChips(b, [['打开设置', kySet]]) && false; }
 		if (c.ask !== false && !(await kyOk(b, c.n, '在路由器上运行', '运行', c.c))) return false;
-		const r = await kyDo(b, '正在运行 ' + c.n, () => P('kg_run', { id: a.id, ok: true }, 90000)), e = kyCard(b, [{ [r.code ? 'bad' : 'ok']: 1, t: c.n, s: r.to ? '超过 60 秒停掉了' : r.code ? '出错 ' + r.code : '跑完了' }]);
+		const r = await kyDo(b, '正在运行 ' + c.n, () => P('kg_run', { id: a.id, ok: true }, 90000)), e = kyCard(b, [{ [r.code ? 'bad' : 'ok']: 1, t: c.n, s: r.to ? '超过 60 秒 已停止' : r.code ? '出错 ' + r.code : '已完成' }]);
 		if (r.out && r.out.trim()) e.appendChild(axEl('kyout', `<pre>${esc(r.out.trim() + (r.cut ? '\n后面太长没显示' : ''))}</pre>`)); if (r.code) throw new Error('');
 	},
 	/* 查为什么：39 行下面 kyWhy */
 	async slow(b, a) { return kyWhy(b, a); }, async down(b, a) { return kyWhy(b, a); }, async nosite(b, a) { return kyWhy(b, a); },
 };
 async function kySwitch(b, g, n, cur) {
-	const was = g.now; await kyDo(b, '正在换到 ' + n.name, () => tool('switch_proxy', { group: g.name, node: n.name })); g.now = n.name; ncStale();
-	const x = kyDid({ i: 'tonode', n: '换到 ' + n.name, un: [['@node', { group: g.name, node: was }]] });
-	x.card = kyCard(b, [{ ok: 1, t: n.name, sub: '原来 ' + was + (cur.delay > 0 ? ' ' + cur.delay + ' 毫秒' : ''), s: n.delay > 0 ? n.delay + ' 毫秒' : '' }], [kyUn(x)]);
+	const was = g.now; await kyDo(b, '正在切换到 ' + n.name, () => tool('switch_proxy', { group: g.name, node: n.name })); g.now = n.name; ncStale();
+	const x = kyDid({ i: 'tonode', n: '切换到 ' + n.name, un: [['@node', { group: g.name, node: was }]] });
+	x.card = kyCard(b, [{ ok: 1, t: n.name, sub: '原名 ' + was + (cur.delay > 0 ? ' ' + cur.delay + ' 毫秒' : ''), s: n.delay > 0 ? n.delay + ' 毫秒' : '' }], [kyUn(x)]);
 }
 async function kyLed(b, on) {
 	const s = await P('svcsw_get'); if (!s.led || !s.led.n) { kyTx(b, '这台路由器的灯控制不了'); return; } if (s.led.on === on) return kyTx(b, on ? '指示灯本来就开着' : '指示灯本来就关着');
-	await kyDo(b, on ? '正在开灯' : '正在关灯', () => P('svcsw_set', { led: { on } }, 30000)); const x = kyDid({ i: on ? 'ledon' : 'ledoff', n: on ? '开灯' : '关灯', un: [['svcsw_set', { led: { on: !on } }]] });
-	x.card = kyCard(b, [{ ok: 1, t: on ? '指示灯开了' : '指示灯关了' }], [kyUn(x)]);
+	await kyDo(b, on ? '正在开灯' : '正在关灯', () => P('svcsw_set', { led: { on } }, 30000)); const x = kyDid({ i: on ? 'ledon' : 'ledoff', n: on ? '开启指示灯' : '关灯', un: [['svcsw_set', { led: { on: !on } }]] });
+	x.card = kyCard(b, [{ ok: 1, t: on ? '指示灯已开启' : '指示灯已关闭' }], [kyUn(x)]);
 }
 
 /* ---- 网站通不通、查为什么（不接 AI 也能查）：查完一步看结果，再定下一步；最后说原因和依据 ---- */
@@ -431,70 +431,70 @@ async function kyProbe(ks) { // 家人只能测内置的那几个
 async function kySites(b, a) {
 	const ks = a.site ? [a.site] : ['baidu', 'google', 'youtube', 'github'], o = await kyDo(b, '正在打开 ' + ks.map(kySiteN).join('、'), () => kyProbe(ks)), l = ks.filter((k) => o[k]);
 	if (!l.length) return kyTx(b, '家人只能测百度、淘宝、谷歌、GitHub、YouTube、Claude');
-	kyCard(b, l.map((k) => ({ [o[k].ok ? 'ok' : 'bad']: 1, t: kySiteN(k), s: o[k].ok ? o[k].ms + ' 毫秒' : '打不开' })), [l.some((k) => !o[k].ok) ? ['查为什么', () => kyRun([{ i: 'nosite', site: l.find((k) => !o[k].ok) }]), 1] : null]);
+	kyCard(b, l.map((k) => ({ [o[k].ok ? 'ok' : 'bad']: 1, t: kySiteN(k), s: o[k].ok ? o[k].ms + ' 毫秒' : '无法打开' })), [l.some((k) => !o[k].ok) ? ['查找原因', () => kyRun([{ i: 'nosite', site: l.find((k) => !o[k].ok) }]), 1] : null]);
 }
 async function kyWhy(b, a) {
 	const m = (a.dev || [])[0], F = [], st = (t, p) => kyDo(b, t, p, 1), end = (t, why, btns) => { KY.note = F.slice(); kyTx(b, t); if (why.length || (btns || []).filter(Boolean).length) kyCard(b, why, btns); };
 	const R = (t, acts, p) => (acts.every((x) => kyCan(x.i)) ? [t, () => kyRun(acts), p] : null), stop = () => { if (KY.stop) throw new Error('停下了'); };
 	// 1 先看这台设备自己：暂停了、限速了、没连上、不走代理
 	if (m) {
-		const [, , bl] = await st('看 ' + kyN(m) + ' 的设置', () => Promise.all([kyLoad(true), P('rl_get').then((r) => { DRL = r; }).catch(() => {}), P('black_state').catch(() => null)])), z = PZ.devs[m], d = kyDev(m);
-		if (z && z.on) { F.push(kyN(m) + '：被暂停上网'); return end(kyN(m) + ' 被暂停了，所以上不了网', [{ bad: 1, t: '暂停中', s: z.until ? kyWhen(z.until) : '定时断网' }], [z.until ? R('恢复上网', [{ i: 'resume', dev: [m] }], 1) : ['改定时', () => pauseSheet(d)]]); }
-		if (!d.online) { F.push(kyN(m) + '：没连上路由器'); return end(kyN(m) + ' 没连上路由器，先看它的 Wi-Fi 开着没，是不是连到了别的 Wi-Fi', [{ bad: 1, t: '不在线', s: '路由器看不到它' }], [kyGo('看设备', 'dev')]); }
+		const [, , bl] = await st('检查 ' + kyN(m) + ' 的设置', () => Promise.all([kyLoad(true), P('rl_get').then((r) => { DRL = r; }).catch(() => {}), P('black_state').catch(() => null)])), z = PZ.devs[m], d = kyDev(m);
+		if (z && z.on) { F.push(kyN(m) + '：被暂停上网'); return end(kyN(m) + ' 被暂停了，所以上不了网', [{ bad: 1, t: '暂停中', s: z.until ? kyWhen(z.until) : '定时断网' }], [z.until ? R('恢复上网', [{ i: 'resume', dev: [m] }], 1) : ['更改定时', () => pauseSheet(d)]]); }
+		if (!d.online) { F.push(kyN(m) + '：没连上路由器'); return end(kyN(m) + ' 没连上路由器，先看它的 Wi-Fi 开着没，是不是连到了别的 Wi-Fi', [{ bad: 1, t: '不在线', s: '未连接路由器' }], [kyGo('查看设备', 'dev')]); }
 		if (rlSub(m) && a.i !== 'nosite') { F.push(kyN(m) + '：限速 ' + rlSub(m)); return end(kyN(m) + ' 设了限速', [{ bad: 1, t: '限速', s: rlSub(m) }], [R('取消限速', [{ i: 'unlimit', dev: [m] }], 1)]); }
 		const by = bl && (bl.entries || []).some((e) => e.mac === m); if (by) F.push(kyN(m) + '：设了不走代理');
-		if (by && (a.i === 'nosite' || a.site) && !KY_CN.test(a.site || '')) return end(kyN(m) + ' 设了不走代理，海外网站打不开', [{ bad: 1, t: '不走代理' }], [R('让它走代理', [{ i: 'unbypass', dev: [m] }], 1)]);
+		if (by && (a.i === 'nosite' || a.site) && !KY_CN.test(a.site || '')) return end(kyN(m) + ' 设了不走代理，海外网站打不开', [{ bad: 1, t: '不走代理' }], [R('恢复走代理', [{ i: 'unbypass', dev: [m] }], 1)]);
 	}
 	stop();
 	// 2 宽带和插件
-	const o = await st('看宽带和插件', () => P('overview')), px = pxAct(), cl = px && px.kind === 'clash', run = cl ? o.clash && o.clash.running : px && px.running, s = o.system || {};
-	if (o.wan && !o.wan.up) { F.push('宽带：断了'); const w = await st('翻断线记录', () => P('wd', { limit: 60 }).catch(() => null)), e = w && (w.events || []).find((x) => x.kind === 'wan' && x.lvl === 'err'); return end('宽带断了。看一下光猫：光信号的灯不亮或者闪红，就要打给运营商', [{ bad: 1, t: '宽带没连上', s: e ? ago(e.t * 1000) + '断的' : '' }], [R('重启路由器试试', [{ i: 'reboot' }]), kyGo('看断线记录', 'wd')]); }
+	const o = await st('检查宽带和插件', () => P('overview')), px = pxAct(), cl = px && px.kind === 'clash', run = cl ? o.clash && o.clash.running : px && px.running, s = o.system || {};
+	if (o.wan && !o.wan.up) { F.push('宽带：断了'); const w = await st('检查断线记录', () => P('wd', { limit: 60 }).catch(() => null)), e = w && (w.events || []).find((x) => x.kind === 'wan' && x.lvl === 'err'); return end('宽带断了。看一下光猫：光信号的灯不亮或者闪红，就要打给运营商', [{ bad: 1, t: '宽带未连接', s: e ? ago(e.t * 1000) + '断的' : '' }], [R('重启路由器', [{ i: 'reboot' }]), kyGo('查看断线记录', 'wd')]); }
 	F.push('宽带：正常'); if (px) F.push(px.name + '：' + (run ? '运行中' + (o.clash && o.clash.mode ? '，' + MODE[o.clash.mode] + '模式' : '') : '没在运行')); stop();
 	// 3 国内、海外各打开一个
 	const want = a.site && !KY_CN.test(a.site) ? a.site : null, ks = ['baidu', 'google'].concat(want && want !== 'google' ? [want] : []).concat(a.site && KY_CN.test(a.site) && a.site !== 'baidu' ? [a.site] : []);
-	const P1 = await st('打开百度和谷歌' + (a.site && !/^(?:google|baidu)$/.test(a.site) ? '、' + kySiteN(a.site) : ''), () => kyProbe(ks)), cn = P1.baidu || {}, gg = P1.google || {}, ws = a.site ? P1[a.site] : null;
+	const P1 = await st('访问百度和谷歌' + (a.site && !/^(?:google|baidu)$/.test(a.site) ? '、' + kySiteN(a.site) : ''), () => kyProbe(ks)), cn = P1.baidu || {}, gg = P1.google || {}, ws = a.site ? P1[a.site] : null;
 	ks.forEach((k) => { if (P1[k]) F.push(kySiteN(k) + '：' + (P1[k].ok ? P1[k].ms + ' 毫秒' : '打不开')); }); stop();
-	if (!cn.ok && !gg.ok) return end('宽带连着，但国内海外都打不开，多半是 DNS 或运营商的问题', [{ bad: 1, t: '百度', s: '打不开' }, { bad: 1, t: '谷歌', s: '打不开' }], [pxOC() ? R('先清 DNS', [{ i: 'dns' }], 1) : null, px ? R('重启 ' + px.name, [{ i: 'pxre' }]) : null, kyGo('网络诊断', 'ndiag')]);
+	if (!cn.ok && !gg.ok) return end('宽带连着，但国内海外都打不开，多半是 DNS 或运营商的问题', [{ bad: 1, t: '百度', s: '无法打开' }, { bad: 1, t: '谷歌', s: '无法打开' }], [pxOC() ? R('清空 DNS 缓存', [{ i: 'dns' }], 1) : null, px ? R('重启 ' + px.name, [{ i: 'pxre' }]) : null, kyGo('网络诊断', 'ndiag')]);
 	if (!gg.ok || (ws && !ws.ok && want)) {
-		if (px && !run) return end(px.name + ' 没在运行，海外网站打不开', [{ bad: 1, t: px.name, s: '停着' }], [R('启动', [{ i: 'pxon' }], 1)]);
-		if (!px) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '打不开' }], [kyGo('看软件中心', 'store')]);
-		if (cl && o.clash.mode === 'direct') return end('现在是直连模式，海外网站打不开', [{ bad: 1, t: '直连模式' }], [R('换成规则模式', [{ i: 'mode', mode: 'rule' }], 1)]);
+		if (px && !run) return end(px.name + ' 没在运行，海外网站打不开', [{ bad: 1, t: px.name, s: '已停止' }], [R('启动', [{ i: 'pxon' }], 1)]);
+		if (!px) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '无法打开' }], [kyGo('打开软件中心', 'store')]);
+		if (cl && o.clash.mode === 'direct') return end('现在是直连模式，海外网站打不开', [{ bad: 1, t: '直连模式' }], [R('切换到规则模式', [{ i: 'mode', mode: 'rule' }], 1)]);
 	}
 	// 4 节点
 	let g = null, now = null, dl = 0;
 	if (cl && run) {
-		g = await st('测现在的节点', async () => { await kyGroups(); const x = kyGrp(); if (!x) return null; const c = await P('node_check', { node: x.now }, 20000).catch(() => null); dl = c && c.ok ? c.delay : 0; return x; });
+		g = await st('测试当前节点', async () => { await kyGroups(); const x = kyGrp(); if (!x) return null; const c = await P('node_check', { node: x.now }, 20000).catch(() => null); dl = c && c.ok ? c.delay : 0; return x; });
 		if (g) { now = g.now; F.push('现在的节点：' + now + (dl ? ' ' + dl + ' 毫秒' : ' 连不上')); }
 		stop();
 		if (g && !dl) {
-			if (!canPerm('node')) return end('现在的节点「' + now + '」连不上', [{ bad: 1, t: now, s: '连不上' }]);
-			const l = await st('测别的节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); return kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay); }); F.push('别的节点：' + (l.length ? l.slice(0, 5).map((n) => n.name + ' ' + n.delay + ' 毫秒').join('，') : '全都不通'));
-			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者机场出了问题', [{ bad: 1, t: '节点', s: '全都不通' }], [['看订阅还剩多少', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
-			return end('现在的节点「' + now + '」连不上，「' + l[0].name + '」是通的', [{ bad: 1, t: now, s: '连不上' }, { ok: 1, t: l[0].name, s: l[0].delay + ' 毫秒' }], [R('换过去', [{ i: 'tonode', node: l[0].name }], 1)]);
+			if (!canPerm('node')) return end('现在的节点「' + now + '」连不上', [{ bad: 1, t: now, s: '无法连接' }]);
+			const l = await st('测试其他节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); return kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay); }); F.push('别的节点：' + (l.length ? l.slice(0, 5).map((n) => n.name + ' ' + n.delay + ' 毫秒').join('，') : '全都不通'));
+			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者机场出了问题', [{ bad: 1, t: '节点', s: '全部无法连接' }], [['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
+			return end('现在的节点「' + now + '」连不上，「' + l[0].name + '」是通的', [{ bad: 1, t: now, s: '连不上' }, { ok: 1, t: l[0].name, s: l[0].delay + ' 毫秒' }], [R('切换', [{ i: 'tonode', node: l[0].name }], 1)]);
 		}
-		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站不让进' : '打不开' }], [R('换个地区', [{ i: 'tonode' }], 1), kyGo('给它单独选节点', 'split')]);
-		if (dl > 300) return end('现在的节点有点慢，' + dl + ' 毫秒，海外网站会卡', [{ bad: 1, t: now, s: dl + ' 毫秒' }], [R('换最快的节点', [{ i: 'best' }], 1)]);
+		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站拒绝访问' : '无法打开' }], [R('更换地区', [{ i: 'tonode' }], 1), kyGo('单独设置节点', 'split')]);
+		if (dl > 300) return end('现在的节点有点慢，' + dl + ' 毫秒，海外网站会卡', [{ bad: 1, t: now, s: dl + ' 毫秒' }], [R('切换到最快的节点', [{ i: 'best' }], 1)]);
 	}
-	if (ws && ws.ok) return end('路由器打得开' + kySiteN(a.site) + '。把 App 划掉再打开试试' + (m ? '' : '，还不行告诉我是哪台设备'), [{ ok: 1, t: kySiteN(a.site), s: ws.ms + ' 毫秒' }], [R('断开旧的连接', [{ i: 'conns' }])]);
+	if (ws && ws.ok) return end('路由器打得开' + kySiteN(a.site) + '。把 App 划掉再打开试试' + (m ? '' : '，还不行告诉我是哪台设备'), [{ ok: 1, t: kySiteN(a.site), s: ws.ms + ' 毫秒' }], [R('断开旧连接', [{ i: 'conns' }])]);
 	// 5 谁在占网速、路由器累不累
-	const v = await st('看谁在占网速', async () => { await P('live').catch(() => null); await new Promise((r) => setTimeout(r, 1500)); const l = await P('live').catch(() => null), sp = await P('speed_last').catch(() => null); return { l, d: sp && sp.direct && sp.direct.down }; }), rx = v.l && v.l.rx ? v.l.rx : 0; F.push('现在总下载：' + kyMB(rx)); if (s.mem_avail) F.push('内存：剩 ' + B(s.mem_avail)); if (s.cpu != null) F.push('CPU：' + Math.round(s.cpu) + '%');
-	if (s.mem_avail && s.mem_avail < 20e6) return end('路由器内存快用完了，会变卡', [{ bad: 1, t: '内存', s: '剩 ' + B(s.mem_avail) }], [R('重启路由器', [{ i: 'reboot' }], 1), kyGo('看谁在占', 'proc')]);
-	if (rx > 3e6 && (!v.d || rx * 8 / 1e6 > v.d * 0.6)) return end('有设备在大量下载，现在 ' + kyMB(rx) + (v.d ? '，宽带上次测是 ' + stNum(v.d) + ' Mbps' : ''), [{ bad: 1, t: '正在下载', s: kyMB(rx) }], [['看是谁', () => kyRun([{ i: 'who' }]), 1]]);
-	if (s.cpu > 85) return end('路由器正忙，CPU ' + Math.round(s.cpu) + '%', [{ bad: 1, t: 'CPU', s: Math.round(s.cpu) + '%' }], [kyGo('看谁在占', 'proc')]);
+	const v = await st('检查占用网速的设备', async () => { await P('live').catch(() => null); await new Promise((r) => setTimeout(r, 1500)); const l = await P('live').catch(() => null), sp = await P('speed_last').catch(() => null); return { l, d: sp && sp.direct && sp.direct.down }; }), rx = v.l && v.l.rx ? v.l.rx : 0; F.push('现在总下载：' + kyMB(rx)); if (s.mem_avail) F.push('内存：剩 ' + B(s.mem_avail)); if (s.cpu != null) F.push('CPU：' + Math.round(s.cpu) + '%');
+	if (s.mem_avail && s.mem_avail < 20e6) return end('路由器内存快用完了，会变卡', [{ bad: 1, t: '内存', s: '剩余 ' + B(s.mem_avail) }], [R('重启路由器', [{ i: 'reboot' }], 1), kyGo('查看占用设备', 'proc')]);
+	if (rx > 3e6 && (!v.d || rx * 8 / 1e6 > v.d * 0.6)) return end('有设备在大量下载，现在 ' + kyMB(rx) + (v.d ? '，宽带上次测是 ' + stNum(v.d) + ' Mbps' : ''), [{ bad: 1, t: '正在下载', s: kyMB(rx) }], [['查看设备', () => kyRun([{ i: 'who' }]), 1]]);
+	if (s.cpu > 85) return end('路由器正忙，CPU ' + Math.round(s.cpu) + '%', [{ bad: 1, t: 'CPU', s: Math.round(s.cpu) + '%' }], [kyGo('查看占用设备', 'proc')]);
 	// 6 都没毛病
-	return end('路由器这边都正常。' + (m ? '可能是 ' + kyN(m) + ' 离路由器远、信号弱，靠近一点试试' : '要是只有一台慢，多半是它的 Wi-Fi 信号弱，告诉我是哪台'), [{ ok: 1, t: '宽带', s: '正常' }, cn.ok ? { ok: 1, t: '百度', s: cn.ms + ' 毫秒' } : null, gg.ok ? { ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' } : null, g ? { ok: 1, t: now, s: dl + ' 毫秒' } : null], [R('测一下网速', [{ i: 'speed' }]), kyGo('看断线记录', 'wd')]);
+	return end('路由器这边都正常。' + (m ? '可能是 ' + kyN(m) + ' 离路由器远、信号弱，靠近一点试试' : '要是只有一台慢，多半是它的 Wi-Fi 信号弱，告诉我是哪台'), [{ ok: 1, t: '宽带', s: '正常' }, cn.ok ? { ok: 1, t: '百度', s: cn.ms + ' 毫秒' } : null, gg.ok ? { ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' } : null, g ? { ok: 1, t: now, s: dl + ' 毫秒' } : null], [R('测试网速', [{ i: 'speed' }]), kyGo('查看断线记录', 'wd')]);
 }
 
 /* ---- 打开先说要处理的事 ---- */
 async function kyTodo() {
 	const out = [], w = await P('wd', { limit: 120 }).catch(() => null), now = Date.now() / 1000, seen = +(store.get('rp_kysn') || 0), ev = (w && w.events) || [];
 	const n = ev.find((e) => e.t > now - 86400 && e.t > seen && /新设备(?:连上|已连接)/.test(e.msg || ''));
-	if (n) out.push({ t: '多了一台没见过的设备', s: (String(n.detail || n.msg).split('\n')[0].slice(0, 40) + ' ' + hm(n.t * 1000)).trim(), b: '看看', f: () => { store.set('rp_kysn', String(n.t)); go('dev'); } });
-	try { await ntCheck(); const all = ntItems(), l = ntPending(all, ntMerge(all), ntSeenT()); for (const x of l) if (x.ic === 'sys' || x.ic === 'upd') out.push({ t: x.title, s: ntFirst(x.body), b: '看看', f: () => go('notice') }); } catch (e) {}
-	const bad = ev.filter((e) => e.t > now - 43200 && e.lvl === 'err' && /^(?:wan|net)$/.test(e.kind || '')); if (bad.length > 1 && !out.length) out.push({ t: '今天断过 ' + bad.length + ' 次网', s: '最近一次 ' + hm(bad[0].t * 1000), b: '看看', f: () => go('wd') });
+	if (n) out.push({ t: '新设备已连接', s: (String(n.detail || n.msg).split('\n')[0].slice(0, 40) + ' ' + hm(n.t * 1000)).trim(), b: '查看', f: () => { store.set('rp_kysn', String(n.t)); go('dev'); } });
+	try { await ntCheck(); const all = ntItems(), l = ntPending(all, ntMerge(all), ntSeenT()); for (const x of l) if (x.ic === 'sys' || x.ic === 'upd') out.push({ t: x.title, s: ntFirst(x.body), b: '查看', f: () => go('notice') }); } catch (e) {}
+	const bad = ev.filter((e) => e.t > now - 43200 && e.lvl === 'err' && /^(?:wan|net)$/.test(e.kind || '')); if (bad.length > 1 && !out.length) out.push({ t: '今天断网 ' + bad.length + ' 次网', s: '最近一次 ' + hm(bad[0].t * 1000), b: '查看', f: () => go('wd') });
 	return out;
 }
-const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'], ['speed', '测一下网速', '<path d="M4 15a8 8 0 0 1 16 0M12 15l4-4"/>'], ['best', '换最快的节点', '<path d="M4 8h13l-3-3M20 16H7l3 3"/>'], ['pause', '', '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M10 10v4M14 10v4"/>'], ['slow', '查网为什么慢', '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'], ['guestpw', '访客密码', '<path d="M4 10a12 12 0 0 1 16 0M7.5 13.5a7 7 0 0 1 9 0M12 18h.01"/>'], ['ledoff', '关掉指示灯', '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>'], ['devs', '有几台设备在线', '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'], ['traf', '今天用了多少流量', '<path d="M4 7h16M4 12h10M4 17h6"/>'], ['stat', '网络正常吗', '<path d="M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/>']];
+const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'], ['speed', '测试网速', '<path d="M4 15a8 8 0 0 1 16 0M12 15l4-4"/>'], ['best', '切换到最快的节点', '<path d="M4 8h13l-3-3M20 16H7l3 3"/>'], ['pause', '', '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M10 10v4M14 10v4"/>'], ['slow', '网速为什么慢', '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'], ['guestpw', '访客密码', '<path d="M4 10a12 12 0 0 1 16 0M7.5 13.5a7 7 0 0 1 9 0M12 18h.01"/>'], ['ledoff', '关闭指示灯', '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>'], ['devs', '有几台设备在线', '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'], ['traf', '今天用了多少流量', '<path d="M4 7h16M4 12h10M4 17h6"/>'], ['stat', '网络正常吗', '<path d="M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/>']];
 function kyHomeH() {
 	const cl = (pxAct() || {}).kind === 'clash', d = KY.devs.find((x) => devKind(x) === 'tablet') || KY.devs.find((x) => /^(?:console|tv)$/.test(devKind(x)));
 	const q = KY_Q.filter((x) => kyCan(x[0]) && (x[0] !== 'best' || cl)).map((x) => [x[0] === 'pause' ? (d ? '暂停 ' + (d.name || d.ip) : '') : x[1], x[2]]).filter((x) => x[0]).slice(0, 6);
@@ -504,6 +504,6 @@ const kyTodoH = () => (KY.todo || []).slice(0, 1).map((x) => `<div class="kytodo
 async function kyHome() { // 那行状态、要处理的事：先显示上次的，读到了换上
 	const up = (id, h) => { const e = $(id); if (e && e.innerHTML !== h) axGrowBox(e, () => { e.innerHTML = h; axIn(e); }); };
 	kyLoad().then(() => { const q = document.querySelector('.kyhome .kyqs'); if (q) { const t = axEl('', kyHomeH()).querySelector('.kyqs').innerHTML; const n = (x) => x.replace(/<[^>]+>/g, ''); if (n(t) !== n(q.innerHTML)) { q.innerHTML = t; axIn(q); } } }).catch(() => {});
-	Promise.all([P('home_stats').catch(() => null), P('overview').catch(() => null)]).then(([h, o]) => { if (!h && !o) return; const ok = !o || !o.wan || o.wan.up; KY.sub = [ok ? '网络正常' : '宽带断了', h && h.devices ? '在线 ' + h.devices.online + ' 台' : '', h && h.today && h.today.counting ? '今天用了 ' + B(h.today.dl + h.today.ul) : ''].filter(Boolean).join(' '); up('kySub', esc(KY.sub)); });
+	Promise.all([P('home_stats').catch(() => null), P('overview').catch(() => null)]).then(([h, o]) => { if (!h && !o) return; const ok = !o || !o.wan || o.wan.up; KY.sub = [ok ? '网络正常' : '宽带已断开', h && h.devices ? '在线 ' + h.devices.online + ' 台' : '', h && h.today && h.today.counting ? '今日用量 ' + B(h.today.dl + h.today.ul) : ''].filter(Boolean).join(' '); up('kySub', esc(KY.sub)); });
 	kyTodo().then((l) => { KY.todo = l; up('kyTodo', kyTodoH()); }).catch(() => {});
 }

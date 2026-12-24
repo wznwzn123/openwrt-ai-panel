@@ -35,7 +35,7 @@ $('prList').addEventListener('click', async (e) => {
 		${x.sys ? '<div class="notice" style="margin-top:10px">系统或面板正在使用这个进程 结束后会断网或无法打开面板 不能在这里结束</div>' : ''}
 		<div class="btngrid three" style="margin:14px 0 0"><button class="btn" data-v="false">关闭</button><button class="btn danger" data-v="term" ${x.sys ? 'disabled' : ''}>结束</button><button class="btn danger" data-v="kill" ${x.sys ? 'disabled' : ''}>强制结束</button></div>`);
 	if (v !== 'term' && v !== 'kill') return;
-	if (!(await confirmBox('结束「' + x.name + '」？', (v === 'kill' ? '强制结束不会保存进程的数据' : '') + '属于某个服务时 服务可能自动重新启动它', v === 'kill' ? '强制结束' : '结束', true))) return;
+	if (!(await confirmBox('结束「' + x.name + '」', (v === 'kill' ? '强制结束不会保存进程的数据' : '') + '属于某个服务时 服务可能自动重新启动它', v === 'kill' ? '强制结束' : '结束', true))) return;
 	await busy(null, async () => { const r = await P('kill', { pid: x.pid, force: v === 'kill' }); toast('已结束「' + r.name + '」'); refresh(true); });
 });
 
@@ -661,7 +661,7 @@ document.addEventListener('visibilitychange', () => {
 function lockLabel() { const c = lkCfg(), el = $('lockState'); if (el) el.textContent = c?.on ? (c.cred ? '已开启 · 指纹 + 密码' : '已开启 · 密码') : '已关闭'; }
 lockLabel();
 async function pinBox(title, sub) {
-	const v = await modal(`<h3>${esc(title)}</h3><p class="muted" style="margin:4px 0 12px;line-height:1.6">${esc(sub)}</p>
+	const v = await modal(`<h3>${esc(title)}</h3><p class="muted" style="margin:4px 0 12px;line-height:1.6;white-space:pre-line">${esc(sub)}</p>
 		<input class="input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="4–6 位数字" style="font-size:22px;letter-spacing:6px;text-align:center">
 		<div class="muted" data-e style="color:var(--danger);font-size:13px;min-height:18px;margin-top:6px"></div>
 		<div class="btngrid" style="margin:8px 0 0"><button class="btn" data-v="false">取消</button><button class="btn primary" data-ok>确定</button></div>`, (m, close) => {
@@ -702,7 +702,7 @@ async function lockSettings() {
 	if (!c?.on) {
 		const go = await confirmBox('开启面板锁', `打开面板时需要先输入密码${fpOk ? '或验证指纹' : ''}\n${LOCK_MIN} 分钟无操作时自动锁定\n仅锁定这台手机上的面板 不影响路由器和其他设备`, '设置密码');
 		if (!go || !(await lkSetPin())) return lockLabel();
-		if (fpOk && (await confirmBox('同时使用指纹解锁？', '开启后解锁时使用手机的指纹验证 仍可输入密码', '开启指纹'))) await fpTurnOn();
+		if (fpOk && (await confirmBox('开启指纹解锁', '开启后解锁时使用手机的指纹验证 仍可输入密码', '开启指纹'))) await fpTurnOn();
 		toast('面板锁已开启'); LK.last = Date.now(); return lockLabel();
 	}
 	const v = await modal(`<h3>面板锁</h3>

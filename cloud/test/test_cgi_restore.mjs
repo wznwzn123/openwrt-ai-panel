@@ -1,4 +1,4 @@
-// 6.0：还原云端备份时，钥匙类的文件保留现在的（登录密钥、登录着的手机、原版页面门禁钥匙、「登录要输路由器密码」开关、
+// 6.0：还原云端备份时，钥匙类的文件保留现在的（登录密钥、已登录的手机、原版页面门禁钥匙、「登录要输路由器密码」开关、
 // 托管和云端钥匙、备份加密密钥），其它设置照常还原。不然之后移除的手机、换掉的登录地址又能用了
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_restore.mjs
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -77,7 +77,7 @@ ok('正在还原时不能再点一次', /正在恢复/.test(r2.error?.message ||
 ok('还原完重启', /restored[\s\S]*reboot/.test(rd('.log') || ''), rd('.log'));
 ok('其它设置照常还原（回到备份当时）', /"old":true/.test(rd('daily.json') || ''));
 ok('登录密钥保留现在的（换掉的旧登录地址不会复活）', JSON.parse(rd('config.json')).token === NOW.token && JSON.parse(rd('config.json')).ckey === NOW.ckey);
-ok('登录着的手机保留现在的（之后移除的手机不会回来）', !!JSON.parse(rd('devices.json')).mine0001 && !JSON.parse(rd('devices.json')).gone0001);
+ok('已登录的手机保留现在的（之后移除的手机不会回来）', !!JSON.parse(rd('devices.json')).mine0001 && !JSON.parse(rd('devices.json')).gone0001);
 ok('原版页面门禁钥匙保留现在的', rd('luci_key') === 'n'.repeat(32));
 ok('现在没开的「登录要输路由器密码」还原后也没开', rd('login_pw') === null);
 ok('云端钥匙、备份加密密钥保留现在的', /nowrkey/.test(rd('cloud.conf')) && rd('bk.key').startsWith('c'.repeat(64)));

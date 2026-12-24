@@ -368,7 +368,7 @@ function localOut() {
 	if (localOutShown || document.querySelector('.modal')) return;
 	localOutShown = true;
 	const hub = (store.get('rp_hub') || 'https://yrlove520.com').replace(/\/$/, ''), sub = (/^([a-z2-9]{8})\./.exec(location.hostname) || [])[1] || 'local';
-	modal(`<h3>路由器现在是本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅限连接家里 Wi-Fi 时使用家里的地址打开\n在外面使用请切换到 AI 版</p>
+	modal(`<h3>路由器现在是本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅限连接家里 Wi-Fi 时使用家里的地址打开<br>在外面使用请切换到 AI 版</p>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-v="go">切换到 AI 版</button></div>`, null, { compact: true }).then((v) => {
 		if (v !== 'go') return;
 		const u = hub + '/app?ed=' + sub;
@@ -432,7 +432,7 @@ const TIC = {
 	ex: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M12 6.5v7"/><circle class="td" cx="12" cy="17.6" r="1.7"/></svg>'
 };
 function toast(s, err) {
-	if (err && SVC_POP && /托管服务(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
+	if (err && SVC_POP && /托管服务已?(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
 	s = String(s ?? '');
 	if (err && TOAST_MUTE && s === TOAST_MUTE) return; // 已经弹过「开不了这个功能」的卡片，不再重复提示
 	// 以「…」结尾的是进行中（「正在卸载…」「读取中…」）：转圈，等结果出来再换掉（最多留 20 秒）
@@ -543,7 +543,7 @@ const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mh
 	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`);
 // opts.compact：从居中小卡片里再问一次时也用居中小卡片，盖在上面（不从底下弹出来跟卡片叠在一起：用户 11/27）
 const confirmBox = (title, text, ok = '确定', danger = false, opts) => ldAsk(modal(
-	`<h3>${esc(title)}</h3><div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line;text-wrap:pretty">${esc(text)}</div>
+	`<h3>${esc(title)}</h3>${text ? `<div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line;text-wrap:pretty">${esc(text)}</div>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, opts));
 const textBox = (title, text) => modal(
 	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
@@ -1017,7 +1017,7 @@ let page = 'home';
 const DIRTY = {};
 // how：'boot' 刚打开面板；'pop' 按了返回（历史里已经退了一步，不再记）
 async function go(p, how) {
-	if (!canPage(p)) { toast(PAGE_PERM[p] === 'owner' ? '仅主账号可以用这个功能' : '主账号未开放此功能'); p = 'main'; }
+	if (!canPage(p)) { toast(PAGE_PERM[p] === 'owner' ? '仅主账号可使用此功能' : '主账号未开放此功能'); p = 'main'; }
 	if (REMOTE_OFF.has(p)) { toast('功能维护中 恢复后自动开启'); p = 'main'; }
 	if (p !== page && DIRTY[page] && DIRTY[page]() && !(await confirmBox('有未保存的修改', '离开后修改不会保存', '不保存并离开', true))) { if (how === 'pop') { const k = HS.pst && HS.pst.p === page ? HS.pst : { p: page }; hsSet({ p: page, root: k.root, mr: k.mr }, true); } return; }
 	hsNav(p, how);

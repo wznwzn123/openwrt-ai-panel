@@ -1,5 +1,5 @@
 /* ---------- 6.4 AI 助手----------
-   用户自己的 API Key 或 ChatGPT 账号，在面板里直接说话让 AI 看路由器、改设置。规矩跟 AI 连接器一样（同一个「AI 能做什么」）。
+   用户自己的 API Key 或 ChatGPT 账号，在面板里直接说话让 AI 看路由器、改设置。规矩跟 AI 连接器一样（同一个「AI 的权限」）。
    路由器在后台跑（src/mcp/50-aichat.uc），这一页每秒问一次；关掉手机也接着跑。对话只在路由器内存里，这台手机不存。
    图片、视频、文件在手机上先处理小了再传：图片缩小，视频抽几张画面，Word / Excel / PPT / PDF 取文字 */
 const AX_PV = [
@@ -92,8 +92,8 @@ function axView() {
 	if (!axOwn()) $('axLk').innerHTML = ''; else
 	// 接入 AI 这一格：面板里用的
 	$('axLk').innerHTML = `<div class="sectitle"><b>在面板中对话</b></div><section class="card list axways">${(d.list || []).map((x) => axRow(`data-ax="one" data-pv="${x.v}" data-k="w-${x.v}"`, axMono(x.v), x.n, x.lost ? '需要重新输入' : [x.model, x.em || (x.k4 ? 'Key …' + x.k4 : '')].filter(Boolean).join(' · '), x.v === d.cur ? '正在使用 ›' : '›')).join('')}
-		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), '用 ChatGPT 账号登录', 'Plus 或 Pro 会员 用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '填 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}
-		${axCon() ? '' : axRow('data-ax="mode" data-k="w-m"', `<span class="aimono s" style="--c:#5e5ce6">${axSvg('ok', 2.6)}</span>`, 'AI 能做什么', axModeT(d.mode))}</section>`;
+		${axGptOk() ? axRow('data-ax="gpt" data-k="w-g"', axMono('gpt'), 'ChatGPT 账号登录', 'Plus 或 Pro 会员 使用套餐额度') : ''}${axRow('data-ax="key" data-k="w-k"', `<span class="aimono s" style="--c:#8e8e93">${axSvg('key')}</span>`, '输入 API Key', 'GPT Claude DeepSeek Kimi 智谱 千问 豆包 等')}
+		${axCon() ? '' : axRow('data-ax="mode" data-k="w-m"', `<span class="aimono s" style="--c:#5e5ce6">${axSvg('ok', 2.6)}</span>`, 'AI 的权限', axModeT(d.mode))}</section>`;
 	if (AX.view !== 'chat') {
 		AX.view = 'chat';
 		box.innerHTML = `<div class="axlist" id="axList" data-nomx></div>
@@ -153,16 +153,16 @@ const axSame = (a, b) => { const n = (s) => String(s || '').toLowerCase().replac
 const AX_EF = { off: ['不思考 直接回答', '速度最快 用量最少'], on: ['思考后回答', ''], low: ['低', '快 省'], medium: ['中', ''], high: ['高', ''], xhigh: ['很高', ''], max: ['最高', '速度最慢 用量最多'] };
 const axEfT = (e) => (e ? (AX_EF[e] || [e])[0] : '自动');
 const axTail = (x) => (x.cut ? '<p class="muted axcut">未说完 回复「继续」</p>' : '') + (x.rm && !x.c ? (axSame(x.m, x.rm) ? `<p class="axm">${esc(x.rm)}${axThk(x)}</p>` : `<p class="axm df">选择 ${esc(x.m)} 实际用了 ${esc(x.rm)}${axThk(x)}</p>`) : '');
-// 这句一共用了多少（一句里用几次工具就问几次，加起来的）；点开看其中想了多少、多少是缓存。以前的对话没记，照旧只写想了多少
+// 这句一共用了多少（一句里用几次工具就问几次，加起来的）；点开看其中想了多少、多少是缓存。历史对话没记，照旧只写想了多少
 const axN = (n) => (n >= 1e4 ? axWan(n) : String(n || 0));
-function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '想了 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '用了 ') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
+function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '思考 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '用了 ') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
 function axTkOpen(b) { const d = b.nextElementSibling, on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on); axGrowBox(b.closest('.axm') || b.parentElement, () => { d.hidden = !on; if (on) axIn(d); }); }
-function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.tk && x.tk.n ? ' · ' + axTk(x) : x.rt != null ? ' · ' + (x.rt > 0 ? '想了 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '未思考') : ''); }
+function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.tk && x.tk.n ? ' · ' + axTk(x) : x.rt != null ? ' · ' + (x.rt > 0 ? '思考 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '未思考') : ''); }
 // 想了什么：平时一行「正在想 8 秒」，点开看内容；厂家不给内容的只有时间
 const axHkS = (ms) => (ms < 1000 ? '不到 1 秒' : ms < 60000 ? Math.round(ms / 1000) + ' 秒' : Math.floor(ms / 60000) + ' 分 ' + Math.round(ms % 60000 / 1000) + ' 秒');
 function axHk(el, run, ms, h) {
 	if (!el) { el = document.createElement('details'); el.className = 'axhk'; el.innerHTML = '<summary><i></i><span></span></summary><div class="axht"></div>'; el.querySelector('summary').onclick = (e) => { if (el.classList.contains('no')) e.preventDefault(); }; }
-	const s = el.querySelector('span'), b = el.querySelector('.axht'), t = (run ? '正在思考 ' : '想了 ') + axHkS(ms); el.classList.toggle('run', !!run); el.classList.toggle('no', !h); if (s.textContent !== t) s.textContent = t;
+	const s = el.querySelector('span'), b = el.querySelector('.axht'), t = (run ? '正在思考 ' : '思考 ') + axHkS(ms); el.classList.toggle('run', !!run); el.classList.toggle('no', !h); if (s.textContent !== t) s.textContent = t;
 	if (h && b.textContent !== h) { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 30; b.textContent = h; if (low) b.scrollTop = b.scrollHeight; }
 	return el;
 }
@@ -171,7 +171,7 @@ function axNode(x) { // 一条 → 一块（工具那几步并在一张卡片里
 		const a = (x.a || []).map((f) => f.k === 'img' && f.id ? `<span class="axim" data-im="${esc(f.id)}">${AX.img[f.id] ? `<img src="${esc(AX.img[f.id])}" alt="${esc(f.n)}">` : ''}</span>` : `<span class="axfc">${axSvg('file', 1.9)}<span class="ell">${esc(f.n)}</span></span>`).join('');
 		return axEl('chrow me', `${a ? `<div class="axas">${a}</div>` : ''}${x.t ? `<div class="chbub">${esc(x.t)}</div>` : ''}`);
 	}
-	if (x.r === 'e') { const k = axTk(x); return x.t === '已停下' ? axEl('axstop', '已停下' + (k ? ' · ' + k : '')) : axEl('axer', `<div><b>${esc(x.t)}</b>${x.d ? `<span class="muted">${esc(x.d)}</span>` : ''}${k ? `<span class="axm">${k}</span>` : ''}</div>`); }
+	if (x.r === 'e') { const k = axTk(x); return /^已停[下止]$/.test(x.t) ? axEl('axstop', '已停止' + (k ? ' · ' + k : '')) : axEl('axer', `<div><b>${esc(x.t)}</b>${x.d ? `<span class="muted">${esc(x.d)}</span>` : ''}${k ? `<span class="axm">${k}</span>` : ''}</div>`); }
 	return axEl('axai', axMd(x.t) + axTail(x));
 }
 function axStepRow(x) {
@@ -252,7 +252,7 @@ function axDraw(full) {
 	// 出错的最后一条带「重试」
 	box.querySelectorAll('.axer .btn').forEach((b) => b.remove());
 	const last = AX.l[AX.l.length - 1];
-	if (!AX.on && last && last.r === 'e' && last.t !== '已停下') { const e = box.querySelectorAll('.axer'), z = e[e.length - 1]; if (z) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.dataset.ax = /重新填|重新输入 Key|Key 无效|不认这个 Key|重新登录/.test(last.t) ? 'rekey' : /重新选择?思考强度/.test(last.t) ? 'eff' : 'retry'; b.textContent = b.dataset.ax === 'rekey' ? (d.cur === 'gpt' ? '重新登录' : '重新输入') : b.dataset.ax === 'eff' ? '重新选择' : '重试'; z.appendChild(b); } }
+	if (!AX.on && last && last.r === 'e' && !/^已停[下止]$/.test(last.t)) { const e = box.querySelectorAll('.axer'), z = e[e.length - 1]; if (z) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.dataset.ax = /重新填|重新输入 Key|Key 无效|不认这个 Key|重新登录/.test(last.t) ? 'rekey' : /重新选择?思考强度/.test(last.t) ? 'eff' : 'retry'; b.textContent = b.dataset.ax === 'rekey' ? (d.cur === 'gpt' ? '重新登录' : '重新输入') : b.dataset.ax === 'eff' ? '重新选择' : '重试'; z.appendChild(b); } }
 	axImgs(box);
 	const s = $('axSend'), stop = AX.on ? '1' : ''; if (s && s.dataset.stop !== stop) { s.dataset.stop = stop; s.innerHTML = stop ? '<span class="axsq"></span>' : axSvg('send', 2.1); s.setAttribute('aria-label', stop ? '停下' : '发送'); s.title = stop ? '停下' : '发送'; }
 	const ft = $('axFt'), f = ai && lost ? lost : AX.fails > 2 ? '无法连接路由器 正在重试' : ai ? `今天 ${axWan(AX.use)}${d.cap ? ' / ' + axWan(d.cap) : ''} token` : ''; if (ft && ft.textContent !== f) { ft.textContent = f; ft.classList.toggle('bad', !!lost || AX.fails > 2); }
@@ -281,7 +281,7 @@ function axAskDraw(box) {
 	const web = a.k === 'web', sec = (a.detail || '').startsWith('会读取密钥 ') ? a.detail.split('\n')[0] : '', det = sec ? a.detail.slice(sec.length + 1) : a.detail;
 	const e = AX.askEl = axEl('axok' + (web ? ' web' : ''), web ? axWebH(a) : `<h4>${esc(a.title)}</h4>${sec ? `<div class="notice d" style="margin-top:8px">${esc(sec)}</div>` : ''}${det ? `<pre>${esc(det)}</pre>` : ''}
 	<div class="btngrid"><button class="btn" type="button" data-axa="no">拒绝</button><button class="btn primary" type="button" data-axa="ok">允许</button></div>
-	<div class="axokf"><span data-left></span>${a.pt ? `<button type="button" class="btn sm" data-axa="always">以后${esc(a.pt)}全部允许</button>` : ''}</div>`);
+	<div class="axokf"><span data-left></span>${a.pt ? `<button type="button" class="btn sm" data-axa="always">始终允许${esc(a.pt)}</button>` : ''}</div>`);
 	e.dataset.id = a.id;
 	const tick = () => { const s = Math.max(0, Math.round(a.exp - Date.now() / 1000)), el = e.querySelector('[data-left]'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' 后过期'; if (!s) clearInterval(e._t); };
 	tick(); e._t = setInterval(tick, 1000); box.appendChild(axIn(e)); axDown(true);
@@ -289,7 +289,7 @@ function axAskDraw(box) {
 async function axAnswer(b) {
 	const e = b.closest('.axok'), k = b.dataset.axa;
 	e.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-	try { await P('ai_answer', { id: e.dataset.id, ok: k !== 'no', always: k === 'always' }, 20000); AX.ask = null; axAskDraw($('axList')); if (k === 'always') { if (e.classList.contains('web')) { AX.d.web = 'on'; toast('已始终允许联网搜索'); } else toast('以后不再询问 可在「AI 能做什么」中收回'); } }
+	try { await P('ai_answer', { id: e.dataset.id, ok: k !== 'no', always: k === 'always' }, 20000); AX.ask = null; axAskDraw($('axList')); if (k === 'always') { if (e.classList.contains('web')) { AX.d.web = 'on'; toast('已始终允许联网搜索'); } else toast('以后不再询问 可在「AI 的权限」中收回'); } }
 	catch (x) { toast(x.message, true); e.querySelectorAll('button').forEach((y) => { y.disabled = false; }); }
 	axPoll(200);
 }
@@ -526,14 +526,14 @@ function axKeyH() {
 	<div class="axkey"><input class="input" type="password" data-f="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${had && had.k4 ? '当前使用 …' + esc(had.k4) : p.v === 'other' ? '家里电脑的服务可留空' : '粘贴到这里'}" aria-label="API Key"><button type="button" class="btn sm" data-eye>显示</button></div>
 	<div data-mdl${AX.need || p.v === 'doubao' || p.v === 'other' ? '' : ' class="hidden"'}><label class="axl">模型名${p.v === 'doubao' || AX.need ? '' : '（选填）'}</label><input class="input" data-f="model" autocapitalize="off" spellcheck="false" placeholder="${p.v === 'doubao' ? '火山方舟中开通的模型 ID' : '比如 qwen3:8b'}"></div>
 	<button class="btn primary axgo" type="submit">测试并开始</button></form>
-	<div class="axhelp"><b>${p.v === 'other' ? '支持的服务' : '获取 Key'}</b>${p.v === 'other' ? '<p>支持 OpenAI 接口格式的服务 如 OpenRouter、硅基流动\n电脑上运行的 Ollama、LM Studio 填写电脑的地址 如 http://192.168.1.10:11434/v1</p>'
+	<div class="axhelp"><b>${p.v === 'other' ? '支持的服务' : '获取 Key'}</b>${p.v === 'other' ? '<p>支持 OpenAI 接口格式的服务 如 OpenRouter、硅基流动<br>电脑上运行的 Ollama、LM Studio 填写电脑的地址 如 http://192.168.1.10:11434/v1</p>'
 		: `<ol><li>打开 <a href="${p.u}" target="_blank" rel="noopener">${esc(p.n)} 开发者网站</a> 登录</li><li>新建 API Key 复制后粘贴到上方${p.v === 'doubao' ? ' 再输入已开通的模型 ID' : ''}</li><li>按用量付费 需要先在厂家网站充值 ${/^(claude|openai|gemini)$/.test(p.v) ? 'App 会员不包含此服务' : '与 App 中的免费对话无关'}</li></ol>`}
-	<b>Key 的保护方式</b><p>加密保存在这台路由器上 备份和 AI 都无法读取\n建议在厂家网站设置每月花费上限\n可能泄露时 请在厂家网站删除 Key</p>
+	<b>Key 的保护方式</b><p>加密保存在这台路由器上 备份和 AI 都无法读取<br>建议在厂家网站设置每月花费上限<br>可能泄露时 请在厂家网站删除 Key</p>
 	<b>内容发送对象</b><p>对话、图片、文件和路由器查询到的内容（设备名、IP、日志）直接发送给${p.v === 'other' ? '你输入的地址' : ' ' + esc(p.n)} 不经过官网</p></div>`;
 }
 function axKey(v) {
 	if (v) AX.pv = v; AX.need = false;
-	modal(`<div class="sheethead"><h3>填 API Key</h3><button class="btn sm" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
+	modal(`<div class="sheethead"><h3>输入 API Key</h3><button class="btn sm" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
 		const k = m.querySelector('[data-ks]'), bind = () => { k.querySelector('.axf').onsubmit = (e) => { e.preventDefault(); if (!axSwap(k, bind)) axSave(k.querySelector('.axf'), close); }; k.querySelector('[data-f="key"]').addEventListener('input', () => axSwap(k, bind)); };
 		k.addEventListener('click', (e) => {
 			const p = e.target.closest('[data-pv]'), y = e.target.closest('[data-eye]');
@@ -559,7 +559,7 @@ async function axSave(f, close) {
 	const g = (k) => { const i = f.querySelector(`[data-f="${k}"]`); return i ? i.value.trim() : ''; }, a = { v: AX.pv, key: g('key'), u: g('u') || undefined, model: g('model') || undefined };
 	if (a.v === 'other' ? !a.u : !a.key) return f.querySelector(a.v === 'other' ? '[data-f="u"]' : '[data-f="key"]').focus();
 	await busy(f.querySelector('.axgo'), async () => {
-		const r = await axSec('aic_save', a, 90000, '填 Key ');
+		const r = await axSec('aic_save', a, 90000, '输入 Key ');
 		if (!r) return;
 		if (r.need) { AX.need = true; f.querySelector('[data-mdl]').classList.remove('hidden'); f.querySelector('[data-f="model"]').focus(); toast(r.err || '厂家不提供模型列表 请输入模型名', !!r.err); return; }
 		close(null); axDone(r, '已接入 ' + axPv(a.v).n);
@@ -571,11 +571,11 @@ async function axGpt() {
 	if (AX.gpt || document.querySelector('.modal [data-gpt]')) return; AX.gpt = true;
 	let r = null; try { await busy(null, async () => { r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号'); }); } finally { AX.gpt = false; }
 	if (!r) return;
-	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>用 ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
-	<ol class="aisteps"><li><span class="ainum">1</span><div><b>登录 OpenAI 并同意授权</b><span class="muted">需要 Plus 或 Pro 会员 免费账号不可用\n密码仅在 OpenAI 的网站上输入 面板无法查看</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
+	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	<ol class="aisteps"><li><span class="ainum">1</span><div><b>登录 OpenAI 并同意授权</b><span class="muted">需要 Plus 或 Pro 会员 免费账号不可用<br>密码仅在 OpenAI 的网站上输入 面板无法查看</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳转到一个无法打开的页面</b><span class="muted">这表示登录成功 网址开头是 http://127.0.0.1:1455</span></div></li>
-	<li><span class="ainum">3</span><div><b>复制地址栏中的完整网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连上</button></div></li></ol>
-	<div class="notice" style="margin-top:4px">使用套餐内的额度 与 ChatGPT 中的对话记录不互通\n30 天未使用需要重新登录<br>断开方式 在面板中点按「退出登录」 或 ChatGPT 设置 → 安全和登录 → Sign in with ChatGPT<br>限额 ChatGPT 设置 → 用量</div>`,
+	<li><span class="ainum">3</span><div><b>复制地址栏中的完整网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连接</button></div></li></ol>
+	<div class="notice" style="margin-top:4px">使用套餐内的额度 与 ChatGPT 中的对话记录不互通<br>30 天未使用需要重新登录<br>断开方式 在面板中点按「退出登录」 或 ChatGPT 设置 → 安全和登录 → Sign in with ChatGPT<br>限额 ChatGPT 设置 → 用量</div>`,
 	(m, close) => {
 		const t = m.querySelector('[data-u]'), b = m.querySelector('[data-ok]'), lk = m.querySelector('[data-go]'), go = () => { if (b.disabled) return; if (!t.value.trim()) return t.focus(); // 粘贴会自动提交，再点「连上」不重复交（网址只能用一次）
 			busy(b, async () => { const x = await axSec('aic_gpt_done', { url: t.value.trim() }, 90000, '登录 ChatGPT 账号'); if (!x) return;
@@ -592,7 +592,7 @@ function axClaude() {
 	modal(`<div class="sheethead"><div class="aishd">${axMono('claude')}<div><h3>用 Claude 打开</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
 	<textarea class="input axurl" data-t rows="3" placeholder="输入问题" aria-label="要问的">${esc(t0)}</textarea>
 	<div class="aiacts"><button class="btn primary" type="button" data-go>打开 Claude</button><button class="btn" type="button" data-aic>如何接入 Claude</button></div>
-	<div class="notice" style="margin-top:12px">使用你的 Claude 账号 需要先添加 AI 连接器\n问题会自动带入 未带入时请长按粘贴</div>`,
+	<div class="notice" style="margin-top:12px">使用你的 Claude 账号 需要先添加 AI 连接器<br>问题会自动带入 未带入时请长按粘贴</div>`,
 	(m, close) => {
 		const t = m.querySelector('[data-t]'); if (!t0) setTimeout(() => t.focus(), 60);
 		m.querySelector('[data-aic]').onclick = () => { close(null); aiLink(); };
@@ -613,7 +613,7 @@ async function axEff(x) {
 	const v = await moreSheet({ t: '思考强度', sub: x.model }, [{ items: ['', ...x.efs].map((e) => ({ v: 'e:' + e, ic: (x.ef || '') === e ? AX_IC.ok : '<circle cx="12" cy="12" r="8"/>', t: axEfT(e), sub: e ? AX_EF[e][1] : '厂家默认' })) }]);
 	if (typeof v !== 'string' || !v.startsWith('e:') || v.slice(2) === (x.ef || '')) return;
 	const e = v.slice(2);
-	await busy(null, async () => { const r = await P('aic_eff', { v: x.v, e }, 100000); AX.d = r; AX.use = r.use; axView(); toast(e ? '已更换' + (r.rt == null ? '' : r.rt > 0 ? ' 想了 ' + r.rt + ' token' : ' 未思考') : '改为自动'); });
+	await busy(null, async () => { const r = await P('aic_eff', { v: x.v, e }, 100000); AX.d = r; AX.use = r.use; axView(); toast(e ? '已更换' + (r.rt == null ? '' : r.rt > 0 ? ' 思考 ' + r.rt + ' token' : ' 未思考') : '改为自动'); });
 }
 async function axModel(v) {
 	let l = [], err = ''; try { await busy(null, async () => { l = (await P('aic_models', { v }, 40000)).l || []; }); } catch (e) { err = e.message; }
@@ -638,18 +638,18 @@ async function axCap() {
 	if (/^c\d+$/.test(v || '')) await busy(null, async () => { AX.d = await P('aic_use', { cap: +v.slice(1) }, 20000); axDraw(); toast('已修改'); });
 }
 function axMode() {
-	return modal(`<div class="sheethead"><h3>AI 能做什么</h3><button class="btn sm" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
+	return modal(`<div class="sheethead"><h3>AI 的权限</h3><button class="btn sm" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
 	(m) => {
 		const box = m.querySelector('[data-ms]');
 		box.onclick = async (e) => {
 			const b = e.target.closest('[data-aim]'); if (!b || b.classList.contains('on')) return;
 			const k = b.dataset.aim;
-			if (k === 'full' && !(await confirmBox('更改为「完全放开」？', 'AI 的所有操作不再需要确认 包括重启路由器、修改网络\n网页或日志中隐藏的恶意指令也可能被执行', '更改为完全放开', true))) return;
+			if (k === 'full' && !(await confirmBox('更改为「完全放开」', 'AI 的所有操作不再需要确认 包括重启路由器、修改网络\n网页或日志中隐藏的恶意指令也可能被执行', '更改为完全放开', true))) return;
 			busy(b, async () => { const r = await axSec('ai_mode', { mode: k }, 20000, '修改 AI 的权限'); if (!r) return; AX.d.mode = r.mode; if (AIC.d) { AIC.d.mode = r.mode; aicDraw(); } box.innerHTML = axModesH(); axView(); toast('已改为「' + axModeT(r.mode) + '」'); });
 		};
 	});
 }
-const axModesH = () => aiModesHtml(AX.d.mode).replace('（6.0 以前的方式）\n连接器地址泄露时 别人也能直接修改', ' 不再询问');
+const axModesH = () => aiModesHtml(AX.d.mode).replace('（6.0 以前的方式）<br>连接器地址泄露时 别人也能直接修改', ' 不再询问');
 $('p-aic').addEventListener('click', (e) => {
 	const rm = e.target.closest('[data-axrm]'); if (rm) return axRm(+rm.dataset.axrm);
 	const an = e.target.closest('[data-axa]'); if (an) return void axAnswer(an);

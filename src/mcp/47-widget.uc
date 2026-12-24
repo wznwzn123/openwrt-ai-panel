@@ -1,8 +1,8 @@
 /* ---------------- 6.0 第 38 项：安卓桌面小组件（网速、在线设备数） ----------------
- * 用户 11/26 定：小组件用一把只能看网速和在线设备数的钥匙，能在「登录着的设备」里撤销。
+ * 用户 11/26 定：小组件用一把只能看网速和在线设备数的钥匙，能在「已登录的设备」里撤销。
  * 在 App 里打开面板 →「系统操作 → 桌面小组件」→ 路由器发一把小组件钥匙（编号.密钥，存 widget.json）→ App 存起来。
  * 小组件只走 /cgi-bin/mcp/widget，只能调 panel/widget，只回网速、在线设备数和路由器名字。
- * 列在「登录着的设备」里（编号前面加 w:），移除就失效；子账号只看得到、只能移除自己加的。 */
+ * 列在「已登录的设备」里（编号前面加 w:），移除就失效；子账号只看得到、只能移除自己加的。 */
 const WD_F = ETC + '/widget.json';
 function wd_read() { let o = cmcp_readj(WD_F, {}); return type(o) == 'object' ? o : {}; }
 function wd_name() { return trim(readfile('/proc/sys/kernel/hostname') ?? '') || '路由器'; }
@@ -11,7 +11,7 @@ P.widget_new = function(a) {
 	// 一台手机只留一把：App 只存最新的那把，再点「添加」就换掉这台手机原来的（用户 11/28 16:38：小米没弹添加框，点了 5 次就满了）
 	if (DEV_ID) for (let k in keys(d)) if (d[k].dev == DEV_ID) delete d[k];
 	for (let k in d) if ((d[k].uid ?? '') == (DEV?.uid ?? '')) mine++;
-	if (mine >= 5) die('最多添加 5 个小组件 请先在「登录着的设备」中移除不用的');
+	if (mine >= 5) die('最多添加 5 个小组件 请先在「已登录的设备」中移除不用的');
 	let id = rand_str(8), s = rand_str(32);
 	if (!id || !s) die('生成钥匙失败 请重试');
 	d[id] = { s, name: substr(DEV?.name ?? '手机', 0, 40), at: time(), uid: DEV?.uid ?? '', dev: DEV_ID ?? '' };
@@ -30,7 +30,7 @@ P.widget = function(a) {
 	if (t - (sn['w:' + m[1]] ?? 0) > 60) { sn['w:' + m[1]] = t; writefile(SEEN_PATH, sprintf('%J', sn)); }
 	return { rx: l.rx, tx: l.tx, n, name: wd_name(), t };
 };
-// 「登录着的设备」：小组件也列出来，能移除
+// 「已登录的设备」：小组件也列出来，能移除
 const WD_LIST0 = P.device_list, WD_RM0 = P.device_remove;
 P.device_list = function(a) {
 	let r = WD_LIST0(a), d = wd_read(), sn = seen_read();

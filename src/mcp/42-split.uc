@@ -1974,7 +1974,7 @@ function sp_refchk(kind, names) {
 	for (let x in sp_own(kind)) if (!bi[x.t] && index(names, x.t) < 0) { let k = 'rule|' + x.t; cur[k] = 1; if (!old[k]) { nr[x.t] ??= []; push(nr[x.t], x.ty + ',' + x.v + ',' + x.t); } }
 	if (sprintf('%J', sort(keys(old))) != sprintf('%J', sort(keys(cur)))) cmcp_writej(SP_REF, cur);
 	if (length(nd)) sp_msg('warn', 'DNS 使用了不存在的策略组「' + nd[0].g + '」', '国外网址将解析失败 更换订阅后这个组已不存在 请在「覆写设置」中将 #' + nd[0].g + ' 改为现有的组或删除\n' + join('\n', map(slice(nd, 0, 5), (x) => x.v)));
-	for (let g in nr) sp_msg('warn', '自定义的 ' + length(nr[g]) + ' 条规则指向不存在的策略组「' + g + '」', (kind == 'nikki' ? 'Nikki 将无法启动' : 'OpenClash 会跳过这几条') + '请在「覆写设置」中改为现有的组\n' + join('\n', slice(nr[g], 0, 5)));
+	for (let g in nr) sp_msg('warn', '自定义的 ' + length(nr[g]) + ' 条规则指向不存在的策略组「' + g + '」', (kind == 'nikki' ? 'Nikki 将无法启动' : 'OpenClash 会跳过这几条') + '\n请在「覆写设置」中改为现有的组\n' + join('\n', slice(nr[g], 0, 5)));
 }
 // 内置软件和从官网表里选的软件，网址跟着官网更新（用户 12/23 问「规则集会不会定期自动更新」）：每 7 天从官网拿一次表（只下载），拿不到第二天再试。
 // 面板打开分流时也会拿（一天一次），表的版本变了这里跟着换。返回换了没有

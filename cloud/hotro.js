@@ -153,17 +153,17 @@ export function installHotRo(Hub) {
 			try { await this.spike('hotrep'); } catch (e) {}
 			const base = str(b.v, 16), n = Math.floor(+b.n);
 			if (!VER_RE.test(base) || !(n >= 0 && n < 10000)) return { st: 400, error: '版本或补丁号不对' };
-			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY))) return { st: 429, error: '报得太频繁了' };
+			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY))) return { st: 429, error: '上报过于频繁' };
 			let key = '', kind = '';
 			if (SUB_RE.test(String(b.s || ''))) {
-				if (!(await this.devOk(String(b.s), String(b.rk || '')))) return { st: 403, error: '认不出这台路由器' };
+				if (!(await this.devOk(String(b.s), String(b.rk || '')))) return { st: 403, error: '无法识别这台路由器' };
 				key = 's:' + b.s; kind = 'h';
 			} else if (ID_RE.test(String(b.id || '')) && (await this.ctx.storage.get('cp:' + b.id))) { key = 'i:' + b.id; kind = (await this._hrBeta()).has(String(b.id)) ? 'b' : 'u'; }
 			// 认不出的（没开兼容上报的自建版）不记：免得谁都能报一条失败让推送停下来
 			// 12/07 全面检查 M2：兼容记录谁都能建（/api/compat 不用钥匙），所以只有托管版（h）和尝鲜通过的自建版（b）报失败才自动暂停；
 			// 其余自建版（u）照样记下、后台看得到，不暂停（用户 12/07 弹窗定）
 			else return { st: 200, ok: true, skip: true };
-			if (!(await this.hit('hrk:' + key, 12, DAY))) return { st: 429, error: '报得太频繁了' };
+			if (!(await this.hit('hrk:' + key, 12, DAY))) return { st: 429, error: '上报过于频繁' };
 			const k = 'hr:' + base + '-' + n, r = await this._hrGet(k);
 			if (!r) return { st: 200, ok: true, skip: true };
 			const now = Date.now(), kh = await kh8(key), back = !!b.back;
@@ -203,7 +203,7 @@ export function installHotRo(Hub) {
 			b = b && typeof b === 'object' ? b : {};
 			const id = String(b.id || ''), base = str(b.v, 16), n = Math.floor(+b.n);
 			if (!ID_RE.test(id) || !VER_RE.test(base) || !(n > 0 && n < 10000)) return { st: 400, error: '编号、版本或补丁号不对' };
-			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY)) || !(await this.hit('hck:' + id, 10, DAY))) return { st: 429, error: '报得太频繁了' };
+			if (!(await this.hit('hri:' + (await ipk(ip)), 30, DAY)) || !(await this.hit('hck:' + id, 10, DAY))) return { st: 429, error: '上报过于频繁' };
 			if (!(await this._hrBeta()).has(id)) return { st: 403, error: '只有尝鲜通过的路由器能回答' };
 			const k = 'hr:' + base + '-' + n, r = await this._hrGet(k);
 			if (!r) return { st: 404, error: '没有这个补丁' };
@@ -318,7 +318,7 @@ export function installHotRo(Hub) {
 		// 按台退回：把这台固定在某个补丁（n = null 取消固定）；托管版跟着心跳马上问一次
 		hotPin(key, base, n, list) { return this.lock(async () => {
 			key = String(key || '');
-			if (!HR_KEY.test(key)) return { st: 400, error: '认不出这台路由器' };
+			if (!HR_KEY.test(key)) return { st: 400, error: '无法识别这台路由器' };
 			if (n == null) { await this.ctx.storage.delete('hp:' + key); }
 			else {
 				if (!VER_RE.test(String(base || ''))) return { st: 400, error: '版本号不对' };

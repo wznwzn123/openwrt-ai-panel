@@ -160,37 +160,37 @@ try {
 	px(true);
 	fs.mkdirSync(SYS + '/module/shortcut_fe');
 	c = JSON.parse(await rl('caps'));
-	ok('开着 Turbo ACC（shortcut-fe）：能设，说清楚直连限不住、关掉能限住', c.ok && /Turbo ACC/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /关掉 Turbo ACC 就能限速/.test(c.warn), c.warn);
+	ok('开着 Turbo ACC（shortcut-fe）：能设，说清楚直连限不住、关掉能限住', c.ok && /Turbo ACC/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /关闭 Turbo ACC 后可限速/.test(c.warn), c.warn);
 	px(false); c = JSON.parse(await rl('caps'));
-	ok('没装代理插件、开着 Turbo ACC：限不住速，关掉能限住，不提走代理', c.ok && c.warn === '开着「Turbo ACC（快速转发）」：限不住速。关掉 Turbo ACC 就能限速，转发会慢一些', c.warn);
+	ok('没装代理插件、开着 Turbo ACC：限不住速，关掉能限住，不提走代理', c.ok && c.warn === '已开启「Turbo ACC（快速转发）」 无法限速 关闭 Turbo ACC 后可限速 转发会变慢', c.warn);
 	fs.rmSync(SYS + '/module/shortcut_fe', { recursive: true });
 	// 12/04：NSS 关了加速 Wi-Fi 转发只剩 1–2 Mbps（用户路由器实测），不能再建议关
 	fs.mkdirSync(SYS + '/module/ecm', { recursive: true });
 	px(true); c = JSON.parse(await rl('caps'));
-	ok('开着 NSS 硬件加速：说直连限不住、走代理能限住，不建议关加速', c.ok && /NSS 硬件加速/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /走代理的能限速/.test(c.warn) && !/关/.test(c.warn), c.warn);
+	ok('开着 NSS 硬件加速：说直连限不住、走代理能限住，不建议关加速', c.ok && /NSS 硬件加速/.test(c.warn) && /直连网站不能限速/.test(c.warn) && /走代理的可以限速/.test(c.warn) && !/关闭/.test(c.warn), c.warn);
 	px(false); c = JSON.parse(await rl('caps'));
-	ok('没装代理插件、开着 NSS 硬件加速：只写限不住速（不提走代理、不建议关）', c.ok && c.warn === '开着「NSS 硬件加速」：限不住速', c.warn);
+	ok('没装代理插件、开着 NSS 硬件加速：只写限不住速（不提走代理、不建议关）', c.ok && c.warn === '已开启「NSS 硬件加速」 无法限速', c.warn);
 	fs.writeFileSync(INITD + '/openclash', '#!/bin/sh\n');
 	c = JSON.parse(await rl('caps'));
-	ok('init.d 里的文件不能执行：不算装了', c.warn === '开着「NSS 硬件加速」：限不住速', c.warn);
+	ok('init.d 里的文件不能执行：不算装了', c.warn === '已开启「NSS 硬件加速」 无法限速', c.warn);
 	fs.chmodSync(INITD + '/openclash', 0o755); c = JSON.parse(await rl('caps'));
-	ok('装了 OpenClash（没在跑）：照旧说走代理的能限速', /走代理的能限速/.test(c.warn || ''), c.warn);
+	ok('装了 OpenClash（没在跑）：照旧说走代理的能限速', /走代理的可以限速/.test(c.warn || ''), c.warn);
 	fs.rmSync(INITD + '/openclash');
 	for (const id of ['nikki', 'passwall2', 'homeproxy', 'shadowsocksr']) {
 		fs.writeFileSync(INITD + '/' + id, '#!/bin/sh\n'); fs.chmodSync(INITD + '/' + id, 0o755);
 		c = JSON.parse(await rl('caps'));
-		ok('装了 ' + id + '：照旧说走代理的能限速', /走代理的能限速/.test(c.warn || ''), c.warn);
+		ok('装了 ' + id + '：照旧说走代理的能限速', /走代理的可以限速/.test(c.warn || ''), c.warn);
 		fs.rmSync(INITD + '/' + id);
 	}
 	fs.rmSync(SYS + '/module/ecm', { recursive: true });
 	fs.mkdirSync(SYS + '/module/mtkhnat', { recursive: true });
 	px(true); c = JSON.parse(await rl('caps'));
-	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关掉硬件 NAT 就能限速/.test(c.warn) && /走代理的能限速/.test(c.warn), c.warn);
+	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关闭硬件 NAT 后可限速/.test(c.warn) && /走代理的可以限速/.test(c.warn), c.warn);
 	px(false); c = JSON.parse(await rl('caps'));
-	ok('没装代理插件、开着硬件 NAT：限不住速，关掉能限住', c.ok && c.warn === '开着「硬件 NAT 加速」：限不住速。关掉硬件 NAT 就能限速，转发会慢一些', c.warn);
+	ok('没装代理插件、开着硬件 NAT：限不住速，关掉能限住', c.ok && c.warn === '已开启「硬件 NAT 加速」 无法限速。关掉硬件 NAT 就能限速，转发会慢一些', c.warn);
 	fs.rmSync(SYS + '/module/mtkhnat', { recursive: true });
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'none' }));
-	ok('没有 nftables 也没有 iptables：说清楚', !c.ok && /没有 nftables 也没有 iptables/.test(c.why));
+	ok('没有 nftables 也没有 iptables：说清楚', !c.ok && /没有 nftables 和 iptables/.test(c.why));
 	// ---- 路由器接口 ----
 	fs.writeFileSync(ETC + '/config.json', JSON.stringify({ token: 'tok' + 'q'.repeat(30) }));
 	fs.writeFileSync(SB + '/cmcp-ratelimit', `#!/bin/sh\nexec env CMCP_RL_ETC=${ETC} CMCP_RL_TMP=${TMP} CMCP_RL_RUN=${RUN} CMCP_RL_LEASES=${LEASES} CMCP_RL_NEIGH=${NEIGH} CMCP_RL_INC=${INC} CMCP_RL_SYS=${SYS} CMCP_RL_INITD=${INITD} CMCP_RL_MODE=\${RLMODE:-nft} CMCP_RL_OFFLOAD=1 sh -c "${UC.replace(/"/g, '\\"')} -L '${LIBD}/*.uc' ${path.resolve('../src/bin/cmcp-ratelimit')} $*"\n`);
@@ -211,14 +211,14 @@ try {
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 0, up: 0 });
 	ok('接口：都设 0 = 取消限速', r.result && !r.result.devs['aa:bb:cc:00:00:02']);
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 1000 }, { RLMODE: 'none' });
-	ok('接口：用不了的固件说清楚原因（-32020）', /没有 nftables 也没有 iptables/.test(r.error?.message || '') && r.error.code === -32020, JSON.stringify(r).slice(0, 200));
+	ok('接口：用不了的固件说清楚原因（-32020）', /没有 nftables 和 iptables/.test(r.error?.message || '') && r.error.code === -32020, JSON.stringify(r).slice(0, 200));
 	ok('接口：rl_get', !!(await cgi('rl_get', {})).result?.caps);
 	// 12/03 晚：fw3 规则加不上，设备限速不能再说已限速；rl_get 带「没生效」
 	fs.writeFileSync(HX, ''); fs.rmSync(FAILF, { force: true });
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 1000 }, { RLMODE: 'ipt', CMCP_RL_HLK: '1', CMCP_RL_IPT: FI, CMCP_RL_HLGOT: '0' });
-	ok('接口：设备限速规则没加上，报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速没加上：防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	ok('接口：设备限速规则没加上，报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速失败 防火墙拒绝了限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 	r = await cgi('rl_get', {}, { RLMODE: 'ipt', CMCP_RL_HLK: '1', CMCP_RL_IPT: FI, CMCP_RL_TMP: TMP });
-	ok('接口：rl_get 带「没生效」的原因', r.result?.bad === '防火墙没接受限速规则', JSON.stringify(r.result).slice(0, 200));
+	ok('接口：rl_get 带「没生效」的原因', r.result?.bad === '防火墙拒绝了限速规则', JSON.stringify(r.result).slice(0, 200));
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });
 }

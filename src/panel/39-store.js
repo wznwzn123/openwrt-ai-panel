@@ -27,18 +27,18 @@ function stRow(x, owner, run, showSrc) {
 // #136⑨ 软件源里的驱动不是给这个固件的：带驱动的插件装不了（路由器拦着），最上面写两边的内核；软件源被换过的能换回固件自带的
 const stNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 function stKernHtml(k, run) {
-	const no = ['带驱动的插件无法安装 其他插件不受影响', '不要在其他地方升级全部软件 否则驱动会丢失'];
-	const [t, p] = k.moved ? ['内核记录不对', ['包记录 ' + k.src + ' 正在使用 ' + k.cur].concat(k.fix ? '修复后可安装带驱动的插件' : k.norom ? ['固件没有自带备份 无法修复', '升级或重刷固件后恢复'] : '请联系主账号修复')]
+	const no = ['带驱动的插件无法安装 其他插件不受影响', '请勿在其他地方升级全部软件 否则驱动会丢失'];
+	const [t, p] = k.moved ? ['内核记录不匹配', ['包记录 ' + k.src + ' 正在使用 ' + k.cur].concat(k.fix ? '修复后可安装带驱动的插件' : k.norom ? ['固件没有自带备份 无法修复', '升级或重刷固件后恢复'] : '请联系主账号修复')]
 		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['现在的驱动用于内核 ' + k.src, '路由器的内核是 ' + k.cur]]
 		: k.src === k.cur ? ['软件源的驱动不适用于这个固件', ['内核都是 ' + k.cur + ' 但不是同一个固件'].concat(no)]
-		: ['软件源跟路由器的内核不一致', ['软件源 ' + k.src + ' 路由器 ' + k.cur].concat(no, !k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 后可安装' : [])];
+		: ['软件源与路由器内核不匹配', ['软件源 ' + k.src + ' 路由器 ' + k.cur].concat(no, !k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 后可安装' : [])];
 	const b = k.swap ? ['rom', '恢复固件自带的软件源'] : k.fix ? ['fix', k.redo ? '重新安装' : '修复'] : null;
 	return `<section class="card stkern"><b>${esc(t)}</b><p>${p.map(esc).join('<br>')}</p>${b ? `<button class="btn sm" data-kern="${b[0]}"${run ? ' disabled' : ''}>${b[1]}</button>` : ''}</section>`;
 }
 // 第 22 项 内核记录改坏了：点一下改回固件自带的；装错的驱动重新装
 async function stFix(btn) {
 	const n = SC.kern.redo;
-	if (!(await confirmBox(n ? '重新安装 ' + n + ' 个驱动' : '修复内核记录', (n ? '下载后更换' : '改回固件自带的记录\n修复前自动备份') + '\n不断网 不重启', n ? '重新安装' : '修复'))) return;
+	if (!(await confirmBox(n ? '重新安装 ' + n + ' 个驱动' : '修复内核记录', (n ? '下载后更换' : '恢复固件自带的记录\n修复前自动备份') + '\n不断网 不重启', n ? '重新安装' : '修复'))) return;
 	await busy(btn, async () => {
 		const r = await P('store_kfix', {}, 40000);
 		toast(!r.started ? '已修复' : r.fixed ? '已修复 正在重新安装 ' + r.redo + ' 个驱动' : n ? '正在重新安装…' : '正在修复…');

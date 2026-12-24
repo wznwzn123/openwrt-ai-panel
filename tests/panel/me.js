@@ -28,7 +28,7 @@ function famOp(a) {
 		case 'log': return { ok: true, list: LOG };
 		case 'profile': if (a.name !== undefined) F.name = a.name; if (a.avatar !== undefined) F.avatar = a.avatar; return { ok: true };
 		case 'sudo_code': return { ok: true, mail: 'xi***@qq.com' };
-		case 'sudo': if (a.code !== '123456' && !(F.totp && a.code === '654321')) return { error: '验证码不对' }; F.sudo = 'sudotokensudotokensudotok'; return { ok: true, sudo: F.sudo, exp: Date.now() + 600e3, ...(a.want === 'secret' ? { secret: famOp({ op: 'secret', sudo: F.sudo }) } : {}) };
+		case 'sudo': if (a.code !== '123456' && !(F.totp && a.code === '654321')) return { error: '验证码错误' }; F.sudo = 'sudotokensudotokensudotok'; return { ok: true, sudo: F.sudo, exp: Date.now() + 600e3, ...(a.want === 'secret' ? { secret: famOp({ op: 'secret', sudo: F.sudo }) } : {}) };
 		case 'page': return { ok: true, me: famOp({ op: 'me' }), members: famOp({ op: 'members' }), log: LOG, secret: a.sudo && a.sudo === F.sudo ? famOp({ op: 'secret', sudo: a.sudo }) : null };
 		case 'secret': return { ok: true, email: 'xiaoming2026@qq.com', verified: true, sessions: F.sessOut ? [] : [{ id: 's1', ua: '安卓手机 · Edge', place: '台北', at: Date.now() - 864e5, last: Date.now() - 3600e3 }, { id: 's2', ua: 'Windows 电脑 · Chrome', place: '台北', at: Date.now() - 2 * 864e5, last: Date.now() - 7200e3 }], logins: [{ t: Date.now() - 864e5, k: 'user', ok: true, why: '登录成功', place: '台北', ua: '安卓手机' }, { t: Date.now() - 864e5 - 60e3, k: 'user', ok: false, why: '密码错了', place: '台北', ua: '安卓手机' }, { t: Date.now() - 5 * 864e5, k: 'reg', ok: true, why: '注册', place: '台北', ua: 'Windows 电脑' }] };
 		case 'sess_out': F.sessOut++; return { ok: true };
@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		else if (m === 'split_get') result = { kind: 'openclash', fam: { ...SPF } };
 		else if (m === 'split_set') { if (body.params.fam.on) SPF[body.params.fam.uid] = 'DIRECT'; else delete SPF[body.params.fam.uid]; result = { kind: 'openclash', fam: { ...SPF }, restart: true }; }
 		else if (m === 'split_restart') result = { ok: true };
-		// 6.0 第 63 项：登录着的手机要带着确认本人的凭证才给（邮箱验证码的，或者路由器后台密码换的）
+		// 6.0 第 63 项：已登录的手机要带着确认本人的凭证才给（邮箱验证码的，或者路由器后台密码换的）
 		else if (['device_list', 'device_remove', 'ckey_info', 'tablet_url', 'rotate_key'].includes(m) && !body.params.self && !(body.params.sudo && (body.params.sudo === F.sudo || body.params.sudo === LSU))) return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '请先验证身份 位置在「我的主页 → 敏感信息」' } }));
 		else if (m === 'sudo_local') { if (body.params.pw !== 'rootpw') return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '密码错误（还能再试 4 次）' } })); result = { sudo: LSU, exp: Date.now() + 600e3 }; }
 		else if (m === 'ckey_info') result = { ai: true, url: 'https://r.example/cgi-bin/mcp/' + 'c'.repeat(40), hosted };
@@ -104,7 +104,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('这台路由器：隧道线路「走代理 · 香港」' + T, /隧道线路\s*走代理\s·\s香港/.test(t), t.slice(0, 600));
 		await page.locator('#meBox .mp-kv').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center' })); await W(300); await page.locator('#meBox .mp-kv').nth(1).screenshot({ path: path.join(SHOT, `me-tun-${w}.png`) }).catch(() => {});
 		ok('这台路由器：显示版本（本地版），主账号有「换」' + T, /版本\s*本地版/.test(t) && await page.isVisible('#meBox [data-mp="edsw"]'), t.slice(0, 400));
-		ok('托管服务：到期时间、专属网址、输入续期码' + T, /还剩 7 天/.test(t) && /localhost:8181/.test(t) && await page.isVisible('[data-mp="renew"]'));
+		ok('托管服务：到期时间、专属网址、输入续期码' + T, /剩余 7 天/.test(t) && /localhost:8181/.test(t) && await page.isVisible('[data-mp="renew"]'));
 		ok('家人：列出爸爸（家人权限），能管理、添加、转让' + T, /爸爸/.test(t) && /家人/.test(t) && await page.isVisible('[data-mp="sub"]') && await page.isVisible('[data-mp="join"]') && await page.isVisible('[data-mp="transfer"]'));
 		ok('敏感信息默认锁着，看不到完整邮箱，有「发验证码」' + T, !/xiaoming2026/.test(t) && await page.isVisible('#meBox [data-cwrap] [data-send]') && /发送验证码到 xi\*\*\*@qq\.com/.test(t));
 		ok('锁着时说清楚里面有：能打开这个面板的手机' + T, /可以打开面板的手机/.test(t));
@@ -139,7 +139,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		const t2 = await page.textContent('#meBox'), after = calls.slice(c2).map((c) => c.m + (c.m === 'fam' ? ':' + c.p.op : ''));
 		ok('输对了自动确认：只问一次（验证码 + 敏感信息一起回来），同时读手机列表，不再整页重读' + T, after.filter((x) => x.startsWith('fam')).join() === 'fam:sudo' && after.includes('device_list') && calls.slice(c2).find((c) => c.m === 'fam').p.want === 'secret', after.join());
 		ok('验证后：完整邮箱、登录记录（有一条失败）' + T, /xiaoming2026@qq\.com/.test(t2) && /密码错了/.test(t2), t2.slice(0, 300));
-		ok('验证后：能打开面板的 3 台手机（这台、最近使用、能移除）' + T, /登录着的设备 · 3 台/.test(t2) && /安卓手机 23127PN0CC · App/.test(t2) && /这台/.test(t2) && /最近使用 8 小时前/.test(t2) && (await page.locator('#meBox [data-mp="drm"]').count()) === 2);
+		ok('验证后：能打开面板的 3 台手机（这台、最近使用、能移除）' + T, /已登录的设备 · 3 台/.test(t2) && /安卓手机 23127PN0CC · App/.test(t2) && /这台/.test(t2) && /最近使用 8 小时前/.test(t2) && (await page.locator('#meBox [data-mp="drm"]').count()) === 2);
 		ok('验证后：官网的设备不在这里列，改成「官网账号设置」入口（去官网）' + T, !/Windows 电脑 · Chrome/.test(t2) && /官网已登录 2 台设备/.test(t2) && (await page.getAttribute('#meBox a[href$="/app#settings"]', 'href')) === 'https://panel.example/app#settings');
 		ok('显示多久后自动锁上' + T, /后自动锁定/.test(await page.textContent('#mpLeft')));
 		ok('验证后整页不横向滚动' + T, (await page.evaluate(() => document.documentElement.scrollWidth)) <= w);
@@ -147,9 +147,9 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		await page.locator('#meBox [data-mp="drm"]').first().click(); await W(400);
 		ok('移除手机：先确认，写明哪台' + T, /移除这台手机/.test(await page.locator('.modal').last().textContent()) && /23127PN0CC|旧手机/.test(await page.locator('.modal').last().textContent()));
 		await page.locator('.modal').last().locator('button:has-text("移除")').click(); await W(1000);
-		ok('移除后列表跟着变（不用再输验证码）' + T, Object.keys(DEVS).length === 2 && /登录着的设备 · 2 台/.test(await page.textContent('#meBox')));
+		ok('移除后列表跟着变（不用再输验证码）' + T, Object.keys(DEVS).length === 2 && /已登录的设备 · 2 台/.test(await page.textContent('#meBox')));
 		await page.click('#meBox [data-mp="drmall"]'); await W(400); await page.locator('.modal').last().locator('button:has-text("全部移除")').click(); await W(1000);
-		ok('移除其他全部手机' + T, Object.keys(DEVS).join() === 'abcd1234' && /登录着的设备 · 1 台/.test(await page.textContent('#meBox')));
+		ok('移除其他全部手机' + T, Object.keys(DEVS).join() === 'abcd1234' && /已登录的设备 · 1 台/.test(await page.textContent('#meBox')));
 		await page.click('[data-mp="lock"]'); await W(500);
 		ok('「立即锁定」：又锁起来了，显示「发验证码」' + T, !/xiaoming2026/.test(await page.textContent('#meBox')) && await page.isVisible('#meBox [data-cwrap] [data-send]') && !(await page.isVisible('#meBox [data-code]')));
 		// 再打开我的主页：先显示上次的（官网慢也马上有内容）
@@ -257,10 +257,10 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('[应急登录码] 系统操作里没有「已登录的手机」「连接器地址」「更换登录密钥」了' + T, (await p4.locator('#devsBtn, #ckeyBtn, [data-t="rotatekey"]').count()) === 0);
 		await p4.goto('http://localhost:8181/panel/?p=me'); await W(2200);
 		const t4 = await p4.textContent('#meBox');
-		ok('[应急登录码] 我的主页：说明是应急登录，敏感信息要输路由器后台密码' + T, /应急登录/.test(t4) && /用路由器后台密码验证/.test(t4) && /登录着的设备/.test(t4) && !/安卓手机/.test(t4), t4.slice(0, 200));
+		ok('[应急登录码] 我的主页：说明是应急登录，敏感信息要输路由器后台密码' + T, /应急登录/.test(t4) && /用路由器后台密码验证/.test(t4) && /已登录的设备/.test(t4) && !/安卓手机/.test(t4), t4.slice(0, 200));
 		await p4.fill('#meBox [data-pw]', 'rootpw'); await p4.click('#meBox [data-pwok]'); await W(1200);
 		const t5 = await p4.textContent('#meBox');
-		ok('[应急登录码] 验证后：登录着的手机、连接器地址、备用设备网址、更换登录密钥都在这一处' + T, /登录着的设备 · \d+ 台/.test(t5) && /安卓手机/.test(t5) && /路由器的钥匙/.test(t5) && (await p4.locator('#meBox [data-mp="ktab"], #meBox [data-mp="krot"]').count()) === 2, t5.slice(0, 300));
+		ok('[应急登录码] 验证后：已登录的手机、连接器地址、备用设备网址、更换登录密钥都在这一处' + T, /已登录的设备 · \d+ 台/.test(t5) && /安卓手机/.test(t5) && /路由器的钥匙/.test(t5) && (await p4.locator('#meBox [data-mp="ktab"], #meBox [data-mp="krot"]').count()) === 2, t5.slice(0, 300));
 		ok('[应急登录码] 托管版的「添加新手机」不在钥匙里（扫码只是打开官网，留在系统操作）' + T, (await p4.locator('#meBox [data-mp="kphone"]').count()) === 0);
 		await p4.screenshot({ path: path.join(SHOT, `me-emerg-${w}.png`), fullPage: true });
 		await p4.click('#meBox [data-mp="ktab"]'); await W(700);

@@ -46,7 +46,7 @@ r = await go('/api/account/me', { headers: { cookie: 'sid=' + evil } });
 ok('没登录时子域名塞进来一个新登录的 sid：不认（不会被登录成别人的账号）', r.status === 401 && !cookies(r).some((x) => x.startsWith('__Host-sid=' + evil)), r.status);
 r = await post('/api/report', { kind: 'other', text: '没登录，带着塞进来的旧名字 Cookie', email: '' }, { 'cf-connecting-ip': '3.3.3.9', cookie: 'sid=' + evil });
 ok('报告表单也不认塞进来的 sid：当没登录，不收（6.0 起报告要先登录），也不会记到别人的账号下', r.st === 401 && !(await hub().feedbacks()).some((x) => /塞进来的旧名字/.test(x.text)), JSON.stringify(r.j));
-// 改名之前就登录着的（只有旧的 sid，会话里没有 h）：照样认，并换成新的 Cookie
+// 改名之前就已登录的（只有旧的 sid，会话里没有 h）：照样认，并换成新的 Cookie
 const ss = await S().get('s:' + hostSid); delete ss.h; await S().put('s:' + hostSid, ss);
 r = await go('/api/account/me', { headers: { cookie: 'sid=' + hostSid } });
 sc = cookies(r);
@@ -80,7 +80,7 @@ ok('匿名身份：每天最多 10 个', r.st === 429 && /10 个/.test(r.j.error
 const anons = [];
 for (let i = 0; i < 12; i++) anons.push((await chat({ op: 'anon', name: 'x' + i, model: 'x86' }, '5.5.5.' + (i + 1))).j);
 let tot = 0, blocked = false;
-for (const a of anons) for (let k = 0; k < 1 && !blocked; k++) { const x = await chat({ op: 'up', cid: a.cid, ckey: a.ckey, name: 'p.zip', size: 199 * 1024 * 1024, type: 'application/zip' }, '6.6.6.6'); if (x.st === 200) { tot += 199; await hub().fileDone(x.j.id, '', true); } else if (/这个网络/.test(x.j.error || '')) blocked = true; } // 当成传完了（正在传的另有 1GB 上限，见 test_files）
+for (const a of anons) for (let k = 0; k < 1 && !blocked; k++) { const x = await chat({ op: 'up', cid: a.cid, ckey: a.ckey, name: 'p.zip', size: 199 * 1024 * 1024, type: 'application/zip' }, '6.6.6.6'); if (x.st === 200) { tot += 199; await hub().fileDone(x.j.id, '', true); } else if (/当前网络/.test(x.j.error || '')) blocked = true; } // 当成传完了（正在传的另有 1GB 上限，见 test_files）
 ok('同一个 IP 换着匿名身份传：每天到 2GB 就不让传了', blocked && tot === 1990, tot + 'MB');
 r = await chat({ op: 'up', sub: R1.sub, rkey: R1.rkey, name: 'ok.zip', size: 199 * 1024 * 1024, type: 'application/zip' }, '1.1.1.1');
 ok('别的网络（托管路由器）不受影响', r.st === 200, JSON.stringify(r.j));
@@ -129,7 +129,7 @@ const c1 = await totp(secret);
 r = await post('/api/admin/login', { code: c1 }, { ...ADM, 'cf-connecting-ip': '4.4.4.4' });
 ok('两步验证：输对验证码能登录', r.st === 200 && r.j.sess, JSON.stringify(r.j));
 r = await post('/api/admin/login', { code: c1 }, { ...ADM, 'cf-connecting-ip': '4.4.4.5' });
-ok('同一个验证码再登录一次：不行', r.st === 401 && /用过了/.test(r.j.error), JSON.stringify(r.j));
+ok('同一个验证码再登录一次：不行', r.st === 401 && /已被使用/.test(r.j.error), JSON.stringify(r.j));
 
 const bad = results.filter((x) => !x[1]);
 for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + String(note).slice(0, 300)));

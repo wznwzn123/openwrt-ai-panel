@@ -39,7 +39,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
 	const box = () => page.textContent('.modalbox');
 	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停「iPhone」上网/.test(await box()) && /30 分钟/.test(await box()) && /一直暂停/.test(await box()) && /每天定时断网/.test(await box()));
-	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /正在使用的连接立即断开/.test(await box()) && /面板也会打不开/.test(await box()));
+	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /正在使用的连接立即断开/.test(await box()) && /面板也无法打开/.test(await box()));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-01-sheet.png') });
 	await page.click('[data-pz="60"]'); await page.waitForTimeout(600);
 	const c1 = PZ.calls[PZ.calls.length - 1];

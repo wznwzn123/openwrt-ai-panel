@@ -51,7 +51,7 @@ const txt = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textC
 const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="auto"]'); await page.waitForTimeout(900); };
 const loadAgain = async (page) => { await page.reload(); await page.waitForTimeout(1200); await goWd(page); };
 const goWdReal = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(900); };
-const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt .austhd b')?.textContent || '').replace('自动处理已开启 ', '').replace(/^(\d+) \/ \1 项$/, '全部开启').replace(/^0 \/ \d+ 项$/, '全部关闭').replace(/^(\d+ \/ \d+ 项)$/, '开了 $1'), rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('.aurh input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
+const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt .austhd b')?.textContent || '').replace('自动处理已开启 ', '').replace(/^(\d+) \/ \1 项$/, '全部开启').replace(/^0 \/ \d+ 项$/, '全部关闭').replace(/^(\d+ \/ \d+ 项)$/, '已开启 $1'), rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('.aurh input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
 (async () => {
 	const ALL = ['tunrestart', 'panelrestart', 'cacheclean', 'memguard', 'autosw', 'tunbypass', 'route', 'daily', 'weekly', 'subfail', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull'];
 	// 先滚到屏幕中间再点：贴着屏幕底部时开关的一半在底部快捷栏下面（真机手指点得到，这里的自动点击会偶尔落空）
@@ -65,7 +65,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	ok('自动任务页：所有自动任务都有开关（17 项），默认只有「公网 IP 变化提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '已开启 16 / 17 项', JSON.stringify(s));
 	ok('分成五组，每组一张卡片：异常自动修复、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .augh')].map((x) => x.textContent).join()) === '异常自动修复,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
 	ok('侧边栏「特色功能」（以前叫自动任务）用的是画好的图标（跟其他项一样）', await page.evaluate(() => !!document.querySelector('#sidenav [data-p="auto"] .nic svg')));
-	ok('每一项都写清楚关掉以后会怎样', /关闭后仅记录/.test(s.txt) && /关闭后保持当前线路/.test(s.txt) && /自动检查/.test(s.txt) && /「立即备份」照样能用/.test(s.txt) && /可在「设备」页查看/.test(s.txt));
+	ok('每一项都写清楚关掉以后会怎样', /关闭后仅记录/.test(s.txt) && /关闭后保持当前线路/.test(s.txt) && /自动检查/.test(s.txt) && /备份到云端 保留最近 10 份/.test(s.txt) && /可在「设备」页查看/.test(s.txt));
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto.png') });
 	ok('自动任务是侧边栏里单独的一页，标题「特色功能」', /特色功能/.test(await txt(page, '#pageTitle')) && await page.isVisible('#p-auto #auCard'));
 	// 6.0 第 70 项：改名「特色功能」，特色功能的入口也在这一页；搜旧名也找得到；老用户第一次进来说一声
@@ -94,7 +94,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	// 自动拉黑：已封禁的地址列在下面，能解封（先确认）
 	AUTO.ban.ips = { '198.51.100.7': { until: Math.floor(Date.now() / 1000) + 3000, at: Math.floor(Date.now() / 1000) - 600, n: 5 }, '203.0.113.9': { until: Math.floor(Date.now() / 1000) + 600, at: Math.floor(Date.now() / 1000) - 100, n: 5, noblock: true } };
 	await loadAgain(page);
-	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封到/.test(await txt(page, '#auCard .banlist')) && /个未封禁/.test(await txt(page, '#auCard .banlist')));
+	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封禁至/.test(await txt(page, '#auCard .banlist')) && /个未封禁/.test(await txt(page, '#auCard .banlist')));
 	await page.setViewportSize({ width: 320, height: 700 }); await page.waitForTimeout(300);
 	await page.locator('#auCard .banlist').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto-ban-320.png') });
 	ok('[拉黑] 320 宽的手机：列表不横向滚动、解封按钮在屏幕里', await page.evaluate(() => document.documentElement.scrollWidth <= 320 && [...document.querySelectorAll('[data-unban]')].every((b) => b.getBoundingClientRect().right <= 320)));
@@ -145,7 +145,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	({ page, ctx } = await open(browser));
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
 	s = await st(page);
-	ok('别的代理插件 「节点自动切换」「面板线路自动选择」写明为什么用不了，不能开关，不算进开了几项', /PassWall 没有切换节点的接口/.test(s.txt) && /PassWall 做不到/.test(s.txt) && (await page.locator('#auCard .auna').count()) === 2 && (await page.locator('#auCard .auna input').count()) === 0 && !/\/ 1[6-9] 项/.test(s.pill), JSON.stringify(s).slice(0, 300));
+	ok('别的代理插件 「节点自动切换」「面板线路自动选择」写明为什么用不了，不能开关，不算进开了几项', /PassWall 没有切换节点的接口/.test(s.txt) && /PassWall 不支持/.test(s.txt) && (await page.locator('#auCard .auna').count()) === 2 && (await page.locator('#auCard .auna input').count()) === 0 && !/\/ 1[6-9] 项/.test(s.pill), JSON.stringify(s).slice(0, 300));
 	await ctx.close();
 	AUTO.autosw = AUTO.autosw_save; AUTO.route = AUTO.route_save; delete AUTO.autosw_why; delete AUTO.route_why;
 	// 未安装代理插件、没开云端

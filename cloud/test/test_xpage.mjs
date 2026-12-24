@@ -80,7 +80,7 @@ res = await xget(R.sub, '/control', ck + '; agh_session=abc');
 ok('带通行证：放行到隧道，自己的 Cookie 拿掉、页面自己的 Cookie 留着', res.status === 200 && (await res.text()) === 'origin page' && ORIGIN.length === 1 && ORIGIN[0].cookie === 'agh_session=abc', JSON.stringify(ORIGIN));
 await post('/api/dev/xtarget', { sub: R.sub, rkey: R.rkey, port: 9090 });
 res = await xget(R.sub, '/control', ck);
-ok('切到别的页面后，旧通行证失效', res.status === 403 && /切到别的页面/.test(await res.text()));
+ok('切到别的页面后，旧通行证失效', res.status === 403 && /切换到其他页面/.test(await res.text()));
 // ---------- 第 37 项：家里其他设备（NAS、摄像头） ----------
 for (const bad of ['127.0.0.1', '8.8.8.8', '192.168.1.255', '169.254.1.1', '172.32.0.5', 'nas.local', '192.168.1.5:80'])
 	if ((await post('/api/dev/xtarget', { sub: R.sub, rkey: R.rkey, port: 80, ip: bad })).st !== 400) ok('只认局域网私有地址：' + bad, false);
@@ -119,7 +119,7 @@ const tr2 = (await call(B, '/api/account/trial', {})).j;
 const R2 = (await post('/api/register', { invite: tr2.code, name: 'Home2', model: 'X' })).j;
 dnsFull = true;
 r = await post('/api/dev/xtarget', { sub: R2.sub, rkey: R2.rkey, port: 9090 });
-ok('网址名额满了：说清楚', r.st === 502 && /名额满了/.test(r.j.error), JSON.stringify(r.j));
+ok('网址名额满了：说清楚', r.st === 502 && /名额已满/.test(r.j.error), JSON.stringify(r.j));
 
 // ---------- 第 55 项：加密通道的地址「子域名-w」 ----------
 dnsFull = false; CF.length = 0;

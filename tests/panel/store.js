@@ -135,7 +135,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		await page.addInitScript(() => { try { localStorage.setItem('rp_token', 'testtoken1234567890'); } catch (e) {} });
 		await page.goto('http://localhost:8179/panel/?p=store'); await W(1800);
 		const kt = () => page.textContent('#stKern');
-		ok('内核对不上：最上面写两边的内核、什么装不了、不要全部升级' + T, /软件源跟路由器的内核不一致/.test(await kt()) && /软件源 6\.12\.120 路由器 6\.12\.108/.test(await kt()) && /带驱动的插件无法安装 其他插件不受影响/.test(await kt()) && /不要在其他地方升级全部软件/.test(await kt()), await kt());
+		ok('内核对不上：最上面写两边的内核、什么装不了、不要全部升级' + T, /软件源与路由器内核不匹配/.test(await kt()) && /软件源 6\.12\.120 路由器 6\.12\.108/.test(await kt()) && /带驱动的插件无法安装 其他插件不受影响/.test(await kt()) && /请勿在其他地方升级全部软件/.test(await kt()), await kt());
 		ok('打开就看得到，不用往上翻' + T, await page.evaluate(() => { const r = document.querySelector('.stkern').getBoundingClientRect(), t = document.querySelector('.top').getBoundingClientRect(); return scrollY === 0 && r.top >= t.bottom - 1 && r.bottom < innerHeight; }));
 		ok('提醒在搜索框上面，隔开 12 点' + T, await page.evaluate(() => { const a = document.querySelector('.stkern').getBoundingClientRect(), b = document.querySelector('#stFilter').closest('.card').getBoundingClientRect(); return Math.abs(b.top - a.bottom - 12) < 1; }));
 		await expandAll(page);
@@ -168,7 +168,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		const shot = (n) => page.screenshot({ path: path.join(SHOT, `store-${n}-${tag}.png`) }), btn = () => page.textContent('[data-kern]'), open = async (k) => { S.kern = k; S.state = null; S.calls = []; await page.goto('about:blank'); await page.goto('http://localhost:8179/panel/?p=store'); await W(1700); };
 		const swap = { cur: '6.12.108', src: '6.12.120', moved: false, swap: true }, redo = { cur: '6.12.108', src: '6.12.120', moved: false, swap: false, redo: 2, fix: true };
 		await open({ cur: '6.12.108', src: '6.12.120', moved: true, swap: false, fix: true }); await shot('kfix');
-		ok('内核记录不对：写两边的内核，按钮写「修复」' + T, /内核记录不对/.test(await kt()) && /包记录 6\.12\.120 正在使用 6\.12\.108/.test(await kt()) && await btn() === '修复', await kt());
+		ok('内核记录不匹配：写两边的内核，按钮写「修复」' + T, /内核记录不匹配/.test(await kt()) && /包记录 6\.12\.120 正在使用 6\.12\.108/.test(await kt()) && await btn() === '修复', await kt());
 		await page.click('[data-kern]'); await W(500); m = page.locator('.modal').last(); await shot('kfix-ask');
 		ok('点修复：先问，写备份、不断网、不重启' + T, /修复内核记录/.test(await m.textContent()) && /修复前自动备份/.test(await m.textContent()) && /不断网 不重启/.test(await m.textContent()), await m.textContent());
 		await m.locator('[data-v="false"]').click(); await W(400); ok('点取消：没有修' + T, !S.calls.some((c) => c.m === 'store_kfix'));

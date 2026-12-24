@@ -690,7 +690,7 @@ function sheetLoad(title, sk, get, draw, o = {}) {
 	const run = async () => {
 		let r;
 		try { r = await get(); } catch (e) {
-			if (!gone && mm && mm.isConnected) mm.querySelector('.shbody').innerHTML = `<div class="empty">${esc(e.message || '没读到')}<div style="margin-top:10px"><button class="btn sm" data-shretry>重试</button></div></div>`;
+			if (!gone && mm && mm.isConnected) mm.querySelector('.shbody').innerHTML = `<div class="empty">${esc(e.message || '读取失败')}<div style="margin-top:10px"><button class="btn sm" data-shretry>重试</button></div></div>`;
 			return;
 		}
 		if (gone || !mm || !mm.isConnected) return;
@@ -776,7 +776,7 @@ function pgErrOn(e, p) {
 	const off = e instanceof OfflineError;
 	// 有上次的数据：短原因 + 显示的是上次的数据；没有：完整原因（比如「隧道断开（Cloudflare 1033）…看门狗会在 1 分钟内自动重连」）
 	const sub = has ? ((off && e.short ? e.short + ' ' : '') + '显示的是上次的数据') : (e.message || '');
-	const html = `<div><b>${off ? '连不上路由器' : '没读到'}</b><span class="muted">${esc(sub)}</span></div><button class="btn sm" data-pgretry>重试</button>`;
+	const html = `<div><b>${off ? '无法连接路由器' : '读取失败'}</b><span class="muted">${esc(sub).replace(/\n/g, '<br>')}</span></div><button class="btn sm" data-pgretry>重试</button>`;
 	let b = pg.querySelector(':scope > .pgerr');
 	if (b) { b.innerHTML = html; return true; }
 	b = document.createElement('div'); b.className = 'card pgerr'; b.setAttribute('role', 'alert'); D0H.set.call(b, html);

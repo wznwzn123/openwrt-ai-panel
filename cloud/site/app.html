@@ -237,7 +237,7 @@ button.pill { border: 0; font-family: inherit; line-height: inherit; cursor: poi
 .sess .l > span { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .sess .l b .pill { margin-left: 6px; vertical-align: 1px; background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--accent); }
 .fine { margin: 14px 0 0 !important; font-size: 13px !important; line-height: 1.65 !important; color: var(--muted) !important; }
-/* ---------- 账号设置（/app#settings）：资料、密码、登录着的设备、注销，都在这一页 ---------- */
+/* ---------- 账号设置（/app#settings）：资料、密码、已登录的设备、注销，都在这一页 ---------- */
 #vSet { display: none; }
 body.setmode #vSet { display: block; }
 body.setmode #vDash { display: none !important; }
@@ -408,7 +408,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		<p id="apMsg">在弹出的页面里点「允许」</p>
 		<a class="lgbig dark" id="apGo" href="#" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>登录或注册</span></a>
 		<div class="lgor"><span>或</span></div>
-		<button type="button" class="lgbig light" id="apQrBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>用登录着的手机扫码</span></button>
+		<button type="button" class="lgbig light" id="apQrBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>用已登录的手机扫码</span></button>
 		<div class="apqr hidden" id="apQr"></div>
 	</div>
 	<div class="lgcard hidden" id="lgCard">
@@ -582,7 +582,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 			<div class="card" id="tfCard"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div></div></div>
 		</section>
 		<section>
-			<div class="sech"><h2>登录邮箱和登录着的设备</h2><button class="btn sm hidden" id="sessAll">退出其他所有设备</button></div>
+			<div class="sech"><h2>登录邮箱和已登录的设备</h2><button class="btn sm hidden" id="sessAll">退出其他所有设备</button></div>
 			<div class="card"><div id="sessList"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div><div class="lsk-r"><b class="sk" style="width:58%">　</b><span class="sk" style="width:36%">　</span></div></div></div>
 			<p class="s-note">这里是登录着官网账号的手机和电脑。能打开路由器面板的手机在面板里管。</p></div>
 		</section>
@@ -1346,7 +1346,7 @@ async function loadSess() {
 	try { r = await api('sessions', {}); }
 	catch (e) {
 		$('sessAll').classList.add('hidden');
-		// 6.0：完整邮箱和登录着的设备，验证一下（邮箱验证码，10 分钟内有效）才给
+		// 6.0：完整邮箱和已登录的设备，验证一下（邮箱验证码，10 分钟内有效）才给
 		if (/确认是你本人/.test(e.message)) {
 			$('sessList').innerHTML = '<div class="s-lock"><b>验证一下才能看</b><span>完整的登录邮箱、哪些手机和电脑登录着这个账号</span><button type="button" class="btn" data-sess-sudo>发验证码到我的邮箱</button></div>';
 			$('sessList').querySelector('[data-sess-sudo]').onclick = () => sudoBox(() => loadSess());
@@ -1417,7 +1417,7 @@ function showLogin() {
 	if (pair) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录或注册后，会自动把这台路由器绑定到你的账号。</div>'); }
 }
 let firstLoad = true;
-// 这个浏览器上次是登录着的（只是个提示，不存任何账号信息）：有它就直接读账号，不多问一次「登录了吗」，打开更快
+// 这个浏览器上次是已登录的（只是个提示，不存任何账号信息）：有它就直接读账号，不多问一次「登录了吗」，打开更快
 const wasIn = { get() { try { return localStorage.getItem('acct_in') === '1'; } catch (e) { return false; } }, set(v) { try { if (v) localStorage.setItem('acct_in', '1'); else { localStorage.removeItem('acct_in'); PC.clear(); } } catch (e) {} } };
 // 12/02 再打开先显示上次的数据（只在这个浏览器上次登录着时；退出、登录失效、注销时清掉，14 天没打开也不用）。只存我的主页上看得到的：打了码的邮箱、名字、路由器列表、反馈列表、几个数字。
 // 没有上次的就先显示流光骨架；读到新的以后变了的地方平滑换上（k/mx.js）
@@ -1494,7 +1494,7 @@ async function load(after) {
 	if (edAsk && !document.querySelector('.mask:not(.closing)')) edAskGo(me);
 	return me;
 }
-// App 里：要授权码，「登录或注册」在弹出的页面里确认（App 6.0.2 起是 App 里弹出的 Chrome 页，以前是手机浏览器）（或者另一台登录着的手机扫码），App 每 2 秒问一次
+// App 里：要授权码，「登录或注册」在弹出的页面里确认（App 6.0.2 起是 App 里弹出的 Chrome 页，以前是手机浏览器）（或者另一台已登录的手机扫码），App 每 2 秒问一次
 const AP = { code: '', key: '', exp: 0, t: 0 };
 async function appAuth() {
 	$('lgWelcome').classList.add('hidden'); $('lgCard').classList.add('hidden'); $('lgApp').classList.remove('hidden');

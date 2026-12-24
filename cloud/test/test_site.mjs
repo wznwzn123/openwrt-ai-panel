@@ -144,7 +144,7 @@ for (const dark of [false, true]) {
 	ok('不横向滚动', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 	// 账号设置：我的主页上的「账号设置」进去，返回键回到我的主页
 	await page.click('#setBtn'); await W(500);
-	ok('[账号设置] 点「账号设置」：进到账号设置（资料、密码、登录着的设备、注销），我的主页藏起来', await page.isVisible('#vSet') && !(await page.isVisible('#vDash')) && await page.isVisible('#fPw') && await page.isVisible('#sessList') && await page.isVisible('#delBtn') && await page.isVisible('#meEdit') && /al\*\*\*@x\.com/.test(await page.textContent('#setWho')));
+	ok('[账号设置] 点「账号设置」：进到账号设置（资料、密码、已登录的设备、注销），我的主页藏起来', await page.isVisible('#vSet') && !(await page.isVisible('#vDash')) && await page.isVisible('#fPw') && await page.isVisible('#sessList') && await page.isVisible('#delBtn') && await page.isVisible('#meEdit') && /al\*\*\*@x\.com/.test(await page.textContent('#setWho')));
 	ok('[账号设置] 我的主页上不再有密码和设备这两块', (await page.locator('#vDash #fPw, #vDash #sessList, #vDash [data-blk="sess"], #vDash [data-blk="acct"]').count()) === 0);
 	ok('[账号设置] 不横向滚动', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 	await page.goBack(); await W(500);
@@ -297,7 +297,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 	const Y = await mk('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36');
 	await login(Y.p);
 	await X.p.goto(B + '/app#settings'); await X.p.reload(); await W(1200);
-	// 6.0 第 63 项：完整邮箱和登录着的设备，验证一下才给
+	// 6.0 第 63 项：完整邮箱和已登录的设备，验证一下才给
 	ok('[登录设备] 没验证：设备列表锁着，邮箱打码', /验证一下才能看/.test(await X.p.textContent('#sessList')) && !/Windows/.test(await X.p.textContent('#sessList')) && (await X.p.textContent('#setWho')) === 'se***@x.com', await X.p.textContent('#setWho'));
 	if (SHOTS) { await X.p.locator('#sessList').scrollIntoViewIfNeeded(); await X.p.screenshot({ path: SHOTS + '/site-sessions-lock.png' }); }
 	await X.p.click('#sessList [data-sess-sudo]'); await W(400);
@@ -351,7 +351,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 	await page.click('.dlg [data-x]'); await W(300);
 	ok('[管理页] 关闭日志窗口', !(await page.isVisible('.dlg')));
 	// 标已修复：弹窗写补充说明、勾发邮件；撤回也能发
-	// 6.0 第 67 项：官网报告要先登录（这里用一个登录着的账号 fix.me@example.org）
+	// 6.0 第 67 项：官网报告要先登录（这里用一个已登录的账号 fix.me@example.org）
 	{ const H0 = env.H.get('hub'), ruid = 'f' + 'x'.repeat(9), rsid = 'e'.repeat(32); await H0.ctx.storage.put('u:' + ruid, { uid: ruid, email: 'fix.me@example.org', devs: [], sids: [rsid] }); await H0.ctx.storage.put('s:' + rsid, { uid: ruid, exp: Date.now() + 3650 * 86400e3, kid: 'k4', at: Date.now(), last: Date.now() });
 	await realFetch(B + '/api/report', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '8.8.4.4', cookie: '__Host-sid=' + rsid }, body: JSON.stringify({ kind: 'other', text: '常见问题页在手机上打不开，一直在转圈', contact: '邮箱 fix.me@example.org' }) }); }
 	env.RESEND_API_KEY = 're_test';
@@ -606,7 +606,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 			if (SHOTS) await page.screenshot({ path: SHOTS + '/site-newdev-' + w + '.png' });
 			const pl = [...(await env.H.get('hub').ctx.storage.list({ prefix: 'pl:' })).values()].sort((a, b) => b.exp - a.exp)[0];
 			await page.fill('#fCode [name=code]', pl.code === '111111' ? '222222' : '111111'); await page.click('#fCode button.primary'); await W(800);
-			ok('[新设备] 验证码错：提示，还在这一页［' + w + '］', /验证码不对/.test(await page.textContent('#fCode [data-err]')) && await page.isVisible('#fCode'));
+			ok('[新设备] 验证码错：提示，还在这一页［' + w + '］', /验证码错误/.test(await page.textContent('#fCode [data-err]')) && await page.isVisible('#fCode'));
 			await page.fill('#fCode [name=code]', pl.code); await page.click('#fCode button.primary'); await W(1500);
 			ok('[新设备] 验证码对：进了账号页［' + w + '］', await page.isVisible('#vDash') && /ne\*\*\*@x\.com/.test(await page.textContent('#who')));
 			await page.click('#outBtn'); await W(1200);

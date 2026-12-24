@@ -49,7 +49,7 @@ const D2 = (await tok('pass_login', { name: '旧手机' })).result.dev;
 const P1 = (await pas('', 'pass_new', { dev: D1 })).result.pass;
 ok('手机登录（新加手机）不换门禁钥匙', key() === OLDK);
 let r = await pas(P1, 'luci_key');
-ok('登录着的手机能拿到现在的门禁钥匙', r.result?.key === OLDK, JSON.stringify(r));
+ok('已登录的手机能拿到现在的门禁钥匙', r.result?.key === OLDK, JSON.stringify(r));
 
 // 门禁脚本热补丁换不了：补丁带一份 SBIN/cmcp-luci-gate，打开原版页面（luci_key）前对一下，不一样就换上（12/01 家里 http 入口 Cookie 不带 Secure）
 {

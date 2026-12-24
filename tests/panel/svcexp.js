@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
 	await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 	// 1 快到期：还剩 2 天
 	await page.goto('http://localhost:8099/panel/?p=main'); await page.waitForTimeout(2500);
-	ok('快到期（剩 2 天）：首页提示还剩几天，有「申请续期」', await page.isVisible('#mSvc') && /还剩 2 天到期/.test(await page.textContent('#mSvcT')));
+	ok('快到期（剩 2 天）：首页提示还剩几天，有「申请续期」', await page.isVisible('#mSvc') && /2 天后到期/.test(await page.textContent('#mSvcT')));
 	await page.screenshot({ path: OUT + '/panel-2days.png' });
 	// 2 已到期：网址暂停，无法连接路由器；面板用上次记下的到期时间提示
 	exp = Date.now() - 3600e3;
@@ -44,7 +44,7 @@ const server = http.createServer((req, res) => {
 	offline = true;
 	await page.reload(); await page.waitForTimeout(6000);
 	const body = await page.evaluate(() => document.body.innerText), st = await page.textContent('#statusText');
-	ok('已到期、无法连接 首页写「托管服务已到期」，请说明专属网址暂停了、怎么续期', /托管服务已到期/.test(await page.textContent('#mSvcT')) && /专属网址暂停了，所以无法连接路由器/.test(await page.textContent('#mSvcD')) && /申请续期/.test(await page.textContent('#mSvcD')));
+	ok('已到期、无法连接 首页写「托管服务已到期」，请说明专属网址暂停了、怎么续期', /托管服务已到期/.test(await page.textContent('#mSvcT')) && /专属网址已暂停 无法连接路由器/.test(await page.textContent('#mSvcD')) && /申请续期/.test(await page.textContent('#mSvcD')));
 	ok('已到期：右上角状态是「已到期暂停」，不说成手机网络的问题', /已到期暂停/.test(st) && !/手机网络/.test(body) && !/手机连接的是这台路由器的/.test(body), st);
 	ok('已到期：不再重复显示「无法连接路由器」的橙色框', !(await page.isVisible('#mOffBox')));
 	await page.screenshot({ path: OUT + '/panel-expired.png' });

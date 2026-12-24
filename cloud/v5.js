@@ -54,7 +54,7 @@ const dec = (v) => (v && typeof v === 'object' && !Array.isArray(v) && Object.ke
 /* ---------- 装到 Hub 上的方法 ---------- */
 export function installV5(Hub) {
 	Object.assign(Hub.prototype, {
-		async v5cfg() { return { autoOn: true, autoText: '收到啦！开发者现在不在线，看到后会尽快回复你（一般几个小时内）。回复会推送到你手机，不用一直开着这一页。', mailOn: true, pushOn: true, ...((await this.ctx.storage.get('v5cfg')) || {}) }; },
+		async v5cfg() { return { autoOn: true, autoText: '已收到 开发者当前不在线 一般在几小时内回复\n回复会推送到你的手机', mailOn: true, pushOn: true, ...((await this.ctx.storage.get('v5cfg')) || {}) }; },
 		async v5cfgSet(b) {
 			const c = await this.v5cfg();
 			if ('autoOn' in b) c.autoOn = !!b.autoOn;
@@ -70,7 +70,7 @@ export function installV5(Hub) {
 		async devProfileSet(b) {
 			const c = await this.v5cfg();
 			if ('name' in b) { const n = clip(String(b.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(), 20); if (n) c.devName = n; else delete c.devName; await this.ctx.storage.put('v5cfg', c); }
-			if ('avatar' in b) { if (!b.avatar) await this.ctx.storage.delete('devav'); else if (avatarOk(b.avatar)) await this.ctx.storage.put('devav', b.avatar); else return { st: 400, error: '头像格式不对或太大，换一张图片' }; }
+			if ('avatar' in b) { if (!b.avatar) await this.ctx.storage.delete('devav'); else if (avatarOk(b.avatar)) await this.ctx.storage.put('devav', b.avatar); else return { st: 400, error: '头像格式不支持或过大 请更换图片' }; }
 			return { st: 200, ok: true, ...(await this.devProfile()) };
 		},
 		// 对话那头的人：托管版路由器绑定的官网账号（第一个绑定的），带名字和头像；自建版没有账号
@@ -152,7 +152,7 @@ export function installV5(Hub) {
 		/* 推送到管理员手机（后台设置里打开） */
 		async admSubs() { return (await this.ctx.storage.get('adm:subs')) || []; },
 		async admSubAdd(sub, label) {
-			if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return { st: 400, error: '推送订阅不对' };
+			if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return { st: 400, error: '推送订阅无效' };
 			const l = (await this.admSubs()).filter((x) => x.endpoint !== sub.endpoint);
 			l.unshift({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) }, label: clip(label, 60), at: Date.now() });
 			await this.ctx.storage.put('adm:subs', l.slice(0, 10));
@@ -231,13 +231,13 @@ export function installV5(Hub) {
 		async tfaBegin() { const sec = b32enc(crypto.getRandomValues(new Uint8Array(20))); await this.ctx.storage.put('adm:2fa:new', { sec, at: Date.now() }); return sec; },
 		async tfaEnable(code) {
 			const n = await this.ctx.storage.get('adm:2fa:new');
-			if (!n || Date.now() - n.at > 30 * 60e3) return { st: 400, error: '设置超时了，重新点一次「开启两步验证」' };
-			if (!(await totpOk(n.sec, code))) return { st: 400, error: '验证码不对：看看手机上的时间准不准，或者等下一个验证码' };
+			if (!n || Date.now() - n.at > 30 * 60e3) return { st: 400, error: '设置已超时 请重新点按「开启两步验证」' };
+			if (!(await totpOk(n.sec, code))) return { st: 400, error: '验证码错误 请检查手机时间或等待下一个验证码' };
 			await this.ctx.storage.put('adm:2fa', { sec: n.sec, at: Date.now() });
 			await this.ctx.storage.delete('adm:2fa:new');
 			return { st: 200, ok: true };
 		},
-		async tfaDisable(code) { const t = await this.tfa(); if (!t) return { st: 200, ok: true }; if (!(await totpOk(t.sec, code))) return { st: 400, error: '验证码不对' }; await this.ctx.storage.delete('adm:2fa'); await this.ctx.storage.delete('adm:sess'); return { st: 200, ok: true }; },
+		async tfaDisable(code) { const t = await this.tfa(); if (!t) return { st: 200, ok: true }; if (!(await totpOk(t.sec, code))) return { st: 400, error: '验证码错误' }; await this.ctx.storage.delete('adm:2fa'); await this.ctx.storage.delete('adm:sess'); return { st: 200, ok: true }; },
 		// 开了两步验证：登录时输入验证码换一个 12 小时有效的通行证，之后每个请求带着它；GitHub 里的自动任务用 HUB_TOTP_SECRET 现算验证码
 		// 12/03（用户弹窗）：登录时勾了「在这台设备上记住」的通行证 30 天，每次用往后续（一天最多续一次，省存储写入）；
 		//   adm:sess 里老的值是到期时间（数字，12 小时），记住的是 { e: 到期时间, r: 1 }；最多留 50 张，最早到期的先删。
@@ -277,10 +277,10 @@ export function installV5(Hub) {
 		async _tfaLogin(code, remember) {
 			const t = await this.tfa();
 			if (!t) return { st: 200, ok: true, sess: '' };
-			if (!(await totpOk(t.sec, code))) return { st: 401, error: '验证码不对', need2fa: true };
+			if (!(await totpOk(t.sec, code))) return { st: 401, error: '验证码错误', need2fa: true };
 			// 安全加固：同一个验证码只能用来登录一次（被人在旁边看到或者截到了，也不能再拿去登录）
 			const cd = String(code || '').replace(/\D/g, '');
-			if (!(await this._tfaUse(cd, '', 'login'))) return { st: 401, error: '这个验证码已经用过了，等手机上换一个新的再输', need2fa: true };
+			if (!(await this._tfaUse(cd, '', 'login'))) return { st: 401, error: '验证码已被使用 请等待新的验证码', need2fa: true };
 			const s = rnd(32), l = (await this.ctx.storage.get('adm:sess')) || {}, now = Date.now();
 			for (const k in l) if (sessExp(l[k]) < now) delete l[k];
 			l[await sha(s)] = remember ? { e: now + SESS_LONG, r: 1 } : now + SESS_SHORT;
@@ -354,7 +354,7 @@ export function installV5(Hub) {
 		},
 		async restoreFrom(id) {
 			const s = await this.bak().bakGet(id);
-			if (!s) return { st: 404, error: '没有这份备份' };
+			if (!s) return { st: 404, error: '备份不存在' };
 			let e; try { e = JSON.parse(await gunzip(unb64(s))); } catch (x) { return { st: 500, error: '备份读不出来' }; }
 			return this.importAll(e);
 		},
@@ -391,8 +391,8 @@ export async function v5Admin(req, a, H, body, u, env) {
 	if (a[0] === 'devprofile' && m === 'POST') { const { st, ...r } = await H.devProfileSet((await body()) || {}); if (st === 200) await H.alog('settings', '', '开发者名字和头像'); return J(r, st); }
 	// 对话：每个对话对方的账号名字；点开对话拿对方的头像；「查看对方所有信息」
 	if (a[0] === 'chatpeers' && m === 'GET') return J({ ok: true, map: await H.chatPeers() });
-	if (a[0] === 'chat' && /^[ad][a-z0-9]{6,16}(\.[a-z2-9]{12})?$/.test(a[1] || '') && a[2] === 'peer' && m === 'GET') { const t = await H.chatThread(a[1]); if (!t) return J({ error: '没有这个对话' }, 404); return J({ ok: true, peer: await H.chatPeer(t.sub, true, t.uid || '') }); }
-	if (a[0] === 'chat' && /^[ad][a-z0-9]{6,16}(\.[a-z2-9]{12})?$/.test(a[1] || '') && a[2] === 'info' && m === 'GET') { const r = await H.chatInfo(a[1]); return r ? J({ ok: true, ...r }) : J({ error: '没有这个对话' }, 404); }
+	if (a[0] === 'chat' && /^[ad][a-z0-9]{6,16}(\.[a-z2-9]{12})?$/.test(a[1] || '') && a[2] === 'peer' && m === 'GET') { const t = await H.chatThread(a[1]); if (!t) return J({ error: '对话不存在' }, 404); return J({ ok: true, peer: await H.chatPeer(t.sub, true, t.uid || '') }); }
+	if (a[0] === 'chat' && /^[ad][a-z0-9]{6,16}(\.[a-z2-9]{12})?$/.test(a[1] || '') && a[2] === 'info' && m === 'GET') { const r = await H.chatInfo(a[1]); return r ? J({ ok: true, ...r }) : J({ error: '对话不存在' }, 404); }
 	if (a[0] === 'v5cfg' && m === 'POST') { const c = await H.v5cfgSet((await body()) || {}); await H.alog('settings', '', '对话提醒设置'); return J({ ok: true, cfg: c }); }
 	// 推送到这台设备
 	if (a[0] === 'push' && a[1] === 'sub' && m === 'POST') { const b = (await body()) || {}; const { st, ...r } = await H.admSubAdd(b.sub, b.label); return J(r, st); }
@@ -420,7 +420,7 @@ export async function v5Admin(req, a, H, body, u, env) {
 	}
 	if (a[0] === 'backups' && /^\d{12}$/.test(a[1] || '') && a[2] === 'download' && m === 'GET') {
 		const s = await H.bak().bakGet(a[1]);
-		if (!s) return J({ error: '没有这份备份' }, 404);
+		if (!s) return J({ error: '备份不存在' }, 404);
 		return new Response(unb64(s), { headers: { 'content-type': 'application/gzip', 'content-disposition': `attachment; filename="hub-backup-${a[1]}.json.gz"`, 'cache-control': 'no-store' } });
 	}
 	if (a[0] === 'export' && m === 'GET') {

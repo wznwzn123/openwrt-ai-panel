@@ -99,7 +99,7 @@ async function fwDo(kind) {
 		if (kind === 'reset') await P('factory_reset', { confirm: 'RESET', pw });
 		else await P('fw_flash', { pw, keep });
 		setStatus(false, kind === 'reset' ? '正在恢复出厂' : '正在升级');
-		$('fwBody').innerHTML = `<section class="card empty" style="margin-top:12px">${kind === 'reset' ? '路由器正在恢复出厂设置\n重启后是全新的系统' : '路由器正在升级 请在 3–5 分钟后重新打开面板'}</section>`;
+		$('fwBody').innerHTML = `<section class="card empty" style="margin-top:12px">${kind === 'reset' ? '路由器正在恢复出厂设置<br>重启后是全新的系统' : '路由器正在升级 请在 3–5 分钟后重新打开面板'}</section>`;
 	} catch (e) { toast(e.message, true); }
 }
 $('fwBody').addEventListener('change', (e) => {

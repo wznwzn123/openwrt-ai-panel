@@ -104,7 +104,7 @@ ok('[旧备份] 已经加密的不动', puts.filter((x) => x !== 'old1').length 
 fs.writeFileSync(BIN + '/broken', '#!/bin/sh\nexit 1\n', { mode: 0o755 });
 const n0 = store.size;
 r = await run(['manual'], { ...ENV(false), BK_CRYPT: BIN + '/broken' });
-ok('[上传] 加密失败：不上传，说清楚原因', r.status !== 0 && /没有上传/.test(r.stdout) && store.size === n0, r.stdout);
+ok('[上传] 加密失败：不上传，说清楚原因', r.status !== 0 && /未上传/.test(r.stdout) && store.size === n0, r.stdout);
 
 // 4. 面板的后台任务
 const job = () => JSON.parse(fs.readFileSync(TMP + '/cmcp_bkjob.json', 'utf8'));
@@ -129,7 +129,7 @@ ok('[任务] 还原后钥匙保持现在的', fs.readFileSync(D + '/config.json'
 fs.writeFileSync(BIN + '/sysupgrade', `#!/bin/sh\ncase "$1" in -l) echo ${FILES}/wifi ;; -r) exit 1 ;; esac\n`, { mode: 0o755 });
 fs.rmSync(TMP + '/log', { force: true });
 r = (await bk(['job', 'restore', lastId]));
-ok('[任务] 还原失败：不重启，说明原因', !fs.existsSync(TMP + '/log') && job().state === 'error' && /没有重启/.test(job().msg), JSON.stringify(job()));
+ok('[任务] 还原失败：不重启，说明原因', !fs.existsSync(TMP + '/log') && job().state === 'error' && /未重启/.test(job().msg), JSON.stringify(job()));
 
 // 5. 还原时面板程序保持现在的版本（用户 11/22 定）：只还原设置；托管和隧道的身份、定时任务里面板那几行也保持现在的
 {

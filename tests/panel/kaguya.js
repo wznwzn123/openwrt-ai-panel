@@ -75,8 +75,8 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		const say = async (t, ms) => { await page.fill('#axText', t); await page.click('#axSend'); await W(ms || 900); }, last = () => page.evaluate(() => { const l = document.querySelectorAll('#axList .kyr'); return l.length ? l[l.length - 1].innerText : ''; });
 		const tap = async (t, ms) => { await page.locator(`#axList .kyr >> button:has-text("${t}")`).last().click(); await W(ms || 900); };
 		reset({ ev: [{ t: now() - 3600, lvl: 'info', kind: 'newdev', msg: '新设备连上了', detail: 'Redmi-Note 192.168.5.30' }] }); await open();
-		let t = await page.innerText('#axBody'); ok('首页：名字、状态、要处理的事、六个能直接点的' + T, /かぐや/.test(t) && /网络正常 在线 6 台 今天用了/.test(t) && /多了一台没见过的设备/.test(t) && /暂停 iPad/.test(t) && (await page.$$('.kyqs .axq')).length === 6, t.slice(0, 300));
-		ok('没接 AI 也有输入框和「＋」' + T, await page.isVisible('#axText') && await page.isVisible('[data-ax="plus"]') && /未接入 AI/.test(t) && /能说什么/.test(t), t.slice(-80)); await lay('首页'); await shot('home');
+		let t = await page.innerText('#axBody'); ok('首页：名字、状态、要处理的事、六个能直接点的' + T, /かぐや/.test(t) && /网络正常 在线 6 台 今天用了/.test(t) && /新设备已连接/.test(t) && /暂停 iPad/.test(t) && (await page.$$('.kyqs .axq')).length === 6, t.slice(0, 300));
+		ok('没接 AI 也有输入框和「＋」' + T, await page.isVisible('#axText') && await page.isVisible('[data-ax="plus"]') && /未接入 AI/.test(t) && /可以说什么/.test(t), t.slice(-80)); await lay('首页'); await shot('home');
 		await say('平板停半小时'); t = await last(); ok('两台平板：问哪台' + T, /有 2 台，哪台/.test(t) && /iPad/.test(t) && /两台都要/.test(t) && !T1('pause_set').length, t); await shot('ask');
 		await tap('小米平板', 1200); t = await last(); const u = (S.pause[M(2)] || {}).until; ok('点了那台：停半小时' + T, Math.abs(u - now() - 1800) < 30 && /小米平板 已暂停/.test(t) && /到 (?:明天 )?\d\d:\d\d/.test(t) && !S.pause[M(1)], t); await lay('暂停'); await shot('paused');
 		await say('再加半小时', 1200); ok('接上一句：再加半小时' + T, Math.abs(S.pause[M(2)].until - u - 1800) < 40, [S.pause[M(2)].until - u]);
@@ -84,18 +84,18 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await say('撤回', 1000); ok('撤回：放开了，卡片写已撤销' + T, !S.pause[M(1)] && /撤回了/.test(await last()) && /已撤销/.test(await page.innerText('#axList')), await last()); await shot('undo');
 		await say('现在谁在用流量', 3600); t = await last(); ok('谁在用流量：按设备排' + T, /客厅电视/.test(t) && /MB\/s/.test(t) && t.indexOf('客厅电视') < t.indexOf('小米 14'), t); await lay('谁在用'); await shot('who');
 		await say('重启路由器', 800); t = await last(); ok('重启：先写后果再问' + T, /重启路由器/.test(t) && /全家断网约 2 分钟/.test(t) && !T1('tool:reboot_router').length, t); await lay('确认'); await shot('confirm');
-		await say('算了', 800); ok('说「算了」就不做' + T, !T1('tool:reboot_router').length && /没有做/.test(await page.innerText('#axList'))); await say('重启路由器', 700); await say('好', 900); ok('说「好」才做' + T, T1('tool:reboot_router').length === 1);
+		await say('算了', 800); ok('说「算了」就不做' + T, !T1('tool:reboot_router').length && /未执行/.test(await page.innerText('#axList'))); await say('重启路由器', 700); await say('好', 900); ok('说「好」才做' + T, T1('tool:reboot_router').length === 1);
 		await say('换最快的节点', 1400); ok('换最快的：不会挑到「剩余流量」那种' + T, S.node === '香港 01' && /香港 01/.test(await last()), S.node + ' ' + await last()); await tap('撤销', 900); ok('换节点能撤销' + T, S.node === '香港 02', S.node); await shot('best');
-		await say('暂停小米14', 800); t = await last(); ok('停的是正在用的这台 先问' + T, /正在用的这台手机/.test(t) && !S.pause[M(3)], t); await tap('取消', 700); ok('取消了没停' + T, !S.pause[M(3)]);
+		await say('暂停小米14', 800); t = await last(); ok('停的是正在用的这台 先问' + T, /正在使用的这台手机/.test(t) && !S.pause[M(3)], t); await tap('取消', 700); ok('取消了没停' + T, !S.pause[M(3)]);
 		await say('关灯然后把客厅电视限速 10M', 1700); ok('一句话两件事：按顺序做' + T, S.led === false && (S.rl[M(4)] || {}).down === 10000, [S.led, S.rl]); await shot('two');
-		await say('客人来了', 900); await tap('1 天', 700); await tap('打开', 1100); t = await last(); ok('来客人：问开多久、写会断几秒，开好给密码和二维码' + T, S.guest && /Home-Guest/.test(t) && /abcd-efgh-jkmn/.test(t) && /二维码/.test(t), t); await lay('访客'); await shot('guest');
+		await say('客人来了', 900); await tap('1 天', 700); await tap('开启', 1100); t = await last(); ok('来客人：问开多久、写会断几秒，开好给密码和二维码' + T, S.guest && /Home-Guest/.test(t) && /abcd-efgh-jkmn/.test(t) && /二维码/.test(t), t); await lay('访客'); await shot('guest');
 		await say('面板是什么版本', 900); t = await last(); ok('型号和版本：面板版本写得出来' + T, /Xiaomi AX3000T/.test(t) && /面板\s*v/.test(t), t);
 		// 查为什么：查完一步看结果再定下一步
-		await say('网怎么这么慢', 5200); t = await last(); ok('都正常：说正常，列依据，有每一步' + T, /路由器这边都正常/.test(t) && /看宽带和插件/.test(t) && /「走代理」测试当前节点/.test(t) && /百度/.test(t), t); await lay('查原因'); await shot('why-ok');
-		S.dead = true; await say('谷歌打不开', 3500); t = await last(); ok('节点死了：再去测别的，说换哪个' + T, /「香港 02」连不上/.test(t) && /「香港 01」是通的/.test(t) && /测别的节点/.test(t) && !/看谁在占网速/.test(t), t); await shot('why-node'); await tap('换过去', 1200); ok('点「换过去」就换' + T, S.node === '香港 01', S.node); S.dead = false;
-		S.wan = false; await say('上不了网了', 2500); t = await last(); ok('宽带断了：不再往下查' + T, /宽带断了/.test(t) && /光猫/.test(t) && !/打开百度/.test(t), t); S.wan = true;
+		await say('网怎么这么慢', 5200); t = await last(); ok('都正常：说正常，列依据，有每一步' + T, /路由器这边都正常/.test(t) && /检查宽带和插件/.test(t) && /测试当前节点/.test(t) && /百度/.test(t), t); await lay('查原因'); await shot('why-ok');
+		S.dead = true; await say('谷歌打不开', 3500); t = await last(); ok('节点死了：再去测别的，说换哪个' + T, /「香港 02」连不上/.test(t) && /「香港 01」是通的/.test(t) && /测试其他节点/.test(t) && !/检查占用网速的设备/.test(t), t); await shot('why-node'); await tap('切换', 1200); ok('点「换过去」就换' + T, S.node === '香港 01', S.node); S.dead = false;
+		S.wan = false; await say('上不了网了', 2500); t = await last(); ok('宽带断了：不再往下查' + T, /宽带未连接/.test(t) && /光猫/.test(t) && !/打开百度/.test(t), t); S.wan = true;
 		S.pause[M(4)] = { until: now() + 600 }; await say('客厅电视上不了网', 2000); t = await last(); ok('那台被暂停了：直接说，给恢复' + T, /客厅电视 被暂停了/.test(t) && /恢复上网/.test(t) && !/看宽带/.test(t), t); await shot('why-dev'); delete S.pause[M(4)];
-		S.mode = 'direct'; await say('油管打不开', 2500); t = await last(); ok('直连模式 说清楚，能换回规则' + T, /直连模式/.test(t) && /换成规则模式/.test(t), t); S.mode = 'rule';
+		S.mode = 'direct'; await say('油管打不开', 2500); t = await last(); ok('直连模式 说清楚，能换回规则' + T, /直连模式/.test(t) && /切换到规则模式/.test(t), t); S.mode = 'rule';
 		// 没听懂、教她
 		await say('让小孩歇会儿', 900); t = await last(); ok('「小孩」「歇会儿」：停儿子的手机半小时' + T, !!S.pause[M(6)] && /儿子的手机 已暂停/.test(t), t); await say('撤回', 900);
 		// 说的那台家里没有：问，不拿别的顶上；问「哪台」时说了别的，不当成回答
@@ -108,7 +108,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await page.click('.modal [data-more]'); await W(600); await page.click('.modal [data-add="ledon"]'); await W(600); await page.fill('.modal [data-s]', '孩子休息啦'); await page.click('.modal [data-save]'); await W(900);
 		ok('存好：两种说法、两件事' + T, S.say.length === 1 && S.say[0].say.length === 2 && S.say[0].acts.map((a) => a.i).join() === 'pause,ledon' && S.say[0].acts[0].dev[0] === M(1), S.say); await say('孩子休息啦', 1600); ok('下次说就直接做' + T, !!S.pause[M(1)] && S.led === true, [S.pause, S.led]); await say('全部撤回', 1300);
 		await say('以后我说睡觉了就关灯和暂停客厅电视', 900); t = await last(); ok('聊天里直接教：列出来，点保存才算' + T, /听到「睡觉了」/.test(t) && /关指示灯/.test(t) && /客厅电视/.test(t) && S.say.length === 1, t); await shot('teach-say'); await tap('保存', 900); ok('保存了' + T, S.say.length === 2, S.say);
-		await say('忘掉睡觉了这句', 800); await tap('忘掉', 900); ok('忘掉一句' + T, S.say.length === 1, S.say);
+		await say('忘掉睡觉了这句', 800); await tap('删除', 900); ok('忘掉一句' + T, S.say.length === 1, S.say);
 		// 设置、命令、头像
 		await page.locator('#axList .kyw').last().click(); await W(700); t = await page.innerText('.modal'); ok('点头像：教过的话、交给谁' + T, /自定义的话/.test(t) && /添加新句子/.test(t) && /未接入/.test(t), t); await lay('设置'); await shot('set');
 		await page.click('.modal [data-s="new"]'); await W(700); await page.click('.modal:last-of-type [data-newcmd]'); await W(700); await page.fill('.modal [data-n]', '打招呼'); await page.fill('.modal [data-c]', 'echo hello'); await lay('写命令'); await shot('cmd');
@@ -122,7 +122,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		S.list = [{ v: 'deepseek', n: 'DeepSeek', model: 'deepseek-flash', k4: '1234', ef: 'high', efs: ['off', 'low', 'high', 'max'] }, { v: 'kimi', n: 'Kimi', model: 'kimi-k3', k4: '5678', ef: null, efs: [] }]; S.cur = 'deepseek'; await open(); t = await page.innerText('.axft'); ok('左下角写交给谁、想多深' + T, /DeepSeek 高/.test(t) && /今天 3.2 万/.test(t), t); await lay('接了 AI');
 		await say('关灯', 1000); ok('接了 AI：常用的她照样直接做' + T, S.led === false && !S.sent, S.sent); await say('电视晚上看视频老卡 为什么', 1900); t = await page.innerText('#axList'); ok('要分析的交给 AI，前面做过的一起带' + T, S.sent && S.sent.text === '电视晚上看视频老卡 为什么' && /前面聊的和做过的】[^]*关灯/.test(S.sent.kx || '') && /标准做法】/.test(S.sent.kx) && /网慢的标准查法/.test(S.sent.kx) && /晚上延迟高/.test(t) && /强度 高/.test(t), S.sent); await lay('AI 回答'); await shot('ai');
 		await page.click('#aiTab [data-axt="link"]'); await W(900); await page.click('#aiTab [data-axt="chat"]'); await W(900); const o = await page.evaluate(() => [...document.querySelectorAll('#axList > *')].map((e) => e.className.split(' ')[0]).join()); ok('整页重画：先后不变' + T, /^chrow,kyr,chrow,axai$/.test(o), o);
-		await page.click('[data-ax="menu"]'); await W(700); t = await page.innerText('.modal'); ok('换 AI：不交给、每家、模型、强度、常用的直接做' + T, /不交给 AI/.test(t) && /DeepSeek/.test(t) && /Kimi/.test(t) && /思考强度/.test(t) && /常用的句子由かぐや直接执行/.test(t) && /AI 能做什么/.test(t) && /每日上限/.test(t) && /用 Claude 打开/.test(t), t); await lay('换 AI'); await shot('ai-sheet');
+		await page.click('[data-ax="menu"]'); await W(700); t = await page.innerText('.modal'); ok('换 AI：不交给、每家、模型、强度、常用的直接做' + T, /不交给 AI/.test(t) && /DeepSeek/.test(t) && /Kimi/.test(t) && /思考强度/.test(t) && /常用句子由かぐや执行/.test(t) && /AI 的权限/.test(t) && /每日上限/.test(t) && /用 Claude 打开/.test(t), t); await lay('换 AI'); await shot('ai-sheet');
 		await page.click('.modal [data-ef="max"]'); await W(700); ok('换强度 当场向厂家核对' + T, T1('aic_eff').length === 1 && S.list[0].ef === 'max'); await page.click('.modal [data-u=""]'); await W(700); ok('不交给 AI' + T, S.ai === false && /未提交给 AI/.test(await page.innerText('.axft'))); await page.click('.modal [data-u="kimi"]'); await W(700); ok('换成 Kimi' + T, S.cur === 'kimi' && S.ai === true && /Kimi/.test(await page.innerText('.axft')));
 		await page.click('.modal .sw input', { force: true }); await W(600); ok('关掉「直接做」：每句都交给 AI' + T, S.first === false); await page.click('.modal [data-v="close"]'); await W(500); S.sent = null; await say('开灯', 1500); ok('照做' + T, S.sent && S.sent.text === '开灯' && S.led === false, S.sent);
 		// 家人：只看、没有家长控制

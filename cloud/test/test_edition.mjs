@@ -81,7 +81,7 @@ r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'ai' });
 ok('主账号让路由器换成 AI 版：记下等路由器执行', r.j.ok === true && r.j.job && r.j.job.state === 'wait' && r.j.job.to === 'ai', JSON.stringify(r.j));
 const cmdId = r.j.job.id;
 r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'ai' });
-ok('上一次还没做完：不能再发', /还没做完/.test(r.j.error || ''));
+ok('上一次还没做完：不能再发', /尚未完成/.test(r.j.error || ''));
 r = await beat(R1, { ver: '6.0.0', ed: 'local', lan: '192.168.6.1:906', wan: 'down' });
 ok('路由器下次心跳时把指令带回去', r.j.cmd && r.j.cmd.id === cmdId && r.j.cmd.to === 'ai', JSON.stringify(r.j));
 me = (await call(A, '/api/account/me')).j; dv = me.devs.find((x) => x.sub === R1.sub);
@@ -117,7 +117,7 @@ ok('已经是本地版再要一次：照样成功（路由器重试时不出错�
 // ---------- 失败：官网开不了隧道 ----------
 failTunnel = true;
 r = await post('/api/dev/edition', { sub: R1.sub, rkey: R1.rkey, to: 'ai' });
-ok('官网开不了隧道：说清楚，标上是官网这一步', r.st === 502 && r.j.step === 'hub' && /开不了隧道/.test(r.j.error), JSON.stringify(r.j));
+ok('官网开不了隧道：说清楚，标上是官网这一步', r.st === 502 && r.j.step === 'hub' && /开通隧道失败/.test(r.j.error), JSON.stringify(r.j));
 d1 = await dev(R1.sub);
 ok('开不了隧道：还是本地版，子域名还在', d1.local === true && d1.dns);
 failTunnel = false;
@@ -161,7 +161,7 @@ ok('旧的托管纯面板版：账号页标出来', me.devs.find((x) => x.sub ==
 await call(B, '/api/account/sudo_code', {}); await call(B, '/api/account/sudo', { code: '000000' });
 await beat(R2, { ver: '5.2.3', ed: 'noai' });
 r = await call(B, '/api/account/edition', { sub: R2.sub, to: 'local' });
-ok('路由器还是旧版面板：先升级再换', /太旧/.test(r.j.error || ''), JSON.stringify(r.j));
+ok('路由器还是旧版面板：先升级再换', /版本过低/.test(r.j.error || ''), JSON.stringify(r.j));
 
 // ---------- 12/08：v6.2.3 和以前的安装脚本选本地版，请求里多了反斜杠（,\"local\":true），官网也要认 ----------
 {

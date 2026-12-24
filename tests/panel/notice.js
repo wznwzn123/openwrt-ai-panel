@@ -89,7 +89,7 @@ const OUT = path.join(__dirname, 'shots');
 		// 6.0 第 93 项：顶部写现在的状态和近 7 天具体出了什么事
 		ok('顶部：运行正常', (await p.textContent('#ntHead')) === '运行正常', await p.textContent('#ntHead'));
 		const sum = await p.textContent('#ntSum');
-		ok('近 7 天：按种类写具体次数，恢复了的说清楚', /^近 7 天/.test(sum) && /OpenClash 停止 1 次 已自动重启/.test(sum) && /路由器断电或死机 1 次 已恢复/.test(sum) && /DNS 出问题 1 次/.test(sum), sum);
+		ok('近 7 天：按种类写具体次数，恢复了的说清楚', /^近 7 天/.test(sum) && /OpenClash 停止 1 次 已自动重启/.test(sum) && /路由器断电或死机 1 次 已恢复/.test(sum) && /DNS 异常 1 次/.test(sum), sum);
 		ok('7 天健康条：7 格，今天在最后', (await p.locator('#ntStrip .ntbars button').count()) === 7 && /今天$/.test(await p.textContent('#ntStrip .ntdays')));
 		// 待处理
 		const pend = await p.$$eval('#ntPin .ntact b', (bs) => bs.map((b) => b.textContent));

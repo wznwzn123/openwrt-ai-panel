@@ -160,9 +160,9 @@ async function lsKeepCall(p) {
 	try { pk = await lsKeepCall({ token: tok, peek: true }); } catch (e) { return toast(e.message, true); }
 	if (pk.gone) return toast('已恢复原来的设置');
 	const until = Date.now() + pk.left * 1000;
-	modal(`<h3>新地址可以打开 是否保留？</h3>
+	modal(`<h3>是否保留新地址</h3>
 		<div class="wfcd"><b data-n>${pk.left}</b><span>秒后恢复原来的设置</span></div>
-		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-back>改回去</button><button class="btn primary" data-keep>保留</button></div>`,
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-back>恢复</button><button class="btn primary" data-keep>保留</button></div>`,
 	(md, close) => {
 		md.dataset.ng = 1; md.dataset.lock = 1;
 		const n = md.querySelector('[data-n]'), keep = md.querySelector('[data-keep]'), back = md.querySelector('[data-back]');

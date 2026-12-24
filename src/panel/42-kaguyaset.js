@@ -78,7 +78,7 @@ async function kyMeta(b, a, I, text) {
 	switch (a.i) {
 	case 'undo': {
 		const l = KY.did.filter((x) => !x.off && (!a.of || x.i === a.of || KG_I[x.i].p === KG_I[a.of].p) && (!a.dev || (x.dev || []).some((m) => a.dev.includes(m)))); if (!l.length) return kyTx(b, KY.did.length ? '没有能撤回的了' : '还没做过能撤回的事');
-		const t = a.all ? l : l.slice(0, 1); try { for (const x of t) await kyDo(b, '正在撤回', () => kyUndo(x)); kyCard(b, t.map((x) => ({ ok: 1, t: x.n, s: '撤回了' }))); } catch (e) { kyErr(b, '没撤回：' + e.message); } return;
+		const t = a.all ? l : l.slice(0, 1); try { for (const x of t) await kyDo(b, '正在撤回', () => kyUndo(x)); kyCard(b, t.map((x) => ({ ok: 1, t: x.n, s: '已撤回' }))); } catch (e) { kyErr(b, '没撤回：' + e.message); } return;
 	}
 	case 'stop': case 'no': return kyTx(b, '好');
 	case 'keep': return kyTx(b, '好，不动');
@@ -90,11 +90,11 @@ async function kyMeta(b, a, I, text) {
 	case 'hi': return kyTx(b, kyPickS(['在', '在的，要做什么', '你好']));
 	case 'thx': return kyTx(b, kyPickS(['不客气', '小事']));
 	case 'bye': return kyTx(b, '回头见');
-	case 'bot': kyTx(b, '我是かぐや，面板自带的助手。常用的话我自己认得，在你手机上算，不联网'); return kyChips(b, [['能说什么', () => kyHelp(kyRow())]]);
-	case 'bad': kyTx(b, '是我没听明白。换个说法再说一次，或者教我'); return kyChips(b, [axOwn() ? ['添加一句', () => kyTeach({})] : null, ['能说什么', () => kyHelp(kyRow())]]);
+	case 'bot': kyTx(b, '我是かぐや，面板自带的助手。常用的话我自己认得，在你手机上算，不联网'); return kyChips(b, [['可以说什么', () => kyHelp(kyRow())]]);
+	case 'bad': kyTx(b, '是我没听明白。换个说法再说一次，或者教我'); return kyChips(b, [axOwn() ? ['添加一句', () => kyTeach({})] : null, ['可以说什么', () => kyHelp(kyRow())]]);
 	case 'clock': return kyTx(b, new Date().toLocaleString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false }));
 	case 'chat': return kyTx(b, kyPickS(KY_SAY[a.t2] || ['嗯，我在听']));
-	case 'cant': kyTx(b, '这个我不会，我只管路由器'); return kyChips(b, [['能说什么', () => kyHelp(kyRow())]]);
+	case 'cant': kyTx(b, '这个我不会，我只管路由器'); return kyChips(b, [['可以说什么', () => kyHelp(kyRow())]]);
 	case 'care': return kyTx(b, a.hard ? '听到你这么说，我很在意。你现在安全吗？请先找一个信得过的人陪着你，或者打当地的急救电话、心理援助电话，马上就有人能听你说。我只是面板里的助手，这件事需要真人陪你。' : '听起来今天不好过。找个信得过的人聊聊会好一些，网这边有我看着');
 	case 'help': return kyHelp(b);
 	case 'web': { const q = (a.q || '').trim(); if (!q) return kyTx(b, '要搜什么？'); return kyFind(b, q); }
@@ -228,7 +228,7 @@ function kyTeach(x0) {
 async function kyCmd(id) {
 	const c = (KY.cfg.cmds || {})[id] || { n: '', c: '', ask: true };
 	const v = await modal(`<div class="sheethead"><h3>${id ? '修改命令' : '自定义命令'}</h3><button class="btn sm" data-v="close">关闭</button></div><label class="axl">名字</label><input class="input" data-n maxlength="13" value="${esc(c.n)}" placeholder="如 重启打印服务"><label class="axl">命令</label><textarea class="input axurl" data-c rows="4" maxlength="2000" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/etc/init.d/…">${esc(c.c)}</textarea>
-		<label class="kyck1"><b>每次询问</b><span class="sw"><input type="checkbox" data-a${c.ask !== false ? ' checked' : ''} aria-label="每次询问"><i></i></span></label><div class="notice w" style="margin-top:12px">命令以最高权限运行 错误的命令可能导致断网或系统损坏\n仅限主账号使用 家人和 AI 不能使用 最长运行 60 秒</div>
+		<label class="kyck1"><b>每次询问</b><span class="sw"><input type="checkbox" data-a${c.ask !== false ? ' checked' : ''} aria-label="每次询问"><i></i></span></label><div class="notice w" style="margin-top:12px">命令以最高权限运行 错误的命令可能导致断网或系统损坏<br>仅限主账号使用 家人和 AI 不能使用 最长运行 60 秒</div>
 		<div class="btngrid" style="margin:14px 0 0">${id ? '<button class="btn danger" type="button" data-del>删除</button>' : '<button class="btn" type="button" data-v="close">取消</button>'}<button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
 		const send = (b, x) => busy(b, async () => { const r = await axSec('kg_set', { cmd: x }, 20000, '自定义命令'); if (!r) return; const me = KY.cfg.me; KY.cfg = Object.assign(r, { me }); close({ id: x.del ? '' : r.cid }); toast(x.del ? '已删除' : '已保存'); if (KY.setDraw) KY.setDraw(); }, false);
 		m.querySelector('[data-ok]').onclick = (e) => { const n = m.querySelector('[data-n]').value.trim(), t = m.querySelector('[data-c]').value.trim(); if (!n) return m.querySelector('[data-n]').focus(); if (!t) return m.querySelector('[data-c]').focus(); send(e.currentTarget, { id, n, c: t, ask: m.querySelector('[data-a]').checked }); };
@@ -247,7 +247,7 @@ function kySet() {
 	const own = axOwn(), h = () => { const c = KY.cfg, cur = AX.d && AX.d.cur && (AX.d.list || []).find((x) => x.v === AX.d.cur); return `<div class="kypf">${kyAv('k')}<b>かぐや</b>${own ? `<button class="btn sm" type="button" data-s="img">更换头像</button>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">恢复原来的</button>' : ''}` : ''}</div>
 		<h4 class="kyh4">自定义的话</h4><section class="card list kyc" data-key="say">${kySayRows()}</section>
 		${own && Object.keys(c.cmds || {}).length ? `<h4 class="kyh4">自定义命令</h4><section class="card list kyc" data-key="cmds">${kyCmdRows()}</section>` : ''}
-		${own ? `<h4 class="kyh4">未听懂时</h4><section class="card list kyc"><button class="file" type="button" data-s="ai"><div><b>交给</b></div><span class="muted ell">${esc(cur && c.ai !== false ? cur.n : cur ? '不交给 AI' : '未接入')} ›</span></button></section>` : ''}<button class="btn" type="button" data-s="help" style="width:100%;margin-top:14px">能说什么</button>`; };
+		${own ? `<h4 class="kyh4">未听懂时</h4><section class="card list kyc"><button class="file" type="button" data-s="ai"><div><b>交给</b></div><span class="muted ell">${esc(cur && c.ai !== false ? cur.n : cur ? '不交给 AI' : '未接入')} ›</span></button></section>` : ''}<button class="btn" type="button" data-s="help" style="width:100%;margin-top:14px">可以说什么</button>`; };
 	return modal(`<div class="sheethead"><h3>かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); kyFace(); };
 		B0.onclick = async (e) => {
@@ -265,8 +265,8 @@ function kyAiSheet(sub) { // sub：从「设置」里点进来的，只留用哪
 		const d = AX.d, off = KY.cfg.ai === false || !d.cur, x = !off && (d.list || []).find((y) => y.v === d.cur), rd = (on) => `<i class="kyrd${on ? ' on' : ''}">${axSvg('ok', 3.4)}</i>`;
 		return `<section class="card list kyc"><button class="file" type="button" data-u=""><div class="kyrw">${rd(off)}<div><b>不交给 AI</b><span class="muted">仅执行可识别的句子</span></div></div></button>${(d.list || []).map((y) => `<button class="file" type="button" data-u="${y.v}"><div class="kyrw">${rd(!off && y.v === d.cur)}<div><b>${esc(y.n)}</b><span class="muted ell">${esc(y.lost ? '需要重新输入' : y.model || '')}</span></div></div></button>`).join('')}<button class="file" type="button" data-k="add"><div><b class="kybl">添加服务</b></div><span class="muted">＋</span></button></section>
 		${!sub && x && !x.lost ? `<h4 class="kyh4">${esc(x.n)}</h4><section class="card list kyc"><button class="file" type="button" data-k="model"><div><b>模型</b></div><span class="muted ell">${esc(x.model)} ›</span></button>${ksEf(x)}</section>` : ''}
-		${!off ? `<section class="card kyc"><label class="kyck1"><b>常用的句子由かぐや直接执行</b><span class="sw"><input type="checkbox" data-first${KY.cfg.first !== false ? ' checked' : ''} aria-label="常用的句子由かぐや直接执行"><i></i></span></label></section>` : ''}
-		${sub ? '' : `<section class="card list kyc"><button class="file" type="button" data-k="mode"><div><b>AI 能做什么</b></div><span class="muted">${esc(axModeT(d.mode))} ›</span></button><button class="file" type="button" data-k="cap"><div><b>每日上限</b></div><span class="muted">${d.cap ? axWan(d.cap) + ' token' : '不限'} ›</span></button>${axCon() ? '<button class="file" type="button" data-k="claude"><div><b>用 Claude 打开</b></div><span class="muted">›</span></button>' : ''}</section>`}`;
+		${!off ? `<section class="card kyc"><label class="kyck1"><b>常用句子由かぐや执行</b><span class="sw"><input type="checkbox" data-first${KY.cfg.first !== false ? ' checked' : ''} aria-label="常用句子由かぐや执行"><i></i></span></label></section>` : ''}
+		${sub ? '' : `<section class="card list kyc"><button class="file" type="button" data-k="mode"><div><b>AI 的权限</b></div><span class="muted">${esc(axModeT(d.mode))} ›</span></button><button class="file" type="button" data-k="cap"><div><b>每日上限</b></div><span class="muted">${d.cap ? axWan(d.cap) + ' token' : '不限'} ›</span></button>${axCon() ? '<button class="file" type="button" data-k="claude"><div><b>用 Claude 打开</b></div><span class="muted">›</span></button>' : ''}</section>`}`;
 	};
 	const set = async (a) => { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', a), { me }); };
 	return modal(`<div class="sheethead"><h3>${sub ? '选择服务' : '未听懂时交给'}</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {

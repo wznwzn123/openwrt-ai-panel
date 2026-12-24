@@ -61,7 +61,7 @@ $('lfr').addEventListener('load', async () => {
 	try { d = $('lfr').contentDocument; } catch (e) {}
 	if (!d || !d.body || d.location.href === 'about:blank') return lfMask('页面无法打开', true);
 	const txt = (d.body.innerText || '').slice(0, 400);
-	if (/请从路由器面板里打开/.test(txt)) {
+	if (/请从路由器面板里?打开/.test(txt)) {
 		// 门禁钥匙变了（换了登录密钥、移除了手机、路由器重装过）：重新取一次，回到刚才那一页
 		if (lfTry++ < 1) { try { await luciKey(true); const m = (d.location.pathname || '').match(/\/cgi-bin\/luci\/(.+)$/); lfOpen(m ? m[1] + (d.location.search || '') : lfCur); return; } catch (e) {} }
 		return lfMask('无权限打开这个页面', true);
@@ -129,7 +129,7 @@ $('lff').addEventListener('load', async () => {
 	if (!d || !d.body || d.location.href === 'about:blank') return lffMask('页面无法打开', true);
 	const txt = (d.body.innerText || '').slice(0, 400);
 	// 门禁钥匙或入口票过期了（换了登录密钥、移除了手机、过了 12 小时）：重新取一次
-	if (/请从路由器面板里打开|入口过期了/.test(txt)) {
+	if (/请从路由器面板里?打开|入口过期了|入口已过期/.test(txt)) {
 		if (lffTry++ < 1) { try { await luciKey(true); await lffTicket(); $('lff').src = d.location.pathname + (d.location.search || ''); return; } catch (e) {} }
 		return lffMask('无权限打开完整原版后台', true);
 	}

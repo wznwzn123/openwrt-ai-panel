@@ -44,7 +44,7 @@ try {
 	T += 1800; step('--tunnel', { CMCP_TR_FAKE: '180,52', CMCP_TR_IDLE: '0' });
 	ok('3 次都快一半以上，但有人在用面板：先记下要切，不重启隧道', !cur() && tmp()?.pend === 'proxy' && !/kill/.test(runs()), JSON.stringify(tmp()));
 	T += 300; step('--tunnel', { CMCP_TR_FAKE: '180,52' });
-	ok('没人用了：切到代理（tunbypass off「线路：…」、重启隧道）', cur()?.via === 'proxy' && /cmcp-tunbypass off '线路：经「Proxy」连 Cloudflare 52 毫秒，直连 180 毫秒'/.test(runs()) && /pidof cloudflared/.test(runs()) && !tmp()?.pend, runs());
+	ok('没人用了：切到代理（tunbypass off「线路：…」、重启隧道）', cur()?.via === 'proxy' && /cmcp-tunbypass off '线路：经「Proxy」连接 Cloudflare 52 毫秒 直连 180 毫秒'/.test(runs()) && /pidof cloudflared/.test(runs()) && !tmp()?.pend, runs());
 	ok('切了以后测的记录清空，下次重新攒', tmp()?.hist?.length === 0);
 	// ---- 走代理时：隧道断了 ----
 	clr(); let r = route('--tundown', { CMCP_TR_WAIT: '0', CMCP_TR_READY: '2' }); applyRun();

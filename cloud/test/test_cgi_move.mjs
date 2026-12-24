@@ -14,7 +14,7 @@ fs.mkdirSync(HUBD);
 // 假的官网（另一个进程）：放 / 拿搬家包，记下收到的东西
 const srv = spawn(process.execPath, ['-e', `const http=require('http'),fs=require('fs');const D=${JSON.stringify(HUBD)};http.createServer((q,s)=>{let b='';q.on('data',x=>b+=x);q.on('end',()=>{const j=JSON.parse(b||'{}');fs.appendFileSync(D+'/log',q.url+' '+JSON.stringify(j)+'\\n');s.setHeader('content-type','application/json');
 if(q.url==='/api/dev/move_put'){fs.writeFileSync(D+'/blob',j.blob);return s.end(JSON.stringify({ok:true,id:'abcd2345',exp:Date.now()+864e5}));}
-if(q.url==='/api/dev/move_get'){if(j.id!=='abcd2345')return s.end(JSON.stringify({error:'搬家码不对或者过期了'}));return s.end(JSON.stringify({ok:true,blob:fs.readFileSync(D+'/blob','utf8'),fromName:'旧路由器'}));}
+if(q.url==='/api/dev/move_get'){if(j.id!=='abcd2345')return s.end(JSON.stringify({error:'搬家码错误或已过期'}));return s.end(JSON.stringify({ok:true,blob:fs.readFileSync(D+'/blob','utf8'),fromName:'旧路由器'}));}
 if(q.url==='/api/dev/move_done')return s.end(JSON.stringify({ok:true,fam:2}));s.end('{}');});}).listen(8764,'127.0.0.1',()=>console.log('up'));`]);
 await new Promise((z) => srv.stdout.once('data', z));
 const LKF = '/etc/claude-mcp/local.key', LK0 = fs.existsSync(LKF);

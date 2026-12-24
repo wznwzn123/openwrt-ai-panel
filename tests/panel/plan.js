@@ -83,7 +83,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await sh().locator('[data-v="close"]').click(); await page.waitForTimeout(600);
 		// 设备页上方的「暂停 / 定时断网」列表
 		const row = page.locator(`#pzBox [data-pzm="${TV}"]`);
-		ok(`[${tag}] 设备页上方列出有计划的设备`, /上网计划 能上网/.test(await row.textContent()), await row.textContent());
+		ok(`[${tag}] 设备页上方列出有计划的设备`, /上网计划 可上网/.test(await row.textContent()), await row.textContent());
 		ok(`[${tag}] 不横向滚动`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await row.locator('[data-pzset]').click(); await page.waitForTimeout(600);
 		ok(`[${tag}] 点「设置」：只有计划的打开计划`, /上网计划/.test(await sh().locator('h3').textContent()));
@@ -123,7 +123,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		ok(`[${tag}] 点了才延长`, JSON.stringify(PZ.calls[0]) === JSON.stringify({ mac: TV, ext: 60 }) && /「TV」已延长到 (明天 )?\d\d:\d\d/.test(await toastT()) && !(await page.locator('.modal[data-ext]').count()), await toastT());
 		// 推送点进来：换了 MAC
 		await page.goto(`http://localhost:8100/panel/?p=dev&ask=plancopy&mac=${NEW}&src=${TV}`); await page.waitForTimeout(2800);
-		ok(`[${tag}] 换了 MAC：说清楚把哪个计划用到哪台`, /把「TV」的上网计划（周一到周五 16:00–21:00）也用到「ESP_1A2B3C」（5c:cf:7f:12:34:56）/.test(await last().textContent()), await last().textContent());
+		ok(`[${tag}] 换了 MAC：说清楚把哪个计划用到哪台`, /把「TV」的上网计划（周一到周五 16:00–21:00）同时用于「ESP_1A2B3C」（5c:cf:7f:12:34:56）/.test(await last().textContent()), await last().textContent());
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 新地址也用上计划`, JSON.stringify(PZ.calls[1]) === JSON.stringify({ mac: NEW, name: 'ESP_1A2B3C', plan: [{ d: [1, 2, 3, 4, 5], from: '16:00', to: '21:00' }] }), JSON.stringify(PZ.calls[1]));
 		await ctx.close();

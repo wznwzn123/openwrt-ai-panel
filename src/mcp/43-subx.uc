@@ -95,7 +95,7 @@ P.sub_remind = function() {
 		seen[x.key] = 1;
 		if (type(si) != 'object' || si.ok === false) continue;   // 取不到（机场没给流量信息、连不上）就不管，不清掉上次推过的
 		let used = (+si.upload || 0) + (+si.download || 0), total = +si.total || 0, exp = +si.expire || 0, k = [], msg = [], low = false;
-		if (total > 0 && (total - used) * 10 < total) { low = true; push(k, 'low:' + total); push(msg, total - used <= 0 ? '流量已用完' : '只剩 ' + sr_gb(total - used)); }
+		if (total > 0 && (total - used) * 10 < total) { low = true; push(k, 'low:' + total); push(msg, total - used <= 0 ? '流量已用完' : '剩余 ' + sr_gb(total - used)); }
 		if (exp > 0 && exp - now < 3 * 86400) { let sec = exp - now, d = (sec - sec % 86400) / 86400; /* 30-plugin-switch.uc 里的 int 不是取整，不用它 */ push(k, 'exp:' + exp); push(msg, exp <= now ? '已到期' : d <= 0 ? '今天到期' : d + ' 天后到期'); }
 		let key = join('|', k);
 		if (!length(key)) { if (w[x.key]) { delete w[x.key]; ch = true; } continue; }

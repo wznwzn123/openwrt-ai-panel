@@ -66,7 +66,7 @@ function renderApps() {
 	// 搜索时四类一起搜
 	const l = apData.list.filter((x) => (kw ? (x.title + ' ' + x.name + ' ' + (x.desc || '')).toLowerCase().includes(kw) : apCat(x) === apView));
 	$('apTitle').textContent = kw ? '搜索结果' : AP_CAT[apView];
-	$('apFree').textContent = apData.free != null ? '剩 ' + apSize(apData.free * 1024) : apData.pm;
+	$('apFree').textContent = apData.free != null ? '剩余 ' + apSize(apData.free * 1024) : apData.pm;
 	$('apCount').textContent = l.length;
 	const owner = ME_ROLE.role !== 'sub';
 	$('apList').innerHTML = l.length ? l.slice(0, 300).map((x) => `<div class="file aprow" data-n="${esc(x.name)}" role="button" tabindex="0">${apIcHtml(x.name)}<div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.title)}${x.recent ? ' <span class="pill blue" style="font-size:11px">新装</span>' : ''}</b><span class="sub ell" style="display:block;font-size:12.5px">${esc([kw ? AP_CAT[apCat(x)] : '', apWhen(x.at), x.size ? apSize(x.size) : ''].filter(Boolean).join(' · '))}</span></div>

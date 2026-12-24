@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 			const id = 'new' + String(++n).padStart(5, '0'), s = 'y'.repeat(32); DEVS[id] = { s, name: body.params.name, at: Date.now() / 1000 | 0, via: '账号 al***@x.com' }; calls.push({ m: 'device_approve' }); return R({ dev: id + '.' + s, id });
 		}
 		if (body.method !== 'panel/open_login') return E(-32601, 'not found');
-		if (body.params.ticket !== 'goodticketgoodticketgood') return E(-32000, '这个链接过期了：回到官网「我的路由器」重新点「打开面板」');
+		if (body.params.ticket !== 'goodticketgoodticketgood') return E(-32000, '链接已过期 请在官网「我的路由器」重新点按「打开面板」');
 		const id = 'opn' + String(++n).padStart(5, '0'), s = 'z'.repeat(32); DEVS[id] = { s, name: body.params.name, at: Date.now() / 1000 | 0, via: '官网账号 al***@x.com' }; return R({ dev: id + '.' + s, id }); } // 6.0 起不给登录密钥
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const tok = decodeURIComponent(u.pathname.split('/').pop()); const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, ''); calls.push({ m, dev: body.dev, t: Date.now(), p: body.params });
 		const isPass = tok === 'pass';
@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 			if (body.params.code !== 'ABCD2345') return E(-32000, '登录码错误');
 			const id = 'new' + String(++n).padStart(5, '0'), s = 'y'.repeat(32); DEVS[id] = { s, name: body.params.name, at: Date.now() / 1000 | 0, via: '账号 al***@x.com' }; return R({ dev: id + '.' + s, id });
 		}
-		// 6.0 第 63 项：登录着的手机、连接器地址要带着确认本人的凭证（这里是路由器后台密码换的）
+		// 6.0 第 63 项：已登录的手机、连接器地址要带着确认本人的凭证（这里是路由器后台密码换的）
 		if (m === 'sudo_local') return body.params.pw === 'rootpw' ? R({ sudo: 'l'.repeat(24), exp: Date.now() + 600e3 }) : E(-32000, '密码错误（还能再试 4 次）');
 		if (['device_list', 'ckey_info'].includes(m) || (m === 'device_remove' && !body.params.self)) { if (body.params.sudo !== 'l'.repeat(24)) return E(-32000, '请先验证身份 位置在「我的主页 → 敏感信息」'); }
 		if (m === 'device_list') return R({ hosted, list: Object.entries(DEVS).map(([id, d]) => ({ id, name: d.name, at: d.at, via: d.via, seen: null, me: id === me })) });
@@ -75,7 +75,7 @@ const vis = (page, sel) => page.isVisible(sel);
 	await page.fill('#lcInput', '123'); await page.click('#lcBtn'); await W(300);
 	ok('位数不对：提示 8 位', /8 位/.test(await page.textContent('#lcErr')));
 	await page.fill('#lcInput', 'ZZZZ9999'); await page.click('#lcBtn'); await W(600);
-	ok('应急登录码错误：显示原因，还停在这页', /不对/.test(await page.textContent('#lcErr')) && await vis(page, '#needcode'));
+	ok('应急登录码错误：显示原因，还停在这页', /错误/.test(await page.textContent('#lcErr')) && await vis(page, '#needcode'));
 	calls.length = 0;
 	await page.fill('#lcInput', 'abcd 2345'); await page.click('#lcBtn'); await W(2600);
 	ok('应急登录码输对：进入面板', !(await vis(page, '#needcode')) && await vis(page, '#app'));

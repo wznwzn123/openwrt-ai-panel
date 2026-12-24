@@ -1,5 +1,5 @@
-// 状态记录不重复（用户 11/30 13:07 截图：一台路由器 09:27 离线，09:31 回来，「在线，但有问题：DNS 有问题」记了两条一样的）
-// 原因：定时检查先读了状态（还是「离线」），再去探测隧道（要等网络）；等的时候路由器的心跳和探测结果进来，判断成「在线，但有问题」记了一条；
+// 状态记录不重复（用户 11/30 13:07 截图：一台路由器 09:27 离线，09:31 回来，「在线 有异常：DNS 有问题」记了两条一样的）
+// 原因：定时检查先读了状态（还是「离线」），再去探测隧道（要等网络）；等的时候路由器的心跳和探测结果进来，判断成「在线 有异常」记了一条；
 // 定时检查回来还拿着旧的「离线」去比，又记一条。修法：探测完重新读一次再判断
 import { load, memStorage } from './load.mjs';
 const mod = await load();
@@ -25,7 +25,7 @@ const evs = async () => (await storage.get('ev')) || [];
 const cnt = async (re) => (await evs()).filter((e) => re.test(e.msg)).length;
 
 await call('/cloud/beat/r/rk', DNSBAD);
-ok('开始：在线，但有问题（DNS）', (await storage.get('s')).state === 'partial' && (await cnt(/^在线，但有问题：DNS/)) === 1);
+ok('开始：在线 有异常（DNS）', (await storage.get('s')).state === 'partial' && (await cnt(/^在线 有异常：DNS/)) === 1);
 // 路由器断了：隧道也不通，定时检查判断离线
 pcode = 530; T += 360e3; await obj.alarm(); T += 60e3; await obj.alarm();
 ok('断了：定时检查判断「路由器离线」', (await storage.get('s')).state === 'down' && (await cnt(/^路由器离线/)) === 1, (await storage.get('s')).state);
@@ -37,13 +37,13 @@ await new Promise((z) => setTimeout(z, 20));
 // ……就在这时定时检查也到点了：读到的状态还是「离线」，也去探测（也在等网络）
 const a1 = obj.alarm();
 await new Promise((z) => setTimeout(z, 20));
-// 外层 Worker 的探测先回来：判断成「在线，但有问题」
+// 外层 Worker 的探测先回来：判断成「在线 有异常」
 h1.open(); await b1;
-ok('心跳回来：判断成「在线，但有问题：DNS」', (await storage.get('s')).state === 'partial' && (await cnt(/^在线，但有问题：DNS/)) === 2, JSON.stringify((await evs()).slice(0, 3).map((e) => e.msg)));
+ok('心跳回来：判断成「在线 有异常：DNS」', (await storage.get('s')).state === 'partial' && (await cnt(/^在线 有异常：DNS/)) === 2, JSON.stringify((await evs()).slice(0, 3).map((e) => e.msg)));
 // 定时检查的探测回来了
 h2.open(); await a1;
-ok('定时检查探测完回来：不再多记一条（只有回来那一条）', (await cnt(/^在线，但有问题：DNS/)) === 2, JSON.stringify((await evs()).slice(0, 4).map((e) => e.msg)));
-ok('状态还是「在线，但有问题」', (await storage.get('s')).state === 'partial');
+ok('定时检查探测完回来：不再多记一条（只有回来那一条）', (await cnt(/^在线 有异常：DNS/)) === 2, JSON.stringify((await evs()).slice(0, 4).map((e) => e.msg)));
+ok('状态还是「在线 有异常」', (await storage.get('s')).state === 'partial');
 // 反过来：定时检查先回来、心跳的探测后回来，也只记一条
 pcode = 530; T += 400e3; await obj.alarm(); T += 60e3; await obj.alarm();
 ok('又断了：离线', (await storage.get('s')).state === 'down', (await storage.get('s')).state);
@@ -52,7 +52,7 @@ const h3 = gate(), h4 = gate(); holds.push(h3, h4);
 const b2 = call('/cloud/beat/r/rk', DNSBAD); await new Promise((z) => setTimeout(z, 20));
 const a2 = obj.alarm(); await new Promise((z) => setTimeout(z, 20));
 h4.open(); await a2; h3.open(); await b2;
-ok('定时检查先回来、心跳的探测后回来：也只记一条', (await cnt(/^在线，但有问题：DNS/)) === 3 && (await storage.get('s')).state === 'partial', JSON.stringify((await evs()).slice(0, 4).map((e) => e.msg)));
+ok('定时检查先回来、心跳的探测后回来：也只记一条', (await cnt(/^在线 有异常：DNS/)) === 3 && (await storage.get('s')).state === 'partial', JSON.stringify((await evs()).slice(0, 4).map((e) => e.msg)));
 // 一切照旧时，定时检查等网络回来不加记录
 T += 60e3; await call('/cloud/beat/r/rk', DNSBAD);
 const n0 = (await evs()).length;

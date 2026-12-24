@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => { const chunks = []; req.on('data
 	let m2;
 	if ((m2 = /^\/api\/up\/(\w+)\/(\d+)$/.exec(u.pathname)) && req.method === 'PUT') {
 		const t = S.ups[m2[1]]; S.puts++;
-		if (!t || S.failPut) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"error":"上传票过期了，重新选一下文件"}'); }
+		if (!t || S.failPut) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"error":"上传已过期 请重新选择文件"}'); }
 		t.got += raw.length; res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}');
 	}
 	if ((m2 = /^\/api\/up\/(\w+)\/done$/.exec(u.pathname)) && req.method === 'POST') {

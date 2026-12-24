@@ -58,7 +58,7 @@ const st = (page) => page.evaluate(() => ({ pill: document.querySelector('#auPil
 	fs.mkdirSync(OUT, { recursive: true });
 	Object.assign(AUTO, { oc: true, px: 'OpenClash', tr: { on: true, via: 'proxy', edges: ['香港'], d: 177, p: 55, grp: 'Final', manual: false, cool: null }, rlpx: { on: true, n: 2, guest: true, mem: null, live: true } });
 	AUTO.on.tunroute = true;
-	const cases = [['on', { on: true, n: 2, guest: true, mem: null, live: true }, '2 台设备 · 访客'], ['mem', { on: true, n: 1, guest: false, mem: { until: Math.floor(Date.UTC(2026, 11, 7, 13, 22) / 1000), n: 1 }, live: true }, '内存不足 · 21:22 再试'], ['off', { on: false, n: 1, guest: false, mem: null, live: true }, '']];
+	const cases = [['on', { on: true, n: 2, guest: true, mem: null, live: true }, '2 台设备 · 访客'], ['mem', { on: true, n: 1, guest: false, mem: { until: Math.floor(Date.UTC(2026, 11, 7, 13, 22) / 1000), n: 1 }, live: true }, '内存不足 · 21:22 重试'], ['off', { on: false, n: 1, guest: false, mem: null, live: true }, '']];
 	for (const [w, h, dark, tag] of [[320, 640, true, '320 深色'], [390, 844, false, '390'], [390, 844, true, '390 深色'], [430, 932, false, '430'], [1280, 800, false, '电脑']]) {
 		for (const [cn, x, want] of cases) {
 			if (cn !== 'on' && w !== 390) continue;

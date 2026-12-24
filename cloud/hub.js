@@ -84,7 +84,7 @@ async function cf(env, method, path, body) {
 	let j = null;
 	try { j = await r.json(); } catch (e) {}
 	if (!j || !j.success) {
-		const e = new Error('Cloudflare 接口出错：' + ((j && j.errors || []).map((x) => x.message).join('；') || 'HTTP ' + r.status));
+		const e = new Error('Cloudflare 接口出错 ' + ((j && j.errors || []).map((x) => x.message).join('；') || 'HTTP ' + r.status));
 		e.status = r.status; e.codes = ((j && j.errors) || []).map((x) => x.code);
 		throw e;
 	}
@@ -252,7 +252,7 @@ export class Hub extends DurableObject {
 	async ovSet(sub, { uid = '', by = '', off = true, peek = false } = {}) {
 		sub = String(sub || '').slice(0, 40);
 		const d = sub && (await this.ctx.storage.get('d:' + sub));
-		if (!d) return { st: 404, error: '没有这台路由器' };
+		if (!d) return { st: 404, error: '路由器不存在' };
 		if (uid && this.famOf(d).owner !== uid) return { st: 403, error: '只有这台路由器的主账号能关掉提醒' };
 		const name = String(d.name || sub).slice(0, 40);
 		if (peek) return { st: 200, ok: true, name, off: !!(await this.ctx.storage.get('ovoff:' + sub)) };
@@ -434,7 +434,7 @@ export class Hub extends DurableObject {
 			const res = { sub, host: h, token: made.token || '', url: 'https://' + h + '/cloud', exp, bound, ...(local ? { local: true } : {}), ...keys };
 			if (rh) { dv.rr = rh; await this.ctx.storage.put('rr:' + rh, { code, sub, at: now, res }); }
 			await this.ctx.storage.put('d:' + sub, dv);
-			await this.rlog(sub, '✨', (keep ? '卸载后用同一个码重装，到期时间不变' : '开通托管服务') + (local ? '（本地版）' : '') + (dv.exp ? '（' + Math.round((dv.exp - now) / DAY) + ' 天）' : '') + (bound ? '，自动加到 ' + (await this.rname(inv.uid)) + ' 的账号里，他是主账号' : ''));
+			await this.rlog(sub, '✨', (keep ? '使用原安装码重装 到期时间不变' : '开通托管服务') + (local ? '（本地版）' : '') + (dv.exp ? '（' + Math.round((dv.exp - now) / DAY) + ' 天）' : '') + (bound ? '，自动加到 ' + (await this.rname(inv.uid)) + ' 的账号里，他是主账号' : ''));
 			if (inv.uid) await this.alog(inv.trial ? 'trial-used' : 'inst-used', sub, (inv.trial ? '用官网领的试用码开通' : '用安装码开通（邀请码 ' + (inv.from || '?') + '）') + (bound ? '，已自动加到账号里' : ''), 'router');
 			await this.track('dev_reg');
 			return { st: 200, ...res };
@@ -465,9 +465,9 @@ export class Hub extends DurableObject {
 	}
 	unregister(a) { return this.lock(() => this._unregister(a)); }
 	async _unregister({ sub, rkey }) {
-		if (!SUB_RE.test(sub || '')) return { st: 404, error: '没有这台路由器' };
+		if (!SUB_RE.test(sub || '')) return { st: 404, error: '路由器不存在' };
 		const c = await this.watch(sub).getCfg();
-		if (!c || !safeEq(rkey, c.rkey)) return { st: 403, error: '钥匙不对' };
+		if (!c || !safeEq(rkey, c.rkey)) return { st: 403, error: '钥匙错误' };
 		const d0 = await this.ctx.storage.get('d:' + sub);
 		await this._remove(sub);
 		// 6.0 第 90 项（用户 11/25 定）：卸载后安装码退回，记住原来的到期时间；到期前用同一个码重装，接着用（不会变长）
@@ -498,7 +498,7 @@ export class Hub extends DurableObject {
 	trash(sub, confirm) { return this.lock(() => this._trash(sub, confirm)); }
 	async _trash(sub, confirm) {
 		const d = await this.ctx.storage.get('d:' + sub);
-		if (!d) return { st: 404, error: '没有这台路由器' };
+		if (!d) return { st: 404, error: '路由器不存在' };
 		if (String(confirm || '').trim().toLowerCase() !== sub) return { st: 400, error: '要输入这台路由器的编号 ' + sub + ' 才能删除' };
 		if (await this.isProtected(d)) return { st: 403, error: '这是受保护的路由器（你自己的，或者标了「保护」），不能删除。真要删，先取消保护' };
 		if (d.offWhy === 'deleted') return { st: 400, error: '已经在回收站里了' };
@@ -512,7 +512,7 @@ export class Hub extends DurableObject {
 	restore(sub) { return this.lock(() => this._restore(sub)); }
 	async _restore(sub) {
 		const d = await this.ctx.storage.get('d:' + sub);
-		if (!d || d.offWhy !== 'deleted') return { st: 404, error: '回收站里没有这台路由器' };
+		if (!d || d.offWhy !== 'deleted') return { st: 404, error: '回收站里路由器不存在' };
 		delete d.delAt; await this.ctx.storage.put('d:' + sub, d);
 		// 还在有效期内：马上恢复；已经过期了：恢复成「到期暂停」，续期后自动恢复
 		if (d.exp && d.exp <= Date.now()) { d.offWhy = 'exp'; await this.ctx.storage.put('d:' + sub, d); }
@@ -579,7 +579,7 @@ export class Hub extends DurableObject {
 	extend(sub, days) { return this.lock(() => this._extend(sub, days)); }
 	async _extend(sub, days) {
 		const d = await this.ctx.storage.get('d:' + sub), n = parseDays(days);
-		if (!d || d.state !== 'ok') return { st: 404, error: '没有这台路由器' };
+		if (!d || d.state !== 'ok') return { st: 404, error: '路由器不存在' };
 		if (!n) return { st: 400, error: '天数不对：填 1 到 3650 之间的数字' };
 		if (!d.exp) return { st: 400, error: '这台路由器不限期，不用加天数' };
 		if (d.offWhy === 'deleted') return { st: 400, error: '在回收站里，先恢复再加天数' };
@@ -613,7 +613,7 @@ export class Hub extends DurableObject {
 	async adminUserFull(uid) {
 		let u = await this.ctx.storage.get('u:' + uid), deleted = false;
 		if (!u) { u = await this.ctx.storage.get('xu:' + uid); deleted = !!u; }
-		if (!u) return { st: 404, error: '没有这个账号' };
+		if (!u) return { st: 404, error: '账号不存在' };
 		const email = String(u.email || '').toLowerCase(), now = Date.now(), ev = [];
 		const subs = new Set((u.devs || []).map((x) => x.sub));
 		// 他是家人（子账号）的路由器也算
@@ -669,7 +669,7 @@ export class Hub extends DurableObject {
 	trashUser(uid, confirm) { return this.lock(() => this._trashUser(uid, confirm)); }
 	async _trashUser(uid, confirm) {
 		const u = await this.ctx.storage.get('u:' + uid);
-		if (!u) return { st: 404, error: '没有这个账号' };
+		if (!u) return { st: 404, error: '账号不存在' };
 		if (String(confirm || '').trim().toLowerCase() !== u.email) return { st: 400, error: '要输入这个账号的邮箱 ' + u.email + ' 才能删除' };
 		const ae = String(this.env.ADMIN_EMAIL || '').trim().toLowerCase();
 		if (ae && u.email === ae) return { st: 403, error: '这是管理员自己的账号，不能删除' };
@@ -680,7 +680,7 @@ export class Hub extends DurableObject {
 	restoreUser(uid) { return this.lock(() => this._restoreUser(uid)); }
 	async _restoreUser(uid) {
 		const u = await this.ctx.storage.get('xu:' + uid);
-		if (!u) return { st: 404, error: '回收站里没有这个账号' };
+		if (!u) return { st: 404, error: '回收站里账号不存在' };
 		if (await this.ctx.storage.get('e:' + u.email)) return { st: 409, error: '这个邮箱已经重新注册了新账号，恢复不了（可以让他把路由器重新绑定到新账号）' };
 		const back = [];
 		for (const x of u.devs || []) { const d = await this.ctx.storage.get('d:' + x.sub); if (d) { d.users = [...new Set([...(d.users || []), uid])]; await this.ctx.storage.put('d:' + x.sub, d); back.push(x); } }
@@ -726,7 +726,7 @@ export class Hub extends DurableObject {
 	// 不给钥匙（路由器钥匙、隧道钥匙）、备份内容、手机推送地址；兼容上报是匿名的，按设计跟专属网址编号对不上，不在这里
 	async adminDeviceDetail(sub) {
 		const d = await this.ctx.storage.get('d:' + sub);
-		if (!d) return { st: 404, error: '没有这台路由器' };
+		if (!d) return { st: 404, error: '路由器不存在' };
 		let w = null;
 		if (d.state === 'ok') try { w = await this.watch(sub).adminInfo(); } catch (e) {}
 		const users = [];
@@ -780,7 +780,7 @@ export class Hub extends DurableObject {
 		const ss = await this.ctx.storage.get('s:' + sid);
 		if (!ss || ss.exp < Date.now()) { if (ss) await this.ctx.storage.delete('s:' + sid); return null; }
 		const u = await this.ctx.storage.get('u:' + ss.uid);
-		// 安全加固（第二轮）：只认账号「登录着的设备」列表里还有的登录。被挤出列表的（一个账号最多同时 20 个）、改密码或「退出其他设备」时漏掉的，一律作废
+		// 安全加固（第二轮）：只认账号「已登录的设备」列表里还有的登录。被挤出列表的（一个账号最多同时 20 个）、改密码或「退出其他设备」时漏掉的，一律作废
 		if (u && !(u.sids || []).includes(sid)) { await this.ctx.storage.delete('s:' + sid); return null; }
 		if (u && Date.now() - (ss.last || 0) > 600e3) { ss.last = Date.now(); await this.ctx.storage.put('s:' + sid, ss); }
 		return u ? { uid: u.uid, email: u.email } : null;
@@ -854,12 +854,12 @@ export class Hub extends DurableObject {
 	async trustOnly(u, did) { const keep = did ? await sha256hex(did + ':' + u.uid) : ''; u.trust = (u.trust || []).filter((t) => t.h === keep && t.exp > Date.now()); }
 	async sendLoginCode(u, pl) {
 		if (await this.mailFull()) return { st: 503, error: MAIL_FULL_MSG, mailFull: true };
-		if (!(await this.hit('ml1:' + u.uid, 1, 60e3))) return { st: 429, error: '发得太快了，1 分钟后再试' };
-		if (!(await this.hit('mld:' + u.uid, 10, DAY))) return { st: 429, error: '今天发的验证码太多了，明天再试' };
+		if (!(await this.hit('ml1:' + u.uid, 1, 60e3))) return { st: 429, error: '发送过于频繁 请 1 分钟后重试' };
+		if (!(await this.hit('mld:' + u.uid, 10, DAY))) return { st: 429, error: '今天发送的验证码过多 请明天重试' };
 		pl.code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)); pl.tries = 0;
 		const e = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 		const sent = await this.mail(u.email, `验证码 ${pl.code}（新设备登录）`, `<p>你的账号正在一台新设备上登录：</p><p><b>${e((pl.dev && pl.dev.ua) || '没认出是什么设备')}</b>${pl.dev && pl.dev.place ? '<br>大概位置：' + e(pl.dev.place) : ''}</p><p>验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${pl.code}</p><p>10 分钟内有效。<b>如果不是你本人在登录，说明密码可能泄露了，请马上登录官网改密码。</b></p>`);
-		if (!sent) return (await this.mailFull()) ? { st: 503, error: MAIL_FULL_MSG, mailFull: true } : { st: 502, error: '验证码邮件没发出去，稍后再试' };
+		if (!sent) return (await this.mailFull()) ? { st: 503, error: MAIL_FULL_MSG, mailFull: true } : { st: 502, error: '验证码邮件发送失败 请稍后重试' };
 		return null;
 	}
 	userLogin2(a) { return this.lock(() => this._userLogin2(a)); }
@@ -874,8 +874,8 @@ export class Hub extends DurableObject {
 		if (!safeEq(String(code || '').trim(), pl.code)) {
 			pl.tries = (pl.tries || 0) + 1;
 			if (pl.tries >= 5) { await this.ctx.storage.delete(k); await L(false, '新设备验证码错了 5 次'); return { st: 400, error: '验证码错太多次了，请重新输入密码登录', again: true }; }
-			await this.ctx.storage.put(k, pl); await L(false, '新设备验证码不对');
-			return { st: 400, error: '验证码不对' };
+			await this.ctx.storage.put(k, pl); await L(false, '新设备验证码错误');
+			return { st: 400, error: '验证码错误' };
 		}
 		await this.ctx.storage.delete(k);
 		await L(true, '新设备验证通过，登录成功');
@@ -895,7 +895,7 @@ export class Hub extends DurableObject {
 			pl.tries = (pl.tries || 0) + 1;
 			if (pl.tries >= 5) { await this.ctx.storage.delete(k); await L(false, '两步验证的码错了 5 次'); return { st: 400, error: '验证码错太多次了，请重新输入密码登录', again: true }; }
 			await this.ctx.storage.put(k, pl); await L(false, '两步验证的码不对');
-			return { st: 400, error: '验证码不对' };
+			return { st: 400, error: '验证码错误' };
 		}
 		await this.ctx.storage.delete(k);
 		await L(true, r.how === 'rc' ? '用备用恢复码登录成功' : '两步验证通过，登录成功');
@@ -936,13 +936,13 @@ export class Hub extends DurableObject {
 		const has = await this.ctx.storage.get('e:' + email);
 		if (kind === 'reg' && has) return { st: 409, error: '这个邮箱已经注册过，直接登录就行' };
 		if (kind === 'reset' && !has) return { st: 200, ok: true }; // 不告诉别人这个邮箱有没有注册
-		if (!(await this.hit('m1:' + email, 1, 60e3))) return { st: 429, error: '发得太快了，1 分钟后再试' };
-		if (!(await this.hit('md:' + email, 10, DAY)) || !(await this.hit('mi:' + ip, 20, 3600e3))) return { st: 429, error: '今天发的验证码太多了，明天再试' };
+		if (!(await this.hit('m1:' + email, 1, 60e3))) return { st: 429, error: '发送过于频繁 请 1 分钟后重试' };
+		if (!(await this.hit('md:' + email, 10, DAY)) || !(await this.hit('mi:' + ip, 20, 3600e3))) return { st: 429, error: '今天发送的验证码过多 请明天重试' };
 		const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 		await this.ctx.storage.put('c:' + kind + ':' + email, { code, exp: Date.now() + 600e3, tries: 0 });
 		const what = kind === 'reg' ? '注册账号' : '重置密码';
 		const sent = await this.mail(email, `验证码 ${code}（${what}）`, `<p>你正在${what}，验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>10 分钟内有效。如果不是你本人操作，忽略这封邮件就行。</p>`);
-		if (!sent) return (await this.mailFull()) ? { st: 503, error: MAIL_FULL_MSG, mailFull: true } : { st: 502, error: '邮件没发出去，稍后再试' };
+		if (!sent) return (await this.mailFull()) ? { st: 503, error: MAIL_FULL_MSG, mailFull: true } : { st: 502, error: '邮件发送失败 请稍后重试' };
 		return { st: 200, ok: true };
 	}
 	async useCode(email, kind, code) {
@@ -960,7 +960,7 @@ export class Hub extends DurableObject {
 		if (await this.ctx.storage.get('e:' + email)) return { st: 409, error: '这个邮箱已经注册过，直接登录就行' };
 		// 用户 11/27：名额只管开通托管，满了也能注册账号（自建版申请尝鲜、反馈都要账号）；领试用、开通托管时才排队
 		if (!(await this.hit('ri:' + ip, 10, 3600e3))) return { st: 429, error: '注册太频繁了，一小时后再试' };
-		if (this.env.RESEND_API_KEY && !(await this.useCode(email, 'reg', code))) return { st: 400, error: '验证码不对或已过期' };
+		if (this.env.RESEND_API_KEY && !(await this.useCode(email, 'reg', code))) return { st: 400, error: '验证码错误或已过期' };
 		const uid = rnd(12), salt = rnd(16);
 		const u = { uid, email, salt, pw: await pwHash(password, salt), created: Date.now(), devs: [], sids: [], verified: !!this.env.RESEND_API_KEY };
 		await this.ctx.storage.put({ ['u:' + uid]: u, ['e:' + email]: uid });
@@ -972,14 +972,14 @@ export class Hub extends DurableObject {
 		email = normEmail(email);
 		if (!email || typeof password !== 'string') return { st: 400, error: '邮箱或密码不对' };
 		const L = (ok, why) => this.loginLog({ k: 'user', who: email, ok, why, ip, place: dev && dev.place, ua: dev && dev.ua });
-		if (!(await this.hit('li:' + ip, 30, 900e3))) { await L(false, '这个 IP 试太多次，被限制'); return { st: 429, error: '尝试太多次了，15 分钟后再试' }; }
+		if (!(await this.hit('li:' + ip, 30, 900e3))) { await L(false, '这个 IP 试太多次，被限制'); return { st: 429, error: '尝尝试次数过多，15 分钟后再试' }; }
 		const fk = 'lf:' + email, f = ((await this.ctx.storage.get('r:' + fk)) || []).filter((t) => t > Date.now() - 900e3);
 		const uid = await this.ctx.storage.get('e:' + email), u = uid && (await this.ctx.storage.get('u:' + uid));
 		// 安全加固（第二轮）：别人拿你的邮箱连输错密码，只锁「没验证过的设备」；你自己常用、验证过的设备照样能登录
 		if (f.length >= 10 && !(u && (await this.trusted(u, did)))) { await L(false, '这个账号密码错太多次，被限制'); return { st: 429, error: '这个账号密码错了太多次，15 分钟后再试' }; }
 		if (!u) { const xu = await this.ctx.storage.get('xe:' + email).then((x) => x && this.ctx.storage.get('xu:' + x)); if (xu) { const h0 = await pwHash(password, xu.salt); if (safeEq(h0, xu.pw)) return { st: 403, error: '这个账号已经' + (xu.delWhy === 'self' ? '注销' : '被停用') + '，' + ymd(xu.delAt + TRASH_DAYS * DAY) + ' 前联系提供服务的人可以恢复' }; } }
 		const h = await pwHash(password, u ? u.salt : 'x'.repeat(16)); // 账号不存在也算一遍，别让人从响应时间看出来
-		if (!u || !safeEq(h, u.pw)) { await this.hit(fk, 10, 900e3); await L(false, u ? '密码不对' : '没有这个账号'); return { st: 401, error: '邮箱或密码不对' }; }
+		if (!u || !safeEq(h, u.pw)) { await this.hit(fk, 10, 900e3); await L(false, u ? '密码不对' : '账号不存在'); return { st: 401, error: '邮箱或密码不对' }; }
 		// 6.0 第 5 项：开了两步验证，没验证过的设备要输验证器上的码（或恢复码），不发邮箱验证码
 		if (u.totp && !(await this.trusted(u, did))) {
 			const token = rnd(24);
@@ -1059,7 +1059,7 @@ export class Hub extends DurableObject {
 	}
 	// 路由器那边（凭 RKEY）要一个配对码，用户在官网输入配对码，就把这台路由器加到自己账号里
 	async pairStart({ sub, rkey }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		if (await this.devOff(sub)) return { st: 403, error: '这台路由器的托管服务已停用' };
 		if (!(await this.hit('ps:' + sub, 20, 3600e3))) return { st: 429, error: '太频繁了，稍后再试' };
 		const code = rnd(8).toUpperCase();
@@ -1072,22 +1072,22 @@ export class Hub extends DurableObject {
 	async devOk(sub, rkey) { if (!SUB_RE.test(sub || '')) return false; const c = await this.watch(sub).getCfg(); return !!c && safeEq(rkey, c.rkey); }
 	bind(uid, code, ip) { return this.lock(() => this._bind(uid, code, ip)); }
 	async _bind(uid, code, ip) {
-		if (!(await this.hit('bi:' + uid, 20, 3600e3))) return { st: 429, error: '试太多次了，一小时后再试' };
+		if (!(await this.hit('bi:' + uid, 20, 3600e3))) return { st: 429, error: '尝试次数过多 请 1 小时后重试' };
 		code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
 		const p = code && (await this.ctx.storage.get('p:' + code));
 		if (!p || p.exp < Date.now()) return { st: 400, error: '配对码不对或已过期（10 分钟有效）。重新拿一个：面板「系统操作 → 绑定到账号」，或者路由器终端运行 cmcp-pair' };
 		await this.ctx.storage.delete('p:' + code);
 		const d = await this.ctx.storage.get('d:' + p.sub), u = await this.ctx.storage.get('u:' + uid);
-		if (!d || d.state !== 'ok' || !u) return { st: 400, error: '这台路由器已经不在了' };
+		if (!d || d.state !== 'ok' || !u) return { st: 400, error: '路由器已移除' };
 		if (!(u.devs || []).some((x) => x.sub === p.sub)) {
 			// 5.2：一台路由器只有一个主账号。已经有人绑定了，别人只能用主账号发的加入码当子账号
 			const f = this.famOf(d);
 			if (f.owner || f.pick) return { st: 400, error: '这台路由器已经有主账号了。想一起用的话，请主账号在面板「我的主页 → 子账号」里给你发一个加入码' };
-			if ((u.devs || []).length >= 40) return { st: 400, error: '你的账号里路由器太多了' };
+			if ((u.devs || []).length >= 40) return { st: 400, error: '账号中的路由器数量已达上限' };
 			u.devs = [...(u.devs || []), { sub: p.sub, at: Date.now() }];
 			d.users = [uid]; d.owner = uid; d.subs = {};
 			await this.ctx.storage.put({ ['u:' + uid]: u, ['d:' + p.sub]: d });
-			await this.rlog(p.sub, '🔗', '绑定到 ' + (await this.rname(uid)) + ' 的账号，他是主账号');
+			await this.rlog(p.sub, '🔗', '绑定到 ' + (await this.rname(uid)) + ' 的账号（主账号）');
 		}
 		return { st: 200, ok: true, sub: p.sub, name: d.name || p.sub };
 	}
@@ -1101,11 +1101,11 @@ export class Hub extends DurableObject {
 			await this.chGone(sub, d.users || []);
 			d.users = []; delete d.owner; d.subs = {};
 			await this.ctx.storage.put('d:' + sub, d);
-			await this.rlog(sub, '✂️', '主账号 ' + (await this.rname(uid)) + ' 解绑了这台路由器，所有账号都移除了');
+			await this.rlog(sub, '✂️', '主账号 ' + (await this.rname(uid)) + ' 已解绑路由器 所有账号已移除');
 			return { st: 200, ok: true, all: true };
 		}
 		// 官网上解绑：自己账号里没有、也不是成员的路由器，直接说没有（以前什么都不做也回「成功」）
-		if (opt.web && !(u && (u.devs || []).some((x) => x.sub === sub)) && !(d && (d.users || []).includes(uid))) return { st: 404, error: '你的账号里没有这台路由器' };
+		if (opt.web && !(u && (u.devs || []).some((x) => x.sub === sub)) && !(d && (d.users || []).includes(uid))) return { st: 404, error: '你的账号中路由器不存在' };
 		if (u) { u.devs = (u.devs || []).filter((x) => x.sub !== sub); await this.ctx.storage.put('u:' + uid, u); }
 		if (d) { await this.famDrop(d, uid); await this.ctx.storage.put('d:' + sub, d); }
 		return { st: 200, ok: true };
@@ -1132,14 +1132,14 @@ export class Hub extends DurableObject {
 		if (!u) return { st: 401, error: '请先登录' };
 		const before = (u.links || []).length;
 		u.links = (u.links || []).filter((x) => x.id !== id);
-		if (u.links.length === before) return { st: 404, error: '没有这台路由器' };
+		if (u.links.length === before) return { st: 404, error: '路由器不存在' };
 		await this.ctx.storage.put('u:' + uid, u);
 		return { st: 200, ok: true };
 	}); }
 	async rename(uid, sub, alias) {
 		const u = await this.ctx.storage.get('u:' + uid);
 		const x = u && (u.devs || []).find((y) => y.sub === sub);
-		if (!x) return { st: 404, error: '你的账号里没有这台路由器' };
+		if (!x) return { st: 404, error: '你的账号中路由器不存在' };
 		x.alias = clean(alias, 30);
 		await this.ctx.storage.put('u:' + uid, u);
 		return { st: 200, ok: true };
@@ -1159,7 +1159,7 @@ export class Hub extends DurableObject {
 		email = normEmail(email);
 		const uid = email && (await this.ctx.storage.get('e:' + email)), u = uid && (await this.ctx.storage.get('u:' + uid));
 		const L = (ok, why) => this.loginLog({ k: 'reset', who: email, ok, why, ip, place: dev && dev.place, ua: dev && dev.ua });
-		if (!u || !(await this.useCode(email, 'reset', code))) { if (email) await L(false, '验证码不对'); return { st: 400, error: '验证码不对或已过期' }; }
+		if (!u || !(await this.useCode(email, 'reset', code))) { if (email) await L(false, '验证码错误'); return { st: 400, error: '验证码错误或已过期' }; }
 		const pe = pwError(password); if (pe) return { st: 400, error: pe };
 		u.salt = rnd(16); u.pw = await pwHash(password, u.salt); u.verified = true;
 		await this.dropSessions(u, null);
@@ -1183,7 +1183,7 @@ export class Hub extends DurableObject {
 		if (!u) return { st: 401, error: '请先登录' };
 		if (!safeEq(await pwHash(String(password || ''), u.salt), u.pw)) return { st: 403, error: '密码不对' };
 		// 开了两步验证：注销还要输验证器上的码（光有密码和这次登录不够）
-		if (u.totp) { if (!code) return { st: 403, error: '开了两步验证，要输验证器上的码', totp: true }; const r = await this.totpTry(u, code); if (!r.ok) return { st: r.locked ? 429 : 403, error: r.locked ? '错太多次了，15 分钟后再试' : '验证码不对', totp: true }; await this.ctx.storage.put('u:' + uid, u); }
+		if (u.totp) { if (!code) return { st: 403, error: '开了两步验证，要输验证器上的码', totp: true }; const r = await this.totpTry(u, code); if (!r.ok) return { st: r.locked ? 429 : 403, error: r.locked ? '输错次数过多 请 15 分钟后重试' : '验证码错误', totp: true }; await this.ctx.storage.put('u:' + uid, u); }
 		// 也先放进回收站：30 天内提供服务的人能帮忙恢复，之后自动彻底删除
 		await this._trashUserRec(u, 'self');
 		await this.alog('user-delete', u.email, '用户自己注销了账号（30 天内能恢复）', 'user');
@@ -1197,37 +1197,37 @@ export class Hub extends DurableObject {
 		return !!(d && !d.off && !d.delAt && d.dns !== null);
 	}
 	async devAccounts({ sub, rkey }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		const d = await this.ctx.storage.get('d:' + sub), list = [];
 		for (const uid of (d && d.users) || []) { const u = await this.ctx.storage.get('u:' + uid); if (u) list.push({ uid, email: maskEmail(u.email), name: u.name || '', avatar: (await this.ctx.storage.get('av:' + uid)) || '', at: ((u.devs || []).find((x) => x.sub === sub) || {}).at || 0 }); }
 		return { st: 200, list };
 	}
 	async devUnbind({ sub, rkey, uid }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		return this.unbind(String(uid || ''), sub);
 	}
 	// 托管版登录码：每台新手机第一次打开面板要输。只有账号里绑定了这台路由器的人才能拿；8 位，10 分钟有效，用一次就作废
 	async loginCode(uid, sub) {
 		const u = await this.ctx.storage.get('u:' + uid);
-		if (!u || !(u.devs || []).some((x) => x.sub === sub)) return { st: 404, error: '你的账号里没有这台路由器' };
+		if (!u || !(u.devs || []).some((x) => x.sub === sub)) return { st: 404, error: '你的账号中路由器不存在' };
 		const d = await this.ctx.storage.get('d:' + sub);
-		if (!d || d.state !== 'ok') return { st: 404, error: '这台路由器已经不在了' };
-		if (!(await this.hit('lc:' + uid, 30, 3600e3))) return { st: 429, error: '拿得太频繁了，一小时后再试' };
+		if (!d || d.state !== 'ok') return { st: 404, error: '路由器已移除' };
+		if (!(await this.hit('lc:' + uid, 30, 3600e3))) return { st: 429, error: '获取过于频繁 请 1 小时后重试' };
 		const code = rnd(8).toUpperCase(), exp = Date.now() + 600e3;
 		await this.ctx.storage.put('l:' + sub + ':' + code, { uid, exp });
 		return { st: 200, code, exp };
 	}
 	// 路由器那边（凭 RKEY）核对手机上输入的登录码
 	async devLoginCode({ sub, rkey, code }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		if (await this.devOff(sub)) return { st: 403, error: '这台路由器的托管服务已停用' };
-		if (!(await this.hit('lv:' + sub, 30, 3600e3))) return { st: 429, error: '输错太多次了，一小时后再试' };
+		if (!(await this.hit('lv:' + sub, 30, 3600e3))) return { st: 429, error: '输错次数过多 请 1 小时后重试' };
 		code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
 		const k = 'l:' + sub + ':' + code, x = code.length === 8 ? await this.ctx.storage.get(k) : null;
-		if (!x || x.exp < Date.now()) return { st: 400, error: '登录码不对或已过期（10 分钟有效）。在官网账号页这台路由器下面点「获取登录码」重新拿一个' };
+		if (!x || x.exp < Date.now()) return { st: 400, error: '登录码错误或已过期（10 分钟有效） 请在官网账号页点按「获取登录码」重新获取' };
 		await this.ctx.storage.delete(k);
 		const u = await this.ctx.storage.get('u:' + x.uid);
-		if (!u || !(u.devs || []).some((y) => y.sub === sub)) return { st: 400, error: '拿这个登录码的账号已经解绑了这台路由器' };
+		if (!u || !(u.devs || []).some((y) => y.sub === sub)) return { st: 400, error: '获取登录码的账号已解绑这台路由器' };
 		return { st: 200, ok: true, email: maskEmail(u.email), uid: x.uid, now: Date.now() };
 	}
 	// 杂项小数据（比如最后一次查到的最新版本）
@@ -1260,13 +1260,13 @@ export class Hub extends DurableObject {
 	async delRenewal(code) { return this.ctx.storage.delete('k:' + String(code || '').toUpperCase()); }
 	renew(sub, code, by) { return this.lock(() => this._renew(sub, code, by)); }
 	async _renew(sub, code, by) {
-		if (!(await this.hit('rn:' + sub, 20, 3600e3))) return { st: 429, error: '试太多次了，一小时后再试' };
+		if (!(await this.hit('rn:' + sub, 20, 3600e3))) return { st: 429, error: '尝试次数过多 请 1 小时后重试' };
 		code = String(code || '').trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
 		const k = code && (await this.ctx.storage.get('k:' + code)), d = await this.ctx.storage.get('d:' + sub);
-		if (!d || d.state !== 'ok') return { st: 404, error: '没有这台路由器' };
-		if (!k) return { st: 400, error: '续期码不对' };
-		if (k.used) return { st: 400, error: '这个续期码已经用过了' };
-		if (!d.exp) return { st: 400, error: '这台路由器不限期，不用续期' };
+		if (!d || d.state !== 'ok') return { st: 404, error: '路由器不存在' };
+		if (!k) return { st: 400, error: '续期码错误' };
+		if (k.used) return { st: 400, error: '续期码已被使用' };
+		if (!d.exp) return { st: 400, error: '路由器不限期 无需续期' };
 		k.used = Date.now(); k.sub = sub; k.by = clean(by, 40);
 		await this.ctx.storage.put('k:' + code, k);
 		const exp = await this._grant(d, k.days);
@@ -1287,15 +1287,15 @@ export class Hub extends DurableObject {
 	apply(uid, email, a) { return this.lock(() => this._apply(uid, email, a)); }
 	async _apply(uid, email, { sub, source, contact, note }) {
 		const u = await this.ctx.storage.get('u:' + uid), d = await this.ctx.storage.get('d:' + sub);
-		if (!u || !(u.devs || []).some((x) => x.sub === sub) || !d || d.state !== 'ok') return { st: 404, error: '你的账号里没有这台路由器' };
-		if (!d.exp) return { st: 400, error: '这台路由器不限期，不用申请续期' };
+		if (!u || !(u.devs || []).some((x) => x.sub === sub) || !d || d.state !== 'ok') return { st: 404, error: '你的账号中路由器不存在' };
+		if (!d.exp) return { st: 400, error: '路由器不限期 无需申请续期' };
 		source = String(source || '').trim().slice(0, 60); contact = String(contact || '').trim().slice(0, 80); note = String(note || '').trim().slice(0, 300);
 		if (!source) return { st: 400, error: '请填写从哪里知道的' };
 		if (!contact) return { st: 400, error: '请填写相关账号' };
 		// 每个账号同一时间只能有一份待审核的申请：审核完（通过或拒绝）才能再提交
 		const mine = [...(await this.ctx.storage.list({ prefix: 'ap:' })).values()].find((x) => x.uid === uid && x.status === 'pending');
 		if (mine) return { st: 400, error: '你已经提交过申请（' + ymd(mine.at) + '），等审核完成才能再次提交' };
-		if (!(await this.hit('ap:' + uid, 5, DAY))) return { st: 429, error: '今天提交太多次了，明天再试' };
+		if (!(await this.hit('ap:' + uid, 5, DAY))) return { st: 429, error: '今天提交次数过多 请明天重试' };
 		const ap = { id: rnd(10), sub, uid, email, name: d.name || sub, source, contact, note, at: Date.now(), status: 'pending', exp: d.exp, expired: !!(d.off && d.offWhy === 'exp') };
 		await this.ctx.storage.put('ap:' + sub, ap);
 		await this.notifyAdmin('新的续期申请：' + ap.name, `账号：${email}\n从哪里知道的：${source}\n相关账号：${contact}${note ? '\n备注：' + note : ''}\n到期时间：${ymd(d.exp)}${ap.expired ? '（已到期暂停）' : ''}\n\n到管理页审核：https://${this.env.BASE_DOMAIN}/admin`);
@@ -1313,7 +1313,7 @@ export class Hub extends DurableObject {
 		if (!ap || ap.status !== 'pending') return { st: 404, error: '没有待审核的申请' };
 		const n = ok ? parseDays(days) : 0;
 		if (ok && !n) return { st: 400, error: '续的天数不对：填 1 到 3650 之间的数字' };
-		if (ok && (!d || d.state !== 'ok')) return { st: 404, error: '这台路由器已经不在了' };
+		if (ok && (!d || d.state !== 'ok')) return { st: 404, error: '路由器已移除' };
 		ap.status = ok ? 'ok' : 'no'; ap.decided = Date.now(); ap.reason = String(reason || '').trim().slice(0, 200);
 		if (ok) {
 			ap.days = n;
@@ -1368,17 +1368,17 @@ export class Hub extends DurableObject {
 	}
 	async accountRenew(uid, email, sub, code) {
 		const u = await this.ctx.storage.get('u:' + uid);
-		if (!u || !(u.devs || []).some((x) => x.sub === sub)) return { st: 404, error: '你的账号里没有这台路由器' };
+		if (!u || !(u.devs || []).some((x) => x.sub === sub)) return { st: 404, error: '你的账号中路由器不存在' };
 		return this.renew(sub, code, maskEmail(email));
 	}
 	// 路由器那边（凭 RKEY）看自己的到期时间
 	/* ---------- 问题反馈：路由器面板里发来（凭 RKEY），管理页看，发邮件提醒管理员 ---------- */
 	async feedback({ sub, rkey, uid, text, contact, diag, images, files }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		if (await this.devOff(sub)) return { st: 403, error: '这台路由器的托管服务已停用' };
 		text = String(text || '').trim().slice(0, 2000); contact = String(contact || '').trim().slice(0, 80); diag = String(diag || '').trim().slice(0, 1500);
 		if (text.length < 4) return { st: 400, error: '写几句遇到的问题或者建议吧' };
-		if (!(await this.hit('fb:' + sub, 5, DAY))) return { st: 429, error: '今天发了很多条了，明天再发' };
+		if (!(await this.hit('fb:' + sub, 5, DAY))) return { st: 429, error: '今天发送过多 请明天再发送' };
 		const d = await this.ctx.storage.get('d:' + sub), users = (d && d.users) || [];
 		// 6.0 第 67 项：要是这台路由器上登录着官网账号的人发的（用应急登录码进来的不行）；回复邮件只发到发反馈的人自己的账号邮箱
 		// （以前发到这台路由器所有账号的邮箱：家人的反馈会被主账号、别的家人在邮件里看到）
@@ -1418,7 +1418,7 @@ export class Hub extends DurableObject {
 		return u && u.email ? { uid, email: u.email } : null;
 	}
 	async reportWho(a, ip) {
-		if (!(await this.hit('rw:' + (ip || '?'), 20, 3600e3))) return { st: 429, error: '试太多次了' };
+		if (!(await this.hit('rw:' + (ip || '?'), 20, 3600e3))) return { st: 429, error: '尝试次数过多' };
 		const r = await this.reportAcct(a);
 		return { st: 200, ok: true, acct: r ? maskEmail(r.email) : '' };
 	}
@@ -1428,15 +1428,15 @@ export class Hub extends DurableObject {
 		if (!KIND[kind]) kind = 'other';
 		try { await this.spike('report'); } catch (e) {}
 		text = String(text || '').trim().slice(0, 4000); contact = String(contact || '').trim().slice(0, 120);
-		if (text.length < 10) return { st: 400, error: '多写几句，说清楚是什么问题（至少 10 个字）' };
-		if (!(await this.hit('rp:' + (ip || '?'), 5, DAY))) return { st: 429, error: '今天提交太多次了，明天再试' };
+		if (text.length < 10) return { st: 400, error: '请描述具体问题（至少 10 个字）' };
+		if (!(await this.hit('rp:' + (ip || '?'), 5, DAY))) return { st: 429, error: '今天提交次数过多 请明天重试' };
 		// 邮箱：表单里填的；登录了官网账号又没填的，用账号邮箱（处理好了能发邮件告诉他，账号页也能看到这条）
 		email = String(email || '').trim().slice(0, 120);
 		if (email && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return { st: 400, error: '邮箱格式不对' };
 		// 安全加固（第二轮）：安装失败上报认得出账号的（安装码 / 路由器钥匙），就发到账号自己的邮箱，不用再填；认不出的，填的邮箱只记下，不马上发信
 		const acct = kind === 'install' ? await this.reportAcct({ inv, sub, rkey }) : null;
 		// 12/07 全面检查 M3：全站每天 100 条只管认不出是谁的（没登录、认不出账号的），认得出的不会被匿名刷满挡在外面
-		if (!acct && !uid && !(await this.hit('rp:all', 100, DAY))) return { st: 429, error: '今天提交的人太多了，明天再试' };
+		if (!acct && !uid && !(await this.hit('rp:all', 100, DAY))) return { st: 429, error: '今天提交的人数过多 请明天重试' };
 		if (acct) email = acct.email;
 		const fb = { id: rnd(10), code: rnd(8), at: Date.now(), sub: '', name: kind === 'install' ? '安装失败（终端上报）' : '官网 · ' + KIND[kind], kind, web: 1, emails: email ? [email] : [], text, contact, diag: '', done: 0, imgs: [] };
 		if (uid && kind !== 'install') fb.uid = uid;
@@ -1485,22 +1485,22 @@ export class Hub extends DurableObject {
 	}); }
 	async fbStatus(code, ip) {
 		code = String(code || '').toLowerCase();
-		if (!/^[a-z2-9]{8}$/.test(code)) return { st: 404, error: '没有这个编号' };
-		if (!(await this.hit('fq:' + (ip || '?'), 120, DAY))) return { st: 429, error: '查得太频繁了，过一会儿再查' };
+		if (!/^[a-z2-9]{8}$/.test(code)) return { st: 404, error: '编号不存在' };
+		if (!(await this.hit('fq:' + (ip || '?'), 120, DAY))) return { st: 429, error: '查询过于频繁 请稍后重试' };
 		const x = ((await this.ctx.storage.get('fbl')) || []).find((y) => y.code === code);
-		if (!x) return { st: 404, error: '没有这个编号（编号不对，或者这条已经被删除了）' };
+		if (!x) return { st: 404, error: '编号错误或已删除' };
 		return { st: 200, ok: true, ...fbView(x) };
 	}
 	// 路由器面板「我的反馈」：这台路由器发过的反馈（凭 RKEY；最近 90 天、最多 10 条，带自己写的内容）
 	async devFb({ sub, rkey, uid }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		const d = await this.ctx.storage.get('d:' + sub), fu = /^[a-z2-9]{12}$/.test(String(uid || '')) && d && uid !== this.famOf(d).owner ? String(uid) : '';
 		const l = ((await this.ctx.storage.get('fbl')) || []).filter((x) => x.sub === sub && (x.by || '') === fu && Date.now() - x.at < 90 * DAY).slice(0, 10);
 		return { st: 200, ok: true, list: l.map((x) => fbView(x, true)) };
 	}
 	// 官网账号页「我的反馈」：自己账号里路由器发的、用这个账号或邮箱在官网报告的
 	async accountFb(uid, email) {
-		const u = await this.ctx.storage.get('u:' + uid); if (!u) return { st: 404, error: '没有这个账号' };
+		const u = await this.ctx.storage.get('u:' + uid); if (!u) return { st: 404, error: '账号不存在' };
 		const subs = new Set((u.devs || []).map((x) => x.sub)), em = String(email || '').toLowerCase();
 		// 路由器发来的反馈：家人发的只给他自己看；主账号发的（和以前的）只给主账号看
 		const own = {}; for (const sb of subs) { const d = await this.ctx.storage.get('d:' + sb); own[sb] = d ? this.famOf(d).owner : ''; }
@@ -1673,12 +1673,12 @@ export class Hub extends DurableObject {
 		return { st: 200, ok: true, days, code, exp: inv.exp };
 	}
 	async devInfo({ sub, rkey }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		const d = await this.ctx.storage.get('d:' + sub);
 		return { st: 200, exp: (d && d.exp) || 0, off: !!(d && d.off), offWhy: (d && d.offWhy) || null, files: !!this.env.F };
 	}
 	async devRenew({ sub, rkey, code }) {
-		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
+		if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
 		return this.renew(sub, code, '路由器');
 	}
 	async stats() { const f = await this.ctx.storage.get('dnsfull'), wl = await this.waitList(); return { count: await this.count(), max: await this.maxN(), maxEnv: this.max(), full: await this.isFull(), wait: wl.filter((x) => !x.sent).length, waitSent: wl.filter((x) => x.sent).length, ...(f ? { dnsFull: f } : {}) }; }
@@ -1882,13 +1882,13 @@ export async function hubFetch(req, env) {
 		const k = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), aip = req.headers.get('cf-connecting-ip') || '';
 		const aua = uaLabel(req.headers.get('user-agent')), apl = placeOf(req.cf);
 		// 同一个 IP 15 分钟内密钥错 10 次：先锁住（防猜密钥），错的每一次都记进登录记录
-		if (aip && (await H.admBlocked(aip))) return J({ error: '密钥错太多次了，15 分钟后再试' }, 429);
+		if (aip && (await H.admBlocked(aip))) return J({ error: '密钥输错次数过多 请 15 分钟后重试' }, 429);
 		if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16 || !safeEq(k, env.ADMIN_KEY)) { if (k) await H.admFail(aip, aua, apl, p); return J({ error: '需要管理员密钥' }, 401); }
 		const a = p.slice('/api/admin/'.length).split('/');
 		// 管理后台登录：只在输入密钥进来时记一次（之后每个请求不记）；开了两步验证的还要验证码，换一个 12 小时的通行证
 		if (a[0] === 'login' && req.method === 'POST') {
 			const b = await body(), t = await H.tfaLogin(b.code, b.remember === true);
-			if (t.st !== 200) { if (b.code) await H.admFail(aip, aua, apl, '登录', '两步验证码不对'); return J({ error: b.code ? t.error : '要输入两步验证码', need2fa: true }, 401); }
+			if (t.st !== 200) { if (b.code) await H.admFail(aip, aua, apl, '登录', '两步验证码错误'); return J({ error: b.code ? t.error : '要输入两步验证码', need2fa: true }, 401); }
 			await H.loginLog({ k: 'admin', who: '管理后台', ok: true, why: '登录成功', ip: aip, ua: aua, place: apl });
 			try { await H.admLoginSeen(aip, aua, apl); } catch (e) {}
 			await H.admTouch();
@@ -1896,7 +1896,7 @@ export async function hubFetch(req, env) {
 		}
 		// 请求头里带的验证码不对 / 被别处用过：跟密钥错一样计数（同一个 IP 15 分钟 10 次就锁），防止有密钥的人一直猜验证码
 		const tc = await H.tfaCheck(req.headers.get('x-adm-sess') || '', req.headers.get('x-adm-otp') || '', aip);
-		if (tc !== true) { if (tc === 'bad') await H.admFail(aip, aua, apl, p, '两步验证码不对'); return J({ error: '要重新登录（两步验证）', need2fa: true }, 401); }
+		if (tc !== true) { if (tc === 'bad') await H.admFail(aip, aua, apl, p, '两步验证码错误'); return J({ error: '要重新登录（两步验证）', need2fa: true }, 401); }
 		await H.admTouch();
 		{ const hx = await helpAdmin(req, a, H, body); if (hx) return hx; }
 		const vx = await v5Admin(req, a, H, body, u, env);
@@ -2029,13 +2029,13 @@ export async function hubFetch(req, env) {
 	// 路由器装完补丁报一次（成没成、失败原因）：有一台装失败就暂停分批推送（用户 11/28）
 	if (p === '/api/router/hotrep' && req.method === 'POST') { const { st, ...rest } = await H.hotRep(await body(), req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/router/hotchk' && req.method === 'POST') { const { st, ...rest } = await H.hotChk(await body(), req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
-	if (p.startsWith('/dl/h/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/h\/([^/]+)\/([^/]+)$/.exec(p); return m ? hotDl(env, m[1], m[2]) : J({ error: '没有这个文件' }, 404); }
+	if (p.startsWith('/dl/h/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/h\/([^/]+)\/([^/]+)$/.exec(p); return m ? hotDl(env, m[1], m[2]) : J({ error: '文件不存在' }, 404); }
 	if (p === '/api/changelog' && req.method === 'GET') return changelogApi(env);
 	if (p === '/api/app/version') return /^curl\//i.test(req.headers.get('user-agent') || '') ? routerVersion(env) : appVersion(env);
 	if (p === '/app/router-panel.apk' && req.method === 'GET') return appApk(env);
 	if (p.startsWith('/dl/cfd/') && (req.method === 'GET' || req.method === 'HEAD')) return dlCfd(env, p.slice(8));
 	// 6.0 第 58 项：尝鲜版（指定版本）的安装包：/dl/t/v6.0.2/文件名，只转发 GitHub 上这个版本的发布文件（路由器照样验签）
-	if (p.startsWith('/dl/t/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/t\/(v\d+\.\d+\.\d+)\/([^/]+)$/.exec(p); return m ? dlFile(env, m[2], m[1]) : J({ error: '没有这个文件' }, 404); }
+	if (p.startsWith('/dl/t/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/t\/(v\d+\.\d+\.\d+)\/([^/]+)$/.exec(p); return m ? dlFile(env, m[2], m[1]) : J({ error: '文件不存在' }, 404); }
 	if (p.startsWith('/dl/') && (req.method === 'GET' || req.method === 'HEAD')) return dlFile(env, p.slice(4));
 	// 管理后台（4.0 新版）：打包好的页面和静态文件都在 site.js 里，不从任何外部网站加载东西
 	// /admin 跳到 /admin/：手机推送的后台程序只管 /admin/ 下面的页面，不带 / 打开时推送开不了
@@ -2582,7 +2582,7 @@ export async function r2Gc(env) {
 }
 const HOT_FILES = ['hot.tar.gz', 'SHA256SUMS', 'SHA256SUMS.sig2'];
 async function hotDl(env, tag, name) {
-	if (!HOT_TAG.test(tag) || !HOT_FILES.includes(name)) return J({ error: '没有这个文件' }, 404);
+	if (!HOT_TAG.test(tag) || !HOT_FILES.includes(name)) return J({ error: '文件不存在' }, 404);
 	const r = await r2Dl(env, 'r/' + tag + '/' + name, 'https://github.com/' + repoOf(env) + '/releases/download/' + tag + '/' + name, { 'content-type': name.endsWith('.gz') ? 'application/gzip' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' });
 	return r || J({ error: '还没有发布这个补丁' }, 404);
 }
@@ -2608,7 +2608,7 @@ export const DL_RE = /^(openwrt-claude-panel(?:-(?:(?:ai|noai)-(?:lite|full)|hos
 // 通用安装包（5.2 起，安装时在终端里选版本）：还没发布的旧版本里没有，就用能问版本的那个具体包顶上
 const DL_FALLBACK = { 'openwrt-claude-panel.tar.gz': 'openwrt-claude-panel-ai-full.tar.gz', 'openwrt-claude-panel-hosted.tar.gz': 'openwrt-claude-panel-hosted-ai.tar.gz' };
 async function dlFile(env, name, tag) {
-	if (!DL_RE.test(name)) return J({ error: '没有这个文件' }, 404);
+	if (!DL_RE.test(name)) return J({ error: '文件不存在' }, 404);
 	const gz = name.endsWith('.gz'), H = { 'content-type': gz ? 'application/gzip' : 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="' + name + '"', 'cache-control': 'public, max-age=600' };
 	// #115：「最新版」先换成确切的版本（v6.0.2），按版本在 R2 存一份；问不到版本照旧转发 GitHub 的 latest、不存
 	const t = tag || (await latestTag(env)), base = 'https://github.com/' + repoOf(env) + (t ? '/releases/download/' + t + '/' : '/releases/latest/download/');
@@ -2623,7 +2623,7 @@ async function dlFile(env, name, tag) {
 export const CFD_RE = /^(20\d\d\.\d{1,2}\.\d{1,3})\/cloudflared-linux-(arm64|arm|amd64|386)$/;
 async function dlCfd(env, rest) {
 	const m = CFD_RE.exec(rest);
-	if (!m) return J({ error: '没有这个文件' }, 404);
+	if (!m) return J({ error: '文件不存在' }, 404);
 	const url = 'https://github.com/cloudflare/cloudflared/releases/download/' + m[1] + '/cloudflared-linux-' + m[2];
 	const h = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="cloudflared-linux-' + m[2] + '"', 'cache-control': 'public, max-age=2592000, immutable' };
 	// #115：R2 存一份（r/cfd/版本/cloudflared-linux-架构）
@@ -2697,7 +2697,7 @@ async function accountApi0(req, env, H, p, body) {
 	if (a === 'wait') return out(await H.waitJoin({ email: s(b.email), ip })); // 第 46 项：名额满了，留邮箱排队
 	if (a === 'code') return out(await H.mailCode({ email: s(b.email), kind: s(b.kind), ip }));
 	const dev = { ua: uaLabel(req.headers.get('user-agent')), place: placeOf(req.cf) };
-	// 6.0 第 71 项：App 里不输密码，只能授权（在浏览器里确认，或者用登录着的手机扫码）
+	// 6.0 第 71 项：App 里不输密码，只能授权（在浏览器里确认，或者用已登录的手机扫码）
 	if (appStrict(req.headers.get('user-agent')) && ['register', 'login', 'login2', 'reset'].includes(a)) return J({ error: 'App 里不能输密码：点「登录或注册」，在弹出的页面里确认', app: true }, 403);
 	if (a === 'app_start') return out(await H.appStart({ ip, dev }));
 	if (a === 'app_poll') return out(await H.appPoll({ code: s(b.code), key: s(b.key), dev }));
@@ -2719,7 +2719,7 @@ async function accountApi0(req, env, H, p, body) {
 	if (a === 'brief') return J({ ok: true, ...(await H.brief(me.uid)) });
 	if (a === 'profile') return out(await H.setProfile(me.uid, { name: b.name === undefined ? undefined : s(b.name), avatar: b.avatar === undefined ? undefined : s(b.avatar), layout: b.layout === undefined ? undefined : b.layout }));
 	if (a === 'fb') return out(await H.accountFb(me.uid, me.email));
-	// 6.0 第 63 项：登录着的设备和完整邮箱只在「账号设置」里确认本人（邮箱验证码）后给
+	// 6.0 第 63 项：已登录的设备和完整邮箱只在「账号设置」里确认本人（邮箱验证码）后给
 	if (a === 'sessions') { if (!(await H.webSudoOk(sid))) return J({ error: '要先确认是你本人（邮箱验证码）', sudo: true }, 403); const r = await H.sessions(me.uid, sid); if (r.st === 200) r.email = me.email; return out(r); }
 	if (a === 'session_out') return out(await H.sessionOut(me.uid, sid, s(b.id)));
 	if (a === 'sessions_out_others') return out(await H.sessionsOutOthers(me.uid, sid, did));

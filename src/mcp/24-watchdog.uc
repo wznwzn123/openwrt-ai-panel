@@ -96,7 +96,7 @@ P.push_id = function() {
 };
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
-	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('读取不到设备的 MAC 地址 无法暂停');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('无法读取设备的 MAC 地址 无法暂停');
 	// 6.0 第 45 项：有 iptables 用 iptables，只有 nftables 用 nft；两个都没有就说清楚
 	if (!stat('/usr/sbin/iptables') && !stat('/usr/sbin/nft') && !getenv('CMCP_PAUSE_NFT')) compat_die('pause', '路由器没有 iptables 和 nft 无法使用暂停上网');
 	let f = '/etc/claude-mcp/pause.json', p = cmcp_readj(f, {}), e = p[mac] ?? {};

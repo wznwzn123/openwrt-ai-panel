@@ -26,13 +26,13 @@ const call = async (c, path, b, { ua = UA.edgeAndroid, cf } = {}) => {
 	let j = {}; try { j = await res.json(); } catch (e) {} return { st: res.status, ...j };
 };
 let T = Date.now(); Date.now = () => T;
-// 6.0 第 63 项：登录着的设备要先确认本人（邮箱验证码）才给；这里的 sess() 没确认就先确认一次（不动 MAILS 里已经有的）
+// 6.0 第 63 项：已登录的设备要先确认本人（邮箱验证码）才给；这里的 sess() 没确认就先确认一次（不动 MAILS 里已经有的）
 const sudoJ = async (c) => { T += 61e3; /* 同一个账号 1 分钟只能发一次验证码 */ const n0 = MAILS.length; await call(c, '/api/account/sudo_code', {}); const m = MAILS.slice(n0).pop(); MAILS.length = n0; const code = (/验证码 (\d{6})/.exec((m && m.subject) || '') || [])[1] || ''; return call(c, '/api/account/sudo', { code }); };
 const sess = async (c) => { let r = await call(c, '/api/account/sessions'); if (r.st === 403 && r.sudo) { await sudoJ(c); r = await call(c, '/api/account/sessions'); } return r; };
 
 const A = jar(); await call(A, '/api/account/register', { email: 'alice@x.com', password: 'abcdefgh1' }, { cf: { city: 'Taipei', country: 'TW' } });
 env.RESEND_API_KEY = 're_x'; env.NEW_DEVICE_CODE = '0'; // 这里测的是会话和登录提醒；新设备验证码在 test_account 里测
-ok('没确认本人：登录着的设备不给（6.0 第 63 项）', (await (async () => { const r = await call(A, '/api/account/sessions'); return r.st === 403 && r.sudo === true && !r.list; })()));
+ok('没确认本人：已登录的设备不给（6.0 第 63 项）', (await (async () => { const r = await call(A, '/api/account/sessions'); return r.st === 403 && r.sudo === true && !r.list; })()));
 let L = (await sess(A)).list;
 ok('确认本人后：设备列表和完整邮箱一起给', (await call(A, '/api/account/sessions')).email === 'alice@x.com');
 ok('注册后：列出这台设备（安卓手机 · Edge、台湾 · Taipei），标着「这台设备」', L.length === 1 && L[0].ua === '安卓手机 · Edge' && L[0].place === '台湾 · Taipei' && L[0].cur === true && L[0].at > 0, JSON.stringify(L));
@@ -103,7 +103,7 @@ ok('设了 LOGIN_ALERT=0：不发提醒邮件', MAILS.length === 0);
 	const H = env.H.get('hub'), uid = (await H.ctx.storage.get('e:alice@x.com'));
 	const u = await H.ctx.storage.get('u:' + uid), orphan = 'q'.repeat(32);
 	await H.ctx.storage.put('s:' + orphan, { uid, h: 1, exp: T + 10 * 86400e3, kid: 'k', at: T, last: T });
-	ok('[20 个上限] 不在「登录着的设备」列表里的登录（比如以前被挤出去的）：不认', (await call({ sid: orphan }, '/api/account/me')).st === 401);
+	ok('[20 个上限] 不在「已登录的设备」列表里的登录（比如以前被挤出去的）：不认', (await call({ sid: orphan }, '/api/account/me')).st === 401);
 	ok('[20 个上限] 列表最多 20 个', (await H.ctx.storage.get('u:' + uid)).sids.length === 20 && u.sids.length === 20);
 }
 

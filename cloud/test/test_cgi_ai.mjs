@@ -1,4 +1,4 @@
-// 6.0 第 11 项：AI 能做什么——只读 / 危险操作要手机确认（默认）/ 完全放开；「只看」的命令直接执行
+// 6.0 第 11 项：AI 的权限——只读 / 危险操作要手机确认（默认）/ 完全放开；「只看」的命令直接执行
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_ai.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -132,7 +132,7 @@ ok('完全放开：跟以前一样直接执行', fs.existsSync(MARK) && pushes()
 // ---- 改档位：要先确认本人 ----
 setConf({});
 r = await panel('ai_mode', { mode: 'full' });
-ok('面板改「AI 能做什么」：没确认本人不行', /请先验证身份/.test(r.error?.message || ''), JSON.stringify(r));
+ok('面板改「AI 的权限」：没确认本人不行', /请先验证身份/.test(r.error?.message || ''), JSON.stringify(r));
 fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(24)]: { exp: Math.floor(Date.now() / 1000) + 600, dev: '', kind: 'local' } }));
 r = await panel('ai_mode', { mode: 'nope', sudo: 's'.repeat(24) });
 ok('乱填的档位：拒绝', /仅支持/.test(r.error?.message || ''), JSON.stringify(r));

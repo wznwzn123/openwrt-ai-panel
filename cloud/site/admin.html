@@ -106,7 +106,7 @@ async function api(method, path, body, again) {
 		})().finally(() => setTimeout(() => { TFA = null; }, 0));
 		if (await TFA) return api(method, path, body, true);
 	}
-	if (r.status === 401) { logout(); throw new Error(j.need2fa ? '两步验证码不对' : '管理员密钥不对'); }
+	if (r.status === 401) { logout(); throw new Error(j.need2fa ? '两步验证码错误' : '管理员密钥不对'); }
 	if (!r.ok) throw new Error(j.error || '出错了（' + r.status + '）');
 	return j;
 }

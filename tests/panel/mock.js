@@ -384,11 +384,11 @@ function pinCheck(lkp) {
 }
 const WD = { cleared: false, base: Math.floor(Date.now() / 1000) };
 // 云端监测（Cloudflare Worker）的模拟返回
-const LABEL = { ok: '一切正常', partial: '在线，但有问题', tunnel: '隧道断开', noreport: '路由器报告中断', power: '路由器断电或死机', net: '家里断网', down: '路由器离线', wait: '等待数据' };
+const LABEL = { ok: '一切正常', partial: '在线 有异常', tunnel: '隧道断开', noreport: '路由器报告中断', power: '路由器断电或死机', net: '家里断网', down: '路由器离线', wait: '等待数据' };
 function cloudStatus(mode, tablet = true) {
 	const now = Date.now(), m = 60e3;
 	const st = {
-		ok: { state: 'ok', since: now - 3600e3, msg: '路由器在线，一切正常' },
+		ok: { state: 'ok', since: now - 3600e3, msg: '路由器在线 一切正常' },
 		power: { state: 'power', since: now - 7 * m, outStart: now - 7 * m, msg: '平板还在报告，家里宽带是好的；可能是路由器断电、死机，或它和中兴路由器之间的网线断了' },
 		net: { state: 'net', since: now - 4 * m, outStart: now - 9 * m, msg: '路由器和平板都没有报告；可能是宽带、光猫或中兴路由器出了问题，也可能是家里停电' },
 		tunnel: { state: 'tunnel', since: now - 2 * m, outStart: now - 2 * m, msg: '路由器本身正常，但隧道断了（面板和 Claude 暂时连不上，看门狗会自动修）' },

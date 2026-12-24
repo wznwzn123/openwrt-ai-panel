@@ -72,7 +72,7 @@ const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if 
 	await page.click('#runChips [data-run="fake-ip-tun"]'); await okBtn(); await page.waitForTimeout(300);
 	ok('切换运行模式 → run_mode', since(i).some((c) => c.m === 'panel/run_mode' && c.p.mode === 'fake-ip-tun'));
 	ok('IP 自动检测显示国内和海外', (await page.textContent('#ipList')).includes('国内') && (await page.textContent('#ipList')).includes('海外'));
-	ok('网站检查自动显示结果', (await page.textContent('#siteTiles')).includes('打不开'));
+	ok('网站检查自动显示结果', (await page.textContent('#siteTiles')).includes('无法打开'));
 	// 12/03 起概览的流媒体检测跟出口 IP、网站一起走共用的 netcheck（jobs 带 unl、services 是要测的服务），不再直接调 panel/unlock
 	ok('解锁自动检测 → netcheck 带 unl', calls.some((c) => c.m === 'panel/netcheck' && (c.p.jobs || []).includes('unl') && (c.p.services || []).includes('claude')), JSON.stringify(calls.filter((c) => c.m === 'panel/netcheck').map((c) => c.p)));
 	i = calls.length;

@@ -124,7 +124,7 @@ async function openAt(page, url) {
 		ok(tag + '完全连不上时也能打开', s.app && s.st === '手机网络问题', JSON.stringify(s));
 		// 断线时切到断线记录页
 		await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(800);
-		ok(tag + '断线时能查看断线记录页', (await page.textContent('#wdBody')).includes('现在无法连接路由器'));
+		ok(tag + '断线时能查看断线记录页', (await page.textContent('#wdBody')).includes('当前无法连接路由器'));
 		// 恢复后：错误页没有被缓存，新版本能更新进来
 		S.mode = 'ok'; S.marker = upgrade ? 'C' : 'B';
 		// 模拟断网时服务器把连接直接掐断了：恢复后把残留的连接都关掉，让测试浏览器重新连（真手机断网恢复时系统也会重置连接）

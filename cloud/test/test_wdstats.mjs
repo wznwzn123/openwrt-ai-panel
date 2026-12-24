@@ -23,24 +23,24 @@ const { evState, wdItems } = mod;
 const { reasonKey, wdAggregate } = await import('../wdstats.js');
 
 /* ---------- 1. 以前的事件没记 st / key：从文字认 ---------- */
-ok('[认事件] 「在线，但有问题：DNS、隧道 有问题（…）」→ partial dns,tun', JSON.stringify(evState({ kind: 'cloud', msg: '在线，但有问题：DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' })) === JSON.stringify({ st: 'partial', key: 'dns,tun', why: 'DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' }));
+ok('[认事件] 「在线 有异常：DNS、隧道 有问题（…）」→ partial dns,tun', JSON.stringify(evState({ kind: 'cloud', msg: '在线 有异常：DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' })) === JSON.stringify({ st: 'partial', key: 'dns,tun', why: 'DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' }));
 ok('[认事件] 「路由器离线：…」→ down；「恢复正常（…）」→ ok；平板的不算', evState({ kind: 'cloud', msg: '路由器离线：可能断电' }).st === 'down' && evState({ kind: 'cloud', msg: '恢复正常（持续了 3 分钟）' }).st === 'ok' && evState({ kind: 'tablet', msg: '平板停止报告了' }) === null);
-ok('[认事件] 新事件直接用 st / key', evState({ kind: 'cloud', st: 'partial', key: 'wan', msg: '在线，但有问题：宽带 有问题' }).key === 'wan');
+ok('[认事件] 新事件直接用 st / key', evState({ kind: 'cloud', st: 'partial', key: 'wan', msg: '在线 有异常：宽带 有问题' }).key === 'wan');
 ok('[原因分组] 数字算一种、去掉图标', reasonKey('⚠️ 内存只剩 23MB') === reasonKey('内存只剩 31MB') && reasonKey('⚠️ 内存只剩 23MB') === '内存只剩 NMB');
 
 /* ---------- 2. 拆成一条条 ---------- */
 const M = 60e3, t0 = 1e12;
 const ev = [ // 存的时候新的在前
 	{ t: t0 + 50 * M, kind: 'cloud', msg: '恢复正常（持续了 10 分钟）' },
-	{ t: t0 + 40 * M, kind: 'cloud', msg: '在线，但有问题：DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' },
-	{ t: t0 + 30 * M, kind: 'cloud', msg: '在线，但有问题：DNS 有问题' },
+	{ t: t0 + 40 * M, kind: 'cloud', msg: '在线 有异常：DNS、隧道 有问题（隧道程序在运行，但连不上 Cloudflare）' },
+	{ t: t0 + 30 * M, kind: 'cloud', msg: '在线 有异常：DNS 有问题' },
 	{ t: t0 + 20 * M, kind: 'cloud', msg: '路由器离线：可能断电，也可能家里断网（没有平板作证，暂时分不清是哪一种）', from: (t0 + 15 * M) / 1000 },
 	{ t: t0 + 5 * M, kind: 'tablet', msg: '平板开始报告' },
 ];
 let it = wdItems({ ev, s: { state: 'ok', since: t0 + 50 * M } }, t0 + 60 * M);
 const byk = (k) => it.filter((x) => x.k === k);
 ok('[拆] 离线：从最后一次听到路由器（from）到下一次变化', byk('down').length === 1 && byk('down')[0].t === t0 + 15 * M && byk('down')[0].e === t0 + 30 * M, JSON.stringify(byk('down')));
-ok('[拆] DNS：从出现到消失（两条「在线，但有问题」连着算一次）', byk('p_dns').length === 1 && byk('p_dns')[0].t === t0 + 30 * M && byk('p_dns')[0].e === t0 + 50 * M, JSON.stringify(byk('p_dns')));
+ok('[拆] DNS：从出现到消失（两条「在线 有异常」连着算一次）', byk('p_dns').length === 1 && byk('p_dns')[0].t === t0 + 30 * M && byk('p_dns')[0].e === t0 + 50 * M, JSON.stringify(byk('p_dns')));
 ok('[拆] 隧道程序：40 分到 50 分，原因带上', byk('p_tun').length === 1 && byk('p_tun')[0].t === t0 + 40 * M && byk('p_tun')[0].e === t0 + 50 * M && /连不上 Cloudflare/.test(byk('p_tun')[0].d));
 it = wdItems({ ev: ev.slice(1), s: { state: 'partial', key: 'dns,tun', since: t0 + 40 * M }, rep: { dns: 'down' } }, t0 + 60 * M);
 ok('[拆] 现在还没好的：e = 0', byk('p_dns')[0].e === 0 && byk('p_tun')[0].e === 0);

@@ -63,7 +63,7 @@ const lay = (page) => page.evaluate(() => {
 		const pop = await popP; await W(2200);
 		ok('打开：新标签页先开好，官网切好后跳到通行证地址' + T, S.calls.some((c) => c.m === 'xp_open' && c.p.id === 'agh') && /fake-x\?port=3000/.test(pop.url()), pop.url());
 		await pop.close();
-		ok('顶上写「已开启 AdGuard Home」，能关掉；这一行标「正在用」' + T, /已开启 AdGuard Home/.test(await page.textContent('#xpBody')) && /正在用/.test(await page.textContent('#xpBody')) && await page.isVisible('#xpClose'));
+		ok('顶上写「已开启 AdGuard Home」，能关掉；这一行标「正在用」' + T, /已开启 AdGuard Home/.test(await page.textContent('#xpBody')) && /正在使用/.test(await page.textContent('#xpBody')) && await page.isVisible('#xpClose'));
 		l = await lay(page); ok('开着时不错位' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `xpage-open-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#xpClose'); await W(400);
@@ -106,7 +106,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('打开设备：新标签页跳到这台设备' + T, S.calls.some((c) => c.m === 'xp_open' && c.p.dev === 'd1') && /fake-x\?port=192\.168\.1\.20:5000/.test(pop2.url()), pop2.url());
 		await pop2.close();
 		td = await page.textContent('#xpBody');
-		ok('顶上写「已开启 DS920+」，路由器上的页面不再标「正在用」' + T, /已开启 DS920\+/.test(td) && !/正在用/.test(td));
+		ok('顶上写「已开启 DS920+」，路由器上的页面不再标「正在用」' + T, /已开启 DS920\+/.test(td) && !/正在使用/.test(td));
 		await page.screenshot({ path: path.join(SHOT, `xpage-dev-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		await page.click('[data-xdd="d2"]'); await W(300);
 		ok('删设备前确认：不影响设备本身' + T, /删除「客厅摄像头一个特别长的名字」/.test(await page.textContent('.modal')) && /不影响设备本身/.test(await page.textContent('.modal')));
@@ -138,7 +138,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.evaluate(() => { const f = document.createElement('iframe'); f.id = 'lf'; f.src = '/fake-luci'; f.style.cssText = 'position:fixed;inset:60px 0 0 0;width:100%;height:80%;z-index:99;background:#fff'; document.body.appendChild(f); });
 		await W(400);
 		const fr = page.frame({ url: /fake-luci/ });
-		ok('原版后台里嵌着的终端（路由器:7681）：先写「正在开启…」', fr && /正在开启…/.test(await fr.textContent('body')));
+		ok('原版后台里嵌着的终端（路由器:7681）：先写「正在开启…」', fr && /正在打开…|正在开启…/.test(await fr.textContent('body')));
 		await W(2500);
 		ok('官网切好后在原处打开（不另开标签页），地址换成远程页面的', S.calls.some((c) => c.m === 'xp_open' && c.p.port === 7681 && c.p.https === false) && /fake-x\?port=7681/.test(await fr.getAttribute('iframe#tt', 'src') || '') && /端口 7681/.test(await page.frame({ url: /fake-x\?port=7681/ })?.textContent('body') || ''), JSON.stringify(S.calls.filter((c) => c.m === 'xp_open')));
 		await page.screenshot({ path: path.join(SHOT, 'xpage-lfull.png') });

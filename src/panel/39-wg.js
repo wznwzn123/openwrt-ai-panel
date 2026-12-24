@@ -7,7 +7,7 @@ async function loadWg() {
 	setStatus(true, '在线');
 	wgRender();
 }
-const wgAgo = (t) => (t ? ago(new Date(t * 1000).toISOString()) + '连过' : '未连接过');
+const wgAgo = (t) => (t ? ago(new Date(t * 1000).toISOString()) + '连接' : '未连接过');
 const wgMB = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB');
 function wgRender() {
 	const d = WGP.d;

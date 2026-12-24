@@ -41,14 +41,14 @@ function edProgress(to, id, lan) {
 			let s;
 			try { s = await P('edition_state', {}, 6000); miss = 0; } catch (e) {
 				// 换成本地版、手机不在家：隧道停了，连不上是正常的
-				if (to === 'local' && remote && ++miss >= 2) return end(true, `隧道已停止 手机在外面无法连接路由器\n切换完成后推送通知<br>以后连接家里 Wi-Fi 时打开 <b>${esc(lan ? lan.url : 'http://路由器地址:906/panel/')}</b> 或在官网「我的路由器」中点按「打开面板」`);
+				if (to === 'local' && remote && ++miss >= 2) return end(true, `隧道已停止 手机在外面无法连接路由器<br>切换完成后推送通知<br>以后连接家里 Wi-Fi 时打开 <b>${esc(lan ? lan.url : 'http://路由器地址:906/panel/')}</b> 或在官网「我的路由器」中点按「打开面板」`);
 				return;
 			}
 			const j = s && s.job;
 			if (!j || j.id !== id) return;
 			if (j.state === 'run') { M.innerHTML = `<span class="spin">↻</span> ${esc(j.msg || '正在切换')}`; return; }
 			if (j.state === 'ok') return end(true, esc(j.msg || ''));
-			end(false, `${ED_STEP[j.step] ? '<b>' + esc(ED_STEP[j.step]) + '</b>：' : ''}${esc(j.msg || '')}${/已退回/.test(j.msg || '') ? '' : '<br>已退回' + esc(edN(edNow()) || '原来的版本') + ' '}路由器正常使用`);
+			end(false, `${ED_STEP[j.step] ? '<b>' + esc(ED_STEP[j.step]) + '</b> ' : ''}${esc(j.msg || '')}${/已退回/.test(j.msg || '') ? '' : '<br>已退回' + esc(edN(edNow()) || '原来的版本') + ' '}路由器正常使用`);
 		};
 		const tm = setInterval(tick, 2000);
 		setTimeout(tick, 800);
@@ -59,7 +59,7 @@ function edProgress(to, id, lan) {
 function edNoaiHint() {
 	if (edNow() !== 'noai' || ME_ROLE.role === 'sub' || store.get('rp_noaihint')) return;
 	store.set('rp_noaihint', '1');
-	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI\n本地版仅限连接家里 Wi-Fi 时打开 比现在节省约 30 MB\n不切换也可继续使用</p>
+	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI<br>本地版仅限连接家里 Wi-Fi 时打开 比现在节省约 30 MB<br>不切换也可继续使用</p>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">不切换</button><button class="btn primary" data-v="go">查看</button></div>`, null, { compact: true }).then((v) => { if (v === 'go') edSheet(); });
 }
 // 托管服务到期 / 停用（路由器上也挡住了，只能看状态、输续期码）
@@ -68,7 +68,7 @@ function svcOffPop(msg) {
 	if (SVC_POP) return;
 	SVC_POP = true;
 	const exp = /到期/.test(msg || ''), hub = store.get('rp_hub') || '';
-	const body = String(msg || '').replace(/^托管服务(到期|停用)了[，：]?/, '').replace(/^这台路由器的托管服务停用了[，：]?/, '');
+	const body = String(msg || '').replace(/^托管服务已?(到期|停用)了?[，： ]?/, '').replace(/^(?:这台)?路由器的托管服务已?停用了?[，： ]?/, '');
 	modal(`<h3>${exp ? '托管服务已到期' : '托管服务已停用'}</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">${esc(body)}</p>
 		${exp ? `<input class="input" data-code placeholder="续期码" autocapitalize="characters" spellcheck="false" style="margin-top:12px"><div class="formerr hidden" data-err></div>
 		<div class="btngrid" style="margin:12px 0 0">${hub ? `<a class="btn" href="${esc(hub + '/app')}" target="_blank" rel="noopener">在官网续期</a>` : '<button class="btn" data-again>已续期 重新核对</button>'}<button class="btn primary" data-renew>输入续期码</button></div>

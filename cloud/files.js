@@ -44,28 +44,28 @@ export function installFiles(Hub) {
 		async _fileStart({ owner, ctx, name, size, type, ip }) {
 			size = Math.floor(+size || 0);
 			if (!(size > 0)) return { st: 400, error: '文件是空的' };
-			if (size > FILE_MAX) return { st: 400, error: '文件太大了：最大 200MB' };
+			if (size > FILE_MAX) return { st: 400, error: '文件过大 最大 200 MB' };
 			if (!['chat', 'fb', 'ann'].includes(ctx)) return { st: 400, error: '不支持' };
 			const now = Date.now(), day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
 			// 匿名对话的身份是 a + 编号；管理员（admin）也是 a 开头，以前被当成匿名的：最后 2GB 用不了、正在传的算进匿名的 1GB（12/07 全面检查顺带查出）
 			const pend = await this._filePend(now), anon = owner[0] === 'a' && owner !== 'admin';
 			const tot = (await this.ctx.storage.get('m:fbytes')) || 0;
-			if (tot + size > TOTAL_BYTES - (anon ? KEEP_FREE : 0) + (owner === 'admin' ? ADMIN_EXTRA : 0)) return { st: 507, error: '文件存储快满了，暂时发不了文件，先发文字吧' };
+			if (tot + size > TOTAL_BYTES - (anon ? KEEP_FREE : 0) + (owner === 'admin' ? ADMIN_EXTRA : 0)) return { st: 507, error: '文件存储空间不足 暂时只能发送文字' };
 			const gk = owner === 'admin' ? '' : 'fo:' + grpOf(owner), gb = (gk && (await this.ctx.storage.get(gk))) || 0;
-			if (gk && gb + size > OWN_BYTES) return { st: 429, error: '这台路由器存着的文件到 2GB 了（每个文件留 30 天），过几天再发' };
+			if (gk && gb + size > OWN_BYTES) return { st: 429, error: '这台路由器的文件已达 2 GB（每个文件保留 30 天） 请几天后再发送' };
 			let ak = '', aq = null;
 			if (anon) {
 				const ap = pend.filter((x) => x.anon).reduce((n, x) => n + x.size, 0);
 				ak = 'fq:anon:' + day; aq = (await this.ctx.storage.get(ak)) || { n: 0, b: 0 };
-				if (ap + size > ANON_PEND || aq.b + size > ANON_DAY) return { st: 429, error: '现在发文件的人太多了，过一会儿再发' };
+				if (ap + size > ANON_PEND || aq.b + size > ANON_DAY) return { st: 429, error: '发送文件的人数过多 请稍后重试' };
 			}
 			if (owner !== 'admin') {
 				const mn = anon ? ANON_N : DAY_N, mb = anon ? ANON_BYTES : DAY_BYTES;
 				// 每台路由器的额度：家人各自的对话（d路由器.账号）也算在这台路由器头上
 				const qk = 'fq:' + grpOf(owner) + ':' + day, q = (await this.ctx.storage.get(qk)) || { n: 0, b: 0 };
-				if (q.n + 1 > mn || q.b + size > mb) return { st: 429, error: `今天发的文件太多了（每天最多 ${mn} 个、${anon ? '300MB' : '1GB'}），明天再发` };
+				if (q.n + 1 > mn || q.b + size > mb) return { st: 429, error: `今天发送的文件过多（每天最多 ${mn} 个、${anon ? '300MB' : '1GB'}） 请明天再发送` };
 				const ig = ipGroup(ip), ik = ig ? 'fq:ip:' + ig + ':' + day : '', iq = (ik && (await this.ctx.storage.get(ik))) || { n: 0, b: 0 };
-				if (ik && (iq.n + 1 > IP_N || iq.b + size > IP_BYTES)) return { st: 429, error: '今天这个网络发的文件太多了，明天再发' };
+				if (ik && (iq.n + 1 > IP_N || iq.b + size > IP_BYTES)) return { st: 429, error: '当前网络今天发送的文件过多 请明天再发送' };
 				q.n++; q.b += size; await this.ctx.storage.put(qk, q);
 				if (ik) { iq.n++; iq.b += size; await this.ctx.storage.put(ik, iq); }
 				if (anon) { aq.n++; aq.b += size; await this.ctx.storage.put(ak, aq); }
@@ -106,7 +106,7 @@ export function installFiles(Hub) {
 			const out = [];
 			for (const id of (Array.isArray(ids) ? ids : []).slice(0, PER_MSG)) {
 				const f = await this.fileMeta(String(id));
-				if (!f || f.state !== 'ok' || f.ctx !== ctx || (f.owner !== owner && owner !== 'admin')) return { error: '有文件没传完或者用不了，重新选一下' };
+				if (!f || f.state !== 'ok' || f.ctx !== ctx || (f.owner !== owner && owner !== 'admin')) return { error: '部分文件未上传完成或不可用 请重新选择' };
 				if (!out.some((x) => x.id === f.id)) out.push({ id: f.id, name: f.name, size: f.size, type: f.type });
 			}
 			return { files: out };
@@ -153,13 +153,13 @@ function cors() { return { 'access-control-allow-origin': '*', 'access-control-a
 
 // 领上传票（对话、反馈：凭路由器钥匙，在 /api/chat 里调；公告和管理员回复：管理后台）
 export async function fileStartFor(env, H, owner, ctx, b, ip = '') {
-	if (!env.F) return { st: 503, error: '托管服务还没开文件存储，现在只能发文字和截图' };
+	if (!env.F) return { st: 503, error: '文件存储未开启 只能发送文字和截图' };
 	const r = await H.fileStart({ owner, ctx, name: String(b.name || ''), size: b.size, type: String(b.type || ''), ip: String(ip || '').slice(0, 45) });
 	if (r.st !== 200) return r;
 	try {
 		const mp = await env.F.createMultipartUpload(r.key, { httpMetadata: { contentType: r.type } });
 		await H.fileSetUpload(r.id, mp.uploadId);
-	} catch (e) { await H.fileGone([r.id]); return { st: 502, error: '文件存储暂时用不了，稍后再试' }; }
+	} catch (e) { await H.fileGone([r.id]); return { st: 502, error: '文件存储暂时不可用 请稍后重试' }; }
 	const n = Math.ceil(Math.floor(+b.size) / FILE_PART);
 	return { st: 200, ok: true, id: r.id, url: 'https://' + env.BASE_DOMAIN + '/api/up/' + r.tok, part: FILE_PART, n };
 }
@@ -173,36 +173,36 @@ export async function filesRoute(req, env, H, p) {
 	const a = p.split('/').slice(3);
 	if (p.startsWith('/api/up/')) {
 		const tok = a[0], f = await H.fileByTok(tok);
-		if (!f) return J({ error: '上传票过期了，重新选一下文件' }, 403, h);
+		if (!f) return J({ error: '上传已过期 请重新选择文件' }, 403, h);
 		const n = Math.ceil(f.size / FILE_PART);
 		if (a[1] === 'done' && req.method === 'POST') {
 			const parts = [...(f.parts || [])].sort((x, y) => x.partNumber - y.partNumber);
-			if (parts.length !== n) return J({ error: '还有没传完的部分，重新传一下' }, 400, h);
+			if (parts.length !== n) return J({ error: '文件未上传完成 请重新上传' }, 400, h);
 			try {
 				await env.F.resumeMultipartUpload(f.key, f.up).complete(parts);
 				const o = await env.F.head(f.key);
-				if (!o || o.size !== f.size) { await env.F.delete(f.key); await H.fileDone(f.id, tok, false); return J({ error: '文件大小对不上，重新传一下' }, 400, h); }
-			} catch (e) { return J({ error: '文件没存好，重新传一下' }, 502, h); }
+				if (!o || o.size !== f.size) { await env.F.delete(f.key); await H.fileDone(f.id, tok, false); return J({ error: '文件大小不匹配 请重新上传' }, 400, h); }
+			} catch (e) { return J({ error: '文件保存失败 请重新上传' }, 502, h); }
 			await H.fileDone(f.id, tok, true);
 			return J({ ok: true, id: f.id, name: f.name, size: f.size, type: f.type }, 200, h);
 		}
 		const k = Math.floor(+a[1] || 0);
 		if (req.method !== 'PUT' || !(k >= 1 && k <= n) || !req.body) return J({ error: 'not found' }, 404, h);
 		const want = k < n ? FILE_PART : f.size - FILE_PART * (n - 1), len = +(req.headers.get('content-length') || -1);
-		if (len !== want) return J({ error: '这一块的大小不对' }, 400, h);
+		if (len !== want) return J({ error: '分段大小不正确' }, 400, h);
 		try {
 			const up = await env.F.resumeMultipartUpload(f.key, f.up).uploadPart(k, req.body);
-			if (!(await H.filePart(f.id, k, up.etag))) return J({ error: '上传票过期了，重新选一下文件' }, 403, h);
-		} catch (e) { return J({ error: '这一块没传上，再试一次' }, 502, h); }
+			if (!(await H.filePart(f.id, k, up.etag))) return J({ error: '上传已过期 请重新选择文件' }, 403, h);
+		} catch (e) { return J({ error: '分段上传失败 请重试' }, 502, h); }
 		return J({ ok: true }, 200, h);
 	}
 	// 下载
 	if (req.method !== 'GET' && req.method !== 'HEAD') return J({ error: 'not found' }, 404);
 	const u = new URL(req.url), id = a[0], e = +(u.searchParams.get('e') || 0), s = u.searchParams.get('s') || '';
-	if (!ID_RE.test(id || '') || !(e > Date.now()) || s.length !== 32) return J({ error: '链接过期了：回到对话或公告里重新点一下' }, 403);
+	if (!ID_RE.test(id || '') || !(e > Date.now()) || s.length !== 32) return J({ error: '链接已过期 请返回对话或公告重新打开' }, 403);
 	const key = await H.fileKey(), want = await hmac(key, id + '.' + e);
 	let diff = 0; for (let i = 0; i < 32; i++) diff |= want.charCodeAt(i) ^ s.charCodeAt(i);
-	if (diff) return J({ error: '链接不对' }, 403);
+	if (diff) return J({ error: '链接无效' }, 403);
 	const f = await H.fileMeta(id);
 	if (!f || f.state !== 'ok') return J({ error: '文件已经过期删除了（用户发的文件只留 30 天）' }, 404);
 	const o = await env.F.get(f.key, { range: req.headers });

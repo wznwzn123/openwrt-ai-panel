@@ -25,7 +25,7 @@ function ownRender() {
 		box.innerHTML = `<section class="card" style="margin-top:12px"><div class="ownrow"><span><b>等待主账号确认</b><span class="muted">${pend.map(([m]) => esc(nm(m))).join('、')}</span></span></div></section>`;
 		return;
 	}
-	box.innerHTML = `<div class="sectitle"><b>家人认领的设备</b><span class="pill warnc">${pend.length} 台等待确认</span></div><section class="card list">${pend.map(([mac, e]) => `<div class="ownrow" data-om="${esc(mac)}"><span><b>${esc(nm(mac))}</b><span class="muted">${esc(ownName(e.uid))}申请认领</span></span><span class="ownbtn"><button class="btn sm" data-oa="no">不是</button><button class="btn sm primary" data-oa="ok">确认</button></span></div>`).join('')}</section>`;
+	box.innerHTML = `<div class="sectitle"><b>家人认领的设备</b><span class="pill warnc">${pend.length} 台等待确认</span></div><section class="card list">${pend.map(([mac, e]) => `<div class="ownrow" data-om="${esc(mac)}"><span><b>${esc(nm(mac))}</b><span class="muted">${esc(ownName(e.uid))}申请认领</span></span><span class="ownbtn"><button class="btn sm" data-oa="no">拒绝</button><button class="btn sm primary" data-oa="ok">确认</button></span></div>`).join('')}</section>`;
 	if (!MP.mem) ownMembers().then((m) => { if (m) ownRender(); });
 }
 $('ownBox').addEventListener('click', (e) => {

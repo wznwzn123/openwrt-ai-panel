@@ -9,7 +9,7 @@ async function loadSvcsw() {
 }
 const sswSw = (k, on, t) => `<span class="sw"><input type="checkbox" data-ss="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></span>`;
 const sswRow = (t, sub, right) => `<div class="kv aswon"><span><b>${t}</b>${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</span>${right || '<i></i>'}</div>`;
-const sswSt = (x) => (!x.on ? '关着' : x.run ? '运行中' : '已开启 未运行');
+const sswSt = (x) => (!x.on ? '已关闭' : x.run ? '运行中' : '已开启 未运行');
 const sswNo = (pkg, q) => (pkg === false ? '<span class="muted" style="font-size:13px">软件源中没有</span>' : `<button class="btn sm" data-ssget="${esc(pkg || q)}" type="button">在软件中心安装</button>`);
 function sswRender() {
 	const d = SSW.d;

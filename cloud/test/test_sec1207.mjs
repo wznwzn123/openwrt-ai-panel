@@ -162,7 +162,7 @@ const HOSTED = await reg(await mkInv(1), '10.0.1.1');
 	for (let day = 0; day < 2; day++) { for (let i = 0; i < 5; i++) { const r = await start(owner, 200 * MB); if (r.st === 200) { ids.push(r.id); await hub().fileDone(r.id, r.tok, true); } } T += DAY; }
 	ok('M4 两天传了 2GB（每天 1GB）', ids.length === 10, ids.length);
 	let r = await start(owner + '.familyuid01', 100 * MB);
-	ok('M4 第三天：这台存着的到 2GB，家人也不能再传', r.st === 429 && /2GB/.test(r.error), JSON.stringify(r));
+	ok('M4 第三天：这台存着的到 2GB，家人也不能再传', r.st === 429 && /2 GB/.test(r.error), JSON.stringify(r));
 	r = await start('admin', 200 * MB);
 	ok('M4 管理员照样能传', r.st === 200, JSON.stringify(r));
 	await hub().fileGone(ids.slice(0, 2));

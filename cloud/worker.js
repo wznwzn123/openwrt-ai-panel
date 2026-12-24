@@ -28,7 +28,7 @@ export async function probeFetch(url, now) {
 
 const LABEL = {
 	ok: '一切正常',
-	partial: '在线，但有问题',
+	partial: '在线 有异常',
 	tunnel: '隧道断开',
 	noreport: '路由器报告中断',
 	power: '路由器断电或死机',
@@ -48,31 +48,31 @@ export function judge({ r, t, probe }, now) {
 	const tFresh = !!(t && now - t.last < STALE);
 	const tunDown = !!(probe && probe.fail >= PROBE_FAILS);
 	const probeOk = !!(probe && probe.fail === 0 && probe.at);
-	if (!r && !probe) return { state: 'wait', msg: '还没收到路由器的报告' };
+	if (!r && !probe) return { state: 'wait', msg: '未收到路由器的报告' };
 	if (rFresh && !tunDown) {
 		const bad = Object.keys(NAMES).filter((k) => r.rep && r.rep[k] && r.rep[k] !== 'ok');
 		if (bad.length) return { state: 'partial', msg: bad.map((k) => NAMES[k]).join('、') + ' 有问题' + (r.rep.tcause ? '（' + r.rep.tcause + '）' : ''), key: bad.join(',') };
-		return { state: 'ok', msg: '路由器在线，一切正常' };
+		return { state: 'ok', msg: '路由器在线 一切正常' };
 	}
 	// 隧道断了：只有在隧道开始失败「之后」路由器还发过心跳，才说明路由器本身是好的；否则可能是刚断电，先等心跳过期再判断
 	if (rFresh && tunDown && r.last < (probe.firstFail || 0) - 5000) return null;
-	if (rFresh && tunDown) return { state: 'tunnel', msg: '路由器本身正常，但隧道断了（面板和 AI 暂时连不上，看门狗会自动修）' + (r.rep && r.rep.tcause ? '。路由器报告：' + r.rep.tcause : '') };
+	if (rFresh && tunDown) return { state: 'tunnel', msg: '路由器正常 隧道已断开（面板和 AI 暂时无法连接 看门狗会自动修复）' + (r.rep && r.rep.tcause ? ' 路由器报告 ' + r.rep.tcause : '') };
 	// 路由器没心跳了
-	if (!tunDown && probeOk) return { state: 'noreport', msg: '路由器能连上，但它的报告发不出来（可能是代理节点或 DNS 出了问题）' };
+	if (!tunDown && probeOk) return { state: 'noreport', msg: '路由器可连接 但报告无法发送（可能是代理节点或 DNS 异常）' };
 	if (!tunDown) return null; // 隧道只失败了 1 次，还没确定，保持原状态等下一次探测
-	if (tKnown && tFresh) return { state: 'power', msg: '备用设备还在报告，家里宽带是好的；可能是路由器断电、死机，或它和上级路由器（光猫）之间的网线断了' };
-	if (tKnown) return { state: 'net', msg: '路由器和备用设备都没有报告；可能是宽带、光猫或上级路由器出了问题，也可能是家里停电' };
-	return { state: 'down', msg: '可能断电，也可能家里断网（没设置备用设备，分不清是哪一种）' };
+	if (tKnown && tFresh) return { state: 'power', msg: '备用设备仍在上报 家里宽带正常 可能是路由器断电、死机或与上级路由器（光猫）之间的网线断开' };
+	if (tKnown) return { state: 'net', msg: '路由器和备用设备均未上报 可能是宽带、光猫或上级路由器异常 也可能是家里停电' };
+	return { state: 'down', msg: '可能是断电或家里断网（未设置备用设备 无法区分）' };
 }
 
 // ---------- 看门狗统计（用户 11/30 16:33「后台再加一个统计看门狗报告的各种类型问题，要详细」；16:36「还能点进去查看是哪个路由器报错」） ----------
 // 每台路由器的问题拆成一条条 { k: 类型, t: 开始, e: 结束（0 = 现在还没好，-1 = 不知道什么时候好的）, d: 原因 }，官网后台再按类型汇总
 // 官网按心跳判断的：断线类（tunnel / noreport / power / net / down）每次状态变化算一次，到下一次变化为止；
-// 「在线，但有问题」按每一项（宽带、外网、DNS、隧道、面板、代理插件）分开算，从出现到消失
+// 「在线 有异常」按每一项（宽带、外网、DNS、隧道、面板、代理插件）分开算，从出现到消失
 // 路由器自己报的（/n/ 里看门狗那几类）：从 11/30 起存进 wdl（只存标题和 DNS 不通的原因，不存日志）；重启：心跳里开机时长变小了（rb）
 export const WD_TAGS = ['dns', 'clash', 'mem', 'kernel', 'panel', 'watchdog'];
 const WD_OKTAG = { dns: 'dns', clash: 'clash', panel: 'panel' }; // 有「恢复」那条的：算持续多久
-const RLAB = Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v, k]));
+const RLAB = { ...Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v, k])), '在线，但有问题': 'partial' }; // 6.7 以前记的写法也认
 const RNAME = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [v, k]));
 // 以前的事件没记 st / key：从文字里认
 export function evState(e) {
@@ -142,7 +142,7 @@ export function step(db, now) {
 		s = { state: j.state, key: j.key || '', since, msg: j.msg, outStart };
 		if (j.state === 'ok' && prev.state !== 'wait') {
 			const os = prev.outStart && prev.outStart < prev.since ? prev.outStart : null;
-			const txt = os ? `离线共 ${mins(now - os)}，最后是「${LABEL[prev.state]}」${mins(now - prev.since)}` : `${LABEL[prev.state]}持续了 ${mins(now - prev.since)}`;
+			const txt = os ? `离线共 ${mins(now - os)} 最后状态「${LABEL[prev.state]}」${mins(now - prev.since)}` : `${LABEL[prev.state]}持续了 ${mins(now - prev.since)}`;
 			ev.push({ t: now, lvl: 'ok', kind: 'cloud', st: 'ok', msg: `恢复正常（${txt}）`, detail: prev.msg || '', from: Math.round((os || prev.since) / 1000), to: Math.round(now / 1000) });
 		} else if (j.state !== 'ok' && j.state !== 'wait') {
 			ev.push({ t: now, lvl: LVL[j.state], kind: 'cloud', st: j.state, key: j.key || '', msg: LABEL[j.state] + '：' + j.msg, detail: '', from: Math.round(since / 1000), to: 0 });
@@ -155,10 +155,10 @@ export function step(db, now) {
 	if (db.t && db.t.first) {
 		if (!tFresh && tw === 'ok' && (j.state === 'ok' || j.state === 'partial')) {
 			ntw = 'down';
-			ev.push({ t: now, lvl: 'warn', kind: 'tablet', msg: '备用设备停止报告了：断线时分不清是断电还是断网。看它是否开着、连着另一个网络（不是这台路由器）、MacroDroid 是否在运行', detail: '', from: Math.round(db.t.last / 1000), to: 0 });
+			ev.push({ t: now, lvl: 'warn', kind: 'tablet', msg: '备用设备停止上报 断线时无法区分断电和断网\n请检查它是否开机、是否连接其他网络（不是这台路由器）、MacroDroid 是否运行', detail: '', from: Math.round(db.t.last / 1000), to: 0 });
 		} else if (tFresh && tw !== 'ok') {
 			ntw = 'ok';
-			ev.push({ t: now, lvl: 'ok', kind: 'tablet', msg: tw === 'none' ? '备用设备开始报告，以后断线能分清是断电还是断网' : '备用设备恢复报告', detail: '', from: 0, to: 0 });
+			ev.push({ t: now, lvl: 'ok', kind: 'tablet', msg: tw === 'none' ? '备用设备开始上报 断线时可区分断电和断网' : '备用设备恢复上报', detail: '', from: 0, to: 0 });
 		}
 	}
 	return { s, tw: ntw, ev };
@@ -247,11 +247,11 @@ export async function botReq(b, text, now) {
 // 各家的错误换成看得懂、知道怎么改的话
 export function botErr(k, code, msg) {
 	const m = String(msg || ''), n = BOTS[k];
-	if (/keyword|key words/i.test(m) || (k === 'feishu' && code === 19024)) return '关键词对不上，在机器人的安全设置里加一个关键词「路由器」';
-	if (/whitelist|ip not allowed/i.test(m) || (k === 'feishu' && code === 19022)) return '机器人限制了 IP，改用关键词「路由器」或加签';
-	if (/sign|timestamp/i.test(m) || (k === 'feishu' && code === 19021)) return '加签密钥不对，重新复制一次';
-	if (/token|webhook url|invalid key|access token/i.test(m) || (k === 'ding' && code === 300001) || (k === 'wecom' && code === 93000) || (k === 'feishu' && code === 19001)) return '网址不对，或者机器人已经删了';
-	if (/too fast|too frequent|freq|limit/i.test(m) || (k === 'ding' && code === 130101) || (k === 'wecom' && code === 45009) || (k === 'feishu' && (code === 9499 || code === 11232))) return '发得太快，' + n + '暂时不收';
+	if (/keyword|key words/i.test(m) || (k === 'feishu' && code === 19024)) return '关键词不匹配 请在机器人的安全设置中添加关键词「路由器」';
+	if (/whitelist|ip not allowed/i.test(m) || (k === 'feishu' && code === 19022)) return '机器人限制了 IP 请改用关键词「路由器」或加签';
+	if (/sign|timestamp/i.test(m) || (k === 'feishu' && code === 19021)) return '加签密钥错误 请重新复制';
+	if (/token|webhook url|invalid key|access token/i.test(m) || (k === 'ding' && code === 300001) || (k === 'wecom' && code === 93000) || (k === 'feishu' && code === 19001)) return '网址无效或机器人已删除';
+	if (/too fast|too frequent|freq|limit/i.test(m) || (k === 'ding' && code === 130101) || (k === 'wecom' && code === 45009) || (k === 'feishu' && (code === 9499 || code === 11232))) return '发送过于频繁 ' + n + '暂时不收';
 	return n + '返回 ' + (code ?? '') + (m ? '：' + m.replace(/https?:\/\/\S+/g, '').slice(0, 80) : '');
 }
 export async function sendBot(b, msg) {
@@ -260,7 +260,7 @@ export async function sendBot(b, msg) {
 	const text = String(msg.title || '路由器通知').slice(0, 100) + (msg.body ? '\n' + String(msg.body).slice(0, 500) : '') + '\n' + fmtT(msg.t || now) + ' · 我的路由器';
 	const q = await botReq(b, text, now);
 	let r, j = null;
-	try { r = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(q.body), redirect: 'manual', signal: AbortSignal.timeout(10000) }); } catch (e) { return { ok: false, err: '连不上' + BOTS[b.k] }; }
+	try { r = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(q.body), redirect: 'manual', signal: AbortSignal.timeout(10000) }); } catch (e) { return { ok: false, err: '无法连接' + BOTS[b.k] }; }
 	try { j = await r.json(); } catch (e) {}
 	const code = j ? (j.errcode ?? j.code ?? j.StatusCode) : null;
 	if (r.status === 200 && code === 0) return { ok: true };
@@ -270,11 +270,11 @@ export async function sendBot(b, msg) {
 export function pushFor(e) {
 	if (e.kind === 'cloud') {
 		if (e.lvl === 'ok') return { title: '路由器恢复正常', body: e.msg.replace(/^恢复正常/, '').replace(/^（|）$/g, ''), tag: 'cloud', lvl: 'ok' };
-		if (e.msg.startsWith('在线，但有问题')) return null; // 具体问题由路由器自己推
+		if (e.msg.startsWith('在线 有异常')) return null; // 具体问题由路由器自己推
 		const i = e.msg.indexOf('：');
-		return { title: '⚠️ ' + (i > 0 ? e.msg.slice(0, i) : '路由器出问题了'), body: i > 0 ? e.msg.slice(i + 1) : e.msg, tag: 'cloud', lvl: e.lvl };
+		return { title: '⚠️ ' + (i > 0 ? e.msg.slice(0, i) : '路由器异常'), body: i > 0 ? e.msg.slice(i + 1) : e.msg, tag: 'cloud', lvl: e.lvl };
 	}
-	if (e.kind === 'tablet' && e.lvl === 'warn') return { title: '备用设备停止报告了', body: e.msg.replace(/^(平板|备用设备)停止报告了：/, ''), tag: 'tablet', lvl: 'warn' };
+	if (e.kind === 'tablet' && e.lvl === 'warn') return { title: '备用设备停止上报', body: e.msg.replace(/^(平板|备用设备)停止(报告了：|上报\s*)/, ''), tag: 'tablet', lvl: 'warn' };
 	return null;
 }
 
@@ -354,7 +354,7 @@ export class Watch extends DurableObject {
 		if (subs.length) await this.ctx.storage.put('subs', keep);
 		if (wx && wx.token) {
 			let r;
-			try { r = await sendWx(wx.token, { ...msg, t: now }); } catch (e) { r = { ok: false, err: '连不上 PushPlus：' + e.message }; }
+			try { r = await sendWx(wx.token, { ...msg, t: now }); } catch (e) { r = { ok: false, err: '无法连接 PushPlus ' + e.message }; }
 			// 再读一次，别覆盖掉同时发生的修改
 			const cur = await this.ctx.storage.get('wx');
 			if (cur && cur.token === wx.token) {
@@ -367,7 +367,7 @@ export class Watch extends DurableObject {
 	}
 	// 发一条到群里，记下上一条什么时候发的、为什么没发出去；发的时候换过机器人就不动新的那份
 	async botSend(bot, msg) {
-		const r = await sendBot(bot, msg).catch(() => ({ ok: false, err: '没发出去' })), cur = await this.ctx.storage.get('bot');
+		const r = await sendBot(bot, msg).catch(() => ({ ok: false, err: '发送失败' })), cur = await this.ctx.storage.get('bot');
 		if (cur && cur.key === bot.key) {
 			if (r.ok) { cur.ok = Date.now(); cur.err = null; } else { cur.err = r.err; cur.errAt = Date.now(); }
 			await this.ctx.storage.put('bot', cur);
@@ -385,7 +385,7 @@ export class Watch extends DurableObject {
 	}
 	async botTest() {
 		const b = await this.ctx.storage.get('bot');
-		if (b && b.key) await this.botSend(b, { title: '测试通知 🔔', body: '路由器断电、断网、出问题时会发到这个群。', t: Date.now() });
+		if (b && b.key) await this.botSend(b, { title: '测试通知 🔔', body: '路由器断电、断网或异常时发送到这个群', t: Date.now() });
 		return this.botInfo();
 	}
 	async wxInfo() {
@@ -413,7 +413,7 @@ export class Watch extends DurableObject {
 		await this.addEvents(ev);
 		return s;
 	}
-	// 收心跳并核对钥匙（省掉单独读一次配置）：钥匙不对返回 'bad'，被封禁或不存在返回 'off'
+	// 收心跳并核对钥匙（省掉单独读一次配置）：钥匙错误返回 'bad'，被封禁或不存在返回 'off'
 	async beatIn(who, key, rep) {
 		let want;
 		if (this.env.BASE_DOMAIN) {
@@ -529,7 +529,7 @@ export class Watch extends DurableObject {
 		const url = await this.probeUrl();
 		if (url === null) { const at = await this.ctx.storage.get('chn'); if (at) await this.ctx.storage.setAlarm(Math.max(at, t0) + 60e3); return; } // 被封禁或已删除：不再检查（对话到期了还是要删）
 		// 探测隧道要等网络，等的时候心跳和外层 Worker 交回的探测结果可能已经进来、改了状态：
-		// 探测完重新读一次再判断，不拿等之前读的旧状态去比（用户 11/30 13:07 截图：离线回来「在线，但有问题：DNS 有问题」记了两条）
+		// 探测完重新读一次再判断，不拿等之前读的旧状态去比（用户 11/30 13:07 截图：离线回来「在线 有异常：DNS 有问题」记了两条）
 		const code = url ? await probeFetch(url, t0) : 0;
 		const now = Date.now(), db = await this.load();
 		if (url && !(db.probe && db.probe.at > t0)) await this.recordProbe(db, t0, code);
@@ -539,7 +539,7 @@ export class Watch extends DurableObject {
 	async status() {
 		await this.ensureAlarm();
 		const db = await this.load();
-		return { now: Date.now(), s: db.s || { state: 'wait', since: Date.now(), msg: '还没收到路由器的报告' }, label: LABEL, r: db.r || null, t: db.t || null, probe: db.probe || null, events: (await this.ctx.storage.get('ev')) || [] , notes: ((await this.ctx.storage.get('nlog')) || []).slice(0, 50) };
+		return { now: Date.now(), s: db.s || { state: 'wait', since: Date.now(), msg: '未收到路由器的报告' }, label: LABEL, r: db.r || null, t: db.t || null, probe: db.probe || null, events: (await this.ctx.storage.get('ev')) || [] , notes: ((await this.ctx.storage.get('nlog')) || []).slice(0, 50) };
 	}
 	async clear() {
 		await this.ctx.storage.put('ev', []);
@@ -614,7 +614,7 @@ export class Watch extends DurableObject {
 	async chNext(at) { const o = await this.ctx.storage.get('chn'); if (!o || at < o) await this.ctx.storage.put('chn', at); }
 	chPut(uid, n, buf) { return this.chQ(() => this._chPut(uid, n, buf)); }
 	async _chPut(uid, n, buf) {
-		const now = Date.now(), h = Math.floor(now / 3600e3); if (!this._ch || this._ch.h !== h) this._ch = { h, n: 0 }; if (++this._ch.n > 900) return { st: 429, error: '存得太频繁' };
+		const now = Date.now(), h = Math.floor(now / 3600e3); if (!this._ch || this._ch.h !== h) this._ch = { h, n: 0 }; if (++this._ch.n > 900) return { st: 429, error: '保存过于频繁' };
 		const m = await this.chMeta(uid);
 		if (!m.seq) { const all = await this.ctx.storage.list({ prefix: 'cm:' }); if (all.size >= CH_UIDS) { const k = [...all.entries()].sort((a, b) => ((a[1].l[a[1].l.length - 1] || [0, 0])[1]) - ((b[1].l[b[1].l.length - 1] || [0, 0])[1]))[0][0].slice(3); await this._chDel(k); } }
 		const s = ++m.seq; m.l.push([s, now, n, buf.byteLength]);
@@ -652,7 +652,7 @@ export class Watch extends DurableObject {
 	async bkReenc(id, buf) {
 		let list = await this.bkList();
 		const m = list.find((x) => x.id === id);
-		if (!m) return { error: '没有这份备份' };
+		if (!m) return { error: '备份不存在' };
 		if (m.enc) return { error: '这份已经加密了' };
 		const k = id + 'e', u8 = new Uint8Array(buf), n = Math.ceil(u8.length / BK_CHUNK), put = {};
 		for (let i = 0; i < n; i++) put['bk:' + k + ':' + i] = u8.slice(i * BK_CHUNK, (i + 1) * BK_CHUNK);
@@ -764,11 +764,11 @@ export default {
 				if (h === env.BASE_DOMAIN || h === 'www.' + env.BASE_DOMAIN) {
 					try { return await hubFetch(req, env); }
 					// 官网 / 开通中心出错：记到管理后台的「出错记录」里
-					catch (e) { try { await hubObj(env).errLog(new URL(req.url).pathname, (e && e.stack) || String(e)); } catch (x) {} return J({ error: '出错了，稍后再试' }, 500); }
+					catch (e) { try { await hubObj(env).errLog(new URL(req.url).pathname, (e && e.stack) || String(e)); } catch (x) {} return J({ error: '出错 请稍后重试' }, 500); }
 				}
 			}
 			return await handle(req, env);
-		} catch (e) { return J({ error: '云端出错：' + (e && e.message || e) }, 500); }
+		} catch (e) { return J({ error: '云端出错 ' + (e && e.message || e) }, 500); }
 	},
 	async scheduled(ev, env) { if (env.BASE_DOMAIN) await hubScheduled(env); },
 };
@@ -788,17 +788,17 @@ async function relay(req, env) {
 	if (!m || origin !== 'https://' + host) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'content-type': 'application/json', vary: 'Origin' } });
 	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 	if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers: { 'content-type': 'application/json', ...cors } });
-	if (+(req.headers.get('content-length') || 0) > 4 * 1024 * 1024) return new Response(JSON.stringify({ error: '太大了' }), { status: 413, headers: { 'content-type': 'application/json', ...cors } });
+	if (+(req.headers.get('content-length') || 0) > 4 * 1024 * 1024) return new Response(JSON.stringify({ error: '内容过大' }), { status: 413, headers: { 'content-type': 'application/json', ...cors } });
 	const c = RELAY_OK.get(m[1]);
 	let okSub = c && Date.now() - c.at < 300e3 ? c.ok : null;
 	if (okSub == null) { okSub = await hubObj(env).relayOk(m[1]); RELAY_OK.set(m[1], { ok: okSub, at: Date.now() }); if (RELAY_OK.size > 5000) RELAY_OK.clear(); }
-	if (!okSub) return new Response(JSON.stringify({ error: '这台路由器的托管服务没开着' }), { status: 404, headers: { 'content-type': 'application/json', ...cors } });
+	if (!okSub) return new Response(JSON.stringify({ error: '路由器的托管服务未开启' }), { status: 404, headers: { 'content-type': 'application/json', ...cors } });
 	const body = await req.arrayBuffer();
 	let r;
 	if (m[2] === 'cloud/s') r = await handle(new Request('https://' + host + '/cloud/s', { method: 'POST', headers: { 'content-type': 'application/json' }, body }), env);
 	else {
 		try { r = await fetch('https://' + host + '/' + m[2], { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-cmcp-relay': '1' }, body, redirect: 'manual' }); }
-		catch (e) { return new Response(JSON.stringify({ error: '中转连不上路由器' }), { status: 502, headers: { 'content-type': 'application/json', ...cors } }); }
+		catch (e) { return new Response(JSON.stringify({ error: '中转无法连接路由器' }), { status: 502, headers: { 'content-type': 'application/json', ...cors } }); }
 	}
 	return new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/json', 'cache-control': 'no-store', 'x-cmcp-relay': '1', ...cors } });
 }
@@ -856,7 +856,7 @@ async function handleCore(req, env) {
 			if (!/^[a-z2-9]{12}$/.test(uid)) return J({ error: 'bad uid' }, 400);
 			if (req.method === 'POST') {
 				const buf = await req.arrayBuffer();
-				if (buf.byteLength < 60 || buf.byteLength > CH_ONE) return J({ error: '大小不对' }, 400);
+				if (buf.byteLength < 60 || buf.byteLength > CH_ONE) return J({ error: '大小不正确' }, 400);
 				if (!/^CMCPCH1 /.test(new TextDecoder().decode(new Uint8Array(buf, 0, 8)))) return J({ error: '不是加密过的' }, 400);
 				return out(await w.chPut(uid, Math.max(1, Math.min(20, int('n', 1))), buf));
 			}
@@ -870,7 +870,7 @@ async function handleCore(req, env) {
 			const id = p[3];
 			if (!id && req.method === 'POST') {
 				const buf = await req.arrayBuffer();
-				if (buf.byteLength < 100 || buf.byteLength > BK_LIMIT) return J({ error: '备份大小不对（' + buf.byteLength + ' 字节）' }, 400);
+				if (buf.byteLength < 100 || buf.byteLength > BK_LIMIT) return J({ error: '备份大小不正确（' + buf.byteLength + ' 字节）' }, 400);
 				const q = u.searchParams;
 				// enc=1：路由器上已经加密过（新版面板），云端只存密文；回复里带 enc 让路由器知道这边认得这个标记，可以清掉以前没加密的旧备份
 				const enc = q.get('enc') === '1';
@@ -880,13 +880,13 @@ async function handleCore(req, env) {
 			if (!id && req.method === 'GET') return J({ ok: true, list: await w.bkList(), max: BK_MAX });
 			if (id && req.method === 'GET') {
 				const r = await w.bkGet(id);
-				if (!r) return J({ error: '没有这份备份' }, 404);
+				if (!r) return J({ error: '备份不存在' }, 404);
 				return new Response(r.buf, { headers: { 'content-type': r.meta.enc ? 'application/octet-stream' : 'application/gzip', 'content-disposition': 'attachment; filename="' + encodeURIComponent(r.meta.name) + (r.meta.enc ? '.enc' : '.tar.gz') + '"', 'cache-control': 'no-store' } });
 			}
 			if (id && req.method === 'DELETE') return J({ ok: await w.bkDel(id) });
 			if (id && req.method === 'PUT' && u.searchParams.get('enc') === '1') {
 				const buf = await req.arrayBuffer();
-				if (buf.byteLength < 100 || buf.byteLength > BK_LIMIT) return J({ error: '备份大小不对（' + buf.byteLength + ' 字节）' }, 400);
+				if (buf.byteLength < 100 || buf.byteLength > BK_LIMIT) return J({ error: '备份大小不正确（' + buf.byteLength + ' 字节）' }, 400);
 				// 只收路由器加密过的格式（第一行 CMCPBK1 / CMCPBK2）
 				const head = new TextDecoder().decode(new Uint8Array(buf, 0, 8));
 				if (!/^CMCPBK[12] $/.test(head)) return J({ error: '不是加密过的备份' }, 400);
@@ -915,16 +915,16 @@ async function handleCore(req, env) {
 				if (!ok) b.uid = null;
 			}
 			if (b.op === 'test') {
-				const sent = await w.push({ title: '测试通知 🔔', body: '能看到这条，说明路由器有情况时会推送到这台手机', tag: 'test', lvl: 'info', force: true , nolog: true });
+				const sent = await w.push({ title: '测试通知 🔔', body: '路由器异常时会推送到这台手机', tag: 'test', lvl: 'info', force: true , nolog: true });
 				return J({ ok: true, sent, subs: await w.subs('list', b), wx: await w.wxInfo(), bot: await w.botInfo() });
 			}
 			// 微信推送：设置 / 删除 PushPlus 的 token，设置后马上发一条测试
 			if (b.op === 'wx') {
 				const t = String(b.wx || '').trim();
-				if (t && !/^[A-Za-z0-9]{16,64}$/.test(t)) return J({ error: 'token 格式不对：应该是一串 32 位左右的字母数字' }, 400);
+				if (t && !/^[A-Za-z0-9]{16,64}$/.test(t)) return J({ error: 'token 格式不正确 应为 32 位左右的字母和数字' }, 400);
 				if (!t) return J({ ok: true, wx: await w.wxSet(''), subs: await w.subs('list', b) });
-				const r = await sendWx(t, { title: '微信推送已开启 🔔', body: '以后路由器断电、断网、出问题和恢复正常，都会推送到这里。', t: Date.now() }).catch((e) => ({ ok: false, err: '连不上 PushPlus：' + e.message }));
-				if (!r.ok) return J({ error: '微信没发出去：' + r.err }, 400);
+				const r = await sendWx(t, { title: '微信推送已开启 🔔', body: '路由器断电、断网、异常和恢复时推送到这里', t: Date.now() }).catch((e) => ({ ok: false, err: '无法连接 PushPlus ' + e.message }));
+				if (!r.ok) return J({ error: '微信发送失败 ' + r.err }, 400);
 				await w.wxSet(t);
 				return J({ ok: true, wx: await w.wxInfo(), subs: await w.subs('list', b) });
 			}
@@ -933,10 +933,10 @@ async function handleCore(req, env) {
 				if (b.test) return J({ ok: true, bot: await w.botTest() });
 				if (!b.bot) return J({ ok: true, bot: await w.botSet(null) });
 				const n = botParse(b.bot), sec = String(b.sec || '').trim();
-				if (!n) return J({ error: '认不出这个网址。要用钉钉、企业微信、飞书群机器人的 Webhook 地址' }, 400);
-				if (sec && n.k !== 'wecom') { if (!/^[\x21-\x7e]{6,128}$/.test(sec)) return J({ error: '加签密钥不对，重新复制一次' }, 400); n.sec = sec; }
-				const r = await sendBot(n, { title: '群机器人已开启 🔔', body: '以后路由器断电、断网、出问题和恢复正常，都会发到这个群。' });
-				if (!r.ok) return J({ error: '没发出去：' + r.err }, 400);
+				if (!n) return J({ error: '网址不正确 请输入钉钉、企业微信或飞书群机器人的 Webhook 地址' }, 400);
+				if (sec && n.k !== 'wecom') { if (!/^[\x21-\x7e]{6,128}$/.test(sec)) return J({ error: '加签密钥错误 请重新复制' }, 400); n.sec = sec; }
+				const r = await sendBot(n, { title: '群机器人已开启 🔔', body: '路由器断电、断网、异常和恢复时发送到这个群' });
+				if (!r.ok) return J({ error: '发送失败 ' + r.err }, 400);
 				return J({ ok: true, bot: await w.botSet(n) });
 			}
 			return J({ ok: true, subs: await w.subs(b.op || 'list', b), wx: await w.wxInfo(), bot: await w.botInfo() });

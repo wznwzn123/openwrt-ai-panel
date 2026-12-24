@@ -64,7 +64,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('没开：只有开关' + T, (await page.isVisible('#wgOn')) && !(await page.isChecked('#wgOn')) && !(await page.$('#wgAdd')));
 		// 开
 		await page.click('#wgOn'); await W(300);
-		ok('开之前确认：放行的端口、网络重新加载' + T, /开启加密通道/.test(await page.textContent('.modal')) && /防火墙放行 UDP 51820网络重新加载几秒/.test(await page.textContent('.modal')));
+		ok('开之前确认：放行的端口、网络重新加载' + T, /开启加密通道/.test(await page.textContent('.modal')) && /防火墙放行 UDP 51820 网络重新加载几秒/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="false"]'); await W(300);
 		ok('取消：开关拨回去' + T, !(await page.isChecked('#wgOn')) && !S.calls.some((c) => c.m === 'wg_set'));
 		await page.click('#wgOn'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
@@ -127,7 +127,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		await init(page, true);
 		S = fresh({ caps: false });
 		await page.goto('http://localhost:8198/panel/?p=wg'); await W(1500);
-		ok('没装：给软件中心入口', /没装/.test(await page.textContent('#wgBody')) && (await page.locator('[data-wgget]').count()) === 1);
+		ok('没装：给软件中心入口', /未安装/.test(await page.textContent('#wgBody')) && (await page.locator('[data-wgget]').count()) === 1);
 		await page.screenshot({ path: path.join(SHOT, 'wg-none.png') });
 		S = fresh({ reach: { ok: false, msg: '没有公网 IP 宽带口是运营商的内网地址 100.72.1.2 请向运营商申请公网 IP 或开启 IPv6', nat: false, wan4: '100.72.1.2' } });
 		await page.goto('http://localhost:8198/panel/?p=wg'); await W(1500);

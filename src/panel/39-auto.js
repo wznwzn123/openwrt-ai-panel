@@ -65,7 +65,7 @@ function autoItems(d) {
 	// 12/05 隧道自动选线路（装了 OpenClash、有隧道才有 d.tr）
 	if (d.tr) add('net', 'tunroute', on.tunroute !== false, '隧道自动选择线路', '直连 Cloudflare 明显较慢时 隧道改走 ' + pn + ' 代理 每 30 分钟比较一次\n走代理期间 ' + pn + ' 重启时 面板和 AI 会短暂断开后自动重连', { st: on.tunroute !== false ? tunText(d.tr) : '' });
 	// 12/07「限速也管直连」（用户弹窗定：只给「进 OpenClash」加开关，默认开）：装了 OpenClash 才有 d.rlpx
-	if (d.rlpx) add('net', 'rlpx', d.rlpx.on !== false, '直连流量限速', '被限速的设备和访客全部经过 ' + pn + ' 直连的网站也能限速\n关闭后仅限走代理的流量 内存不足时自动暂停', { st: rlpxText(d.rlpx) });
+	if (d.rlpx) add('net', 'rlpx', d.rlpx.on !== false, '直连流量限速', '被限速的设备和访客全部经过 ' + pn + ' 直连的网站也能限速\n关闭后仅限制走代理的流量 内存不足时自动暂停', { st: rlpxText(d.rlpx) });
 	// 面板线路自动选择靠「不走代理」那个规则集换路线：规则集没启用时开着也不起作用
 	if (!d.route && d.route_why) na('net', 'route', '面板线路自动选择', d.route_why);
 	if (d.route) { const v = on.route !== false, nr = v && d.route_ready === false; add('net', 'route', v, '面板线路自动选择', '连接家里 Wi-Fi 时 自动选择能打开面板的线路\n关闭后保持当前线路', { st: nr ? '未生效' : '', w: nr }); }
@@ -78,7 +78,7 @@ function autoItems(d) {
 	const bans = auBans(d), nofw = d.ban && d.ban.tool === null;
 	add('sec', 'loginalert', on.loginalert !== false, '后台或 SSH 登录提醒', '有人登录路由器原版后台（LuCI）或 SSH 时推送 包含登录的设备和地址\n面板代为登录的不提醒');
 	add('sec', 'autoban', on.autoban !== false, '自动封禁异常登录地址', '同一个外网地址 10 分钟内后台或 SSH 密码错误 5 次 封禁 1 小时并推送 再犯翻倍 最长 1 天\n家里的设备和使用面板的手机不会被封禁' + (nofw ? '\n路由器的防火墙不支持自动封禁（没有 nftables、ipset） 仅推送提醒' : ''),
-		{ st: on.autoban !== false && bans.length ? (bans.every((b) => b[1].noblock) ? bans.length + ' 个未封禁' : '封着 ' + bans.length + ' 个') : '' });
+		{ st: on.autoban !== false && bans.length ? (bans.every((b) => b[1].noblock) ? bans.length + ' 个未封禁' : '已封禁 ' + bans.length + ' 个') : '' });
 	add('sec', 'ipchange', on.ipchange === true, '公网 IP 变化提醒', '宽带的 IPv4 地址或 IPv6 前缀变化时推送 仅显示前半段\n每天重新拨号的宽带会每天推送一次');
 	add('st', 'health', on.health !== false, '温度或负载过高提醒', '温度达到 90°C 或负载连续 5 分钟过高时推送\n同一类 6 小时最多推送一次');
 	add('st', 'diskfull', on.diskfull !== false, '存储空间不足提醒', '闪存剩余不足 2 MB 或挂载的硬盘已用 95% 以上时推送\n一天最多推送一次');
@@ -95,7 +95,7 @@ function rlpxText(x) {
 function aswSt() {
 	const s = ASW.st; if (!s || s.err || !s.enabled) return '';
 	const t0 = new Date().setHours(0, 0, 0, 0) / 1000, n = (s.hist || []).filter((h) => h.t >= t0 && !h.back).length;
-	return '查看「' + s.group + '」' + (n ? ' · 今天切换 ' + n + ' 次' : '');
+	return '监测「' + s.group + '」' + (n ? ' · 今天切换 ' + n + ' 次' : '');
 }
 function dailySt() {
 	const d = DY.d; if (!d || d.none || !d.t) return '';
@@ -124,7 +124,7 @@ function auEv(e) {
 	if (e.kind === 'mem' && /限速暂时只管走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
 	if (e.kind === 'ban' && (x = /^已自动封禁 (.+)$/.exec(m))) { const h = (/封(?:禁)? ([^（，。 ]+ [^（，。 ]+|[^（，。 ]+)/.exec(e.detail || '') || [])[1]; return ['ban', '已封禁 ' + x[1], '密码错误 5 次' + (h ? ' · 封禁 ' + h : '')]; }
 	if (e.kind === 'ban' && (x = /^有人(?:在试路由器密码：|尝试登录路由器 )(.+)$/.exec(m))) return ['ban', x[1] + ' 尝试登录', '密码错误 5 次 · 防火墙不支持封禁 仅提醒'];
-	if (e.kind === 'tunnel' && /^隧道(改走|改回|恢复)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道恢复直连', auLine(e.detail) || '每 30 分钟比较一次速度'];
+	if (e.kind === 'tunnel' && /^隧道(改走|改回)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道恢复直连', auLine(e.detail) || '每 30 分钟比较一次速度'];
 	if (e.kind === 'route' && /^面板改/.test(m)) return ['route', m, auLine(e.detail) || '自动选择能打开面板的线路'];
 	return null;
 }
@@ -177,7 +177,7 @@ function auDetH(x) {
 	if (x.k === 'autosw' && x.v) h += `<div id="aswCard" class="aswin">${aswHTML()}</div>`;
 	if (x.k === 'autoban') {
 		const bans = auBans(d);
-		if (bans.length) h += `<div class="subhd">${bans.every((b) => b[1].noblock) ? '尝试登录的地址' : '已封禁的地址'}</div><div class="banlist">${bans.map(([ip, b]) => `<div class="aubanr" data-k="b-${esc(ip)}"><span><b>${esc(ip)}</b><span class="muted">${b.noblock ? '未封禁（防火墙不支持） 仅推送提醒' : '封到 ' + auDay(b.until) + ' ' + hm(b.until * 1000)}</span></span><button class="btn sm" type="button" data-unban="${esc(ip)}">解封</button></div>`).join('')}</div>`;
+		if (bans.length) h += `<div class="subhd">${bans.every((b) => b[1].noblock) ? '尝试登录的地址' : '已封禁的地址'}</div><div class="banlist">${bans.map(([ip, b]) => `<div class="aubanr" data-k="b-${esc(ip)}"><span><b>${esc(ip)}</b><span class="muted">${b.noblock ? '未封禁（防火墙不支持） 仅推送提醒' : '封禁至 ' + auDay(b.until) + ' ' + hm(b.until * 1000)}</span></span><button class="btn sm" type="button" data-unban="${esc(ip)}">解封</button></div>`).join('')}</div>`;
 	}
 	// 6.0 第 44 项（用户 11/26 定）：Nikki 要重启才生效：先问，点「现在重启」才重启，不点就等它下次重启
 	if (x.k === 'tunbypass') {

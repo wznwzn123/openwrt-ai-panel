@@ -78,7 +78,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('指纹没通过：提示改用密码', /指纹验证失败|请输入密码|也可以用指纹解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	ok('点数和密码位数一样（4 个）', (await page.locator('#lkDots i').count()) === 4);
 	await pin('1111');
-	ok('密码错误：提示还剩几次，仍锁着', (await locked()) && /密码错误 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('密码错误：提示还剩几次，仍锁着', (await locked()) && /密码错误 剩余 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	for (let i = 0; i < 4; i++) await pin('0000');
 	ok('输错 5 次：要等 30 秒（路由器说的）', /秒后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await pin('1234');

@@ -79,7 +79,7 @@ ok('[对话] 开发者回复', r.status === 200);
 	ok('[头像] 后台点开对话：拿到对方的头像', x.peer && x.peer.avatar === PNG && x.peer.name === '小明');
 	await api('POST', '/api/feedback', { sub: R1.sub, rkey: R1.rkey, text: '首页的流量卡片显示不全，麻烦看看' }).catch(() => {});
 	x = await (await adm('GET', '/chat/' + tid + '/info')).json();
-	ok('[对方信息] 后台「查看对方所有信息」：账号（名字、头像、注册时间、登录着的设备）、路由器、对话、登录记录都有', x.ok && x.accounts.length === 1 && x.accounts[0].email === 'ming@x.com' && x.accounts[0].avatar === PNG && x.accounts[0].sessions.length >= 1 && x.router && x.router.sub === R1.sub && x.thread.tid === tid && Array.isArray(x.feedbacks) && Array.isArray(x.applications) && x.logins.some((l) => l.who === 'ming@x.com') && Array.isArray(x.ops), JSON.stringify(x).slice(0, 300));
+	ok('[对方信息] 后台「查看对方所有信息」：账号（名字、头像、注册时间、已登录的设备）、路由器、对话、登录记录都有', x.ok && x.accounts.length === 1 && x.accounts[0].email === 'ming@x.com' && x.accounts[0].avatar === PNG && x.accounts[0].sessions.length >= 1 && x.router && x.router.sub === R1.sub && x.thread.tid === tid && Array.isArray(x.feedbacks) && Array.isArray(x.applications) && x.logins.some((l) => l.who === 'ming@x.com') && Array.isArray(x.ops), JSON.stringify(x).slice(0, 300));
 	ok('[对方信息] 没有的对话：404', (await adm('GET', '/chat/dzzzzzzzz/info')).status === 404);
 	ok('[对方信息] 不带管理密钥：拿不到', (await api('GET', '/api/admin/chat/' + tid + '/info')).status === 401);
 }

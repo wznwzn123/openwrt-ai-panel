@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
 		const card = (i) => page.locator(`#dvList [data-i="${i}"]`), IN = () => card(0).locator('.dvin');
 		ok(`[${tag}] 有 MAC 的设备：名字能点`, (await card(0).locator('[data-ren]').count()) === 1);
 		ok(`[${tag}] 读不到 MAC 的设备：名字不能点`, (await card(2).locator('[data-ren]').count()) === 0);
-		ok(`[${tag}] 显示「已在线多久」`, /已在线 2 小时 15 分/.test(await card(1).textContent()), await card(1).textContent());
+		ok(`[${tag}] 显示「已在线多久」`, /在线 2 小时 15 分/.test(await card(1).textContent()), await card(1).textContent());
 		await card(0).locator('[data-ren]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 点名字：就在卡片上变成输入框，提示原来的名字`, (await IN().count()) === 1 && /iPhone/.test(await IN().getAttribute('placeholder')));
 		await IN().fill('妈妈的手机');
@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 		await card(0).locator('[data-ren]').click(); await page.waitForTimeout(400);
 		await IN().fill('这是一个非常非常非常非常非常非常长的设备名字超过了二十个字');
 		await IN().press('Enter'); await page.waitForTimeout(600);
-		ok(`[${tag}] 名字太长有提示，不保存，输入框还在`, /太长/.test(await page.textContent('#toast')) && !Object.keys(DN).length && (await IN().count()) === 1);
+		ok(`[${tag}] 名字太长有提示，不保存，输入框还在`, /过长/.test(await page.textContent('#toast')) && !Object.keys(DN).length && (await IN().count()) === 1);
 		await IN().press('Escape'); await page.waitForTimeout(300);
 		ok(`[${tag}] 按 Esc 不改，名字变回原样`, (await IN().count()) === 0 && /iPhone/.test(await card(0).textContent()));
 		const ow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

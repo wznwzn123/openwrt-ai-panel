@@ -1,5 +1,5 @@
 // 6.0 第 38 项（路由器）：桌面小组件——面板里发一把小组件钥匙；/widget 地址只能拿网速、在线设备数、路由器名字；
-// 别的方法、钥匙不对都不行；列在「登录着的设备」里，移除就失效；「让其他手机都退出」一起失效
+// 别的方法、钥匙不对都不行；列在「已登录的设备」里，移除就失效；「让其他手机都退出」一起失效
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_widget.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -33,10 +33,10 @@ try {
 	ok('只回这几样', Object.keys(r.result || {}).sort().join() === 'n,name,rx,t,tx');
 	ok('钥匙不对：失效了', /小组件已失效/.test(err(await cgi('widget', { k: k.slice(0, 9) + 'x'.repeat(32) }, '/widget'))));
 	ok('小组件地址不能调别的', /not found/.test(err(await cgi('overview', { k }, '/widget'))) && /not found/.test(err(await cgi('widget_new', {}, '/widget'))));
-	// 登录着的设备
+	// 已登录的设备
 	r = await cgi('device_list', { sudo: SUDO });
 	const it = (r.result?.list || []).find((x) => x.kind === 'widget');
-	ok('列在「登录着的设备」里', it && /^w:[a-z0-9]{8}$/.test(it.id) && /桌面小组件/.test(it.name) && it.seen > 0, JSON.stringify(r.result));
+	ok('列在「已登录的设备」里', it && /^w:[a-z0-9]{8}$/.test(it.id) && /桌面小组件/.test(it.name) && it.seen > 0, JSON.stringify(r.result));
 	ok('移除要先确认本人', /请先验证身份/.test(err(await cgi('device_remove', { id: it.id }))));
 	r = await cgi('device_remove', { id: it.id, sudo: SUDO });
 	ok('移除：小组件就失效', r.result?.ok && /小组件已失效/.test(err(await cgi('widget', { k }, '/widget'))));
@@ -45,7 +45,7 @@ try {
 	ok('让其他手机都退出：小组件一起失效', /小组件已失效/.test(err(await cgi('widget', { k: k2 }, '/widget'))));
 	for (let i = 0; i < 5; i++) await cgi('widget_new');
 	ok('最多 5 个', /最多添加 5 个/.test(err(await cgi('widget_new'))));
-	// 登录着的手机（有设备编号）：一台只留一把，再点就换掉（用户 11/28 16:38 小米没弹添加框，点满 5 次）
+	// 已登录的手机（有设备编号）：一台只留一把，再点就换掉（用户 11/28 16:38 小米没弹添加框，点满 5 次）
 	fs.writeFileSync(E + '/widget.json', '{}');
 	const PH = 'phone001', PS = 'p'.repeat(32);
 	fs.writeFileSync(E + '/devices.json', JSON.stringify({ [PH]: { s: PS, name: '小米 14', at: 1 } }));

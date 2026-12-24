@@ -23,8 +23,8 @@ function plWhen(t) {
 function plState(e) {
 	const pn = e && e.pn;
 	if (!pn) return '';
-	if (pn.ok) return pn.at ? `可上网 ${plWhen(pn.at)} 停网${pn.ext ? '（已延长）' : ''}` : '始终可上网';
-	return pn.at ? `停网中 ${plWhen(pn.at)} 可上网` : '停网中';
+	if (pn.ok) return pn.at ? `可上网 ${plWhen(pn.at)} 断网${pn.ext ? '（已延长）' : ''}` : '始终可上网';
+	return pn.at ? `断网中 ${plWhen(pn.at)} 可上网` : '断网中';
 }
 // 按手机上的时间粗算：这些时段现在能不能上网（只用来提醒「保存后马上断网」）
 function plOkNow(slots) {
@@ -38,7 +38,7 @@ function plOkNow(slots) {
 // 随机 MAC（第一个字节第二位是 1）：手机的「私有地址」，换一个就不受计划限制
 const plRandMac = (mac) => /^[0-9a-f]([2367abef]):/.test(mac || '');
 function planSheet(d) {
-	if (!d.mac) return toast('读取不到设备的 MAC 地址 无法设置上网计划', true);
+	if (!d.mac) return toast('无法读取设备的 MAC 地址 无法设置上网计划', true);
 	if (!canPerm('parent')) return toast('主账号未开放「家长控制」 不能设置上网计划', true);
 	const name = d.name || d.ip || d.mac;
 	let pick = [1, 2, 3, 4, 5];
@@ -67,11 +67,11 @@ function planSheet(d) {
 			const b = ev.target.closest('[data-pl],[data-pldel]'); if (!b) return;
 			const e = PZ.devs[d.mac] || {}, slots = ((e.plan && e.plan.slots) || []).slice(), k = b.dataset.pl;
 			// 改完以后现在不在能上网的时段里：先说清楚会马上断网
-			const warn = async (next) => !(next.length && !plOkNow(next) && (!e.pn || e.pn.ok) && !(e.pn && e.pn.ext)) || confirmBox('保存上网计划？', `当前不在可上网时段 保存后「${name}」立即断网`, '保存', true);
+			const warn = async (next) => !(next.length && !plOkNow(next) && (!e.pn || e.pn.ok) && !(e.pn && e.pn.ext)) || confirmBox('保存上网计划', `当前不在可上网时段 保存后「${name}」立即断网`, '保存', true);
 			if (b.dataset.pldel != null) {
 				slots.splice(+b.dataset.pldel, 1);
 				if (!slots.length) {
-					if (!(await confirmBox('删除上网计划？', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
+					if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
 					return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
 				}
 				if (!(await warn(slots))) return;
@@ -89,7 +89,7 @@ function planSheet(d) {
 				return busy(b, () => save({ plan: slots }, '已添加 ' + plSlot(s)), false);
 			}
 			if (k === 'del') {
-				if (!(await confirmBox('删除上网计划？', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
+				if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
 				return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
 			}
 			if (k === '30' || k === '60') return busy(b, async () => { await save({ ext: +k }, ''); const pn = (PZ.devs[d.mac] || {}).pn; toast(pn && pn.at ? '已延长到 ' + plWhen(pn.at) : '已延长'); }, false);
@@ -107,7 +107,7 @@ async function askExt(mac, min) {
 	const name = d.name || mac;
 	modal(`<h3>「${esc(name)}」${esc(plState(e))}</h3>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn${min === 60 ? '' : ' primary'}" data-e="30">延长 30 分钟</button><button class="btn${min === 60 ? ' primary' : ''}" data-e="60">延长 1 小时</button></div>
-		<button class="btn" data-v="close" style="width:100%;margin-top:8px">不使用</button>`, (m, close) => {
+		<button class="btn" data-v="close" style="width:100%;margin-top:8px">取消</button>`, (m, close) => {
 		m.dataset.ext = 1;
 		m.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => busy(b, async () => {
 			PZ = await P('pause_set', { mac, ext: +b.dataset.e });
@@ -127,7 +127,7 @@ async function askPlanCopy(mac, src) {
 	const e = PZ.devs[src], d = devices.find((x) => x.mac === mac) || { mac }, sd = devices.find((x) => x.mac === src) || {};
 	if (!e || !e.plan) return toast('原来的设备已没有上网计划');
 	const sn = sd.name || e.name || src;
-	if (!(await confirmBox('上网计划同时管理这台设备？', `把「${sn}」的上网计划（${e.plan.slots.map(plSlot).join('、')}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
+	if (!(await confirmBox('将上网计划用于这台设备', `把「${sn}」的上网计划（${e.plan.slots.map(plSlot).join('、')}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
 	try {
 		PZ = await P('pause_set', { mac, name: d.name || sn, plan: e.plan.slots });
 		renderPz(); loadDev().catch(() => {}); toast('上网计划已包含这台设备');

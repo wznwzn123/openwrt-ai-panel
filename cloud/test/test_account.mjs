@@ -218,7 +218,7 @@ const lc = lastCode();
 ok('[新设备] 没登录时拿不到账号信息', (await call(C2, '/api/account/me')).st === 401);
 ok('[新设备] 1 分钟内不能重新发', (await call(C2, '/api/account/login2', { token: tok, op: 'resend' })).st === 429);
 r = await call(C2, '/api/account/login2', { token: tok, code: lc === '111111' ? '222222' : '111111' });
-ok('[新设备] 验证码错：不登录', r.st === 400 && r.j.error === '验证码不对' && !C2.sid);
+ok('[新设备] 验证码错：不登录', r.st === 400 && r.j.error === '验证码错误' && !C2.sid);
 r = await call(C2, '/api/account/login2', { token: tok, code: lc });
 ok('[新设备] 验证码对：登录成功，这台设备记住了', r.st === 200 && !!C2.sid && /^[a-z2-9]{32}$/.test(C2.did || '') && (await call(C2, '/api/account/me')).st === 200);
 ok('[新设备] 同一个验证码不能再用', (await call(jar(), '/api/account/login2', { token: tok, code: lc })).j.again === true);
@@ -230,7 +230,7 @@ const C3 = jar('C3'); await hub().ctx.storage.delete('r:ml1:' + (await hub().ctx
 r = await call(C3, '/api/account/login', { email: 'carol@x.com', password: 'carol-pass-1' });
 const tok3 = r.j.token, c3 = lastCode(); const bad3 = [];
 for (let i = 0; i < 5; i++) bad3.push((await call(C3, '/api/account/login2', { token: tok3, code: String(100000 + i) === c3 ? '999999' : String(100000 + i) })).j);
-ok('[新设备] 验证码猜错 5 次就作废，要重新输密码', bad3.slice(0, 4).every((x) => x.error === '验证码不对') && bad3[4].again === true && (await call(C3, '/api/account/login2', { token: tok3, code: c3 })).j.again === true && !C3.sid);
+ok('[新设备] 验证码猜错 5 次就作废，要重新输密码', bad3.slice(0, 4).every((x) => x.error === '验证码错误') && bad3[4].again === true && (await call(C3, '/api/account/login2', { token: tok3, code: c3 })).j.again === true && !C3.sid);
 // 改密码：别的设备都要重新验证
 r = await call(C2, '/api/account/password', { old: 'carol-pass-1', password: 'carol-pass-2' });
 ok('[新设备] 改密码成功', r.st === 200);

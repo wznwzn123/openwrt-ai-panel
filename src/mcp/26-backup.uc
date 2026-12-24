@@ -29,7 +29,7 @@ P.bk_dl = function(a) {
 	return bk_start('dl', id);
 };
 // 还原：在后台先下载并检查、再把现在的设置备份一份，都成功了才还原（sysupgrade -r，和 LuCI「恢复备份」一样），然后重启。
-// 钥匙类文件（登录密钥、登录着的手机、门禁钥匙等）保持现在的，见 cmcp-backup 的 KEEP
+// 钥匙类文件（登录密钥、已登录的手机、门禁钥匙等）保持现在的，见 cmcp-backup 的 KEEP
 P.bk_restore = function(a) {
 	let id = bk_id(a);
 	bk_cloud();
@@ -195,10 +195,10 @@ P.device_approve = function(a) {
 	else if (!acct) d[id].emerg = true;
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息 → 登录着的设备」中移除'))); } catch (e) {}
+	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
-/* ---------- 敏感信息（6.0 第 63 项）：登录密钥、AI 连接器地址、平板网址、登录着的手机 ----------
+/* ---------- 敏感信息（6.0 第 63 项）：登录密钥、AI 连接器地址、平板网址、已登录的手机 ----------
  * 只在「我的主页 → 敏感信息」里给，路由器这边没确认本人就不返回（不靠界面藏起来）。
  * 确认本人的凭证（10 分钟）两种：
  *   · 有官网账号的（托管版从官网打开）：官网发的，邮箱验证码换来的；路由器问一下官网它还有效没有
@@ -395,7 +395,7 @@ function fam_allowed(m, p) {
 	return g == 'view' || (g != null && index(PERMS, g) >= 0);
 }
 const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
-function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号未开放「' + PERM_NAMES[g] + '」权限' : '仅主账号可以用这个功能'; }
+function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号未开放「' + PERM_NAMES[g] + '」权限' : '仅主账号可使用此功能'; }
 
 // 官网「打开面板」：拿票换手机钥匙（这个请求走 /cgi-bin/mcp/open，不需要登录密钥）
 // 安全加固（第二轮）：打开面板用的票是官网发的 24 位随机串、2 分钟内有效、只能用一次，猜不出来，不用锁；
@@ -425,7 +425,7 @@ P.open_login = function(a) {
 	devs_write(d);
 	DEV_ID = id;
 	sh('rm -f ' + FAM_PATH); // 成员可能刚变过，下个请求重新拿
-	if (!again) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机打开了面板 ' + name), shq((who ? who + '（' + (o.email ?? '') + '）' : '账号 ' + (o.email ?? '')) + (o.role == 'main' ? '' : ' 子账号') + '从官网打开了面板\n不是家人时 请立即在面板「我的主页 → 敏感信息 → 登录着的设备」中移除'))); } catch (e) {}
+	if (!again) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机打开了面板 ' + name), shq((who ? who + '（' + (o.email ?? '') + '）' : '账号 ' + (o.email ?? '')) + (o.role == 'main' ? '' : ' 子账号') + '从官网打开了面板\n不是家人时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name }; // 6.0 起不再把登录密钥给手机（第 6 项）
 };
 // 我是谁：面板「我的主页」用

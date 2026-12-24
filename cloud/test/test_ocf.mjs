@@ -226,10 +226,10 @@ try {
 	// 12/05：没装代理插件的写「限不住速」；OpenClash 在跑就算装了（不用再看 init.d）
 	ok('caps：OpenClash 在跑、init.d 里没有也算装了（上面两条照旧提示走代理的能限速）', !fs.existsSync(D + '/initd/openclash'));
 	c = cp('{"run":false}');
-	ok('caps：没装代理插件（OpenClash 也没在跑）：限不住速，没有 oc', c.warn === '开着「NSS 硬件加速」：限不住速' && c.oc === null, JSON.stringify(c));
+	ok('caps：没装代理插件（OpenClash 也没在跑）：限不住速，没有 oc', c.warn === '已开启「NSS 硬件加速」 无法限速' && c.oc === null, JSON.stringify(c));
 	fs.mkdirSync(D + '/initd', { recursive: true }); fs.writeFileSync(D + '/initd/openclash', '#!/bin/sh\n'); fs.chmodSync(D + '/initd/openclash', 0o755);
 	c = cp('{"run":false}');
-	ok('caps：装了 OpenClash 没在跑：照旧提示，没有 oc', /直连网站不能限速，走代理的能限速/.test(c.warn || '') && c.oc === null, JSON.stringify(c));
+	ok('caps：装了 OpenClash 没在跑：照旧提示，没有 oc', /直连网站不能限速 走代理的可以限速/.test(c.warn || '') && c.oc === null, JSON.stringify(c));
 	fs.rmSync(D + '/initd/openclash');
 
 	// ---------- fw4：照 OpenClash 的 init.d（fake-ip，nft）搭 ----------

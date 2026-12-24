@@ -43,7 +43,7 @@ export function installVpush(Hub) {
 			if (!SUB_RE.test(sub)) return { st: 400, error: '路由器编号不对' };
 			if (ch !== 'stable' && ch !== 'beta') return { st: 400, error: '选正式版或尝鲜版' };
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || d.state !== 'ok' || d.offWhy === 'deleted') return { st: 404, error: '没有这台路由器' };
+			if (!d || d.state !== 'ok' || d.offWhy === 'deleted') return { st: 404, error: '路由器不存在' };
 			if (d.off) return { st: 400, error: '这台停用了，先解封' };
 			let beta = ''; try { const p = await this.meta('prerel'); beta = nv(p && p.ver); } catch (e) {}
 			let cur = '', hot = 0; try { const b = (await this.watch(sub).brief()) || {}; cur = nv(b.ver); hot = +b.hot || 0; } catch (e) {}
@@ -89,8 +89,8 @@ export function installVpush(Hub) {
 		},
 		// 路由器问（凭钥匙）：v = 现在的版本；act = ok（主人点了装）/ no（不装），id = 推送编号
 		devVpush({ sub, rkey, v, act, id, why }) { return this.lock(async () => {
-			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
-			if (!(await this.hit('vpq:' + sub, 200, DAY))) return { st: 429, error: '问得太频繁了' };
+			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙错误' };
+			if (!(await this.hit('vpq:' + sub, 200, DAY))) return { st: 429, error: '查询过于频繁' };
 			const k = 'vp:' + sub, vp = await this.ctx.storage.get(k), now = Date.now();
 			if (act && act !== 'ok' && act !== 'no' && act !== 'fail') return { st: 400, error: '不认识的操作' };
 			if (!vp) return act ? { st: 409, error: '这次推送已经撤回或过期了' } : { st: 200, ok: true, push: null };

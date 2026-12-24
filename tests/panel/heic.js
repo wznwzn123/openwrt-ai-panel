@@ -71,7 +71,7 @@ const HEIC = path.join(__dirname, 'sample.heic');
 		// 坏文件（不是图片）：说清楚
 		await page.goto('http://localhost:8099/panel/?p=chat'); await W(2000);
 		await page.setInputFiles('#chFile', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not an image at all') }); await W(1200);
-		ok('[ok] 打不开的文件：提示换成 JPG 或 PNG', /换成 JPG 或 PNG/.test(await page.textContent('#toast')) && !(await page.isVisible('#chPre')), await page.textContent('#toast'));
+		ok('[ok] 打不开的文件：提示换成 JPG 或 PNG', /使用 JPG 或 PNG/.test(await page.textContent('#toast')) && !(await page.isVisible('#chPre')), await page.textContent('#toast'));
 		await ctx.close();
 	}
 	{

@@ -548,7 +548,7 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 
 	# 内存
 	local m; m=$(memavail)
-	if [ "${m:-999}" -lt 25 ] && [ "$MEMW" = 0 ]; then MEMW=1; ev warn mem "内存即将用完（剩余 ${m} MB） 程序可能被系统结束" "$(top -bn1 2>/dev/null | head -n 12 | cut -c1-120)"; clue "内存快用完了（只剩 ${m}MB）"; fi
+	if [ "${m:-999}" -lt 25 ] && [ "$MEMW" = 0 ]; then MEMW=1; ev warn mem "内存即将用完（剩余 ${m} MB） 程序可能被系统结束" "$(top -bn1 2>/dev/null | head -n 12 | cut -c1-120)"; clue "内存即将用完（剩余 ${m} MB）"; fi
 	[ "${m:-999}" -gt 50 ] && MEMW=0
 	mem_guard "$m" "$t"
 	# 内存耗尽时内核会强行结束程序（OOM），记下来是谁被杀了（12/02：标题写清楚结束的是哪个程序）

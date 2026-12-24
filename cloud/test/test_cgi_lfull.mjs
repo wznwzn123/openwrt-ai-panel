@@ -58,7 +58,7 @@ const lfStateReal = '/tmp/cmcp_lfull.json';
 let r = await cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/luci_full', params: {}, client: 'panel', pass: P1 });
 const TK = r.result?.ticket;
 // 路由器程序写在 /tmp/cmcp_lfull.json；门禁测试用测试目录里的一份
-ok('登录着的手机能拿到入口票（32 位、12 小时有效、记着是哪台手机）', /^[0-9a-f]{32}$/.test(TK || '') && Math.abs(r.result.exp - Date.now() / 1000 - 43200) < 60 && JSON.parse(fs.readFileSync(lfStateReal, 'utf8')).t[TK]?.name === '我的手机', JSON.stringify(r).slice(0, 200));
+ok('已登录的手机能拿到入口票（32 位、12 小时有效、记着是哪台手机）', /^[0-9a-f]{32}$/.test(TK || '') && Math.abs(r.result.exp - Date.now() / 1000 - 43200) < 60 && JSON.parse(fs.readFileSync(lfStateReal, 'utf8')).t[TK]?.name === '我的手机', JSON.stringify(r).slice(0, 200));
 fs.copyFileSync(lfStateReal, STATE);
 const r2 = await cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/luci_full', params: {}, client: 'panel', pass: P1 });
 ok('同一台手机再拿一次：旧的票作废，只留新的', !JSON.parse(fs.readFileSync(lfStateReal, 'utf8')).t[TK] && !!r2.result?.ticket);

@@ -42,7 +42,7 @@ const MAILS = []; env.RESEND_API_KEY = 're_test';
 const f0 = globalThis.fetch; globalThis.fetch = async (input, init = {}) => { const url = typeof input === 'string' ? input : input.url; if (url === 'https://api.resend.com/emails') { MAILS.push(JSON.parse(init.body)); return new Response('{"id":"m"}'); } return f0(input, init); };
 let T = Date.now(); Date.now = () => T;
 env.ADMIN_EMAIL = 'boss@x.com';
-// 6.0 第 67 项：官网报告问题要先登录官网账号（安装失败上报不用）。这里用一个登录着的账号报告
+// 6.0 第 67 项：官网报告问题要先登录官网账号（安装失败上报不用）。这里用一个已登录的账号报告
 const RK0 = env.RESEND_API_KEY; delete env.RESEND_API_KEY;
 const regR = await api('POST', '/api/account/register', { email: 'rep@x.com', password: 'rep-pass-12345' }, { 'cf-connecting-ip': '9.9.9.9' });
 const SID = (/sid=([a-z2-9]+)/.exec(regR.headers.get('set-cookie') || '') || [])[1];

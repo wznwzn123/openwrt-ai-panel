@@ -179,7 +179,7 @@ function tkGot(nw) {
 	if (!cur) { if (tkOpen()) { axDraw(true); axHead(); if (!RM()) axIn($('axList')); axDown(false); if (tkHas(AX.cid)) axPoll(0); } else { const h = document.querySelector('.kyhome .kytkb'), t = tkHomeH(); if (h && h.textContent !== axEl('', t).textContent) axGrowBox(h, () => { h.innerHTML = t; axIn(h); }); } return; }
 	if (nw.some((p) => p.c === cur && (p.k === 'k' || AX.gone || !tkHas(cur))) && !KY.l.some((e) => !e.tk)) { tkShow(cur, true); axDraw(true); if (near) axDown(true); else scrollTo({ top: y }); if (tkHas(cur)) axPoll(0); }
 }
-// 新手机、清过浏览器：先拿最近 20 份，更早的在「以前的对话」里再拿
+// 新手机、清过浏览器：先拿最近 20 份，更早的在「历史对话」里再拿
 async function tkOld(before) {
 	const who = TK.u, r = await P('talk_old', { before: before || 0, max: 20 }, 60000), nw = []; if (who !== TK.u) return nw;
 	for (const y of r.l || []) if (!TK.p.some((p) => p.s === y.s)) for (const q of y.p) if (q.k !== 'x' && Array.isArray(q.x)) { q.s = y.s; TK.p.push(q); nw.push(q); }
@@ -191,7 +191,7 @@ async function tkStart() { // 打开这一页时
 }
 const tkMore = () => { const s = TK.p.filter((p) => p.s > 0).map((p) => p.s); return TK.on && TK.first > 0 && s.length && Math.min(...s) > TK.first ? Math.min(...s) : 0; };
 
-/* ---- 以前的对话 ---- */
+/* ---- 历史对话 ---- */
 function tkList() {
 	const m = {}; for (const p of TK.p) { const g = m[p.c] || (m[p.c] = { id: p.c, at: 0 }); if (p.at > g.at) g.at = p.at; }
 	for (const x of (AX.d && AX.d.hist) || []) if (!m[x.id]) m[x.id] = { id: x.id, at: x.at, t: x.t }; else if (x.at > m[x.id].at) m[x.id].at = x.at;
@@ -201,7 +201,7 @@ async function tkHist() {
 	tkGrab(); const cur = () => AX.cid || TK.c, foot = TK.on ? '云端加密保存 保留 30 天' : TK.on == null ? '' : tkKeep() ? '仅保存在这台手机' : '关闭页面后清除';
 	const draw = () => tkList().map((x) => `<div class="axh" data-k="${esc(x.id)}"><button class="file" type="button" data-o="${esc(x.id)}"><div><b class="ell">${esc(x.t || '图片')}</b><span class="muted">${esc(ago(x.at * 1000))}${x.id === cur() ? ' · 当前对话' : ''}</span></div></button><button class="btn sm" type="button" data-d="${esc(x.id)}">删除</button></div>`).join('') + (tkMore() ? '<button class="btn axmr" type="button" data-more>更早的</button>' : '') || '<div class="empty">暂无对话</div>';
 	if (axOwn()) try { AX.d = await P('aic_get', {}, 20000); } catch (e) {}
-	modal(`<div class="sheethead"><h3>以前的对话</h3><button class="btn sm" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
+	modal(`<div class="sheethead"><h3>历史对话</h3><button class="btn sm" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
 		const L = m.querySelector('[data-l]'); L.onclick = (e) => {
 			const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]'), mr = e.target.closest('[data-more]');
 			if (mr) return busy(mr, async () => { await tkOld(tkMore()); L.innerHTML = draw(); });

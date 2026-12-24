@@ -113,18 +113,18 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 
 	// 路由器断线：隧道断开（530 / 1033）
 	// down = 手机完全没网：路由器和 Cloudflare 都连不上
-	for (const [mode, short, key] of [['530', '隧道断开', '1033'], ['502', '无响应', '可能刚断电或断网'], ['down', '手机网络问题', '连不上']]) {
+	for (const [mode, short, key] of [['530', '隧道断开', '1033'], ['502', '无响应', '可能刚断电或断网'], ['down', '手机网络问题', '手机未联网']]) {
 		const { page, ctx, ctl } = await open(browser, { storage: { rp_wd: saved, rp_ov: JSON.stringify(respond('panel/overview', {})), rp_page: 'home' } });
 		ctl.mode = mode;
 		if (mode === 'down') ctl.cloud = 'down';
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1200);
 		ok(`[${mode}] 顶部状态显示原因`, (await txt(page, '#statusText')) === short, await txt(page, '#statusText'));
-		ok(`[${mode}] 首页说明连不上和原因`, (await txt(page, '#hHead')) === '无法连接路由器' && (await txt(page, '#hDesc')).includes(mode === 'down' ? '好像没网' : key)  /* 5.2.3：手机真没网时说「好像没网」 */, await txt(page, '#hDesc'));
+		ok(`[${mode}] 首页说明连不上和原因`, (await txt(page, '#hHead')) === '无法连接路由器' && (await txt(page, '#hDesc')).includes(key), await txt(page, '#hDesc'));
 		ok(`[${mode}] 首页仍显示上次的数据`, (await txt(page, '#oCfg')) === 'zou.yaml');
 		await goWd(page);
 		const b = await txt(page, '#wdBody');
-		ok(`[${mode}] 断线记录页显示原因`, b.includes('现在无法连接路由器') && b.includes(key), b.slice(0, 120));
+		ok(`[${mode}] 断线记录页显示原因`, b.includes('当前无法连接路由器') && b.includes(key), b.slice(0, 120));
 		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步'));
 		ok(`[${mode}] 离线时按钮不可用`, await page.$eval('[data-wdcheck]', (x) => x.disabled));
 		ok(`[${mode}] 状态标记为离线`, b.includes('离线'));
@@ -260,7 +260,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		if (cmode === 'power') await page.screenshot({ path: path.join(OUT, 'home-cloud-power.png') });
 		await goWd(page);
 		const b = await txt(page, '#wdBody');
-		ok(`[云端·${cmode}] 断线记录页显示实时判断和离线时长`, b.includes('Cloudflare 实时判断') && b.includes(key) && /已经 \d+ 分钟/.test(b), b.slice(0, 200));
+		ok(`[云端·${cmode}] 断线记录页显示实时判断和离线时长`, b.includes('Cloudflare 实时判断') && b.includes(key) && /\d+ 分钟/.test(b), b.slice(0, 200));
 		ok(`[云端·${cmode}] 云端卡片显示路由器多久没报告`, (await txt(page, '[data-cloud]')).includes('分钟前'));
 		ok(`[云端·${cmode}] 隧道探测显示 1033`, (await txt(page, '[data-cloud]')).includes('隧道断开 1033'));
 		if (cmode === 'net') ok('[云端·net] 平板也没在报告', (await txt(page, '[data-cloud] .badc')).startsWith('未上报'));

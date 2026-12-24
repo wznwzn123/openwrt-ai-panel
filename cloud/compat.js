@@ -86,18 +86,18 @@ export function installCompat(Hub) {
 		async _betaMail(uid) { const u = uid && (await this.ctx.storage.get('u:' + uid)); return (u && u.email) || ''; },
 		// 自建版在官网登录后把路由器的关联码关联到账号（关联码只在这台路由器和它的面板上）
 		compatLink(uid, lk) { return this.lock(async () => {
-			if (!LK_RE.test(String(lk || ''))) return { st: 400, error: '关联链接不完整：回到路由器面板重新点「登录官网账号」' };
-			if (!(await this.hit('blk:' + uid, 20, 86400e3))) return { st: 429, error: '今天关联太多次了，明天再试' };
+			if (!LK_RE.test(String(lk || ''))) return { st: 400, error: '关联链接不完整 请在路由器面板中重新点按「登录官网账号」' };
+			if (!(await this.hit('blk:' + uid, 20, 86400e3))) return { st: 429, error: '今天关联次数过多 请明天重试' };
 			await this.ctx.storage.put('blk:' + lk, { uid, at: Date.now() });
 			return { st: 200, ok: true, mail: mask(await this._betaMail(uid)) };
 		}); },
 		// 面板打开申请框时问：用哪个邮箱（打码），自建版还没关联的要先登录
 		async compatWho(app, ip) {
-			if (!(await this.hit('cpw:' + (await ipKey(ip)), 120, 3600e3))) return { st: 429, error: '问得太频繁了' };
+			if (!(await this.hit('cpw:' + (await ipKey(ip)), 120, 3600e3))) return { st: 429, error: '查询过于频繁' };
 			// 后台关了尝鲜申请（用户 12/01 17:00）：老面板打开申请框也看得到这句、申请按钮点不了
 			if (await this.betaOff()) return { st: 200, ok: false, error: BETA_OFF };
 			const who = await this._betaWho(app);
-			if (!who) return { st: 200, ok: true, mail: '', login: !(app && app.sub), why: app && app.sub ? '官网认不出这台路由器：确认托管服务没到期' : '' };
+			if (!who) return { st: 200, ok: true, mail: '', login: !(app && app.sub), why: app && app.sub ? '官网无法识别这台路由器 请确认托管服务未到期' : '' };
 			return { st: 200, ok: true, mail: mask(await this._betaMail(who.uid)), login: false };
 		},
 		compatPut(b, ip) { return this.lock(() => this._compatPut(b, ip)); },
@@ -112,7 +112,7 @@ export function installCompat(Hub) {
 			try { await this.spike('compat'); } catch (e) {}
 			const id = String(b.id || '');
 			if (!ID_RE.test(id)) return { st: 400, error: 'bad id' };
-			if (!(await this.hit('cpi:' + (await ipKey(ip)), 40, DAY)) || !(await this.hit('cpd:' + id, 8, DAY))) return { st: 429, error: '报得太频繁了' };
+			if (!(await this.hit('cpi:' + (await ipKey(ip)), 40, DAY)) || !(await this.hit('cpd:' + id, 8, DAY))) return { st: 429, error: '上报过于频繁' };
 			const now = Date.now(), old = (await this.ctx.storage.get('cp:' + id)) || {};
 			const caps = {}; for (const k of CAPS) if (b.caps && b.caps[k] != null) caps[k] = str(b.caps[k], 24);
 			// 开不了的功能：跟以前报过的合并（同一个问题只留一条，记第一次和最近一次），最多 20 条
@@ -148,7 +148,7 @@ export function installCompat(Hub) {
 				if (fresh && (await this.betaOff())) apOff = true;
 				else if (fresh || (ap && !ap.uid)) {
 					const who = await this._betaWho(app);
-					if (!who) apErr = app.sub ? '官网认不出这台路由器：确认托管服务没到期再申请' : '先登录官网账号';
+					if (!who) apErr = app.sub ? '官网无法识别这台路由器 请确认托管服务未到期后申请' : '先登录官网账号';
 					else if (fresh) ap = { st: 'wait', at: now, note: str(scrub(app.note), 200), ...who };
 					else ap = { ...ap, ...who };
 				}

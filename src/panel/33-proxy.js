@@ -20,7 +20,7 @@ async function loadAsw(b) {
 // 节点页上的一行状态（点了去「特色功能」页设置）
 function renderAswSum() {
 	const t = $('aswSumT'), s = ASW.st; if (!t || !s) return;
-	t.textContent = s.err ? s.err : s.enabled ? '已开启 · 查看「' + s.group + '」' + (s.hist && s.hist[0] ? ' · 最近一次 ' + s.hist[0].from + ' → ' + s.hist[0].to : '') : '已关闭';
+	t.textContent = s.err ? s.err : s.enabled ? '已开启 · 监测「' + s.group + '」' + (s.hist && s.hist[0] ? ' · 最近一次 ' + s.hist[0].from + ' → ' + s.hist[0].to : '') : '已关闭';
 }
 $('aswSum').addEventListener('click', () => goAutoAsw()); // 12/07：进特色功能页后展开那一行并闪一下
 // 「特色功能」页里「节点自动切换」展开后的详细设置：看哪个策略组、机场订阅、最近切换、挂了不换到、模拟一次（开关就是那一行；12/07 照演示 A 改样子）
@@ -39,11 +39,11 @@ function aswHTML() {
 	if (d && d.err) dry = `<div class="notice w auntc">${esc(d.err)}</div>`;
 	else if (d) {
 		const cur = `当前「${esc(d.cur)}」${d.curDelay > 0 ? `${d.curDelay} ms 正常` : '<b style="color:var(--danger)">无法连接</b>'}`;
-		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量已用完' : '已到期') + ' 当前节点失效时也<b>不会自动切换</b>。'
+		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量已用完' : '已到期') + ' 当前节点失效时也<b>不会自动切换</b>'
 			: !d.node ? '当前选择的是策略组 自动切换不会更改'
 			: d.pick ? `当前节点失效时切换到${d.pick.why ? (d.pick.tier === 3 ? '<b>' + esc(d.pick.why) + '</b>' : esc(d.pick.why)) : d.same ? '同地区' : '<b>其他地区</b>'}的「${esc(d.pick.n)}」（${d.pick.d} ms） 原节点恢复 10 分钟后自动切回`
 			: '<b>其他节点均无法连接</b> 届时推送提醒检查机场';
-		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}${nxt}<span class="audry">共测试 ${d.tested} 个节点 ${d.ok} 个可用</span></div>`;
+		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}<br>${nxt}<span class="audry">共测试 ${d.tested} 个节点 ${d.ok} 个可用</span></div>`;
 	}
 	const fmt = (t) => { const x = new Date(t * 1000), n = new Date(); return (x.toDateString() === n.toDateString() ? '今天' : x.toDateString() === new Date(n - 864e5).toDateString() ? '昨天' : (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日') + ' ' + hm(t * 1000); };
 	const hist = (s.hist || []).slice(0, 5);
@@ -55,7 +55,7 @@ function aswHTML() {
 	const sk = (s.skip || []).length;
 	return `<div class="aukvs">
 		<div class="aukvr"><span class="muted">选择策略组</span>${grp}</div>
-		${sb && sb.total ? `<div class="aukvr"><span class="muted">订阅流量</span><span class="${sbad === 'traffic' ? 'badc' : ''}">剩 ${B(Math.max(0, sb.total - sb.up - sb.down))} / ${B(sb.total)}</span></div>` : ''}
+		${sb && sb.total ? `<div class="aukvr"><span class="muted">订阅流量</span><span class="${sbad === 'traffic' ? 'badc' : ''}">剩余 ${B(Math.max(0, sb.total - sb.up - sb.down))} / ${B(sb.total)}</span></div>` : ''}
 		${sb && sb.expire ? `<div class="aukvr"><span class="muted">订阅到期</span><span class="${sbad === 'expire' ? 'badc' : ''}">${sday(sb.expire)}</span></div>` : ''}
 		<div class="aukvr"><span class="muted">不切换到</span><button class="auval" type="button" data-aswskip><span>${sk ? sk + ' 个节点' : '设置'}</span>${rt}</button></div></div>
 		${sbad ? `<div class="notice w auntc">${sbad === 'traffic' ? '订阅流量已用完' : '订阅已到期'} 节点因此无法连接 切换节点无效 <b>不会自动切换</b> 仅推送提醒 续费或重置流量后自动恢复</div>` : ''}
@@ -213,7 +213,7 @@ $('pxTestAll').onclick = (e) => busy(e.currentTarget, async () => {
 async function loadProviders() {
 	let r; try { r = await P('providers'); } catch (e) { $('ppList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
 	$('ppCount').textContent = r.proxies.length + ' 个';
-	$('ppList').innerHTML = r.proxies.length ? r.proxies.map((p) => `<div class="file" data-pp="${esc(p.name)}"><div><b>${esc(p.name)}</b><span class="muted">${p.count} 个节点 · ${esc(p.vehicle)} · ${ago(p.updated)}${p.info && p.info.Total ? ' · 剩 ' + B(p.info.Total - p.info.Upload - p.info.Download) : ''}</span></div>
+	$('ppList').innerHTML = r.proxies.length ? r.proxies.map((p) => `<div class="file" data-pp="${esc(p.name)}"><div><b>${esc(p.name)}</b><span class="muted">${p.count} 个节点 · ${esc(p.vehicle)} · ${ago(p.updated)}${p.info && p.info.Total ? ' · 剩余 ' + B(p.info.Total - p.info.Upload - p.info.Download) : ''}</span></div>
 		<div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-h>测速</button>${p.vehicle === 'HTTP' ? '<button class="btn sm blue" data-u>更新</button>' : ''}</div></div>`).join('') : '<div class="empty">当前配置没有使用代理集（proxy-providers）</div>';
 }
 $('ppList').onclick = (e) => {

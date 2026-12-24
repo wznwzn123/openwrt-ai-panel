@@ -52,7 +52,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 更多：分组
 		await card(0).locator('[data-more]').click(); await W(600);
 		const groups = await page.$$eval('.modal .mgrp', (gs) => gs.map((g) => [(g.querySelector('.mgt') || {}).textContent || '', [...g.querySelectorAll('.mact b')].map((b) => b.textContent)]));
-		ok('在线设备的「更多」：看连接 / 名字和图标 / 上网控制（6.0 第 16 项加了上网计划，第 20 项加了限速），三组，没有删除', JSON.stringify(groups) === JSON.stringify([['', ['看连接']], ['名字和图标', ['改名字', '换图标']], ['上网控制', ['暂停上网', '上网计划', '限速', '不走代理']]]), JSON.stringify(groups));
+		ok('在线设备的「更多」：看连接 / 名字和图标 / 上网控制（6.0 第 16 项加了上网计划，第 20 项加了限速），三组，没有删除', JSON.stringify(groups) === JSON.stringify([['', ['查看连接']], ['名字和图标', ['重命名', '更换图标']], ['上网控制', ['暂停上网', '上网计划', '限速', '不走代理']]]), JSON.stringify(groups));
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'devcard-more.png') });
 		await page.click('.modal [data-v="icon"]'); await W(700);
 		// 换内置图标
@@ -119,7 +119,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const c = page.locator('#dvList [data-i="3"]');
 		ok('子账号：名字、图标不能点，没有「清除离线设备」', (await page.locator('#dvList [data-ren]').count()) === 0 && (await page.locator('#dvList button.dvic').count()) === 0 && !(await page.isVisible('#dvClear')));
 		await c.locator('[data-more]').click(); await W(600);
-		ok('子账号的「更多」只有看连接', (await page.locator('.modal .mact b').allTextContents()).join() === '看连接', (await page.locator('.modal .mact b').allTextContents()).join());
+		ok('子账号的「更多」只有看连接', (await page.locator('.modal .mact b').allTextContents()).join() === '查看连接', (await page.locator('.modal .mact b').allTextContents()).join());
 		await ctx.close(); SUB.on = false;
 	}
 	// ---- 布局：320 / 390 / 430、浅色深色 ----

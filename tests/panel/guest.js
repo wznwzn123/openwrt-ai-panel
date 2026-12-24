@@ -35,14 +35,14 @@ const server = http.createServer((req, res) => {
 		await page.goto('http://localhost:8099/panel/?p=wifi'); await page.waitForTimeout(2200);
 		const card = page.locator('#wfGuest .wfg'), toastT = async () => (await page.textContent('#toast')) || '';
 		const last = () => page.locator('.modal').last();
-		ok(`[${tag}] Wi-Fi 页下面有访客 Wi-Fi：关着，四个按钮（含一直开启），密码、限速两行`, /访客 Wi-Fi/.test(await card.textContent()) && /关着/.test(await card.textContent()) && (await card.locator('button[data-gu]').allTextContents()).join() === '开启 2 小时,开启 1 天,开启 7 天,一直开启' && /密码每次开启更换/.test(await card.locator('[data-gu="key"]').textContent()) && /限速不限/.test(await card.locator('[data-gu="lim"]').textContent()));
+		ok(`[${tag}] Wi-Fi 页下面有访客 Wi-Fi：关着，四个按钮（含一直开启），密码、限速两行`, /访客 Wi-Fi/.test(await card.textContent()) && /已关闭/.test(await card.textContent()) && (await card.locator('button[data-gu]').allTextContents()).join() === '开启 2 小时,开启 1 天,开启 7 天,一直开启' && /密码每次开启更换/.test(await card.locator('[data-gu="key"]').textContent()) && /限速不限/.test(await card.locator('[data-gu="lim"]').textContent()));
 		ok(`[${tag}] 按钮字不截断`, await card.locator('button[data-gu]').evaluateAll((bs) => bs.every((b) => b.scrollWidth <= b.clientWidth + 1)));
 		ok(`[${tag}] 密码、限速两行：一行放得下，箭头在最右`, await card.locator('.wfgr').evaluateAll((rs) => rs.every((r) => { const c = r.querySelector('.chev').getBoundingClientRect(), b = r.getBoundingClientRect(), v = r.querySelector('.val').getBoundingClientRect(); return r.offsetHeight < 60 && c.right <= b.right + 1 && c.right > b.right - 8 && v.right <= c.left + 1; })));
 		ok(`[${tag}] 不横向滚动`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await card.screenshot({ path: path.join(SHOT, `guest-off-${w}${dark ? '-dark' : ''}.png`) });
 		// 第一次打开
 		await card.locator('[data-gu="2"]').click(); await page.waitForTimeout(400);
-		ok(`[${tag}] 第一次打开：说清楚会重新加载网络、90 秒内要点保留`, /第一次打开/.test(await last().textContent()) && /90 秒/.test(await last().textContent()) && /开启访客 Wi-Fi 2 小时/.test(await last().textContent()));
+		ok(`[${tag}] 第一次打开：说清楚会重新加载网络、90 秒内要点保留`, /首次开启/.test(await last().textContent()) && /90 秒/.test(await last().textContent()) && /开启访客 Wi-Fi 2 小时/.test(await last().textContent()));
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(900);
 		ok(`[${tag}] 发了打开 2 小时`, JSON.stringify(WIFI.gsets[0]) === JSON.stringify({ on: true, hours: 2 }));
 		const ng = page.locator('.modal[data-ng]');
@@ -60,23 +60,23 @@ const server = http.createServer((req, res) => {
 		await page.screenshot({ path: path.join(SHOT, `guest-qr-${w}${dark ? '-dark' : ''}.png`) });
 		await qr.locator('[data-v="close"]').click(); await page.waitForTimeout(800);
 		const ct = await card.textContent();
-		ok(`[${tag}] 卡片：开着、还剩多久、几台设备、名字和密码`, /开着/.test(ct) && /还剩 2 小时/.test(ct) && /无设备连接/.test(ct) && /Home-Guest/.test(ct) && /k7m2-p9xw-4hr/.test(ct), ct);
+		ok(`[${tag}] 卡片：开着、还剩多久、几台设备、名字和密码`, /剩余 2 小时/.test(ct) && /无设备连接/.test(ct) && /Home-Guest/.test(ct) && /k7m2-p9xw-4hr/.test(ct), ct);
 		ok(`[${tag}] 开着时的按钮：二维码、延长、关掉`, (await card.locator('button[data-gu]').allTextContents()).join() === '二维码,延长,关闭');
 		await card.screenshot({ path: path.join(SHOT, `guest-on-${w}${dark ? '-dark' : ''}.png`) });
 		// 延长
 		await card.locator('[data-gu="ext"]').click(); await page.waitForTimeout(500);
 		ok(`[${tag}] 延长：选多久，显示现在几点关`, /延长访客 Wi-Fi/.test(await last().textContent()) && /自动关/.test(await last().textContent()));
 		await last().locator('[data-v="24"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 延长 1 天`, JSON.stringify(WIFI.gsets[1]) === JSON.stringify({ extend: 24 }) && /延长到/.test(await toastT()) && /还剩 1 天 2 小时/.test(await card.textContent()), await card.textContent());
+		ok(`[${tag}] 延长 1 天`, JSON.stringify(WIFI.gsets[1]) === JSON.stringify({ extend: 24 }) && /延长到/.test(await toastT()) && /剩余 1 天 2 小时/.test(await card.textContent()), await card.textContent());
 		// 二维码按钮
 		await card.locator('[data-gu="qr"]').click(); await page.waitForTimeout(600);
 		ok(`[${tag}] 点「二维码」再看一次`, (await page.locator('.modal[data-guqr]').count()) === 1);
 		await page.locator('.modal[data-guqr] [data-v="close"]').click(); await page.waitForTimeout(500);
 		// 关掉
 		await card.locator('[data-gu="off"]').click(); await page.waitForTimeout(400);
-		ok(`[${tag}] 关掉前确认（红色按钮）`, /关掉访客 Wi-Fi/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1);
+		ok(`[${tag}] 关掉前确认（红色按钮）`, /关闭访客 Wi-Fi/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1);
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 关掉了`, JSON.stringify(WIFI.gsets[2]) === JSON.stringify({ on: false }) && /关着/.test(await card.textContent()) && /访客 Wi-Fi 已关闭/.test(await toastT()));
+		ok(`[${tag}] 关掉了`, JSON.stringify(WIFI.gsets[2]) === JSON.stringify({ on: false }) && /已关闭/.test(await card.textContent()) && /访客 Wi-Fi 已关闭/.test(await toastT()));
 		// 再开：不是第一次，不用倒数确认，直接出二维码
 		await card.locator('[data-gu="168"]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 再开：只说 Wi-Fi 会断几秒、访客进不了家里`, /断开几秒/.test(await last().textContent()) && /不能访问家里的设备和路由器后台/.test(await last().textContent()) && !/第一次/.test(await last().textContent()));
@@ -112,7 +112,7 @@ const server = http.createServer((req, res) => {
 		await card.locator('[data-gu="ext"]').click(); await page.waitForTimeout(500);
 		ok(`[${tag}] 定时关：几小时后关`, /定时关闭访客 Wi-Fi/.test(await last().textContent()) && /当前一直开启/.test(await last().textContent()) && /2 小时后关闭/.test(await last().textContent()));
 		await last().locator('[data-v="2"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 改成 2 小时后关闭`, JSON.stringify(WIFI.gsets.at(-1)) === JSON.stringify({ extend: 2 }) && /还剩 2 小时/.test(await card.textContent()) && /改成 .* 自动关/.test(await toastT()), await toastT());
+		ok(`[${tag}] 改成 2 小时后关闭`, JSON.stringify(WIFI.gsets.at(-1)) === JSON.stringify({ extend: 2 }) && /剩余 2 小时/.test(await card.textContent()) && /已改为 .* 自动关闭/.test(await toastT()), await toastT());
 		// 关掉再开：固定密码还在；一直开启
 		await card.locator('[data-gu="off"]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 固定密码时关掉：说下次还是这个密码`, /下次开启时使用相同的密码/.test(await last().textContent()));
@@ -142,13 +142,13 @@ const server = http.createServer((req, res) => {
 		await page.locator('.modal[data-ng] [data-back]').click(); await page.waitForTimeout(1500);
 		ok(`[${tag}] 点「撤销」`, WIFI.calls.some((c) => c[0] === 'net_revert') && /正在撤销访客 Wi-Fi/.test(await toastT()) && (await page.locator('.modal[data-guqr]').count()) === 0, await toastT());
 		// ---- 12/03 晚：设了限速但规则没加上：卡片写「没生效」；缺模块以外的原因在限速设置里说出来 ----
-		WIFI.reset(); Object.assign(WIFI.g, { limit: { down: 10000, up: 5000 }, limit_bad: '防火墙没接受限速规则' });
+		WIFI.reset(); Object.assign(WIFI.g, { limit: { down: 10000, up: 5000 }, limit_bad: '防火墙拒绝了限速规则' });
 		await page.reload(); await page.waitForTimeout(2200);
 		const lbv = card.locator('[data-gu="lim"] .val');
-		ok(`[${tag}] 规则没加上：卡片的限速写「没生效」（橙色）`, (await lbv.textContent()) === '没生效' && (await lbv.evaluate((e) => e.classList.contains('bad'))), await lbv.textContent());
+		ok(`[${tag}] 规则没加上：卡片的限速写「没生效」（橙色）`, (await lbv.textContent()) === '未生效' && (await lbv.evaluate((e) => e.classList.contains('bad'))), await lbv.textContent());
 		await card.screenshot({ path: path.join(SHOT, `guest-limbad-${w}${dark ? '-dark' : ''}.png`) });
 		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 规则没加上：限速设置里写原因`, /限速未生效 防火墙没接受限速规则/.test(await last().textContent()));
+		ok(`[${tag}] 规则没加上：限速设置里写原因`, /限速未生效 防火墙拒绝了限速规则/.test(await last().textContent()));
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
 		// ---- 缺限速模块：一键安装（fw3 缺 iptables-mod-hashlimit）----
 		WIFI.reset(); WIFI.gcaps = { ok: false, mode: 'ipt', why: '缺限速模块 iptables-mod-hashlimit', pkg: 'iptables-mod-hashlimit', warn: null };
@@ -167,7 +167,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 开不了：说清楚原因，没有按钮`, /无线驱动（mtwifi）不支持/.test(await card.textContent()) && (await card.locator('[data-gu]').count()) === 0);
 		await card.screenshot({ path: path.join(SHOT, `guest-cant-${w}${dark ? '-dark' : ''}.png`) });
 		// 无无线：不显示访客卡片
-		WIFI.reset(); WIFI.none = 'nocfg'; Object.assign(WIFI.g, { can: false, why: '路由器无无线' });
+		WIFI.reset(); WIFI.none = 'nocfg'; Object.assign(WIFI.g, { can: false, why: '路由器没有无线网卡' });
 		await page.reload(); await page.waitForTimeout(2000);
 		ok(`[${tag}] 无无线：只说一次，不再显示访客卡片`, (await page.locator('#wfGuest .wfg').count()) === 0);
 		await ctx.close();

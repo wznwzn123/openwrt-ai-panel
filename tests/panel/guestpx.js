@@ -40,9 +40,9 @@ const ON = () => Object.assign(WIFI.g, { on: true, until: 0, left: 0, forever: t
 		await go();
 		ok(`[${tag}] 未安装代理插件 没有「走代理」这一行`, (await card.count()) === 1 && !/走代理/.test(await card.textContent()));
 		// 12/05 用户定：未安装代理插件、开着 NSS 硬件加速：访客限速里只写「限不住速」，直接存，不问重启
-		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '开着「NSS 硬件加速」：限不住速', oc: null };
+		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '已开启「NSS 硬件加速」 无法限速', oc: null };
 		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 未安装代理插件开着 NSS：访客限速写「限不住速」，不提走代理`, /开着「NSS 硬件加速」：限不住速/.test(await last().textContent()) && !/走代理/.test(await last().textContent()), await last().textContent());
+		ok(`[${tag}] 未安装代理插件开着 NSS：访客限速写「限不住速」，不提走代理`, /已开启「NSS 硬件加速」 无法限速/.test(await last().textContent()) && !/走代理/.test(await last().textContent()), await last().textContent());
 		ok(`[${tag}] 未安装代理插件开着 NSS：提示一行放得下、不横向滚动`, await last().locator('.notice').evaluate((n) => n.offsetHeight < 50 && n.scrollWidth <= n.clientWidth + 1) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), String(await last().locator('.notice').evaluate((n) => n.offsetHeight)));
 		await page.screenshot({ path: path.join(SHOT, `guestpx-noproxy-lim-${sfx}.png`) });
 		await last().locator('[data-r="down"]').fill('10'); await last().locator('[data-ok]').click(); await page.waitForTimeout(900);
@@ -96,7 +96,7 @@ const ON = () => Object.assign(WIFI.g, { on: true, until: 0, left: 0, forever: t
 		ok(`[${tag}] 等 OpenClash 起来：变成开关`, (await card.locator('[data-gupx]').count()) === 1);
 		// 访客限速：开着加速、未设置：保存前问
 		WIFI.reset(); WIFI.g.px = { kind: 'oc', name: 'OpenClash', run: true, ready: false, live: false }; ON();
-		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '开着「NSS 硬件加速」：直连网站不能限速，走代理的能限速', oc: { run: true, ready: false, live: false } };
+		WIFI.gcaps = { ok: true, mode: 'ipt', why: null, pkg: null, warn: '已开启「NSS 硬件加速」 直连网站不能限速 走代理的可以限速', oc: { run: true, ready: false, live: false } };
 		await go();
 		await card.locator('[data-gu="lim"]').click(); await page.waitForTimeout(800);
 		await last().locator('[data-r="down"]').fill('10'); await last().locator('[data-ok]').click(); await page.waitForTimeout(500);

@@ -50,7 +50,7 @@ ok('JWT 签名能用 VAPID 公钥验证通过', verified);
 const pf = mod.pushFor;
 ok('断电推送', pf({ kind: 'cloud', lvl: 'err', msg: '路由器断电或死机：平板还在报告…' })?.title === '⚠️ 路由器断电或死机');
 ok('恢复推送', pf({ kind: 'cloud', lvl: 'ok', msg: '恢复正常（离线共 5 分钟）' })?.title === '路由器恢复正常');
-ok('「在线但有问题」不重复推（路由器自己会推具体问题）', pf({ kind: 'cloud', lvl: 'warn', msg: '在线，但有问题：DNS 有问题' }) === null);
+ok('「在线但有问题」不重复推（路由器自己会推具体问题）', pf({ kind: 'cloud', lvl: 'warn', msg: '在线 有异常：DNS 有问题' }) === null);
 ok('平板停止报告推送', pf({ kind: 'tablet', lvl: 'warn', msg: '平板停止报告了：检查…' })?.tag === 'tablet');
 ok('平板恢复不推', pf({ kind: 'tablet', lvl: 'ok', msg: '平板恢复报告' }) === null);
 
@@ -214,7 +214,7 @@ ok('关闭微信推送', r.wx.on === false && !(await storage.get('wx')));
 	const D = 'https://oapi.dingtalk.com/robot/send?access_token=' + DT, W = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=' + WK, F = 'https://open.feishu.cn/open-apis/bot/v2/hook/' + FK;
 	ok('[群机器人] 要面板密钥', (await call('POST', '/cloud/push', { token: 'bad', op: 'bot', bot: D })).status === 403);
 	let bad = 0; const BAD = ['http://oapi.dingtalk.com/robot/send?access_token=' + DT, 'https://oapi.dingtalk.com.evil.com/robot/send?access_token=' + DT, 'https://evil.com/?u=' + D, 'https://a@evil.com/robot/send?access_token=' + DT, 'https://oapi.dingtalk.com/other?access_token=' + DT, 'https://open.feishu.cn/open-apis/bot/v2/hook/../../x', 'http://192.168.1.1/', 'abc'];
-	for (const u of BAD) { const q = await go({ op: 'bot', bot: u }); if (q.s === 400 && /认不出这个网址/.test(q.j.error)) bad++; }
+	for (const u of BAD) { const q = await go({ op: 'bot', bot: u }); if (q.s === 400 && /网址不正确/.test(q.j.error)) bad++; }
 	ok('[群机器人] 只认三家的官方域名，别的网址不访问、不保存', bad === BAD.length && got.length === 0 && !(await storage.get('bot')), bad);
 	r = await go({ op: 'bot', bot: D });
 	ok('[群机器人] 钉钉：先发一条，成功才存', r.s === 200 && r.j.bot.on && r.j.bot.k === 'ding' && r.j.bot.name === '钉钉' && r.j.bot.tail === '1234' && L().u.host === 'oapi.dingtalk.com' && L().u.searchParams.get('access_token') === DT && L().b.msgtype === 'text' && /群机器人已开启/.test(L().b.text.content), JSON.stringify(r.j));
@@ -235,14 +235,14 @@ ok('关闭微信推送', r.wx.on === false && !(await storage.get('wx')));
 	ans = { errcode: 0, errmsg: 'ok' };
 	r = await go({ op: 'bot', bot: W.replace('?', '?') + '&debug=1', sec: 'xx' });
 	ok('[群机器人] 企业微信：没有加签，填了也不管；网址按编号重新拼', r.j.bot.k === 'wecom' && r.j.bot.sec === false && L().u.search === '?key=' + WK);
-	const E = [['ding', D, { errcode: 310000, errmsg: 'description:关键词不匹配;keywords not in content' }, /关键词「路由器」/], ['ding', D, { errcode: 310000, errmsg: 'sign not match, more: [https://ding-doc]' }, /加签密钥不对/], ['ding', D, { errcode: 310000, errmsg: 'ip 1.1.1.1 not in whitelist' }, /限制了 IP/], ['ding', D, { errcode: 300001, errmsg: 'token is not exist' }, /网址不对，或者机器人已经删了/], ['ding', D, { errcode: 130101, errmsg: 'send too fast' }, /发得太快，钉钉暂时不收/], ['wecom', W, { errcode: 93000, errmsg: 'invalid webhook url, hint: [x], from ip: 1.1.1.1' }, /网址不对/], ['wecom', W, { errcode: 45009, errmsg: 'api freq out of limit' }, /发得太快，企业微信/], ['feishu', F, { code: 19021, msg: 'sign match fail or timestamp is not within one hour from current time' }, /加签密钥不对/], ['feishu', F, { code: 19022, msg: 'Ip Not Allowed' }, /限制了 IP/], ['feishu', F, { code: 19024, msg: 'Key Words Not Found' }, /关键词「路由器」/], ['feishu', F, { code: 19001, msg: 'param invalid: incoming webhook access token invalid' }, /网址不对/], ['feishu', F, { code: 123, msg: 'see https://x.y/z?a=' + FK }, /^没发出去：飞书返回 123：see $|^没发出去：飞书返回 123：see/]];
+	const E = [['ding', D, { errcode: 310000, errmsg: 'description:关键词不匹配;keywords not in content' }, /关键词「路由器」/], ['ding', D, { errcode: 310000, errmsg: 'sign not match, more: [https://ding-doc]' }, /加签密钥错误/], ['ding', D, { errcode: 310000, errmsg: 'ip 1.1.1.1 not in whitelist' }, /限制了 IP/], ['ding', D, { errcode: 300001, errmsg: 'token is not exist' }, /网址无效或机器人已删除/], ['ding', D, { errcode: 130101, errmsg: 'send too fast' }, /发送过于频繁 钉钉暂时不收/], ['wecom', W, { errcode: 93000, errmsg: 'invalid webhook url, hint: [x], from ip: 1.1.1.1' }, /网址无效/], ['wecom', W, { errcode: 45009, errmsg: 'api freq out of limit' }, /发送过于频繁 企业微信/], ['feishu', F, { code: 19021, msg: 'sign match fail or timestamp is not within one hour from current time' }, /加签密钥错误/], ['feishu', F, { code: 19022, msg: 'Ip Not Allowed' }, /限制了 IP/], ['feishu', F, { code: 19024, msg: 'Key Words Not Found' }, /关键词「路由器」/], ['feishu', F, { code: 19001, msg: 'param invalid: incoming webhook access token invalid' }, /网址无效/], ['feishu', F, { code: 123, msg: 'see https://x.y/z?a=' + FK }, /^发送失败 飞书返回 123：see/]];
 	let good = 0; const why = [];
 	for (const [, u, a, re] of E) { ans = a; const q = await go({ op: 'bot', bot: u }); if (q.s === 400 && re.test(q.j.error) && !q.j.error.includes(FK)) good++; else why.push(q.j.error); }
 	ok('[群机器人] 三家的错误都换成看得懂的话，不带网址', good === E.length, why.join(' | '));
 	ok('[群机器人] 换新的没成功，原来的还在', (await go({ op: 'list' })).j.bot.k === 'wecom');
 	ans = {}; st = 502; r = await go({ op: 'bot', test: true });
 	ok('[群机器人] 发测试失败：记下原因，不算成功', r.s === 200 && /企业微信返回 502/.test(r.j.bot.err) && r.j.bot.errAt >= r.j.bot.ok, JSON.stringify(r.j.bot));
-	st = 200; down = true; r = await go({ op: 'bot', test: true }); ok('[群机器人] 连不上', r.j.bot.err === '连不上企业微信'); down = false;
+	st = 200; down = true; r = await go({ op: 'bot', test: true }); ok('[群机器人] 连不上', r.j.bot.err === '无法连接企业微信'); down = false;
 	ans = { errcode: 0 }; await new Promise((z) => setTimeout(z, 5)); r = await go({ op: 'bot', test: true }); ok('[群机器人] 又好了：原因清掉', r.j.bot.err === null && r.j.bot.ok >= r.j.bot.errAt);
 	r = await go({ op: 'bot' }); ok('[群机器人] 关闭：网址和密钥都删掉', r.j.bot.on === false && !(await storage.get('bot')));
 	const g0 = got.length; await call('POST', '/cloud/n/rk', { lvl: 'warn', kind: 'zz', title: '关了以后', body: '' }); ok('[群机器人] 关了以后不再发', got.length === g0);

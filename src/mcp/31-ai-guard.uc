@@ -1,4 +1,4 @@
-/* 6.0 第 11 项：AI 能做什么（只给 AI 连接器用，手机面板不受影响）
+/* 6.0 第 11 项：AI 的权限（只给 AI 连接器用，手机面板不受影响）
    - 只读（ro）：只能查看；命令行只能跑「只看」的命令
    - 危险操作要确认（ask，默认，新装和升级都是这一档）：查看、换节点、换模式、断开连接照常；重启、改设置、装卸软件、改规则、
      其他命令要先推送到手机，主账号（或有「完全控制」的家人）在面板里点「允许」才执行。连接器地址泄露了，别人也做不了这些
@@ -301,7 +301,7 @@ function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
 	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
-	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」中') + '把「AI 能做什么」改成「危险操作要确认」。');
+	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」中') + '把「AI 的权限」改成「危险操作要确认」。');
 	if (cls == 'light') return;
 	if (AI_PRE[name]) AI_PRE[name](a);
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
@@ -365,7 +365,7 @@ P.ai_answer = function(a) {
 		ai_allows_save(l); always = true;
 		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI ' + (x.pt ?? x.title) + ' 不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
 	}
-	// 始终允许全部（用户 11/27）：等于把「AI 能做什么」改成「完全放开」，仅主账号可以点
+	// 始终允许全部（用户 11/27）：等于把「AI 的权限」改成「完全放开」，仅主账号可以点
 	let all = false;
 	if (x.st == 'ok' && a?.all === true) {
 		let c = json(readfile(CONF_PATH) ?? '{}') ?? {};
@@ -376,7 +376,7 @@ P.ai_answer = function(a) {
 	}
 	return { ok: true, st: x.st, always, all };
 };
-// 改「AI 能做什么」：要先确认本人，只有主账号
+// 改「AI 的权限」：要先确认本人，只有主账号
 P.ai_mode = function(a) {
 	need_sudo(a, true);
 	let m = '' + (a?.mode ?? '');

@@ -82,20 +82,20 @@ export function installTotp(Hub) {
 			const uri = 'otpauth://totp/' + encodeURIComponent(iss + ':' + u.email) + '?secret=' + secret + '&issuer=' + encodeURIComponent(iss) + '&algorithm=SHA1&digits=6&period=30';
 			return { st: 200, ok: true, secret, uri };
 		},
-		// 开启第二步：输对验证器上的码 → 开启，给恢复码；别的设备下次登录要输验证器上的码（登录着的不动）
+		// 开启第二步：输对验证器上的码 → 开启，给恢复码；别的设备下次登录要输验证器上的码（已登录的不动）
 		totpOn(uid, sid, code, did) { return this.lock(() => this._totpOn(uid, sid, code, did)); },
 		async _totpOn(uid, sid, code, did) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
 			if (u.totp) return { st: 409, error: '两步验证已经开着了' };
 			const k = 'tq:' + uid, q = await this.ctx.storage.get(k);
-			if (!q || q.exp < Date.now() || q.sid !== sid) { if (q) await this.ctx.storage.delete(k); return { st: 400, error: '时间太久了，请重新点「开启两步验证」', again: true }; }
+			if (!q || q.exp < Date.now() || q.sid !== sid) { if (q) await this.ctx.storage.delete(k); return { st: 400, error: '已超时 请重新点按「开启两步验证」', again: true }; }
 			const s = await totpMatch(q.s, code, Date.now());
 			if (s < 0) {
 				q.tries = (q.tries || 0) + 1;
-				if (q.tries >= 5) { await this.ctx.storage.delete(k); return { st: 400, error: '输错太多次了，请重新点「开启两步验证」', again: true }; }
+				if (q.tries >= 5) { await this.ctx.storage.delete(k); return { st: 400, error: '输错次数过多 请重新点按「开启两步验证」', again: true }; }
 				await this.ctx.storage.put(k, q);
-				return { st: 400, error: '验证码不对。看看手机时间是不是准的，输验证器上「路由器面板」下面现在显示的 6 位数字' };
+				return { st: 400, error: '验证码错误 请检查手机时间 并输入验证器中「路由器面板」当前显示的 6 位数字' };
 			}
 			await this.ctx.storage.delete(k);
 			u.totp = { s: q.s, at: Date.now(), last: s, rc: [] };
@@ -114,7 +114,7 @@ export function installTotp(Hub) {
 			if (!u) return { st: 401, error: '请先登录' };
 			if (!u.totp) return { st: 200, ok: true };
 			const r = await this.totpTry(u, code);
-			if (!r.ok) return { st: r.locked ? 429 : 400, error: r.locked ? '错太多次了，15 分钟后再试' : '验证码不对' };
+			if (!r.ok) return { st: r.locked ? 429 : 400, error: r.locked ? '输错次数过多 请 15 分钟后重试' : '验证码错误' };
 			delete u.totp;
 			await this.ctx.storage.put('u:' + uid, u);
 			await this.loginLog({ k: 'user', who: u.email, ok: true, why: '关闭了两步验证' });
@@ -128,7 +128,7 @@ export function installTotp(Hub) {
 			if (!u) return { st: 401, error: '请先登录' };
 			if (!u.totp) return { st: 400, error: '还没开启两步验证' };
 			const r = await this.totpTry(u, code);
-			if (!r.ok) return { st: r.locked ? 429 : 400, error: r.locked ? '错太多次了，15 分钟后再试' : '验证码不对' };
+			if (!r.ok) return { st: r.locked ? 429 : 400, error: r.locked ? '输错次数过多 请 15 分钟后重试' : '验证码错误' };
 			const codes = await this.totpNewRc(u);
 			await this.ctx.storage.put('u:' + uid, u);
 			await this.loginLog({ k: 'user', who: u.email, ok: true, why: '重新生成了两步验证的备用恢复码' });
@@ -150,7 +150,7 @@ export function installTotp(Hub) {
 		totpAdminOff(uid, why) { return this.lock(() => this._totpAdminOff(uid, why)); },
 		async _totpAdminOff(uid, why) {
 			const u = await this.ctx.storage.get('u:' + uid);
-			if (!u) return { st: 404, error: '没有这个账号' };
+			if (!u) return { st: 404, error: '账号不存在' };
 			if (!u.totp) return { st: 400, error: '这个账号没开两步验证' };
 			delete u.totp;
 			await this.ctx.storage.put('u:' + uid, u);

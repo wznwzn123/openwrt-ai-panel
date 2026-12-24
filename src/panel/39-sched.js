@@ -17,17 +17,17 @@ function schRender() {
 	if (!d || !d.reboot || !d.wifi) { box.innerHTML = ''; return; }
 	const r = d.reboot, w = d.wifi, ro = !d.owner;
 	const chev = mIc('<path d="M9 6l6 6-6 6"/>');
-	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '开着' : '关着'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
+	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '开着' : '已关闭'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
 	box.innerHTML = `<div class="sectitle"><b>定时</b>${ro ? '<span class="muted auro">仅主账号可以设</span>' : ''}</div><section class="card aulst">
-		${row('reboot', '定时重启', r.on, r.on ? schDays(r.days) + ' ' + r.at : '关着')}
-		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关 ' + w.on_at + ' 开' : '关着')}
+		${row('reboot', '定时重启', r.on, r.on ? schDays(r.days) + ' ' + r.at : '已关闭')}
+		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关 ' + w.on_at + ' 开' : '已关闭')}
 		${w.on && d.sta ? '<div class="notice w auntc austa">正在使用无线中继上网 到时间不会关闭</div>' : ''}</section>`;
 }
 async function schSheet(k) {
 	const d = SCH.d, cur = d[k], isR = k === 'reboot', days = new Set(cur.days);
 	const v = await modal(`<h3>${isR ? '定时重启' : '定时关 Wi-Fi'}</h3>
 		<div class="ofdays" style="margin-top:6px">${[1, 2, 3, 4, 5, 6, 0].map((x) => `<button type="button" class="chip${days.has(x) ? ' on' : ''}" data-d="${x}">${SCH_DAY[x]}</button>`).join('')}</div>
-		${isR ? `<div class="fld"><div class="lb"><b>几点</b></div><div class="ctl"><input class="input" type="time" data-t="at" value="${esc(cur.at)}"></div></div>`
+		${isR ? `<div class="fld"><div class="lb"><b>时间</b></div><div class="ctl"><input class="input" type="time" data-t="at" value="${esc(cur.at)}"></div></div>`
 		: `<div class="lsrange"><div class="fld"><div class="lb"><b>关</b></div><div class="ctl"><input class="input" type="time" data-t="off" value="${esc(cur.off)}"></div></div><div class="fld"><div class="lb"><b>开</b></div><div class="ctl"><input class="input" type="time" data-t="on_at" value="${esc(cur.on_at)}"></div></div></div>`}
 		${isR ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">关闭时连接 Wi-Fi 的设备会断开</p>'}
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-v="save">保存</button></div>`,

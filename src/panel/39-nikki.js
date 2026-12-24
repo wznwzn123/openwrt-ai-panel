@@ -149,7 +149,7 @@ async function nkRulesEdit() {
 			let r;
 			try { r = await P('nk_rules_set', { text: ta.value, restart }); }
 			catch (e) {
-				if (!/没有这个策略组或节点|策略组或节点不存在/.test(e.message) || !(await confirmBox('去向不存在', e.message + '\n\n仍然保存？', '仍然保存', true))) throw e;
+				if (!/没有这个策略组或节点|策略组或节点不存在/.test(e.message) || !(await confirmBox('去向不存在', e.message, '仍然保存', true))) throw e;
 				r = await P('nk_rules_set', { text: ta.value, restart, force: true });
 			}
 			close(true);

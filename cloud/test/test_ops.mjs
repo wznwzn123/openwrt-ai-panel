@@ -35,7 +35,7 @@ ok('[对话] 发一张图', r.status === 200 && j.msg.img && j.msg.img.type === 
 r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', img: 'data:text/html;base64,PHNjcmlwdD4=' });
 ok('[对话] 不是图片的拒绝', r.status === 400);
 r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', img: 'data:image/png;base64,' + Buffer.alloc(1100 * 1024).toString('base64') });
-ok('[对话] 太大的图拒绝（最大 1MB）', r.status === 400 && /太大/.test((await r.json()).error));
+ok('[对话] 太大的图拒绝（最大 1MB）', r.status === 400 && /过大/.test((await r.json()).error));
 // 管理后台
 r = await adm('GET', '/badge'); j = await r.json();
 ok('[对话] 管理后台：未读 2 条、1 个对话在等', j.chat === 2 && j.chatWaiting === 1, JSON.stringify(j));
@@ -92,7 +92,7 @@ ok('[对话] 过 10 分钟又能发', (await chat({ sub: R1.sub, rkey: R1.rkey, 
 // 拉黑
 await adm('POST', '/chat/' + tid + '/block');
 r = await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: 'x' });
-ok('[对话] 拉黑以后用户发不了，说明原因', r.status === 403 && /暂时不能发/.test((await r.json()).error));
+ok('[对话] 拉黑以后用户发不了，说明原因', r.status === 403 && /暂时无法发送/.test((await r.json()).error));
 ok('[对话] 拉黑了用户那边能知道', (await (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'get' })).json()).blocked === true);
 await adm('POST', '/chat/' + tid + '/unblock');
 ok('[对话] 解除拉黑能发', (await chat({ sub: R1.sub, rkey: R1.rkey, op: 'send', text: '好了' })).status === 200);
@@ -151,7 +151,7 @@ await acct('login', { email: 'alice@x.com', password: 'alice-pass-1' }, '10.0.0.
 await acct('login', { email: 'nobody@x.com', password: 'whatever-1' }, '10.0.0.4');
 j = await (await adm('GET', '/logins')).json();
 const L0 = j.list;
-ok('[登录] 记下：注册、密码错、登录成功、没有这个账号', L0.length >= 4 && L0[0].why === '没有这个账号' && !L0[0].ok && L0[1].ok && L0[1].why === '登录成功' && L0[2].why === '密码不对' && L0.find((x) => x.k === 'reg'), JSON.stringify(L0.slice(0, 4)));
+ok('[登录] 记下：注册、密码错、登录成功、账号不存在', L0.length >= 4 && L0[0].why === '账号不存在' && !L0[0].ok && L0[1].ok && L0[1].why === '登录成功' && L0[2].why === '密码不对' && L0.find((x) => x.k === 'reg'), JSON.stringify(L0.slice(0, 4)));
 ok('[登录] 每条带 IP、地点、设备', L0[1].ip === '10.0.0.3' && /台湾/.test(L0[1].place) && /Windows/.test(L0[1].ua), JSON.stringify(L0[1]));
 env.RESEND_API_KEY = 're';
 

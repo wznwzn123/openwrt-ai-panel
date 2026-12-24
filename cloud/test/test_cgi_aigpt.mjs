@@ -64,7 +64,7 @@ const done = (cid, ms) => wait(cid, (r) => !r.on, ms);
 const cat = () => fs.readFileSync(E + '/aichat.json', 'utf8');
 
 let r = await P('aic_gpt_start'); ok('没确认本人不能登录', /请先验证身份/.test(r.err), r);
-{ // 托管版也能登录（用户 12/23 21:50）：用一台登录着的手机（带钥匙）去问，不带的本来就进不来
+{ // 托管版也能登录（用户 12/23 21:50）：用一台已登录的手机（带钥匙）去问，不带的本来就进不来
 	const H0 = 'HUB=http://127.0.0.1:9\nSUB=abcdefgh\n', dk = 'abcd2345.' + 'd'.repeat(32), sf = '/tmp/cmcp_sudo.json', s0 = fs.readFileSync(sf, 'utf8'), S2 = 't'.repeat(32), H = async (p) => cgi('/' + TOKEN, { jsonrpc: '2.0', id: 1, method: 'panel/aic_gpt_start', params: p, client: 'panel', dev: dk });
 	fs.writeFileSync(E + '/hub.conf', H0); fs.writeFileSync(E + '/devices.json', JSON.stringify({ abcd2345: { s: 'd'.repeat(32), emerg: true, name: 'x', at: 1 } })); fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(s0), [S2]: { exp: Math.floor(Date.now() / 1000) + 3000, dev: 'abcd2345', kind: 'pw' } }));
 	r = await H({}); ok('托管版：没确认本人照样不行', /请先验证身份/.test((r.error || {}).message), r);

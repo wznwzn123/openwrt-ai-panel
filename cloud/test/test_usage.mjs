@@ -39,11 +39,11 @@ const out = () => { try { return JSON.parse(fs.readFileSync(T + '/tmp/cmcp_usage
 /* ---------- 1. 能不能记 ---------- */
 reset('dhcp.@dnsmasq[0].port=53\nopenclash.config.enable_redirect_dns=2\n');
 ok('[检查] 普通路由器：能记', run('check', { CMCP_US_RUNNING: '' }).j?.dns === true);
-ok('[检查] OpenClash 用防火墙转发 DNS：写原因', run('check', { CMCP_US_RUNNING: 'openclash' }).j?.why === 'OpenClash 用防火墙转发 DNS，dnsmasq 看不到查询');
-ok('[检查] Nikki：写原因', run('check', { CMCP_US_RUNNING: 'nikki' }).j?.why === 'Nikki 接管了 DNS，dnsmasq 看不到查询');
-ok('[检查] AdGuard Home 占着 53：写原因', run('check', { CMCP_US_PORT53: 'AdGuardHome' }).j?.why === 'AdGuardHome 占着 53 端口，dnsmasq 看不到查询');
+ok('[检查] OpenClash 用防火墙转发 DNS：写原因', run('check', { CMCP_US_RUNNING: 'openclash' }).j?.why === 'OpenClash 用防火墙转发 DNS dnsmasq 无法记录查询');
+ok('[检查] Nikki：写原因', run('check', { CMCP_US_RUNNING: 'nikki' }).j?.why === 'Nikki 接管了 DNS dnsmasq 无法记录查询');
+ok('[检查] AdGuard Home 占着 53：写原因', run('check', { CMCP_US_PORT53: 'AdGuardHome' }).j?.why === 'AdGuardHome 占用 53 端口 dnsmasq 无法记录查询');
 reset('dhcp.@dnsmasq[0].port=5353\n');
-ok('[检查] dnsmasq 不在 53 端口：写原因', run('check').j?.why === 'dnsmasq 没在 53 端口（端口 5353）');
+ok('[检查] dnsmasq 不在 53 端口：写原因', run('check').j?.why === 'dnsmasq 未使用 53 端口（端口 5353）');
 reset(''); fs.writeFileSync(T + '/conf2', 'log-facility=/dev/null\n');
 ok('[检查] 别的配置文件里写了不记、放不了副本：写原因', /conf2 里写了不记 DNS 查询/.test(run('check', { CMCP_US_CONFS: T + '/conf2' }).j?.why || ''));
 
@@ -185,7 +185,7 @@ fs.rmSync(MAINC);
 /* ---------- 7. 打开后 dnsmasq 起不来：马上放回 ---------- */
 reset(''); fs.writeFileSync(OKF, '');
 r = run('on');
-ok('[起不来] 报错、放回原样、状态是关着', r.j?.ok === false && /没起来/.test(r.j?.error || '') && /delete dhcp\.@dnsmasq\[0\]\.logfacility/.test(ucilog()) && st().on === false, r.stdout);
+ok('[起不来] 报错、放回原样、状态是关着', r.j?.ok === false && /启动失败/.test(r.j?.error || '') && /delete dhcp\.@dnsmasq\[0\]\.logfacility/.test(ucilog()) && st().on === false, r.stdout);
 
 // 本来就看不到 DNS（dnsmasq 挪到 5353、53 端口没人听，查不通）：放回以后照样打开，只是不记网站
 reset('dhcp.@dnsmasq[0].port=5353\n'); fs.writeFileSync(OKF, '');

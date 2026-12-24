@@ -5,14 +5,14 @@ const ksEf = (x) => ((x.efs || []).length ? `<div class="kyef"><b>思考强度</
 // 换思考强度：当场问厂家一次，成了才算（设置里和左下角那张卡片共用）
 async function ksEff(box, t, x, e, dr) {
 	if (e === (x.ef || '')) return; box.querySelectorAll('[data-ef]').forEach((y) => y.classList.toggle('on', y === t));
-	await busy(null, async () => { const r = await P('aic_eff', { v: x.v, e }, 100000); AX.d = r; AX.use = r.use; toast(e ? '已更换' + (r.rt == null ? '' : r.rt > 0 ? ' 想了 ' + r.rt + ' token' : ' 未思考') : '改为自动'); }); dr();
+	await busy(null, async () => { const r = await P('aic_eff', { v: x.v, e }, 100000); AX.d = r; AX.use = r.use; toast(e ? '已更换' + (r.rt == null ? '' : r.rt > 0 ? ' 思考 ' + r.rt + ' token' : ' 未思考') : '改为自动'); }); dr();
 }
 function ksSet() {
 	const own = axOwn(), h = () => {
 		const c = KY.cfg, d = AX.d || {}, off = c.ai === false || !d.cur, x = off ? null : (d.list || []).find((y) => y.v === d.cur), n = Object.keys(c.cmds || {}).length, sec = (t, b) => (b ? `<h4 class="kyh4">${t}</h4><section class="card list kyc" data-key="ks-${t}">${b}</section>` : '');
 		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">恢复原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">更换头像</button></div>` : '') + KS_ROW('say', '自定义的句子', (c.say || []).length ? c.say.length + ' 句' : own ? '未添加' : '无') + (own ? KS_ROW('cmds', '自定义命令', n ? n + ' 条' : '无') : '') + KS_ROW('imp', '帮助改进かぐや', KI.on === true ? '允许' : KI.on === false ? '不允许' : '未选择'))
 			+ sec('AI', !own ? '' : KS_ROW('ai', '选择服务', x ? x.n : d.cur ? '不交给 AI' : '未接入') + (x && !x.lost ? KS_ROW('model', '模型', x.model) + ksEf(x) + KS_ROW('tone', '说话口气', d.tone || '默认') : ''))
-			+ sec('权限和额度', !own ? '' : KS_ROW('mode', 'AI 能做什么', axModeT(d.mode)) + (x ? KS_ROW('web', '联网搜索', x.web ? AX_WEB.find((y) => y[0] === (d.web || 'ask'))[1] : x.n + ' 暂不支持') : '') + (d.cur ? KS_ROW('cap', '每日上限', d.cap ? axWan(d.cap) + ' token' : '不限') : ''))
+			+ sec('权限和额度', !own ? '' : KS_ROW('mode', 'AI 的权限', axModeT(d.mode)) + (x ? KS_ROW('web', '联网搜索', x.web ? AX_WEB.find((y) => y[0] === (d.web || 'ask'))[1] : x.n + ' 暂不支持') : '') + (d.cur ? KS_ROW('cap', '每日上限', d.cap ? axWan(d.cap) + ' token' : '不限') : ''))
 			+ sec('对话记录', (isHosted() && ME_ROLE.uid ? `<div class="ksrow"><div><b>云端加密保存</b><span class="muted">保留 30 天 最多 200 句</span></div><label class="sw"><input type="checkbox" data-cl${TK.on === false ? '' : ' checked'} aria-label="云端加密保存"><i></i></label></div>` : '') + KS_ROW('clear', '清空对话', '', { red: 1 }));
 	};
 	return modal(`<div class="sheethead"><h3>设置</h3><button class="btn sm" data-v="close">完成</button></div><div data-b class="kset">${h()}</div>`, (m, close) => {
@@ -48,7 +48,7 @@ function ksTone() {
 	});
 }
 async function ksCloud(i) {
-	const on = i.checked; if (!on && !(await confirmBox('关闭云端加密保存', '云端的对话立即删除 更换手机后无法查看以前的对话\n这台手机中的对话保留', '关闭', true))) { i.checked = true; return; }
+	const on = i.checked; if (!on && !(await confirmBox('关闭云端加密保存', '云端的对话立即删除 更换手机后无法查看历史对话\n这台手机中的对话保留', '关闭', true))) { i.checked = true; return; }
 	try { await busy(null, async () => { const r = await P('talk_set', { on }, 60000); TK.on = !!r.on; if (!TK.on) tkLocal(); tkSave(); }); toast(on ? '已开启 从现在开始保存' : '已关闭 云端对话已删除'); tkLater(500); } catch (e) { i.checked = !on; toast(e.message, true); }
 }
 async function ksClear(b) {

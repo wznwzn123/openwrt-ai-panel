@@ -114,7 +114,7 @@ const lay = (page) => page.evaluate(() => {
 		const heads = await page.$$eval('.modal .spcg .mgt', (b) => b.map((x) => x.textContent));
 		ok('节点按地区分组：节点多的地区在前，认不出地区的放最后' + T, JSON.stringify(heads) === JSON.stringify(['日本', '香港', '其他']), JSON.stringify(heads));
 		const jp = await page.$$eval('.modal .spcg[data-rg="JP"] .spcn', (b) => b.map((x) => x.textContent.trim()));
-		ok('组里按延迟排：连不上的放后面、写「连不上」' + T, /^🇯🇵 日本 01/.test(jp[0]) && /连不上$/.test(jp[1]), JSON.stringify(jp));
+		ok('组里按延迟排：连不上的放后面、写「连不上」' + T, /^🇯🇵 日本 01/.test(jp[0]) && /无法连接$/.test(jp[1]), JSON.stringify(jp));
 		ok('地区小按钮：全部 + 各地区带个数' + T, JSON.stringify(await page.$$eval('.modal [data-rf]', (b) => b.map((x) => x.textContent))) === JSON.stringify(['全部 4', '日本 2', '香港 1', '其他 1']));
 		await page.fill('.modal .spcq', '香港'); await W(200);
 		ok('搜地区名：只剩香港的' + T, JSON.stringify(await page.$$eval('.modal .spcn:not([hidden])', (b) => b.map((x) => x.textContent.trim()))) === JSON.stringify(['🇭🇰 香港 0245 ms']));
@@ -134,13 +134,13 @@ const lay = (page) => page.evaluate(() => {
 		// 「失效时不切换到这些节点」（用户 11/29 选 C1）：选着节点时上面一张卡片，点开勾选页，存完回到选去向页
 		ok('选着节点：上面有「失效时不切换到这些节点」卡片' + T, /失效时不切换到这些节点/.test(await page.textContent('.modal .spcfb')));
 		await page.click('.modal .spcfb'); await W(500);
-		ok('点卡片：打开勾选页，正在用的那个不能勾' + T, /失效时不切换到这些节点/.test(await page.textContent('.modal h3')) && await page.isDisabled('.modal [data-sn="🇯🇵 日本 01"]') && /正在用/.test(await page.textContent('.modal [data-sn="🇯🇵 日本 01"]')));
+		ok('点卡片：打开勾选页，正在用的那个不能勾' + T, /失效时不切换到这些节点/.test(await page.textContent('.modal h3')) && await page.isDisabled('.modal [data-sn="🇯🇵 日本 01"]') && /正在使用/.test(await page.textContent('.modal [data-sn="🇯🇵 日本 01"]')));
 		await page.click('.modal [data-sn="🇭🇰 香港 02"]'); await W(150);
 		ok('勾上香港 02：圆圈变红打勾' + T, await page.$('.modal [data-sn="🇭🇰 香港 02"] .spbox.on') !== null);
 		l = await lay(page); ok('勾选页不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-skip-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-ok]'); await W(800);
-		ok('点完成：存到路由器，回到选去向页，卡片写不换到哪个、列表标「不换到」' + T, S.calls.some((c) => c.m === 'node_skip' && JSON.stringify(c.p.skip) === '["🇭🇰 香港 02"]') && /不切换到  1 个：🇭🇰 香港 02/.test(await page.textContent('.modal .spcfb')) && /不切换到 /.test(await page.textContent('.modal .spcn[data-v="o:🇭🇰 香港 02"]')));
+		ok('点完成：存到路由器，回到选去向页，卡片写不换到哪个、列表标「不换到」' + T, S.calls.some((c) => c.m === 'node_skip' && JSON.stringify(c.p.skip) === '["🇭🇰 香港 02"]') && /不切换到 1 个 🇭🇰 香港 02/.test(await page.textContent('.modal .spcfb')) && /不切换/.test(await page.textContent('.modal .spcn[data-v="o:🇭🇰 香港 02"]')));
 		await page.screenshot({ path: path.join(SHOT, `split-skip-back-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal .spcfb'); await W(400); await page.click('.modal [data-sn="🇭🇰 香港 02"]'); await W(100); await page.click('.modal [data-ok]'); await W(800);
 		ok('再去掉：名单清空' + T, JSON.stringify(S.d.skip) === '[]');
@@ -185,7 +185,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('[data-sa="learn"]'); await W(300);
 		ok('识别软件：先选在线的设备' + T, /选择要识别的设备/.test(await page.textContent('.modal')) && /小米手机/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(500);
-		ok('开始识别：告诉路由器这台的 MAC 和 IP；写着先把 App 划掉再打开（用户 11/29）、还剩多久' + T, S.calls.some((c) => c.m === 'split_learn' && c.p.act === 'start' && c.p.ip === '192.168.1.10' && c.p.mac === 'aa:aa:aa:aa:aa:01') && /请先关闭要识别的 App 划掉再打开/.test(await page.textContent('.modal')) && /还剩 [23]:/.test(await page.textContent('.modal')));
+		ok('开始识别：告诉路由器这台的 MAC 和 IP；写着先把 App 划掉再打开（用户 11/29）、还剩多久' + T, S.calls.some((c) => c.m === 'split_learn' && c.p.act === 'start' && c.p.ip === '192.168.1.10' && c.p.mac === 'aa:aa:aa:aa:aa:01') && /请先关闭要识别的 App 再打开/.test(await page.textContent('.modal')) && /剩余 [23]:/.test(await page.textContent('.modal')));
 		const n0 = S.calls.filter((c) => c.m === 'split_learn').length;
 		await W(2800);
 		ok('每秒刷新一次（用户 11/28）' + T, S.calls.filter((c) => c.m === 'split_learn').length - n0 >= 2, S.calls.filter((c) => c.m === 'split_learn').length - n0);
@@ -285,7 +285,7 @@ const lay = (page) => page.evaluate(() => {
 		const h = await page.evaluate(() => { const e = document.querySelector('#splPvH .splbad'); return e && { t: e.textContent, bg: getComputedStyle(e).backgroundColor }; });
 		await page.click('#splPvH'); await W(600); const t = await page.textContent('.splpvb');
 		ok('选择的节点：收起来写「2 个无法连接」，没有多出来的底色', h && h.t === '2 个无法连接' && /rgba\(0, 0, 0, 0\)|transparent/.test(h.bg), JSON.stringify(h));
-		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01连不上暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x连不上同地区的节点也无法连接 暂不切换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
+		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01无法连接暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x无法连接同地区的节点也无法连接 暂不切换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
 		await page.screenshot({ path: path.join(SHOT, 'split-pvbad.png') }); await ctx.close();
 	}
 	// 「立即切回」（用户 12/23 14:11）：原节点又通了、在等换回
@@ -296,7 +296,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const top = await page.evaluate(() => [...document.querySelectorAll('#splBody > .notice.w')].map((e) => e.textContent).join('|'));
-		ok(T + '顶上写恢复了、还要多久；断着的照旧写连不上', top.includes(`节点「${L}」已恢复 1 小时 51 分钟后换回`) && /节点「🇯🇵 日本 01」无法连接 暂时走/.test(top), top);
+		ok(T + '顶上写恢复了、还要多久；断着的照旧写连不上', top.includes(`节点「${L}」已恢复 1 小时 51 分钟后切回`) && /节点「🇯🇵 日本 01」无法连接 暂时走/.test(top), top);
 		ok(T + '收起来只数真连不上的', /1 个无法连接/.test(await page.textContent('#splPvH')));
 		await page.click('#splPvH'); await W(600);
 		ok(T + '只有恢复了的有按钮，写毫秒和还要多久', (await page.locator('[data-spback]').count()) === 1 && /92 ms/.test(await page.textContent('.splpvb')) && /1 小时 51 分钟后切回/.test(await page.textContent('.splpvk')));
@@ -306,7 +306,7 @@ const lay = (page) => page.evaluate(() => {
 		BACKERR = '「' + L + '」仍无法连接 暂不切回'; await page.click('[data-spback]'); await W(700);
 		ok(T + '又断了：写原因，按钮还在', (await page.textContent('#toast')).includes('暂不切回') && (await page.locator('[data-spback]').isEnabled()));
 		BACKERR = ''; await page.click('[data-spback]'); await W(900);
-		ok(T + '点了：换回，写结果，提示和按钮都没了', (await page.textContent('#toast')).includes(`已换回「${L}」`) && !(await page.locator('[data-spback]').count()) && !(await page.textContent('#splBody')).includes('已恢复') && !errs.length, errs.join());
+		ok(T + '点了：换回，写结果，提示和按钮都没了', (await page.textContent('#toast')).includes(`已切回「${L}」`) && !(await page.locator('[data-spback]').count()) && !(await page.textContent('#splBody')).includes('已恢复') && !errs.length, errs.join());
 		await ctx.close();
 	}
 	// 策略组没了、插件没在跑、Nikki、不支持
@@ -461,7 +461,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('国家地区：中国大陆选了代理标「不生效」，日本不标' + T, (await tagOf('[data-sk="geo"][data-sid="CN"]')) === '不生效' && (await tagOf('[data-sk="geo"][data-sid="JP"]')) === '');
 		await page.click('[data-sk="geo"][data-sid="CN"]'); await W(300);
 		const dis = await page.$$eval('.modal .spctb, .modal .spcn', (b) => b.map((x) => x.textContent.trim().slice(0, 6) + (x.disabled ? '×' : '')));
-		ok('点中国大陆：只能选跟随全局、直连，节点都灰掉，写清楚去哪关' + T, !dis[0].endsWith('×') && !dis[1].endsWith('×') && dis.slice(2).every((x) => x.endsWith('×')) && /选择代理不生效/.test(await page.textContent('.modal')) && /先在 OpenClash 中关闭/.test(await page.textContent('.modal')), JSON.stringify(dis));
+		ok('点中国大陆：只能选跟随全局、直连，节点都灰掉，写清楚去哪关' + T, !dis[0].endsWith('×') && !dis[1].endsWith('×') && dis.slice(2).every((x) => x.endsWith('×')) && /选择代理不生效/.test(await page.textContent('.modal')) && /请在 OpenClash 中关闭/.test(await page.textContent('.modal')), JSON.stringify(dis));
 		l = await lay(page); ok('灰掉的选项和提示不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-cn-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);

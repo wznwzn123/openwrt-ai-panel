@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
 		await page.goto('http://localhost:8097/panel/?p=proxy'); await page.waitForTimeout(2500);
 		const T = dark ? '【深色】' : '';
 		const sum = await page.textContent('#aswSum');
-		ok(T + '节点页只显示状态 已开启、看哪个组、最近一次切换', /节点自动切换/.test(sum) && /已开启 · 查看「Zou」/.test(sum) && /香港04 专线 3x → 🇭🇰香港02/.test(sum), sum);
+		ok(T + '节点页只显示状态 已开启、看哪个组、最近一次切换', /节点自动切换/.test(sum) && /已开启 · 监测「Zou」/.test(sum) && /香港04 专线 3x → 🇭🇰香港02/.test(sum), sum);
 		ok(T + '节点页没有开关（同一个设置只留一个入口）', (await page.locator('#pg-proxy input[type=checkbox][data-aswon], [data-aswon]').count()) === 0);
 		await page.screenshot({ path: path.join(__dirname, 'shots', `asw-00-sum${dark ? '-dark' : ''}.png`) });
 		await page.click('#aswSum'); await page.waitForTimeout(1800);
@@ -55,11 +55,11 @@ const server = http.createServer((req, res) => {
 		await page.click('[data-aswdry]'); await page.waitForTimeout(200);
 		ok('模拟时按钮显示正在测', /正在测/.test(await page.textContent('[data-aswdry]')));
 		await page.waitForTimeout(1200);
-		ok('模拟结果：当前节点正常 + 挂了会换到同地区同类型同倍率的哪个 + 测了多少个', /当前「🇭🇰香港02 专线 3x」88 ms 正常/.test(await txt()) && /同地区、同类型（专线、3 倍）的「🇭🇰香港05 专线 3x」（41 ms）/.test(await txt()) && /恢复 10 分钟后自动切回/.test(await txt()) && /共测试 30 个节点 27 个能用/.test(await txt()), await txt());
+		ok('模拟结果：当前节点正常 + 挂了会换到同地区同类型同倍率的哪个 + 测了多少个', /当前「🇭🇰香港02 专线 3x」88 ms 正常/.test(await txt()) && /同地区、同类型（专线、3 倍）的「🇭🇰香港05 专线 3x」（41 ms）/.test(await txt()) && /恢复 10 分钟后自动切回/.test(await txt()) && /共测试 30 个节点 27 个可用/.test(await txt()), await txt());
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'asw-02-dry.png') });
 		ASW.dryRes = { cur: 'X', node: true, curDelay: 0, region: 'HK', pick: null, same: false, tested: 30, ok: 0 };
 		await page.click('[data-aswdry]'); await page.waitForTimeout(1500);
-		ok('模拟：所有节点都不通时说明会提醒', /测不通/.test(await txt()) && /其他节点均无法连接/.test(await txt()));
+		ok('模拟：所有节点都不通时说明会提醒', /无法连接/.test(await txt()) && /其他节点均无法连接/.test(await txt()));
 		ASW.dryRes = { err: '家里宽带无法上网，先不动节点' };
 		await page.click('[data-aswdry]'); await page.waitForTimeout(1500);
 		ok('模拟：家里断网时给出原因', /家里宽带无法上网/.test(await txt()));
@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
 		ok('该组选的是策略组时提示不会起作用', /」当前选择「Auto」（策略组）/.test(await txt()), await txt());
 		await page.click('#aswCard [data-aswg]'); await page.waitForTimeout(700); await page.click('.modal [data-v="g:Zou"]'); await page.waitForTimeout(900);
 		// 断线记录里的切换事件显示「节点」
-		ok('显示机场订阅：剩余流量和到期日', /订阅流量/.test(await txt()) && /剩 270(\.\d)? GB \/ 300(\.0)? GB/.test(await txt()) && /订阅到期\d{4}-\d\d-\d\d/.test(await txt()), await txt());
+		ok('显示机场订阅：剩余流量和到期日', /订阅流量/.test(await txt()) && /剩余 270(\.\d)? GB \/ 300(\.0)? GB/.test(await txt()) && /订阅到期\d{4}-\d\d-\d\d/.test(await txt()), await txt());
 		ok('订阅正常时不显示「不会自动切换」', !/不会自动切换/.test(await txt()));
 		ASW.sub = { ...ASW.sub, down: ASW.sub.total };
 		await page.click('[data-aswdry]'); await page.waitForTimeout(1500);

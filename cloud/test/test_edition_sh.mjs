@@ -80,10 +80,10 @@ ok('已经是本地版再换：直接说已经是了', r.code === 0 && /已经�
 
 // 官网关不了隧道
 reset(false);
-HUB.edition.local = { ok: false, error: '官网这边改不了网址：Cloudflare 接口出错', step: 'hub' };
+HUB.edition.local = { ok: false, error: '官网修改网址失败 Cloudflare 接口出错', step: 'hub' };
 r = await run(['to-local', 'bbbbbbbbbb']);
 ok('官网那边失败：路由器什么都不动', r.code !== 0 && !ex('local') && ex('tunnel_token') && !/restart/.test(rd(RUN)));
-ok('失败在哪一步、原因都写清楚', st().state === 'fail' && st().step === 'hub' && /改不了网址/.test(st().msg));
+ok('失败在哪一步、原因都写清楚', st().state === 'fail' && st().step === 'hub' && /修改网址失败/.test(st().msg));
 ok('报给官网（失败）、推送、兼容性上报', res().some((x) => x.ok === false && x.step === 'hub') && /失败/.test(rd(BIN + '/notify.log')) && /tunnel/.test(rd(BIN + '/compat.log')));
 HUB.edition.local = { ok: true, local: true };
 
@@ -118,7 +118,7 @@ r = await run(['to-ai'], { CMCP_ED_FREE: '5' });
 ok('下载失败：失败在「下载」，还是本地版', r.code !== 0 && st().step === 'download' && ex('local') && !ex('cfd.ram'));
 // 官网开不了隧道
 reset(true);
-HUB.edition.ai = { ok: false, error: '官网这边开不了隧道：quota', step: 'hub' };
+HUB.edition.ai = { ok: false, error: '官网开通隧道失败 quota', step: 'hub' };
 r = await run(['to-ai']);
 ok('官网开不了隧道：删掉刚装的隧道程序，还是本地版', r.code !== 0 && st().step === 'hub' && ex('local') && /opkg remove cloudflared/.test(rd(RUN)));
 HUB.edition.ai = { ok: true, local: false, token: 'tunnel-token-xyz' };

@@ -143,7 +143,7 @@ async function editSub(s, pre) { // pre：先填好的（扫订阅码来的）
 		after: async (sid, form) => {
 			S.state = null;
 			await loadSubs();
-			if (!s && sid && form && await confirmBox('现在下载这个订阅？', '下载后生成配置文件 可在「配置文件」页切换使用', '下载')) { const nm = form.str('name'); await subUpdate([{ name: nm, sid }], { name: nm }, null, '开始下载', '「' + nm + '」已下载'); }
+			if (!s && sid && form && await confirmBox('下载这个订阅', '下载后生成配置文件 可在「配置文件」页切换使用', '下载')) { const nm = form.str('name'); await subUpdate([{ name: nm, sid }], { name: nm }, null, '开始下载', '「' + nm + '」已下载'); }
 		},
 	});
 }

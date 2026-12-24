@@ -27,7 +27,7 @@ async function pxNodeSheet() {
 	const D = {};
 	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在使用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
 	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
-		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直连节点服务器的时间\n点按节点切换 切换时重启 ${esc(a.name)} 断网十几秒</p>
+		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直连节点服务器的时间<br>点按节点切换 切换时重启 ${esc(a.name)} 断网十几秒</p>
 		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1';
 		const t = m.querySelector('[data-t]');
@@ -53,8 +53,8 @@ async function pxRestart() {
 async function pxSwitchSheet() {
 	const pl = (PXS && PXS.list) || [], a = pxAct();
 	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只能开启一个 切换时先关闭正在使用的\n全家断网十几秒</p>
-		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '已开启 未运行' : '关着'}${x.kind === 'clash' ? ' · 可在面板中管理节点、测速、连接和代理模式' : ' · 可在面板中开关、切换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
+		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只能开启一个 切换时先关闭正在使用的<br>全家断网十几秒</p>
+		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '已开启 未运行' : '已关闭'}${x.kind === 'clash' ? ' · 可在面板中管理节点、测速、连接和代理模式' : ' · 可在面板中开关、切换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
 	const id = typeof v === 'string' && v.startsWith('p:') ? v.slice(2) : null, x = pl.find((y) => y.id === id);
 	if (!x || (a && x.id === a.id && x.running)) return;
 	if (!(await confirmBox('切换到 ' + x.name, (a && a.id !== x.id ? '先关闭 ' + a.name + ' ' : '') + '再开启 ' + x.name + '\n全家断网十几秒 面板可能短暂无法连接', '切换'))) return;
@@ -346,8 +346,8 @@ const QUICK = [
 	{ k: 'mode', t: '切换模式', col: '#5e5ce6', i: '<path d="M4 7.5h10M18 7.5h2M4 16.5h4M12 16.5h8"/><circle cx="16" cy="7.5" r="2"/><circle cx="10" cy="16.5" r="2"/>' },
 	{ g: '清理' },
 	{ k: 'close_conns', t: '断开连接', col: '#ff9500', i: '<path d="M9 7.5 7.7 6.2a3.6 3.6 0 0 0-5 5L4 12.5M15 16.5l1.3 1.3a3.6 3.6 0 0 0 5-5L20 11.5"/><path d="M8.5 15.5 15.5 8.5" opacity=".45"/><path d="M4 4l16 16"/>' },
-	{ k: 'flush_dns', t: '清 DNS', n: '清空 DNS 缓存', col: '#30b0c7', i: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>' },
-	{ k: 'flush_smart', t: '清 Smart', n: '清空 Smart 缓存', col: '#af52de', i: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.7.8-1.7.8-.8 1.9-.8-1.9-1.7-.8 1.7-.8z"/>' },
+	{ k: 'flush_dns', t: '清空 DNS', n: '清空 DNS 缓存', col: '#30b0c7', i: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>' },
+	{ k: 'flush_smart', t: '清空 Smart', n: '清空 Smart 缓存', col: '#af52de', i: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.7.8-1.7.8-.8 1.9-.8-1.9-1.7-.8 1.7-.8z"/>' },
 	{ k: 'reload_firewall', t: '重载防火墙', col: '#ff2d55', i: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>' },
 	{ g: '更新' },
 	{ k: 'subs', t: '更新订阅', col: '#0a84ff', i: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 10.5v5.5M9.8 13.8 12 16l2.2-2.2"/>' },
@@ -432,7 +432,7 @@ async function modeSheet() {
 		<div class="chips wrapc" data-m>${Object.keys(MODE).map((m) => `<button class="chip ${m === cur ? 'on' : ''}" data-mode="${m}">${MODE[m]}</button>`).join('')}</div>
 		<div class="muted" style="font-weight:600;margin-top:16px">运行模式（需要重启）</div>
 		<div class="chips wrapc" data-r>${['fake-ip', 'fake-ip-tun', 'fake-ip-mix'].map((m) => `<button class="chip ${st && st.cfg.en_mode === m ? 'on' : ''}" data-run="${m}">${RUNM[m]}</button>`).join('')}</div>
-		<div class="notice" style="margin-top:14px">规则 按规则分流（推荐）\n全局 全部走代理\n直连 全部不走代理</div>`,
+		<div class="notice" style="margin-top:14px">规则 按规则分流（推荐）<br>全局 全部走代理<br>直连 全部不走代理</div>`,
 	(m) => {
 		const mark = (sel, k, v) => $$(sel, m).forEach((x) => { x.classList.toggle('on', x.dataset[k] === v); x.disabled = false; });
 		if (!st0) { $$('[data-run]', m).forEach((x) => (x.disabled = true)); state().then((s2) => m.isConnected && mark('[data-run]', 'run', s2.cfg.en_mode)).catch(() => $$('[data-run]', m).forEach((x) => (x.disabled = false))); }
@@ -579,7 +579,7 @@ async function checkIp(btn, box) {
 	box.innerHTML = '<div class="empty"><span class="spin">↻</span> 正在查询…</div>';
 	await busy(btn, async () => {
 		NC.ip = await P('myip', {}, 40000); NC.at.ip = Date.now(); ipRender(); ncAgo();
-		box.innerHTML = `<div class="ipl" style="padding:6px 2px">${$('ipList').innerHTML}</div><a class="btn" style="margin-top:12px;width:100%" href="https://ipcheck.ing/" target="_blank" rel="noopener">用 IPCheck.ing 完整检测 ↗</a><p class="muted" style="font-size:12px;margin:6px 0 0">完整检测测试的是手机当前的网络\n连接家里 Wi-Fi 时就是家里的网络</p>`;
+		box.innerHTML = `<div class="ipl" style="padding:6px 2px">${$('ipList').innerHTML}</div><a class="btn" style="margin-top:12px;width:100%" href="https://ipcheck.ing/" target="_blank" rel="noopener">用 IPCheck.ing 完整检测 ↗</a><p class="muted" style="font-size:12px;margin:6px 0 0">完整检测测试的是手机当前的网络<br>连接家里 Wi-Fi 时就是家里的网络</p>`;
 	}, false);
 }
 async function diagSheet(type) {
@@ -653,7 +653,7 @@ function qnRender(box) {
 	const g = QN.g, fav = qnFav()[g.name] || [];
 	const nodes = g.nodes.filter((n) => !n.group);
 	const list = [...fav.map((f) => nodes.find((n) => n.name === f)).filter(Boolean), ...nodes.filter((n) => !fav.includes(n.name))];
-	box.innerHTML = `<div class="sectitle"><b>切换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测延迟</button></span></div>
+	box.innerHTML = `<div class="sectitle"><b>切换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测速</button></span></div>
 		<div class="mlist qnodes">${list.map((n) => `<div class="qnrow${n.name === g.now ? ' cur' : ''}"><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button><button class="qnn" data-qn="${esc(n.name)}"><b>${esc(n.name)}</b>${n.name === g.now ? '<span class="pill blue">正在使用</span>' : delayPill(n.delay)}</button></div>`).join('')}</div>`;
 	box.onclick = async (e) => {
 		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');

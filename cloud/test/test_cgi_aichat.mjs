@@ -168,7 +168,7 @@ await P('ai_answer', { id: r.ask.id, ok: false }); r = await done(c1);
 ok('拒绝了不执行，AI 知道', fs.existsSync(F) && /拒绝/.test(r.l[r.l.length - 2].o) && !r.l[r.l.length - 2].ok, r.l.slice(-2));
 plan = [danger('rm ' + F), fin()]; await P('aic_send', { cid: c1, text: '删掉' }); r = await wait(c1, (z) => z.ask);
 await P('aic_stop'); r = await done(c1);
-ok('等确认的时候停：不执行、写已停下', fs.existsSync(F) && r.l[r.l.length - 1].t === '已停下' && plan.length === 1, r.l.slice(-2));
+ok('等确认的时候停：不执行、写已停下', fs.existsSync(F) && r.l[r.l.length - 1].t === '已停止' && plan.length === 1, r.l.slice(-2));
 const askl = await P('ai_asks'); ok('停了以后那个请求作废', !askl.list.some((z) => z.st === 'wait'), askl);
 // 面板没开着：过几秒推送
 plan = [danger('rm ' + F), fin()]; await P('aic_send', { cid: c1, text: '删掉' }); await sleep(10500);
@@ -177,7 +177,7 @@ r = await P('aic_poll', { cid: c1 }); await P('ai_answer', { id: r.ask.id, ok: t
 // 正在说话的时候停
 plan = [{ fn: async (res) => { sse(res, [oai({ content: '一段很长的话' })], false); await sleep(8000); res.end(); } }];
 await P('aic_send', { cid: c1, text: '说' }); await wait(c1, (z) => z.live && z.live.t); let t0 = Date.now(); await P('aic_stop'); r = await done(c1);
-ok('说到一半能马上停，说过的留着', Date.now() - t0 < 3000 && r.l[r.l.length - 2].t === '一段很长的话' && !r.l[r.l.length - 2].cut && r.l[r.l.length - 1].t === '已停下', [Date.now() - t0, r.l.slice(-2)]);
+ok('说到一半能马上停，说过的留着', Date.now() - t0 < 3000 && r.l[r.l.length - 2].t === '一段很长的话' && !r.l[r.l.length - 2].cut && r.l[r.l.length - 1].t === '已停止', [Date.now() - t0, r.l.slice(-2)]);
 // 只读
 setConf({ ai_mode: 'ro' }); reqs.length = 0; plan = [danger('touch ' + F), fin()];
 await P('aic_send', { cid: c1, text: '建' }); r = await done(c1);
@@ -317,7 +317,7 @@ ok('想过的内容：过两分钟问第二句，一次就过、想过的原样�
 ok('说明里没有时间，时间在每句话后面', !/20\d\d-\d\d-\d\d/.test(reqs[0].j.system[0].text) && reqs[0].j.messages.filter((z) => z.role === 'user').every((z) => /（面板：20\d\d-\d\d-\d\d \d\d:\d\d）$/.test(z.content[z.content.length - 1].text)), reqs[0].j.messages);
 ok('面板上看不到加的时间', !r.l.some((z) => /（面板：/.test(z.t || '')), r.l);
 await P('aic_eff', { v: 'claude', e: 'high' }); await P('ai_mode', { mode: 'full', sudo: SU }); reqs.length = 0; await P('aic_send', { cid: c5, text: '第三句' }); r = await done(c5);
-ok('改了 AI 能做什么再问：自己去掉想过的重发一次，不报错', r.l[r.l.length - 1].t === '答3' && bind.bad === 1 && reqs.length === 2 && !/"thinking"/.test(JSON.stringify(reqs[1].j.messages)) && /答1/.test(reqs[1].raw) && /答2/.test(reqs[1].raw) && !r.l.some((z) => z.r === 'e'), [bind.bad, reqs.length, r.l.slice(-1)]);
+ok('改了 AI 的权限再问：自己去掉想过的重发一次，不报错', r.l[r.l.length - 1].t === '答3' && bind.bad === 1 && reqs.length === 2 && !/"thinking"/.test(JSON.stringify(reqs[1].j.messages)) && /答1/.test(reqs[1].raw) && /答2/.test(reqs[1].raw) && !r.l.some((z) => z.r === 'e'), [bind.bad, reqs.length, r.l.slice(-1)]);
 older(c5); reqs.length = 0; await P('aic_send', { cid: c5, text: '第四句' }); r = await done(c5);
 ok('重发以后接着聊：不再报，新想的照样带', r.l[r.l.length - 1].t === '答4' && bind.bad === 1 && reqs.length === 1 && reqs[0].raw.includes('"S3"') && !reqs[0].raw.includes('"S2"'), [bind.bad, r.l.slice(-1)]);
 bind.always = 2; await P('aic_send', { cid: c5, text: '第五句' }); r = await done(c5); q = r.l[r.l.length - 1];

@@ -29,7 +29,7 @@ async function kiSet(on) { KI.on = (await P('kimp_set', { on }, 20000)).on; if (
 function kiAsk() {
 	if (KI.on !== null || KI.asked) return; setTimeout(() => {
 		if (KI.on !== null || KI.asked || page !== 'aic' || KY.busy || KY.pend || AX.on || popBusy()) return; KI.asked = true;
-		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">将未听懂和执行错误的内容发送给开发者\n设备名、IP、密码和网址会先移除 不包含账号</p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
+		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">将未听懂和执行错误的内容发送给开发者<br>设备名、IP、密码和网址会先移除 不包含账号</p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
 			const go = (on) => (e) => busy(e.currentTarget, async () => { await kiSet(on); close('ok'); toast(on ? '感谢参与 可在设置中修改' : '不会发送 可在设置中修改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
 		}, { compact: true });
 	}, 1200);

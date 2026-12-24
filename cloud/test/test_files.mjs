@@ -37,7 +37,7 @@ async function upload(start, data) {
 
 // 1. 没开 R2：领不到上传票，提示清楚；ping 里 files=false
 let r = await chat(R1, { op: 'up', name: 'a.mp4', size: 100, type: 'video/mp4' });
-ok('没开文件存储：领上传票说清楚（现在只能发文字和截图）', r.st === 503 && /还没开文件存储/.test(r.j.error), JSON.stringify(r));
+ok('没开文件存储：领上传票说清楚（现在只能发文字和截图）', r.st === 503 && /文件存储未开启/.test(r.j.error), JSON.stringify(r));
 const health = async () => (await go('/api/admin/health', { headers: { authorization: 'Bearer ' + env.ADMIN_KEY } })).json();
 ok('没开文件存储：管理员健康检查里 files=false', (await health()).files === false);
 ok('公开的 /api/ping 不说开没开文件存储（第 7 项）', !('files' in (await (await go('/api/ping')).json())));
@@ -77,7 +77,7 @@ ok('管理后台看对话：也有下载地址', (await ad.json()).msgs.some((m)
 
 // 3. 防乱用：大小、别人的文件、危险类型、每天的量
 r = await chat(R1, { op: 'up', name: 'big.zip', size: 200 * 1024 * 1024 + 1, type: 'application/zip' });
-ok('超过 200MB：拒绝', r.st === 400 && /200MB/.test(r.j.error));
+ok('超过 200MB：拒绝', r.st === 400 && /200 MB/.test(r.j.error));
 r = await chat(R2, { op: 'send', text: '偷用', files: [st1.id] });
 ok('别的路由器拿这个文件编号来发：拒绝', r.st === 400);
 r = await chat(R1, { op: 'up', name: 'x.html', size: 20, type: 'text/html' });

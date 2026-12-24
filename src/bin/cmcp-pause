@@ -109,7 +109,7 @@ function plan_watch(p, t) {
 		let st = plan_state(e, t), nm = name_of(m, e);
 		if (st.ok && st.at && st.at - t <= 600 && st.at > t && w.end[m] != st.at && online(m)) {
 			w.end[m] = st.at; ch = true;
-			notify('info', 'plan', '「' + nm + '」' + int((st.at - t + 59) / 60) + ' 分钟后停网', '按上网计划 ' + hm_of(st.at) + ' 停网 点按可延长 30 分钟或 1 小时', 'plan-' + m, e.plan.by);
+			notify('info', 'plan', '「' + nm + '」' + int((st.at - t + 59) / 60) + ' 分钟后断网', '按上网计划 ' + hm_of(st.at) + ' 断网 点按可延长 30 分钟或 1 小时', 'plan-' + m, e.plan.by);
 		}
 		let host = lc(e.plan.host ?? '');
 		if (length(host) && host != '*') for (let x in leases) {

@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 			else if (a.op === 'img') r = { ok: true, data: 'data:image/png;base64,' + PNG };
 			else if (a.op === 'peek') r = { ok: true, uu: S.uu, seq: S.seq };
 			// 撤回（6.1）：自己发的、2 分钟内；最近撤回的编号跟着 get 带回去
-			else if (a.op === 'recall') { const x = S.msgs.find((y) => y.s === a.seq && y.f === 'u'); if (!x) err = '没有这条消息'; else { Object.assign(x, { x: '', img: null, rc: 1 }); S.rc = [...(S.rc || []), x.s]; r = { ok: true, msg: { s: x.s, f: 'u', t: x.t, x: '', rc: 1 } }; } }
+			else if (a.op === 'recall') { const x = S.msgs.find((y) => y.s === a.seq && y.f === 'u'); if (!x) err = '消息不存在'; else { Object.assign(x, { x: '', img: null, rc: 1 }); S.rc = [...(S.rc || []), x.s]; r = { ok: true, msg: { s: x.s, f: 'u', t: x.t, x: '', rc: 1 } }; } }
 		} else if (m === 'notices') r = { now: Math.round(Date.now() / 1000), ann: [], events: [], fb: [], hosted: true, seen: { t: Date.now() + 864e5, pop: [] }, chat: { at: Math.round(Date.now() / 1000), uu: S.uu, seq: S.seq } };
 		else r = respond(m, a);
 		res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(err ? { jsonrpc: '2.0', id: body.id, error: { code: -32000, message: err } } : { jsonrpc: '2.0', id: body.id, result: r })); }
