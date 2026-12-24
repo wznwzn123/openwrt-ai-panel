@@ -130,7 +130,7 @@ function zip(files) {
 		/* 发一句 */
 		await page.fill('#axText', '电视看视频老卡 帮我看看'); await page.click('#axSend'); await W(450);
 		ok('发出去：气泡马上出来、按钮变成停下' + T, /电视看视频老卡/.test(await page.textContent('.chrow.me')) && (await page.getAttribute('#axSend', 'aria-label')) === '停下' && (await page.inputValue('#axText')) === '');
-		await W(1100); if (w === 390) await shot('step');
+		await page.waitForSelector('.axsr i.run', { timeout: 2500 }).catch(() => {}); await W(200); if (w === 390) await shot('step'); // 问路由器一秒一次，等它出来再看
 		ok('在做的那一步转圈' + T, (await page.$$('.axsr i.run')).length === 1, await page.textContent('#axList'));
 		await W(1500); ok('做完的打勾、写用时' + T, (await page.$$('.axsr i.ok')).length >= 1 && /看设备/.test(await page.textContent('.axst')) && /0.4 秒/.test(await page.textContent('.axst')), await page.textContent('#axList')); await shot('stream');
 		await W(4200); t = await page.textContent('#axList');

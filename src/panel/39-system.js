@@ -2978,7 +2978,7 @@ window.addEventListener('cmcp-sudo', () => { if (AIQ.all) setTimeout(() => aiChe
 // 查一下有没有 AI 在等确认的请求：打开面板、回到面板（含窗口拿回焦点）、点了推送时查；开着的时候「危险操作要确认」才每 8 秒查一次
 async function aiCheck(force) {
 	if (!token || LK.on || AIQ.busy || store.get('rp_ai') !== '1' || !canPerm('net')) return;
-	if (!force && (!AIQ.on || document.hidden || document.querySelector('.modal'))) return;
+	if (!force && (!(AIQ.on || (AX.on && Date.now() - AX.at < 6e5)) || document.hidden || document.querySelector('.modal'))) return;
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
 	AIQ.on = !!(r && r.ai && r.mode === 'ask');
@@ -2987,6 +2987,7 @@ async function aiCheck(force) {
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);
 }
 function aiAskBox(x, n) {
+	if (x.k === 'web') return axWebBox(x);
 	// 12/06：命令会读到这台路由器的密钥时，路由器在 detail 第一行写「会读到密钥：…」，这里拿出来标红放在最上面
 	const sec = (x.detail || '').startsWith('会读到密钥：') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));

@@ -13,7 +13,7 @@ const axPv = (v) => AX_PV.find((x) => x.v === v) || { v, n: v, m: '?', c: '#8e8e
 // 每一步在做什么（路由器回的是工具名）
 const AX_T = { router_status: '看状态', list_proxy_groups: '看节点', test_delay: '测节点', switch_proxy: '换节点', set_mode: '换模式', list_connections: '看连接', close_connections: '断开连接', list_rules: '看规则', get_logs: '看代理日志', get_custom_rules: '看自定义规则',
 	set_custom_rules: '改自定义规则', restore_custom_rules: '还原自定义规则', restart_openclash: '重启 OpenClash', openclash_log: '看 OpenClash 日志', oaf_show: '看应用过滤', oaf_find_app: '找应用', oaf_uci: '改应用过滤', system_info: '看系统', net_speed: '看网速', device_list: '看设备', network_info: '看网络',
-	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', panel_layout: '面板布局', run_command: '执行命令', reboot_router: '重启路由器' };
+	list_services: '看服务', service_control: '控制服务', firewall_overview: '看防火墙', uci_show: '看设置', uci_set: '改设置', uci_backups: '设置备份', uci_revert: '撤销改动', system_log: '看系统日志', packages: '软件', panel_layout: '面板布局', run_command: '执行命令', reboot_router: '重启路由器', web_search: '联网搜索', panel_help: '查看常见问题' };
 const AX_IC = {
 	hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', add: '<path d="M12 5v14M5 12h14"/>', dn: '<path d="M6 9l6 6 6-6"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', no: '<path d="M7 7l10 10M17 7L7 17"/>',
 	send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>', cam: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.5-2h4.8l1.5 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/>',
@@ -117,7 +117,7 @@ function axOpen(cid, quiet) { axNew(true); AX.cid = TK.c = cid; if (!quiet) { ax
 function axInl(s) {
 	const cs = [];
 	s = s.replace(/`([^`]+)`/g, (m, c) => { cs.push(c); return '\u0001' + (cs.length - 1) + '\u0001'; });
-	s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+	s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/(^|[^"'>=\w/])(https?:\/\/([^\s<>()（）「」，。；、"']+[^\s<>()（）「」，。；、"'.,;:!?]))/g, (m, a, u, r) => `${a}<a href="${u}" target="_blank" rel="noopener noreferrer">${r.replace(/^www\./, '').split(/[/?#]/)[0]}</a>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); // 光写网址的也能点，只显示网站名
 	return s.replace(/\u0001(\d+)\u0001/g, (m, i) => `<code>${cs[+i]}</code>`);
 }
 function axMd(t) {
@@ -278,8 +278,8 @@ function axAskDraw(box) {
 	const a = AX.on ? AX.ask : null;
 	if (AX.askEl && (!a || AX.askEl.dataset.id !== a.id)) { const e = AX.askEl; AX.askEl = null; clearInterval(e._t); if (e.animate && !RM() && e.isConnected) { const h = e.offsetHeight; e.style.overflow = 'hidden'; e.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0, paddingTop: 0, paddingBottom: 0, margin: 0 }], { duration: 260, easing: MXE }).onfinish = () => e.remove(); } else e.remove(); }
 	if (!a || AX.askEl) return;
-	const sec = (a.detail || '').startsWith('会读到密钥：') ? a.detail.split('\n')[0] : '', det = sec ? a.detail.slice(sec.length + 1) : a.detail;
-	const e = AX.askEl = axEl('axok', `<h4>${esc(a.title)}</h4>${sec ? `<div class="notice d" style="margin-top:8px">${esc(sec)}</div>` : ''}${det ? `<pre>${esc(det)}</pre>` : ''}
+	const web = a.k === 'web', sec = (a.detail || '').startsWith('会读到密钥：') ? a.detail.split('\n')[0] : '', det = sec ? a.detail.slice(sec.length + 1) : a.detail;
+	const e = AX.askEl = axEl('axok' + (web ? ' web' : ''), web ? axWebH(a) : `<h4>${esc(a.title)}</h4>${sec ? `<div class="notice d" style="margin-top:8px">${esc(sec)}</div>` : ''}${det ? `<pre>${esc(det)}</pre>` : ''}
 	<div class="btngrid"><button class="btn" type="button" data-axa="no">拒绝</button><button class="btn primary" type="button" data-axa="ok">允许</button></div>
 	<div class="axokf"><span data-left></span>${a.pt ? `<button type="button" class="btn sm" data-axa="always">以后${esc(a.pt)}都允许</button>` : ''}</div>`);
 	e.dataset.id = a.id;
@@ -289,9 +289,34 @@ function axAskDraw(box) {
 async function axAnswer(b) {
 	const e = b.closest('.axok'), k = b.dataset.axa;
 	e.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-	try { await P('ai_answer', { id: e.dataset.id, ok: k !== 'no', always: k === 'always' }, 20000); AX.ask = null; axAskDraw($('axList')); if (k === 'always') toast('以后不再问 在「AI 能做什么」里能收回'); }
+	try { await P('ai_answer', { id: e.dataset.id, ok: k !== 'no', always: k === 'always' }, 20000); AX.ask = null; axAskDraw($('axList')); if (k === 'always') { if (e.classList.contains('web')) { AX.d.web = 'on'; toast('已始终允许联网搜索'); } else toast('以后不再问 在「AI 能做什么」里能收回'); } }
 	catch (x) { toast(x.message, true); e.querySelectorAll('button').forEach((y) => { y.disabled = false; }); }
 	axPoll(200);
+}
+// 联网搜索的确认卡片：搜什么、大约多少钱；对话里和别的页面弹的共用
+const axWebH = (a) => `<h4>联网搜索</h4><p class="axwq">${esc(a.detail)}</p><p class="muted axwf">${esc(axFee(a.fee))}</p>
+	<div class="btngrid axwb"><button class="btn" type="button" data-axa="no">不允许</button><button class="btn" type="button" data-axa="always">始终允许</button><button class="btn primary" type="button" data-axa="ok">允许一次</button></div>
+	<div class="axokf"><span data-left></span></div>`;
+const axFee = (f) => (f ? ((AX.d && axPvN(AX.d.cur)) || '') + ' ' + f : '').trim();
+const axPvN = (v) => (v ? ((AX.d.list || []).find((x) => x.v === v) || axPv(v)).n : '');
+// 在别的页面时弹出来的（跟 AI 请求确认一样是居中小卡片）
+function axWebBox(x) {
+	modal(`<div class="axok web box">${axWebH(x)}</div>`, (m, close) => {
+		m.dataset.lock = '1'; const L = () => Math.max(0, Math.round(x.exp - Date.now() / 1000)), el = m.querySelector('[data-left]');
+		const tick = () => { const s = L(); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' 后过期'; if (!s || !el.isConnected) clearInterval(t); if (!s) close(null); }, t = setInterval(tick, 1000); tick();
+		m.querySelectorAll('[data-axa]').forEach((b) => (b.onclick = () => busy(b, async () => {
+			const k = b.dataset.axa; try { await P('ai_answer', { id: x.id, ok: k !== 'no', always: k === 'always' }, 20000); if (k === 'always' && AX.d) AX.d.web = 'on'; toast(k === 'no' ? '已拒绝' : k === 'always' ? '已始终允许联网搜索' : '已允许'); } catch (e) { toast(e.message, true); }
+			clearInterval(t); close(null); setTimeout(() => aiCheck(true), 600);
+		})));
+	}, { compact: true });
+}
+const AX_WEB = [['ask', '每次询问'], ['on', '始终允许'], ['off', '关闭']];
+function axWeb() {
+	const x = (AX.d.list || []).find((y) => y.v === AX.d.cur), h = () => AX_WEB.map(([k, t]) => `<button class="aimode${(AX.d.web || 'ask') === k ? ' on' : ''}" type="button" data-w="${k}" aria-pressed="${(AX.d.web || 'ask') === k}"><b>${t}</b></button>`).join('');
+	return modal(`<div class="sheethead"><h3>联网搜索</h3><button class="btn sm" data-v="close">完成</button></div><div class="aimodes" data-ms>${h()}</div><p class="muted axwf" style="margin:12px 2px 0">${esc(x && x.web ? axFee(x.web) : x ? x.n + ' 暂不支持联网搜索' : '')}</p>`, (m) => {
+		const box = m.querySelector('[data-ms]');
+		box.onclick = (e) => { const b = e.target.closest('[data-w]'); if (b && !b.classList.contains('on')) busy(b, async () => { AX.d = await P('aic_use', { web: b.dataset.w }, 20000); box.innerHTML = h(); toast('已更改为「' + AX_WEB.find((y) => y[0] === AX.d.web)[1] + '」'); }); };
+	});
 }
 // 以前发的图片：看到了才读
 const axImgQ = new Set();
@@ -316,7 +341,7 @@ function axPoll(ms) {
 		if (seq !== AX.seq || cid !== AX.cid) return;
 		if (AX.re) { AX.re = false; const l = r.l || [], k = (y) => y.r + (y.t || y.name || ''), z = AX.l.length; if (l.length < z || AX.l.some((y, i) => y.r === 't' || k(y) !== k(l[i]))) { AX.l = []; AX.drawn = 1e9; } else { AX.l = l.slice(0, z); r.l = l.slice(z); } } // 先放手机里的，再换成路由器上的
 		if (r.n < AX.l.length) { AX.l = []; AX.drawn = 1e9; axPoll(0); return; } // 重试以后变短了：整段重读
-		AX.l.push(...(r.l || [])); Object.assign(AX, { on: r.on, live: r.live || null, step: r.step || null, ask: r.ask || null, use: r.use });
+		AX.l.push(...(r.l || [])); Object.assign(AX, { on: r.on, at: Date.now(), live: r.live || null, step: r.step || null, ask: r.ask || null, use: r.use });
 		if (r.t) AX.t = r.t;
 		axDraw(AX.drawn > AX.l.length);
 		if (r.on) axPoll(AX.live && AX.live.t ? 800 : 1000); else tkLater(4000); // 说完了：路由器存好以后取回来

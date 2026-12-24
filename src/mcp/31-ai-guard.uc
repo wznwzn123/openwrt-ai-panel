@@ -8,6 +8,7 @@
 const AI_ASK = '/tmp/cmcp_ai_ask.json';
 const AI_TTL = 300, AI_LOCK = '/tmp/cmcp_ai_wait';
 const AI_WAIT = +(getenv('CMCP_AI_WAIT') ?? '') || 30; // 测试用的环境变量（网页请求改不了 CGI 的环境变量）
+let AI_ANSH = {}; // 特别的请求点了「始终允许」要做的事（55-aiweb.uc 的上网搜）
 let AI_W = null; // 6.4 面板里的 AI 对话（50-aichat.uc）：后台跑的，等确认换成在对话里点（AI_W.wait）
 let AI_STOP = false; // 这次不是出错，是在等确认 / 被挡下（回给 AI 的话前面不加「出错：」）
 const AI_READ = { router_status: 1, list_proxy_groups: 1, test_delay: 1, list_connections: 1, list_rules: 1, get_logs: 1, get_custom_rules: 1, openclash_log: 1,
@@ -286,7 +287,7 @@ function ai_write(o) { cmcp_writej(AI_ASK, o); sh('chmod 600 ' + AI_ASK + ' 2>/d
 function ai_find(o, id) { for (let x in o.list) if (x.id == id) return x; return null; }
 function ai_stop(msg) { AI_STOP = true; die(msg); }
 function ai_push(x) {
-	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 想要：' + x.title), shq('点开面板确认，点「允许」才会执行，5 分钟内有效。' + (length(x.detail) ? '\n' + substr(x.detail, 0, 120) : '')), shq('aiask-' + x.id))); } catch (e) {}
+	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq(x.k == 'web' ? 'AI 请求联网搜索' : 'AI 想要：' + x.title), shq((x.k == 'web' ? '打开面板确认 5 分钟内有效' : '点开面板确认，点「允许」才会执行，5 分钟内有效。') + (length(x.detail) ? '\n' + (x.k == 'web' ? x.detail : substr(x.detail, 0, 120)) : '')), shq('aiask-' + x.id))); } catch (e) {}
 }
 
 // 告诉 AI 这是什么、哪些事要小心（AI 连接器握手和面板里的 AI 对话共用）
@@ -340,11 +341,12 @@ function ai_gate(name, a) {
 /* 面板：看在等确认的请求、允许 / 拒绝（主账号和有「完全控制」的家人才行，见 FAM_GROUPS 的 net） */
 P.ai_asks = function(a) {
 	let o = ai_read(), ai = conf().ai !== false;
-	return { ai, mode: ai_mode(), list: map(slice(o.list, -10), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null })) };
+	return { ai, mode: ai_mode(), list: map(filter(slice(o.list, -10), (x) => x.k != 'web' || ROLE == 'owner'), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null, k: x.k ?? null, fee: x.fee ?? null })) };
 };
 P.ai_answer = function(a) {
 	let o = ai_read(), x = ai_find(o, '' + (a?.id ?? ''));
 	if (!x) die('找不到这个请求了');
+	if (x.k == 'web' && ROLE != 'owner') die('仅主账号可操作'); // 花的是主账号的钱
 	if (x.st != 'wait') die(x.st == 'exp' ? '这个请求已经过期了，让 AI 再发一次' : '这个请求已经处理过了');
 	// 全部都允许 = 改成「完全放开」：跟在设置里改一样，要主账号、要先确认本人（11/27 全面检查第 11 条）。
 	// 没确认的先不动这个请求（还在等），面板带用户去「我的主页 → 敏感信息」验证，回来再点
@@ -356,6 +358,7 @@ P.ai_answer = function(a) {
 	ai_write(o);
 	// 永久允许：以后这一类不再问（推送告诉主账号，免得家人点了主账号不知道）
 	let always = false;
+	if (x.st == 'ok' && a?.always === true && ROLE == 'owner' && AI_ANSH[x.k ?? '']) { AI_ANSH[x.k](); always = true; }
 	if (x.st == 'ok' && a?.always === true && x.pk) {
 		let l = filter(ai_allows(), (y) => y.k != x.pk);
 		push(l, { k: x.pk, t: x.pt ?? x.title, at: time(), by: x.by });
