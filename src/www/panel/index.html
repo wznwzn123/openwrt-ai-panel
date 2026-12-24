@@ -8375,31 +8375,43 @@ async function loadStore() {
 }
 function stRow(x, owner, run, showSrc) {
 	return `<div class="file strow" data-n="${esc(x.name)}">${apIcHtml(x.name)}<div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.title)}${x.installed && !x.upd ? ' <span class="pill" style="font-size:11px">已装</span>' : ''}${showSrc && x.src ? ` <span class="pill stsrc" style="font-size:11px">${esc(x.src)}</span>` : ''}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.name)} · ${esc(x.upd ? x.installed + ' → ' + x.ver : x.installed || x.ver)}${x.size ? ' · ' + apSize(x.size) : ''}</span></div>
-		${x.no ? '<span class="stno">内核对不上</span>' : owner && !run ? (!x.installed ? '<button class="btn sm" data-act="install">安装</button>' : x.upd ? '<button class="btn sm" data-act="upgrade">更新</button>' : '') : ''}</div>`;
+		${x.no ? '<span class="stno">内核不匹配</span>' : owner && !run ? (!x.installed ? '<button class="btn sm" data-act="install">安装</button>' : x.upd ? '<button class="btn sm" data-act="upgrade">更新</button>' : '') : ''}</div>`;
 }
 // #136⑨ 软件源里的驱动不是给这个固件的：带驱动的插件装不了（路由器拦着），最上面写两边的内核；软件源被换过的能换回固件自带的
 const stNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 function stKernHtml(k, run) {
-	const no = '带驱动的插件装不了，其他照常装。不要在别处「全部升级」，驱动会丢。';
-	const [t, p] = k.moved ? ['驱动装不了', '路由器的内核记录被改过，以前装过别的内核的驱动。升级或重刷固件能修好。']
-		: k.src === k.cur ? ['软件源的驱动不是给这个固件的', '内核都是 ' + k.cur + '，但不是同一个固件的。' + no]
-		: ['软件源跟路由器的内核不一样', '软件源 ' + k.src + '，路由器 ' + k.cur + '。' + no + (!k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 就能装。' : '')];
-	return `<section class="card stkern"><b>${esc(t)}</b><p>${esc(p)}</p>${k.swap ? `<button class="btn sm" data-kern${run ? ' disabled' : ''}>换回固件自带的软件源</button>` : ''}</section>`;
+	const no = ['带驱动的插件无法安装 其他插件不受影响', '不要在其他地方升级全部软件 否则驱动会丢失'];
+	const [t, p] = k.moved ? ['内核记录不对', ['包记录 ' + k.src + ' 正在使用 ' + k.cur].concat(k.fix ? '修复后可安装带驱动的插件' : k.norom ? ['固件没有自带备份 无法修复', '升级或重刷固件后恢复'] : '请联系主账号修复')]
+		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['现在的驱动用于内核 ' + k.src, '路由器的内核是 ' + k.cur]]
+		: k.src === k.cur ? ['软件源的驱动不适用于这个固件', ['内核都是 ' + k.cur + ' 但不是同一个固件'].concat(no)]
+		: ['软件源跟路由器的内核不一致', ['软件源 ' + k.src + ' 路由器 ' + k.cur].concat(no, !k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 后可安装' : [])];
+	const b = k.swap ? ['rom', '恢复固件自带的软件源'] : k.fix ? ['fix', k.redo ? '重新安装' : '修复'] : null;
+	return `<section class="card stkern"><b>${esc(t)}</b><p>${p.map(esc).join('<br>')}</p>${b ? `<button class="btn sm" data-kern="${b[0]}"${run ? ' disabled' : ''}>${b[1]}</button>` : ''}</section>`;
+}
+// 第 22 项 内核记录改坏了：点一下改回固件自带的；装错的驱动重新装
+async function stFix(btn) {
+	const n = SC.kern.redo;
+	if (!(await confirmBox(n ? '重新安装 ' + n + ' 个驱动' : '修复内核记录', (n ? '下载后更换' : '改回固件自带的记录\n修复前自动备份') + '\n不断网 不重启', n ? '重新安装' : '修复'))) return;
+	await busy(btn, async () => {
+		const r = await P('store_kfix', {}, 40000);
+		toast(!r.started ? '已修复' : r.fixed ? '已修复 正在重新安装 ' + r.redo + ' 个驱动' : n ? '正在重新安装…' : '正在修复…');
+		if (r.started) { SC.state = { st: 'run' }; stDraw(); stPoll(); } else await loadStore();
+	}, false);
 }
 async function stRom(btn) {
-	if (!(await confirmBox('换回固件自带的软件源', '先核对固件自带的，能用才换。\n现在的会先备份，自己加的第三方软件源不动。', '换回'))) return;
+	if (!(await confirmBox('恢复固件自带的软件源', '确认可用后更换\n现在的软件源自动备份\n自己添加的第三方软件源不变', '恢复'))) return;
 	await busy(btn, async () => {
 		await P('store_rom', {}, 15000);
-		toast('正在换回…');
+		toast('正在恢复…');
 		SC.state = { st: 'run' }; stDraw(); stPoll();
 	}, false);
 }
-$('stKern').addEventListener('click', (e) => { const b = e.target.closest('[data-kern]'); if (b) stRom(b); });
+$('stKern').addEventListener('click', (e) => { const b = e.target.closest('[data-kern]'); if (b) (b.dataset.kern === 'fix' ? stFix : stRom)(b); });
 function stDraw() {
 	const r = SC, kh = r.kern ? stKernHtml(r.kern, r.state && r.state.st === 'run') : '';
 	$('stKern').innerHTML = kh;
-	$('stAge').textContent = (r.age == null ? '软件源没更新过' : stAge(r.age)) + (r.feeds && r.feeds.length ? ' · ' + r.feeds.length + ' 个软件源' : '');
-	$('stFree').textContent = r.free != null ? '剩 ' + apSize(r.free * 1024) : r.pm;
+	$('stAge').textContent = (r.age == null ? '软件源未更新' : stAge(r.age)) + (r.feeds && r.feeds.length ? ' · ' + r.feeds.length + ' 个软件源' : '');
+	$('stFree').textContent = r.free != null ? '剩余 ' + apSize(r.free * 1024) : r.pm;
 	const P0 = r.list.filter((x) => x.plugin), n = { all: P0.length, dist: 0, custom: 0, istore: 0 };
 	for (const x of P0) n[stKind(x)]++;
 	// 没有的来源不出现；只有一个来源时整排不出现
@@ -8415,8 +8427,8 @@ function stDraw() {
 	$('stCount').textContent = stQ && r.total > r.list.length ? r.list.length + '+' : l.length;
 	// #136⑧：更新软件源没成功（软件源下线、连不上）：空列表那里写原因，不再一直写「没更新过」
 	const sf = r.state && r.state.st === 'fail' && r.state.what === '更新软件源' && r.state.msg;
-	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">${sf ? esc(r.state.msg) : '软件源没更新过'}<br><button class="btn sm blue" style="margin-top:10px" data-ref>${sf ? '再试一次' : '更新软件源'}</button></div>`; return; }
-	if (!l.length) { $('stList').innerHTML = `<div class="empty">${stQ ? '没有符合的' : '没有'}</div>`; return; }
+	if (r.age == null && !r.list.length) { $('stList').innerHTML = `<div class="empty">${sf ? esc(r.state.msg) : '软件源未更新'}<br><button class="btn sm blue" style="margin-top:10px" data-ref>${sf ? '重试' : '更新软件源'}</button></div>`; return; }
+	if (!l.length) { $('stList').innerHTML = `<div class="empty">${stQ ? '无结果' : '无插件'}</div>`; return; }
 	// 分组：可更新在最前，然后按用途
 	const G = [['upd', '可更新', l.filter((x) => x.upd)]];
 	for (const [k, t] of Object.entries(ST_CATN)) G.push([k, t, l.filter((x) => !x.upd && (x.cat || 'other') === k)]);
@@ -8438,16 +8450,16 @@ function stPoll() {
 		try { s = (await P('store_state', {}, 8000)).state; } catch (e) { return stPoll(); }
 		if (s && s.st === 'run') return stPoll();
 		if (s && s.st === 'ok') toast('已' + (s.what || '完成'));
-		else if (s && s.st === 'fail') toast((s.what || '') + '没成功：' + (s.msg || (s.log || '').split('\n').filter(Boolean).pop() || '原因不明'), true);
+		else if (s && s.st === 'fail') toast((s.what || '') + '失败 ' + (s.msg || (s.log || '').split('\n').filter(Boolean).pop() || '未知原因'), true);
 		if (page === 'store') loadStore().catch(() => {});
 	}, 2000);
 }
 async function stAct(act, x) {
 	if (act === 'install') {
-		const from = x.src === 'iStore' ? '来自 iStore。' : x.src ? '来自第三方软件源「' + x.src + '」。' : '';
-		const need = x.size ? '下载 ' + apSize(x.size) + (SC.free != null ? '，闪存剩 ' + apSize(SC.free * 1024) : '') + '。' : '';
-		if (!(await confirmBox('安装「' + x.title + '」', from + need || '装好后在菜单「服务」里。', '安装'))) return;
-	} else if (!(await confirmBox('更新「' + x.title + '」', x.installed + ' → ' + x.ver + '。更新时这个插件会停一下。', '更新'))) return;
+		const from = x.src === 'iStore' ? '来自 iStore' : x.src ? '来自第三方软件源「' + x.src + '」' : '';
+		const need = x.size ? '下载 ' + apSize(x.size) + (SC.free != null ? ' 剩余 ' + apSize(SC.free * 1024) : '') : '';
+		if (!(await confirmBox('安装「' + x.title + '」', [from, need].filter(Boolean).join('\n') || '安装后显示在菜单「服务」', '安装'))) return;
+	} else if (!(await confirmBox('更新「' + x.title + '」', x.installed + ' → ' + x.ver + '\n更新时插件会短暂停止', '更新'))) return;
 	await busy(null, async () => {
 		await P(act === 'install' ? 'store_install' : 'store_upgrade', { name: x.name }, 30000);
 		toast((act === 'install' ? '正在安装' : '正在更新') + '「' + x.title + '」…');
