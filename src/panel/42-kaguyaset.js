@@ -43,15 +43,17 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
+	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
 	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return [s, () => kyHear(s)]; })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
+// 像在问东西（不是叫她做事、不是一两个字）：没听懂时才去资料库找
+const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.length > 3 && s.length < 60; };
 // 说一句。回 false = 交给 AI
 async function kyHear(text) {
 	await kyLoad(); const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
-		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { kyMe(text); p.done(v); return true; }
+		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
 	}
 	const heard = /^(?:do|pick|ask)$/.test(r.st);
@@ -60,7 +62,9 @@ async function kyHear(text) {
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
-	if (!heard) return kyLost(b, text, r), true;
+	if (!heard) { if (kgAskish(text) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
+	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
+	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
 	if (r.acts.every((x) => KY_DO[x.i])) { kyRun(r.acts, b); return true; }
 	if (r.acts.length > 1) { const k = r.acts.filter((x) => KY_DO[x.i]); if (k.length) { kyRun(k, b); return true; } }
@@ -90,7 +94,7 @@ async function kyMeta(b, a, I, text) {
 	case 'cant': kyTx(b, '这个我不会，我只管路由器'); return kyChips(b, [['能说什么', () => kyHelp(kyRow())]]);
 	case 'care': return kyTx(b, a.hard ? '听到你这么说，我很在意。你现在安全吗？请先找一个信得过的人陪着你，或者打当地的急救电话、心理援助电话，马上就有人能听你说。我只是面板里的助手，这件事需要真人陪你。' : '听起来今天不好过。找个信得过的人聊聊会好一些，网这边有我看着');
 	case 'help': return kyHelp(b);
-	case 'web': { const q = (a.q || '').trim(); kyTx(b, q ? '我还不能自己上网查，先打开搜索' : '要搜什么？'); return q ? kyChips(b, [['搜「' + q.slice(0, 16) + '」', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener'), 1]]) : null; }
+	case 'web': { const q = (a.q || '').trim(); if (!q) return kyTx(b, '要搜什么？'); return kyFind(b, q); }
 	case 'teach': {
 		if (!axOwn()) return kyTx(b, '只有主账号能教我'); if (!a.say || !a.what) return kyTeach({});
 		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && !x.how && !x.ask && !x.pick) }); }
@@ -118,10 +122,12 @@ const KY_STD = {
 	down: '上不了网的标准查法，按顺序，查到原因就停：1 那台设备有没有被暂停、连没连上路由器；2 宽带断了看光猫的灯，报修；3 百度谷歌都打不开，先清 DNS，再重启代理插件；4 只有海外打不开，看代理插件停了没有、是不是直连模式、节点通不通。',
 	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点。',
 };
+// 卡片变成字：标了 data-sec 的（访客密码、二维码里的内容）不带给别的 AI
+function kyPlain(el) { let t = el.innerText; el.querySelectorAll('[data-sec]').forEach((x) => { const s = x.innerText; if (s) t = t.split(s).join('（' + x.dataset.sec + '）'); }); return t.replace(/\s*\n\s*/g, ' ').trim(); }
 // 前面她做过的，交给 AI 时一起带过去
-function kyFor(text) {
-	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
-	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1800) : '')).slice(0, 2900);
+function kyFor(text, faq) {
+	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + kyPlain(x.el); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
+	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (faq && kbSure(faq) ? '\n【面板的常见问题】' + faq[0].x.q + '\n' + String(faq[0].x.a).replace(/\]\([^)]*\)/g, ']').slice(0, 700) : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1300) : '')).slice(0, 2900);
 }
 function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false, true); }
 

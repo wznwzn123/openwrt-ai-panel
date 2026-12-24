@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.b52a0ed824a35db0.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.fc19770e499ede4a.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2976,7 +2976,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -12544,6 +12544,33 @@ P.kg_run = function(a) {
 	let has_to = length(trim(sh('command -v timeout').out)) > 0, r = sh(has_to ? 'timeout 60 sh -c ' + shq(x.c) : 'sh -c ' + shq(x.c));
 	let out = ai_mask(join(' ', split(r.out ?? '', '\0')));
 	return { code: r.code, to: has_to && (r.code == 124 || r.code == 143), cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
+};
+/* 自己的资料库：官网常见问题（官网 /api/help，公开的）。面板里自带一份 kb.json；后台改过的从官网拿，放内存盘，一天最多问一次。
+   只下载，问了什么不上传。拿不到就用自带的。测试用 CMCP_KG_FAQ（文件）、CMCP_KG_HUB（官网地址） */
+const KGY_FAQ = getenv('CMCP_KG_FAQ') || '/tmp/cmcp_faq.json';
+function kgy_faq_clean(j) {
+	if (type(j) != 'object' || type(j.items) != 'array') return null;
+	let l = [];
+	for (let x in j.items) {
+		if (length(l) >= 400) break;
+		if (type(x) != 'object' || !re_all('' + (x.id ?? ''), /^[a-z0-9-]+$/) || length(x.id) > 40 || type(x.q) != 'string' || type(x.a) != 'string' || !length(x.q)) continue;
+		push(l, { id: x.id, q: substr(x.q, 0, 400), a: substr(x.a, 0, 9000), kw: substr('' + (x.kw ?? ''), 0, 900) });
+	}
+	return length(l) >= 20 ? l : null;
+}
+P.kg_faq = function(a) {
+	let st = stat(KGY_FAQ), fl = KGY_FAQ + '.fail', o = null;
+	if ((!st || time() - st.mtime > 86400) && time() - (stat(fl)?.mtime ?? 0) > 600) {
+		let tmp = KGY_FAQ + '.dl', hub = getenv('CMCP_KG_HUB') || CL.ann_hub();
+		sh(sprintf('curl -sf -m 12 --max-filesize 800000 -o %s %s', shq(tmp), shq(hub + '/api/help')));
+		let l = kgy_faq_clean(cmcp_readj(tmp, null));
+		if (l) { cmcp_writej(KGY_FAQ, { v: substr(trim(sh('md5sum ' + shq(tmp)).out ?? ''), 0, 12), items: l }); unlink(fl); }
+		else writefile(fl, '1');
+		unlink(tmp);
+	}
+	o = cmcp_readj(KGY_FAQ, null);
+	if (type(o) != 'object' || type(o.items) != 'array' || !length(o.v ?? '')) return { none: true };
+	return a?.v && a.v == o.v ? { v: o.v, same: true } : o;
 };
 function rpc_result(id, result) { return { jsonrpc: '2.0', id, result }; }
 function rpc_error(id, code, message) { return { jsonrpc: '2.0', id, error: { code, message } }; }

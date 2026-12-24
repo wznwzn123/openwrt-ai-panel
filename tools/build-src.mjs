@@ -44,4 +44,15 @@ for (const j of jobs) {
 	fs.chmodSync(out, j.mode);
 	console.log(`${j.out}：${files.length} 个源文件，${Buffer.byteLength(text)} 字节${cur === text ? '（没变）' : ''}`);
 }
+// かぐや 自己的资料库：官网常见问题（cloud/faq-default.js）+ 每条别的问法（tools/kb-say.txt）→ 面板里的 kb.json，断网也能查
+{
+	const { FAQ_DEFAULT } = await import(path.join(root, 'cloud/faq-default.js')), say = {};
+	for (const l of fs.readFileSync(path.join(root, 'tools/kb-say.txt'), 'utf8').split('\n')) { const m = /^([a-z0-9-]+):\s*(.+)$/.exec(l); if (m) say[m[1]] = m[2].split('|').map((x) => x.trim()).filter(Boolean); }
+	const ids = new Set(FAQ_DEFAULT.map((x) => x.id)), lost = Object.keys(say).filter((k) => !ids.has(k)), none = FAQ_DEFAULT.filter((x) => !say[x.id]).map((x) => x.id);
+	if (lost.length) { console.error('✗ tools/kb-say.txt 里这几条常见问题没有了：' + lost.join('、')); bad++; }
+	if (none.length) { console.error('✗ 这几条常见问题还没写别的问法（tools/kb-say.txt）：' + none.join('、')); bad++; }
+	const text = JSON.stringify({ v: 1, items: FAQ_DEFAULT.map(({ id, q, a, kw }) => ({ id, q, a, kw, s: say[id] || [] })) }), out = path.join(root, 'src/www/panel/kb.json'), cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
+	if (check) { if (cur !== text) { console.error('✗ src/www/panel/kb.json 不是最新的：改了常见问题要运行 node tools/build-src.mjs'); bad++; } else console.log(`✓ src/www/panel/kb.json（${FAQ_DEFAULT.length} 条常见问题）`); }
+	else { if (cur !== text) fs.writeFileSync(out, text); console.log(`src/www/panel/kb.json：${FAQ_DEFAULT.length} 条常见问题，${Buffer.byteLength(text)} 字节${cur === text ? '（没变）' : ''}`); }
+}
 process.exit(bad ? 1 : 0);

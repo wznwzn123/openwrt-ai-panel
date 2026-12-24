@@ -42,6 +42,16 @@ try {
 	conf({ allow_shell: false }); r = await P('kg_run', { id: c }); ok('路由器上关了命令行：不能跑', /关掉了/.test(r.err), r); r = await P('kg_set', { cmd: { n: 'a', c: 'id' }, sudo: SU }); ok('也不能加', /关掉了/.test(r.err), r); ok('页面知道不能用命令', (await P('kg_get')).shell === false); conf({});
 	r = await P('kg_set', { cmd: { id: c, del: true }, sudo: SU }); ok('删命令', !Object.keys(r.cmds).length, r); r = await P('kg_set', { del: id }); ok('删一句', r.say.length === 1, r);
 	for (let i = 0; i < 60; i++) await P('kg_set', { say: { say: ['第' + i + '句'], acts: [{ i: 'ledon' }] } }); r = await P('kg_set', { say: { say: ['再来一句'], acts: [{ i: 'ledon' }] } }); ok('最多 60 句', /最多教 60 句/.test(r.err), r);
+	// 资料库：从官网拿常见问题
+	{
+		const http = await import('http'); let hits = 0, mode = 'ok'; const items = Array.from({ length: 30 }, (_, i) => ({ id: 'q-' + i, cat: 'x', q: '问题 ' + i, a: '回答 ' + i, kw: 'k' })).concat([{ id: 'BAD id', q: 'x', a: 'y' }, { id: 'noans', q: 'x' }]);
+		const sv = http.createServer((q, s) => { hits++; if (mode === '500') { s.writeHead(500); return s.end(); } s.writeHead(200); s.end(mode === 'html' ? '<html>' : mode === 'few' ? JSON.stringify({ items: items.slice(0, 3) }) : JSON.stringify({ ok: true, items })); }); await new Promise((z) => sv.listen(0, '127.0.0.1', z));
+		process.env.CMCP_KG_HUB = 'http://127.0.0.1:' + sv.address().port; process.env.CMCP_KG_FAQ = E + '/faq.json';
+		r = await P('kg_faq', {}); ok('常见问题：从官网拿，不合格的不要', r.items && r.items.length === 30 && r.items[0].q === '问题 0' && /^[0-9a-f]{12}$/.test(r.v) && hits === 1, r); const v = r.v;
+		r = await P('kg_faq', { v }); ok('常见问题：没变只回一句，一天内不再问官网', r.same === true && !r.items && hits === 1, r);
+		const old = Date.now() / 1000 - 90000; fs.utimesSync(E + '/faq.json', old, old); mode = '500'; r = await P('kg_faq', {}); ok('常见问题：官网出错用上次的', r.items && r.items.length === 30 && hits === 2, r); r = await P('kg_faq', {}); ok('常见问题：刚失败过 10 分钟内不再问', r.items && hits === 2, hits);
+		fs.rmSync(E + '/faq.json'); fs.rmSync(E + '/faq.json.fail'); mode = 'html'; r = await P('kg_faq', {}); ok('常见问题：回的不是数据就说没有', r.none === true, r); fs.rmSync(E + '/faq.json.fail'); mode = 'few'; r = await P('kg_faq', {}); ok('常见问题：少得不像样的不用', r.none === true, r); sv.close();
+	}
 } catch (e) { ok('中途出错', false, e.stack); }
 fs.rmSync(E, { recursive: true, force: true }); try { fs.rmSync('/tmp/cmcp_sudo.json'); } catch (e) {}
 const bad = results.filter((x) => !x[1]); for (const b of bad) console.log('✗ ' + b[0], JSON.stringify(b[2] || '').slice(0, 500)); console.log(`かぐや（路由器）：${results.length - bad.length}/${results.length} 通过`); process.exit(bad.length ? 1 : 0);

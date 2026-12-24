@@ -1538,6 +1538,8 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kycd{border-radius:16px;background:var(--card);box-shadow:var(--shadow);padding:3px 14px;min-width:0;transition:opacity .25s}.kycd.off{opacity:.6}.kyl{display:flex;align-items:center;gap:10px;min-height:45px;font-size:14.5px;min-width:0;padding:5px 0}.kyl+.kyl,.kybs{border-top:.5px solid var(--line)}.kyt{flex:1 1 auto;min-width:0}.kyt.n{flex:0 1 38%}.kyt b{display:block;font-weight:600}.kyt small{display:block;font-size:12.5px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}.kyv{margin-left:auto;flex:0 1 auto;max-width:62%;text-align:right;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.kyv.mono{font-family:var(--mono);font-size:12.5px;user-select:text;-webkit-user-select:text}
 .kybar{flex:1;min-width:24px;height:6px;border-radius:9px;background:var(--fill);overflow:hidden}.kybar i{display:block;height:100%;border-radius:9px;background:var(--brand);animation:kybar .5s cubic-bezier(.2,.7,.3,1) both;transform-origin:0 50%}@keyframes kybar{from{transform:scaleX(0)}}
 .kybs{display:flex;flex-wrap:wrap;gap:8px;padding:9px 0 10px}.kyout pre{margin:0 0 12px;padding:10px 12px;border-radius:11px;background:var(--fill);font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.kykb h4{margin:11px 0 2px;font-size:15.5px;line-height:1.4;text-wrap:pretty}.kbx{padding:0 0 11px;font-size:14.5px;line-height:1.62;overflow-wrap:anywhere;position:relative}.kbx p{margin:6px 0 0}.kbx ul{margin:6px 0 0;padding:0;list-style:none}.kbx li{position:relative;padding-left:17px;margin-top:4px}.kbx li::before{content:"";position:absolute;left:4px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.65}.kbx li[data-n]{padding-left:21px}.kbx li[data-n]::before{content:attr(data-n);left:0;top:0;width:auto;height:auto;border-radius:0;background:none;color:var(--muted);opacity:1;font-weight:600;font-variant-numeric:tabular-nums}.kbx code{font:13px/1.5 var(--mono);background:var(--fill);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}.kbx.cut{max-height:210px;overflow:hidden;padding-bottom:0;-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}
+.kysrc{padding:0 0 10px;font-size:12px;color:var(--muted)}.kysrc a{font-weight:500}.kybs+.kysrc{margin-top:-2px}
 .kyp{margin:5px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.axok.off{box-shadow:var(--shadow);opacity:.7}.axok{transition:box-shadow .25s,opacity .25s}
 .kywhat{border:0;background:none;padding:4px 2px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;margin-left:auto}.axft>.kywhat.hidden{display:none}.send.kyrun{opacity:.55}.chin button[hidden]{display:none}
 .kyh4{margin:16px 4px 8px;font-size:13px;color:var(--muted);font-weight:600}.kyc{padding:2px 12px;margin-top:10px}.kyh4+.kyc{margin-top:0}.kyc .file{width:100%}.kyc .file>div{min-width:0}.kyc .file>span.ell{max-width:62%}.kybl{color:var(--brand)}
@@ -4734,10 +4736,10 @@ $('subList').addEventListener('change', async (e) => {
 	try { await P('oc_sec', { op: 'edit', type: 'config_subscribe', sid: s.sid, values: { enabled: en.checked ? '1' : '0' } }); s.enabled = en.checked ? '1' : '0'; toast(en.checked ? '已启用（更新全部订阅时会包含它）' : '已停用'); }
 	catch (x) { en.checked = !en.checked; handleErr(x); }
 });
-async function editSub(s) {
+async function editSub(s, pre) { // pre：先填好的（扫订阅码来的）
 	const sc = await schema('config-subscribe-edit');
 	const sec = sc.sections.find((x) => x.stype === 'config_subscribe');
-	const vals = s ? Object.assign({}, s) : {};
+	const vals = s ? Object.assign({}, s) : Object.assign({}, pre && pre.name ? { name: pre.name } : {}, pre && pre.address ? { address: pre.address } : {});
 	await sectionSheet({
 		title: s ? '编辑订阅' : '添加订阅', opts: sec.opts, values: vals, type: 'config_subscribe', sid: s && s.sid,
 		special: (o) => {
@@ -6111,6 +6113,8 @@ function segPlace(box, now) {
 	box.classList.add('segon');
 	let t = box.querySelector(':scope>.segthumb');
 	if (!t) { t = document.createElement('i'); t.className = 'segthumb'; t.setAttribute('aria-hidden', 'true'); box.prepend(t); now = true; }
+	// 旁边多了、少了按钮，这一排会跟着变宽变窄（AI 助手右上角的时钟），白块也要跟着
+	if (!box._ro && window.ResizeObserver) { box._w = box.offsetWidth; (box._ro = new ResizeObserver(() => { if (box.offsetWidth !== box._w) { box._w = box.offsetWidth; segPlace(box); } })).observe(box); }
 	const on = box.querySelector(':scope>.chip.on:not(.hidden)');
 	if (!on || !box.offsetWidth) { t.style.opacity = '0'; return; }
 	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect(), x = r.left - bl - box.clientLeft, x0 = t._x;
@@ -7072,11 +7076,11 @@ async function loadNkSub() {
 		}
 	};
 }
-async function nkSubEdit(s) {
+async function nkSubEdit(s, pre) { // pre：先填好的（扫订阅码来的）
 	const ua = s && s.ua && !NK_UA.includes(s.ua) ? [s.ua, ...NK_UA] : NK_UA;
 	const v = await modal(`<div class="sheethead"><h3>${s ? '编辑订阅' : '添加订阅'}</h3><button class="btn sm" data-v="false">取消</button></div>
-		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : '')}" placeholder="例如 我的机场">
-		<label class="lglabel">订阅地址</label><input class="input" data-u inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${s ? '不改就不填' : 'https://'}">
+		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : (pre && pre.name) || '')}" placeholder="例如 我的机场">
+		<label class="lglabel">订阅地址</label><input class="input" data-u inputmode="url" autocapitalize="off" spellcheck="false" value="${esc((!s && pre && pre.url) || '')}" placeholder="${s ? '不改就不填' : 'https://'}">
 		<label class="lglabel">User-Agent</label><select class="input" data-a>${ua.map((x) => `<option${(s ? s.ua || 'clash.meta' : 'clash.meta') === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn primary" data-ok>${s ? '保存' : '添加并下载'}</button></div>`,
 	(m, close) => {
@@ -13393,7 +13397,7 @@ function axView() {
 		AX.view = 'chat';
 		box.innerHTML = `<div class="axlist" id="axList" data-nomx></div>
 		<div class="chbox axbox"><div class="axatt hidden" id="axAtt" data-nomx></div>
-		<div class="chin"><button type="button"${axOwn() ? '' : ' hidden'} data-ax="plus" aria-label="加图片、视频或文件" title="加图片、视频或文件">${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="跟かぐや说" aria-label="跟かぐや说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
+		<div class="chin"><button type="button" data-ax="plus" ${axOwn() ? 'aria-label="加图片、视频或文件" title="加图片、视频或文件"' : 'aria-label="认二维码" title="认二维码"'}>${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="跟かぐや说" aria-label="跟かぐや说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
 		<div class="axft" data-nomx><button class="axmd" type="button" data-ax="menu"></button><button type="button" class="kywhat" data-kys="help">能说什么 ›</button><span id="axFt"></span></div></div>`;
 		const t = $('axText'); t.value = AX.draft; t.oninput = () => { AX.draft = t.value; axGrow(); };
 		t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover) and (pointer:fine)').matches) { e.preventDefault(); axSend(); } };
@@ -13628,7 +13632,7 @@ async function axSend(retry, toAi) {
 		}
 	}
 	if (!AX.d.cur) return aiLink();
-	const kx = retry ? '' : kyFor(text);
+	const kx = retry ? '' : kyFor(text, text ? await kbAsk(text).catch(() => []) : []);
 	AX.busy = true; const s = $('axSend'); s.disabled = true;
 	try {
 		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids, kx: kx || undefined }, 30000);
@@ -13721,7 +13725,11 @@ async function axText(f) {
 async function axJob(a) {
 	const f = a.f, ext = (/\.([a-z0-9]+)$/i.exec(f.name || '') || [0, ''])[1].toLowerCase();
 	let img = null, text = null;
-	if (/^image\//.test(f.type) || /^hei[cf]$/.test(ext)) img = [await shrinkImg(f, 9e5)];
+	if (/^image\//.test(f.type) || /^hei[cf]$/.test(ext)) {
+		// 先自己认二维码：认出来就不当附件，出一张卡片，要给 AI 看再点「交给 AI 看图」
+		if (!a.keep) { const q = await qrScan(f).catch(() => []); if (a.gone) return; if (q.length) { a.gone = true; AX.att = AX.att.filter((x) => x !== a); axAttDraw(); qrMe(f); const b = kyRow(); q.forEach((t) => qrCard(b, t, f)); return; } }
+		img = [await shrinkImg(f, 9e5)];
+	}
 	else if (/^video\//.test(f.type) || /^(mp4|mov|m4v|webm|mkv|avi|3gp)$/.test(ext)) img = await axVideo(f);
 	else if (/^audio\//.test(f.type)) throw new Error('声音听不了 换成文字');
 	else if (ext === 'pdf' || f.type === 'application/pdf') { const r = await axPdf(f); img = r.img || null; text = r.text || null; }
@@ -13741,11 +13749,11 @@ async function axJob(a) {
 	}
 	a.st = 'ok';
 }
-function axAdd(files) {
+function axAdd(files, keep) { // keep：认过二维码、还是要给 AI 看的
 	for (const f of [...files]) {
 		if (AX.att.length >= 6) { toast('一次最多 6 个', true); break; }
 		if (f.size > 1e9 || (f.size > 6e7 && !/^video\//.test(f.type))) { toast('「' + f.name + '」太大了', true); continue; }
-		const a = { f, n: (f.name || '图片').slice(0, 60), st: 'run', ids: [], src: [], k: /^video\//.test(f.type) ? 'vid' : /^image\//.test(f.type) ? 'img' : 'txt', p: 0, vid: /^video\//.test(f.type) };
+		const a = { f, n: (f.name || '图片').slice(0, 60), st: 'run', ids: [], src: [], keep, k: /^video\//.test(f.type) ? 'vid' : /^image\//.test(f.type) ? 'img' : 'txt', p: 0, vid: /^video\//.test(f.type) };
 		AX.att.push(a);
 		// 一个一个来：手机内存小，几张大图一起解码会被系统关掉
 		AX.jobs = (AX.jobs || Promise.resolve()).then(() => a.gone ? null : axJob(a)).catch((e) => { a.st = 'bad'; a.e = e.message; }).then(axAttDraw);
@@ -13759,9 +13767,12 @@ function axAttDraw() {
 	if (box._h !== h) { const n0 = box.childElementCount; box._h = h; box.innerHTML = h; if (AX.att.length > n0) for (let i = n0; i < box.children.length; i++) axIn(box.children[i]); box.scrollLeft = 1e5; }
 }
 function axRm(i) { const a = AX.att[i]; if (!a) return; a.gone = true; AX.att.splice(i, 1); axAttDraw(); a.ids.forEach((id) => P('aic_updel', { id }).catch(() => {})); }
-const axPick = (accept, cap) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = true; AX.pk = i; i.onchange = () => { AX.pk = null; if (i.files.length) axAdd(i.files); }; i.click(); }; // AX.pk：留着它，不然 iPhone 选图的那一会儿可能被回收，选完没反应
+const axPick = (accept, cap, fn) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = !fn; AX.pk = i; i.onchange = () => { AX.pk = null; if (i.files.length) (fn || axAdd)(i.files); }; i.click(); }; // AX.pk：留着它，不然 iPhone 选图的那一会儿可能被回收，选完没反应
+const axCam = () => (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 900)) && (!IN_APP || /RouterPanelApp\/(6\.([4-9]|\d\d)|[7-9]|\d\d)/.test(navigator.userAgent)); // 老 App 不认「直接拍照」
 async function axPlus() {
-	const touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 900), cam = touch && (!IN_APP || /RouterPanelApp\/(6\.([4-9]|\d\d)|[7-9]|\d\d)/.test(navigator.userAgent)); // 老 App 不认「直接拍照」
+	const cam = axCam();
+	// 家人不能交给 AI：只能认二维码
+	if (!axOwn()) { const v = cam ? await moreSheet({ t: '认二维码' }, [{ items: [{ v: 'cam', ic: AX_IC.cam, t: '拍照' }, { v: 'img', ic: AX_IC.img, t: '从相册选' }] }]) : 'img'; if (v === 'cam' || v === 'img') qrPick(v === 'cam'); return; }
 	const v = await moreSheet({ t: '加到对话里' }, [{ items: [cam ? { v: 'cam', ic: AX_IC.cam, t: '拍照' } : null, { v: 'img', ic: AX_IC.img, t: '照片和视频', sub: '视频只看画面 不听声音' }, { v: 'file', ic: AX_IC.file, t: '文件', sub: 'PDF Word Excel PPT 文本 日志' }] }]);
 	if (v === 'cam') axPick('image/*', true); else if (v === 'img') axPick('image/*,video/*,.heic,.heif'); else if (v === 'file') axPick('');
 }
@@ -13972,6 +13983,9 @@ const KG_I = {
 	speed: { k: 't', n: '测网速', p: 'speed', x: ['测一下网速', '测速', '网速多少'] },
 	delay: { k: 't', n: '测节点延迟', p: 'proxy', x: ['测一下节点', '节点延迟多少', '哪个节点最快'] },
 	site: { k: 't', n: '网站打得开吗', p: 'home', x: ['Google 能打开吗', '测一下 YouTube', 'ChatGPT 能用吗'] },
+	weather: { k: 't', n: '天气', p: 'aic', x: ['今天天气怎么样', '明天会下雨吗'] },
+	wiki: { k: 't', n: '查百科', p: 'aic', x: ['百科一下光猫', '什么是 IPv6'] },
+	qr: { k: 't', n: '认二维码', p: 'aic', x: ['认一下二维码', '扫一扫'] },
 	slow: { k: 't', n: '查网为什么慢', p: 'ndiag', x: ['网好卡', '网速慢怎么回事', '电视看视频老卡', '打游戏延迟高'] },
 	down: { k: 't', n: '查为什么上不了网', p: 'ndiag', x: ['上不了网', '网断了', '平板连不上网'] },
 	nosite: { k: 't', n: '查网站为什么打不开', p: 'ndiag', x: ['Google 打不开', 'YouTube 看不了'] },
@@ -14527,8 +14541,34 @@ function kgSmart(s, ctx, R) {
 	const a = kgMake(top, s, ctx).a; a.k = (KG_I[a.i] || { k: 'm' }).k; if (a.i === 'go' && !a.p) return done('guess', { alts: alts() });
 	return done(a.ask ? 'ask' : a.pick || a.nodes || a.or ? 'pick' : 'do', { acts: [a] });
 }
+// 说法很固定、小模型又没学过的几件事：先认，写得窄一点，拿不准就往下走
+const KG_QR = /二维码|扫(?:一下|下|一个|个|一扫)?码|扫一扫|^认(?:一下|下|个)?码|(?:这个|那个|这张|有个|有张|图里的)码/, KG_QRV = /扫|认|看|读|解|是(?:什么|啥)|写(?:了|的|着)?(?:什么|啥)|什么内容/, KG_QRN = /访客|客人|客户|朋友|wifi|登录|登陆|新手机|验证码|条码|条形码|付款|收款|支付|过期|失效|生成|(?:做|弄|出|搞|给我)(?:一?[个张])?二维码|代码|编码|密码|别|不要|不用|不想|不会|怎么|咋|如何|为什么|刚才|刚刚|已经|扫(?:过|了)/;
+// 天气：说了「天气、下雨、带伞」这些，或者「城市、今天明天 + 几度、冷不冷」。路由器几度、CPU 温度不算
+const KG_WXC = /北京|上海|广州|深圳|天津|重庆|成都|杭州|武汉|西安|南京|苏州|郑州|长沙|青岛|沈阳|大连|宁波|厦门|福州|济南|合肥|昆明|哈尔滨|长春|石家庄|太原|南昌|贵阳|南宁|海口|三亚|兰州|西宁|银川|乌鲁木齐|拉萨|呼和浩特|无锡|佛山|东莞|珠海|泉州|温州|台北|新北|桃园|台中|台南|高雄|新竹|基隆|花莲|香港|澳门|东京|大阪|京都|首尔|新加坡|曼谷|纽约|洛杉矶|伦敦|巴黎|悉尼|温哥华|多伦多|市$/, KG_WXN = /路由器|cpu|内存|机器|主机|设备|芯片|温度计|天气(?:app|软件|插件|网站)|别|不要|不用|关|开(?!车|学|会)|暂停|断|停/, KG_WXD = [[/后天/, 2], [/明天|明日|明早|明晚|翌日/, 1], [/大后天/, 3]];
+function kgWx(s, ctx) {
+	s = s.replace(/台風/g, '台风'); const sure = /天气|气温|降温|升温|下(?:不下)?雨|下(?:没下)雨|下(?:不下)?雪|带伞|台风|雾霾|几级风|刮风/.test(s), may = /^[\u4e00-\u9fff]{2,6}?(?:现在|今天|明天|后天|今晚)?(?:几度|多少度|(?:冷|热)不(?:冷|热)|[冷热]吗)(?:今天|明天|现在)?$/.test(s) && KG_WXC.test(s) || /(?:今天|明天|后天|今晚|外面|早上|晚上|出门|这几天|周末).{0,6}(?:几度|多少度|冷|热|穿什么|凉)|(?:冷|热)不(?:冷|热)$|穿(?:什么|几件)/.test(s); if ((!sure && !may) || s.length > 24) return null;
+	if (KG_WXN.test(s.replace(/(?:要不要|用不用|需不需要)/g, '')) || /(?:搜|查)(?:一下)?.*(?:原理|为什么|是什么)|为什么|怎么形成|什么是/.test(s)) return null;
+	const set = /换(?:个|成|到)?|改(?:成|为)|设(?:成|为|置)|默认/.test(s) && /天气|城市/.test(s), o = {}, d = /大后天/.test(s) ? [0, 3] : KG_WXD.find((x) => x[0].test(s)); if (d) o.day = d[1]; if (set) o.set = 1;
+	let c = s.replace(/[?？.。!！,，~]/g, '').replace(/(?:请问|请|帮我|给我|麻烦|你|知道|告诉我|看一?下|看看|查一?下|查查|查|看|问一下|想知道|我想|我要|我|能不能|可以|一下)/g, '').replace(/大后天|后天|明天|明日|今天|今日|今晚|明晚|明早|早上|上午|中午|下午|晚上|夜里|现在|这两天|这几天|最近|未来|几天|一周|周末|这周|下周|本地|当地|外面|这边|这里|那边|那里|家里|出门/g, '').replace(/(?:的)?(?:天气|气温|温度)(?:预报|情况)?|(?:会|要|有没有|有|还)?下(?:[不没]下)?[雨雪](?:吗|没)?|降温|升温|来了?没?(?:有)?$|(?:要|用|需要)?(?:不要|不用)?带伞|刮?台风|几级风|刮风|雾霾|几度|多少度|(?:会|很)?[冷热](?:不[冷热])?|凉快?|穿(?:什么|几件)(?:衣服)?/g, '').replace(/怎么样|怎样|如何|咋样|好不好|好吗|什么样|是什么|多少|会不会|是不是|要不要|是|会|吗|呢|吧|啊|呀|了|的|不|换个?|换成|换到|改成|改为|设成|设为|设置|默认|城市|成|到|有|大|小/g, '');
+	if (/^[\u4e00-\u9fff]{2,8}$/.test(c)) o.city = c; else if (/^[a-z]{3,20}$/.test(c)) o.city = c; else if (c.length > 1) return sure && c.length < 3 ? o : null; if (set && !o.city) o.nc = 1; return o;
+}
+// 百科：点了名说百科，或者「什么是 X」「X 是什么」「X 是谁」。跟自己家路由器有关的（这个、我家、现在）不算
+function kgWk(text, s, ctx) {
+	let m, w = ''; if (/(?:百科|维基).{0,4}(?:上不去|打不开|进不去|用不了|连不上|能打开|能上|打得开)/.test(s)) return null; if ((m = /^(?:帮我|给我|去|用|在)?(?:百科|维基(?:百科)?)(?:一下|搜一?下|查一?下|搜索|搜|查|上|里|:|：)*(?:什么是)?(.{1,30}?)(?:是(?:什么|谁|啥)(?:意思)?)?$/.exec(s)) || (m = /^(.{1,30}?)(?:的)?(?:百科|维基百科)$/.exec(s))) w = 'wiki';
+	else if (!(m = /^(?:请问|你知道|我想知道|告诉我|解释一?下|介绍一?下|科普一?下)?(?:什么(?:是|叫)|啥(?:是|叫))(.{1,24}?)(?:呢|啊|呀|吗|[?？。])*$/.exec(s)) && !(m = /^(?:请问|你知道|我想知道|告诉我)?(.{1,24}?)(?:是(?:什么(?:东西|意思|人|玩意|来的)?|谁|啥(?:意思|东西)?|干(?:什么|嘛|啥)的)|(?:是|啥|什么)意思)(?:呢|啊|呀|吗|[?？。])*$/.exec(s)) && !(m = /^(?:介绍一?下|科普一?下|讲讲|解释一?下)(.{2,24}?)(?:[?？。])*$/.exec(s))) return null;
+	const q = m[1].replace(/^(?:一下|这个词|这个|那个|的)|(?:这个词|这个|到底|究竟|都|又|就)$/g, '').trim(); if (!q || (w && /^(?:上不去|打不开|进不去|用不了|连不上|能|可以|怎么)/.test(q)) || /^かぐや|kaguya/.test(q) || /^(?:这|那|它|他|她|你|我|现在|当前|今天|昨天|刚才|家里|路由器|网(?:$|络|速|怎么)|我家|咱|谁|哪)|(?:这台|我的|你的|我家|家里|现在|刚才|当前|密码|二维码|版本|型号|模式|节点$|ip$|原因|红点|消息|通知|名字$|(?:我的?|本机|外网|公网|出口)ip$)|^我/.test(q)) return null;
+	if ((ctx.devs || []).some((d) => kgNorm(d.name).replace(/\s/g, '') === q)) return null; const re = new RegExp(q.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), raw = re.exec(String(text)) || re.exec(kgNorm(text)); return { q: raw ? raw[0].trim() : q, w };
+}
+function kgEasy(text, ctx) {
+	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
+	const s = kgNorm(text).replace(/\s+/g, '').replace(/识别/g, '认').replace(/别人/g, '有人'); if (!s || s.length > 60) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] });
+	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
+	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
+	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
+	return null;
+}
 function kgParse(text, ctx) {
-	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
+	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
 	let s = kgNorm(text); if (s.length > 200 || !s.replace(/[?,.\s]/g, '')) return R; if (R.fixed) s = kgSound(s);
 	// 好几句话里每句都是一件事的，规则已经拆开了；没拆开的整句交给小模型
 	return kgSmart(s, ctx, R);
@@ -14635,7 +14675,8 @@ function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第�
 }
 const kyMe = (t) => { KY.said = t; kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
 function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" data-kys="set" aria-label="かぐや">${kyAv('m')}</button><div class="kyb"></div>`); kyPut(el); return el.lastElementChild; }
-const kyAdd = (b, e) => { b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
+// 她问了、用户打字回答的：后面的结果另起一行，排在那句回答下面（_lz 由 kyHear 标上；没有东西要加就不起空行）
+const kyAdd = (b, e) => { while (b._to) b = b._to; if (b._lz) { b._lz = false; b = b._to = kyRow(); } b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
 const kyTx = (b, t) => kyAdd(b, axEl('kysay', esc(t)));
 const kyBt = (t, f, p) => { const i = ++KY.fi; KY.fn[i] = f; return `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ky="${i}">${esc(t)}</button>`; };
 // 正在做的那一行：转圈和字，做完打勾留着（log）或者收掉
@@ -14647,7 +14688,7 @@ async function kyDo(b, t, p, keep) {
 }
 // 结果卡片。行：{ ok | bad, t, s, sub, bar: 0–1, mono }；按钮：[字, 做什么, 主要]
 function kyCard(b, rows, btns, cls) {
-	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}">${esc(r.s)}</span>` : ''}</div>`).join('');
+	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}"${r.sec ? ' data-sec="没带"' : ''}>${esc(r.s)}</span>` : ''}</div>`).join('');
 	return kyAdd(b, axEl('kycd' + (cls ? ' ' + cls : ''), h + ((btns || []).filter(Boolean).length ? `<div class="kybs">${btns.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join('')}</div>` : '')));
 }
 const kyChips = (b, l) => (l.filter(Boolean).length ? kyAdd(b, axEl('kych', l.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join(''))) : null);
@@ -14799,7 +14840,7 @@ const KY_DO = {
 	async guestpw(b) {
 		GU.d = await kyDo(b, '正在看', () => P('guest_get')); const g = GU.d;
 		if (!g.on) { kyTx(b, '访客 Wi-Fi 没开'); return kyChips(b, [['打开', () => kyRun([{ i: 'guest' }]), 1]]); }
-		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开着' : guAt(g.until) + ' 关' }, { t: '密码', s: g.key, mono: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开着' : guAt(g.until) + ' 关' }, { t: '密码', s: g.key, mono: 1, sec: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
 	},
 	async paused(b, a) {
 		PZ = await P('pause_list'); const l = Object.keys(PZ.devs || {}).filter((m) => PZ.devs[m].on && (!(a.dev || []).length || a.dev.includes(m)));
@@ -14921,7 +14962,7 @@ const KY_DO = {
 		let h = a.t ? (a.t.inf ? 0 : a.t.min && a.t.min <= 120 ? 2 : a.t.min && a.t.min <= 1440 ? 24 : a.t.min ? 168 : a.t.to || a.t.hm ? 24 : null) : a.h != null ? +a.h : null;
 		if (h == null) { h = await kyAsk(b, '开多久？', [['2 小时', 2], ['1 天', 24], ['7 天', 168], ['一直开着', 0]]); if (h == null) return false; }
 		const first = !g.net; if (!(await kyOk(b, '打开访客 Wi-Fi ' + (h ? (h === 2 ? '2 小时' : h === 24 ? '1 天' : '7 天') : '一直开着'), first ? '第一次开要加一个网络，家里设备断开几秒。开好 90 秒内要点「保留」' : 'Wi-Fi 会断开几秒再连上', '打开'))) return false;
-		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开着' : guAt(r.until) + ' 关' }, { t: '密码', s: r.key, mono: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开着' : guAt(r.until) + ' 关' }, { t: '密码', s: r.key, mono: 1, sec: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
 		if (r.token) wfConfirm(r.token, r.wait + 2, null, '访客 Wi-Fi', show); else show();
 	},
 	async unguest(b) {
@@ -15099,15 +15140,17 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
+	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']]];
 	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return [s, () => kyHear(s)]; })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
+// 像在问东西（不是叫她做事、不是一两个字）：没听懂时才去资料库找
+const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.length > 3 && s.length < 60; };
 // 说一句。回 false = 交给 AI
 async function kyHear(text) {
 	await kyLoad(); const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
-		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { kyMe(text); p.done(v); return true; }
+		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
 	}
 	const heard = /^(?:do|pick|ask)$/.test(r.st);
@@ -15116,7 +15159,9 @@ async function kyHear(text) {
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
-	if (!heard) return kyLost(b, text, r), true;
+	if (!heard) { if (kgAskish(text) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
+	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
+	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
 	if (r.acts.every((x) => KY_DO[x.i])) { kyRun(r.acts, b); return true; }
 	if (r.acts.length > 1) { const k = r.acts.filter((x) => KY_DO[x.i]); if (k.length) { kyRun(k, b); return true; } }
@@ -15146,7 +15191,7 @@ async function kyMeta(b, a, I, text) {
 	case 'cant': kyTx(b, '这个我不会，我只管路由器'); return kyChips(b, [['能说什么', () => kyHelp(kyRow())]]);
 	case 'care': return kyTx(b, a.hard ? '听到你这么说，我很在意。你现在安全吗？请先找一个信得过的人陪着你，或者打当地的急救电话、心理援助电话，马上就有人能听你说。我只是面板里的助手，这件事需要真人陪你。' : '听起来今天不好过。找个信得过的人聊聊会好一些，网这边有我看着');
 	case 'help': return kyHelp(b);
-	case 'web': { const q = (a.q || '').trim(); kyTx(b, q ? '我还不能自己上网查，先打开搜索' : '要搜什么？'); return q ? kyChips(b, [['搜「' + q.slice(0, 16) + '」', () => window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener'), 1]]) : null; }
+	case 'web': { const q = (a.q || '').trim(); if (!q) return kyTx(b, '要搜什么？'); return kyFind(b, q); }
 	case 'teach': {
 		if (!axOwn()) return kyTx(b, '只有主账号能教我'); if (!a.say || !a.what) return kyTeach({});
 		const q = kgParse(a.what, Object.assign(kyCtx(), { pend: undefined, last: null, taught: [] })), ok = q.st === 'do' && q.acts.length && q.acts.every((x) => KY_DO[x.i] && !x.how); if (!ok) { kyTx(b, '「' + a.what + '」我没全听懂，你来选'); return kyTeach({ say: [a.say], acts: q.acts.filter((x) => KY_DO[x.i] && !x.how && !x.ask && !x.pick) }); }
@@ -15174,10 +15219,12 @@ const KY_STD = {
 	down: '上不了网的标准查法，按顺序，查到原因就停：1 那台设备有没有被暂停、连没连上路由器；2 宽带断了看光猫的灯，报修；3 百度谷歌都打不开，先清 DNS，再重启代理插件；4 只有海外打不开，看代理插件停了没有、是不是直连模式、节点通不通。',
 	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点。',
 };
+// 卡片变成字：标了 data-sec 的（访客密码、二维码里的内容）不带给别的 AI
+function kyPlain(el) { let t = el.innerText; el.querySelectorAll('[data-sec]').forEach((x) => { const s = x.innerText; if (s) t = t.split(s).join('（' + x.dataset.sec + '）'); }); return t.replace(/\s*\n\s*/g, ' ').trim(); }
 // 前面她做过的，交给 AI 时一起带过去
-function kyFor(text) {
-	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + x.el.innerText.replace(/\s*\n\s*/g, ' ').trim(); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
-	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1800) : '')).slice(0, 2900);
+function kyFor(text, faq) {
+	const g = text ? kgParse(text, Object.assign(kyCtx(), { pend: undefined })) : { acts: [], alts: [] }, i = [(g.acts[0] || {}).i].concat(g.alts || []).find((x) => KY_STD[x]), out = []; for (const x of KY.l.slice(-12)) { const t = (x.el.classList.contains('me') ? '用户：' : '助手：') + kyPlain(x.el); if (x.sent) continue; x.sent = true; if (t.length > 4) out.push(t.slice(0, 300)); }
+	if (KY.note.length) out.push('刚查到：' + KY.note.join('；')); KY.note = []; return ('【标准做法】' + KY_STD0 + (i ? '\n' + KY_STD[i] : '') + (faq && kbSure(faq) ? '\n【面板的常见问题】' + faq[0].x.q + '\n' + String(faq[0].x.a).replace(/\]\([^)]*\)/g, ']').slice(0, 700) : '') + (out.length ? '\n【前面聊的和做过的】\n' + out.join('\n').slice(-1300) : '')).slice(0, 2900);
 }
 function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false, true); }
 
@@ -15300,6 +15347,214 @@ $('p-aic').addEventListener('click', (e) => {
 	if (!b) return; const f = KY.fn[b.dataset.ky]; if (!f) return;
 	const r = f(); if (r && r.then && b.closest('.kycd,.kych,.kytodo')) { b.disabled = true; r.catch(handleErr).then(() => { if (b.isConnected && !b.closest('.off')) b.disabled = false; }); } else if (r && r.catch) r.catch(handleErr);
 });
+/* ---------- かぐや 自己查资料（用户 12/24 00:02 定：不靠 AI、不靠搜索公司、不用 Key、不花钱）----------
+   1 自己的资料库：官网常见问题。kb.json 跟面板一起装（断网也能查），官网改过的由路由器拿新的（P.kg_faq，一天最多一次）
+   2 天气：Open-Meteo（只准非商业用）。城市第一次问，存在路由器（家人存自己手机），不自动定位
+   3 百科：维基百科中文
+   天气和百科是这台手机直接去问，问的词会发给那两家；外面来的字只显示，不当成话来听，也不带给别的 AI */
+const KB = { d: null, p: null, idx: null };
+async function kbGet() {
+	if (KB.d) return KB.d;
+	return (KB.p = KB.p || (async () => {
+		let c = null, base = []; try { c = JSON.parse(store.get('rp_faq') || 'null'); } catch (e) {} if (!c || !Array.isArray(c.items)) c = null;
+		await Promise.all([
+			fetch('kb.json').then((r) => r.json()).then((r) => { base = r.items || []; }).catch(() => {}),
+			c && Date.now() - (c.t || 0) < 86400e3 ? null : P('kg_faq', { v: (c && c.v) || '' }, 20000).then((r) => { if (r.same && c) c.t = Date.now(); else if (Array.isArray(r.items) && r.items.length) c = { v: r.v, t: Date.now(), items: r.items }; else return; try { store.set('rp_faq', JSON.stringify(c)); } catch (e) {} }).catch(() => {}),
+		]);
+		// 官网后台改过的以官网为准；别的问法只有面板里这份有，按编号合起来
+		const say = {}; base.forEach((x) => { say[x.id] = x.s; }); KB.d = c ? c.items.map((x) => Object.assign({}, x, { s: say[x.id] || [] })) : base; if (!KB.d.length) KB.d = null;
+		KB.p = null; KB.idx = null; return KB.d || [];
+	})());
+}
+/* ---- 找最像的几条：字的组合（两个字一组）加英文词，少见的分量重。kbFind 不碰页面，测试直接拿去考 ---- */
+const KB_SYN = [[/客户端|软件版/g, 'app'], [/故障|崩了|崩溃/g, '出问题'], [/不动了|没动静|卡死了?/g, '卡住'], [/弄掉|踢掉|踢了|踢出去/g, '退出'], [/管理员|管理权/g, '主账号'], [/通不通|连不连得通/g, '通不通 ping'], [/(?:占满|抢)(?:了)?(?:网|带宽|网速)|把网占满/g, '占网速 限速'], [/清空重来|清空|格式化|重置路由器/g, '恢复出厂'], [/娃|小孩|儿子|女儿|宝宝/g, '孩子'], [/(?:红米|小米|华为|华硕|中兴|tplink|tp-link|网件|腾达|水星|京东云|gl\.?inet)[a-z0-9 ]*(?=.*(?:装|支持|能用))/g, '路由器 型号 能装 支持 '],[/老婆|老公|媳妇|爸妈?|妈妈|父母|室友|爷爷|奶奶|孩子(?=也|能看)/g, '家人'], [/也(?:能|想|要)用/g, '也想用 怎么加'], [/权限/g, '权限 子账号'], [/云上|云端/g, '云端备份'], [/ping/g, 'ping 网络诊断'], [/换个?图标|改个?名字/g, '改名 换图标'], [/换(?:个)?顺序|排顺序/g, '排 顺序'], [/苹果手机|苹果(?!公司|多少|价)|ios/g, 'iphone'], [/报错|出错|不成功|没成功|没装上|装不上/g, '失败'], [/删干净|删除面板|删掉面板/g, '卸载'], [/升级面板|更新面板/g, '更新'], [/挂了|挂掉/g, '坏了 打不开'], [/luci|原版后台|官方后台/g, '路由器后台'], [/微信群|钉钉群|飞书群/g, '微信 群 通知'], [/选哪个(?:好)?|哪个好/g, '区别'], [/(?:多少|几)(?:兆|m)\b/g, '闪存'], [/酒店|宿舍/g, '没有网线 中继'], [/指示灯|的灯|灯光/g, '指示灯'], [/每天凌晨|定时|到点/g, '定时'], [/报告/g, '报告'], [/passwall|homeproxy|ssr|nikki/g, (m) => m + ' 其他代理插件']];
+const KB_STOP = /(?:是什么意思|什么意思|是啥意思|意思|是什么|是啥|是谁|给我|多少钱|请问|麻烦|帮我|帮忙|告诉我|我想(?:知道|问)?|想问一?下|问一?下|到底|一下|有没有|能不能|可不可以|可以吗|行不行|怎么办|咋办|咋整|怎么弄|怎么|咋|如何|为什么|为啥|是不是|什么|啥|吗|呢|啊|呀|吧|了|的|我家?|你|在哪里?|哪里|哪儿)/g;
+function kbNorm(s) { s = kgNorm(String(s || '')).toLowerCase(); for (const [a, b] of KB_SYN) s = s.replace(a, b); return s; }
+function kbTok(s) {
+	const o = [], t = kbNorm(s).replace(KB_STOP, ' '); (t.match(/[a-z][a-z0-9.+-]*|\d+/g) || []).forEach((w) => o.push(w));
+	(t.match(/[\u4e00-\u9fff]+/g) || []).forEach((w) => { if (w.length === 1) o.push(w); for (let i = 0; i + 2 <= w.length; i++) o.push(w.slice(i, i + 2)); }); return o;
+}
+function kbIndex(items) {
+	const df = new Map(), D = items.map((x) => {
+		const f = new Map(), add = (s, w, cap) => { const c = new Map(); kbTok(s).forEach((t) => c.set(t, (c.get(t) || 0) + 1)); c.forEach((n, t) => f.set(t, Math.max(f.get(t) || 0, w * Math.min(cap, n)))); };
+		add(String(x.a || '').replace(/\]\([^)]*\)/g, ']'), 0.7, 2); add(x.kw || '', 2.4, 1); (x.s || []).forEach((s) => add(s, 2.8, 1)); add(x.q, 3.2, 1); f.forEach((v, t) => df.set(t, (df.get(t) || 0) + 1));
+		return { x, f, P: [x.q].concat(x.s || []).map((s) => new Set(kbTok(s))).filter((s) => s.size) };
+	});
+	return { D, df, N: items.length };
+}
+// 回 [{ x: 那一条, s: 0–1 有多像 }]，最像的在前。两种算法取高的：整条里认得的字占多少；跟某一种问法两边对起来有多像
+function kbFind(q, ix) {
+	const T = [...new Set(kbTok(q))]; if (!T.length) return []; const w = (t) => { const d = ix.df.get(t); return d ? Math.log(1 + ix.N / d) : Math.log(1 + ix.N) * 1.05; }, sum = (l) => { let n = 0; l.forEach((t) => { n += w(t); }); return n; }, all = sum(T);
+	return ix.D.map(({ x, f, P }) => {
+		let s = 0, hit = false; for (const t of T) { const v = f.get(t); if (v) { s += w(t) * (v / (v + 1.1)); if (v > 2) hit = true; } } s /= all; if (!hit) s *= 0.5; // 只在正文里提到过的不算找到
+		let m = 0; for (const p of P) { let h = 0; for (const t of T) if (p.has(t)) h += w(t); if (h) m = Math.max(m, 2 * h / (all + sum(p))); }
+		return { x, s: Math.max(s * 0.8 + m * 0.2, m * 0.92) };
+	}).sort((a, b) => b.s - a.s).slice(0, 5);
+}
+// 有多像才直接答：很像，或者比第二名像得多；再差一点的列出来问「是不是想问」；都不像就说没有
+const KB_NEAR = 0.15;
+function kbSure(r) { const a = r[0], b = r[1] ? r[1].s : 0; return !!a && (a.s >= 0.5 || (a.s >= 0.32 && a.s >= b * 1.3) || (a.s >= 0.3 && a.s >= b * 2)); }
+async function kbAsk(q) { const d = await kbGet(); if (!d || !d.length) return []; KB.idx = KB.idx || kbIndex(d); return kbFind(q, KB.idx); }
+// 一条常见问题变成卡片：先放开头，长的点「看全部」。只认粗体、列表、站内页面，别的照原样当字
+function kbHtml(a) {
+	const inl = (t) => esc(t).replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)\s]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>'); let h = '', li = false;
+	for (const l of String(a || '').split('\n')) { const m = /^\s*(?:[-·]|(\d+)\.)\s+(.*)$/.exec(l); if (m) { if (!li) { h += '<ul>'; li = true; } h += `<li${m[1] ? ` data-n="${m[1]}"` : ''}>${inl(m[2])}</li>`; } else { if (li) { h += '</ul>'; li = false; } if (l.trim()) h += `<p>${inl(l)}</p>`; } } return h + (li ? '</ul>' : '');
+}
+function kbCard(b, x) {
+	const c = kyAdd(b, axEl('kycd kykb', `<h4>${esc(x.q)}</h4><div class="kbx">${kbHtml(x.a)}</div>`)), d = c.querySelector('.kbx');
+	if (d.scrollHeight > 250) { d.classList.add('cut'); const g = axEl('kybs', kyBt('看全部', () => axGrowBox(c, () => { d.classList.remove('cut'); g.remove(); }))); c.appendChild(g); } return c;
+}
+const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, () => { kyMe(x.q); kbCard(kyRow(), x); }]));
+// 去资料库找：很像就直接答，有点像就列出来问，都不像回 false
+async function kbSay(b, q) {
+	const r = await kbAsk(q); if (kbSure(r)) { kbCard(b, r[0].x); const m = r.slice(1).filter((y) => y.s >= Math.max(0.3, r[0].s * 0.6)).slice(0, 2).map((y) => y.x); if (m.length) { kyAdd(b, axEl('kyh', '也可能是')); kbChips(b, m); } return true; }
+	const l = r.filter((y) => y.s >= KB_NEAR).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
+}
+
+/* ---- 天气 ---- */
+const WX_T = [[[0], '晴'], [[1], '大致晴'], [[2], '多云'], [[3], '阴'], [[45, 48], '雾'], [[51, 53, 55, 56, 57], '毛毛雨'], [[61, 80], '小雨'], [[63, 81], '中雨'], [[65, 82], '大雨'], [[66, 67], '冻雨'], [[71, 77, 85], '小雪'], [[73], '中雪'], [[75, 86], '大雪'], [[95], '雷雨'], [[96, 99], '雷雨夹冰雹']];
+const wxT = (c) => (WX_T.find((x) => x[0].includes(+c)) || [0, '—'])[1];
+async function kyJson(u, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 12000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
+const wxGet = () => { let v = KY.cfg.city; if (!axOwn()) v = store.get('rp_kycity') || v; const m = /^(.+)\|(-?[\d.]+)\|(-?[\d.]+)$/.exec(v || ''); return m ? { n: m[1], la: +m[2], lo: +m[3] } : null; };
+async function wxSave(c) { const v = c.n.slice(0, 8) + '|' + c.la.toFixed(2) + '|' + c.lo.toFixed(2); if (axOwn()) { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { city: v }), { me }); } else store.set('rp_kycity', v); }
+async function wxCity(b, name) {
+	const q = name.replace(/(?:市|县|区)$/, ''), get = async (n) => ((await kyJson('https://geocoding-api.open-meteo.com/v1/search?count=6&language=zh&format=json&name=' + encodeURIComponent(n))).results || []);
+	const l = await kyDo(b, '正在找 ' + name, async () => { let r = await get(name); if (!r.length && q !== name && q.length > 1) r = await get(q); return r; });
+	const seen = new Set(), L = l.map((x) => ({ n: String(x.name || '').slice(0, 20), la: +x.latitude, lo: +x.longitude, s: [x.admin1 !== x.name ? x.admin1 : '', x.country].filter(Boolean).join(' '), p: x.population || 0 })).filter((x) => { const k = x.n + x.s; if (seen.has(k) || !isFinite(x.la) || !isFinite(x.lo)) return false; seen.add(k); return true; }).slice(0, 5);
+	if (!L.length) { kyTx(b, '没找到「' + name + '」，换个写法试试'); return null; } if (L.length === 1 || (L[0].p > 3e5 && L[0].p > (L[1].p || 1) * 8)) return L[0];
+	const v = await kyAsk(b, '哪一个？', L.map((x) => [x.n + ' ' + x.s, x])); return v || null;
+}
+async function kyWx(b, a) {
+	let c = null;
+	if (a.city) c = await wxCity(b, a.city); else c = wxGet();
+	if (!c && a.city) return false;
+	if (!c) { kyTx(b, '看哪个城市？'); const t = await kyWait((t, x) => (/^(?:no|stop)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|的/g, '').slice(0, 20) || undefined)); if (!t) return false; c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); }
+	else if (a.city && a.set) await wxSave(c);
+	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', () => kyJson(`https://api.open-meteo.com/v1/forecast?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
+	const n = d && d.current, y = d && d.daily; if (!n || !y || !Array.isArray(y.time)) { kyErr(b, '天气现在查不到 可能是网络不通', { i: 'weather', city: a.city }); return false; }
+	const R = (x) => Math.round(+x) + '°', day = (i) => (i === 0 ? '今天' : i === 1 ? '明天' : i === 2 ? '后天' : '周' + '日一二三四五六'[new Date(y.time[i] + 'T12:00:00').getDay()]), rain = (i) => { const p = +(y.precipitation_probability_max || [])[i]; return p >= 20 ? ' 下雨 ' + p + '%' : ''; };
+	const at = Math.min(+a.day || 0, y.time.length - 1);
+	if (at) kyTx(b, c.n + day(at) + wxT(y.weather_code[at]) + '，' + R(y.temperature_2m_min[at]) + ' 到 ' + R(y.temperature_2m_max[at]) + (rain(at) ? '，' + rain(at).trim() + ' 出门带伞' : ''));
+	const k = kyCard(b, [{ t: c.n + ' ' + R(n.temperature_2m), sub: wxT(n.weather_code) + ' 体感 ' + R(n.apparent_temperature), s: '湿度 ' + Math.round(+n.relative_humidity_2m) + '%' }].concat(y.time.slice(0, 4).map((t, i) => ({ t: day(i), s: wxT(y.weather_code[i]) + ' ' + R(y.temperature_2m_min[i]) + ' 到 ' + R(y.temperature_2m_max[i]) + rain(i) }))), [['换城市', () => { kyMe('换城市'); return kyRun([{ i: 'weather', nc: 1 }]); }]]);
+	k.appendChild(axEl('kysrc', '天气数据 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'));
+}
+KY_DO.weather = async function(b, a) { if (a.nc) { const o = KY.cfg.city, l = store.get('rp_kycity'); KY.cfg.city = null; store.del('rp_kycity'); try { return await kyWx(b, {}); } finally { if (!KY.cfg.city && o) KY.cfg.city = o; if (!store.get('rp_kycity') && l) store.set('rp_kycity', l); } } return kyWx(b, a); };
+
+/* ---- 百科 ---- */
+async function wkFind(q) {
+	const u = 'https://zh.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&redirects=1&converttitles=1&generator=search&gsrlimit=3&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=3&uselang=zh-cn&variant=zh-cn&gsrsearch=' + encodeURIComponent(q);
+	const r = await kyJson(u, 12000), l = ((r.query || {}).pages || []).slice().sort((x, y) => (x.index || 9) - (y.index || 9)); return l.map((x) => ({ t: String(x.title || ''), x: String(x.extract || '').trim(), u: 'https://zh.wikipedia.org/zh-cn/' + encodeURIComponent(String(x.title || '').replace(/ /g, '_')) })).filter((x) => x.t && x.x);
+}
+function wkCard(b, x) {
+	const t = x.x.length > 260 ? x.x.slice(0, 260).replace(/[^。！？]*$/, '') || x.x.slice(0, 260) + '…' : x.x, c = kyAdd(b, axEl('kycd kykb', `<h4>${esc(x.t)}</h4><div class="kbx"><p>${esc(t)}</p></div><div class="kybs">${kyBt('看全文', () => { window.open(x.u, '_blank', 'noopener,noreferrer'); })}</div>`));
+	c.appendChild(axEl('kysrc', '来自维基百科')); c.dataset.sec = '百科内容没带'; return c;
+}
+const kyWebB = (q) => ['搜「' + (q.length > 12 ? q.slice(0, 12) + '…' : q) + '」', () => { window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener,noreferrer'); }];
+// 查一样东西：先资料库，再百科，都没有就给搜索按钮
+async function kyFind(b, q, o) {
+	q = String(q || '').trim().slice(0, 60); if (!q) { kyTx(b, '要查什么？'); return; } o = o || {};
+	// 「什么是 X」：资料库里有专门讲它的才用，只是提到过的去查百科
+	if (!o.wiki) { const r = await kbAsk(q); if (kbSure(r) && (!o.def || r[0].s >= 0.6)) return kbSay(b, q); }
+	let l = null; try { l = await kyDo(b, '正在查「' + q.slice(0, 16) + '」', () => wkFind(q)); } catch (e) {}
+	if (l && l.length) { wkCard(b, l[0]); return kyChips(b, l.slice(1).map((x) => [x.t, () => { kyMe(x.t); wkCard(kyRow(), x); }]).concat([kyWebB(q)])); }
+	if (!o.wiki && !o.def && (await kbSay(b, q))) return kyChips(b, [kyWebB(q)]);
+	kyTx(b, l ? '没查到「' + q.slice(0, 16) + '」' : '维基百科现在打不开，国内的网络要走代理'); kyChips(b, [kyWebB(q)]);
+}
+KY_DO.wiki = async function(b, a) { return kyFind(b, a.q, { wiki: a.w === 'wiki', def: 1 }); };
+/* ---------- かぐや 自己认二维码（用户 12/24 00:05 弹窗「要」；02:56 弹窗：家人也能用，只认 Wi-Fi 和网址，订阅只有主账号）----------
+   在这台手机上认，图片不传出去、不经过 AI。先用浏览器自带的，没有就用 qrd.js（约 11 KB，用到时才下）。
+   码里的字是别人写的：只显示，不当成话来听，不自动打开、不自动加，也不带给 AI（data-sec，见 kyFor） */
+const QRD = { p: null, bd: undefined };
+function qrdLoad() {
+	return QRD.p || (QRD.p = new Promise((ok, no) => { if (window.jsQR) return ok(); const s = document.createElement('script'); s.src = 'qrd.js'; s.onload = ok; s.onerror = () => { QRD.p = null; no(new Error('识别程序没下到 检查网络再试')); }; document.head.appendChild(s); }));
+}
+// 浏览器自带的识别：有的手机有这个接口但用不了（没有谷歌服务），试一次不行就不再试
+async function qrNative(src) {
+	if (QRD.bd === undefined) { QRD.bd = null; try { if (window.BarcodeDetector && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) QRD.bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {} }
+	if (!QRD.bd) return null;
+	try { return (await QRD.bd.detect(src)).map((x) => x.rawValue).filter(Boolean); } catch (e) { QRD.bd = null; return null; }
+}
+// 一张图 → 里面的码（最多 3 个）。hard：专门来扫码的，多试几种大小；随手发的照片只试两种，不耽误
+async function qrScan(f, hard) {
+	const { img, done } = await imgOpen(f, '这张图打不开 换成截图试试');
+	try {
+		const W = img.naturalWidth, H = img.naturalHeight, big = Math.max(W, H); if (!big) return [];
+		const n = await qrNative(img); if (n && n.length) return [...new Set(n)].slice(0, 3); if (n && !hard) return [];
+		await qrdLoad();
+		const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), seen = new Set();
+		const go = (sx, sy, sw, sh, to) => {
+			const k = Math.min(3, to / Math.max(sw, sh)), w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k)), id = [sx, sy, w, h].join(); if (seen.has(id)) return null; seen.add(id);
+			c.width = w; c.height = h; g.imageSmoothingEnabled = k < 1; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+			const r = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' }); return r && r.data ? r.data : null;
+		};
+		const S = hard ? [900, 1400, 600, 2000, 350] : [900, 450];
+		for (const s of S) { const t = go(0, 0, W, H, Math.min(s, big * 3)); if (t) return [t]; await new Promise((r) => setTimeout(r, 0)); }
+		// 整张找不到：码在照片里很小，切成几块放大找
+		if (hard) for (const q of [2, 3]) for (let y = 0; y < q * 2 - 1; y++) for (let x = 0; x < q * 2 - 1; x++) { const w = W / q, h = H / q, t = go(x * w / 2, y * h / 2, w, h, 900); if (t) return [t]; if (x % 2) await new Promise((r) => setTimeout(r, 0)); }
+		return [];
+	} finally { done(); }
+}
+/* ---- 码里写的是什么 ---- */
+const QR_SUB = /(?:subscri(?:be|ption)|\/sub(?:\/|\?|$)|\/link\/[\w-]{8,}|\/s\/[0-9a-f]{16,}|[?&](?:clash|sub|flag)=|\/api\/v\d\/client\/)/i;
+const QR_NODE = /^(?:ssr?|vmess|vless|trojan|hysteria2?|hy2|tuic|anytls|wireguard|wg|socks5?|snell):\/\//i;
+const QR_LOGIN = /\/cgi-bin\/mcp\/|\/panel\/[^#]*#|[#?&](?:token|code|ticket|key|login)=/i;
+function qrUrl(t) { if (!/^https?:\/\/[^\s]+$/i.test(t)) return null; try { const u = new URL(t); return u.hostname ? u : null; } catch (e) { return null; } }
+// 去掉看不见的控制字和会把字倒过来显示的（用来把网址伪装成别的）
+const qrClean = (t) => String(t == null ? '' : t).replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim();
+function qrKind(raw) {
+	const t = qrClean(raw), b64 = (x) => { try { return decodeURIComponent(escape(atob(x.replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { return ''; } }; let m;
+	if (/^wifi:/i.test(t)) {
+		// WIFI:T:WPA;S:名字;P:密码;H:true;;  名字和密码里的 ; , : \ " 前面带反斜杠
+		const o = {}; let k = '', v = '', in_k = true; const s = t.slice(5);
+		for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '\\' && i + 1 < s.length) { if (in_k) k += s[++i]; else v += s[++i]; } else if (in_k && c === ':') in_k = false; else if (!in_k && c === ';') { o[k.toUpperCase()] = v; k = v = ''; in_k = true; } else if (in_k) { if (c !== ';') k += c; } else v += c; }
+		if (!in_k && k) o[k.toUpperCase()] = v;
+		const un = (x) => (/^".*"$/.test(x || '') ? x.slice(1, -1) : x || '');
+		if (o.S) return { k: 'wifi', s: un(o.S), p: /^nopass$/i.test(o.T || '') ? '' : un(o.P), hid: /^true$/i.test(o.H || '') };
+		return { k: 'text', t };
+	}
+	if ((m = /^(?:clash|clashmeta|clash-verge|stash|mihomo|sing-box|surge|loon|shadowrocket|quantumult(?:-x)?|hiddify|v2raya?ng?|sub):\/\/(.*)$/i.exec(t))) {
+		const q = /[?&]url=([^&]+)/i.exec(m[1]), nm = /[?&]name=([^&]+)/i.exec(m[1]), dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+		let u = q ? dec(q[1]) : ''; if (!u) { const p = m[1].replace(/^(?:add|import|install-(?:config|sub))\/?/i, '').replace(/^sub:\/\//i, '').replace(/[#?].*$/, ''); u = qrUrl(p) ? p : b64(p); }
+		return qrUrl(qrClean(u)) ? { k: 'sub', u: qrClean(u), n: nm ? qrClean(dec(nm[1])).slice(0, 40) : '' } : { k: 'text', t };
+	}
+	if (QR_NODE.test(t)) return { k: 'node', t };
+	const u = qrUrl(t);
+	if (u) return QR_LOGIN.test(t) && !QR_SUB.test(t) ? { k: 'login', u: t, h: u.host } : QR_SUB.test(t) || /[?&]token=/i.test(t) ? { k: 'sub', u: t, n: '' } : { k: 'url', u: t, h: u.host };
+	return { k: 'text', t };
+}
+const qrOpen = (u) => () => { window.open(u, '_blank', 'noopener,noreferrer'); };
+// 认出来的一张卡片。f：原图，接了 AI 时下面留「交给 AI 看图」
+function qrCard(b, raw, f) {
+	const x = qrKind(raw), own = axOwn(), ai = f && kyAi() ? ['交给 AI 看图', () => axAdd([f], true)] : null; let c;
+	if (x.k === 'wifi') c = kyCard(b, [{ ok: 1, t: x.s, s: x.hid ? '隐藏的 Wi-Fi' : 'Wi-Fi' }, { t: '密码', s: x.p || '没有密码', mono: !!x.p }], [x.p ? ['复制密码', () => copyText(x.p), 1] : null, ['复制名字', () => copyText(x.s)], ai]);
+	else if (x.k === 'sub' || x.k === 'node') {
+		// 订阅和节点只有主账号能看：里面有机场的钥匙
+		if (!own) return kyTx(b, x.k === 'sub' ? '这是订阅码，只有主账号能用' : '这是节点码，只有主账号能用');
+		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => editSub(null, { name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
+		c = kyCard(b, [{ ok: 1, t: x.k === 'sub' ? '订阅码' : '单个节点', s: x.n || (x.k === 'sub' ? qrUrl(x.u).host : '') }], [add ? ['加到订阅', add, 1] : null, ['复制', () => copyText(x.u || x.t)], ai]);
+		c.insertBefore(axEl('kyout', `<pre>${esc(x.u || x.t)}</pre>`), c.querySelector('.kybs')); if (x.k === 'node') kyTx(b, '只是一个节点，不是订阅，要自己加进配置文件');
+	} else if (x.k === 'url' || x.k === 'login') {
+		c = kyCard(b, [{ ok: 1, t: x.h, s: '网址' }], [['打开', qrOpen(x.u), 1], ['复制', () => copyText(x.u)], ai]);
+		c.insertBefore(axEl('kyout', `<pre>${esc(x.u)}</pre>`), c.querySelector('.kybs')); if (x.k === 'login') kyTx(b, '这像是登录用的码，别发给别人');
+	} else {
+		c = kyCard(b, [{ ok: 1, t: '文字', s: x.t.length + ' 个字' }], [['复制', () => copyText(x.t), 1], ai]);
+		c.insertBefore(axEl('kyout', `<pre>${esc(x.t.slice(0, 3000))}</pre>`), c.querySelector('.kybs'));
+	}
+	if (c) c.dataset.sec = '二维码里的内容没带'; return c;
+}
+// 我发的那张图：跟发给 AI 的图一样的样子
+function qrMe(f) { const u = URL.createObjectURL(f); const el = axEl('chrow me', `<div class="axas"><span class="axim"><img src="${u}" alt="图片"></span></div>`); const i = el.querySelector('img'); i.onerror = () => { i.remove(); }; kyPut(el); }
+// 专门来扫码的：拍一张或者选一张
+function qrPick(cap) { axPick('image/*,.heic,.heif', cap, (fs) => void qrRun(fs[0])); }
+async function qrRun(f) {
+	if (!imgFile(f)) return toast('要选图片', true); if (KY.busy) return toast('上一件还在做 说「取消」能停下');
+	qrMe(f); const b = kyRow(); KY.busy = true; kyBusy(); let l = [], er = '';
+	try { l = await kyDo(b, '正在认', () => qrScan(f, true)); } catch (e) { er = e.message; } finally { KY.busy = false; kyBusy(); }
+	if (l.length) return l.forEach((t) => qrCard(b, t, f));
+	kyTx(b, er || '没找到二维码。拍近一点，或者用截图'); kyChips(b, qrBtns().concat(f && !er && kyAi() ? [['交给 AI 看图', () => axAdd([f], true)]] : []));
+}
+const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选' : '选图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
+KY_DO.qr = async function(b) { kyTx(b, '拍一张，或者选有二维码的图'); kyChips(b, qrBtns()); };
 /* =====================================================================
    进程
    ===================================================================== */

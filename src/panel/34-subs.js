@@ -129,10 +129,10 @@ $('subList').addEventListener('change', async (e) => {
 	try { await P('oc_sec', { op: 'edit', type: 'config_subscribe', sid: s.sid, values: { enabled: en.checked ? '1' : '0' } }); s.enabled = en.checked ? '1' : '0'; toast(en.checked ? '已启用（更新全部订阅时会包含它）' : '已停用'); }
 	catch (x) { en.checked = !en.checked; handleErr(x); }
 });
-async function editSub(s) {
+async function editSub(s, pre) { // pre：先填好的（扫订阅码来的）
 	const sc = await schema('config-subscribe-edit');
 	const sec = sc.sections.find((x) => x.stype === 'config_subscribe');
-	const vals = s ? Object.assign({}, s) : {};
+	const vals = s ? Object.assign({}, s) : Object.assign({}, pre && pre.name ? { name: pre.name } : {}, pre && pre.address ? { address: pre.address } : {});
 	await sectionSheet({
 		title: s ? '编辑订阅' : '添加订阅', opts: sec.opts, values: vals, type: 'config_subscribe', sid: s && s.sid,
 		special: (o) => {

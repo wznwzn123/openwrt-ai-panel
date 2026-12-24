@@ -59,7 +59,8 @@ function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第�
 }
 const kyMe = (t) => { KY.said = t; kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
 function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" data-kys="set" aria-label="かぐや">${kyAv('m')}</button><div class="kyb"></div>`); kyPut(el); return el.lastElementChild; }
-const kyAdd = (b, e) => { b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
+// 她问了、用户打字回答的：后面的结果另起一行，排在那句回答下面（_lz 由 kyHear 标上；没有东西要加就不起空行）
+const kyAdd = (b, e) => { while (b._to) b = b._to; if (b._lz) { b._lz = false; b = b._to = kyRow(); } b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
 const kyTx = (b, t) => kyAdd(b, axEl('kysay', esc(t)));
 const kyBt = (t, f, p) => { const i = ++KY.fi; KY.fn[i] = f; return `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ky="${i}">${esc(t)}</button>`; };
 // 正在做的那一行：转圈和字，做完打勾留着（log）或者收掉
@@ -71,7 +72,7 @@ async function kyDo(b, t, p, keep) {
 }
 // 结果卡片。行：{ ok | bad, t, s, sub, bar: 0–1, mono }；按钮：[字, 做什么, 主要]
 function kyCard(b, rows, btns, cls) {
-	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}">${esc(r.s)}</span>` : ''}</div>`).join('');
+	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}"${r.sec ? ' data-sec="没带"' : ''}>${esc(r.s)}</span>` : ''}</div>`).join('');
 	return kyAdd(b, axEl('kycd' + (cls ? ' ' + cls : ''), h + ((btns || []).filter(Boolean).length ? `<div class="kybs">${btns.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join('')}</div>` : '')));
 }
 const kyChips = (b, l) => (l.filter(Boolean).length ? kyAdd(b, axEl('kych', l.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join(''))) : null);
@@ -223,7 +224,7 @@ const KY_DO = {
 	async guestpw(b) {
 		GU.d = await kyDo(b, '正在看', () => P('guest_get')); const g = GU.d;
 		if (!g.on) { kyTx(b, '访客 Wi-Fi 没开'); return kyChips(b, [['打开', () => kyRun([{ i: 'guest' }]), 1]]); }
-		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开着' : guAt(g.until) + ' 关' }, { t: '密码', s: g.key, mono: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		kyCard(b, [{ t: g.ssid, s: g.forever ? '一直开着' : guAt(g.until) + ' 关' }, { t: '密码', s: g.key, mono: 1, sec: 1 }], [['二维码', guQr], ['复制', () => copyText('Wi-Fi：' + g.ssid + '\n密码：' + g.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
 	},
 	async paused(b, a) {
 		PZ = await P('pause_list'); const l = Object.keys(PZ.devs || {}).filter((m) => PZ.devs[m].on && (!(a.dev || []).length || a.dev.includes(m)));
@@ -345,7 +346,7 @@ const KY_DO = {
 		let h = a.t ? (a.t.inf ? 0 : a.t.min && a.t.min <= 120 ? 2 : a.t.min && a.t.min <= 1440 ? 24 : a.t.min ? 168 : a.t.to || a.t.hm ? 24 : null) : a.h != null ? +a.h : null;
 		if (h == null) { h = await kyAsk(b, '开多久？', [['2 小时', 2], ['1 天', 24], ['7 天', 168], ['一直开着', 0]]); if (h == null) return false; }
 		const first = !g.net; if (!(await kyOk(b, '打开访客 Wi-Fi ' + (h ? (h === 2 ? '2 小时' : h === 24 ? '1 天' : '7 天') : '一直开着'), first ? '第一次开要加一个网络，家里设备断开几秒。开好 90 秒内要点「保留」' : 'Wi-Fi 会断开几秒再连上', '打开'))) return false;
-		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开着' : guAt(r.until) + ' 关' }, { t: '密码', s: r.key, mono: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
+		const r = await kyDo(b, '正在打开', () => P('guest_set', { on: true, hours: h }, 20000)); GU.d = r; const show = () => kyCard(b, [{ ok: 1, t: r.ssid, s: r.forever ? '一直开着' : guAt(r.until) + ' 关' }, { t: '密码', s: r.key, mono: 1, sec: 1 }], [['二维码', guQr, 1], ['复制', () => copyText('Wi-Fi：' + r.ssid + '\n密码：' + r.key)], ['关掉', () => kyRun([{ i: 'unguest' }])]]);
 		if (r.token) wfConfirm(r.token, r.wait + 2, null, '访客 Wi-Fi', show); else show();
 	},
 	async unguest(b) {

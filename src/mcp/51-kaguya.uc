@@ -94,3 +94,30 @@ P.kg_run = function(a) {
 	let out = ai_mask(join(' ', split(r.out ?? '', '\0')));
 	return { code: r.code, to: has_to && (r.code == 124 || r.code == 143), cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
 };
+/* 自己的资料库：官网常见问题（官网 /api/help，公开的）。面板里自带一份 kb.json；后台改过的从官网拿，放内存盘，一天最多问一次。
+   只下载，问了什么不上传。拿不到就用自带的。测试用 CMCP_KG_FAQ（文件）、CMCP_KG_HUB（官网地址） */
+const KGY_FAQ = getenv('CMCP_KG_FAQ') || '/tmp/cmcp_faq.json';
+function kgy_faq_clean(j) {
+	if (type(j) != 'object' || type(j.items) != 'array') return null;
+	let l = [];
+	for (let x in j.items) {
+		if (length(l) >= 400) break;
+		if (type(x) != 'object' || !re_all('' + (x.id ?? ''), /^[a-z0-9-]+$/) || length(x.id) > 40 || type(x.q) != 'string' || type(x.a) != 'string' || !length(x.q)) continue;
+		push(l, { id: x.id, q: substr(x.q, 0, 400), a: substr(x.a, 0, 9000), kw: substr('' + (x.kw ?? ''), 0, 900) });
+	}
+	return length(l) >= 20 ? l : null;
+}
+P.kg_faq = function(a) {
+	let st = stat(KGY_FAQ), fl = KGY_FAQ + '.fail', o = null;
+	if ((!st || time() - st.mtime > 86400) && time() - (stat(fl)?.mtime ?? 0) > 600) {
+		let tmp = KGY_FAQ + '.dl', hub = getenv('CMCP_KG_HUB') || CL.ann_hub();
+		sh(sprintf('curl -sf -m 12 --max-filesize 800000 -o %s %s', shq(tmp), shq(hub + '/api/help')));
+		let l = kgy_faq_clean(cmcp_readj(tmp, null));
+		if (l) { cmcp_writej(KGY_FAQ, { v: substr(trim(sh('md5sum ' + shq(tmp)).out ?? ''), 0, 12), items: l }); unlink(fl); }
+		else writefile(fl, '1');
+		unlink(tmp);
+	}
+	o = cmcp_readj(KGY_FAQ, null);
+	if (type(o) != 'object' || type(o.items) != 'array' || !length(o.v ?? '')) return { none: true };
+	return a?.v && a.v == o.v ? { v: o.v, same: true } : o;
+};

@@ -1,6 +1,6 @@
 // 打包时精简面板（只改打进安装包的那一份，仓库里的源文件不动）：
 //   index.html：样式和脚本去掉空白、注释，脚本里的局部变量名缩短；页面结构只去掉行首缩进和注释
-//   qr.js：同样精简
+//   qr.js、qrd.js：同样精简
 // 不改变任何行为：不改字符串和模板里的内容；脚本语法降到老浏览器能跑的写法（见 OLD）。
 // 用法：node tools/minify/minify-panel.mjs <面板目录>     （例如打包目录里的 src/www/panel）
 import fs from 'node:fs';
@@ -36,6 +36,9 @@ fs.writeFileSync(f, out);
 const q = path.join(dir, 'qr.js');
 let qb = 0, qa = 0;
 if (fs.existsSync(q)) { const s = fs.readFileSync(q, 'utf8'); qb = s.length; const o = await js(s); qa = o.length; fs.writeFileSync(q, o + '\n'); }
+// 认二维码的 qrd.js：同样精简；Apache 2.0 要求留着版权说明，精简后补一行
+const qd = path.join(dir, 'qrd.js');
+if (fs.existsSync(qd)) { const o = await js(fs.readFileSync(qd, 'utf8')); fs.writeFileSync(qd, '/* jsQR 1.4.0 (modified) https://github.com/cozmo/jsQR Apache-2.0 http://www.apache.org/licenses/LICENSE-2.0 */\n' + o + '\n'); }
 console.log(`面板精简：index.html ${Buffer.byteLength(src)} → ${Buffer.byteLength(out)} 字节；qr.js ${qb} → ${qa}`);
 // 再检查一遍：精简后的脚本要能被只认 ES2018（Chrome 64 那一代）的解析器解析，不然老手机还是白屏——不行就让打包失败，不发出去
 {

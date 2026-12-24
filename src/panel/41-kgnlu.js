@@ -30,6 +30,9 @@ const KG_I = {
 	speed: { k: 't', n: '测网速', p: 'speed', x: ['测一下网速', '测速', '网速多少'] },
 	delay: { k: 't', n: '测节点延迟', p: 'proxy', x: ['测一下节点', '节点延迟多少', '哪个节点最快'] },
 	site: { k: 't', n: '网站打得开吗', p: 'home', x: ['Google 能打开吗', '测一下 YouTube', 'ChatGPT 能用吗'] },
+	weather: { k: 't', n: '天气', p: 'aic', x: ['今天天气怎么样', '明天会下雨吗'] },
+	wiki: { k: 't', n: '查百科', p: 'aic', x: ['百科一下光猫', '什么是 IPv6'] },
+	qr: { k: 't', n: '认二维码', p: 'aic', x: ['认一下二维码', '扫一扫'] },
 	slow: { k: 't', n: '查网为什么慢', p: 'ndiag', x: ['网好卡', '网速慢怎么回事', '电视看视频老卡', '打游戏延迟高'] },
 	down: { k: 't', n: '查为什么上不了网', p: 'ndiag', x: ['上不了网', '网断了', '平板连不上网'] },
 	nosite: { k: 't', n: '查网站为什么打不开', p: 'ndiag', x: ['Google 打不开', 'YouTube 看不了'] },
@@ -585,8 +588,34 @@ function kgSmart(s, ctx, R) {
 	const a = kgMake(top, s, ctx).a; a.k = (KG_I[a.i] || { k: 'm' }).k; if (a.i === 'go' && !a.p) return done('guess', { alts: alts() });
 	return done(a.ask ? 'ask' : a.pick || a.nodes || a.or ? 'pick' : 'do', { acts: [a] });
 }
+// 说法很固定、小模型又没学过的几件事：先认，写得窄一点，拿不准就往下走
+const KG_QR = /二维码|扫(?:一下|下|一个|个|一扫)?码|扫一扫|^认(?:一下|下|个)?码|(?:这个|那个|这张|有个|有张|图里的)码/, KG_QRV = /扫|认|看|读|解|是(?:什么|啥)|写(?:了|的|着)?(?:什么|啥)|什么内容/, KG_QRN = /访客|客人|客户|朋友|wifi|登录|登陆|新手机|验证码|条码|条形码|付款|收款|支付|过期|失效|生成|(?:做|弄|出|搞|给我)(?:一?[个张])?二维码|代码|编码|密码|别|不要|不用|不想|不会|怎么|咋|如何|为什么|刚才|刚刚|已经|扫(?:过|了)/;
+// 天气：说了「天气、下雨、带伞」这些，或者「城市、今天明天 + 几度、冷不冷」。路由器几度、CPU 温度不算
+const KG_WXC = /北京|上海|广州|深圳|天津|重庆|成都|杭州|武汉|西安|南京|苏州|郑州|长沙|青岛|沈阳|大连|宁波|厦门|福州|济南|合肥|昆明|哈尔滨|长春|石家庄|太原|南昌|贵阳|南宁|海口|三亚|兰州|西宁|银川|乌鲁木齐|拉萨|呼和浩特|无锡|佛山|东莞|珠海|泉州|温州|台北|新北|桃园|台中|台南|高雄|新竹|基隆|花莲|香港|澳门|东京|大阪|京都|首尔|新加坡|曼谷|纽约|洛杉矶|伦敦|巴黎|悉尼|温哥华|多伦多|市$/, KG_WXN = /路由器|cpu|内存|机器|主机|设备|芯片|温度计|天气(?:app|软件|插件|网站)|别|不要|不用|关|开(?!车|学|会)|暂停|断|停/, KG_WXD = [[/后天/, 2], [/明天|明日|明早|明晚|翌日/, 1], [/大后天/, 3]];
+function kgWx(s, ctx) {
+	s = s.replace(/台風/g, '台风'); const sure = /天气|气温|降温|升温|下(?:不下)?雨|下(?:没下)雨|下(?:不下)?雪|带伞|台风|雾霾|几级风|刮风/.test(s), may = /^[\u4e00-\u9fff]{2,6}?(?:现在|今天|明天|后天|今晚)?(?:几度|多少度|(?:冷|热)不(?:冷|热)|[冷热]吗)(?:今天|明天|现在)?$/.test(s) && KG_WXC.test(s) || /(?:今天|明天|后天|今晚|外面|早上|晚上|出门|这几天|周末).{0,6}(?:几度|多少度|冷|热|穿什么|凉)|(?:冷|热)不(?:冷|热)$|穿(?:什么|几件)/.test(s); if ((!sure && !may) || s.length > 24) return null;
+	if (KG_WXN.test(s.replace(/(?:要不要|用不用|需不需要)/g, '')) || /(?:搜|查)(?:一下)?.*(?:原理|为什么|是什么)|为什么|怎么形成|什么是/.test(s)) return null;
+	const set = /换(?:个|成|到)?|改(?:成|为)|设(?:成|为|置)|默认/.test(s) && /天气|城市/.test(s), o = {}, d = /大后天/.test(s) ? [0, 3] : KG_WXD.find((x) => x[0].test(s)); if (d) o.day = d[1]; if (set) o.set = 1;
+	let c = s.replace(/[?？.。!！,，~]/g, '').replace(/(?:请问|请|帮我|给我|麻烦|你|知道|告诉我|看一?下|看看|查一?下|查查|查|看|问一下|想知道|我想|我要|我|能不能|可以|一下)/g, '').replace(/大后天|后天|明天|明日|今天|今日|今晚|明晚|明早|早上|上午|中午|下午|晚上|夜里|现在|这两天|这几天|最近|未来|几天|一周|周末|这周|下周|本地|当地|外面|这边|这里|那边|那里|家里|出门/g, '').replace(/(?:的)?(?:天气|气温|温度)(?:预报|情况)?|(?:会|要|有没有|有|还)?下(?:[不没]下)?[雨雪](?:吗|没)?|降温|升温|来了?没?(?:有)?$|(?:要|用|需要)?(?:不要|不用)?带伞|刮?台风|几级风|刮风|雾霾|几度|多少度|(?:会|很)?[冷热](?:不[冷热])?|凉快?|穿(?:什么|几件)(?:衣服)?/g, '').replace(/怎么样|怎样|如何|咋样|好不好|好吗|什么样|是什么|多少|会不会|是不是|要不要|是|会|吗|呢|吧|啊|呀|了|的|不|换个?|换成|换到|改成|改为|设成|设为|设置|默认|城市|成|到|有|大|小/g, '');
+	if (/^[\u4e00-\u9fff]{2,8}$/.test(c)) o.city = c; else if (/^[a-z]{3,20}$/.test(c)) o.city = c; else if (c.length > 1) return sure && c.length < 3 ? o : null; if (set && !o.city) o.nc = 1; return o;
+}
+// 百科：点了名说百科，或者「什么是 X」「X 是什么」「X 是谁」。跟自己家路由器有关的（这个、我家、现在）不算
+function kgWk(text, s, ctx) {
+	let m, w = ''; if (/(?:百科|维基).{0,4}(?:上不去|打不开|进不去|用不了|连不上|能打开|能上|打得开)/.test(s)) return null; if ((m = /^(?:帮我|给我|去|用|在)?(?:百科|维基(?:百科)?)(?:一下|搜一?下|查一?下|搜索|搜|查|上|里|:|：)*(?:什么是)?(.{1,30}?)(?:是(?:什么|谁|啥)(?:意思)?)?$/.exec(s)) || (m = /^(.{1,30}?)(?:的)?(?:百科|维基百科)$/.exec(s))) w = 'wiki';
+	else if (!(m = /^(?:请问|你知道|我想知道|告诉我|解释一?下|介绍一?下|科普一?下)?(?:什么(?:是|叫)|啥(?:是|叫))(.{1,24}?)(?:呢|啊|呀|吗|[?？。])*$/.exec(s)) && !(m = /^(?:请问|你知道|我想知道|告诉我)?(.{1,24}?)(?:是(?:什么(?:东西|意思|人|玩意|来的)?|谁|啥(?:意思|东西)?|干(?:什么|嘛|啥)的)|(?:是|啥|什么)意思)(?:呢|啊|呀|吗|[?？。])*$/.exec(s)) && !(m = /^(?:介绍一?下|科普一?下|讲讲|解释一?下)(.{2,24}?)(?:[?？。])*$/.exec(s))) return null;
+	const q = m[1].replace(/^(?:一下|这个词|这个|那个|的)|(?:这个词|这个|到底|究竟|都|又|就)$/g, '').trim(); if (!q || (w && /^(?:上不去|打不开|进不去|用不了|连不上|能|可以|怎么)/.test(q)) || /^かぐや|kaguya/.test(q) || /^(?:这|那|它|他|她|你|我|现在|当前|今天|昨天|刚才|家里|路由器|网(?:$|络|速|怎么)|我家|咱|谁|哪)|(?:这台|我的|你的|我家|家里|现在|刚才|当前|密码|二维码|版本|型号|模式|节点$|ip$|原因|红点|消息|通知|名字$|(?:我的?|本机|外网|公网|出口)ip$)|^我/.test(q)) return null;
+	if ((ctx.devs || []).some((d) => kgNorm(d.name).replace(/\s/g, '') === q)) return null; const re = new RegExp(q.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), raw = re.exec(String(text)) || re.exec(kgNorm(text)); return { q: raw ? raw[0].trim() : q, w };
+}
+function kgEasy(text, ctx) {
+	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
+	const s = kgNorm(text).replace(/\s+/g, '').replace(/识别/g, '认').replace(/别人/g, '有人'); if (!s || s.length > 60) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] });
+	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
+	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
+	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
+	return null;
+}
 function kgParse(text, ctx) {
-	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
+	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
 	let s = kgNorm(text); if (s.length > 200 || !s.replace(/[?,.\s]/g, '')) return R; if (R.fixed) s = kgSound(s);
 	// 好几句话里每句都是一件事的，规则已经拆开了；没拆开的整句交给小模型
 	return kgSmart(s, ctx, R);

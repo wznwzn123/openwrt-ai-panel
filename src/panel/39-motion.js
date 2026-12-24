@@ -16,6 +16,8 @@ function segPlace(box, now) {
 	box.classList.add('segon');
 	let t = box.querySelector(':scope>.segthumb');
 	if (!t) { t = document.createElement('i'); t.className = 'segthumb'; t.setAttribute('aria-hidden', 'true'); box.prepend(t); now = true; }
+	// 旁边多了、少了按钮，这一排会跟着变宽变窄（AI 助手右上角的时钟），白块也要跟着
+	if (!box._ro && window.ResizeObserver) { box._w = box.offsetWidth; (box._ro = new ResizeObserver(() => { if (box.offsetWidth !== box._w) { box._w = box.offsetWidth; segPlace(box); } })).observe(box); }
 	const on = box.querySelector(':scope>.chip.on:not(.hidden)');
 	if (!on || !box.offsetWidth) { t.style.opacity = '0'; return; }
 	const bl = box.getBoundingClientRect().left, r = on.getBoundingClientRect(), x = r.left - bl - box.clientLeft, x0 = t._x;

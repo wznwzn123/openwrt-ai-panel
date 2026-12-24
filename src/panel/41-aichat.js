@@ -94,7 +94,7 @@ function axView() {
 		AX.view = 'chat';
 		box.innerHTML = `<div class="axlist" id="axList" data-nomx></div>
 		<div class="chbox axbox"><div class="axatt hidden" id="axAtt" data-nomx></div>
-		<div class="chin"><button type="button"${axOwn() ? '' : ' hidden'} data-ax="plus" aria-label="加图片、视频或文件" title="加图片、视频或文件">${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="跟かぐや说" aria-label="跟かぐや说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
+		<div class="chin"><button type="button" data-ax="plus" ${axOwn() ? 'aria-label="加图片、视频或文件" title="加图片、视频或文件"' : 'aria-label="认二维码" title="认二维码"'}>${axSvg('add', 2.1)}</button><textarea id="axText" rows="1" maxlength="20000" placeholder="跟かぐや说" aria-label="跟かぐや说"></textarea><button type="button" class="send" id="axSend" data-ax="send" aria-label="发送" title="发送"></button></div>
 		<div class="axft" data-nomx><button class="axmd" type="button" data-ax="menu"></button><button type="button" class="kywhat" data-kys="help">能说什么 ›</button><span id="axFt"></span></div></div>`;
 		const t = $('axText'); t.value = AX.draft; t.oninput = () => { AX.draft = t.value; axGrow(); };
 		t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover) and (pointer:fine)').matches) { e.preventDefault(); axSend(); } };
@@ -329,7 +329,7 @@ async function axSend(retry, toAi) {
 		}
 	}
 	if (!AX.d.cur) return aiLink();
-	const kx = retry ? '' : kyFor(text);
+	const kx = retry ? '' : kyFor(text, text ? await kbAsk(text).catch(() => []) : []);
 	AX.busy = true; const s = $('axSend'); s.disabled = true;
 	try {
 		const ids = att.flatMap((a) => a.ids), r = await P('aic_send', retry ? { cid: AX.cid, retry: true } : { cid: AX.cid || undefined, text, att: ids, kx: kx || undefined }, 30000);
@@ -422,7 +422,11 @@ async function axText(f) {
 async function axJob(a) {
 	const f = a.f, ext = (/\.([a-z0-9]+)$/i.exec(f.name || '') || [0, ''])[1].toLowerCase();
 	let img = null, text = null;
-	if (/^image\//.test(f.type) || /^hei[cf]$/.test(ext)) img = [await shrinkImg(f, 9e5)];
+	if (/^image\//.test(f.type) || /^hei[cf]$/.test(ext)) {
+		// 先自己认二维码：认出来就不当附件，出一张卡片，要给 AI 看再点「交给 AI 看图」
+		if (!a.keep) { const q = await qrScan(f).catch(() => []); if (a.gone) return; if (q.length) { a.gone = true; AX.att = AX.att.filter((x) => x !== a); axAttDraw(); qrMe(f); const b = kyRow(); q.forEach((t) => qrCard(b, t, f)); return; } }
+		img = [await shrinkImg(f, 9e5)];
+	}
 	else if (/^video\//.test(f.type) || /^(mp4|mov|m4v|webm|mkv|avi|3gp)$/.test(ext)) img = await axVideo(f);
 	else if (/^audio\//.test(f.type)) throw new Error('声音听不了 换成文字');
 	else if (ext === 'pdf' || f.type === 'application/pdf') { const r = await axPdf(f); img = r.img || null; text = r.text || null; }
@@ -442,11 +446,11 @@ async function axJob(a) {
 	}
 	a.st = 'ok';
 }
-function axAdd(files) {
+function axAdd(files, keep) { // keep：认过二维码、还是要给 AI 看的
 	for (const f of [...files]) {
 		if (AX.att.length >= 6) { toast('一次最多 6 个', true); break; }
 		if (f.size > 1e9 || (f.size > 6e7 && !/^video\//.test(f.type))) { toast('「' + f.name + '」太大了', true); continue; }
-		const a = { f, n: (f.name || '图片').slice(0, 60), st: 'run', ids: [], src: [], k: /^video\//.test(f.type) ? 'vid' : /^image\//.test(f.type) ? 'img' : 'txt', p: 0, vid: /^video\//.test(f.type) };
+		const a = { f, n: (f.name || '图片').slice(0, 60), st: 'run', ids: [], src: [], keep, k: /^video\//.test(f.type) ? 'vid' : /^image\//.test(f.type) ? 'img' : 'txt', p: 0, vid: /^video\//.test(f.type) };
 		AX.att.push(a);
 		// 一个一个来：手机内存小，几张大图一起解码会被系统关掉
 		AX.jobs = (AX.jobs || Promise.resolve()).then(() => a.gone ? null : axJob(a)).catch((e) => { a.st = 'bad'; a.e = e.message; }).then(axAttDraw);
@@ -460,9 +464,12 @@ function axAttDraw() {
 	if (box._h !== h) { const n0 = box.childElementCount; box._h = h; box.innerHTML = h; if (AX.att.length > n0) for (let i = n0; i < box.children.length; i++) axIn(box.children[i]); box.scrollLeft = 1e5; }
 }
 function axRm(i) { const a = AX.att[i]; if (!a) return; a.gone = true; AX.att.splice(i, 1); axAttDraw(); a.ids.forEach((id) => P('aic_updel', { id }).catch(() => {})); }
-const axPick = (accept, cap) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = true; AX.pk = i; i.onchange = () => { AX.pk = null; if (i.files.length) axAdd(i.files); }; i.click(); }; // AX.pk：留着它，不然 iPhone 选图的那一会儿可能被回收，选完没反应
+const axPick = (accept, cap, fn) => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (cap) i.setAttribute('capture', 'environment'); else i.multiple = !fn; AX.pk = i; i.onchange = () => { AX.pk = null; if (i.files.length) (fn || axAdd)(i.files); }; i.click(); }; // AX.pk：留着它，不然 iPhone 选图的那一会儿可能被回收，选完没反应
+const axCam = () => (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 900)) && (!IN_APP || /RouterPanelApp\/(6\.([4-9]|\d\d)|[7-9]|\d\d)/.test(navigator.userAgent)); // 老 App 不认「直接拍照」
 async function axPlus() {
-	const touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 900), cam = touch && (!IN_APP || /RouterPanelApp\/(6\.([4-9]|\d\d)|[7-9]|\d\d)/.test(navigator.userAgent)); // 老 App 不认「直接拍照」
+	const cam = axCam();
+	// 家人不能交给 AI：只能认二维码
+	if (!axOwn()) { const v = cam ? await moreSheet({ t: '认二维码' }, [{ items: [{ v: 'cam', ic: AX_IC.cam, t: '拍照' }, { v: 'img', ic: AX_IC.img, t: '从相册选' }] }]) : 'img'; if (v === 'cam' || v === 'img') qrPick(v === 'cam'); return; }
 	const v = await moreSheet({ t: '加到对话里' }, [{ items: [cam ? { v: 'cam', ic: AX_IC.cam, t: '拍照' } : null, { v: 'img', ic: AX_IC.img, t: '照片和视频', sub: '视频只看画面 不听声音' }, { v: 'file', ic: AX_IC.file, t: '文件', sub: 'PDF Word Excel PPT 文本 日志' }] }]);
 	if (v === 'cam') axPick('image/*', true); else if (v === 'img') axPick('image/*,video/*,.heic,.heif'); else if (v === 'file') axPick('');
 }
