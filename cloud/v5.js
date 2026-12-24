@@ -297,7 +297,7 @@ export function installV5(Hub) {
 			for (;;) {
 				const m = await this.ctx.storage.list({ start, limit: 512 });
 				let last = null;
-				for (const [k, v] of m) { last = k; if (k === start) continue; if (k.startsWith('adm:sess') || k.startsWith('adm:2fa:new') || k === 'adm:2fa:used') continue; out[k] = enc(v); }
+				for (const [k, v] of m) { last = k; if (k === start) continue; if (k.startsWith('ki:') || k.startsWith('kim:')) continue; /* 帮助改进かぐや：用户点「全部删掉」要真的没了，不进备份 */ if (k.startsWith('adm:sess') || k.startsWith('adm:2fa:new') || k === 'adm:2fa:used') continue; out[k] = enc(v); }
 				if (m.size < 512 || last == null) break;
 				start = last;
 			}
