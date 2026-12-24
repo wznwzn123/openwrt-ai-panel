@@ -602,9 +602,9 @@ export class Watch extends DurableObject {
 		return off === m.size ? { meta: m, buf: out.buffer } : null;
 	}
 	/* 6.7 对话记录（用户 12/24：加密存我们的服务器，刷新、换手机都还在）。只存密文，看得到的只有几点存的、几句、多大
-	   cm:<账号> = { seq, clr, l: [[编号, 几点存的, 几句, 多大], …] }（旧的在前）；cb:<账号>:<编号> = 密文；chn = 最早到期的时间，定时清理用 */
+	   cm:<账号> = { seq, cs, l: [[编号, 几点存的, 几句, 多大], …] }（旧的在前）；cs = 清空时到第几号，别的手机把这以前的也删；cb:<账号>:<编号> = 密文；chn = 最早到期的时间，定时清理用 */
 	chQ(f) { const p = (this._chq || Promise.resolve()).then(f, f); this._chq = p.catch(() => {}); return p; } // 一件一件来：同时存的不会拿到同一个编号
-	async chMeta(uid) { return (await this.ctx.storage.get('cm:' + uid)) || { seq: 0, clr: 0, l: [] }; }
+	async chMeta(uid) { return (await this.ctx.storage.get('cm:' + uid)) || { seq: 0, cs: 0, l: [] }; }
 	async chDrop(uid, l) { const k = l.map((x) => 'cb:' + uid + ':' + x[0]); for (let i = 0; i < k.length; i += 100) await this.ctx.storage.delete(k.slice(i, i + 100)); }
 	chTrim(m, now) { // 太旧的、超过 200 句的、太大的：从最早的开始删，返回删掉的
 		let n = m.l.reduce((a, x) => a + x[2], 0), z = m.l.reduce((a, x) => a + x[3], 0); const out = [];
@@ -620,7 +620,7 @@ export class Watch extends DurableObject {
 		const s = ++m.seq; m.l.push([s, now, n, buf.byteLength]);
 		await this.ctx.storage.put('cb:' + uid + ':' + s, new Uint8Array(buf));
 		const drop = this.chTrim(m, now); await this.ctx.storage.put('cm:' + uid, m); await this.chDrop(uid, drop); await this.chNext(m.l[0][1] + CH_DAYS * 864e5);
-		return { st: 200, ok: true, s, clr: m.clr, first: m.l[0][0] };
+		return { st: 200, ok: true, s, cs: m.cs, first: m.l[0][0] };
 	}
 	// after：这个编号以后的（同步用，旧的在前）；before：这个编号以前最近的几份（往上翻、新手机第一次）
 	async chGet(uid, { after, before, max }) {
@@ -629,11 +629,15 @@ export class Watch extends DurableObject {
 		const cut = []; for (const x of before != null ? l.slice().reverse() : l) { z += x[3]; if (cut.length && z > 256 * 1024) break; cut.push(x); } // 一次最多 256 KB
 		l = cut.sort((a, b) => a[0] - b[0]);
 		const got = l.length ? await this.ctx.storage.get(l.map((x) => 'cb:' + uid + ':' + x[0])) : new Map(), b64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
-		return { st: 200, ok: true, clr: m.clr, first: live.length ? live[0][0] : 0, last: m.seq, l: l.map((x) => ({ s: x[0], at: x[1], d: got.get('cb:' + uid + ':' + x[0]) })).filter((x) => x.d).map((x) => ({ ...x, d: b64(new Uint8Array(x.d)) })) };
+		return { st: 200, ok: true, cs: m.cs, first: live.length ? live[0][0] : 0, last: m.seq, l: l.map((x) => ({ s: x[0], at: x[1], d: got.get('cb:' + uid + ':' + x[0]) })).filter((x) => x.d).map((x) => ({ ...x, d: b64(new Uint8Array(x.d)) })) };
 	}
-	// 清空：记下时间，别的手机看到以后也删；keep = 只删云端的（关掉「加密存云端」），手机上的留着
-	chClr(uid, keep) { return this.chQ(() => this._chClr(uid, keep)); }
-	async _chClr(uid, keep) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); m.l = []; if (!keep) m.clr = Date.now(); if (m.seq || m.clr) await this.ctx.storage.put('cm:' + uid, m); return { st: 200, ok: true, clr: m.clr }; }
+	// 清空：记下到第几号，别的手机看到以后也删；keep = 只删云端的（关掉「加密存云端」），手机上的留着；ss = 只删这几份（删一段对话）
+	chClr(uid, keep, ss) { return this.chQ(() => this._chClr(uid, keep, ss)); }
+	async _chClr(uid, keep, ss) {
+		const m = await this.chMeta(uid), del = ss ? m.l.filter((x) => ss.has(x[0])) : m.l;
+		await this.chDrop(uid, del); m.l = m.l.filter((x) => !del.includes(x)); if (!keep && !ss) m.cs = m.seq; if (m.seq) await this.ctx.storage.put('cm:' + uid, m);
+		return { st: 200, ok: true, cs: m.cs, n: del.length };
+	}
 	// 移除家人、自己退出、注销账号：整份删掉，一点不留
 	chDel(uid) { return this.chQ(() => this._chDel(uid)); }
 	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); return true; }
@@ -856,7 +860,7 @@ async function handleCore(req, env) {
 				return out(await w.chPut(uid, Math.max(1, Math.min(20, int('n', 1))), buf));
 			}
 			if (req.method === 'GET') return out(await w.chGet(uid, { after: int('after', 0), before: int('before', null), max: Math.max(1, Math.min(60, int('max', 20))) }));
-			if (req.method === 'DELETE') return out(await w.chClr(uid, q.get('keep') === '1'));
+			if (req.method === 'DELETE') { const ss = q.get('s'); if (ss != null && !/^\d{1,12}(,\d{1,12}){0,199}$/.test(ss)) return J({ error: 'bad request' }, 400); return out(await w.chClr(uid, q.get('keep') === '1', ss != null ? new Set(ss.split(',').map(Number)) : null)); }
 			return J({ error: 'bad request' }, 400);
 		}
 		// 云端备份（只有路由器拿着 RKEY 能用；面板经路由器转发）

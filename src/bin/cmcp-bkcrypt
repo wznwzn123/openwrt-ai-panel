@@ -5,8 +5,11 @@
 // 用法：cmcp-bkcrypt rand 字节数                     → 随机数（十六进制）
 //       cmcp-bkcrypt chacha 密钥文件 随机数 输入 输出  → 加密 / 解密（同一个操作）；密钥用密钥文件第 1 行
 //       cmcp-bkcrypt hmac 密钥文件 文件                → 校验值（十六进制）；密钥用密钥文件第 2 行
+//       cmcp-bkcrypt chseal 密钥文件 账号 输入 输出     → 6.7 对话记录：封一份（第一行「CMCPCH1 随机数 校验值」，后面是密文）
+//       cmcp-bkcrypt chopen 密钥文件 账号 目录          → 把目录里的 *.e 都打开成 *.t；校验不过的不出（被改过、不是这台路由器的）
+//       对话的钥匙按账号从密钥文件第 2 行算出来，每个人一把；备份的钥匙打不开对话，反过来也一样
 'use strict';
-import { open, readfile, writefile, popen, unlink } from 'fs';
+import { open, readfile, writefile, popen, unlink, lsdir } from 'fs';
 
 // ucode 的正则 ^ $ 认每一行（「随便什么\n合格的」也对得上）：检查输入要整串都对上（11/29，-3）。返回跟 match() 一样
 function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s, re); return m && m[0] == s ? m : null; }
@@ -33,9 +36,9 @@ function rand(n) {
 }
 
 // ChaCha20：每块 64 字节。为了在路由器上跑得快，16 个状态字用局部变量、20 轮展开写，整块一次拼出来
-function chacha(kf, nonce, fin, fout) {
+function chacha(k, nonce, fin, fout) { // k：32 个字节
 	if (!hexok(nonce, 24)) die('随机数不对');
-	let k = hex2bin(keyline(kf, 1)), n = hex2bin(nonce);
+	let n = hex2bin(nonce);
 	const s0 = 0x61707865, s1 = 0x3320646e, s2 = 0x79622d32, s3 = 0x6b206574;
 	const s4 = le(k, 0), s5 = le(k, 4), s6 = le(k, 8), s7 = le(k, 12), s8 = le(k, 16), s9 = le(k, 20), s10 = le(k, 24), s11 = le(k, 28);
 	const s13 = le(n, 0), s14 = le(n, 4), s15 = le(n, 8);
@@ -129,16 +132,48 @@ function sha_pipe(parts, file) {
 	if (!hexok(o, 64)) die('算不出校验值（没有 sha256sum）');
 	return o;
 }
-function hmac(kf, file) {
-	let k = hex2bin(keyline(kf, 2)), ip = '', op = '';
+function hmac(k, pre, file) { // pre：校验内容最前面的一段字
+	let ip = '', op = '';
 	for (let i = 0; i < 64; i++) { let b = k[i] ?? 0; ip += chr(b ^ 0x36); op += chr(b ^ 0x5c); }
 	let ib = '';
-	for (let b in hex2bin(sha_pipe([ip], file))) ib += chr(b);
+	for (let b in hex2bin(sha_pipe(length(pre) ? [ip, pre] : [ip], file))) ib += chr(b);
 	return sha_pipe([op, ib], null);
+}
+// 6.7 对话记录
+function ch_keys(kf, uid) {
+	if (!re_all(uid, /^[a-z2-9]+$/) || length(uid) != 12) die('账号编号不对');
+	let m = hex2bin(keyline(kf, 2));
+	return { e: hex2bin(hmac(m, 'cmcp-chat-enc|' + uid, null)), m: hex2bin(hmac(m, 'cmcp-chat-mac|' + uid, null)) };
+}
+function ch_seal(kf, uid, fin, fout) {
+	let K = ch_keys(kf, uid), n = rand(12), ct = fout + '.ct';
+	chacha(K.e, n, fin, ct);
+	let mac = hmac(K.m, 'CMCPCH1 ' + n + '\n', ct), o = open(fout, 'w'), i = open(ct, 'r');
+	if (!o || !i) die('打不开文件');
+	o.write('CMCPCH1 ' + n + ' ' + mac + '\n');
+	while (true) { let s = i.read(65536); if (s == null || !length(s)) break; o.write(s); }
+	i.close(); o.close(); unlink(ct);
+}
+function ch_open(kf, uid, dir) {
+	let K = ch_keys(kf, uid), ok = 0;
+	for (let f in lsdir(dir) ?? []) {
+		if (!re_all(f, /^[0-9]+\.e$/)) continue;
+		let p = dir + '/' + f, h = open(p, 'r'), l = h ? h.read('line') : null, m = l ? re_all(trim(l), /^CMCPCH1 ([0-9a-f]+) ([0-9a-f]+)$/) : null;
+		if (!m || length(m[1]) != 24 || length(m[2]) != 64) { if (h) h.close(); continue; }
+		// 密文单独放一个文件再算校验值
+		let ct = p + '.ct', c = open(ct, 'w');
+		while (true) { let s = h.read(65536); if (s == null || !length(s)) break; c.write(s); }
+		h.close(); c.close();
+		if (hmac(K.m, 'CMCPCH1 ' + m[1] + '\n', ct) == m[2]) { chacha(K.e, m[1], ct, replace(p, /e$/, 't')); ok++; }
+		unlink(ct);
+	}
+	return ok;
 }
 
 let A = ARGV;
 if (A[0] == 'rand') { let n = +A[1]; if (!(n > 0 && n <= 64)) die('字节数不对'); print(rand(n), '\n'); }
-else if (A[0] == 'chacha' && length(A) == 5) chacha(A[1], A[2], A[3], A[4]);
-else if (A[0] == 'hmac' && length(A) == 3) print(hmac(A[1], A[2]), '\n');
+else if (A[0] == 'chacha' && length(A) == 5) chacha(hex2bin(keyline(A[1], 1)), A[2], A[3], A[4]);
+else if (A[0] == 'hmac' && length(A) == 3) print(hmac(hex2bin(keyline(A[1], 2)), '', A[2]), '\n');
+else if (A[0] == 'chseal' && length(A) == 5) ch_seal(A[1], A[2], A[3], A[4]);
+else if (A[0] == 'chopen' && length(A) == 4) print(ch_open(A[1], A[2], A[3]), '\n');
 else die('用法：cmcp-bkcrypt rand N | chacha 密钥文件 随机数 输入 输出 | hmac 密钥文件 文件');

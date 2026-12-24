@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.cb7059adc7ae721d.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.638af1cf351b3370.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2976,7 +2976,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'layout_get', 'layout_set',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -4435,7 +4435,7 @@ function ro_command(cmd) {
    - 所有档位：AI 工具的输出里出现密钥原文都换成 ******（完全放开、永久允许执行任何命令时能换着花样读，挡不死，只防原样出现）
    - 要确认的命令碰到密钥：手机确认卡第一行写「会读到密钥」
    Wi-Fi 密码、宽带拨号密码不挡（用户 17:3x 定）。测试：cloud/test/test_cgi_aisec.mjs */
-const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json'];
+const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json', 'bk.key'];
 const SEC_READ = { cat: 1, head: 1, tail: 1, grep: 1, egrep: 1, fgrep: 1, cut: 1, sort: 1, uniq: 1 }; // 会把文件内容输出来的只看命令
 let AI_SEC_WHY = null; // 这次为什么要确认（碰到了哪个密钥），给挡下时的话和确认卡用
 function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路径、~）展开后的真实路径；不存在的读不到，不管
@@ -4452,7 +4452,7 @@ function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路�
 }
 function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着密钥 / null
 	for (let f in SEC_FILES) if (p == etc + '/' + f) return 'secret';
-	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/' || p == SEAL_K) return 'secret';
+	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/' || substr(p, 0, 12) == '/tmp/cmcp_tk' || p == SEAL_K) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(mem|fd\/.*)/)) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(cmdline|environ)/)) return 'mixed';
 	if (substr(p, 0, length(etc) + 12) == etc + '/uci-backup/') return 'mixed';
@@ -4479,6 +4479,7 @@ function sec_vals() {
 	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
 	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
 	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
+	for (let l in split(rd('bk.key'), '\n')) add(l, 32); // 云端备份和对话记录的钥匙
 	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
 	for (let l in split(rd('fb.codes'), '\n')) add(l, 8);
 	for (let l in split(sh(sprintf('%s -q show network 2>/dev/null', conf().uci || 'uci')).out ?? '', '\n')) {
@@ -4558,7 +4559,7 @@ function ai_sec_cmd(cmd) {
 // 要确认的命令（什么都能写）：按字面猜会不会碰到密钥，只用来在确认卡上提醒
 function sec_hint(cmd) {
 	cmd = '' + (cmd ?? '');
-	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', '.seal', 'uci-backup', 'private_key', 'preshared_key']])
+	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', 'cmcp_tk', '.seal', 'uci-backup', 'private_key', 'preshared_key']])
 		for (let f in l) if (index(cmd, f) >= 0) return f;
 	if (match(cmd, /\/proc\/[^ ]*\/(environ|cmdline|mem|fd)/)) return '进程的命令行和环境变量';
 	return null;
@@ -11585,6 +11586,7 @@ const AIC_PV = {
 const AIC_NOCHAT = /(embed|tts|whisper|audio|realtime|moderation|rerank|dall-e|sora|davinci|babbage|transcribe|image|video|speech|ocr|asr|translate|cogview|cogvideo|vidu|veo|imagen|aqa|seedance|seedream|seededit)/;
 
 function aic_fmt(v) { return AIC_PV[v]?.fmt ?? 'oai'; }
+function tk_uid() { let u = '' + (DEV?.uid ?? ''); return is_hosted() && length(u) == 12 && re_all(u, /^[a-z2-9]+$/) ? u : null; } // 对话记录算谁的（53-talk.uc）；没登录官网账号的是 null
 function aic_own() { if (ROLE != 'owner') die('只有主账号能用 AI 对话'); }
 function aic_dir() { if (!stat(AIC_D)) sh('mkdir -p ' + shq(AIC_D) + ' && chmod 700 ' + shq(AIC_D)); }
 function aic_rd(f, def) { let o = null; try { o = json(readfile(AIC_D + '/' + f) ?? 'null'); } catch (e) {} return o ?? def; }
@@ -11791,7 +11793,7 @@ function aic_same(x, y) {
 	return substr(y, 0, length(x)) == x && !!re_all(z, /^[-@:][0-9-]+$/) && length(replace(z, /[^0-9]/g, '')) >= 4;
 }
 // 向厂家真问一次：用这个模型、这一档强度，带着工具（跟用的时候一样）。回 { st, err, d, rm 厂家报的模型, rt 想了多少, re 厂家报的强度 }
-let aic_evf = null, aic_thf = null;
+let aic_evf = null, aic_thf = null, aic_doneh = null; // aic_doneh：说完了存一份（53-talk.uc）
 function aic_try(v, p, key, m, e) {
 	let fm = aic_fmt(v), u = p.u ?? aic_urls(v, p)[0], q = '9.11 和 9.9 哪个大？只回答那个数', t = TOOLS[0], ep = aic_effp(v, e);
 	let mk = (nu) => fm == 'claude' ? { model: m, max_tokens: 4096, stream: true, ...ep, tools: [{ name: t.name, description: '看状态', input_schema: t.inputSchema }], messages: [{ role: 'user', content: q }] }
@@ -11922,7 +11924,7 @@ function aic_size(f) { return +(stat(AIC_D + '/' + f)?.size ?? 0); }
 function aic_drop_conv(id) {
 	let att = aic_rd('att.json', {}), rm = [];
 	for (let k in keys(att)) if (att[k].cid == id) { push(rm, 'a_' + k); delete att[k]; }
-	aic_wr('att.json', att); push(rm, 'c_' + id + '.json');
+	aic_wr('att.json', att); for (let f in ['c_' + id + '.json', 'p_' + id, 'w_' + id]) push(rm, f);
 	sh('cd ' + shq(AIC_D) + ' && rm -f ' + join(' ', rm));
 	aic_wr('idx.json', filter(aic_rd('idx.json', []), (x) => x.id != id));
 }
@@ -12001,18 +12003,27 @@ P.aic_send = function(a) {
 	let t = trim(aic_u8('' + (a?.text ?? ''))), ids = type(a?.att) == 'array' ? slice(a.att, 0, 12) : [], att = aic_rd('att.json', {});
 	if (length(t) > 60000) die('一句话太长了 存成文件再发');
 	let c = a?.cid ? aic_conv(a.cid) : null, now = time();
+	// 6.7 路由器重启过、或者是以前那段：手机把存下来的带过来接着聊（只有话和做过哪几步，没有当时查出来的原文）
+	if (a?.cid && !c && aic_id_ok(a.cid) && type(a?.hist) == 'array' && length(a.hist)) {
+		let l = [], z = 0;
+		for (let x in slice(a.hist, 0, 600)) { let t = aic_u8('' + (x?.t ?? ''), 12000); z += length(t); push(l, x?.r == 'u' ? { r: 'u', t, at: aic_int(x.at) || now } : x?.r == 'a' ? { r: 'a', t, at: now } : x?.r == 't' ? { r: 't', name: aic_u8('' + (x.name ?? ''), 60), b: aic_u8('' + (x.b ?? ''), 160), ok: x.ok === true, ms: aic_int(x.ms), o: '' } : { r: 'e', t, at: now }); }
+		if (z > 400000) die('这段太长了 开个新的');
+		c = { id: '' + a.cid, t: aic_u8('' + (a?.t ?? '对话'), 60), at: now, l, u: tk_uid() }; writefile(AIC_D + '/p_' + c.id, '' + length(l));
+	}
+	if (a?.cid && !c && a?.retry !== true && aic_id_ok(a.cid) && a?.neu === true) c = { id: '' + a.cid, t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : '文件', 60), at: now, l: [], u: tk_uid() }; // 跟かぐや说到一半交给 AI：接着用这段的编号
 	if (a?.cid && !c) die('这段对话已经清掉了 开个新的');
-	if (a?.retry === true) { if (!c) die('没有可以重试的'); while (length(c.l) && c.l[length(c.l) - 1].r == 'e') pop(c.l); }
+	if (a?.retry === true) { if (!c) die('没有可以重试的'); while (length(c.l) && c.l[length(c.l) - 1].r == 'e') pop(c.l); if (aic_int(trim(readfile(AIC_D + '/p_' + c.id) ?? '0')) > length(c.l)) writefile(AIC_D + '/p_' + c.id, '' + length(c.l)); }
 	else {
 		let al = [];
 		for (let id in ids) if (aic_id_ok(id) && att[id]) push(al, { id, k: att[id].k, n: att[id].n });
 		if (!length(t) && !length(al)) die('写点什么再发');
-		if (!c) c = { id: rand_str(10), t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : al[0].n, 60), at: now, l: [] };
+		if (!c) c = { id: rand_str(10), t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : al[0].n, 60), at: now, l: [], u: tk_uid() };
 		for (let x in al) att[x.id].cid = c.id;
 		if (length(al)) aic_wr('att.json', att);
 		push(c.l, { r: 'u', t, at: now, ...(length(al) ? { a: al } : {}), ...(length(kx) ? { kx } : {}) });
 	}
 	c.at = now;
+	if (c.u) writefile(AIC_D + '/w_' + c.id, '');
 	aic_wr('c_' + c.id + '.json', c);
 	aic_wr('idx.json', [{ id: c.id, t: c.t, at: now }, ...filter(aic_rd('idx.json', []), (x) => x.id != c.id)]);
 	aic_fit(65536, c.id);
@@ -12402,7 +12413,8 @@ function aic_worker() {
 	let save = () => { aic_wr('c_' + c.id + '.json', c); AIC_R.n = length(c.l); };
 	let add = (x) => { push(c.l, x); save(); AIC_R.live = null; aic_tick(true); };
 	let bye = (st) => { AIC_R.st = st; AIC_R.live = null; AIC_R.step = null; delete AIC_R.pid; aic_tick(true); sh('cd ' + shq(AIC_D) + ' && rm -f stop rq rk cpid'); };
-	let fail = (t, d) => { add({ r: 'e', t, d, at: time() }); bye('err'); };
+	let keep = () => { try { if (c.u && aic_doneh) aic_doneh(c.id); } catch (e) {} }; // 存不上（断网）下次补
+	let fail = (t, d) => { add({ r: 'e', t, d, at: time() }); bye('err'); keep(); };
 	if (!c || !p) { AIC_R.st = 'err'; delete AIC_R.pid; aic_wr('run.json', AIC_R); return; }
 	AIC_R.n = length(c.l); aic_tick(true);
 	AI_W = { wait: (id) => { let w0 = time(), x = aic_wait(id); waited += time() - w0; return x; } };
@@ -12411,7 +12423,7 @@ function aic_worker() {
 	let mk = '@@' + rand_str(16) + '@@', sys = aic_sys();
 	let think = null; // 这一句一共想了多少
 	for (let n = 0, bad = 0; ; ) {
-		if (aic_stopped()) { add({ r: 'e', t: '已停下', stop: 1, at: time() }); return bye('stop'); }
+		if (aic_stopped()) { add({ r: 'e', t: '已停下', stop: 1, at: time() }); bye('stop'); return keep(); }
 		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('做了 ' + n + ' 步还没做完 先停在这 回一句「继续」接着做');
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天用到上限了 点输入框下面的模型名能改');
 		let fr = aic_free();
@@ -12429,7 +12441,7 @@ function aic_worker() {
 		if (aic_stopped()) {
 			if (length(S.t)) push(c.l, { r: 'a', t: aic_u8(S.t), v, m: p.model, at: time() });
 			add({ r: 'e', t: '已停下', stop: 1, at: time() });
-			return bye('stop');
+			bye('stop'); return keep();
 		}
 		if (!good) {
 			let s = S.raw;
@@ -12459,6 +12471,7 @@ function aic_worker() {
 		aic_fit(65536, c.id);
 	}
 	bye('done');
+	keep();
 	// 跑了一阵、手机没开着：做完了告诉一声
 	if (time() - t0 > 20 && time() - +(stat(AIC_D + '/poll')?.mtime ?? 0) > 15) {
 		let z = c.l[length(c.l) - 1];
@@ -12720,6 +12733,192 @@ T.panel_layout = function(a) {
 	let l = lay_clean({ main: mn, home, hide: hd ?? cur.hide, pin: pi ?? cur.pin, nhide: nh ?? filter(cur.nhide, (x) => index(pi ?? [], x) < 0) });
 	lay_save(l);
 	return '改好了：\n' + (l ? txt(l) : '跟默认布局一样') + '\n用户回到首页就能看到。';
+};
+/* ---------------- 6.7 对话记录：跟かぐや、跟 AI 说过的话，刷新、换手机都还在（用户 12/24 定）----------------
+ * 路由器加密以后才上传，存在官网这台路由器自己的那一格里（cloud/worker.js 的 ch*），钥匙是 bk.key，只在这台路由器上，官网解不开。
+ *   一问一答算一份，往后加、不改以前的，两台手机同时聊不会互相盖掉；每个账号一份，钥匙也按账号分开，家人互相看不到
+ *   官网最多留 200 句、1 MB、30 天；移除家人、注销账号时马上删
+ * 路由器上不留副本（用户：「能存进服务器的全部存进服务器给用户省内存」），只有 AI 正在聊的那几段还在 /tmp/cmcp_aic。
+ * かぐや 的话手机整理好交过来（talk_sync）；AI 的话路由器说完自己存（tk_ai，手机关掉也存得上）。
+ * 存之前去掉：这台路由器的密钥、Wi-Fi 和宽带密码、「密码是…」后面那段；AI 工具查出来的原始输出、图片和文件都不存。
+ * 自建版、没登录官网账号打开的、关了「加密存云端」的：不上传，只把密码去掉还给手机，手机自己留着 */
+const TK_F = ETC + '/talk.json', TK_KEY = ETC + '/bk.key', TK_BKC = MV_BKC, TK_HID = '（密码已隐藏）', TK_ONE = 40000;
+function tk_offs() { let o = cmcp_readj(TK_F, {}); return type(o?.off) == 'array' ? o.off : []; }
+const tk_on = (u) => u != null && index(tk_offs(), u) < 0 && !!stat(TK_BKC);
+
+/* ---- 去掉密码 ---- */
+function tk_secs() { // Wi-Fi、宽带这些密码的原文，长的在前
+	let v = {};
+	for (let l in split(sh(sprintf('for f in wireless network; do %s -q show $f 2>/dev/null; done', conf().uci || 'uci')).out ?? '', '\n')) {
+		let m = match(l, /\.(key[0-9]?|password|passwd|sae_password|psk|secret|auth_secret|priv_key_pwd)='?(.*)$/);
+		if (m) { let s = replace(m[2], /'$/, ''); if (length(s) >= 6) v[s] = 1; }
+	}
+	return sort(keys(v), (a, b) => length(b) - length(a));
+}
+function tk_str(s, V, n) {
+	s = '' + s; n = n ?? 12000; if (length(s) > n) s = aic_u8(s, n) + '…（太长 后面没存）';
+	s = ai_mask(s);
+	for (let k in V) if (index(s, k) >= 0) s = join(TK_HID, split(s, k));
+	return replace(s, /(密码|口令|[Pp]assword|passwd)((是|为|改成|设成|换成|改为|设为|：|:|=|\*| |`|"|「|“)*)([!-~]+)/g, (m, a, b, c, d) => (length(d) >= 4 ? a + b + TK_HID : m));
+}
+function tk_walk(x, V, d) { // 只留字、数、真假、列表和对象；字都去一遍密码
+	let t = type(x);
+	if (t == 'string') return tk_str(x, V);
+	if (t == 'int' || t == 'double' || t == 'bool') return x;
+	if (d > 5) return null;
+	if (t == 'array') return map(slice(x, 0, 80), (y) => tk_walk(y, V, d + 1));
+	if (t == 'object') { let o = {}, n = 0; for (let k in x) { if (++n > 24) break; if (length(k) <= 8) o[k] = tk_walk(x[k], V, d + 1); } return o; }
+	return null;
+}
+function tk_cut(x, n) { return type(x) == 'string' ? (length(x) > n ? aic_u8(x, n) + '…（太长 后面没存）' : x) : type(x) == 'array' ? map(x, (y) => tk_cut(y, n)) : x; }
+function tk_fit(o) { // 太长：先把最长的几段缩短，再不行就从最早的开始不要
+	for (let lim in [6000, 2500, 900, 300]) {
+		if (length(sprintf('%J', o)) <= TK_ONE) return o;
+		o.x = map(o.x ?? [], (y) => { if (type(y) != 'object') return y; let z = {}; for (let k in y) z[k] = tk_cut(y[k], lim); return z; });
+	}
+	while (length(o.x ?? []) > 1 && length(sprintf('%J', o)) > TK_ONE) { shift(o.x); if (o.i != null) o.i++; }
+	return o;
+}
+// 一份：c 哪段对话，k = k かぐや说的 / a 跟 AI 的 / x 删掉这段；n、i 排在 AI 对话的第几条
+function tk_piece(p, V) {
+	if (type(p) != 'object' || !aic_id_ok(p.c) || index(['k', 'a', 'x'], p.k) < 0) die('对话记录不对');
+	let o = { c: '' + p.c, k: p.k, at: aic_int(p.at) };
+	for (let f in ['n', 'i']) if (p[f] != null) { let z = aic_int(p[f]); o[f] = z < 0 ? 0 : z > 9999 ? 9999 : z; }
+	if (length(p.t ?? '')) o.t = tk_str(p.t, V, 60);
+	if (p.k != 'x') o.x = tk_walk(type(p.x) == 'array' ? p.x : [], V, 0);
+	return tk_fit(o);
+}
+
+/* ---- 跟官网存取 ---- */
+function tk_key() { // 没开过云端备份的还没有钥匙：建一把，跟云端备份用同一个文件（两行，各 64 位十六进制）
+	if (length(trim(readfile(TK_KEY) ?? ''))) return;
+	let t = TK_KEY + '.' + rand_str(6);
+	sh(sprintf('umask 077; : > %s', shq(t)));
+	writefile(t, seal_rand(32) + '\n' + seal_rand(32) + '\n');
+	// 刚好别的程序也在建：谁先建好用谁的，不能盖掉
+	sh(sprintf('ln %s %s 2>/dev/null || [ -s %s ] || mv -f %s %s; rm -f %s', shq(t), shq(TK_KEY), shq(TK_KEY), shq(t), shq(TK_KEY), shq(t)));
+	if (!length(trim(readfile(TK_KEY) ?? ''))) die('存不进去：路由器闪存可能满了');
+}
+function tk_dir() { let d = trim(sh('umask 077; mktemp -d /tmp/cmcp_tk.XXXXXX').out ?? ''); if (!re_all(d, /^\/tmp\/cmcp_tk\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return d; }
+function tk_http(m, uid, q, d, file) {
+	let c = hub_conf(true); if (!c?.URL || !c?.RKEY) die('连不上官网');
+	let r = sh(sprintf("curl -s -m 25 --connect-timeout 8 -o %s -w '%%{http_code}' -X %s %s %s", shq(d + '/r'), m, file ? "-H 'Content-Type: application/octet-stream' --data-binary @" + shq(file) : '', shq(c.URL + '/ch/' + c.RKEY + '/' + uid + (q ?? '')))), o = null;
+	try { o = json(readfile(d + '/r') ?? ''); } catch (e) {}
+	if (trim(r.out ?? '') != '200' || !o?.ok) die(o?.error ? '官网：' + o.error : '连不上官网');
+	return o;
+}
+function tk_put(uid, l) { // 几份同一段对话的合成一个密文；回编号
+	tk_key(); let d = tk_dir(), n = 0, r = null, e = null;
+	for (let p in l) for (let x in p.x ?? []) if (x.r == 'u' || x.u != null) n++;
+	try {
+		writefile(d + '/p', sprintf('%J', l));
+		let z = sh(sprintf('%s chseal %s %s %s %s 2>&1', TK_BKC, shq(TK_KEY), uid, shq(d + '/p'), shq(d + '/s')));
+		if (z.code != 0) die('加密不了：' + trim(z.out ?? ''));
+		r = tk_http('POST', uid, '?n=' + (n < 1 ? 1 : n > 20 ? 20 : n), d, d + '/s');
+	} catch (x) { e = type(x) == 'object' ? x.message : '' + x; }
+	sh('rm -rf ' + shq(d)); if (e != null) die(e);
+	return r;
+}
+function tk_get(uid, q) { // 拿几份回来解开；解不开的（钥匙换过了）跳过，数一下
+	let d = tk_dir(), o = null, e = null, out = [], bad = 0;
+	try {
+		o = tk_http('GET', uid, q, d);
+		let l = type(o.l) == 'array' ? o.l : [];
+		for (let i = 0; i < length(l); i++) writefile(d + '/' + i + '.e', b64dec('' + l[i].d) ?? '');
+		if (length(l)) sh(sprintf('%s chopen %s %s %s 2>/dev/null', TK_BKC, shq(TK_KEY), uid, shq(d)));
+		for (let i = 0; i < length(l); i++) { let p = null; try { p = json(readfile(d + '/' + i + '.t') ?? ''); } catch (x) {} if (type(p) == 'array') push(out, { s: l[i].s, p }); else bad++; }
+	} catch (x) { e = type(x) == 'object' ? x.message : '' + x; }
+	sh('rm -rf ' + shq(d)); if (e != null) die(e);
+	return { cs: o.cs ?? 0, first: o.first ?? 0, last: o.last ?? 0, l: out, ...(bad ? { bad } : {}) };
+}
+
+/* ---- 跟 AI 的：说完了路由器自己存 ---- */
+function tk_aix(x) {
+	if (x.r == 'u') return { r: 'u', t: x.t, ...(length(x.a ?? []) ? { a: map(x.a, (f) => ({ n: f.n, k: f.k })) } : {}) };
+	if (x.r == 't') return { r: 't', name: x.name, b: x.b, ok: x.ok, ms: x.ms };
+	if (x.r == 'e') return { r: 'e', t: x.t, d: x.d };
+	let o = { r: 'a' }; for (let k in ['t', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk']) if (x[k] != null) o[k] = x[k];
+	if (length(x.c ?? [])) o.c = length(x.c);
+	return o;
+}
+// w_<编号>：还有没存上的；p_<编号>：存到第几条了。存不上（断网）留着，下次打开这一页或者再说一句时补
+function tk_ai(id) {
+	let c = aic_conv(id), w = AIC_D + '/w_' + id, pf = AIC_D + '/p_' + id, lk = AIC_D + '/tklk';
+	if (!c?.u || !stat(w)) return;
+	if (!tk_on(c.u)) { unlink(w); return; }
+	let st = stat(lk); if (st && time() - st.mtime > 90) rmdir(lk);
+	if (!mkdir(lk)) return;
+	let e = null;
+	try {
+		let up = aic_int(trim(readfile(pf) ?? '0')), n = length(c.l); if (up > n) up = n;
+		if (up < n) {
+			let V = tk_secs(), at = c.at; for (let i = up; i < n; i++) if (c.l[i].r == 'u') { at = c.l[i].at; break; }
+			tk_put(c.u, [tk_piece({ c: id, k: 'a', i: up, at, t: c.t, x: map(slice(c.l, up), tk_aix) }, V)]);
+			writefile(pf, '' + n);
+		}
+		if (length(aic_conv(id)?.l ?? []) == n) unlink(w);
+	} catch (x) { e = x; }
+	rmdir(lk); if (e) die(type(e) == 'object' ? e.message : '' + e);
+}
+function tk_flush(uid) { // 上次没存上的补一下
+	let r = aic_rd('run.json', null), on = aic_alive(r) ? r.cid : null;
+	for (let x in aic_rd('idx.json', [])) if (x.id != on && stat(AIC_D + '/w_' + x.id) && aic_conv(x.id)?.u == uid) try { tk_ai(x.id); } catch (e) { return; }
+}
+aic_doneh = tk_ai;
+
+/* ---- 给面板用的 ---- */
+// 存新的、拿别处新加的。put：几份还没存的；after：手机看到第几号了
+P.talk_sync = function(a) {
+	let u = tk_uid(), on = tk_on(u), put = type(a?.put) == 'array' ? slice(a.put, 0, 20) : [];
+	if (length(put) && length(sprintf('%J', put)) > 400000) die('一次存太多了');
+	if (length(put)) { let V = tk_secs(); put = map(put, (p) => tk_piece(p, V)); }
+	let out = { on, u, now: time(), put };
+	if (!on) return out;
+	try {
+		if (ROLE == 'owner') tk_flush(u);
+		// 同一段对话的合成一份（删一段的时候整份删，不能跟别的混在一起）
+		let g = {}; for (let i = 0; i < length(put); i++) { let c = put[i].c; g[c] = g[c] ?? []; push(g[c], i); }
+		let ss = [], n0 = 0; out.s = ss; for (let i = 0; i < length(put); i++) push(ss, 0);
+		for (let c in g) {
+			let b = [], z = 0, go = () => { if (!length(b)) return; let r = tk_put(u, map(b, (i) => put[i])); for (let i in b) ss[i] = r.s; b = []; z = 0; };
+			for (let i in g[c]) { let k = length(sprintf('%J', put[i])); if (z + k > TK_ONE) go(); push(b, i); z += k; }
+			go();
+		}
+		let r = tk_get(u, '?max=40&after=' + aic_int(a?.after)); r.l = filter(r.l, (x) => index(ss, x.s) < 0);
+		return { ...out, ...r };
+	} catch (e) { return { ...out, err: type(e) == 'object' ? e.message : '' + e }; }
+};
+// 往上翻：第几号以前的
+P.talk_old = function(a) {
+	let u = tk_uid(); if (!tk_on(u)) return { l: [], first: 0 };
+	let m = aic_int(a?.max); return tk_get(u, sprintf('?max=%d&before=%d', m < 1 || m > 40 ? 20 : m, aic_int(a?.before) || 999999999999));
+};
+// 清空（all）；删一段（c + 它在云端的那几份）
+P.talk_clear = function(a) {
+	let u = tk_uid(), on = tk_on(u), all = a?.all === true, c = '' + (a?.c ?? ''), run = ROLE == 'owner' ? aic_rd('run.json', null) : null;
+	if (!all && !aic_id_ok(c)) die('没有这段对话');
+	if (run && aic_alive(run) && (all || run.cid == c)) die('AI 还在说 先停下再删');
+	let ss = filter(map(type(a?.s) == 'array' ? slice(a.s, 0, 200) : [], aic_int), (x) => x > 0), cs = 0;
+	if (on) {
+		let d = tk_dir(), e = null;
+		try { if (all) cs = tk_http('DELETE', u, '', d).cs; else if (length(ss)) tk_http('DELETE', u, '?s=' + join(',', ss), d); } catch (x) { e = x; }
+		sh('rm -rf ' + shq(d)); if (e) die('没删成：' + (type(e) == 'object' ? e.message : '' + e));
+		if (!all) try { tk_put(u, [{ c, k: 'x', at: time() }]); } catch (x) {} // 叫别的手机也删
+	}
+	if (ROLE == 'owner') for (let x in aic_rd('idx.json', [])) if (all || x.id == c) aic_drop_conv(x.id);
+	return { ok: true, cs };
+};
+// 「加密存云端」开关：每个账号自己的。关掉先把云端的删干净，删不成就不算关掉
+P.talk_set = function(a) {
+	let u = tk_uid(); if (!u) die('要用官网账号打开面板才能存云端');
+	let l = filter(tk_offs(), (x) => x != u);
+	if (a?.on === false) {
+		let d = tk_dir(), e = null; try { tk_http('DELETE', u, '?keep=1', d); } catch (x) { e = x; }
+		sh('rm -rf ' + shq(d)); if (e) die('没关成：' + (type(e) == 'object' ? e.message : '' + e));
+		push(l, u); while (length(l) > 20) shift(l);
+	}
+	if (length(l)) cmcp_writej(TK_F, { off: l }); else unlink(TK_F);
+	return { on: tk_on(u) };
 };
 function rpc_result(id, result) { return { jsonrpc: '2.0', id, result }; }
 function rpc_error(id, code, message) { return { jsonrpc: '2.0', id, error: { code, message } }; }

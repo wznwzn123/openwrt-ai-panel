@@ -25,6 +25,7 @@ const AIC_PV = {
 const AIC_NOCHAT = /(embed|tts|whisper|audio|realtime|moderation|rerank|dall-e|sora|davinci|babbage|transcribe|image|video|speech|ocr|asr|translate|cogview|cogvideo|vidu|veo|imagen|aqa|seedance|seedream|seededit)/;
 
 function aic_fmt(v) { return AIC_PV[v]?.fmt ?? 'oai'; }
+function tk_uid() { let u = '' + (DEV?.uid ?? ''); return is_hosted() && length(u) == 12 && re_all(u, /^[a-z2-9]+$/) ? u : null; } // 对话记录算谁的（53-talk.uc）；没登录官网账号的是 null
 function aic_own() { if (ROLE != 'owner') die('只有主账号能用 AI 对话'); }
 function aic_dir() { if (!stat(AIC_D)) sh('mkdir -p ' + shq(AIC_D) + ' && chmod 700 ' + shq(AIC_D)); }
 function aic_rd(f, def) { let o = null; try { o = json(readfile(AIC_D + '/' + f) ?? 'null'); } catch (e) {} return o ?? def; }
@@ -231,7 +232,7 @@ function aic_same(x, y) {
 	return substr(y, 0, length(x)) == x && !!re_all(z, /^[-@:][0-9-]+$/) && length(replace(z, /[^0-9]/g, '')) >= 4;
 }
 // 向厂家真问一次：用这个模型、这一档强度，带着工具（跟用的时候一样）。回 { st, err, d, rm 厂家报的模型, rt 想了多少, re 厂家报的强度 }
-let aic_evf = null, aic_thf = null;
+let aic_evf = null, aic_thf = null, aic_doneh = null; // aic_doneh：说完了存一份（53-talk.uc）
 function aic_try(v, p, key, m, e) {
 	let fm = aic_fmt(v), u = p.u ?? aic_urls(v, p)[0], q = '9.11 和 9.9 哪个大？只回答那个数', t = TOOLS[0], ep = aic_effp(v, e);
 	let mk = (nu) => fm == 'claude' ? { model: m, max_tokens: 4096, stream: true, ...ep, tools: [{ name: t.name, description: '看状态', input_schema: t.inputSchema }], messages: [{ role: 'user', content: q }] }
@@ -362,7 +363,7 @@ function aic_size(f) { return +(stat(AIC_D + '/' + f)?.size ?? 0); }
 function aic_drop_conv(id) {
 	let att = aic_rd('att.json', {}), rm = [];
 	for (let k in keys(att)) if (att[k].cid == id) { push(rm, 'a_' + k); delete att[k]; }
-	aic_wr('att.json', att); push(rm, 'c_' + id + '.json');
+	aic_wr('att.json', att); for (let f in ['c_' + id + '.json', 'p_' + id, 'w_' + id]) push(rm, f);
 	sh('cd ' + shq(AIC_D) + ' && rm -f ' + join(' ', rm));
 	aic_wr('idx.json', filter(aic_rd('idx.json', []), (x) => x.id != id));
 }
@@ -441,18 +442,27 @@ P.aic_send = function(a) {
 	let t = trim(aic_u8('' + (a?.text ?? ''))), ids = type(a?.att) == 'array' ? slice(a.att, 0, 12) : [], att = aic_rd('att.json', {});
 	if (length(t) > 60000) die('一句话太长了 存成文件再发');
 	let c = a?.cid ? aic_conv(a.cid) : null, now = time();
+	// 6.7 路由器重启过、或者是以前那段：手机把存下来的带过来接着聊（只有话和做过哪几步，没有当时查出来的原文）
+	if (a?.cid && !c && aic_id_ok(a.cid) && type(a?.hist) == 'array' && length(a.hist)) {
+		let l = [], z = 0;
+		for (let x in slice(a.hist, 0, 600)) { let t = aic_u8('' + (x?.t ?? ''), 12000); z += length(t); push(l, x?.r == 'u' ? { r: 'u', t, at: aic_int(x.at) || now } : x?.r == 'a' ? { r: 'a', t, at: now } : x?.r == 't' ? { r: 't', name: aic_u8('' + (x.name ?? ''), 60), b: aic_u8('' + (x.b ?? ''), 160), ok: x.ok === true, ms: aic_int(x.ms), o: '' } : { r: 'e', t, at: now }); }
+		if (z > 400000) die('这段太长了 开个新的');
+		c = { id: '' + a.cid, t: aic_u8('' + (a?.t ?? '对话'), 60), at: now, l, u: tk_uid() }; writefile(AIC_D + '/p_' + c.id, '' + length(l));
+	}
+	if (a?.cid && !c && a?.retry !== true && aic_id_ok(a.cid) && a?.neu === true) c = { id: '' + a.cid, t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : '文件', 60), at: now, l: [], u: tk_uid() }; // 跟かぐや说到一半交给 AI：接着用这段的编号
 	if (a?.cid && !c) die('这段对话已经清掉了 开个新的');
-	if (a?.retry === true) { if (!c) die('没有可以重试的'); while (length(c.l) && c.l[length(c.l) - 1].r == 'e') pop(c.l); }
+	if (a?.retry === true) { if (!c) die('没有可以重试的'); while (length(c.l) && c.l[length(c.l) - 1].r == 'e') pop(c.l); if (aic_int(trim(readfile(AIC_D + '/p_' + c.id) ?? '0')) > length(c.l)) writefile(AIC_D + '/p_' + c.id, '' + length(c.l)); }
 	else {
 		let al = [];
 		for (let id in ids) if (aic_id_ok(id) && att[id]) push(al, { id, k: att[id].k, n: att[id].n });
 		if (!length(t) && !length(al)) die('写点什么再发');
-		if (!c) c = { id: rand_str(10), t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : al[0].n, 60), at: now, l: [] };
+		if (!c) c = { id: rand_str(10), t: aic_u8(length(t) ? replace(t, /[ \n\t]+/g, ' ') : al[0].n, 60), at: now, l: [], u: tk_uid() };
 		for (let x in al) att[x.id].cid = c.id;
 		if (length(al)) aic_wr('att.json', att);
 		push(c.l, { r: 'u', t, at: now, ...(length(al) ? { a: al } : {}), ...(length(kx) ? { kx } : {}) });
 	}
 	c.at = now;
+	if (c.u) writefile(AIC_D + '/w_' + c.id, '');
 	aic_wr('c_' + c.id + '.json', c);
 	aic_wr('idx.json', [{ id: c.id, t: c.t, at: now }, ...filter(aic_rd('idx.json', []), (x) => x.id != c.id)]);
 	aic_fit(65536, c.id);
@@ -842,7 +852,8 @@ function aic_worker() {
 	let save = () => { aic_wr('c_' + c.id + '.json', c); AIC_R.n = length(c.l); };
 	let add = (x) => { push(c.l, x); save(); AIC_R.live = null; aic_tick(true); };
 	let bye = (st) => { AIC_R.st = st; AIC_R.live = null; AIC_R.step = null; delete AIC_R.pid; aic_tick(true); sh('cd ' + shq(AIC_D) + ' && rm -f stop rq rk cpid'); };
-	let fail = (t, d) => { add({ r: 'e', t, d, at: time() }); bye('err'); };
+	let keep = () => { try { if (c.u && aic_doneh) aic_doneh(c.id); } catch (e) {} }; // 存不上（断网）下次补
+	let fail = (t, d) => { add({ r: 'e', t, d, at: time() }); bye('err'); keep(); };
 	if (!c || !p) { AIC_R.st = 'err'; delete AIC_R.pid; aic_wr('run.json', AIC_R); return; }
 	AIC_R.n = length(c.l); aic_tick(true);
 	AI_W = { wait: (id) => { let w0 = time(), x = aic_wait(id); waited += time() - w0; return x; } };
@@ -851,7 +862,7 @@ function aic_worker() {
 	let mk = '@@' + rand_str(16) + '@@', sys = aic_sys();
 	let think = null; // 这一句一共想了多少
 	for (let n = 0, bad = 0; ; ) {
-		if (aic_stopped()) { add({ r: 'e', t: '已停下', stop: 1, at: time() }); return bye('stop'); }
+		if (aic_stopped()) { add({ r: 'e', t: '已停下', stop: 1, at: time() }); bye('stop'); return keep(); }
 		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('做了 ' + n + ' 步还没做完 先停在这 回一句「继续」接着做');
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天用到上限了 点输入框下面的模型名能改');
 		let fr = aic_free();
@@ -869,7 +880,7 @@ function aic_worker() {
 		if (aic_stopped()) {
 			if (length(S.t)) push(c.l, { r: 'a', t: aic_u8(S.t), v, m: p.model, at: time() });
 			add({ r: 'e', t: '已停下', stop: 1, at: time() });
-			return bye('stop');
+			bye('stop'); return keep();
 		}
 		if (!good) {
 			let s = S.raw;
@@ -899,6 +910,7 @@ function aic_worker() {
 		aic_fit(65536, c.id);
 	}
 	bye('done');
+	keep();
 	// 跑了一阵、手机没开着：做完了告诉一声
 	if (time() - t0 > 20 && time() - +(stat(AIC_D + '/poll')?.mtime ?? 0) > 15) {
 		let z = c.l[length(c.l) - 1];

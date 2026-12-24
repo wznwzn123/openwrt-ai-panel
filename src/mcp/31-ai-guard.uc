@@ -69,7 +69,7 @@ function ro_command(cmd) {
    - 所有档位：AI 工具的输出里出现密钥原文都换成 ******（完全放开、永久允许执行任何命令时能换着花样读，挡不死，只防原样出现）
    - 要确认的命令碰到密钥：手机确认卡第一行写「会读到密钥」
    Wi-Fi 密码、宽带拨号密码不挡（用户 17:3x 定）。测试：cloud/test/test_cgi_aisec.mjs */
-const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json'];
+const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json', 'bk.key'];
 const SEC_READ = { cat: 1, head: 1, tail: 1, grep: 1, egrep: 1, fgrep: 1, cut: 1, sort: 1, uniq: 1 }; // 会把文件内容输出来的只看命令
 let AI_SEC_WHY = null; // 这次为什么要确认（碰到了哪个密钥），给挡下时的话和确认卡用
 function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路径、~）展开后的真实路径；不存在的读不到，不管
@@ -86,7 +86,7 @@ function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路�
 }
 function sec_kind(p, etc, ud) { // 'secret' 整个都是密钥 / 'mixed' 混着密钥 / null
 	for (let f in SEC_FILES) if (p == etc + '/' + f) return 'secret';
-	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/' || p == SEAL_K) return 'secret';
+	if (p == '/tmp/cmcp_pass.json' || p == '/tmp/cmcp_luci_sid' || substr(p, 0, 19) == '/tmp/cmcp_logincode' || substr(p, 0, 14) == '/tmp/cmcp_aic/' || substr(p, 0, 12) == '/tmp/cmcp_tk' || p == SEAL_K) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(mem|fd\/.*)/)) return 'secret';
 	if (re_all(p, /\/proc\/[^\/]+\/(task\/[0-9]+\/)?(cmdline|environ)/)) return 'mixed';
 	if (substr(p, 0, length(etc) + 12) == etc + '/uci-backup/') return 'mixed';
@@ -113,6 +113,7 @@ function sec_vals() {
 	for (let f in ['chat.conf', 'devices.json', 'wg.json']) { let o = null; try { o = json(rd(f)); } catch (e) {} walk(o, /^s$|key|token|secret|pass|hash|priv|psk|sig/i); }
 	{ let o = null; try { o = json(rd('config.json')); } catch (e) {} walk(o, /token|key|secret|pass/i); }
 	{ let o = null; try { o = json(readfile('/tmp/cmcp_pass.json') ?? ''); } catch (e) {} walk(o, null); }
+	for (let l in split(rd('bk.key'), '\n')) add(l, 32); // 云端备份和对话记录的钥匙
 	add(rd('luci_key')); add(rd('luci_pass'), 6); add(readfile('/tmp/cmcp_luci_sid') ?? '');
 	for (let l in split(rd('fb.codes'), '\n')) add(l, 8);
 	for (let l in split(sh(sprintf('%s -q show network 2>/dev/null', conf().uci || 'uci')).out ?? '', '\n')) {
@@ -192,7 +193,7 @@ function ai_sec_cmd(cmd) {
 // 要确认的命令（什么都能写）：按字面猜会不会碰到密钥，只用来在确认卡上提醒
 function sec_hint(cmd) {
 	cmd = '' + (cmd ?? '');
-	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', '.seal', 'uci-backup', 'private_key', 'preshared_key']])
+	for (let l in [SEC_FILES, ['cmcp_pass', 'cmcp_luci_sid', 'cmcp_logincode', 'cmcp_aic', 'cmcp_tk', '.seal', 'uci-backup', 'private_key', 'preshared_key']])
 		for (let f in l) if (index(cmd, f) >= 0) return f;
 	if (match(cmd, /\/proc\/[^ ]*\/(environ|cmdline|mem|fd)/)) return '进程的命令行和环境变量';
 	return null;
