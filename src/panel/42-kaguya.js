@@ -140,7 +140,7 @@ function kyDid(x) { KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 2
 async function kyUndo(x) {
 	if (x.off) return; x.off = true;
 	try { await x.undo(); } catch (e) { x.off = false; throw e; }
-	if (x.card && x.card.isConnected) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), v = x.card.querySelector('.kyl'); if (g) g.remove(); if (v) { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; } });
+	if (x.card && x.card.isConnected) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
 }
 const kyUn = (x) => ['撤销', () => kyUndo(x)];
 

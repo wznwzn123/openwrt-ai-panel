@@ -22,7 +22,7 @@ function lyApply(anim) {
 	const L = n.home.filter((x) => !n.hide.includes(x)), a = L.indexOf('net'), b = L.indexOf('px'), pair = a >= 0 && b >= 0 && Math.abs(a - b) === 1, out = [];
 	n.home.forEach((x) => { if (x === 'net' || (pair && x === 'px')) { if (!out.includes(T)) out.push(T); } else out.push(lyEl(x)); });
 	put(M, n.main.map(lyEl), $('lyEnd')); put(T, pair ? (a < b ? ['net', 'px'] : ['px', 'net']).map(lyEl) : n.home.includes('net') ? [lyEl('net')] : [], null);
-	if (!out.includes(T)) H.appendChild(T); put(H, out, null); T.classList.toggle('lyhide', !T.querySelector('[data-lc]:not(.lyhide)')); lyTwo();
+	const E = $('lyNone'); if (!out.includes(T)) H.insertBefore(T, E); put(H, out, E); T.classList.toggle('lyhide', !T.querySelector('[data-lc]:not(.lyhide)')); lyTwo(); $('lyNone').classList.toggle('hidden', n.home.some((x) => !n.hide.includes(x)));
 	if (fl) { fl(pg); if (!RM()) pg.querySelectorAll('[data-lc]').forEach((e) => { if (!was.has(e.dataset.lc) && e.offsetWidth && e.animate) e.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: MXE }); }); }
 }
 /* ---- 存 ---- */
@@ -83,11 +83,11 @@ function lySheet(tab) {
 			else if (k === 'eye') n[H].push(x); else if (k === 'off') n[H] = n[H].filter((z) => z !== x);
 			else if (k === 'in') lyToMain(n, x, 'bot'); else if (k === 'back') lyToHome(n, x);
 			else if (k === 'pin') n.pin.push(x); else if (k === 'unpin') n.pin = n.pin.filter((z) => z !== x);
-			lySet(n, 1); B0.innerHTML = html(); if (k === 'in') toast('「' + LY_N[x] + '」搬到首页了');
+			lySet(n, 1); B0.innerHTML = html();
 		});
 	}).then(() => { if (LY.t) return lySave().catch(handleErr); });
 }
-$('lyBtn').onclick = () => lySheet();
+$('lyBtn').onclick = () => lySheet(); $('lyBtn2').onclick = () => lySheet('home');
 
 /* ---- 跟かぐや说一句就改 ---- */
 // 听懂话要知道的：菜单里有哪些、哪些藏着
