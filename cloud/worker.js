@@ -279,6 +279,8 @@ export function pushFor(e) {
 }
 
 const BK_CHUNK = 120 * 1024, BK_MAX = 10, BK_LIMIT = 20 * 1024 * 1024;
+// 6.7 对话记录：一问一答一份，路由器加密过的；每个账号最多 200 句、1 MB、30 天
+const CH_DAYS = 30, CH_MAX = 200, CH_SIZE = 1024 * 1024, CH_ONE = 64 * 1024, CH_UIDS = 14;
 export class Watch extends DurableObject {
 	// 托管模式：每台路由器一个 Watch，配置（钥匙、探测地址、是否封禁）由开通中心写进来
 	async setup(c) { await this.ctx.storage.put('cfg', c); await this.ensureAlarm(); }
@@ -523,8 +525,9 @@ export class Watch extends DurableObject {
 	}
 	async alarm() {
 		const t0 = Date.now();
+		try { await this.chAlarm(t0); } catch (e) {}
 		const url = await this.probeUrl();
-		if (url === null) return; // 被封禁或已删除：不再检查
+		if (url === null) { const at = await this.ctx.storage.get('chn'); if (at) await this.ctx.storage.setAlarm(Math.max(at, t0) + 60e3); return; } // 被封禁或已删除：不再检查（对话到期了还是要删）
 		// 探测隧道要等网络，等的时候心跳和外层 Worker 交回的探测结果可能已经进来、改了状态：
 		// 探测完重新读一次再判断，不拿等之前读的旧状态去比（用户 11/30 13:07 截图：离线回来「在线，但有问题：DNS 有问题」记了两条）
 		const code = url ? await probeFetch(url, t0) : 0;
@@ -597,6 +600,48 @@ export class Watch extends DurableObject {
 		let off = 0;
 		for (let i = 0; i < m.n; i++) { const c = got.get('bk:' + k + ':' + i); if (!c) return null; out.set(c, off); off += c.length; }
 		return off === m.size ? { meta: m, buf: out.buffer } : null;
+	}
+	/* 6.7 对话记录（用户 12/24：加密存我们的服务器，刷新、换手机都还在）。只存密文，看得到的只有几点存的、几句、多大
+	   cm:<账号> = { seq, clr, l: [[编号, 几点存的, 几句, 多大], …] }（旧的在前）；cb:<账号>:<编号> = 密文；chn = 最早到期的时间，定时清理用 */
+	chQ(f) { const p = (this._chq || Promise.resolve()).then(f, f); this._chq = p.catch(() => {}); return p; } // 一件一件来：同时存的不会拿到同一个编号
+	async chMeta(uid) { return (await this.ctx.storage.get('cm:' + uid)) || { seq: 0, clr: 0, l: [] }; }
+	async chDrop(uid, l) { const k = l.map((x) => 'cb:' + uid + ':' + x[0]); for (let i = 0; i < k.length; i += 100) await this.ctx.storage.delete(k.slice(i, i + 100)); }
+	chTrim(m, now) { // 太旧的、超过 200 句的、太大的：从最早的开始删，返回删掉的
+		let n = m.l.reduce((a, x) => a + x[2], 0), z = m.l.reduce((a, x) => a + x[3], 0); const out = [];
+		while (m.l.length && (m.l[0][1] < now - CH_DAYS * 864e5 || (m.l.length > 1 && (n > CH_MAX || z > CH_SIZE)))) { const x = m.l.shift(); n -= x[2]; z -= x[3]; out.push(x); }
+		return out;
+	}
+	async chNext(at) { const o = await this.ctx.storage.get('chn'); if (!o || at < o) await this.ctx.storage.put('chn', at); }
+	chPut(uid, n, buf) { return this.chQ(() => this._chPut(uid, n, buf)); }
+	async _chPut(uid, n, buf) {
+		const now = Date.now(), h = Math.floor(now / 3600e3); if (!this._ch || this._ch.h !== h) this._ch = { h, n: 0 }; if (++this._ch.n > 900) return { st: 429, error: '存得太频繁' };
+		const m = await this.chMeta(uid);
+		if (!m.seq) { const all = await this.ctx.storage.list({ prefix: 'cm:' }); if (all.size >= CH_UIDS) { const k = [...all.entries()].sort((a, b) => ((a[1].l[a[1].l.length - 1] || [0, 0])[1]) - ((b[1].l[b[1].l.length - 1] || [0, 0])[1]))[0][0].slice(3); await this._chDel(k); } }
+		const s = ++m.seq; m.l.push([s, now, n, buf.byteLength]);
+		await this.ctx.storage.put('cb:' + uid + ':' + s, new Uint8Array(buf));
+		const drop = this.chTrim(m, now); await this.ctx.storage.put('cm:' + uid, m); await this.chDrop(uid, drop); await this.chNext(m.l[0][1] + CH_DAYS * 864e5);
+		return { st: 200, ok: true, s, clr: m.clr, first: m.l[0][0] };
+	}
+	// after：这个编号以后的（同步用，旧的在前）；before：这个编号以前最近的几份（往上翻、新手机第一次）
+	async chGet(uid, { after, before, max }) {
+		const m = await this.chMeta(uid), now = Date.now(), live = m.l.filter((x) => x[1] >= now - CH_DAYS * 864e5);
+		let l = before != null ? live.filter((x) => x[0] < before).slice(-max) : live.filter((x) => x[0] > after).slice(0, max), z = 0;
+		const cut = []; for (const x of before != null ? l.slice().reverse() : l) { z += x[3]; if (cut.length && z > 256 * 1024) break; cut.push(x); } // 一次最多 256 KB
+		l = cut.sort((a, b) => a[0] - b[0]);
+		const got = l.length ? await this.ctx.storage.get(l.map((x) => 'cb:' + uid + ':' + x[0])) : new Map(), b64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
+		return { st: 200, ok: true, clr: m.clr, first: live.length ? live[0][0] : 0, last: m.seq, l: l.map((x) => ({ s: x[0], at: x[1], d: got.get('cb:' + uid + ':' + x[0]) })).filter((x) => x.d).map((x) => ({ ...x, d: b64(new Uint8Array(x.d)) })) };
+	}
+	// 清空：记下时间，别的手机看到以后也删；keep = 只删云端的（关掉「加密存云端」），手机上的留着
+	chClr(uid, keep) { return this.chQ(() => this._chClr(uid, keep)); }
+	async _chClr(uid, keep) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); m.l = []; if (!keep) m.clr = Date.now(); if (m.seq || m.clr) await this.ctx.storage.put('cm:' + uid, m); return { st: 200, ok: true, clr: m.clr }; }
+	// 移除家人、自己退出、注销账号：整份删掉，一点不留
+	chDel(uid) { return this.chQ(() => this._chDel(uid)); }
+	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); return true; }
+	chAlarm(now) { return this.chQ(() => this._chAlarm(now)); }
+	async _chAlarm(now) { // 到期的自己删：没人再打开面板也会删
+		const at = await this.ctx.storage.get('chn'); if (!at || now < at) return; let next = 0;
+		for (const [k, m] of await this.ctx.storage.list({ prefix: 'cm:' })) { const d = this.chTrim(m, now); if (d.length) { await this.ctx.storage.put(k, m); await this.chDrop(k.slice(3), d); } if (m.l.length) { const e = m.l[0][1] + CH_DAYS * 864e5; if (!next || e < next) next = e; } }
+		if (next) await this.ctx.storage.put('chn', next); else await this.ctx.storage.delete('chn');
 	}
 	async bkRm(m) { const keys = [...Array(m.n)].map((_, i) => 'bk:' + (m.k || m.id) + ':' + i); for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128)); }
 	// 6.0 第 9 项：以前没加密就上传的备份，路由器加密后原地换掉（编号、日期、名字不变）；只能把没加密的换成加密的
@@ -797,6 +842,22 @@ async function handleCore(req, env) {
 			if (WD_TAGS.includes(String(b.kind || '')) && ['err', 'warn', 'ok'].includes(b.lvl)) await w.wdLog(String(b.kind), b.lvl, String(b.title), b.kind === 'dns' ? String(b.body || '').split('\n')[0] : '');
 			const sent = await w.push({ title: icon + String(b.title).slice(0, 120), body: String(b.body || '').slice(0, 500), tag: String(b.tag || b.kind || 'router').slice(0, 60), lvl: b.lvl || 'info', nolog: true, to, ...extra });
 			return J({ ok: true, sent });
+		}
+		// 6.7 对话记录：/cloud/ch/<钥匙>/<账号>，只有路由器能用；内容是路由器加密过的
+		if (p[1] === 'ch' && p.length === 4) {
+			if (!T.sub) return J({ error: 'not found' }, 404); // 自建版不存（用户 12/24 定）
+			if (!safeEq(p[2], T.rkey)) return J({ error: 'bad key' }, 403);
+			const uid = p[3], q = u.searchParams, out = (r) => J(r, r.st), int = (k, d) => (/^\d{1,12}$/.test(q.get(k) || '') ? +q.get(k) : d);
+			if (!/^[a-z2-9]{12}$/.test(uid)) return J({ error: 'bad uid' }, 400);
+			if (req.method === 'POST') {
+				const buf = await req.arrayBuffer();
+				if (buf.byteLength < 60 || buf.byteLength > CH_ONE) return J({ error: '大小不对' }, 400);
+				if (!/^CMCPCH1 /.test(new TextDecoder().decode(new Uint8Array(buf, 0, 8)))) return J({ error: '不是加密过的' }, 400);
+				return out(await w.chPut(uid, Math.max(1, Math.min(20, int('n', 1))), buf));
+			}
+			if (req.method === 'GET') return out(await w.chGet(uid, { after: int('after', 0), before: int('before', null), max: Math.max(1, Math.min(60, int('max', 20))) }));
+			if (req.method === 'DELETE') return out(await w.chClr(uid, q.get('keep') === '1'));
+			return J({ error: 'bad request' }, 400);
 		}
 		// 云端备份（只有路由器拿着 RKEY 能用；面板经路由器转发）
 		if (p[1] === 'bk' && p.length >= 3) {

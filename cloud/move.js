@@ -57,7 +57,7 @@ export function installMove(Hub) {
 					d.subs = { ...(d.subs || {}), [uid]: { ...x, at: Date.now() } };
 					u.devs = [...(u.devs || []).filter((y) => y.sub !== m.from && y.sub !== sub), { sub, at: Date.now() }];
 					od.users = (od.users || []).filter((y) => y !== uid); delete od.subs[uid];
-					await this.ctx.storage.put('u:' + uid, u);
+					await this.ctx.storage.put('u:' + uid, u); await this.chGone(m.from, [uid]); // 对话不跟着搬
 					moved++;
 				}
 				await this.ctx.storage.put({ ['d:' + sub]: d, ['d:' + m.from]: od });

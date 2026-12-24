@@ -658,6 +658,7 @@ export class Hub extends DurableObject {
 	// 把账号放进回收站：登录不了、解除跟路由器的绑定（路由器本身不动），30 天内能恢复
 	async _trashUserRec(u, why) {
 		for (const x of u.devs || []) { const d = await this.ctx.storage.get('d:' + x.sub); if (d) { d.users = (d.users || []).filter((y) => y !== u.uid); await this.ctx.storage.put('d:' + x.sub, d); } }
+		if (why === 'self') for (const x of u.devs || []) await this.chGone(x.sub, [u.uid]); // 自己注销：对话马上删；后台删的可能是误删，留到 30 天自动清
 		await this.dropSessions(u, null);
 		u.delAt = Date.now(); u.delWhy = why;
 		await this.ctx.storage.put({ ['xu:' + u.uid]: u, ['xe:' + u.email]: u.uid });
@@ -1095,6 +1096,7 @@ export class Hub extends DurableObject {
 		if (d && this.famRole(d, uid) === 'main') {
 			if (opt.web && !opt.sudo) return { st: 403, error: '你是主账号：解绑要先确认是你本人（邮箱验证码）', sudo: true };
 			for (const x of [...(d.users || [])]) { const xu = await this.ctx.storage.get('u:' + x); if (xu) { xu.devs = (xu.devs || []).filter((y) => y.sub !== sub); await this.ctx.storage.put('u:' + x, xu); } this.famKick(d, x); }
+			await this.chGone(sub, d.users || []);
 			d.users = []; delete d.owner; d.subs = {};
 			await this.ctx.storage.put('d:' + sub, d);
 			await this.rlog(sub, '✂️', '主账号 ' + (await this.rname(uid)) + ' 解绑了这台路由器，所有账号都移除了');

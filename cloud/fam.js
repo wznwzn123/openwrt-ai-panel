@@ -341,7 +341,9 @@ export function installFam(Hub) {
 			if (d.owner) { const me = await this.famPerson(uid); await this.famMail(d.owner, `${me ? me.name : '一个子账号'} 退出了你的路由器「${d.name || d.sub}」`, `<p>${esc(me ? me.name + '（' + me.email + '）' : '一个子账号')} 自己退出了路由器「${esc(d.name || d.sub)}」，他的手机已经打不开这台路由器的面板了。</p>`); }
 			return { st: 200, ok: true };
 		},
-		async famDrop(d, uid) { d.users = (d.users || []).filter((x) => x !== uid); if (d.subs) delete d.subs[uid]; this.famKick(d, uid); },
+		async famDrop(d, uid) { d.users = (d.users || []).filter((x) => x !== uid); if (d.subs) delete d.subs[uid]; this.famKick(d, uid); await this.chGone(d.sub, [uid]); },
+		// 6.7 对话记录：人不在这台路由器上了，他那份马上删（用户 12/24 定）。删不成的 30 天到了也会自己没
+		async chGone(sub, uids) { for (const u of uids) for (let i = 0; i < 2; i++) { try { await this.watch(sub).chDel(u); break; } catch (e) {} } },
 
 		/* ---------- 主账号在面板里管子账号（经路由器转来，带着「确认是本人」的凭证） ---------- */
 		devSubSet(a) { return this.lock(() => this._devSubSet(a)); },
