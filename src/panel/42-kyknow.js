@@ -62,14 +62,33 @@ async function kbSay(b, q) {
 	const l = r.filter((y) => y.s >= KB_NEAR).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
 }
 
+/* ---- 网址名单：天气、新闻用哪几个网址由官网定（cloud/kysrc.js），路由器转给手机；拿不到用自带的 ---- */
+const KY_SRC = { wx: { f: 'https://api.open-meteo.com/v1/forecast', g: 'https://geocoding-api.open-meteo.com/v1/search' } }, kyUrl = (u) => typeof u === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~/-]*$/.test(u);
+let kySrcP = null;
+const kySrc = () => (kySrcP = kySrcP || Promise.race([P('kg_src', {}, 12000), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => null).then((r) => (r && r.wx && kyUrl(r.wx.f) && kyUrl(r.wx.g) ? r : KY_SRC)));
+
 /* ---- 天气 ---- */
 const WX_T = [[[0], '晴'], [[1], '大致晴'], [[2], '多云'], [[3], '阴'], [[45, 48], '雾'], [[51, 53, 55, 56, 57], '毛毛雨'], [[61, 80], '小雨'], [[63, 81], '中雨'], [[65, 82], '大雨'], [[66, 67], '冻雨'], [[71, 77, 85], '小雪'], [[73], '中雪'], [[75, 86], '大雪'], [[95], '雷雨'], [[96, 99], '雷雨夹冰雹']];
 const wxT = (c) => (WX_T.find((x) => x[0].includes(+c)) || [0, '—'])[1];
 async function kyJson(u, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 12000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
-const wxGet = () => { let v = KY.cfg.city; if (!axOwn()) v = store.get('rp_kycity') || v; const m = /^(.+)\|(-?[\d.]+)\|(-?[\d.]+)$/.exec(v || ''); return m ? { n: m[1], la: +m[2], lo: +m[3] } : null; };
-async function wxSave(c) { const v = c.n.slice(0, 8) + '|' + c.la.toFixed(2) + '|' + c.lo.toFixed(2); if (axOwn()) { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { city: v }), { me }); } else store.set('rp_kycity', v); }
+const WX_HERE = '当前位置'; // 点了「使用当前位置」的：只存这台手机，每次重新取，取不到用上次的
+const wxGet = () => { let v = KY.cfg.city; const l = store.get('rp_kycity'); if (!axOwn() || (l || '').startsWith(WX_HERE)) v = l || v; const m = /^(.+)\|(-?[\d.]+)\|(-?[\d.]+)$/.exec(v || ''); return m ? { n: m[1], la: +m[2], lo: +m[3] } : null; };
+async function wxSave(c) { if (axOwn() && c.n !== WX_HERE) store.del('rp_kycity'); const v = c.n.slice(0, 8) + '|' + c.la.toFixed(2) + '|' + c.lo.toFixed(2); if (axOwn() && c.n !== WX_HERE) { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { city: v }), { me }); } else store.set('rp_kycity', v); }
+// 手机、电脑浏览器自带的定位：要 https；老 App 没有定位权限，不给按钮。坐标只留一位小数（约 10 公里）
+const wxGeo = () => !!navigator.geolocation && window.isSecureContext && (!IN_APP || !verNewer('6.7.0', APP_VER));
+const wxPos = (ms) => new Promise((ok, no) => navigator.geolocation.getCurrentPosition((p) => { const la = +p.coords.latitude.toFixed(1), lo = +p.coords.longitude.toFixed(1); isFinite(la) && isFinite(lo) ? ok({ n: WX_HERE, la, lo }) : no({ code: 2 }); }, no, { enableHighAccuracy: false, maximumAge: 6e5, timeout: ms || 15000 }));
+async function wxHere(b) {
+	try { const c = await kyDo(b, '正在定位', () => wxPos()); await wxSave(c).catch(() => {}); return c; }
+	catch (e) { kyTx(b, e && e.code === 1 ? '未获得定位权限 可在系统设置中开启' : '定位失败'); return null; }
+}
+// 问城市：打字，或者点「使用当前位置」
+async function wxWhich(b, q) {
+	const typed = (t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|新闻|的/g, '').slice(0, 20) || undefined);
+	const v = q.here !== false && wxGeo() ? await kyAsk(b, q.t, [['使用当前位置', WX_HERE]], typed) : (kyTx(b, q.t), await kyWait(typed));
+	if (v !== WX_HERE) return v || null; const c = await wxHere(b); return c || wxWhich(b, { ...q, t: q.t, here: false });
+}
 async function wxCity(b, name) {
-	const q = name.replace(/(?:市|县|区)$/, ''), get = async (n) => ((await kyJson('https://geocoding-api.open-meteo.com/v1/search?count=6&language=zh&format=json&name=' + encodeURIComponent(n))).results || []);
+	const q = name.replace(/(?:市|县|区)$/, ''), get = async (n) => ((await kyJson((await kySrc()).wx.g + '?count=6&language=zh&format=json&name=' + encodeURIComponent(n))).results || []);
 	const l = await kyDo(b, '正在找 ' + name, async () => { let r = await get(name); if (!r.length && q !== name && q.length > 1) r = await get(q); return r; });
 	const seen = new Set(), L = l.map((x) => ({ n: String(x.name || '').slice(0, 20), la: +x.latitude, lo: +x.longitude, s: [x.admin1 !== x.name ? x.admin1 : '', x.country].filter(Boolean).join(' '), p: x.population || 0 })).filter((x) => { const k = x.n + x.s; if (seen.has(k) || !isFinite(x.la) || !isFinite(x.lo)) return false; seen.add(k); return true; }).slice(0, 5);
 	if (!L.length) { kyTx(b, '没找到「' + name + '」，换个写法试试'); return null; } if (L.length === 1 || (L[0].p > 3e5 && L[0].p > (L[1].p || 1) * 8)) return L[0];
@@ -79,9 +98,10 @@ async function kyWx(b, a) {
 	let c = null;
 	if (a.city) c = await wxCity(b, a.city); else c = wxGet();
 	if (!c && a.city) return false;
-	if (!c) { kyTx(b, '看哪个城市？'); const t = await kyWait((t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|的/g, '').slice(0, 20) || undefined)); if (!t) return false; c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); }
+	if (!c) { const t = await wxWhich(b, { t: '看哪个城市？' }); if (!t) return false; if (t.la != null) c = t; else { c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); } }
+	else if (c.n === WX_HERE && !a.city && wxGeo()) { const p = await kyDo(b, '正在定位', () => wxPos(4000)).catch(() => null); if (p) { c = p; wxSave(c).catch(() => {}); } }
 	else if (a.city && a.set) await wxSave(c);
-	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', () => kyJson(`https://api.open-meteo.com/v1/forecast?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
+	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', async () => kyJson((await kySrc()).wx.f + `?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
 	const n = d && d.current, y = d && d.daily; if (!n || !y || !Array.isArray(y.time)) { kyErr(b, '天气现在查不到 可能是网络不通', { i: 'weather', city: a.city }); return false; }
 	const R = (x) => Math.round(+x) + '°', day = (i) => (i === 0 ? '今天' : i === 1 ? '明天' : i === 2 ? '后天' : '周' + '日一二三四五六'[new Date(y.time[i] + 'T12:00:00').getDay()]), rain = (i) => { const p = +(y.precipitation_probability_max || [])[i]; return p >= 20 ? ' 下雨 ' + p + '%' : ''; };
 	const at = Math.min(+a.day || 0, y.time.length - 1);
@@ -89,7 +109,31 @@ async function kyWx(b, a) {
 	const k = kyCard(b, [{ t: c.n + ' ' + R(n.temperature_2m), sub: wxT(n.weather_code) + ' 体感 ' + R(n.apparent_temperature), s: '湿度 ' + Math.round(+n.relative_humidity_2m) + '%' }].concat(y.time.slice(0, 4).map((t, i) => ({ t: day(i), sub: rain(i).trim(), s: wxT(y.weather_code[i]) + ' ' + R(y.temperature_2m_min[i]) + ' 到 ' + R(y.temperature_2m_max[i]) }))), [['换城市', () => { kyMe('换城市'); return kyRun([{ i: 'weather', nc: 1 }]); }]]);
 	k.appendChild(axEl('kysrc', '天气数据 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'));
 }
-KY_DO.weather = async function(b, a) { if (a.nc) { const o = KY.cfg.city, l = store.get('rp_kycity'); KY.cfg.city = null; store.del('rp_kycity'); try { return await kyWx(b, {}); } finally { if (!KY.cfg.city && o) KY.cfg.city = o; if (!store.get('rp_kycity') && l) store.set('rp_kycity', l); } } return kyWx(b, a); };
+KY_DO.weather = async function(b, a) { // nc：换城市，没换成的放回原来的
+	if (!a.nc) return kyWx(b, a); const o = KY.cfg.city, l = store.get('rp_kycity'); KY.cfg.city = null; store.del('rp_kycity');
+	try { return await kyWx(b, {}); } finally { if (!KY.cfg.city) { KY.cfg.city = o; if (!store.get('rp_kycity') && l) store.set('rp_kycity', l); } }
+};
+
+/* ---- 新闻：只有标题、来源、时间，点了去原网站看（路由器去拿，src/mcp/56-kynews.uc）---- */
+const NW_C = [['top', '要闻'], ['now', '最新'], ['world', '国际'], ['tech', '科技'], ['hk', '港台'], ['fin', '财经'], ['soc', '社会']], nwT = (c) => (NW_C.find((x) => x[0] === c) || NW_C[0])[1];
+const nwAgo = (t) => { const s = Date.now() / 1000 - t; if (!t) return ''; if (s < 3600) return s < 60 ? '刚刚' : Math.round(s / 60) + ' 分钟前'; if (s < 86400) return Math.round(s / 3600) + ' 小时前'; const d = new Date(t * 1000); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; };
+const nwRow = (x) => { const m = [x[2], nwAgo(x[3])].filter(Boolean).join(' · '), i = `<b>${esc(x[0])}</b><small>${esc(m)}</small>`; return /^https:\/\/[!-~]+$/.test(x[1]) ? `<a class="nwr" href="${esc(x[1])}" target="_blank" rel="noopener noreferrer">${i}</a>` : `<div class="nwr">${i}</div>`; };
+// l：[[标题, 网址, 来源, 秒]…]，存对话、刷新以后也用它画（42-ktalk.js）
+function nwEl(t, l, bad) {
+	const N = 6, e = axEl('kycd kynw', `<h4>${esc(t)}</h4><div class="nwl">${l.slice(0, N).map(nwRow).join('')}</div>` + (bad ? `<p class="kysrc">${esc(bad)}</p>` : '')); e._nw = { t, l, bad }; e.dataset.sec = '新闻标题没带';
+	if (l.length > N) { const g = axEl('kybs', kyBt('显示更多', () => axGrowBox(e, () => { e.querySelector('.nwl').insertAdjacentHTML('beforeend', l.slice(N).map(nwRow).join('')); g.remove(); }))); e.querySelector('.nwl').after(g); } return e;
+}
+const kyNwB = (w) => [`搜索${w}新闻`, () => { window.open('https://www.bing.com/news/search?q=' + encodeURIComponent(w + ' 新闻'), '_blank', 'noopener,noreferrer'); }];
+KY_DO.news = async function(b, a) {
+	let w = a.q || '';
+	if (a.c === 'local') { const c = wxGet(); if (c && c.n !== WX_HERE) w = c.n.length > 2 ? c.n.replace(/市$/, '') : c.n; else { w = await wxWhich(b, { t: '看哪个城市的新闻？', here: false }); if (!w) return false; } }
+	if (a.c === 'local' || a.c === 'find') { kyTx(b, w + '的新闻我这里没有，可以在浏览器里看'); return kyChips(b, [kyNwB(w), kySayB('要闻', '今天有什么新闻')]); }
+	const c = a.c || 'top'; let r = null; try { r = await kyDo(b, '正在获取新闻', () => P('kg_news', { c }, 60000)); } catch (e) {}
+	const seen = new Set(), L = ((r && r.l) || []).map((x) => [String(x.t || ''), String(x.u || ''), String(x.s || ''), Math.floor((Date.parse(x.d) || 0) / 1000)]).filter((x) => { const k = x[0].replace(/\s/g, ''); if (!k || seen.has(k) || (x[3] && Date.now() / 1000 - x[3] > 7 * 86400)) return false; seen.add(k); return true; }).sort((x, y) => y[3] - x[3]).slice(0, 20);
+	if (!L.length) { kyErr(b, '新闻获取失败 请稍后重试', { i: 'news', c }); return false; }
+	const bad = (r.bad || []).join('、'); kyAdd(b, nwEl(nwT(c), L, bad ? bad + ' 暂时无法访问' : ''));
+	kyChips(b, [a.q && kyNwB(a.q), ...NW_C.slice(0, 5).filter((x) => x[0] !== c).map((x) => kySayB(x[1], x[1] + '新闻'))]);
+};
 
 /* ---- 百科 ---- */
 async function wkFind(q) {

@@ -43,6 +43,7 @@ function tkOne(e) {
 	if (has('kyh')) return { h: tkT(e) };
 	if (has('axer')) return { e: tkT(q('b')), d: tkT(q('.muted')) };
 	if (has('axok')) { const p = e.querySelectorAll('.kyp'); return { q: tkT(q('h4')), v: has('off') && p.length ? tkT(p[p.length - 1]) : '', ...(p.length > (has('off') ? 1 : 0) ? { w: tkT(p[0]) } : {}) }; }
+	if (has('kynw') && e._nw) return { nw: e._nw.l, h2: e._nw.t, ...(e._nw.bad ? { m: e._nw.bad } : {}) };
 	if (has('kykb')) return { k: tkT(q('h4')), s: tkL(q('.kbx')).slice(0, 4000), ...(q('.kysrc') ? { m: tkT(q('.kysrc')) } : {}), ...(e.dataset.sec ? { z: e.dataset.sec } : {}) };
 	const g = [...e.querySelectorAll('[data-p],[data-q]')].map((b) => (b.dataset.p ? [tkT(b), b.dataset.p] : [tkT(b), '', b.dataset.q]));
 	if (has('kych')) { const l = [...e.querySelectorAll('.btn')]; return l.length && l.every((b) => b.disabled) ? { c: l.map(tkT), i: l.findIndex((b) => b.classList.contains('primary')) } : g.length ? { g } : null; }
@@ -84,6 +85,7 @@ function tkEl(o, b0) {
 		if (o.o) c.insertBefore(axEl('kyout', `<pre>${esc(o.o)}</pre>`), c.querySelector('.kybs')); if (o.m) c.appendChild(axEl('kysrc', esc(o.m)));
 		if (o.y && Array.isArray(o.y.a) && Array.isArray(o.y.z) && [...o.y.a, ...o.y.z].every(Array.isArray)) lyPicEl(c, o.y); return c;
 	}
+	if (Array.isArray(o.nw)) return nwEl(String(o.h2 || '要闻'), o.nw.filter(Array.isArray).slice(0, 20).map((x) => [String(x[0] || ''), String(x[1] || ''), String(x[2] || ''), +x[3] || 0]), o.m ? String(o.m) : '');
 	if (o.k != null) { const c = kbEl({ q: o.k, a: o.s }); if (String(o.s).length > 200) kbCut(c); if (o.m) c.appendChild(axEl('kysrc', esc(o.m))); if (o.z) c.dataset.sec = String(o.z); return c; } // 百科是别人写的，照旧不带给 AI
 	if (Array.isArray(o.c)) { const c = axEl('kych', o.c.map((t, i) => `<button type="button" class="btn sm${i === o.i ? ' primary' : ''}" disabled>${esc(t)}</button>`).join('')); return c; }
 	if (o.g) return go.length ? axEl('kych', go.map((x) => kyBt(x[0], x[1])).join('')) : null;

@@ -1540,6 +1540,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kybar{flex:1;min-width:24px;height:6px;border-radius:9px;background:var(--fill);overflow:hidden}.kybar i{display:block;height:100%;border-radius:9px;background:var(--brand);animation:kybar .5s cubic-bezier(.2,.7,.3,1) both;transform-origin:0 50%}@keyframes kybar{from{transform:scaleX(0)}}
 .kybs{display:flex;flex-wrap:wrap;gap:8px;padding:9px 0 10px}.kyout pre{margin:0 0 12px;padding:10px 12px;border-radius:11px;background:var(--fill);font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
 .kykb h4{margin:11px 0 2px;font-size:15.5px;line-height:1.4;text-wrap:pretty}.kbx{padding:0 0 11px;font-size:14.5px;line-height:1.62;overflow-wrap:anywhere;position:relative}.kbx p{margin:6px 0 0}.kbx ul{margin:6px 0 0;padding:0;list-style:none}.kbx li{position:relative;padding-left:17px;margin-top:4px}.kbx li::before{content:"";position:absolute;left:4px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.65}.kbx li[data-n]{padding-left:21px}.kbx li[data-n]::before{content:attr(data-n);left:0;top:0;width:auto;height:auto;border-radius:0;background:none;color:var(--muted);opacity:1;font-weight:600;font-variant-numeric:tabular-nums}.kbx code{font:13px/1.5 var(--mono);background:var(--fill);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}.kbx.cut{max-height:210px;overflow:hidden;padding-bottom:0;-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}
+.kynw h4{margin:11px 0 2px;font-size:15.5px}.nwr{display:block;padding:10px 0;color:var(--text);text-decoration:none;border-top:1px solid var(--line)}.nwr:first-child{border-top:0}.nwr b{display:block;font-size:14.5px;font-weight:600;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}.nwr small{display:block;font-weight:400;margin-top:3px;font-size:12px;color:var(--muted)}
 .kysrc{padding:0 0 10px;font-size:12px;color:var(--muted)}.kysrc a{font-weight:500}.kybs+.kysrc{margin-top:-2px}
 .kyp{margin:5px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.axok.off{box-shadow:var(--shadow);opacity:.7}.axok{transition:box-shadow .25s,opacity .25s}
 .kywhat{border:0;background:none;padding:4px 2px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;margin-left:auto}.axft>.kywhat.hidden{display:none}.send.kyrun{opacity:.55}.chin button[hidden]{display:none}
@@ -14079,6 +14080,7 @@ const KG_I = {
 	delay: { k: 't', n: '测节点延迟', p: 'proxy', x: ['测一下节点', '节点延迟多少', '哪个节点最快'] },
 	site: { k: 't', n: '网站打得开吗', p: 'home', x: ['Google 能打开吗', '测一下 YouTube', 'ChatGPT 能用吗'] },
 	weather: { k: 't', n: '天气', p: 'aic', x: ['今天天气怎么样', '明天会下雨吗'] },
+	news: { k: 't', n: '新闻', p: 'aic', x: ['今天有什么新闻', '国际新闻', '科技新闻'] },
 	wiki: { k: 't', n: '查百科', p: 'aic', x: ['百科一下光猫', '什么是 IPv6'] },
 	qr: { k: 't', n: '认二维码', p: 'aic', x: ['认一下二维码', '扫一扫'] },
 	slow: { k: 't', n: '查网为什么慢', p: 'ndiag', x: ['网好卡', '网速慢怎么回事', '电视看视频老卡', '打游戏延迟高'] },
@@ -14277,6 +14279,7 @@ function kgRule(c, F, ctx) {
 	// 有人难过、想不开：放最前面，认真回，不开玩笑
 	if (/不想活|活不下去|想死(?!机)|想自杀|自杀|自残|伤害自己|想不开|结束(?:自己的?)?生命|活着(?:好|真)?(?:累|没意思|没意义)|撑不下去/.test(F.raw)) return D('care', { hard: 1 });
 	if (/(?:我)?(?:好|很|太|真|有点|特别)?(?:难过|伤心|想哭|崩溃|抑郁|焦虑|绝望|孤独|孤单|委屈)(?:了|啊|呀)*$/.test(F.raw) && !hasDev) return D('care');
+	{ const nw = kgNews(kgNorm(F.raw).replace(/\s+/g, '')); if (nw && nw.c !== 'find') return D('news', nw); }
 	// 上网搜
 	{ const w = /^(?:帮我|给我|你|请|麻烦|能否|可以)*(?:上网|联网|在网上|去网上|网上|用?(?:百度|google|必应|bing|浏览器))?(?:搜索|搜一搜|搜一?下|搜搜|搜|查一?下资料|百度一下|百度)[:： ]*(.*)$/.exec(F.raw); if (w && !/^(?:动作|设备|蓝牙|wifi|信号|附近)/.test(w[1]) && !h(/能|可以|打开|打不开|吗$/)) return D('web', { q: w[1].replace(/(?:吧|谢谢|好吗)$/, '').trim() }); }
 	// 闲聊：t 是哪一类，回什么在 42-kaguya.js
@@ -14658,6 +14661,17 @@ function kgWx(s, ctx) {
 	let c = s.replace(/[?？.。!！,，~]/g, '').replace(/(?:请问|请|帮我|给我|麻烦|你|知道|告诉我|看一?下|看看|查一?下|查查|查|看|问一下|想知道|我想|我要|我|能不能|可以|一下)/g, '').replace(/大后天|后天|明天|明日|今天|今日|今晚|明晚|明早|早上|上午|中午|下午|晚上|夜里|现在|这两天|这几天|最近|未来|几天|一周|周末|这周|下周|本地|当地|外面|这边|这里|那边|那里|家里|出门/g, '').replace(/(?:的)?(?:天气|气温|温度)(?:预报|情况)?|(?:会|要|有没有|有|还)?下(?:[不没]下)?[雨雪](?:吗|没)?|降温|升温|来了?没?(?:有)?$|(?:要|用|需要)?(?:不要|不用)?带伞|刮?台风|几级风|刮风|雾霾|几度|多少度|(?:会|很)?[冷热](?:不[冷热])?|凉快?|穿(?:什么|几件)(?:衣服)?/g, '').replace(/怎么样|怎样|如何|咋样|好不好|好吗|什么样|是什么|多少|会不会|是不是|要不要|是|会|吗|呢|吧|啊|呀|了|的|不|换个?|换成|换到|改成|改为|设成|设为|设置|默认|城市|成|到|有|大|小/g, '');
 	if (/^[\u4e00-\u9fff]{2,8}$/.test(c)) o.city = c; else if (/^[a-z]{3,20}$/.test(c)) o.city = c; else if (c.length > 1) return sure && c.length < 3 ? o : null; if (set && !o.city) o.nc = 1; return o;
 }
+// 新闻：分类（top 要闻 now 最新 world 国际 tech 科技 hk 港台 fin 财经 soc 社会）；当地的、别的说法给 q，页面上给搜索按钮。说的是某个新闻 App、网站打不开走哪的不算
+const KG_NWC = [['world', /国际|世界|国外|海外|外国|全球/], ['tech', /科技|数码|互联网|手机圈|it(?=新闻|资讯)/], ['hk', /港台|香港|港澳|台湾|大中华/], ['fin', /财经|经济|股市|金融/], ['soc', /社会/], ['now', /最新|刚刚|实时|即时|刚才|滚动/]];
+function kgNews(s) {
+	s = s.replace(/新聞/g, '新闻').replace(/資訊/g, '资讯').replace(/頭條/g, '头条').replace(/國際/g, '国际').replace(/臺灣|台灣/g, '台湾').replace(/最近發生/g, '最近发生');
+	if (!/新闻|头条|时事|资讯|(?:今天|最近|今日).{0,6}(?:大事|热点)|^(?:最近|今天)?(?:有什么|有没有|有啥)?新鲜事儿?$|热点(?:新闻|事件)|发生.{0,3}大事/.test(s) || /新闻联播|(?:今日头条|腾讯|网易|新浪|搜狐|百度|凤凰)(?:新闻)?|头条(?:app|号|系)|新闻(?:app|客户端|网站|软件|网)|打不开|上不去|进不去|不能看|卡|太慢|代理|直连|分流|屏蔽|禁|不让|不许|限速|下载|卸载|拦|推送|通知|公告|为什么|是什么/.test(s)) return null;
+	const c = KG_NWC.find((x) => x[1].test(s)), w = s.replace(/[?？.。!！，,~]/g, '').replace(/(?:有没有|有什么|有啥|有哪些|给我|帮我|我想|想要|想|我要|要|请|麻烦|看一?下|看看|来点|来条|来几条|来些|播报?|读|说说|讲讲|查一?下|查查|查|搜一?下|搜|看|听|知道|告诉我|今天|今日|最近|现在|昨天|这几天|这周|本周|的|了|吗|呢|吧|啊|一下|新鲜事?|大事件?|重大|重要|发生|什么|热点|热门|新闻|头条|时事|资讯|事件|消息|都|有|是|和|几条)/g, '');
+	if (/当地|本地|附近|这边|我们这|这里|我这/.test(s)) return { c: 'local' };
+	if (c && !(c[0] === 'hk' && /台湾/.test(s))) return { c: c[0] };
+	if (c) return { c: 'hk', q: '台湾' };
+	return /^[\u4e00-\u9fffa-z0-9]{2,8}$/.test(w) ? { c: 'find', q: w } : w ? null : { c: 'top' };
+}
 // 百科：点了名说百科，或者「什么是 X」「X 是什么」「X 是谁」。跟自己家路由器有关的（这个、我家、现在）不算
 function kgWk(text, s, ctx) {
 	let m, w = ''; if (/(?:百科|维基).{0,4}(?:上不去|打不开|进不去|用不了|连不上|能打开|能上|打得开)/.test(s)) return null; if ((m = /^(?:帮我|给我|去|用|在)?(?:百科|维基(?:百科)?)(?:一下|搜一?下|查一?下|搜索|搜|查|上|里|:|：)*(?:什么是)?(.{1,30}?)(?:是(?:什么|谁|啥)(?:意思)?)?$/.exec(s)) || (m = /^(.{1,30}?)(?:的)?(?:百科|维基百科)$/.exec(s))) w = 'wiki';
@@ -14813,6 +14827,7 @@ function kgEasy(text, ctx) {
 	const ly = kgLay(text, ctx); if (ly) return ly;
 	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
 	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
+	const nw = kgNews(s); if (nw) return D('news', nw);
 	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
 	return null;
 }
@@ -15419,7 +15434,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
+	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return kySayB(s, s); })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -15812,6 +15827,7 @@ function tkOne(e) {
 	if (has('kyh')) return { h: tkT(e) };
 	if (has('axer')) return { e: tkT(q('b')), d: tkT(q('.muted')) };
 	if (has('axok')) { const p = e.querySelectorAll('.kyp'); return { q: tkT(q('h4')), v: has('off') && p.length ? tkT(p[p.length - 1]) : '', ...(p.length > (has('off') ? 1 : 0) ? { w: tkT(p[0]) } : {}) }; }
+	if (has('kynw') && e._nw) return { nw: e._nw.l, h2: e._nw.t, ...(e._nw.bad ? { m: e._nw.bad } : {}) };
 	if (has('kykb')) return { k: tkT(q('h4')), s: tkL(q('.kbx')).slice(0, 4000), ...(q('.kysrc') ? { m: tkT(q('.kysrc')) } : {}), ...(e.dataset.sec ? { z: e.dataset.sec } : {}) };
 	const g = [...e.querySelectorAll('[data-p],[data-q]')].map((b) => (b.dataset.p ? [tkT(b), b.dataset.p] : [tkT(b), '', b.dataset.q]));
 	if (has('kych')) { const l = [...e.querySelectorAll('.btn')]; return l.length && l.every((b) => b.disabled) ? { c: l.map(tkT), i: l.findIndex((b) => b.classList.contains('primary')) } : g.length ? { g } : null; }
@@ -15853,6 +15869,7 @@ function tkEl(o, b0) {
 		if (o.o) c.insertBefore(axEl('kyout', `<pre>${esc(o.o)}</pre>`), c.querySelector('.kybs')); if (o.m) c.appendChild(axEl('kysrc', esc(o.m)));
 		if (o.y && Array.isArray(o.y.a) && Array.isArray(o.y.z) && [...o.y.a, ...o.y.z].every(Array.isArray)) lyPicEl(c, o.y); return c;
 	}
+	if (Array.isArray(o.nw)) return nwEl(String(o.h2 || '要闻'), o.nw.filter(Array.isArray).slice(0, 20).map((x) => [String(x[0] || ''), String(x[1] || ''), String(x[2] || ''), +x[3] || 0]), o.m ? String(o.m) : '');
 	if (o.k != null) { const c = kbEl({ q: o.k, a: o.s }); if (String(o.s).length > 200) kbCut(c); if (o.m) c.appendChild(axEl('kysrc', esc(o.m))); if (o.z) c.dataset.sec = String(o.z); return c; } // 百科是别人写的，照旧不带给 AI
 	if (Array.isArray(o.c)) { const c = axEl('kych', o.c.map((t, i) => `<button type="button" class="btn sm${i === o.i ? ' primary' : ''}" disabled>${esc(t)}</button>`).join('')); return c; }
 	if (o.g) return go.length ? axEl('kych', go.map((x) => kyBt(x[0], x[1])).join('')) : null;
@@ -16054,14 +16071,33 @@ async function kbSay(b, q) {
 	const l = r.filter((y) => y.s >= KB_NEAR).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
 }
 
+/* ---- 网址名单：天气、新闻用哪几个网址由官网定（cloud/kysrc.js），路由器转给手机；拿不到用自带的 ---- */
+const KY_SRC = { wx: { f: 'https://api.open-meteo.com/v1/forecast', g: 'https://geocoding-api.open-meteo.com/v1/search' } }, kyUrl = (u) => typeof u === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~/-]*$/.test(u);
+let kySrcP = null;
+const kySrc = () => (kySrcP = kySrcP || Promise.race([P('kg_src', {}, 12000), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => null).then((r) => (r && r.wx && kyUrl(r.wx.f) && kyUrl(r.wx.g) ? r : KY_SRC)));
+
 /* ---- 天气 ---- */
 const WX_T = [[[0], '晴'], [[1], '大致晴'], [[2], '多云'], [[3], '阴'], [[45, 48], '雾'], [[51, 53, 55, 56, 57], '毛毛雨'], [[61, 80], '小雨'], [[63, 81], '中雨'], [[65, 82], '大雨'], [[66, 67], '冻雨'], [[71, 77, 85], '小雪'], [[73], '中雪'], [[75, 86], '大雪'], [[95], '雷雨'], [[96, 99], '雷雨夹冰雹']];
 const wxT = (c) => (WX_T.find((x) => x[0].includes(+c)) || [0, '—'])[1];
 async function kyJson(u, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 12000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
-const wxGet = () => { let v = KY.cfg.city; if (!axOwn()) v = store.get('rp_kycity') || v; const m = /^(.+)\|(-?[\d.]+)\|(-?[\d.]+)$/.exec(v || ''); return m ? { n: m[1], la: +m[2], lo: +m[3] } : null; };
-async function wxSave(c) { const v = c.n.slice(0, 8) + '|' + c.la.toFixed(2) + '|' + c.lo.toFixed(2); if (axOwn()) { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { city: v }), { me }); } else store.set('rp_kycity', v); }
+const WX_HERE = '当前位置'; // 点了「使用当前位置」的：只存这台手机，每次重新取，取不到用上次的
+const wxGet = () => { let v = KY.cfg.city; const l = store.get('rp_kycity'); if (!axOwn() || (l || '').startsWith(WX_HERE)) v = l || v; const m = /^(.+)\|(-?[\d.]+)\|(-?[\d.]+)$/.exec(v || ''); return m ? { n: m[1], la: +m[2], lo: +m[3] } : null; };
+async function wxSave(c) { if (axOwn() && c.n !== WX_HERE) store.del('rp_kycity'); const v = c.n.slice(0, 8) + '|' + c.la.toFixed(2) + '|' + c.lo.toFixed(2); if (axOwn() && c.n !== WX_HERE) { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { city: v }), { me }); } else store.set('rp_kycity', v); }
+// 手机、电脑浏览器自带的定位：要 https；老 App 没有定位权限，不给按钮。坐标只留一位小数（约 10 公里）
+const wxGeo = () => !!navigator.geolocation && window.isSecureContext && (!IN_APP || !verNewer('6.7.0', APP_VER));
+const wxPos = (ms) => new Promise((ok, no) => navigator.geolocation.getCurrentPosition((p) => { const la = +p.coords.latitude.toFixed(1), lo = +p.coords.longitude.toFixed(1); isFinite(la) && isFinite(lo) ? ok({ n: WX_HERE, la, lo }) : no({ code: 2 }); }, no, { enableHighAccuracy: false, maximumAge: 6e5, timeout: ms || 15000 }));
+async function wxHere(b) {
+	try { const c = await kyDo(b, '正在定位', () => wxPos()); await wxSave(c).catch(() => {}); return c; }
+	catch (e) { kyTx(b, e && e.code === 1 ? '未获得定位权限 可在系统设置中开启' : '定位失败'); return null; }
+}
+// 问城市：打字，或者点「使用当前位置」
+async function wxWhich(b, q) {
+	const typed = (t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|新闻|的/g, '').slice(0, 20) || undefined);
+	const v = q.here !== false && wxGeo() ? await kyAsk(b, q.t, [['使用当前位置', WX_HERE]], typed) : (kyTx(b, q.t), await kyWait(typed));
+	if (v !== WX_HERE) return v || null; const c = await wxHere(b); return c || wxWhich(b, { ...q, t: q.t, here: false });
+}
 async function wxCity(b, name) {
-	const q = name.replace(/(?:市|县|区)$/, ''), get = async (n) => ((await kyJson('https://geocoding-api.open-meteo.com/v1/search?count=6&language=zh&format=json&name=' + encodeURIComponent(n))).results || []);
+	const q = name.replace(/(?:市|县|区)$/, ''), get = async (n) => ((await kyJson((await kySrc()).wx.g + '?count=6&language=zh&format=json&name=' + encodeURIComponent(n))).results || []);
 	const l = await kyDo(b, '正在找 ' + name, async () => { let r = await get(name); if (!r.length && q !== name && q.length > 1) r = await get(q); return r; });
 	const seen = new Set(), L = l.map((x) => ({ n: String(x.name || '').slice(0, 20), la: +x.latitude, lo: +x.longitude, s: [x.admin1 !== x.name ? x.admin1 : '', x.country].filter(Boolean).join(' '), p: x.population || 0 })).filter((x) => { const k = x.n + x.s; if (seen.has(k) || !isFinite(x.la) || !isFinite(x.lo)) return false; seen.add(k); return true; }).slice(0, 5);
 	if (!L.length) { kyTx(b, '没找到「' + name + '」，换个写法试试'); return null; } if (L.length === 1 || (L[0].p > 3e5 && L[0].p > (L[1].p || 1) * 8)) return L[0];
@@ -16071,9 +16107,10 @@ async function kyWx(b, a) {
 	let c = null;
 	if (a.city) c = await wxCity(b, a.city); else c = wxGet();
 	if (!c && a.city) return false;
-	if (!c) { kyTx(b, '看哪个城市？'); const t = await kyWait((t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|的/g, '').slice(0, 20) || undefined)); if (!t) return false; c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); }
+	if (!c) { const t = await wxWhich(b, { t: '看哪个城市？' }); if (!t) return false; if (t.la != null) c = t; else { c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); } }
+	else if (c.n === WX_HERE && !a.city && wxGeo()) { const p = await kyDo(b, '正在定位', () => wxPos(4000)).catch(() => null); if (p) { c = p; wxSave(c).catch(() => {}); } }
 	else if (a.city && a.set) await wxSave(c);
-	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', () => kyJson(`https://api.open-meteo.com/v1/forecast?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
+	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', async () => kyJson((await kySrc()).wx.f + `?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
 	const n = d && d.current, y = d && d.daily; if (!n || !y || !Array.isArray(y.time)) { kyErr(b, '天气现在查不到 可能是网络不通', { i: 'weather', city: a.city }); return false; }
 	const R = (x) => Math.round(+x) + '°', day = (i) => (i === 0 ? '今天' : i === 1 ? '明天' : i === 2 ? '后天' : '周' + '日一二三四五六'[new Date(y.time[i] + 'T12:00:00').getDay()]), rain = (i) => { const p = +(y.precipitation_probability_max || [])[i]; return p >= 20 ? ' 下雨 ' + p + '%' : ''; };
 	const at = Math.min(+a.day || 0, y.time.length - 1);
@@ -16081,7 +16118,31 @@ async function kyWx(b, a) {
 	const k = kyCard(b, [{ t: c.n + ' ' + R(n.temperature_2m), sub: wxT(n.weather_code) + ' 体感 ' + R(n.apparent_temperature), s: '湿度 ' + Math.round(+n.relative_humidity_2m) + '%' }].concat(y.time.slice(0, 4).map((t, i) => ({ t: day(i), sub: rain(i).trim(), s: wxT(y.weather_code[i]) + ' ' + R(y.temperature_2m_min[i]) + ' 到 ' + R(y.temperature_2m_max[i]) }))), [['换城市', () => { kyMe('换城市'); return kyRun([{ i: 'weather', nc: 1 }]); }]]);
 	k.appendChild(axEl('kysrc', '天气数据 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'));
 }
-KY_DO.weather = async function(b, a) { if (a.nc) { const o = KY.cfg.city, l = store.get('rp_kycity'); KY.cfg.city = null; store.del('rp_kycity'); try { return await kyWx(b, {}); } finally { if (!KY.cfg.city && o) KY.cfg.city = o; if (!store.get('rp_kycity') && l) store.set('rp_kycity', l); } } return kyWx(b, a); };
+KY_DO.weather = async function(b, a) { // nc：换城市，没换成的放回原来的
+	if (!a.nc) return kyWx(b, a); const o = KY.cfg.city, l = store.get('rp_kycity'); KY.cfg.city = null; store.del('rp_kycity');
+	try { return await kyWx(b, {}); } finally { if (!KY.cfg.city) { KY.cfg.city = o; if (!store.get('rp_kycity') && l) store.set('rp_kycity', l); } }
+};
+
+/* ---- 新闻：只有标题、来源、时间，点了去原网站看（路由器去拿，src/mcp/56-kynews.uc）---- */
+const NW_C = [['top', '要闻'], ['now', '最新'], ['world', '国际'], ['tech', '科技'], ['hk', '港台'], ['fin', '财经'], ['soc', '社会']], nwT = (c) => (NW_C.find((x) => x[0] === c) || NW_C[0])[1];
+const nwAgo = (t) => { const s = Date.now() / 1000 - t; if (!t) return ''; if (s < 3600) return s < 60 ? '刚刚' : Math.round(s / 60) + ' 分钟前'; if (s < 86400) return Math.round(s / 3600) + ' 小时前'; const d = new Date(t * 1000); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; };
+const nwRow = (x) => { const m = [x[2], nwAgo(x[3])].filter(Boolean).join(' · '), i = `<b>${esc(x[0])}</b><small>${esc(m)}</small>`; return /^https:\/\/[!-~]+$/.test(x[1]) ? `<a class="nwr" href="${esc(x[1])}" target="_blank" rel="noopener noreferrer">${i}</a>` : `<div class="nwr">${i}</div>`; };
+// l：[[标题, 网址, 来源, 秒]…]，存对话、刷新以后也用它画（42-ktalk.js）
+function nwEl(t, l, bad) {
+	const N = 6, e = axEl('kycd kynw', `<h4>${esc(t)}</h4><div class="nwl">${l.slice(0, N).map(nwRow).join('')}</div>` + (bad ? `<p class="kysrc">${esc(bad)}</p>` : '')); e._nw = { t, l, bad }; e.dataset.sec = '新闻标题没带';
+	if (l.length > N) { const g = axEl('kybs', kyBt('显示更多', () => axGrowBox(e, () => { e.querySelector('.nwl').insertAdjacentHTML('beforeend', l.slice(N).map(nwRow).join('')); g.remove(); }))); e.querySelector('.nwl').after(g); } return e;
+}
+const kyNwB = (w) => [`搜索${w}新闻`, () => { window.open('https://www.bing.com/news/search?q=' + encodeURIComponent(w + ' 新闻'), '_blank', 'noopener,noreferrer'); }];
+KY_DO.news = async function(b, a) {
+	let w = a.q || '';
+	if (a.c === 'local') { const c = wxGet(); if (c && c.n !== WX_HERE) w = c.n.length > 2 ? c.n.replace(/市$/, '') : c.n; else { w = await wxWhich(b, { t: '看哪个城市的新闻？', here: false }); if (!w) return false; } }
+	if (a.c === 'local' || a.c === 'find') { kyTx(b, w + '的新闻我这里没有，可以在浏览器里看'); return kyChips(b, [kyNwB(w), kySayB('要闻', '今天有什么新闻')]); }
+	const c = a.c || 'top'; let r = null; try { r = await kyDo(b, '正在获取新闻', () => P('kg_news', { c }, 60000)); } catch (e) {}
+	const seen = new Set(), L = ((r && r.l) || []).map((x) => [String(x.t || ''), String(x.u || ''), String(x.s || ''), Math.floor((Date.parse(x.d) || 0) / 1000)]).filter((x) => { const k = x[0].replace(/\s/g, ''); if (!k || seen.has(k) || (x[3] && Date.now() / 1000 - x[3] > 7 * 86400)) return false; seen.add(k); return true; }).sort((x, y) => y[3] - x[3]).slice(0, 20);
+	if (!L.length) { kyErr(b, '新闻获取失败 请稍后重试', { i: 'news', c }); return false; }
+	const bad = (r.bad || []).join('、'); kyAdd(b, nwEl(nwT(c), L, bad ? bad + ' 暂时无法访问' : ''));
+	kyChips(b, [a.q && kyNwB(a.q), ...NW_C.slice(0, 5).filter((x) => x[0] !== c).map((x) => kySayB(x[1], x[1] + '新闻'))]);
+};
 
 /* ---- 百科 ---- */
 async function wkFind(q) {

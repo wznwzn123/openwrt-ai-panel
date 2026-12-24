@@ -30,6 +30,7 @@ import { installHotRo, HR_KEY } from './hotro.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
 import { SPLIT_APPS, SPLIT_V } from './split-data.js';
+import { KYSRC } from './kysrc.js';
 import { IPS_ORGS, IPS_V, IPS_AT } from './ips-data.js';
 
 let APPS_JSON = null, IPS_JSON = null; // /api/apps、/api/apps/ips 的回复（第一次用到才拼）
@@ -1813,6 +1814,8 @@ export async function hubFetch(req, env) {
 		APPS_JSON ??= JSON.stringify({ ok: true, v: APPS_V, bv: SPLIT_V, b: SPLIT_APPS, src: 'https://github.com/v2fly/domain-list-community (MIT)', cats: APPS_CATS, apps: APPS });
 		return new Response(req.method === 'HEAD' ? null : APPS_JSON, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', etag: tag, 'access-control-allow-origin': '*' } });
 	}
+	// 6.7 かぐや 查资料用的网址（天气、新闻 RSS）：路由器一天来拿一次，换网址不用更新面板
+	if (p === '/api/kysrc' && (req.method === 'GET' || req.method === 'HEAD')) return new Response(req.method === 'HEAD' ? null : JSON.stringify({ ok: true, ...KYSRC }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*' } });
 	// 6.1「服务器地址 → 公司 / App」公开表（上网统计「按服务器地址认 App」，用户 11/30 18:45）：面板打开一台设备、有对不上网址的地址时，经路由器拿一次，
 	// 对照在手机上做，什么都不传上来。地址段来自 ipverse/as-ip-blocks（CC0）
 	if (p === '/api/apps/ips' && (req.method === 'GET' || req.method === 'HEAD')) {

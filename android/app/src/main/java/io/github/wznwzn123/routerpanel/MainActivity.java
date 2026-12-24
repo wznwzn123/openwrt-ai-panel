@@ -140,6 +140,18 @@ public class MainActivity extends AppCompatActivity {
         fileCb = null;
     });
 
+    // 6.7 面板里查天气点「使用当前位置」：系统弹窗问一次，只要大概位置（用户 12/25 03:5x）。只给面板那一页，别的网页不给
+    private android.webkit.GeolocationPermissions.Callback geoCb;
+    private String geoFrom;
+    private final ActivityResultLauncher<String> geoAsk = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
+        if (geoCb != null) geoCb.invoke(geoFrom, Boolean.TRUE.equals(ok), false);
+        geoCb = null;
+    });
+    private boolean geoOk(String origin) {
+        Uri o = Uri.parse(String.valueOf(origin)), u = Uri.parse(String.valueOf(site.getUrl()));
+        return "https".equals(o.getScheme()) && o.getHost() != null && o.getHost().equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/panel");
+    }
+
     // 6.4 面板里跟 AI 对话点「拍照」：直接打开相机，拍完的照片给网页（用户 12/23 17:2x：图片、视频、文件安卓、苹果、电脑都要适配）。
     // 清单里写了相机权限（扫码用的），所以没给权限时要先问，不然打开相机会被系统拒绝
     private Uri camUri;
@@ -447,6 +459,14 @@ public class MainActivity extends AppCompatActivity {
             @Override public void onPageStarted(WebView v, String url, Bitmap fav) { local522 = false; if (edge) { edge = false; barColor = 0; layoutBars(); } }
         });
         site.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                if (!geoOk(origin)) { cb.invoke(origin, false, false); return; }
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+                if (geoCb != null) geoCb.invoke(geoFrom, false, false);
+                geoCb = cb; geoFrom = origin;
+                geoAsk.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+            }
+            @Override public void onGeolocationPermissionsHidePrompt() { geoCb = null; }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
