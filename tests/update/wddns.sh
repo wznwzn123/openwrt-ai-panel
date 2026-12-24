@@ -101,7 +101,7 @@ ok '本机超时就不再换域名试（省时间）' '! grep -q "www.qq.com 127
 ns 192.168.1.1 timeout
 run d
 ok '本机、局域网地址都超时：两轮后报 DNS 不通' '[ "$(st d DNS)" = down ]'
-ok '记录写清楚：「DNS 解析失败：外网是通的，dnsmasq 没回应」' 'evl d | grep -q "DNS 解析失败：外网是通的，dnsmasq 没回应"'
+ok '记录写清楚：「DNS 解析失败：外网是通的，dnsmasq 没回应」' 'evl d | grep -q "DNS 解析失败 外网正常 dnsmasq 无响应"'
 ok '原因：本机超时、局域网地址超时、53 端口是 dnsmasq（不含 IP）' 'evl d | grep -q "本机超时 局域网地址超时 · 53 端口 dnsmasq" && ! evl d | grep -q "192.168.1.1"'
 ok '记录带上 dnsmasq 的日志' 'evl d | grep -q "failed to send packet"'
 beat d
@@ -112,23 +112,23 @@ ok '状态文件能被面板读（没有分号、引号）' '[ "$(st d DNSW)" = 
 echo '127.0.0.1#7874' > "$W/uci/dhcp.@dnsmasq[0].server"
 udp 53; ns 127.0.0.1 servfail; ns 192.168.1.1 servfail
 run e
-ok 'dnsmasq 转给的 7874 端口没有程序：记录直接说出来' 'evl e | grep -q "dnsmasq 转给的 7874 端口没有程序在听" && evl e | grep -q "本机回了出错"'
+ok 'dnsmasq 转给的 7874 端口没有程序：记录直接说出来' 'evl e | grep -q "dnsmasq 转给的 7874 端口无程序监听" && evl e | grep -q "本机返回错误"'
 udp 53 7874
 run e2
-ok '7874 有程序（clash）但回了出错：写「dnsmasq 回了出错」和转给了谁' 'evl e2 | grep -q "dnsmasq 回了出错" && evl e2 | grep -q "转给 7874 端口（clash）"'
+ok '7874 有程序（clash）但回了出错：写「dnsmasq 回了出错」和转给了谁' 'evl e2 | grep -q "dnsmasq 返回错误" && evl e2 | grep -q "转给 7874 端口（clash）"'
 ok 'SERVFAIL 时两个域名都试了' 'grep -q "www.qq.com 127.0.0.1" "$W/ns.calls"'
 rm -f "$W/uci/dhcp.@dnsmasq[0].server"
 
 # ---- 6. 53 端口没有程序 ----
 udp; ns 127.0.0.1 timeout; ns 192.168.1.1 timeout; : > "$W/netstat"
 run f
-ok '53 端口没程序、DHCP 照常发路由器地址：报「家里设备问不到 DNS」' '[ "$(st f DNS)" = down ] && evl f | grep -q "53 端口没有程序在听，家里设备问不到 DNS"'
+ok '53 端口没程序、DHCP 照常发路由器地址：报「家里设备问不到 DNS」' '[ "$(st f DNS)" = down ] && evl f | grep -q "53 端口无程序监听 家里设备无法查询 DNS"'
 echo '6,192.168.1.2' > "$W/uci/dhcp.lan.dhcp_option"; printf 'nameserver 127.0.0.1\nnameserver 223.5.5.5\n' > "$W/resolv"; ns 223.5.5.5 ok
 run g
 ok 'DHCP 把 DNS 交给了别的设备（旁路由）、路由器上游能解析：不报' '[ "$(st g DNS)" = ok ]'
 ns 223.5.5.5 timeout
 run h
-ok '交给别的设备、上游也不通：报「上游 DNS 没回应」' '[ "$(st h DNS)" = down ] && evl h | grep -q "上游 DNS 没回应"'
+ok '交给别的设备、上游也不通：报「上游 DNS 没回应」' '[ "$(st h DNS)" = down ] && evl h | grep -q "上游 DNS 无响应"'
 rm -f "$W/uci/dhcp.lan.dhcp_option"; echo 1 > "$W/uci/dhcp.lan.ignore"; ns 223.5.5.5 ok
 run i
 ok '这台不发地址（DHCP 关了）、上游能解析：不报' '[ "$(st i DNS)" = ok ]'
@@ -144,23 +144,23 @@ rm -f "$W/small"
 # ---- 8. netstat 看不到程序名（精简固件）：写「DNS 程序」 ----
 printf 'udp        0      0 127.0.0.1:53            0.0.0.0:*\n' > "$W/netstat"; ns 127.0.0.1 timeout; ns 192.168.1.1 timeout
 run k
-ok '看不到程序名：写「DNS 程序没回应」' 'evl k | grep -q "外网是通的，DNS 程序没回应"'
+ok '看不到程序名：写「DNS 程序没回应」' 'evl k | grep -q "外网正常 DNS 程序无响应"'
 evl k > "$W/last"
 
 # ---- 9. 恢复 ----
 ns 127.0.0.1 ok
 run k; beat k
-ok '好了：记「DNS 恢复正常」，原因清空，心跳不再带' '[ "$(st k DNS)" = ok ] && evl k | grep -q "DNS 恢复正常" && [ -z "$(st k DNSW)" ] && grep -q "\"dnsw\":\"\"" "$W/beat.json"'
+ok '好了：记「DNS 恢复正常」，原因清空，心跳不再带' '[ "$(st k DNS)" = ok ] && evl k | grep -q "DNS 已恢复" && [ -z "$(st k DNSW)" ] && grep -q "\"dnsw\":\"\"" "$W/beat.json"'
 
 # ---- 9b. 关了 IPv6 的固件（没有 /proc/net/udp6）：照样认出 53 端口有程序 ----
 printf 'udp        0      0 127.0.0.1:53            0.0.0.0:*                           1234/dnsmasq\n' > "$W/netstat"
 udp 53; rm -f "$W/udp6"; ns 127.0.0.1 timeout; ns 192.168.1.1 timeout
 run m
-ok '没有 udp6 文件：不误报「53 端口没有程序」，写「dnsmasq 没回应」' 'evl m | grep -q "外网是通的，dnsmasq 没回应"'
+ok '没有 udp6 文件：不误报「53 端口没有程序」，写「dnsmasq 没回应」' 'evl m | grep -q "外网正常 dnsmasq 无响应"'
 # ---- 9c. 本机连不上（只听局域网地址的程序）、局域网也不通 ----
 ns 127.0.0.1 crefused
 run n
-ok '本机无法连接 原因写「本机连不上」' 'evl n | grep -q "本机连不上 局域网地址超时"'
+ok '本机无法连接 原因写「本机连不上」' 'evl n | grep -q "本机无法连接 局域网地址超时"'
 
 # ---- 10. 没联网时不查 DNS（外网都不通时报的是外网） ----
 rm -f "$W/ns.calls"; ns 127.0.0.1 timeout

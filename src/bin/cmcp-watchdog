@@ -113,11 +113,11 @@ nsq() { # nsq 服务器 域名 → 0 = 解析出来了；NSR = 不通的样子�
 	[ "$NST" = 0 ] && o=$(timeout ${WD_NSTO:-5} nslookup "$2" "$1" 2>&1)
 	if printf '%s\n' "$o" | grep -q '^Name:'; then NSR=ok; return 0; fi
 	case "$o" in
-		*NXDOMAIN*) NSR='说没有这个域名' ;;
-		*SERVFAIL*) NSR='回了出错' ;;
-		*REFUSED*) NSR='拒绝了' ;;
-		*"onnection refused"*) NSR='连不上' ;;
-		*"No answer"*|*"Can't find"*) NSR='没给地址' ;;
+		*NXDOMAIN*) NSR='域名不存在' ;;
+		*SERVFAIL*) NSR='返回错误' ;;
+		*REFUSED*) NSR='拒绝查询' ;;
+		*"onnection refused"*) NSR='无法连接' ;;
+		*"No answer"*|*"Can't find"*) NSR='未返回地址' ;;
 		*) NSR='超时' ;;
 	esac
 	return 1
@@ -150,18 +150,18 @@ p_dns() {
 		# 53 端口上没有程序：DHCP 把 DNS 交给了别的设备（dhcp_option 6）或这台不发地址，就看路由器自己的上游
 		if uci -q get dhcp.lan.dhcp_option 2>/dev/null | grep -qE '(^| )6,' || [ "$(uci -q get dhcp.lan.ignore 2>/dev/null)" = 1 ]; then
 			for s in $(awk '$1 == "nameserver" && $2 !~ /^(127\.|::1$)/ { print $2 }' ${WD_RESOLV:-/etc/resolv.conf} 2>/dev/null | head -n 2); do nsq2 "$s" && return 0; done
-			DNSN='上游 DNS 无响应'; DNSW="$r · 53 端口没有程序 · 上游$NSR"; return 1
+			DNSN='上游 DNS 无响应'; DNSW="$r · 53 端口无程序 · 上游$NSR"; return 1
 		fi
-		DNSN='53 端口无程序监听 家里设备无法查询 DNS'; DNSW="$r · 53 端口没有程序"; return 1
+		DNSN='53 端口无程序监听 家里设备无法查询 DNS'; DNSW="$r · 53 端口无程序"; return 1
 	fi
 	p=$(uprog 53); [ -n "$p" ] || p='DNS 程序'
 	# 程序名是英文时后面空一格（「dnsmasq 没回应」「DNS 程序没回应」）
 	local q="$p"; case "$p" in *[A-Za-z0-9]) q="$p " ;; esac
-	case "$r" in *超时*) n="${q}没回应" ;; *出错*) n="${q}回了出错" ;; *拒绝*) n="${q}拒绝了查询" ;; *) n="${q}解析不出来" ;; esac
-	DNSW="$r · 53 端口：$p"
+	case "$r" in *超时*) n="${q}无响应" ;; *返回错误*) n="${q}返回错误" ;; *拒绝*) n="${q}拒绝了查询" ;; *) n="${q}无法解析" ;; esac
+	DNSW="$r · 53 端口 $p"
 	for f in $(dfwd); do
 		if uhas "$f"; then s=$(uprog "$f"); DNSW="$DNSW · 转给 $f 端口（${s:-有程序}）"
-		else DNSW="$DNSW · 转给的 $f 端口没有程序"; n="${q}转给的 $f 端口无程序监听"; fi
+		else DNSW="$DNSW · 转给的 $f 端口无程序"; n="${q}转给的 $f 端口无程序监听"; fi
 	done
 	DNSN=$n
 	return 1
@@ -495,7 +495,7 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 			# 第 2 次检查还不行才算断（避免一瞬间的抖动）
 			if [ "$TUN" = ok ] && [ "$TFAIL" -ge 2 ]; then
 				TUN=down; TUN_T=$((t - INTERVAL)); TCAUSE=$cause
-				case "$cause" in 宽带断开|外网不通) det="跟着$cause一起断的，网络恢复后隧道会自己连回来" ;; *) det=$(tunlog) ;; esac
+				case "$cause" in 宽带断开|外网不通) det="随$cause断开 网络恢复后隧道自动重连" ;; *) det=$(tunlog) ;; esac
 				ev err tunnel "隧道断开 $cause（期间面板和 AI 无法连接路由器）" "$det"
 			fi
 			[ "$TUN" != ok ] && [ "$NET" = ok ] && [ "$TCAUSE" != "$cause" ] && TCAUSE="$TCAUSE → $cause"

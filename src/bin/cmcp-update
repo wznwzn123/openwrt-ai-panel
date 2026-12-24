@@ -239,7 +239,7 @@ run)
 	# 尝鲜版：从指定版本下载（官网 /dl/t/版本/，不行再直连 GitHub 这个版本）；退回正式版：允许装比现在旧的「最新正式版」
 	CH=""
 	case "$2" in
-		beta) echo "$3" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "尝鲜版的版本号不对"; exit 1; }
+		beta) echo "$3" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { state failed "尝鲜版的版本号无效"; exit 1; }
 			CH=beta; BASE="${CMCP_DL:-${HUB:-https://yrlove520.com}/dl}/t/$3"; GH="$GHR/download/$3" ;;
 		stable) CH=stable; CMCP_ALLOW_OLD=1 ;;
 		# 12/06 修复面板（用户点了才做）：下载跟现在同一个版本的安装包（官网 /dl/t/版本/，不行再直连 GitHub 这个版本），照样验签，同版本也装

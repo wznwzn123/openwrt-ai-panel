@@ -48,11 +48,11 @@ s=$(run "$T/evil" "$T/good")
 ok "官网的安装包被换了（校验值也重算了）：签名对不上，不用它，改从 GitHub 下好的" $([ "$s" = rolledback ] && log | grep -q "签名不对：file://$T/evil" ; echo $?) "$s $(msg) $(log | tail -3)"
 # 3. 两边都是假的：不装
 s=$(run "$T/evil" "$T/evil")
-ok "两边签名都不对：不装，提示签名不对" $([ "$s" = failed ] && msg | grep -q '签名不对' ; echo $?) "$s $(msg)"
+ok "两边签名都不对：不装，提示签名不对" $([ "$s" = failed ] && msg | grep -q '签名无效' ; echo $?) "$s $(msg)"
 # 4. 用别的密钥签的（攻击者自己的私钥）：不装
 mk "$T/other" other; sg "$T/other" "$TK2"
 s=$(run "$T/other" "$T/other")
-ok "用别的私钥签的：不装" $([ "$s" = failed ] && msg | grep -q '签名不对' ; echo $?) "$s $(msg)"
+ok "用别的私钥签的：不装" $([ "$s" = failed ] && msg | grep -q '签名无效' ; echo $?) "$s $(msg)"
 # 5. 没有签名文件（攻击者删掉了）：不装
 mk "$T/nosig" nosig
 s=$(run "$T/nosig" "$T/nosig")
@@ -63,7 +63,7 @@ ok "官网拿不到签名、GitHub 有：用 GitHub 的" $([ "$s" = rolledback ]
 # 7. 签名对，但安装包下载坏了（跟校验值对不上）：不装
 mkdir -p "$T/torn"; cp "$T/good/SHA256SUMS" "$T/good/SHA256SUMS.sig2" "$T/torn/"; head -c 100 "$T/good/openwrt-claude-panel-ai-full.tar.gz" > "$T/torn/openwrt-claude-panel-ai-full.tar.gz"
 s=$(run "$T/torn" "$T/torn")
-ok "签名对但安装包不完整：不装，提示校验没通过" $([ "$s" = failed ] && msg | grep -q '校验没通过' ; echo $?) "$s $(msg)"
+ok "签名对但安装包不完整：不装，提示校验没通过" $([ "$s" = failed ] && msg | grep -q '校验失败' ; echo $?) "$s $(msg)"
 # 8. 有 usign 的路由器（OpenWrt 一般都有）：用 usign 验签
 mkdir -p "$T/bin"; printf '#!/bin/sh\nexec node "%s/tests/update/fake-usign.mjs" "$@"\n' "$REPO" > "$T/bin/usign"; chmod 755 "$T/bin/usign"
 s=$(run "$T/evil" "$T/good" PATH="$T/bin:$PATH")
@@ -76,7 +76,7 @@ ok "usign 是坏的（假的也说对）：自检认出来，改用 openssl" $([
 mkdir -p "$T/nossl" "$T/inst"; printf '#!/bin/sh\nexit 1\n' > "$T/nossl/openssl"; chmod 755 "$T/nossl/openssl"
 #   a. 没有软件包管理器、装不了：不更新，说清楚原因（不再只按 SHA256 校验就装）
 s=$(run "$T/good" "$T/good" PATH="$T/nossl:$T/inst:$PATH")
-ok "没有验签工具、也装不了：不更新，说明原因和怎么办" $([ "$s" = failed ] && msg | grep -q '为了安全没有更新' && msg | grep -q 'usign' && ! log | grep -q '只按 SHA256' ; echo $?) "$s $(msg)"
+ok "没有验签工具、也装不了：不更新，说明原因和怎么办" $([ "$s" = failed ] && msg | grep -q '为了安全未更新' && msg | grep -q 'usign' && ! log | grep -q '只按 SHA256' ; echo $?) "$s $(msg)"
 #   b. 有 opkg：自动装上 usign，验签通过后照常更新；假的安装包照样认出来
 printf '#!/bin/sh\necho "opkg $*" >> "%s/opkg.log"\n[ "$1" = install ] && [ "$2" = usign ] && printf "#!/bin/sh\\nexec node %s/tests/update/fake-usign.mjs \\"\\$@\\"\\n" > "%s/inst/usign" && chmod 755 "%s/inst/usign"\nexit 0\n' "$T" "$REPO" "$T" "$T" > "$T/nossl/opkg"; chmod 755 "$T/nossl/opkg"
 s=$(run "$T/evil" "$T/good" PATH="$T/nossl:$T/inst:$PATH")
@@ -84,7 +84,7 @@ ok "没有验签工具、有 opkg：自动装上 usign，用它验签，假的�
 #   c. 装是装上了，但装的工具是坏的（自检过不了）：不更新
 rm -f "$T/inst/usign"; printf '#!/bin/sh\n[ "$1" = install ] && printf "#!/bin/sh\\nexit 0\\n" > "%s/inst/usign" && chmod 755 "%s/inst/usign"\nexit 0\n' "$T" "$T" > "$T/nossl/opkg"
 s=$(run "$T/good" "$T/good" PATH="$T/nossl:$T/inst:$PATH")
-ok "装上的验签工具是坏的（假的也说对）：自检认出来，不更新" $([ "$s" = failed ] && msg | grep -q '为了安全没有更新' ; echo $?) "$s $(msg)"
+ok "装上的验签工具是坏的（假的也说对）：自检认出来，不更新" $([ "$s" = failed ] && msg | grep -q '为了安全未更新' ; echo $?) "$s $(msg)"
 rm -f "$T/inst/usign"
 # 11. 已经是最新版：签名过了才说「已经是最新版」
 printf 'CODE=ai-full\nVER=9.9.9\n' > "$T/root/etc/claude-mcp/version"

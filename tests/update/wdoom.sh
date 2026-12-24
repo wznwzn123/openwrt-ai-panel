@@ -26,7 +26,7 @@ ok '内存耗尽那一段里的 Call trace 不算内核报错' '[ "$(kerr_lines 
 kn=$(dmesg 2>/dev/null | grep -o -i 'killed process [0-9]* ([^)]*)' | tail -n 1 | sed 's/.*(\(.*\))/\1/')
 ok '取到被结束的程序名字 clash' '[ "$kn" = clash ]'
 ok '看门狗里取名字的写法跟这里一样' 'grep -qF "grep -o -i '"'"'killed process [0-9]* ([^)]*)'"'"'" "$WD"'
-ok '标题写「内存不足，系统结束了 …」' 'grep -q "内存不足，系统结束了 \$kl" "$WD"'
+ok '标题写「内存不足，系统结束了 …」' 'grep -q "内存不足 系统结束了 \$kl" "$WD"'
 ok 'clash 写成「代理插件名 内核（clash）」' 'grep -q "clash|mihomo\*|sing-box.*kl=\"\${PXNAME:-代理插件} 内核（\$kn）\"" "$WD"'
 # 后面又来一次跟内存无关的内核报错：照旧算
 cat >> "$W/dmesg" <<'EOF'

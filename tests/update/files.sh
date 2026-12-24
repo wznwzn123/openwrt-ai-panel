@@ -50,7 +50,7 @@ ok "删了网页：报 missing；用户手动添加小工具、改设置、导�
 
 rm -f "$NL"
 F notify
-ok "有改过的：发一条通知（等级 warn、类别 files、名字、点「修复面板」）" $([ "$(nn)" = 1 ] && grep -q '^warn files 面板文件被修改 cmcp-a、index.html 面板出了怪问题可以点「修复面板」' "$NL" ; echo $?) "$(cat "$NL" 2>/dev/null)"
+ok "有改过的：发一条通知（等级 warn、类别 files、名字、点「修复面板」）" $([ "$(nn)" = 1 ] && grep -q '^warn files 面板文件被修改 cmcp-a、index.html 面板异常时可点按「修复面板」' "$NL" ; echo $?) "$(cat "$NL" 2>/dev/null)"
 F notify
 ok "还是这几个：不再通知（看门狗每小时都核对）" $([ "$(nn)" = 1 ] ; echo $?) "$(nn) 条"
 printf '<html>panel</html>\n' > "$R/www-claude-mcp/panel/index.html"
@@ -133,17 +133,17 @@ printf 'VER=9.9.9\nCODE=ai-full\n' > "$D/version"; touch -d '2 hours ago' "$D/ve
 F mark; printf 'evil\n' > "$R/usr/sbin/cmcp-a"; rm -rf "$D/modified"
 SUMS0=$(cat "$D/files.sums")
 rm -f "$ST"; U run repair >/dev/null 2>&1
-ok "修复：下载跟现在同一个版本（官网 /dl/t/v9.9.9/），验签过了走到安装" $(grep -q '"state":"rolledback"' "$ST" && grep -q '修复没成功，已经换回修复前的文件' "$ST" ; echo $?) "$(cat "$ST")"
+ok "修复：下载跟现在同一个版本（官网 /dl/t/v9.9.9/），验签过了走到安装" $(grep -q '"state":"rolledback"' "$ST" && grep -q '修复失败 已恢复修复前的文件' "$ST" ; echo $?) "$(cat "$ST")"
 ok "修复前把改过的存起来" $([ "$(gzip -dc "$D/modified/usr/sbin/cmcp-a.gz" 2>/dev/null)" = evil ] ; echo $?)
 ok "装失败退回：文件换回修复前的（用户改过的那份也回来）" $([ "$(cat "$R/usr/sbin/cmcp-a")" = evil ] ; echo $?) "$(cat "$R/usr/sbin/cmcp-a")"
 ok "装失败退回：校验值也放回去（改过的照样看得出来）" $([ "$(cat "$D/files.sums")" = "$SUMS0" ] && [ "$(F check)" = "changed usr/sbin/cmcp-a" ] ; echo $?) "$(F check)"
 ok "修复失败不记成「更新装失败」" $([ ! -e "$D/upd_fail" ] ; echo $?)
 mkpkg "$T/dl/t/v9.9.9" 9.9.8 "exit 1"
 rm -f "$ST"; U run repair >/dev/null 2>&1
-ok "下载到的不是现在这个版本：不修" $(grep -q '"state":"failed"' "$ST" && grep -q '下载到的是 v9.9.8，不是现在的 v9.9.9，没有修复' "$ST" ; echo $?) "$(cat "$ST")"
+ok "下载到的不是现在这个版本：不修" $(grep -q '"state":"failed"' "$ST" && grep -q '下载到的是 v9.9.8 与当前的 v9.9.9 不同 未修复' "$ST" ; echo $?) "$(cat "$ST")"
 printf 'VER=dev\nCODE=ai-full\n' > "$D/version"
 rm -f "$ST"; U run repair >/dev/null 2>&1
-ok "认不出当前版本（开发版）：不修，说怎么办" $(grep -q '认不出现在是哪个版本' "$ST" ; echo $?) "$(cat "$ST")"
+ok "认不出当前版本（开发版）：不修，说怎么办" $(grep -q '无法识别当前版本' "$ST" ; echo $?) "$(cat "$ST")"
 printf 'VER=9.9.9\nCODE=ai-full\n' > "$D/version"
 mkpkg "$T/dl/t/v9.9.9" 9.9.9 "exit 1"
 # 官网发来的：同一个编号只做一次，结果记下来给心跳报

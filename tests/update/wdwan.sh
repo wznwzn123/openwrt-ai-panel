@@ -128,35 +128,35 @@ ok '多个外网口：有一个连着就正常' '[ "$(st e WAN)" = ok ] && [ "$(
 setup 'wan wan6' 'wan:dhcp:0 wan6:dhcpv6:1' ''
 run f 0 0
 ok '真断了：宽带断开、外网不通' '[ "$(st f WAN)" = down ] && [ "$(st f NET)" = down ] && [ -z "$(st f WANIF)" ]'
-ok '记录：宽带断开（WAN 口无连接）带网口日志' 'evs f | grep -q "宽带断开（WAN 口无连接）" && evs f | grep -q "connectivity loss"'
+ok '记录：宽带断开（WAN 口无连接）带网口日志' 'evs f | grep -q "宽带断开（WAN 口未连接）" && evs f | grep -q "connectivity loss"'
 ok '只管 IPv6 的 wan6 连着不算宽带' '[ "$(st f WAN)" = down ]'
 ok '没有网关的拒绝路由不算默认路由' '[ "$(st f WAN)" = down ]'
 ok '外网不通时不查 DNS' '[ ! -s "$W/ns.calls" ]'
 # 恢复
 setup 'wan wan6' 'wan:dhcp:1 wan6:dhcpv6:1' 'wan 0105A8C0'
 run f
-ok '恢复：记「宽带恢复连接」「外网恢复」' 'evs f | grep -q "宽带恢复连接" && evs f | grep -q "外网恢复" && [ "$(st f WAN)" = ok ] && [ "$(st f WANIF)" = wan ]'
+ok '恢复：记「宽带恢复连接」「外网恢复」' 'evs f | grep -q "宽带已恢复" && evs f | grep -q "外网已恢复" && [ "$(st f WAN)" = ok ] && [ "$(st f WANIF)" = wan ]'
 
 # ---- 7. 普通路由器宽带连着、外网不通：网关用 wan 接口给的 ----
 setup 'wan wan6' 'wan:dhcp:1' 'wan 0105A8C0'
 run g 0 1
-ok '宽带连着上不了外网：写网关（wan 接口给的）' 'evs g | grep -q "宽带连着，但上不了外网" && evs g | grep -q "网关 10.9.8.1 能连上"'
+ok '宽带连着上不了外网：写网关（wan 接口给的）' 'evs g | grep -q "宽带已连接 但无法访问外网" && evs g | grep -q "网关 10.9.8.1 可连接"'
 run g2 0 0
-ok '连不上光猫：写网关' 'evs g2 | grep -q "连不上上级路由器 / 光猫（网关 10.9.8.1 没反应）"'
+ok '连不上光猫：写网关' 'evs g2 | grep -q "无法连接上级路由器或光猫（网关 10.9.8.1 无响应）"'
 
 # ---- 8. 旁路由外网不通：说主路由，网关用默认路由的 ----
 setup 'wan wan6' '' 'br-lan 0101A8C0'
 run h 0 1
-ok '旁路由外网不通：「主路由能连上，但上不了外网」，网关 192.168.1.1' 'evs h | grep -q "主路由能连上，但上不了外网" && evs h | grep -q "网关 192.168.1.1 能连上"'
+ok '旁路由外网不通：「主路由能连上，但上不了外网」，网关 192.168.1.1' 'evs h | grep -q "主路由可连接 但无法访问外网" && evs h | grep -q "网关 192.168.1.1 可连接"'
 ok '旁路由外网不通：宽带不算断' '[ "$(st h WAN)" = ok ] && [ "$(st h NET)" = down ] && ! evs h | grep -q "宽带断开"'
 run h2 0 0
-ok '连不上主路由：写网关和「这台是旁路由」' 'evs h2 | grep -q "连不上主路由（网关 192.168.1.1 没反应）" && evs h2 | grep -q "这台是旁路由"'
+ok '连不上主路由：写网关和「这台是旁路由」' 'evs h2 | grep -q "无法连接主路由（网关 192.168.1.1 无响应）" && evs h2 | grep -q "这台是旁路由"'
 
 # ---- 9. 两条默认路由：取跳数小的 ----
 setup 'wan wan6' '' 'br-lan 0101A8C0' 20
 printf 'br-lan2\t00000000\t0201A8C0\t0003\t0\t0\t5\t00000000\t0\t0\t0\n' >> "$W/route"
 run i 0 0
-ok '两条默认路由取跳数小的那条的网关' 'evs i | grep -q "网关 192.168.1.2 没反应"'
+ok '两条默认路由取跳数小的那条的网关' 'evs i | grep -q "网关 192.168.1.2 无响应"'
 
 # ---- 10. 防火墙里没有叫 wan 的区域、也没有 network.wan：只看默认路由 ----
 printf "firewall.@zone[0]=zone\nfirewall.@zone[0].name='lan'\n" > "$W/uci/show.firewall"; rm -f "$W/uci/network."*.proto "$W/ifs/"*
