@@ -77,7 +77,7 @@ const KG_I = {
 const KG_PG = [['proc', /进程/], ['set', /插件设置/], ['store', /软件中心|装(?:个|一个)?插件|安装插件/], ['apps', /应用管理|插件管理|卸载/], ['split', /分流/], ['subs', /订阅/], ['rules', /规则(?!模式)/], ['black', /不走代理/], ['cfg', /配置文件/], ['ow', /覆写/], ['log', /(?:openclash|代理|插件).*日志/], ['slog', /系统日志|日志/], ['proxy', /节点/], ['usage', /上网统计|上网记录|浏览记录/], ['traf', /流量统计|流量/], ['speed', /测速/], ['wd', /断线记录|掉线记录|通知/], ['auto', /特色功能|自动任务|定时任务/], ['proc', /进程/], ['mon', /实时监控|监控(?=页|面板|$)/], ['conn', /连接/], ['pf', /端口(?:转发|映射)|映射/], ['wan', /上网设置|宽带|拨号|pppoe|dns设置/], ['wisp', /中继|桥接/], ['lanset', /局域网|路由器地址|网关|网段/], ['ndiag', /网络诊断|诊断/], ['oaf', /应用过滤|家长控制/], ['wifi', /wifi/], ['fwup', /固件|刷机|恢复出厂|出厂设置/], ['svcsw', /常用服务|文件共享|samba|ftp|ssh/], ['aic', /ai/], ['me', /我的主页|主页|账号|家人/], ['more', /系统操作|备份|还原/], ['term', /终端|命令行/], ['files', /文件管理/], ['home', /概览|首页/], ['dev', /设备/]];
 const KG_TYPE = [['tablet', /平板|ipad|学习机/], ['phone', /手机|iphone|安卓机/], ['tv', /电视|机顶盒|投影仪?/], ['laptop', /笔记本|macbook/], ['desk', /台式机/], ['pc', /电脑|主机|pc/], ['console', /游戏机|switch|ps[45]|xbox|任天堂/], ['camera', /摄像头|监控|猫眼|门铃/], ['speaker', /音箱|小爱同学|小爱|小度|天猫精灵|homepod/], ['printer', /打印机/], ['watch', /手表|手环/], ['iot', /空调|灯泡|台灯|插座|扫地机(?:器人)?|冰箱|洗衣机|热水器|净化器|窗帘/]];
 const KG_BR = [['a', /苹果/, /iphone|ipad|mac|apple/], ['r', /红米/, /redmi/], ['x', /小米/, /xiaomi|^mi[-\d]|redmi/], ['h', /华为/, /huawei|matepad|matebook/], ['o', /荣耀/, /honor/], ['s', /三星/, /samsung|galaxy/], ['1', /一加/, /oneplus/], ['l', /联想/, /lenovo|thinkpad/], ['d', /戴尔/, /dell/], ['p', /惠普/, /hp/], ['e', /真我/, /realme/], ['n', /任天堂/, /switch|nintendo/], ['y', /索尼/, /ps[45]|sony|playstation/], ['i', /小爱(?:同学)?/, /xiaoai|小爱/]];
-const KG_KID = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|小宝|大宝|二宝/, KG_KIN = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|哥哥|姐姐|老婆|老公|媳妇|爸爸?|妈妈?|爷爷|奶奶|外公|外婆|姥姥|姥爷|室友/;
+const KG_KIDG = /孩子|小孩|宝宝|小朋友|[小大二]宝/, KG_KID = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|小宝|大宝|二宝/, KG_KIN = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|哥哥|姐姐|老婆|老公|媳妇|爸爸?|妈妈?|爷爷|奶奶|外公|外婆|姥姥|姥爷|室友/;
 const KG_SITE = [['google', 'Google', /google/], ['youtube', 'YouTube', /youtube/], ['netflix', 'Netflix', /netflix/], ['chatgpt', 'ChatGPT', /chatgpt/], ['claude', 'Claude', /claude|克劳德/], ['gemini', 'Gemini', /gemini/], ['github', 'GitHub', /github/], ['telegram', 'Telegram', /telegram/], ['twitter', 'X', /twitter/], ['instagram', 'Instagram', /instagram/], ['facebook', 'Facebook', /facebook/], ['tiktok', 'TikTok', /tiktok/], ['disney', 'Disney+', /disney|迪士尼/], ['spotify', 'Spotify', /spotify/], ['steam', 'Steam', /steam/], ['baidu', '百度', /百度/], ['taobao', '淘宝', /淘宝/], ['bili', '哔哩哔哩', /哔哩/], ['wechat', '微信', /微信/]];
 const KG_APP = /抖音|快手|王者荣耀|王者|和平精英|吃鸡|原神|蛋仔派对?|我的世界|迷你世界|短视频|小红书|微博|游戏(?!机)|手游|qq|微信|淘宝|拼多多|哔哩|tiktok|youtube|roblox|爱奇艺|腾讯视频|优酷|看视频|看动画片?|刷视频/;
 const KG_REG = [['香港', /香港|hk|hongkong|港(?=节点|区|线|$)/], ['台湾', /台湾|tw|taiwan|台(?=节点|区|线|$)/], ['日本', /日本|jp|japan|东京|大阪/], ['新加坡', /新加坡|sg|singapore|狮城/], ['美国', /美国|us|america|洛杉矶|圣何塞|西雅图|纽约/], ['韩国', /韩国|kr|korea|首尔/], ['英国', /英国|uk|伦敦/], ['德国', /德国|de(?![a-z])|法兰克福/], ['法国', /法国|巴黎/], ['加拿大', /加拿大/], ['澳大利亚', /澳大利亚|澳洲|悉尼/], ['马来西亚', /马来西亚|大马/], ['泰国', /泰国/], ['越南', /越南/], ['印度', /印度(?!尼)/], ['土耳其', /土耳其/], ['俄罗斯', /俄罗斯/], ['荷兰', /荷兰/], ['菲律宾', /菲律宾/], ['印尼', /印尼|印度尼西亚/]];
@@ -87,7 +87,7 @@ const KG_FIX = [
 	[/wi[\s-]*fi|wlan|无线网络?|无线信号|歪fai|歪fi|wify/g, 'wifi'], [/open[\s-]*clash|小猫咪?(?=插件|软件|$)/g, 'openclash'], [/chat\s*gpt|open\s*ai|\bgpt\b/g, 'chatgpt'], [/you\s*tube|油管|\bytb\b/g, 'youtube'], [/谷歌|咕歌|gugle|\bgoogle\b/g, 'google'], [/奈飞|网飞|netfilx/g, 'netflix'], [/哔哩哔哩|b站|bilibili/g, '哔哩'], [/脸书|\bfb\b/g, 'facebook'], [/推特|\bx\b(?=能|打|上)/g, 'twitter'], [/电报|\btg\b|小飞机/g, 'telegram'], [/\bins\b|\big\b/g, 'instagram'], [/海外抖音|国际版?抖音|抖音国际版|tik\s*tok/g, 'tiktok'],
 	[/i\s*pad/g, 'ipad'], [/i\s*phone|苹果手机/g, 'iphone'], [/mac\s*book/g, 'macbook'], [/smart\s*tv|智慧屏|智能电视|电视机|电视盒子?|\btv\b/g, '电视'], [/平板电脑|平版电?脑?|\bpad\b/g, '平板'], [/游戏主机/g, '游戏机'], [/手提电脑|笔记本电脑|笔电|\blaptop\b/g, '笔记本'], [/桌机|桌面电脑|台式电脑|台式(?!机)/g, '台式机'], [/\bphone\b/g, '手机'],
 	[/延时|时延|ping值|\bping\b/g, '延迟'], [/结点|节电|结电/g, '节点'], [/(换|切|改|挑|选|用|哪|这|那|条|个|的|^)(?:线路|服务器|条?线)(?=$|换|吗|呢|切|最|快|不|好|\s|太|慢|延|挂)/g, '$1节点'], [/重新启动|重新开机|重启动|重开机|重开(?=一下|$)|再启动|\breboot\b|\brestart\b|从新?(?:启动|开机)|重新开/g, '重启'], [/(重启|撤回|取消|测速|撤销)(?:一下|一次|一遍|下)(?=.)/g, '$1'], [/客人网络?|客人的?(?=wifi|密码)|来宾|\bguest\b|访客网络?|客用/g, '访客'], [/主路由(?!器)|\brouter\b|路由(?!器|表|追踪)/g, '路由器'],
-	[/掉网/g, '掉线'], [/网路/g, '网络'], [/装置/g, '设备'], [/讯号/g, '信号'], [/影片/g, '视频'], [/连线/g, '连接'], [/带宽/g, '网速'], [/宽带速度/g, '网速'], [/速度测试|网速测试|测试(?:一?下)?(?:网速|网络速度|速度|网)$|(?:测|跑)(?:一?下|一?个|一?测)?(?:速度|网速|速)|speed\s*test/g, '测速'],
+	[/(^|[^关停断])掉网(?![络页站速])/g, '$1掉线'], [/(?:别|不要)(?:停|断|限|关|开)得?太(?:久|长|多|狠|低|死)了?/g, ' '], [/网路/g, '网络'], [/装置/g, '设备'], [/讯号/g, '信号'], [/影片/g, '视频'], [/连线/g, '连接'], [/带宽/g, '网速'], [/宽带速度/g, '网速'], [/速度测试|网速测试|测试(?:一?下)?(?:网速|网络速度|速度|网)$|(?:测|跑)(?:一?下|一?个|一?测)?(?:速度|网速|速)|speed\s*test/g, '测速'],
 	[/钟头|\bhours?\b/g, '小时'], [/([\d一二两三四五六七八九十半])个?钟(?!头|表|情|点|声|[\d一二三四五六七八九十])/g, '$1小时'], [/^((?:都|已经|快)?(?:早上|晚上|下午|中午)?[\d一二两三四五六七八九十]{1,3}点(?:半|多|钟)?(?:了|啦|多了))(?=\s|,|，)/, '太晚了'], [/([\d一二两三四五六七八九十])\s*(?:mins?|minutes?|分)(?!钟|流|享|之|秒|\d|[一二三四五六七八九十])/g, '$1分钟'], [/(\d)\s*h\b/g, '$1小时'], [/礼拜/g, '星期'], [/咋样/g, '怎么样'], [/咋个|咋地|咋|肿么/g, '怎么'], [/啥子?|神马/g, '什么'], [/木有|没得/g, '没有'], [/俩(?!个)/g, '两个'], [/仨/g, '三个'], [/娃娃|娃儿?/g, '孩子'], [/崽崽?/g, '孩子'],
 	[/(?:跟|像)?(?:断电|停电|掉线|断线|坏掉|坏)了?(?:似的|一样的?)(?=.)/g, ''], [/谢啦/g, '谢谢'], [/测完速/g, '测速 '], [/测速再/g, '测速 再'], [/干嘛/g, '干什么'], [/还好吗|好着吗|好使吗/g, '怎么样'], [/能不能/g, '能否'], [/可不可以/g, '可否'], [/(断|停|关|开)(?:一下|一?个|下)(?=网)/g, '$1'], [/回复(?=上?网|平板|手机|电视|电脑|孩子)/g, '恢复'], [/\bled灯?\b|led灯?|呼吸灯|信号灯|状态灯|面板灯|(?:小|蓝|绿|红|那个?)灯/g, '指示灯'], [/\u68af\u5b50|\u79d1\u5b66\u4e0a\u7f51|\u7ffb\u5899|\u9b54\u6cd5|\bvpn\b|\bproxy\b|\bclash\b|\bnikki\b|\bpasswall2?\b|\bhomeproxy\b|\bmihomo\b/g, '代理'], [/蹭网的?|偷网|盗网/g, '蹭网'], [/多少兆|几兆/g, '多少'], [/大姐姐/g, '姐姐'],
 	[/\b(?:the|a|my|please|are|of|to)\b/g, ' '], [/turn off|shut down|disable/g, '关掉'], [/turn on|enable/g, '打开'], [/\bpause\b/g, '暂停'], [/\bresume\b/g, '恢复'], [/\bundo\b|\bctrl\s*z\b/g, '撤回'], [/\bcancel\b/g, '取消'], [/\bpassword\b/g, '密码'], [/\bslow\b/g, '慢'], [/\bdevices?\b/g, '设备'], [/\bonline\b/g, '在线'], [/\bnodes?\b/g, '节点'], [/who(?:'s| is)? using/g, '谁在用'],
@@ -162,6 +162,10 @@ const KG_KG = [/妈/, /爸/, /老婆|媳妇|爱人|太太/, /老公|先生/, /�
 const kgKindOk = (k, d) => k === d || (k === 'pc' && d === 'laptop') || (k === 'desk' && d === 'pc');
 const KG_NOISE = /路由器|wifi|访客|网络|设备|上网|代理|节点|的|家里?|那台|那个|台|个/g;
 function kgLcs(a, b) { let best = ''; for (let i = 0; i < a.length; i++) for (let j = i + best.length + 1; j <= a.length; j++) { const x = a.slice(i, j); if (b.indexOf(x) < 0) break; if (x.trim().length === x.length) best = x; } return best; }
+// 「华为手机」「二楼的电视」「老王的电脑」：前面说了是哪种、谁的，家里名字又对不上，就问，不拿唯一那台顶上
+const KG_QF = /(?:苹果|安卓|华为|荣耀|小米|红米|三星|oppo|vivo|一加|真我|魅族|中兴|努比亚|诺基亚|谷歌|联想|戴尔|惠普|华硕|宏碁|微软|海信|tcl|创维|康佳|长虹|索尼|松下|夏普|佳能|爱普生|[黑白红蓝绿金银灰粉紫黄]色?|老?旧|新|备用|工作|公司|客厅|卧室|主卧|次卧|客房|书房|厨房|餐厅|阳台|车库|院子|儿童房|房间|[一二三四五]楼|楼上|楼下|隔壁|客人|邻居|朋友|同事|同学|房东|租客|保姆|阿姨|叔叔|舅舅|姑姑|亲戚|老人|孙子|孙女)的?(?:那[台部个]|这[台部个])?$/;
+const KG_QV = /^(?:帮我|给我|麻烦|请|你|能否|可否|可以|现在|马上|立刻|先|再|也|就|把|给|让|将|对|叫|别|不要?|不让|不许|停止|暂停|停掉|停了?|断网|断开|断掉|断|关掉|关了?|恢复|放开|放行|解除|取消|限制|限速|禁止|禁用|禁|踢掉|踢|拉黑|封掉|封|掐断|掐|查一?下?|看一?下?|了|下|一下|掉|不是|是|错了?|应该|[这那][个台部]?|我说的?|说的?|选|要|改成|换成|还有|也|只|[两几三四]?[台个部]|每[天晚]|[今明][天晚]|晚上|早上)+/, KG_QO = /^(?:我|咱|咱们|我们|我家|我们家|家|家里|他|她|它|你|自己|那|这|那台|这台|那个|这个|个|台|别人|人家|所有|全部|每个|每台|其他|其它|别|另外)?$/;
+let KG_QK = null; const kgQf = (c) => { const t = kgType(c); if (!t || !t.i) return ''; const p = c.slice(0, t.i), m = KG_QF.exec(p), d = /([^的,，。!?]{1,8})的$/.exec(p); if (m) return m[0].replace(/的?(?:[那这][台部个])?$/, ''); if (!d) { let z = p.replace(/^.*(?:[\s,，。!?]|把|给|让|将)/, ''); for (let i = 0, y = ''; i < 6 && y !== z; i++) { y = z; z = z.replace(KG_QV, '').replace(KG_QK || (KG_QK = new RegExp('^(?:' + KG_KNOWN.source + ')')), ''); } return z.length > 1 && z.length < 6 ? z : ''; } const x = d[1].replace(/^.*(?:把|给|让|将)/, '').replace(KG_QV, ''); return KG_QO.test(x) || x.length > 4 ? '' : x; };
 const KG_AND = /和|跟|与|以及|还有|、|,|\band\b|&/;
 // 这一段说的是哪台：{ l: 对得上的, loose: 名字没全对上, q: 他说的, w: 用掉的字 }
 function kgOne(s, ctx, all) {
@@ -169,21 +173,21 @@ function kgOne(s, ctx, all) {
 	const c = s.replace(/\s/g, ''), core = (ty ? c.replace(ty.w, ' ') : c).replace(KG_NOISE, ' ');
 	for (const x of L) {
 		const xt = kgType(x.n), nm = (xt ? x.n.replace(xt.w, ' ') : x.n).replace(KG_NOISE, ' ');
-		if (x.n.length > 1 && c.indexOf(x.n) >= 0 && !/^(路由器|设备|网络)$/.test(x.n)) { sc.push({ x, v: 50 + x.n.length, w: x.n }); continue; }
+		if (x.n.length > 1 && c.indexOf(x.n) >= 0 && !/^(路由器|设备|网络)$/.test(x.n)) { sc.push({ x, v: 50 + x.n.length, w: x.n, gen: !nm.trim() }); continue; }
 		const tm = ty && (kgKindOk(ty.k, x.k) || (xt && xt.w === ty.w) || (xt && kgKindOk(ty.k, xt.k)));
 		if (ty && !tm) continue;
-		let w = kgLcs(nm, core).trim(); if (/^[a-z0-9]+$/.test(w) && w.length < 3) w = ''; if (w.length < 2) for (const b of KG_BR) if (b[1].test(core) && b[2].test(x.n)) { w = b[1].exec(core)[0]; break; } const kid = (KG_KID.test(core) && KG_KID.test(nm) || KG_KG.some((g) => g.test(core) && g.test(nm))) && w.length < 2;
+		let w = kgLcs(nm, core).trim(); if (/^[a-z0-9]+$/.test(w) && w.length < 3) w = ''; if (w.length < 2) for (const b of KG_BR) if (b[1].test(core) && b[2].test(x.n)) { w = b[1].exec(core)[0]; break; } const kid = (KG_KID.test(core) && KG_KID.test(nm) && (KG_KIDG.test(core) || KG_KIDG.test(nm)) || KG_KG.some((g) => g.test(core) && g.test(nm))) && w.length < 2;
 		const v = (tm ? 1 : 0) + (w.length >= 2 ? w.length * 2 : 0) + (kid ? 3 : 0) + (ty && x.n.indexOf(ty.w) >= 0 && /^[a-z]/.test(ty.w) ? 0.5 : 0);
 		if (v >= 1) sc.push({ x, v, w: (ty ? ty.w : '') + ' ' + w, kid });
 	}
-	if (!sc.length) return { l: [], q: ty ? ty.w : '', ty, w: ty ? ty.w : '' };
-	const mx = Math.max.apply(null, sc.map((z) => z.v)), top = all ? sc : sc.filter((z) => z.v === mx), kin = KG_KIN.exec(core), nameHit = top.some((z) => /\S/.test(z.w.replace(ty ? ty.w : '', '')) || z.kid || z.v >= 50);
-	return { l: top.map((z) => z.x.d), ty, w: sc.map((z) => z.w).join(' ') + ' ' + (ty ? ty.w : '') + (kin && nameHit ? ' ' + kin[0] : ''), loose: !!(kin && !nameHit), kin: kin && kin[0] };
+	if (!sc.length) { const q = ty ? kgQf(c) : ''; return { l: [], q: ty ? q + ty.w : '', ty, w: ty ? q + ' ' + ty.w : '' }; }
+	const mx = Math.max.apply(null, sc.map((z) => z.v)), top = all ? sc : sc.filter((z) => z.v === mx), kin = KG_KIN.exec(core); let qf = ''; const nameHit = top.some((z) => /\S\S/.test(z.w.replace(ty ? ty.w : '', '')) || z.kid || (z.v >= 50 && !z.gen)), loose = !nameHit && !!(kin || (qf = kgQf(c)));
+	return { l: top.map((z) => z.x.d), ty, w: sc.map((z) => z.w).join(' ') + ' ' + (ty ? ty.w : '') + (kin && nameHit ? ' ' + kin[0] : '') + ' ' + qf, loose, kin: kin ? kin[0] : qf };
 }
 const KG_ALLW = /所有的?(?:设备|人)?|全部的?(?:设备)?|全家人?|大家|每一?台|全都|统统|^都(?=恢复|停|断|暂停)/;
 // 整句里的设备：{ g: [[对得上的几台], …], all, ex, me, ref, q }
 function kgDevs(s, ctx) {
-	const o = { g: [], w: '', q: '', loose: false }; let m;
+	const o = { g: [], w: '', q: '' }; let m;
 	if ((m = /除了?(.+?)(?:以外|之外|外)?的?(?:,|都|全|所有|其他的?|别的|剩下的?)(?:的?设备)?/.exec(s))) {
 		const e = /我的?手机|我(?:自己)?的?$|这台|本机/.test(m[1]) ? { l: (ctx.devs || []).filter((d) => d.mac === ctx.me) } : kgOne(m[1], ctx, /所有|都/.test(m[1]));
 		if (e.l.length) { o.ex = e.l; o.all = true; o.w = m[0]; o.r = s.replace(m[0], ' '); o.g = (ctx.devs || []).filter((d) => !e.l.some((z) => z.mac === d.mac)).map((d) => [d]); return o; }
@@ -196,9 +200,9 @@ function kgDevs(s, ctx) {
 	seg = [].concat.apply([], seg.map((x) => { const t1 = kgType(x); if (!t1) return [x]; const rest = x.slice(t1.i + t1.w.length), t2 = kgType(rest), t0 = kgType(x.slice(0, t1.i)); if (t2 && t2.w !== t1.w && !/的$/.test(rest.slice(0, t2.i))) return [x.slice(0, t1.i + t1.w.length), rest]; if (t0 && t0.w !== t1.w) return [x.slice(0, t1.i), x.slice(t1.i)]; return [x]; }));
 	for (const x of seg) {
 		const r = kgOne(x, ctx, plural && !!kgType(x)); o.w += ' ' + r.w;
-		if (r.l.length) { if (plural && r.ty) { const nm = kgOne(x, ctx); if (nm.l.length && nm.l.length < r.l.length && nm.l.length === 1) o.g.push(nm.l); else r.l.forEach((d) => o.g.push([d])); } else o.g.push(r.l); if (r.loose) o.loose = r.kin; } else if (r.q) o.q = r.q;
+		if (r.l.length) { if (r.loose) { const g = r.l.slice(); g.lo = r.kin; g.pl = plural; o.g.push(g); } else if (plural && r.ty) { const nm = kgOne(x, ctx); if (nm.l.length && nm.l.length < r.l.length && nm.l.length === 1) o.g.push(nm.l); else r.l.forEach((d) => o.g.push([d])); } else o.g.push(r.l); } else if (r.q) o.q += (o.q ? '」「' : '') + r.q;
 	}
-	const seen = {}; o.g = o.g.filter((l) => { if (l.length > 1) return true; if (seen[l[0].mac]) return false; seen[l[0].mac] = 1; return true; });
+	const seen = {}; o.g = o.g.filter((l) => { if (l.length > 1 || l.lo) return true; if (seen[l[0].mac]) return false; seen[l[0].mac] = 1; return true; });
 	return o;
 }
 function kgNode(s, ctx) {
@@ -419,20 +423,25 @@ function kgClause(raw, ctx, from) {
 	const a = kgRule(b.trim() || c, F, ctx); return { a, F, left: a ? kgLeft(b, F, a) : 99 };
 }
 // 把设备、节点填进去：对得上一台就定，好几台就让他点，没说就问
+const kgSure = (g) => g.length === 1 && !g.lo;
 function kgFill(a, F, ctx) {
 	const I = KG_I[a.i], need = I.need; if (a.how) return a; let dev = null;
 	if (a.any) { delete a.any; return a; } const takes = need === 'dev' || /^(?:devinfo|devuse|down|slow|paused|app|plan|traf)$/.test(a.i);
 	if (takes) {
 		if (F.dv.all) { dev = F.dv.g.map((g) => g[0]); a.all = 1; if (F.dv.ex) a.ex = F.dv.ex.map((d) => d.mac); }
 		else if (/^(?:down|slow)$/.test(a.i) && F.dv.g.some((g) => g.length > 1) && !KG_KIN.test(F.raw)) { /* 不挑 */ }
-		else if (F.dv.g.length) { const one = F.dv.g.filter((g) => g.length === 1).map((g) => g[0]), many = F.dv.g.filter((g) => g.length > 1); if (many.length) { a.pick = many[0]; if (one.length || many.length > 1) a.with = one.concat([].concat.apply([], many.slice(1).map((g) => g[0]))).map((d) => d.mac); } else { dev = one; if (F.dv.loose && one.length === 1 && I.k !== 'r') { a.pick = one; dev = null; a.unk = F.dv.loose; } } }
+		else if (F.dv.g.length) {
+			// 对得上的直接用；好几台、名字对不上的一组一组问，不替他挑
+			const G = I.k !== 'r' ? F.dv.g : [].concat.apply([], F.dv.g.map((g) => (g.lo && (g.pl || g.length === 1) ? g.map((d) => [d]) : [g]))), one = G.filter(kgSure).map((g) => g[0]), many = G.filter((g) => !kgSure(g));
+			if (many.length) { a.pick = many[0]; a.unk = many[0].lo; if (one.length) a.with = one.map((d) => d.mac); if (many.length > 1) a.more = many.slice(1).map((g) => [g, g.lo]); } else dev = one; if (F.dv.q) a.miss = F.dv.q;
+		}
 		else if (F.last || (need === 'dev' && ctx.last && ctx.last.dev && !F.dv.q && F.raw.length < 12 && !KG_KIN.test(F.raw))) dev = (ctx.devs || []).filter((d) => ctx.last.dev.indexOf(d.mac) >= 0);
 		if (dev && dev.length) a.dev = dev.map((d) => d.mac);
 		if (need === 'dev' && !a.dev && !a.pick) { a.ask = 'dev'; if (F.dv.q) a.unk = F.dv.q; else { const k = KG_KIN.exec(F.raw); if (k) a.unk = k[0]; } }
 	}
 	if (a.i === 'tonode') { if (F.nd.l.length === 1) a.node = F.nd.l[0]; else if (F.nd.l.length) { a.nodes = F.nd.l; a.rg = F.nd.rg; } else { a.ask = 'node'; a.unk = F.nd.rg; } }
 	if (a.i === 'mode' && !a.mode) a.ask = 'mode'; if (a.i === 'limit' && !a.rate) a.ask = a.ask || 'rate'; if (a.i === 'rename' && !a.name) a.ask = a.ask || 'name';
-	if (a.i === 'fix') { if (F.dv.g.length) { const g = F.dv.g; if (g.every((x) => x.length === 1)) a.dev = g.map((x) => x[0].mac); else a.pick = g.filter((x) => x.length > 1)[0]; } else delete a.dev; if (a.nd) { delete a.nd; if (F.nd.l.length && !F.dv.g.length) { a.nodes = F.nd.l; } } if (!a.t) delete a.t; }
+	if (a.i === 'fix') { if (F.dv.g.length) { const g = F.dv.g; if (g.every(kgSure)) a.dev = g.map((x) => x[0].mac); else { a.pick = g.filter((x) => !kgSure(x))[0]; a.unk = a.pick.lo; delete a.dev; } } else delete a.dev; if (a.nd) { delete a.nd; if (F.nd.l.length && !F.dv.g.length) { a.nodes = F.nd.l; } } if (!a.t) delete a.t; }
 	if (a.i === 'undo' && F.dv.g.length) a.dev = [].concat.apply([], F.dv.g).map((d) => d.mac);
 	for (const k in a) if (a[k] === undefined || a[k] === false || a[k] === '' || a[k] === null) delete a[k];
 	return a;
@@ -507,7 +516,7 @@ function kgTry(s, ctx) {
 	for (let i = 0; i < cl.length; i++) {
 		const one = cl.length === 1 ? s.replace(/[;；。]+$/, '') : cl[i]; let r = kgClause(one, C, one);
 		// 「暂停平板，电视」「平板，停半小时」：只有名字没有动作的，跟旁边那句合起来
-		if (!r.a && cl.length > 1 && (r.F.dv.g.length || r.F.t) && kgLeft(one, r.F) < 3) { if (acts.length && KG_I[acts[acts.length - 1].i].need === 'dev') { const p = acts[acts.length - 1]; if (r.F.dv.g.length && r.F.dv.g.every((g) => g.length === 1)) { p.dev = (p.dev || []).concat(r.F.dv.g.map((g) => g[0].mac)); if (p.ask === 'dev') delete p.ask; } if (r.F.t && !p.t) p.t = r.F.t; continue; } carry = (carry ? carry + '和' : '') + one; continue; }
+		if (!r.a && cl.length > 1 && (r.F.dv.g.length || r.F.t) && kgLeft(one, r.F) < 3) { if (acts.length && KG_I[acts[acts.length - 1].i].need === 'dev') { const p = acts[acts.length - 1]; if (r.F.dv.g.length) { const y = r.F.dv.g.filter(kgSure).map((g) => g[0].mac), z = r.F.dv.g.filter((g) => !kgSure(g)); if (y.length) { if (p.pick) p.with = (p.with || []).concat(y); else p.dev = (p.dev || []).concat(y); } if (z.length) { if (!p.pick) { p.pick = z.shift(); p.unk = p.pick.lo; if (p.dev) { p.with = p.dev; delete p.dev; } } if (z.length) p.more = (p.more || []).concat(z.map((g) => [g, g.lo])); } if (p.ask === 'dev') delete p.ask; } if (r.F.t && !p.t) p.t = r.F.t; continue; } carry = (carry ? carry + '和' : '') + one; continue; }
 		if (carry) { const j = kgClause(carry + ' ' + one, C, carry + ' ' + one); if (j.a) r = j; carry = null; }
 		if (!r.a) { if (/^(?:太晚了|很晚了|该睡觉?了|要睡了|吃饭了|不早了|作业没写|孩子不听话|我出门了|辛苦你|好的?|对了|那个|嗯|是这样|老师说.*)$/.test(one)) continue; bad++; left += one.length; continue; }
 		const a = kgFill(r.a, r.F, C); acts.push(a); left = Math.max(left, r.left); a.l = r.left; if (a.dev && KG_I[a.i].k === 'd') C = Object.assign({}, C, { last: { i: a.i, dev: a.dev } });
@@ -613,8 +622,8 @@ function kgWk(text, s, ctx) {
    「隐藏 Wi-Fi」「删掉系统日志」这种容易跟别的事混的不认，说了「菜单」「首页」「卡片」才认 */
 const KG_LC = [['live', /实时(?:流量|网速|速度)|(?:网速|流量)曲线/y], ['today', /今[日天]的?流量/y], ['dev', /在线的?设备/y], ['fb', /反馈(?:卡片|入口|按钮)?/y], ['net', /网络状态/y], ['px', /代理(?:的?开关)?(?!插件|日志|设置|规则)/y], ['stat', /(?:连接和负载|(?:cpu|内存|温度|负载)(?:(?:和|、)?(?:cpu|内存|温度|负载))*)/y], ['pg', /代理插件/y], ['oc', /openclash(?:信息)?/y], ['quick', /快捷(?:操作|按钮)/y], ['nc', /网络检测|出口ip|流媒体(?:解锁|检测)?|网站访问|解锁检测/y], ['wan', /宽带(?:信息)?/y], ['sys', /系统(?:信息|(?=卡片|那?[块栏]))/y]];
 const KG_LR = (() => {
-	const T = '[\uE000-\uE0FF]', J = '(?:[这那](?:个|块|栏|些|张|几个|两个|两块)?)?(?:卡片|页面|菜单|按钮|图标)?', L = '((?:' + T + J + '(?:和|跟|与|还有|以及|、|,)?)*' + T + ')' + J + '(?:也|都|全部|全|就|直接|给我|帮我)*';
-	const W = '(?:(?:左边|左侧)?的?(?:首页|主页|概览|菜单|侧边栏|左边栏?)(?:页面?|栏)?(?:里面?|上面?|中)?的?(?:把|将)?)?', M = '(?:要|得|想|应该)?(?:放|移动?|挪|搬|排|调|摆|拖|弄|提|拉|换|加|设)', TO = '(?:到|在|去|成|为|进)?(?:(?:首页|主页|概览|菜单|侧边栏|左边栏?|页面|屏幕)(?:里面?|中)?的?)?的?';
+	const T = '[\uE000-\uE0FF]', J = '(?:[这那]一?(?:个|块|栏|些|张|几个|两个|两块)?)?(?:卡片|页面|菜单|按钮|图标)?', L = '((?:' + T + J + '(?:和|跟|与|还有|以及|、|,)?)*' + T + ')' + J + '(?:也|都|全部|全|就|直接|给我|帮我)*';
+	const W = '(?:(?:左边|左侧)?的?(?:首页|主页|概览|菜单|侧边栏|左边栏?)(?:页面?|栏)?(?:里面?|上面?|中)?的?(?:[这那]个)?(?:把|将)?)?', M = '(?:要|得|想|应该)?(?:放|移动?|挪|搬|排|调|摆|拖|弄|提|拉|换|加|设)', TO = '(?:到|在|去|成|为|进)?(?:(?:首页|主页|概览|菜单|侧边栏|左边栏?|页面|屏幕)(?:里面?|中)?的?)?的?';
 	const FR = '(?:我?(?:用不[到上着]|不用|不看))?(?:从(?:首页|主页|概览|菜单|侧边栏)(?:里面?|上面?|中)?)?', UP = '(?:最?(?:上面|上边|上头|顶上|顶部|顶端|前面|前边|开头)|第一(?:个|位|行|块|张)?|最[上前]|顶)', DN = '(?:最?(?:下面|下边|底下|底部|后面|后边|末尾)|最(?:下|后)(?:一[个位块张])?|末尾|最后)', X = (s) => new RegExp('^' + W + s);
 	return [
 		['bef', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:上面|上边|前面|前边|之前|之上)')], ['aft', X(L + M + '(?:到|在|去)?' + W + '(' + T + ')' + J + '的?(?:下面|下边|后面|后边|之后|之下)')],
@@ -624,13 +633,14 @@ const KG_LR = (() => {
 		['bot', X(L + '(?:' + M + TO + DN + '|置底)')],
 		['up', X(L + '(?:(?:往|向)?上' + M + '|(?:往|向)上|' + M + '上去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')], ['dn', X(L + '(?:(?:往|向)?下' + M + '|(?:往|向)下|' + M + '下去)(?:面|边)?(?:去|来)?(?:一|两|三|\\d)?(?:格|位|个|点|下)*')],
 		['show', X('(?:(?:刚才|刚刚|之前)?(?:隐藏|藏(?:起来|着)?)(?:了)?的)?' + L + '(?:显示(?:出来|回来)?|' + M + '(?:回来|出来)|[找要](?:回来|出来)|恢复显示|重新显示|取消隐藏|(?:别|不要?|不用)(?:再)?(?:隐藏|藏)(?:了|着)*)')], ['show', X('(?:重新显示|恢复显示|取消隐藏|显示(?:出)?)' + L)],
-		['hide', X(L + FR + '(?:隐藏(?:掉|起来|了)*|藏(?:起来|掉|了)*|我?(?:不要?|不用|不想|别)(?:再)?(?:显示|看(?:到|见)?|出现)|收起来)')], ['hide', X('(?:隐藏(?:掉|一下)?|藏(?:起来|掉|起)?|(?:不要?|不用|别)(?:再)?显示|不想(?:再)?看(?:到|见)?)' + W + L)],
+		['hide', X(L + FR + '(?:隐藏(?:掉|起来|了)*|藏(?:起来|掉|了)*|我?(?:不要?|不用|不想|别)(?:再)?(?:显示|看(?:到|见)?|出现)|收起来)')], ['hide', X('(?:隐藏(?:掉|一下)?|藏(?:起来|掉|起)?|(?:不要?|不用|别)(?:再)?显示|不(?:想)?(?:再)?看(?:到|见)?)' + W + L)],
 		['weak', X(L + FR + '(?:不(?:需)?要|去掉|去除|拿掉|删掉|删了|删除|移除|撤掉)')], ['weak', X('(?:不(?:需)?要|去掉|去除|拿掉|删掉|删除|移除|撤掉)' + W + L)],
+		['off', X(L + FR + '(?:关(?:掉|闭|了|上)?|停(?:掉|用|了)?)(?:不看)?')], ['off', X('(?:关(?:掉|闭|了|上)?|停(?:掉|用|了)?)' + W + L)],
 	];
 })();
 const KG_LF = /^(?:帮我|请|麻烦你?|给我|我想要?|我要|你|能否|可否|可以|能|把|将|让|先|再|然后|接着|同时|并且|顺便|另外|还有|也|和|,|;|。|\.|了|吧|啊|呀|哦|嘛|呢|一下|谢谢|好吗|行吗|好不好|吗|\?)+/;
 const KG_LKD = '(?:深色|暗色|暗黑|黑夜|夜间|黑色(?=模式|主题|界面|背景|的))', KG_LKL = '(?:浅色|亮色|明亮|白天|日间|白色(?=模式|主题|界面|背景|的))', KG_LKN = '(?:的)?(?:模式|主题|界面|背景|外观|颜色)?的?';
-const KG_LOOK = [['light', new RegExp('^(?:关(?:掉|闭|了)?|退出|不要?|取消|别|不)(?:再)?用?' + KG_LKD + KG_LKN)], ['light', new RegExp('^' + KG_LKD + KG_LKN + '(?:关(?:掉|闭|了)|不要)')], ['auto', /^(?:(?:面板|界面|主题|颜色|外观|深色|浅色|深浅色)(?:模式)?)(?:跟(?:随|着)?(?:系统|手机)(?:走|变|设置)?|自动切换|自动)/], ['glass', /^(?:打开|开启|开|用|换成)(?:毛)?玻璃(?:效果|主题|模式)?/], ['plain', /^(?:关掉|关闭|关|不要|取消)(?:毛)?玻璃(?:效果|主题|模式)?/]].concat([['dark', KG_LKD], ['light', KG_LKL]].map(([w, c]) => [w, new RegExp('^(?:(?:面板|界面|主题|颜色|背景|皮肤|外观)(?:的颜色)?)?(?:换|切换?|改|调|变|弄|设|用|打开|开启|开|进入?)(?:到|成|为|回|一下|一?个)*' + c + KG_LKN)])).concat([['dark', new RegExp('^' + KG_LKD + '(?:模式|主题|界面)$')], ['light', new RegExp('^' + KG_LKL + '(?:模式|主题|界面)$')]]);
+const KG_LOOK = [['light', new RegExp('^(?:关(?:掉|闭|了)?|退出|不要?|取消|别|不)(?:再)?用?' + KG_LKD + KG_LKN)], ['dark', new RegExp('^(?:关(?:掉|闭|了)?|退出|不要?|取消|别|不)(?:再)?用?' + KG_LKL + KG_LKN)], ['light', new RegExp('^' + KG_LKD + KG_LKN + '(?:关(?:掉|闭|了)|不要)')], ['auto', /^(?:(?:面板|界面|主题|颜色|外观|深色|浅色|深浅色)(?:模式)?)(?:跟(?:随|着)?(?:系统|手机)(?:走|变|设置)?|自动切换|自动)/], ['glass', /^(?:打开|开启|开|用|换成)(?:毛)?玻璃(?:效果|主题|模式)?/], ['plain', /^(?:关掉|关闭|关|不要|取消)(?:毛)?玻璃(?:效果|主题|模式)?/]].concat([['dark', KG_LKD], ['light', KG_LKL]].map(([w, c]) => [w, new RegExp('^(?:(?:面板|界面|主题|颜色|背景|皮肤|外观)(?:的颜色)?)?(?:换|切换?|改|调|变|弄|设|用|打开|开启|开|进入?)(?:到|成|为|回|一下|一?个)*' + c + KG_LKN)])).concat([['dark', new RegExp('^' + KG_LKD + '(?:模式|主题|界面)$')], ['light', new RegExp('^' + KG_LKL + '(?:模式|主题|界面)$')]]);
 function kgLay(text, ctx) {
 	const sg = kgNorm(text).split(/[\s,;。\uE000-\uE0FF]+/).filter(Boolean); while (sg.length > 1 && /^.{0,5}(?:太.{1,4}|好(?:乱|多|长|刺眼|亮))了?$/.test(sg[0])) sg.shift(); // 「菜单太长了 把终端藏起来」：前面那截是原因
 	let s = sg.join(''); if (!s || s.length > 60 || /我的主页|为什么|怎么回事|底部|底栏|手机桌面/.test(s)) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x)], alts: [] });
@@ -653,15 +663,19 @@ function kgLay(text, ctx) {
 		r = r.replace(KG_LF, ''); if (!r) break; let hit = null;
 		for (const [w, re] of KG_LOOK) { const q = re.exec(r); if (q) { look.push(w); hit = q; break; } }
 		if (!hit) for (const [op0, re] of KG_LR) {
-			const q = re.exec(r); if (!q) continue; let op = op0; const t = G(q[1]), all = q[0], menu = /菜单|侧边栏|左边/.test(all), card = /首页|主页|概览|卡片/.test(all) || op === 'bef' || op === 'aft' || op === 'home' || op === 'back', o = { op, c: [], n: [] };
+			const q = re.exec(r); if (!q) continue; let op = op0; const t = G(q[1]), all = q[0], menu = /菜单|侧边栏|左边/.test(all), blk = /卡片|[这那]一?[块栏]/.test(all), card = blk || /首页|主页|概览/.test(all) || op === 'bef' || op === 'aft' || op === 'home' || op === 'back', o = { op, c: [], n: [] };
 			if (op === 'home' && q[2]) o.at = 'bot'; else if (op === 'home' && new RegExp('(?:最|第一|顶|上面|前面)').test(all.slice(all.search(/首页|主页/)))) o.at = 'top';
 			if (op === 'bef' || op === 'aft') { const z1 = G(q[2])[0]; o.to = z1 && z1[0] && z1[0].replace('~', ''); if (!o.to) return null; }
 			for (const [c0, n0] of t) { // 这个名字指的是卡片还是菜单
 				const c = c0 && (c0[0] !== '~' || card) ? c0.replace('~', '') : null, toN = menu ? n0 : /^(?:un)?pin$/.test(op) ? (card && c ? null : n0) : card && c ? null : c && !menu ? null : n0;
 				if (menu && !n0) return null; if (toN) o.n.push(toN); else if (c) o.c.push(c); else return null;
 			}
+			// 「规则放最前面」说的多半是规则的先后，「删除在线设备」是删设备，「隐藏设备」「不想看到通知」也容易是别的意思：说了菜单、卡片才算
+			if (!menu && /^(?:pin|unpin|top|bot|up|dn)$/.test(op) && o.n.indexOf('rules') >= 0) return null; if (op === 'weak' && /删|移除/.test(all) && !menu && !card) return null;
+			// 「关掉」：说清楚是卡片、菜单里的才算；「今日流量关掉」这种只能是卡片。带「开关」的是要关代理
+			if (op === 'off') { if (/开关/.test(s) || !(menu || card || (!o.n.length && o.c.every((x) => /^(?:live|today|fb|quick|nc)$/.test(x))))) return null; op = 'hide'; }
 			if (op === 'weak') { if (!menu && !card && !o.c.every((x) => /^(?:live|today|dev|fb|quick|nc)$/.test(x))) return null; if (!menu && !card && o.n.length) return null; op = 'hide'; }
-			if (op === 'hide' && !menu && o.n.some((x) => /^(?:wifi|guest)$/.test(x))) return null; // 「隐藏 Wi-Fi」多半是说信号
+			if (op === 'hide' && !menu && o.n.some((x) => /^(?:wifi|guest|dev|notice|proxy|conn|rules)$/.test(x))) return null; // 「隐藏 Wi-Fi」多半是说信号
 			if (op === 'show' && !o.c.concat(o.n).every((x) => hid.includes(x)) && !/回来|出来|重新|恢复|取消隐藏|别|不/.test(all)) return null;
 			if (op === 'pin' && o.c.length) { ops.push({ op: 'top', c: o.c, n: [] }); o.c = []; } if (op === 'unpin' && o.c.length) return null;
 			if (op === 'top' && o.n.length) { ops.push({ op: 'pin', c: [], n: o.n }); o.n = []; } if (/^(?:bot|up|dn|bef|aft|back)$/.test(op) && o.n.length) return null;
@@ -670,6 +684,80 @@ function kgLay(text, ctx) {
 		if (!hit || !hit[0]) return null; r = r.slice(hit[0].length);
 	}
 	if (r || (!ops.length && !look.length)) return null; const acts = []; if (ops.length) acts.push({ i: 'lay', k: 'd', ops }); if (look.length) acts.push({ i: 'look', k: 'd', w: look[look.length - 1] }); return { st: 'do', acts, alts: [] };
+}
+/* ---- 总关口：叫她别做、问做了没、反悔、抱怨，都不动手（6.7，12/24 查出「别用台湾节点」真的换过去了）----
+   前面各处自己也认一部分「别」，这里是最后一道：不管哪条路听出来要动手，都再看一遍原话。
+   一句话里几截：只丢掉说「别」的那截，剩下的照做（「别关灯 把平板断网」只断平板）。自己教的话不拦 */
+const KG_NW = '(?:别|不要|不用|不必|不需要|无需|不许|不准|不能|不可以|不想|甭|莫|先不|(?:没|没有|不是)(?:让|叫|要)你?|谁(?:让|叫|准|许)(?:的)?你|怎么又|为(?:什么|啥)(?:要|又|给|把)?|干什么(?:要|又|老)?|凭什么|(?:能否|可否|能不能|可不可以|能|可以)(?:先)?别|(?:能否|可否|能不能|可不可以)(?:先)?不)(?!了|忘|客气|管)';
+const KG_NG = (px) => '(?:再|又|老是?|总是?|给我|帮我|随便|乱|擅自|急着|(?:这么|那么)(?:快|早|急)(?:地|就)?|现在|今天|今晚|晚上|继续|去|来|就|要|把|将|给|让|对|我|你|他|她|它|咱|家里?|D|N|S|A|T|R|的|网络?|上网|那?个|这个|路由器?|一直|指示灯|灯|访客|wifi|' + (px ? 'openclash|代理(?:插件)?|插件|' : '') + '订阅|连接|dns|缓存|所有|全部|网速|速度|模式|名字|节点|大家' + (px === 2 ? '|限速' : '') + ')*';
+const KG_NV = {
+	tonode: '换|切|用|选|走|改|挑|连|到|去|跳|使|N', best: '换|切|选|挑|改|用', pause: '停|暂停|断|掐|禁|封|踢|关', resume: '恢复|放|解|开|允许|通', limit: '限|降|压', unlimit: '取消|解|放|去掉', bypass: '(?:走|用|设成|设为|改成|改为|弄成)?(?:直连|不走代理|绕过代理|不用代理|国内)', unbypass: '(?:走|用|开|加|恢复)代理',
+	guest: '开|建|弄|启', unguest: '关|停|断|撤', ledoff: '关|灭|熄', ledon: '开|亮|点', reboot: '重启|重开|重新', pxre: '重启|重开|重新', pxoff: '关|停|断|退|卸|杀', pxon: '开|启|恢复', conns: '断|清|踢', dns: '清|刷|重', sub: '更|刷|同步|拉|升', rename: '改|叫|换|起',
+};
+// 「限速留着 别去掉」「太耗流量 不要开」：单独一截「别 + 动词」说的是前面那件事。KG_NO2：对这个动作来说反而是叫她做的（「平板 别停了」就是恢复）
+const KG_NB = new RegExp('^' + KG_NW + '(?:再|先|去|又|给我|动|把?[它他她])*(停|关|开|断|换|切|用|动|重启|恢复|去掉|取消|删|改|限|放|清|更新|选|连|走|亮|上网|玩)(?:[它他她]|掉|了|着)*$'), KG_NO2 = { resume: '停关断限', unlimit: '限', pxoff: '开用走', ledoff: '开亮', unguest: '开放', bypass: '走用', pause: '开放恢复上网玩用连', unbypass: '断' };
+const KG_NM = { global: '全局', direct: '(?:全部)?直连', rule: '规则' };
+// 问做了没有（「能帮我把灯关了吗」是客气，不算）
+const KG_AQ = /(?:了|过|好|完|成)(?:吗|么|没有?)$|(?:了|过)(?:是吧|是吗|对吧|对吗)$|了(?:是不是|对不对)$|(?:已经|刚才|刚刚).{1,12}(?:吗|么|没有?)$|[停关开断限换切恢复清重启更新](?:没有?)$/, KG_AP = /^(?:你|麻烦|请|帮我)*(?:能|可以|可否|能否|能不能|可不可以|是否可以).{0,3}(?:帮|给|把|将|替|让)/;
+const KG_AC = /(?:没(?:有)?(?:反应|用|效果|成功|成|生效|变化)|不(?:成功|生效|管用|行)|还是.{0,3}(?:不(?:行|了|开|上|通|掉)|卡|慢|一样)|失败了?|报错了?|出错了?|有?什么用|有啥用|干什么|会怎么?样|什么意思|是谁.{0,3}的|谁.{1,3}的|[停关断开换切限恢复更新改清连]不(?:了|掉|上|动|成))$/;
+const KG_AX = /^(?:哦|噢|啊|呃|嗯|诶|哎|唉|嗨|呀|那|还是)*(?:算了|算啦|不用[了啦]?|不要[了啦]?|别了|不了|取消|当我没说|没事了?)(?:吧|啦|不用了?|不要了?|不.{1,3}了|别.{1,3}了?|先.{1,4})?$/;
+// 按标点和空格分成几截。英文名字旁边的空格不算（「停 Switch」「重启 OpenClash」）
+function kgCut(s, ctx) {
+	const nm = (ctx.devs || []).map((d) => kgNorm(d.name)).filter((n) => /\s/.test(n)); let t = s; nm.forEach((n) => { t = t.split(n).join(n.replace(/\s/g, '\u0001')); });
+	const o = []; t.split(/[,，。;；?\n]+|(?:然后|接着|顺便|另外|并且)/).forEach((x) => { const w = x.trim().split(/\s+/).filter(Boolean); w.forEach((y, i) => { const a = i && o.length ? o[o.length - 1] : ''; if (a && (/[a-z0-9.]$/.test(a) || /^[a-z0-9]/.test(y)) && !/^(?:别|不要|不用|先|再|把|给|让|隐藏|还是|算[了啦]|取消$|哎|唉|啊|哦|诶|它|他|她)/.test(y)) o[o.length - 1] = a + ' ' + y; else o.push(y); }); });
+	return o.map((x) => x.replace(/\u0001/g, ' '));
+}
+// 这一截是不是在说「别做这件事」：回 no（别做）/ q（问做了没）/ bad（抱怨）/ ''
+function kgNo(c, a, ctx) {
+	const z0 = kgMask(c, ctx).slice(1, -1).replace(/\s+/g, ''), z = z0.replace(KG_TAIL, ''), i = a.i, v = i === 'mode' ? (KG_NM[a.mode] ? '(?:用|开|走|切|换|改|要|设|到|成)*' + KG_NM[a.mode] : '(?:用|开|走|切|换|改|要|设|到|成|动)*(?:全局|直连|规则|模式)') : KG_NV[i];
+	if (v && new RegExp(KG_NW + KG_NG(i === 'unlimit' ? 2 : !/^(?:bypass|mode)$/.test(i)) + '(?:' + v + ')').test(z)) return 'no';
+	if (v && new RegExp('(?:' + v + ').{0,6}(?:就|先|还是)(?:不用|不要|不必|别|算)(?:了|吧)*$').test(z)) return 'no';
+	// 「今天不开访客」「先不停平板」；「要不换到日本」是在提议
+	if (v && new RegExp('(?:^|[^要好行能会是])不(?:再|打算|准备)?(?:' + v + ')').test(z) && !/不断(?:网|开)?地?(?:重启|掉)/.test(z)) return 'no';
+	// 「还不能恢复」不是叫她停；「别给它断网」是保持原样，「别停了」才是恢复
+	if (i === 'pause' && new RegExp(KG_NW + KG_NG(1) + '(?:恢复|放开|解封|解除)').test(z)) return 'no'; if (i === 'resume' && !/了$/.test(z) && new RegExp(KG_NW + KG_NG(1) + '(?:停|断|关|掐|禁|暂停)').test(z)) return 'no';
+	{ const m = KG_NB.exec(z); if (m && (KG_NO2[i] || '').indexOf(m[1]) < 0) return 'no'; }
+	if (KG_AP.test(z)) return ''; if (KG_AQ.test(z) || /了(?:是|对)吧?$|了是不是$/.test(z0)) return 'q'; if (KG_AC.test(z)) return 'bad'; return '';
+}
+// 最保险的一层：要动手的那一截和后面几截里还有「不、别、没」，又不是在说原因（上不了网、不好用），也不是「听着是否定、其实是叫她做」的说法（KG_NOK），
+// 就不直接做，给个按钮让他点一下。宁可多点一下，不能做反
+const KG_NX = /[不别甭莫]|没|为什么|干什么|凭什么|怎么又|谁(?:让|叫|准|许)/, KG_NXS = /(?:别|不要)忘(?:了|记)?|特别|区别|分别|告别|识别|级别|类别|个别|别的|别人|别家|别名|(?:是|要|好|行|对|会|能|可)不(?:是|要|好|行|对|会|能|可)|不好意思|对不起|差不多|不管了?|不错|不然|要不|不如|[上打进用连刷看登玩睡受跑忍动载问学吃写做停管通听找]不(?:了|开|上|去|通|到|出|动|着|住|来|下|好|完|见)|不(?:行|对劲|好使|好用|稳定?|流畅|通|给力|舒服|听话|太|是|够|知道|睡觉?|写|做|学习|吃饭|肯|乖|爽)了?|没(?:亮|网|信号|人|有?反应|电|写|做|睡|吃|关|停|事|完|空|用|办法)了?|有没有|不超过?/g;
+const KG_NO = '(?:别|不要|不用|不必|不需要|不许|不准|不能|不可以|不想|甭|不)(?:再|总|老是?)?', KG_NOK = {
+	limit: KG_NO + '(?:让|给)?D?的?(?:网?速度?)?(?:超|高于|大于|多于)',
+	pause: KG_NO + '(?:让|给|许|准|叫|允许)|' + KG_NO + '(?:上网|联网|连网|用网|用|玩|看|刷|上|连)|(?:停|断|关|禁|暂停).{0,6}(?:别|不要|不许)', resume: KG_NO + '(?:把|给)?D?的?网?络?(?:停|断|关|禁|限制|掐|暂停|封)', unlimit: KG_NO + '(?:给|对|把)?D?的?网?速?(?:限|卡)', bypass: KG_NO + '(?:让|给)?D?(?:走|用|经过|过|绕)?(?:着)?(?:代理|openclash)', unbypass: KG_NO + '(?:绕|直连|跳过)',
+	pxoff: KG_NO + '(?:用|开|走|要|让)?(?:着)?(?:代理|openclash|插件)|(?:代理|openclash|插件)(?:我|你|也|就|都|先)*' + KG_NO, unguest: KG_NO + '.{0,5}访客|访客.{0,6}' + KG_NO, ledoff: KG_NO + '(?:让|把)?.{0,6}(?:亮|开|闪)|太.{1,3}' + KG_NO, tonode: 'N.{0,3}(?:换|切|改|要|用|走|选)', best: '(?:换|切|改|选|挑)(?:个|成|到|一)', mode: '(?:换|切|改|要|用|走|回)(?:成|到|回|个)*(?:全局|直连|规则)',
+};
+const KG_ASKR = { tonode: 'node', best: 'node', pause: 'paused', resume: 'paused', mode: 'pxstat', pxoff: 'pxstat', pxon: 'pxstat', pxre: 'pxstat', sub: 'subinfo', reboot: 'uptime' };
+function kgGate(text, ctx, r, deep) {
+	const isA = (a) => /[dc]/.test((KG_I[a.i] || {}).k) && !a.how, A = r.acts.filter(isA); if (r.taught || !A.length || !/^(?:do|pick|ask)$/.test(r.st)) return r;
+	const s = kgNorm(text), cs = kgCut(s, ctx), D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] }); if (!cs.length) return r;
+	const has = (c, a) => { if (cs.length === 1) return true; const q = kgLay(c, ctx) || kgRules(c, ctx); return q.acts.some((x) => x.i === a.i && !x.how); };
+	// 「美国太慢了 换个别的节点」：不是换到美国
+	if (cs.length > 1 && A.length === 1 && A[0].i === 'tonode' && cs.some((c) => /[换切选用](?:一?个|到|成)?(?:别的|其他|其它|另外|另一?个)/.test(c) && !kgNode(c, ctx).w)) return D('best');
+	// 最后一截是「算了」，前面那截自己就听得出要做什么：不做了
+	const e = cs[cs.length - 1]; if (cs.length > 1 && KG_AX.test(e.replace(/\s/g, ''))) { const q = kgRules(cs.slice(0, -1).join(' '), ctx); if (q.acts.some(isA) || kgLay(cs.slice(0, -1).join(' '), ctx)) return D('stop'); }
+	if (cs.length > 1 && /^.{0,6}(?:没(?:有)?(?:反应|用|效果|成功|生效|变化)|还是(?:不行|一样|不通|卡|慢|.不(?:了|开|上))|^(?:它|他|她|灯)?不(?:灭|亮|行|停|断)|[停关断开换切限恢复更新改清连]不(?:了|掉|上|动|成)|失败了?|不管用)(?:啊|呀|了)?$/.test(e) && !/别|不要|不用/.test(e) && !/吧$/.test(cs[cs.length - 2]) && has(cs[cs.length - 2], A[A.length - 1])) return { st: 'guess', acts: [], alts: [A[A.length - 1].i] };
+	if (cs.length > 1 && A.every((x) => x.i === 'pause') && (A.length > 1 || (A[0].dev || []).length > 1)) { const k = cs.filter((c) => !/^<(?:D(?:先|就)?别(?:再)?(?:玩|看|刷)了?|不是D)>$/.test(kgMask(c, ctx))); if (k.length && k.length < cs.length) { const q = kgParse0(k.join(' '), ctx); if (/^(?:do|pick)$/.test(q.st) && q.acts.length && q.acts.every((x) => x.i === 'pause' && !x.ask)) return q; } }
+	// 「切到台湾 不不不 别切」：先说了要做，后面单独一截反悔
+	{ const Z = cs.map((c) => kgMask(c, ctx).slice(1, -1).replace(/\s+/g, '').replace(KG_TAIL, '')); let hi = -1; cs.forEach((c, i) => { if (hi < 0 && cs.length > 1 && A.some((a) => has(c, a))) hi = i; }); if (hi >= 0) for (let i = hi + 1; i < cs.length; i++) { const m = KG_NB.exec(Z[i]); if (/^(?:不+|别+|(?:不行)+|不对|等等|等一下|慢着|打住)$/.test(Z[i]) && (i === cs.length - 1 || /^(?:先|还是)?(?:不|别)/.test(Z[i + 1])) || (m && !/了$/.test(Z[i]) && A.every((a) => (KG_NO2[a.i] || '').indexOf(m[1]) < 0) && new RegExp(A.map((a) => KG_NV[a.i] || '用|开|切|换|改').join('|')).test(m[1]))) return D('keep'); } }
+	const why = cs.map((c) => { let w = ''; for (const a of A) { const x = kgNo(c, a, ctx); if (x && (x === 'no' || has(c, a) || !cs.some((y) => has(y, a)))) { w = x; break; } } return w; }); if (!why.some(Boolean)) {
+		const Z = cs.map((c) => kgMask(c, ctx).slice(1, -1).replace(/\s+/g, '')), nx = (z) => KG_NX.test(z.replace(KG_NXS, ''));
+		const u = A.find((a) => { if (a.i === 'lay' || a.i === 'look') return false; const H = cs.map((c) => has(c, a)), v = new RegExp(KG_NV[a.i] || '用|开|切|换|改'); let hi = H.indexOf(true); if (hi < 0) hi = Math.max(0, Z.findIndex((z) => v.test(z)));
+			return Z.some((z, i) => i >= hi && nx(z) && !(KG_NOK[a.i] && new RegExp(KG_NOK[a.i]).test(z)) && !H.some((y, k) => y && k > i && !nx(Z[k]))); });
+		return u && r.st === 'do' ? { st: 'guess', acts: [], alts: [u.i], was: u } : r;
+	}
+	const rest = cs.filter((c, i) => !why[i]); if (rest.length && !deep) { const q = kgGate(rest.join(' '), ctx, kgParse0(rest.join(' '), ctx), 1); if (['pause:resume', 'limit:unlimit', 'ledon:ledoff', 'guest:unguest', 'bypass:unbypass'].some((x) => { const [m, n] = x.split(':'); return (q.acts.some((y) => y.i === m) && A.some((y) => y.i === n)) || (q.acts.some((y) => y.i === n) && A.some((y) => y.i === m)); }) && cs.indexOf(rest[rest.length - 1]) < why.lastIndexOf('no')) return D('keep'); if (/^(?:do|pick|ask)$/.test(q.st) && q.acts.some(isA) && (!q.acts.some((x) => A.some((y) => y.i === x.i)) || q.acts.some((x) => isA(x) && new RegExp((KG_NV[x.i] || '用|开|走|改|设|放|藏|搬|顶|显示') + '|换|切').test(rest.join(' '))))) return q; }
+	const a = A[0], w = why.find(Boolean);
+	if (w === 'no') { const z = kgMask(cs[why.indexOf(w)], ctx); return a.i === 'mode' ? { st: 'guess', acts: [], alts: ['mode'] } : a.i === 'tonode' && !/[换切]/.test(z) ? { st: 'guess', acts: [], alts: ['best', 'tonode'] } : a.i === 'unbypass' && (a.dev || []).length && !/不用|不必|不需要|能不能|可不可以|为什么|谁/.test(z) ? D('bypass', { dev: a.dev }) : a.i === 'bypass' && (a.dev || []).length ? { st: 'guess', acts: [], alts: ['unbypass'], was: { i: 'unbypass', dev: a.dev } } : D('keep'); }
+	if (w === 'q' && KG_ASKR[a.i]) return D(KG_ASKR[a.i]); if (w === 'q' && /^(?:limit|unlimit|bypass|unbypass|rename)$/.test(a.i) && (a.dev || []).length === 1) return D('devinfo', { dev: a.dev });
+	return { st: 'guess', acts: [], alts: [a.i], was: a.ask || a.pick ? undefined : a };
+}
+// 「隐藏反馈 暂停平板」：改布局的那几截拿出来，剩下的照常听，两样都做。剩下的没听懂就放在 left，做完告诉他
+function kgMix(text, ctx) {
+	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null; const cs = kgCut(kgNorm(text), ctx); if (cs.length < 2 || cs.length > 5) return null;
+	const L = cs.map((c) => kgLay(c, ctx)); if (!L.some(Boolean) || L.every(Boolean)) return null; const A = []; L.forEach((x) => x && x.acts.forEach((a) => { const o = a.i === 'lay' && A.find((y) => y.i === 'lay'); if (o) o.ops = o.ops.concat(a.ops); else A.push(a); }));
+	const rest = cs.filter((c, i) => !L[i]).join(' '), q = kgParse0(rest, ctx); if (/^(?:do|pick|ask)$/.test(q.st) && q.acts.length && !q.acts.some((a) => (KG_I[a.i] || {}).k === 'm')) return Object.assign({}, q, { acts: L[0] ? A.concat(q.acts) : q.acts.concat(A), clean: undefined });
+	return { st: 'do', acts: A, alts: [], left: KG_VERB.test(rest) ? rest : undefined };
 }
 function kgEasy(text, ctx) {
 	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
@@ -680,8 +768,9 @@ function kgEasy(text, ctx) {
 	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
 	return null;
 }
-function kgParse(text, ctx) {
-	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
+function kgParse(text, ctx) { const C = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}), r = kgGate(text, C, kgParse0(text, C)); if (r.acts.length > 1 && !r.taught) r.acts = r.acts.filter((a, i, l) => l.findIndex((b) => JSON.stringify(b) === JSON.stringify(a)) === i); return r; }
+function kgParse0(text, ctx) {
+	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx) || kgMix(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
 	let s = kgNorm(text); if (s.length > 200 || !s.replace(/[?,.\s]/g, '')) return R; if (R.fixed) s = kgSound(s);
 	// 好几句话里每句都是一件事的，规则已经拆开了；没拆开的整句交给小模型
 	return kgSmart(s, ctx, R);

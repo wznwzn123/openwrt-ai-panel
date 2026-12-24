@@ -142,7 +142,7 @@ function handle(msg) {
 	{
 		// 6.0 第 11 项：AI「只读」时只列出查看类的工具（命令行留着，只能跑只看的命令）
 		let ro = MODE == 'ai' || msg.client != 'panel' ? ai_mode() == 'ro' : false;
-		return rpc_result(id, { tools: filter(TOOLS, (t) => !(t.name == 'run_command' && conf().allow_shell === false) && (!ro || t.name == 'run_command' || AI_READ[t.name] || t.name == 'packages' || t.name == 'uci_backups')) });
+		return rpc_result(id, { tools: filter(TOOLS, (t) => !(t.name == 'run_command' && conf().allow_shell === false) && (!ro || t.name == 'run_command' || AI_READ[t.name] || t.name == 'packages' || t.name == 'uci_backups' || t.name == 'panel_layout')) });
 	}
 	case 'tools/call': {
 		let fn = T[p.name];

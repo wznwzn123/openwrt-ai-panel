@@ -623,7 +623,7 @@ function aic_sys(at) {
 }
 function aic_tools() {
 	let ro = ai_mode() == 'ro';
-	return filter(TOOLS, (t) => !(t.name == 'run_command' && conf().allow_shell === false) && (!ro || t.name == 'run_command' || AI_READ[t.name] || t.name == 'packages' || t.name == 'uci_backups'));
+	return filter(TOOLS, (t) => !(t.name == 'run_command' && conf().allow_shell === false) && (!ro || t.name == 'run_command' || AI_READ[t.name] || t.name == 'packages' || t.name == 'uci_backups' || t.name == 'panel_layout'));
 }
 /* 把对话整理成要发的样子：
    - 出错的那几条不发；每个工具调用都要有结果（中途停了的补一句）

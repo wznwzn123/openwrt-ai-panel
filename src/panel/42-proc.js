@@ -390,7 +390,7 @@ function start() {
 const aiWake = () => { if (token && !LK.on) setTimeout(() => (AIQ.busy ? setTimeout(() => aiCheck(true), 1500) : aiCheck(true)), 300); };
 window.addEventListener('focus', aiWake);
 window.addEventListener('pageshow', (e) => { if (e.persisted) aiWake(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && token && !LK.on) { setTimeout(() => aiCheck(true), 800); refresh(true); loadMenu(); updMaybe(); if (Date.now() - fbAt > 20000) setTimeout(fbCheck, 1500); if (Date.now() - NT.at > 20000) setTimeout(ntCheck, 2500); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && !LK.on) { setTimeout(() => aiCheck(true), 800); refresh(true); lyFresh(1500); loadMenu(); updMaybe(); if (Date.now() - fbAt > 20000) setTimeout(fbCheck, 1500); if (Date.now() - NT.at > 20000) setTimeout(ntCheck, 2500); } });
 
 // 返回键、侧滑返回、电脑后退键（6.0 第 68 项，记步骤的办法见 30-core 的 HS）：
 // 先收键盘（安卓）→ 关最上面的弹窗（关不掉的弹窗不动）→ 关侧边栏 → 回上一页（有没保存的修改先问）。

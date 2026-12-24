@@ -952,7 +952,7 @@ function lyNorm(l) {
 	const fill = (L, D, skip) => D.forEach((x, i) => { if (L.includes(x) || skip.includes(x)) return; let at = 0; for (let j = i - 1; j >= 0; j--) { const k = L.indexOf(D[j]); if (k >= 0) { at = k + 1; break; } } L.splice(at, 0, x); });
 	fill(o.main, LY_M, []); fill(o.home, LY_H, o.main); return o;
 }
-const LY = { n: lyNorm(null), def: true, seq: 0, t: 0 };
+const LY = { n: lyNorm(null), def: true, seq: 0, t: 0, v: 0, at: 0 };
 const lyIsDef = (n) => JSON.stringify(n) === JSON.stringify(lyNorm(null));
 function lyPut(l) { LY.n = lyNorm(l); LY.def = lyIsDef(LY.n); }
 try { const o = JSON.parse(store.get('rp_lay') || 'null'); if (o && o.w === lyWho()) lyPut(o.l); } catch (e) {}
@@ -1024,6 +1024,7 @@ async function go(p, how) {
 	const prev = page;
 	page = p;
 	topBack();
+	if (prev !== p && (p === 'main' || p === 'home')) lyFresh(3000);
 	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;

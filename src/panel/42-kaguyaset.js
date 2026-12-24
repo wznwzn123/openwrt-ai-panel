@@ -66,8 +66,10 @@ async function kyHear(text) {
 	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
 	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
-	if (r.acts.every((x) => KY_DO[x.i])) { kyRun(r.acts, b); return true; }
-	if (r.acts.length > 1) { const k = r.acts.filter((x) => KY_DO[x.i]); if (k.length) { kyRun(k, b); return true; } }
+	// 一句话里有没做的也要说：没听懂的那截、要到那一页自己做的
+	const rest = () => { r.acts.forEach((x) => { if (x.miss) kyTx(kyRow(), '没找到「' + x.miss + '」 换个名字再说一次'); }); if (r.left) kyTx(kyRow(), '「' + r.left + '」没听懂 换个说法再说一次'); r.acts.filter((x) => !KY_DO[x.i] && KG_I[x.i] && KG_I[x.i].k === 'p').forEach((x) => { const q = kyRow(); kyTx(q, '「' + KG_I[x.i].n + '」要到那一页做'); kyChips(q, [kyPage(x.p || KG_I[x.i].p)]); }); };
+	if (r.acts.every((x) => KY_DO[x.i])) { kyRun(r.acts, b).then(rest); return true; }
+	if (r.acts.length > 1) { const k = r.acts.filter((x) => KY_DO[x.i]); if (k.length) { kyRun(k, b).then(rest); return true; } }
 	kyMeta(b, a, I, text, r); return true;
 }
 // 聊天本身的话

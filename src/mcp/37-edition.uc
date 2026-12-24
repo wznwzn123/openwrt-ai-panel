@@ -39,7 +39,7 @@ P.edition_state = function() { return { job: ed_job(), ed: ed_now() }; };
 /* ---- 托管服务到期或被停用：家里局域网、应急登录、AI 连接器也都不能用了（只留看状态、输续期码） ----
  * 以前到期只是隧道网址打不开；6.0 有了局域网入口和本地版，要在路由器上也挡住。
  * 按官网上次说的（/tmp/cmcp_svc.json，面板打开时会刷新，最多 1 小时）；连不上官网、没问过的不挡。 */
-const SVC_OPEN = ['whoami', 'svc_info', 'svc_renew', 'notices', 'notices_seen', 'client_error', 'compat_info', 'edition_state'];
+const SVC_OPEN = ['whoami', 'svc_info', 'svc_renew', 'notices', 'notices_seen', 'client_error', 'compat_info', 'edition_state', 'layout_get'];
 function svc_gate(msg, p) {
 	if (!is_hosted() || (!DEV && MODE != 'ai')) return null; // 路由器自己的小工具不挡
 	let s = cmcp_readj('/tmp/cmcp_svc.json', null);

@@ -31,18 +31,25 @@ const lyKeep = () => { if (LY.def) store.del('rp_lay'); else store.set('rp_lay',
 function lyShow(l) {
 	const o = LY.n, hm = lyHm(); lyPut(l); lyKeep(); lyApply(true);
 	if (JSON.stringify([o.pin, o.nhide]) !== JSON.stringify([LY.n.pin, LY.n.nhide]) && !$('sideQ').value.trim()) renderNav();
-	if ((page === 'main' && lyHm() && !hm) || (page === 'home' && lyOn('nc') && o.hide.includes('nc'))) refresh(true);
+	if ((page === 'main' && lyHm() && !hm) || (page === 'home' && lyOn('nc') && o.hide.includes('nc'))) lyLoad(0);
 }
+// 刚打开、第一次还在读的时候 refresh 会直接跳过：等它读完再读，不然搬来的卡片先是上次的
+function lyLoad(n) { if (loading && n < 40) return setTimeout(() => lyLoad(n + 1), 200); refresh(true); }
 async function lySave() { // 一个接一个存，只存最后的样子；没存上就退回路由器上的
 	clearTimeout(LY.t); LY.t = 0; if (LY.sv) { LY.more = true; return LY.sv; }
-	LY.sv = (async () => { do { LY.more = false; await P('layout_set', LY.def ? { reset: true } : { l: LY.n }, 15000); } while (LY.more); })();
-	try { await LY.sv; } catch (e) { LY.more = false; LY.sv = null; lyShow(LY.ok || null); throw e; } LY.sv = null; LY.ok = lyCopy();
+	LY.sv = (async () => { do { LY.more = false; const r = await P('layout_set', Object.assign(LY.def ? { reset: true } : { l: LY.n }, { v: LY.v }), 15000), l = (r && r.l) || null;
+		if (r && r.old) { LY.ok = lyNorm(l); LY.v = (l && l.v) || 0; throw new Error('布局刚在别处改过 已换成新的 再点一次'); } LY.v = (l && l.v) || 0; } while (LY.more); })();
+	try { await LY.sv; } catch (e) { LY.more = false; LY.sv = null; LY.seq++; lyShow(LY.ok || null); if (LY.re) LY.re(); throw e; } LY.sv = null; LY.seq++; LY.ok = lyCopy();
 }
 // 改一次：先变样，再存。wait：连着点的时候等 0.5 秒一起存
 function lySet(n, wait) { LY.seq++; lyShow(n); if (!wait) return lySave(); clearTimeout(LY.t); LY.t = setTimeout(() => lySave().catch(handleErr), 500); }
 // 路由器上的样子（打开面板时、AI 改过、没存上）
-function lyTake(l) { const n = lyNorm(l); LY.ok = n; if (JSON.stringify(n) !== JSON.stringify(LY.n)) lyShow(n); else lyKeep(); }
-async function lyPull() { const s = LY.seq; try { const r = await P('layout_get', {}, 10000); if (s === LY.seq) lyTake(r.l); } catch (e) {} }
+function lyTake(l) { const n = lyNorm(l); LY.ok = n; LY.v = (l && l.v) || 0; LY.at = Date.now(); if (JSON.stringify(n) !== JSON.stringify(LY.n)) { lyShow(n); if (LY.re) LY.re(); } else lyKeep(); }
+// 问一次路由器现在是什么样。正在存、还有没存的就不问（回来的可能是旧的）
+async function lyPull(ms) { if (LY.sv || LY.t) return; const s = LY.seq; try { const r = await P('layout_get', {}, ms || 10000); if (s === LY.seq && !LY.sv && !LY.t) lyTake(r.l); } catch (e) {} }
+// 面板一直开着时，别的手机、AI、官网改过的也要跟过来：切回面板、回首页和概览、打开「调整布局」时问
+function lyFresh(gap) { if (!token || LK.on || document.hidden || (gap && !LY.at) || Date.now() - LY.at < gap) return; LY.at = Date.now(); lyPull(); }
+const LY_PMAX = 30; // 跟路由器收的一样多（52-layout.uc lay_clean）
 
 /* ---- 「调整布局」---- */
 const LY_IC = { up: '<path d="M12 19V5M6 11l6-6 6 6"/>', dn: '<path d="M12 5v14M6 13l6 6 6-6"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', off: '<path d="M4 4l16 16M10 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.5 7.3A15.5 15.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
@@ -57,7 +64,7 @@ function lySheet(tab) {
 	let t = tab || 'main';
 	const b = (k, x, nm, dis) => `<button type="button" class="lyb" data-ly="${k}" data-x="${esc(x)}" aria-label="${{ up: '上移', dn: '下移', eye: '隐藏', off: '显示' }[k]} ${esc(nm)}"${dis ? ' disabled' : ''}>${axSvg(LY_IC[k])}</button>`;
 	const act = (k, x, s) => `<button type="button" class="btn sm" data-ly="${k}" data-x="${esc(x)}">${s}</button>`;
-	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b>${h}</div>`;
+	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
 	const cards = (p) => {
 		const n = LY.n, on = lySee(n, p), hid = n[p].filter((x) => n.hide.includes(x) && lyHas(x));
 		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]))).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
@@ -74,7 +81,7 @@ function lySheet(tab) {
 		return h + `<button class="btn" type="button" data-ly="reset" style="width:100%;margin-top:14px"${LY.def ? ' disabled' : ''}>恢复默认</button>`;
 	};
 	return modal(`<div class="sheethead"><h3>调整布局</h3><button class="btn sm" data-v="close">完成</button></div><div class="kyseg lyseg" style="--n:3">${[['main', '首页'], ['home', '概览'], ['nav', '菜单']].map(([k, s]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-lt="${k}">${s}</button>`).join('')}</div><div data-b>${html()}</div>`, (m) => {
-		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox');
+		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { B0.innerHTML = html(); }; lyFresh(0);
 		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
 		B0.addEventListener('click', async (e) => {
 			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
@@ -82,10 +89,10 @@ function lySheet(tab) {
 			if (k === 'up' || k === 'dn') { const L = nav ? n.pin : n[t], A = nav ? lyNavL().map((z) => z[0]) : null; if (!lyMove(L, nav ? L.filter((z) => A.includes(z)) : lySee(n, t), x, k === 'up' ? -1 : 1)) return; }
 			else if (k === 'eye') n[H].push(x); else if (k === 'off') n[H] = n[H].filter((z) => z !== x);
 			else if (k === 'in') lyToMain(n, x, 'bot'); else if (k === 'back') lyToHome(n, x);
-			else if (k === 'pin') n.pin.push(x); else if (k === 'unpin') n.pin = n.pin.filter((z) => z !== x);
+			else if (k === 'pin') { if (n.pin.length >= LY_PMAX) return toast('最多置顶 ' + LY_PMAX + ' 个'); n.pin.push(x); } else if (k === 'unpin') n.pin = n.pin.filter((z) => z !== x);
 			lySet(n, 1); B0.innerHTML = html();
 		});
-	}).then(() => { if (LY.t) return lySave().catch(handleErr); });
+	}).then(() => { LY.re = null; if (LY.t) return lySave().catch(handleErr); });
 }
 $('lyBtn').onclick = () => lySheet(); $('lyBtn2').onclick = () => lySheet('home');
 
@@ -118,7 +125,7 @@ function lyDoOps(ops) {
 		cs.forEach((x) => { if (S[x]) put(S[x].replace(/^!/, ''), LY_N[x], S[x][0] === '!'); });
 		const ns = o.op === 'pin' ? (o.n || []).slice().reverse() : o.n || [], R = {};
 		for (const k of ns) {
-			if (o.op === 'pin') { if (k === 'aic') { R[k] = '本来就在最上面'; n.nhide = n.nhide.filter((y) => y !== k); } else { n.pin = [k].concat(n.pin.filter((y) => y !== k)); n.nhide = n.nhide.filter((y) => y !== k); R[k] = '菜单最上面'; } }
+			if (o.op === 'pin') { if (k === 'aic') { R[k] = '本来就在最上面'; n.nhide = n.nhide.filter((y) => y !== k); } else if (!n.pin.includes(k) && n.pin.length >= LY_PMAX) R[k] = '!最多置顶 ' + LY_PMAX + ' 个'; else { n.pin = [k].concat(n.pin.filter((y) => y !== k)); n.nhide = n.nhide.filter((y) => y !== k); R[k] = '菜单最上面'; } }
 			else if (o.op === 'unpin') { R[k] = n.pin.includes(k) ? '不置顶了' : '本来就没置顶'; n.pin = n.pin.filter((y) => y !== k); }
 			else if (o.op === 'hide') { if (k === 'more') { R[k] = '!不能藏'; continue; } R[k] = n.nhide.includes(k) ? '本来就藏着' : '隐藏了'; n.pin = n.pin.filter((y) => y !== k); if (!n.nhide.includes(k)) n.nhide.push(k); }
 			else if (o.op === 'show') { R[k] = n.nhide.includes(k) ? '显示了' : '本来就显示着'; n.nhide = n.nhide.filter((y) => y !== k); }
@@ -140,6 +147,7 @@ KY_DO.lay = async function (b, a) {
 	const ops = a.ops || [];
 	if (ops.some((o) => o.op === 'open')) { kyTx(b, '说一句就能改，比如「在线设备放最上面」「不要今日流量」「分流置顶」'); return kyChips(b, [['调整布局', () => lySheet(), 1], LY.def ? null : ['恢复默认布局', () => kyRun([{ i: 'lay', ops: [{ op: 'reset' }] }])]]); }
 	if (ops.some((o) => o.op === 'quick')) { kyTx(b, '快捷操作里放哪些，在这里选'); return kyChips(b, [['编辑快捷操作', () => quickEdit(), 1]]); }
+	await lyPull(3000); // 先拿最新的再改
 	const old = LY.def ? null : lyCopy(), was = lyCopy(), r = lyDoOps(ops); if (ops.every((o) => o.op === 'reset') && LY.def) return kyTx(b, '现在就是默认布局');
 	if (!r.ch) { kyCard(b, r.rows); return kyChips(b, r.rows.some((x) => x.bad) ? [['调整布局', () => lySheet()]] : []); }
 	await kyDo(b, '正在改', () => lySet(r.n));

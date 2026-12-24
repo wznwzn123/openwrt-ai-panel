@@ -93,6 +93,7 @@ function kyAsk(b, q, opts, hear) {
 		const a = x.acts[0] || {};
 		if (a.i === 'pickn') { const i = a.all ? opts.findIndex((o) => /^(?:都|两台都|全部)/.test(o[0])) : a.n - 1; if (opts[i]) { el._i = i; return opts[i][1]; } return undefined; }
 		if (/^(?:no|stop|keep)$/.test(a.i || '')) return null;
+		if (opts.length === 1 && a.i === 'yes') { el._i = 0; return opts[0][1]; }
 		const i = opts.findIndex((o) => kgNorm(o[0]) === kgNorm(t)); if (i >= 0) { el._i = i; return opts[i][1]; }
 		return hear ? hear(t, x) : undefined;
 	}, () => { [...el.querySelectorAll('.btn')].forEach((e, i) => { e.disabled = true; e.classList.toggle('primary', i === el._i); }); });
@@ -106,7 +107,13 @@ function kyOk(b, t, s, yes, pre) {
 	}); const p = KY.pend; return r.then(Boolean);
 }
 const kyDevOpt = (l) => l.map((d) => [kyN(d.mac || d), [d.mac || d]]);
-const kyHearDev = (t) => { const r = kgDevs(kgNorm(t), kyCtx()); if (r.g.length && r.g.every((g) => g.length === 1)) return r.g.map((g) => g[0].mac); return undefined; };
+// 问「哪台」「多少」的时候说了别的事：不当成回答（「别停手机」不能当成选了手机）
+const kyElse = (t, x, i) => { const l = /^(?:do|pick|ask)$/.test(x.st) ? x.acts.filter((a) => (KG_I[a.i] || {}).k !== 'm') : []; return (l.length && !(l.length === 1 && l[0].i === i)) || /别(?!的|人)|不要|不用|不是|不想|没有?|算了|吗|么$|[?？]/.test(t); };
+const kyHearDev = (i, l) => (t, x) => { const f = x.acts[0] || {}; if (f.i === 'fix' && f.dev && f.dev.length) return f.dev; if (kyElse(t, x, i)) return undefined; const c = kyCtx();
+	// 先在问的这几台里找，没有再看全部
+	for (const z of [l.map((d) => c.devs.find((y) => y.mac === (d.mac || d))).filter(Boolean), c.devs]) { const g = kgDevs(kgNorm(t), Object.assign({}, c, { devs: z })).g; if (g.length && g.every(kgSure)) return g.map((y) => y[0].mac); }
+	return undefined;
+};
 // 缺什么问什么；回 false = 不做了
 async function kyNeed(b, a) {
 	const act = (KG_I[a.i] || {}).k === 'd';
@@ -114,23 +121,27 @@ async function kyNeed(b, a) {
 	if (a.or === 'pause' && a.dev) { const v = await kyAsk(b, '你是说 ' + kyNs(a.dev) + '：', [['上不了网了 帮我查', 'down'], ['把它断网', 'pause']]); if (!v) return false; a.i = v; }
 	delete a.or;
 	if (a.pick) {
-		const l = a.pick.slice(0, 10), all = act && a.pick.length > 1 && a.pick.length < 5 && !/^(?:rename)$/.test(a.i);
-		const v = await kyAsk(b, a.unk && l.length === 1 ? '没有叫「' + a.unk + '」的，是这台吗？' : '有 ' + a.pick.length + ' 台，哪台？', kyDevOpt(l).concat(all ? [[a.pick.length === 2 ? '两台都要' : '都要', a.pick.map((d) => d.mac)]] : []), kyHearDev);
-		if (!v) return false; a.dev = (a.with || []).concat(v); delete a.pick; delete a.with; delete a.ask;
+		let got = a.with || [];
+		for (const [g, lo] of [[a.pick, a.unk]].concat(a.more || [])) {
+			const l = g.slice(0, 10), u = lo ? '没有叫「' + lo + '」的，' : '', all = act && g.length > 1 && g.length < 5 && !/^(?:rename)$/.test(a.i);
+			const v = await kyAsk(b, u ? u + (l.length === 1 ? '是这台吗？' : '是哪台？') : '有 ' + g.length + ' 台，哪台？', kyDevOpt(l).concat(all ? [[g.length === 2 ? '两台都要' : '都要', g.map((d) => d.mac)]] : []), kyHearDev(a.i, l));
+			if (!v) return false; got = got.concat(v);
+		}
+		a.dev = got.filter((x, i) => got.indexOf(x) === i); delete a.pick; delete a.unk; delete a.more; delete a.with; delete a.ask;
 	}
 	if (a.ask === 'dev') {
 		const on = KY.devs.filter((d) => a.i !== 'resume' || (PZ.devs[d.mac] || {}).on).sort((x, y) => (y.online ? 1 : 0) - (x.online ? 1 : 0)), l = on.slice(0, 8);
 		if (!l.length) { kyTx(b, a.i === 'resume' ? '现在没有被暂停的设备' : KY.devs.length ? '没有能选的设备' : '还没读到设备 等几秒再说一次'); return false; }
-		const v = await kyAsk(b, a.unk ? '没找到「' + a.unk + '」，是哪台？' : '哪台？', kyDevOpt(l), kyHearDev); if (!v) return false; a.dev = v; delete a.ask;
+		const v = await kyAsk(b, a.unk ? '没找到「' + a.unk + '」，是哪台？' : '哪台？', kyDevOpt(l), kyHearDev(a.i, l)); if (!v) return false; a.dev = v; delete a.ask;
 		if (a.i === 'limit' && !a.rate) a.ask = 'rate'; if (a.i === 'rename' && !a.name) a.ask = 'name';
 	}
-	if (a.i === 'limit' && !a.rate) { const v = await kyAsk(b, '限到多少？', [[5, 0], [10, 0], [20, 0], [50, 0]].map((x) => [x[0] + ' Mbps', { v: x[0] }]), (t) => { const r = kgRate(kgNorm(t)), m = /^\D*(\d+(?:\.\d+)?)\D*$/.exec(t); return r ? { v: r.v, up: r.up, dn: r.dn } : m && +m[1] > 0 ? { v: +m[1] } : undefined; }); if (!v) return false; a.rate = v; }
-	if (a.i === 'rename' && !a.name) { kyTx(b, '叫什么名字？'); const v = await kyWait((t, x) => (/^(?:no|stop)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().slice(0, 30) || undefined)); if (!v) return false; a.name = v; }
+	if (a.i === 'limit' && !a.rate) { const v = await kyAsk(b, '限到多少？', [[5, 0], [10, 0], [20, 0], [50, 0]].map((x) => [x[0] + ' Mbps', { v: x[0] }]), (t, x) => { const r = kgRate(kgNorm(t)), m = /^[^\d分钟小时点天]*(\d+(?:\.\d+)?)[^\d分钟小时点天]*$/.exec(t); if (kyElse(t, x, 'limit')) return undefined; return r ? { v: r.v, up: r.up, dn: r.dn } : m && +m[1] > 0 ? { v: +m[1] } : undefined; }); if (!v) return false; a.rate = v; }
+	if (a.i === 'rename' && !a.name) { kyTx(b, '叫什么名字？'); const v = await kyWait((t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().slice(0, 30) || undefined)); if (!v) return false; a.name = v; }
 	if (a.i === 'mode' && !a.mode) { const v = await kyAsk(b, '换成哪个模式？', [['规则', 'rule'], ['全局', 'global'], ['直连', 'direct']]); if (!v) return false; a.mode = v; }
 	if (a.i === 'tonode' && !a.node) {
 		const N = kyNodes(), l = (a.nodes ? N.filter((n) => a.nodes.includes(n.name)) : N).slice().sort((x, y) => (x.delay > 0 ? x.delay : 1e9) - (y.delay > 0 ? y.delay : 1e9)).slice(0, 8);
 		if (!l.length) { kyTx(b, N.length ? '没有' + (a.unk ? '「' + a.unk + '」' : '这个地区') + '的节点' : '现在读不到节点'); return false; }
-		const v = await kyAsk(b, a.nodes ? '有 ' + a.nodes.length + ' 个，哪个？' : '换到哪个？', l.map((n) => [n.name + (n.delay > 0 ? ' ' + n.delay + ' 毫秒' : ''), n.name]), (t) => { const r = kgNode(kgNorm(t), kyCtx()); return r.l.length === 1 ? r.l[0] : undefined; }); if (!v) return false; a.node = v;
+		const v = await kyAsk(b, a.nodes ? '有 ' + a.nodes.length + ' 个，哪个？' : '换到哪个？', l.map((n) => [n.name + (n.delay > 0 ? ' ' + n.delay + ' 毫秒' : ''), n.name]), (t, x) => { const r = kgNode(kgNorm(t), kyCtx()); return kyElse(t, x, 'tonode') ? undefined : r.l.length === 1 ? r.l[0] : undefined; }); if (!v) return false; a.node = v;
 	}
 	delete a.ask; return true;
 }
@@ -185,7 +196,7 @@ const KY_DO = {
 		}
 	},
 	async devuse(b, a) {
-		if (!(a.dev || []).length) { const v = await kyAsk(b, '看哪台？', kyDevOpt(KY.devs.slice(0, 8)), kyHearDev); if (!v) return false; a.dev = v; }
+		if (!(a.dev || []).length) { const v = await kyAsk(b, '看哪台？', kyDevOpt(KY.devs.slice(0, 8)), kyHearDev(a.i, KY.devs)); if (!v) return false; a.dev = v; }
 		const m = a.dev[0], r = await kyDo(b, '正在看 ' + kyN(m), async () => { const [u, t] = await Promise.all([P('usage_get', { mac: m }, 20000), splTbl().catch(() => null)]); return { u, t }; });
 		if (!r.u.on) { kyTx(b, '上网统计没打开，看不到用了什么'); return kyChips(b, [kyGo('去打开', 'usage')]); }
 		const x = r.u.det || {}, l = usGroup(x.doms || [], r.t).apps.slice().sort((p, q) => q.mins - p.mins).slice(0, 5);

@@ -80,7 +80,7 @@ async function kyWx(b, a) {
 	let c = null;
 	if (a.city) c = await wxCity(b, a.city); else c = wxGet();
 	if (!c && a.city) return false;
-	if (!c) { kyTx(b, '看哪个城市？'); const t = await kyWait((t, x) => (/^(?:no|stop)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|的/g, '').slice(0, 20) || undefined)); if (!t) return false; c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); }
+	if (!c) { kyTx(b, '看哪个城市？'); const t = await kyWait((t, x) => (/^(?:no|stop|keep)$/.test((x.acts[0] || {}).i || '') ? null : t.trim().replace(/天气|的/g, '').slice(0, 20) || undefined)); if (!t) return false; c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); }
 	else if (a.city && a.set) await wxSave(c);
 	const d = await kyDo(b, '正在看 ' + c.n + ' 的天气', () => kyJson(`https://api.open-meteo.com/v1/forecast?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
 	const n = d && d.current, y = d && d.daily; if (!n || !y || !Array.isArray(y.time)) { kyErr(b, '天气现在查不到 可能是网络不通', { i: 'weather', city: a.city }); return false; }

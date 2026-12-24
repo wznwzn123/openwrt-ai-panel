@@ -98,6 +98,11 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		S.mode = 'direct'; await say('油管打不开', 2500); t = await last(); ok('直连模式：说清楚，能换回规则' + T, /直连模式/.test(t) && /换成规则模式/.test(t), t); S.mode = 'rule';
 		// 没听懂、教她
 		await say('让小孩歇会儿', 900); t = await last(); ok('「小孩」「歇会儿」：停儿子的手机半小时' + T, !!S.pause[M(6)] && /儿子的手机 已暂停/.test(t), t); await say('撤回', 900);
+		// 说的那台家里没有：问，不拿别的顶上；问「哪台」时说了别的，不当成回答
+		{ const n0 = T1('pause_set').length, np = () => T1('pause_set').length - n0;
+			await say('暂停海信电视', 900); t = await last(); ok('家里没有海信电视：先问是不是这台' + T, /没有叫「海信」的，是这台吗/.test(t) && /客厅电视/.test(t) && !np(), t); await shot('notfound');
+			await say('别停电视', 900); ok('问的时候说「别停电视」：不动' + T, !np(), S.pause); await say('暂停海信电视', 900); await say('是', 1200); ok('说「是」才停' + T, np() === 1 && !!S.pause[M(4)], S.pause); await say('撤回', 900);
+			const n1 = np(); await say('平板停半小时', 900); await say('看看小米平板用了多少流量', 1500); ok('问哪台时改问别的：不停' + T, np() === n1 && !S.pause[M(2)], S.pause); await say('平板停半小时', 900); await say('小米那台', 1200); ok('回答「小米那台」：停它' + T, !!S.pause[M(2)], S.pause); await say('撤回', 900); }
 		await say('咕噜咕噜叽里呱啦', 900); t = await last(); ok('完全不懂：教她、接一个 AI' + T, /教她这句/.test(t) && /接一个 AI/.test(t), t); await tap('教她这句', 900); await lay('选动作'); await shot('teach-pick');
 		await page.click('.modal [data-add="pause"]'); await W(700); await page.locator('.modal .mact').first().click(); await page.locator('.modal [data-ok]').last().click(); await W(900); t = await page.innerText('.modal'); ok('选了设备回到这一句，默认一直停' + T, /暂停上网/.test(t) && /iPad/.test(t) && /一直停/.test(t) && /咕噜咕噜/.test(t), t); await lay('教她'); await shot('teach-edit');
 		await page.click('.modal [data-more]'); await W(600); await page.click('.modal [data-add="ledon"]'); await W(600); await page.fill('.modal [data-s]', '孩子休息啦'); await page.click('.modal [data-save]'); await W(900);
