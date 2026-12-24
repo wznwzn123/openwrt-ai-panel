@@ -51,8 +51,10 @@ for (const j of jobs) {
 	const ids = new Set(FAQ_DEFAULT.map((x) => x.id)), lost = Object.keys(say).filter((k) => !ids.has(k)), none = FAQ_DEFAULT.filter((x) => !say[x.id]).map((x) => x.id);
 	if (lost.length) { console.error('✗ tools/kb-say.txt 里这几条常见问题没有了：' + lost.join('、')); bad++; }
 	if (none.length) { console.error('✗ 这几条常见问题还没写别的问法（tools/kb-say.txt）：' + none.join('、')); bad++; }
-	const text = JSON.stringify({ v: 1, items: FAQ_DEFAULT.map(({ id, q, a, kw }) => ({ id, q, a, kw, s: say[id] || [] })) }), out = path.join(root, 'src/www/panel/kb.json'), cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
-	if (check) { if (cur !== text) { console.error('✗ src/www/panel/kb.json 不是最新的：改了常见问题要运行 node tools/build-src.mjs'); bad++; } else console.log(`✓ src/www/panel/kb.json（${FAQ_DEFAULT.length} 条常见问题）`); }
-	else { if (cur !== text) fs.writeFileSync(out, text); console.log(`src/www/panel/kb.json：${FAQ_DEFAULT.length} 条常见问题，${Buffer.byteLength(text)} 字节${cur === text ? '（没变）' : ''}`); }
+	// 上网知识（tools/kb-net.txt）：只在面板里，标 n: 1，官网改过的那份换进来时留着
+	const net = fs.readFileSync(path.join(root, 'tools/kb-net.txt'), 'utf8').split(/^## /m).slice(1).map((t) => { const [h, s1, w1, ...b] = t.split('\n'), m = /^(net-[a-z0-9]+) (.+)$/.exec(h), sy = /^问: (.+)$/.exec(s1), kw = /^词: (.+)$/.exec(w1), a = b.join('\n').trim(); if (!m || !sy || !kw || !a || ids.has(m[1])) { console.error('✗ tools/kb-net.txt 这条写法不对或者编号重复：' + h); bad++; return null; } ids.add(m[1]); return { id: m[1], q: m[2], a, kw: kw[1], s: sy[1].split('|').map((x) => x.trim()).filter(Boolean), n: 1 }; }).filter(Boolean);
+	const text = JSON.stringify({ v: 1, items: FAQ_DEFAULT.map(({ id, q, a, kw }) => ({ id, q, a, kw, s: say[id] || [] })).concat(net) }), out = path.join(root, 'src/www/panel/kb.json'), cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
+	if (check) { if (cur !== text) { console.error('✗ src/www/panel/kb.json 不是最新的：改了常见问题要运行 node tools/build-src.mjs'); bad++; } else console.log(`✓ src/www/panel/kb.json（${FAQ_DEFAULT.length} 条常见问题，${net.length} 条上网知识）`); }
+	else { if (cur !== text) fs.writeFileSync(out, text); console.log(`src/www/panel/kb.json：${FAQ_DEFAULT.length} 条常见问题，${net.length} 条上网知识，${Buffer.byteLength(text)} 字节${cur === text ? '（没变）' : ''}`); }
 }
 process.exit(bad ? 1 : 0);

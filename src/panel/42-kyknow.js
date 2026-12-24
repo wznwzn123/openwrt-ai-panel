@@ -1,5 +1,5 @@
 /* ---------- かぐや 自己查资料（用户 12/24 00:02 定：不靠 AI、不靠搜索公司、不用 Key、不花钱）----------
-   1 自己的资料库：官网常见问题。kb.json 跟面板一起装（断网也能查），官网改过的由路由器拿新的（P.kg_faq，一天最多一次）
+   1 自己的资料库：官网常见问题 + 上网知识（tools/kb-net.txt，只在面板里，标 n）。kb.json 跟面板一起装（断网也能查），官网改过的由路由器拿新的（P.kg_faq，一天最多一次）
    2 天气：Open-Meteo（只准非商业用）。城市第一次问，存在路由器（家人存自己手机），不自动定位
    3 百科：维基百科中文
    天气和百科是这台手机直接去问，问的词会发给那两家；外面来的字只显示，不当成话来听，也不带给别的 AI */
@@ -13,17 +13,18 @@ async function kbGet() {
 			c && Date.now() - (c.t || 0) < 86400e3 ? null : P('kg_faq', { v: (c && c.v) || '' }, 20000).then((r) => { if (r.same && c) c.t = Date.now(); else if (Array.isArray(r.items) && r.items.length) c = { v: r.v, t: Date.now(), items: r.items }; else return; try { store.set('rp_faq', JSON.stringify(c)); } catch (e) {} }).catch(() => {}),
 		]);
 		// 官网后台改过的以官网为准；别的问法只有面板里这份有，按编号合起来
-		const say = {}; base.forEach((x) => { say[x.id] = x.s; }); KB.d = c ? c.items.map((x) => Object.assign({}, x, { s: say[x.id] || [] })) : base; if (!KB.d.length) KB.d = null;
+		const say = {}; base.forEach((x) => { say[x.id] = x.s; }); KB.d = c ? c.items.map((x) => Object.assign({}, x, { s: say[x.id] || [] })).concat(base.filter((x) => x.n)) : base; if (!KB.d.length) KB.d = null;
 		KB.p = null; KB.idx = null; return KB.d || [];
 	})());
 }
 /* ---- 找最像的几条：字的组合（两个字一组）加英文词，少见的分量重。kbFind 不碰页面，测试直接拿去考 ---- */
 const KB_SYN = [[/客户端|软件版/g, 'app'], [/故障|崩了|崩溃/g, '出问题'], [/不动了|没动静|卡死了?/g, '卡住'], [/弄掉|踢掉|踢了|踢出去/g, '退出'], [/管理员|管理权/g, '主账号'], [/通不通|连不连得通/g, '通不通 ping'], [/(?:占满|抢)(?:了)?(?:网|带宽|网速)|把网占满/g, '占网速 限速'], [/清空重来|清空|格式化|重置路由器/g, '恢复出厂'], [/娃|小孩|儿子|女儿|宝宝/g, '孩子'], [/(?:红米|小米|华为|华硕|中兴|tplink|tp-link|网件|腾达|水星|京东云|gl\.?inet)[a-z0-9 ]*(?=.*(?:装|支持|能用))/g, '路由器 型号 能装 支持 '],[/老婆|老公|媳妇|爸妈?|妈妈|父母|室友|爷爷|奶奶|孩子(?=也|能看)/g, '家人'], [/也(?:能|想|要)用/g, '也想用 怎么加'], [/权限/g, '权限 子账号'], [/云上|云端/g, '云端备份'], [/ping/g, 'ping 网络诊断'], [/换个?图标|改个?名字/g, '改名 换图标'], [/换(?:个)?顺序|排顺序/g, '排 顺序'], [/苹果手机|苹果(?!公司|多少|价)|ios/g, 'iphone'], [/报错|出错|不成功|没成功|没装上|装不上/g, '失败'], [/删干净|删除面板|删掉面板/g, '卸载'], [/升级面板|更新面板/g, '更新'], [/挂了|挂掉/g, '坏了 打不开'], [/luci|原版后台|官方后台/g, '路由器后台'], [/微信群|钉钉群|飞书群/g, '微信 群 通知'], [/选哪个(?:好)?|哪个好/g, '区别'], [/(?:多少|几)(?:兆|m)\b/g, '闪存'], [/酒店|宿舍/g, '没有网线 中继'], [/指示灯|的灯|灯光/g, '指示灯'], [/每天凌晨|定时|到点/g, '定时'], [/报告/g, '报告'], [/passwall|homeproxy|ssr|nikki/g, (m) => m + ' 其他代理插件']];
 const KB_STOP = /(?:是什么意思|什么意思|是啥意思|意思|是什么|是啥|是谁|给我|多少钱|请问|麻烦|帮我|帮忙|告诉我|我想(?:知道|问)?|想问一?下|问一?下|到底|一下|有没有|能不能|可不可以|可以吗|行不行|怎么办|咋办|咋整|怎么弄|怎么|咋|如何|为什么|为啥|是不是|什么|啥|吗|呢|啊|呀|吧|了|的|我家?|你|在哪里?|哪里|哪儿)/g;
+const KB_ONE = /[把将给让被对跟和与或在从到有是要会能个这那它就也都还又再没不很太上下里外来去用人想说看买好找做]/; // 单独剩下的一个字，没有意思的不算
 function kbNorm(s) { s = kgNorm(String(s || '')).toLowerCase(); for (const [a, b] of KB_SYN) s = s.replace(a, b); return s; }
 function kbTok(s) {
 	const o = [], t = kbNorm(s).replace(KB_STOP, ' '); (t.match(/[a-z][a-z0-9.+-]*|\d+/g) || []).forEach((w) => o.push(w));
-	(t.match(/[\u4e00-\u9fff]+/g) || []).forEach((w) => { if (w.length === 1) o.push(w); for (let i = 0; i + 2 <= w.length; i++) o.push(w.slice(i, i + 2)); }); return o;
+	(t.match(/[\u4e00-\u9fff]+/g) || []).forEach((w) => { if (w.length === 1 && !KB_ONE.test(w)) o.push(w); for (let i = 0; i + 2 <= w.length; i++) o.push(w.slice(i, i + 2)); }); return o;
 }
 function kbIndex(items) {
 	const df = new Map(), D = items.map((x) => {

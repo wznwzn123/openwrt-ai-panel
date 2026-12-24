@@ -11,5 +11,9 @@ for (const L of fs.readFileSync(process.env.KB_TXT || path.join(__dirname, 'kykn
 	if (!b) miss.push(`${q}  要 ${e}  得 ${r.slice(0, 3).map((x) => x.x.id + ' ' + x.s.toFixed(2)).join('，')}`); else if (process.argv[2] === '-v' && !a) miss.push(`（在前三）${q}  要 ${e}  得 ${r.slice(0, 3).map((x) => x.x.id + ' ' + x.s.toFixed(2)).join('，')}`);
 }
 console.log(`${n} 句：第一条就对 ${top1}（${(top1 / n * 100).toFixed(1)}%），前三条里有 ${top3}（${(top3 / n * 100).toFixed(1)}%）；直接回答了 ${ans} 句`); console.log(`资料库里没有的 ${no} 句：没硬答 ${noOk}`); if (wrong.length) console.log('答错的：\n - ' + wrong.join('\n - ')); if (miss.length) console.log('没找到的：\n - ' + miss.join('\n - '));
-// 正式门槛：教过的第一条对 95% 以上、资料库里没有的不硬答；没教过的那批（kyknow-new.txt）只报分
-if (!process.env.KB_TXT) { const good = top1 / n >= 0.95 && noOk >= no - 1; console.log(good ? '通过' : '✗ 没过'); process.exitCode = good ? 0 : 1; require('child_process').execFileSync(process.execPath, [__filename], { env: { ...process.env, KB_TXT: path.join(__dirname, 'kyknow-new.txt') } }).toString().split('\n').slice(0, 2).forEach((l) => console.log('没教过的：' + l)); }
+// 正式门槛：教过的第一条对 95% 以上（上网知识 kynet.txt 90% 以上）、资料库里没有的不硬答；没教过的两批（-new.txt）只报分
+if (!process.env.KB_TXT) {
+	const sub = (f) => require('child_process').execFileSync(process.execPath, [__filename], { env: { ...process.env, KB_TXT: path.join(__dirname, f) } }).toString().split('\n').slice(0, 2), nt = sub('kynet.txt'), pc = +(/对 \d+（([\d.]+)%/.exec(nt[0]) || [])[1];
+	nt.forEach((l) => console.log('上网知识：' + l)); const good = top1 / n >= 0.95 && noOk >= no - 1 && pc >= 90; console.log(good ? '通过' : '✗ 没过'); process.exitCode = good ? 0 : 1;
+	sub('kyknow-new.txt').forEach((l) => console.log('没教过的：' + l)); sub('kynet-new.txt').forEach((l) => console.log('没教过的上网知识：' + l));
+}

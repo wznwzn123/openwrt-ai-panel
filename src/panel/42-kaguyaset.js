@@ -133,7 +133,38 @@ function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false,
 
 /* ---- 教她 ---- */
 const KY_TG = [['设备', ['pause', 'resume', 'limit', 'unlimit', 'bypass', 'unbypass']], ['网络', ['best', 'tonode', 'mode', 'speed', 'guest', 'unguest', 'guestpw', 'conns', 'dns', 'sub']], ['路由器', ['ledoff', 'ledon', 'reboot', 'pxre', 'pxoff', 'pxon']], ['看', ['who', 'devs', 'traf', 'stat', 'outage', 'slow', 'subinfo', 'hw']]];
-const KY_TI = { 设备: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M10 10v4M14 10v4"/>', 网络: '<path d="M4 10a12 12 0 0 1 16 0M7.5 13.5a7 7 0 0 1 9 0M12 18h.01"/>', 路由器: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>', 看: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>' };
+const KY_TI = {
+	pause: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9.2v5.6M14 9.2v5.6"/>',
+	resume: '<circle cx="12" cy="12" r="8.5"/><path d="M10.4 8.8v6.4l5-3.2z"/>',
+	limit: '<path d="M5.2 17.5a8.5 8.5 0 1 1 13.6 0"/><path d="M12 13.5 8.6 9.8"/><circle cx="12" cy="13.5" r=".6"/>',
+	unlimit: '<path d="M5.2 17.5a8.5 8.5 0 1 1 13.6 0"/><path d="m12 13.5 4.2-3.6"/><path d="M9.5 20h5"/>',
+	bypass: '<path d="M4 12h15M15 8l4 4-4 4"/><path d="M4 6.5h5M4 17.5h5"/>',
+	unbypass: '<path d="M4 16h3.5c5 0 3.5-8 8.5-8h3.5M16.5 5l3 3-3 3"/>',
+	best: '<path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/>',
+	tonode: '<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+	mode: '<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.2"/><circle cx="8.8" cy="16.5" r="2.2"/>',
+	speed: '<path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5"/>',
+	guest: '<circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.6 6-5.6 1.3 0 2.5.3 3.5.9M18 13.5v6M15 16.5h6"/>',
+	unguest: '<circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.6 6-5.6 1.3 0 2.5.3 3.5.9M15 16.5h6"/>',
+	guestpw: '<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8-8M16 7.5l2.8 2.8M13.6 9.9l1.9 1.9"/>',
+	conns: '<path d="M9.5 14.5 7 17a3.2 3.2 0 0 1-4.5-4.5L5 10M14.5 9.5 17 7a3.2 3.2 0 0 1 4.5 4.5L19 14M8 5.5 7 3M5.5 8 3 7M16 18.5l1 2.5M18.5 16l2.5 1"/>',
+	dns: '<path d="M19 7H9.5L4 12l5.5 5H19a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 19 7z"/><path d="m12 10 4 4M16 10l-4 4"/>',
+	sub: '<path d="M12 3.5V14M8 10.2l4 4 4-4M4.5 16v2.3A1.7 1.7 0 0 0 6.2 20h11.6a1.7 1.7 0 0 0 1.7-1.7V16"/>',
+	ledoff: '<path d="M9.5 18h5M10.5 21h3M7.6 7.6a6 6 0 0 0 .9 6.3V15h6.5M10 3.4A6 6 0 0 1 17 12M4 4l16 16"/>',
+	ledon: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>',
+	reboot: '<path d="M4.8 9.5a7.7 7.7 0 1 1-.5 4M4.5 4.8v4.7h4.7"/><path d="M12 8.6v4"/>',
+	pxre: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="M14.9 11.6a3 3 0 1 1-.9-2M15 8v2h-2"/>',
+	pxoff: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9.8 9.6 4.4 4.4M14.2 9.6 9.8 14"/>',
+	pxon: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>',
+	who: '<path d="M5 20v-6M12 20V5M19 20v-9"/>',
+	devs: '<rect x="3" y="5" width="12.5" height="9.5" rx="1.6"/><path d="M6.5 18.5h5"/><rect x="16.5" y="9.5" width="5" height="9.5" rx="1.3"/>',
+	traf: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z"/>',
+	stat: '<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5h4.5"/>',
+	outage: '<path d="M4.5 11.5A11 11 0 0 1 8.4 9M19.5 11.5a11 11 0 0 0-6.6-3.2M8 15.3a6 6 0 0 1 4.6-1.7M12 19h.01M4 4l16 16"/>',
+	slow: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
+	subinfo: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M3.5 10h17M7 14.5h4"/>',
+	hw: '<path d="M10 13.6V5.5a2 2 0 0 1 4 0v8.1a4 4 0 1 1-4 0z"/><path d="M12 10v6"/>',
+};
 const kySlim = (a) => { const o = {}; for (const k of ['i', 'dev', 'rate', 'node', 'mode', 'w', 'p', 'site', 'id', 'name', 'ys', 'mo', 'top', 'all']) if (a[k] != null) o[k] = a[k]; if (a.t) o.t = a.t.inf ? { inf: 1 } : a.t.min ? { min: a.t.min } : a.t.hm ? { hm: a.t.hm } : a.t.to ? { hm: hm(a.t.to) } : undefined; return o; };
 const kyActN = (a) => (a.i === 'cmd' ? ((KY.cfg.cmds || {})[a.id] || {}).n || '命令 要重新加' : (KG_I[a.i] || {}).n || a.i);
 const kyTmN = (t) => (!t || t.inf ? '一直停' : t.min ? (t.min % 60 ? t.min + ' 分钟' : t.min / 60 + ' 小时') : '到 ' + t.hm);
@@ -162,7 +193,7 @@ function kyTeach(x0) {
 	const X = { id: x0.id, say: (x0.say || []).slice(), acts: JSON.parse(JSON.stringify(x0.acts || [])) }; let v = X.acts.length ? 'edit' : 'pick', q = '';
 	const pickH = () => {
 		const f = (i) => !q || (KG_I[i].n + ' ' + (KG_I[i].x || []).join(' ')).toLowerCase().includes(q);
-		return KY_TG.map(([g, l]) => { const m = l.filter((i) => f(i) && kyCan(i)); return m.length ? `<h4 class="kyh4">${g}</h4><div class="axqs kyqs">${m.map((i) => `<button type="button" class="axq" data-add="${i}">${axSvg(KY_TI[g])}<span class="ell">${esc(KG_I[i].n)}</span></button>`).join('')}</div>` : ''; }).join('') + (KY.cfg.shell && (!q || '命令'.includes(q)) ? `<h4 class="kyh4">更多</h4><section class="card list kyc">${Object.keys(KY.cfg.cmds || {}).map((k) => `<button class="file" type="button" data-cmd="${k}"><div><b class="ell">${esc(KY.cfg.cmds[k].n)}</b></div><span class="muted">命令</span></button>`).join('')}<button class="file" type="button" data-newcmd><div><b>自己写命令</b></div><span class="muted">›</span></button></section>` : '') || '<div class="empty">没有这个动作</div>';
+		return KY_TG.map(([g, l]) => { const m = l.filter((i) => f(i) && kyCan(i)); return m.length ? `<h4 class="kyh4">${g}</h4><div class="axqs kyqs">${m.map((i) => `<button type="button" class="axq" data-add="${i}">${axSvg(KY_TI[i])}<span class="ell">${esc(KG_I[i].n)}</span></button>`).join('')}</div>` : ''; }).join('') + (KY.cfg.shell && (!q || '命令'.includes(q)) ? `<h4 class="kyh4">更多</h4><section class="card list kyc">${Object.keys(KY.cfg.cmds || {}).map((k) => `<button class="file" type="button" data-cmd="${k}"><div><b class="ell">${esc(KY.cfg.cmds[k].n)}</b></div><span class="muted">命令</span></button>`).join('')}<button class="file" type="button" data-newcmd><div><b>自己写命令</b></div><span class="muted">›</span></button></section>` : '') || '<div class="empty">没有这个动作</div>';
 	};
 	const editH = () => `<section class="card list kyc" data-key="acts">${X.acts.map((a, i) => `<div class="kyar" data-key="${esc(a.i)}"><b>${i + 1} ${esc(kyActN(a))}</b><button type="button" class="btn sm" data-rm="${i}">删掉</button></div>${(KY_NEED[a.i] || []).map((k) => { const s = k === 'dev' ? (a.dev ? kyNs(a.dev) : '') : k === 't' ? (a.i === 'guest' && !a.t ? '每次问我' : kyTmN(a.t)) : k === 'rate' ? (a.rate ? a.rate.v + ' Mbps' : '') : k === 'mode' ? (a.mode ? MODE[a.mode] : '') : a.node || ''; return `<button type="button" class="file kysm" data-pt="${i}:${k}"><div>${KY_KN[k]}</div><span class="${s ? 'muted' : 'kymis'} ell">${esc(s || '要选')} ›</span></button>`; }).join('')}`).join('')}</section>
 		<section class="card list kyc" data-key="more"><button class="file" type="button" data-more><div><b class="kybl">再加一件事</b></div><span class="muted">＋</span></button></section>

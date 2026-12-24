@@ -14327,7 +14327,7 @@ function kgRule(c, F, ctx) {
 	return null;
 }
 // 说的是别的事（问后果、说已经发生的、讲条件、转述）：里面就算有「重启」「暂停」也不做
-const KG_NOTCMD = /会不会|(?:恢复|停|关|开|断|重启|换|放开|打开|关掉)了?没(?:有)?$|(?:问|求|劝)我|问(?:能不能|可不可以|为什么)|(?:合适|有必要|安全|对|值得|划算)吗|偷偷|擅自|居然|竟然|(?:不让|不许|不给|不准|让|叫)我(?!们?(?:的|家|上|用|玩|看|儿子|女儿|孩子))|^(?:是)?谁把|会.{0,6}(?:吗|么)$|能不能好|失败|成功了?吗|没成功|(?:暂停|停|关|重启|断|恢复|切|换)不(?:了|掉)|忘(?:了|记)?关|^(?:昨|前天|半夜|今早|凌晨).*了$|试过|没用$|(?:停|断|关|启)了(?:但|可|却|还|三|两|几|\d)|停不住|没停住|好像|准备|打算|考虑|犹豫|(?:之后|以后|完)(?:会|还|能|要|再|呢|怎么|为什么|电|手|平)|刚(?:刚|才)?.{0,10}(?:完|过|了$)|再不.{1,10}就|要是|如果|假如|万一|除非|不如|应不应该|该不该|要不要|是不是|是谁|谁(?:停|暂停|关|重启|弄|改|动)|说(?:他|她|它|是|要|的)|^我(?:把|刚|已经).*了$|朋友家|别人家|影响|后果|区别|什么意思|好处|坏处|有没有用|到后天|自己(?:重启|断|停|关)|本来|原来是|怀疑|感觉|觉得|好像|似乎|听说|据说|决定/;
+const KG_NOTCMD = /会不会|(?:需要|必要|用得着|犯得着).{0,14}(?:吗|么|嘛)$|需不需要|有没有必要|用不用|(?:恢复|停|关|开|断|重启|换|放开|打开|关掉)了?没(?:有)?$|(?:问|求|劝)我|问(?:能不能|可不可以|为什么)|(?:合适|有必要|安全|对|值得|划算)吗|偷偷|擅自|居然|竟然|(?:不让|不许|不给|不准|让|叫)我(?!们?(?:的|家|上|用|玩|看|儿子|女儿|孩子))|^(?:是)?谁把|会.{0,6}(?:吗|么)$|能不能好|失败|成功了?吗|没成功|(?:暂停|停|关|重启|断|恢复|切|换)不(?:了|掉)|忘(?:了|记)?关|^(?:昨|前天|半夜|今早|凌晨).*了$|试过|没用$|(?:停|断|关|启)了(?:但|可|却|还|三|两|几|\d)|停不住|没停住|好像|准备|打算|考虑|犹豫|(?:之后|以后|完)(?:会|还|能|要|再|呢|怎么|为什么|电|手|平)|刚(?:刚|才)?.{0,10}(?:完|过|了$)|再不.{1,10}就|要是|如果|假如|万一|除非|不如|应不应该|该不该|要不要|是不是|是谁|谁(?:停|暂停|关|重启|弄|改|动)|说(?:他|她|它|是|要|的)|^我(?:把|刚|已经).*了$|朋友家|别人家|影响|后果|区别|什么意思|好处|坏处|有没有用|到后天|自己(?:重启|断|停|关)|本来|原来是|怀疑|感觉|觉得|好像|似乎|听说|据说|决定/;
 const KG_CHAT = [['doing', /^(?:你|かぐや)?(?:在干什么|在做什么|在忙什么|忙(?:什么|不忙)|在不在忙)(?:呢|呀|啊)?$/], ['night', /^(?:晚安|睡了|我(?:要|先)?睡(?:觉)?(?:了|啦)|去睡了|好梦)(?:呀|啦|哦)?$/], ['morning', /^(?:早安|早呀|早啊|早上好呀?|起床了|我醒了)$/], ['love', /^(?:我)?(?:喜欢|爱|想)你(?:了|呀|啊|哦)?$|^(?:你)?(?:喜欢|爱|想)我吗$|做我(?:女朋友|老婆)|嫁给我/], ['cute', /^(?:你)?(?:好|真|太|很|最)?(?:可爱|漂亮|好看|美|萌|聪明|懂事|贴心)(?:了|啊|呀|哦)?$/], ['age', /你(?:几岁|多大了?|什么时候(?:出生|生日)|生日)/], ['where', /你(?:住|在|来自|从)(?:哪|什么地方)/], ['who', /谁(?:做|造|开发|写)(?:的你|了你|你的)|你(?:的)?(?:主人|爸爸|妈妈|作者)/], ['name', /(?:名字|かぐや)(?:是)?(?:什么意思|怎么来|怎么读|怎么念)|为什么叫/], ['eat', /^(?:你)?(?:吃(?:饭)?了(?:吗|没)|饿(?:不饿|了吗)|喜欢吃什么)$|^我(?:好)?饿(?:了|啦)?$/], ['bored', /^(?:我)?(?:好|很|太|真)?无聊(?:啊|呀|了|哦)?$|陪我(?:聊|玩|说)|聊(?:聊)?天|说说话/], ['tired', /^(?:我|今天)?(?:好|很|太|真)?(?:累|困|烦)(?:啊|呀|了|哦|死了)?$/], ['happy', /^(?:我|今天)?(?:好|很|太|真)?(?:开心|高兴)(?:啊|呀|了|哦)?$|^(?:哈哈+|嘿嘿+|嘻嘻+|233+|笑死)$/], ['back', /^(?:我)?(?:回来了|到家了|下班了|放学了)$/], ['out', /^(?:我)?(?:出门了|上班去了|走啦|先走了)$/], ['sorry', /^(?:对不起|抱歉|不好意思)(?:啊|呀)?$/], ['real', /你(?:有感情|会(?:累|难过|生气|做梦)|是真的)/], ['ok', /^(?:哦+|噢+|嗯嗯|知道了|明白了?|了解|懂了|原来如此|这样啊|收到)$/], ['new', /新年快乐|圣诞快乐|节日快乐|生日快乐|中秋快乐|春节快乐|元旦快乐/]];
 /* ---- 拆成几小句，一句一句认 ---- */
 const KG_VERB = /暂停|停|断|恢复|关|开|换|切|测|查|重启|更新|限|撤|清|看|改|让|不让|别/;
@@ -15232,7 +15232,38 @@ function kyAsAi(text) { $('axText').value = text; AX.draft = text; axSend(false,
 
 /* ---- 教她 ---- */
 const KY_TG = [['设备', ['pause', 'resume', 'limit', 'unlimit', 'bypass', 'unbypass']], ['网络', ['best', 'tonode', 'mode', 'speed', 'guest', 'unguest', 'guestpw', 'conns', 'dns', 'sub']], ['路由器', ['ledoff', 'ledon', 'reboot', 'pxre', 'pxoff', 'pxon']], ['看', ['who', 'devs', 'traf', 'stat', 'outage', 'slow', 'subinfo', 'hw']]];
-const KY_TI = { 设备: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M10 10v4M14 10v4"/>', 网络: '<path d="M4 10a12 12 0 0 1 16 0M7.5 13.5a7 7 0 0 1 9 0M12 18h.01"/>', 路由器: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>', 看: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>' };
+const KY_TI = {
+	pause: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9.2v5.6M14 9.2v5.6"/>',
+	resume: '<circle cx="12" cy="12" r="8.5"/><path d="M10.4 8.8v6.4l5-3.2z"/>',
+	limit: '<path d="M5.2 17.5a8.5 8.5 0 1 1 13.6 0"/><path d="M12 13.5 8.6 9.8"/><circle cx="12" cy="13.5" r=".6"/>',
+	unlimit: '<path d="M5.2 17.5a8.5 8.5 0 1 1 13.6 0"/><path d="m12 13.5 4.2-3.6"/><path d="M9.5 20h5"/>',
+	bypass: '<path d="M4 12h15M15 8l4 4-4 4"/><path d="M4 6.5h5M4 17.5h5"/>',
+	unbypass: '<path d="M4 16h3.5c5 0 3.5-8 8.5-8h3.5M16.5 5l3 3-3 3"/>',
+	best: '<path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/>',
+	tonode: '<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+	mode: '<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.2"/><circle cx="8.8" cy="16.5" r="2.2"/>',
+	speed: '<path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5"/>',
+	guest: '<circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.6 6-5.6 1.3 0 2.5.3 3.5.9M18 13.5v6M15 16.5h6"/>',
+	unguest: '<circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.6 6-5.6 1.3 0 2.5.3 3.5.9M15 16.5h6"/>',
+	guestpw: '<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8-8M16 7.5l2.8 2.8M13.6 9.9l1.9 1.9"/>',
+	conns: '<path d="M9.5 14.5 7 17a3.2 3.2 0 0 1-4.5-4.5L5 10M14.5 9.5 17 7a3.2 3.2 0 0 1 4.5 4.5L19 14M8 5.5 7 3M5.5 8 3 7M16 18.5l1 2.5M18.5 16l2.5 1"/>',
+	dns: '<path d="M19 7H9.5L4 12l5.5 5H19a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 19 7z"/><path d="m12 10 4 4M16 10l-4 4"/>',
+	sub: '<path d="M12 3.5V14M8 10.2l4 4 4-4M4.5 16v2.3A1.7 1.7 0 0 0 6.2 20h11.6a1.7 1.7 0 0 0 1.7-1.7V16"/>',
+	ledoff: '<path d="M9.5 18h5M10.5 21h3M7.6 7.6a6 6 0 0 0 .9 6.3V15h6.5M10 3.4A6 6 0 0 1 17 12M4 4l16 16"/>',
+	ledon: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>',
+	reboot: '<path d="M4.8 9.5a7.7 7.7 0 1 1-.5 4M4.5 4.8v4.7h4.7"/><path d="M12 8.6v4"/>',
+	pxre: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="M14.9 11.6a3 3 0 1 1-.9-2M15 8v2h-2"/>',
+	pxoff: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9.8 9.6 4.4 4.4M14.2 9.6 9.8 14"/>',
+	pxon: '<path d="M12 3 5 5.8v5.4c0 4.4 3 7.9 7 9.3 4-1.4 7-4.9 7-9.3V5.8z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>',
+	who: '<path d="M5 20v-6M12 20V5M19 20v-9"/>',
+	devs: '<rect x="3" y="5" width="12.5" height="9.5" rx="1.6"/><path d="M6.5 18.5h5"/><rect x="16.5" y="9.5" width="5" height="9.5" rx="1.3"/>',
+	traf: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z"/>',
+	stat: '<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5h4.5"/>',
+	outage: '<path d="M4.5 11.5A11 11 0 0 1 8.4 9M19.5 11.5a11 11 0 0 0-6.6-3.2M8 15.3a6 6 0 0 1 4.6-1.7M12 19h.01M4 4l16 16"/>',
+	slow: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
+	subinfo: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M3.5 10h17M7 14.5h4"/>',
+	hw: '<path d="M10 13.6V5.5a2 2 0 0 1 4 0v8.1a4 4 0 1 1-4 0z"/><path d="M12 10v6"/>',
+};
 const kySlim = (a) => { const o = {}; for (const k of ['i', 'dev', 'rate', 'node', 'mode', 'w', 'p', 'site', 'id', 'name', 'ys', 'mo', 'top', 'all']) if (a[k] != null) o[k] = a[k]; if (a.t) o.t = a.t.inf ? { inf: 1 } : a.t.min ? { min: a.t.min } : a.t.hm ? { hm: a.t.hm } : a.t.to ? { hm: hm(a.t.to) } : undefined; return o; };
 const kyActN = (a) => (a.i === 'cmd' ? ((KY.cfg.cmds || {})[a.id] || {}).n || '命令 要重新加' : (KG_I[a.i] || {}).n || a.i);
 const kyTmN = (t) => (!t || t.inf ? '一直停' : t.min ? (t.min % 60 ? t.min + ' 分钟' : t.min / 60 + ' 小时') : '到 ' + t.hm);
@@ -15261,7 +15292,7 @@ function kyTeach(x0) {
 	const X = { id: x0.id, say: (x0.say || []).slice(), acts: JSON.parse(JSON.stringify(x0.acts || [])) }; let v = X.acts.length ? 'edit' : 'pick', q = '';
 	const pickH = () => {
 		const f = (i) => !q || (KG_I[i].n + ' ' + (KG_I[i].x || []).join(' ')).toLowerCase().includes(q);
-		return KY_TG.map(([g, l]) => { const m = l.filter((i) => f(i) && kyCan(i)); return m.length ? `<h4 class="kyh4">${g}</h4><div class="axqs kyqs">${m.map((i) => `<button type="button" class="axq" data-add="${i}">${axSvg(KY_TI[g])}<span class="ell">${esc(KG_I[i].n)}</span></button>`).join('')}</div>` : ''; }).join('') + (KY.cfg.shell && (!q || '命令'.includes(q)) ? `<h4 class="kyh4">更多</h4><section class="card list kyc">${Object.keys(KY.cfg.cmds || {}).map((k) => `<button class="file" type="button" data-cmd="${k}"><div><b class="ell">${esc(KY.cfg.cmds[k].n)}</b></div><span class="muted">命令</span></button>`).join('')}<button class="file" type="button" data-newcmd><div><b>自己写命令</b></div><span class="muted">›</span></button></section>` : '') || '<div class="empty">没有这个动作</div>';
+		return KY_TG.map(([g, l]) => { const m = l.filter((i) => f(i) && kyCan(i)); return m.length ? `<h4 class="kyh4">${g}</h4><div class="axqs kyqs">${m.map((i) => `<button type="button" class="axq" data-add="${i}">${axSvg(KY_TI[i])}<span class="ell">${esc(KG_I[i].n)}</span></button>`).join('')}</div>` : ''; }).join('') + (KY.cfg.shell && (!q || '命令'.includes(q)) ? `<h4 class="kyh4">更多</h4><section class="card list kyc">${Object.keys(KY.cfg.cmds || {}).map((k) => `<button class="file" type="button" data-cmd="${k}"><div><b class="ell">${esc(KY.cfg.cmds[k].n)}</b></div><span class="muted">命令</span></button>`).join('')}<button class="file" type="button" data-newcmd><div><b>自己写命令</b></div><span class="muted">›</span></button></section>` : '') || '<div class="empty">没有这个动作</div>';
 	};
 	const editH = () => `<section class="card list kyc" data-key="acts">${X.acts.map((a, i) => `<div class="kyar" data-key="${esc(a.i)}"><b>${i + 1} ${esc(kyActN(a))}</b><button type="button" class="btn sm" data-rm="${i}">删掉</button></div>${(KY_NEED[a.i] || []).map((k) => { const s = k === 'dev' ? (a.dev ? kyNs(a.dev) : '') : k === 't' ? (a.i === 'guest' && !a.t ? '每次问我' : kyTmN(a.t)) : k === 'rate' ? (a.rate ? a.rate.v + ' Mbps' : '') : k === 'mode' ? (a.mode ? MODE[a.mode] : '') : a.node || ''; return `<button type="button" class="file kysm" data-pt="${i}:${k}"><div>${KY_KN[k]}</div><span class="${s ? 'muted' : 'kymis'} ell">${esc(s || '要选')} ›</span></button>`; }).join('')}`).join('')}</section>
 		<section class="card list kyc" data-key="more"><button class="file" type="button" data-more><div><b class="kybl">再加一件事</b></div><span class="muted">＋</span></button></section>
@@ -15350,7 +15381,7 @@ $('p-aic').addEventListener('click', (e) => {
 	const r = f(); if (r && r.then && b.closest('.kycd,.kych,.kytodo')) { b.disabled = true; r.catch(handleErr).then(() => { if (b.isConnected && !b.closest('.off')) b.disabled = false; }); } else if (r && r.catch) r.catch(handleErr);
 });
 /* ---------- かぐや 自己查资料（用户 12/24 00:02 定：不靠 AI、不靠搜索公司、不用 Key、不花钱）----------
-   1 自己的资料库：官网常见问题。kb.json 跟面板一起装（断网也能查），官网改过的由路由器拿新的（P.kg_faq，一天最多一次）
+   1 自己的资料库：官网常见问题 + 上网知识（tools/kb-net.txt，只在面板里，标 n）。kb.json 跟面板一起装（断网也能查），官网改过的由路由器拿新的（P.kg_faq，一天最多一次）
    2 天气：Open-Meteo（只准非商业用）。城市第一次问，存在路由器（家人存自己手机），不自动定位
    3 百科：维基百科中文
    天气和百科是这台手机直接去问，问的词会发给那两家；外面来的字只显示，不当成话来听，也不带给别的 AI */
@@ -15364,17 +15395,18 @@ async function kbGet() {
 			c && Date.now() - (c.t || 0) < 86400e3 ? null : P('kg_faq', { v: (c && c.v) || '' }, 20000).then((r) => { if (r.same && c) c.t = Date.now(); else if (Array.isArray(r.items) && r.items.length) c = { v: r.v, t: Date.now(), items: r.items }; else return; try { store.set('rp_faq', JSON.stringify(c)); } catch (e) {} }).catch(() => {}),
 		]);
 		// 官网后台改过的以官网为准；别的问法只有面板里这份有，按编号合起来
-		const say = {}; base.forEach((x) => { say[x.id] = x.s; }); KB.d = c ? c.items.map((x) => Object.assign({}, x, { s: say[x.id] || [] })) : base; if (!KB.d.length) KB.d = null;
+		const say = {}; base.forEach((x) => { say[x.id] = x.s; }); KB.d = c ? c.items.map((x) => Object.assign({}, x, { s: say[x.id] || [] })).concat(base.filter((x) => x.n)) : base; if (!KB.d.length) KB.d = null;
 		KB.p = null; KB.idx = null; return KB.d || [];
 	})());
 }
 /* ---- 找最像的几条：字的组合（两个字一组）加英文词，少见的分量重。kbFind 不碰页面，测试直接拿去考 ---- */
 const KB_SYN = [[/客户端|软件版/g, 'app'], [/故障|崩了|崩溃/g, '出问题'], [/不动了|没动静|卡死了?/g, '卡住'], [/弄掉|踢掉|踢了|踢出去/g, '退出'], [/管理员|管理权/g, '主账号'], [/通不通|连不连得通/g, '通不通 ping'], [/(?:占满|抢)(?:了)?(?:网|带宽|网速)|把网占满/g, '占网速 限速'], [/清空重来|清空|格式化|重置路由器/g, '恢复出厂'], [/娃|小孩|儿子|女儿|宝宝/g, '孩子'], [/(?:红米|小米|华为|华硕|中兴|tplink|tp-link|网件|腾达|水星|京东云|gl\.?inet)[a-z0-9 ]*(?=.*(?:装|支持|能用))/g, '路由器 型号 能装 支持 '],[/老婆|老公|媳妇|爸妈?|妈妈|父母|室友|爷爷|奶奶|孩子(?=也|能看)/g, '家人'], [/也(?:能|想|要)用/g, '也想用 怎么加'], [/权限/g, '权限 子账号'], [/云上|云端/g, '云端备份'], [/ping/g, 'ping 网络诊断'], [/换个?图标|改个?名字/g, '改名 换图标'], [/换(?:个)?顺序|排顺序/g, '排 顺序'], [/苹果手机|苹果(?!公司|多少|价)|ios/g, 'iphone'], [/报错|出错|不成功|没成功|没装上|装不上/g, '失败'], [/删干净|删除面板|删掉面板/g, '卸载'], [/升级面板|更新面板/g, '更新'], [/挂了|挂掉/g, '坏了 打不开'], [/luci|原版后台|官方后台/g, '路由器后台'], [/微信群|钉钉群|飞书群/g, '微信 群 通知'], [/选哪个(?:好)?|哪个好/g, '区别'], [/(?:多少|几)(?:兆|m)\b/g, '闪存'], [/酒店|宿舍/g, '没有网线 中继'], [/指示灯|的灯|灯光/g, '指示灯'], [/每天凌晨|定时|到点/g, '定时'], [/报告/g, '报告'], [/passwall|homeproxy|ssr|nikki/g, (m) => m + ' 其他代理插件']];
 const KB_STOP = /(?:是什么意思|什么意思|是啥意思|意思|是什么|是啥|是谁|给我|多少钱|请问|麻烦|帮我|帮忙|告诉我|我想(?:知道|问)?|想问一?下|问一?下|到底|一下|有没有|能不能|可不可以|可以吗|行不行|怎么办|咋办|咋整|怎么弄|怎么|咋|如何|为什么|为啥|是不是|什么|啥|吗|呢|啊|呀|吧|了|的|我家?|你|在哪里?|哪里|哪儿)/g;
+const KB_ONE = /[把将给让被对跟和与或在从到有是要会能个这那它就也都还又再没不很太上下里外来去用人想说看买好找做]/; // 单独剩下的一个字，没有意思的不算
 function kbNorm(s) { s = kgNorm(String(s || '')).toLowerCase(); for (const [a, b] of KB_SYN) s = s.replace(a, b); return s; }
 function kbTok(s) {
 	const o = [], t = kbNorm(s).replace(KB_STOP, ' '); (t.match(/[a-z][a-z0-9.+-]*|\d+/g) || []).forEach((w) => o.push(w));
-	(t.match(/[\u4e00-\u9fff]+/g) || []).forEach((w) => { if (w.length === 1) o.push(w); for (let i = 0; i + 2 <= w.length; i++) o.push(w.slice(i, i + 2)); }); return o;
+	(t.match(/[\u4e00-\u9fff]+/g) || []).forEach((w) => { if (w.length === 1 && !KB_ONE.test(w)) o.push(w); for (let i = 0; i + 2 <= w.length; i++) o.push(w.slice(i, i + 2)); }); return o;
 }
 function kbIndex(items) {
 	const df = new Map(), D = items.map((x) => {
