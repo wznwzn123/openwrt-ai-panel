@@ -1545,7 +1545,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kyh4{margin:16px 4px 8px;font-size:13px;color:var(--muted);font-weight:600}.kyc{padding:2px 12px;margin-top:10px}.kyh4+.kyc{margin-top:0}.kyc .file{width:100%}.kyc .file>div{min-width:0}.kyc .file>span.ell{max-width:62%}.kybl{color:var(--brand)}
 .kypf{display:flex;align-items:center;gap:12px;padding:2px 2px 0;flex-wrap:wrap}.kypf>b{font-size:20px;flex:1;min-width:88px}
 .kyrw{display:flex;align-items:center;gap:12px;min-width:0}.kyrw>div{min-width:0}.kyrd{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 1.8px var(--fill2);color:transparent;transition:background .2s}.kyrd.on{background:var(--ok);color:#fff;box-shadow:none}.kyrd svg{width:12px;height:12px}
-.ksrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 2px;border-top:.5px solid var(--line)}.ksrow:first-child{border-top:0}.ksrow>div{flex:1;min-width:0}.ksrow b{font-size:15.5px;font-weight:600}.ksrow span.muted{display:block;font-size:13px}.kset .ksrow .kyav,.kset .ksrow>:first-child:not(div){width:38px;height:38px}.kset .ksrow+.file,.kyef+.file{border-top:.5px solid var(--line)}.ksred{color:var(--dangert)}.kset .kyh4:first-child{margin-top:2px}.kstx{width:100%;margin:0;min-height:96px;padding:11px 12px;border:0;border-radius:13px;background:var(--fill);color:var(--text);font:15.5px/1.55 inherit;font-family:inherit;resize:none;display:block}.kstn{text-align:right;font-size:12.5px;margin:6px 4px 0}
+.ksrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 2px;border-top:.5px solid var(--line)}.ksrow:first-child{border-top:0}.ksrow>div{flex:1;min-width:0}.ksrow b{font-size:15.5px;font-weight:600}.ksrow span.muted{display:block;font-size:13px}.kset .ksrow .kyav,.kset .ksrow>:first-child:not(div){width:38px;height:38px}.kset .ksrow+.file,.kyef+.file{border-top:.5px solid var(--line)}.ksred{color:var(--dangert)}.kset .kyh4:first-child{margin-top:2px}.kstx{width:100%;margin:0;min-height:96px;padding:11px 12px;border:0;border-radius:13px;background:var(--fill);color:var(--text);font:15.5px/1.55 inherit;font-family:inherit;resize:none;display:block}.kimt{margin:0;line-height:1.65}.kimr{padding:11px 2px}.kimr+.kimr{border-top:.5px solid var(--line)}.kimr b{display:block;font-size:15px;line-height:1.45;overflow-wrap:anywhere}.kimr span{display:block;margin-top:2px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}.kimd{width:100%;margin-top:14px}.kstn{text-align:right;font-size:12.5px;margin:6px 4px 0}
 .kyef{padding:12px 0;border-top:.5px solid var(--line)}.kyef>b{font-size:15px}.kyseg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:9px;padding:2px;border-radius:11px;background:var(--fill);overflow:hidden}.kyseg .chip{background:transparent;padding:7px 0;border-radius:9px;font:600 13px inherit;font-family:inherit;color:var(--muted);min-width:0;text-align:center}.kyseg .chip.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.14)}:root.dark .kyseg .chip.on{color:#fff;background:#3a3e48}
 .kyck1{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}.kyck{margin-left:auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.8px var(--fill2);color:transparent;transition:background .2s}.kyck.on{background:var(--brand);color:#fff;box-shadow:none}.kyck svg{width:12px;height:12px}.kyck.on svg path,.kyrd.dr svg path{stroke-dasharray:24;animation:aidraw .32s cubic-bezier(.65,0,.35,1) both}
 .kyar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:15px;min-width:0}.kyar+.kyar,.file+.kyar,.kyar+.kysf{border-top:.5px solid var(--line)}.kyar .btn{flex:none}.kysm{font-size:14.5px;min-height:44px}.kymis{color:var(--dangert)}.kysf{display:flex;gap:8px;padding:9px 0;align-items:center}.kysf .input{flex:1;min-width:0}.kysf .btn{flex:none}
@@ -13422,6 +13422,7 @@ async function loadAi() {
 	axHead();
 	kyLoad().catch(() => {}); // かぐや：设备、节点、教过的话（42-kaguya.js）
 	tkRead(); // 6.7 说过的话刷新后还在（42-ktalk.js）
+	kiLoad(); // 帮助改进かぐや：选过没有（42-kimp.js）
 	if (!axOwn()) { AX.tab = 'chat'; AX.d = { list: [], cur: null, hist: [] }; tkOpen(); axView(); tkStart(); return; } // 家人：只有かぐや，交给 AI 只有主账号能用
 	const con = AX.tab === 'link' && axCon() ? loadAic() : null;
 	const gd = P('aic_get', {}, 20000); if (!AX.d && AX.tab === 'chat' && tkOpen()) { AX.d = { list: [], cur: null, hist: [], tmp: gd }; axView(); axDown(false); } // 手机里有刚说过的：先放出来，不等路由器
@@ -13706,7 +13707,7 @@ async function axSend(retry, toAi) {
 		if (!att.length) {
 			AX.busy = true; let own = true; t.value = ''; AX.draft = ''; axGrow();
 			try { own = await kyHear(text); } catch (e) { handleErr(e); } AX.busy = false;
-			if (own !== false) return; t.value = text; AX.draft = text;
+			if (own !== false) return kiAsk(); t.value = text; AX.draft = text;
 		}
 	}
 	if (!AX.d.cur) return aiLink();
@@ -14895,7 +14896,7 @@ function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第�
 	if (box && AX.view === 'chat') { box.appendChild(axIn(el)); axDown(true); }
 	const nb = document.querySelector('#p-aic .axhead [data-ax="new"]'); if (nb) nb.classList.remove('hidden');
 }
-const kyMe = (t) => { KY.said = t; kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
+const kyMe = (t) => { KY.said = t; KY.saidt = Date.now(); kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
 function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" data-kys="set" aria-label="かぐや">${kyAv('m')}</button><div class="kyb"></div>`); kyPut(el); return el.lastElementChild; }
 // 她问了、用户打字回答的：后面的结果另起一行，排在那句回答下面（_lz 由 kyHear 标上；没有东西要加就不起空行）
 // 转圈那行做完：淡出收起；这时有新内容就直接占它的位置，下面不跳
@@ -14987,9 +14988,9 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { x.t = Date.now(); KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
-async function kyUndo(x) {
-	if (x.off) return; x.off = true;
+function kyDid(x) { x.t = Date.now(); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+async function kyUndo(x, fix) {
+	if (x.off) return; x.off = true; kiBad(x, fix && 'fix');
 	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
 	if (x.card) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
 	tkUndone(x);
@@ -15358,6 +15359,7 @@ async function kyRun(acts, b0) {
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '只有主账号能用这个' : '主账号没有给你开「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
+				kiRan(a);
 				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
@@ -15376,7 +15378,7 @@ async function kyFix(b0, a, from) {
 	if (a.pick) { n.pick = a.pick; delete n.dev; }
 	if (a.add && x && x.i === 'pause') { const base = Math.max(Date.now() / 1000, x.until && !pzFar(x.until) ? x.until : 0) + a.add * (a.t.min || 0) * 60; if (base * 1000 <= Date.now()) return kyRun([{ i: 'resume', dev: x.dev }]); n.t = { to: base * 1000 }; }
 	// 换了一台：原来那台先撤回
-	if ((a.dev || a.pick) && !a.also && x && !x.off && x.dev) { for (const z of KY.did) { if (z.off) continue; if (z.i !== x.i || String(z.dev) !== String(x.dev)) break; await kyUndo(z).catch(() => {}); } }
+	if ((a.dev || a.pick) && !a.also && x && !x.off && x.dev) { for (const z of KY.did) { if (z.off) continue; if (z.i !== x.i || String(z.dev) !== String(x.dev)) break; await kyUndo(z, 1).catch(() => {}); } }
 	else if (x && x.card && !a.also && x.card.isConnected) { const g = x.card.querySelector('.kybs'); x.card.classList.add('off'); if (g) axGrowBox(x.card, () => g.remove()); }
 	return kyRun([n], b0 && b0.isConnected && !KY.busy ? b0 : undefined);
 }
@@ -15459,6 +15461,7 @@ async function kyMeta(b, a, I, text) {
 }
 // 没听懂：最像的几句，加「教她这句」
 function kyLost(b, text, r) {
+	kiLost(text, r);
 	const l = (r.alts || []).filter((i) => KY_DO[i] || KG_I[i].k === 'p').filter(kyCan).slice(0, 3), was = r.was;
 	kyTx(b, l.length ? '没听懂，你是想：' : r.st === 'ai' ? '这个我不会' : '没听懂');
 	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
@@ -15633,6 +15636,53 @@ $('p-aic').addEventListener('click', (e) => {
 	if (!b) return; const f = KY.fn[b.dataset.ky]; if (!f) return;
 	const r = f(); if (r && r.then && b.closest('.kycd,.kych,.kytodo')) { b.disabled = true; r.catch(handleErr).then(() => { if (b.isConnected && !b.closest('.off')) b.disabled = false; }); } else if (r && r.catch) r.catch(handleErr);
 });
+/* ---------------- 6.7 第 28 项「帮助改进かぐや」（用户 12/25 定）----------------
+ * 第一次跟她说话弹一张小卡片问，没选之前一句不发；设置里能改、能看发过哪几句、能全部删掉。
+ * 只记三种：没听懂的（lost）、做了又撤回的（undo）、说「不对，是…」纠正的（fix）；后面 1 分钟里他点了哪个、换了什么说法做成的，当成「他要的」。
+ * 这里先把设备名、节点名、密码换掉；路由器（54-kimp.uc）和官网（cloud/kimp.js）各再洗一遍 */
+const KI = { on: undefined, asked: false, cur: null, q: [], timer: 0 };
+const KI_KD = { phone: '手机', tablet: '平板', tv: '电视', pc: '电脑', laptop: '电脑', speaker: '音箱', watch: '手表', camera: '摄像头', printer: '打印机', nas: 'NAS', router: '路由器', game: '游戏机' }, kiKd = (m) => { const k = devKind(kyDev(m)); return [KI_KD[k] || '设备', k]; };
+function kiHide(t) { // 名字换成种类：「爸爸的 iPad」→【平板】。本来就是普通词的（电视、手机）不换
+	t = tkHide(String(t || '')); const l = []; KY.devs.forEach((d) => [d.name, d.orig].forEach((n) => { if (n && n.length > 1 && !/^(?:电视|手机|平板|电脑|音箱|ipad|iphone)$/i.test(n)) l.push([n, '【' + kiKd(d.mac)[0] + '】']); }));
+	kyNodes().forEach((n) => l.push([n.name, '【节点】'])); KY.groups.forEach((g) => { if (g.name.length > 1) l.push([g.name, '【策略组】']); }); Object.values(KY.cfg.cmds || {}).forEach((c) => c.n && l.push([c.n, '【命令】']));
+	l.sort((a, b) => b[0].length - a[0].length).forEach(([n, r]) => { const i = () => t.toLowerCase().indexOf(n.toLowerCase()); for (let k = i(), z = 0; k >= 0 && z < 20; k = i(), z++) t = t.slice(0, k) + r + t.slice(k + n.length); }); return t.slice(0, 80);
+}
+// 做的那件事：给人看的一句、给以后出题用的一串，都不带名字
+function kiAct(a) {
+	const d = (a.dev || []).map(kiKd), t = a.t && (a.t.min ? kyTmN(a.t) : a.t.hm ? '到 ' + a.t.hm : a.t.inf ? '一直' : ''), r = a.rate && a.rate.v ? a.rate.v + ' Mbps' : '';
+	return [[(KG_I[a.i] || {}).n || a.i, d.map((x) => x[0]).join('、'), t, r, a.node ? '【节点】' : '', a.mode ? MODE[a.mode] || '' : ''].filter(Boolean).join(' '), [a.i, d.length && 'dev=' + d.map((x) => x[1]).join(','), a.t && a.t.min && 'min=' + a.t.min, a.t && a.t.hm && 'hm=' + a.t.hm, a.t && a.t.inf && 'inf', a.rate && a.rate.v && 'rate=' + a.rate.v, a.mode && 'mode=' + a.mode, a.node && 'node'].filter(Boolean).join(' ')];
+}
+function kiAdd(x) { if (KI.on !== true || !x.q) return; kiFlush(); KI.cur = { ...x, said: x.q, q: kiHide(x.q), t: Date.now() }; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 60000); }
+function kiLost(text, r) { const l = (r.alts || []).slice(0, 3).filter((i) => KG_I[i]); kiAdd({ k: 'lost', q: text, a: l.map((i) => KG_I[i].n).join('、'), c: l.join('|') }); }
+function kiBad(x, k) { if (x.q && Date.now() - x.t < 180000) { const [a, c] = kiAct({ i: x.i, dev: x.dev }); kiAdd({ k: k || 'undo', q: x.q, a, c }); } }
+// 接着做成了一件：这就是他要的。换了说法的把说法也带上
+function kiRan(a) { const c = KI.cur; if (!c || c.w) return; const [w, wc] = kiAct(a); c.w = (KY.said && KY.said !== c.said ? '说「' + kiHide(KY.said) + '」 ' : '') + w; c.wc = wc; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 8000); } // 做成了又马上撤回的：那一份另算
+function kiFlush() {
+	clearTimeout(KI.timer); if (KI.cur) { const { k, q, a, c, w, wc } = KI.cur; KI.cur = null; KI.q = KI.q.concat({ k, q, a, c, w, wc }).slice(-10); }
+	if (KI.on !== true || !KI.q.length || !token) return; const l = KI.q; KI.q = []; P('kimp_send', { l }, 30000).catch(() => { KI.q = l.concat(KI.q).slice(-10); });
+}
+async function kiLoad() { if (KI.on !== undefined) return; try { KI.on = (await P('kimp_get')).on; } catch (e) {} }
+async function kiSet(on) { KI.on = (await P('kimp_set', { on }, 20000)).on; if (!KI.on) { KI.cur = null; KI.q = []; } if (KY.setDraw) KY.setDraw(); }
+// 第一次说完一句以后问。两个按钮一样大，不替他选；点旁边关掉算没选，下次再问
+function kiAsk() {
+	if (KI.on !== null || KI.asked) return; setTimeout(() => {
+		if (KI.on !== null || KI.asked || page !== 'aic' || KY.busy || KY.pend || AX.on || popBusy()) return; KI.asked = true;
+		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">把她没听懂和做错的那几句发给开发者。设备名、IP、密码和网址会先去掉，不带账号。</p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
+			const go = (on) => (e) => busy(e.currentTarget, async () => { await kiSet(on); close('ok'); toast(on ? '谢谢 设置里能改' : '不会发 设置里能改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
+		}, { compact: true });
+	}, 1200);
+}
+const KI_T = (x) => (x.k === 'lost' ? '没听懂' : '听成 ' + (x.a || '别的') + (x.k === 'undo' ? ' 撤回了' : '')) + (x.w ? ' 要的是 ' + x.w : '');
+// 设置里点进来的那张
+function ksImp() {
+	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发没听懂和做错的那几句</b><span class="muted">先去掉设备名、IP、密码和网址 不带账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发没听懂和做错的那几句"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {
+		const L = m.querySelector('[data-l]'), put = (h) => axGrowBox(L, () => { L.innerHTML = h; axIn(L); }), i = m.querySelector('[data-on]');
+		const draw = async () => { try { const r = await P('kimp_list', {}, 30000); put(r.l.length ? `<h4 class="kyh4">发过的</h4><section class="card list kyc">${r.l.map((x) => `<div class="kimr"><b>${esc(x.q)}</b><span class="muted">${esc(KI_T(x))} · ${esc(ago(x.at))}</span></div>`).join('')}</section><button class="btn danger kimd" type="button" data-del>全部删掉</button>` : '<div class="empty">还没发过</div>'); } catch (e) { put(`<div class="empty">读不到：${esc(e.message)}</div>`); } };
+		i.onchange = () => busy(null, async () => { try { await kiSet(i.checked); } catch (e) { i.checked = !i.checked; throw e; } }); draw();
+		L.onclick = async (e) => { const b = e.target.closest('[data-del]'); if (!b || !(await confirmBox('全部删掉', '官网那边发过的都删 找不回来', '全部删掉', true))) return; busy(b, async () => { await P('kimp_del', {}, 30000); toast('删掉了'); draw(); }); };
+	});
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) kiFlush(); });
 /* ---------------- 6.7 AI 对话的「设置」（右上角齿轮，用户 12/24 看过效果图同意）----------------
  * 分四类：かぐや / AI / 权限和额度 / 对话记录。原来的入口（点头像、点左下角模型名、钟）都留着，存的是同一份。家人只看到自己能用的 */
 const KS_ROW = (k, t, v, o) => `<button class="file" type="button" data-s="${k}"><div><b class="${(o || {}).red ? 'ksred' : ''}">${esc(t)}</b></div><span class="muted ell">${esc(v == null ? '' : String(v))} ›</span></button>`;
@@ -15645,7 +15695,7 @@ async function ksEff(box, t, x, e, dr) {
 function ksSet() {
 	const own = axOwn(), h = () => {
 		const c = KY.cfg, d = AX.d || {}, off = c.ai === false || !d.cur, x = off ? null : (d.list || []).find((y) => y.v === d.cur), n = Object.keys(c.cmds || {}).length, sec = (t, b) => (b ? `<h4 class="kyh4">${t}</h4><section class="card list kyc" data-key="ks-${t}">${b}</section>` : '');
-		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">用回原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">换头像</button></div>` : '') + KS_ROW('say', '教她的话', (c.say || []).length ? c.say.length + ' 句' : own ? '还没教' : '没有') + (own ? KS_ROW('cmds', '自己写的命令', n ? n + ' 条' : '没有') : ''))
+		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">用回原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">换头像</button></div>` : '') + KS_ROW('say', '教她的话', (c.say || []).length ? c.say.length + ' 句' : own ? '还没教' : '没有') + (own ? KS_ROW('cmds', '自己写的命令', n ? n + ' 条' : '没有') : '') + KS_ROW('imp', '帮助改进かぐや', KI.on === true ? '允许' : KI.on === false ? '不允许' : '还没选'))
 			+ sec('AI', !own ? '' : KS_ROW('ai', '用哪家', x ? x.n : d.cur ? '不交给 AI' : '还没接') + (x && !x.lost ? KS_ROW('model', '模型', x.model) + ksEf(x) + KS_ROW('tone', '说话口气', d.tone || '默认') : ''))
 			+ sec('权限和额度', !own ? '' : KS_ROW('mode', 'AI 能做什么', axModeT(d.mode)) + (d.cur ? KS_ROW('cap', '每天最多用', d.cap ? axWan(d.cap) + ' token' : '不限') : ''))
 			+ sec('对话记录', (isHosted() && ME_ROLE.uid ? `<div class="ksrow"><div><b>加密存云端</b><span class="muted">留 30 天 最多 200 句</span></div><label class="sw"><input type="checkbox" data-cl${TK.on === false ? '' : ' checked'} aria-label="加密存云端"><i></i></label></div>` : '') + KS_ROW('clear', '清空对话', '', { red: 1 }));
@@ -15662,7 +15712,7 @@ function ksSet() {
 			case 'ai': if (!(AX.d || {}).cur) { close(null); return aiLink(); } if ((await kyAiSheet(true)) === 'link') return close(null); return dr();
 			case 'model': await axModel(x.v); return dr(); case 'tone': await ksTone(); return dr();
 			case 'mode': await axMode(); return dr(); case 'cap': await axCap(); return dr();
-			case 'clear': return void ksClear(t);
+			case 'clear': return void ksClear(t); case 'imp': return void ksImp();
 			}
 		});
 	}).then(() => { KY.setDraw = null; });

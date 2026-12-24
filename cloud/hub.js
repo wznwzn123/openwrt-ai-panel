@@ -22,6 +22,7 @@ import { installXpage, xDev } from './xpage.js';
 import { installMove, moveDev } from './move.js';
 import { installAppAuth, appStrict } from './appauth.js';
 import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
+import { installKimp, kimpPublic, kimpAdminApi, kimpMcp } from './kimp.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
 import { installOpenStats } from './openstats.js';
@@ -1849,6 +1850,8 @@ export async function hubFetch(req, env) {
 	}
 	// 安装失败上报前：问一下这次的安装码（或者路由器钥匙）认不认得出账号，认得出就不用填邮箱
 	{ const cx = await compatPublic(req, p, H, body); if (cx) return cx; }
+	{ const cx = await kimpPublic(req, p, H, body); if (cx) return cx; } // 帮助改进かぐや（匿名）
+	{ const cx = await kimpMcp(req, p, H); if (cx) return cx; } // 管理员的只读连接器
 	if (p === '/api/report/who' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.reportWho({ inv: String(b.inv || ''), sub: String(b.sub || ''), rkey: String(b.rkey || '') }, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/report' && req.method === 'POST') {
 		const b = await body();
@@ -1900,6 +1903,7 @@ export async function hubFetch(req, env) {
 		// 管理后台传文件（公告附件、回复里的文件）：先领上传票
 		if (a[0] === 'up' && req.method === 'POST') { const b = await body(), r = await fileStartFor(env, H, 'admin', b.ctx === 'ann' ? 'ann' : 'chat', b); const { st, ...rest } = r; return J(rest, st); }
 		{ const cx = await compatAdminApi(req, a, H, body); if (cx) return cx; }
+		{ const cx = await kimpAdminApi(req, a, H, body); if (cx) return cx; }
 		// 公告「面板版本」的下拉：GitHub 上全部版本（正式版、尝鲜版、修复补丁），新的在前（用户 11/28）
 		if (a[0] === 'versions' && req.method === 'GET') return J({ ok: true, list: await versionList(env, H) });
 		// 官网存的安装包（#115 后台按钮，用户 11/30）：列表、清掉某个标签
@@ -2741,6 +2745,7 @@ export async function hubScheduled(env) { const H = hubObj(env); await H.cleanup
 installOps(Hub);
 installTotp(Hub);
 installCompat(Hub);
+installKimp(Hub);
 installOldVer(Hub);
 installHotRo(Hub);
 installVpush(Hub);

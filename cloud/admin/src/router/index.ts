@@ -11,6 +11,7 @@ const PAGES: Record<string, () => Promise<any>> = {
   dashboard: () => import('@/views/Dashboard.vue'),
   chat: () => import('@/views/Chat.vue'),
   feedback: () => import('@/views/Feedback.vue'),
+  kaguya: () => import('@/views/Kaguya.vue'),
   ann: () => import('@/views/Ann.vue'),
   faq: () => import('@/views/Faq.vue'),
   status: () => import('@/views/Status.vue'),

@@ -52,6 +52,7 @@ async function loadAi() {
 	axHead();
 	kyLoad().catch(() => {}); // かぐや：设备、节点、教过的话（42-kaguya.js）
 	tkRead(); // 6.7 说过的话刷新后还在（42-ktalk.js）
+	kiLoad(); // 帮助改进かぐや：选过没有（42-kimp.js）
 	if (!axOwn()) { AX.tab = 'chat'; AX.d = { list: [], cur: null, hist: [] }; tkOpen(); axView(); tkStart(); return; } // 家人：只有かぐや，交给 AI 只有主账号能用
 	const con = AX.tab === 'link' && axCon() ? loadAic() : null;
 	const gd = P('aic_get', {}, 20000); if (!AX.d && AX.tab === 'chat' && tkOpen()) { AX.d = { list: [], cur: null, hist: [], tmp: gd }; axView(); axDown(false); } // 手机里有刚说过的：先放出来，不等路由器
@@ -336,7 +337,7 @@ async function axSend(retry, toAi) {
 		if (!att.length) {
 			AX.busy = true; let own = true; t.value = ''; AX.draft = ''; axGrow();
 			try { own = await kyHear(text); } catch (e) { handleErr(e); } AX.busy = false;
-			if (own !== false) return; t.value = text; AX.draft = text;
+			if (own !== false) return kiAsk(); t.value = text; AX.draft = text;
 		}
 	}
 	if (!AX.d.cur) return aiLink();

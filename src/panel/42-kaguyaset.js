@@ -11,6 +11,7 @@ async function kyRun(acts, b0) {
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '只有主账号能用这个' : '主账号没有给你开「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
+				kiRan(a);
 				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
@@ -29,7 +30,7 @@ async function kyFix(b0, a, from) {
 	if (a.pick) { n.pick = a.pick; delete n.dev; }
 	if (a.add && x && x.i === 'pause') { const base = Math.max(Date.now() / 1000, x.until && !pzFar(x.until) ? x.until : 0) + a.add * (a.t.min || 0) * 60; if (base * 1000 <= Date.now()) return kyRun([{ i: 'resume', dev: x.dev }]); n.t = { to: base * 1000 }; }
 	// 换了一台：原来那台先撤回
-	if ((a.dev || a.pick) && !a.also && x && !x.off && x.dev) { for (const z of KY.did) { if (z.off) continue; if (z.i !== x.i || String(z.dev) !== String(x.dev)) break; await kyUndo(z).catch(() => {}); } }
+	if ((a.dev || a.pick) && !a.also && x && !x.off && x.dev) { for (const z of KY.did) { if (z.off) continue; if (z.i !== x.i || String(z.dev) !== String(x.dev)) break; await kyUndo(z, 1).catch(() => {}); } }
 	else if (x && x.card && !a.also && x.card.isConnected) { const g = x.card.querySelector('.kybs'); x.card.classList.add('off'); if (g) axGrowBox(x.card, () => g.remove()); }
 	return kyRun([n], b0 && b0.isConnected && !KY.busy ? b0 : undefined);
 }
@@ -112,6 +113,7 @@ async function kyMeta(b, a, I, text) {
 }
 // 没听懂：最像的几句，加「教她这句」
 function kyLost(b, text, r) {
+	kiLost(text, r);
 	const l = (r.alts || []).filter((i) => KY_DO[i] || KG_I[i].k === 'p').filter(kyCan).slice(0, 3), was = r.was;
 	kyTx(b, l.length ? '没听懂，你是想：' : r.st === 'ai' ? '这个我不会' : '没听懂');
 	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));

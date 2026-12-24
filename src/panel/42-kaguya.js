@@ -57,7 +57,7 @@ function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第�
 	if (box && AX.view === 'chat') { box.appendChild(axIn(el)); axDown(true); }
 	const nb = document.querySelector('#p-aic .axhead [data-ax="new"]'); if (nb) nb.classList.remove('hidden');
 }
-const kyMe = (t) => { KY.said = t; kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
+const kyMe = (t) => { KY.said = t; KY.saidt = Date.now(); kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
 function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" data-kys="set" aria-label="かぐや">${kyAv('m')}</button><div class="kyb"></div>`); kyPut(el); return el.lastElementChild; }
 // 她问了、用户打字回答的：后面的结果另起一行，排在那句回答下面（_lz 由 kyHear 标上；没有东西要加就不起空行）
 // 转圈那行做完：淡出收起；这时有新内容就直接占它的位置，下面不跳
@@ -149,9 +149,9 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { x.t = Date.now(); KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
-async function kyUndo(x) {
-	if (x.off) return; x.off = true;
+function kyDid(x) { x.t = Date.now(); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+async function kyUndo(x, fix) {
+	if (x.off) return; x.off = true; kiBad(x, fix && 'fix');
 	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
 	if (x.card) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
 	tkUndone(x);

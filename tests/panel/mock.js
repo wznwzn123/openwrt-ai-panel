@@ -173,6 +173,7 @@ function respond(method, p) {
 	switch (m) {
 	// 6.7 对话记录：默认当成没存云端的（tests/panel/talk.js 用 talkmock.js 那个有云端的）
 	case 'talk_sync': return { on: false, u: null, now: Math.floor(Date.now() / 1000), put: p.put || [] };
+	case 'kimp_get': return { on: false }; case 'kimp_set': return { on: !!(p && p.on) }; case 'kimp_send': return { n: 0 }; case 'kimp_list': return { on: false, l: [] }; case 'kimp_del': return { ok: true };
 	case 'talk_old': return { l: [], first: 0 }; case 'talk_clear': return { ok: true, cs: 0 }; case 'talk_set': return { on: !!(p && p.on) };
 	// 6.0 第 6、13 项：手机钥匙 + 通行证、面板锁（模拟路由器：钥匙和通行证都认，锁屏密码看 PASSM.pin）
 	case 'pass_login': PASSM.logins++; return { dev: 'abcd1234.' + 'k'.repeat(32), id: 'abcd1234', name: p.name || '手机' };

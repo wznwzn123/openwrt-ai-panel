@@ -10,7 +10,7 @@ async function ksEff(box, t, x, e, dr) {
 function ksSet() {
 	const own = axOwn(), h = () => {
 		const c = KY.cfg, d = AX.d || {}, off = c.ai === false || !d.cur, x = off ? null : (d.list || []).find((y) => y.v === d.cur), n = Object.keys(c.cmds || {}).length, sec = (t, b) => (b ? `<h4 class="kyh4">${t}</h4><section class="card list kyc" data-key="ks-${t}">${b}</section>` : '');
-		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">用回原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">换头像</button></div>` : '') + KS_ROW('say', '教她的话', (c.say || []).length ? c.say.length + ' 句' : own ? '还没教' : '没有') + (own ? KS_ROW('cmds', '自己写的命令', n ? n + ' 条' : '没有') : ''))
+		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">用回原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">换头像</button></div>` : '') + KS_ROW('say', '教她的话', (c.say || []).length ? c.say.length + ' 句' : own ? '还没教' : '没有') + (own ? KS_ROW('cmds', '自己写的命令', n ? n + ' 条' : '没有') : '') + KS_ROW('imp', '帮助改进かぐや', KI.on === true ? '允许' : KI.on === false ? '不允许' : '还没选'))
 			+ sec('AI', !own ? '' : KS_ROW('ai', '用哪家', x ? x.n : d.cur ? '不交给 AI' : '还没接') + (x && !x.lost ? KS_ROW('model', '模型', x.model) + ksEf(x) + KS_ROW('tone', '说话口气', d.tone || '默认') : ''))
 			+ sec('权限和额度', !own ? '' : KS_ROW('mode', 'AI 能做什么', axModeT(d.mode)) + (d.cur ? KS_ROW('cap', '每天最多用', d.cap ? axWan(d.cap) + ' token' : '不限') : ''))
 			+ sec('对话记录', (isHosted() && ME_ROLE.uid ? `<div class="ksrow"><div><b>加密存云端</b><span class="muted">留 30 天 最多 200 句</span></div><label class="sw"><input type="checkbox" data-cl${TK.on === false ? '' : ' checked'} aria-label="加密存云端"><i></i></label></div>` : '') + KS_ROW('clear', '清空对话', '', { red: 1 }));
@@ -27,7 +27,7 @@ function ksSet() {
 			case 'ai': if (!(AX.d || {}).cur) { close(null); return aiLink(); } if ((await kyAiSheet(true)) === 'link') return close(null); return dr();
 			case 'model': await axModel(x.v); return dr(); case 'tone': await ksTone(); return dr();
 			case 'mode': await axMode(); return dr(); case 'cap': await axCap(); return dr();
-			case 'clear': return void ksClear(t);
+			case 'clear': return void ksClear(t); case 'imp': return void ksImp();
 			}
 		});
 	}).then(() => { KY.setDraw = null; });

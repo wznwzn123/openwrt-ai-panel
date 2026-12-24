@@ -15,6 +15,7 @@ export const navGroups = ref<NavGroup[]>([
   { key: 'g-msg', label: '消息与反馈', icon: 'chat', items: [
     { key: 'chat', label: '实时对话', icon: 'chat', path: '/chat' },
     { key: 'feedback', label: '问题反馈', icon: 'inbox', path: '/feedback' },
+    { key: 'kaguya', label: 'かぐや', icon: 'moon', path: '/kaguya' },
     { key: 'ann', label: '公告', icon: 'megaphone', path: '/ann' },
     { key: 'faq', label: '常见问题', icon: 'info', path: '/faq' },
     { key: 'status', label: '服务状态', icon: 'activity', path: '/status' },
