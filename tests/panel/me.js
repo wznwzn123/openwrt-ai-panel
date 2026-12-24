@@ -107,7 +107,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('托管服务：到期时间、专属网址、输入续期码' + T, /还剩 7 天/.test(t) && /localhost:8181/.test(t) && await page.isVisible('[data-mp="renew"]'));
 		ok('家人：列出爸爸（家人权限），能管理、添加、转让' + T, /爸爸/.test(t) && /家人/.test(t) && await page.isVisible('[data-mp="sub"]') && await page.isVisible('[data-mp="join"]') && await page.isVisible('[data-mp="transfer"]'));
 		ok('敏感信息默认锁着，看不到完整邮箱，有「发验证码」' + T, !/xiaoming2026/.test(t) && await page.isVisible('#meBox [data-cwrap] [data-send]') && /发送验证码到 xi\*\*\*@qq\.com/.test(t));
-		ok('锁着时说清楚里面有：能打开这个面板的手机' + T, /哪些手机能打开这个面板/.test(t));
+		ok('锁着时说清楚里面有：能打开这个面板的手机' + T, /可以打开面板的手机/.test(t));
 		ok('操作记录：先显示 6 条，有「看更多」' + T, (await page.locator('#meBox .mp-tl li').count()) === 6 && await page.isVisible('[data-mp="logall"]'));
 		ok('整页不横向滚动' + T, (await page.evaluate(() => document.documentElement.scrollWidth)) <= w, String(await page.evaluate(() => document.documentElement.scrollWidth)));
 		await page.screenshot({ path: path.join(SHOT, `me-page-${w}.png`), fullPage: true });
@@ -141,7 +141,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('验证后：完整邮箱、登录记录（有一条失败）' + T, /xiaoming2026@qq\.com/.test(t2) && /密码错了/.test(t2), t2.slice(0, 300));
 		ok('验证后：能打开面板的 3 台手机（这台、最近使用、能移除）' + T, /登录着的设备 · 3 台/.test(t2) && /安卓手机 23127PN0CC · App/.test(t2) && /这台/.test(t2) && /最近使用 8 小时前/.test(t2) && (await page.locator('#meBox [data-mp="drm"]').count()) === 2);
 		ok('验证后：官网的设备不在这里列，改成「官网账号设置」入口（去官网）' + T, !/Windows 电脑 · Chrome/.test(t2) && /官网已登录 2 台设备/.test(t2) && (await page.getAttribute('#meBox a[href$="/app#settings"]', 'href')) === 'https://panel.example/app#settings');
-		ok('显示多久后自动锁上' + T, /后自动锁上/.test(await page.textContent('#mpLeft')));
+		ok('显示多久后自动锁上' + T, /后自动锁定/.test(await page.textContent('#mpLeft')));
 		ok('验证后整页不横向滚动' + T, (await page.evaluate(() => document.documentElement.scrollWidth)) <= w);
 		await page.screenshot({ path: path.join(SHOT, `me-open-${w}.png`), fullPage: true });
 		await page.locator('#meBox [data-mp="drm"]').first().click(); await W(400);
@@ -190,16 +190,16 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('管理家人：只勾「代理设置」不再算高风险（脚本、恢复备份挪到了「完全控制」）' + T, !(await page.isVisible('.modal [data-risk]')));
 		await page.locator('.modal .mp-chk', { hasText: '代理设置' }).click(); await W(100);
 		await page.locator('.modal .mp-chk', { hasText: '完全控制' }).click(); await W(200);
-		ok('管理家人：勾上「完全控制」马上显示提醒' + T, await page.isVisible('.modal [data-risk]') && /跟主账号一样/.test(await page.textContent('.modal [data-risk]')));
+		ok('管理家人：勾上「完全控制」马上显示提醒' + T, await page.isVisible('.modal [data-risk]') && /权限与主账号相同/.test(await page.textContent('.modal [data-risk]')));
 		await page.screenshot({ path: path.join(SHOT, `me-risk-${w}.png`) });
 		await page.click('.modal [data-ok]'); await W(600);
-		ok('保存前再次确认：问要不要给完全控制' + T, /完全控制/.test(await page.locator('.modal').last().textContent()) && /确定给/.test(await page.locator('.modal').last().textContent()));
+		ok('保存前再次确认：问要不要给完全控制' + T, /完全控制/.test(await page.locator('.modal').last().textContent()) && /确认授权/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, `me-riskconfirm-${w}.png`) });
 		await page.locator('.modal').last().locator('button:has-text("取消")').click(); await W(800);
 		ok('确认时点取消：不保存' + T, !F.subs[0].perms.includes('net'));
 		await page.click('[data-mp="sub"]'); await W(600);
 		await page.locator('.modal .mp-chk', { hasText: '完全控制' }).click(); await page.click('.modal [data-ok]'); await W(600);
-		await page.locator('.modal').last().locator('button:has-text("确定给")').click(); await W(1300);
+		await page.locator('.modal').last().locator('button:has-text("确认授权")').click(); await W(1300);
 		ok('管理家人：勾上「完全控制」确认后保存（10 分钟内不用再输码）' + T, F.subs[0].perms.includes('net'));
 		ok('家人列表里标出「有完全控制」' + T, /有完全控制/.test(await page.textContent('#meBox')));
 		await page.screenshot({ path: path.join(SHOT, `me-rootbadge-${w}.png`) });

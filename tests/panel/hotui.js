@@ -79,7 +79,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.goto('http://localhost:8198/panel/'); await W(2000);
 		ok('远程关掉的功能：菜单里不显示', (await page.locator('#sidenav [data-p="xpage"]').count()) === 0 && (await page.locator('#sidenav [data-p="lfull"]').count()) === 1);
 		await page.goto('http://localhost:8198/panel/?p=xpage'); await W(1200);
-		ok('硬要打开：说暂时关了，回首页', /暂时关了/.test(await page.textContent('#toast')) && !(await page.isVisible('#p-xpage')));
+		ok('硬要打开：说暂时关了，回首页', /账号登录已暂停/.test(await page.textContent('#toast')) && !(await page.isVisible('#p-xpage')));
 		S.off = [];
 		await page.reload(); await W(2500);
 		ok('开关打开后：菜单里又有了', (await page.locator('#sidenav [data-p="xpage"]').count()) === 1);

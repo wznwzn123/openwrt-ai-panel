@@ -50,7 +50,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 定时关 Wi-Fi：取消就不开
 		await page.locator('[data-sch-on="wifi"]').evaluate((e) => e.click()); await W(500);
 		m = page.locator('.modal').last();
-		ok('定时关 Wi-Fi：关、开两个时间，写后果' + T, (await m.locator('[data-t="off"]').count()) === 1 && (await m.locator('[data-t="on_at"]').count()) === 1 && /都会断开/.test(await m.textContent()));
+		ok('定时关 Wi-Fi：关、开两个时间，写后果' + T, (await m.locator('[data-t="off"]').count()) === 1 && (await m.locator('[data-t="on_at"]').count()) === 1 && /的设备会断开/.test(await m.textContent()));
 		await m.locator('[data-v="close"]').click(); await W(500);
 		ok('取消：开关回到关着' + T, !(await page.isChecked('[data-sch-on="wifi"]')));
 		// 12/07：点名字那块也能打开设置；6 天写「除周日」
@@ -67,7 +67,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('系统操作：「重启路由器」旁边有「关机」' + T, await page.isVisible('#pwOff'));
 		await page.click('#pwOff'); await W(400);
 		m = page.locator('.modal').last();
-		ok('关机先确认：写清要拔插电源才能开' + T, /关机/.test(await m.textContent()) && /拔插电源才能开/.test(await m.textContent()));
+		ok('关机先确认：写清要拔插电源才能开' + T, /关机/.test(await m.textContent()) && /需要重新插拔电源才能开机/.test(await m.textContent()));
 		await m.locator('[data-v="true"]').click(); await W(600);
 		ok('确认后关机' + T, S.calls.some((c) => c.m === 'poweroff' && c.p.confirm === 'OFF') && /正在关机/.test(await page.textContent('#toast')));
 		await ctx.close();

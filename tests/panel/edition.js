@@ -65,7 +65,7 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		await page.screenshot({ path: path.join(__dirname, 'shots', `ed-run${dark ? '-dark' : ''}.png`) });
 		await W(6500);
 		const done = await page.locator('.modal').last().textContent();
-		ok('换好了：已换成 AI 版、说以后怎么打开' + T, /已换成 AI 版/.test(done) && /官网/.test(done) && !(await page.locator('.modal [data-done]').isDisabled()), done);
+		ok('换好了：已换成 AI 版、说以后怎么打开' + T, /已切换到 AI 版/.test(done) && /官网/.test(done) && !(await page.locator('.modal [data-done]').isDisabled()), done);
 		ok('路由器那边收到 edition_set { to: ai }' + T, S.calls.some((c) => c.m === 'edition_set' && c.p.to === 'ai'));
 		await page.locator('.modal [data-done]').click(); await W(1500);
 		ok('换好后我的主页跟着变成 AI 版' + T, /版本\s*AI 版/.test(await page.textContent('#meBox')));
@@ -77,12 +77,12 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		S.seq = [{ state: 'fail', step: 'tunnel', msg: '隧道 90 秒都没接上 Cloudflare，已退回本地版。' }];
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(3500);
 		const ft = await page.locator('.modal').last().textContent();
-		ok('失败：标题「没切换到 AI 版」、失败在「连接隧道」、已退回本地版' + T, /没换成 AI 版/.test(ft) && /连接隧道/.test(ft) && /已退回本地版/.test(ft), ft);
+		ok('失败：标题「没切换到 AI 版」、失败在「连接隧道」、已退回本地版' + T, /切换失败 AI 版/.test(ft) && /连接隧道/.test(ft) && /已退回本地版/.test(ft), ft);
 		await page.screenshot({ path: path.join(__dirname, 'shots', `ed-fail${dark ? '-dark' : ''}.png`) });
 		// 在家里 http 地址打开：推送说清楚为什么用不了；云端状态读专属网址
 		await page.goto(L + '?p=wd'); await W(2500);
 		const pt = await page.textContent('#pushCard').catch(() => '');
-		ok('http 地址打开：推送说清楚浏览器不让开、用微信推送' + T, /浏览器不让开推送通知/.test(pt) && /微信推送/.test(pt), pt.slice(0, 200));
+		ok('http 地址打开：推送说清楚浏览器不让开、用微信推送' + T, /浏览器不允许开启推送通知/.test(pt) && /微信推送/.test(pt), pt.slice(0, 200));
 		ok('http 地址打开：不去读面板自己网址下的 /cloud/（那里没有）' + T, !S.cloud.length, S.cloud.join());
 		await ctx.close();
 	}
@@ -96,11 +96,11 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		await page.click('#meBox [data-mp="edsw"]'); await W(400);
 		await page.locator('.modal').last().locator('[data-v="local"]').click(); await W(400);
 		const cf = await page.locator('.modal').last().textContent();
-		ok('切换到本地版的确认框：说在外面打不开、家里怎么打开、会删隧道程序', /在外面打不开面板/.test(cf) && /192\.168\.6\.1:906/.test(cf) && /cloudflared/.test(cf), cf);
+		ok('切换到本地版的确认框：说在外面打不开、家里怎么打开、会删隧道程序', /切换后无法在外面打开面板/.test(cf) && /192\.168\.6\.1:906/.test(cf) && /cloudflared/.test(cf), cf);
 		S.down = true;
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(6000);
 		const dt = await page.locator('.modal').last().textContent();
-		ok('在外面切换到本地版：连不上了直接说「隧道已经停了」和家里的地址，能关掉', /隧道已经停了/.test(dt) && /192\.168\.6\.1:906/.test(dt) && !(await page.locator('.modal [data-done]').isDisabled()), dt);
+		ok('在外面切换到本地版：连不上了直接说「隧道已经停了」和家里的地址，能关掉', /隧道已停止/.test(dt) && /192\.168\.6\.1:906/.test(dt) && !(await page.locator('.modal [data-done]').isDisabled()), dt);
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'ed-remote.png') });
 		await ctx.close();
 	}
@@ -111,7 +111,7 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误（纯面板）：' + e.message));
 		await page.goto('http://localhost:8198/panel/'); await W(3500);
 		const ht = await page.locator('.modal.compact').last().textContent().catch(() => '');
-		ok('纯面板版（旧）：更新后提示一次能换', /纯面板版可以换成 AI 版或本地版/.test(ht), ht);
+		ok('纯面板版（旧）：更新后提示一次能换', /纯面板版可以切换到 AI 版或本地版/.test(ht), ht);
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'ed-noai.png') });
 		await page.locator('.modal.compact [data-v="go"]').click(); await W(500);
 		ok('点「看看」：切换版本里第一项是「开启 AI 功能」', /开启 AI 功能/.test(await page.locator('.modal').last().textContent()));

@@ -105,7 +105,7 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		// HomeProxy 绕过大陆模式 原因两行
 		({ ctx, page } = await open(browser, w, h, dark, 'homeproxy', { node: false, dev: true, geo: false, two: true, lim: 'HomeProxy 当前的路由模式仅支持直连或代理\n如需选择节点 请在 HomeProxy 中将路由模式改为「自定义路由」' }));
 		await page.locator('#splBody .splrow', { hasText: '小米手机' }).first().click(); await W(600);
-		ok('HomeProxy 别的路由模式 写清怎么改才能选节点' + T, /把路由模式改成「自定义路由」/.test(await page.textContent('.modal .splim')));
+		ok('HomeProxy 别的路由模式 写清怎么改才能选节点' + T, /中将路由模式改为「自定义路由」/.test(await page.textContent('.modal .splim')));
 		await page.screenshot({ path: path.join(SHOT, `splpx-hp-pick-${tag}.png`) });
 		await ctx.close();
 		// 老版本 PassWall 2 不能按设备
@@ -122,7 +122,7 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 	if (await page.locator('.modal .mact', { hasText: '小米手机' }).count()) { await page.locator('.modal .mact', { hasText: '小米手机' }).first().click(); await W(1500); }
 	await W(1500);
 	const lt = await page.textContent('.modal');
-	ok('识别软件 DNS 模式 只有 IP 的那组叫「仅有 IP 的连接」，不写「还有 x 个连接只有 IP」', /仅有 IP 的连接/.test(lt) && !/直连的 IP/.test(lt) && !/个连接只有 IP 没有网址/.test(lt), lt.slice(0, 300));
+	ok('识别软件 DNS 模式 只有 IP 的那组叫「仅有 IP 的连接」，不写「还有 x 个连接只有 IP」', /仅有 IP 的连接/.test(lt) && !/直连的 IP/.test(lt) && !/个连接仅有 IP 没有网址/.test(lt), lt.slice(0, 300));
 	await page.screenshot({ path: path.join(SHOT, 'splpx-learn-dns-390.png') });
 	await ctx.close();
 	await browser.close(); server.close();

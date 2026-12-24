@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
 			if (m === 'bk_list') return R({ list, max: 10, auto: true, running: false, crypt, job });
 			// 6.0：备份、下载、还原都在路由器后台做，面板隔几秒来看进度（slow 秒以后做完）
 			const later = (fn) => setTimeout(fn, slow * 1000);
-			if (m === 'bk_now') { if (job && job.state === 'running') return E('正在备份 请稍后重试'); job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; later(() => { if (failNow) { job = { ...job, state: 'error', msg: '上传失败：网络不通' }; return; } const x = { ...mk('manual', 0), enc: true }; list.unshift(x); job = { ...job, state: 'done', size: x.size }; }); return R({ ok: true, running: true }); }
+			if (m === 'bk_now') { if (job && job.state === 'running') return E('正在备份 请稍后重试'); job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; later(() => { if (failNow) { job = { ...job, state: 'error', msg: '上传失败 网络不通' }; return; } const x = { ...mk('manual', 0), enc: true }; list.unshift(x); job = { ...job, state: 'done', size: x.size }; }); return R({ ok: true, running: true }); }
 			if (m === 'bk_del') { list = list.filter((x) => x.id !== a.id); return R({ ok: true }); }
 			if (m === 'bk_dl') { if (job && job.op === 'dl' && job.id === a.id && job.state === 'done') { job = { ...job, state: 'taken' }; return R({ url: 'dl/abc/' + a.name + '.tar.gz', name: a.name + '.tar.gz', size: 1239168 }); } job = { op: 'dl', id: a.id, state: 'running', msg: '', at: 1 }; later(() => { job = { ...job, state: 'done' }; }); return R({ ok: true, running: true }); }
 			if (m === 'bk_restore') { job = { op: 'restore', id: a.id, state: 'running', msg: '正在备份现在的设置', at: 1 }; later(() => { job = { ...job, state: 'restoring', msg: '' }; }); return R({ ok: true, running: true }); }
@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
 			await page.goto('http://localhost:8098/panel/?p=cbk'); await page.waitForTimeout(1500);
 			ok('侧边栏「工具」里有「云端备份」', await page.locator('#sidenav button[data-p="cbk"]').count() === 1);
 			ok('打开 ?p=cbk 直接到云端备份页', (await page.textContent('#pageTitle')) === '云端备份');
-			ok('没有备份时提示先备份一份', /还没有备份/.test(await page.textContent('#bkBody')) && /0 \/ 10 份/.test(await page.textContent('#bkPill')));
+			ok('没有备份时提示先备份一份', /云端暂无备份/.test(await page.textContent('#bkBody')) && /0 \/ 10 份/.test(await page.textContent('#bkPill')));
 			await page.click('#bkNow'); await page.waitForTimeout(250);
 			ok('备份时按钮显示「备份中」并不能再点', /备份中/.test(await page.textContent('#bkNow')) && await page.locator('#bkNow:disabled').count() === 1);
 			await page.waitForTimeout(3200);
@@ -60,13 +60,13 @@ const server = http.createServer((req, res) => {
 			ok('[加密] 新备份标「已加密」，以前的标「没加密」', /已加密/.test(rows[0]) && /没加密/.test(rows[1]) && /没加密/.test(rows[2]) && !/没加密/.test(rows[0]), rows.join(' | '));
 			const tb = await page.textContent('#bkBody');
 			ok('[加密] 一律加密：写明「备份一律加密」「已开启」，没有关掉的开关', /备份一律加密/.test(tb) && /已开启/.test(tb) && await page.locator('#bkEnc').count() === 0);
-			ok('[加密] 还有以前没加密的：说明下次备份后会自动加密换掉、照样能还原', /自动加密后换掉/.test(tb) && /照样能还原/.test(tb));
-			ok('[加密] 页面说明：上传前一律先加密', /上传前一律先在路由器上加密/.test(await page.textContent('#p-cbk .hero')));
+			ok('[加密] 还有以前没加密的：说明下次备份后会自动加密换掉、照样能还原', /下次备份成功后自动加密/.test(tb) && /标有「未加密」的是以前的备份/.test(tb));
+			ok('[加密] 页面说明：上传前一律先加密', /上传前在路由器上加密/.test(await page.textContent('#p-cbk .hero')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-enc.png'), fullPage: true });
 			{ const keep = list; list = keep.filter((x) => x.enc); await page.reload(); await page.waitForTimeout(1500);
-			ok('[加密] 全都加密了：不再显示旧备份提醒', !/自动加密后换掉/.test(await page.textContent('#bkBody')));
+			ok('[加密] 全都加密了：不再显示旧备份提醒', !/下次备份成功后自动加密/.test(await page.textContent('#bkBody')));
 			crypt = 'builtin'; list = keep; await page.reload(); await page.waitForTimeout(1500);
-			ok('[加密] 没有 openssl：用面板自带的方式加密，说清楚不用装东西、慢的话要一两分钟', /面板自带的方式加密/.test(await page.textContent('#bkBody')) && /不用另外装东西/.test(await page.textContent('#bkBody')) && /一两分钟/.test(await page.textContent('#bkBody')));
+			ok('[加密] 没有 openssl：用面板自带的方式加密，说清楚不用装东西、慢的话要一两分钟', /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /使用面板自带的加密/.test(await page.textContent('#bkBody')) && /分钟后查看/.test(await page.textContent('#bkBody')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-ssl.png'), fullPage: true });
 			// 离开再回来时后台还在做：显示正在做什么，做完自动刷新
 			job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; setTimeout(() => { job = { ...job, state: 'done', size: 1 }; }, 3500);
@@ -95,7 +95,7 @@ const server = http.createServer((req, res) => {
 			calls = [];
 			await page.locator('.bkrow').nth(1).locator('[data-bkrs]').click(); await page.waitForTimeout(400);
 			const mt = await page.textContent('.modal');
-			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /恢复到这份备份/.test(mt) && /先把现在的设置备份/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /钥匙也保持现在的/.test(mt) && /面板保持当前版本/.test(mt), mt);
+			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /恢复到这份备份/.test(mt) && /这份备份之后的设置修改会丢失/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /面板版本、登录密钥和已登录的手机保持不变/.test(mt) && /面板保持当前版本/.test(mt), mt);
 			// 说明变长了：最窄的手机（320 宽）上也要完整显示、按钮看得见
 			await page.setViewportSize({ width: 320, height: 640 }); await page.waitForTimeout(300);
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-restore-320' + (dark ? '-dark' : '') + '.png') });
@@ -108,11 +108,11 @@ const server = http.createServer((req, res) => {
 			await page.click('.modal [data-v="true"]'); await page.waitForTimeout(400);
 			ok('确认还原：先显示准备中（还原前要先备份现在的设置）', /准备中/.test(await page.textContent('#bkBody')) || /正在备份现在的设置/.test(await page.textContent('#bkBody')));
 			await page.waitForTimeout(3500);
-			ok('确认还原：调用还原并提示正在重启', calls.includes('bk_restore:' + list[1].id) && /正在还原/.test(await page.textContent('body')) && /正在重启/.test(await page.textContent('#statusText')), calls.join(','));
+			ok('确认还原：调用还原并提示正在重启', calls.includes('bk_restore:' + list[1].id) && /正在恢复/.test(await page.textContent('body')) && /正在重启/.test(await page.textContent('#statusText')), calls.join(','));
 			// 出错
 			failNow = true; job = null;
 			await page.click('#bkNow'); await page.waitForTimeout(3500);
-			ok('备份失败时提示原因，按钮恢复', /上传失败：网络不通/.test(await page.textContent('body')) && await page.locator('#bkNow:disabled').count() === 0);
+			ok('备份失败时提示原因，按钮恢复', /上传失败 网络不通/.test(await page.textContent('body')) && await page.locator('#bkNow:disabled').count() === 0);
 			failNow = false;
 			const w = await page.evaluate(() => document.documentElement.scrollWidth);
 			ok('手机宽度不横向滚动', w <= 390, w);

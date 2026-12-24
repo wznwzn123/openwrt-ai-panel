@@ -63,7 +63,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			ok('敏感信息：自建版也能看到「登录着的设备」', /登录着的设备/.test(await page.textContent('#meBox')) && /登录地址 \+ 路由器密码/.test(await page.textContent('#meBox')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'loginpw-me.png'), fullPage: true });
 			await page.click('#meBox [data-mp="kpw"]'); await W(400);
-			ok('关掉前先确认，说清楚后果', /拿到登录地址就能登录新手机/.test(await page.textContent('.modal')));
+			ok('关掉前先确认，说清楚后果', /拥有登录地址即可登录新手机/.test(await page.textContent('.modal')));
 			await page.locator('.modal').last().locator('button:has-text("关掉")').click(); await W(800);
 			ok('关掉以后：路由器那边关了，显示「没开」', LPW === false && /没开/.test(await page.textContent('#meBox [data-mp="kpw"]')));
 		}

@@ -39,7 +39,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
 	const box = () => page.textContent('.modalbox');
 	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停「iPhone」上网/.test(await box()) && /30 分钟/.test(await box()) && /一直暂停/.test(await box()) && /每天定时断网/.test(await box()));
-	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /马上断开/.test(await box()) && /面板也会打不开/.test(await box()));
+	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /正在使用的连接立即断开/.test(await box()) && /面板也会打不开/.test(await box()));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-01-sheet.png') });
 	await page.click('[data-pz="60"]'); await page.waitForTimeout(600);
 	const c1 = PZ.calls[PZ.calls.length - 1];
@@ -58,7 +58,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	ok('同一条定时不能重复加', /定时已存在/.test(await page.textContent('#toast')) && PZ.calls.length === 2);
 	await page.fill('[data-from]', '12:00'); await page.fill('[data-to]', '12:00');
 	await page.click('[data-pz="add"]'); await page.waitForTimeout(400);
-	ok('开始和结束一样时提示', /不能一样/.test(await page.textContent('#toast')));
+	ok('开始和结束一样时提示', /开始和结束时间不能相同/.test(await page.textContent('#toast')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-02-on.png') });
 	// 关掉面板，看设备卡片和顶部列表
 	await page.click('[data-v="close"]'); await page.waitForTimeout(800);
@@ -81,9 +81,9 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	PZ.schedOn = true;
 	PZ.devs[MAC] = { name: 'iPhone', sched: [{ from: '00:00', to: '23:59' }], on: true };
 	await page.reload(); await page.waitForTimeout(2500);
-	ok('定时断网时间里：卡片显示已暂停，并注明现在就在这个时间里', (await card().locator('.pill').first().textContent()) === '已暂停' && /现在就在这个时间里/.test(await card().textContent()));
+	ok('定时断网时间里：卡片显示已暂停，并注明现在就在这个时间里', (await card().locator('.pill').first().textContent()) === '已暂停' && /（当前在此时段内）/.test(await card().textContent()));
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
-	ok('定时断网时间里：面板说明要恢复得删掉定时', /删掉下面对应的定时/.test(await box()));
+	ok('定时断网时间里：面板说明要恢复得删掉定时', /请删除下方对应的定时/.test(await box()));
 	// 6.0 第 2 项：推送「新设备连上了」里点「暂停它上网」→ 面板打开设备页、弹出这台设备的暂停设置（选多久才生效，不会直接断网）
 	{
 		delete PZ.devs[MAC]; PZ.schedOn = false;

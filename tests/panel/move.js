@@ -65,7 +65,7 @@ const layout = (page) => page.evaluate(() => {
 		ok('复制搬家码' + T, (await page.evaluate(() => navigator.clipboard.readText())) === CODE && /已复制/.test(await page.textContent('#toast')));
 		// 重新打包：确认
 		await page.click('#mvOut'); await W(300);
-		ok('重新打包前确认：之前的码不能再用' + T, /重新打包/.test(await page.textContent('.modal')) && /之前的搬家码不能再用/.test(await page.textContent('.modal')));
+		ok('重新打包前确认：之前的码不能再用' + T, /重新打包/.test(await page.textContent('.modal')) && /之前的搬家码不能再使用/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="false"]'); await W(300);
 		ok('取消：没重新打包' + T, calls('move_out').length === 1);
 		await page.click('#mvOut'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
@@ -74,11 +74,11 @@ const layout = (page) => page.evaluate(() => {
 		await page.click('#mvLook'); await W(300);
 		ok('空着点查看：提示先输入' + T, /请先输入搬家码/.test(await page.textContent('#toast')) && !calls('move_in').length);
 		await page.fill('#mvIn', 'xyz'); await page.click('#mvLook'); await W(500);
-		ok('搬家码不对：说原因' + T, /搬家码不对/.test(await page.textContent('#toast')) && !(await page.$('#mvApply')));
+		ok('搬家码不对：说原因' + T, /搬家码不正确（钥匙不匹配）/.test(await page.textContent('#toast')) && !(await page.$('#mvApply')));
 		await page.fill('#mvIn', CODE); await page.press('#mvIn', 'Enter'); await W(500);
 		t = await page.textContent('#mvBody');
 		ok('查看：来自哪台、搬什么、特色功能' + T, /客厅的一台名字特别长的旧路由器/.test(t) && /不走代理的设备/.test(t) && /关了 2 项/.test(t) && (await page.isVisible('#mvApply')), t.slice(0, 300));
-		ok('旧路由器的网络设置：只给看，跟这台不一样的标出来' + T, /网络设置（不搬）/.test(t) && /MyHome、MyHome-5G/.test(t) && /192\.168\.1\.1/.test(t) && /这台 10\.0\.0\.1/.test(t) && /拨号/.test(t) && /这台 自动获取/.test(t));
+		ok('旧路由器的网络设置：只给看，跟这台不一样的标出来' + T, /旧路由器的网络设置（不转移）/.test(t) && /MyHome、MyHome-5G/.test(t) && /192\.168\.1\.1/.test(t) && /这台 10\.0\.0\.1/.test(t) && /拨号/.test(t) && /这台 自动获取/.test(t));
 		ok('同时转移家人：默认打开' + T, await page.isChecked('#mvFam'));
 		lay = await layout(page);
 		ok('查看后不错位、不出界、不横向滚动' + T, !lay.length, lay.join('；'));
@@ -86,7 +86,7 @@ const layout = (page) => page.evaluate(() => {
 		// 搬过来：确认
 		await page.click('#mvApply'); await W(300);
 		const mt = await page.textContent('.modal');
-		ok('搬之前确认：标题写从哪台，正文写后果' + T, /从「客厅的一台名字特别长的旧路由器 AX6000」搬过来/.test(mt) && /同类设置会被替换/.test(mt) && /家人转到这台/.test(mt));
+		ok('搬之前确认：标题写从哪台，正文写后果' + T, /从「客厅的一台名字特别长的旧路由器 AX6000」搬家/.test(mt) && /替换这台路由器上的同类设置/.test(mt) && /家人转到这台/.test(mt));
 		const box = await page.evaluate(() => { const r = document.querySelector('.modal .sheet, .modal > div')?.getBoundingClientRect(); return r ? r.height / innerHeight : 0; });
 		ok('确认框不占满屏幕' + T, box > 0 && box < 0.7, String(box));
 		await page.screenshot({ path: path.join(SHOT, `move-confirm-${w}${dark ? '-dark' : ''}.png`) });
@@ -106,7 +106,7 @@ const layout = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（自建版）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_host', '0'); localStorage.setItem('rp_tour', '9'); });
 		await page.goto('http://localhost:8195/panel/?p=move'); await W(1600);
-		ok('自建版：说用云端备份，给入口', /自建版不能用搬家码/.test(await page.textContent('#mvBody')) && !(await page.$('#mvOut')));
+		ok('自建版：说用云端备份，给入口', /自建版不能使用搬家码/.test(await page.textContent('#mvBody')) && !(await page.$('#mvOut')));
 		await page.screenshot({ path: path.join(SHOT, 'move-self.png') });
 		await page.click('[data-go="cbk"]'); await W(800);
 		ok('点了打开云端备份', await page.evaluate(() => document.querySelector('#p-cbk')?.classList.contains('on') || location.search.includes('cbk') || location.hash.includes('cbk')));

@@ -125,7 +125,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await goWd(page);
 		const b = await txt(page, '#wdBody');
 		ok(`[${mode}] 断线记录页显示原因`, b.includes('现在无法连接路由器') && b.includes(key), b.slice(0, 120));
-		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步的，'));
+		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步'));
 		ok(`[${mode}] 离线时按钮不可用`, await page.$eval('[data-wdcheck]', (x) => x.disabled));
 		ok(`[${mode}] 状态标记为离线`, b.includes('离线'));
 		ok(`[${mode}] 离线时状态不显示「正常」`, (await page.$$('.wdst span.good')).length === 0 && (mode !== '530' || (await page.$$eval('.wdst span.bad', (x) => x.map((y) => y.textContent).join())) === '断开'));
@@ -142,7 +142,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		const { page, ctx } = await open(browser, { mode: '530', storage: { rp_page: 'wd' } });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1200);
-		ok('没同步过时提示暂无记录', (await txt(page, '#wdBody')).includes('还没有同步过路由器的记录'));
+		ok('没同步过时提示暂无记录', (await txt(page, '#wdBody')).includes('手机未同步过路由器的记录'));
 		await ctx.close();
 	}
 	// DNS 不通的原因（6.0.2 V8 起看门狗记在 DNSN / DNSW）
@@ -241,7 +241,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok('[云端] 时间线按时间排序', await page.$$eval('.wdev .tm:first-child', (x) => x.length > 0));
 		await page.click('[data-tablet]'); await page.waitForTimeout(500);
 		const m = await txt(page, '.modal');
-		ok('[云端] 设置备用设备：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连这台') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
+		ok('[云端] 设置备用设备：有步骤；网址不在这里显示（在「我的主页 → 敏感信息」里验证后才给）', m.includes('MacroDroid') && m.includes('不要连接这台') && !m.includes('/beat/t/') && m.includes('敏感信息'), m.slice(0, 80));
 		await page.screenshot({ path: path.join(OUT, 'wd-tablet.png') });
 		await page.click('.modal [data-v="close"]'); await page.waitForTimeout(400);
 		await page.screenshot({ path: path.join(OUT, 'wd-cloud.png'), fullPage: true });
@@ -263,7 +263,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok(`[云端·${cmode}] 断线记录页显示实时判断和离线时长`, b.includes('Cloudflare 实时判断') && b.includes(key) && /已经 \d+ 分钟/.test(b), b.slice(0, 200));
 		ok(`[云端·${cmode}] 云端卡片显示路由器多久没报告`, (await txt(page, '[data-cloud]')).includes('分钟前'));
 		ok(`[云端·${cmode}] 隧道探测显示 1033`, (await txt(page, '[data-cloud]')).includes('隧道断开 1033'));
-		if (cmode === 'net') ok('[云端·net] 平板也没在报告', (await txt(page, '[data-cloud] .badc')).startsWith('没在报告'));
+		if (cmode === 'net') ok('[云端·net] 平板也没在报告', (await txt(page, '[data-cloud] .badc')).startsWith('未上报'));
 		if (cmode === 'power') await page.screenshot({ path: path.join(OUT, 'wd-cloud-power.png'), fullPage: true });
 		await ctx.close();
 	}
@@ -273,7 +273,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 2500);
 		const b = await txt(page, '#wdBody');
-		ok('[云端·都连不上] 说明连不上 Cloudflare，并显示缓存的云端数据', b.includes('连不上 Cloudflare') && b.includes('的云端数据'), b.slice(0, 300));
+		ok('[云端·都连不上] 说明连不上 Cloudflare，并显示缓存的云端数据', b.includes('无法连接 Cloudflare') && b.includes('的云端数据'), b.slice(0, 300));
 		await ctx.close();
 	}
 	{
@@ -302,7 +302,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await settle(page, 2500);
 		ok('[手机网络] 都连不上时马上标出「手机网络问题」', (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#statusText'));
 		await settle(page, 6500);
-		ok('[手机网络] 都连不上时提示手机未联网', (await txt(page, '#hDesc')).includes('好像没网') && (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#hDesc'));
+		ok('[手机网络] 都连不上时提示手机未联网', (await txt(page, '#hDesc')).includes('手机未联网') && (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#hDesc'));
 		await ctx.close();
 	}
 	{

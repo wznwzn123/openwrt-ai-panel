@@ -50,7 +50,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-02-sheet.png`) });
 		await page.click('.modal [data-go]'); await W(700);
 		t = await page.textContent('.modal');
-		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 并重新安装补丁 /.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不会断网/.test(t), t);
+		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 并重新安装补丁 /.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不断网/.test(t), t);
 		ok('确认框按钮写「开始修复」' + T, /开始修复/.test(t));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-03-confirm.png`) });
 		S.seq = [{ state: 'downloading', msg: '正在下载 v6.2.0 原版' }, { state: 'installing', msg: '正在换回 v6.2.0 原版' }, { state: 'done', msg: '面板修好了：换回了 v6.2.0 原版', to: '6.2.0' }];
@@ -61,13 +61,13 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-04-progress.png`) });
 		for (let i = 0; i < 20 && !(await page.isVisible('.modal [data-end]:not(.hidden)')); i++) await W(500);
 		t = await page.textContent('.modal');
-		ok('修好了：写清楚换回了哪个版本，点「完成」刷新' + T, /面板修好了：换回了 v6\.2\.0 原版/.test(t) && /点「完成」刷新面板。/.test(t) && !/就是新版了/.test(t), t.slice(0, 300));
+		ok('修好了：写清楚换回了哪个版本，点「完成」刷新' + T, /面板修好了：换回了 v6\.2\.0 原版/.test(t) && /点按「完成」刷新面板/.test(t) && !/点按「完成」刷新面板后使用新版/.test(t), t.slice(0, 300));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-05-done.png`) });
 		// 通知页「待处理」
 		await page.goto('http://localhost:8191/panel/?p=notice'); await W(5000);
 		const pin = await page.textContent('#ntPin');
-		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被修改 cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /是哪些/.test(pin), pin.slice(0, 300));
-		ok('改过文件不算出问题：顶上照样写运行正常' + T, !/面板文件被改过/.test(await page.textContent('#ntHead')), await page.textContent('#ntHead'));
+		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被修改 cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /查看设备/.test(pin), pin.slice(0, 300));
+		ok('改过文件不算出问题：顶上照样写运行正常' + T, !/面板文件被修改/.test(await page.textContent('#ntHead')), await page.textContent('#ntHead'));
 		ok('待处理卡片不溢出' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-06-pending.png`) });
 		await page.locator('#ntPin .ntact', { hasText: '面板文件被改过' }).locator('button', { hasText: '是哪些' }).click(); await W(900);
@@ -91,7 +91,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 			const p2 = await c2.newPage(); p2.on('pageerror', (e) => problems.push('页面错误（子账号）：' + e.message));
 			await p2.addInitScript((t) => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_role', JSON.stringify({ role: 'sub', perms: ['dev'] })); }, TOK);
 			await p2.goto('http://localhost:8191/panel/?p=notice'); await W(5000);
-			ok('子账号没有系统操作权限：待处理里没有「面板文件被改过」', !/面板文件被改过/.test(await p2.textContent('#ntPin')));
+			ok('子账号没有系统操作权限：待处理里没有「面板文件被改过」', !/面板文件被修改/.test(await p2.textContent('#ntPin')));
 			await c2.close();
 		}
 	}

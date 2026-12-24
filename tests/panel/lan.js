@@ -92,7 +92,7 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
 		await page.goto(L + '#lopen=' + 'z'.repeat(24)); await W(1500);
-		ok('票过期：停在局域网登录页，说回原版后台再点一次，也能直接输密码', await page.isVisible('#lanlogin') && /回到原版后台再点一次/.test(await page.textContent('#llErr')) && await page.isVisible('#llPw'));
+		ok('票过期：停在局域网登录页，说回原版后台再点一次，也能直接输密码', await page.isVisible('#lanlogin') && /请在原版后台重新点按「路由器面板」/.test(await page.textContent('#llErr')) && await page.isVisible('#llPw'));
 		await ctx.close();
 	}
 	// 托管版：局域网登录的也按「局域网登录」显示
@@ -103,7 +103,7 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 		await page.goto(L); await W(800);
 		await page.fill('#llPw', 'rootpw'); await page.click('#llBtn'); await W(2000);
 		await page.goto(L + '?p=me'); await W(1500);
-		ok('托管版：我的主页显示「局域网登录」、提示从官网打开看完整主页', /局域网登录/.test(await page.textContent('#meBox')) && /在家里局域网直接登录/.test(await page.textContent('#meBox')) && !/应急登录码/.test(await page.textContent('#meBox')) && /从官网「我的路由器」点「打开面板」/.test(await page.textContent('#meBox')));
+		ok('托管版：我的主页显示「局域网登录」、提示从官网打开看完整主页', /局域网登录/.test(await page.textContent('#meBox')) && /家里局域网登录/.test(await page.textContent('#meBox')) && !/应急登录码/.test(await page.textContent('#meBox')) && /托管版请从官网「我的路由器」点按「打开面板」/.test(await page.textContent('#meBox')));
 		// 托管版不记住（用户 12/01 21:4x）：钥匙只放在这次打开里，localStorage 没有；同一个页面刷新还在，另开一个（关了再开）要重新输
 		ok('托管版：家里密码登录的钥匙不存进长期存储', (await page.evaluate(() => localStorage.getItem('rp_dev'))) === null && (await page.evaluate(() => sessionStorage.getItem('rp_dev'))) === 'lan00001.' + 'v'.repeat(32));
 		await page.reload(); await W(1500);

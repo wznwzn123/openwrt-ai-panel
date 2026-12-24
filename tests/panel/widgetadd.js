@@ -58,7 +58,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		FAIL = '最多添加 5 个小组件 请先在「登录着的设备」中移除不用的';
 		await page.click(btn); await W(400); await page.locator('.modal button', { hasText: '添加' }).last().click(); await W(1700);
 		const t3 = await page.evaluate(() => { const t = document.getElementById('toast'); return { s: t.textContent.trim(), err: t.classList.contains('err') }; });
-		ok('路由器报错：显示原因' + T, t3.err && /最多加 5 个/.test(t3.s), JSON.stringify(t3));
+		ok('路由器报错：显示原因' + T, t3.err && /最多添加 5 个/.test(t3.s), JSON.stringify(t3));
 		if (w === 320) await page.screenshot({ path: path.join(SHOT, `widgetadd-err-${w}.png`) });
 		ok('没有脚本错误' + T, !errs.length, errs.join('；'));
 		await ctx.close();

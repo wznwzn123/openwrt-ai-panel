@@ -91,12 +91,12 @@ const home = async (page) => { await page.goto('http://panel.test/panel/?p=home'
 	// 装了两个插件 概览里能切换
 	PXM.px = { ...PL('openclash', [OCX, { ...PW, enabled: false, running: false }]) };
 	({ page, ctx } = await open(browser)); await home(page);
-	ok('[切换插件] 装了两个：概览里显示「代理插件 OpenClash · 还装了 PassWall　切换」', await vis(page, '#pxPick') && /OpenClash/.test(await txt(page, '#pxPick')) && /还装了 PassWall/.test(await txt(page, '#pxPick')));
+	ok('[切换插件] 装了两个：概览里显示「代理插件 OpenClash · 还装了 PassWall　切换」', await vis(page, '#pxPick') && /OpenClash/.test(await txt(page, '#pxPick')) && /已安装 PassWall/.test(await txt(page, '#pxPick')));
 	await page.click('#pxPick'); await page.waitForTimeout(600);
 	ok('[切换插件] 列出装了的插件，正在用的标出来', (await page.evaluate(() => document.querySelectorAll('.modal [data-v^="p:"]').length)) === 2 && /正在用/.test(await txt(page, '.modal [data-v="p:openclash"]')));
 	await page.screenshot({ path: path.join(OUT, 'px-switch.png') });
 	await page.click('.modal [data-v="p:passwall"]'); await page.waitForTimeout(500);
-	ok('[切换插件] 选 PassWall：先问一下，写清楚会先关掉 OpenClash、断网十几秒', await vis(page, '.modal') && /先关掉 OpenClash/.test(await txt(page, '.modal')));
+	ok('[切换插件] 选 PassWall：先问一下，写清楚会先关掉 OpenClash、断网十几秒', await vis(page, '.modal') && /请先关闭它 OpenClash/.test(await txt(page, '.modal')));
 	await page.click('.modal [data-v="true"]'); await page.waitForTimeout(700);
 	ok('[切换插件] 确认后：换成 PassWall', PXM.calls.some((c) => c[0] === 'switch' && c[1] === 'passwall'));
 	await ctx.close();

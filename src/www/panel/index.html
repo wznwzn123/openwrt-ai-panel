@@ -2156,7 +2156,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 	<section class="card list">
 		<button class="file" data-t="update"><div><b>检查更新</b><span class="muted" id="updState">—</span></div><span class="muted">›</span></button>
 		<button class="file" data-t="repair"><div><b>修复面板</b><span class="muted" id="repairState"></span></div><span class="muted">›</span></button>
-		<button class="file" data-t="compat"><div><b>帮助改进与尝鲜</b><span class="muted" id="compatState"></span></div><span class="muted">›</span></button>
+		<button class="file" data-t="compat"><div><b>帮助改进、尝鲜</b><span class="muted" id="compatState"></span></div><span class="muted">›</span></button>
 		<button class="file" data-t="services"><div><b>服务管理</b></div><span class="muted">›</span></button>
 		<button class="file" data-t="look"><div><b>主题与背景</b><span class="muted" id="lookState">—</span></div><span class="muted">›</span></button>
 		<button class="file" data-t="theme"><div><b>夜间模式</b><span class="muted" id="themeState">—</span></div><span class="muted">›</span></button>
@@ -11608,7 +11608,7 @@ function aiAskBox(x, n) {
 			}
 			if (!m.isConnected || m.classList.contains('closing')) return;
 			busy(b, async () => {
-			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 以后' + x.pt + '不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
+			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
 			catch (e) {
 				// 验证过期了：再去验证一次，请求还在
 				if (all && /确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证已过期 请重新验证', true); go('me'); return; }

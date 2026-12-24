@@ -79,7 +79,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('家里的设备：默认没有' + T, /家里的设备/.test(await page.textContent('#xpBody')) && /暂无设备/.test(await page.textContent('#xpBody')));
 		await page.click('#xpDAdd'); await W(300);
 		const mt = await page.textContent('.modal');
-		ok('添加设备：提醒改默认密码、不能长时间看监控；默认选第一台，名字带出来，不用填 IP' + T, /先改掉设备的默认密码/.test(mt) && /不能长时间看监控视频/.test(mt) && (await page.inputValue('.modal [data-a="name"]')) === 'DS920+' && !(await page.isVisible('.modal [data-a="ip"]')));
+		ok('添加设备：提醒改默认密码、不能长时间看监控；默认选第一台，名字带出来，不用填 IP' + T, /请先修改设备的默认密码/.test(mt) && /不支持长时间查看监控视频/.test(mt) && (await page.inputValue('.modal [data-a="name"]')) === 'DS920+' && !(await page.isVisible('.modal [data-a="ip"]')));
 		const mh = await page.evaluate(() => { const r = document.querySelector('.modal .sheet, .modal > div').getBoundingClientRect(); return [r.height <= innerHeight, document.querySelector('.modal [data-ok]').getBoundingClientRect().bottom <= innerHeight + 1]; });
 		await page.screenshot({ path: path.join(SHOT, `xpage-dadd-${w}${dark ? '-dark' : ''}.png`) });
 		ok('添加设备的框放得下' + T, mh[0], JSON.stringify(mh));
@@ -87,7 +87,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('选「手动填 IP」：出现 IP 输入框' + T, await page.isVisible('.modal [data-a="ip"]'));
 		await page.fill('.modal [data-a="ip"]', '8.8.8.8'); await page.fill('.modal [data-a="name"]', 'x'); await page.fill('.modal [data-a="port"]', '80');
 		await page.click('.modal [data-ok]'); await W(500);
-		ok('公网地址：说原因' + T, /只能开家里局域网/.test(await page.textContent('#toast')));
+		ok('公网地址：说原因' + T, /仅支持家里局域网的设备/.test(await page.textContent('#toast')));
 		await page.click('#xpDAdd'); await W(300);
 		await page.fill('.modal [data-a="port"]', '5000'); await page.fill('.modal [data-a="path"]', '/webman');
 		await page.click('.modal [data-ok]'); await W(500);

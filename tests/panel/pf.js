@@ -17,7 +17,7 @@ function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'pf_list') return { list: S.list, wan: { ip: S.inner ? '100.72.3.4' : '58.33.1.2', inner: S.inner }, lan: '192.168.5.1/24', reserved: [{ port: 80, what: '路由器网页后台' }, { port: 906, what: '面板' }, { port: 22, what: 'SSH' }], pending: null };
 	if (m === 'pf_set') {
-		if (p.ext === '80') throw new Error('不能转发 80 端口 路由器网页后台要用');
+		if (p.ext === '80') throw new Error('不能转发 80 端口 路由器网页后台正在使用');
 		if (p.op === 'add') S.list.push({ id: 'cmcp_pf_abc123', name: p.name || p.ip + ' ' + p.ext, proto: p.proto === 'both' ? 'tcp udp' : p.proto, ext: p.ext, ip: p.ip, port: p.port || p.ext, on: true, mine: true, edit: true });
 		if (p.op === 'del') S.list = S.list.filter((x) => x.id !== p.id);
 		if (p.op === 'on' || p.op === 'off') S.list.find((x) => x.id === p.id).on = p.op === 'on';
@@ -50,7 +50,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('列表：三条，名字、协议 外部端口 → 设备名 IP:端口' + T, (await rows.count()) === 3 && /NAS/.test(await rows.nth(0).textContent()) && /TCP 5000 → 群晖\s*$/.test(await rows.nth(0).textContent()) && /UDP 27015-27020 → 192\.168\.5\.30/.test(await rows.nth(1).textContent()), await rows.nth(0).textContent());
 		ok('开关：开着的打勾，关着的不打勾' + T, (await rows.nth(0).locator('input').isChecked()) && !(await rows.nth(1).locator('input').isChecked()));
 		const wan = await page.textContent('#pfWan');
-		ok(S.inner ? '没有公网 IP：说清楚从外面连不进来' + T : '外网地址' + T, S.inner ? /没有公网 IP/.test(wan) && /连不进来/.test(wan) : /58\.33\.1\.2/.test(wan), wan);
+		ok(S.inner ? '没有公网 IP：说清楚从外面连不进来' + T : '外网地址' + T, S.inner ? /没有公网 IP/.test(wan) && /外面无法连接/.test(wan) : /58\.33\.1\.2/.test(wan), wan);
 		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await page.screenshot({ path: path.join(SHOT, `pf-${w}${dark ? '-dark' : ''}.png`) });
 		// 添加
@@ -62,7 +62,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.screenshot({ path: path.join(SHOT, `pf-add-${w}${dark ? '-dark' : ''}.png`) });
 		await m.locator('[data-k="ip"]').fill('192.168.5.50'); await m.locator('[data-k="ext"]').fill('80');
 		await m.locator('[data-v="save"]').click(); await W(600);
-		ok('路由器不让（管理端口）：提示，卡片还在' + T, /路由器网页后台要用/.test(await page.textContent('#toast')) && (await page.locator('.modal').count()) === 1);
+		ok('路由器不让（管理端口）：提示，卡片还在' + T, /路由器网页后台正在使用/.test(await page.textContent('#toast')) && (await page.locator('.modal').count()) === 1);
 		await m.locator('[data-k="name"]').fill('摄像头'); await m.locator('[data-k="ext"]').fill('8080'); await m.locator('[data-k="port"]').fill('80');
 		await m.locator('[data-p="tcp"]').click();
 		await m.locator('[data-v="save"]').click(); await W(800);
@@ -75,14 +75,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 关掉：先确认
 		await rows.nth(0).locator('.sw i').click(); await W(500);
 		m = page.locator('.modal').last();
-		ok('关掉前确认：标题写动作和对象，正文只写后果' + T, /关掉「NAS」/.test(await m.textContent()) && /外面再连这个端口就连不上了/.test(await m.textContent()));
+		ok('关掉前确认：标题写动作和对象，正文只写后果' + T, /关闭「NAS」/.test(await m.textContent()) && /外面无法再连接这个端口/.test(await m.textContent()));
 		await m.locator('[data-v="true"]').click(); await W(800);
 		ok('关掉：告诉路由器' + T, S.calls.some((c) => c.m === 'pf_set' && c.p.op === 'off' && c.p.id === 'nas'));
 		await page.locator('.modal[data-ng] [data-keep]').click(); await W(1200);
 		// 认不全的规则：只能删
 		await page.locator('#pfList .pfrow[data-id="odd"]').click(); await W(500);
 		m = page.locator('.modal').last();
-		ok('认不全的规则：说不能改的原因，只有删除和关闭' + T, /不能在面板里改/.test(await m.textContent()) && !(await m.locator('[data-v="save"]').count()) && (await m.locator('[data-v="del"]').count()) === 1);
+		ok('认不全的规则：说不能改的原因，只有删除和关闭' + T, /不能在面板中修改/.test(await m.textContent()) && !(await m.locator('[data-v="save"]').count()) && (await m.locator('[data-v="del"]').count()) === 1);
 		await m.locator('[data-v="del"]').click(); await W(500);
 		m = page.locator('.modal').last();
 		ok('删除前确认' + T, /删除「Only from office」/.test(await m.textContent()));

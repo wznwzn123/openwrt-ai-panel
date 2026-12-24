@@ -81,12 +81,12 @@ const HEIC = path.join(__dirname, 'sample.heic');
 	}
 	{
 		const { page, ctx, hits } = await run('down');
-		ok('[down] CDN 都无法连接 不存照片，提示在 iPhone 上直接选或换成截图', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /HEIC 照片要先下载转换工具/.test(await page.textContent('#toast')) && hits.length === 3, await page.textContent('#toast'));
+		ok('[down] CDN 都无法连接 不存照片，提示在 iPhone 上直接选或换成截图', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /HEIC 照片需要转换工具/.test(await page.textContent('#toast')) && hits.length === 3, await page.textContent('#toast'));
 		await ctx.close();
 	}
 	{
 		const { page, ctx } = await run('bad');
-		ok('[bad] 工具被改过：完整性校验不过，不运行（改动的代码没执行），不存照片', !M.DIMG['aa:bb:cc:dd:ee:ff'] && !(await page.evaluate(() => window.__evil)) && /HEIC 照片要先下载转换工具/.test(await page.textContent('#toast')));
+		ok('[bad] 工具被改过：完整性校验不过，不运行（改动的代码没执行），不存照片', !M.DIMG['aa:bb:cc:dd:ee:ff'] && !(await page.evaluate(() => window.__evil)) && /HEIC 照片需要转换工具/.test(await page.textContent('#toast')));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

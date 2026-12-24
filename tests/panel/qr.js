@@ -69,7 +69,7 @@ const draw = (pg, text, o = {}) => pg.evaluate(async ([text, o]) => {
 		const give = async (click, buf, name) => { const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), click()]); await fc.setFiles({ name: name || 'q.png', mimeType: 'image/png', buffer: buf }); };
 		const shot = (n) => page.screenshot({ path: path.join(SHOT, `qr-${tag}-${n}.png`) }), btn = (t) => page.locator(`#axList .kyr >> button:has-text("${t}")`).last();
 		/* 没接 AI */
-		reset(); await open(); await say('扫一扫'); let t = await last(); ok('说「扫一扫」：给拍照和选图' + T, touch ? /拍照/.test(t) && /从相册选择/.test(t) : /选图片/.test(t) && !/拍照/.test(t), t); await shot('0-问');
+		reset(); await open(); await say('扫一扫'); let t = await last(); ok('说「扫一扫」：给拍照和选图' + T, touch ? /拍照/.test(t) && /从相册选择/.test(t) : /选择图片/.test(t) && !/拍照/.test(t), t); await shot('0-问');
 		const pick = touch ? '从相册选择' : '选图片';
 		await give(() => btn(pick).click(), await draw(page, 'WIFI:T:WPA;S:Cafe 2F;P:coffee2026;;')); await W(1600); t = await last(); ok('Wi-Fi 码：名字和密码' + T, /Cafe 2F/.test(t) && /coffee2026/.test(t) && /复制密码/.test(t) && !/交给 AI/.test(t), t); let o = await bad(); ok('不溢出不截断' + T, !o.length, o); await shot('1-wifi');
 		await btn('复制密码').click(); await W(300); ok('复制的是密码' + T, (await page.evaluate(() => navigator.clipboard.readText())) === 'coffee2026');
@@ -78,7 +78,7 @@ const draw = (pg, text, o = {}) => pg.evaluate(async ([text, o]) => {
 			const G = [['斜 30 度', { rot: 30 }], ['转 90 度', { rot: 90 }], ['倒过来', { rot: 180 }], ['反色', { inv: true }], ['有点糊', { blur: 1.6 }], ['照片里占四分之一', { pad: 4 }], ['照片里占八分之一、斜的', { pad: 8, rot: 12, px: 5, cx: .7, cy: .3 }], ['很大的图', { px: 40 }], ['很小的图', { px: 2 }]];
 			for (const [n, g] of G) { await say('扫码', 500); const q = 'https://www.example.com/t/' + n.length + '-' + (g.rot || 0) + (g.pad || 0) + (g.px || 0); await give(() => btn(pick).click(), await draw(page, q, g)); let s = ''; for (let i = 0; i < 60; i++) { await W(250); s = await last(); if (/www\.example\.com|没找到/.test(s)) break; } ok('认得出：' + n, s.includes(q), s); }
 			await say('扫码', 500); await give(() => btn(pick).click(), await draw(page, 'x', { bytes: [0xc2, 0xb7, 0xd3, 0xc9, 0xc6, 0xf7] })); await W(1500); ok('国标的中文认得出' + T, /路由器/.test(await last()), await last());
-			await say('扫码', 500); await give(() => btn(pick).click(), await draw(page, 'x', { pad: 6, none: 1 })); await W(5000); t = await last(); ok('没有码的图：说没找到，还能再选' + T, /没找到二维码/.test(t) && /从相册选择/.test(t), t); await shot('2-没找到');
+			await say('扫码', 500); await give(() => btn(pick).click(), await draw(page, 'x', { pad: 6, none: 1 })); await W(5000); t = await last(); ok('没有码的图：说没找到，还能再选' + T, /未找到二维码/.test(t) && /从相册选择/.test(t), t); await shot('2-没找到');
 		}
 		await say('扫个码', 500); await give(() => btn(pick).click(), await draw(page, 'https://www.google.com@evil.example/login?a=' + 'x'.repeat(120))); await W(1600); t = await last(); ok('网址：写真正的域名，没自动打开' + T, /evil\.example\s+网址/.test(t) && !(await page.evaluate(() => window.__open.length)), t); o = await bad(); ok('很长的网址不溢出' + T, !o.length, o); await shot('3-网址');
 		await btn('打开').click(); await W(300); const op = await page.evaluate(() => window.__open[0]); ok('点了才打开，不带来源' + T, op && /evil\.example/.test(op[0]) && /noopener/.test(op[1]) && /noreferrer/.test(op[1]), op);
@@ -103,7 +103,7 @@ const draw = (pg, text, o = {}) => pg.evaluate(async ([text, o]) => {
 		await give(plus, await draw(page, 'https://sub.example/api/v1/client/subscribe?token=zz99zz99')); await W(1700); t = await last(); ok('家人：订阅码不显示网址' + T, /仅主账号可以使用/.test(t) && !/zz99zz99/.test(await page.innerText('#axList')), t);
 		ok('家人没碰过要主账号的接口' + T, !S.calls.some((c) => /^aic_(up|send)$/.test(c[0])));
 		// 识别程序下不到
-		reset(); await open(); await page.route('**/qrd.js', (r) => r.abort()); await page.evaluate(() => { delete window.jsQR; }); await say('扫码'); await give(() => btn(pick).click(), await draw(page, 'hello')); await W(1500); t = await last(); ok('识别程序没下到：说清楚' + T, /识别程序没下到/.test(t), t); await page.unroute('**/qrd.js');
+		reset(); await open(); await page.route('**/qrd.js', (r) => r.abort()); await page.evaluate(() => { delete window.jsQR; }); await say('扫码'); await give(() => btn(pick).click(), await draw(page, 'hello')); await W(1500); t = await last(); ok('识别程序没下到：说清楚' + T, /识别程序下载失败/.test(t), t); await page.unroute('**/qrd.js');
 		await say('扫码'); await give(() => btn(pick).click(), await draw(page, 'https://again.example/')); await W(1800); ok('网好了再认：能认' + T, /again\.example/.test(await last()), await last());
 		// 浏览器自带的能用时不下识别程序；自带的出错就换自己的
 		await page.addInitScript(() => { window.BarcodeDetector = class { static async getSupportedFormats() { return ['qr_code']; } async detect() { if (window.__bdBad) throw new Error('no service'); return [{ rawValue: 'https://native.example/' }, { rawValue: 'https://two.example/' }]; } }; });

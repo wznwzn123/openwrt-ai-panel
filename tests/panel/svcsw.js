@@ -117,7 +117,7 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		ok('删掉了' + T, !S.d.smb.shares.some((x) => x.id === 'old') && /已删除共享「share」/.test(await page.textContent('#toast')));
 		// 指示灯：关之前确认
 		await page.click('[data-ss="led"]'); await W(300);
-		ok('关指示灯前确认：重启后也灭' + T, /重启后也是灭的/.test(await page.textContent('.modal')));
+		ok('关指示灯前确认：重启后也灭' + T, /重启后保持关闭/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(400);
 		ok('关了指示灯' + T, S.d.led.on === false && /已关闭指示灯/.test(await page.textContent('#toast')));
 		ok('操作后还是不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

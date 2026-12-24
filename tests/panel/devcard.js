@@ -82,7 +82,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const last = await page.$$eval('.modal .mgrp', (gs) => [...gs.pop().querySelectorAll('.mact')].map((b) => [b.className, b.textContent]));
 		ok('离线设备的「更多」最下面单独一组：从列表删除（红色）', last.length === 1 && /danger/.test(last[0][0]) && /从列表删除/.test(last[0][1]), JSON.stringify(last));
 		await page.click('.modal [data-v="forget"]'); await W(600);
-		ok('删前确认：说清楚以后再连上会重新出现', /再连上，会作为新设备重新出现/.test(await page.textContent('.modalbox')));
+		ok('删前确认：说清楚以后再连上会重新出现', /设备再次连接时会作为新设备出现/.test(await page.textContent('.modalbox')));
 		await page.click('.modal [data-v="true"]'); await W(1200);
 		ok('删掉了：列表里没了', M.DEVFORGET.length === 1 && !/ESP_1A2B3C/.test(await page.textContent('#dvList')));
 		// 有设置的设备：删前列出会一起删掉的设置
@@ -94,14 +94,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await nas.locator('[data-more]').click(); await W(600);
 		await page.click('.modal [data-v="forget"]'); await W(600);
 		const t = await page.textContent('.modalbox');
-		ok('有设置的设备删前列出：定时断网、改过的名字', /每天定时断网（23:00–07:00）/.test(t) && /自定义名字「书房 NAS」/.test(t) && /上面的设置要重新设/.test(t), t);
+		ok('有设置的设备删前列出：定时断网、改过的名字', /每天定时断网（23:00–07:00）/.test(t) && /自定义名字「书房 NAS」/.test(t) && /以上设置需要重新设置/.test(t), t);
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'devcard-forget.png') });
 		await page.click('.modal [data-v="false"]'); await W(500);
 		// 一键清除：有设置的跳过
 		ok('有离线设备时显示「清除离线设备」', await page.isVisible('#dvClear'));
 		await page.click('#dvClear'); await W(600);
 		const ct = await page.textContent('.modalbox');
-		ok('一键清除：说清楚删几台、有设置的几台不删', /将从列表中删除 2 台离线设备/.test(ct) && /有设置的 1 台不删/.test(ct), ct);
+		ok('一键清除：说清楚删几台、有设置的几台不删', /将从列表中删除 2 台离线设备/.test(ct) && /有设置的 1 台保留（暂停、定时断网、限速、不走代理或重命名）/.test(ct), ct);
 		await page.click('.modal [data-v="true"]'); await W(1200);
 		const fg = M.DEVFORGET[M.DEVFORGET.length - 1];
 		ok('一键清除只传没设置的，并标明 only_plain', fg && fg.only_plain === true && fg.items.length === 2 && !fg.items.some((x) => x.mac === '00:11:32:aa:bb:cc'), JSON.stringify(fg));

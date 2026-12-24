@@ -55,7 +55,7 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		await page.screenshot({ path: path.join(SHOT, `own-sub-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#dvClaim'); await page.waitForTimeout(700);
 		const sh = page.locator('.modal').last();
-		ok(`[${tag}] 认领：列出没主的设备，在线的写在线`, /哪台是你的/.test(await sh.textContent()) && /TV/.test(await sh.textContent()) && /在线/.test(await sh.textContent()) && (await sh.locator('[data-cl]').count()) === 2);
+		ok(`[${tag}] 认领：列出没主的设备，在线的写在线`, /选择你的设备/.test(await sh.textContent()) && /TV/.test(await sh.textContent()) && /在线/.test(await sh.textContent()) && (await sh.locator('[data-cl]').count()) === 2);
 		await sh.locator(`[data-cl="${TV}"]`).click(); await page.waitForTimeout(700);
 		ok(`[${tag}] 点「认领」：发给主账号确认`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['claim', TV]) && /已提交主账号确认/.test(await toastT()) && /等确认/.test(await sh.textContent()));
 		await page.screenshot({ path: path.join(SHOT, `own-claim-${w}${dark ? '-dark' : ''}.png`) });

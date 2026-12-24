@@ -59,7 +59,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 改回原来的密码：不算改了`, await page.locator('#wfBar').isHidden());
 		// 名字太长
 		await F('radio1', 'ssid').fill('一二三四五六七八九十一'); await page.waitForTimeout(200);
-		ok(`[${tag}] 名字太长当场标出来`, /太长了/.test(await C('radio1').textContent()));
+		ok(`[${tag}] 名字太长当场标出来`, /过长/.test(await C('radio1').textContent()));
 		await F('radio1', 'ssid').fill('临时'); await page.waitForTimeout(200);
 		await page.click('#wfUndo'); await page.waitForTimeout(300);
 		ok(`[${tag}] 点「撤销」：改回现在的设置，保存条收起`, (await F('radio1', 'ssid').inputValue()) === 'Home-5G' && await page.locator('#wfBar').isHidden());
@@ -109,7 +109,7 @@ const server = http.createServer((req, res) => {
 		const s2 = WIFI.sets[1]?.radios || [];
 		ok(`[${tag}] 两个频段一起改成同一个名字，5G 用 2.4G 的密码`, s2.find((q) => q.id === 'radio0')?.ssid === '我家' && s2.find((q) => q.id === 'radio1')?.ssid === '我家' && s2.find((q) => q.id === 'radio1')?.key === 'Home-Pass-2024!' && !('key' in s2.find((q) => q.id === 'radio0')), JSON.stringify(s2));
 		await page.locator('.modal[data-ng] [data-back]').click(); await page.waitForTimeout(1000);
-		ok(`[${tag}] 点「改回去」`, WIFI.calls.some((c) => c[0] === 'net_revert') && /正在改回原来的设置/.test(await toastT()) && !(await page.locator('.modal[data-ng]').count()));
+		ok(`[${tag}] 点「改回去」`, WIFI.calls.some((c) => c[0] === 'net_revert') && /正在恢复原来的设置…/.test(await toastT()) && !(await page.locator('.modal[data-ng]').count()));
 		// 关掉所有 Wi-Fi：确认框用红色按钮，说清楚后果
 		WIFI.reset(); WIFI.wait = 3;
 		await page.reload(); await page.waitForTimeout(2200);
@@ -117,11 +117,11 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 关掉的卡片变灰`, /\boff\b/.test(await C('radio0').getAttribute('class')));
 		await page.click('#wfSave'); await page.waitForTimeout(400);
 		const cf2 = page.locator('.modal').last();
-		ok(`[${tag}] 全关：说清楚只能用网线或从官网打开，按钮是红色`, /所有 Wi-Fi 都关了/.test(await cf2.textContent()) && (await cf2.locator('[data-v="true"].danger').count()) === 1);
+		ok(`[${tag}] 全关：说清楚只能用网线或从官网打开，按钮是红色`, /所有 Wi-Fi 都关闭后/.test(await cf2.textContent()) && (await cf2.locator('[data-v="true"].danger').count()) === 1);
 		await cf2.locator('[data-v="true"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 只发开关`, JSON.stringify(WIFI.sets[0]?.radios) === JSON.stringify([{ id: 'radio0', on: false }, { id: 'radio1', on: false }]), JSON.stringify(WIFI.sets[0]));
 		await page.waitForTimeout(5000);
-		ok(`[${tag}] 不点：时间到卡片关掉，提示已改回`, !(await page.locator('.modal[data-ng]').count()) && /已改回原来的 Wi-Fi 设置/.test(await toastT()), await toastT());
+		ok(`[${tag}] 不点：时间到卡片关掉，提示已改回`, !(await page.locator('.modal[data-ng]').count()) && /已恢复原来的名字 Wi-Fi 设置/.test(await toastT()), await toastT());
 		// 无无线
 		WIFI.reset(); WIFI.none = 'nocfg';
 		await page.reload(); await page.waitForTimeout(2000);

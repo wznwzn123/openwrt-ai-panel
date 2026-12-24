@@ -89,7 +89,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		f0 = FBN; ({ ctx, page, errs } = await open(dark)); await popped(page, f0);
 		const tx = await page.textContent('.modal[data-fbr]').catch(() => '');
 		if (!dark) {
-			ok('无法修复：提示「你反馈的问题暂时无法修复」，写着原因', /暂时没法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
+			ok('无法修复：提示「你反馈的问题暂时无法修复」，写着原因', /你反馈的问题暂时无法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
 			ok('无法修复：进度条第三段是红色的「✕ 无法修复」，没有「已修复」', (await page.textContent('.modal[data-fbr] .fsteps .bad')) === '无法修复' && (await page.locator('.modal[data-fbr] .fsteps .bad i svg .tk').count()) === 2 && !/已修复/.test(await page.textContent('.modal[data-fbr] .fsteps')));
 			ok('无法修复：看过以后编号不再问', SEEN.length === 1 && SEEN[0].code === 'NOFX2345' && SEEN[0].done === 1, JSON.stringify(SEEN));
 			ok('无法修复弹窗：排版不重叠', (await noOverlap(page, '.modal[data-fbr]')) === '', await noOverlap(page, '.modal[data-fbr]'));
@@ -133,7 +133,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	const st = await page.textContent('.modal[data-fbsent]').catch(() => '');
 	await page.screenshot({ path: OUT + '/fbreply-sent' + (dark ? '-dark' : '') + '.png' });
 	if (!dark) {
-		ok('发反馈成功：弹「反馈已发送」，有编号、截图张数、回复会在打开面板时弹出', /反馈已发送/.test(st) && /K7F2Q9AB/.test(st) && /1 张截图也一起发过去了/.test(st) && /打开面板时会自动弹出来/.test(st), st);
+		ok('发反馈成功：弹「反馈已发送」，有编号、截图张数、回复会在打开面板时弹出', /反馈已发送/.test(st) && /K7F2Q9AB/.test(st) && /1 张截图已一起发送/.test(st) && /打开面板时自动显示/.test(st), st);
 		ok('发送成功卡片：进度条只亮第一段「反馈成功」', (await page.getAttribute('.modal[data-fbsent] .fsteps', 'data-stage')) === '1' && (await page.locator('.modal[data-fbsent] .fsteps > .on').count()) === 1);
 		ok('发送成功卡片：排版不重叠、不超出', (await noOverlap(page, '.modal[data-fbsent]')) === '', await noOverlap(page, '.modal[data-fbsent]'));
 		await page.click('.modal[data-fbsent] [data-cc]'); await page.waitForTimeout(300);
@@ -230,7 +230,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		await ctx2.close();
 	}
 	// 没发过、自建版、连不上托管服务
-	for (const [name, setup, re] of [['没发过反馈：提示怎么发', () => { LIST = []; }, /还没有发过反馈/], ['自建版：说明反馈在 GitHub 上', () => { HOSTED = false; }, /自建版的反馈发到 GitHub/], ['连不上托管服务：显示上次的，写明', () => { HOSTED = true; STALE = true; LIST = MY(); }, /暂时连不上托管服务/]]) {
+	for (const [name, setup, re] of [['没发过反馈：提示怎么发', () => { LIST = []; }, /暂无反馈/], ['自建版：说明反馈在 GitHub 上', () => { HOSTED = false; }, /自建版的反馈发到 GitHub/], ['连不上托管服务：显示上次的，写明', () => { HOSTED = true; STALE = true; LIST = MY(); }, /暂时无法连接托管服务/]]) {
 		setup(); ({ ctx, page } = await open(false)); await page.goto('http://localhost:8153/panel/?p=myfb'); await page.waitForTimeout(2500);
 		ok('我的反馈 · ' + name, re.test(await page.textContent('#myfbList')), await page.textContent('#myfbList'));
 		await ctx.close();

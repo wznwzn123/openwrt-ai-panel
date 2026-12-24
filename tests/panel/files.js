@@ -75,7 +75,7 @@ const LAY = '.chrow, .chbub, .chbox, .chin > *:not(.hidden), #chAtts .att';
 		ok('对话：有「发文件」按钮（托管服务开了文件存储）' + sfx, await p.isVisible('#chAttBtn'));
 		await p.setInputFiles('#chAny', [FX.vid, FX.pdf]); await p.waitForTimeout(2500);
 		const at = await p.textContent('#chAtts');
-		ok('选了两个文件：马上开始传，传好后显示大小和「传好了」' + sfx, (at.match(/传好了/g) || []).length === 2 && /9\.0 MB/.test(at) && S.puts === 3, at + ' puts=' + S.puts);
+		ok('选了两个文件：马上开始传，传好后显示大小和「传好了」' + sfx, (at.match(/已上传/g) || []).length === 2 && /9\.0 MB/.test(at) && S.puts === 3, at + ' puts=' + S.puts);
 		ok('附件条排版不重叠、不超出' + sfx, !(await overlap(p, LAY)), await overlap(p, LAY));
 		if (dn !== 'mac' || !dark) await p.screenshot({ path: path.join(OUT, 'files-att' + sfx + '.png') });
 		// 去掉 PDF

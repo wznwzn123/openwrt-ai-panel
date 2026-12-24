@@ -64,12 +64,12 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('没开：只有开关' + T, (await page.isVisible('#wgOn')) && !(await page.isChecked('#wgOn')) && !(await page.$('#wgAdd')));
 		// 开
 		await page.click('#wgOn'); await W(300);
-		ok('开之前确认：放行的端口、网络重新加载' + T, /开启加密通道/.test(await page.textContent('.modal')) && /防火墙放行 UDP 51820，网络会重新加载几秒/.test(await page.textContent('.modal')));
+		ok('开之前确认：放行的端口、网络重新加载' + T, /开启加密通道/.test(await page.textContent('.modal')) && /防火墙放行 UDP 51820网络重新加载几秒/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="false"]'); await W(300);
 		ok('取消：开关拨回去' + T, !(await page.isChecked('#wgOn')) && !S.calls.some((c) => c.m === 'wg_set'));
 		await page.click('#wgOn'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
 		let t = await page.textContent('#wgBody');
-		ok('开了：地址、端口、手机、可访问的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连过 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /没连过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
+		ok('开了：地址、端口、手机、可访问的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连过 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /未连接过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
 		let l = await lay(page); ok('不错位、不出界、不横向滚动' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `wg-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		// 加手机
@@ -78,7 +78,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('加手机：请先验证身份' + T, /请先验证身份/.test(await page.textContent('.modal')) && /添加手机前需要验证身份/.test(await page.textContent('.modal')) && !S.calls.some((c) => c.p && c.p.add));
 		await page.click('.modal [data-send]'); await W(1200);
 		const mt = await page.textContent('.modal');
-		ok('加手机：带确认本人的凭证；只显示一次、二维码' + T, S.calls.some((c) => c.m === 'wg_set' && c.p.add === '老婆的手机' && c.p.sudo === 'tok'.repeat(8)) && /只显示这一次/.test(mt) && (await page.locator('.modal .wgqr svg').count()) === 1, mt);
+		ok('加手机：带确认本人的凭证；只显示一次、二维码' + T, S.calls.some((c) => c.m === 'wg_set' && c.p.add === '老婆的手机' && c.p.sudo === 'tok'.repeat(8)) && /仅显示一次/.test(mt) && (await page.locator('.modal .wgqr svg').count()) === 1, mt);
 		const qb = await page.evaluate(() => { const r = document.querySelector('.modal .wgqr').getBoundingClientRect(); const sh = document.querySelector('.modal .sheet, .modal > div').getBoundingClientRect(); return { w: r.width, ok: r.right <= innerWidth && r.left >= 0, fit: sh.height <= innerHeight }; });
 		ok('二维码放得下' + T, qb.ok && qb.w >= 200 && qb.fit, JSON.stringify(qb));
 		await page.screenshot({ path: path.join(SHOT, `wg-qr-${w}${dark ? '-dark' : ''}.png`) });
@@ -90,7 +90,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('关掉后列表里多了这台' + T, /老婆的手机/.test(await page.textContent('#wgBody')) && !(await page.$('.modal')));
 		// 删手机
 		await page.click('[data-wgdel="2"]'); await W(300);
-		ok('删手机前确认' + T, /删除「一个名字特别长特别长的平板电脑」/.test(await page.textContent('.modal')) && /连不上家里了/.test(await page.textContent('.modal')));
+		ok('删手机前确认' + T, /删除「一个名字特别长特别长的平板电脑」/.test(await page.textContent('.modal')) && /这台手机将无法连接家里/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(400);
 		ok('删掉了' + T, !/特别长的平板/.test(await page.textContent('#wgBody')) && /已删除/.test(await page.textContent('#toast')));
 		// 仅限指定设备
@@ -115,7 +115,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('填自己的域名' + T, /home\.example\.com/.test(await page.textContent('#wgBody')));
 		// 关
 		await page.click('#wgOn'); await W(300);
-		ok('关之前确认：手机连不上、再开不用重新扫码' + T, /关闭加密通道/.test(await page.textContent('.modal')) && /再打开不用重新扫码/.test(await page.textContent('.modal')));
+		ok('关之前确认：手机连不上、再开不用重新扫码' + T, /关闭加密通道/.test(await page.textContent('.modal')) && /重新开启后无需再次扫码/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(500);
 		ok('关了' + T, !(await page.isChecked('#wgOn')) && !(await page.$('#wgAdd')));
 		await ctx.close();

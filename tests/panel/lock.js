@@ -47,11 +47,11 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('「系统操作」里有面板锁，显示已关闭', /已关闭/.test(await page.textContent('#lockState')));
 	// 开启：密码 1234 两次 + 指纹
 	await page.click('[data-t="lock"]'); await W(500);
-	ok('开启前说明会锁什么', /5 分钟无操作也会自动锁上/.test(await page.textContent('.modal')) && /验证指纹/.test(await page.textContent('.modal')));
+	ok('开启前说明会锁什么', /5 分钟无操作时自动锁定/.test(await page.textContent('.modal')) && /验证指纹/.test(await page.textContent('.modal')));
 	await okBtn();
 	await fill('12'); ok('密码少于 4 位不收', /请输入 4–6 位数字/.test(await page.textContent('.modal:last-of-type')));
 	await fill('1234'); await fill('1234');
-	ok('问要不要也用指纹', /也用指纹解锁/.test(await page.textContent('.modal')));
+	ok('问要不要也用指纹', /同时使用指纹解锁？/.test(await page.textContent('.modal')));
 	await okBtn(); await W(800);
 	let c = await cfg();
 	ok('密码交给路由器核对：手机上只记盐和位数（不存摘要、不存明文），记下了指纹', c && c.on && c.len === 4 && c.salt && !c.hash && !JSON.stringify(c).includes('1234') && !!c.cred, JSON.stringify(c));
@@ -75,12 +75,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await p2.close();
 	// 重新打开面板：先锁，再自动弹指纹 → 通过
 	ok('重新打开面板：立刻锁上，后面的内容看不到', (await locked()) && (await appHidden()));
-	ok('指纹没通过：提示改用密码', /指纹没通过|请输入密码|也可以用指纹解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('指纹没通过：提示改用密码', /指纹验证失败|请输入密码|也可以用指纹解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	ok('点数和密码位数一样（4 个）', (await page.locator('#lkDots i').count()) === 4);
 	await pin('1111');
-	ok('密码错误：提示还剩几次，仍锁着', (await locked()) && /还能试 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('密码错误：提示还剩几次，仍锁着', (await locked()) && /密码错误 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	for (let i = 0; i < 4; i++) await pin('0000');
-	ok('输错 5 次：要等 30 秒（路由器说的）', /秒后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('输错 5 次：要等 30 秒（路由器说的）', /秒后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await pin('1234');
 	ok('等待期间输对也不开（路由器那边在等）', (await locked()) && /后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	PASSM.lkok = false; // 开了指纹的：一天没输过密码
@@ -103,7 +103,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	// 超过一天没输过密码：指纹不够，要输一次（你 11/21 定）
 	PASSM.lkok = false;
 	await page.evaluate(() => sessionStorage.removeItem('rp_lkact')); await page.reload(); await W(1800);
-	ok('一天没输过密码：指纹通过了也要再输一次密码', (await locked()) && /今天第一次解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('一天没输过密码：指纹通过了也要再输一次密码', (await locked()) && /今天首次解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	ok('这时锁屏上不显示指纹按钮', await page.evaluate(() => getComputedStyle(document.getElementById('lkFp')).visibility === 'hidden'));
 	await pin('1234');
 	ok('输了密码就解锁', !(await locked()));
@@ -143,7 +143,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	// 忘记密码：要点两次，结果是断开这台手机
 	await page.click('[data-t="lock"]'); await W(500); await page.click('.modal [data-v="now"]'); await W(500);
 	await page.click('#lkForgot'); await W(300);
-	ok('忘记密码第一次只提示后果', (await locked()) && /再点一次/.test(await page.textContent('#lkForgot')));
+	ok('忘记密码第一次只提示后果', (await locked()) && /再次点按/.test(await page.textContent('#lkForgot')));
 	await page.click('#lkForgot'); await W(800);
 	{ const st = await page.evaluate(() => ({ lg: document.getElementById('login').classList.contains('hidden'), k: localStorage.getItem('rp_token') || localStorage.getItem('rp_dev'), c: localStorage.getItem('rp_lock') })); ok('再点一次：断开这台手机，回到输入连接器地址，面板锁清掉', !st.lg && !st.k && !st.c, JSON.stringify(st)); }
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'lock-login.png') });

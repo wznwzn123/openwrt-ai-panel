@@ -82,7 +82,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		// 在外面打开家里的地址失败（App 调 lanFail）
 		await page.evaluate(() => window.lanFail('http://192.168.6.1:906/panel/')); await W(300);
 		const lf = await page.textContent('#dlg');
-		ok('打不开家里的地址：说需要连接家里 Wi-Fi、托管版换成 AI 版' + T, /打不开「192\.168\.6\.1」/.test(lf) && /连着家里 Wi-Fi/.test(lf) && /换成 AI 版/.test(lf), lf);
+		ok('打不开家里的地址：说需要连接家里 Wi-Fi、托管版换成 AI 版' + T, /打不开「192\.168\.6\.1」/.test(lf) && /以后连接家里 Wi-Fi/.test(lf) && /换成 AI 版/.test(lf), lf);
 		const dlb = await page.evaluate(() => { const c = document.querySelector('#dlgBox').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .two .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); });
 		ok('提示卡片不出界' + T, dlb);
 		if (w !== 430) await page.screenshot({ path: path.join(SHOT, `apphome-lanfail-${w}${dark ? '-dark' : ''}.png`) });

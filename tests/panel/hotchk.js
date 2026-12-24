@@ -1,6 +1,6 @@
 // #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
 // 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹）；跟别的弹窗排队；点过（包括「以后再说」、点外面关掉）不再自己弹；
-// 「帮助改进与尝鲜」里能再点；这台用不了的页面不列；没选的算没用到；320 / 390 深色 / 430 / 电脑：小卡片、不横向滚动、按钮看得到
+// 「帮助改进、尝鲜」里能再点；这台用不了的页面不列；没选的算没用到；320 / 390 深色 / 430 / 电脑：小卡片、不横向滚动、按钮看得到
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -95,7 +95,7 @@ const geo = (page) => page.evaluate(() => {
 		await nav(page, 'mon'); await W(400); await nav(page, 'home'); await W(1300);
 		ok('答过了：再用那一页也不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
 		await ctx.close();
-		// 装好 2 天了一直没去过：打开面板就弹；点外面关掉 = 以后再说，不再自己弹；「帮助改进与尝鲜」里还能点
+		// 装好 2 天了一直没去过：打开面板就弹；点外面关掉 = 以后再说，不再自己弹；「帮助改进、尝鲜」里还能点
 		if (w === 320 || w === 1280) {
 			Object.assign(S, { at: Math.floor(Date.now() / 1000) - 3 * 86400, done: false, later: false, calls: [] });
 			const c2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
@@ -111,7 +111,7 @@ const geo = (page) => page.evaluate(() => {
 			await nav(p2, 'more'); await W(1200);
 			await p2.click('[data-t="compat"]'); await W(900);
 			const ct = (await p2.textContent('.modal')) || '';
-			ok('「帮助改进与尝鲜」里：调查问卷 · 补丁 V5 更新内容 · 去看看' + T, /调查问卷/.test(ct) && /补丁 V5 更新内容/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
+			ok('「帮助改进、尝鲜」里：调查问卷 · 补丁 V5 更新内容 · 去看看' + T, /调查问卷/.test(ct) && /补丁 V5 更新内容/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
 			await p2.screenshot({ path: path.join(SHOT, `hotchk-compat-${w}.png`) });
 			await p2.click('.modal [data-hcgo]'); await W(900);
 			ok('点「去看看」：弹出卡片' + T, (await p2.locator('.modal[data-hc]').count()) === 1 && (await p2.locator('.modal').count()) === 1);
@@ -153,7 +153,7 @@ const geo = (page) => page.evaluate(() => {
 			await c5.close();
 			CK.splice(0, CK.length, ...CK0);
 		}
-		// 没通过尝鲜（或补丁没带要点）：不问，「帮助改进与尝鲜」里也没有
+		// 没通过尝鲜（或补丁没带要点）：不问，「帮助改进、尝鲜」里也没有
 		if (w === 390) {
 			Object.assign(S, { beta: false, calls: [] });
 			const c3 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
@@ -164,7 +164,7 @@ const geo = (page) => page.evaluate(() => {
 			ok('不是尝鲜通过的：不弹' + T, (await p3.locator('.modal[data-hc]').count()) === 0);
 			await nav(p3, 'more'); await W(1200);
 			await p3.click('[data-t="compat"]'); await W(900);
-			ok('不是尝鲜通过的：「帮助改进与尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
+			ok('不是尝鲜通过的：「帮助改进、尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
 			await c3.close();
 		}
 	}

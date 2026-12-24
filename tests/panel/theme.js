@@ -53,14 +53,14 @@ const SHOT = process.argv.includes('--shots');
 	s = await st();
 	const stored = await page.evaluate(() => { const d = localStorage.getItem('rp_wallimg') || ''; return { len: d.length, jpeg: d.startsWith('data:image/jpeg') }; });
 	ok('从相册选择图：缩小存成 JPEG，并设为背景', s.wall === 'photo' && s.img && stored.jpeg && stored.len < 1500000, JSON.stringify(stored));
-	ok('选图后出现「我的图片」并选中，按钮变「换一张」', (await page.locator('.wtile[data-w="photo"].on').count()) === 1 && /换一张/.test(await page.textContent('[data-pick]')));
+	ok('选图后出现「我的图片」并选中，按钮变「换一张」', (await page.locator('.wtile[data-w="photo"].on').count()) === 1 && /更换图片/.test(await page.textContent('[data-pick]')));
 	const dims = await page.evaluate(() => new Promise((r) => { const i = new Image(); i.onload = () => r([i.naturalWidth, i.naturalHeight]); i.src = localStorage.getItem('rp_wallimg'); }));
 	ok('大图被缩小到 1600 以内', Math.max(...dims) <= 1600, dims.join('×'));
 	await shot('photo');
 	// 选非图片
 	fs.writeFileSync('/tmp/cmcp_wall_bad.txt', 'hello');
 	await page.setInputFiles('.modalbox [data-file]', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await W(500);
-	ok('选了不是图片的文件：提示错误，背景不变', /请选择图片|读不了/.test(await page.textContent('body')) && (await st()).wall === 'photo');
+	ok('选了不是图片的文件：提示错误，背景不变', /请选择图片|无法读取这张图片/.test(await page.textContent('body')) && (await st()).wall === 'photo');
 	// 刷新后保持
 	await page.reload(); await W(1500);
 	s = await st();

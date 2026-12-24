@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 		await page.click('[data-r="month"]'); await page.waitForTimeout(300);
 		ok('本月：高亮本月的天', (await page.locator('.tfcol.in').count()) === 14 && /本月一共/.test(await body()));
 		await page.click('[data-r="last"]'); await page.waitForTimeout(300);
-		ok('上个月有数据', /上个月一共/.test(await body()) && !/没有流量/.test(await body()) && (await page.locator('.tfcol.in').count()) === 0);
+		ok('上个月有数据', /上个月一共/.test(await body()) && !/这段时间无流量/.test(await body()) && (await page.locator('.tfcol.in').count()) === 0);
 		await page.click('[data-r="yday"]'); await page.waitForTimeout(300);
 		ok('昨天', /昨天一共/.test(await body()) && (await page.locator('.tfcol.in').count()) === 1);
 		// 选设备
@@ -70,15 +70,15 @@ const server = http.createServer((req, res) => {
 			const keep2 = TFD.d, td = keep2.today;
 			const reload = async () => { await page.click('#statusPill'); await page.waitForTimeout(1200); };
 			TFD.d = { ...keep2, acct: 'nft', warn: null, nx: {} }; await reload();
-			ok('防火墙计数：分开显示走代理和直连，不再写「没运行时算不到」', /走代理/.test(await body()) && !/算不到/.test(await body()));
+			ok('防火墙计数：分开显示走代理和直连，不再写「没运行时算不到」', /走代理/.test(await body()) && !/未运行时的流量不计入/.test(await body()));
 			TFD.d = { ...keep2, acct: 'nft', nx: { [td]: 1 }, warn: '开着「Turbo ACC（快速转发）」：被加速的流量数不到，每台设备的用量会偏少' }; await reload();
 			const b2 = await body();
-			ok('用 PassWall 等的日子：只显示总数，不分走代理和直连', (await page.locator('#tfBody .tfleg, #tfBody .tfsplit').count()) === 0 && !/代理 [0-9]/.test(b2) && /分不出走代理和直连/.test(b2) && /↓ /.test(b2), b2.slice(0, 300));
+			ok('用 PassWall 等的日子：只显示总数，不分走代理和直连', (await page.locator('#tfBody .tfleg, #tfBody .tfsplit').count()) === 0 && !/代理 [0-9]/.test(b2) && /的日期不区分代理和直连/.test(b2) && /↓ /.test(b2), b2.slice(0, 300));
 			ok('开着绕过内核的加速：提示数不全', /Turbo ACC/.test(b2));
 			for (const [w, h] of [[320, 700], [430, 932]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(__dirname, 'shots', 'traf-03-nx-' + w + '.png'), fullPage: true }); ok('「只有总数」' + w + ' 宽不横向滚动', (await page.evaluate(() => document.documentElement.scrollWidth)) <= w + 1); }
 			await page.setViewportSize({ width: 390, height: 844 });
 			TFD.d = { ...keep2, acct: 'none' }; await reload();
-			ok('没有防火墙计数（老固件什么都没有）：写「OpenClash 或 Nikki 未运行时的流量不计入」', /没运行时的流量算不到/.test(await body()));
+			ok('没有防火墙计数（老固件什么都没有）：写「OpenClash 或 Nikki 未运行时的流量不计入」', /未运行时的流量不计入/.test(await body()));
 			TFD.d = keep2;
 		}
 		// 侧边栏里有入口

@@ -70,7 +70,7 @@ const login = '<!doctype html><html><head><title>Kwrt - LuCI</title><meta name="
 		}
 		// 退出
 		await page.click('#lffOut'); await W(400);
-		ok('退出前确认，说明要重新输密码' + sfx, /重新输路由器密码/.test(await page.textContent('.modal')));
+		ok('退出前确认，说明要重新输密码' + sfx, /退出后再次使用需要重新输入路由器密码/.test(await page.textContent('.modal')));
 		await page.locator('.modal').last().locator('button:has-text("退出")').click(); await W(1800);
 		const ck2 = await ctx.cookies('http://panel.test/cgi-bin/luci/');
 		ok('退出：让原版后台自己退出、回到概览、清掉入口票' + sfx, hits.some((h) => /admin\/logout/.test(h.p)) && (await page.textContent('#pageTitle')) === '概览' && !ck2.some((c) => c.name === 'cmcp_f'));

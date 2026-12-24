@@ -1,4 +1,4 @@
-// 6.0 第 22 项（面板）：无线中继——状态（未中继 / 已连上 / 连不上 / 原版后台设的 / 跟家里网段冲突）、扫描（打开就扫、信号格、锁、连不了的写原因）、
+// 6.0 第 22 项（面板）：无线中继——状态（未中继 / 已连接 / 连不上 / 原版后台设的 / 跟家里网段冲突）、扫描（打开就扫、信号格、锁、连不了的写原因）、
 // 换频段、点一个输密码连上（信道要改时说清楚）、手动输入、断开（先确认）；连上后弹「保留」卡片；固件不支持时说清楚；菜单里有这一页
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -52,7 +52,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 连要密码的（信道要改）
 		await rows.nth(1).click(); await W(500);
 		let m = page.locator('.modal').last();
-		ok('连要密码的：写信道会改成上级的' + T, /连「Neighbor/.test(await m.textContent()) && /信道改成 6/.test(await m.textContent()) && (await m.locator('[data-w="key"]').count()) === 1);
+		ok('连要密码的：写信道会改成上级的' + T, /连「Neighbor/.test(await m.textContent()) && /信道更改为 6/.test(await m.textContent()) && (await m.locator('[data-w="key"]').count()) === 1);
 		await page.screenshot({ path: path.join(SHOT, `wisp-pw-${w}${dark ? '-dark' : ''}.png`) });
 		await m.locator('[data-v="go"]').click(); await W(300);
 		ok('没填密码：光标到密码框，不连' + T, (await page.evaluate(() => document.activeElement?.dataset?.w)) === 'key' && !S.calls.some((c) => c.m === 'wisp_set'));
@@ -67,7 +67,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('换到 5G：重新扫 5G' + T, S.calls.some((c) => c.m === 'wisp_scan' && c.p.radio === 'radio1') && /Fast-5G/.test(await page.textContent('#wsList')));
 		await page.locator('#wsList .wsrow[data-i="0"]').click(); await W(400);
 		m = page.locator('.modal').last();
-		ok('5G 信道是自动的：不说改信道' + T, !/信道改成/.test(await m.textContent()) && /家里 5G Wi-Fi 会断开几秒/.test(await m.textContent()));
+		ok('5G 信道是自动的：不说改信道' + T, !/信道更改为/.test(await m.textContent()) && /家里 5G Wi-Fi 会断开几秒/.test(await m.textContent()));
 		await m.locator('[data-v="close"]').click(); await W(400);
 		// 手动输入
 		await page.locator('#wsList [data-manual]').click(); await W(400);
@@ -88,26 +88,26 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const st = await page.textContent('#wsSt');
 		ok('插着网线也能上网：写「网线优先 网线断开后使用这个 Wi-Fi」（用户 11/28）', /网线优先 网线断开后使用这个 Wi-Fi/.test(st), st);
 		await page.locator('#wsList .wsrow[data-i="1"]').click(); await W(500);
-		ok('连之前也说网线优先', /插着网线能上网 网线优先/.test(await page.locator('.modal').last().textContent()));
+		ok('连之前也说网线优先', /网线可上网时优先使用网线/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'wisp-cable-pw-390.png') });
 		await page.locator('.modal').last().locator('[data-v="close"]').click(); await W(400);
-		ok('已连上：连着谁、频段、地址、连了多久，有「断开」', /已连上「Hotel」/.test(st) && /2\.4G · 10\.20\.0\.8 · 连了 10 分钟/.test(st) && (await page.locator('#wsOff').count()) === 1, st);
+		ok('已连上：连着谁、频段、地址、连了多久，有「断开」', /已连接「Hotel」/.test(st) && /2\.4G · 10\.20\.0\.8 · 连了 10 分钟/.test(st) && (await page.locator('#wsOff').count()) === 1, st);
 		ok('列表里正在用的标「在用」', /在用/.test(await page.locator('#wsList .wsrow[data-i="0"]').textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'wisp-on-390.png') });
 		await page.click('#wsOff'); await W(400);
 		const m = page.locator('.modal').last();
-		ok('断开前确认：标题写动作和对象，正文写后果', /断开「Hotel」/.test(await m.textContent()) && /不再用它上网/.test(await m.textContent()));
+		ok('断开前确认：标题写动作和对象，正文写后果', /断开「Hotel」/.test(await m.textContent()) && /停止使用它上网/.test(await m.textContent()));
 		await m.locator('[data-v="true"]').click(); await W(700);
 		ok('断开：告诉路由器', S.calls.some((c) => c.m === 'wisp_set' && c.p.op === 'off'));
 		await page.locator('.modal[data-ng] [data-keep]').click().catch(() => {}); await W(500);
 		S.d = D0({ on: true, mine: true, ssid: 'Hotel', radio: 'radio0', status: { up: true, ip: '192.168.1.50', uptime: 60 }, clash: true });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
-		ok('跟家里网段冲突：说清楚，给「修改家里网段」', /也是 192\.168\.1\.x 网段，跟家里冲突/.test(await page.textContent('#wsSt')) && (await page.locator('#wsLan').count()) === 1);
+		ok('跟家里网段冲突：说清楚，给「修改家里网段」', /也是 192\.168\.1\.x 与家里冲突/.test(await page.textContent('#wsSt')) && (await page.locator('#wsLan').count()) === 1);
 		await page.click('#wsLan'); await W(1200);
 		ok('点「修改家里网段」去局域网设置', await page.evaluate(() => document.getElementById('p-lanset').classList.contains('on')));
 		S.d = D0({ on: true, mine: false, ssid: 'Boss', radio: 'radio0', status: { up: false, pending: false } });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
-		ok('原版后台设的、无法连接 标红，写「由原版后台设置」，没有断开按钮', /连不上「Boss」/.test(await page.textContent('#wsSt')) && /由原版后台设置/.test(await page.textContent('#wsSt')) && (await page.locator('#wsOff').count()) === 0 && (await page.locator('#wsSt b.ndbad').count()) === 1);
+		ok('原版后台设的、无法连接 标红，写「由原版后台设置」，没有断开按钮', /无法连接「Boss」/.test(await page.textContent('#wsSt')) && /由原版后台设置/.test(await page.textContent('#wsSt')) && (await page.locator('#wsOff').count()) === 0 && (await page.locator('#wsSt b.ndbad').count()) === 1);
 		S.d = D0({ can: false });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
 		ok('固件不支持：说清楚，不扫', /没有 wpa_supplicant/.test(await page.textContent('#wsSt')) && (await page.locator('#wsList').count()) === 0);

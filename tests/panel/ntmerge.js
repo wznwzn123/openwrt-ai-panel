@@ -15,7 +15,7 @@ const all = [ev(4000, 'warn', 'split', '分流 节点「台湾03」无法连接 
 const mg = ntMerge(all), probs = all.filter(ntProb);
 const sum = ntSummary(probs, mg.list);
 ok('连着报 3 次、最后恢复：写「分流 3 次 均已恢复」', /分流 3 次 均已恢复/.test(sum), sum);
-ok('没有「还没恢复」', !/还没恢复/.test(sum), sum);
+ok('没有「还没恢复」', !/未恢复/.test(sum), sum);
 const m = mg.list.find((x) => x.merged);
 ok('合成的那条从第一次出问题算起（23 分钟）', m && m.from === S - 4000e3 && /23 分/.test(m.title), m && m.title);
 ok('前面两条还留在列表里（换节点的经过看得到）', mg.list.filter((x) => !x.merged && x.kind === 'split').length === 2);

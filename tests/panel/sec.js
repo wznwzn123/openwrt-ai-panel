@@ -86,7 +86,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	for (let i = 0; i < 5; i++) await tryPin('1111');
 	skip(); await page.reload(); await W(1500);
 	for (let i = 0; i < 4; i++) await tryPin('1111');
-	ok('快到上限时提醒「再错几次会退出」', /再错 1 次会让这台手机退出/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('快到上限时提醒「再错几次会退出」', /再错 1 次将退出这台手机/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await tryPin('1111'); await W(800);
 	const after = await page.evaluate(() => ({ dev: localStorage.getItem('rp_dev'), tok: localStorage.getItem('rp_token'), lock: localStorage.getItem('rp_lock'), login: !document.getElementById('login').classList.contains('hidden') }));
 	ok('累计错 20 次：路由器让这台手机退出（手机上的钥匙也清掉），只能重新登录', !after.dev && !after.tok && !after.lock && after.login, JSON.stringify(after));

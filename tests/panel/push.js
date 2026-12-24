@@ -130,7 +130,7 @@ async function swUnit() {
 	ok('有「手机通知」卡片，显示未开启', (await page.textContent('#pushPill')) === '未开启' && (await page.locator('[data-pushon]').count()) === 1);
 	ok('说明会推送哪些情况', /断电、断网/.test(await page.textContent('#pushCard')));
 	ok('微信推送放在前面，标「推荐」，有获取 token 的步骤', /微信推送\s*推荐/.test(await page.textContent('#pushCard')) && /pushplus\.plus/.test(await page.textContent('#pushCard')) && (await page.locator('[data-wxin]').count()) === 1);
-	ok('浏览器通知说明 Edge 收不到', /Edge 收不到/.test(await page.textContent('#pushCard')));
+	ok('浏览器通知说明 Edge 收不到', /Edge 不再收到尝鲜版/.test(await page.textContent('#pushCard')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-01-off.png') });
 
 	// 微信：先填个错的
@@ -140,7 +140,7 @@ async function swUnit() {
 	ok('粘贴时多出来的空格自动去掉', wxCall && wxCall.wx === 'wrongtoken1234567890');
 	await page.fill('[data-wxin]', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4'); await page.click('[data-wxon]'); await page.waitForTimeout(800);
 	ok('微信推送开启：显示已开启、token 末尾、上一条已发送到微信', /已开启 · token …c3d4/.test(await page.textContent('#pushCard')) && /已发送到微信/.test(await page.textContent('#pushCard')) && (await page.textContent('#pushPill')) === '已开启');
-	ok('开启后微信马上收到一条', CL.wxs[0] === '微信推送已开启' && /看看微信/.test(await page.textContent('#toast')));
+	ok('开启后微信马上收到一条', CL.wxs[0] === '微信推送已开启' && /微信推送已开启/.test(await page.textContent('#toast')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-01b-wx.png'), fullPage: false });
 	await page.click('[data-wxtest]'); await page.waitForTimeout(800);
 	ok('微信「发送测试」', CL.wxs[1] === '测试' && /已发送到微信/.test(await page.textContent('#toast')));
@@ -159,27 +159,27 @@ async function swUnit() {
 	ok('卡片变成已开启', (await page.textContent('#pushPill')) === '已开启' && /这台手机已开启|已开启/.test(await page.textContent('#pushCard')));
 	ok('有提示', /通知已开启/.test(await page.textContent('#toast')));
 	await settle(page, 3500);
-	ok('手机回报收到后：显示已送到这台手机', /已经收到了/.test(await page.textContent('#pushCard')) && /已送到这台手机/.test(await page.textContent('#pushCard')), await page.textContent('#pushCard'));
+	ok('手机回报收到后：显示已送到这台手机', /手机已收到/.test(await page.textContent('#pushCard')) && /已送达这台手机/.test(await page.textContent('#pushCard')), await page.textContent('#pushCard'));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-02-on.png') });
 
 	// 测试按钮：手机收到了但弹不出来
 	CL.mode = 'noshow';
 	const n0 = CL.calls.filter((c) => c.op === 'test').length;
 	await page.click('[data-pushtest]'); await page.waitForTimeout(500);
-	ok('发出后显示「正在等手机回应」', /正在等手机回应/.test(await page.textContent('#pushCard')));
+	ok('发出后显示「正在等手机回应」', /正在等待手机响应…/.test(await page.textContent('#pushCard')));
 	await settle(page, 3500);
 	ok('「发送测试」', CL.calls.filter((c) => c.op === 'test').length === n0 + 1);
-	ok('收到但弹不出来：说明原因和怎么打开', /弹不出来/.test(await page.textContent('#pushCard')) && /设置 → 应用 → Edge → 通知/.test(await page.textContent('#pushCard')));
+	ok('收到但弹不出来：说明原因和怎么打开', /已收到但无法显示/.test(await page.textContent('#pushCard')) && /设置 → 应用 → Edge → 通知/.test(await page.textContent('#pushCard')));
 	// 手机根本没收到
 	CL.mode = 'none';
 	await page.click('[data-pushtest]'); await settle(page, 23000);
 	const t3 = await page.textContent('#pushCard');
-	ok('20 秒没收到：提示省电策略 / 换 Chrome', /20 秒内手机没收到/.test(t3) && /省电策略/.test(t3) && /手机没回应/.test(t3), t3);
+	ok('20 秒没收到：提示省电策略 / 换 Chrome', /20 秒内未收到/.test(t3) && /省电策略/.test(t3) && /手机无响应/.test(t3), t3);
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-03-none.png') });
 	CL.mode = 'shown';
 	// 本机测试
 	await page.click('[data-pushlocal]'); await page.waitForTimeout(600);
-	ok('「本机测试」直接在本机显示通知（不经过推送服务）', (await page.evaluate(() => window.__local && window.__local[0] && window.__local[0].t)) === '本机通知测试' && /本机弹了一条/.test(await page.textContent('#toast')));
+	ok('「本机测试」直接在本机显示通知（不经过推送服务）', (await page.evaluate(() => window.__local && window.__local[0] && window.__local[0].t)) === '本机通知测试' && /已在本机显示一条通知/.test(await page.textContent('#toast')));
 
 	// 刷新后状态还在（重新从云端读）
 	await page.reload(); await settle(page, 2500);
@@ -205,7 +205,7 @@ async function swUnit() {
 	await p2.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); Object.defineProperty(Notification, 'permission', { get: () => 'denied' }); });
 	await p2.addInitScript(fakePush);
 	await p2.goto(BASE + '?p=wd'); await settle(p2, 2500);
-	ok('权限被拒绝时告诉怎么打开', /通知权限被关掉了/.test(await p2.textContent('#pushCard')));
+	ok('权限被拒绝时告诉怎么打开', /通知权限已关闭/.test(await p2.textContent('#pushCard')));
 	// 浏览器不支持
 	const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	const p3 = await ctx3.newPage();
@@ -224,7 +224,7 @@ async function swUnit() {
 		const fits = () => p.evaluate(() => { const c = document.querySelector('#pushCard').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#pushCard *')].every((e) => { const x = e.getBoundingClientRect(); return !x.width || (x.left >= c.left - 1 && x.right <= c.right + 1); }); });
 		await p.locator('[data-botin]').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-off-${w}${dark ? '-dark' : ''}.png`) });
 		await p.fill('[data-botin]', 'https://example.com/x'); await p.click('[data-boton]'); await p.waitForTimeout(400);
-		ok(T + '别的网址：直接说认不出，不发出去', /认不出这个网址/.test(await p.textContent('#toast')) && !CL.calls.some((x) => x.bot === 'https://example.com/x'));
+		ok(T + '别的网址：直接说认不出，不发出去', /网址不正确/.test(await p.textContent('#toast')) && !CL.calls.some((x) => x.bot === 'https://example.com/x'));
 		await p.fill('[data-botin]', 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693a91f6-7abc-4bc4-97a0-0ec2abcd5678'); await p.waitForTimeout(500);
 		ok(T + '认出企业微信，没有加签那格', (await p.textContent('[data-botk]')) === '企业微信' && !(await p.locator('[data-botsec]').isVisible()));
 		await p.fill('[data-botin]', DT); await p.waitForTimeout(500);

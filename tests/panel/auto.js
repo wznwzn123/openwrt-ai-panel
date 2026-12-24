@@ -61,11 +61,11 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200);
 	await goWd(page);
 	let s = await st(page);
-	ok('装了代理插件 每周报告的说明写节点', /断线几次、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
-	ok('自动任务页：所有自动任务都有开关（17 项），默认只有「公网 IP 变化提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '开了 16 / 17 项', JSON.stringify(s));
+	ok('装了代理插件 每周报告的说明写节点', /推送上周的断线次数、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
+	ok('自动任务页：所有自动任务都有开关（17 项），默认只有「公网 IP 变化提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '已开启 16 / 17 项', JSON.stringify(s));
 	ok('分成五组，每组一张卡片：异常自动修复、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .augh')].map((x) => x.textContent).join()) === '异常自动修复,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
 	ok('侧边栏「特色功能」（以前叫自动任务）用的是画好的图标（跟其他项一样）', await page.evaluate(() => !!document.querySelector('#sidenav [data-p="auto"] .nic svg')));
-	ok('每一项都写清楚关掉以后会怎样', /关掉后只记录/.test(s.txt) && /关掉后保持现在的走法/.test(s.txt) && /「现在体检」照样能用/.test(s.txt) && /「立即备份」照样能用/.test(s.txt) && /在「设备」页能看到/.test(s.txt));
+	ok('每一项都写清楚关掉以后会怎样', /关闭后仅记录/.test(s.txt) && /关闭后保持当前线路/.test(s.txt) && /自动检查/.test(s.txt) && /「立即备份」照样能用/.test(s.txt) && /可在「设备」页查看/.test(s.txt));
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto.png') });
 	ok('自动任务是侧边栏里单独的一页，标题「特色功能」', /特色功能/.test(await txt(page, '#pageTitle')) && await page.isVisible('#p-auto #auCard'));
 	// 6.0 第 70 项：改名「特色功能」，特色功能的入口也在这一页；搜旧名也找得到；老用户第一次进来说一声
@@ -78,7 +78,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	ok('[第 70 项] 点入口去那一页', /流量统计/.test(await txt(page, '#pageTitle')));
 	await page.goBack().catch(() => {}); await page.waitForTimeout(800);
 	await flip(page, 'memguard'); s = await st(page);
-	ok('关掉「内存不足时自动重启 OpenClash」：路由器那边关了，显示「开了 15 / 17 项」', AUTO.memguard === false && s.pill === '开了 15 / 17 项', JSON.stringify(s));
+	ok('关掉「内存不足时自动重启 OpenClash」：路由器那边关了，显示「已开启 15 / 17 项」', AUTO.memguard === false && s.pill === '已开启 15 / 17 项', JSON.stringify(s));
 	ok('关掉后有提示', await page.evaluate(() => /已关闭 内存不足时自动重启 OpenClash/.test(document.body.textContent)));
 	for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'subfail', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'health', 'diskfull']) { await flip(page, k); }
 	await flip(page, 'autosw'); await flip(page, 'tunbypass'); s = await st(page);
@@ -94,18 +94,18 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	// 自动拉黑：已封禁的地址列在下面，能解封（先确认）
 	AUTO.ban.ips = { '198.51.100.7': { until: Math.floor(Date.now() / 1000) + 3000, at: Math.floor(Date.now() / 1000) - 600, n: 5 }, '203.0.113.9': { until: Math.floor(Date.now() / 1000) + 600, at: Math.floor(Date.now() / 1000) - 100, n: 5, noblock: true } };
 	await loadAgain(page);
-	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封到/.test(await txt(page, '#auCard .banlist')) && /没能封/.test(await txt(page, '#auCard .banlist')));
+	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封到/.test(await txt(page, '#auCard .banlist')) && /个未封禁/.test(await txt(page, '#auCard .banlist')));
 	await page.setViewportSize({ width: 320, height: 700 }); await page.waitForTimeout(300);
 	await page.locator('#auCard .banlist').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto-ban-320.png') });
 	ok('[拉黑] 320 宽的手机：列表不横向滚动、解封按钮在屏幕里', await page.evaluate(() => document.documentElement.scrollWidth <= 320 && [...document.querySelectorAll('[data-unban]')].every((b) => b.getBoundingClientRect().right <= 320)));
 	await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
 	await page.click('[data-unban="198.51.100.7"]'); await page.waitForTimeout(400);
-	ok('[拉黑] 解封前确认，说明后果', /马上就能再连路由器的后台和 SSH/.test(await txt(page, '.modal')));
+	ok('[拉黑] 解封前确认，说明后果', /这个地址可立即重新连接路由器的后台和 SSH/.test(await txt(page, '.modal')));
 	await page.locator('.modal').last().locator('button:has-text("解封")').click(); await page.waitForTimeout(1200);
 	ok('[拉黑] 确认后解封，列表里没了', AUTO.unbans.includes('198.51.100.7') && !/198\.51\.100\.7/.test(await txt(page, '#auCard')));
 	AUTO.ban = { tool: null, ips: {} };
 	await loadAgain(page);
-	ok('[拉黑] 防火墙没法封的路由器：开关下面写明只推送提醒', /没法自动封禁/.test(await txt(page, '#auCard [data-au="autoban"]')));
+	ok('[拉黑] 防火墙没法封的路由器：开关下面写明只推送提醒', /路由器的防火墙不支持自动封禁（没有/.test(await txt(page, '#auCard [data-au="autoban"]')));
 	AUTO.ban = { tool: 'nft', ips: {} };
 	await goWdReal(page);
 	ok('断线记录页：有一行「特色功能」入口，点了跳过去', await page.isVisible('#wdBody [data-goauto]'));
@@ -117,7 +117,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	({ page, ctx } = await open(browser));
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
 	s = await st(page);
-	ok('打开了直连、有的插件未生效：开关显示开着，下面写着未生效的原因', s.rows.includes('tunbypass:true') && /还有代理插件没生效/.test(s.txt), JSON.stringify(s));
+	ok('打开了直连、有的插件未生效：开关显示开着，下面写着未生效的原因', s.rows.includes('tunbypass:true') && /部分代理插件几分钟后自动生效/.test(s.txt), JSON.stringify(s));
 	await ctx.close();
 	// 6.0 第 44 项：用的是 Nikki，打开了未生效：给「现在重启 Nikki」，先确认
 	AUTO.px = 'Nikki';
@@ -154,7 +154,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
 	s = await st(page);
 	await page.locator('#auCard').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto_dark.png') });
-	ok('未安装代理插件 每周报告的说明不提节点（用户 11/29）', /断线几次、流量最多的设备和新设备/.test(s.txt) && !/断线几次、节点/.test(s.txt), s.txt.slice(0, 300));
+	ok('未安装代理插件 每周报告的说明不提节点（用户 11/29）', /推送上周的断线次数、流量最多的设备和新设备/.test(s.txt) && !/推送上周的断线次数、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
 	ok('未安装代理插件、没开云端：只显示用得上的（隧道重启、面板重启、清缓存、每日体检、每周报告、新设备提醒、安全和状态提醒）', s.rows.map((r) => r.split(':')[0]).join() === 'tunrestart,panelrestart,cacheclean,daily,weekly,newdev,loginalert,autoban,ipchange,health,diskfull' && /未安装代理插件/.test(s.txt), JSON.stringify(s));
 	await ctx.close();
 	// 12/05 隧道自动选择线路：装了 OpenClash、有隧道才有这一项；说明末尾写现在走哪条、连在哪；关掉发 tunroute:false。四种屏幕截图看
@@ -199,16 +199,16 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 			{ t: n - 2 * 86400, lvl: 'warn', kind: 'mem', msg: '内存只剩 38MB（清理缓存后还是不够） 已自动重启 OpenClash 释放内存，会断网十几秒', detail: '', from: 0, to: 0 }];
 		({ page, ctx } = await open(browser, { openAll: false }));
 		await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
-		ok('[A] 默认都收起来：只有名字和开关，说明不显示', (await page.locator('#auCard .aux').count()) === 0 && !/关掉后只记录/.test(await txt(page, '#auCard')));
+		ok('[A] 默认都收起来：只有名字和开关，说明不显示', (await page.locator('#auCard .aux').count()) === 0 && !/关闭后仅记录/.test(await txt(page, '#auCard')));
 		const ev = await page.evaluate(() => [...document.querySelectorAll('#auSt .auev')].map((e) => e.querySelector('b').textContent + '|' + e.querySelector('.auevt>span').textContent));
-		ok('[A] 状态卡片：最近 3 件事，每条「做了什么」+「为什么」，测试模式的不算', ev.length === 3 && ev[0] === '已重启隧道|连不上 Cloudflare' && ev[1] === '换到「香港 03」|「香港 01」测不通' && ev.some((x) => x === '已重启隧道|连不上 Cloudflare') && ev.some((x) => x === '已拉黑 45.83.*.*|密码错 5 次 · 封 1 小时') && !ev.some((x) => /20 MB/.test(x)), JSON.stringify(ev));
+		ok('[A] 状态卡片：最近 3 件事，每条「做了什么」+「为什么」，测试模式的不算', ev.length === 3 && ev[0] === '已重启隧道|无法连接 Cloudflare' && ev[1] === '切换到「香港 03」|「香港 01」无法连接' && ev.some((x) => x === '已重启隧道|无法连接 Cloudflare') && ev.some((x) => x === '已封禁 45.83.*.*|密码错误 5 次 · 封禁 1 小时') && !ev.some((x) => /20 MB/.test(x)), JSON.stringify(ev));
 		ok('[A] 状态卡片：最近 7 天处理次数', /最近 7 天处理了 4 次/.test(await txt(page, '#auSt')), await txt(page, '#auSt'));
 		ok('[A] 入口只写名字（不多读接口）', await page.evaluate(() => [...document.querySelectorAll('#auGo .aut')].every((b) => b.textContent.trim() === b.querySelector('b').textContent) && document.querySelectorAll('#auGo .aut').length >= 8));
 		await page.click('#auSt [data-augo="wd"]'); await page.waitForTimeout(900);
 		ok('[A] 「全部记录」进断线记录', /断线记录/.test(await txt(page, '#pageTitle')));
 		await page.goBack(); await page.waitForTimeout(900);
 		await page.locator('[data-auex="daily"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.click('[data-auex="daily"]'); await page.waitForTimeout(700);
-		ok('[A] 点一行：就地展开说明', (await page.locator('#auCard [data-k="x-daily"]').count()) === 1 && /「现在体检」照样能用/.test(await txt(page, '#auCard [data-k="x-daily"]')) && (await page.getAttribute('[data-auex="daily"]', 'aria-expanded')) === 'true');
+		ok('[A] 点一行：就地展开说明', (await page.locator('#auCard [data-k="x-daily"]').count()) === 1 && /自动检查/.test(await txt(page, '#auCard [data-k="x-daily"]')) && (await page.getAttribute('[data-auex="daily"]', 'aria-expanded')) === 'true');
 		await page.click('[data-auex="daily"]'); await page.waitForTimeout(700);
 		ok('[A] 再点一下收起来', (await page.locator('#auCard [data-k="x-daily"]').count()) === 0);
 		// 要处理的放状态卡片最上面：面板线路未生效（点了展开那一行，有跳转按钮）

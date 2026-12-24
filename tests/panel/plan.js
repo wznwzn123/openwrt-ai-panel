@@ -76,7 +76,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await page.screenshot({ path: path.join(SHOT, `plan-slots-${w}${dark ? '-dark' : ''}.png`) });
 		// 延长
 		await sh().locator('[data-pl="30"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 延长 30 分钟`, PZ.calls[PZ.calls.length - 1].ext === 30 && /已延长到 (明天 )?\d\d:\d\d/.test(await toastT()) && /延长过/.test(await sh().textContent()), await toastT());
+		ok(`[${tag}] 延长 30 分钟`, PZ.calls[PZ.calls.length - 1].ext === 30 && /已延长到 (明天 )?\d\d:\d\d/.test(await toastT()) && /（已延长）/.test(await sh().textContent()), await toastT());
 		// 删一个时段
 		await sh().locator('[data-pldel="2"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 删掉一个时段`, PZ.calls[PZ.calls.length - 1].plan.length === 2 && !/20:00–01:00/.test(await sh().textContent()));
@@ -89,7 +89,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		ok(`[${tag}] 点「设置」：只有计划的打开计划`, /上网计划/.test(await sh().locator('h3').textContent()));
 		// 删计划
 		await sh().locator('[data-pl="del"]').click(); await page.waitForTimeout(400);
-		ok(`[${tag}] 删计划前确认（红色按钮）`, /任何时间都能上网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1);
+		ok(`[${tag}] 删计划前确认（红色按钮）`, /」任何时间都可上网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1);
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 删掉了`, PZ.calls[PZ.calls.length - 1].plan === null && !PZ.devs[TV] && /已删除上网计划/.test(await toastT()));
 		await sh().locator('[data-v="close"]').click(); await page.waitForTimeout(500);
@@ -101,7 +101,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await sh().locator('[data-from]').fill(f); await sh().locator('[data-to]').fill(to);
 		const nc = PZ.calls.length;
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(500);
-		ok(`[${tag}] 现在不在可上网时段里：保存前说会马上断网（红色按钮）`, /保存后「TV」马上断网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1 && PZ.calls.length === nc);
+		ok(`[${tag}] 现在不在可上网时段里：保存前说会马上断网（红色按钮）`, /保存后「TV」立即断网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1 && PZ.calls.length === nc);
 		await page.screenshot({ path: path.join(SHOT, `plan-warn-${w}${dark ? '-dark' : ''}.png`) });
 		await last().locator('[data-v="false"]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 取消就不存`, PZ.calls.length === nc);

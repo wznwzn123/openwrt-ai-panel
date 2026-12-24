@@ -101,7 +101,7 @@ const OUT = path.join(__dirname, 'shots');
 		ok('同一件事合成一条：标题写多久、已自动重启，下面写原因，带两个时间', (await mg.count()) === 1 && /OpenClash 停止 1 分[^，]* 已自动重启/.test(await mg.locator('b').textContent()) && /内存不足，被系统结束了/.test(await mg.textContent()) && (await mg.locator('.ntmg span').count()) === 2, await mg.textContent());
 		ok('合并后不再单独出现「停了」「恢复」两条', (await p.locator('#ntList .ntev').filter({ hasText: 'OpenClash 恢复正常' }).count()) === 0 && (await p.locator('#ntList .ntev').filter({ hasText: '已自动重启' }).count()) === 1);
 		ok('断电合成一条：写多久、已恢复，原因是冒号后面那段', /路由器断电或死机 30 分[^，]* 已恢复/.test(await p.textContent('#ntList')) && /平板还在报告/.test(await p.textContent('#ntList')));
-		ok('公告、托管带小标签；托管标题去掉了表情', /公告今晚 2 点维护/.test(await p.textContent('#ntList')) && /托管托管服务已续期/.test(await p.textContent('#ntList')) && !(await p.textContent('#ntList')).includes('✅'));
+		ok('公告、托管带小标签；托管标题去掉了表情', /公告今晚 2 点维护/.test(await p.textContent('#ntList')) && /托管服务已续期/.test(await p.textContent('#ntList')) && !(await p.textContent('#ntList')).includes('✅'));
 		ok('按天分组：今天、昨天…', /今天/.test(await p.textContent('#ntList')) && /昨天|月/.test(await p.textContent('#ntList')));
 		ok('今天的写「几分钟前」', /分钟前/.test(await mg.locator('.nttm').textContent()));
 		ok('没看过的加粗：1 条', (await p.locator('#ntList .ntev.new').count()) === 1, await p.locator('#ntList .ntev.new').count());

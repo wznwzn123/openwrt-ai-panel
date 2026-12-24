@@ -1,4 +1,4 @@
-// 6.0 第 57、58、60、95 项（面板）：系统操作「帮助改进与尝鲜」：上报开关、尝鲜申请（申请 → 等审核 → 通过 / 撤销后重新申请）；功能开不了弹小卡片、能「报告这个问题」（内容填好）；
+// 6.0 第 57、58、60、95 项（面板）：系统操作「帮助改进、尝鲜」：上报开关、尝鲜申请（申请 → 等审核 → 通过 / 撤销后重新申请）；功能开不了弹小卡片、能「报告这个问题」（内容填好）；
 // 检查更新里安装尝鲜版、退回正式版；推送「修好了」点进来打开检查更新
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -43,11 +43,11 @@ const SHOT = path.join(__dirname, 'shots');
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); if (matchMedia('(prefers-color-scheme: dark)').matches) localStorage.setItem('rp_dark', '1'); });
 		await page.goto('http://localhost:8173/panel/?p=more'); await W(2200);
-		ok('系统操作里有「帮助改进与尝鲜」' + T, await page.isVisible('[data-t="compat"]'));
+		ok('系统操作里有「帮助改进、尝鲜」' + T, await page.isVisible('[data-t="compat"]'));
 		await page.click('[data-t="compat"]'); await W(800);
 		let t = await page.textContent('.modal');
 		ok('一句话说清楚报什么、不报什么；默认开着' + T, /匿名/.test(t) && /不含账号、IP 和网址/.test(t) && !/修好后告诉你/.test(t) && await page.isChecked('.modal [data-sw="on"]'));
-		ok('尝鲜：一句话、有「申请」按钮' + T, /随时能退回/.test(t) && await page.isVisible('.modal [data-bt="apply"]'));
+		ok('尝鲜：一句话、有「申请」按钮' + T, /可随时退回/.test(t) && await page.isVisible('.modal [data-bt="apply"]'));
 		ok('打开时问一次最新状态（refresh）' + T, S.calls.some((c) => c.m === 'compat_info' && c.p.refresh === true));
 		const ov = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, W: document.documentElement.clientWidth }));
 		ok('不横向滚动' + T, ov.sw <= ov.W);
@@ -64,7 +64,7 @@ const SHOT = path.join(__dirname, 'shots');
 		ok('关掉上报：告诉路由器' + T, S.on === false && S.calls.some((c) => c.m === 'compat_set' && c.p.on === false) && !(await page.isChecked('.modal [data-sw="on"]')));
 		await page.click('.modal [data-bt="apply"]'); await W(600);
 		const ap = page.locator('.modal').last(), at = await ap.textContent();
-		ok('申请框：一句话说清楚仅上报什么' + T, /^申请尝鲜\s*仅上报型号、系统、版本、闪存、内存和当前留言内容。/.test(at.trim()) && !/看不到你是谁/.test(at) && /审核通过后将以邮件的形式通知您/.test(at) && (await ap.locator('#btMail').isDisabled()) && (true || await ap.locator('#btMail').isVisible()), at);
+		ok('申请框：一句话说清楚仅上报什么' + T, /^申请尝鲜\s*仅上报型号、系统、版本、闪存、内存和当前留言内容/.test(at.trim()) && !/看不到你是谁/.test(at) && /审核通过后将以邮件的形式通知您/.test(at) && (await ap.locator('#btMail').isDisabled()) && (true || await ap.locator('#btMail').isVisible()), at);
 		const ab = await ap.locator('.modalbox').boundingBox();
 		ok('申请框在屏幕里、不超过 70% 高' + T, ab && ab.x >= 0 && ab.x + ab.width <= w + 1 && ab.height <= h * 0.7 + 1);
 		await page.screenshot({ path: path.join(SHOT, `compat-apply-${w}${dark ? '-dark' : ''}.png`) });
@@ -81,7 +81,7 @@ const SHOT = path.join(__dirname, 'shots');
 		}
 		await ap.locator('#btNote').fill('闪存只有 16 MB');
 		await ap.locator('[data-go]').click(); await W(900);
-		ok('申请：告诉路由器（带留言 不带邮箱），写着等开发者审核' + T, S.want === true && S.note === '闪存只有 16 MB' && S.email === undefined && /等审核/.test(await page.textContent('.modal')));
+		ok('申请：告诉路由器（带留言 不带邮箱），写着等开发者审核' + T, S.want === true && S.note === '闪存只有 16 MB' && S.email === undefined && /等待审核/.test(await page.textContent('.modal')));
 		ok('等审核时能撤回' + T, await page.isVisible('.modal [data-bt="quit"]'));
 		await page.screenshot({ path: path.join(SHOT, `compat-wait-${w}${dark ? '-dark' : ''}.png`) });
 		// 被撤销：变回「申请」
@@ -94,7 +94,7 @@ const SHOT = path.join(__dirname, 'shots');
 		S.betaOk = true; S.upd = { cur: '6.0.0', latest: '6.0.0', newer: false, notes: '', beta: { ver: '6.0.1', tag: 'v6.0.1' } };
 		await page.click('[data-t="update"]'); await W(1000);
 		t = await page.textContent('.modal');
-		ok('检查更新：写着可以先安安装尝鲜版 v6.0.1，有按钮' + T, /尝鲜版/.test(t) && await page.isVisible('.modal [data-ch="beta"]'));
+		ok('检查更新：写着可以先安装尝鲜版 v6.0.1，有按钮' + T, /尝鲜版/.test(t) && await page.isVisible('.modal [data-ch="beta"]'));
 		await page.screenshot({ path: path.join(SHOT, `compat-upd-beta-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-ch="beta"]'); await W(600);
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(1200);
@@ -112,7 +112,7 @@ const SHOT = path.join(__dirname, 'shots');
 		if (await page.locator('#meBox [data-pw]').count()) {
 			await page.fill('#meBox [data-pw]', 'x'); await page.click('#meBox [data-pwok]'); await W(1200);
 			t = await page.locator('.modal').last().textContent().catch(() => '');
-			ok('功能无法开启 弹小卡片说原因，有「报告这个问题」' + T, /开不了这个功能/.test(t) && /rpcd/.test(t) && await page.isVisible('.modal [data-rep]'), t.slice(0, 80));
+			ok('功能无法开启 弹小卡片说原因，有「报告这个问题」' + T, /路由器无法开启这个功能/.test(t) && /rpcd/.test(t) && await page.isVisible('.modal [data-rep]'), t.slice(0, 80));
 			const toastShown = await page.evaluate(() => { const x = document.getElementById('toast'); return x && x.classList.contains('err') && !x.classList.contains('hidden') && /rpcd/.test(x.textContent); });
 			ok('不会再重复弹一个红色提示' + T, !toastShown);
 			await page.screenshot({ path: path.join(SHOT, `compat-fail-${w}${dark ? '-dark' : ''}.png`) });

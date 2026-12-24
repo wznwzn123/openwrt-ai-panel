@@ -43,9 +43,9 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest'));
 		await p.goto('http://localhost:8156/panel/?p=chat'); await p.waitForTimeout(1500);
 		const first = dn === 'android' && !dark;
-		ok('打开就是对话页，有说明' + sfx, await p.isVisible('#p-chat') && /这是干嘛的/.test(await p.textContent('#chTips')) && /别发密码/.test(await p.textContent('#chTips')));
+		ok('打开就是对话页，有说明' + sfx, await p.isVisible('#p-chat') && /使用说明/.test(await p.textContent('#chTips')) && /请勿发送密码、密钥、订阅链接/.test(await p.textContent('#chTips')));
 		ok('对话页底部快捷栏隐藏（不挡输入框）' + sfx, !(await p.isVisible('#dock')));
-		ok('还没消息：有提示和快捷问题' + sfx, /还没有消息/.test(await p.textContent('#chList')) && (await p.locator('#chList [data-q]').count()) === 4);
+		ok('还没消息：有提示和快捷问题' + sfx, /暂无消息/.test(await p.textContent('#chList')) && (await p.locator('#chList [data-q]').count()) === 4);
 		ok('排版不重叠、不超出（空的）' + sfx, !(await overlap(p, LAY)) && (await p.evaluate(() => document.documentElement.scrollWidth)) <= dv.viewport.width, await overlap(p, LAY));
 		if (first || dn === 'iphone' || dn === 'windows') await p.screenshot({ path: path.join(OUT, 'chat-empty' + sfx + '.png') });
 		// 快捷问题填进输入框
@@ -66,10 +66,10 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		ok('图片和文字一起发出去' + sfx, S.sends.length === 2 && /^data:image\/jpeg;base64,/.test(S.sends[1].img) && S.sends[1].text === '截图在这' && (await p.locator('.chrow.me img').count()) === 1 && !(await p.isVisible('#chPre')));
 		// 发送失败 → 点重发
 		S.failNext = true; await p.fill('#chText', '这条会失败'); await p.click('#chSend'); await p.waitForTimeout(800);
-		ok('发送失败 标红，说明原因' + sfx, /没发出去/.test(await p.textContent('#chList')) && /连不上开发者那边/.test(await p.textContent('#chList')));
+		ok('发送失败 标红，说明原因' + sfx, /发送失败/.test(await p.textContent('#chList')) && /无法连接官网/.test(await p.textContent('#chList')));
 		if (first) await p.screenshot({ path: path.join(OUT, 'chat-fail' + sfx + '.png') });
 		await p.click('[data-retry]'); await p.waitForTimeout(800);
-		ok('点一下重发成功' + sfx, !/没发出去/.test(await p.textContent('#chList')) && S.sends.length === 3 && S.sends[2].text === '这条会失败');
+		ok('点一下重发成功' + sfx, !/发送失败/.test(await p.textContent('#chList')) && S.sends.length === 3 && S.sends[2].text === '这条会失败');
 		// 撤回（6.1）：自己 2 分钟内发的有「撤回」，点了只剩「你撤回了一条消息」；开发者撤回的几秒内也换掉
 		ok('自己刚发的有「撤回」，开发者的没有' + sfx, (await p.locator('.chrow.me [data-rcl]').count()) >= 1 && (await p.locator('.chrow:not(.me) [data-rcl]').count()) === 0);
 		if (first) await p.locator('.chrow.me').last().screenshot({ path: path.join(OUT, 'chat-recall-btn' + sfx + '.png') });
@@ -115,7 +115,7 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 	// 自建版：还没对话
 	reset({ hosted: false, none: true });
 	{ const c = await b.newContext(DEV.android); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.goto('http://localhost:8156/panel/?p=chat'); await p.waitForTimeout(1500);
-		ok('自建版：说明第一次发消息时自动建立对话、回复半小时内推送', /自建版也能用/.test(await p.textContent('#chSub')) && /半小时内推送/.test(await p.textContent('#chNote')));
+		ok('自建版：说明第一次发消息时自动建立对话、回复半小时内推送', /自建版首次发送消息时自动建立对话/.test(await p.textContent('#chSub')) && /半小时内推送/.test(await p.textContent('#chNote')));
 		await p.fill('#chText', '自建版能问吗'); await p.click('#chSend'); await p.waitForTimeout(700);
 		ok('自建版：能发', S.sends.length === 1);
 		await c.close(); }

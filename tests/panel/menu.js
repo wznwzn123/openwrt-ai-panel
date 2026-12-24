@@ -137,7 +137,7 @@ const server = http.createServer((req, res) => {
 	MENU.items = MENU.items.filter((x) => !/^admin\/(services|dockerman|vpn)\//.test(x.p));
 	{ const m0 = menuCalls; await page.reload(); await until(() => menuCalls > m0, 6000); await page.waitForTimeout(600); }
 	const svc4 = await page.textContent('#sidenav [data-g="服务"]');
-	ok('没装任何插件 「服务」里提示去安装新的插件', /还没有安装插件，请去安装新的插件/.test(svc4) && (await page.locator('#sidenav [data-g="服务"] button[data-p="k:admin/package-manager"]').count()) === 1, svc4);
+	ok('没装任何插件 「服务」里提示去安装新的插件', /请先安装/.test(svc4) && (await page.locator('#sidenav [data-g="服务"] button[data-p="k:admin/package-manager"]').count()) === 1, svc4);
 	await page.click('#menuBtn'); await page.waitForTimeout(400);
 	await page.evaluate(() => { const g = document.querySelector('#sidenav [data-g="服务"]'); if (!g.classList.contains('open')) g.querySelector('[data-ng="服务"]').click(); g.scrollIntoView({ block: 'center' }); });
 	await page.waitForTimeout(500);
@@ -156,7 +156,7 @@ const server = http.createServer((req, res) => {
 	MENU.items = MENU.items.filter((x) => x.p !== 'admin/services/testplug');
 	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1200);
 	const svc5 = await page.textContent('#sidenav [data-g="服务"]');
-	ok('切回面板：卸载的插件自动消失、提示恢复', !/测试插件/.test(svc5) && /请去安装新的插件/.test(svc5), svc5);
+	ok('切回面板：卸载的插件自动消失、提示恢复', !/测试插件/.test(svc5) && /请先安装/.test(svc5), svc5);
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);

@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
 	await page.reload(); await page.waitForTimeout(6000);
 	const body = await page.evaluate(() => document.body.innerText), st = await page.textContent('#statusText');
 	ok('已到期、无法连接 首页写「托管服务已到期」，请说明专属网址暂停了、怎么续期', /托管服务已到期/.test(await page.textContent('#mSvcT')) && /专属网址暂停了，所以无法连接路由器/.test(await page.textContent('#mSvcD')) && /申请续期/.test(await page.textContent('#mSvcD')));
-	ok('已到期：右上角状态是「已到期暂停」，不说成手机网络的问题', /已到期暂停/.test(st) && !/手机网络/.test(body) && !/多半是你的手机/.test(body), st);
+	ok('已到期：右上角状态是「已到期暂停」，不说成手机网络的问题', /已到期暂停/.test(st) && !/手机网络/.test(body) && !/手机连接的是这台路由器的/.test(body), st);
 	ok('已到期：不再重复显示「无法连接路由器」的橙色框', !(await page.isVisible('#mOffBox')));
 	await page.screenshot({ path: OUT + '/panel-expired.png' });
 	// 没到期、真的无法连接 照旧提示连不上（不受影响）

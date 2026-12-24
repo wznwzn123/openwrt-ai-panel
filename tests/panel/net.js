@@ -73,7 +73,7 @@ function netcheck(p) {
 	ok('三样各只测了一次', R.runs.ip === 1 && R.runs.site === 1 && R.runs.unl === 1, JSON.stringify(R.runs));
 	ok('出口 IP：国内 + 海外，重复的海外 IP 只显示一次，另有一行 IPv6', (await page.locator('#ipList .tg:not(.v6)').count()) === 2 && (await page.locator('#ipList .tg.v6').count()) === 1 && /没有 IPv6/.test(await page.textContent('#ipList')));
 	const sst = await page.$$eval('#siteTiles .st', (x) => x.map((e) => e.className.replace('st', '').trim() + ':' + e.textContent));
-	ok('网站速度分颜色：快绿、慢橙、很慢/打不开红', sst.join('|') === 't-ok:45 ms|t-ok:117 ms|t-ok:260 ms|t-wa:640 ms|t-bad:1500 ms|t-bad:打不开', sst.join('|'));
+	ok('网站速度分颜色：快绿、慢橙、很慢/打不开红', sst.join('|') === 't-ok:45 ms|t-ok:117 ms|t-ok:260 ms|t-wa:640 ms|t-bad:1500 ms|t-bad:无法打开', sst.join('|'));
 	const ust = await page.$$eval('#unlTiles .tile', (x) => x.map((e) => e.querySelector('.nm').textContent + '=' + e.querySelector('.st').textContent));
 	ok('解锁结果', ust.join('|') === 'Netflix=解锁 · HK|Disney+=解锁 · HK|YouTube=检测失败|ChatGPT=解锁 · HK|Claude=未解锁|Gemini=解锁 · HK', ust.join('|'));
 	ok('显示用的是选择节点', (await page.textContent('#unlNode')).includes('香港02'));

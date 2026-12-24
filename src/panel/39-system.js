@@ -3021,7 +3021,7 @@ function aiAskBox(x, n) {
 			}
 			if (!m.isConnected || m.classList.contains('closing')) return;
 			busy(b, async () => {
-			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 以后' + x.pt + '不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
+			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
 			catch (e) {
 				// 验证过期了：再去验证一次，请求还在
 				if (all && /确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证已过期 请重新验证', true); go('me'); return; }

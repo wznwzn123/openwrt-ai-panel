@@ -90,18 +90,18 @@ function zip(files) {
 		await nav.click(); await W(1500);
 		/* 第一次用 */
 		let t = await page.textContent('#axBody');
-		ok('第一次：就能跟かぐや说，写着还没接 AI' + T, /かぐや/.test(t) && /还没接 AI/.test(t) && !!(await page.$('#axText')), t.slice(0, 200));
+		ok('第一次：就能跟かぐや说，写着还没接 AI' + T, /かぐや/.test(t) && /未接入 AI/.test(t) && !!(await page.$('#axText')), t.slice(0, 200));
 		ok('两格：AI 对话(beta)、接入 AI，字不截断' + T, (await page.$$eval('#aiTab .chip', (b) => b.map((x) => x.textContent).join('|'))) === 'AI 对话(beta)|接入 AI' && await page.$$eval('#aiTab .chip', (b) => b.every((x) => x.scrollWidth <= x.clientWidth + 1)));
 		ok('「对话」那格有白块' + T, await page.evaluate(() => { const t = document.querySelector('#aiTab .segthumb'); return !!t && getComputedStyle(t).opacity === '1' && t.offsetWidth > 60; })); await lay('第一次用'); await shot('none');
 		await page.click('#aiTab [data-axt="link"]'); await W(1800); t = await page.textContent('#axLink');
-		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板中对话/.test(t) && /在 AI App 里用/.test(t) && /选择你使用的 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板中对话') < t.indexOf('在 AI App 里用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
+		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板中对话/.test(t) && /在 AI App 里用/.test(t) && /选择你使用的 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板中对话') < t.indexOf('在 AI App 中使用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
 		await page.click('#aiTab [data-axt="chat"]'); await W(600); ok('切回对话' + T, await page.isVisible('#axBody') && !(await page.isVisible('#axLink')));
 		await page.click('#axBody [data-ax="menu"]'); await W(900); ok('点「还没接 AI」：到「接入 AI」那格' + T, await page.isVisible('#axLk [data-ax="gpt"]') && await page.isVisible('#axLk [data-ax="key"]')); await page.click('#axLk [data-ax="key"]'); await W(700); t = await page.textContent('.modal');
-		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发送对象' + T, (await page.$$('.modal .axpv button')).length === 9 && /Key 怎么来/.test(t) && /解不开/.test(t) && /直接发给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
+		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发送对象' + T, (await page.$$('.modal .axpv button')).length === 9 && /Key 怎么来/.test(t) && /解不开/.test(t) && /对话、图片、文件和路由器查询到的内容（设备名、IP、日志）直接发送给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
 		await page.click('.axpv [data-pv="doubao"]'); await W(400); ok('豆包：要填模型 ID' + T, await page.isVisible('[data-f="model"]') && /开通的模型 ID/.test(await page.textContent('.modal')));
 		await page.click('.axpv [data-pv="other"]'); await W(400); ok('其他：填接口地址' + T, await page.isVisible('[data-f="u"]') && /Ollama/.test(await page.textContent('.modal'))); await lay('其他'); await shot('other');
 		await page.click('.axpv [data-pv="deepseek"]'); await W(300);
-		await page.fill('[data-f="key"]', 'sk-ant-api03-abcdefgh'); await W(400); ok('粘贴了 Claude 的 Key：自动改选 Claude，填的还在，没发出去' + T, (await page.textContent('.axpv .on')) === 'Claude' && (await page.inputValue('[data-f="key"]')) === 'sk-ant-api03-abcdefgh' && /认出是 Claude 的 Key/.test(await page.textContent('body')) && !S.calls.some((x) => x[0] === 'aic_save'));
+		await page.fill('[data-f="key"]', 'sk-ant-api03-abcdefgh'); await W(400); ok('粘贴了 Claude 的 Key：自动改选 Claude，填的还在，没发出去' + T, (await page.textContent('.axpv .on')) === 'Claude' && (await page.inputValue('[data-f="key"]')) === 'sk-ant-api03-abcdefgh' && /识别为 Claude 的 Key/.test(await page.textContent('body')) && !S.calls.some((x) => x[0] === 'aic_save'));
 		await page.fill('[data-f="key"]', 'sk-or-v1-abcdefgh'); await W(400); ok('OpenRouter 的 Key：改选「其他」并填好地址' + T, (await page.textContent('.axpv .on')) === '其他' && (await page.inputValue('[data-f="u"]')) === 'https://openrouter.ai/api/v1');
 		await page.click('.axpv [data-pv="deepseek"]'); await W(300);
 		await page.fill('[data-f="key"]', 'sk-bad-1234567'); await page.click('.axgo'); await W(500);
@@ -114,17 +114,17 @@ function zip(files) {
 		ok('连点几下「用 ChatGPT 账号登录」：只弹一层、只问一次' + T, (await page.$$('.modal:not(.closing) [data-gpt]')).length === 1 && S.gs === 1, (await page.$$('.modal')).length + ' ' + S.gs);
 		ok('连点两下「打开登录页」：第二下不开' + T, await page.evaluate(() => { const a = document.querySelector('.modal a[data-go]'), o = []; const h = (e) => { if (e.target === a) { o.push(e.defaultPrevented); e.preventDefault(); } }; document.addEventListener('click', h); a.click(); a.click(); document.removeEventListener('click', h); return o.join() === 'false,true'; }));
 		t = await page.textContent('.modal');
-		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /登录 OpenAI 并同意授权/.test(t) && /打不开的页面/.test(t) && /这是正常的/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
+		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /登录 OpenAI 并同意授权/.test(t) && /最后会跳转到一个无法打开的页面/.test(t) && /网址开头是/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
 		await lay('ChatGPT 登录'); await shot('gpt');
 		ok('写清楚在哪断开、在哪限额' + T, /退出登录/.test(t) && /安全和登录/.test(t) && /限额/.test(t), t);
 		// 12/23 22:15 OpenAI 没认这一次：换上新的登录网址，写「重新登录」；粘贴自动提交，马上再点「连上」不重复交
 		S.gd = 0; await page.evaluate(() => { const t = document.querySelector('.modal [data-u]'), b = document.querySelector('.modal [data-ok]'); t.value = 'http://127.0.0.1:1455/auth/callback?code=BAD&state=abc'; t.onpaste(); setTimeout(() => { b.click(); t.onpaste(); }, 32); }); await W(900);
-		ok('没通过：按钮变「重新登录」、换成新网址、输入框清空' + T, (await page.textContent('.modal a[data-go]')) === '重新登录' && /oaiapp_1/.test(await page.getAttribute('.modal a[data-go]', 'href')) && (await page.inputValue('.modal [data-u]')) === '' && /OpenAI 没通过这一次/.test(await page.textContent('body')));
+		ok('没通过：按钮变「重新登录」、换成新网址、输入框清空' + T, (await page.textContent('.modal a[data-go]')) === '重新登录' && /oaiapp_1/.test(await page.getAttribute('.modal a[data-go]', 'href')) && (await page.inputValue('.modal [data-u]')) === '' && /OpenAI 未通过这次登录/.test(await page.textContent('body')));
 		ok('一个网址只交一次' + T, S.gd === 1, String(S.gd)); await lay('重新登录'); await shot('gpt-again');
 		await page.fill('.modal [data-u]', 'http://127.0.0.1:1455/auth/callback?code=C&state=abc&client_id=app'); await page.click('.modal [data-ok]'); await W(1200);
 		ok('粘贴网址就连上，进到对话' + T, await page.isVisible('#axText') && /^ChatGPT$/.test((await page.textContent('.axmd')).trim()), await page.textContent('#axBody'));
 		/* 加一家 DeepSeek */
-		await page.click('[data-ax="menu"]'); await W(500); t = await page.textContent('.modal'); ok('点模型名：几家、权限、上限、用 Claude 打开' + T, /ChatGPT 账号/.test(t) && /gpt-8.1/.test(t) && /加一家/.test(t) && /危险操作要确认/.test(t) && /100 万 token/.test(t) && /用 Claude 打开/.test(t), t); await lay('菜单'); await shot('menu');
+		await page.click('[data-ax="menu"]'); await W(500); t = await page.textContent('.modal'); ok('点模型名：几家、权限、上限、用 Claude 打开' + T, /ChatGPT 账号/.test(t) && /gpt-8.1/.test(t) && /添加服务/.test(t) && /危险操作要确认/.test(t) && /100 万 token/.test(t) && /用 Claude 打开/.test(t), t); await lay('菜单'); await shot('menu');
 		await page.click('.modal [data-k="add"]'); await W(1500); ok('加一家：到「接入 AI」那格，正在用的标出来' + T, /ChatGPT 账号/.test(await page.textContent('#axLk')) && /正在用/.test(await page.textContent('#axLk'))); await shot('link2'); await page.click('#axLk [data-ax="key"]'); await W(600); await page.fill('[data-f="key"]', 'sk-good-1234567'); await page.click('.axgo'); await W(900);
 		ok('加好 DeepSeek，进到对话、有几个能直接点的' + T, /DeepSeek/.test(await page.textContent('.axmd')) && (await page.$$('.axq')).length >= 4 && /今天 3.2 万 \/ 100 万 token/.test(await page.textContent('#axFt'))); await lay('空对话'); await shot('empty');
 		/* 发一句 */
@@ -148,7 +148,7 @@ function zip(files) {
 		/* 停、出错、重试 */
 		await page.fill('#axText', '说一段很长的'); await page.click('#axSend'); await W(1800); await page.click('#axSend'); await W(1500);
 		ok('停下：说过的留着' + T, /先说一段话/.test(await page.textContent('#axList')) && /已停下/.test(await page.textContent('#axList')) && (await page.getAttribute('#axSend', 'aria-label')) === '发送');
-		await page.fill('#axText', '出错'); await page.click('#axSend'); await W(2200); ok('出错：说清楚、有重试' + T, /没钱了/.test(await page.textContent('.axer')) && await page.isVisible('.axer [data-ax="retry"]')); await lay('出错'); await shot('err');
+		await page.fill('#axText', '出错'); await page.click('#axSend'); await W(2200); ok('出错：说清楚、有重试' + T, /账户余额不足/.test(await page.textContent('.axer')) && await page.isVisible('.axer [data-ax="retry"]')); await lay('出错'); await shot('err');
 		await page.click('.axer [data-ax="retry"]'); await W(6500); ok('重试：错误那条没了，重新做完' + T, !(await page.$('.axer')) && (await page.$$('.axai')).length >= 4, await page.textContent('#axList'));
 		await page.fill('#axText', '档位'); await page.click('#axSend'); await W(2000); ok('聊到一半这一档用不了：按钮是「重新选」' + T, (await page.textContent('.axer .btn')) === '重新选'); await page.click('.axer .btn'); await W(600); ok('点「重新选」直接打开强度' + T, /思考强度/.test(await page.textContent('.modal:not(.closing)'))); await page.click('.modal:not(.closing) [data-v="close"]'); await W(400);
 		/* AI 写的网页代码不执行 */
@@ -162,18 +162,18 @@ function zip(files) {
 		const add = (fs2) => page.evaluate((l) => { const d = new DataTransfer(); for (const [n, ty, b] of l) d.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], n, { type: ty })); for (const k of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(k, { dataTransfer: d, bubbles: true, cancelable: true })); }, fs2);
 		await add([['截图.png', 'image/png', S.jpg], ['说明.docx', '', docx.toString('base64')], ['设备.xlsx', '', xlsx.toString('base64')], ['日志.txt', 'text/plain', Buffer.from([0xb2, 0xe2, 0xca, 0xd4]).toString('base64')], ['程序.bin', '', Buffer.from([1, 0, 2, 0]).toString('base64')]]); await W(3000);
 		const ups = Object.values(S.up).slice(-4); t = await page.textContent('#axAtt');
-		ok('图片缩成 JPEG、Word 和 Excel 取文字、GBK 文本认得出、读不了的说清楚' + T, S.upn - n0 === 4 && ups[0].k === 'img' && /^\/9j\//.test(ups[0].data) && ups[1].data === '第一段 & 说明\n第二段' && ups[2].data === '工作表 设备\n名字\t\t3.5\n电视' && ups[3].data === '测试' && /这种文件读不了/.test(t), [S.upn - n0, ups.map((x) => (x.data || '').slice(0, 40)), t]);
+		ok('图片缩成 JPEG、Word 和 Excel 取文字、GBK 文本认得出、读不了的说清楚' + T, S.upn - n0 === 4 && ups[0].k === 'img' && /^\/9j\//.test(ups[0].data) && ups[1].data === '第一段 & 说明\n第二段' && ups[2].data === '工作表 设备\n名字\t\t3.5\n电视' && ups[3].data === '测试' && /不支持这种文件/.test(t), [S.upn - n0, ups.map((x) => (x.data || '').slice(0, 40)), t]);
 		await page.click('[data-axrm="4"]'); await W(200); await lay('附件'); await shot('att');
 		await page.click('#axSend'); await W(700); ok('只有附件也能发，图片在气泡里' + T, (await page.$$('.chrow.me .axim img')).length === 1 && (await page.$$('.chrow.me .axfc')).length === 3 && S.calls.filter((x) => x[0] === 'aic_send').pop()[1].att.length === 4); await W(6000); await shot('attsent');
 		// 视频：录一段 webm，抽画面
 		if (w === 390 || w === 1280) {
 			const vb = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d'), st = c.captureStream(20), r = new MediaRecorder(st, { mimeType: 'video/webm' }), b = []; r.ondataavailable = (e) => b.push(e.data); r.start(); for (let i = 0; i < 30; i++) { g.fillStyle = `hsl(${i * 12},80%,50%)`; g.fillRect(0, 0, 320, 180); await new Promise((z) => setTimeout(z, 50)); } r.stop(); await new Promise((z) => (r.onstop = z)); window.__v = new Blob(b, { type: 'video/webm' }); return window.__v.size; });
 			const n1 = S.upn; await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File([window.__v], '录屏.webm', { type: 'video/webm' })); const e = new Event('paste', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'clipboardData', { value: d }); document.getElementById('axText').dispatchEvent(e); }); await W(4000); t = await page.textContent('#axAtt');
-			ok('视频抽成画面，写明声音不发' + T, vb > 0 && S.upn > n1 && Object.values(S.up).pop().k === 'img' && /声音不发/.test(t), [vb, S.upn - n1, t]); await page.click('[data-axrm="0"]'); await W(200);
+			ok('视频抽成画面，写明声音不发' + T, vb > 0 && S.upn > n1 && Object.values(S.up).pop().k === 'img' && /不含声音/.test(t), [vb, S.upn - n1, t]); await page.click('[data-axrm="0"]'); await W(200);
 		}
 		await page.click('[data-ax="plus"]'); await W(500); t = await page.textContent('.modal'); ok('加号：手机有拍照，电脑没有' + T, /照片和视频/.test(t) && /文件/.test(t) && /拍照/.test(t) === (w < 900), t); await lay('加号'); if (w === 390) await shot('plus'); await page.click('.modal [data-v="close"]'); await W(400);
 		/* 想了什么（12/24）：平时一行，点开看，想完留着 */
-		await page.fill('#axText', '想明白 再告诉我'); await page.click('#axSend'); await W(1700); t = await page.innerText('.axhk'); ok('在想：一行写想了几秒，内容收着' + T, /正在想 \d 秒/.test(t) && !/先看电视/.test(t) && !(await page.$('.axth')), t); await shot('thinking'); await page.click('.axhk > summary'); await W(400); ok('点开看想到哪' + T, /先看电视走选择节点/.test(await page.innerText('.axhk'))); await lay('在想'); await W(3800);
+		await page.fill('#axText', '想明白 再告诉我'); await page.click('#axSend'); await W(1700); t = await page.innerText('.axhk'); ok('在想：一行写想了几秒，内容收着' + T, /正在思考 \d 秒/.test(t) && !/先看电视/.test(t) && !(await page.$('.axth')), t); await shot('thinking'); await page.click('.axhk > summary'); await W(400); ok('点开看想到哪' + T, /先看电视走选择节点/.test(await page.innerText('.axhk'))); await lay('在想'); await W(3800);
 		t = await page.innerText('#axList'); ok('想完：写想了多久，点开的还开着，内容当文字' + T, /想了 4 秒/.test(t) && /再比延迟 <b>x<\/b>/.test(t) && /想好了/.test(t) && (await page.$$('.axhk')).length === 1, t.slice(-200)); await shot('thought');
 		/* 换模型、上限、权限：左下角点开「未听懂时交给」（12/24 かぐや，效果图-换模型）；换完还在这一层，马上写成新的 */
 		const top = '.modal:not(.closing)', menu = async () => { while (await page.$(top)) { await page.locator(top + ' [data-v="close"], ' + top + ' [data-v="false"]').last().click(); await W(450); } await page.click('[data-ax="menu"]'); await W(500); }, mt = async () => (await page.locator(top).last().innerText());

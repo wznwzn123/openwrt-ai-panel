@@ -125,7 +125,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await p2.addInitScript((t) => { localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
 		await p2.goto('http://localhost:8193/panel/?p=main'); await W(7500);
 		t = await p2.textContent('.modal', { timeout: 1500 }).catch(() => '');
-		ok('第一次打开：弹「AI 助手」小卡片（以后再说 / 去看看）' + T, /AI 助手/.test(t) && /修改前先询问/.test(t) && /以后再说/.test(t) && /去看看/.test(t), t.slice(0, 120));
+		ok('第一次打开：弹「AI 助手」小卡片（以后再说 / 去看看）' + T, /AI 助手/.test(t) && /修改前先询问/.test(t) && /以后再说/.test(t) && /查看/.test(t), t.slice(0, 120));
 		ok('小卡片居中、不超过屏幕 70% 高' + T, await p2.evaluate(() => { const b = document.querySelector('.modal .modalbox'); if (!b) return false; const r = b.getBoundingClientRect(); return r.height <= innerHeight * 0.72 && r.left >= 0 && r.right <= innerWidth; }));
 		await p2.screenshot({ path: path.join(SHOT, `aic-${tag}-08-intro.png`) });
 		await p2.click('.modal [data-go]'); await W(1500);

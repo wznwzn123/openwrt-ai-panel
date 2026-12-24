@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a8d9483465edc003.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.0546873c641b0395.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -4730,7 +4730,7 @@ P.ai_answer = function(a) {
 		let l = filter(ai_allows(), (y) => y.k != x.pk);
 		push(l, { k: x.pk, t: x.pt ?? x.title, at: time(), by: x.by });
 		ai_allows_save(l); always = true;
-		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 以后' + (x.pt ?? x.title) + '不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
+		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI ' + (x.pt ?? x.title) + ' 不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
 	}
 	// 始终允许全部（用户 11/27）：等于把「AI 能做什么」改成「完全放开」，仅主账号可以点
 	let all = false;

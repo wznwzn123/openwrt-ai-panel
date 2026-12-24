@@ -363,7 +363,7 @@ P.ai_answer = function(a) {
 		let l = filter(ai_allows(), (y) => y.k != x.pk);
 		push(l, { k: x.pk, t: x.pt ?? x.title, at: time(), by: x.by });
 		ai_allows_save(l); always = true;
-		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 以后' + (x.pt ?? x.title) + '不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
+		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI ' + (x.pt ?? x.title) + ' 不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
 	}
 	// 始终允许全部（用户 11/27）：等于把「AI 能做什么」改成「完全放开」，仅主账号可以点
 	let all = false;

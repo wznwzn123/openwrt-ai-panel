@@ -73,7 +73,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.click('#fwGo'); await W(300);
 		ok('没备份：先备份到云端' + T, /先备份/.test(await page.textContent('.modal')) && /备份到云端/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(5000);
-		ok('备份完了：说后果、要密码' + T, S.calls.some((c) => c.m === 'bk_now') && /升级固件/.test(await page.textContent('.modal')) && /设置和面板保留/.test(await page.textContent('.modal')) && await page.isVisible('#fwPw'));
+		ok('备份完了：说后果、要密码' + T, S.calls.some((c) => c.m === 'bk_now') && /升级固件/.test(await page.textContent('.modal')) && /保留设置和面板/.test(await page.textContent('.modal')) && await page.isVisible('#fwPw'));
 		await page.screenshot({ path: path.join(SHOT, `fwup-pw-${w}${dark ? '-dark' : ''}.png`) });
 		await page.fill('#fwPw', 'wrong'); await page.click('.modal [data-ok]'); await W(400);
 		ok('密码错：说清楚，不刷' + T, /密码错误/.test(await page.textContent('#toast')));
@@ -128,14 +128,14 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8194/panel/?p=fwup'); await W(1500);
 		await page.setInputFiles('#fwFile', IMG); await W(1800);
-		ok('型号不对：说原因，不能升级', /不是这台路由器的型号/.test(await page.textContent('#fwBody')) && await page.isDisabled('#fwGo') && !(await page.$('#fwKeep')));
+		ok('型号不对：说原因，不能升级', /固件与路由器型号不匹配/.test(await page.textContent('#fwBody')) && await page.isDisabled('#fwGo') && !(await page.$('#fwKeep')));
 		await page.screenshot({ path: path.join(SHOT, 'fwup-bad.png') });
 		await page.click('#fwCancel'); await W(400);
 		ok('换一个：回到选择文件', S.calls.some((c) => c.m === 'fw_up' && c.p.op === 'cancel') && await page.isVisible('label:has(#fwFile)'));
 		await page.click('#fwReset'); await W(300);
 		ok('恢复出厂、没有云端：先下载备份到手机', /下载到手机/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(600);
-		ok('下载备份后：说后果（面板要重新安装）、要密码', S.calls.some((c) => c.m === 'sys_lbk') && /恢复出厂/.test(await page.textContent('.modal')) && /面板会被删掉/.test(await page.textContent('.modal')));
+		ok('下载备份后：说后果（面板要重新安装）、要密码', S.calls.some((c) => c.m === 'sys_lbk') && /恢复出厂/.test(await page.textContent('.modal')) && /清空所有设置并删除面板/.test(await page.textContent('.modal')));
 		await page.fill('#fwPw', 'right'); await page.click('.modal [data-ok]'); await W(400);
 		ok('恢复出厂：带确认码和密码', S.calls.some((c) => c.m === 'factory_reset' && c.p.confirm === 'RESET' && c.p.pw === 'right') && /正在恢复出厂/.test(await page.textContent('#fwBody')));
 		// 菜单

@@ -52,7 +52,7 @@ const open = async (browser, w, h, dark, url, init) => {
 		await W(3500);
 		ok('打开面板：弹「开发者推送了 v6.0.4」' + T, (await page.locator('.modal[data-vp]').count()) === 1);
 		const txt = (await page.textContent('.modal[data-vp]')) || '';
-		ok('卡片：现在 → 推的版本、尝鲜版、开发者那句话、不断网；按钮「不装」「装 v6.0.4」' + T, /开发者推送了 v6\.0\.4/.test(txt) && /v6\.0\.2/.test(txt) && /尝鲜版/.test(txt) && txt.includes(VP.note) && /不会断网/.test(txt) && /不装/.test(txt) && /装 v6\.0\.4/.test(txt), txt.slice(0, 200));
+		ok('卡片：现在 → 推的版本、尝鲜版、开发者那句话、不断网；按钮「不装」「装 v6.0.4」' + T, /开发者推送了 v6\.0\.4/.test(txt) && /v6\.0\.2/.test(txt) && /尝鲜版/.test(txt) && txt.includes(VP.note) && /不断网/.test(txt) && /不装/.test(txt) && /装 v6\.0\.4/.test(txt), txt.slice(0, 200));
 		const g = await geo(page);
 		ok('小卡片：手机上不超过屏幕的 70%、左右不贴边、不横向滚动、标题和按钮都在卡片里' + T, g && (w >= 900 || g.h <= g.H * 0.7 + 1) && g.left >= 8 && g.Wd - g.right >= 8 && g.sw <= g.Wd && g.btnIn && g.h3In, JSON.stringify(g));
 		await page.screenshot({ path: path.join(SHOT, `vpush-${w}${dark ? '-dark' : ''}.png`) });

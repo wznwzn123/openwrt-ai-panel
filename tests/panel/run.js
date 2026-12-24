@@ -124,7 +124,7 @@ const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if 
 	ok('订阅列表 2 个', await page.locator('#subList .subcard').count() === 2);
 	ok('订阅卡片只留「更新」「更多」（6.0 第 88 项）', (await page.locator('#subList [data-s="0"] .rowbtns button').allTextContents()).join() === '更新,更多');
 	await page.click('#subList [data-s="0"] [data-more]'); await page.waitForTimeout(500);
-	ok('「更多」里有查流量、编辑', (await page.locator('.modal .mact b').allTextContents()).join().startsWith('查流量,编辑'));
+	ok('「更多」里有查流量、编辑', (await page.locator('.modal .mact b').allTextContents()).join().startsWith('查询流量,编辑'));
 	await page.click('.modal [data-v="flow"]'); await page.waitForTimeout(700);
 	ok('查流量显示', (await page.textContent('#subList [data-s="0"]')).includes('已用'));
 	i = calls.length;
@@ -332,7 +332,7 @@ const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if 
 	ok('不走代理页显示未启用', (await page.textContent('#blBody')).includes('未启用'));
 	i = calls.length;
 	await page.click('#blBody [data-d="1"] [data-black]'); await page.waitForTimeout(300);
-	ok('设置前先提醒', (await page.locator('.modal').last().textContent()).includes('只能用大陆网络'));
+	ok('设置前先提醒', (await page.locator('.modal').last().textContent()).includes('国内网站和'));
 	await okBtn(); await page.waitForTimeout(400);
 	ok('不走代理 → black_set', since(i).some((c) => c.m === 'panel/black_set' && c.p.on === true && c.p.mac === '11:22:33:44:55:66'));
 	ok('未启用时提示启用', (await page.locator('.modal').last().textContent()).includes('启用「不走代理」'));

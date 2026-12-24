@@ -90,7 +90,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		// 更多 → 使用这个订阅
 		await page.locator('#nsBody .subcard').nth(1).locator('[data-more]').click(); await W(500);
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-more-${tag}.png`) });
-		ok('「更多」：查流量、编辑、使用这个订阅、删除' + T, (await page.locator('.modal .mact').allTextContents()).join('|') === '查流量|编辑|使用这个订阅|删除', (await page.locator('.modal .mact').allTextContents()).join('|'));
+		ok('「更多」：查流量、编辑、使用这个订阅、删除' + T, (await page.locator('.modal .mact').allTextContents()).join('|') === '查询流量|编辑|使用这个订阅|删除', (await page.locator('.modal .mact').allTextContents()).join('|'));
 		await page.locator('.modal .mact', { hasText: '使用这个订阅' }).click(); await W(500);
 		ok('换订阅：先问，写清要重启、没下载过的先下载' + T, /请先下载 再重启 Nikki/.test(await page.textContent('.modal')));
 		await modalBtn(page, '切换并重启'); await W(1200);
@@ -112,7 +112,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		ok('配置文件页排版' + T, !(await lay(page, '#ncBody')).length, (await lay(page, '#ncBody')).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `nk-cfg-${tag}.png`), fullPage: true });
 		await page.click('#ncBody [data-run]'); await W(900);
-		ok('正在运行的配置：只能看（没有保存按钮）' + T, await page.locator('.modal textarea[readonly]').count() === 1 && !(await page.locator('.modal [data-s]').count()) && /只能看/.test(await page.textContent('.modal')));
+		ok('正在运行的配置：只能看（没有保存按钮）' + T, await page.locator('.modal textarea[readonly]').count() === 1 && !(await page.locator('.modal [data-s]').count()) && /仅查看/.test(await page.textContent('.modal')));
 		await page.screenshot({ path: path.join(SHOT, `nk-cfg-run-${tag}.png`) });
 		await modalBtn(page, '关闭');
 		await page.locator('#ncBody [data-f]').first().locator('[data-more]').click(); await W(500);
@@ -179,7 +179,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 	await page.goto('http://localhost:8202/panel/?p=nkcfg'); await W(1500);
 	await page.locator('#ncBody [data-f]').first().locator('[data-more]').click(); await W(500);
 	await page.locator('.modal .mact', { hasText: '使用这个配置' }).click(); await W(500);
-	ok('Nikki 没在跑：换配置写「下次启动时用」，不重启', /下次启动时用/.test(await page.textContent('.modal')));
+	ok('Nikki 没在跑：换配置写「下次启动时用」，不重启', /下次启动时使用/.test(await page.textContent('.modal')));
 	await modalBtn(page, /^换$/); await W(900);
 	ok('Nikki 没在跑：不带重启', calls('nk_use').some((c) => c.p.restart === false));
 	await ctx.close();

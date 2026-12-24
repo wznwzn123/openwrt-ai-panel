@@ -50,19 +50,19 @@ async function scene(browser, opt) {
 	let r = await scene(browser, { tag: 'ok', name: '中转', direct: false, relay: true, official: true, cn: true });
 	ok('[中转] 专属无法连接专属网址时，自动试了官网中转', r.st.relay > 0, JSON.stringify(r.st));
 	ok('[中转] 改走中转后提示用户', /官网中转/.test(r.toast), r.toast);
-	ok('[中转] 页面不显示「无法连接路由器」', !/无法连接路由器|没网|连不上 Cloudflare/.test(r.desc), r.desc);
+	ok('[中转] 页面不显示「无法连接路由器」', !/无法连接路由器|手机未联网|连不上 Cloudflare/.test(r.desc), r.desc);
 	const d1 = r.st.direct;
 	ok('[中转] 改走中转后，不再每次先试直连（10 分钟后再试）', d1 <= 3, '直连次数 ' + d1);
 	// 2) 中转也不通，官网打不开，国内网站能开：说「连不上 Cloudflare」
 	r = await scene(browser, { tag: 'cf', name: '连不上CF', direct: false, relay: false, official: false, cn: true, wait: 30000 });
-	ok('[诊断] 手机有网但连不上 Cloudflare：说清楚，不说成手机未联网', /连不上 Cloudflare/.test(r.desc) && !/好像没网/.test(r.desc), r.desc + ' ' + r.cnt);
+	ok('[诊断] 手机有网但连不上 Cloudflare：说清楚，不说成手机未联网', /连不上 Cloudflare/.test(r.desc) && !/手机未联网/.test(r.desc), r.desc + ' ' + r.cnt);
 	ok('[布局] 顶部状态写短词，路由器名字不被截断', r.titleW >= 48 && String(r.status).trim().length <= 6, r.titleW + 'px ' + r.status);
 	// 3) 都打不开：说手机未联网
 	r = await scene(browser, { tag: 'nonet', name: '没网', direct: false, relay: false, official: false, cn: false, wait: 30000 });
-	ok('[诊断] 连国内网站都打不开：说手机好像没网', /好像没网/.test(r.desc), r.desc);
+	ok('[诊断] 连国内网站都打不开：说手机好像没网', /手机未联网/.test(r.desc), r.desc);
 	// 4) 官网能开，但中转也无法连接路由器：说是这个网址的问题
 	r = await scene(browser, { tag: 'site', name: '网址', direct: false, relay: false, official: true, cn: true, wait: 30000 });
-	ok('[诊断] 官网能开、专属网址不行：请说明专属网址这一段', /能打开官网/.test(r.desc), r.desc);
+	ok('[诊断] 官网能开、专属网址不行：请说明专属网址这一段', /手机可以打开官网/.test(r.desc), r.desc);
 	// 5) 自建版（没有官网信息）：不往别处发请求
 	r = await scene(browser, { tag: 'self', name: '自建', hub: false, direct: false, relay: true, official: true, cn: true, wait: 12000 });
 	ok('[安全] 自建版不会把请求发到官网中转', r.st.relay === 0 && r.st.cloudRelay === 0 && r.st.ping === 0, JSON.stringify(r.st));

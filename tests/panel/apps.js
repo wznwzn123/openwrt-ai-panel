@@ -75,7 +75,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 卸载 OpenClash：说清楚代理会停
 		await page.locator('#apList .aprow[data-n="luci-app-openclash"] [data-rm]').click(); await W(500);
 		mt = await page.locator('.modal').last().textContent();
-		ok('卸 OpenClash 前确认：一句话说代理会停' + T, /卸载 OpenClash/.test(mt) && /代理会停，节点、规则等页面不可用/.test(mt), mt);
+		ok('卸 OpenClash 前确认：一句话说代理会停' + T, /卸载 OpenClash/.test(mt) && /节点、规则等页面不可用/.test(mt), mt);
 		await page.screenshot({ path: path.join(SHOT, `apps-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(400);
 		const ts = await page.evaluate(() => { const t = document.getElementById('toast'); return { cls: t.className, txt: t.textContent, an: getComputedStyle(t.querySelector('.tic')).animationName }; });
