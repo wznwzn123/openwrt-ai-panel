@@ -1270,6 +1270,7 @@ async function feedbackSheet(prefill) {
 async function signOut() {
 	const dev = !!store.get('rp_dev');
 	if (!(await confirmBox('退出登录', (isHosted() ? '这台手机退出面板，下次要从官网「我的路由器」重新打开' : '这台手机退出面板，下次打开要重新粘贴登录地址') + '。路由器上的设置不受影响。', '退出登录', true))) return;
+	if (tkGrab(true) || TK.p.some((p) => p.s === 0)) await Promise.race([tkSync(), new Promise((r) => setTimeout(r, 5000))]); // 刚说的先存上
 	if (dev) { try { await rpcOnce('panel/device_remove', { self: true }, 8000); } catch (e) {} }
 	store.del('rp_dev');
 	sideOpen(false);
@@ -2887,7 +2888,7 @@ $('meBox').addEventListener('click', async (e) => {
 	else if (k === 'jcancel') { busy(b, async () => { await famSudo('join_cancel', { code: b.dataset.c }, '撤回加入码'); toast('已撤回'); loadMe(); }); }
 	else if (k === 'leave') {
 		if (!(await confirmBox('退出这台路由器', '退出以后这台路由器从你的官网账号里拿掉，你的手机都打不开它的面板了。想再用要找主账号要新的加入码。', '退出', true))) return;
-		busy(b, async () => { await P('fam', { op: 'leave' }, 30000); store.del('rp_dev'); store.del('rp_me'); store.del('rp_role'); toast('已退出'); setTimeout(() => location.reload(), 900); });
+		busy(b, async () => { await P('fam', { op: 'leave' }, 30000); store.del('rp_dev'); store.del('rp_me'); store.del('rp_role'); store.del('rp_talk'); toast('已退出'); setTimeout(() => location.reload(), 900); });
 	}
 });
 let SVC_AT = 0; // 上次从路由器读到托管服务信息的时间（读到了说明路由器连得上）

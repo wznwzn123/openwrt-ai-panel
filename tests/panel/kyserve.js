@@ -1,0 +1,16 @@
+// AI 对话这几个测试共用的：假路由器、开一台手机、查有没有溢出和截断
+const http = require('http'), fs = require('fs'), path = require('path'), { respond } = require('./mock');
+const ROOT = process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel');
+exports.now = () => Math.floor(Date.now() / 1000); exports.W = (ms) => new Promise((r) => setTimeout(r, ms));
+// api(方法, 参数) 回 undefined 就用 mock.js 的；who() 回 whoami 要改的几项
+exports.serve = (port, api, who, calls) => new Promise((done) => { const s = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', async () => { const u = new URL(req.url, 'http://x');
+	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const y = JSON.parse(b || '{}'), J = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: y.id, ...o })); }, m = y.method.replace(/^panel\//, ''), p = y.params || {}; calls().push([m, p]);
+		try { const r = await api(m, p); return J({ result: r !== undefined ? r : m === 'whoami' ? { ...respond('whoami', p), ai: true, ...who() } : respond(m, p) }); } catch (e) { return J({ error: { code: -32000, message: e.message } }); } }
+	if (u.pathname.startsWith('/cloud/')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"subs":[]}'); }
+	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(''); }
+	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(fs.readFileSync(f)); }); }); s.listen(port, () => done(s)); });
+exports.phone = async (br, w, h, dark, ls, bad) => { const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light' }), page = await ctx.newPage(); page.on('pageerror', (e) => bad(e.message));
+	await page.addInitScript((y) => { if (localStorage.getItem('__i')) return; for (const [k, v] of Object.entries({ rp_token: 'testtoken1234567890', rp_ai: '1', rp_aic1: '1', rp_axv: '1', rp_tour: '1', rp_tour6: '1', rp_tour64: '1', ...y })) localStorage.setItem(k, v); localStorage.setItem('__i', '1'); }, ls || {}); return { ctx, page }; };
+exports.bad = (page) => page.evaluate(() => { const W = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > W + 1) out.push('横向溢出 ' + document.documentElement.scrollWidth);
+	document.querySelectorAll('.axhead *, #axBody *, .modal .modalbox *').forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || e.closest('.axatt,pre,x-rip,svg')) return; if (r.right > W + 0.5 || r.left < -0.5) out.push('超出：' + (e.className || e.tagName) + ' ' + (e.textContent || '').trim().slice(0, 16)); });
+	document.querySelectorAll('.modal .btn, .modal .chip, .modal .file b, #axBody .kybs .btn, .kyt b, #aiTab .chip').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline') out.push('截断：' + e.textContent.trim().slice(0, 20)); }); return [...new Set(out)]; });

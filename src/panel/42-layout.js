@@ -140,8 +140,11 @@ function lyDoOps(ops) {
 function lyPic(a, z, ops) {
 	const mv = new Set([].concat(...ops.map((o) => (o.op === 'reset' ? [] : o.c || [])))), p = JSON.stringify(lySee(a, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : JSON.stringify(lySee(a, 'home')) !== JSON.stringify(lySee(z, 'home')) ? 'home' : ''; if (!p) return '';
 	const A = lySee(a, p), Z = lySee(z, p), gone = A.filter((x) => z.hide.includes(x)), sum = (l) => l.reduce((s, x) => s + LY_PH[x] + 4, 0), H = Math.min(196, Math.max(136, sum(A), sum(Z) + gone.length * 22)), k = Math.min(1, H / Math.max(1, sum(A)), H / Math.max(1, sum(Z) + gone.length * 22));
-	const box = (l, g, c) => `<div class="lmf"><div class="lms" style="height:${H + 14}px">${l.map((x) => `<i${c && mv.has(x) ? ' class="mv"' : ''} style="--h:${Math.max(14, Math.floor(LY_PH[x] * k))}px">${LY_N[x]}</i>`).join('')}${g.map((x, i) => `<i class="gone${i ? '' : ' g1'}" style="--h:18px">${LY_N[x]}</i>`).join('')}</div><small>${c ? '现在' : '原来'}</small></div>`;
-	return `<div class="lmp" aria-hidden="true">${box(A, [], 0)}<span class="lmar">${axSvg(LY_IC.go)}</span>${box(Z, gone, 1)}</div>`;
+	const hh = (x) => Math.max(14, Math.floor(LY_PH[x] * k)); return { h: H + 14, a: A.map((x) => [LY_N[x], hh(x)]), z: Z.map((x) => [LY_N[x], hh(x), mv.has(x) ? 1 : 0]).concat(gone.map((x) => [LY_N[x], 18, 2])) };
+}
+function lyPicEl(c, d) { // d 会存进对话记录（42-ktalk.js），刷新后照着画回来
+	const box = (l, t) => { let g = 0; return `<div class="lmf"><div class="lms" style="height:${Math.min(400, +d.h || 0)}px">${l.map((x) => `<i${x[2] === 2 ? ` class="gone${g++ ? '' : ' g1'}"` : x[2] ? ' class="mv"' : ''} style="--h:${Math.min(200, +x[1] || 18)}px">${esc(x[0])}</i>`).join('')}</div><small>${t}</small></div>`; };
+	c._y = d; c.insertAdjacentHTML('afterbegin', `<div class="lmp" aria-hidden="true">${box(d.a, '原来')}<span class="lmar">${axSvg(LY_IC.go)}</span>${box(d.z, '现在')}</div>`);
 }
 KY_DO.lay = async function (b, a) {
 	const ops = a.ops || [];
@@ -151,15 +154,17 @@ KY_DO.lay = async function (b, a) {
 	const old = LY.def ? null : lyCopy(), was = lyCopy(), r = lyDoOps(ops); if (ops.every((o) => o.op === 'reset') && LY.def) return kyTx(b, '现在就是默认布局');
 	if (!r.ch) { kyCard(b, r.rows); return kyChips(b, r.rows.some((x) => x.bad) ? [['调整布局', () => lySheet()]] : []); }
 	await kyDo(b, '正在改', () => lySet(r.n));
-	const x = kyDid({ i: 'lay', n: '改面板布局', undo: async () => { await lySet(old); } }), pic = lyPic(was, LY.n, ops), z = LY.n, card = z.main.join() !== was.main.join() || z.hide.join() !== was.hide.join() || z.home.join() !== was.home.join(), pg = JSON.stringify(lySee(was, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : 'home';
-	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('去看看', pg) : innerWidth < 900 ? ['去看看', () => sideOpen(true)] : null]); if (pic) { x.card.insertAdjacentHTML('afterbegin', pic); axDown(true); }
+	const x = kyDid({ i: 'lay', n: '改面板布局', un: [['@lay', old]] }), pic = lyPic(was, LY.n, ops), z = LY.n, card = z.main.join() !== was.main.join() || z.hide.join() !== was.hide.join() || z.home.join() !== was.home.join(), pg = JSON.stringify(lySee(was, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : 'home';
+	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('去看看', pg) : innerWidth < 900 ? ['去看看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
 };
+const lkPut = (k, v) => (v == null ? store.del(k) : store.set(k, v));
+const lkDraw = () => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); };
+const lkBack = ([d, g]) => { lkPut('rp_dark', d); lkPut('rp_glass', g); lkDraw(); };
 KY_DO.look = async function (b, a) {
-	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass'), put = (k, v) => (v == null ? store.del(k) : store.set(k, v)), sys = () => matchMedia('(prefers-color-scheme: dark)').matches;
-	const draw = () => { const d = store.get('rp_dark'); R.classList.toggle('dark', d === '1' || (d == null && sys())); themeLabel(); lookApply(); };
+	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass');
 	const dk = R.classList.contains('dark'), N = { dark: '深色', light: '浅色', auto: '跟随系统', glass: '玻璃效果', plain: '简洁' }[a.w]; if (!N) return kyTx(b, '说「换成深色」「换成浅色」或者「跟随系统」');
 	if (a.w === 'dark' ? dk && od === '1' : a.w === 'light' ? !dk && od === '0' : a.w === 'auto' ? od == null : LOOK.glass() === (a.w === 'glass')) return kyTx(b, '现在就是' + N);
-	if (a.w === 'glass' || a.w === 'plain') store.set('rp_glass', a.w === 'glass' ? '1' : '0'); else put('rp_dark', a.w === 'dark' ? '1' : a.w === 'light' ? '0' : null); draw();
-	const x = kyDid({ i: 'look', n: '换成' + N, undo: async () => { put('rp_dark', od); put('rp_glass', og); draw(); } }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
+	if (a.w === 'glass' || a.w === 'plain') store.set('rp_glass', a.w === 'glass' ? '1' : '0'); else lkPut('rp_dark', a.w === 'dark' ? '1' : a.w === 'light' ? '0' : null); lkDraw();
+	const x = kyDid({ i: 'look', n: '换成' + N, un: [['@look', [od, og]]] }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
 };
 LY.ok = lyCopy(); lyApply();

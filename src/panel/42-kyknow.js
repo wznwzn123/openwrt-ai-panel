@@ -52,11 +52,10 @@ function kbHtml(a) {
 	const inl = (t) => esc(t).replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)\s]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>'); let h = '', li = false;
 	for (const l of String(a || '').split('\n')) { const m = /^\s*(?:[-·]|(\d+)\.)\s+(.*)$/.exec(l); if (m) { if (!li) { h += '<ul>'; li = true; } h += `<li${m[1] ? ` data-n="${m[1]}"` : ''}>${inl(m[2])}</li>`; } else { if (li) { h += '</ul>'; li = false; } if (l.trim()) h += `<p>${inl(l)}</p>`; } } return h + (li ? '</ul>' : '');
 }
-function kbCard(b, x) {
-	const c = kyAdd(b, axEl('kycd kykb', `<h4>${esc(x.q)}</h4><div class="kbx">${kbHtml(x.a)}</div>`)), d = c.querySelector('.kbx');
-	if (d.scrollHeight > 250) { d.classList.add('cut'); const g = axEl('kybs', kyBt('看全部', () => axGrowBox(c, () => { d.classList.remove('cut'); g.remove(); }))); c.appendChild(g); } return c;
-}
-const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, () => { kyMe(x.q); kbCard(kyRow(), x); }]));
+const kbEl = (x) => axEl('kycd kykb', `<h4>${esc(x.q)}</h4><div class="kbx">${kbHtml(x.a)}</div>`);
+function kbCut(c) { const d = c.querySelector('.kbx'); d.classList.add('cut'); const g = axEl('kybs', kyBt('看全部', () => axGrowBox(c, () => { d.classList.remove('cut'); g.remove(); }))); c.appendChild(g); }
+function kbCard(b, x) { const c = kyAdd(b, kbEl(x)); if (c.querySelector('.kbx').scrollHeight > 250) kbCut(c); return c; }
+const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, Object.assign(() => { kyMe(x.q); kbCard(kyRow(), x); }, { _q: x.q })]));
 // 去资料库找：很像就直接答，有点像就列出来问，都不像回 false
 async function kbSay(b, q) {
 	const r = await kbAsk(q); if (kbSure(r)) { kbCard(b, r[0].x); const m = r.slice(1).filter((y) => y.s >= Math.max(0.3, r[0].s * 0.6)).slice(0, 2).map((y) => y.x); if (m.length) { kyAdd(b, axEl('kyh', '也可能是')); kbChips(b, m); } return true; }

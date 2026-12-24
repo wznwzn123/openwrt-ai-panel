@@ -152,7 +152,7 @@ $('lgInput').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 $('lgPw').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 function logout(msg) {
 	store.del('rp_token'); store.del('cmcp_token'); store.del('rp_lock'); store.del('rp_dev'); store.del('rp_host'); passClear(); luciForget();
-	try { pcClear(); } catch (e) {} // 12/02 记住的各页数据一起清掉
+	try { pcClear(); tkWipe(); } catch (e) {} // 12/02 记住的各页数据、说过的话一起清掉
 	token = null;
 	$('app').classList.add('hidden');
 	$('needcode').classList.add('hidden');
@@ -279,6 +279,7 @@ async function loadRole() {
 		// 路由器上这台手机有面板锁、手机上的设置却没了（被清掉）：按路由器的补回来（第 13 项）
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
+		tkRole(); // 6.7 对话记录按账号分开
 		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务到期了，续期以后才能用：在官网「我的路由器」申请续期，或者在这里输入续期码' : '这台路由器的托管服务停用了：请联系提供服务的人');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换
@@ -432,7 +433,7 @@ const LOCK_MIN = 5, LK_WIPE = 20;
 const LK = { on: false, entry: '', last: Date.now(), el: null, fpBusy: false, forgot: 0 };
 function lkCfg() { try { return JSON.parse(store.get('rp_lock') || 'null'); } catch (e) { return null; } }
 // 开了面板锁：App 里沿用到下次打开的通行证也删掉（每次打开都要解锁，12/02）
-const lkSave = (c) => { if (c) store.set('rp_lock', JSON.stringify(c)); else store.del('rp_lock'); if (c && c.on) try { localStorage.removeItem('rp_pass_app'); } catch (e) {} };
+const lkSave = (c) => { if (c) store.set('rp_lock', JSON.stringify(c)); else store.del('rp_lock'); if (c && c.on) try { localStorage.removeItem('rp_pass_app'); localStorage.removeItem('rp_talk'); } catch (e) {} };
 // 同一次使用中（没关掉 App）下拉刷新不用重新解锁：解锁后把「最近一次操作时间」记在会话存储里，
 // 关掉 App 就清空；一锁上马上删掉，所以锁着时刷新也绕不过去
 const lkSess = {

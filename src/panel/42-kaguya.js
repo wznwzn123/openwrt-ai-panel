@@ -52,7 +52,7 @@ const kyAv = (c) => `<span class="kyav ${c || ''}">${KY.img ? `<img src="${esc(K
 const kyBg = () => { const b = $('axList'); if (b) b.style.setProperty('--kyav', 'url("' + (KY.img || 'data:image/svg+xml,' + encodeURIComponent(KY_MOON.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))) + '")'); if (b) b.classList.toggle('kyim', !!KY.img); };
 function kyFace() { kyBg(); document.querySelectorAll('.kyav').forEach((e) => { e.innerHTML = KY.img ? `<img src="${esc(KY.img)}" alt="">` : KY_MOON; }); }
 function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第几条后面，整页重画时照原样放回去
-	KY.l.push({ at: AX.l.length, el }); const box = $('axList'), hi = box && box.querySelector('.kyhome');
+	KY.l.push({ at: AX.l.length, el, ts: Date.now() }); tkLater(5000); const box = $('axList'), hi = box && box.querySelector('.kyhome');
 	if (hi) hi.remove();
 	if (box && AX.view === 'chat') { box.appendChild(axIn(el)); axDown(true); }
 	const nb = document.querySelector('#p-aic .axhead [data-ax="new"]'); if (nb) nb.classList.remove('hidden');
@@ -64,7 +64,7 @@ function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" dat
 const kyOff = (e) => { if (RM() || !e.animate || !e.isConnected) return e.remove(); e.classList.add('kygo'); const h = e.offsetHeight + 'px', a = e.animate([{ opacity: 1, height: h, marginBottom: 0 }, { opacity: 0, height: h, marginBottom: 0, offset: 0.55 }, { opacity: 0, height: 0, marginBottom: '-8px' }], { duration: 300, easing: MXE }); a.onfinish = a.oncancel = () => e.remove(); };
 const kyAdd = (b, e) => { while (b._to) b = b._to; const go = b.querySelector(':scope>.kygo'); if (go) go.remove(); if (b._lz) { b._lz = false; b = b._to = kyRow(); } b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
 const kyTx = (b, t) => kyAdd(b, axEl('kysay', esc(t)));
-const kyBt = (t, f, p) => { const i = ++KY.fi; KY.fn[i] = f; return `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ky="${i}">${esc(t)}</button>`; };
+const kyBt = (t, f, p) => { const i = ++KY.fi; KY.fn[i] = f; return `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ky="${i}"${f._p ? ` data-p="${esc(f._p)}"` : f._q ? ` data-q="${esc(f._q)}"` : ''}>${esc(t)}</button>`; };
 // 正在做的那一行：转圈和字，做完打勾留着（log）或者收掉
 async function kyDo(b, t, p, keep) {
 	const e = kyAdd(b, axEl('kyst', `<i class="run"></i><span>${esc(t)}</span>`)); let ok = true;
@@ -73,12 +73,14 @@ async function kyDo(b, t, p, keep) {
 	}
 }
 // 结果卡片。行：{ ok | bad, t, s, sub, bar: 0–1, mono }；按钮：[字, 做什么, 主要]
-function kyCard(b, rows, btns, cls) {
-	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}"${r.sec ? ' data-sec="没带"' : ''}>${esc(r.s)}</span>` : ''}</div>`).join('');
-	return kyAdd(b, axEl('kycd' + (cls ? ' ' + cls : ''), h + ((btns || []).filter(Boolean).length ? `<div class="kybs">${btns.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join('')}</div>` : '')));
+const kyCard = (b, rows, btns, cls) => kyAdd(b, kyCardEl(rows, btns, cls));
+function kyCardEl(rows, btns, cls) {
+	const h = rows.filter(Boolean).map((r) => `<div class="kyl">${r.ok ? `<i class="ok">${axSvg('ok', 3.4)}</i>` : r.bad ? `<i class="bad">${axSvg('no', 3.4)}</i>` : r.gone ? `<i class="gone">${axSvg('ok', 3.4)}</i>` : ''}<div class="kyt${r.bar != null ? ' n' : ''}"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>${r.bar != null ? `<span class="kybar"><i style="width:${Math.max(3, Math.round(r.bar * 100))}%"></i></span>` : ''}${r.s != null && r.s !== '' ? `<span class="kyv${r.mono ? ' mono' : ''}"${r.sec ? ' data-sec="没带"' : ''}>${esc(r.s)}</span>` : ''}</div>`).join('');
+	return axEl('kycd' + (cls ? ' ' + cls : ''), h + ((btns || []).filter(Boolean).length ? `<div class="kybs">${btns.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join('')}</div>` : ''));
 }
 const kyChips = (b, l) => (l.filter(Boolean).length ? kyAdd(b, axEl('kych', l.filter(Boolean).map((x) => kyBt(x[0], x[1], x[2])).join(''))) : null);
-const kyGo = (t, p, f) => [t, () => (f ? f() : go(p))];
+const kySayB = (t, s) => [t, Object.assign(() => kyHear(s), { _q: s })]; // 点了等于说这一句
+const kyGo = (t, p, f) => [t, Object.assign(() => (f ? f() : go(p)), f ? {} : { _p: p })];
 
 /* ---- 问清楚 ---- */
 // 点按钮、打字回答都行：「第二个」「都停」「客厅那台」。hear 回 undefined = 这句不是在回答
@@ -147,13 +149,26 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+function kyDid(x) { x.t = Date.now(); KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
 async function kyUndo(x) {
 	if (x.off) return; x.off = true;
-	try { await x.undo(); } catch (e) { x.off = false; throw e; }
-	if (x.card && x.card.isConnected) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
+	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
+	if (x.card) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
+	tkUndone(x);
 }
 const kyUn = (x) => ['撤销', () => kyUndo(x)];
+// 撤销要做的几步：写成「接口 + 参数」，存得下来，刷新以后 10 分钟内照样能撤（42-ktalk.js）。@ 开头的不是路由器接口
+const KY_US = {
+	'@node': async (a) => { await tool('switch_proxy', a); const g = KY.groups.find((x) => x.name === a.group); if (g) g.now = a.node; ncStale(); },
+	'@lay': (l) => lySet(l), '@look': (a) => lkBack(a),
+};
+async function kyStep([m, a]) {
+	if (KY_US[m]) return KY_US[m](a);
+	if (m === 'pause_set' && !(a.until * 1000 > Date.now())) a = { mac: a.mac, resume: true }; // 原来没停、原来停到的时间也过了：放开
+	const r = await P(m, a, 30000);
+	if (m === 'pause_set') PZ = r; else if (m === 'rl_set') DRL = r; else if (m === 'set_mode') applyMode(a.mode); else if (m === 'dev_rename') await kyLoad(true);
+	return r;
+}
 
 /* ---- 每件事怎么做 ---- */
 const kyRate = (r) => { const o = {}; const k = Math.round(r.v * 1000); if (r.up && !r.dn) o.up = k; else if (r.dn && !r.up) o.down = k; else o.down = o.up = k; return o; };
@@ -289,7 +304,7 @@ const KY_DO = {
 		if (me && !(await kyOk(b, '暂停你正在用的这台手机', '面板也会打不开，用手机流量还能打开', '暂停'))) return false;
 		if (!me && l.length > 3 && !(await kyOk(b, '暂停 ' + l.length + ' 台设备上网', kyNs(l), '暂停'))) return false;
 		await kyDo(b, '正在暂停', async () => { for (const m of l) PZ = await P('pause_set', { mac: m, name: kyDev(m).name || undefined, until: u }); });
-		const x = kyDid({ i: 'pause', dev: l, n: '暂停 ' + kyNs(l), undo: async () => { for (const [m, o] of old) PZ = await P('pause_set', o && o * 1000 > Date.now() ? { mac: m, until: o } : { mac: m, resume: true }); } });
+		const x = kyDid({ i: 'pause', dev: l, n: '暂停 ' + kyNs(l), un: old.map(([m, o]) => ['pause_set', { mac: m, until: o || 0 }]) });
 		const far = pzFar(u); x.card = kyCard(b, l.length > 3 ? [{ ok: 1, t: l.length + ' 台已暂停', s: kyWhen(u) }] : l.map((m) => ({ ok: 1, t: kyN(m) + ' 已暂停', s: kyWhen(u) })), [kyUn(x), far ? ['改成 30 分钟', () => kyFix(b, { t: { min: 30 } }, x)] : ['再加 30 分钟', () => kyFix(b, { add: 1, t: { min: 30 } }, x)]]);
 		x.until = u;
 	},
@@ -297,36 +312,36 @@ const KY_DO = {
 		PZ = await P('pause_list'); const l = a.dev, old = l.map((m) => [m, (PZ.devs[m] || {}).until]).filter((x) => x[1]), sch = l.filter((m) => (PZ.devs[m] || {}).on && !PZ.devs[m].until);
 		if (!old.length) { kyTx(b, sch.length ? kyNs(sch) + ' 现在是定时断网的时间' : kyNs(l) + ' 没有被暂停'); if (sch.length) kyChips(b, [['改定时', () => pauseSheet(kyDev(sch[0]))]]); return; }
 		await kyDo(b, '正在恢复', async () => { for (const [m] of old) PZ = await P('pause_set', { mac: m, resume: true }); });
-		const x = kyDid({ i: 'resume', dev: old.map((z) => z[0]), n: '恢复 ' + kyNs(old.map((z) => z[0])), undo: async () => { for (const [m, o] of old) if (o * 1000 > Date.now()) PZ = await P('pause_set', { mac: m, until: o }); } });
+		const x = kyDid({ i: 'resume', dev: old.map((z) => z[0]), n: '恢复 ' + kyNs(old.map((z) => z[0])), un: old.map(([m, o]) => ['pause_set', { mac: m, until: o }]) });
 		x.card = kyCard(b, old.slice(0, 6).map(([m]) => ({ ok: 1, t: kyN(m) + ' 能上网了' })), [kyUn(x)]);
 	},
 	async limit(b, a) {
 		DRL = await P('rl_get'); const c = DRL.caps; if (c && !c.ok) { kyTx(b, c.why); return; }
 		const r = kyRate(a.rate), old = a.dev.map((m) => [m, DRL.devs[m] || {}]);
 		await kyDo(b, '正在限速', async () => { for (const [m, o] of old) DRL = await P('rl_set', { mac: m, down: r.down != null ? r.down : o.down || 0, up: r.up != null ? r.up : o.up || 0, name: kyDev(m).name || undefined }, 20000); });
-		const x = kyDid({ i: 'limit', dev: a.dev, n: '限速 ' + kyNs(a.dev), undo: async () => { for (const [m, o] of old) DRL = await P('rl_set', { mac: m, down: o.down || 0, up: o.up || 0 }, 20000); } });
+		const x = kyDid({ i: 'limit', dev: a.dev, n: '限速 ' + kyNs(a.dev), un: old.map(([m, o]) => ['rl_set', { mac: m, down: o.down || 0, up: o.up || 0 }]) });
 		x.card = kyCard(b, a.dev.map((m) => ({ [DRL.bad ? 'bad' : 'ok']: 1, t: kyN(m), s: rlSub(m) })), [kyUn(x), DRL.caps && DRL.caps.warn ? ['直连网站限不住', () => rlSheet(kyDev(a.dev[0]))] : null]);
 	},
 	async unlimit(b, a) {
 		DRL = await P('rl_get'); const old = a.dev.map((m) => [m, DRL.devs[m]]).filter((x) => x[1]); if (!old.length) return kyTx(b, kyNs(a.dev) + ' 没有限速');
 		await kyDo(b, '正在取消', async () => { for (const [m] of old) DRL = await P('rl_set', { mac: m, down: 0, up: 0 }, 20000); });
-		const x = kyDid({ i: 'unlimit', dev: old.map((z) => z[0]), n: '取消限速', undo: async () => { for (const [m, o] of old) DRL = await P('rl_set', { mac: m, down: o.down || 0, up: o.up || 0, name: kyDev(m).name || undefined }, 20000); } });
+		const x = kyDid({ i: 'unlimit', dev: old.map((z) => z[0]), n: '取消限速', un: old.map(([m, o]) => ['rl_set', { mac: m, down: o.down || 0, up: o.up || 0, name: kyDev(m).name || undefined }]) });
 		x.card = kyCard(b, old.map(([m]) => ({ ok: 1, t: kyN(m) + ' 不限速了' })), [kyUn(x)]);
 	},
 	async bypass(b, a) {
 		if (!(await kyOk(b, kyNs(a.dev) + ' 不走代理', '国内网站和 App 正常，谷歌、YouTube 这些会打不开', '不走代理'))) return false;
 		let need = false; await kyDo(b, '正在改', async () => { for (const m of a.dev) { const d = kyDev(m), r = await P('black_set', { mac: m, ip: d.ip, name: d.name || undefined, on: true }); need = need || r.need_setup; } });
-		const x = kyDid({ i: 'bypass', dev: a.dev, n: kyNs(a.dev) + ' 不走代理', undo: async () => { for (const m of a.dev) await P('black_set', { mac: m, ip: kyDev(m).ip, on: false }); } });
+		const x = kyDid({ i: 'bypass', dev: a.dev, n: kyNs(a.dev) + ' 不走代理', un: a.dev.map((m) => ['black_set', { mac: m, ip: kyDev(m).ip, on: false }]) });
 		x.card = kyCard(b, a.dev.map((m) => ({ [need ? 'bad' : 'ok']: 1, t: kyN(m) + (need ? ' 还没生效' : ' 不走代理了') })), [need ? ['启用', blackSetup, 1] : null, kyUn(x)]);
 	},
 	async unbypass(b, a) {
 		await kyDo(b, '正在改', async () => { for (const m of a.dev) await P('black_set', { mac: m, ip: kyDev(m).ip, on: false }); });
-		const x = kyDid({ i: 'unbypass', dev: a.dev, n: kyNs(a.dev) + ' 恢复走代理', undo: async () => { for (const m of a.dev) await P('black_set', { mac: m, ip: kyDev(m).ip, name: kyDev(m).name || undefined, on: true }); } });
+		const x = kyDid({ i: 'unbypass', dev: a.dev, n: kyNs(a.dev) + ' 恢复走代理', un: a.dev.map((m) => ['black_set', { mac: m, ip: kyDev(m).ip, name: kyDev(m).name || undefined, on: true }]) });
 		x.card = kyCard(b, a.dev.map((m) => ({ ok: 1, t: kyN(m) + ' 走代理了' })), [kyUn(x)]);
 	},
 	async rename(b, a) {
 		const m = a.dev[0], d = kyDev(m), o = d.renamed ? d.name : ''; await kyDo(b, '正在改', () => P('dev_rename', { mac: m, name: a.name }));
-		const was = kyN(m), x = kyDid({ i: 'rename', dev: [m], n: '改名', undo: async () => { await P('dev_rename', { mac: m, name: o }); await kyLoad(true); } }); await kyLoad(true);
+		const was = kyN(m), x = kyDid({ i: 'rename', dev: [m], n: '改名', un: [['dev_rename', { mac: m, name: o }]] }); await kyLoad(true);
 		x.card = kyCard(b, [{ ok: 1, t: '改名叫 ' + a.name, s: '原来 ' + was }], [kyUn(x)]);
 	},
 	async best(b) {
@@ -348,7 +363,7 @@ const KY_DO = {
 		if (was === a.mode) return kyTx(b, '现在就是' + MODE[a.mode] + '模式');
 		if (a.mode !== 'rule' && !(await kyOk(b, '换成' + MODE[a.mode] + '模式', a.mode === 'global' ? '国内网站也走代理，可能变慢' : '都不走代理，海外网站会打不开', '换'))) return false;
 		await kyDo(b, '正在换', () => P('set_mode', { mode: a.mode })); applyMode(a.mode);
-		const x = kyDid({ i: 'mode', n: '换成' + MODE[a.mode] + '模式', undo: async () => { if (was) { await P('set_mode', { mode: was }); applyMode(was); } } });
+		const x = kyDid({ i: 'mode', n: '换成' + MODE[a.mode] + '模式', un: was ? [['set_mode', { mode: was }]] : [] });
 		x.card = kyCard(b, [{ ok: 1, t: MODE[a.mode] + '模式', s: MODE_DO[a.mode] }], [was ? kyUn(x) : null]);
 	},
 	async conns(b) { if (!(await kyOk(b, '断开所有连接', '正在下载的、打着的电话会断一下', '断开'))) return false; await kyDo(b, '正在断开', () => tool('close_connections', {})); kyCard(b, [{ ok: 1, t: '都断开了', s: 'App 会自己重连' }]); },
@@ -396,12 +411,12 @@ const KY_DO = {
 };
 async function kySwitch(b, g, n, cur) {
 	const was = g.now; await kyDo(b, '正在换到 ' + n.name, () => tool('switch_proxy', { group: g.name, node: n.name })); g.now = n.name; ncStale();
-	const x = kyDid({ i: 'tonode', n: '换到 ' + n.name, undo: async () => { await tool('switch_proxy', { group: g.name, node: was }); g.now = was; ncStale(); } });
+	const x = kyDid({ i: 'tonode', n: '换到 ' + n.name, un: [['@node', { group: g.name, node: was }]] });
 	x.card = kyCard(b, [{ ok: 1, t: n.name, sub: '原来 ' + was + (cur.delay > 0 ? ' ' + cur.delay + ' 毫秒' : ''), s: n.delay > 0 ? n.delay + ' 毫秒' : '' }], [kyUn(x)]);
 }
 async function kyLed(b, on) {
 	const s = await P('svcsw_get'); if (!s.led || !s.led.n) { kyTx(b, '这台路由器的灯控制不了'); return; } if (s.led.on === on) return kyTx(b, on ? '指示灯本来就开着' : '指示灯本来就关着');
-	await kyDo(b, on ? '正在开灯' : '正在关灯', () => P('svcsw_set', { led: { on } }, 30000)); const x = kyDid({ i: on ? 'ledon' : 'ledoff', n: on ? '开灯' : '关灯', undo: () => P('svcsw_set', { led: { on: !on } }, 30000) });
+	await kyDo(b, on ? '正在开灯' : '正在关灯', () => P('svcsw_set', { led: { on } }, 30000)); const x = kyDid({ i: on ? 'ledon' : 'ledoff', n: on ? '开灯' : '关灯', un: [['svcsw_set', { led: { on: !on } }]] });
 	x.card = kyCard(b, [{ ok: 1, t: on ? '指示灯开了' : '指示灯关了' }], [kyUn(x)]);
 }
 
@@ -483,7 +498,7 @@ const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'
 function kyHomeH() {
 	const cl = (pxAct() || {}).kind === 'clash', d = KY.devs.find((x) => devKind(x) === 'tablet') || KY.devs.find((x) => /^(?:console|tv)$/.test(devKind(x)));
 	const q = KY_Q.filter((x) => kyCan(x[0]) && (x[0] !== 'best' || cl)).map((x) => [x[0] === 'pause' ? (d ? '暂停 ' + (d.name || d.ip) : '') : x[1], x[2]]).filter((x) => x[0]).slice(0, 6);
-	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
+	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
 }
 const kyTodoH = () => (KY.todo || []).slice(0, 1).map((x) => `<div class="kytodo"><div><b>${esc(x.t)}</b>${x.s ? `<span class="ell">${esc(x.s)}</span>` : ''}</div>${kyBt(x.b, x.f)}</div>`).join('');
 async function kyHome() { // 那行状态、要处理的事：先显示上次的，读到了换上

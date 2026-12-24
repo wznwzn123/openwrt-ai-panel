@@ -44,7 +44,7 @@ const KY_SAY = {
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
 	const G = [['看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
-	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return [s, () => kyHear(s)]; })); } });
+	kyTx(b, '点一句试试，也可以换着说法说'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return kySayB(s, s); })); } });
 	kyAdd(b, axEl('kyh', '还能')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
 // 像在问东西（不是叫她做事、不是一两个字）：没听懂时才去资料库找
@@ -236,10 +236,15 @@ async function kyCmd(id) {
 }
 
 /* ---- かぐや 自己的设置（点头像）---- */
+// 这几块「设置」里也用（42-kset.js）
+const kySayRows = () => { const c = KY.cfg, own = axOwn(); return `${(c.say || []).map((x) => `<button class="file" type="button" ${own ? `data-e="${esc(x.id)}"` : `data-r="${esc(x.id)}"`}><div><b class="ell">${esc(x.say[0])}</b><span class="muted ell">${esc(x.acts.map((a) => (kyActN(a) + ' ' + kyActS(a)).trim()).join('，'))}</span></div><span class="muted">›</span></button>`).join('')}${own ? '<button class="file" type="button" data-s="new"><div><b class="kybl">教一句新的</b></div><span class="muted">＋</span></button>' : (c.say || []).length ? '' : '<div class="empty">主账号还没教过</div>'}`; };
+const kyCmdRows = () => Object.entries(KY.cfg.cmds || {}).map(([k, x]) => `<button class="file" type="button" data-c="${esc(k)}"><div><b class="ell">${esc(x.n)}</b><span class="muted">${x.ask ? '每次先问' : '直接运行'}</span></div><span class="muted">›</span></button>`).join('');
+const kyImgPut = (t, img) => busy(t, async () => { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { img }, 30000), { me }); KY.img = img; if (KY.setDraw) KY.setDraw(); toast(img ? '头像换好了' : '换回来了'); });
+function kyImgPick(t) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,.heic,.heif'; KY.pk = i; i.onchange = () => { KY.pk = null; if (i.files[0]) busy(t, async () => { const u = await mpAvatar(i.files[0]); await kyImgPut(t, u); }); }; i.click(); }
 function kySet() {
 	const own = axOwn(), h = () => { const c = KY.cfg, cur = AX.d && AX.d.cur && (AX.d.list || []).find((x) => x.v === AX.d.cur); return `<div class="kypf">${kyAv('k')}<b>かぐや</b>${own ? `<button class="btn sm" type="button" data-s="img">换头像</button>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">用回原来的</button>' : ''}` : ''}</div>
-		<h4 class="kyh4">自己教的话</h4><section class="card list kyc" data-key="say">${(c.say || []).map((x) => `<button class="file" type="button" ${own ? `data-e="${esc(x.id)}"` : `data-r="${esc(x.id)}"`}><div><b class="ell">${esc(x.say[0])}</b><span class="muted ell">${esc(x.acts.map((a) => (kyActN(a) + ' ' + kyActS(a)).trim()).join('，'))}</span></div><span class="muted">›</span></button>`).join('')}${own ? '<button class="file" type="button" data-s="new"><div><b class="kybl">教一句新的</b></div><span class="muted">＋</span></button>' : (c.say || []).length ? '' : '<div class="empty">主账号还没教过</div>'}</section>
-		${own && Object.keys(c.cmds || {}).length ? `<h4 class="kyh4">自己写的命令</h4><section class="card list kyc" data-key="cmds">${Object.keys(c.cmds).map((k) => `<button class="file" type="button" data-c="${k}"><div><b class="ell">${esc(c.cmds[k].n)}</b><span class="muted">${c.cmds[k].ask ? '每次先问' : '直接运行'}</span></div><span class="muted">›</span></button>`).join('')}</section>` : ''}
+		<h4 class="kyh4">自己教的话</h4><section class="card list kyc" data-key="say">${kySayRows()}</section>
+		${own && Object.keys(c.cmds || {}).length ? `<h4 class="kyh4">自己写的命令</h4><section class="card list kyc" data-key="cmds">${kyCmdRows()}</section>` : ''}
 		${own ? `<h4 class="kyh4">听不懂时</h4><section class="card list kyc"><button class="file" type="button" data-s="ai"><div><b>交给</b></div><span class="muted ell">${esc(cur && c.ai !== false ? cur.n : cur ? '不交给 AI' : '还没接')} ›</span></button></section>` : ''}<button class="btn" type="button" data-s="help" style="width:100%;margin-top:14px">能说什么</button>`; };
 	return modal(`<div class="sheethead"><h3>かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); kyFace(); };
@@ -247,33 +252,31 @@ function kySet() {
 			const t = e.target.closest('button'); if (!t) return; const d = t.dataset, s = d.s;
 			if (d.e) return kyTeach(KY.cfg.say.find((x) => x.id === d.e)); if (d.r) { close(null); return kyRun(KY.cfg.say.find((x) => x.id === d.r).acts); } if (d.c) return kyCmd(d.c);
 			if (s === 'new') return kyTeach({}); if (s === 'ai') { close(null); return kyAiSheet(); } if (s === 'help') { close(null); return kyHelp(kyRow()); }
-			const put = (img) => busy(t, async () => { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', { img }, 30000), { me }); KY.img = img; KY.setDraw(); toast(img ? '头像换好了' : '换回来了'); });
-			if (s === 'noimg') return put('');
-			if (s === 'img') { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,.heic,.heif'; KY.pk = i; i.onchange = () => { KY.pk = null; if (i.files[0]) busy(t, async () => { const u = await mpAvatar(i.files[0]); await put(u); }); }; i.click(); }
+			if (s === 'noimg') return kyImgPut(t, ''); if (s === 'img') return kyImgPick(t);
 		};
 	}).then(() => { KY.setDraw = null; });
 }
 
 /* ---- 听不懂时交给哪个 AI、哪个模型、想多深（效果图-换模型.png）---- */
-function kyAiSheet() {
+function kyAiSheet(sub) { // sub：从「设置」里点进来的，只留用哪家
 	const h = () => {
 		const d = AX.d, off = KY.cfg.ai === false || !d.cur, x = !off && (d.list || []).find((y) => y.v === d.cur), rd = (on) => `<i class="kyrd${on ? ' on' : ''}">${axSvg('ok', 3.4)}</i>`;
 		return `<section class="card list kyc"><button class="file" type="button" data-u=""><div class="kyrw">${rd(off)}<div><b>不交给 AI</b><span class="muted">只做我认得的话</span></div></div></button>${(d.list || []).map((y) => `<button class="file" type="button" data-u="${y.v}"><div class="kyrw">${rd(!off && y.v === d.cur)}<div><b>${esc(y.n)}</b><span class="muted ell">${esc(y.lost ? '要重新填' : y.model || '')}</span></div></div></button>`).join('')}<button class="file" type="button" data-k="add"><div><b class="kybl">加一家</b></div><span class="muted">＋</span></button></section>
-		${x && !x.lost ? `<h4 class="kyh4">${esc(x.n)}</h4><section class="card list kyc"><button class="file" type="button" data-k="model"><div><b>模型</b></div><span class="muted ell">${esc(x.model)} ›</span></button>${(x.efs || []).length ? `<div class="kyef"><b>思考强度</b><div class="kyseg" style="--n:${x.efs.length + 1}">${[''].concat(x.efs).map((e) => `<button type="button" data-ef="${e}" class="chip${(x.ef || '') === e ? ' on' : ''}">${esc(e === 'off' ? '关' : e === 'on' ? '开' : axEfT(e))}</button>`).join('')}</div></div>` : ''}</section>` : ''}
+		${!sub && x && !x.lost ? `<h4 class="kyh4">${esc(x.n)}</h4><section class="card list kyc"><button class="file" type="button" data-k="model"><div><b>模型</b></div><span class="muted ell">${esc(x.model)} ›</span></button>${ksEf(x)}</section>` : ''}
 		${!off ? `<section class="card kyc"><label class="kyck1"><b>常用的话かぐや直接做</b><span class="sw"><input type="checkbox" data-first${KY.cfg.first !== false ? ' checked' : ''} aria-label="常用的话かぐや直接做"><i></i></span></label></section>` : ''}
-		<section class="card list kyc"><button class="file" type="button" data-k="mode"><div><b>AI 能做什么</b></div><span class="muted">${esc(axModeT(d.mode))} ›</span></button><button class="file" type="button" data-k="cap"><div><b>每天最多用</b></div><span class="muted">${d.cap ? axWan(d.cap) + ' token' : '不限'} ›</span></button>${axCon() ? '<button class="file" type="button" data-k="claude"><div><b>用 Claude 打开</b></div><span class="muted">›</span></button>' : ''}</section>`;
+		${sub ? '' : `<section class="card list kyc"><button class="file" type="button" data-k="mode"><div><b>AI 能做什么</b></div><span class="muted">${esc(axModeT(d.mode))} ›</span></button><button class="file" type="button" data-k="cap"><div><b>每天最多用</b></div><span class="muted">${d.cap ? axWan(d.cap) + ' token' : '不限'} ›</span></button>${axCon() ? '<button class="file" type="button" data-k="claude"><div><b>用 Claude 打开</b></div><span class="muted">›</span></button>' : ''}</section>`}`;
 	};
 	const set = async (a) => { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', a), { me }); };
-	return modal(`<div class="sheethead"><h3>听不懂时交给</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
+	return modal(`<div class="sheethead"><h3>${sub ? '用哪家' : '听不懂时交给'}</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'), dr = () => { if (B0.isConnected) B0.innerHTML = h(); axDraw(); };
 		B0.addEventListener('change', (e) => { if ('first' in e.target.dataset) { const v = e.target.checked; set({ first: v }).then(dr, (x) => { e.target.checked = !v; toast(x.message, true); }); } });
 		B0.addEventListener('click', async (e) => {
 			const t = e.target.closest('button'); if (!t) return; const d = t.dataset, x = (AX.d.list || []).find((y) => y.v === AX.d.cur);
-			if ('u' in d) return busy(null, async () => { if (!d.u) await set({ ai: false }); else { const y = AX.d.list.find((z) => z.v === d.u); if (y.lost) { close(null); return d.u === 'gpt' ? axGpt() : axKey(d.u); } if (d.u !== AX.d.cur) AX.d = await P('aic_use', { v: d.u }, 20000); if (KY.cfg.ai === false) await set({ ai: true }); } dr(); const o = B0.querySelector('.kyrd.on'); if (o) o.classList.add('dr'); });
-			if (d.k === 'add') { close(null); return aiLink(); }
+			if ('u' in d) return busy(null, async () => { if (!d.u) await set({ ai: false }); else { const y = AX.d.list.find((z) => z.v === d.u); if (y.lost) { close('link'); return d.u === 'gpt' ? axGpt() : axKey(d.u); } if (d.u !== AX.d.cur) AX.d = await P('aic_use', { v: d.u }, 20000); if (KY.cfg.ai === false) await set({ ai: true }); } dr(); const o = B0.querySelector('.kyrd.on'); if (o) o.classList.add('dr'); });
+			if (d.k === 'add') { close('link'); return aiLink(); }
 			if (d.k === 'model') { await axModel(x.v); return dr(); }
 			if (d.k === 'mode') { close(null); return axMode(); } if (d.k === 'cap') { await axCap(); return dr(); } if (d.k === 'claude') { close(null); return axClaude(); }
-			if ('ef' in d && d.ef !== (x.ef || '')) { B0.querySelectorAll('[data-ef]').forEach((y) => y.classList.toggle('on', y === t)); await busy(null, async () => { const r = await P('aic_eff', { v: x.v, e: d.ef }, 100000); AX.d = r; AX.use = r.use; toast(d.ef ? '换好了 刚试了一次' + (r.rt == null ? '' : r.rt > 0 ? ' 想了 ' + r.rt + ' token' : ' 没有想') : '改回自动'); }); dr(); }
+			if ('ef' in d) return void ksEff(B0, t, x, d.ef, dr);
 		});
 	});
 }

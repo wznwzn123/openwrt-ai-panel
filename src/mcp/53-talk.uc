@@ -30,7 +30,7 @@ function tk_walk(x, V, d) { // 只留字、数、真假、列表和对象；字�
 	if (t == 'string') return tk_str(x, V);
 	if (t == 'int' || t == 'double' || t == 'bool') return x;
 	if (d > 5) return null;
-	if (t == 'array') return map(slice(x, 0, 80), (y) => tk_walk(y, V, d + 1));
+	if (t == 'array') return map(slice(x, 0, d ? 80 : 600), (y) => tk_walk(y, V, d + 1));
 	if (t == 'object') { let o = {}, n = 0; for (let k in x) { if (++n > 24) break; if (length(k) <= 8) o[k] = tk_walk(x[k], V, d + 1); } return o; }
 	return null;
 }
@@ -100,7 +100,7 @@ function tk_get(uid, q) { // 拿几份回来解开；解不开的（钥匙换过
 function tk_aix(x) {
 	if (x.r == 'u') return { r: 'u', t: x.t, ...(length(x.a ?? []) ? { a: map(x.a, (f) => ({ n: f.n, k: f.k })) } : {}) };
 	if (x.r == 't') return { r: 't', name: x.name, b: x.b, ok: x.ok, ms: x.ms };
-	if (x.r == 'e') return { r: 'e', t: x.t, d: x.d };
+	if (x.r == 'e') return { r: 'e', t: x.t, d: x.d, ...(x.tk ? { tk: x.tk } : {}) };
 	let o = { r: 'a' }; for (let k in ['t', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk']) if (x[k] != null) o[k] = x[k];
 	if (length(x.c ?? [])) o.c = length(x.c);
 	return o;

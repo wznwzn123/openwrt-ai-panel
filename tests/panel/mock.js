@@ -171,6 +171,9 @@ function respond(method, p) {
 	case 'tools/call': return { content: [{ type: 'text', text: p.name === 'list_services' ? '服务 | 自启 | 状态\nopenclash | 是 | 运行中\nclaude-mcp | 是 | 运行中\ndnsmasq | 是 | 运行中' : '好的：' + p.name }] };
 	}
 	switch (m) {
+	// 6.7 对话记录：默认当成没存云端的（tests/panel/talk.js 用 talkmock.js 那个有云端的）
+	case 'talk_sync': return { on: false, u: null, now: Math.floor(Date.now() / 1000), put: p.put || [] };
+	case 'talk_old': return { l: [], first: 0 }; case 'talk_clear': return { ok: true, cs: 0 }; case 'talk_set': return { on: !!(p && p.on) };
 	// 6.0 第 6、13 项：手机钥匙 + 通行证、面板锁（模拟路由器：钥匙和通行证都认，锁屏密码看 PASSM.pin）
 	case 'pass_login': PASSM.logins++; return { dev: 'abcd1234.' + 'k'.repeat(32), id: 'abcd1234', name: p.name || '手机' };
 	case 'pass_new': {
