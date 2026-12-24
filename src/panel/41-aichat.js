@@ -174,7 +174,7 @@ function axStepRow(x) {
 const axNear = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
 const axDown = (smooth) => requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth && !RM() ? 'smooth' : 'auto' }));
 const axIn = (el) => { if (!RM() && el.animate) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: MXE }); return el; };
-// 卡片高度从旧的平滑变到新的（下面的东西跟着移，不是一下子顶开）
+// 卡片高度从旧的平滑变到新的（下面的东西跟着移，不是一下子顶开）。只给聊天里的卡片用：弹窗里的内容 39-motion.js 自己会过渡，两套叠着动完会跳一下
 function axGrowBox(el, fn) {
 	const h0 = el.isConnected ? el.offsetHeight : 0; fn(); const h1 = el.offsetHeight;
 	if (h0 && h1 !== h0 && el.animate && !RM()) { el.style.overflow = 'hidden'; const a = el.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: MXE }); a.onfinish = a.oncancel = () => { el.style.overflow = ''; }; }
@@ -628,7 +628,7 @@ function axHist() {
 $('p-aic').addEventListener('click', (e) => {
 	const rm = e.target.closest('[data-axrm]'); if (rm) return axRm(+rm.dataset.axrm);
 	const an = e.target.closest('[data-axa]'); if (an) return void axAnswer(an);
-	const im = e.target.closest('.axim img'); if (im) { const w = axEl('modal axbig', `<img src="${esc(im.src)}" alt="">`); w.onclick = () => w.remove(); document.body.appendChild(w); return; }
+	const im = e.target.closest('.axim img'); if (im) { const w = axEl('modal axbig', `<img src="${esc(im.src)}" alt="">`); w.onclick = () => { if (RM() || !w.animate) return w.remove(); w.onclick = null; w.classList.add('closing'); w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); w.lastChild.animate([{ transform: 'none' }, { transform: 'scale(.94)' }], { duration: 240, easing: MXE, fill: 'forwards' }); setTimeout(() => w.remove(), 250); }; document.body.appendChild(w); if (!RM() && w.animate) w.lastChild.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: MXE }); return; }
 	const b = e.target.closest('[data-ax]'); if (!b) return;
 	const k = b.dataset.ax;
 	if (k === 'send') return void axSend();

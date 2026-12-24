@@ -60,14 +60,16 @@ function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第�
 const kyMe = (t) => { KY.said = t; kyPut(axEl('chrow me', `<div class="chbub">${esc(t)}</div>`)); };
 function kyRow() { const el = axEl('kyr', `<button type="button" class="kyw" data-kys="set" aria-label="かぐや">${kyAv('m')}</button><div class="kyb"></div>`); kyPut(el); return el.lastElementChild; }
 // 她问了、用户打字回答的：后面的结果另起一行，排在那句回答下面（_lz 由 kyHear 标上；没有东西要加就不起空行）
-const kyAdd = (b, e) => { while (b._to) b = b._to; if (b._lz) { b._lz = false; b = b._to = kyRow(); } b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
+// 转圈那行做完：淡出收起；这时有新内容就直接占它的位置，下面不跳
+const kyOff = (e) => { if (RM() || !e.animate || !e.isConnected) return e.remove(); e.classList.add('kygo'); const h = e.offsetHeight + 'px', a = e.animate([{ opacity: 1, height: h, marginBottom: 0 }, { opacity: 0, height: h, marginBottom: 0, offset: 0.55 }, { opacity: 0, height: 0, marginBottom: '-8px' }], { duration: 300, easing: MXE }); a.onfinish = a.oncancel = () => e.remove(); };
+const kyAdd = (b, e) => { while (b._to) b = b._to; const go = b.querySelector(':scope>.kygo'); if (go) go.remove(); if (b._lz) { b._lz = false; b = b._to = kyRow(); } b.appendChild(axIn(e)); if (b.isConnected) axDown(true); return e; };
 const kyTx = (b, t) => kyAdd(b, axEl('kysay', esc(t)));
 const kyBt = (t, f, p) => { const i = ++KY.fi; KY.fn[i] = f; return `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ky="${i}">${esc(t)}</button>`; };
 // 正在做的那一行：转圈和字，做完打勾留着（log）或者收掉
 async function kyDo(b, t, p, keep) {
 	const e = kyAdd(b, axEl('kyst', `<i class="run"></i><span>${esc(t)}</span>`)); let ok = true;
 	try { return await (typeof p === 'function' ? p(e) : p); } catch (x) { ok = false; throw x; } finally {
-		if (keep && ok) { e.classList.add('ok'); e.firstElementChild.outerHTML = `<i class="ok">${axSvg('ok', 3.4)}</i>`; } else if (keep) { e.firstElementChild.outerHTML = `<i class="bad">${axSvg('no', 3.4)}</i>`; } else e.remove();
+		if (keep && ok) { e.classList.add('ok'); e.firstElementChild.outerHTML = `<i class="ok">${axSvg('ok', 3.4)}</i>`; } else if (keep) { e.firstElementChild.outerHTML = `<i class="bad">${axSvg('no', 3.4)}</i>`; } else kyOff(e);
 	}
 }
 // 结果卡片。行：{ ok | bad, t, s, sub, bar: 0–1, mono }；按钮：[字, 做什么, 主要]

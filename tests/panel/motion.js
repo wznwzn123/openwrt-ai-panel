@@ -353,6 +353,48 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		if (!rm) { await page.waitForTimeout(500); ok('动完不留东西（没有多出来的残影、没有写死的高度）', await page.evaluate(() => !document.querySelector('#pushCard .mxg') && !document.querySelector('#pushCard').style.height)); }
 		await ctx.close();
 	}
+	// 6.7 かぐや 的页面：话和卡片淡入、转圈那行不是一下子没了、看全部和确认框平滑、思考强度白块滑过去、勾画出来、删掉一句话收起、图片放大和关掉
+	for (const rm of [false, true]) {
+		const T = 'かぐや ' + (rm ? '减少动态效果：' : ''), K = { say: [{ id: 'a1', say: ['我要睡了', '睡觉模式'], acts: [{ i: 'pause', dev: ['AA:BB:CC:00:00:01'] }] }], first: true, ai: true, city: '台北市|25.05|121.53', av: null, me: null, cmds: {}, shell: true };
+		const pub = { cur: null, list: [{ v: 'deepseek', n: 'DeepSeek', model: 'deepseek-flash', k4: '1234', ef: 'low', efs: ['off', 'low', 'high', 'max'] }, { v: 'kimi', n: 'Kimi', model: 'kimi-k3', k4: '5678', ef: null, efs: [] }], cap: 1e6, use: 0, mode: 'ask', shell: true, hist: [], run: null, hosted: false };
+		const { ctx, page, st } = await setup(browser, { rm, over: { 'panel/whoami': () => ({ ...respond('panel/whoami', {}), ai: true }), 'panel/kg_get': () => K, 'panel/kg_set': () => K, 'panel/kg_faq': () => ({ none: true }), 'panel/aic_get': () => pub, 'panel/aic_eff': (p) => { pub.list[0].ef = p.e || null; return { ...pub, rt: 200 }; }, 'panel/aic_use': (p) => { pub.cur = p.v; return pub; } } });
+		await ctx.route(/open-meteo\.com|wikipedia\.org/, async (r) => { await new Promise((z) => setTimeout(z, 500)); return r.abort(); });
+		await page.addInitScript(() => { for (const [k, v] of Object.entries({ rp_ai: '1', rp_aic1: '1', rp_axv: '1', rp_tour: '99' })) localStorage.setItem(k, v); });
+		const open = async () => { await page.goto('http://panel.test/panel/?p=main'); await page.waitForTimeout(1500); await page.evaluate(() => document.querySelector('#sidenav button[data-p="aic"]').click()); await page.waitForTimeout(1300); }; await open();
+		const say = async (t, ms) => { await page.fill('#axText', t); await page.click('#axSend'); if (ms) await page.waitForTimeout(ms); };
+		// 每一帧量一次：做一件事（点一下）以后 ms 毫秒里 expr 的值
+		const rec = (sel, expr, ms, out) => page.evaluate(([sel, expr, ms, out]) => new Promise((z) => { const g = new Function('return (' + expr + ')'), L = [], t0 = performance.now(), f = () => { L.push(g()); if (performance.now() - t0 < ms) requestAnimationFrame(f); else z(L); }; L.push(g()); if (sel) [...document.querySelectorAll(sel)].pop().click(); requestAnimationFrame(f); }), [sel, expr, ms, out]);
+		const steps = (L) => new Set(L.map((x) => Math.round(x * 10))).size, smooth = (L) => { const a = L[0], b = L[L.length - 1], d = Math.abs(b - a), mv = Math.max(...L.slice(1).map((y, i) => Math.abs(y - L[i]))); return rm ? d > 10 && steps(L) <= 3 : d > 10 && steps(L) >= 7 && mv < d * 0.6; }, S = (L) => [...new Set(L.map((x) => Math.round(x)))].join(' ');
+		// 一句话进来：淡入
+		await page.fill('#axText', '你好'); let L = await rec('#axSend', "+(getComputedStyle(document.querySelector('#axList .me:last-of-type')||[...document.querySelectorAll('#axList .me')].pop()||document.body).opacity)", 420);
+		ok(T + (rm ? '自己说的话直接出现' : '自己说的话淡入，不是一下子冒出来'), rm ? steps(L.slice(2)) === 1 : L.some((x) => x > 0.05 && x < 0.95) && L[L.length - 1] === 1, S(L.map((x) => x * 100)));
+		await page.waitForTimeout(700);
+		// 转圈那行做完：有新内容就占它的位置，没一下子塌下去再顶开
+		await say('今天天气怎么样', 250); const y0 = await page.evaluate(() => { const e = [...document.querySelectorAll('#axList .kyst')].pop(); return e ? Math.round(e.getBoundingClientRect().top - document.getElementById('axList').getBoundingClientRect().top) : -1; });
+		L = await rec(null, "(()=>{const b=[...document.querySelectorAll('#axList .kyr')].pop().lastElementChild;return b.offsetHeight})()", 1300); const y1 = await page.evaluate(() => { const b = [...document.querySelectorAll('#axList .kyr')].pop().lastElementChild; return { y: Math.round(b.firstElementChild.getBoundingClientRect().top - document.getElementById('axList').getBoundingClientRect().top), st: b.querySelectorAll('.kyst').length }; });
+		ok(T + '转圈那行：结果出来占它的位置，不留东西', y0 >= 0 && Math.abs(y1.y - y0) <= 7 && !y1.st && Math.min(...L) >= 20, JSON.stringify([y0, y1, S(L)]));
+		// 看全部
+		await say('AI 版和本地版有什么区别', 1300); L = await rec('#axList .kbx.cut + .kybs .btn', "[...document.querySelectorAll('#axList .kykb')].pop().offsetHeight", 600); ok(T + (rm ? '「看全部」直接展开' : '「看全部」卡片平滑变高'), smooth(L), S(L));
+		// 确认框点取消
+		await say('重启路由器', 1300); L = await rec('#axList .axok .btngrid .btn:first-child', "[...document.querySelectorAll('#axList .axok')].pop().offsetHeight", 600); ok(T + (rm ? '确认框直接收成一行' : '确认框平滑收成一行'), smooth(L), S(L));
+		// 思考强度的白块
+		pub.cur = 'deepseek'; await open(); await page.click('#axBody .axmd'); await page.waitForSelector('.modal .kyseg .segthumb'); await page.waitForTimeout(700);
+		st.delay = 1000; const X = "document.querySelector('.modal .kyseg .segthumb').getBoundingClientRect().left"; // 真的要向厂家试一次，几秒才回来
+		 L = await rec('.modal .kyseg [data-ef="max"]', X, 700); ok(T + (rm ? '思考强度白块直接到位' : '思考强度白块滑过去'), rm ? steps(L) <= 3 : steps(L) >= 6, S(L));
+		await page.waitForTimeout(1400); st.delay = 30; const sg = await page.evaluate(() => { const b = document.querySelector('.modal .kyseg'), t = b.querySelector('.segthumb').getBoundingClientRect(), o = b.querySelector('.chip.on').getBoundingClientRect(), r = b.getBoundingClientRect(); return { dx: Math.abs(t.left - o.left), dw: Math.abs(t.width - o.width), n: b.querySelectorAll('.segthumb').length, over: [...b.querySelectorAll('.chip')].some((c) => c.scrollWidth > c.clientWidth + 1), in: t.right <= r.right + 1 }; });
+		ok(T + '白块停在选中的那一个上，字放得下', sg.dx < 1.5 && sg.dw < 1.5 && sg.n === 1 && !sg.over && sg.in, JSON.stringify(sg)); if (!rm) await page.screenshot({ path: path.join(OUT, 'motion-kyseg.png') });
+		await page.evaluate(() => document.querySelector('.modal [data-u="kimi"]').click()); await page.waitForTimeout(160); const tk = await page.evaluate(() => { const p = document.querySelector('.modal .kyrd.on svg path'); return { a: getComputedStyle(p).animationName, u: p.closest('[data-u]').dataset.u }; }); ok(T + '换一家：勾画出来', tk.u === 'kimi' && (rm || tk.a === 'aidraw'), JSON.stringify(tk));
+		await page.click('.modal [data-v="close"]'); await page.waitForTimeout(500);
+		// 教她：删掉一种说法
+		await page.evaluate(() => document.querySelector('[data-kys="set"]').click()); await page.waitForTimeout(700); await page.click('.modal [data-e="a1"]'); await page.waitForTimeout(900);
+		await page.evaluate(() => { window.__h = []; const t0 = performance.now(), f = () => { const h = [...document.querySelectorAll('.modal .kyh4')].pop(); if (h) window.__h.push(Math.round(h.getBoundingClientRect().top)); if (performance.now() - t0 < 1100) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+		L = await rec('.modal [data-rs="0"]', "[...document.querySelectorAll('.modal .kysf')].pop().getBoundingClientRect().top-[...document.querySelectorAll('.modal .kyh4')].pop().getBoundingClientRect().top", 700); ok(T + (rm ? '删掉一种说法直接收起' : '删掉一种说法：下面的平滑移上来'), smooth(L), S(L)); await page.waitForTimeout(300); { const H = await page.evaluate(() => window.__h), e = H[H.length - 1], over = Math.max(...H.map((y) => y - e)); if (!rm) ok(T + '动完不再跳一下', over <= 3, S(H)); } ok(T + '删完不留残影', await page.evaluate(() => !document.querySelector('.modal .mxg') && document.querySelectorAll('.modal [data-rs]').length === 1));
+		await page.evaluate(() => document.querySelectorAll('.modal [data-v="close"]').forEach((b) => b.click())); await page.waitForTimeout(600);
+		// 图片放大、关掉
+		await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 40; const e = document.createElement('div'); e.className = 'chrow me'; e.innerHTML = '<div class="axas"><span class="axim"><img src="' + c.toDataURL() + '"></span></div>'; document.getElementById('axList').appendChild(e); e.querySelector('img').click(); }); await page.waitForTimeout(400); ok(T + '点图片放大', await page.locator('.axbig img').count() === 1);
+		L = await rec('.axbig', "document.querySelector('.axbig')?+getComputedStyle(document.querySelector('.axbig')).opacity:0", 420); ok(T + (rm ? '再点直接关掉' : '再点淡出关掉'), !(await page.locator('.axbig').count()) && (rm || L.some((x) => x > 0.05 && x < 0.95)), S(L.map((x) => x * 100)));
+		await ctx.close();
+	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);
