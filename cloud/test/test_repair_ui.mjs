@@ -72,6 +72,12 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	if (SHOTS) await card.screenshot({ path: `${SHOTS}/rep-fail-${w}.png` });
 	await rep({ fc: 0, rp: c.cmd.id + ':ok' }); await page.reload(); await W(1500); card = page.locator(`[data-sub="${R.sub}"]`);
 	ok('修好了：按钮和那一行都没了' + T, !(await card.locator('[data-rep]').count()) && !/面板文件被改过|没修好/.test(await card.textContent()));
+	// 6.7 恢复默认布局：自己改过才有按钮；点了等路由器执行；做完按钮没了、提示一句
+	ok('没改过布局：没有「恢复默认布局」' + T, !(await card.locator('[data-lay]').count()));
+	await rep({ fc: 1, ly: 'owner' }); await page.reload(); await W(1500); card = page.locator(`[data-sub="${R.sub}"]`); ok('改过布局：有按钮，不横向滚动' + T, await card.locator('[data-lay]').isVisible() && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); if (SHOTS) await card.screenshot({ path: `${SHOTS}/lay-card-${w}.png` });
+	await card.locator('[data-lay]').click(); await W(500); ok('确认框写清楚只恢复自己的' + T, /恢复「Home」的默认布局/.test(await page.textContent('.mask')) && /别人的不变/.test(await page.textContent('.mask'))); if (SHOTS) await page.screenshot({ path: `${SHOTS}/lay-confirm-${w}.png` });
+	await page.click('.mask [data-ok]'); await W(1500); card = page.locator(`[data-sub="${R.sub}"]`); ok('点了：写等路由器执行，按钮先收起' + T, /正在恢复默认布局：等路由器执行/.test(await card.textContent()) && !(await card.locator('[data-lay]').count())); if (SHOTS) await card.screenshot({ path: `${SHOTS}/lay-wait-${w}.png` });
+	{ const st = env.W.get('dev:' + R.sub).ctx.storage, c2 = await st.get('cfg'); ok('记下要恢复谁的' + T, c2.lyr && c2.lyr.uids.includes('owner')); delete c2.lyr; await st.put('cfg', c2); } await rep({ fc: 0, ly: '' }); await W(9500); card = page.locator(`[data-sub="${R.sub}"]`); ok('做完：自己刷新，那一行没了' + T, !/恢复默认布局/.test(await card.textContent()), (await card.textContent()).slice(0, 200));
 	ok('没有页面错误' + T, !errs.length, errs.join('；'));
 	await ctx.close();
 }

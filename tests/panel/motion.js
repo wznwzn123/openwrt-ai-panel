@@ -395,6 +395,17 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		L = await rec('.axbig', "document.querySelector('.axbig')?+getComputedStyle(document.querySelector('.axbig')).opacity:0", 420); ok(T + (rm ? '再点直接关掉' : '再点淡出关掉'), !(await page.locator('.axbig').count()) && (rm || L.some((x) => x > 0.05 && x < 0.95)), S(L.map((x) => x * 100)));
 		await ctx.close();
 	}
+	// 6.7 调整布局：弹窗里上移是滑过去、藏起来的滑到最下面；页面上的卡片换位置也是滑过去
+	for (const rm of [false, true]) {
+		const T = '调整布局 ' + (rm ? '减少动态效果：' : ''); let lay = null; const { ctx, page } = await setup(browser, { rm, over: { 'panel/layout_set': (p) => { lay = p.reset ? null : p.l; return { l: lay }; }, 'panel/layout_get': () => ({ l: lay }) } });
+		await page.addInitScript(() => localStorage.setItem('rp_tour', '99')); await page.goto('http://panel.test/panel/?p=main'); await page.waitForTimeout(1500); await page.evaluate(() => document.getElementById('lyBtn').click()); await page.waitForTimeout(800);
+		const rec = (click, sel, ms) => page.evaluate(([click, sel, ms]) => new Promise((z) => { const g = () => { const e = [...document.querySelectorAll(sel)].pop(); return e ? Math.round(e.getBoundingClientRect().top) : null; }, L = [g()], t0 = performance.now(), f = () => { L.push(g()); if (performance.now() - t0 < ms) requestAnimationFrame(f); else z(L); }; document.querySelector(click).click(); requestAnimationFrame(f); }), [click, sel, ms]);
+		const mid = (L) => { const a = L[0], b = L[L.length - 1]; return Math.abs(a - b) > 30 && L.some((x) => x != null && x > Math.min(a, b) + 4 && x < Math.max(a, b) - 4); };
+		let L = await rec('.lyrow[data-key="dev"] [data-ly="up"]', '.lyrow[data-key="dev"]', 700); ok(T + (rm ? '上移直接到位' : '上移滑过去'), rm ? !mid(L) && L[0] !== L[L.length - 1] : mid(L), [...new Set(L)].join(' '));
+		L = await rec('.lyrow[data-key="live"] [data-ly="eye"]', '.lyrow[data-key="dev"]', 700); ok(T + (rm ? '藏一张直接到位' : '藏一张：下面的滑上来'), rm ? !mid(L) : mid(L), [...new Set(L)].join(' ')); await page.waitForTimeout(700);
+		L = await page.evaluate(() => new Promise((z) => { const g = () => Math.round(document.getElementById('mToday').getBoundingClientRect().top), L = [g()], t0 = performance.now(), f = () => { L.push(g()); if (performance.now() - t0 < 700) requestAnimationFrame(f); else z(L); }; document.querySelector('.lyrow[data-key="today"] [data-ly="up"]').click(); requestAnimationFrame(f); })); ok(T + (rm ? '页面上的卡片直接到位' : '页面上的卡片滑过去'), rm ? !mid(L) : mid(L), [...new Set(L)].join(' '));
+		await ctx.close();
+	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);
