@@ -342,6 +342,7 @@ function start() {
 	// 6.0 第 14 项：改完 Wi-Fi 手机断开、重新连上：接着问「保留」还是「改回去」
 	setTimeout(wfResume, 700);
 	// 6.0 第 60 项：推送「你遇到的问题修好了」点进来：打开检查更新
+	if (usp.get('ask') === 'subup') setTimeout(() => updateSubs(), 1600); // 6.7 订阅更新失败的推送里点了「重新更新」
 	if (usp.get('ask') === 'update') setTimeout(() => updSheet(false), 1400);
 	// #96 推送「开发者给这台推了 vX」点进来：弹出装 / 不装
 	if (usp.get('ask') === 'vpush') setTimeout(vpOpen, 1400);

@@ -42,7 +42,7 @@ P.px_delay = function(a) {
 };
 
 /* ---------- 自动处理的开关：内存不够时自动重启代理插件、隧道直连 Cloudflare ---------- */
-const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban', 'rlpx'];
+const AUTO_KEYS = ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'health', 'diskfull', 'autoban', 'rlpx', 'subfail'];
 // 12/05「隧道自动选线路」现在走哪条（cmcp-route --tunstatus）：只有装了 OpenClash、有隧道（不是本地版）才有，别的返回 null
 function tun_route_st() {
 	if (!stat(getenv('CMCP_OC_INIT') || '/etc/init.d/openclash') || stat(ETC + '/local') || !stat(SBIN + '/cmcp-route')) return null;

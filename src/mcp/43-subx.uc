@@ -61,7 +61,7 @@ P.subx_update = function() {
 	else if (px == 'passwall' || px == 'passwall2') cmd = sprintf('lua /usr/share/%s/subscribe.lua start all manual', px);
 	else if (px == 'shadowsocksr') cmd = '/usr/bin/lua /usr/share/shadowsocksr/subscribe.lua >>/var/log/ssrplus.log 2>&1';
 	else cmd = '/etc/homeproxy/scripts/update_subscriptions.uc';
-	writefile(SX_BUSY, '' + time());
+	writefile(SX_BUSY, '' + time()); writefile('/tmp/cmcp_submanual', '');
 	sx_run(sprintf('%s; rm -f %s', cmd, shq(SX_BUSY)));
 	return { ok: true, n: length(subs) };
 };

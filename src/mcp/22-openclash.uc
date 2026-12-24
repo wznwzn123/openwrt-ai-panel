@@ -71,6 +71,7 @@ P.oc_sec = function(a) {
 
 P.sub_update = function(a) {
 	if (oc_jobs().sub) die('已有订阅正在更新，请稍等');
+	writefile('/tmp/cmcp_submanual', '');
 	bg(sprintf('%s/openclash.sh %s', OC_SH, a.name ? shq(a.name) : ''));
 	return { ok: true };
 };

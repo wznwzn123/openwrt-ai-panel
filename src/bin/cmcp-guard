@@ -4,6 +4,7 @@
 //   公网 IP 变化（ipchange，默认关）：宽带的 IPv4 地址或 IPv6 前缀变了就推送（公网地址只显示前半段）
 //   温度、负载（health）：温度到 90°C 以上、或者负载连续 5 分钟很高就推送，同一类 6 小时最多一次
 //   存储快满（diskfull）：闪存剩不到 2 MB、或者挂载的硬盘用了 95% 以上就推送，一天最多一次
+//   订阅更新（subfail，6.7）：同一个订阅连续 2 次更新失败、或者更新后节点少了一半以上就推送。失败的一天最多一次；没装代理插件的什么都不做
 //   自动拉黑（autoban）：同一个外部地址 10 分钟内后台或 SSH 密码错 5 次，封 1 小时（再犯翻倍，最长 1 天），推送；
 //     家里局域网、路由器自己、私有地址（含 Tailscale 的 100.64.0.0/10）一律不封；封禁到期自动解开，面板「特色功能」里能手动解封
 // 开关：off.名字（关掉）；ipchange 默认关，打开 = on.ipchange
@@ -252,6 +253,61 @@ if (on('diskfull') && (now - (S.last.diskchk ?? 0) >= 600)) {
 	// かぐや 的常见问题（6.7）：3 天没人用就删，下次问再下载
 	tf = T + '/cmcp_faq.json'; ts = stat(tf);
 	if (ts && now - ts.mtime > 3 * 86400) for (let x in ['', '.fail']) unlink(tf + x);
+}
+
+// ---------- 6. 订阅更新失败、节点变少（用户 12/24 定，6.7）----------
+// 看代理插件自己写的日志，只读新加的那一段；从面板点的更新失败不算（人就在看着）。日志里的订阅地址带密钥，只拿域名
+{
+	const SRC = {
+		openclash: { f: '/tmp/openclash.log', g: '】Update Error|】Update Successful|】No Change' }, nikki: { f: '/var/log/nikki/app.log', g: 'Update subscription: |Subscription update ' },
+		passwall: { f: '/tmp/log/passwall.log', g: '】订阅失败|订阅内容为空|成功解析【|】没有变化' }, passwall2: { f: '/tmp/log/passwall2.log', g: '】订阅失败|订阅内容为空|成功解析【|】没有变化|\\] Subscription failed|Get subscription content for|Successfully resolved the|\\] No changes, no' },
+		shadowsocksr: { f: '/var/log/ssrplus.log', g: '订阅更新成功|更新失败，没有可用|订阅未变化|成功解析节点数量' }, homeproxy: { f: '/var/run/homeproxy/homeproxy.log', g: 'Failed to fetch resources from|nodes of total|No valid node found in' } };
+	const NM = { shadowsocksr: 'SSR Plus+' };
+	// 配置文件里有几个节点：只数 proxies 下面那一层；节点放在 proxy-providers 里的数不出来
+	const nodes = (f) => { let o = split(trim(sh('awk ' + shq('/^proxies:[ \\t]*[[]?[ \\t]*[]]?[ \\t\\r]*$/{f=1;s=1;next} /^proxy-providers:/{v=1} /^[^ \\t#\\r-]/{f=0} f&&/^[ \\t]*-/{i=index($0,"-");if(!d)d=i;if(i==d)n++} END{print s+0,v+0,n+0}') + ' ' + shq(f))), ' '); return o[0] == '1' && (+o[2] > 0 || o[1] != '1') ? +o[2] : null; };
+	const read1 = (px, l, X) => { // 一行 → [名字, 成没成, 几个节点]
+		let m;
+		if (px == 'openclash') { m = match(l, /【(.+)】(Update Error|Update Successful|No Change)/); return m ? [m[1], m[2] != 'Update Error', m[2] == 'Update Successful' ? nodes(R + '/etc/openclash/config/' + m[1] + '.yaml') : null] : null; }
+		if (px == 'nikki') { if ((m = match(l, /Update subscription: (.+)\.[ \r]*$/))) { X.id = m[1]; return null; } if (!X.id || !re_all(X.id, /^[A-Za-z0-9_]+$/)) return null; let ok = index(l, 'update successful') >= 0; return [trim(sh('uci -q get nikki.' + X.id + '.name')) || X.id, ok, ok ? nodes(R + '/etc/nikki/subscriptions/' + X.id + '.yaml') : null]; }
+		if (px == 'passwall' || px == 'passwall2') {
+			if ((m = match(replace(l, '】节点，', '】节点'), /成功解析【(.+)】节点数量：([0-9]+)/))) return [m[1], true, +m[2]];
+			if ((m = match(l, /Successfully resolved the \[(.+)\] node, number: ([0-9]+)/))) return [m[1], true, +m[2]];
+			if ((m = match(l, /【(.+)】没有变化/)) || (m = match(l, /Subscription: \[(.+)\] No changes/))) return [m[1], true, null];
+			if ((m = match(l, /【(.+)】订阅失败/)) || (m = match(l, /【(.+)】订阅内容为空/)) || (m = match(l, /\[([^][]+)\] Subscription failed/)) || (m = match(l, /content for \[(.+)\] is empty/))) return [m[1], false, null];
+			return null;
+		}
+		if (px == 'shadowsocksr') { if ((m = match(l, /成功解析节点数量: ([0-9]+)/))) { X.n = (X.n ?? 0) + +m[1]; return null; } let n = X.n ?? null, ok = index(l, '更新失败') < 0; X.n = null; return ['SSR Plus+', ok, index(l, '更新成功') >= 0 ? n : null]; }
+		if ((m = match(l, /Successfully fetched ([0-9]+) nodes of total [0-9]+ from [a-z]+:\/\/([^\/?#: ]+)/))) return [m[2], true, +m[1]];
+		return (m = match(l, /from [a-z]+:\/\/([^\/?#: ]+)/)) || (m = match(l, /found in [a-z]+:\/\/([^\/?#: ]+)/)) ? [m[1], false, null] : null;
+	};
+	const F = E + '/subwatch.json'; let W = readj(F, null), ch = false, fst = type(W) != 'object'; if (fst) W = {};
+	S.sub ??= {};
+	for (let px in SRC) {
+		let c = SRC[px], f = R + c.f, st = stat(f), P = S.sub[px]; if (!st) { if (P) delete S.sub[px]; continue; }
+		if (!P) P = S.sub[px] = { p: fst ? st.size : 0, t: '' }; // 第一次装上：以前的不算；重启过：日志是新的，从头看
+		if (st.size == P.p) continue;
+		let from0 = st.size < P.p; if (from0) P.p = 0;
+		let o = sh(sprintf('tail -c +%d %s | head -c 400000 | grep -E %s | tail -n 200', P.p + 1, shq(f), shq(c.g))), X = P.x ?? {}; P.p = st.size;
+		for (let l in split(o, '\n')) {
+			if (!length(l)) continue;
+			let ts = match(l, /[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}/)?.[0] ?? ''; if (from0 && length(ts) && ts <= P.t) continue; if (length(ts)) P.t = ts; // 日志被插件截短过：看过的不再算
+			let r = read1(px, l, X); if (!r) continue;
+			let nm = trim(r[0]), k = px + ':' + nm, y = W[k] ??= {}, was = sprintf('%J', y);
+			if (!r[1]) { if (now - (stat(T + '/cmcp_submanual')?.mtime ?? 0) > 900) y.f = (y.f ?? 0) + 1; }
+			else {
+				delete y.f; let n = r[2];
+				if (n != null) {
+					if (on('subfail') && (y.n ?? 0) >= 4 && n * 2 < y.n) notify('warn', 'subfail', '订阅「' + nm + '」' + (n ? '节点减少' : '没有节点'), sprintf('更新前 %d 个\n更新后 %d 个', y.n, n), 'subfail-' + px);
+					y.n = n;
+				}
+			}
+			if ((y.f ?? 0) >= 2 && on('subfail') && now - (y.w ?? 0) > 86400) { y.w = now; notify('warn', 'subfail', '订阅「' + nm + '」更新失败', sprintf('连续失败 %d 次\n节点仍为上次更新的版本', y.f), 'subfail-' + px); }
+			if (sprintf('%J', y) != was) ch = true;
+		}
+		P.x = X;
+	}
+	if (length(keys(W)) > 60) { W = {}; ch = true; }
+	if (ch || fst) writej(F, W);
 }
 
 writej(ST, S);

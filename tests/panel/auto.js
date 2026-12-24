@@ -53,7 +53,7 @@ const loadAgain = async (page) => { await page.reload(); await page.waitForTimeo
 const goWdReal = async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(900); };
 const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt .austhd b')?.textContent || '').replace('自动处理开了 ', '').replace(/^(\d+) \/ \1 项$/, '全部开启').replace(/^0 \/ \d+ 项$/, '全部关闭').replace(/^(\d+ \/ \d+ 项)$/, '开了 $1'), rows: [...document.querySelectorAll('#auCard [data-au]')].map((l) => l.dataset.au + ':' + l.querySelector('.aurh input').checked), txt: document.querySelector('#auCard')?.textContent || '' }));
 (async () => {
-	const ALL = ['tunrestart', 'panelrestart', 'cacheclean', 'memguard', 'autosw', 'tunbypass', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull'];
+	const ALL = ['tunrestart', 'panelrestart', 'cacheclean', 'memguard', 'autosw', 'tunbypass', 'route', 'daily', 'weekly', 'subfail', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull'];
 	// 先滚到屏幕中间再点：贴着屏幕底部时开关的一半在底部快捷栏下面（真机手指点得到，这里的自动点击会偶尔落空）
 	const flip = async (page, k) => { const l = page.locator(`#auCard [data-au="${k}"] .aurh > .sw`); await l.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); await l.click(); await page.waitForTimeout(600); };
 	const browser = await chromium.launch();
@@ -62,7 +62,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	await goWd(page);
 	let s = await st(page);
 	ok('装了代理插件：每周报告的说明写节点', /断线几次、节点、流量最多的设备和新设备/.test(s.txt), s.txt.slice(0, 300));
-	ok('自动任务页：所有自动任务都有开关（16 项），默认只有「公网 IP 变了提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '开了 15 / 16 项', JSON.stringify(s));
+	ok('自动任务页：所有自动任务都有开关（17 项），默认只有「公网 IP 变了提醒」关着', s.rows.map((r) => r.split(':')[0]).join() === ALL.join() && s.rows.every((r) => r.endsWith(r.startsWith('ipchange') ? ':false' : ':true')) && s.pill === '开了 16 / 17 项', JSON.stringify(s));
 	ok('分成五组，每组一张卡片：出问题时自动修、网络、提醒和备份、安全、状态提醒', await page.evaluate(() => [...document.querySelectorAll('#auCard .augh')].map((x) => x.textContent).join()) === '出问题时自动修,网络,提醒和备份,安全,状态提醒' && await page.evaluate(() => document.querySelectorAll('#auCard section.card').length) === 5);
 	ok('侧边栏「特色功能」（以前叫自动任务）用的是画好的图标（跟其他项一样）', await page.evaluate(() => !!document.querySelector('#sidenav [data-p="auto"] .nic svg')));
 	ok('每一项都写清楚关掉以后会怎样', /关掉后只记录/.test(s.txt) && /关掉后保持现在的走法/.test(s.txt) && /「现在体检」照样能用/.test(s.txt) && /「立即备份」照样能用/.test(s.txt) && /在「设备」页能看到/.test(s.txt));
@@ -78,9 +78,9 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	ok('[第 70 项] 点入口去那一页', /流量统计/.test(await txt(page, '#pageTitle')));
 	await page.goBack().catch(() => {}); await page.waitForTimeout(800);
 	await flip(page, 'memguard'); s = await st(page);
-	ok('关掉「内存不够时自动重启 OpenClash」：路由器那边关了，显示「开了 14 / 16 项」', AUTO.memguard === false && s.pill === '开了 14 / 16 项', JSON.stringify(s));
+	ok('关掉「内存不够时自动重启 OpenClash」：路由器那边关了，显示「开了 15 / 17 项」', AUTO.memguard === false && s.pill === '开了 15 / 17 项', JSON.stringify(s));
 	ok('关掉后有提示', await page.evaluate(() => /已关闭：内存不够时自动重启 OpenClash/.test(document.body.textContent)));
-	for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'health', 'diskfull']) { await flip(page, k); }
+	for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'daily', 'weekly', 'subfail', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'health', 'diskfull']) { await flip(page, k); }
 	await flip(page, 'autosw'); await flip(page, 'tunbypass'); s = await st(page);
 	ok('每一项都能关：隧道重启、面板重启、清缓存、线路自动选择、每日体检、每周报告、新设备提醒、云端备份、节点自动换、隧道直连、登录提醒、自动拉黑、温度负载、存储', Object.values(AUTO.on).every((v) => v === false) && AUTO.autosw === false && AUTO.tb.on === false && s.pill === '全部关闭', JSON.stringify([AUTO.on, s.pill]));
 	for (const k of ALL) if (k !== 'ipchange') await flip(page, k);
@@ -145,7 +145,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	({ page, ctx } = await open(browser));
 	await page.goto('http://panel.test/panel/'); await page.waitForTimeout(1200); await goWd(page);
 	s = await st(page);
-	ok('别的代理插件：「节点挂了自动换」「面板线路自动选择」写明为什么用不了，不能开关，不算进开了几项', /PassWall 没有切换节点的接口/.test(s.txt) && /PassWall 做不到/.test(s.txt) && (await page.locator('#auCard .auna').count()) === 2 && (await page.locator('#auCard .auna input').count()) === 0 && !/\/ 1[5-9] 项/.test(s.pill), JSON.stringify(s).slice(0, 300));
+	ok('别的代理插件：「节点挂了自动换」「面板线路自动选择」写明为什么用不了，不能开关，不算进开了几项', /PassWall 没有切换节点的接口/.test(s.txt) && /PassWall 做不到/.test(s.txt) && (await page.locator('#auCard .auna').count()) === 2 && (await page.locator('#auCard .auna input').count()) === 0 && !/\/ 1[6-9] 项/.test(s.pill), JSON.stringify(s).slice(0, 300));
 	await ctx.close();
 	AUTO.autosw = AUTO.autosw_save; AUTO.route = AUTO.route_save; delete AUTO.autosw_why; delete AUTO.route_why;
 	// 没装代理插件、没开云端
@@ -231,6 +231,13 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 		ok('[A] 节点页点「节点挂了自动换」：进特色功能，展开那一行', /特色功能/.test(await txt(page, '#pageTitle')) && (await page.locator('#auCard [data-k="x-autosw"]').count()) === 1);
 		await ctx.close();
 		WD.extra = [];
+	}
+	/* 6.7 订阅更新提醒：推送里点「重新更新」先确认再更新；那一行截图 */
+	Object.assign(AUTO, { oc: true, px: 'OpenClash' });
+	for (const [w, h, dark, tag] of [[320, 640, true, '320 深色'], [390, 844, false, '390'], [1280, 800, false, '电脑']]) {
+		({ page, ctx } = await open(browser, { vp: { width: w, height: h }, mobile: w < 800, dark })); await page.goto('http://panel.test/panel/?p=subs&ask=subup'); await page.waitForTimeout(3200);
+		const t = await page.evaluate(() => { const m = [...document.querySelectorAll('.modal')].pop(); return m ? m.textContent : ''; }); ok('推送里点「重新更新」：先确认，写会断网多久［' + tag + '］', /更新全部订阅/.test(t) && /断网 10–30 秒/.test(t), t.slice(0, 200)); await page.screenshot({ path: path.join(OUT, `subup_${w}.png`) });
+		await page.evaluate(() => { sessionStorage.setItem('rp_auopen', JSON.stringify(['subfail'])); }); await page.goto('http://panel.test/panel/?p=auto'); await page.waitForTimeout(2200); const r = page.locator('#auCard [data-au="subfail"]'); await r.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); const g = await r.evaluate((e) => [e.textContent, e.scrollWidth <= e.clientWidth + 1]); ok('「订阅更新提醒」那一行放得下［' + tag + '］', /订阅更新提醒/.test(g[0]) && g[1], g); await page.screenshot({ path: path.join(OUT, `subfail_${w}.png`) }); await ctx.close();
 	}
 	await browser.close();
 	for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '（' + note + '）'));

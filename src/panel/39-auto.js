@@ -71,6 +71,7 @@ function autoItems(d) {
 	if (d.route) { const v = on.route !== false, nr = v && d.route_ready === false; add('net', 'route', v, '面板线路自动选择', '连着家里 Wi-Fi 时，自动选能打开面板的那条路（直连或走代理）。关掉后保持现在的走法', { st: nr ? '没起作用' : '', w: nr }); }
 	add('rem', 'daily', on.daily !== false, '每日体检', '每天 9:00 自动检查一遍，结果推送到手机。关掉后不再自动体检，「现在体检」照样能用', { st: on.daily !== false ? dailySt() : '' });
 	add('rem', 'weekly', on.weekly !== false, '每周报告', d.px ? '每周一 9:10 推送上周断线几次、节点、流量最多的设备和新设备' : '每周一 9:10 推送上周断线几次、流量最多的设备和新设备'); // 没装代理插件不提节点（用户 11/29）
+	if (d.px) add('rem', 'subfail', on.subfail !== false, '订阅更新提醒', '连续 2 次更新失败或节点减少一半以上时推送');
 	add('rem', 'newdev', on.newdev !== false, '新设备连上提醒', '有没见过的设备连上 Wi-Fi 时推送通知。关掉后照样记下来，在「设备」页能看到');
 	if (d.cloud) add('rem', 'cloudbackup', on.cloudbackup !== false, '云端自动备份', '每天 4:07 把路由器设置备份到云端，保留最近 10 份。关掉后「立即备份」照样能用', { st: on.cloudbackup !== false ? cbkSt() : '' });
 	// 6.0 第 3、4 项：安全和状态提醒、自动拉黑（12/07 演示 320 宽「有人登录后台或 SSH 时提醒」会剩「提醒」两个字掉下一行，改名）
