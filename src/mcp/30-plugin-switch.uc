@@ -4,10 +4,10 @@ P.px_switch = function(a) {
 	px_check(a?.id);
 	let id = a.id, j = px_detect(true), cmds = [];
 	// 新版 PassWall 的主节点叫 node，老版叫 tcp_node
-	if (id == 'passwall' || id == 'passwall2') { let v = uci_get(id + '.@global[0].node') ?? (id == 'passwall' ? uci_get('passwall.@global[0].tcp_node') : null); if (!v || v == 'nil') die(px_name(id) + ' 还没选节点：先在它的原版页面里添加并选好节点，再来切换'); }
+	if (id == 'passwall' || id == 'passwall2') { let v = uci_get(id + '.@global[0].node') ?? (id == 'passwall' ? uci_get('passwall.@global[0].tcp_node') : null); if (!v || v == 'nil') die(px_name(id) + ' 未选择节点 请先在原版页面中添加并选择节点'); }
 	// HomeProxy 用「自定义路由」时按路由节点走，主节点是空的
-	if (id == 'homeproxy') { let cm = uci_get('homeproxy.config.routing_mode') == 'custom', v = uci_get(cm ? 'homeproxy.routing.default_outbound' : 'homeproxy.config.main_node'); if (!v || v == 'nil') die(cm ? 'HomeProxy 还没设默认出站：先在它的原版页面里设好，再来切换' : 'HomeProxy 还没选节点：先在它的原版页面里选一个主节点，再来切换'); }
-	if (id == 'shadowsocksr') { let v = uci_get('shadowsocksr.@global[0].global_server'); if (!v || v == 'nil') die('SSR Plus+ 还没选节点：先在它的原版页面里选一个服务器，再来切换'); }
+	if (id == 'homeproxy') { let cm = uci_get('homeproxy.config.routing_mode') == 'custom', v = uci_get(cm ? 'homeproxy.routing.default_outbound' : 'homeproxy.config.main_node'); if (!v || v == 'nil') die(cm ? 'HomeProxy 未设置默认出站 请先在原版页面中设置' : 'HomeProxy 未选择节点 请先在原版页面中选择主节点'); }
+	if (id == 'shadowsocksr') { let v = uci_get('shadowsocksr.@global[0].global_server'); if (!v || v == 'nil') die('SSR Plus+ 未选择节点 请先在原版页面中选择服务器'); }
 	for (let x in j.list ?? []) {
 		if (x.id == id || !(x.running || x.enabled)) continue;
 		if (PX_EN[x.id]) push(cmds, sprintf('uci set %s=0; uci commit %s', PX_EN[x.id], split(PX_EN[x.id], '.')[0]));
@@ -24,7 +24,7 @@ P.px_switch = function(a) {
 P.px_delay = function(a) {
 	px_check(a?.id);
 	let n = px_nodes(a.id);
-	if (!n) die('这个插件不能在这里测速');
+	if (!n) die('这个插件不支持在这里测速');
 	let want = type(a.nodes) == 'array' ? a.nodes : null, cmd = '', k = 0;
 	for (let x in n.list) {
 		if (want && !(x.id in want)) continue;
@@ -67,7 +67,7 @@ P.auto = function(a) {
 		}
 		if (a.tunbypass != null && oc) {
 			let r = sh('/usr/sbin/cmcp-tunbypass ' + (a.tunbypass ? 'on' : 'off 面板关闭'));
-			if (r.code != 0) die('设置失败：' + trim(r.out));
+			if (r.code != 0) die('设置失败 ' + trim(r.out));
 		}
 		// 其他自动任务：关掉 = 放一个 off.名字 文件，打开 = 删掉它
 		for (let k in AUTO_KEYS) if (a[k] != null) {
@@ -98,8 +98,8 @@ P.auto = function(a) {
 		// 哪些用得上：云端备份要完整版或托管版；面板线路自动选择要 OpenClash
 		// 6.0 第 42、43 项（用户 11/26：能支持的都支持，做不到的说清楚）：OpenClash、Nikki 有 Clash 控制接口，能自动换节点；
 		// 别的插件没有切换节点的接口；面板线路自动选择靠 OpenClash 的规则集，别的插件做不到
-		autosw_why: act && act.kind != 'clash' ? (act.id == 'homeproxy' ? 'HomeProxy 没有切换节点的接口，自己也没有自动切换' : act.name + ' 没有切换节点的接口。用它自带的自动切换，在原版页面里开') : null,
-		route_why: act && act.id != 'openclash' && !stat('/etc/init.d/openclash') ? act.name + ' 做不到：换路线要靠 OpenClash 的规则集（不重启、不断网）' : null,
+		autosw_why: act && act.kind != 'clash' ? (act.id == 'homeproxy' ? 'HomeProxy 没有切换节点的接口 不支持自动切换' : act.name + ' 没有切换节点的接口 请在原版页面中开启自带的自动切换') : null,
+		route_why: act && act.id != 'openclash' && !stat('/etc/init.d/openclash') ? act.name + ' 不支持 切换线路需要 OpenClash 的规则集（不重启 不断网）' : null,
 		cloud: !!stat(D + '/cloud.conf'), route: !!stat('/etc/init.d/openclash'),
 		// 面板线路自动选择要「不走代理」（以前叫「拉黑名单」）规则集启用了才起作用（换路线就是刷新这个规则集）
 		route_ready: !!stat('/etc/init.d/openclash') ? bl_custom_ready() : null,
@@ -112,9 +112,9 @@ P.auto = function(a) {
 // 自动拉黑：手动解封
 P.ban_del = function(a) {
 	let ip = '' + (a?.ip ?? '');
-	if (!re_n(ip, /^[0-9a-fA-F.:]+$/, 3, 39)) die('地址不对');
+	if (!re_n(ip, /^[0-9a-fA-F.:]+$/, 3, 39)) die('地址无效');
 	let r = sh(sprintf('%s/cmcp-guard unban %s', SBIN, shq(ip)));
-	if (trim(r.out) != 'ok') die('解封失败：' + trim(r.out));
+	if (trim(r.out) != 'ok') die('解封失败 ' + trim(r.out));
 	return { ok: true };
 };
 // 门禁脚本（ETC/luci-gate，原版页面、完整原版后台都经过它）热补丁换不了：补丁带一份 SBIN/cmcp-luci-gate，打开原版页面前对一下，不一样就换上
@@ -135,9 +135,9 @@ P.luci_key = function() {
 // 6.0 第 1 项：完整原版后台的入口票（12 小时有效，记着是哪台手机）。登录要输路由器密码，核对、锁定、推送在 cmcp-lfull 里
 const LFULL = '/tmp/cmcp_lfull.json';
 P.luci_full = function() {
-	if (!DEV_ID) die('先在面板重新登录一次再打开');
-	if (!stat(LUCI_CGI)) die('这台路由器没装原版后台（LuCI）');
-	if (!length(trim(readfile(LUCI_KEY) ?? '')) || !stat(SBIN + '/cmcp-lfull')) die('这台路由器上的面板版本太旧，先一键更新');
+	if (!DEV_ID) die('请先重新登录面板再打开');
+	if (!stat(LUCI_CGI)) die('路由器未安装原版后台（LuCI）');
+	if (!length(trim(readfile(LUCI_KEY) ?? '')) || !stat(SBIN + '/cmcp-lfull')) die('路由器的面板版本过低 请先一键更新');
 	luci_gate_sync();
 	let s = null; try { s = json(readfile(LFULL) ?? 'null'); } catch (e) {}
 	if (type(s) != 'object') s = {};
@@ -146,7 +146,7 @@ P.luci_full = function() {
 	let ks = sort(keys(s.t), (x, y) => s.t[x].exp - s.t[y].exp);
 	while (length(ks) >= 20) delete s.t[shift(ks)];
 	let t = rand_str(32);
-	if (!t) die('生成入口失败，再试一次');
+	if (!t) die('生成入口失败 请重试');
 	t = replace(t, /[g-z]/g, (c) => sprintf('%x', ord(c) % 16));
 	s.t[t] = { dev: DEV_ID, name: DEV?.name ?? '手机', exp: time() + 43200 };
 	writefile(LFULL + '.tmp', sprintf('%J', s));
@@ -186,11 +186,11 @@ P.procs = function() {
 };
 P.kill = function(a) {
 	let pid = +a.pid;
-	if (!(pid > 2)) die('不能结束这个进程');
+	if (!(pid > 2)) die('无法结束这个进程');
 	let name = trim(readfile('/proc/' + pid + '/comm') ?? '');
-	if (!length(name)) die('进程已经不在了');
+	if (!length(name)) die('进程已结束');
 	if (name in ['procd', 'ubusd', 'rpcd', 'netifd', 'uhttpd', 'cloudflared', 'dropbear', 'init'])
-		die('「' + name + '」是系统或面板自己要用的进程，结束它会断网或让面板失联，已拦下');
+		die('「' + name + '」是系统或面板使用的进程 结束后会断网或无法打开面板 已拦截');
 	let r = sh('kill ' + (a.force ? '-9 ' : '') + pid);
 	if (r.code != 0) die(trim(r.out) || '结束失败');
 	return { ok: true, name };
@@ -253,7 +253,7 @@ P.black_setup = function(a) {
 	bl_write_ruleset(bl_load());
 	let s = readfile(BL_CUSTOM) ?? 'rules:\n';
 	if (index(s, BL_MARK) < 0) {
-		if (!match(s, /(^|\n)rules:[ \t]*(\n|$)/)) die('自定义规则文件里找不到「rules:」行，没有修改');
+		if (!match(s, /(^|\n)rules:[ \t]*(\n|$)/)) die('自定义规则文件中没有「rules:」行 未修改');
 		oc_backup_file('custom', BL_CUSTOM);
 		s = bl_block_add(s);
 		writefile(BL_CUSTOM + '.cmcp_tmp', s);
@@ -294,7 +294,7 @@ P.black_set = function(a) {
  * items：[{ mac, ip }]；only_plain=true（一键清除）时，有这些设置的设备跳过不删，免得规则悄悄没了 */
 P.dev_forget = function(a) {
 	let items = type(a?.items) == 'array' ? slice(a.items, 0, 300) : [];
-	if (!length(items)) die('没有要删的设备');
+	if (!length(items)) die('没有需要删除的设备');
 	let devs = P.devices().devices, al = CL.readj(CL.DN_PATH, {}), pz = cmcp_readj('/etc/claude-mcp/pause.json', {}), bl = bl_load();
 	if (type(al) != 'object') al = {};
 	if (type(pz) != 'object') pz = {};
@@ -369,7 +369,7 @@ const TOOLS = [
 	{ name: 'set_custom_rules', title: '保存自定义规则', annotations: DX,
 	  description: '用 content 覆盖整个自定义规则文件（先用 get_custom_rules 读取，在原内容基础上修改，保留 rules: 行和注释），自动备份、校验格式和节点名，然后后台重启 OpenClash 使其生效。重启期间网络会断 10–30 秒，包括这次对话。',
 	  inputSchema: S({ content: str('完整文件内容'), file: { type: 'integer', enum: [1, 2] }, apply: bool('保存后重启生效，默认 true'), enable: bool('同时打开自定义规则开关，默认 true'), force: bool('跳过格式和节点名校验') }, ['content']) },
-	{ name: 'restore_custom_rules', title: '还原自定义规则', annotations: DX,
+	{ name: 'restore_custom_rules', title: '恢复自定义规则', annotations: DX,
 	  description: '把自定义规则还原为上一次保存前的备份（.bak）并重启生效。',
 	  inputSchema: S({ file: { type: 'integer', enum: [1, 2] }, apply: bool('默认 true') }) },
 	{ name: 'restart_openclash', title: '重启 OpenClash', annotations: DX,

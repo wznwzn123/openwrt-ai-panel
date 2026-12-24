@@ -1,5 +1,5 @@
 // 6.0 第 15 项：访客 Wi-Fi——单独的网络和防火墙区域、随机密码、两个频段都开、到点自动关、第一次打开要 90 秒确认
-// 12/03 第 6b 项：一直开着、固定密码（不能跟家里一样）、整个访客网络共用限速（guest_cfg）
+// 12/03 第 6b 项：一直开启、固定密码（不能跟家里一样）、整个访客网络共用限速（guest_cfg）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_guest.mjs（在 cloud 目录里运行）
 // uci 用 test/fake/uci.py 代替；等待时间改成 3 秒；重新加载只记下来不真跑；会写 /tmp/dhcp.leases（跑完还原）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -116,9 +116,9 @@ try {
 	let r = await cgi('guest_get');
 	ok('没开过：能开，现在关着', r.result?.can === true && r.result.on === false && r.result.net === null && r.result.key === null, JSON.stringify(r));
 	r = await cgi('guest_set', { on: true, hours: 5 });
-	ok('只能开 2 小时、1 天、7 天或一直开着', /2 小时、1 天、7 天或一直开着/.test(r.error?.message || ''));
+	ok('仅支持开启 2 小时、1 天、7 天或一直开启', /2 小时、1 天、7 天或一直开启/.test(r.error?.message || ''));
 	r = await cgi('guest_set', { on: true });
-	ok('没说开多久：不开', /一直开着/.test(r.error?.message || '') && !/cmcp_guest/.test(R('wireless')));
+	ok('没说开多久：不开', /一直开启/.test(r.error?.message || '') && !/cmcp_guest/.test(R('wireless')));
 	// ---- 第一次打开 ----
 	r = await cgi('guest_set', { on: true, hours: 2 });
 	const g = r.result || {};
@@ -162,7 +162,7 @@ try {
 	// ---- 再打开（已经有访客网络了） ----
 	fs.rmSync(RUN, { force: true });
 	r = await cgi('guest_set', { on: true, hours: 24 });
-	ok('再打开：不用再确认，换新密码，名字不变', !r.result?.token && r.result.key !== g.key && r.result.ssid === 'Home-Guest' && Math.abs(r.result.until - (Date.now() / 1000 + 86400)) < 5, JSON.stringify(r).slice(0, 300));
+	ok('再打开：不用再确认，更换密码，名字不变', !r.result?.token && r.result.key !== g.key && r.result.ssid === 'Home-Guest' && Math.abs(r.result.until - (Date.now() / 1000 + 86400)) < 5, JSON.stringify(r).slice(0, 300));
 	ok('只改 Wi-Fi、只重新加载 Wi-Fi，网络设置没再改', R('network') === net && await waitFor(() => runs().length === 1, 3000) && runs()[0] === 'wifi reload');
 	// ---- 延长 ----
 	const u0 = r.result.until;
@@ -177,7 +177,7 @@ try {
 	ok('关掉：两个访客 Wi-Fi 都关，到期时间删掉', r.result?.on === false && /option disabled '1'/.test(sec(wl, 'cmcp_guest_radio0')) && /option disabled '1'/.test(sec(wl, 'cmcp_guest_radio1')) && !fs.existsSync(D + '/guest_until') && r.result.key === null);
 	ok('关掉也重新加载 Wi-Fi', await waitFor(() => runs()[0] === 'wifi reload', 3000));
 	r = await cgi('guest_set', { extend: 2 });
-	ok('关着不能延长', /已经关了/.test(r.error?.message || ''));
+	ok('关着不能延长', /已关闭/.test(r.error?.message || ''));
 	// ---- 到点自动关 ----
 	await cgi('guest_set', { on: true, hours: 2 });
 	fs.writeFileSync(D + '/guest_until', String(Math.floor(Date.now() / 1000) - 5));
@@ -189,25 +189,25 @@ try {
 	ok('看门狗跑 tick：关掉、推送', /option disabled '1'/.test(sec(wl, 'cmcp_guest_radio0')) && !fs.existsSync(D + '/guest_until') && /info guest 访客 Wi-Fi 已关/.test(fs.readFileSync(NOTE, 'utf8')) && runs()[0] === 'wifi reload');
 	fs.rmSync(NOTE, { force: true }); guest('tick');
 	ok('没开着的时候 tick 什么都不做', !fs.existsSync(NOTE));
-	// ---- 一直开着（12/03 第 6b 项）----
+	// ---- 一直开启（12/03 第 6b 项）----
 	fs.rmSync(RUN, { force: true });
 	r = await cgi('guest_set', { on: true, hours: 0 });
-	ok('一直开着：不写到期时间、看门狗不会关', r.result?.on === true && r.result.forever === true && r.result.until === 0 && !fs.existsSync(D + '/guest_until'), JSON.stringify(r).slice(0, 300));
+	ok('一直开启：不写到期时间、看门狗不会关', r.result?.on === true && r.result.forever === true && r.result.until === 0 && !fs.existsSync(D + '/guest_until'), JSON.stringify(r).slice(0, 300));
 	guest('tick');
-	ok('一直开着：tick 不关', /option disabled '0'/.test(sec(R('wireless'), 'cmcp_guest_radio0')) && !fs.existsSync(NOTE));
+	ok('一直开启：tick 不关', /option disabled '0'/.test(sec(R('wireless'), 'cmcp_guest_radio0')) && !fs.existsSync(NOTE));
 	r = await cgi('guest_set', { extend: 24 });
-	ok('一直开着改成 1 天后关', r.result?.forever === false && Math.abs(r.result.until - (Date.now() / 1000 + 86400)) < 5 && fs.existsSync(D + '/guest_until'));
+	ok('一直开启改成 1 天后关', r.result?.forever === false && Math.abs(r.result.until - (Date.now() / 1000 + 86400)) < 5 && fs.existsSync(D + '/guest_until'));
 	r = await cgi('guest_set', { extend: 0 });
-	ok('定时的改回一直开着', r.result?.forever === true && !fs.existsSync(D + '/guest_until'));
+	ok('定时的改回一直开启', r.result?.forever === true && !fs.existsSync(D + '/guest_until'));
 	r = await cgi('guest_set', { extend: 5 });
-	ok('延长只能 2 小时、1 天、7 天或一直开着', /一直开着/.test(r.error?.message || ''));
+	ok('延长只能 2 小时、1 天、7 天或一直开启', /一直开启/.test(r.error?.message || ''));
 	// ---- 固定密码 ----
 	r = await cgi('guest_cfg', { key: 'Home-Pass-2024!' });
-	ok('固定密码不能跟家里 Wi-Fi 一样', /不能跟家里 Wi-Fi 的密码一样/.test(r.error?.message || ''), JSON.stringify(r));
+	ok('固定密码不能跟家里 Wi-Fi 一样', /不能与家里 Wi-Fi 的密码相同/.test(r.error?.message || ''), JSON.stringify(r));
 	r = await cgi('guest_cfg', { key: 'short' });
 	ok('固定密码至少 8 位', /至少 8 位/.test(r.error?.message || ''));
 	r = await cgi('guest_cfg', { key: '12345678' });
-	ok('太容易猜的不让用', /太容易被猜到/.test(r.error?.message || ''));
+	ok('太容易猜的不让用', /过于简单/.test(r.error?.message || ''));
 	r = await cgi('guest_cfg', { key: '中文密码中文密码' });
 	ok('只能英文字母数字符号', /英文字母/.test(r.error?.message || ''));
 	fs.rmSync(RUN, { force: true });
@@ -220,7 +220,7 @@ try {
 	r = await cgi('guest_set', { on: true, hours: 2 });
 	ok('固定密码：关了再开还是它', r.result?.key === "Tea's-Room 2026");
 	r = await cgi('wifi_set', { radios: [{ id: 'radio0', key: "Tea's-Room 2026" }] });
-	ok('家里 Wi-Fi 也不能改成访客的固定密码', /不能跟访客 Wi-Fi 的密码一样/.test(r.error?.message || ''), JSON.stringify(r).slice(0, 200));
+	ok('家里 Wi-Fi 也不能改成访客的固定密码', /不能与访客 Wi-Fi 的密码相同/.test(r.error?.message || ''), JSON.stringify(r).slice(0, 200));
 	fs.rmSync(RUN, { force: true });
 	r = await cgi('guest_cfg', { key: null });
 	ok('改回每次换新：开着马上换一个随机的', r.result?.fixed === false && /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/.test(r.result.key || '') && sec(R('wireless'), 'cmcp_guest_radio0').includes(r.result.key) && await waitFor(() => runs()[0] === 'wifi reload', 3000));
@@ -243,7 +243,7 @@ try {
 	ok('缺限速模块：说清楚（-32020），设置不变', r.error?.code === -32020 && /iptables-mod-hashlimit/.test(r.error.message) && JSON.parse(fs.readFileSync(D + '/guest.json', 'utf8')).limit.down === 20000);
 	// 12/03 晚：规则加不上不能再说「已限速」
 	r = await cgi('guest_cfg', { limit: { down: 8000 } }, { RLAPPLY: '{"ok":false,"why":"防火墙没接受限速规则"}' });
-	ok('规则没加上：报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速没加上：防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	ok('规则没加上：报「限速没加上」和原因（-32020）', r.error?.code === -32020 && /限速失败 防火墙没接受限速规则/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 	const RT = D + '/rltmp'; fs.mkdirSync(RT, { recursive: true }); fs.writeFileSync(RT + '/cmcp_rl.fail', JSON.stringify({ sig: 'x', hl: false, why: '缺限速模块 iptables-mod-hashlimit' }));
 	r = await cgi('guest_get', {}, { CMCP_RL_TMP: RT });
 	ok('有加不上的记录：状态带「没生效」的原因', r.result?.limit_bad === '缺限速模块 iptables-mod-hashlimit', JSON.stringify(r.result?.limit_bad));
@@ -293,10 +293,10 @@ try {
 	ok('硬件开不了：报给兼容性（错误码 -32020）', r.error?.code === -32020);
 	reset({ fw: null });
 	r = await cgi('guest_get');
-	ok('没有防火墙：说清楚开不了', r.result?.can === false && /没法把访客和家里网络隔开/.test(r.result.why));
+	ok('没有防火墙：说清楚开不了', r.result?.can === false && /无法隔离访客和家里的网络/.test(r.result.why));
 	reset({ wl: WL.replace(/option network 'lan'/g, "option network 'lan'\n\toption disabled '1'").replace(/option band '(\dg)'/g, "option band '$1'\n\toption disabled '1'") });
 	r = await cgi('guest_set', { on: true, hours: 2 });
-	ok('家里 Wi-Fi 都关着：让先打开（不算兼容问题）', /先打开一个/.test(r.error?.message || '') && r.error.code !== -32020, JSON.stringify(r));
+	ok('家里 Wi-Fi 都关着：让先打开（不算兼容问题）', /请先开启一个/.test(r.error?.message || '') && r.error.code !== -32020, JSON.stringify(r));
 	// ---- Wi-Fi 设置页不把访客当成家里的 Wi-Fi ----
 	reset();
 	r = await cgi('guest_set', { on: true, hours: 2 }); await cgi('net_confirm', { token: r.result.token });

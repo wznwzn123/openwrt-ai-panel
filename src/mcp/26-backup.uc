@@ -1,7 +1,7 @@
 P.bk_list = function() {
 	let c = bk_cloud(), r = sh(sprintf('curl -s -m 20 %s', shq(c.URL + '/bk/' + c.RKEY))), j = null;
 	try { j = json(r.out); } catch (e) {}
-	if (!j?.ok) die('连不上云端备份' + (j?.error ? '：' + j.error : ''));
+	if (!j?.ok) die('无法连接云端备份' + (j?.error ? ' ' + j.error : ''));
 	let cron = sh("grep -q cmcp-backup /etc/crontabs/root 2>/dev/null").code == 0;
 	// 用哪种方式加密：有 openssl 用它（快），没有就用面板自带的（慢一些，不用装东西）
 	let ssl = sh('command -v openssl >/dev/null 2>&1').code == 0;
@@ -40,7 +40,7 @@ P.bk_restore = function(a) {
 P.daily = function(a) {
 	if (a?.run) {
 		let r = sh('/usr/sbin/cmcp-daily local 2>&1');
-		if (r.code != 0) die('体检失败：' + substr(trim(r.out), 0, 200));
+		if (r.code != 0) die('体检失败 ' + substr(trim(r.out), 0, 200));
 	}
 	return cmcp_readj('/etc/claude-mcp/daily.json', null) ?? { none: true };
 };
@@ -50,7 +50,7 @@ function hub_conf(quiet) {
 	let c = {};
 	for (let f in [ETC + '/hub.conf', ETC + '/cloud.conf'])
 		for (let l in split(readfile(f) ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; }
-	if (!c.HUB || !c.SUB || !c.RKEY) { if (quiet) return null; die('这台路由器没有用托管服务'); }
+	if (!c.HUB || !c.SUB || !c.RKEY) { if (quiet) return null; die('路由器未使用托管服务'); }
 	return c;
 }
 function hub_call(path, extra, tmo) {
@@ -59,12 +59,12 @@ function hub_call(path, extra, tmo) {
 	for (let k in extra ?? {}) b[k] = extra[k];
 	// 内容先写进临时文件再发（带截图时很大，放在命令行里会超长）
 	let tf = trim(sh('mktemp /tmp/cmcp_hub.XXXXXX').out);
-	if (!re_all(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_hub\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 20, tf, shq(c.HUB + path), tf));
 	let o = null;
 	try { o = json(r.out); } catch (e) {}
-	if (type(o) != 'object') die('连不上托管服务，稍后再试');
+	if (type(o) != 'object') die('无法连接托管服务 请稍后重试');
 	if (o.error) die(o.error);
 	return o;
 }
@@ -88,7 +88,7 @@ P.svc_info = function(a) {
 };
 P.svc_renew = function(a) {
 	let code = uc(replace('' + (a?.code ?? ''), /[^A-Za-z0-9]/g, ''));
-	if (length(code) < 6) die('续期码不对');
+	if (length(code) < 6) die('续期码无效');
 	let r = hub_call('/api/dev/renew', { code });
 	sh('rm -f /tmp/cmcp_svc.json');
 	return { exp: r.exp, days: r.days };
@@ -96,7 +96,7 @@ P.svc_renew = function(a) {
 P.hub_accounts = function() { return hub_call('/api/dev/accounts').list ?? []; };
 P.hub_unbind = function(a) {
 	let uid = '' + (a.uid ?? '');
-	if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号编号不对');
+	if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号编号无效');
 	hub_call('/api/dev/unbind', { uid });
 	return { ok: true };
 };
@@ -117,7 +117,7 @@ const LAN_ONCE_TTL = 43200;
 function dev_lan_once(d) { return type(d) == 'object' && !d.uid && (d.via == LAN_VIA_LUCI || d.via == LAN_VIA_PW) && is_hosted(); }
 function dev_lan_gone(d) { return dev_lan_once(d) && time() - (d.at ?? 0) >= LAN_ONCE_TTL; }
 /* ---------- 6.0 第 53 项：原版页面（LuCI）的门禁钥匙换新 ----------
- * 面板在手机上打开原版页面靠一把门禁钥匙（luci_key，路由器上 luci-gate 核对）。换登录密钥、移除手机（包括钥匙被复制、
+ * 面板在手机上打开原版页面靠一把门禁钥匙（luci_key，路由器上 luci-gate 核对）。更换登录密钥、移除手机（包括钥匙被复制、
  * 面板锁输错太多被退出）时一起换：旧钥匙马上作废，被移除的手机就算还留着它也打不开原版页面；门禁替手机自动登录的
  * 原版后台会话（luci-gate 记在 /tmp/cmcp_luci_sid）也全部退出。还在用的手机下次打开原版页面会自动拿新钥匙，用户无感。 */
 const LUCI_KEY = ETC + '/luci_key', LUCI_SID = '/tmp/cmcp_luci_sid';
@@ -163,28 +163,28 @@ function lc_fails() {
 }
 function lc_fail() { let a = lc_fails(); push(a, time()); writefile(LCFAIL_PATH, join('\n', a) + '\n'); }
 P.device_approve = function(a) {
-	if (!is_hosted()) die('只有托管版需要登录码');
-	if (length(lc_fails()) >= 10) die('登录码输错太多次了，10 分钟后再试');
+	if (!is_hosted()) die('仅托管版需要登录码');
+	if (length(lc_fails()) >= 10) die('登录码错误次数过多 请 10 分钟后重试');
 	let code = uc(replace('' + (a?.code ?? ''), /[^A-Za-z0-9]/g, ''));
-	if (!re_all(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字，再检查一下'); }
+	if (!re_all(code, /^[A-Z2-9]{8}$/)) { lc_fail(); die('登录码是 8 位字母和数字 请检查'); }
 	let via = null, acct = null;
 	// 应急登录码（路由器后台终端运行 cmcp-logincode 拿的）
 	let lm = match(readfile(LC_PATH) ?? '', /^([A-Z2-9]{8}) ([0-9]+)/);
 	if (lm && lm[1] == code && +lm[2] > time()) { via = '路由器终端的应急登录码'; sh('rm -f ' + LC_PATH); }
 	else {
 		let c = hub_conf(true);
-		if (!c) { lc_fail(); die('登录码不对'); }
+		if (!c) { lc_fail(); die('登录码错误'); }
 		let r = sh(sprintf("curl -s -m 20 -X POST -H 'Content-Type: application/json' --data-binary %s %s",
 			shq(sprintf('%J', { sub: c.SUB, rkey: c.RKEY, code })), shq(c.HUB + '/api/dev/logincode')));
 		let o = null;
 		try { o = json(r.out); } catch (e) {}
-		if (type(o) != 'object') die('连不上官网，核对不了登录码。稍后再试；急的话在路由器后台终端运行 cmcp-logincode 拿一个应急登录码');
-		if (!o.ok) { lc_fail(); die(o.error ?? '登录码不对'); }
+		if (type(o) != 'object') die('无法连接官网 不能核对登录码 请稍后重试\n也可在路由器后台终端运行 cmcp-logincode 获取应急登录码');
+		if (!o.ok) { lc_fail(); die(o.error ?? '登录码错误'); }
 		via = '账号 ' + (o.email ?? '');
 		acct = o;
 	}
 	let id = rand_str(8), sec = rand_str(32);
-	if (!id || !sec) die('生成手机钥匙失败，再试一次');
+	if (!id || !sec) die('生成手机钥匙失败 请重试');
 	let d = devs_read();
 	// 最多记 30 台，超过了去掉最早的
 	let ids = sort(keys(d), (x, y) => (d[x].at ?? 0) - (d[y].at ?? 0));
@@ -195,7 +195,7 @@ P.device_approve = function(a) {
 	else if (!acct) d[id].emerg = true;
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板：' + name), shq('用' + via + ' 登录。不是你自己的话，马上在面板「我的主页 → 敏感信息 → 登录着的设备」里把它移除（用应急登录码进来的手机在「我的主页 → 敏感信息 → 登录着的设备」）。'))); } catch (e) {}
+	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息 → 登录着的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
 /* ---------- 敏感信息（6.0 第 63 项）：登录密钥、AI 连接器地址、平板网址、登录着的手机 ----------
@@ -227,23 +227,23 @@ function sudo_ok(t) {
 }
 // owner = 只有主账号（自建版就是用登录密钥的人）能看：登录密钥、连接器地址、平板网址是整台路由器的钥匙
 function need_sudo(a, owner) {
-	if (owner && ROLE != 'owner') die('只有主账号能看');
-	if (!sudo_ok(a?.sudo)) die('要先确认是你本人：在「我的主页 → 敏感信息」里验证');
+	if (owner && ROLE != 'owner') die('仅限主账号查看');
+	if (!sudo_ok(a?.sudo)) die('请先验证身份 位置在「我的主页 → 敏感信息」');
 }
 // 用路由器后台密码确认本人：输错 5 次锁 15 分钟（并推送）；密码交给路由器自己的登录服务（rpcd）核对，路由器不存也不记
 // 核对路由器后台（root）密码：交给路由器自己的登录服务（rpcd）核对，不存密码；输错 5 次锁 15 分钟并推送
 // what：推送里说是在哪里输错的。对了返回 true，错了直接报错（带还能试几次）
 function rootpw_check(pw, what) {
 	let now = time(), f = cmcp_readj(SUDO_FAIL, { n: 0, until: 0 });
-	if ((f.until ?? 0) > now) die(sprintf('密码输错太多次，%d 分钟后再试', int(((f.until - now) + 59) / 60)));
+	if ((f.until ?? 0) > now) die(sprintf('密码错误次数过多 请 %d 分钟后重试', int(((f.until - now) + 59) / 60)));
 	pw = '' + (pw ?? '');
 	if (!length(pw) || length(pw) > 256) die('请输入路由器后台密码');
 	// 没设后台密码的路由器：不能拿空密码当验证（先去原版后台设一个）
 	let sh0 = match(readfile(getenv('CMCP_SHADOW') ?? '/etc/shadow') ?? '', /(^|\n)root:([^:\n]*):/);
-	if (sh0 && !length(sh0[2])) die('路由器还没设后台密码：先在原版后台「系统 → 管理权」设一个，再回来验证');
-	if (!match(sh('ubus list session 2>/dev/null').out, /session/)) compat_die('sudo', '这台路由器没有登录服务（rpcd），验证不了后台密码');
+	if (sh0 && !length(sh0[2])) die('路由器未设置后台密码 请先在原版后台「系统 → 管理权」中设置');
+	if (!match(sh('ubus list session 2>/dev/null').out, /session/)) compat_die('sudo', '路由器没有登录服务（rpcd） 无法验证后台密码');
 	let tf = trim(sh('mktemp /tmp/cmcp_pw.XXXXXX').out);
-	if (!re_all(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_pw\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件');
 	writefile(tf, sprintf('%J', { username: 'root', password: pw, timeout: 30 }));
 	// 临时文件只有 root 能读（mktemp 建的是 600），用完马上删
 	let r = sh(sprintf('ubus call session login "$(cat %s)" 2>/dev/null; rm -f %s', tf, tf)).out, sid = null;
@@ -252,10 +252,10 @@ function rootpw_check(pw, what) {
 		f.n = (f.n ?? 0) + 1;
 		if (f.n >= 5) {
 			f = { n: 0, until: now + 900 };
-			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板里连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '锁了 15 分钟。不是你自己输的话，说明有人拿到了这台手机或者登录地址，换一下登录密钥和路由器后台密码'))); } catch (e) {}
+			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板中连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '已锁定 15 分钟\n不是你本人输入时 手机或登录地址可能已泄露 请更换登录密钥和路由器后台密码'))); } catch (e) {}
 		}
 		cmcp_writej(SUDO_FAIL, f);
-		die(f.until > now ? '密码输错太多次，15 分钟后再试' : sprintf('密码不对（还能再试 %d 次）', 5 - f.n));
+		die(f.until > now ? '密码错误次数过多 请 15 分钟后重试' : sprintf('密码错误（剩余 %d 次）', 5 - f.n));
 	}
 	sh(sprintf('ubus call session destroy %s >/dev/null 2>&1', shq(sprintf('{"ubus_rpc_session":"%s"}', sid))));
 	sh('rm -f ' + SUDO_FAIL);
@@ -264,7 +264,7 @@ function rootpw_check(pw, what) {
 P.sudo_local = function(a) {
 	rootpw_check(a?.pw);
 	let now = time(), t = rand_str(24);
-	if (!t) die('生成凭证失败，再试一次');
+	if (!t) die('生成凭证失败 请重试');
 	sudo_keep(sudo_read(), t, now + SUDO_TTL, 'local');
 	return { sudo: t, exp: (now + SUDO_TTL) * 1000 };
 };
@@ -300,10 +300,10 @@ P.device_remove = function(a) {
 	if (ROLE == 'sub') {
 		// 子账号只能退出自己的手机
 		if (a?.all_others) { for (let k in keys(d)) if (k != DEV_ID && d[k].uid == DEV?.uid) delete d[k]; devs_write(d); return { ok: true }; }
-		if (!d[id] || d[id].uid != DEV?.uid) die('没有这台手机');
+		if (!d[id] || d[id].uid != DEV?.uid) die('这台手机不存在');
 	}
 	if (a?.all_others) { for (let k in keys(d)) if (k != DEV_ID) delete d[k]; devs_write(d); return { ok: true }; }
-	if (!d[id]) die('没有这台手机');
+	if (!d[id]) die('这台手机不存在');
 	delete d[id];
 	devs_write(d);
 	return { ok: true, me: id == DEV_ID };
@@ -314,7 +314,7 @@ P.device_remove = function(a) {
  * 每个请求都按这台手机属于哪个账号检查权限；谁是主账号、子账号有什么权限，从官网拿，在内存里缓存 30 秒（连不上官网时用上一次的）。 */
 const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STALE = 6 * 3600;
 const EMERG_VIA = '路由器终端的应急登录码';
-// 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）只有主账号能用
+// 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）仅主账号可以用
 const FAM_GROUPS = {
 	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'kg_src', 'kg_news', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set', 'kimp_get', 'kimp_set', 'kimp_send', 'kimp_list', 'kimp_del',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
@@ -372,22 +372,22 @@ function fam_check() {
 	ROLE = 'owner'; PERMS = []; FAM_US = null;
 	if (!DEV) return null; // 路由器自己的小工具
 	if (DEV.emerg || (!DEV.uid && (DEV.via == EMERG_VIA || DEV.via == LAN_VIA_LUCI || DEV.via == LAN_VIA_PW))) return null; // 在路由器终端拿应急登录码进来的：能碰到路由器的人，按主账号算
-	if (!DEV.uid) return fam_drop_dev('面板升级到 5.2 了：每台手机要从官网「我的路由器」点「打开面板」重新进一次');
+	if (!DEV.uid) return fam_drop_dev('面板已升级到 5.2 每台手机需要从官网「我的路由器」点按「打开面板」重新登录一次');
 	let v = fam_view();
 	// 安全加固（第二轮）：连不上官网时，子账号最多按 6 小时内的成员名单用原来的权限；再久就只能看（主账号不受影响）。
 	// 不然主账号在官网移除了某个家人，而路由器一直连不上官网，这个人就一直能用
 	if (!v) { ROLE = DEV.role ?? 'sub'; PERMS = time() - (DEV.at ?? 0) < FAM_STALE ? (DEV.perms ?? []) : []; return null; } // 连不上官网，也没有缓存：按登录时的身份
 	let k = v.kick?.[DEV.uid];
-	if (k && (DEV.sat ?? 0) <= k) return fam_drop_dev('这个账号在别处被要求退出所有设备了：从官网「我的路由器」重新打开面板');
+	if (k && (DEV.sat ?? 0) <= k) return fam_drop_dev('账号已退出所有设备 请从官网「我的路由器」重新打开面板');
 	if (v.owner == DEV.uid) return null;
 	let s = v.subs?.[DEV.uid];
 	if (type(s) == 'object') {
-		if (!s.ok) return '主账号暂时停用了你在这台路由器上的权限，或者使用期限到了';
+		if (!s.ok) return '主账号已停用你的权限或使用期限已到';
 		ROLE = 'sub'; PERMS = (v.age ?? 0) < FAM_STALE ? (s.perms ?? []) : []; FAM_PV = +(v.pv ?? 0); FAM_US = type(s.us) == 'object' ? s.us : null;
 		return null;
 	}
 	if (v.pick) { ROLE = 'sub'; PERMS = []; return null; } // 老路由器还没选主账号：先只能看
-	return fam_drop_dev('你已经不是这台路由器的成员了');
+	return fam_drop_dev('你已不是这台路由器的成员');
 }
 function fam_allowed(m, p) {
 	if (ROLE != 'sub') return true;
@@ -395,24 +395,24 @@ function fam_allowed(m, p) {
 	return g == 'view' || (g != null && index(PERMS, g) >= 0);
 }
 const PERM_NAMES = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
-function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号没有给你开「' + PERM_NAMES[g] + '」权限' : '只有主账号能用这个功能'; }
+function fam_deny_msg(m, p) { let g = fam_group(m, p); return g && PERM_NAMES[g] ? '主账号未开放「' + PERM_NAMES[g] + '」权限' : '仅主账号可以用这个功能'; }
 
 // 官网「打开面板」：拿票换手机钥匙（这个请求走 /cgi-bin/mcp/open，不需要登录密钥）
 // 安全加固（第二轮）：打开面板用的票是官网发的 24 位随机串、2 分钟内有效、只能用一次，猜不出来，不用锁；
 // 以前坏票跟登录码共用一把锁，谁都能发 10 次坏票，让全家 10 分钟打不开面板（路由器拿不到访问者的真实 IP，没法按 IP 锁）
 P.open_login = function(a) {
-	if (!is_hosted()) die('这台路由器没有用托管服务');
+	if (!is_hosted()) die('路由器未使用托管服务');
 	let t = '' + (a?.ticket ?? '');
-	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到官网「我的路由器」重新点「打开面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整 请在官网「我的路由器」重新点按「打开面板」');
 	let c = hub_conf(true);
 	let r = sh(sprintf("curl -s -m 20 -X POST -H 'Content-Type: application/json' --data-binary %s %s",
 		shq(sprintf('%J', { sub: c.SUB, rkey: c.RKEY, ticket: t })), shq(c.HUB + '/api/dev/ticket')));
 	let o = null;
 	try { o = json(r.out); } catch (e) {}
-	if (type(o) != 'object') die('连不上官网，稍后再试；急的话在路由器后台终端运行 cmcp-logincode 拿一个应急登录码');
-	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '这个链接用不了：回到官网重新点「打开面板」');
+	if (type(o) != 'object') die('无法连接官网 请稍后重试\n也可在路由器后台终端运行 cmcp-logincode 获取应急登录码');
+	if (!o.ok || !re_all('' + o.uid, /^[a-z2-9]{12}$/)) die(o.error ?? '链接无效 请在官网重新点按「打开面板」');
 	let id = rand_str(8), sec = rand_str(32);
-	if (!id || !sec) die('生成手机钥匙失败，再试一次');
+	if (!id || !sec) die('生成手机钥匙失败 请重试');
 	let d = devs_read();
 	// 这台手机以前从官网打开过（同一个账号）：换掉旧的那条，不算新手机
 	let om = re_all('' + (a?.old ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), again = false;
@@ -425,7 +425,7 @@ P.open_login = function(a) {
 	devs_write(d);
 	DEV_ID = id;
 	sh('rm -f ' + FAM_PATH); // 成员可能刚变过，下个请求重新拿
-	if (!again) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机打开了面板：' + name), shq((who ? who + '（' + (o.email ?? '') + '）' : '账号 ' + (o.email ?? '')) + (o.role == 'main' ? '' : '，子账号') + '从官网打开了面板。不是你们家的人的话，马上在面板「我的主页 → 敏感信息 → 登录着的设备」里把它移除。'))); } catch (e) {}
+	if (!again) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机打开了面板 ' + name), shq((who ? who + '（' + (o.email ?? '') + '）' : '账号 ' + (o.email ?? '')) + (o.role == 'main' ? '' : ' 子账号') + '从官网打开了面板\n不是家人时 请立即在面板「我的主页 → 敏感信息 → 登录着的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name }; // 6.0 起不再把登录密钥给手机（第 6 项）
 };
 // 我是谁：面板「我的主页」用
@@ -441,8 +441,8 @@ const FAM_OPS = { me: 0, page: 0, profile: 0, log: 0, leave: 0, members: 0, sudo
 P.fam = function(a) {
 	let op = '' + (a?.op ?? '');
 	if (!exists(FAM_OPS, op)) die('不支持的操作');
-	if (!DEV?.uid) die(DEV?.emerg ? '用应急登录码进来的手机不能管理家人：从官网打开面板再操作' : '先从官网打开面板');
-	if (FAM_OPS[op] && ROLE != 'owner') die('只有主账号能管理家人');
+	if (!DEV?.uid) die(DEV?.emerg ? '使用应急登录码登录的手机不能管理家人 请从官网打开面板' : '请先从官网打开面板');
+	if (FAM_OPS[op] && ROLE != 'owner') die('仅主账号可以管理家人');
 	let x = { uid: DEV.uid };
 	for (let k in ['sudo', 'code', 'name', 'perms', 'subExp', 'target', 'off', 'avatar', 'id', 'all', 'want', 'us']) if (exists(a, k)) x[k] = a[k];
 	let r = hub_call('/api/dev/fam/' + op, x);
@@ -461,7 +461,7 @@ function ckey_get(make) {
 	let c = json(readfile(CONF_PATH) ?? '{}') ?? {};
 	if (length(c.ckey ?? '') >= 16 || !make) return c.ckey ?? null;
 	c.ckey = rand_str(40);
-	if (!c.ckey) die('生成连接器地址失败，再试一次');
+	if (!c.ckey) die('生成连接器地址失败 请重试');
 	writefile(CONF_PATH + '.tmp', sprintf('%.J\n', c));
 	rename(CONF_PATH + '.tmp', CONF_PATH);
 	CONF = null;
@@ -487,11 +487,11 @@ P.ckey_rotate = function(a) {
 	if (conf().ai === false) die('纯面板版没有 AI 连接器');
 	let c = json(readfile(CONF_PATH) ?? '{}') ?? {};
 	c.ckey = rand_str(40);
-	if (!c.ckey) die('生成连接器地址失败，再试一次');
+	if (!c.ckey) die('生成连接器地址失败 请重试');
 	writefile(CONF_PATH + '.tmp', sprintf('%.J\n', c));
 	rename(CONF_PATH + '.tmp', CONF_PATH);
 	CONF = null;
-	try { sh(sprintf('/usr/sbin/cmcp-notify info key %s %s key', shq('AI 连接器地址已更换'), shq('旧的连接器地址已经作废，在 AI 应用里把连接器换成新地址。'))); } catch (e) {}
+	try { sh(sprintf('/usr/sbin/cmcp-notify info key %s %s key', shq('AI 连接器地址已更换'), shq('旧的连接器地址已失效 请在 AI 应用中更换为新地址'))); } catch (e) {}
 	return { url: ckey_url(c.ckey) };
 };
 /* ---------- 一键更新：查最新版本、开始更新、看进度（真正的更新由 cmcp-update 在后台做） ---------- */

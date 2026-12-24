@@ -1,6 +1,6 @@
 // 6.1 上网统计（用户 11/30 18:16–19:0x）：usage_get / usage_set 的权限——开关只有主账号；家人要有「上网统计」权限，看哪些设备按主账号给他选的（他自己的 / 全家 / 勾的那几台）
 // （下面是从 test_cgi_own.mjs 拷来的同一套准备：官网 + 一台托管路由器 + 用 ucode 跑接口程序）
-// 原注释：6.0 第 17 项：家人只管自己的设备——没有「看和管所有设备」的子账号只看得到、只管得了自己名下的设备；
+// 原注释：6.0 第 17 项：家人仅管理自己的设备——没有「查看和管理所有设备」的子账号只看得到、只管得了自己名下的设备；
 // 自动认（打开面板的那台手机）、自己认领要主账号确认、主账号指定；设备归孩子、暂停和计划是家长设的，孩子改不了；官网旧版不限制
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_own.mjs（会写 /tmp/dhcp.leases、/tmp/cmcp_traf.json、/etc/claude-mcp/pause.json，跑完还原）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -89,10 +89,10 @@ try {
 	// 还没打开
 	let r = await call(devA, 'usage_get', {}, X);
 	ok('[主账号] 还没打开：on=false，先告诉他能不能记网址（Nikki 的原因）', r.result && r.result.on === false && r.result.dns === false && /Nikki/.test(r.result.why || '') && r.result.owner === true && r.result.devs.length === 0, JSON.stringify(r).slice(0, 300));
-	// 打开失败
+	// 开启失败
 	fs.writeFileSync(SBD + '/fail', '');
 	r = await call(devA, 'usage_set', { on: true }, X);
-	ok('[主账号] 打开失败：报 cmcp-usage 的原因', r.error && /dnsmasq 没起来/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+	ok('[主账号] 开启失败：报 cmcp-usage 的原因', r.error && /dnsmasq 没起来/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 	fs.rmSync(SBD + '/fail');
 	r = await call(devA, 'usage_set', { on: true }, X);
 	ok('[主账号] 打开：叫 cmcp-usage on，回来就是设备列表', r.result && r.result.on === true && r.result.dns === true && /^on$/m.test(fs.readFileSync(ULOG, 'utf8')) && r.result.devs.length === 3, JSON.stringify(r).slice(0, 300));
@@ -101,7 +101,7 @@ try {
 	r = await call(devA, 'usage_get', { mac: PH }, X);
 	ok('[主账号] 点进一台：全部网址、对不上的地址、每小时流量', r.result.det && r.result.det.mac === PH && r.result.det.doms.length === 3 && r.result.det.x[0][0] === '8.8.4.4' && r.result.det.h[19] === 5000, JSON.stringify(r.result.det).slice(0, 300));
 	r = await call(devA, 'usage_get', { mac: 'c0:00:00:00:00:99' }, X);
-	ok('[主账号] 没有记录的设备：报错', r.error && /没有这台设备的记录/.test(r.error.message));
+	ok('[主账号] 暂无记录的设备：报错', r.error && /没有这台设备的记录/.test(r.error.message));
 	// 「服务器地址 → 公司」表（6.1 按服务器地址认 App）：经路由器从官网下载，存内存盘，面板按版本缓存
 	{
 		const { IPS_ORGS, IPS_V } = await import('../ips-data.js');
@@ -118,7 +118,7 @@ try {
 		ok('[地址表] 超过一天、下载不下来：先用旧的（下次 10 分钟后再试）', r.result && r.result.v === 'abcdef12' && fs.existsSync(IPF + '.fail'));
 		fs.rmSync(IPF); fs.rmSync(IPF + '.fail');
 		r = await call(devA, 'usage_ips', {}, { ...XI, CMCP_SP_HUB: 'http://127.0.0.1:9' });
-		ok('[地址表] 没有旧的又下载不下来：说清楚', r.result && /下载不下来/.test(r.result.err || ''), JSON.stringify(r).slice(0, 200));
+		ok('[地址表] 没有旧的又下载不下来：说清楚', r.result && /下载官网的地址表失败/.test(r.result.err || ''), JSON.stringify(r).slice(0, 200));
 		fs.writeFileSync(SBD + '/ipsbad.json', JSON.stringify({ ok: true, v: 'abcdef34', orgs: [['bad id!', 'x', '', '', '1.2.3.0/24', ''], ['ok', '好', 'Ok', 'nope!', '1.2.3.0/24 999.1/8 rm;-rf', 'fe80::/10 zz::/1']] }));
 		const srv2 = http.createServer((q, w) => { w.writeHead(200, { 'content-type': 'application/json' }); w.end(fs.readFileSync(SBD + '/ipsbad.json')); });
 		await new Promise((z) => srv2.listen(8139, z));
@@ -145,7 +145,7 @@ try {
 	r = await call(devB, 'usage_get', {}, X);
 	ok('[家人] 开了权限、默认范围：只看到他自己名下的设备', r.result && r.result.devs.map((d) => d.mac).join() === PH && r.result.owner === false, JSON.stringify(r).slice(0, 300));
 	r = await call(devB, 'usage_get', { mac: PAD }, X);
-	ok('[家人] 点别人的设备：没有记录', r.error && /没有这台设备的记录/.test(r.error.message));
+	ok('[家人] 点别人的设备：暂无记录', r.error && /没有这台设备的记录/.test(r.error.message));
 	// 全家
 	await call(devA, 'fam', { op: 'sub_set', sudo: su, target: ub, us: { m: 'all' } });
 	clearCache();
@@ -166,7 +166,7 @@ try {
 	ok('[家人] 拿掉权限：马上看不了', r.error && !r.result);
 	// 关掉
 	r = await call(devA, 'usage_set', { on: false }, X);
-	ok('[主账号] 关掉：叫 cmcp-usage off，回来 on=false、没有设备', r.result && r.result.on === false && r.result.devs.length === 0 && /^off$/m.test(fs.readFileSync(ULOG, 'utf8')));
+	ok('[主账号] 关掉：叫 cmcp-usage off，回来 on=false、无设备', r.result && r.result.on === false && r.result.devs.length === 0 && /^off$/m.test(fs.readFileSync(ULOG, 'utf8')));
 } finally {
 	for (const f of F) { if (BAK[f] == null) { try { fs.rmSync(f); } catch (e) {} } else fs.writeFileSync(f, BAK[f]); }
 	server.close();

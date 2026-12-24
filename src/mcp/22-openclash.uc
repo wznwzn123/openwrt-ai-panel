@@ -44,12 +44,12 @@ P.oc_set = function(a) {
 P.oc_sec = function(a) {
 	let c = ucur(), sid = a.sid;
 	if (a.op == 'add') {
-		if (!OC_SEC_TYPES[a.type]) die('不支持的类型：' + a.type);
+		if (!OC_SEC_TYPES[a.type]) die('不支持的类型 ' + a.type);
 		sid = c.add('openclash', a.type);
 		if (!sid) die('添加失败');
 	} else {
 		let t = sid ? c.get('openclash', sid) : null;
-		if (!t || !OC_SEC_TYPES[t]) die('找不到这个条目（可能已被删除）');
+		if (!t || !OC_SEC_TYPES[t]) die('条目不存在 可能已删除');
 	}
 	let old_name = a.op == 'delete' ? c.get('openclash', sid, 'name') : null;
 	if (a.op == 'delete') c.delete('openclash', sid);
@@ -70,7 +70,7 @@ P.oc_sec = function(a) {
 };
 
 P.sub_update = function(a) {
-	if (oc_jobs().sub) die('已有订阅正在更新，请稍等');
+	if (oc_jobs().sub) die('已有订阅正在更新 请稍候');
 	writefile('/tmp/cmcp_submanual', '');
 	bg(sprintf('%s/openclash.sh %s', OC_SH, a.name ? shq(a.name) : ''));
 	return { ok: true };
@@ -78,11 +78,11 @@ P.sub_update = function(a) {
 
 P.sub_info = function(a) {
 	let s = a.sid ? ucur().get_all('openclash', a.sid) : null;
-	if (!s?.address) die('这个订阅没有填写地址');
+	if (!s?.address) die('订阅未填写地址');
 	let url = trim(split(s.address, '\n')[0]);
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.sub_ua || 'clash.meta'), shq(url)));
 	let m = match(lc(r.out), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '这个机场没有提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) {
 		let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/);
@@ -93,7 +93,7 @@ P.sub_info = function(a) {
 
 P.files = function(a) {
 	let d = oc_dir(a.kind);
-	if (!d) die('未知目录：' + a.kind);
+	if (!d) die('未知目录 ' + a.kind);
 	let out = [];
 	for (let n in (require('fs').lsdir(d) ?? [])) {
 		let st = stat(d + '/' + n);
@@ -107,8 +107,8 @@ P.files = function(a) {
 function oc_file_sum(p) { return stat(p) ? trim(split(sh('md5sum ' + shq(p) + ' 2>/dev/null').out, ' ')[0] ?? '') : ''; }
 P.file_read = function(a) {
 	let p = oc_file_path(a.kind, a.name), st = stat(p);
-	if (!st) die('文件不存在：' + a.name);
-	if (st.size > 3 * 1024 * 1024) die('文件超过 3MB，手机上不方便查看');
+	if (!st) die('文件不存在 ' + a.name);
+	if (st.size > 3 * 1024 * 1024) die('文件超过 3MB 不能在手机上查看');
 	let s = readfile(p) ?? '';
 	let bin = false;
 	for (let c = 0; c < 9 && !bin; c++) if (index(s, chr(c)) >= 0) bin = true;
@@ -120,7 +120,7 @@ P.file_save = function(a) {
 	if (type(a.content) != 'string') die('缺少文件内容');
 	// 打开以后文件被别处改过：先不保存，让用户决定（a.overwrite = 确认覆盖）
 	if (a.base != null && !a.overwrite && oc_file_sum(oc_file_path(a.kind, a.name)) != a.base)
-		die('这个文件在你打开以后被别处改过（原版页面、AI 或别的手机），为了不把那边的改动盖掉，这次没有保存。');
+		die('文件打开后已在其他位置修改（原版页面、AI 或其他手机） 为避免覆盖 未保存');
 	if (a.kind == 'custom' && (a.name == 'openclash_custom_rules.list' || a.name == 'openclash_custom_rules_2.list'))
 		return { ok: true, msg: T.set_custom_rules({ content: a.content, file: a.name == 'openclash_custom_rules.list' ? 1 : 2, apply: !!a.restart, enable: true, force: !!a.force }) };
 	let p = oc_file_path(a.kind, a.name);
@@ -131,7 +131,7 @@ P.file_save = function(a) {
 		let r = sh('/etc/openclash/clash -t -d /etc/openclash -f ' + tmp + ' 2>&1 | tail -n 6');
 		sh('rm -f ' + tmp);
 		if (index(r.out, 'test failed') >= 0 || index(lc(r.out), 'error') >= 0 && index(r.out, 'successful') < 0)
-			die('配置文件校验没通过，没有保存：\n' + trim(r.out));
+			die('配置文件校验失败 未保存\n' + trim(r.out));
 	}
 	let b = oc_backup_file(a.kind, p);
 	if (writefile(p + '.cmcp_tmp', a.content) == null) die('写入失败');
@@ -145,8 +145,8 @@ P.file_save = function(a) {
 P.file_delete = function(a) {
 	let p = oc_file_path(a.kind, a.name);
 	if (!stat(p)) die('文件不存在');
-	if (a.kind == 'custom') die('自定义文件不能删除，可以清空内容');
-	if (a.kind == 'config' && uci_get('openclash.config.config_path') == p) die('这是正在使用的配置文件，先切换到其他配置再删除');
+	if (a.kind == 'custom') die('自定义文件不能删除 可清空内容');
+	if (a.kind == 'config' && uci_get('openclash.config.config_path') == p) die('正在使用这个配置文件 请先切换到其他配置再删除');
 	let b = oc_backup_file(a.kind, p);
 	sh('rm -f ' + shq(p));
 	return { ok: true, backup: b };
@@ -154,7 +154,7 @@ P.file_delete = function(a) {
 
 P.file_rename = function(a) {
 	let p = oc_file_path(a.kind, a.name), q = oc_file_path(a.kind, a.to);
-	if (a.kind != 'config') die('只能重命名配置文件');
+	if (a.kind != 'config') die('仅支持重命名配置文件');
 	if (!match(a.to, /\.ya?ml$/)) die('新名字必须以 .yaml 结尾');
 	if (!stat(p)) die('文件不存在');
 	if (stat(q)) die('已有同名文件');
@@ -195,16 +195,16 @@ P.quick = function(a) {
 	}
 	case 'update_geo':
 		bg(sprintf('for t in ipdb geoip geosite geoasn; do %s/openclash_geo.sh $t; done', OC_SH));
-		return { ok: true, msg: 'GEO 数据库开始在后台更新（ipdb、GeoIP、GeoSite、ASN）' };
+		return { ok: true, msg: '正在后台更新 GEO 数据库（ipdb、GeoIP、GeoSite、ASN）' };
 	case 'update_chnroute':
 		bg(OC_SH + '/openclash_chnroute.sh');
-		return { ok: true, msg: '大陆白名单开始在后台更新' };
+		return { ok: true, msg: '正在后台更新大陆白名单' };
 	case 'update_core':
 		bg('bash ' + OC_SH + "/openclash_core.sh 'Meta'");
-		return { ok: true, msg: '内核开始在后台更新，完成后 OpenClash 会自动重启' };
+		return { ok: true, msg: '正在后台更新内核 完成后自动重启 OpenClash' };
 	case 'update_plugin':
 		bg('bash ' + OC_SH + "/openclash_update.sh 'plugin_update'");
-		return { ok: true, msg: '插件开始在后台更新，完成后会自动重启' };
+		return { ok: true, msg: '正在后台更新插件 完成后自动重启' };
 	case 'reload_firewall':
 		bg('/etc/init.d/openclash reload firewall');
 		return { ok: true, msg: '正在重新加载 OpenClash 防火墙规则' };
@@ -212,7 +212,7 @@ P.quick = function(a) {
 		sh(': > /tmp/openclash.log');
 		return { ok: true, msg: '插件日志已清空' };
 	case 'log_level':
-		if (index(['debug', 'info', 'warning', 'error', 'silent'], a.arg) < 0) die('日志级别不对');
+		if (index(['debug', 'info', 'warning', 'error', 'silent'], a.arg) < 0) die('日志级别无效');
 		api('PATCH', '/configs', { 'log-level': a.arg });
 		return { ok: true, msg: '内核日志级别已改为 ' + a.arg + '（重启后恢复插件设置）' };
 	case 'debug': {
@@ -223,7 +223,7 @@ P.quick = function(a) {
 	case 'restart_dashboard':
 		return { ok: true };
 	}
-	die('未知操作：' + act);
+	die('未知操作 ' + act);
 };
 
 P.jobs = function() {
@@ -293,7 +293,7 @@ P.site_check = function(a) {
 	];
 	let d = tmpd('site'), cmd = [TMPD_GC('site'), 'mkdir -p ' + d], i = 0;
 	for (let s in sites) {
-		if (!re_all(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址不合法：' + s.url);
+		if (!re_all(s.url ?? '', /^https?:\/\/[A-Za-z0-9.:\/_?=&%-]+$/)) die('地址无效 ' + s.url);
 		push(cmd, sprintf(NC_CURL + " -sk -o /dev/null -m 8 -A 'Mozilla/5.0' -w '%%{http_code} %%{time_connect} %%{time_starttransfer}' %s > %s/%d 2>/dev/null &", shq(s.url), d, i++));
 	}
 	sh(join('\n', cmd) + '\nwait');
@@ -357,7 +357,7 @@ P.providers = function() {
 };
 
 P.provider_update = function(a) {
-	if (a.kind != 'proxies' && a.kind != 'rules') die('kind 只能是 proxies / rules');
+	if (a.kind != 'proxies' && a.kind != 'rules') die('kind 仅支持 proxies / rules');
 	if (!a.name) die('缺少名称');
 	if (a.health) api('GET', '/providers/proxies/' + urlenc(a.name) + '/healthcheck', null, 60);
 	else api('PUT', '/providers/' + a.kind + '/' + urlenc(a.name), null, 60);
@@ -396,7 +396,7 @@ function cbi_call(args, timeout) {
 	let r = sh(sprintf('timeout %d lua %s %s', timeout || 60, OC_CBI, join(' ', map(args, (x) => shq(x)))));
 	let j = null;
 	for (let l in split(r.out, '\n')) if (match(l, /^\{/)) try { j = json(l); } catch (e) {}
-	if (!j) die('读取 OpenClash 页面定义失败：' + substr(trim(r.out), 0, 300));
+	if (!j) die('读取 OpenClash 页面定义失败 ' + substr(trim(r.out), 0, 300));
 	if (j.error) die(j.error);
 	return j;
 }

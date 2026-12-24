@@ -60,36 +60,36 @@ P.pf_set = function(a) {
 	if (index(['add', 'edit', 'del', 'on', 'off'], op) < 0) die('不支持的操作');
 	ng_busy();
 	let L = pf_rules(), cur = null;
-	if (op != 'add') { for (let x in L) if (x.id == a?.id) cur = x; if (!cur) die('没有这条端口转发'); }
+	if (op != 'add') { for (let x in L) if (x.id == a?.id) cur = x; if (!cur) die('端口转发不存在'); }
 	let U = conf().uci, cmds = [], set = (sid, k, v) => push(cmds, U + ' set ' + shq('firewall.' + sid + (k ? '.' + k : '') + '=' + v)), sum = '';
 	if (op == 'add' || op == 'edit') {
-		if (op == 'edit' && !cur.edit) die('这条规则有面板不认识的设置，在原版后台里改');
+		if (op == 'edit' && !cur.edit) die('规则包含不支持的设置 请在原版后台中修改');
 		let ext = pf_range(a?.ext);
-		if (!ext) die('外部端口填 1–65535 的数字，或者一段，比如 8000-8010');
+		if (!ext) die('外部端口为 1–65535 的数字或一段范围 如 8000-8010');
 		let port = length(trim('' + (a?.port ?? ''))) ? pf_range(a.port) : ext;
-		if (!port) die('内部端口填 1–65535 的数字');
-		if (port[1] - port[0] != ext[1] - ext[0]) die('外部和内部端口的个数要一样');
+		if (!port) die('内部端口为 1–65535 的数字');
+		if (port[1] - port[0] != ext[1] - ext[0]) die('外部和内部端口的数量必须一致');
 		let res = pf_reserved();
-		for (let k in keys(res)) if (+k >= ext[0] && +k <= ext[1]) die('不能转发 ' + k + ' 端口：' + res[k] + (match(res[k], /[A-Za-z]$/) ? ' ' : '') + '要用');
+		for (let k in keys(res)) if (+k >= ext[0] && +k <= ext[1]) die('不能转发 ' + k + ' 端口 ' + res[k] + (match(res[k], /[A-Za-z]$/) ? ' ' : '') + '正在使用');
 		let ip = trim('' + (a?.ip ?? '')), lan = pf_lan();
-		if (v4int(ip) == null) die('设备地址不对，比如 192.168.1.100');
-		if (!lan || !cidr_has(lan.ip, lan.pl, ip)) die('只能转到家里局域网的设备' + (lan ? '（' + lan.ip + '/' + lan.pl + '）' : ''));
-		if (ip == lan.ip) die('不能转到路由器自己');
+		if (v4int(ip) == null) die('设备地址不正确 如 192.168.1.100');
+		if (!lan || !cidr_has(lan.ip, lan.pl, ip)) die('仅支持转发到家里局域网的设备' + (lan ? '（' + lan.ip + '/' + lan.pl + '）' : ''));
+		if (ip == lan.ip) die('不能转发到路由器本身');
 		let size = pow2(32 - lan.pl), off = v4int(ip) % size;
-		if (lan.pl <= 30 && (off == 0 || off == size - 1)) die('设备地址不对，比如 ' + replace(lan.ip, /[0-9]+$/, '100'));
+		if (lan.pl <= 30 && (off == 0 || off == size - 1)) die('设备地址不正确 如 ' + replace(lan.ip, /[0-9]+$/, '100'));
 		let pr = a?.proto == 'tcp' ? 'tcp' : a?.proto == 'udp' ? 'udp' : 'tcp udp';
 		// 跟别的开着的规则撞端口（同一个协议）
 		for (let x in L) {
 			if (!x.on || (cur && x.id == cur.id)) continue;
 			let r = pf_range(x.ext);
 			if (!r || r[1] < ext[0] || r[0] > ext[1]) continue;
-			for (let p in split(pr, ' ')) if (index(split(x.proto, ' '), p) >= 0) die('外部端口 ' + x.ext + ' 已经转给' + (length(x.name) ? '「' + x.name + '」' : ' ' + x.ip) + '了');
+			for (let p in split(pr, ' ')) if (index(split(x.proto, ' '), p) >= 0) die('外部端口 ' + x.ext + ' 已转发给' + (length(x.name) ? '「' + x.name + '」' : ' ' + x.ip) + '了');
 		}
 		let nm = trim('' + (a?.name ?? ''));
-		if (match(nm, /[[:cntrl:]]/) || length(nm) > 60) die('名字太长或有不能用的字符');
+		if (match(nm, /[[:cntrl:]]/) || length(nm) > 60) die('名字过长或包含无效字符');
 		if (!length(nm)) nm = ip + ' ' + (ext[0] == ext[1] ? ext[0] : ext[0] + '-' + ext[1]);
 		let sid = cur ? cur.id : null;
-		if (!sid) { let r = rand_str(6); if (!r) die('路由器生成不了随机数，稍后再试'); sid = 'cmcp_pf_' + r; set(sid, null, 'redirect'); }
+		if (!sid) { let r = rand_str(6); if (!r) die('路由器生成随机数失败 请稍后重试'); sid = 'cmcp_pf_' + r; set(sid, null, 'redirect'); }
 		let es = ext[0] == ext[1] ? '' + ext[0] : ext[0] + '-' + ext[1], ps = port[0] == port[1] ? '' + port[0] : port[0] + '-' + port[1];
 		set(sid, 'name', nm); set(sid, 'target', 'DNAT'); set(sid, 'src', 'wan'); set(sid, 'dest', 'lan'); set(sid, 'proto', pr);
 		set(sid, 'src_dport', es); set(sid, 'dest_ip', ip); set(sid, 'dest_port', ps);
@@ -97,16 +97,16 @@ P.pf_set = function(a) {
 		sum = '外部端口 ' + es + ' → ' + ip + ':' + ps;
 	} else if (op == 'del') {
 		push(cmds, U + ' delete ' + shq('firewall.' + cur.id));
-		sum = '删掉了「' + (cur.name || cur.ext) + '」';
+		sum = '已删除「' + (cur.name || cur.ext) + '」';
 	} else {
-		if (op == 'on') { let r = pf_range(cur.ext); for (let x in L) { let q = pf_range(x.ext); if (x.on && x.id != cur.id && r && q && !(q[1] < r[0] || q[0] > r[1])) die('外部端口 ' + x.ext + ' 已经转给' + (length(x.name) ? '「' + x.name + '」' : ' ' + x.ip) + '了，先关掉它'); } }
+		if (op == 'on') { let r = pf_range(cur.ext); for (let x in L) { let q = pf_range(x.ext); if (x.on && x.id != cur.id && r && q && !(q[1] < r[0] || q[0] > r[1])) die('外部端口 ' + x.ext + ' 已转发给' + (length(x.name) ? '「' + x.name + '」' : ' ' + x.ip) + ' 请先关闭它'); } }
 		set(cur.id, 'enabled', op == 'on' ? '1' : '0');
-		sum = (op == 'on' ? '打开了「' : '关掉了「') + (cur.name || cur.ext) + '」';
+		sum = (op == 'on' ? '已开启「' : '已关闭「') + (cur.name || cur.ext) + '」';
 	}
 	let tok = rand_str(16);
-	if (!tok) die('路由器生成不了随机数，稍后再试');
+	if (!tok) die('路由器生成随机数失败 请稍后重试');
 	sh('rm -rf ' + shq(NG) + ' && mkdir -p ' + shq(NG + '/files') + ' && cp -f ' + shq(ucdir() + '/firewall') + ' ' + shq(NG + '/files/firewall'));
-	if (!stat(NG + '/files/firewall')) die('备份原来的设置失败，没有改');
+	if (!stat(NG + '/files/firewall')) die('备份原来的设置失败 未修改');
 	writefile(NG + '/what', '端口转发');
 	writefile(NG + '/reload', '/etc/init.d/firewall reload\n');
 	writefile(NG + '/until', '' + (time() + NG_WAIT + 15));
@@ -114,9 +114,9 @@ P.pf_set = function(a) {
 	let r = sh(join(' && ', cmds) + ' && ' + U + ' commit firewall');
 	if (r.code != 0) {
 		sh(U + ' revert firewall; cp -f ' + shq(NG + '/files/firewall') + ' ' + shq(ucdir() + '/firewall') + '; rm -rf ' + shq(NG));
-		die('保存失败，没有改：' + trim_nl(r.out));
+		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
 	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
-	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('端口转发改了：' + sum), shq('90 秒内没点「保留」会自动改回去。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('端口转发已修改 ' + sum), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
 	return { changed: true, token: tok, wait: NG_WAIT };
 };

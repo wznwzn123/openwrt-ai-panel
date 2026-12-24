@@ -15,8 +15,8 @@ const handler = (req, res) => { let b = ''; req.on('data', (d) => (b += d)); req
 		calls.push({ ep, m, p: body.params, ct: req.headers['content-type'] });
 		const R = (result) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })), E = (code, message) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code, message } }));
 		if (ep === 'lan') {
-			if (m === 'lan_pw') return body.params.pw === 'rootpw' ? R({ dev: 'lan00001.' + 'v'.repeat(32), id: 'lan00001', name: body.params.name, once: HOSTED }) : E(-32000, '密码不对（还能再试 4 次）');
-			if (m === 'lan_open') return body.params.ticket === TK ? R({ dev: 'lan00002.' + 'w'.repeat(32), id: 'lan00002', name: body.params.name }) : E(-32000, '这个链接过期了：回到原版后台再点一次「路由器面板」');
+			if (m === 'lan_pw') return body.params.pw === 'rootpw' ? R({ dev: 'lan00001.' + 'v'.repeat(32), id: 'lan00001', name: body.params.name, once: HOSTED }) : E(-32000, '密码错误（还能再试 4 次）');
+			if (m === 'lan_open') return body.params.ticket === TK ? R({ dev: 'lan00002.' + 'w'.repeat(32), id: 'lan00002', name: body.params.name }) : E(-32000, '链接已过期 请在原版后台重新点按「路由器面板」');
 			return E(-32601, 'not found');
 		}
 		if (ep !== 'pass') { res.writeHead(404); return res.end('{}'); }
@@ -58,9 +58,9 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 		await page.screenshot({ path: path.join(__dirname, 'shots', `lan-login-${w}${dark ? '-dark' : ''}.png`) });
 		if (w !== 390) { await ctx.close(); continue; }
 		await page.click('#llBtn'); await W(200);
-		ok('没输密码就点：提示输密码' + T, /输一下路由器后台密码/.test(await page.textContent('#llErr')));
+		ok('没输密码就点：提示输密码' + T, /输入路由器后台密码/.test(await page.textContent('#llErr')));
 		await page.fill('#llPw', 'wrong'); await page.press('#llPw', 'Enter'); await W(800);
-		ok('密码不对：说清楚，还停在这里' + T, /密码不对/.test(await page.textContent('#llErr')) && await page.isVisible('#lanlogin'));
+		ok('密码错误：说清楚，还停在这里' + T, /密码错误/.test(await page.textContent('#llErr')) && await page.isVisible('#lanlogin'));
 		ok('请求是 JSON（路由器只认 JSON）' + T, calls.filter((c) => c.ep === 'lan').every((c) => /application\/json/.test(c.ct)));
 		await page.fill('#llPw', 'rootpw'); await page.click('#llBtn'); await W(2000);
 		ok('密码对了：进入面板' + T, !(await page.isVisible('#lanlogin')) && await page.isVisible('#app'));

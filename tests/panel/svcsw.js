@@ -1,5 +1,5 @@
-// 6.0 第 32 项（面板）：常用服务——文件共享（列出、添加、删除）、FTP（开前确认、外网能连标出来）、SSH（端口、只允许局域网、密码登录）、指示灯；
-// 没装的给软件中心入口；只有主账号能进；320 / 390 / 430、深色不错位不横向滚动
+// 6.0 第 32 项（面板）：常用服务——文件共享（列出、添加、删除）、FTP（开前确认、外网能连标出来）、SSH（端口、仅限局域网、密码登录）、指示灯；
+// 没装的给软件中心入口；仅主账号可以进；320 / 390 / 430、深色不错位不横向滚动
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -23,14 +23,14 @@ function handle(m, p) {
 	if (m === 'svcsw_get') return d;
 	if (m === 'svcsw_set') {
 		if (p.smb) {
-			if (p.smb.add) { if (!/^\/mnt\//.test(p.smb.add.path)) throw new Error('只能共享 /mnt、/media 下面的文件夹（插的硬盘、U 盘）'); d.smb.shares.push({ id: 'n' + d.smb.shares.length, name: p.smb.add.name, path: p.smb.add.path, ro: !!p.smb.add.ro, guest: true }); }
+			if (p.smb.add) { if (!/^\/mnt\//.test(p.smb.add.path)) throw new Error('仅支持共享 /mnt、/media 下的文件夹（外接硬盘、U 盘）'); d.smb.shares.push({ id: 'n' + d.smb.shares.length, name: p.smb.add.name, path: p.smb.add.path, ro: !!p.smb.add.ro, guest: true }); }
 			else if (p.smb.del) d.smb.shares = d.smb.shares.filter((x) => x.id !== p.smb.del);
 			else { d.smb.on = d.smb.run = !!p.smb.on; }
 		}
 		if (p.ftp) d.ftp.on = d.ftp.run = !!p.ftp.on;
 		if (p.ssh) {
-			if (p.ssh.pw === false && !d.ssh.keys) throw new Error('先在原版后台「SSH 密钥」里加一个密钥，不然关了密码就登不进去');
-			if (p.ssh.port != null) { if (+p.ssh.port === 80) throw new Error('端口 80 路由器自己在用'); d.ssh.port = +p.ssh.port; }
+			if (p.ssh.pw === false && !d.ssh.keys) throw new Error('请先在原版后台「SSH 密钥」中添加密钥 否则关闭密码后无法登录');
+			if (p.ssh.port != null) { if (+p.ssh.port === 80) throw new Error('端口 80 路由器正在使用'); d.ssh.port = +p.ssh.port; }
 			for (const k of ['on', 'lan', 'pw']) if (p.ssh[k] != null) d.ssh[k] = p.ssh[k];
 			d.ssh.run = d.ssh.on;
 		}
@@ -61,9 +61,9 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		await page.goto('http://localhost:8193/panel/?p=svcsw'); await W(1600);
 		let t = await page.textContent('#ssBody');
 		ok('四块：文件共享、FTP、SSH、指示灯' + T, ['文件共享', 'FTP', 'SSH', '指示灯'].every((x) => t.includes(x)) && /Samba · 关着/.test(t) && /3 个/.test(t), t.slice(0, 200));
-		ok('FTP 外网能连标出来' + T, /外网能连：防火墙放行了 21 端口/.test(t));
+		ok('FTP 外网能连标出来' + T, /外网可连接 防火墙放行了 21 端口/.test(t));
 		ok('共享列表：名字、路径、只读、要密码' + T, /share/.test(t) && /\/mnt\/sda1/.test(t) && /只读/.test(t) && /要密码/.test(t));
-		ok('SSH：端口、只允许局域网、密码登录、没有密钥' + T, (await page.inputValue('#ssPort')) === '22' && /只允许局域网/.test(t) && /密码登录/.test(t) && /没有密钥/.test(t));
+		ok('SSH：端口、仅限局域网、密码登录、无密钥' + T, (await page.inputValue('#ssPort')) === '22' && /仅限局域网/.test(t) && /密码登录/.test(t) && /无密钥/.test(t));
 		const lay = await page.evaluate(() => {
 			const bad = [];
 			if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('横向滚动');
@@ -93,10 +93,10 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		await page.fill('#ssPort', '2222'); await W(100);
 		ok('改了端口出现保存' + T, await page.isVisible('#ssPortSave'));
 		await page.click('#ssPortSave'); await W(400);
-		ok('保存端口' + T, S.d.ssh.port === 2222 && /SSH 端口改成 2222/.test(await page.textContent('#toast')) && (await page.inputValue('#ssPort')) === '2222');
-		// 只允许局域网：打开不用确认
+		ok('保存端口' + T, S.d.ssh.port === 2222 && /SSH 端口已改为 2222/.test(await page.textContent('#toast')) && (await page.inputValue('#ssPort')) === '2222');
+		// 仅限局域网：打开不用确认
 		await page.click('[data-ss="lan"]'); await W(400);
-		ok('只允许局域网：直接打开' + T, S.d.ssh.lan === true && !(await page.$('.modal')));
+		ok('仅限局域网：直接打开' + T, S.d.ssh.lan === true && !(await page.$('.modal')));
 		// 关 SSH：确认
 		await page.click('[data-ss="ssh"]'); await W(300);
 		ok('关 SSH 前确认：面板不受影响' + T, /关闭 SSH/.test(await page.textContent('.modal')) && /面板不受影响/.test(await page.textContent('.modal')));
@@ -133,12 +133,12 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8193/panel/?p=svcsw'); await W(1600);
 		const t = await page.textContent('#ssBody');
-		ok('没装共享：给软件中心入口；FTP 软件源里没有', /没装/.test(t) && (await page.locator('[data-ssget="luci-app-samba4"]').count()) === 1 && /软件源里没有/.test(t), t.slice(0, 200));
-		ok('没有灯：说原因', /没有能控制的指示灯/.test(t) && !(await page.$('[data-ss="led"]')));
-		ok('OpenSSH：只有开关，端口写在状态里，外网能连标出来', /OpenSSH · 端口 22/.test(t) && !(await page.$('#ssPort')) && /外网能连：防火墙放行了 22 端口/.test(t));
+		ok('没装共享：给软件中心入口；FTP 软件源中没有', /没装/.test(t) && (await page.locator('[data-ssget="luci-app-samba4"]').count()) === 1 && /软件源中没有/.test(t), t.slice(0, 200));
+		ok('没有灯：说原因', /无可控制的指示灯/.test(t) && !(await page.$('[data-ss="led"]')));
+		ok('OpenSSH：只有开关，端口写在状态里，外网能连标出来', /OpenSSH · 端口 22/.test(t) && !(await page.$('#ssPort')) && /外网可连接 防火墙放行了 22 端口/.test(t));
 		await page.screenshot({ path: path.join(SHOT, 'svcsw-none.png') });
 		await page.click('[data-ssget="luci-app-samba4"]'); await W(500);
-		ok('点「去软件中心装」：打开软件中心并搜好', (await page.inputValue('#stFilter')) === 'luci-app-samba4' && await page.isVisible('#p-store'));
+		ok('点「在软件中心安装」：打开软件中心并搜好', (await page.inputValue('#stFilter')) === 'luci-app-samba4' && await page.isVisible('#p-store'));
 		// 菜单里有
 		await page.goto('http://localhost:8193/panel/?p=home'); await W(1200);
 		ok('菜单「系统」里有「常用服务」', await page.evaluate(() => [...document.querySelectorAll('[data-p="svcsw"]')].some((b) => /常用服务/.test(b.textContent))));

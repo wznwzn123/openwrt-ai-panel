@@ -19,7 +19,7 @@ function lan_client() {
 }
 function lan_issue(a, via) {
 	let id = rand_str(8), sec = rand_str(32);
-	if (!id || !sec) die('生成钥匙失败，再试一次');
+	if (!id || !sec) die('生成钥匙失败 请重试');
 	let d = devs_read();
 	for (let k in keys(d)) if (dev_lan_gone(d[k])) delete d[k];
 	let ids = sort(keys(d), (x, y) => (d[x].at ?? 0) - (d[y].at ?? 0));
@@ -28,21 +28,21 @@ function lan_issue(a, via) {
 	d[id] = { s: sec, name, at: time(), rot: time(), via };
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网里有设备打开了面板：' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）。不是你自己的话，马上在面板「我的主页 → 敏感信息」让它退出，并改路由器后台密码'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网中有设备打开了面板 ' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中退出这台设备 并修改路由器后台密码'))); } catch (e) {}
 	// once：托管版不记住，手机上只放在这次打开里（12/01）
 	return { dev: id + '.' + sec, id, name, once: dev_lan_once(d[id]) };
 }
 P.lan_open = function(a) {
-	if (!lan_client()) die('只能在家里局域网里用');
+	if (!lan_client()) die('仅限家里局域网使用');
 	let t = '' + (a?.ticket ?? '');
-	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整：回到原版后台再点一次「路由器面板」');
+	if (!re_all(t, /^[a-z2-9]{24}$/)) die('链接不完整 请在原版后台重新点按「路由器面板」');
 	let f = LAN_T + '/' + t, st = stat(f);
-	if (!st || time() - st.mtime > 120) { unlink(f); die('这个链接过期了：回到原版后台再点一次「路由器面板」'); }
+	if (!st || time() - st.mtime > 120) { unlink(f); die('链接已过期 请在原版后台重新点按「路由器面板」'); }
 	unlink(f);
 	return lan_issue(a, LAN_VIA_LUCI);
 };
 P.lan_pw = function(a) {
-	if (!lan_client()) die('只能在家里局域网里用');
+	if (!lan_client()) die('仅限家里局域网使用');
 	rootpw_check(a?.pw, '局域网打开面板时的路由器后台密码');
 	return lan_issue(a, LAN_VIA_PW);
 };
@@ -72,27 +72,27 @@ function lan_key(make) {
 	if (re_all(k, /^[a-z0-9]{32}$/)) return k;
 	if (!make) return null;
 	k = rand_str(32);
-	if (!k) die('生成密钥失败，再试一次');
+	if (!k) die('生成密钥失败 请重试');
 	writefile(LAN_KEY_F, k); sh('chmod 600 ' + shq(LAN_KEY_F));
 	// 两个请求同时生成：以最后写进去的为准
 	k = trim(readfile(LAN_KEY_F) ?? '');
-	return re_all(k, /^[a-z0-9]{32}$/) ? k : die('生成密钥失败，再试一次');
+	return re_all(k, /^[a-z0-9]{32}$/) ? k : die('生成密钥失败 请重试');
 }
 function lan_chk(n, make) {
-	if (!re_all('' + (n ?? ''), /^[a-z0-9]{32}$/)) die('核对码不对');
+	if (!re_all('' + (n ?? ''), /^[a-z0-9]{32}$/)) die('核对码无效');
 	let k = lan_key(make);
-	if (!k) die('还没发过家里通行证');
+	if (!k) die('未发放家里通行证');
 	return hash_str(k + ':' + n);
 }
 P.lan_pass = function(a) {
-	if (MODE != 'pass' || !DEV_ID) die('先登录');
+	if (MODE != 'pass' || !DEV_ID) die('请先登录');
 	let l = lan_addr();
 	if (!l) die('家里局域网打开面板已关闭');
 	let c = lan_chk(a?.n, true), ps = pass_issue(DEV_ID, true);
 	return { ip: l.ip, port: l.port, lp: ps.pass, exp: ps.exp, chk: c };
 };
 P.lan_hi = function(a) {
-	if (!lan_client()) die('只能在家里局域网里用');
+	if (!lan_client()) die('仅限家里局域网使用');
 	return { chk: lan_chk(a?.n, false) };
 };
 const LAN_WHO0 = P.whoami;

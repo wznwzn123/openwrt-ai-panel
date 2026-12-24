@@ -44,13 +44,13 @@ const server = http.createServer((req, res) => {
 		await IN().fill('妈妈的手机');
 		await IN().press('Enter'); await page.waitForTimeout(1200);
 		ok(`[${tag}] 改完列表里显示新名字`, /妈妈的手机/.test(await card(0).textContent()));
-		ok(`[${tag}] 下面显示原名`, /原名：iPhone/.test(await card(0).textContent()));
-		ok(`[${tag}] 提示改好了`, /已改名：妈妈的手机/.test(await page.textContent('#toast')));
+		ok(`[${tag}] 下面显示原名`, /原名 iPhone/.test(await card(0).textContent()));
+		ok(`[${tag}] 提示改好了`, /已重命名 妈妈的手机/.test(await page.textContent('#toast')));
 		// 改回原名
 		await card(0).locator('[data-ren]').click(); await page.waitForTimeout(400);
 		await IN().fill('');
 		await IN().press('Enter'); await page.waitForTimeout(1200);
-		ok(`[${tag}] 留空就改回原名`, /iPhone/.test(await card(0).textContent()) && !/原名：/.test(await card(0).textContent()));
+		ok(`[${tag}] 留空就改回原名`, /iPhone/.test(await card(0).textContent()) && !/原名 /.test(await card(0).textContent()));
 		// 太长
 		await card(0).locator('[data-ren]').click(); await page.waitForTimeout(400);
 		await IN().fill('这是一个非常非常非常非常非常非常长的设备名字超过了二十个字');

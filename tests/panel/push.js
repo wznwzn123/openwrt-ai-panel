@@ -1,4 +1,4 @@
-// 手机通知：开启 / 测试 / 关闭，后台服务收到推送后显示通知，点通知打开断线记录（真实 HTTP 服务器 + 真实 Service Worker）
+// 手机通知：开启 / 测试 / 关闭，后台服务收到推送后显示通知 点通知打开断线记录（真实 HTTP 服务器 + 真实 Service Worker）
 const { chromium } = require('playwright');
 const { settle } = require('./fast'); // 长等待：等页面上的事做完就往下走，最长还是原来的时长
 const http = require('http');
@@ -27,14 +27,14 @@ const server = http.createServer((req, res) => {
 			// 模拟手机回报：shown = 收到并弹出；noshow = 收到但弹不出；none = 没收到
 			if (x.op === 'test') for (const s of CL.subs) { s.sent = Date.now(); s.recv = null; const m = CL.mode; if (m !== 'none') setTimeout(() => { s.recv = { t: Date.now(), shown: m === 'shown', err: m === 'shown' ? null : 'No notification permission has been granted for this origin.', perm: m === 'shown' ? 'granted' : 'denied' }; }, 1000); }
 			if (x.op === 'wx') {
-				if (x.wx && x.wx !== 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4') return J({ error: '微信没发出去：用户token不存在' }, 400);
+				if (x.wx && x.wx !== 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4') return J({ error: '微信发送失败 用户token不存在' }, 400);
 				CL.wx = x.wx ? { on: true, tail: x.wx.slice(-4), ok: Date.now(), err: null } : null;
 				if (x.wx) CL.wxs.push('微信推送已开启');
 			}
 			if (x.op === 'bot') {
 				if (x.test) { if (CL.botErr) { CL.bot.err = CL.botErr; CL.bot.errAt = Date.now() + 5; } else { CL.bot.ok = Date.now() + 5; CL.bot.err = null; } return J({ ok: true, bot: CL.bot }); }
 				if (!x.bot) { CL.bot = { on: false }; return J({ ok: true, bot: CL.bot }); }
-				if (CL.botErr) return J({ error: '没发出去：' + CL.botErr }, 400);
+				if (CL.botErr) return J({ error: '发送失败 ' + CL.botErr }, 400);
 				CL.bot = { on: true, k: 'ding', name: /dingtalk/.test(x.bot) ? '钉钉' : /weixin/.test(x.bot) ? '企业微信' : '飞书', tail: x.bot.slice(-4), sec: !!x.sec, ok: Date.now(), err: null, errAt: 0 };
 				return J({ ok: true, bot: CL.bot });
 			}
@@ -139,11 +139,11 @@ async function swUnit() {
 	const wxCall = CL.calls.filter((c) => c.op === 'wx').pop();
 	ok('粘贴时多出来的空格自动去掉', wxCall && wxCall.wx === 'wrongtoken1234567890');
 	await page.fill('[data-wxin]', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4'); await page.click('[data-wxon]'); await page.waitForTimeout(800);
-	ok('微信推送开启：显示已开启、token 末尾、上一条已发到微信', /已开启 · token …c3d4/.test(await page.textContent('#pushCard')) && /已发到微信/.test(await page.textContent('#pushCard')) && (await page.textContent('#pushPill')) === '已开启');
+	ok('微信推送开启：显示已开启、token 末尾、上一条已发送到微信', /已开启 · token …c3d4/.test(await page.textContent('#pushCard')) && /已发送到微信/.test(await page.textContent('#pushCard')) && (await page.textContent('#pushPill')) === '已开启');
 	ok('开启后微信马上收到一条', CL.wxs[0] === '微信推送已开启' && /看看微信/.test(await page.textContent('#toast')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-01b-wx.png'), fullPage: false });
 	await page.click('[data-wxtest]'); await page.waitForTimeout(800);
-	ok('微信「发一条测试」', CL.wxs[1] === '测试' && /已发到微信/.test(await page.textContent('#toast')));
+	ok('微信「发送测试」', CL.wxs[1] === '测试' && /已发送到微信/.test(await page.textContent('#toast')));
 	await page.reload(); await settle(page, 2500);
 	ok('重开面板后微信仍显示已开启', /已开启 · token …c3d4/.test(await page.textContent('#pushCard')));
 	await page.click('[data-wxoff]'); await page.waitForTimeout(800);
@@ -155,7 +155,7 @@ async function swUnit() {
 	ok('订阅时用了云端的公钥、只发看得见的通知', await page.evaluate(() => window.__subOpt && window.__subOpt.uv === true && window.__subOpt.keyLen === 65));
 	ok('把订阅交给云端，带上手机型号', subCall && subCall.sub.endpoint.startsWith('https://fcm.') && subCall.name === '23127PN0CC', subCall && subCall.name);
 	ok('[6.0 第 16 项] 订阅时带上是哪个账号的手机（路由器签的名）', subCall && subCall.uid === 'dadaaaaaaaa2' && subCall.sig === 'a'.repeat(64), JSON.stringify(subCall && { uid: subCall.uid }));
-	ok('开启后马上发一条测试', CL.calls.some((c) => c.op === 'test'));
+	ok('开启后马上发送测试', CL.calls.some((c) => c.op === 'test'));
 	ok('卡片变成已开启', (await page.textContent('#pushPill')) === '已开启' && /这台手机已开启|已开启/.test(await page.textContent('#pushCard')));
 	ok('有提示', /通知已开启/.test(await page.textContent('#toast')));
 	await settle(page, 3500);
@@ -168,7 +168,7 @@ async function swUnit() {
 	await page.click('[data-pushtest]'); await page.waitForTimeout(500);
 	ok('发出后显示「正在等手机回应」', /正在等手机回应/.test(await page.textContent('#pushCard')));
 	await settle(page, 3500);
-	ok('「发一条测试」', CL.calls.filter((c) => c.op === 'test').length === n0 + 1);
+	ok('「发送测试」', CL.calls.filter((c) => c.op === 'test').length === n0 + 1);
 	ok('收到但弹不出来：说明原因和怎么打开', /弹不出来/.test(await page.textContent('#pushCard')) && /设置 → 应用 → Edge → 通知/.test(await page.textContent('#pushCard')));
 	// 手机根本没收到
 	CL.mode = 'none';
@@ -177,15 +177,15 @@ async function swUnit() {
 	ok('20 秒没收到：提示省电策略 / 换 Chrome', /20 秒内手机没收到/.test(t3) && /省电策略/.test(t3) && /手机没回应/.test(t3), t3);
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'push-03-none.png') });
 	CL.mode = 'shown';
-	// 本机弹一条
+	// 本机测试
 	await page.click('[data-pushlocal]'); await page.waitForTimeout(600);
-	ok('「本机弹一条」直接在本机显示通知（不经过推送服务）', (await page.evaluate(() => window.__local && window.__local[0] && window.__local[0].t)) === '本机通知测试' && /本机弹了一条/.test(await page.textContent('#toast')));
+	ok('「本机测试」直接在本机显示通知（不经过推送服务）', (await page.evaluate(() => window.__local && window.__local[0] && window.__local[0].t)) === '本机通知测试' && /本机弹了一条/.test(await page.textContent('#toast')));
 
 	// 刷新后状态还在（重新从云端读）
 	await page.reload(); await settle(page, 2500);
 	ok('重开面板后仍显示已开启', (await page.textContent('#pushPill')) === '已开启');
 
-	// 后台服务收到推送 → 系统通知（无头浏览器不能弹通知，这部分在 Node 里模拟后台服务环境来测）
+	// 后台服务收到推送 → 系统通知（无头浏览器不能弹通知 这部分在 Node 里模拟后台服务环境来测）
 	await swUnit();
 
 	// 后台服务通知面板切页面（点通知时面板正开着）
@@ -235,11 +235,11 @@ async function swUnit() {
 		CL.botErr = '关键词对不上，在机器人的安全设置里加一个关键词「路由器」'; await p.click('[data-boton]'); await p.waitForTimeout(700);
 		ok(T + '发不出去：写原因，填的还在', /加一个关键词「路由器」/.test(await p.textContent('#toast')) && (await p.inputValue('[data-botin]')) === DT && (await p.textContent('#pushPill')) === '未开启');
 		CL.botErr = null; await p.click('[data-boton]'); await p.waitForTimeout(700); const last = CL.calls.filter((x) => x.op === 'bot').pop();
-		ok(T + '开启：写哪家、网址最后 4 位、上一条，网址不留在页面上', last.bot === DT && last.sec === 'SECabc123' && /钉钉/.test(await txt()) && /网址 …a1b2/.test(await txt()) && /已发到群里/.test(await txt()) && !(await p.content()).includes('a1b2a1b2') && (await p.textContent('#pushPill')) === '已开启' && await fits());
+		ok(T + '开启：写哪家、网址最后 4 位、上一条，网址不留在页面上', last.bot === DT && last.sec === 'SECabc123' && /钉钉/.test(await txt()) && /网址 …a1b2/.test(await txt()) && /已发送到群/.test(await txt()) && !(await p.content()).includes('a1b2a1b2') && (await p.textContent('#pushPill')) === '已开启' && await fits());
 		await p.locator('[data-bottest]').scrollIntoViewIfNeeded(); await p.waitForTimeout(2600); await p.screenshot({ path: path.join(__dirname, 'shots', `push-bot-on-${w}${dark ? '-dark' : ''}.png`) });
 		CL.botErr = '网址不对，或者机器人已经删了'; await p.click('[data-bottest]'); await p.waitForTimeout(700);
 		ok(T + '发测试失败：写原因', /机器人已经删了/.test(await p.textContent('#toast')) && /发送失败：网址不对，或者机器人已经删了/.test(await txt()) && await fits());
-		CL.botErr = null; await p.click('[data-bottest]'); await p.waitForTimeout(700); ok(T + '又好了：不再写失败', !/发送失败/.test(await txt()) && /已发到群里/.test(await p.textContent('#toast')));
+		CL.botErr = null; await p.click('[data-bottest]'); await p.waitForTimeout(700); ok(T + '又好了：不再写失败', !/发送失败/.test(await txt()) && /已发送到群/.test(await p.textContent('#toast')));
 		await p.click('[data-botoff]'); await p.waitForTimeout(700); ok(T + '关闭', CL.bot.on === false && (await p.locator('[data-botin]').count()) === 1 && (await p.inputValue('[data-botin]')) === '' && (await p.textContent('#pushPill')) === '未开启');
 		if (w === 390) { CL.nobot = 1; await p.reload(); await settle(p, 2500); ok('云端还没更新（没有群机器人）：不显示这一块', !/群机器人/.test(await txt()) && /微信推送/.test(await txt())); CL.nobot = 0; }
 		await c.close();

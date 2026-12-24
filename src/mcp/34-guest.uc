@@ -86,11 +86,11 @@ function gu_wan_zone() {
 // 能不能开、能开在哪些频段上；开不了说原因
 function gu_can() {
 	let ws = wifi_state();
-	if (ws.none) return { why: '这台路由器没有无线', hw: true };
-	if (!stat(wifi_bin())) return { why: '这台路由器没有 wifi 命令，改不了无线设置', hw: true };
-	if (!stat(ucdir() + '/firewall')) return { why: '路由器没有防火墙设置，没法把访客和家里网络隔开', hw: true };
-	if (!stat(ucdir() + '/dhcp')) return { why: '路由器没有 DHCP 设置，访客连上拿不到地址', hw: true };
-	if (!gu_wan_zone()) return { why: '防火墙里没有外网（wan）区域，访客没法上网', hw: true };
+	if (ws.none) return { why: '路由器没有无线', hw: true };
+	if (!stat(wifi_bin())) return { why: '路由器没有 wifi 命令 无法修改无线设置', hw: true };
+	if (!stat(ucdir() + '/firewall')) return { why: '路由器没有防火墙设置 无法隔离访客和家里的网络', hw: true };
+	if (!stat(ucdir() + '/dhcp')) return { why: '路由器没有 DHCP 设置 访客无法获取地址', hw: true };
+	if (!gu_wan_zone()) return { why: '防火墙中没有外网（wan）区域 访客无法上网', hw: true };
 	let ok = [], drv = null;
 	for (let x in ws.radios) {
 		if (!x.main || x.r.disabled == '1') continue;
@@ -99,7 +99,7 @@ function gu_can() {
 		if (!re_all(x.id, /^[A-Za-z0-9_]+$/)) continue;
 		push(ok, x);
 	}
-	if (!length(ok)) return drv ? { why: '这台路由器的无线驱动（' + drv + '）不支持在面板里加访客 Wi-Fi', hw: true } : { why: '家里的 Wi-Fi 都关着，先打开一个' };
+	if (!length(ok)) return drv ? { why: '这台路由器的无线驱动（' + drv + '）不支持在面板中添加访客 Wi-Fi', hw: true } : { why: '家里的 Wi-Fi 都已关闭 请先开启一个' };
 	return { radios: ok };
 }
 function gu_until() { let u = +trim(readfile(GU_UNTIL) ?? '0'); return u > 0 ? u : 0; }
@@ -107,16 +107,16 @@ function gu_until() { let u = +trim(readfile(GU_UNTIL) ?? '0'); return u > 0 ? u
 function gu_rl_caps() {
 	let c = null;
 	try { c = json(trim(sh(SBIN + '/cmcp-ratelimit caps').out)); } catch (e) {}
-	return type(c) == 'object' ? c : { ok: false, why: '路由器上的限速程序没装好，先一键更新' };
+	return type(c) == 'object' ? c : { ok: false, why: '路由器的限速程序未安装 请先一键更新' };
 }
 // 限速规则加没加上（12/03 晚）：cmcp-ratelimit 加不上时留 /tmp/cmcp_rl.fail，面板显示「没生效」。40-rl.uc 也用这两个
 const RL_FAIL = (getenv('CMCP_RL_TMP') || '/tmp') + '/cmcp_rl.fail';
-function rl_bad() { let f = cmcp_readj(RL_FAIL, null); return type(f) == 'object' ? '' + (f.why ?? '没生效') : null; }
+function rl_bad() { let f = cmcp_readj(RL_FAIL, null); return type(f) == 'object' ? '' + (f.why ?? '未生效') : null; }
 // 马上生成规则，加不上就报原因（设置已经存了：装好模块以后看门狗 30 秒内补上）。老的 cmcp-ratelimit 不返回 ok，照旧当成功
 function rl_apply() {
 	let r = null;
 	try { r = json(trim(sh(SBIN + '/cmcp-ratelimit apply').out)); } catch (e) {}
-	if (type(r) == 'object' && r.ok === false) compat_die('ratelimit', '限速没加上：' + r.why);
+	if (type(r) == 'object' && r.ok === false) compat_die('ratelimit', '限速失败 ' + r.why);
 }
 function gu_cfg() { let o = cmcp_readj(GU_CFG, {}); return type(o) == 'object' ? o : {}; }
 // 固定密码（没设就是 null）；Wi-Fi 设置页改家里密码时也用它查重
@@ -193,7 +193,7 @@ P.guest_get = function(a) {
 // 新密码：去掉容易看错的 0 o 1 l i，分成三段好念
 function gu_key() {
 	let r = trim(sh("tr -dc 'abcdefghjkmnpqrstuvwxyz23456789' < /dev/urandom | head -c 12").out);
-	if (length(r) != 12) die('路由器生成不了随机密码，稍后再试');
+	if (length(r) != 12) die('路由器生成随机密码失败 请稍后重试');
 	return substr(r, 0, 4) + '-' + substr(r, 4, 4) + '-' + substr(r, 8, 4);
 }
 // 默认名字：家里 Wi-Fi 的名字加「-Guest」，超过 32 字节就把前面截短（按整字截，不截半个中文）
@@ -220,7 +220,7 @@ P.guest_set = function(a) {
 		unlink(GU_UNTIL);
 		if (length(cmds)) {
 			let r = sh(join(' && ', cmds) + ' && ' + U + ' commit wireless');
-			if (r.code != 0) die('关不掉：' + trim_nl(r.out));
+			if (r.code != 0) die('关闭失败 ' + trim_nl(r.out));
 			gu_reload('wifi reload');
 		}
 		gu_sync();
@@ -229,8 +229,8 @@ P.guest_set = function(a) {
 	// extend：一直开着的改成 h 小时后关；定时的往后延；0 = 改成一直开着
 	if (exists(a ?? {}, 'extend')) {
 		let h = +a.extend, s = gu_state();
-		if (h != 0 && index(GU_HOURS, h) < 0) die('只能延长 2 小时、1 天、7 天或一直开着');
-		if (!s.on) die('访客 Wi-Fi 已经关了，重新打开就行');
+		if (h != 0 && index(GU_HOURS, h) < 0) die('仅支持延长 2 小时、1 天、7 天或一直开启');
+		if (!s.on) die('访客 Wi-Fi 已关闭 请重新开启');
 		if (h == 0) { unlink(GU_UNTIL); return gu_state(); }
 		let u = gu_until(), nu = (u > time() ? u : time()) + h * 3600;
 		if (nu > time() + 7 * 86400) nu = time() + 7 * 86400;
@@ -239,7 +239,7 @@ P.guest_set = function(a) {
 	}
 	// hours：2 / 24 / 168，0 = 一直开着
 	let h = a?.hours == null ? -1 : +a.hours;
-	if (h != 0 && index(GU_HOURS, h) < 0) die('只能开 2 小时、1 天、7 天或一直开着');
+	if (h != 0 && index(GU_HOURS, h) < 0) die('仅支持开启 2 小时、1 天、7 天或一直开启');
 	let c = gu_can();
 	if (c.why) { if (c.hw) compat_die('wifi', c.why); die(c.why); }
 	ng_busy();
@@ -247,7 +247,7 @@ P.guest_set = function(a) {
 	let set = (k, v) => push(cmds, U + ' set ' + shq(k + '=' + v));
 	if (setup) {
 		addr = gu_pick_net();
-		if (!addr) die('找不到空闲的地址段给访客网络用');
+		if (!addr) die('没有可用于访客网络的空闲地址段');
 		let net = uci_load('network') ?? [], dsa = false;
 		for (let s in net) if (s['.type'] == 'device' && s.type == 'bridge') dsa = true;
 		if (!dsa) { let rel = match(readfile('/etc/openwrt_release') ?? '', /DISTRIB_RELEASE='?(\d+)\./); if (rel && +rel[1] >= 21) dsa = true; }
@@ -288,10 +288,10 @@ P.guest_set = function(a) {
 	let cfgs = setup ? ['network', 'firewall', 'dhcp', 'wireless'] : lanfix ? ['firewall', 'wireless'] : ['wireless'], tok = null;
 	if (setup) {
 		tok = rand_str(16);
-		if (!tok) die('路由器生成不了随机数，稍后再试');
+		if (!tok) die('路由器生成随机数失败 请稍后重试');
 		sh('rm -rf ' + shq(NG) + ' && mkdir -p ' + shq(NG + '/files'));
 		for (let f in cfgs) sh('cp -f ' + shq(ucdir() + '/' + f) + ' ' + shq(NG + '/files/' + f));
-		for (let f in cfgs) if (!stat(NG + '/files/' + f)) { sh('rm -rf ' + shq(NG)); die('备份原来的设置失败，没有改'); }
+		for (let f in cfgs) if (!stat(NG + '/files/' + f)) { sh('rm -rf ' + shq(NG)); die('备份原来的设置失败 未修改'); }
 		writefile(NG + '/what', '访客 Wi-Fi');
 		writefile(NG + '/reload', '/etc/init.d/network reload\n/etc/init.d/firewall reload\n/etc/init.d/dnsmasq reload\nwifi reload\n');
 		writefile(NG + '/drop', GU_UNTIL + '\n');
@@ -302,7 +302,7 @@ P.guest_set = function(a) {
 	if (r.code != 0) {
 		if (setup) { sh(join('; ', map(cfgs, (f) => U + ' revert ' + f + '; cp -f ' + shq(NG + '/files/' + f) + ' ' + shq(ucdir() + '/' + f))) + '; rm -rf ' + shq(NG)); }
 		let why = trim_nl(r.out);
-		die('打开失败，没有改' + (length(why) ? '：' + why : ''));
+		die('开启失败 未修改' + (length(why) ? ' ' + why : ''));
 	}
 	if (h) writefile(GU_UNTIL, '' + (time() + h * 3600)); else unlink(GU_UNTIL);
 	let cfg = gu_cfg(); cfg.at = time(); cmcp_writej(GU_CFG, cfg);
@@ -345,7 +345,7 @@ P.guest_cfg = function(a) {
 	if (exists(a ?? {}, 'proxy')) {
 		let px = gu_px();
 		if (px.kind != 'oc') die('暂不支持该功能');
-		if (!px.live) die('要先设置一次（重启 OpenClash）');
+		if (!px.live) die('需要先设置一次（重启 OpenClash）');
 		if (a.proxy === true) cfg.proxy = true; else delete cfg.proxy;
 		cmcp_writej(GU_CFG, cfg);
 		sh(SBIN + '/cmcp-ratelimit sync >/dev/null 2>&1');
@@ -353,11 +353,11 @@ P.guest_cfg = function(a) {
 		if (m) try { for (let cn in (api('GET', '/connections', null, 5)?.connections ?? [])) if (index('' + cn.metadata?.sourceIP, m[1] + '.') == 0) try { api('DELETE', '/connections/' + cn.id, null, 3); } catch (e) {} } catch (e) {}
 		return gu_state();
 	}
-	if (!exists(a ?? {}, 'key')) die('要改什么？');
+	if (!exists(a ?? {}, 'key')) die('请指定修改的内容');
 	let k = a.key == null || a.key === '' ? null : '' + a.key;
 	if (k != null) {
 		key_check(k);
-		for (let s in (uci_load('wireless') ?? [])) if (s['.type'] == 'wifi-iface' && s.cmcp_guest != '1' && s.mode != 'sta' && s.key == k) die('不能跟家里 Wi-Fi 的密码一样');
+		for (let s in (uci_load('wireless') ?? [])) if (s['.type'] == 'wifi-iface' && s.cmcp_guest != '1' && s.mode != 'sta' && s.key == k) die('不能与家里 Wi-Fi 的密码相同');
 		cfg.fixed = true; cfg.key = k;
 	} else { delete cfg.fixed; delete cfg.key; }
 	let s = gu_state(), cmds = [];
@@ -369,7 +369,7 @@ P.guest_cfg = function(a) {
 	cmcp_writej(GU_CFG, cfg);
 	if (length(cmds)) {
 		let r = sh(join(' && ', cmds) + ' && ' + U + ' commit wireless');
-		if (r.code != 0) die('改不了密码：' + trim_nl(r.out));
+		if (r.code != 0) die('修改密码失败 ' + trim_nl(r.out));
 		gu_reload('wifi reload');
 	}
 	return gu_state();

@@ -77,7 +77,7 @@ try {
 	ok('改订阅：地址不填就不改', r.result?.ok && /option name '机场一改'/.test(rd(CFG + '/nikki')) && /SECRET/.test(rd(CFG + '/nikki')));
 	ok('地址不是 http 开头：不收', /http/.test(err(await cgi('nk_sub_save', { name: 'x', url: 'ftp://x' }))));
 	ok('新订阅没填地址：不收', /订阅地址/.test(err(await cgi('nk_sub_save', { name: 'x' }))));
-	ok('正在用的订阅不能删', /正在用/.test(err(await cgi('nk_sub_del', { id: 'sub1' }))));
+	ok('正在用的订阅不能删', /正在使用/.test(err(await cgi('nk_sub_del', { id: 'sub1' }))));
 	r = await cgi('nk_sub_del', { id: nid });
 	ok('删别的订阅', r.result?.ok && !rd(CFG + '/nikki').includes('新机场'));
 	clr(RUN);
@@ -90,7 +90,7 @@ try {
 	clr(RUN);
 	r = await cgi('nk_use', { kind: 'file', id: 'my.yaml' });
 	ok('换成配置文件：不点重启就不重启', r.result?.ok && !r.result.restarting && /option profile 'file:my\.yaml'/.test(rd(CFG + '/nikki')) && !rd(RUN));
-	ok('没有的配置文件', /没有这个配置文件/.test(err(await cgi('nk_use', { kind: 'file', id: 'no.yaml' }))));
+	ok('没有的配置文件', /配置文件不存在/.test(err(await cgi('nk_use', { kind: 'file', id: 'no.yaml' }))));
 	ok('文件名带路径：不收', /文件名/.test(err(await cgi('nk_use', { kind: 'file', id: '../x.yaml' }))));
 	// 配置文件
 	r = await cgi('file_read', { kind: 'nk_profile', name: 'my.yaml' });
@@ -98,19 +98,19 @@ try {
 	const sum = r.result.sum;
 	r = await cgi('file_read', { kind: 'nk_run', name: 'config.yaml' });
 	ok('看正在跑的配置：只能看', r.result?.content?.includes('mode: rule') && r.result.ro === true);
-	ok('正在跑的配置不能改', /只能看/.test(err(await cgi('file_save', { kind: 'nk_run', name: 'config.yaml', content: 'x' }))));
+	ok('正在跑的配置不能改', /仅供查看/.test(err(await cgi('file_save', { kind: 'nk_run', name: 'config.yaml', content: 'x' }))));
 	ok('只能看 run 里的 config.yaml', /config\.yaml/.test(err(await cgi('file_read', { kind: 'nk_run', name: '../../passwd' }))));
 	fs.writeFileSync(E + '/core', '#!/bin/sh\ncase "$(cat "$5")" in *bad*) echo "test failed: yaml error";; *) echo "configuration file test is successful";; esac\n'); fs.chmodSync(E + '/core', 0o755);
 	XENV = { CMCP_NK_CORE: E + '/core' };
-	ok('保存前用内核检查：没过不保存', /校验没通过/.test(err(await cgi('file_save', { kind: 'nk_profile', name: 'my.yaml', content: 'bad: [', base: sum }))) && rd(ROOT + '/etc/nikki/profiles/my.yaml') === 'mode: rule\n');
+	ok('保存前用内核检查：没过不保存', /配置文件校验失败/.test(err(await cgi('file_save', { kind: 'nk_profile', name: 'my.yaml', content: 'bad: [', base: sum }))) && rd(ROOT + '/etc/nikki/profiles/my.yaml') === 'mode: rule\n');
 	clr(RUN);
 	r = await cgi('file_save', { kind: 'nk_profile', name: 'my.yaml', content: 'mode: global\n', base: sum, restart: true });
 	ok('保存正在用的配置文件并重启（旧版本先备份）', r.result?.ok && r.result.restarting && r.result.backup && rd(ROOT + '/etc/nikki/profiles/my.yaml') === 'mode: global\n' && /nikki restart/.test(rd(RUN)), JSON.stringify(r));
-	ok('打开以后被别处改过：先不保存', /被别处改过/.test(err(await cgi('file_save', { kind: 'nk_profile', name: 'my.yaml', content: 'x: 1\n', base: sum }))));
+	ok('打开以后被别处改过：先不保存', /文件打开后已在其他位置修改（原版页面、AI/.test(err(await cgi('file_save', { kind: 'nk_profile', name: 'my.yaml', content: 'x: 1\n', base: sum }))));
 	r = await cgi('file_save', { kind: 'nk_profile', name: 'new.yaml', content: 'mode: rule\n' });
 	ok('新建配置文件', r.result?.ok && rd(ROOT + '/etc/nikki/profiles/new.yaml') === 'mode: rule\n');
 	ok('文件名要 .yaml', /yaml/.test(err(await cgi('file_save', { kind: 'nk_profile', name: 'a.txt', content: 'x' }))));
-	ok('正在用的配置文件不能删', /正在用/.test(err(await cgi('file_delete', { kind: 'nk_profile', name: 'my.yaml' }))));
+	ok('正在用的配置文件不能删', /正在使用/.test(err(await cgi('file_delete', { kind: 'nk_profile', name: 'my.yaml' }))));
 	r = await cgi('file_delete', { kind: 'nk_profile', name: 'new.yaml' });
 	ok('删别的配置文件（先备份）', r.result?.ok && r.result.backup && !fs.existsSync(ROOT + '/etc/nikki/profiles/new.yaml'));
 	XENV = {};
@@ -163,7 +163,7 @@ try {
 	// 没装 Nikki
 	fs.renameSync(CFG + '/nikki', CFG + '/nikki.x');
 	ok('没装 Nikki：总览说没装', (await cgi('nk_get')).result?.on === false);
-	ok('没装 Nikki：改订阅说清楚', /没装 Nikki/.test(err(await cgi('nk_sub_save', { name: 'a', url: 'https://x' }))));
+	ok('没装 Nikki：改订阅说清楚', /未安装 Nikki/.test(err(await cgi('nk_sub_save', { name: 'a', url: 'https://x' }))));
 } finally {
 	if (blBak) fs.writeFileSync(BLF, blBak); else try { fs.unlinkSync(BLF); } catch (e) {}
 	fs.rmSync(E, { recursive: true, force: true });

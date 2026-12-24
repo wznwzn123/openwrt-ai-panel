@@ -80,15 +80,15 @@ function us_ips() {
 // 给面板：整张表（面板按版本存在手机里，版本一样只回「没变」）。公开数据，放在「查看」里
 P.usage_ips = function(a) {
 	let t = us_ips();
-	if (!t) return { err: '官网的地址表下载不下来，稍后再试' };
+	if (!t) return { err: '下载官网的地址表失败 请稍后重试' };
 	if (a?.v && a.v == t.v) return { v: t.v, same: true };
 	return t;
 };
 P.usage_set = function(a) {
-	if (ROLE == 'sub') die('只有主账号能开关上网统计');
+	if (ROLE == 'sub') die('仅主账号可以开关上网统计');
 	let on = !!a?.on, j = null;
 	try { j = json(sh(SBIN + '/cmcp-usage ' + (on ? 'on' : 'off') + ' 2>/dev/null').out ?? ''); } catch (e) {}
-	if (type(j) != 'object') die(on ? '打开失败' : '关掉失败');
-	if (!j.ok) die(j.error ?? (on ? '打开失败' : '关掉失败'));
+	if (type(j) != 'object') die(on ? '开启失败' : '关闭失败');
+	if (!j.ok) die(j.error ?? (on ? '开启失败' : '关闭失败'));
 	return P.usage_get({});
 };

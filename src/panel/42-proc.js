@@ -17,7 +17,7 @@ function renderProc() {
 	$('prMem').textContent = prData.avail ? '内存已用 ' + kb(prData.total - prData.avail) + ' / ' + kb(prData.total) : '进程共占 ' + kb(used);
 	$('prCount').textContent = l.length + ' 个';
 	$('prList').innerHTML = l.length ? l.slice(0, 200).map((x) => `<button class="file prrow" data-pid="${x.pid}"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.name)}${x.sys ? ' <span class="muted" style="font-weight:500;font-size:12px">系统</span>' : ''}</b><span class="sub ell" style="display:block;font-size:12px;font-family:var(--mono)">${esc(x.pid)} · ${esc(x.cmd)}</span></div>
-		<div style="text-align:right;flex:none"><span class="pill ${x.cpu >= 20 ? 'red' : x.cpu >= 5 ? 'blue' : ''}">${x.cpu}%</span><div class="muted" style="margin-top:4px;font-variant-numeric:tabular-nums;font-size:12.5px">${kb(x.mem)}</div></div></button>`).join('') : '<div class="empty">没有符合的进程</div>';
+		<div style="text-align:right;flex:none"><span class="pill ${x.cpu >= 20 ? 'red' : x.cpu >= 5 ? 'blue' : ''}">${x.cpu}%</span><div class="muted" style="margin-top:4px;font-variant-numeric:tabular-nums;font-size:12.5px">${kb(x.mem)}</div></div></button>`).join('') : '<div class="empty">无匹配的进程</div>';
 }
 $('prFilter').addEventListener('input', renderProc);
 $$('#prSort .chip').forEach((b) => (b.onclick = () => {
@@ -32,10 +32,10 @@ $('prList').addEventListener('click', async (e) => {
 	const rows = [['进程编号', x.pid], ['父进程', x.ppid], ['状态', st], ['CPU', x.cpu + '%'], ['内存', kb(x.mem)]];
 	const v = await modal(`<h3>${esc(x.name)}</h3>${rows.map(([k, y]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(y)}</span></div>`).join('')}
 		<pre class="out" style="margin-top:10px;max-height:30vh">${esc(x.cmd)}</pre>
-		${x.sys ? '<div class="notice" style="margin-top:10px">这是系统或面板自己要用的进程，结束它会断网或让面板失联，所以不能在这里结束。</div>' : ''}
+		${x.sys ? '<div class="notice" style="margin-top:10px">系统或面板正在使用这个进程 结束后会断网或无法打开面板 不能在这里结束</div>' : ''}
 		<div class="btngrid three" style="margin:14px 0 0"><button class="btn" data-v="false">关闭</button><button class="btn danger" data-v="term" ${x.sys ? 'disabled' : ''}>结束</button><button class="btn danger" data-v="kill" ${x.sys ? 'disabled' : ''}>强制结束</button></div>`);
 	if (v !== 'term' && v !== 'kill') return;
-	if (!(await confirmBox('结束「' + x.name + '」？', (v === 'kill' ? '强制结束不给它收尾的机会。' : '') + '如果它是某个服务的一部分，服务可能会自动重新启动它。', v === 'kill' ? '强制结束' : '结束', true))) return;
+	if (!(await confirmBox('结束「' + x.name + '」？', (v === 'kill' ? '强制结束不会保存进程的数据' : '') + '属于某个服务时 服务可能自动重新启动它', v === 'kill' ? '强制结束' : '结束', true))) return;
 	await busy(null, async () => { const r = await P('kill', { pid: x.pid, force: v === 'kill' }); toast('已结束「' + r.name + '」'); refresh(true); });
 });
 
@@ -77,7 +77,7 @@ function mStatsRender(r) {
 	const t = r.today || {}, d = r.devices || {};
 	$('mDl').textContent = '↓ ' + B(t.dl || 0); $('mUl').textContent = '↑ ' + B(t.ul || 0);
 	const top = t.top || [];
-	$('mTopT').textContent = top.length ? '今天用得最多（下行 + 上行合计）' : (t.counting ? '今天还没有设备用流量' : t.acct && t.acct !== 'none' ? '统计刚开始 过一两分钟再看' : 'OpenClash 或 Nikki 在运行时才统计每台设备的流量');
+	$('mTopT').textContent = top.length ? '今天流量最多（下行 + 上行合计）' : (t.counting ? '今天暂无设备流量' : t.acct && t.acct !== 'none' ? '统计刚开始 请 1–2 分钟后查看' : 'OpenClash 或 Nikki 运行时才统计每台设备的流量');
 	// 同一台手机连 2.4G 和 5G 时可能各用一个随机地址，名字一样：后面的标上「另一个地址」，免得看成两台
 	const seen = {};
 	$('mTop').innerHTML = top.map((x) => { const n = x.name || x.id, dup = seen[n]; seen[n] = 1;
@@ -125,7 +125,7 @@ function lgErr(t) { $('lgErr').textContent = t || ''; $('lgErr').classList.toggl
 async function doLogin() {
 	const t = parseToken($('lgInput').value);
 	lgErr('');
-	if (!t) return lgErr('没认出密钥，请粘贴完整的登录地址');
+	if (!t) return lgErr('未识别到密钥 请粘贴完整的登录地址');
 	const btn = $('lgBtn');
 	btn.disabled = true; btn.textContent = '连接中…';
 	// 6.0：登录地址只用来换这台手机自己的钥匙（换完手机上就不留登录密钥了）；开了「登录要输路由器密码」的要再输一次
@@ -144,7 +144,7 @@ async function doLogin() {
 		// 第一次出现密码框：框下面的说明已经讲清楚了，不再弹红色错误；输了密码还要求输，才是真的错
 		if (e instanceof NeedPwError) { $('lgPwRow').classList.remove('hidden'); setTimeout(() => pwi && pwi.focus(), 60); lgErr(pw ? e.message : ''); if (!pw) return; }
 		if (!(e instanceof NeedPwError)) { forgetToken(); token = null; }
-		lgErr(e instanceof AuthError ? '密钥不对，请检查地址是否完整' : e.message);
+		lgErr(e instanceof AuthError ? '密钥错误 请检查地址是否完整' : e.message);
 	} finally { btn.disabled = false; btn.textContent = '连接'; }
 }
 $('lgBtn').onclick = doLogin;
@@ -212,7 +212,7 @@ function needCode(data, why, force) {
 	if (data && data.hub) store.set('rp_hub', hub);
 	$('lcHub').href = hub + '/app';
 	$('lcOpening').classList.add('hidden'); $('lcBody').classList.remove('hidden'); $('lcTitle').textContent = '从官网打开面板';
-	$('lcWhy').textContent = why && !/还没登录/.test(why) ? why : ''; $('lcWhy').classList.toggle('hidden', !why || /还没登录/.test(why));
+	$('lcWhy').textContent = why && !/还没登录|手机未登录/.test(why) ? why : ''; $('lcWhy').classList.toggle('hidden', !why || /还没登录|手机未登录/.test(why));
 	if (!w.classList.contains('hidden')) return;
 	$('app').classList.add('hidden'); $('login').classList.add('hidden');
 	w.classList.remove('hidden');
@@ -223,13 +223,13 @@ function needCode(data, why, force) {
 // 6.0 第 82 项：家里局域网登录（原版后台给的票，或者路由器后台密码）→ 换这台设备自己的钥匙
 function llErr(m) { const e = $('llErr'); e.textContent = m; e.classList.toggle('hidden', !m); }
 async function lanOpen(p) {
-	const btn = $('llBtn'); btn.disabled = true; btn.textContent = p.ticket ? '正在打开…' : '核对中…';
+	const btn = $('llBtn'); btn.disabled = true; btn.textContent = p.ticket ? '正在开启…' : '核对中…';
 	$('login').classList.add('hidden'); $('app').classList.add('hidden'); $('lanlogin').classList.remove('hidden');
 	let msg = '';
 	try {
 		const r = await fetch('../cgi-bin/mcp/lan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, cache: 'no-store',
 			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: p.ticket ? 'panel/lan_open' : 'panel/lan_pw', params: { ...p, name: loginDevName() }, client: 'panel' }) });
-		if (r.status === 404) msg = '路由器上的面板版本太旧，先升级';
+		if (r.status === 404) msg = '路由器的面板版本过低 请先升级';
 		else {
 			const j = await r.json();
 			if (j.error) msg = j.error.message;
@@ -239,11 +239,11 @@ async function lanOpen(p) {
 				$('lanlogin').classList.add('hidden'); $('llPw').value = ''; start(); return;
 			}
 		}
-	} catch (e) { msg = '连不上路由器：确认手机连着家里的 Wi-Fi'; }
+	} catch (e) { msg = '无法连接路由器 请确认手机已连接家里的 Wi-Fi'; }
 	finally { btn.disabled = false; btn.textContent = '打开面板'; }
 	llErr(msg); $('llPw').focus();
 }
-$('llBtn').onclick = () => { const pw = $('llPw').value; if (!pw) return llErr('输一下路由器后台密码'); lanOpen({ pw }); };
+$('llBtn').onclick = () => { const pw = $('llPw').value; if (!pw) return llErr('输入路由器后台密码'); lanOpen({ pw }); };
 $('llPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('llBtn').click(); });
 async function openTicket(t) {
 	const w = $('needcode');
@@ -253,8 +253,8 @@ async function openTicket(t) {
 	try {
 		const r = await fetch('../cgi-bin/mcp/open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, cache: 'no-store',
 			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/open_login', params: { ticket: t, name: loginDevName(), old: store.get('rp_dev') || undefined }, client: 'panel' }) });
-		if (r.status === 404) msg = '这台路由器的面板版本太旧，还不支持从官网直接打开：先在路由器上升级到 5.2';
-		else if (r.status === 530 || r.status === 502 || r.status === 503) msg = '连不上路由器：可能断电或家里断网了，过一会儿再从官网打开';
+		if (r.status === 404) msg = '路由器的面板版本过低 不支持从官网直接打开 请先在路由器上升级到 5.2';
+		else if (r.status === 530 || r.status === 502 || r.status === 503) msg = '无法连接路由器 可能是断电或家里断网 请稍后从官网重新打开';
 		else {
 			const j = await r.json();
 			if (j.error) msg = j.error.message;
@@ -263,7 +263,7 @@ async function openTicket(t) {
 				w.classList.add('hidden'); start(); return;
 			}
 		}
-	} catch (e) { msg = '连不上路由器，检查一下手机网络，再从官网打开一次'; }
+	} catch (e) { msg = '无法连接路由器 请检查手机网络后从官网重新打开'; }
 	needCode(null, msg, true);
 }
 // 我是主账号还是子账号、能用哪些功能（侧边栏按这个显示）
@@ -281,7 +281,7 @@ async function loadRole() {
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
 		tkRole(); // 6.7 对话记录按账号分开
 		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
-		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务到期了，续期以后才能用：在官网「我的路由器」申请续期，或者在这里输入续期码' : '这台路由器的托管服务停用了：请联系提供服务的人');
+		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务已到期 请在官网「我的路由器」申请续期 或在此输入续期码' : '路由器的托管服务已停用 请联系服务提供者');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换
 		if (r.lan !== undefined) { if (r.lan) store.set('rp_lan', JSON.stringify(r.lan)); else store.del('rp_lan'); } // 家里局域网的面板地址（第 82 项）
 		if (ch && page === 'me') loadMe(true).catch(() => {}); // 版本、身份变了：我的主页跟着刷新
@@ -291,7 +291,7 @@ async function loadRole() {
 async function ncGo() {
 	const code = $('lcInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 	lcErr('');
-	if (code.length !== 8) return lcErr('登录码是 8 位字母和数字');
+	if (code.length !== 8) return lcErr('登录码为 8 位字母和数字');
 	const btn = $('lcBtn'); btn.disabled = true; btn.textContent = '核对中…';
 	try {
 		// 6.0：手机上不再存登录密钥，登录码走「打开面板」的入口
@@ -301,7 +301,7 @@ async function ncGo() {
 		btn.textContent = '✓ 登录成功';
 		setTimeout(() => location.reload(), 400);
 	} catch (e) {
-		lcErr(e instanceof AuthError ? '这台路由器的面板版本太旧，先在路由器上升级' : e.message);
+		lcErr(e instanceof AuthError ? '路由器的面板版本过低 请先在路由器上升级' : e.message);
 		btn.disabled = false; btn.textContent = '确定';
 	}
 }
@@ -534,7 +534,7 @@ function lkDots() {
 function lkWait() {
 	const c = lkCfg(), left = c && c.until ? Math.ceil((c.until - Date.now()) / 1000) : 0, pad = $('lkPad');
 	clearTimeout(LK.wt);
-	if (left > 0) { pad.classList.add('dis'); lkMsg(`错误次数太多，${left >= 120 ? Math.ceil(left / 60) + ' 分钟' : left + ' 秒'}后再试`, true); LK.wt = setTimeout(() => { if (LK.on && !lkWait()) lkMsg(lkHint()); }, 1000); return true; }
+	if (left > 0) { pad.classList.add('dis'); lkMsg(`错误次数过多 ${left >= 120 ? Math.ceil(left / 60) + ' 分钟' : left + ' 秒'}后重试`, true); LK.wt = setTimeout(() => { if (LK.on && !lkWait()) lkMsg(lkHint()); }, 1000); return true; }
 	pad.classList.remove('dis');
 	return false;
 }
@@ -594,14 +594,14 @@ async function lkKey(k) {
 		// 6.0 第 13 项：密码由路由器核对（错几次要等、错太多让这台手机退出，都由路由器管）
 		let msg = '', ok = false;
 		try { PS.lkp = proof; passClear(); await passGet(); ok = true; }
-		catch (e) { msg = e instanceof LockError ? e.message : e instanceof NeedCodeError || e instanceof AuthError ? '' : (e.message || '连不上路由器，暂时解不了锁'); }
+		catch (e) { msg = e instanceof LockError ? e.message : e instanceof NeedCodeError || e instanceof AuthError ? '' : (e.message || '无法连接路由器 暂时不能解锁'); }
 		LK.checking = false;
 		if (ok) return lkUnlock();
 		if (!LK.on) return; // 被路由器要求退出了
 		const d2 = $('lkDots'); d2.classList.remove('shake'); void d2.offsetWidth; d2.classList.add('shake');
 		try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 		setTimeout(() => { LK.entry = ''; lkDots(); }, 380);
-		return lkMsg(msg || '密码不对', true);
+		return lkMsg(msg || '密码错误', true);
 	}
 	// 6.0 以前设的面板锁（密码摘要存在手机上）：这次在手机上核对，对了就交给路由器保管，手机上不再留摘要
 	const ok = proof === c.hash;
@@ -612,37 +612,37 @@ async function lkKey(k) {
 	}
 	c.fails = (c.fails || 0) + 1; c.total = (c.total || 0) + 1;
 	// 累计输错 20 次：直接断开这台手机（清掉密钥），要重新粘贴登录地址
-	if (c.total >= LK_WIPE) { lkSave(null); lkUnlock(true); return logout('密码输错太多次，这台手机已退出，请重新登录'); }
+	if (c.total >= LK_WIPE) { lkSave(null); lkUnlock(true); return logout('密码错误次数过多 手机已退出 请重新登录'); }
 	// 每错 5 次要等，等的时间翻倍：30 秒、1 分钟、2 分钟……最长 15 分钟
 	if (c.fails >= 5) { c.fails = 0; c.n = (c.n || 0) + 1; c.until = Date.now() + Math.min(30000 * 2 ** (c.n - 1), 900000); }
 	lkSave(c);
 	const d = $('lkDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
 	try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 	setTimeout(() => { LK.entry = ''; lkDots(); }, 380);
-	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码不对，再错 ${LK_WIPE - c.total} 次会断开这台手机` : `密码不对，还能试 ${5 - c.fails} 次`, true);
+	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码错误 再错 ${LK_WIPE - c.total} 次将断开这台手机` : `密码错误 剩余 ${5 - c.fails} 次`, true);
 }
 async function lkFp() {
 	const c = lkCfg(); if (!LK.on || !c?.cred || LK.fpBusy) return;
 	LK.fpBusy = true;
 	try {
-		if (!(await fpCheck(c.cred))) { if (!lkWait()) lkMsg('指纹没通过，请再试或输入密码', true); return; }
+		if (!(await fpCheck(c.cred))) { if (!lkWait()) lkMsg('指纹验证失败 请重试或输入密码', true); return; }
 		// 指纹只在手机上验证；向路由器领通行证时，路由器要求每天至少输过一次密码（你 11/21 定）
 		try { passClear(); await passGet(); lkUnlock(); }
-		catch (e) { if (LK.on) { lkMsg(e instanceof LockError ? e.message : e.message || '连不上路由器，暂时解不了锁', true); if (e instanceof LockError) $('lkFp').style.visibility = 'hidden'; } }
+		catch (e) { if (LK.on) { lkMsg(e instanceof LockError ? e.message : e.message || '无法连接路由器 暂时不能解锁', true); if (e instanceof LockError) $('lkFp').style.visibility = 'hidden'; } }
 	}
-	catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && !lkWait()) lkMsg('指纹暂时用不了，请输入密码', true); }
+	catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && !lkWait()) lkMsg('指纹暂时不可用 请输入密码', true); }
 	finally { LK.fpBusy = false; }
 }
 // 忘记密码：只能断开这台手机（之后要重新粘贴登录地址），所以拿到手机的人也绕不过去
 function lkForgot() {
 	const b = $('lkForgot');
 	if (Date.now() - LK.forgot > 5000) {
-		LK.forgot = Date.now(); b.textContent = '再点一次：断开这台手机并关闭面板锁'; b.classList.add('warn');
-		lkMsg('断开后要重新粘贴登录地址才能用，路由器设置不受影响');
+		LK.forgot = Date.now(); b.textContent = '再次点按 断开这台手机并关闭面板锁'; b.classList.add('warn');
+		lkMsg('断开后需要重新粘贴登录地址 路由器设置不受影响');
 		setTimeout(() => { if (LK.on && Date.now() - LK.forgot >= 5000) { b.textContent = '忘记密码'; b.classList.remove('warn'); if (!lkWait()) lkMsg(lkHint()); } }, 5100);
 		return;
 	}
-	lkSave(null); lkUnlock(); logout('面板锁已关闭，这台手机已退出，请重新登录');
+	lkSave(null); lkUnlock(); logout('面板锁已关闭 手机已退出 请重新登录');
 }
 // 5 分钟没操作自动锁（切到后台再回来也算）
 ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((t) => addEventListener(t, () => {
@@ -676,15 +676,15 @@ async function pinBox(title, sub) {
 }
 async function lkCheckOld() {
 	const c = lkCfg(); if (!c?.on) return { ok: true };
-	const v = await pinBox('输入当前密码', '确认是你本人在操作。'); if (v == null) return { ok: false };
+	const v = await pinBox('输入当前密码', '请确认是你本人在操作'); if (v == null) return { ok: false };
 	const proof = await lkHash(v, c.salt);
-	if (c.hash) { if (proof === c.hash) return { ok: true }; toast('密码不对'); return { ok: false }; }
+	if (c.hash) { if (proof === c.hash) return { ok: true }; toast('密码错误'); return { ok: false }; }
 	try { await P('lock_check', { lkp: proof }); return { ok: true, proof }; } catch (e) { toast(e.message, true); return { ok: false }; }
 }
 async function lkSetPin(old, oldProof) {
-	const a = await pinBox(old ? '设置新密码' : '设置解锁密码', '4–6 位数字，由路由器核对。忘了只能让这台手机退出、重新登录。'); if (a == null) return false;
-	const b = await pinBox('再输入一次', '确认刚才的密码。'); if (b == null) return false;
-	if (a !== b) { toast('两次输入的不一样，没有保存'); return false; }
+	const a = await pinBox(old ? '设置新密码' : '设置解锁密码', '4–6 位数字 由路由器核对\n忘记密码时只能退出这台手机并重新登录'); if (a == null) return false;
+	const b = await pinBox('再次输入', '再次输入密码'); if (b == null) return false;
+	if (a !== b) { toast('两次输入不一致 未保存'); return false; }
 	const salt = lkB64(lkRnd(16)), proof = await lkHash(a, salt);
 	// 6.0 第 13 项：交给路由器保管（路由器只存摘要），手机上只记盐和位数
 	try { await P('lock_set', { on: 1, salt, len: a.length, lkp: proof, old: oldProof || undefined, fp: !!(old && old.cred) }); } catch (e) { toast(e.message, true); return false; }
@@ -695,21 +695,21 @@ async function lkSetPin(old, oldProof) {
 }
 async function fpTurnOn() {
 	try { const id = await fpCreate(); await P('lock_fp', { fp: true }); const c = lkCfg(); c.cred = id; lkSave(c); toast('已开启指纹解锁'); return true; }
-	catch (e) { toast(e && e.name === 'NotAllowedError' ? '已取消，没有开启指纹' : '这台手机暂时开不了指纹解锁'); return false; }
+	catch (e) { toast(e && e.name === 'NotAllowedError' ? '已取消 未开启指纹' : '暂时无法开启指纹解锁'); return false; }
 }
 async function lockSettings() {
 	const c = lkCfg(), fpOk = await fpAvail();
 	if (!c?.on) {
-		const go = await confirmBox('开启面板锁', `打开面板时要先输入密码${fpOk ? '或验证指纹' : ''}，${LOCK_MIN} 分钟没操作也会自动锁上。\n只锁这台手机上的面板，不影响路由器和其他设备。`, '设置密码');
+		const go = await confirmBox('开启面板锁', `打开面板时需要先输入密码${fpOk ? '或验证指纹' : ''}\n${LOCK_MIN} 分钟无操作时自动锁定\n仅锁定这台手机上的面板 不影响路由器和其他设备`, '设置密码');
 		if (!go || !(await lkSetPin())) return lockLabel();
-		if (fpOk && (await confirmBox('也用指纹解锁？', '开启后解锁时会弹出手机的指纹验证，指纹不行时仍可以输入密码。', '开启指纹'))) await fpTurnOn();
+		if (fpOk && (await confirmBox('同时使用指纹解锁？', '开启后解锁时使用手机的指纹验证 仍可输入密码', '开启指纹'))) await fpTurnOn();
 		toast('面板锁已开启'); LK.last = Date.now(); return lockLabel();
 	}
 	const v = await modal(`<h3>面板锁</h3>
 		<div class="kv"><span>状态</span><span>已开启</span></div>
 		<div class="kv"><span>解锁密码</span><span>${c.len} 位数字</span></div>
-		<div class="kv"><span>指纹解锁</span><span>${c.cred ? '已开启' : fpOk ? '未开启' : !window.isSecureContext ? '在家里地址打开时用不了' : '这台手机不支持'}</span></div>
-		<div class="kv"><span>自动锁定</span><span>${LOCK_MIN} 分钟没操作</span></div>
+		<div class="kv"><span>指纹解锁</span><span>${c.cred ? '已开启' : fpOk ? '未开启' : !window.isSecureContext ? '用家里的地址打开时不可用' : '手机不支持'}</span></div>
+		<div class="kv"><span>自动锁定</span><span>${LOCK_MIN} 分钟无操作</span></div>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn blue" data-v="now">立即锁定</button><button class="btn" data-v="pin">修改密码</button>
 		${c.cred ? '<button class="btn" data-v="fpoff">关闭指纹</button>' : fpOk ? '<button class="btn" data-v="fpon">开启指纹</button>' : ''}<button class="btn danger" data-v="off">关闭面板锁</button></div>
 		<button class="btn" data-v="close" style="width:100%;margin-top:10px">完成</button>`);

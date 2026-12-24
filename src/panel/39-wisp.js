@@ -14,26 +14,26 @@ async function loadWisp() {
 const wsBars = (q) => { const n = q == null ? 0 : q >= 75 ? 4 : q >= 50 ? 3 : q >= 30 ? 2 : 1; return `<span class="wsbars" aria-label="信号 ${n} 格">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`; };
 function wsRender() {
 	const d = WS.d;
-	$('wsPend').innerHTML = d?.pending && !d.pending.token ? `<div class="notice w" style="margin-top:12px">刚改了${esc(d.pending.what)}，${d.pending.left} 秒后不确认就改回原来的。</div>` : '';
+	$('wsPend').innerHTML = d?.pending && !d.pending.token ? `<div class="notice w" style="margin-top:12px">刚修改了${esc(d.pending.what)} ${d.pending.left} 秒后未确认则恢复原来的设置</div>` : '';
 	if (d.none) { $('wsSt').innerHTML = `<div class="empty">${esc(d.none)}</div>`; $('wsBody').innerHTML = ''; return; }
 	const st = d.status, band = (d.radios || []).find((r) => r.id === d.radio)?.name || '';
 	let h;
-	if (!d.on) h = `<div class="wanhd"><b>没在中继</b></div>`;
+	if (!d.on) h = `<div class="wanhd"><b>未中继</b></div>`;
 	else {
-		const t = st?.up ? `已连上「${esc(d.ssid)}」` : st?.pending ? `正在连接「${esc(d.ssid)}」…` : `连不上「${esc(d.ssid)}」`;
-		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '连了 ' + wanDur(st.uptime) : '', d.mine ? '' : '原版后台里设的'].filter(Boolean).join(' · ');
+		const t = st?.up ? `已连接「${esc(d.ssid)}」` : st?.pending ? `正在连接「${esc(d.ssid)}」…` : `无法连接「${esc(d.ssid)}」`;
+		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '连了 ' + wanDur(st.uptime) : '', d.mine ? '' : '由原版后台设置'].filter(Boolean).join(' · ');
 		h = `<div class="wshd"><div class="wanhd"><b class="${st?.up || st?.pending ? '' : 'ndbad'}">${t}</b>${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</div>${d.mine ? '<button class="btn sm" id="wsOff" type="button">断开</button>' : ''}</div>`;
 		// 插着网线也能上网：网线优先，中继当备用（用户 11/28）
-		if (d.cable && d.mine) h += `<div class="notice" style="margin-top:10px">网线优先 网线断了才走这个 Wi-Fi</div>`;
-		if (d.clash) h += `<div class="notice w" style="margin-top:10px">上级 Wi-Fi 也是 ${esc(d.lan.replace(/\.\d+$/, '.x'))} 网段，跟家里冲突，上不了网</div><button class="btn sm" id="wsLan" type="button" style="margin-top:8px">改家里网段</button>`;
+		if (d.cable && d.mine) h += `<div class="notice" style="margin-top:10px">网线优先 网线断开后使用这个 Wi-Fi</div>`;
+		if (d.clash) h += `<div class="notice w" style="margin-top:10px">上级 Wi-Fi 同为 ${esc(d.lan.replace(/\.\d+$/, '.x'))} 网段 与家里冲突 无法上网</div><button class="btn sm" id="wsLan" type="button" style="margin-top:8px">修改家里网段</button>`;
 	}
-	if (!d.can) h += `<div class="notice w" style="margin-top:10px">固件没有 wpa_supplicant，连不了别的 Wi-Fi</div>`;
+	if (!d.can) h += `<div class="notice w" style="margin-top:10px">固件没有 wpa_supplicant 无法连接其他 Wi-Fi</div>`;
 	$('wsSt').innerHTML = h;
 	if (!d.can) { $('wsBody').innerHTML = ''; return; }
 	const R = d.radios || [];
 	const rows = WS.scanning && !WS.list ? '<div class="empty">正在扫描…</div>' : WS.err ? `<div class="empty">${esc(WS.err)}</div>` : (WS.list || []).map((x, i) => {
-		const why = x.ok ? '' : x.enc === 'sae' ? '只支持 WPA3' : '企业认证';
-		return `<div class="file wsrow${x.ok ? '' : ' off'}" data-i="${i}" role="button" tabindex="0"${x.ok ? '' : ' aria-disabled="true"'}><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.ssid)}${d.on && d.ssid === x.ssid ? ' <span class="pill blue">在用</span>' : ''}</b><span class="muted" style="font-size:12.5px">${why ? '连不了：' + why : '信道 ' + (x.ch || '—')}</span></div>${x.lock ? '<span class="wslock" aria-label="要密码">🔒</span>' : ''}${wsBars(x.q)}</div>`;
+		const why = x.ok ? '' : x.enc === 'sae' ? '仅支持 WPA3' : '企业认证';
+		return `<div class="file wsrow${x.ok ? '' : ' off'}" data-i="${i}" role="button" tabindex="0"${x.ok ? '' : ' aria-disabled="true"'}><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(x.ssid)}${d.on && d.ssid === x.ssid ? ' <span class="pill blue">在用</span>' : ''}</b><span class="muted" style="font-size:12.5px">${why ? '无法连接 ' + why : '信道 ' + (x.ch || '—')}</span></div>${x.lock ? '<span class="wslock" aria-label="需要密码">🔒</span>' : ''}${wsBars(x.q)}</div>`;
 	}).join('') + (WS.list ? `<button class="file wsrow" data-manual type="button" style="background:none"><div style="flex:1;text-align:left"><b>手动输入</b></div><span class="muted">›</span></button>` : '');
 	$('wsBody').innerHTML = `<div class="sectitle"><b>附近的 Wi-Fi</b><button class="btn sm" id="wsScan" type="button"${WS.scanning ? ' disabled' : ''}>${WS.scanning ? '扫描中…' : '扫描'}</button></div>
 		${R.length > 1 ? `<div class="chips" id="wsBand">${R.map((r) => `<button class="chip${r.id === WS.band ? ' on' : ''}" type="button" data-b="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div>` : ''}
@@ -42,7 +42,7 @@ function wsRender() {
 async function wsScan() {
 	if (!WS.band) return;
 	const rd = (WS.d.radios || []).find((r) => r.id === WS.band);
-	if (rd && !rd.on) { WS.list = []; WS.err = rd.name + ' 关着，先在 Wi-Fi 页打开'; return wsRender(); }
+	if (rd && !rd.on) { WS.list = []; WS.err = rd.name + ' 已关闭 请先在 Wi-Fi 页开启'; return wsRender(); }
 	WS.scanning = true; WS.err = ''; wsRender();
 	try { const r = await P('wisp_scan', { radio: WS.band }, 30000); WS.list = r.list || []; }
 	catch (e) { WS.list = []; WS.err = e.message; }
@@ -59,8 +59,8 @@ async function wsConnect(x) {
 	const chg = x && x.ch && rd.ch !== 'auto' && +rd.ch !== +x.ch;
 	await modal(`<h3>${manual ? '手动输入' : '连「' + esc(x.ssid) + '」'}</h3>
 		${manual ? '<div class="fld"><div class="lb"><b>Wi-Fi 名字</b></div><div class="ctl"><input class="input" data-w="ssid" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div>' : ''}
-		${lock ? `<div class="fld"><div class="lb"><b>密码${manual ? '（选填）' : ''}</b></div><div class="ctl wfpw"><input class="input" data-w="key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"${same ? ' placeholder="不改就不填"' : ''}><button class="btn sm" data-w="eye" type="button">显示</button></div></div>` : ''}
-		<p class="muted" style="font-size:13px;margin:10px 0 0">${chg ? `家里 ${esc(rd.name)} Wi-Fi 会断开几秒，信道改成 ${x.ch}。` : `家里 ${esc(rd.name || '')} Wi-Fi 会断开几秒。`}${WS.d.cable ? '<br>插着网线能上网 网线优先 网线断了才走这个 Wi-Fi。' : ''}</p>
+		${lock ? `<div class="fld"><div class="lb"><b>密码${manual ? '（选填）' : ''}</b></div><div class="ctl wfpw"><input class="input" data-w="key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"${same ? ' placeholder="留空表示不修改"' : ''}><button class="btn sm" data-w="eye" type="button">显示</button></div></div>` : ''}
+		<p class="muted" style="font-size:13px;margin:10px 0 0">${chg ? `家里 ${esc(rd.name)} Wi-Fi 断开几秒 信道更改为 ${x.ch}` : `家里 ${esc(rd.name || '')} Wi-Fi 断开几秒`}${WS.d.cable ? '<br>网线可上网时优先使用网线 断开后使用这个 Wi-Fi' : ''}</p>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-v="go">连接</button></div>`,
 	(m, close) => {
 		const k = m.querySelector('[data-w="key"]'), eye = m.querySelector('[data-w="eye"]');
@@ -80,7 +80,7 @@ async function wsConnect(x) {
 $('wsSt').addEventListener('click', async (e) => {
 	if (e.target.id === 'wsLan') return go('lanset');
 	if (e.target.id === 'wsOff') {
-		if (!(await confirmBox('断开「' + WS.d.ssid + '」', '不再用它上网；家里 Wi-Fi 会断开几秒。', '断开', true))) return;
+		if (!(await confirmBox('断开「' + WS.d.ssid + '」', '停止使用它上网 家里 Wi-Fi 断开几秒', '断开', true))) return;
 		busy(e.target, () => wsSet({ op: 'off' }));
 	}
 });

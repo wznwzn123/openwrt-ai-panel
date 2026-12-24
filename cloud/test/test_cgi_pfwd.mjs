@@ -88,16 +88,16 @@ try {
 	ok('局域网地址段', r.result.lan === '192.168.1.1/24');
 	// ---- 不让加的 ----
 	const bad = [
-		[{ ext: '80', ip: '192.168.1.50' }, /不能转发 80 端口：路由器网页后台要用/, '路由器网页后台端口'],
-		[{ ext: '2200-2300', ip: '192.168.1.50' }, /不能转发 2222 端口：SSH 要用/, '一段里包含 SSH 端口'],
-		[{ ext: '906', ip: '192.168.1.50' }, /面板要用/, '面板端口'],
-		[{ ext: '8080', ip: '192.168.1.1' }, /不能转到路由器自己/, '转到路由器自己'],
-		[{ ext: '8080', ip: '10.0.0.5' }, /只能转到家里局域网的设备/, '转到局域网外'],
-		[{ ext: '8080', ip: '192.168.1.255' }, /设备地址不对/, '广播地址'],
-		[{ ext: '8080', ip: '192.168.1.50; reboot' }, /设备地址不对/, '地址里夹命令'],
-		[{ ext: '70000', ip: '192.168.1.50' }, /外部端口填/, '端口超范围'],
-		[{ ext: '8000-8010', ip: '192.168.1.50', port: '9000' }, /个数要一样/, '外部一段、内部一个'],
-		[{ ext: '5000', ip: '192.168.1.50', proto: 'tcp' }, /外部端口 5000 已经转给「NAS」了/, '撞端口（同协议）'],
+		[{ ext: '80', ip: '192.168.1.50' }, /不能转发 80 端口 路由器网页后台正在使用/, '路由器网页后台端口'],
+		[{ ext: '2200-2300', ip: '192.168.1.50' }, /不能转发 2222 端口 SSH 正在使用/, '一段里包含 SSH 端口'],
+		[{ ext: '906', ip: '192.168.1.50' }, /面板正在使用/, '面板端口'],
+		[{ ext: '8080', ip: '192.168.1.1' }, /不能转发到路由器本身/, '转到路由器自己'],
+		[{ ext: '8080', ip: '10.0.0.5' }, /仅支持转发到家里局域网的设备/, '转到局域网外'],
+		[{ ext: '8080', ip: '192.168.1.255' }, /设备地址不正确/, '广播地址'],
+		[{ ext: '8080', ip: '192.168.1.50; reboot' }, /设备地址不正确/, '地址里夹命令'],
+		[{ ext: '70000', ip: '192.168.1.50' }, /外部端口为/, '端口超范围'],
+		[{ ext: '8000-8010', ip: '192.168.1.50', port: '9000' }, /外部和内部端口的数量必须一致/, '外部一段、内部一个'],
+		[{ ext: '5000', ip: '192.168.1.50', proto: 'tcp' }, /外部端口 5000 已转发给「NAS」了/, '撞端口（同协议）'],
 	];
 	for (const [p, re, why] of bad) {
 		r = await cgi('pf_set', { op: 'add', ...p });
@@ -115,9 +115,9 @@ try {
 	const f = F();
 	ok('写进防火墙：名字、DNAT、wan → lan、协议、端口、设备', /config redirect 'cmcp_pf_[a-z0-9]{6}'/.test(f) && /option name '摄像头'/.test(f) && /option src_dport '8080'/.test(f) && /option dest_ip '192\.168\.1\.50'/.test(f) && /option dest_port '80'/.test(f) && /option proto 'tcp'/.test(f) && /option enabled '1'/.test(f), f.slice(-400));
 	ok('重新加载防火墙', await waitFor(() => runs().includes('/etc/init.d/firewall reload')), runs().join(' / '));
-	ok('推送：改了什么', /info net 端口转发改了：外部端口 8080 → 192\.168\.1\.50:80/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
+	ok('推送：改了什么', /info net 端口转发已修改 外部端口 8080 → 192\.168\.1\.50:80/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
 	r = await cgi('pf_set', { op: 'del', id: 'nas' });
-	ok('还在等确认时不能再改', /还在等你确认/.test(r.error?.message || ''));
+	ok('还在等确认时不能再改', /正在等待确认/.test(r.error?.message || ''));
 	r = await keep(tok);
 	await sleep(4500);
 	ok('点了「保留」：过了时间也不改回去', r.result?.ok === true && /摄像头/.test(F()));
@@ -129,11 +129,11 @@ try {
 	await keep(r.result?.token);
 	ok('改：端口、设备、协议（两个都要）', /option src_dport '8081'/.test(F()) && /option dest_ip '192\.168\.1\.51'/.test(F()) && /option proto 'tcp udp'/.test(F()), JSON.stringify(r).slice(0, 200));
 	r = await cgi('pf_set', { op: 'edit', id: 'odd', ext: '3390', ip: '192.168.1.40' });
-	ok('面板认不全的规则：不让改', /在原版后台里改/.test(r.error?.message || ''));
+	ok('面板认不全的规则：不让改', /请在原版后台中修改/.test(r.error?.message || ''));
 	r = await cgi('pf_set', { op: 'off', id: 'odd' }); await keep(r.result?.token);
 	ok('但能关掉', /config redirect 'odd'[^]*?option enabled '0'/.test(F()));
 	r = await cgi('pf_set', { op: 'on', id: 'game' });
-	ok('没有的规则：报错', /没有这条/.test(r.error?.message || ''));
+	ok('没有的规则：报错', /端口转发不存在/.test(r.error?.message || ''));
 	r = await cgi('pf_list');
 	const game = r.result.list.find((x) => x.name === 'Game');
 	r = await cgi('pf_set', { op: 'on', id: game.id }); await keep(r.result?.token);

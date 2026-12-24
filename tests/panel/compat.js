@@ -1,5 +1,5 @@
-// 6.0 第 57、58、60、95 项（面板）：系统操作「帮助改进、尝鲜」：上报开关、尝鲜申请（申请 → 等审核 → 通过 / 撤销后重新申请）；功能开不了弹小卡片、能「报告这个问题」（内容填好）；
-// 检查更新里装尝鲜版、退回正式版；推送「修好了」点进来打开检查更新
+// 6.0 第 57、58、60、95 项（面板）：系统操作「帮助改进与尝鲜」：上报开关、尝鲜申请（申请 → 等审核 → 通过 / 撤销后重新申请）；功能开不了弹小卡片、能「报告这个问题」（内容填好）；
+// 检查更新里安装尝鲜版、退回正式版；推送「修好了」点进来打开检查更新
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -19,7 +19,7 @@ function handle(m, p) {
 	if (m === 'update_check') return S.upd;
 	if (m === 'update_start') { S.started = p; return { started: true }; }
 	if (m === 'update_status') return { state: 'downloading', msg: '正在下载' };
-	if (m === 'sudo_local') throw Object.assign(new Error('这台路由器没有登录服务（rpcd），验证不了后台密码'), { code: -32020 });
+	if (m === 'sudo_local') throw Object.assign(new Error('路由器没有登录服务（rpcd） 无法验证后台密码'), { code: -32020 });
 	if (m === 'feedback_diag') return { text: '诊断信息', hosted: false };
 	return mock.respond(m, p);
 }
@@ -43,7 +43,7 @@ const SHOT = path.join(__dirname, 'shots');
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); if (matchMedia('(prefers-color-scheme: dark)').matches) localStorage.setItem('rp_dark', '1'); });
 		await page.goto('http://localhost:8173/panel/?p=more'); await W(2200);
-		ok('系统操作里有「帮助改进、尝鲜」' + T, await page.isVisible('[data-t="compat"]'));
+		ok('系统操作里有「帮助改进与尝鲜」' + T, await page.isVisible('[data-t="compat"]'));
 		await page.click('[data-t="compat"]'); await W(800);
 		let t = await page.textContent('.modal');
 		ok('一句话说清楚报什么、不报什么；默认开着' + T, /匿名/.test(t) && /不含账号、IP 和网址/.test(t) && !/修好后告诉你/.test(t) && await page.isChecked('.modal [data-sw="on"]'));
@@ -87,18 +87,18 @@ const SHOT = path.join(__dirname, 'shots');
 		// 被撤销：变回「申请」
 		S.st = 'rev';
 		await page.click('.modal [data-v="close"]'); await W(400); await page.click('[data-t="compat"]'); await W(800);
-		ok('被撤销：写着可以重新申请，按钮变回「申请」' + T, /已撤销，可以重新申请/.test(await page.textContent('.modal')) && await page.isVisible('.modal [data-bt="apply"]'));
+		ok('被撤销：写着可以重新申请，按钮变回「申请」' + T, /已撤销 可重新申请/.test(await page.textContent('.modal')) && await page.isVisible('.modal [data-bt="apply"]'));
 		S.st = 'wait';
 		await page.click('.modal [data-v="close"]'); await W(500);
 		// 检查更新：挑中了，有尝鲜版
 		S.betaOk = true; S.upd = { cur: '6.0.0', latest: '6.0.0', newer: false, notes: '', beta: { ver: '6.0.1', tag: 'v6.0.1' } };
 		await page.click('[data-t="update"]'); await W(1000);
 		t = await page.textContent('.modal');
-		ok('检查更新：写着可以先装尝鲜版 v6.0.1，有按钮' + T, /尝鲜版/.test(t) && await page.isVisible('.modal [data-ch="beta"]'));
+		ok('检查更新：写着可以先安安装尝鲜版 v6.0.1，有按钮' + T, /尝鲜版/.test(t) && await page.isVisible('.modal [data-ch="beta"]'));
 		await page.screenshot({ path: path.join(SHOT, `compat-upd-beta-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-ch="beta"]'); await W(600);
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(1200);
-		ok('点「装尝鲜版」确认后：告诉路由器装尝鲜版' + T, S.started && S.started.channel === 'beta' && S.started.confirm === 'UPDATE', JSON.stringify(S.started));
+		ok('点「安装尝鲜版」确认后：告诉路由器安装尝鲜版' + T, S.started && S.started.channel === 'beta' && S.started.confirm === 'UPDATE', JSON.stringify(S.started));
 		await page.goto('http://localhost:8173/panel/?p=more'); await W(1800);
 		// 现在是尝鲜版：能退回正式版
 		S.upd = { cur: '6.0.1', latest: '6.0.0', newer: false, notes: '', ahead: true }; S.started = null;
@@ -112,12 +112,12 @@ const SHOT = path.join(__dirname, 'shots');
 		if (await page.locator('#meBox [data-pw]').count()) {
 			await page.fill('#meBox [data-pw]', 'x'); await page.click('#meBox [data-pwok]'); await W(1200);
 			t = await page.locator('.modal').last().textContent().catch(() => '');
-			ok('功能开不了：弹小卡片说原因，有「报告这个问题」' + T, /开不了这个功能/.test(t) && /rpcd/.test(t) && await page.isVisible('.modal [data-rep]'), t.slice(0, 80));
+			ok('功能无法开启 弹小卡片说原因，有「报告这个问题」' + T, /开不了这个功能/.test(t) && /rpcd/.test(t) && await page.isVisible('.modal [data-rep]'), t.slice(0, 80));
 			const toastShown = await page.evaluate(() => { const x = document.getElementById('toast'); return x && x.classList.contains('err') && !x.classList.contains('hidden') && /rpcd/.test(x.textContent); });
 			ok('不会再重复弹一个红色提示' + T, !toastShown);
 			await page.screenshot({ path: path.join(SHOT, `compat-fail-${w}${dark ? '-dark' : ''}.png`) });
 			if (await page.locator('.modal [data-rep]').count()) { await page.click('.modal [data-rep]'); await W(1200); };
-			ok('点「报告这个问题」：反馈框里内容已经填好' + T, (await page.locator('.modal [data-tx]').count()) && /功能开不了：这台路由器没有登录服务/.test(await page.inputValue('.modal [data-tx]')));
+			ok('点「报告这个问题」：反馈框里内容已经填好' + T, (await page.locator('.modal [data-tx]').count()) && /功能无法开启 这台路由器没有登录服务/.test(await page.inputValue('.modal [data-tx]')));
 		} else ok('我的主页有输路由器密码的地方' + T, false);
 		await ctx.close();
 		// 推送「修好了」点进来

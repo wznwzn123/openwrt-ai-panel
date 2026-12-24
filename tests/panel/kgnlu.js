@@ -39,7 +39,7 @@ ok(`对了 ${n - bad.length - harm.length} 句，至少 97%`, (n - bad.length - 
 ok('最慢的一句不到 60 毫秒', slow < 60, slow.toFixed(1) + ' 毫秒');
 kgOff(); run(); ok(`没有小模型也能用：只靠规则对 ${Math.round((n - bad.length - harm.length) / n * 100)}%，不少于 80%`, (n - bad.length - harm.length) / n > 0.8); load();
 if (!process.env.KG_TXT) { run(path.join(__dirname, 'kgnlu-new.txt')); ok(`没教过的 ${n} 句对了 ${n - bad.length - harm.length} 句，至少 95%，没有听错还动手的`, !harm.length && (n - bad.length) / n >= 0.95, harm.concat(bad).join('\n   ')); }
-// 自己教的话：说法一样就做，时间能换着说
+// 自定义的话：说法一样就做，时间能换着说
 const T = { ...base, ...SET[2], taught: [{ say: ['让小孩歇会儿', '孩子休息一下'], acts: [{ i: 'pause', dev: ['c'], t: { min: 30 } }] }, { say: ['我要睡了'], acts: [{ i: 'ledoff' }, { i: 'pause', dev: ['c'] }] }] };
 let r = kgParse('我要睡了', T); ok('教过的话：几件事按顺序', r.st === 'do' && show(r) === 'ledoff+pause:c', show(r));
 r = kgParse('让小孩歇一小时', T); ok('教过的话换个时间', show(r) === 'pause:c@60' || show(r) === 'pause:c@60', show(r));

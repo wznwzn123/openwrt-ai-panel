@@ -35,7 +35,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8198/panel/'); await W(2000);
-		ok('横幅公告：一打开就在顶上' + T, await page.isVisible('#annBar') && /官网维护/.test(await page.textContent('#annBar')));
+		ok('横幅公告 一打开就在顶上' + T, await page.isVisible('#annBar') && /官网维护/.test(await page.textContent('#annBar')));
 		ok('横幅不出界、不横向滚动' + T, await page.evaluate(() => { const r = document.getElementById('annBar').getBoundingClientRect(); return r.left >= 8 && r.right <= innerWidth - 8 && document.documentElement.scrollWidth <= innerWidth + 1; }));
 		await page.screenshot({ path: path.join(SHOT, `hotui-banner-${w}${dark ? '-dark' : ''}.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 360) } });
 		// 用户 11/27：手持喇叭 + 滚动字幕，扁平小条，没有「查看」和 ×；有正文时点整条看全文

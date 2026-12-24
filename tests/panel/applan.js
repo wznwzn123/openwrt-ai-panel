@@ -38,7 +38,7 @@ async function scene(browser, o) {
 		await W(5);
 		let out;
 		if (m.path === 'lan') out = { jsonrpc: '2.0', id: b.id, result: { chk: sha((sim.fake ? 'x'.repeat(32) : KEY) + ':' + b.params.n) } };
-		else out = ans(b, (x) => (x.pass !== sim.lp || sim.reboot || !LAN_RD.includes(x.method) ? { jsonrpc: '2.0', id: x.id, error: { code: -32013, message: '通行证过期了' } } : { jsonrpc: '2.0', id: x.id, result: respond(x.method.replace(/^panel\//, ''), x.params || {}) }));
+		else out = ans(b, (x) => (x.pass !== sim.lp || sim.reboot || !LAN_RD.includes(x.method) ? { jsonrpc: '2.0', id: x.id, error: { code: -32013, message: '通行证已过期' } } : { jsonrpc: '2.0', id: x.id, result: respond(x.method.replace(/^panel\//, ''), x.params || {}) }));
 		return JSON.stringify({ id: m.id, st: 200, body: JSON.stringify(out) });
 	});
 	await page.route('**/*', async (route) => {
@@ -53,7 +53,7 @@ async function scene(browser, o) {
 			for (const x of [].concat(b)) tun.push({ m: x.method, pass: x.pass || '', t: Date.now() });
 			const out = ans(b, (x) => {
 				if (x.method === 'panel/lan_pass') {
-					if (sim.old) return { jsonrpc: '2.0', id: x.id, error: { code: -32601, message: '面板接口不存在：panel/lan_pass' } };
+					if (sim.old) return { jsonrpc: '2.0', id: x.id, error: { code: -32601, message: '面板接口不存在 panel/lan_pass' } };
 					sim.lp = crypto.randomBytes(16).toString('hex'); sim.n++; sim.reboot = false;
 					return { jsonrpc: '2.0', id: x.id, result: { ip: '192.168.6.1', port: 906, lp: sim.lp, exp: Date.now() + 3600e3, chk: sha(KEY + ':' + x.params.n) } };
 				}
@@ -100,7 +100,7 @@ const HOME = ['panel/overview', 'panel/live', 'panel/home_stats'];
 		const n0 = lanPass(S.lan).length, tl0 = S.tun.filter((x) => HOME.includes(x.m)).length;
 		await W(17000);
 		const n1 = lanPass(S.lan).length, tl1 = S.tun.filter((x) => HOME.includes(x.m)).length;
-		ok('[出门] 家里地址连不上：只失败一次，之后不再试', n1 - n0 === 1, (n1 - n0) + ' 次');
+		ok('[出门] 家里地址无法连接 只失败一次，之后不再试', n1 - n0 === 1, (n1 - n0) + ' 次');
 		ok('[出门] 失败的那个马上经隧道重发，首页照常刷新', tl1 - tl0 >= 2 && S.tun.filter((x) => HOME.includes(x.m)).length - tl0 >= 2, (tl1 - tl0) + ' 次');
 		ok('[出门] 状态还是在线', /在线/.test(await S.page.textContent('#statusText').catch(() => '')), await S.page.textContent('#statusText').catch(() => ''));
 		ok('[出门] 没有页面错误', !S.errs.length, S.errs.join(' | '));

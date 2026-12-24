@@ -1,5 +1,5 @@
-// 强制更新装失败宽限 7 天（用户 12/03）：上次没装上的原因、「先用着 还剩 N 天」（这次打开不再拦，下次打开再弹）、
-// 过了 7 天「反馈问题」（反馈关了卡片再弹回来）、「再试一次」；没装失败过的照旧只有「一键更新」。320 / 390 深色 / 430 / 电脑截图
+// 强制更新装失败宽限 7 天（用户 12/03）：上次安装失败的原因、「暂不更新 剩余 N 天」（这次打开不再拦，下次打开再弹）、
+// 过了 7 天「反馈问题」（反馈关了卡片再弹回来）、「重试」；没装失败过的照旧只有「一键更新」。320 / 390 深色 / 430 / 电脑截图
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { respond } = require('./mock');
@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		if (m === 'update_check') result = { cur: '6.1.1', code: 'ai-full', latest: '6.2.0', notes: '• 修复了影响路由器运行的问题\n• 设置都保留', newer: true, hot: 10, force: true, auto: true, seen: '', ...(U.ufail ? { ufail: U.ufail } : {}) };
 		else if (m === 'update_start') { U.started++; result = { started: true }; }
 		else if (m === 'update_status') result = { state: 'idle', cur: '6.1.1' };
-		else if (m === 'feedback_diag') { U.fbdiag++; result = { text: '面板版本：6.1.1\n更新没装上：v6.2.0 · 3 次 · ' + WHY, hosted: false }; }
+		else if (m === 'feedback_diag') { U.fbdiag++; result = { text: '面板版本 6.1.1\n更新安装失败 v6.2.0 · 3 次 · ' + WHY, hosted: false }; }
 		else if (m === 'cloud_info') result = { enabled: false };
 		else result = respond(m, body.params || {});
 		return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })); }
@@ -50,14 +50,14 @@ const card = (p) => p.locator('.modal[data-upd]');
 	U.ufail = null;
 	let { ctx, page } = await open();
 	let t = await card(page).textContent().catch(() => '');
-	ok('没装失败过：标题「需要更新才能继续使用」，只有「一键更新」', (await card(page).count()) === 1 && (await page.textContent('.modal[data-upd] h3')) === '需要更新才能继续使用' && (await page.locator('.modal[data-upd] .btngrid > .btn').count()) === 1 && /一键更新/.test(t) && !/上次没装上|先用着|这个版本强制更新/.test(t) && (t.match(/继续使用/g) || []).length === 1, t);
+	ok('没装失败过：标题「需要更新才能继续使用」，只有「一键更新」', (await card(page).count()) === 1 && (await page.textContent('.modal[data-upd] h3')) === '需要更新才能继续使用' && (await page.locator('.modal[data-upd] .btngrid > .btn').count()) === 1 && /一键更新/.test(t) && !/上次安装失败|先用着|这个版本强制更新/.test(t) && (t.match(/继续使用/g) || []).length === 1, t);
 	await ctx.close();
 	// 2 装失败过、7 天宽限里
 	U.ufail = { n: 2, why: WHY, left: 6, exp: false };
 	({ ctx, page } = await open());
 	t = await card(page).textContent().catch(() => '');
-	ok('宽限里：写「上次没装上」和原因', /上次没装上/.test(t) && t.includes(WHY), t);
-	ok('宽限里：按钮「先用着 还剩 6 天」「再试一次」', /先用着 还剩 6 天/.test(await page.textContent('.modal[data-upd] [data-later]')) && /再试一次/.test(await page.textContent('.modal[data-upd] [data-go]')), t);
+	ok('宽限里：写「上次安装失败」和原因', /上次安装失败/.test(t) && t.includes(WHY), t);
+	ok('宽限里：按钮「暂不更新 剩余 6 天」「重试」', /暂不更新 剩余 6 天/.test(await page.textContent('.modal[data-upd] [data-later]')) && /重试/.test(await page.textContent('.modal[data-upd] [data-go]')), t);
 	ok('宽限里：排版不重叠、不超出（390）', (await layout(page)) === '', await layout(page));
 	await page.screenshot({ path: path.join(OUT, 'ufail-grace-390.png') });
 	await page.mouse.click(10, 10); await page.waitForTimeout(500);
@@ -70,27 +70,27 @@ const card = (p) => p.locator('.modal[data-upd]');
 	ok('切回面板：也不再拦', (await card(page).count()) === 0);
 	await ctx.close();
 	({ ctx, page } = await open());
-	ok('下次打开（新的一次）：又弹出来', (await card(page).count()) === 1 && /先用着 还剩 6 天/.test(await card(page).textContent()));
+	ok('下次打开（新的一次）：又弹出来', (await card(page).count()) === 1 && /暂不更新 剩余 6 天/.test(await card(page).textContent()));
 	const s0 = U.started;
 	await page.click('.modal[data-upd] [data-go]'); await page.waitForTimeout(1200);
-	ok('点「再试一次」：开始一键更新', U.started === s0 + 1);
+	ok('点「重试」：开始一键更新', U.started === s0 + 1);
 	await ctx.close();
 	U.ufail = { n: 1, why: WHY, left: 0, exp: false };
 	({ ctx, page } = await open());
-	ok('最后几个小时（还剩 0 天也没过期）：写「还剩 1 天」，不写 0 天', /先用着 还剩 1 天/.test(await card(page).textContent()));
+	ok('最后几个小时（还剩 0 天也没过期）：写「还剩 1 天」，不写 0 天', /暂不更新 剩余 1 天/.test(await card(page).textContent()));
 	await ctx.close();
 	// 3 过了 7 天
 	U.ufail = { n: 5, why: WHY, left: 0, exp: true };
 	({ ctx, page } = await open());
 	t = await card(page).textContent().catch(() => '');
-	ok('过了 7 天：按钮「反馈问题」「再试一次」，没有「先用着」', await page.isVisible('.modal[data-upd] [data-fb]') && /反馈问题/.test(await page.textContent('.modal[data-upd] [data-fb]')) && !/先用着/.test(t), t);
+	ok('过了 7 天：按钮「反馈问题」「重试」，没有「先用着」', await page.isVisible('.modal[data-upd] [data-fb]') && /反馈问题/.test(await page.textContent('.modal[data-upd] [data-fb]')) && !/先用着/.test(t), t);
 	ok('过了 7 天：排版不重叠、不超出（390）', (await layout(page)) === '', await layout(page));
 	await page.screenshot({ path: path.join(OUT, 'ufail-exp-390.png') });
 	await page.evaluate(() => sessionStorage.setItem('rp_ufok', '6.2.0'));
 	await page.click('.modal[data-upd] [data-fb]');
 	await page.waitForSelector('.modal textarea[data-tx]', { state: 'visible', timeout: 5000 }).catch(() => {});
 	await page.waitForTimeout(600);
-	ok('点「反馈问题」：打开问题反馈，写好了版本和原因', (await page.inputValue('.modal textarea[data-tx]').catch(() => '')).includes('v6.2.0 强制更新一直装不上：' + WHY) && (await card(page).count()) === 0, await page.inputValue('.modal textarea[data-tx]').catch(() => ''));
+	ok('点「反馈问题」：打开问题反馈，写好了版本和原因', (await page.inputValue('.modal textarea[data-tx]').catch(() => '')).includes('v6.2.0 强制更新安装失败 ' + WHY) && (await card(page).count()) === 0, await page.inputValue('.modal textarea[data-tx]').catch(() => ''));
 	await page.screenshot({ path: path.join(OUT, 'ufail-fb-390.png') });
 	await page.click('.modal [data-v="close"]');
 	await page.waitForSelector('.modal[data-upd]', { state: 'visible', timeout: 6000 }).catch(() => {});

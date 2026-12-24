@@ -22,7 +22,7 @@ printf 'PKG_VER=9.9.9\n' > "$T/dl/p/openwrt-claude-panel/EDITION"
 tar -C "$T/dl/p" -czf "$T/dl/openwrt-claude-panel-ai-full.tar.gz" openwrt-claude-panel && rm -rf "$T/dl/p"
 (cd "$T/dl" && sha256sum *.tar.gz > SHA256SUMS && RELEASE_SIGN_KEY_V6=$TK CMCP_SIGN_ANY=1 node "$REPO/tools/sign.mjs" SHA256SUMS >/dev/null)
 ST=$T/st.json
-# ver 现在的版本；api 版本接口返回的 JSON
+# ver 当前版本；api 版本接口返回的 JSON
 setv() { printf 'CODE=ai-full\nVER=%s\n' "$1" > "$D/version"; }
 api() { printf '%s' "$1" > "$T/ver.json"; }
 # 跑一次 auto，等后台的更新跑完（最多 30 秒），输出最终状态（没开始就是空）
@@ -47,7 +47,7 @@ NOW=$(date +%s)
 setv 6.0.0
 api '{"ok":true,"version":"9.9.9","force":true,"min":""}'
 s=$(auto)
-ok "强制更新、现在的版本旧：自动开始更新（走到安装，假包失败后退回）" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ok "强制更新、当前版本旧：自动开始更新（走到安装，假包失败后退回）" $([ "$s" = rolledback ] ; echo $?) "状态 $s"
 ok "自动更新没成功：记下这个版本失败 1 次" $([ "$(fails)" = "9.9.9 1" ] ; echo $?) "$(fails)"
 s=$(auto)
 ok "第二天再试：失败 2 次" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 2" ] ; echo $?) "$s / $(fails)"
@@ -57,10 +57,10 @@ s=$(auto); s=$(auto)
 ok "7 天内每天夜里都试（以前试满 3 次就停）" $([ "$s" = rolledback ] && [ "$(fails)" = "9.9.9 4" ] && [ "$(uf n)" = 4 ] && [ "$(uf first)" = "$F1" ] ; echo $?) "$s / $(fails) / n=$(uf n) first=$(uf first)"
 ufset first $((NOW - 8 * 86400))
 s=$(auto)
-ok "第一次失败过了 7 天：夜里不再自动试" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "第一次失败过了 7 天：夜里不再自动试" $([ -z "$s" ] ; echo $?) "状态 $s"
 ufset first $((NOW - 6 * 86400))
 s=$(auto)
-ok "第 6 天：照样试" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ok "第 6 天：照样试" $([ "$s" = rolledback ] ; echo $?) "状态 $s"
 ufset first ''
 s=$(auto)
 ok "当时路由器时间不对没记下第一次失败的时间：照样试，这次补上时间" $([ "$s" = rolledback ] && [ "$(uf first)" -ge $((NOW - 600)) ] ; echo $?) "$s / first=$(uf first)"
@@ -73,25 +73,25 @@ rm -f "$D/autoupd_fail" "$D/upd_fail"
 
 api '{"ok":true,"version":"9.9.9","force":false,"min":""}'
 s=$(auto)
-ok "不是强制更新：不自动装（普通更新等用户点）" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "不是强制更新：不自动装（普通更新等用户点）" $([ -z "$s" ] ; echo $?) "状态 $s"
 api '{"ok":true,"version":"9.9.9","force":false,"min":"6.5.0"}'
 s=$(auto)
-ok "低于「最低版本」也算强制更新：自动装" $([ "$s" = rolledback ] ; echo $?) "状态：$s"
+ok "低于「最低版本」也算强制更新：自动装" $([ "$s" = rolledback ] ; echo $?) "状态 $s"
 rm -f "$D/autoupd_fail"
 api '{"ok":true,"version":"6.0.0","force":true,"min":""}'
 s=$(auto)
-ok "已经是最新版：什么都不做" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "已经是最新版：什么都不做" $([ -z "$s" ] ; echo $?) "状态 $s"
 setv 9.9.10
 api '{"ok":true,"version":"9.9.9","force":true,"min":""}'
 s=$(auto)
-ok "现在用的比正式版新（尝鲜版）：不会被换回去" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "现在用的比正式版新（尝鲜版）：不会被换回去" $([ -z "$s" ] ; echo $?) "状态 $s"
 setv dev
 s=$(auto)
-ok "现在的版本号不是数字（开发版）：不管" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "当前版本号不是数字（开发版）：不管" $([ -z "$s" ] ; echo $?) "状态 $s"
 setv 6.0.0
 : > "$D/autoupd_off"
 s=$(auto)
-ok "在面板里关掉了（autoupd_off）：不自动装" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "在面板里关掉了（autoupd_off）：不自动装" $([ -z "$s" ] ; echo $?) "状态 $s"
 rm -f "$D/autoupd_off"
 mkdir /tmp/cmcp_update.lock
 env CMCP_ROOT="$T/root" CMCP_ST="$ST" CMCP_NOSVC=1 CMCP_VER_URL="file://$T/ver.json" sh "$REPO/src/bin/cmcp-update" auto >/dev/null 2>&1
@@ -99,10 +99,10 @@ ok "用户自己正在更新（有锁）：不插手" $([ ! -s "$ST" ] || ! grep
 rmdir /tmp/cmcp_update.lock
 api 'not json'
 s=$(auto)
-ok "版本接口回的不对：什么都不做" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "版本接口回的不对：什么都不做" $([ -z "$s" ] ; echo $?) "状态 $s"
 rm -f "$T/ver.json"
 s=$(auto)
-ok "连不上官网：什么都不做" $([ -z "$s" ] ; echo $?) "状态：$s"
+ok "无法连接官网 什么都不做" $([ -z "$s" ] ; echo $?) "状态 $s"
 # 用户自己点的一键更新失败：不算进自动更新的失败次数
 rm -f "$D/autoupd_fail" "$D/upd_fail"; rm -f "$ST"
 env CMCP_ROOT="$T/root" CMCP_DL="file://$T/dl" CMCP_GH="file://$T/dl" CMCP_ST="$ST" CMCP_NOSVC=1 \

@@ -1,4 +1,4 @@
-// 6.0 第 30、34 项（面板）：固件升级、恢复出厂——在外面灰掉写「要连家里 Wi-Fi」；分块上传带进度；检查不通过说原因；
+// 6.0 第 30、34 项（面板）：固件升级、恢复出厂——在外面灰掉写「需要连接家里 Wi-Fi」；分块上传带进度；检查不通过说原因；
 // 没备份先备份（云端 / 下载到手机）；最后一步说后果、输密码；320 / 390 / 430、深色不错位
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -23,10 +23,10 @@ function handle(m, p) {
 		S.chunks++;
 		S.got += Buffer.from(p.data, 'base64').length;
 		const done = S.got >= S.size;
-		if (done) d.file = { name: 'openwrt-sysupgrade.bin', size: S.size, ok: !S.bad, msg: S.bad ? '这个固件不是这台路由器的型号' : '' };
-		return { ok: true, got: S.got, done, good: done ? !S.bad : undefined, msg: S.bad && done ? '这个固件不是这台路由器的型号' : '' };
+		if (done) d.file = { name: 'openwrt-sysupgrade.bin', size: S.size, ok: !S.bad, msg: S.bad ? '固件与路由器型号不匹配' : '' };
+		return { ok: true, got: S.got, done, good: done ? !S.bad : undefined, msg: S.bad && done ? '固件与路由器型号不匹配' : '' };
 	}
-	if (m === 'fw_flash' || m === 'factory_reset') { if (p.pw !== 'right') throw new Error('密码不对，还能试 4 次'); return { ok: true, keep: p.keep }; }
+	if (m === 'fw_flash' || m === 'factory_reset') { if (p.pw !== 'right') throw new Error('密码错误 剩余 4 次'); return { ok: true, keep: p.keep }; }
 	return mock.respond(m, p);
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (x) => (b += x)); req.on('end', () => {
@@ -58,7 +58,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.goto('http://localhost:8194/panel/?p=fwup'); await W(1500);
 		let t = await page.textContent('#fwBody');
 		ok('现在的固件、型号、平台' + T, /OpenWrt 24\.10\.0/.test(t) && /AX3000T/.test(t) && /mediatek\/filogic/.test(t));
-		ok('在家：能选固件、能恢复出厂' + T, !(await page.isDisabled('#fwFile')) && !(await page.isDisabled('#fwReset')) && !/要连家里 Wi-Fi/.test(t));
+		ok('在家：能选固件、能恢复出厂' + T, !(await page.isDisabled('#fwFile')) && !(await page.isDisabled('#fwReset')) && !/需要连接家里 Wi-Fi/.test(t));
 		let l = await lay(page); ok('不错位、不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `fwup-${w}${dark ? '-dark' : ''}.png`) });
 		// 上传
@@ -76,7 +76,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('备份完了：说后果、要密码' + T, S.calls.some((c) => c.m === 'bk_now') && /升级固件/.test(await page.textContent('.modal')) && /设置和面板保留/.test(await page.textContent('.modal')) && await page.isVisible('#fwPw'));
 		await page.screenshot({ path: path.join(SHOT, `fwup-pw-${w}${dark ? '-dark' : ''}.png`) });
 		await page.fill('#fwPw', 'wrong'); await page.click('.modal [data-ok]'); await W(400);
-		ok('密码错：说清楚，不刷' + T, /密码不对/.test(await page.textContent('#toast')));
+		ok('密码错：说清楚，不刷' + T, /密码错误/.test(await page.textContent('#toast')));
 		await page.click('#fwGo'); await W(300);
 		ok('备份过了不再问备份' + T, !/先备份/.test(await page.textContent('.modal')));
 		await page.fill('#fwPw', 'right'); await page.press('#fwPw', 'Enter'); await W(400);
@@ -90,11 +90,11 @@ const lay = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（在外面）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8194/panel/?p=fwup'); await W(1500);
-		ok('在外面：写「要连家里 Wi-Fi」，按钮灰掉', /要连家里 Wi-Fi/.test(await page.textContent('#fwBody')) && await page.isDisabled('#fwFile') && await page.isDisabled('#fwReset'));
+		ok('在外面：写「需要连接家里 Wi-Fi」，按钮灰掉', /需要连接家里 Wi-Fi/.test(await page.textContent('#fwBody')) && await page.isDisabled('#fwFile') && await page.isDisabled('#fwReset'));
 		await page.screenshot({ path: path.join(SHOT, 'fwup-away.png') });
 		await ctx.close();
 	}
-	// 在家但没认出来（手机连面板走了代理节点）：「用家里地址打开」，一点跳到局域网面板（用户 11/28）；320 / 390 深色 / 430
+	// 在家但没认出来（手机连面板走了代理节点）：「用家里的地址打开」，一点跳到局域网面板（用户 11/28）；320 / 390 深色 / 430
 	for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false]]) {
 		S = fresh({ home: null, lan: true });
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' }); const page = await ctx.newPage();
@@ -102,22 +102,22 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8194/panel/?p=fwup'); await W(1500);
 		const n = await page.evaluate(() => { const e = document.querySelector('#fwBody .nbtn'), b = document.getElementById('fwLan'); if (!e || !b) return null; const r = e.getBoundingClientRect(), rb = b.getBoundingClientRect(), sp = e.querySelector('span'); return { t: e.textContent, inside: rb.right <= r.right + 1 && rb.left >= r.left - 1, lines: Math.round(sp.getBoundingClientRect().height / parseFloat(getComputedStyle(sp).lineHeight)), sw: document.documentElement.scrollWidth <= innerWidth }; });
-		ok(`［${w}${dark ? ' 深色' : ''}］没认出在家：写「没认出你连着家里 Wi-Fi」+「用家里地址打开」按钮，按钮在条里、不横向超出`, n && /没认出你连着家里 Wi-Fi/.test(n.t) && /用家里地址打开/.test(n.t) && n.inside && n.sw, JSON.stringify(n));
+		ok(`［${w}${dark ? ' 深色' : ''}］没认出在家：写「未检测到家里的 Wi-Fi 连接」+「用家里的地址打开」按钮，按钮在条里、不横向超出`, n && /未检测到家里的 Wi-Fi 连接/.test(n.t) && /用家里的地址打开/.test(n.t) && n.inside && n.sw, JSON.stringify(n));
 		await page.screenshot({ path: path.join(SHOT, `fwup-lan-${w}${dark ? '-dark' : ''}.png`) });
 		if (w === 390) {
 			const navs = []; page.on('request', (q) => { if (q.isNavigationRequest()) navs.push(q.url()); });
 			await page.click('#fwLan'); await W(1200);
-			ok('点「用家里地址打开」：跳到路由器给的局域网面板地址', navs.some((u) => /\?p=fwup&lan=1/.test(u)) && S.calls.some((c) => c.m === 'fw_lan'), navs.join(' '));
+			ok('点「用家里的地址打开」：跳到路由器给的局域网面板地址', navs.some((u) => /\?p=fwup&lan=1/.test(u)) && S.calls.some((c) => c.m === 'fw_lan'), navs.join(' '));
 		}
 		await ctx.close();
 	}
-	// 不是主账号、或者家里地址关着：照旧只写「要连家里 Wi-Fi」，不给按钮
+	// 不是主账号、或者家里地址关着：照旧只写「需要连接家里 Wi-Fi」，不给按钮
 	{
 		S = fresh({ home: null, lan: false });
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8194/panel/?p=fwup'); await W(1500);
-		ok('家里地址关着：只写「要连家里 Wi-Fi」，没有按钮', /要连家里 Wi-Fi/.test(await page.textContent('#fwBody')) && !(await page.locator('#fwLan').count()));
+		ok('家里地址关着：只写「需要连接家里 Wi-Fi」，没有按钮', /需要连接家里 Wi-Fi/.test(await page.textContent('#fwBody')) && !(await page.locator('#fwLan').count()));
 		await ctx.close();
 	}
 	// 型号不对、没有云端、恢复出厂

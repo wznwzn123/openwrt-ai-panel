@@ -69,19 +69,19 @@ try {
 	ok('读：WAN 口现在的状态（地址、网关、DNS、连了多久）', g.status?.up && g.status.ip === '100.64.3.9' && g.status.gw === '100.64.0.1' && g.status.dns[0] === '202.96.128.86' && g.status.uptime === 3600, JSON.stringify(g.status));
 	// ---- 不让改的 ----
 	const bad = [
-		[{ proto: 'l2tp' }, /只能选/, '不认识的方式'],
-		[{ proto: 'pppoe', user: '', pw: 'x' }, /填宽带账号/, '拨号没填账号'],
-		[{ proto: 'pppoe', user: 'a', pw: '' }, /填宽带密码/, '第一次拨号没填密码'],
-		[{ proto: 'pppoe', user: 'a\nb', pw: 'x' }, /不能用的字符/, '账号里有换行'],
-		[{ proto: 'static', ip: '192.168.1.50', gw: '192.168.1.254', dns: ['223.5.5.5'] }, /跟家里网段（192\.168\.1\.1\/24）冲突/, '固定 IP 跟家里网段冲突'],
+		[{ proto: 'l2tp' }, /仅支持自动获取、宽带拨号、固定/, '不认识的方式'],
+		[{ proto: 'pppoe', user: '', pw: 'x' }, /请输入宽带账号/, '拨号没填账号'],
+		[{ proto: 'pppoe', user: 'a', pw: '' }, /请输入宽带密码/, '第一次拨号没填密码'],
+		[{ proto: 'pppoe', user: 'a\nb', pw: 'x' }, /包含无效字符/, '账号里有换行'],
+		[{ proto: 'static', ip: '192.168.1.50', gw: '192.168.1.254', dns: ['223.5.5.5'] }, /与家里网段（192\.168\.1\.1\/24）冲突/, '固定 IP 跟家里网段冲突'],
 		[{ proto: 'static', ip: '10.0.0.5', gw: '10.0.1.1', dns: ['223.5.5.5'] }, /同一个网段/, '网关不在同一网段'],
-		[{ proto: 'static', ip: '10.0.0.5', mask: '255.0.255.0', gw: '10.0.0.1', dns: ['223.5.5.5'] }, /子网掩码不对/, '掩码不连续'],
-		[{ proto: 'static', ip: '10.0.0.255', gw: '10.0.0.1', dns: ['223.5.5.5'] }, /第一个或最后一个/, '广播地址'],
-		[{ proto: 'static', ip: '10.0.0.5', gw: '10.0.0.1' }, /固定 IP 要填 DNS/, '固定 IP 没填 DNS'],
-		[{ proto: 'static', ip: '10.0.0.5; reboot', gw: '10.0.0.1', dns: ['1.1.1.1'] }, /IP 地址不对/, '地址里夹命令'],
-		[{ proto: 'dhcp', dns: ['8.8.8.8', '1.1.1.1', '9.9.9.9', '223.5.5.5'] }, /最多填 3 个/, 'DNS 太多'],
-		[{ proto: 'dhcp', dns: ['dns.google'] }, /DNS 不对/, 'DNS 写成域名'],
-		[{ proto: 'dhcp', dns: ['300.1.1.1'] }, /DNS 不对，比如 223\.5\.5\.5/, 'DNS 地址超范围（中英文之间有空格）'],
+		[{ proto: 'static', ip: '10.0.0.5', mask: '255.0.255.0', gw: '10.0.0.1', dns: ['223.5.5.5'] }, /子网掩码不正确/, '掩码不连续'],
+		[{ proto: 'static', ip: '10.0.0.255', gw: '10.0.0.1', dns: ['223.5.5.5'] }, /地址不能是网段的首个或末个地址/, '广播地址'],
+		[{ proto: 'static', ip: '10.0.0.5', gw: '10.0.0.1' }, /固定 IP 需要填写 DNS/, '固定 IP 没填 DNS'],
+		[{ proto: 'static', ip: '10.0.0.5; reboot', gw: '10.0.0.1', dns: ['1.1.1.1'] }, /IP 地址不正确/, '地址里夹命令'],
+		[{ proto: 'dhcp', dns: ['8.8.8.8', '1.1.1.1', '9.9.9.9', '223.5.5.5'] }, /最多 3 个/, 'DNS 太多'],
+		[{ proto: 'dhcp', dns: ['dns.google'] }, /DNS 不正确/, 'DNS 写成域名'],
+		[{ proto: 'dhcp', dns: ['300.1.1.1'] }, /DNS 不正确 如 223\.5\.5\.5/, 'DNS 地址超范围（中英文之间有空格）'],
 	];
 	for (const [p, re, why] of bad) { r = await cgi('wan_set', p); ok('不让改：' + why, re.test(err(r)), JSON.stringify(r).slice(0, 200)); }
 	ok('出错时配置一点没动、也没开始等确认', N() === NET && !fs.existsSync(NG));
@@ -94,10 +94,10 @@ try {
 	ok('写进去：协议、账号、密码（带空格、引号、中文也原样）', /proto 'pppoe'/.test(w) && /username '0755123456@163\.gd'/.test(w) && w.includes('p@ss "w0rd" 中'), w);
 	ok('网口、MTU 等别的选项原样保留，wan6 不动', /device 'eth1'/.test(w) && /mtu '1480'/.test(w) && /interface 'wan6'\n\toption device 'eth1'\n\toption proto 'dhcpv6'/.test(N()));
 	ok('重新加载网络（只认这一种命令）', await waitFor(() => runs().includes('/etc/init.d/network reload')), runs().join('|'));
-	ok('推送：上网方式改成宽带拨号', /上网方式改成宽带拨号/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''));
+	ok('推送：上网方式已改为宽带拨号', /上网方式已改为宽带拨号/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''));
 	g = (await cgi('wan_get')).result || {};
 	ok('读：拨号账号给、密码不给（只说设过了）', g.proto === 'pppoe' && g.user === '0755123456@163.gd' && g.has_pw === true && !JSON.stringify(g).includes('w0rd'), JSON.stringify(g).slice(0, 300));
-	ok('等确认时：别的网络设置先不让改', /还在等你确认/.test(err(await cgi('wan_set', { proto: 'dhcp' }))));
+	ok('等确认时：别的网络设置先不让改', /正在等待确认/.test(err(await cgi('wan_set', { proto: 'dhcp' }))));
 	ok('等确认时：读到的「在等确认」是上网设置', g.pending?.what === '上网设置' && g.pending.token === r.result.token);
 	// 不点保留：自动改回去
 	ok('90 秒（测试里 3 秒）没点保留：自动改回原来的，并推送', await waitFor(() => N() === NET && !fs.existsSync(NG)) && /上网设置已改回原来的/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''), N());
@@ -119,10 +119,10 @@ try {
 	ok('读：DNS 不是自动的，三个都在', g.dns_auto === false && g.dns.length === 3);
 	r = await cgi('wan_set', { proto: 'pppoe', user: 'u2', dns_auto: true });
 	w = wanSec();
-	ok('改回自动 DNS：删掉自己填的和 peerdns', !/dns/.test(w), w);
+	ok('改为自动 DNS：删掉自己填的和 peerdns', !/dns/.test(w), w);
 	await cgi('net_confirm', { token: r.result?.token });
 	// 敏感信息：要验证才给密码
-	ok('看拨号密码：没验证不给', /确认是你本人/.test(err(await cgi('wan_secret', {}))));
+	ok('看拨号密码：没验证不给', /请先验证身份/.test(err(await cgi('wan_secret', {}))));
 	const SU = 'S'.repeat(24);
 	fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ [SU]: { exp: Math.floor(Date.now() / 1000) + 300, dev: '', kind: 'local' } }));
 	r = await cgi('wan_secret', { sudo: SU });
@@ -135,10 +135,10 @@ try {
 	g = (await cgi('wan_get')).result || {};
 	ok('读：固定 IP 的地址、掩码、网关', g.proto === 'static' && g.ip === '10.0.0.5' && g.mask === '255.255.255.0' && g.gw === '10.0.0.1' && g.dns_auto === false && g.user === null, JSON.stringify(g).slice(0, 200));
 	ok('看拨号密码：现在不是拨号，不给', (await cgi('wan_secret', { sudo: SU })).result?.pppoe === false);
-	// 改回自动获取：删掉固定 IP 的选项
+	// 改为自动获取：删掉固定 IP 的选项
 	r = await cgi('wan_set', { proto: 'dhcp', dns_auto: true });
 	w = wanSec();
-	ok('改回自动获取：删掉地址、掩码、网关、DNS', /proto 'dhcp'/.test(w) && !/ipaddr|netmask|gateway|dns/.test(w), w);
+	ok('改为自动获取：删掉地址、掩码、网关、DNS', /proto 'dhcp'/.test(w) && !/ipaddr|netmask|gateway|dns/.test(w), w);
 	await cgi('net_confirm', { token: r.result?.token });
 	// 22.03 起的写法：ipaddr 带 /24
 	reset(NET.replace("option proto 'dhcp'\n\toption mtu '1480'", "option proto 'static'\n\toption ipaddr '10.9.8.7/16'\n\toption gateway '10.9.0.1'\n\tlist dns '1.1.1.1'"));
@@ -150,7 +150,7 @@ try {
 	reset(); pppOn(false);
 	g = (await cgi('wan_get')).result || {};
 	r = await cgi('wan_set', { proto: 'pppoe', user: 'a', pw: 'b' });
-	ok('没装拨号组件：读的时候说不能拨号，改的时候说清楚缺什么', g.pppoe === false && /没装宽带拨号组件（ppp-mod-pppoe）/.test(err(r)) && r.error?.code === -32020 && N() === NET, JSON.stringify(r).slice(0, 200));
+	ok('没装拨号组件：读的时候说不能拨号，改的时候说清楚缺什么', g.pppoe === false && /固件没有宽带拨号组件（ppp-mod-pppoe）/.test(err(r)) && r.error?.code === -32020 && N() === NET, JSON.stringify(r).slice(0, 200));
 	pppOn(true);
 	// WAN 口不叫 wan：找防火墙 wan 区域里的
 	reset(NET.replace("interface 'wan'\n", "interface 'wan1'\n"), FW.replace("list network 'wan'", "list network 'wan1'"));

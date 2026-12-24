@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
 		ok('直接打开「' + pg + '」页，也弹强制更新', await page.isVisible('.modal[data-upd]'));
 		await ctx.close();
 	}
-	// 一开始没有强制更新，面板一直开着；之后发布了强制版本
+	// 一开始没有强制更新，面板一直开启；之后发布了强制版本
 	FORCE = false;
 	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 	const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));

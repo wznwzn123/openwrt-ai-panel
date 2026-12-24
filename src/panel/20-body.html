@@ -5,12 +5,12 @@
 <main class="lgcard">
 	<div class="logo lgbiglogo" role="img" aria-label="我的路由器"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
 	<h2>连接你的路由器</h2>
-	<div class="muted" style="font-size:14px">粘贴安装时显示的「登录地址」。连上以后这台手机只留自己的钥匙，登录地址不存在手机上</div>
+	<div class="muted" style="font-size:14px">粘贴安装时显示的「登录地址」 连接后手机仅保存自己的钥匙 不保存登录地址</div>
 	<label class="lglabel" for="lgInput">连接地址</label>
 	<input id="lgInput" class="input" placeholder="https://…/cgi-bin/mcp/……" autocomplete="off" autocapitalize="off" spellcheck="false">
 	<div id="lgPwRow" class="hidden"><label class="lglabel" for="lgPw">路由器后台密码</label>
 	<input id="lgPw" class="input" type="password" autocomplete="current-password" placeholder="登录原版后台（root）用的密码">
-	<div class="muted" style="font-size:12.5px;margin-top:6px">这台路由器开了「登录要输路由器后台密码」。密码交给路由器自己核对，面板不保存</div></div>
+	<div class="muted" style="font-size:12.5px;margin-top:6px">路由器已开启「登录验证后台密码」 密码由路由器核对 面板不保存</div></div>
 	<div id="lgErr" class="formerr hidden"></div>
 	<button id="lgBtn" class="lgmain">连接</button>
 </main>
@@ -26,7 +26,7 @@
 	<input id="llPw" class="input" type="password" autocomplete="current-password">
 	<div id="llErr" class="formerr hidden"></div>
 	<button id="llBtn" class="lgmain">打开面板</button>
-	<div class="muted" style="font-size:12.5px;margin-top:12px;text-wrap:pretty">从原版后台「服务 → 路由器面板」点进来不用输密码</div>
+	<div class="muted" style="font-size:12.5px;margin-top:12px;text-wrap:pretty">从原版后台「服务 → 路由器面板」打开无需输入密码</div>
 </main>
 </div>
 
@@ -35,19 +35,19 @@
 <main class="lgcard">
 	<div class="logo lgbiglogo" aria-hidden="true" style="font-size:30px">🔐</div>
 	<h2 id="lcTitle">从官网打开面板</h2>
-	<div id="lcOpening" class="muted hidden" style="font-size:14px;line-height:1.7"><span class="spin" aria-hidden="true" style="color:var(--brand)">⟳</span> 正在核对你的官网账号，马上就好…</div>
+	<div id="lcOpening" class="muted hidden" style="font-size:14px;line-height:1.7"><span class="spin" aria-hidden="true" style="color:var(--brand)">⟳</span> 正在核对官网账号…</div>
 	<div id="lcBody">
 	<div id="lcWhy" class="ncwhy hidden"></div>
-	<div class="muted" style="font-size:14px;line-height:1.7">为了安全，托管版的面板要从官网账号里打开：登录官网，在「我的路由器」里点这台路由器的「<b>打开面板</b>」，这台手机就自动登录了，以后不用再登录。</div>
-	<a id="lcHub" class="lgmain nclink" href="https://yrlove520.com/app" rel="noopener">去官网打开</a>
-	<div class="ncmore muted">家里人也要用：主账号在官网「我的路由器」或面板「我的主页 → 家人」里生成加入码发给他，他注册官网账号、加入以后，同样从官网打开。</div>
-	<details class="ncemerg" id="lcEmerg"><summary>官网打不开、急着用？</summary>
-		<div class="ncmore muted" style="margin-top:8px">在<b>路由器后台的终端</b>（LuCI「服务 → 终端」或 SSH，不是这个面板里的终端）运行 <code>cmcp-logincode</code>，拿一个应急登录码，输在下面：</div>
+	<div class="muted" style="font-size:14px;line-height:1.7">托管版的面板需要从官网账号打开 登录官网后 在「我的路由器」中点按这台路由器的「<b>打开面板</b>」 手机自动登录 以后无需再次登录</div>
+	<a id="lcHub" class="lgmain nclink" href="https://yrlove520.com/app" rel="noopener">打开官网</a>
+	<div class="ncmore muted">家人使用时 主账号在官网「我的路由器」或面板「我的主页 → 家人」中生成加入码 家人注册官网账号并加入后 同样从官网打开</div>
+	<details class="ncemerg" id="lcEmerg"><summary>官网无法打开时</summary>
+		<div class="ncmore muted" style="margin-top:8px">在<b>路由器后台的终端</b>（LuCI「服务 → 终端」或 SSH 不是面板中的终端）运行 <code>cmcp-logincode</code> 获取应急登录码 在下方输入</div>
 		<input id="lcInput" class="input nccode" placeholder="8 位应急登录码" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="应急登录码">
 		<div id="lcErr" class="formerr hidden"></div>
 		<button id="lcBtn" class="nchub" style="border:0">用应急登录码登录</button>
 	</details>
-	<div class="ncmore muted" style="text-align:center"><a href="#" id="lcOut">换一个登录地址</a></div>
+	<div class="ncmore muted" style="text-align:center"><a href="#" id="lcOut">更换登录地址</a></div>
 	</div>
 </main>
 </div>
@@ -58,7 +58,7 @@
 	<div class="topin">
 		<div class="brand">
 			<span class="tbl" id="tbl"><button class="tbk" id="backBtn" type="button" aria-label="返回" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="logo toplogo" id="menuBtn" type="button" aria-label="打开菜单"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></button></span>
-			<div class="tid"><div class="title" id="topSub">正在连接…</div><div class="sub" id="statusPill" role="button" tabindex="0" aria-label="状态：连接中，点一下刷新"><i class="dot" id="statusDot"></i><span id="statusText">连接中</span><span class="tsep" aria-hidden="true">·</span><span id="pageTitle">我的路由器</span></div></div>
+			<div class="tid"><div class="title" id="topSub">正在连接…</div><div class="sub" id="statusPill" role="button" tabindex="0" aria-label="正在连接 点按刷新"><i class="dot" id="statusDot"></i><span id="statusText">连接中</span><span class="tsep" aria-hidden="true">·</span><span id="pageTitle">我的路由器</span></div></div>
 		</div>
 		<div class="actions">
 			<span class="pill hidden" id="jobPill"><i class="dot busy"></i><span id="jobText">后台任务</span></span>
@@ -74,7 +74,7 @@
 		<div style="min-width:0"><b>我的路由器</b><div class="sub" id="sideSub">OpenWrt 管理面板</div></div>
 	</div>
 	<button class="sideme hidden" id="sideMe" type="button"><span class="av" id="sideMeAv"></span><span class="t"><b id="sideMeName"></b><small id="sideMeSub">我的主页 · 官网账号</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-	<input class="sideq" id="sideQ" type="search" placeholder="搜索功能，如 DHCP、端口转发" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="搜索功能">
+	<input class="sideq" id="sideQ" type="search" placeholder="搜索功能 如 DHCP、端口转发" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="搜索功能">
 	<nav class="sidenav" id="sidenav">
 	</nav>
 	<button class="sidesw hidden" id="sideSw"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="12.5" width="17" height="7" rx="2"/><path d="M7.5 16h.01M10.5 16h.01M14 16h3"/><path d="M8.5 9.2a5 5 0 0 1 7 0M6 6.6a8.6 8.6 0 0 1 12 0"/></svg></i><span>切换路由器</span><svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -88,8 +88,8 @@
 <section class="page" id="p-main">
 	<div class="card updcard hidden" id="rUpd"><div class="updtop"><div><b>路由器有新版本 <span id="rUpdV"></span></b><span class="muted" id="rUpdCur"></span></div><button class="btn sm primary" id="rUpdGo">一键更新</button></div>
 		<p class="muted" id="rUpdN"></p><div class="updfoot"><button class="linkbtn" id="rUpdMore">查看完整更新内容</button><button class="linkbtn" id="rUpdLater">以后再说</button></div></div>
-	<div class="card updcard hidden" id="mSvc"><div class="updtop"><div><b id="mSvcT">托管服务快到期了</b><span class="muted" id="mSvcD"></span></div><button class="btn sm primary" id="mSvcGo">申请续期</button></div></div>
-	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>连不上路由器</b><div id="mOff" class="hidden"></div></div>
+	<div class="card updcard hidden" id="mSvc"><div class="updtop"><div><b id="mSvcT">托管服务即将到期</b><span class="muted" id="mSvcD"></span></div><button class="btn sm primary" id="mSvcGo">申请续期</button></div></div>
+	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>无法连接路由器</b><div id="mOff" class="hidden"></div></div>
 	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
 		<div class="mrates"><div><span class="muted"><s class="dn">↓</s> 下行</span><b class="dn" id="mRx">—</b></div><div><span class="muted"><s class="up">↑</s> 上行</span><b class="up" id="mTx">—</b></div></div>
@@ -98,14 +98,14 @@
 	<section class="card mcard mlink" id="mToday" data-lc="today" role="button" tabindex="0" data-mgo="traf">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="11" width="3" height="9" rx="1"/><rect x="9" y="6" width="3" height="14" rx="1"/><rect x="14" y="9" width="3" height="11" rx="1"/><rect x="19" y="13" width="2.5" height="7" rx="1"/></svg></span><div><b>今日流量</b></div><s class="mgo">›</s></div>
 		<div class="mtot"><b class="dn" id="mDl">—</b><b class="up" id="mUl">—</b></div>
-		<div class="muted msub" id="mTopT">今天用得最多</div>
+		<div class="muted msub" id="mTopT">今天流量最多</div>
 		<div id="mTop"></div>
 	</section>
 	<section class="card mcard mlink" id="mDev" data-lc="dev" role="button" tabindex="0" data-mgo="dev">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h15"/><rect x="17.5" y="8" width="4.5" height="10" rx="1.2"/></svg></span><div><b>在线设备</b></div><s class="mgo">›</s></div>
 		<div class="mdev"><b id="mOn">—</b><div class="muted"><div>无线 <span id="mWifi">—</span></div><div>有线 <span id="mWired">—</span></div><div class="faint">共 <span id="mAll">—</span> 台</div></div></div>
 	</section>
-	<button class="card mfb" id="mFb" data-lc="fb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题、想要新功能？</b><span class="muted">直接告诉开发者</span></span><span class="muted">›</span></button>
+	<button class="card mfb" id="mFb" data-lc="fb"><span class="mfbic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5z"/><path d="M9 9h6M9 12h4"/></svg></span><span><b>遇到问题或有建议</b><span class="muted">直接联系开发者</span></span><span class="muted">›</span></button>
 	<!-- 6.7 首页、概览的卡片和菜单能自己排（42-layout.js）：data-lc 是能搬的一块，更新、到期、连不上那几条不能搬 -->
 	<div class="lyend" id="lyEnd"><button class="btn sm" id="lyBtn" type="button">调整布局</button></div>
 </section>
@@ -153,7 +153,7 @@
 		<div class="kv"><span>当前节点</span><span><button class="btn sm" id="pgNode"><span id="pgCur">—</span> ›</button></span></div>
 		<div class="kv"><span>状态</span><span id="pgSt">—</span></div>
 		<div class="kv"><span>节点数</span><span id="pgCnt">—</span></div>
-		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">换节点 / 测延迟</button><button class="btn" id="pgRestart">重启插件</button></div>
+		<div class="btngrid" style="margin:10px 0 2px"><button class="btn" id="pgNodes">切换节点 / 测延迟</button><button class="btn" id="pgRestart">重启插件</button></div>
 	</section>
 	</div>
 	<div class="lyw" data-lc="oc">
@@ -193,22 +193,22 @@
 		<div class="kv"><span>运行时间</span><span id="yUp">—</span></div>
 	</section>
 	</div>
-	<div class="hidden" id="lyNone"><p class="lynone">这一页的卡片都搬走或隐藏了</p><div class="lyend"><button class="btn sm" id="lyBtn2" type="button">调整布局</button></div></div>
+	<div class="hidden" id="lyNone"><p class="lynone">这个页面的卡片都已移走或隐藏</p><div class="lyend"><button class="btn sm" id="lyBtn2" type="button">调整布局</button></div></div>
 </section>
 
 <!-- 节点 -->
 <section class="page" id="p-proxy">
 	<div class="hero">
 		<div class="herohead"><h1>节点</h1><button class="btn blue" id="pxTestAll">全部测速</button></div>
-		<p class="muted pxhint">点节点切换 自动选择的组只能测速</p>
+		<p class="muted pxhint">点按节点切换 自动选择的组仅可测速</p>
 		<!-- 两个开关放一组（6.1，用户 11/30 23:59「整体搞美观一点」） -->
 		<div class="pxset">
-			<label><span>切换后断开旧连接<small>让 App 立刻走新节点</small></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
+			<label><span>切换后断开旧连接<small>App 立即使用新节点</small></span><span class="sw"><input type="checkbox" id="pxClose" checked><i></i></span></label>
 			<label><span>打开时自动测速</span><span class="sw"><input type="checkbox" id="pxAuto" checked><i></i></span></label>
 		</div>
 	</div>
-	<!-- 节点挂了自动换：只在「特色功能」页设置（同一个设置只留一个入口），这里只显示状态 -->
-	<button class="card aswsum" id="aswSum" type="button"><span><b>节点挂了自动换</b><span class="muted" id="aswSumT">读取中…</span></span><span class="muted">去设置 ›</span></button>
+	<!-- 节点自动切换：只在「特色功能」页设置（同一个设置只留一个入口），这里只显示状态 -->
+	<button class="card aswsum" id="aswSum" type="button"><span><b>节点自动切换</b><span class="muted" id="aswSumT">读取中…</span></span><span class="muted">设置 ›</span></button>
 	<div class="sectitle"><b>策略组</b><span class="pill" id="pxCount">—</span></div>
 	<div id="pxList" class="grid"></div>
 	<div class="sectitle"><b>代理集</b><span class="pill" id="ppCount">—</span></div>
@@ -219,7 +219,7 @@
 <section class="page" id="p-subs">
 	<div class="hero">
 		<div class="herohead"><h1>配置订阅</h1><button class="btn primary" id="subAdd">＋ 添加</button></div>
-		<p class="muted" style="margin-bottom:0">每个订阅会下载成一个配置文件。可以单独更新，也可以一起更新。</p>
+		<p class="muted" style="margin-bottom:0">每个订阅下载为一个配置文件 可单独更新或全部更新</p>
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" id="subUpdAll">更新全部订阅</button><button class="btn" id="subAuto">自动更新设置</button></div>
 	</div>
 	<div class="sectitle"><b>订阅列表</b><span class="pill" id="subCount">—</span></div>
@@ -267,8 +267,8 @@
 			<button class="chip" data-k="core">内核日志</button>
 			<button class="chip" data-k="start">启动日志</button>
 		</div>
-		<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px"><input id="logFilter" class="input" placeholder="筛选关键字，如 error、douyin" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="pill" style="padding:6px 6px 6px 11px;gap:8px">自动刷新<span class="sw" style="transform:scale(.8);margin:-4px -6px"><input type="checkbox" id="logAuto" checked><i></i></span></label></div>
-		<div class="muted" style="font-weight:600;margin-top:12px">内核日志级别（临时，重启后恢复插件设置）</div>
+		<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px"><input id="logFilter" class="input" placeholder="筛选关键字 如 error、douyin" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="pill" style="padding:6px 6px 6px 11px;gap:8px">自动刷新<span class="sw" style="transform:scale(.8);margin:-4px -6px"><input type="checkbox" id="logAuto" checked><i></i></span></label></div>
+		<div class="muted" style="font-weight:600;margin-top:12px">内核日志级别（临时 重启后恢复插件设置）</div>
 		<div class="chips" id="logLevel" style="margin-top:6px">
 			<button class="chip" data-l="debug">调试</button><button class="chip" data-l="info">信息</button><button class="chip" data-l="warning">警告</button><button class="chip" data-l="error">错误</button><button class="chip" data-l="silent">静默</button>
 		</div>
@@ -304,7 +304,7 @@
 <section class="page" id="p-traf">
 	<div class="hero">
 		<div class="herohead"><h1>流量统计</h1><span class="pill" id="tfPill">—</span></div>
-		<p class="muted" style="margin:6px 0 0">每台设备用了多少流量。每分钟更新，保留最近 3 个月。</p>
+		<p class="muted" style="margin:6px 0 0">每台设备的流量 每分钟更新 保留最近 3 个月</p>
 		<div class="chips tfseg" id="tfRange"><button class="chip on" data-r="today">今天</button><button class="chip" data-r="yday">昨天</button><button class="chip" data-r="7">7 天</button><button class="chip" data-r="month">本月</button><button class="chip" data-r="last">上月</button></div>
 	</div>
 	<div id="tfBody"><section class="card empty">读取中…</section></div>
@@ -328,24 +328,24 @@
 <section class="page" id="p-chat">
 	<div class="hero chhero">
 		<div class="chtop"><div class="chav" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
-			<div style="min-width:0;flex:1"><h1>实时联系开发者</h1><div class="muted" id="chSub">直接跟开发这个面板的人对话</div></div>
+			<div style="min-width:0;flex:1"><h1>实时联系开发者</h1><div class="muted" id="chSub">直接联系面板开发者</div></div>
 			<button class="btn sm" id="chTipBtn" type="button">说明</button></div>
-		<div class="chtips" id="chTips"><b>这是干嘛的？</b>遇到问题、看不懂的提示、想要的新功能，都可以在这里直接跟开发者说，不用填表格。
-			<ul><li>开发者看到会尽快回复（一般当天），回复会<b>推送到手机</b>，打开这一页也能看到。</li>
-			<li>说清楚是<b>哪一页、做了什么、看到什么提示</b>；能<b>截图</b>就更快（点输入框左边的图片按钮）；录屏、日志这类文件点旁边的回形针发，最大 200MB。</li>
-			<li><b>别发密码、密钥、订阅链接</b>这些敏感信息。开发者不会找你要。</li>
-			<li>路由器的型号和面板版本会自动带上，不用自己写。</li></ul></div>
+		<div class="chtips" id="chTips"><b>使用说明</b>遇到问题或有建议时 可在这里直接联系开发者
+			<ul><li>通常当天回复 回复会<b>推送到手机</b> 打开这个页面也可查看</li>
+			<li>请说明<b>所在页面、操作步骤和显示的提示</b> 可点按输入框左侧的图片按钮<b>截图</b> 录屏、日志等文件点按旁边的回形针发送 最大 200MB</li>
+			<li><b>请勿发送密码、密钥、订阅链接</b> 开发者不会索取这些信息</li>
+			<li>路由器型号和面板版本会自动附带</li></ul></div>
 	</div>
 	<div class="chlist" id="chList"><div class="chempty">读取中…</div></div>
 	<div class="chbox">
 		<div class="atts hidden" id="chAtts"></div>
-		<div class="chpre hidden" id="chPre"><img alt="要发的图片" id="chPreImg"><span>图片会跟这条消息一起发出去</span><button class="btn sm" id="chPreX" type="button">不发了</button></div>
+		<div class="chpre hidden" id="chPre"><img alt="待发送的图片" id="chPreImg"><span>图片会与这条消息一起发送</span><button class="btn sm" id="chPreX" type="button">取消</button></div>
 		<div class="chin">
-			<button type="button" id="chImgBtn" aria-label="发图片" title="发图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-5-5L7 19"/></svg></button>
+			<button type="button" id="chImgBtn" aria-label="发送图片" title="发送图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-5-5L7 19"/></svg></button>
 			<input type="file" id="chFile" accept="image/*,.heic,.heif" class="hidden">
-			<button type="button" id="chAttBtn" class="hidden" aria-label="发文件（视频、文件，最大 200MB）" title="发文件（视频、文件，最大 200MB）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></svg></button>
+			<button type="button" id="chAttBtn" class="hidden" aria-label="发送文件（视频、文件 最大 200MB）" title="发送文件（视频、文件 最大 200MB）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></svg></button>
 			<input type="file" id="chAny" multiple class="hidden">
-			<textarea id="chText" rows="1" maxlength="2000" placeholder="写下你的问题或建议…" aria-label="消息内容"></textarea>
+			<textarea id="chText" rows="1" maxlength="2000" placeholder="描述问题或建议…" aria-label="消息内容"></textarea>
 			<button type="button" class="send" id="chSend" aria-label="发送" title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
 		</div>
 		<div class="chnote" id="chNote">开发者回复后会推送到手机</div>
@@ -356,7 +356,7 @@
 <section class="page" id="p-myfb">
 	<div class="hero">
 		<div class="herohead"><h1>我的反馈</h1></div>
-		<p class="muted">在这台路由器上发过的反馈，和开发者处理到哪一步了。有新进展时会提醒你。</p>
+		<p class="muted">这台路由器提交的反馈和处理进度 有新进展时会提醒</p>
 		<button class="btn primary" id="myfbNew" style="width:100%">发新反馈</button>
 	</div>
 	<div id="myfbList" style="margin-top:14px"><section class="card empty">读取中…</section></div>
@@ -364,7 +364,7 @@
 <section class="page" id="p-speed">
 	<div class="hero">
 		<div class="herohead"><h1>网速测试</h1><span class="pill" id="stPill">—</span></div>
-		<p class="muted" style="margin:6px 0 0">「走代理」测当前节点，「宽带直连」测家里宽带本身。每次约 10–15 秒，测的时候网会卡一下。</p>
+		<p class="muted" style="margin:6px 0 0">「走代理」测试当前节点 「宽带直连」测试家里宽带 每次约 10–15 秒 测试期间网络可能短暂变慢</p>
 	</div>
 	<div id="stBody" style="margin-top:14px"><section class="card empty">读取中…</section></div>
 </section>
@@ -372,7 +372,7 @@
 <section class="page" id="p-cbk">
 	<div class="hero">
 		<div class="herohead"><h1>云端备份</h1><span class="pill" id="bkPill">—</span></div>
-		<p class="muted" style="margin:6px 0 0">把整台路由器的设置（网络、Wi‑Fi、OpenClash 配置和规则、这个面板）存到 Cloudflare。上传前一律先在路由器上加密，密钥只在这台路由器上，云端看不到内容。每天凌晨 4:07 自动备份一次，最多留 10 份，最旧的会自动删掉。</p>
+		<p class="muted" style="margin:6px 0 0">将路由器的全部设置（网络、Wi‑Fi、OpenClash 配置和规则、面板）备份到 Cloudflare 上传前在路由器上加密 密钥仅保存在这台路由器上 云端无法查看内容 每天 4:07 自动备份 最多保留 10 份 超出时自动删除最旧的</p>
 		<button class="btn primary" id="bkNow" style="width:100%;padding:12px;margin-top:12px">立即备份</button>
 	</div>
 	<div id="bkBody" style="margin-top:14px"><section class="card empty">读取中…</section></div>
@@ -397,7 +397,7 @@
 <section class="page" id="p-aic">
 	<div class="axhead"><div class="chips aiseg" id="aiTab"><button class="chip on" type="button" data-ax="tab" data-axt="chat">AI 对话(beta)</button><button class="chip" type="button" data-ax="tab" data-axt="link">接入 AI</button></div><span class="sp"></span><button class="axib hidden" type="button" data-ax="hist" aria-label="以前的对话" title="以前的对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button><button class="axib hidden" type="button" data-ax="new" aria-label="新对话" title="新对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="axib hidden" type="button" data-ax="set" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 	<div id="axBody"></div>
-	<div id="axLink" class="hidden"><div id="axLk"></div><div id="axApp"><div class="sectitle"><b>在 AI App 里用</b></div><div id="aicBody"></div></div></div>
+	<div id="axLink" class="hidden"><div id="axLk"></div><div id="axApp"><div class="sectitle"><b>在 AI App 中使用</b></div><div id="aicBody"></div></div></div>
 </section>
 <section class="page" id="p-nksub"><div id="nsBody"></div></section>
 <section class="page" id="p-nkcfg"><div id="ncBody"></div></section>
@@ -406,7 +406,7 @@
 <section class="page" id="p-term">
 	<div class="chips" id="termQuick" style="margin:0 0 10px"></div>
 	<div class="term" id="termOut"></div>
-	<div class="termin"><span class="ps" id="termPs">~ #</span><input id="termIn" class="input" placeholder="输入命令，回车执行" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><button class="btn primary" id="termGo">执行</button></div>
+	<div class="termin"><span class="ps" id="termPs">~ #</span><input id="termIn" class="input" placeholder="输入命令 回车执行" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><button class="btn primary" id="termGo">执行</button></div>
 	<div class="btngrid" style="margin-bottom:0"><button class="btn" id="termHist">历史命令</button><button class="btn" id="termClear">清屏</button></div>
 </section>
 
@@ -435,13 +435,13 @@
 <!-- 内嵌 Kwrt 原版页面 -->
 <section class="page" id="p-luci">
 	<iframe id="lfr" title="LuCI 原版页面"></iframe>
-	<div class="lfmask hidden" id="lfMask"><span class="spin">↻</span><span id="lfMsg">正在打开…</span><button class="btn hidden" id="lfRetry">重新打开</button></div>
+	<div class="lfmask hidden" id="lfMask"><span class="spin">↻</span><span id="lfMsg">正在开启…</span><button class="btn hidden" id="lfRetry">重新打开</button></div>
 </section>
 <!-- 6.0 第 1 项：完整原版后台（原样的 LuCI，要输路由器密码） -->
 <section class="page" id="p-lfull">
-	<div class="lffbar" id="lffBar"><span>用路由器密码登录 · 30 分钟没操作自动退出</span><button class="btn sm" id="lffOut">退出完整后台</button></div>
+	<div class="lffbar" id="lffBar"><span>用路由器密码登录 · 30 分钟无操作自动退出</span><button class="btn sm" id="lffOut">退出完整后台</button></div>
 	<iframe id="lff" title="完整原版后台"></iframe>
-	<div class="lfmask hidden" id="lffMask"><span class="spin">↻</span><span id="lffMsg">正在打开…</span><button class="btn hidden" id="lffRetry">重新打开</button></div>
+	<div class="lfmask hidden" id="lffMask"><span class="spin">↻</span><span id="lffMsg">正在开启…</span><button class="btn hidden" id="lffRetry">重新打开</button></div>
 </section>
 
 <!-- 系统日志 -->
@@ -451,8 +451,8 @@
 			<button class="chip on" data-k="sys">系统日志</button>
 			<button class="chip" data-k="kern">内核日志</button>
 		</div>
-		<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px"><input id="slFilter" class="input" placeholder="筛选关键字，如 dnsmasq、error、wan" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="pill" style="padding:6px 6px 6px 11px;gap:8px">自动刷新<span class="sw" style="transform:scale(.8);margin:-4px -6px"><input type="checkbox" id="slAuto" checked><i></i></span></label></div>
-		<div class="btngrid" style="margin-bottom:0"><button class="btn" id="slCopy">复制</button><button class="btn" id="slErr">只看错误</button></div>
+		<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px"><input id="slFilter" class="input" placeholder="筛选关键字 如 dnsmasq、error、wan" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="pill" style="padding:6px 6px 6px 11px;gap:8px">自动刷新<span class="sw" style="transform:scale(.8);margin:-4px -6px"><input type="checkbox" id="slAuto" checked><i></i></span></label></div>
+		<div class="btngrid" style="margin-bottom:0"><button class="btn" id="slCopy">复制</button><button class="btn" id="slErr">仅错误</button></div>
 	</section>
 	<div class="sectitle"><b id="slTitle">系统日志</b><span class="pill" id="slCount">—</span></div>
 	<pre class="out tall log" id="slBox">读取中…</pre>
@@ -578,13 +578,13 @@
 	<section class="card list">
 		<button class="file" data-t="update"><div><b>检查更新</b><span class="muted" id="updState">—</span></div><span class="muted">›</span></button>
 		<button class="file" data-t="repair"><div><b>修复面板</b><span class="muted" id="repairState"></span></div><span class="muted">›</span></button>
-		<button class="file" data-t="compat"><div><b>帮助改进、尝鲜</b><span class="muted" id="compatState"></span></div><span class="muted">›</span></button>
+		<button class="file" data-t="compat"><div><b>帮助改进与尝鲜</b><span class="muted" id="compatState"></span></div><span class="muted">›</span></button>
 		<button class="file" data-t="services"><div><b>服务管理</b></div><span class="muted">›</span></button>
 		<button class="file" data-t="look"><div><b>主题与背景</b><span class="muted" id="lookState">—</span></div><span class="muted">›</span></button>
 		<button class="file" data-t="theme"><div><b>夜间模式</b><span class="muted" id="themeState">—</span></div><span class="muted">›</span></button>
 		<button class="file hidden" data-t="addphone"><div><b>添加新手机</b></div><span class="muted">›</span></button>
 		<button class="file hidden" data-t="widget"><div><b>桌面小组件</b></div><span class="muted">›</span></button>
-		<!-- 6.0：已登录的手机、AI 连接器地址、换登录密钥、自建版的添加新手机，都在「我的主页 → 敏感信息」里（验证后才能看） -->
+		<!-- 6.0：已登录的手机、AI 连接器地址、更换登录密钥、自建版的添加新手机，都在「我的主页 → 敏感信息」里（验证后才能看） -->
 		<button class="file" data-t="lock"><div><b>面板锁</b><span class="muted" id="lockState">—</span></div><span class="muted">›</span></button>
 		<button class="file" data-t="feedback"><div><b>问题反馈 / 建议</b></div><span class="muted">›</span></button>
 		<button class="file" data-t="logout"><div><b>退出登录</b></div><span class="muted">›</span></button>

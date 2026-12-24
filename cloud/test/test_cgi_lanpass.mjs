@@ -61,7 +61,7 @@ const KEY = (() => { try { return fs.readFileSync(KEYF, 'utf8').trim(); } catch 
 ok('核对用的密钥只放在路由器内存里、只有 root 能读', /^[a-z0-9]{32}$/.test(KEY) && fs.existsSync(KEYF) && (fs.statSync(KEYF).mode & 0o777) === 0o600);
 ok('lan_pass：核对值 = sha256(密钥:n)，不直接给密钥', L1.chk === sha(KEY + ':' + n1) && !JSON.stringify(L1).includes(KEY));
 r = await call(TUN, P1, 'panel/lan_pass', { n: 'short' });
-ok('lan_pass：核对码格式不对就不给', /核对码不对/.test(err(r)), err(r));
+ok('lan_pass：核对码格式不对就不给', /核对码无效/.test(err(r)), err(r));
 r = await call(TUN, undefined, 'panel/lan_pass', { n: nonce() });
 ok('lan_pass：没有通行证领不到', code(r) === -32013, JSON.stringify(r).slice(0, 200));
 r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: ++rid, method: 'panel/lan_pass', params: { n: nonce() }, client: 'panel' }, TUN);
@@ -74,13 +74,13 @@ const n2 = nonce();
 r = await hi(n2);
 ok('lan_hi：换一个 n 回不同的值（冒充的拿旧值对不上）', r.result?.chk === sha(KEY + ':' + n2) && r.result.chk !== L1.chk);
 r = await hi(n1, TUN);
-ok('lan_hi：隧道进来的不回', /只能在家里局域网里用/.test(err(r)), err(r));
+ok('lan_hi：隧道进来的不回', /仅限家里局域网使用/.test(err(r)), err(r));
 r = await hi(n1, { ...LAN, CONTENT_TYPE: 'text/plain' });
-ok('lan_hi：不是 JSON 请求不回', /只能在家里局域网里用/.test(err(r)));
+ok('lan_hi：不是 JSON 请求不回', /仅限家里局域网使用/.test(err(r)));
 r = await hi(n1, { ...LAN, HTTP_HOST: 'evil.example.com' });
-ok('lan_hi：网址是外面的域名（DNS 重绑定）不回', /只能在家里局域网里用/.test(err(r)));
+ok('lan_hi：网址是外面的域名（DNS 重绑定）不回', /仅限家里局域网使用/.test(err(r)));
 r = await hi('x');
-ok('lan_hi：核对码格式不对不回', /核对码不对/.test(err(r)));
+ok('lan_hi：核对码格式不对不回', /核对码无效/.test(err(r)));
 
 // ---------- 家里通行证能做什么 ----------
 const LP = L1.lp;
@@ -135,7 +135,7 @@ ok('新领的家里通行证能用', !!r.result || (r.error && r.error.code !== 
 // ---------- 退出 / 锁上：家里通行证一起作废 ----------
 await call(TUN, P1, 'panel/pass_drop');
 r = await call(LAN, last, 'panel/whoami');
-ok('「现在锁上」、退出：家里通行证一起作废', code(r) === -32013);
+ok('「立即锁定」、退出：家里通行证一起作废', code(r) === -32013);
 
 // ---------- 另一台手机的家里通行证只算它自己 ----------
 const P2 = await passNew(D2 + '.' + S2);
@@ -152,7 +152,7 @@ fs.rmSync(E + '/lan_off');
 // ---------- 路由器重启（密钥没了）：家里地址不乱回 ----------
 try { fs.rmSync(KEYF); } catch (e) {}
 r = await hi(nonce());
-ok('密钥没了（路由器重启）：lan_hi 不回核对值', !r.result && /还没发过/.test(err(r)), JSON.stringify(r).slice(0, 200));
+ok('密钥没了（路由器重启）：lan_hi 不回核对值', !r.result && /未发放/.test(err(r)), JSON.stringify(r).slice(0, 200));
 
 // ---------- 托管版子账号：能领、权限照旧 ----------
 fs.writeFileSync(E + '/hub.conf', 'HUB=http://127.0.0.1:9\nSUB=abcd2345\nRKEY=' + 'k'.repeat(40) + '\n');

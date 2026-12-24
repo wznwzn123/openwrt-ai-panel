@@ -7,7 +7,7 @@ const LF_CSS = `header,.main-left,footer,.darkMask,.showSide,#modemenu{display:n
 #maincontent>.container{margin:0 .75rem 1rem!important;padding-top:.6rem}
 body::before{display:none!important}`;
 let lfCur = '', lfTry = 0, lfTimer;
-// 6.0 第 53 项：门禁钥匙只在这次打开面板期间记着（不长期留在手机上），路由器换了钥匙（换登录密钥、移除手机）就重新取
+// 6.0 第 53 项：门禁钥匙只在这次打开面板期间记着（不长期留在手机上），路由器换了钥匙（更换登录密钥、移除手机）就重新取
 const LK_SS = { get() { try { return sessionStorage.getItem('rp_lk'); } catch (e) { return null; } }, set(k) { try { sessionStorage.setItem('rp_lk', k); } catch (e) {} } };
 try { localStorage.removeItem('rp_lk'); } catch (e) {} // 6.0 以前长期存在手机上的旧钥匙
 const ckSec = () => (location.protocol === 'https:' ? '; secure' : '');
@@ -24,7 +24,7 @@ async function luciKey(force) {
 	if (!k || !lkAsked) {
 		let r = null;
 		try { r = await P('luci_key'); } catch (e) { if (!k) throw e; } // 问不到就先用这次记着的
-		if (r) { k = r.key; if (!k) throw new Error('路由器还没开启原版页面'); LK_SS.set(k); lkAsked = true; }
+		if (r) { k = r.key; if (!k) throw new Error('路由器未开启原版页面'); LK_SS.set(k); lkAsked = true; }
 	}
 	document.cookie = `cmcp_l=${k}; path=/cgi-bin/; samesite=strict` + (location.protocol === 'https:' ? '; secure' : '');
 }
@@ -38,7 +38,7 @@ function lfOpen(path) {
 	lfMask('正在打开「' + pageTitle('k:' + path) + '」…');
 	loadOn();
 	clearTimeout(lfTimer);
-	lfTimer = setTimeout(() => { loadOff(); lfMask('打开得太慢了，路由器可能忙或者网络不稳', true); }, 30000);
+	lfTimer = setTimeout(() => { loadOff(); lfMask('打开超时 路由器可能繁忙或网络不稳定', true); }, 30000);
 	$('lfr').src = '../cgi-bin/luci/' + path;
 }
 function lfClose() {
@@ -59,16 +59,16 @@ $('lfr').addEventListener('load', async () => {
 	loadOff();
 	let d = null;
 	try { d = $('lfr').contentDocument; } catch (e) {}
-	if (!d || !d.body || d.location.href === 'about:blank') return lfMask('页面打不开', true);
+	if (!d || !d.body || d.location.href === 'about:blank') return lfMask('页面无法打开', true);
 	const txt = (d.body.innerText || '').slice(0, 400);
 	if (/请从路由器面板里打开/.test(txt)) {
 		// 门禁钥匙变了（换了登录密钥、移除了手机、路由器重装过）：重新取一次，回到刚才那一页
 		if (lfTry++ < 1) { try { await luciKey(true); const m = (d.location.pathname || '').match(/\/cgi-bin\/luci\/(.+)$/); lfOpen(m ? m[1] + (d.location.search || '') : lfCur); return; } catch (e) {} }
-		return lfMask('没有权限打开这个页面', true);
+		return lfMask('无权限打开这个页面', true);
 	}
 	if (/cloudflare/i.test(d.title + ' ' + txt) || /Error 10\d\d|Bad gateway|502|530/.test(d.title)) {
 		setStatus(false, '离线');
-		return lfMask('连不上路由器，稍后再试', true);
+		return lfMask('无法连接路由器 请稍后重试', true);
 	}
 	lfTry = 0;
 	const st = d.createElement('style');
@@ -103,10 +103,10 @@ async function loadLfull(quiet) {
 	if (quiet && lffOn) return;
 	lffMask('正在打开完整原版后台…');
 	try { await luciKey(false); await lffTicket(); }
-	catch (e) { lffMask(e.message || '打不开，稍后再试', true); return; }
+	catch (e) { lffMask(e.message || '无法打开 请稍后重试', true); return; }
 	lffOn = true; lffTry = 0;
 	clearTimeout(lffTimer);
-	lffTimer = setTimeout(() => lffMask('打开得太慢了，路由器可能忙或者网络不稳', true), 30000);
+	lffTimer = setTimeout(() => lffMask('打开超时 路由器可能繁忙或网络不稳定', true), 30000);
 	$('lff').src = '../cgi-bin/luci/';
 }
 function lffClose() {
@@ -116,7 +116,7 @@ function lffClose() {
 }
 $('lffRetry').onclick = () => { lffOn = false; loadLfull(); };
 $('lffOut').onclick = async () => {
-	if (!(await confirmBox('退出完整原版后台', '退出后要再用，得重新输路由器密码。', '退出'))) return;
+	if (!(await confirmBox('退出完整原版后台', '退出后再次使用需要重新输入路由器密码', '退出'))) return;
 	// 先让原版后台自己退出（会话作废），再回到概览
 	try { const w = $('lff').contentWindow; if (w && /\/cgi-bin\/luci/.test(w.location.pathname)) { $('lff').src = '../cgi-bin/luci/admin/logout'; await new Promise((r) => setTimeout(r, 900)); } } catch (e) {}
 	go('home', 'menu'); // 12/08 退出原版后台回概览：左上角是菜单
@@ -126,16 +126,16 @@ $('lff').addEventListener('load', async () => {
 	clearTimeout(lffTimer);
 	let d = null;
 	try { d = $('lff').contentDocument; } catch (e) {}
-	if (!d || !d.body || d.location.href === 'about:blank') return lffMask('页面打不开', true);
+	if (!d || !d.body || d.location.href === 'about:blank') return lffMask('页面无法打开', true);
 	const txt = (d.body.innerText || '').slice(0, 400);
 	// 门禁钥匙或入口票过期了（换了登录密钥、移除了手机、过了 12 小时）：重新取一次
 	if (/请从路由器面板里打开|入口过期了/.test(txt)) {
 		if (lffTry++ < 1) { try { await luciKey(true); await lffTicket(); $('lff').src = d.location.pathname + (d.location.search || ''); return; } catch (e) {} }
-		return lffMask('没有权限打开完整原版后台', true);
+		return lffMask('无权限打开完整原版后台', true);
 	}
 	if (/cloudflare/i.test(d.title + ' ' + txt) || /Error 10\d\d|Bad gateway|502|530/.test(d.title)) {
 		setStatus(false, '离线');
-		return lffMask('连不上路由器，稍后再试', true);
+		return lffMask('无法连接路由器 请稍后重试', true);
 	}
 	lffTry = 0;
 	lffMask('');

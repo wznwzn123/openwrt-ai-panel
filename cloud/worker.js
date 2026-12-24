@@ -302,7 +302,7 @@ export class Watch extends DurableObject {
 		const ly = typeof rep.ly === 'string' && /^[a-z0-9,]{0,200}$/.test(rep.ly) ? rep.ly.split(',').filter(Boolean) : [], cf = m.get('cfg'), lyw = cf && cf.lyr && Date.now() - cf.lyr.at < 20 * 60e3 ? cf.lyr.uids : [];
 		return { ly, lyw, fc, rp, last: (r && r.last) || 0, state: (s && s.state) || 'wait', ver: String(rep.ver || '').slice(0, 20), ed: ['ai', 'local', 'noai'].includes(rep.ed) ? rep.ed : '', lan, po: (+m.get('po') || 0) * 1000, hot: hot > 0 && hot < 10000 ? hot : 0, px };
 	}
-	// 6.0 第 94 项：换版本。探测地址（本地版没有隧道，不探测）；官网发给路由器的「换版本」指令（路由器下次心跳时带回去）
+	// 6.0 第 94 项：切换版本。探测地址（本地版没有隧道，不探测）；官网发给路由器的「切换版本」指令（路由器下次心跳时带回去）
 	async setProbe(url) { const c = await this.getCfg(); if (!c) return; c.probe = url || ''; await this.ctx.storage.put('cfg', c); if (!url) await this.ctx.storage.delete('probe'); }
 	async setX(port) { const c = await this.getCfg(); if (!c) return; if (port) c.x = port; else delete c.x; await this.ctx.storage.put('cfg', c); }
 	async setCmd(cmd) { const c = await this.getCfg(); if (!c) return; if (cmd) c.cmd = cmd; else delete c.cmd; await this.ctx.storage.put('cfg', c); }
@@ -511,7 +511,7 @@ export class Watch extends DurableObject {
 				await this.ctx.storage.put('cfg', c);
 				try { await this.env.H.get(this.env.H.idFromName('hub')).seen(c.sub, now); } catch (e) {}
 			}
-			// 官网让路由器换版本：每次心跳都带上，直到路由器报回结果（一天没执行就作废）
+			// 官网让路由器切换版本：每次心跳都带上，直到路由器报回结果（一天没执行就作废）
 			// 修复面板：路由器报了这次的编号（开始做了 / 做完了）就不再带
 			if (c && c.cmd && c.cmd.to === 'repair' && rep && typeof rep.rp === 'string' && rep.rp.startsWith(c.cmd.id + ':')) { delete c.cmd; await this.ctx.storage.put('cfg', c); }
 			// 修复面板的指令 20 分钟没送到就作废（账号页这时写「没有执行」，路由器过后再上线也不会突然修复）

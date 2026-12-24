@@ -59,7 +59,7 @@ try {
 	fs.writeFileSync(E + '/hub.conf', 'HUB=http://127.0.0.1:1\n');
 	const t0 = Date.now();
 	r = await cgi('update_check', { force: true });
-	ok('官网连不上：马上回答（用上次查到的结果，标 stale），不卡到面板超时', r.result?.stale === true && r.result?.latest === '6.0.0' && Date.now() - t0 < 8000, (Date.now() - t0) + 'ms ' + JSON.stringify(r.result));
+	ok('官网无法连接 马上回答（用上次查到的结果，标 stale），不卡到面板超时', r.result?.stale === true && r.result?.latest === '6.0.0' && Date.now() - t0 < 8000, (Date.now() - t0) + 'ms ' + JSON.stringify(r.result));
 } finally {
 	srv.close();
 	try { fs.rmSync(VF); } catch (e) {}

@@ -9,9 +9,9 @@ function wfKeyMsg(k) {
 	if (/^[0-9a-fA-F]{64}$/.test(k)) return '';
 	if (k.length < 8) return '至少 8 位';
 	if (k.length > 63) return '最多 63 位';
-	if (!/^[ -~]+$/.test(k)) return '只能用英文字母、数字和英文符号';
+	if (!/^[ -~]+$/.test(k)) return '仅限英文字母、数字和英文符号';
 	const l = k.toLowerCase(), d = [...l].slice(1).map((c, i) => c.charCodeAt(0) - l.charCodeAt(i));
-	if (WF_WEAK.includes(l) || d.every((x) => x === 0) || d.every((x) => x === 1) || d.every((x) => x === -1)) return '太容易被猜到';
+	if (WF_WEAK.includes(l) || d.every((x) => x === 0) || d.every((x) => x === 1) || d.every((x) => x === -1)) return '过于简单';
 	return '';
 }
 function wfStrength(k) {
@@ -34,25 +34,25 @@ async function loadWifi() {
 }
 function wfRender() {
 	const d = WF.d, box = $('wfBody');
-	$('wfPend').innerHTML = d?.pending && !d.pending.token ? `<div class="notice w" style="margin-top:12px">刚改了${esc(d.pending.what)}，正在等确认：${d.pending.left} 秒后不确认就改回原来的。</div>` : '';
+	$('wfPend').innerHTML = d?.pending && !d.pending.token ? `<div class="notice w" style="margin-top:12px">刚修改了${esc(d.pending.what)} 等待确认 ${d.pending.left} 秒后未确认则恢复原来的设置</div>` : '';
 	if (d?.none) {
-		$('wfPill').textContent = '没有无线';
-		box.innerHTML = `<section class="card empty">${d.none === 'nocfg' ? '这台路由器没有无线配置：可能没有无线网卡，或者没装无线驱动。' : '这台路由器上没找到无线网卡。'}</section>`;
+		$('wfPill').textContent = '无无线';
+		box.innerHTML = `<section class="card empty">${d.none === 'nocfg' ? '路由器没有无线配置 可能没有无线网卡或未安装无线驱动' : '未检测到无线网卡'}</section>`;
 		$('wfBar').classList.add('hidden');
 		return;
 	}
 	const R = d.radios || [], on = R.filter((r) => r.on).length;
-	$('wfPill').textContent = on ? (R.length > 1 ? `开着 ${on} 个` : '开着') : '都关着';
+	$('wfPill').textContent = on ? (R.length > 1 ? `开着 ${on} 个` : '开着') : '均已关闭';
 	$('wfPill').className = 'pill' + (on ? ' good' : '');
 	const ms = wfMain();
 	const sw = (k, v, label, dis) => `<label class="sw"><input type="checkbox" data-wf="${k}"${v ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${esc(label)}"><i></i></label>`;
 	const first = ms[0]?.id;
 	const card = (r) => {
 		const w = r.wifi, shared = WF.same && r.id !== first;
-		const head = `<div class="wfhd"><div><b>${esc(r.name)}</b><span class="muted">${!w ? (r.sta != null ? '在做中继，连着「' + esc(r.sta) + '」' : '没有家里网络的 Wi-Fi') : r.on ? (r.channel === 'auto' ? '信道自动' : '信道 ' + r.channel) : '关着'}</span></div>${w ? sw('on', r.on, r.name + ' 开关') : ''}</div>`;
+		const head = `<div class="wfhd"><div><b>${esc(r.name)}</b><span class="muted">${!w ? (r.sta != null ? '正在中继 已连接「' + esc(r.sta) + '」' : '没有家里网络的 Wi-Fi') : r.on ? (r.channel === 'auto' ? '信道自动' : '信道 ' + r.channel) : '关着'}</span></div>${w ? sw('on', r.on, r.name + ' 开关') : ''}</div>`;
 		if (!w) return `<section class="card wfc" data-r="${esc(r.id)}">${head}</section>`;
 		const k = w.kind, pw = k === 'ent' ? '<span class="val">企业认证</span>' : k === 'wep' ? '<span class="val">WEP</span>'
-			: `<div class="wfpw"><input class="input" data-wf="key" type="${WF.show[r.id] ? 'text' : 'password'}" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="${w.key ? '••••••••' : '没有密码'}" value="${esc(WF.keys[r.id] ?? '')}" aria-label="${esc(r.name)} 密码">${w.key || WF.keys[r.id] != null ? `<button class="btn sm" data-wf="eye">${WF.show[r.id] ? '隐藏' : '显示'}</button>` : ''}</div><div class="wfst" data-st></div>`;
+			: `<div class="wfpw"><input class="input" data-wf="key" type="${WF.show[r.id] ? 'text' : 'password'}" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="${w.key ? '••••••••' : '无密码'}" value="${esc(WF.keys[r.id] ?? '')}" aria-label="${esc(r.name)} 密码">${w.key || WF.keys[r.id] != null ? `<button class="btn sm" data-wf="eye">${WF.show[r.id] ? '隐藏' : '显示'}</button>` : ''}</div><div class="wfst" data-st></div>`;
 		const ch = r.chans.length ? `<select class="input wfch" data-wf="channel" aria-label="${esc(r.name)} 信道"><option value="auto"${r.channel === 'auto' ? ' selected' : ''}>自动</option>${r.chans.map((c) => `<option value="${c}"${r.channel === c ? ' selected' : ''}>${c}</option>`).join('')}</select>` : '';
 		return `<section class="card wfc${r.on ? '' : ' off'}" data-r="${esc(r.id)}">${head}
 			${shared ? `<div class="fld row"><div class="lb"><b>名字和密码</b></div><span class="val muted">同 ${esc(ms[0].name)}</span></div>` : `
@@ -79,7 +79,7 @@ function wfDiff() {
 		const on = val(r.id, 'on'); if (on && on.checked !== r.on) q.on = on.checked;
 		const ch = val(r.id, 'channel'); if (ch && String(ch.value) !== String(r.channel)) q.channel = ch.value === 'auto' ? 'auto' : +ch.value;
 		const s = val(src.id, 'ssid'), h = val(src.id, 'hidden');
-		if (s) { const v = s.value.trim(); if (v !== r.wifi.ssid) { q.ssid = v; if (!v) err = 'Wi-Fi 名字不能是空的'; else if (wfBytes(v) > 32) err = 'Wi-Fi 名字太长：最多 32 个字节（中文大约 10 个字）'; } }
+		if (s) { const v = s.value.trim(); if (v !== r.wifi.ssid) { q.ssid = v; if (!v) err = 'Wi-Fi 名字不能为空'; else if (wfBytes(v) > 32) err = 'Wi-Fi 名字过长 最多 32 个字节（中文约 10 个字）'; } }
 		let key = kNew(src.id);
 		// 刚打开「用同一个名字」：其他频段换成第一个频段的密码
 		if (key == null && WF.same && r.id !== first.id && !WF.d.same && WF.keys[first.id]) key = WF.keys[first.id];
@@ -93,9 +93,9 @@ function wfDirty() {
 	const box = $('wfBody');
 	box.querySelectorAll('.wfc').forEach((c) => {
 		const k = c.querySelector('[data-wf="key"]'), st = c.querySelector('[data-st]');
-		if (k && st) { const s = k.value && k.value !== WF.keys[c.dataset.r] ? wfStrength(k.value) : null; st.innerHTML = s ? `<span class="pill ${s.c}">${s.c === 'bad' ? esc(s.t) : '强度：' + s.t}</span>` : ''; }
+		if (k && st) { const s = k.value && k.value !== WF.keys[c.dataset.r] ? wfStrength(k.value) : null; st.innerHTML = s ? `<span class="pill ${s.c}">${s.c === 'bad' ? esc(s.t) : '强度 ' + s.t}</span>` : ''; }
 		const n = c.querySelector('[data-wf="ssid"]'), sn = c.querySelector('[data-sn]');
-		if (n && sn) { const b = wfBytes(n.value.trim()); sn.innerHTML = b > 32 ? '<span class="pill bad">太长了</span>' : ''; }
+		if (n && sn) { const b = wfBytes(n.value.trim()); sn.innerHTML = b > 32 ? '<span class="pill bad">过长</span>' : ''; }
 	});
 	const { list } = wfDiff(), n = list.reduce((a, q) => a + Object.keys(q).length - 1, 0);
 	$('wfBar').classList.toggle('hidden', !n);
@@ -140,15 +140,15 @@ $('wfSave').addEventListener('click', async () => {
 	const offs = list.filter((q) => q.on === false).map((q) => nm(q.id));
 	const left = R.filter((r) => r.wifi && (list.find((q) => q.id === r.id && 'on' in q)?.on ?? r.on));
 	const lines = [];
-	if (list.some((q) => 'ssid' in q || 'key' in q)) lines.push('连着这个 Wi-Fi 的手机和电脑会断开，要用新' + (list.some((q) => 'ssid' in q) && list.some((q) => 'key' in q) ? '名字和新密码' : list.some((q) => 'key' in q) ? '密码' : '名字') + '重新连。');
-	if (offs.length) lines.push(left.length ? `关掉 ${offs.join('、')} 后，连着它的设备会断开。` : '所有 Wi-Fi 都关了：只能用网线连路由器，或者在外面从官网打开面板。');
-	if (list.some((q) => 'channel' in q) && !lines.length) lines.push('换信道时 Wi-Fi 会断开几秒。');
-	lines.push('保存后 90 秒内回来点「保留」，不点就自动改回原来的。');
+	if (list.some((q) => 'ssid' in q || 'key' in q)) lines.push('连接这个 Wi-Fi 的手机和电脑会断开 需要用新' + (list.some((q) => 'ssid' in q) && list.some((q) => 'key' in q) ? '名字和新密码' : list.some((q) => 'key' in q) ? '密码' : '名字') + '重新连接');
+	if (offs.length) lines.push(left.length ? `关闭 ${offs.join('、')} 后 连接它的设备会断开` : '所有 Wi-Fi 都关闭后 只能用网线连接路由器 或在外面从官网打开面板');
+	if (list.some((q) => 'channel' in q) && !lines.length) lines.push('更换信道时 Wi-Fi 断开几秒');
+	lines.push('保存后请在 90 秒内点按「保留」 否则自动恢复原来的设置');
 	if (!(await confirmBox('保存 Wi-Fi 设置？', lines.join('\n'), '保存', !left.length))) return;
 	const btn = $('wfSave'); btn.disabled = true;
 	try {
 		const r = await P('wifi_set', { radios: list }, 20000);
-		if (!r.changed) { toast('没有要改的'); return loadWifi(); }
+		if (!r.changed) { toast('无修改'); return loadWifi(); }
 		const ms = wfMain(), q0 = list.find((q) => 'ssid' in q || 'key' in q);
 		const ssid = q0 ? (q0.ssid ?? R.find((x) => x.id === q0.id).wifi.ssid) : null;
 		wfConfirm(r.token, r.wait + 2, ssid && ms.length ? ssid : null);
@@ -161,17 +161,17 @@ function wfConfirm(tok, secs, ssid, what, after) {
 	if (document.querySelector('.modal[data-ng]')) return;
 	const until = Date.now() + Math.max(0, +secs || 0) * 1000, gu = what === '访客 Wi-Fi';
 	// 各处的文案：标题、倒数后面的字、点「保留」后、没确认自动改回后
-	const T = gu ? { h: '访客网络加好了，家里还能上网吗？', s: '秒后自动撤销', kept: '访客 Wi-Fi 已打开', auto: '没有确认，访客 Wi-Fi 已撤销', back: '撤销', going: '正在撤销访客 Wi-Fi' }
-		: what === '端口转发' ? { h: '保留新的端口转发？', kept: '已保留', auto: '没有确认，端口转发已改回原来的' }
-		: what === '上网设置' ? { h: '能上网了吗？', kept: '已保留新的上网设置', auto: '没有确认，已改回原来的上网设置' }
-		: what === '无线中继' ? { h: '保留新的中继设置？', kept: '已保留', auto: '没有确认，中继设置已改回原来的', note: '手机断开的话，重连 Wi-Fi 再点「保留」。' }
-		: what === '局域网设置' ? { h: '新的局域网设置要保留吗？', kept: '已保留新的局域网设置', auto: '没有确认，已改回原来的局域网设置', note: '手机断开的话，重连 Wi-Fi 再点「保留」。' }
-		: { h: '新的 Wi-Fi 设置要保留吗？', kept: '已保留新的 Wi-Fi 设置', auto: '没有确认，已改回原来的 Wi-Fi 设置' };
+	const T = gu ? { h: '访客网络已添加 家里是否可以上网？', s: '秒后自动撤销', kept: '访客 Wi-Fi 已开启', auto: '未确认 访客 Wi-Fi 已撤销', back: '撤销', going: '正在撤销访客 Wi-Fi' }
+		: what === '端口转发' ? { h: '保留新的端口转发？', kept: '已保留', auto: '未确认 端口转发已恢复原来的设置' }
+		: what === '上网设置' ? { h: '是否可以上网？', kept: '已保留新的上网设置', auto: '未确认 已恢复原来的上网设置' }
+		: what === '无线中继' ? { h: '保留新的中继设置？', kept: '已保留', auto: '未确认 中继设置已恢复', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
+		: what === '局域网设置' ? { h: '保留新的局域网设置？', kept: '已保留新的局域网设置', auto: '未确认 已恢复原来的局域网设置', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
+		: { h: '保留新的 Wi-Fi 设置？', kept: '已保留新的 Wi-Fi 设置', auto: '未确认 已恢复原来的 Wi-Fi 设置' };
 	store.set('rp_ng', JSON.stringify({ tok, until, ssid, what }));
 	const done = (msg) => { store.del('rp_ng'); if (msg) toast(msg); if (['wifi', 'pf', 'wan', 'lanset', 'wisp'].includes(page)) setTimeout(() => refresh(), 600); };
 	modal(`<h3>${T.h}</h3>
-		<div class="wfcd"><b data-n>${Math.ceil((until - Date.now()) / 1000)}</b><span>${T.s || '秒后改回原来的'}</span></div>
-		${ssid ? `<div class="notice">手机断开的话，先连上「${esc(ssid)}」再点「保留」。</div>` : T.note ? `<div class="notice">${T.note}</div>` : ''}
+		<div class="wfcd"><b data-n>${Math.ceil((until - Date.now()) / 1000)}</b><span>${T.s || '秒后恢复原来的设置'}</span></div>
+		${ssid ? `<div class="notice">手机断开时 请先连接「${esc(ssid)}」再点按「保留」</div>` : T.note ? `<div class="notice">${T.note}</div>` : ''}
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-back>${T.back || '改回去'}</button><button class="btn primary" data-keep>保留</button></div>`,
 	(m, close) => {
 		m.dataset.ng = 1; m.dataset.lock = 1;
@@ -186,11 +186,11 @@ function wfConfirm(tok, secs, ssid, what, after) {
 			try {
 				const r = await P(m2, { token: tok }, 8000);
 				clearInterval(tick); close(null);
-				done(r.gone ? '已经改回原来的设置了' : m2 === 'net_confirm' ? T.kept : T.going || '正在改回原来的设置…');
+				done(r.gone ? '已恢复原来的设置' : m2 === 'net_confirm' ? T.kept : T.going || '正在恢复原来的设置…');
 				if (m2 === 'net_confirm' && !r.gone && after) after();
 			} catch (x) {
 				keep.disabled = back.disabled = false;
-				toast(x instanceof OfflineError ? (ssid ? `连不上路由器：先连上「${ssid}」再点` : what === '上网设置' || what === '局域网设置' || what === '无线中继' ? '连不上路由器，等网络恢复后再点' : '连不上路由器，等 Wi-Fi 恢复后再点') : x.message, true);
+				toast(x instanceof OfflineError ? (ssid ? `无法连接路由器 请先连接「${ssid}」再点按` : what === '上网设置' || what === '局域网设置' || what === '无线中继' ? '无法连接路由器 请在网络恢复后重试' : '无法连接路由器 请在 Wi-Fi 恢复后重试') : x.message, true);
 			}
 		};
 		keep.onclick = () => act(keep, 'net_confirm');
@@ -232,14 +232,14 @@ function guPxRow(g) {
 	const p = g.px || {}, st = (v) => `<div class="fld row"><div class="lb"><b>走代理</b></div><span class="val muted">${v}</span></div>`;
 	if (p.kind === 'oc' && p.live) return `<div class="fld row wfgr wfgsw"><div class="lb"><b>走代理</b></div><label class="sw"><input type="checkbox" data-gupx${g.proxy ? ' checked' : ''} aria-label="访客走代理"><i></i></label></div>`;
 	// 还没生效、可用内存不到 60 MB（12/05 内存保护）：不让设置，只写原因
-	if (p.kind === 'oc' && p.run && p.low != null) return st('内存不够');
+	if (p.kind === 'oc' && p.run && p.low != null) return st('内存不足');
 	if (p.kind === 'oc' && p.run) return ME_ROLE.role === 'sub' ? st(p.ready ? '未生效' : '未设置') : guRow('px', '走代理', p.ready ? '未生效' : '未设置', 'muted');
-	if (p.kind === 'oc') return st('OpenClash 没在运行');
+	if (p.kind === 'oc') return st('OpenClash 未运行');
 	if (p.kind === 'other') return st('暂不支持该功能');
 	return '';
 }
 // 第一次设置「进 OpenClash」（访客、被限速的设备）：重启 OpenClash，等它起来
-const OCF_TXT = '代理断 10 到 30 秒\n被限速的设备和访客以后也经过它\nOpenClash 卡住时这些设备会断网';
+const OCF_TXT = '代理中断 10–30 秒\n被限速的设备和访客之后也经过 OpenClash\nOpenClash 无响应时这些设备会断网';
 const ocfNeed = (px) => !!(px && px.kind === 'oc' && px.run && !px.live && px.low == null && !px.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不设置
 let OCF_W = 0;
 async function ocfWait() {
@@ -255,7 +255,7 @@ async function ocfWait() {
 			return toast('OpenClash 已重启');
 		}
 	}
-	if (me === OCF_W) toast('OpenClash 还没起来', true);
+	if (me === OCF_W) toast('OpenClash 正在启动', true);
 }
 async function ocfSetup(ask = true) {
 	if (ask && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return false;
@@ -268,16 +268,16 @@ function guRender() {
 	const box = $('wfGuest'), g = GU.d;
 	if (!box) return;
 	if (!g || WF.d?.none) { box.innerHTML = ''; return; }
-	const st = g.on ? `${g.forever ? '一直开着' : '还剩 ' + guLeft(g.left)} · ${g.devs ? g.devs + ' 台设备连着' : '没有设备连着'}` : g.can ? '关着' : g.why;
+	const st = g.on ? `${g.forever ? '一直开启' : '剩余 ' + guLeft(g.left)} · ${g.devs ? g.devs + ' 台设备已连接' : '无设备连接'}` : g.can ? '关着' : g.why;
 	const down = g.on ? (g.bands || []).filter((b) => b.up === false) : [];
-	const keyRow = guRow('key', '密码', g.key || '每次打开换新', g.key ? 'mono' : 'muted'), limRow = (g.limit_bad ? guRow('lim', '限速', '没生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted')) + guPxRow(g);
+	const keyRow = guRow('key', '密码', g.key || '每次开启更换', g.key ? 'mono' : 'muted'), limRow = (g.limit_bad ? guRow('lim', '限速', '未生效', 'bad') : guRow('lim', '限速', guLim(g.limit), g.limit && (g.limit.down || g.limit.up) ? '' : 'muted')) + guPxRow(g);
 	box.innerHTML = `<section class="card wfc wfg${g.on ? '' : ' off'}">
 		<div class="wfhd"><div><b>访客 Wi-Fi</b><span class="muted">${esc(st)}</span></div>${g.on ? '<span class="pill good">开着</span>' : ''}</div>
 		${g.on ? `<div class="fld row"><div class="lb"><b>名字</b></div><span class="val">${esc(g.ssid)}</span></div>
 		${keyRow}${limRow}
-		${down.length ? `<div class="notice w" style="margin-top:4px">${esc(down.map((b) => b.name).join('、'))} 上的访客 Wi-Fi 没开起来：这个无线芯片可能不支持同时开两个 Wi-Fi。</div>` : ''}
-		<div class="wfgo three"><button class="btn primary" data-gu="qr">二维码</button><button class="btn" data-gu="ext">${g.forever ? '定时关' : '延长'}</button><button class="btn" data-gu="off">关掉</button></div>`
-		: g.can ? `${keyRow}${limRow}<div class="wfgo four"><button class="btn" data-gu="2">开 2 小时</button><button class="btn" data-gu="24">开 1 天</button><button class="btn" data-gu="168">开 7 天</button><button class="btn" data-gu="0">一直开着</button></div>` : ''}
+		${down.length ? `<div class="notice w" style="margin-top:4px">${esc(down.map((b) => b.name).join('、'))} 上的访客 Wi-Fi 开启失败 无线芯片可能不支持同时开启两个 Wi-Fi</div>` : ''}
+		<div class="wfgo three"><button class="btn primary" data-gu="qr">二维码</button><button class="btn" data-gu="ext">${g.forever ? '定时关闭' : '延长'}</button><button class="btn" data-gu="off">关闭</button></div>`
+		: g.can ? `${keyRow}${limRow}<div class="wfgo four"><button class="btn" data-gu="2">开启 2 小时</button><button class="btn" data-gu="24">开 1 天</button><button class="btn" data-gu="168">开 7 天</button><button class="btn" data-gu="0">一直开启</button></div>` : ''}
 	</section>`;
 }
 async function guQr() {
@@ -287,23 +287,23 @@ async function guQr() {
 		<div class="cscroll"><div class="qrbox wfqr">${qrSvg(guQrText(g))}</div>
 		<div class="kv"><span>名字</span><span>${esc(g.ssid)}</span></div>
 		<div class="kv"><span>密码</span><span class="mono">${esc(g.key)}</span></div>
-		<div class="kv"><span>${g.forever ? '时间' : '自动关'}</span><span>${g.forever ? '一直开着' : esc(guAt(g.until))}</span></div></div>
-		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-copy>复制名字和密码</button><button class="btn primary" data-v="close">好了</button></div>`,
-	(m) => { m.dataset.guqr = 1; m.querySelector('[data-copy]').onclick = () => copyText(`Wi-Fi：${g.ssid}\n密码：${g.key}`); }, { compact: true });
+		<div class="kv"><span>${g.forever ? '时间' : '自动关闭'}</span><span>${g.forever ? '一直开启' : esc(guAt(g.until))}</span></div></div>
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-copy>复制名字和密码</button><button class="btn primary" data-v="close">完成</button></div>`,
+	(m) => { m.dataset.guqr = 1; m.querySelector('[data-copy]').onclick = () => copyText(`Wi-Fi：${g.ssid}\n密码 ${g.key}`); }, { compact: true });
 }
 // 密码：每次打开换新 / 固定（自己输）。开着时保存马上换（Wi-Fi 断开几秒），每次换新的保存 = 换一个新密码
 async function guKeySheet() {
 	const g = GU.d; if (!g) return;
-	const fx0 = !!g.fixed, warn = g.on ? `Wi-Fi 会断开几秒${g.devs ? `，连着的 ${g.devs} 台访客设备要重新输密码` : '再连上'}` : '';
+	const fx0 = !!g.fixed, warn = g.on ? `Wi-Fi 会断开几秒${g.devs ? ` 连接它的 ${g.devs} 台访客设备需要重新输入密码` : '重新连接'}` : '';
 	await modal(`<h3>访客 Wi-Fi 密码</h3>
-		<div class="chips" id="guKeySeg"><button class="chip${fx0 ? '' : ' on'}" type="button" data-m="0">每次打开换新</button><button class="chip${fx0 ? ' on' : ''}" type="button" data-m="1">固定</button></div>
+		<div class="chips" id="guKeySeg"><button class="chip${fx0 ? '' : ' on'}" type="button" data-m="0">每次开启更换</button><button class="chip${fx0 ? ' on' : ''}" type="button" data-m="1">固定</button></div>
 		<div class="gukfx${fx0 ? '' : ' hidden'}"><div class="fld"><div class="lb"><b>密码</b></div><input class="input mono" data-k="key" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="8 到 63 位" value="${fx0 ? esc(g.key || '') : ''}"></div></div>
 		${warn ? `<div class="notice w">${esc(warn)}</div>` : ''}
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-ok>保存</button></div>`,
 	(m, close) => {
 		const inp = m.querySelector('[data-k="key"]'), ok = m.querySelector('[data-ok]');
 		const fx = () => m.querySelector('#guKeySeg .chip.on')?.dataset.m === '1';
-		const lab = () => { ok.textContent = !fx() && g.on ? '换新密码' : '保存'; };
+		const lab = () => { ok.textContent = !fx() && g.on ? '更换密码' : '保存'; };
 		lab();
 		m.querySelector('#guKeySeg').addEventListener('click', (e) => {
 			const c = e.target.closest('.chip'); if (!c) return;
@@ -316,24 +316,24 @@ async function guKeySheet() {
 			ev.stopPropagation();
 			const f = fx(), k = inp.value;
 			if (f) {
-				if (k.length < 8 || k.length > 63) { inp.focus(); return toast('密码要 8 到 63 位', true); }
-				if (!/^[ -~]+$/.test(k)) { inp.focus(); return toast('密码只能用英文字母、数字和英文符号', true); }
+				if (k.length < 8 || k.length > 63) { inp.focus(); return toast('密码长度为 8 到 63 位', true); }
+				if (!/^[ -~]+$/.test(k)) { inp.focus(); return toast('密码仅限英文字母、数字和英文符号', true); }
 				if (fx0 && k === g.key) return close('same');
 			} else if (!fx0 && !g.on) return close('same');
 			busy(ok, async () => {
 				GU.d = await P('guest_cfg', { key: f ? k : null }, 20000);
 				guRender(); close('ok');
-				toast(f ? '已改成固定密码' : g.on ? '已换新密码' : '已改成每次打开换新');
+				toast(f ? '已改为固定密码' : g.on ? '密码已更换' : '已改为每次开启时更换');
 			});
 		});
 	});
 }
 // 装限速模块（fw3 缺 iptables-mod-hashlimit，它带着内核模块 kmod-ipt-hashlimit 一起装）：软件中心那套（store_install），装完再看一次能不能用
 async function rlInstall(pkg, btn) {
-	if (!(await confirmBox('安装限速模块', `从软件源下载 ${pkg}。\n装好后访客 Wi-Fi 和设备都能限速。`, '安装'))) return false;
+	if (!(await confirmBox('安装限速模块', `从软件源下载 ${pkg}\n安装后访客 Wi-Fi 和设备都可限速`, '安装'))) return false;
 	try { await busy(btn, () => P('store_install', { name: pkg }, 30000)); }
 	catch (x) {
-		if (/软件源里没有/.test(x.message) && await confirmBox('软件源里没找到', '先在软件中心更新软件源再装。', '去软件中心')) { document.querySelectorAll('.modal').forEach((m) => m._close && m._close(null)); stFind(pkg); }
+		if (/软件源[里中]没有/.test(x.message) && await confirmBox('软件源中未找到', '请先在软件中心更新软件源', '打开软件中心')) { document.querySelectorAll('.modal').forEach((m) => m._close && m._close(null)); stFind(pkg); }
 		return false;
 	}
 	toast('正在安装限速模块…');
@@ -342,8 +342,8 @@ async function rlInstall(pkg, btn) {
 		let s = null;
 		try { s = (await P('store_state', {}, 8000)).state; } catch (e) { continue; }
 		if (s && s.st === 'run') continue;
-		if (s && s.st === 'ok') { toast('已装好限速模块'); return true; }
-		toast('限速模块没装上：' + ((s && (s.msg || (s.log || '').split('\n').filter(Boolean).pop())) || '原因不明'), true);
+		if (s && s.st === 'ok') { toast('限速模块已安装'); return true; }
+		toast('限速模块安装失败 ' + ((s && (s.msg || (s.log || '').split('\n').filter(Boolean).pop())) || '未知原因'), true);
 		return false;
 	}
 	return false;
@@ -367,7 +367,7 @@ async function guLimSheet() {
 			if (!m.isConnected) return;
 			const sub = ME_ROLE.role === 'sub';
 			// 12/03 晚：存了限速但规则没加上（缺模块以外的原因）也说出来；缺模块的上面已经说了，装好以后保存一次就补上
-			const bad = GU.d?.limit_bad && c?.ok && !/缺限速模块/.test(GU.d.limit_bad) ? `<div class="notice w">限速没生效：${esc(GU.d.limit_bad)}</div>` : '';
+			const bad = GU.d?.limit_bad && c?.ok && !/缺限速模块/.test(GU.d.limit_bad) ? `<div class="notice w">限速未生效 ${esc(GU.d.limit_bad)}</div>` : '';
 			cap.innerHTML = !c ? '' : !c.ok ? `<div class="notice w">${esc(c.why)}</div>${c.pkg && !sub ? '<button class="btn primary gucapb" type="button" data-inst>安装限速模块</button>' : ''}`
 				: bad || (c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : '');
 			save.disabled = !!(c && !c.ok);
@@ -387,7 +387,7 @@ async function guLimSheet() {
 				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
 				GU.d = await P('guest_cfg', { limit: { down, up } }, 20000);
 				guRender(); close('ok');
-				toast(down || up ? '访客 Wi-Fi 已限速：' + guLim(GU.d.limit) : '访客 Wi-Fi 已取消限速');
+				toast(down || up ? '访客 Wi-Fi 已限速 ' + guLim(GU.d.limit) : '访客 Wi-Fi 已取消限速');
 				if (oc) ocfSetup(false);
 			});
 		});
@@ -404,24 +404,24 @@ $('wfGuest').addEventListener('click', async (e) => {
 	if (v === 'lim') return guLimSheet();
 	if (v === 'px') return ocfSetup();
 	if (v === 'off') {
-		if (!(await confirmBox('关掉访客 Wi-Fi？', g.devs ? `连着访客 Wi-Fi 的 ${g.devs} 台设备会断开。` : g.fixed ? '下次打开还是这个密码。' : '下次打开会换一个新密码。', '关掉', true))) return;
-		return busy(b, async () => { GU.d = await P('guest_set', { on: false }, 20000); guRender(); toast('访客 Wi-Fi 已关'); });
+		if (!(await confirmBox('关闭访客 Wi-Fi？', g.devs ? `连接访客 Wi-Fi 的 ${g.devs} 台设备会断开\n` : g.fixed ? '下次开启时使用相同的密码' : '下次开启时更换新密码', '关闭', true))) return;
+		return busy(b, async () => { GU.d = await P('guest_set', { on: false }, 20000); guRender(); toast('访客 Wi-Fi 已关闭'); });
 	}
 	if (v === 'ext') {
 		const CLK = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', INF = '<path d="M7.5 9.5a3.5 3.5 0 1 0 0 5c2-1.5 7-5 9 0a3.5 3.5 0 1 0 0-5c-2 5-7 1.5-9 0"/>';
 		const h = g.forever
-			? await moreSheet({ t: '定时关访客 Wi-Fi', sub: '现在一直开着' }, [{ items: [{ v: '2', ic: CLK, t: '2 小时后关' }, { v: '24', ic: CLK, t: '1 天后关' }, { v: '168', ic: CLK, t: '7 天后关' }] }])
-			: await moreSheet({ t: '延长访客 Wi-Fi', sub: '现在 ' + guAt(g.until) + ' 自动关' }, [{ items: [{ v: '2', ic: CLK, t: '2 小时' }, { v: '24', ic: CLK, t: '1 天' }, { v: '168', ic: CLK, t: '7 天' }, { v: '0', ic: INF, t: '一直开着' }] }]);
+			? await moreSheet({ t: '定时关闭访客 Wi-Fi', sub: '当前一直开启' }, [{ items: [{ v: '2', ic: CLK, t: '2 小时后关闭' }, { v: '24', ic: CLK, t: '1 天后关闭' }, { v: '168', ic: CLK, t: '7 天后关闭' }] }])
+			: await moreSheet({ t: '延长访客 Wi-Fi', sub: '现在 ' + guAt(g.until) + ' 自动关闭' }, [{ items: [{ v: '2', ic: CLK, t: '2 小时' }, { v: '24', ic: CLK, t: '1 天' }, { v: '168', ic: CLK, t: '7 天' }, { v: '0', ic: INF, t: '一直开启' }] }]);
 		if (!h || h === 'close') return;
-		try { GU.d = await P('guest_set', { extend: +h }, 15000); guRender(); toast(GU.d.forever ? '已改成一直开着' : (g.forever ? '改成 ' : '延长到 ') + guAt(GU.d.until) + (g.forever ? ' 自动关' : '')); } catch (x) { toast(x.message, true); }
+		try { GU.d = await P('guest_set', { extend: +h }, 15000); guRender(); toast(GU.d.forever ? '已改为一直开启' : (g.forever ? '改成 ' : '延长到 ') + guAt(GU.d.until) + (g.forever ? ' 自动关闭' : '')); } catch (x) { toast(x.message, true); }
 		return;
 	}
 	const hours = +v, first = !g.net, len = hours === 2 ? '2 小时' : hours === 24 ? '1 天' : hours === 168 ? '7 天' : '';
 	// OpenClash 还没设置：打开时一起设置（访客默认直连、借代理也打不开家里的设备），重启一次 OpenClash
 	const oc = ocfNeed(g.px);
-	const txt = (hours ? '' : '不会自动关。\n') + (first ? '第一次打开要给访客加一个单独的网络：路由器的网络会重新加载，家里的设备断开几秒。\n加好后 90 秒内点「保留」，不点就自动撤销。'
-		: 'Wi-Fi 会断开几秒再连上。访客只能上外网，进不了家里的设备和路由器后台。') + (oc ? '\nOpenClash 会重启一次，代理断 10 到 30 秒。' : '');
-	if (!(await confirmBox(hours ? `打开访客 Wi-Fi ${len}？` : '打开访客 Wi-Fi？', txt, '打开'))) return;
+	const txt = (hours ? '' : '不会自动关闭\n') + (first ? '首次开启需要为访客添加单独的网络 路由器的网络重新加载 家里的设备断开几秒\n请在 90 秒内点按「保留」 否则自动撤销'
+		: 'Wi-Fi 断开几秒后自动重连\n访客只能访问外网 不能访问家里的设备和路由器后台') + (oc ? '\nOpenClash 重启一次 代理中断 10–30 秒' : '');
+	if (!(await confirmBox(hours ? `开启访客 Wi-Fi ${len}？` : '开启访客 Wi-Fi？', txt, '打开'))) return;
 	await busy(b, async () => {
 		try {
 			const r = await P('guest_set', { on: true, hours }, 20000);

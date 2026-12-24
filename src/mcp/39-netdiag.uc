@@ -10,16 +10,16 @@ function nd_addr(a) {
 	s = replace(s, /^[a-z]+:\/\//i, '');
 	if (!re_all(s, /^\[?[0-9A-Fa-f:]+\]?$/)) s = replace(s, /[\/:].*$/, ''); // 网址：只留主机名；IPv6 原样
 	s = replace(s, /^\[(.*)\]$/, '$1');
-	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP，例如 www.baidu.com');
+	if (!re_n(s, /^[A-Za-z0-9][A-Za-z0-9.:-]*$/, 1, 253)) die('请输入域名或 IP 如 www.baidu.com');
 	return s;
 }
 const ND_FAKE = /^198\.1[89]\./; // OpenClash Fake-IP 的虚拟地址
 function nd_ping(addr) {
 	let v6 = !!match(addr, /:/), cmd = 'ping';
 	if (v6 && !ND_BIN && nd_has('ping6')) cmd = 'ping6';
-	if (!nd_has(cmd)) die('不能 Ping：固件没带 ping');
+	if (!nd_has(cmd)) die('不能 Ping 固件没有 ping');
 	let o = sh('timeout 20 ' + ND_BIN + cmd + ' -c 4 -W 2 ' + shq(addr)), t = o.out ?? '';
-	if (match(t, /bad address|unknown host|Name or service not known|Temporary failure in name resolution/i)) die('找不到「' + addr + '」：域名不对，或者路由器的 DNS 有问题');
+	if (match(t, /bad address|unknown host|Name or service not known|Temporary failure in name resolution/i)) die('未找到「' + addr + '」 域名不正确或路由器的 DNS 异常');
 	let r = { tool: 'ping', addr, ip: null, times: [], sent: 0, recv: 0, loss: null, min: null, avg: null, max: null };
 	let m = match(t, /PING [^ ]+ \(([0-9A-Fa-f.:]+)\)/);
 	if (m) r.ip = m[1];
@@ -28,16 +28,16 @@ function nd_ping(addr) {
 	if (m) { r.sent = +m[1]; r.recv = +m[2]; r.loss = r.sent ? +sprintf("%.0f", (r.sent - r.recv) * 100.0 / r.sent) : null; }
 	m = match(t, /min\/avg\/max[^=]*= *([0-9.]+)\/([0-9.]+)\/([0-9.]+)/);
 	if (m) { r.min = +m[1]; r.avg = +m[2]; r.max = +m[3]; }
-	if (!r.sent && !length(r.times)) die('Ping 没有结果：' + substr(trim(t), 0, 200));
+	if (!r.sent && !length(r.times)) die('Ping 没有结果 ' + substr(trim(t), 0, 200));
 	r.fake = !!(r.ip && match(r.ip, ND_FAKE));
 	return r;
 }
 function nd_trace(addr) {
 	let v6 = !!match(addr, /:/), cmd = 'traceroute';
 	if (v6 && !ND_BIN && nd_has('traceroute6')) cmd = 'traceroute6';
-	if (!nd_has(cmd)) die('不能追踪路由：固件没带 traceroute');
+	if (!nd_has(cmd)) die('不能追踪路由 固件没有 traceroute');
 	let o = sh('timeout 50 ' + ND_BIN + cmd + ' -n -q 1 -w 2 -m 20 ' + shq(addr)), t = o.out ?? '';
-	if (match(t, /bad address|unknown host|Name or service not known/i)) die('找不到「' + addr + '」：域名不对，或者路由器的 DNS 有问题');
+	if (match(t, /bad address|unknown host|Name or service not known/i)) die('未找到「' + addr + '」 域名不正确或路由器的 DNS 异常');
 	let r = { tool: 'trace', addr, ip: null, hops: [], done: false };
 	let m = match(t, /traceroute to [^ ]+ \(([0-9A-Fa-f.:]+)\)/);
 	if (m) r.ip = m[1];
@@ -47,15 +47,15 @@ function nd_trace(addr) {
 		let ip = match(x[2], /^([0-9A-Fa-f.:]+[0-9A-Fa-f])/), ms = match(x[2], /([0-9.]+) ms/);
 		push(r.hops, { n: +x[1], ip: ip ? ip[1] : null, ms: ms ? +ms[1] : null });
 	}
-	if (!length(r.hops)) die('路由追踪没有结果：' + substr(trim(t), 0, 200));
+	if (!length(r.hops)) die('路由追踪没有结果 ' + substr(trim(t), 0, 200));
 	let last = r.hops[length(r.hops) - 1];
 	r.done = !!(r.ip && last.ip == r.ip);
 	r.fake = !!(r.ip && match(r.ip, ND_FAKE));
 	return r;
 }
 function nd_dns(addr) {
-	if (re_all(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询只能输入域名');
-	if (!nd_has('nslookup')) die('不能查询域名：固件没带 nslookup');
+	if (re_all(addr, /^[0-9.]+$/) || match(addr, /:/)) die('域名查询仅支持域名');
+	if (!nd_has('nslookup')) die('不能查询域名 固件没有 nslookup');
 	let o = sh('timeout 15 ' + ND_BIN + 'nslookup ' + shq(addr)), t = o.out ?? '';
 	let r = { tool: 'dns', addr, server: null, ips: [], cname: [] };
 	let m = match(t, /Server:[ \t]*([^ \t\n]+)/);
@@ -69,15 +69,15 @@ function nd_dns(addr) {
 		if (a && ans) { let ip = replace(a[2], /#.*$/, ''); if (index(r.ips, ip) < 0) push(r.ips, ip); }
 	}
 	if (!length(r.ips)) {
-		if (match(t, /NXDOMAIN|can't find|can't resolve|not found/i)) die('找不到「' + addr + '」：这个域名不存在');
-		die('查不到「' + addr + '」：' + (length(trim(t)) ? substr(trim(t), -200) : '路由器的 DNS 没有回应'));
+		if (match(t, /NXDOMAIN|can't find|can't resolve|not found/i)) die('未找到「' + addr + '」 域名不存在');
+		die('未查到「' + addr + '」 ' + (length(trim(t)) ? substr(trim(t), -200) : '路由器的 DNS 无响应'));
 	}
 	r.fake = length(filter(r.ips, (ip) => match(ip, ND_FAKE))) > 0;
 	return r;
 }
 // 6.0 第 33 项：路由表（只看）。主表里的 IPv4、IPv6（不列 fe80 链路本地、组播）
 function nd_route() {
-	if (!nd_has('ip')) die('读不了路由表：固件没带 ip 命令');
+	if (!nd_has('ip')) die('无法读取路由表 固件没有 ip 命令');
 	let out = { v4: [], v6: [] };
 	for (let f in ['4', '6']) {
 		let txt = sh(ND_BIN + 'ip -' + f + ' route show 2>/dev/null').out ?? '';

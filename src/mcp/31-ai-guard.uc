@@ -15,8 +15,8 @@ const AI_READ = { router_status: 1, list_proxy_groups: 1, test_delay: 1, list_co
 	oaf_show: 1, oaf_find_app: 1, system_info: 1, net_speed: 1, device_list: 1, network_info: 1, list_services: 1, firewall_overview: 1, uci_show: 1, system_log: 1 };
 // 日常操作：随时能改回来、不断网
 const AI_LIGHT = { switch_proxy: 1, set_mode: 1, close_connections: 1, uci_revert: 1 };
-const AI_NAMES = { reboot_router: '重启路由器', service_control: '控制服务', uci_set: '修改路由器设置', uci_backups: '还原设置备份', set_custom_rules: '改 OpenClash 自定义规则',
-	restore_custom_rules: '还原 OpenClash 自定义规则', restart_openclash: '重启 OpenClash', oaf_uci: '改应用过滤设置', packages: '安装或卸载软件', run_command: '执行命令' };
+const AI_NAMES = { reboot_router: '重启路由器', service_control: '控制服务', uci_set: '修改路由器设置', uci_backups: '还原设置备份', set_custom_rules: '修改 OpenClash 自定义规则',
+	restore_custom_rules: '还原 OpenClash 自定义规则', restart_openclash: '重启 OpenClash', oaf_uci: '修改应用过滤设置', packages: '安装或卸载软件', run_command: '执行命令' };
 const AI_MODES = { ro: '只读', ask: '危险操作要确认', full: '完全放开' };
 
 function ai_mode() { let m = conf().ai_mode; return m == 'ro' || m == 'full' ? m : 'ask'; }
@@ -241,16 +241,16 @@ function ai_detail(name, a) {
 		return join('\n', l);
 	}
 	case 'set_custom_rules': return '改 ' + (a?.which == 2 ? '第二份' : '') + '自定义规则（' + length(split('' + (a?.content ?? ''), '\n')) + ' 行）' + (a?.restart === false ? '' : '，然后重启 OpenClash');
-	case 'reboot_router': return '整个网络会断 1–3 分钟';
-	case 'restart_openclash': return '网络会断 10–30 秒';
+	case 'reboot_router': return '全家断网 1–3 分钟';
+	case 'restart_openclash': return '断网 10–30 秒';
 	}
 	return '';
 }
 /* 永久允许（用户 11/27）：确认卡上点「永久允许」，以后这一类操作不再问。存在 config.json 的 ai_allow（最多 50 条），
    「我的主页 → 敏感信息 → AI 连接器地址」里能看到、收回（要先确认本人，只有主账号）。「只读」照样全挡。
    「这一类」：执行命令 = 一模一样的这条命令；控制服务 = 这个服务的这个动作；装卸软件 = 装或卸这个包；改设置 = 改这几份配置；其他 = 这个动作 */
-// 「这一类都允许」（用户 11/27：原来只放过一模一样的那条，换条命令又要问）：按工具算一类，执行命令就是所有命令
-const AI_PT = { run_command: '执行任何命令', uci_set: '修改任何设置', oaf_uci: '改应用过滤设置', service_control: '启停任何服务', packages: '安装和卸载软件' };
+// 「始终允许这一类」（用户 11/27：原来只放过一模一样的那条，换条命令又要问）：按工具算一类，执行命令就是所有命令
+const AI_PT = { run_command: '执行任何命令', uci_set: '修改任何设置', oaf_uci: '修改应用过滤设置', service_control: '启停任何服务', packages: '安装和卸载软件' };
 function ai_pkey(name, a) { return { k: name, t: AI_PT[name] ?? AI_NAMES[name] ?? name }; }
 // 以前点的「永久允许」是按具体那一条记的（某条命令、某个服务）：照样认
 function ai_pkey_one(name, a) {
@@ -263,7 +263,7 @@ function ai_pkey_one(name, a) {
 		let cf = {};
 		for (let o in (type(a?.operations) == 'array' ? a.operations : [])) { let c = split(o?.op == 'add' ? '' + (o?.config ?? '') : '' + (o?.key ?? ''), '.')[0]; if (length(c)) cf[c] = 1; }
 		let l = sort(keys(cf));
-		return length(l) ? { k: name + ':' + join(',', l), t: (name == 'oaf_uci' ? '改应用过滤设置 ' : '修改设置 ') + join('、', l) } : null;
+		return length(l) ? { k: name + ':' + join(',', l), t: (name == 'oaf_uci' ? '修改应用过滤设置 ' : '修改设置 ') + join('、', l) } : null;
 	}
 	}
 	return { k: name, t: AI_NAMES[name] ?? name };
@@ -287,7 +287,7 @@ function ai_write(o) { cmcp_writej(AI_ASK, o); sh('chmod 600 ' + AI_ASK + ' 2>/d
 function ai_find(o, id) { for (let x in o.list) if (x.id == id) return x; return null; }
 function ai_stop(msg) { AI_STOP = true; die(msg); }
 function ai_push(x) {
-	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq(x.k == 'web' ? 'AI 请求联网搜索' : 'AI 想要：' + x.title), shq((x.k == 'web' ? '打开面板确认 5 分钟内有效' : '点开面板确认，点「允许」才会执行，5 分钟内有效。') + (length(x.detail) ? '\n' + (x.k == 'web' ? x.detail : substr(x.detail, 0, 120)) : '')), shq('aiask-' + x.id))); } catch (e) {}
+	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq(x.k == 'web' ? 'AI 请求联网搜索' : 'AI 请求 ' + x.title), shq((x.k == 'web' ? '打开面板确认 5 分钟内有效' : '请在面板中允许 5 分钟内有效') + (length(x.detail) ? '\n' + (x.k == 'web' ? x.detail : substr(x.detail, 0, 120)) : '')), shq('aiask-' + x.id))); } catch (e) {}
 }
 
 // 告诉 AI 这是什么、哪些事要小心（AI 连接器握手和面板里的 AI 对话共用）
@@ -301,7 +301,7 @@ function ai_gate(name, a) {
 	let mode = ai_mode(), cls = ai_class(name, a);
 	if (mode == 'full' || cls == 'read') return;
 	if (mode == 'ro' && AI_SEC_WHY) ai_stop('AI 现在是「只读」：这条命令会读到密钥（' + AI_SEC_WHY + '），不能执行。这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看。');
-	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」里') + '把「AI 能做什么」改成「危险操作要确认」。');
+	if (mode == 'ro') ai_stop('AI 现在是「只读」：只能查看，不能修改' + (name == 'run_command' ? '（命令行只能跑只看的命令，比如 cat、ls、logread、uci show）' : '') + '。要改的话，请用户' + (AI_W ? '点输入框下面的模型名，' : '在手机面板「我的主页 → 敏感信息 → AI 连接器地址」中') + '把「AI 能做什么」改成「危险操作要确认」。');
 	if (cls == 'light') return;
 	if (AI_PRE[name]) AI_PRE[name](a);
 	let args = sprintf('%J', a ?? {}), now = time(), o = ai_read(), x = null, pk = ai_pkey(name, a);
@@ -316,7 +316,7 @@ function ai_gate(name, a) {
 		let w = length(filter(o.list, (y) => y.st == 'wait'));
 		if (w >= 10) ai_stop('手机上已经有 10 个请求在等确认了，请用户先在手机面板里处理。');
 		let sw = name == 'run_command' ? (AI_SEC_WHY ?? sec_hint(a?.command)) : null;
-		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: (sw ? '会读到密钥：' + sw + '\n' : '') + ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(AI_W ? { src: 'chat' } : {}), ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
+		x = { id: rand_str(10), name, title: AI_NAMES[name] ?? name, detail: (sw ? '会读取密钥 ' + sw + '\n' : '') + ai_detail(name, a), args, at: now, exp: now + AI_TTL, st: 'wait', ...(AI_W ? { src: 'chat' } : {}), ...(pk ? { pk: pk.k, pt: pk.t } : {}) };
 		push(o.list, x); ai_write(o);
 		if (!AI_W) ai_push(x);
 	}
@@ -345,14 +345,14 @@ P.ai_asks = function(a) {
 };
 P.ai_answer = function(a) {
 	let o = ai_read(), x = ai_find(o, '' + (a?.id ?? ''));
-	if (!x) die('找不到这个请求了');
+	if (!x) die('请求不存在');
 	if (x.k == 'web' && ROLE != 'owner') die('仅主账号可操作'); // 花的是主账号的钱
-	if (x.st != 'wait') die(x.st == 'exp' ? '这个请求已经过期了，让 AI 再发一次' : '这个请求已经处理过了');
-	// 全部都允许 = 改成「完全放开」：跟在设置里改一样，要主账号、要先确认本人（11/27 全面检查第 11 条）。
+	if (x.st != 'wait') die(x.st == 'exp' ? '请求已过期 请让 AI 重新发送' : '请求已处理');
+	// 始终允许全部 = 改成「完全放开」：跟在设置里改一样，要主账号、要先确认本人（11/27 全面检查第 11 条）。
 	// 没确认的先不动这个请求（还在等），面板带用户去「我的主页 → 敏感信息」验证，回来再点
 	if (a?.all === true && a?.ok === true) {
-		if (ROLE != 'owner') die('只有主账号能点「全部都允许」');
-		if (!sudo_ok(a?.sudo)) die('要先确认是你本人：在「我的主页 → 敏感信息」里验证');
+		if (ROLE != 'owner') die('仅主账号可选择「始终允许全部」');
+		if (!sudo_ok(a?.sudo)) die('请先验证身份 位置在「我的主页 → 敏感信息」');
 	}
 	x.st = a?.ok === true ? 'ok' : 'no'; x.by = substr('' + (DEV?.name ?? (DEV_ID ? '手机' : '面板')), 0, 40); x.ans = time();
 	ai_write(o);
@@ -363,16 +363,16 @@ P.ai_answer = function(a) {
 		let l = filter(ai_allows(), (y) => y.k != x.pk);
 		push(l, { k: x.pk, t: x.pt ?? x.title, at: time(), by: x.by });
 		ai_allows_save(l); always = true;
-		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 以后' + (x.pt ?? x.title) + '不再问你'), shq(x.by + ' 点了「这一类都允许」。要收回：「我的主页 → 敏感信息 → AI 连接器地址」'))); } catch (e) {}
+		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 以后' + (x.pt ?? x.title) + '不再询问'), shq(x.by + ' 选择了「始终允许这一类」 可在「我的主页 → 敏感信息 → AI 连接器地址」中收回'))); } catch (e) {}
 	}
-	// 全部都允许（用户 11/27）：等于把「AI 能做什么」改成「完全放开」，只有主账号能点
+	// 始终允许全部（用户 11/27）：等于把「AI 能做什么」改成「完全放开」，仅主账号可以点
 	let all = false;
 	if (x.st == 'ok' && a?.all === true) {
 		let c = json(readfile(CONF_PATH) ?? '{}') ?? {};
 		c.ai_mode = 'full';
 		writefile(CONF_PATH + '.tmp', sprintf('%J', c)); sh('chmod 600 ' + shq(CONF_PATH + '.tmp') + ' && mv ' + shq(CONF_PATH + '.tmp') + ' ' + shq(CONF_PATH));
 		CONF = null; all = true;
-		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 以后什么都不问你'), shq(x.by + ' 点了「全部都允许」，AI 能做什么改成了「完全放开」。要改回：「我的主页 → 敏感信息 → AI 连接器地址」'))); } catch (e) {}
+		try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1', SBIN, shq('AI 的操作不再询问'), shq(x.by + ' 选择了「始终允许全部」 AI 权限已改为「完全放开」 可在「我的主页 → 敏感信息 → AI 连接器地址」中修改'))); } catch (e) {}
 	}
 	return { ok: true, st: x.st, always, all };
 };
@@ -380,21 +380,21 @@ P.ai_answer = function(a) {
 P.ai_mode = function(a) {
 	need_sudo(a, true);
 	let m = '' + (a?.mode ?? '');
-	if (!AI_MODES[m]) die('只能是：只读 / 危险操作要确认 / 完全放开');
+	if (!AI_MODES[m]) die('仅支持 只读 / 危险操作要确认 / 完全放开');
 	let c = json(readfile(CONF_PATH) ?? '{}') ?? {};
 	c.ai_mode = m;
 	writefile(CONF_PATH + '.tmp', sprintf('%J', c)); sh('chmod 600 ' + shq(CONF_PATH + '.tmp') + ' && mv ' + shq(CONF_PATH + '.tmp') + ' ' + shq(CONF_PATH));
 	CONF = null;
 	// 改严了：在等的请求一律作废
 	if (m != 'full') { let o = ai_read(); for (let x in o.list) if (x.st == 'wait' || x.st == 'ok') x.st = 'exp'; ai_write(o); }
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key', SBIN, shq('AI 能做什么：改成了「' + AI_MODES[m] + '」'), shq(m == 'full' ? 'AI 连接器现在什么都能直接做。不是你改的话，马上在「我的主页 → 敏感信息」里改回来，并换一下 AI 连接器地址。' : '在「我的主页 → 敏感信息 → AI 连接器地址」里随时能改。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key', SBIN, shq('AI 权限已改为「' + AI_MODES[m] + '」'), shq(m == 'full' ? 'AI 连接器的所有操作直接执行\n不是你修改的 请立即在「我的主页 → 敏感信息」中改回并更换 AI 连接器地址' : '可在「我的主页 → 敏感信息 → AI 连接器地址」中修改'))); } catch (e) {}
 	return { ok: true, mode: m };
 };
 // 收回永久允许：要先确认本人，只有主账号
 P.ai_allow_del = function(a) {
 	need_sudo(a, true);
 	let k = '' + (a?.k ?? ''), l = ai_allows(), n = filter(l, (y) => k == '*' ? false : y.k != k);
-	if (length(n) == length(l)) die('没有这一条了');
+	if (length(n) == length(l)) die('记录已不存在');
 	ai_allows_save(n);
 	return { ok: true, allows: map(n, (y) => ({ k: y.k, t: y.t, at: y.at, by: y.by ?? null })) };
 };

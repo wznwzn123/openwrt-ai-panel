@@ -13,7 +13,7 @@ const LIST = () => [
 	{ name: 'luci-app-wol', cat: 'net', title: '网络唤醒', ver: '1.0-r1', size: 10240, plugin: true, installed: null, upd: false, desc: 'Wake on LAN' },
 	{ name: 'luci-app-firewall', cat: 'net', title: '防火墙', ver: '1', size: 4000, plugin: true, installed: '1', upd: false, desc: '' },
 	{ name: 'luci-app-passwall', cat: 'proxy', title: 'PassWall', ver: '4.7', size: 90000, plugin: true, installed: null, upd: false, desc: '', src: 'kenzo' },
-	{ name: 'luci-theme-argon', cat: 'theme', title: '主题：argon', ver: '2.3', size: 300000, plugin: true, installed: null, upd: false, desc: '' },
+	{ name: 'luci-theme-argon', cat: 'theme', title: '主题 argon', ver: '2.3', size: 300000, plugin: true, installed: null, upd: false, desc: '' },
 	{ name: 'app-meta-ddnsto', cat: 'net', title: 'DDNSTO 远程控制', ver: '1.0.0', size: 2000, plugin: true, installed: null, upd: false, desc: '', src: 'iStore' },
 ];
 const S = { list: LIST(), calls: [], state: null, age: 3 * 86400, polls: 0, role: 'owner' };
@@ -54,7 +54,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		await page.click('#stList .stgrp[data-g="net"]'); await W(650); // 12/02 收起的行淡出完
 		ok('再点收起' + T, (await rows.count()) === 1);
 		await expandAll(page);
-		ok('全部插件：七个（含第三方、iStore 的），已装的标「已装」，能更新的标「可更新」' + T, (await rows.count()) === 7 && /已装/.test(await page.locator('.strow[data-n="luci-app-firewall"]').textContent()) && (await page.locator('.stgrp[data-g="upd"] + .strow[data-n="luci-app-ddns"]').count()) === 1);
+		ok('全部插件 七个（含第三方、iStore 的），已装的标「已装」，能更新的标「可更新」' + T, (await rows.count()) === 7 && /已装/.test(await page.locator('.strow[data-n="luci-app-firewall"]').textContent()) && (await page.locator('.stgrp[data-g="upd"] + .strow[data-n="luci-app-ddns"]').count()) === 1);
 		ok('没装的有「安装」，可更新的有「更新」，装了的没按钮' + T, (await page.locator('.strow[data-n="luci-app-wol"] [data-act="install"]').count()) === 1 && (await page.locator('.strow[data-n="luci-app-ddns"] [data-act="upgrade"]').count()) === 1 && !(await page.locator('.strow[data-n="luci-app-firewall"] [data-act]').count()));
 		ok('第三方的标软件源名，iStore 的标 iStore' + T, /kenzo/.test(await page.locator('.strow[data-n="luci-app-passwall"]').textContent()) && /iStore/.test(await page.locator('.strow[data-n="app-meta-ddnsto"]').textContent()) && !(await page.locator('.strow[data-n="luci-app-wol"] .stsrc').count()));
 		ok('软件源多久没更新、几个软件源、闪存剩多少' + T, /3 天前更新 · 3 个软件源/.test(await page.textContent('#stAge')) && /剩余 20 MB/.test(await page.textContent('#stFree')));
@@ -104,7 +104,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		ok('还写着软件源没更新过', /软件源未更新/.test(await page.textContent('#stList')));
 		await ctx.close();
 	}
-	// #136⑧ 软件源下线：更新软件源没成功，提示和空列表都写原因（路由器从 opkg 输出认出来的 msg），按钮写「再试一次」
+	// #136⑧ 软件源下线：更新软件源没成功，提示和空列表都写原因（路由器从 opkg 输出认出来的 msg），按钮写「重试」
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `（${w}${dark ? ' 深色' : ''}）`;
 		S.list = []; S.state = null; S.age = null; S.role = 'owner'; S.why = '软件源已下线（dl.openwrt.ai）';

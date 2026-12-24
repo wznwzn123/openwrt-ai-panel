@@ -132,13 +132,13 @@ const HOSTED = await reg(await mkInv(1), '10.0.1.1');
 	const own = await api('POST', '/api/report', { kind: 'install', text: '装到一半失败了 真实上报', inv: 'REPCODE001' }, { 'cf-connecting-ip': '198.18.1.2' });
 	ok('M3 认得出账号的（官网领的安装码）照样能报', own.status === 200, await own.text());
 
-	// 换版本失败回报：每台每小时只记 5 条操作记录
+	// 切换版本失败回报：每台每小时只记 5 条操作记录
 	const before = (await alog()).filter((x) => x.op === 'edfail').length;
 	for (let i = 0; i < 40; i++) await api('POST', '/api/dev/edres', { sub: HOSTED.sub, rkey: HOSTED.rkey, to: 'local', ok: false, step: 'tunnel', why: '刷 ' + i });
-	ok('M3 换版本失败回报刷 40 次：操作记录只多 5 条', (await alog()).filter((x) => x.op === 'edfail').length - before === 5, (await alog()).filter((x) => x.op === 'edfail').length - before);
+	ok('M3 切换版本失败回报刷 40 次：操作记录只多 5 条', (await alog()).filter((x) => x.op === 'edfail').length - before === 5, (await alog()).filter((x) => x.op === 'edfail').length - before);
 	ok('M3 封禁、卸载这些操作记录还在', (await alog()).some((x) => x.op === 'off') && (await alog()).some((x) => x.op === 'unregister'));
 	const ej = (await dev(HOSTED.sub)).edJob;
-	ok('M3 超过次数的回报：「换版本」状态照样更新（官网页面要看）', ej && ej.state === 'fail' && ej.why === '刷 39', JSON.stringify(ej));
+	ok('M3 超过次数的回报：「切换版本」状态照样更新（官网页面要看）', ej && ej.state === 'fail' && ej.why === '刷 39', JSON.stringify(ej));
 
 	// 同一次开通重拿结果：操作记录最多 3 条
 	const c = await mkInv(1), rid = 'r'.repeat(24);

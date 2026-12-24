@@ -45,14 +45,14 @@ try {
 	ok('通知接口带上 files（面板「待处理」用）', r.result && r.result.files && r.result.files.n === 2, JSON.stringify(r.result && r.result.files).slice(0, 200));
 	r = await cgi('feedback_diag');
 	const t = (r.result && r.result.text) || '';
-	ok('反馈的诊断信息：带上改过的面板文件（文件名，被删的写出来）', /面板文件改过 2 个：cmcp-a、index\.html（被删了）/.test(t), t.slice(-200));
+	ok('反馈的诊断信息：带上改过的面板文件（文件名，被删的写出来）', /面板文件被修改 2 个 cmcp-a、index\.html（已删除）/.test(t), t.slice(-200));
 	fs.writeFileSync(D + '/files.state', JSON.stringify({ at: 1765000000, n: 0, files: [] }));
 	r = await cgi('feedback_diag');
 	ok('没改过：诊断信息不写这一行', !/面板文件改过/.test((r.result && r.result.text) || ''));
 	r = await cgi('update_start', { channel: 'repair' });
 	ok('修复面板也要确认', /需要确认/.test(err(r)), JSON.stringify(r).slice(0, 200));
 	r = await cgi('update_start', { channel: 'repair', confirm: 'UPDATE' });
-	ok('修复面板走 cmcp-update start repair（这台测试机上没有它：说清楚）', /没能开始更新：路由器上没有 cmcp-update/.test(err(r)) || (r.result && r.result.started), JSON.stringify(r).slice(0, 200));
+	ok('修复面板走 cmcp-update start repair（这台测试机上没有它：说清楚）', /无法开始更新 路由器上没有 cmcp-update/.test(err(r)) || (r.result && r.result.started), JSON.stringify(r).slice(0, 200));
 	const src = fs.readFileSync('../src/mcp/32-compat.uc', 'utf8') + fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
 	ok('子账号：修复面板要「系统操作」权限（跟一键更新一样），files_state 也在系统操作里', /a\?\.channel != 'repair'/.test(src) && /'update_start', 'files_state'/.test(src));
 	ok("修复面板传给 cmcp-update 的是写死的 'repair'（不拼用户给的内容）", /let arg = a\.channel == 'repair' \? 'repair' : 'stable'/.test(src));

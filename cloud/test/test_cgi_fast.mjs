@@ -62,7 +62,7 @@ try {
 	ok('home_stats：没有 debugfs（闭源驱动）：照旧用 iw', r.result?.devices?.wifi === 1 && /station dump/.test(fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : ''), JSON.stringify(r.result?.devices));
 	fs.mkdirSync(E + '/empty', { recursive: true });
 	r = await cgi('home_stats', {}, { CMCP_WIFI_DBG: E + '/empty' });
-	ok('home_stats：debugfs 里没有无线接口（Wi-Fi 关着之类）：退回 iw，不当成 0 台', r.result?.devices?.wifi === 1, JSON.stringify(r.result?.devices));
+	ok('home_stats：debugfs 里无无线接口（Wi-Fi 关着之类）：退回 iw，不当成 0 台', r.result?.devices?.wifi === 1, JSON.stringify(r.result?.devices));
 } finally {
 	await new Promise((z) => setTimeout(z, 4000)); // 等后台那一半跑完再清
 	for (const f of TMPF) { fs.rmSync(f, { force: true }); if (BAK[f]) fs.writeFileSync(f, BAK[f]); }

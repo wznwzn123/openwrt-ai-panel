@@ -6,10 +6,10 @@ module.exports = function (o) {
 	C.put = (p) => { C.l.push([++C.seq, JSON.stringify(p)]); return C.seq; };
 	C.pcs = () => C.l.flatMap((x) => JSON.parse(x[1]).map((p) => ({ ...p, s: x[0] })));
 	C.api = (m, p) => {
-		if (!/^talk_/.test(m)) return undefined; C.calls.push([m, JSON.parse(JSON.stringify(p))]); if (C.drop) throw new Error('连不上路由器');
+		if (!/^talk_/.test(m)) return undefined; C.calls.push([m, JSON.parse(JSON.stringify(p))]); if (C.drop) throw new Error('无法连接路由器');
 		const out = (l) => l.map((x) => ({ s: x[0], p: JSON.parse(x[1]) })), rng = { first: C.l.length ? C.l[0][0] : 0, last: C.seq };
 		if (m === 'talk_sync') {
-			const put = hide(p.put || []); if (put.some((x) => !/^[a-z0-9]{10}$/.test(x.c) || !['k', 'a', 'x'].includes(x.k))) throw new Error('对话记录不对'); const r = { on: C.on, u: 'u'.repeat(12), now: now(), put }; if (!C.on) return r;
+			const put = hide(p.put || []); if (put.some((x) => !/^[a-z0-9]{10}$/.test(x.c) || !['k', 'a', 'x'].includes(x.k))) throw new Error('对话记录无效'); const r = { on: C.on, u: 'u'.repeat(12), now: now(), put }; if (!C.on) return r;
 			if (C.err) return { ...r, s: put.map(() => 0), l: [], last: 0, first: 0, err: C.err };
 			const s = []; const g = {}; put.forEach((x, i) => (g[x.c] = g[x.c] || []).push(i)); for (const k in g) { const n = C.put(g[k].map((i) => put[i])); g[k].forEach((i) => { s[i] = n; }); }
 			return { ...r, s, cs: C.cs, l: out(C.l.filter((x) => x[0] > (p.after || 0)).slice(0, 40)), first: C.l.length ? C.l[0][0] : 0, last: C.seq };

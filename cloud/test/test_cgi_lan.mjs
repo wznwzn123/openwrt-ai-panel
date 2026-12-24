@@ -47,46 +47,46 @@ const err = (r) => (r && r.error ? r.error.message : '');
 const lan = (method, params, env = LANENV) => cgi('/lan', { jsonrpc: '2.0', id: ++rid, method: 'panel/' + method, params: params || {}, client: 'panel' }, env);
 const pas = (pass, method, params) => cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/' + method, params: params || {}, client: 'panel', pass }, LANENV);
 const devs = () => { try { return JSON.parse(fs.readFileSync(E + '/devices.json', 'utf8')); } catch (e) { return {}; } };
-// rpcd 插件：原版后台登录了的人点「路由器面板」时调
+// rpcd 插件 原版后台登录了的人点「路由器面板」时调
 const rpcd = (...a) => spawnSync('sh', [path.resolve('../src/luci/rpcd-cmcp'), ...a], { env: { ...process.env, CMCP_LAN_T: LT, CMCP_LAN_ETC: E }, encoding: 'utf8' }).stdout;
 const ticket = () => JSON.parse(rpcd('call', 'ticket'));
 
 // ---------- rpcd 插件 ----------
-ok('rpcd 插件：列出 ticket 方法', JSON.parse(rpcd('list')).ticket !== undefined);
+ok('rpcd 插件 列出 ticket 方法', JSON.parse(rpcd('list')).ticket !== undefined);
 let t1 = ticket();
-ok('rpcd 插件：发一张 24 位的票，带上局域网端口', /^[a-z2-9]{24}$/.test(t1.ticket) && t1.port === 9906, JSON.stringify(t1));
-ok('rpcd 插件：票只有 root 能看（目录 700）', (fs.statSync(LT).mode & 0o777) === 0o700);
-ok('rpcd 插件：一张票一个文件', fs.existsSync(LT + '/' + t1.ticket));
+ok('rpcd 插件 发一张 24 位的票，带上局域网端口', /^[a-z2-9]{24}$/.test(t1.ticket) && t1.port === 9906, JSON.stringify(t1));
+ok('rpcd 插件 票只有 root 能看（目录 700）', (fs.statSync(LT).mode & 0o777) === 0o700);
+ok('rpcd 插件 一张票一个文件', fs.existsSync(LT + '/' + t1.ticket));
 
 // ---------- 用票换钥匙 ----------
 let r = await lan('lan_open', { ticket: t1.ticket, name: 'Windows 电脑' }, { ...LANENV, REMOTE_ADDR: '127.0.0.1' });
-ok('隧道进来的（127.0.0.1）：不认', /只能在家里局域网里用/.test(err(r)), err(r));
+ok('隧道进来的（127.0.0.1）：不认', /仅限家里局域网使用/.test(err(r)), err(r));
 r = await lan('lan_open', { ticket: t1.ticket }, { ...LANENV, REMOTE_ADDR: '203.0.113.9' });
-ok('外网地址：不认', /只能在家里局域网里用/.test(err(r)));
+ok('外网地址：不认', /仅限家里局域网使用/.test(err(r)));
 r = await lan('lan_open', { ticket: t1.ticket }, { ...LANENV, HTTP_X_FORWARDED_FOR: '203.0.113.9' });
-ok('经过反向代理转发的（带 X-Forwarded-For）：不认', /只能在家里局域网里用/.test(err(r)));
+ok('经过反向代理转发的（带 X-Forwarded-For）：不认', /仅限家里局域网使用/.test(err(r)));
 r = await lan('lan_open', { ticket: t1.ticket }, { ...LANENV, CONTENT_TYPE: 'text/plain' });
-ok('不是 JSON 请求（别的网站在浏览器里偷偷发的）：不认', /只能在家里局域网里用/.test(err(r)));
+ok('不是 JSON 请求（别的网站在浏览器里偷偷发的）：不认', /仅限家里局域网使用/.test(err(r)));
 r = await lan('lan_open', { ticket: t1.ticket }, { ...LANENV, HTTP_HOST: 'evil.example.com:9906' });
-ok('网址是外面的域名（DNS 重绑定）：不认', /只能在家里局域网里用/.test(err(r)));
+ok('网址是外面的域名（DNS 重绑定）：不认', /仅限家里局域网使用/.test(err(r)));
 ok('被拒的请求没有用掉票', fs.existsSync(LT + '/' + t1.ticket));
 r = await lan('lan_open', { ticket: 'abc' });
-ok('票不完整：说回原版后台再点一次', /回到原版后台再点一次/.test(err(r)), err(r));
+ok('票不完整：说回原版后台再点一次', /请在原版后台重新点按「路由器面板」/.test(err(r)), err(r));
 r = await lan('lan_open', { ticket: 'a'.repeat(24) });
-ok('没发过的票：过期', /过期了/.test(err(r)), err(r));
+ok('没发过的票：过期', /链接已过期/.test(err(r)), err(r));
 r = await lan('lan_open', { ticket: t1.ticket, name: 'Windows 电脑' });
 const D1 = r.result?.dev;
 ok('局域网 + 有效的票：换到这台电脑的钥匙', /^[a-z0-9]{8}\.[a-z0-9]{32}$/.test(D1 || ''), JSON.stringify(r));
 ok('票用一次就删', !fs.existsSync(LT + '/' + t1.ticket));
 r = await lan('lan_open', { ticket: t1.ticket });
-ok('同一张票不能用第二次', /过期了/.test(err(r)));
+ok('同一张票不能用第二次', /已过期/.test(err(r)));
 const d1 = devs()[(D1 || '.').split('.')[0]];
 ok('钥匙记在路由器上：名字、来源是原版后台', d1?.name === 'Windows 电脑' && d1?.via === '原版后台（局域网）' && !d1.uid, JSON.stringify(d1));
-ok('有设备登录：推送提醒（写了来源地址）', /局域网里有设备打开了面板/.test(fs.readFileSync(BIN + '/notified', 'utf8')) && /192\.168\.6\.23/.test(fs.readFileSync(BIN + '/notified', 'utf8')));
+ok('有设备登录：推送提醒（写了来源地址）', /局域网中有设备打开了面板/.test(fs.readFileSync(BIN + '/notified', 'utf8')) && /192\.168\.6\.23/.test(fs.readFileSync(BIN + '/notified', 'utf8')));
 const t2 = ticket();
 fs.utimesSync(LT + '/' + t2.ticket, new Date(Date.now() - 200e3), new Date(Date.now() - 200e3));
 r = await lan('lan_open', { ticket: t2.ticket });
-ok('超过 2 分钟的票：过期，并删掉', /过期了/.test(err(r)) && !fs.existsSync(LT + '/' + t2.ticket));
+ok('超过 2 分钟的票：过期，并删掉', /已过期/.test(err(r)) && !fs.existsSync(LT + '/' + t2.ticket));
 
 // ---------- 局域网入口只能换钥匙 ----------
 r = await lan('whoami');
@@ -104,16 +104,16 @@ ok('whoami 说明是局域网登录（没有官网账号）', r.result?.lanin ==
 // ---------- 输路由器后台密码 ----------
 clean();
 r = await lan('lan_pw', { pw: 'wrong' });
-ok('密码不对：说还能再试几次', /还能再试 4 次/.test(err(r)), err(r));
+ok('密码错误：说还能再试几次', /密码错误（剩余 4 次/.test(err(r)), err(r));
 r = await lan('lan_pw', { pw: 'right-pw' }, { ...LANENV, REMOTE_ADDR: '127.0.0.1' });
-ok('密码对了但不是局域网来的：不认', /只能在家里局域网里用/.test(err(r)));
+ok('密码对了但不是局域网来的：不认', /仅限家里局域网使用/.test(err(r)));
 r = await lan('lan_pw', { pw: 'right-pw', name: 'iPhone' });
 const D2 = r.result?.dev, d2 = devs()[(D2 || '.').split('.')[0]];
 ok('密码对了：换到钥匙，来源是路由器后台密码', /^[a-z0-9]{8}\.[a-z0-9]{32}$/.test(D2 || '') && d2?.via === '路由器后台密码（局域网）', JSON.stringify(r));
 ok('密码没留在路由器上', !fs.readdirSync('/tmp').some((f) => f.startsWith('cmcp_pw.')));
 for (let i = 0; i < 5; i++) await lan('lan_pw', { pw: 'x' + i });
 r = await lan('lan_pw', { pw: 'right-pw' });
-ok('连续输错 5 次：锁 15 分钟，密码对了也不行', /分钟后再试/.test(err(r)), err(r));
+ok('连续输错 5 次：锁 15 分钟，密码对了也不行', /分钟后重试/.test(err(r)), err(r));
 clean();
 
 // ---------- 关掉局域网入口 / 没有局域网地址 ----------

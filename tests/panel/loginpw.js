@@ -1,4 +1,4 @@
-// 6.0 第 6、12 项（面板这边）：自建版开了「登录要输路由器后台密码」时，粘贴登录地址后要再输一次路由器密码；
+// 6.0 第 6、12 项（面板这边）：自建版开了「登录验证后台密码」时，粘贴登录地址后要再输一次路由器密码；
 // 换到手机钥匙以后手机上不留登录密钥；敏感信息里能开关这个设置
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -16,14 +16,14 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		const R = (result) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })), E = (code, message) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code, message } }));
 		if (tok !== TOK && tok !== 'pass') { res.writeHead(404); return res.end('{}'); }
 		if (tok === TOK) {
-			if (m !== 'pass_login') return LPW ? E(-32015, '这台路由器开了「登录要输路由器后台密码」：输一下路由器后台（root）密码') : R(respond(m, body.params || {}));
-			if (LPW && !body.params.pw) return E(-32015, '这台路由器开了「登录要输路由器后台密码」：输一下路由器后台（root）密码');
-			if (LPW && body.params.pw !== 'rootpw') return E(-32000, '密码不对（还能再试 4 次）');
+			if (m !== 'pass_login') return LPW ? E(-32015, '这台路由器开了「登录验证后台密码」：输一下路由器后台（root）密码') : R(respond(m, body.params || {}));
+			if (LPW && !body.params.pw) return E(-32015, '这台路由器开了「登录验证后台密码」：输一下路由器后台（root）密码');
+			if (LPW && body.params.pw !== 'rootpw') return E(-32000, '密码错误（还能再试 4 次）');
 			return R({ dev: 'self0001.' + 'v'.repeat(32), id: 'self0001', name: body.params.name });
 		}
 		if (m === 'whoami') return R({ hosted: false, hub: null, ai: true, role: 'owner', perms: [], uid: null, dev: 'self0001', login_pw: LPW, lock: { on: false } });
-		if (m === 'sudo_local') return body.params.pw === 'rootpw' ? R({ sudo: SU, exp: Date.now() + 600e3 }) : E(-32000, '密码不对');
-		if (m === 'login_pw_set') { if (body.params.sudo !== SU) return E(-32000, '要先确认是你本人'); LPW = !!body.params.on; return R({ ok: true, on: LPW }); }
+		if (m === 'sudo_local') return body.params.pw === 'rootpw' ? R({ sudo: SU, exp: Date.now() + 600e3 }) : E(-32000, '密码错误');
+		if (m === 'login_pw_set') { if (body.params.sudo !== SU) return E(-32000, '请先验证身份'); LPW = !!body.params.on; return R({ ok: true, on: LPW }); }
 		if (m === 'device_list') return R({ hosted: false, list: [{ id: 'self0001', name: '这台', at: 1, via: '登录地址 + 路由器密码', me: true }] });
 		if (m === 'cloud_info') return R({ enabled: false });
 		return res.end(JSON.stringify(require('./mock').reply(body.id, m, body.params || {})));
@@ -44,13 +44,13 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		LPW = true;
 		await page.goto('http://localhost:8196/panel/'); await W(1200);
 		await page.fill('#lgInput', 'https://r.example.com/cgi-bin/mcp/' + TOK); await page.click('#lgBtn'); await W(1200);
-		ok('开了路由器密码：粘贴登录地址后，出现「路由器后台密码」输入框和说明（不弹红色错误）' + T, await page.isVisible('#lgPw') && /登录要输路由器后台密码/.test(await page.textContent('#lgPwRow')) && !(await page.isVisible('#lgErr')));
-		ok('这时还没登录，也没把登录密钥留在手机上之外的地方（只等输密码）' + T, !(await page.evaluate(() => localStorage.getItem('rp_dev'))));
+		ok('开了路由器密码：粘贴登录地址后，出现「路由器后台密码」输入框和说明（不弹红色错误）' + T, await page.isVisible('#lgPw') && /登录验证后台密码/.test(await page.textContent('#lgPwRow')) && !(await page.isVisible('#lgErr')));
+		ok('这时未登录，也没把登录密钥留在手机上之外的地方（只等输密码）' + T, !(await page.evaluate(() => localStorage.getItem('rp_dev'))));
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'loginpw' + (dark ? '-dark' : '') + '.png') });
 		const lay = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 		ok('登录页加了密码框以后不横向滚动' + T, lay);
 		await page.fill('#lgPw', 'wrong'); await page.click('#lgBtn'); await W(1000);
-		ok('路由器密码不对：说清楚，还停在登录页' + T, /密码不对/.test(await page.textContent('#lgErr')) && await page.isVisible('#login'));
+		ok('路由器密码错误：说清楚，还停在登录页' + T, /密码错误/.test(await page.textContent('#lgErr')) && await page.isVisible('#login'));
 		await page.fill('#lgPw', 'rootpw'); await page.click('#lgBtn'); await W(2000);
 		ok('路由器密码对了：进入面板' + T, !(await page.isVisible('#login')) && await page.isVisible('#app'));
 		ok('手机上只留这台手机的钥匙，登录密钥和路由器密码都不留' + T, (await page.evaluate(() => localStorage.getItem('rp_dev'))) === 'self0001.' + 'v'.repeat(32) && !(await page.evaluate(() => localStorage.getItem('rp_token'))) && !(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).includes('rootpw'));
@@ -59,7 +59,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			// 敏感信息里开关
 			await page.goto('http://localhost:8196/panel/?p=me'); await W(1500);
 			await page.fill('#meBox [data-pw]', 'rootpw'); await page.click('#meBox [data-pwok]'); await W(1200);
-			ok('敏感信息：显示「登录要输路由器后台密码 · 已开启」', /登录要输路由器后台密码/.test(await page.textContent('#meBox')) && /已开启/.test(await page.textContent('#meBox [data-mp="kpw"]')));
+			ok('敏感信息：显示「登录验证后台密码 · 已开启」', /登录验证后台密码/.test(await page.textContent('#meBox')) && /已开启/.test(await page.textContent('#meBox [data-mp="kpw"]')));
 			ok('敏感信息：自建版也能看到「登录着的设备」', /登录着的设备/.test(await page.textContent('#meBox')) && /登录地址 \+ 路由器密码/.test(await page.textContent('#meBox')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'loginpw-me.png'), fullPage: true });
 			await page.click('#meBox [data-mp="kpw"]'); await W(400);

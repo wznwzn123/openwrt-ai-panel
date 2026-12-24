@@ -29,7 +29,7 @@ function prog_err(e, api) {
 			writefile(PE_F, sprintf('%J', st));
 		}
 	} catch (x) {}
-	return (on ? '路由器程序出错了 已报告开发者' : '路由器程序出错了 可以在问题反馈里告诉开发者') + '（' + raw + '）';
+	return (on ? '路由器程序出错 已报告开发者' : '路由器程序出错 可在问题反馈中报告') + '（' + raw + '）';
 }
 // 出错时给面板 / AI 看的话：程序自己的错换成中文（见上面），die() 的原样
 function emsg(e, api) { return prog_err(e, api) ?? (type(e) == 'object' ? e.message : '' + e); }
@@ -44,7 +44,7 @@ function handle(msg) {
 
 	// 连接器地址：只给 AI 用，不能调面板接口
 	if (MODE == 'ai' && substr(msg.method, 0, 6) == 'panel/')
-		return is_notification ? null : rpc_error(id, -32001, '这是 AI 连接器地址，不能用来打开面板');
+		return is_notification ? null : rpc_error(id, -32001, '这是 AI 连接器地址 不能用于打开面板');
 	// 官网「打开面板」的入口：只能拿票换手机钥匙
 	if (MODE == 'open') {
 		// 6.0：手机不再存登录密钥，输登录码（官网的或应急的）也从这里进；登录码 8 位、10 分钟最多错 10 次
@@ -70,21 +70,21 @@ function handle(msg) {
 	if (MODE == 'pass') {
 		if (msg.method == 'panel/pass_new') return is_notification ? null : pass_new_rpc(id, p);
 		// 家里通行证（12/06 App 在家直连）只在家里局域网来的、只读名单里的请求才认；别的地方拿它当过期处理
-		if (!pass_ok(msg.pass, lan_rd_ok(msg.method))) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证过期了' } };
-		if (msg.client != 'panel') return is_notification ? null : rpc_error(id, -32001, '这个地址只给手机面板用');
+		if (!pass_ok(msg.pass, lan_rd_ok(msg.method))) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32013, message: '通行证已过期' } };
+		if (msg.client != 'panel') return is_notification ? null : rpc_error(id, -32001, '这个地址仅供手机面板使用');
 	}
 	// 自建版开了「登录要输路由器密码」（第 12 项）：登录地址只能用来换手机钥匙，不能直接操作路由器
 	// （路由器自己的小工具带 local. 钥匙照常；AI 用单独的连接器地址，不受影响）
 	if (MODE == 'token' && !NEED_DEV && login_pw_on() && msg.method != 'panel/pass_login' && !(type(msg.dev) == 'string' && dev_ok(msg.dev)))
-		return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32015, message: msg.client == 'panel' ? '这台路由器开了「登录要输路由器后台密码」：输一下路由器后台（root）密码' : '这台路由器开了「登录要输路由器后台密码」，登录地址不能直接用。AI 请用「我的主页 → 敏感信息」里的 AI 连接器地址' } };
+		return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32015, message: msg.client == 'panel' ? '路由器已开启「登录验证后台密码」 请输入路由器后台（root）密码' : '这台路由器开了「登录验证后台密码」，登录地址不能直接用。AI 请用「我的主页 → 敏感信息」里的 AI 连接器地址' } };
 	// 托管版的登录密钥地址：每个请求都要带上这台手机的钥匙（从官网打开面板时拿到的）
 	if (MODE == 'token' && NEED_DEV && msg.method != 'panel/device_approve' && !dev_ok(msg.dev)) {
 		if (is_notification) return null;
 		let h = hub_conf(true)?.HUB ?? null;
 		return { jsonrpc: '2.0', id, error: { code: -32010,
 			message: msg.client == 'panel'
-				? '这台手机还没登录：从官网「我的路由器」点「打开面板」进来'
-				: '托管版的 AI 连接器要用单独的「AI 连接器地址」：在手机面板「我的主页 → 敏感信息」（验证后）的「AI 连接器地址」里复制，然后在 AI 应用里把这个连接器删掉，用新地址重新添加',
+				? '手机未登录 请从官网「我的路由器」点按「打开面板」'
+				: '托管版的 AI 连接器需要使用单独的「AI 连接器地址」 请在手机面板「我的主页 → 敏感信息」中复制 再在 AI 应用中删除这个连接器并用新地址重新添加',
 			data: { need_code: true, hub: h } } };
 	}
 	// 主账号 / 子账号：按这台手机属于哪个账号检查权限
@@ -101,7 +101,7 @@ function handle(msg) {
 	{ let why = svc_gate(msg, p); if (why) return is_notification ? null : { jsonrpc: '2.0', id, error: { code: -32016, message: why, data: { svc_off: true } } }; }
 	// 纯面板版（config.json 里 "ai": false）：只接受手机面板的请求，AI 客户端连不上
 	if (conf().ai === false && msg.client != 'panel')
-		return is_notification ? null : rpc_error(id, -32001, '这台路由器装的是纯面板版，没有开启 AI 连接器');
+		return is_notification ? null : rpc_error(id, -32001, '路由器安装的是纯面板版 没有 AI 连接器');
 
 	// 后台「最后打开面板」（用户 11/28）：手机面板用着就记一下时间（1 分钟最多写一次，只在内存里），看门狗跟着心跳报给官网。
 	// 只算登录过的手机（DEV）；路由器自己的小工具、AI、桌面小组件不算
@@ -118,7 +118,7 @@ function handle(msg) {
 	}
 	if (substr(msg.method, 0, 6) == 'panel/') {
 		let fn = P[substr(msg.method, 6)];
-		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在：' + msg.method);
+		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在 ' + msg.method);
 		ERR_CODE = null;
 		try { let r = fn(p); if (NC_BUMP_P[substr(msg.method, 6)]) nc_bump(); return rpc_result(id, r); }
 		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, emsg(e, msg.method)); }

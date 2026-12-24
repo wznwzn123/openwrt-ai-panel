@@ -38,7 +38,7 @@ function lyLoad(n) { if (loading && n < 40) return setTimeout(() => lyLoad(n + 1
 async function lySave() { // 一个接一个存，只存最后的样子；没存上就退回路由器上的
 	clearTimeout(LY.t); LY.t = 0; if (LY.sv) { LY.more = true; return LY.sv; }
 	LY.sv = (async () => { do { LY.more = false; const r = await P('layout_set', Object.assign(LY.def ? { reset: true } : { l: LY.n }, { v: LY.v }), 15000), l = (r && r.l) || null;
-		if (r && r.old) { LY.ok = lyNorm(l); LY.v = (l && l.v) || 0; throw new Error('布局刚在别处改过 已换成新的 再点一次'); } LY.v = (l && l.v) || 0; } while (LY.more); })();
+		if (r && r.old) { LY.ok = lyNorm(l); LY.v = (l && l.v) || 0; throw new Error('布局已在其他位置修改 已更新 请重新点按'); } LY.v = (l && l.v) || 0; } while (LY.more); })();
 	try { await LY.sv; } catch (e) { LY.more = false; LY.sv = null; LY.seq++; lyShow(LY.ok || null); if (LY.re) LY.re(); throw e; } LY.sv = null; LY.seq++; LY.ok = lyCopy();
 }
 // 改一次：先变样，再存。wait：连着点的时候等 0.5 秒一起存
@@ -71,8 +71,8 @@ function lySheet(tab) {
 	};
 	const html = () => {
 		const n = LY.n; let h;
-		if (t === 'main') { const l = n.home.filter(lyHas); h = `<section class="card kyc" data-key="c">${cards('main')}</section>${l.length ? `<h4 class="kyh4" data-key="h">概览里的</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('in', x, '搬到首页'))).join('')}</section>` : ''}`; }
-		else if (t === 'home') { const l = n.main.filter((x) => LY_H.includes(x) && lyHas(x)); h = `<section class="card kyc" data-key="c">${cards('home')}</section>${l.length ? `<h4 class="kyh4" data-key="h">搬到首页的</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('back', x, '搬回概览'))).join('')}</section>` : ''}`; }
+		if (t === 'main') { const l = n.home.filter(lyHas); h = `<section class="card kyc" data-key="c">${cards('main')}</section>${l.length ? `<h4 class="kyh4" data-key="h">概览中的卡片</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('in', x, '移到首页'))).join('')}</section>` : ''}`; }
+		else if (t === 'home') { const l = n.main.filter((x) => LY_H.includes(x) && lyHas(x)); h = `<section class="card kyc" data-key="c">${cards('home')}</section>${l.length ? `<h4 class="kyh4" data-key="h">已移到首页</h4><section class="card kyc" data-key="o">${l.map((x) => row(x, LY_N[x], act('back', x, '移回概览'))).join('')}</section>` : ''}`; }
 		else {
 			const A = lyNavL(), P0 = n.pin.map((k) => A.find((x) => x[0] === k)).filter(Boolean), G = [];
 			A.forEach((x) => { if (n.pin.includes(x[0])) return; let g = G.find((y) => y[0] === x[3]); if (!g) G.push(g = [x[3], []]); g[1].push(x); });
@@ -85,7 +85,7 @@ function lySheet(tab) {
 		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
 		B0.addEventListener('click', async (e) => {
 			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
-			if (k === 'reset') { if (!(await confirmBox('恢复默认布局', '首页、概览、菜单都变回原来的样子。', '恢复'))) return; lySet(null, 1); B0.innerHTML = html(); return toast('已恢复默认布局'); }
+			if (k === 'reset') { if (!(await confirmBox('恢复默认布局', '首页、概览、菜单恢复为默认布局', '恢复'))) return; lySet(null, 1); B0.innerHTML = html(); return toast('已恢复默认布局'); }
 			if (k === 'up' || k === 'dn') { const L = nav ? n.pin : n[t], A = nav ? lyNavL().map((z) => z[0]) : null; if (!lyMove(L, nav ? L.filter((z) => A.includes(z)) : lySee(n, t), x, k === 'up' ? -1 : 1)) return; }
 			else if (k === 'eye') n[H].push(x); else if (k === 'off') n[H] = n[H].filter((z) => z !== x);
 			else if (k === 'in') lyToMain(n, x, 'bot'); else if (k === 'back') lyToHome(n, x);
@@ -104,7 +104,7 @@ const LY_AT = { bef: '上面', aft: '下面' };
 function lyDoOps(ops) {
 	const n = lyCopy(), rows = [], add = (ok, t, s) => rows.push({ [ok ? 'ok' : 'bad']: 1, t, s });
 	for (const o of ops) {
-		if (o.op === 'reset') { const d = lyNorm(null); if (!o.w) Object.assign(n, d); else if (o.w === 'nav') { n.pin = []; n.nhide = []; } else { Object.assign(n, { main: d.main, home: d.home, hide: [] }); } add(1, { nav: '菜单', card: '首页、概览' }[o.w] || '首页、概览、菜单', '恢复默认了'); continue; }
+		if (o.op === 'reset') { const d = lyNorm(null); if (!o.w) Object.assign(n, d); else if (o.w === 'nav') { n.pin = []; n.nhide = []; } else { Object.assign(n, { main: d.main, home: d.home, hide: [] }); } add(1, { nav: '菜单', card: '首页、概览' }[o.w] || '首页、概览、菜单', '已恢复默认'); continue; }
 		const g = {}, put = (s, t, bad) => { (g[(bad ? '!' : '') + s] = g[(bad ? '!' : '') + s] || []).push(t); };
 		const cs = (o.c || []).filter((x) => { if (lyHas(x)) return true; put('这台没有', LY_N[x], 1); return false; }), seq = o.op === 'top' || o.op === 'aft' || (o.op === 'home' && o.at !== 'bot') ? cs.slice().reverse() : cs;
 		const has = (x) => (n.main.includes(x) ? 'main' : 'home'), un = (x) => { n.hide = n.hide.filter((y) => y !== x); }, S = {};
@@ -115,8 +115,8 @@ function lyDoOps(ops) {
 			else if (o.op === 'up' || o.op === 'dn') { un(x); S[x] = lyMove(L, lySee(n, p), x, o.op === 'up' ? -1 : 1) ? (o.op === 'up' ? '往上一格' : '往下一格') : o.op === 'up' ? '已经在最上面' : '已经在最下面'; }
 			else if (o.op === 'hide') { S[x] = n.hide.includes(x) ? '本来就藏着' : '隐藏了'; if (!n.hide.includes(x)) n.hide.push(x); }
 			else if (o.op === 'show') { S[x] = n.hide.includes(x) ? '显示了' : '本来就显示着'; un(x); }
-			else if (o.op === 'home') { if (p === 'main' && !o.at) { S[x] = n.hide.includes(x) ? '在首页显示了' : '本来就在首页'; un(x); } else { lyToMain(n, x, o.at); S[x] = (p === 'main' ? '首页' : '搬到首页') + (o.at === 'bot' ? '最下面' : '最上面'); } }
-			else if (o.op === 'back') { if (LY_M.includes(x)) { S[x] = '!只能放首页'; } else if (p === 'home') S[x] = '本来就在概览'; else { lyToHome(n, x); S[x] = '搬回概览'; } }
+			else if (o.op === 'home') { if (p === 'main' && !o.at) { S[x] = n.hide.includes(x) ? '在首页显示了' : '本来就在首页'; un(x); } else { lyToMain(n, x, o.at); S[x] = (p === 'main' ? '首页' : '移到首页') + (o.at === 'bot' ? '最下面' : '最上面'); } }
+			else if (o.op === 'back') { if (LY_M.includes(x)) { S[x] = '!只能放首页'; } else if (p === 'home') S[x] = '本来就在概览'; else { lyToHome(n, x); S[x] = '移回概览'; } }
 			else if (o.op === 'bef' || o.op === 'aft') {
 				const q = has(o.to); if (x === o.to) continue; if (q === 'home' && LY_M.includes(x)) { S[x] = '!只能放首页'; continue; }
 				un(x); un(o.to); n.main = n.main.filter((y) => y !== x); n.home = n.home.filter((y) => y !== x); n[q].splice(n[q].indexOf(o.to) + (o.op === 'aft' ? 1 : 0), 0, x); S[x] = '在' + LY_N[o.to] + LY_AT[o.op];
@@ -126,7 +126,7 @@ function lyDoOps(ops) {
 		const ns = o.op === 'pin' ? (o.n || []).slice().reverse() : o.n || [], R = {};
 		for (const k of ns) {
 			if (o.op === 'pin') { if (k === 'aic') { R[k] = '本来就在最上面'; n.nhide = n.nhide.filter((y) => y !== k); } else if (!n.pin.includes(k) && n.pin.length >= LY_PMAX) R[k] = '!最多置顶 ' + LY_PMAX + ' 个'; else { n.pin = [k].concat(n.pin.filter((y) => y !== k)); n.nhide = n.nhide.filter((y) => y !== k); R[k] = '菜单最上面'; } }
-			else if (o.op === 'unpin') { R[k] = n.pin.includes(k) ? '不置顶了' : '本来就没置顶'; n.pin = n.pin.filter((y) => y !== k); }
+			else if (o.op === 'unpin') { R[k] = n.pin.includes(k) ? '不置顶了' : '未置顶'; n.pin = n.pin.filter((y) => y !== k); }
 			else if (o.op === 'hide') { if (k === 'more') { R[k] = '!不能藏'; continue; } R[k] = n.nhide.includes(k) ? '本来就藏着' : '隐藏了'; n.pin = n.pin.filter((y) => y !== k); if (!n.nhide.includes(k)) n.nhide.push(k); }
 			else if (o.op === 'show') { R[k] = n.nhide.includes(k) ? '显示了' : '本来就显示着'; n.nhide = n.nhide.filter((y) => y !== k); }
 			else R[k] = '!是一整页 只能在菜单里置顶';
@@ -148,14 +148,14 @@ function lyPicEl(c, d) { // d 会存进对话记录（42-ktalk.js），刷新后
 }
 KY_DO.lay = async function (b, a) {
 	const ops = a.ops || [];
-	if (ops.some((o) => o.op === 'open')) { kyTx(b, '说一句就能改，比如「在线设备放最上面」「不要今日流量」「分流置顶」'); return kyChips(b, [['调整布局', () => lySheet(), 1], LY.def ? null : ['恢复默认布局', () => kyRun([{ i: 'lay', ops: [{ op: 'reset' }] }])]]); }
-	if (ops.some((o) => o.op === 'quick')) { kyTx(b, '快捷操作里放哪些，在这里选'); return kyChips(b, [['编辑快捷操作', () => quickEdit(), 1]]); }
+	if (ops.some((o) => o.op === 'open')) { kyTx(b, '说出想修改的内容 如「在线设备放最上面」「不要今日流量」「分流置顶」'); return kyChips(b, [['调整布局', () => lySheet(), 1], LY.def ? null : ['恢复默认布局', () => kyRun([{ i: 'lay', ops: [{ op: 'reset' }] }])]]); }
+	if (ops.some((o) => o.op === 'quick')) { kyTx(b, '选择快捷操作中显示的项目'); return kyChips(b, [['编辑快捷操作', () => quickEdit(), 1]]); }
 	await lyPull(3000); // 先拿最新的再改
 	const old = LY.def ? null : lyCopy(), was = lyCopy(), r = lyDoOps(ops); if (ops.every((o) => o.op === 'reset') && LY.def) return kyTx(b, '现在就是默认布局');
 	if (!r.ch) { kyCard(b, r.rows); return kyChips(b, r.rows.some((x) => x.bad) ? [['调整布局', () => lySheet()]] : []); }
 	await kyDo(b, '正在改', () => lySet(r.n));
 	const x = kyDid({ i: 'lay', n: '改面板布局', un: [['@lay', old]] }), pic = lyPic(was, LY.n, ops), z = LY.n, card = z.main.join() !== was.main.join() || z.hide.join() !== was.hide.join() || z.home.join() !== was.home.join(), pg = JSON.stringify(lySee(was, 'main')) !== JSON.stringify(lySee(z, 'main')) ? 'main' : 'home';
-	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('去看看', pg) : innerWidth < 900 ? ['去看看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
+	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('查看', pg) : innerWidth < 900 ? ['查看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
 };
 const lkPut = (k, v) => (v == null ? store.del(k) : store.set(k, v));
 const lkDraw = () => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); };
@@ -165,6 +165,6 @@ KY_DO.look = async function (b, a) {
 	const dk = R.classList.contains('dark'), N = { dark: '深色', light: '浅色', auto: '跟随系统', glass: '玻璃效果', plain: '简洁' }[a.w]; if (!N) return kyTx(b, '说「换成深色」「换成浅色」或者「跟随系统」');
 	if (a.w === 'dark' ? dk && od === '1' : a.w === 'light' ? !dk && od === '0' : a.w === 'auto' ? od == null : LOOK.glass() === (a.w === 'glass')) return kyTx(b, '现在就是' + N);
 	if (a.w === 'glass' || a.w === 'plain') store.set('rp_glass', a.w === 'glass' ? '1' : '0'); else lkPut('rp_dark', a.w === 'dark' ? '1' : a.w === 'light' ? '0' : null); lkDraw();
-	const x = kyDid({ i: 'look', n: '换成' + N, un: [['@look', [od, og]]] }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
+	const x = kyDid({ i: 'look', n: '切换到' + N, un: [['@look', [od, og]]] }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
 };
 LY.ok = lyCopy(); lyApply();

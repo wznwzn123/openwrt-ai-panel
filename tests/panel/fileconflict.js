@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
 	FSUM.v = 'S2';
 	await page.click('.modal [data-s]'); await page.waitForTimeout(700);
 	const ask = await page.locator('.modal').last().textContent();
-	ok('被别处改过：先问要不要覆盖', /文件在别处改过/.test(ask) && /覆盖/.test(ask), ask.slice(0, 80));
+	ok('被别处改过：先问要不要覆盖', /文件已在其他位置修改/.test(ask) && /覆盖/.test(ask), ask.slice(0, 80));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'fileconflict-ask.png') });
 	await page.locator('.modal').last().locator('[data-v="false"]').click(); await page.waitForTimeout(500);
 	ok('选不覆盖：没有保存', FSUM.saved.length === 0);

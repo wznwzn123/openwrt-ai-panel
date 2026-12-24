@@ -1,5 +1,5 @@
 // 6.0 第 94 项（官网这边）：托管版的「AI 版 / 本地版」
-// 开通本地版不建隧道（子域名指向 100::，心跳、推送照常）；换版本（路由器问这里要 / 关隧道）；官网主账号让路由器换（心跳带回指令）；
+// 开通本地版不建隧道（子域名指向 100::，心跳、推送照常）；切换版本（路由器问这里要 / 关隧道）；官网主账号让路由器换（心跳带回指令）；
 // 结果和失败原因记下来（管理后台能看到）；本地版从官网打开面板跳到家里局域网的地址
 import { load, memStorage } from './load.mjs';
 const mod = await load();
@@ -69,9 +69,9 @@ const t1 = /#open=(\w+)/.exec(r.j.url)[1];
 r = await post('/api/dev/ticket', { sub: R1.sub, rkey: R1.rkey, ticket: t1 });
 ok('路由器拿这张票能换到身份（跟 AI 版一样，不用输密码）', r.j.ok === true && r.j.role === 'main', JSON.stringify(r.j).slice(0, 200));
 
-// ---------- 官网让路由器换版本 ----------
+// ---------- 官网让路由器切换版本 ----------
 r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'ai' });
-ok('换版本要先确认是本人', r.st === 403 && r.j.sudo === true);
+ok('切换版本要先确认是本人', r.st === 403 && r.j.sudo === true);
 await call(A, '/api/account/sudo_code', {}); await call(A, '/api/account/sudo', { code: '000000' });
 r = await call(B, '/api/account/edition', { sub: R1.sub, to: 'ai' });
 ok('别人的路由器不能换', r.st === 403);
@@ -135,7 +135,7 @@ me = (await call(A, '/api/account/me')).j; dv = me.devs.find((x) => x.sub === R1
 ok('账号页能看到失败在哪一步', dv.edJob && dv.edJob.state === 'fail' && dv.edJob.step === 'tunnel');
 const ad = (await admGet('/api/admin/devices')).j;
 const ar = (ad.list || ad.devices || ad).find ? (ad.list || ad.devices || ad).find((x) => x.sub === R1.sub) : null;
-ok('管理后台：标本地版、能看到换版本失败', ar && ar.ed === 'local' && ar.edFail && ar.edFail.step === 'tunnel', JSON.stringify(ar || ad).slice(0, 300));
+ok('管理后台：标本地版、能看到切换版本失败', ar && ar.ed === 'local' && ar.edFail && ar.edFail.step === 'tunnel', JSON.stringify(ar || ad).slice(0, 300));
 const lg = JSON.stringify((await admGet('/api/admin/log')).j);
 ok('管理后台的操作记录里有这次失败', /换成 AI 版失败/.test(lg), lg.slice(0, 200));
 

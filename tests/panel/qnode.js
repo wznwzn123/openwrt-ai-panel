@@ -1,4 +1,4 @@
-// 6.0 第 79 项：快捷操作里换节点——策略组的节点和延迟、点一下换、星标常用放前面、换看哪个策略组、测延迟；
+// 6.0 第 79 项：快捷操作里换节点——策略组的节点和延迟、点一下换、星标常用放前面、换选择策略组、测延迟；
 // 测不通先问；没有「切换节点」权限不显示；PassWall 这类给入口；不是 OpenClash / Nikki / PassWall 说清楚
 const { chromium } = require('playwright');
 const http = require('http');
@@ -63,12 +63,12 @@ const server = http.createServer((req, res) => {
 		// 换节点（延迟好的）
 		await m.locator('[data-qn="日本 01 很长很长很长的名字节点名字"]').click(); await page.waitForTimeout(800);
 		const sw = TOOLS.find((t) => t.name === 'switch_proxy');
-		ok(`[${tag}] 点一下就换（手动切换，10 分钟内不会被自动换走由路由器记）`, sw && sw.arguments.group === 'Zou' && sw.arguments.node === '日本 01 很长很长很长的名字节点名字' && /已切换到 日本 01/.test(await toastT()), JSON.stringify(TOOLS));
+		ok(`[${tag}] 点一下就换（手动切换 10 分钟内不会自动切换由路由器记）`, sw && sw.arguments.group === 'Zou' && sw.arguments.node === '日本 01 很长很长很长的名字节点名字' && /已切换到 日本 01/.test(await toastT()), JSON.stringify(TOOLS));
 		ok(`[${tag}] 换完马上标成正在用`, /日本 01/.test(await m.locator('.qnrow.cur').textContent()));
 		// 测不通的节点：先问
 		ST.nodeOk = false; const n0 = TOOLS.length;
 		await m.locator('[data-qn="美国 03"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 测不通的节点：先说清楚后果再问`, /这个节点测不通/.test(await page.locator('.modal').last().textContent()) && TOOLS.length === n0);
+		ok(`[${tag}] 测不通的节点：先说清楚后果再问`, /节点无法连接/.test(await page.locator('.modal').last().textContent()) && TOOLS.length === n0);
 		await page.locator('.modal').last().locator('[data-v="false"]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 取消就不换`, TOOLS.length === n0);
 		// 测延迟
@@ -76,7 +76,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 测延迟：测这个策略组`, TOOLS.some((t) => t.name === 'test_delay' && t.arguments.name === 'Zou'));
 		// 换策略组
 		await m.locator('[data-qg]').click(); await page.waitForTimeout(500);
-		ok(`[${tag}] 换看哪个策略组：只列能手动切换的`, (await page.locator('.modal').last().locator('[data-v="Media"]').count()) === 1 && (await page.locator('.modal').last().locator('[data-v="Auto"]').count()) === 0);
+		ok(`[${tag}] 换选择策略组：只列能手动切换的`, (await page.locator('.modal').last().locator('[data-v="Media"]').count()) === 1 && (await page.locator('.modal').last().locator('[data-v="Auto"]').count()) === 0);
 		await page.locator('.modal').last().locator('[data-v="Media"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 换一组：自动测新的这一组`, td('Media') === 1);
 		ok(`[${tag}] 换成 Media，下次打开还是它`, /Media/.test(await m.locator('[data-qg]').textContent()) && (await page.evaluate(() => localStorage.getItem('rp_qgrp'))) === 'Media');
@@ -96,7 +96,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 节点页：打开就测，同样的节点不重复测，自动选择的组不测`, td('Zou') === 1 && td('Media') === 0 && td('Auto') === 0, JSON.stringify(TOOLS.map((t) => t.arguments.name)));
 		ok(`[${tag}] 节点页：有「打开时自动测速」开关，默认开`, await page.isChecked('#pxAuto'));
 		const gap = await page.evaluate(() => { const h = document.querySelector('#p-proxy .hero').getBoundingClientRect(), a = document.querySelector('#aswSum'); return a.offsetParent ? a.getBoundingClientRect().top - h.bottom : 12; });
-		ok(`[${tag}] 「节点挂了自动换」那张不贴着上面的卡片`, gap >= 10, gap);
+		ok(`[${tag}] 「节点自动切换」那张不贴着上面的卡片`, gap >= 10, gap);
 		const card = page.locator('#pxList .grp').first(); if (!(await card.evaluate((e) => e.classList.contains('open')))) { await card.locator('[data-toggle]').first().evaluate((e) => e.click()); await page.waitForTimeout(500); }
 		ok(`[${tag}] 展开一组：节点之间的分隔线是直线（不用 border-top）`, await card.locator('.nodes .file').nth(1).evaluate((e) => getComputedStyle(e).borderTopWidth === '0px' && getComputedStyle(e, '::before').height === '1px'));
 		await card.screenshot({ path: path.join(SHOT, `pxauto-grp-${w}${dark ? '-dark' : ''}.png`) });

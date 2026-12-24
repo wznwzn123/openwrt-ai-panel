@@ -14,7 +14,7 @@ for (const d of [CFG, SB, RP, OC, R + '/etc/homeproxy/resources', R + '/etc/ssrp
 const rd = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
 const B0 = '# [cmcp-split] 路由器面板「分流」加的：开着绕过中国大陆时选了代理的软件和网站，不要改这一段', B1 = '# [cmcp-split] 到这里';
 const MARK = '# [cmcp-split]';
-// OpenClash：自定义规则（你自己的一行 + 分流的规则和规则集声明）、规则集文件、「不绕过」名单
+// OpenClash：自定义规则（自己的一行 + 分流的规则和规则集声明）、规则集文件、「不绕过」名单
 const CUSTOM = OC + '/openclash_custom_rules.list', PASS = OC + '/x_chnroute_pass.list', PASS6 = OC + '/x_chnroute6_pass.list';
 const CUST0 = `rule-providers:
   cmcp_sp_a0: ${MARK}
@@ -63,7 +63,7 @@ config shunt_rules 'Proxy'
 	option domain_list 'geosite:google'
 `);
 fs.writeFileSync(R + '/usr/share/passwall/rules/proxy_host', `mine.org\n${B0}\nopenai.com\n${B1}\n`);
-// PassWall 2：你自己的分流节点是主节点，里面多了面板的选项
+// PassWall 2：自己的分流节点是主节点，里面多了面板的选项
 fs.writeFileSync(CFG + '/passwall2', `config global
 	option node 'shunt1'
 
@@ -123,7 +123,7 @@ fs.writeFileSync(R + '/etc/homeproxy/resources/direct_list.txt', 'mine.cn\nbilib
 // SSR Plus+
 fs.writeFileSync(CFG + '/shadowsocksr', "config global\n\toption global_server 's1'\n\nconfig access_control\n\tlist lan_bp_ips '192.168.1.20'\n\tlist lan_bp_ips '192.168.1.99'\n");
 fs.writeFileSync(R + '/etc/ssrplus/white.list', 'mine.cn\nbilibili.com\n');
-// DHCP：面板给设备加的固定 IP + 你自己的
+// DHCP：面板给设备加的固定 IP + 自己的
 fs.writeFileSync(CFG + '/dhcp', "config dnsmasq\n\toption domainneeded '1'\n\nconfig host 'cmcp_sp_aaaaaaaaaa01'\n\toption mac 'aa:aa:aa:aa:aa:01'\n\toption ip '192.168.1.20'\n\toption cmcp_split '1'\n\nconfig host 'tv'\n\toption mac 'cc:cc:cc:cc:cc:cc'\n\toption ip '192.168.1.30'\n");
 // 面板记着加过什么
 fs.writeFileSync(E + '/split_px.json', JSON.stringify({ blk: { [PASS]: ['openai.com', 'chatgpt.com'], [PASS6]: ['openai.com'], pw_proxy_host: ['openai.com'] }, homeproxy: { lan_direct_mac_addrs: ['aa:aa:aa:aa:aa:01'], dl: ['bilibili.com'], mode0: 'disabled' }, shadowsocksr: { lan_bp_ips: ['192.168.1.20'], wl: ['bilibili.com'] } }));
@@ -156,9 +156,9 @@ try {
 	ok('清完：返回清了哪些插件', JSON.stringify(r.done) === JSON.stringify(['OpenClash', 'Nikki', 'PassWall', 'PassWall 2', 'HomeProxy', 'SSR Plus+']), JSON.stringify(r));
 	ok('要重启的只有改过、现在在跑的（回车默认不重启由卸载脚本问）', JSON.stringify(r.restart) === JSON.stringify(['openclash', 'passwall', 'homeproxy']) && r.rname === 'OpenClash、PassWall、HomeProxy', JSON.stringify(r));
 	const cu = rd(CUSTOM);
-	ok('OpenClash 自定义规则：分流的规则和规则集声明删掉，你自己的、MATCH 都在', !cu.includes(MARK) && !/cmcp_sp_|type: file|behavior: classical/.test(cu) && cu.includes('DOMAIN-SUFFIX,mine.com,DIRECT') && cu.includes('MATCH,Proxy') && cu.includes('  mine:\n    type: http'), cu);
+	ok('OpenClash 自定义规则：分流的规则和规则集声明删掉，自己的、MATCH 都在', !cu.includes(MARK) && !/cmcp_sp_|type: file|behavior: classical/.test(cu) && cu.includes('DOMAIN-SUFFIX,mine.com,DIRECT') && cu.includes('MATCH,Proxy') && cu.includes('  mine:\n    type: http'), cu);
 	ok('规则集文件：面板的删掉，你的留着', !fs.existsSync(RP + '/cmcp_sp_a0.yaml') && fs.existsSync(RP + '/mine.yaml'));
-	ok('「不绕过」名单：面板那一段删掉，你自己的留着', rd(PASS) === 'my.com\n', rd(PASS));
+	ok('「不绕过」名单：面板那一段删掉，自己的留着', rd(PASS) === 'my.com\n', rd(PASS));
 	ok('结尾那行被删了的名单：只删注释和面板记着的网址，不往后删', rd(PASS6) === '', rd(PASS6));
 	const nk = rd(CFG + '/nikki');
 	ok('Nikki：cmcp_sp_* 规则删掉，你的规则和 mixin 留着', !/cmcp_sp_/.test(nk) && /config rule 'mine'/.test(nk) && /option rule '1'/.test(nk), nk);
@@ -167,11 +167,11 @@ try {
 	ok('PassWall：面板的分流规则删掉，你的留着，清一下 IP 集合', !/shunt_rules 'cmcp_sp_0'/.test(pw) && /shunt_rules 'Proxy'/.test(pw) && /flush_set '1'/.test(pw), pw);
 	ok('PassWall 代理列表：面板那一段删掉', rd(R + '/usr/share/passwall/rules/proxy_host') === 'mine.org\n', rd(R + '/usr/share/passwall/rules/proxy_host'));
 	const pw2 = rd(CFG + '/passwall2');
-	ok('PassWall 2：你自己的分流节点留着，只删里面面板的选项和面板的规则', /nodes 'shunt1'/.test(pw2) && /option Proxy '_default'/.test(pw2) && !/cmcp_sp_/.test(pw2) && /option node 'shunt1'/.test(pw2), pw2);
+	ok('PassWall 2：自己的分流节点留着，只删里面面板的选项和面板的规则', /nodes 'shunt1'/.test(pw2) && /option Proxy '_default'/.test(pw2) && !/cmcp_sp_/.test(pw2) && /option node 'shunt1'/.test(pw2), pw2);
 	const hp = rd(CFG + '/homeproxy');
 	ok('HomeProxy：面板的路由规则、没人用的路由节点删掉；你设成默认出站的路由节点留着', !/routing_rule 'cmcp_sp_0'/.test(hp) && !/cmcp_rn_nd2/.test(hp) && /routing_node 'cmcp_rn_nd3'/.test(hp) && /routing_rule 'mine'/.test(hp), hp);
-	ok('HomeProxy：留着的说一声', (r.kept || []).some((x) => /HomeProxy 的路由节点「分流 美国 03」在别处用着/.test(x)), JSON.stringify(r.kept));
-	ok('HomeProxy 访问控制：只删面板加的设备；还有你自己的直连设备，代理模式不改回', /lan_direct_mac_addrs 'bb:bb:bb:bb:bb:bb'/.test(hp) && !/aa:aa:aa:aa:aa:01/.test(hp) && /lan_proxy_mode 'except_listed'/.test(hp), hp);
+	ok('HomeProxy：留着的说一声', (r.kept || []).some((x) => /HomeProxy 的路由节点「分流 美国 03」正在其他位置使用/.test(x)), JSON.stringify(r.kept));
+	ok('HomeProxy 访问控制：只删面板加的设备；还有自己的直连设备，代理模式不改回', /lan_direct_mac_addrs 'bb:bb:bb:bb:bb:bb'/.test(hp) && !/aa:aa:aa:aa:aa:01/.test(hp) && /lan_proxy_mode 'except_listed'/.test(hp), hp);
 	ok('HomeProxy 直连网址列表：只删面板加的', rd(R + '/etc/homeproxy/resources/direct_list.txt') === 'mine.cn\n');
 	const ssr = rd(CFG + '/shadowsocksr');
 	ok('SSR Plus+：访问控制、白名单只删面板加的', !/192\.168\.1\.20/.test(ssr) && /192\.168\.1\.99/.test(ssr) && rd(R + '/etc/ssrplus/white.list') === 'mine.cn\n', ssr);
@@ -181,25 +181,25 @@ try {
 	// 再跑一次：没有可清的
 	r = await cli({ CMCP_SP_RUNNING: 'openclash passwall homeproxy' });
 	ok('再跑一次：什么都不改、不用重启', r.done?.length === 0 && r.restart?.length === 0, JSON.stringify(r));
-	// 重装以后：看门狗的 split_check 看到 split.purged，按设置写回去、标「还没生效」
+	// 重装以后：看门狗的 split_check 看到 split.purged，按设置写回去、标「未生效」
 	r = await cgi('split_check', {}, { CMCP_SP_KIND: 'openclash' });
-	ok('重装后：分流规则写回 OpenClash，标「还没生效」，标记删掉', rd(CUSTOM).includes('RULE-SET,cmcp_sp_a0,DIRECT ' + MARK) && JSON.parse(rd(E + '/split.json')).pending === true && !fs.existsSync(E + '/split.purged'), rd(CUSTOM) + JSON.stringify(r));
+	ok('重装后：分流规则写回 OpenClash，标「未生效」，标记删掉', rd(CUSTOM).includes('RULE-SET,cmcp_sp_a0,DIRECT ' + MARK) && JSON.parse(rd(E + '/split.json')).pending === true && !fs.existsSync(E + '/split.purged'), rd(CUSTOM) + JSON.stringify(r));
 	// --purge：连固定 IP 一起删（只删面板加的）
 	r = await cli({ CMCP_PURGE: '1', CMCP_SP_RUNNING: '' });
 	const dh = rd(CFG + '/dhcp');
-	ok('--purge：面板加的固定 IP 删掉，你自己的留着，dnsmasq 重新读设置', !/cmcp_split/.test(dh) && /host 'tv'/.test(dh) && /dnsmasq reload/.test(rd(RUN)) && r.pin === 1, dh);
+	ok('--purge：面板加的固定 IP 删掉，自己的留着，dnsmasq 重新读设置', !/cmcp_split/.test(dh) && /host 'tv'/.test(dh) && /dnsmasq reload/.test(rd(RUN)) && r.pin === 1, dh);
 	ok('--purge：不留重装标记', !fs.existsSync(E + '/split.purged'));
 	// 老版 PassWall：主节点是 tcp_node，udp_node 也指着面板的分流节点 → 留着（不然 UDP 指着不存在的节点）
 	fs.writeFileSync(CFG + '/passwall', "config global\n\toption tcp_node 'cmcp_shunt'\n\toption udp_node 'cmcp_shunt'\n\nconfig nodes 'n1'\n\toption remarks '香港 01'\n\toption protocol 'vless'\n\nconfig nodes 'cmcp_shunt'\n\toption remarks '分流（路由器面板）'\n\toption protocol '_shunt'\n\toption default_node 'n1'\n\toption cmcp_sp_0 '_direct'\n\nconfig shunt_rules 'cmcp_sp_0'\n\toption remarks 'cmcp_sp_0'\n");
 	fs.writeFileSync(E + '/split.json', '{}');
 	r = await cli({ CMCP_SP_RUNNING: '' });
 	const pwo = rd(CFG + '/passwall');
-	ok('老版 PassWall：UDP 也指着面板的分流节点就留着它（只删里面面板的规则），说一声', /nodes 'cmcp_shunt'/.test(pwo) && /tcp_node 'cmcp_shunt'/.test(pwo) && !/cmcp_sp_0/.test(pwo) && (r.kept || []).some((k) => /PassWall 的「分流（路由器面板）」节点在别处用着/.test(k)), pwo + JSON.stringify(r));
+	ok('老版 PassWall：UDP 也指着面板的分流节点就留着它（只删里面面板的规则），说一声', /nodes 'cmcp_shunt'/.test(pwo) && /tcp_node 'cmcp_shunt'/.test(pwo) && !/cmcp_sp_0/.test(pwo) && (r.kept || []).some((k) => /PassWall 的「分流（路由器面板）」节点正在其他位置使用/.test(k)), pwo + JSON.stringify(r));
 	// 你在面板建的分流节点里加了自己的规则 → 留着
 	fs.writeFileSync(CFG + '/passwall', "config global\n\toption node 'cmcp_shunt'\n\nconfig nodes 'n1'\n\toption remarks '香港 01'\n\toption protocol 'vless'\n\nconfig nodes 'cmcp_shunt'\n\toption protocol '_shunt'\n\toption default_node 'n1'\n\toption Proxy 'n1'\n\nconfig shunt_rules 'Proxy'\n\toption remarks 'Proxy'\n");
 	fs.writeFileSync(E + '/split.json', '{}');
 	r = await cli({ CMCP_SP_RUNNING: '' });
-	ok('面板建的分流节点里有你自己加的规则：留着，主节点不换，说一声', /nodes 'cmcp_shunt'/.test(rd(CFG + '/passwall')) && /option node 'cmcp_shunt'/.test(rd(CFG + '/passwall')) && (r.kept || []).some((k) => /里有你自己加的规则/.test(k)), JSON.stringify(r));
+	ok('面板建的分流节点包含自定义规则：留着，主节点不换，说一声', /nodes 'cmcp_shunt'/.test(rd(CFG + '/passwall')) && /option node 'cmcp_shunt'/.test(rd(CFG + '/passwall')) && (r.kept || []).some((k) => /包含自定义规则/.test(k)), JSON.stringify(r));
 	// 卸载脚本：开头（服务停之前、文件删之前）清；在终端里才问要不要重启，回车默认不重启；插件名只认那六个
 	const un = fs.readFileSync(path.resolve('../uninstall.sh'), 'utf8');
 	const iPurge = un.indexOf('CMCP_CLI=split_purge'), iStop = un.indexOf('for s in cmcp-watchdog claude-mcp'), iRm = un.indexOf('rm -rf /usr/share/ucode/cmcp /www-claude-mcp');

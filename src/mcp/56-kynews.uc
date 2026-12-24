@@ -70,7 +70,7 @@ function kys_pull(L, px) {
 }
 P.kg_src = function() { let o = kys_get(), c = {}; for (let x in o.news) c[x.c] = 1; return { wx: o.wx, c: keys(c) }; };
 P.kg_news = function(a) {
-	let c = '' + (a?.c ?? 'top'); if (!KYS_C[c]) die('没有这个分类');
+	let c = '' + (a?.c ?? 'top'); if (!KYS_C[c]) die('分类不存在');
 	let L = filter(kys_get().news, (x) => x.c == c), now = time(), age = (x) => now - (stat(KYS_D + '/' + x.id + '.json')?.mtime ?? 0);
 	if (!length(L)) die('这个分类暂不提供');
 	let old = filter(L, (x) => age(x) > (a?.fresh === true ? 60 : 600));

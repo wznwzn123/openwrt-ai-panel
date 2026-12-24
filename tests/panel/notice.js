@@ -5,12 +5,12 @@ const R = []; const ok = (n, c, x) => R.push((c ? '✓ ' : '✗ ') + n + (c ? ''
 let SEEN = { t: T - 3 * 3600e3, pop: [] }, SEENCALLS = [], UPDNEW = true;
 const ANN = [{ id: 'abcdefghij', title: '4.0 发布了', body: '面板里新加了「通知」：路由器的故障、公告、更新、反馈进度都在一个地方。\n第二行说明\n第三行说明', level: 'important', at: T - 3600e3, upd: T - 3600e3 },
 	{ id: 'bcdefghijk', title: '今晚 2 点维护', body: '官网维护 10 分钟，家里上网不受影响。', level: 'normal', at: T - 2 * 864e5, upd: T - 2 * 864e5 }];
-const EV = [{ t: S - 600, lvl: 'err', kind: 'clash', msg: 'OpenClash 停了，已自动重启', detail: '内存不够，被系统结束了', from: 0, to: 0 }, { t: S - 500, lvl: 'ok', kind: 'clash', msg: 'OpenClash 恢复正常', detail: '', from: 0, to: 0 },
+const EV = [{ t: S - 600, lvl: 'err', kind: 'clash', msg: 'OpenClash 停了 已自动重启', detail: '内存不足，被系统结束了', from: 0, to: 0 }, { t: S - 500, lvl: 'ok', kind: 'clash', msg: 'OpenClash 恢复正常', detail: '', from: 0, to: 0 },
 	{ t: S - 5 * 3600, lvl: 'info', kind: 'newdev', msg: '新设备连上了：iPhone', detail: '192.168.1.23', from: 0, to: 0 }, { t: S - 864e5 / 1000 * 3, lvl: 'warn', kind: 'dns', msg: 'DNS 解析慢', detail: '', from: 0, to: 0 }];
 const FB = [{ code: 'K7F2Q9AB', kind: '问题反馈', text: '节点页打不开', at: T - 2 * 864e5, state: 'fixed', stage: 3, ackAt: T - 1.5 * 864e5, done: 1, doneAt: T - 7200e3, reply: '修好了', updated: T - 7200e3, seen: T - 7200e3, history: [{ at: T - 7200e3, st: 'fixed', note: '修好了，升级到 4.0 就行' }] }];
 const CLOUD = { now: T, s: { state: 'ok', since: T - 864e5, msg: '一切正常' }, label: { ok: '一切正常' }, r: { last: T - 30e3 }, t: null, probe: null,
 	events: [{ t: T - 7 * 3600e3, lvl: 'err', kind: 'cloud', msg: '路由器断电或死机：平板还在报告', detail: '' }, { t: T - 6.5 * 3600e3, lvl: 'ok', kind: 'cloud', msg: '恢复正常（离线共 30 分钟）', detail: '' }],
-	notes: [{ t: T - 864e5 - 3600e3, title: '✅ 托管服务已续期', body: '续了 90 天，到期时间 2027-02-12。', tag: 'svc', lvl: 'ok' }] };
+	notes: [{ t: T - 864e5 - 3600e3, title: '✅ 托管服务已续期', body: '续了 90 天 到期时间 2027-02-12。', tag: 'svc', lvl: 'ok' }] };
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { const u = new URL(req.url, 'http://x');
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, ''), a = body.params || {};
 		let r;
@@ -50,7 +50,7 @@ const OUT = path.join(__dirname, 'shots');
 		await p.screenshot({ path: path.join(OUT, 'nt-pop' + sfx + '.png') });
 		// 点外面关掉（没点「知道了」）：这条还留在通知页的「待处理」里
 		await p.mouse.click(8, 8); await p.waitForTimeout(400);
-		ok('点外面关掉公告：不算「知道了」', !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.ack));
+		ok('点外面关掉公告 不算「知道了」', !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.ack));
 		const badge = await p.textContent('#bellN');
 		// 3 小时以内的：2 条路由器事件 + 公告 + 反馈修好 + 路由器新版本 + App 新版本 = 6
 		ok('铃铛上的数字：3 小时内的新通知 5 条（App 新版本是昨天发的）', !(await p.isHidden('#bellN')) && badge === '5', badge);
@@ -89,7 +89,7 @@ const OUT = path.join(__dirname, 'shots');
 		// 6.0 第 93 项：顶部写现在的状态和近 7 天具体出了什么事
 		ok('顶部：运行正常', (await p.textContent('#ntHead')) === '运行正常', await p.textContent('#ntHead'));
 		const sum = await p.textContent('#ntSum');
-		ok('近 7 天：按种类写具体次数，恢复了的说清楚', /^近 7 天/.test(sum) && /OpenClash 停止 1 次，已自动重启/.test(sum) && /路由器断电或死机 1 次，已恢复/.test(sum) && /DNS 出问题 1 次/.test(sum), sum);
+		ok('近 7 天：按种类写具体次数，恢复了的说清楚', /^近 7 天/.test(sum) && /OpenClash 停止 1 次 已自动重启/.test(sum) && /路由器断电或死机 1 次 已恢复/.test(sum) && /DNS 出问题 1 次/.test(sum), sum);
 		ok('7 天健康条：7 格，今天在最后', (await p.locator('#ntStrip .ntbars button').count()) === 7 && /今天$/.test(await p.textContent('#ntStrip .ntdays')));
 		// 待处理
 		const pend = await p.$$eval('#ntPin .ntact b', (bs) => bs.map((b) => b.textContent));
@@ -98,9 +98,9 @@ const OUT = path.join(__dirname, 'shots');
 		ok('待处理里的不在时间线里重复', !(await p.textContent('#ntList')).includes('新版本 v4.0.0') && !(await p.textContent('#ntList')).includes('4.0 发布了'));
 		// 时间线
 		const mg = p.locator('#ntList .ntev', { hasText: 'OpenClash 停止' });
-		ok('同一件事合成一条：标题写多久、已自动重启，下面写原因，带两个时间', (await mg.count()) === 1 && /OpenClash 停止 1 分[^，]*，已自动重启/.test(await mg.locator('b').textContent()) && /内存不够，被系统结束了/.test(await mg.textContent()) && (await mg.locator('.ntmg span').count()) === 2, await mg.textContent());
+		ok('同一件事合成一条：标题写多久、已自动重启，下面写原因，带两个时间', (await mg.count()) === 1 && /OpenClash 停止 1 分[^，]* 已自动重启/.test(await mg.locator('b').textContent()) && /内存不足，被系统结束了/.test(await mg.textContent()) && (await mg.locator('.ntmg span').count()) === 2, await mg.textContent());
 		ok('合并后不再单独出现「停了」「恢复」两条', (await p.locator('#ntList .ntev').filter({ hasText: 'OpenClash 恢复正常' }).count()) === 0 && (await p.locator('#ntList .ntev').filter({ hasText: '已自动重启' }).count()) === 1);
-		ok('断电合成一条：写多久、已恢复，原因是冒号后面那段', /路由器断电或死机 30 分[^，]*，已恢复/.test(await p.textContent('#ntList')) && /平板还在报告/.test(await p.textContent('#ntList')));
+		ok('断电合成一条：写多久、已恢复，原因是冒号后面那段', /路由器断电或死机 30 分[^，]* 已恢复/.test(await p.textContent('#ntList')) && /平板还在报告/.test(await p.textContent('#ntList')));
 		ok('公告、托管带小标签；托管标题去掉了表情', /公告今晚 2 点维护/.test(await p.textContent('#ntList')) && /托管托管服务已续期/.test(await p.textContent('#ntList')) && !(await p.textContent('#ntList')).includes('✅'));
 		ok('按天分组：今天、昨天…', /今天/.test(await p.textContent('#ntList')) && /昨天|月/.test(await p.textContent('#ntList')));
 		ok('今天的写「几分钟前」', /分钟前/.test(await mg.locator('.nttm').textContent()));
@@ -109,16 +109,16 @@ const OUT = path.join(__dirname, 'shots');
 		ok('通知页排版不重叠、不超出' + sfx, !(await overlap(p, '#p-notice .nthero > *, .ntqb button, .ntact, .ntact .ntbtns > *, .ntday, .ntev > *, .ntmg > *')), await overlap(p, '#p-notice .nthero > *, .ntqb button, .ntact, .ntact .ntbtns > *, .ntday, .ntev > *, .ntmg > *'));
 		ok('没有横向滚动' + sfx, (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 		await p.screenshot({ path: path.join(OUT, 'nt-page' + sfx + '.png'), fullPage: true });
-		// 重要公告：看全文、知道了
+		// 重要公告 看全文、知道了
 		const ac = p.locator('#ntPin .ntact', { hasText: '4.0 发布了' });
 		// 用户 11/27：点公告直接弹出公告卡片
 		await ac.locator('[data-pa="annfull"]').click(); await p.waitForTimeout(400);
-		ok('重要公告：点「看全文」弹出这条公告（标题、全文）', await p.isVisible('.modal[data-annv]') && /4\.0 发布了/.test(await p.textContent('.modal[data-annv]')) && /第三行说明/.test(await p.textContent('.modal[data-annv]')));
+		ok('重要公告 点「看全文」弹出这条公告（标题、全文）', await p.isVisible('.modal[data-annv]') && /4\.0 发布了/.test(await p.textContent('.modal[data-annv]')) && /第三行说明/.test(await p.textContent('.modal[data-annv]')));
 		await p.click('.modal[data-annv] [data-v="close"]'); await p.waitForTimeout(700);
 		ok('在弹窗里点「知道了」：记到路由器，移到下面的时间线', SEENCALLS.some((x) => x.ack === 'abcdefghij') && !(await p.textContent('#ntPin')).includes('4.0 发布了') && /重要4\.0 发布了/.test(await p.textContent('#ntList')));
 		const an = p.locator('#ntList .ntev', { hasText: '4.0 发布了' });
 		await an.click(); await p.waitForTimeout(400);
-		ok('时间线里的公告：点一下弹出这条公告', await p.isVisible('.modal[data-annv]') && /第三行说明/.test(await p.textContent('.modal[data-annv]')));
+		ok('时间线里的公告 点一下弹出这条公告', await p.isVisible('.modal[data-annv]') && /第三行说明/.test(await p.textContent('.modal[data-annv]')));
 		await p.click('.modal[data-annv] [data-v="close"]'); await p.waitForTimeout(400);
 		// 点健康条的某一天：跳到那天
 		await p.locator('#ntStrip .ntbars button').last().click(); await p.waitForTimeout(500);
@@ -183,13 +183,13 @@ const OUT = path.join(__dirname, 'shots');
 		await p.click('#bellBtn'); await p.waitForTimeout(900);
 		ok('没弹的在「通知」里都看得到，不放进「待处理」', (await p.textContent('#ntList')).includes('十天前的重要公告') && (await p.textContent('#ntList')).includes('前天的重要公告') && !(await p.textContent('#ntPin')).includes('重要公告'), await p.textContent('#ntPin'));
 		await c.close(); }
-	// 装好以后发的重要公告：每条都弹；装好超过一天、一条都没弹过的，也不补弹以前的
+	// 装好以后发的重要公告 每条都弹；装好超过一天、一条都没弹过的，也不补弹以前的
 	SEEN = { t: T, since: T - 5 * 864e5, pop: [] }; SEENCALLS = [];
 	{ const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.clock.install();
 		await p.goto('http://localhost:8155/panel/'); await p.clock.runFor(9000); await p.waitForTimeout(600); const t1 = await p.textContent('.modal[data-ann]'); await p.click('.modal[data-ann] [data-v="close"]'); await p.waitForTimeout(500);
 		for (let i = 0; i < 4 && !(await p.isVisible('.modal[data-ann]')); i++) { await p.clock.runFor(75000); await p.waitForTimeout(600); }
 		const t2 = (await p.isVisible('.modal[data-ann]')) ? await p.textContent('.modal[data-ann]') : ''; if (t2) await p.click('.modal[data-ann] [data-v="close"]'); await p.waitForTimeout(500); await p.clock.runFor(150000); await p.waitForTimeout(600);
-		ok('装好以后发的重要公告：每条都弹一次；装好之前的不弹', t1 !== t2 && [t1, t2].every((x) => /4\.0 发布了|前天的重要公告/.test(x)) && !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.pop === 'cdefghijkm'), t1 + ' | ' + t2 + JSON.stringify(SEENCALLS));
+		ok('装好以后发的重要公告 每条都弹一次；装好之前的不弹', t1 !== t2 && [t1, t2].every((x) => /4\.0 发布了|前天的重要公告/.test(x)) && !(await p.isVisible('.modal[data-ann]')) && !SEENCALLS.some((x) => x.pop === 'cdefghijkm'), t1 + ' | ' + t2 + JSON.stringify(SEENCALLS));
 		await c.close(); }
 	ANN.splice(ANN.findIndex((x) => x.id === 'defghijkmn'), 1);
 	// 从老版本升上来的（没有 since）：照旧，没弹过的重要公告都弹（弹过的记着，不会重弹）

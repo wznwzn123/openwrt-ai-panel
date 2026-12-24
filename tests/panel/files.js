@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => { const chunks = []; req.on('data
 			if (a.op === 'get') r = { ok: true, msgs: S.msgs.filter((x) => x.s > (a.after || 0)), uu: 0, seq: S.seq, hosted: true, none: false, blocked: false, adminSeen: 0, files: true };
 			else if (a.op === 'peek') r = { ok: true, uu: 0, seq: S.seq };
 			else if (a.op === 'up') {
-				if (a.size > 200 * 1024 * 1024) err = '太大了：最大 200MB';
+				if (a.size > 200 * 1024 * 1024) err = '文件过大 最大 200MB';
 				else { const id = 'u' + Math.random().toString(36).slice(2, 12); S.ups[id] = { name: a.name, size: a.size, type: a.type, ctx: a.ctx, got: 0 }; r = { ok: true, url: BASE + '/api/up/' + id, part: PART, n: Math.ceil(a.size / PART), id: 'x' }; }
 			} else if (a.op === 'send') {
 				S.sends.push(a);
@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => { const chunks = []; req.on('data
 				S.msgs.push(msg); r = { ok: true, msg, hosted: true };
 			}
 		} else if (m === 'svc_info') r = { hosted: true, exp: Date.now() + 30 * 864e5, files: true };
-		else if (m === 'feedback_diag') r = { text: '面板版本：5.2.0', hosted: true };
+		else if (m === 'feedback_diag') r = { text: '面板版本 5.2.0', hosted: true };
 		else if (m === 'feedback') { S.fbs.push(a); r = { ok: true, sent: 'hub', images: 0 }; }
 		else if (m === 'notices') r = { now: Math.round(Date.now() / 1000), ann: [ANN], annAt: 0, annFail: false, events: [], fb: [], hosted: true, seen: { t: Date.now() + 864e5, pop: [] }, chat: { at: Math.round(Date.now() / 1000), uu: 0, seq: S.seq } };
 		else r = respond(m, a);
@@ -109,10 +109,10 @@ const LAY = '.chrow, .chbub, .chbox, .chin > *:not(.hidden), #chAtts .att';
 		// 上传失败：显示原因，不让发
 		S.failPut = true;
 		await p.setInputFiles('#chAny', FX.pdf); await p.waitForTimeout(1500);
-		ok('上传失败：附件上写清楚原因' + sfx, /没传上：上传票过期了/.test(await p.textContent('#chAtts')));
+		ok('上传失败：附件上写清楚原因' + sfx, /上传失败 上传票过期了/.test(await p.textContent('#chAtts')));
 		const before = S.sends.length;
 		await p.fill('#chText', '再试'); await p.click('#chSend'); await p.waitForTimeout(600);
-		ok('有文件没传上：不发，提示去掉它' + sfx, S.sends.length === before);
+		ok('有文件上传失败 不发，提示去掉它' + sfx, S.sends.length === before);
 		await p.locator('#chAtts [data-rm]').click(); S.failPut = false;
 		// 太大的文件：选的时候就拦住（不会去领上传票）
 		await p.evaluate(() => { const dt = new DataTransfer(); const f = new File(['x'], 'big.zip'); Object.defineProperty(f, 'size', { value: 201 * 1024 * 1024 }); dt.items.add(f); const i = document.getElementById('chAny'); i.files = dt.files; i.dispatchEvent(new Event('change')); });

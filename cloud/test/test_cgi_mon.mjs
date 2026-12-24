@@ -37,7 +37,7 @@ r = await cgi('mon');
 ok('第二次：CPU 使用率 = 1 - 空闲增量 / 总增量（400 / 1000 = 40%）', r.result && r.result.cpu === 40, JSON.stringify(r.result));
 fs.rmSync(R + '/proc/sys', { recursive: true, force: true });
 r = await cgi('mon');
-ok('没有连接跟踪：连接数是空，不报错', r.result && r.result.conn === null && r.result.conn_max === null);
+ok('无连接跟踪：连接数是空，不报错', r.result && r.result.conn === null && r.result.conn_max === null);
 fs.rmSync('/tmp/cmcp_moncpu.json', { force: true });
 fs.rmSync(E, { recursive: true, force: true });
 let fail = 0;

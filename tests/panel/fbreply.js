@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	// 2 处理好了、写了回复：弹一次
 	LIST = [{ code: 'K7F2Q9AB', at: Date.now() - 2 * 86400e3, done: 1, reply: '是首页卡片的问题。\n已经在 v3.1.0 修好，点「一键更新」就行。', replyAt: Date.now() - 3600e3, updated: Date.now() - 3600e3, seen: 0, track: 'https://yrlove520.com/r/K7F2Q9AB' }];
 	f0 = FBN; ({ ctx, page, errs } = await open(false)); await popped(page, f0);
-	ok('修好了：打开面板提示「你反馈的问题修好了」', await page.isVisible('.modal[data-fbr]') && /你反馈的问题修好了/.test(await page.textContent('.modal[data-fbr]')));
+	ok('修好了：打开面板提示「你反馈的问题已修复」', await page.isVisible('.modal[data-fbr]') && /你反馈的问题已修复/.test(await page.textContent('.modal[data-fbr]')));
 	ok('进度条：只有三段文字「反馈成功 / 开发人员已收到 / 已修复」，三段都亮', (await page.textContent('.modal[data-fbr] .fsteps')).replace(/[✓✕\d\s]/g, '') === '反馈成功开发人员已收到已修复' && (await page.locator('.modal[data-fbr] .fsteps > .on').count()) === 3, await page.textContent('.modal[data-fbr] .fsteps'));
 	const txt = await page.textContent('.modal[data-fbr]');
 	ok('提示里有编号和开发者的回复（换行保留）', /K7F2Q9AB/.test(txt) && /已经在 v3\.1\.0 修好/.test(txt) && await page.evaluate(() => getComputedStyle(document.querySelector('.modal[data-fbr] [data-txt]')).whiteSpace) === 'pre-wrap', txt);
@@ -83,13 +83,13 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	ok('点「知道了」关掉', !(await page.isVisible('.modal[data-fbr]')));
 	await ctx.close();
 	// 4a 无法修复：如实提示，第三段变成「无法修复」，带原因；看过以后不再问
-	const NOFX = [{ code: 'NOFX2345', at: Date.now() - 86400e3, done: 0, nofix: 1, stage: 3, ackAt: Date.now() - 7200e3, reply: '这是固件自带的 opkg 的问题，面板这边改不了。\n换成 Kwrt 稳定版以后可以再试一次。', updated: Date.now() - 600e3, seen: 0, track: 'https://yrlove520.com/r/NOFX2345' }]; SEEN = [];
+	const NOFX = [{ code: 'NOFX2345', at: Date.now() - 86400e3, done: 0, nofix: 1, stage: 3, ackAt: Date.now() - 7200e3, reply: '这是固件自带的 opkg 的问题，面板这边改不了。\n换成 Kwrt 稳定版以后可以重试。', updated: Date.now() - 600e3, seen: 0, track: 'https://yrlove520.com/r/NOFX2345' }]; SEEN = [];
 	for (const dark of [false, true]) {
 		LIST = NOFX.map((x) => ({ ...x }));
 		f0 = FBN; ({ ctx, page, errs } = await open(dark)); await popped(page, f0);
 		const tx = await page.textContent('.modal[data-fbr]').catch(() => '');
 		if (!dark) {
-			ok('无法修复：提示「你反馈的问题暂时没法修复」，写着原因', /暂时没法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
+			ok('无法修复：提示「你反馈的问题暂时无法修复」，写着原因', /暂时没法修复/.test(tx) && /开发者说明的原因/.test(tx) && /面板这边改不了/.test(tx), tx);
 			ok('无法修复：进度条第三段是红色的「✕ 无法修复」，没有「已修复」', (await page.textContent('.modal[data-fbr] .fsteps .bad')) === '无法修复' && (await page.locator('.modal[data-fbr] .fsteps .bad i svg .tk').count()) === 2 && !/已修复/.test(await page.textContent('.modal[data-fbr] .fsteps')));
 			ok('无法修复：看过以后编号不再问', SEEN.length === 1 && SEEN[0].code === 'NOFX2345' && SEEN[0].done === 1, JSON.stringify(SEEN));
 			ok('无法修复弹窗：排版不重叠', (await noOverlap(page, '.modal[data-fbr]')) === '', await noOverlap(page, '.modal[data-fbr]'));
@@ -141,7 +141,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		await page.click('.modal[data-fbsent] [data-track]'); await page.waitForTimeout(1500);
 		ok('发送成功卡片：「查看处理进度」到面板里的「我的反馈」', !(await page.isVisible('.modal[data-fbsent]')) && await page.isVisible('#p-myfb'));
 	} else {
-		ok('深色模式：发送成功卡片排版不重叠', (await noOverlap(page, '.modal[data-fbsent]')) === '', await noOverlap(page, '.modal[data-fbsent]'));
+		ok('深色模式 发送成功卡片排版不重叠', (await noOverlap(page, '.modal[data-fbsent]')) === '', await noOverlap(page, '.modal[data-fbsent]'));
 		await page.click('.modal[data-fbsent] [data-v="close"]'); await page.waitForTimeout(400);
 		ok('点「好的」关掉', !(await page.isVisible('.modal[data-fbsent]')));
 	}
@@ -194,7 +194,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 			ok('我的反馈：单独一页（标题「我的反馈」），侧边栏「消息与帮助」里有入口', (await pg.textContent('#pageTitle')) === '我的反馈' && await pg.locator('#sidenav [data-g="消息与帮助"] button[data-p="myfb"]').count() === 1);
 			ok('打开这一页：马上重新问路由器（不用缓存）', FBP.some((a) => a.force === true), JSON.stringify(FBP));
 			const pills = await pg.$$eval('#myfbList .fbitem .fbpill i', (e) => e.map((x) => x.textContent));
-			ok('每条的状态：已修复 / 无法修复 / 开发人员已收到 / 等开发人员查看', pills.join('|') === '已修复|无法修复|开发人员已收到|等开发人员查看', pills.join('|'));
+			ok('每条的状态 已修复 / 无法修复 / 开发人员已收到 / 等待开发人员查看', pills.join('|') === '已修复|无法修复|开发人员已收到|等待开发人员查看', pills.join('|'));
 			const stg = await pg.$$eval('#myfbList .fsteps', (e) => e.map((x) => x.dataset.stage + (x.querySelector('.bad') ? 'x' : '')));
 			ok('每条的进度条：3 / 3（无法修复）/ 2 / 1', stg.join(',') === '3,3x,2,1', stg.join(','));
 			ok('有新进展、还没看过的标「新」', (await pg.locator('#myfbList .fbpill em').count()) === 2 && await pg.locator('[data-fbi="NOFX2345"] .fbpill em').count() === 1 && await pg.locator('[data-fbi="K7F2Q9AB"] .fbpill em').count() === 0);
@@ -214,7 +214,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 			await pg.click('[data-fbi="ACKD2345"] [data-cc]'); await pg.waitForTimeout(300);
 			ok('列表里点「复制」复制那一条的编号', (await pg.evaluate(() => navigator.clipboard.readText())) === 'ACKD2345');
 			const [pop] = await Promise.all([ctx2.waitForEvent('page', { timeout: 3000 }).catch(() => null), pg.click('[data-fbi="NOFX2345"] [data-web]')]);
-			ok('「在网页上看」打开官网 /r/编号', pop && /\/r\/NOFX2345$/.test(pop.url()), pop && pop.url()); if (pop) await pop.close();
+			ok('「在网页中查看」打开官网 /r/编号', pop && /\/r\/NOFX2345$/.test(pop.url()), pop && pop.url()); if (pop) await pop.close();
 			await pg.click('#myfbNew'); await pg.waitForTimeout(800);
 			ok('「发新反馈」打开发反馈的窗口', await pg.isVisible('.modal textarea'));
 			await pg.evaluate(() => document.querySelector('.modal [data-v="close"], .modal .sheethead button')?.click()); await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);

@@ -17,7 +17,7 @@ function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'pf_list') return { list: S.list, wan: { ip: S.inner ? '100.72.3.4' : '58.33.1.2', inner: S.inner }, lan: '192.168.5.1/24', reserved: [{ port: 80, what: '路由器网页后台' }, { port: 906, what: '面板' }, { port: 22, what: 'SSH' }], pending: null };
 	if (m === 'pf_set') {
-		if (p.ext === '80') throw new Error('不能转发 80 端口：路由器网页后台要用');
+		if (p.ext === '80') throw new Error('不能转发 80 端口 路由器网页后台要用');
 		if (p.op === 'add') S.list.push({ id: 'cmcp_pf_abc123', name: p.name || p.ip + ' ' + p.ext, proto: p.proto === 'both' ? 'tcp udp' : p.proto, ext: p.ext, ip: p.ip, port: p.port || p.ext, on: true, mine: true, edit: true });
 		if (p.op === 'del') S.list = S.list.filter((x) => x.id !== p.id);
 		if (p.op === 'on' || p.op === 'off') S.list.find((x) => x.id === p.id).on = p.op === 'on';
@@ -50,13 +50,13 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('列表：三条，名字、协议 外部端口 → 设备名 IP:端口' + T, (await rows.count()) === 3 && /NAS/.test(await rows.nth(0).textContent()) && /TCP 5000 → 群晖\s*$/.test(await rows.nth(0).textContent()) && /UDP 27015-27020 → 192\.168\.5\.30/.test(await rows.nth(1).textContent()), await rows.nth(0).textContent());
 		ok('开关：开着的打勾，关着的不打勾' + T, (await rows.nth(0).locator('input').isChecked()) && !(await rows.nth(1).locator('input').isChecked()));
 		const wan = await page.textContent('#pfWan');
-		ok(S.inner ? '外网地址是内网地址：说清楚从外面连不进来' + T : '外网地址' + T, S.inner ? /外网地址是内网地址/.test(wan) && /连不进来/.test(wan) : /58\.33\.1\.2/.test(wan), wan);
+		ok(S.inner ? '没有公网 IP：说清楚从外面连不进来' + T : '外网地址' + T, S.inner ? /没有公网 IP/.test(wan) && /连不进来/.test(wan) : /58\.33\.1\.2/.test(wan), wan);
 		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await page.screenshot({ path: path.join(SHOT, `pf-${w}${dark ? '-dark' : ''}.png`) });
 		// 添加
 		await page.click('#pfAdd'); await W(500);
 		let m = page.locator('.modal').last();
-		ok('添加：设备能从局域网设备里选；写着哪些端口不能用' + T, (await m.locator('datalist option').count()) === 3 && /不能用：80、906、22/.test(await m.textContent()));
+		ok('添加：设备能从局域网设备里选；写着哪些端口不能用' + T, (await m.locator('datalist option').count()) === 3 && /不可用 80、906、22/.test(await m.textContent()));
 		const bb = await m.locator('.modalbox').boundingBox();
 		ok('添加卡片在屏幕里' + T, bb && bb.x >= 0 && bb.x + bb.width <= w + 1);
 		await page.screenshot({ path: path.join(SHOT, `pf-add-${w}${dark ? '-dark' : ''}.png`) });
@@ -68,7 +68,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await m.locator('[data-v="save"]').click(); await W(800);
 		ok('保存：传给路由器（名字、设备、端口、协议）' + T, S.calls.some((c) => c.m === 'pf_set' && c.p.op === 'add' && c.p.name === '摄像头' && c.p.ip === '192.168.5.50' && c.p.ext === '8080' && c.p.port === '80' && c.p.proto === 'tcp'));
 		const ng = page.locator('.modal[data-ng]');
-		ok('弹「保留新的端口转发？」卡片，带倒数' + T, (await ng.count()) === 1 && /保留新的端口转发/.test(await ng.textContent()) && /秒后改回原来的/.test(await ng.textContent()));
+		ok('弹「保留新的端口转发？」卡片，带倒数' + T, (await ng.count()) === 1 && /保留新的端口转发/.test(await ng.textContent()) && /秒后恢复原来的设置/.test(await ng.textContent()));
 		await page.screenshot({ path: path.join(SHOT, `pf-keep-${w}${dark ? '-dark' : ''}.png`) });
 		await ng.locator('[data-keep]').click(); await W(1200);
 		ok('点「保留」：告诉路由器，提示「已保留」，列表多一条' + T, S.calls.some((c) => c.m === 'net_confirm') && /已保留/.test(await page.textContent('#toast')) && (await rows.count()) === 4);

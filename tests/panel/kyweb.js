@@ -7,9 +7,9 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms)); let S; const reset = (x
 const kg = () => ({ say: [], first: true, ai: true, city: S.city, av: null, me: null, cmds: {}, shell: true });
 function api(m, p) {
 	switch (m) {
-	case 'kg_get': return kg(); case 'kg_set': if (S.role) throw new Error('只有主账号能改'); if ('city' in p) S.city = p.city; return kg(); case 'kg_faq': return S.faq || { none: true }; case 'kg_src': return S.src || { wx: { f: 'https://api.open-meteo.com/v1/forecast', g: 'https://geocoding-api.open-meteo.com/v1/search' }, c: ['top', 'now', 'world', 'tech', 'hk', 'fin', 'soc'] };
+	case 'kg_get': return kg(); case 'kg_set': if (S.role) throw new Error('仅主账号可以修改'); if ('city' in p) S.city = p.city; return kg(); case 'kg_faq': return S.faq || { none: true }; case 'kg_src': return S.src || { wx: { f: 'https://api.open-meteo.com/v1/forecast', g: 'https://geocoding-api.open-meteo.com/v1/search' }, c: ['top', 'now', 'world', 'tech', 'hk', 'fin', 'soc'] };
 	case 'kg_news': { if (S.nwDown) return { c: p.c, l: [], bad: ['中国新闻网'] }; const d = (m) => new Date(Date.now() - m * 6e4).toUTCString(), T = { top: '要闻', now: '最新', world: '国际', tech: '科技', hk: '港台' }[p.c]; return { c: p.c, bad: p.c === 'world' ? ['香港电台'] : [], l: [{ t: '一周以前的旧新闻不应该出现', u: 'https://www.chinanews.com.cn/old', d: d(20000), s: '中国新闻网' }, ...Array.from({ length: 14 }, (_, i) => ({ t: i === 1 ? '<img src=x onerror="window.__xss=1"> 标题里带网页代码的一条很长很长的新闻标题用来看手机上换行好不好看' : T + '新闻标题第 ' + (i + 1) + ' 条 这里是标题的后半句', u: i === 2 ? 'javascript:alert(1)' : 'https://www.chinanews.com.cn/gn/' + i + '.shtml', d: i === 13 ? '' : d(i * 40 + 0.2), s: i % 3 ? '中国新闻网' : '香港电台' })), { t: T + '新闻标题第 1 条 这里是标题的后半句', u: 'https://x.y/', d: d(3), s: '重复' }] }; }
-	case 'aic_get': if (S.role) throw new Error('只有主账号能用'); return { cur: S.cur, list: S.list, cap: 1e6, use: 0, mode: 'ask', shell: true, hist: [], run: null, hosted: false };
+	case 'aic_get': if (S.role) throw new Error('仅主账号可以使用'); return { cur: S.cur, list: S.list, cap: 1e6, use: 0, mode: 'ask', shell: true, hist: [], run: null, hosted: false };
 	case 'aic_send': S.sent = p; return { cid: 'conv000001', n: 1 }; case 'aic_poll': return { on: false, use: 1, n: 2, l: [{ r: 'u', t: 'x' }, { r: 'a', t: '好的。', m: 'deepseek-flash', rm: 'deepseek-flash' }].slice(p.after || 0), live: null, step: null, ask: null };
 	}
 	return undefined;

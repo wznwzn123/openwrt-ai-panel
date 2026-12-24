@@ -50,18 +50,18 @@ try {
 	// 共享
 	r = await cgi('svcsw_set', { smb: { on: true } });
 	ok('开共享：开机自启 + 启动', r.result?.smb?.on === true && r.result.smb.run === true && /samba4 enable/.test(log()) && /samba4 restart/.test(log()));
-	ok('新共享：只能 /mnt、/media 下面', /只能共享/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'etc', path: '/etc' } } }))));
-	ok('新共享：不能用 .. 跳出去', /只能共享/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'x', path: '/mnt/../etc' } } }))));
-	ok('新共享：文件夹要存在', /没有这个文件夹/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'x', path: '/mnt/sdz9' } } }))));
-	ok('新共享：名字不能有符号', /名字不对/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'a/b', path: '/mnt/sda1' } } }))));
-	ok('新共享：名字不能重复', /已经有叫/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'SHARE', path: '/mnt/sda1' } } }))));
+	ok('新共享：只能 /mnt、/media 下面', /仅支持共享/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'etc', path: '/etc' } } }))));
+	ok('新共享：不能用 .. 跳出去', /仅支持共享/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'x', path: '/mnt/../etc' } } }))));
+	ok('新共享：文件夹要存在', /文件夹不存在/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'x', path: '/mnt/sdz9' } } }))));
+	ok('新共享：名字不能有符号', /名字无效/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'a/b', path: '/mnt/sda1' } } }))));
+	ok('新共享：名字不能重复', /已存在「/.test(err(await cgi('svcsw_set', { smb: { add: { name: 'SHARE', path: '/mnt/sda1' } } }))));
 	fs.writeFileSync(LOG, '');
 	r = await cgi('svcsw_set', { smb: { add: { name: '电影', path: '/mnt/sda1/电影/', ro: true } } });
 	const sh = r.result?.smb?.shares?.find((x) => x.name === '电影');
 	ok('新共享：写进配置，只读、不用密码，重新加载', sh && sh.path === '/mnt/sda1/电影' && sh.ro === true && sh.guest === true && /samba4 reload/.test(log()) && /guest_ok 'yes'/.test(rd(CFG + '/samba4')), JSON.stringify(r).slice(0, 300));
 	r = await cgi('svcsw_set', { smb: { del: sh?.id } });
 	ok('删共享', r.result?.smb?.shares?.length === 1 && !/电影/.test(rd(CFG + '/samba4')));
-	ok('删不存在的共享', /没有这个共享/.test(err(await cgi('svcsw_set', { smb: { del: 'nope' } }))));
+	ok('删不存在的共享', /共享不存在/.test(err(await cgi('svcsw_set', { smb: { del: 'nope' } }))));
 	r = await cgi('svcsw_set', { smb: { on: false } });
 	ok('关共享：停掉 + 不开机自启', r.result?.smb?.on === false && r.result.smb.run === false);
 	// FTP
@@ -71,11 +71,11 @@ try {
 	ok('关 FTP', r.result?.ftp?.on === false && r.result.ftp.run === false);
 	// SSH
 	ok('SSH 端口不对', /1–65535/.test(err(await cgi('svcsw_set', { ssh: { port: 70000 } }))));
-	ok('SSH 端口不能和网页后台一样', /路由器自己在用/.test(err(await cgi('svcsw_set', { ssh: { port: 80 } }))));
+	ok('SSH 端口不能和网页后台一样', /路由器正在使用/.test(err(await cgi('svcsw_set', { ssh: { port: 80 } }))));
 	ok('没密钥不让关密码登录', /先在原版后台/.test(err(await cgi('svcsw_set', { ssh: { pw: false } }))));
 	fs.writeFileSync(LOG, '');
 	r = await cgi('svcsw_set', { ssh: { port: 2222, lan: true } });
-	ok('SSH：改端口、只允许局域网，重启 dropbear', r.result?.ssh?.port === 2222 && r.result.ssh.lan === true && /Interface 'lan'/.test(rd(CFG + '/dropbear')) && /dropbear restart/.test(log()), rd(CFG + '/dropbear'));
+	ok('SSH：改端口、仅限局域网，重启 dropbear', r.result?.ssh?.port === 2222 && r.result.ssh.lan === true && /Interface 'lan'/.test(rd(CFG + '/dropbear')) && /dropbear restart/.test(log()), rd(CFG + '/dropbear'));
 	fs.writeFileSync(R + '/etc/dropbear/authorized_keys', 'ssh-ed25519 AAAA me@phone\n');
 	r = await cgi('svcsw_set', { ssh: { pw: false } });
 	ok('有密钥：能关密码登录', r.result?.ssh?.pw === false && r.result.ssh.keys === 1 && /RootPasswordAuth 'off'/.test(rd(CFG + '/dropbear')));
@@ -95,14 +95,14 @@ try {
 	fs.rmSync(`${R}/sys/class/leds`, { recursive: true });
 	r = await cgi('svcsw_get');
 	ok('没装共享、FTP：kind 为空；没有灯：0 个', r.result?.smb?.kind === null && r.result.ftp.kind === null && r.result.led.n === 0, JSON.stringify(r).slice(0, 300));
-	ok('没装还要开：说原因', /没装文件共享/.test(err(await cgi('svcsw_set', { smb: { on: true } }))) && /没装 FTP/.test(err(await cgi('svcsw_set', { ftp: { on: true } }))) && /没有能控制的指示灯/.test(err(await cgi('svcsw_set', { led: { on: false } }))));
+	ok('没装还要开：说原因', /未安装文件共享/.test(err(await cgi('svcsw_set', { smb: { on: true } }))) && /未安装 FTP/.test(err(await cgi('svcsw_set', { ftp: { on: true } }))) && /没有可控制的指示灯/.test(err(await cgi('svcsw_set', { led: { on: false } }))));
 	// ksmbd
 	svc('ksmbd'); fs.writeFileSync(CFG + '/ksmbd', "config globals\n\toption interface 'lan wan'\n\nconfig share\n\toption name 'k'\n\toption path '/mnt/sda1'\n\toption guest_ok 'no'\n");
 	r = await cgi('svcsw_get');
 	ok('ksmbd 也认；接口带了 wan 不算只在局域网', r.result?.smb?.kind === 'ksmbd' && r.result.smb.lan === false && r.result.smb.shares[0].guest === false, JSON.stringify(r.result?.smb));
-	// 家人（只管自己设备 / 有其他权限）不能用：方法不在任何权限组里
+	// 家人（只管自己设备 / 有其他权限）不可用 方法不在任何权限组里
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
-	ok('只有主账号能用（不在任何权限组里）', !/'svcsw_(get|set)'/.test(fam));
+	ok('仅主账号可以使用（不在任何权限组里）', !/'svcsw_(get|set)'/.test(fam));
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });
 }

@@ -36,7 +36,7 @@ function aw_list(o) {
 	return filter(map(slice(l, 0, 8), (x) => ({ t: '' + (x.title ?? ''), u: '' + (x.url ?? x.link ?? ''), s: '' + (x.summary || x.snippet || x.content || x.text || ''), d: substr('' + (x.date ?? x.publish_date ?? x.page_age ?? ''), 0, 24), w: '' + (x.site_name ?? x.media ?? '') })), (x) => length(x.t) || length(x.s));
 }
 function aw_ask(v, p, key, q) { // 问一次。回 { l 结果, t 厂家整理的字, n 用了多少 token, err }
-	let u = aic_urls(v, p)[0], say = '在网上搜「' + q + '」，把搜到的要点列出来，每条带网址和日期。只写搜到的，不要自己补充。', r = null;
+	let u = aic_urls(v, p)[0], say = '联网搜索「' + q + '」，把搜到的要点列出来，每条带网址和日期。只写搜到的，不要自己补充。', r = null;
 	if (v == 'deepseek') r = aic_http(v, key, u, '/v1/tools/search', { query: q, count: 6 }, 40, true);
 	else if (v == 'kimi') r = aic_http(v, key, u, '/tools/search', { text_query: q, limit: 6, timeout_seconds: 30 }, 40, true);
 	else if (v == 'glm') r = aic_http(v, key, u, '/web_search', { search_query: q, search_engine: match(u, /api\.z\.ai/) ? 'search-prime' : 'search_std', search_intent: false, count: 6 }, 40, true);
@@ -45,11 +45,11 @@ function aw_ask(v, p, key, q) { // 问一次。回 { l 结果, t 厂家整理的
 	let low = lc('' + r.body);
 	if (r.st != 200) return { err: v == 'claude' && r.st == 400 && index(low, 'not enabled') >= 0 && match(low, /web.?search/) ? 'Claude 账户未开启网页搜索 请在 Claude 控制台开启' : aic_err(v, r.st, r.body, r.net).t };
 	let o = null; try { o = json(r.body); } catch (e) {}
-	if (type(o) != 'object') return { err: aic_name(v) + ' 回的内容看不懂' };
+	if (type(o) != 'object') return { err: aic_name(v) + ' 返回的内容无法识别' };
 	if (v != 'claude' && v != 'openai') return { l: aw_list(o) ?? [], n: 0 };
 	let l = [], t = '', n = 0, seen = {}, add = (x) => { if (x.url && !seen[x.url]) { seen[x.url] = 1; push(l, { t: '' + (x.title ?? ''), u: '' + x.url, s: '', d: '' + (x.page_age ?? ''), w: '' }); } };
 	if (v == 'claude') {
-		for (let b in o.content ?? []) { if (b.type == 'text') t += b.text ?? ''; if (b.type == 'web_search_tool_result') { if (type(b.content) == 'array') for (let x in b.content) add(x); else if (b.content?.error_code) return { err: b.content.error_code == 'too_many_requests' ? '搜得太频繁了 等一会儿再试' : 'Claude 那边没搜成（' + aic_u8('' + b.content.error_code, 40) + '）' }; } }
+		for (let b in o.content ?? []) { if (b.type == 'text') t += b.text ?? ''; if (b.type == 'web_search_tool_result') { if (type(b.content) == 'array') for (let x in b.content) add(x); else if (b.content?.error_code) return { err: b.content.error_code == 'too_many_requests' ? '搜索过于频繁 请稍后重试' : 'Claude 那边没搜成（' + aic_u8('' + b.content.error_code, 40) + '）' }; } }
 		let z = o.usage ?? {}; n = +(z.input_tokens ?? 0) + +(z.cache_read_input_tokens ?? 0) + +(z.cache_creation_input_tokens ?? 0) + +(z.output_tokens ?? 0);
 	} else {
 		for (let b in o.output ?? []) if (b.type == 'message') for (let c in b.content ?? []) { t += c.text ?? ''; for (let x in c.annotations ?? []) if (x.type == 'url_citation') add(x); }
@@ -71,7 +71,7 @@ function aw_run(a) {
 		else { AIC_X.no = true; die((x.st == 'stop' ? '用户停掉了。' : x.st == 'no' ? '用户说不搜。' : '没人理，没有搜。') + T0); }
 	}
 	AIC_X.n = (AIC_X.n ?? 0) + 1;
-	let key = aic_key(p, v); if (key == null) die('Key 读不出来。' + T0);
+	let key = aic_key(p, v); if (key == null) die('Key 读取失败。' + T0);
 	let r = aw_ask(v, p, key, q);
 	if (aic_stopped()) die('用户停掉了');
 	if (r.err) die('没搜成：' + r.err + '。' + T0);

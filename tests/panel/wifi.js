@@ -1,5 +1,5 @@
 // 6.0 第 14 项：Wi-Fi 设置页——改名字、密码（显示、强度、太弱的不让存）、开关、隐藏、信道；两个频段用同一个名字；
-// 保存后倒数确认（保留 / 改回去 / 不点自动改回 / 手机断开重新打开面板接着问 / 连不上路由器时卡片留着）
+// 保存后倒数确认（保留 / 改回去 / 不点自动改回 / 手机断开重新打开面板接着问 / 无法连接路由器时卡片留着）
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
@@ -52,9 +52,9 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 只是显示出来不算改了`, await page.locator('#wfBar').isHidden());
 		// 太弱的密码
 		await F('radio0', 'key').fill('12345678'); await page.waitForTimeout(200);
-		ok(`[${tag}] 太弱的密码当场标出来`, /太容易被猜到/.test(await C('radio0').locator('[data-st]').textContent()));
+		ok(`[${tag}] 太弱的密码当场标出来`, /过于简单/.test(await C('radio0').locator('[data-st]').textContent()));
 		await page.click('#wfSave'); await page.waitForTimeout(400);
-		ok(`[${tag}] 太弱的不让存`, /密码太容易被猜到/.test(await toastT()) && !WIFI.sets.length && !(await page.locator('.modal').count()));
+		ok(`[${tag}] 太弱的不让存`, /密码过于简单/.test(await toastT()) && !WIFI.sets.length && !(await page.locator('.modal').count()));
 		await F('radio0', 'key').fill('Home-Pass-2024!'); await page.waitForTimeout(200);
 		ok(`[${tag}] 改回原来的密码：不算改了`, await page.locator('#wfBar').isHidden());
 		// 名字太长
@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
 		// 改 5G 名字和密码、2.4G 信道
 		await F('radio1', 'ssid').fill('客厅');
 		await F('radio1', 'key').fill('Better-Pass-77'); await page.waitForTimeout(200);
-		ok(`[${tag}] 新密码显示强度`, /强度：强/.test(await C('radio1').locator('[data-st]').textContent()), await C('radio1').locator('[data-st]').textContent());
+		ok(`[${tag}] 新密码显示强度`, /强度 强/.test(await C('radio1').locator('[data-st]').textContent()), await C('radio1').locator('[data-st]').textContent());
 		await F('radio0', 'channel').selectOption('11'); await page.waitForTimeout(700); // 12/02 改了几项的数字从旧值滚到新值（0.6 秒）
 		ok(`[${tag}] 保存条显示改了几项，在底栏上面不被挡住`, /3 项修改/.test(await page.textContent('#wfN')) && await (async () => { const a = await page.locator('#wfBar').boundingBox(), d = await page.locator('.dock').boundingBox(); return a && (!d || a.y + a.height <= d.y + 1); })(), await page.textContent('#wfN'));
 		await page.screenshot({ path: path.join(SHOT, `wifi-edit-${w}${dark ? '-dark' : ''}.png`) });
@@ -88,10 +88,10 @@ const server = http.createServer((req, res) => {
 		// 重新打开面板（手机断开又连上）：接着问
 		await page.reload(); await page.waitForTimeout(2500);
 		ok(`[${tag}] 重新打开面板：倒数卡片还在`, (await page.locator('.modal[data-ng]').count()) === 1 && +(await page.locator('.modal[data-ng] [data-n]').textContent()) > 80);
-		// 连不上路由器
+		// 无法连接路由器
 		await page.route('**/cgi-bin/mcp/**', (r) => r.abort());
 		await page.locator('.modal[data-ng] [data-keep]').click(); await page.waitForTimeout(1500);
-		ok(`[${tag}] 连不上路由器：提示先连上新 Wi-Fi，卡片留着`, /连不上路由器：先连上「客厅」再点/.test(await toastT()) && (await page.locator('.modal[data-ng]').count()) === 1, await toastT());
+		ok(`[${tag}] 无法连接路由器：提示先连上新 Wi-Fi，卡片留着`, /无法连接路由器 请先连接「客厅」再点/.test(await toastT()) && (await page.locator('.modal[data-ng]').count()) === 1, await toastT());
 		await page.unroute('**/cgi-bin/mcp/**');
 		await page.locator('.modal[data-ng] [data-keep]').click(); await page.waitForTimeout(1200);
 		ok(`[${tag}] 点「保留」：新设置留下`, WIFI.calls.some((c) => c[0] === 'net_confirm') && !WIFI.pend && /已保留新的 Wi-Fi 设置/.test(await toastT()) && !(await page.locator('.modal[data-ng]').count()));
@@ -122,10 +122,10 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 只发开关`, JSON.stringify(WIFI.sets[0]?.radios) === JSON.stringify([{ id: 'radio0', on: false }, { id: 'radio1', on: false }]), JSON.stringify(WIFI.sets[0]));
 		await page.waitForTimeout(5000);
 		ok(`[${tag}] 不点：时间到卡片关掉，提示已改回`, !(await page.locator('.modal[data-ng]').count()) && /已改回原来的 Wi-Fi 设置/.test(await toastT()), await toastT());
-		// 没有无线
+		// 无无线
 		WIFI.reset(); WIFI.none = 'nocfg';
 		await page.reload(); await page.waitForTimeout(2000);
-		ok(`[${tag}] 没有无线：说清楚原因，不显示保存`, /没有无线配置/.test(await page.textContent('#wfBody')) && await page.locator('#wfBar').isHidden());
+		ok(`[${tag}] 无无线：说清楚原因，不显示保存`, /无无线配置/.test(await page.textContent('#wfBody')) && await page.locator('#wfBar').isHidden());
 		await ctx.close();
 	}
 	// 子账号没有「完全控制」：看不到 Wi-Fi 页

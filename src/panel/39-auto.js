@@ -27,7 +27,7 @@ function loadAuto(b) {
 	if (!b) { auLoadEv(); auLoadDaily(); }
 	return P('auto', b || {}, 20000).then((d) => {
 		AU.d = d; store.set('rp_auto', JSON.stringify(d)); renderAuto();
-		// 「节点挂了自动换」的状态和详细设置（看哪个策略组、今天换过几次）
+		// 「节点自动切换」的状态和详细设置（看哪个策略组、今天换过几次）
 		if (d.autosw != null && (!b || b.autosw != null)) loadAsw().then(() => { if (page === 'auto') renderAuto(); });
 	});
 }
@@ -44,58 +44,58 @@ function auLoadDaily() {
 }
 
 /* ---------- 全部开关：key、名字、说明（关掉以后会怎样）、状态（跟在名字下面）、w：开着但没起作用（放进状态卡片最上面）---------- */
-const AU_GRP = [['fix', '出问题时自动修'], ['net', '网络'], ['rem', '提醒和备份'], ['sec', '安全'], ['st', '状态提醒']];
+const AU_GRP = [['fix', '异常自动修复'], ['net', '网络'], ['rem', '提醒和备份'], ['sec', '安全'], ['st', '状态提醒']];
 const auDay = (t) => { const x = new Date(t * 1000), n = new Date(); return x.toDateString() === n.toDateString() ? '今天' : x.toDateString() === new Date(n - 864e5).toDateString() ? '昨天' : (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日'; };
 function autoItems(d) {
 	const pn = d.px || '代理插件', on = d.on || {}, L = [];
 	const add = (g, k, v, t, desc, o) => L.push(Object.assign({ g, k, v, t, desc, st: '' }, o || {}));
 	const na = (g, k, t, why) => L.push({ g, k, t, desc: why, na: true });
-	add('fix', 'tunrestart', on.tunrestart !== false, '隧道断了自动重启', '连不上 Cloudflare 时自动重启隧道（间隔逐渐拉长，不会一直重启）。关掉后只记录，要自己重启');
-	add('fix', 'panelrestart', on.panelrestart !== false, '面板服务卡住自动重启', '面板没响应时自动重启面板服务。关掉后面板卡住只能自己重启路由器或服务');
-	add('fix', 'cacheclean', on.cacheclean !== false, '内存快满时清理缓存', '内存快用完时先清理系统缓存，不影响上网');
-	if (d.oc) add('fix', 'memguard', !!d.memguard, '内存不够时自动重启 ' + pn, '清理缓存后还不够，就重启一次 ' + pn + ' 释放内存（断网十几秒，会推送告诉你），避免整台路由器死机重启。至少隔 30 分钟、一天最多 6 次');
-	if (d.autosw == null && d.autosw_why) na('fix', 'autosw', '节点挂了自动换', d.autosw_why);
-	if (d.autosw != null) add('fix', 'autosw', !!d.autosw, '节点挂了自动换', '每分钟测一次正在用的节点，连续 3 分钟都不通才换：先换同地区同类型同倍率的（专线换专线、3x 换 3x），没有再往下退；原来的恢复 10 分钟后换回。你手动换节点后 10 分钟内不会把它换走', { st: d.autosw ? aswSt() : '' });
+	add('fix', 'tunrestart', on.tunrestart !== false, '隧道断开自动重启', '无法连接 Cloudflare 时自动重启隧道 间隔逐渐延长\n关闭后仅记录');
+	add('fix', 'panelrestart', on.panelrestart !== false, '面板服务无响应自动重启', '面板无响应时自动重启面板服务');
+	add('fix', 'cacheclean', on.cacheclean !== false, '内存不足时清理缓存', '内存不足时先清理系统缓存 不影响上网');
+	if (d.oc) add('fix', 'memguard', !!d.memguard, '内存不足时自动重启 ' + pn, '清理缓存后仍不足时重启一次 ' + pn + ' 释放内存 断网十几秒并推送通知\n间隔至少 30 分钟 一天最多 6 次');
+	if (d.autosw == null && d.autosw_why) na('fix', 'autosw', '节点自动切换', d.autosw_why);
+	if (d.autosw != null) add('fix', 'autosw', !!d.autosw, '节点自动切换', '每分钟测试正在使用的节点 连续 3 分钟不通时切换\n优先切换到同地区同类型同倍率的节点 原节点恢复 10 分钟后切回\n手动切换后 10 分钟内不会自动切换', { st: d.autosw ? aswSt() : '' });
 	// 开关看「有没有打开」（want）；打开了但有的插件还没生效、直连连不上被自动改回走代理：展开里写清楚，要处理的放进状态卡片最上面
 	if (d.oc) {
-		const tb = d.tb || {}, v = !!(tb.want ?? tb.on), pend = v && tb.status === '还没生效';
-		add('net', 'tunbypass', v, '隧道直连 Cloudflare', '面板和 AI 用的隧道不经过代理插件，' + pn + ' 重启、节点卡住时不会跟着断。直连连不上时会自动改回走代理' + (d.px === 'Nikki' ? '（Nikki 要等它下次重启才生效）' : ''),
-			{ st: pend ? '还没生效' : !v && tb.auto ? '已自动改回走代理' : '', w: (pend && d.px === 'Nikki') || (!v && !!tb.auto) });
+		const tb = d.tb || {}, v = !!(tb.want ?? tb.on), pend = v && tb.status === '未生效';
+		add('net', 'tunbypass', v, '隧道直连 Cloudflare', '面板和 AI 使用的隧道不经过代理插件 ' + pn + ' 重启或节点异常时不会断开\n直连不通时自动改走代理' + (d.px === 'Nikki' ? '（Nikki 重启后生效）' : ''),
+			{ st: pend ? '未生效' : !v && tb.auto ? '已自动改走代理' : '', w: (pend && d.px === 'Nikki') || (!v && !!tb.auto) });
 	}
 	// 12/05 隧道自动选线路（装了 OpenClash、有隧道才有 d.tr）
-	if (d.tr) add('net', 'tunroute', on.tunroute !== false, '隧道自动选线路', '直连 Cloudflare 明显慢时，隧道改走 ' + pn + ' 代理，每 30 分钟比一次。走代理期间 ' + pn + ' 重启时，面板和 AI 会断开一会儿再自动连上', { st: on.tunroute !== false ? tunText(d.tr) : '' });
+	if (d.tr) add('net', 'tunroute', on.tunroute !== false, '隧道自动选择线路', '直连 Cloudflare 明显较慢时 隧道改走 ' + pn + ' 代理 每 30 分钟比较一次\n走代理期间 ' + pn + ' 重启时 面板和 AI 会短暂断开后自动重连', { st: on.tunroute !== false ? tunText(d.tr) : '' });
 	// 12/07「限速也管直连」（用户弹窗定：只给「进 OpenClash」加开关，默认开）：装了 OpenClash 才有 d.rlpx
-	if (d.rlpx) add('net', 'rlpx', d.rlpx.on !== false, '限速也管直连', '被限速的设备和访客全部经过 ' + pn + '，直连的网站也限得住。关掉后只限走代理的，省内存。内存不够时会自动先停一会儿', { st: rlpxText(d.rlpx) });
+	if (d.rlpx) add('net', 'rlpx', d.rlpx.on !== false, '直连流量限速', '被限速的设备和访客全部经过 ' + pn + ' 直连的网站也能限速\n关闭后仅限走代理的流量 内存不足时自动暂停', { st: rlpxText(d.rlpx) });
 	// 面板线路自动选择靠「不走代理」那个规则集换路线：规则集没启用时开着也不起作用
 	if (!d.route && d.route_why) na('net', 'route', '面板线路自动选择', d.route_why);
-	if (d.route) { const v = on.route !== false, nr = v && d.route_ready === false; add('net', 'route', v, '面板线路自动选择', '连着家里 Wi-Fi 时，自动选能打开面板的那条路（直连或走代理）。关掉后保持现在的走法', { st: nr ? '没起作用' : '', w: nr }); }
-	add('rem', 'daily', on.daily !== false, '每日体检', '每天 9:00 自动检查一遍，结果推送到手机。关掉后不再自动体检，「现在体检」照样能用', { st: on.daily !== false ? dailySt() : '' });
-	add('rem', 'weekly', on.weekly !== false, '每周报告', d.px ? '每周一 9:10 推送上周断线几次、节点、流量最多的设备和新设备' : '每周一 9:10 推送上周断线几次、流量最多的设备和新设备'); // 没装代理插件不提节点（用户 11/29）
+	if (d.route) { const v = on.route !== false, nr = v && d.route_ready === false; add('net', 'route', v, '面板线路自动选择', '连接家里 Wi-Fi 时 自动选择能打开面板的线路\n关闭后保持当前线路', { st: nr ? '未生效' : '', w: nr }); }
+	add('rem', 'daily', on.daily !== false, '每日体检', '每天 9:00 自动检查 结果推送到手机', { st: on.daily !== false ? dailySt() : '' });
+	add('rem', 'weekly', on.weekly !== false, '每周报告', d.px ? '每周一 9:10 推送上周的断线次数、节点、流量最多的设备和新设备' : '每周一 9:10 推送上周的断线次数、流量最多的设备和新设备'); // 没装代理插件不提节点（用户 11/29）
 	if (d.px) add('rem', 'subfail', on.subfail !== false, '订阅更新提醒', '连续 2 次更新失败或节点减少一半以上时推送');
-	add('rem', 'newdev', on.newdev !== false, '新设备连上提醒', '有没见过的设备连上 Wi-Fi 时推送通知。关掉后照样记下来，在「设备」页能看到');
-	if (d.cloud) add('rem', 'cloudbackup', on.cloudbackup !== false, '云端自动备份', '每天 4:07 把路由器设置备份到云端，保留最近 10 份。关掉后「立即备份」照样能用', { st: on.cloudbackup !== false ? cbkSt() : '' });
+	add('rem', 'newdev', on.newdev !== false, '新设备连接提醒', '新设备连接 Wi-Fi 时推送通知\n关闭后仍会记录 可在「设备」页查看');
+	if (d.cloud) add('rem', 'cloudbackup', on.cloudbackup !== false, '云端自动备份', '每天 4:07 将路由器设置备份到云端 保留最近 10 份', { st: on.cloudbackup !== false ? cbkSt() : '' });
 	// 6.0 第 3、4 项：安全和状态提醒、自动拉黑（12/07 演示 320 宽「有人登录后台或 SSH 时提醒」会剩「提醒」两个字掉下一行，改名）
 	const bans = auBans(d), nofw = d.ban && d.ban.tool === null;
-	add('sec', 'loginalert', on.loginalert !== false, '后台或 SSH 登录提醒', '有人登录了路由器原版后台（LuCI）或 SSH 就推送，写明从哪台设备、哪个地址登录。面板自己替手机登录的不算');
-	add('sec', 'autoban', on.autoban !== false, '自动拉黑试密码的外网地址', '同一个外网地址 10 分钟内后台或 SSH 密码错 5 次，就封 1 小时（再犯翻倍，最长 1 天）并推送。家里的设备、用面板的手机不会被封' + (nofw ? '。这台路由器的防火墙没法自动封禁（没有 nftables、ipset），只推送提醒' : ''),
-		{ st: on.autoban !== false && bans.length ? (bans.every((b) => b[1].noblock) ? bans.length + ' 个没能封' : '封着 ' + bans.length + ' 个') : '' });
-	add('sec', 'ipchange', on.ipchange === true, '公网 IP 变了提醒', '宽带的 IPv4 地址或 IPv6 前缀变了就推送（只显示前半段）。宽带每天重新拨号的，会每天推一次');
-	add('st', 'health', on.health !== false, '温度、负载过高提醒', '温度到 90°C 以上，或者负载连续 5 分钟很高，就推送并说怎么办。同一类 6 小时最多推一次');
-	add('st', 'diskfull', on.diskfull !== false, '存储快满提醒', '闪存剩不到 2 MB，或者挂载的硬盘用了 95% 以上，就推送。一天最多推一次');
+	add('sec', 'loginalert', on.loginalert !== false, '后台或 SSH 登录提醒', '有人登录路由器原版后台（LuCI）或 SSH 时推送 包含登录的设备和地址\n面板代为登录的不提醒');
+	add('sec', 'autoban', on.autoban !== false, '自动封禁异常登录地址', '同一个外网地址 10 分钟内后台或 SSH 密码错误 5 次 封禁 1 小时并推送 再犯翻倍 最长 1 天\n家里的设备和使用面板的手机不会被封禁' + (nofw ? '\n路由器的防火墙不支持自动封禁（没有 nftables、ipset） 仅推送提醒' : ''),
+		{ st: on.autoban !== false && bans.length ? (bans.every((b) => b[1].noblock) ? bans.length + ' 个未封禁' : '封着 ' + bans.length + ' 个') : '' });
+	add('sec', 'ipchange', on.ipchange === true, '公网 IP 变化提醒', '宽带的 IPv4 地址或 IPv6 前缀变化时推送 仅显示前半段\n每天重新拨号的宽带会每天推送一次');
+	add('st', 'health', on.health !== false, '温度或负载过高提醒', '温度达到 90°C 或负载连续 5 分钟过高时推送\n同一类 6 小时最多推送一次');
+	add('st', 'diskfull', on.diskfull !== false, '存储空间不足提醒', '闪存剩余不足 2 MB 或挂载的硬盘已用 95% 以上时推送\n一天最多推送一次');
 	return L;
 }
 const auBans = (d) => (d.ban && d.ban.ips ? Object.entries(d.ban.ips).sort((a, b) => b[1].at - a[1].at) : []);
 // 「限速也管直连」后面的状态：内存不够停着的写几点再试；在用的写几台设备、访客；没人被限速不写
 function rlpxText(x) {
 	if (x.on === false) return '';
-	if (x.mem && x.mem.until) return '内存不够 · ' + (x.mem.n >= 3 ? '明天再试' : hm(x.mem.until * 1000) + ' 再试');
+	if (x.mem && x.mem.until) return '内存不足 · ' + (x.mem.n >= 3 ? '明天重试' : hm(x.mem.until * 1000) + ' 重试');
 	return [x.n ? x.n + ' 台设备' : '', x.guest ? '访客' : ''].filter(Boolean).join(' · ');
 }
-// 「节点挂了自动换」后面：看哪个策略组 · 今天换过几次（换回原来的不算）
+// 「节点自动切换」后面：看哪个策略组 · 今天换过几次（换回原来的不算）
 function aswSt() {
 	const s = ASW.st; if (!s || s.err || !s.enabled) return '';
 	const t0 = new Date().setHours(0, 0, 0, 0) / 1000, n = (s.hist || []).filter((h) => h.t >= t0 && !h.back).length;
-	return '看「' + s.group + '」' + (n ? ' · 今天换过 ' + n + ' 次' : '');
+	return '查看「' + s.group + '」' + (n ? ' · 今天切换 ' + n + ' 次' : '');
 }
 function dailySt() {
 	const d = DY.d; if (!d || d.none || !d.t) return '';
@@ -112,20 +112,20 @@ const AU_EVC = { swap: '#0a84ff', restart: '#34c759', ban: '#ff3b30', mem: '#af5
 const AU_EVI = { swap: 'swap', restart: 'restart', ban: 'shx', mem: 'chip', route: 'route' };
 const auLine = (s) => String(s || '').split('\n')[0].trim();
 function auEv(e) {
-	const m = String(e.msg || ''), mb = (/内存只剩 ?(\d+) ?MB/.exec(m) || [])[1], memw = mb ? '内存只剩 ' + mb + ' MB' : '内存快满';
+	const m = String(e.msg || ''), mb = (/内存(?:只剩|剩余) ?(\d+) ?MB/.exec(m) || [])[1], memw = mb ? '内存剩余 ' + mb + ' MB' : '内存不足';
 	if (/测试模式/.test(m)) return null;
 	let x;
-	if (e.kind === 'node' && (x = /^节点自动切换：(.+) → (.+)$/.exec(m))) return ['swap', '换到「' + x[2] + '」', '「' + x[1] + '」测不通'];
-	if (e.kind === 'node' && (x = /^节点已换回：(.+)$/.exec(m))) return ['swap', '换回「' + x[1] + '」', '原来的节点恢复了'];
-	if (e.kind === 'watchdog' && /已自动重启隧道/.test(m)) return ['restart', '已重启隧道', '连不上 Cloudflare'];
-	if (e.kind === 'panel' && /已自动重启/.test(m)) return ['restart', '已重启面板服务', '面板没响应'];
+	if (e.kind === 'node' && (x = /^节点自动切换：(.+) → (.+)$/.exec(m))) return ['swap', '切换到「' + x[2] + '」', '「' + x[1] + '」无法连接'];
+	if (e.kind === 'node' && (x = /^节点已换回：(.+)$/.exec(m))) return ['swap', '切回「' + x[1] + '」', '原节点已恢复'];
+	if (e.kind === 'watchdog' && /已自动重启隧道/.test(m)) return ['restart', '已重启隧道', '无法连接 Cloudflare'];
+	if (e.kind === 'panel' && /已自动重启/.test(m)) return ['restart', '已重启面板服务', '面板无响应'];
 	if (e.kind === 'mem' && /已自动清理缓存/.test(m)) return ['mem', '已清理缓存', memw];
 	if (e.kind === 'mem' && (x = /已自动重启 (.+?) 释放内存/.exec(m))) return ['restart', '已重启 ' + x[1], memw];
-	if (e.kind === 'mem' && /限速暂时只管走代理/.test(m)) return ['mem', '限速暂时不管直连', memw];
-	if (e.kind === 'ban' && (x = /^已自动封禁 (.+)$/.exec(m))) { const h = (/封 ([^（，。]+)/.exec(e.detail || '') || [])[1]; return ['ban', '已拉黑 ' + x[1], '密码错 5 次' + (h ? ' · 封 ' + h : '')]; }
-	if (e.kind === 'ban' && (x = /^有人在试路由器密码：(.+)$/.exec(m))) return ['ban', x[1] + ' 在试密码', '密码错 5 次 · 防火墙不支持 只提醒了'];
-	if (e.kind === 'tunnel' && /^隧道改(走|回)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道改回直连', auLine(e.detail) || '每 30 分钟比一次快慢'];
-	if (e.kind === 'route' && /^面板改/.test(m)) return ['route', m, auLine(e.detail) || '自动选能打开面板的那条路'];
+	if (e.kind === 'mem' && /限速暂时只管走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
+	if (e.kind === 'ban' && (x = /^已自动封禁 (.+)$/.exec(m))) { const h = (/封(?:禁)? ([^（，。 ]+ [^（，。 ]+|[^（，。 ]+)/.exec(e.detail || '') || [])[1]; return ['ban', '已封禁 ' + x[1], '密码错误 5 次' + (h ? ' · 封禁 ' + h : '')]; }
+	if (e.kind === 'ban' && (x = /^有人在试路由器密码：(.+)$/.exec(m))) return ['ban', x[1] + ' 尝试登录', '密码错误 5 次 · 防火墙不支持封禁 仅提醒'];
+	if (e.kind === 'tunnel' && /^隧道(改走|改回|恢复)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道恢复直连', auLine(e.detail) || '每 30 分钟比较一次速度'];
+	if (e.kind === 'route' && /^面板改/.test(m)) return ['route', m, auLine(e.detail) || '自动选择能打开面板的线路'];
 	return null;
 }
 function auEvents() {
@@ -142,10 +142,10 @@ function auStH(items) {
 	const warn = items ? items.filter((x) => x.w) : [], ok = L && n === m && !warn.length;
 	const wk = Date.now() / 1000 - 7 * 86400, n7 = ev ? ev.filter((e) => e.t >= wk).length : 0;
 	const head = `<div class="austhd"><span class="austic${ok ? ' ok' : ''}">${mIc(ok ? AUI.shok : AUI.shield)}</span><div>
-		${L ? `<b>自动处理开了 <span class="aun">${n}</span> / ${m} 项</b>` : '<b class="sk">自动处理开了 18 / 18 项</b>'}
-		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天处理了 ${n7} 次` : '最近 7 天没自动处理过'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理了几次</span>')}</div></div>`;
+		${L ? `<b>自动处理已开启 <span class="aun">${n}</span> / ${m} 项</b>` : '<b class="sk">自动处理已开启 18 / 18 项</b>'}
+		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天处理了 ${n7} 次` : '最近 7 天无自动处理'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理次数</span>')}</div></div>`;
 	const wr = warn.map((x) => `<button class="auwr" type="button" data-aufix="${x.k}" data-k="w-${x.k}"><span class="auevi" style="--c:#ff9f0a">${mIc(AUI.warn)}</span><span class="auevt"><b>${esc(x.t)}</b><span>${esc(x.st)}</span></span><span class="aumgo" aria-hidden="true">›</span></button>`).join('');
-	const evs = ev ? ev.slice(0, 3).map(auEvH).join('') : [0, 1, 2].map((i) => `<div class="auev" data-k="evs-${i}"><span class="auevi sk"></span><span class="auevt"><b class="sk">占位的一件事</b><span class="sk">占位的原因</span></span></div>`).join('');
+	const evs = ev ? ev.slice(0, 3).map(auEvH).join('') : [0, 1, 2].map((i) => `<div class="auev" data-k="evs-${i}"><span class="auevi sk"></span><span class="auevt"><b class="sk">占位内容</b><span class="sk">占位的原因</span></span></div>`).join('');
 	const all = ev && ev.length ? `<button class="file auall" type="button" data-augo="wd"><span>全部记录</span><span class="muted">›</span></button>` : '';
 	return `<section class="card aust${!L || !ev ? ' skel' : ''}">${head}${wr}${evs}${all}</section>`;
 }
@@ -165,7 +165,7 @@ const AU_GO = [
 const auGoH = () => `<div class="autl">${AU_GO.filter((x) => x.ok()).map((x) => `<button class="aut" type="button" data-augo="${x.v}"><span class="aumono" style="--c:${x.c}">${mIc(x.ic)}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
 
 /* ---------- 自动处理：每个开关一行；点一行展开说明和这一项自己的详细设置 ---------- */
-const auSw = (x) => (x.na ? '<span class="pill">用不了</span>' : `<label class="sw"><input type="checkbox"${x.v ? ' checked' : ''} aria-label="${esc(x.t)}"><i></i></label>`);
+const auSw = (x) => (x.na ? '<span class="pill">不可用</span>' : `<label class="sw"><input type="checkbox"${x.v ? ' checked' : ''} aria-label="${esc(x.t)}"><i></i></label>`);
 function auRowH(x) {
 	const o = AU.open.has(x.k), tg = AU.tg && AU.tg.k === x.k ? (AU.tg.on ? ' tgo' : ' tgc') : '';
 	return `<div class="aur${o ? ' open' : ''}${x.na ? ' auna' : ''}${tg}" data-k="r-${x.k}"${x.na ? '' : ` data-au="${x.k}"`}><div class="aurh"><button class="aurb" type="button" data-auex="${x.k}" aria-expanded="${o}"><span class="aurn"><b>${esc(x.t)}</b>${x.na ? '' : `<span class="aust2${x.w ? ' w' : ''}">${esc(x.st || '')}</span>`}</span><i class="auchev" aria-hidden="true">${mIc(AUI.chev)}</i></button>${auSw(x)}</div>${o ? `<div class="aux" data-k="x-${x.k}">${auDetH(x)}</div>` : ''}</div>`;
@@ -177,23 +177,23 @@ function auDetH(x) {
 	if (x.k === 'autosw' && x.v) h += `<div id="aswCard" class="aswin">${aswHTML()}</div>`;
 	if (x.k === 'autoban') {
 		const bans = auBans(d);
-		if (bans.length) h += `<div class="subhd">${bans.every((b) => b[1].noblock) ? '试过密码的地址' : '封着的地址'}</div><div class="banlist">${bans.map(([ip, b]) => `<div class="aubanr" data-k="b-${esc(ip)}"><span><b>${esc(ip)}</b><span class="muted">${b.noblock ? '没能封（防火墙不支持），只提醒了' : '封到 ' + auDay(b.until) + ' ' + hm(b.until * 1000)}</span></span><button class="btn sm" type="button" data-unban="${esc(ip)}">解封</button></div>`).join('')}</div>`;
+		if (bans.length) h += `<div class="subhd">${bans.every((b) => b[1].noblock) ? '尝试登录的地址' : '已封禁的地址'}</div><div class="banlist">${bans.map(([ip, b]) => `<div class="aubanr" data-k="b-${esc(ip)}"><span><b>${esc(ip)}</b><span class="muted">${b.noblock ? '未封禁（防火墙不支持） 仅推送提醒' : '封到 ' + auDay(b.until) + ' ' + hm(b.until * 1000)}</span></span><button class="btn sm" type="button" data-unban="${esc(ip)}">解封</button></div>`).join('')}</div>`;
 	}
 	// 6.0 第 44 项（用户 11/26 定）：Nikki 要重启才生效：先问，点「现在重启」才重启，不点就等它下次重启
 	if (x.k === 'tunbypass') {
 		const tb = d.tb || {};
-		if (x.v && tb.status === '还没生效') h += d.px === 'Nikki' ? '<div class="notice auntc">已打开，Nikki 重启后生效</div><button class="btn aubig" type="button" data-nkrs>现在重启 Nikki</button>' : '<div class="notice auntc">已打开，还有代理插件没生效：过几分钟会自动补上</div>';
-		else if (!x.v && tb.auto) h += `<div class="notice w auntc">直连 Cloudflare 一直连不上，${tb.at ? auDay(tb.at) + ' ' + hm(tb.at * 1000) + ' ' : ''}已自动改回走代理，一天后会再试一次直连。</div>`;
+		if (x.v && tb.status === '未生效') h += d.px === 'Nikki' ? '<div class="notice auntc">已开启 Nikki 重启后生效</div><button class="btn aubig" type="button" data-nkrs>现在重启 Nikki</button>' : '<div class="notice auntc">已开启 部分代理插件几分钟后自动生效</div>';
+		else if (!x.v && tb.auto) h += `<div class="notice w auntc">直连 Cloudflare 持续不通 ${tb.at ? auDay(tb.at) + ' ' + hm(tb.at * 1000) + ' ' : ''}已自动改走代理 一天后重试直连</div>`;
 	}
 	// 面板线路没起作用：加跳转按钮（用户 12/07 要的）
-	if (x.k === 'route' && x.w) h += '<div class="notice w auntc">没起作用：「不走代理」页还没启用</div><button class="btn aubig" type="button" data-augo="black">去「不走代理」页启用</button>';
+	if (x.k === 'route' && x.w) h += '<div class="notice w auntc">未生效 「不走代理」页未启用</div><button class="btn aubig" type="button" data-augo="black">在「不走代理」页启用</button>';
 	return h;
 }
 function auListH(items) {
-	if (!items) return `<div class="sectitle"><b>自动处理</b></div>` + AU_GRP.map(([g, t], gi) => `<div class="augh">${t}</div><section class="card aulst skel">${[0, 1, 2].slice(0, gi > 2 ? 2 : 3).map((i) => `<div class="aur"><div class="aurh aursk"><b class="sk">${['隧道断了自动重启', '面板服务卡住自动重启', '内存快满时清理缓存'][i]}</b><span class="sk ausw0"></span></div></div>`).join('')}</section>`).join('');
+	if (!items) return `<div class="sectitle"><b>自动处理</b></div>` + AU_GRP.map(([g, t], gi) => `<div class="augh">${t}</div><section class="card aulst skel">${[0, 1, 2].slice(0, gi > 2 ? 2 : 3).map((i) => `<div class="aur"><div class="aurh aursk"><b class="sk">${['隧道断开自动重启', '面板服务无响应自动重启', '内存不足时清理缓存'][i]}</b><span class="sk ausw0"></span></div></div>`).join('')}</section>`).join('');
 	let h = `<div class="sectitle"><b>自动处理</b></div>`;
 	h += AU_GRP.map(([g, t]) => { const L = items.filter((x) => x.g === g); return L.length ? `<div class="augh" data-k="gh-${g}">${t}</div><section class="card aulst" data-k="gl-${g}">${L.map(auRowH).join('')}</section>` : ''; }).join('');
-	if (!AU.d.oc) h += '<p class="aufoot">这台路由器没装代理插件，跟代理插件有关的几项不显示。</p>';
+	if (!AU.d.oc) h += '<p class="aufoot">路由器未安装代理插件 相关项目不显示</p>';
 	return h;
 }
 function renderAuto() {
@@ -225,14 +225,14 @@ function auSee(k, flash) {
 	scrollTo({ top: Math.max(0, top), behavior: RM() ? 'auto' : 'smooth' });
 	if (flash) { r.classList.remove('auflash'); void r.offsetWidth; r.classList.add('auflash'); setTimeout(() => r.classList.remove('auflash'), 1400); }
 }
-// 节点页「节点挂了自动换」那一行点进来：展开那一行并闪一下
+// 节点页「节点自动切换」那一行点进来：展开那一行并闪一下
 function goAutoAsw() { AU.flash = 'autosw'; go('auto'); }
 
 $('p-auto').addEventListener('click', (ev) => {
 	const t = ev.target;
 	const ub = t.closest('[data-unban]');
 	if (ub) return busy(ub, async () => {
-		if (!(await confirmBox('解封 ' + ub.dataset.unban, '这个地址马上就能再连路由器的后台和 SSH。确认是你自己（或者认识的人）再解封。', '解封'))) return;
+		if (!(await confirmBox('解封 ' + ub.dataset.unban, '这个地址可立即重新连接路由器的后台和 SSH\n请确认是自己或认识的人', '解封'))) return;
 		await P('ban_del', { ip: ub.dataset.unban }, 20000); toast('已解封'); await loadAuto({});
 	}, false);
 	if (t.closest('[data-nkrs]')) return nikkiRestart();
@@ -243,7 +243,7 @@ $('p-auto').addEventListener('click', (ev) => {
 });
 $('auCard').addEventListener('change', (ev) => { const r = ev.target.closest('[data-au]'); if (r && ev.target.matches('.aurh > .sw > input')) setAuto(r); });
 async function nikkiRestart() {
-	if (!(await confirmBox('重启 Nikki', '断网 10–30 秒。', '重启'))) return;
+	if (!(await confirmBox('重启 Nikki', '断网 10–30 秒', '重启'))) return;
 	try { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); } catch (e) { toast(e.message, true); }
 }
 function setAuto(row) {
@@ -251,12 +251,12 @@ function setAuto(row) {
 	const it = AU.d ? autoItems(AU.d).find((x) => x.k === k) : null;
 	busy(null, async () => {
 		try {
-			await loadAuto({ set: true, [k]: on }); toast((on ? '已开启：' : '已关闭：') + (it ? it.t : ''));
+			await loadAuto({ set: true, [k]: on }); toast((on ? '已开启 ' : '已关闭 ') + (it ? it.t : ''));
 			// 12/07 打开「限速也管直连」、有被限速的设备或访客、OpenClash 里那段还没设置过：照旧先问再重启 OpenClash（用户弹窗定）；取消就先不设置，开关照旧开着
 			if (k === 'rlpx' && on && AU.d?.rlpx?.need && ME_ROLE.role !== 'sub') { if (await ocfSetup(true)) setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			// 用的是 Nikki：打开隧道直连后问要不要现在重启（不重启就等它下次重启）
-			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '还没生效') {
-				if (await confirmBox('现在重启 Nikki？', '重启后马上生效，断网 10–30 秒；不重启就等它下次重启。', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
+			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '未生效') {
+				if (await confirmBox('现在重启 Nikki？', '重启后立即生效 断网 10–30 秒\n不重启时 下次重启后生效', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			}
 		}
 		catch (e) { inp.checked = !on; throw e; }

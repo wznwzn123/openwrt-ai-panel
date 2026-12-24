@@ -24,12 +24,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const T = dark ? '（深色）' : '';
 		if (!dark) {
 			ok('断线记录页有「每日体检」卡片', (await page.locator('#dyCard').count()) === 1);
-			ok('没体检过：说明每天 9:00 自动体检并推送，有「现在体检」', /每天 9:00 自动体检/.test(await page.textContent('#dyCard')) && (await page.locator('[data-dyrun]').count()) === 1 && /还没体检过/.test(await page.textContent('#dyPill')));
+			ok('没体检过：说明每天 9:00 自动体检并推送，有「现在体检」', /每天 9:00 自动体检/.test(await page.textContent('#dyCard')) && (await page.locator('[data-dyrun]').count()) === 1 && /未体检/.test(await page.textContent('#dyPill')));
 			await page.click('[data-dyrun]'); await W(250);
 			ok('体检中按钮显示「体检中」', /体检中/.test(await page.textContent('[data-dyrun]')));
 			await W(1000);
 			const t = await page.textContent('#dyCard');
-			ok('体检完成：提示结果、标签显示问题数', DYD.runs === 1 && /体检完成：发现 2 个问题/.test(await page.textContent('body')) && /发现 2 个问题/.test(await page.textContent('#dyPill')));
+			ok('体检完成 提示结果、标签显示问题数', DYD.runs === 1 && /体检完成 发现 2 个问题/.test(await page.textContent('body')) && /发现 2 个问题/.test(await page.textContent('#dyPill')));
 			const rows = await page.$$eval('#dyCard .dyrow', (e) => e.map((x) => x.querySelector('.wdot').className.replace('wdot ', '') + ':' + x.textContent.trim()));
 			ok('问题排在前面：红（严重）→ 黄（注意）→ 绿（正常）', rows.length === 4 && /^err:温度过高/.test(rows[0]) && /^warn:24 小时内/.test(rows[1]) && /^ok/.test(rows[2]) && /^ok/.test(rows[3]), rows.join(' | '));
 			ok('有详情的显示在下面一行', /检查通风/.test(t) && /iPhone（192\.168\.5\.50）/.test(t));
@@ -37,7 +37,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			// 断网：用上次的结果
 			down = true;
 			await page.reload(); await W(2500);
-			ok('连不上路由器时也能看上次的体检结果', /温度过高/.test(await page.textContent('#dyCard')));
+			ok('无法连接路由器时也能看上次的体检结果', /温度过高/.test(await page.textContent('#dyCard')));
 			down = false;
 			const w = await page.evaluate(() => document.documentElement.scrollWidth);
 			ok('不横向滚动', w <= 390, w);

@@ -94,7 +94,7 @@ for (let i = 0; i < 4; i++) { await beat('aaaaaaaa', '5.2.3'); T += 15 * DAY; n0
 ok('提醒满 3 次：之后不再自动提醒', (await S().get('ov:aaaaaaaa')).n === 3 && !PUSH.slice(n0).some((p) => p.sub === 'aaaaaaaa'));
 const mlast = MAILS.filter((m) => /aaaaaaaa|主路由/.test(m.html) || true).pop();
 ok('邮件底下有「不再提醒这台路由器」的链接', mlast && /https:\/\/panel\.example\/app\?ovoff=[a-z]+/.test(mlast.html) && /不再提醒这台路由器/.test(mlast.html) && /最多提醒 3 次/.test(mlast.html));
-/* ---------- 主人点了「不再提醒」：自动、手动都不再发；只有主账号能关 ---------- */
+/* ---------- 主人点了「不再提醒」：自动、手动都不再发；仅主账号可以关 ---------- */
 {
 	const { ovAccount } = ov;
 	const d = await S().get('d:aaaaaaaa'), own = hub().famOf(d).owner;

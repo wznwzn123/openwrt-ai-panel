@@ -23,11 +23,11 @@ async function pxNodeSheet() {
 	if (!a || a.kind !== 'other') return;
 	// 12/02 点进去先弹出：节点列表先是骨架，读到了换上；按下去就开始读（preRead）；读不到写原因加「重试」
 	let r = null, mm = null;
-	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">还没有节点，到插件原版页面里添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
+	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">暂无节点 请在插件原版页面添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
 	const D = {};
-	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
+	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在使用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
 	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
-		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直接连到节点服务器要多久，只看通不通、远不远。点节点切换，会重启 ${esc(a.name)}，断网十几秒。</p>
+		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直连节点服务器的时间\n点按节点切换 切换时重启 ${esc(a.name)} 断网十几秒</p>
 		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1';
 		const t = m.querySelector('[data-t]');
@@ -38,13 +38,13 @@ async function pxNodeSheet() {
 	});
 	const id = typeof v === 'string' && v.startsWith('n:') ? v.slice(2) : null, n = r && r.list.find((x) => x.id === id);
 	if (!n || n.id === r.cur) return;
-	if (!(await confirmBox('切换到「' + n.name + '」', '要重启 ' + a.name + '，全家网络中断十几秒，这个面板也可能暂时连不上。', '切换'))) return;
-	busy(null, async () => { await P('px_set', { id: a.id, node: n.id }); toast('已切换，' + a.name + ' 正在重启'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
+	if (!(await confirmBox('切换到「' + n.name + '」', '需要重启 ' + a.name + ' 全家断网十几秒 面板可能短暂无法连接', '切换'))) return;
+	busy(null, async () => { await P('px_set', { id: a.id, node: n.id }); toast('已切换 ' + a.name + ' 正在重启'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
 }
 async function pxRestart() {
 	const a = pxAct();
-	if (!a) return toast('这台路由器没装代理插件');
-	if (!(await confirmBox('重启 ' + a.name, '全家网络会中断十几秒，这个面板也可能暂时连不上。', '重启'))) return;
+	if (!a) return toast('路由器未安装代理插件');
+	if (!(await confirmBox('重启 ' + a.name, '全家断网十几秒 面板可能短暂无法连接', '重启'))) return;
 	if (a.id === 'openclash') { await P('quick', { action: 'restart' }); S.state = null; watchJobs(); }
 	else await P('px_ctl', { id: a.id, op: 'restart' });
 	toast(a.name + ' 正在重启'); setStatus(false, '重启中');
@@ -52,13 +52,13 @@ async function pxRestart() {
 // 换用另一个代理插件（装了两个以上时）
 async function pxSwitchSheet() {
 	const pl = (PXS && PXS.list) || [], a = pxAct();
-	const v = await modal(`<div class="sheethead"><h3>用哪个代理插件</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只开一个，两个一起开会抢流量。换的时候会先关掉正在用的，再打开选的那个，全家断网十几秒。</p>
-		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '开着，没在运行' : '关着'}${x.kind === 'clash' ? ' · 节点、测速、连接、代理模式都能在面板里管' : ' · 面板里能开关、换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
+	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只能开启一个 切换时先关闭正在使用的\n全家断网十几秒</p>
+		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '已开启 未运行' : '关着'}${x.kind === 'clash' ? ' · 可在面板中管理节点、测速、连接和代理模式' : ' · 可在面板中开关、切换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
 	const id = typeof v === 'string' && v.startsWith('p:') ? v.slice(2) : null, x = pl.find((y) => y.id === id);
 	if (!x || (a && x.id === a.id && x.running)) return;
-	if (!(await confirmBox('换成 ' + x.name, (a && a.id !== x.id ? '先关掉 ' + a.name + '，' : '') + '再打开 ' + x.name + '。全家断网十几秒，这个面板也可能暂时连不上。', '换'))) return;
-	busy(null, async () => { await P('px_switch', { id: x.id }); toast('正在换成 ' + x.name + '，稍等十几秒'); setStatus(false, '切换中'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
+	if (!(await confirmBox('切换到 ' + x.name, (a && a.id !== x.id ? '先关闭 ' + a.name + ' ' : '') + '再开启 ' + x.name + '\n全家断网十几秒 面板可能短暂无法连接', '切换'))) return;
+	busy(null, async () => { await P('px_switch', { id: x.id }); toast('正在切换到 ' + x.name + ' 需要十几秒'); setStatus(false, '切换中'); setTimeout(() => loadHome(true).catch(() => {}), 15000); });
 }
 $('pxPick').onclick = () => pxSwitchSheet();
 $('pgNode').onclick = () => pxNodeSheet();
@@ -98,9 +98,9 @@ function pxRender(running, mode, live) {
 	$('pxRow').className = 'pxrow ' + (live ? (on ? 'on' : 'off') : '');
 	$('pxTitle').textContent = !live ? '代理（状态未知）' : on ? '代理已开启' : '代理已关闭';
 	pxLogRender();
-	$('pxSub').textContent = !live ? '连不上路由器，暂时不能切换'
-		: !running ? (pxAct()?.name || 'OpenClash') + ' 没有运行 · 所有流量直连'
-		: mode === 'rule' ? '规则模式 · 国内直连，海外走代理'
+	$('pxSub').textContent = !live ? '无法连接路由器 暂时不能切换'
+		: !running ? (pxAct()?.name || 'OpenClash') + ' 未运行 · 所有流量直连'
+		: mode === 'rule' ? '规则模式 · 国内直连 海外走代理'
 		: mode === 'global' ? '全局模式 · 所有流量走代理'
 		: '直连模式 · 所有流量都不走代理';
 }
@@ -115,23 +115,23 @@ $('pxSw').onchange = async () => {
 			pxNote('正在切换到直连模式…', 15000, true);
 			await P('set_mode', { mode: 'direct' });
 			applyMode('direct');
-			toast('代理已关闭：所有流量直连');
+			toast('代理已关闭 所有流量直连');
 		} else if (!PX.running) {
 			const nm = a ? a.name : 'OpenClash';
-			if (!(await confirmBox('开启代理', nm + ' 现在没有运行，开启需要启动它，全家网络会中断 10–30 秒。', '启动'))) return;
+			if (!(await confirmBox('开启代理', nm + ' 未运行 开启时会启动\n全家断网 10–30 秒', '启动'))) return;
 			const m = PX.mode === 'rule' || PX.mode === 'global' ? PX.mode : store.get('rp_lastmode') || 'rule';
 			pxNote('正在启动 ' + nm + '…', 20000, true);
 			await P('set_mode', { mode: m });
 			if (!a || a.id === 'openclash') await P('quick', { action: 'start' }); else await P('px_ctl', { id: a.id, op: 'enable' });
 			PX.busy = true; pxLogRender();
-			toast(nm + ' 正在启动，稍等十几秒');
+			toast(nm + ' 正在启动 需要十几秒');
 			setStatus(false, '启动中'); S.state = null; watchJobs();
 		} else {
 			const m = store.get('rp_lastmode') || 'rule';
 			pxNote('正在恢复' + MODE[m] + '模式…', 15000, true);
 			await P('set_mode', { mode: m });
 			applyMode(m);
-			toast('代理已开启：' + MODE[m] + '模式');
+			toast('代理已开启 ' + MODE[m] + '模式');
 		}
 	} catch (e) { PX.note = null; pxLogRender(); handleErr(e); }
 	finally { row.classList.remove('busy'); }
@@ -140,7 +140,7 @@ $('pxSw').onchange = async () => {
 async function pxToggleOther(a, want) {
 	$('pxSw').checked = !want;
 	const sw = a.id === 'passwall' || a.id === 'passwall2';
-	if (!(await confirmBox(want ? '开启 ' + a.name : '关闭 ' + a.name, (want ? '启动 ' : '停止 ') + a.name + '，全家网络中断十几秒。' + (!want && !sw ? '\n' + a.name + ' 没有总开关，这里只是暂时停下，路由器重启后会自己打开；要一直关着，到它的原版页面里把节点改成「不使用」。' : !want ? '\n关掉以后所有流量直连，要走代理的网站会打不开。' : ''), want ? '开启' : '关闭', !want))) return;
+	if (!(await confirmBox(want ? '开启 ' + a.name : '关闭 ' + a.name, (want ? '启动 ' : '停止 ') + a.name + '\n全家断网十几秒' + (!want && !sw ? '\n' + a.name + ' 没有总开关 当前是临时停止 路由器重启后自动开启\n如需一直关闭 请在原版页面将节点设为「不使用」' : !want ? '\n关闭后所有流量直连 需要代理的网站无法打开' : ''), want ? '开启' : '关闭', !want))) return;
 	busy(null, async () => {
 		await P('px_ctl', { id: a.id, op: sw ? (want ? 'enable' : 'disable') : (want ? 'start' : 'stop') });
 		a.running = want; if (sw) a.enabled = want;
@@ -153,13 +153,13 @@ function pxRenderOther(a, px, live) {
 	const on = !!a.running;
 	$('pxSw').checked = on; $('pxSw').disabled = !live;
 	$('pxRow').className = 'pxrow ' + (live ? (on ? 'on' : 'off') : '');
-	$('pxTitle').textContent = !live ? '代理（状态未知）' : on ? a.name + ' 已开启' : a.name + (a.enabled === false ? ' 已关闭' : ' 没在运行');
-	$('pxSub').textContent = !live ? '连不上路由器，暂时不能切换' : on ? '当前节点：' + (px.curName || '没选') : a.enabled === false ? '所有流量直连' : '开着但没在运行，可以试试重启插件';
+	$('pxTitle').textContent = !live ? '代理（状态未知）' : on ? a.name + ' 已开启' : a.name + (a.enabled === false ? ' 已关闭' : ' 未运行');
+	$('pxSub').textContent = !live ? '无法连接路由器 暂时不能切换' : on ? '当前节点 ' + (px.curName || '未选择') : a.enabled === false ? '所有流量直连' : '已开启但未运行 请重启插件';
 	$('pxLog').innerHTML = '';
 	$('pgName').textContent = a.name;
-	$('pgCur').textContent = px.curName || '没选';
+	$('pgCur').textContent = px.curName || '未选择';
 	$('pgCnt').textContent = px.count != null ? px.count + ' 个' : '—';
-	$('pgSt').innerHTML = on ? '<span class="okc">运行中</span>' : a.enabled === false ? '已关闭' : '<span class="badc">没在运行</span>';
+	$('pgSt').innerHTML = on ? '<span class="okc">运行中</span>' : a.enabled === false ? '已关闭' : '<span class="badc">未运行</span>';
 }
 function renderOv(o, cached) {
 	const c = o.clash || {}, w = o.wan, s = o.system || {};
@@ -184,18 +184,18 @@ function renderOv(o, cached) {
 	if (a) $('ocName').textContent = a.name;
 	const pl = (PXS && PXS.list) || [];
 	$('pxPick').classList.toggle('hidden', pl.length < 2);
-	if (pl.length >= 2) $('pxPick').innerHTML = `<span>代理插件：<b>${esc(a ? a.name : '没在用')}</b><span class="muted"> · 还装了 ${esc(pl.filter((x) => !a || x.id !== a.id).map((x) => x.name).join('、'))}</span></span><span class="pxpk">切换 ›</span>`;
+	if (pl.length >= 2) $('pxPick').innerHTML = `<span>代理插件 <b>${esc(a ? a.name : '未使用')}</b><span class="muted"> · 已安装 ${esc(pl.filter((x) => !a || x.id !== a.id).map((x) => x.name).join('、'))}</span></span><span class="pxpk">切换 ›</span>`;
 	if (kind === 'other') {
 		pxRenderOther(a, o.px || PXS || {}, !cached);
-		$('hHead').textContent = !a.running ? a.name + (a.enabled === false ? ' 已关闭' : ' 没在运行') : !wanOk ? '宽带未连接' : '网络一切正常';
-		$('hDesc').textContent = a.running ? '当前节点：' + ((o.px || PXS || {}).curName || '没选') : '';
+		$('hHead').textContent = !a.running ? a.name + (a.enabled === false ? ' 已关闭' : ' 未运行') : !wanOk ? '宽带未连接' : '网络一切正常';
+		$('hDesc').textContent = a.running ? '当前节点 ' + ((o.px || PXS || {}).curName || '未选择') : '';
 	} else if (kind === 'none') {
 		$('hHead').textContent = !wanOk ? '宽带未连接' : '网络一切正常';
 		$('hDesc').textContent = '';
 	} else {
 		pxRender(c.running, c.mode, !cached);
-		$('hHead').textContent = !c.running ? a.name + ' 没有运行' : !wanOk ? '宽带未连接' : '网络一切正常';
-		$('hDesc').textContent = !c.running && c.error ? '代理内核未响应，可以试试重启 ' + a.name : '';
+		$('hHead').textContent = !c.running ? a.name + ' 未运行' : !wanOk ? '宽带未连接' : '网络一切正常';
+		$('hDesc').textContent = !c.running && c.error ? '代理内核未响应 请重启 ' + a.name : '';
 	}
 	// 代理卡片上的一行：只有开了自定义规则时写一下
 	const pd = kind === 'clash' && c.running && c.custom_rules && isOC ? '自定义规则已开启' : ''; // 模式在开关下面、连接数在下面的格子里，这里不重复
@@ -204,7 +204,7 @@ function renderOv(o, cached) {
 	S.mode = c.mode;
 	$('dockMode').textContent = kind === 'other' ? '节点' : kind === 'clash' && MODE[c.mode] ? MODE[c.mode] + '模式' : '模式';
 	const op = $('ocPill'), prun = kind === 'other' ? !!a.running : !!c.running;
-	op.textContent = kind === 'none' ? '没装代理插件' : prun ? a.name + ' 运行中' : a.name + ' 未运行';
+	op.textContent = kind === 'none' ? '未安装代理插件' : prun ? a.name + ' 运行中' : a.name + ' 未运行';
 	op.className = 'pill ' + (kind === 'none' ? '' : prun ? 'good' : 'red');
 	if (o.speed) {
 		roll($('hRx'), o.speed.rx, rate); // #130 数字从旧值滚到新值（39-motion.js）
@@ -258,7 +258,7 @@ async function loadHome(quiet) {
 		P('core_ps').then((r) => ($('oRss').textContent = r.running ? B(r.rss) : '未运行')).catch(() => {});
 		const act = (st.files || []).find((f) => f.active);
 		const sub = act && act.sub ? (st.subs || []).find((x) => x.name === act.sub) : null;
-		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">机场没提供</span>')).catch(() => ($('oSub').textContent = '—'));
+		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">机场未提供</span>')).catch(() => ($('oSub').textContent = '—'));
 		else if (!sub) $('oSub').innerHTML = '<span class="muted">当前配置不是订阅</span>';
 	}
 }
@@ -269,15 +269,15 @@ function bar(id, pct) {
 }
 async function setMode(m) {
 	if (m !== 'rule' && !(await confirmBox('切换为' + MODE[m] + '模式',
-		m === 'global' ? '全局模式下所有流量（包括国内网站和 App）都会走代理，国内服务可能变慢。' : '直连模式下不走任何代理，Claude、GPT 等海外服务会打不开。', '切换'))) return false;
+		m === 'global' ? '全局模式下所有流量都走代理\n国内网站和 App 可能变慢' : '直连模式下不使用代理\nClaude、GPT 等海外服务无法打开', '切换'))) return false;
 	const r = await P('set_mode', { mode: m });
-	toast('已切换为' + MODE[m] + '模式' + (r.live ? '' : '（内核未运行，下次启动生效）'));
+	toast('已切换为' + MODE[m] + '模式' + (r.live ? '' : '（内核未运行 下次启动生效）'));
 	applyMode(m);
 	return true;
 }
-const MODE_DO = { rule: '国内直连，海外走代理', global: '所有流量都走代理', direct: '所有流量都不走代理' };
+const MODE_DO = { rule: '国内直连 海外走代理', global: '所有流量都走代理', direct: '所有流量都不走代理' };
 function applyMode(m) {
-	pxNote('已切换到' + MODE[m] + '模式：' + MODE_DO[m]);
+	pxNote('已切换到' + MODE[m] + '模式 ' + MODE_DO[m]);
 	$('dockMode').textContent = MODE[m] + '模式';
 	S.mode = m;
 	$$('#modeChips .chip').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
@@ -287,11 +287,11 @@ function applyMode(m) {
 }
 $$('#modeChips .chip').forEach((b) => (b.onclick = () => busy(null, async () => { if (!b.classList.contains('on')) await setMode(b.dataset.mode); })));
 async function setRun(m) {
-	if (!(await confirmBox('切换运行模式为「' + (RUNM[m] || m) + '」', '需要重启 OpenClash，全家网络中断 10–30 秒。\nTUN 模式兼容性更好，增强模式更省资源。', '切换并重启'))) return;
+	if (!(await confirmBox('切换运行模式为「' + (RUNM[m] || m) + '」', '需要重启 OpenClash 全家断网 10–30 秒\nTUN 模式兼容性更好 增强模式更省资源', '切换并重启'))) return;
 	await P('run_mode', { mode: m });
 	S.state = null;
 	$$('#runChips .chip').forEach((b) => b.classList.toggle('on', b.dataset.run === m));
-	toast('已切换，OpenClash 正在重启');
+	toast('已切换 OpenClash 正在重启');
 	setStatus(false, '重启中');
 	watchJobs();
 }
@@ -304,8 +304,8 @@ async function switchCfgSheet() {
 		${files.map((f, i) => `<button class="file ${f.active ? 'cur' : ''}" data-v="f${i}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${f.sub ? ' · 订阅' : ''}</span></div>${f.active ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('') || '<div class="empty">没有配置文件</div>'}`);
 	const f = typeof v === 'string' && /^f\d+$/.test(v) ? files[+v.slice(1)] : null;
 	if (!f || f.active) return;
-	if (!(await confirmBox('切换配置', `使用「${f.name}」并重启 OpenClash，断网 10–30 秒。`, '切换'))) return;
-	busy(null, async () => { await P('cfg_switch', { name: f.name }); toast('已切换，OpenClash 正在重启'); S.state = null; setStatus(false, '重启中'); watchJobs(); });
+	if (!(await confirmBox('切换配置', `使用「${f.name}」并重启 OpenClash\n断网 10–30 秒`, '切换'))) return;
+	busy(null, async () => { await P('cfg_switch', { name: f.name }); toast('已切换 OpenClash 正在重启'); S.state = null; setStatus(false, '重启中'); watchJobs(); });
 }
 $('oCfgBtn').onclick = () => switchCfgSheet();
 // 打开控制面板：把后端地址和密钥直接带在链接里，打开就登录好，不用自己填
@@ -324,7 +324,7 @@ $('oDash').onclick = () => {
 		let url = null, ds = null;
 		try { ds = await P('dashboard_state'); url = dashUrl(ds); }
 		catch (e) { if (w) w.close(); throw e; }
-		if (!url) { if (w) w.close(); return toast('还没有安装控制面板，到「插件设置 → 外部控制」里下载', true); }
+		if (!url) { if (w) w.close(); return toast('未安装控制面板 请在「插件设置 → 外部控制」中下载', true); }
 		// 6.0 第 36 项：在外面（网址不是路由器的 IP / .lan）用远程页面的地址打开
 		if (!/^(\d+\.\d+\.\d+\.\d+|\[[0-9a-f:.]+\]|localhost|[a-z0-9-]+|.+\.(lan|local|home|internal|home\.arpa))$/i.test(location.hostname) && ME_ROLE.role !== 'sub') {
 			try { const r = await P('xp_open', { port: +ds.port, ui: url.split('/ui/')[1].split('/')[0] }, 40000); if (r && r.url) return xpGo(w, r); }
@@ -340,9 +340,9 @@ $('oDash').onclick = () => {
 const QI = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const QUICK = [
 	{ g: 'OpenClash' },
-	{ k: 'restart', t: '重启', n: '重启 OpenClash', col: '#0a84ff', i: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>', confirm: '全家网络会中断 10–30 秒。' },
+	{ k: 'restart', t: '重启', n: '重启 OpenClash', col: '#0a84ff', i: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>', confirm: '全家断网 10–30 秒' },
 	{ k: 'start', t: '启动', n: '启动 OpenClash', col: '#34c759', i: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>' },
-	{ k: 'stop', t: '停止', n: '停止 OpenClash', col: '#ff3b30', i: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>', confirm: '停止后不再走代理，海外网站和 App 会打不开。', danger: true },
+	{ k: 'stop', t: '停止', n: '停止 OpenClash', col: '#ff3b30', i: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>', confirm: '停止后不再使用代理\n海外网站和 App 无法打开', danger: true },
 	{ k: 'mode', t: '切换模式', col: '#5e5ce6', i: '<path d="M4 7.5h10M18 7.5h2M4 16.5h4M12 16.5h8"/><circle cx="16" cy="7.5" r="2"/><circle cx="10" cy="16.5" r="2"/>' },
 	{ g: '清理' },
 	{ k: 'close_conns', t: '断开连接', col: '#ff9500', i: '<path d="M9 7.5 7.7 6.2a3.6 3.6 0 0 0-5 5L4 12.5M15 16.5l1.3 1.3a3.6 3.6 0 0 0 5-5L20 11.5"/><path d="M8.5 15.5 15.5 8.5" opacity=".45"/><path d="M4 4l16 16"/>' },
@@ -351,9 +351,9 @@ const QUICK = [
 	{ k: 'reload_firewall', t: '重载防火墙', col: '#ff2d55', i: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>' },
 	{ g: '更新' },
 	{ k: 'subs', t: '更新订阅', col: '#0a84ff', i: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M12 10.5v5.5M9.8 13.8 12 16l2.2-2.2"/>' },
-	{ k: 'update_geo', t: '更新 GEO', n: '更新 GEO 数据库', col: '#32ade6', i: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', confirm: '在后台更新 GeoIP、GeoSite、ASN 数据库。只要有新版本，OpenClash 会自动重启加载，全家断网 10–30 秒。' },
-	{ k: 'update_chnroute', t: '大陆 IP', n: '更新大陆 IP 白名单', col: '#ff9f0a', i: '<path d="M5 21V4M5 4.5h11l-2.5 3.5L16 11.5H5"/>', confirm: '在后台更新大陆 IP 段。如果有新版本，OpenClash 会自动重启加载，全家断网 10–30 秒。' },
-	{ k: 'one_key_update', t: '一键更新', n: '一键更新插件和内核', col: '#34c759', i: '<circle cx="12" cy="12" r="8.5"/><path d="M12 16.5v-9M8.5 11 12 7.5l3.5 3.5"/>', confirm: '同时更新插件和内核，完成后自动重启，期间会断网。' },
+	{ k: 'update_geo', t: '更新 GEO', n: '更新 GEO 数据库', col: '#32ade6', i: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', confirm: '在后台更新 GeoIP、GeoSite、ASN 数据库\n有新版本时自动重启 OpenClash 全家断网 10–30 秒' },
+	{ k: 'update_chnroute', t: '大陆 IP', n: '更新大陆 IP 白名单', col: '#ff9f0a', i: '<path d="M5 21V4M5 4.5h11l-2.5 3.5L16 11.5H5"/>', confirm: '在后台更新大陆 IP 段\n有新版本时自动重启 OpenClash 全家断网 10–30 秒' },
+	{ k: 'one_key_update', t: '一键更新', n: '一键更新插件和内核', col: '#34c759', i: '<circle cx="12" cy="12" r="8.5"/><path d="M12 16.5v-9M8.5 11 12 7.5l3.5 3.5"/>', confirm: '同时更新插件和内核 完成后自动重启\n期间会断网' },
 ];
 /* 6.0 第 80 项：自定义快捷操作——自己选显示哪些、排先后，还能加「打开某一页」（侧边栏任何一项，包括原版页面）。
  * 每台手机各自记（rp_quick），没设过就是默认分组；没权限的页面、用不上的 OpenClash 操作不显示；一键恢复默认 */
@@ -388,7 +388,7 @@ const quickShown = () => pxOC() || (quickItems() || []).length > 0;
 function renderQuick(el, after) {
 	const mine = quickItems();
 	if (mine) {
-		el.innerHTML = mine.length ? mine.map(quickTile).join('') : '<div class="qgh">还没有快捷操作</div>';
+		el.innerHTML = mine.length ? mine.map(quickTile).join('') : '<div class="qgh">暂无快捷操作</div>';
 		el.onclick = (e) => { const b = e.target.closest('[data-q],[data-qp]'); if (!b) return; if (after) after(); if (b.dataset.qp) go(b.dataset.qp, 'menu'); else runQuick(b.dataset.q, b); };
 		return;
 	}
@@ -414,12 +414,12 @@ async function updateSubs(btn) {
 	if (!pxOC()) return subxUpdate(btn);
 	const st = await state();
 	const subs = (st.subs || []).filter((s) => s.enabled !== '0');
-	if (!subs.length) return toast('还没有订阅，先到「订阅」页添加', true);
-	if (!(await confirmBox('更新全部订阅', `将更新 ${subs.length} 个订阅：${subs.map((s) => s.name).join('、')}\n更新当前在用的配置后 OpenClash 会自动重启，期间断网 10–30 秒。`, '开始更新'))) return;
+	if (!subs.length) return toast('暂无订阅 请在「订阅」页添加', true);
+	if (!(await confirmBox('更新全部订阅', `将更新 ${subs.length} 个订阅 ${subs.map((s) => s.name).join('、')}\n更新正在使用的配置后 OpenClash 自动重启\n断网 10–30 秒`, '开始更新'))) return;
 	await subUpdate(subs, {}, btn, '订阅开始在后台更新', '订阅已更新');
 }
 async function closeAll(btn) {
-	if (!(await confirmBox('断开全部连接', '所有 App 会重新建立连接，并按当前的规则和节点走。正在下载的内容可能会中断。', '断开'))) return;
+	if (!(await confirmBox('断开全部连接', '所有 App 会按当前规则和节点重新连接\n正在下载的内容可能中断', '断开'))) return;
 	await busy(btn, async () => { await tool('close_connections', {}); toast('已断开全部连接'); if (page === 'conn') refresh(true); }, false);
 }
 $('cnCloseAll').onclick = (e) => closeAll(e.currentTarget);
@@ -432,7 +432,7 @@ async function modeSheet() {
 		<div class="chips wrapc" data-m>${Object.keys(MODE).map((m) => `<button class="chip ${m === cur ? 'on' : ''}" data-mode="${m}">${MODE[m]}</button>`).join('')}</div>
 		<div class="muted" style="font-weight:600;margin-top:16px">运行模式（需要重启）</div>
 		<div class="chips wrapc" data-r>${['fake-ip', 'fake-ip-tun', 'fake-ip-mix'].map((m) => `<button class="chip ${st && st.cfg.en_mode === m ? 'on' : ''}" data-run="${m}">${RUNM[m]}</button>`).join('')}</div>
-		<div class="notice" style="margin-top:14px">规则：按规则分流（推荐）；全局：全部走代理；直连：全部不走代理。</div>`,
+		<div class="notice" style="margin-top:14px">规则 按规则分流（推荐）\n全局 全部走代理\n直连 全部不走代理</div>`,
 	(m) => {
 		const mark = (sel, k, v) => $$(sel, m).forEach((x) => { x.classList.toggle('on', x.dataset[k] === v); x.disabled = false; });
 		if (!st0) { $$('[data-run]', m).forEach((x) => (x.disabled = true)); state().then((s2) => m.isConnected && mark('[data-run]', 'run', s2.cfg.en_mode)).catch(() => $$('[data-run]', m).forEach((x) => (x.disabled = false))); }
@@ -474,9 +474,9 @@ function ipRender() {
 	const byIp = new Map();
 	(r.overseas || []).forEach((x) => { const o = byIp.get(x.ip); if (!o) byIp.set(x.ip, { ...x }); else { if (x.kind) o.kind = x.kind; if (x.src === 'ip-api' && x.geo) o.geo = x.geo; } });
 	byIp.forEach((x) => rows.push(['海外', '', x]));
-	if ('v6' in r) rows.push(['IPv6', 'v6', r.v6 ? { ip: r.v6, geo: '有 IPv6' } : { ip: '没有 IPv6', geo: '这台路由器现在用不了 IPv6', none: true }]);
+	if ('v6' in r) rows.push(['IPv6', 'v6', r.v6 ? { ip: r.v6, geo: '有 IPv6' } : { ip: '无 IPv6', geo: '路由器当前无法使用 IPv6', none: true }]);
 	el.innerHTML = rows.length ? rows.map(([k, c, x]) => `<span class="tg ${c}">${k}</span><span style="min-width:0"><b${x.none ? ' class="muted"' : ''}>${esc(x.ip)}</b><small>${x.kind ? `<i class="ipk${x.kind === '机房 IP' ? ' dc' : ''}">${esc(x.kind)}</i>` : ''}${esc((x.geo || '').replace(/\s+/g, ' ').trim() || x.src)}</small></span>`).join('')
-		: '<div class="muted" style="grid-column:1/-1;font-size:13px">查不到，可能是网络不通</div>';
+		: '<div class="muted" style="grid-column:1/-1;font-size:13px">未查到 请检查网络</div>';
 }
 function siteRender() {
 	const m = {};
@@ -484,7 +484,7 @@ function siteRender() {
 	$('siteTiles').innerHTML = SITE.map((x) => {
 		const r = m[x.key];
 		if (!r) return tileHtml(x, NC.site ? '—' : '检测中…');
-		if (!r.ok) return tileHtml(x, '打不开', 't-bad');
+		if (!r.ok) return tileHtml(x, '无法打开', 't-bad');
 		return tileHtml(x, r.ms + ' ms', r.ms < 400 ? 't-ok' : r.ms < 1200 ? 't-wa' : 't-bad');
 	}).join('');
 }
@@ -505,7 +505,7 @@ function ncAgo() {
 	const t = Math.max(NC.at.ip || 0, NC.at.site || 0);
 	const busyNow = Object.values(NC.run).some(Boolean);
 	$('ncLive').classList.toggle('off', !t || document.hidden);
-	$('ncAgo').textContent = busyNow ? '检测中' : !t ? '实时' : Date.now() - t < 15e3 ? '刚刚' : Date.now() - t < 3600e3 ? Math.round((Date.now() - t) / 60e3) ? Math.round((Date.now() - t) / 60e3) + ' 分钟前' : Math.round((Date.now() - t) / 1e3) + ' 秒前' : '很久前';
+	$('ncAgo').textContent = busyNow ? '检测中' : !t ? '实时' : Date.now() - t < 15e3 ? '刚刚' : Date.now() - t < 3600e3 ? Math.round((Date.now() - t) / 60e3) ? Math.round((Date.now() - t) / 60e3) + ' 分钟前' : Math.round((Date.now() - t) / 1e3) + ' 秒前' : '较早';
 }
 /* 6.2 第 2 项（用户 12/03）：几台手机共用路由器上的一份检测结果。一个 netcheck 请求马上拿到上次的结果和测了多久，
  * 过期的路由器在后台测（几台手机只跑一份），这边每 2.5 秒问一次好了没，好了换上新的（39-motion 的过渡）。
@@ -579,15 +579,15 @@ async function checkIp(btn, box) {
 	box.innerHTML = '<div class="empty"><span class="spin">↻</span> 正在查询…</div>';
 	await busy(btn, async () => {
 		NC.ip = await P('myip', {}, 40000); NC.at.ip = Date.now(); ipRender(); ncAgo();
-		box.innerHTML = `<div class="ipl" style="padding:6px 2px">${$('ipList').innerHTML}</div><a class="btn" style="margin-top:12px;width:100%" href="https://ipcheck.ing/" target="_blank" rel="noopener">用 IPCheck.ing 完整检测 ↗</a><p class="muted" style="font-size:12px;margin:6px 0 0">完整检测测的是这台手机现在的网络：连着家里 Wi-Fi 时就是家里的网络。</p>`;
+		box.innerHTML = `<div class="ipl" style="padding:6px 2px">${$('ipList').innerHTML}</div><a class="btn" style="margin-top:12px;width:100%" href="https://ipcheck.ing/" target="_blank" rel="noopener">用 IPCheck.ing 完整检测 ↗</a><p class="muted" style="font-size:12px;margin:6px 0 0">完整检测测试的是手机当前的网络\n连接家里 Wi-Fi 时就是家里的网络</p>`;
 	}, false);
 }
 async function diagSheet(type) {
 	const isDns = type === 'dns';
-	const addr = await promptBox(isDns ? 'DNS 诊断' : '连接诊断', isDns ? '输入域名，如 www.google.com' : '输入域名或 IP，如 claude.ai');
+	const addr = await promptBox(isDns ? 'DNS 诊断' : '连接诊断', isDns ? '输入域名 如 www.google.com' : '输入域名或 IP 如 claude.ai');
 	if (!addr) return;
 	toast('诊断中…');
-	try { const r = await P('diag', { type, addr }, 60000); toastHide(); textBox((isDns ? 'DNS 诊断：' : '连接诊断：') + addr, r.text); } catch (e) { handleErr(e); }
+	try { const r = await P('diag', { type, addr }, 60000); toastHide(); textBox((isDns ? 'DNS 诊断 ' : '连接诊断 ') + addr, r.text); } catch (e) { handleErr(e); }
 }
 
 /* 底部快捷栏
@@ -607,18 +607,18 @@ $('dock').onclick = async (e) => {
 	if (d === 'dev' || d === 'mon' || d === 'ndiag') return go(d, 'menu');
 	const a = pxAct();
 	if (d === 'restart') {
-		if (!a) return toast('这台路由器没装代理插件');
+		if (!a) return toast('路由器未安装代理插件');
 		if (!pxOC()) return busy(null, pxRestart);
-		if (!(await confirmBox('重启 OpenClash', '全家网络会中断 10–30 秒，这个面板也会暂时连不上。', '重启'))) return;
+		if (!(await confirmBox('重启 OpenClash', '全家断网 10–30 秒 面板会短暂无法连接', '重启'))) return;
 		b.classList.add('run');
 		try { await P('quick', { action: 'restart' }); toast('OpenClash 正在重启'); setStatus(false, '重启中'); S.state = null; watchJobs(); } catch (x) { handleErr(x); }
 		setTimeout(() => b.classList.remove('run'), 20000);
 	}
 	if (d === 'subs') updateSubs(null);
-	if (d === 'mode') { if (a && a.kind === 'other') pxNodeSheet(); else if (a) modeSheet(); else toast('这台路由器没装代理插件'); }
+	if (d === 'mode') { if (a && a.kind === 'other') pxNodeSheet(); else if (a) modeSheet(); else toast('路由器未安装代理插件'); }
 	if (d === 'ip') modal(`<div class="sheethead"><h3>IP 检查</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-re>重新检查</button><button class="btn sm" data-v="close">关闭</button></div></div><div data-box></div>`,
 		(m) => { const box = m.querySelector('[data-box]'), re = m.querySelector('[data-re]'); re.onclick = () => checkIp(re, box); checkIp(re, box); });
-	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和它的原版页面里。' : '这台路由器没装代理插件。'}</p>`}
+	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和原版页面中' : '路由器未安装代理插件'}</p>`}
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" data-x="conn">连接诊断</button><button class="btn blue" data-x="dns">DNS 诊断</button></div>
 		<div data-qn></div>`,
 		(m, close) => { m.dataset.hold = '1'; if (m.querySelector('[data-g]')) renderQuick(m.querySelector('[data-g]'), () => close()); m.querySelector('[data-qedit]').onclick = () => { close(); quickEdit(); }; $$('[data-x]', m).forEach((x) => (x.onclick = () => { close(); diagSheet(x.dataset.x); })); quickNodes(m.querySelector('[data-qn]'), close); });
@@ -635,11 +635,11 @@ async function quickNodes(box, close) {
 	if (!box || !canPerm('node')) return;
 	const a = pxAct();
 	if (!a) return;
-	if (a.kind === 'other') { box.innerHTML = `<div class="sectitle"><b>换节点</b></div><button class="btn" data-qo style="width:100%">换 ${esc(a.name)} 的节点</button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
-	if (a.kind !== 'clash') { box.innerHTML = `<div class="sectitle"><b>换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(a.name)} 的节点要在它自己的页面里换。</p>`; return; }
-	box.innerHTML = '<div class="sectitle"><b>换节点</b></div><div class="muted" style="font-size:13px">读取中…</div>';
-	try { QN.groups = ((await P('groups')).groups || []).filter((g) => g.type === 'Selector' && g.nodes.some((n) => !n.group)); } catch (e) { box.innerHTML = `<div class="sectitle"><b>换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(e.message)}</p>`; return; }
-	if (!QN.groups.length) { box.innerHTML = '<div class="sectitle"><b>换节点</b></div><p class="muted" style="font-size:13px;margin:0">没有能手动切换的策略组（OpenClash 没在运行？）</p>'; return; }
+	if (a.kind === 'other') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><button class="btn" data-qo style="width:100%">切换 ${esc(a.name)} 的节点</button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
+	if (a.kind !== 'clash') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(a.name)} 的节点请在原版页面中切换</p>`; return; }
+	box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><div class="muted" style="font-size:13px">读取中…</div>';
+	try { QN.groups = ((await P('groups')).groups || []).filter((g) => g.type === 'Selector' && g.nodes.some((n) => !n.group)); } catch (e) { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(e.message)}</p>`; return; }
+	if (!QN.groups.length) { box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">没有可手动切换的策略组 请确认 OpenClash 正在运行</p>'; return; }
 	const want = store.get('rp_qgrp') || (ASW.st && ASW.st.group);
 	QN.g = QN.groups.find((g) => g.name === want) || QN.groups[0];
 	qnRender(box);
@@ -653,12 +653,12 @@ function qnRender(box) {
 	const g = QN.g, fav = qnFav()[g.name] || [];
 	const nodes = g.nodes.filter((n) => !n.group);
 	const list = [...fav.map((f) => nodes.find((n) => n.name === f)).filter(Boolean), ...nodes.filter((n) => !fav.includes(n.name))];
-	box.innerHTML = `<div class="sectitle"><b>换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测延迟</button></span></div>
-		<div class="mlist qnodes">${list.map((n) => `<div class="qnrow${n.name === g.now ? ' cur' : ''}"><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button><button class="qnn" data-qn="${esc(n.name)}"><b>${esc(n.name)}</b>${n.name === g.now ? '<span class="pill blue">正在用</span>' : delayPill(n.delay)}</button></div>`).join('')}</div>`;
+	box.innerHTML = `<div class="sectitle"><b>切换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测延迟</button></span></div>
+		<div class="mlist qnodes">${list.map((n) => `<div class="qnrow${n.name === g.now ? ' cur' : ''}"><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button><button class="qnn" data-qn="${esc(n.name)}"><b>${esc(n.name)}</b>${n.name === g.now ? '<span class="pill blue">正在使用</span>' : delayPill(n.delay)}</button></div>`).join('')}</div>`;
 	box.onclick = async (e) => {
 		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');
 		if (gb) {
-			const v = await moreSheet({ t: '看哪个策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在用：' + (x.now || '—') })) }]);
+			const v = await moreSheet({ t: '选择策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在使用 ' + (x.now || '—') })) }]);
 			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); qnAuto(box); }
 			return;
 		}
@@ -680,11 +680,11 @@ function qnRender(box) {
 				if (!(n.delay > 0)) {
 					const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
 					if (c.ok) n.delay = c.delay;
-					else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开，在家里 Wi-Fi 下打开的这个面板也可能打不开。`, '仍然切换', true))) return;
+					else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开`, '仍然切换', true))) return;
 				}
 				await tool('switch_proxy', { group: g.name, node: n.name });
 				g.now = n.name; ncStale(); qnRender(box);
-				toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? '，10 分钟内不会被自动换走' : ''));
+				toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? ' 10 分钟内不会自动切换' : ''));
 			}, false);
 		}
 	};
@@ -702,9 +702,9 @@ function quickEdit(onDone) {
 		const items = cur(), shown = items.map((k) => [k, label(k)]).filter(([, l]) => l);
 		const more = QUICK.filter((x) => !x.g && pxOC() && !items.includes(x.k));
 		return `<div class="sheethead"><h3>编辑快捷操作</h3><button class="btn sm" data-v="close">完成</button></div>
-		<div class="sectitle" style="margin-top:4px"><b>显示的</b><span class="pill">${shown.length} 个</span></div>
-		<div class="mlist qe">${shown.map(([k, l], i) => `<div class="qerow"><span class="qeic">${ico(l.x)}</span><b>${esc(l.t)}</b><button class="btn sm" data-qu="${i}" aria-label="往前"${i ? '' : ' disabled'}>↑</button><button class="btn sm" data-qd="${i}" aria-label="往后"${i < shown.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm" data-qr="${esc(k)}" aria-label="移除">✕</button></div>`).join('') || '<div class="qerow"><b class="muted">一个都没有</b></div>'}</div>
-		${more.length ? `<div class="sectitle"><b>可以加的</b></div><div class="mlist qe">${more.map((q) => `<div class="qerow"><span class="qeic">${ico(q)}</span><b>${esc(q.n || q.t)}</b><button class="btn sm blue" data-qa="${q.k}">添加</button></div>`).join('')}</div>` : ''}
+		<div class="sectitle" style="margin-top:4px"><b>已显示</b><span class="pill">${shown.length} 个</span></div>
+		<div class="mlist qe">${shown.map(([k, l], i) => `<div class="qerow"><span class="qeic">${ico(l.x)}</span><b>${esc(l.t)}</b><button class="btn sm" data-qu="${i}" aria-label="往前"${i ? '' : ' disabled'}>↑</button><button class="btn sm" data-qd="${i}" aria-label="往后"${i < shown.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm" data-qr="${esc(k)}" aria-label="移除">✕</button></div>`).join('') || '<div class="qerow"><b class="muted">无</b></div>'}</div>
+		${more.length ? `<div class="sectitle"><b>可添加</b></div><div class="mlist qe">${more.map((q) => `<div class="qerow"><span class="qeic">${ico(q)}</span><b>${esc(q.n || q.t)}</b><button class="btn sm blue" data-qa="${q.k}">添加</button></div>`).join('')}</div>` : ''}
 		<button class="btn" data-qpage style="width:100%;margin-top:12px"${shown.length >= 24 ? ' disabled' : ''}>添加「打开某一页」</button>
 		<button class="btn" data-qreset style="width:100%;margin-top:8px"${quickCfg() ? '' : ' disabled'}>恢复默认</button>`;
 	};

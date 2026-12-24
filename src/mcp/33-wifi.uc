@@ -150,7 +150,7 @@ P.wifi_get = function() {
 P.wifi_key = function(a) {
 	let s = wifi_state();
 	for (let x in (s.radios ?? [])) if (x.id == a?.id && x.main) return { key: x.main.key ?? '' };
-	die('没有这个 Wi-Fi');
+	die('Wi-Fi 不存在');
 };
 
 // 太容易被猜到的密码：常见的、一个字重复、顺着数的
@@ -170,24 +170,24 @@ function key_check(k) {
 	if (re_all(k, /^[0-9A-Fa-f]{64}$/)) return;
 	if (length(k) < 8) die('密码至少 8 位');
 	if (length(k) > 63) die('密码最多 63 位');
-	if (!re_all(k, /^[ -~]+$/)) die('密码只能用英文字母、数字和英文符号');
-	if (key_weak(k)) die('这个密码太容易被猜到，换一个');
+	if (!re_all(k, /^[ -~]+$/)) die('密码仅限英文字母、数字和英文符号');
+	if (key_weak(k)) die('密码过于简单 请更换');
 }
 function ssid_check(s) {
-	if (!length(s)) die('Wi-Fi 名字不能是空的');
-	if (length(s) > 32) die('Wi-Fi 名字太长：最多 32 个字节（中文大约 10 个字）');
-	if (match(s, /[[:cntrl:]]/)) die('Wi-Fi 名字里有不能用的字符');
+	if (!length(s)) die('Wi-Fi 名字不能为空');
+	if (length(s) > 32) die('Wi-Fi 名字过长 最多 32 个字节（中文约 10 个字）');
+	if (match(s, /[[:cntrl:]]/)) die('Wi-Fi 名字包含无效字符');
 }
 function ng_busy() {
 	let p = ng_pending();
-	if (p) die('刚才改的' + p.what + '还在等你确认，先点「保留」或「改回去」');
+	if (p) die('刚才的修改' + p.what + '正在等待确认 请先点按「保留」或「改回去」');
 }
 
 // a.radios: [{ id, on, channel, ssid, key, hidden }]，只传要改的
 P.wifi_set = function(a) {
-	if (!stat(wifi_bin())) compat_die('wifi', '这台路由器没有 wifi 命令，改不了 Wi-Fi 设置');
+	if (!stat(wifi_bin())) compat_die('wifi', '路由器没有 wifi 命令 无法修改 Wi-Fi 设置');
 	let s = wifi_state();
-	if (s.none) die('这台路由器没有无线');
+	if (s.none) die('路由器没有无线');
 	ng_busy();
 	let U = conf().uci, cmds = [], set = (k, v) => push(cmds, U + ' set ' + shq('wireless.' + k + '=' + v)), del = (k) => push(cmds, U + ' -q delete ' + shq('wireless.' + k));
 	let ons = {};
@@ -195,10 +195,10 @@ P.wifi_set = function(a) {
 	for (let q in (type(a?.radios) == 'array' ? a.radios : [])) {
 		let x = null;
 		for (let y in s.radios) if (y.id == q?.id) x = y;
-		if (!x) die('没有这个频段：' + q?.id);
+		if (!x) die('没有这个频段 ' + q?.id);
 		let r = x.r, m = x.main, id = x.id, nm = x.nm;
 		if (exists(q, 'on')) {
-			if (!m) die(nm + ' 上没有家里网络的 Wi-Fi，在原版后台里加');
+			if (!m) die(nm + ' 上没有家里网络的 Wi-Fi 请在原版后台中添加');
 			if (q.on) { if (r.disabled == '1') set(id + '.disabled', '0'); if (m.disabled == '1') set(m['.name'] + '.disabled', '0'); }
 			else if (r.disabled != '1' && m.disabled != '1') set(m['.name'] + '.disabled', '1');
 			ons[id] = !!q.on;
@@ -210,7 +210,7 @@ P.wifi_set = function(a) {
 			if ('' + c != curc) set(id + '.channel', '' + c);
 		}
 		if (exists(q, 'ssid') || exists(q, 'key') || exists(q, 'hidden')) {
-			if (!m) die(nm + ' 上没有家里网络的 Wi-Fi，在原版后台里加');
+			if (!m) die(nm + ' 上没有家里网络的 Wi-Fi 请在原版后台中添加');
 			let sid = m['.name'];
 			if (exists(q, 'ssid')) {
 				let v = trim('' + (q.ssid ?? ''));
@@ -219,11 +219,11 @@ P.wifi_set = function(a) {
 			}
 			if (exists(q, 'key')) {
 				let k = '' + (q.key ?? ''), kind = enc_kind(m.encryption);
-				if (kind == 'ent' || kind == 'wep') die(nm + ' 用的是' + (kind == 'wep' ? ' WEP 加密' : '企业认证') + '，密码要在原版后台里改');
+				if (kind == 'ent' || kind == 'wep') die(nm + ' 用的是' + (kind == 'wep' ? ' WEP 加密' : '企业认证') + ' 密码需要在原版后台中修改');
 				key_check(k);
 				// 访客 Wi-Fi 的固定密码（34-guest.uc 的 guest.json）不能拿来当家里的（12/03 第 6b 项）
 				let gc = cmcp_readj(ETC + '/guest.json', {});
-				if (k != (m.key ?? '') && type(gc) == 'object' && gc.fixed && gc.key == k) die('不能跟访客 Wi-Fi 的密码一样');
+				if (k != (m.key ?? '') && type(gc) == 'object' && gc.fixed && gc.key == k) die('不能与访客 Wi-Fi 的密码相同');
 				if (k != (m.key ?? '')) set(sid + '.key', k);
 				if (kind == 'open') set(sid + '.encryption', 'psk2');
 			}
@@ -232,9 +232,9 @@ P.wifi_set = function(a) {
 	}
 	if (!length(cmds)) return { changed: false };
 	let tok = rand_str(16);
-	if (!tok) die('路由器生成不了随机数，稍后再试');
+	if (!tok) die('路由器生成随机数失败 请稍后重试');
 	sh('rm -rf ' + shq(NG) + ' && mkdir -p ' + shq(NG + '/files') + ' && cp -f ' + shq(ucdir() + '/wireless') + ' ' + shq(NG + '/files/wireless'));
-	if (!stat(NG + '/files/wireless')) die('备份原来的设置失败，没有改');
+	if (!stat(NG + '/files/wireless')) die('备份原来的设置失败 未修改');
 	writefile(NG + '/what', 'Wi-Fi 设置');
 	writefile(NG + '/reload', 'wifi reload\n');
 	writefile(NG + '/until', '' + (time() + NG_WAIT + 15));
@@ -242,7 +242,7 @@ P.wifi_set = function(a) {
 	let r = sh(join(' && ', cmds) + ' && ' + U + ' commit wireless');
 	if (r.code != 0) {
 		sh(U + ' revert wireless; cp -f ' + shq(NG + '/files/wireless') + ' ' + shq(ucdir() + '/wireless') + '; rm -rf ' + shq(NG));
-		die('保存失败，没有改：' + trim_nl(r.out));
+		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
 	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
 	let n = 0;

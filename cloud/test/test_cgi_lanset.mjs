@@ -1,4 +1,4 @@
-// 6.0 第 25 项（路由器）：局域网设置——路由器地址、子网掩码、DHCP 开关 / 范围 / 租期；改路由器地址只有主账号能做；
+// 6.0 第 25 项（路由器）：局域网设置——路由器地址、子网掩码、DHCP 开关 / 范围 / 租期；修改路由器地址仅主账号可以做；
 // 新网段不能跟外网、访客网络等重叠；网段变了设备的固定地址、端口转发跟着搬，原版后台绑在旧地址上的也换；
 // 改完走「90 秒确认」，可以在新地址上不登录点「保留」（凭编号、只认局域网来的）
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_lanset.mjs（在 cloud 目录里运行）
@@ -89,18 +89,18 @@ try {
 	let r = await cgi('lanset_get'), g = r.result || {};
 	ok('读：路由器地址、掩码、DHCP 开着、范围 .100–.249、租期 12 小时、面板端口', g.ip === '192.168.1.1' && g.mask === '255.255.255.0' && g.dhcp?.on && g.dhcp.from === '192.168.1.100' && g.dhcp.to === '192.168.1.249' && g.dhcp.lease === '12h' && g.port === 906 && g.owner === true, JSON.stringify(r).slice(0, 300));
 	const bad = [
-		[{ ip: '8.8.8.1' }, /要用内网地址/, '公网地址'],
-		[{ ip: '192.168.1.0' }, /第一个或最后一个/, '网络地址'],
-		[{ ip: '192.168.5.1', mask: '255.255.0.255' }, /子网掩码不对/, '掩码不连续'],
-		[{ ip: '10.0.0.1' }, /跟外网的网段重叠（光猫或上级路由器也是这个网段）/, '跟外网重叠'],
-		[{ ip: '192.168.33.1' }, /跟正在用的网段 192\.168\.33\.0\/24 重叠/, '跟访客网络重叠'],
-		[{ ip: '198.18.5.1' }, /要用内网地址/, '代理网卡的网段（198.18 不是内网地址）'],
-		[{ ip: '192.168.1.1', from: '192.168.1.200', to: '192.168.1.100' }, /开始地址要比结束地址小/, '范围倒过来'],
-		[{ ip: '192.168.1.1', from: '192.168.2.10', to: '192.168.2.20' }, /地址范围要在 192\.168\.1\.0\/24 里/, '范围不在网段里'],
-		[{ ip: '192.168.1.1', from: '192.168.1.1', to: '192.168.1.20' }, /不能有路由器地址/, '范围里有路由器地址'],
-		[{ ip: '192.168.1.1', lease: '3h' }, /租期只能选/, '租期不认识'],
-		[{ ip: '192.168.5.1', mask: '255.255.255.128' }, /原来的地址范围放不进新网段/, '网段变小、范围放不进'],
-		[{ ip: '192.168.1.1; reboot' }, /路由器地址不对/, '地址里夹命令'],
+		[{ ip: '8.8.8.1' }, /路由器地址需使用内网地址/, '公网地址'],
+		[{ ip: '192.168.1.0' }, /路由器地址不能是网段的首个或末个地址/, '网络地址'],
+		[{ ip: '192.168.5.1', mask: '255.255.0.255' }, /子网掩码不正确/, '掩码不连续'],
+		[{ ip: '10.0.0.1' }, /与外网的网段重叠（光猫或上级路由器使用相同网段）/, '跟外网重叠'],
+		[{ ip: '192.168.33.1' }, /与正在使用的网段 192\.168\.33\.0\/24 重叠/, '跟访客网络重叠'],
+		[{ ip: '198.18.5.1' }, /路由器地址需使用内网地址/, '代理网卡的网段（198.18 不是内网地址）'],
+		[{ ip: '192.168.1.1', from: '192.168.1.200', to: '192.168.1.100' }, /开始地址必须小于结束地址/, '范围倒过来'],
+		[{ ip: '192.168.1.1', from: '192.168.2.10', to: '192.168.2.20' }, /地址范围必须在 192\.168\.1\.0\/24/, '范围不在网段里'],
+		[{ ip: '192.168.1.1', from: '192.168.1.1', to: '192.168.1.20' }, /地址范围不能包含路由器地址（/, '范围里有路由器地址'],
+		[{ ip: '192.168.1.1', lease: '3h' }, /租期仅支持/, '租期不认识'],
+		[{ ip: '192.168.5.1', mask: '255.255.255.128' }, /原来的地址范围不在新网段内/, '网段变小、范围放不进'],
+		[{ ip: '192.168.1.1; reboot' }, /路由器地址不正确/, '地址里夹命令'],
 	];
 	for (const [p, re, why] of bad) { r = await cgi('lanset_set', p); ok('不让改：' + why, re.test(err(r)), JSON.stringify(r).slice(0, 200)); }
 	ok('出错时配置一点没动、也没开始等确认', R('network') === NET && R('dhcp') === DHCP && !fs.existsSync(NG));
@@ -117,21 +117,21 @@ try {
 	r = await cgi('lanset_set', { dhcp_on: true });
 	ok('打开 DHCP：去掉 ignore', r.result?.changed && !/ignore/.test(dhcpSec()), dhcpSec());
 	await cgi('net_confirm', { token: r.result?.token });
-	// 改路由器地址（换网段）
+	// 修改路由器地址（换网段）
 	reset(); fs.rmSync(RUN, { force: true });
 	r = await cgi('lanset_set', { ip: '192.168.5.1', mask: '255.255.255.0' });
-	ok('改路由器地址：开始 90 秒确认，回新地址和面板端口', r.result?.changed && r.result.ip === '192.168.5.1' && r.result.port === 906, JSON.stringify(r).slice(0, 300));
+	ok('修改路由器地址：开始 90 秒确认，回新地址和面板端口', r.result?.changed && r.result.ip === '192.168.5.1' && r.result.port === 906, JSON.stringify(r).slice(0, 300));
 	ok('写进去：地址、掩码；别的选项（IPv6 分配）原样', /ipaddr '192\.168\.5\.1'/.test(lanSec()) && /netmask '255\.255\.255\.0'/.test(lanSec()) && /ip6assign '60'/.test(lanSec()), lanSec());
 	ok('设备的固定地址搬到新网段（主机号不变），不在家里网段的不动', /ip '192\.168\.5\.20'/.test(R('dhcp')) && /ip '10\.9\.9\.9'/.test(R('dhcp')) && r.result.moved?.host === 1, R('dhcp'));
 	ok('端口转发的目标地址搬到新网段', /dest_ip '192\.168\.5\.20'/.test(R('firewall')) && r.result.moved?.pf === 1, R('firewall'));
 	ok('DHCP 范围不用动（本来就是相对网段的）', /start '100'/.test(dhcpSec()) && /limit '150'/.test(dhcpSec()));
 	ok('重新加载：网络、dnsmasq、防火墙、面板局域网入口', await waitFor(() => ['/etc/init.d/network reload', '/etc/init.d/dnsmasq reload', '/etc/init.d/firewall reload', '/etc/init.d/claude-mcp reload'].every((x) => runs().includes(x))), runs().join('|'));
 	ok('原版后台没绑在旧地址上：不动', R('uhttpd') === UH && !runs().includes('/etc/init.d/uhttpd reload'));
-	ok('推送：路由器地址改成 192.168.5.1', /路由器地址改成 192\.168\.5\.1/.test(fs.readFileSync(NOTE, 'utf8')));
+	ok('推送：路由器地址已改为 192.168.5.1', /路由器地址已改为 192\.168\.5\.1/.test(fs.readFileSync(NOTE, 'utf8')));
 	// 在新地址上确认（不用登录）
 	const tok = r.result.token;
-	ok('新地址上：外网来的请求不认', /只能在家里局域网/.test(err(await cgi('lan_keep', { token: tok }, { lan: true, ra: '58.33.1.2' }))));
-	ok('新地址上：编号不对，说已经没了', (await cgi('lan_keep', { token: 'x'.repeat(16) }, { lan: true })).result?.gone === true);
+	ok('新地址上：外网来的请求不认', /仅限家里局域网使用/.test(err(await cgi('lan_keep', { token: tok }, { lan: true, ra: '58.33.1.2' }))));
+	ok('新地址上：编号无效，说已经没了', (await cgi('lan_keep', { token: 'x'.repeat(16) }, { lan: true })).result?.gone === true);
 	const pk = (await cgi('lan_keep', { token: tok, peek: true }, { lan: true })).result;
 	ok('新地址上：先问还剩几秒、改的是什么', pk?.left > 0 && pk.what === '局域网设置', JSON.stringify(pk));
 	ok('新地址上：点「保留」', (await cgi('lan_keep', { token: tok }, { lan: true })).result?.ok === true && !fs.existsSync(NG));
@@ -155,23 +155,23 @@ try {
 	// 网段里的主机号放不进新网段
 	reset({ dhcp: DHCP.replace("option ip '192.168.1.20'", "option ip '192.168.1.200'") });
 	r = await cgi('lanset_set', { ip: '192.168.5.1', mask: '255.255.255.128', from: '192.168.5.10', to: '192.168.5.100' });
-	ok('固定地址放不进新网段：说是哪个，什么都不改', /固定地址（192\.168\.1\.200）放不进新网段/.test(err(r)) && R('network') === NET, JSON.stringify(r).slice(0, 200));
+	ok('固定地址放不进新网段：说是哪个，什么都不改', /固定地址（192\.168\.1\.200）不在新网段内/.test(err(r)) && R('network') === NET, JSON.stringify(r).slice(0, 200));
 	// 同一网段里只换主机号（192.168.1.1 → 192.168.1.254）：固定地址不搬
 	reset();
 	r = await cgi('lanset_set', { ip: '192.168.1.254' });
-	ok('同一网段只换路由器地址：固定地址、端口转发不动', r.result?.changed && /ipaddr '192\.168\.1\.254'/.test(lanSec()) && R('dhcp') === DHCP && R('firewall') === FW && r.result.moved.host === 0, lanSec());
+	ok('同一网段只切换路由器地址：固定地址、端口转发不动', r.result?.changed && /ipaddr '192\.168\.1\.254'/.test(lanSec()) && R('dhcp') === DHCP && R('firewall') === FW && r.result.moved.host === 0, lanSec());
 	await cgi('net_confirm', { token: r.result?.token });
 	// 固定地址
 	reset(); fs.rmSync(RUN, { force: true });
 	g = (await cgi('lanset_get')).result || {};
 	ok('读：固定地址列表（MAC、IP、名字）', g.hosts?.length === 2 && g.hosts[0].id === 'nas' && g.hosts[0].mac === '00:11:22:33:44:55' && g.hosts[0].ip === '192.168.1.20' && g.hosts[0].name === 'NAS' && g.hosts[0].edit, JSON.stringify(g.hosts));
 	const hb = [
-		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.20' }, /已经固定给「NAS」了/, '地址被占了'],
-		[{ op: 'add', mac: '00:11:22:33:44:55', ip: '192.168.1.30' }, /已经有固定地址了（192\.168\.1\.20）/, '设备已经有了'],
-		[{ op: 'add', mac: 'zz', ip: '192.168.1.30' }, /MAC 地址不对/, 'MAC 不对'],
-		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.2.30' }, /要在家里网段/, '不在网段里'],
-		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.1' }, /路由器自己的地址/, '路由器地址'],
-		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.255' }, /第一个或最后一个/, '广播地址'],
+		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.20' }, /已固定给「NAS」/, '地址被占了'],
+		[{ op: 'add', mac: '00:11:22:33:44:55', ip: '192.168.1.30' }, /已有固定地址（192\.168\.1\.20）/, '设备已经有了'],
+		[{ op: 'add', mac: 'zz', ip: '192.168.1.30' }, /MAC 地址不正确/, 'MAC 不对'],
+		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.2.30' }, /必须在家里网段/, '不在网段里'],
+		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.1' }, /不能使用路由器的地址/, '路由器地址'],
+		[{ op: 'add', mac: '00:11:22:33:44:77', ip: '192.168.1.255' }, /首个或末个/, '广播地址'],
 	];
 	for (const [p, re, why] of hb) { r = await cgi('lan_host_set', p); ok('固定地址不让加：' + why, re.test(err(r)), JSON.stringify(r).slice(0, 200)); }
 	ok('出错时 DHCP 配置不动', R('dhcp') === DHCP);
@@ -184,11 +184,11 @@ try {
 	r = await cgi('lan_host_set', { op: 'del', id: 'nas' });
 	ok('删固定地址', r.result?.changed && !/config host 'nas'/.test(R('dhcp')));
 	fs.appendFileSync(CFG + '/dhcp', "\nconfig host 'bl1'\n\toption mac 'aa:aa:aa:aa:aa:aa'\n\toption ip '192.168.1.40'\n\toption cmcp_black '1'\n");
-	ok('「不走代理」要用的固定地址不能删', /不能删：不走代理要用/.test(err(await cgi('lan_host_set', { op: 'del', id: 'bl1' }))));
+	ok('「不走代理」要用的固定地址不能删', /不能删除 不走代理正在使用/.test(err(await cgi('lan_host_set', { op: 'del', id: 'bl1' }))));
 	// 等确认时不让再改
 	reset();
 	r = await cgi('lanset_set', { ip: '192.168.6.1' });
-	ok('等确认时：别的网络设置先不让改', /还在等你确认/.test(err(await cgi('lanset_set', { ip: '192.168.7.1' }))));
+	ok('等确认时：别的网络设置先不让改', /正在等待确认/.test(err(await cgi('lanset_set', { ip: '192.168.7.1' }))));
 	await cgi('net_confirm', { token: r.result?.token });
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });

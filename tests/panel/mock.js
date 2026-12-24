@@ -181,15 +181,15 @@ function respond(method, p) {
 		PASSM.news++;
 		const E = (msg, code, data) => { const e = new Error(msg); e.code = code; e.data = Object.assign({ need_code: false }, data || {}); return e; };
 		if (PASSM.lock && p.lkp == null && !(p.prev && PASSM.passOk)) {
-			if (!PASSM.lock.fp) throw E('输面板锁密码解锁', -32014, { need_pin: true, salt: PASSM.lock.salt, len: PASSM.lock.len });
-			if (!PASSM.lkok) throw E('今天第一次解锁，要输一次面板锁密码', -32014, { need_pin: true, salt: PASSM.lock.salt, len: PASSM.lock.len });
+			if (!PASSM.lock.fp) throw E('输入面板锁密码解锁', -32014, { need_pin: true, salt: PASSM.lock.salt, len: PASSM.lock.len });
+			if (!PASSM.lkok) throw E('今天首次解锁 需要输入面板锁密码', -32014, { need_pin: true, salt: PASSM.lock.salt, len: PASSM.lock.len });
 		}
 		if (PASSM.lock && p.lkp != null) { const why = pinCheck(p.lkp); if (why) throw why.revoked ? E(why.msg, -32010) : E(why.msg, -32014, { need_pin: true, bad: true, salt: PASSM.lock.salt, len: PASSM.lock.len }); PASSM.lkok = true; }
 		PASSM.passOk = true;
 		return { pass: 'p'.repeat(32), exp: Date.now() + 3600e3 };
 	}
 	case 'pass_drop': PASSM.drops++; PASSM.passOk = false; return { ok: true };
-	case 'lock_fp': if (!PASSM.lock) throw new Error('这台手机没开面板锁'); PASSM.lock.fp = !!p.fp; return { ok: true, fp: !!p.fp };
+	case 'lock_fp': if (!PASSM.lock) throw new Error('手机未开启面板锁'); PASSM.lock.fp = !!p.fp; return { ok: true, fp: !!p.fp };
 	case 'lock_set': if (PASSM.lock) { const why = pinCheck(p.old); if (why) throw new Error(why.msg); } PASSM.lock = p.on ? { salt: p.salt, len: p.len, lkp: p.lkp, fp: !!p.fp } : null; PASSM.lkok = true; return { ok: true, on: !!p.on };
 	case 'lock_check': if (PASSM.lock) { const why = pinCheck(p.lkp); if (why) throw new Error(why.msg); } return { ok: true };
 	case 'login_link': return { token: 'testtoken1234567890', pw: false };
@@ -220,7 +220,7 @@ function respond(method, p) {
 	case 'rules': return { total: 3000, matched: p.filter ? 2 : 3000, rules: [{ i: 1, type: 'DomainSuffix', payload: 'douyin.com', proxy: '🇹🇼台湾01' }, { i: 2, type: 'RuleSet', payload: 'cn_domain', proxy: 'DIRECT', size: 8888 }, { i: 3, type: 'Match', payload: '', proxy: 'REJECT' }] };
 	case 'logs': return { plugin: '2026-10-28 12:31:17 [Info] 【1/10】Reload OpenClash Firewall Rules...\n2026-10-28 12:31:19 [Tip] DNS Hijacking Mode is Dnsmasq Redirect...', core: 'time="2026-10-28T04:37:02.593821622Z" level=warning msg="[TCP] dial DIRECT error"\ntime="2026-10-28T04:37:08.552444596Z" level=info msg="[TCP] 192.168.5.8 match GeoIP(cn) using DIRECT"', start: '2026-10-28 12:31:20 [Tip] Firewall Reload Successful!', level: 'warning', size: 12345 };
 	// 第 36 项：默认当成自建版（远程页面要自己在 Cloudflare 里加），面板退回局域网地址
-	case 'xp_open': throw new Error('自建版要在你自己的 Cloudflare 里加一条，见教程');
+	case 'xp_open': throw new Error('自建版需要在自己的 Cloudflare 中添加一条记录 步骤见教程');
 	case 'dashboard_state': return { dashboard_type: 'Official', yacd_type: 'Meta', default_dashboard: 'metacubexd', installed: { dashboard: false, yacd: false, metacubexd: true, zashboard: true }, port: '9090', lan_ip: '192.168.5.1', secret: 'se cret/1' };
 	case 'versions': return { core: 'alpha-gbc76c13', plugin: '0.48.002-r9', latest: { plugin: 'v0.48.002', core_meta: 'alpha-gbc76c13' }, branch: 'master' };
 	case 'backup_file': return { url: 'dl/abc/openclash-config.tar.gz', name: 'openclash-config.tar.gz', size: 20480 };
@@ -234,17 +234,17 @@ function respond(method, p) {
 	case 'px_set': PXM.calls.push(['set', p.id, p.node]); PXM.cur = p.node; return { ok: true };
 	case 'px_ctl': PXM.calls.push(['ctl', p.id, p.op]); return { ok: true };
 	case 'px_delay': PXM.calls.push(['delay', p.id]); return { list: { n1: 88, n2: 0, n3: 260 } };
-	case 'feedback_diag': return { text: '面板版本：2.0.6\n代理插件：PassWall（正在用）', hosted: !PXM.selfbuilt };
+	case 'feedback_diag': return { text: '面板版本 2.0.6\n代理插件 PassWall（正在用）', hosted: !PXM.selfbuilt };
 	case 'px_switch': PXM.calls.push(['switch', p.id]); return { ok: true };
 	case 'feedback': PXM.calls.push(['fb', p.text, p.contact, p.diag, (p.images || []).length, (p.images || []).every((x) => /^data:image\/jpeg;base64,/.test(x))]); return PXM.selfbuilt ? { ok: true, sent: 'github', url: 'https://github.com/x/y/issues/new?title=a' } : { ok: true, sent: 'hub', images: (p.images || []).length };
 	case 'auto': {
-		if (p && p.set) { if (p.memguard != null) AUTO.memguard = !!p.memguard; if (p.tunbypass != null) { if (AUTO.failSet) throw new Error('设置失败：测试'); AUTO.tb = { on: !!p.tunbypass, want: !!p.tunbypass, auto: false, at: 0, status: p.tunbypass ? '已开启' : '已关闭：面板关闭' }; }
+		if (p && p.set) { if (p.memguard != null) AUTO.memguard = !!p.memguard; if (p.tunbypass != null) { if (AUTO.failSet) throw new Error('设置失败 测试'); AUTO.tb = { on: !!p.tunbypass, want: !!p.tunbypass, auto: false, at: 0, status: p.tunbypass ? '已开启' : '已关闭 面板关闭' }; }
 			for (const k of ['tunrestart', 'panelrestart', 'cacheclean', 'route', 'tunroute', 'daily', 'weekly', 'subfail', 'newdev', 'cloudbackup', 'loginalert', 'autoban', 'ipchange', 'health', 'diskfull']) if (p[k] != null) AUTO.on[k] = !!p[k];
 			if (p.autosw != null) { AUTO.autosw = !!p.autosw; ASW.enabled = !!p.autosw; } } // 路由器上两边读写的是同一个 autosw.json
-		if (p && p.set && p.rlpx != null && AUTO.rlpx) AUTO.rlpx = { ...AUTO.rlpx, on: !!p.rlpx }; // 12/07「限速也管直连」
+		if (p && p.set && p.rlpx != null && AUTO.rlpx) AUTO.rlpx = { ...AUTO.rlpx, on: !!p.rlpx }; // 12/07「直连流量限速」
 		return { rlpx: AUTO.rlpx ?? null, tr: AUTO.tr ?? null, oc: AUTO.oc, px: AUTO.px || (AUTO.oc ? 'OpenClash' : ''), memguard: AUTO.memguard, tb: AUTO.tb, on: { ...AUTO.on }, autosw: AUTO.autosw === null ? null : AUTO.oc ? ASW.enabled !== false && AUTO.autosw !== false : null, autosw_why: AUTO.autosw_why || null, route_why: AUTO.route_why || null, cloud: AUTO.cloud, route: AUTO.route === false ? false : AUTO.oc, route_ready: AUTO.route_ready, ban: JSON.parse(JSON.stringify(AUTO.ban)) };
 	}
-	case 'tun_route': return AUTO.tr ?? null; // 12/05 隧道自动选线路
+	case 'tun_route': return AUTO.tr ?? null; // 12/05 隧道自动选择线路
 	case 'ban_del': AUTO.unbans.push(p.ip); delete AUTO.ban.ips[p.ip]; return { ok: true };
 	case 'daily': if (p && p.run) { DYD.runs++; DYD.d = { t: Math.floor(Date.now() / 1000), ok: false, summary: '发现 2 个问题', items: [{ lvl: 'ok', title: '过去 24 小时没有断线', detail: '' }, { lvl: 'warn', title: '24 小时内有 1 台新设备连上', detail: 'iPhone（192.168.5.50）' }, { lvl: 'ok', title: '内存正常（可用 61 MB）', detail: '' }, { lvl: 'err', title: '温度过高：88°C', detail: '检查通风' }] }; } return DYD.d || { none: true };
 	case 'luci_menu': return { items: MENU.items };
@@ -261,10 +261,10 @@ function respond(method, p) {
 		if (p.resume) delete e.until;
 		if (p.until) e.until = p.until;
 		if (p.sched) e.sched = p.sched;
-		// 6.0 第 16 项：上网计划（PZ.planOk：测试里设现在在不在能上网的时段）
+		// 6.0 第 16 项：上网计划（PZ.planOk：测试里设现在在不在可上网时段）
 		const now = PZ.now || Math.floor(Date.now() / 1000); // PZ.now：测试里把路由器的时间固定住，跟手机上固定的时间对上
-		if ('plan' in p) { if (p.plan) { if (!p.plan.length) throw new Error('至少要有一个能上网的时段'); e.plan = { slots: p.plan, by: 'u1', at: now }; } else { delete e.plan; delete e.ext; } }
-		if ('ext' in p) { if (!e.plan) throw new Error('这台设备没有上网计划'); e.ext = (e.ext || (PZ.planOk !== false ? now + 600 : now)) + p.ext * 60; }
+		if ('plan' in p) { if (p.plan) { if (!p.plan.length) throw new Error('至少需要一个可上网的时段'); e.plan = { slots: p.plan, by: 'u1', at: now }; } else { delete e.plan; delete e.ext; } }
+		if ('ext' in p) { if (!e.plan) throw new Error('设备没有上网计划'); e.ext = (e.ext || (PZ.planOk !== false ? now + 600 : now)) + p.ext * 60; }
 		if (e.plan) e.pn = e.ext ? { ok: true, at: e.ext, ext: e.ext } : PZ.planOk !== false ? { ok: true, at: now + 600, ext: null } : { ok: false, at: now + 36000, ext: null }; else delete e.pn;
 		if (!e.until && !(e.sched || []).length && !e.plan) delete PZ.devs[p.mac]; else { e.on = !!e.until || PZ.schedOn || (!!e.plan && !e.pn.ok); PZ.devs[p.mac] = e; }
 		return { devs: PZ.devs, now: PZ.now || Math.floor(Date.now() / 1000) };
@@ -280,11 +280,11 @@ function respond(method, p) {
 	case 'quick': if (p.action === 'start') OC.running = true; if (p.action === 'stop') OC.running = false; return { ok: true, msg: '已执行 ' + p.action, text: p.action === 'debug' ? 'debug log...' : undefined };
 	case 'age': return p.op === 'public' ? { public: 'age1pubpubpub' } : { secret: 'AGE-SECRET-KEY-1AAAAAA', public: 'age1abcdef' };
 	case 'oc_sec': return { ok: true, sid: p.sid || 'cfgnew01' };
-	case 'dev_rename': { if (!/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(p.mac || '')) throw new Error('设备地址不对'); if ('name' in p || !('icon' in p)) { if (p.name) DN[p.mac] = p.name; else delete DN[p.mac]; } if ('icon' in p) { if (p.icon) DI[p.mac] = p.icon; else delete DI[p.mac]; delete DIMG[p.mac]; } if ('img' in p) { if (p.img) DIMG[p.mac] = { v: Math.floor(Date.now() / 1000), u: p.img }; else delete DIMG[p.mac]; } return { ok: true, mac: p.mac, name: DN[p.mac] || null, icon: DI[p.mac] || null, img: (DIMG[p.mac] || {}).v || null }; }
+	case 'dev_rename': { if (!/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(p.mac || '')) throw new Error('设备地址不正确'); if ('name' in p || !('icon' in p)) { if (p.name) DN[p.mac] = p.name; else delete DN[p.mac]; } if ('icon' in p) { if (p.icon) DI[p.mac] = p.icon; else delete DI[p.mac]; delete DIMG[p.mac]; } if ('img' in p) { if (p.img) DIMG[p.mac] = { v: Math.floor(Date.now() / 1000), u: p.img }; else delete DIMG[p.mac]; } return { ok: true, mac: p.mac, name: DN[p.mac] || null, icon: DI[p.mac] || null, img: (DIMG[p.mac] || {}).v || null }; }
 	case 'wifi_get': return WIFI.none ? { none: WIFI.none, pending: wfPend() } : { ...JSON.parse(JSON.stringify(WIFI.st)), pending: wfPend(), can: true };
 	case 'wifi_key': WIFI.calls.push(['key', p.id]); return { key: WIFI.keys[p.id] };
 	case 'wifi_set': {
-		if (wfPend()) throw new Error('刚才改的Wi-Fi 设置还在等你确认，先点「保留」或「改回去」');
+		if (wfPend()) throw new Error('刚才的修改Wi-Fi 设置正在等待确认 请先点按「保留」或「改回去」');
 		for (const q of p.radios || []) { if ('key' in q && q.key.length < 8) throw new Error('密码至少 8 位'); }
 		WIFI.sets.push(p);
 		for (const q of p.radios || []) { const r = WIFI.st.radios.find((x) => x.id === q.id); if ('on' in q) r.on = q.on; if ('channel' in q) r.channel = q.channel; if ('ssid' in q) r.wifi.ssid = q.ssid; if ('hidden' in q) r.wifi.hidden = q.hidden; if ('key' in q) WIFI.keys[q.id] = q.key; }
@@ -312,9 +312,9 @@ function respond(method, p) {
 	// 12/03 第 6b 项：固定密码 / 每次换新、共用限速
 	case 'guest_cfg': {
 		WIFI.gcfg.push(p); const G = WIFI.g;
-		if ('proxy' in p) { if (G.px?.kind !== 'oc') throw new Error('暂不支持该功能'); if (!G.px.live) throw new Error('要先设置一次（重启 OpenClash）'); G.proxy = !!p.proxy; return JSON.parse(JSON.stringify(G)); }
+		if ('proxy' in p) { if (G.px?.kind !== 'oc') throw new Error('暂不支持该功能'); if (!G.px.live) throw new Error('需要先设置一次（重启 OpenClash）'); G.proxy = !!p.proxy; return JSON.parse(JSON.stringify(G)); }
 		if ('limit' in p) { if ((p.limit.down || p.limit.up) && !WIFI.gcaps.ok) throw new Error(WIFI.gcaps.why); G.limit = { down: p.limit.down || 0, up: p.limit.up || 0 }; return JSON.parse(JSON.stringify(G)); }
-		if (p.key === 'Home-Pass-2024!') throw new Error('不能跟家里 Wi-Fi 的密码一样');
+		if (p.key === 'Home-Pass-2024!') throw new Error('不能与家里 Wi-Fi 的密码相同');
 		if (p.key) { G.fixed = true; G.key = p.key; } else { G.fixed = false; G.key = G.on ? 'n3w5-k7m2-qq' + (WIFI.gcfg.length % 10) : null; }
 		return JSON.parse(JSON.stringify(G));
 	}
@@ -324,11 +324,11 @@ function respond(method, p) {
 		WIFI.gsets.push(p); const G = WIFI.g, now = Math.floor(Date.now() / 1000);
 		if (p.on === false) { Object.assign(G, { on: false, until: 0, left: 0, forever: false, key: G.fixed ? G.key : null, bands: [], devs: 0 }); return { ...G }; }
 		if ('extend' in p) {
-			if (!G.on) throw new Error('访客 Wi-Fi 已经关了，重新打开就行');
+			if (!G.on) throw new Error('访客 Wi-Fi 已关闭闭 请重新开启');
 			if (p.extend === 0) Object.assign(G, { until: 0, left: 0, forever: true }); else { G.until = Math.min((G.forever ? now : G.until) + p.extend * 3600, now + 7 * 86400); G.left = G.until - now; G.forever = false; }
 			return { ...G };
 		}
-		if (![0, 2, 24, 168].includes(p.hours)) throw new Error('只能开 2 小时、1 天、7 天或一直开着');
+		if (![0, 2, 24, 168].includes(p.hours)) throw new Error('仅支持开启 2 小时、1 天、7 天或一直开启');
 		const first = !G.net;
 		Object.assign(G, { on: true, until: p.hours ? now + p.hours * 3600 : 0, left: p.hours * 3600, forever: !p.hours, ssid: 'Home-Guest', key: G.fixed ? G.key : 'k7m2-p9xw-4hr' + (WIFI.gsets.length % 10), bands: [{ id: 'radio0', name: '2.4G', up: null }, { id: 'radio1', name: '5G', up: null }], devs: 0, net: '192.168.66.1' });
 		let token = null; if (first) { WIFI.pend = { token: 'gu' + 'y'.repeat(14), until: Date.now() + (WIFI.wait || 90) * 1000 }; WIFI.gwhat = '访客 Wi-Fi'; token = WIFI.pend.token; }
@@ -346,7 +346,7 @@ function respond(method, p) {
 	case 'wd': case 'wd_check': { const n = WD.base; return { running: true, now: n, uptime: 3000, heartbeat: n - 100, state: { WAN: 'ok', NET: 'ok', DNS: 'ok', TUN: 'ok', PANEL: 'ok', CLASH: 'ok', READY: '4', CHECK_T: String(n - 12), ...(WD.st || {}) }, events: WD.cleared ? [{ t: n, lvl: 'info', kind: 'watchdog', msg: '记录已清空', detail: '', from: 0, to: 0 }] : [...(WD.extra || []),
 		{ t: n - 600, lvl: 'ok', kind: 'tunnel', msg: '隧道恢复，面板和 Claude 可以连上了（断了 3 分钟）', detail: '原因：隧道程序在运行，但连不上 Cloudflare', from: n - 780, to: n - 600 },
 		{ t: n - 720, lvl: 'warn', kind: 'watchdog', msg: '已自动重启隧道（1 小时内第 1 次）', detail: '', from: 0, to: 0 },
-		{ t: n - 750, lvl: 'err', kind: 'tunnel', msg: '隧道断开：隧道程序在运行，但连不上 Cloudflare（这段时间面板和 Claude 都连不上路由器）', detail: '隧道日志：\n{"level":"error","error":"connection terminated <script>x</script>","message":"Unregistered tunnel connection"}', from: 0, to: 0 },
+		{ t: n - 750, lvl: 'err', kind: 'tunnel', msg: '隧道断开：隧道程序在运行，但连不上 Cloudflare（这段时间面板和 Claude 都无法连接路由器）', detail: '隧道日志：\n{"level":"error","error":"connection terminated <script>x</script>","message":"Unregistered tunnel connection"}', from: 0, to: 0 },
 		{ t: n - 3 * 86400, lvl: 'err', kind: 'boot', msg: '路由器意外重启：断电、拔了电源或系统死机（重启前没有正常关机）', detail: '开机时间 10-25 18:43:10\n最后一次正常运行记录 10-25 15:58:00\n期间大约断了 165 分钟', from: n - 3 * 86400 - 9900, to: n - 3 * 86400 },
 		{ t: n - 4 * 86400, lvl: 'info', kind: 'clash', msg: 'OpenClash 重启了（期间会断网十几秒）', detail: '2026-10-24 06:00:01 [Info] 订阅更新', from: 0, to: 0 },
 		{ t: n - 9 * 86400, lvl: 'info', kind: 'watchdog', msg: '看门狗已启动，开始记录断线原因', detail: '', from: 0, to: 0 }] }; }
@@ -374,13 +374,13 @@ const PASSM = { logins: 0, news: 0, drops: 0, lock: null, lkok: false, fail: { n
 // 模拟路由器核对面板锁密码（规则同 src/mcp/26-pass.uc 的 lk_verify）：每错 5 次等 30 秒起翻倍，累计 20 次让手机退出
 function pinCheck(lkp) {
 	const f = PASSM.fail, t = Date.now();
-	if (f.until > t) return { msg: `错误次数太多，${Math.ceil((f.until - t) / 1000)} 秒后再试` };
+	if (f.until > t) return { msg: `错误次数过多 ${Math.ceil((f.until - t) / 1000)} 秒后再试` };
 	if (lkp === PASSM.lock.lkp) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; return null; }
 	f.n++; f.total++;
-	if (f.total >= 20) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; PASSM.lock = null; return { msg: '密码输错太多次，已经让这台手机退出，要重新登录', revoked: true }; }
+	if (f.total >= 20) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; PASSM.lock = null; return { msg: '密码错误次数过多 手机已退出 请重新登录', revoked: true }; }
 	if (f.n >= 5) { f.n = 0; f.k++; f.until = t + Math.min(30000 * 2 ** (f.k - 1), 900000); }
 	const left = 20 - f.total;
-	return { msg: left <= 5 ? `密码不对，再错 ${left} 次会让这台手机退出` : f.until > t ? '密码不对，30 秒后再试' : `密码不对，还能试 ${5 - f.n} 次` };
+	return { msg: left <= 5 ? `密码错误 再错 ${left} 次会让这台手机退出` : f.until > t ? '密码错误 请 30 秒后重试' : `密码错误 剩余 ${5 - f.n} 次` };
 }
 const WD = { cleared: false, base: Math.floor(Date.now() / 1000) };
 // 云端监测（Cloudflare Worker）的模拟返回

@@ -1,4 +1,4 @@
-// 6.0 第 22 项（面板）：无线中继——状态（没在中继 / 已连上 / 连不上 / 原版后台设的 / 跟家里网段冲突）、扫描（打开就扫、信号格、锁、连不了的写原因）、
+// 6.0 第 22 项（面板）：无线中继——状态（未中继 / 已连上 / 连不上 / 原版后台设的 / 跟家里网段冲突）、扫描（打开就扫、信号格、锁、连不了的写原因）、
 // 换频段、点一个输密码连上（信道要改时说清楚）、手动输入、断开（先确认）；连上后弹「保留」卡片；固件不支持时说清楚；菜单里有这一页
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -38,10 +38,10 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(2000);
-		ok('状态：没在中继' + T, /没在中继/.test(await page.textContent('#wsSt')));
+		ok('状态 未中继' + T, /未中继/.test(await page.textContent('#wsSt')));
 		ok('打开就扫 2.4G' + T, S.calls.some((c) => c.m === 'wisp_scan' && c.p.radio === 'radio0'));
 		const rows = page.locator('#wsList .wsrow[data-i]');
-		ok('列表：名字、信道、信号格、锁；连不了的写原因' + T, (await rows.count()) === 4 && /信道 11/.test(await rows.nth(0).textContent()) && (await rows.nth(0).locator('.wsbars i.on').count()) === 4 && (await rows.nth(1).locator('.wslock').count()) === 1 && /连不了：企业认证/.test(await rows.nth(2).textContent()) && /连不了：只支持 WPA3/.test(await rows.nth(3).textContent()));
+		ok('列表：名字、信道、信号格、锁；连不了的写原因' + T, (await rows.count()) === 4 && /信道 11/.test(await rows.nth(0).textContent()) && (await rows.nth(0).locator('.wsbars i.on').count()) === 4 && (await rows.nth(1).locator('.wslock').count()) === 1 && /无法连接 企业认证/.test(await rows.nth(2).textContent()) && /无法连接 只支持 WPA3/.test(await rows.nth(3).textContent()));
 		ok('最后有「手动输入」' + T, (await page.locator('#wsList [data-manual]').count()) === 1);
 		ok('频段分段开关' + T, (await page.locator('#wsBand .chip').count()) === 2 && /2\.4G/.test(await page.textContent('#wsBand .chip.on')));
 		ok('不横向滚动；长名字不撑破' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -86,7 +86,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		S.d = D0({ on: true, mine: true, ssid: 'Hotel', radio: 'radio0', status: { up: true, ip: '10.20.0.8', uptime: 600 }, cable: true });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1800);
 		const st = await page.textContent('#wsSt');
-		ok('插着网线也能上网：写「网线优先 网线断了才走这个 Wi-Fi」（用户 11/28）', /网线优先 网线断了才走这个 Wi-Fi/.test(st), st);
+		ok('插着网线也能上网：写「网线优先 网线断开后使用这个 Wi-Fi」（用户 11/28）', /网线优先 网线断开后使用这个 Wi-Fi/.test(st), st);
 		await page.locator('#wsList .wsrow[data-i="1"]').click(); await W(500);
 		ok('连之前也说网线优先', /插着网线能上网 网线优先/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'wisp-cable-pw-390.png') });
@@ -102,12 +102,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.locator('.modal[data-ng] [data-keep]').click().catch(() => {}); await W(500);
 		S.d = D0({ on: true, mine: true, ssid: 'Hotel', radio: 'radio0', status: { up: true, ip: '192.168.1.50', uptime: 60 }, clash: true });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
-		ok('跟家里网段冲突：说清楚，给「改家里网段」', /也是 192\.168\.1\.x 网段，跟家里冲突/.test(await page.textContent('#wsSt')) && (await page.locator('#wsLan').count()) === 1);
+		ok('跟家里网段冲突：说清楚，给「修改家里网段」', /也是 192\.168\.1\.x 网段，跟家里冲突/.test(await page.textContent('#wsSt')) && (await page.locator('#wsLan').count()) === 1);
 		await page.click('#wsLan'); await W(1200);
-		ok('点「改家里网段」去局域网设置', await page.evaluate(() => document.getElementById('p-lanset').classList.contains('on')));
+		ok('点「修改家里网段」去局域网设置', await page.evaluate(() => document.getElementById('p-lanset').classList.contains('on')));
 		S.d = D0({ on: true, mine: false, ssid: 'Boss', radio: 'radio0', status: { up: false, pending: false } });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
-		ok('原版后台设的、连不上：标红，写「原版后台里设的」，没有断开按钮', /连不上「Boss」/.test(await page.textContent('#wsSt')) && /原版后台里设的/.test(await page.textContent('#wsSt')) && (await page.locator('#wsOff').count()) === 0 && (await page.locator('#wsSt b.ndbad').count()) === 1);
+		ok('原版后台设的、无法连接 标红，写「由原版后台设置」，没有断开按钮', /连不上「Boss」/.test(await page.textContent('#wsSt')) && /由原版后台设置/.test(await page.textContent('#wsSt')) && (await page.locator('#wsOff').count()) === 0 && (await page.locator('#wsSt b.ndbad').count()) === 1);
 		S.d = D0({ can: false });
 		await page.goto('http://localhost:8176/panel/?p=wisp'); await W(1600);
 		ok('固件不支持：说清楚，不扫', /没有 wpa_supplicant/.test(await page.textContent('#wsSt')) && (await page.locator('#wsList').count()) === 0);

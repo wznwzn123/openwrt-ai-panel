@@ -16,9 +16,9 @@ const pub = () => ({ cur: S.cur, list: S.list, cap: S.cap, use: S.use, mode: S.m
 const T0 = { r: 't', name: 'device_list', b: '电视 192.168.1.20', ok: true, ms: 400, o: '电视 192.168.1.20 在线' };
 function script(q) {
 	if (/确认/.test(q)) return [[0, { live: { t: '', th: true } }], [500, { step: { name: 'uci_set', b: 'set wireless.guest.key=******' }, ask: { id: 'ask0000001', title: '修改路由器设置', detail: 'set wireless.guest.key=******\n然后重新加载 network', exp: now() + 280, pt: '修改任何设置' } }]];
-	if (/档位/.test(q)) return [[400, { end: [{ r: 'e', t: '「高」这一档用不了 重新选思考强度', d: '400 unsupported' }] }]];
-	if (/出错/.test(q)) return [[600, { end: [{ r: 'e', t: 'DeepSeek 账户没钱了 去充值再用', d: '402 Insufficient Balance' }] }]];
-	if (/想明白/.test(q)) return [[0, { live: { t: '', th: true, hs: 1200, h: '先看电视走哪个节点' } }], [2300, { live: { t: '', th: true, hs: 3600, h: '先看电视走哪个节点\n再比延迟' } }], [4200, { end: [{ r: 'a', t: '想好了。', m: 'deepseek-flash', rm: 'deepseek-flash-1214', ef: 'high', rt: 99, hm: 4200, h: '先看电视走哪个节点\n再比延迟 <b>x</b>' }] }]];
+	if (/档位/.test(q)) return [[400, { end: [{ r: 'e', t: '「高」不支持这个档位 请重新选择思考强度', d: '400 unsupported' }] }]];
+	if (/出错/.test(q)) return [[600, { end: [{ r: 'e', t: 'DeepSeek 账户余额不足 请充值', d: '402 Insufficient Balance' }] }]];
+	if (/想明白/.test(q)) return [[0, { live: { t: '', th: true, hs: 1200, h: '先看电视走选择节点' } }], [2300, { live: { t: '', th: true, hs: 3600, h: '先看电视走选择节点\n再比延迟' } }], [4200, { end: [{ r: 'a', t: '想好了。', m: 'deepseek-flash', rm: 'deepseek-flash-1214', ef: 'high', rt: 99, hm: 4200, h: '先看电视走选择节点\n再比延迟 <b>x</b>' }] }]];
 	if (/很长/.test(q)) return [[300, { live: { t: '先说一段话', th: false } }]];
 	if (/代码/.test(q)) return [[300, { end: [{ r: 'a', t: '<img src=x onerror="window.__xss=1"> `<b>x</b>` [点我](javascript:alert(1)) [好的](https://example.com/a?b=1&c=2)\n\n```\n<script>window.__xss=1</script>\nuci show\n```\n| 节点 | 延迟 |\n|---|---|\n| 香港 01 | 55 |\n| 台湾 01 | 62 |', m: 'deepseek-flash', rm: 'deepseek-flash-1214', ef: 'high', rt: 50 }] }]];
 	return [[0, { live: { t: '', th: true } }], [700, { step: { name: 'device_list', b: '电视' } }], [1500, { add: [T0], step: { name: 'test_delay', b: '节点选择' } }], [2600, { add: [{ r: 't', name: 'test_delay', b: '节点选择', ok: true, ms: 3100, o: '香港 01 55ms' }], step: null, live: { t: '电视的视频走的是「香港 02」，这个节点现在延迟 460 毫秒，比别的慢很多。\n\n- 香港 01：55 毫秒\n', th: false } }],
@@ -28,9 +28,9 @@ function tick() { const r = S.run; if (!r) return; const c = S.conv[r.cid]; whil
 function api(m, p) {
 	const E = (e) => { throw new Error(e); };
 	if (m === 'aic_get') return pub();
-	if (m === 'aic_save') { if (p.sudo !== SU) E('要先确认是你本人：在「我的主页 → 敏感信息」里验证'); if (/bad/.test(p.key)) E('DeepSeek 不认这个 Key 检查是不是复制全了（401 Incorrect API key）'); if (p.v === 'doubao' && !p.model) return { need: 'model' }; S.list = S.list.filter((x) => x.v !== p.v).concat({ v: p.v, n: { deepseek: 'DeepSeek', doubao: '豆包', claude: 'Claude', other: '其他' }[p.v] || p.v, model: p.model || 'deepseek-flash', k4: '3f2a', ef: null, efs: p.v === 'deepseek' ? ['off', 'low', 'high', 'max'] : [], at: now() }); S.cur = p.v; return { ok: true, ...pub() }; }
+	if (m === 'aic_save') { if (p.sudo !== SU) E('请先验证身份 位置在「我的主页 → 敏感信息」'); if (/bad/.test(p.key)) E('DeepSeek 不认这个 Key 检查是不是复制全了（401 Incorrect API key）'); if (p.v === 'doubao' && !p.model) return { need: 'model' }; S.list = S.list.filter((x) => x.v !== p.v).concat({ v: p.v, n: { deepseek: 'DeepSeek', doubao: '豆包', claude: 'Claude', other: '其他' }[p.v] || p.v, model: p.model || 'deepseek-flash', k4: '3f2a', ef: null, efs: p.v === 'deepseek' ? ['off', 'low', 'high', 'max'] : [], at: now() }); S.cur = p.v; return { ok: true, ...pub() }; }
 	if (m === 'aic_models') return { l: ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-v4.1-flash', 'alias-x'] };
-	if (m === 'aic_eff') { const x = S.list.find((y) => y.v === p.v); if (p.e === 'low') E('「低」这一档用不了（400 unsupported）'); x.ef = p.e || null; S.effs = (S.effs || []).concat(p.e); return { ...pub(), rt: p.e ? 312 : null }; }
+	if (m === 'aic_eff') { const x = S.list.find((y) => y.v === p.v); if (p.e === 'low') E('「低」不支持这个档位（400 unsupported）'); x.ef = p.e || null; S.effs = (S.effs || []).concat(p.e); return { ...pub(), rt: p.e ? 312 : null }; }
 	if (m === 'aic_use' && p.model === 'alias-x' && !p.force) return { diff: true, want: 'alias-x', rm: 'real-y' };
 	if (m === 'aic_use') { if (p.v) { S.cur = p.v; if (p.model) S.list.find((x) => x.v === p.v).model = p.model; } if (p.cap != null) S.cap = p.cap; return { ...pub(), rm: p.model ? p.model + '-1214' : null }; }
 	if (m === 'aic_del') { S.list = S.list.filter((x) => x.v !== p.v); S.cur = (S.list[0] || {}).v || null; return pub(); }
@@ -39,14 +39,14 @@ function api(m, p) {
 	if (m === 'aic_att') return { mime: 'image/jpeg', data: S.jpg };
 	if (m === 'aic_send') { const cid = p.cid || 'conv' + String(Object.keys(S.conv).length).padStart(6, '0'), c = S.conv[cid] || (S.conv[cid] = []); if (p.retry) { while (c.length && c[c.length - 1].r === 'e') c.pop(); } else c.push({ r: 'u', t: p.text, a: (p.att || []).map((id) => ({ id, k: S.up[id].k, n: S.up[id].name })) }); S.hist = [{ id: cid, t: (c[0].t || '图片').slice(0, 30), at: now() }, ...S.hist.filter((x) => x.id !== cid)]; S.run = { cid, at: Date.now(), s: script(p.retry ? '看看' : p.text) }; return { cid, n: c.length }; }
 	if (m === 'aic_stop') { if (S.run) { const c = S.conv[S.run.cid]; if (S.run.live && S.run.live.t) c.push({ r: 'a', t: S.run.live.t }); c.push({ r: 'e', t: '已停下' }); S.run = null; } return { ok: true }; }
-	if (m === 'aic_poll') { tick(); const c = S.conv[p.cid]; if (!c) E('这段对话已经清掉了'); const r = S.run && S.run.cid === p.cid ? S.run : null; return { on: !!r, use: S.use, n: c.length, l: c.slice(p.after || 0), live: r ? r.live : null, step: r ? r.step : null, ask: r ? r.ask : null }; }
+	if (m === 'aic_poll') { tick(); const c = S.conv[p.cid]; if (!c) E('这段对话已清除'); const r = S.run && S.run.cid === p.cid ? S.run : null; return { on: !!r, use: S.use, n: c.length, l: c.slice(p.after || 0), live: r ? r.live : null, step: r ? r.step : null, ask: r ? r.ask : null }; }
 	if (m === 'talk_clear') { S.hist = S.hist.filter((x) => x.id !== p.c); delete S.conv[p.c]; return { ok: true, cs: 0 }; } // 存云端的那些在 talk.js 里测
 	if (m === 'ai_answer') { const r = S.run; r.ask = null; S.conv[r.cid].push({ r: 't', name: 'uci_set', b: 'set wireless.guest.key=******', ok: p.ok, ms: 900, o: p.ok ? '改好了' : '用户在手机上点了「拒绝」' }); S.ans = p; r.step = null; r.at = Date.now(); r.s = [[500, { end: [{ r: 'a', t: p.ok ? '访客 Wi-Fi 的密码改好了。' : '好，没有改。', m: 'deepseek-flash', rm: 'other-mini' }] }]]; return { ok: true, st: 'ok' }; }
-	if (m === 'ai_mode') { if (p.sudo !== SU) E('要先确认是你本人'); S.mode = p.mode; return { ok: true, mode: p.mode }; }
+	if (m === 'ai_mode') { if (p.sudo !== SU) E('请先验证身份'); S.mode = p.mode; return { ok: true, mode: p.mode }; }
 	if (m === 'ai_clients') return { ai: true, mode: S.mode, list: [{ n: 'claude-ai', t: now() - 300 }] };
 	if (m === 'ai_asks') return { ai: true, mode: 'ask', list: S.run && S.run.ask ? [{ ...S.run.ask, st: 'wait', src: 'chat', at: now() }] : [] };
-	if (m === 'sudo_local') { if (p.pw !== 'rootpw') E('密码不对，还能试 4 次'); return { sudo: SU, exp: Date.now() + 600e3 }; }
-	if (m === 'aic_gpt_start') { S.gs = (S.gs || 0) + 1; if (p.sudo !== SU) E('要先确认是你本人'); return { url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc' }; }
+	if (m === 'sudo_local') { if (p.pw !== 'rootpw') E('密码错误 剩余 4 次'); return { sudo: SU, exp: Date.now() + 600e3 }; }
+	if (m === 'aic_gpt_start') { S.gs = (S.gs || 0) + 1; if (p.sudo !== SU) E('请先验证身份'); return { url: 'https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc' }; }
 	if (m === 'aic_gpt_done') { S.gd = (S.gd || 0) + 1; if (/code=BAD/.test(p.url)) return { again: 'https://auth.openai.com/api/accounts/authorize?client_id=oaiapp_1&state=abc' }; if (!/state=abc/.test(p.url)) E('这个网址是上一次登录的 用刚刚这次的'); S.list.push({ v: 'gpt', n: 'ChatGPT 账号', model: 'gpt-8.1', k4: '', ef: null, efs: ['off', 'low', 'medium', 'high', 'xhigh', 'max'], em: 'zh***@gmail.com' }); S.cur = 'gpt'; return { ok: true, ...pub() }; }
 	return undefined;
 }
@@ -94,10 +94,10 @@ function zip(files) {
 		ok('两格：AI 对话(beta)、接入 AI，字不截断' + T, (await page.$$eval('#aiTab .chip', (b) => b.map((x) => x.textContent).join('|'))) === 'AI 对话(beta)|接入 AI' && await page.$$eval('#aiTab .chip', (b) => b.every((x) => x.scrollWidth <= x.clientWidth + 1)));
 		ok('「对话」那格有白块' + T, await page.evaluate(() => { const t = document.querySelector('#aiTab .segthumb'); return !!t && getComputedStyle(t).opacity === '1' && t.offsetWidth > 60; })); await lay('第一次用'); await shot('none');
 		await page.click('#aiTab [data-axt="link"]'); await W(1800); t = await page.textContent('#axLink');
-		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板里聊/.test(t) && /在 AI App 里用/.test(t) && /你用哪个 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板里聊') < t.indexOf('在 AI App 里用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
+		ok('「接入 AI」一格：上面面板里用的，下面外面 App 用的' + T, /在面板中对话/.test(t) && /在 AI App 里用/.test(t) && /选择你使用的 AI/.test(t) && /AI 的权限/.test(t) && t.indexOf('在面板中对话') < t.indexOf('在 AI App 里用') && !(await page.isVisible('#axBody')), t.slice(0, 300)); await lay('接入 AI'); await shot('link', true);
 		await page.click('#aiTab [data-axt="chat"]'); await W(600); ok('切回对话' + T, await page.isVisible('#axBody') && !(await page.isVisible('#axLink')));
 		await page.click('#axBody [data-ax="menu"]'); await W(900); ok('点「还没接 AI」：到「接入 AI」那格' + T, await page.isVisible('#axLk [data-ax="gpt"]') && await page.isVisible('#axLk [data-ax="key"]')); await page.click('#axLk [data-ax="key"]'); await W(700); t = await page.textContent('.modal');
-		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发给谁' + T, (await page.$$('.modal .axpv button')).length === 9 && /Key 怎么来/.test(t) && /解不开/.test(t) && /直接发给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
+		ok('填 Key：9 家，说明写清楚 Key 怎么来、怎么保护、内容发送对象' + T, (await page.$$('.modal .axpv button')).length === 9 && /Key 怎么来/.test(t) && /解不开/.test(t) && /直接发给 DeepSeek/.test(t), t.slice(0, 200)); await lay('填 Key'); await shot('key');
 		await page.click('.axpv [data-pv="doubao"]'); await W(400); ok('豆包：要填模型 ID' + T, await page.isVisible('[data-f="model"]') && /开通的模型 ID/.test(await page.textContent('.modal')));
 		await page.click('.axpv [data-pv="other"]'); await W(400); ok('其他：填接口地址' + T, await page.isVisible('[data-f="u"]') && /Ollama/.test(await page.textContent('.modal'))); await lay('其他'); await shot('other');
 		await page.click('.axpv [data-pv="deepseek"]'); await W(300);
@@ -114,13 +114,13 @@ function zip(files) {
 		ok('连点几下「用 ChatGPT 账号登录」：只弹一层、只问一次' + T, (await page.$$('.modal:not(.closing) [data-gpt]')).length === 1 && S.gs === 1, (await page.$$('.modal')).length + ' ' + S.gs);
 		ok('连点两下「打开登录页」：第二下不开' + T, await page.evaluate(() => { const a = document.querySelector('.modal a[data-go]'), o = []; const h = (e) => { if (e.target === a) { o.push(e.defaultPrevented); e.preventDefault(); } }; document.addEventListener('click', h); a.click(); a.click(); document.removeEventListener('click', h); return o.join() === 'false,true'; }));
 		t = await page.textContent('.modal');
-		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /去 OpenAI 登录 点同意/.test(t) && /打不开的页面/.test(t) && /这是正常的/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
+		ok('ChatGPT 登录：三步都写清楚，打不开的页面说是正常的' + T, /登录 OpenAI 并同意授权/.test(t) && /打不开的页面/.test(t) && /这是正常的/.test(t) && /粘贴到这里/.test(t) && /Plus 或 Pro/.test(t) && (await page.getAttribute('.modal a[data-go]', 'href')).startsWith('https://auth.openai.com/'), t);
 		await lay('ChatGPT 登录'); await shot('gpt');
 		ok('写清楚在哪断开、在哪限额' + T, /退出登录/.test(t) && /安全和登录/.test(t) && /限额/.test(t), t);
-		// 12/23 22:15 OpenAI 没认这一次：换上新的登录网址，写「再登录一次」；粘贴自动提交，马上再点「连上」不重复交
+		// 12/23 22:15 OpenAI 没认这一次：换上新的登录网址，写「重新登录」；粘贴自动提交，马上再点「连上」不重复交
 		S.gd = 0; await page.evaluate(() => { const t = document.querySelector('.modal [data-u]'), b = document.querySelector('.modal [data-ok]'); t.value = 'http://127.0.0.1:1455/auth/callback?code=BAD&state=abc'; t.onpaste(); setTimeout(() => { b.click(); t.onpaste(); }, 32); }); await W(900);
-		ok('没通过：按钮变「再登录一次」、换成新网址、输入框清空' + T, (await page.textContent('.modal a[data-go]')) === '再登录一次' && /oaiapp_1/.test(await page.getAttribute('.modal a[data-go]', 'href')) && (await page.inputValue('.modal [data-u]')) === '' && /OpenAI 没通过这一次/.test(await page.textContent('body')));
-		ok('一个网址只交一次' + T, S.gd === 1, String(S.gd)); await lay('再登录一次'); await shot('gpt-again');
+		ok('没通过：按钮变「重新登录」、换成新网址、输入框清空' + T, (await page.textContent('.modal a[data-go]')) === '重新登录' && /oaiapp_1/.test(await page.getAttribute('.modal a[data-go]', 'href')) && (await page.inputValue('.modal [data-u]')) === '' && /OpenAI 没通过这一次/.test(await page.textContent('body')));
+		ok('一个网址只交一次' + T, S.gd === 1, String(S.gd)); await lay('重新登录'); await shot('gpt-again');
 		await page.fill('.modal [data-u]', 'http://127.0.0.1:1455/auth/callback?code=C&state=abc&client_id=app'); await page.click('.modal [data-ok]'); await W(1200);
 		ok('粘贴网址就连上，进到对话' + T, await page.isVisible('#axText') && /^ChatGPT$/.test((await page.textContent('.axmd')).trim()), await page.textContent('#axBody'));
 		/* 加一家 DeepSeek */
@@ -140,7 +140,7 @@ function zip(files) {
 		await page.click('.axsr summary'); await W(300); ok('点一步看原始输出' + T, /192.168.1.20 在线/.test(await page.textContent('.axsr[open] pre'))); await lay('说完'); await shot('done');
 		/* 要确认 */
 		await page.fill('#axText', '改密码 要确认的'); await page.click('#axSend'); await W(2300);
-		ok('要确认的卡片在对话里，不另外弹窗' + T, await page.isVisible('.axok') && !(await page.$('.modal')) && /等你确认/.test(await page.textContent('.axst:last-of-type, .axst')) || /等你确认/.test(await page.textContent('#axList')), await page.textContent('#axList')); await lay('要确认'); await shot('ask');
+		ok('要确认的卡片在对话里，不另外弹窗' + T, await page.isVisible('.axok') && !(await page.$('.modal')) && /等待确认/.test(await page.textContent('.axst:last-of-type, .axst')) || /等待确认/.test(await page.textContent('#axList')), await page.textContent('#axList')); await lay('要确认'); await shot('ask');
 		await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await W(1500); ok('不会再弹一个 AI 确认框' + T, !(await page.$('.modal')));
 		await page.click('.axok [data-axa="ok"]'); await W(2600);
 		ok('点允许：执行、接着说' + T, S.ans && S.ans.ok === true && !(await page.$('.axok')) && /密码改好了/.test(await page.textContent('#axList')), await page.textContent('#axList'));
@@ -173,16 +173,16 @@ function zip(files) {
 		}
 		await page.click('[data-ax="plus"]'); await W(500); t = await page.textContent('.modal'); ok('加号：手机有拍照，电脑没有' + T, /照片和视频/.test(t) && /文件/.test(t) && /拍照/.test(t) === (w < 900), t); await lay('加号'); if (w === 390) await shot('plus'); await page.click('.modal [data-v="close"]'); await W(400);
 		/* 想了什么（12/24）：平时一行，点开看，想完留着 */
-		await page.fill('#axText', '想明白 再告诉我'); await page.click('#axSend'); await W(1700); t = await page.innerText('.axhk'); ok('在想：一行写想了几秒，内容收着' + T, /正在想 \d 秒/.test(t) && !/先看电视/.test(t) && !(await page.$('.axth')), t); await shot('thinking'); await page.click('.axhk > summary'); await W(400); ok('点开看想到哪' + T, /先看电视走哪个节点/.test(await page.innerText('.axhk'))); await lay('在想'); await W(3800);
+		await page.fill('#axText', '想明白 再告诉我'); await page.click('#axSend'); await W(1700); t = await page.innerText('.axhk'); ok('在想：一行写想了几秒，内容收着' + T, /正在想 \d 秒/.test(t) && !/先看电视/.test(t) && !(await page.$('.axth')), t); await shot('thinking'); await page.click('.axhk > summary'); await W(400); ok('点开看想到哪' + T, /先看电视走选择节点/.test(await page.innerText('.axhk'))); await lay('在想'); await W(3800);
 		t = await page.innerText('#axList'); ok('想完：写想了多久，点开的还开着，内容当文字' + T, /想了 4 秒/.test(t) && /再比延迟 <b>x<\/b>/.test(t) && /想好了/.test(t) && (await page.$$('.axhk')).length === 1, t.slice(-200)); await shot('thought');
-		/* 换模型、上限、权限：左下角点开「听不懂时交给」（12/24 かぐや，效果图-换模型）；换完还在这一层，马上写成新的 */
+		/* 换模型、上限、权限：左下角点开「未听懂时交给」（12/24 かぐや，效果图-换模型）；换完还在这一层，马上写成新的 */
 		const top = '.modal:not(.closing)', menu = async () => { while (await page.$(top)) { await page.locator(top + ' [data-v="close"], ' + top + ' [data-v="false"]').last().click(); await W(450); } await page.click('[data-ax="menu"]'); await W(500); }, mt = async () => (await page.locator(top).last().innerText());
-		await menu(); await page.click(top + ' [data-k="model"]'); await W(800); ok('模型名单能搜' + T, (await page.$$(top + ' [data-m]')).length === 4); await page.fill(top + ' [data-q]', 'pro'); await W(100); await lay('换模型'); await shot('model'); await page.click(top + ' [data-m]'); await W(900); ok('换好模型，写厂家回的名字' + T, /deepseek-v4-pro/.test(await mt()) && /换好了 厂家回的是 deepseek-v4-pro-1214/.test(await page.textContent('body')), await mt());
-		await page.click(top + ' [data-k="model"]'); await W(700); await page.click(top + ' [data-m="alias-x"]'); await W(800); ok('厂家给的是别的模型：先问，不自己换' + T, /厂家给的是 real-y/.test(await mt()) && S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro'); await lay('厂家给的是别的'); if (w === 390) await shot('diff'); await page.click(top + ' [data-v="false"]'); await W(600); ok('点取消：还是原来的' + T, S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro' && /deepseek-v4-pro/.test(await mt()));
+		await menu(); await page.click(top + ' [data-k="model"]'); await W(800); ok('模型名单能搜' + T, (await page.$$(top + ' [data-m]')).length === 4); await page.fill(top + ' [data-q]', 'pro'); await W(100); await lay('换模型'); await shot('model'); await page.click(top + ' [data-m]'); await W(900); ok('换好模型，写厂家回的名字' + T, /deepseek-v4-pro/.test(await mt()) && /已更换 厂家返回的是 deepseek-v4-pro-1214/.test(await page.textContent('body')), await mt());
+		await page.click(top + ' [data-k="model"]'); await W(700); await page.click(top + ' [data-m="alias-x"]'); await W(800); ok('厂家给的是别的模型：先问，不自己换' + T, /厂家返回 real-y/.test(await mt()) && S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro'); await lay('厂家给的是别的'); if (w === 390) await shot('diff'); await page.click(top + ' [data-v="false"]'); await W(600); ok('点取消：还是原来的' + T, S.list.find((x) => x.v === 'deepseek').model === 'deepseek-v4-pro' && /deepseek-v4-pro/.test(await mt()));
 		/* 思考强度 */
-		await menu(); t = (await page.$$eval(top + ' [data-ef]', (b) => b.map((x) => x.textContent).join('|'))); ok('思考强度：只列真有的几档，没有「中」' + T, /^自动\|关\|低\|/.test(t) && /最高$/.test(t) && !/中/.test(t), t); await lay('思考强度'); await shot('eff');
-		await page.click(top + ' [data-ef="max"]'); await W(800); ok('换好强度，写刚试的那次想了多少' + T, S.effs.pop() === 'max' && /换好了 刚试了一次 想了 312 token/.test(await page.textContent('body')));
-		ok('写着现在是哪档' + T, (await page.textContent(top + ' [data-ef].on')) === '最高' && /DeepSeek 最高/.test(await page.textContent('.axmd'))); await page.click(top + ' [data-ef="low"]'); await W(800); ok('厂家不认：说用不了，还是原来那档' + T, /「低」这一档用不了/.test(await page.textContent('body')) && S.list.find((x) => x.v === 'deepseek').ef === 'max' && (await page.textContent(top + ' [data-ef].on')) === '最高', await page.textContent(top + ' [data-ef].on'));
+		await menu(); t = (await page.$$eval(top + ' [data-ef]', (b) => b.map((x) => x.textContent).join('|'))); ok('思考强度 只列真有的几档，没有「中」' + T, /^自动\|关\|低\|/.test(t) && /最高$/.test(t) && !/中/.test(t), t); await lay('思考强度'); await shot('eff');
+		await page.click(top + ' [data-ef="max"]'); await W(800); ok('换好强度，写刚试的那次想了多少' + T, S.effs.pop() === 'max' && /已更换 想了 312 token/.test(await page.textContent('body')));
+		ok('写着现在是哪档' + T, (await page.textContent(top + ' [data-ef].on')) === '最高' && /DeepSeek 最高/.test(await page.textContent('.axmd'))); await page.click(top + ' [data-ef="low"]'); await W(800); ok('厂家不认：说用不了，还是原来那档' + T, /「低」不支持这个档位/.test(await page.textContent('body')) && S.list.find((x) => x.v === 'deepseek').ef === 'max' && (await page.textContent(top + ' [data-ef].on')) === '最高', await page.textContent(top + ' [data-ef].on'));
 		await page.click(top + ' [data-k="cap"]'); await W(600); await page.click(top + ' .mact:has-text("20 万")'); await W(700); ok('改上限' + T, S.cap === 200000 && /\/ 20 万 token/.test(await page.textContent('#axFt')));
 		await menu(); await page.click(top + ' [data-k="mode"]'); await W(900); t = await mt(); ok('权限跟 AI 连接器是同一个设置' + T, /AI 连接器也用这个设置/.test(t) && /只读/.test(t), t); await lay('权限'); if (w === 390) await shot('mode'); await page.click(top + ' [data-aim="ro"]'); await W(600); ok('改成只读' + T, S.mode === 'ro');
 		/* 用 Claude 打开 */
@@ -191,9 +191,9 @@ function zip(files) {
 		ok('带着写好的问题跳过去，也复制了一份' + T, (await page.evaluate(() => window.__open)) === 'https://claude.ai/new?q=' + encodeURIComponent('用我的路由器连接器：看看谁在用网') && /看看谁在用网/.test(await page.evaluate(() => navigator.clipboard.readText())));
 		/* 以前的对话 */
 		await page.click('[data-ax="new"]'); await W(400); ok('新对话' + T, await page.isVisible('.axhi')); await page.fill('#axText', '帮我分析一下家里的网适合怎么布置'); await page.click('#axSend'); await W(6500); await page.click('[data-ax="hist"]'); await W(800);
-		ok('以前的对话：两段' + T, (await page.$$('.modal .axh')).length === 2 && /只存在这台手机/.test(await page.textContent('.modal'))); await lay('以前的对话'); await shot('hist');
+		ok('以前的对话：两段' + T, (await page.$$('.modal .axh')).length === 2 && /仅保存在这台手机/.test(await page.textContent('.modal'))); await lay('以前的对话'); await shot('hist');
 		await page.click('.modal .axh:nth-child(2) [data-o]'); await W(1500); ok('点开以前那段：都在，图片重新读' + T, /电视看视频老卡/.test(await page.textContent('#axList')) && (await page.$$('.axim img')).length === 1);
-		await page.click('[data-ax="hist"]'); await W(800); await page.click('.modal .axh:nth-child(2) [data-d]'); await W(600); ok('删一段先问' + T, /找不回来/.test(await page.locator('.modal').last().textContent())); await lay('删一段'); await page.locator('.modal').last().locator('[data-v="yes"],[data-v="ok"],.btn.danger').last().click(); await W(900); ok('删掉正在看的那段：回到新对话' + T, (await page.$$('.modal .axh')).length === 1 && await page.evaluate(() => !!document.querySelector('.axhi'))); await page.click('.modal [data-v="close"]'); await W(400);
+		await page.click('[data-ax="hist"]'); await W(800); await page.click('.modal .axh:nth-child(2) [data-d]'); await W(600); ok('删一段先问' + T, /无法恢复/.test(await page.locator('.modal').last().textContent())); await lay('删一段'); await page.locator('.modal').last().locator('[data-v="yes"],[data-v="ok"],.btn.danger').last().click(); await W(900); ok('删掉正在看的那段：回到新对话' + T, (await page.$$('.modal .axh')).length === 1 && await page.evaluate(() => !!document.querySelector('.axhi'))); await page.click('.modal [data-v="close"]'); await W(400);
 		/* 离开再回来：还在跑的接着看；别的页底栏回来 */
 		await page.fill('#axText', '电视 再看'); await page.click('#axSend'); await W(300); await goP('dev'); await W(800); ok('离开以后底栏回来' + T, !(await page.evaluate(() => document.body.classList.contains('chatp'))));
 		await W(1500); await goP('aic'); await W(5000); ok('回来接着看到结果' + T, /国内网站不变/.test(await page.textContent('#axList')), await page.textContent('#axList'));

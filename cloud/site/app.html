@@ -627,7 +627,7 @@ const blCode = (new URLSearchParams(location.search).get('bl') || '').toLowerCas
 // 升级提醒邮件里的「不再提醒这台路由器」：/app?ovoff=专属网址编号，主账号登录后确认（用户 11/27）
 const ovOff = (new URLSearchParams(location.search).get('ovoff') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
 const joinCode = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
-// App 里「换版本」、在外面打不开家里的地址点「换成 AI 版」：/app?ed=专属网址编号 或 ?ed=local（主账号的本地版那台），登录后直接弹换版本（用户 11/28 17:32）
+// App 里「切换版本」、在外面打不开家里的地址点「切换到 AI 版」：/app?ed=专属网址编号 或 ?ed=local（主账号的本地版那台），登录后直接弹切换版本（用户 11/28 17:32）
 const edAsk = (new URLSearchParams(location.search).get('ed') || '').toLowerCase().replace(/[^a-z2-9]/g, '').slice(0, 8);
 function edAskGo(me) {
 	if (!edAsk || sessionStorage.getItem('edask:' + edAsk)) return;
@@ -635,8 +635,8 @@ function edAskGo(me) {
 	const mine = (me.devs || []).filter((d) => d.role === 'main' && d.ed && !d.off);
 	const L = edAsk === 'local' ? mine.filter((d) => d.ed === 'local') : mine.filter((d) => d.sub === edAsk);
 	if (L.length === 1) return edBox(L[0], edAsk === 'local' ? 'ai' : '');
-	if (L.length > 1) return toast('点要换的那台路由器的「换版本」');
-	if ((me.devs || []).some((d) => d.role !== 'main' && (edAsk === 'local' ? d.ed === 'local' : d.sub === edAsk))) return toast('只有主账号能换版本：让他在官网「我的路由器」里换', true);
+	if (L.length > 1) return toast('点要换的那台路由器的「切换版本」');
+	if ((me.devs || []).some((d) => d.role !== 'main' && (edAsk === 'local' ? d.ed === 'local' : d.sub === edAsk))) return toast('仅主账号可以切换版本：让他在官网「我的路由器」里换', true);
 	if (edAsk === 'local' && mine.length) return toast('你的路由器都是 AI 版，在外面也能打开');
 }
 let mailOn = false, regFull = false;
@@ -864,7 +864,7 @@ function devActs(d, left, ap) {
 	if (d.role === 'sub' || d.role === 'off' || d.role === 'expired') return open + lay + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-leave>退出</button>';
 	return open + (ticketOk(d) ? '' : '<button class="btn sm" data-lc>获取登录码</button>')
 		+ (d.exp && (d.expired || left <= 7) ? `<button class="btn sm${d.expired ? ' primary' : ''}" data-apply ${ap && ap.status === 'pending' ? 'disabled' : ''}>${ap && ap.status === 'pending' ? '审核中' : '申请续期'}</button>` : '')
-		+ (d.exp ? '<button class="btn sm" data-renew>续期码</button>' : '') + (d.role === 'main' && d.ed && !d.off ? '<button class="btn sm" data-ed>换版本</button>' : '') + (d.role === 'main' && !d.off && (d.fc > 0 || repWait(d)) ? '<button class="btn sm" data-rep>修复面板</button>' : '') + lay + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-unb>解绑</button>';
+		+ (d.exp ? '<button class="btn sm" data-renew>续期码</button>' : '') + (d.role === 'main' && d.ed && !d.off ? '<button class="btn sm" data-ed>切换版本</button>' : '') + (d.role === 'main' && !d.off && (d.fc > 0 || repWait(d)) ? '<button class="btn sm" data-rep>修复面板</button>' : '') + lay + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-unb>解绑</button>';
 }
 // 确认是本人（邮箱验证码）：主账号解绑之类的操作前要做一次，10 分钟内有效
 function sudoBox(next) {
@@ -883,7 +883,7 @@ function sudoBox(next) {
 const ED_NAME = { ai: 'AI 版', local: '本地版', noai: '纯面板版（旧）' };
 const edN = (to) => (to === 'ai' ? ' AI 版' : ED_NAME[to]); // 「换成」后面接英文要空一格
 const ED_STEP = { hub: '官网开通隧道', space: '路由器空间不够', download: '下载隧道程序', tunnel: '连接隧道', write: '写入设置', busy: '正在更新', other: '' };
-// 换版本的进度 / 结果（主账号看得到）：等路由器执行、失败在哪一步（一天内）
+// 切换版本的进度 / 结果（主账号看得到）：等路由器执行、失败在哪一步（一天内）
 function edLine(d) {
 	const j = d.edJob;
 	if (!j) return '';
@@ -891,7 +891,7 @@ function edLine(d) {
 	if (j.state === 'fail' && Date.now() - j.at < 86400e3) return `<div class="expline bad">换成${esc(edN(j.to))}没成功${ED_STEP[j.step] ? '（' + esc(ED_STEP[j.step]) + '）' : ''}${j.why ? '：' + esc(j.why) : ''}。已退回原来的版本，路由器照常能用</div>`;
 	return '';
 }
-// 等路由器换版本时（官网发的指令，路由器下次心跳才执行），每 8 秒看一次，换好了自动刷新这一块并提示
+// 等路由器切换版本时（官网发的指令，路由器下次心跳才执行），每 8 秒看一次，换好了自动刷新这一块并提示
 // （用户 11/28 17:14：在外面换成 AI 版以后页面还写着本地版，「本地版」点不了，换不回去）
 let edPollT = 0;
 const edWait = (d) => !!(d && d.edJob && d.edJob.state === 'wait' && Date.now() - d.edJob.at < 30 * 60e3);
@@ -946,13 +946,13 @@ function edPoll(me) {
 		render(m2);
 	}, 8000);
 }
-// 换版本：说清楚两个版本差在哪、换了以后会怎样
+// 切换版本：说清楚两个版本差在哪、换了以后会怎样
 function edBox(d, pre) {
 	if (edWait(d)) return toast('正在换成' + edN(d.edJob.to) + '：等路由器做完再换（3 分钟内）');
 	const m = document.createElement('div'); m.className = 'mask';
 	const cur = d.ed || 'ai';
 	const opt = (to, t, x) => `<label class="pku edo"><input type="radio" name="edto" value="${to}"${cur === to ? ' disabled' : ''}><span class="t"><b>${t}${cur === to ? '（现在）' : ''}</b><small>${x}</small></span></label>`;
-	m.innerHTML = `<div class="card pick" role="dialog" aria-modal="true" aria-labelledby="edH"><h3 id="edH">换版本</h3>
+	m.innerHTML = `<div class="card pick" role="dialog" aria-modal="true" aria-labelledby="edH"><h3 id="edH">切换版本</h3>
 		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 12px;text-wrap:pretty">「${esc(d.name)}」现在是${esc(edN(cur))}。账号、家人、设置和到期时间都不变。</p>
 		<div class="pk">${opt('ai', 'AI 版', '在哪都能打开面板，能接 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '只能连着家里 Wi-Fi 打开，比 AI 版省约 30 MB')}</div>
 		<p class="muted" data-what style="font-size:13px;line-height:1.7;margin:12px 0 0;text-align:left;text-wrap:pretty"></p>
@@ -973,7 +973,7 @@ function edBox(d, pre) {
 function localHint(go) {
 	try { if (localStorage.getItem('rp_lochint')) return go(); } catch (e) { return go(); }
 	const m = document.createElement('div'); m.className = 'mask';
-	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>本地版只能在家里打开</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-wrap:pretty">手机要连着家里的 Wi-Fi。在外面打不开；想在外面也能用，点这台路由器的「换版本」换成 AI 版。</p>
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>本地版只能在家里打开</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-wrap:pretty">手机要连着家里的 Wi-Fi。在外面打不开；想在外面也能用，点这台路由器的「切换版本」换成 AI 版。</p>
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>打开面板</button></div></div>`;
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-ok]').onclick = () => { try { localStorage.setItem('rp_lochint', '1'); } catch (e) {} mclose(m); go(); };
@@ -1018,11 +1018,11 @@ function pickBox(d, r) {
 	document.body.appendChild(m);
 }
 // 加入家人的路由器：先看一眼（谁邀请的、什么权限），再加入
-const PERM_NAMES = { msg: '联系开发者、问题反馈', node: '切换节点', speed: '网速测试', parent: '定时断网、设备不走代理', alldev: '看和管所有设备', proxy: '改代理规则、订阅、配置', net: '完全控制（原版后台、脚本、恢复备份）', sys: '重启、服务管理、更新面板', usage: '看上网统计' };
+const PERM_NAMES = { msg: '联系开发者、问题反馈', node: '切换节点', speed: '网速测试', parent: '定时断网、设备不走代理', alldev: '查看和管理所有设备', proxy: '改代理规则、订阅、配置', net: '完全控制（原版后台、脚本、恢复备份）', sys: '重启、服务管理、更新面板', usage: '看上网统计' };
 async function joinBox(code) {
 	let r; try { r = await api('fam/join_info', { code }); } catch (x) { toast(x.message, true); return; }
 	const m = document.createElement('div'); m.className = 'mask';
-	// 6.0 第 17 项：没有「看和管所有设备」的只看得到自己名下的设备
+	// 6.0 第 17 项：没有「查看和管理所有设备」的只看得到自己名下的设备
 	const perms = [r.perms.includes('alldev') ? '看状态、所有设备和流量、断线记录' : '看状态、断线记录，只看得到自己名下的设备', ...r.perms.filter((k) => k !== 'alldev').map((k) => PERM_NAMES[k]).filter(Boolean)];
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><span class="av big"${r.ownerAvatar ? ` style="background-image:url('${esc(r.ownerAvatar)}')"` : ''}>${r.ownerAvatar ? '' : esc(r.owner.slice(0, 1))}</span>
 		<h3 style="margin-top:12px">${esc(r.owner)} 邀请你加入</h3><p class="muted" style="margin:6px 0 0;font-size:14px">路由器「${esc(r.router)}」 · 你会成为子账号</p>

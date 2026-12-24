@@ -16,13 +16,13 @@ const NK_TYPES = ['DOMAIN', 'DOMAIN-SUFFIX', 'DOMAIN-KEYWORD', 'DOMAIN-WILDCARD'
 	'PROCESS-NAME-REGEX', 'PROCESS-PATH-REGEX', 'UID', 'NETWORK', 'DSCP', 'RULE-SET', 'AND', 'OR', 'NOT', 'SUB-RULE'];
 const NK_CHAINS = ['lan_dns_hijack', 'lan_redirect', 'lan_tproxy', 'lan_tun'];
 function nk_has() { return uci_load('nikki') != null; }
-function nk_need() { if (!nk_has()) die('这台路由器没装 Nikki'); }
+function nk_need() { if (!nk_has()) die('路由器未安装 Nikki'); }
 function nk_on() { let e = getenv('CMCP_NK_ON'); return e != null ? e == '1' : px_detect()?.active == 'nikki'; }
 function nk_run(cmd) { let f = getenv('CMCP_NK_RUN'); if (f) { let h = fs_open(f, 'a'); if (h) { h.write(cmd + '\n'); h.close(); } return; } bg(cmd); }
 function nk_uci(cmds) {
 	if (!length(cmds)) return;
 	let U = conf().uci, r = sh(join(' && ', map(cmds, (c) => U + ' ' + c)) + ' && ' + U + ' commit nikki');
-	if (r.code != 0) die('保存失败：' + trim(r.err ?? r.out ?? ''));
+	if (r.code != 0) die('保存失败 ' + trim(r.err ?? r.out ?? ''));
 }
 function nk_secs(typ) { return filter(uci_load('nikki') ?? [], (s) => s['.type'] == typ); }
 function nk_sec(name) { for (let s in (uci_load('nikki') ?? [])) if (s['.name'] == name) return s; return null; }
@@ -30,10 +30,10 @@ function nk_prof() {
 	let p = uci_get('nikki.config.profile') ?? '', m = re_all(p, /^(subscription|file):(.+)$/);
 	return m ? { kind: m[1] == 'file' ? 'file' : 'sub', id: m[2] } : { kind: '', id: '' };
 }
-function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号不对'); return id; }
+function nk_id(id) { id = '' + (id ?? ''); if (!re_n(id, /^[A-Za-z0-9_]+$/, 1, 40)) die('订阅编号无效'); return id; }
 function nk_fname(n) {
 	n = '' + (n ?? '');
-	if (!length(n) || length(n) > 120 || index(n, '/') >= 0 || substr(n, 0, 1) == '.' || !match(n, /\.ya?ml$/)) die('文件名要以 .yaml 结尾，不能带 /');
+	if (!length(n) || length(n) > 120 || index(n, '/') >= 0 || substr(n, 0, 1) == '.' || !match(n, /\.ya?ml$/)) die('文件名须以 .yaml 结尾 不能包含 /');
 	return n;
 }
 function nk_ls(d) {
@@ -64,10 +64,10 @@ P.nk_get = function() {
 P.nk_sub_save = function(a) {
 	nk_need();
 	let id = a?.id ? nk_id(a.id) : null, name = trim('' + (a?.name ?? '')), url = trim('' + (a?.url ?? '')), ua = trim('' + (a?.ua ?? ''));
-	if (!length(name) || length(name) > 40 || match(name, /[\r\n]/)) die('名字要 1 到 40 个字');
-	if (id && (nk_sec(id)?.['.type'] != 'subscription')) die('没有这个订阅');
-	if (!id && !length(url)) die('要填订阅地址');
-	if (length(url) && (!re_all(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址要以 http:// 或 https:// 开头');
+	if (!length(name) || length(name) > 40 || match(name, /[\r\n]/)) die('名字长度为 1 到 40 个字');
+	if (id && (nk_sec(id)?.['.type'] != 'subscription')) die('订阅不存在');
+	if (!id && !length(url)) die('请输入订阅地址');
+	if (length(url) && (!re_all(url, /^https?:\/\/[^ \t\r\n]+$/) || length(url) > 2000)) die('订阅地址必须以 http:// 或 https:// 开头');
 	if (length(ua) > 60 || match(ua, /[\r\n]/)) die('User-Agent 太长');
 	let cmds = [];
 	if (!id) {
@@ -83,8 +83,8 @@ P.nk_sub_save = function(a) {
 P.nk_sub_del = function(a) {
 	nk_need();
 	let id = nk_id(a?.id), pr = nk_prof();
-	if (nk_sec(id)?.['.type'] != 'subscription') die('没有这个订阅');
-	if (pr.kind == 'sub' && pr.id == id) die('这是正在用的订阅，先换成别的再删');
+	if (nk_sec(id)?.['.type'] != 'subscription') die('订阅不存在');
+	if (pr.kind == 'sub' && pr.id == id) die('正在使用这个订阅 请先切换到其他订阅再删除');
 	let f = NK_SUBS + '/' + id + '.yaml', b = stat(f) ? oc_backup_file('nikki_sub', f) : null;
 	nk_uci(['delete ' + shq('nikki.' + id)]);
 	if (stat(f)) unlink(f);
@@ -93,8 +93,8 @@ P.nk_sub_del = function(a) {
 P.nk_sub_update = function(a) {
 	nk_need();
 	let id = nk_id(a?.id), pr = nk_prof();
-	if (nk_sec(id)?.['.type'] != 'subscription') die('没有这个订阅');
-	if (sx_busy()) die('订阅正在更新，稍等');
+	if (nk_sec(id)?.['.type'] != 'subscription') die('订阅不存在');
+	if (sx_busy()) die('订阅正在更新 请稍候');
 	// 正在用的订阅：更新完重启才用上；Nikki 关着就不重启（不把它打开）
 	let restart = pr.kind == 'sub' && pr.id == id;
 	writefile(SX_BUSY, '' + time());
@@ -105,8 +105,8 @@ P.nk_sub_update = function(a) {
 P.nk_use = function(a) {
 	nk_need();
 	let kind = a?.kind == 'file' ? 'file' : 'sub', id, dl = false;
-	if (kind == 'file') { id = nk_fname(a?.id); if (!stat(NK_PROF + '/' + id)) die('没有这个配置文件'); }
-	else { id = nk_id(a?.id); if (nk_sec(id)?.['.type'] != 'subscription') die('没有这个订阅'); dl = !stat(NK_SUBS + '/' + id + '.yaml'); }
+	if (kind == 'file') { id = nk_fname(a?.id); if (!stat(NK_PROF + '/' + id)) die('配置文件不存在'); }
+	else { id = nk_id(a?.id); if (nk_sec(id)?.['.type'] != 'subscription') die('订阅不存在'); dl = !stat(NK_SUBS + '/' + id + '.yaml'); }
 	nk_uci(['set ' + shq('nikki.config.profile=' + (kind == 'file' ? 'file:' : 'subscription:') + id)]);
 	let cmd = [];
 	if (dl) push(cmd, '/etc/init.d/nikki update_subscription ' + shq(id));
@@ -118,8 +118,8 @@ P.nk_use = function(a) {
 /* ---- 配置文件：看、改、新建、删（跟 OpenClash 的配置文件页共用 file_read / file_save / file_delete，kind = nk_profile / nk_sub / nk_run） ---- */
 const NK_KINDS = { nk_profile: NK_PROF, nk_sub: NK_SUBS, nk_run: NK_ROOT + '/etc/nikki/run' };
 function nk_fpath(kind, name) {
-	if (kind == 'nk_run') { if (name != 'config.yaml') die('只能看正在跑的 config.yaml'); return NK_KINDS.nk_run + '/config.yaml'; }
-	if (kind == 'nk_sub') { if (!re_n('' + name, /^[A-Za-z0-9_]+\.yaml$/, 6, 45)) die('文件名不对'); return NK_SUBS + '/' + name; }
+	if (kind == 'nk_run') { if (name != 'config.yaml') die('仅可查看正在运行的 config.yaml'); return NK_KINDS.nk_run + '/config.yaml'; }
+	if (kind == 'nk_sub') { if (!re_n('' + name, /^[A-Za-z0-9_]+\.yaml$/, 6, 45)) die('文件名无效'); return NK_SUBS + '/' + name; }
 	return NK_PROF + '/' + nk_fname(name);
 }
 // 用 Nikki 的内核检查配置（mihomo -t）；没有内核就不查
@@ -136,19 +136,19 @@ const NK_FREAD = P.file_read, NK_FSAVE = P.file_save, NK_FDEL = P.file_delete;
 P.file_read = function(a) {
 	if (!NK_KINDS[a?.kind]) return NK_FREAD(a);
 	let p = nk_fpath(a.kind, a.name), st = stat(p);
-	if (!st) die('文件不存在：' + a.name);
-	if (st.size > 3 * 1024 * 1024) die('文件超过 3MB，手机上不方便查看');
+	if (!st) die('文件不存在 ' + a.name);
+	if (st.size > 3 * 1024 * 1024) die('文件超过 3MB 不能在手机上查看');
 	let s = readfile(p) ?? '';
 	return { name: a.name, size: st.size, mtime: st.mtime, content: s, sum: oc_file_sum(p), ro: a.kind != 'nk_profile' };
 };
 P.file_save = function(a) {
 	if (!NK_KINDS[a?.kind]) return NK_FSAVE(a);
-	if (a.kind != 'nk_profile') die('这个文件只能看：订阅的文件更新时会被盖掉，要改就另存成配置文件');
+	if (a.kind != 'nk_profile') die('这个文件仅供查看 订阅更新时会被覆盖 如需修改请另存为配置文件');
 	if (type(a.content) != 'string') die('缺少文件内容');
 	let p = nk_fpath(a.kind, a.name);
 	if (a.base != null && !a.overwrite && oc_file_sum(p) != a.base)
-		die('这个文件在你打开以后被别处改过（原版页面、AI 或别的手机），为了不把那边的改动盖掉，这次没有保存。');
-	if (!a.force) { let bad = nk_test(a.content); if (bad) die('配置文件校验没通过，没有保存：\n' + bad); }
+		die('文件打开后已在其他位置修改（原版页面、AI 或其他手机） 为避免覆盖 未保存');
+	if (!a.force) { let bad = nk_test(a.content); if (bad) die('配置文件校验失败 未保存\n' + bad); }
 	mkdir(NK_PROF);
 	let b = oc_backup_file('nikki', p);
 	if (writefile(p + '.cmcp_tmp', a.content) == null) die('写入失败');
@@ -159,10 +159,10 @@ P.file_save = function(a) {
 };
 P.file_delete = function(a) {
 	if (!NK_KINDS[a?.kind]) return NK_FDEL(a);
-	if (a.kind != 'nk_profile') die('这个文件不能删');
+	if (a.kind != 'nk_profile') die('这个文件不能删除');
 	let p = nk_fpath(a.kind, a.name), pr = nk_prof();
 	if (!stat(p)) die('文件不存在');
-	if (pr.kind == 'file' && pr.id == a.name) die('这是正在用的配置文件，先换成别的再删');
+	if (pr.kind == 'file' && pr.id == a.name) die('正在使用这个配置文件 请先切换到其他配置文件再删除');
 	let b = oc_backup_file('nikki', p);
 	unlink(p);
 	return { ok: true, backup: b };
@@ -180,11 +180,11 @@ function nk_rule_parse(text) {
 		let p = map(split(l, ','), (x) => trim(x)), ty = uc(p[0] ?? ''), nr = false;
 		if (!en && index(NK_TYPES, ty) < 0) continue; // 普通注释
 		if (length(p) >= 4 && lc(p[length(p) - 1]) == 'no-resolve') { nr = true; p = slice(p, 0, length(p) - 1); }
-		if (ty == 'MATCH') { push(bad, sprintf('第 %d 行：MATCH 会让后面的规则全部失效，不能加在这里', i)); continue; }
-		if (index(NK_TYPES, ty) < 0 || length(p) < 3) { push(bad, sprintf('第 %d 行：格式不对（类型,内容,去向）', i)); continue; }
+		if (ty == 'MATCH') { push(bad, sprintf('第 %d 行 MATCH 会使后面的规则全部失效 不能添加在这里', i)); continue; }
+		if (index(NK_TYPES, ty) < 0 || length(p) < 3) { push(bad, sprintf('第 %d 行 格式不正确（类型,内容,去向）', i)); continue; }
 		let node = p[length(p) - 1], m = join(',', slice(p, 1, length(p) - 1));
-		if (!length(m) || !length(node) || length(m) > 300 || length(node) > 100) { push(bad, sprintf('第 %d 行：格式不对（类型,内容,去向）', i)); continue; }
-		if (ty != 'AND' && ty != 'OR' && ty != 'NOT' && ty != 'SUB-RULE' && index(m, ',') >= 0) { push(bad, sprintf('第 %d 行：内容里不能有逗号', i)); continue; }
+		if (!length(m) || !length(node) || length(m) > 300 || length(node) > 100) { push(bad, sprintf('第 %d 行 格式不正确（类型,内容,去向）', i)); continue; }
+		if (ty != 'AND' && ty != 'OR' && ty != 'NOT' && ty != 'SUB-RULE' && index(m, ',') >= 0) { push(bad, sprintf('第 %d 行 内容不能包含逗号', i)); continue; }
 		push(out, { type: ty, matcher: m, node, nr, en, line: i });
 	}
 	if (length(out) > 300) push(bad, '最多 300 条');
@@ -201,7 +201,7 @@ P.nk_rules_set = function(a) {
 		if (names && length(names)) {
 			let miss = [];
 			for (let x in r.rules) if (x.en && index(names, x.node) < 0 && index(miss, x.node) < 0) push(miss, x.node);
-			if (length(miss)) die('没有这个策略组或节点：' + join('、', slice(miss, 0, 5)) + '\n名字要和「节点」页里的完全一样');
+			if (length(miss)) die('策略组或节点不存在 ' + join('、', slice(miss, 0, 5)) + '\n名字须与「节点」页完全一致');
 		}
 	}
 	let all = nk_secs('rule'), sp = filter(all, (s) => match(s['.name'], /^cmcp_sp_/)), cmds = [];

@@ -6,19 +6,19 @@
    - 「试试这样问」点一下复制
    菜单名以各家现在的为准（12/06 查的）；超级小爱没核实过只填地址能不能用，先不放（用户 21:5x） */
 const AIS = [
-	{ k: 'claude', n: 'Claude', g: 'm', m: 'C', c: '#d9774b', tag: '网页里加 App 也能用', open: ['打开 claude.ai', 'https://claude.ai/settings/connectors'], steps: [{ t: '浏览器打开 claude.ai', s: 'App 里加不了 加好以后 App 能用' }, { t: '设置 → 连接器 → 添加自定义连接器', kv: [['名称', '路由器', 1], ['地址', '粘贴'], ['OAuth', '不填']] }, { t: '点「添加」', s: '对话时点「+」打开「路由器」' }] },
-	{ k: 'gpt', n: 'ChatGPT', g: 'm', m: 'G', c: '#10a37f', tag: '网页里加 看套餐', open: ['打开 chatgpt.com', 'https://chatgpt.com/plugins'], steps: [{ t: '浏览器打开 chatgpt.com 的插件页', s: '点「+」→ 添加自定义 MCP 服务器' }, { t: '填这几项', kv: [['名称', '路由器', 1], ['连接', '粘贴地址'], ['身份验证', '无需身份验证']] }, { t: '勾「我已了解」→ 创建为插件', s: '要看你的套餐和工作区是否允许' }] },
-	{ k: 'doubao', n: '豆包', g: 'pc', m: '豆', c: '#3b6cf6', tag: '电脑版', steps: [{ t: '左侧「技能 · 连接器 · 伙伴」', s: '右上角「新建」→「新建自定义连接器」' }, { t: '填这几项', kv: [['服务器名称', '路由器', 1], ['传输类型', 'HTTP', 1], ['服务器 URL', '粘贴地址'], ['Headers', '不填']] }, { t: '点「保存」', s: '对话时把「路由器」打开' }] },
-	{ k: 'qwen', n: '千问', g: 'pc', m: '千', c: '#6f4cf5', tag: '千问办公 电脑版', steps: [{ t: '左侧「连接器」→ 右上角「添加」', s: '选「手动填写配置」' }, { t: '填这几项', kv: [['类型', 'Streamable HTTP', 1], ['地址', '粘贴'], ['请求头', '不填']] }, { t: '点「保存」' }] },
-	{ k: 'cherry', n: 'Cherry Studio', g: 'pc', m: 'Ch', c: '#e0457b', tag: '可接 DeepSeek Kimi 智谱', steps: [{ t: '设置 → MCP 服务器 → 添加' }, { t: '填这几项', kv: [['类型', '可流式传输的 HTTP', 1], ['URL', '粘贴地址']] }, { t: '保存', s: '对话时打开这个 MCP 服务器' }] },
+	{ k: 'claude', n: 'Claude', g: 'm', m: 'C', c: '#d9774b', tag: '网页中添加后 App 可使用', open: ['打开 claude.ai', 'https://claude.ai/settings/connectors'], steps: [{ t: '浏览器打开 claude.ai', s: 'App 中无法添加 在网页添加后 App 可使用' }, { t: '设置 → 连接器 → 添加自定义连接器', kv: [['名称', '路由器', 1], ['地址', '粘贴'], ['OAuth', '不填']] }, { t: '点按「添加」', s: '对话时点按「+」打开「路由器」' }] },
+	{ k: 'gpt', n: 'ChatGPT', g: 'm', m: 'G', c: '#10a37f', tag: '网页中添加 查看套餐', open: ['打开 chatgpt.com', 'https://chatgpt.com/plugins'], steps: [{ t: '浏览器打开 chatgpt.com 的插件页', s: '点按「+」→ 添加自定义 MCP 服务器' }, { t: '填写以下内容', kv: [['名称', '路由器', 1], ['连接', '粘贴地址'], ['身份验证', '无需身份验证']] }, { t: '勾选「我已了解」→ 创建为插件', s: '取决于你的套餐和工作区权限' }] },
+	{ k: 'doubao', n: '豆包', g: 'pc', m: '豆', c: '#3b6cf6', tag: '电脑版', steps: [{ t: '左侧「技能 · 连接器 · 伙伴」', s: '右上角「新建」→「新建自定义连接器」' }, { t: '填写以下内容', kv: [['服务器名称', '路由器', 1], ['传输类型', 'HTTP', 1], ['服务器 URL', '粘贴地址'], ['Headers', '不填']] }, { t: '点按「保存」', s: '对话时把「路由器」打开' }] },
+	{ k: 'qwen', n: '千问', g: 'pc', m: '千', c: '#6f4cf5', tag: '千问办公 电脑版', steps: [{ t: '左侧「连接器」→ 右上角「添加」', s: '选择「手动填写配置」' }, { t: '填写以下内容', kv: [['类型', 'Streamable HTTP', 1], ['地址', '粘贴'], ['请求头', '不填']] }, { t: '点按「保存」' }] },
+	{ k: 'cherry', n: 'Cherry Studio', g: 'pc', m: 'Ch', c: '#e0457b', tag: '可接 DeepSeek Kimi 智谱', steps: [{ t: '设置 → MCP 服务器 → 添加' }, { t: '填写以下内容', kv: [['类型', '可流式传输的 HTTP', 1], ['URL', '粘贴地址']] }, { t: '保存', s: '对话时打开这个 MCP 服务器' }] },
 	{ k: 'cc', n: 'Claude Code', g: 'dev', m: '>_', c: '#d9774b', tag: '终端', cmd: 'claude' },
 	{ k: 'kimi', n: 'Kimi Code', g: 'dev', m: '>_', c: '#1f6feb', tag: '终端', cmd: 'kimi' },
-	{ k: 'cursor', n: 'Cursor', g: 'dev', m: 'Cu', c: '#6e6e73', tag: 'Tools & MCP', json: 1, steps: [{ t: 'Cursor Settings → Tools & MCP', s: '点 Add Custom MCP' }, { t: '配置粘贴进去', s: '保存后打开开关' }] },
-	{ k: 'trae', n: 'TRAE', g: 'dev', m: 'T', c: '#2f9e6b', tag: '设置 → MCP', json: 1, steps: [{ t: '设置 → MCP → 添加 → 手动添加' }, { t: '配置粘贴进去', s: '点「确认」' }] },
-	{ k: 'vsc', n: 'VS Code', g: 'dev', m: 'VS', c: '#0a84ff', tag: 'MCP: Add Server', steps: [{ t: '命令面板运行 MCP: Add Server', s: '选 HTTP' }, { t: '地址粘贴进去', kv: [['名称', 'router', 1]] }] },
+	{ k: 'cursor', n: 'Cursor', g: 'dev', m: 'Cu', c: '#6e6e73', tag: 'Tools & MCP', json: 1, steps: [{ t: 'Cursor Settings → Tools & MCP', s: '点 Add Custom MCP' }, { t: '粘贴配置', s: '保存后打开开关' }] },
+	{ k: 'trae', n: 'TRAE', g: 'dev', m: 'T', c: '#2f9e6b', tag: '设置 → MCP', json: 1, steps: [{ t: '设置 → MCP → 添加 → 手动添加' }, { t: '粘贴配置', s: '点按「确认」' }] },
+	{ k: 'vsc', n: 'VS Code', g: 'dev', m: 'VS', c: '#0a84ff', tag: 'MCP: Add Server', steps: [{ t: '命令面板运行 MCP: Add Server', s: '选 HTTP' }, { t: '粘贴地址', kv: [['名称', 'router', 1]] }] },
 ];
 const AIC_GRP = [['m', '手机'], ['pc', '电脑'], ['dev', '编程']];
-const AIC_ASK = [['看看', ['路由器现在怎么样', '谁在用网 哪台最费流量']], ['代理', ['换一个延迟最低的节点', '把代理切到全局模式', '让 bilibili 不走代理']], ['改设置', ['每天凌晨 4 点重启一次 OpenClash', '晚上 11 点以后不让孩子的平板刷抖音', '把 Wi-Fi 名字改成 MyHome']]];
+const AIC_ASK = [['查看', ['路由器当前状态', '哪些设备在上网 哪台流量最多']], ['代理', ['切换到延迟最低的节点', '将代理切换到全局模式', 'bilibili 不走代理']], ['修改设置', ['每天 4:00 重启一次 OpenClash', '23:00 后禁止孩子的平板使用抖音', '将 Wi-Fi 名字改为 MyHome']]];
 const AIC = { tab: 'm', want: null, wait: null, waitAt: 0, d: null, err: '', poll: 0 };
 const aicByK = (k) => AIS.find((a) => a.k === k);
 // 中文里接英文才空一格：「在 Claude 里」「在千问里」
@@ -41,18 +41,18 @@ const aicJson = (url) => JSON.stringify({ mcpServers: { router: { url } } }, nul
 const aicOk = () => store.get('rp_ai') === '1' && ME_ROLE.role !== 'sub';
 function aicStatus() {
 	const d = AIC.d, w = AIC.wait && aicByK(AIC.wait);
-	if (!d) return `<section class="card aist" data-k="aist">${AIC.err ? `<div class="aierr"><span><b>读不到连接记录</b><span class="muted">${esc(AIC.err)}</span></span><button class="btn sm" data-aic="retry">重试</button></div>` : `<div class="aihd"><span class="aiic sk"></span><div><b class="sk" style="width:130px;height:18px"></b></div></div>`}</section>`;
+	if (!d) return `<section class="card aist" data-k="aist">${AIC.err ? `<div class="aierr"><span><b>读取连接记录失败</b><span class="muted">${esc(AIC.err)}</span></span><button class="btn sm" data-aic="retry">重试</button></div>` : `<div class="aihd"><span class="aiic sk"></span><div><b class="sk" style="width:130px;height:18px"></b></div></div>`}</section>`;
 	// 12/08：同一个 AI 握手时会报好几个名字（Claude 报「Anthropic/ClaudeAI」「Anthropic/Toolbox」「Anthropic」），认得出是同一个的合成一行，时间取最近的
 	const l = aicMerge(d.list || []), n = l.length, got = w && (d.list || []).find((x) => x.t >= AIC.waitAt - 5);
 	const ok = n > 0 && !(w && !got);
-	const ttl = w && !got ? aicZh('等 ' + w.n + ' 连上') : n ? `已接入 <span data-n="aicn">${n}</span> 个 AI` : '还没有 AI 连上';
-	const sub = w && !got ? '<span class="aiwt"><i></i>加好以后自动更新</span>' : n ? esc(aicZh(aicName(l[0].n).n + ' ' + ago(l[0].t * 1000) + '用过')) : '';
+	const ttl = w && !got ? aicZh('等 ' + w.n + ' 连上') : n ? `已接入 <span data-n="aicn">${n}</span> 个 AI` : '暂无已连接的 AI';
+	const sub = w && !got ? '<span class="aiwt"><i></i>添加后自动更新</span>' : n ? esc(aicZh(aicName(l[0].n).n + ' ' + ago(l[0].t * 1000) + '用过')) : '';
 	const modeT = { ro: '只读', ask: '危险操作要确认', full: '完全放开' }[d.mode] || '危险操作要确认';
 	return `<section class="card aist" data-k="aist">
 		<div class="aihd"><span class="aiic${ok ? ' ok' : ''}" data-k="aiic">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg>'}</span>
 			<div><b>${ttl}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</div></div>
 		${l.map((x) => { const a = aicName(x.n); return `<div class="kv aicrow" data-k="ac-${esc(x.key)}"><span>${aicMono(a, 1)}${esc(a.n)}</span><span class="muted">${esc(ago(x.t * 1000))}</span></div>`; }).join('')}
-		<div class="kv aikey" data-k="aikey"><span>这台路由器的密钥</span><span class="muted">AI 读不到</span></div>
+		<div class="kv aikey" data-k="aikey"><span>路由器的密钥</span><span class="muted">AI 无法读取</span></div>
 		<button class="file" data-aic="perm" data-k="aiperm"><div><b>AI 的权限</b></div><span class="muted">${esc(modeT)} ›</span></button>
 	</section>`;
 }
@@ -60,13 +60,13 @@ function aicTiles() { return AIS.filter((a) => a.g === AIC.tab).map((a) => `<but
 function aicDraw() {
 	const box = $('aicBody');
 	if (!box) return;
-	if (!aicOk()) { box.innerHTML = `<section class="card empty">${store.get('rp_ai') !== '1' ? '这台路由器装的是纯面板版，没有 AI 连接器' : '只有主账号能接入 AI'}</section>`; return; }
+	if (!aicOk()) { box.innerHTML = `<section class="card empty">${store.get('rp_ai') !== '1' ? '路由器安装的是纯面板版 没有 AI 连接器' : '仅主账号可以接入 AI'}</section>`; return; }
 	if (!box.querySelector('#aicSeg')) {
 		box.innerHTML = `<div class="aitwo"><div class="ai-st" id="aicSt">${aicStatus()}</div>
-			<div class="ai-pick"><div class="sectitle"><b>你用哪个 AI</b></div>
+			<div class="ai-pick"><div class="sectitle"><b>选择你使用的 AI</b></div>
 				<div class="chips aiseg" id="aicSeg">${AIC_GRP.map(([g, t]) => `<button class="chip${AIC.tab === g ? ' on' : ''}" data-aic="tab" data-g="${g}">${t} ${AIS.filter((a) => a.g === g).length}</button>`).join('')}</div>
 				<div class="aitiles" id="aicTiles">${aicTiles()}</div></div>
-			<div class="ai-pr"><div class="sectitle"><b>试试这样问</b></div>${AIC_ASK.map(([h, l]) => `<section class="card list aiask"><div class="aiaskh muted">${h}</div>${l.map((p) => `<button class="file" data-aic="copy" data-v="${esc(p)}"><div><b>${esc(p)}</b></div><svg class="aicp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg></button>`).join('')}</section>`).join('')}</div></div>`;
+			<div class="ai-pr"><div class="sectitle"><b>提问示例</b></div>${AIC_ASK.map(([h, l]) => `<section class="card list aiask"><div class="aiaskh muted">${h}</div>${l.map((p) => `<button class="file" data-aic="copy" data-v="${esc(p)}"><div><b>${esc(p)}</b></div><svg class="aicp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg></button>`).join('')}</section>`).join('')}</div></div>`;
 		return;
 	}
 	$('aicSt').innerHTML = aicStatus();
@@ -75,7 +75,7 @@ async function loadAic(quiet) {
 	if (!aicOk()) { aicDraw(); return; }
 	aicDraw();
 	try { AIC.d = await P('ai_clients', {}, 15000); AIC.err = ''; }
-	catch (e) { AIC.err = e instanceof OfflineError ? '路由器没响应' : e.message; } // 错误写在状态卡里（不再弹页面顶上的那条）
+	catch (e) { AIC.err = e instanceof OfflineError ? '路由器无响应' : e.message; } // 错误写在状态卡里（不再弹页面顶上的那条）
 	aicDraw();
 	aicPoll();
 }
@@ -84,7 +84,7 @@ function aicPoll() {
 	clearTimeout(AIC.poll);
 	if (!AIC.wait || page !== 'aic') return;
 	const got = AIC.d && (AIC.d.list || []).find((x) => x.t >= AIC.waitAt - 5);
-	if (got) { const a = aicName(got.n); AIC.wait = null; toast(aicZh(a.n + ' 连上了')); const ic = document.querySelector('#aicSt .aiic'); if (ic) { ic.classList.remove('draw'); void ic.offsetWidth; ic.classList.add('draw'); } return; }
+	if (got) { const a = aicName(got.n); AIC.wait = null; toast(aicZh(a.n + ' 已连接')); const ic = document.querySelector('#aicSt .aiic'); if (ic) { ic.classList.remove('draw'); void ic.offsetWidth; ic.classList.add('draw'); } return; }
 	if (Date.now() / 1000 - AIC.waitAt > 600) { AIC.wait = null; aicDraw(); return; }
 	AIC.poll = setTimeout(async () => { if (page !== 'aic') return; try { AIC.d = await P('ai_clients', {}, 15000); AIC.err = ''; aicDraw(); } catch (e) {} aicPoll(); }, 3000);
 }
@@ -96,7 +96,7 @@ function aicSheet(k) {
 	const a = aicByK(k), what = a.cmd ? '命令' : a.json ? '配置' : '地址';
 	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm" data-v="close">关闭</button></div>
 		${aicSteps(a)}
-		<div class="aiacts"><button class="btn primary" data-go>去复制${what}</button>${k === 'claude' ? '<button class="btn" type="button" data-cl>带着问题打开</button>' : ''}${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
+		<div class="aiacts"><button class="btn primary" data-go>复制${what}</button>${k === 'claude' ? '<button class="btn" type="button" data-cl>带入问题打开</button>' : ''}${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
 	(m, close) => {
 		m.addEventListener('click', (e) => { const v = e.target.closest('[data-aiv]'); if (v) copyText(v.dataset.aiv); });
 		m.querySelector('[data-go]').onclick = () => { close(null); aicToKey(k); };
@@ -133,8 +133,8 @@ function aicIntro(n) {
 	if (popBusy() || tourDue() || page === 'aic' || LK.on) { if ((n || 0) < 6) setTimeout(() => aicIntro((n || 0) + 1), 5000); return; }
 	store.set('rp_aic1', '1');
 	modal(`<div class="aiintro"><span class="aiic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span><h3>AI 助手</h3>
-		<p class="muted">在面板里直接跟 AI 说话<br>就能查问题 改设置<br>会改东西的先问你</p></div>
-		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>去看看</button></div>`,
+		<p class="muted">在面板中与 AI 对话<br>可排查问题 修改设置<br>修改前先询问</p></div>
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>查看</button></div>`,
 	(m, close) => { m.querySelector('[data-go]').onclick = () => { close(null); go('aic'); }; }, { compact: true });
 }
 let aicIntroT = 0;

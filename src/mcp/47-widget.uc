@@ -11,9 +11,9 @@ P.widget_new = function(a) {
 	// 一台手机只留一把：App 只存最新的那把，再点「添加」就换掉这台手机原来的（用户 11/28 16:38：小米没弹添加框，点了 5 次就满了）
 	if (DEV_ID) for (let k in keys(d)) if (d[k].dev == DEV_ID) delete d[k];
 	for (let k in d) if ((d[k].uid ?? '') == (DEV?.uid ?? '')) mine++;
-	if (mine >= 5) die('最多加 5 个小组件：先在「登录着的设备」里移除不用的');
+	if (mine >= 5) die('最多添加 5 个小组件 请先在「登录着的设备」中移除不用的');
 	let id = rand_str(8), s = rand_str(32);
-	if (!id || !s) die('生成钥匙失败，再试一次');
+	if (!id || !s) die('生成钥匙失败 请重试');
 	d[id] = { s, name: substr(DEV?.name ?? '手机', 0, 40), at: time(), uid: DEV?.uid ?? '', dev: DEV_ID ?? '' };
 	cmcp_writej(WD_F, d);
 	return { k: id + '.' + s, name: wd_name() };
@@ -21,7 +21,7 @@ P.widget_new = function(a) {
 // 小组件来取数据（只在 /widget 地址上能调）
 P.widget = function(a) {
 	let m = re_all('' + (a?.k ?? ''), /^([a-z0-9]{8})\.([a-z0-9]{32})$/), d = m ? wd_read()[m[1]] : null;
-	if (!d || d.s != m[2]) die('小组件失效了：在 App 里重新添加');
+	if (!d || d.s != m[2]) die('小组件已失效 请在 App 中重新添加');
 	// 隔 1 秒采两次，算现在的网速（小组件很久才来一次，不能用上一次的采样）
 	let l = P.live();
 	if (l.rx == null) { sh('F=/tmp/cmcp_wd.$$; mkfifo $F && { read -t 1 x <> $F; rm -f $F; }'); l = P.live(); }
@@ -42,7 +42,7 @@ P.device_remove = function(a) {
 	if (re_all(id, /^w:[a-z0-9]{8}$/)) {
 		need_sudo(a);
 		let d = wd_read(), k = substr(id, 2);
-		if (!d[k] || (ROLE == 'sub' && d[k].uid != DEV?.uid)) die('没有这个小组件');
+		if (!d[k] || (ROLE == 'sub' && d[k].uid != DEV?.uid)) die('小组件不存在');
 		delete d[k];
 		cmcp_writej(WD_F, d);
 		return { ok: true };

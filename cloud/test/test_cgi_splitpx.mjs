@@ -1,5 +1,5 @@
 // 总表 #97（用户 11/28）：PassWall 2 / PassWall / HomeProxy / SSR Plus+ 的分流（路由器部分，v6 dfa4caf）
-// 规则放在插件自带规则最前面、没变不重写、改前备份、重启后起不来放回；PassWall 主节点要先换成分流节点；老版本不能按设备；
+// 规则放在插件自带规则最前面、没变不重写、改前备份、重启后起不来放回；PassWall 主节点要先更换为分流节点；老版本不能按设备；
 // HomeProxy 不是自定义路由、SSR Plus+ 只有直连 / 代理（只增删面板加的）；识别软件没有 Clash 时用 DNS 记录
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_splitpx.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -84,14 +84,14 @@ try {
 	pw = rd(CFG + '/passwall2');
 	ok('设备直连（source = IP）、网站走代理（_default），都在最前面', /option source '192\.168\.1\.20'/.test(pw) && /'_direct'/.test(pw) && /'_default'/.test(pw) && order('passwall2', 'shunt_rules').slice(-2).join(',') === 'Proxy,Direct' && order('passwall2', 'shunt_rules').filter((n) => /^cmcp_sp_/.test(n)).length === 3, order('passwall2', 'shunt_rules').join(','));
 	ok('没改完重启前只备份一次（放回去的是最后一次能用的）', !rd(E + '/split_bak/passwall2/cfg').includes('cmcp_sp_'));
-	ok('选不存在的节点：报错', /没有这个/.test(err(await cgi('split_set', { site: { d: 'a.com', t: '不存在' } }))));
+	ok('选不存在的节点：报错', /不存在/.test(err(await cgi('split_set', { site: { d: 'a.com', t: '不存在' } }))));
 	const before = pw; clr(RUN);
 	await cgi('split_check');
 	ok('每分钟检查：没变就不重写、不重启', rd(CFG + '/passwall2') === before && !/restart/.test(rd(RUN)), rd(RUN));
 	clr(RUN);
 	r = await cgi('split_restart');
 	let rc = rd(RUN);
-	ok('重启：先看在不在跑，30 秒内没起来放回备份（插件设置和分流设置）再重启并推送', /cmcp-proxy running passwall2/.test(rc) && /initd\/passwall2' restart/.test(rc) && /split_bak\/passwall2\/cfg/.test(rc) && /cmcp-notify warn split/.test(rc) && /没起来/.test(rc), rc.slice(0, 500));
+	ok('重启：先看在不在跑，30 秒内没起来放回备份（插件设置和分流设置）再重启并推送', /cmcp-proxy running passwall2/.test(rc) && /initd\/passwall2' restart/.test(rc) && /split_bak\/passwall2\/cfg/.test(rc) && /cmcp-notify warn split/.test(rc) && /已恢复原来的设置/.test(rc), rc.slice(0, 500));
 	// 用户在 PassWall 里又加了一条自己的规则排到最前面：检查时挪回来
 	fs.writeFileSync(CFG + '/passwall2', rd(CFG + '/passwall2').replace("config shunt_rules 'cmcp_sp_0'", "config shunt_rules 'Mine'\n\toption remarks 'Mine'\n\toption domain_list 'x.com'\n\nconfig shunt_rules 'cmcp_sp_0'"));
 	await cgi('split_check');
@@ -101,16 +101,16 @@ try {
 	clr(E + '/notified'); clr(RUN);
 	await cgi('split_check');
 	r = (await cgi('split_get')).result;
-	ok('选的节点从订阅里没了：先走同地区的（日本 03）并推送、重启（用户 12/23）', r.app?.netflix === '日本 03' && r.moved?.[0]?.to === '日本 03' && /日本 02/.test(rd(E + '/notified')) && /restart/.test(rd(RUN)), JSON.stringify(r.app) + rd(E + '/notified'));
+	ok('选择的节点从订阅里没了：先走同地区的（日本 03）并推送、重启（用户 12/23）', r.app?.netflix === '日本 03' && r.moved?.[0]?.to === '日本 03' && /日本 02/.test(rd(E + '/notified')) && /restart/.test(rd(RUN)), JSON.stringify(r.app) + rd(E + '/notified'));
 	fs.writeFileSync(CFG + '/passwall2', rd(CFG + '/passwall2').replace("option remarks '日本 03'", "option remarks '新加坡 01'")); await cgi('split_check');
-	ok('同地区一个都没有：改走代理', (await cgi('split_get')).result.app.netflix === 'PROXY');
+	ok('同地区无：改走代理', (await cgi('split_get')).result.app.netflix === 'PROXY');
 	fs.writeFileSync(CFG + '/passwall2', rd(CFG + '/passwall2').replace("option remarks '新加坡 01'", "option remarks '日本 02'")); await cgi('split_check');
 	r = (await cgi('split_get')).result;
-	ok('原来选的又有了（换回原来的订阅）：自动换回去，提示消失', r.app.netflix === '日本 02' && r.moved.length === 0, JSON.stringify([r.app, r.moved]));
+	ok('原来选的又有了（切回原来的订阅）：自动换回去，提示消失', r.app.netflix === '日本 02' && r.moved.length === 0, JSON.stringify([r.app, r.moved]));
 	// 老版本：没有 e.source，不能按设备
 	fs.writeFileSync(R + '/usr/lib/lua/luci/passwall2/util_xray.lua', '-- old\n');
 	r = (await cgi('split_get')).result;
-	ok('老版本 PassWall 2（生成配置的程序不读 source）：不能按设备，说清楚', r.cap?.dev === false && /不能按设备/.test(err(await cgi('split_set', { dev: { mac: 'aa:aa:aa:aa:aa:03', ip: '192.168.1.30', t: 'DIRECT' } }))));
+	ok('老版本 PassWall 2（生成配置的程序不读 source）：不能按设备，说清楚', r.cap?.dev === false && /不支持按设备分流/.test(err(await cgi('split_set', { dev: { mac: 'aa:aa:aa:aa:aa:03', ip: '192.168.1.30', t: 'DIRECT' } }))));
 	fs.writeFileSync(R + '/usr/lib/lua/luci/passwall2/util_xray.lua', 'if e.source then end\n');
 
 	// ---- PassWall：主节点不是分流类型 ----
@@ -118,11 +118,11 @@ try {
 	fs.writeFileSync(CFG + '/passwall', "config global\n\toption enabled '1'\n\toption tcp_node 'a1'\n\nconfig nodes 'a1'\n\toption remarks '美国 01'\n\toption type 'Xray'\n\toption protocol 'vmess'\n\nconfig shunt_rules 'Proxy'\n\toption remarks 'Proxy'\n");
 	fs.writeFileSync(E + '/split.json', '{}');
 	r = (await cgi('split_get')).result;
-	ok('PassWall 老写法 tcp_node 也认；主节点不是分流类型：要先换（cap.need = shunt，带现在的节点名）', r.kind === 'passwall' && r.cap?.need === 'shunt' && r.cap.cur === '美国 01', JSON.stringify(r.cap));
-	ok('没换之前不让设', /先把 PassWall 的主节点换成分流节点/.test(err(await cgi('split_set', { site: { d: 'a.com', t: 'DIRECT' } }))));
+	ok('PassWall 老写法 tcp_node 也认；主节点不是分流类型：要先换（cap.need = shunt，带当前节点名）', r.kind === 'passwall' && r.cap?.need === 'shunt' && r.cap.cur === '美国 01', JSON.stringify(r.cap));
+	ok('没换之前不让设', /请先将 PassWall 的主节点更换为分流节点/.test(err(await cgi('split_set', { site: { d: 'a.com', t: 'DIRECT' } }))));
 	r = await cgi('split_prep');
 	let p1 = rd(CFG + '/passwall');
-	ok('点了「换成分流节点」：新建 cmcp_shunt（默认走原来的节点、类型跟原来一样），主节点换上去，原设置先备份，要重启', r.result?.restart && /config nodes 'cmcp_shunt'[\s\S]*option protocol '_shunt'[\s\S]*option default_node 'a1'/.test(p1) && /option tcp_node 'cmcp_shunt'/.test(p1) && /option type 'Xray'/.test(p1)
+	ok('点了「更换为分流节点」：新建 cmcp_shunt（默认走原来的节点、类型跟原来一样），主节点换上去，原设置先备份，要重启', r.result?.restart && /config nodes 'cmcp_shunt'[\s\S]*option protocol '_shunt'[\s\S]*option default_node 'a1'/.test(p1) && /option tcp_node 'cmcp_shunt'/.test(p1) && /option type 'Xray'/.test(p1)
 		&& !rd(E + '/split_bak/passwall/cfg').includes('cmcp_shunt'), JSON.stringify(r).slice(0, 200) + '|' + rd(E + '/split_bak/passwall/cfg'));
 	r = await cgi('split_set', { site: { d: 'a.com', t: 'DIRECT' } });
 	ok('换好以后能设', r.result?.restart !== undefined && /cmcp_sp_0/.test(rd(CFG + '/passwall')) && order('passwall', 'shunt_rules')[0] === 'cmcp_sp_0');
@@ -135,7 +135,7 @@ try {
 		r = await cgi('split_set', { site: { d: 'b.cn', t: 'PROXY' } });
 		let ph = rd(PH);
 		ok('PassWall 中国列表直连：选代理的网址写进 proxy_host（一段带标记），你的行留着；要重启', /^# 用户的\nmine\.com\n# \[cmcp-split\][^\n]*\nb\.cn\n# \[cmcp-split\] 到这里\n$/.test(ph) && r.result?.restart === true && r.result.byp?.fix === 'pwproxy', ph + JSON.stringify(r.result?.byp) + err(r));
-		ok('PassWall：中国大陆不能选代理', /开着「绕过中国大陆」/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }))));
+		ok('PassWall：中国大陆不能选代理', /已开启「绕过中国大陆」/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }))));
 		await cgi('split_set', { site: { d: 'b.cn', t: 'DIRECT' } });
 		ok('改成直连：从代理列表删掉，你的行留着', rd(PH) === '# 用户的\nmine.com\n', rd(PH));
 		execSync(UP + " set passwall.@global[0].use_proxy_list=0");
@@ -158,17 +158,17 @@ try {
 	let hp = rd(CFG + '/homeproxy');
 	ok('选节点：没有指向它的路由节点就建 cmcp_rn_*；有你建的就用你的（不能两个路由节点用同一个节点）', /config routing_node 'cmcp_rn_nd2'[\s\S]*option node 'nd2'/.test(hp) && !/cmcp_rn_nd1/.test(hp) && /option outbound 'rn_main'/.test(hp), hp.slice(-900));
 	ok('规则排在你的路由规则前面', order('homeproxy', 'routing_rule').join(',') === 'cmcp_sp_0,cmcp_sp_1,mine', order('homeproxy', 'routing_rule').join(','));
-	ok('不能按国家：报错', /不能按国家/.test(err(await cgi('split_set', { geo: { id: 'JP', t: 'DIRECT' } }))));
+	ok('不能按国家：报错', /不支持按国家和地区分流/.test(err(await cgi('split_set', { geo: { id: 'JP', t: 'DIRECT' } }))));
 	await cgi('split_set', { app: { id: 'netflix', t: null } });
 	ok('不用的 cmcp_rn_ 删掉', !/cmcp_rn_nd2/.test(rd(CFG + '/homeproxy')));
 
-	// ---- HomeProxy 别的路由模式：只有直连 / 代理 ----
+	// ---- HomeProxy 别的路由模式 只有直连 / 代理 ----
 	fs.writeFileSync(E + '/split.json', '{}'); fs.rmSync(E + '/split_px.json', { force: true });
 	fs.writeFileSync(CFG + '/homeproxy', "config homeproxy 'config'\n\toption routing_mode 'bypass_mainland_china'\n\toption main_node 'nd1'\n\nconfig node 'nd1'\n\toption label '香港 A'\n\nconfig homeproxy 'control'\n\toption lan_proxy_mode 'disabled'\n");
 	fs.writeFileSync(R + '/etc/homeproxy/resources/direct_list.txt', 'mine.cn\n');
 	r = (await cgi('split_get')).result;
-	ok('HomeProxy 绕过大陆模式：只有直连 / 代理，写清怎么改', r.cap?.two && /只能选直连或代理/.test(r.cap.lim) && /自定义路由/.test(r.cap.lim) && r.main === '香港 A', JSON.stringify(r.cap));
-	ok('选节点：报错（只能直连 / 代理）', /只能选直连或代理/.test(err(await cgi('split_set', { site: { d: 'c.com', t: '香港 A' } }))));
+	ok('HomeProxy 绕过大陆模式 只有直连 / 代理，写清怎么改', r.cap?.two && /仅支持直连或代理/.test(r.cap.lim) && /自定义路由/.test(r.cap.lim) && r.main === '香港 A', JSON.stringify(r.cap));
+	ok('选节点：报错（只能直连 / 代理）', /仅支持直连或代理/.test(err(await cgi('split_set', { site: { d: 'c.com', t: '香港 A' } }))));
 	await cgi('split_set', { dev: { mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20', t: 'DIRECT' } });
 	await cgi('split_set', { site: { d: 'c.com', t: 'DIRECT' } });
 	hp = rd(CFG + '/homeproxy');
@@ -185,20 +185,20 @@ try {
 	fs.writeFileSync(CFG + '/shadowsocksr', "config global\n\toption global_server 's1'\n\nconfig servers 's1'\n\toption alias '新加坡'\n\nconfig access_control\n\tlist lan_bp_ips '192.168.1.99'\n");
 	fs.writeFileSync(R + '/etc/ssrplus/black.list', '# 用户的注释\nold.com\n');
 	r = (await cgi('split_get')).result;
-	ok('SSR Plus+：只有直连 / 代理，代理 = 现在的服务器', r.cap?.two && /SSR Plus\+ 只能选直连或代理/.test(r.cap.lim) && r.main === '新加坡' && !r.nodes?.length, JSON.stringify(r).slice(0, 300));
+	ok('SSR Plus+：只有直连 / 代理，代理 = 现在的服务器', r.cap?.two && /SSR Plus\+ 仅支持直连或代理/.test(r.cap.lim) && r.main === '新加坡' && !r.nodes?.length, JSON.stringify(r).slice(0, 300));
 	await cgi('split_set', { dev: { mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20', t: 'PROXY' } });
 	await cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } });
 	let ss = rd(CFG + '/shadowsocksr');
 	ok('设备代理：IP 进强制代理列表，原来的绕过列表不动', /list lan_fp_ips '192\.168\.1\.20'/.test(ss) && /list lan_bp_ips '192\.168\.1\.99'/.test(ss), ss);
 	ok('软件代理：网址进 black.list，原来的行和注释留着', /^# 用户的注释\nold\.com\nnetflix\.com\n/.test(rd(R + '/etc/ssrplus/black.list')), rd(R + '/etc/ssrplus/black.list'));
-	ok('SSR Plus+ 选节点、策略组：报错', /只能选直连或代理/.test(err(await cgi('split_set', { site: { d: 'd.com', t: '新加坡' } }))));
+	ok('SSR Plus+ 选节点、策略组：报错', /仅支持直连或代理/.test(err(await cgi('split_set', { site: { d: 'd.com', t: '新加坡' } }))));
 
 	// ---- 识别软件：没有 Clash 用 DNS 记录 ----
 	{
 		// 用户 11/29 00:0x 清单第 7 条：DNS 模式下记不到 DNS 又没有 OAF → 不让开始，说清楚；有 OAF、查不了（老程序）照常开始
 		const fk = (j) => fs.writeFileSync(SB + '/cmcp-splearn', `#!/bin/sh\n[ "$1" = check ] && echo '${j}'\n`, { mode: 0o755 });
 		fk('{"dns":false,"why":"/etc/dnsmasq.d/x.conf","oaf":false}');
-		ok('记不到 DNS 又没 OAF：不让开始，写出是哪个文件', /这台路由器识别不了：dnsmasq 设了不记查询（\/etc\/dnsmasq\.d\/x\.conf 里的 log-facility=\/dev\/null） 也没有应用过滤（OAF）/.test(err(await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20' }))));
+		ok('记不到 DNS 又没 OAF：不让开始，写出是哪个文件', /路由器无法识别 dnsmasq 已设为不记录查询（\/etc\/dnsmasq\.d\/x\.conf 中的 log-facility=\/dev\/null） 且未安装应用过滤（OAF）/.test(err(await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20' }))));
 		fk('{"dns":false,"why":"/etc/dnsmasq.conf","oaf":true}');
 		ok('记不到 DNS 但有 OAF：照常开始', (await cgi('split_learn', { act: 'start', mac: 'aa:aa:aa:aa:aa:02', ip: '192.168.1.20' })).result?.run === true);
 		await cgi('split_learn', { act: 'stop' });
@@ -223,7 +223,7 @@ try {
 		await new Promise((z) => { const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' 192.168.1.20 4 r1'], { env: { ...process.env, CMCP_SPL_F: LF, CMCP_SPL_DNSON: DON, CMCP_SPL_DLOG: DL, CMCP_SPL_UCI: U,
 			CMCP_SPL_DNSRS: `( sleep 1; [ -f ${DON} ] && printf '${lines}\n' >> ${DL} ) >/dev/null 2>&1 &`, CMCP_SPL_DNSOK: 'echo 1', CMCP_SPL_NOCURL: '1', CMCP_SPL_CONNS: E + '/none.json', CMCP_SPL_CT: CT, CMCP_SPL_LOG: E + '/spl.log', CMCP_SPL_NEIGH: E + '/neigh', CMCP_SPL_LEASES: E + '/leases' } }); p.on('close', z); });
 		const L2 = JSON.parse(rd(LF) || '{}'), hs = L2.hosts || {};
-		ok('DNS 模式：只记这台设备查的网址（别的设备、乱的不记），结束后 dnsmasq 设置放回去', hs['www.youtube.com'] >= 1 && hs['api.game.example'] >= 1 && !hs['other.device.com'] && !Object.keys(hs).some((h) => /;/.test(h)) && L2.run === false
+		ok('DNS 模式 只记这台设备查的网址（别的设备、乱的不记），结束后 dnsmasq 设置放回去', hs['www.youtube.com'] >= 1 && hs['api.game.example'] >= 1 && !hs['other.device.com'] && !Object.keys(hs).some((h) => /;/.test(h)) && L2.run === false
 			&& !fs.existsSync(DON) && !/logqueries|logfacility/.test(rd(CFG + '/dhcp')), JSON.stringify(L2).slice(0, 300) + rd(CFG + '/dhcp'));
 	}
 	// 用户 11/28 22:39：Kwrt 的 /etc/dnsmasq.conf 里写了 log-facility=/dev/null，识别时再从 uci 加一个，dnsmasq 起不来、全家断网 3 分钟
@@ -398,9 +398,9 @@ try {
 		let f = fwr();
 		ok('OpenClash fw3：识别时往「不绕过」名单（ipset）临时加全部地址（IPv4、IPv6），先记下要删什么', m && m.byp && ['1.2.3.0/24', '0.0.0.0/1', '128.0.0.0/1'].every((x) => m.fw.ipset.china_ip_route_pass.includes(x)) && m.fw.ipset.china_ip6_route_pass.includes('::/1') && m.fw.ipset.china_ip6_route_pass.includes('8000::/1'), JSON.stringify(m));
 		ok('结果里写「绕过中国大陆」这次是临时关掉了（byp = tmp）', JSON.parse(rd(LF)).byp === 'tmp', rd(LF).slice(0, 200));
-		ok('OpenClash fw3：结束只删自己加的，原来的条目留着', JSON.stringify(f.ipset.china_ip_route_pass) === '["1.2.3.0/24"]' && f.ipset.china_ip6_route_pass.length === 0 && !fs.existsSync(BYPF), JSON.stringify(f));
+		ok('OpenClash fw3：结束只删手动添加，原来的条目留着', JSON.stringify(f.ipset.china_ip_route_pass) === '["1.2.3.0/24"]' && f.ipset.china_ip6_route_pass.length === 0 && !fs.existsSync(BYPF), JSON.stringify(f));
 		m = await runb('openclash', 'clash', { ipset: { china_ip_route_pass: ['0.0.0.0/1'] } });
-		ok('OpenClash fw3：名单里本来就有的那条（用户自己加的）结束不删', JSON.stringify(fwr().ipset.china_ip_route_pass) === '["0.0.0.0/1"]' && m.fw.ipset.china_ip_route_pass.includes('128.0.0.0/1'), JSON.stringify(fwr()));
+		ok('OpenClash fw3：名单里本来就有的那条（用户手动添加）结束不删', JSON.stringify(fwr().ipset.china_ip_route_pass) === '["0.0.0.0/1"]' && m.fw.ipset.china_ip_route_pass.includes('128.0.0.0/1'), JSON.stringify(fwr()));
 		// fw4（nft，相邻的会合并）
 		m = await runb('openclash', 'clash+dns', { nft: { 'inet fw4 china_ip_route_pass': ['1.2.3.0/24', '5.6.7.8'], 'inet fw4 china_ip6_route_pass': ['2408::/32'] } });
 		f = fwr();

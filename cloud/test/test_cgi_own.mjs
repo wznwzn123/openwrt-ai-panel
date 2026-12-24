@@ -1,4 +1,4 @@
-// 6.0 第 17 项：家人只管自己的设备——没有「看和管所有设备」的子账号只看得到、只管得了自己名下的设备；
+// 6.0 第 17 项：家人仅管理自己的设备——没有「查看和管理所有设备」的子账号只看得到、只管得了自己名下的设备；
 // 自动认（打开面板的那台手机）、自己认领要主账号确认、主账号指定；设备归孩子、暂停和计划是家长设的，孩子改不了；官网旧版不限制
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_own.mjs（会写 /tmp/dhcp.leases、/tmp/cmcp_traf.json、/etc/claude-mcp/pause.json，跑完还原）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -106,7 +106,7 @@ try {
 	{ fs.writeFileSync(ETC + '/kaguya.json', JSON.stringify({ say: [{ id: 'a1', say: ['睡觉'], acts: [{ i: 'ledoff' }] }, { id: 'a2', say: ['跑一下'], acts: [{ i: 'cmd', id: 'c1' }] }] })); fs.writeFileSync(ETC + '/kgcmd.json', JSON.stringify({ c1: { n: 'x', c: 'id', ask: false } }));
 		const K = async (m, p) => { const r = await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 79, method: 'panel/' + m, params: p || {}, client: 'panel', dev: devB }); return r.result || { err: (r.error || {}).message }; }; let r = await K('kg_get');
 		ok('かぐや：家人只看得到不带命令的话，看不到命令原文', r.say && r.say.length === 1 && r.say[0].id === 'a1' && !Object.keys(r.cmds).length && r.shell === false, JSON.stringify(r)); ok('かぐや：家人不能教、不能换头像', !!(await K('kg_set', { del: 'a1' })).err && !!(await K('kg_set', { img: '' })).err); ok('かぐや：家人不能跑命令', !!(await K('kg_run', { id: 'c1', ok: true })).err); fs.rmSync(ETC + '/kaguya.json'); fs.rmSync(ETC + '/kgcmd.json'); }
-	ok('AI 工具里的设备列表不给', !!(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB })).error || /只能看自己的设备/.test(JSON.stringify(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 78, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB }))));
+	ok('AI 工具里的设备列表不给', !!(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB })).error || /仅限查看自己的设备/.test(JSON.stringify(await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 78, method: 'tools/call', params: { name: 'device_list', arguments: {} }, client: 'panel', dev: devB }))));
 	// 自动认：B 在家里用手机打开面板（局域网直连，来源是 bob-phone）
 	r = await call(devB, 'devices', {}, { REMOTE_ADDR: '10.66.0.21' });
 	ok('自动认：打开面板的那台手机算他的，马上看得到', macs(r) === BPH && OWN()[BPH]?.uid === ub && OWN()[BPH].how === 'auto' && OWN()[BPH].ok === true, JSON.stringify(OWN()));
@@ -117,11 +117,11 @@ try {
 	ok('认领：列出没主的设备（只有名字和图标）', r.result.cands.map((x) => x.mac).filter((m) => /^b0:/.test(m)).sort().join() === [PAD, PC, TV].join() && !('stats' in r.result.cands[0]) && r.result.limit === true, JSON.stringify(r.result));
 	fs.rmSync(NOTE, { force: true });
 	r = await call(devB, 'dev_claim', { mac: PAD });
-	ok('认领：等主账号确认，还看不到', r.result?.own?.ok === false && macs(await call(devB, 'devices')) === BPH);
+	ok('认领：等待主账号确认，还看不到', r.result?.own?.ok === false && macs(await call(devB, 'devices')) === BPH);
 	await new Promise((z) => setTimeout(z, 300));
 	const n = fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8').split('|') : [];
-	ok('认领：推送给主账号', n[1] === 'claim' && /有家人认领了设备「kid-pad」/.test(n[2]) && n[4] === 'claim-' + PAD && n[5] === ua, JSON.stringify(n));
-	ok('认领：已经归别人的不能认', /已经有主人/.test((await call(devC, 'dev_claim', { mac: BPH })).error?.message || ''));
+	ok('认领：推送给主账号', n[1] === 'claim' && /家人认领了设备「kid-pad」/.test(n[2]) && n[4] === 'claim-' + PAD && n[5] === ua, JSON.stringify(n));
+	ok('认领：已经归别人的不能认', /设备已有归属/.test((await call(devC, 'dev_claim', { mac: BPH })).error?.message || ''));
 	ok('主账号不用认领', !!(await call(devA, 'dev_claim', { mac: TV })).error);
 	ok('子账号不能改设备归谁', (await call(devB, 'dev_own_set', { mac: PAD, uid: ub })).error?.code === -32012);
 	ok('主账号看得到等确认的认领', (await call(devA, 'dev_own')).result.own[PAD]?.ok === false);
@@ -131,20 +131,20 @@ try {
 	r = await call(devB, 'traffic');
 	ok('流量只有自己的设备', Object.keys(r.result.days[day]).join() === PAD && !(PC in r.result.names), JSON.stringify(r.result.days[day]));
 	// 管
-	ok('别人的设备不能暂停', /不是你的/.test((await call(devB, 'pause_set', { mac: PC, minutes: 30 })).error?.message || ''));
-	ok('别人的设备不能限速（6.0 第 20 项）', /不是你的/.test((await call(devB, 'rl_set', { mac: PC, down: 1000 })).error?.message || ''));
-	ok('别人的设备不能改名', /不是你的/.test((await call(devB, 'dev_rename', { mac: TV, name: 'x' })).error?.message || ''));
-	ok('别人的设备不能删', /不是你的/.test((await call(devB, 'dev_forget', { items: [{ mac: TV }] })).error?.message || ''));
+	ok('别人的设备不能暂停', /仅限管理自己名下的设备/.test((await call(devB, 'pause_set', { mac: PC, minutes: 30 })).error?.message || ''));
+	ok('别人的设备不能限速（6.0 第 20 项）', /仅限管理自己名下的设备/.test((await call(devB, 'rl_set', { mac: PC, down: 1000 })).error?.message || ''));
+	ok('别人的设备不能改名', /仅限管理自己名下的设备/.test((await call(devB, 'dev_rename', { mac: TV, name: 'x' })).error?.message || ''));
+	ok('别人的设备不能删', /仅限管理自己名下的设备/.test((await call(devB, 'dev_forget', { items: [{ mac: TV }] })).error?.message || ''));
 	ok('自己的设备能改名', !(await call(devB, 'dev_rename', { mac: PAD, name: '我的平板' })).error);
 	r = await call(devB, 'pause_set', { mac: PAD, minutes: 30 });
 	ok('自己的设备能暂停，记下是谁设的', !r.error && JSON.parse(fs.readFileSync('/etc/claude-mcp/pause.json', 'utf8'))[PAD].by === ub && Object.keys(r.result.devs).join() === PAD, JSON.stringify(r).slice(0, 300));
 	// 设备归孩子、计划是家长设的：孩子改不了
 	await call(devA, 'pause_set', { mac: PAD, resume: true, plan: [{ d: [1, 2, 3, 4, 5], from: '16:00', to: '21:00' }] });
 	ok('主账号给这台设计划', JSON.parse(fs.readFileSync('/etc/claude-mcp/pause.json', 'utf8'))[PAD].plan.by === ua);
-	ok('孩子改不了家长设的计划', /家长设的，你改不了/.test((await call(devB, 'pause_set', { mac: PAD, plan: null })).error?.message || '') && JSON.parse(fs.readFileSync('/etc/claude-mcp/pause.json', 'utf8'))[PAD].plan);
-	ok('孩子也不能自己延长', /家长设的/.test((await call(devB, 'pause_set', { mac: PAD, ext: 30 })).error?.message || ''));
+	ok('孩子改不了家长设的计划', /这台设备的暂停和上网计划由家长设置/.test((await call(devB, 'pause_set', { mac: PAD, plan: null })).error?.message || '') && JSON.parse(fs.readFileSync('/etc/claude-mcp/pause.json', 'utf8'))[PAD].plan);
+	ok('孩子也不能自己延长', /这台设备的暂停和上网计划由家长设置/.test((await call(devB, 'pause_set', { mac: PAD, ext: 30 })).error?.message || ''));
 	ok('能管所有设备的家人：管别人的设备照常可以（权限够的话）', (await call(devC, 'pause_set', { mac: TV, minutes: 30 })).error?.code === -32012 && Object.keys((await call(devC, 'pause_list')).result.devs).length >= 2);
-	// 官网还是旧版（没有权限版本）：不限制
+	// 官网还是旧版（无权限版本）：不限制
 	{ const f = '/tmp/cmcp_fam.json', v = JSON.parse(fs.readFileSync(f, 'utf8')); delete v.pv; fs.writeFileSync(f, JSON.stringify(v)); }
 	ok('官网还没更新（权限版本 < 3）：不按「只管自己」限制', macs(await call(devB, 'devices')) === [BPH, PAD, PC, TV].join());
 	clearCache();

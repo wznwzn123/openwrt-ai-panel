@@ -2,7 +2,7 @@
  * 手机上开关这些服务。开 FTP、改 SSH 时说清楚风险；SSH 默认只对家里局域网开放；外网能连（防火墙放行了端口）的标出来。
  * 共享：Samba 4（samba4）、Samba 3.6（samba）、ksmbd 都认；只能共享 /mnt、/media、/data、/srv 下面的文件夹。
  * 指示灯：/sys/class/leds 下所有的灯；关的时候记下原来的状态，并写进 system 配置（cmcp_led_N），重启后也是关的；开的时候删掉、还原。
- * 只有主账号能用（这几个方法不在任何权限组里）。
+ * 仅主账号可以用（这几个方法不在任何权限组里）。
  * 测试用：CMCP_SS_ROOT（假的根目录，放 etc/init.d、sys/class/leds、etc/vsftpd.conf、proc/mounts…） */
 const SS_ROOT = getenv('CMCP_SS_ROOT') || '', SS_LED_F = ETC + '/led.json';
 const SS_SHARE_DIR = /^\/(mnt|media|data|srv)\/[^\n]+$/;
@@ -43,7 +43,7 @@ function ss_wan(port) {
 function ss_uci(cfg, cmds) {
 	if (!length(cmds)) return;
 	let U = conf().uci, r = sh(join(' && ', map(cmds, (c) => U + ' ' + c)) + ' && ' + U + ' commit ' + cfg);
-	if (r.code != 0) die('保存失败：' + trim(r.err ?? r.out ?? ''));
+	if (r.code != 0) die('保存失败 ' + trim(r.err ?? r.out ?? ''));
 }
 // ---- 文件共享 ----
 function smb_kind() {
@@ -105,15 +105,15 @@ P.svcsw_get = function() {
 P.svcsw_set = function(a) {
 	if (a?.smb) {
 		let K = smb_kind(), x = a.smb;
-		if (!K) die('没装文件共享');
+		if (!K) die('未安装文件共享');
 		if (x.add) {
 			let nm = trim('' + (x.add.name ?? '')), p = replace(trim('' + (x.add.path ?? '')), /\/+$/, '');
-			if (!length(nm) || length(nm) > 48 || match(nm, /[[:cntrl:]]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字不对（不能有 / \\ : * ? " < > | 这些符号）');
-			if (!match(p, SS_SHARE_DIR) || match(p, /(^|\/)\.\.?(\/|$)/)) die('只能共享 /mnt、/media 下面的文件夹（插的硬盘、U 盘）');
+			if (!length(nm) || length(nm) > 48 || match(nm, /[[:cntrl:]]/) || match(nm, /[\/\\:;|=,+*?<>"%]/) || index(nm, '[') >= 0 || index(nm, ']') >= 0) die('名字无效 不能包含 / \\ : * ? " < > |');
+			if (!match(p, SS_SHARE_DIR) || match(p, /(^|\/)\.\.?(\/|$)/)) die('仅支持共享 /mnt、/media 下的文件夹（外接硬盘、U 盘）');
 			let st = stat(SS_ROOT + p);
-			if (!st || st.type != 'directory') die('没有这个文件夹：' + p);
+			if (!st || st.type != 'directory') die('文件夹不存在 ' + p);
 			let have = {};
-			for (let s in (uci_load(K.cfg) ?? [])) { have[s['.name']] = true; if (s['.type'] == K.st && lc(s.name ?? '') == lc(nm)) die('已经有叫「' + nm + '」的共享了'); }
+			for (let s in (uci_load(K.cfg) ?? [])) { have[s['.name']] = true; if (s['.type'] == K.st && lc(s.name ?? '') == lc(nm)) die('已存在「' + nm + '」共享'); }
 			let i = 1; while (have['cmcp_share' + i]) i++;
 			let id = 'cmcp_share' + i;
 			ss_uci(K.cfg, [
@@ -125,7 +125,7 @@ P.svcsw_set = function(a) {
 		} else if (x.del != null) {
 			let ok = false;
 			for (let s in (uci_load(K.cfg) ?? [])) if (s['.type'] == K.st && s['.name'] == '' + x.del) ok = true;
-			if (!ok) die('没有这个共享');
+			if (!ok) die('共享不存在');
 			ss_uci(K.cfg, ['delete ' + shq(K.cfg + '.' + x.del)]);
 			if (ss_on(K.k)) ss_do(K.k, 'reload');
 		} else if (x.on) { ss_do(K.k, 'enable'); ss_do(K.k, 'restart'); }
@@ -133,15 +133,15 @@ P.svcsw_set = function(a) {
 	}
 	if (a?.ftp) {
 		let k = ftp_kind();
-		if (!k) die('没装 FTP');
+		if (!k) die('未安装 FTP');
 		if (a.ftp.on) { ss_do(k, 'enable'); ss_do(k, 'restart'); }
 		else { ss_do(k, 'stop'); ss_do(k, 'disable'); }
 	}
 	if (a?.ssh) {
 		let x = a.ssh, g = ssh_get();
-		if (!g.kind) die('没装 SSH');
+		if (!g.kind) die('未安装 SSH');
 		if (g.kind == 'openssh') {
-			if (x.port != null || x.lan != null || x.pw != null) die('这台路由器用的是 OpenSSH，端口等设置在原版后台改');
+			if (x.port != null || x.lan != null || x.pw != null) die('路由器使用 OpenSSH 端口等设置请在原版后台中修改');
 			if (x.on) { ss_do('sshd', 'enable'); ss_do('sshd', 'restart'); } else { ss_do('sshd', 'stop'); ss_do('sshd', 'disable'); }
 		} else {
 			let sec = g.sec, cmds = [];
@@ -149,13 +149,13 @@ P.svcsw_set = function(a) {
 			let S = (k, v) => push(cmds, 'set ' + shq('dropbear.' + sec + '.' + k + '=' + v));
 			if (x.port != null) {
 				let p = +x.port;
-				if (!re_all('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口要在 1–65535 之间');
-				for (let used in [80, 443, 53, 67, 906]) if (p == used) die('端口 ' + p + ' 路由器自己在用');
+				if (!re_all('' + x.port, /^[0-9]+$/) || p < 1 || p > 65535) die('端口必须在 1–65535 之间');
+				for (let used in [80, 443, 53, 67, 906]) if (p == used) die('端口 ' + p + ' 路由器正在使用');
 				S('Port', '' + p);
 			}
 			if (x.lan != null) S('Interface', x.lan ? 'lan' : '');
 			if (x.pw != null) {
-				if (!x.pw && !ssh_keys()) die('先在原版后台「SSH 密钥」里加一个密钥，不然关了密码就登不进去');
+				if (!x.pw && !ssh_keys()) die('请先在原版后台「SSH 密钥」中添加密钥 否则关闭密码后无法登录');
 				S('PasswordAuth', x.pw ? 'on' : 'off'); S('RootPasswordAuth', x.pw ? 'on' : 'off');
 			}
 			if (x.on != null) S('enable', x.on ? '1' : '0');
@@ -166,7 +166,7 @@ P.svcsw_set = function(a) {
 	}
 	if (a?.led) {
 		let l = led_list(), sv = cmcp_readj(SS_LED_F, {});
-		if (!length(l)) die('这台路由器没有能控制的指示灯');
+		if (!length(l)) die('路由器没有可控制的指示灯');
 		if (!a.led.on) {
 			if (!led_off_now()) {
 				sv = {};

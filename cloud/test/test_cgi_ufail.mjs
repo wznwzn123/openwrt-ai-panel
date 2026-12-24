@@ -26,10 +26,10 @@ try {
 	latest(true);
 	let c = await cgi('update_check');
 	ok('没装失败过：没有 ufail', c.result && c.result.force === true && !('ufail' in c.result), JSON.stringify(c.result || c).slice(0, 300));
-	uf({ v: '6.2.0', n: 2, first: NOW - 86400 - 60, last: NOW, why: '下载安装包失败：连不上官网和 GitHub' });
+	uf({ v: '6.2.0', n: 2, first: NOW - 86400 - 60, last: NOW, why: '下载安装包失败：无法连接官网和 GitHub' });
 	c = await cgi('update_check');
 	const f = c.result && c.result.ufail;
-	ok('装失败过：带上次数、原因', f && f.n === 2 && /连不上官网/.test(f.why), JSON.stringify(f));
+	ok('装失败过：带上次数、原因', f && f.n === 2 && /无法连接官网/.test(f.why), JSON.stringify(f));
 	ok('第一次失败 1 天前：宽限还剩 6 天，没过期', f && f.left === 6 && f.exp === false, JSON.stringify(f));
 	uf({ v: '6.2.0', n: 5, first: NOW - 7 * 86400 - 10, last: NOW, why: 'x' });
 	c = await cgi('update_check');
@@ -51,7 +51,7 @@ try {
 	fs.writeFileSync(D + '/upd_fail.log', Array.from({ length: 60 }, (_, i) => '第 ' + i + ' 行 更新日志').join('\n'));
 	c = await cgi('feedback_diag');
 	const t = (c.result && c.result.text) || '';
-	ok('反馈的诊断信息：带上没装上的版本、次数、原因', /更新没装上：v6\.2\.0 · 3 次 · 新版没能正常启动/.test(t), t.slice(-300));
+	ok('反馈的诊断信息：带上没装上的版本、次数、原因', /更新安装失败 v6\.2\.0 · 3 次 · 新版没能正常启动/.test(t), t.slice(-300));
 	ok('反馈的诊断信息：日志只带最后一段（官网诊断信息最多 1500 字）', /第 59 行/.test(t) && !/第 0 行/.test(t) && t.length <= 1500, t.length);
 	uf({ v: '6.2.0', n: 3, first: NOW - 40 * 86400, last: NOW - 40 * 86400, why: '很久以前' });
 	c = await cgi('feedback_diag');

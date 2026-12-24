@@ -1,6 +1,6 @@
 // 6.0 第 94 项：托管版的「AI 版 / 本地版」
 // 本地版跟 AI 版唯一的区别是不装隧道，只能在家里局域网打开面板（http://路由器地址:906）；账号、家人、推送、云端备份、更新都一样。
-// 换版本只有主账号能做，两个入口：
+// 切换版本仅主账号可以做，两个入口：
 //   面板「我的主页」：路由器自己运行 cmcp-edition，中途问这里要隧道（/api/dev/edition），做完报结果（/api/dev/edres）
 //   官网「我的路由器」：这里记下指令，路由器下次心跳时带回去执行（3 分钟内），执行完同样报结果
 // 失败（下载不了、空间不够、隧道接不上、这里开不了隧道）路由器自动退回原来的版本，报上来的原因记在这台路由器上，管理后台能看到
@@ -22,7 +22,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 		edOf(d, b) { return d && d.local ? 'local' : b && b.ed === 'noai' ? 'noai' : 'ai'; },
 		edJobOut(d) { const j = d && d.edJob; return j ? { id: j.id, to: j.to, at: j.at, state: j.state, step: j.step || '', why: j.why || '', by: j.by || '' } : null; },
 
-		/* ---- 路由器（凭 RKEY）：换版本要用的隧道 ---- */
+		/* ---- 路由器（凭 RKEY）：切换版本要用的隧道 ---- */
 		devEdition(a) { return this.lock(() => this._devEdition(a)); },
 		async _devEdition({ sub, rkey, to }) {
 			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
@@ -51,7 +51,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			await this.watch(sub).setProbe('https://' + h + '/panel/manifest.json');
 			return { st: 200, ok: true, local: false, token: made.token, host: h };
 		},
-		// 路由器报换版本的结果（成功、失败在哪一步、为什么）
+		// 路由器报切换版本的结果（成功、失败在哪一步、为什么）
 		devEdRes(a) { return this.lock(() => this._devEdRes(a)); },
 		async _devEdRes({ sub, rkey, id, to, ok, step, why }) {
 			if (!(await this.devOk(sub, rkey))) return { st: 403, error: '钥匙不对' };
@@ -77,12 +77,12 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			return { st: 200, ok: true };
 		},
 
-		/* ---- 官网「我的路由器」：主账号让路由器换版本 ---- */
+		/* ---- 官网「我的路由器」：主账号让路由器切换版本 ---- */
 		accEdition(uid, sub, to) { return this.lock(() => this._accEdition(uid, sub, to)); },
 		async _accEdition(uid, sub, to) {
 			if (to !== 'ai' && to !== 'local') return { st: 400, error: '要换成哪个版本？' };
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || d.state !== 'ok' || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能换版本' };
+			if (!d || d.state !== 'ok' || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以切换版本' };
 			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务到期了：续期以后再换' : '这台路由器的托管服务停用了' };
 			let b = null; try { b = await this.watch(sub).brief(); } catch (e) {}
 			const cur = this.edOf(d, b);
@@ -90,7 +90,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			if (!b || !b.last || Date.now() - b.last > 10 * 60e3) return { st: 409, error: '路由器现在不在线：等它连上官网再换' };
 			if (b.ver && !/^(6|[7-9]|\d{2,})\./.test(b.ver)) return { st: 409, error: '路由器上的面板版本太旧：先升级到 6.0 再换' };
 			const j = d.edJob;
-			if (j && j.state === 'wait' && Date.now() - j.at < 10 * 60e3) return { st: 409, error: '上一次换版本还没做完，等几分钟' };
+			if (j && j.state === 'wait' && Date.now() - j.at < 10 * 60e3) return { st: 409, error: '上一次切换版本还没做完，等几分钟' };
 		{ const c = await this.watch(sub).getCfg(); if (c && c.cmd && c.cmd.to === 'repair' && Date.now() - (c.cmd.at || 0) < 10 * 60e3) return { st: 409, error: '正在修复面板：等它做完再换' }; }
 			if (!(await this.hit('eda:' + sub, 6, 3600e3))) return { st: 429, error: '换得太频繁了：一小时后再试' };
 			const id = rnd(10), now = Date.now();
@@ -102,7 +102,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 		},
 
 		/* ---- 12/06 官网「我的路由器 → 修复面板」：主账号让路由器换回现在这个版本的原版（设置都保留）----
-		 * 跟换版本共用「下次心跳带回去」的指令；路由器开始做、做完都在心跳里报（rp = 编号:run|ok|fail），这里不另记结果 */
+		 * 跟切换版本共用「下次心跳带回去」的指令；路由器开始做、做完都在心跳里报（rp = 编号:run|ok|fail），这里不另记结果 */
 		repJobOut(d, b) {
 			const j = d && d.repJob;
 			if (!j) return null;
@@ -114,7 +114,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 		accRepair(uid, sub) { return this.lock(() => this._accRepair(uid, sub)); },
 		async _accRepair(uid, sub) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || d.state !== 'ok' || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能修复面板' };
+			if (!d || d.state !== 'ok' || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以修复面板' };
 			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务到期了：续期以后再修复' : '这台路由器的托管服务停用了' };
 			let b = null; try { b = await this.watch(sub).brief(); } catch (e) {}
 			if (!b || !b.last || Date.now() - b.last > 10 * 60e3) return { st: 409, error: '路由器现在不在线：等它连上官网再修复' };
@@ -122,7 +122,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			const o = this.repJobOut(d, b);
 			if (o && (o.st === 'wait' || o.st === 'run')) return { st: 409, error: '正在修复：等几分钟' };
 			const c = await this.watch(sub).getCfg();
-			if (c && c.cmd && Date.now() - (c.cmd.at || 0) < 10 * 60e3) return { st: 409, error: '正在换版本：等它做完再修复' };
+			if (c && c.cmd && Date.now() - (c.cmd.at || 0) < 10 * 60e3) return { st: 409, error: '正在切换版本：等它做完再修复' };
 			if (!(await this.hit('rpa:' + sub, 6, 3600e3))) return { st: 429, error: '修复得太频繁了：一小时后再试' };
 			const id = rnd(10), now = Date.now();
 			d.repJob = { id, at: now, by: uid };
@@ -167,7 +167,7 @@ export async function edAccount(a, H, me, b, sid) {
 	if (a === 'repair') { const { st, ...rest } = await H.accRepair(me.uid, String(b.sub || '')); return J(rest, st); }
 	if (a === 'layreset') { const { st, ...rest } = await H.accLayReset(me.uid, String(b.sub || '')); return J(rest, st); }
 	if (a !== 'edition') return null;
-	// 换版本会让面板在外面打不开（换成本地版）、或者开到公网上（换成 AI 版）：先确认是本人
+	// 切换版本会让面板在外面打不开（换成本地版）、或者开到公网上（换成 AI 版）：先确认是本人
 	if (!(await H.webSudoOk(sid))) return J({ error: '要先确认是你本人（邮箱验证码）', sudo: true }, 403);
 	const r = await H.accEdition(me.uid, String(b.sub || ''), String(b.to || ''));
 	const { st, ...rest } = r;

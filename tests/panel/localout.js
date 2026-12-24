@@ -1,5 +1,5 @@
-// 托管版换成本地版以后在外面打开专属网址：Cloudflare 回 522（用户 11/28 17:49 截图「路由器返回 522」）
-// 面板说清楚「路由器现在是本地版」，弹一次卡片，「换成 AI 版」去官网 /app?ed=…；自建版的 522 照旧
+// 托管版切换到本地版以后在外面打开专属网址：Cloudflare 回 522（用户 11/28 17:49 截图「路由器返回 522」）
+// 面板说清楚「路由器现在是本地版」，弹一次卡片，「切换到 AI 版」去官网 /app?ed=…；自建版的 522 照旧
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = (process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel'));
@@ -35,13 +35,13 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (hosted) {
 			const t = md ? await page.textContent('.modal') : '';
 			ok('托管版 522：弹「路由器现在是本地版」' + T, /路由器现在是本地版/.test(t) && /换成 AI 版/.test(t), t);
-			ok('状态写「本地版」，没缓存名字时顶上写「本地版：在外面打不开」' + T, /本地版：在外面打不开/.test(await page.textContent('#topSub')) && /本地版/.test(await page.innerText('header').catch(() => '本地版')));
+			ok('状态写「本地版」，没缓存名字时顶上写「本地版无法在外面打开」' + T, /本地版无法在外面打开/.test(await page.textContent('#topSub')) && /本地版/.test(await page.innerText('header').catch(() => '本地版')));
 			ok('不再写「路由器返回 522」' + T, !/返回 522/.test(await page.innerText('body')));
 			const bt = await page.evaluate(() => { const c = document.querySelector('.modal .modalbox').getBoundingClientRect(); return [...document.querySelectorAll('.modal .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1 && r.height < 60; }); });
 			ok('卡片按钮不出界、不换行' + T, bt);
 			if (w !== 430) await page.screenshot({ path: path.join(SHOT, `localout-${w}${dark ? '-dark' : ''}.png`) });
 			await page.click('.modal [data-v=go]'); await W(500);
-			ok('点「换成 AI 版」：打开官网换版本' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://hub.example/app?ed=local', JSON.stringify(await page.evaluate(() => window.__opened)));
+			ok('点「切换到 AI 版」：打开官网切换版本' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://hub.example/app?ed=local', JSON.stringify(await page.evaluate(() => window.__opened)));
 			await page.click('#refreshBtn').catch(() => {}); await W(2500);
 			ok('只弹一次（刷新不再弹）' + T, (await page.locator('.modal:not(.closing)').count()) === 0);
 		} else {

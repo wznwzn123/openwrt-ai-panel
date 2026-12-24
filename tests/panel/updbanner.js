@@ -46,7 +46,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok(`${tag}：更新内容只放整整 3 行，没有半截字`, g.nLines === 3 && g.clampOk, `${g.nLines} 行`);
 		ok(`${tag}：有「查看完整更新内容」和「以后再说」，在同一行`, g.moreVis && g.laterVis && g.sameRow);
 		ok(`${tag}：按钮和上面的文字有间距，不压字`, g.gap >= 2, `间距 ${Math.round(g.gap)}px`);
-		ok(`${tag}：副标题两行（版本一行、说明一行），没有单字掉行`, g.curLines === 2 && /\n设置都保留，不会断网$/.test(g.curText), `${g.curLines} 行`);
+		ok(`${tag}：副标题两行（版本一行、说明一行），没有单字掉行`, g.curLines === 2 && /\n设置全部保留 不断网$/.test(g.curText), `${g.curLines} 行`);
 		await page.locator('#rUpd').screenshot({ path: path.join(__dirname, 'shots', `updbanner-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#rUpdMore'); await W(800);
 		const md = await page.evaluate(() => { const m = document.querySelector('.modal[data-upd] .modalbox'); if (!m) return null; return { txt: m.textContent, sh: m.scrollHeight, ch: m.clientHeight }; });

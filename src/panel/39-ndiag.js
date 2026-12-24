@@ -3,7 +3,7 @@
 let ndTool = 'ping', ndCaps = null;
 const ND_NAME = { ping: 'Ping', trace: '路由追踪', dns: '域名查询', route: '路由表' };
 const ND_ING = { ping: '正在 Ping…', trace: '正在追踪…', dns: '正在查询…', route: '正在读取…' };
-const ND_NO = { ping: '不能 Ping：固件没带 ping', trace: '不能追踪路由：固件没带 traceroute', dns: '不能查询域名：固件没带 nslookup', route: '读不了路由表：固件没带 ip 命令' };
+const ND_NO = { ping: '不能 Ping 固件没有 ping', trace: '不能追踪路由 固件没有 traceroute', dns: '不能查询域名 固件没有 nslookup', route: '无法读取路由表 固件没有 ip 命令' };
 const ndRecentGet = () => { try { const a = JSON.parse(localStorage.getItem('rp_ndrecent') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch (e) { return []; } };
 function ndRecentDraw() {
 	const a = ndRecentGet();
@@ -29,14 +29,14 @@ function ndDraw(r) {
 			<div><b>${ndMs(r.min)}</b><span>最快</span></div>
 			<div><b>${ndMs(r.max)}</b><span>最慢</span></div>
 		</div></section>
-		<section class="card list">${r.times.length ? r.times.map((t, i) => `<div class="file"><span style="flex:1">第 ${i + 1} 个</span><b>${ndMs(t)}</b></div>`).join('') : '<div class="empty">都没有回应</div>'}</section>`;
+		<section class="card list">${r.times.length ? r.times.map((t, i) => `<div class="file"><span style="flex:1">第 ${i + 1} 个</span><b>${ndMs(t)}</b></div>`).join('') : '<div class="empty">均无响应</div>'}</section>`;
 	} else if (r.tool === 'trace') {
-		h = `<div class="sectitle"><b class="ell">${esc(r.addr)}</b><span class="ndtags"><span class="pill">${r.done ? '已到达' : '没到终点'}</span>${ndFake(r.fake)}</span></div>
-		<section class="card list">${r.hops.map((x) => `<div class="file"><span class="ndhop">${x.n}</span><span class="ell" style="flex:1;min-width:0">${x.ip ? esc(x.ip) : '<span class="muted">没回应</span>'}</span><b>${x.ms == null ? '' : ndMs(x.ms)}</b></div>`).join('')}</section>`;
+		h = `<div class="sectitle"><b class="ell">${esc(r.addr)}</b><span class="ndtags"><span class="pill">${r.done ? '已到达' : '未到达终点'}</span>${ndFake(r.fake)}</span></div>
+		<section class="card list">${r.hops.map((x) => `<div class="file"><span class="ndhop">${x.n}</span><span class="ell" style="flex:1;min-width:0">${x.ip ? esc(x.ip) : '<span class="muted">无响应</span>'}</span><b>${x.ms == null ? '' : ndMs(x.ms)}</b></div>`).join('')}</section>`;
 	} else if (r.tool === 'route') {
 		// 6.0 第 33 项：路由表（只看）
 		const row = (x) => `<div class="file ndrt"><div style="flex:1;min-width:0"><b class="ell mono" style="display:block">${x.dst === 'default' ? '默认' : esc(x.dst)}${x.type ? ` <span class="pill">${esc({ unreachable: '不可达', blackhole: '丢弃', prohibit: '禁止', throw: '跳过' }[x.type] || x.type)}</span>` : ''}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc([x.via ? '经 ' + x.via : '', x.dev || '', x.metric != null ? '跃点 ' + x.metric : ''].filter(Boolean).join(' · '))}</span></div></div>`;
-		h = ['v4', 'v6'].map((k) => (r[k].length ? `<div class="sectitle"><b>${k === 'v4' ? 'IPv4' : 'IPv6'}</b><span class="pill">${r[k].length}</span></div><section class="card list">${r[k].map(row).join('')}</section>` : '')).join('') || '<section class="card empty">路由表是空的</section>';
+		h = ['v4', 'v6'].map((k) => (r[k].length ? `<div class="sectitle"><b>${k === 'v4' ? 'IPv4' : 'IPv6'}</b><span class="pill">${r[k].length}</span></div><section class="card list">${r[k].map(row).join('')}</section>` : '')).join('') || '<section class="card empty">路由表为空</section>';
 	} else {
 		h = `<div class="sectitle"><b class="ell">${esc(r.addr)}</b><span class="ndtags">${r.server ? `<span class="pill">DNS ${esc(r.server)}</span>` : ''}${ndFake(r.fake)}</span></div>
 		<section class="card list">${r.ips.map((ip) => `<div class="file"><span class="ell" style="flex:1;min-width:0">${esc(ip)}</span><span class="muted">${ip.includes(':') ? 'IPv6' : 'IPv4'}</span></div>`).join('')}</section>

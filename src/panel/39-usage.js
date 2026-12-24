@@ -110,42 +110,42 @@ async function loadUsage() {
 }
 function usHead(d) {
 	if (!d.on) {
-		if (!d.owner) return '<section class="card empty">主账号还没打开上网统计</section>';
-		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">没打开</span></div>
-			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}，流量照常</div>` : ''}
-			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行，等它结束再打开</div>' : ''}
+		if (!d.owner) return '<section class="card empty">主账号未开启上网统计</section>';
+		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">未开启</span></div>
+			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)} 无法记录网站${d.oaf === 'fwx' ? '' : ' 识别的 App 不完整'} 流量正常统计</div>` : ''}
+			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行 请在结束后开启</div>' : ''}
 			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>打开</button></section>`;
 	}
 	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
 	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
-	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)}：记不了网站${d.oaf === 'fwx' ? '' : ' App 也认不全'}</div>`;
-	if (d.hw) h += '<div class="notice" style="margin-top:10px">开着硬件加速：流量和时长可能偏少</div>';
-	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '换新版应用过滤' : '装应用过滤'}</button></div>`;
+	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)} 无法记录网站${d.oaf === 'fwx' ? '' : ' 识别的 App 不完整'}</div>`;
+	if (d.hw) h += '<div class="notice" style="margin-top:10px">已开启硬件加速 流量和时长可能偏少</div>';
+	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '更新应用过滤' : '安装应用过滤'}</button></div>`;
 	return h + '</section>';
 }
 function usList(d, tbl) {
-	if (!d.devs.length) return '<section class="card empty" style="margin-top:12px">还没有记录，过一两分钟再看</section>';
+	if (!d.devs.length) return '<section class="card empty" style="margin-top:12px">暂无记录 请 1–2 分钟后查看</section>';
 	const rows = d.devs.map((x) => {
 		const g = usGroup(x.top || [], tbl), top = (g.apps.length ? g.apps.map((a) => a.name) : g.sites.map((s) => s.name)).slice(0, 3).join('、');
 		return `<button class="file usrow" type="button" data-usdev="${esc(x.mac)}"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(x.name || x.mac)}</b><span class="muted ell" style="display:block;font-size:12.5px">在线 ${usMin(x.act)}${x.b ? ' · ' + usB(x.b) : ''}${top ? ' · ' + esc(top) : ''}</span></div><span class="muted">›</span></button>`;
 	}).join('');
 	return `<div class="sectitle"><b>设备 <span class="pill">${d.devs.length}</span></b></div><section class="card list">${rows}</section>
-		${d.owner ? '<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-usoff type="button">关掉上网统计</button></div>' : ''}`;
+		${d.owner ? '<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-usoff type="button">关闭上网统计</button></div>' : ''}`;
 }
 async function usClick(e) {
 	const t = e.target;
 	if (t.closest('[data-uson]')) {
-		if (!(await confirmBox('打开上网统计', '路由器会记下全家每台设备访问的网址\n只存今天 放在路由器内存里 不上传\n打开时 DNS 会停不到 1 秒', '打开'))) return;
-		return busy(t.closest('[data-uson]'), async () => { await P('usage_set', { on: true }, 40000); toast('已打开，过一两分钟就有记录'); await loadUsage(); }, '正在打开…');
+		if (!(await confirmBox('开启上网统计', '路由器会记录全家每台设备访问的网址\n仅保存今天的记录 存放在路由器内存中 不上传\n开启时 DNS 中断不到 1 秒', '打开'))) return;
+		return busy(t.closest('[data-uson]'), async () => { await P('usage_set', { on: true }, 40000); toast('已开启 1–2 分钟后有记录'); await loadUsage(); }, '正在开启…');
 	}
 	if (t.closest('[data-usoff]')) {
-		if (!(await confirmBox('关掉上网统计', '今天的记录会删掉\n关掉时 DNS 会停不到 1 秒', '关掉', true))) return;
-		return busy(t.closest('[data-usoff]'), async () => { await P('usage_set', { on: false }, 40000); toast('已关掉'); await loadUsage(); }, '正在关掉…');
+		if (!(await confirmBox('关闭上网统计', '今天的记录会删除\n关闭时 DNS 中断不到 1 秒', '关闭', true))) return;
+		return busy(t.closest('[data-usoff]'), async () => { await P('usage_set', { on: false }, 40000); toast('已关闭'); await loadUsage(); }, '正在关闭…');
 	}
 	if (t.closest('[data-usoaf]')) {
 		// 软件源里没有的固件：直接说装不了
 		let o = null; try { o = await P('oaf_get', {}, 15000); } catch (x) {}
-		if (o && o.avail === false) return toast('这个固件的软件源里没有应用过滤，装不了', true);
+		if (o && o.avail === false) return toast('固件的软件源中没有应用过滤 无法安装', true);
 		return stFind('luci-app-oaf');
 	}
 	const r = t.closest('[data-usdev]');
@@ -189,16 +189,16 @@ async function usOpen(mac) {
 	US.tab = 'app';
 	const h = (det.h || []).slice(0, 24), hm = Math.max(1, ...h), hasH = h.some((x) => x > 0);
 	const bars = (list, what) => {
-		if (!list.length) return `<div class="empty">${what === 'app' ? (tbl ? '还没认出 App' : '网址表还没下载好，先看「网站」') : '还没有记录'}</div>`;
+		if (!list.length) return `<div class="empty">${what === 'app' ? (tbl ? '未识别到 App' : '网址表未下载完成 请先查看「网站」') : '暂无记录'}</div>`;
 		const mx = Math.max(1, ...list.map((x) => x.mins));
-		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">还有 ${list.length - 100} 个</p>` : ''}`;
+		return `<div class="ofuse-l">${list.slice(0, 100).map((x) => `<div class="ofu"><div class="ofu-t"><b class="ell">${esc(x.name)}</b><span class="muted">${usMin(x.mins)}${x.b ? ' · ' + usB(x.b) : ''}</span></div><i style="width:${Math.max(3, Math.round((x.mins / mx) * 100))}%"></i></div>`).join('')}</div>${list.length > 100 ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">另有 ${list.length - 100} 个</p>` : ''}`;
 	};
 	// 没对上网址的地址（收起来）：q 是搜索的字，有字时只列对上的、展开
 	const usx = (q) => {
 		if (!xs.length) return '';
 		const f = (v) => !q || String(v || '').toLowerCase().includes(q), os = xg.orgs.filter((o) => f(o.name)), rs = xg.rest.filter((x) => f(x[0]));
 		if (q && !os.length && !rs.length) return '';
-		return `<details class="usx"${q ? ' open' : ''}><summary>没对上网址的地址 ${q ? os.length + rs.length : xs.length} 个</summary>${os.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${rs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>`;
+		return `<details class="usx"${q ? ' open' : ''}><summary>未匹配网址的地址 ${q ? os.length + rs.length : xs.length} 个</summary>${os.map((o) => `<div class="ofu-t"><span class="ell"><b>${esc(o.name)}</b> ${o.n} 个地址</span><span class="muted">${usMin(o.mins)}${o.b ? ' · ' + usB(o.b) : ''}</span></div>`).join('')}${rs.map((x) => `<div class="ofu-t"><span class="ell">${esc(x[0])}</span><span class="muted">${usMin(x[1])}${x[2] ? ' · ' + usB(x[2]) : ''}</span></div>`).join('')}</details>`;
 	};
 	if (gone || !mm || !mm.isConnected) return;
 	const m0 = mm;
@@ -217,7 +217,7 @@ async function usOpen(mac) {
 		const run = () => {
 			const q = qi.value.trim().toLowerCase(), f = (v) => String(v || '').toLowerCase().includes(q);
 			const A = q ? apps.filter((x) => f(x.name)) : apps, S = q ? g.sites.filter((x) => f(x.name) || f(x.app)) : g.sites;
-			const none = `<div class="empty">没找到「${esc(qi.value.trim())}」</div>`, ux = usx(q);
+			const none = `<div class="empty">未找到「${esc(qi.value.trim())}」</div>`, ux = usx(q);
 			m.querySelector('[data-ust="app"]').textContent = 'App ' + A.length;
 			m.querySelector('[data-ust="site"]').textContent = '网站 ' + S.length;
 			m.querySelector('[data-usp="app"]').innerHTML = q && !A.length ? none : bars(A, 'app');

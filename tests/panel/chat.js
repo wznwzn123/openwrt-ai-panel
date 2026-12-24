@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		let r, err;
 		if (m === 'chat') {
 			if (a.op === 'get') { if (a.read) S.uu = 0; r = { ok: true, msgs: S.msgs.filter((x) => x.s > (a.after || 0)), uu: S.uu, seq: S.seq, hosted: S.hosted, none: S.none && !S.msgs.length, blocked: S.blocked, adminSeen: S.adminSeen, rc: S.rc || [] }; }
-			else if (a.op === 'send') { if (S.failNext) { S.failNext = false; err = '连不上开发者那边（官网），检查一下路由器能不能上网，稍后再试'; } else { S.sends.push(a); const msg = { s: ++S.seq, f: 'u', t: Date.now(), x: a.text || '', img: a.img ? { type: 'image/jpeg', size: 100 } : null }; S.msgs.push(msg); S.none = false; r = { ok: true, msg, hosted: S.hosted }; } }
+			else if (a.op === 'send') { if (S.failNext) { S.failNext = false; err = '无法连接官网 请确认路由器可以上网后重试'; } else { S.sends.push(a); const msg = { s: ++S.seq, f: 'u', t: Date.now(), x: a.text || '', img: a.img ? { type: 'image/jpeg', size: 100 } : null }; S.msgs.push(msg); S.none = false; r = { ok: true, msg, hosted: S.hosted }; } }
 			else if (a.op === 'img') r = { ok: true, data: 'data:image/png;base64,' + PNG };
 			else if (a.op === 'peek') r = { ok: true, uu: S.uu, seq: S.seq };
 			// 撤回（6.1）：自己发的、2 分钟内；最近撤回的编号跟着 get 带回去
@@ -49,7 +49,7 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		ok('排版不重叠、不超出（空的）' + sfx, !(await overlap(p, LAY)) && (await p.evaluate(() => document.documentElement.scrollWidth)) <= dv.viewport.width, await overlap(p, LAY));
 		if (first || dn === 'iphone' || dn === 'windows') await p.screenshot({ path: path.join(OUT, 'chat-empty' + sfx + '.png') });
 		// 快捷问题填进输入框
-		await p.click('#chList [data-q]'); ok('点快捷问题：填进输入框' + sfx, /面板打不开了：/.test(await p.inputValue('#chText')));
+		await p.click('#chList [data-q]'); ok('点快捷问题：填进输入框' + sfx, /面板无法打开：/.test(await p.inputValue('#chText')));
 		await p.fill('#chText', '你好，节点页打不开了，点进去一直转圈');
 		await p.click('#chSend'); await p.waitForTimeout(700);
 		ok('发出去：出现在右边，输入框清空' + sfx, (await p.locator('.chrow.me').count()) === 1 && /一直转圈/.test(await p.textContent('.chrow.me')) && (await p.inputValue('#chText')) === '' && S.sends.length === 1 && /Mozilla/.test(S.sends[0].ua));
@@ -66,7 +66,7 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		ok('图片和文字一起发出去' + sfx, S.sends.length === 2 && /^data:image\/jpeg;base64,/.test(S.sends[1].img) && S.sends[1].text === '截图在这' && (await p.locator('.chrow.me img').count()) === 1 && !(await p.isVisible('#chPre')));
 		// 发送失败 → 点重发
 		S.failNext = true; await p.fill('#chText', '这条会失败'); await p.click('#chSend'); await p.waitForTimeout(800);
-		ok('没发出去：标红，说明原因' + sfx, /没发出去/.test(await p.textContent('#chList')) && /连不上开发者那边/.test(await p.textContent('#chList')));
+		ok('发送失败 标红，说明原因' + sfx, /没发出去/.test(await p.textContent('#chList')) && /连不上开发者那边/.test(await p.textContent('#chList')));
 		if (first) await p.screenshot({ path: path.join(OUT, 'chat-fail' + sfx + '.png') });
 		await p.click('[data-retry]'); await p.waitForTimeout(800);
 		ok('点一下重发成功' + sfx, !/没发出去/.test(await p.textContent('#chList')) && S.sends.length === 3 && S.sends[2].text === '这条会失败');
@@ -110,7 +110,7 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 	// 拉黑
 	reset({ blocked: true, msgs: [{ s: 1, f: 'u', t: T, x: 'hi' }], seq: 1 });
 	{ const c = await b.newContext(DEV.android); const p = await c.newPage(); await p.addInitScript(() => localStorage.setItem('rp_token', 'testtokentesttokentest')); await p.goto('http://localhost:8156/panel/?p=chat'); await p.waitForTimeout(1500);
-		ok('被拉黑：输入框不能用，说明原因', await p.isDisabled('#chText') && await p.isDisabled('#chSend') && /暂时不能发消息/.test(await p.textContent('#chNote')));
+		ok('被拉黑：输入框不能用，说明原因', await p.isDisabled('#chText') && await p.isDisabled('#chSend') && /暂时不能发送消息/.test(await p.textContent('#chNote')));
 		await c.close(); }
 	// 自建版：还没对话
 	reset({ hosted: false, none: true });
@@ -127,7 +127,7 @@ const LAY = '.chhero .chtop > *, #chTips, .chrow, .chbub, .chday, .chbox, .chin 
 		ok('侧边栏「实时联系开发者」上有红点', (await p.textContent('#sidenav button[data-p="chat"]')).includes('1'));
 		await p.screenshot({ path: path.join(OUT, 'chat-side.png') });
 		await p.click('#scrim', { force: true }); await p.waitForTimeout(400); await p.click('#bellBtn'); await p.waitForTimeout(1500);
-		ok('通知页：「联系开发者」上显示 1 条没看、「待处理」里有「开发者回复了你」', (await p.textContent('#ntChatN')) === '1' && /开发者回复了你/.test(await p.textContent('#ntPin')));
+		ok('通知页：「联系开发者」上显示 1 条没看、「待处理」里有「开发者已回复」', (await p.textContent('#ntChatN')) === '1' && /开发者已回复/.test(await p.textContent('#ntPin')));
 		await p.screenshot({ path: path.join(OUT, 'nt-chat.png') });
 		await p.click('.ntqb [data-goto="chat"]'); await p.waitForTimeout(1500);
 		ok('点入口进对话页，看过以后红点消失', await p.isVisible('#p-chat') && S.uu === 0 && (await p.isHidden('#bellN')));

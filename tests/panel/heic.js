@@ -81,7 +81,7 @@ const HEIC = path.join(__dirname, 'sample.heic');
 	}
 	{
 		const { page, ctx, hits } = await run('down');
-		ok('[down] CDN 都连不上：不存照片，提示在 iPhone 上直接选或换成截图', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /HEIC 照片要先下载转换工具/.test(await page.textContent('#toast')) && hits.length === 3, await page.textContent('#toast'));
+		ok('[down] CDN 都无法连接 不存照片，提示在 iPhone 上直接选或换成截图', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /HEIC 照片要先下载转换工具/.test(await page.textContent('#toast')) && hits.length === 3, await page.textContent('#toast'));
 		await ctx.close();
 	}
 	{

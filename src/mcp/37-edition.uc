@@ -1,8 +1,8 @@
 
 /* ---------------- 6.0 第 94 项：托管版的「AI 版 / 本地版」 ----------------
  * 本地版：不装隧道，只能在家里局域网打开面板（http://路由器地址:906）；记号是 /etc/claude-mcp/local。
- * 换版本由 /usr/sbin/cmcp-edition 在后台做（装 / 删隧道程序、问官网开通 / 关掉隧道、失败自动退回），面板看 /tmp/cmcp_ed.json 的进度。
- * 只有主账号能换；自建版没有这个。 */
+ * 切换版本由 /usr/sbin/cmcp-edition 在后台做（装 / 删隧道程序、问官网开通 / 关掉隧道、失败自动退回），面板看 /tmp/cmcp_ed.json 的进度。
+ * 仅主账号可以换；自建版没有这个。 */
 const ED_ST = getenv('CMCP_ED_ST') || '/tmp/cmcp_ed.json';
 // 现在是哪个版本：ai / local / noai（旧的托管纯面板版）；自建版 null
 function ed_now() {
@@ -19,16 +19,16 @@ P.edition_get = function() {
 };
 P.edition_set = function(a) {
 	let ed = ed_now();
-	if (!ed) die('只有托管版能换版本');
-	if (ROLE == 'sub') die('只有主账号能换版本');
+	if (!ed) die('仅托管版可以切换版本');
+	if (ROLE == 'sub') die('仅主账号可以切换版本');
 	let to = '' + (a?.to ?? '');
-	if (to != 'ai' && to != 'local') die('要换成哪个版本？');
-	if ((to == 'local' && ed == 'local') || (to == 'ai' && ed == 'ai')) die('已经是' + (to == 'local' ? '本地版' : ' AI 版') + '了');
+	if (to != 'ai' && to != 'local') die('请选择要切换的版本');
+	if ((to == 'local' && ed == 'local') || (to == 'ai' && ed == 'ai')) die('已是' + (to == 'local' ? '本地版' : ' AI 版') + '了');
 	let j = ed_job();
-	if (j && j.state == 'run' && time() - (j.at ?? 0) < 600) die('正在换版本，等这次做完');
-	if (stat('/tmp/cmcp_upd.lock')) die('正在更新面板，更新完再换');
+	if (j && j.state == 'run' && time() - (j.at ?? 0) < 600) die('正在切换版本 请等待完成');
+	if (stat('/tmp/cmcp_upd.lock')) die('正在更新面板 完成后再切换');
 	let id = trim(sh("tr -dc 'a-km-np-z2-9' < /dev/urandom | head -c 10").out);
-	if (!re_all(id, /^[a-z2-9]{10}$/)) die('生成编号失败，再试一次');
+	if (!re_all(id, /^[a-z2-9]{10}$/)) die('生成编号失败 请重试');
 	writefile(ED_ST, sprintf('%J\n', { id, to, state: 'run', step: '', msg: '准备中', at: time() }));
 	// 在后台做：换成本地版时隧道会停，这个请求要先回去
 	sh(sprintf('(sleep 1; %s/cmcp-edition to-%s %s >/dev/null 2>&1) </dev/null >/dev/null 2>&1 &', SBIN, to, id));
@@ -48,8 +48,8 @@ function svc_gate(msg, p) {
 	if (m && index(SVC_OPEN, m) >= 0) return null;
 	if (MODE == 'ai' && msg.method != 'tools/call') return null; // AI 连接器握手照常，调工具时说清楚
 	return s.why == 'exp'
-		? '托管服务到期了，续期以后才能用：在官网「我的路由器」申请续期，或者在面板里输入续期码'
-		: '这台路由器的托管服务停用了：请联系提供服务的人';
+		? '托管服务已到期 请在官网「我的路由器」申请续期 或在面板中输入续期码'
+		: '路由器的托管服务已停用 请联系服务提供者';
 }
 const ED_WHO0 = P.whoami;
 P.whoami = function(a) {

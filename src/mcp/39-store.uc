@@ -347,7 +347,7 @@ function st_need(I, inst, n) {
 	return { kb: +sprintf('%.0f', kb), n: cnt };
 }
 P.store_install = function(a) {
-	if (ROLE == 'sub') die('只有主账号可以安装软件');
+	if (ROLE == 'sub') die('仅主账号可以安装软件');
 	let n = '' + (a?.name ?? '');
 	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名无效');
 	let pm = app_pm(), I = st_index(pm), inst = {};
@@ -360,12 +360,12 @@ P.store_install = function(a) {
 	let no = st_no(I, n), sim = st_unsure(I, inst, n);
 	if (no) die(no);
 	logger_note('面板里安装 ' + n);
-	let r = st_run('安装「' + app_title(n) + '」', st_cmd(pm, I.idx[n].kind, false, n, sim != null), n, st_after(n, '装好了'), sim || null);
+	let r = st_run('安装「' + app_title(n) + '」', st_cmd(pm, I.idx[n].kind, false, n, sim != null), n, st_after(n, '已安装'), sim || null);
 	r.need = need;
 	return r;
 };
 P.store_upgrade = function(a) {
-	if (ROLE == 'sub') die('只有主账号可以更新软件');
+	if (ROLE == 'sub') die('仅主账号可以更新软件');
 	let n = '' + (a?.name ?? '');
 	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名无效');
 	if (match(n, APP_CORE)) die('「' + app_title(n) + '」是系统组件 请升级固件');
@@ -377,11 +377,11 @@ P.store_upgrade = function(a) {
 	let no = st_no(I, n), sim = st_unsure(I, inst, n);
 	if (no) die(replace(no, '无法安装', '无法更新'));
 	logger_note('面板里更新 ' + n);
-	return st_run('更新「' + app_title(n) + '」', st_cmd(pm, I.idx[n].kind, true, n, sim != null), n, st_after(n, '更新好了'), sim || null);
+	return st_run('更新「' + app_title(n) + '」', st_cmd(pm, I.idx[n].kind, true, n, sim != null), n, st_after(n, '已更新'), sim || null);
 };
 // 恢复固件自带的软件源：先下载固件自带的那几个看内核对不对得上，连不上、对不上都不换；现在的先备份，自己加的第三方源不动
 P.store_rom = function() {
-	if (ROLE == 'sub') die('只有主账号可以更换软件源');
+	if (ROLE == 'sub') die('仅主账号可以更换软件源');
 	let pm = app_pm();
 	if (!pm) die('没有 opkg 或 apk');
 	let K = st_kernel(pm);
@@ -464,7 +464,7 @@ function st_kfix_apk(K) {
 	return st_run('修复内核记录', c, null);
 }
 P.store_kfix = function() {
-	if (ROLE == 'sub') die('只有主账号可以修复');
+	if (ROLE == 'sub') die('仅主账号可以修复');
 	let pm = app_pm();
 	if (!pm) die('没有 opkg 或 apk');
 	st_busy();
@@ -487,7 +487,7 @@ function st_ai_no(n) {
 	for (let x in app_scan().list) inst[x.name] = x.ver;
 	st_mark(I, inst);
 	let no = inst[n] == null ? st_no(I, n) : null;
-	if (no) die(no + '。不要用别的办法强装：驱动用不了，还可能弄坏已经装好的');
+	if (no) die(no + '\n不要使用其他方式强制安装 驱动无法使用 还可能损坏已安装的驱动');
 	return st_cmd(pm, I.idx[n]?.kind, false, n, st_unsure(I, inst, n) != null);
 }
 AI_PRE.packages = function(a) {

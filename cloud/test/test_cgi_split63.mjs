@@ -64,7 +64,7 @@ try {
 		await s.cgi('split_check');
 		ok('组都在：不写、不重启、不推', s.rd(s.RUN) === '' && nt(s) === '');
 		s.px([['新机场', 'Selector']]); await s.cgi('split_check');
-		ok('换订阅后主策略组改名：选「代理」的跟着改、重启、推送（以前还写着旧名字，OpenClash 悄悄跳过）', s.match('netflix.com') === '新机场' && RT.test(s.rd(s.RUN)) && /主策略组「Zou」没了/.test(nt(s)), nt(s));
+		ok('换订阅后主策略组改名：选「代理」的跟着改、重启、推送（以前还写着旧名字，OpenClash 悄悄跳过）', s.match('netflix.com') === '新机场' && RT.test(s.rd(s.RUN)) && /主策略组「Zou」已不存在/.test(nt(s)), nt(s));
 		// 主策略组还在、你在「节点选择」里换来换去：不跟着重启
 		const k = env('openclash'); k.px([['A', 'Selector'], ['B', 'Selector']]); await k.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); await k.cgi('split_restart'); fs.writeFileSync(k.RUN, '');
 		fs.writeFileSync(k.E + '/autosw.json', JSON.stringify({ group: 'B' })); await k.cgi('split_check');
@@ -72,13 +72,13 @@ try {
 		// 以前装的没记主策略组名字：从写好的规则里认
 		const j = env('openclash'); j.px([['Zou', 'Selector']]); await j.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); { const o = js(j); delete o.mg; delete o.kd; fs.writeFileSync(j.E + '/split.json', JSON.stringify(o)); }
 		j.px([['新机场', 'Selector']]); await j.cgi('split_check');
-		ok('从旧版本升上来的（没记名字）：从规则里认出旧的组', j.match('netflix.com') === '新机场' && /主策略组「Zou」没了/.test(nt(j)), nt(j));
+		ok('从旧版本升上来的（没记名字）：从规则里认出旧的组', j.match('netflix.com') === '新机场' && /主策略组「Zou」已不存在/.test(nt(j)), nt(j));
 		const n = env('nikki'); n.px([['Zou', 'Selector']]); await n.cgi('split_set', { app: { id: 'netflix', t: 'PROXY' } }); fs.writeFileSync(n.PX, 'null'); fs.writeFileSync(n.RUN, '');
 		fs.writeFileSync(n.YML, 'proxy-groups:\n  - name: "\\U0001F1F9\\U0001F1FC \\u53f0"\n    type: select\nrules:\n');
 		await n.cgi('split_check');
 		ok('Nikki 起不来（没在跑）：从配置文件里认出新的组，改好、重启；双引号里的 \\U、\\u 认得', n.match('netflix.com') === '🇹🇼 台' && /nikki restart/.test(n.rd(n.RUN)), n.match('netflix.com'));
 		const e = env('openclash'); e.px([['A', 'Selector']]); await e.cgi('split_set', { app: { id: 'netflix', t: 'A' } }); fs.writeFileSync(e.PX, 'null'); fs.writeFileSync(e.YML, 'dns:\n  enable: true\n'); await e.cgi('split_check');
-		ok('配置文件正在重新生成、一个组都读不到：先不动（不当成全没了）', js(e).app.netflix === 'A');
+		ok('配置文件正在重新生成、一个组都读取失败 先不动（不当成全没了）', js(e).app.netflix === 'A');
 	}
 	{ // 换订阅：同地区、换回来、提示
 		const TW = '🇹🇼台湾03 专线 2x', N = ['🇭🇰【亚洲】香港01丨直连', '🇹🇼【亚洲】台湾01丨直连', '🇹🇼【亚洲】台湾03丨专线【3x】', '剩余流量：120 GB 台湾'];
@@ -87,13 +87,13 @@ try {
 		s.px([['新机场', 'Selector']], N); fs.writeFileSync(s.RUN, ''); await s.cgi('split_check'); let g = (await s.cgi('split_get')).result;
 		ok('换订阅，选的台湾节点没了：先走新订阅里的台湾节点，同类型优先（以前一律走主策略组 → 香港，Claude 用不了）', s.match('claude.ai') === N[2] && s.match('foo.com') === N[2] && RT.test(s.rd(s.RUN)), s.match('claude.ai'));
 		ok('提示：哪个没了、现在走哪、几条', g.moved.length === 1 && g.moved[0].g === TW && g.moved[0].to === N[2] && g.moved[0].n === 2 && g.moved[0].node === true, JSON.stringify(g.moved));
-		ok('推送写清楚，说会自动换回来', nt(s).includes(`「${TW}」先走同地区的「${N[2]}」`) && /换回原来的订阅会自动换回来/.test(nt(s)), nt(s));
+		ok('推送写清楚，说会自动换回来', nt(s).includes(`「${TW}」暂时走同地区的「${N[2]}」`) && /切回原来的订阅后自动恢复/.test(nt(s)), nt(s));
 		await s.cgi('split_set', { ack: true });
 		ok('点 ×：提示没了，还记着原来选的', (await s.cgi('split_get')).result.moved.length === 0 && js(s).orig['app:claude'].t === TW);
 		await s.cgi('split_set', { site: { d: 'foo.com', t: 'DIRECT' } });
 		ok('重新选过的：不再管它', !js(s).orig['site:foo.com'] && !!js(s).orig['app:claude']);
 		s.px([['Zou', 'Selector']], [TW]); await s.cgi('split_check');
-		ok('换回原来的订阅：自动换回原来选的；你重新选过的不动', s.match('claude.ai') === TW && s.match('foo.com') === 'DIRECT' && js(s).app.claude === TW && !Object.keys(js(s).orig).length && /换回/.test(nt(s)), s.match('claude.ai'));
+		ok('切回原来的订阅：自动换回原来选的；你重新选过的不动', s.match('claude.ai') === TW && s.match('foo.com') === 'DIRECT' && js(s).app.claude === TW && !Object.keys(js(s).orig).length && /切回/.test(nt(s)), s.match('claude.ai'));
 		// 连着换三个订阅：记着最早选的
 		s.px([['X', 'Selector']], ['🇹🇼 台北 A']); await s.cgi('split_check'); s.px([['Y', 'Selector']], ['🇯🇵 东京']); await s.cgi('split_check');
 		ok('第三个订阅里没有台湾节点：走主策略组', s.match('claude.ai') === 'Y' && js(s).app.claude === 'PROXY');
@@ -111,11 +111,11 @@ try {
 		ok('换过去的只断了一次：不切回断着的原节点，也不推（12/22 用户路由器上来回跳了 10 次）', m === B && s.match('claude.ai') === B && nt(s).trim().split('\n').length === n0, nt(s));
 		const t = env('openclash'); t.px([['G', 'Selector']], [B, A]); const D2 = (o) => fs.writeFileSync(t.E + '/delay.json', JSON.stringify(o));
 		D2({}); await t.cgi('split_set', { app: { id: 'claude', t: A } }); for (let i = 0; i < 3; i++) await t.cgi('split_check'); const q = nt(t); D2({ [B]: 50 }); await t.cgi('split_check');
-		ok('都断了一会儿、1 分钟后有能用的：只推一条「已换到」（以前先推「先不换」再推「已换到」）', q === '' && nt(t).trim().split('\n').length === 1 && /已换到「🇹🇼台湾 01」/.test(nt(t)), q + '|' + nt(t));
+		ok('都断了一会儿、1 分钟后有能用的：只推一条「已换到」（以前先推「先不换」再推「已换到」）', q === '' && nt(t).trim().split('\n').length === 1 && /已切换到「🇹🇼台湾 01」/.test(nt(t)), q + '|' + nt(t));
 		const u = env('openclash'); u.px([['G', 'Selector']], [B, A]); fs.writeFileSync(u.E + '/delay.json', '{}'); await u.cgi('split_set', { app: { id: 'claude', t: A } }); for (let i = 0; i < 8; i++) await u.cgi('split_check');
-		ok('一直都不通：说一次「先不换」就够', nt(u).trim().split('\n').length === 1 && /先不换/.test(nt(u)), nt(u));
+		ok('一直都不通：说一次「先不换」就够', nt(u).trim().split('\n').length === 1 && /暂不切换/.test(nt(u)), nt(u));
 	}
-	{ // 「现在换回」（用户 12/23 14:11）
+	{ // 「立即切回」（用户 12/23 14:11）
 		const A = '🇹🇼台湾 03', B = '🇹🇼台湾 01';
 		for (const kind of ['openclash', 'nikki']) {
 			const s = env(kind), K = kind === 'nikki' ? 'Nikki：' : ''; s.px([['G', 'Selector']], [B, A]); const D = (o) => fs.writeFileSync(s.E + '/delay.json', JSON.stringify(o)), nd = async () => (await s.cgi('split_get')).result.nd[A];
@@ -125,16 +125,16 @@ try {
 			const n1 = await nd();
 			ok(K + '断着：先走 B，不写还要等多久', s.match('claude.ai') === B && n1.to === B && n1.left === null, JSON.stringify(n1));
 			const e = await s.cgi('split_set', { back: A });
-			ok(K + '还没通就点「现在换回」：先测一次，不通不换', /还连不上，先不换回/.test(err(e)) && s.match('claude.ai') === B && js(s).nd[A].to === B, err(e));
+			ok(K + '还没通就点「立即切回」：先测一次，不通不换', /暂不切回/.test(err(e)) && s.match('claude.ai') === B && js(s).nd[A].to === B, err(e));
 			D({ [A]: 50, [B]: 50 }); await s.cgi('split_check'); const n2 = await nd();
 			ok(K + '通了：写还要等多久，今天第 3 次断要等 2 小时', s.match('claude.ai') === B && n2.left > 7190 && n2.left <= 7200, JSON.stringify(n2));
 			fs.writeFileSync(s.RUN, ''); fs.writeFileSync(s.E + '/notified', ''); const r = await s.cgi('split_set', { back: A }), o = js(s);
-			ok(K + '点「现在换回」：马上换回，记进最近切换，不推送', !err(r) && s.match('claude.ai') === A && !r.result.nd[A] && r.result.swl[0].a === B && r.result.swl[0].b === A && nt(s) === '', err(r) + s.match('claude.ai'));
-			ok(K + (kind === 'nikki' ? '要重启才生效，标「还没生效」，不自己重启' : 'OpenClash 只换规则集内容，不用重启'), !/restart/.test(s.rd(s.RUN)) && r.result.pending === (kind === 'nikki'), JSON.stringify([r.result.pending, s.rd(s.RUN)]));
+			ok(K + '点「立即切回」：马上换回，记进最近切换，不推送', !err(r) && s.match('claude.ai') === A && !r.result.nd[A] && r.result.swl[0].a === B && r.result.swl[0].b === A && nt(s) === '', err(r) + s.match('claude.ai'));
+			ok(K + (kind === 'nikki' ? '要重启才生效，标「未生效」，不自己重启' : 'OpenClash 只换规则集内容，不用重启'), !/restart/.test(s.rd(s.RUN)) && r.result.pending === (kind === 'nikki'), JSON.stringify([r.result.pending, s.rd(s.RUN)]));
 			ok(K + '等待时间和推送条数都从头算', !(o.fl || {})[A]);
 			D({ [B]: 50 }); for (let i = 0; i < 3; i++) await s.cgi('split_check'); D({ [A]: 50, [B]: 50 }); await s.cgi('split_check'); const n3 = await nd();
-			ok(K + '又断了：等 10 分钟就换回，也会推送', n3.left > 590 && n3.left <= 600 && js(s).fl[A].p === 1 && /已换到/.test(nt(s)), JSON.stringify(n3) + nt(s));
-			ok(K + '没在等换回的点了：说已经换回来了', /已经换回来了/.test(err(await s.cgi('split_set', { back: B }))) && /已经换回来了/.test(err(await s.cgi('split_set', { back: '__proto__' }))));
+			ok(K + '又断了：等 10 分钟就换回，也会推送', n3.left > 590 && n3.left <= 600 && js(s).fl[A].p === 1 && /已切换到「/.test(nt(s)), JSON.stringify(n3) + nt(s));
+			ok(K + '没在等换回的点了：说已切回', /已切回/.test(err(await s.cgi('split_set', { back: B }))) && /已切回/.test(err(await s.cgi('split_set', { back: '__proto__' }))));
 		}
 	}
 	{ // 能不重启就不重启（用户 12/23 14:23「为什么要重启，我没改东西啊」：删了一个没用的软件，后面的组往前挪了一位）
@@ -207,7 +207,7 @@ try {
 		fs.writeFileSync(f.E + '/apps.json', APPS('abcdef13', [['foo', 'Foo', 'Foo', 'video', 'd', ['foo.com', 'foocdn.com']]])); fs.writeFileSync(f.E + '/apps.json.v', 'abcdef13'); await f.cgi('split_check');
 		ok('官网表更新了：从表里选的软件跟着变（以前选的那一刻就固定了）', f.match('foocdn.com') === 'A');
 		const g = env('openclash'); g.px([['A', 'Selector']]); await g.cgi('split_set', { app: { id: 'claude', t: 'A' } }); await g.cgi('split_check', {}, { CMCP_SP_HUB: 'file:///none' });
-		ok('官网连不上：第二天再试，规则不受影响', js(g).avt < Date.now() / 1000 - 5 * 86400 && g.match('claude.ai') === 'A');
+		ok('官网无法连接 第二天再试，规则不受影响', js(g).avt < Date.now() / 1000 - 5 * 86400 && g.match('claude.ai') === 'A');
 		const rj = JSON.parse(fs.readFileSync('../src/etc/remote.json', 'utf8')), D = await import(path.resolve('split-data.js'));
 		ok('程序里、remote.json、官网三份名单一样', JSON.stringify(rj.split_apps) === JSON.stringify(D.SPLIT_APPS) && rj.split_v === D.SPLIT_V && fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes('const SP_APPS_V = ' + D.SPLIT_V + ';') && D.SPLIT_APPS.every((a) => fs.readFileSync('../src/mcp/42-split.uc', 'utf8').includes("['" + a[0] + "', '" + a[1] + "', [" + a[2].map((x) => "'" + x + "'").join(', ') + ']')));
 	}
@@ -235,13 +235,13 @@ try {
 	}
 	{ // 换插件、还原配置
 		const n = env('nikki'); n.px([['A', 'Selector']]); fs.writeFileSync(n.E + '/split.json', JSON.stringify({ app: { claude: 'A' }, kd: 'openclash' })); await n.cgi('split_check');
-		ok('从 OpenClash 换到 Nikki：分流写进 Nikki，提示重启，说清楚（以前页面显示设好了，其实没写）', n.match('claude.ai') === 'A' && js(n).pending && /分流已经写进 Nikki/.test(nt(n)) && !/restart/.test(n.rd(n.RUN)), nt(n));
+		ok('从 OpenClash 换到 Nikki：分流写进 Nikki，提示重启，说清楚（以前页面显示设好了，其实没写）', n.match('claude.ai') === 'A' && js(n).pending && /分流已写入 Nikki/.test(nt(n)) && !/restart/.test(n.rd(n.RUN)), nt(n));
 		fs.writeFileSync(n.CFG + '/nikki', "config mixin 'mixin'\n\toption rule '0'\n"); fs.writeFileSync(n.E + '/notified', ''); await n.cgi('split_check');
-		ok('Nikki 的配置被还原了：补回去，推送', n.match('claude.ai') === 'A' && /「分流」的规则被改掉了，已补回/.test(nt(n)), nt(n));
+		ok('Nikki 的配置被还原了：补回去，推送', n.match('claude.ai') === 'A' && /「分流」的规则被修改 已恢复/.test(nt(n)), nt(n));
 		fs.writeFileSync(n.E + '/notified', ''); const c = n.rd(n.CFG + '/nikki'); await n.cgi('split_check'); ok('没变：不重写、不推', n.rd(n.CFG + '/nikki') === c && nt(n) === '');
 		const p = env('passwall2'), B = "config global\n\toption enabled '1'\n\toption node 's1'\n\nconfig nodes 's1'\n\toption remarks 'S'\n\toption type 'Xray'\n\toption protocol '_shunt'\n\toption default_node 'n1'\n\nconfig nodes 'n1'\n\toption remarks 'HK'\n\toption type 'Xray'\n\toption protocol 'vless'\n";
 		fs.writeFileSync(p.CFG + '/passwall2', B); await p.cgi('split_set', { app: { id: 'claude', t: 'HK' } }); fs.writeFileSync(p.CFG + '/passwall2', B); await p.cgi('split_check');
-		ok('PassWall 2 的配置被还原了：补回去，推送', /cmcp_sp_0/.test(p.rd(p.CFG + '/passwall2')) && /已补回/.test(nt(p)), nt(p));
+		ok('PassWall 2 的配置被还原了：补回去，推送', /cmcp_sp_0/.test(p.rd(p.CFG + '/passwall2')) && /已恢复/.test(nt(p)), nt(p));
 		fs.writeFileSync(p.CFG + '/passwall2', p.rd(p.CFG + '/passwall2').replace("config nodes 'n1'", "config nodes 'n7'").replace("default_node 'n1'", "default_node 'n7'")); fs.writeFileSync(p.RUN, ''); await p.cgi('split_check');
 		ok('PassWall 2 更新订阅后编号变了：换成新编号并重启', /option cmcp_sp_0 'n7'/.test(p.rd(p.CFG + '/passwall2')) && /passwall2' restart/.test(p.rd(p.RUN)), p.rd(p.CFG + '/passwall2').slice(0, 400));
 		const h = env('homeproxy'); fs.writeFileSync(h.CFG + '/homeproxy', "config homeproxy 'config'\n\toption routing_mode 'custom'\n\nconfig homeproxy 'routing'\n\toption default_outbound 'rn_main'\n\nconfig node 'nd1'\n\toption label 'HK A'\n\nconfig node 'nd2'\n\toption label 'JP B'\n\nconfig routing_node 'rn_main'\n\toption label 'main'\n\toption enabled '1'\n\toption node 'nd1'\n");
@@ -267,11 +267,11 @@ try {
 		fs.writeFileSync(s.E + '/run.yaml', 'mixed-port: 7890\ndns:\n  enable: true\n  nameserver:\n  - https://1.1.1.1/dns-query#Final\n  - "https://8.8.8.8/dns-query#Final&h3=true"\n  - https://9.9.9.9/dns-query#RULES\n  - tls://1.0.0.1#HK01\n  - 223.5.5.5#lo\n  - "https://a.b/dns-query#\\u65b0\\u673a\\u573a"\nproxies:\n- name: x#Nope\n');
 		fs.writeFileSync(s.CUS, 'rules:\n- DOMAIN,a.com,Zou\n- DOMAIN-SUFFIX,b.com,Zou\n- DOMAIN,c.com,DIRECT\n- DOMAIN,d.com,HK01\n');
 		await s.cgi('split_check'); let t = nt(s);
-		ok('DNS 写着没有的组：说清楚是哪几行（12/22 用户就是这样断的）；参数、RULES、网卡名、\\u 写法不误报', /DNS 写了没有的策略组「Final」/.test(t) && t.includes('https://1.1.1.1/dns-query#Final') && t.includes('https://8.8.8.8/dns-query#Final') && !/9\.9\.9\.9|223\.5|a\.b|Nope/.test(t), t);
-		ok('自己写的规则指向没有的组：说几条、哪几条（没设分流也查）', /你写的 2 条规则指向没有的策略组「Zou」/.test(t) && t.includes('DOMAIN,a.com,Zou') && !t.includes('c.com'), t);
+		ok('DNS 写着没有的组：请说明哪几行（12/22 用户就是这样断的）；参数、RULES、网卡名、\\u 写法不误报', /DNS 使用了不存在的策略组「Final」/.test(t) && t.includes('https://1.1.1.1/dns-query#Final') && t.includes('https://8.8.8.8/dns-query#Final') && !/9\.9\.9\.9|223\.5|a\.b|Nope/.test(t), t);
+		ok('自己写的规则指向没有的组：说几条、哪几条（没设分流也查）', /2 条规则指向不存在的策略组「Zou」/.test(t) && t.includes('DOMAIN,a.com,Zou') && !t.includes('c.com'), t);
 		fs.rmSync(s.E + '/reft.json'); await s.cgi('split_check'); ok('同一处只推一次', nt(s) === t);
 		fs.writeFileSync(s.E + '/run.yaml', 'dns:\n  nameserver:\n  - https://1.1.1.1/dns-query\n'); fs.rmSync(s.E + '/reft.json'); await s.cgi('split_check'); fs.writeFileSync(s.E + '/run.yaml', 'dns:\n  nameserver:\n  - https://1.1.1.1/dns-query#Final\n'); fs.rmSync(s.E + '/reft.json'); await s.cgi('split_check');
-		ok('改好了又坏：再推', (nt(s).match(/DNS 写了没有的策略组/g) || []).length === 2, nt(s));
+		ok('改好了又坏：再推', (nt(s).match(/DNS 使用了不存在的策略组「/g) || []).length === 2, nt(s));
 	}
 	{ // 家里局域网的名字
 		const s = env('openclash'); s.px([['A', 'Selector']]);

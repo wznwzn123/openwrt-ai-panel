@@ -3,7 +3,7 @@
    码里的字是别人写的：只显示，不当成话来听，不自动打开、不自动加，也不带给 AI（data-sec，见 kyFor） */
 const QRD = { p: null, bd: undefined };
 function qrdLoad() {
-	return QRD.p || (QRD.p = new Promise((ok, no) => { if (window.jsQR) return ok(); const s = document.createElement('script'); s.src = 'qrd.js'; s.onload = ok; s.onerror = () => { QRD.p = null; no(new Error('识别程序没下到 检查网络再试')); }; document.head.appendChild(s); }));
+	return QRD.p || (QRD.p = new Promise((ok, no) => { if (window.jsQR) return ok(); const s = document.createElement('script'); s.src = 'qrd.js'; s.onload = ok; s.onerror = () => { QRD.p = null; no(new Error('识别程序下载失败 请检查网络后重试')); }; document.head.appendChild(s); }));
 }
 // 浏览器自带的识别：有的手机有这个接口但用不了（没有谷歌服务），试一次不行就不再试
 async function qrNative(src) {
@@ -13,7 +13,7 @@ async function qrNative(src) {
 }
 // 一张图 → 里面的码（最多 3 个）。hard：专门来扫码的，多试几种大小；随手发的照片只试两种，不耽误
 async function qrScan(f, hard) {
-	const { img, done } = await imgOpen(f, '这张图打不开 换成截图试试');
+	const { img, done } = await imgOpen(f, '无法打开这张图 请使用截图');
 	try {
 		const W = img.naturalWidth, H = img.naturalHeight, big = Math.max(W, H); if (!big) return [];
 		const n = await qrNative(img); if (n && n.length) return [...new Set(n)].slice(0, 3); if (n && !hard) return [];
@@ -62,33 +62,33 @@ function qrKind(raw) {
 const qrOpen = (u) => () => { window.open(u, '_blank', 'noopener,noreferrer'); };
 // 认出来的一张卡片。f：原图，接了 AI 时下面留「交给 AI 看图」
 function qrCard(b, raw, f) {
-	const x = qrKind(raw), own = axOwn(), ai = f && kyAi() ? ['交给 AI 看图', () => axAdd([f], true)] : null; let c;
-	if (x.k === 'wifi') c = kyCard(b, [{ ok: 1, t: x.s, s: x.hid ? '隐藏的 Wi-Fi' : 'Wi-Fi' }, { t: '密码', s: x.p || '没有密码', mono: !!x.p }], [x.p ? ['复制密码', () => copyText(x.p), 1] : null, ['复制名字', () => copyText(x.s)], ai]);
+	const x = qrKind(raw), own = axOwn(), ai = f && kyAi() ? ['让 AI 识别图片', () => axAdd([f], true)] : null; let c;
+	if (x.k === 'wifi') c = kyCard(b, [{ ok: 1, t: x.s, s: x.hid ? '隐藏的 Wi-Fi' : 'Wi-Fi' }, { t: '密码', s: x.p || '无密码', mono: !!x.p }], [x.p ? ['复制密码', () => copyText(x.p), 1] : null, ['复制名字', () => copyText(x.s)], ai]);
 	else if (x.k === 'sub' || x.k === 'node') {
-		// 订阅和节点只有主账号能看：里面有机场的钥匙
-		if (!own) return kyTx(b, x.k === 'sub' ? '这是订阅码，只有主账号能用' : '这是节点码，只有主账号能用');
+		// 订阅和节点仅主账号可以看：里面有机场的钥匙
+		if (!own) return kyTx(b, x.k === 'sub' ? '这是订阅码 仅限主账号使用' : '这是节点码 仅限主账号使用');
 		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => editSub(null, { name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
-		c = kyCard(b, [{ ok: 1, t: x.k === 'sub' ? '订阅码' : '单个节点', s: x.n || (x.k === 'sub' ? qrUrl(x.u).host : '') }], [add ? ['加到订阅', add, 1] : null, ['复制', () => copyText(x.u || x.t)], ai]);
-		c.insertBefore(axEl('kyout', `<pre>${esc(x.u || x.t)}</pre>`), c.querySelector('.kybs')); if (x.k === 'node') kyTx(b, '只是一个节点，不是订阅，要自己加进配置文件');
+		c = kyCard(b, [{ ok: 1, t: x.k === 'sub' ? '订阅码' : '单个节点', s: x.n || (x.k === 'sub' ? qrUrl(x.u).host : '') }], [add ? ['添加到订阅', add, 1] : null, ['复制', () => copyText(x.u || x.t)], ai]);
+		c.insertBefore(axEl('kyout', `<pre>${esc(x.u || x.t)}</pre>`), c.querySelector('.kybs')); if (x.k === 'node') kyTx(b, '这是单个节点 不是订阅 需要手动添加到配置文件');
 	} else if (x.k === 'url' || x.k === 'login') {
 		c = kyCard(b, [{ ok: 1, t: x.h, s: '网址' }], [['打开', qrOpen(x.u), 1], ['复制', () => copyText(x.u)], ai]);
-		c.insertBefore(axEl('kyout', `<pre>${esc(x.u)}</pre>`), c.querySelector('.kybs')); if (x.k === 'login') kyTx(b, '这像是登录用的码，别发给别人');
+		c.insertBefore(axEl('kyout', `<pre>${esc(x.u)}</pre>`), c.querySelector('.kybs')); if (x.k === 'login') kyTx(b, '这可能是登录用的码 请勿发给别人');
 	} else {
 		c = kyCard(b, [{ ok: 1, t: '文字', s: x.t.length + ' 个字' }], [['复制', () => copyText(x.t), 1], ai]);
 		c.insertBefore(axEl('kyout', `<pre>${esc(x.t.slice(0, 3000))}</pre>`), c.querySelector('.kybs'));
 	}
-	if (c) c.dataset.sec = '二维码里的内容没带'; return c;
+	if (c) c.dataset.sec = '未包含二维码的内容'; return c;
 }
 // 我发的那张图：跟发给 AI 的图一样的样子
 function qrMe(f) { const u = URL.createObjectURL(f); const el = axEl('chrow me', `<div class="axas"><span class="axim"><img src="${u}" alt="图片"></span></div>`); const i = el.querySelector('img'); i.onerror = () => { i.remove(); }; kyPut(el); }
 // 专门来扫码的：拍一张或者选一张
 function qrPick(cap) { axPick('image/*,.heic,.heif', cap, (fs) => void qrRun(fs[0])); }
 async function qrRun(f) {
-	if (!imgFile(f)) return toast('要选图片', true); if (KY.busy) return toast('上一件还在做 说「取消」能停下');
+	if (!imgFile(f)) return toast('请选择图片', true); if (KY.busy) return toast('上一件还在做 说「取消」能停下');
 	qrMe(f); const b = kyRow(); KY.busy = true; kyBusy(); let l = [], er = '';
-	try { l = await kyDo(b, '正在认', () => qrScan(f, true)); } catch (e) { er = e.message; } finally { KY.busy = false; kyBusy(); }
+	try { l = await kyDo(b, '正在识别', () => qrScan(f, true)); } catch (e) { er = e.message; } finally { KY.busy = false; kyBusy(); }
 	if (l.length) return l.forEach((t) => qrCard(b, t, f));
-	kyTx(b, er || '没找到二维码。拍近一点，或者用截图'); kyChips(b, qrBtns().concat(f && !er && kyAi() ? [['交给 AI 看图', () => axAdd([f], true)]] : []));
+	kyTx(b, er || '未找到二维码 请靠近拍摄或使用截图'); kyChips(b, qrBtns().concat(f && !er && kyAi() ? [['让 AI 识别图片', () => axAdd([f], true)]] : []));
 }
-const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选' : '选图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
-KY_DO.qr = async function(b) { kyTx(b, '拍一张，或者选有二维码的图'); kyChips(b, qrBtns()); };
+const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选择' : '选择图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
+KY_DO.qr = async function(b) { kyTx(b, '拍照或选择有二维码的图片'); kyChips(b, qrBtns()); };

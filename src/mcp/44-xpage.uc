@@ -2,7 +2,7 @@
  * 用户 11/26 定：托管版多一个地址「子域名-x」（跟面板不同源），同一时间只指向一个页面，打开哪个就切过去；自建版写教程；本地版在家里直接打开。
  * 认识的页面自动列出（OpenClash / Nikki 控制面板、AdGuard Home、网页终端 ttyd），主账号也能手动加端口。
  * 打开：让官网把「子域名-x」指到这个端口（/api/dev/xtarget），路由器用 RKEY 签一张通行证（2 小时），手机拿着它进 /__cmcpx。
- * 只有主账号能用（终端就是 root；这几个方法不在任何权限组里）。
+ * 仅主账号可以用（终端就是 root；这几个方法不在任何权限组里）。
  * 第 37 项：家里其他设备（NAS、摄像头）的页面也走这个地址：默认一台都没有，主账号一台一台加（按 MAC 记，IP 变了跟着变）；
  * 只认路由器所在局域网里的地址（不能是路由器自己、不能是公网）；每次打开都推送并记一笔。
  * 测试用：CMCP_XP_ADDRS（假装路由器的地址，「IP/前缀」空格分开）、CMCP_XP_ROOT（假的根目录：etc/AdGuardHome.yaml 等）、CMCP_XP_LISTEN（假装在监听的端口，空格分开）、CMCP_XP_NOW */
@@ -10,10 +10,10 @@ const XP_F = ETC + '/xpage.json', XP_ROOT = getenv('CMCP_XP_ROOT') || '';
 // ---- HMAC-SHA256（固件里不一定有 openssl：用 busybox 的 sha256sum 拼出来） ----
 function xp_sha(data) {
 	let f = trim(sh('mktemp /tmp/cmcp_xp.XXXXXX').out);
-	if (!re_all(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(f, /^\/tmp\/cmcp_xp\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件');
 	writefile(f, data);
 	let h = substr(trim(sh('sha256sum ' + shq(f) + '; rm -f ' + shq(f)).out ?? ''), 0, 64);
-	if (!re_all(h, /^[0-9a-f]{64}$/)) die('算不了签名（固件没有 sha256sum）');
+	if (!re_all(h, /^[0-9a-f]{64}$/)) die('无法计算签名（固件没有 sha256sum）');
 	return h;
 }
 function xp_bin(h) { let b = ''; for (let i = 0; i < 64; i += 2) b += chr(hex(substr(h, i, 2))); return b; }
@@ -84,15 +84,15 @@ function xp_addrs() {
 // 能开的地址：私有地址、在路由器直连的网段里、不是路由器自己、不是网段的头尾
 function xp_ipok(ip) {
 	let n = xp_ip2n(ip);
-	if (n == null || !(match(ip, /^10\./) || match(ip, /^192\.168\./) || match(ip, /^172\.(1[6-9]|2[0-9]|3[01])\./))) return '只能开家里局域网的设备';
+	if (n == null || !(match(ip, /^10\./) || match(ip, /^192\.168\./) || match(ip, /^172\.(1[6-9]|2[0-9]|3[01])\./))) return '仅支持家里局域网的设备';
 	let inn = false;
 	for (let a in xp_addrs()) {
-		if (a.ip == ip) return '这是路由器自己：在上面「路由器上的页面」里开';
+		if (a.ip == ip) return '这是路由器本身 请在上方「路由器上的页面」中开启';
 		if (a.size < 4 || a.size > 16777216) continue;
 		let base = a.n - a.n % a.size;
 		if (n > base && n < base + a.size - 1) inn = true;
 	}
-	return inn ? null : '这个地址不在家里局域网里';
+	return inn ? null : '地址不在家里局域网内';
 }
 function xp_devs() {
 	let l = cmcp_readj(XP_F, {})?.devs, ip = sp_ipmap(), out = [];
@@ -111,7 +111,7 @@ function xp_mode() {
 	return 'hosted';
 }
 P.xp_get = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let st = cmcp_readj(ETC + '/xpage_cur.json', {});
 	return { mode: xp_mode(), list: map(xp_list(), (x) => ({ id: x.id, name: x.name, port: x.port, path: x.path, https: !!x.https, up: x.up, auto: !!x.auto })), cur: st.port ?? 0, curip: st.ip ?? '', lan: lan_addr()?.ip ?? null,
 		devs: xp_devs(), cands: a?.cands ? xp_cands() : null };
@@ -119,27 +119,27 @@ P.xp_get = function(a) {
 // 打开家里设备的页面：每次都推送并记一笔
 function xp_open_dev(id) {
 	let x = null; for (let y in xp_devs()) if (y.id == '' + id) x = y;
-	if (!x) die('没有这台设备');
+	if (!x) die('设备不存在');
 	let bad = xp_ipok(x.ip); if (bad) die(bad);
 	let r = hub_call('/api/dev/xtarget', { port: x.port, https: !!x.https, ip: x.ip }, 30);
-	if (!r.host) die('官网没回地址，稍后再试');
+	if (!r.host) die('官网未返回地址 请稍后重试');
 	cmcp_writej(ETC + '/xpage_cur.json', { port: x.port, ip: x.ip, at: time() });
 	let c = hub_conf(), t = x.ip + ':' + x.port, exp = +(getenv('CMCP_XP_NOW') || time()) + 7200, sig = xp_hmac(c.RKEY, c.SUB + '|' + t + '|' + exp);
-	try { sh(sprintf('%s/cmcp-notify info xpage %s %s xpage', SBIN, shq('在外面打开了「' + x.name + '」'), shq(t + '，2 小时内有效。不是你打开的，在面板「远程页面」里点「关掉」，再改官网密码。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info xpage %s %s xpage', SBIN, shq('从外面打开了「' + x.name + '」'), shq(t + ' 2 小时内有效\n不是你开启的 请在面板「远程页面」中点按「关闭」 并修改官网密码'))); } catch (e) {}
 	return { url: sprintf('https://%s/__cmcpx?p=%s&e=%d&s=%s&to=%s', r.host, t, exp, sig, urlenc(x.path || '/')), name: x.name, host: r.host, wait: 5 };
 }
 // a: { id } / { port, https, path, ui } / { dev }
 P.xp_open = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let m = xp_mode();
-	if (m == 'self') die('自建版要在你自己的 Cloudflare 里加一条，见教程');
-	if (m == 'local') die('本地版没有隧道：在家里局域网直接打开');
+	if (m == 'self') die('自建版需要在自己的 Cloudflare 中添加一条记录 步骤见教程');
+	if (m == 'local') die('本地版没有隧道 请在家里局域网直接打开');
 	if (a?.dev != null) return xp_open_dev(a.dev);
 	let x = null;
 	if (a?.port != null) {
 		// 完整原版后台里点到的「路由器:端口」页面（lfx.js 转过来）：按端口找，不认识的也能开
 		let port = +a.port;
-		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535 || index([18765, 22, 53, 67], port) >= 0) die('不支持这个端口');
 		for (let y in xp_list()) if (y.port == port) x = y;
 		x ??= { id: 'p' + port, name: '端口 ' + port, port, path: '/', https: !!a.https, up: !!xp_listen()[port] };
 		let pa = '' + (a.path ?? '');
@@ -149,10 +149,10 @@ P.xp_open = function(a) {
 		// 跟面板「打开控制面板」一样换成远程地址的接口和密钥（用户 11/27：原来打开后要自己填后端地址）
 		if (x.kind == 'clash' && a?.ui == null) { let u = match(pa, /^\/ui\/([a-z0-9_-]+)(\/|$)/i); if (u && length(u[1]) <= 30) a = { ...a, ui: lc(u[1]) }; }
 	} else for (let y in xp_list()) if (y.id == '' + a?.id) x = y;
-	if (!x) die('没有这个页面');
-	if (!x.up) die(x.name + ' 没在运行（端口 ' + x.port + ' 没人在听）');
+	if (!x) die('页面不存在');
+	if (!x.up) die(x.name + ' 未运行（端口 ' + x.port + ' 无服务监听）');
 	let r = hub_call('/api/dev/xtarget', { port: x.port, https: !!x.https }, 30);
-	if (!r.host) die('官网没回地址，稍后再试');
+	if (!r.host) die('官网未返回地址 请稍后重试');
 	cmcp_writej(ETC + '/xpage_cur.json', { port: x.port, at: time() });
 	let c = hub_conf(), exp = +(getenv('CMCP_XP_NOW') || time()) + 7200, sig = xp_hmac(c.RKEY, c.SUB + '|' + x.port + '|' + exp);
 	let to = x.path || '/';
@@ -165,7 +165,7 @@ P.xp_open = function(a) {
 	return { url: sprintf('https://%s/__cmcpx?p=%d&e=%d&s=%s&to=%s', r.host, x.port, exp, sig, urlenc(to)), name: x.name, host: r.host, wait: 5 };
 };
 P.xp_close = function() {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	if (xp_mode() == 'hosted') hub_call('/api/dev/xtarget', { port: 0 }, 30);
 	unlink(ETC + '/xpage_cur.json');
 	return { ok: true };
@@ -176,13 +176,13 @@ function xp_set_dev(o, a) {
 	if (a.op == 'ddel') l = filter(l, (x) => x.id != '' + a.id);
 	else {
 		let name = trim('' + (a.name ?? '')), ip = trim('' + (a.ip ?? '')), port = +a.port, path = trim('' + (a.path ?? '/')) || '/', mac = lc(trim('' + (a.mac ?? '')));
-		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字无效');
 		let bad = xp_ipok(ip); if (bad) die(bad);
-		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
-		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
+		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口必须在 1–65535 之间');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径必须以 / 开头');
 		if (length(mac) && !re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
-		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已经加过了：' + x.name);
-		if (length(l) >= 20) die('最多加 20 台');
+		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已添加 ' + x.name);
+		if (length(l) >= 20) die('最多添加 20 台');
 		let n = 1; for (let x in l) { let m = re_all(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
 		push(l, { id: 'd' + n, name, mac, ip, port, path, https: !!a.https });
 	}
@@ -191,20 +191,20 @@ function xp_set_dev(o, a) {
 }
 // 主账号手动加的：{ op: add, name, port, path, https } / { op: del, port }
 P.xp_set = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let o = cmcp_readj(XP_F, {}), l = type(o?.list) == 'array' ? o.list : [];
 	if (a?.op == 'dadd' || a?.op == 'ddel') return xp_set_dev(o, a);
 	if (a?.op == 'del') l = filter(l, (x) => +x.port != +a.port);
 	else {
 		let name = trim('' + (a?.name ?? '')), port = +a?.port, path = trim('' + (a?.path ?? '/')) || '/';
-		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字不对');
-		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口要在 1–65535 之间');
-		if (index([18765, 22, 53, 67], port) >= 0) die('这个端口不能开');
-		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径要以 / 开头');
-		for (let x in xp_found()) if (x.port == port) die('这个端口已经在列表里了：' + x.name);
+		if (!length(name) || length(name) > 40 || match(name, /[<>"[:cntrl:]]/)) die('名字无效');
+		if (!re_all('' + a?.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口必须在 1–65535 之间');
+		if (index([18765, 22, 53, 67], port) >= 0) die('不支持这个端口');
+		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径必须以 / 开头');
+		for (let x in xp_found()) if (x.port == port) die('端口已在列表中 ' + x.name);
 		l = filter(l, (x) => +x.port != port);
 		push(l, { name, port, path, https: !!a?.https });
-		if (length(l) > 20) die('最多加 20 个');
+		if (length(l) > 20) die('最多添加 20 个');
 	}
 	cmcp_writej(XP_F, { ...o, list: l });
 	return P.xp_get();

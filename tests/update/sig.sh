@@ -113,7 +113,7 @@ runch() { # runch 官网目录 GitHub发布目录 参数...
 }
 printf 'CODE=ai-full\nVER=1.0\n' > "$T/root/etc/claude-mcp/version"
 s=$(runch "$T/none" "$T/none" beta 'v9.9.9;reboot')
-ok "尝鲜版：版本号不对（混了别的命令）：不装" $([ "$s" = failed ] && msg | grep -q '版本号不对' ; echo $?) "$s $(msg)"
+ok "尝鲜版：版本号无效（混了别的命令）：不装" $([ "$s" = failed ] && msg | grep -q '版本号无效' ; echo $?) "$s $(msg)"
 mkdir -p "$T/bh/t" "$T/bg/download"; cp -r "$T/good" "$T/bh/t/v9.9.9"
 s=$(runch "$T/bh" "$T/bg" beta v9.9.9)
 ok "尝鲜版：从官网 /dl/t/v9.9.9/ 下载，验签过了开始装" $([ "$s" = rolledback ] && log | grep -q '验签工具' ; echo $?) "$s $(msg)"

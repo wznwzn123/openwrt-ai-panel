@@ -1,4 +1,4 @@
-// 6.0 第 29 项（面板）：换路由器——旧路由器打包、复制搬家码、重新打包要确认；新路由器粘贴搬家码 → 看要搬什么、旧路由器的网络设置（不搬）→ 确认后搬过来；
+// 6.0 第 29 项（面板）：切换路由器——旧路由器打包、复制搬家码、重新打包要确认；新路由器粘贴搬家码 → 看要搬什么、旧路由器的网络设置（不转移）→ 确认后搬过来；
 // 搬家码不对说原因；自建版给云端备份入口；320 / 390 / 430、深色不错位不横向滚动
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -12,9 +12,9 @@ const CODE = 'abcd2345-5ba1cafc822a2cf0226938ee8ff38749';
 const fresh = (hosted = true) => ({ calls: [], n: 0, hosted });
 function handle(m, p) {
 	S.calls.push({ m, p });
-	if (m === 'move_out') { S.n++; return { code: S.n === 1 ? CODE : 'zzzz2345-' + '1'.repeat(32), exp: Date.now() + 864e5, items: ['设备名字和图标', '设备归谁（家人的设备）', '不走代理的设备', '暂停上网和上网计划', '限速', '定时重启、定时关 Wi-Fi', '分流'] }; }
+	if (m === 'move_out') { S.n++; return { code: S.n === 1 ? CODE : 'zzzz2345-' + '1'.repeat(32), exp: Date.now() + 864e5, items: ['设备名字和图标', '设备归属（家人的设备）', '不走代理的设备', '暂停上网和上网计划', '限速', '定时重启、定时关闭 Wi-Fi', '分流'] }; }
 	if (m === 'move_in') {
-		if (!/^[a-z2-9]{8}-[0-9a-f]{32}$/i.test(p.code)) throw new Error('搬家码不对：是旧路由器上「打包」后给的那一串');
+		if (!/^[a-z2-9]{8}-[0-9a-f]{32}$/i.test(p.code)) throw new Error('搬家码不正确 请输入旧路由器「打包」后生成的搬家码');
 		if (p.apply) return { ok: true, items: [], fam: p.fam ? 2 : 0, restart: true };
 		return { from: '客厅的一台名字特别长的旧路由器 AX6000', items: ['设备名字和图标', '不走代理的设备', '暂停上网和上网计划'], off: 2, net: { wifi: ['MyHome', 'MyHome-5G-一个很长的名字'], lan: '192.168.1.1', wan: 'pppoe' }, here: { lan: '10.0.0.1', wan: 'dhcp' } };
 	}
@@ -52,8 +52,8 @@ const layout = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_tour', '9'); });
 		await page.goto('http://localhost:8195/panel/?p=move'); await W(1600);
 		let t = await page.textContent('#mvBody');
-		ok('两块：搬到新路由器、从旧路由器搬过来' + T, /搬到新路由器/.test(t) && /从旧路由器搬过来/.test(t) && (await page.isVisible('#mvOut')) && (await page.isVisible('#mvIn')), t.slice(0, 120));
-		ok('标题是「换路由器」' + T, /换路由器/.test(await page.textContent('#title').catch(() => '')) || /换路由器/.test(await page.title()) || /换路由器/.test(await page.textContent('body')));
+		ok('两块：搬到新路由器、从旧路由器搬家' + T, /搬到新路由器/.test(t) && /从旧路由器搬家/.test(t) && (await page.isVisible('#mvOut')) && (await page.isVisible('#mvIn')), t.slice(0, 120));
+		ok('标题是「切换路由器」' + T, /切换路由器/.test(await page.textContent('#title').catch(() => '')) || /切换路由器/.test(await page.title()) || /切换路由器/.test(await page.textContent('body')));
 		// 打包
 		await page.click('#mvOut'); await W(500);
 		t = await page.textContent('#mvBody');
@@ -72,14 +72,14 @@ const layout = (page) => page.evaluate(() => {
 		ok('确认后换了新码' + T, calls('move_out').length === 2 && /zzzz2345/.test(await page.textContent('#mvCode')));
 		// 新路由器：搬家码不对
 		await page.click('#mvLook'); await W(300);
-		ok('空着点查看：提示先输入' + T, /先输入搬家码/.test(await page.textContent('#toast')) && !calls('move_in').length);
+		ok('空着点查看：提示先输入' + T, /请先输入搬家码/.test(await page.textContent('#toast')) && !calls('move_in').length);
 		await page.fill('#mvIn', 'xyz'); await page.click('#mvLook'); await W(500);
 		ok('搬家码不对：说原因' + T, /搬家码不对/.test(await page.textContent('#toast')) && !(await page.$('#mvApply')));
 		await page.fill('#mvIn', CODE); await page.press('#mvIn', 'Enter'); await W(500);
 		t = await page.textContent('#mvBody');
 		ok('查看：来自哪台、搬什么、特色功能' + T, /客厅的一台名字特别长的旧路由器/.test(t) && /不走代理的设备/.test(t) && /关了 2 项/.test(t) && (await page.isVisible('#mvApply')), t.slice(0, 300));
-		ok('旧路由器的网络设置：只给看，跟这台不一样的标出来' + T, /网络设置（不搬）/.test(t) && /MyHome、MyHome-5G/.test(t) && /192\.168\.1\.1/.test(t) && /这台：10\.0\.0\.1/.test(t) && /拨号/.test(t) && /这台：自动获取/.test(t));
-		ok('家人一起转过来：默认打开' + T, await page.isChecked('#mvFam'));
+		ok('旧路由器的网络设置：只给看，跟这台不一样的标出来' + T, /网络设置（不搬）/.test(t) && /MyHome、MyHome-5G/.test(t) && /192\.168\.1\.1/.test(t) && /这台 10\.0\.0\.1/.test(t) && /拨号/.test(t) && /这台 自动获取/.test(t));
+		ok('同时转移家人：默认打开' + T, await page.isChecked('#mvFam'));
 		lay = await layout(page);
 		ok('查看后不错位、不出界、不横向滚动' + T, !lay.length, lay.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `move-in-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
@@ -96,7 +96,7 @@ const layout = (page) => page.evaluate(() => {
 		await page.click('#mvApply'); await W(300); await page.click('.modal [data-v="true"]'); await W(600);
 		const ap = calls('move_in', (p) => p.apply)[0];
 		ok('搬过来：带搬家码和家人选项' + T, ap && ap.p.code === CODE && ap.p.fam === (w !== 390));
-		ok('搬完：提示结果，回到空的输入框' + T, (w === 390 ? /已搬过来；分流要重启代理才生效/ : /已搬过来，家人 2 个；分流要重启代理才生效/).test(await page.textContent('#toast')) && (await page.inputValue('#mvIn')) === '' && !(await page.$('#mvApply')));
+		ok('搬完：提示结果，回到空的输入框' + T, (w === 390 ? /搬家完成 分流需重启代理后生效/ : /搬家完成 家人 2 个 分流需重启代理后生效/).test(await page.textContent('#toast')) && (await page.inputValue('#mvIn')) === '' && !(await page.$('#mvApply')));
 		await ctx.close();
 	}
 	// 自建版
@@ -117,7 +117,7 @@ const layout = (page) => page.evaluate(() => {
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const page = await ctx.newPage();
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_tour', '9'); });
 		await page.goto('http://localhost:8195/panel/'); await W(1500);
-		ok('菜单「工具」里有「换路由器」', await page.evaluate(() => [...document.querySelectorAll('[data-p="move"], [data-page="move"]')].length > 0 || document.body.innerHTML.includes('换路由器')));
+		ok('菜单「工具」里有「切换路由器」', await page.evaluate(() => [...document.querySelectorAll('[data-p="move"], [data-page="move"]')].length > 0 || document.body.innerHTML.includes('切换路由器')));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

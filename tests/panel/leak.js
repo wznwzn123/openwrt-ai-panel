@@ -17,13 +17,13 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, ''), p = body.params || {};
 		const R = (result) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })), E = (message) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message } }));
 		// 跟路由器一样：这几个没带凭证就不给
-		if (['ckey_info', 'tablet_url', 'device_list', 'rotate_key'].includes(m) && p.sudo !== SU) return E('要先确认是你本人：在「我的主页 → 敏感信息」里验证');
+		if (['ckey_info', 'tablet_url', 'device_list', 'rotate_key'].includes(m) && p.sudo !== SU) return E('请先验证身份 位置在「我的主页 → 敏感信息」');
 		if (m === 'ckey_info') return R({ ai: true, url: 'https://r.example/cgi-bin/mcp/' + CKEY, hosted });
 		if (m === 'tablet_url') return R({ url: 'https://r.example/cloud/beat/t/' + TKEY });
 		if (m === 'cloud_info') return R({ enabled: true, url: 'https://r.example/cloud', tablet: true, pkey: null, hosted });
 		if (m === 'whoami') return R({ hosted, ai: true, role: 'owner', perms: ['msg', 'node', 'speed', 'parent', 'proxy', 'net', 'sys'], uid: null, emerg: false, dev: null });
 		if (m === 'svc_info') return R({ hosted: false });
-		if (m === 'sudo_local') return p.pw === 'rootpw' ? R({ sudo: SU, exp: Date.now() + 600e3 }) : E('密码不对（还能再试 4 次）');
+		if (m === 'sudo_local') return p.pw === 'rootpw' ? R({ sudo: SU, exp: Date.now() + 600e3 }) : E('密码错误（还能再试 4 次）');
 		try { return R(respond(m, p)); } catch (e) { return E(e.message); }
 	}
 	if (u.pathname.startsWith('/cloud/')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"subs":[]}'); }

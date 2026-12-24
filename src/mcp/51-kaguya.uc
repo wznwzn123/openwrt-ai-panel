@@ -4,7 +4,7 @@
  *   kaguya.json  自己教的话、几个开关（主账号能改，家人能用）
  *   kaguya.img   换的头像（一张小图，data: 网址）
  *   kgcmd.json   自己写的命令。单独放：不进备份和搬家，还原到别的路由器要重新加（用户 12/23 23:31 弹窗）
- * 命令的规矩：只有主账号能加能用；加、改、关掉「每次先问」都要确认是本人；面板只能说「跑第几条」，不能直接给命令；路由器上关了命令行就不能用 */
+ * 命令的规矩：仅主账号可以加能用；加、改、关掉「每次先问」都要确认是本人；面板只能说「跑第几条」，不能直接给命令；路由器上关了命令行就不能用 */
 const KGY_F = ETC + '/kaguya.json', KGY_IMG = ETC + '/kaguya.img', KGY_CMD = ETC + '/kgcmd.json';
 const KGY_MAX = 60; // 最多教多少句
 function kgy_rd(f) { let o = cmcp_readj(f, {}); return type(o) == 'object' ? o : {}; }
@@ -25,18 +25,18 @@ P.kg_get = function(a) { return kgy_out(a); };
 P.kg_img = function() { return { u: readfile(KGY_IMG) ?? null }; };
 // 一件事能带哪些东西：只收认得的，长度都有上限
 function kgy_act(a) {
-	if (type(a) != 'object' || !re_all('' + (a.i ?? ''), /^[a-z0-9]{2,10}$/)) die('这件事认不出来');
+	if (type(a) != 'object' || !re_all('' + (a.i ?? ''), /^[a-z0-9]{2,10}$/)) die('无法识别这个动作');
 	let o = { i: a.i };
-	for (let k in ['mode', 'p', 'w', 'site', 'node', 'name', 'app', 'id']) if (a[k] != null) { let v = kgy_str(a[k], 120); if (v == null) die('这句太长了'); o[k] = v; }
+	for (let k in ['mode', 'p', 'w', 'site', 'node', 'name', 'app', 'id']) if (a[k] != null) { let v = kgy_str(a[k], 120); if (v == null) die('内容过长'); o[k] = v; }
 	for (let k in ['ys', 'mo', 'top', 're', 'st', 'all', 'sw', 'tr']) if (a[k]) o[k] = true;
 	if (type(a.dev) == 'array') { o.dev = []; for (let m in slice(a.dev, 0, 60)) if (re_all('' + m, MAC_RE)) push(o.dev, m); }
 	// 取整用 aic_int，不能用 int()：30-plugin-switch.uc 里有同名变量盖住了它
 	if (type(a.t) == 'object') { o.t = {}; if (+a.t.min > 0 && +a.t.min <= 10080) o.t.min = aic_int(a.t.min); if (re_all('' + (a.t.hm ?? ''), /^([01][0-9]|2[0-3]):[0-5][0-9]$/)) o.t.hm = a.t.hm; if (a.t.inf) o.t.inf = true; }
-	if (type(a.rate) == 'object') { let v = +a.rate.v; if (!(v > 0 && v <= 10000)) die('网速不对'); o.rate = { v }; if (a.rate.up) o.rate.up = true; if (a.rate.dn) o.rate.dn = true; }
+	if (type(a.rate) == 'object') { let v = +a.rate.v; if (!(v > 0 && v <= 10000)) die('网速无效'); o.rate = { v }; if (a.rate.up) o.rate.up = true; if (a.rate.dn) o.rate.dn = true; }
 	return o;
 }
 P.kg_set = function(a) {
-	if (ROLE != 'owner') die('只有主账号能改');
+	if (ROLE != 'owner') die('仅主账号可以修改');
 	let o = kgy_rd(KGY_F);
 	if (type(o.say) != 'array') o.say = [];
 	if (a?.first != null) o.first = !!a.first;
@@ -45,22 +45,22 @@ P.kg_set = function(a) {
 	if (exists(a ?? {}, 'img')) {
 		if (!a.img) unlink(KGY_IMG);
 		else {
-			if (length(a.img) > 60000) die('图片太大了');
-			if (!re_all('' + a.img, /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/)) die('这张图用不了');
+			if (length(a.img) > 60000) die('图片过大');
+			if (!re_all('' + a.img, /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/)) die('图片无效');
 			writefile(KGY_IMG, a.img);
 		}
 	}
 	// 自己写的命令
 	if (type(a?.cmd) == 'object') {
-		if (conf().allow_shell === false) die('命令行在路由器上关掉了 不能加命令');
+		if (conf().allow_shell === false) die('路由器已关闭命令行 不能添加命令');
 		need_sudo(a, true);
 		let c = kgy_rd(KGY_CMD), x = a.cmd, id = '' + (x.id ?? '');
 		if (x.del) { delete c[id]; }
 		else {
 			let n = kgy_str(x.n, 40), t = trim('' + (x.c ?? ''));
-			if (!length(n ?? '')) die('起个名字');
-			if (!length(t)) die('写上命令');
-			if (length(t) > 2000) die('命令太长了');
+			if (!length(n ?? '')) die('请输入名字');
+			if (!length(t)) die('请输入命令');
+			if (length(t) > 2000) die('命令过长');
 			if (!c[id]) { if (length(keys(c)) >= 30) die('最多 30 条命令'); id = rand_str(8); }
 			c[id] = { n, c: t, ask: x.ask !== false, at: time() };
 		}
@@ -70,25 +70,25 @@ P.kg_set = function(a) {
 	if (a?.del != null) o.say = filter(o.say, (x) => x.id != '' + a.del);
 	if (type(a?.say) == 'object') {
 		let s = [], acts = [], c = kgy_rd(KGY_CMD), id = '' + (a.say.id ?? '');
-		for (let t in slice(type(a.say.say) == 'array' ? a.say.say : [], 0, 12)) { let v = kgy_str(t, 90); if (v == null) die('要说的话最长 30 个字'); if (length(v) && index(s, v) < 0) push(s, v); }
-		if (!length(s)) die('写上要说的话');
-		for (let t in slice(type(a.say.acts) == 'array' ? a.say.acts : [], 0, 10)) { let v = kgy_act(t); if (v.i == 'cmd' && !c[v.id ?? '']) die('这条命令没有了 重新加一次'); push(acts, v); }
-		if (!length(acts)) die('选一件要做的事');
-		for (let x in o.say) if (x.id != id) for (let t in s) if (index(x.say, t) >= 0) die('「' + t + '」已经教过了 去改那一句');
+		for (let t in slice(type(a.say.say) == 'array' ? a.say.say : [], 0, 12)) { let v = kgy_str(t, 90); if (v == null) die('每句最多 30 个字'); if (length(v) && index(s, v) < 0) push(s, v); }
+		if (!length(s)) die('请输入要说的话');
+		for (let t in slice(type(a.say.acts) == 'array' ? a.say.acts : [], 0, 10)) { let v = kgy_act(t); if (v.i == 'cmd' && !c[v.id ?? '']) die('命令已不存在 请重新添加'); push(acts, v); }
+		if (!length(acts)) die('请选择动作');
+		for (let x in o.say) if (x.id != id) for (let t in s) if (index(x.say, t) >= 0) die('「' + t + '」已添加 请修改原来的句子');
 		let x = { id: '', say: s, acts, at: time() }, hit = false;
 		for (let i = 0; i < length(o.say); i++) if (o.say[i].id == id) { x.id = id; o.say[i] = x; hit = true; }
-		if (!hit) { if (length(o.say) >= KGY_MAX) die('最多教 ' + KGY_MAX + ' 句 先删几句'); x.id = rand_str(8); push(o.say, x); }
+		if (!hit) { if (length(o.say) >= KGY_MAX) die('最多 ' + KGY_MAX + ' 句 请先删除部分句子'); x.id = rand_str(8); push(o.say, x); }
 	}
 	cmcp_writej(KGY_F, o);
 	return kgy_out();
 };
 // 跑一条自己写的命令：只认存好的编号
 P.kg_run = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用命令');
-	if (conf().allow_shell === false) die('命令行在路由器上关掉了');
+	if (ROLE != 'owner') die('仅主账号可以使用命令');
+	if (conf().allow_shell === false) die('路由器已关闭命令行');
 	let x = kgy_rd(KGY_CMD)['' + (a?.id ?? '')];
-	if (!x) die('这条命令没有了 重新加一次');
-	if (x.ask !== false && a?.ok !== true) die('这条命令每次要先问你');
+	if (!x) die('命令已不存在 请重新添加');
+	if (x.ask !== false && a?.ok !== true) die('这条命令每次需要确认');
 	sh('logger -t cmcp ' + shq('かぐや 执行命令：' + x.n));
 	let has_to = length(trim(sh('command -v timeout').out)) > 0, r = sh(has_to ? 'timeout 60 sh -c ' + shq(x.c) : 'sh -c ' + shq(x.c));
 	let out = ai_mask(join(' ', split(r.out ?? '', '\0')));

@@ -11,16 +11,16 @@ function chat_id() {
 }
 function chat_post(url, b, tmo) {
 	let tf = trim(sh('mktemp /tmp/cmcp_chat.XXXXXX').out);
-	if (!re_all(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	if (!re_all(tf, /^\/tmp\/cmcp_chat\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件');
 	writefile(tf, sprintf('%J', b));
 	let r = sh(sprintf("curl -s -m %d -X POST -H 'Content-Type: application/json' --data-binary @%s %s; rm -f %s", tmo ?? 15, tf, shq(url + '/api/chat'), tf));
 	let o = null; try { o = json(r.out); } catch (e) {}
-	if (type(o) != 'object') die('连不上开发者那边（官网），检查一下路由器能不能上网，稍后再试');
+	if (type(o) != 'object') die('无法连接官网 请确认路由器可以上网后重试');
 	return o;
 }
 P.chat = function(a) {
 	let op = '' + (a?.op ?? 'get');
-	if (index(['get', 'send', 'img', 'peek', 'up', 'recall'], op) < 0) die('不认识的操作');
+	if (index(['get', 'send', 'img', 'peek', 'up', 'recall'], op) < 0) die('不支持的操作');
 	let id = chat_id();
 	if (!id) {
 		// 自建版还没说过话：看的时候不建身份，发第一条时才建
@@ -28,12 +28,12 @@ P.chat = function(a) {
 		let hub = CL.ann_hub();
 		let host = trim(readfile('/proc/sys/kernel/hostname') ?? '') || 'OpenWrt', model = trim(readfile('/tmp/sysinfo/model') ?? '');
 		let r = chat_post(hub, { op: 'anon', name: substr(host, 0, 40), model: substr(model, 0, 60) }, 15);
-		if (!re_all(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '开不了对话，稍后再试');
+		if (!re_all(r.cid ?? '', /^[a-z2-9]{12}$/)) die(r.error ?? '无法打开对话 请稍后重试');
 		writefile(CHAT_CONF + '.tmp', sprintf('%J', { cid: r.cid, ckey: r.ckey, hub, at: time() }));
 		sh('chmod 600 ' + shq(CHAT_CONF + '.tmp'));
 		rename(CHAT_CONF + '.tmp', CHAT_CONF);
 		id = chat_id();
-		if (!id) die('开不了对话，稍后再试');
+		if (!id) die('无法打开对话 请稍后重试');
 	}
 	let b = { op: op == 'peek' ? 'get' : op };
 	for (let k in id.auth) b[k] = id.auth[k];
@@ -112,13 +112,13 @@ P.notices_seen = function(a) {
 	let s = nt_seen(), ch = false, t = +(a?.t ?? 0), lim = time() * 1000 + 60000;
 	if (t > s.t) { s.t = t > lim ? lim : t; ch = true; }
 	let id = '' + (a?.pop ?? '');
-	if (length(id)) { if (!re_all(id, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
+	if (length(id)) { if (!re_all(id, /^[a-z2-9]{10}$/)) die('公告编号无效'); if (index(s.pop, id) < 0) { push(s.pop, id); s.pop = slice(s.pop, -50); ch = true; } }
 	// 6.0 第 93 项：重要公告点了「知道了」，从通知页的「待处理」移到下面的时间线
 	let ak = '' + (a?.ack ?? '');
-	if (length(ak)) { if (!re_all(ak, /^[a-z2-9]{10}$/)) die('公告编号不对'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
+	if (length(ak)) { if (!re_all(ak, /^[a-z2-9]{10}$/)) die('公告编号无效'); if (index(s.ack, ak) < 0) { push(s.ack, ak); s.ack = slice(s.ack, -50); ch = true; } }
 	// 6.0 第 85 项：这个新版本已经弹过（每个版本只弹一次；换手机、清缓存也不再弹）。不算「看了公告」，不上报
 	let uv = '' + (a?.upd ?? ''), wr = ch;
-	if (length(uv)) { if (!re_all(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号不对'); if (s.upd != uv) { s.upd = uv; wr = true; } }
+	if (length(uv)) { if (!re_all(uv, /^[0-9]+(\.[0-9]+){1,3}$/)) die('版本号无效'); if (s.upd != uv) { s.upd = uv; wr = true; } }
 	if (wr) writefile(NT_SEEN, sprintf('%J', s));
 	// 公告统计（5.0）：告诉开发者「这台点开看了哪几条」（匿名编号；后台发，不等它）
 	if (ch) {
@@ -176,7 +176,7 @@ function px_nodes(id) {
 	return { cur: cur && cur != 'nil' ? cur : '', list };
 }
 function px_name(id) { return { openclash: 'OpenClash', nikki: 'Nikki', passwall: 'PassWall', passwall2: 'PassWall2', homeproxy: 'HomeProxy', shadowsocksr: 'SSR Plus+' }[id] ?? id; }
-function px_check(id) { if (!PXN[id] || !stat('/etc/init.d/' + id)) die('路由器上没有装 ' + px_name(id)); }
+function px_check(id) { if (!PXN[id] || !stat('/etc/init.d/' + id)) die('路由器未安装 ' + px_name(id)); }
 // 状态：装了哪些、正在用哪个；不是 Clash 内核的插件顺便带上当前节点
 P.px = function() {
 	let j = px_detect(), a = j.active;
@@ -188,17 +188,17 @@ P.px = function() {
 	}
 	return j;
 };
-P.px_nodes = function(a) { px_check(a?.id); let n = px_nodes(a.id); if (!n) die(a.id == 'homeproxy' && px_hp_custom(require('uci').cursor()) ? 'HomeProxy 用的是自定义路由：节点在它的原版页面里换' : px_name(a.id) + ' 的节点在它自己的控制面板里管理'); return n; };
+P.px_nodes = function(a) { px_check(a?.id); let n = px_nodes(a.id); if (!n) die(a.id == 'homeproxy' && px_hp_custom(require('uci').cursor()) ? 'HomeProxy 使用自定义路由 请在原版页面中切换节点' : px_name(a.id) + ' 的节点请在它的控制面板中管理'); return n; };
 // 切换节点：改设置、重启插件（后台重启，马上返回；断网十几秒）
 P.px_set = function(a) {
 	px_check(a?.id);
 	let d = PXN[a.id], n = px_nodes(a.id);
-	if (!n) die('这个插件不能在这里切换节点');
+	if (!n) die('这个插件不支持在这里切换节点');
 	let ok = false; for (let x in n.list) if (x.id == a.node) ok = true;
-	if (!ok) die('没有这个节点');
+	if (!ok) die('节点不存在');
 	let c = require('uci').cursor(); c.load(d.cfg);
 	let cs = px_sec(c, d.cfg, d.cur[0]);
-	if (!cs) die('读不到 ' + px_name(a.id) + ' 的设置');
+	if (!cs) die('读取失败 ' + px_name(a.id) + ' 的设置');
 	c.set(d.cfg, cs, px_curopt(c, d, cs), a.node); c.commit(d.cfg);
 	sh('( sleep 1; /etc/init.d/' + a.id + ' restart ) >/dev/null 2>&1 </dev/null &');
 	return { ok: true };
@@ -208,14 +208,14 @@ P.px_ctl = function(a) {
 	px_check(a?.id);
 	let d = PXN[a.id], op = a.op;
 	if (op == 'enable' || op == 'disable') {
-		if (!d.en) die(px_name(a.id) + ' 没有总开关：选好节点就开着，在它自己的页面里停用');
+		if (!d.en) die(px_name(a.id) + ' 没有总开关 选择节点后即为开启 请在原版页面中停用');
 		let c = require('uci').cursor(); c.load(d.cfg);
 		let cs = px_sec(c, d.cfg, d.en[0]);
-		if (!cs) die('读不到 ' + px_name(a.id) + ' 的设置');
+		if (!cs) die('读取失败 ' + px_name(a.id) + ' 的设置');
 		c.set(d.cfg, cs, d.en[1], op == 'enable' ? '1' : '0'); c.commit(d.cfg);
 		op = op == 'enable' ? 'restart' : 'stop';
 	}
-	if (!(op in ['start', 'stop', 'restart'])) die('不支持的操作：' + op);
+	if (!(op in ['start', 'stop', 'restart'])) die('不支持的操作 ' + op);
 	sh('( sleep 1; /etc/init.d/' + a.id + ' ' + op + ' ) >/dev/null 2>&1 </dev/null &');
 	sh('rm -f /tmp/cmcp_px.json');
 	return { ok: true };

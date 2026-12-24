@@ -28,10 +28,10 @@ function handle(m, p) {
 	if (m === 'usage_ips') return p.v === IPS.v ? { v: IPS.v, same: true } : IPS;
 	if (m === 'usage_get') {
 		const d = { ...S.d, owner: S.role !== 'sub', devs: S.d.on ? DEVS() : [] };
-		if (p.mac) { if (!d.devs.some((x) => x.mac === p.mac)) { const e = new Error('没有这台设备的记录'); throw e; } d.det = DET(p.mac, S.apps); }
+		if (p.mac) { if (!d.devs.some((x) => x.mac === p.mac)) { const e = new Error('设备不存在的记录'); throw e; } d.det = DET(p.mac, S.apps); }
 		return d;
 	}
-	if (m === 'usage_set') { if (S.role === 'sub') throw new Error('只有主账号能开关上网统计'); S.d.on = !!p.on; S.d.at = Math.floor(Date.now() / 1000); return handle('usage_get', {}); }
+	if (m === 'usage_set') { if (S.role === 'sub') throw new Error('仅主账号可以开关上网统计'); S.d.on = !!p.on; S.d.at = Math.floor(Date.now() / 1000); return handle('usage_get', {}); }
 	if (m === 'oaf_get') return S.oafAvail ? { kind: null, avail: true } : { kind: null, avail: false };
 	if (m === 'store_list') return { list: [], total: 0, age: 100, free: 1e7, feeds: [], istore: false };
 	return mock.respond(m, p);
@@ -67,7 +67,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		await page.screenshot({ path: path.join(SHOT, `usage-off-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('[data-uson]'); await W(500);
 		const cf = await txt('.modal:last-of-type');
-		ok('打开前确认：写清会记全家访问的网址、只存今天、在内存里、不上传、DNS 停不到 1 秒' + T, /打开上网统计/.test(cf) && /全家每台设备访问的网址/.test(cf) && /只存今天/.test(cf) && /不上传/.test(cf) && /停不到 1 秒/.test(cf), cf);
+		ok('打开前确认：写清会记全家访问的网址、只存今天、在内存里、不上传、DNS 停不到 1 秒' + T, /开启上网统计/.test(cf) && /全家每台设备访问的网址/.test(cf) && /只存今天/.test(cf) && /不上传/.test(cf) && /停不到 1 秒/.test(cf), cf);
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `usage-confirm-${w}.png`) });
 		await page.locator('.modal').last().locator('button:has-text("取消")').click(); await W(400);
 		ok('点取消：不打开' + T, !S.calls.some((c) => c.m === 'usage_set'));
@@ -79,15 +79,15 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('列表：名字、在线多久、流量、最常用的 App（对照网址表）' + T, /小明的 iPad/.test(rows[0]) && /在线 3 小时 5 分钟/.test(rows[0]) && /2\.3 GB/.test(rows[0]) && /哔哩哔哩/.test(rows[0]) && /妈妈的手机/.test(rows[1]) && /抖音、微博、哔哩哔哩/.test(rows[1]), rows.join(' | '));
 		ok('没名字的设备写 MAC；没流量不写 0' + T, rows[2].includes(TV) && /在线 2 分钟/.test(rows[2]) && !/0 B/.test(rows[2]), rows[2]);
 		ok('「今天」「记录中」、几点更新' + T, /今天/.test(b) && /记录中/.test(b) && /\d\d:\d\d 更新/.test(b));
-		ok('没装应用过滤：扩展插件「识别更准确」+「装应用过滤」' + T, /扩展插件/.test(b) && /识别更准确/.test(b) && (await page.locator('[data-usoaf]').textContent()) === '装应用过滤');
-		ok('主账号有「关掉上网统计」' + T, (await page.locator('[data-usoff]').count()) === 1);
+		ok('未安安装应用过滤：扩展插件「识别更准确」+「安装应用过滤」' + T, /扩展插件/.test(b) && /识别更准确/.test(b) && (await page.locator('[data-usoaf]').textContent()) === '安装应用过滤');
+		ok('主账号有「关闭上网统计」' + T, (await page.locator('[data-usoff]').count()) === 1);
 		const o1 = await overlap(page, '#usBody *'), s1 = await sw();
 		ok('列表不超出、不横向滚动' + T, !o1 && s1 <= w + 1, o1 + ' 宽' + s1);
 		ok('列表一行的名字和说明不换行（截断）' + T, await page.$$eval('[data-usdev] .ell', (l) => l.every((e) => e.scrollHeight <= e.clientHeight + 2)));
 		await page.screenshot({ path: path.join(SHOT, `usage-list-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
-		// 3. 扩展插件：软件源里没有 → 写原因；有 → 去软件中心
+		// 3. 扩展插件 软件源中没有 → 写原因；有 → 打开软件中心
 		S.oafAvail = false; await page.click('[data-usoaf]'); await W(700);
-		ok('装不了应用过滤：说清原因（软件源里没有）' + T, /软件源里没有应用过滤/.test(await txt('#toast')));
+		ok('装不了应用过滤：说清原因（软件源中没有）' + T, /软件源中没有应用过滤/.test(await txt('#toast')));
 		S.oafAvail = true; await page.click('[data-usoaf]'); await W(900);
 		ok('能装：打开软件中心、搜 luci-app-oaf' + T, (await page.inputValue('#stFilter').catch(() => '')) === 'luci-app-oaf' && /软件中心/.test(await txt('#pageTitle')));
 		await goU();
@@ -111,7 +111,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		await page.click('.modal [data-ust="site"]'); await W(300);
 		md = await txt('.modal [data-usp="site"]');
 		ok('网站：按主域名合并（weibo.com、weibo.cn 分开）、表里没有的也列出' + T, /douyin\.com\s*42 分钟/.test(md) && /weibo\.com\s*25 分钟/.test(md) && /weibo\.cn\s*12 分钟/.test(md) && /example\.org\s*3 分钟 · 4\.0 KB/.test(md), md);
-		ok('没对上网址的地址：收起来，写几个' + T, /没对上网址的地址 5 个/.test(md) && !(await page.locator('.modal .usx').evaluate((e) => e.open)));
+		ok('没对上网址的地址：收起来，写几个' + T, /未匹配网址的地址 5 个/.test(md) && !(await page.locator('.modal .usx').evaluate((e) => e.open)));
 		await page.locator('.modal .usx summary').click(); await W(300);
 		md = await txt('.modal .usx');
 		ok('按服务器地址认公司（IPv4、IPv6 都认）：Telegram 2 个地址、谷歌、苹果；认不出的原样列在后面' + T, /Telegram 2 个地址\s*20 分钟 · 7\.0 MB/.test(md) && /谷歌和 YouTube 1 个地址/.test(md) && /苹果 1 个地址/.test(md) && /2408:8000::1/.test(md) && !/149\.154/.test(md) && md.indexOf('2408:8000::1') > md.indexOf('苹果'), md);
@@ -144,19 +144,19 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		S.d.hw = true; S.d.dns = false; S.d.why = 'Nikki 接管了 DNS，dnsmasq 看不到查询';
 		await goU();
 		b = await txt('#usBody');
-		ok('开着硬件加速：提示流量数不全' + T, /开着硬件加速：流量和时长可能偏少/.test(b));
-		ok('记不了网站：写原因（装了应用过滤不说 App 认不全）' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询：记不了网站/.test(b) && !/App 也认不全/.test(b), b);
+		ok('开着硬件加速：提示流量数不全' + T, /已开启硬件加速 流量和时长可能偏少/.test(b));
+		ok('记不了网站：写原因（装了应用过滤不说 App 认不全）' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询 无法记录网站/.test(b) && !/App 也认不全/.test(b), b);
 		await page.screenshot({ path: path.join(SHOT, `usage-notes-${w}${dark ? '-dark' : ''}.png`) });
 		// 7. 关掉
 		await page.click('[data-usoff]'); await W(400);
-		ok('关掉前确认：今天的记录会删掉' + T, /关掉上网统计/.test(await txt('.modal:last-of-type')) && /今天的记录会删掉/.test(await txt('.modal:last-of-type')));
+		ok('关掉前确认：今天的记录会删掉' + T, /关闭上网统计/.test(await txt('.modal:last-of-type')) && /今天的记录会删掉/.test(await txt('.modal:last-of-type')));
 		await page.locator('.modal').last().locator('button:has-text("关掉")').click(); await W(1500);
 		ok('关掉后回到「没打开」' + T, S.calls.some((c) => c.m === 'usage_set' && c.p.on === false) && /没打开/.test(await txt('#usBody')));
 		// 8. 没打开、记不了网站、识别软件正在进行
 		S.d.oaf = null; S.d.busy = true;
 		await goU();
 		b = await txt('#usBody');
-		ok('没打开时就告诉他记不了网站和原因，App 也认不全' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询：记不了网站 App 也认不全，流量照常/.test(b), b);
+		ok('没打开时就告诉他记不了网站和原因，App 也认不全' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询 无法记录网站 识别的 App 不完整 流量正常统计/.test(b), b);
 		ok('识别软件正在进行：写出来，打开按钮不能点' + T, /识别软件正在进行/.test(b) && !(await page.locator('[data-uson]').isEnabled()));
 		await page.screenshot({ path: path.join(SHOT, `usage-offwarn-${w}${dark ? '-dark' : ''}.png`) });
 		await ctx.close();
@@ -178,7 +178,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 			ok('家人：看得到设备，没有打开 / 关掉 / 扩展插件', (await page.locator('[data-usdev]').count()) === 3 && (await page.locator('[data-usoff], [data-uson], [data-usoaf]').count()) === 0, b.slice(0, 200));
 			S.d.on = false;
 			await page.click("#statusPill"); await W(1300);
-			ok('家人：主账号还没打开时只写一句', /主账号还没打开上网统计/.test(await page.textContent('#usBody')) && (await page.locator('[data-uson]').count()) === 0);
+			ok('家人：主账号还没打开时只写一句', /主账号未开启上网统计/.test(await page.textContent('#usBody')) && (await page.locator('[data-uson]').count()) === 0);
 		}
 		await ctx.close();
 	}

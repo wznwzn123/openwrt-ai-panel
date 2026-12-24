@@ -39,18 +39,18 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript((t) => { localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
 		await page.goto('http://localhost:8191/panel/?p=more'); await W(5500);
-		ok('系统操作：「检查更新」下面有「修复面板」，右边写改过几个' + T, /修复面板/.test(await page.textContent('[data-t="repair"]')) && (await page.textContent('#repairState')) === '2 个文件被改过', await page.textContent('#repairState'));
+		ok('系统操作：「检查更新」下面有「修复面板」，右边写改过几个' + T, /修复面板/.test(await page.textContent('[data-t="repair"]')) && (await page.textContent('#repairState')) === '2 个文件被修改', await page.textContent('#repairState'));
 		await page.locator('[data-t="repair"]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `repair-${tag}-01-row.png`) });
 		await page.click('[data-t="repair"]'); await W(900);
 		let t = await page.textContent('.modal');
-		ok('修复页：改过几个、多久前查的、每个文件的路径和怎么了' + T, /面板自己的程序被改过 2 个/.test(t) && /前查的/.test(t) && /usr\/sbin\/cmcp-watchdog/.test(t) && /改过/.test(t) && /被删了/.test(t), t.slice(0, 200));
-		ok('修复页：存过的改动和位置' + T, /存过的改动 1 个/.test(t) && /\/etc\/claude-mcp\/modified\//.test(t), t);
+		ok('修复页：改过几个、多久前查的、每个文件的路径和怎么了' + T, /面板程序被修改 2 个/.test(t) && /前查的/.test(t) && /usr\/sbin\/cmcp-watchdog/.test(t) && /改过/.test(t) && /被删了/.test(t), t.slice(0, 200));
+		ok('修复页：存过的改动和位置' + T, /已保存的修改 1 个/.test(t) && /\/etc\/claude-mcp\/modified\//.test(t), t);
 		ok('「被删了」不折行' + T, await page.evaluate(() => [...document.querySelectorAll('.modal .kv b')].every((b) => { const r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const lines = new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; return lines === 1 && r.right <= innerWidth - 8; })));
 		ok('修复页不溢出、按钮不截断' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-02-sheet.png`) });
 		await page.click('.modal [data-go]'); await W(700);
 		t = await page.textContent('.modal');
-		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 再装回补丁/.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不会断网/.test(t), t);
+		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 并重新安装补丁 /.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不会断网/.test(t), t);
 		ok('确认框按钮写「开始修复」' + T, /开始修复/.test(t));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-03-confirm.png`) });
 		S.seq = [{ state: 'downloading', msg: '正在下载 v6.2.0 原版' }, { state: 'installing', msg: '正在换回 v6.2.0 原版' }, { state: 'done', msg: '面板修好了：换回了 v6.2.0 原版', to: '6.2.0' }];
@@ -66,19 +66,19 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		// 通知页「待处理」
 		await page.goto('http://localhost:8191/panel/?p=notice'); await W(5000);
 		const pin = await page.textContent('#ntPin');
-		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被改过：cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /是哪些/.test(pin), pin.slice(0, 300));
+		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被修改 cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /是哪些/.test(pin), pin.slice(0, 300));
 		ok('改过文件不算出问题：顶上照样写运行正常' + T, !/面板文件被改过/.test(await page.textContent('#ntHead')), await page.textContent('#ntHead'));
 		ok('待处理卡片不溢出' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-06-pending.png`) });
 		await page.locator('#ntPin .ntact', { hasText: '面板文件被改过' }).locator('button', { hasText: '是哪些' }).click(); await W(900);
-		ok('待处理点「是哪些」：打开修复页' + T, /面板自己的程序被改过 2 个/.test(await page.textContent('.modal')));
+		ok('待处理点「是哪些」：打开修复页' + T, /面板程序被修改 2 个/.test(await page.textContent('.modal')));
 		await page.keyboard.press('Escape').catch(() => {}); await page.click('.modal [data-v="close"]').catch(() => {}); await W(400);
 		// 没改过
 		S.files = NONE();
 		await page.goto('http://localhost:8191/panel/?p=more'); await W(5500);
 		ok('没改过：「修复面板」右边不写字' + T, (await page.textContent('#repairState')) === '');
 		await page.click('[data-t="repair"]'); await W(900);
-		ok('没改过：修复页写「面板的程序都是原版」，照样能点修复' + T, /面板的程序都是原版/.test(await page.textContent('.modal')) && await page.isVisible('.modal [data-go]'));
+		ok('没改过：修复页写「面板程序均为原版」，照样能点修复' + T, /面板程序均为原版/.test(await page.textContent('.modal')) && await page.isVisible('.modal [data-go]'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-07-clean.png`) });
 		await page.click('.modal [data-go]'); await W(600);
 		ok('没改过的确认框不列文件' + T, !/被改过的/.test(await page.textContent('.modal')));

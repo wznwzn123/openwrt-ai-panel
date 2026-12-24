@@ -19,7 +19,7 @@ function app_pm() {
 function app_title(n) {
 	let m = re_all(n, /^luci-(app|theme)-(.+)$/);
 	if (!m) return n;
-	if (m[1] == 'theme') return '主题：' + m[2];
+	if (m[1] == 'theme') return '主题 ' + m[2];
 	return APP_NAME[m[2]] ?? m[2];
 }
 // 读 opkg 的 status / apk 的 installed：每个包一段，空行分开
@@ -77,7 +77,7 @@ function app_scan() {
 // 能不能卸：不能的话说原因
 function app_protect(n, x) {
 	if (match(n, APP_CORE)) return '系统组件';
-	if (n == 'cloudflared' && !stat(ETC + '/local') && (stat(ETC + '/tunnel_token') || stat(ETC + '/hub.conf'))) return '面板远程访问要用';
+	if (n == 'cloudflared' && !stat(ETC + '/local') && (stat(ETC + '/tunnel_token') || stat(ETC + '/hub.conf'))) return '面板远程访问正在使用';
 	if (x?.rom) return '固件自带';
 	return null;
 }
@@ -98,17 +98,17 @@ P.app_list = function() {
 };
 // 卸载（只有主账号）：opkg 顺便卸掉只为它装的依赖；卸完清原版后台的菜单缓存
 P.app_remove = function(a) {
-	if (ROLE == 'sub') die('只有主账号能卸载');
+	if (ROLE == 'sub') die('仅主账号可以卸载');
 	if (a?.confirm != 'REMOVE') die('需要确认');
 	let n = '' + (a?.name ?? '');
-	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名不对');
+	if (!re_n(n, /^[A-Za-z0-9_.+-]+$/, 1, 80)) die('包名无效');
 	let r = app_scan(), x = null;
 	for (let y in r.list) if (y.name == n) x = y;
-	if (!x) die('没有装「' + n + '」');
+	if (!x) die('未安装「' + n + '」');
 	let no = app_protect(n, x);
-	if (no) die('「' + app_title(n) + '」不能卸：' + no);
+	if (no) die('「' + app_title(n) + '」不能卸载 ' + no);
 	let us = filter(x.users, (u) => u != n);
-	if (length(us)) die('被' + join('、', map(slice(us, 0, 5), app_title)) + (length(us) > 5 ? ' 等 ' + length(us) + ' 个' : '') + '使用，先卸它们');
+	if (length(us)) die('被' + join('、', map(slice(us, 0, 5), app_title)) + (length(us) > 5 ? ' 等 ' + length(us) + ' 个' : '') + '使用 请先卸载它们');
 	let f0 = match(sh('df -k /overlay 2>/dev/null | awk \'NR==2 { print $4 }\'').out, /(\d+)/);
 	// iStore 装的应用（app-meta-*）交给 is-opkg 卸，它会把为这个应用装的东西一起卸掉
 	let isapp = !!match(n, /^app-meta-/) && (getenv('CMCP_STORE_ISTORE') == '1' || (getenv('CMCP_STORE_ISTORE') == null && length(trim(sh('command -v is-opkg').out)) > 0));
@@ -116,7 +116,7 @@ P.app_remove = function(a) {
 	let o;
 	if (getenv('CMCP_APPS_RUN')) { writefile(getenv('CMCP_APPS_RUN'), cmd + '\n'); o = { code: +(getenv('CMCP_APPS_RC') ?? 0), out: getenv('CMCP_APPS_OUT') ?? '' }; }
 	else o = sh(cmd + ' 2>&1');
-	if (o.code != 0) die('卸载没成功：' + substr(trim(o.out ?? ''), -300));
+	if (o.code != 0) die('卸载失败 ' + substr(trim(o.out ?? ''), -300));
 	sh('rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null; logger -t claude-mcp ' + shq('面板里卸载了 ' + n));
 	let f1 = match(sh('df -k /overlay 2>/dev/null | awk \'NR==2 { print $4 }\'').out, /(\d+)/);
 	return { ok: true, name: n, title: app_title(n), freed: f0 && f1 ? max(0, +f1[1] - +f0[1]) : null };
@@ -128,7 +128,7 @@ T.packages = function(a) {
 		let r = app_scan(), x = null;
 		for (let y in r.list) if (y.name == a.name) x = y;
 		let no = app_protect(a.name, x);
-		if (no) die('不能卸载 ' + a.name + '：' + no);
+		if (no) die('不能卸载 ' + a.name + ' ' + no);
 	}
 	return APP_PK0(a);
 };

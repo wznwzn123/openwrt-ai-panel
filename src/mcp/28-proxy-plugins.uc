@@ -25,24 +25,24 @@ function fb_updfail() {
 	if (!u || time() - u.first > 30 * 86400) return '';
 	let l = trim(readfile(ETC + '/upd_fail.log') ?? '');
 	if (length(l) > 800) l = '…' + substr(l, -800);
-	return '\n更新没装上：v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
+	return '\n更新安装失败 v' + u.v + ' · ' + u.n + ' 次 · ' + u.why + (length(l) ? '\n' + l : '');
 }
 // 12/06 面板程序文件被改过（看门狗每小时核对的结果）：排查「面板出怪问题」时先看这个，只列路径
 function fb_files() {
 	let f = files_state();
-	return f.n ? '\n面板文件改过 ' + f.n + ' 个：' + join('、', map(slice(f.files, 0, 6), (x) => replace('' + x.f, /^.*\//, '') + (x.w == 'missing' ? '（被删了）' : ''))) : '';
+	return f.n ? '\n面板文件被修改 ' + f.n + ' 个 ' + join('、', map(slice(f.files, 0, 6), (x) => replace('' + x.f, /^.*\//, '') + (x.w == 'missing' ? '（已删除）' : ''))) : '';
 }
 function fb_diag() {
 	let v = {}, px = px_detect(), mem = readfile('/proc/meminfo') ?? '';
 	for (let l in split(readfile('/etc/claude-mcp/version') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) v[m[1]] = m[2]; }
-	let pl = []; for (let x in px.list ?? []) push(pl, x.name + (x.id == px.active ? '（正在用）' : '') + (x.running ? '' : x.enabled ? '·没在跑' : '·关着'));
+	let pl = []; for (let x in px.list ?? []) push(pl, x.name + (x.id == px.active ? '（正在使用）' : '') + (x.running ? '' : x.enabled ? '·未运行' : '·关着'));
 	return join('\n', [
-		'面板版本：' + (v.VER ?? '未知') + ' · ' + (v.CODE ?? ''),
-		'型号：' + trim(readfile('/tmp/sysinfo/model') ?? readfile('/proc/device-tree/model') ?? '未知'),
-		'固件：' + (match(readfile('/etc/openwrt_release') ?? '', /DISTRIB_DESCRIPTION='([^']*)'/)?.[1] ?? '未知'),
-		'代理插件：' + (length(pl) ? join('、', pl) : '没装'),
-		'可用内存：' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
-		'已运行：' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
+		'面板版本 ' + (v.VER ?? '未知') + ' · ' + (v.CODE ?? ''),
+		'型号 ' + trim(readfile('/tmp/sysinfo/model') ?? readfile('/proc/device-tree/model') ?? '未知'),
+		'固件 ' + (match(readfile('/etc/openwrt_release') ?? '', /DISTRIB_DESCRIPTION='([^']*)'/)?.[1] ?? '未知'),
+		'代理插件 ' + (length(pl) ? join('、', pl) : '未安装'),
+		'可用内存 ' + int(+(match(mem, /MemAvailable:\s+(\d+)/)?.[1] ?? 0) / 1024) + ' MB',
+		'已运行 ' + int(+split(readfile('/proc/uptime') ?? '0', ' ')[0] / 3600) + ' 小时',
 	]) + fb_files() + fb_updfail();
 }
 /* 反馈的编号（托管服务给的）：存在路由器上，用来查开发者的回复 */
@@ -55,8 +55,8 @@ function fb_track(code) { let h = hub_conf(true)?.HUB ?? ''; return re_all(h, /^
 function fb_codes() { let l = null; try { l = json(readfile(FB_CODES) ?? '[]'); } catch (e) {} return type(l) == 'array' ? filter(l, (x) => type(x) == 'object' && re_all(x.code ?? '', /^[a-z2-9]{8}$/)) : []; }
 P.feedback = function(a) {
 	let text = trim('' + (a?.text ?? '')), contact = trim('' + (a?.contact ?? ''));
-	if (length(text) < 4) die('写几句遇到的问题或者建议吧');
-	if (length(text) > 2000) die('写得太长了，2000 字以内');
+	if (length(text) < 4) die('请输入问题或建议');
+	if (length(text) > 2000) die('内容过长 最多 2000 字');
 	let diag = a?.diag ? fb_diag() : '';
 	// 截图：手机上已经压缩成 JPEG，最多 3 张、每张 1.5MB 以内
 	let imgs = [];
@@ -65,7 +65,7 @@ P.feedback = function(a) {
 	}
 	if (hub_conf(true)?.HUB) {
 		// 6.0 第 67 项：托管版的反馈要是登录着官网账号的手机发的（处理进度发到这个账号的邮箱）；用应急登录码进来的不行
-		if (NEED_DEV && !fb_uid()) die('先从官网打开面板（登录官网账号）再反馈：用应急登录码进来的手机不能发反馈');
+		if (NEED_DEV && !fb_uid()) die('请先从官网打开面板再反馈 使用应急登录码登录的手机不能发送反馈');
 		let files = type(a?.files) == 'array' ? filter(map(slice(a.files, 0, 5), (x) => '' + x), (x) => re_all(x, /^[a-z2-9]{16}$/)) : [];
 		let o = hub_call('/api/dev/feedback', { uid: fb_uid(), text, contact: substr(contact, 0, 80), diag, images: imgs, files }, 60);
 		// 托管服务给的编号存在路由器上：开发者回复以后，打开面板时能看到（不用邮箱）
@@ -79,7 +79,7 @@ P.feedback = function(a) {
 		return { ok: true, sent: 'hub', images: length(imgs), code: ok ? uc(o.code) : null, track: ok ? fb_track(o.code) : null, note: type(o.mailNote) == 'string' ? substr(o.mailNote, 0, 120) : null };
 	}
 	// 自建版：没有开通中心，带着内容去 GitHub 提
-	let body = text + (contact ? '\n\n联系方式：' + contact : '') + (diag ? '\n\n---\n' + diag : '');
+	let body = text + (contact ? '\n\n联系方式 ' + contact : '') + (diag ? '\n\n---\n' + diag : '');
 	return { ok: true, sent: 'github', url: 'https://github.com/wznwzn123/openwrt-ai-panel/issues/new?title=' + CL.enc('[反馈] ' + substr(replace(text, /\s+/g, ' '), 0, 40)) + '&body=' + CL.enc(body) };
 };
 /* 我的反馈：一次问托管服务这台路由器发过的反馈（最近 90 天、最多 10 条），带进度、说明、完整记录。
@@ -109,7 +109,7 @@ P.fb_replies = function(a) {
 // 看过了：记下看到哪一次更新（看过的不再弹窗；列表里还在）
 P.fb_seen = function(a) {
 	let code = lc('' + (a?.code ?? '')), upd = +(a?.updated ?? 0), l = fb_codes(), hit = false;
-	if (!re_all(code, /^[a-z2-9]{8}$/)) die('编号不对');
+	if (!re_all(code, /^[a-z2-9]{8}$/)) die('编号无效');
 	for (let x in l) if (x.code == code) { x.seen = upd; hit = true; }
 	if (!hit) push(l, { code, at: time(), seen: upd });
 	writefile(FB_CODES, sprintf('%J', slice(l, -30)));

@@ -61,7 +61,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.click('#menuBtn'); await W(400); await page.click('#sidenav > button[data-p="main"]'); await W(1500);
 		ok('从侧边栏回到首页', (await page.textContent('#pageTitle')) === '首页' && await page.isVisible('#mLive'));
 		down = true; await W(5000);
-		ok('连不上路由器：首页显示提示', await page.isVisible('#mOffBox') && /连不上路由器/.test(await page.textContent('#mOffBox')), await page.textContent('#mOffBox'));
+		ok('无法连接路由器：首页显示提示', await page.isVisible('#mOffBox') && /无法连接路由器/.test(await page.textContent('#mOffBox')), await page.textContent('#mOffBox'));
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'main-off.png') });
 		down = false; await W(5000);
 		ok('恢复后提示自动消失', !(await page.isVisible('#mOffBox')));

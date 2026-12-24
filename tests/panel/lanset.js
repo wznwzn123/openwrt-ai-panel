@@ -1,5 +1,5 @@
 // 6.0 第 25 项（面板）：局域网设置——路由器地址、子网掩码（子账号只读）、DHCP 开关 / 范围 / 租期（分段开关）；
-// 改路由器地址时范围跟着搬到新网段；保存前确认（改地址、关 DHCP 是危险操作）；用旧地址在家里打开的弹「去新地址点保留」；
+// 修改路由器地址时范围跟着搬到新网段；保存前确认（改地址、关 DHCP 是危险操作）；用旧地址在家里打开的弹「去新地址点保留」；
 // 新地址上带 #ngkeep=编号 打开：不用登录直接问保不保留；菜单里有这一页
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -17,7 +17,7 @@ function handle(m, p) {
 	if (m === 'lanset_set') return { changed: true, token: 'abcdefgh23456789', wait: 90, ip: p.ip && p.ip !== S.d.ip ? p.ip : null, port: 906, moved: { host: 1, pf: 0 } };
 	if (m === 'net_confirm') return { ok: true };
 	if (m === 'devices') return { devices: [{ mac: '00:11:22:33:44:55', ip: '192.168.1.20', name: '群晖', online: true }, { mac: '66:77:88:99:aa:bb', ip: '192.168.1.123', name: 'iPad', online: true }, { mac: 'cc:cc:cc:cc:cc:cc', ip: '192.168.1.124', name: '打印机', online: false }] };
-	if (m === 'lan_host_set') { if (p.op === 'add') S.d.hosts.push({ id: 'cmcp_h1', mac: p.mac, ip: p.ip, name: '', edit: true, black: false }); if (p.op === 'del') S.d.hosts = S.d.hosts.filter((x) => x.id !== p.id); if (p.op === 'edit') S.d.hosts.find((x) => x.id === p.id).ip = p.ip; return { changed: true, what: p.op === 'add' ? '「iPad」固定用 ' + p.ip : p.op === 'del' ? '去掉了「群晖」的固定地址' : '「群晖」改成固定用 ' + p.ip, hosts: S.d.hosts }; }
+	if (m === 'lan_host_set') { if (p.op === 'add') S.d.hosts.push({ id: 'cmcp_h1', mac: p.mac, ip: p.ip, name: '', edit: true, black: false }); if (p.op === 'del') S.d.hosts = S.d.hosts.filter((x) => x.id !== p.id); if (p.op === 'edit') S.d.hosts.find((x) => x.id === p.id).ip = p.ip; return { changed: true, what: p.op === 'add' ? '「iPad」固定用 ' + p.ip : p.op === 'del' ? '去掉了「群晖」的固定地址' : '「群晖」已改为固定 ' + p.ip, hosts: S.d.hosts }; }
 	if (m === 'lan_keep') { S.keep.push(p); return p.peek ? { left: 70, what: '局域网设置' } : { ok: true }; }
 	return mock.respond(m, p);
 }
@@ -48,10 +48,10 @@ const hidden = (page, sel) => page.locator(sel).evaluate((e) => e.classList.cont
 		await page.screenshot({ path: path.join(SHOT, `lanset-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		// 改地址：范围跟着搬
 		await page.fill('[data-ls="ip"]', '192.168.5.1'); await W(150);
-		ok('改路由器地址：地址范围跟着搬到新网段' + T, (await page.inputValue('[data-ls="from"]')) === '192.168.5.100' && (await page.inputValue('[data-ls="to"]')) === '192.168.5.249' && !(await hidden(page, '#lsBar')));
+		ok('修改路由器地址：地址范围跟着搬到新网段' + T, (await page.inputValue('[data-ls="from"]')) === '192.168.5.100' && (await page.inputValue('[data-ls="to"]')) === '192.168.5.249' && !(await hidden(page, '#lsBar')));
 		await page.click('#lsSave'); await W(400);
 		let m = page.locator('.modal').last();
-		ok('改地址前确认：标题「改路由器地址」，正文写断网、重连 Wi-Fi、面板新地址' + T, /改路由器地址/.test(await m.textContent()) && /重连 Wi-Fi/.test(await m.textContent()) && /http:\/\/192\.168\.5\.1:906/.test(await m.textContent()));
+		ok('改地址前确认：标题「修改路由器地址」，正文写断网、重连 Wi-Fi、面板新地址' + T, /修改路由器地址/.test(await m.textContent()) && /重连 Wi-Fi/.test(await m.textContent()) && /http:\/\/192\.168\.5\.1:906/.test(await m.textContent()));
 		await m.locator('[data-v="true"]').click(); await W(800);
 		const set = S.calls.filter((c) => c.m === 'lanset_set').pop();
 		ok('传给路由器：新地址、掩码、DHCP 范围、租期' + T, set && set.p.ip === '192.168.5.1' && set.p.mask === '255.255.255.0' && set.p.from === '192.168.5.100' && set.p.to === '192.168.5.249' && set.p.lease === '12h' && set.p.dhcp_on === true, JSON.stringify(set && set.p));
@@ -73,7 +73,7 @@ const hidden = (page, sel) => page.locator(sel).evaluate((e) => e.classList.cont
 		ok('添加：传 MAC、IP、设备名，提示结果，列表多一条' + T, hs && hs.p.op === 'add' && hs.p.mac === '66:77:88:99:aa:bb' && hs.p.ip === '192.168.1.60' && hs.p.name === 'iPad' && /固定用 192\.168\.1\.60/.test(await page.textContent('#toast')) && (await hr.count()) === 3 && (await page.textContent('#lsHN')) === '3');
 		await hr.nth(1).click(); await W(500);
 		hm = page.locator('.modal').last();
-		ok('不走代理要用的固定地址：删除按钮写原因、不能点' + T, /不能删：不走代理要用/.test(await hm.textContent()) && await hm.locator('[data-v="del"]').isDisabled());
+		ok('不走代理正在使用的固定地址：删除按钮写原因、不能点' + T, /不能删除 不走代理正在使用/.test(await hm.textContent()) && await hm.locator('[data-v="del"]').isDisabled());
 		await hm.locator('[data-h="ip"]').press('Escape').catch(() => {}); await page.locator('.modal').last().locator('[data-v="close"], .sheethead [data-v="close"]').first().click().catch(() => {}); await page.mouse.click(5, 5); await W(500);
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
 		await hr.nth(0).click(); await W(500);
@@ -104,7 +104,7 @@ const hidden = (page, sel) => page.locator(sel).evaluate((e) => e.classList.cont
 		// 子账号：路由器地址只读
 		S.d = D0({ owner: false });
 		await page.goto('http://localhost:8175/panel/?p=lanset'); await W(1500);
-		ok('子账号：路由器地址、掩码只读，写原因', (await page.getAttribute('[data-ls="ip"]', 'readonly')) !== null && /只有主账号能改/.test(await page.textContent('#lsBody')));
+		ok('子账号：路由器地址、掩码只读，写原因', (await page.getAttribute('[data-ls="ip"]', 'readonly')) !== null && /仅主账号可以修改/.test(await page.textContent('#lsBody')));
 		// 用旧地址在家里打开（测试里旧地址就是 localhost）
 		S.d = D0({ ip: 'localhost' });
 		await page.goto('http://localhost:8175/panel/?p=lanset'); await W(1500);
@@ -112,7 +112,7 @@ const hidden = (page, sel) => page.locator(sel).evaluate((e) => e.classList.cont
 		await page.click('#lsSave'); await W(400);
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(800);
 		const mv = page.locator('.modal[data-ng]');
-		ok('用旧地址打开的：弹「去新地址点保留」，按钮打开新地址（带编号）', /去新地址点「保留」/.test(await mv.textContent()) && (await mv.locator('a[data-go]').getAttribute('href')) === 'http://192.168.5.1:906/panel/#ngkeep=abcdefgh23456789');
+		ok('用旧地址打开的：弹「去新地址点保留」，按钮打开新地址（带编号）', /在新地址点按「保留」/.test(await mv.textContent()) && (await mv.locator('a[data-go]').getAttribute('href')) === 'http://192.168.5.1:906/panel/#ngkeep=abcdefgh23456789');
 		await page.screenshot({ path: path.join(SHOT, 'lanset-move-390.png') });
 		await ctx.close();
 		// 新地址上打开：不用登录直接问
@@ -121,11 +121,11 @@ const hidden = (page, sel) => page.locator(sel).evaluate((e) => e.classList.cont
 		S.keep = [];
 		await p2.goto('http://localhost:8175/panel/#ngkeep=abcdefgh23456789'); await W(1500);
 		const k = p2.locator('.modal[data-ng]');
-		ok('新地址上：没登录也弹「新地址能打开了，保留吗？」，倒数用路由器说的剩余秒数', (await k.count()) === 1 && /新地址能打开了，保留吗/.test(await k.textContent()) && /^(6\d|70)$/.test((await k.locator('[data-n]').textContent()).trim()));
+		ok('新地址上：没登录也弹「新地址可以打开 是否保留？」，倒数用路由器说的剩余秒数', (await k.count()) === 1 && /新地址能打开了，保留吗/.test(await k.textContent()) && /^(6\d|70)$/.test((await k.locator('[data-n]').textContent()).trim()));
 		ok('网址里的编号马上去掉', !/ngkeep/.test(await p2.evaluate(() => location.href)));
 		await p2.screenshot({ path: path.join(SHOT, 'lanset-newaddr-390.png') });
 		await k.locator('[data-keep]').click(); await W(800);
-		ok('点「保留」：凭编号告诉路由器，提示新地址', S.keep.some((x) => x.token === 'abcdefgh23456789' && !x.peek && !x.revert) && /已保留，路由器地址是 localhost/.test(await p2.textContent('#toast')));
+		ok('点「保留」：凭编号告诉路由器，提示新地址', S.keep.some((x) => x.token === 'abcdefgh23456789' && !x.peek && !x.revert) && /已保留 路由器地址是 localhost/.test(await p2.textContent('#toast')));
 		await c2.close();
 	}
 	{

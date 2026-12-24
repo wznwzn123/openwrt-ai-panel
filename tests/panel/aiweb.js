@@ -12,7 +12,7 @@ const api = (m, p) => {
 	case 'kimp_get': return { on: false }; case 'kg_get': return { uid: 'u1', own: S.role !== 'sub', first: true, ai: true, img: null, say: [], cmds: {} }; case 'kg_img': return { u: null };
 	case 'aic_get': return pub(); case 'aic_use': if (p.v) S.cur = p.v; if (p.web) S.web = p.web; return pub();
 	case 'aic_send': { const cid = p.cid || 'conv000001', c = S.conv[cid] || (S.conv[cid] = []); c.push({ r: 'u', t: p.text }); S.run = { cid, step: { name: 'web_search', b: Q }, ask: S.web === 'ask' ? { id: 'ask' + c.length, title: '联网搜索', detail: Q, exp: now() + 290, pt: null, k: 'web', fee: '约 ¥0.005/次' } : null }; if (!S.run.ask) setTimeout(() => fin(cid, true), 2500); return { cid, n: c.length }; }
-	case 'aic_poll': { const c = S.conv[p.cid]; if (!c) E('这段对话已经清掉了'); return { on: !!r, use: 45000, n: c.length, l: c.slice(p.after || 0), live: null, step: r ? r.step : null, ask: r ? r.ask : null }; }
+	case 'aic_poll': { const c = S.conv[p.cid]; if (!c) E('这段对话已清除'); return { on: !!r, use: 45000, n: c.length, l: c.slice(p.after || 0), live: null, step: r ? r.step : null, ask: r ? r.ask : null }; }
 	case 'ai_asks': return { ai: true, mode: S.mode, list: r && r.ask ? [{ ...r.ask, st: 'wait', src: 'chat', at: now() }] : [] };
 	case 'ai_answer': S.ans.push(p); if (p.always) S.web = 'on'; r.ask = null; setTimeout(() => fin(r.cid, p.ok), 1500); return { ok: true, st: p.ok ? 'ok' : 'no', always: !!p.always };
 	}

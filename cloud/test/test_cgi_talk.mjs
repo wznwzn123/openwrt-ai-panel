@@ -10,7 +10,7 @@ import { load, memStorage } from './load.mjs';
 const UC = process.env.UCODE;
 if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = [], ok = (n, c, note) => { results.push([n, !!c, note]); if (process.env.V) console.log(c ? '✓' : '✗', n, c ? '' : note); }, sleep = (ms) => new Promise((z) => setTimeout(z, ms));
-/* ---- 官网：真的代码 ---- */
+/* ---- 官网 真的代码 ---- */
 const mod = await load(), wenv = { BASE_DOMAIN: 'panel.example', VAPID_PUB: '', VAPID_PRIV: '' }, objs = new Map();
 wenv.W = { idFromName: (n) => n, get(id) { if (!objs.has(id)) objs.set(id, new mod.Watch({ storage: memStorage() }, wenv)); return objs.get(id); } }; wenv.H = { idFromName: (n) => n, get: () => ({}) };
 const SUB = 'abcdefgh', RK = 'r'.repeat(32), W = wenv.W.get('dev:' + SUB), ST = W.ctx.storage; await ST.put('cfg', { rkey: RK, tkey: 't', pkey: 'p', probe: '' });
@@ -57,10 +57,10 @@ try {
 	r = await P('talk_old', { before: 4, max: 2 }, k('a')); ok('往上翻', r.l.map((x) => x.s).join() === '2,3' && r.first === 1, r);
 	r = await P('talk_sync', { after: 4, put: [kp(C1, '一', []), kp(C2, '二', []), kp(C1, '三', [])] }, k('a')); ok('两段对话分开存（删一段时整份删）', r.s[0] === r.s[2] && r.s[1] !== r.s[0], r.s); const s2 = r.s[1];
 	// 乱来的
-	ok('乱写的不收', /不对/.test((await P('talk_sync', { put: [{ c: '../x', k: 'k' }] }, k('a'))).err || '') && /不对/.test((await P('talk_sync', { put: ['x'] }, k('a'))).err || '')); r = await P('talk_sync', { after: 9, put: [{ c: C1, k: 'k', n: -5, at: 'x', x: [{ u: 'a', deep: { a: { b: { c: { d: { e: { f: 1 } } } } } }, [('k').repeat(50)]: 1 }] }] }, k('a')); ok('怪东西：去掉，不出错', r.on && !r.err && r.put[0].n === 0, r);
-	r = await P('talk_sync', { after: 9, put: [kp(C1, '长', [{ s: '字'.repeat(60000) }, { s: '短的' }])] }, k('a')); ok('太长的：缩短了还存得上', r.s[0] > 0 && JSON.stringify(r.put).length < 60000 && /没存/.test(JSON.stringify(r.put)) && /短的/.test(JSON.stringify(r.put)), JSON.stringify(r).length);
+	ok('乱写的不收', /对话记录无效/.test((await P('talk_sync', { put: [{ c: '../x', k: 'k' }] }, k('a'))).err || '') && /对话记录无效/.test((await P('talk_sync', { put: ['x'] }, k('a'))).err || '')); r = await P('talk_sync', { after: 9, put: [{ c: C1, k: 'k', n: -5, at: 'x', x: [{ u: 'a', deep: { a: { b: { c: { d: { e: { f: 1 } } } } } }, [('k').repeat(50)]: 1 }] }] }, k('a')); ok('怪东西：去掉，不出错', r.on && !r.err && r.put[0].n === 0, r);
+	r = await P('talk_sync', { after: 9, put: [kp(C1, '长', [{ s: '字'.repeat(60000) }, { s: '短的' }])] }, k('a')); ok('太长的：缩短了还存得上', r.s[0] > 0 && JSON.stringify(r.put).length < 60000 && /后面未保存）/.test(JSON.stringify(r.put)) && /短的/.test(JSON.stringify(r.put)), JSON.stringify(r).length);
 	// 断网
-	down = true; r = await P('talk_sync', { after: 9, put: [kp(C1, '断网时说的', [])] }, k('a')); ok('连不上官网：说没存上，不当成存好了', /连不上/.test(r.err || '') && r.s[0] === 0 && r.put.length === 1, r); down = false;
+	down = true; r = await P('talk_sync', { after: 9, put: [kp(C1, '断网时说的', [])] }, k('a')); ok('无法连接官网 说没存上，不当成存好了', /无法连接官网/.test(r.err || '') && r.s[0] === 0 && r.put.length === 1, r); down = false;
 	// 删一段、清空
 	r = await P('talk_clear', { c: C2, s: [s2] }, k('a')); r = await P('talk_sync', { after: s2 - 1 }, k('c')); ok('删一段：云端没了，别的手机收到删除', !r.l.some((x) => x.s === s2) && r.l.some((x) => x.p[0].k === 'x' && x.p[0].c === C2), r);
 	ok('不能替别人删', (await P('talk_clear', { all: true }, k('b'))).ok && (await P('talk_sync', { after: 0 }, k('a'))).l.length > 2);
@@ -73,12 +73,12 @@ try {
 	// 出错重试
 	plan = [{ st: 401 }]; await P('aic_send', { cid, text: '会出错' }, k('a')); await done(cid, k('a')); await sleep(300); plan = ['重试好了']; await P('aic_send', { cid, retry: true }, k('a')); await done(cid, k('a')); await sleep(300); r = await P('talk_sync', { after: s0 + 3 }, k('a')); { const L = []; for (const x of (await P('talk_sync', { after: s0 }, k('a'))).l) for (const p of x.p) if (p.k === 'a') { L.length = Math.min(L.length, p.i); L.push(...p.x); } const q = (await P('aic_poll', { cid, after: 0 }, k('a'))).l; ok('出错又重试：拼回来跟路由器上的一样', L.length === q.length && L.map((x) => x.r).join() === q.map((x) => x.r).join() && !L.some((x) => x.r === 'e'), [L.map((x) => x.r).join(), q.map((x) => x.r).join()]); }
 	// 路由器重启过，接着聊
-	fs.rmSync(M + '/aic', { recursive: true }); r = await P('aic_send', { cid, text: '还记得吗' }, k('a')); ok('路由器重启过、手机没带记录：说清楚', /清掉了/.test(r.err || ''), r); plan = ['记得']; reqs.length = 0; r = await P('aic_send', { cid, text: '还记得吗', t: '看看 Wi-Fi', hist: [{ r: 'u', t: '看看 Wi-Fi', at: t }, { r: 't', name: 'run_command', b: 'x', ok: true, ms: 5 }, { r: 'a', t: '看过了' }] }, k('a')); await done(cid, k('a')); await sleep(300);
+	fs.rmSync(M + '/aic', { recursive: true }); r = await P('aic_send', { cid, text: '还记得吗' }, k('a')); ok('路由器重启过、手机没带记录：说清楚', /已清除/.test(r.err || ''), r); plan = ['记得']; reqs.length = 0; r = await P('aic_send', { cid, text: '还记得吗', t: '看看 Wi-Fi', hist: [{ r: 'u', t: '看看 Wi-Fi', at: t }, { r: 't', name: 'run_command', b: 'x', ok: true, ms: 5 }, { r: 'a', t: '看过了' }] }, k('a')); await done(cid, k('a')); await sleep(300);
 	{ const m = reqs[0].messages; ok('带着以前的话接着问', m.some((x) => x.role === 'user' && /看看 Wi-Fi/.test(JSON.stringify(x.content))) && m.some((x) => x.role === 'assistant' && x.content === '看过了') && /还记得吗/.test(JSON.stringify(m[m.length - 1].content)), m.slice(1)); r = await P('talk_sync', { after: s0 + 5 }, k('a')); ok('以前的不再存一遍', r.l[r.l.length - 1].p[0].i === 3 && r.l[r.l.length - 1].p[0].x.length === 2, r.l); }
 	plan = ['新的']; r = await P('aic_send', { cid: C1, neu: true, text: '交给 AI' }, k('a')); ok('跟かぐや说到一半交给 AI：同一段对话', r.cid === C1, r); await done(C1, k('a'));
 	// 开关
 	r = await P('talk_set', { on: false }, k('a')); ok('关掉：云端马上删光', r.on === false && !(await cloud(A)).length && (await cloud(B)).length === 0, r); r = await P('talk_sync', { put: [kp(C1, '关了以后', [])] }, k('a')); ok('关了以后不上传，家人不受影响', r.on === false && r.u === A && !(await cloud(A)).length && (await P('talk_sync', {}, k('b'))).on === true, r); plan = ['x']; r = await P('aic_send', { text: '关了' }, k('a')); await done(r.cid, k('a')); await sleep(200); ok('关了以后 AI 的也不存', !(await cloud(A)).length);
-	r = await P('talk_set', { on: true }, k('a')); ok('再打开', r.on === true && !fs.existsSync(E + '/talk.json')); down = true; r = await P('talk_set', { on: false }, k('a')); ok('断网时关：删不了就不说关掉了', /没关成/.test(r.err || '') && (down = false, (await P('talk_sync', {}, k('a'))).on), r); down = false;
+	r = await P('talk_set', { on: true }, k('a')); ok('再打开', r.on === true && !fs.existsSync(E + '/talk.json')); down = true; r = await P('talk_set', { on: false }, k('a')); ok('断网时关：删不了就不说关掉了', /关闭失败/.test(r.err || '') && (down = false, (await P('talk_sync', {}, k('a'))).on), r); down = false;
 	await P('talk_sync', { put: [kp(C1, '要清的', [])] }, k('a')); r = await P('talk_clear', { all: true }, k('a')); ok('清空：云端、路由器都没了，给别的手机记号', r.ok && r.cs > 0 && !(await cloud(A)).length && !(await P('aic_get', {}, k('a'))).hist.length && (await P('talk_sync', { after: 0 }, k('c'))).cs === r.cs, r);
 	// 钥匙没了（刷过固件）
 	await P('talk_sync', { put: [kp(C1, '旧钥匙存的', [])] }, k('a')); fs.rmSync(E + '/bk.key'); r = await P('talk_sync', { after: 0, put: [kp(C1, '新钥匙存的', [])] }, k('a')); ok('刷过固件换了钥匙：旧的打不开，新的照常', r.s[0] > 0 && !r.err, r); r = await P('talk_sync', { after: 0 }, k('c')); ok('打不开的数得出来', r.bad === 1 && /新钥匙/.test(JSON.stringify(r)), r);

@@ -76,7 +76,7 @@ function netcheck(p) {
 	ok('网站速度分颜色：快绿、慢橙、很慢/打不开红', sst.join('|') === 't-ok:45 ms|t-ok:117 ms|t-ok:260 ms|t-wa:640 ms|t-bad:1500 ms|t-bad:打不开', sst.join('|'));
 	const ust = await page.$$eval('#unlTiles .tile', (x) => x.map((e) => e.querySelector('.nm').textContent + '=' + e.querySelector('.st').textContent));
 	ok('解锁结果', ust.join('|') === 'Netflix=解锁 · HK|Disney+=解锁 · HK|YouTube=检测失败|ChatGPT=解锁 · HK|Claude=未解锁|Gemini=解锁 · HK', ust.join('|'));
-	ok('显示用的是哪个节点', (await page.textContent('#unlNode')).includes('香港02'));
+	ok('显示用的是选择节点', (await page.textContent('#unlNode')).includes('香港02'));
 	ok('实时指示灯亮着、写「刚刚」', !(await page.evaluate(() => document.getElementById('ncLive').classList.contains('off'))) && (await page.textContent('#ncAgo')) === '刚刚');
 	const ov = await page.evaluate(() => [...document.querySelectorAll('#ncIp, #ncSite, #ncUnl, .tile')].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
 	ok('没有内容溢出', ov === 0, String(ov));
@@ -104,7 +104,7 @@ function netcheck(p) {
 	await page.waitForTimeout(3500);
 	ok('测好以后换成新数字（45 → 52 ms）', (await page.textContent('#siteTiles')).includes('52 ms') && !(await busy('ncSite')));
 
-	// 5 改代理模式：马上重测
+	// 5 改代理模式 马上重测
 	await page.click('#modeChips [data-mode="global"]'); await page.waitForTimeout(500);
 	if (await page.locator('.modal [data-v="true"]').count()) { await page.click('.modal [data-v="true"]'); }
 	await page.waitForTimeout(3200);

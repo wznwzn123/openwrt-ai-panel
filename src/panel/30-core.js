@@ -74,7 +74,7 @@ class NeedCodeError extends Error {}
 class OfflineError extends Error { constructor(msg, short) { super(msg); this.short = short; } }
 // 面板锁：路由器要先输面板锁密码（data 里有盐和位数）
 class LockError extends Error { constructor(msg, data) { super(msg); this.data = data || {}; } }
-// 自建版开了「登录要输路由器后台密码」
+// 自建版开了「登录验证后台密码」
 class NeedPwError extends Error {}
 
 /* ---------- 和路由器通信 ---------- */
@@ -121,7 +121,7 @@ const relayOn = () => RL.on && Date.now() < RL.until;
 function relayStart() {
 	const first = !RL.on;
 	RL.on = true; RL.until = Date.now() + 600e3;
-	if (first && !RL.told) { RL.told = true; toast('你现在的网络连不上专属网址，已自动改走官网中转（速度可能慢一点）'); }
+	if (first && !RL.told) { RL.told = true; toast('当前网络无法连接专属网址\n已改走官网中转 速度可能较慢'); }
 }
 async function rpcFetch(url, body, signal) {
 	return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body, signal, cache: 'no-store' });
@@ -288,9 +288,9 @@ async function batchGo() {
 	}
 }
 async function rpcOnce(method, params, timeoutMs, read, again) {
-	if (!store.get('rp_dev')) { if (!oldToken()) throw new AuthError('还没登录'); await devFromToken(); }
+	if (!store.get('rp_dev')) { if (!oldToken()) throw new AuthError('未登录'); await devFromToken(); }
 	// 锁着的时候只有锁屏自己的请求能向路由器领通行证（不然后台的刷新会盖掉锁屏上「要等多久」之类的提示，也不该在锁着时取数据）
-	if (LK.on && !/^panel\/(pass_drop|lock_set|lock_check|lock_fp)$/.test(method)) throw new LockError('面板锁着，解锁后再操作');
+	if (LK.on && !/^panel\/(pass_drop|lock_set|lock_check|lock_fp)$/.test(method)) throw new LockError('面板已锁定 请先解锁');
 	const pass = await passGet();
 	// 12/02 打开面板时的一串小请求合成一次发（路由器 6.0 起就认一次发好几个），没合上的照旧一个一个发
 	if (!again && BATCH_OK.has(method)) return rpcBatch(method, params, timeoutMs, read, pass);
@@ -347,17 +347,17 @@ async function rpcPost(path, bodyObj, timeoutMs, read) {
 			}
 		}
 	} catch (e) {
-		if (e.name === 'AbortError') throw new OfflineError('请求超时：路由器太久没回应', '超时');
-		if (navigator.onLine === false) throw new OfflineError('你的手机现在没联网', '手机没网');
-		throw new OfflineError('连不上路由器（网络断开或路由器在重启）', '离线');
+		if (e.name === 'AbortError') throw new OfflineError('请求超时 路由器未响应', '超时');
+		if (navigator.onLine === false) throw new OfflineError('手机当前未联网', '手机未联网');
+		throw new OfflineError('无法连接路由器 网络已断开或路由器正在重启', '离线');
 	} finally { clearTimeout(timer); }
 	if (r.status === 404) throw new AuthError('密钥无效');
-	if (r.status === 530) throw new OfflineError('隧道断开（Cloudflare 1033）：路由器没连上 Cloudflare，可能是断电、家里断网或隧道掉线，看门狗会在 1 分钟内自动重连', '隧道断开');
+	if (r.status === 530) throw new OfflineError('隧道已断开（Cloudflare 1033）\n路由器未连接 Cloudflare 可能是断电、断网或隧道掉线 1 分钟内自动重连', '隧道断开');
 	// 502 有两种情况：路由器刚断电/断网（Cloudflare 还没发现隧道没了），或面板服务卡住；从手机这边分不清
-	if (r.status === 502 || r.status === 503) throw new OfflineError('路由器没有回应：可能刚断电或断网（Cloudflare 要过一两分钟才会发现，之后会显示「隧道断开」），也可能是面板服务卡住了（看门狗会自动重启它）', '无响应');
-	if (r.status === 504 || r.status === 524) throw new OfflineError('路由器处理超时，可能正忙或卡住了', '超时');
+	if (r.status === 502 || r.status === 503) throw new OfflineError('路由器未响应\n可能刚断电或断网 也可能是面板服务无响应 看门狗会自动重启服务', '无响应');
+	if (r.status === 504 || r.status === 524) throw new OfflineError('路由器处理超时 请稍后重试', '超时');
 	// 托管版换成本地版以后，专属网址指向一个空地址，Cloudflare 回 522（用户 11/28 17:49 截图「路由器返回 522」）
-	if (r.status === 522 && isHosted()) throw new OfflineError('路由器现在是本地版：只能连着家里 Wi-Fi 打开', '本地版');
+	if (r.status === 522 && isHosted()) throw new OfflineError('路由器当前是本地版 仅限连接家里 Wi-Fi 时使用', '本地版');
 	if (!r.ok) throw new Error('路由器返回 ' + r.status);
 	return r.json();
 }
@@ -368,8 +368,8 @@ function localOut() {
 	if (localOutShown || document.querySelector('.modal')) return;
 	localOutShown = true;
 	const hub = (store.get('rp_hub') || 'https://yrlove520.com').replace(/\/$/, ''), sub = (/^([a-z2-9]{8})\./.exec(location.hostname) || [])[1] || 'local';
-	modal(`<h3>路由器现在是本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">只能连着家里 Wi-Fi，用家里的地址打开。在外面用要换成 AI 版。</p>
-		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-v="go">换成 AI 版</button></div>`, null, { compact: true }).then((v) => {
+	modal(`<h3>路由器现在是本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅限连接家里 Wi-Fi 时使用家里的地址打开\n在外面使用请切换到 AI 版</p>
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-v="go">切换到 AI 版</button></div>`, null, { compact: true }).then((v) => {
 		if (v !== 'go') return;
 		const u = hub + '/app?ed=' + sub;
 		if (IN_APP) location.href = u; else window.open(u, '_blank', 'noopener');
@@ -562,7 +562,7 @@ async function copyText(t) {
 	try { await navigator.clipboard.writeText(t); toast('已复制'); }
 	catch (e) {
 		const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
-		try { document.execCommand('copy'); toast('已复制'); } catch (x) { toast('复制失败，请长按选择', true); }
+		try { document.execCommand('copy'); toast('已复制'); } catch (x) { toast('复制失败 请长按选择', true); }
 		a.remove();
 	}
 }
@@ -582,14 +582,14 @@ const readB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.o
 
 function handleErr(e) {
 	if (e instanceof NeedCodeError) return;
-	if (e instanceof AuthError) return logout('密钥已失效，请重新粘贴连接地址');
+	if (e instanceof AuthError) return logout('密钥已失效 请重新粘贴连接地址');
 	toast(e.message || String(e), true);
 }
 // 加载中（用户 11/27）：不用最上面的加载线了，统一用刷新胶囊「正在刷新」，超过 4 秒后面加「内容较多请耐心等待」
 // 切模式、换节点、重启插件这类没有按钮可转圈的操作（busy 不带按钮）写「正在处理」，不写「正在刷新」（11/27 全面检查第 9 条）
 let loadN = 0, loadW = 0, loadT = 0, loadSlow = 0, loadLong = false;
 const ptrText = (t) => { const s = $('ptr').lastElementChild; if (s.textContent !== t) s.textContent = t; };
-const ldText = () => loadW > 0 ? (loadLong ? '正在处理 请耐心等待' : '正在处理') : (loadLong ? '正在刷新 内容较多请耐心等待' : '正在刷新');
+const ldText = () => loadW > 0 ? (loadLong ? '正在处理 请稍候' : '正在处理') : (loadLong ? '正在刷新 内容较多请稍候' : '正在刷新');
 // 在等你点确认、输内容的时候不转圈：切模式这类操作先弹确认框，原来确认框开着时上面就写「正在处理」（11/27 修第 9 条时发现）
 let ldAskN = 0;
 function ldAsk(p) {
@@ -654,7 +654,7 @@ function setStatus(ok, text) {
 	const sd = $('statusDot'), nc = 'dot ' + (ok ? 'on' : 'off'), was = sd.className.replace(/\s*pop\b/, '');
 	if (was !== nc && /\b(on|off)\b/.test(was)) { sd.className = nc; void sd.offsetWidth; sd.className = nc + ' pop'; } else if (was !== nc) sd.className = nc;
 	$('statusText').textContent = text;
-	$('statusPill').setAttribute('aria-label', '状态：' + text + '，点一下刷新');
+	$('statusPill').setAttribute('aria-label', '状态 ' + text + ' 点按刷新');
 }
 /* 顶栏（6.0 第 76 项；11/26 改成「设备身份」样式）：左边 logo（点了打开菜单），旁边粗体是路由器名，下面一行「● 在线 · 页面名」。
    放不下时先藏路由器名后面的插件状态，再把「在线」收成一个点，最后字小一号（logo 是菜单按钮，不藏） */
@@ -718,7 +718,7 @@ function watchJobs(onDone) {
 }
 
 /* ---------- 页面切换 ---------- */
-const TITLES = { aic: 'AI 助手', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
+const TITLES = { aic: 'AI 助手', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '切换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
 /* 侧边栏目录：{p} 是面板自己的页面；[路径, 名称] 是在面板里打开的 Kwrt 原版页面；kids 是可展开的下一级 */
 // 首页：不归任何分类，放在最上面
 const NAV_TOP = { p: 'main', i: '⌂', t: '首页' };
@@ -799,7 +799,7 @@ const NAV = [
 		{ p: 'term', i: '›_', t: '终端' },
 		{ p: 'files', i: '▣', t: '文件管理' },
 		{ p: 'cbk', i: '☁', t: '云端备份' },
-		{ p: 'move', i: '⇄', t: '换路由器', kw: '搬家 新路由器 迁移 转移设置 换机 搬家码' },
+		{ p: 'move', i: '⇄', t: '切换路由器', kw: '搬家 新路由器 迁移 转移设置 换机 搬家码' },
 		{ p: 'lfull', i: '⧉', t: '完整原版后台' },
 		{ p: 'wg', i: '⛨', t: '加密通道', kw: 'wireguard wg vpn 回家 连回家 在外面 nas 监控 摄像头 视频 大文件 局域网' },
 		{ p: 'xpage', i: '⧉', t: '远程页面', kw: 'openclash 控制面板 dashboard yacd metacubexd adguard 网页终端 ttyd docker 其他端口 在外面打开' },
@@ -827,9 +827,9 @@ const NAV_ALIAS = { 'admin/store': ['admin/services/store'], 'admin/quickstart':
 const NAV_FALLBACK = { 'admin/quickstart': 'admin/status/overview', 'admin/package-manager': 'admin/system/opkg' };
 // 「服务」里也列出放在别处的几个（跟 LuCI 一样好找）：点了展开「代理」里对应的那一项，终端直接打开面板自己的
 const SVC_LINKS = [
-	{ need: 'admin/services/openclash', it: { link: 1, t: 'OpenClash', jump: '代理/OpenClash 原版', hint: '在「代理」里' } },
-	{ need: 'admin/services/passwall', it: { link: 1, t: 'PassWall', jump: '代理/PassWall', hint: '在「代理」里' } },
-	{ need: 'admin/services/ttyd', it: { link: 1, p: 'term', i: '›_', t: '终端', hint: '面板自己的终端' } },
+	{ need: 'admin/services/openclash', it: { link: 1, t: 'OpenClash', jump: '代理/OpenClash 原版', hint: '位于「代理」' } },
+	{ need: 'admin/services/passwall', it: { link: 1, t: 'PassWall', jump: '代理/PassWall', hint: '位于「代理」' } },
+	{ need: 'admin/services/ttyd', it: { link: 1, p: 'term', i: '›_', t: '终端', hint: '面板自带的终端' } },
 ];
 const NAV_GROUP = { status: '状态', network: '网络', system: '系统' }; // 其他分类的新插件都放「服务」
 let NAV0 = null, PKG_PAGE = 'admin/package-manager';
@@ -983,7 +983,7 @@ function renderNav() {
 		const hs = hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
 		if (pxShow(NAV_AI) && (NAV_AI.t + ' ' + NAV_AI.kw).toLowerCase().includes(q)) hs.unshift(navBtn(NAV_AI, false, false));
 		if ('首页 主页 home'.includes(q)) hs.unshift(navBtn(NAV_TOP, false, false));
-		nav.innerHTML = hs.length ? hs.join('') : '<div class="empty">没有找到这个功能</div>';
+		nav.innerHTML = hs.length ? hs.join('') : '<div class="empty">未找到这个功能</div>';
 	} else {
 		const kidsBox = (g, it, noic) => {
 			const id = g.g + '/' + it.t;
@@ -994,7 +994,7 @@ function renderNav() {
 		const show = (g) => g.items.filter((it) => pxShow(it) && !lyNavOff(g, it) && !pin.has(lyNavK(g, it)));
 		nav.innerHTML = top(NAV_TOP) + (pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? top(NAV_AI) : '') + LY.n.pin.map((k) => pin.get(k) || '').join('') + NAV.filter((g) => !g.items.length || show(g).length).map((g) => `<div class="ng${navOpen[g.g] ? ' open' : ''}" data-g="${esc(g.g)}"><button class="nghead" data-ng="${esc(g.g)}" aria-expanded="${!!navOpen[g.g]}"><span>${esc(g.g)}</span><s class="chev">›</s></button><div class="ngb"><div>${
 			// 「服务」里只剩面板自己的页面（比如应用过滤）也算没装插件
-			(g.empty && !g.items.some((x) => Array.isArray(x) || x.kids || x.link) ? `<div class="navhint">路由器上还没有安装插件，请去安装新的插件<button data-p="k:${PKG_PAGE}">去安装 ›</button></div>` : '') +
+			(g.empty && !g.items.some((x) => Array.isArray(x) || x.kids || x.link) ? `<div class="navhint">路由器未安装插件 请先安装<button data-p="k:${PKG_PAGE}">安装 ›</button></div>` : '') +
 			show(g).map((it) => (it.kids ? kidsBox(g, it, g.noic) : navBtn(it, false, g.noic))).join('')}</div></div></div>`).join('');
 	}
 	navMark();
@@ -1017,9 +1017,9 @@ let page = 'home';
 const DIRTY = {};
 // how：'boot' 刚打开面板；'pop' 按了返回（历史里已经退了一步，不再记）
 async function go(p, how) {
-	if (!canPage(p)) { toast(PAGE_PERM[p] === 'owner' ? '只有主账号能用这个功能' : '主账号没有给你开这个功能'); p = 'main'; }
-	if (REMOTE_OFF.has(p)) { toast('这个功能暂时关了，修好后会自动打开'); p = 'main'; }
-	if (p !== page && DIRTY[page] && DIRTY[page]() && !(await confirmBox('还有没保存的修改', '离开这一页会丢掉这些修改。', '不保存，离开', true))) { if (how === 'pop') { const k = HS.pst && HS.pst.p === page ? HS.pst : { p: page }; hsSet({ p: page, root: k.root, mr: k.mr }, true); } return; }
+	if (!canPage(p)) { toast(PAGE_PERM[p] === 'owner' ? '仅主账号可以用这个功能' : '主账号未开放此功能'); p = 'main'; }
+	if (REMOTE_OFF.has(p)) { toast('功能维护中 恢复后自动开启'); p = 'main'; }
+	if (p !== page && DIRTY[page] && DIRTY[page]() && !(await confirmBox('有未保存的修改', '离开后修改不会保存', '不保存并离开', true))) { if (how === 'pop') { const k = HS.pst && HS.pst.p === page ? HS.pst : { p: page }; hsSet({ p: page, root: k.root, mr: k.mr }, true); } return; }
 	hsNav(p, how);
 	const prev = page;
 	page = p;
@@ -1141,42 +1141,42 @@ async function refresh(quiet) {
 		if (my !== loadSeq) return; // 已经有更新的一次加载了，这次的错误不用管
 		try { skOff(true); } catch (e2) {}
 		if (e instanceof NeedCodeError) return;
-		if (e instanceof AuthError) return logout('密钥已失效，请重新粘贴连接地址');
+		if (e instanceof AuthError) return logout('密钥已失效 请重新粘贴连接地址');
 		if (e instanceof OfflineError && svcExpired()) {
 			// 托管服务到期暂停了：专属网址停了，所以连不上。直接说清楚，不要说成手机网络的问题
 			setStatus(false, '已到期暂停');
 			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '托管服务已到期';
 			pxRender(PX.running, PX.mode, false);
-			if (page === 'home') { $('hHead').textContent = '托管服务已到期'; $('hDesc').textContent = SVC_EXP_MSG() + '下面是上次的数据。'; }
+			if (page === 'home') { $('hHead').textContent = '托管服务已到期'; $('hDesc').textContent = SVC_EXP_MSG() + '\n以下是上次的数据'; }
 			if (page === 'main') mOff('');   // 首页上面的「托管服务已到期」卡片已经写清楚了
 			svcRender();
-			if (!quiet) toast('托管服务已到期，专属网址暂停了', true);
+			if (!quiet) toast('托管服务已到期 专属网址已暂停', true);
 		} else if (e instanceof OfflineError && e.short === '本地版') {
 			setStatus(false, '本地版');
-			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '本地版：在外面打不开';
+			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '本地版无法在外面打开';
 			pxRender(PX.running, PX.mode, false);
-			if (page === 'home') { $('hHead').textContent = '路由器现在是本地版'; $('hDesc').textContent = '只能连着家里 Wi-Fi 打开。下面是上次的数据。'; }
-			if (page === 'main') mOff('路由器现在是本地版，只能连着家里 Wi-Fi 打开。下面是上次的数据。');
+			if (page === 'home') { $('hHead').textContent = '路由器现在是本地版'; $('hDesc').textContent = '仅限连接家里 Wi-Fi 时打开\n以下是上次的数据'; }
+			if (page === 'main') mOff('路由器当前是本地版 仅限连接家里 Wi-Fi 时打开\n以下是上次的数据');
 			localOut();
 		} else if (e instanceof OfflineError) {
 			setStatus(false, e.short);
-			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '连不上路由器';
+			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '无法连接路由器';
 			pxRender(PX.running, PX.mode, false);
-			if (page === 'home') { $('hHead').textContent = '连不上路由器'; $('hDesc').textContent = e.message + '。下面是上次的数据。'; }
-			if (page === 'main') mOff(e.message + '。下面是上次的数据。');
-			const homeOff = () => (page === 'home' && $('hHead').textContent === '连不上路由器') || (page === 'main' && !$('mOff').classList.contains('hidden'));
+			if (page === 'home') { $('hHead').textContent = '无法连接路由器'; $('hDesc').textContent = e.message + '\n以下是上次的数据'; }
+			if (page === 'main') mOff(e.message + '\n以下是上次的数据');
+			const homeOff = () => (page === 'home' && $('hHead').textContent === '无法连接路由器') || (page === 'main' && !$('mOff').classList.contains('hidden'));
 			// 只有「根本连不上 / 超时」才可能是手机网络的问题；收到 Cloudflare 的 530/502 说明手机网络是通的
-			const netErr = ['离线', '超时', '手机没网'].includes(e.short);
+			const netErr = ['离线', '超时', '手机未联网'].includes(e.short);
 			cloudFetch(Date.now() - cloudAt > 10000).then((c) => {
 				if (!c || isOnline()) return;
 				const l = cloudLine(c);
 				if (l) {
 					setStatus(false, c.label[c.s.state]);
-					if (homeOff()) offText('Cloudflare 实时判断 · ' + l + '。下面是上次的数据。');
+					if (homeOff()) offText('Cloudflare 实时判断 · ' + l + '\n以下是上次的数据');
 				} else if (netErr && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 300e3 && !c.probe?.fail) {
 					// 云端说路由器好好的，那就是手机到路由器这段网络的问题
 					setStatus(false, '手机网络问题');
-					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前刚报告过），是你的手机到 Cloudflare 这一段不通：手机网络不稳，或者手机连着家里这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启。稍后下拉刷新就好。下面是上次的数据。`);
+					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通\n可能是手机网络不稳定 或手机连接的是这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启\n请稍后下拉刷新 以下是上次的数据`);
 				}
 			}).catch(async () => {
 				if (!netErr || isOnline()) return;
@@ -1188,15 +1188,15 @@ async function refresh(quiet) {
 					DG = { at: Date.now(), v: dg };
 					if (isOnline()) return;
 				}
-				const home = pxAct() ? '如果手机连着家里这台路由器的 Wi-Fi，也可能是 ' + pxAct().name + ' 正在重启或代理节点出了问题（面板会在几分钟内自动改走直连）。' : '';
+				const home = pxAct() ? '手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + pxAct().name + ' 正在重启或代理节点异常 面板会在几分钟内自动改走直连' : '';
 				let st = '手机网络问题', t;
-				if (dg.official) { st = '网址连不上'; t = `手机能打开官网，但连不上你的专属网址，官网中转也没连上路由器。${home}可以先换个网络（Wi-Fi 和手机流量换一下）再试；一直这样的话，在官网「问题反馈」里告诉我们。`; }
-				else if (dg.cn) { st = '线路不通'; t = `你的手机有网，但连不上 Cloudflare（官网和专属网址都在 Cloudflare 上）。有些地区的运营商访问 Cloudflare 会时通时不通：换个网络（Wi-Fi 和手机流量换一下），或者开一下飞行模式再关掉，通常就好了。${home}`; }
-				else t = `你的手机现在好像没网（连国内网站也打不开）：检查一下 Wi-Fi 或手机流量。${home}`;
+				if (dg.official) { st = '无法连接专属网址'; t = `手机可以打开官网 但无法连接专属网址和官网中转\n${home ? home + '\n' : ''}请切换 Wi-Fi 或手机流量后重试\n仍然无法连接时 请在官网「问题反馈」中反馈`; }
+				else if (dg.cn) { st = '线路不通'; t = `手机已联网 但无法连接 Cloudflare 官网和专属网址都使用 Cloudflare\n部分地区的运营商访问 Cloudflare 不稳定 请切换 Wi-Fi 或手机流量 或打开再关闭飞行模式后重试\n${home}`; }
+				else t = `手机未联网 请检查 Wi-Fi 或手机流量\n${home}`;
 				setStatus(false, st);
-				if (homeOff()) offText(t + '下面是上次的数据。');
+				if (homeOff()) offText(t.trim() + '\n以下是上次的数据');
 			});
-		} else if (/连不上|超时/.test(e.message)) setStatus(false, '离线');
+		} else if (/无法连接|连不上|超时/.test(e.message)) setStatus(false, '离线');
 		// 12/02：页面最上面有「连不上路由器」+「重试」那条时不再弹提示（长提示会盖住那条）；首页、概览照旧
 		if (!quiet) { let shown = false; try { shown = pgErrOn(e, pk); } catch (x) {} if (!shown) toast(e.message, true); }
 	} finally {

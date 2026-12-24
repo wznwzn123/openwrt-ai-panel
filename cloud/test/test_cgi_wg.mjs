@@ -1,5 +1,5 @@
 // 6.0 第 55 项（路由器）：家庭加密通道（WireGuard）——没装说装什么；没公网 IP 说原因；开启写 network / firewall（只放行 UDP 端口）；
-// 加手机要先确认本人，配置只给这一次（路由器只留公钥），只有去家里的流量走通道；只通指定设备；托管版地址跟着家里 IP 变；关掉、删手机
+// 加手机要先确认本人，配置只给这一次（路由器只留公钥），只有去家里的流量走通道；仅限指定设备；托管版地址跟着家里 IP 变；关掉、删手机
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_wg.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -45,11 +45,11 @@ const cfg = (n) => fs.readFileSync(CFG + '/' + n, 'utf8');
 try {
 	let r = await cgi('wg_get');
 	ok('没装：说装哪个包', r.result?.caps === false && r.result.pkg === 'luci-proto-wireguard', JSON.stringify(r));
-	ok('没装：不能开', /先装 WireGuard/.test(err(await cgi('wg_set', { on: true }))));
+	ok('没装：不能开', /请先安装 WireGuard/.test(err(await cgi('wg_set', { on: true }))));
 	fs.mkdirSync(R + '/lib/netifd/proto', { recursive: true }); fs.writeFileSync(R + '/lib/netifd/proto/wireguard.sh', '');
 	// 没公网 IP
 	r = await cgi('wg_get', {}, { CMCP_SM_WAN4: '100.72.1.2' });
-	ok('运营商内网地址（100.64/10）：说没有公网 IP、怎么办', r.result?.caps === true && r.result.reach.ok === false && /没有公网 IP：宽带口是运营商的内网地址 100\.72\.1\.2。找运营商要公网 IP，或者开 IPv6/.test(r.result.reach.msg), JSON.stringify(r.result?.reach));
+	ok('运营商内网地址（100.64/10）：说没有公网 IP、怎么办', r.result?.caps === true && r.result.reach.ok === false && /没有公网 IP 宽带口是运营商的内网地址 100\.72\.1\.2 请向运营商申请公网 IP 或开启 IPv6/.test(r.result.reach.msg), JSON.stringify(r.result?.reach));
 	ok('没公网 IP：不能开', /没有公网 IP/.test(err(await cgi('wg_set', { on: true }, { CMCP_SM_WAN4: '100.72.1.2' }))));
 	r = await cgi('wg_get', {}, { CMCP_SM_WAN4: '100.72.1.2', CMCP_WG_WAN6: '2408:8000:1::5' });
 	ok('有公网 IPv6 也行', r.result.reach.ok === true && r.result.host === '[2408:8000:1::5]');
@@ -65,9 +65,9 @@ try {
 	ok('生效了', fs.readFileSync(APPLY, 'utf8').includes('apply') && r.result.msg === '已开启加密通道');
 	ok('不把路由器的私钥发给手机', !JSON.stringify(r).includes(net.match(/private_key '([^']+)'/)[1]));
 	// 加手机：要先确认本人
-	ok('加手机：没确认本人不行', /确认是你本人/.test(err(await cgi('wg_set', { add: '我的手机' }))));
+	ok('加手机：没确认本人不行', /请先验证身份/.test(err(await cgi('wg_set', { add: '我的手机' }))));
 	fs.writeFileSync(SUDOF, JSON.stringify({ [SUDO]: { exp: Math.floor(Date.now() / 1000) + 600, dev: '', kind: 'local' } }));
-	ok('名字不对', /名字不对/.test(err(await cgi('wg_set', { add: '<b>', sudo: SUDO }))));
+	ok('名字无效', /名字无效/.test(err(await cgi('wg_set', { add: '<b>', sudo: SUDO }))));
 	r = await cgi('wg_set', { add: '我的手机', sudo: SUDO });
 	const conf = r.result?.conf || '';
 	const priv = (conf.match(/PrivateKey = (\S+)/) || [])[1];
@@ -85,11 +85,11 @@ try {
 	r = await cgi('wg_get');
 	ok('最近连过的时间、流量', r.result.peers.find((x) => x.id === '1').hs === 1800000000 && r.result.peers.find((x) => x.id === '1').rx === 1000);
 	ok('不把预共享密钥、公钥发给面板', !JSON.stringify(r).includes(pub1) && !/PresharedKey|preshared/.test(JSON.stringify(r)));
-	// 只通指定设备
-	ok('只通指定设备：不在局域网的不行', /不在家里局域网里/.test(err(await cgi('wg_set', { only: [{ ip: '10.9.9.9', name: 'x' }] }))));
+	// 仅限指定设备
+	ok('仅限指定设备：不在局域网的不行', /地址不在家里局域网内/.test(err(await cgi('wg_set', { only: [{ ip: '10.9.9.9', name: 'x' }] }))));
 	r = await cgi('wg_set', { only: [{ ip: '192.168.1.20', mac: 'AA:BB:CC:00:00:20', name: 'NAS' }, { ip: '192.168.1.30', name: '摄像头' }] });
 	let f2 = cfg('firewall');
-	ok('只通指定设备：去掉整个局域网的转发，每台一条规则', !/cmcp_wg_f/.test(f2) && /config rule 'cmcp_wg_d1'[\s\S]*option dest_ip '192\.168\.1\.20'/.test(f2) && /config rule 'cmcp_wg_d2'[\s\S]*option dest_ip '192\.168\.1\.30'/.test(f2) && r.result.msg === '只通 2 台设备' && r.result.only.length === 2, f2);
+	ok('仅限指定设备：去掉整个局域网的转发，每台一条规则', !/cmcp_wg_f/.test(f2) && /config rule 'cmcp_wg_d1'[\s\S]*option dest_ip '192\.168\.1\.20'/.test(f2) && /config rule 'cmcp_wg_d2'[\s\S]*option dest_ip '192\.168\.1\.30'/.test(f2) && r.result.msg === '只通 2 台设备' && r.result.only.length === 2, f2);
 	// 设备 IP 变了：看门狗更新规则
 	fs.writeFileSync(CFG + '/dhcp', "config host\n\toption mac 'aa:bb:cc:00:00:20'\n\toption ip '192.168.1.50'\n");
 	await cgi('wg_check');
@@ -98,19 +98,19 @@ try {
 	fs.unlinkSync(CFG + '/dhcp');
 	r = await cgi('wg_set', { only: null });
 	f2 = cfg('firewall');
-	ok('改回整个家里网络', /config forwarding 'cmcp_wg_f'/.test(f2) && !/cmcp_wg_d1/.test(f2) && r.result.only === null && r.result.msg === '能连整个家里网络');
+	ok('改回整个家里网络', /config forwarding 'cmcp_wg_f'/.test(f2) && !/cmcp_wg_d1/.test(f2) && r.result.only === null && r.result.msg === '可访问整个家里网络');
 	// 端口、地址
 	ok('端口不对', /1024–65535/.test(err(await cgi('wg_set', { port: 80 }))));
 	r = await cgi('wg_set', { port: 51999 });
 	ok('改端口：接口和防火墙一起改，提醒重新扫码', /listen_port '51999'/.test(cfg('network')) && /dest_port '51999'/.test(cfg('firewall')) && /重新扫码/.test(r.result.msg));
-	ok('自己的域名不对', /域名不对/.test(err(await cgi('wg_set', { host: 'a b' }))));
+	ok('自己的域名无效', /域名无效/.test(err(await cgi('wg_set', { host: 'a b' }))));
 	r = await cgi('wg_set', { host: 'home.example.com' });
 	ok('填自己的域名：配置里用它', r.result.host === 'home.example.com' && /Endpoint = home\.example\.com:51999/.test((await cgi('wg_set', { add: '电脑', sudo: SUDO })).result.conf));
 	await cgi('wg_set', { host: '' });
 	// 删手机
 	r = await cgi('wg_set', { del: '1' });
 	ok('删手机：路由器上它的公钥删掉', !/cmcp_wgp_1'/.test(cfg('network')) && r.result.peers.length === 2 && r.result.msg === '已删除「我的手机」');
-	ok('删不存在的', /没有这台手机/.test(err(await cgi('wg_set', { del: '9' }))));
+	ok('删不存在的', /这台手机不存在/.test(err(await cgi('wg_set', { del: '9' }))));
 	// 托管版：官网给地址，IP 变了更新
 	fs.writeFileSync(E + '/hub.conf', `HUB=http://127.0.0.1:8766\nSUB=${SUB}\n`);
 	HUBC.length = 0;
@@ -128,7 +128,7 @@ try {
 	r = await cgi('wg_set', { on: true });
 	ok('再打开：还是原来的钥匙和手机', r.result.on === true && r.result.peers.length === 2 && !/disabled/.test(cfg('network')));
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
-	ok('只有主账号能用（不在任何权限组里）', !/'wg_(get|set)'/.test(fam));
+	ok('仅主账号可以使用（不在任何权限组里）', !/'wg_(get|set)'/.test(fam));
 	// 12/03：命令用 && 连起来跑时，「x || true」要写成「{ x || true; }」，不然前面任何一条失败都会被吞掉、照样 commit（46-wg.uc 原来三处）
 	const bad = fs.readdirSync(path.resolve('../src/mcp')).filter((f) => f.endsWith('.uc')).flatMap((f) => fs.readFileSync(path.resolve('../src/mcp/' + f), 'utf8').split('\n').filter((l) => /\|\| true'/.test(l) && !/\|\| true; \}'/.test(l)).map((l) => f + '：' + l.trim().slice(0, 80)));
 	ok('路由器接口里没有不包起来的「|| true」（会吞掉前面的失败）', bad.length === 0, bad.join('\n'));

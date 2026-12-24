@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 编辑：列出显示的 12 个，「恢复默认」点不了（还没改过）`, /12 个/.test(await last().textContent()) && await last().locator('[data-qreset]').isDisabled());
 		await page.screenshot({ path: path.join(SHOT, `qedit-${w}${dark ? '-dark' : ''}.png`) });
 		await last().locator('[data-qr="stop"]').click(); await page.waitForTimeout(300);
-		ok(`[${tag}] 移除「停止」：概览页马上少了，下面「可以加的」里有它`, !/停止/.test(await tiles()) && (await last().locator('[data-qa="stop"]').count()) === 1 && (await grid.locator('.qgh').count()) === 0);
+		ok(`[${tag}] 移除「停止」：概览页马上少了，下面「可添加」里有它`, !/停止/.test(await tiles()) && (await last().locator('[data-qa="stop"]').count()) === 1 && (await grid.locator('.qgh').count()) === 0);
 		await last().locator('[data-qd="0"]').click(); await page.waitForTimeout(300);
 		ok(`[${tag}] 往后挪：「重启」排到第二`, (await tiles()).startsWith('启动,重启'), await tiles());
 		await last().locator('[data-qu="1"]').click(); await page.waitForTimeout(300);

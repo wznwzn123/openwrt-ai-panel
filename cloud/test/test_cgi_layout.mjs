@@ -30,7 +30,7 @@ try {
 	ok('自建版没有账号：记成 owner', Object.keys(rd().u).join() === 'owner' && rd().who === 'owner', rd());
 	r = await P('layout_set', { l: { main: ['fb', 'zzz', 7, 'fb', null], home: 'x', hide: ['nope', 'fb'], pin: ['a<b', 'x'.repeat(200), '', { a: 1 }, 'k:admin/x"y', 'g:服务/Docker'], nhide: 5 } });
 	ok('乱写的：不认得的去掉，没提到的补上', r.l && r.l.main.join() === 'fb,live,today,dev' && r.l.home.join() === H0.join() && r.l.hide.join() === 'fb' && r.l.pin.join() === 'g:服务/Docker' && !r.l.nhide.length, r);
-	r = await P('layout_set', { l: 'x' }); ok('不是布局：不收', /不对/.test(r.err || ''), r);
+	r = await P('layout_set', { l: 'x' }); ok('不是布局：不收', /布局无效/.test(r.err || ''), r);
 	r = await P('layout_set', { l: { pin: Array.from({ length: 80 }, (_, i) => 'k:p' + i), nhide: Array.from({ length: 400 }, (_, i) => 'k:n' + i) } }); ok('数量有上限', r.l.pin.length === 30 && r.l.nhide.length === 150, [r.l.pin.length, r.l.nhide.length]);
 	r = await P('layout_set', { l: { main: M0, home: H0, hide: [], pin: [], nhide: [] } }); ok('改回跟默认一样：文件删掉', r.l === null && !fs.existsSync(F), r);
 	fs.writeFileSync(F, '{坏了'); ok('文件坏了当默认', (await P('layout_get')).l === null && (await P('whoami')).lay === null); r = await P('layout_set', { l: { hide: ['fb'] } }); ok('坏了也能重新存', r.l.hide.join() === 'fb');
@@ -43,7 +43,7 @@ try {
 	// AI
 	r = await AI({ action: 'show' }); ok('AI 看：有编号和名字，藏着的写出来', /实时流量（live）/.test(r) && /藏起来的卡片：反馈（fb）/.test(r) && /split 分流/.test(r), r);
 	r = await AI({ action: 'set', home_cards: ['px', 'dev'], hide: [], menu_top: ['split'] }); ok('AI 改：直接做，不用点允许', /改好了/.test(r) && rd().u.owner.main.join() === 'px,dev,live,today,fb' && !rd().u.owner.home.includes('px') && rd().u.owner.pin.join() === 'split', [r, rd()]);
-	r = await AI({ action: 'set', overview_cards: ['px'] }); ok('AI 搬回概览', rd().u.owner.home[0] === 'px' && !rd().u.owner.main.includes('px') && rd().u.owner.pin.join() === 'split', rd());
+	r = await AI({ action: 'set', overview_cards: ['px'] }); ok('AI 移回概览', rd().u.owner.home[0] === 'px' && !rd().u.owner.main.includes('px') && rd().u.owner.pin.join() === 'split', rd());
 	r = await AI({ action: 'set', home_cards: ['电视'] }); ok('AI 写错编号：告诉它有哪些', /不认识/.test(r) && /live 实时流量/.test(r), r);
 	r = await AI({ action: 'set', menu_hide: 'speed' }); ok('AI 写成字符串：说要数组', /要是数组/.test(r), r); r = await AI({ action: 'set' }); ok('AI 什么都没写', /没写要改什么/.test(r), r);
 	conf({ ai_mode: 'ro' }); r = await AI({ action: 'reset' }); ok('「只读」：不能改', !/已恢复/.test(r) && !!rd(), r); r = await AI({}); ok('「只读」：能看', /首页：/.test(r), r); r = await call(CKEY, { method: 'tools/list' }); ok('「只读」：工具清单里有它', r.tools.some((x) => x.name === 'panel_layout')); conf({}); r = await AI({ action: 'set', menu_top: ['k:没有这一页'] }); ok('AI 写不存在的页：不说改好了', /不认识/.test(r), r);

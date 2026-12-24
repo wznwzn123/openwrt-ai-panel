@@ -1,5 +1,5 @@
 #!/bin/sh
-# 看门狗和一键更新不打架：更新正在装时，面板服务没响应不去重启（只记一条），隧道也不重启；没在更新时照常重启
+# 看门狗和一键更新不打架：更新正在装时，面板服务无响应不去重启（只记一条），隧道也不重启；没在更新时照常重启
 # 用法：sh tests/update/wdupd.sh
 set -u
 . "$(dirname "$0")/nonet.inc"
@@ -17,9 +17,9 @@ run() { # $1 = 场景目录
 }
 mkdir "$W/updlock"
 run upd "$W/updlock"
-ok '正在更新：面板没响应时不重启，记一条「正在一键更新」' 'grep -q "正在一键更新" "$W/upd/events.log" && ! grep -q "已自动重启" "$W/upd/events.log"'
+ok '正在更新：面板无响应时不重启，记一条「正在一键更新」' 'grep -q "正在一键更新" "$W/upd/events.log" && ! grep -q "已自动重启" "$W/upd/events.log"'
 run normal "$W/nolock"
-ok '没在更新：面板没响应照常自动重启' 'grep -q "已自动重启" "$W/normal/events.log" && ! grep -q "正在一键更新" "$W/normal/events.log"'
+ok '没在更新：面板无响应照常自动重启' 'grep -q "已自动重启" "$W/normal/events.log" && ! grep -q "正在一键更新" "$W/normal/events.log"'
 touch -d '@'$(( $(date +%s) - 1200 )) "$W/updlock"
 run stale "$W/updlock"
 ok '更新锁超过 15 分钟（更新卡死）：照常自动重启' 'grep -q "已自动重启" "$W/stale/events.log"'

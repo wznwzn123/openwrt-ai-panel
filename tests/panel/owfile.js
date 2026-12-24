@@ -1,5 +1,5 @@
 // 覆写设置 / 插件设置里的文件框（规则、Hosts 这类）读失败时（用户 11/29 02:10 报「覆写设置 → 规则设置」两个框是空的）：
-// 以前当成空文件显示，在空框里写了再保存会把真的规则文件盖掉。现在：读到以前不能改；读失败先自动再试一次，
+// 以前当成空文件显示，在空框里写了再保存会把真的规则文件盖掉。现在 读到以前不能改；读失败先自动重试，
 // 还不行写原因 +「重试」，不能改也不能保存；点「重试」读到了恢复正常
 // 用法：node owfile.js [--shots]
 const { chromium } = require('playwright');
@@ -28,7 +28,7 @@ async function open(browser, ctl, vp, dark) {
 			if (body.method === 'panel/file_read' && /openclash_custom_rules/.test(p.name || '')) {
 				ctl.reads++;
 				if (ctl.mode === 'hang') return; // 一直不回：面板自己超时
-				if (ctl.mode === 'fail') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '路由器忙，稍后再试' } }) });
+				if (ctl.mode === 'fail') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '路由器忙，请稍后重试' } }) });
 				if (ctl.mode === 'flaky' && ctl.reads === 1) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '路由器忙' } }) });
 				if (ctl.delay) await new Promise((r) => setTimeout(r, ctl.delay));
 			}
@@ -86,13 +86,13 @@ const ROW = '#owBody [data-o="custom_rules"]';
 		ok('读到以后显示真的内容、能改', v.includes('douyin.com') && !v.includes('abc') && !(await page.locator(ROW + ' textarea').evaluate((t) => t.readOnly)), v.slice(0, 40));
 		await ctx.close();
 	}
-	// 3. 第一次失败、自动再试一次成功：正常显示
+	// 3. 第一次失败、自动重试成功：正常显示
 	{
 		const ctl = { mode: 'flaky', reads: 0 };
 		const { page, ctx } = await open(browser, ctl);
 		await rulesTab(page); await page.waitForTimeout(2600);
 		const v = await page.inputValue(ROW + ' textarea').catch(() => '');
-		ok('第一次读失败自动再试一次就读到了', v.includes('douyin.com') && ctl.reads === 2, 'reads=' + ctl.reads);
+		ok('第一次读失败自动重试就读到了', v.includes('douyin.com') && ctl.reads === 2, 'reads=' + ctl.reads);
 		await ctx.close();
 	}
 	// 4. 一直失败：写原因 +「重试」，没有可编辑的框，不出保存条；点「重试」读到了恢复
@@ -102,7 +102,7 @@ const ROW = '#owBody [data-o="custom_rules"]';
 		const { page, ctx, calls } = await open(browser, ctl, w === 390 && dark ? null : { width: w, height: 844 }, dark);
 		await rulesTab(page); await page.waitForTimeout(2600);
 		const err = page.locator(ROW + ' .ferr');
-		ok('读失败' + T + '：显示原因和「重试」', (await err.count()) === 1 && /没读到：路由器忙/.test(await err.innerText()) && (await err.locator('[data-fretry]').count()) === 1);
+		ok('读失败' + T + '：显示原因和「重试」', (await err.count()) === 1 && /读取失败 路由器忙/.test(await err.innerText()) && (await err.locator('[data-fretry]').count()) === 1);
 		ok('读失败' + T + '：自动再试过一次（共读 2 次）', ctl.reads === 2, 'reads=' + ctl.reads);
 		ok('读失败' + T + '：没有能写的框、没有保存条', (await page.locator(ROW + ' textarea').count()) === 0 && (await page.locator('#owBody .savebar:not(.hidden)').count()) === 0);
 		const box = await err.boundingBox(), vw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

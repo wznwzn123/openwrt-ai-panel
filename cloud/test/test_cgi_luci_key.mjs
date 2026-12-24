@@ -1,4 +1,4 @@
-// 6.0 第 53 项：原版页面（LuCI）的门禁钥匙跟着换——换登录密钥、移除手机时换新，旧钥匙马上作废，
+// 6.0 第 53 项：原版页面（LuCI）的门禁钥匙跟着换——更换登录密钥、移除手机时换新，旧钥匙马上作废，
 // 门禁替手机自动登录的原版后台会话一起退出；换手机钥匙、改名字这类不换；门禁脚本只认新钥匙
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_luci_key.mjs
 import './nonet.mjs'; // 测试默认不许连外网（#113）
@@ -95,11 +95,11 @@ r = await pas(P1, 'luci_key');
 ok('留下的手机照常能用，拿到的是新钥匙', r.result?.key === K2);
 ok('被移除的手机换不到通行证，也就拿不到新钥匙', (await pas('', 'pass_new', { dev: D2 })).error?.code === -32010);
 
-// 换登录密钥
+// 更换登录密钥
 r = await pas(P1, 'rotate_key', { confirm: 'ROTATE', sudo: su });
 const K3 = key();
-ok('换登录密钥：门禁钥匙一起换', !!r.result?.token && K3 !== K2 && /^[a-z0-9]{32}$/.test(K3), JSON.stringify(r).slice(0, 200));
-ok('换登录密钥：这台手机照常能用、拿到新钥匙', (await pas(P1, 'luci_key')).result?.key === K3);
+ok('更换登录密钥：门禁钥匙一起换', !!r.result?.token && K3 !== K2 && /^[a-z0-9]{32}$/.test(K3), JSON.stringify(r).slice(0, 200));
+ok('更换登录密钥：这台手机照常能用、拿到新钥匙', (await pas(P1, 'luci_key')).result?.key === K3);
 
 // 退出自己这台也换（钥匙被复制、面板锁输错太多被退出，都是移除手机）
 const NT = JSON.parse(fs.readFileSync(E + '/config.json', 'utf8')).token;
@@ -136,7 +136,7 @@ ok('门禁：旧钥匙打不开（403）', /403/.test(gate('cmcp_l=' + 'o'.repea
 ok('门禁：没带钥匙打不开', /403/.test(gate('')));
 const out = gate('cmcp_l=' + 'n'.repeat(32));
 ok('门禁：新钥匙能进，自动登录后转给原版后台', /LUCI sysauth_https=c{32}/.test(out), out.slice(0, 200));
-ok('门禁：自动登录的会话记下来（换钥匙时退出用）', fs.existsSync(G + '/sid') && fs.readFileSync(G + '/sid', 'utf8').trim() === 'c'.repeat(32), fs.existsSync(G + '/sid') ? fs.readFileSync(G + '/sid', 'utf8') : '没有记录');
+ok('门禁：自动登录的会话记下来（换钥匙时退出用）', fs.existsSync(G + '/sid') && fs.readFileSync(G + '/sid', 'utf8').trim() === 'c'.repeat(32), fs.existsSync(G + '/sid') ? fs.readFileSync(G + '/sid', 'utf8') : '暂无记录');
 for (let i = 0; i < 60; i++) gate('cmcp_l=' + 'n'.repeat(32));
 ok('门禁：会话记录最多留 50 个', !fs.existsSync(G + '/sid') || fs.readFileSync(G + '/sid', 'utf8').trim().split('\n').length <= 50);
 

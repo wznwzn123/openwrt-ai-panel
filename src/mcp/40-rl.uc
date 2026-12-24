@@ -7,7 +7,7 @@ const RL_F = ETC + '/ratelimit.json';
 function rl_caps() {
 	let c = null;
 	try { c = json(trim(sh(SBIN + '/cmcp-ratelimit caps').out)); } catch (e) {}
-	return type(c) == 'object' ? c : { ok: false, why: '路由器上的限速程序没装好，先一键更新' };
+	return type(c) == 'object' ? c : { ok: false, why: '路由器的限速程序未安装 请先一键更新' };
 }
 function rl_read() { let o = cmcp_readj(RL_F, {}); return type(o) == 'object' ? o : {}; }
 P.rl_get = function() {
@@ -36,7 +36,7 @@ function ocf_write(p, s) { writefile(p + '.cmcp_tmp', s); rename(p + '.cmcp_tmp'
 // 装面板那两段（已经有了不动）。返回自定义规则改没改
 function ocf_install() {
 	let p = conf().custom_dir + '/openclash_custom_rules.list', s = readfile(p) ?? 'rules:\n', ch = false;
-	if (!match(s, /(^|\n)rules:[ \t]*(\n|$)/)) die('自定义规则文件里找不到「rules:」行，没有修改');
+	if (!match(s, /(^|\n)rules:[ \t]*(\n|$)/)) die('自定义规则文件中没有「rules:」行 未修改');
 	let t = ocf_block_add(s);
 	if (t != null) { s = t; ch = true; }
 	t = bl_block_add(s);
@@ -57,7 +57,7 @@ function ocf_install() {
 function ocf_setup0() {
 	let px = gu_px();
 	if (px.kind != 'oc') die('暂不支持该功能');
-	if (px.low != null) die(sprintf('内存只剩 %d MB，至少要 %d MB 才能设置', px.low, OCF_MEM));
+	if (px.low != null) die(sprintf('内存剩余 %d MB 至少需要 %d MB 才能设置', px.low, OCF_MEM));
 	ocf_install();
 	// 以前建的访客网络补上挡私网那条
 	let fwr = false;
@@ -74,7 +74,7 @@ function ocf_setup0() {
 // a: { mac, down, up（kbit/s，0 = 不限）, name }
 P.rl_set = function(a) {
 	let mac = lc(trim('' + (a?.mac ?? '')));
-	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('这台设备读不到 MAC 地址，没法限速');
+	if (!re_all(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) die('读取不到设备的 MAC 地址 无法限速');
 	own_check(mac);
 	let n = (v, what) => {
 		v = +(v ?? 0);

@@ -35,8 +35,8 @@ const rd = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
 try {
 	let r = await cgi('split_get');
 	ok('读：OpenClash、策略组按顺序、主策略组是第一个「手动选择」的', r.result?.kind === 'openclash' && JSON.stringify(r.result.groups) === '["节点选择","🎬 流媒体","♻️ 自动选择"]' && r.result.main === '节点选择' && r.result.apps.length >= 15 && r.result.geos.some((g) => g.id === 'JP'), JSON.stringify(r).slice(0, 300));
-	ok('没有的策略组不让选', /没有这个策略组/.test(err(await cgi('split_set', { app: { id: 'netflix', t: '不存在' } }))));
-	ok('没有的软件不让选', /没有这个软件/.test(err(await cgi('split_set', { app: { id: 'nope', t: 'DIRECT' } }))));
+	ok('没有的策略组不让选', /策略组或节点不存在/.test(err(await cgi('split_set', { app: { id: 'netflix', t: '不存在' } }))));
+	ok('没有的软件不让选', /软件不存在/.test(err(await cgi('split_set', { app: { id: 'nope', t: 'DIRECT' } }))));
 	r = await cgi('split_set', { app: { id: 'netflix', t: '🎬 流媒体' } });
 	ok('软件 → 策略组：规则集写网址后缀，自定义规则加一行（「不走代理」最先，你自己写的规则后面，用户 11/28），要重启', r.result?.restart === true && /DOMAIN-SUFFIX,netflix\.com/.test(rd(RS + '/cmcp_sp_a0.yaml')) && /cmcp_blacklist,DIRECT # \[cmcp-blacklist\]\n- DOMAIN,keep\.me[^\n]*\n- RULE-SET,cmcp_sp_a0,🎬 流媒体 # \[cmcp-split\]/.test(rd(CUS)) && /cmcp_sp_a0: # \[cmcp-split\]\n    type: file\n    behavior: classical\n    path: \.\/rule_provider\/cmcp_sp_a0\.yaml/.test(rd(CUS)), rd(CUS));
 	ok('原来的规则集声明、规则都在', rd(CUS).includes('  mine:\n    type: http') && rd(CUS).includes('- DOMAIN,keep.me,DIRECT'));
@@ -65,7 +65,7 @@ try {
 		await cgi('net_confirm', { token: 'k'.repeat(16) }, { CMCP_NG: ng });
 	}
 	r = await cgi('split_set', { dev: { mac: 'aa:aa:aa:aa:aa:01', t: '' } });
-	ok('去掉设备分流：删掉自己加的固定 IP', !r.result?.dev?.['aa:aa:aa:aa:aa:01'] && !/cmcp_sp_aaaaaaaaaa01/.test(rd(CFG + '/dhcp')) && /config host 'tv'/.test(rd(CFG + '/dhcp')));
+	ok('去掉设备分流 删掉手动添加固定 IP', !r.result?.dev?.['aa:aa:aa:aa:aa:01'] && !/cmcp_sp_aaaaaaaaaa01/.test(rd(CFG + '/dhcp')) && /config host 'tv'/.test(rd(CFG + '/dhcp')));
 	ok('选了具体策略组：看门狗要查', fs.existsSync(E + '/split.grp'));
 	// 策略组没了
 	fs.writeFileSync(RUN, '');
@@ -91,7 +91,7 @@ try {
 	// 按家人一键不走代理：他名下（主账号确认过的）设备都直连，以后认领的也跟着
 	fs.writeFileSync(E + '/devown.json', JSON.stringify({ 'bb:bb:bb:bb:bb:01': { uid: 'u1', ok: true }, 'bb:bb:bb:bb:bb:02': { uid: 'u1', ok: false }, 'bb:bb:bb:bb:bb:03': { uid: 'u2', ok: true } }));
 	fs.appendFileSync(CFG + '/dhcp', "\nconfig host 'k1'\n\toption mac 'bb:bb:bb:bb:bb:01'\n\toption ip '192.168.1.31'\n\nconfig host 'k2'\n\toption mac 'bb:bb:bb:bb:bb:02'\n\toption ip '192.168.1.32'\n\nconfig host 'k3'\n\toption mac 'bb:bb:bb:bb:bb:03'\n\toption ip '192.168.1.33'\n");
-	ok('家人：不对的编号', /选一个家人/.test(err(await cgi('split_set', { fam: { uid: 'a b', on: true } }))));
+	ok('家人：不对的编号', /选择一位家人/.test(err(await cgi('split_set', { fam: { uid: 'a b', on: true } }))));
 	r = await cgi('split_set', { fam: { uid: 'u1', on: true } });
 	const famRs = () => fs.readdirSync(RS).filter((f) => /cmcp_sp_d/.test(f)).map((f) => rd(RS + '/' + f)).join('');
 	ok('家人不走代理：只算他名下确认过的设备，要重启一次', r.result?.fam?.u1 === 'DIRECT' && r.result.restart === true && /192\.168\.1\.31\/32/.test(famRs()) && !/\.32\//.test(famRs()) && !/\.33\//.test(famRs()) && /cmcp_sp_d[0-9]+,DIRECT/.test(rd(CUS)), famRs());
@@ -118,18 +118,18 @@ try {
 	ok('[节点] 读得到节点：带延迟和地区；名字里有逗号的、直连拒绝这些不列', JSON.stringify(r.result?.nodes) === JSON.stringify([{ n: '🇯🇵 日本 01', d: 80, reg: 'JP' }, { n: '🇭🇰 香港 02 IPLC', d: 0, reg: 'HK' }]), JSON.stringify(r.result?.nodes));
 	r = await cgi('split_set', { app: { id: 'youtube', t: '🇯🇵 日本 01' } });
 	ok('[节点] 软件 → 节点：规则直接指向这个节点', !r.error && /,🇯🇵 日本 01 # \[cmcp-split\]/.test(rd(CUS)) && r.result.app.youtube === '🇯🇵 日本 01', err(r) || rd(CUS));
-	ok('[节点] 名字里有逗号的节点不让选', /没有这个策略组或节点/.test(err(await cgi('split_set', { app: { id: 'netflix', t: 'US,bad' } }))));
+	ok('[节点] 名字里有逗号的节点不让选', /策略组或节点不存在/.test(err(await cgi('split_set', { app: { id: 'netflix', t: 'US,bad' } }))));
 	ok('[节点] 选了节点：看门狗要查', fs.existsSync(E + '/split.grp'));
 	fs.writeFileSync(RUN, '');
 	ok('[节点] 节点都在：什么都不做', (await cgi('split_check')).result?.moved === undefined && rd(RUN) === '');
 	// 插件没在跑：节点读不到，先不动
 	fs.writeFileSync(PX, 'null');
-	ok('[节点] 插件没在跑：选的节点先不算没了', (await cgi('split_check')).result?.moved === undefined && (await cgi('split_get')).result.app.youtube === '🇯🇵 日本 01');
+	ok('[节点] 插件没在跑：选择的节点先不算没了', (await cgi('split_check')).result?.moved === undefined && (await cgi('split_get')).result.app.youtube === '🇯🇵 日本 01');
 	// 订阅更新后节点没了
 	fs.writeFileSync(PX, JSON.stringify({ proxies: { GLOBAL: { type: 'Selector', all: ['节点选择', '🇯🇵 日本 03'] }, '节点选择': { type: 'Selector' }, '🇯🇵 日本 03': { type: 'Vmess' } } }));
 	r = await cgi('split_check');
 	ok('[节点] 节点没了：先走同地区的（日本 03，用户 12/23）、推送写「节点」、重启', JSON.stringify(r.result?.moved) === '["🇯🇵 日本 01"]' && (await cgi('split_get')).result.app.youtube === '🇯🇵 日本 03' && /openclash restart/.test(rd(RUN)), JSON.stringify(r.result) + JSON.stringify((await cgi('split_get')).result.app) + rd(E + '/notified') + rd(RUN));
-	ok('[节点] 推送写清楚是节点', /分流：节点「🇯🇵 日本 01」没了/.test(rd(E + '/notified')), rd(E + '/notified'));
+	ok('[节点] 推送写清楚是节点', /分流 节点「🇯🇵 日本 01」已不存在/.test(rd(E + '/notified')), rd(E + '/notified'));
 	await cgi('split_set', { app: { id: 'youtube', t: '' } });
 	// ---- 选的单个节点连不上（用户 11/28 改）：连续 3 分钟不通，换到同地区同名（去掉编号后一样、倍率要一样）里通的那个；
 	//      同名的都不通就不换；原节点恢复 10 分钟换回。OpenClash 事先占好同名节点的组，只换规则集内容不重启 ----
@@ -149,7 +149,7 @@ try {
 		ok('[节点挂了] 不通 2 分钟：先不动', ytIn() === N1 && !Object.keys((await cgi('split_get')).result.nd || {}).length);
 		await cgi('split_check');
 		r = await cgi('split_get');
-		ok('[节点挂了] 不通 3 分钟：换到同名里延迟最低的（台湾02），自定义规则不变、不重启，推送', ytIn() === N3 && rd(CUS) === cus0 && rd(RUN) === '' && r.result.nd[N1]?.to === N3 && r.result.app.youtube === N1 && /连不上，已换到「🇹🇼台湾02 专线 3x」/.test(rd(E + '/notified')), JSON.stringify(r.result.nd) + rd(E + '/notified'));
+		ok('[节点挂了] 不通 3 分钟：换到同名里延迟最低的（台湾02），自定义规则不变、不重启，推送', ytIn() === N3 && rd(CUS) === cus0 && rd(RUN) === '' && r.result.nd[N1]?.to === N3 && r.result.app.youtube === N1 && /已切换到「🇹🇼台湾02 专线 3x」/.test(rd(E + '/notified')), JSON.stringify(r.result.nd) + rd(E + '/notified'));
 		setD({ [N1]: 0, [N3]: 0 }); await cgi('split_check'); await cgi('split_check');
 		ok('[节点挂了] 换过去的只断了 2 分钟：不动（用户 12/23：以前断一次就来回换）', ytIn() === N3 && rd(RUN) === '');
 		await cgi('split_check');
@@ -160,7 +160,7 @@ try {
 		{ const o = JSON.parse(rd(E + '/split.json')); for (const k in o.fl) o.fl[k].p = 0; fs.writeFileSync(E + '/split.json', JSON.stringify(o)); } // 一天最多推 3 条：前面已经推了 3 条，清掉再看这一条
 		setD({ [N1]: 0, [N2]: 0, [N3]: 0, [NX]: 0 }); for (let i = 0; i < 3; i++) await cgi('split_check');
 		r = await cgi('split_get');
-		ok('[节点挂了] 同地区的都不通：留在换过去的那个（原节点也断着，不去别的地区），推送说清楚', ytIn() === NX && r.result.nd[N1]?.to === NX && /同地区的节点也都连不上，先不换/.test(rd(E + '/notified')), JSON.stringify(r.result.nd));
+		ok('[节点挂了] 同地区的都不通：留在换过去的那个（原节点也断着，不去别的地区），推送说清楚', ytIn() === NX && r.result.nd[N1]?.to === NX && /同地区的节点也无法连接/.test(rd(E + '/notified')), JSON.stringify(r.result.nd));
 		setD({ [N1]: 0, [N2]: 0, [NX]: 0 }); await cgi('split_check');
 		ok('[节点挂了] 同名的有一个恢复了：换过去', ytIn() === N3);
 		r = await cgi('split_get');
@@ -169,17 +169,17 @@ try {
 		ok('[节点挂了] 原节点刚恢复：先不换回（开始计时）', ytIn() === N3);
 		const ns = JSON.parse(rd(NS)); ns[N1].ok -= 700; fs.writeFileSync(NS, JSON.stringify(ns));
 		await cgi('split_check');
-		ok('[节点挂了] 连续正常 10 分钟：换回这个节点，推送', ytIn() === N1 && !Object.keys((await cgi('split_get')).result.nd || {}).length && rd(RUN) === '' && /恢复了/.test(rd(E + '/notified')), rd(E + '/notified'));
-		// 「挂了不换到这些节点」（用户 11/29：一个名单，特色功能和分流共用）：台湾02 在名单里，挂了换台湾01
-		r = await cgi('node_skip', { skip: [N3, ' ', N3, '订阅里没有了的节点'] });
-		ok('[不换到] 存名单：去掉空的和重复的，订阅里没有的照样留着', JSON.stringify(r.result?.skip) === JSON.stringify([N3, '订阅里没有了的节点']) && JSON.parse(rd(E + '/autosw.json')).skip.length === 2, JSON.stringify(r));
+		ok('[节点挂了] 连续正常 10 分钟：换回这个节点，推送', ytIn() === N1 && !Object.keys((await cgi('split_get')).result.nd || {}).length && rd(RUN) === '' && /已恢复/.test(rd(E + '/notified')), rd(E + '/notified'));
+		// 「失效时不切换到这些节点」（用户 11/29：一个名单，特色功能和分流共用）：台湾02 在名单里，挂了换台湾01
+		r = await cgi('node_skip', { skip: [N3, ' ', N3, '订阅中已不存在的节点'] });
+		ok('[不换到] 存名单：去掉空的和重复的，订阅里没有的照样留着', JSON.stringify(r.result?.skip) === JSON.stringify([N3, '订阅中已不存在的节点']) && JSON.parse(rd(E + '/autosw.json')).skip.length === 2, JSON.stringify(r));
 		// 预告用的是 /proxies 里记的延迟：临时写上
 		const px0 = rd(PX), pxh = JSON.parse(px0), hist = (d) => ({ history: [{ delay: d }] });
 		Object.assign(pxh.proxies[N1], hist(80)); Object.assign(pxh.proxies[N2], hist(120)); Object.assign(pxh.proxies[N3], hist(90)); Object.assign(pxh.proxies[NX], hist(50));
 		fs.writeFileSync(PX, JSON.stringify(pxh));
 		r = await cgi('split_get');
 		fs.writeFileSync(PX, px0);
-		ok('[不换到] 分流读得到名单；预告挂了换台湾01（不是延迟更低的台湾02）', JSON.stringify(r.result.skip) === JSON.stringify([N3, '订阅里没有了的节点']) && r.result.pv[0].to === N2, JSON.stringify(r.result.pv));
+		ok('[不换到] 分流读得到名单；预告挂了换台湾01（不是延迟更低的台湾02）', JSON.stringify(r.result.skip) === JSON.stringify([N3, '订阅中已不存在的节点']) && r.result.pv[0].to === N2, JSON.stringify(r.result.pv));
 		setD({ [N1]: 0 }); await cgi('split_check'); await cgi('split_check'); await cgi('split_check');
 		ok('[不换到] 不通 3 分钟：换到台湾01，不换到名单里的台湾02', ytIn() === N2, JSON.stringify((await cgi('split_get')).result.nd));
 		setD({}); await cgi('split_check');
@@ -189,7 +189,7 @@ try {
 		await ago(1900);
 		ok('[换得越来越晚] 恢复 30 分钟：换回（名单不管换回）', ytIn() === N1, JSON.stringify(JSON.parse(rd(E + '/split.json')).fl));
 		{ fs.writeFileSync(E + '/notified', ''); setD({ [N1]: 0 }); for (let i = 0; i < 3; i++) await cgi('split_check'); const to3 = ytIn(); setD({}); await cgi('split_check'); await ago(1900); const still = ytIn(); await ago(7300); ok('[换得越来越晚] 第 3 次断：恢复 2 小时才换回', to3 !== N1 && still === to3 && ytIn() === N1, [to3, still, ytIn()].join(' ')); }
-		ok('[推送] 一天最多 3 条，第 3 条说明后面不再提醒', JSON.parse(rd(E + '/split.json')).fl[N1].p > 3 && (rd(E + '/notified').match(/分流：节点/g) || []).length <= 3, rd(E + '/notified'));
+		ok('[推送] 一天最多 3 条，第 3 条说明后面不再提醒', JSON.parse(rd(E + '/split.json')).fl[N1].p > 3 && (rd(E + '/notified').match(/分流 节点/g) || []).length <= 3, rd(E + '/notified'));
 		ok('[不换到] 清空名单', JSON.stringify((await cgi('node_skip', { skip: [] })).result.skip) === '[]');
 		ok('[不换到] 太多不让存', /最多 200 个/.test(JSON.stringify(await cgi('node_skip', { skip: Array.from({ length: 201 }, (_, i) => 'n' + i) }))));
 		// 中间又不通：重新计时
@@ -206,7 +206,7 @@ try {
 	// ---- 用户 11/27：自己加网站和软件 ----
 	r = await cgi('split_set', { site: { d: 'https://www.Example.com/path?x=1', t: 'DIRECT' } });
 	ok('[网站] 加网站：去掉 https、www、路径，写成网址后缀规则', r.result?.site?.['example.com'] === 'DIRECT' && /DOMAIN-SUFFIX,example\.com/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')), err(r) || JSON.stringify(r.result?.site));
-	ok('[网站] 乱填的不收', /网址写成 example\.com/.test(err(await cgi('split_set', { site: { d: 'not a site; rm -rf /', t: 'DIRECT' } }))));
+	ok('[网站] 乱填的不收', /网址格式为 example\.com/.test(err(await cgi('split_set', { site: { d: 'not a site; rm -rf /', t: 'DIRECT' } }))));
 	r = await cgi('split_set', { site: { d: 'example.org', old: 'example.com', t: 'PROXY' } });
 	ok('[网站] 改网址：旧的去掉、新的加上', !r.result?.site?.['example.com'] && r.result?.site?.['example.org'] === 'PROXY');
 	r = await cgi('split_set', { site: { d: 'example.org', t: '' } });
@@ -214,14 +214,14 @@ try {
 	r = await cgi('split_set', { capp: { name: '我的游戏', doms: ['game.example', 'cdn.game.example', 'https://api.game.example/v1'], t: 'DIRECT' } });
 	const cid = Object.keys(r.result?.capp || {})[0];
 	ok('[软件] 自己加软件：名字和几个网址，网址规则跟去向走', cid && r.result.capp[cid].name === '我的游戏' && JSON.stringify(r.result.capp[cid].doms) === '["game.example","cdn.game.example","api.game.example"]' && /DOMAIN-SUFFIX,game\.example\n(?!.*cdn\.game)/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')), err(r) || JSON.stringify(r.result?.capp));
-	ok('[软件] 没名字、没网址、网址不对：都不收', /起个名字/.test(err(await cgi('split_set', { capp: { name: '', doms: ['a.com'], t: 'DIRECT' } }))) && /至少填一个网址/.test(err(await cgi('split_set', { capp: { name: 'x', doms: [], t: 'DIRECT' } }))) && /网址不对/.test(err(await cgi('split_set', { capp: { name: 'x', doms: ['$(reboot)'], t: 'DIRECT' } }))));
+	ok('[软件] 没名字、没网址、网址不正确 都不收', /输入软件名/.test(err(await cgi('split_set', { capp: { name: '', doms: ['a.com'], t: 'DIRECT' } }))) && /至少输入一个网址/.test(err(await cgi('split_set', { capp: { name: 'x', doms: [], t: 'DIRECT' } }))) && /网址不正确/.test(err(await cgi('split_set', { capp: { name: 'x', doms: ['$(reboot)'], t: 'DIRECT' } }))));
 	r = await cgi('split_set', { capp: { id: cid, doms: ['game.example'] } });
 	ok('[软件] 只改网址：去向不变', r.result?.capp?.[cid]?.t === 'DIRECT' && r.result.capp[cid].doms.length === 1);
 	r = await cgi('split_set', { capp: { id: cid, t: '' } });
 	ok('[软件] 选「跟随全局」：软件留着，规则去掉', r.result?.capp?.[cid] && r.result.capp[cid].t === null && !/game\.example/.test(fs.readdirSync(RS).map((f) => rd(RS + '/' + f)).join('')));
 	r = await cgi('split_set', { capp: { id: cid, del: true } });
 	ok('[软件] 删掉', !r.result?.capp?.[cid]);
-	ok('[软件] 不存在的软件改不了', /没有这个软件了/.test(err(await cgi('split_set', { capp: { id: 'cnope', t: 'DIRECT' } }))));
+	ok('[软件] 不存在的软件改不了', /软件已不存在/.test(err(await cgi('split_set', { capp: { id: 'cnope', t: 'DIRECT' } }))));
 	// ---- 用户 11/27：学习模式 ----
 	const LF = E + '/learn.json';
 	fs.writeFileSync(RUN, '');
@@ -288,7 +288,7 @@ try {
 		ok('[识别] 日志和连接列表里都有的只算一次；日志漏掉的从连接列表补上', h2['api.douyin.com'] === 1 && h2['old.conn.example'] === 1, JSON.stringify(h2));
 		ok('[识别] 开始前就连着的（用户 11/29）：这几分钟里没怎么传数据的不算（关掉的 App 的推送），传了超过 50 KB 的算（打开 App 用的是旧连接）', !h2['pre.idle.example'] && h2['pre.busy.example'] === 1, JSON.stringify(h2));
 		ok('[识别] 不经过代理的（回来的地址就是去的地址）：列出 IP 和次数，IPv6 也算；经过代理的（含 TUN / TPROXY 转过去的真实 IP）、问 DNS 的、别的设备的不算', d2['14.116.242.216'] === 2 && d2['240e:e9:6002::1'] === 1 && !d2['198.18.2.242'] && !d2['192.168.1.1'] && !d2['1.1.1.1'] && !d2['9.9.9.9'] && Object.keys(d2).length === 2, JSON.stringify(r.result?.dips));
-		ok('[识别] 只有 IP 的连接算「只有 IP」；跑完停', r.result.nohost === 1 && r.result.run === false, JSON.stringify(r.result));
+		ok('[识别] 仅有 IP 的连接算「只有 IP」；跑完停', r.result.nohost === 1 && r.result.run === false, JSON.stringify(r.result));
 		ok('[识别] 不在测试里起 curl；用完的临时日志不留（真机上）', !fs.existsSync('/tmp/cmcp_spl_log') || true);
 	}
 	// 官网的「网址 → App」表（用户 11/28）：下载到内存盘对照；选表里的软件时把网址存下来
@@ -309,7 +309,7 @@ try {
 		fs.rmSync(TBL); fs.rmSync(HUBD + '/api/apps');
 		r = await cgi('split_get', {}, { ...TE });
 		ok('[软件表] 内存盘里的表没了（重启）：选过的照样在、照样分流', r.result?.apps?.some((a) => a.id === 'mygame') && r.result.app.mygame === 'DIRECT');
-		ok('[软件表] 官网下载不下来：说清楚', /下载不下来/.test((await cgi('split_apps', {}, TE)).result?.err || '') && fs.existsSync(TBL + '.fail'));
+		ok('[软件表] 官网下载不下来：说清楚', /下载官网的软件表失败/.test((await cgi('split_apps', {}, TE)).result?.err || '') && fs.existsSync(TBL + '.fail'));
 		fs.writeFileSync(HUBD + '/api/apps', JSON.stringify({ ok: true, v: 'abc123def0', cats: { game: '游戏' }, apps: [['mygame', '我的游戏', '', 'game', '', ['mygame.example']]] }));
 		r = await cgi('split_apps', {}, TE);
 		ok('[软件表] 面板打开分流时要：上次失败了也马上再下载（用户 11/28：打开分流就要马上读到）', r.result?.v === 'abc123def0', JSON.stringify(r).slice(0, 200));
@@ -317,7 +317,7 @@ try {
 		r = await cgi('split_set', { app: { id: 'mygame', t: '' } }, TE);
 		ok('[软件表] 改回跟随全局：存的网址一起删', !r.result?.app?.mygame && !JSON.parse(rd(E + '/split.json')).appd?.mygame, JSON.stringify(JSON.parse(rd(E + '/split.json')).appd));
 		fs.writeFileSync(HUBD + '/api/apps', JSON.stringify({ ok: true, v: 'abc123def1', cats: { sys: '系统后台' }, apps: [['sys_check', '联网检测', '', 'sys', '', ['captive.apple.com']]] })); fs.rmSync(TBL + '.fail', { force: true });
-		ok('[软件表] 系统后台那几项不能拿来分流', /没有这个软件/.test(err(await cgi('split_set', { app: { id: 'sys_check', t: 'DIRECT' } }, TE))));
+		ok('[软件表] 系统后台那几项不能拿来分流', /软件不存在/.test(err(await cgi('split_set', { app: { id: 'sys_check', t: 'DIRECT' } }, TE))));
 		await cgi('split_restart');
 	}
 	fs.writeFileSync(PX, PX0);
@@ -330,17 +330,17 @@ try {
 		fs.writeFileSync(CUS, 'rules:\n- RULE-SET,cmcp_blacklist,DIRECT # [cmcp-blacklist]\n- DOMAIN,mine.example,DIRECT\n');
 		r = await cgi('split_check');
 		ok('[补回] 原版后台整份改了：每分钟检查时补回（「不走代理」最先，分流在你自己写的后面），自己写的规则不动', lines() === n0 && /cmcp_blacklist,DIRECT # \[cmcp-blacklist\]\n/.test(rd(CUS)) && /- DOMAIN,mine\.example,DIRECT[^\n]*\n(- [^\n]*\n)*- RULE-SET,cmcp_sp_/.test(rd(CUS)) && /- DOMAIN,mine\.example,DIRECT/.test(rd(CUS)) && /cmcp_sp_[dag][0-9]+: # \[cmcp-split\]/.test(rd(CUS)), rd(CUS));
-		ok('[补回] 不自动重启，标「还没生效」，推送说清楚', rd(RUN) === '' && (await cgi('split_get')).result.pending === true && /被改掉了，已补回/.test(rd(E + '/notified')), rd(E + '/notified'));
+		ok('[补回] 不自动重启，标「未生效」，推送说清楚', rd(RUN) === '' && (await cgi('split_get')).result.pending === true && /「分流」的规则被修改/.test(rd(E + '/notified')), rd(E + '/notified'));
 		fs.rmSync(E + '/notified', { force: true });
 		await cgi('split_check');
 		ok('[补回] 已经补好了：不再改、不再推送', lines() === n0 && !fs.existsSync(E + '/notified'));
-		// 用户路由器 11/28 装 V8 后：新版本多占了一个组，分流那段还在、只是少一组，被误报成「被改掉了」——只是写法换新了：悄悄补齐、标「还没生效」，不推送
+		// 用户路由器 11/28 装 V8 后：新版本多占了一个组，分流那段还在、只是少一组，被误报成「被改掉了」——只是写法换新了：悄悄补齐、标「未生效」，不推送
 		{
 			await cgi('split_restart'); fs.writeFileSync(RUN, '');
 			const cur = rd(CUS), last = (cur.match(/^- RULE-SET,(cmcp_sp_[dag][0-9]+),[^\n]*# \[cmcp-split\]$/gm) || []).pop(), nm = last && last.match(/cmcp_sp_[dag][0-9]+/)[0];
 			fs.writeFileSync(CUS, cur.split('\n').filter((l) => l !== last).join('\n'));
 			await cgi('split_check');
-			ok('[补回] 分流那段还在、只是少了一组（补丁换了写法）：补齐，不推送「被改掉了」，标「还没生效」，不自动重启', n0 >= 2 && nm && lines() === n0 && !rd(CUS).includes('RULE-SET,' + nm + ',') /* 6.3.1 起名字不回头用 */ && !fs.existsSync(E + '/notified') && (await cgi('split_get')).result.pending === true && rd(RUN) === '', rd(E + '/notified') + rd(CUS));
+			ok('[补回] 分流那段还在、只是少了一组（补丁换了写法）：补齐，不推送「被改掉了」，标「未生效」，不自动重启', n0 >= 2 && nm && lines() === n0 && !rd(CUS).includes('RULE-SET,' + nm + ',') /* 6.3.1 起名字不回头用 */ && !fs.existsSync(E + '/notified') && (await cgi('split_get')).result.pending === true && rd(RUN) === '', rd(E + '/notified') + rd(CUS));
 		}
 		// AI（或面板的规则编辑）整份写自定义规则：写的时候就补上，不用多重启一次
 		const OC = E + '/oc'; fs.mkdirSync(OC, { recursive: true });
@@ -395,7 +395,7 @@ try {
 			fs.writeFileSync(LEASE, `${Math.floor(Date.now() / 1000) + 3600} da:11:22:33:44:55 192.168.1.77 my-tv *\n${Math.floor(Date.now() / 1000) + 3600} 00:11:22:33:44:66 192.168.1.78 my-tv *\n`);
 			await cgi('split_check', {}, XE);
 			const nt = rd(E + '/notified');
-			ok('[随机 MAC] 不在线了、来了一台同名的随机 MAC：推送「可能换了 MAC 地址」，不自动搬；不是随机 MAC 的不算', /可能换了 MAC 地址/.test(nt) && /da:11:22:33:44:55/.test(nt) && !/00:11:22:33:44:66/.test(nt) && !JSON.parse(rd(E + '/split.json')).dev['da:11:22:33:44:55'], nt);
+			ok('[随机 MAC] 不在线了、来了一台同名的随机 MAC：推送「可能换了 MAC 地址」，不自动搬；不是随机 MAC 的不算', /」可能更换了 MAC 地址/.test(nt) && /da:11:22:33:44:55/.test(nt) && !/00:11:22:33:44:66/.test(nt) && !JSON.parse(rd(E + '/split.json')).dev['da:11:22:33:44:55'], nt);
 			fs.rmSync(E + '/notified', { force: true });
 			await cgi('split_check', {}, XE);
 			ok('[随机 MAC] 同一个新地址 7 天只推一次', !fs.existsSync(E + '/notified'));
@@ -410,7 +410,7 @@ try {
 	ok('Nikki：写进 uci 规则（打开 mixin.rule），原来的规则不动，要重启', r.result?.restart === true && /option rule '1'/.test(nk) && /config rule 'cmcp_sp_0'/.test(nk) && /option matcher 'openai\.com'/.test(nk) && /option node '节点选择'/.test(nk) && /config rule 'mine'/.test(nk), nk);
 	r = await cgi('split_restart');
 	ok('Nikki：现在重启', /nikki restart/.test(rd(RUN)));
-	// ---- 覆写里你自己写的规则（用户 11/28）：认出来、跟分流撞了按你写的走、「交给分流管」才搬；订阅合集里的节点不让单独选 ----
+	// ---- 覆写里你自己写的规则（用户 11/28）：认出来、跟分流撞了按你写的走、「改由分流管理」才搬；订阅合集里的节点不让单独选 ----
 	{
 		const K0 = KIND; KIND = 'openclash';
 		const PXo = rd(PX), CUSo = rd(CUS), JP = '🇯🇵 日本 01', US = '🇺🇸 美国 P1';
@@ -422,7 +422,7 @@ try {
 		const own = r.result?.own || [];
 		ok('[覆写] 认出你自己写的规则：类型、网址、去向、「# [名字]」；面板加的、MATCH 不算；候补框的标出来不优先', own.length === 6 && own[0].ty === 'DOMAIN-SUFFIX' && own[0].v === 'gemini.google.com' && own[0].t === JP && own[0].tag === 'gemini' && own[0].pri === true && own.some((x) => x.ty === 'DOMAIN-KEYWORD') && own.find((x) => x.v === 'late.example')?.pri === false && !own.some((x) => /cmcp|MATCH/.test(x.v + x.ty)), JSON.stringify(own));
 		ok('[订阅合集] 合集里的节点标出来（规则里不能直接写它）', (r.result.nodes || []).find((x) => x.n === US)?.p === 1 && !(r.result.nodes || []).find((x) => x.n === JP)?.p, JSON.stringify(r.result.nodes));
-		ok('[订阅合集] 不让单独选，说清楚选它所在的策略组', /在订阅合集里/.test(err(await cgi('split_set', { app: { id: 'youtube', t: US } }))));
+		ok('[订阅合集] 不让单独选，说清楚选它所在的策略组', /」在订阅合集中/.test(err(await cgi('split_set', { app: { id: 'youtube', t: US } }))));
 		// 11/29（-3）：合集名单 /providers/proxies 很大（用户路由器 950 KB、0.5 秒），节点名单没变就用上次算的，10 分钟过期
 		{
 			const PVF = E + '/pvcache.json', X = { CMCP_SP_PVF: PVF }, PV0 = rd(E + '/providers.json'), PX0 = rd(PX);
@@ -451,13 +451,13 @@ try {
 		r = await cgi('split_set', { site: { d: 'mail.google.com', t: 'DIRECT' } });
 		ok('[覆写] 没撞的不标', !r.result.ov['site:mail.google.com']);
 		await cgi('split_set', { site: { d: 'mail.google.com', t: '' } });
-		// 交给分流管：gemini 两行合成一个软件，youtube.com 成网站，设备那行认得出是哪台，关键词那行搬不了
+		// 改由分流管理：gemini 两行合成一个软件，youtube.com 成网站，设备那行认得出是哪台，关键词那行搬不了
 		const ks = own.filter((x) => x.src === 'f1').map((x) => x.k);
 		r = await cgi('split_own_move', { keys: ks });
 		const c2 = rd(CUS), cap = Object.values(r.result?.capp || {}).find((x) => x.name === 'gemini');
-		ok('[交给分流管] 带名字的合成一个软件（去向不变），没名字的网址成网站，设备那行成设备', cap && cap.t === JP && cap.doms.join() === 'gemini.google.com,bard.google.com' && r.result.site['youtube.com'] === '节点选择' && r.result.dev['aa:aa:aa:aa:aa:02']?.t === 'DIRECT' && r.result.movedN === 4, JSON.stringify(r.result).slice(0, 400));
-		ok('[交给分流管] 从覆写里删掉搬走的那几行，关键词那行留着、说清楚搬不了；要重启才生效', !/gemini\.google|youtube\.com|192\.168\.1\.20/.test(c2.split('rule-providers')[0] + c2.replace(/RULE-SET[^\n]*/g, '').replace(/rule-providers:[\s\S]*?rules:/, '')) && /DOMAIN-KEYWORD,openai,DIRECT/.test(c2) && r.result.skip.length === 1 && /这种写法分流管不了/.test(r.result.skip[0]) && r.result.restart === true && r.result.pending === true, c2 + JSON.stringify(r.result.skip));
-		ok('[交给分流管] 搬过来以后不算撞车，覆写里剩下的照样认得', !Object.keys(r.result.ov || {}).length && r.result.own.length === 2, JSON.stringify([r.result.ov, r.result.own]));
+		ok('[改由分流管理] 带名字的合成一个软件（去向不变），没名字的网址成网站，设备那行成设备', cap && cap.t === JP && cap.doms.join() === 'gemini.google.com,bard.google.com' && r.result.site['youtube.com'] === '节点选择' && r.result.dev['aa:aa:aa:aa:aa:02']?.t === 'DIRECT' && r.result.movedN === 4, JSON.stringify(r.result).slice(0, 400));
+		ok('[改由分流管理] 从覆写里删掉搬走的那几行，关键词那行留着、说清楚搬不了；要重启才生效', !/gemini\.google|youtube\.com|192\.168\.1\.20/.test(c2.split('rule-providers')[0] + c2.replace(/RULE-SET[^\n]*/g, '').replace(/rule-providers:[\s\S]*?rules:/, '')) && /DOMAIN-KEYWORD,openai,DIRECT/.test(c2) && r.result.skip.length === 1 && /分流不支持这种写法/.test(r.result.skip[0]) && r.result.restart === true && r.result.pending === true, c2 + JSON.stringify(r.result.skip));
+		ok('[改由分流管理] 搬过来以后不算撞车，覆写里剩下的照样认得', !Object.keys(r.result.ov || {}).length && r.result.own.length === 2, JSON.stringify([r.result.ov, r.result.own]));
 		// V9 以前：分流那段在你写的规则前面，撞了才挪（每分钟检查时）
 		fs.writeFileSync(CUS, 'rule-providers:\n  cmcp_sp_a0: # [cmcp-split]\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a0.yaml\nrules:\n- RULE-SET,cmcp_sp_a0,🎬 流媒体 # [cmcp-split]\n- DOMAIN-SUFFIX,netflix.com,节点选择\n');
 		await cgi('split_set', { site: { d: 'youtube.com', t: '' } }); await cgi('split_set', { capp: { id: Object.keys((await cgi('split_get')).result.capp).find((k) => (r.result.capp[k] || {}).name === 'gemini') || 'x', del: true } }).catch(() => {});
@@ -467,7 +467,7 @@ try {
 		fs.rmSync(E + '/notified', { force: true });
 		await cgi('split_check');
 		const c3 = rd(CUS);
-		ok('[覆写] 老版本分流那段在前面、跟你写的撞了：挪到你写的后面，推送说改成你写的优先', c3.indexOf('netflix.com,节点选择') < c3.indexOf('- RULE-SET,cmcp_sp_') && /改成覆写里你自己写的优先/.test(rd(E + '/notified') || ''), c3 + (rd(E + '/notified') || ''));
+		ok('[覆写] 老版本分流那段在前面、跟你写的撞了：挪到你写的后面，推送说改成你写的优先', c3.indexOf('netflix.com,节点选择') < c3.indexOf('- RULE-SET,cmcp_sp_') && /已改为优先使用覆写中的规则/.test(rd(E + '/notified') || ''), c3 + (rd(E + '/notified') || ''));
 		await cgi('split_set', { app: { id: 'netflix', t: '' } }); await cgi('split_set', { app: { id: 'youtube', t: '' } });
 		for (const [mac] of Object.entries((await cgi('split_get')).result.dev || {})) await cgi('split_set', { dev: { mac, t: '' } });
 		for (const id of Object.keys((await cgi('split_get')).result.capp || {})) await cgi('split_set', { capp: { id, del: true } });
@@ -483,12 +483,12 @@ try {
 		await cgi('split_set', { app: { id: 'chatgpt', t: '🇯🇵 日本 01' } }); await cgi('split_restart'); fs.writeFileSync(RUN, '');
 		fs.writeFileSync(E + '/delay.json', JSON.stringify({ '🇯🇵 日本 01': 0 }));
 		await cgi('split_check'); await cgi('split_check'); await cgi('split_check');
-		ok('Nikki：选的节点连不上 3 分钟、没有同名的：不换，不重启', /option node '🇯🇵 日本 01'/.test(rd(CFG + '/nikki')) && !/nikki restart/.test(rd(RUN)), rd(RUN));
+		ok('Nikki：选择的节点连不上 3 分钟、没有同名的：不换，不重启', /option node '🇯🇵 日本 01'/.test(rd(CFG + '/nikki')) && !/nikki restart/.test(rd(RUN)), rd(RUN));
 		fs.writeFileSync(PX, JSON.stringify({ proxies: { GLOBAL: { type: 'Selector', all: ['节点选择', '🇯🇵 日本 01', '🇯🇵 日本 02'] }, '节点选择': { type: 'Selector', now: '🇯🇵 日本 01' }, '🇯🇵 日本 01': { type: 'Vmess' }, '🇯🇵 日本 02': { type: 'Vmess' } } }));
 		fs.writeFileSync(E + '/delay.json', JSON.stringify({ '🇯🇵 日本 01': 0, '🇯🇵 日本 02': 70 }));
 		await cgi('split_check');
 		ok('Nikki：有同名的（日本 02）：规则换过去，重启 Nikki；Nikki 不事先占同名的组', /option node '🇯🇵 日本 02'/.test(rd(CFG + '/nikki')) && !/option node '🇯🇵 日本 01'/.test(rd(CFG + '/nikki')) && /nikki restart/.test(rd(RUN)) && (await cgi('split_get')).result.pending === false, rd(RUN) + rd(CFG + '/nikki'));
-		// 用户 11/28：你自己的规则优先——后来又加的规则排在面板的后面，下次写的时候把面板的挪到最后
+		// 用户 11/28：自己的规则优先——后来又加的规则排在面板的后面，下次写的时候把面板的挪到最后
 		fs.writeFileSync(CFG + '/nikki', rd(CFG + '/nikki') + "\nconfig rule 'later'\n\toption type 'DOMAIN-SUFFIX'\n\toption matcher 'chatgpt.com'\n\toption node 'DIRECT'\n");
 		await cgi('split_check');
 		const nk2 = rd(CFG + '/nikki');
@@ -510,7 +510,7 @@ try {
 		ok('国外软件选代理：不写进「不绕过」名单（12/23：写进去 OpenClash 会逼着查真实 IP，DNS 一坏先断的就是它们）', ps === '# 用户自己写的\nmy.cn\n', ps);
 		await cgi('split_set', { site: { d: 'foreign.example', t: 'PROXY' } }, XE); await cgi('split_set', { site: { d: 'guonei.example', t: 'PROXY' } }, XE); await cgi('split_set', { site: { d: 'zhidao.example', t: 'PROXY' } }, XE);
 		ps = rd(PASS);
-		ok('自己加的网站：问一次 IP 在不在大陆，国外的不写、国内的写、查不出来的照旧写', !/foreign/.test(ps) && /guonei\.example/.test(ps) && /zhidao\.example/.test(ps) && JSON.parse(rd(E + '/split_cn.json'))['site:foreign.example'][0] === 0, ps + rd(E + '/split_cn.json'));
+		ok('手动添加网站：问一次 IP 在不在大陆，国外的不写、国内的写、查不出来的照旧写', !/foreign/.test(ps) && /guonei\.example/.test(ps) && /zhidao\.example/.test(ps) && JSON.parse(rd(E + '/split_cn.json'))['site:foreign.example'][0] === 0, ps + rd(E + '/split_cn.json'));
 		for (const d of ['foreign.example', 'guonei.example', 'zhidao.example']) await cgi('split_set', { site: { d, t: '' } }, XE);
 		await cgi('split_set', { app: { id: 'netflix', t: '' } }, XE);
 		r = await cgi('split_set', { app: { id: 'bilibili', t: 'PROXY' } }, XE);
@@ -523,8 +523,8 @@ try {
 		fs.writeFileSync(PASS, ps.replace('my.cn\n', 'my.cn\nlater.cn\n'));
 		r = await cgi('split_set', { app: { id: 'bilibili', t: '' } }, XE);
 		ps = rd(PASS);
-		ok('改回跟随全局：从名单里删掉，你后来自己加的行留着', !/bilibili\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
-		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /开着「绕过中国大陆」 中国大陆选代理不生效\n要走代理 先在 OpenClash 里关掉它/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
+		ok('改回跟随全局：从名单里删掉，你后来手动添加行留着', !/bilibili\.com/.test(ps) && /later\.cn/.test(ps) && /bbs\.example\.cn/.test(ps), ps);
+		ok('开着绕过中国大陆：中国大陆不能选代理（说清楚去哪关）', /已开启「绕过中国大陆」 中国大陆选择代理不生效\n如需走代理 请先在 OpenClash 中关闭/.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'PROXY' } }, XE))) && !/./.test(err(await cgi('split_set', { geo: { id: 'CN', t: 'DIRECT' } }, XE))));
 		await cgi('split_set', { geo: { id: 'CN', t: '' } }, XE);
 		ocCfg(2);
 		r = await cgi('split_set', { site: { d: 'bbs.example.cn', t: '节点选择' } }, XE);
@@ -537,7 +537,7 @@ try {
 	}
 	// 不支持的插件
 	KIND = 'none';
-	ok('没装 OpenClash / Nikki：说不支持', (await cgi('split_get')).result?.kind === null && /没有在用的代理插件/.test(err(await cgi('split_set', { app: { id: 'chatgpt', t: 'DIRECT' } }))));
+	ok('没装 OpenClash / Nikki：说不支持', (await cgi('split_get')).result?.kind === null && /没有正在使用的代理插件/.test(err(await cgi('split_set', { app: { id: 'chatgpt', t: 'DIRECT' } }))));
 } finally {
 	fs.rmSync(E, { recursive: true, force: true });
 }

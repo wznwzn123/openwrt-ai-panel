@@ -20,7 +20,7 @@ function tk_secs() { // Wi-Fi、宽带这些密码的原文，长的在前
 	return sort(keys(v), (a, b) => length(b) - length(a));
 }
 function tk_str(s, V, n) {
-	s = '' + s; n = n ?? 12000; if (length(s) > n) s = aic_u8(s, n) + '…（太长 后面没存）';
+	s = '' + s; n = n ?? 12000; if (length(s) > n) s = aic_u8(s, n) + '…（内容过长 后面未保存）';
 	s = ai_mask(s);
 	for (let k in V) if (index(s, k) >= 0) s = join(TK_HID, split(s, k));
 	return replace(s, /(密码|口令|[Pp]assword|passwd)((是|为|改成|设成|换成|改为|设为|：|:|=|\*| |`|"|「|“)*)([!-~]+)/g, (m, a, b, c, d) => (length(d) >= 4 ? a + b + TK_HID : m));
@@ -34,7 +34,7 @@ function tk_walk(x, V, d) { // 只留字、数、真假、列表和对象；字�
 	if (t == 'object') { let o = {}, n = 0; for (let k in x) { if (++n > 24) break; if (length(k) <= 8) o[k] = tk_walk(x[k], V, d + 1); } return o; }
 	return null;
 }
-function tk_cut(x, n) { return type(x) == 'string' ? (length(x) > n ? aic_u8(x, n) + '…（太长 后面没存）' : x) : type(x) == 'array' ? map(x, (y) => tk_cut(y, n)) : x; }
+function tk_cut(x, n) { return type(x) == 'string' ? (length(x) > n ? aic_u8(x, n) + '…（内容过长 后面未保存）' : x) : type(x) == 'array' ? map(x, (y) => tk_cut(y, n)) : x; }
 function tk_fit(o) { // 太长：先把最长的几段缩短，再不行就从最早的开始不要
 	for (let lim in [6000, 2500, 900, 300]) {
 		if (length(sprintf('%J', o)) <= TK_ONE) return o;
@@ -45,7 +45,7 @@ function tk_fit(o) { // 太长：先把最长的几段缩短，再不行就从�
 }
 // 一份：c 哪段对话，k = k かぐや说的 / a 跟 AI 的 / x 删掉这段；n、i 排在 AI 对话的第几条
 function tk_piece(p, V) {
-	if (type(p) != 'object' || !aic_id_ok(p.c) || index(['k', 'a', 'x'], p.k) < 0) die('对话记录不对');
+	if (type(p) != 'object' || !aic_id_ok(p.c) || index(['k', 'a', 'x'], p.k) < 0) die('对话记录无效');
 	let o = { c: '' + p.c, k: p.k, at: aic_int(p.at) };
 	for (let f in ['n', 'i']) if (p[f] != null) { let z = aic_int(p[f]); o[f] = z < 0 ? 0 : z > 9999 ? 9999 : z; }
 	if (length(p.t ?? '')) o.t = tk_str(p.t, V, 60);
@@ -61,14 +61,14 @@ function tk_key() { // 没开过云端备份的还没有钥匙：建一把，跟
 	writefile(t, seal_rand(32) + '\n' + seal_rand(32) + '\n');
 	// 刚好别的程序也在建：谁先建好用谁的，不能盖掉
 	sh(sprintf('ln %s %s 2>/dev/null || [ -s %s ] || mv -f %s %s; rm -f %s', shq(t), shq(TK_KEY), shq(TK_KEY), shq(t), shq(TK_KEY), shq(t)));
-	if (!length(trim(readfile(TK_KEY) ?? ''))) die('存不进去：路由器闪存可能满了');
+	if (!length(trim(readfile(TK_KEY) ?? ''))) die('保存失败 路由器闪存可能已满');
 }
-function tk_dir() { let d = trim(sh('umask 077; mktemp -d /tmp/cmcp_tk.XXXXXX').out ?? ''); if (!re_all(d, /^\/tmp\/cmcp_tk\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件'); return d; }
+function tk_dir() { let d = trim(sh('umask 077; mktemp -d /tmp/cmcp_tk.XXXXXX').out ?? ''); if (!re_all(d, /^\/tmp\/cmcp_tk\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件'); return d; }
 function tk_http(m, uid, q, d, file) {
-	let c = hub_conf(true); if (!c?.URL || !c?.RKEY) die('连不上官网');
+	let c = hub_conf(true); if (!c?.URL || !c?.RKEY) die('无法连接官网');
 	let r = sh(sprintf("curl -s -m 25 --connect-timeout 8 -o %s -w '%%{http_code}' -X %s %s %s", shq(d + '/r'), m, file ? "-H 'Content-Type: application/octet-stream' --data-binary @" + shq(file) : '', shq(c.URL + '/ch/' + c.RKEY + '/' + uid + (q ?? '')))), o = null;
 	try { o = json(readfile(d + '/r') ?? ''); } catch (e) {}
-	if (trim(r.out ?? '') != '200' || !o?.ok) die(o?.error ? '官网：' + o.error : '连不上官网');
+	if (trim(r.out ?? '') != '200' || !o?.ok) die(o?.error ? '官网 ' + o.error : '无法连接官网');
 	return o;
 }
 function tk_put(uid, l) { // 几份同一段对话的合成一个密文；回编号
@@ -77,7 +77,7 @@ function tk_put(uid, l) { // 几份同一段对话的合成一个密文；回编
 	try {
 		writefile(d + '/p', sprintf('%J', l));
 		let z = sh(sprintf('%s chseal %s %s %s %s 2>&1', TK_BKC, shq(TK_KEY), uid, shq(d + '/p'), shq(d + '/s')));
-		if (z.code != 0) die('加密不了：' + trim(z.out ?? ''));
+		if (z.code != 0) die('加密失败 ' + trim(z.out ?? ''));
 		r = tk_http('POST', uid, '?n=' + (n < 1 ? 1 : n > 20 ? 20 : n), d, d + '/s');
 	} catch (x) { e = type(x) == 'object' ? x.message : '' + x; }
 	sh('rm -rf ' + shq(d)); if (e != null) die(e);
@@ -134,7 +134,7 @@ aic_doneh = tk_ai;
 // 存新的、拿别处新加的。put：几份还没存的；after：手机看到第几号了
 P.talk_sync = function(a) {
 	let u = tk_uid(), on = tk_on(u), put = type(a?.put) == 'array' ? slice(a.put, 0, 20) : [];
-	if (length(put) && length(sprintf('%J', put)) > 400000) die('一次存太多了');
+	if (length(put) && length(sprintf('%J', put)) > 400000) die('单次保存内容过多');
 	if (length(put)) { let V = tk_secs(); put = map(put, (p) => tk_piece(p, V)); }
 	let out = { on, u, now: time(), put };
 	if (!on) return out;
@@ -160,13 +160,13 @@ P.talk_old = function(a) {
 // 清空（all）；删一段（c + 它在云端的那几份）
 P.talk_clear = function(a) {
 	let u = tk_uid(), on = tk_on(u), all = a?.all === true, c = '' + (a?.c ?? ''), run = ROLE == 'owner' ? aic_rd('run.json', null) : null;
-	if (!all && !aic_id_ok(c)) die('没有这段对话');
-	if (run && aic_alive(run) && (all || run.cid == c)) die('AI 还在说 先停下再删');
+	if (!all && !aic_id_ok(c)) die('对话不存在');
+	if (run && aic_alive(run) && (all || run.cid == c)) die('AI 正在回答 停止后才能删除');
 	let ss = filter(map(type(a?.s) == 'array' ? slice(a.s, 0, 200) : [], aic_int), (x) => x > 0), cs = 0;
 	if (on) {
 		let d = tk_dir(), e = null;
 		try { if (all) cs = tk_http('DELETE', u, '', d).cs; else if (length(ss)) tk_http('DELETE', u, '?s=' + join(',', ss), d); } catch (x) { e = x; }
-		sh('rm -rf ' + shq(d)); if (e) die('没删成：' + (type(e) == 'object' ? e.message : '' + e));
+		sh('rm -rf ' + shq(d)); if (e) die('删除失败 ' + (type(e) == 'object' ? e.message : '' + e));
 		if (!all) try { tk_put(u, [{ c, k: 'x', at: time() }]); } catch (x) {} // 叫别的手机也删
 	}
 	if (ROLE == 'owner') for (let x in aic_rd('idx.json', [])) if (all || x.id == c) aic_drop_conv(x.id);
@@ -174,11 +174,11 @@ P.talk_clear = function(a) {
 };
 // 「加密存云端」开关：每个账号自己的。关掉先把云端的删干净，删不成就不算关掉
 P.talk_set = function(a) {
-	let u = tk_uid(); if (!u) die('要用官网账号打开面板才能存云端');
+	let u = tk_uid(); if (!u) die('使用官网账号打开面板后才能保存到云端');
 	let l = filter(tk_offs(), (x) => x != u);
 	if (a?.on === false) {
 		let d = tk_dir(), e = null; try { tk_http('DELETE', u, '?keep=1', d); } catch (x) { e = x; }
-		sh('rm -rf ' + shq(d)); if (e) die('没关成：' + (type(e) == 'object' ? e.message : '' + e));
+		sh('rm -rf ' + shq(d)); if (e) die('关闭失败 ' + (type(e) == 'object' ? e.message : '' + e));
 		push(l, u); while (length(l) > 20) shift(l);
 	}
 	if (length(l)) cmcp_writej(TK_F, { off: l }); else unlink(TK_F);

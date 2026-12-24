@@ -4,7 +4,7 @@
 function sectionList({ el, title, desc, items, rowHtml, onAdd, onEdit, onMove, addLabel }) {
 	el.innerHTML = `<div class="sectitle"><b>${esc(title)}</b><button class="btn sm primary" data-add>＋ ${esc(addLabel || '添加')}</button></div>
 		${desc ? `<p class="muted" style="margin:0 2px 8px">${esc(desc)}</p>` : ''}
-		<section class="card list">${items.length ? items.map((it, i) => `<div class="file" data-r="${i}" style="cursor:pointer">${rowHtml(it, i)}${onMove ? `<div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-up ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-dn ${i < items.length - 1 ? '' : 'disabled'}>↓</button></div>` : '<span class="muted">›</span>'}</div>`).join('') : '<div class="empty">还没有条目</div>'}</section>`;
+		<section class="card list">${items.length ? items.map((it, i) => `<div class="file" data-r="${i}" style="cursor:pointer">${rowHtml(it, i)}${onMove ? `<div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-up ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-dn ${i < items.length - 1 ? '' : 'disabled'}>↓</button></div>` : '<span class="muted">›</span>'}</div>`).join('') : '<div class="empty">暂无条目</div>'}</section>`;
 	el.querySelector('[data-add]').onclick = onAdd;
 	el.querySelector('.list').onclick = (e) => {
 		const row = e.target.closest('[data-r]'); if (!row) return;
@@ -21,7 +21,7 @@ function specialSettings(page) {
 		switch (o.cls) {
 		case 'openclash/switch_mode':
 		case 'openclash/oix_login':
-			return o.cls === 'openclash/oix_login' ? '<div class="notice">oixCloud 是第三方云端账号服务，需要网页登录授权，手机面板里不提供。如需使用请在电脑版 LuCI 的「插件设置 → oixCloud」里登录。</div>' : '';
+			return o.cls === 'openclash/oix_login' ? '<div class="notice">oixCloud 是第三方云端账号服务 需要网页登录授权\n请在电脑版 LuCI 的「插件设置 → oixCloud」中登录</div>' : '';
 		case 'openclash/flush_dns_cache':
 			return `<div class="fld row" style="border:0;padding:0"><div class="lb"><b>${esc(o.t || '清理 DNS 缓存')}</b><div class="ds">清空内核的 DNS 缓存和 Fake-IP 缓存</div></div><button class="btn blue" type="button" data-qa="flush_dns">清理</button></div>`;
 		case 'openclash/flush_smart_cache':
@@ -33,7 +33,7 @@ function specialSettings(page) {
 		case 'openclash/switch_dashboard':
 			return `<div data-dash="${esc(o.o)}"><div class="lb"><b>${esc(o.t)}</b><div class="ds">读取中…</div></div></div>`;
 		case 'openclash/update':
-			return `<div data-ver><div class="lb"><b>版本更新</b><div class="ds">点「检查更新」查看最新版本</div></div><div class="rowbtns"><button class="btn sm blue" type="button" data-vchk>检查更新</button><button class="btn sm" type="button" data-qa="update_core" data-cf="更新内核后 OpenClash 会自动重启。">更新内核</button><button class="btn sm" type="button" data-qa="update_plugin" data-cf="更新插件后 OpenClash 会自动重启。">更新插件</button><button class="btn sm primary" type="button" data-qa="one_key_update" data-cf="同时更新插件和内核，完成后自动重启。">一键更新</button></div></div>`;
+			return `<div data-ver><div class="lb"><b>版本更新</b><div class="ds">点按「检查更新」查看最新版本</div></div><div class="rowbtns"><button class="btn sm blue" type="button" data-vchk>检查更新</button><button class="btn sm" type="button" data-qa="update_core" data-cf="更新内核后 OpenClash 自动重启">更新内核</button><button class="btn sm" type="button" data-qa="update_plugin" data-cf="更新插件后 OpenClash 自动重启">更新插件</button><button class="btn sm primary" type="button" data-qa="one_key_update" data-cf="同时更新插件和内核 完成后自动重启">一键更新</button></div></div>`;
 		case 'openclash/debug':
 			return `<div class="lb"><b>内核测试与诊断</b><div class="ds">生成的调试日志可以发给开发者排查问题（已自动隐藏订阅地址等敏感信息）</div></div><div class="rowbtns"><button class="btn sm blue" type="button" data-diag="conn">连接诊断</button><button class="btn sm blue" type="button" data-diag="dns">DNS 诊断</button><button class="btn sm" type="button" data-qa="debug">生成调试日志</button></div>`;
 		}
@@ -60,12 +60,12 @@ async function onSpecialClick(e, page, box) {
 		const L = r.latest || {};
 		const pick = (o) => typeof o === 'string' ? o : o && (o.version || o.tag || o.latest) || '';
 		const core = pick(L.core_meta || L.meta || L.core), plug = pick(L.plugin || L.luci || L.openclash);
-		vc.closest('[data-ver]').querySelector('.ds').innerHTML = `内核：${esc(r.core || '—')}${core ? ' → 最新 ' + esc(core) : ''}<br>插件：${esc(r.plugin || '—')}${plug ? ' → 最新 ' + esc(plug) : ''}<br>更新分支：${esc(r.branch)}`;
+		vc.closest('[data-ver]').querySelector('.ds').innerHTML = `内核 ${esc(r.core || '—')}${core ? ' → 最新 ' + esc(core) : ''}<br>插件 ${esc(r.plugin || '—')}${plug ? ' → 最新 ' + esc(plug) : ''}<br>更新分支 ${esc(r.branch)}`;
 	});
 	const db = e.target.closest('[data-dop]');
 	if (db) {
 		const name = db.closest('[data-dash]').dataset.dash, op = db.dataset.dop;
-		if (op === 'delete' && !(await confirmBox('删除 ' + name, '删除这个控制面板的文件。', '删除', true))) return;
+		if (op === 'delete' && !(await confirmBox('删除 ' + name, '删除这个控制面板的文件', '删除', true))) return;
 		return busy(db, async () => { await P('dashboard', { name, op, type: db.dataset.t }, 120000); toast(op === 'default' ? '已设为默认' : op === 'delete' ? '已删除' : '已下载'); S.dash = null; renderDash(box); });
 	}
 }
@@ -104,8 +104,8 @@ async function loadSet(quiet) {
 	setForm = new Form(main.opts, st.cfg, {
 		special: specialSettings('settings'),
 		onButton: async (o, btn) => {
-			if (/Update$/.test(o.o) && !(await confirmBox(o.t || o.o, '在后台下载更新。只要有新版本，OpenClash 会自动重启加载，全家断网 10–30 秒。', '开始更新'))) return;
-			busy(btn, async () => { await P('oc_button', { page: 'settings', option: o.o }, 110000); toast('已执行：' + (o.t || o.o)); if (/Update/.test(o.o)) watchJobs(); }, false);
+			if (/Update$/.test(o.o) && !(await confirmBox(o.t || o.o, '在后台下载更新\n有新版本时自动重启 OpenClash 全家断网 10–30 秒', '开始更新'))) return;
+			busy(btn, async () => { await P('oc_button', { page: 'settings', option: o.o }, 110000); toast('已执行 ' + (o.t || o.o)); if (/Update/.test(o.o)) watchJobs(); }, false);
 		},
 	});
 	DIRTY.set = () => setForm && setForm.count() > 0;
@@ -158,8 +158,8 @@ async function loadOw(quiet) {
 	owForm = new Form(main.opts, st.cfg, {
 		special: specialSettings('config-overwrite'),
 		onButton: async (o, btn) => {
-			if (/Update$/.test(o.o) && !(await confirmBox(o.t || o.o, '在后台下载更新。只要有新版本，OpenClash 会自动重启加载，全家断网 10–30 秒。', '开始更新'))) return;
-			busy(btn, async () => { await P('oc_button', { page: 'config-overwrite', option: o.o }, 110000); toast('已执行：' + (o.t || o.o)); if (/Update/.test(o.o)) watchJobs(); }, false);
+			if (/Update$/.test(o.o) && !(await confirmBox(o.t || o.o, '在后台下载更新\n有新版本时自动重启 OpenClash 全家断网 10–30 秒', '开始更新'))) return;
+			busy(btn, async () => { await P('oc_button', { page: 'config-overwrite', option: o.o }, 110000); toast('已执行 ' + (o.t || o.o)); if (/Update/.test(o.o)) watchJobs(); }, false);
 		},
 	});
 	DIRTY.ow = () => owForm && owForm.count() > 0;
@@ -185,7 +185,7 @@ async function renderDnsServers(box, sc) {
 	const opts = [{ o: 'enabled', cls: 'fvalue', t: '启用', en: '1', dis: '0', def: '1' }].concat(ed.sections[0].opts);
 	const st = await state();
 	const G = { nameserver: 'NameServer', fallback: 'FallBack', default: 'Default' };
-	box.innerHTML = `<div class="notice ${st.cfg.enable_custom_dns === '1' ? '' : 'w'}" style="margin-bottom:4px">${st.cfg.enable_custom_dns === '1' ? '「自定义上游 DNS 服务器」已开启，下面的列表正在生效。' : '「自定义上游 DNS 服务器」没有开启（在「DNS 设置」里），下面的列表暂不生效。'}</div><div data-l></div>`;
+	box.innerHTML = `<div class="notice ${st.cfg.enable_custom_dns === '1' ? '' : 'w'}" style="margin-bottom:4px">${st.cfg.enable_custom_dns === '1' ? '「自定义上游 DNS 服务器」已开启 以下列表生效' : '「自定义上游 DNS 服务器」未开启 以下列表不生效 可在「DNS 设置」中开启'}</div><div data-l></div>`;
 	sectionList({
 		el: box.querySelector('[data-l]'), title: 'DNS 服务器', items: r.sections, addLabel: '添加',
 		rowHtml: (s) => `<div style="display:flex;gap:10px;align-items:center;min-width:0"><i class="dot ${s.enabled !== '0' ? 'on' : ''}"></i><div style="min-width:0"><b class="mono">${esc((s.type || 'udp') + '://' + (s.ip || '?') + (s.port ? ':' + s.port : ''))}</b><span class="muted">${esc(G[s.group] || s.group || '')}${s.enabled === '0' ? ' · 已停用' : ''}${s.specific_group && s.specific_group !== 'Disable' ? ' · 走 ' + esc(s.specific_group) : ''}</span></div></div>`,
@@ -198,7 +198,7 @@ async function renderAuth(box, sc) {
 	const sec = sc.sections.find((s) => s.stype === 'authentication');
 	const r = await P('oc_sections', { type: 'authentication' });
 	sectionList({
-		el: box, title: sec.title || '认证信息', desc: 'HTTP / SOCKS5 代理端口的登录用户名和密码。', items: r.sections, addLabel: '添加',
+		el: box, title: sec.title || '认证信息', desc: 'HTTP / SOCKS5 代理端口的用户名和密码', items: r.sections, addLabel: '添加',
 		rowHtml: (s) => `<div style="display:flex;gap:10px;align-items:center"><i class="dot ${s.enabled !== '0' ? 'on' : ''}"></i><div><b>${esc(s.username || '（空）')}</b><span class="muted">密码 ${s.password ? '••••••' : '未设置'}</span></div></div>`,
 		onAdd: () => sectionSheet({ title: '添加认证信息', opts: sec.opts, type: 'authentication', after: () => renderAuth(box, sc) }),
 		onEdit: (s) => sectionSheet({ title: '编辑认证信息', opts: sec.opts, values: s, type: 'authentication', sid: s.sid, after: () => renderAuth(box, sc) }),
@@ -206,12 +206,12 @@ async function renderAuth(box, sc) {
 }
 const MOD_OPTS = [
 	{ o: 'enable', cls: 'fvalue', t: '启用', en: '1', dis: '0', def: '0' },
-	{ o: 'name', cls: 'value', t: '模块名', d: '同时也是 /etc/openclash/overwrite/ 下的文件名，只能用字母、数字、点、下划线和横线' },
+	{ o: 'name', cls: 'value', t: '模块名', d: '同时是 /etc/openclash/overwrite/ 下的文件名 仅限字母、数字、点、下划线和横线' },
 	{ o: 'type', cls: 'lvalue', t: '来源', k: ['http', 'file'], v: ['订阅地址（自动下载）', '本地文件（手动编辑）'], def: 'http' },
 	{ o: 'url', cls: 'value', t: '订阅地址', dep: [{ type: 'http' }], ph: 'https://…' },
 	{ o: 'update_days', cls: 'lvalue', t: '自动更新（星期）', dep: [{ type: 'http' }], k: ['off', '*', '1', '2', '3', '4', '5', '6', '0'], v: ['不自动更新', '每天', '每周一', '每周二', '每周三', '每周四', '每周五', '每周六', '每周日'], def: 'off' },
 	{ o: 'update_hour', cls: 'lvalue', t: '自动更新（时间）', dep: [{ type: 'http' }], k: ['off'].concat([...Array(24).keys()].map(String)), v: ['不指定'].concat([...Array(24).keys()].map((h) => h + ':00')), def: 'off' },
-	{ o: 'config', cls: 'dynlist', t: '生效的配置文件', d: '填配置文件名（支持通配，如 * 表示全部配置）。留空时这个模块不会生效。' },
+	{ o: 'config', cls: 'dynlist', t: '生效的配置文件', d: '输入配置文件名 支持通配 * 表示全部配置\n留空时模块不生效' },
 	{ o: 'param', cls: 'value', t: '参数', d: '传给模块的参数（可选）' },
 	{ o: 'order', cls: 'value', t: '执行顺序', d: '数字越小越先执行', dt: 'uinteger' },
 ];
@@ -220,9 +220,9 @@ async function renderModules(box) {
 	const files = (await P('files', { kind: 'overwrite' })).files || [];
 	const items = r.sections.slice().sort((a, b) => (+a.order || 0) - (+b.order || 0));
 	box.innerHTML = '<div data-l></div><div class="sectitle"><b>模块文件</b><span class="pill">' + files.length + ' 个</span></div><section class="card list" data-f>' +
-		(files.length ? files.map((f) => `<button class="file" data-fn="${esc(f.name)}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${items.some((s) => s.name === f.name) ? '' : ' · 未登记'}</span></div><span class="muted">编辑 ›</span></button>`).join('') : '<div class="empty">没有模块文件</div>') + '</section>';
+		(files.length ? files.map((f) => `<button class="file" data-fn="${esc(f.name)}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${items.some((s) => s.name === f.name) ? '' : ' · 未登记'}</span></div><span class="muted">编辑 ›</span></button>`).join('') : '<div class="empty">无模块文件</div>') + '</section>';
 	sectionList({
-		el: box.querySelector('[data-l]'), title: '覆写模块', desc: '覆写模块会在启动时按顺序修改配置文件（例如添加规则、改 DNS）。', items, addLabel: '新建模块',
+		el: box.querySelector('[data-l]'), title: '覆写模块', desc: '覆写模块在启动时按顺序修改配置文件 例如添加规则、修改 DNS', items, addLabel: '新建模块',
 		rowHtml: (s) => `<div style="min-width:0;flex:1"><b>${esc(s.name)}</b><span class="muted">${s.type === 'file' ? '本地文件' : maskUrl(s.url)} · 顺序 ${esc(s.order ?? '—')}${Array.isArray(s.config) ? ' · ' + esc(s.config.join('、')) : s.config ? ' · ' + esc(s.config) : ''}</span></div><label class="sw" data-mod="${esc(s.sid)}"><input type="checkbox" ${s.enable === '1' ? 'checked' : ''}><i></i></label>`,
 		onAdd: () => modSheet(null, box),
 		onEdit: (s) => modSheet(s, box),
@@ -243,7 +243,7 @@ async function modSheet(s, box) {
 			if (!s && sid && form) {
 				const name = form.str('name');
 				if (form.str('type') === 'http' && form.str('url')) { try { await P('overwrite_fetch', { sid }); toast('模块已下载'); } catch (e) { handleErr(e); } }
-				else if (name) { try { await P('file_save', { kind: 'overwrite', name, content: '# 在这里写覆写内容\n' }); } catch (e) {} }
+				else if (name) { try { await P('file_save', { kind: 'overwrite', name, content: '# 在这里输入覆写内容\n' }); } catch (e) {} }
 			}
 			renderModules(box);
 		} });

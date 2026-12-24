@@ -74,7 +74,7 @@ r = await cgi('app_remove', { name: 'app-meta-ddnsto', confirm: 'REMOVE' }, { CM
 ok('卸 iStore 装的应用：交给 is-opkg remove', r.result?.ok && rd(RUN).trim() === "is-opkg remove 'app-meta-ddnsto'", JSON.stringify(r) + rd(RUN));
 fs.rmSync(RUN, { force: true });
 r = await cgi('app_remove', { name: 'base-files', confirm: 'REMOVE' });
-ok('系统组件：不让卸，说原因', /不能卸：系统组件/.test(err(r)) && !rd(RUN));
+ok('系统组件：不让卸，说原因', /不能卸载 .*系统组件/.test(err(r)) && !rd(RUN));
 r = await cgi('app_remove', { name: 'luci-app-firewall', confirm: 'REMOVE' });
 ok('固件自带的：不让卸', /固件自带/.test(err(r)));
 fs.writeFileSync(E + '/tunnel_token', 'x');
@@ -85,13 +85,13 @@ r = await cgi('app_remove', { name: 'cloudflared', confirm: 'REMOVE' });
 ok('本地版不用隧道：cloudflared 能卸', r.result?.ok === true, JSON.stringify(r));
 fs.rmSync(E + '/local'); fs.rmSync(RUN, { force: true });
 r = await cgi('app_remove', { name: 'ddns-scripts', confirm: 'REMOVE' });
-ok('还被别的插件用着：说先卸谁', /被动态 DNS使用，先卸它们/.test(err(r)) && !rd(RUN), err(r));
+ok('还被别的插件用着：说先卸谁', /被动态 DNS使用 请先卸载它们/.test(err(r)) && !rd(RUN), err(r));
 r = await cgi('app_remove', { name: 'nope-pkg', confirm: 'REMOVE' });
-ok('没装的：说清楚', /没有装/.test(err(r)));
+ok('没装的：说清楚', /未安装「/.test(err(r)));
 r = await cgi('app_remove', { name: 'a; rm -rf /', confirm: 'REMOVE' });
-ok('包名带奇怪字符：不认', /包名不对/.test(err(r)));
+ok('包名带奇怪字符：不认', /包名无效/.test(err(r)));
 r = await cgi('app_remove', { name: 'luci-app-openclash', confirm: 'REMOVE' }, { CMCP_APPS_RC: '1', CMCP_APPS_OUT: 'Collected errors: * remove failed' });
-ok('卸载失败：把出错信息带回来', /卸载没成功：.*remove failed/.test(err(r)));
+ok('卸载失败：把出错信息带回来', /卸载失败 .*remove failed/.test(err(r)));
 // AI 工具
 fs.writeFileSync(E + '/config.json', JSON.stringify({ token: TOKEN, ckey: 'k'.repeat(40), ai_mode: 'full' })); // AI 完全放开：不用手机确认，直接走到卸载
 r = await ai('packages', { action: 'remove', name: 'luci-app-firewall' });

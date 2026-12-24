@@ -1,5 +1,5 @@
 // 6.0 第 22 项（路由器）：无线中继（连上级 Wi-Fi 上网）——扫描（去重、按信号排、标加密、不列自己发的）、连上（加 sta + wwan + 防火墙外网区域，
-// 固定信道改成上级的）、断开（只删自己加的，信道改回去）；原版后台设的中继只显示；不支持的加密说清楚；90 秒确认
+// 固定信道改成上级的）、断开（只删手动添加，信道改回去）；原版后台设的中继只显示；不支持的加密说清楚；90 秒确认
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_wisp.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -87,8 +87,8 @@ const err = (r) => r.error?.message || '';
 try {
 	reset(); fs.writeFileSync(ROOT + '/usr/sbin/wpad', ''); fs.writeFileSync(D + '/pkgs', 'wpad-basic-mbedtls - 2023\n');
 	let r = await cgi('wisp_get'), g = r.result || {};
-	ok('读：两个频段，2.4G 开着能扫、5G 关着；没在中继', g.radios?.length === 2 && g.radios[0].on && !g.radios[1].on && g.on === false && g.can === true, JSON.stringify(r).slice(0, 300));
-	ok('5G 关着：扫描说先打开', /5G 关着，先在 Wi-Fi 页打开/.test(err(await cgi('wisp_scan', { radio: 'radio1' }))));
+	ok('读：两个频段，2.4G 开着能扫、5G 关着；未中继', g.radios?.length === 2 && g.radios[0].on && !g.radios[1].on && g.on === false && g.can === true, JSON.stringify(r).slice(0, 300));
+	ok('5G 关着：扫描说先打开', /5G 已关闭 请先在 Wi-Fi 页开启/.test(err(await cgi('wisp_scan', { radio: 'radio1' }))));
 	r = await cgi('wisp_scan', { radio: 'radio0' });
 	const L = r.result?.list || [];
 	const by = Object.fromEntries(L.map((x) => [x.ssid, x]));
@@ -98,14 +98,14 @@ try {
 	r = await cgi('wisp_scan', { radio: 'radio0' });
 	ok('无线组件是 mini 版：只有 WPA3 的标成连不了', r.result.list.find((x) => x.ssid === 'NewHome').ok === false);
 	r = await cgi('wisp_set', { op: 'on', radio: 'radio0', ssid: 'NewHome', key: '12345678', enc: 'sae', ch: 11 });
-	ok('mini 版连只有 WPA3 的：说清楚，什么都不改', /只用 WPA3，这台路由器的无线组件不支持/.test(err(r)) && R('wireless') === WL && !fs.existsSync(NG), JSON.stringify(r).slice(0, 200));
+	ok('mini 版连只有 WPA3 的：说清楚，什么都不改', /上级 Wi-Fi 仅支持 WPA3 路由器的无线组件不支持/.test(err(r)) && R('wireless') === WL && !fs.existsSync(NG), JSON.stringify(r).slice(0, 200));
 	fs.writeFileSync(D + '/pkgs', 'wpad-basic-mbedtls - 2023\n');
 	const bad = [
-		[{ op: 'on', radio: 'radio0', ssid: 'Office', enc: 'wpa2' }, /企业认证、WEP 不支持/, '企业认证'],
-		[{ op: 'on', radio: 'radio0', ssid: 'X', key: '123', enc: 'psk2' }, /密码是 8–63 位/, '密码太短'],
-		[{ op: 'on', radio: 'radio9', ssid: 'X', enc: 'none' }, /没有这个频段/, '频段不对'],
-		[{ op: 'on', radio: 'radio0', ssid: '', enc: 'none' }, /名字不对/, '没名字'],
-		[{ op: 'off' }, /没有在中继/, '没中继时断开'],
+		[{ op: 'on', radio: 'radio0', ssid: 'Office', enc: 'wpa2' }, /不支持这种加密方式（企业认证、WEP）/, '企业认证'],
+		[{ op: 'on', radio: 'radio0', ssid: 'X', key: '123', enc: 'psk2' }, /密码长度为 8–63 位/, '密码太短'],
+		[{ op: 'on', radio: 'radio9', ssid: 'X', enc: 'none' }, /频段不存在/, '频段不对'],
+		[{ op: 'on', radio: 'radio0', ssid: '', enc: 'none' }, /名字无效/, '没名字'],
+		[{ op: 'off' }, /未在中继/, '没中继时断开'],
 	];
 	for (const [p, re, why] of bad) { r = await cgi('wisp_set', p); ok('不让改：' + why, re.test(err(r)), JSON.stringify(r).slice(0, 200)); }
 	ok('出错时配置一点没动', R('wireless') === WL && R('network') === NET && R('firewall') === FW && !fs.existsSync(NG));
@@ -152,7 +152,7 @@ X
 	ok('网线优先：wwan 的跳数比宽带口大（用户 11/28：插着网线又开中继，两条都通时走哪条说不准）', /option metric '20'/.test(sec('network', /interface 'wwan'/)), R('network'));
 	ok('防火墙外网区域加上 wwan（老写法的字符串也认）', /list network 'wan'\n\tlist network 'wan6'\n\tlist network 'wwan'/.test(R('firewall')), R('firewall'));
 	ok('重新加载：网络、无线、防火墙', await waitFor(() => ['/etc/init.d/network reload', 'wifi reload', '/etc/init.d/firewall reload'].every((x) => runs().includes(x))), runs().join('|'));
-	ok('推送', /无线中继：连「Neighbor-5G」/.test(fs.readFileSync(NOTE, 'utf8')));
+	ok('推送', /无线中继 连「Neighbor-5G」/.test(fs.readFileSync(NOTE, 'utf8')));
 	await cgi('net_confirm', { token: r.result.token });
 	g = (await cgi('wisp_get')).result || {};
 	ok('读：在中继、连的是谁、拿到的地址', g.on && g.mine && g.ssid === 'Neighbor-5G' && g.radio === 'radio0' && g.status?.up && g.status.ip === '10.20.0.8' && g.clash === false, JSON.stringify(g).slice(0, 300));
@@ -175,7 +175,7 @@ X
 	await cgi('net_confirm', { token: r.result.token });
 	// 断开
 	r = await cgi('wisp_set', { op: 'off' });
-	ok('断开：只删自己加的（客户端、wwan、防火墙里的 wwan），信道改回 1', r.result?.changed && !/cmcp_wisp/.test(R('wireless')) && /channel '1'/.test(sec('wireless', /wifi-device 'radio0'/)) && !/wwan/.test(R('network')) && !/wwan/.test(R('firewall')) && /'wan6'/.test(R('firewall')), R('wireless') + R('firewall'));
+	ok('断开：只删手动添加（客户端、wwan、防火墙里的 wwan），信道改回 1', r.result?.changed && !/cmcp_wisp/.test(R('wireless')) && /channel '1'/.test(sec('wireless', /wifi-device 'radio0'/)) && !/wwan/.test(R('network')) && !/wwan/.test(R('firewall')) && /'wan6'/.test(R('firewall')), R('wireless') + R('firewall'));
 	await cgi('net_confirm', { token: r.result.token });
 	// 不点保留：全部改回
 	reset();
@@ -185,7 +185,7 @@ X
 	reset({ wl: WL + "\nconfig wifi-iface 'wwan_sta'\n\toption device 'radio0'\n\toption mode 'sta'\n\toption network 'wwan'\n\toption ssid 'Boss'\n" });
 	g = (await cgi('wisp_get')).result || {};
 	ok('原版后台设的中继：显示在连谁，标着不是面板设的', g.on && !g.mine && g.ssid === 'Boss');
-	ok('原版后台设的中继：面板不改', /原版后台里已经设了中继/.test(err(await cgi('wisp_set', { op: 'on', radio: 'radio0', ssid: 'Hotel', enc: 'none' }))) && /原版后台里设的/.test(err(await cgi('wisp_set', { op: 'off' }))));
+	ok('原版后台设的中继：面板不改', /原版后台中已设置中继/.test(err(await cgi('wisp_set', { op: 'on', radio: 'radio0', ssid: 'Hotel', enc: 'none' }))) && /由原版后台设置/.test(err(await cgi('wisp_set', { op: 'off' }))));
 	// 没有 wpa_supplicant
 	reset(); fs.rmSync(ROOT + '/usr/sbin/wpad');
 	g = (await cgi('wisp_get')).result || {};

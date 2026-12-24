@@ -1,5 +1,5 @@
 // 没有按钮可转圈的操作（切模式、换节点、重启插件、切配置……共 34 处 busy(null)）：转圈旁边写「正在处理」，不写「正在刷新」；
-// 超过 4 秒「正在处理 请耐心等待」；先弹确认框的，确认框开着时不转圈（11/27 全面检查第 9 条）
+// 超过 4 秒「正在处理 请稍候」；先弹确认框的，确认框开着时不转圈（11/27 全面检查第 9 条）
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { respond } = require('./mock');
@@ -44,14 +44,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('先弹确认框：确认框开着时不转圈' + T, (await page.locator('.modal').count()) === 1 && !a.run, JSON.stringify(a));
 		await page.locator('.modal').last().locator('[data-v="false"]').click(); await W(600);
 		ok('点「取消」：不转圈' + T, !(await ptr()).run);
-		// 确认：写「正在处理」，超过 4 秒「正在处理 请耐心等待」，好了就收起
+		// 确认：写「正在处理」，超过 4 秒「正在处理 请稍候」，好了就收起
 		await chip.click(); await W(700);
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(700);
 		const b1 = await ptr();
 		ok('点了确认：转圈旁边写「正在处理」（不是「正在刷新」）' + T, b1.run && b1.t === '正在处理', JSON.stringify(b1));
 		await W(4300);
 		const b2 = await ptr();
-		ok('超过 4 秒：「正在处理 请耐心等待」，不出屏幕' + T, b2.run && b2.t === '正在处理 请耐心等待' && b2.l >= 0 && b2.r <= b2.W, JSON.stringify(b2));
+		ok('超过 4 秒：「正在处理 请稍候」，不出屏幕' + T, b2.run && b2.t === '正在处理 请稍候' && b2.l >= 0 && b2.r <= b2.W, JSON.stringify(b2));
 		await page.screenshot({ path: path.join(__dirname, 'shots', `busytext-${w}${dark ? '-dark' : ''}.png`) });
 		SLOW = 0; await W(3500);
 		ok('做完了：收起' + T, !(await ptr()).run);

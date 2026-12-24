@@ -54,14 +54,14 @@ const FS: Record<string, { n: string; f: (d: any) => boolean }> = {
   // 报不上版本的（心跳里没有版本号，v1.3.0 及更早）也算旧版本：它们最需要手动升级
   old: { n: '旧版本', f: d => live(d) && !!latest.value && (d.ver ? vNewer(latest.value, d.ver) : !!d.seen) },
   local: { n: '本地版', f: d => live(d) && d.ed === 'local' },
-  edfail: { n: '换版本失败', f: d => live(d) && !!d.edFail && Date.now() - d.edFail.at < 7 * 864e5 },
+  edfail: { n: '切换版本失败', f: d => live(d) && !!d.edFail && Date.now() - d.edFail.at < 7 * 864e5 },
   bin: { n: '回收站', f: d => d.offWhy === 'deleted' },
 }
 // 用户 11/27：筛选改成「常用的分段 + 要处理的下拉」，不再一大片按钮
 const fCount = (k: string) => devs.value.filter(FS[k].f).length
 const fMain = computed(() => [['all', '全部'], ['trial', '试用'], ['forever', '不限期'], ['paid', '续过期']].map(([k, n]) => ({ k, n, c: fCount(k) })))
 const fMore = computed(() => ['soon', 'old', 'idle', 'edfail', 'off', 'local', 'bin'].map(k => ({ k, n: FS[k].n, c: fCount(k), alert: ['soon', 'old', 'idle', 'edfail'].includes(k) })))
-// 6.0 第 94 项：托管版的版本、换版本失败在哪一步
+// 6.0 第 94 项：托管版的版本、切换版本失败在哪一步
 const ED_NAME: Record<string, string> = { ai: 'AI 版', local: '本地版', noai: '纯面板版（旧）' }
 const ED_STEP: Record<string, string> = { hub: '官网开通隧道', space: '路由器空间不够', download: '下载隧道程序', tunnel: '连接隧道', write: '写入设置', busy: '正在更新', other: '其他' }
 const hit = (d: any) => { const k = q.value.trim().toLowerCase(); return !k || [d.sub, d.name, d.model, d.anote].join(' ').toLowerCase().includes(k) }
@@ -268,7 +268,7 @@ onMounted(load)
                 <Tag v-if="vpShow(d)" :tone="VP_TONE[d.vp.st]">推了 v{{ d.vp.ver }}{{ d.vp.ch === 'beta' ? ' 尝鲜版' : '' }} · {{ VP_ST[d.vp.st] }}</Tag>
                 <Tag v-if="d.ed === 'local'" tone="info">本地版</Tag>
                 <Tag v-else-if="d.ed === 'noai'" tone="neutral">纯面板版（旧）</Tag>
-                <Tag v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" tone="danger">换版本失败</Tag>
+                <Tag v-if="d.edFail && Date.now() - d.edFail.at < 7 * 864e5" tone="danger">切换版本失败</Tag>
                 <Tag v-if="d.fc > 0" tone="warn">面板文件改过 {{ d.fc }} 个</Tag>
               </div>
               <div v-if="d.offWhy === 'deleted'" class="hub-row-meta">{{ day(d.delAt) }} {{ d.delWhy === 'idle' ? '因为 90 天没上线被放进回收站' : '删除' }} · <b class="bad">{{ day(d.purgeAt) }} 彻底删除</b> · {{ (d.users || []).length }} 个账号</div>

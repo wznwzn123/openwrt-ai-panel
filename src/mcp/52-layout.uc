@@ -8,7 +8,7 @@
 const LAY_F = ETC + '/layout.json';
 const LAY_M = ['live', 'today', 'dev', 'fb'], LAY_H = ['net', 'px', 'stat', 'pg', 'oc', 'quick', 'nc', 'wan', 'sys'];
 const LAY_N = { live: '实时流量', today: '今日流量', dev: '在线设备', fb: '反馈', net: '网络状态', px: '代理', stat: '连接和负载', pg: '代理插件', oc: 'OpenClash', quick: '快捷操作', nc: '网络检测', wan: '宽带', sys: '系统' };
-const LAY_P = { aic: 'AI 助手', home: '概览', conn: '连接', traf: '流量统计', usage: '上网统计', speed: '网速测试', wd: '断线记录', auto: '特色功能', slog: '系统日志', proc: '进程', mon: '实时监控', proxy: '节点', split: '分流', subs: '订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', black: '不走代理', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', wan: '上网设置', wisp: '无线中继', lanset: '局域网设置', pf: '端口转发', ndiag: '网络诊断', oaf: '应用过滤', apps: '应用管理', fwup: '固件升级', svcsw: '常用服务', store: '软件中心', term: '终端', files: '文件管理', cbk: '云端备份', move: '换路由器', lfull: '完整原版后台', wg: '加密通道', xpage: '远程页面', notice: '通知', chat: '实时联系开发者', myfb: '我的反馈' };
+const LAY_P = { aic: 'AI 助手', home: '概览', conn: '连接', traf: '流量统计', usage: '上网统计', speed: '网速测试', wd: '断线记录', auto: '特色功能', slog: '系统日志', proc: '进程', mon: '实时监控', proxy: '节点', split: '分流', subs: '订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', black: '不走代理', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', wan: '上网设置', wisp: '无线中继', lanset: '局域网设置', pf: '端口转发', ndiag: '网络诊断', oaf: '应用过滤', apps: '应用管理', fwup: '固件升级', svcsw: '常用服务', store: '软件中心', term: '终端', files: '文件管理', cbk: '云端备份', move: '切换路由器', lfull: '完整原版后台', wg: '加密通道', xpage: '远程页面', notice: '通知', chat: '实时联系开发者', myfb: '我的反馈' };
 const LAY_LK = '/tmp/cmcp_lay.lock';
 // 坏掉的那几条当没有（手改过、恢复了坏的备份），别人的和官网恢复照常
 function lay_read() {
@@ -29,7 +29,7 @@ function lay_lock(fn) {
 		let st = stat(LAY_LK); if (st && (time() - st.mtime > 10 || st.mtime - time() > 10)) { rmdir(LAY_LK); continue; }
 		sleep(50);
 	}
-	if (!ok) die('正在存别人的布局 稍后再试');
+	if (!ok) die('其他人的布局正在保存 请稍后重试');
 	try { r = fn(); } catch (x) { e = type(x) == 'object' ? x.message : '' + x; }
 	rmdir(LAY_LK);
 	if (e != null) die(e);
@@ -56,7 +56,7 @@ function lay_cur(o) { return o.u[lay_key(o)] ?? (lay_own() ? o.u.owner : null) ?
 function lay_same(a, b) { return sprintf('%J', a) == sprintf('%J', b); }
 // 只收认得的卡片；没提到的补在后面（以后版本新加的卡片，面板会放到默认位置）；跟默认一样回 null
 function lay_clean(l) {
-	if (type(l) != 'object') die('布局不对');
+	if (type(l) != 'object') die('布局无效');
 	let L = (x) => (type(x) == 'array' ? x : []), all = [...LAY_M, ...LAY_H], o = { main: [], home: [], hide: [], pin: [], nhide: [] };
 	for (let x in L(l.main)) if (index(all, x) >= 0 && index(o.main, x) < 0) push(o.main, x);
 	for (let x in L(l.home)) if (index(LAY_H, x) >= 0 && index(o.main, x) < 0 && index(o.home, x) < 0) push(o.home, x);
@@ -106,12 +106,12 @@ P.whoami = function(a) {
 	return r;
 };
 
-/* 给 AI 用的：看、改、恢复。改的是主账号自己的那份（连接器和对话都只有主账号能用） */
+/* 给 AI 用的：看、改、恢复。改的是主账号自己的那份（连接器和对话都仅主账号可以用） */
 T.panel_layout = function(a) {
 	// 路由器刚重启、还没人打开过面板：先问一次官网主账号是谁，不然换过主账号的会改到以前那个人的
 	try { if (is_hosted() && !fam_read()) fam_view(); } catch (e) {}
 	let act = '' + (a?.action ?? 'show'), cur = lay_clean(lay_cur(lay_read()) ?? {}) ?? { main: LAY_M, home: LAY_H, hide: [], pin: [], nhide: [] };
-	let nm = (l, m) => (length(l) ? join('、', map(l, (x) => (m[x] ?? replace(x, /^[kg]:/, '')) + '（' + x + '）')) : '没有');
+	let nm = (l, m) => (length(l) ? join('、', map(l, (x) => (m[x] ?? replace(x, /^[kg]:/, '')) + '（' + x + '）')) : '无');
 	let txt = (l) => '首页：' + nm(filter(l.main, (x) => index(l.hide, x) < 0), LAY_N) + '\n概览：' + nm(filter(l.home, (x) => index(l.hide, x) < 0), LAY_N) + '\n藏起来的卡片：' + nm(l.hide, LAY_N) + '\n菜单置顶：' + nm(l.pin, LAY_P) + '\n菜单里藏起来的：' + nm(l.nhide, LAY_P);
 	if (act == 'show') return txt(cur) + '\n菜单页面编号：' + join('，', map(keys(LAY_P), (k) => k + ' ' + LAY_P[k]));
 	if (act == 'reset') { lay_save(null); return '已恢复默认布局。用户回到首页就能看到'; }
@@ -129,5 +129,5 @@ T.panel_layout = function(a) {
 	let home = oc != null ? [...oc, ...filter(cur.home, (x) => index(oc, x) < 0)] : [...cur.home, ...filter(cur.main, (x) => index(LAY_H, x) >= 0 && index(mn, x) < 0)];
 	let l = lay_clean({ main: mn, home, hide: hd ?? cur.hide, pin: pi ?? cur.pin, nhide: nh ?? filter(cur.nhide, (x) => index(pi ?? [], x) < 0) });
 	lay_save(l);
-	return '改好了：\n' + (l ? txt(l) : '跟默认布局一样') + '\n用户回到首页就能看到。';
+	return '改好了：\n' + (l ? txt(l) : '与默认布局相同') + '\n用户回到首页就能看到。';
 };

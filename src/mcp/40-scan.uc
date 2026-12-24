@@ -3,9 +3,9 @@
  * 对每个地址 ping 一下（设备不回 ping 也会回 ARP），然后看 ARP 表；DHCP 里没有的记进 scan.json，设备列表里一直留着（30 天没再见到就删）。
  * 一次最多同时 64 个 ping，小内存路由器也扛得住。 */
 P.lan_scan = function() {
-	if (own_only()) die('只有能看所有设备的家人能扫描');
+	if (own_only()) die('仅限可查看所有设备的家人扫描');
 	let lan = pf_lan();
-	if (!lan) die('没有家里网络（lan）的设置');
+	if (!lan) die('未找到家里网络（lan）的设置');
 	let pl = lan.pl, base, size, part = null;
 	if (pl < 22) { pl = 24; part = true; }
 	size = pow2(32 - pl); base = v4int(lan.ip) - v4int(lan.ip) % size;

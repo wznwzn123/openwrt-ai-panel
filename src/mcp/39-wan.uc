@@ -35,7 +35,7 @@ function wan_static(s) {
 }
 P.wan_get = function() {
 	let s = wan_iface();
-	if (!s) return { none: '没有 WAN 口：这台路由器可能当旁路由或者中继在用', pending: ng_pending() };
+	if (!s) return { none: '没有 WAN 口 路由器可能作为旁路由或中继使用', pending: ng_pending() };
 	let p = s.proto, kind = index(['dhcp', 'pppoe', 'static'], p) >= 0 ? p : 'other', st = wan_static(s);
 	let dns = as_list(s.dns);
 	// 面板认不得的选项（比如手动加的静态路由参数）在面板里改也会原样保留；只有协议不认识时整页只读
@@ -48,28 +48,28 @@ P.wan_get = function() {
 	};
 };
 function wan_ip_check(ip, what) {
-	if (v4int(ip) == null || !re_all(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不对，比如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
+	if (v4int(ip) == null || !re_all(ip, /^(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$/)) die(what + (match(what, /[A-Za-z]$/) ? ' ' : '') + '不正确 如 ' + (what == '子网掩码' ? '255.255.255.0' : what == 'DNS' ? '223.5.5.5' : '192.168.0.10'));
 }
 function wan_txt(v, what, max) {
 	v = '' + (v ?? '');
 	if (length(v) > max) die(what + '太长');
-	if (match(v, /[[:cntrl:]]/)) die(what + '里有不能用的字符');
+	if (match(v, /[[:cntrl:]]/)) die(what + '包含无效字符');
 	return v;
 }
 // a: { proto: dhcp|pppoe|static, user, pw（留空 = 不改）, ip, mask, gw, dns: [..], dns_auto }
 P.wan_set = function(a) {
 	let s = wan_iface();
-	if (!s) die('没有 WAN 口：这台路由器可能当旁路由或者中继在用');
+	if (!s) die('没有 WAN 口 路由器可能作为旁路由或中继使用');
 	ng_busy();
 	let n = s['.name'], cur = s.proto, p = a?.proto;
-	if (index(['dhcp', 'pppoe', 'static'], p) < 0) die('只能选自动获取、宽带拨号、固定 IP');
+	if (index(['dhcp', 'pppoe', 'static'], p) < 0) die('仅支持自动获取、宽带拨号、固定 IP');
 	let U = conf().uci, cmds = [], o = 'network.' + n + '.', set = (k, v) => push(cmds, U + ' set ' + shq(o + k + '=' + v)), del = (k) => { if (s[k] != null) push(cmds, U + ' -q delete ' + shq(o + k)); }, add = (k, v) => push(cmds, U + ' add_list ' + shq(o + k + '=' + v));
 	let what = '';
 	if (p == 'pppoe') {
-		if (!wan_pppoe_ok()) compat_die('pppoe', '固件没装宽带拨号组件（ppp-mod-pppoe）');
+		if (!wan_pppoe_ok()) compat_die('pppoe', '固件没有宽带拨号组件（ppp-mod-pppoe）');
 		let user = trim(wan_txt(a?.user, '宽带账号', 128)), pw = wan_txt(a?.pw, '宽带密码', 128);
-		if (!length(user)) die('填宽带账号');
-		if (!length(pw) && !(cur == 'pppoe' && length(s.password ?? ''))) die('填宽带密码');
+		if (!length(user)) die('请输入宽带账号');
+		if (!length(pw) && !(cur == 'pppoe' && length(s.password ?? ''))) die('请输入宽带密码');
 		if (cur != 'pppoe') set('proto', 'pppoe');
 		if (user != (s.username ?? '')) set('username', user);
 		if (length(pw) && pw != (s.password ?? '')) set('password', pw);
@@ -79,13 +79,13 @@ P.wan_set = function(a) {
 		let ip = trim('' + (a?.ip ?? '')), mask = trim('' + (a?.mask ?? '')) || '255.255.255.0', gw = trim('' + (a?.gw ?? ''));
 		wan_ip_check(ip, 'IP 地址'); wan_ip_check(mask, '子网掩码'); wan_ip_check(gw, '网关');
 		let pl = mask_len(mask);
-		if (pl < 8 || pl > 30 || v4int(mask) != pow2(32) - pow2(32 - pl)) die('子网掩码不对，比如 255.255.255.0');
-		if (!cidr_has(ip, pl, gw)) die('网关要跟 IP 地址在同一个网段');
-		if (ip == gw) die('IP 地址不能跟网关一样');
+		if (pl < 8 || pl > 30 || v4int(mask) != pow2(32) - pow2(32 - pl)) die('子网掩码不正确 如 255.255.255.0');
+		if (!cidr_has(ip, pl, gw)) die('网关必须与 IP 地址在同一个网段');
+		if (ip == gw) die('IP 地址不能与网关相同');
 		let size = pow2(32 - pl), off = v4int(ip) % size;
-		if (off == 0 || off == size - 1) die('IP 地址不能是网段的第一个或最后一个');
+		if (off == 0 || off == size - 1) die('IP 地址不能是网段的首个或末个地址');
 		let lan = pf_lan();
-		if (lan && (cidr_has(lan.ip, lan.pl, ip) || cidr_has(ip, pl, lan.ip))) die('跟家里网段（' + lan.ip + '/' + lan.pl + '）冲突，换一个，或者先改家里的网段');
+		if (lan && (cidr_has(lan.ip, lan.pl, ip) || cidr_has(ip, pl, lan.ip))) die('与家里网段（' + lan.ip + '/' + lan.pl + '）冲突 请更换 或先修改家里的网段');
 		if (cur != 'static') set('proto', 'static');
 		let old = wan_static(s);
 		if (cur != 'static' || old.ip != ip || old.mask != mask) { del('ipaddr'); set('ipaddr', ip); set('netmask', mask); }
@@ -102,12 +102,12 @@ P.wan_set = function(a) {
 		d = trim('' + (d ?? ''));
 		if (!length(d)) continue;
 		if (v4int(d) != null) wan_ip_check(d, 'DNS');
-		else if (!re_all(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不对：' + d + '，比如 223.5.5.5');
+		else if (!re_all(d, /^[0-9A-Fa-f:]+$/) || !match(d, /:/)) die('DNS 不正确 ' + d + ' 如 223.5.5.5');
 		if (index(dns, d) < 0) push(dns, d);
 	}
-	if (length(dns) > 3) die('DNS 最多填 3 个');
+	if (length(dns) > 3) die('DNS 最多 3 个');
 	let auto = p != 'static' && (a?.dns_auto || !length(dns));
-	if (p == 'static' && !length(dns)) die('固定 IP 要填 DNS，比如 223.5.5.5');
+	if (p == 'static' && !length(dns)) die('固定 IP 需要填写 DNS 如 223.5.5.5');
 	let olddns = as_list(s.dns);
 	if (auto) { if (length(olddns)) del('dns'); if ((s.peerdns ?? '1') == '0') del('peerdns'); }
 	else {
@@ -117,9 +117,9 @@ P.wan_set = function(a) {
 	}
 	if (!length(cmds)) return { changed: false };
 	let tok = rand_str(16);
-	if (!tok) die('路由器生成不了随机数，稍后再试');
+	if (!tok) die('路由器生成随机数失败 请稍后重试');
 	sh('rm -rf ' + shq(NG) + ' && mkdir -p ' + shq(NG + '/files') + ' && cp -f ' + shq(ucdir() + '/network') + ' ' + shq(NG + '/files/network'));
-	if (!stat(NG + '/files/network')) die('备份原来的设置失败，没有改');
+	if (!stat(NG + '/files/network')) die('备份原来的设置失败 未修改');
 	writefile(NG + '/what', '上网设置');
 	writefile(NG + '/reload', '/etc/init.d/network reload\n');
 	writefile(NG + '/until', '' + (time() + NG_WAIT + 15));
@@ -127,9 +127,9 @@ P.wan_set = function(a) {
 	let r = sh(join(' && ', cmds) + ' && ' + U + ' commit network');
 	if (r.code != 0) {
 		sh(U + ' revert network; cp -f ' + shq(NG + '/files/network') + ' ' + shq(ucdir() + '/network') + '; rm -rf ' + shq(NG));
-		die('保存失败，没有改：' + trim_nl(r.out));
+		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
-	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq(cur == p ? '上网设置改了' : '上网方式改成' + what), shq('90 秒内没点「保留」会自动改回去。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq(cur == p ? '上网设置已修改' : '上网方式已改为' + what), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
 	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
 	return { changed: true, token: tok, wait: NG_WAIT, what };
 };

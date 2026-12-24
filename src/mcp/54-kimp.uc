@@ -9,11 +9,11 @@ function ki_all() { let o = cmcp_readj(KI_F, {}); return type(o) == 'object' ? o
 function ki_me() { let x = ki_all()[ki_who()]; return type(x) == 'object' ? x : null; }
 function ki_out() { let x = ki_me(); return { on: x ? x.on === true : null }; }
 function ki_post(path, o) {
-	let t = trim(sh('umask 077; mktemp /tmp/cmcp_ki.XXXXXX').out ?? ''); if (!re_all(t, /^\/tmp\/cmcp_ki\.[A-Za-z0-9]+$/)) die('路由器上建不了临时文件');
+	let t = trim(sh('umask 077; mktemp /tmp/cmcp_ki.XXXXXX').out ?? ''); if (!re_all(t, /^\/tmp\/cmcp_ki\.[A-Za-z0-9]+$/)) die('路由器无法创建临时文件');
 	writefile(t, sprintf('%J', o));
 	let r = sh(sprintf("curl -s -m 20 --connect-timeout 8 -A 'router-panel' -X POST -H 'Content-Type: application/json' --data-binary @%s %s", shq(t), shq((getenv('CMCP_COMPAT_HUB') || CL.ann_hub()) + '/api/kimp' + path))), j = null; unlink(t);
 	try { j = json(r.out ?? ''); } catch (e) {}
-	if (!j?.ok) die(j?.error ? '官网：' + j.error : '连不上官网');
+	if (!j?.ok) die(j?.error ? '官网 ' + j.error : '无法连接官网');
 	return j;
 }
 // 家里的名字：长的先换，两个字以下的不换（「电视」这种本来就是普通的词）

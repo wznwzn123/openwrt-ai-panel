@@ -23,7 +23,7 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 		await p.goto('http://panel.test/panel/?p=' + pg); await p.waitForTimeout(2500);
 		return { ctx, p };
 	};
-	// 1 毛玻璃主题：遮罩的模糊在垫层上，.modal 自己不模糊（不然弹窗的磨砂磨不到后面的页面）
+	// 1 毛玻璃主题 遮罩的模糊在垫层上，.modal 自己不模糊（不然弹窗的磨砂磨不到后面的页面）
 	for (const dark of ['0', '1']) {
 		const { ctx, p } = await open({ width: 390, height: 844 }, { rp_glass: '1', rp_dark: dark });
 		await p.evaluate(() => document.querySelector('#dock [data-d="quick"]').click()); await p.waitForTimeout(1200);

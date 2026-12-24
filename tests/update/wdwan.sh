@@ -44,7 +44,7 @@ printf '#!/bin/sh\necho "Nov 30 18:00:01 netifd: Interface '"'"'wan'"'"' has lin
 # 假 nslookup：都能解析（这里不测 DNS，只看外网通了以后 DNS 会不会查）
 printf '#!/bin/sh\n[ "${1#-type=}" != "$1" ] && shift\necho "$1 $2" >> %s/ns.calls\nprintf "Server:\\t%%s\\n\\nName:\\t%%s\\nAddress: 1.2.3.4\\n" "$2" "$1"\n' "$W" > "$W/bin/nslookup"
 chmod 755 "$W/bin/"*
-# 假官网：记下心跳（看门狗把系统目录排在 PATH 前面，换不掉 curl）
+# 假官网 记下心跳（看门狗把系统目录排在 PATH 前面，换不掉 curl）
 PORT=$((20000 + ($$ + 7) % 20000))
 python3 -c '
 import http.server, sys
@@ -114,7 +114,7 @@ setup 'wan wan6' 'wan:dhcp:0 wan6:dhcpv6:0' 'br-lan 0101A8C0'
 run c
 ok '旁路由（wan 留着没插线）：也算正常' '[ "$(st c WAN)" = ok ] && [ "$(st c WANIF)" = none ] && ! evs c | grep -q "宽带断开"'
 
-# ---- 4. 面板加的无线中继：wan 没插线，wwan 连着 ----
+# ---- 4. 面板加的无线中继 wan 没插线，wwan 连着 ----
 setup 'wan wan6 wwan' 'wan:dhcp:0 wan6:dhcpv6:0 wwan:dhcp:1' 'phy0-sta0 0101A8C0'
 run d
 ok '只用无线中继上网：宽带正常，WANIF=wwan' '[ "$(st d WAN)" = ok ] && [ "$(st d WANIF)" = wwan ] && ! evs d | grep -q "宽带断开"'
@@ -128,7 +128,7 @@ ok '多个外网口：有一个连着就正常' '[ "$(st e WAN)" = ok ] && [ "$(
 setup 'wan wan6' 'wan:dhcp:0 wan6:dhcpv6:1' ''
 run f 0 0
 ok '真断了：宽带断开、外网不通' '[ "$(st f WAN)" = down ] && [ "$(st f NET)" = down ] && [ -z "$(st f WANIF)" ]'
-ok '记录：宽带断开（WAN 口没有连接）带网口日志' 'evs f | grep -q "宽带断开（WAN 口没有连接）" && evs f | grep -q "connectivity loss"'
+ok '记录：宽带断开（WAN 口无连接）带网口日志' 'evs f | grep -q "宽带断开（WAN 口无连接）" && evs f | grep -q "connectivity loss"'
 ok '只管 IPv6 的 wan6 连着不算宽带' '[ "$(st f WAN)" = down ]'
 ok '没有网关的拒绝路由不算默认路由' '[ "$(st f WAN)" = down ]'
 ok '外网不通时不查 DNS' '[ ! -s "$W/ns.calls" ]'

@@ -76,7 +76,7 @@ ok('乱写的票不行', !!(await open('abcdefghijkmnpqrstuvwxyz', 'x')).error);
 ok('/open 地址只能换钥匙，调别的接口不行', (await cgi('/open', { jsonrpc: '2.0', id: 1, method: 'panel/overview', params: {}, client: 'panel' })).error?.code === -32601);
 const wa = await call(devA, 'whoami');
 ok('主账号：whoami 是 owner，有全部权限', wa.result && wa.result.role === 'owner' && wa.result.uid === ua && wa.result.perms.length === 9 && wa.result.perms.includes('usage'), JSON.stringify(wa));
-ok('手机管理：没确认本人看不到登录着的手机（6.0 第 63 项）', /确认是你本人/.test((await call(devA, 'device_list')).error?.message || ''));
+ok('手机管理：没确认本人看不到登录着的手机（6.0 第 63 项）', /请先验证身份/.test((await call(devA, 'device_list')).error?.message || ''));
 
 // 2. 主账号确认本人 → 发加入码 → B 加入
 const su = await call(devA, 'fam', { op: 'sudo', code: '' });
@@ -94,19 +94,19 @@ const wb = await call(devB, 'whoami');
 ok('子账号：whoami 是 sub，权限是主账号给的', wb.result && wb.result.role === 'sub' && wb.result.perms.join() === 'msg,node,speed', JSON.stringify(wb));
 const code = async (dev, m, p) => { const r = await call(dev, m, p); return r.error ? r.error.code : 0; };
 ok('子账号：看首页可以（不是权限错误）', (await code(devB, 'overview')) !== -32012);
-// 6.0 第 86 项：「强制更新自动装」只有主账号能关
-{ const r = await call(devB, 'autoupd_set', { on: false }); ok('子账号：不能关「强制更新自动装」', !!r.error && !fs.existsSync(ETC + '/autoupd_off'), JSON.stringify(r)); }
+// 6.0 第 86 项：「强制更新自动安装」仅主账号可以关
+{ const r = await call(devB, 'autoupd_set', { on: false }); ok('子账号：不能关「强制更新自动安装」', !!r.error && !fs.existsSync(ETC + '/autoupd_off'), JSON.stringify(r)); }
 ok('子账号：删离线设备不行（没给「家长控制」）', (await code(devB, 'dev_forget', { items: [{ ip: '10.9.9.9' }] })) === -32012);
 ok('子账号：切换节点可以（给了）', (await code(devB, 'px_set', {})) !== -32012);
 ok('子账号：改代理设置不行（没给）', (await code(devB, 'oc_set', {})) === -32012);
 ok('子账号：终端不行（只有主账号）', (await code(devB, 'term', {})) === -32012);
 ok('子账号：文件管理不行', (await code(devB, 'fs_list', {})) === -32012);
-ok('子账号：换登录密钥不行', (await code(devB, 'rotate_key', {})) === -32012);
-ok('子账号：家人管理（生成加入码）不行', /只有主账号/.test((await call(devB, 'fam', { op: 'join_create', sudo: su.result.sudo })).error?.message || ''));
+ok('子账号：更换登录密钥不行', (await code(devB, 'rotate_key', {})) === -32012);
+ok('子账号：家人管理（生成加入码）不行', /仅主账号/.test((await call(devB, 'fam', { op: 'join_create', sudo: su.result.sudo })).error?.message || ''));
 ok('子账号：AI 工具里的执行命令不行', (await cgi('/' + TOKEN, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'run_command', arguments: { command: 'id' } }, client: 'panel', dev: devB })).error?.code === -32012);
-ok('子账号：权限错误的提示说清楚是哪一项', /代理设置/.test((await call(devB, 'oc_set', {})).error?.message || ''));
+ok('子账号：权限错误的提示请说明哪一项', /代理设置/.test((await call(devB, 'oc_set', {})).error?.message || ''));
 const suB = (await call(devB, 'fam', { op: 'sudo', code: '' })).result.sudo;
-ok('子账号：拿主账号的凭证看不了（凭证只认发给的那个账号）', /确认是你本人/.test((await call(devB, 'device_list', { sudo: su.result.sudo })).error?.message || ''));
+ok('子账号：拿主账号的凭证看不了（凭证只认发给的那个账号）', /请先验证身份/.test((await call(devB, 'device_list', { sudo: su.result.sudo })).error?.message || ''));
 const lb = await call(devB, 'device_list', { sudo: suB });
 ok('子账号：登录的手机列表里只有自己的', lb.result && lb.result.list.length === 1 && lb.result.list[0].me, JSON.stringify(lb.result));
 ok('子账号：不能移除主账号的手机', !!(await call(devB, 'device_remove', { id: devA.slice(0, 8), sudo: suB })).error && !!devs()[devA.slice(0, 8)]);
@@ -151,23 +151,23 @@ await H().devSubSet({ sub: R.sub, uid: ua, target: ub, perms: ['msg'] });
 { const t = new Date(Date.now() - 40e3); fs.utimesSync('/tmp/cmcp_fam.json', t, t); }
 await call(devB, 'whoami'); // 用旧缓存，后台去拿新的
 await new Promise((z) => setTimeout(z, 1500));
-ok('官网改的权限：缓存过期后自动拿新的，子账号不能切换节点了', (await code(devB, 'px_set', {})) === -32012);
+ok('官网改的权限：缓存过期后自动拿新的 子账号不能切换节点了', (await code(devB, 'px_set', {})) === -32012);
 
-// 安全加固（第二轮）：路由器连不上官网时，子账号最多按 6 小时内的名单用原来的权限，再久就只能看；主账号不受影响
+// 安全加固（第二轮）：路由器无法连接官网时 子账号最多按 6 小时内的名单用原来的权限，再久就只能看；主账号不受影响
 {
 	await H().devSubSet({ sub: R.sub, uid: ua, target: ub, perms: ['msg', 'node'] }); clearCache();
-	ok('[连不上官网] 前提：子账号能切换节点', (await code(devB, 'px_set', {})) !== -32012);
+	ok('[无法连接官网] 前提：子账号能切换节点', (await code(devB, 'px_set', {})) !== -32012);
 	const hc = fs.readFileSync(ETC + '/hub.conf', 'utf8');
 	fs.writeFileSync(ETC + '/hub.conf', hc.replace(/^HUB=.*$/m, 'HUB=http://127.0.0.1:9'));
 	const old = (h) => { const t = new Date(Date.now() - h * 3600e3); fs.utimesSync('/tmp/cmcp_fam.json', t, t); try { fs.rmSync('/tmp/cmcp_fam.lock', { recursive: true }); } catch (e) {} };
 	old(1);
-	ok('[连不上官网] 名单是 1 小时前的：子账号照旧能用原来的权限', (await code(devB, 'px_set', {})) !== -32012);
+	ok('[无法连接官网] 名单是 1 小时前的：子账号照旧能用原来的权限', (await code(devB, 'px_set', {})) !== -32012);
 	old(7);
-	ok('[连不上官网] 名单是 7 小时前的：子账号只能看（切换节点不行）', (await code(devB, 'px_set', {})) === -32012 && (await code(devB, 'overview')) !== -32012);
+	ok('[无法连接官网] 名单是 7 小时前的：子账号只能看（切换节点不行）', (await code(devB, 'px_set', {})) === -32012 && (await code(devB, 'overview')) !== -32012);
 	old(7);
-	ok('[连不上官网] 名单是 7 小时前的：主账号照常（切换节点可以）', (await code(devA, 'px_set', {})) !== -32012);
+	ok('[无法连接官网] 名单是 7 小时前的：主账号照常（切换节点可以）', (await code(devA, 'px_set', {})) !== -32012);
 	fs.writeFileSync(ETC + '/hub.conf', hc); clearCache();
-	ok('[连不上官网] 官网恢复后：子账号马上恢复', (await code(devB, 'px_set', {})) !== -32012);
+	ok('[无法连接官网] 官网恢复后：子账号立即恢复', (await code(devB, 'px_set', {})) !== -32012);
 	await H().devSubSet({ sub: R.sub, uid: ua, target: ub, perms: ['msg'] }); clearCache();
 	await call(devB, 'whoami');
 }

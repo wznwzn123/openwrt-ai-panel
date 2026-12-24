@@ -58,7 +58,7 @@ r = await cgi('store_list', { q: 'Wake' });
 ok('搜说明里的字', r.result.list.length >= 1 && r.result.list[0].name === 'luci-app-wol');
 // 安装
 r = await cgi('store_install', { name: 'luci-app-nothere' });
-ok('软件源里没有的：不装', /软件源中没有/.test(r.error?.message || ''), JSON.stringify(r));
+ok('软件源中没有的：不装', /软件源中没有/.test(r.error?.message || ''), JSON.stringify(r));
 r = await cgi('store_install', { name: 'luci-app-ddns' });
 ok('已经装了的：不重复装', /已安装/.test(r.error?.message || ''));
 r = await cgi('store_install', { name: 'luci-app-adblock' }, { CMCP_STORE_FREE: '15000' });
@@ -79,11 +79,11 @@ ok('做完：成功', r.result?.state?.st === 'ok');
 r = await cgi('store_upgrade', { name: 'dnsmasq-full' });
 ok('系统组件：不在这里更新', /是系统组件 请升级固件/.test(r.error?.message || ''));
 r = await cgi('store_upgrade', { name: 'luci-app-ddns' });
-ok('更新插件：opkg upgrade', r.result?.started && ran() === "opkg upgrade 'luci-app-ddns'", ran());
+ok('更新插件 opkg upgrade', r.result?.started && ran() === "opkg upgrade 'luci-app-ddns'", ran());
 finish(1);
 r = await cgi('store_state');
 ok('失败：状态是失败', r.result?.state?.st === 'fail');
-// #136⑧（12/06）：软件源下线（Kwrt 24.10 的 dl.openwrt.ai 全是 404）、连不上：从输出认出来，写清原因（以前只给最后一行「Cannot install package」）
+// #136⑧（12/06）：软件源下线（Kwrt 24.10 的 dl.openwrt.ai 全是 404）、无法连接 从输出认出来，写清原因（以前只给最后一行「Cannot install package」）
 const why = async (log) => { fs.writeFileSync(SD + '/log', log); return (await cgi('store_state')).result?.state; };
 const K = 'https://dl.openwrt.ai/releases/24.10/packages/aarch64_cortex-a53/kiddin9';
 let s = await why(`Installing luci-app-ddns (2.9-r1) to root...\nDownloading ${K}/luci-app-ddns_2.9-r1_all.ipk\nHTTP error 404\nCollected errors:\n * opkg_download: Failed to download ${K}/luci-app-ddns_2.9-r1_all.ipk, wget returned 8.\n * opkg_install_pkg: Failed to download luci-app-ddns. Perhaps you need to run 'opkg update'?\n * opkg_install_cmd: Cannot install package luci-app-ddns.`);

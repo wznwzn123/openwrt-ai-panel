@@ -343,9 +343,9 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		const smooth = (L) => { const a = L[0], b = L[L.length - 1], d = b - a, mid = new Set(L.filter((y) => y !== a && y !== b)).size, step = Math.max(...L.slice(1).map((y, i) => Math.abs(y - L[i]))), mono = L.slice(1).every((y, i) => (y - L[i]) * Math.sign(d) >= -1); return rm ? Math.abs(d) > 20 && mid <= 1 : Math.abs(d) > 20 && mid >= 5 && step < Math.abs(d) * .6 && mono; };
 		const T = rm ? '减少动态效果：' : '';
 		await page.goto('http://panel.test/panel/?p=split'); await page.waitForSelector('#splBody .splmv'); await page.waitForTimeout(1200);
-		let L = await rec('#splPvH', '#splTab'); ok(T + (rm ? '分流节点卡片直接展开' : '分流「选的节点」展开：下面的东西平滑移下去，不跳'), smooth(L), [...new Set(L)].join(' '));
+		let L = await rec('#splPvH', '#splTab'); ok(T + (rm ? '分流节点卡片直接展开' : '分流「选择的节点」展开：下面的东西平滑移下去，不跳'), smooth(L), [...new Set(L)].join(' '));
 		if (!rm) ok('箭头转过去（不是重画出来的）', await page.evaluate(() => getComputedStyle(document.querySelector('.splpva')).transitionProperty.includes('transform') && document.querySelector('.splpva').classList.contains('open')));
-		L = await rec('#splPvH', '#splTab'); ok(T + '分流「选的节点」收起也一样', smooth(L), [...new Set(L)].join(' '));
+		L = await rec('#splPvH', '#splTab'); ok(T + '分流「选择的节点」收起也一样', smooth(L), [...new Set(L)].join(' '));
 		L = await rec('#splMvX', '#splTab'); ok(T + (rm ? '点 × 直接去掉' : '点 ×：提示原地收起来，下面的东西平滑移上去'), smooth(L) && !(await page.locator('.splmv').count()), [...new Set(L)].join(' '));
 		await page.goto('http://panel.test/panel/?p=wd'); await page.waitForSelector('[data-botin]'); await page.waitForTimeout(1200); await page.locator('[data-botin]').scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
 		L = await rec({ fill: '[data-botin]', v: 'https://oapi.dingtalk.com/robot/send?access_token=' + 'a1b2'.repeat(16) }, '#pushCard .subhd:last-of-type'); ok(T + (rm ? '认出钉钉：加签那一行直接出现' : '认出钉钉：加签那一行平滑展开'), smooth(L), [...new Set(L)].join(' '));

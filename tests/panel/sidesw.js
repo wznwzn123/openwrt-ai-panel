@@ -1,4 +1,4 @@
-// 侧边栏「切换路由器」（用户 11/28 15:0x）：App 6.0.2 起回 App 首页（routerpanel://home）；
+// 侧边栏「切切换路由器」（用户 11/28 15:0x）：App 6.0.2 起回 App 首页（routerpanel://home）；
 // 浏览器和老 App 里托管版打开官网「我的路由器」；自建版在浏览器和老 App 里不显示。320 / 390 深色 / 430 截图
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');

@@ -1,4 +1,4 @@
-// 截图：托管服务到期后，手机上的面板长什么样（网址已暂停：连不上路由器，用上次记下的到期时间提示）
+// 截图：托管服务到期后，手机上的面板长什么样（网址已暂停：无法连接路由器，用上次记下的到期时间提示）
 // 还有快到期（剩 2 天）时首页的提醒
 const { chromium } = require('playwright');
 const http = require('http');
@@ -38,21 +38,21 @@ const server = http.createServer((req, res) => {
 	await page.goto('http://localhost:8099/panel/?p=main'); await page.waitForTimeout(2500);
 	ok('快到期（剩 2 天）：首页提示还剩几天，有「申请续期」', await page.isVisible('#mSvc') && /还剩 2 天到期/.test(await page.textContent('#mSvcT')));
 	await page.screenshot({ path: OUT + '/panel-2days.png' });
-	// 2 已到期：网址暂停，连不上路由器；面板用上次记下的到期时间提示
+	// 2 已到期：网址暂停，无法连接路由器；面板用上次记下的到期时间提示
 	exp = Date.now() - 3600e3;
 	await page.evaluate((e) => { const s = JSON.parse(localStorage.getItem('rp_svc') || '{}'); s.exp = e; localStorage.setItem('rp_svc', JSON.stringify(s)); }, exp);
 	offline = true;
 	await page.reload(); await page.waitForTimeout(6000);
 	const body = await page.evaluate(() => document.body.innerText), st = await page.textContent('#statusText');
-	ok('已到期、连不上：首页写「托管服务已到期」，说清楚是专属网址暂停了、怎么续期', /托管服务已到期/.test(await page.textContent('#mSvcT')) && /专属网址暂停了，所以连不上路由器/.test(await page.textContent('#mSvcD')) && /申请续期/.test(await page.textContent('#mSvcD')));
+	ok('已到期、无法连接 首页写「托管服务已到期」，请说明专属网址暂停了、怎么续期', /托管服务已到期/.test(await page.textContent('#mSvcT')) && /专属网址暂停了，所以无法连接路由器/.test(await page.textContent('#mSvcD')) && /申请续期/.test(await page.textContent('#mSvcD')));
 	ok('已到期：右上角状态是「已到期暂停」，不说成手机网络的问题', /已到期暂停/.test(st) && !/手机网络/.test(body) && !/多半是你的手机/.test(body), st);
-	ok('已到期：不再重复显示「连不上路由器」的橙色框', !(await page.isVisible('#mOffBox')));
+	ok('已到期：不再重复显示「无法连接路由器」的橙色框', !(await page.isVisible('#mOffBox')));
 	await page.screenshot({ path: OUT + '/panel-expired.png' });
-	// 没到期、真的连不上：照旧提示连不上（不受影响）
+	// 没到期、真的无法连接 照旧提示连不上（不受影响）
 	exp = Date.now() + 30 * 86400e3;
 	await page.evaluate((e) => { const s = JSON.parse(localStorage.getItem('rp_svc') || '{}'); s.exp = e; localStorage.setItem('rp_svc', JSON.stringify(s)); }, exp);
 	await page.reload(); await page.waitForTimeout(6000);
-	ok('没到期、连不上：照旧显示「连不上路由器」，不提到期', await page.isVisible('#mOffBox') && !/已到期/.test(await page.textContent('#statusText')) && !(await page.isVisible('#mSvc')), await page.textContent('#statusText'));
+	ok('没到期、无法连接 照旧显示「无法连接路由器」，不提到期', await page.isVisible('#mOffBox') && !/已到期/.test(await page.textContent('#statusText')) && !(await page.isVisible('#mSvc')), await page.textContent('#statusText'));
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);

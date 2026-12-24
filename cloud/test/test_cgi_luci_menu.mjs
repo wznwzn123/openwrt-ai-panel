@@ -55,10 +55,10 @@ ok('直接运行 CGI 读 /admin/menu（GET）', JSON.parse(fs.readFileSync(E + '
 // 菜单读不到（比如 19.07 没有 /admin/menu）：报错，不卡住，会话照样退出
 fs.writeFileSync(E + '/luci-404', '#!/bin/sh\nprintf "Status: 404 Not Found\\r\\n\\r\\n<html>nope</html>"\n', { mode: 0o755 });
 let r = await call(E + '/luci-404');
-ok('读不到菜单：说清楚，会话退出', /读不到 LuCI 的菜单/.test(r.error?.message || '') && sessLeft() === 0, JSON.stringify(r).slice(0, 200));
+ok('读不到菜单：说清楚，会话退出', /读取 LuCI 菜单失败/.test(r.error?.message || '') && sessLeft() === 0, JSON.stringify(r).slice(0, 200));
 // 没装 LuCI
 r = await call(E + '/no-such-luci');
-ok('没装 LuCI：说清楚', /读不到 LuCI 的菜单/.test(r.error?.message || '') && sessLeft() === 0, JSON.stringify(r).slice(0, 200));
+ok('没装 LuCI：说清楚', /读取 LuCI 菜单失败/.test(r.error?.message || '') && sessLeft() === 0, JSON.stringify(r).slice(0, 200));
 ok('不再用 curl', !/curl[^\n]*admin\/menu/.test(fs.readFileSync('../src/mcp/25-traffic-speed.uc', 'utf8')));
 try { fs.rmSync('/tmp/cmcp_menu_list.json'); } catch (e) {}
 fs.rmSync(E, { recursive: true, force: true }); fs.rmSync(BIN, { recursive: true, force: true });

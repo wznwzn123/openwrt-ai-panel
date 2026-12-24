@@ -60,9 +60,9 @@ printf 'ERROR: wget: exited with error 8\nWARNING: updating and opening https://
 o=$(whyapk "$T/upsnap3.log")
 ck "官方自己的 SNAPSHOT 打不开：不让换成官方（已经是官方）" 'echo "$o" | grep -q "服务器回了错误" && ! echo "$o" | grep -q "镜像站"' "$o"
 o=$(why /dev/null none uhttpd)
-ck "软件源里没有 uhttpd：不再扯到 ucode（以前一律写「面板要用 ucode」）" 'echo "$o" | grep -q "软件源里没有 uhttpd" && ! echo "$o" | grep -q ucode' "$o"
+ck "软件源中没有 uhttpd：不再扯到 ucode（以前一律写「面板要用 ucode」）" 'echo "$o" | grep -q "软件源中没有 uhttpd" && ! echo "$o" | grep -q ucode' "$o"
 o=$(why /dev/null none "ucode ucode-mod-fs")
-ck "软件源里没有 ucode：照旧说面板要用 ucode" 'echo "$o" | grep -q "面板要用 ucode"' "$o"
+ck "软件源中没有 ucode：照旧说面板要用 ucode" 'echo "$o" | grep -q "面板要用 ucode"' "$o"
 
 # ---------- ② 从 OpenWrt 官方补 uhttpd、usign ----------
 R=$T/root; mkdir -p "$R/etc" "$T/web" "$T/src/etc"
@@ -124,11 +124,11 @@ ck "② 官网下的文件校验对不上：不装它，中科大不通再换清
 o=$(BAD=all WRONG= fix_run 24.10.2 "libc libubox20240329 libjson-c5")
 ck "② 三个站都下不了：不装，说清楚" 'echo "$o" | grep -q "RET-BAD 下载 .* 失败（OpenWrt 官网和中科大、清华镜像都没下成" && ! grep -q INSTALL "$T/opkg.log"' "$o"
 o=$(BAD= WRONG= fix_run 23.05.3 "libc libubox20230523")
-ck "② 23.05 的固件：用 23.05 的包" 'echo "$o" | grep -q RET-OK && grep -q "uhttpd_2023.06.25" "$T/opkg.log"' "$o"
+ck "② 23.05 的固件 用 23.05 的包" 'echo "$o" | grep -q RET-OK && grep -q "uhttpd_2023.06.25" "$T/opkg.log"' "$o"
 o=$(BAD= WRONG= fix_run 25.12-SNAPSHOT "libc")
 ck "② 25.12（官方已经是 apk）：不补，说只支持 23.05、24.10" 'echo "$o" | grep -q "RET-BAD 补装只支持 OpenWrt 23.05、24.10 这两个大版本，这台是 25.12" && ! [ -s "$T/dl.log" ]' "$o"
 o=$(PM=apk BAD= WRONG= fix_run 24.10.2 "libc")
-ck "② apk 的固件：不补，说清楚" 'echo "$o" | grep -q "RET-BAD 这个固件用 apk 装软件"' "$o"
+ck "② apk 的固件 不补，说清楚" 'echo "$o" | grep -q "RET-BAD 这个固件用 apk 装软件"' "$o"
 o=$(ARCH=mipsel_24kc BAD= WRONG= fix_run 24.10.2 "libc")
 ck "② 安装包里没有这个架构：不补" 'echo "$o" | grep -q "RET-BAD 补装只支持" && echo "$o" | grep -q mipsel_24kc' "$o"
 o=$(BAD= WRONG= fix_run 24.10.2 "libubox20240329 libjson-c5")
@@ -139,7 +139,7 @@ o=$(PKGS=usign BAD= WRONG= fix_run 24.10.2 "libc libubox20240329")
 ck "② usign 也能补" 'echo "$o" | grep -q RET-OK && grep -q "usign_2020" "$T/opkg.log"' "$o"
 cp "$T/src/etc/pkgfix.sums" "$T/sums.bak"; sed -i "s#usign_2020.05.23~f1f65026-r1_$A.ipk#../../evil.ipk#" "$T/src/etc/pkgfix.sums"
 o=$(PKGS=usign BAD= WRONG= fix_run 24.10.2 "libc libubox20240329")
-ck "② 校验值里的文件名带路径：不下载" 'echo "$o" | grep -q "RET-BAD 补装校验值里 usign 的文件名不对" && ! [ -s "$T/dl.log" ]' "$o"
+ck "② 校验值里的文件名带路径：不下载" 'echo "$o" | grep -q "RET-BAD 补装校验值里 usign 的文件名无效" && ! [ -s "$T/dl.log" ]' "$o"
 cp "$T/sums.bak" "$T/src/etc/pkgfix.sums"
 ck "② 打包时生成补装校验值（23.05、24.10，带依赖），每个安装包都带上" 'grep -q "FIX_RELS=\"23.05.5 24.10.5\"" tools/pack.sh && [ "$(grep -c "cp dist/pkgfix.sums" tools/pack.sh)" = 2 ]'
 

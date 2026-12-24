@@ -14,16 +14,16 @@ const SUB_RE = /^[a-z0-9]{6,20}$/;
 const UID_RE = /^[a-z2-9]{12}$/;
 
 // 权限：「看」一直有；下面这些主账号可以单独开关
-// 6.0 第 17 项：alldev = 看和管所有设备；没有它的家人只能看、只能管自己名下的设备（路由器上检查）
+// 6.0 第 17 项：alldev = 查看和管理所有设备；没有它的家人只能看、只能管自己名下的设备（路由器上检查）
 // 6.1 上网统计（用户 11/30 18:20–18:26）：usage = 看「上网统计」，默认没有（不进任何模板），主账号一个人一个人开；看哪些设备另外存在 us（见 cleanUs）
 export const PERM_KEYS = ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'net', 'sys', 'usage'];
 // 安全加固（第二轮）：net 改成「完全控制」——原版路由器后台、OpenClash 自定义脚本和覆写、恢复备份都归它（这些都能在路由器上以 root 运行任何东西）；
 // 「几乎全部」不再包含它。改之前给过「代理设置」或「网络设置」的子账号（v < 2），照旧能做原来能做的事，算作有「完全控制」，主页上标出来让主账号自己决定
-export const PERM_NAMES = { msg: '联系开发者、问题反馈', node: '切换节点', speed: '网速测试', parent: '定时断网、设备不走代理', alldev: '看和管所有设备（不勾只能看自己的设备）', proxy: '改代理规则、订阅、配置', net: '完全控制（原版后台、脚本、恢复备份）', sys: '重启、服务管理、更新面板', usage: '上网统计' };
+export const PERM_NAMES = { msg: '联系开发者、问题反馈', node: '切换节点', speed: '网速测试', parent: '定时断网、设备不走代理', alldev: '查看和管理所有设备（不勾只能看自己的设备）', proxy: '改代理规则、订阅、配置', net: '完全控制（原版后台、脚本、恢复备份）', sys: '重启、服务管理、更新面板', usage: '上网统计' };
 export const TPL = { look: ['msg'], family: ['msg', 'node', 'speed'], most: ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'sys'] };
 export const PV = 3;
 // 子账号实际有的权限（老数据：给过「代理设置」的，以前就能写脚本，算作有「完全控制」）
-// 6.0 第 17 项（v < 3）：6.0 以前加入的家人照旧能看和管所有设备，主账号在家人列表里看到提示后自己决定要不要改
+// 6.0 第 17 项（v < 3）：6.0 以前加入的家人照旧可查看和管理所有设备，主账号在家人列表里看到提示后自己决定要不要改
 export const permsOf = (s) => {
 	let p = s && Array.isArray(s.perms) ? s.perms : [];
 	if (!s) return p;
@@ -86,7 +86,7 @@ export function installFam(Hub) {
 			if (!d) return null;
 			const f = this.famOf(d), now = Date.now(), subs = {};
 			for (const [uid, s] of Object.entries(f.subs)) subs[uid] = { perms: permsOf(s), us: cleanUs(s.us), ok: !s.off && !(s.exp && s.exp < now) };
-			// pv：权限版本（3 = 有「看和管所有设备」这一项）。路由器看到 3 才按「只管自己的设备」限制，免得官网还没更新时把家人都限制住
+			// pv：权限版本（3 = 有「查看和管理所有设备」这一项）。路由器看到 3 才按「只管自己的设备」限制，免得官网还没更新时把家人都限制住
 			return { owner: f.owner, subs, pick: f.pick, kick: d.kick || {}, pv: PV };
 		},
 		// 这台路由器的操作记录（面板「我的主页 → 操作记录」）：只记谁、做了什么，不记邮箱；留最近 100 条
@@ -270,7 +270,7 @@ export function installFam(Hub) {
 		devJoinCreate(a) { return this.lock(() => this._devJoinCreate(a)); },
 		async _devJoinCreate({ sub, uid, name, perms, subExp }) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能加子账号' };
+			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以加子账号' };
 			const now = Date.now();
 			d.joins = [];
 			for (const c of (await this.ctx.storage.get('d:' + sub)).joins || []) { const j = await this.ctx.storage.get('jc:' + c); if (j && j.exp > now) d.joins.push(c); }
@@ -286,7 +286,7 @@ export function installFam(Hub) {
 		},
 		async devJoinCancel({ sub, uid, code }) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能撤回加入码' };
+			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以撤回加入码' };
 			code = String(code || '').toUpperCase();
 			if (!(d.joins || []).includes(code)) return { st: 404, error: '没有这个加入码' };
 			await this.ctx.storage.delete('jc:' + code);
@@ -349,7 +349,7 @@ export function installFam(Hub) {
 		devSubSet(a) { return this.lock(() => this._devSubSet(a)); },
 		async _devSubSet({ sub, uid, target, perms, subExp, off, us }) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能改子账号' };
+			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以改子账号' };
 			const s = (d.subs || {})[target];
 			if (!s) return { st: 404, error: '没有这个子账号' };
 			if (perms !== undefined) { s.perms = cleanPerms(perms); s.tpl = tplOf(s.perms); s.v = PV; }
@@ -364,7 +364,7 @@ export function installFam(Hub) {
 		devSubRemove(a) { return this.lock(() => this._devSubRemove(a)); },
 		async _devSubRemove({ sub, uid, target }) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能移除子账号' };
+			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以移除子账号' };
 			if (!(d.subs || {})[target]) return { st: 404, error: '没有这个子账号' };
 			await this.rlog(sub, '➖', '主账号移除了子账号 ' + (await this.rname(target)));
 			await this.famDrop(d, target); await this.famSave(d);
@@ -376,7 +376,7 @@ export function installFam(Hub) {
 		devTransfer(a) { return this.lock(() => this._devTransfer(a)); },
 		async _devTransfer({ sub, uid, target }) {
 			const d = await this.ctx.storage.get('d:' + sub);
-			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '只有主账号能转让' };
+			if (!d || this.famRole(d, uid) !== 'main') return { st: 403, error: '仅主账号可以转让' };
 			if (!(d.subs || {})[target]) return { st: 404, error: '只能转给这台路由器的子账号' };
 			await this.famSetOwner(d, target, uid, '主账号转让');
 			return { st: 200, ok: true };

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 6.0 第 94 项：托管版换版本（只有托管版有；自建版不动）
+# 6.0 第 94 项：托管版切换版本（只有托管版有；自建版不动）
 #   cmcp-edition to-local [编号] [谁让换的]   换成本地版：只能在家里局域网打开面板（http://路由器地址:906），停掉并删掉隧道程序（省约 30 MB）
 #   cmcp-edition to-ai    [编号] [谁让换的]   换成 AI 版：装隧道程序、官网开通隧道，在哪都能打开；旧的纯面板版就是打开 AI 功能
 #   cmcp-edition remote 编号 ai|local         看门狗收到官网发来的指令时调用（同一个编号只做一次）
@@ -167,11 +167,11 @@ go() {
 	TO=$1; ID=$2
 	case "$ID" in [a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9][a-z2-9]) ;; *) ID=$(tr -dc 'a-km-np-z2-9' < /dev/urandom 2>/dev/null | head -c 10) ;; esac
 	[ "$TO" = local ] && NAME=本地版 || NAME=" AI 版"
-	[ -s "$D/hub.conf" ] || { state fail other "只有托管版能换版本"; exit 1; }
+	[ -s "$D/hub.conf" ] || { state fail other "只有托管版能切换版本"; exit 1; }
 	# 同时只换一次；上一次卡住超过 10 分钟的不算
 	if ! mkdir "$LK" 2>/dev/null; then
 		if [ -n "$(find "$LK" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rm -rf "$LK"; mkdir "$LK" 2>/dev/null || exit 1
-		else echo "正在换版本，等这次做完"; exit 2; fi
+		else echo "正在切换版本，等这次做完"; exit 2; fi
 	fi
 	# 官网发来的指令：拿到锁以后才记下编号（没拿到锁，下次心跳还会再带来）
 	[ -n "$REMOTE_ID" ] && echo "$REMOTE_ID" > "$D/ed_last"

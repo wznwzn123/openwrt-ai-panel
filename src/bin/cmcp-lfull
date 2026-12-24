@@ -123,7 +123,7 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 			page('403 Forbidden', '路由器密码太弱，先改一个', '从外面登录完整原版后台，路由器密码不能太简单（至少 8 位，不能是 admin、12345678、跟用户名一样这类）。先在面板「系统 → 管理权 → 路由器密码」改一个强密码，再来登录。');
 		}
 		ubus('set', { ubus_rpc_session: nsid, values: { token: rnd(16), username: user, cmcp_full: 1, cmcp_dev: T.dev ?? '' } });
-		// 记下这个会话：换门禁钥匙（换登录密钥、移除手机）时一起退出
+		// 记下这个会话：换门禁钥匙（更换登录密钥、移除手机）时一起退出
 		let old = split(trim(readfile(SIDF) ?? ''), '\n');
 		push(old, nsid);
 		writefile(SIDF, join('\n', slice(filter(old, (x) => re_all(x, /^[0-9a-f]{32}$/)), -50)) + '\n');

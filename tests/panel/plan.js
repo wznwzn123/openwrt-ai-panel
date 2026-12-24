@@ -57,22 +57,22 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 添加时段：发给路由器`, JSON.stringify(PZ.calls[0]) === JSON.stringify({ mac: TV, name: 'TV', plan: [{ d: [1, 2, 3, 4, 5], from: '16:00', to: '21:00' }] }), JSON.stringify(PZ.calls[0]));
 		let t = await sh().textContent();
-		ok(`[${tag}] 列表里显示时段、现在能不能上网、几点停`, /周一到周五 16:00–21:00/.test(t) && /能上网，(明天 )?\d\d:\d\d 停网/.test(t) && /已添加：周一到周五 16:00–21:00/.test(await toastT()), t + " | toast=" + await toastT());
+		ok(`[${tag}] 列表里显示时段、现在能不能上网、几点停`, /周一到周五 16:00–21:00/.test(t) && /可上网 (明天 )?\d\d:\d\d 停网/.test(t) && /已添加 周一到周五 16:00–21:00/.test(await toastT()), t + " | toast=" + await toastT());
 		ok(`[${tag}] 有计划后出现延长和删除`, (await sh().locator('[data-pl="30"]').count()) === 1 && (await sh().locator('[data-pl="del"]').count()) === 1);
 		await page.screenshot({ path: path.join(SHOT, `plan-${w}${dark ? '-dark' : ''}.png`) });
 		// 周末
 		for (const x of ['1', '2', '3', '4', '5']) await sh().locator(`[data-wk="${x}"]`).click();
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(300);
-		ok(`[${tag}] 一天都没选：不让加`, /至少选一天/.test(await toastT()) && PZ.calls.length === 1);
+		ok(`[${tag}] 一天都没选：不让加`, /至少选择一天/.test(await toastT()) && PZ.calls.length === 1);
 		await sh().locator('[data-wk="6"]').click(); await sh().locator('[data-wk="7"]').click();
 		await sh().locator('[data-from]').fill('09:00'); await sh().locator('[data-to]').fill('22:00');
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 加周末 9:00–22:00（选过的星期、时间不会被重置）`, /周末 09:00–22:00/.test(await sh().textContent()) && PZ.calls[1].plan.length === 2 && (await sh().locator('[data-from]').inputValue()) === '09:00');
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(300);
-		ok(`[${tag}] 一样的时段不重复加`, /已经有这个时段了/.test(await toastT()));
+		ok(`[${tag}] 一样的时段不重复加`, /时段已存在/.test(await toastT()));
 		await sh().locator('[data-wk="5"]').click(); await sh().locator('[data-from]').fill('20:00'); await sh().locator('[data-to]').fill('01:00');
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(800);
-		ok(`[${tag}] 跨到第二天的时段写清楚`, /周五到周日 20:00–01:00（到第二天）/.test(await sh().textContent()), await sh().textContent());
+		ok(`[${tag}] 跨到第二天的时段写清楚`, /周五到周日 20:00–01:00（至第二天）/.test(await sh().textContent()), await sh().textContent());
 		await page.screenshot({ path: path.join(SHOT, `plan-slots-${w}${dark ? '-dark' : ''}.png`) });
 		// 延长
 		await sh().locator('[data-pl="30"]').click(); await page.waitForTimeout(800);
@@ -83,7 +83,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await sh().locator('[data-v="close"]').click(); await page.waitForTimeout(600);
 		// 设备页上方的「暂停 / 定时断网」列表
 		const row = page.locator(`#pzBox [data-pzm="${TV}"]`);
-		ok(`[${tag}] 设备页上方列出有计划的设备`, /上网计划：能上网/.test(await row.textContent()), await row.textContent());
+		ok(`[${tag}] 设备页上方列出有计划的设备`, /上网计划 能上网/.test(await row.textContent()), await row.textContent());
 		ok(`[${tag}] 不横向滚动`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await row.locator('[data-pzset]').click(); await page.waitForTimeout(600);
 		ok(`[${tag}] 点「设置」：只有计划的打开计划`, /上网计划/.test(await sh().locator('h3').textContent()));
@@ -101,7 +101,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		await sh().locator('[data-from]').fill(f); await sh().locator('[data-to]').fill(to);
 		const nc = PZ.calls.length;
 		await sh().locator('[data-pl="add"]').click(); await page.waitForTimeout(500);
-		ok(`[${tag}] 现在不在能上网的时段里：保存前说会马上断网（红色按钮）`, /保存后「TV」马上断网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1 && PZ.calls.length === nc);
+		ok(`[${tag}] 现在不在可上网时段里：保存前说会马上断网（红色按钮）`, /保存后「TV」马上断网/.test(await last().textContent()) && (await last().locator('[data-v="true"].danger').count()) === 1 && PZ.calls.length === nc);
 		await page.screenshot({ path: path.join(SHOT, `plan-warn-${w}${dark ? '-dark' : ''}.png`) });
 		await last().locator('[data-v="false"]').click(); await page.waitForTimeout(400);
 		ok(`[${tag}] 取消就不存`, PZ.calls.length === nc);
@@ -115,7 +115,7 @@ const reset = () => { for (const k of Object.keys(PZ.devs)) delete PZ.devs[k]; P
 		PZ.devs[TV] = { name: 'TV', plan: { slots: [{ d: [1, 2, 3, 4, 5], from: '16:00', to: '21:00' }], by: 'u1' }, pn: { ok: true, at: PZ.now + 540, ext: null }, on: false };
 		await page.goto(`http://localhost:8100/panel/?p=dev&ask=ext&min=60&mac=${TV}`); await page.waitForTimeout(2800);
 		const ex = page.locator('.modal[data-ext]');
-		ok(`[${tag}] 推送点「延长 1 小时」进来：问延长多久，1 小时是蓝色的`, (await ex.count()) === 1 && /「TV」能上网，(明天 )?\d\d:\d\d 停网/.test(await ex.textContent()) && /primary/.test(await ex.locator('[data-e="60"]').getAttribute('class')) && !/primary/.test(await ex.locator('[data-e="30"]').getAttribute('class')), (await ex.count()) && await ex.textContent());
+		ok(`[${tag}] 推送点「延长 1 小时」进来：问延长多久，1 小时是蓝色的`, (await ex.count()) === 1 && /「TV」可上网 (明天 )?\d\d:\d\d 停网/.test(await ex.textContent()) && /primary/.test(await ex.locator('[data-e="60"]').getAttribute('class')) && !/primary/.test(await ex.locator('[data-e="30"]').getAttribute('class')), (await ex.count()) && await ex.textContent());
 		const bx = await ex.locator('.modalbox').boundingBox();
 		ok(`[${tag}] 是居中的小卡片`, bx && bx.height < h * 0.7 && bx.y > 0);
 		await page.screenshot({ path: path.join(SHOT, `plan-ext-${w}${dark ? '-dark' : ''}.png`) });

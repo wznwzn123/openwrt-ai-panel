@@ -58,17 +58,17 @@ try {
 	ok('最多记 8 个', (await clients()).list.length === 8);
 	fs.rmSync(T, { force: true });
 	ok('重启后（内存里的没了）照样从闪存读出来', (await clients()).list.length === 8);
-	// 12/08 用户：V5 之前就连着的 Claude 一直写「还没有 AI 连上」（没记录、路由器重启过）：调工具就记成 Claude
+	// 12/08 用户：V5 之前就连着的 Claude 一直写「暂无已连接的 AI」（没记录、路由器重启过）：调工具就记成 Claude
 	fs.rmSync(T, { force: true }); fs.rmSync(E, { force: true });
 	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'Claude-User');
 	r = await clients();
-	ok('12/08 以前连上的 Claude（没有记录）调工具：记成 Claude', r.list.length === 1 && r.list[0].n === 'Claude' && Date.now() / 1000 - r.list[0].t < 10, JSON.stringify(r.list));
+	ok('12/08 以前连上的 Claude（暂无记录）调工具：记成 Claude', r.list.length === 1 && r.list[0].n === 'Claude' && Date.now() / 1000 - r.list[0].t < 10, JSON.stringify(r.list));
 	await cgi('tools/call', { name: 'router_status', arguments: {} }, null, 'openai-mcp/1.0');
 	ok('12/08 ChatGPT 的 User-Agent：记成 ChatGPT', (await clients()).list.some((x) => x.n === 'ChatGPT'));
 	await cgi('tools/call', { name: 'router_status', arguments: {} }, 'panel', 'Mozilla/5.0');
 	ok('12/08 手机面板调接口不算', (await clients()).list.length === 2);
 	const src = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
-	ok('ai_clients 不在任何子账号权限组里（只有主账号能看）', !/'ai_clients'/.test(src));
+	ok('ai_clients 不在任何子账号权限组里（仅主账号可以看）', !/'ai_clients'/.test(src));
 } finally {
 	fs.rmSync(D, { recursive: true, force: true }); fs.rmSync(T, { force: true });
 }

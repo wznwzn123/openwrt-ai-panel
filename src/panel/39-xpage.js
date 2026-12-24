@@ -1,6 +1,6 @@
 /* ---------- 6.0 第 36 项：远程页面——在外面打开路由器上其他端口的页面 ----------
  * 托管版：点「打开」，官网把「子域名-x」切到这个页面（同一时间只开一个），几秒后在新标签页打开；
- * 自建版：给教程；本地版：在家里直接打开（局域网地址）。只有主账号能用。
+ * 自建版：给教程；本地版：在家里直接打开（局域网地址）。仅主账号可以用。
  * 第 37 项：下面「家里的设备」——NAS、摄像头这类，主账号一台一台加（默认没有），打开时路由器推送并记一笔。 */
 const XP = { d: null };
 const XP_DOC = 'https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/remote-pages.md';
@@ -15,12 +15,12 @@ function xpRender() {
 	const devs = d.devs || [];
 	const isCur = (x, ip) => d.mode === 'hosted' && x.port === d.cur && (ip || '') === (d.curip || '');
 	const cur = d.list.find((x) => isCur(x)) || devs.find((x) => isCur(x, x.ip));
-	const head = d.mode === 'self' ? `<div class="notice" style="margin-top:12px">自建版要在你自己的 Cloudflare 里加一个地址</div><a class="btn" href="${XP_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:10px">看教程</a>`
-		: d.mode === 'local' ? '<div class="notice" style="margin-top:12px">本地版：连着家里 Wi-Fi 时直接打开</div>'
-		: cur ? `<div class="notice xpcur" style="margin-top:12px"><span>正在开着：${esc(cur.name)}</span><button class="btn sm" id="xpClose" type="button">关掉</button></div>` : '';
+	const head = d.mode === 'self' ? `<div class="notice" style="margin-top:12px">自建版需要在自己的 Cloudflare 中添加一个地址</div><a class="btn" href="${XP_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:10px">查看教程</a>`
+		: d.mode === 'local' ? '<div class="notice" style="margin-top:12px">本地版 连接家里 Wi-Fi 时直接打开</div>'
+		: cur ? `<div class="notice xpcur" style="margin-top:12px"><span>已开启 ${esc(cur.name)}</span><button class="btn sm" id="xpClose" type="button">关闭</button></div>` : '';
 	const line = (name, sub, del, act) => `<div class="file xprow"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(sub)}</span></div>${del}${act}</div>`;
 	const row = (x) => {
-		const sub = [x.https ? 'https' : '', '端口 ' + x.port, isCur(x) ? '正在用' : '', x.up ? '' : '没在运行'].filter(Boolean).join(' · ');
+		const sub = [x.https ? 'https' : '', '端口 ' + x.port, isCur(x) ? '正在使用' : '', x.up ? '' : '未运行'].filter(Boolean).join(' · ');
 		const act = d.mode === 'hosted' ? `<button class="btn sm${x.up ? ' blue' : ''}" type="button" data-xo="${esc(x.id)}"${x.up ? '' : ' disabled'}>打开</button>`
 			: d.mode === 'local' && d.lan && x.up ? `<a class="btn sm blue" href="${x.https ? 'https' : 'http'}://${esc(d.lan)}:${x.port}${esc(x.path || '/')}" target="_blank" rel="noopener">打开</a>` : '';
 		return line(x.name, sub, x.auto ? '' : `<button class="btn sm" type="button" data-xd="${x.port}">删除</button>`, act);
@@ -31,17 +31,17 @@ function xpRender() {
 			: d.mode === 'local' ? `<a class="btn sm blue" href="${x.https ? 'https' : 'http'}://${esc(x.ip)}:${x.port}${esc(x.path || '/')}" target="_blank" rel="noopener">打开</a>` : '';
 		return line(x.name, sub, `<button class="btn sm" type="button" data-xdd="${esc(x.id)}">删除</button>`, act);
 	};
-	$('xpBody').innerHTML = `${head}<div class="sectitle"><b>路由器上的页面</b></div><section class="card list">${d.list.length ? d.list.map(row).join('') : '<div class="empty">没找到能打开的页面</div>'}</section>
+	$('xpBody').innerHTML = `${head}<div class="sectitle"><b>路由器上的页面</b></div><section class="card list">${d.list.length ? d.list.map(row).join('') : '<div class="empty">未找到可打开的页面</div>'}</section>
 		<button class="btn" id="xpAdd" type="button" style="width:100%;margin-top:12px">添加页面</button>
-		<div class="sectitle"><b>家里的设备</b></div><section class="card list">${devs.length ? devs.map(drow).join('') : '<div class="empty">还没加设备</div>'}</section>
+		<div class="sectitle"><b>家里的设备</b></div><section class="card list">${devs.length ? devs.map(drow).join('') : '<div class="empty">暂无设备</div>'}</section>
 		<button class="btn" id="xpDAdd" type="button" style="width:100%;margin-top:12px">添加设备</button>`;
 }
 // 第 37 项：加家里的设备（NAS、摄像头）
 async function xpDAdd() {
 	const c = XP.d.cands || [];
-	const opts = c.map((x, i) => `<option value="${i}">${esc(x.name || x.ip)} · ${esc(x.ip)}</option>`).join('') + '<option value="ip">手动填 IP</option>';
+	const opts = c.map((x, i) => `<option value="${i}">${esc(x.name || x.ip)} · ${esc(x.ip)}</option>`).join('') + '<option value="ip">手动输入 IP</option>';
 	const v = await modal(`<h3>添加设备</h3>
-		<div class="notice w" style="margin:0 0 10px">先改掉设备的默认密码。不能长时间看监控视频。</div>
+		<div class="notice w" style="margin:0 0 10px">请先修改设备的默认密码 不支持长时间查看监控视频</div>
 		<div class="fld"><div class="lb"><b>设备</b></div><div class="ctl"><select class="input" data-a="dev" aria-label="设备">${opts}</select></div></div>
 		<div class="fld${c.length ? ' hidden' : ''}" data-ipf><div class="lb"><b>IP</b></div><div class="ctl"><input class="input mono" data-a="ip" inputmode="decimal" placeholder="192.168.1.20" autocapitalize="off" spellcheck="false"></div></div>
 		<div class="fld"><div class="lb"><b>名字</b></div><div class="ctl"><input class="input" data-a="name" placeholder="NAS" maxlength="40" value="${esc(c[0]?.name || '')}"></div></div>
@@ -65,7 +65,7 @@ async function xpDAdd() {
 		};
 	});
 	if (!v || typeof v !== 'object') return;
-	try { XP.d = await P('xp_set', { op: 'dadd', ...v }); xpRender(); toast('已添加：' + v.name); } catch (e) { toast(e.message, true); }
+	try { XP.d = await P('xp_set', { op: 'dadd', ...v }); xpRender(); toast('已添加 ' + v.name); } catch (e) { toast(e.message, true); }
 }
 async function xpAdd() {
 	const v = await modal(`<h3>添加页面</h3>
@@ -83,24 +83,24 @@ async function xpAdd() {
 		};
 	});
 	if (!v || typeof v !== 'object') return;
-	try { XP.d = await P('xp_set', { op: 'add', ...v }); xpRender(); toast('已添加：' + v.name); } catch (e) { toast(e.message, true); }
+	try { XP.d = await P('xp_set', { op: 'add', ...v }); xpRender(); toast('已添加 ' + v.name); } catch (e) { toast(e.message, true); }
 }
 $('xpBody').addEventListener('click', async (e) => {
 	if (e.target.id === 'xpAdd') return xpAdd();
 	if (e.target.id === 'xpDAdd') return xpDAdd();
-	if (e.target.id === 'xpClose') return busy(e.target, async () => { try { await P('xp_close', {}, 30000); XP.d.cur = 0; XP.d.curip = ''; xpRender(); toast('已关掉'); } catch (er) { toast(er.message, true); } });
+	if (e.target.id === 'xpClose') return busy(e.target, async () => { try { await P('xp_close', {}, 30000); XP.d.cur = 0; XP.d.curip = ''; xpRender(); toast('已关闭'); } catch (er) { toast(er.message, true); } });
 	const del = e.target.closest('[data-xd]');
 	if (del) {
 		const x = XP.d.list.find((y) => String(y.port) === del.dataset.xd);
-		if (!x || !(await confirmBox('删除「' + x.name + '」', '只从列表里删掉，不影响这个页面本身。', '删除', true))) return;
-		try { XP.d = await P('xp_set', { op: 'del', port: x.port }); xpRender(); toast('已删除：' + x.name); } catch (er) { toast(er.message, true); }
+		if (!x || !(await confirmBox('删除「' + x.name + '」', '仅从列表中删除 不影响页面本身', '删除', true))) return;
+		try { XP.d = await P('xp_set', { op: 'del', port: x.port }); xpRender(); toast('已删除 ' + x.name); } catch (er) { toast(er.message, true); }
 		return;
 	}
 	const dd = e.target.closest('[data-xdd]');
 	if (dd) {
 		const x = (XP.d.devs || []).find((y) => y.id === dd.dataset.xdd);
-		if (!x || !(await confirmBox('删除「' + x.name + '」', '只从列表里删掉，不影响设备本身。', '删除', true))) return;
-		try { XP.d = await P('xp_set', { op: 'ddel', id: x.id }); xpRender(); toast('已删除：' + x.name); } catch (er) { toast(er.message, true); }
+		if (!x || !(await confirmBox('删除「' + x.name + '」', '仅从列表中删除 不影响设备本身', '删除', true))) return;
+		try { XP.d = await P('xp_set', { op: 'ddel', id: x.id }); xpRender(); toast('已删除 ' + x.name); } catch (er) { toast(er.message, true); }
 		return;
 	}
 	const bd = e.target.closest('[data-xdo]');

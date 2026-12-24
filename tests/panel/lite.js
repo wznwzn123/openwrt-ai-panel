@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, '');
 		res.writeHead(200, { 'content-type': 'application/json' });
 		if (lite && m === 'cloud_info') return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { enabled: false } }));
-		if (lite && m === 'bk_list') return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '还没有设置云端（云端备份是完整版功能）' } }));
+		if (lite && m === 'bk_list') return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '未设置云端（云端备份是完整版功能）' } }));
 		return res.end(JSON.stringify(require('./mock').reply(body.id, m, body.params || {})));
 	}
 	if (u.pathname.startsWith('/cloud/')) { cloudHits++; if (lite) { res.writeHead(404); return res.end('not found'); } res.writeHead(200, { 'content-type': 'application/json' }); const now = Date.now(); return res.end(JSON.stringify(u.pathname === '/cloud/s' ? { now, s: { state: 'ok', since: now - 1e6 }, label: { ok: '正常' }, r: { last: now - 20e3 }, t: null, probe: { at: now - 30e3, code: 200, fail: 0 }, events: [] } : { ok: true, subs: [], key: null })); }
@@ -36,10 +36,10 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('精简版：一次都没请求 /cloud/', cloudHits === 0, cloudHits);
 	await page.click('[data-wdcheck]'); await W(1200);
 	ok('精简版：立即检查后仍不请求 /cloud/', cloudHits === 0, cloudHits);
-	// 路由器连不上：首页不报错、不请求云端
+	// 路由器无法连接 首页不报错、不请求云端
 	down = true;
 	await page.goto('http://localhost:8121/panel/?p=home'); await W(4000);
-	ok('精简版断网：首页提示连不上路由器', /连不上路由器/.test(await page.textContent('body')));
+	ok('精简版断网：首页提示无法连接路由器', /无法连接路由器/.test(await page.textContent('body')));
 	ok('精简版断网：不请求 /cloud/', cloudHits === 0, cloudHits);
 	down = false;
 	// 云端备份页：提示是完整版功能

@@ -1,5 +1,5 @@
 // 总表 #97（面板）：PassWall 2 / PassWall / HomeProxy / SSR Plus+ 的分流界面（用户 11/28）
-// 菜单显示；PassWall 主节点要先换成分流节点（先问，点了才换）；只有直连 / 代理的插件选去向时写原因、没有节点；插件名；识别软件 DNS 模式的分组名
+// 菜单显示；PassWall 主节点要先更换为分流节点（先问，点了才换）；只有直连 / 代理的插件选去向时写原因、无节点；插件名；识别软件 DNS 模式的分组名
 // 320 / 390 深色 / 430 截图
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -67,17 +67,17 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		let { ctx, page } = await open(browser, w, h, dark, 'passwall', { node: true, dev: true, geo: true, need: 'shunt', cur: '美国 01 一个很长的节点名字' });
 		const nv = await nav(page);
 		ok('侧边栏：用 PassWall 时也有「分流」' + T, nv.includes('split'), nv.join('|'));
-		ok('PassWall 主节点不是分流类型：只显示要换成分流节点、现在用的节点、按钮，不显示分栏' + T, /PassWall 的主节点要换成分流节点/.test(await page.textContent('#splBody')) && /美国 01/.test(await page.textContent('#splBody')) && await page.isVisible('#splPrep') && !(await page.locator('#splTab').count()));
+		ok('PassWall 主节点不是分流类型：只显示要更换为分流节点、现在用的节点、按钮，不显示分栏' + T, /PassWall 的主节点需要更换为分流节点/.test(await page.textContent('#splBody')) && /美国 01/.test(await page.textContent('#splBody')) && await page.isVisible('#splPrep') && !(await page.locator('#splTab').count()));
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-need-${tag}.png`) });
 		await page.click('#splPrep'); await W(500);
-		ok('点了先问：新建分流节点 默认走原来的 原来的设置先备份' + T, /新建一个分流节点 默认走「美国 01 一个很长的节点名字」。原来的设置先备份/.test(await page.textContent('.modal')));
-		await page.locator('.modal button', { hasText: '换成分流节点' }).last().click(); await W(1000);
+		ok('点了先问：新建分流节点 默认走原来的 原来的设置先备份' + T, /新建分流节点 默认使用「美国 01 一个很长的节点名字」。原来的设置先备份/.test(await page.textContent('.modal')));
+		await page.locator('.modal button', { hasText: '更换为分流节点' }).last().click(); await W(1000);
 		ok('换好：调 split_prep，出现分栏和「重启 PassWall 后生效」' + T, calls('split_prep').length === 1 && await page.locator('#splTab').count() === 1 && /重启 PassWall 后生效/.test(await page.textContent('#splBody')));
 		await ctx.close();
 		// PassWall 2：能选节点
 		({ ctx, page } = await open(browser, w, h, dark, 'passwall2', { node: true, dev: true, geo: true }, { live: false }));
-		ok('PassWall 2：不显示「没在运行 选不了节点」（那条只给 OpenClash / Nikki）' + T, !/没在运行/.test(await page.textContent('#splBody')));
+		ok('PassWall 2：不显示「未运行 选不了节点」（那条只给 OpenClash / Nikki）' + T, !/未运行/.test(await page.textContent('#splBody')));
 		await page.locator('#splTab button', { hasText: '软件' }).click(); await W(400);
 		await page.locator('#splBody .splrow', { hasText: 'Netflix' }).first().click(); await W(600);
 		const opts = await page.locator('.modal .spctb, .modal .spcn').allTextContents();
@@ -93,24 +93,24 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 		ok('点了才重启' + T, calls('split_restart').length === 1);
 		await ctx.close();
 		// SSR Plus+：只有直连 / 代理
-		({ ctx, page } = await open(browser, w, h, dark, 'shadowsocksr', { node: false, dev: true, geo: false, two: true, lim: 'SSR Plus+ 只能选直连或代理' }));
+		({ ctx, page } = await open(browser, w, h, dark, 'shadowsocksr', { node: false, dev: true, geo: false, two: true, lim: 'SSR Plus+ 仅支持直连或代理' }));
 		await page.locator('#splTab button', { hasText: '软件' }).click(); await W(400);
 		await page.locator('#splBody .splrow', { hasText: 'Netflix' }).first().click(); await W(600);
 		const o2 = await page.locator('.modal .spctb, .modal .spcn').allTextContents();
-		ok('SSR Plus+ 选去向：最上面写只能直连或代理、代理走哪个；三个按钮，没有节点' + T, /SSR Plus\+ 只能选直连或代理/.test(await page.textContent('.modal .splim')) && /代理走「新加坡/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2[2] === '代理', o2.join('|'));
+		ok('SSR Plus+ 选去向：最上面写只能直连或代理、代理走哪个；三个按钮，无节点' + T, /SSR Plus\+ 仅支持直连或代理/.test(await page.textContent('.modal .splim')) && /代理走「新加坡/.test(await page.textContent('.modal .splim')) && o2.length === 3 && o2[2] === '代理', o2.join('|'));
 		ok('排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `splpx-ssr-pick-${tag}.png`) });
 		await page.locator('.modal [data-v="close"]').click(); await W(300);
 		await ctx.close();
-		// HomeProxy 绕过大陆模式：原因两行
-		({ ctx, page } = await open(browser, w, h, dark, 'homeproxy', { node: false, dev: true, geo: false, two: true, lim: 'HomeProxy 现在的路由模式只能选直连或代理\n要选节点 在 HomeProxy 里把路由模式改成「自定义路由」' }));
+		// HomeProxy 绕过大陆模式 原因两行
+		({ ctx, page } = await open(browser, w, h, dark, 'homeproxy', { node: false, dev: true, geo: false, two: true, lim: 'HomeProxy 当前的路由模式仅支持直连或代理\n如需选择节点 请在 HomeProxy 中将路由模式改为「自定义路由」' }));
 		await page.locator('#splBody .splrow', { hasText: '小米手机' }).first().click(); await W(600);
-		ok('HomeProxy 别的路由模式：写清怎么改才能选节点' + T, /把路由模式改成「自定义路由」/.test(await page.textContent('.modal .splim')));
+		ok('HomeProxy 别的路由模式 写清怎么改才能选节点' + T, /把路由模式改成「自定义路由」/.test(await page.textContent('.modal .splim')));
 		await page.screenshot({ path: path.join(SHOT, `splpx-hp-pick-${tag}.png`) });
 		await ctx.close();
 		// 老版本 PassWall 2 不能按设备
 		({ ctx, page } = await open(browser, w, h, dark, 'passwall2', { node: true, dev: false, geo: true }));
-		ok('老版本不能按设备：设备栏写清楚' + T, /这个版本的 PassWall 2 不能按设备分流 升级后再设/.test(await page.textContent('#splBody')));
+		ok('老版本不能按设备：设备栏写清楚' + T, /这个版本的 PassWall 2 不支持按设备分流 请升级后再设置/.test(await page.textContent('#splBody')));
 		await ctx.close();
 	}
 	// 识别软件 DNS 模式
@@ -122,7 +122,7 @@ const open = async (browser, w, h, dark, kind, cap, o) => {
 	if (await page.locator('.modal .mact', { hasText: '小米手机' }).count()) { await page.locator('.modal .mact', { hasText: '小米手机' }).first().click(); await W(1500); }
 	await W(1500);
 	const lt = await page.textContent('.modal');
-	ok('识别软件 DNS 模式：只有 IP 的那组叫「只有 IP 的连接」，不写「还有 x 个连接只有 IP」', /只有 IP 的连接/.test(lt) && !/直连的 IP/.test(lt) && !/个连接只有 IP 没有网址/.test(lt), lt.slice(0, 300));
+	ok('识别软件 DNS 模式 只有 IP 的那组叫「仅有 IP 的连接」，不写「还有 x 个连接只有 IP」', /仅有 IP 的连接/.test(lt) && !/直连的 IP/.test(lt) && !/个连接只有 IP 没有网址/.test(lt), lt.slice(0, 300));
 	await page.screenshot({ path: path.join(SHOT, 'splpx-learn-dns-390.png') });
 	await ctx.close();
 	await browser.close(); server.close();

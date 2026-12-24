@@ -1,5 +1,5 @@
 // 12/06 修复面板（官网这边）：「我的路由器」显示改过几个、主账号点「修复面板」→ 路由器下次心跳带回指令 →
-// 路由器报开始 / 做完（rp = 编号:run|ok|fail）→ 指令清掉、账号页显示结果；跟换版本共用一个指令位，互相不覆盖
+// 路由器报开始 / 做完（rp = 编号:run|ok|fail）→ 指令清掉、账号页显示结果；跟切换版本共用一个指令位，互相不覆盖
 import { load, memStorage } from './load.mjs';
 const mod = await load();
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
@@ -68,7 +68,7 @@ r = await call(A, '/api/account/repair', { sub: R1.sub });
 ok('还在等：不能再点', r.st === 409 && /正在修复/.test(r.j.error || ''), JSON.stringify(r.j));
 await call(A, '/api/account/sudo_code', {}); await call(A, '/api/account/sudo', { code: '000000' });
 r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'local' });
-ok('正在修复：换版本先等（不把修复的指令覆盖掉）', r.st === 409 && /正在修复面板/.test(r.j.error || ''), JSON.stringify(r.j));
+ok('正在修复：切换版本先等（不把修复的指令覆盖掉）', r.st === 409 && /正在修复面板/.test(r.j.error || ''), JSON.stringify(r.j));
 r = await beat(R1, { ...B0, fc: 2 });
 ok('路由器下次心跳时带回修复指令', r.j.cmd && r.j.cmd.id === id1 && r.j.cmd.to === 'repair', JSON.stringify(r.j));
 r = await beat(R1, { ...B0, fc: 2, rp: 'zzzzzzzzzz:run' });
@@ -105,11 +105,11 @@ ok('开始了 30 分钟还没报完：也算没做完', (await mine(A, R1.sub)).
 await beat(R1, { ...B0, fc: 1, rp: id3 + ':fail' });
 ok('报失败：账号页显示 fail', (await mine(A, R1.sub)).repJob.st === 'fail');
 
-// 换版本的指令还没做完：修复先等
+// 切换版本的指令还没做完：修复先等
 await W(R1.sub).setCmd({ id: 'edcmdabcde', to: 'local', at: Date.now() });
 r = await call(A, '/api/account/repair', { sub: R1.sub });
-ok('正在换版本：修复先等（不把换版本的指令覆盖掉）', r.st === 409 && /正在换版本/.test(r.j.error || ''), JSON.stringify(r.j));
-ok('换版本的指令还在', (await W(R1.sub).getCfg()).cmd.id === 'edcmdabcde');
+ok('正在切换版本：修复先等（不把切换版本的指令覆盖掉）', r.st === 409 && /正在切换版本/.test(r.j.error || ''), JSON.stringify(r.j));
+ok('切换版本的指令还在', (await W(R1.sub).getCfg()).cmd.id === 'edcmdabcde');
 await W(R1.sub).setCmd(null);
 
 // 次数限制：一小时 6 次

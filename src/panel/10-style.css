@@ -408,7 +408,7 @@ body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 .aucard{padding-top:4px;padding-bottom:4px}.banlist{margin-bottom:8px}.banlist .kv{padding-left:10px}.banlist .kv:last-child{border-bottom:.5px solid var(--line)}.aucard .kv.aswon:last-child{border-bottom:0}
 .kv.aswon{align-items:center;padding-top:2px;cursor:pointer}.kv.aswon>span:first-child{flex:1;min-width:0;color:var(--text)}.kv.aswon>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5}.kv.aswon>.sw{flex:none}
 .kv.aswh{font-size:13px;align-items:baseline}.kv.aswh>span:last-child{font-weight:500}.kv.aswh i{font-style:normal;display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--warnt);background:var(--wsoft);padding:0 6px;border-radius:99px}
-/* 节点页：「节点挂了自动换」只显示状态，点了去「自动任务」页设置；自动任务页里它下面的详细设置 */
+/* 节点页：「节点自动切换」只显示状态，点了去「自动任务」页设置；自动任务页里它下面的详细设置 */
 .aswsum{display:flex;box-sizing:border-box;width:100%;text-align:left;margin:12px 0 14px;padding:14px 16px;gap:12px;align-items:center;font:inherit;color:inherit;cursor:pointer}.aswsum>span:first-child{flex:1;min-width:0;color:var(--text)}.aswsum>span:first-child>span{display:block;font-size:12.5px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.aswsum>span:last-child{flex:none;font-size:13px}
 .aswin{padding:0 0 10px}.aswin:empty{display:none}
 .chips.tfseg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;overflow:visible}.chips.tfseg .chip{padding:7px 0;text-align:center}
@@ -822,7 +822,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 .aiask h3{margin:0;font-size:18px;overflow-wrap:anywhere}
 .aiask-d{margin:12px 0 0;text-align:left;max-height:none}
 .aiask-t{margin:10px 0 0;font-size:13px}
-/* 「允许」右边一个小箭头（用户 11/27）：点了在下面展开「这一类都允许 / 全部都允许」，跟上面一行隔开 10px */
+/* 「允许」右边一个小箭头（用户 11/27）：点了在下面展开「始终允许这一类 / 始终允许全部」，跟上面一行隔开 10px */
 .modal.under{background:transparent!important}.modal.under .modalbox{visibility:hidden}
 .aisplit{display:flex;min-width:0}
 .aisplit [data-ans="ok"]{flex:1;min-width:0;border-top-right-radius:0;border-bottom-right-radius:0}
@@ -1393,7 +1393,7 @@ button.aitile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;
 .aubanr .muted{display:block;font-size:12.5px;margin-top:1px}
 .austa{margin:0 0 12px}
 .auro{font-size:13px}
-/* 节点挂了自动换：展开后的详细设置 */
+/* 节点自动切换：展开后的详细设置 */
 .aukvs{margin-top:10px;border-radius:12px;background:var(--fill);padding:0 12px}
 .aukvr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px;min-height:42px}
 .aukvr:first-child{border-top:0}

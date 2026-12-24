@@ -1,5 +1,5 @@
 // 12/06 接入 AI：菜单（AI 版主账号才有、第一次带「新」）、状态卡、分类选 AI、抽屉步骤（点一下复制）、
-// 去复制地址 → AI 连接器地址（复制命令 / 配置）→ 回来等它连上 → 连上打勾、试试这样问、读失败重试、第一次打开的小卡片
+// 去复制地址 → AI 连接器地址（复制命令 / 配置）→ 回来等它连上 → 连上打勾、提问示例、读失败重试、第一次打开的小卡片
 // 320 / 390 深色 / 430 / 1280 截图到 tests/panel/shots/aic-*.png
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -17,9 +17,9 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		S.calls.push(m);
 		const J = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, ...o })); };
 		if (m === 'aic_get') return J({ result: { cur: null, list: [], cap: 1000000, use: 0, mode: 'ask', shell: true, hist: [], run: null, hosted: false } });
-		if (m === 'ai_clients') return S.fail ? J({ error: { code: -32000, message: '读不到：路由器忙' } }) : J({ result: { ai: true, mode: 'ask', list: S.list } });
+		if (m === 'ai_clients') return S.fail ? J({ error: { code: -32000, message: '读取失败 路由器忙' } }) : J({ result: { ai: true, mode: 'ask', list: S.list } });
 		if (m === 'whoami') return J({ result: { ...respond('whoami', p), ai: S.ai, ...(S.role ? { role: S.role, perms: ['sys', 'net'] } : {}) } });
-		if (m === 'ckey_info') return p.sudo ? J({ result: { ai: true, url: URL0, hosted: true, mode: 'ask', allows: [], asks: [] } }) : J({ error: { code: -32000, message: '要先确认是你本人' } });
+		if (m === 'ckey_info') return p.sudo ? J({ result: { ai: true, url: URL0, hosted: true, mode: 'ask', allows: [], asks: [] } }) : J({ error: { code: -32000, message: '请先验证身份' } });
 		return J({ result: respond(m, p) }); }
 	if (u.pathname.startsWith('/cloud/')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"subs":[]}'); }
 	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(''); }
@@ -47,10 +47,10 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, `aic-${tag}-00-menu.png`) });
 		await nav.click(); await W(1200); await page.click('#aiTab [data-axt="link"]'); await W(2000); // 6.4：跟「AI 对话」合成一页，外面 App 用的在「接入 AI」那格
 		let t = await page.textContent('#p-aic');
-		ok('打开：状态卡「还没有 AI 连上」、AI 的权限「危险操作要确认」' + T, /还没有 AI 连上/.test(t) && /AI 的权限/.test(t) && /危险操作要确认/.test(t), t.slice(0, 200));
+		ok('打开：状态卡「暂无已连接的 AI」、AI 的权限「危险操作要确认」' + T, /暂无已连接的 AI/.test(t) && /AI 的权限/.test(t) && /危险操作要确认/.test(t), t.slice(0, 200));
 		ok('分类：手机 2 / 电脑 3 / 编程 5（超级小爱先不放）' + T, (await page.$$eval('#aicSeg .chip', (b) => b.map((x) => x.textContent.trim()))).join('|') === '手机 2|电脑 3|编程 5');
 		ok('手机：Claude、ChatGPT' + T, (await page.$$eval('#aicTiles .aitile b', (b) => b.map((x) => x.textContent))).join('|') === 'Claude|ChatGPT');
-		ok('试试这样问：看看、代理、改设置三组' + T, /看看/.test(t) && /把代理切到全局模式/.test(t) && /把 Wi-Fi 名字改成 MyHome/.test(t));
+		ok('提问示例：看看、代理、改设置三组' + T, /看看/.test(t) && /将代理切换到全局模式/.test(t) && /将 Wi-Fi 名字改为 MyHome/.test(t));
 		ok('看过以后菜单里的「新」去掉' + T, !/新/.test(await page.locator('#sidenav button[data-p="aic"]').textContent()));
 		ok('不溢出、不截断' + T, (await bad(page)).length === 0, (await bad(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `aic-${tag}-01-page.png`), fullPage: w < 900 });
@@ -77,7 +77,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await page.click('.modal [data-copy]'); await W(1700);
 		ok('复制的是地址' + T, (await page.evaluate(() => navigator.clipboard.readText())) === URL0);
 		t = await page.textContent('#p-aic');
-		ok('复制完回到接入 AI：状态卡「等豆包连上」' + T, await page.isVisible('#p-aic') && /等豆包连上/.test(t) && /加好以后自动更新/.test(t), t.slice(0, 120));
+		ok('复制完回到接入 AI：状态卡「等豆包连上」' + T, await page.isVisible('#p-aic') && /等豆包连上/.test(t) && /添加后自动更新/.test(t), t.slice(0, 120));
 		await page.screenshot({ path: path.join(SHOT, `aic-${tag}-05-wait.png`) });
 		// 豆包连上了（路由器在 AI 握手时记下名字）
 		S.list = [{ n: 'Doubao Desktop', v: '1.2', t: now() }];
@@ -109,12 +109,12 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		ok('Cursor：「复制 JSON 配置」是主按钮' + T, await page.evaluate(() => document.querySelector('.modal [data-cjson]').classList.contains('primary')));
 		await page.click('.modal [data-cjson]'); await W(1600);
 		ok('复制的是 JSON 配置' + T, JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).mcpServers.router.url === URL0);
-		// 试试这样问
-		await page.click('#p-aic [data-aic="copy"][data-v="把代理切到全局模式"]'); await W(300);
-		ok('试试这样问：点一下复制' + T, (await page.evaluate(() => navigator.clipboard.readText())) === '把代理切到全局模式');
+		// 提问示例
+		await page.click('#p-aic [data-aic="copy"][data-v="将代理切换到全局模式"]'); await W(300);
+		ok('提问示例：点一下复制' + T, (await page.evaluate(() => navigator.clipboard.readText())) === '将代理切换到全局模式');
 		// 读失败
 		S.fail = true; await page.goto('http://localhost:8193/panel/?p=aic'); await W(3000); await page.click('#aiTab [data-axt="link"]'); await W(1500);
-		ok('读失败：写原因 +「重试」' + T, /读不到连接记录/.test(await page.textContent('#aicSt')) && await page.isVisible('#aicSt [data-aic="retry"]'), await page.textContent('#aicSt'));
+		ok('读失败：写原因 +「重试」' + T, /读取连接记录失败/.test(await page.textContent('#aicSt')) && await page.isVisible('#aicSt [data-aic="retry"]'), await page.textContent('#aicSt'));
 		await page.screenshot({ path: path.join(SHOT, `aic-${tag}-07-fail.png`) });
 		S.fail = false; await page.click('#aicSt [data-aic="retry"]'); await W(2500);
 		ok('点重试：读到了' + T, /已接入/.test(await page.textContent('#aicSt')));
@@ -125,13 +125,13 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await p2.addInitScript((t) => { localStorage.setItem('rp_token', t); localStorage.setItem('rp_ai', '1'); }, TOK);
 		await p2.goto('http://localhost:8193/panel/?p=main'); await W(7500);
 		t = await p2.textContent('.modal', { timeout: 1500 }).catch(() => '');
-		ok('第一次打开：弹「AI 助手」小卡片（以后再说 / 去看看）' + T, /AI 助手/.test(t) && /会改东西的先问你/.test(t) && /以后再说/.test(t) && /去看看/.test(t), t.slice(0, 120));
+		ok('第一次打开：弹「AI 助手」小卡片（以后再说 / 去看看）' + T, /AI 助手/.test(t) && /修改前先询问/.test(t) && /以后再说/.test(t) && /去看看/.test(t), t.slice(0, 120));
 		ok('小卡片居中、不超过屏幕 70% 高' + T, await p2.evaluate(() => { const b = document.querySelector('.modal .modalbox'); if (!b) return false; const r = b.getBoundingClientRect(); return r.height <= innerHeight * 0.72 && r.left >= 0 && r.right <= innerWidth; }));
 		await p2.screenshot({ path: path.join(SHOT, `aic-${tag}-08-intro.png`) });
 		await p2.click('.modal [data-go]'); await W(1500);
 		ok('点「去看看」到 AI 助手' + T, await p2.isVisible('#p-aic'));
 		await p2.goto('http://localhost:8193/panel/?p=main'); await W(7000);
-		ok('再打开不再弹' + T, !/在面板里直接跟 AI 说话/.test(await p2.textContent('.modal', { timeout: 1500 }).catch(() => '')));
+		ok('再打开不再弹' + T, !/在面板中与 AI 对话/.test(await p2.textContent('.modal', { timeout: 1500 }).catch(() => '')));
 		await c2.close();
 	}
 	// 纯面板版、子账号：有这一项，不弹介绍
@@ -143,7 +143,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await p3.goto('http://localhost:8193/panel/?p=main'); await W(7000);
 		ok(who + '：菜单有「AI 助手」（12/24 起家人也能跟かぐや说）', (await p3.locator('#sidenav button[data-p="aic"]').count()) === 1);
 		if (who === '子账号') { await p3.evaluate(() => document.querySelector('#sidenav button[data-p="aic"]').click()); await W(1500); ok('子账号：没有「接入 AI」那格', !(await p3.isVisible('#aiTab')) && !(await p3.isVisible('#axLink'))); }
-		ok(who + '：不弹小卡片', !/在面板里直接跟 AI 说话/.test(await p3.textContent('.modal', { timeout: 1500 }).catch(() => '')));
+		ok(who + '：不弹小卡片', !/在面板中与 AI 对话/.test(await p3.textContent('.modal', { timeout: 1500 }).catch(() => '')));
 		await c3.close();
 	}
 	await browser.close(); server.close();

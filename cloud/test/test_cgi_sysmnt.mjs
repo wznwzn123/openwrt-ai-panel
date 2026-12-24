@@ -49,8 +49,8 @@ const runs = () => (fs.existsSync(RUN) ? fs.readFileSync(RUN, 'utf8') : '');
 try {
 	let r = await cgi('sysmnt_get', {}, AWAY);
 	ok('在外面：home 为空', r.result && r.result.home === null && r.result.owner === true && r.result.reset === true && r.result.up === true, JSON.stringify(r).slice(0, 300));
-	ok('在外面：恢复出厂被拒「要连家里 Wi-Fi」', /要连家里 Wi-Fi/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }, AWAY))));
-	ok('在外面：上传固件被拒', /要连家里 Wi-Fi/.test(err(await cgi('fw_up', { op: 'begin', size: 5e6 }, AWAY))));
+	ok('在外面：恢复出厂被拒「需要连接家里 Wi-Fi」', /需要连接家里 Wi-Fi/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }, AWAY))));
+	ok('在外面：上传固件被拒', /需要连接家里 Wi-Fi/.test(err(await cgi('fw_up', { op: 'begin', size: 5e6 }, AWAY))));
 	ok('伪造的 Cloudflare 头（不是从本机隧道进来的）不算在家', (await cgi('sysmnt_get', {}, { REMOTE_ADDR: '203.0.113.9', HTTP_CF_CONNECTING_IP: '36.1.2.3' })).result?.home === null);
 	ok('IPv4：手机外网地址就是路由器的 → 在家', (await cgi('sysmnt_get', {}, HOME4)).result?.home === 'wan');
 	ok('IPv6：手机地址在路由器分到的前缀里 → 在家', (await cgi('sysmnt_get', {}, HOME6)).result?.home === 'wan');
@@ -62,7 +62,7 @@ try {
 	const conns = (l) => fs.writeFileSync(CF, JSON.stringify({ connections: l.map(([ip, h], i) => ({ id: 'c' + i, metadata: { sourceIP: ip, host: h } })) }));
 	conns([['192.168.6.23', 'r2m347vi.' + DOM], ['192.168.6.23', 'www.google.com']]);
 	r = await cgi('sysmnt_get', {}, PX);
-	ok('走代理连面板：家里只有一台设备在连面板网址 → 在家（proxy）；能用家里地址打开', r.result?.home === 'proxy', JSON.stringify(r).slice(0, 200));
+	ok('走代理连面板：家里只有一台设备在连面板网址 → 在家（proxy）；能用家里的地址打开', r.result?.home === 'proxy', JSON.stringify(r).slice(0, 200));
 	conns([['192.168.6.23', 'r2m347vi.' + DOM], ['192.168.6.40', 'r2m347vi.' + DOM]]);
 	ok('两台设备同时开着面板、都不归这个账号：认不出 → 不算在家', (await cgi('sysmnt_get', {}, PX)).result?.home === null);
 	conns([['192.168.6.23', 'www.' + DOM + '.evil.com'], ['192.168.6.23', 'x' + DOM]]);
@@ -70,7 +70,7 @@ try {
 	conns([]);
 	ok('代理插件里没人连面板（真的在外面）：不算', (await cgi('sysmnt_get', {}, PX)).result?.home === null);
 	ok('伪造的 Cloudflare 头 + 有人在连面板：照样不算（不是从本机隧道进来的）', await (async () => { conns([['192.168.6.23', 'a.' + DOM]]); return (await cgi('sysmnt_get', {}, { ...PX, REMOTE_ADDR: '203.0.113.9' })).result?.home === null; })());
-	// 「用家里地址打开」：一次性票，2 分钟、用一次，直接到固件升级页
+	// 「用家里的地址打开」：一次性票，2 分钟、用一次，直接到固件升级页
 	ok('家里局域网入口关着（读不到路由器地址）：说清楚', /家里局域网打开面板已关闭/.test(err(await cgi('fw_lan', {}, AWAY))));
 	const C0 = fs.readFileSync(E + '/config.json', 'utf8');
 	fs.writeFileSync(BIN + '/fakeuci', '#!/bin/sh\n[ "$*" = "-q get network.lan.ipaddr" ] && { echo 192.168.6.1; exit 0; }\nexit 1\n', { mode: 0o755 });
@@ -78,14 +78,14 @@ try {
 	const LT = E + '/lt';
 	r = await cgi('fw_lan', {}, { ...AWAY, CMCP_LAN_T: LT });
 	const t = (/#lopen=([a-z2-9]{24})$/.exec(r.result?.url || '') || [])[1];
-	ok('用家里地址打开：给 http://路由器地址:906 的链接，带一次性票，直接到固件升级页', /^http:\/\/192\.168\.6\.1:906\/panel\/\?p=fwup#lopen=[a-z2-9]{24}$/.test(r.result?.url || '') && fs.existsSync(LT + '/' + t), JSON.stringify(r));
+	ok('用家里的地址打开：给 http://路由器地址:906 的链接，带一次性票，直接到固件升级页', /^http:\/\/192\.168\.6\.1:906\/panel\/\?p=fwup#lopen=[a-z2-9]{24}$/.test(r.result?.url || '') && fs.existsSync(LT + '/' + t), JSON.stringify(r));
 	ok('sysmnt_get 带上「家里地址能用」', (await cgi('sysmnt_get', {}, AWAY)).result?.lan === true);
 	fs.writeFileSync(E + '/config.json', C0);
 	// 恢复出厂
 	ok('恢复出厂要确认', /需要确认/.test(err(await cgi('factory_reset', { pw: 'right-pw' }))));
-	ok('没备份不让恢复', /先备份一次/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }))));
+	ok('没备份不让恢复', /请先备份（30/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }))));
 	fs.writeFileSync(E + '/backup_last', String(Math.floor(Date.now() / 1000) - 3600));
-	ok('一小时前的备份不算', /先备份一次/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }))));
+	ok('一小时前的备份不算', /请先备份（30/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'right-pw' }))));
 	r = await cgi('sys_lbk');
 	ok('没有云端：打包一份设置给手机下载', r.result?.url && /backup-.*\.tar\.gz/.test(JSON.stringify(r.result)), JSON.stringify(r).slice(0, 300));
 	ok('密码错不让恢复', /密码/.test(err(await cgi('factory_reset', { confirm: 'RESET', pw: 'wrong' }))));
@@ -94,8 +94,8 @@ try {
 	ok('恢复出厂：推送，然后 firstboot -y && reboot', r.result?.ok && /firstboot -y && reboot/.test(runs()) && /恢复出厂/.test(fs.readFileSync(E + '/notified', 'utf8')), runs());
 	// 固件上传
 	fs.writeFileSync(RUN, '');
-	ok('固件太小', /文件大小不对/.test(err(await cgi('fw_up', { op: 'begin', size: 1000 }))));
-	ok('内存不够', /内存不够/.test(err(await cgi('fw_up', { op: 'begin', size: 180 * 1048576 }))));
+	ok('固件太小', /文件大小不正确/.test(err(await cgi('fw_up', { op: 'begin', size: 1000 }))));
+	ok('内存不足', /内存不足/.test(err(await cgi('fw_up', { op: 'begin', size: 180 * 1048576 }))));
 	const img = Buffer.alloc(3 * 1048576 + 123, 7);
 	r = await cgi('fw_up', { op: 'begin', size: img.length, name: 'openwrt-24.10 sysupgrade.bin' });
 	ok('开始上传', r.result?.ok && r.result.got === 0);
@@ -116,13 +116,13 @@ try {
 	const bad = Buffer.concat([Buffer.from('BADBOARD'), Buffer.alloc(1048576)]);
 	await cgi('fw_up', { op: 'begin', size: bad.length });
 	last = (await cgi('fw_up', { op: 'chunk', off: 0, data: bad.toString('base64') })).result;
-	ok('型号不对：检查不通过，说清楚', last?.done && last.good === false && /不是这台路由器的型号/.test(last.msg), JSON.stringify(last));
-	ok('检查没通过不让刷', /不是这台路由器的型号/.test(err(await cgi('fw_flash', { pw: 'right-pw' }))));
+	ok('型号不对：检查不通过，说清楚', last?.done && last.good === false && /固件与路由器型号不匹配/.test(last.msg), JSON.stringify(last));
+	ok('检查没通过不让刷', /固件与路由器型号不匹配/.test(err(await cgi('fw_flash', { pw: 'right-pw' }))));
 	r = await cgi('fw_up', { op: 'cancel' });
 	ok('取消：删掉文件', r.result?.ok && !fs.existsSync(FW));
 	// 只有主账号
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
-	ok('只有主账号能用（不在任何权限组里）', !/'(sysmnt_get|factory_reset|fw_up|fw_flash|sys_lbk)'/.test(fam));
+	ok('仅主账号可以使用（不在任何权限组里）', !/'(sysmnt_get|factory_reset|fw_up|fw_flash|sys_lbk)'/.test(fam));
 	// 没有 sysupgrade / firstboot
 	fs.renameSync(BIN + '/sysupgrade', E + '/su.bak'); fs.renameSync(BIN + '/firstboot', E + '/fb.bak');
 	r = await cgi('sysmnt_get');

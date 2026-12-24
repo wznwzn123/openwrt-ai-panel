@@ -70,30 +70,30 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		// ⋯：改名、移除
 		await page.click('[data-m="0"]'); await W(450);
 		ok('「⋯」：打开、改名、移除' + T, /打开[\s\S]*改名[\s\S]*移除/.test(await page.textContent('#sheet')));
-		// 托管版换版本（用户 11/28 17:32）：托管网址带编号去官网账号页
-		ok('「⋯」托管的有「换版本」' + T, /打开[\s\S]*换版本[\s\S]*改名/.test(await page.textContent('#sheet')));
+		// 托管版切换版本（用户 11/28 17:32）：托管网址带编号去官网账号页
+		ok('「⋯」托管的有「切换版本」' + T, /打开[\s\S]*切换版本[\s\S]*改名/.test(await page.textContent('#sheet')));
 		if (w === 390 && dark) await page.screenshot({ path: path.join(SHOT, 'apphome-edrow.png') });
 		await page.click('#sheet [data-x=ed]'); await W(400);
-		ok('「换版本」：打开官网账号页这台的换版本' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
+		ok('「切换版本」：打开官网账号页这台的切换版本' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
 		await page.click('[data-m="1"]'); await W(450);
-		ok('家里的地址也有「换版本」（本地版）' + T, /换版本/.test(await page.textContent('#sheet')));
+		ok('家里的地址也有「切换版本」（本地版）' + T, /切换版本/.test(await page.textContent('#sheet')));
 		await page.click('#sheet [data-x=ed]'); await W(400);
-		ok('家里的地址「换版本」：ed=local' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=local');
+		ok('家里的地址「切换版本」：ed=local' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=local');
 		// 在外面打开家里的地址失败（App 调 lanFail）
 		await page.evaluate(() => window.lanFail('http://192.168.6.1:906/panel/')); await W(300);
 		const lf = await page.textContent('#dlg');
-		ok('打不开家里的地址：说要连家里 Wi-Fi、托管版换成 AI 版' + T, /打不开「192\.168\.6\.1」/.test(lf) && /连着家里 Wi-Fi/.test(lf) && /换成 AI 版/.test(lf), lf);
+		ok('打不开家里的地址：说需要连接家里 Wi-Fi、托管版换成 AI 版' + T, /打不开「192\.168\.6\.1」/.test(lf) && /连着家里 Wi-Fi/.test(lf) && /换成 AI 版/.test(lf), lf);
 		const dlb = await page.evaluate(() => { const c = document.querySelector('#dlgBox').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .two .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); });
 		ok('提示卡片不出界' + T, dlb);
 		if (w !== 430) await page.screenshot({ path: path.join(SHOT, `apphome-lanfail-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('#dlg [data-y]'); await W(300);
-		ok('点「换成 AI 版」：去官网账号页、卡片收起' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=local' && !(await page.isVisible('#dlg')));
+		ok('点「切换到 AI 版」：去官网账号页、卡片收起' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=local' && !(await page.isVisible('#dlg')));
 		// 托管网址回 522（换成了本地版）：App 也调 lanFail，按钮带这台的编号
 		await page.evaluate(() => window.lanFail('https://abcd2345.panel.example/panel/')); await W(300);
 		const lh = await page.textContent('#dlg');
 		ok('托管网址打不开：说路由器现在是本地版' + T, /打不开「家里」/.test(lh) && /路由器现在是本地版/.test(lh), lh);
 		await page.click('#dlg [data-y]'); await W(300);
-		ok('点「换成 AI 版」：带这台的编号' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
+		ok('点「切换到 AI 版」：带这台的编号' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
 		await page.click('[data-m="0"]'); await W(450);
 		await page.click('#sheet [data-x=ren]'); await W(450);
 		await page.fill('#renIn', '公司'); await page.click('#renForm button'); await W(400);
@@ -156,7 +156,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await page.click('#dlg [data-upgo]');
 	ok('点「立即更新」：从官网下载新版', (await page.evaluate(() => window.__upd)) === 'https://panel.example/app/router-panel.apk' && /正在下载/.test(await page.textContent('#dlg [data-upgo]')));
 	await page.evaluate(() => window.onUpdateFail()); await W(100);
-	ok('下载失败：按钮恢复', /立即更新/.test(await page.textContent('#dlg [data-upgo]')));
+	ok('下载失败 按钮恢复', /立即更新/.test(await page.textContent('#dlg [data-upgo]')));
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: ONE, plain: true, upd: { version: '6.0.2', force: false, notes: '- 首页重做' } }));
 	await W(1200);

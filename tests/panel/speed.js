@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
 			if (m === 'speedtest') {
 				calls++;
 				return setTimeout(() => {
-					if (fail) return J({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '正在测速，请稍等' } });
+					if (fail) return J({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: '正在测速 请稍候' } });
 					J({ jsonrpc: '2.0', id: body.id, result: a.kind === 'proxy'
 						? { kind: 'proxy', ping: 82, via: 'Final → Zou → 🇭🇰香港03 专线 3x', down: 232.2, up: 88.1, bytes: 155036978, t: now() }
 						: { kind: 'direct', ping: 23, down: 544.3, bytes: 77726527, via: '宽带直连（阿里云、腾讯云镜像）', t: now() } });
@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
 			ok('从侧边栏「状态」里能找到「网速测试」', await page.locator('#sidenav button[data-p="speed"]').count() === 1);
 			ok('打开快捷链接 ?p=speed 直接到网速测试页', (await page.textContent('#pageTitle')) === '网速测试');
 			const t0 = await page.textContent('#stBody');
-			ok('没测过：两张卡都显示「还没测过」和「开始测速」', (t0.match(/还没测过/g) || []).length === 2 && (t0.match(/开始测速/g) || []).length === 2, t0);
+			ok('没测过：两张卡都显示「未测试」和「开始测速」', (t0.match(/未测试/g) || []).length === 2 && (t0.match(/开始测速/g) || []).length === 2, t0);
 			calls = 0;
 			await page.click('[data-st="proxy"]'); await page.waitForTimeout(300);
 			const t1 = await page.textContent('#stBody');
@@ -62,13 +62,13 @@ const server = http.createServer((req, res) => {
 			ok('线路去掉规则名，只显示 Zou → 节点', /Zou → 🇭🇰香港03 专线 3x/.test(t2) && !/Final/.test(t2), t2);
 			ok('按节点 3x 倍率算出订阅流量', /按 3x 倍率约算订阅 44\d MB/.test(t2), t2);
 			ok('顶部小标签显示代理下载速度', /232 Mbps/.test(await page.textContent('#stPill')));
-			ok('按钮变成「再测一次」', /再测一次/.test(await page.textContent('[data-st="proxy"]')));
+			ok('按钮变成「重新测试」', /重新测试/.test(await page.textContent('[data-st="proxy"]')));
 			await page.click('[data-st="direct"]'); await page.waitForTimeout(1700);
 			const t3 = await page.textContent('#stBody');
 			ok('直连结果：下载和延迟，没有上传，也不算倍率', /544\s*Mbps/.test(t3) && /23\s*ms/.test(t3) && (t3.match(/↑ 上传/g) || []).length === 1 && (t3.match(/倍率/g) || []).length === 1, t3);
 			fail = true;
 			await page.click('[data-st="proxy"]'); await page.waitForTimeout(1700);
-			ok('出错时提示原因，旧结果保留、按钮恢复', /正在测速，请稍等/.test(await page.textContent('body')) && /232\s*Mbps/.test(await page.textContent('#stBody')) && await page.locator('[data-st]:disabled').count() === 0);
+			ok('出错时提示原因，旧结果保留、按钮恢复', /正在测速 请稍候/.test(await page.textContent('body')) && /232\s*Mbps/.test(await page.textContent('#stBody')) && await page.locator('[data-st]:disabled').count() === 0);
 			fail = false;
 			const w = await page.evaluate(() => document.documentElement.scrollWidth);
 			ok('手机宽度不横向滚动', w <= 390, w);

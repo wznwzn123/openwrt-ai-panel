@@ -39,7 +39,7 @@ ok('默认（危险操作要确认）：只看的命令直接执行', !isErr(r) 
 r = await ai('run_command', { command: 'touch ' + MARK });
 ok('会改东西的命令：不执行，推送到手机，告诉 Claude 等用户确认后原样再调', isErr(r) && !fs.existsSync(MARK) && /手机上确认/.test(txt(r)) && !/^出错/.test(txt(r)), txt(r));
 let P = pushes();
-ok('推送：写着 Claude 想做什么和命令内容，标签 aiask-编号，不记进断线记录', P.length === 1 && /AI 想要：执行命令/.test(P[0]) && P[0].includes('touch ') && /\|aiask-[a-z0-9]{10}$/.test(P[0]), P.join('\n'));
+ok('推送：写着 Claude 想做什么和命令内容，标签 aiask-编号，不记进断线记录', P.length === 1 && /AI 请求 执行命令/.test(P[0]) && P[0].includes('touch ') && /\|aiask-[a-z0-9]{10}$/.test(P[0]), P.join('\n'));
 let L = (await panel('ai_asks')).result;
 ok('面板：看得到在等确认的请求（标题、内容、5 分钟后过期）', L && L.mode === 'ask' && L.list.length === 1 && L.list[0].st === 'wait' && L.list[0].title === '执行命令' && L.list[0].detail.includes('touch ') && L.list[0].exp - L.list[0].at === 300, JSON.stringify(L));
 ok('面板看到的请求里没有原始参数', !JSON.stringify(L).includes('"args"'));
@@ -73,7 +73,7 @@ ok('重启路由器：要确认，手机上写着会断网多久', isErr(r) && r
 await panel('ai_answer', { id: rb.id, ok: false });
 r = await ai('reboot_router', { confirm: true });
 ok('点了「拒绝」：Claude 再调也是重新发一个请求（不会执行）', isErr(r) && /手机上确认/.test(txt(r)));
-ok('拒绝过的不能再改成允许', /已经处理过/.test((await panel('ai_answer', { id: rb.id, ok: true })).error?.message || ''));
+ok('拒绝过的不能再改成允许', /请求已处理/.test((await panel('ai_answer', { id: rb.id, ok: true })).error?.message || ''));
 // 改设置：密码类的值在手机上打码
 r = await ai('uci_set', { operations: [{ op: 'set', key: 'wireless.default_radio0.key', value: 'supersecret123' }, { op: 'set', key: 'wireless.default_radio0.ssid', value: 'MyWiFi' }], reload: 'wireless' });
 const us = (await panel('ai_asks')).result.list.find((x) => x.title === '修改路由器设置');
@@ -132,10 +132,10 @@ ok('完全放开：跟以前一样直接执行', fs.existsSync(MARK) && pushes()
 // ---- 改档位：要先确认本人 ----
 setConf({});
 r = await panel('ai_mode', { mode: 'full' });
-ok('面板改「AI 能做什么」：没确认本人不行', /确认是你本人/.test(r.error?.message || ''), JSON.stringify(r));
+ok('面板改「AI 能做什么」：没确认本人不行', /请先验证身份/.test(r.error?.message || ''), JSON.stringify(r));
 fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ ['s'.repeat(24)]: { exp: Math.floor(Date.now() / 1000) + 600, dev: '', kind: 'local' } }));
 r = await panel('ai_mode', { mode: 'nope', sudo: 's'.repeat(24) });
-ok('乱填的档位：拒绝', /只能是/.test(r.error?.message || ''), JSON.stringify(r));
+ok('乱填的档位：拒绝', /仅支持/.test(r.error?.message || ''), JSON.stringify(r));
 await ai('run_command', { command: 'touch ' + MARK });
 r = await panel('ai_mode', { mode: 'ro', sudo: 's'.repeat(24) });
 const cf = JSON.parse(fs.readFileSync(E + '/config.json', 'utf8'));
@@ -151,7 +151,7 @@ ok('改严了：在等的请求作废', (await panel('ai_asks')).result.list.eve
 	ok('[永久允许] 确认卡上写着会放过哪一类（执行命令是所有命令）', w && w.pt === '执行任何命令', JSON.stringify(w));
 	r = await panel('ai_answer', { id: w.id, ok: true, always: true });
 	let c2 = JSON.parse(fs.readFileSync(E + '/config.json', 'utf8'));
-	ok('[永久允许] 点了「这一类都允许」：按一类记进设置，推送告诉主人', r.result?.always === true && (c2.ai_allow || []).some((x) => x.k === 'run_command') && pushes().slice(n0).some((x) => /不再问你/.test(x)), JSON.stringify(r));
+	ok('[永久允许] 点了「始终允许这一类」：按一类记进设置，推送告诉主人', r.result?.always === true && (c2.ai_allow || []).some((x) => x.k === 'run_command') && pushes().slice(n0).some((x) => /不再询问/.test(x)), JSON.stringify(r));
 	r = await ai('run_command', { command: 'touch ' + M2 }); fs.rmSync(M2, { force: true });
 	n0 = pushes().length;
 	r = await ai('run_command', { command: 'touch ' + M2 });
@@ -192,26 +192,26 @@ ok('改严了：在等的请求作废', (await panel('ai_asks')).result.list.eve
 	await panel('ai_mode', { mode: 'ask', sudo: SU });
 	// 收回
 	r = await panel('ai_allow_del', { k: 'run_command' });
-	ok('[永久允许] 收回：没确认本人不行', /确认是你本人/.test(r.error?.message || ''), JSON.stringify(r));
+	ok('[永久允许] 收回：没确认本人不行', /请先验证身份/.test(r.error?.message || ''), JSON.stringify(r));
 	r = await panel('ai_allow_del', { k: 'run_command', sudo: SU });
 	ok('[永久允许] 确认本人后收回', r.result?.ok && !r.result.allows.some((x) => x.k === 'run_command'), JSON.stringify(r));
 	r = await ai('run_command', { command: 'touch ' + M2 });
 	ok('[永久允许] 收回以后又要确认', isErr(r) && !fs.existsSync(M2) && /手机上确认/.test(txt(r)));
-	// 全部都允许（用户 11/27）：等于改成「完全放开」，推送告诉主人；之后什么都直接做
+	// 始终允许全部（用户 11/27）：等于改成「完全放开」，推送告诉主人；之后什么都直接做
 	r = await ai('reboot_router', {});
 	w = (await panel('ai_asks')).result.list.filter((x) => x.st === 'wait').pop();
 	n0 = pushes().length;
 	// 没确认本人：不改档位，请求还在等（11/27 全面检查第 11 条）
 	fs.rmSync('/tmp/cmcp_sudo.json', { force: true });
 	r = await panel('ai_answer', { id: w.id, ok: true, all: true });
-	ok('[全部都允许] 没确认本人不让点，请求还在等、档位没变', !!r.error && /确认是你本人/.test(JSON.stringify(r)) && JSON.parse(fs.readFileSync(E + '/config.json', 'utf8')).ai_mode !== 'full' && (await panel('ai_asks')).result.list.some((x) => x.id === w.id && x.st === 'wait'), JSON.stringify(r));
+	ok('[始终允许全部] 没确认本人不让点，请求还在等、档位没变', !!r.error && /请先验证身份/.test(JSON.stringify(r)) && JSON.parse(fs.readFileSync(E + '/config.json', 'utf8')).ai_mode !== 'full' && (await panel('ai_asks')).result.list.some((x) => x.id === w.id && x.st === 'wait'), JSON.stringify(r));
 	r = await panel('ai_answer', { id: w.id, ok: true, all: true, sudo: 'x'.repeat(24) });
-	ok('[全部都允许] 凭证不对也不让点', !!r.error && /确认是你本人/.test(JSON.stringify(r)), JSON.stringify(r));
+	ok('[始终允许全部] 凭证不对也不让点', !!r.error && /请先验证身份/.test(JSON.stringify(r)), JSON.stringify(r));
 	fs.writeFileSync('/tmp/cmcp_sudo.json', JSON.stringify({ [SU]: { exp: Math.floor(Date.now() / 1000) + 600, dev: '', kind: 'local' } }));
 	r = await panel('ai_answer', { id: w.id, ok: true, all: true, sudo: SU });
-	ok('[全部都允许] 确认本人后改成「完全放开」，推送告诉主人', r.result?.all === true && JSON.parse(fs.readFileSync(E + '/config.json', 'utf8')).ai_mode === 'full' && pushes().slice(n0).some((x) => /什么都不问/.test(x)), JSON.stringify(r));
+	ok('[始终允许全部] 确认本人后改成「完全放开」，推送告诉主人', r.result?.all === true && JSON.parse(fs.readFileSync(E + '/config.json', 'utf8')).ai_mode === 'full' && pushes().slice(n0).some((x) => /不再询问/.test(x)), JSON.stringify(r));
 	r = await ai('run_command', { command: 'touch ' + M2 + 'all' });
-	ok('[全部都允许] 之后任何操作都直接做', !isErr(r) && fs.existsSync(M2 + 'all'), txt(r));
+	ok('[始终允许全部] 之后任何操作都直接做', !isErr(r) && fs.existsSync(M2 + 'all'), txt(r));
 	fs.rmSync(M2 + 'all', { force: true });
 	await panel('ai_mode', { mode: 'ro', sudo: SU });
 }

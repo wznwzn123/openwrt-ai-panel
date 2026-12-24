@@ -23,7 +23,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.addInitScript((t) => localStorage.setItem('rp_token', t), LOGIN);
 	await page.goto('http://localhost:8125/panel/?p=wd'); await W(2500);
 	const t = await page.textContent('#p-wd');
-	ok('托管版：云端监测正常显示', /云端监测/.test(t) && !/云端密钥不对/.test(t), t.slice(0, 160));
+	ok('托管版：云端监测正常显示', /云端监测/.test(t) && !/云端密钥无效/.test(t), t.slice(0, 160));
 	ok('托管版：手机通知卡片正常', (await page.locator('#pushCard').count()) === 1);
 	await page.click('[data-wdcheck]'); await W(1500);
 	ok('发给云端的请求不少于 2 个', seen.length >= 2, seen.length);

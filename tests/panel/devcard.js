@@ -56,7 +56,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'devcard-more.png') });
 		await page.click('.modal [data-v="icon"]'); await W(700);
 		// 换内置图标
-		ok('选图标：有「用相册里的照片」、十几种内置图标、自动识别', (await page.locator('.modal [data-photo]').count()) === 1 && (await page.locator('.modal .dvpick').count()) === 13 && /自动识别（现在认成「手机」）/.test(await page.textContent('.modalbox')));
+		ok('选图标：有「从相册选择择」、十几种内置图标、自动识别', (await page.locator('.modal [data-photo]').count()) === 1 && (await page.locator('.modal .dvpick').count()) === 13 && /自动识别（当前识别为「手机」）/.test(await page.textContent('.modalbox')));
 		await page.click('.modal .dvpick[data-k="tablet"]'); await W(900);
 		ok('换成平板：存到路由器，卡片上跟着变', M.DI['aa:bb:cc:dd:ee:ff'] === 'tablet' && /平板/.test(await kind(0)), JSON.stringify(M.DI));
 		// 相册照片
@@ -71,12 +71,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.reload(); await W(2800);
 		ok('重新打开面板：照片还在（从路由器取）', /url\("?data:image/.test(await card(0).locator('.dvic').evaluate((e) => e.style.backgroundImage)));
 		await card(0).locator('[data-icon]').click(); await W(600);
-		ok('有照片时：能「换一张照片」「不用照片」', /换一张照片/.test(await page.textContent('.modalbox')) && /不用照片/.test(await page.textContent('.modalbox')));
+		ok('有照片时：能「更换照片」「不使用照片」', /更换照片/.test(await page.textContent('.modalbox')) && /不使用照片/.test(await page.textContent('.modalbox')));
 		await page.click('.modal .mact.danger'); await W(900);
-		ok('不用照片：改回之前选的平板', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /平板/.test(await kind(0)));
+		ok('不使用照片：改回之前选的平板', !M.DIMG['aa:bb:cc:dd:ee:ff'] && /平板/.test(await kind(0)));
 		await card(0).locator('[data-icon]').click(); await W(600);
 		await page.click('.modal button[data-k=""]'); await W(900);
-		ok('改回自动识别', !M.DI['aa:bb:cc:dd:ee:ff'] && /手机/.test(await kind(0)));
+		ok('改为自动识别', !M.DI['aa:bb:cc:dd:ee:ff'] && /手机/.test(await kind(0)));
 		// 第 87 项：离线设备删除
 		await card(3).locator('[data-more]').click(); await W(600);
 		const last = await page.$$eval('.modal .mgrp', (gs) => [...gs.pop().querySelectorAll('.mact')].map((b) => [b.className, b.textContent]));
@@ -94,14 +94,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await nas.locator('[data-more]').click(); await W(600);
 		await page.click('.modal [data-v="forget"]'); await W(600);
 		const t = await page.textContent('.modalbox');
-		ok('有设置的设备删前列出：定时断网、改过的名字', /每天定时断网（23:00–07:00）/.test(t) && /改过的名字「书房 NAS」/.test(t) && /上面的设置要重新设/.test(t), t);
+		ok('有设置的设备删前列出：定时断网、改过的名字', /每天定时断网（23:00–07:00）/.test(t) && /自定义名字「书房 NAS」/.test(t) && /上面的设置要重新设/.test(t), t);
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'devcard-forget.png') });
 		await page.click('.modal [data-v="false"]'); await W(500);
 		// 一键清除：有设置的跳过
 		ok('有离线设备时显示「清除离线设备」', await page.isVisible('#dvClear'));
 		await page.click('#dvClear'); await W(600);
 		const ct = await page.textContent('.modalbox');
-		ok('一键清除：说清楚删几台、有设置的几台不删', /会从列表删掉 2 台离线设备/.test(ct) && /有设置的 1 台不删/.test(ct), ct);
+		ok('一键清除：说清楚删几台、有设置的几台不删', /将从列表中删除 2 台离线设备/.test(ct) && /有设置的 1 台不删/.test(ct), ct);
 		await page.click('.modal [data-v="true"]'); await W(1200);
 		const fg = M.DEVFORGET[M.DEVFORGET.length - 1];
 		ok('一键清除只传没设置的，并标明 only_plain', fg && fg.only_plain === true && fg.items.length === 2 && !fg.items.some((x) => x.mac === '00:11:32:aa:bb:cc'), JSON.stringify(fg));

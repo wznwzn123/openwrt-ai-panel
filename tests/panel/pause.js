@@ -45,7 +45,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	const c1 = PZ.calls[PZ.calls.length - 1];
 	const dUntil = c1.until - Math.floor(Date.now() / 1000);
 	ok('暂停 1 小时：发给路由器的是 1 小时后的时间', c1.mac === MAC && dUntil > 3500 && dUntil <= 3600 && c1.name === 'iPhone', JSON.stringify(c1));
-	ok('暂停后面板里显示「暂停中」和「马上恢复」', /暂停中/.test(await box()) && (await page.locator('[data-pz="resume"]').count()) === 1);
+	ok('暂停后面板里显示「暂停中」和「立即恢复」', /暂停中/.test(await box()) && (await page.locator('[data-pz="resume"]').count()) === 1);
 	ok('提示几点自动恢复', /自动恢复/.test(await page.textContent('#toast')));
 	// 加定时
 	await page.fill('[data-from]', '22:30'); await page.fill('[data-to]', '06:45');
@@ -55,7 +55,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	ok('跨夜的定时标「第二天」', /22:30 – 06:45（第二天）/.test(await box()));
 	await page.fill('[data-from]', '22:30'); await page.fill('[data-to]', '06:45');
 	await page.click('[data-pz="add"]'); await page.waitForTimeout(400);
-	ok('同一条定时不能重复加', /已经有这条定时了/.test(await page.textContent('#toast')) && PZ.calls.length === 2);
+	ok('同一条定时不能重复加', /定时已存在/.test(await page.textContent('#toast')) && PZ.calls.length === 2);
 	await page.fill('[data-from]', '12:00'); await page.fill('[data-to]', '12:00');
 	await page.click('[data-pz="add"]'); await page.waitForTimeout(400);
 	ok('开始和结束一样时提示', /不能一样/.test(await page.textContent('#toast')));
@@ -71,7 +71,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	ok('一直暂停：显示直到手动恢复', /直到手动恢复/.test(await box()));
 	// 恢复
 	await page.click('[data-pz="resume"]'); await page.waitForTimeout(600);
-	ok('马上恢复', PZ.calls[PZ.calls.length - 1].resume === true && !PZ.devs[MAC].until && /已恢复上网/.test(await page.textContent('#toast')));
+	ok('立即恢复', PZ.calls[PZ.calls.length - 1].resume === true && !PZ.devs[MAC].until && /已恢复上网/.test(await page.textContent('#toast')));
 	// 删除定时 → 列表里没有了
 	await page.click('[data-pzdel="0"]'); await page.waitForTimeout(600);
 	ok('删除定时后这台设备不再有暂停设置', !PZ.devs[MAC]);

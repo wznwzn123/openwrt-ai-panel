@@ -65,7 +65,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('换不成功时只自动刷新一次，不会一直刷', navs <= 2, `刷新了 ${navs} 次`);
 	ok('页面还能正常用（首页在）', await page.isVisible('#p-main'));
 
-	// 5. 首页「今天用得最多」
+	// 5. 首页「今天流量最多」
 	S.router = '2.0.4';
 	await page.reload(); await W(4000);
 	const t = await page.textContent('#mTopT'), rows = await page.$$eval('#mTop .mrow', (a) => a.map((x) => x.textContent));

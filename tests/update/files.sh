@@ -40,17 +40,17 @@ ok "没改过：什么都不报" $([ -z "$o" ] && [ "$(n_of)" = 0 ] ; echo $?) "
 printf '#!/bin/sh\necho hacked\n' > "$R/usr/sbin/cmcp-a"
 o=$(F check)
 ok "改了一个小工具：报 changed" $([ "$o" = "changed usr/sbin/cmcp-a" ] && [ "$(n_of)" = 1 ] ; echo $?) "$o"
-ok "面板看的状态：路径和怎么了" $(grep -q '"files":\[{"f":"usr/sbin/cmcp-a","w":"changed"}\]' "$D/files.state" ; echo $?) "$(cat "$D/files.state")"
+ok "面板看的状态 路径和怎么了" $(grep -q '"files":\[{"f":"usr/sbin/cmcp-a","w":"changed"}\]' "$D/files.state" ; echo $?) "$(cat "$D/files.state")"
 rm -f "$R/www-claude-mcp/panel/index.html"
 printf 'mine\n' > "$R/usr/sbin/cmcp-mytool"
 printf 'export2\n' > "$R/www-claude-mcp/panel/dl/x.tar.gz"
 printf '{"token":"y"}\n' > "$D/config.json"
 o=$(F check)
-ok "删了网页：报 missing；用户自己加的小工具、改设置、导出文件都不算" $([ "$(printf '%s\n' "$o" | sort | tr '\n' ' ')" = "changed usr/sbin/cmcp-a missing www-claude-mcp/panel/index.html " ] ; echo $?) "$o"
+ok "删了网页：报 missing；用户手动添加小工具、改设置、导出文件都不算" $([ "$(printf '%s\n' "$o" | sort | tr '\n' ' ')" = "changed usr/sbin/cmcp-a missing www-claude-mcp/panel/index.html " ] ; echo $?) "$o"
 
 rm -f "$NL"
 F notify
-ok "有改过的：发一条通知（等级 warn、类别 files、名字、点「修复面板」）" $([ "$(nn)" = 1 ] && grep -q '^warn files 面板文件被改过：cmcp-a、index.html 面板出了怪问题可以点「修复面板」' "$NL" ; echo $?) "$(cat "$NL" 2>/dev/null)"
+ok "有改过的：发一条通知（等级 warn、类别 files、名字、点「修复面板」）" $([ "$(nn)" = 1 ] && grep -q '^warn files 面板文件被修改 cmcp-a、index.html 面板出了怪问题可以点「修复面板」' "$NL" ; echo $?) "$(cat "$NL" 2>/dev/null)"
 F notify
 ok "还是这几个：不再通知（看门狗每小时都核对）" $([ "$(nn)" = 1 ] ; echo $?) "$(nn) 条"
 printf '<html>panel</html>\n' > "$R/www-claude-mcp/panel/index.html"
@@ -69,7 +69,7 @@ for i in 1 2 3 4; do printf 'p\n' > "$R/usr/sbin/cmcp-p$i"; done
 F mark usr/sbin/cmcp-p1 usr/sbin/cmcp-p2 usr/sbin/cmcp-p3 usr/sbin/cmcp-p4
 for i in 1 2 3 4; do printf 'q\n' > "$R/usr/sbin/cmcp-p$i"; done
 F notify
-ok "改了 5 个：标题写前 3 个加「等 5 个」" $(tail -n 1 "$NL" | grep -q '面板文件被改过：cmcp-a、cmcp-p1、cmcp-p2 等 5 个' ; echo $?) "$(tail -n 1 "$NL")"
+ok "改了 5 个：标题写前 3 个加「等 5 个」" $(tail -n 1 "$NL" | grep -q '面板文件被修改 cmcp-a、cmcp-p1、cmcp-p2 等 5 个' ; echo $?) "$(tail -n 1 "$NL")"
 
 # 只换几个（补丁、门禁脚本同步）：这几个记新的，别的改过的照样在
 F mark usr/sbin/cmcp-p1 usr/sbin/cmcp-p2 usr/sbin/cmcp-p3 usr/sbin/cmcp-p4
@@ -97,7 +97,7 @@ ok "keep --all：存全部改过的（被删的没法存）" $([ "$o" = "kept us
 o=$(F keep /usr/sbin/cmcp-a)
 ok "路径带开头的 / 也认" $([ "$o" = "kept usr/sbin/cmcp-a" ] ; echo $?) "$o"
 o=$(F keep usr/sbin/cmcp-mytool)
-ok "没记过的文件（用户自己加的）：不存" $([ -z "$o" ] ; echo $?) "$o"
+ok "没记过的文件（用户手动添加）：不存" $([ -z "$o" ] ; echo $?) "$o"
 
 # 装过一次新版本（install.sh 每次都重写 version）以后还没重新记：当基准，不把新版本当成被改过
 printf 'v2\n' > "$R/www-claude-mcp/cgi-bin/mcp"
@@ -143,7 +143,7 @@ rm -f "$ST"; U run repair >/dev/null 2>&1
 ok "下载到的不是现在这个版本：不修" $(grep -q '"state":"failed"' "$ST" && grep -q '下载到的是 v9.9.8，不是现在的 v9.9.9，没有修复' "$ST" ; echo $?) "$(cat "$ST")"
 printf 'VER=dev\nCODE=ai-full\n' > "$D/version"
 rm -f "$ST"; U run repair >/dev/null 2>&1
-ok "认不出现在的版本（开发版）：不修，说怎么办" $(grep -q '认不出现在是哪个版本' "$ST" ; echo $?) "$(cat "$ST")"
+ok "认不出当前版本（开发版）：不修，说怎么办" $(grep -q '认不出现在是哪个版本' "$ST" ; echo $?) "$(cat "$ST")"
 printf 'VER=9.9.9\nCODE=ai-full\n' > "$D/version"
 mkpkg "$T/dl/t/v9.9.9" 9.9.9 "exit 1"
 # 官网发来的：同一个编号只做一次，结果记下来给心跳报

@@ -1,5 +1,5 @@
-// 6.0 第 17 项：家人只管自己的设备——只管自己的家人：设备页只有自己名下的、「认领设备」；主账号：确认 / 拒绝认领、「更多 → 归谁」；
-// 「我的主页 → 家人」：权限里有「看和管所有设备」、列表写清楚、6.0 以前加入的家人有提示
+// 6.0 第 17 项：家人仅管理自己的设备——只管自己的家人：设备页只有自己名下的、「认领设备」；主账号：确认 / 拒绝认领、「更多 → 归谁」；
+// 「我的主页 → 家人」：权限里有「查看和管理所有设备」、列表写清楚、6.0 以前加入的家人有提示
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
@@ -57,10 +57,10 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		const sh = page.locator('.modal').last();
 		ok(`[${tag}] 认领：列出没主的设备，在线的写在线`, /哪台是你的/.test(await sh.textContent()) && /TV/.test(await sh.textContent()) && /在线/.test(await sh.textContent()) && (await sh.locator('[data-cl]').count()) === 2);
 		await sh.locator(`[data-cl="${TV}"]`).click(); await page.waitForTimeout(700);
-		ok(`[${tag}] 点「这是我的」：发给主账号确认`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['claim', TV]) && /已发给主账号确认/.test(await toastT()) && /等确认/.test(await sh.textContent()));
+		ok(`[${tag}] 点「认领」：发给主账号确认`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['claim', TV]) && /已提交主账号确认/.test(await toastT()) && /等确认/.test(await sh.textContent()));
 		await page.screenshot({ path: path.join(SHOT, `own-claim-${w}${dark ? '-dark' : ''}.png`) });
 		await sh.locator('[data-v="close"]').click(); await page.waitForTimeout(500);
-		ok(`[${tag}] 设备页上方写着哪些在等确认`, /等主账号确认/.test(await page.textContent('#ownBox')) && /TV/.test(await page.textContent('#ownBox')));
+		ok(`[${tag}] 设备页上方写着哪些在等确认`, /等待主账号确认/.test(await page.textContent('#ownBox')) && /TV/.test(await page.textContent('#ownBox')));
 		await page.locator('#dvList [data-i="0"] [data-more]').click(); await page.waitForTimeout(500);
 		ok(`[${tag}] 子账号的「更多」里没有「归谁」`, (await page.locator('.modal').last().locator('[data-v="owner"]').count()) === 0);
 		await ctx.close();
@@ -72,12 +72,12 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_dev', 'abcdefgh.' + 'x'.repeat(32)); });
 		await page.goto('http://localhost:8101/panel/?p=dev&ask=claims'); await page.waitForTimeout(3000);
 		const ob = await page.textContent('#ownBox');
-		ok(`[${tag}] 主账号：上方列出家人认领的设备，写清楚是谁说的`, /家人认领的设备/.test(ob) && /1 台等确认/.test(ob) && /TV/.test(ob) && /小明说是他的/.test(ob), ob);
+		ok(`[${tag}] 主账号：上方列出家人认领的设备，写清楚是谁说的`, /家人认领的设备/.test(ob) && /1 台等待确认/.test(ob) && /TV/.test(ob) && /小明申请认领/.test(ob), ob);
 		ok(`[${tag}] 主账号：标题照旧是「设备」、没有认领按钮`, (await page.textContent('#dvHead')) === '设备' && !(await page.locator('#dvClaim').isVisible()));
 		ok(`[${tag}] 认领那一行按钮不挤出去`, await page.locator('#ownBox .ownbtn').evaluate((e) => e.getBoundingClientRect().right <= innerWidth));
 		await page.screenshot({ path: path.join(SHOT, `own-main-${w}${dark ? '-dark' : ''}.png`) });
 		await page.locator('#ownBox [data-oa="ok"]').click(); await page.waitForTimeout(700);
-		ok(`[${tag}] 点「确认」`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['set', TV, 'kidaaaaaaaa2']) && /已确认：这台设备归小明/.test(await toastT()) && !(await page.textContent('#ownBox')).trim());
+		ok(`[${tag}] 点「确认」`, JSON.stringify(OWNM.calls[0]) === JSON.stringify(['set', TV, 'kidaaaaaaaa2']) && /已确认 设备归属小明/.test(await toastT()) && !(await page.textContent('#ownBox')).trim());
 		// 归谁
 		const idx = await page.evaluate((mac) => [...document.querySelectorAll('#dvList [data-i]')].findIndex((x) => x.textContent.includes('TV')), TV);
 		await page.locator(`#dvList [data-i="${idx}"] [data-more]`).click(); await page.waitForTimeout(500);
@@ -85,14 +85,14 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		ok(`[${tag}] 主账号「更多」里有「归谁」，写着现在归谁`, (await mm.locator('[data-v="owner"]').count()) === 1 && /小明/.test(await mm.locator('[data-v="owner"]').textContent()), await mm.locator('[data-v="owner"]').textContent().catch(() => ''));
 		await mm.locator('[data-v="owner"]').click(); await page.waitForTimeout(700);
 		mm = page.locator('.modal').last();
-		ok(`[${tag}] 「归谁」：列出家人，能看所有设备的写出来，还能「谁的都不是」`, /小明（现在）/.test(await mm.textContent()) && /爸爸/.test(await mm.textContent()) && /能看和管所有设备/.test(await mm.textContent()) && (await mm.locator('[data-v="none"]').count()) === 1);
+		ok(`[${tag}] 「归谁」：列出家人，能看所有设备的写出来，还能「无归属」`, /小明（现在）/.test(await mm.textContent()) && /爸爸/.test(await mm.textContent()) && /可查看和管理所有设备/.test(await mm.textContent()) && (await mm.locator('[data-v="none"]').count()) === 1);
 		await mm.locator('[data-v="u:dadaaaaaaaa2"]').click(); await page.waitForTimeout(700);
-		ok(`[${tag}] 改成归爸爸`, JSON.stringify(OWNM.calls[1]) === JSON.stringify(['set', TV, 'dadaaaaaaaa2']) && /这台设备归爸爸了/.test(await toastT()));
+		ok(`[${tag}] 改成归爸爸`, JSON.stringify(OWNM.calls[1]) === JSON.stringify(['set', TV, 'dadaaaaaaaa2']) && /设备归属 爸爸了/.test(await toastT()));
 		// 我的主页 → 家人
 		await page.goto('http://localhost:8101/panel/?p=me'); await page.waitForTimeout(3000);
 		const meT = await page.textContent('#meBox').catch(() => '');
-		ok(`[${tag}] 家人列表：写清楚只管自己的设备 / 所有设备`, /只管自己的设备/.test(meT) && /所有设备/.test(meT), meT.slice(0, 400));
-		ok(`[${tag}] 6.0 以前加入的家人：提示主账号自己决定`, /「爸爸」是 6\.0 以前加入的，还能看和管所有设备/.test(meT));
+		ok(`[${tag}] 家人列表：写清楚仅管理自己的设备 / 所有设备`, /仅管理自己的设备/.test(meT) && /所有设备/.test(meT), meT.slice(0, 400));
+		ok(`[${tag}] 6.0 以前加入的家人：提示主账号自己决定`, /「爸爸」是 6\.0 以前加入的，还可查看和管理所有设备/.test(meT));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

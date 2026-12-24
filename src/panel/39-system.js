@@ -49,7 +49,7 @@ const dvSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const DVIMG = {};
 const dvTile = (d, k, btn) => { const im = d.mac && d.img && DVIMG[d.mac] && DVIMG[d.mac].v === d.img ? DVIMG[d.mac].u : '';
 	const st = `--c:${DV_KIND[k][1]}${im ? `;background-image:url('${im}')` : ''}`;
-	return btn ? `<button class="dvic${im ? ' img' : ''}" data-icon style="${st}" aria-label="换图标（现在是${im ? '照片' : DV_KIND[k][0]}）">${im ? '' : dvSvg(k)}</button>` : `<span class="dvic${im ? ' img' : ''}" style="${st}">${im ? '' : dvSvg(k)}</span>`; };
+	return btn ? `<button class="dvic${im ? ' img' : ''}" data-icon style="${st}" aria-label="更换图标（当前是 ${im ? '照片' : DV_KIND[k][0]}）">${im ? '' : dvSvg(k)}</button>` : `<span class="dvic${im ? ' img' : ''}" style="${st}">${im ? '' : dvSvg(k)}</span>`; };
 async function dvImgLoad() {
 	const need = devices.filter((d) => d.mac && d.img && !(DVIMG[d.mac] && DVIMG[d.mac].v === d.img));
 	if (!need.length) return false;
@@ -66,14 +66,14 @@ const devCard = (d, i, attr) => { const pz = attr === 'data-i' && d.mac ? PZ.dev
 	const nm = esc(d.name || '未命名设备');
 	return `<article class="card dvcard${d.online ? '' : ' off'}" ${attr}="${i}">
 	<div class="dvtop">${dvTile(d, k, ed)}
-		<div class="dvmain">${devGu(d, ed ? `<button class="dvname" data-ren aria-label="改名字：${nm}"><span class="ell">${nm}</span>${DV_PEN}</button>` : `<b class="dvname ell">${nm}</b>`)}
-			<div class="sub dvaddr"><span>${esc(d.ip)}</span>${d.mac ? `<span>${esc(d.mac)}</span>` : ''}</div>${d.renamed && d.orig && d.orig !== d.name ? `<div class="sub ell" style="font-size:12px">原名：${esc(d.orig)}</div>` : ''}${d.online && d.since ? `<div class="sub" style="font-size:12px">已在线 ${esc(dur(Date.now() / 1000 - d.since))}</div>` : ''}</div>
+		<div class="dvmain">${devGu(d, ed ? `<button class="dvname" data-ren aria-label="重命名 ${nm}"><span class="ell">${nm}</span>${DV_PEN}</button>` : `<b class="dvname ell">${nm}</b>`)}
+			<div class="sub dvaddr"><span>${esc(d.ip)}</span>${d.mac ? `<span>${esc(d.mac)}</span>` : ''}</div>${d.renamed && d.orig && d.orig !== d.name ? `<div class="sub ell" style="font-size:12px">原名 ${esc(d.orig)}</div>` : ''}${d.online && d.since ? `<div class="sub" style="font-size:12px">在线 ${esc(dur(Date.now() / 1000 - d.since))}</div>` : ''}</div>
 		<span class="pill ${pz && pz.on ? 'warnc' : bl ? 'red' : d.online ? 'good' : ''}">${pz && pz.on ? '已暂停' : bl ? '不走代理' : d.online ? '在线' : '离线'}</span></div>
 	${pz ? `<div class="pzline">${pzDesc(pz)}</div>` : ''}
 	${d.stats ? `<div class="actions" style="margin-top:10px"><span class="pill">${d.stats.conns} 个连接</span>${d.stats.proxied ? `<span class="pill blue">${d.stats.proxied} 个走代理</span>` : ''}<span class="pill">↓ ${B(d.stats.dl)}</span><span class="pill">↑ ${B(d.stats.ul)}</span></div>` : ''}
 	<div class="rowbtns">${attr === 'data-i'
 		? `${d.mac ? `<button class="btn sm ${pz && pz.on ? 'good' : ''}" data-pause>${pz && pz.on ? '恢复 / 设置' : '暂停上网'}</button>` : ''}<button class="btn sm" data-more>更多</button>`
-		: `${bl ? '<button class="btn sm good" data-unblack>恢复走代理</button>' : '<button class="btn sm" data-black>不走代理</button>'}<button class="btn sm" data-conns>看连接</button>`}</div>
+		: `${bl ? '<button class="btn sm good" data-unblack>恢复走代理</button>' : '<button class="btn sm" data-black>不走代理</button>'}<button class="btn sm" data-conns>查看连接</button>`}</div>
 </article>`; };
 async function loadDev() {
 	const [b, pz, ow, rl] = await Promise.all([P('black_state'), P('pause_list').catch(() => null), P('dev_own').catch(() => null), P('rl_get').catch(() => null)]);
@@ -90,7 +90,7 @@ async function loadDev() {
 	$('dvCount').textContent = devices.length + ' 台';
 	const cl = $('dvClear'); if (cl) cl.classList.toggle('hidden', !off || !canPerm('parent'));
 	$('dvScan').classList.toggle('hidden', !canPerm('parent') || !!blk.own); // 6.0 第 26 项：只管自己设备的家人不扫
-	if (!devices.length) { $('dvList').innerHTML = `<div class="card empty">${blk.own ? '还没有你名下的设备：点「认领设备」' : '没有发现设备'}</div>`; return; }
+	if (!devices.length) { $('dvList').innerHTML = `<div class="card empty">${blk.own ? '你名下没有设备 请点按「认领设备」' : '未发现设备'}</div>`; return; }
 	$('dvList').innerHTML = devices.map((d, i) => devCard(d, i, 'data-i')).join('');
 	const ds = devices;
 	dvImgLoad().then((ch) => { if (ch && ds === devices) $('dvList').innerHTML = devices.map((d, i) => devCard(d, i, 'data-i')).join(''); }).catch(() => {});
@@ -109,7 +109,7 @@ $('dvClear') && $('dvClear').addEventListener('click', (e) => devClearOff(e.curr
 // 6.0 第 26 项：深度扫描，找出手动设了 IP、不走 DHCP 的设备（点了才扫）
 $('dvScan').addEventListener('click', (e) => busy(e.currentTarget, async () => {
 	const r = await P('lan_scan', {}, 90000), n = (r.fresh || []).length;
-	toast((n ? `扫到 ${n} 台新设备` : '没有新设备') + (r.part ? `（只扫了 ${r.range}）` : ''));
+	toast((n ? `扫到 ${n} 台新设备` : '无新设备') + (r.part ? `（仅扫描 ${r.range}）` : ''));
 	await loadDev();
 }, '扫描中'));
 
@@ -118,7 +118,7 @@ function devRenameInline(card, d) {
 	const nb = card.querySelector('[data-ren]'); if (!nb || card.querySelector('.dvin')) return;
 	const inp = document.createElement('input');
 	inp.className = 'input dvin'; inp.value = d.renamed ? d.name || '' : ''; inp.maxLength = 40;
-	inp.placeholder = d.orig ? '原名：' + d.orig : '比如：客厅电视'; inp.setAttribute('aria-label', '设备名字');
+	inp.placeholder = d.orig ? '原名 ' + d.orig : '如 客厅电视'; inp.setAttribute('aria-label', '设备名字');
 	inp.autocapitalize = 'off'; inp.spellcheck = false; inp.enterKeyHint = 'done';
 	nb.replaceWith(inp); inp.focus(); inp.select();
 	let done = false;
@@ -127,11 +127,11 @@ function devRenameInline(card, d) {
 		if (done) return; done = true;
 		const v = inp.value.trim(), old = d.renamed ? d.name || '' : '';
 		if (v === old) return back();
-		if (v.length > 20) { toast('名字太长了，20 个字以内', true); done = false; inp.focus(); return; }
+		if (v.length > 20) { toast('名字过长 最多 20 个字', true); done = false; inp.focus(); return; }
 		inp.disabled = true;
 		try {
 			await P('dev_rename', { mac: d.mac, name: v });
-			toast(v ? '已改名：' + v : '已改回原来的名字');
+			toast(v ? '已重命名 ' + v : '已恢复原来的名字');
 			loadDev().catch(() => {});
 		} catch (e) { toast(e.message, true); back(); }
 	};
@@ -140,12 +140,12 @@ function devRenameInline(card, d) {
 }
 // 「更多」里的改名字（键盘不好点到卡片时也能用）
 async function devRename(d) {
-	const v = await promptBox('改名字', d.orig ? '原名：' + d.orig + '（留空就是改回原名）' : '比如：客厅电视（留空就是改回原名）', d.renamed ? d.name || '' : '');
+	const v = await promptBox('重命名', d.orig ? '原名 ' + d.orig + '（留空恢复原名）' : '如 客厅电视（留空恢复原名）', d.renamed ? d.name || '' : '');
 	if (v === false || v == null) return;
-	if (v.length > 20) return toast('名字太长了，20 个字以内', true);
+	if (v.length > 20) return toast('名字过长 最多 20 个字', true);
 	try {
 		await P('dev_rename', { mac: d.mac, name: v });
-		toast(v ? '已改名：' + v : '已改回原来的名字');
+		toast(v ? '已重命名 ' + v : '已恢复原来的名字');
 		loadDev().catch(() => {});
 	} catch (e) { toast(e.message, true); }
 }
@@ -160,7 +160,7 @@ const heicLoad = () => heicLib || (heicLib = (async () => {
 		if (window.heic2any) break;
 		await new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.integrity = HEIC_SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { s.remove(); ok(); }; document.head.appendChild(s); });
 	}
-	if (!window.heic2any) { heicLib = null; throw new Error('HEIC 照片要先下载转换工具，现在下不下来。在 iPhone 上直接选这张照片，或者换成截图、JPG 再试'); }
+	if (!window.heic2any) { heicLib = null; throw new Error('HEIC 照片需要转换工具 当前无法下载\n请在 iPhone 上直接选择这张照片 或使用截图、JPG'); }
 	return window.heic2any;
 })());
 // 是不是 HEIC / HEIF：看类型、扩展名，再看文件头（有的浏览器给的类型是空的）
@@ -170,12 +170,12 @@ async function isHeic(f) {
 }
 // 打开一张图片：浏览器能直接打开就直接用；HEIC 打不开就先转成 JPG。返回 { img, done }，用完调 done()
 async function imgOpen(f, bad) {
-	const load = (blob) => new Promise((ok, no) => { const url = URL.createObjectURL(blob), i = new Image(); i.onload = () => ok({ img: i, done: () => URL.revokeObjectURL(url) }); i.onerror = () => { URL.revokeObjectURL(url); no(new Error(bad || '这张图片打不开，换一张试试')); }; i.src = url; });
+	const load = (blob) => new Promise((ok, no) => { const url = URL.createObjectURL(blob), i = new Image(); i.onload = () => ok({ img: i, done: () => URL.revokeObjectURL(url) }); i.onerror = () => { URL.revokeObjectURL(url); no(new Error(bad || '无法打开这张图片 请更换')); }; i.src = url; });
 	try { return await load(f); } catch (e) {
 		if (!(await isHeic(f))) throw e;
 		const h = await heicLoad();
 		let out;
-		try { out = await h({ blob: f, toType: 'image/jpeg', quality: 0.9 }); } catch (x) { throw new Error('这张 HEIC 照片转换不了，换一张试试'); }
+		try { out = await h({ blob: f, toType: 'image/jpeg', quality: 0.9 }); } catch (x) { throw new Error('无法转换这张 HEIC 照片 请更换'); }
 		return load(Array.isArray(out) ? out[0] : out);
 	}
 }
@@ -199,24 +199,24 @@ async function devPhoto(f) {
 	try {
 		const c = sqCrop(img, 144);
 		for (const [t, q] of [['image/webp', 0.82], ['image/jpeg', 0.82], ['image/jpeg', 0.6]]) { const u = c.toDataURL(t, q); if (u.startsWith('data:' + t) && u.length < 40000) return u; }
-		throw new Error('图片太大了，换一张试试');
+		throw new Error('图片过大 请更换');
 	} finally { done(); }
 }
 function devIconSheet(d) {
 	const cur = d.img ? '' : d.icon || '', auto = devKind({ ...d, icon: null }), hasImg = !!d.img;
-	modal(`<div class="sheethead"><h3>换图标</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 12px;font-size:13px">${esc(d.name || d.ip)}</p>
-		<div class="mgrp"><div class="mlist"><button class="mact" data-photo><i>${mIc('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19"/>')}</i><span><b>${hasImg ? '换一张照片' : '用相册里的照片'}</b></span></button>${hasImg ? `<button class="mact danger" data-k="${esc(d.icon || '')}"><i>${mIc('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>')}</i><span><b>不用照片</b></span></button>` : ''}</div></div>
+		<div class="mgrp"><div class="mlist"><button class="mact" data-photo><i>${mIc('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19"/>')}</i><span><b>${hasImg ? '更换照片' : '从相册选择'}</b></span></button>${hasImg ? `<button class="mact danger" data-k="${esc(d.icon || '')}"><i>${mIc('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>')}</i><span><b>不使用照片</b></span></button>` : ''}</div></div>
 		<div class="mgrp"><div class="mgt">内置图标</div><div class="dvgrid">${Object.keys(DV_KIND).map((k) => `<button class="dvpick${cur === k ? ' on' : ''}" data-k="${k}" aria-pressed="${cur === k}"><span class="dvic" style="--c:${DV_KIND[k][1]}">${dvSvg(k)}</span><span>${DV_KIND[k][0]}</span></button>`).join('')}</div>
-		<button class="btn${cur || hasImg ? '' : ' on'}" data-k="" style="width:100%;margin-top:12px">自动识别（现在认成「${DV_KIND[auto][0]}」）</button></div>`,
+		<button class="btn${cur || hasImg ? '' : ' on'}" data-k="" style="width:100%;margin-top:12px">自动识别（当前识别为「${DV_KIND[auto][0]}」）</button></div>`,
 	(m, close) => m.querySelector('.modalbox').addEventListener('click', async (e) => {
 		if (e.target.closest('[data-photo]')) {
 			const f = await pickFile('image/*,.heic,.heif'); if (!f) return;
-			return busy(null, async () => { const u = await devPhoto(f); const r = await P('dev_rename', { mac: d.mac, img: u }, 30000); DVIMG[d.mac] = { v: r.img, u }; close(); toast('照片换好了'); await loadDev(); });
+			return busy(null, async () => { const u = await devPhoto(f); const r = await P('dev_rename', { mac: d.mac, img: u }, 30000); DVIMG[d.mac] = { v: r.img, u }; close(); toast('照片已更换'); await loadDev(); });
 		}
 		const b = e.target.closest('[data-k]'); if (!b) return;
 		const k = b.dataset.k; if (k === cur && !hasImg) return close();
-		try { await P('dev_rename', { mac: d.mac, icon: k }); close(); toast(hasImg && k === (d.icon || '') ? '不用照片了' : k ? '图标换成了「' + DV_KIND[k][0] + '」' : '图标改回自动识别'); loadDev().catch(() => {}); }
+		try { await P('dev_rename', { mac: d.mac, icon: k }); close(); toast(hasImg && k === (d.icon || '') ? '已移除照片' : k ? '图标已更换为「' + DV_KIND[k][0] + '」' : '图标已恢复自动识别'); loadDev().catch(() => {}); }
 		catch (er) { toast(er.message, true); }
 	}));
 }
@@ -224,9 +224,9 @@ function devIconSheet(d) {
 function devMore(d) {
 	const pz = d.mac ? PZ.devs[d.mac] : null, bl = isBlack(d), ed = devEdit(d), par = canPerm('parent'), k = devKind(d);
 	moreSheet({ t: d.name || '未命名设备', sub: d.ip + ' · ' + (d.online ? '在线' : '离线'), ic: dvTile(d, k) }, [
-		{ items: [{ v: 'conns', ic: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', t: '看连接' }] },
-		{ t: '名字和图标', items: [ed && { v: 'ren', ic: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', t: '改名字', sub: d.renamed && d.orig ? '原名：' + d.orig : '' },
-			ed && { v: 'icon', ic: dvSvg(k), t: '换图标' }] },
+		{ items: [{ v: 'conns', ic: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', t: '查看连接' }] },
+		{ t: '名字和图标', items: [ed && { v: 'ren', ic: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', t: '重命名', sub: d.renamed && d.orig ? '原名 ' + d.orig : '' },
+			ed && { v: 'icon', ic: dvSvg(k), t: '更换图标' }] },
 		{ t: '上网控制', items: [d.mac && par && { v: 'pause', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>', t: pz && pz.on ? '恢复上网 / 改暂停设置' : '暂停上网' },
 			d.mac && par && { v: 'plan', ic: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2.5h6"/>', t: '上网计划', sub: pz && pz.plan ? plState(pz) || pz.plan.slots.map(plSlot).join('、') : '' },
 			d.mac && par && { v: 'rl', ic: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/>', t: '限速', sub: rlSub(d.mac) },
@@ -254,32 +254,32 @@ function devSets(d) {
 	if (pz && pz.plan) out.push('上网计划（' + pz.plan.slots.map(plSlot).join('、') + '）');
 	if (isBlack(d)) out.push('「不走代理」');
 	if (d.mac && (DRL.devs || {})[d.mac]) out.push('限速（' + rlSub(d.mac) + '）');
-	if (d.renamed) out.push('改过的名字「' + d.name + '」');
-	if (d.img) out.push('设的照片');
-	else if (d.icon) out.push('选的图标');
+	if (d.renamed) out.push('自定义名字「' + d.name + '」');
+	if (d.img) out.push('自定义照片');
+	else if (d.icon) out.push('自定义图标');
 	return out;
 }
 async function devForget(d) {
-	if (d.online) return toast('在线的设备不能删', true);
+	if (d.online) return toast('在线的设备不能删除', true);
 	const sets = devSets(d), nm = d.name || d.ip;
-	const txt = (sets.length ? '它的这些设置会一起删掉：\n• ' + sets.join('\n• ') + '\n\n' : '') + '以后这台设备再连上，会作为新设备重新出现' + (sets.length ? '，上面的设置要重新设。' : '。');
+	const txt = (sets.length ? '以下设置会一起删除\n• ' + sets.join('\n• ') + '\n\n' : '') + '设备再次连接时会作为新设备出现' + (sets.length ? ' 以上设置需要重新设置' : '');
 	if (!(await confirmBox('从列表删除「' + nm + '」？', txt, '删除', true))) return;
 	await busy(null, async () => {
 		const r = await P('dev_forget', { items: [{ mac: d.mac || undefined, ip: d.ip }] });
-		toast(r.n ? '已删除「' + nm + '」' : r.skip && r.skip.online ? '它刚刚又连上了，没有删' : '列表里已经没有它了');
+		toast(r.n ? '已删除「' + nm + '」' : r.skip && r.skip.online ? '设备刚刚重新连接 未删除' : '列表中已没有这台设备');
 		await loadDev();
 	});
 }
 // 一键清除离线设备：有设置（暂停、定时断网、不走代理、改过名字或图标）的不删，要删请单独删
 async function devClearOff(btn) {
 	const off = devices.filter((d) => !d.online), plain = off.filter((d) => !devSets(d).length), keep = off.length - plain.length;
-	if (!off.length) return toast('没有离线设备');
-	if (!plain.length) return toast(`${keep} 台离线设备都有设置（暂停、限速、不走代理或改过名字），要删请点它的「更多」单独删`);
-	const txt = `会从列表删掉 ${plain.length} 台离线设备。` + (keep ? `\n有设置的 ${keep} 台不删（暂停、定时断网、限速、不走代理或改过名字），要删请单独删。` : '') + '\n\n这些设备以后再连上，会重新出现。';
+	if (!off.length) return toast('无离线设备');
+	if (!plain.length) return toast(`${keep} 台离线设备都有设置（暂停、限速、不走代理或重命名） 请点按设备的「更多」单独删除`);
+	const txt = `将从列表中删除 ${plain.length} 台离线设备` + (keep ? `\n有设置的 ${keep} 台保留（暂停、定时断网、限速、不走代理或重命名） 需要单独删除` : '') + '\n\n设备再次连接时会重新出现';
 	if (!(await confirmBox('清除离线设备', txt, `删除 ${plain.length} 台`, true))) return;
 	await busy(btn, async () => {
 		const r = await P('dev_forget', { items: plain.map((d) => ({ mac: d.mac || undefined, ip: d.ip })), only_plain: true });
-		toast(`已删除 ${r.n} 台` + (r.skip && r.skip.online ? `，${r.skip.online} 台刚刚又连上了没删` : ''));
+		toast(`已删除 ${r.n} 台` + (r.skip && r.skip.online ? ` ${r.skip.online} 台设备已重新连接 未删除` : ''));
 		await loadDev();
 	}, false);
 }
@@ -305,8 +305,8 @@ function tfDays(r, today) {
 }
 // 统计有哪些限制（6.0 第五阶段：防火墙计数以后，没装代理插件、用 PassWall 等的也有数）
 function tfNote(d, nx) {
-	if (!d.acct || d.acct === 'none') return 'OpenClash 或 Nikki 没运行时的流量算不到';
-	if (nx) return '用 PassWall、HomeProxy、SSR Plus+ 的日子分不出走代理和直连 只有总数';
+	if (!d.acct || d.acct === 'none') return 'OpenClash 或 Nikki 未运行时的流量不计入';
+	if (nx) return '使用 PassWall、HomeProxy、SSR Plus+ 的日期不区分代理和直连 仅有总数';
 	return '';
 }
 function renderTraf() {
@@ -316,7 +316,7 @@ function renderTraf() {
 	const all = d.days || {};
 	const tday = tfSum(Object.values(all[today] || {}));
 	$('tfPill').textContent = '今天 ' + B(tfTot(tday));
-	if (!Object.keys(all).length) { box.innerHTML = '<section class="card empty">统计刚开始，过一两分钟再来看。</section>'; return; }
+	if (!Object.keys(all).length) { box.innerHTML = '<section class="card empty">统计刚开始 请 1–2 分钟后查看</section>'; return; }
 	const days = tfDays(TF.r, today);
 	const per = {};
 	for (const day of days) for (const [k, a] of Object.entries(all[day] || {})) per[k] = tfSum([per[k] || [0, 0, 0, 0], a]);
@@ -340,14 +340,14 @@ function renderTraf() {
 		${nx ? '' : `<div class="tfsplit"><i style="width:${pct(px)}%;background:var(--brand)"></i><i style="width:${T ? 100 - pct(px) : 0}%;background:var(--ok)"></i></div>
 		<div class="tfleg"><span><i style="background:var(--brand)"></i>走代理 ${B(px)}（${pct(px)}%）</span><span><i style="background:var(--ok)"></i>直连 ${B(dr)}（${T ? 100 - pct(px) : 0}%）</span></div>`}
 	</section>
-	<div class="sectitle"><b>${sel ? '「' + esc(tfName(sel)) + '」' : ''}最近 14 天</b>${sel ? '<button class="btn sm" data-tfall>看全部</button>' : `<span class="pill">最高 ${B(mx)}</span>`}</div>
+	<div class="sectitle"><b>${sel ? '「' + esc(tfName(sel)) + '」' : ''}最近 14 天</b>${sel ? '<button class="btn sm" data-tfall>查看全部</button>' : `<span class="pill">最高 ${B(mx)}</span>`}</div>
 	<section class="card"><div class="tfchart">${col.map((c) => `<div class="tfcol ${inR.has(c.day) ? 'in' : ''}" title="${c.day} ${B(c.p + c.d + c.n)}">${c.n ? `<i style="height:${((c.n * 100) / mx).toFixed(1)}%;background:var(--muted)"></i>` : `<i style="height:${((c.p * 100) / mx).toFixed(1)}%;background:var(--brand)"></i><i style="height:${((c.d * 100) / mx).toFixed(1)}%;background:var(--ok)"></i>`}</div>`).join('')}</div>
 		<div class="tfx">${col.map((c) => `<span class="${c.day === today ? 'now' : ''}">${+c.day.slice(8)}</span>`).join('')}</div></section>
 	<div class="sectitle"><b>按设备</b><span class="pill">${rows.length} 台</span></div>
 	<section class="card list">${rows.length ? rows.map(([k, a]) => `<button class="tfrow ${k === TF.sel ? 'on' : ''}" data-tfk="${esc(k)}">
 		<span class="tfn"><b class="ell">${esc(tfName(k))}</b><b>${B(tfTot(a))}</b></span>
 		<span class="tfbar">${nx ? `<i style="width:${(tfTot(a) * 100 / top).toFixed(1)}%;background:var(--brand)"></i>` : `<i style="width:${((a[0] + a[1]) * 100 / top).toFixed(1)}%;background:var(--brand)"></i><i style="width:${((a[2] + a[3]) * 100 / top).toFixed(1)}%;background:var(--ok)"></i>`}</span>
-		<span class="muted tfsub">${nx ? '' : `代理 ${B(a[0] + a[1])} · 直连 ${B(a[2] + a[3])} · `}↓ ${B(a[1] + a[3])} ↑ ${B(a[0] + a[2])}</span></button>`).join('') : '<div class="empty">这段时间没有流量</div>'}</section>
+		<span class="muted tfsub">${nx ? '' : `代理 ${B(a[0] + a[1])} · 直连 ${B(a[2] + a[3])} · `}↓ ${B(a[1] + a[3])} ↑ ${B(a[0] + a[2])}</span></button>`).join('') : '<div class="empty">这段时间无流量</div>'}</section>
 	${d.warn ? `<div class="notice w" style="margin-top:8px">${esc(d.warn)}</div>` : ''}
 	${tfNote(d, nx) ? `<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${tfNote(d, nx)}</p>` : ''}`;
 	{ const tb = box.querySelector('.tfbig'); if (tb) { tb._rv = TF.big; roll(tb, T, B); TF.big = T; } } // #130 总数从上一次的值滚过来（换时间段、每分钟更新时）
@@ -373,10 +373,10 @@ const stVia = (via) => { const a = String(via || '').split(' → '); return a.le
 const stNum = (v) => (v == null ? '—' : v >= 100 ? Math.round(v) : v);
 function stCard(kind) {
 	const r = ST.d && ST.d[kind], px = kind === 'proxy', running = ST.run === kind;
-	const head = `<div class="sthead"><div><b>${px ? '走代理' : '宽带直连'}</b><span class="muted">${px ? '经过当前节点，测下载、上传和延迟' : '不经过节点，测家里宽带的下载和延迟'}</span></div>
-		<button class="btn sm blue" data-st="${kind}" ${ST.run ? 'disabled' : ''}>${running ? '<span class="spin">↻</span> 测速中' : r ? '再测一次' : '开始测速'}</button></div>`;
-	if (running) return `<section class="card">${head}<div class="empty" style="padding:18px 0 10px">正在测速，大约 15 秒…</div></section>`;
-	if (!r) return `<section class="card">${head}<div class="empty" style="padding:14px 0 8px">还没测过</div></section>`;
+	const head = `<div class="sthead"><div><b>${px ? '走代理' : '宽带直连'}</b><span class="muted">${px ? '经过当前节点 测试下载、上传和延迟' : '不经过节点 测试家里宽带的下载和延迟'}</span></div>
+		<button class="btn sm blue" data-st="${kind}" ${ST.run ? 'disabled' : ''}>${running ? '<span class="spin">↻</span> 测速中' : r ? '重新测试' : '开始测速'}</button></div>`;
+	if (running) return `<section class="card">${head}<div class="empty" style="padding:18px 0 10px">正在测速 约 15 秒…</div></section>`;
+	if (!r) return `<section class="card">${head}<div class="empty" style="padding:14px 0 8px">未测试</div></section>`;
 	const mult = px ? stMult(r.via) : 1;
 	return `<section class="card">${head}
 		<div class="stnums ${px ? '' : 'two'}">
@@ -384,16 +384,16 @@ function stCard(kind) {
 			${px ? `<div><span>↑ 上传</span><b>${stNum(r.up)}<small> Mbps</small></b></div>` : ''}
 			<div><span>延迟</span><b>${r.ping == null ? '—' : r.ping}<small> ms</small></b></div>
 		</div>
-		<div class="kv"><span>线路</span><span>${esc(px ? (r.via ? stVia(r.via) : '没认出节点') : '宽带直连')}</span></div>
+		<div class="kv"><span>线路</span><span>${esc(px ? (r.via ? stVia(r.via) : '未识别节点') : '宽带直连')}</span></div>
 		<div class="kv"><span>测速时间</span><span>${r.t ? hm(r.t * 1000) + '（' + ago(new Date(r.t * 1000).toISOString()) + '）' : '—'}</span></div>
-		${r.bytes ? `<div class="kv"><span>这次用掉</span><span>${B(r.bytes)}${px && mult !== 1 ? `，按 ${mult}x 倍率约算订阅 ${B(r.bytes * mult)}` : ''}</span></div>` : ''}
+		${r.bytes ? `<div class="kv"><span>本次使用</span><span>${B(r.bytes)}${px && mult !== 1 ? ` 按 ${mult}x 倍率约算订阅 ${B(r.bytes * mult)}` : ''}</span></div>` : ''}
 	</section>`;
 }
 function renderSpeed() {
 	const box = $('stBody'); if (!box) return;
 	const p = ST.d && ST.d.proxy;
 	$('stPill').textContent = p ? '代理 ↓ ' + stNum(p.down) + ' Mbps' : '—';
-	box.innerHTML = stCard('proxy') + stCard('direct') + '<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">走代理用 Cloudflare 测速服务器，宽带直连用阿里云、腾讯云镜像。结果是路由器自己测的，手机或电脑隔着 Wi‑Fi 会再慢一些。路由器重启后记录会清空。</p>';
+	box.innerHTML = stCard('proxy') + stCard('direct') + '<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">走代理使用 Cloudflare 测速服务器 宽带直连使用阿里云、腾讯云镜像\n结果由路由器测得 手机或电脑经过 Wi‑Fi 会更慢 路由器重启后记录清空</p>';
 }
 $('stBody').addEventListener('click', async (e) => {
 	const b = e.target.closest('[data-st]'); if (!b || ST.run) return;
@@ -401,7 +401,7 @@ $('stBody').addEventListener('click', async (e) => {
 	try {
 		const r = await P('speedtest', { kind: ST.run }, 90000);
 		ST.d = Object.assign({}, ST.d, { [r.kind]: r });
-		toast(r.down > 0 ? `下载 ${stNum(r.down)} Mbps` : '没测出速度，可能节点不通');
+		toast(r.down > 0 ? `下载 ${stNum(r.down)} Mbps` : '未测出速度 节点可能不通');
 	} catch (err) { handleErr(err); }
 	finally { ST.run = ''; renderSpeed(); }
 });
@@ -414,7 +414,7 @@ async function loadBk() {
 		// 精简版没有云端：说明一下，不当成出错
 		if (!/设置云端/.test(e.message || '')) throw e;
 		CBK.d = null; $('bkNow').disabled = true; $('bkPill').textContent = '未启用';
-		$('bkBody').innerHTML = '<div class="notice w" style="margin-top:12px">云端备份是完整版功能，需要先部署 Cloudflare 云端，再在路由器上重新运行安装脚本选完整版。<br>现在也可以在「系统 → 备份 / 升级」里手动下载备份。</div>';
+		$('bkBody').innerHTML = '<div class="notice w" style="margin-top:12px">云端备份是完整版功能 需要先部署 Cloudflare 云端 再在路由器上重新运行安装脚本并选择完整版<br>也可以在「系统 → 备份 / 升级」中手动下载备份</div>';
 		return;
 	}
 	$('bkNow').disabled = false;
@@ -424,7 +424,7 @@ async function loadBk() {
 }
 // 6.0 第 9 项：备份、下载、还原都在路由器后台做（自带加密在慢的路由器上要一两分钟），面板隔几秒看一次进度
 const bkBusy = (j) => !!j && (j.state === 'running' || j.state === 'restoring');
-const BK_OP = { now: '正在备份', dl: '正在准备下载', restore: '正在准备还原' };
+const BK_OP = { now: '正在备份', dl: '正在准备下载', restore: '正在准备恢复' };
 async function bkWait(op, id) {
 	CBK.wait = true;
 	try {
@@ -435,11 +435,11 @@ async function bkWait(op, id) {
 			const j = d.job;
 			if (j && j.op === op && (op === 'now' || j.id === id)) {
 				if (j.state === 'done' || j.state === 'restoring') return j;
-				if (j.state === 'error') throw new Error(j.msg || '没做成，稍后再试');
-				if (j.state === 'stale') throw new Error('路由器上的任务没有做完，再试一次');
+				if (j.state === 'error') throw new Error(j.msg || '操作失败 请稍后重试');
+				if (j.state === 'stale') throw new Error('路由器上的任务未完成 请重试');
 			}
 		}
-		throw new Error('路由器太久没做完，稍后再看');
+		throw new Error('路由器处理超时 请稍后查看');
 	} finally { CBK.wait = false; }
 }
 const bkWhen = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${hm(ms)}`; };
@@ -450,13 +450,13 @@ function renderBk() {
 	const last = list[0];
 	const old = list.some((b) => !b.enc);
 	// 6.0 起一律加密：说明用哪种方式加密；后台有任务时说正在做什么
-	const j = d.job, jt = bkBusy(j) ? (j.state === 'restoring' ? '正在还原，路由器马上重启' : (j.msg || BK_OP[j.op] || '正在处理') + '…') : '';
-	const encBox = `<section class="card" style="margin-bottom:12px;padding-top:8px;padding-bottom:8px"><div class="kv aswon" style="cursor:default;border-bottom:0"><span><b>备份一律加密</b><span class="muted">${d.crypt === 'builtin' ? '在路由器上用面板自带的方式加密再上传（这台路由器没有 openssl，不用另外装东西；路由器慢的话备份、下载要一两分钟）。' : '在路由器上加密再上传。'}密钥只在这台路由器上，云端看不到内容。</span></span><span class="bktag e" style="flex:none;white-space:nowrap">已开启</span></div>${jt ? `<div class="muted" id="bkJob" style="margin-top:8px"><span class="spin">↻</span> ${esc(jt)}</div>` : ''}</section>`;
-	box.innerHTML = `${encBox}${old ? '<div class="notice" style="margin-bottom:12px">标着「没加密」的是以前存的备份：下次备份成功后，路由器会把它们自动加密后换掉，日期不变、照样能还原。</div>' : ''}<div class="sectitle"><b>备份列表</b>${last ? `<span class="pill">最近 ${esc(ago(new Date(last.at).toISOString()))}</span>` : ''}</div>
+	const j = d.job, jt = bkBusy(j) ? (j.state === 'restoring' ? '正在恢复 路由器即将重启' : (j.msg || BK_OP[j.op] || '正在处理') + '…') : '';
+	const encBox = `<section class="card" style="margin-bottom:12px;padding-top:8px;padding-bottom:8px"><div class="kv aswon" style="cursor:default;border-bottom:0"><span><b>备份一律加密</b><span class="muted">${d.crypt === 'builtin' ? '在路由器上加密后上传\n路由器没有 openssl 使用面板自带的加密 备份和下载可能需要 1–2 分钟' : '在路由器上加密后上传'}密钥仅保存在这台路由器上 云端无法查看内容</span></span><span class="bktag e" style="flex:none;white-space:nowrap">已开启</span></div>${jt ? `<div class="muted" id="bkJob" style="margin-top:8px"><span class="spin">↻</span> ${esc(jt)}</div>` : ''}</section>`;
+	box.innerHTML = `${encBox}${old ? '<div class="notice" style="margin-bottom:12px">标有「未加密」的是以前的备份 下次备份成功后自动加密 日期不变 仍可恢复</div>' : ''}<div class="sectitle"><b>备份列表</b>${last ? `<span class="pill">最近 ${esc(ago(new Date(last.at).toISOString()))}</span>` : ''}</div>
 	<section class="card">${list.length ? list.map((b) => `<div class="bkrow" data-bk="${esc(b.id)}">
-		<div><b>${bkWhen(b.at)}<span class="bktag ${b.kind === 'auto' ? '' : 'm'}">${b.kind === 'auto' ? '自动' : '手动'}</span>${b.enc ? '<span class="bktag e">已加密</span>' : '<span class="bktag o">没加密</span>'}</b><span class="muted">${B(b.size)} · ${b.files || '—'} 个文件</span></div>
-		<div class="actions"><button class="btn sm" data-bkdl>下载</button><button class="btn sm blue" data-bkrs>还原</button><button class="btn sm danger" data-bkrm>删除</button></div></div>`).join('') : '<div class="empty">云端还没有备份，点上面的「立即备份」存第一份。</div>'}</section>
-	<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${d.auto ? '自动备份已开启（每天 4:07）。' : '自动备份没有开启。'}点「下载」时路由器先解密，下载到手机的是普通备份，格式和 LuCI「系统 → 备份 / 升级」导出的一样，也可以在那里恢复。还原前会先自动备份一份现在的设置。</p>`;
+		<div><b>${bkWhen(b.at)}<span class="bktag ${b.kind === 'auto' ? '' : 'm'}">${b.kind === 'auto' ? '自动' : '手动'}</span>${b.enc ? '<span class="bktag e">已加密</span>' : '<span class="bktag o">未加密</span>'}</b><span class="muted">${B(b.size)} · ${b.files || '—'} 个文件</span></div>
+		<div class="actions"><button class="btn sm" data-bkdl>下载</button><button class="btn sm blue" data-bkrs>恢复</button><button class="btn sm danger" data-bkrm>删除</button></div></div>`).join('') : '<div class="empty">云端暂无备份 点按上方的「立即备份」</div>'}</section>
+	<p class="muted" style="font-size:12.5px;margin:8px 4px 0;line-height:1.6">${d.auto ? '自动备份已开启（每天 4:07）' : '自动备份未开启'}下载时路由器先解密 手机得到的是普通备份 格式与 LuCI「系统 → 备份 / 升级」导出的相同 也可在那里恢复\n恢复前自动备份当前设置</p>`;
 }
 $('bkNow').addEventListener('click', (e) => busy(e.currentTarget, async () => {
 	await P('bk_now', {}, 30000);
@@ -472,19 +472,19 @@ $('bkBody').addEventListener('click', async (e) => {
 	if (dl) return busy(dl, async () => {
 		let r = await P('bk_dl', { id, name: b.name }, 30000);
 		if (r.running) { await bkWait('dl', id); r = await P('bk_dl', { id, name: b.name }, 30000); }
-		if (!r.url) throw new Error('没准备好，再点一次下载');
+		if (!r.url) throw new Error('准备失败 请重新下载');
 		download(r.url, r.name); toast(`开始下载（${B(r.size)}）`);
 	}, false);
 	if (rm) {
-		if (!(await confirmBox('删除这份备份', `删除「${when}」的云端备份，删了就找不回来了。`, '删除', true))) return;
+		if (!(await confirmBox('删除这份备份', `删除「${when}」的云端备份 删除后无法恢复`, '删除', true))) return;
 		return busy(rm, async () => { await P('bk_del', { id }, 30000); toast('已删除'); await loadBk(); }, false);
 	}
 	if (rs) {
-		if (!(await confirmBox('还原到这份备份', `把路由器的全部设置换回「${when}」那时的样子，然后自动重启。\n\n· 还原前会先把现在的设置备份一份到云端\n· 重启大约 1–2 分钟，期间全家断网，面板也连不上\n· 这份备份之后改过的设置会被换掉\n· 面板保持现在的版本，登录密钥、登录着的手机这些钥匙也保持现在的（移除过的手机不会再能登录）`, '还原并重启', true))) return;
+		if (!(await confirmBox('恢复到这份备份', `将路由器的全部设置恢复到「${when}」的状态 然后自动重启\n\n· 恢复前自动将当前设置备份到云端\n· 重启约 1–2 分钟 期间全家断网 面板无法连接\n· 这份备份之后的设置修改会丢失\n· 面板版本、登录密钥和已登录的手机保持不变 已移除的手机不能重新登录`, '恢复并重启', true))) return;
 		return busy(rs, async () => {
 			await P('bk_restore', { id }, 30000);
 			await bkWait('restore', id);
-			toast('正在还原，路由器马上重启，1–2 分钟后再打开面板');
+			toast('正在恢复 路由器即将重启 请在 1–2 分钟后打开面板');
 			setStatus(false, '正在重启');
 		}, '准备中');
 	}
@@ -502,8 +502,8 @@ function pzWhen(u) {
 function pzDesc(e) {
 	const parts = [];
 	if (e.until) parts.push('<strong>暂停中</strong> · ' + pzWhen(e.until));
-	if ((e.sched || []).length) parts.push('每天 ' + e.sched.map((s) => s.from + '–' + s.to).join('、') + ' 断网' + (e.on && !e.until ? '（现在就在这个时间里）' : ''));
-	if (e.plan && (e.plan.slots || []).length) parts.push('上网计划：' + esc(plState(e) || e.plan.slots.map(plSlot).join('、')));
+	if ((e.sched || []).length) parts.push('每天 ' + e.sched.map((s) => s.from + '–' + s.to).join('、') + ' 断网' + (e.on && !e.until ? '（当前在此时段内）' : ''));
+	if (e.plan && (e.plan.slots || []).length) parts.push('上网计划 ' + esc(plState(e) || e.plan.slots.map(plSlot).join('、')));
 	return parts.join('<br>');
 }
 function renderPz() {
@@ -527,26 +527,26 @@ function next7() { const x = new Date(); x.setHours(7, 0, 0, 0); if (x <= new Da
 // 推送「新设备连上了」里点「暂停它上网」：到设备页弹出暂停设置（没有「家长控制」权限就说明）
 async function askPause(mac) {
 	if (!/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(mac || '')) return;
-	if (!canPerm('parent')) return toast('主账号没有给你开「家长控制」，不能暂停设备上网', true);
+	if (!canPerm('parent')) return toast('主账号未开放「家长控制」 不能暂停设备上网', true);
 	if (page !== 'dev') await go('dev');
 	try { await loadDev(); } catch (e) {}
 	const d = devices.find((x) => x.mac === mac) || { mac, name: '' };
 	pauseSheet({ mac, name: d.name || '' });
 }
 function pauseSheet(d) {
-	if (!d.mac) return toast('这台设备读不到 MAC 地址，没法暂停', true);
+	if (!d.mac) return toast('读取不到设备的 MAC 地址 无法暂停', true);
 	const name = d.name || d.ip || d.mac;
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, sched = e.sched || [];
 		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm" data-v="close">关闭</button></div>
-		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">马上恢复</button></div>` : ''}
-		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">现在正在每天定时断网的时间里。要现在恢复，删掉下面对应的定时。</div>` : ''}
-		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '改成' : ''}暂停多久（到时间自动恢复）：</p>
-		<div class="pzgrid"><button class="btn" data-pz="30">30 分钟</button><button class="btn" data-pz="60">1 小时</button><button class="btn" data-pz="120">2 小时</button><button class="btn" data-pz="am">到早上 7 点</button><button class="btn danger" data-pz="ever" style="grid-column:1/-1">一直暂停，直到我手动恢复</button></div>
+		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : ''}
+		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>` : ''}
+		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '改成' : ''}暂停时长 到时间自动恢复</p>
+		<div class="pzgrid"><button class="btn" data-pz="30">30 分钟</button><button class="btn" data-pz="60">1 小时</button><button class="btn" data-pz="120">2 小时</button><button class="btn" data-pz="am">到 7:00</button><button class="btn danger" data-pz="ever" style="grid-column:1/-1">一直暂停 直到手动恢复</button></div>
 		<div class="subhd">每天定时断网</div>
-		${sched.length ? sched.map((s, i) => `<div class="kv" style="align-items:center"><span style="color:var(--text);font-weight:600">${esc(s.from)} – ${esc(s.to)}${mins(s.to) <= mins(s.from) ? '<span class="muted" style="font-weight:400">（第二天）</span>' : ''}</span><button class="btn sm" data-pzdel="${i}">删除</button></div>`).join('') : '<p class="muted" style="margin:4px 0 0;font-size:13px">比如每天 23:00 到第二天 07:00 自动断网，适合孩子的平板、游戏机。</p>'}
+		${sched.length ? sched.map((s, i) => `<div class="kv" style="align-items:center"><span style="color:var(--text);font-weight:600">${esc(s.from)} – ${esc(s.to)}${mins(s.to) <= mins(s.from) ? '<span class="muted" style="font-weight:400">（第二天）</span>' : ''}</span><button class="btn sm" data-pzdel="${i}">删除</button></div>`).join('') : '<p class="muted" style="margin:4px 0 0;font-size:13px">例如每天 23:00 到第二天 07:00 自动断网 适合孩子的平板、游戏机</p>'}
 		<div class="pzadd"><input class="input" type="time" data-from value="23:00"><span class="muted">到</span><input class="input" type="time" data-to value="07:00"><button class="btn blue" data-pz="add">添加</button></div>
-		<p class="muted" style="margin:12px 0 0;font-size:12.5px;line-height:1.6">暂停期间这台设备国内外网站都上不了，但 Wi-Fi 还连着；开始暂停时它正在用的连接会马上断开。如果暂停的是你正在用的手机，面板也会打不开（用手机流量还能打开）。</p>`;
+		<p class="muted" style="margin:12px 0 0;font-size:12.5px;line-height:1.6">暂停期间设备无法访问任何网站 Wi-Fi 保持连接 正在使用的连接立即断开\n暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`;
 	};
 	const mins = (t) => { const m = /^(\d+):(\d+)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
 	modal(html(), (m) => {
@@ -563,34 +563,34 @@ function pauseSheet(d) {
 			if (k === 'resume') return busy(b, () => set(b, { resume: true }, '已恢复上网'), false);
 			if (k === 'add') {
 				const from = m.querySelector('[data-from]').value, to = m.querySelector('[data-to]').value;
-				if (!from || !to || from === to) return toast('开始和结束时间不能一样', true);
-				if (sched.some((s) => s.from === from && s.to === to)) return toast('已经有这条定时了', true);
+				if (!from || !to || from === to) return toast('开始和结束时间不能相同', true);
+				if (sched.some((s) => s.from === from && s.to === to)) return toast('定时已存在', true);
 				sched.push({ from, to });
-				return busy(b, () => set(b, { sched }, `已添加：每天 ${from}–${to} 断网`), false);
+				return busy(b, () => set(b, { sched }, `已添加 每天 ${from}–${to} 断网`), false);
 			}
 			const until = k === 'ever' ? Math.floor(Date.now() / 1000) + 10 * 365 * 86400 : k === 'am' ? next7() : Math.floor(Date.now() / 1000) + +k * 60;
-			return busy(b, () => set(b, { until }, '已暂停「' + name + '」上网，' + pzWhen(until)), false);
+			return busy(b, () => set(b, { until }, '已暂停「' + name + '」上网 ' + pzWhen(until)), false);
 		});
 	});
 }
 
 /* ---------- 不走代理的设备（以前叫「拉黑名单」；内部名字 black 不变，已有设置照用） ---------- */
 async function blackToggle(d, on, btn) {
-	if (on && !(await confirmBox('让「' + (d.name || d.ip) + '」不走代理', `这台设备的所有流量都不走代理，只能用大陆网络：国内网站和 App 正常，海外网站和 App（谷歌、YouTube、Claude 等）会打不开。\n${d.mac ? '会给它固定 IP（' + d.ip + '），防止 IP 变了以后失效。' : '这台设备读不到 MAC 地址，只能按 IP 设置；如果它的 IP 变了需要重新设置。'}\n不需要重启，马上生效。`, '不走代理', true))) return;
+	if (on && !(await confirmBox('让「' + (d.name || d.ip) + '」不走代理', `设备的所有流量都不走代理\n国内网站和 App 正常 海外网站和 App（谷歌、YouTube、Claude 等）无法打开\n${d.mac ? '将固定 IP（' + d.ip + '） IP 改变后仍然有效' : '读取不到设备的 MAC 地址 只能按 IP 设置 IP 改变后需要重新设置'}\n立即生效 无需重启`, '不走代理', true))) return;
 	await busy(btn, async () => {
 		const r = await P('black_set', { mac: d.mac || undefined, ip: d.ip, name: d.name || undefined, on });
 		if (on && r.need_setup) {
-			toast('已加入名单，但「不走代理」功能还没启用', true);
+			toast('已加入名单 但「不走代理」功能未启用', true);
 			await blackSetup();
 		} else toast(on ? `已设为不走代理${r.pinned ? '（已固定 IP ' + r.ip + '）' : ''}` : '已恢复走代理');
 		refresh(true);
 	}, false);
 }
 async function blackSetup() {
-	if (!(await confirmBox('启用「不走代理」', '往 OpenClash 的自定义规则里加一行。一般马上生效；换不了时会重启一次 OpenClash，断网 10–30 秒。', '启用'))) return;
+	if (!(await confirmBox('启用「不走代理」', '在 OpenClash 的自定义规则中添加一行\n一般立即生效 无法热加载时重启一次 OpenClash 断网 10–30 秒', '启用'))) return;
 	const r = await P('black_setup', { restart: true });
 	if (!r.restarting) return toast('已启用');
-	toast('正在重启 OpenClash，完成后立即生效');
+	toast('正在重启 OpenClash 完成后生效');
 	setStatus(false, '重启中'); watchJobs();
 }
 async function loadBlack() {
@@ -600,12 +600,12 @@ async function loadBlack() {
 	const ok = blk.ready && blk.live && blk.custom_on;
 	const others = devs.map((d, i) => [d, i]).filter(([d]) => !isBlack(d));
 	box.innerHTML = `<div class="hero"><div class="herohead"><h1>不走代理</h1><span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span></div>
-		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理，只能用大陆网络（国内网站正常，海外网站打不开）。添加、恢复都马上生效，不用重启。想让设备完全上不了网，用「设备」里的「暂停」。</p>
-		${ok ? '' : `<div class="notice w" style="margin-bottom:10px">${!blk.custom_on ? '「自定义规则」总开关是关着的，「不走代理」不会生效。' : '「不走代理」还没启用（需要重启 OpenClash 一次）。'}</div><button class="btn primary" data-setup style="width:100%;padding:12px">启用「不走代理」</button>`}</div>
+		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开\n添加和恢复立即生效 无需重启\n需要完全断网时 请使用「设备」中的「暂停」</p>
+		${ok ? '' : `<div class="notice w" style="margin-bottom:10px">${!blk.custom_on ? '「自定义规则」总开关已关闭 「不走代理」不生效' : '「不走代理」未启用 需要重启一次 OpenClash'}</div><button class="btn primary" data-setup style="width:100%;padding:12px">启用「不走代理」</button>`}</div>
 		<div class="sectitle"><b>不走代理的设备</b><span class="pill">${blk.entries.length} 台</span></div>
-		<section class="card list">${blk.entries.length ? blk.entries.map((e, i) => `<div class="file" data-e="${i}"><div><b>${esc((devs.find((d) => d.mac && d.mac === e.mac) || {}).name || e.name || e.ip)}</b><span class="muted">${esc(e.ip)}${e.mac ? ' · ' + esc(e.mac) : ' · 按 IP'}${e.at ? ' · ' + ts(e.at) + ' 加入' : ''}</span></div><button class="btn sm good" data-un>解除</button></div>`).join('') : '<div class="empty">还没有设置不走代理的设备</div>'}</section>
+		<section class="card list">${blk.entries.length ? blk.entries.map((e, i) => `<div class="file" data-e="${i}"><div><b>${esc((devs.find((d) => d.mac && d.mac === e.mac) || {}).name || e.name || e.ip)}</b><span class="muted">${esc(e.ip)}${e.mac ? ' · ' + esc(e.mac) : ' · 按 IP'}${e.at ? ' · ' + ts(e.at) + ' 加入' : ''}</span></div><button class="btn sm good" data-un>解除</button></div>`).join('') : '<div class="empty">暂无不走代理的设备</div>'}</section>
 		<div class="sectitle"><b>其他设备</b><button class="btn sm" data-manual>按 IP 添加</button></div>
-		<section class="grid tasks" data-devs>${others.length ? others.map(([d, i]) => devCard(d, i, 'data-d')).join('') : '<div class="card empty">没有其他设备</div>'}</section>`;
+		<section class="grid tasks" data-devs>${others.length ? others.map(([d, i]) => devCard(d, i, 'data-d')).join('') : '<div class="card empty">无其他设备</div>'}</section>`;
 	box.onclick = async (e) => {
 		if (e.target.closest('[data-setup]')) return busy(e.target.closest('[data-setup]'), blackSetup, false);
 		const un = e.target.closest('[data-un]');
@@ -620,7 +620,7 @@ async function loadBlack() {
 		if (e.target.closest('[data-manual]')) {
 			const ip = await promptBox('按 IP 添加', '例如 192.168.1.20');
 			if (!ip) return;
-			if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return toast('IP 格式不对', true);
+			if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return toast('IP 格式不正确', true);
 			const d = devs.find((x) => x.ip === ip) || { ip };
 			blackToggle(d, true, null);
 		}
@@ -673,12 +673,12 @@ async function cloudFetch(force) {
 			try { r = await go(cloudURL('s')); }
 			catch (e) { if (!rel || e.name === 'AbortError') throw e; r = await go(rel); if (r.headers.get('x-cmcp-relay') !== '1') throw e; }
 		}
-		if (!r.ok) throw new Error(r.status === 403 ? '云端密钥不对' : '云端返回 ' + r.status);
+		if (!r.ok) throw new Error(r.status === 403 ? '云端密钥无效' : '云端返回 ' + r.status);
 		const j = await r.json();
 		j.synced = Date.now(); cloud = j; cloudErr = null;
 		store.set('rp_cloud', JSON.stringify(j));
 		return j;
-	} catch (e) { cloudErr = e.name === 'AbortError' ? '连不上 Cloudflare（超时）' : navigator.onLine === false ? '手机没网' : e.message.startsWith('云端') ? e.message : '连不上 Cloudflare'; throw e; }
+	} catch (e) { cloudErr = e.name === 'AbortError' ? '无法连接 Cloudflare（超时）' : navigator.onLine === false ? '手机未联网' : e.message.startsWith('云端') ? e.message : '无法连接 Cloudflare'; throw e; }
 	finally { clearTimeout(tm); }
 }
 // 云端时间换算成「现在」：用同步时手机和云端的时间差，避免手机时钟不准
@@ -688,7 +688,7 @@ const hm = (ms) => new Date(ms).toLocaleTimeString('zh-CN', { hour12: false, hou
 function cloudLine(c) {
 	if (!c || !c.s || c.s.state === 'ok' || c.s.state === 'wait') return '';
 	const st = c.s.outStart || c.s.since;
-	return `${c.label[c.s.state] || c.s.state}：${c.s.msg}（从 ${hm(st)} 起，已经 ${cAgo(c, st)}）`;
+	return `${c.label[c.s.state] || c.s.state} ${c.s.msg}（从 ${hm(st)} 起 已持续 ${cAgo(c, st)}）`;
 }
 try { wdData = JSON.parse(store.get('rp_wd') || 'null'); } catch (e) {}
 async function loadWd(quiet, check) {
@@ -719,14 +719,14 @@ function renderDaily() {
 	const el = $('dyCard'), pl = $('dyPill'); if (!el) return;
 	const d = DY.d && !DY.d.none ? DY.d : null;
 	const btn = '<div class="btngrid" style="margin:10px 0 0;grid-template-columns:1fr"><button class="btn" data-dyrun>现在体检</button></div>';
-	if (!d) { pl.textContent = '还没体检过'; pl.className = 'pill'; el.innerHTML = `<div class="muted" style="font-size:13.5px;line-height:1.6">每天 9:00 自动体检一次，结果推送到手机（微信 / 浏览器）。也可以现在先体检一次。</div>${btn}`; return; }
+	if (!d) { pl.textContent = '未体检'; pl.className = 'pill'; el.innerHTML = `<div class="muted" style="font-size:13.5px;line-height:1.6">每天 9:00 自动体检 结果推送到手机（微信 / 浏览器）</div>${btn}`; return; }
 	const items = d.items || [], bad = items.filter((i) => i.lvl !== 'ok'), worst = items.some((i) => i.lvl === 'err') ? 'err' : bad.length ? 'warn' : 'ok';
 	const when = new Date(d.t * 1000), today = when.toDateString() === new Date().toDateString();
 	pl.textContent = d.ok ? '一切正常' : d.summary; pl.className = 'pill ' + (worst === 'ok' ? 'good' : worst === 'warn' ? 'warnc' : 'red');
 	const order = { err: 0, warn: 1, ok: 2 };
 	el.innerHTML = `<div class="dyhead"><i class="${worst}">${worst === 'ok' ? '✓' : '!'}</i><div><b>${esc(d.ok ? '一切正常' : d.summary)}</b><span>${today ? '今天' : `${when.getMonth() + 1} 月 ${when.getDate()} 日`} ${hm(d.t * 1000)} 体检 · 共 ${items.length} 项</span></div></div>
 		${[...items].sort((a, b) => order[a.lvl] - order[b.lvl]).map((i) => `<div class="dyrow"><i class="wdot ${esc(i.lvl)}"></i><div>${esc(i.title)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</div></div>`).join('')}
-		<p class="muted" style="font-size:12.5px;margin:8px 0 0">每天 9:00 自动体检，结果推送到手机。</p>${btn}`;
+		<p class="muted" style="font-size:12.5px;margin:8px 0 0">每天 9:00 自动体检 结果推送到手机</p>${btn}`;
 }
 /* 特色功能页（自动处理的开关、入口、最近自动做过的事）在 39-auto.js */
 function renderWd(err) {
@@ -747,9 +747,9 @@ function renderWd(err) {
 		if (d && v === 'ok' && label === '宽带' && st.WANIF === 'none') return `<div><i class="wdot"></i><b>${label}</b><span>旁路由</span></div>`;
 		return `<div><i class="wdot ${!d ? '' : v === 'ok' ? 'ok' : 'err'}"></i><b>${label}</b><span class="${!d ? '' : v === 'ok' ? 'good' : 'bad'}">${!d ? '—' : v === 'ok' ? '正常' : '异常'}</span></div>`;
 	};
-	const pill = off ? ['warnc', '离线'] : !d ? ['', '读取中'] : d.running ? ['good', '看门狗运行中'] : ['red', '看门狗没运行'];
+	const pill = off ? ['warnc', '离线'] : !d ? ['', '读取中'] : d.running ? ['good', '看门狗运行中'] : ['red', '看门狗未运行'];
 	// DNS 不通的原因：6.0.2 V8 起看门狗记在状态里（DNSN 一句话、DNSW 每一步怎么不通）；旧看门狗没有就不显示
-	const dnsWhy = !off && d && st.DNS && st.DNS !== 'ok' && (st.DNSN || st.DNSW) ? `<div class="notice w wdwhy"><b>DNS 不通：${esc(st.DNSN || '域名解析不出来')}</b>${st.DNSW ? `<span>${esc(st.DNSW)}</span>` : ''}</div>` : '';
+	const dnsWhy = !off && d && st.DNS && st.DNS !== 'ok' && (st.DNSN || st.DNSW) ? `<div class="notice w wdwhy"><b>DNS 不通 ${esc(st.DNSN || '域名解析失败')}</b>${st.DNSW ? `<span>${esc(st.DNSW)}</span>` : ''}</div>` : '';
 	const c = cloud;
 	const evs = [...((d && d.events) || []), ...((c && c.events) || []).map((e) => ({ ...e, t: Math.round(e.t / 1000) }))].sort((a, b) => b.t - a.t);
 	const wk = (d ? d.now : Date.now() / 1000) - 7 * 86400;
@@ -757,9 +757,9 @@ function renderWd(err) {
 	const sum = [['隧道断开', cnt((e) => e.kind === 'tunnel' && e.lvl === 'err')], ['宽带/外网断开', cnt((e) => (e.kind === 'wan' || e.kind === 'net') && e.lvl === 'err')], ['意外重启', cnt((e) => e.kind === 'boot' && e.lvl === 'err')], ['自动修复', cnt((e) => e.kind === 'watchdog' && e.lvl === 'warn' || e.kind === 'panel' && e.lvl === 'err')]];
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
 	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
-		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash，断了会自动修复并记下原因。记录存在路由器闪存里，断电重启也不会丢。</p>
-		${off ? `<div class="notice w" style="margin-top:12px">现在连不上路由器：${esc(err.message)}。${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断：</b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机没网'].includes(err.short) ? '<br><b>Cloudflare 也连不上</b>：多半是你的手机现在没网或网络不稳；如果手机连着家里这台路由器的 Wi-Fi，也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启。' : c && ['离线', '超时', '手机没网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过），是你的手机到 Cloudflare 这一段不通（手机网络不稳，或者手机连着家里这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启），稍后下拉刷新就好。` : ''}<br>${d ? `下面路由器自己的记录是${ago(d.synced)}同步的，路由器连上后会自动更新。` : '这台手机还没有同步过路由器的记录。'}</div>` : ''}
-		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗没在运行，断线不会被自动修复和记录。</div>' : ''}
+		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因\n记录保存在路由器闪存中 断电重启后保留</p>
+		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器 ${esc(err.message)}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定\n手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下路由器记录是${ago(d.synced)}同步 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
+		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
 		${d && st.CHECK_T ? `<div class="muted" style="font-size:12px;margin-top:8px">上次检查 ${hms(+st.CHECK_T)}${st.READY ? ` · 隧道 ${esc(st.READY)} 条连接` : ''} · 路由器已运行 ${dur(d.uptime)}</div>` : ''}
@@ -768,27 +768,27 @@ function renderWd(err) {
 	if (c || cloudErr) {
 		const cs = c && c.s ? c.s.state : 'wait';
 		const cls = { ok: 'good', partial: 'warnc', noreport: 'warnc', wait: '' }[cs] ?? 'red';
-		const rAgo = c && c.r ? cAgo(c, c.r.last) + '前' : '还没收到';
+		const rAgo = c && c.r ? cAgo(c, c.r.last) + '前' : '未收到';
 		const pr = c && c.probe ? (c.probe.code === 200 ? '正常' : `失败（${c.probe.code === 530 ? '隧道断开 1033' : c.probe.code ? '错误 ' + c.probe.code : '超时'}）`) + ' · ' + cAgo(c, c.probe.at) + '前' : '—';
 		const tFresh = c && c.t && cNow(c) - c.t.last < 150e3;
-		const tb = !c || !c.t ? '还没设置' : tFresh ? '正常 · ' + cAgo(c, c.t.last) + '前' : '没在报告 · 最后一次 ' + cAgo(c, c.t.last) + '前';
-		html += `<div class="sectitle"><b>云端监测</b><span class="pill ${c ? cls : ''}">${c ? esc(c.label[cs] || cs) : '读不到'}</span></div>
+		const tb = !c || !c.t ? '未设置' : tFresh ? '正常 · ' + cAgo(c, c.t.last) + '前' : '未上报 · 最后一次 ' + cAgo(c, c.t.last) + '前';
+		html += `<div class="sectitle"><b>云端监测</b><span class="pill ${c ? cls : ''}">${c ? esc(c.label[cs] || cs) : '读取失败'}</span></div>
 		<section class="card" data-cloud>
-			${cloudErr ? `<div class="notice w" style="margin-bottom:8px">${esc(cloudErr)}${c ? `，下面是${ago(c.synced)}的云端数据` : ''}</div>` : ''}
+			${cloudErr ? `<div class="notice w" style="margin-bottom:8px">${esc(cloudErr)}${c ? ` 以下是${ago(c.synced)}的云端数据` : ''}</div>` : ''}
 			${c && cs !== 'ok' && cs !== 'wait' ? `<div class="notice ${cls === 'red' ? 'd' : 'w'}" style="margin-bottom:8px">${esc(cloudLine(c))}</div>` : ''}
 			<div class="kv"><span>路由器报告</span><span>${rAgo}</span></div>
 			<div class="kv"><span>隧道探测</span><span>${pr}</span></div>
 			<div class="kv"><span>备用设备</span><span class="${c && c.t ? (tFresh ? 'okc' : 'badc') : ''}">${tb}</span></div>
-			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 一直在收路由器的心跳（一切正常时每 3 分钟记一次），路由器断电、断网时也照常判断和记录。${!c || !c.t ? '加一台备用设备，断线时能分清是断电还是断网。' : ''}</p>
+			<p class="muted" style="font-size:12.5px;margin:8px 0 0">Cloudflare 持续接收路由器的心跳 正常时每 3 分钟记录一次 路由器断电、断网时仍会判断和记录${!c || !c.t ? '<br>添加一台备用设备 断线时可区分断电和断网' : ''}</p>
 			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-tablet>设置备用设备</button></div>
 		</section>`;
 	}
 	html += `<div class="sectitle"><b>每日体检</b><span class="pill" id="dyPill">—</span></div><section class="card" id="dyCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
 	html += `<section class="card list" style="margin-top:12px"><button class="file" data-goauto><div><b>特色功能</b></div><span class="muted">›</span></button></section>`;
-	html += noCloud() ? `<div class="sectitle"><b>手机通知</b><span class="pill">未启用</span></div><section class="card"><div class="muted" style="font-size:13px">手机推送、微信推送、云端备份和断电/断网判断需要 Cloudflare 云端（完整版）。装好云端后在路由器上重新运行安装脚本选完整版即可。</div></section>`
+	html += noCloud() ? `<div class="sectitle"><b>手机通知</b><span class="pill">未启用</span></div><section class="card"><div class="muted" style="font-size:13px">手机推送、微信推送、云端备份和断电断网判断需要 Cloudflare 云端（完整版）\n部署云端后 在路由器上重新运行安装脚本并选择完整版</div></section>`
 		: `<div class="sectitle"><b>手机通知</b><span class="pill" id="pushPill">—</span></div><section class="card" id="pushCard"><div class="muted" style="font-size:13px">读取中…</div></section>`;
 	html += `<div class="sectitle"><b>最近 7 天</b></div><div class="wdsum">${sum.map(([k, n]) => `<span class="pill ${n ? (k === '自动修复' ? 'blue' : 'red') : ''}">${k} ${n} 次</span>`).join('')}</div>`;
-	if (!evs.length) html += `<div class="card empty" style="margin-top:12px">${d ? '还没有记录，一切正常' : '还没有记录'}</div>`;
+	if (!evs.length) html += `<div class="card empty" style="margin-top:12px">${d ? '暂无记录 一切正常' : '暂无记录'}</div>`;
 	let cur = '';
 	evs.forEach((e) => {
 		const dy = dayOf(e.t);
@@ -801,11 +801,11 @@ function renderWd(err) {
 	box.onclick = async (ev) => {
 		if (ev.target.closest('[data-goauto]')) return go('auto');
 		const dr = ev.target.closest('[data-dyrun]');
-		if (dr) return busy(dr, async () => { DY.d = await P('daily', { run: 1 }, 90000); DY.at = Date.now(); store.set('rp_daily', JSON.stringify(DY.d)); renderDaily(); toast('体检完成：' + (DY.d.summary || ''), /发现|问题|异常/.test(DY.d.summary || '') ? 'warn' : false); }, '体检中');
+		if (dr) return busy(dr, async () => { DY.d = await P('daily', { run: 1 }, 90000); DY.at = Date.now(); store.set('rp_daily', JSON.stringify(DY.d)); renderDaily(); toast('体检完成 ' + (DY.d.summary || ''), /发现|问题|异常/.test(DY.d.summary || '') ? 'warn' : false); }, '体检中');
 		const c = ev.target.closest('[data-wdcheck]');
 		if (c) return busy(c, async () => { await loadWd(false, true); toast('检查完成'); }, '检查中');
 		const x = ev.target.closest('[data-wdclear]');
-		if (x && await confirmBox('清空断线记录', '路由器和云端的记录都会清空，之前的断线原因就看不到了。', '清空', true)) busy(x, async () => {
+		if (x && await confirmBox('清空断线记录', '路由器和云端的记录都会清空 之前的断线原因无法再查看', '清空', true)) busy(x, async () => {
 			await P('wd_clear', {});
 			await fetch(cloudURL('s'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: cloudKey(), clear: true }) }).catch(() => {});
 			toast('已清空'); refresh(true);
@@ -824,12 +824,12 @@ async function cloudPush(b) {
 	if (!r.ok) {
 		let m = null;
 		try { m = (await r.json()).error; } catch (e) {}
-		throw new Error(r.status === 403 ? '云端不认这个密钥' : m || '连不上云端（' + r.status + '）');
+		throw new Error(r.status === 403 ? '云端密钥无效' : m || '无法连接云端（' + r.status + '）');
 	}
 	return r.json();
 }
 async function swReg() {
-	return Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('后台服务还没准备好，刷新一下再试')), 6000))]);
+	return Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('服务启动中 请稍后刷新')), 6000))]);
 }
 function devName() {
 	const m = navigator.userAgent.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);
@@ -866,32 +866,32 @@ function pushRender() {
 	const wx = s.wx || {}, wOn = !!wx.on, bt = s.bot, bOn = !!(bt && bt.on);
 	pill.className = 'pill ' + (on || wOn || bOn ? 'good' : '');
 	pill.textContent = on || wOn || bOn ? '已开启' : '未开启';
-	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出问题时直接通知你，不用打开面板也能知道：</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开，以及恢复正常</li><li>OpenClash 停了、DNS 坏了、内存耗尽</li><li>备用设备停止报告</li></ul>`;
+	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出现以下问题时推送通知</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开 以及恢复正常</li><li>OpenClash 停止、DNS 异常、内存耗尽</li><li>备用设备停止报告</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
 		<div class="kv"><span>微信</span><span class="okc">已开启 · token …${esc(wx.tail || '')}</span></div>
-		${wx.ok ? `<div class="kv"><span>上一条</span><span class="okc">${hm(wx.ok)} 已发到微信</span></div>` : ''}
-		${wx.err && (wx.errAt || 0) > (wx.ok || 0) ? `<div class="notice w" style="margin-top:8px">${hm(wx.errAt)} 发送失败：${esc(wx.err)}</div>` : ''}
-		<div class="btngrid" style="margin:12px 0 0"><button class="btn blue" data-wxtest>发一条测试</button><button class="btn" data-wxoff>关闭微信推送</button></div>`
+		${wx.ok ? `<div class="kv"><span>上一条</span><span class="okc">${hm(wx.ok)} 已发送到微信</span></div>` : ''}
+		${wx.err && (wx.errAt || 0) > (wx.ok || 0) ? `<div class="notice w" style="margin-top:8px">${hm(wx.errAt)} 发送失败 ${esc(wx.err)}</div>` : ''}
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn blue" data-wxtest>发送测试</button><button class="btn" data-wxoff>关闭微信推送</button></div>`
 		: `<div class="subhd">微信推送 <span class="tagrec">推荐</span></div>
-		<ol class="steps wxsteps"><li>在微信里打开 <b>www.pushplus.plus</b>（把网址发给「文件传输助手」再点开），用微信登录，按提示关注公众号。</li><li>在「一对一推送」页面复制你的 <b>token</b>（一串字母和数字）。</li><li>粘贴到下面点「开启」，微信会马上收到一条消息。</li></ol>
+		<ol class="steps wxsteps"><li>在微信中打开 <b>www.pushplus.plus</b>（将网址发送给「文件传输助手」后点开） 用微信登录 按提示关注公众号</li><li>在「一对一推送」页面复制你的 <b>token</b>（一串字母和数字）</li><li>粘贴到下方并点按「开启」 微信会立即收到一条消息</li></ol>
 		<div class="addrow"><input class="input" data-wxin placeholder="粘贴 PushPlus 的 token" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" type="button" data-wxon>开启</button></div>`;
 	// 群机器人（6.3）：钉钉、企业微信、飞书，粘一个网址自己认是哪家；云端还没更新的（没回 bot）不显示
 	const both = !bt ? '' : bOn ? `<div class="subhd">群机器人</div>
 		<div class="kv"><span>${esc(bt.name || '群')}</span><span class="okc">已开启 · 网址 …${esc(bt.tail || '')}</span></div>
-		${bt.ok ? `<div class="kv"><span>上一条</span><span class="okc">${hm(bt.ok)} 已发到群里</span></div>` : ''}
-		${bt.err && (bt.errAt || 0) > (bt.ok || 0) ? `<div class="notice w" style="margin-top:8px">${hm(bt.errAt)} 发送失败：${esc(bt.err)}</div>` : ''}
-		<div class="btngrid" style="margin:12px 0 0"><button class="btn blue" type="button" data-bottest>发一条测试</button><button class="btn" type="button" data-botoff>关闭群机器人</button></div>`
+		${bt.ok ? `<div class="kv"><span>上一条</span><span class="okc">${hm(bt.ok)} 已发送到群</span></div>` : ''}
+		${bt.err && (bt.errAt || 0) > (bt.ok || 0) ? `<div class="notice w" style="margin-top:8px">${hm(bt.errAt)} 发送失败 ${esc(bt.err)}</div>` : ''}
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn blue" type="button" data-bottest>发送测试</button><button class="btn" type="button" data-botoff>关闭群机器人</button></div>`
 		: `<div class="subhd">群机器人</div>
-		<ol class="steps wxsteps"><li>在钉钉、企业微信或飞书的群设置里添加<b>自定义机器人</b>。企业微信里叫「消息推送」。</li><li>钉钉和飞书要选安全设置：选<b>关键词</b>，填「路由器」。</li><li>复制 Webhook 地址，粘贴到下面点「开启」。</li></ol>
+		<ol class="steps wxsteps"><li>在钉钉、企业微信或飞书的群设置中添加<b>自定义机器人</b> 企业微信中名为「消息推送」</li><li>钉钉和飞书需要选择安全设置 选择<b>关键词</b> 输入「路由器」</li><li>复制 Webhook 地址 粘贴到下方并点按「开启」</li></ol>
 		<div class="addrow"><input class="input" data-botin placeholder="粘贴 Webhook 地址" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn primary" type="button" data-boton>开启</button></div>
 		<div class="botsec" data-botsw><div><span class="pill good" data-botk></span><input class="input" data-botsec placeholder="加签密钥（选填）" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>`;
 	// 浏览器通知（部分浏览器收不到，比如安卓 Edge）
 	let bh;
 	const others = (s.subs || []).filter((x) => !x.me);
-	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '在家里地址（http）打开面板时，浏览器不让开推送通知：用上面的微信推送或群机器人，或者从官网打开面板再开。' : '这个浏览器不支持推送通知。'}</p>`;
-	else if (s.perm === 'denied') bh = `<div class="notice w">通知权限被关掉了：到手机「设置 → 应用 → 浏览器 → 通知」里打开，再回来点开启。</div>`;
-	else if (!on) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">弹在手机通知栏。安卓 Edge 收不到，要用 Chrome。</p>
+	if (!s.ok) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">${!window.isSecureContext ? '用家里的地址（http）打开面板时 浏览器不允许开启推送通知\n请使用上方的微信推送或群机器人 或从官网打开面板后开启' : '浏览器不支持推送通知'}</p>`;
+	else if (s.perm === 'denied') bh = `<div class="notice w">通知权限已关闭 请在手机「设置 → 应用 → 浏览器 → 通知」中打开后重新开启</div>`;
+	else if (!on) bh = `<p class="muted" style="margin:4px 0 0;font-size:13px">显示在手机通知栏 安卓 Edge 无法接收 请使用 Chrome</p>
 		${s.err ? `<div class="notice w" style="margin-top:8px">${esc(s.err)}</div>` : ''}
 		<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-pushon>开启浏览器通知</button></div>`;
 	else {
@@ -899,7 +899,7 @@ function pushRender() {
 		bh = `<div class="kv"><span>这台手机</span><span class="okc">已开启</span></div>
 		${me.sent ? `<div class="kv"><span>上一条</span><span>${pushRecv(me)}</span></div>` : ''}
 		${PUSH.diag ? `<div class="notice ${PUSH.diag.ok ? '' : 'w'}" style="margin-top:8px">${PUSH.diag.html}</div>` : ''}
-		<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-pushtest>发一条测试</button><button class="btn" data-pushlocal>本机弹一条</button><button class="btn" data-pushoff>关闭</button></div>`;
+		<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-pushtest>发送测试</button><button class="btn" data-pushlocal>本机测试</button><button class="btn" data-pushoff>关闭</button></div>`;
 	}
 	// 重画时留着正在填的（去群里复制网址再切回来，会重新读一次）
 	const kept = ['wxin', 'botin', 'botsec'].map((k) => [k, (el.querySelector(`[data-${k}]`) || {}).value]);
@@ -910,18 +910,18 @@ function pushRender() {
 		const boton = e.target.closest('[data-boton]'), bott = e.target.closest('[data-bottest]'), botoff = e.target.closest('[data-botoff]');
 		if (boton) busy(boton, async () => {
 			const v = el.querySelector('[data-botin]').value.replace(/\s+/g, ''), k = botKind(v);
-			if (!v) return toast('先粘贴 Webhook 地址', true);
-			if (!k) return toast('认不出这个网址，要用群机器人的 Webhook 地址', true);
+			if (!v) return toast('请先粘贴 Webhook 地址', true);
+			if (!k) return toast('网址不正确 请输入群机器人的 Webhook 地址', true);
 			const r = await cloudPush({ op: 'bot', bot: v, sec: k === '企业微信' ? '' : el.querySelector('[data-botsec]').value.trim() });
 			el.querySelector('[data-botin]').value = ''; el.querySelector('[data-botsec]').value = '';
 			PUSH.st.bot = r.bot; pushRender();
-			toast('已开启，看看群里收到没有');
+			toast('已开启 测试消息已发送');
 		}, '验证中');
 		if (bott) busy(bott, async () => {
 			const r = await cloudPush({ op: 'bot', test: true });
 			PUSH.st.bot = r.bot; pushRender();
-			if (r.bot && r.bot.err && (r.bot.errAt || 0) > (r.bot.ok || 0)) toast('没发出去：' + r.bot.err, true);
-			else toast('已发到群里');
+			if (r.bot && r.bot.err && (r.bot.errAt || 0) > (r.bot.ok || 0)) toast('发送失败 ' + r.bot.err, true);
+			else toast('已发送到群');
 		}, '发送中');
 		if (botoff) busy(botoff, async () => {
 			const r = await cloudPush({ op: 'bot' });
@@ -932,16 +932,16 @@ function pushRender() {
 		const wxon = e.target.closest('[data-wxon]'), wxt = e.target.closest('[data-wxtest]'), wxoff = e.target.closest('[data-wxoff]');
 		if (wxon) busy(wxon, async () => {
 			const v = (el.querySelector('[data-wxin]').value || '').replace(/\s+/g, '');
-			if (!v) return toast('先粘贴 PushPlus 的 token', true);
+			if (!v) return toast('请先粘贴 PushPlus 的 token', true);
 			const r = await cloudPush({ op: 'wx', wx: v });
 			PUSH.st.wx = r.wx; pushRender();
-			toast('微信推送已开启，看看微信收到没有');
+			toast('微信推送已开启 测试消息已发送');
 		}, '验证中');
 		if (wxt) busy(wxt, async () => {
 			const r = await cloudPush({ op: 'test' });
 			PUSH.st.wx = r.wx; pushRender();
-			if (r.wx && r.wx.err && (r.wx.errAt || 0) > (r.wx.ok || 0)) toast('微信没发出去：' + r.wx.err, true);
-			else toast('已发到微信');
+			if (r.wx && r.wx.err && (r.wx.errAt || 0) > (r.wx.ok || 0)) toast('微信发送失败 ' + r.wx.err, true);
+			else toast('已发送到微信');
 		}, '发送中');
 		if (wxoff) busy(wxoff, async () => {
 			const r = await cloudPush({ op: 'wx', wx: '' });
@@ -951,14 +951,14 @@ function pushRender() {
 		if (loc) busy(loc, async () => {
 			// 不经过推送服务，直接在本机弹一条：能看到 → 手机允许浏览器弹通知；看不到 → 系统设置把通知关了
 			const reg = await swReg();
-			await reg.showNotification('本机通知测试', { body: '能看到这条，说明手机允许浏览器弹通知', tag: 'local', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './?p=wd' } });
-			toast('已经在本机弹了一条，看看通知栏');
+			await reg.showNotification('本机通知测试', { body: '收到这条说明手机允许浏览器显示通知', tag: 'local', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './?p=wd' } });
+			toast('已在本机显示一条通知 请查看通知栏');
 		});
 		if (on1) busy(on1, async () => {
 			const perm = await Notification.requestPermission();
-			if (perm !== 'granted') { await pushState(true); pushRender(); return toast(perm === 'denied' ? '通知权限被拒绝了' : '没有允许通知', true); }
+			if (perm !== 'granted') { await pushState(true); pushRender(); return toast(perm === 'denied' ? '通知权限被拒绝' : '未允许通知', true); }
 			const key = (await (await fetch(cloudURL('push/key'), { cache: 'no-store' })).json()).key;
-			if (!key) throw new Error('云端还没配置推送');
+			if (!key) throw new Error('云端未配置推送');
 			const reg = await swReg();
 			const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4)), (c) => c.charCodeAt(0));
 			const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }));
@@ -967,7 +967,7 @@ function pushRender() {
 			await cloudPush({ op: 'sub', sub: sub.toJSON(), name: devName(), ...(id && id.uid ? { uid: id.uid, sig: id.sig } : {}) });
 			if (id && id.uid) store.set('rp_push_uid', id.uid + '|' + sub.endpoint.slice(-24));
 			await pushState(true); pushRender();
-			toast('通知已开启，正在发一条测试');
+			toast('通知已开启 正在发送测试');
 			pushTest().catch((e) => toast(e.message, true));
 		}, '开启中');
 		if (t) busy(t, () => pushTest(), '发送中');
@@ -975,23 +975,23 @@ function pushRender() {
 			const sub = PUSH.st.sub;
 			if (sub) { await cloudPush({ op: 'unsub', endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
 			await pushState(true); pushRender();
-			toast('已关闭，这台手机不会再收到通知');
+			toast('已关闭 手机不再接收通知');
 		});
 	};
 }
 function pushRecv(m) {
 	const t = (x) => new Date(x).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-	if (m.recv && m.recv.shown) return `<span class="okc">${t(m.sent)} 已送到这台手机</span>`;
-	if (m.recv) return `<span style="color:var(--warn)">${t(m.sent)} 收到了但弹不出来</span>`;
-	return `<span class="muted">${t(m.sent)} 已发出，手机没回应</span>`;
+	if (m.recv && m.recv.shown) return `<span class="okc">${t(m.sent)} 已送达这台手机</span>`;
+	if (m.recv) return `<span style="color:var(--warn)">${t(m.sent)} 已收到但无法显示</span>`;
+	return `<span class="muted">${t(m.sent)} 已发送 手机无响应</span>`;
 }
 // 发一条测试，然后等手机回报，自动判断问题出在哪
 async function pushTest() {
 	const ep = PUSH.st && PUSH.st.sub && PUSH.st.sub.endpoint;
-	if (!ep) throw new Error('这台手机还没开启通知');
-	PUSH.diag = { ok: true, html: '测试已发出，正在等手机回应…' }; pushRender();
+	if (!ep) throw new Error('手机未开启通知');
+	PUSH.diag = { ok: true, html: '测试已发送 正在等待手机响应…' }; pushRender();
 	const r = await cloudPush({ op: 'test', endpoint: ep });
-	if (!r.sent) { PUSH.diag = { ok: false, html: '云端没发出去：推送服务拒绝了。点「关闭通知」再重新开启试试。' }; pushRender(); return; }
+	if (!r.sent) { PUSH.diag = { ok: false, html: '云端发送失败 推送服务已拒绝\n请点按「关闭通知」后重新开启' }; pushRender(); return; }
 	let me = null;
 	for (let i = 0; i < 10; i++) {
 		await new Promise((res) => setTimeout(res, 2000));
@@ -999,9 +999,9 @@ async function pushTest() {
 		me = (PUSH.st.subs || []).find((x) => x.me);
 		if (me && me.recv) break;
 	}
-	if (me && me.recv && me.recv.shown) PUSH.diag = { ok: true, html: '<b>手机已经收到了。</b>如果通知栏没看到，是系统把浏览器的通知藏起来了：到「设置 → 应用 → Edge → 通知」把通知和「网站」类别都打开，并允许横幅/悬浮通知。' };
-	else if (me && me.recv) PUSH.diag = { ok: false, html: '<b>手机收到了，但弹不出来</b>（' + esc(me.recv.err || me.recv.perm || '没有权限') + '）。到「设置 → 应用 → Edge → 通知」打开通知，再到 Edge 的「网站设置 → 通知」里允许这个网站。' };
-	else PUSH.diag = { ok: false, html: '<b>云端已经发出，但 20 秒内手机没收到。</b>多半是 Edge 在后台被系统限制了：到「设置 → 应用 → Edge → 省电策略」改成「无限制」，并允许自启动/后台运行。还不行就用 Chrome 打开面板再开启一次（Chrome 的推送最稳）。' };
+	if (me && me.recv && me.recv.shown) PUSH.diag = { ok: true, html: '<b>手机已收到</b>通知栏没有显示时 是系统隐藏了浏览器的通知\n请在「设置 → 应用 → Edge → 通知」中打开通知和「网站」类别 并允许横幅或悬浮通知' };
+	else if (me && me.recv) PUSH.diag = { ok: false, html: '<b>手机已收到 但无法显示</b>（' + esc(me.recv.err || me.recv.perm || '无权限') + '） 请在「设置 → 应用 → Edge → 通知」中打开通知 再在 Edge 的「网站设置 → 通知」中允许这个网站' };
+	else PUSH.diag = { ok: false, html: '<b>云端已发送 但手机 20 秒内未收到</b>可能是系统限制了 Edge 后台运行 请在「设置 → 应用 → Edge → 省电策略」中改为「无限制」 并允许自启动和后台运行\n仍未收到时 请用 Chrome 打开面板重新开启' };
 	pushRender();
 }
 // 点通知打开面板时，后台服务会告诉面板该去哪一页
@@ -1010,17 +1010,17 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
 	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin-top:0">找一台闲置的安卓手机或平板，每分钟报一次平安。路由器没声音、它还在报，是路由器断电；两个都没声音，是家里断网。</p>
+		<p class="muted" style="margin-top:0">使用一台闲置的安卓手机或平板 每分钟上报一次\n仅路由器停止上报时是路由器断电 两者都停止时是家里断网</p>
 		<ol class="steps">
-			<li><b>连另一个网络</b>：光猫或另一台路由器的 Wi-Fi，不要连这台。「设置 → WLAN」里有「休眠时保持连接」的，设成始终。</li>
-			<li><b>装 MacroDroid</b>：应用商店搜不到，就用浏览器打开 macrodroid.com 下载。免费版够用。</li>
-			<li><b>新建一个宏</b>：<br>触发器选「日期/时间 → 定时触发（Regular Interval）」，间隔 1 分钟<br>动作选「连接 → HTTP 请求（HTTP Request）」，方法 GET，网址点下面「去拿网址」复制<br>名字随便起，保存</li>
-			<li><b>不让系统关掉它</b>：在「应用管理 → MacroDroid」打开自启动，电池设为不限制。最近任务里把它的卡片锁住。</li>
-			<li><b>一直插着电</b>：屏幕可以关。</li>
-			<li><b>看结果</b>：「云端监测」里「备用设备」显示「正常」就好了，最多等 1 分钟。</li>
+			<li><b>连接另一个网络</b> 光猫或另一台路由器的 Wi-Fi 不要连接这台\n「设置 → WLAN」中有「休眠时保持连接」时 设为始终</li>
+			<li><b>安装 MacroDroid</b> 应用商店没有时 用浏览器打开 macrodroid.com 下载 免费版即可</li>
+			<li><b>新建宏</b><br>触发器选择「日期/时间 → 定时触发（Regular Interval）」 间隔 1 分钟<br>动作选择「连接 → HTTP 请求（HTTP Request）」 方法 GET 网址点按下方「获取网址」复制<br>输入任意名字并保存</li>
+			<li><b>禁止系统关闭它</b> 在「应用管理 → MacroDroid」中打开自启动 电池设为不限制 在最近任务中锁定它的卡片</li>
+			<li><b>保持充电</b> 屏幕可以关闭</li>
+			<li><b>查看结果</b> 「云端监测」中「备用设备」显示「正常」即完成 最多等待 1 分钟</li>
 		</ol>
-		<div class="notice" style="margin-top:4px">网址里带着钥匙，在「我的主页 → 敏感信息」里验证后才能看。</div>
-		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>去拿网址</button></div>`,
+		<div class="notice" style="margin-top:4px">网址包含钥匙 请在「我的主页 → 敏感信息」中验证身份后查看</div>
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">关闭</button><button class="btn primary" data-me ${u ? '' : 'disabled'}>获取网址</button></div>`,
 	(m, close) => { const b = m.querySelector('[data-me]'); if (b && u) b.onclick = () => { close(null); go('me'); }; });
 }
 
@@ -1036,12 +1036,12 @@ async function termRun(cmd) {
 	termHist = termHist.filter((x) => x !== cmd); termHist.push(cmd); termHist = termHist.slice(-50); termIdx = -1;
 	store.set('rp_hist', JSON.stringify(termHist));
 	termPrint(`<span class="cmd">${esc($('termPs').textContent)} ${esc(cmd)}</span>\n`);
-	if (/^(vi|vim|nano|top|less|more|htop)(\s|$)/.test(cmd) && !/-b/.test(cmd)) { termPrint('<span class="err">这里是一次性执行，不支持需要交互的命令。查看文件用 cat，编辑文件请用「文件管理」。</span>\n'); return; }
+	if (/^(vi|vim|nano|top|less|more|htop)(\s|$)/.test(cmd) && !/-b/.test(cmd)) { termPrint('<span class="err">单次执行 不支持需要交互的命令 查看文件用 cat 编辑文件请使用「文件管理」</span>\n'); return; }
 	const btn = $('termGo'); btn.disabled = true; btn.innerHTML = '<span class="spin">↻</span>';
 	try {
 		const r = await P('term', { cmd, cwd: termCwd, timeout: 100 }, 115000);
 		if (r.out) termPrint(esc(r.out) + '\n');
-		if (r.code === 'timeout') termPrint('<span class="err">（运行超过 100 秒，已停止）</span>\n');
+		if (r.code === 'timeout') termPrint('<span class="err">（运行超过 100 秒 已停止）</span>\n');
 		else if (r.code) termPrint(`<span class="dim">（退出码 ${esc(r.code)}）</span>\n`);
 		termCwd = r.cwd || termCwd; store.set('rp_cwd', termCwd); termPs();
 	} catch (e) { termPrint(`<span class="err">${esc(e.message)}</span>\n`); }
@@ -1051,7 +1051,7 @@ function initTerm() {
 	if ($('termOut').dataset.init) return;
 	$('termOut').dataset.init = '1';
 	termPs();
-	termPrint('<span class="dim">路由器终端（root）。每条命令单独执行，最长 100 秒；cd 会记住目录。输入 clear 清屏。</span>\n');
+	termPrint('<span class="dim">路由器终端（root） 每条命令单独执行 最长 100 秒 cd 会保留目录 输入 clear 清屏</span>\n');
 	$('termQuick').innerHTML = TERM_QUICK.map(([t], i) => `<button class="chip" data-q="${i}">${esc(t)}</button>`).join('');
 	$('termQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) termRun(TERM_QUICK[+b.dataset.q][1]); };
 	const inp = $('termIn');
@@ -1062,7 +1062,7 @@ function initTerm() {
 		if (e.key === 'ArrowUp' && termHist.length) { e.preventDefault(); termIdx = termIdx < 0 ? termHist.length - 1 : Math.max(0, termIdx - 1); inp.value = termHist[termIdx]; }
 		if (e.key === 'ArrowDown' && termIdx >= 0) { e.preventDefault(); termIdx++; if (termIdx >= termHist.length) { termIdx = -1; inp.value = ''; } else inp.value = termHist[termIdx]; }
 	};
-	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">还没有历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
+	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">暂无历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
 	$('termClear').onclick = () => { $('termOut').innerHTML = ''; };
 }
 
@@ -1092,19 +1092,19 @@ async function fmSheet(f) {
 	const p = fmJoin(fmPath, f.name);
 	const v = await modal(`<div class="sheethead"><h3 class="ell">${esc(f.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<div class="kv"><span>位置</span><span class="mono">${esc(p)}</span></div><div class="kv"><span>大小</span><span>${B(f.size)}</span></div><div class="kv"><span>修改时间</span><span>${ts(f.mtime)}</span></div><div class="kv"><span>权限</span><span class="mono">${esc(f.mode)}</span></div>
-		<div class="btngrid"><button class="btn blue" data-v="edit">查看 / 编辑</button><button class="btn" data-v="dl">下载到手机</button><button class="btn" data-v="ren">改名 / 移动</button><button class="btn" data-v="cp">复制</button><button class="btn" data-v="mod">改权限</button><button class="btn danger" data-v="del">删除</button></div>`);
+		<div class="btngrid"><button class="btn blue" data-v="edit">查看 / 编辑</button><button class="btn" data-v="dl">下载到手机</button><button class="btn" data-v="ren">重命名 / 移动</button><button class="btn" data-v="cp">复制</button><button class="btn" data-v="mod">修改权限</button><button class="btn danger" data-v="del">删除</button></div>`);
 	if (v === 'edit') return fmEdit(p);
 	if (v === 'dl') return busy(null, async () => { const r = await P('fs_download', { path: p }, 90000); download(r.url, r.name); toast('开始下载'); });
-	if (v === 'ren') { const to = await promptBox('改名 / 移动到', '新的完整路径', p); if (to && to !== p) busy(null, async () => { await P('fs_rename', { path: p, to }); toast('已完成'); refresh(true); }); }
+	if (v === 'ren') { const to = await promptBox('重命名 / 移动到', '新的完整路径', p); if (to && to !== p) busy(null, async () => { await P('fs_rename', { path: p, to }); toast('已完成'); refresh(true); }); }
 	if (v === 'cp') { const to = await promptBox('复制到', '新的完整路径', p + '.bak'); if (to) busy(null, async () => { await P('fs_copy', { path: p, to }); toast('已复制'); refresh(true); }); }
-	if (v === 'mod') { const m = await promptBox('改权限', '例如 644 或 755', f.mode); if (m) busy(null, async () => { await P('fs_chmod', { path: p, mode: m }); toast('已修改'); refresh(true); }); }
-	if (v === 'del') { if (await confirmBox('删除 ' + f.name, p + '\n删除后不能恢复。', '删除', true)) busy(null, async () => { await P('fs_delete', { path: p }); toast('已删除'); refresh(true); }); }
+	if (v === 'mod') { const m = await promptBox('修改权限', '如 644 或 755', f.mode); if (m) busy(null, async () => { await P('fs_chmod', { path: p, mode: m }); toast('已修改'); refresh(true); }); }
+	if (v === 'del') { if (await confirmBox('删除 ' + f.name, p + '\n删除后无法恢复', '删除', true)) busy(null, async () => { await P('fs_delete', { path: p }); toast('已删除'); refresh(true); }); }
 }
 async function fmEdit(p) {
 	let r;
 	try { toast('读取中…'); r = await P('fs_read', { path: p }); toastHide(); } catch (e) { return handleErr(e); }
-	if (r.binary) return toast('这是二进制文件，不能直接编辑，可以下载到手机', true);
-	if (r.toobig) return toast('文件超过 2MB，手机上不方便编辑，可以下载', true);
+	if (r.binary) return toast('二进制文件不能直接编辑 可下载到手机', true);
+	if (r.toobig) return toast('文件超过 2MB 不能在手机上编辑 可下载', true);
 	await modal(`<div class="sheethead"><h3 class="ell">${esc(p.split('/').pop())}</h3><button class="btn sm" data-v="false">取消</button></div>
 		<div class="muted mono ell" style="margin-bottom:6px">${esc(p)}</div>
 		<textarea class="input" data-t spellcheck="false" autocapitalize="off" style="min-height:55vh">${esc(r.content)}</textarea>
@@ -1120,9 +1120,9 @@ $('fmNewFile').onclick = async () => { const n = await promptBox('新建文件',
 $('fmNewDir').onclick = async () => { const n = await promptBox('新建文件夹', '文件夹名'); if (n) busy(null, async () => { await P('fs_mkdir', { path: fmJoin(fmPath, n) }); toast('已新建'); refresh(true); }); };
 $('fmUpload').onclick = async () => {
 	const f = await pickFile(''); if (!f) return;
-	if (f.size > 2.9 * 1024 * 1024) return toast('手机上传限 3MB 以内', true);
+	if (f.size > 2.9 * 1024 * 1024) return toast('手机上传最大 3MB', true);
 	const p = fmJoin(fmPath, f.name), exists = fmItems.some((x) => x.name === f.name);
-	if (exists && !(await confirmBox('覆盖 ' + f.name, '这个文件夹里已经有同名文件，覆盖前会自动备份旧文件。', '覆盖', true))) return;
+	if (exists && !(await confirmBox('覆盖 ' + f.name, '文件夹中已有同名文件 覆盖前自动备份旧文件', '覆盖', true))) return;
 	busy($('fmUpload'), async () => { await P('fs_write', { path: p, b64: await readB64(f), overwrite: true }, 90000); toast('已上传 ' + f.name); refresh(true); }, '上传中');
 };
 $('fmGoto').onclick = async () => { const p = await promptBox('跳到路径', '例如 /etc/config', fmPath); if (p) fmGo(p); };
@@ -1133,7 +1133,7 @@ async function loadConn() {
 	setStatus(true, '在线');
 	conns = (r.connections || []).filter((c) => !cnQuick || (cnQuick === 'direct') === (c.chain[0] === 'DIRECT'));
 	$('cnCount').textContent = (f || cnQuick ? `${conns.length} / ` : '') + r.total + ' 个';
-	if (!conns.length) { $('cnList').innerHTML = '<div class="empty">没有连接</div>'; return; }
+	if (!conns.length) { $('cnList').innerHTML = '<div class="empty">无连接</div>'; return; }
 	$('cnList').innerHTML = conns.map((c, i) => {
 		const last = c.chain[0] || '', direct = last === 'DIRECT';
 		return `<button class="file" data-i="${i}"><div style="flex:1"><b>${esc(c.host)}<span class="muted" style="font-weight:500">:${esc(c.port)}</span></b><span class="sub" style="display:block;font-size:12.5px">${esc(c.src_name || c.src)} · ${esc(c.rule)}</span></div>
@@ -1160,7 +1160,7 @@ const T = {
 	system_info: () => show('系统信息', () => tool('system_info')),
 	network_info: () => show('网络信息', () => tool('network_info')),
 	firewall_overview: () => show('防火墙', () => tool('firewall_overview')),
-	async system_log() { const kw = await promptBox('系统日志', '关键字，留空看最新 120 行，如 pppoe'); if (kw !== null) show('系统日志', () => tool('system_log', { filter: kw || undefined, lines: 120 })); },
+	async system_log() { const kw = await promptBox('系统日志', '关键字 留空显示最新 120 行 如 pppoe'); if (kw !== null) show('系统日志', () => tool('system_log', { filter: kw || undefined, lines: 120 })); },
 	async services() {
 		let text;
 		try { toast('读取中…'); text = await tool('list_services'); toastHide(); } catch (e) { return handleErr(e); }
@@ -1175,16 +1175,16 @@ const T = {
 				const name = b.closest('[data-s]').dataset.s, a = b.dataset.a;
 				const label = { restart: '重启', stop: '停止', start: '启动' }[a];
 				const risky = ['network', 'firewall', 'openclash', 'dnsmasq', 'odhcpd', 'uhttpd'].includes(name);
-				if (!(await confirmBox(`${label} ${name}`, risky ? '这个服务和上网有关，操作期间网络会短暂中断。' : `确定要${label}这个服务吗？`, label, a === 'stop'))) return;
+				if (!(await confirmBox(`${label} ${name}`, risky ? '这个服务与上网有关 操作期间网络短暂中断' : `确定要${label}这个服务？`, label, a === 'stop'))) return;
 				await busy(b, async () => toast((await tool('service_control', { name, action: a })).split('\n')[0]));
 			}));
 		});
 	},
 	theme() { document.documentElement.classList.toggle('dark'); store.set('rp_dark', document.documentElement.classList.contains('dark') ? '1' : '0'); themeLabel(); rpBar(); },
 	async reboot() {
-		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟，期间这个面板也无法使用。', '重启', true))) return;
-		if (!(await confirmBox('再确认一次', '确定现在重启路由器吗？', '确定重启', true))) return;
-		try { await tool('reboot_router', { confirm: true }); setStatus(false, '重启中'); toast('路由器正在重启，约 2 分钟后自动重连'); setTimeout(() => refresh(true), 120000); } catch (e) { handleErr(e); }
+		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟 期间面板无法使用', '重启', true))) return;
+		if (!(await confirmBox('再次确认', '现在重启路由器？', '确定重启', true))) return;
+		try { await tool('reboot_router', { confirm: true }); setStatus(false, '重启中'); toast('路由器正在重启 约 2 分钟后自动重连'); setTimeout(() => refresh(true), 120000); } catch (e) { handleErr(e); }
 	},
 	async lock() { lockSettings(); },
 	look() { lookSettings(); },
@@ -1205,71 +1205,71 @@ $$('[data-t]').forEach((b) => (b.onclick = () => T[b.dataset.t]()));
 // 截图压缩成 JPEG（最长边 1600，太大再降画质），手机、电脑的浏览器和安卓 App 都能用
 async function shrinkImg(file, lim) {
 	lim = lim || 1.3e6;
-	if (!imgFile(file)) throw new Error('只能选图片');
-	const { img, done } = await imgOpen(file, '这种图片格式打不开，换成 JPG 或 PNG 截图试试');
+	if (!imgFile(file)) throw new Error('仅支持图片');
+	const { img, done } = await imgOpen(file, '无法打开这种图片格式 请使用 JPG 或 PNG');
 	try {
 		const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
 		const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
 		const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
 		let q = 0.82, d = c.toDataURL('image/jpeg', q);
 		while (d.length > lim && q > 0.3) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
-		if (d.length > Math.max(lim * 1.4, 1.2e6)) throw new Error('图片太大了，换一张试试');
+		if (d.length > Math.max(lim * 1.4, 1.2e6)) throw new Error('图片过大 请更换');
 		return d;
-	} catch (e) { throw /^图片太大/.test(e.message) ? e : new Error('这张图片处理不了，换一张试试'); } finally { done(); }
+	} catch (e) { throw /^图片[太过]大/.test(e.message) ? e : new Error('无法处理这张图片 请更换'); } finally { done(); }
 }
 // 问题反馈 / 建议：托管版直接发给开发者（管理页能看到、有邮件提醒）；自建版打开 GitHub 提问题
 async function feedbackSheet(prefill) {
 	let dg = '', hosted = true;
 	try { const r = await P('feedback_diag', {}, 15000); dg = r.text || ''; hosted = r.hosted !== false; } catch (e) {}
 	// 6.0 第 67 项：托管版要登录着官网账号才能反馈（用应急登录码进来的，先从官网打开面板）
-	if (hosted && store.get('rp_dev') && ME_ROLE.emerg) return toast('先从官网「我的路由器」打开面板再反馈：' + (ME_ROLE.lanin ? '在家里局域网直接登录的' : '用应急登录码进来的') + '设备不能发反馈', true);
+	if (hosted && store.get('rp_dev') && ME_ROLE.emerg) return toast('请先从官网「我的路由器」打开面板再反馈 ' + (ME_ROLE.lanin ? '家里局域网登录' : '应急登录码登录') + '设备不能发送反馈', true);
 	// 5.2：托管服务开了文件存储才显示「添加视频或文件」（老的缓存里没有这一项，就问一次）
 	if (hosted && !(SVC && 'files' in SVC)) await svcLoad(false);
 	const IM = [];
 	modal(`<div class="sheethead"><h3>问题反馈 / 建议</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 8px;font-size:13px;line-height:1.6">遇到什么问题、想要什么功能，写下来就行。</p>
-		<textarea class="input" data-tx rows="6" maxlength="2000" placeholder="比如：点「一键更新」以后一直停在「准备更新」……" style="resize:vertical;min-height:120px">${esc(typeof prefill === 'string' ? prefill : '')}</textarea>
+		<p class="muted" style="margin:0 0 8px;font-size:13px;line-height:1.6">描述问题或建议</p>
+		<textarea class="input" data-tx rows="6" maxlength="2000" placeholder="例如 点按「一键更新」后停留在「准备更新」" style="resize:vertical;min-height:120px">${esc(typeof prefill === 'string' ? prefill : '')}</textarea>
 		<div class="fbims" data-ims></div>
-		${hosted ? `<label class="btn fbadd" data-addw><input type="file" accept="image/*,.heic,.heif" multiple data-file style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"><span data-addt>＋ 添加截图（最多 3 张）</span></label>` : '<p class="muted" style="font-size:12.5px;margin:8px 0 0">自建版会打开 GitHub 提问题页，截图在那个页面里直接粘贴或拖进去。</p>'}
+		${hosted ? `<label class="btn fbadd" data-addw><input type="file" accept="image/*,.heic,.heif" multiple data-file style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"><span data-addt>＋ 添加截图（最多 3 张）</span></label>` : '<p class="muted" style="font-size:12.5px;margin:8px 0 0">自建版会打开 GitHub 提问题页 截图可在那个页面粘贴或拖入</p>'}
 		${hosted && SVC && SVC.files ? `<div class="atts hidden" data-atts style="margin-top:8px"></div><label class="btn fbadd"><input type="file" multiple data-any style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"><span>＋ 添加视频或文件（200MB 以内）</span></label>` : ''}
-		${hosted && ME && ME.me && ME.me.email ? `<div class="kv fbmail"><span>处理进度发到</span><span>${esc(ME.me.email)}<i>账号邮箱，不能改</i></span></div>` : ''}
-		<input class="input" data-ct maxlength="80" placeholder="其他联系方式（选填）：微信、QQ" style="margin-top:8px" autocapitalize="off" spellcheck="false">
-		<label class="kv aswon" style="margin-top:6px"><span><b>附上路由器信息</b><span class="muted">方便查问题，只有下面这些，不含密钥和网址</span></span><span class="sw"><input type="checkbox" data-dg checked><i></i></span></label>
+		${hosted && ME && ME.me && ME.me.email ? `<div class="kv fbmail"><span>处理进度发到</span><span>${esc(ME.me.email)}<i>账号邮箱 不能修改</i></span></div>` : ''}
+		<input class="input" data-ct maxlength="80" placeholder="其他联系方式（选填） 微信、QQ" style="margin-top:8px" autocapitalize="off" spellcheck="false">
+		<label class="kv aswon" style="margin-top:6px"><span><b>附上路由器信息</b><span class="muted">用于排查问题 仅包含以下内容 不含密钥和网址</span></span><span class="sw"><input type="checkbox" data-dg checked><i></i></span></label>
 		${dg ? `<pre class="out" style="font-size:11.5px;max-height:120px;overflow:auto;margin:6px 0 0">${esc(dg)}</pre>` : ''}
 		<div class="btngrid" style="margin:12px 0 0;grid-template-columns:1fr"><button class="btn primary" data-go>发送</button></div>`, (m, close) => {
 		const go = m.querySelector('[data-go]'), tx = m.querySelector('[data-tx]'), box = m.querySelector('[data-ims]'), fi = m.querySelector('[data-file]'), aw = m.querySelector('[data-addw]');
 		const FA = m.querySelector('[data-atts]') ? attList(m.querySelector('[data-atts]'), 'fb', 5) : null, fa = m.querySelector('[data-any]');
 		if (fa) fa.onchange = () => { if (fa.files && fa.files.length) FA.add(fa.files); fa.value = ''; };
 		const draw = () => {
-			box.innerHTML = IM.map((d, i) => `<div class="fbim"><img src="${d}" alt="截图 ${i + 1}"><button type="button" data-rm="${i}" aria-label="删掉这张">×</button></div>`).join('');
-			if (aw) { aw.classList.toggle('hidden', IM.length >= 3); aw.querySelector('[data-addt]').textContent = IM.length ? `＋ 再加一张（已添加 ${IM.length} / 3 张）` : '＋ 添加截图（最多 3 张）'; }
+			box.innerHTML = IM.map((d, i) => `<div class="fbim"><img src="${d}" alt="截图 ${i + 1}"><button type="button" data-rm="${i}" aria-label="删除这张">×</button></div>`).join('');
+			if (aw) { aw.classList.toggle('hidden', IM.length >= 3); aw.querySelector('[data-addt]').textContent = IM.length ? `＋ 添加（已添加 ${IM.length} / 3 张）` : '＋ 添加截图（最多 3 张）'; }
 		};
 		box.onclick = (e) => { const r = e.target.closest('[data-rm]'); if (r) { IM.splice(+r.dataset.rm, 1); draw(); } };
 		if (fi) fi.onchange = async () => {
 			const all = [...(fi.files || [])], files = all.slice(0, 3 - IM.length); fi.value = '';
-			if (!all.length) return toast('没有选到图片，换一个相册再试试', true);
+			if (!all.length) return toast('未选择图片 请更换相册', true);
 			const at = aw && aw.querySelector('[data-addt]'); if (at) at.textContent = '正在处理图片…';
 			let n = 0;
 			for (const f of files) { try { IM.push(await shrinkImg(f)); n++; draw(); } catch (e) { toast(e.message, true); } }
 			draw();
-			if (n) toast(`已添加 ${n} 张截图` + (all.length > files.length ? '（最多 3 张，多的没加）' : ''));
+			if (n) toast(`已添加 ${n} 张截图` + (all.length > files.length ? '（最多 3 张 其余未添加）' : ''));
 		};
 		setTimeout(() => tx.focus(), 80);
 		go.onclick = () => busy(go, async () => {
 			if (FA && FA.busy()) await FA.wait();
-			if (FA && FA.bad()) throw new Error('有文件没传上：点 × 去掉它再发');
+			if (FA && FA.bad()) throw new Error('有文件未上传 请点按 × 移除后发送');
 			const r = await P('feedback', { text: tx.value, contact: m.querySelector('[data-ct]').value, diag: m.querySelector('[data-dg]').checked, images: hosted ? IM : [], files: FA ? FA.ids() : [] }, 90000);
 			close(true);
-			if (r.sent === 'github') { window.open(r.url, '_blank', 'noopener'); toast('已打开 GitHub，登录后点「Submit」就发出去了'); }
+			if (r.sent === 'github') { window.open(r.url, '_blank', 'noopener'); toast('已打开 GitHub 登录后点按「Submit」提交'); }
 			else if (r.code) fbSent(r);
-			else toast('已发送' + (r.images ? '（带 ' + r.images + ' 张截图）' : '') + '，谢谢！开发者会尽快看');
+			else toast('已发送' + (r.images ? '（带 ' + r.images + ' 张截图）' : '') + ' 开发者会尽快查看');
 		}, '发送中');
 	});
 }
 // 退出登录：清掉这台手机上的密钥；托管版顺便让路由器忘掉这台手机（下次要重新输登录码）
 async function signOut() {
 	const dev = !!store.get('rp_dev');
-	if (!(await confirmBox('退出登录', (isHosted() ? '这台手机退出面板，下次要从官网「我的路由器」重新打开' : '这台手机退出面板，下次打开要重新粘贴登录地址') + '。路由器上的设置不受影响。', '退出登录', true))) return;
+	if (!(await confirmBox('退出登录', (isHosted() ? '退出后需要从官网「我的路由器」重新打开面板' : '退出后需要重新粘贴登录地址') + '\n路由器上的设置不受影响', '退出登录', true))) return;
 	if (tkGrab(true) || TK.p.some((p) => p.s === 0)) await Promise.race([tkSync(), new Promise((r) => setTimeout(r, 5000))]); // 刚说的先存上
 	if (dev) { try { await rpcOnce('panel/device_remove', { self: true }, 8000); } catch (e) {} }
 	store.del('rp_dev');
@@ -1330,8 +1330,8 @@ function imgTop(c) {
 }
 // 相册里的图：缩小后存成 JPEG（太大存不下就再缩）
 async function wallFromFile(f) {
-	if (!imgFile(f)) throw new Error('请选一张图片');
-	const { img, done } = await imgOpen(f, '读不了这张图片，换一张试试');
+	if (!imgFile(f)) throw new Error('请选择图片');
+	const { img, done } = await imgOpen(f, '无法读取这张图片 请更换');
 	try {
 		for (const [max, q] of [[1600, 0.85], [1200, 0.8], [900, 0.75]]) {
 			const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -1341,7 +1341,7 @@ async function wallFromFile(f) {
 			const d = c.toDataURL('image/jpeg', q);
 			try { localStorage.setItem('rp_wallimg', d); localStorage.setItem('rp_walltop', imgTop(c)); return; } catch (e) {}
 		}
-		throw new Error('图片太大，这台手机存不下，换一张试试');
+		throw new Error('图片过大 手机无法保存 请更换');
 	} finally { done(); }
 }
 function lookSettings() {
@@ -1350,16 +1350,16 @@ function lookSettings() {
 		const w = LOOK.wall() || (document.documentElement.classList.contains('dark') ? 'night' : 'mist'), img = store.get('rp_wallimg');
 		return `<div class="sheethead"><h3>主题与背景</h3><button class="btn sm" data-v="close">完成</button></div>
 		<div class="${LOOK.glass() ? '' : 'lookoff'}" data-lbody>
-		<label class="kv aswon"><span><b>玻璃效果</b><span class="muted">卡片、顶栏、菜单变成半透明磨砂玻璃，透出下面的背景。手机比较卡的话可以关掉，换回简洁样式</span></span><span class="sw"><input type="checkbox" data-lg ${LOOK.glass() ? 'checked' : ''}><i></i></span></label>
+		<label class="kv aswon"><span><b>玻璃效果</b><span class="muted">卡片、顶栏、菜单显示为半透明磨砂玻璃 手机卡顿时可关闭</span></span><span class="sw"><input type="checkbox" data-lg ${LOOK.glass() ? 'checked' : ''}><i></i></span></label>
 		<div class="subhd" style="border-top:0;padding-top:0;margin-top:10px">背景</div>
 		<div class="wgrid">${WALLS.map(([k, n]) => `<button class="wtile ${w === k ? 'on' : ''}" data-w="${k}"><i class="wp-${k}"></i><span>${n}</span></button>`).join('')}
 		${img ? `<button class="wtile ${w === 'photo' ? 'on' : ''}" data-w="photo"><i style="background-image:url('${img}')"></i><span>我的图片</span></button>` : ''}
-		<button class="wtile add" data-pick><i>${ICON_ADD}</i><span>${img ? '换一张' : '从相册选'}</span></button></div>
+		<button class="wtile add" data-pick><i>${ICON_ADD}</i><span>${img ? '更换图片' : '从相册选择'}</span></button></div>
 		<input type="file" accept="image/*,.heic,.heif" hidden data-file>
 		<div class="wsl"><span>背景模糊</span><input type="range" min="0" max="40" step="1" value="${LOOK.num('rp_wblur', 20)}" style="--p:${LOOK.num('rp_wblur', 20) / 40 * 100}%" data-blur><b data-bv>${LOOK.num('rp_wblur', 20)}</b></div>
 		<div class="wsl"><span>背景变暗</span><input type="range" min="0" max="60" step="1" value="${LOOK.num('rp_wdim', 0)}" style="--p:${LOOK.num('rp_wdim', 0) / 60 * 100}%" data-dim><b data-dv>${LOOK.num('rp_wdim', 0)}%</b></div>
 		</div>
-		<p class="muted" style="font-size:12.5px;margin:12px 0 0">背景只保存在这台手机上，不会上传到路由器；每台手机可以设不一样的。</p>
+		<p class="muted" style="font-size:12.5px;margin:12px 0 0">背景仅保存在这台手机上 不会上传到路由器</p>
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-reset>恢复默认</button><button class="btn primary" data-v="close">完成</button></div>`;
 	};
 	modal(body(), (m) => {
@@ -1373,7 +1373,7 @@ function lookSettings() {
 			box.querySelector('[data-pick]').onclick = () => file.click();
 			file.onchange = async () => {
 				const f = file.files && file.files[0]; if (!f) return;
-				try { await wallFromFile(f); store.set('rp_wall', 'photo'); lookApply(); redraw(); toast('背景已换成这张图片'); }
+				try { await wallFromFile(f); store.set('rp_wall', 'photo'); lookApply(); redraw(); toast('背景已更换'); }
 				catch (e) { toast(e.message, true); }
 			};
 			const sl = (sel, key, out, unit) => { const i = box.querySelector(sel); i.oninput = () => { store.set(key, i.value); box.querySelector(out).textContent = i.value + unit; lookApply(); }; };
@@ -1388,7 +1388,7 @@ lookApply();
 /* ---------- 二维码（qr.js 用到时才加载）：添加新手机、绑定到账号 ---------- */
 function loadQr() {
 	if (window.qrcode) return Promise.resolve();
-	return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'qr.js'; s.onload = ok; s.onerror = () => no(new Error('二维码组件加载失败，检查网络后再试')); document.head.appendChild(s); });
+	return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'qr.js'; s.onload = ok; s.onerror = () => no(new Error('二维码组件加载失败 请检查网络后重试')); document.head.appendChild(s); });
 }
 function qrSvg(text) { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
 // 二维码先打码，点一下才显示，免得旁边的人或截图看到
@@ -1399,22 +1399,22 @@ async function addPhone() {
 		const hub = store.get('rp_hub') || 'https://yrlove520.com', url = hub + '/app';
 		try { await loadQr(); } catch (e) { return toast(e.message, true); }
 		return modal(`<div class="sheethead"><h3>在新手机上打开</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 12px">新手机扫这个码打开官网，登录<b>你自己的</b>官网账号，在「我的路由器」里点这台路由器的「打开面板」就行，不用输任何码。</p>
+		<p class="muted" style="margin:0 0 12px">用新手机扫码打开官网 登录<b>自己的</b>官网账号 在「我的路由器」中点按这台路由器的「打开面板」 无需输入任何码</p>
 		<div class="qrbox">${qrSvg(url)}</div>
-		<div class="notice" style="margin-top:12px">家里人要用：让他注册自己的官网账号，${ME_ROLE.role === 'sub' ? '找主账号要一个加入码。' : '你在「我的主页 → 家人」里生成加入码发给他，他加入后能做什么由你决定。'}</div>
+		<div class="notice" style="margin-top:12px">家人使用时 请让他注册自己的官网账号 ${ME_ROLE.role === 'sub' ? '向主账号索取加入码' : '在「我的主页 → 家人」中生成加入码发给他 加入后的权限由你决定'}</div>
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制官网地址</button><button class="btn primary" data-v="close">完成</button></div>`,
 		(m) => { m.querySelector('[data-copy]').onclick = () => copyText(url); });
 	}
 	// 自建版：二维码里就是登录密钥，只在「我的主页 → 敏感信息」验证后给
-	if (!sudoOn()) { toast('先在「我的主页 → 敏感信息」里验证是你本人', true); return go('me'); }
+	if (!sudoOn()) { toast('请先在「我的主页 → 敏感信息」中验证身份', true); return go('me'); }
 	// 6.0：手机上不再存登录密钥，扫码链接现向路由器要（确认过本人才给）
 	let lk; try { lk = await secP('login_link'); } catch (e) { return toast(e.message, true); }
 	const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#login=' + lk.token;
 	try { await loadQr(); } catch (e) { return toast(e.message, true); }
 	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 12px">用新手机的相机扫这个二维码，打开后就直接登录这个面板，不用再粘贴登录地址。${lk.pw ? '<br>这台路由器开了「登录要输路由器后台密码」：新手机打开后还要输一次路由器后台密码。' : ''}</p>
-	<div class="qrbox blur">${qrSvg(url)}<span>点一下显示二维码</span></div>
-	<div class="notice w" style="margin-top:12px">⚠️ 扫到这个码就等于拿到路由器的全部权限。只给自己或家人的手机扫，扫完就关掉，不要截图、不要发给别人。</div>
+	<p class="muted" style="margin:0 0 12px">用新手机的相机扫码 打开后直接登录面板 无需粘贴登录地址${lk.pw ? '<br>路由器已开启「登录验证后台密码」 新手机打开后还需要输入一次后台密码' : ''}</p>
+	<div class="qrbox blur">${qrSvg(url)}<span>点按显示二维码</span></div>
+	<div class="notice w" style="margin-top:12px">扫描后即获得路由器的全部权限\n仅供自己或家人的手机扫描 扫描后请关闭 不要截图或发给别人</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(url); });
 }
@@ -1458,7 +1458,7 @@ function panelVerCheck(cur) {
 	if (reloadBusy()) { verWaitT = setTimeout(() => panelVerCheck(cur), 5000); return false; }
 	try { sessionStorage.setItem('rp_verfix', cur); } catch (e) {}
 	// 只是装了补丁（版本号前面一样）：不提示，直接换（用户 11/28 18:55「更新补丁不用通知用户」）
-	if (cur.replace(/-h\d+$/, '') !== PANEL_VER.replace(/-h\d+$/, '')) toast('路由器面板已更新到 v' + cur.replace(/-h(\d+)$/, ' V$1') + '，正在换成新版…');
+	if (cur.replace(/-h\d+$/, '') !== PANEL_VER.replace(/-h\d+$/, '')) toast('路由器面板已更新到 v' + cur.replace(/-h(\d+)$/, ' V$1') + ' 正在更换新版…');
 	refreshPanel();
 	return true;
 }
@@ -1485,9 +1485,9 @@ function hotWait(n) {
 		let x = null;
 		try { x = await P('update_check', { nohot: 1 }, 15000); } catch (e) {}
 		if (x && typeof x === 'object') {
-			if ((x.hot || 0) >= n) { if (UPD) { UPD.hot = x.hot; UPD.hn = 0; } kv('V' + x.hot); if (!panelVerCheck(x.pv || x.cur)) $('updState').textContent = 'v' + (x.cur || '?') + ' V' + x.hot + ' · 已经是最新版'; return; }
+			if ((x.hot || 0) >= n) { if (UPD) { UPD.hot = x.hot; UPD.hn = 0; } kv('V' + x.hot); if (!panelVerCheck(x.pv || x.cur)) $('updState').textContent = 'v' + (x.cur || '?') + ' V' + x.hot + ' · 已是最新版'; return; }
 		}
-		if (Date.now() - t0 > 120e3) { if (UPD) UPD.hn = 0; kv('V' + n + ' 没装上 · 稍后自动再试'); $('updState').textContent = 'V' + n + ' 没装上 · 稍后自动再试'; return; }
+		if (Date.now() - t0 > 120e3) { if (UPD) UPD.hn = 0; kv('V' + n + ' 安装失败 · 稍后自动重试'); $('updState').textContent = 'V' + n + ' 安装失败 · 稍后自动重试'; return; }
 		hotWaitT = setTimeout(tick, 4000);
 	};
 	hotWaitT = setTimeout(tick, 4000);
@@ -1500,12 +1500,12 @@ async function updCheck(force) {
 	if (!r || typeof r !== 'object' || !r.latest) return null;
 	UPD = r;
 	// 点了「检查更新」但连不上官网：下面显示的是上次查到的，说一声（11/27 全面检查第 6 条）
-	if (force && r.stale) toast('连不上官网，显示的是上次查到的', true);
+	if (force && r.stale) toast('无法连接官网 显示的是上次的结果', true);
 	// 热补丁装过的在版本后面写「V编号」（用户 11/27：v6.0.0 V1，能看出补丁到了没有）
 	const hv = UPD.hot ? ' V' + UPD.hot : '';
 	// 点了「检查更新」（用户 11/27：要马上查）：路由器当场问官网最新补丁是第几个；有新的就写「正在安装 Vn」，每 4 秒看一次，装好了面板自己换新
 	const hn = force && UPD.hotq && !UPD.newer && UPD.hotn > (UPD.hot || 0) ? UPD.hotn : 0;
-	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（现在 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已经是最新版';
+	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（现在 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
 	UPD.hn = hn;
 	if (hn) hotWait(hn);
 	else if (force && UPD.hotq && !UPD.newer && UPD.hotn == null) setTimeout(() => P('update_check', { nohot: 1 }, 25000).then((x) => { if (x && typeof x === 'object') panelVerCheck(x.pv || x.cur); }).catch(() => {}), 20000);
@@ -1513,7 +1513,7 @@ async function updCheck(force) {
 	$('rUpd').classList.toggle('hidden', !UPD.newer || (later && !UPD.force));
 	if (UPD.newer) {
 		$('rUpdV').textContent = 'v' + UPD.latest;
-		$('rUpdCur').textContent = '现在是 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '\n设置都保留，不会断网';
+		$('rUpdCur').textContent = '当前 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '\n设置全部保留 不断网';
 		$('rUpdN').textContent = UPD.notes || '';
 		// 首页只放前 3 行；「查看完整更新内容」在弹窗里能上下滑着看全
 		$('rUpdLater').classList.toggle('hidden', !!UPD.force);
@@ -1538,11 +1538,11 @@ function vpPop(vp, manual) {
 		try { sessionStorage.setItem('rp_vp', vp.id); } catch (e) {}
 	}
 	const cur = UPD?.cur ? 'v' + UPD.cur : '现在';
-	modal(`<div class="sheethead"><h3>开发者给这台推了 v${esc(vp.ver)}</h3></div>
+	modal(`<div class="sheethead"><h3>开发者推送了 v${esc(vp.ver)}</h3></div>
 	<p class="cver"><span>${esc(cur)}</span><span aria-hidden="true">→</span><b>${esc('v' + vp.ver)}</b>${vp.ch === 'beta' ? ' <span class="pill">尝鲜版</span>' : !vp.up ? ' <span class="pill">正式版</span>' : ''}</p>
 	${vp.note ? `<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(vp.note)}</div></div>` : ''}
-	<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置都保留，面板断开 10–30 秒，不会断网。</p>
-	<div class="btngrid"><button class="btn" data-no>不装</button><button class="btn primary" data-go>装 v${esc(vp.ver)}</button></div></div>`,
+	<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置全部保留 面板断开 10–30 秒 不断网</p>
+	<div class="btngrid"><button class="btn" data-no>不安装</button><button class="btn primary" data-go>安装 v${esc(vp.ver)}</button></div></div>`,
 	(m, close) => {
 		m.dataset.vp = 1;
 		m.querySelector('[data-go]').onclick = () => { close(null); updStart(true, null, vp); };
@@ -1550,7 +1550,7 @@ function vpPop(vp, manual) {
 		no.onclick = () => busy(no, async () => {
 			try { await P('vpush_answer', { id: vp.id, ok: false }, 20000); } catch (e) { return toast(e.message, true); }
 			if (UPD) UPD.vpush = null;
-			close(null); toast('已告诉开发者：不装');
+			close(null); toast('已告知开发者 不安装');
 		}, false);
 	}, { compact: true });
 }
@@ -1558,7 +1558,7 @@ function vpPop(vp, manual) {
 async function vpOpen() {
 	if (document.querySelector('.modal[data-vp]')) return;
 	const u = UPD && UPD.vpush ? UPD : await updCheck(true);
-	if (u && u.vpush) vpPop(u.vpush, true); else if (u) toast('开发者的推送已经撤回或过期了');
+	if (u && u.vpush) vpPop(u.vpush, true); else if (u) toast('开发者的推送已撤回或过期');
 }
 $('rUpdGo').onclick = () => updStart();
 $('rUpdMore').onclick = () => updSheet(true);
@@ -1566,7 +1566,7 @@ $('rUpdLater').onclick = () => updMarkSeen();
 async function updSheet(forced) {
 	// 点「检查更新」：先弹「正在检查更新 请耐心等待…」（用户 11/28 12:12；路由器要当场问官网和补丁，最长要十几秒），查完收起
 	if (!forced) {
-		const T0 = '正在检查更新 请耐心等待…';
+		const T0 = '正在检查更新…';
 		toast(T0);
 		const r = await updCheck(true);
 		if ($('toast').querySelector('span').textContent === T0) toastHide();
@@ -1581,30 +1581,30 @@ async function updSheet(forced) {
 		const uf = u.force && u.ufail ? u.ufail : null;
 		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
 			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
-			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>先用着 还剩 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>再试一次</button>';
+			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>暂不更新 剩余 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>重试</button>';
 		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
 		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
-		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次没装上</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
+		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
 		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
-		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置都保留，面板断开 10–30 秒，不会断网。</p>
+		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置全部保留 面板断开 10–30 秒 不断网</p>
 		<div class="btngrid${u.force && !uf ? ' one' : ''}">${btns}</div></div>`,
 		(m, close) => { m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; m.querySelector('[data-go]').onclick = () => { close(null); updStart(true); };
 			const lt2 = m.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} close(null); };
 			// 反馈问题：先关掉这张卡片，反馈写好原因（诊断信息里路由器会带上失败原因和更新日志）；反馈关了以后这张卡片再弹回来
-			const fb = m.querySelector('[data-fb]'); if (fb) fb.onclick = () => { close(null); UPD_WAIT = true; feedbackSheet('v' + u.latest + ' 强制更新一直装不上：' + (uf.why || '')).then(() => { if (!document.querySelector('.modal')) { UPD_WAIT = false; updSheet(true); } }); };
+			const fb = m.querySelector('[data-fb]'); if (fb) fb.onclick = () => { close(null); UPD_WAIT = true; feedbackSheet('v' + u.latest + ' 强制更新安装失败 ' + (uf.why || '')).then(() => { if (!document.querySelector('.modal')) { UPD_WAIT = false; updSheet(true); } }); };
 			// 卡片底部的「以后再说」：首页横幅也一起收起，直到发了更新的版本（顶部的「关闭」只关卡片）
 			const lt = m.querySelector('.cfoot [data-v="close"]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true)); }, { compact: true });
 		return;
 	}
 	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<div class="kv"><span>现在的版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（没有记录版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
+	<div class="kv"><span>当前版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（无版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
 	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
 	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
-	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>强制更新自动装</b><span class="muted">安全修复不用等你打开面板：每天夜里检查一次，只自动装「强制更新」，装不好自动退回原来的版本，装好后推送告诉你。普通更新还是你自己点。</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="强制更新自动装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">只有主账号能改。</p>' : ''}` : ''}
-	${u.vpush ? `<div class="notice vprow" style="margin-top:12px;line-height:1.6"><span>开发者给这台推了 <b>v${esc(u.vpush.ver)}</b>${u.vpush.ch === 'beta' ? '（尝鲜版）' : ''}${u.vpush.note ? '<br>' + esc(u.vpush.note) : ''}</span><button class="btn sm primary" data-vpgo>看看</button></div>` : ''}
-	${u.beta ? `<div class="notice" style="margin-top:12px;line-height:1.6">你是尝鲜用户：可以先装 <b>v${esc(u.beta.ver)}</b>（还没正式发布）。有问题随时能退回正式版。</div>` : ''}
-	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">你用的是尝鲜版，比正式版新。不好用的话可以退回正式版，设置都保留。</p>' : '<p class="muted" style="margin:12px 0 0">已经是最新的正式版了。</p>'}
-	<div class="btngrid" style="margin:12px 0 0">${u.beta ? '<button class="btn primary" data-ch="beta">装尝鲜版 v' + esc(u.beta.ver) + '</button>' : u.ahead ? '<button class="btn" data-ch="stable">退回正式版 v' + esc(u.latest) + '</button>' : ''}<button class="btn${u.beta || u.ahead ? '' : ' primary'}" data-v="close">好的</button></div>`,
+	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>强制更新自动安装</b><span class="muted">每天夜里检查一次 仅自动安装「强制更新」\n安装失败自动退回原来的版本 安装完成后推送通知\n普通更新需要手动安装</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="强制更新自动安装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">仅主账号可以修改</p>' : ''}` : ''}
+	${u.vpush ? `<div class="notice vprow" style="margin-top:12px;line-height:1.6"><span>开发者推送了 <b>v${esc(u.vpush.ver)}</b>${u.vpush.ch === 'beta' ? '（尝鲜版）' : ''}${u.vpush.note ? '<br>' + esc(u.vpush.note) : ''}</span><button class="btn sm primary" data-vpgo>查看</button></div>` : ''}
+	${u.beta ? `<div class="notice" style="margin-top:12px;line-height:1.6">你是尝鲜用户 可先安装 <b>v${esc(u.beta.ver)}</b>（尚未正式发布） 可随时退回正式版</div>` : ''}
+	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">正在使用尝鲜版 比正式版新\n可退回正式版 设置全部保留</p>' : '<p class="muted" style="margin:12px 0 0">已是最新正式版</p>'}
+	<div class="btngrid" style="margin:12px 0 0">${u.beta ? '<button class="btn primary" data-ch="beta">安装尝鲜版 v' + esc(u.beta.ver) + '</button>' : u.ahead ? '<button class="btn" data-ch="stable">退回正式版 v' + esc(u.latest) + '</button>' : ''}<button class="btn${u.beta || u.ahead ? '' : ' primary'}" data-v="close">好的</button></div>`,
 	(m, close) => {
 		m.dataset.upd = 1;
 		const vg = m.querySelector('[data-vpgo]');
@@ -1613,15 +1613,15 @@ async function updSheet(forced) {
 		const au = m.querySelector('[data-au]');
 		if (au) au.onchange = async () => {
 			const on = au.checked;
-			if (!on && !(await confirmBox('关掉自动安装', '关掉以后，强制更新（安全修复）要等你打开面板、自己点「一键更新」才会装。确定关掉？', '关掉'))) { au.checked = true; return; }
+			if (!on && !(await confirmBox('关闭自动安装', '关闭后 强制更新（安全修复）需要打开面板并手动点按「一键更新」才会安装 确认关闭？', '关闭'))) { au.checked = true; return; }
 			au.disabled = true;
-			try { const r = await P('autoupd_set', { on }, 15000); UPD.auto = r.auto; au.checked = r.auto; toast(r.auto ? '已打开：强制更新会在夜里自动装好' : '已关掉：强制更新要你自己点「一键更新」'); }
+			try { const r = await P('autoupd_set', { on }, 15000); UPD.auto = r.auto; au.checked = r.auto; toast(r.auto ? '已开启 强制更新会在夜里自动安装' : '已关闭 强制更新需要手动点按「一键更新」'); }
 			catch (e) { au.checked = !on; toast(e.message, true); }
 			au.disabled = false;
 		};
 		m.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = async () => {
 			const beta = b.dataset.ch === 'beta';
-			if (!(await confirmBox(beta ? '装尝鲜版' : '退回正式版', beta ? '更新到 v' + u.beta.ver + '（尝鲜版）？\n设置都保留，面板断开 10–30 秒，不会断网；装完起不来会自动退回。用着有问题，在「系统操作 → 问题反馈」里告诉我们。' : '退回正式版 v' + u.latest + '？\n' + (/^[0-5]\./.test(u.latest || '') ? '限速、上网计划和自动拉黑会停用，被暂停的设备恢复上网。\n' : '') + '设置都保留，面板断开 10–30 秒，不会断网。', beta ? '装尝鲜版' : '退回正式版'))) return;
+			if (!(await confirmBox(beta ? '安装尝鲜版' : '退回正式版', beta ? '更新到 v' + u.beta.ver + '（尝鲜版）？\n设置全部保留 面板断开 10–30 秒 不断网\n启动失败时自动退回\n遇到问题请在「系统操作 → 问题反馈」中反馈' : '退回正式版 v' + u.latest + '？\n' + (/^[0-5]\./.test(u.latest || '') ? '限速、上网计划和自动拉黑停用 被暂停的设备恢复上网\n' : '') + '设置全部保留 面板断开 10–30 秒 不断网', beta ? '安装尝鲜版' : '退回正式版'))) return;
 			close(null);
 			updStart(true, beta ? 'beta' : 'stable');
 		}));
@@ -1644,16 +1644,16 @@ const fbSteps = (stage, nofix) => `<div class="fsteps" data-stage="${stage}" sty
 function fbSent(r) {
 	modal(`<div class="sheethead"><h3>反馈已发送</h3></div>
 	${fbSteps(1, false)}
-	<p class="muted" style="margin:12px 0 0;line-height:1.6">谢谢！${r.images ? r.images + ' 张截图也一起发过去了。' : ''}开发者回复以后，你打开面板时会自动弹出来，不用自己去查。</p>
+	<p class="muted" style="margin:12px 0 0;line-height:1.6">感谢反馈${r.images ? r.images + ' 张截图已一起发送' : ''}开发者回复后 打开面板时自动显示</p>
 	${fbCodeRow(r.code)}
-	<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.6">随时可以在侧边栏「消息与帮助 → 我的反馈」里看处理到哪一步。</p>
-	${r.note ? `<p class="notice" data-mailnote style="margin:10px 0 0;line-height:1.6">${esc(r.note)}。处理进度照常在「我的反馈」里看。</p>` : ''}
+	<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.6">可在侧边栏「消息与帮助 → 我的反馈」中查看处理进度</p>
+	${r.note ? `<p class="notice" data-mailnote style="margin:10px 0 0;line-height:1.6">${esc(r.note)} 处理进度可在「我的反馈」中查看</p>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-track>查看处理进度</button><button class="btn primary" data-v="close">好的</button></div>`,
 	(m, close) => { m.dataset.fbsent = 1; fbCodeBind(m, r.code, close); if (page === 'myfb') refresh(true); });
 }
 // 我的反馈页面
 let fbAt = 0, fbTimer = 0, FB_FOCUS = '';
-const FB_EV = { fixed: '已修复', nofix: '无法修复', open: '重新打开，继续处理', note: '补充说明' };
+const FB_EV = { fixed: '已修复', nofix: '无法修复', open: '重新打开 继续处理', note: '补充说明' };
 const fbWhen = (t) => new Date(t).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 // 这次进「我的反馈」时标了「新」的：在这一页上一直标着（列表每分钟刷新一次，路由器那边已经记成看过了）
 const MYFB_NEW = new Set();
@@ -1666,16 +1666,16 @@ async function loadMyFb(quiet) {
 function myfbRender(r) {
 	const box = $('myfbList'); if (!box) return;
 	if (r && r.hosted === false) {
-		box.innerHTML = '<section class="card"><b>自建版的反馈发到 GitHub</b><p class="muted" style="margin:6px 0 0;line-height:1.6">点「发新反馈」会打开 GitHub，开发者的回复也在 GitHub 那条 issue 里看。托管版的反馈才有编号和处理进度。</p></section>';
+		box.innerHTML = '<section class="card"><b>自建版的反馈发到 GitHub</b><p class="muted" style="margin:6px 0 0;line-height:1.6">「发新反馈」会打开 GitHub 开发者的回复在对应的 issue 中查看 托管版的反馈才有编号和处理进度</p></section>';
 		return;
 	}
 	const list = r?.list || [];
 	// 自动刷新时，展开着的记录保持展开
 	const opened = new Set([...box.querySelectorAll('[data-fbi]')].filter((it) => !it.querySelector('[data-histbox]')?.classList.contains('hidden')).map((it) => it.dataset.fbi));
-	if (!list.length) { box.innerHTML = '<section class="card empty">还没有发过反馈。遇到问题、想要什么功能，点上面的「发新反馈」</section>'; return; }
-	box.innerHTML = (r.stale ? '<div class="notice w" style="margin-bottom:12px">暂时连不上托管服务，下面是上次查到的</div>' : '') + list.map((x) => {
+	if (!list.length) { box.innerHTML = '<section class="card empty">暂无反馈 遇到问题或有建议时 点按上方的「发新反馈」</section>'; return; }
+	box.innerHTML = (r.stale ? '<div class="notice w" style="margin-bottom:12px">暂时无法连接托管服务 以下是上次的结果</div>' : '') + list.map((x) => {
 		const stage = Math.max(x.stage || 1, x.reply ? 2 : 1), st = x.state || (x.done ? 'fixed' : 'open');
-		const pill = st === 'fixed' ? '<i class="ok">已修复</i>' : st === 'nofix' ? '<i class="bad">无法修复</i>' : stage >= 2 ? '<i>开发人员已收到</i>' : '<i class="wait">等开发人员查看</i>';
+		const pill = st === 'fixed' ? '<i class="ok">已修复</i>' : st === 'nofix' ? '<i class="bad">无法修复</i>' : stage >= 2 ? '<i>开发人员已收到</i>' : '<i class="wait">等待开发人员查看</i>';
 		const isNew = (x.updated && x.updated > (x.seen || 0)) || MYFB_NEW.has(x.code);
 		if (isNew) MYFB_NEW.add(x.code);
 		const evs = (x.history || []).map((h) => ({ ...h, n: FB_EV[h.st] || '更新' }));
@@ -1686,7 +1686,7 @@ function myfbRender(r) {
 			${x.text ? `<p class="fbtext">${esc(x.text)}</p>` : ''}
 			${fbSteps(stage, st === 'nofix')}
 			${fbCodeRow(x.code)}
-			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-hist>${opened.has(x.code) ? '收起记录' : '完整记录（' + evs.length + '）'}</button>${x.track ? '<button class="btn" data-web>在网页上看</button>' : ''}</div>
+			<div class="btngrid" style="margin:10px 0 0"><button class="btn" data-hist>${opened.has(x.code) ? '收起记录' : '完整记录（' + evs.length + '）'}</button>${x.track ? '<button class="btn" data-web>在网页中查看</button>' : ''}</div>
 			<div class="${opened.has(x.code) ? '' : 'hidden'}" data-histbox style="margin-top:6px">${evs.map((e) => `<div class="fbev ${esc(e.st)}"><b>${esc(e.n)}</b><time>${esc(fbWhen(e.at))}</time>${e.note ? `<p>${esc(e.note)}</p>` : ''}</div>`).join('')}</div>
 		</section>`;
 	}).join('');
@@ -1735,14 +1735,14 @@ function ntItems() {
 	const banBody = (a) => { const b = a.body || '', ls = b.split('\n'); return a.level === 'banner' && ls[0].trim() === a.title ? ls.slice(1).join('\n').trim() : b; };
 	for (const a of d.ann || []) L.push({ c: 'ann', ic: 'ann', t: a.upd || a.at, lvl: a.level === 'important' ? 'warn' : 'info', title: a.title, body: banBody(a), src: a.level === 'important' ? '重要公告' : '公告', tag: a.level === 'important' ? '重要' : '公告', imp: a.level === 'important', ann: a, k: 'a' + a.id });
 	if (UPD && UPD.newer) L.push({ c: 'upd', ic: 'upd', t: ntMs(UPD.rel), lvl: UPD.force ? 'warn' : 'info', title: '新版本 v' + UPD.latest, body: UPD.notes || '', src: '版本更新', upd: 'router', force: !!UPD.force, k: 'u' + UPD.latest });
-	if (APP_VER && d.app && d.app.version && verNewer(d.app.version, APP_VER)) L.push({ c: 'upd', ic: 'upd', t: ntMs(d.app.rel), lvl: 'info', title: 'App 新版本 ' + d.app.version, body: (d.app.notes || '') + '（现在是 ' + APP_VER + '）', src: '版本更新', upd: 'app', k: 'p' + d.app.version });
+	if (APP_VER && d.app && d.app.version && verNewer(d.app.version, APP_VER)) L.push({ c: 'upd', ic: 'upd', t: ntMs(d.app.rel), lvl: 'info', title: 'App 新版本 ' + d.app.version, body: (d.app.notes || '') + '（当前 ' + APP_VER + '）', src: '版本更新', upd: 'app', k: 'p' + d.app.version });
 	for (const x of d.fb || []) {
 		const evs = (x.history || []).map((h) => ({ at: h.at, st: h.st, note: h.note || '' }));
 		if (x.ackAt) evs.push({ at: x.ackAt, st: 'ack', note: '' });
-		for (const e of evs) L.push({ c: 'fb', ic: 'fb', t: e.at, lvl: e.st === 'fixed' ? 'ok' : e.st === 'nofix' ? 'err' : 'info', title: '反馈 ' + x.code + ' ' + (e.st === 'ack' ? '开发者已收到' : FB_EV[e.st] || '有新进展'), body: e.note ? '开发者：' + e.note : x.text || '', src: '反馈进度', tag: '反馈', fb: x.code, k: 'f' + x.code + e.at });
+		for (const e of evs) L.push({ c: 'fb', ic: 'fb', t: e.at, lvl: e.st === 'fixed' ? 'ok' : e.st === 'nofix' ? 'err' : 'info', title: '反馈 ' + x.code + ' ' + (e.st === 'ack' ? '开发者已收到' : FB_EV[e.st] || '有新进展'), body: e.note ? '开发者 ' + e.note : x.text || '', src: '反馈进度', tag: '反馈', fb: x.code, k: 'f' + x.code + e.at });
 	}
 	const ch = d.chat;
-	if (ch && ch.uu > 0) L.push({ c: 'fb', ic: 'chat', t: ntMs(ch.at), lvl: 'info', title: '开发者回复了你', body: ch.uu + ' 条没看', src: '实时对话', go: 'chat', k: 'ch' + ch.seq });
+	if (ch && ch.uu > 0) L.push({ c: 'fb', ic: 'chat', t: ntMs(ch.at), lvl: 'info', title: '开发者已回复', body: ch.uu + ' 条未读', src: '实时对话', go: 'chat', k: 'ch' + ch.seq });
 	return L.filter((x) => x.title).sort((a, b) => b.t - a.t);
 }
 const ntSeenT = () => +(NT.d && NT.d.seen && NT.d.seen.t) || 0;
@@ -1750,7 +1750,7 @@ const chUnread = () => (page === 'chat' ? 0 : +(NT.d && NT.d.chat && NT.d.chat.u
 function ntBadge() {
 	const t = ntSeenT(), n = page === 'notice' ? 0 : ntItems().filter((x) => x.t > t && x.go !== 'chat').length + chUnread();
 	NT.n = n;
-	const b = $('bellN'); if (b) { b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hidden', !n); $('bellBtn').setAttribute('aria-label', n ? '通知，' + n + ' 条新的' : '通知'); }
+	const b = $('bellN'); if (b) { b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hidden', !n); $('bellBtn').setAttribute('aria-label', n ? '通知 ' + n + ' 条新消息' : '通知'); }
 	// 侧边栏「实时联系开发者」上的小红点
 	const cu = chUnread(), nb = document.querySelector('#sidenav button[data-p="chat"]');
 	if (nb) { let dot = nb.querySelector('.chdot'); if (cu && !dot) { dot = document.createElement('em'); dot.className = 'chdot'; dot.style.cssText = 'margin-left:auto;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--danger);color:#fff;font:700 10.5px/18px system-ui,sans-serif;font-style:normal;text-align:center;flex:none'; nb.appendChild(dot); } if (dot) { if (cu) dot.textContent = cu > 99 ? '99+' : cu; else dot.remove(); } }
@@ -1798,7 +1798,7 @@ function appUpdPop() {
 	modal(`<div class="sheethead"><h3>App 有新版本</h3></div>
 	<p class="cver"><span>${esc(APP_VER)}</span><span aria-hidden="true">→</span><b>${esc(ap.version)}</b></p>
 	${ap.notes ? `<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(ap.notes)}</div></div>` : ''}
-	<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>去更新</button></div></div>`,
+	<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>更新</button></div></div>`,
 	(m, close) => {
 		m.dataset.appupd = 1;
 		m.querySelector('[data-go]').onclick = () => { close(null); if (appHome()) location.href = 'routerpanel://home'; else toast('回到 App 首页（路由器列表）更新'); };
@@ -1819,7 +1819,7 @@ function annBarDraw() {
 	bar.innerHTML = `<svg class="abi" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 10.2v3.6c0 .7.5 1.2 1.2 1.2H6l1.1 4.4c.2.9 1 1.6 2 1.6h.3c1 0 1.7-.9 1.5-1.9L10.3 15l8.5 3.9c.8.4 1.7-.2 1.7-1.1V6.2c0-.9-.9-1.5-1.7-1.1L10 9H4.2C3.5 9 3 9.5 3 10.2z"/><rect x="21.2" y="10" width="1.8" height="4" rx=".9" fill="currentColor"/></svg><div class="abv"><div class="abt"><span>${esc(txt)}</span><span aria-hidden="true">${esc(txt)}</span></div></div>`;
 	bar.classList.remove('roll');
 	bar.classList.toggle('go', !!a.body);
-	bar.setAttribute('aria-label', '公告：' + txt.slice(0, 200));
+	bar.setAttribute('aria-label', '公告 ' + txt.slice(0, 200));
 	requestAnimationFrame(() => {
 		const v = bar.querySelector('.abv'), t = bar.querySelector('.abt>span'); if (!v || !t) return;
 		// 一直滚（用户 11/27「没点开就一直滚动」，看过也照样滚）：每秒约 40 像素，最短 6 秒一圈
@@ -1891,9 +1891,9 @@ const ntHm = (t) => new Date(t).toLocaleTimeString('zh-CN', { hour12: false, hou
 const ntRel = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return '刚刚'; if (s < 3600) return Math.floor(s / 60) + ' 分钟前'; if (s < 6 * 3600 && ntDay(t) === '今天') return Math.floor(s / 3600) + ' 小时前'; return ntHm(t); };
 const NT_OUT = ['cloud', 'wan', 'net'];
 const NT_AUTO = ['clash', 'panel', 'watchdog'];
-const NT_STOPW = { cloud: '断开', wan: '断网', net: '断网', clash: '停止', panel: '没响应', tunnel: '断开', dns: '出问题' };
+const NT_STOPW = { cloud: '断开', wan: '断网', net: '断网', clash: '停止', panel: '无响应', tunnel: '断开', dns: '异常' };
 function ntLabel(x) {
-	const K = { wan: '宽带断开', net: '外网断开', tunnel: '隧道断开', dns: 'DNS 出问题', panel: '面板服务没响应', mem: '内存不够', kernel: '内核报错', watchdog: '隧道重启' };
+	const K = { wan: '宽带断开', net: '外网断开', tunnel: '隧道断开', dns: 'DNS 异常', panel: '面板服务无响应', mem: '内存不足', kernel: '内核报错', watchdog: '隧道重启' };
 	if (x.kind === 'clash') return ((pxAct() || {}).name || '代理插件') + ' 停止';
 	if (x.kind === 'cloud') { const h = String(x.title).split(/[：:（(]/)[0]; return h.length <= 10 ? h : '断开'; }
 	return K[x.kind] || String(x.title).split(/[：:（(，,]/)[0].slice(0, 12);
@@ -1914,7 +1914,7 @@ function ntMerge(all) {
 			const run = (runs[key] || [p]).filter((y) => x.t - y.t < 3 * 864e5), p0 = run[0] || p;
 			gone.add(p); delete open[key]; delete runs[key];
 			const why = p.body || (String(p.title).split(/[：:]/)[1] || '').trim();
-			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p0.t) / 1000)) + (NT_AUTO.includes(x.kind) ? '，已自动重启' : '，已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && run.some((y) => y.lvl === 'err') ? 'err' : 'ok', from: p0.t, froms: run.map((y) => y.t), to: x.t, merged: true, kind: x.kind });
+			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p0.t) / 1000)) + (NT_AUTO.includes(x.kind) ? ' 已自动重启' : ' 已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && run.some((y) => y.lvl === 'err') ? 'err' : 'ok', from: p0.t, froms: run.map((y) => y.t), to: x.t, merged: true, kind: x.kind });
 			continue;
 		}
 		if (x.lvl === 'ok') delete runs[key];
@@ -1931,12 +1931,12 @@ function ntWeek(all) {
 	return { days, probs };
 }
 function ntSummary(probs, merged) {
-	if (!probs.length) return '近 7 天没出问题';
+	if (!probs.length) return '近 7 天无异常';
 	const g = new Map();
 	for (const x of probs) { const l = ntLabel(x); const o = g.get(l) || { n: 0, fixed: 0, auto: NT_AUTO.includes(x.kind) }; o.n++; if (merged.some((m) => m.merged && (m.froms || [m.from]).includes(x.t) && m.kind === x.kind)) o.fixed++; g.set(l, o); }
-	const lines = [...g.entries()].sort((a, b) => b[1].n - a[1].n).map(([l, o]) => `${l} ${o.n} 次` + (o.fixed === o.n ? (o.n > 1 ? '，都已' : '，已') + (o.auto ? '自动重启' : '恢复') : o.fixed ? `，${o.n - o.fixed} 次还没恢复` : ''));
+	const lines = [...g.entries()].sort((a, b) => b[1].n - a[1].n).map(([l, o]) => `${l} ${o.n} 次` + (o.fixed === o.n ? (o.n > 1 ? ' 均已' : ' 已') + (o.auto ? '自动重启' : '恢复') : o.fixed ? ` ${o.n - o.fixed} 次未恢复` : ''));
 	const more = lines.length > 3 ? lines.length - 2 : 0;
-	const show = more ? lines.slice(0, 2).concat('还有 ' + more + ' 类问题') : lines;
+	const show = more ? lines.slice(0, 2).concat('另有 ' + more + ' 类异常') : lines;
 	show[0] = '近 7 天' + (/^[A-Za-z0-9]/.test(show[0]) ? ' ' : '') + show[0];
 	return show.map(esc).join('<br>');
 }
@@ -1946,21 +1946,21 @@ const ntCatOf = (x) => (x.c === 'ann' || x.ic === 'ann' ? 'ann' : x.fb || x.c ==
 function ntPending(all, mg, seen) {
 	const d = NT.d || {}, ack = (d.seen && d.seen.ack) || [], out = [];
 	// 还没恢复的问题（一天以内、最新一条是出问题）
-	for (const x of Object.values(mg.open)) if (x.lvl === 'err' && Date.now() - x.t < 864e5) out.push({ k: x.k, ic: 'sys', col: 'red', title: ntLabel(x) + '，还没恢复', body: x.title, btns: [['wd', '看断线记录', 1]] });
+	for (const x of Object.values(mg.open)) if (x.lvl === 'err' && Date.now() - x.t < 864e5) out.push({ k: x.k, ic: 'sys', col: 'red', title: ntLabel(x) + ' 未恢复', body: x.title, btns: [['wd', '查看断线记录', 1]] });
 	const u = all.find((x) => x.upd === 'router');
 	if (u && u.force) out.push({ k: u.k, ic: 'upd', col: 'red', tag: '强制更新', title: u.title, body: ntFirst(u.body), btns: [['upd', '一键更新', 1], ['updinfo', '更新内容']] });
-	for (const x of all.filter((y) => y.imp && !ack.includes(y.ann.id) && Date.now() - y.t < 30 * 864e5 && !(ntAnnOld(y.ann) && !((d.seen && d.seen.pop) || []).includes(y.ann.id)))) out.push({ k: x.k, ic: 'ann', col: 'orange', tag: '重要', title: x.title, body: x.body, ann: x.ann, btns: [['annfull', '看全文'], ['ack', '知道了']] });
+	for (const x of all.filter((y) => y.imp && !ack.includes(y.ann.id) && Date.now() - y.t < 30 * 864e5 && !(ntAnnOld(y.ann) && !((d.seen && d.seen.pop) || []).includes(y.ann.id)))) out.push({ k: x.k, ic: 'ann', col: 'orange', tag: '重要', title: x.title, body: x.body, ann: x.ann, btns: [['annfull', '查看全文'], ['ack', '知道了']] });
 	if (u && !u.force) out.push({ k: u.k, ic: 'upd', col: 'blue', title: u.title, body: ntFirst(u.body), btns: [['upd', '一键更新', 1], ['updinfo', '更新内容']] });
 	const fbs = new Map();
 	for (const x of all) if (x.fb && x.t > seen && !fbs.has(x.fb)) fbs.set(x.fb, x);
 	for (const x of fbs.values()) out.push({ k: x.k, ic: 'fb', col: x.lvl === 'err' ? 'red' : 'green', title: x.title, body: x.body, fb: x.fb, btns: [['fb', '查看回复']] });
 	const c = all.find((x) => x.go === 'chat');
-	if (c) out.push({ k: c.k, ic: 'chat', col: 'green', title: c.title, body: c.body, btns: [['chat', '去看看']] });
+	if (c) out.push({ k: c.k, ic: 'chat', col: 'green', title: c.title, body: c.body, btns: [['chat', '查看']] });
 	const a = all.find((x) => x.upd === 'app');
-	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '怎么更新']] });
+	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '更新方法']] });
 	// 12/06 面板文件被改过：一直挂在待处理里，修好了（看门狗下次核对对上了）才消失
 	const fs = NT.d && NT.d.files;
-	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被改过：' + filesNames(fs.files, 3), body: '出了怪问题可以换回原版 改过的会先存起来', btns: [['repair', '修复面板', 1], ['filesinfo', '是哪些']] });
+	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被修改 ' + filesNames(fs.files, 3), body: '恢复原版可解决异常 修改过的文件自动备份', btns: [['repair', '修复面板', 1], ['filesinfo', '查看设备']] });
 	return out;
 }
 const ntFirst = (t) => String(t || '').split('\n').map((l) => l.replace(/^[\s•\-*·]+/, '').trim()).filter(Boolean)[0] || '';
@@ -1974,7 +1974,7 @@ function ntRender() {
 	const bad = pend.find((x) => x.ic === 'sys');
 	$('ntHead').textContent = bad ? bad.title : '运行正常';
 	$('ntSum').innerHTML = ntSummary(wk.probs, mg.list);
-	$('ntStrip').innerHTML = `<div class="ntbars">${wk.days.map((x) => `<button class="${x.lv}" data-day="${esc(x.day)}" aria-label="${esc(x.name)}：${x.lv === 'e' ? '断电或断网' : x.lv === 'w' ? '出过问题' : '正常'}"></button>`).join('')}</div><div class="ntdays">${wk.days.map((x, i) => `<span${i === 6 ? ' class="now"' : ''}>${esc(x.name)}</span>`).join('')}</div>`;
+	$('ntStrip').innerHTML = `<div class="ntbars">${wk.days.map((x) => `<button class="${x.lv}" data-day="${esc(x.day)}" aria-label="${esc(x.name)} ${x.lv === 'e' ? '断电或断网' : x.lv === 'w' ? '有异常' : '正常'}"></button>`).join('')}</div><div class="ntdays">${wk.days.map((x, i) => `<span${i === 6 ? ' class="now"' : ''}>${esc(x.name)}</span>`).join('')}</div>`;
 	const cu = +(d.chat && d.chat.uu) || 0, fu = pend.filter((x) => x.fb).length;
 	$('ntChatN').textContent = cu > 99 ? '99+' : cu; $('ntChatN').classList.toggle('hidden', !cu);
 	$('ntFbN').textContent = fu; $('ntFbN').classList.toggle('hidden', !fu);
@@ -1992,10 +1992,10 @@ function ntRender() {
 	const list = mg.list.filter((x) => !pk.has(x.k) && !x.upd && x.go !== 'chat' && fOk(x)), lim = 60 + NT.more;
 	const opened = new Set([...box.querySelectorAll('.ntev.open')].map((x) => x.dataset.k));
 	const warn = [];
-	if (d.annFail) warn.push('暂时连不上官网，公告是上次取到的');
-	if (!noCloud() && cloudErr) warn.push('云端的记录读不到（' + cloudErr + '）');
-	let html = warn.length ? `<div class="notice w" style="margin-top:14px">${esc(warn.join('；'))}</div>` : '';
-	if (!list.length) html += pend.length ? '' : `<section class="card ntempty" style="margin-top:14px">${ntSvg(F === 'ann' ? 'ann' : 'bell')}<b>${{ all: '还没有通知', ann: '还没有公告', sys: '路由器没有消息', fb: '还没有反馈' }[F]}</b></section>`;
+	if (d.annFail) warn.push('暂时无法连接官网 显示的是上次的公告');
+	if (!noCloud() && cloudErr) warn.push('读取云端记录失败（' + cloudErr + '）');
+	let html = warn.length ? `<div class="notice w" style="margin-top:14px">${esc(warn.join(' '))}</div>` : '';
+	if (!list.length) html += pend.length ? '' : `<section class="card ntempty" style="margin-top:14px">${ntSvg(F === 'ann' ? 'ann' : 'bell')}<b>${{ all: '暂无通知', ann: '暂无公告', sys: '暂无路由器消息', fb: '暂无反馈' }[F]}</b></section>`;
 	let cur = null, rows = [];
 	const tag = (x) => x.tag ? `<span class="nttag ${x.imp || x.c === 'ann' ? 'orange' : x.fb ? 'green' : 'gray'}">${esc(x.tag)}</span>` : '';
 	const flush = () => { if (rows.length) html += `<div class="ntday" data-day="${esc(cur)}">${esc(cur)}</div><section class="card ntl">${rows.join('')}</section>`; rows = []; };
@@ -2003,10 +2003,10 @@ function ntRender() {
 		const dd = ntDay(x.t); if (dd !== cur) { flush(); cur = dd; }
 		const isNew = x.t > seen, dot = x.lvl === 'info' && x.c !== 'sys' ? (x.c === 'ann' ? 'warn' : x.fb ? 'ok' : 'gray') : x.lvl;
 		const long = x.body && (x.body.length > 90 || x.body.split('\n').length > 3);
-		rows.push(`<div class="ntev${opened.has(x.k) ? ' open' : ''}${isNew ? ' new' : ''}${prev.size && !prev.has(x.k) && !first ? ' fresh' : ''}" data-k="${esc(x.k)}" role="button" tabindex="0"><span class="ntdot ${esc(dot)}"></span><div class="ntb"><b>${tag(x)}${esc(x.title)}</b>${x.body ? `<p>${esc(x.body)}</p>` : ''}${x.merged ? `<div class="ntmg"><span class="red">${ntHm(x.from)} ${NT_STOPW[x.kind] || '出问题'}</span><span class="green">${ntHm(x.to)} 恢复</span></div>` : ''}${x.ann && x.ann.files ? filesHtml(x.ann.files) : ''}${x.c === 'ann' && long ? `<span class="ntfull">${opened.has(x.k) ? '收起' : '看全文'}</span>` : ''}</div><span class="nttm">${esc(ntRel(x.t))}</span></div>`);
+		rows.push(`<div class="ntev${opened.has(x.k) ? ' open' : ''}${isNew ? ' new' : ''}${prev.size && !prev.has(x.k) && !first ? ' fresh' : ''}" data-k="${esc(x.k)}" role="button" tabindex="0"><span class="ntdot ${esc(dot)}"></span><div class="ntb"><b>${tag(x)}${esc(x.title)}</b>${x.body ? `<p>${esc(x.body)}</p>` : ''}${x.merged ? `<div class="ntmg"><span class="red">${ntHm(x.from)} ${NT_STOPW[x.kind] || '异常'}</span><span class="green">${ntHm(x.to)} 恢复</span></div>` : ''}${x.ann && x.ann.files ? filesHtml(x.ann.files) : ''}${x.c === 'ann' && long ? `<span class="ntfull">${opened.has(x.k) ? '收起' : '查看全文'}</span>` : ''}</div><span class="nttm">${esc(ntRel(x.t))}</span></div>`);
 	}
 	flush();
-	if (list.length > lim) html += `<button class="btn" data-ntmore style="width:100%;margin-top:12px">再看 ${Math.min(60, list.length - lim)} 条（共 ${list.length} 条）</button>`;
+	if (list.length > lim) html += `<button class="btn" data-ntmore style="width:100%;margin-top:12px">再显示 ${Math.min(60, list.length - lim)} 条（共 ${list.length} 条）</button>`;
 	box.innerHTML = html;
 	box._items = list.concat(pend);
 	box._pend = pendAll;
@@ -2019,7 +2019,7 @@ $('ntCats').onclick = (e) => { const b = e.target.closest('[data-ntc]'); if (!b 
 $('ntStrip').onclick = (e) => {
 	const b = e.target.closest('[data-day]'); if (!b) return;
 	const g = [...document.querySelectorAll('#ntList .ntday')].find((x) => x.dataset.day === b.dataset.day);
-	if (!g) return toast(b.dataset.day === '今天' ? '今天还没有记录' : b.dataset.day + '没有记录');
+	if (!g) return toast(b.dataset.day === '今天' ? '今天暂无记录' : b.dataset.day + '暂无记录');
 	g.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 };
 $('ntPin').onclick = async (e) => {
@@ -2032,7 +2032,7 @@ $('ntPin').onclick = async (e) => {
 	if (a === 'updinfo') return updSheet(false);
 	if (a === 'repair') return updStart(false, 'repair');
 	if (a === 'filesinfo') return repairSheet();
-	if (a === 'app') return toast('回到 App 首页（路由器列表），会提示一键更新');
+	if (a === 'app') return toast('回到 App 首页（路由器列表） 会提示一键更新');
 	if (a === 'fb') { FB_FOCUS = x.fb; return go('myfb'); }
 	if (a === 'chat') return go('chat');
 	if (a === 'annfull') return ntAnnView(x.ann);
@@ -2051,7 +2051,7 @@ $('ntList').onclick = (e) => {
 	if (x.go) return go(x.go);
 	if (x.c === 'ann' && x.ann) return ntAnnView(x.ann);
 	it.classList.toggle('open');
-	const f = it.querySelector('.ntfull'); if (f) f.textContent = it.classList.contains('open') ? '收起' : '看全文';
+	const f = it.querySelector('.ntfull'); if (f) f.textContent = it.classList.contains('open') ? '收起' : '查看全文';
 };
 for (const id of ['ntList']) $(id).onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ntev')) { e.preventDefault(); e.target.click(); } };
 $('bellBtn').onclick = () => go('notice');
@@ -2065,13 +2065,13 @@ function upPart(url, blob, onp) {
 		const x = new XMLHttpRequest(); x.open('PUT', url);
 		x.upload.onprogress = (e) => onp(e.loaded);
 		x.onload = () => { if (x.status === 200) return ok(); let m = ''; try { m = JSON.parse(x.responseText).error; } catch (e) {} no(Object.assign(new Error(m || '上传失败（' + x.status + '）'), { fatal: x.status === 400 || x.status === 403 })); };
-		x.onerror = () => no(new Error('网络断了，没传上'));
+		x.onerror = () => no(new Error('网络已断开 上传失败'));
 		x.send(blob);
 	});
 }
 async function upFile(f, ctx, onp) {
-	if (!f.size) throw new Error('这是个空文件');
-	if (f.size > FILE_MAX) throw new Error('太大了：最大 200MB');
+	if (!f.size) throw new Error('文件为空');
+	if (f.size > FILE_MAX) throw new Error('文件过大 最大 200MB');
 	const t = await P('chat', { op: 'up', name: f.name, size: f.size, type: f.type || '', ctx }, 30000);
 	let off = 0;
 	for (let k = 1; k <= t.n; k++) {
@@ -2091,14 +2091,14 @@ function attList(box, ctx, max) {
 	const L = [];
 	const draw = () => {
 		box.classList.toggle('hidden', !L.length);
-		box.innerHTML = L.map((a, i) => `<div class="att"><span class="ai">${IC_FILE}</span><div class="at"><b>${esc(a.f.name)}</b><small class="${a.err ? 'bad' : ''}">${a.err ? '没传上：' + esc(a.err) : a.id ? fmtSize(a.f.size) + ' · 传好了' : fmtSize(a.f.size) + ' · 正在上传 ' + Math.floor(a.p * 100) + '%'}</small>${a.id || a.err ? '' : `<div class="bar"><i style="width:${Math.floor(a.p * 100)}%"></i></div>`}</div><button type="button" data-rm="${i}" aria-label="不发这个文件">×</button></div>`).join('');
+		box.innerHTML = L.map((a, i) => `<div class="att"><span class="ai">${IC_FILE}</span><div class="at"><b>${esc(a.f.name)}</b><small class="${a.err ? 'bad' : ''}">${a.err ? '上传失败 ' + esc(a.err) : a.id ? fmtSize(a.f.size) + ' · 已上传' : fmtSize(a.f.size) + ' · 正在上传 ' + Math.floor(a.p * 100) + '%'}</small>${a.id || a.err ? '' : `<div class="bar"><i style="width:${Math.floor(a.p * 100)}%"></i></div>`}</div><button type="button" data-rm="${i}" aria-label="移除文件">×</button></div>`).join('');
 	};
 	box.onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) { const a = L[+b.dataset.rm]; if (a) a.gone = true; L.splice(+b.dataset.rm, 1); draw(); } };
 	return {
 		add(files) {
 			for (const f of [...files]) {
 				if (L.length >= max) { toast('一次最多 ' + max + ' 个文件', true); break; }
-				if (f.size > FILE_MAX) { toast('「' + f.name + '」太大了：最大 200MB', true); continue; }
+				if (f.size > FILE_MAX) { toast('「' + f.name + '」过大 最大 200MB', true); continue; }
 				const a = { f, p: 0, id: '', err: '' }; L.push(a);
 				a.job = upFile(f, ctx, (p) => { a.p = p; draw(); }).then((r) => { a.id = r.id; draw(); }, (e) => { a.err = e.message; draw(); });
 			}
@@ -2122,7 +2122,7 @@ function filesHtml(fs) {
 		if (f.k === 'img') return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(f.name)}" loading="lazy"></a><a class="fcap" href="${dl}" target="_blank" rel="noopener">${esc(f.name)} · 下载</a>`;
 		if (f.k === 'video') return `<video src="${u}" controls preload="metadata" playsinline></video><a class="fcap" href="${dl}" target="_blank" rel="noopener">${esc(f.name)} · ${fmtSize(f.size)} · 下载</a>`;
 		if (f.k === 'audio') return `<audio src="${u}" controls preload="none"></audio><a class="fcap" href="${dl}" target="_blank" rel="noopener">${esc(f.name)} · 下载</a>`;
-		return `<a class="ff" href="${dl}" target="_blank" rel="noopener">${IC_FILE}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · 点一下下载</small></span></a>`;
+		return `<a class="ff" href="${dl}" target="_blank" rel="noopener">${IC_FILE}<span><b>${esc(f.name)}</b><small>${fmtSize(f.size)} · 点按下载</small></span></a>`;
 	}).join('') + '</div>';
 }
 
@@ -2160,14 +2160,14 @@ const chTime = (t) => new Date(t).toLocaleTimeString('zh-CN', { hour12: false, h
 function chRender(scroll) {
 	const box = $('chList'); if (!box) return;
 	const nearBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 140;
-	$('chSub').textContent = CH.blocked ? '暂时不能发消息' : CH.hosted ? '直接跟开发这个面板的人对话' : '自建版也能用：第一次发消息时自动建立对话';
-	$('chNote').textContent = CH.err ? '连不上：' + CH.err : CH.blocked ? '暂时不能发消息了，有问题可以在官网报告问题' : CH.hosted ? '开发者回复后会推送到手机' : '开发者回复后，路由器会在半小时内推送到手机';
+	$('chSub').textContent = CH.blocked ? '暂时不能发送消息' : CH.hosted ? '直接联系面板开发者' : '自建版首次发送消息时自动建立对话';
+	$('chNote').textContent = CH.err ? '无法连接 ' + CH.err : CH.blocked ? '暂时不能发送消息 请在官网报告问题' : CH.hosted ? '开发者回复后会推送到手机' : '开发者回复后 路由器在半小时内推送到手机';
 	$('chSend').disabled = CH.blocked; $('chText').disabled = CH.blocked; $('chImgBtn').disabled = CH.blocked;
 	$('chAttBtn').classList.toggle('hidden', !(CH.files || (SVC && SVC.files))); $('chAttBtn').disabled = CH.blocked;
 	const all = [...CH.msgs, ...CH.pend];
 	if (!all.length) {
 		CH.html = '';
-		box.innerHTML = `<div class="chempty">${CH.none || !CH.msgs.length ? '还没有消息。有什么想问的，直接写下来发送就行。' : ''}<div class="chips" style="margin-top:12px">${['面板打不开了', '安装失败了', '想要一个新功能', '某个提示看不懂'].map((x) => `<button class="chip" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+		box.innerHTML = `<div class="chempty">${CH.none || !CH.msgs.length ? '暂无消息 输入内容后发送' : ''}<div class="chips" style="margin-top:12px">${['面板无法打开', '安装失败', '建议新功能', '提示看不懂'].map((x) => `<button class="chip" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
 		return;
 	}
 	let html = '', day = '', prev = null;
@@ -2177,8 +2177,8 @@ function chRender(scroll) {
 		const first = !prev || prev.f !== m.f || !!prev.auto !== !!m.auto; prev = m;
 		const me = m.f === 'u';
 		if (m.rc) { html += `<div class="chrc">${me ? '你' : esc(devN)}撤回了一条消息</div>`; prev = null; continue; }
-		const img = m.img ? (m.local || CH.imgs[m.s] ? `<img src="${esc(m.local || CH.imgs[m.s])}" alt="图片" data-big="${m.s || ''}">` : `<span class="imgph" data-load="${m.s}">点开看图片</span>`) : '';
-		const st = m.pending ? '<div class="chmeta">发送中…</div>' : m.fail ? `<div class="chmeta bad" data-retry="${m.id}">没发出去：${esc(m.fail)} · 点这里重发</div>` : `<div class="chmeta">${chTime(m.t)}${me && CH.adminSeen >= m.s ? ' · 开发者已读' : ''}${me && m.s && Date.now() - m.t < 115e3 ? `<button type="button" class="chrcb" data-rcl="${m.s}">撤回</button>` : ''}</div>`;
+		const img = m.img ? (m.local || CH.imgs[m.s] ? `<img src="${esc(m.local || CH.imgs[m.s])}" alt="图片" data-big="${m.s || ''}">` : `<span class="imgph" data-load="${m.s}">点按查看图片</span>`) : '';
+		const st = m.pending ? '<div class="chmeta">发送中…</div>' : m.fail ? `<div class="chmeta bad" data-retry="${m.id}">发送失败 ${esc(m.fail)} · 点按重新发送</div>` : `<div class="chmeta">${chTime(m.t)}${me && CH.adminSeen >= m.s ? ' · 开发者已读' : ''}${me && m.s && Date.now() - m.t < 115e3 ? `<button type="button" class="chrcb" data-rcl="${m.s}">撤回</button>` : ''}</div>`;
 		const who = !first ? '' : me ? (CH.me ? `<div class="chwho">${avHtml(CH.me)}<span>${esc(meName(CH.me))}</span></div>` : '') : `<div class="chwho">${m.auto ? '' : avHtml(CH.dev || { name: devN })}<span>${m.auto ? '自动回复' : esc(devN)}</span></div>`;
 		html += `<div class="chrow${me ? ' me' : ''}">${who}<div class="chbub">${img}${filesHtml(m.files)}${m.x ? esc(m.x) : ''}</div>${st}</div>`;
 	}
@@ -2222,11 +2222,11 @@ $('chAttBtn').onclick = () => $('chAny').click();
 $('chAny').onchange = () => { const fs = $('chAny').files; if (fs && fs.length) CHA.add(fs); $('chAny').value = ''; };
 $('chSend').onclick = async () => {
 	const x = $('chText').value.trim(), img = CH.img;
-	if (CHA.busy()) return toast('文件还在上传，传完再发');
-	if (CHA.bad()) return toast('有文件没传上：点 × 去掉它再发', true);
+	if (CHA.busy()) return toast('文件正在上传 完成后再发送');
+	if (CHA.bad()) return toast('有文件未上传 请点按 × 移除后发送', true);
 	const files = CHA.ids(), names = CHA.names();
-	if (!x && !img && !files.length) return toast('写点什么再发吧');
-	if (/(密码|password|passwd)\s*[:：=]\s*\S{4,}|ss:\/\/|vmess:\/\/|trojan:\/\/|vless:\/\//i.test(x) && !confirm('看起来里面有密码或节点链接，开发者不需要这些。确定要发吗？')) return;
+	if (!x && !img && !files.length) return toast('请输入内容');
+	if (/(密码|password|passwd)\s*[:：=]\s*\S{4,}|ss:\/\/|vmess:\/\/|trojan:\/\/|vless:\/\//i.test(x) && !confirm('内容可能包含密码或节点链接 确认发送？')) return;
 	$('chText').value = ''; chGrow(); CH.img = ''; $('chPre').classList.add('hidden'); CHA.clear();
 	chSend(x, img, files, names);
 };
@@ -2255,13 +2255,13 @@ async function fbCheck() {
 	if (popBusy()) { FB_WAIT = true; return; }
 	const when = (t) => new Date(t).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 	const stage = Math.max(x.stage || (x.done || x.nofix ? 3 : 1), x.reply ? 2 : 1);
-	modal(`<div class="sheethead"><h3>${x.done ? '你反馈的问题修好了' : x.nofix ? '你反馈的问题暂时没法修复' : x.reply ? '你的反馈有新的说明' : '开发人员已收到你的反馈'}</h3></div>
+	modal(`<div class="sheethead"><h3>${x.done ? '你反馈的问题已修复' : x.nofix ? '你反馈的问题暂时无法修复' : x.reply ? '你的反馈有新的说明' : '开发人员已收到你的反馈'}</h3></div>
 	<div class="cscroll">
-	<p class="muted" style="font-size:13px;margin:0">${esc(when(x.at))} 发的反馈</p>
+	<p class="muted" style="font-size:13px;margin:0">${esc(when(x.at))} 提交的反馈</p>
 	${fbSteps(stage, !!x.nofix)}
 	${x.reply ? `<p class="muted" style="font-size:13px;margin:12px 0 6px">${x.nofix ? '开发者说明的原因' : '开发者的说明'}</p><div class="notice"><div data-txt style="white-space:pre-wrap;line-height:1.65;max-height:9.9em;overflow:hidden">${esc(x.reply)}</div></div><button class="btn sm hidden" data-more style="margin-top:8px">查看全部</button>` : ''}
 	${fbCodeRow(x.code)}
-	${x.done ? '<p class="muted" style="font-size:13px;margin:10px 0 0">如果还有问题，在「系统操作 → 问题反馈」里再发一次就行。</p>' : x.nofix ? '<p class="muted" style="font-size:13px;margin:10px 0 0">以后情况有变化，可以在「系统操作 → 问题反馈」里再发一次。</p>' : ''}</div>
+	${x.done ? '<p class="muted" style="font-size:13px;margin:10px 0 0">仍有问题时 请在「系统操作 → 问题反馈」中重新提交</p>' : x.nofix ? '<p class="muted" style="font-size:13px;margin:10px 0 0">如有变化 请在「系统操作 → 问题反馈」中重新提交</p>' : ''}</div>
 	<div class="cfoot">	<div class="btngrid"><button class="btn" data-track>查看完整记录</button><button class="btn primary" data-v="close">知道了</button></div></div>`,
 	(m, close) => {
 		m.dataset.fbr = 1; fbCodeBind(m, x.code, close);
@@ -2278,24 +2278,24 @@ async function fbCheck() {
    被改过的由路由器的看门狗每小时核对一次（cmcp-files），这里只看上次的结果 */
 const filesNames = (l, n) => { const a = (l || []).map((x) => String(x.f || '').split('/').pop()); return a.slice(0, n).join('、') + (a.length > n ? ' 等 ' + a.length + ' 个' : ''); };
 async function filesGet() { try { const f = await P('files_state', {}, 15000); if (NT.d) NT.d.files = f; filesLabel(f); return f; } catch (e) { return (NT.d && NT.d.files) || { n: 0, files: [], kept: [] }; } }
-function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f && f.n ? f.n + ' 个文件被改过' : ''; }
+function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f && f.n ? f.n + ' 个文件被修改' : ''; }
 async function repairSheet() {
 	const f = await filesGet();
-	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '被删了' : '改过'}</b></div>`;
+	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '已删除' : '改过'}</b></div>`;
 	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
-	${f.n ? `<p class="muted" style="margin:0 0 8px">面板自己的程序被改过 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '查的' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板的程序都是原版' : '还没核对过，路由器每小时查一次'}</p>`}
-	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">存过的改动 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''}：/etc/claude-mcp/modified/</div>` : ''}
+	${f.n ? `<p class="muted" style="margin:0 0 8px">面板程序被修改 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '查的' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板程序均为原版' : '未核对 路由器每小时检查一次'}</p>`}
+	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">已保存的修改 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''} /etc/claude-mcp/modified/</div>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-go>修复面板</button></div>`,
 	(m, close) => { m.querySelector('[data-go]').onclick = () => { close(null); updStart(false, 'repair'); }; });
 }
 const UPD_STEPS = [['downloading', '下载新版安装包'], ['installing', '安装（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
 // 12/06 修复面板：跟一键更新同一套进度，只是装回现在这个版本的原版（cmcp-update start repair）
-const REP_STEPS = [['downloading', '下载原版安装包'], ['installing', '换回原版（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
+const REP_STEPS = [['downloading', '下载原版安装包'], ['installing', '恢复原版（保留所有设置）'], ['check', '重新启动面板服务'], ['done', '完成']];
 async function updStart(noConfirm, channel, vp) {
 	const rep = channel === 'repair';
 	if (!UPD) await updCheck(true);
-	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '面板程序换回 v' + (UPD?.cur || f.ver || '现在版本的') + ' 原版 再装回补丁' + (f.n ? '\n被改过的：' + filesNames(f.files, 3) + '\n改过的那份先存到 /etc/claude-mcp/modified/' : '') + '\n设置都保留 面板会断开 10–30 秒 不会断网', '开始修复'))) return; }
-	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置都保留；面板会断开 10–30 秒，不会断网。', '开始更新'))) return;
+	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '面板程序恢复到 v' + (UPD?.cur || f.ver || '当前版本的') + ' 原版 并重新安装补丁 ' + (f.n ? '\n被修改的文件 ' + filesNames(f.files, 3) + '\n修改过的文件保存到 /etc/claude-mcp/modified/' : '') + '\n设置全部保留 面板断开 10–30 秒 不断网', '开始修复'))) return; }
+	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置全部保留\n面板断开 10–30 秒 不断网', '开始更新'))) return;
 	// #96 开发者推的版本：告诉官网「主人点了装」，路由器装推的那个版本（照样验签）
 	try { if (vp) { await P('vpush_answer', { id: vp.id, ok: true }, 30000); if (UPD) UPD.vpush = null; } else await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }
 	let lost = 0, t0 = Date.now(), fin = false;
@@ -2317,16 +2317,16 @@ async function updStart(noConfirm, channel, vp) {
 		};
 		const poll = async () => {
 			if (fin) return;
-			if (Date.now() - t0 > 6 * 60e3) return end(false, '还没更新完：过几分钟刷新面板看看版本号；如果一直这样，用安装命令手动升级。');
+			if (Date.now() - t0 > 6 * 60e3) return end(false, '更新尚未完成 请几分钟后刷新面板查看版本号\n仍未更新时 请使用安装命令手动升级');
 			try {
 				const s = await P('update_status', {}, 8000);
 				lost = 0;
-				if (s.state === 'done') return end(true, s.msg + (rep ? '。点「完成」刷新面板。' : '。点「完成」刷新面板，就是新版了。'));
+				if (s.state === 'done') return end(true, s.msg + (rep ? ' 点按「完成」刷新面板' : ' 点按「完成」刷新面板后使用新版'));
 				if (s.state === 'rolledback' || s.state === 'failed') return end(false, s.msg);
 				draw(s.state, s.msg || '');
 			} catch (e) {
 				lost++;
-				draw('installing', '面板服务正在重启，马上回来…', true);
+				draw('installing', '面板服务正在重启…', true);
 			}
 			setTimeout(poll, 2000);
 		};
@@ -2337,16 +2337,16 @@ async function updStart(noConfirm, channel, vp) {
 
 // 换一把新的登录密钥：这台手机自动换成新的；其他手机、AI 连接器要重新填
 async function rotateKey() {
-	if (!(await confirmBox('换一把新的登录密钥', '换了之后：\n· 旧的登录地址马上作废，谁拿到旧地址都进不来\n· 已经登录的手机（包括这台）用的是各自的钥匙，不受影响；不认识的手机在下面「登录着的设备」里移除\n· 用「AI 连接器地址」加的 AI 连接器不受影响；用旧登录地址加的要换', '换新密钥', true))) return;
+	if (!(await confirmBox('更换登录密钥', '更换后\n· 旧的登录地址立即失效\n· 已登录的手机（包括这台）使用各自的钥匙 不受影响 不认识的手机请在下方「登录着的设备」中移除\n· 用「AI 连接器地址」添加的 AI 连接器不受影响 用旧登录地址添加的需要更换', '更换密钥', true))) return;
 	let r;
 	try { r = await secP('rotate_key', { confirm: 'ROTATE' }, 30000); } catch (e) { return toast(e.message, true); }
-	// 6.0：手机用的是自己的钥匙，换登录密钥不影响这台手机，新密钥也不存在手机上
+	// 6.0：手机用的是自己的钥匙，更换登录密钥不影响这台手机，新密钥也不存在手机上
 	const login = location.origin + '/cgi-bin/mcp/' + r.token;
-	modal(`<div class="sheethead"><h3>已换成新密钥</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px">旧的登录地址已经作废。这是新的登录地址，点一下显示：</p>
-	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(login)}<span>点一下显示</span></div>
-	${r.selfcloud ? '<div class="notice w" style="margin-top:12px">你用的是自建完整版：还要把 Cloudflare Worker 的密钥 <b>PANEL_TOKEN</b> 换成新的登录密钥（地址最后那一串），不然推送和云端备份会连不上。</div>' : ''}
-	<div class="notice" style="margin-top:12px">已经登录的手机照常能用。以后添加新手机用「我的主页 → 敏感信息 → 添加新手机」扫码。AI 应用里如果用的是旧的登录地址，换成「AI 连接器地址」。</div>
+	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm" data-v="close">关闭</button></div>
+	<p class="muted" style="margin:0 0 10px">旧的登录地址已失效 新的登录地址点按显示 </p>
+	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(login)}<span>点按显示</span></div>
+	${r.selfcloud ? '<div class="notice w" style="margin-top:12px">自建完整版还需要将 Cloudflare Worker 的密钥 <b>PANEL_TOKEN</b> 更换为新的登录密钥（地址最后一段） 否则推送和云端备份无法连接</div>' : ''}
+	<div class="notice" style="margin-top:12px">已登录的手机不受影响\n添加新手机请在「我的主页 → 敏感信息 → 添加新手机」扫码\nAI 应用使用旧的登录地址时 请更换为「AI 连接器地址」</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制新地址</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(login); });
 }
@@ -2356,14 +2356,14 @@ const ymd = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10);
 let SVC = null;
 // 按上次记下的到期时间判断：托管服务是不是已经到期（到期后专属网址暂停，面板连不上路由器）
 const svcExpired = () => !!(SVC && SVC.hosted && SVC.exp && SVC.exp <= Date.now());
-const SVC_EXP_MSG = () => '托管服务 ' + ymd(SVC.exp) + ' 到期，专属网址暂停了，所以连不上路由器；家里上网和路由器上的设置都不受影响。去官网账号页点「申请续期」填个表，审核通过后马上恢复，不用重装（刚续过的话，等一两分钟再刷新）。';
+const SVC_EXP_MSG = () => '托管服务 ' + ymd(SVC.exp) + ' 到期 专属网址已暂停 无法连接路由器 家里上网和路由器的设置不受影响\n请在官网账号页点按「申请续期」 审核通过后自动恢复 无需重装\n刚续期时请 1–2 分钟后刷新';
 function svcRender() {
 	const s = SVC;
 	if (!s || !s.hosted) { $('mSvc').classList.add('hidden'); return; }
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
 	const warn = s.exp && left <= 3;
 	$('mSvc').classList.toggle('hidden', !warn);
-	if (warn) { $('mSvcT').textContent = left <= 0 ? '托管服务已到期' : '托管服务还剩 ' + left + ' 天到期'; $('mSvcD').textContent = left <= 0 ? SVC_EXP_MSG() : '到期时间 ' + ymd(s.exp) + '。去官网账号页点「申请续期」填个表，审核通过自动续上，不用重装'; }
+	if (warn) { $('mSvcT').textContent = left <= 0 ? '托管服务已到期' : '托管服务剩余 ' + left + ' 天到期'; $('mSvcD').textContent = left <= 0 ? SVC_EXP_MSG() : '到期时间 ' + ymd(s.exp) + '\n请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装'; }
 }
 /* ---------- 我的主页（5.2）：我是谁、托管服务、这台路由器、家人（主账号 / 子账号）、敏感信息（要邮箱验证码）、操作记录、我的反馈 ---------- */
 let ME = null;
@@ -2372,11 +2372,11 @@ const AV_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 function avHtml(p, cls) { const a = p && p.avatar && AV_RE.test(p.avatar) ? p.avatar : ''; const n = (p && (p.name || (p.email || '').split('@')[0])) || '?'; return `<span class="av${a ? ' img' : ''}${cls ? ' ' + cls : ''}"${a ? ` style="background-image:url('${a}')"` : ''}>${a ? '' : esc(n.trim().slice(0, 1))}</span>`; }
 function avPaint(el, p) { if (!el) return; const a = p && p.avatar && AV_RE.test(p.avatar) ? p.avatar : ''; el.classList.toggle('img', !!a); el.style.backgroundImage = a ? `url('${a}')` : ''; el.textContent = a ? '' : ((p && (p.name || (p.email || '').split('@')[0])) || '?').trim().slice(0, 1); }
 const meName = (p) => (p && (p.name || (p.email || '').split('@')[0])) || '';
-const PERM_N = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '看和管所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
+const PERM_N = { msg: '反馈和联系开发者', node: '切换节点', speed: '测速', parent: '家长控制', alldev: '查看和管理所有设备', proxy: '代理设置', net: '完全控制', sys: '系统操作', usage: '上网统计' };
 // 6.1 上网统计给家人看哪些设备（用户 11/30 18:22、18:26）：他自己的、全家的、主账号勾的那几台
-const US_M = [['own', '他的设备'], ['all', '全家'], ['pick', '选设备']];
-const TPLS = { look: ['只看', ['msg']], family: ['家人', ['msg', 'node', 'speed']], most: ['几乎全部', ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'sys']] };
-// 6.0 第 17 项：模板名不看「看和管所有设备」（家人列表里另外写「所有设备 / 只管自己的设备」）
+const US_M = [['own', '他的设备'], ['all', '全家'], ['pick', '选择设备']];
+const TPLS = { look: ['仅查看', ['msg']], family: ['家人', ['msg', 'node', 'speed']], most: ['几乎全部', ['msg', 'node', 'speed', 'parent', 'alldev', 'proxy', 'sys']] };
+// 6.0 第 17 项：模板名不看「查看和管理所有设备」（家人列表里另外写「所有设备 / 只管自己的设备」）
 const tplKey = (p) => (p || []).filter((k) => k !== 'alldev' && k !== 'usage').slice().sort().join();
 // 安全加固（第二轮）：「完全控制」能在路由器上以 root 运行任何东西（原版后台、OpenClash 自定义脚本和覆写、恢复备份），有了就跟主账号一样；「几乎全部」不含它
 const PERM_RISK = ['net'];
@@ -2384,14 +2384,14 @@ const PERM_RISK = ['net'];
 async function mpRiskOk(perms, old, who) {
 	const add = PERM_RISK.filter((k) => perms.includes(k) && !(old || []).includes(k));
 	if (!add.length) return true;
-	return confirmBox('给' + (who ? '「' + who + '」' : '他') + '完全控制？', '有「完全控制」的人能进路由器原版后台、改 OpenClash 运行的脚本、恢复备份，能做主账号能做的一切，而且收回权限以后也可能留下自己的改动。只给完全信任的家人。', '确定给', true);
+	return confirmBox('给' + (who ? '「' + who + '」' : '他') + '允许完全控制？', '拥有「完全控制」的人可以进入路由器原版后台、修改 OpenClash 脚本、恢复备份 权限与主账号相同\n收回权限后 他的修改可能仍然保留\n仅授权给完全信任的家人', '确认授权', true);
 }
 const tplName = (perms) => { const k = Object.keys(TPLS).find((t) => tplKey(TPLS[t][1]) === tplKey(perms)); return k ? TPLS[k][0] : '自定义'; };
 function meRender() {
 	const p = ME && ME.me, on = !!(SVC && SVC.hosted && p);
 	// 侧边栏的「我的主页」谁都有：没有官网账号的（自建版、应急登录）里面只有这台路由器的敏感信息
 	$('sideMe').classList.toggle('hidden', !token);
-	if (!on) { avPaint($('sideMeAv'), { name: '我' }); $('sideMeName').textContent = '我的主页'; $('sideMeSub').textContent = '敏感信息（要验证）'; return; }
+	if (!on) { avPaint($('sideMeAv'), { name: '我' }); $('sideMeName').textContent = '我的主页'; $('sideMeSub').textContent = '敏感信息（需验证）'; return; }
 	avPaint($('sideMeAv'), p); $('sideMeName').textContent = meName(p); $('sideMeSub').textContent = '我的主页 · 官网账号';
 }
 async function meLoad(force) {
@@ -2418,7 +2418,7 @@ function resendTick() {
 	clearInterval(rsTimer);
 	const upd = () => {
 		const l = resendLeft(), bs = document.querySelectorAll('[data-resend]');
-		bs.forEach((b) => { if (b.querySelector('.spin')) return; b.disabled = l > 0; b.textContent = l > 0 ? '重新发一个（' + l + ' 秒后）' : '没收到？重新发一个'; });
+		bs.forEach((b) => { if (b.querySelector('.spin')) return; b.disabled = l > 0; b.textContent = l > 0 ? '重新发送（' + l + ' 秒后）' : '未收到？重新发送'; });
 		if (!l || !bs.length) clearInterval(rsTimer);
 	};
 	rsTimer = setInterval(upd, 1000); upd();
@@ -2428,15 +2428,15 @@ const tfOn = () => !!(ME && ME.me && ME.me.totp);
 function codeHtml(email) {
 	const s = sentGet();
 	// 开了两步验证的：直接输验证器上的 6 位数字，不用等邮件
-	if (!s && CODE.tf) return `<div class="mpcode"><p class="mphint muted">打开手机上的验证器 App，输「路由器面板」下面现在显示的 6 位数字</p>
+	if (!s && CODE.tf) return `<div class="mpcode"><p class="mphint muted">打开手机上的验证器 App 输入「路由器面板」下显示的 6 位数字</p>
 	<input class="input nccode" data-code inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" aria-label="验证器上的 6 位数字">
 	<button class="btn primary" data-ok style="width:100%;margin-top:10px">确认</button>
-	<button class="btn" data-send style="width:100%;margin-top:8px">改成发验证码到邮箱</button></div>`;
-	if (!s) return `<button class="btn primary" data-send style="width:100%">发验证码到 ${esc(email || '我的邮箱')}</button>${tfOn() ? '<button class="btn" data-tf style="width:100%;margin-top:8px">用验证器 App 上的码</button>' : ''}`;
-	return `<div class="mpcode"><p class="mphint muted">验证码发到了 ${esc(s.mail || email || '你的邮箱')}，10 分钟内有效</p>
+	<button class="btn" data-send style="width:100%;margin-top:8px">改用邮箱验证码</button></div>`;
+	if (!s) return `<button class="btn primary" data-send style="width:100%">发送验证码到 ${esc(email || '我的邮箱')}</button>${tfOn() ? '<button class="btn" data-tf style="width:100%;margin-top:8px">使用验证器 App</button>' : ''}`;
+	return `<div class="mpcode"><p class="mphint muted">验证码已发送到 ${esc(s.mail || email || '你的邮箱')} 10 分钟内有效</p>
 	<input class="input nccode" data-code inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" aria-label="验证码">
 	<button class="btn primary" data-ok style="width:100%;margin-top:10px">确认</button>
-	<button class="btn" data-send data-resend style="width:100%;margin-top:8px">没收到？重新发一个</button></div>`;
+	<button class="btn" data-send data-resend style="width:100%;margin-top:8px">未收到？重新发送</button></div>`;
 }
 // 发验证码：官网没开邮件服务时直接确认（返回 ok）；发出去了返回 sent；出错已经提示过，返回 undefined
 async function sudoSend(btn, want) {
@@ -2457,7 +2457,7 @@ async function sudoVerify(btn, code, want) {
 			sudoSet({ tok: x.sudo, exp: x.exp }); sentSet(null); CODE.tf = false;
 			return { ok: true, secret: x.secret };
 		} catch (e) { if (/过期/.test(e.message)) { sentSet(null); return { expired: true, msg: e.message }; } throw e; }
-	}, '核对中');
+	}, '正在核对');
 }
 // 绑定验证码这一块：输满 6 位自动确认（同一串不重复提交）；opts.done(结果) 确认成功后；opts.redraw(要不要聚焦) 发出 / 过期后重画
 function codeBind(root, opts) {
@@ -2499,8 +2499,8 @@ const codeFocus = (root) => setTimeout(() => { const i = root.querySelector('[da
 function needSudo(why) {
 	if (sudoOn()) return Promise.resolve(SUDO.tok);
 	const email = (ME && ME.me && ME.me.email) || '';
-	return modal(`<div class="sheethead"><h3>先确认是你本人</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 12px;line-height:1.7">${esc(why || '这个操作要先确认是你本人')}：${tfOn() ? '输验证器 App 上的 6 位数字，或者发一个验证码到你的官网账号邮箱' : '发一个验证码到你的官网账号邮箱，输进来就行'}。10 分钟内不用再输。</p>
+	return modal(`<div class="sheethead"><h3>请先验证身份</h3><button class="btn sm" data-v="close">关闭</button></div>
+	<p class="muted" style="margin:0 0 12px;line-height:1.7">${esc(why || '请先验证身份')}<br>${tfOn() ? '输入验证器 App 上的 6 位数字 或发送验证码到官网账号邮箱' : '发送验证码到官网账号邮箱后输入'} 10 分钟内无需再次输入</p>
 	<div data-cwrap>${codeHtml(email)}</div>`,
 	(m, close) => {
 		const w = m.querySelector('[data-cwrap]');
@@ -2512,14 +2512,14 @@ function needSudo(why) {
 async function famSudo(op, args, why) {
 	let tok = await needSudo(why); if (!tok) return null;
 	try { return await P('fam', { op, sudo: tok, ...args }, 30000); }
-	catch (e) { if (/确认是你本人/.test(e.message)) { sudoSet(null); tok = await needSudo(why); if (!tok) return null; return P('fam', { op, sudo: tok, ...args }, 30000); } throw e; }
+	catch (e) { if (/确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); tok = await needSudo(why); if (!tok) return null; return P('fam', { op, sudo: tok, ...args }, 30000); } throw e; }
 }
 /* 6.0 第 63 项：路由器上的钥匙（登录密钥、AI 连接器地址、平板网址、登录着的手机）只在「我的主页 → 敏感信息」里；
    路由器那边没确认本人就不给（凭证只认发给的这台手机）。有官网账号的用邮箱验证码；自建版、应急登录的用路由器后台密码 */
 async function secP(method, args, tmo) {
-	if (!sudoOn()) { toast('先在「我的主页 → 敏感信息」里验证是你本人', true); go('me'); throw new Error('要先确认是你本人'); }
+	if (!sudoOn()) { toast('请先在「我的主页 → 敏感信息」中验证身份', true); go('me'); throw new Error('请先验证身份'); }
 	try { return await P(method, { ...(args || {}), sudo: SUDO.tok }, tmo); }
-	catch (e) { if (/确认是你本人/.test(e.message)) { sudoSet(null); MP.sec = null; MP.devs = null; toast('验证过期了，再验证一次', true); go('me'); } throw e; }
+	catch (e) { if (/确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); MP.sec = null; MP.devs = null; toast('验证已过期 请重新验证', true); go('me'); } throw e; }
 }
 // 锁上：这台手机忘掉凭证，也让路由器作废它
 function sudoLock() { const t = SUDO && SUDO.tok; sudoSet(null); MP.sec = null; MP.devs = null; if (t) P('sudo_drop', { sudo: t }).catch(() => {}); }
@@ -2530,12 +2530,12 @@ function mpKeysHtml() {
 	const self = !isHosted(), ai = store.get('rp_ai') === '1', tab = !!(cinfo && cinfo.tablet);
 	const row = (k, t, d) => `<button class="file" data-mp="${k}" style="background:none;margin:4px 0"><div><b>${t}</b>${d ? `<span class="muted">${d}</span>` : ''}</div><span class="muted">›</span></button>`;
 	const lpw = store.get('rp_lpw') === '1';
-	return `<div class="mp-sub">这台路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录要输路由器后台密码', lpw ? '已开启' : '没开') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '备用设备网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '换登录密钥', '')}</section>`;
+	return `<div class="mp-sub">路由器的钥匙</div><section class="card list mp-keys" style="padding:4px 12px">${self ? row('kphone', '添加新手机', '') : ''}${self ? row('kpw', '登录验证后台密码', lpw ? '已开启' : '未开启') : ''}${ai ? row('kckey', 'AI 连接器地址', '') : ''}${tab ? row('ktab', '备用设备网址', '') : ''}${store.get('rp_ppp') !== '0' ? row('kppp', '宽带账号和密码', '') : ''}${row('krot', '更换登录密钥', '')}</section>`;
 }
 // 登录着的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
-	return `<div class="mp-sub">登录着的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读不到，稍后刷新再试</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用：' + (d.seen ? agoSec(d.seen) : '路由器重启后还没用过')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">没有记录</p>'}
-		${dl && dl.length > 1 ? '<button class="btn sm danger" data-mp="drmall" style="width:100%;margin-top:6px">除了这台，全部移除</button>' : ''}</section>
+	return `<div class="mp-sub">登录着的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启后未使用')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
+		${dl && dl.length > 1 ? '<button class="btn sm danger" data-mp="drmall" style="width:100%;margin-top:6px">移除其他全部手机</button>' : ''}</section>
 		<p class="mp-note" style="text-align:left;margin:7px 4px 0!important">${note}</p>`;
 }
 // 6.0 第 82 项：家里局域网直接打开的地址（连着家里 Wi-Fi 时用，不走外网）。点一下复制
@@ -2549,24 +2549,24 @@ function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证
 function mpLocalDraw() {
 	const box = $('meBox'), hosted = isHosted(), ver = sudoOn() && SUDO.kind === 'local';
-	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '你是在家里局域网直接登录的' : '你是用路由器终端的应急登录码进来的') + '，看不到官网账号的信息；从官网「我的路由器」点「打开面板」进来，这里会显示完整的主页。' : '这台路由器没有用官网账号。'}这里放着这台路由器的敏感信息，验证是你本人后才能看。</p></section>`;
+	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息\n从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}验证身份后查看这台路由器的敏感信息</p></section>`;
 	if (lanAddr() || edNow() || MP.tun) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}${tunRow()}</dl></section>`;
 	if (!ver) {
-		const L = [['登录密钥', hosted ? '换登录密钥' : '添加新手机的二维码、换登录密钥']];
-		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '能让 AI 控制路由器的地址']);
-		if (cinfo && cinfo.tablet) L.push(['备用设备网址', '报平安用的网址']);
-		L.push(['登录着的设备', '哪些手机能打开这个面板，不认识的马上移除']);
-		if (!hosted) L.push(['登录要输路由器后台密码', '开了以后光有登录地址进不来']);
-		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
-		<h3>输路由器后台密码验证</h3>
+		const L = [['登录密钥', hosted ? '更换登录密钥' : '添加新手机的二维码、更换登录密钥']];
+		if (store.get('rp_ai') === '1') L.push(['AI 连接器地址', '用于 AI 控制路由器的地址']);
+		if (cinfo && cinfo.tablet) L.push(['备用设备网址', '备用设备上报的网址']);
+		L.push(['登录着的设备', '可以打开面板的手机 不认识的请立即移除']);
+		if (!hosted) L.push(['登录验证后台密码', '开启后仅有登录地址无法登录']);
+		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
+		<h3>用路由器后台密码验证</h3>
 		<ul class="mp-lockl">${L.map((x) => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul>
 		<form data-pwf class="mp-pwf"><input class="input" type="password" data-pw autocomplete="current-password" placeholder="路由器后台密码" aria-label="路由器后台密码"><button class="btn primary" type="submit" data-pwok style="width:100%;margin-top:10px">确认</button></form>
-		<p class="mp-note">就是登录路由器原版后台（比如 192.168.1.1）用的密码，由路由器自己核对，面板不保存。验证一次，10 分钟内不用再输；输错 5 次锁 15 分钟。</p></section>`;
+		<p class="mp-note">登录路由器原版后台（如 192.168.1.1）的密码 由路由器核对 面板不保存\n验证后 10 分钟内无需再次输入 输错 5 次锁定 15 分钟</p></section>`;
 	} else {
 		const mins = Math.max(0, Math.ceil((SUDO.exp - Date.now()) / 1000));
-		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁上</span></div>`;
-		h += mpDevsHtml(MP.devs && MP.devs.list, hosted ? '这些手机能打开这个面板。不认识的马上移除：移除后它要从官网重新打开才能进来。' : '这些手机能打开这个面板，每台有自己的钥匙。不认识的马上移除：移除后它要重新打开登录地址才能进来；担心登录地址也泄露了，再换一下登录密钥。');
-		h += mpKeysHtml() + '<button class="btn" data-mp="lock" style="width:100%;margin-top:10px">现在锁上</button>';
+		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁定</span></div>`;
+		h += mpDevsHtml(MP.devs && MP.devs.list, hosted ? '这些手机可以打开面板\n移除后需要从官网重新打开' : '这些手机可以打开面板 每台有独立的钥匙\n移除后需要重新打开登录地址 登录地址可能泄露时 请同时更换登录密钥');
+		h += mpKeysHtml() + '<button class="btn" data-mp="lock" style="width:100%;margin-top:10px">立即锁定</button>';
 	}
 	if (h !== MP.h || !box.firstElementChild) { box.innerHTML = h; MP.h = h; }
 	const f = box.querySelector('[data-pwf]');
@@ -2580,14 +2580,14 @@ function mpLocalDraw() {
 			sudoSet({ tok: x.sudo, exp: x.exp, kind: 'local' });
 			MP.devs = await P('device_list', { sudo: x.sudo }).catch(() => null);
 			mpLocalDraw();
-		}, '核对中');
+		}, '正在核对');
 	};
 	clearInterval(mpTimer);
 	if (ver) mpTimer = setInterval(() => {
 		const el = $('mpLeft'); if (!el || page !== 'me') { clearInterval(mpTimer); return; }
 		const t = Math.ceil((SUDO.exp - Date.now()) / 1000);
 		if (t <= 0) { clearInterval(mpTimer); sudoLock(); mpLocalDraw(); return; }
-		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁上';
+		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁定';
 	}, 1000);
 }
 const MP = { sec: null, log: null, logAll: false, mem: null, devs: null, h: '', tun: null };
@@ -2623,7 +2623,7 @@ async function mpFetch() {
 async function loadMe(quiet) {
 	const my = ++mpSeq;
 	const why = () => (!SVC || !SVC.hosted ? 'nohost' : !store.get('rp_dev') || ME_ROLE.emerg ? 'emerg' : '');
-	const showWhy0 = () => mpEmpty(why() === 'nohost' ? '<section class="card empty">这台路由器没有用托管服务，没有官网账号信息。</section>' : '<section class="card empty" style="line-height:1.7">你是用路由器终端的应急登录码进来的，看不到官网账号的信息。<br>从官网「我的路由器」点「打开面板」进来以后，这里会显示你的主页。</section>');
+	const showWhy0 = () => mpEmpty(why() === 'nohost' ? '<section class="card empty">路由器未使用托管服务 没有官网账号信息</section>' : '<section class="card empty" style="line-height:1.7">当前使用路由器终端的应急登录码登录 无法查看官网账号信息<br>从官网「我的路由器」点按「打开面板」后 可查看你的主页</section>');
 	// 自建版、应急登录：只有路由器的敏感信息（路由器后台密码验证）
 	const showWhy = () => { MP.h = ''; mpLocalDraw(); };
 	if (!sudoOn()) { MP.sec = null; MP.devs = null; }
@@ -2645,8 +2645,8 @@ async function loadMe(quiet) {
 	if (my !== mpSeq) return;
 	if (why()) return showWhy();
 	if (devs && sudoOn()) MP.devs = devs;
-	if (!ME || !ME.me) return mpEmpty('<section class="card empty">读不到账号信息，检查一下路由器能不能连上官网，稍后再试。</section>');
-	if (!ok && !quiet) toast('读不到最新的，下面是上次的', true);
+	if (!ME || !ME.me) return mpEmpty('<section class="card empty">读取账号信息失败 请确认路由器可以连接官网后重试</section>');
+	if (!ok && !quiet) toast('读取失败 以下是上次的结果', true);
 	mpDraw();
 }
 // 敏感信息里验证码对了：凭证和敏感信息一起回来，能打开面板的手机在核对的同时读
@@ -2668,61 +2668,61 @@ function mpDraw() {
 	const box = $('meBox'), me = ME.me, main = ME.role === 'main', s = SVC || {}, left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
 	const cam = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 	const pen = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
-	const roleP = main ? '<span class="pill mpok">主账号</span>' : ME.role === 'sub' ? '<span class="pill blue">子账号 · ' + esc(tplName(ME.perms)) + '</span>' : '<span class="pill">' + esc({ off: '已被停用', expired: '使用期限到了', pick: '还没选主账号' }[ME.role] || '成员') + '</span>';
-	let h = `<section class="hero mp-head"><button class="mp-avw" type="button" data-mp="av" aria-label="换头像">${avHtml(me, 'mp-av')}<span class="mp-cam">${cam}</span></button>
-	<h1 class="mp-name"><span>${esc(meName(me))}</span><button class="mp-pen" type="button" data-mp="name" aria-label="改名字">${pen}</button></h1>
+	const roleP = main ? '<span class="pill mpok">主账号</span>' : ME.role === 'sub' ? '<span class="pill blue">子账号 · ' + esc(tplName(ME.perms)) + '</span>' : '<span class="pill">' + esc({ off: '已被停用', expired: '使用期限已到', pick: '未选择主账号' }[ME.role] || '成员') + '</span>';
+	let h = `<section class="hero mp-head"><button class="mp-avw" type="button" data-mp="av" aria-label="更换头像">${avHtml(me, 'mp-av')}<span class="mp-cam">${cam}</span></button>
+	<h1 class="mp-name"><span>${esc(meName(me))}</span><button class="mp-pen" type="button" data-mp="name" aria-label="重命名">${pen}</button></h1>
 	<div class="m">${esc(me.email || '')}${me.created ? ' · ' + esc(ymdz(me.created)) + '注册' : ''}</div>
 	<div class="mp-badges"><span class="pill">托管版</span>${roleP}</div>
-	<p class="mp-tip">点头像换头像，点名字旁边的笔改名字；官网和跟开发者对话时也跟着变</p></section>`;
+	<p class="mp-tip">点按头像更换 点按名字旁的笔重命名 官网和对话中同步更新</p></section>`;
 	// 托管服务
 	h += `<div class="sectitle"><b>托管服务</b></div><section class="card"><dl class="mp-kv">
-	<dt>到期时间</dt><dd class="${left != null && left <= 7 ? 'mp-warn' : ''}">${s.exp == null ? '查不到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（还剩 ' + left + ' 天）' : '（已到期）')}</dd>
+	<dt>到期时间</dt><dd class="${left != null && left <= 7 ? 'mp-warn' : ''}">${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</dd>
 	<dt>专属网址</dt><dd>${esc(location.host)}</dd>${ME.router && ME.router.created ? `<dt>开通时间</dt><dd>${esc(ymd(ME.router.created))}</dd>` : ''}</dl>
-	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">去官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
+	${s.exp ? (main ? `<div class="mp-acts"><button class="btn" data-mp="renew">输入续期码</button><a class="btn primary" href="${esc((s.hub || '') + '/app')}" target="_blank" rel="noopener">在官网申请续期</a></div>` : '<p class="mp-note">续期由主账号在官网申请</p>') : ''}</section>`;
 	// 这台路由器
 	h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">
 	<dt>名字</dt><dd>${esc((ME.router && ME.router.name) || '—')}</dd><dt>型号</dt><dd>${esc((ME.router && ME.router.model) || '—')}</dd><dt>面板版本</dt><dd>${esc(pverText(PANEL_VER))}</dd>${edRow()}${lanRow()}${tunRow()}
-	${ME.role === 'sub' && ME.subExp ? `<dt>你能用到</dt><dd>${esc(ymd(ME.subExp))}</dd>` : ''}</dl>
-	${ME.role === 'sub' ? `<div class="mp-perm">${Object.keys(PERM_N).map((k) => `<span class="${(ME.perms || []).includes(k) ? 'on' : ''}">${(ME.perms || []).includes(k) ? '✓' : '✕'} ${esc(PERM_N[k])}</span>`).join('')}</div><p class="mp-note" style="text-align:left">你是子账号：上面打勾的你能用，其他的由主账号决定。</p>` : ''}</section>`;
+	${ME.role === 'sub' && ME.subExp ? `<dt>使用期限</dt><dd>${esc(ymd(ME.subExp))}</dd>` : ''}</dl>
+	${ME.role === 'sub' ? `<div class="mp-perm">${Object.keys(PERM_N).map((k) => `<span class="${(ME.perms || []).includes(k) ? 'on' : ''}">${(ME.perms || []).includes(k) ? '✓' : '✕'} ${esc(PERM_N[k])}</span>`).join('')}</div><p class="mp-note" style="text-align:left">你是子账号 已勾选的功能可以使用 其他由主账号决定</p>` : ''}</section>`;
 	// 家人
 	const mm = MP.mem;
-	h += `<div class="sectitle"><b>${main ? '家人（子账号）' : '这台路由器的主账号'}</b>${main && mm ? `<span class="muted" style="font-size:13px">${(mm.subs || []).length} / 10</span>` : ''}</div><section class="card">`;
-	if (!mm) h += '<p class="muted" style="margin:0">读不到，稍后再试</p>';
+	h += `<div class="sectitle"><b>${main ? '家人（子账号）' : '路由器的主账号'}</b>${main && mm ? `<span class="muted" style="font-size:13px">${(mm.subs || []).length} / 10</span>` : ''}</div><section class="card">`;
+	if (!mm) h += '<p class="muted" style="margin:0">读取失败 请稍后重试</p>';
 	else if (main) {
-		h += (mm.subs || []).map((x) => `<div class="mp-fb"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')} · ${x.off ? '已停用' : x.expired ? '期限到了' : esc(tplName(x.perms)) + ' · ' + ((x.perms || []).includes('alldev') ? '所有设备' : '只管自己的设备')}${x.exp && !x.expired ? ' · 到 ' + esc(ymd(x.exp)) : ''}</span>${!x.off && !x.expired && (x.perms || []).includes('net') ? '<span class="pill red mp-root">有完全控制</span>' : ''}</div></div><button class="btn sm" data-mp="sub" data-u="${esc(x.uid)}">管理</button></div>`).join('') || '<p class="muted" style="margin:0 0 4px;font-size:13.5px;line-height:1.7">还没有子账号。家里人也想用：给他生成一个加入码，他注册官网账号后加入，能做什么由你决定。</p>';
-		// 6.0 第 17 项（风险 16）：6.0 以前加入的家人照旧能看和管所有设备，提示主账号自己决定
+		h += (mm.subs || []).map((x) => `<div class="mp-fb"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')} · ${x.off ? '已停用' : x.expired ? '期限已到' : esc(tplName(x.perms)) + ' · ' + ((x.perms || []).includes('alldev') ? '所有设备' : '仅管理自己的设备')}${x.exp && !x.expired ? ' · 到 ' + esc(ymd(x.exp)) : ''}</span>${!x.off && !x.expired && (x.perms || []).includes('net') ? '<span class="pill red mp-root">有完全控制</span>' : ''}</div></div><button class="btn sm" data-mp="sub" data-u="${esc(x.uid)}">管理</button></div>`).join('') || '<p class="muted" style="margin:0 0 4px;font-size:13.5px;line-height:1.7">暂无子账号\n生成加入码发给家人 注册官网账号后加入 权限由你决定</p>';
+		// 6.0 第 17 项（风险 16）：6.0 以前加入的家人照旧可查看和管理所有设备，提示主账号自己决定
 		const olds = (mm.subs || []).filter((x) => x.old && (x.perms || []).includes('alldev') && !x.off);
-		if (olds.length) h += `<div class="notice" style="margin:8px 0 0">${olds.map((x) => '「' + esc(meName(x)) + '」').join('')}是 6.0 以前加入的，还能看和管所有设备。要改成只管自己的设备，点「管理」取消「看和管所有设备」。</div>`;
-		h += (mm.joins || []).map((j) => `<div class="mp-fb"><div><b>加入码 <span class="mono">${esc(j.code)}</span></b><span>给「${esc(j.name || '家人')}」 · ${esc(tplName(j.perms))} · ${esc(ymdhm(j.exp))} 过期 · 还没人用</span></div><button class="btn sm" data-mp="jcancel" data-c="${esc(j.code)}">撤回</button></div>`).join('');
+		if (olds.length) h += `<div class="notice" style="margin:8px 0 0">${olds.map((x) => '「' + esc(meName(x)) + '」').join('')}是 6.0 以前加入的 可查看和管理所有设备\n如需仅管理自己的设备 请点按「管理」并取消「查看和管理所有设备」</div>`;
+		h += (mm.joins || []).map((j) => `<div class="mp-fb"><div><b>加入码 <span class="mono">${esc(j.code)}</span></b><span>给「${esc(j.name || '家人')}」 · ${esc(tplName(j.perms))} · ${esc(ymdhm(j.exp))} 过期 · 未使用</span></div><button class="btn sm" data-mp="jcancel" data-c="${esc(j.code)}">撤回</button></div>`).join('');
 		h += `<div class="mp-acts"><button class="btn primary" data-mp="join"${(mm.subs || []).length + (mm.joins || []).length >= 10 ? ' disabled' : ''}>添加家人</button><button class="btn" data-mp="transfer"${(mm.subs || []).length ? '' : ' disabled'}>转让主账号</button></div>`;
 	} else {
 		const o = mm.owner;
-		h += o ? `<div class="mp-fb"><div class="mp-acc">${avHtml(o, 'mp-av sm')}<div><b>${esc(meName(o))}</b><span>${esc(o.email || '')}</span></div></div><span class="pill mpok">主账号</span></div>` : '<p class="muted" style="margin:0">还没有主账号</p>';
-		h += `<p class="mp-note" style="text-align:left">想多开一些功能，找主账号在「我的主页 → 家人」里改。</p><button class="btn danger" data-mp="leave" style="width:100%;margin-top:10px">退出这台路由器</button>`;
+		h += o ? `<div class="mp-fb"><div class="mp-acc">${avHtml(o, 'mp-av sm')}<div><b>${esc(meName(o))}</b><span>${esc(o.email || '')}</span></div></div><span class="pill mpok">主账号</span></div>` : '<p class="muted" style="margin:0">无主账号</p>';
+		h += `<p class="mp-note" style="text-align:left">需要更多功能时 请主账号在「我的主页 → 家人」中修改</p><button class="btn danger" data-mp="leave" style="width:100%;margin-top:10px">退出这台路由器</button>`;
 	}
 	h += '</section>';
 	// 敏感信息：联系方式、能打开这个面板的手机、登录记录（官网的密码、官网上登录的设备在官网「账号设置」里管）
 	if (!sudoOn() || !MP.sec) {
-		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div><section class="card mp-lock">${LOCK_IC}
-		<h3>验证一下才能看</h3>
-		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>哪些手机能打开这个面板，不认识的马上移除</span></li><li><b>登录记录</b><span>最近 30 天什么时候、在哪登录官网，成功还是失败</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>这台路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '换登录密钥</span></li>'}</ul>
+		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
+		<h3>验证身份后查看</h3>
+		<ul class="mp-lockl"><li><b>联系方式</b><span>完整的登录邮箱</span></li><li><b>登录着的设备</b><span>可以打开面板的手机 不认识的请立即移除</span></li><li><b>登录记录</b><span>最近 30 天登录官网的时间、地点和结果</span></li>${ME_ROLE.role === 'sub' ? '' : '<li><b>路由器的钥匙</b><span>' + (store.get('rp_ai') === '1' ? 'AI 连接器地址、' : '') + (cinfo && cinfo.tablet ? '备用设备网址、' : '') + '更换登录密钥</span></li>'}</ul>
 		<div data-cwrap>${codeHtml(me.email)}</div>
-		<p class="mp-note">验证一次，这个页面 10 分钟内不用再输</p></section>`;
+		<p class="mp-note">验证后 10 分钟内无需再次输入</p></section>`;
 	} else {
 		const x = MP.sec, D = MP.devs, mins = Math.max(0, Math.ceil((SUDO.exp - Date.now()) / 1000)), hub = s.hub || '';
 		const dl = D && D.list ? D.list : null;
-		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁上</span></div>
-		<div class="mp-sub">联系方式</div><section class="card"><dl class="mp-kv"><dt>登录邮箱</dt><dd>${esc(x.email)} <span class="${x.verified ? 'mp-ok' : 'mp-warn'}" style="font-size:12px">${x.verified ? '已验证' : '没验证'}</span></dd></dl></section>
-		${mpDevsHtml(dl, (ME_ROLE.role === 'sub' ? '你的账号登录着的手机。' : '这些手机能打开这个面板。') + '不认识的马上移除：移除后它要从官网重新打开才能进来。')}
-		<div class="mp-sub">登录记录 · 最近 30 天</div><section class="card"><ul class="mp-tl">${(x.logins || []).slice(0, 20).map((l) => `<li><div class="d"${l.ok ? '' : ' style="color:#ff3b30"'}>${l.ok ? '✓' : '✕'}</div><div><b>${esc(l.ok ? ({ reg: '注册账号', reset: '重设密码' }[l.k] || '登录成功') : (l.why || '登录失败'))}</b><span>${esc([ymdhm(l.t), l.place, l.ua].filter(Boolean).join(' · '))}</span></div></li>`).join('') || '<li style="display:block"><span>最近 30 天没有登录记录</span></li>'}</ul></section>
-		${hub ? `<div class="mp-sub">官网账号</div><section class="card list" style="padding:4px 12px"><a class="file" href="${esc(hub + '/app#settings')}" target="_blank" rel="noopener" style="background:none;margin:4px 0"><div><b>官网账号设置</b><span class="muted">官网上登录着 ${(x.sessions || []).length} 台设备</span></div><span class="muted">›</span></a></section>` : ''}
+		h += `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill mpok" id="mpLeft">已验证 · ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')} 后自动锁定</span></div>
+		<div class="mp-sub">联系方式</div><section class="card"><dl class="mp-kv"><dt>登录邮箱</dt><dd>${esc(x.email)} <span class="${x.verified ? 'mp-ok' : 'mp-warn'}" style="font-size:12px">${x.verified ? '已验证' : '未验证'}</span></dd></dl></section>
+		${mpDevsHtml(dl, (ME_ROLE.role === 'sub' ? '你的账号已登录的手机' : '这些手机可以打开面板') + '移除后需要从官网重新打开才能登录')}
+		<div class="mp-sub">登录记录 · 最近 30 天</div><section class="card"><ul class="mp-tl">${(x.logins || []).slice(0, 20).map((l) => `<li><div class="d"${l.ok ? '' : ' style="color:#ff3b30"'}>${l.ok ? '✓' : '✕'}</div><div><b>${esc(l.ok ? ({ reg: '注册账号', reset: '重置密码' }[l.k] || '登录成功') : (l.why || '登录失败'))}</b><span>${esc([ymdhm(l.t), l.place, l.ua].filter(Boolean).join(' · '))}</span></div></li>`).join('') || '<li style="display:block"><span>最近 30 天无登录记录</span></li>'}</ul></section>
+		${hub ? `<div class="mp-sub">官网账号</div><section class="card list" style="padding:4px 12px"><a class="file" href="${esc(hub + '/app#settings')}" target="_blank" rel="noopener" style="background:none;margin:4px 0"><div><b>官网账号设置</b><span class="muted">官网已登录 ${(x.sessions || []).length} 台设备</span></div><span class="muted">›</span></a></section>` : ''}
 		${mpKeysHtml()}
-		<button class="btn" data-mp="lock" style="width:100%;margin-top:10px">现在锁上</button>`;
+		<button class="btn" data-mp="lock" style="width:100%;margin-top:10px">立即锁定</button>`;
 	}
 	// 操作记录
 	const L = MP.log || [];
-	h += `<div class="sectitle"><b>操作记录</b><span class="muted" style="font-size:13px">这台路由器</span></div><section class="card"><ul class="mp-tl">${(MP.logAll ? L : L.slice(0, 6)).map((l) => `<li><div class="d">${esc(l.ic || '•')}</div><div><b>${esc(l.x)}</b><span>${esc(ymdhm(l.t))}</span></div></li>`).join('') || '<li style="display:block"><span>还没有记录</span></li>'}</ul>
-	${!MP.logAll && L.length > 6 ? '<button class="btn sm" data-mp="logall" style="width:100%;margin-top:8px">看更多</button>' : ''}</section>`;
+	h += `<div class="sectitle"><b>操作记录</b><span class="muted" style="font-size:13px">这台路由器</span></div><section class="card"><ul class="mp-tl">${(MP.logAll ? L : L.slice(0, 6)).map((l) => `<li><div class="d">${esc(l.ic || '•')}</div><div><b>${esc(l.x)}</b><span>${esc(ymdhm(l.t))}</span></div></li>`).join('') || '<li style="display:block"><span>暂无记录</span></li>'}</ul>
+	${!MP.logAll && L.length > 6 ? '<button class="btn sm" data-mp="logall" style="width:100%;margin-top:8px">查看更多</button>' : ''}</section>`;
 	// 我的反馈
 	if (canPage('myfb')) h += `<section class="card list" style="margin-top:14px;padding:4px 12px"><button class="file" data-mp="fb" style="background:none;margin:4px 0"><div><b>我的反馈</b></div><span class="muted">›</span></button></section>`;
 	// 内容没变就不重画（比如从邮箱切回来时的自动刷新）：输到一半的验证码、键盘都保持原样
@@ -2738,7 +2738,7 @@ function mpDraw() {
 		const el = $('mpLeft'); if (!el || page !== 'me') { clearInterval(mpTimer); return; }
 		const t = Math.ceil((SUDO.exp - Date.now()) / 1000);
 		if (t <= 0) { clearInterval(mpTimer); sudoLock(); mpDraw(); return; }
-		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁上';
+		el.textContent = '已验证 · ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' 后自动锁定';
 	}, 1000);
 }
 // 头像：裁成正方形、缩小、压缩（小于 60 KB）。存 320：主页上显示 84 点，手机屏幕一个点是 3 到 3.5 个像素，存 160 会被放大一半多，看着糊（用户 12/24 00:23）
@@ -2747,7 +2747,7 @@ async function mpAvatar(f) {
 	try {
 		const c = sqCrop(img, 320);
 		for (const [t, q] of [['image/webp', 0.9], ['image/webp', 0.8], ['image/webp', 0.65], ['image/jpeg', 0.9], ['image/jpeg', 0.8], ['image/jpeg', 0.6]]) { const d = c.toDataURL(t, q); if (d.startsWith('data:' + t) && d.length < 60000) return d; }
-		throw new Error('图片太大了，换一张小一点的');
+		throw new Error('图片过大 请选择较小的图片');
 	} finally { done(); }
 }
 // 添加家人：选能做什么、用多久，生成加入码
@@ -2755,10 +2755,10 @@ function mpPermForm(perms, exp, us) {
 	const u = us && US_M.some((x) => x[0] === us.m) ? us : { m: 'own', macs: [] };
 	return `<div class="mp-tpls">${Object.keys(TPLS).map((k) => `<button type="button" class="chip" data-tpl="${k}">${esc(TPLS[k][0])}</button>`).join('')}</div>
 	<div class="mp-perms">${Object.keys(PERM_N).map((k) => `<label class="mp-chk"><input type="checkbox" value="${k}"${perms.includes(k) ? ' checked' : ''}> ${esc(PERM_N[k])}</label>`).join('')}</div>
-	<div class="mp-us" data-us hidden><b>上网统计能看</b><div class="chips mp-useg">${US_M.map(([k, t]) => `<button type="button" class="chip${u.m === k ? ' on' : ''}" data-usm="${k}">${t}</button>`).join('')}</div><div class="mp-usdev" data-usdev data-macs="${esc((u.macs || []).join(' '))}" hidden></div></div>
-	<p class="mp-risk" data-risk hidden>「完全控制」能进原版后台、改 OpenClash 运行的脚本、恢复备份，有了就跟主账号一样，只给完全信任的人。</p>
-	<p class="muted" style="font-size:12.5px;margin:6px 0 12px">看首页、网速、设备这些人人都能看；终端、文件管理、换密钥、托管服务设置只有主账号能用。</p>
-	<label class="lglabel" style="margin-top:0">能用多久</label><select class="input" data-exp><option value="0">一直能用</option><option value="7">7 天</option><option value="30">30 天</option><option value="90">90 天</option><option value="365">一年</option>${exp ? `<option value="keep" selected>到 ${esc(ymd(exp))}（不变）</option>` : ''}</select>`;
+	<div class="mp-us" data-us hidden><b>上网统计查看范围</b><div class="chips mp-useg">${US_M.map(([k, t]) => `<button type="button" class="chip${u.m === k ? ' on' : ''}" data-usm="${k}">${t}</button>`).join('')}</div><div class="mp-usdev" data-usdev data-macs="${esc((u.macs || []).join(' '))}" hidden></div></div>
+	<p class="mp-risk" data-risk hidden>「完全控制」可进入原版后台、修改 OpenClash 脚本、恢复备份 权限与主账号相同 仅授权给完全信任的人</p>
+	<p class="muted" style="font-size:12.5px;margin:6px 0 12px">所有人都可查看首页、网速、设备\n终端、文件管理、更换密钥、托管服务设置仅限主账号</p>
+	<label class="lglabel" style="margin-top:0">使用期限</label><select class="input" data-exp><option value="0">长期有效</option><option value="7">7 天</option><option value="30">30 天</option><option value="90">90 天</option><option value="365">一年</option>${exp ? `<option value="keep" selected>到 ${esc(ymd(exp))}（不变）</option>` : ''}</select>`;
 }
 function mpPermBind(m) {
 	const usBox = m.querySelector('[data-us]'), usDev = m.querySelector('[data-usdev]');
@@ -2773,7 +2773,7 @@ function mpPermBind(m) {
 		try { l = ((await P('devices')).devices || []).filter((d) => d.mac); } catch (e) { usDev.innerHTML = `<span class="muted">${esc(e.message)}</span>`; devLoaded = false; return; }
 		const seen = new Set();
 		l = l.filter((d) => !seen.has(d.mac) && seen.add(d.mac));
-		usDev.innerHTML = l.length ? l.map((d) => `<label class="mp-chk"><input type="checkbox" value="${esc(d.mac)}"${had.includes(d.mac) ? ' checked' : ''}> ${esc(d.name || d.mac)}</label>`).join('') : '<span class="muted">没有设备</span>';
+		usDev.innerHTML = l.length ? l.map((d) => `<label class="mp-chk"><input type="checkbox" value="${esc(d.mac)}"${had.includes(d.mac) ? ' checked' : ''}> ${esc(d.name || d.mac)}</label>`).join('') : '<span class="muted">无设备</span>';
 	};
 	m.querySelectorAll('[data-usm]').forEach((b) => (b.onclick = () => { usM = b.dataset.usm; m.querySelectorAll('[data-usm]').forEach((x) => x.classList.toggle('on', x === b)); usDevs(); }));
 	const sync = () => { const p = [...m.querySelectorAll('.mp-perms input:checked')].map((x) => x.value); m.querySelectorAll('[data-tpl]').forEach((b) => b.classList.toggle('on', tplKey(TPLS[b.dataset.tpl][1]) === tplKey(p))); const w = m.querySelector('[data-risk]'); if (w) w.hidden = !PERM_RISK.some((k) => p.includes(k)); if (usBox) { usBox.hidden = !p.includes('usage'); if (!usBox.hidden) usDevs(); } };
@@ -2789,9 +2789,9 @@ function mpPermBind(m) {
 }
 async function mpJoin() {
 	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成一个加入码（24 小时内有效，只能用一次）发给他。他注册官网账号以后用这个码加入，就能从官网打开这个面板。</p>
-	<label class="lglabel" style="margin-top:0">怎么称呼他</label><input class="input" data-n maxlength="20" placeholder="比如：爸爸、小明">
-	<label class="lglabel">他能做什么</label>${mpPermForm(TPLS.family[1], 0)}
+	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成加入码（24 小时内有效 只能使用一次）发给家人\n他注册官网账号并用加入码加入后 可从官网打开面板</p>
+	<label class="lglabel" style="margin-top:0">对他的称呼</label><input class="input" data-n maxlength="20" placeholder="如 爸爸、小明">
+	<label class="lglabel">权限</label>${mpPermForm(TPLS.family[1], 0)}
 	<button class="btn primary" data-ok style="width:100%;margin-top:14px">生成加入码</button>`, (m, close) => {
 		const get = mpPermBind(m);
 		m.querySelector('[data-ok]').onclick = () => close({ name: m.querySelector('[data-n]').value.trim(), ...get() });
@@ -2804,7 +2804,7 @@ async function mpJoin() {
 	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<div class="paircode">${esc(r.code.slice(0, 4) + ' ' + r.code.slice(4))}</div>
 	${window.qrcode ? `<div class="qrbox">${qrSvg(r.link)}</div>` : ''}
-	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">发给他：用手机扫码或打开链接，注册（或登录）官网账号，就会看到加入的确认。也可以在官网「我的路由器 → 添加路由器 → 加入家人」里输这个码。24 小时内有效，只能用一次。</p>
+	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">让家人用手机扫码或打开链接 注册或登录官网账号后确认加入\n也可在官网「我的路由器 → 添加路由器 → 加入家人」中输入加入码\n24 小时内有效 只能使用一次</p>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><button class="btn primary" data-v="close">完成</button></div>`, (m) => { m.querySelector('[data-copy]').onclick = () => copyText(r.link); });
 	loadMe();
 }
@@ -2826,18 +2826,18 @@ async function mpSub(uid) {
 			const on = bl.checked; bl.disabled = true;
 			try {
 				const r = await P('split_set', { fam: { uid, on } }, 30000);
-				toast(on ? '已设置：' + meName(x) + '的设备都不走代理' : '已恢复：' + meName(x) + '的设备跟随全局');
+				toast(on ? '已设置 ' + meName(x) + '的设备都不走代理' : '已恢复 ' + meName(x) + '的设备跟随全局');
 				const px = r.pxn || (r.kind === 'nikki' ? 'Nikki' : 'OpenClash');
-				if (r.restart && (await confirmBox('重启 ' + px, '重启后生效，断网十几秒。', '现在重启'))) { await P('split_restart'); toast('正在重启 ' + px); }
+				if (r.restart && (await confirmBox('重启 ' + px, '重启后生效 断网十几秒', '现在重启'))) { await P('split_restart'); toast('正在重启 ' + px); }
 			} catch (e) { bl.checked = !on; toast(e.message, true); }
 			bl.disabled = false;
 		};
 	});
 	if (!v) return;
 	try {
-		if (v.save) { if (!(await mpRiskOk(v.save.perms, x.perms, meName(x)))) return; if (await famSudo('sub_set', { target: uid, ...v.save }, '改家人的权限')) toast('已保存'); }
-		else if (v === 'off' || v === 'on') { if (v === 'off' && !(await confirmBox('停用 ' + meName(x), '停用后他的手机马上打不开面板；恢复以后他要从官网重新打开。', '停用', true))) return; if (await famSudo('sub_set', { target: uid, off: v === 'off' }, v === 'off' ? '停用家人' : '恢复家人')) toast(v === 'off' ? '已停用' : '已恢复'); }
-		else if (v === 'rm') { if (!(await confirmBox('移除 ' + meName(x), '这台路由器会从他的官网账号里拿掉，他的手机马上打不开面板。', '移除', true))) return; if (await famSudo('sub_remove', { target: uid }, '移除家人')) toast('已移除'); }
+		if (v.save) { if (!(await mpRiskOk(v.save.perms, x.perms, meName(x)))) return; if (await famSudo('sub_set', { target: uid, ...v.save }, '修改家人的权限')) toast('已保存'); }
+		else if (v === 'off' || v === 'on') { if (v === 'off' && !(await confirmBox('停用 ' + meName(x), '停用后他的手机立即无法打开面板\n恢复后需要从官网重新打开', '停用', true))) return; if (await famSudo('sub_set', { target: uid, off: v === 'off' }, v === 'off' ? '停用家人' : '恢复家人')) toast(v === 'off' ? '已停用' : '已恢复'); }
+		else if (v === 'rm') { if (!(await confirmBox('移除 ' + meName(x), '路由器将从他的官网账号中移除 他的手机立即无法打开面板', '移除', true))) return; if (await famSudo('sub_remove', { target: uid }, '移除家人')) toast('已移除'); }
 		else if (v === 'owner') return mpTransfer(uid);
 	} catch (e) { toast(e.message, true); }
 	loadMe();
@@ -2846,29 +2846,29 @@ async function mpTransfer(uid) {
 	const L = (MP.mem && MP.mem.subs) || [];
 	if (!uid) {
 		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 10px;line-height:1.7">选一个家人当主账号。转让以后他权限最大，你变成子账号（权限「几乎全部」），你的手机要从官网重新打开面板。</p>
+		<p class="muted" style="margin:0 0 10px;line-height:1.7">选择一位家人作为主账号\n转让后你变为子账号（权限「几乎全部」） 你的手机需要从官网重新打开面板</p>
 		${L.map((x) => `<button class="mp-fb mp-pick" data-v="${esc(x.uid)}"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')}</span></div></div><span class="muted">›</span></button>`).join('')}`);
 		if (!uid || uid === 'close') return;
 	}
 	const x = L.find((y) => y.uid === uid); if (!x) return;
-	if (!(await confirmBox('把主账号转给 ' + meName(x) + '？', '转让后你变成子账号，不能自己改回来（要他再转给你）。', '转让', true))) return;
-	try { if (await famSudo('transfer', { target: uid }, '转让主账号')) { toast('已转让，从官网重新打开面板'); setTimeout(() => location.reload(), 1200); } } catch (e) { toast(e.message, true); }
+	if (!(await confirmBox('将主账号转让给 ' + meName(x) + '？', '转让后你变为子账号 无法自行恢复 需要对方转回', '转让', true))) return;
+	try { if (await famSudo('transfer', { target: uid }, '转让主账号')) { toast('已转让 请从官网重新打开面板'); setTimeout(() => location.reload(), 1200); } } catch (e) { toast(e.message, true); }
 }
 $('meBox').addEventListener('click', async (e) => {
 	const b = e.target.closest('[data-mp]'); if (!b) return;
 	const k = b.dataset.mp;
-	if (k === 'av') { const f = await pickFile('image/*,.heic,.heif'); if (!f) return; busy(null, async () => { const a = await mpAvatar(f); await P('fam', { op: 'profile', avatar: a }, 30000); ME.me.avatar = a; store.set('rp_me', JSON.stringify(ME)); meRender(); mpDraw(); toast('头像换好了'); }); }
-	else if (k === 'name') { const n = await promptBox('改名字', '最多 20 个字', meName(ME.me)); if (n == null) return; busy(null, async () => { await P('fam', { op: 'profile', name: n }, 30000); ME.me.name = n; store.set('rp_me', JSON.stringify(ME)); meRender(); mpDraw(); toast('名字改好了'); }); }
+	if (k === 'av') { const f = await pickFile('image/*,.heic,.heif'); if (!f) return; busy(null, async () => { const a = await mpAvatar(f); await P('fam', { op: 'profile', avatar: a }, 30000); ME.me.avatar = a; store.set('rp_me', JSON.stringify(ME)); meRender(); mpDraw(); toast('头像已更换'); }); }
+	else if (k === 'name') { const n = await promptBox('重命名', '最多 20 个字', meName(ME.me)); if (n == null) return; busy(null, async () => { await P('fam', { op: 'profile', name: n }, 30000); ME.me.name = n; store.set('rp_me', JSON.stringify(ME)); meRender(); mpDraw(); toast('名字已修改'); }); }
 	else if (k === 'renew') svcSheet();
 	else if (k === 'edsw') edSheet();
 	else if (k === 'lancp') { const l = lanAddr(); if (l) copyText(l.url); }
-	else if (k === 'lock') { sudoLock(); MP.h = ''; if (ME && ME.me && SVC && SVC.hosted && store.get('rp_dev') && !ME_ROLE.emerg) mpDraw(); else mpLocalDraw(); toast('已锁上'); }
+	else if (k === 'lock') { sudoLock(); MP.h = ''; if (ME && ME.me && SVC && SVC.hosted && store.get('rp_dev') && !ME_ROLE.emerg) mpDraw(); else mpLocalDraw(); toast('已锁定'); }
 	else if (k === 'kphone') addPhone();
-	// 6.0 第 12 项：自建版「登录要输路由器后台密码」
+	// 6.0 第 12 项：自建版「登录验证后台密码」
 	else if (k === 'kpw') {
 		const on = store.get('rp_lpw') !== '1';
-		if (!(await confirmBox(on ? '登录要输路由器后台密码' : '关掉登录时的路由器密码', on ? '开启后：新手机打开登录地址时，还要输一次路由器后台（root）密码才能登录；光有登录地址的人进不来，也不能直接用它操作路由器。\n已经登录的手机不受影响。AI 请用「AI 连接器地址」。' : '关掉后：拿到登录地址就能登录新手机。', on ? '开启' : '关掉', !on))) return;
-		try { const r = await secP('login_pw_set', { on }); store.set('rp_lpw', r.on ? '1' : '0'); toast(r.on ? '已开启：登录要输路由器后台密码' : '已关掉'); mpLocalDraw(); } catch (e) { toast(e.message, true); }
+		if (!(await confirmBox(on ? '登录验证后台密码' : '关闭登录时的路由器密码', on ? '开启后 新手机打开登录地址时需要输入路由器后台（root）密码 仅有登录地址无法登录或操作路由器\n已登录的手机不受影响\nAI 请使用「AI 连接器地址」' : '关闭后 拥有登录地址即可登录新手机', on ? '开启' : '关闭', !on))) return;
+		try { const r = await secP('login_pw_set', { on }); store.set('rp_lpw', r.on ? '1' : '0'); toast(r.on ? '已开启 登录需要输入路由器后台密码' : '已关闭'); mpLocalDraw(); } catch (e) { toast(e.message, true); }
 	}
 	else if (k === 'kckey') ckeySheet();
 	else if (k === 'ktab') tabletUrlSheet();
@@ -2877,7 +2877,7 @@ $('meBox').addEventListener('click', async (e) => {
 	// 能打开这个面板的手机：移除一台 / 除了这台全部移除（原来在「我的主页 → 敏感信息 → 登录着的设备」）
 	else if (k === 'drm' || k === 'drmall') {
 		const one = k === 'drm', nm = one ? (b.closest('.mp-fb').querySelector('b').firstChild || {}).textContent || '这台手机' : '';
-		if (!(await confirmBox(one ? '移除这台手机' : '移除其他所有手机', one ? '「' + nm.trim() + '」要从官网重新打开才能进来。' : '除了这台，其他手机都要从官网重新打开才能进来。', one ? '移除' : '全部移除', true))) return;
+		if (!(await confirmBox(one ? '移除这台手机' : '移除其他所有手机', one ? '「' + nm.trim() + '」需要从官网重新打开才能登录' : '除这台外 其他手机都需要从官网重新打开才能登录', one ? '移除' : '全部移除', true))) return;
 		busy(b, async () => { await secP('device_remove', one ? { id: b.dataset.i } : { all_others: true }); MP.devs = await secP('device_list').catch(() => MP.devs); if (MP.sec) mpDraw(); else mpLocalDraw(); toast('已移除'); });
 	}
 	else if (k === 'logall') { MP.logAll = true; mpDraw(); }
@@ -2887,7 +2887,7 @@ $('meBox').addEventListener('click', async (e) => {
 	else if (k === 'transfer') mpTransfer();
 	else if (k === 'jcancel') { busy(b, async () => { await famSudo('join_cancel', { code: b.dataset.c }, '撤回加入码'); toast('已撤回'); loadMe(); }); }
 	else if (k === 'leave') {
-		if (!(await confirmBox('退出这台路由器', '退出以后这台路由器从你的官网账号里拿掉，你的手机都打不开它的面板了。想再用要找主账号要新的加入码。', '退出', true))) return;
+		if (!(await confirmBox('退出这台路由器', '退出后路由器从你的官网账号中移除 你的手机无法再打开面板\n如需再次使用 请向主账号索取新的加入码', '退出', true))) return;
 		busy(b, async () => { await P('fam', { op: 'leave' }, 30000); store.del('rp_dev'); store.del('rp_me'); store.del('rp_role'); store.del('rp_talk'); toast('已退出'); setTimeout(() => location.reload(), 900); });
 	}
 });
@@ -2902,29 +2902,29 @@ meRender();
 $('mSvcGo').onclick = () => { if (SVC && SVC.hub) window.open(SVC.hub + '/app', '_blank', 'noopener'); };
 async function svcSheet() {
 	const s = await svcLoad(true);
-	if (!s || !s.hosted) return toast('这台路由器不是托管版', true);
+	if (!s || !s.hosted) return toast('路由器不是托管版', true);
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
 	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<div class="kv"><span>到期时间</span><b>${s.exp == null ? '查不到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（还剩 ' + left + ' 天）' : '（已到期）')}</b></div>
-	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">快到期时去官网账号页，在这台路由器下面点「申请续期」填个表，审核通过就自动续上，不用重装、不用换码。有续期码的也可以直接在这里输入。</p>
-	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">去官网申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">这台路由器不限期，不用续期。</p>'}`,
+	<div class="kv"><span>到期时间</span><b>${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</b></div>
+	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">即将到期时 请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装或更换码\n有续期码时可在此输入</p>
+	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">在官网申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">路由器不限期 无需续期</p>'}`,
 	(m, close) => {
 		const b = m.querySelector('[data-code]');
 		if (b) b.onclick = async () => {
-			const code = await promptBox('输入续期码', '找提供服务的人要的续期码');
+			const code = await promptBox('输入续期码', '服务提供者给的续期码');
 			if (!code) return;
-			try { const r = await P('svc_renew', { code }, 30000); toast('已续期 ' + r.days + ' 天，到期时间 ' + ymd(r.exp)); close(null); svcLoad(true); } catch (e) { toast(e.message, true); }
+			try { const r = await P('svc_renew', { code }, 30000); toast('已续期 ' + r.days + ' 天 到期时间 ' + ymd(r.exp)); close(null); svcLoad(true); } catch (e) { toast(e.message, true); }
 		};
 	});
 }
-// 6.0：已登录的手机、AI 连接器地址、换登录密钥、自建版的「添加新手机」都只在「我的主页 → 敏感信息」里；系统操作里只留托管版的「添加新手机」（扫码只是打开官网）
+// 6.0：已登录的手机、AI 连接器地址、更换登录密钥、自建版的「添加新手机」都只在「我的主页 → 敏感信息」里；系统操作里只留托管版的「添加新手机」（扫码只是打开官网）
 function moreBtns() { const a = document.querySelector('#p-more [data-t="addphone"]'); if (a) a.classList.toggle('hidden', !isHosted()); const w = document.querySelector('#p-more [data-t="widget"]'); if (w) w.classList.toggle('hidden', !IN_APP6); }
 /* 6.0 第 38 项：安卓桌面小组件（只在 App 6.0 里有）：路由器发一把只能看网速和在线设备数的钥匙，交给 App 存起来
    （面板网页碰不到手机功能，只能跳一个 routerpanel://widget 地址，App 只认面板自己的网址跳过来的） */
 const IN_APP6 = /RouterPanelApp\/([6-9]|\d\d)\./.test(navigator.userAgent);
 let widgetBusy = false;
 async function widgetAdd() {
-	if (widgetBusy || !(await confirmBox('添加桌面小组件', '桌面上显示网速和在线设备数。', '添加'))) return;
+	if (widgetBusy || !(await confirmBox('添加桌面小组件', '在桌面显示网速和在线设备数', '添加'))) return;
 	// 托管版要绕一趟官网，点完马上给个「正在添加…」，免得以为没点上又点一次（用户 11/28 16:38）
 	widgetBusy = true; toast('正在添加…');
 	try {
@@ -2938,16 +2938,16 @@ const agoS = (t) => { if (!t) return '—'; const s = Date.now() / 1000 - t; ret
 async function tabletUrlSheet() {
 	let r;
 	try { r = await secP('tablet_url'); } catch (e) { return toast(e.message, true); }
-	if (!r.url) return toast('这台路由器没开云端监测，没有备用设备网址', true);
+	if (!r.url) return toast('路由器未开启云端监测 没有备用设备网址', true);
 	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<p class="muted" style="margin:0 0 10px">填进备用设备的 MacroDroid，每分钟访问一次。做法在「断线记录 → 设置备用设备」。</p>
-	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点一下显示</span></div>
-	<div class="notice w" style="margin-top:12px">⚠️ 别发给别人：拿到的人能冒充它报平安，断电断网就判断不准了。</div>
+	<p class="muted" style="margin:0 0 10px">填入备用设备的 MacroDroid 每分钟访问一次 步骤见「断线记录 → 设置备用设备」</p>
+	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点按显示</span></div>
+	<div class="notice w" style="margin-top:12px">请勿发给别人 否则断电断网的判断可能不准确</div>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => { qrReveal(m); m.querySelector('[data-copy]').onclick = () => copyText(r.url); });
 }
 /* 6.0 第 11 项：AI 能做什么（只读 / 危险操作要确认 / 完全放开），危险操作的请求推送到手机，点「允许」才执行 */
-const AI_MODES = [['ro', '只读', '只能查看状态、设置和日志，什么都改不了'], ['ask', '危险操作要确认', '查看、换节点照常；重启、改设置、装卸软件、改规则要你在手机上点「允许」'], ['full', '完全放开', '什么都能直接做（6.0 以前就是这样）。连接器地址泄露了，别人也能直接改']];
+const AI_MODES = [['ro', '只读', '只能查看状态、设置和日志 不能修改'], ['ask', '危险操作要确认', '可直接查看和切换节点\n重启、修改设置、安装或卸载软件、修改规则需要在手机上允许'], ['full', '完全放开', '所有操作直接执行（6.0 以前的方式）\n连接器地址泄露时 别人也能直接修改']];
 function aiModesHtml(cur) {
 	return AI_MODES.map(([k, t, d]) => `<button class="aimode${k === cur ? ' on' : ''}" data-aim="${k}" aria-pressed="${k === cur}"><b>${t}${k === 'ask' ? ' <span class="pill blue">推荐</span>' : ''}</b><span class="muted">${d}</span></button>`).join('');
 }
@@ -2956,24 +2956,24 @@ function aiModesBind(box) {
 	box.onclick = async (e) => {
 		const b = e.target.closest('[data-aim]'); if (!b || b.classList.contains('on')) return;
 		const k = b.dataset.aim;
-		if (k === 'full' && !(await confirmBox('改成「完全放开」？', 'AI 做任何事都不用你确认了，包括重启路由器、改设置、执行命令。拿到连接器地址的人也一样，能控制整台路由器、读走隧道密钥。', '改成完全放开', true))) return;
-		busy(b, async () => { const r = await secP('ai_mode', { mode: k }); box.innerHTML = aiModesHtml(r.mode); toast('已改成「' + AI_MODES.find((x) => x[0] === r.mode)[1] + '」'); });
+		if (k === 'full' && !(await confirmBox('更改为「完全放开」？', 'AI 的所有操作不再需要确认 包括重启路由器、修改设置、执行命令\n拥有连接器地址的人可以控制整台路由器并读取隧道密钥', '更改为完全放开', true))) return;
+		busy(b, async () => { const r = await secP('ai_mode', { mode: k }); box.innerHTML = aiModesHtml(r.mode); toast('已改为「' + AI_MODES.find((x) => x[0] === r.mode)[1] + '」'); });
 	};
 }
 // 永久允许过的操作（用户 11/27）：AI 做这些不再问，点「收回」以后又要确认
 function aiAllowHtml(l) {
 	if (!l || !l.length) return '';
-	return `<div class="subhd">这一类都允许</div><div class="ailog">${l.slice().reverse().map((y) => `<div class="kv"><span>${esc(y.t)}<em class="muted"> · ${esc(ago(y.at * 1000))}${y.by ? ' · ' + esc(y.by) : ''}</em></span><button class="btn sm" data-aidel="${esc(y.k)}">收回</button></div>`).join('')}</div>`;
+	return `<div class="subhd">始终允许这一类</div><div class="ailog">${l.slice().reverse().map((y) => `<div class="kv"><span>${esc(y.t)}<em class="muted"> · ${esc(ago(y.at * 1000))}${y.by ? ' · ' + esc(y.by) : ''}</em></span><button class="btn sm" data-aidel="${esc(y.k)}">收回</button></div>`).join('')}</div>`;
 }
 function aiAllowBind(box) {
 	if (!box) return;
 	box.onclick = (e) => {
 		const b = e.target.closest('[data-aidel]'); if (!b) return;
-		busy(b, async () => { const r = await secP('ai_allow_del', { k: b.dataset.aidel }); box.innerHTML = aiAllowHtml(r.allows); toast('已收回，以后要你确认'); });
+		busy(b, async () => { const r = await secP('ai_allow_del', { k: b.dataset.aidel }); box.innerHTML = aiAllowHtml(r.allows); toast('已收回 以后需要确认'); });
 	};
 }
 const AIQ = { on: true, at: 0, busy: false, all: '' };
-// 为了「全部都允许」去验证本人的：验证好了马上把那个请求再弹出来
+// 为了「始终允许全部」去验证本人的：验证好了马上把那个请求再弹出来
 window.addEventListener('cmcp-sudo', () => { if (AIQ.all) setTimeout(() => aiCheck(true), 600); });
 // 查一下有没有 AI 在等确认的请求：打开面板、回到面板（含窗口拿回焦点）、点了推送时查；开着的时候「危险操作要确认」才每 8 秒查一次
 async function aiCheck(force) {
@@ -2982,49 +2982,49 @@ async function aiCheck(force) {
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
 	AIQ.on = !!(r && r.ai && r.mode === 'ask');
-	// 点了「全部都允许」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
+	// 点了「始终允许全部」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
 	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);
 }
 function aiAskBox(x, n) {
 	if (x.k === 'web') return axWebBox(x);
 	// 12/06：命令会读到这台路由器的密钥时，路由器在 detail 第一行写「会读到密钥：…」，这里拿出来标红放在最上面
-	const sec = (x.detail || '').startsWith('会读到密钥：') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
+	const sec = (x.detail || '').startsWith('会读取密钥 ') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));
 	const mmss = () => Math.floor(left() / 60) + ':' + String(left() % 60).padStart(2, '0');
-	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC.aic[0]}</svg></div><h3>AI 想要：${esc(x.title)}</h3>
-	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '面板里的 AI 对话发来的' : 'AI 连接器发来的请求'}，你点「允许」才会执行。</p></div>
+	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC.aic[0]}</svg></div><h3>AI 请求 ${esc(x.title)}</h3>
+	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
 	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
-	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 做的，点「拒绝」。' : '不是你让 AI 做的：点「拒绝」，再到「我的主页 → 敏感信息」换一下 AI 连接器地址。'}</div></div>
-	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">这一类都允许</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">全部都允许</button>' : ''}</div>` : ''}</div>`,
+	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝\n并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
+	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
 	(m, close) => {
 		m.dataset.lock = '1';
-		const t = setInterval(() => { const el = m.querySelector('[data-left]'); if (!el || !el.isConnected) return clearInterval(t); el.textContent = mmss(); if (!left()) { clearInterval(t); toast('这个请求过期了', true); close(null); } }, 1000);
-		// 「允许」右边的小箭头（用户 11/27：两个按钮收起来）：点了才展开「这一类都允许 / 全部都允许」
+		const t = setInterval(() => { const el = m.querySelector('[data-left]'); if (!el || !el.isConnected) return clearInterval(t); el.textContent = mmss(); if (!left()) { clearInterval(t); toast('请求已过期', true); close(null); } }, 1000);
+		// 「允许」右边的小箭头（用户 11/27：两个按钮收起来）：点了才展开「始终允许这一类 / 始终允许全部」
 		const mb = m.querySelector('[data-aimore]'), op = m.querySelector('.aiopts');
 		if (mb && op) mb.onclick = () => { const on = op.hidden; op.hidden = !on; mb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
 		// 刚验证完本人回来：直接展开，少点一下
 		if (mb && op && AIQ.all === x.id && sudoOn()) mb.onclick();
 		m.querySelectorAll('[data-ans]').forEach((b) => (b.onclick = async () => {
 			const ok = b.dataset.ans !== 'no', always = b.dataset.ans === 'always', all = b.dataset.ans === 'all';
-			// 全部都允许（用户 11/27）：等于「完全放开」，先说清楚后果——居中小卡片盖在上面；问的时候按钮不转圈
+			// 始终允许全部（用户 11/27）：等于「完全放开」，先说清楚后果——居中小卡片盖在上面；问的时候按钮不转圈
 			if (all) {
 				// 跟在设置里改档位一样要先确认本人（11/27 全面检查第 11 条）：10 分钟内验证过的直接用；
 				// 没验证的去「我的主页 → 敏感信息」验证（敏感信息只有一个入口），这个请求还在，验证好了再弹出来
-				if (!sudoOn()) { AIQ.all = x.id; clearInterval(t); close(null); toast('先在「我的主页 → 敏感信息」里验证是你本人', true); go('me'); return; }
+				if (!sudoOn()) { AIQ.all = x.id; clearInterval(t); close(null); toast('请先在「我的主页 → 敏感信息」中验证身份', true); go('me'); return; }
 				// 问的时候先把下面这张卡藏起来，屏幕上只有一张卡（不叠在一起）
 				m.classList.add('under');
-				const yes = await confirmBox('全部允许 AI 的操作', '以后 AI 做什么都不问你，包括重启路由器、改网络。拿到连接器地址的人也一样，能控制整台路由器、读走隧道密钥。', '全部都允许', true, { compact: true });
+				const yes = await confirmBox('全部允许 AI 的操作', 'AI 的所有操作不再询问 包括重启路由器、修改网络\n拥有连接器地址的人可以控制整台路由器并读取隧道密钥', '始终允许全部', true, { compact: true });
 				m.classList.remove('under');
 				if (!yes) return;
 			}
 			if (!m.isConnected || m.classList.contains('closing')) return;
 			busy(b, async () => {
-			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许：AI 以后不再问' : r && r.always ? '已允许：以后' + x.pt + '不再问' : ok ? '已允许，AI 会接着做' : '已拒绝'); }
+			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 以后' + x.pt + '不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
 			catch (e) {
 				// 验证过期了：再去验证一次，请求还在
-				if (all && /确认是你本人/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证过期了，再验证一次', true); go('me'); return; }
+				if (all && /确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证已过期 请重新验证', true); go('me'); return; }
 				toast(e.message, true);
 			}
 			clearInterval(t); close(null);
@@ -3036,20 +3036,20 @@ function aiAskBox(x, n) {
 async function ckeySheet() {
 	let r;
 	try { r = await secP('ckey_info'); } catch (e) { return toast(e.message, true); }
-	if (!r.ai) return toast('这台路由器装的是纯面板版，没有 AI 连接器', true);
+	if (!r.ai) return toast('路由器安装的是纯面板版 没有 AI 连接器', true);
 	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「AI 助手 → 接入 AI」来的：要复制的是哪种
 	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm" data-v="close">关闭</button></div>
-	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（还没有网址）')}<span>点一下显示</span></div>
+	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（暂无网址）')}<span>点按显示</span></div>
 	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
-	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">怎么加到 Claude、豆包、千问等 AI</button>
-	<div class="notice w" style="margin-top:12px">拿到这个地址就能控制你的路由器，不要发给别人。泄露了点「换一个地址」</div>
+	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">如何添加到 Claude、豆包、千问等 AI</button>
+	<div class="notice w" style="margin-top:12px">拥有这个地址即可控制路由器 请勿发给别人\n泄露时请点按「更换地址」</div>
 	<div class="subhd">AI 能做什么</div>
 	<div class="aimodes" data-aimodes>${aiModesHtml(r.mode || 'ask')}</div>
 	<div data-aiallow>${aiAllowHtml(r.allows)}</div>
-	${r.asks && r.asks.length ? `<div class="subhd">最近的请求</div><div class="ailog">${r.asks.slice().reverse().slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.title)}<em class="muted"> · ${esc(ago(x.at * 1000))}</em></span><b class="${x.st === 'done' || x.st === 'ok' || x.st === 'auto' ? 'ok' : x.st === 'no' ? 'bad' : ''}">${{ wait: '等你确认', ok: '已允许', done: '已执行', no: '已拒绝', exp: '过期了', auto: '这一类都允许' }[x.st] || ''}</b></div>`).join('')}</div>` : ''}
-	${r.url && /^http:/.test(r.url) ? '<div class="notice" style="margin-top:10px">本地版：只有连着家里 Wi-Fi 的电脑、手机能用这个地址。</div>' : ''}
-	${r.hosted ? '<div class="notice" style="margin-top:10px">以前在 AI 应用里用「登录地址」加过连接器的：托管版现在不能用了，把它删掉，用这个地址重新添加。</div>' : ''}
-	<div class="btngrid three" style="margin:12px 0 0"><button class="btn danger" data-rot>换一个地址</button><button class="btn${wa && !wa.cmd && !wa.json ? ' primary' : ''}" data-copy>复制</button><button class="btn${wa && !wa.cmd && !wa.json ? '' : ' primary'}" data-v="close">完成</button></div>`,
+	${r.asks && r.asks.length ? `<div class="subhd">最近的请求</div><div class="ailog">${r.asks.slice().reverse().slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.title)}<em class="muted"> · ${esc(ago(x.at * 1000))}</em></span><b class="${x.st === 'done' || x.st === 'ok' || x.st === 'auto' ? 'ok' : x.st === 'no' ? 'bad' : ''}">${{ wait: '等待确认', ok: '已允许', done: '已执行', no: '已拒绝', exp: '已过期', auto: '始终允许这一类' }[x.st] || ''}</b></div>`).join('')}</div>` : ''}
+	${r.url && /^http:/.test(r.url) ? '<div class="notice" style="margin-top:10px">本地版 仅限连接家里 Wi-Fi 的电脑和手机使用这个地址</div>' : ''}
+	${r.hosted ? '<div class="notice" style="margin-top:10px">在 AI 应用中用「登录地址」添加的连接器已失效 请删除后用这个地址重新添加</div>' : ''}
+	<div class="btngrid three" style="margin:12px 0 0"><button class="btn danger" data-rot>更换地址</button><button class="btn${wa && !wa.cmd && !wa.json ? ' primary' : ''}" data-copy>复制</button><button class="btn${wa && !wa.cmd && !wa.json ? '' : ' primary'}" data-v="close">完成</button></div>`,
 	(m, close) => {
 		qrReveal(m);
 		// 12/06 接入 AI：从「接入 AI」点「去复制」进来的，复制完回到接入 AI 等它连上（40-aic.js）
@@ -3062,8 +3062,8 @@ async function ckeySheet() {
 		aiModesBind(m.querySelector('[data-aimodes]'));
 		aiAllowBind(m.querySelector('[data-aiallow]'));
 		m.querySelector('[data-rot]').onclick = async () => {
-			if (!(await confirmBox('换一个连接器地址', '旧地址马上作废，AI 应用里要删掉旧连接器、用新地址重新添加。面板和登录不受影响。', '换新地址', true))) return;
-			try { await secP('ckey_rotate', { confirm: 'CKEY' }); toast('已换新地址'); close(null); ckeySheet(); } catch (e) { toast(e.message, true); }
+			if (!(await confirmBox('更换连接器地址', '旧地址立即失效 AI 应用需要删除旧连接器并用新地址重新添加\n面板和登录不受影响', '更换', true))) return;
+			try { await secP('ckey_rotate', { confirm: 'CKEY' }); toast('地址已更换'); close(null); ckeySheet(); } catch (e) { toast(e.message, true); }
 		};
 	});
 }
@@ -3071,11 +3071,11 @@ async function ckeySheet() {
 async function pppSheet() {
 	let r;
 	try { r = await secP('wan_secret'); } catch (e) { return toast(e.message, true); }
-	if (!r.pppoe) { store.set('rp_ppp', '0'); if (MP.sec) mpDraw(); else mpLocalDraw(); return toast('这台路由器不是宽带拨号上网'); }
+	if (!r.pppoe) { store.set('rp_ppp', '0'); if (MP.sec) mpDraw(); else mpLocalDraw(); return toast('路由器不是宽带拨号上网'); }
 	store.set('rp_ppp', '1');
 	modal(`<div class="sheethead"><h3>宽带账号和密码</h3><button class="btn sm" data-v="close">关闭</button></div>
 	<dl class="mp-kv"><dt>账号</dt><dd class="mono" style="word-break:break-all">${esc(r.user || '—')}</dd></dl>
-	<div class="qrbox blur keybox" style="word-break:break-all;font:14px/1.5 ui-monospace,monospace;padding:14px;text-align:left;margin-top:10px">${esc(r.pw || '（没设密码）')}<span>点一下显示密码</span></div>
+	<div class="qrbox blur keybox" style="word-break:break-all;font:14px/1.5 ui-monospace,monospace;padding:14px;text-align:left;margin-top:10px">${esc(r.pw || '（未设置密码）')}<span>点按显示密码</span></div>
 	<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-cu>复制账号</button><button class="btn" data-cp>复制密码</button><button class="btn primary" data-v="close">完成</button></div>`,
 	(m) => {
 		qrReveal(m);
@@ -3090,16 +3090,16 @@ function hubBind() {
 			try {
 				const [p, accs] = await Promise.all([P('hub_pair', {}, 30000), P('hub_accounts', {}, 30000).catch(() => [])]);
 				await loadQr();
-				box.innerHTML = `<p class="muted" style="margin:0 0 6px">在官网登录账号，填入下面的配对码；或者用已登录官网的手机扫码。10 分钟内有效。</p>
+				box.innerHTML = `<p class="muted" style="margin:0 0 6px">在官网登录账号后输入下方的配对码 或用已登录官网的手机扫码 10 分钟内有效</p>
 				<div class="paircode">${esc(p.code.slice(0, 4) + ' ' + p.code.slice(4))}</div>
 				<div class="qrbox">${qrSvg(p.url)}</div>
 				<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-copy>复制链接</button><a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">打开官网</a></div>
 				<div class="subhd">已绑定这台路由器的账号</div>
-				${accs.length ? accs.map((a) => `<div class="kv"><span>${esc(a.email)}</span><button class="btn sm danger" data-unb="${esc(a.uid)}">移除</button></div>`).join('') : '<div class="muted" style="font-size:13px;margin-top:6px">还没有账号绑定</div>'}
-				<p class="muted" style="font-size:12.5px;margin:12px 0 0">绑定了的账号可以在官网拿「登录码」：每台新手机第一次打开面板要输一次（还要有登录地址，或者用「添加新手机」扫码）。不认识的账号马上移除。</p>`;
+				${accs.length ? accs.map((a) => `<div class="kv"><span>${esc(a.email)}</span><button class="btn sm danger" data-unb="${esc(a.uid)}">移除</button></div>`).join('') : '<div class="muted" style="font-size:13px;margin-top:6px">暂无绑定的账号</div>'}
+				<p class="muted" style="font-size:12.5px;margin:12px 0 0">已绑定的账号可在官网获取「登录码」 新手机首次打开面板时需要输入一次 还需要登录地址或用「添加新手机」扫码\n不认识的账号请立即移除</p>`;
 				box.querySelector('[data-copy]').onclick = () => copyText(p.url);
 				box.querySelectorAll('[data-unb]').forEach((b) => (b.onclick = async () => {
-					if (!(await confirmBox('移除账号', '把 ' + b.closest('.kv').firstElementChild.textContent + ' 从这台路由器移除？对方的官网账号里就看不到这台路由器了。', '移除', true))) return;
+					if (!(await confirmBox('移除账号', '把 ' + b.closest('.kv').firstElementChild.textContent + ' 从这台路由器移除？\n对方的官网账号将不再显示这台路由器', '移除', true))) return;
 					busy(b, async () => { await P('hub_unbind', { uid: b.dataset.unb }, 30000); toast('已移除'); await draw(); });
 				}));
 			} catch (e) { box.innerHTML = `<div class="notice w">${esc(e.message)}</div>`; }
@@ -3112,26 +3112,26 @@ themeLabel();
 
 /* 6.0 第 57、58 项：帮助改进（兼容情况匿名上报，默认开）、尝鲜（第 95 项：申请 → 开发者同意；能撤回、退出；被撤销要重新申请） */
 const BETA_TXT = {
-	none: '正式发布前先试新版本，随时能退回',
+	none: '正式发布前体验新版本 可随时退回',
 	sending: '正在提交申请',
-	wait: '等审核',
-	no: '没通过，可以重新申请',
-	rev: '已撤销，可以重新申请',
-	err: '没提交上',
+	wait: '等待审核',
+	no: '未通过 可重新申请',
+	rev: '已撤销 可重新申请',
+	err: '提交失败',
 };
 function betaLine(b) {
 	// 后台关了尝鲜申请（用户 12/01 17:00）：右边写「暂无开通申请渠道」，这里照常写一句是什么
 	if (b.closed) return esc(BETA_TXT.none);
-	if (b.st === 'ok') return '已通过' + (b.ver ? '：v' + esc(b.ver) + ' 在「检查更新」里装' : '');
-	return esc(BETA_TXT[b.st] || BETA_TXT.none) + (b.st === 'err' && b.why ? '：' + esc(b.why) : '');
+	if (b.st === 'ok') return '已通过' + (b.ver ? ' v' + esc(b.ver) + ' 请在「检查更新」中安装' : '');
+	return esc(BETA_TXT[b.st] || BETA_TXT.none) + (b.st === 'err' && b.why ? ' ' + esc(b.why) : '');
 }
 // 申请尝鲜：说清楚会交什么。邮箱一律用官网账号的、打码显示、不能改（用户 11/26 定）：托管版是这台路由器主账号的；自建版先在官网登录关联
 async function betaApply() {
 	let who = null, tm = 0;
 	const v = await modal(`<h3>申请尝鲜</h3><div class="cscroll">
-		<p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅上报型号、系统、版本、闪存、内存和当前留言内容。审核通过后将以邮件的形式通知您。</p>
+		<p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">仅上报型号、系统、版本、闪存、内存和当前留言内容\n审核通过后将以邮件的形式通知您</p>
 		<label class="lglabel" for="btMail" style="margin-top:12px">邮箱</label><div style="display:flex;gap:8px;align-items:center"><input id="btMail" class="input" disabled placeholder="正在读取…" style="flex:1;min-width:0"><button class="btn sm hidden" data-login style="flex:none">登录官网账号</button></div>
-		<label class="lglabel" for="btNote" style="margin-top:12px">留言（选填）</label><textarea id="btNote" class="input" rows="2" maxlength="200" placeholder="比如：闪存只有 16 MB" style="min-height:0;resize:none;font-family:inherit"></textarea>
+		<label class="lglabel" for="btNote" style="margin-top:12px">留言（选填）</label><textarea id="btNote" class="input" rows="2" maxlength="200" placeholder="如 闪存只有 16 MB" style="min-height:0;resize:none;font-family:inherit"></textarea>
 		<div class="formerr hidden" data-err></div></div>
 		<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-go disabled>申请</button></div>`, (m, close) => {
 		const go = m.querySelector('[data-go]'), er = m.querySelector('[data-err]'), mail = m.querySelector('#btMail'), lg = m.querySelector('[data-login]');
@@ -3139,12 +3139,12 @@ async function betaApply() {
 		// 问路由器（路由器问官网）：邮箱打码显示；自建版没关联账号时显示「登录官网账号」，登录回来自动再问
 		const ask = async () => {
 			clearTimeout(tm);
-			try { who = await P('beta_who', {}, 30000); } catch (e) { mail.placeholder = '读不到'; err(e.message); return; }
+			try { who = await P('beta_who', {}, 30000); } catch (e) { mail.placeholder = '读取失败'; err(e.message); return; }
 			if (!document.body.contains(m)) return;
-			mail.value = who.mail || ''; mail.placeholder = who.login ? '登录后自动填入' : '读不到';
+			mail.value = who.mail || ''; mail.placeholder = who.login ? '登录后自动填入' : '读取失败';
 			lg.classList.toggle('hidden', !who.login);
 			go.disabled = !who.mail;
-			err(who.mail || who.login ? '' : who.why || '读不到官网账号的邮箱，稍后再试');
+			err(who.mail || who.login ? '' : who.why || '读取官网账号的邮箱失败 请稍后重试');
 			if (who.login) tm = setTimeout(ask, 4000);
 		};
 		lg.onclick = () => { if (who && who.lk) window.open(String(who.hub || 'https://yrlove520.com').replace(/\/$/, '') + '/app?bl=' + encodeURIComponent(who.lk), '_blank', 'noopener'); };
@@ -3154,7 +3154,7 @@ async function betaApply() {
 		ask();
 		go.onclick = () => busy(go, async () => {
 			try { close(await P('beta_set', { want: true, note: m.querySelector('#btNote').value.trim() }, 40000)); } catch (e) { err(e.message); }
-		}, '交给官网');
+		}, '正在提交官网');
 	}, { compact: true });
 	return v && v.beta ? v : null;
 }
@@ -3164,26 +3164,26 @@ async function compatSheet() {
 	const sw = (k, on, dis) => `<label class="sw"><input type="checkbox" data-sw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${k === 'on' ? '帮助改进兼容性' : '参加尝鲜'}"><i></i></label>`;
 	const draw = (m) => {
 		const b = r.beta || {};
-		m.querySelector('[data-body]').innerHTML = `<div class="kv cpk"><div><b>帮助改进兼容性</b><span class="muted">匿名报型号、系统和运行环境、哪些功能能用、程序出错和快慢，不含账号、IP 和网址</span></div>${sw('on', r.on, !owner)}</div>
-		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次：${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
+		m.querySelector('[data-body]').innerHTML = `<div class="kv cpk"><div><b>帮助改进兼容性</b><span class="muted">匿名上报型号、系统和运行环境、可用功能、程序错误和速度 不含账号、IP 和网址</span></div>${sw('on', r.on, !owner)}</div>
+		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次 ${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
 		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? (r.bopen === false || b.closed ? '<span class="pill cpoff">暂无开通申请渠道</span>' : '<button class="btn sm primary" data-bt="apply">申请</button>') : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 
-		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">补丁 V${r.hc.n} 更新内容</span></div><button class="btn sm primary" data-hcgo>去看看</button></div>` : ''}
-		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">只有主账号能改。</p>'}`;
+		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">补丁 V${r.hc.n} 更新内容</span></div><button class="btn sm primary" data-hcgo>查看</button></div>` : ''}
+		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">仅主账号可以修改</p>'}`;
 		const hg = m.querySelector('[data-hcgo]');
 		if (hg) hg.onclick = () => { HC.d = r.hc; HC.at = Date.now(); m._close ? m._close(null) : null; setTimeout(() => hcPop(r.hc, true), 350); };
 		const bt = m.querySelector('[data-bt]');
 		if (bt) bt.onclick = async () => {
-			if (bt.dataset.bt === 'apply') { const x = await betaApply(); if (x) { r = x; toast(r.beta.st === 'err' ? '没提交上：' + (r.beta.why || '稍后再试') : '已申请', r.beta.st === 'err'); } draw(m); compatLabel(r); return; }
+			if (bt.dataset.bt === 'apply') { const x = await betaApply(); if (x) { r = x; toast(r.beta.st === 'err' ? '提交失败 ' + (r.beta.why || '请稍后重试') : '已申请', r.beta.st === 'err'); } draw(m); compatLabel(r); return; }
 			const ok = b.st === 'ok';
-			if (!(await confirmBox(ok ? '退出尝鲜' : '撤回申请', ok ? '以后收不到尝鲜版，已装的照常能用。再试要重新申请。' : '撤回后要重新申请。', ok ? '退出' : '撤回'))) return;
+			if (!(await confirmBox(ok ? '退出尝鲜' : '撤回申请', ok ? '不再收到尝鲜版 已安装的可继续使用 再次体验需要重新申请' : '撤回后需要重新申请', ok ? '退出' : '撤回'))) return;
 			busy(bt, async () => { try { r = await P('beta_set', { want: false }, 40000); toast(ok ? '已退出尝鲜' : '已撤回申请'); } catch (e) { toast(e.message, true); } draw(m); compatLabel(r); });
 		};
 		m.querySelectorAll('[data-sw]').forEach((x) => (x.onchange = async () => {
 			const on = x.checked; x.disabled = true;
 			try {
 				r = await P('compat_set', { on }, 15000);
-				toast(on ? '已打开，谢谢帮忙' : '已关掉，不再上报');
+				toast(on ? '已开启 感谢参与' : '已关闭 不再上报');
 			} catch (e) { toast(e.message, true); }
 			draw(m); compatLabel(r);
 		}));
@@ -3241,8 +3241,8 @@ function hcPop(d, manual) {
 	<div class="cscroll">
 	<p class="muted" style="font-size:13px;margin:0 0 4px">补丁 V${d.n} 更新内容</p>
 	${ck.map((c) => `<div class="hck"><span>${esc(c.t)}</span><div class="hckb"><button class="chip" data-i="${c.i}" data-ok="1">正常</button><button class="chip" data-i="${c.i}" data-ok="0">不正常</button></div></div>`).join('')}
-	<textarea id="hcNote" class="input" rows="2" maxlength="200" placeholder="哪里不正常（选填）" hidden style="margin-top:10px;min-height:0;resize:none;font-family:inherit;font-size:15px;white-space:pre-wrap"></textarea>
-	<p class="muted" style="font-size:12.5px;margin:10px 0 0">匿名报给开发者</p>
+	<textarea id="hcNote" class="input" rows="2" maxlength="200" placeholder="异常情况（选填）" hidden style="margin-top:10px;min-height:0;resize:none;font-family:inherit;font-size:15px;white-space:pre-wrap"></textarea>
+	<p class="muted" style="font-size:12.5px;margin:10px 0 0">匿名上报给开发者</p>
 	</div>
 	<div class="cfoot"><div class="btngrid"><button class="btn" data-later>以后再说</button><button class="btn primary" data-send disabled>提交</button></div></div>`,
 	(m, close) => {
@@ -3269,14 +3269,14 @@ function hcPop(d, manual) {
 		}).observe(document.body, { childList: true });
 	}, { compact: true });
 }
-function compatLabel(r) { const el = $('compatState'); if (el && r) el.textContent = (r.on ? '帮助改进：开' : '帮助改进：关') + (r.beta && r.beta.want ? ' · ' + ({ ok: '尝鲜中', wait: '尝鲜等审核', sending: '尝鲜等审核', no: '尝鲜没通过', rev: '尝鲜已撤销' }[r.beta.st] || '尝鲜等审核') : ''); }
+function compatLabel(r) { const el = $('compatState'); if (el && r) el.textContent = (r.on ? '帮助改进 已开启' : '帮助改进 已关闭') + (r.beta && r.beta.want ? ' · ' + ({ ok: '尝鲜中', wait: '尝鲜等待审核', sending: '尝鲜等待审核', no: '尝鲜申请未通过', rev: '尝鲜已撤销' }[r.beta.st] || '尝鲜等待审核') : ''); }
 // 开不了这个功能：路由器已经记下来了；这里给个「报告这个问题」，内容自动填好
 function compatFailPop(msg, method) {
 	TOAST_MUTE = msg; setTimeout(() => { if (TOAST_MUTE === msg) TOAST_MUTE = ''; }, 3000);
 	if (document.querySelector('.modal[data-cpf]')) return;
-	modal(`<div class="sheethead"><h3>这台路由器开不了这个功能</h3></div>
+	modal(`<div class="sheethead"><h3>路由器无法开启这个功能</h3></div>
 	<div class="cscroll"><div class="notice" style="line-height:1.6;margin:0">${esc(msg)}</div>
-	<p class="muted" style="font-size:12.5px;margin:10px 0 0;line-height:1.6">已记录 开着帮助改进会匿名报给开发者<br>修好后推送给你</p></div>
+	<p class="muted" style="font-size:12.5px;margin:10px 0 0;line-height:1.6">已记录 开启帮助改进时匿名上报给开发者<br>修复后推送通知</p></div>
 	<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-rep>报告这个问题</button></div></div>`,
-	(m, close) => { m.dataset.cpf = 1; m.querySelector('[data-rep]').onclick = () => { close(null); feedbackSheet('功能开不了：' + msg + (method ? '（' + method + '）' : '')); }; }, { compact: true });
+	(m, close) => { m.dataset.cpf = 1; m.querySelector('[data-rep]').onclick = () => { close(null); feedbackSheet('功能无法开启 ' + msg + (method ? '（' + method + '）' : '')); }; }, { compact: true });
 }

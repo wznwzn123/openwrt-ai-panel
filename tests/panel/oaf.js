@@ -1,4 +1,4 @@
-// 6.0 第 23 项（面板）：应用过滤——没装（去软件中心 / 软件源里没有）、老版（去原版页面）、OAF 7：开关（关前确认）、规则列表、
+// 6.0 第 23 项（面板）：应用过滤——没装（打开软件中心 / 软件源中没有）、老版（去原版页面）、OAF 7：开关（关前确认）、规则列表、
 // 添加规则（名字、对谁、按星期的时间段、按分类选 App）、改、删、今天用了什么（只有主账号）；菜单里有这一页
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -61,12 +61,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('没名字：光标到名字' + T, (await page.evaluate(() => document.activeElement?.dataset?.k)) === 'name');
 		await m.locator('[data-k="name"]').fill('写作业时间');
 		await m.locator('[data-v="save"]').click(); await W(300);
-		ok('没选 App：提示' + T, /至少选一个 App/.test(await page.textContent('#toast')) && !S.calls.some((c) => c.m === 'oaf_rule'));
+		ok('没选 App：提示' + T, /至少选择一个 App/.test(await page.textContent('#toast')) && !S.calls.some((c) => c.m === 'oaf_rule'));
 		await m.locator('#ofMode .chip[data-m="2"]').click(); await m.locator('[data-k="mac"]').selectOption('aa:00:00:00:00:02');
 		await m.locator('.ofdays .chip[data-w="0"]').click(); await m.locator('.ofdays .chip[data-w="6"]').click();
 		await m.locator('[data-s]').fill('16:00'); await m.locator('[data-e]').fill('21:00');
 		await m.locator('[data-addt]').click(); await W(200);
-		ok('加一段时间：两段都有「去掉」' + T, (await m.locator('.oftr').count()) === 2 && (await m.locator('[data-rm]').count()) === 2);
+		ok('添加时段：两段都有「去掉」' + T, (await m.locator('.oftr').count()) === 2 && (await m.locator('[data-rm]').count()) === 2);
 		await m.locator('[data-a="3101"]').click(); await m.locator('[data-a="2201"]').click(); await W(700); // 12/02 数字从旧值滚到新值（0.6 秒）
 		ok('选了 2 个 App：数量跟着变' + T, (await m.locator('[data-n]').textContent()) === '2');
 		await m.locator('[data-v="save"]').click(); await W(800);
@@ -85,7 +85,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 关掉
 		await page.locator('#ofOn').evaluate((e) => e.click()); await W(400);
 		const c2 = page.locator('.modal').last();
-		ok('关掉前确认：写后果' + T, /关掉应用过滤/.test(await c2.textContent()) && /所有规则都不拦了/.test(await c2.textContent()));
+		ok('关掉前确认：写后果' + T, /关闭应用过滤/.test(await c2.textContent()) && /所有规则都不拦了/.test(await c2.textContent()));
 		await c2.locator('[data-v="true"]').click(); await W(600);
 		ok('关掉：告诉路由器' + T, S.calls.some((c) => c.m === 'oaf_switch' && c.p.on === false));
 		await ctx.close();
@@ -99,12 +99,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('只管自己设备的家人：没有开关，看不到使用记录', (await page.locator('#ofOn').count()) === 0 && (await page.locator('.ofuse').count()) === 0);
 		S.d = { kind: null, avail: true };
 		await page.goto('http://localhost:8179/panel/?p=oaf'); await W(1500);
-		ok('没装：「去软件中心装」', /没装应用过滤/.test(await page.textContent('#ofBody')) && (await page.locator('#ofGet').count()) === 1);
+		ok('没装：「在软件中心安装」', /未安安装应用过滤/.test(await page.textContent('#ofBody')) && (await page.locator('#ofGet').count()) === 1);
 		await page.click('#ofGet'); await W(1200);
-		ok('去软件中心，搜好 luci-app-oaf', (await page.inputValue('#stFilter')) === 'luci-app-oaf');
+		ok('打开软件中心，搜好 luci-app-oaf', (await page.inputValue('#stFilter')) === 'luci-app-oaf');
 		S.d = { kind: null, avail: false };
 		await page.goto('http://localhost:8179/panel/?p=oaf'); await W(1500);
-		ok('软件源里没有：说这个固件不支持', /这个固件不支持/.test(await page.textContent('#ofBody')) && (await page.locator('#ofGet').count()) === 0);
+		ok('软件源中没有：说这个固件不支持', /这个固件不支持/.test(await page.textContent('#ofBody')) && (await page.locator('#ofGet').count()) === 0);
 		S.d = { kind: 'legacy' };
 		await page.goto('http://localhost:8179/panel/?p=oaf'); await W(1500);
 		ok('老版 OAF：说在原版页面里设，给入口', /OAF 6 及更早/.test(await page.textContent('#ofBody')) && (await page.locator('#ofOld').count()) === 1);

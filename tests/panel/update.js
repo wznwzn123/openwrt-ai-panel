@@ -32,7 +32,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.goto('http://localhost:8183/panel/'); await W(6000);
 	// 6.0 第 85 项：普通新版本每个版本弹一次居中小卡片，弹过记在路由器上
 	const pop = () => page.locator('.modal[data-upd]');
-	ok('普通新版本：打开面板弹一次小卡片（新版本号、现在的版本、更新内容、以后再说、一键更新）', (await pop().count()) === 1 && /路由器有新版本/.test(await pop().textContent()) && /v1\.3\.1/.test(await pop().textContent()) && /v1\.3\.0/.test(await pop().textContent()) && /配对码更醒目/.test(await pop().textContent()) && /以后再说/.test(await pop().textContent()) && (await pop().locator('[data-go]').count()) === 1);
+	ok('普通新版本：打开面板弹一次小卡片（新版本号、当前版本、更新内容、以后再说、一键更新）', (await pop().count()) === 1 && /路由器有新版本/.test(await pop().textContent()) && /v1\.3\.1/.test(await pop().textContent()) && /v1\.3\.0/.test(await pop().textContent()) && /配对码更醒目/.test(await pop().textContent()) && /以后再说/.test(await pop().textContent()) && (await pop().locator('[data-go]').count()) === 1);
 	ok('弹过就记在路由器上（这个版本以后不再弹）', U.seen === '1.3.1', U.seen);
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-01-pop.png') });
 	await page.click('.modal[data-upd] .cfoot [data-v="close"]'); await W(300);
@@ -48,7 +48,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.evaluate(() => { window.__tl = []; new MutationObserver(() => window.__tl.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, subtree: true, characterData: true }); });
 	await page.click('[data-t="update"]'); await W(800);
 	ok('点「检查更新」先弹「正在检查更新 请耐心等待」（用户 11/28），查完收起', (await page.evaluate(() => window.__tl)).some((x) => /正在检查更新 请耐心等待/.test(x)) && (await page.evaluate(() => document.querySelector('#toast').classList.contains('hidden') || document.querySelector('#toast').classList.contains('out') || !/正在检查更新/.test(document.querySelector('#toast').textContent))), JSON.stringify(await page.evaluate(() => window.__tl)));
-	ok('检查更新：显示现在的版本、最新版本、更新内容', /v1\.3\.0/.test(await page.textContent('.modal')) && /v1\.3\.1/.test(await page.textContent('.modal')) && /一键更新/.test(await page.textContent('.modal')) && /不会断网/.test(await page.textContent('.modal')));
+	ok('检查更新：显示当前版本、最新版本、更新内容', /v1\.3\.0/.test(await page.textContent('.modal')) && /v1\.3\.1/.test(await page.textContent('.modal')) && /一键更新/.test(await page.textContent('.modal')) && /不会断网/.test(await page.textContent('.modal')));
 	// 一键更新：下载 → 安装 → 面板服务重启（连不上两次）→ 完成
 	U.seq = [{ state: 'downloading', msg: '正在下载新版安装包' }, { state: 'installing', msg: '正在安装 v1.3.1' }, { down: 2 }, { state: 'done', msg: '已更新到 v1.3.1', to: '1.3.1' }];
 	await page.click('.modal [data-go]'); await W(2500);
@@ -89,8 +89,8 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	{
 		U.hot = 1;
 		const p2 = await ctx.newPage(); await p2.goto(page.url()); await W(2500);
-		ok('装过热补丁：版本后面写「V1」', /^v[0-9.]+ V1 · 已经是最新版$/.test(await p2.textContent('#updState')), await p2.textContent('#updState'));
-		// 用户 11/27：点「检查更新」路由器马上查；官网有更新的补丁就写「正在安装 V2…」，装好了换成「V2 · 已经是最新版」
+		ok('装过热补丁：版本后面写「V1」', /^v[0-9.]+ V1 · 已是最新版$/.test(await p2.textContent('#updState')), await p2.textContent('#updState'));
+		// 用户 11/27：点「检查更新」路由器马上查；官网有更新的补丁就写「正在安装 V2…」，装好了换成「V2 · 已是最新版」
 		U.hotn = 2; U.hotChecks = 0;
 		await p2.goto('http://localhost:8183/panel/?p=more'); await W(2500);
 		await p2.click('[data-t="update"]'); await W(900);
@@ -100,18 +100,18 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await p2.screenshot({ path: path.join(__dirname, 'shots', 'update-hot-installing.png') });
 		U.hot = 2; await W(5000);
 		const s2 = await p2.textContent('#updState');
-		ok('装好了：变成「V2 · 已经是最新版」（真实面板会自己换新）', /^v[0-9.]+ V2 · 已经是最新版$/.test(s2), s2);
+		ok('装好了：变成「V2 · 已是最新版」（真实面板会自己换新）', /^v[0-9.]+ V2 · 已是最新版$/.test(s2), s2);
 		ok('弹窗里的修复补丁也变成「V2」', /修复补丁\s*V2$/m.test((await p2.textContent('.modal [data-hotkv]').catch(() => '')).trim() ? '修复补丁 ' + (await p2.textContent('.modal [data-hotkv]')).trim() : ''), await p2.textContent('.modal'));
 		await p2.close();
 		// 官网最新就是现在这个：直接「已经是最新版」
 		U.hot = 2; U.hotn = 2;
 		const p3 = await ctx.newPage(); await p3.goto('http://localhost:8183/panel/?p=more'); await W(2500);
 		await p3.click('[data-t="update"]'); await W(900);
-		ok('没有更新的补丁：直接写「已经是最新版」', /^v[0-9.]+ V2 · 已经是最新版$/.test(await p3.textContent('#updState')), await p3.textContent('#updState'));
+		ok('没有更新的补丁：直接写「已经是最新版」', /^v[0-9.]+ V2 · 已是最新版$/.test(await p3.textContent('#updState')), await p3.textContent('#updState'));
 		await p3.close(); U.hot = 0; U.hotn = undefined;
 	}
 	// 6.0 第 86 项：强制更新夜里自动装（默认开，关掉要确认）
-	ok('检查更新里有「强制更新自动装」开关，默认开', /强制更新自动装/.test(await page.textContent('.modal')) && await page.isChecked('.modal [data-au]'));
+	ok('检查更新里有「强制更新自动安装」开关，默认开', /强制更新自动安装/.test(await page.textContent('.modal')) && await page.isChecked('.modal [data-au]'));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-05-auto.png') });
 	await page.click('.modal label.sw'); await W(500);
 	ok('关掉时先问一句（说清楚安全修复要等自己点）', (await page.locator('.modal').count()) === 2 && /要等你打开面板/.test(await page.locator('.modal').last().textContent()));

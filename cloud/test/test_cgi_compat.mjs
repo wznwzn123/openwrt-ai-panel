@@ -163,9 +163,9 @@ ok('面板：看得到上报关着、已通过、尝鲜版 v9.9.10', c.result &&
 	h = await cgi(A, 'hot_check_answer', { n: 4, res: [true] });
 	ok('#109 回答条数不对：不收', h.error && !fs.existsSync(A + '/hot_checks_ans.json'), JSON.stringify(h));
 	h = await cgi(A, 'hot_check_answer', { n: 4, res: [null, null] });
-	ok('#109 一条都没选：不收', h.error && /至少选一条/.test(h.error.message), JSON.stringify(h));
+	ok('#109 一条都没选：不收', h.error && /至少选择一条「正常」或「不正常」/.test(h.error.message), JSON.stringify(h));
 	h = await cgi(A, 'hot_check_answer', { n: 3, res: [true, true] });
-	ok('#109 补丁已经换了（编号对不上）：不收', h.error && /补丁已经换了/.test(h.error.message), JSON.stringify(h));
+	ok('#109 补丁已经换了（编号对不上）：不收', h.error && /补丁已更换/.test(h.error.message), JSON.stringify(h));
 	h = await cgi(A, 'hot_check_answer', { n: 4, later: true });
 	let h2 = await cgi(A, 'hot_checks');
 	ok('#109 「以后再说」：记下来（面板不再自己弹，还能手动回答）', h.result && h.result.later && h2.result.later === true && h2.result.done === false, JSON.stringify(h2));
@@ -178,7 +178,7 @@ ok('面板：看得到上报关着、已通过、尝鲜版 v9.9.10', c.result &&
 	r = await cp(A, 'hotchk');
 	rec4 = await H()._hrGet('hr:6.0.2-4');
 	const an = Object.values((rec4.chk || {}).ans || {})[0] || {};
-	ok('#109 报给官网：有「不正常」→ 自动暂停分批推送，记录里写着哪条不正常', r.ok && r.paused === true && rec4.stage === 'paused' && /首页点网速进实时监控」不正常 自动暂停/.test(JSON.stringify(rec4.log)), JSON.stringify(r) + JSON.stringify(rec4.log));
+	ok('#109 报给官网 有「不正常」→ 自动暂停分批推送，记录里写着哪条不正常', r.ok && r.paused === true && rec4.stage === 'paused' && /首页点网速进实时监控」不正常 自动暂停/.test(JSON.stringify(rec4.log)), JSON.stringify(r) + JSON.stringify(rec4.log));
 	ok('#109 官网记下：每条正常不正常、型号（兼容记录里的）、那句话（网址、IP 洗掉）', an.res && an.res.length === 2 && an.res[0].ok === true && an.res[1].ok === false && an.model !== undefined && /<网址>/.test(an.note) && !an.note.includes('192.168.1.1'), JSON.stringify(an));
 	ok('#109 官网不记编号原文和 IP', !JSON.stringify(rec4.chk).includes(id) && !JSON.stringify(rec4.chk).includes('127.0.0.1'));
 	r = await cp(A, 'hotchk');
@@ -227,7 +227,7 @@ ok('撤销后：检查更新里没有尝鲜版', c.result && !c.result.beta, JSO
 r = await cp(A, 'send', 'now');
 ok('不重新申请：一直是撤销', r.beta && r.beta.st === 'rev');
 await new Promise((z) => setTimeout(z, 1100));
-fs.writeFileSync(A + '/beta_want', JSON.stringify({ at: Math.floor(Date.now() / 1000) + 1, note: '再试一次' }));
+fs.writeFileSync(A + '/beta_want', JSON.stringify({ at: Math.floor(Date.now() / 1000) + 1, note: '重试' }));
 c = await cgi(A, 'compat_info');
 ok('重新申请、还没报上去：面板显示正在提交', c.result && c.result.beta.st === 'sending', JSON.stringify(c.result && c.result.beta));
 r = await cp(A, 'send', 'now');
@@ -293,7 +293,7 @@ c = await cgi(A, 'beta_set', { want: false });
 ok('面板：退出尝鲜', c.result && c.result.beta.want === false && c.result.beta.st === 'none' && !fs.existsSync(A + '/beta_want'));
 // 6.0 第 86 项：强制更新夜里自动装（默认开；关掉写 autoupd_off；重新打开时把失败次数也清掉，让它重新试）
 c = await cgi(A, 'update_check');
-ok('检查更新：告诉面板「强制更新自动装」默认开', c.result && c.result.auto === true, JSON.stringify(c.result));
+ok('检查更新：告诉面板「强制更新自动安装」默认开', c.result && c.result.auto === true, JSON.stringify(c.result));
 c = await cgi(A, 'autoupd_set', { on: false });
 ok('面板：关掉自动装（写 autoupd_off）', c.result && c.result.auto === false && fs.existsSync(A + '/autoupd_off'), JSON.stringify(c));
 c = await cgi(A, 'update_check');
@@ -315,7 +315,7 @@ c = await cgi(A, 'autoupd_set', { on: true });
 	u = await cgi(A, 'update_check');
 	ok('检查更新：告诉面板这个版本弹过了', u.result && u.result.seen === '9.9.9', JSON.stringify(u.result && u.result.seen));
 	w = await cgi(A, 'notices_seen', { upd: '9.9.9; rm -rf /' });
-	ok('版本号不对：拒绝，不写', !!w.error && JSON.parse(fs.readFileSync(NS, 'utf8')).upd === '9.9.9', JSON.stringify(w));
+	ok('版本号无效：拒绝，不写', !!w.error && JSON.parse(fs.readFileSync(NS, 'utf8')).upd === '9.9.9', JSON.stringify(w));
 	// 6.0 第 93 项：老版本弹过的重要公告升级后算「知道了」（只在第一次补一次，之后新弹的不算）
 	{ const o = JSON.parse(fs.readFileSync(NS, 'utf8')); delete o.ack; o.pop = ['bcdefghijk']; fs.writeFileSync(NS, JSON.stringify(o)); }
 	await cgi(A, 'notices');
@@ -326,7 +326,7 @@ c = await cgi(A, 'autoupd_set', { on: true });
 	let n = await cgi(A, 'notices');
 	ok('重要公告点「知道了」：记下来（ack），通知里带回来', w.result && w.result.ok && n.result && n.result.seen.ack.includes('abcdefghij'), JSON.stringify(n.result && n.result.seen));
 	w = await cgi(A, 'notices_seen', { ack: '../etc/x' });
-	ok('公告编号不对：拒绝', !!w.error);
+	ok('公告编号无效：拒绝', !!w.error);
 	if (had != null) fs.writeFileSync(NS, had); else fs.unlinkSync(NS);
 }
 ok('面板：重新打开（删掉 autoupd_off 和失败次数）', c.result && c.result.auto === true && !fs.existsSync(A + '/autoupd_off') && !fs.existsSync(A + '/autoupd_fail'), JSON.stringify(c));
@@ -343,18 +343,18 @@ await api('/api/compat', { id: 'cbcdefghijkmnpqr', ver: '6.0.0', fails: [{ f: 't
   ok('官网再洗一遍：老版本或改过的路由器报上来的 IP、网址、钥匙也不存', !/10\.0\.0\.8|x\.com|qwertyuiop/.test(w) && /<IP>/.test(w), w); }
 { const keys = [...(await H().ctx.storage.list({ prefix: '' })).keys()];
   ok('限次也不存 IP（只存摘要）', !keys.some((k) => /127\.0\.0\.1|::1|cpi:[0-9.:]+$/.test(k)), keys.filter((k) => /cpi/.test(k)).join(',')); }
-ok('编号不对：不收', (await api('/api/compat', { id: 'x' })).error);
+ok('编号无效：不收', (await api('/api/compat', { id: 'x' })).error);
 let lim = 0; for (let i = 0; i < 10; i++) { const x = await api('/api/compat', { id: 'abcdefghijkmnpqr', ver: '1.0.0' }); if (x.error) lim++; }
 ok('同一个编号一天最多报 8 次', lim === 2, String(lim));
 const big = await api('/api/compat', { id: 'bbcdefghijkmnpqr', model: 'x'.repeat(5000), fails: Array.from({ length: 50 }, (_, i) => ({ f: 'hack', why: '原因' + String.fromCharCode(97 + (i % 26)) + String.fromCharCode(97 + Math.floor(i / 26)) })) });
 const br = await H().ctx.storage.get('cp:bbcdefghijkmnpqr');
 ok('乱填的：太长的截断，功能名不认识的算「其他」，一次最多 10 条', big.ok && br.model.length === 80 && br.fails.length === 10 && br.fails.every((x) => x.f === 'other'));
-// 没有 od 的固件：编号照样能生成，上报照样成功（尝鲜申请靠它）
+// 没有 od 的固件 编号照样能生成，上报照样成功（尝鲜申请靠它）
 {
 	cpEnv = { PATH: NOOD }; const N = mkRouter();
 	const rn = await cp(N, 'send', 'now'); cpEnv = {};
 	const nid = fs.existsSync(N + '/compat_id') ? fs.readFileSync(N + '/compat_id', 'utf8').trim() : '';
-	ok('没有 od、hexdump 的固件：随机编号照样生成，上报成功', rn && rn.ok === true && /^[a-z2-9]{16}$/.test(nid), JSON.stringify(rn).slice(0, 200));
+	ok('没有 od、hexdump 的固件 随机编号照样生成，上报成功', rn && rn.ok === true && /^[a-z2-9]{16}$/.test(nid), JSON.stringify(rn).slice(0, 200));
 	ok('两台路由器的编号不一样', nid && nid !== id);
 }
 // ---- #112 程序出错（接口程序交给 cmcp-compat 记成 bug）----

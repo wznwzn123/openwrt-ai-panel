@@ -120,11 +120,11 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1200);
 		ok(`[${mode}] 顶部状态显示原因`, (await txt(page, '#statusText')) === short, await txt(page, '#statusText'));
-		ok(`[${mode}] 首页说明连不上和原因`, (await txt(page, '#hHead')) === '连不上路由器' && (await txt(page, '#hDesc')).includes(mode === 'down' ? '好像没网' : key)  /* 5.2.3：手机真没网时说「好像没网」 */, await txt(page, '#hDesc'));
+		ok(`[${mode}] 首页说明连不上和原因`, (await txt(page, '#hHead')) === '无法连接路由器' && (await txt(page, '#hDesc')).includes(mode === 'down' ? '好像没网' : key)  /* 5.2.3：手机真没网时说「好像没网」 */, await txt(page, '#hDesc'));
 		ok(`[${mode}] 首页仍显示上次的数据`, (await txt(page, '#oCfg')) === 'zou.yaml');
 		await goWd(page);
 		const b = await txt(page, '#wdBody');
-		ok(`[${mode}] 断线记录页显示原因`, b.includes('现在连不上路由器') && b.includes(key), b.slice(0, 120));
+		ok(`[${mode}] 断线记录页显示原因`, b.includes('现在无法连接路由器') && b.includes(key), b.slice(0, 120));
 		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步的，'));
 		ok(`[${mode}] 离线时按钮不可用`, await page.$eval('[data-wdcheck]', (x) => x.disabled));
 		ok(`[${mode}] 状态标记为离线`, b.includes('离线'));
@@ -134,7 +134,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ctl.mode = 'ok';
 		await page.click('#statusPill');
 		await page.waitForTimeout(700);
-		ok(`[${mode}] 恢复后自动更新`, (await txt(page, '#statusText')) === '在线' && !(await txt(page, '#wdBody')).includes('现在连不上路由器'));
+		ok(`[${mode}] 恢复后自动更新`, (await txt(page, '#statusText')) === '在线' && !(await txt(page, '#wdBody')).includes('现在无法连接路由器'));
 		await ctx.close();
 	}
 	// 从没同步过 + 断线
@@ -142,19 +142,19 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		const { page, ctx } = await open(browser, { mode: '530', storage: { rp_page: 'wd' } });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1200);
-		ok('没同步过时提示还没有记录', (await txt(page, '#wdBody')).includes('还没有同步过路由器的记录'));
+		ok('没同步过时提示暂无记录', (await txt(page, '#wdBody')).includes('还没有同步过路由器的记录'));
 		await ctx.close();
 	}
 	// DNS 不通的原因（6.0.2 V8 起看门狗记在 DNSN / DNSW）
 	{
-		const why = 'dnsmasq 转给的 7874 端口没有程序在听', step = '本机超时 局域网地址超时 · 53 端口：dnsmasq · 转给的 7874 端口没有程序';
+		const why = 'dnsmasq 转给的 7874 端口没有程序在听', step = '本机超时 局域网地址超时 · 53 端口 dnsmasq · 转给的 7874 端口没有程序';
 		for (const [nm, vp, dark] of [['320', { width: 320, height: 700 }, false], ['390-dark', null, true], ['430', { width: 430, height: 932 }, false], ['wide', { width: 1280, height: 800 }, false]]) {
 			WD.st = { DNS: 'down', DNSN: why, DNSW: step };
 			const { page, ctx } = await open(browser, { vp, dark, storage: { rp_page: 'wd' } });
 			await page.goto('http://panel.test/panel/');
 			await settle(page, 1300);
 			const w = await txt(page, '.wdwhy');
-			ok(`[DNS 原因 ${nm}] 写出哪个程序、怎么不通`, w.includes('DNS 不通：' + why) && w.includes(step), w);
+			ok(`[DNS 原因 ${nm}] 写出哪个程序、怎么不通`, w.includes('DNS 不通 ' + why) && w.includes(step), w);
 			ok(`[DNS 原因 ${nm}] DNS 那格是异常`, (await page.$$eval('.wdst>div', (x) => x.filter((e) => e.textContent.includes('DNS') && e.textContent.includes('异常')).length)) === 1);
 			const box = await page.evaluate(() => { const a = document.querySelector('.wdwhy').getBoundingClientRect(), g = document.querySelector('.wdst').getBoundingClientRect(); return { l: a.left, r: a.right, gl: g.left, gr: g.right, top: a.top, gb: g.bottom, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
 			ok(`[DNS 原因 ${nm}] 跟上面格子对齐、在格子下面、不横向滚动`, Math.abs(box.l - box.gl) < 1 && Math.abs(box.r - box.gr) < 1 && box.top >= box.gb && box.sw <= box.iw, JSON.stringify(box));
@@ -165,7 +165,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		// 只有一句话、没有每一步的（DNSW 空）
 		WD.st = { DNS: 'down', DNSN: 'dnsmasq 没回应', DNSW: '' };
 		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await settle(page, 1200);
-			ok('[DNS 原因] 只有一句话时只显示一行', (await txt(page, '.wdwhy')) === 'DNS 不通：dnsmasq 没回应' && !(await page.$('.wdwhy span')), await txt(page, '.wdwhy')); await ctx.close(); }
+			ok('[DNS 原因] 只有一句话时只显示一行', (await txt(page, '.wdwhy')) === 'DNS 不通 dnsmasq 没回应' && !(await page.$('.wdwhy span')), await txt(page, '.wdwhy')); await ctx.close(); }
 		// 旧看门狗（没有 DNSN / DNSW）：不显示
 		WD.st = { DNS: 'down' };
 		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await settle(page, 1200);
@@ -208,9 +208,9 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		{ const { page, ctx } = await open(browser, { storage: { rp_page: 'wd' } }); await page.goto('http://panel.test/panel/'); await settle(page, 1200);
 			ok('[宽带] 宽带不是 ok 时照样写「异常」', (await page.$$eval('.wdst>div', (x) => x.find((e) => e.textContent.includes('宽带')).querySelector('span').textContent)) === '异常'); await ctx.close(); }
 		WD.st = null;
-		// 连不上路由器时不显示（状态都不知道了）
+		// 无法连接路由器时不显示（状态都不知道了）
 		{ const { page, ctx } = await open(browser, { mode: '530', storage: { rp_page: 'wd', rp_wd: JSON.stringify({ ...JSON.parse(saved), state: { ...JSON.parse(saved).state, DNS: 'down', DNSN: 'dnsmasq 没回应' } }) } }); await page.goto('http://panel.test/panel/'); await settle(page, 1300);
-			ok('[DNS 原因] 连不上路由器时不显示', !(await page.$('.wdwhy'))); await ctx.close(); }
+			ok('[DNS 原因] 无法连接路由器时不显示', !(await page.$('.wdwhy'))); await ctx.close(); }
 	}
 	// 宽屏
 	{
@@ -277,11 +277,11 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await ctx.close();
 	}
 	{
-		// 还没设置平板
+		// 未设置平板
 		const { page, ctx } = await open(browser, { tablet: false, storage: { rp_page: 'wd' } });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 1500);
-		ok('[云端] 没设置时提示加一台备用设备', (await txt(page, '[data-cloud]')).includes('还没设置') && (await txt(page, '[data-cloud]')).includes('加一台备用设备'));
+		ok('[云端] 没设置时提示加一台备用设备', (await txt(page, '[data-cloud]')).includes('未设置') && (await txt(page, '[data-cloud]')).includes('加一台备用设备'));
 		await ctx.close();
 	}
 	// ===== 手机自己网络不好 =====
@@ -296,13 +296,13 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await ctx.close();
 	}
 	{
-		// 路由器和 Cloudflare 都连不上 → 手机没网
+		// 路由器和 Cloudflare 都连不上 → 手机未联网
 		const { page, ctx } = await open(browser, { mode: 'down', cloud: 'down', storage: { rp_page: 'home', rp_ov: JSON.stringify(respond('panel/overview', {})) } });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 2500);
 		ok('[手机网络] 都连不上时马上标出「手机网络问题」', (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#statusText'));
 		await settle(page, 6500);
-		ok('[手机网络] 都连不上时提示手机没网', (await txt(page, '#hDesc')).includes('好像没网') && (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#hDesc'));
+		ok('[手机网络] 都连不上时提示手机未联网', (await txt(page, '#hDesc')).includes('好像没网') && (await txt(page, '#statusText')) === '手机网络问题', await txt(page, '#hDesc'));
 		await ctx.close();
 	}
 	{
@@ -332,7 +332,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		const { page, ctx } = await open(browser, { storage: { rp_page: 'dev' }, mode: '530' });
 		await page.goto('http://panel.test/panel/');
 		await settle(page, 2000);
-		ok('从没连上过又断线时顶部写「连不上路由器」', (await txt(page, '#topSub')) === '连不上路由器', await txt(page, '#topSub'));
+		ok('从没连上过又断线时顶部写「无法连接路由器」', (await txt(page, '#topSub')) === '无法连接路由器', await txt(page, '#topSub'));
 		await ctx.close();
 	}
 	await browser.close();

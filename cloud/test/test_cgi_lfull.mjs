@@ -1,6 +1,6 @@
 // 6.0 第 1 项：完整原版后台（luci-gate + cmcp-lfull + panel/luci_full）
 // 只有登录着、有「完全控制」的手机拿得到入口票；不自动登录，要输路由器密码；输错 5 次锁 15 分钟并推送；每次登录推送；
-// 太弱的密码不让用；30 分钟没操作退出；面板「原版页面」自动登录的会话在这里不算；换门禁钥匙时这些会话一起退出
+// 太弱的密码不让用；30 分钟无操作退出；面板「原版页面」自动登录的会话在这里不算；换门禁钥匙时这些会话一起退出
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_lfull.mjs
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -65,7 +65,7 @@ ok('同一台手机再拿一次：旧的票作废，只留新的', !JSON.parse(f
 fs.copyFileSync(lfStateReal, STATE);
 const T2 = r2.result.ticket;
 process.env.T_NOLUCI = '1';
-ok('没装 LuCI：说清楚', /没装原版后台/.test((await cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/luci_full', params: {}, client: 'panel', pass: P1 })).error?.message || ''));
+ok('没装 LuCI：说清楚', /路由器未安装原版后台（LuCI）/.test((await cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/luci_full', params: {}, client: 'panel', pass: P1 })).error?.message || ''));
 delete process.env.T_NOLUCI;
 fs.copyFileSync(lfStateReal, STATE);
 ok('没登录的拿不到入口票', (await cgi('/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/luci_full', params: {}, client: 'panel', pass: 'x'.repeat(32) })).error?.code === -32013);
@@ -84,7 +84,7 @@ ok('面板「原版页面」自动登录的会话在这里不算：Cookie 里去
 // 输错密码
 const login = (pw, user = 'root') => gate(C, { method: 'POST', body: 'luci_username=' + encodeURIComponent(user) + '&luci_password=' + encodeURIComponent(pw).replace(/%20/g, '+') });
 o = await login('wrong-pass-1');
-ok('密码不对：交给原版后台显示「密码不对」（带着提交的内容），不发会话', /LUCI/.test(o) && /luci_password=wrong-pass-1/.test(o) && !/Set-Cookie/.test(o), o.slice(0, 200));
+ok('密码错误：交给原版后台显示「密码错误」（带着提交的内容），不发会话', /LUCI/.test(o) && /luci_password=wrong-pass-1/.test(o) && !/Set-Cookie/.test(o), o.slice(0, 200));
 for (let i = 0; i < 3; i++) await login('wrong-pass-' + i);
 o = await login('wrong-pass-5');
 ok('连续输错 5 次：锁住，说明多久后再试', /暂时不能登录/.test(o) && /15 分钟/.test(o));
@@ -113,7 +113,7 @@ ok('密码里有空格、加号、中文、引号、百分号也认得对', !!si
 ok('老版 LuCI（21.02 及更早只认 sysauth）：两个 Cookie 都发', !!sidm && new RegExp('Set-Cookie: sysauth=' + sidm[1] + ';').test(o), o.slice(0, 300));
 const SID = sidm && sidm[1];
 const sess = SID ? JSON.parse(fs.readFileSync(E + '/sess/' + SID, 'utf8')) : {};
-ok('会话 30 分钟没操作就过期，标着是完整后台登录的、哪台手机', sess.timeout === 1800 && sess.values?.cmcp_full === 1 && sess.values.cmcp_dev === D1.split('.')[0]);
+ok('会话 30 分钟无操作就过期，标着是完整后台登录的、哪台手机', sess.timeout === 1800 && sess.values?.cmcp_full === 1 && sess.values.cmcp_dev === D1.split('.')[0]);
 ok('登录成功推送提醒，写明是哪台手机', /info\|有人登录了完整原版后台\|从「我的手机」/.test(fs.readFileSync(NOTES, 'utf8')));
 { // 同一台手机 1 分钟内又登录一次（登录表单交了两次）：只推一条（11/27 全面检查第 25 条）
 	const n1 = (fs.readFileSync(NOTES, 'utf8').match(/有人登录了完整原版后台/g) || []).length;
@@ -125,10 +125,10 @@ o = await gate(C + '; sysauth_https=' + SID);
 ok('登录以后：原样打开原版后台', /LUCI cookie=\[.*sysauth_https=/.test(o), o.slice(0, 200));
 o = await gate(C + '; sysauth=' + SID);
 ok('老版 LuCI 只带 sysauth：也认得是已登录的会话', /LUCI cookie=\[.*sysauth=/.test(o) && !/登录页|Status: 403/.test(o), o.slice(0, 200));
-// 30 分钟没操作
+// 30 分钟无操作
 const S1 = JSON.parse(fs.readFileSync(STATE, 'utf8')); S1.act[SID] -= 1801; fs.writeFileSync(STATE, JSON.stringify(S1));
 o = await gate(C + '; sysauth_https=' + SID, { uri: '/cgi-bin/luci/admin/ubus' });
-ok('30 分钟没操作（页面自己的定时刷新不算）：退出，要重新输密码', !/sysauth/.test(o) && !fs.existsSync(E + '/sess/' + SID), o.slice(0, 200));
+ok('30 分钟无操作（页面自己的定时刷新不算）：退出，要重新输密码', !/sysauth/.test(o) && !fs.existsSync(E + '/sess/' + SID), o.slice(0, 200));
 // 别人的入口票不能替这台手机用：票不对就是不对
 const S2 = JSON.parse(fs.readFileSync(STATE, 'utf8')); S2.t[T2].exp = Math.floor(Date.now() / 1000) - 1; fs.writeFileSync(STATE, JSON.stringify(S2));
 ok('入口票过期：打不开，说明回面板重新打开', /入口过期了/.test(await gate(C)));

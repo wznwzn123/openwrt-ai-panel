@@ -1,4 +1,4 @@
-// 面板锁：开启（密码 + 指纹）、打开即锁、指纹解锁、密码解锁、输错 5 次等 30 秒、5 分钟没操作自动锁、修改/关闭要验证、忘记密码 = 断开
+// 面板锁：开启（密码 + 指纹）、打开即锁、指纹解锁、密码解锁、输错 5 次等 30 秒、5 分钟无操作自动锁、修改/关闭要验证、忘记密码 = 断开
 // 6.0 第 13 项起密码由路由器核对（这里是模拟路由器 mock.js 的 PASSM）：手机上不存摘要；指纹每天至少要输一次密码；锁上时作废通行证
 const { chromium } = require('playwright');
 const http = require('http');
@@ -47,7 +47,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('「系统操作」里有面板锁，显示已关闭', /已关闭/.test(await page.textContent('#lockState')));
 	// 开启：密码 1234 两次 + 指纹
 	await page.click('[data-t="lock"]'); await W(500);
-	ok('开启前说明会锁什么', /5 分钟没操作也会自动锁上/.test(await page.textContent('.modal')) && /验证指纹/.test(await page.textContent('.modal')));
+	ok('开启前说明会锁什么', /5 分钟无操作也会自动锁上/.test(await page.textContent('.modal')) && /验证指纹/.test(await page.textContent('.modal')));
 	await okBtn();
 	await fill('12'); ok('密码少于 4 位不收', /请输入 4–6 位数字/.test(await page.textContent('.modal:last-of-type')));
 	await fill('1234'); await fill('1234');
@@ -62,11 +62,11 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.mouse.click(200, 400); await W(200);
 	await page.reload(); await W(1500);
 	ok('正在用的时候下拉刷新：不用重新解锁', !(await locked()) && (await page.locator('#qGrid .qbtn').count()) === 12);
-	// 已经 5 分钟没操作再刷新：要解锁
+	// 已经 5 分钟无操作再刷新：要解锁
 	await page.evaluate(() => sessionStorage.setItem('rp_lkact', String(Date.now() - 6 * 60e3)));
 	await setUV(false);
 	await page.reload(); await W(1500);
-	ok('超过 5 分钟没操作再刷新：要解锁', await locked());
+	ok('超过 5 分钟无操作再刷新：要解锁', await locked());
 	await page.reload(); await W(1200);
 	ok('锁着的时候下拉刷新：仍然锁着（刷新绕不过去）', await locked());
 	// 关掉 App 再打开（新的会话）：要解锁
@@ -78,7 +78,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('指纹没通过：提示改用密码', /指纹没通过|请输入密码|也可以用指纹解锁/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	ok('点数和密码位数一样（4 个）', (await page.locator('#lkDots i').count()) === 4);
 	await pin('1111');
-	ok('密码不对：提示还剩几次，仍锁着', (await locked()) && /还能试 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('密码错误：提示还剩几次，仍锁着', (await locked()) && /还能试 4 次/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	for (let i = 0; i < 4; i++) await pin('0000');
 	ok('输错 5 次：要等 30 秒（路由器说的）', /秒后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await pin('1234');
@@ -107,11 +107,11 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('这时锁屏上不显示指纹按钮', await page.evaluate(() => getComputedStyle(document.getElementById('lkFp')).visibility === 'hidden'));
 	await pin('1234');
 	ok('输了密码就解锁', !(await locked()));
-	// 5 分钟没操作自动锁
+	// 5 分钟无操作自动锁
 	await setUV(false);
 	await page.evaluate(() => { const n = Date.now; Date.now = () => n() + 5.2 * 60e3; document.dispatchEvent(new Event('visibilitychange')); });
 	await W(600);
-	ok('5 分钟没操作（或切回来已超过 5 分钟）：自动锁上', await locked());
+	ok('5 分钟无操作（或切回来已超过 5 分钟）：自动锁上', await locked());
 	ok('锁上时作废这台手机的通行证（路由器那边）', PASSM.drops >= 1, String(PASSM.drops));
 	await setUV(true);
 	await page.reload(); await W(1800);

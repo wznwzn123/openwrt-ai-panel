@@ -58,7 +58,7 @@ async function shot(page, name, full = true) { await page.waitForTimeout(500); a
 	const n = Math.floor(Date.now() / 1000);
 	// 最近自动做过的事
 	WD.base = n;
-	WD.extra = [{ t: n - 1200, lvl: 'warn', kind: 'node', msg: '节点自动切换：香港 01 → 香港 03', detail: '', from: 0, to: 0 }, { t: n - 86400 - 3600, lvl: 'warn', kind: 'mem', msg: '内存只剩 38MB（清理缓存后还是不够），已自动重启 OpenClash 释放内存，会断网十几秒', detail: '', from: 0, to: 0 }, { t: n - 86400 - 30000, lvl: 'warn', kind: 'ban', msg: '已自动封禁 45.83.*.*', detail: '这个外网地址 10 分钟内后台或 SSH 密码错了 5 次，封 1 小时（到期自动解开）', from: 0, to: 0 }];
+	WD.extra = [{ t: n - 1200, lvl: 'warn', kind: 'node', msg: '节点自动切换：香港 01 → 香港 03', detail: '', from: 0, to: 0 }, { t: n - 86400 - 3600, lvl: 'warn', kind: 'mem', msg: '内存只剩 38MB（清理缓存后还是不够） 已自动重启 OpenClash 释放内存，会断网十几秒', detail: '', from: 0, to: 0 }, { t: n - 86400 - 30000, lvl: 'warn', kind: 'ban', msg: '已自动封禁 45.83.*.*', detail: '这个外网地址 10 分钟内后台或 SSH 密码错了 5 次，封 1 小时（到期自动解开）', from: 0, to: 0 }];
 	AUTO.tr = { via: 'direct', edges: ['东京'], stray: false };
 	AUTO.rlpx = { on: true, n: 2, guest: true };
 	AUTO.ban.ips = { '45.83.12.7': { until: n + 3000, at: n - 600, n: 5 } };
@@ -68,11 +68,11 @@ async function shot(page, name, full = true) { await page.waitForTimeout(500); a
 		await goAuto(page);
 		await check(page, w + ' 默认');
 		await shot(page, w + '-a');
-		// 展开节点挂了自动换、自动拉黑
+		// 展开节点自动切换、自动拉黑
 		for (const k of ['autosw', 'autoban']) { const b = page.locator(`[data-auex="${k}"]`); await b.evaluate((e) => e.scrollIntoView({ block: 'center' })); await b.click(); await page.waitForTimeout(700); }
 		await check(page, w + ' 展开');
 		await shot(page, w + '-b');
-		// 要处理的：面板线路没起作用
+		// 要处理的：面板线路未生效
 		AUTO.route_ready = false;
 		await page.evaluate(() => scrollTo(0, 0)); await page.click('#statusPill'); await page.waitForTimeout(1500);
 		await shot(page, w + '-w', false);
@@ -83,15 +83,15 @@ async function shot(page, name, full = true) { await page.waitForTimeout(500); a
 		await ctx.close();
 	}
 	if (!W.length || W.includes(390)) {
-		// Nikki 还没生效（要处理的）、没装代理插件、第一次打开（骨架）、读失败
-		Object.assign(AUTO, { px: 'Nikki', tb: { on: true, want: true, status: '还没生效' }, tr: null, rlpx: null });
+		// Nikki 未生效（要处理的）、未安装代理插件、第一次打开（骨架）、读失败
+		Object.assign(AUTO, { px: 'Nikki', tb: { on: true, want: true, status: '未生效' }, tr: null, rlpx: null });
 		let { page, ctx } = await open(browser, { width: 390, height: 844 }, false);
 		await goAuto(page); await check(page, 'Nikki'); await shot(page, 'nikki', false);
 		await page.click('[data-aufix="tunbypass"]'); await page.waitForTimeout(900); await shot(page, 'nikki-x', false);
 		await ctx.close();
 		Object.assign(AUTO, { oc: false, px: '', cloud: false, tb: { on: true, auto: false, at: 0, status: '已开启' } });
 		({ page, ctx } = await open(browser, { width: 390, height: 844 }, true));
-		await goAuto(page); await check(page, '没装代理插件'); await shot(page, 'nopx');
+		await goAuto(page); await check(page, '未安装代理插件'); await shot(page, 'nopx');
 		await ctx.close();
 		Object.assign(AUTO, { oc: true, px: 'OpenClash', cloud: true });
 		({ page, ctx } = await open(browser, { width: 390, height: 844 }, false));

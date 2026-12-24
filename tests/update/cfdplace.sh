@@ -38,7 +38,7 @@ ck "装的时候说明闪存是压缩的" 'echo "$o" | grep -q "闪存是压缩�
 o=$(run jffs2 25 ok 9 71)
 ck "JFFS2 剩 25 MB：也先试着装进闪存" 'echo "$o" | grep -q "RAM=0 NEED=22"'
 o=$(run ubifs 37 fail 37 71)
-ck "压缩闪存装不上、内存也不够小闪存模式：说清楚原因（要剩 22 MB 以上）" 'echo "$o" | grep -q "DIE cloudflared 装不上" && echo "$o" | grep -q "可用内存只有 71 MB" && echo "$o" | grep -q "剩 22 MB 以上"'
+ck "压缩闪存装不上、内存也不够小闪存模式 说清楚原因（要剩 22 MB 以上）" 'echo "$o" | grep -q "DIE cloudflared 装不上" && echo "$o" | grep -q "可用内存只有 71 MB" && echo "$o" | grep -q "剩 22 MB 以上"'
 o=$(run ubifs 37 fail 37 200)
 ck "压缩闪存装不上、内存够：改用小闪存模式" 'echo "$o" | grep -q "RAM=1" && ! echo "$o" | grep -q DIE'
 o=$(run ubifs 30 ok 4 200)

@@ -1,6 +1,6 @@
 
 /* ---------------- 6.0 第 17 项：家人只管自己的设备 ----------------
- * 子账号没有「看和管所有设备」（alldev）权限时：设备、流量、连接、暂停 / 计划只看得到自己名下的设备，也只能管这些（在路由器上过滤和检查）。
+ * 子账号没有「查看和管理所有设备」（alldev）权限时：设备、流量、连接、暂停 / 计划只看得到自己名下的设备，也只能管这些（在路由器上过滤和检查）。
  * 设备归谁：/etc/claude-mcp/devown.json { MAC: { uid, ok, how: auto|claim|set, at } }
  *   auto  = 他打开面板用的那台手机（局域网直连看来源地址；走隧道时看代理插件里谁在连面板的域名，只有一台才算）
  *   claim = 他自己点「这是我的」，主账号确认后 ok 才是 true
@@ -62,7 +62,7 @@ function own_auto() {
 // 这个子账号能不能管这台设备
 function own_check(mac) {
 	if (!own_only()) return;
-	if (!match(lc('' + (mac ?? '')), MAC_RE) || !own_mine()[lc(mac)]) die('这台设备不是你的：只能管自己名下的设备');
+	if (!match(lc('' + (mac ?? '')), MAC_RE) || !own_mine()[lc(mac)]) die('仅限管理自己名下的设备');
 }
 // 设备归这个子账号、但暂停 / 计划是别人设的：改不了
 function own_guard_pause(mac) {
@@ -71,7 +71,7 @@ function own_guard_pause(mac) {
 	if (!e || e.uid != DEV.uid) return;
 	let p = cmcp_readj('/etc/claude-mcp/pause.json', {})[lc('' + mac)];
 	let by = p?.plan?.by ?? p?.by ?? null;
-	if (p && by && by != DEV.uid) die('这台设备的暂停和上网计划是家长设的，你改不了');
+	if (p && by && by != DEV.uid) die('这台设备的暂停和上网计划由家长设置 不能修改');
 }
 
 /* ---- 看：只留自己的设备 ---- */
@@ -165,34 +165,34 @@ P.dev_own = function() {
 };
 // 子账号点「这是我的」：等主账号确认
 P.dev_claim = function(a) {
-	if (ROLE != 'sub' || !DEV?.uid) die('主账号不用认领：在设备的「更多 → 归谁」里指定');
+	if (ROLE != 'sub' || !DEV?.uid) die('主账号无需认领 请在设备的「更多 → 归谁」中指定');
 	let mac = lc('' + (a?.mac ?? ''));
-	if (!match(mac, MAC_RE)) die('设备地址不对');
+	if (!match(mac, MAC_RE)) die('设备地址不正确');
 	let o = own_load();
-	if (o[mac] && o[mac].uid != DEV.uid) die('这台设备已经有主人了，找主账号改');
+	if (o[mac] && o[mac].uid != DEV.uid) die('设备已有归属 请联系主账号修改');
 	if (o[mac]?.ok) return { ok: true, own: o[mac] };
 	let n = 0;
 	for (let k in o) if (o[k]?.uid == DEV.uid && !o[k].ok) n++;
-	if (n >= 10) die('等确认的设备太多了，先让主账号确认');
+	if (n >= 10) die('等待确认的设备过多 请先由主账号确认');
 	let d = null;
 	for (let x in (OWN_DEVICES().devices ?? [])) if (x.mac == mac) d = x;
-	if (!d) die('找不到这台设备');
+	if (!d) die('未找到设备');
 	o[mac] = { uid: DEV.uid, ok: false, how: 'claim', at: time() };
 	own_save(o);
 	let owner = fam_read()?.owner ?? '';
-	sh(sprintf('%s/cmcp-notify info claim %s %s %s %s >/dev/null 2>&1 &', SBIN, shq('有家人认领了设备「' + (d.name ?? mac) + '」'), shq('确认以后，这台设备算他的：他能看到、能管。点开确认。'), shq('claim-' + mac), shq(owner)));
+	sh(sprintf('%s/cmcp-notify info claim %s %s %s %s >/dev/null 2>&1 &', SBIN, shq('家人认领了设备「' + (d.name ?? mac) + '」'), shq('确认后设备归他名下 他可以查看和管理 点按确认'), shq('claim-' + mac), shq(owner)));
 	return { ok: true, own: o[mac] };
 };
 // 主账号：确认 / 拒绝认领、指定归谁（uid: null = 谁的都不是）
 P.dev_own_set = function(a) {
-	if (ROLE == 'sub') die('只有主账号能改设备归谁');
+	if (ROLE == 'sub') die('仅主账号可以修改设备归属');
 	let mac = lc('' + (a?.mac ?? ''));
-	if (!match(mac, MAC_RE)) die('设备地址不对');
+	if (!match(mac, MAC_RE)) die('设备地址不正确');
 	let o = own_load(), uid = a?.uid;
 	if (uid == null || uid === '') delete o[mac];
 	else {
 		uid = '' + uid;
-		if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号不对');
+		if (!re_all(uid, /^[a-z2-9]{12}$/)) die('账号无效');
 		o[mac] = { uid, ok: true, how: o[mac]?.uid == uid && o[mac]?.how ? o[mac].how : 'set', at: time() };
 	}
 	own_save(o);
@@ -201,5 +201,5 @@ P.dev_own_set = function(a) {
 // AI 工具里的设备列表、连接列表：只管自己的家人不给（面板「设备」页里看自己的）
 for (let tn in ['device_list', 'list_connections']) {
 	let orig = T[tn];
-	if (type(orig) == 'function') T[tn] = function(a) { if (own_only()) die('你只能看自己的设备：到面板「设备」页里看'); return orig(a); };
+	if (type(orig) == 'function') T[tn] = function(a) { if (own_only()) die('仅限查看自己的设备 请在面板「设备」页中查看'); return orig(a); };
 }

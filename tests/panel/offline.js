@@ -109,7 +109,7 @@ async function openAt(page, url) {
 			ok(`${tag}隧道断开（1033）时打开 ${u.replace('http://localhost:8099', '')}`, s.app && !s.cf, JSON.stringify(s));
 		}
 		ok(tag + '1033 时顶部显示「隧道断开」', s.st === '隧道断开', s.st);
-		ok(tag + '首页显示连不上路由器', s.head === '连不上路由器' || /连不上路由器/.test(s.moff || ''), JSON.stringify([s.head, s.moff]));
+		ok(tag + '首页显示无法连接路由器', s.head === '无法连接路由器' || /无法连接路由器/.test(s.moff || ''), JSON.stringify([s.head, s.moff]));
 		// 刷新
 		await page.reload().catch(() => {}); await page.waitForTimeout(1500);
 		s = await state(page);
@@ -118,13 +118,13 @@ async function openAt(page, url) {
 		S.mode = '502';
 		s = await openAt(page, BASEURL);
 		ok(tag + '502 时也能打开', s.app && s.st === '无响应', JSON.stringify(s));
-		// 完全连不上（路由器断电后 Cloudflare 也连不上 / 手机没网）
+		// 完全连不上（路由器断电后 也无法连接 Cloudflare / 手机未联网）
 		S.mode = 'down';
 		s = await openAt(page, BASEURL);
 		ok(tag + '完全连不上时也能打开', s.app && s.st === '手机网络问题', JSON.stringify(s));
 		// 断线时切到断线记录页
 		await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#sidenav [data-p="wd"]'); await page.waitForTimeout(800);
-		ok(tag + '断线时能看断线记录页', (await page.textContent('#wdBody')).includes('现在连不上路由器'));
+		ok(tag + '断线时能查看断线记录页', (await page.textContent('#wdBody')).includes('现在无法连接路由器'));
 		// 恢复后：错误页没有被缓存，新版本能更新进来
 		S.mode = 'ok'; S.marker = upgrade ? 'C' : 'B';
 		// 模拟断网时服务器把连接直接掐断了：恢复后把残留的连接都关掉，让测试浏览器重新连（真手机断网恢复时系统也会重置连接）

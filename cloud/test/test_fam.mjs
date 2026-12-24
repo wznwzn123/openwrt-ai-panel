@@ -186,13 +186,13 @@ ok('主账号确认本人后解绑：所有人（包括子账号）的账号里�
 	ok('[完全控制] 「几乎全部」模板不含完全控制', !TPL.most.includes('net'));
 }
 
-// 6.0 第 17 项：「看和管所有设备」（alldev）
+// 6.0 第 17 项：「查看和管理所有设备」（alldev）
 {
 	const F = await import('../fam.js');
-	ok('[第 17 项] 6.0 以前加入的家人（v < 3）：照旧能看和管所有设备', F.permsOf({ perms: ['msg', 'node', 'speed'], v: 2 }).includes('alldev'));
+	ok('[第 17 项] 6.0 以前加入的家人（v < 3）：照旧可查看和管理所有设备', F.permsOf({ perms: ['msg', 'node', 'speed'], v: 2 }).includes('alldev'));
 	ok('[第 17 项] 6.0 以后加入、没勾：只管自己的设备', !F.permsOf({ perms: ['msg', 'node', 'speed'], v: 3 }).includes('alldev'));
 	ok('[第 17 项] 更老的数据（有代理设置算完全控制）照样算对，也带上所有设备', JSON.stringify(F.permsOf({ perms: ['proxy'] })) === JSON.stringify(['proxy', 'net', 'alldev']));
-	ok('[第 17 项] 模板：家人不含所有设备、几乎全部含', !F.TPL.family.includes('alldev') && F.TPL.most.includes('alldev') && F.PERM_KEYS.includes('alldev') && /看和管所有设备/.test(F.PERM_NAMES.alldev));
+	ok('[第 17 项] 模板：家人不含所有设备、几乎全部含', !F.TPL.family.includes('alldev') && F.TPL.most.includes('alldev') && F.PERM_KEYS.includes('alldev') && /查看和管理所有设备/.test(F.PERM_NAMES.alldev));
 }
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] && !x[1] ? '（' + String(x[2]).slice(0, 300) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);

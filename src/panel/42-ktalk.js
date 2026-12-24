@@ -53,7 +53,7 @@ function tkOne(e) {
 		return { r: L.map((l) => { const i = l.querySelector('i.ok,i.bad,i.gone'), v = l.querySelector('.kyv'), b = l.querySelector('.kybar i'), t = tkT(l.querySelector('.kyt b')), h = v && (v.dataset.sec || (sec && v.classList.contains('mono')) || (/密码/.test(t) && v.classList.contains('mono'))); return [i ? i.className : '', t, tkT(l.querySelector('.kyt small')), h ? TK_SEC : tkT(v), b ? parseFloat(b.style.width) / 100 : null, v && v.classList.contains('mono') ? 1 : 0]; }),
 			...(e._y ? { y: e._y } : {}), ...(has('off') ? { off: 1 } : {}), ...(o && !sec ? { o: tkHide(o.textContent).slice(0, 3000) } : {}), ...(m ? { m: tkT(m) } : {}), ...(g.length ? { g } : {}) };
 	}
-	if (sec) return { s: '（内容没有存）' };
+	if (sec) return { s: '（内容未保存）' };
 	if (has('kyout')) return { o: tkHide(e.textContent).slice(0, 3000) };
 	const t = tkL(e); return t ? { s: tkHide(t).slice(0, 2000), ...(has('kysrc') ? { m: 1 } : {}) } : null;
 }
@@ -141,7 +141,7 @@ function tkOpen() {
 	const l = tkLast(); if (!l || Date.now() / 1000 - l.at > 43200) return false;
 	tkShow(l.c, true); return true;
 }
-const tkHomeH = () => { const l = tkLast(); return l ? `<button type="button" class="kytk" data-ax="back"><span class="ell">接着上次聊：${esc(tkTitle(l.c))}</span><span class="muted">${esc(ago(l.at * 1000))}</span></button>` : ''; };
+const tkHomeH = () => { const l = tkLast(); return l ? `<button type="button" class="kytk" data-ax="back"><span class="ell">继续上次对话 ${esc(tkTitle(l.c))}</span><span class="muted">${esc(ago(l.at * 1000))}</span></button>` : ''; };
 
 /* ---- 跟云端对 ---- */
 function tkLater(ms) { clearTimeout(TK.timer); TK.timer = setTimeout(() => { if (KY.busy || KY.pend || AX.busy) return tkLater(3000); tkSync(); }, ms); }
@@ -198,8 +198,8 @@ function tkList() {
 	return Object.values(m).map((x) => ({ ...x, t: x.t || tkTitle(x.id) })).sort((a, b) => b.at - a.at);
 }
 async function tkHist() {
-	tkGrab(); const cur = () => AX.cid || TK.c, foot = TK.on ? '加密存在云端 留 30 天' : TK.on == null ? '' : tkKeep() ? '只存在这台手机' : '关掉这一页就没了';
-	const draw = () => tkList().map((x) => `<div class="axh" data-k="${esc(x.id)}"><button class="file" type="button" data-o="${esc(x.id)}"><div><b class="ell">${esc(x.t || '图片')}</b><span class="muted">${esc(ago(x.at * 1000))}${x.id === cur() ? ' · 现在这段' : ''}</span></div></button><button class="btn sm" type="button" data-d="${esc(x.id)}">删掉</button></div>`).join('') + (tkMore() ? '<button class="btn axmr" type="button" data-more>更早的</button>' : '') || '<div class="empty">还没有对话</div>';
+	tkGrab(); const cur = () => AX.cid || TK.c, foot = TK.on ? '云端加密保存 保留 30 天' : TK.on == null ? '' : tkKeep() ? '仅保存在这台手机' : '关闭页面后清除';
+	const draw = () => tkList().map((x) => `<div class="axh" data-k="${esc(x.id)}"><button class="file" type="button" data-o="${esc(x.id)}"><div><b class="ell">${esc(x.t || '图片')}</b><span class="muted">${esc(ago(x.at * 1000))}${x.id === cur() ? ' · 当前对话' : ''}</span></div></button><button class="btn sm" type="button" data-d="${esc(x.id)}">删除</button></div>`).join('') + (tkMore() ? '<button class="btn axmr" type="button" data-more>更早的</button>' : '') || '<div class="empty">暂无对话</div>';
 	if (axOwn()) try { AX.d = await P('aic_get', {}, 20000); } catch (e) {}
 	modal(`<div class="sheethead"><h3>以前的对话</h3><button class="btn sm" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
 		const L = m.querySelector('[data-l]'); L.onclick = (e) => {
@@ -211,8 +211,8 @@ async function tkHist() {
 	});
 }
 async function tkDel(c, b) {
-	if (AX.on && c === AX.cid) { toast('AI 还在说 先停下再删', true); return false; }
-	if (!(await confirmBox('删掉这段对话', TK.on ? '云端和手机里的都删 找不回来' : '找不回来', '删掉', true))) return false;
+	if (AX.on && c === AX.cid) { toast('AI 正在回答 停止后才能删除', true); return false; }
+	if (!(await confirmBox('删除这段对话', TK.on ? '云端和手机中的都会删除 无法恢复' : '无法恢复', '删除', true))) return false;
 	let ok = false; await busy(b, async () => {
 		await P('talk_clear', { c, s: TK.p.filter((p) => p.c === c && p.s > 0).map((p) => p.s) }, 60000); ok = true;
 		const now = c === (AX.cid || TK.c); TK.p = TK.p.filter((p) => p.c !== c); if (AX.d) AX.d.hist = (AX.d.hist || []).filter((x) => x.id !== c); if (now) KY.l = []; tkSave(); if (now || !(AX.cid || TK.c)) { axNew(); axHead(); }

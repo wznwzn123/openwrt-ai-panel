@@ -90,14 +90,14 @@ const lay = (page) => page.evaluate(() => {
 		l = await lay(page); ok('软件栏不错位' + T, !l.length, l.join('；'));
 		// 软件栏搜索（用户 11/28：打字即出；中文名、拼音、英文、网址都能搜；官网表里几百个）
 		const qph = await page.getAttribute('#splQ', 'placeholder');
-		ok('软件栏有搜索框，写着一共多少个软件（系统后台的不算）' + T, qph === '搜软件 共 4 个', qph);
+		ok('软件栏有搜索框，写着一共多少个软件（系统后台的不算）' + T, qph === '搜索软件 共 4 个', qph);
 		const qs = async (v) => { await page.fill('#splQ', v); await W(550); return page.textContent('#splAL'); }; // 12/02 筛掉的行淡出完再读
 		let qt = await qs('aqy');
 		ok('搜拼音首字母「aqy」：出来爱奇艺（官网表里的，写分类），别的不出来；光标还在框里' + T, /爱奇艺/.test(qt) && /视频/.test(qt) && !/ChatGPT/.test(qt) && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'splQ', qt);
 		qt = await qs('bili');
 		ok('搜「bili」：内置的哔哩哔哩只出一个（不跟官网表里的重复）' + T, (qt.match(/哔哩哔哩/g) || []).length === 1, qt);
 		ok('搜中文「微」出微信；搜英文「netf」出 Netflix；搜网址「qy.net」出爱奇艺' + T, /微信/.test(await qs('微')) && /Netflix/.test(await qs('netf')) && /爱奇艺/.test(await qs('qy.net')));
-		ok('搜不到写「没有搜到」' + T, /没有搜到/.test(await qs('zzzzz')));
+		ok('搜不到写「未找到」' + T, /未找到/.test(await qs('zzzzz')));
 		qt = await qs('王者');
 		ok('搜别名「王者」出腾讯游戏' + T, /腾讯游戏/.test(qt), qt);
 		l = await lay(page); ok('搜索结果不错位' + T, !l.length, l.join('；'));
@@ -105,7 +105,7 @@ const lay = (page) => page.evaluate(() => {
 		await qs('爱奇艺');
 		await page.click('[data-sk="tapp"][data-sid="iqiyi"]'); await W(400);
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
-		ok('点官网表里的爱奇艺：选去向，告诉路由器编号' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'iqiyi' && c.p.app.t === 'DIRECT') && /已设置：爱奇艺 → 直连/.test(await page.textContent('#toast')));
+		ok('点官网表里的爱奇艺：选去向，告诉路由器编号' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'iqiyi' && c.p.app.t === 'DIRECT') && /已设置 爱奇艺 → 直连/.test(await page.textContent('#toast')));
 		qt = await qs('');
 		ok('清空搜索：回到原来的列表，选过的爱奇艺也在里面' + T, /ChatGPT/.test(qt) && /爱奇艺/.test(qt) && /直连/.test(await page.textContent('[data-sk="app"][data-sid="iqiyi"]')), qt.slice(0, 200));
 		await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300);
@@ -119,22 +119,22 @@ const lay = (page) => page.evaluate(() => {
 		await page.fill('.modal .spcq', '香港'); await W(200);
 		ok('搜地区名：只剩香港的' + T, JSON.stringify(await page.$$eval('.modal .spcn:not([hidden])', (b) => b.map((x) => x.textContent.trim()))) === JSON.stringify(['🇭🇰 香港 0245 ms']));
 		await page.fill('.modal .spcq', '没有这个'); await W(200);
-		ok('搜不到：写「没有搜到」' + T, await page.isVisible('.modal .spcnone'));
+		ok('搜不到：写「未找到」' + T, await page.isVisible('.modal .spcnone'));
 		await page.fill('.modal .spcq', ''); await page.click('.modal [data-rf="JP"]'); await W(200);
 		ok('点地区按钮：只剩日本的' + T, (await page.$$eval('.modal .spcn:not([hidden])', (b) => b.length)) === 2);
 		await page.click('.modal [data-rf=""]'); await W(200);
 		l = await lay(page); ok('选项不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-pick-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
-		ok('选单个节点：告诉路由器，提示结果' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'chatgpt' && c.p.app.t === '🇯🇵 日本 01') && /已设置：ChatGPT → 🇯🇵 日本 01/.test(await page.textContent('#toast')));
+		ok('选单个节点：告诉路由器，提示结果' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'chatgpt' && c.p.app.t === '🇯🇵 日本 01') && /已设置 ChatGPT → 🇯🇵 日本 01/.test(await page.textContent('#toast')));
 		await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(500);
 		const sel = await page.$eval('.modal .spcn.on', (b) => b.textContent.trim()).catch(() => '');
 		ok('再打开：选着的节点蓝框打勾，上面两个都不选中' + T, sel === '🇯🇵 日本 0180 ms✓' && !(await page.$('.modal .spctb.on')), sel);
 		await page.screenshot({ path: path.join(SHOT, `split-pick-sel-${w}${dark ? '-dark' : ''}.png`) });
-		// 「挂了不换到这些节点」（用户 11/29 选 C1）：选着节点时上面一张卡片，点开勾选页，存完回到选去向页
-		ok('选着节点：上面有「挂了不换到这些节点」卡片' + T, /挂了不换到这些节点/.test(await page.textContent('.modal .spcfb')));
+		// 「失效时不切换到这些节点」（用户 11/29 选 C1）：选着节点时上面一张卡片，点开勾选页，存完回到选去向页
+		ok('选着节点：上面有「失效时不切换到这些节点」卡片' + T, /失效时不切换到这些节点/.test(await page.textContent('.modal .spcfb')));
 		await page.click('.modal .spcfb'); await W(500);
-		ok('点卡片：打开勾选页，正在用的那个不能勾' + T, /挂了不换到这些节点/.test(await page.textContent('.modal h3')) && await page.isDisabled('.modal [data-sn="🇯🇵 日本 01"]') && /正在用/.test(await page.textContent('.modal [data-sn="🇯🇵 日本 01"]')));
+		ok('点卡片：打开勾选页，正在用的那个不能勾' + T, /失效时不切换到这些节点/.test(await page.textContent('.modal h3')) && await page.isDisabled('.modal [data-sn="🇯🇵 日本 01"]') && /正在用/.test(await page.textContent('.modal [data-sn="🇯🇵 日本 01"]')));
 		await page.click('.modal [data-sn="🇭🇰 香港 02"]'); await W(150);
 		ok('勾上香港 02：圆圈变红打勾' + T, await page.$('.modal [data-sn="🇭🇰 香港 02"] .spbox.on') !== null);
 		l = await lay(page); ok('勾选页不出界' + T, !l.length, l.join('；'));
@@ -150,7 +150,7 @@ const lay = (page) => page.evaluate(() => {
 		l = await lay(page); ok('「现在走」那条不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-pick-now-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(400);
-		ok('改成直连：告诉路由器，提示结果' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'netflix' && c.p.app.t === 'DIRECT') && /已设置：Netflix → 直连/.test(await page.textContent('#toast')));
+		ok('改成直连：告诉路由器，提示结果' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'netflix' && c.p.app.t === 'DIRECT') && /已设置 Netflix → 直连/.test(await page.textContent('#toast')));
 		ok('要重启才生效：顶上提示「现在重启」' + T, /重启 OpenClash 后生效/.test(await page.textContent('#splBody')) && await page.isVisible('#splRs'));
 		l = await lay(page); ok('提示条不错位' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-pend-${w}${dark ? '-dark' : ''}.png`) });
@@ -160,10 +160,10 @@ const lay = (page) => page.evaluate(() => {
 		ok('重启了，提示消失' + T, S.calls.some((c) => c.m === 'split_restart') && !(await page.$('#splRs')));
 		// 网站栏：自己加网站
 		await page.click('[data-st="site"]'); await W(200);
-		ok('网站栏：还没有加网站' + T, /还没有加网站/.test(await page.textContent('#splBody')));
+		ok('网站栏：暂无网站' + T, /暂无网站/.test(await page.textContent('#splBody')));
 		await page.click('[data-sa="site"]'); await W(300);
 		await page.fill('.modal input', 'https://www.Example.com/a b.example.org'); await page.click('.modal [data-ok]'); await W(400);
-		ok('添加网站：先问走哪里（两个网站）' + T, /2 个网站走哪里/.test(await page.textContent('.modal')));
+		ok('添加网站：先问走哪里（两个网站）' + T, /2 个网站的去向/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(800);
 		ok('添加网站：两个都加上，提示结果' + T, S.d.site['example.com'] === 'DIRECT' && S.d.site['b.example.org'] === 'DIRECT' && /已添加 2 个网站/.test(await page.textContent('#toast')), JSON.stringify(S.d.site));
 		l = await lay(page); ok('网站栏不错位' + T, !l.length, l.join('；'));
@@ -177,20 +177,20 @@ const lay = (page) => page.evaluate(() => {
 		await page.fill('.modal [data-cn]', '我的游戏'); await page.fill('.modal [data-cd]', 'game.example\ncdn.game.example'); await page.click('.modal [data-ok]'); await W(400);
 		await page.click('.modal [data-v="o:🇭🇰 香港 02"]'); await W(500);
 		const ca = S.calls.filter((c) => c.m === 'split_set' && c.p.capp).pop();
-		ok('添加软件：名字、网址、走哪里一起交给路由器' + T, ca && ca.p.capp.name === '我的游戏' && JSON.stringify(ca.p.capp.doms) === '["game.example","cdn.game.example"]' && ca.p.capp.t === '🇭🇰 香港 02' && /我的游戏/.test(await page.textContent('#splBody')) && /自己加的/.test(await page.textContent('#splBody')));
+		ok('添加软件：名字、网址、走哪里一起交给路由器' + T, ca && ca.p.capp.name === '我的游戏' && JSON.stringify(ca.p.capp.doms) === '["game.example","cdn.game.example"]' && ca.p.capp.t === '🇭🇰 香港 02' && /我的游戏/.test(await page.textContent('#splBody')) && /手动添加/.test(await page.textContent('#splBody')));
 		await page.click('[data-sk="capp"]'); await W(300);
-		ok('点自己的软件：能换去向、改名字和网址、删除' + T, await page.isVisible('.modal [data-v="x:edit"]') && await page.isVisible('.modal [data-v="x:del"]'));
+		ok('点自己的软件：能换去向、修改名字和网址、删除' + T, await page.isVisible('.modal [data-v="x:edit"]') && await page.isVisible('.modal [data-v="x:del"]'));
 		await page.click('.modal [data-v="close"]'); await W(300);
 		// 识别软件（学习模式）
 		await page.click('[data-sa="learn"]'); await W(300);
-		ok('识别软件：先选在线的设备' + T, /识别哪台设备/.test(await page.textContent('.modal')) && /小米手机/.test(await page.textContent('.modal')));
+		ok('识别软件：先选在线的设备' + T, /选择要识别的设备/.test(await page.textContent('.modal')) && /小米手机/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(500);
 		ok('开始识别：告诉路由器这台的 MAC 和 IP；写着先把 App 划掉再打开（用户 11/29）、还剩多久' + T, S.calls.some((c) => c.m === 'split_learn' && c.p.act === 'start' && c.p.ip === '192.168.1.10' && c.p.mac === 'aa:aa:aa:aa:aa:01') && /先把要识别的 App 划掉再打开/.test(await page.textContent('.modal')) && /还剩 [23]:/.test(await page.textContent('.modal')));
 		const n0 = S.calls.filter((c) => c.m === 'split_learn').length;
 		await W(2800);
 		ok('每秒刷新一次（用户 11/28）' + T, S.calls.filter((c) => c.m === 'split_learn').length - n0 >= 2, S.calls.filter((c) => c.m === 'split_learn').length - n0);
 		const lt = await page.textContent('.modal');
-		ok('认得的写软件名（官网表里的微信也认得），其他的按主域名合在一起，只有 IP 的说清楚' + T, /认出来的软件/.test(lt) && /YouTube/.test(lt) && /微信/.test(lt) && /game\.example/.test(lt) && /othergame\.co\.jp/.test(lt) && !/i\.ytimg\.com/.test(await page.textContent('.modal [data-g="other"]')) && /i\.ytimg\.com/.test(await page.textContent('.modal [data-g="app"]')) && /2 个连接只有 IP/.test(lt), lt.slice(0, 400));
+		ok('认得的写软件名（官网表里的微信也认得），其他的按主域名合在一起，只有 IP 的说清楚' + T, /已识别的软件/.test(lt) && /YouTube/.test(lt) && /微信/.test(lt) && /game\.example/.test(lt) && /othergame\.co\.jp/.test(lt) && !/i\.ytimg\.com/.test(await page.textContent('.modal [data-g="other"]')) && /i\.ytimg\.com/.test(await page.textContent('.modal [data-g="app"]')) && /2 个连接只有 IP/.test(lt), lt.slice(0, 400));
 		ok('系统后台、直连的 IP 单独一组，默认收起，标数量' + T, /系统后台/.test(lt) && /直连的 IP/.test(lt) && !(await page.isVisible('.modal [data-g="sys"] .mlist')) && !(await page.isVisible('.modal [data-g="ip"] .mlist')));
 		await page.click('.modal [data-gt="ip"]'); await W(300);
 		ok('点开直连的 IP：列出 IP 和次数，刷新后照样开着' + T, /14\.116\.242\.216/.test(await page.textContent('.modal [data-g="ip"]')) && /3 次/.test(await page.textContent('.modal [data-g="ip"]')) && (await W(1300), await page.isVisible('.modal [data-g="ip"] .mlist')));
@@ -202,24 +202,24 @@ const lay = (page) => page.evaluate(() => {
 		ok('搜网址：收起的系统后台也搜得到（搜的时候展开）' + T, await page.isVisible('.modal [data-g="sys"] .mlist') && /联网检测/.test(await page.textContent('.modal [data-lb]')));
 		await page.screenshot({ path: path.join(SHOT, `split-learn-q-${w}${dark ? '-dark' : ''}.png`) });
 		await page.fill('.modal [data-lq]', 'zzzz'); await W(300);
-		ok('没搜到写「没有搜到」' + T, /没有搜到/.test(await page.textContent('.modal [data-lb]')));
+		ok('没搜到写「未找到」' + T, /未找到/.test(await page.textContent('.modal [data-lb]')));
 		await page.fill('.modal [data-lq]', ''); await W(300);
 		l = await lay(page); ok('识别结果不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-learn-${w}${dark ? '-dark' : ''}.png`) });
-		ok('没勾选时「加成软件」不能点' + T, await page.isDisabled('.modal [data-add]'));
+		ok('没勾选时「添加为软件」不能点' + T, await page.isDisabled('.modal [data-add]'));
 		await page.check('.modal [data-lo="game.example"]'); await W(200);
 		await page.click('.modal [data-add]'); await W(400);
-		ok('勾选后加成软件：网址带进来，起名字' + T, (await page.inputValue('.modal [data-cd]')) === 'game.example');
+		ok('勾选后添加为软件：网址带进来，起名字' + T, (await page.inputValue('.modal [data-cd]')) === 'game.example');
 		await page.fill('.modal [data-cn]', '另一个游戏'); await page.click('.modal [data-ok]'); await W(400);
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
 		ok('学到的网址加成了软件' + T, Object.values(S.d.capp).some((c) => c.name === '另一个游戏' && c.doms.join() === 'game.example' && c.t === 'DIRECT'));
-		// 官网表里认出来的软件（分流里还没有）：点了选去向，告诉路由器它的编号
+		// 官网表里已识别的软件（分流里还没有）：点了选去向，告诉路由器它的编号
 		await page.click('[data-sa="learn"]'); await W(300); await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(2600);
 		ok('第二次打开：官网的表不再下载（版本没变）' + T, S.tblCalls === 1, S.tblCalls);
 		await page.click('.modal [data-la="wechat"]'); await W(500);
 		ok('点官网表里的微信：选去向（标题写名字）' + T, /微信/.test(await page.textContent('.modal .sheethead')));
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
-		ok('选了：告诉路由器编号 wechat' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'wechat' && c.p.app.t === 'DIRECT') && /已设置：微信 → 直连/.test(await page.textContent('#toast')));
+		ok('选了：告诉路由器编号 wechat' + T, S.calls.some((c) => c.m === 'split_set' && c.p.app && c.p.app.id === 'wechat' && c.p.app.t === 'DIRECT') && /已设置 微信 → 直连/.test(await page.textContent('#toast')));
 		// 国家地区（用户 11/28 去掉）：以前设过的照常显示在「国家地区」栏，方便改回跟随全局；都改回去这一栏就没了
 		S.d.geo = { JP: '♻️ 自动选择' };
 		await page.reload(); await W(1500);
@@ -237,7 +237,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('改回跟随全局：去掉' + T, !S.d.dev['aa:aa:aa:aa:aa:09']);
 		await ctx.close();
 	}
-	// 选的单个节点：挂了换哪个 + 最近切换（用户 11/28，跟特色功能「节点挂了自动换」一样）
+	// 选的单个节点：挂了换哪个 + 最近切换（用户 11/28，跟特色功能「节点自动切换」一样）
 	for (const [w, h, dark] of [[320, 568, false], [390, 844, true], [430, 932, false]]) {
 		const now = Math.floor(Date.now() / 1000);
 		S = fresh({ pv: [{ n: '🇹🇼台湾03 专线 3x（一个很长很长的节点名字）', d: 49, sibs: 3, to: '🇹🇼台湾02 专线 3x', td: 61, same: true }, { n: '🇯🇵 日本 01', d: 0, sibs: 0, to: null, td: 0 }], swl: [{ at: now - 600, a: '🇹🇼台湾03 专线 3x', b: '🇹🇼台湾02 专线 3x' }, { at: now - 86400, a: '🇹🇼台湾02 专线 3x', b: '🇹🇼台湾03 专线 3x' }] });
@@ -245,10 +245,10 @@ const lay = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（节点预告）：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
-		ok(`［${w}${dark ? ' 深色' : ''}］选的节点平时只一行，写几个正常；点开才看（用户 12/23）`, await page.evaluate(() => { const c = document.querySelector('.splpvc'); return !!c && getComputedStyle(c.querySelector('.splpvw')).visibility === 'hidden' && c.querySelector('.splpvw').inert !== false && /选的节点/.test(c.textContent) && c.getBoundingClientRect().height < 80 && document.querySelector('#splPvH').getBoundingClientRect().height >= 44; }));
+		ok(`［${w}${dark ? ' 深色' : ''}］选择的节点平时只一行，写几个正常；点开才看（用户 12/23）`, await page.evaluate(() => { const c = document.querySelector('.splpvc'); return !!c && getComputedStyle(c.querySelector('.splpvw')).visibility === 'hidden' && c.querySelector('.splpvw').inert !== false && /选择的节点/.test(c.textContent) && c.getBoundingClientRect().height < 80 && document.querySelector('#splPvH').getBoundingClientRect().height >= 44; }));
 		await page.click('#splPvH'); await page.waitForTimeout(700);
 		const r = await page.evaluate(() => { const c = document.querySelector('.splpvc'); if (!c) return null; const b = c.getBoundingClientRect(); return { t: c.textContent, inside: [...c.querySelectorAll('*')].every((e) => { const x = e.getBoundingClientRect(); return !x.width || (x.left >= b.left - 1 && x.right <= b.right + 1); }), sw: document.documentElement.scrollWidth <= innerWidth }; });
-		ok(`［${w}${dark ? ' 深色' : ''}］选的节点：写多少毫秒、挂了换哪个；没有同地区的写不换；最近切换；不超出卡片`, r && /49 ms/.test(r.t) && /挂了换「🇹🇼台湾02 专线 3x」 61 ms/.test(r.t) && /没有同地区的节点，挂了不换/.test(r.t) && /最近切换/.test(r.t) && /🇹🇼台湾03 专线 3x → 🇹🇼台湾02 专线 3x/.test(r.t) && r.inside && r.sw, JSON.stringify(r));
+		ok(`［${w}${dark ? ' 深色' : ''}］选择的节点：写多少毫秒、挂了换哪个；没有同地区的写不换；最近切换；不超出卡片`, r && /49 ms/.test(r.t) && /挂了换「🇹🇼台湾02 专线 3x」 61 ms/.test(r.t) && /没有同地区的节点 失效时不切换/.test(r.t) && /最近切换/.test(r.t) && /🇹🇼台湾03 专线 3x → 🇹🇼台湾02 专线 3x/.test(r.t) && r.inside && r.sw, JSON.stringify(r));
 		await page.locator('.splpvc').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `split-pv-${w}${dark ? '-dark' : ''}.png`) });
 		await ctx.close();
 	}
@@ -262,12 +262,12 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour6', '1'); sessionStorage.setItem('rp_page', 'split'); });
 		await page.goto('http://localhost:8195/panel/'); await page.waitForSelector('#splBody .splmv', { timeout: 9000 }); await W(900);
 		const t = await page.textContent('#splBody .splmv');
-		ok('节点没了：两个节点合成一条，写清楚现在走哪' + T, (await page.locator('#splBody .splmv').count()) === 1 && t.includes(`先走同地区的「${TW}」`) && t.includes('已改走代理（新机场）'), t);
+		ok('节点没了：两个节点合成一条，写清楚现在走哪' + T, (await page.locator('#splBody .splmv').count()) === 1 && t.includes(`暂时走同地区的「${TW}」`) && t.includes('已改走代理（新机场）'), t);
 		ok('× 够大好点（44 像素），排版不超出' + T, await page.evaluate(() => { const r = document.querySelector('#splMvX').getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth; }) && !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-moved-${w}.png`) });
 		await page.click('#splBody [data-st="app"]'); await W(700);
 		const row = await page.textContent('#splBody [data-sk="app"][data-sid="claude"]'), own = await page.textContent('#splBody [data-sk="capp"]');
-		ok('软件里的网址在网站栏单独设了别的去向：那一行写出来' + T, row.includes(`claude.ai 单独设了走「${TW}」`), row);
+		ok('软件里的网址在网站栏单独设了别的去向：那一行写出来' + T, row.includes(`claude.ai 单独设置为「${TW}」`), row);
 		ok('识别认错的 .lan：写明不起作用' + T, own.includes('这条不起作用'), own);
 		ok('软件栏排版' + T, !(await lay(page)).length, (await lay(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-dup-${w}.png`) });
@@ -275,7 +275,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('点 ×：马上消失，记到路由器上' + T, (await page.locator('#splBody .splmv').count()) === 0 && S.calls.some((c) => c.m === 'split_set' && c.p.ack === true));
 		await ctx.close();
 	}
-	// 6.3：选的节点里有连不上的：收起来写几个连不上（没有底色），点开写现在走哪个
+	// 6.3：选择的节点里有连不上的：收起来写几个连不上（没有底色），点开写现在走哪个
 	{
 		const T0 = Math.floor(Date.now() / 1000) - 300;
 		S = fresh({ nd: { '🇯🇵 日本 01': { at: T0, to: '🇯🇵 日本 02' }, '🇹🇼台湾03 专线 3x': { at: T0, to: null } }, pv: [{ n: '🇯🇵 日本 01', d: 0, sibs: 2, to: '🇯🇵 日本 02', td: 60 }, { n: '🇹🇼台湾03 专线 3x', d: 0, sibs: 1, to: '', td: 0 }, { n: '🇭🇰 香港 01', d: 40, sibs: 1, to: '🇭🇰 香港 02', td: 50 }], swl: [] });
@@ -284,26 +284,26 @@ const lay = (page) => page.evaluate(() => {
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const h = await page.evaluate(() => { const e = document.querySelector('#splPvH .splbad'); return e && { t: e.textContent, bg: getComputedStyle(e).backgroundColor }; });
 		await page.click('#splPvH'); await W(600); const t = await page.textContent('.splpvb');
-		ok('选的节点：收起来写「2 个连不上」，没有多出来的底色', h && h.t === '2 个连不上' && /rgba\(0, 0, 0, 0\)|transparent/.test(h.bg), JSON.stringify(h));
-		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01连不上暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x连不上同地区的节点也连不上，先不换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
+		ok('选择的节点：收起来写「2 个无法连接」，没有多出来的底色', h && h.t === '2 个无法连接' && /rgba\(0, 0, 0, 0\)|transparent/.test(h.bg), JSON.stringify(h));
+		ok('点开：连不上的写现在走哪个，不写「没测过」；好的照旧写毫秒', /日本 01连不上暂时走「🇯🇵 日本 02」/.test(t) && /台湾03 专线 3x连不上同地区的节点也无法连接 暂不切换/.test(t) && /40 ms/.test(t) && !/没测过/.test(t), t);
 		await page.screenshot({ path: path.join(SHOT, 'split-pvbad.png') }); await ctx.close();
 	}
-	// 「现在换回」（用户 12/23 14:11）：原节点又通了、在等换回
+	// 「立即切回」（用户 12/23 14:11）：原节点又通了、在等换回
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
-		const T0 = Math.floor(Date.now() / 1000) - 3000, L = '🇹🇼【亚洲】台湾家宽01丨专线【3x】', L2 = '🇹🇼【亚洲】台湾家宽02丨专线【3x】', T = `［${w}${dark ? ' 深色' : ''}］现在换回：`;
+		const T0 = Math.floor(Date.now() / 1000) - 3000, L = '🇹🇼【亚洲】台湾家宽01丨专线【3x】', L2 = '🇹🇼【亚洲】台湾家宽02丨专线【3x】', T = `［${w}${dark ? ' 深色' : ''}］立即切回：`;
 		S = fresh({ nd: { [L]: { at: T0, to: L2, left: 6650 }, '🇯🇵 日本 01': { at: T0, to: '🇯🇵 日本 02', left: null } }, pv: [{ n: L, d: 92, sibs: 2, to: L2, td: 60 }, { n: '🇯🇵 日本 01', d: 0, sibs: 2, to: '🇯🇵 日本 02', td: 60 }], swl: [] });
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light', isMobile: w < 800, hasTouch: w < 800, deviceScaleFactor: w < 800 ? 2 : 1 }); const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const top = await page.evaluate(() => [...document.querySelectorAll('#splBody > .notice.w')].map((e) => e.textContent).join('|'));
-		ok(T + '顶上写恢复了、还要多久；断着的照旧写连不上', top.includes(`节点「${L}」恢复了，1 小时 51 分钟后换回`) && /节点「🇯🇵 日本 01」连不上，暂时走/.test(top), top);
-		ok(T + '收起来只数真连不上的', /1 个连不上/.test(await page.textContent('#splPvH')));
+		ok(T + '顶上写恢复了、还要多久；断着的照旧写连不上', top.includes(`节点「${L}」已恢复 1 小时 51 分钟后换回`) && /节点「🇯🇵 日本 01」无法连接 暂时走/.test(top), top);
+		ok(T + '收起来只数真连不上的', /1 个无法连接/.test(await page.textContent('#splPvH')));
 		await page.click('#splPvH'); await W(600);
 		ok(T + '只有恢复了的有按钮，写毫秒和还要多久', (await page.locator('[data-spback]').count()) === 1 && /92 ms/.test(await page.textContent('.splpvb')) && /1 小时 51 分钟后换回/.test(await page.textContent('.splpvk')));
 		const g = await page.evaluate(() => { const b = document.querySelector('[data-spback]').getBoundingClientRect(), c = document.querySelector('.splpvc').getBoundingClientRect(), t = document.querySelector('.splpvk span').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth <= innerWidth, inn: b.right <= c.right && t.left >= c.left, gap: b.left - t.right, h: b.height, w: b.width }; });
 		ok(T + '按钮一行、不挤出去、不盖住字', g.sw && g.inn && g.gap >= 0 && g.h < 48 && g.w > 60, JSON.stringify(g));
 		await page.locator('[data-spback]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `split-back-${w}${dark ? '-dark' : ''}.png`) });
-		BACKERR = '「' + L + '」还连不上，先不换回'; await page.click('[data-spback]'); await W(700);
+		BACKERR = '「' + L + '」仍无法连接 暂不切回'; await page.click('[data-spback]'); await W(700);
 		ok(T + '又断了：写原因，按钮还在', (await page.textContent('#toast')).includes('还连不上，先不换回') && (await page.locator('[data-spback]').isEnabled()));
 		BACKERR = ''; await page.click('[data-spback]'); await W(900);
 		ok(T + '点了：换回，写结果，提示和按钮都没了', (await page.textContent('#toast')).includes(`已换回「${L}」`) && !(await page.locator('[data-spback]').count()) && !(await page.textContent('#splBody')).includes('恢复了') && !errs.length, errs.join());
@@ -317,15 +317,15 @@ const lay = (page) => page.evaluate(() => {
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
 		const t = await page.textContent('#splBody');
-		ok('Nikki：「重启 Nikki 后生效」；没在运行说明；策略组没了的记录', /重启 Nikki 后生效/.test(t) && /Nikki 没在运行/.test(t) && /策略组「🎬 流媒体」没了，已改走代理（节点选择）/.test(t), t.slice(0, 200));
-		ok('选的节点连不上：写换到哪个；同地区都连不上写「先不换」（用户 11/28）', /节点「🇯🇵 日本 01」连不上，暂时走「🇯🇵 日本 02」/.test(t) && /节点「🇹🇼台湾03 专线 3x」连不上，同地区的节点也连不上，先不换/.test(t), t.slice(0, 300));
+		ok('Nikki：「重启 Nikki 后生效」；未运行说明；策略组没了的记录', /重启 Nikki 后生效/.test(t) && /Nikki 未运行/.test(t) && /策略组「🎬 流媒体」已不存在 已改走代理（节点选择）/.test(t), t.slice(0, 200));
+		ok('选择的节点无法连接 写换到哪个；同地区都连不上写「先不换」（用户 11/28）', /节点「🇯🇵 日本 01」无法连接 暂时走「🇯🇵 日本 02」/.test(t) && /节点「🇹🇼台湾03 专线 3x」无法连接 同地区的节点也无法连接 暂不切换/.test(t), t.slice(0, 300));
 		await page.screenshot({ path: path.join(SHOT, 'split-nikki.png') });
 		S.d = { kind: null };
 		await page.reload(); await W(1500);
-		ok('没有在用的代理插件：说清楚（11/28 起 PassWall 等也能分流）', /没有在用的代理插件/.test(await page.textContent('#splBody')));
+		ok('没有正在使用的代理插件 说清楚（11/28 起 PassWall 等也能分流）', /没有正在使用的代理插件/.test(await page.textContent('#splBody')));
 		await ctx.close();
 	}
-	// 覆写里你自己写的规则（用户 11/28：显示在分流里标「覆写里的」；撞了按你写的走；点「交给分流管」才搬过来）；订阅合集里的节点选不了
+	// 覆写里你自己写的规则（用户 11/28：显示在分流里标「来自覆写」；撞了按你写的走；点「改由分流管理」才搬过来）；订阅合集里的节点选不了
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false]]) {
 		const T = `（${w}${dark ? ' 深色' : ''}）`, HK = '🇭🇰 香港 02';
 		S = fresh({ own: [
@@ -342,77 +342,77 @@ const lay = (page) => page.evaluate(() => {
 		page.on('pageerror', (e) => problems.push('页面错误（覆写）' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8195/panel/?p=split'); await W(1500);
-		// 设备栏：来源 IP 对上了笔记本，标「覆写里的」，排在前面
+		// 设备栏：来源 IP 对上了笔记本，标「来自覆写」，排在前面
 		let t = await page.textContent('#splBody');
 		const devRow = page.locator('[data-sk="own"][data-sid="dev:aa:aa:aa:aa:aa:02"]');
-		ok('设备：覆写里写了这台（来源 IP 对上）标「覆写里的」、写去向、排在前面' + T, await devRow.count() === 1 && /覆写里的/.test(await devRow.textContent()) && /直连/.test(await devRow.textContent()) && (await page.$$eval('#splBody .splrow', (r) => r.map((x) => x.dataset.sid))).indexOf('dev:aa:aa:aa:aa:aa:02') < 2, t.slice(0, 200));
+		ok('设备：覆写里写了这台（来源 IP 对上）标「来自覆写」、写去向、排在前面' + T, await devRow.count() === 1 && /来自覆写/.test(await devRow.textContent()) && /直连/.test(await devRow.textContent()) && (await page.$$eval('#splBody .splrow', (r) => r.map((x) => x.dataset.sid))).indexOf('dev:aa:aa:aa:aa:aa:02') < 2, t.slice(0, 200));
 		const tagSeen = () => page.evaluate(() => [...document.querySelectorAll('#splBody .splrow .spltag')].every((g) => { const r = g.getBoundingClientRect(), b = g.closest('b').getBoundingClientRect(), p = g.closest('.splrow').querySelector('.pill').getBoundingClientRect(); return r.width > 20 && r.left >= b.left - 1 && r.right <= b.right + 1 && r.right <= p.left; }));
-		ok('名字很长时「覆写里的」标签照样看得全（名字省略，标签不截）' + T, await tagSeen());
+		ok('名字很长时「来自覆写」标签照样看得全（名字省略，标签不截）' + T, await tagSeen());
 		let l = await lay(page); ok('设备栏不错位' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-dev-${w}${dark ? '-dark' : ''}.png`) });
 		// 软件栏：带名字的合成一行；撞了的写「按覆写的走」
 		await page.click('[data-st="app"]'); await W(200);
 		const own = page.locator('[data-sk="own"][data-sid^="app:"]');
-		ok('软件：带「# [名字]」的合成一行，标「覆写里的」，写网址和去向' + T, await own.count() === 1 && /我的游戏机/.test(await own.textContent()) && /game\.example\.com、cdn\.game-static-files\.example\.com/.test(await own.textContent()) && /香港 02/.test(await own.textContent()));
+		ok('软件：带「# [名字]」的合成一行，标「来自覆写」，写网址和去向' + T, await own.count() === 1 && /我的游戏机/.test(await own.textContent()) && /game\.example\.com、cdn\.game-static-files\.example\.com/.test(await own.textContent()) && /香港 02/.test(await own.textContent()));
 		const nf = await page.textContent('[data-sk="app"][data-sid="netflix"]'), yt = await page.textContent('[data-sk="app"][data-sid="youtube"]');
 		ok('软件栏标签看得全' + T, await tagSeen());
-		ok('撞了：下面写「覆写里写了走「直连」 按覆写的走」；部分撞「部分网址按覆写的走」' + T, /覆写里写了走「直连」 按覆写的走/.test(nf) && /部分网址按覆写的走「🇭🇰 香港 02」/.test(yt), nf + ' | ' + yt);
+		ok('撞了：下面写「覆写中设置为「直连」 以覆写为准」；部分撞「部分网址按覆写的走」' + T, /覆写中设置为「直连」 以覆写为准/.test(nf) && /部分网址按覆写使用「🇭🇰 香港 02」/.test(yt), nf + ' | ' + yt);
 		l = await lay(page); ok('软件栏不错位（撞车提示不出界）' + T, !l.length && await page.evaluate(() => [...document.querySelectorAll('.splov')].every((e) => { const r = e.getBoundingClientRect(), p = e.closest('.splrow').querySelector('.pill').getBoundingClientRect(); return r.right <= p.left + 1; })), l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-app-${w}${dark ? '-dark' : ''}.png`) });
 		// 点撞了的那行：先问；「照样改」照常选
 		await page.click('[data-sk="app"][data-sid="netflix"]'); await W(400);
-		ok('点全撞了的：居中小卡片写按覆写的走，只有「取消」「交给分流管」（分流里改了也不生效）' + T, await page.isVisible('.modal.compact') && /覆写里写了走「直连」/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="edit"]')) && /取消/.test(await page.textContent('.modal [data-v="close"]')) && await page.isVisible('.modal [data-v="move"]'));
+		ok('点全撞了的：居中小卡片写按覆写的走，只有「取消」「改由分流管理」（分流里改了也不生效）' + T, await page.isVisible('.modal.compact') && /覆写中设置为「直连」/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="edit"]')) && /取消/.test(await page.textContent('.modal [data-v="close"]')) && await page.isVisible('.modal [data-v="move"]'));
 		l = await lay(page); ok('小卡片不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-ov-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="close"]'); await W(400);
 		ok('取消：不打开选去向' + T, !(await page.$('.modal')));
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(400);
-		ok('点部分撞了的：「改没撞的网址」「交给分流管」' + T, /部分网址按覆写的走/.test(await page.textContent('.modal')) && /改没撞的网址/.test(await page.textContent('.modal [data-v="edit"]')) && await page.isEnabled('.modal [data-v="move"]'));
+		ok('点部分撞了的：「修改未冲突的网址」「改由分流管理」' + T, /部分网址按覆写的走/.test(await page.textContent('.modal')) && /修改未冲突的网址/.test(await page.textContent('.modal [data-v="edit"]')) && await page.isEnabled('.modal [data-v="move"]'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-ovp-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="edit"]'); await W(400);
 		const opts = await page.$$eval('.modal .spctb, .modal .spcn', (b) => b.map((x) => ({ t: x.textContent.trim(), off: x.disabled })));
-		ok('改没撞的网址：照常选去向；订阅合集里的节点灰掉、写「订阅合集里的 选不了」' + T, opts.some((x) => x.t === '跟随全局') && opts.some((x) => /合集里的节点 01订阅合集里的 选不了/.test(x.t) && x.off), JSON.stringify(opts));
+		ok('修改未冲突的网址：照常选去向；订阅合集里的节点灰掉、写「订阅合集中的不能选择」' + T, opts.some((x) => x.t === '跟随全局') && opts.some((x) => /合集里的节点 01订阅合集中的不能选择/.test(x.t) && x.off), JSON.stringify(opts));
 		await page.locator('.modal .spcn[disabled]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `split-own-prov-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal .spcn[disabled]', { force: true }); await W(300);
 		ok('点灰掉的节点没反应' + T, await page.isVisible('.modal') && !S.calls.some((c) => c.m === 'split_set' && c.p.app?.t === '合集里的节点 01'));
 		await page.click('.modal [data-v="close"]'); await W(400);
-		// 交给分流管：确认（写清楚删哪、先备份、重启后生效）→ 告诉路由器撞了的那几条
+		// 改由分流管理：确认（写清楚删哪、先备份、重启后生效）→ 告诉路由器撞了的那几条
 		await page.click('[data-sk="app"][data-sid="netflix"]'); await W(400);
 		await page.click('.modal [data-v="move"]'); await W(400);
 		const cf = await page.textContent('.modal:last-of-type');
-		ok('交给分流管：先确认，说从覆写里删掉、原文件先备份' + T, /交给分流管/.test(cf) && /从覆写里删掉这几行，改在分流里管。原文件先备份。/.test(cf) && !/重启/.test(cf), cf);
+		ok('改由分流管理：先确认，说从覆写里删掉、原文件先备份' + T, /改由分流管理/.test(cf) && /从覆写中删除这几行 改在分流中管理 原文件自动备份/.test(cf) && !/重启/.test(cf), cf);
 		await page.screenshot({ path: path.join(SHOT, `split-own-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="true"]'); await W(500);
 		let mvc = S.calls.filter((c) => c.m === 'split_own_move').pop();
-		ok('搬的是撞了的那一条；提示搬了几条；顶上要重启' + T, mvc && JSON.stringify(mvc.p.keys) === '["f1:DOMAIN-SUFFIX,netflix.com,DIRECT"]' && /已交给分流管 1 条/.test(await page.textContent('#toast')) && await page.isVisible('#splRs') && !/按覆写的走/.test(await page.textContent('[data-sk="app"][data-sid="netflix"]')), JSON.stringify(mvc && mvc.p));
-		// 点「覆写里的」软件：写在哪、走哪、原文；交给分流管搬整组
+		ok('搬的是撞了的那一条；提示搬了几条；顶上要重启' + T, mvc && JSON.stringify(mvc.p.keys) === '["f1:DOMAIN-SUFFIX,netflix.com,DIRECT"]' && /已改由分流管理 1 条/.test(await page.textContent('#toast')) && await page.isVisible('#splRs') && !/按覆写的走/.test(await page.textContent('[data-sk="app"][data-sid="netflix"]')), JSON.stringify(mvc && mvc.p));
+		// 点「来自覆写」软件：写在哪、走哪、原文；改由分流管理搬整组
 		await page.click('[data-sk="own"][data-sid^="app:"]'); await W(400);
 		const cd = await page.textContent('.modal');
-		ok('点覆写里的软件：写在「OpenClash 自定义规则 · 优先匹配」、走哪、原文，能交给分流管' + T, /OpenClash 自定义规则 · 优先匹配/.test(cd) && /走🇭🇰香港02/.test(cd.replace(/\s+/g, '')) && /DOMAIN-SUFFIX,game\.example\.com,/.test(cd) && await page.isVisible('.modal [data-v="move"]'), cd);
+		ok('点来自覆写软件：写在「OpenClash 自定义规则 · 优先匹配」、走哪、原文，能改由分流管理' + T, /OpenClash 自定义规则 · 优先匹配/.test(cd) && /走🇭🇰香港02/.test(cd.replace(/\s+/g, '')) && /DOMAIN-SUFFIX,game\.example\.com,/.test(cd) && await page.isVisible('.modal [data-v="move"]'), cd);
 		l = await lay(page); ok('详情卡不出界' + T, !l.length && await page.evaluate(() => { const b = document.querySelector('.modal .modalbox').getBoundingClientRect(); return [...document.querySelectorAll('.modal .modalbox *')].every((e) => { const r = e.getBoundingClientRect(); return !r.width || r.right <= b.right + 1; }); }), l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-card-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="move"]'); await W(400); await page.click('.modal [data-v="true"]'); await W(500);
 		mvc = S.calls.filter((c) => c.m === 'split_own_move').pop();
-		ok('搬整组：两条网址一起；合成自己加的软件' + T, mvc.p.keys.length === 2 && /已交给分流管 2 条/.test(await page.textContent('#toast')) && /自己加的/.test(await page.textContent('#splBody')) && !(await page.$('[data-sk="own"][data-sid^="app:"]')));
+		ok('搬整组：两条网址一起；合成手动添加软件' + T, mvc.p.keys.length === 2 && /已改由分流管理 2 条/.test(await page.textContent('#toast')) && /手动添加/.test(await page.textContent('#splBody')) && !(await page.$('[data-sk="own"][data-sid^="app:"]')));
 		// 网站栏：关键词、IP 段这些也列出来，分流管不了的不给按钮
 		await page.click('[data-st="site"]'); await W(200);
 		t = await page.textContent('#splBody');
-		ok('网站：关键词、IP 段也列出来，标「覆写里的」，写写法和去向（拒绝）' + T, /ads/.test(t) && /关键词/.test(t) && /拒绝/.test(t) && /8\.8\.8\.0\/24/.test(t) && /IP 段/.test(t) && /覆写里的/.test(t), t.slice(0, 300));
+		ok('网站：关键词、IP 段也列出来，标「来自覆写」，写写法和去向（拒绝）' + T, /ads/.test(t) && /关键词/.test(t) && /拒绝/.test(t) && /8\.8\.8\.0\/24/.test(t) && /IP 段/.test(t) && /来自覆写/.test(t), t.slice(0, 300));
 		l = await lay(page); ok('网站栏不错位' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-own-site-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('[data-sk="own"][data-sid="site:f1:DOMAIN-KEYWORD,ads,REJECT"]'); await W(400);
-		ok('分流管不了的：写原因，没有「交给分流管」' + T, /去向「拒绝」分流里选不了/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="move"]')));
+		ok('分流管不了的：写原因，没有「改由分流管理」' + T, /去向「拒绝」不能在分流中选择/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="move"]')));
 		await page.click('.modal [data-v="close"]'); await W(400);
 		await page.click('[data-sk="own"][data-sid="site:f2:IP-CIDR,8.8.8.0/24,节点选择"]'); await W(400);
-		ok('候补匹配里的：写在「候补匹配」；IP 段分流管不了' + T, /OpenClash 自定义规则 · 候补匹配/.test(await page.textContent('.modal')) && /IP 段 这种写法分流管不了/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="move"]')));
+		ok('候补匹配里的：写在「候补匹配」；IP 段分流管不了' + T, /OpenClash 自定义规则 · 候补匹配/.test(await page.textContent('.modal')) && /IP 段 分流不支持这种写法/.test(await page.textContent('.modal')) && !(await page.$('.modal [data-v="move"]')));
 		await page.screenshot({ path: path.join(SHOT, `split-own-nomove-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="close"]'); await W(400);
-		// 设备栏：点覆写里的那台，交给分流管
+		// 设备栏：点来自覆写那台，改由分流管理
 		await page.click('[data-st="dev"]'); await W(200);
 		await page.click('[data-sk="own"][data-sid="dev:aa:aa:aa:aa:aa:02"]'); await W(400);
 		await page.click('.modal [data-v="move"]'); await W(400); await page.click('.modal [data-v="true"]'); await W(500);
 		mvc = S.calls.filter((c) => c.m === 'split_own_move').pop();
-		ok('设备交给分流管：搬那一条来源 IP，变成分流自己的设置' + T, JSON.stringify(mvc.p.keys) === '["f1:SRC-IP-CIDR,192.168.1.11/32,DIRECT"]' && (await page.$('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:02"]')) !== null);
+		ok('设备改由分流管理：搬那一条来源 IP，变成分流自己的设置' + T, JSON.stringify(mvc.p.keys) === '["f1:SRC-IP-CIDR,192.168.1.11/32,DIRECT"]' && (await page.$('[data-sk="dev"][data-sid="aa:aa:aa:aa:aa:02"]')) !== null);
 		await ctx.close();
 	}
 	// 用户 11/29 00:0x 清单：开着「绕过中国大陆」时选代理——中国大陆灰掉、软件网站设备弹确认框、列表那一行标出来；识别时「只有 IP」组提示装 OAF
@@ -430,14 +430,14 @@ const lay = (page) => page.evaluate(() => {
 		ok('软件选了代理：标「可能受绕过大陆影响」；选直连的不标' + T, (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响' && (await tagOf('[data-sk="app"][data-sid="bilibili"]')) === '', await tagOf('[data-sk="app"][data-sid="bilibili"]'));
 		let l = await lay(page); ok('带标记的行不错位、名字不压到去向' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-app-${w}${dark ? '-dark' : ''}.png`) });
-		// 还没生效的写什么时候生效（用户 12/23 16:27「不管怎么样都不用重启」）：自己会好的不写重启、好了自己收起来
-		{ const tx = () => page.textContent('#splBody .splpend').catch(() => ''); for (const [y, re, b] of [['start', /刚启动 1 分钟内自动生效/, false], ['busy', /配置正在更新 稍后自动生效/, false], ['mem', /内存不够 稍后自动再试/, true], [null, /重启 OpenClash 后生效/, true]]) {
-			S.d.pending = true; S.d.why = y; await page.reload(); await W(1500); const t = await tx(); ok(`还没生效（${y || '要重启'}）：写清楚${b ? '、有按钮' : '、没有重启按钮'}` + T, re.test(t) && !!(await page.$('#splRs')) === b, t); const l0 = await lay(page); ok(`……不错位（${y || '要重启'}）` + T, !l0.length, l0.join('；')); if (y) await page.screenshot({ path: path.join(SHOT, `split-why-${y}-${w}${dark ? '-dark' : ''}.png`) }); }
+		// 未生效的写什么时候生效（用户 12/23 16:27「不管怎么样都不用重启」）：自己会好的不写重启、好了自己收起来
+		{ const tx = () => page.textContent('#splBody .splpend').catch(() => ''); for (const [y, re, b] of [['start', /刚启动 1 分钟内自动生效/, false], ['busy', /配置正在更新 稍后自动生效/, false], ['mem', /内存不足 稍后自动重试/, true], [null, /重启 OpenClash 后生效/, true]]) {
+			S.d.pending = true; S.d.why = y; await page.reload(); await W(1500); const t = await tx(); ok(`未生效（${y || '要重启'}）：写清楚${b ? '、有按钮' : '、没有重启按钮'}` + T, re.test(t) && !!(await page.$('#splRs')) === b, t); const l0 = await lay(page); ok(`……不错位（${y || '要重启'}）` + T, !l0.length, l0.join('；')); if (y) await page.screenshot({ path: path.join(SHOT, `split-why-${y}-${w}${dark ? '-dark' : ''}.png`) }); }
 		S.d.why = 'start'; await page.reload(); await W(1500); S.d.pending = false; S.d.why = null; await page.waitForFunction(() => !document.querySelector('#splBody .splpend'), null, { timeout: 25000 }).catch(() => {}); ok('……路由器那边好了：提示自己收起来、说一声' + T, !(await page.$('#splBody .splpend')) && /分流已生效/.test(await page.textContent('#toast'))); }
 		// 用户 12/23 14:2x 选「只给有大陆网址的写」：确定没有大陆网址的不标、不弹确认框
 		S.d.app.chatgpt = 'PROXY'; S.d.capp = { c1: { name: '国外软件', doms: ['foreign.example'], t: 'PROXY' }, c2: { name: '国内软件', doms: ['weibo.com'], t: 'PROXY' } }; S.d.fgn = ['app:chatgpt', 'capp:c1'];
 		await page.click('[data-st="dev"]'); await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(400);
-		ok('只给有大陆网址的标：ChatGPT、国外软件不标，国内软件、问不到的标' + T, (await tagOf('[data-sk="app"][data-sid="chatgpt"]')) === '' && (await tagOf('[data-sk="capp"][data-sid="c1"]')) === '自己加的' && /可能受绕过大陆影响/.test(await tagOf('[data-sk="capp"][data-sid="c2"]')) && (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响');
+		ok('只给有大陆网址的标：ChatGPT、国外软件不标，国内软件、问不到的标' + T, (await tagOf('[data-sk="app"][data-sid="chatgpt"]')) === '' && (await tagOf('[data-sk="capp"][data-sid="c1"]')) === '手动添加' && /可能受绕过大陆影响/.test(await tagOf('[data-sk="capp"][data-sid="c2"]')) && (await tagOf('[data-sk="app"][data-sid="netflix"]')) === '可能受绕过大陆影响');
 		l = await lay(page); ok('……这一页不错位' + T, !l.length, l.join('；')); await page.screenshot({ path: path.join(SHOT, `split-fgn-${w}${dark ? '-dark' : ''}.png`) });
 		{ const n1 = S.calls.filter((c) => c.m === 'split_set').length; await page.click('[data-sk="app"][data-sid="chatgpt"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(500);
 			ok('……国外软件选节点：不弹确认框，直接设上' + T, !(await page.$('.modal')) && S.calls.filter((c) => c.m === 'split_set').length === n1 + 1 && S.d.app.chatgpt === '🇯🇵 日本 01');
@@ -447,13 +447,13 @@ const lay = (page) => page.evaluate(() => {
 		let n0 = S.calls.filter((c) => c.m === 'split_set').length;
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
 		const mt = await page.textContent('.modal');
-		ok('软件选节点：确认框写「「YouTube」走🇯🇵 日本 01」、网址加进不绕过名单、不用重启、自己查 DNS 的 App 大陆部分还是直连' + T, /「YouTube」走🇯🇵 日本 01/.test(mt) && /OpenClash 开着「绕过中国大陆」/.test(mt) && /「不绕过」名单/.test(mt) && !/重启/.test(mt) && /微博/.test(mt) && /照样设置/.test(mt), mt.slice(0, 200));
+		ok('软件选节点：确认框写「「YouTube」走🇯🇵 日本 01」、网址加进不绕过名单、不用重启、自己查 DNS 的 App 大陆部分还是直连' + T, /「YouTube」走🇯🇵 日本 01/.test(mt) && /OpenClash 开着「绕过中国大陆」/.test(mt) && /「不绕过」名单/.test(mt) && !/重启/.test(mt) && /微博/.test(mt) && /仍然设置/.test(mt), mt.slice(0, 200));
 		l = await lay(page); ok('确认框不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-confirm-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="false"]'); await W(400);
 		ok('点取消：不设置' + T, S.calls.filter((c) => c.m === 'split_set').length === n0 && !S.d.app.youtube);
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400); await page.click('.modal [data-v="true"]'); await W(500);
-		ok('点「照样设置」：设上' + T, S.d.app.youtube === '🇯🇵 日本 01');
+		ok('点「仍然设置」：设上' + T, S.d.app.youtube === '🇯🇵 日本 01');
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
 		ok('改成直连：不弹确认框' + T, S.d.app.youtube === 'DIRECT' && !(await page.$('.modal')));
 		// 中国大陆：代理、策略组、节点都灰掉
@@ -461,7 +461,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('国家地区：中国大陆选了代理标「不生效」，日本不标' + T, (await tagOf('[data-sk="geo"][data-sid="CN"]')) === '不生效' && (await tagOf('[data-sk="geo"][data-sid="JP"]')) === '');
 		await page.click('[data-sk="geo"][data-sid="CN"]'); await W(300);
 		const dis = await page.$$eval('.modal .spctb, .modal .spcn', (b) => b.map((x) => x.textContent.trim().slice(0, 6) + (x.disabled ? '×' : '')));
-		ok('点中国大陆：只能选跟随全局、直连，节点都灰掉，写清楚去哪关' + T, !dis[0].endsWith('×') && !dis[1].endsWith('×') && dis.slice(2).every((x) => x.endsWith('×')) && /选代理不生效/.test(await page.textContent('.modal')) && /先在 OpenClash 里关掉它/.test(await page.textContent('.modal')), JSON.stringify(dis));
+		ok('点中国大陆：只能选跟随全局、直连，节点都灰掉，写清楚去哪关' + T, !dis[0].endsWith('×') && !dis[1].endsWith('×') && dis.slice(2).every((x) => x.endsWith('×')) && /选代理不生效/.test(await page.textContent('.modal')) && /先在 OpenClash 中关闭/.test(await page.textContent('.modal')), JSON.stringify(dis));
 		l = await lay(page); ok('灰掉的选项和提示不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-cn-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="o:DIRECT"]'); await W(500);
@@ -471,26 +471,26 @@ const lay = (page) => page.evaluate(() => {
 		await page.reload(); await W(1500); await page.click('[data-st="app"]'); await W(300);
 		await page.click('[data-sk="app"][data-sid="youtube"]'); await W(300); await page.click('.modal [data-v="o:🇯🇵 日本 01"]'); await W(400);
 		const nt = await page.textContent('.modal');
-		ok('Nikki：确认框写连大陆 IP 的部分不走代理、在 Nikki 里关掉' + T, /Nikki 开着「绕过中国大陆」/.test(nt) && /连大陆 IP 的部分不走代理/.test(nt) && /在 Nikki 里关掉它/.test(nt), nt.slice(0, 200));
+		ok('Nikki：确认框写连大陆 IP 的部分不走代理、在 Nikki 里关掉' + T, /Nikki 开着「绕过中国大陆」/.test(nt) && /连大陆 IP 的部分不走代理/.test(nt) && /在 Nikki 中关闭/.test(nt), nt.slice(0, 200));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-nikki-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="false"]'); await W(300);
 		// 识别：「只有 IP」组提示装 OAF；状态行提示先划掉
 		S.d.kind = 'openclash'; S.d.byp = { on: true, fix: null };
 		S.learnX = { oaf: false, byp: 'on' };
 		await page.click('[data-sa="learn"]'); await W(300); await page.click('.modal [data-v="d:aa:aa:aa:aa:aa:01"]'); await W(1600);
-		ok('识别中：状态行写「先把要识别的 App 划掉再打开」' + T, /先把要识别的 App 划掉再打开 · 还剩 [23]:/.test(await page.textContent('.modal [data-ls]')), await page.textContent('.modal [data-ls]'));
+		ok('识别中：状态行写「先把要识别的 App 划掉再打开」' + T, /请先关闭要识别的 App 再打开 · 剩余 [23]:/.test(await page.textContent('.modal [data-ls]')), await page.textContent('.modal [data-ls]'));
 		await page.click('.modal [data-gt="ip"]'); await W(300);
-		ok('没装 OAF、绕过大陆关不了：「直连的 IP」组提示装应用过滤' + T, /自己查 DNS 的 App 只看得到 IP装应用过滤（OAF）后能认出网址/.test(await page.textContent('.modal [data-g="ip"]')));
+		ok('没装 OAF、绕过大陆关不了：「直连的 IP」组提示安装应用过滤' + T, /自行查询 DNS 的 App 仅显示 IP安安装应用过滤（OAF）后可识别网址/.test(await page.textContent('.modal [data-g="ip"]')));
 		l = await lay(page); ok('识别页提示不出界' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `split-byp-learn-${w}${dark ? '-dark' : ''}.png`) });
 		S.learnX = { oaf: true, byp: 'on' }; await W(1300);
-		ok('装了 OAF：不提示' + T, !/装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
+		ok('装了 OAF：不提示' + T, !/安装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
 		S.learnX = { oaf: false, byp: 'tmp' }; await W(1300);
-		ok('临时关掉了绕过大陆：不提示' + T, !/装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
+		ok('临时关掉了绕过大陆：不提示' + T, !/安装应用过滤/.test(await page.textContent('.modal [data-g="ip"]')));
 		S.learnX = null;
 		await ctx.close();
 	}
-	// 家人（有代理权限）：没有「识别软件」（能看到别人访问了哪些网站，只有主账号能用）
+	// 家人（有代理权限）：没有「识别软件」（能看到别人访问了哪些网站，仅主账号可以使用）
 	{
 		S = fresh(); S.role = 'sub'; S.perms = ['proxy'];
 		const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
@@ -500,7 +500,7 @@ const lay = (page) => page.evaluate(() => {
 		ok('家人：软件栏没有「识别软件」，有「添加软件」', !(await page.$('[data-sa="learn"]')) && await page.isVisible('[data-sa="capp"]'));
 		await ctx.close();
 	}
-	// 用户 11/29 14:14：「挂了不换到这些节点」往下滑以后「完成」要一直点得到（原来只能滑回最上面）；选去向页的「关闭」也一样
+	// 用户 11/29 14:14：「失效时不切换到这些节点」往下滑以后「完成」要一直点得到（原来只能滑回最上面）；选去向页的「关闭」也一样
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `（${w}${dark ? ' 深色' : ''}）`;
 		S = fresh();
@@ -527,7 +527,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 0; }); await W(200);
 		await page.click('.modal .spcfb'); await W(600);
 		r = await pos('[data-ok]'); await W(300); r = await pos('[data-ok]');
-		ok('挂了不换到滑到底：「完成」还在顶上点得到，搜索框接在下面' + T, r.scrolled && r.hdTop <= 1 && r.btnIn && r.hit && r.qBelow && Math.abs(r.qGap) <= 1, JSON.stringify(r));
+		ok('不切换到滑到底：「完成」还在顶上点得到，搜索框接在下面' + T, r.scrolled && r.hdTop <= 1 && r.btnIn && r.hit && r.qBelow && Math.abs(r.qGap) <= 1, JSON.stringify(r));
 		await page.screenshot({ path: path.join(SHOT, `split-skip-scroll-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-sn="🇸🇬 新加坡09 专线 3x"]'); await W(150);
 		await page.click('.modal [data-ok]'); await W(800);

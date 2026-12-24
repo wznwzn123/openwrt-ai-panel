@@ -38,7 +38,7 @@ function shq(s) {
 }
 
 // 这次请求是谁（托管版按手机钥匙认）：在最前面声明，后面所有模块都能用；在 26-backup.uc 里赋值
-let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0, FAM_US = null; // FAM_US：上网统计给这个家人看哪些设备（6.1：{ m: own | all | pick, macs }） // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「看和管所有设备」）
+let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0, FAM_US = null; // FAM_US：上网统计给这个家人看哪些设备（6.1：{ m: own | all | pick, macs }） // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「查看和管理所有设备」）
 
 function sh(cmd) {
 	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>&1', 'r');
@@ -132,7 +132,7 @@ function api(method, path, body, timeout, pre) {
 	let text = pos >= 0 ? substr(out, 0, pos) : '';
 
 	if (r.code != 0 || status == 0)
-		die(sprintf('无法连接 Clash 控制接口 %s（OpenClash 是否在运行？）%s', ctl.base, trim_nl(out)));
+		die(sprintf('无法连接 Clash 控制接口 %s 请确认 OpenClash 正在运行 %s', ctl.base, trim_nl(out)));
 
 	let data = null;
 	if (length(text) && pre) try { let t = pre(text); if (type(t) == 'string') text = t; } catch (e) {}
@@ -140,7 +140,7 @@ function api(method, path, body, timeout, pre) {
 		try { data = json(text); } catch (e) { data = text; }
 
 	if (status >= 400)
-		die(sprintf('Clash 接口返回 %d：%s', status,
+		die(sprintf('Clash 接口返回 %d %s', status,
 			type(data) == 'object' ? (data.message ?? sprintf('%J', data)) : text));
 
 	return data;

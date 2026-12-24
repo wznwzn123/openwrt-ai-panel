@@ -73,7 +73,7 @@ ok('还原前先把现在的设置加密备份了一份', ups.length === 1 && /^
 const st = JSON.parse(fs.readFileSync('/tmp/cmcp_bkjob.json', 'utf8'));
 ok('面板看得到进度：正在还原、马上重启', st.op === 'restore' && st.state === 'restoring', JSON.stringify(st));
 const r2 = await cgi({ jsonrpc: '2.0', id: 2, method: 'panel/bk_restore', params: { id: 'abcd1234' }, client: 'panel' });
-ok('正在还原时不能再点一次', /正在还原/.test(r2.error?.message || ''), JSON.stringify(r2));
+ok('正在还原时不能再点一次', /正在恢复/.test(r2.error?.message || ''), JSON.stringify(r2));
 ok('还原完重启', /restored[\s\S]*reboot/.test(rd('.log') || ''), rd('.log'));
 ok('其它设置照常还原（回到备份当时）', /"old":true/.test(rd('daily.json') || ''));
 ok('登录密钥保留现在的（换掉的旧登录地址不会复活）', JSON.parse(rd('config.json')).token === NOW.token && JSON.parse(rd('config.json')).ckey === NOW.ckey);

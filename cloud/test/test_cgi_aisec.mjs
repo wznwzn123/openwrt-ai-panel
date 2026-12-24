@@ -1,4 +1,4 @@
-// 12/06 安全修复：AI 连接器读不到这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥），其他照旧全开放
+// 12/06 安全修复：AI 连接器读不到路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥），其他照旧全开放
 // 以前：cat 算「只看」的命令不用确认，只读档也能 cat /etc/claude-mcp/tunnel_token；ps 能看到 cloudflared 参数里的隧道密钥
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_aisec.mjs（在 cloud 目录里运行）
 import './nonet.mjs';
@@ -88,7 +88,7 @@ for (const mode of ['ask', 'ro']) {
 	{ const r1 = await run(`cat ${UP}/tunnel_token`);
 	  ok('[H1] 换一条路径单独 cat：' + (mode === 'ro' ? '照常' : '照常') + '，整段打星号' + M, !isErr(r1) && !leaks(txt(r1)).length && /\*\*\*\*\*\*/.test(txt(r1)), txt(r1).slice(0, 120));
 	  const r2 = await run(`cut -c1-5 ${UP}/plain.txt`);
-	  ok('[H1] 内容里没有密钥的文件：cut 照常直接读' + M, !isErr(r2) && /hello/.test(txt(r2)), txt(r2));
+	  ok('[H1] 内容里无密钥的文件：cut 照常直接读' + M, !isErr(r2) && /hello/.test(txt(r2)), txt(r2));
 	  const r3 = await run('head -c 8 /dev/zero | wc -c');
 	  ok('[H1] /dev/zero、/dev/null 这些照常' + M, !isErr(r3) && /\b8\b/.test(txt(r3)), txt(r3)); }
 	let r = await run(`cat ${E}/ratelimit.json`);
@@ -113,11 +113,11 @@ clean(); setConf({});
 await run(`cat ${E}/tunnel_token`);
 let L = asks();
 const c1 = L.find((x) => x.detail.includes('tunnel_token'));
-ok('确认卡：只看的命令碰到密钥，第一行写「会读到密钥」和哪个文件', c1 && /^会读到密钥：\/.*tunnel_token\n/.test(c1.detail), JSON.stringify(L));
+ok('确认卡：只看的命令碰到密钥，第一行写「会读到密钥」和哪个文件', c1 && /^会读取密钥 \/.*tunnel_token\n/.test(c1.detail), JSON.stringify(L));
 await run(`cp ${E}/hub.conf /tmp/x-hub`);
 L = asks();
 const c2 = L.find((x) => x.detail.includes('cp '));
-ok('确认卡：别的命令按字面猜到碰密钥，也提醒', c2 && /^会读到密钥：hub\.conf\n/.test(c2.detail), JSON.stringify(c2));
+ok('确认卡：别的命令按字面猜到碰密钥，也提醒', c2 && /^会读取密钥 hub\.conf\n/.test(c2.detail), JSON.stringify(c2));
 await run('touch /tmp/x-plain');
 L = asks();
 const c3 = L.find((x) => x.detail.includes('x-plain'));

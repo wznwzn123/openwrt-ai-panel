@@ -1,4 +1,4 @@
-// 6.0 第 31、35 项（面板）：特色功能里「定时」——定时重启、定时关 Wi-Fi（打开时弹设置：星期、时间），关掉；子账号只读；系统操作里「关机」先确认、写清要拔插电源
+// 6.0 第 31、35 项（面板）：特色功能里「定时」——定时重启、定时关闭 Wi-Fi（打开时弹设置：星期、时间），关掉；子账号只读；系统操作里「关机」先确认、写清要拔插电源
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -34,7 +34,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8180/panel/?p=auto'); await W(1800);
-		ok('特色功能里有「定时」：定时重启、定时关 Wi-Fi，都关着' + T, (await page.locator('#scBox .schrow').count()) === 2 && !(await page.isChecked('[data-sch-on="reboot"]')) && /关着/.test(await page.textContent('#scBox')));
+		ok('特色功能里有「定时」：定时重启、定时关闭 Wi-Fi，都关着' + T, (await page.locator('#scBox .schrow').count()) === 2 && !(await page.isChecked('[data-sch-on="reboot"]')) && /关着/.test(await page.textContent('#scBox')));
 		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await page.locator('#scBox').screenshot({ path: path.join(SHOT, `sched-${w}${dark ? '-dark' : ''}.png`) });
 		// 打开定时重启：弹设置
@@ -61,7 +61,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('6 天写「除周日」' + T, /除周日 04:30/.test(await page.textContent('#scBox')), await page.textContent('#scBox'));
 		// 关掉定时重启
 		await page.locator('[data-sch-on="reboot"]').evaluate((e) => e.click()); await W(600);
-		ok('关掉定时重启' + T, S.calls.filter((c) => c.m === 'sched_set').pop().p.reboot.on === false && /已关掉定时重启/.test(await page.textContent('#toast')));
+		ok('关掉定时重启' + T, S.calls.filter((c) => c.m === 'sched_set').pop().p.reboot.on === false && /已关闭定时重启/.test(await page.textContent('#toast')));
 		// 关机
 		await page.goto('http://localhost:8180/panel/?p=more'); await W(1500);
 		ok('系统操作：「重启路由器」旁边有「关机」' + T, await page.isVisible('#pwOff'));
@@ -78,8 +78,8 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		S.d = { ...D0(), owner: false, wifi: { ...D0().wifi, on: true }, sta: true };
 		await page.goto('http://localhost:8180/panel/?p=auto'); await W(1600);
-		ok('子账号：只能看，没有开关和设置', (await page.locator('[data-sch-on]').count()) === 0 && /只有主账号能设/.test(await page.textContent('#scBox')) && /开着/.test(await page.textContent('#scBox')));
-		ok('在用无线中继：提示到点不会关', /在用无线中继上网，到点不会关/.test(await page.textContent('#scBox')));
+		ok('子账号：只能看，没有开关和设置', (await page.locator('[data-sch-on]').count()) === 0 && /仅主账号可以设/.test(await page.textContent('#scBox')) && /开着/.test(await page.textContent('#scBox')));
+		ok('在用无线中继 提示到点不会关', /正在使用无线中继上网 到时间不会关闭/.test(await page.textContent('#scBox')));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

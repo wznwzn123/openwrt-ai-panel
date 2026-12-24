@@ -104,7 +104,7 @@ class Form {
 			const items = this.list(name);
 			const dl = o.k && o.k.length ? `<datalist id="${id}">${o.k.map((k, j) => `<option value="${esc(k)}">${esc(o.v[j])}</option>`).join('')}</datalist>` : '';
 			return wrap('', lab + `<div class="ctl"><div class="tags">${items.map((x, j) => `<span class="tag"><span>${esc(x)}</span><button type="button" data-rm="${j}" aria-label="删除">×</button></span>`).join('') || '<span class="muted">（空）</span>'}</div>
-				<div class="addrow"><input class="input" data-f="add" ${dl ? `list="${id}"` : ''} placeholder="${esc(o.ph || '输入后点添加')}" autocomplete="off" autocapitalize="off" spellcheck="false">${dl}<button class="btn blue" type="button" data-add>添加</button></div></div>`);
+				<div class="addrow"><input class="input" data-f="add" ${dl ? `list="${id}"` : ''} placeholder="${esc(o.ph || '输入后点按添加')}" autocomplete="off" autocapitalize="off" spellcheck="false">${dl}<button class="btn blue" type="button" data-add>添加</button></div></div>`);
 		}
 		case 'mvalue': {
 			const cur = this.str(name).split(/\s+/).filter(Boolean);
@@ -114,7 +114,7 @@ class Form {
 			const isFile = !!o.file;
 			// 规则这类文件（11/29 用户报「覆写设置 → 规则设置」两个框是空的）：读失败以前是当成空文件显示，在空框里写了再保存会把真的文件盖掉。
 			// 现在：读到以前框不能改；读失败写原因 +「重试」，不能改也不能保存
-			if (isFile && this.fileErr[o.file] != null) return wrap('', lab + `<div class="ctl"><div class="ferr"><span>没读到：${esc(this.fileErr[o.file])}</span><button class="btn sm" type="button" data-fretry>重试</button></div></div>`);
+			if (isFile && this.fileErr[o.file] != null) return wrap('', lab + `<div class="ctl"><div class="ferr"><span>读取失败 ${esc(this.fileErr[o.file])}</span><button class="btn sm" type="button" data-fretry>重试</button></div></div>`);
 			const ready = !isFile || o.file in this.files;
 			const v = isFile ? (this.files[o.file] ?? '') : this.str(name);
 			return wrap('', lab + `<div class="ctl"><textarea class="input ${isFile ? '' : 'wrapit'}" data-f="${isFile ? 'file' : 'area'}" spellcheck="false" autocapitalize="off" ${ready ? '' : 'readonly aria-busy="true"'} placeholder="${isFile ? (ready ? '（空）' : '读取中…') : esc(o.ph || '')}">${esc(v)}</textarea></div>`);
@@ -187,12 +187,12 @@ class Form {
 				catch (e) { err = e; if (k === 0) await new Promise((z) => setTimeout(z, 1500)); }
 			}
 			delete this.fileBusy[f];
-			if (r && r.binary) { r = null; err = new Error('不是文本文件，去「文件」里看'); }
+			if (r && r.binary) { r = null; err = new Error('不是文本文件 请在「文件」中查看'); }
 			if (r) {
 				this.files[f] = this.fileOrig[f] = r.content ?? '';
 				if (!this.fileSum) this.fileSum = {};
 				this.fileSum[f] = r.sum;
-			} else this.fileErr[f] = (err && (err.message || err.short)) || '读不到，稍后再试';
+			} else this.fileErr[f] = (err && (err.message || err.short)) || '读取失败 请稍后重试';
 			if (this.root) $$('[data-i]', this.root).forEach((row) => { if (this.opts[+row.dataset.i] === o) this.rerow(row, true); });
 		}
 	}
@@ -219,7 +219,7 @@ function saveBar(form, onSave, opts = {}) {
 	bar.querySelector('[data-save]').onclick = (e) => busy(e.currentTarget, () => onSave(false));
 	const ap = bar.querySelector('[data-apply]');
 	if (ap) ap.onclick = async (e) => {
-		if (!(await confirmBox('保存并应用', '保存后会重启 OpenClash，全家网络中断 10–30 秒。', '保存并重启'))) return;
+		if (!(await confirmBox('保存并应用', '保存后重启 OpenClash\n全家断网 10–30 秒', '保存并重启'))) return;
 		busy(e.currentTarget, () => onSave(true));
 	};
 	upd();
@@ -235,7 +235,7 @@ async function saveMain(form, restart) {
 	const nf = await form.saveFiles();
 	form.commit();
 	S.state = null;
-	if (restart) { await P('quick', { action: 'restart' }); toast('已保存，OpenClash 正在重启'); setStatus(false, '重启中'); watchJobs(); }
+	if (restart) { await P('quick', { action: 'restart' }); toast('已保存 OpenClash 正在重启'); setStatus(false, '重启中'); watchJobs(); }
 	else toast(n + nf ? `已保存 ${n + nf} 项（重启 OpenClash 后生效）` : '没有修改');
 }
 
@@ -265,7 +265,7 @@ async function sectionSheet({ title, opts, values, type, sid, filter, special, o
 		});
 		const del = m.querySelector('[data-del]');
 		if (del) del.onclick = async () => {
-			if (!(await confirmBox('删除' + title.replace(/^编辑/, ''), '删除后不能恢复。', '删除', true))) return;
+			if (!(await confirmBox('删除' + title.replace(/^编辑/, ''), '删除后无法恢复', '删除', true))) return;
 			busy(del, async () => { await P('oc_sec', { op: 'delete', type, sid }); close(true); toast('已删除'); S.state = null; if (after) after(null); });
 		};
 	});

@@ -1,5 +1,5 @@
 // 6.0 第 23 项（路由器）：应用过滤——OAF 7（fwx）读规则、分类（中文名）、设备、开关；加 / 改 / 删规则（检查名字、时间、App、设备）；
-// 使用记录只有主账号能看；老版 OAF 说在原版页面里改；没装时看软件源里有没有
+// 使用记录仅主账号可以看；老版 OAF 说请在原版页面中修改；没装时看软件源里有没有
 // 需要本机能跑 ucode：UCODE="ucode 命令（含 -L 参数）" node test/test_cgi_oaf.mjs（在 cloud 目录里运行）
 import './nonet.mjs'; // 测试默认不许连外网（#113）
 import fs from 'fs';
@@ -50,14 +50,14 @@ try {
 	ok('分类要带 CopyRight 才给（OAF 7 的要求）', fs.readFileSync(LOG, 'utf8').includes('"api":"class_list"') && /"CopyRight":"www\.fanchmwrt\.com","api":"class_list"/.test(fs.readFileSync(LOG, 'utf8')));
 	const good = { op: 'add', name: '写作业时间', mode: 1, time_rules: [{ weekdays: [1, 2, 3, 4, 5, 5], start_time: '16:00', end_time: '21:00' }], app_ids: [3101, '1106', 3101] };
 	const bad = [
-		[{ ...good, name: '' }, /名字不对/, '没名字'],
-		[{ ...good, mode: 2, mac: '' }, /选一台设备/, '一台设备没选'],
-		[{ ...good, time_rules: [] }, /至少设一段时间/, '没时间'],
-		[{ ...good, time_rules: [{ weekdays: [], start_time: '08:00', end_time: '09:00' }] }, /至少选一天/, '没选天'],
-		[{ ...good, time_rules: [{ weekdays: [1], start_time: '22:00', end_time: '06:00' }] }, /跨夜的分成两段/, '跨夜'],
-		[{ ...good, time_rules: [{ weekdays: [1], start_time: '8:00', end_time: '09:00' }] }, /时间不对/, '时间格式'],
-		[{ ...good, app_ids: [] }, /至少选一个 App/, '没选 App'],
-		[{ op: 'del', id: 99 }, /没有这条规则/, '删不存在的'],
+		[{ ...good, name: '' }, /名字无效/, '没名字'],
+		[{ ...good, mode: 2, mac: '' }, /选择一台设备/, '一台设备没选'],
+		[{ ...good, time_rules: [] }, /至少设置一个时段/, '没时间'],
+		[{ ...good, time_rules: [{ weekdays: [], start_time: '08:00', end_time: '09:00' }] }, /至少选择一天/, '没选天'],
+		[{ ...good, time_rules: [{ weekdays: [1], start_time: '22:00', end_time: '06:00' }] }, /跨夜请分成两段/, '跨夜'],
+		[{ ...good, time_rules: [{ weekdays: [1], start_time: '8:00', end_time: '09:00' }] }, /时间不正确/, '时间格式'],
+		[{ ...good, app_ids: [] }, /至少选择一个 App/, '没选 App'],
+		[{ op: 'del', id: 99 }, /规则不存在/, '删不存在的'],
 	];
 	for (const [p, re, why] of bad) { r = await cgi('oaf_rule', p); ok('不让设：' + why, re.test(err(r)), JSON.stringify(r).slice(0, 200)); }
 	r = await cgi('oaf_rule', good);
@@ -69,11 +69,11 @@ try {
 	r = await cgi('oaf_rule', { op: 'del', id: 3 });
 	ok('删规则', !rules().some((x) => x.id === 3) && r.result?.rules?.length === 1);
 	r = await cgi('oaf_switch', { on: false });
-	ok('关掉应用过滤', r.result?.on === false && JSON.parse(fs.readFileSync(ST, 'utf8')).on === 0);
+	ok('关闭应用过滤', r.result?.on === false && JSON.parse(fs.readFileSync(ST, 'utf8')).on === 0);
 	r = await cgi('oaf_usage', { mac: 'AA:00:00:00:00:01' });
 	ok('使用记录：按时长排，没用的不列', JSON.stringify(r.result?.list?.map((x) => x.name)) === '["GooglePlay","Google","YouTube"]' && r.result.list[0].t === 2220, JSON.stringify(r).slice(0, 300));
 	fs.writeFileSync(D + '/kind', 'legacy');
-	ok('老版 OAF：说在原版页面里改', (await cgi('oaf_get')).result?.kind === 'legacy' && /原版页面/.test(err(await cgi('oaf_rule', good))));
+	ok('老版 OAF：说请在原版页面中修改', (await cgi('oaf_get')).result?.kind === 'legacy' && /原版页面/.test(err(await cgi('oaf_rule', good))));
 	fs.writeFileSync(D + '/kind', 'none');
 	r = await cgi('oaf_get');
 	ok('没装：kind 为空，带软件源里有没有（这里没有 opkg，算没有）', r.result?.kind === null && 'avail' in r.result, JSON.stringify(r));

@@ -1,6 +1,6 @@
 // #109 尝鲜「调查问卷」（用户 11/29–11/30 定）：补丁带了要点，只给尝鲜通过的看；
 // 用过要点里说的那一页、离开时弹小卡片（装好 2 天都没去过，打开面板时弹）；跟别的弹窗排队；点过（包括「以后再说」、点外面关掉）不再自己弹；
-// 「帮助改进、尝鲜」里能再点；这台用不了的页面不列；没选的算没用到；320 / 390 深色 / 430 / 电脑：小卡片、不横向滚动、按钮看得到
+// 「帮助改进与尝鲜」里能再点；这台用不了的页面不列；没选的算没用到；320 / 390 深色 / 430 / 电脑：小卡片、不横向滚动、按钮看得到
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -74,7 +74,7 @@ const geo = (page) => page.evaluate(() => {
 		ok('前一个关掉：马上弹「调查问卷」' + T, (await page.locator('.modal[data-hc]').count()) === 1);
 		const txt = (await page.textContent('.modal[data-hc]')) || '';
 		ok('标题、补丁号、要点；这台用不了的页面（Nikki）不列' + T, /调查问卷/.test(txt) && /补丁 V5 更新内容/.test(txt) && !/这次帮我看一下|改了这些地方/.test(txt) && txt.includes(CK[0].t) && txt.includes(CK[1].t) && !txt.includes(CK[2].t), txt.slice(0, 200));
-		ok('文案：匿名报给开发者；按钮「以后再说」「提交」' + T, /匿名报给开发者/.test(txt) && /以后再说/.test(txt) && /提交/.test(txt));
+		ok('文案：匿名上报给开发者；按钮「以后再说」「提交」' + T, /匿名上报给开发者/.test(txt) && /以后再说/.test(txt) && /提交/.test(txt));
 		ok('一条都没选：「提交」点不了' + T, await page.isDisabled('.modal[data-hc] [data-send]'));
 		const g = await geo(page);
 		ok('小卡片：高度不超过屏幕的 70%（手机）、左右不贴边、不横向滚动' + T, g && (w >= 900 || g.h <= g.H * 0.7 + 1) && g.left >= 8 && g.Wd - g.right >= 8 && g.sw <= g.Wd, JSON.stringify(g));
@@ -82,7 +82,7 @@ const geo = (page) => page.evaluate(() => {
 		await page.screenshot({ path: path.join(SHOT, `hotchk-${w}${dark ? '-dark' : ''}.png`) });
 		// 选「不正常」：出来一个选填的框
 		await page.click('.modal[data-hc] .chip[data-i="1"][data-ok="0"]'); await W(300);
-		ok('选了「不正常」：出来「哪里不正常（选填）」' + T, await page.isVisible('#hcNote') && (await page.getAttribute('#hcNote', 'placeholder')) === '哪里不正常（选填）' && !(await page.isDisabled('.modal[data-hc] [data-send]')));
+		ok('选了「不正常」：出来「异常情况（选填）」' + T, await page.isVisible('#hcNote') && (await page.getAttribute('#hcNote', 'placeholder')) === '异常情况（选填）' && !(await page.isDisabled('.modal[data-hc] [data-send]')));
 		await page.click('.modal[data-hc] .chip[data-i="0"][data-ok="1"]'); await W(150);
 		await page.fill('#hcNote', '点了没反应');
 		await page.screenshot({ path: path.join(SHOT, `hotchk-bad-${w}${dark ? '-dark' : ''}.png`) });
@@ -95,7 +95,7 @@ const geo = (page) => page.evaluate(() => {
 		await nav(page, 'mon'); await W(400); await nav(page, 'home'); await W(1300);
 		ok('答过了：再用那一页也不弹' + T, (await page.locator('.modal[data-hc]').count()) === 0);
 		await ctx.close();
-		// 装好 2 天了一直没去过：打开面板就弹；点外面关掉 = 以后再说，不再自己弹；「帮助改进、尝鲜」里还能点
+		// 装好 2 天了一直没去过：打开面板就弹；点外面关掉 = 以后再说，不再自己弹；「帮助改进与尝鲜」里还能点
 		if (w === 320 || w === 1280) {
 			Object.assign(S, { at: Math.floor(Date.now() / 1000) - 3 * 86400, done: false, later: false, calls: [] });
 			const c2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
@@ -111,7 +111,7 @@ const geo = (page) => page.evaluate(() => {
 			await nav(p2, 'more'); await W(1200);
 			await p2.click('[data-t="compat"]'); await W(900);
 			const ct = (await p2.textContent('.modal')) || '';
-			ok('「帮助改进、尝鲜」里：调查问卷 · 补丁 V5 更新内容 · 去看看' + T, /调查问卷/.test(ct) && /补丁 V5 更新内容/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
+			ok('「帮助改进与尝鲜」里：调查问卷 · 补丁 V5 更新内容 · 去看看' + T, /调查问卷/.test(ct) && /补丁 V5 更新内容/.test(ct) && await p2.isVisible('.modal [data-hcgo]'), ct.slice(0, 200));
 			await p2.screenshot({ path: path.join(SHOT, `hotchk-compat-${w}.png`) });
 			await p2.click('.modal [data-hcgo]'); await W(900);
 			ok('点「去看看」：弹出卡片' + T, (await p2.locator('.modal[data-hc]').count()) === 1 && (await p2.locator('.modal').count()) === 1);
@@ -132,7 +132,7 @@ const geo = (page) => page.evaluate(() => {
 			ok('满 30 秒：问' + T, (await p6.locator('.modal[data-hc]').count()) === 1);
 			await c6.close();
 		}
-		// 没装代理插件：要点里代理插件的页面（覆写设置、Nikki 订阅）都不列；只剩这些页面时整个不弹
+		// 未安装代理插件 要点里代理插件的页面（覆写设置、Nikki 订阅）都不列；只剩这些页面时整个不弹
 		if (w === 430) {
 			const CK0 = CK.slice();
 			Object.assign(S, { beta: true, at: Math.floor(Date.now() / 1000) - 3 * 86400, done: false, later: false, calls: [] });
@@ -141,7 +141,7 @@ const geo = (page) => page.evaluate(() => {
 			await p4.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: '', list: [] })); });
 			await p4.goto('http://localhost:8233/panel/'); await W(5000);
 			const t4 = (await p4.textContent('.modal[data-hc]').catch(() => '')) || '';
-			ok('没装代理插件：只列「实时监控」那条，覆写设置、Nikki 的不列' + T, t4.includes(CK[1].t) && !t4.includes(CK[0].t) && !t4.includes(CK[2].t), t4.slice(0, 160));
+			ok('未安装代理插件 只列「实时监控」那条，覆写设置、Nikki 的不列' + T, t4.includes(CK[1].t) && !t4.includes(CK[0].t) && !t4.includes(CK[2].t), t4.slice(0, 160));
 			await c4.close();
 			CK.splice(0, CK.length, CK0[0], CK0[2]);
 			Object.assign(S, { done: false, later: false, calls: [] });
@@ -149,11 +149,11 @@ const geo = (page) => page.evaluate(() => {
 			const p5 = await c5.newPage();
 			await p5.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890abc'); localStorage.setItem('rp_px', JSON.stringify({ active: '', list: [] })); });
 			await p5.goto('http://localhost:8233/panel/'); await W(5000);
-			ok('没装代理插件、要点全是代理插件的页面：不弹' + T, (await p5.locator('.modal[data-hc]').count()) === 0);
+			ok('未安装代理插件、要点全是代理插件的页面：不弹' + T, (await p5.locator('.modal[data-hc]').count()) === 0);
 			await c5.close();
 			CK.splice(0, CK.length, ...CK0);
 		}
-		// 没通过尝鲜（或补丁没带要点）：不问，「帮助改进、尝鲜」里也没有
+		// 没通过尝鲜（或补丁没带要点）：不问，「帮助改进与尝鲜」里也没有
 		if (w === 390) {
 			Object.assign(S, { beta: false, calls: [] });
 			const c3 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
@@ -164,7 +164,7 @@ const geo = (page) => page.evaluate(() => {
 			ok('不是尝鲜通过的：不弹' + T, (await p3.locator('.modal[data-hc]').count()) === 0);
 			await nav(p3, 'more'); await W(1200);
 			await p3.click('[data-t="compat"]'); await W(900);
-			ok('不是尝鲜通过的：「帮助改进、尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
+			ok('不是尝鲜通过的：「帮助改进与尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
 			await c3.close();
 		}
 	}

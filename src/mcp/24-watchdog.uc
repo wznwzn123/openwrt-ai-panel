@@ -49,13 +49,13 @@ P.autosw = function(a) {
 	if (a?.dry) {
 		let o = trim(sh('/usr/sbin/cmcp-autosw test').out), j = null;
 		try { j = json(o); } catch (e) {}
-		if (!j) die('模拟失败：' + (o || '没有输出'));
+		if (!j) die('模拟失败 ' + (o || '没有输出'));
 		r.dry = j;
 	}
 	return r;
 };
 
-// 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定：一个名单，特色功能「节点挂了自动换」和分流选的单个节点共用，两处都能设）
+// 「挂了不换到这些节点」（用户 11/29 02:11「同一国家同一地区，我不想让它切到哪个节点」；03:20 定：一个名单，特色功能「节点自动切换」和分流选的单个节点共用，两处都能设）
 // 存在 autosw.json 的 skip（节点名字；订阅更新改了名的照样留着，界面上灰着显示，用户自己去掉）
 function node_skip_get() { let s = cmcp_readj(ETC + '/autosw.json', {})?.skip; return type(s) == 'array' ? s : []; }
 P.node_skip = function(a) {
@@ -96,9 +96,9 @@ P.push_id = function() {
 };
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
-	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('这台设备读不到 MAC 地址，没法暂停');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('读取不到设备的 MAC 地址 无法暂停');
 	// 6.0 第 45 项：有 iptables 用 iptables，只有 nftables 用 nft；两个都没有就说清楚
-	if (!stat('/usr/sbin/iptables') && !stat('/usr/sbin/nft') && !getenv('CMCP_PAUSE_NFT')) compat_die('pause', '这台路由器没有 iptables 也没有 nft，暂停上网用不了');
+	if (!stat('/usr/sbin/iptables') && !stat('/usr/sbin/nft') && !getenv('CMCP_PAUSE_NFT')) compat_die('pause', '路由器没有 iptables 和 nft 无法使用暂停上网');
 	let f = '/etc/claude-mcp/pause.json', p = cmcp_readj(f, {}), e = p[mac] ?? {};
 	if (a.name) e.name = substr('' + a.name, 0, 40);
 	if (a.resume) delete e.until;
@@ -118,7 +118,7 @@ P.pause_set = function(a) {
 		if (a.plan == null) { delete e.plan; delete e.ext; }
 		else {
 			let sl = CL.plan_norm(a.plan), host = null;
-			if (!length(sl)) die('至少要有一个能上网的时段');
+			if (!length(sl)) die('至少需要一个可上网的时段');
 			// 记下它现在的设备名：以后有新 MAC 用同一个名字（换地址绕过计划）能认出来
 			for (let l in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) { let x = split(l, ' '); if (length(x) >= 4 && lc(x[1]) == mac && x[3] != '*') host = x[3]; }
 			e.plan = { slots: sl, by: DEV?.uid ?? null, host: host ?? e.plan?.host ?? null, at: time() };
@@ -126,12 +126,12 @@ P.pause_set = function(a) {
 	}
 	// 临时延长：在本来停网的时间（或上次延长到的时间）上加 30 分钟 / 1 小时；已经停网了就从现在算
 	if (exists(a, 'ext')) {
-		if (!length(e.plan?.slots ?? [])) die('这台设备没有上网计划');
+		if (!length(e.plan?.slots ?? [])) die('设备没有上网计划');
 		let m = +a.ext, t = time();
-		if (m != 30 && m != 60) die('只能延长 30 分钟或 1 小时');
+		if (m != 30 && m != 60) die('仅支持延长 30 分钟或 1 小时');
 		let n = CL.plan_now(e.plan.slots, t, tz_off()), base = t;
 		if (e.ext > t) base = e.ext; else if (n.ok && n.at) base = n.at;
-		if (base + m * 60 > t + 12 * 3600) die('最多延长到 12 小时以后');
+		if (base + m * 60 > t + 12 * 3600) die('最多延长 12 小时');
 		e.ext = base + m * 60;
 	}
 	if (a.ext_off) delete e.ext;

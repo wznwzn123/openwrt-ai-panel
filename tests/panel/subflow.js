@@ -1,5 +1,5 @@
 // 用户 11/26：点任何「更新订阅」都自动查流量——点的时候就开始查（不等更新完），更新完一起告诉：剩多少、哪天到期；
-// 一个订阅用提示条，多个用小卡片（快用完 / 快到期的标出来）；机场没提供的说清楚
+// 一个订阅用提示条，多个用小卡片（快用完 / 快到期的标出来）；机场未提供的说清楚
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -16,11 +16,11 @@ function handle(m, p) {
 	if (m === 'px' && S.px) return S.px;
 	if (m === 'overview' && S.px) return { ...mock.respond(m, p), px: S.px };
 	if (m === 'subx_list') return S.subx;
-	if (m === 'subx_info') return S.info[p.id] || { ok: false, msg: '这个机场没有提供流量信息' };
+	if (m === 'subx_info') return S.info[p.id] || { ok: false, msg: '机场未提供流量信息' };
 	if (m === 'subx_update') { S.xbusyUntil = Date.now() + 2500; return { ok: true, n: S.subx.subs.length }; }
 	if (m === 'subx_state') return { busy: Date.now() < S.xbusyUntil };
 	if (m === 'oc_state') { const r = JSON.parse(JSON.stringify(mock.respond(m, p))); if (S.both) r.subs = r.subs.map((x) => ({ ...x, enabled: '1' })); return r; }
-	if (m === 'sub_info') return S.info[p.sid] || { ok: false, msg: '这个机场没有提供流量信息' };
+	if (m === 'sub_info') return S.info[p.sid] || { ok: false, msg: '机场未提供流量信息' };
 	return mock.respond(m, p);
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (x) => (b += x)); req.on('end', () => {
@@ -67,14 +67,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.goto('http://localhost:8196/panel/?p=subs'); await W(1500);
 		await page.click('#subUpdAll'); await W(300); await page.click('.modal [data-v="true"]'); await W(4800);
 		t = (await page.$('.modal')) ? await page.textContent('.modal') : '';
-		ok('两个订阅：小卡片列出每个，快用完的标出来，不限流量的写「流量不限」' + T, /订阅已更新/.test(t) && /zou：剩 10\.0 GB/.test(t) && /liangxinyun：流量不限/.test(t) && /快用完了/.test(t), t);
+		ok('两个订阅：小卡片列出每个，快用完的标出来，不限流量的写「流量不限」' + T, /订阅已更新/.test(t) && /zou：剩 10\.0 GB/.test(t) && /liangxinyun：流量不限/.test(t) && /即将用完/.test(t), t);
 		ok('小卡片不占满屏幕' + T, await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return b && b.getBoundingClientRect().height < innerHeight * 0.7 && document.documentElement.scrollWidth <= innerWidth + 1; }));
 		await page.screenshot({ path: path.join(SHOT, `subflow-two-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="close"]'); await W(400);
 		S.both = false;
 		await ctx.close();
 	}
-	// 别的插件：Nikki（底部栏「更新订阅」）、PassWall（订阅里一个机场没给流量）
+	// 别的插件 Nikki（底部栏「更新订阅」）、PassWall（订阅里一个机场没给流量）
 	for (const [px, nm, subs] of [['nikki', 'Nikki', [{ id: 'sub1', name: '机场一' }]], ['passwall', 'PassWall', [{ id: 'pw1', name: '机场二' }, { id: 'pw2', name: '备用机场' }]]]) {
 		S.px = { active: px, list: [{ id: px, name: nm, kind: px === 'nikki' ? 'clash' : 'other', enabled: true, running: true }], cur: 'n1', curName: '香港 01', count: 3 };
 		S.subx = { px, name: nm, subs, busy: false };
@@ -95,7 +95,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			ok('Nikki：更新完提示剩多少、哪天到期', /订阅已更新 · 剩 150/.test(t) && /到期/.test(t), t);
 		} else {
 			const t = (await page.$('.modal')) ? await page.textContent('.modal') : '';
-			ok('PassWall：两个订阅用小卡片，没给流量的说清楚', /机场二：剩 90\.0 GB/.test(t) && /备用机场：这个机场没有提供流量信息/.test(t), t);
+			ok('PassWall：两个订阅用小卡片，没给流量的说清楚', /机场二：剩 90\.0 GB/.test(t) && /备用机场：机场未提供流量信息/.test(t), t);
 			await page.screenshot({ path: path.join(SHOT, 'subflow-passwall.png') });
 		}
 		await ctx.close();

@@ -56,7 +56,7 @@ const P1 = r.result?.pass;
 ok('[自建] 拿手机钥匙换 1 小时的通行证', /^[a-z0-9]{32}$/.test(P1 || '') && Math.abs(r.result.exp - Date.now() - 3600e3) < 60e3, JSON.stringify(r));
 r = await pas(P1, 'whoami');
 ok('[自建] 带通行证就能用，路由器认得出是哪台手机', r.result && r.result.dev === D1.split('.')[0] && r.result.devName === '我的手机', JSON.stringify(r));
-ok('[自建] 通行证地址只给手机面板用（Claude 等别的客户端不行）', /只给手机面板用/.test(err(await pas(P1, 'tools/list', {}, { client: 'claude' }))));
+ok('[自建] 通行证地址只给手机面板用（Claude 等别的客户端不行）', /仅供手机面板使用/.test(err(await pas(P1, 'tools/list', {}, { client: 'claude' }))));
 ok('[自建] 乱填的手机钥匙换不到通行证（-32010）', code(await pas('', 'pass_new', { dev: 'abcdefgh.' + 'z'.repeat(32) })) === -32010);
 // 通行证过期
 { const m = JSON.parse(fs.readFileSync('/tmp/cmcp_pass.json', 'utf8')); m[P1].exp = Math.floor(Date.now() / 1000) - 1; fs.writeFileSync('/tmp/cmcp_pass.json', JSON.stringify(m)); }
@@ -90,18 +90,18 @@ r = await pas('', 'pass_new', { dev: L });
 ok('[锁] 刚输过密码（今天之内）：指纹解锁后能直接换通行证', !!r.result?.pass, JSON.stringify(r));
 { const m = JSON.parse(fs.readFileSync('/tmp/cmcp_lkok.json', 'utf8')); m[LID] = Math.floor(Date.now() / 1000) - 25 * 3600; fs.writeFileSync('/tmp/cmcp_lkok.json', JSON.stringify(m)); }
 r = await pas('', 'pass_new', { dev: L });
-ok('[锁] 超过一天没输过密码：只用指纹不行，要输一次密码（-32014）', code(r) === -32014 && r.error.data.need_pin && /今天第一次解锁/.test(err(r)), JSON.stringify(r));
+ok('[锁] 超过一天没输过密码：只用指纹不行，要输一次密码（-32014）', code(r) === -32014 && r.error.data.need_pin && /今天首次解锁/.test(err(r)), JSON.stringify(r));
 r = await pas('', 'pass_new', { dev: L, lkp: BAD });
-ok('[锁] 密码不对：说还能试几次', code(r) === -32014 && /还能试 4 次/.test(err(r)), JSON.stringify(r));
+ok('[锁] 密码错误：说还能试几次', code(r) === -32014 && /密码错误 剩余 4 次/.test(err(r)), JSON.stringify(r));
 r = await pas('', 'pass_new', { dev: L, lkp: PROOF });
 LP = r.result?.pass;
 ok('[锁] 密码对了：换到通行证，之后一天内指纹就行', !!LP && !!(await pas('', 'pass_new', { dev: L })).result?.pass);
 for (let i = 0; i < 5; i++) await pas('', 'pass_new', { dev: L, lkp: BAD });
 r = await pas('', 'pass_new', { dev: L, lkp: PROOF });
-ok('[锁] 连错 5 次要等（密码对了也先等）', code(r) === -32014 && /后再试/.test(err(r)), JSON.stringify(r));
+ok('[锁] 连错 5 次要等（密码对了也先等）', code(r) === -32014 && /秒后重试/.test(err(r)), JSON.stringify(r));
 { const f = JSON.parse(fs.readFileSync('/tmp/cmcp_lkfail.json', 'utf8')); f[LID].until = 0; f[LID].total = 19; fs.writeFileSync('/tmp/cmcp_lkfail.json', JSON.stringify(f)); }
 r = await pas('', 'pass_new', { dev: L, lkp: BAD });
-ok('[锁] 累计输错 20 次：这台手机退出（清浏览器数据也绕不过去，钥匙在路由器上作废了）', code(r) === -32010 && !devs()[LID], JSON.stringify(r));
+ok('[锁] 累计错误 20 次：这台手机退出（清浏览器数据也绕不过去，钥匙在路由器上作废了）', code(r) === -32010 && !devs()[LID], JSON.stringify(r));
 // 只开密码（没开指纹）：新会话一律要输密码，只有拿着没过期的通行证续期才不用
 {
 	r = await tok('pass_login', { name: '只用密码' });
@@ -122,11 +122,11 @@ ok('[锁] 累计输错 20 次：这台手机退出（清浏览器数据也绕不
 r = await tok('pass_login', { name: '另一台' });
 const M = r.result.dev; let MP = (await pas('', 'pass_new', { dev: M })).result.pass;
 await pas(MP, 'lock_set', { on: 1, salt: SALT, len: 4, lkp: PROOF });
-ok('[锁] 关面板锁：旧密码不对不行', /密码不对/.test(err(await pas(MP, 'lock_set', { on: 0, old: BAD }))));
+ok('[锁] 关面板锁：旧密码错误不行', /密码错误/.test(err(await pas(MP, 'lock_set', { on: 0, old: BAD }))));
 ok('[锁] 关面板锁：旧密码对了才行', (await pas(MP, 'lock_set', { on: 0, old: PROOF })).result?.on === false && !devs()[M.split('.')[0]].lk);
-ok('[锁] 格式不对的密码摘要不收', /格式不对/.test(err(await pas(MP, 'lock_set', { on: 1, salt: 'x', len: 6, lkp: PROOF }))));
+ok('[锁] 格式不对的密码摘要不收', /格式不正确/.test(err(await pas(MP, 'lock_set', { on: 1, salt: 'x', len: 6, lkp: PROOF }))));
 // 第 12 项：登录要输路由器密码
-ok('[12] 开关要先确认本人', /确认是你本人/.test(err(await pas(MP, 'login_pw_set', { on: 1 }))));
+ok('[12] 开关要先确认本人', /请先验证身份/.test(err(await pas(MP, 'login_pw_set', { on: 1 }))));
 const su = (await pas(MP, 'sudo_local', { pw: 'right-pw' })).result.sudo;
 r = await pas(MP, 'login_pw_set', { on: 1, sudo: su });
 ok('[12] 确认本人以后能开启「登录要输路由器密码」', r.result?.on === true && fs.existsSync(E + '/login_pw'));
@@ -135,14 +135,14 @@ ok('[12] 开了以后：光有登录地址不能直接操作路由器（-32015�
 ok('[12] 开了以后：别的客户端拿登录地址也不行，提示用 AI 连接器地址', /连接器地址/.test(err(await tok('whoami', {}, { client: 'claude' }))));
 r = await tok('pass_login', { name: '新手机' });
 ok('[12] 开了以后：换手机钥匙要输路由器密码（-32015）', code(r) === -32015 && /路由器后台/.test(err(r)), JSON.stringify(r));
-ok('[12] 路由器密码不对：不给钥匙', /密码不对/.test(err(await tok('pass_login', { name: '新手机', pw: 'wrong' }))));
+ok('[12] 路由器密码错误：不给钥匙', /密码错误/.test(err(await tok('pass_login', { name: '新手机', pw: 'wrong' }))));
 try { fs.rmSync('/tmp/cmcp_sudo_fail.json'); } catch (e) {}
 r = await tok('pass_login', { name: '新手机', pw: 'right-pw' });
 ok('[12] 路由器密码对了：给手机钥匙', /^[a-z0-9]{8}\.[a-z0-9]{32}$/.test(r.result?.dev || ''), JSON.stringify(r));
 ok('[12] 已经登录的手机（用通行证）不受影响', !!(await pas(MP, 'whoami')).result);
 ok('[12] whoami 告诉手机开着', (await pas(MP, 'whoami')).result?.login_pw === true);
 r = await pas(MP, 'login_link', { sudo: su });
-ok('[12] 「添加新手机」的登录链接只在确认本人以后给', r.result?.token === TOKEN && r.result.pw === true && /确认是你本人/.test(err(await pas(MP, 'login_link'))));
+ok('[12] 「添加新手机」的登录链接只在确认本人以后给', r.result?.token === TOKEN && r.result.pw === true && /请先验证身份/.test(err(await pas(MP, 'login_link'))));
 await pas(MP, 'login_pw_set', { on: 0, sudo: su });
 ok('[12] 关掉以后登录地址恢复原来的用法', !!(await tok('whoami')).result);
 

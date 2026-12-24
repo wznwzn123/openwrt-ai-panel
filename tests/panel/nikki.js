@@ -23,7 +23,7 @@ function handle(m, p) {
 	if (m === 'nk_sub_save') { if (p.id) Object.assign(d.subs.find((s) => s.id === p.id), { name: p.name, ua: p.ua }); else d.subs.push({ id: 'sub9', name: p.name, host: new URL(p.url).host, ua: p.ua, file: null, active: false }); return { ok: true, id: p.id || 'sub9' }; }
 	if (m === 'nk_sub_update') { S.busy = 2; return { ok: true, restart: p.id === 'sub1' }; }
 	if (m === 'subx_state') return { busy: S.busy-- > 0 };
-	if (m === 'subx_info') return p.id === 'sub1' ? { ok: true, upload: 1e9, download: 2e10, total: 1e11, expire: Date.now() / 1000 + 20 * 86400 } : { ok: false, msg: '这个机场没有提供流量信息' };
+	if (m === 'subx_info') return p.id === 'sub1' ? { ok: true, upload: 1e9, download: 2e10, total: 1e11, expire: Date.now() / 1000 + 20 * 86400 } : { ok: false, msg: '机场未提供流量信息' };
 	if (m === 'subx_list') return { px: 'nikki', name: 'Nikki', subs: d.subs.map((s) => ({ id: s.id, name: s.name })), busy: false };
 	if (m === 'subx_update') { S.busy = 1; return { ok: true, n: d.subs.length }; }
 	if (m === 'nk_use') { d.prof = { kind: p.kind, id: p.id }; d.subs.forEach((s) => (s.active = p.kind === 'sub' && s.id === p.id)); d.files.forEach((f) => (f.active = p.kind === 'file' && f.name === p.id)); return { ok: true, restarting: !!p.restart }; }
@@ -69,7 +69,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 			['nksub', 'nkcfg', 'rules', 'black'].every((x) => nv.includes(x)) && !['subs', 'cfg', 'ow', 'set', 'log'].some((x) => nv.includes(x)), nv.join('|'));
 		// 订阅页
 		ok('订阅页：两张卡片，正在用的标出来，没下载过的写清楚，订阅地址只显示主机名' + T, (await page.locator('#nsBody .subcard').count()) === 2 && /正在使用/.test(await page.locator('#nsBody .subcard').first().textContent())
-			&& /还没下载过/.test(await page.locator('#nsBody .subcard').nth(1).textContent()) && /a\.example\.com/.test(await page.textContent('#nsBody')));
+			&& /未下载/.test(await page.locator('#nsBody .subcard').nth(1).textContent()) && /a\.example\.com/.test(await page.textContent('#nsBody')));
 		ok('订阅页排版' + T, !(await lay(page, '#nsBody')).length, (await lay(page, '#nsBody')).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-${tag}.png`), fullPage: true });
 		// 加订阅
@@ -92,13 +92,13 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-more-${tag}.png`) });
 		ok('「更多」：查流量、编辑、使用这个订阅、删除' + T, (await page.locator('.modal .mact').allTextContents()).join('|') === '查流量|编辑|使用这个订阅|删除', (await page.locator('.modal .mact').allTextContents()).join('|'));
 		await page.locator('.modal .mact', { hasText: '使用这个订阅' }).click(); await W(500);
-		ok('换订阅：先问，写清要重启、没下载过的先下载' + T, /先下载 再重启 Nikki/.test(await page.textContent('.modal')));
-		await modalBtn(page, '换并重启'); await W(1200);
-		ok('换订阅：点了换并重启' + T, calls('nk_use').some((c) => c.p.kind === 'sub' && c.p.id === 'sub2' && c.p.restart === true) && /正在使用/.test(await page.locator('#nsBody .subcard').nth(1).textContent()));
+		ok('换订阅：先问，写清要重启、没下载过的先下载' + T, /请先下载 再重启 Nikki/.test(await page.textContent('.modal')));
+		await modalBtn(page, '切换并重启'); await W(1200);
+		ok('换订阅：点了切换并重启' + T, calls('nk_use').some((c) => c.p.kind === 'sub' && c.p.id === 'sub2' && c.p.restart === true) && /正在使用/.test(await page.locator('#nsBody .subcard').nth(1).textContent()));
 		// 编辑
 		await page.locator('#nsBody .subcard').first().locator('[data-more]').click(); await W(500);
 		await page.locator('.modal .mact', { hasText: '编辑' }).click(); await W(500);
-		ok('编辑：名字带出来，地址不填就不改' + T, (await page.inputValue('.modal [data-n]')) === '机场一' && /不改就不填/.test(await page.getAttribute('.modal [data-u]', 'placeholder')));
+		ok('编辑：名字带出来，地址不填就不改' + T, (await page.inputValue('.modal [data-n]')) === '机场一' && /留空表示不修改/.test(await page.getAttribute('.modal [data-u]', 'placeholder')));
 		await page.fill('.modal [data-n]', '机场一号'); await modalBtn(page, '保存'); await W(800);
 		ok('编辑：没填地址就不带地址' + T, calls('nk_sub_save').some((c) => c.p.id === 'sub1' && c.p.name === '机场一号' && c.p.url === undefined));
 		// 删除
@@ -122,7 +122,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		ok('保存配置文件：带上打开时的指纹' + T, calls('file_save').some((c) => c.p.kind === 'nk_profile' && c.p.name === 'my.yaml' && c.p.content === 'mode: global\n' && c.p.base === 's1'));
 		await page.locator('#ncBody [data-f]').first().locator('[data-more]').click(); await W(500);
 		await page.locator('.modal .mact', { hasText: '使用这个配置' }).click(); await W(500);
-		await modalBtn(page, '换并重启'); await W(1000);
+		await modalBtn(page, '切换并重启'); await W(1000);
 		ok('换成配置文件' + T, calls('nk_use').some((c) => c.p.kind === 'file' && c.p.id === 'my.yaml'));
 		// 新建
 		await page.click('#ncBody [data-new]'); await W(500);
@@ -133,8 +133,8 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		await page.goto('http://localhost:8202/panel/?p=nksub'); await W(1500);
 		const c0 = page.locator('#nsBody .subcard').first();
 		await c0.locator('[data-more]').click(); await W(500);
-		await page.locator('.modal .mact', { hasText: '看配置内容' }).click(); await W(1000);
-		ok('订阅下载的配置：只能看，能另存成配置文件' + T, await page.locator('.modal textarea[readonly]').count() === 1 && await page.locator('.modal [data-as]').count() === 1);
+		await page.locator('.modal .mact', { hasText: '查看配置内容' }).click(); await W(1000);
+		ok('订阅下载的配置：只能看，能另存为配置文件' + T, await page.locator('.modal textarea[readonly]').count() === 1 && await page.locator('.modal [data-as]').count() === 1);
 		await modalBtn(page, '关闭');
 		// 规则页
 		await page.goto('http://localhost:8202/panel/?p=rules'); await W(1500);

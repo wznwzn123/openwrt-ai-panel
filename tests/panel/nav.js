@@ -134,11 +134,11 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	ok('钥匙过期会自动重新取并打开', (await fr()?.textContent('#lfbody')) === 'admin/network/dns' && calls.filter((c) => c.m === 'panel/luci_key').length >= 2);
 	gateKey = 'nope';
 	await page.click('#statusPill'); await page.waitForTimeout(1500);
-	ok('真的没权限时显示提示和重试按钮', /没有权限/.test(await page.textContent('#lfMsg')) && await vis('#lfRetry'));
+	ok('真的没权限时显示提示和重试按钮', /无权限/.test(await page.textContent('#lfMsg')) && await vis('#lfRetry'));
 	gateKey = 'lk999';
 	await page.click('#lfRetry'); await page.waitForTimeout(900);
 	ok('点重试恢复', await page.evaluate(() => document.getElementById('lfMask').classList.contains('hidden')));
-	// 6.0 第 53 项：在原版页面里点来点去时路由器换了门禁钥匙（换登录密钥、移除了别的手机）：自动拿新钥匙，回到刚点的那一页
+	// 6.0 第 53 项：在原版页面里点来点去时路由器换了门禁钥匙（更换登录密钥、移除了别的手机）：自动拿新钥匙，回到刚点的那一页
 	ok('门禁钥匙只记在这次打开面板期间（不长期存在手机上）', await page.evaluate(() => !localStorage.getItem('rp_lk') && sessionStorage.getItem('rp_lk') === 'lk999'));
 	ok('门禁 cookie 不长期保存（关掉浏览器就没了）', (await ctx.cookies('http://panel.test/cgi-bin/luci/')).find((c) => c.name === 'cmcp_l')?.expires === -1);
 	for (const [k, n] of [['lk555', 1], ['lk777', 2]]) {
@@ -153,7 +153,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	/* ---------- 路由器连不上（Cloudflare 错误页） ---------- */
 	luciMode = 'cf';
 	await page.click('#statusPill'); await page.waitForTimeout(900);
-	ok('Cloudflare 错误页不直接显示，改成提示', /连不上路由器/.test(await page.textContent('#lfMsg')) && await vis('#lfMask'));
+	ok('Cloudflare 错误页不直接显示，改成提示', /无法连接路由器/.test(await page.textContent('#lfMsg')) && await vis('#lfMask'));
 	await shot('nav-05-luci-off');
 	luciMode = 'ok';
 
@@ -198,7 +198,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	ok('筛选关键字', (await page.textContent('#slCount')) === '1 行');
 	await page.fill('#slFilter', '');
 	await page.click('#slErr'); await page.waitForTimeout(200);
-	ok('只看错误', (await page.textContent('#slCount')) === '1 行' && (await page.textContent('#slErr')) === '显示全部');
+	ok('仅错误', (await page.textContent('#slCount')) === '1 行' && (await page.textContent('#slErr')) === '显示全部');
 	await page.click('#slErr');
 	await page.click('#slSeg [data-k="kern"]'); await page.waitForTimeout(800);
 	ok('切到内核日志', /Booting Linux/.test(await page.textContent('#slBox')) && calls.some((c) => c.m === 'panel/slog' && c.p.kind === 'kern'));
@@ -228,7 +228,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	await page.click('.modal [data-v="false"]'); await page.waitForTimeout(400);
 	await page.click('#prList [data-pid="22919"]'); await page.waitForTimeout(450);
 	await page.click('.modal [data-v="kill"]'); await page.waitForTimeout(450);
-	ok('结束前再确认一次', /结束「clash」/.test(await page.textContent('.modal h3')));
+	ok('结束前再次确认', /结束「clash」/.test(await page.textContent('.modal h3')));
 	await page.click('.modal [data-v="true"]'); await page.waitForTimeout(800);
 	ok('强制结束发给路由器', KILLED.some((k) => k.pid === 22919 && k.force === true));
 	ok('结束后提示', /已结束/.test(await page.textContent('#toast')));

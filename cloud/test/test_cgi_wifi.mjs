@@ -88,16 +88,16 @@ try {
 	// ---- 检查 ----
 	for (const [k, why] of [['12345678', '常见'], ['aaaaaaaa', '一个字重复'], ['abcdefgh', '顺着的字母'], ['98765432', '倒着数']]) {
 		r = await cgi('wifi_set', { radios: [{ id: 'radio0', key: k }] });
-		ok('太容易猜的密码不让用：' + why, /太容易被猜到/.test(r.error?.message || ''), JSON.stringify(r));
+		ok('太容易猜的密码不让用：' + why, /过于简单/.test(r.error?.message || ''), JSON.stringify(r));
 	}
 	r = await cgi('wifi_set', { radios: [{ id: 'radio0', key: 'short' }] });
 	ok('密码少于 8 位不让用', /至少 8 位/.test(r.error?.message || ''));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio0', key: '中文密码中文密码' }] });
 	ok('密码里有中文不让用', /英文字母/.test(r.error?.message || ''));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio0', ssid: '一二三四五六七八九十一' }] });
-	ok('名字超过 32 个字节不让用', /太长/.test(r.error?.message || ''));
+	ok('名字超过 32 个字节不让用', /过长/.test(r.error?.message || ''));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio0', ssid: '  ' }] });
-	ok('名字不能是空的', /不能是空的/.test(r.error?.message || ''));
+	ok('名字不能是空的', /名字不能为空/.test(r.error?.message || ''));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio1', channel: 52 }] });
 	ok('雷达信道不让选', /不能用信道/.test(r.error?.message || ''));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio9', on: false }] });
@@ -117,11 +117,11 @@ try {
 	r = await cgi('wifi_get');
 	ok('列表里显示在等确认，还剩几秒', r.result?.pending?.token === tok && r.result.pending.left > 0 && r.result.pending.left <= 3 && r.result.pending.what === 'Wi-Fi 设置' && r.result.radios[0].wifi.ssid === "妈妈's 家" && r.result.radios[0].wifi.hidden === true, JSON.stringify(r.result?.pending));
 	r = await cgi('wifi_set', { radios: [{ id: 'radio1', on: false }] });
-	ok('等确认的时候不能再改', /还在等你确认/.test(r.error?.message || ''), JSON.stringify(r));
+	ok('等确认的时候不能再改', /正在等待确认/.test(r.error?.message || ''), JSON.stringify(r));
 	const wd = (env) => execSync(`sh -c "$(grep '^netchg' ${path.resolve('../src/bin/cmcp-watchdog')}); netchg && echo skip || echo run"`, { env: { ...process.env, ...env } }).toString().trim();
 	ok('看门狗这段时间不去修网络', wd({ CMCP_NG: NG }) === 'skip' && wd({ CMCP_NG: D + '/none' }) === 'run');
 	r = await cgi('net_confirm', { token: 'x'.repeat(16) });
-	ok('编号不对：不算确认', r.result?.ok === false && fs.existsSync(NG + '/token'));
+	ok('编号无效：不算确认', r.result?.ok === false && fs.existsSync(NG + '/token'));
 	r = await cgi('net_confirm', { token: tok });
 	ok('点「保留」：不再等了', r.result?.ok === true && !fs.existsSync(NG));
 	await sleep(3500);
@@ -164,8 +164,8 @@ try {
 	reset(qs('11axg', '11axa'));
 	r = await cgi('wifi_get');
 	let QR = r.result?.radios || [];
-	ok('QSDK 固件：11axg 认成 2.4G、11axa 认成 5G', QR.length === 2 && QR[0].name === '2.4G' && QR[1].name === '5G', JSON.stringify(QR.map((x) => x.name)));
-	ok('QSDK 固件：2.4G 只给 1–13 的信道', (QR[0]?.chans || []).length > 0 && QR[0].chans.every((c) => c <= 13), JSON.stringify(QR[0]?.chans));
+	ok('QSDK 固件 11axg 认成 2.4G、11axa 认成 5G', QR.length === 2 && QR[0].name === '2.4G' && QR[1].name === '5G', JSON.stringify(QR.map((x) => x.name)));
+	ok('QSDK 固件 2.4G 只给 1–13 的信道', (QR[0]?.chans || []).length > 0 && QR[0].chans.every((c) => c <= 13), JSON.stringify(QR[0]?.chans));
 	reset(qs('11axg', '11axa', '11axa'));
 	r = await cgi('wifi_get');
 	QR = r.result?.radios || [];
@@ -175,10 +175,10 @@ try {
 	QR = r.result?.radios || [];
 	ok('只写 11ax、信道自动：HE80 认成 5G、HE20 认不出按 2.4G', QR.length === 2 && QR[0].name === '2.4G' && QR[1].name === '5G', JSON.stringify(QR.map((x) => x.name)));
 	reset();
-	// ---- 没有无线 ----
+	// ---- 无无线 ----
 	fs.rmSync(CFG + '/wireless');
 	r = await cgi('wifi_get');
-	ok('没有无线：告诉面板', r.result?.none === 'nocfg');
+	ok('无无线：告诉面板', r.result?.none === 'nocfg');
 	// ---- 权限 ----
 	const src = fs.readFileSync(path.resolve('../src/mcp/26-backup.uc'), 'utf8');
 	const grp = (g) => (src.match(new RegExp('\\t' + g + ": \\[([^\\]]*)\\]")) || [])[1] || '';

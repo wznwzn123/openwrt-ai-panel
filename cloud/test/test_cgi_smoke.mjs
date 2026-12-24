@@ -73,18 +73,18 @@ try {
 	await smoke('p', 'oc_move', { type: 'config_subscribe', sid: '@config_subscribe[0]', to: 0 });
 	await smoke('p', 'oc_move', { type: 'config_subscribe', sid: 'nope', to: 0 });
 	await smoke('p', 'oc_reset', {}, (r) => /需要确认/.test(msgOf(r)));
-	await smoke('p', 'cfg_switch', { name: 'nope.yaml' }, (r) => /不存在|不合法/.test(msgOf(r)));
-	await smoke('p', 'cfg_switch', { name: '../x.yaml' }, (r) => /不合法/.test(msgOf(r)));
+	await smoke('p', 'cfg_switch', { name: 'nope.yaml' }, (r) => /不存在|无效/.test(msgOf(r)));
+	await smoke('p', 'cfg_switch', { name: '../x.yaml' }, (r) => /无效/.test(msgOf(r)));
 	await smoke('p', 'dashboard', { name: 'Yacd', op: 'default' });
 	await smoke('p', 'dashboard', { name: 'nope' }, (r) => /未知面板/.test(msgOf(r)));
 	await smoke('p', 'run_mode', { mode: 'fake-ip' });
-	await smoke('p', 'run_mode', { mode: 'x' }, (r) => /运行模式不对/.test(msgOf(r)));
+	await smoke('p', 'run_mode', { mode: 'x' }, (r) => /运行模式无效/.test(msgOf(r)));
 	await smoke('p', 'set_mode', { mode: 'rule' });
-	await smoke('p', 'set_mode', { mode: 'x' }, (r) => /模式只能是/.test(msgOf(r)));
+	await smoke('p', 'set_mode', { mode: 'x' }, (r) => /模式仅支持/.test(msgOf(r)));
 	await smoke('p', 'sub_info', { sid: '@config_subscribe[0]' });
 	await smoke('p', 'sub_info', { sid: 'nope' });
 	await smoke('p', 'provider_update', { kind: 'rules', name: 'x' });
-	await smoke('p', 'provider_update', { kind: 'bad' }, (r) => /kind 只能是/.test(msgOf(r)));
+	await smoke('p', 'provider_update', { kind: 'bad' }, (r) => /kind 仅支持/.test(msgOf(r)));
 	await smoke('p', 'node_check', { node: 'HK01' });
 	await smoke('p', 'node_check', {}, (r) => /需要 node/.test(msgOf(r)));
 	await smoke('p', 'age', {});
@@ -95,7 +95,7 @@ try {
 	await smoke('p', 'file_download', { kind: 'custom', name: 'openclash_custom_rules.list' }, (r) => res(r) && JSON.stringify(res(r)).length > 10);
 	await smoke('p', 'file_download', { kind: 'custom', name: 'nope.list' }, (r) => /不存在/.test(msgOf(r)));
 	await smoke('p', 'file_download', { kind: 'bad', name: 'x' }, (r) => /未知目录/.test(msgOf(r)));
-	await smoke('p', 'file_rename', { kind: 'custom', name: 'openclash_custom_rules.list', to: 'x.yaml' }, (r) => /只能重命名配置文件/.test(msgOf(r)));
+	await smoke('p', 'file_rename', { kind: 'custom', name: 'openclash_custom_rules.list', to: 'x.yaml' }, (r) => /仅支持重命名配置文件/.test(msgOf(r)));
 	await smoke('p', 'file_rename', { kind: 'config', name: 'a.yaml', to: 'b.txt' });
 	// ---- 文件管理：在临时目录里走一遍 ----
 	const f1 = FS + '/a.txt', f2 = FS + '/b.txt', d1 = FS + '/sub';
@@ -110,10 +110,10 @@ try {
 	await smoke('p', 'fs_copy', { path: f1, to: f2 }, (r) => /已存在/.test(msgOf(r)));
 	await smoke('p', 'fs_chmod', { path: f2, mode: '600' });
 	ok('fs_chmod：权限改成 600', (fs.statSync(f2).mode & 0o777) === 0o600, (fs.statSync(f2).mode & 0o777).toString(8));
-	await smoke('p', 'fs_chmod', { path: f2, mode: 'abc' }, (r) => /权限格式不对/.test(msgOf(r)));
+	await smoke('p', 'fs_chmod', { path: f2, mode: 'abc' }, (r) => /权限格式不正确/.test(msgOf(r)));
 	await smoke('p', 'fs_mkdir', { path: d1 });
 	ok('fs_mkdir：建了文件夹', fs.statSync(d1).isDirectory());
-	await smoke('p', 'fs_mkdir', { path: d1 }, (r) => /已经存在/.test(msgOf(r)));
+	await smoke('p', 'fs_mkdir', { path: d1 }, (r) => /已存在/.test(msgOf(r)));
 	await smoke('p', 'fs_rename', { path: f2, to: d1 + '/c.txt' });
 	ok('fs_rename：挪过去了', fs.existsSync(d1 + '/c.txt') && !fs.existsSync(f2));
 	await smoke('p', 'fs_delete', { path: d1, recursive: true });
@@ -124,20 +124,20 @@ try {
 	await smoke('p', 'kill', { pid: child.pid });
 	await new Promise((z) => setTimeout(z, 300));
 	ok('kill：自己起的 sleep 结束了', child.exitCode !== null || child.signalCode !== null, String(child.signalCode));
-	await smoke('p', 'kill', { pid: 1 }, (r) => /不能结束/.test(msgOf(r)));
+	await smoke('p', 'kill', { pid: 1 }, (r) => /无法结束/.test(msgOf(r)));
 	// ---- 需要确认的、托管版才有的、云端备份（这台是自建版，没设云端）----
 	await smoke('p', 'ckey_rotate', {}, (r) => /需要确认|纯面板版/.test(msgOf(r)));
 	await smoke('p', 'update_start', {}, (r) => /需要确认/.test(msgOf(r)));
 	await smoke('p', 'update_start', { confirm: true });
-	for (const m of ['bk_list', 'bk_now', 'bk_del']) await smoke('p', m, { name: 'x' }, (r) => /还没有设置云端/.test(msgOf(r)));
-	await smoke('p', 'bk_dl', { name: '../x' }, (r) => /不对/.test(msgOf(r)));
-	for (const m of ['hub_accounts', 'hub_pair']) await smoke('p', m, {}, (r) => /没有用托管服务/.test(msgOf(r)));
-	await smoke('p', 'hub_unbind', { uid: 'x' }, (r) => /账号编号不对/.test(msgOf(r)));
-	await smoke('p', 'device_approve', { code: 'ABCD2345' }, (r) => /只有托管版/.test(msgOf(r)));
+	for (const m of ['bk_list', 'bk_now', 'bk_del']) await smoke('p', m, { name: 'x' }, (r) => /未设置云端/.test(msgOf(r)));
+	await smoke('p', 'bk_dl', { name: '../x' }, (r) => /无效/.test(msgOf(r)));
+	for (const m of ['hub_accounts', 'hub_pair']) await smoke('p', m, {}, (r) => /未使用托管服务/.test(msgOf(r)));
+	await smoke('p', 'hub_unbind', { uid: 'x' }, (r) => /账号编号无效/.test(msgOf(r)));
+	await smoke('p', 'device_approve', { code: 'ABCD2345' }, (r) => /仅托管版/.test(msgOf(r)));
 	await smoke('p', 'fb_seen', { code: 'ABCD2345' });
-	await smoke('p', 'fb_seen', { code: 'x' }, (r) => /编号不对/.test(msgOf(r)));
+	await smoke('p', 'fb_seen', { code: 'x' }, (r) => /编号无效/.test(msgOf(r)));
 	await smoke('p', 'ban_del', { ip: '192.0.2.5' });
-	await smoke('p', 'ban_del', { ip: 'x' }, (r) => /地址不对/.test(msgOf(r)));
+	await smoke('p', 'ban_del', { ip: 'x' }, (r) => /地址无效/.test(msgOf(r)));
 	await smoke('p', 'diag', { addr: 'example.com', type: 'ping' });
 	await smoke('p', 'diag', { addr: 'a;b' });
 	// ---- AI 工具 ----

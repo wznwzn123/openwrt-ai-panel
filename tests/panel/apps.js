@@ -64,7 +64,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		// 点开：不能卸的说原因
 		await page.click('#apList .aprow[data-n="luci-app-firewall"]'); await W(500);
 		let m = page.locator('.modal').last(), mt = await m.textContent();
-		ok('点开固件自带的：说不能卸载和原因，没有卸载按钮' + T, /不能卸载：固件自带/.test(mt) && !(await m.locator('[data-v="rm"]').count()));
+		ok('点开固件自带的：说不能卸载和原因，没有卸载按钮' + T, /不能卸载 固件自带/.test(mt) && !(await m.locator('[data-v="rm"]').count()));
 		await m.locator('[data-v="close"]').click(); await W(300);
 		await page.click('#apView [data-v="dep"]'); await W(200);
 		await page.click('#apList .aprow[data-n="ruby"]'); await W(500);
@@ -82,7 +82,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('卸载中：灵动岛写「正在卸载…」，转圈' + T, /busy/.test(ts.cls) && ts.txt === '正在卸载…' && ts.an === 'toastSpin', JSON.stringify(ts));
 		if (w === 390) await page.screenshot({ path: path.join(SHOT, 'toast-busy-dark.png'), clip: { x: 0, y: 0, width: w, height: 200 } });
 		await W(1500);
-		ok('卸载：告诉路由器（带确认），说空出多少，列表刷新' + T, S.calls.some((c) => c.m === 'app_remove' && c.p.name === 'luci-app-openclash' && c.p.confirm === 'REMOVE') && /已卸载 OpenClash，空出 3\.0 MB/.test(await page.textContent('#toast')) && !(await page.locator('#apList .aprow[data-n="luci-app-openclash"]').count()));
+		ok('卸载：告诉路由器（带确认），说空出多少，列表刷新' + T, S.calls.some((c) => c.m === 'app_remove' && c.p.name === 'luci-app-openclash' && c.p.confirm === 'REMOVE') && /已卸载 OpenClash 释放 3\.0 MB/.test(await page.textContent('#toast')) && !(await page.locator('#apList .aprow[data-n="luci-app-openclash"]').count()));
 		// 点开能卸的：详情里也能卸
 		await page.click('#apList .aprow[data-n="luci-app-wol"]'); await W(500);
 		ok('点开能卸的：版本、大小、安装时间，有「卸载」' + T, /版本/.test(await page.locator('.modal').last().textContent()) && await page.locator('.modal').last().locator('[data-v="rm"]').isVisible());

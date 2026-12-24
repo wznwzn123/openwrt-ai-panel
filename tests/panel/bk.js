@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
 			if (m === 'bk_list') return R({ list, max: 10, auto: true, running: false, crypt, job });
 			// 6.0：备份、下载、还原都在路由器后台做，面板隔几秒来看进度（slow 秒以后做完）
 			const later = (fn) => setTimeout(fn, slow * 1000);
-			if (m === 'bk_now') { if (job && job.state === 'running') return E('正在备份，等它做完'); job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; later(() => { if (failNow) { job = { ...job, state: 'error', msg: '上传失败：网络不通' }; return; } const x = { ...mk('manual', 0), enc: true }; list.unshift(x); job = { ...job, state: 'done', size: x.size }; }); return R({ ok: true, running: true }); }
+			if (m === 'bk_now') { if (job && job.state === 'running') return E('正在备份 请稍后重试'); job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; later(() => { if (failNow) { job = { ...job, state: 'error', msg: '上传失败：网络不通' }; return; } const x = { ...mk('manual', 0), enc: true }; list.unshift(x); job = { ...job, state: 'done', size: x.size }; }); return R({ ok: true, running: true }); }
 			if (m === 'bk_del') { list = list.filter((x) => x.id !== a.id); return R({ ok: true }); }
 			if (m === 'bk_dl') { if (job && job.op === 'dl' && job.id === a.id && job.state === 'done') { job = { ...job, state: 'taken' }; return R({ url: 'dl/abc/' + a.name + '.tar.gz', name: a.name + '.tar.gz', size: 1239168 }); } job = { op: 'dl', id: a.id, state: 'running', msg: '', at: 1 }; later(() => { job = { ...job, state: 'done' }; }); return R({ ok: true, running: true }); }
 			if (m === 'bk_restore') { job = { op: 'restore', id: a.id, state: 'running', msg: '正在备份现在的设置', at: 1 }; later(() => { job = { ...job, state: 'restoring', msg: '' }; }); return R({ ok: true, running: true }); }
@@ -95,7 +95,7 @@ const server = http.createServer((req, res) => {
 			calls = [];
 			await page.locator('.bkrow').nth(1).locator('[data-bkrs]').click(); await page.waitForTimeout(400);
 			const mt = await page.textContent('.modal');
-			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /还原到这份备份/.test(mt) && /先把现在的设置备份/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /钥匙也保持现在的/.test(mt) && /面板保持现在的版本/.test(mt), mt);
+			ok('还原前说明：先备份现在的、会重启断网 1–2 分钟', /恢复到这份备份/.test(mt) && /先把现在的设置备份/.test(mt) && /1–2 分钟/.test(mt) && /断网/.test(mt) && /钥匙也保持现在的/.test(mt) && /面板保持当前版本/.test(mt), mt);
 			// 说明变长了：最窄的手机（320 宽）上也要完整显示、按钮看得见
 			await page.setViewportSize({ width: 320, height: 640 }); await page.waitForTimeout(300);
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-restore-320' + (dark ? '-dark' : '') + '.png') });

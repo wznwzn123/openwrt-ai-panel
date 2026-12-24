@@ -29,19 +29,19 @@ async function kiSet(on) { KI.on = (await P('kimp_set', { on }, 20000)).on; if (
 function kiAsk() {
 	if (KI.on !== null || KI.asked) return; setTimeout(() => {
 		if (KI.on !== null || KI.asked || page !== 'aic' || KY.busy || KY.pend || AX.on || popBusy()) return; KI.asked = true;
-		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">把她没听懂和做错的那几句发给开发者。设备名、IP、密码和网址会先去掉，不带账号。</p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
-			const go = (on) => (e) => busy(e.currentTarget, async () => { await kiSet(on); close('ok'); toast(on ? '谢谢 设置里能改' : '不会发 设置里能改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
+		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">将未听懂和执行错误的内容发送给开发者\n设备名、IP、密码和网址会先移除 不包含账号</p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
+			const go = (on) => (e) => busy(e.currentTarget, async () => { await kiSet(on); close('ok'); toast(on ? '感谢参与 可在设置中修改' : '不会发送 可在设置中修改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
 		}, { compact: true });
 	}, 1200);
 }
-const KI_T = (x) => (x.k === 'lost' ? '没听懂' : '听成 ' + (x.a || '别的') + (x.k === 'undo' ? ' 撤回了' : '')) + (x.w ? ' 要的是 ' + x.w : '');
+const KI_T = (x) => (x.k === 'lost' ? '没听懂' : '听成 ' + (x.a || '其他') + (x.k === 'undo' ? ' 已撤回' : '')) + (x.w ? ' 目标是 ' + x.w : '');
 // 设置里点进来的那张
 function ksImp() {
-	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发没听懂和做错的那几句</b><span class="muted">先去掉设备名、IP、密码和网址 不带账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发没听懂和做错的那几句"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {
+	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发送未听懂和做错的内容</b><span class="muted">先移除设备名、IP、密码和网址 不包含账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发送未听懂和做错的内容"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {
 		const L = m.querySelector('[data-l]'), put = (h) => axGrowBox(L, () => { L.innerHTML = h; axIn(L); }), i = m.querySelector('[data-on]');
-		const draw = async () => { try { const r = await P('kimp_list', {}, 30000); put(r.l.length ? `<h4 class="kyh4">发过的</h4><section class="card list kyc">${r.l.map((x) => `<div class="kimr"><b>${esc(x.q)}</b><span class="muted">${esc(KI_T(x))} · ${esc(ago(x.at))}</span></div>`).join('')}</section><button class="btn danger kimd" type="button" data-del>全部删掉</button>` : '<div class="empty">还没发过</div>'); } catch (e) { put(`<div class="empty">读不到：${esc(e.message)}</div>`); } };
+		const draw = async () => { try { const r = await P('kimp_list', {}, 30000); put(r.l.length ? `<h4 class="kyh4">已发送</h4><section class="card list kyc">${r.l.map((x) => `<div class="kimr"><b>${esc(x.q)}</b><span class="muted">${esc(KI_T(x))} · ${esc(ago(x.at))}</span></div>`).join('')}</section><button class="btn danger kimd" type="button" data-del>全部删除</button>` : '<div class="empty">未发送过</div>'); } catch (e) { put(`<div class="empty">读取失败 ${esc(e.message)}</div>`); } };
 		i.onchange = () => busy(null, async () => { try { await kiSet(i.checked); } catch (e) { i.checked = !i.checked; throw e; } }); draw();
-		L.onclick = async (e) => { const b = e.target.closest('[data-del]'); if (!b || !(await confirmBox('全部删掉', '官网那边发过的都删 找不回来', '全部删掉', true))) return; busy(b, async () => { await P('kimp_del', {}, 30000); toast('删掉了'); draw(); }); };
+		L.onclick = async (e) => { const b = e.target.closest('[data-del]'); if (!b || !(await confirmBox('全部删除', '已发送到官网的内容都会删除 无法恢复', '全部删除', true))) return; busy(b, async () => { await P('kimp_del', {}, 30000); toast('已删除'); draw(); }); };
 	});
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) kiFlush(); });

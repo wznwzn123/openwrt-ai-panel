@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const body = JSON.parse(b || '{}'), m = body.method.replace(/^panel\//, ''); calls.push({ m, p: body.params });
 		const R = (result) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result })), E = (message) => res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message } }));
 		if (m === 'svc_info') return R(SVC);
-		if (m === 'svc_renew') { if (body.params.code !== 'RENEW23456') return E('续期码不对'); SVC = { ...SVC, exp: SVC.exp + 90 * DAY }; return R({ exp: SVC.exp, days: 90 }); }
+		if (m === 'svc_renew') { if (body.params.code !== 'RENEW23456') return E('续期码无效'); SVC = { ...SVC, exp: SVC.exp + 90 * DAY }; return R({ exp: SVC.exp, days: 90 }); }
 		if (m === 'myip') return R({ domestic: { src: 'IPIP.net', ip: '36.1.2.3', geo: '中国 台湾 台北 中华电信' }, overseas: [{ src: 'IP.SB', ip: '45.1.2.3', geo: 'HK' }, { src: 'ip-api', ip: '45.1.2.3', geo: '香港 某云', kind: '机房 IP' }], v6: '2001:db8::1' });
 		// 6.2 概览的检测走 netcheck（一次问三样）：出口 IP 用上面这份
 		if (m === 'netcheck') { const o = respond(m, body.params || {}); if (o.ip) o.ip.res = { domestic: { src: 'IPIP.net', ip: '36.1.2.3', geo: '中国 台湾 台北 中华电信' }, overseas: [{ src: 'IP.SB', ip: '45.1.2.3', geo: 'HK' }, { src: 'ip-api', ip: '45.1.2.3', geo: '香港 某云', kind: '机房 IP' }], v6: '2001:db8::1' }; return R(o); }
@@ -29,7 +29,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
 	await page.addInitScript(() => { try { localStorage.setItem('rp_token', 'testtokentesttokentest'); localStorage.setItem('rp_dev', 'abcd1234.' + 'x'.repeat(32)); } catch (e) {} });
 	await page.goto('http://localhost:8155/panel/'); await W(2500);
-	ok('快到期（还剩 3 天以内）：首页最上面提示「托管服务还剩 3 天到期」，有「申请续期」按钮', await page.isVisible('#mSvc') && /还剩 3 天到期/.test(await page.textContent('#mSvcT')));
+	ok('快到期（还剩 3 天以内）：首页最上面提示「托管服务剩余 3 天到期」，有「申请续期」按钮', await page.isVisible('#mSvc') && /还剩 3 天到期/.test(await page.textContent('#mSvcT')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'svc-home.png') });
 	await page.goto('http://localhost:8155/panel/?p=more'); await W(1800);
 	ok('5.2：系统操作里不再有「托管服务」（搬到我的主页了）', !(await page.isVisible('#svcBtn')) && !/托管服务/.test(await page.textContent('#p-more')));
@@ -38,7 +38,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('我的主页「托管服务」：显示到期日期和还剩几天', /\d{4}-\d\d-\d\d（还剩 3 天）/.test(await svcT()), await svcT());
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'svc-sheet.png') });
 	await page.click('[data-mp="renew"]'); await W(800);
-	ok('点「输入续期码」：弹出托管服务窗口，有去官网申请续期和输入续期码', /到期时间/.test(await page.textContent('.modal')) && (await page.getAttribute('.modal a.btn', 'href')) === 'https://hub.example/app' && await page.isVisible('.modal [data-code]'));
+	ok('点「输入续期码」：弹出托管服务窗口，有在官网申请续期和输入续期码', /到期时间/.test(await page.textContent('.modal')) && (await page.getAttribute('.modal a.btn', 'href')) === 'https://hub.example/app' && await page.isVisible('.modal [data-code]'));
 	await page.click('.modal [data-code]'); await W(400);
 	await page.locator('.modal').last().locator('input').fill('renew23456'.toUpperCase()); await page.locator('.modal').last().locator('button:has-text("确定"), [data-v="true"]').first().click(); await W(1500);
 	ok('输入续期码：续上 90 天', calls.some((c) => c.m === 'svc_renew'));

@@ -34,13 +34,13 @@ P.compat_info = function(a) {
 	return { on: !stat(CP_OFF), beta: beta_state(), bopen: beta_open(!!a?.refresh), last: r.at ?? 0, hc: P.hot_checks() };
 };
 P.compat_set = function(a) {
-	if (ROLE == 'sub') die('只有主账号能改');
+	if (ROLE == 'sub') die('仅主账号可以修改');
 	if (a?.on === false) writefile(CP_OFF, '1'); else sh('rm -f ' + CP_OFF);
 	return P.compat_info();
 };
 // 申请 / 撤回申请 / 退出尝鲜：马上跟官网说一声（等它报完，最多 25 秒，好告诉你交上了没有）
 P.beta_set = function(a) {
-	if (ROLE == 'sub') die('只有主账号能改');
+	if (ROLE == 'sub') die('仅主账号可以修改');
 	if (a?.want === true) {
 		let note = substr(trim(replace('' + (a.note ?? ''), /[[:cntrl:]]/g, ' ')), 0, 200);
 		writefile(CP_BW, sprintf('%J', { at: time(), note }));
@@ -50,9 +50,9 @@ P.beta_set = function(a) {
 };
 // 申请框打开时：问官网申请用哪个邮箱（官网账号的，打码）；自建版没关联账号时带回关联码，面板拿它去官网登录
 P.beta_who = function() {
-	if (ROLE == 'sub') die('只有主账号能申请');
+	if (ROLE == 'sub') die('仅主账号可以申请');
 	let r = null; try { r = json(trim(sh(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat who 2>/dev/null', shq(ETC), SBIN)).out ?? '')); } catch (e) {}
-	if (type(r) != 'object') die('连不上官网，稍后再试');
+	if (type(r) != 'object') die('无法连接官网 请稍后重试');
 	if (r.error) die('' + r.error);
 	return r;
 };
@@ -69,9 +69,9 @@ P.update_check = function(a) {
 	if (r.force) { let uf = upd_fail(); if (uf && uf.v == r.latest) r.ufail = { n: uf.n, why: uf.why, left: uf.left, exp: uf.exp }; }
 	return r;
 };
-// 6.0 第 86 项：强制更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。只有主账号能改
+// 6.0 第 86 项：强制更新（安全修复）每天夜里自动装，默认开；关掉以后只能自己点「一键更新」。仅主账号可以改
 P.autoupd_set = function(a) {
-	if (ROLE == 'sub') die('只有主账号能改');
+	if (ROLE == 'sub') die('仅主账号可以修改');
 	if (a?.on === false) writefile(AU_OFF, '1'); else sh('rm -f ' + shq(AU_OFF) + ' ' + shq(ETC + '/autoupd_fail'));
 	return { auto: !stat(AU_OFF) };
 };
@@ -79,18 +79,18 @@ const UPD_START0 = P.update_start;
 P.update_start = function(a) {
 	if (a?.channel != 'beta' && a?.channel != 'stable' && a?.channel != 'repair') return UPD_START0(a);
 	if (a?.confirm != 'UPDATE') die('需要确认');
-	if (ROLE == 'sub' && index(PERMS, 'sys') < 0) die('主账号没有给你开「系统操作」权限');
+	if (ROLE == 'sub' && index(PERMS, 'sys') < 0) die('主账号未开放「系统操作」权限');
 	let arg = a.channel == 'repair' ? 'repair' : 'stable'; // 12/06 修复面板：换回跟现在同一个版本的原版（cmcp-update start repair）
 	if (a.channel == 'beta') {
 		let b = stat(CP_BW) ? compat_res().beta ?? null : null;
-		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('这台路由器还没被选为尝鲜用户，或者现在没有尝鲜版');
+		if (!b?.ok || !re_all('' + (b.tag ?? ''), /^v\d+\.\d+\.\d+$/)) die('路由器不是尝鲜用户 或当前没有尝鲜版');
 		arg = 'beta ' + b.tag;
 	}
-	if (!stat('/usr/sbin/cmcp-update')) die('没能开始更新：路由器上没有 cmcp-update');
+	if (!stat('/usr/sbin/cmcp-update')) die('无法开始更新 路由器上没有 cmcp-update');
 	let out = trim(sh('/usr/sbin/cmcp-update start ' + arg + ' 2>/dev/null').out ?? ''), r = null;
 	try { r = json(out ? split(out, '\n')[-1] : ''); } catch (e) {}
-	if (type(r) != 'object') die('没能开始更新：后台更新程序没有正常回应，稍后再试');
-	if (r.busy) die('已经在更新了，等一会儿');
+	if (type(r) != 'object') die('无法开始更新 后台更新程序无响应 请稍后重试');
+	if (r.busy) die('正在更新 请稍候');
 	return { started: true };
 };
 
@@ -119,16 +119,16 @@ P.hot_checks = function(a) {
 	return { ...h, done: s.key == k, later: s.later == k, res: s.key == k ? s.res : null };
 };
 P.hot_check_answer = function(a) {
-	if (ROLE == 'sub') die('只有主账号能回答');
-	if (beta_state().st != 'ok') die('只有尝鲜通过的路由器能回答');
+	if (ROLE == 'sub') die('仅主账号可以回答');
+	if (beta_state().st != 'ok') die('仅尝鲜路由器可以回答');
 	let h = hc_cur();
-	if (!h || +a?.n != h.n) die('补丁已经换了，不用再回答这个');
+	if (!h || +a?.n != h.n) die('补丁已更换 无需回答');
 	let k = h.base + '-' + h.n;
 	if (a?.later === true) { cmcp_writej(HC_ANS, { later: k }); return { ok: true, later: true }; }
 	let res = a?.res;
 	// 每条：true 正常、false 不正常、null 没用到（那一页这台用不了、还没去过）；至少答一条
-	if (type(res) != 'array' || length(res) != length(h.checks) || length(filter(res, (x) => x !== true && x !== false && x !== null)) > 0) die('回答的格式不对');
-	if (!length(filter(res, (x) => x !== null))) die('至少选一条「正常」或「不正常」');
+	if (type(res) != 'array' || length(res) != length(h.checks) || length(filter(res, (x) => x !== true && x !== false && x !== null)) > 0) die('回答格式无效');
+	if (!length(filter(res, (x) => x !== null))) die('至少选择一条「正常」或「不正常」');
 	let note = substr(replace(trim('' + (a?.note ?? '')), /[[:cntrl:]]+/g, ' '), 0, 200);
 	cmcp_writej(HC_ANS, { key: k, res, note, at: time() });
 	bg(sprintf('CMCP_COMPAT_D=%s %s/cmcp-compat hotchk', shq(ETC), SBIN));
@@ -172,7 +172,7 @@ function vp_follow(cur) {
 	if (type(s) != 'object' || +s.t < (+g.at || 0) - 5) return;
 	if (s.state == 'failed' || s.state == 'rolledback') {
 		unlink(VP_GO);
-		try { vp_ask(cur, 'fail', g.id, (s.state == 'rolledback' ? '装上以后自检没过，已退回原来的版本' : s.msg) ?? '没装成'); } catch (e) {}
+		try { vp_ask(cur, 'fail', g.id, (s.state == 'rolledback' ? '安装后自检未通过 已退回原来的版本' : s.msg) ?? '安装失败'); } catch (e) {}
 	}
 }
 const UPD_ST0 = P.update_status;
@@ -198,21 +198,21 @@ P.update_check = function(a) {
 	return r;
 };
 P.vpush_answer = function(a) {
-	if (ROLE == 'sub') die('只有主账号能装');
-	if (!hub_conf(true)) die('这台路由器没有用托管服务');
+	if (ROLE == 'sub') die('仅主账号可以安装');
+	if (!hub_conf(true)) die('路由器未使用托管服务');
 	let cur = ver_info().cur, id = '' + (a?.id ?? '');
-	if (!re_all(id, /^[a-z2-9]{8}$/)) die('推送编号不对');
+	if (!re_all(id, /^[a-z2-9]{8}$/)) die('推送编号无效');
 	if (a?.ok !== true) { vp_ask(cur, 'no', id); return { ok: true }; }
 	let p = vp_ask(cur, 'ok', id);
-	if (!p || p.id != id) die('这次推送已经撤回或过期了');
+	if (!p || p.id != id) die('推送已撤回或过期');
 	let ub = getenv('CMCP_UPDATE_BIN') || '/usr/sbin/cmcp-update'; // 测试换成假的
-	if (!stat(ub)) die('没能开始更新：路由器上没有 cmcp-update');
+	if (!stat(ub)) die('无法开始更新 路由器上没有 cmcp-update');
 	// 比现在新：装指定的这个版本（跟装尝鲜版一样，从官网 /dl/t/版本/ 下载，照样验签、不装旧的）；退回正式版：装最新正式版
 	let arg = p.up ? 'beta ' + p.tag : 'stable';
 	let out = trim(sh(shq(ub) + ' start ' + arg + ' 2>/dev/null').out ?? ''), r = null;
 	try { r = json(out ? split(out, '\n')[-1] : ''); } catch (e) {}
-	if (type(r) != 'object') die('没能开始更新：后台更新程序没有正常回应，稍后再试');
-	if (r.busy) die('已经在更新了，等一会儿');
+	if (type(r) != 'object') die('无法开始更新 后台更新程序无响应 请稍后重试');
+	if (r.busy) die('正在更新 请稍候');
 	sh('rm -f ' + VP_C);
 	cmcp_writej(VP_GO, { id: p.id, ver: p.ver, at: time() });
 	return { started: true };

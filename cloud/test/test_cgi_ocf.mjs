@@ -69,22 +69,22 @@ const rulesOf = (s) => { const ls = s.split('\n'), i = ls.findIndex((l) => /^rul
 try {
 	reset();
 	let r = await cgi('guest_get', {}, { FAKE_PX: '' });
-	ok('没装代理插件：px 是 none', r.result?.px?.kind === 'none' && r.result.proxy === false, JSON.stringify(r).slice(0, 400));
+	ok('未安装代理插件 px 是 none', r.result?.px?.kind === 'none' && r.result.proxy === false, JSON.stringify(r).slice(0, 400));
 	r = await cgi('guest_get', {}, { FAKE_PX: 'passwall:111 openclash:100' });
 	ok('PassWall 在跑（OpenClash 装着没开）：px 是 other，名字 PassWall', r.result?.px?.kind === 'other' && r.result.px.name === 'PassWall', JSON.stringify(r.result?.px));
 	r = await cgi('guest_cfg', { proxy: true }, { FAKE_PX: 'passwall:111' });
-	ok('其他插件：访客走代理「暂不支持该功能」', r.error?.message === '暂不支持该功能', JSON.stringify(r));
+	ok('其他插件 访客走代理「暂不支持该功能」', r.error?.message === '暂不支持该功能', JSON.stringify(r));
 	r = await cgi('ocf_setup', {}, { FAKE_PX: 'passwall:111' });
-	ok('其他插件：ocf_setup 也是「暂不支持该功能」，什么都没改', r.error?.message === '暂不支持该功能' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES);
+	ok('其他插件 ocf_setup 也是「暂不支持该功能」，什么都没改', r.error?.message === '暂不支持该功能' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES);
 	r = await cgi('guest_get');
-	ok('OpenClash 在跑、还没设置：px oc，ready / live 都是 false', r.result?.px?.kind === 'oc' && r.result.px.run === true && r.result.px.ready === false && r.result.px.live === false, JSON.stringify(r.result?.px));
+	ok('OpenClash 在跑、未设置：px oc，ready / live 都是 false', r.result?.px?.kind === 'oc' && r.result.px.run === true && r.result.px.ready === false && r.result.px.live === false, JSON.stringify(r.result?.px));
 	ok('内存够：px.low 是 null（面板照常让设置）', r.result?.px?.low === null, JSON.stringify(r.result?.px));
 	// 12/05 内存保护第 3 层：可用内存不到 60 MB 不让设置
 	memi(55);
 	r = await cgi('guest_get');
-	ok('可用内存不到 60 MB：px.low 带剩多少（面板写「内存不够」、不让点）', r.result?.px?.low === 55, JSON.stringify(r.result?.px));
+	ok('可用内存不到 60 MB：px.low 带剩多少（面板写「内存不足」、不让点）', r.result?.px?.low === 55, JSON.stringify(r.result?.px));
 	r = await cgi('ocf_setup');
-	ok('可用内存不到 60 MB：ocf_setup 不设置，说剩多少、要多少，什么都没改', r.error?.message === '内存只剩 55 MB，至少要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES && !runs(), JSON.stringify(r));
+	ok('可用内存不到 60 MB：ocf_setup 不设置，说剩多少、要多少，什么都没改', r.error?.message === '内存剩余 55 MB 至少需要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES && !runs(), JSON.stringify(r));
 	memi(200);
 	r = await cgi('guest_cfg', { proxy: true });
 	ok('没设置过：不能开走代理（先设置一次）', /要先设置一次/.test(r.error?.message || '') && !fs.existsSync(D + '/guest.json'));
@@ -92,8 +92,8 @@ try {
 	r = await cgi('ocf_setup');
 	ok('ocf_setup：要重启', r.result?.ok === true && r.result.restarting === true, JSON.stringify(r));
 	const cr = R(OC + '/custom/openclash_custom_rules.list'), rl = rulesOf(cr);
-	ok('自定义规则：挡家里地址那条是第一条，「不走代理」第二条，你自己的规则原样跟在后面', rl[0] === '- RULE-SET,cmcp_guard,REJECT # [cmcp-ocf]' && rl[1] === '- RULE-SET,cmcp_blacklist,DIRECT # [cmcp-blacklist]' && JSON.stringify(rl.slice(2)) === JSON.stringify(rulesOf(USER_RULES)), cr);
-	ok('自定义规则：两个规则集的声明加上了，你自己的 mine 还在', /  cmcp_guard: # \[cmcp-ocf\][^\n]*\n    type: file\n    behavior: classical\n    path: \.\/rule_provider\/cmcp_guard\.yaml/.test(cr) && /  cmcp_blacklist: # \[cmcp-blacklist\]/.test(cr) && /  mine:\n    type: http/.test(cr), cr);
+	ok('自定义规则：挡家里地址那条是第一条，「不走代理」第二条，自己的规则原样跟在后面', rl[0] === '- RULE-SET,cmcp_guard,REJECT # [cmcp-ocf]' && rl[1] === '- RULE-SET,cmcp_blacklist,DIRECT # [cmcp-blacklist]' && JSON.stringify(rl.slice(2)) === JSON.stringify(rulesOf(USER_RULES)), cr);
+	ok('自定义规则：两个规则集的声明加上了，自己的 mine 还在', /  cmcp_guard: # \[cmcp-ocf\][^\n]*\n    type: file\n    behavior: classical\n    path: \.\/rule_provider\/cmcp_guard\.yaml/.test(cr) && /  cmcp_blacklist: # \[cmcp-blacklist\]/.test(cr) && /  mine:\n    type: http/.test(cr), cr);
 	const fw = R(OC + '/custom/openclash_custom_firewall_rules.sh');
 	ok('自定义防火墙脚本：在 exit 0 前面加两行，后台调 cmcp-ratelimit oc', /\[ -x \/usr\/sbin\/cmcp-ratelimit \] && \( \/usr\/sbin\/cmcp-ratelimit oc >\/dev\/null 2>&1 & \) # \[cmcp-ocf\]\nexit 0\n$/.test(fw) && fw.startsWith(FWSH.replace(/exit 0\n$/, '')), fw);
 	ok('打开了自定义规则开关', /option enable_custom_clash_rules '1'/.test(R(CFG + '/openclash')));
@@ -142,7 +142,7 @@ try {
 	ok('设备限速带 ocf：存下限速，同时设置（要重启）', r.result?.devs?.['aa:bb:cc:00:00:01']?.down === 10000 && r.result.setup?.restarting === true && /cmcp_guard/.test(R(OC + '/custom/openclash_custom_rules.list')), JSON.stringify(r).slice(0, 400));
 	reset(); memi(55);
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:01', down: 10000, up: 0, ocf: true });
-	ok('设备限速带 ocf、内存不够：限速照存，不设置，带上原因（面板提示）', r.result?.devs?.['aa:bb:cc:00:00:01']?.down === 10000 && !r.result.setup && r.result.setup_why === '内存只剩 55 MB，至少要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES, JSON.stringify(r).slice(0, 400));
+	ok('设备限速带 ocf、内存不足：限速照存，不设置，带上原因（面板提示）', r.result?.devs?.['aa:bb:cc:00:00:01']?.down === 10000 && !r.result.setup && r.result.setup_why === '内存剩余 55 MB 至少需要 60 MB 才能设置' && R(OC + '/custom/openclash_custom_rules.list') === USER_RULES, JSON.stringify(r).slice(0, 400));
 	memi(200);
 	reset();
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:01', down: 10000, up: 0 });

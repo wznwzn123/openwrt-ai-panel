@@ -34,7 +34,7 @@ printf '#!/bin/sh\ncat %s/netstat 2>/dev/null\n' "$W" > "$W/bin/netstat"
 # 假 uci：uci -q get 键 → $W/uci/键
 printf '#!/bin/sh\n[ "$1" = -q ] && shift\n[ "$1" = get ] || exit 1\ncat "%s/uci/$2" 2>/dev/null || exit 1\n' "$W" > "$W/bin/uci"
 printf '#!/bin/sh\necho "Nov 30 09:31:02 dnsmasq[1234]: failed to send packet"\n' > "$W/bin/logread"
-# 假官网：记下心跳的内容（看门狗把系统目录排在 PATH 前面，换不掉 curl，就起一个本机网页服务）
+# 假官网 记下心跳的内容（看门狗把系统目录排在 PATH 前面，换不掉 curl，就起一个本机网页服务）
 PORT=$((20000 + $$ % 20000))
 python3 -c '
 import http.server, sys
@@ -102,11 +102,11 @@ ns 192.168.1.1 timeout
 run d
 ok '本机、局域网地址都超时：两轮后报 DNS 不通' '[ "$(st d DNS)" = down ]'
 ok '记录写清楚：「DNS 解析失败：外网是通的，dnsmasq 没回应」' 'evl d | grep -q "DNS 解析失败：外网是通的，dnsmasq 没回应"'
-ok '原因：本机超时、局域网地址超时、53 端口是 dnsmasq（不含 IP）' 'evl d | grep -q "本机超时 局域网地址超时 · 53 端口：dnsmasq" && ! evl d | grep -q "192.168.1.1"'
+ok '原因：本机超时、局域网地址超时、53 端口是 dnsmasq（不含 IP）' 'evl d | grep -q "本机超时 局域网地址超时 · 53 端口 dnsmasq" && ! evl d | grep -q "192.168.1.1"'
 ok '记录带上 dnsmasq 的日志' 'evl d | grep -q "failed to send packet"'
 beat d
-ok '心跳带上原因（dnsw）' 'grep -q "\"dns\":\"down\"" "$W/beat.json" && grep -q "\"dnsw\":\"本机超时 局域网地址超时 · 53 端口：dnsmasq\"" "$W/beat.json"'
-ok '状态文件能被面板读（没有分号、引号）' '[ "$(st d DNSW)" = "本机超时 局域网地址超时 · 53 端口：dnsmasq" ]'
+ok '心跳带上原因（dnsw）' 'grep -q "\"dns\":\"down\"" "$W/beat.json" && grep -q "\"dnsw\":\"本机超时 局域网地址超时 · 53 端口 dnsmasq\"" "$W/beat.json"'
+ok '状态文件能被面板读（没有分号、引号）' '[ "$(st d DNSW)" = "本机超时 局域网地址超时 · 53 端口 dnsmasq" ]'
 
 # ---- 5. dnsmasq 转给 OpenClash（7874），OpenClash 停了 ----
 echo '127.0.0.1#7874' > "$W/uci/dhcp.@dnsmasq[0].server"
@@ -160,7 +160,7 @@ ok '没有 udp6 文件：不误报「53 端口没有程序」，写「dnsmasq �
 # ---- 9c. 本机连不上（只听局域网地址的程序）、局域网也不通 ----
 ns 127.0.0.1 crefused
 run n
-ok '本机连不上：原因写「本机连不上」' 'evl n | grep -q "本机连不上 局域网地址超时"'
+ok '本机无法连接 原因写「本机连不上」' 'evl n | grep -q "本机连不上 局域网地址超时"'
 
 # ---- 10. 没联网时不查 DNS（外网都不通时报的是外网） ----
 rm -f "$W/ns.calls"; ns 127.0.0.1 timeout

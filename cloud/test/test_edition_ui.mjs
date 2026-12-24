@@ -1,5 +1,5 @@
 // 6.0 第 94 项（官网「我的路由器」，真浏览器）：本地版的标签、第一次打开面板先说要连着家里 Wi-Fi、
-// 换版本（先确认本人、说清楚后果）、等路由器执行 / 失败在哪一步
+// 切换版本（先确认本人、说清楚后果）、等路由器执行 / 失败在哪一步
 // 需要 Playwright：node test/test_edition_ui.mjs [--shots 目录]
 import http from 'http';
 import { createRequire } from 'module';
@@ -51,7 +51,7 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	const card = page.locator(`[data-sub="${R.sub}"]`);
 	const ct = await card.textContent();
 	ok('卡片上标「本地版」' + T, /本地版/.test(ct), ct.slice(0, 200));
-	ok('主账号有「换版本」' + T, await card.locator('[data-ed]').isVisible());
+	ok('主账号有「切换版本」' + T, await card.locator('[data-ed]').isVisible());
 	ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-card-${w}.png`, fullPage: w < 900 });
 	// 第一次打开面板：先说要连着家里的 Wi-Fi
@@ -66,22 +66,22 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	await page.locator(`[data-sub="${R.sub}"] [data-open]`).click(); await W(1500);
 	jumped = page.url();
 	ok('第二次打开：不再提示，直接跳' + T, /^http:\/\/192\.168\.6\.1:906\/panel\/#open=/.test(jumped), jumped);
-	// App 里「换成 AI 版」打开 /app?ed=local：登录后直接弹换版本，选好 AI 版（用户 11/28 17:32）
+	// App 里「切换到 AI 版」打开 /app?ed=local：登录后直接弹切换版本，选好 AI 版（用户 11/28 17:32）
 	await page.goto(B + '/app?ed=local'); await W(1800);
 	const ab = page.locator('.mask .card');
-	ok('?ed=local：直接弹换版本，选好 AI 版' + T, (await ab.count()) === 1 && /本地版（现在）/.test(await ab.textContent()) && await ab.locator('input[value=ai]').isChecked() && (await ab.locator('[data-ok]').textContent()) === '换成 AI 版' && !(await ab.locator('[data-ok]').isDisabled()));
+	ok('?ed=local：直接弹切换版本，选好 AI 版' + T, (await ab.count()) === 1 && /本地版（现在）/.test(await ab.textContent()) && await ab.locator('input[value=ai]').isChecked() && (await ab.locator('[data-ok]').textContent()) === '换成 AI 版' && !(await ab.locator('[data-ok]').isDisabled()));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-ask-${w}.png` });
 	await page.reload(); await W(1500);
 	ok('同一次只弹一回（刷新不再弹）' + T, (await page.locator('.mask').count()) === 0);
 	await page.goto(B + '/app'); await W(1500);
-	// 换版本
+	// 切换版本
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const box = page.locator('.mask .card');
-	ok('换版本：现在的版本点不了、按钮先不能点' + T, /本地版（现在）/.test(await box.textContent()) && await box.locator('input[value=local]').isDisabled() && await box.locator('[data-ok]').isDisabled());
+	ok('切换版本：现在的版本点不了、按钮先不能点' + T, /本地版（现在）/.test(await box.textContent()) && await box.locator('input[value=local]').isDisabled() && await box.locator('[data-ok]').isDisabled());
 	await box.locator('label:has(input[value=ai])').click(); await W(200);
-	ok('选 AI 版：按钮写「换成 AI 版」、说清楚要下载隧道程序、没装上自动退回' + T, (await box.locator('[data-ok]').textContent()) === '换成 AI 版' && /下载隧道程序/.test(await box.textContent()) && /自动退回本地版/.test(await box.textContent()));
+	ok('选 AI 版：按钮写「切换到 AI 版」、说清楚要下载隧道程序、没装上自动退回' + T, (await box.locator('[data-ok]').textContent()) === '换成 AI 版' && /下载隧道程序/.test(await box.textContent()) && /自动退回本地版/.test(await box.textContent()));
 	const bb = await box.boundingBox();
-	ok('换版本的框在屏幕里' + T, bb && bb.x >= 0 && bb.x + bb.width <= w + 1 && bb.y >= 0 && bb.y + bb.height <= h + 1);
+	ok('切换版本的框在屏幕里' + T, bb && bb.x >= 0 && bb.x + bb.width <= w + 1 && bb.y >= 0 && bb.y + bb.height <= h + 1);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-box-${w}.png` });
 	await box.locator('[data-ok]').click(); await W(800);
 	ok('没确认过本人：先要邮箱验证码' + T, /先确认是你本人/.test(await page.locator('.mask').last().textContent()));
@@ -97,20 +97,20 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	ok('失败：卡片上说「没成功（路由器空间不够）」和原因、已退回' + T, /换成 AI 版没成功（路由器空间不够）/.test(ct3) && /闪存只剩 5 MB/.test(ct3) && /已退回原来的版本/.test(ct3), ct3.slice(0, 300));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-fail-${w}.png`, fullPage: w < 900 });
 	// 用户 11/28 17:14：在外面换成 AI 版以后页面还写着本地版，「本地版」点不了，换不回去
-	// 等路由器执行时：再点「换版本」直接说在等；路由器换好以后页面自己刷新（不用手动刷新），能换回本地版
+	// 等路由器执行时：再点「切换版本」直接说在等；路由器换好以后页面自己刷新（不用手动刷新），能换回本地版
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	await page.locator('.mask .card label:has(input[value=ai])').click(); await page.locator('.mask .card [data-ok]').click(); await W(1500);
 	const cmd2 = (await env.W.get('dev:' + R.sub).getCfg()).cmd;
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const tw = await page.locator('#toast').textContent().catch(() => '');
-	ok('等路由器执行时再点「换版本」：说正在换、不弹框' + T, cmd2 && cmd2.id !== cmd.id && /正在换成 AI 版：等路由器做完再换/.test(tw) && !(await page.locator('.mask').count()), tw);
+	ok('等路由器执行时再点「切换版本」：说正在换、不弹框' + T, cmd2 && cmd2.id !== cmd.id && /正在换成 AI 版：等路由器做完再换/.test(tw) && !(await page.locator('.mask').count()), tw);
 	await api('/api/dev/edition', { sub: R.sub, rkey: R.rkey, to: 'ai' });
 	await api('/api/dev/edres', { sub: R.sub, rkey: R.rkey, id: cmd2.id, to: 'ai', ok: true });
 	await env.W.get('dev:' + R.sub).ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.0', ed: 'ai' } });
 	await W(9500);
 	const tok = await page.locator('#toast').textContent().catch(() => '');
 	const ct4 = await page.locator(`[data-sub="${R.sub}"]`).textContent();
-	ok('路由器换好：不用刷新，提示「已换成 AI 版」，卡片上没有「正在换」' + T, /已换成 AI 版/.test(tok) && !/正在换成/.test(ct4), tok + ' | ' + ct4.slice(0, 200));
+	ok('路由器换好：不用刷新，提示「已切换到 AI 版」，卡片上没有「正在换」' + T, /已换成 AI 版/.test(tok) && !/正在换成/.test(ct4), tok + ' | ' + ct4.slice(0, 200));
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const box2 = page.locator('.mask .card');
 	ok('换好以后能换回本地版' + T, /AI 版（现在）/.test(await box2.textContent()) && !(await box2.locator('input[value=local]').isDisabled()) && await box2.locator('input[value=ai]').isDisabled());

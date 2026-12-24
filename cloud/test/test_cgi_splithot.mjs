@@ -76,7 +76,7 @@ try {
 	{ // 别的写法
 		const s = env('openclash'); s.px(['G'], [T]); s.yml('mode: rule\nrules:\n  - DOMAIN,a.com,G\n  - MATCH,G\n');
 		let r = await s.cgi('split_set', { app: { id: 'claude', t: 'G' } });
-		ok('没有规则集那一段：加上；缩进跟原来一样', r.result.restart === false && s.rd(s.YML) === "mode: rule\nrules:\n  - 'RULE-SET,cmcp_sp_a0,G'\n  - DOMAIN,a.com,G\n  - MATCH,G\nrule-providers:\n  cmcp_sp_a0:\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a0.yaml\n", s.rd(s.YML));
+		ok('暂无规则集那一段：加上；缩进跟原来一样', r.result.restart === false && s.rd(s.YML) === "mode: rule\nrules:\n  - 'RULE-SET,cmcp_sp_a0,G'\n  - DOMAIN,a.com,G\n  - MATCH,G\nrule-providers:\n  cmcp_sp_a0:\n    type: file\n    behavior: classical\n    path: ./rule_provider/cmcp_sp_a0.yaml\n", s.rd(s.YML));
 		const u = env('openclash'); u.px(['G'], [T]); u.yml('mode: rule\nrule-providers: {}\nrules:\n- MATCH,G\n'); r = await u.cgi('split_set', { app: { id: 'claude', t: 'G' } }); ok('规则集是空的 {}：换成正常写法', r.result.restart === false && /^rule-providers:\n  cmcp_sp_a0:\n/m.test(u.rd(u.YML)));
 		// 折行的旧行整条去掉；名字没了的去向跳过
 		const v = env('openclash'), LN = '🇭🇰【亚洲】香港 05 丨 IPLC 很长很长的名字 0123456789 0123456789 0123456789'; v.px(['G'], [T, LN]); fs.writeFileSync(v.CUS, CUS0);
@@ -92,8 +92,8 @@ try {
 		for (const [i, d] of [[0, 'claude.ai'], [1, 'foo.com']]) fs.writeFileSync(s.RS + `/cmcp_sp_a${i}.yaml`, `payload:\n  - DOMAIN-SUFFIX,${d}\n`);
 		fs.writeFileSync(s.E + '/split.json', JSON.stringify({ site: { 'claude.ai': T, 'foo.com': H }, nk: [T, H], kd: 'openclash', mg: 'G', pending: true, pat: now - 15000, avt: now }));
 		await s.cgi('split_check', {}, { CMCP_SP_AGE: '40000' }); const ru = s.rules().filter((l) => /cmcp_sp/.test(l));
-		ok('装上新版一分钟内：不重启，自己生效，「重启后生效」没了，不推送', !s.js().pending && s.rd(s.RUN) === '' && s.nt() === '' && ru.length === 2 && ru.every((l) => /cmcp_sp_a50\d,/.test(l)) && ru[0].endsWith(T) && ru[1].endsWith(H), ru.join('\n') + s.rd(s.E + '/split.json'));
-		// 「不绕过」名单还没生效的：提示留着
+		ok('装上新版一分钟内：不重启，自己生效，「重启后生效」已不存在 不推送', !s.js().pending && s.rd(s.RUN) === '' && s.nt() === '' && ru.length === 2 && ru.every((l) => /cmcp_sp_a50\d,/.test(l)) && ru[0].endsWith(T) && ru[1].endsWith(H), ru.join('\n') + s.rd(s.E + '/split.json'));
+		// 「不绕过」名单未生效的：提示留着
 		s.js(); fs.writeFileSync(s.E + '/split.json', JSON.stringify({ ...s.js(), pending: true, pat: now, nx: undefined })); fs.writeFileSync(s.E + '/ocpass', '# [cmcp-split] 路由器面板「分流」加的：开着绕过中国大陆时选了代理的软件和网站，不要改这一段\nqq.com\n# [cmcp-split] 到这里\n');
 		// 用户 12/23 16:27「能不能不管怎么样都不用重启」：名单直接加进正在用的 dnsmasq 配置
 		const B = { CMCP_SP_BYP: '{"on":true,"fix":"ocpass"}', CMCP_SP_CNT: s.E + '/cn.json', CMCP_SP_PASSL: s.E + '/dns.conf', CMCP_SPL_DNSRS: `echo r >> ${s.E}/dnsrs`, CMCP_SPL_DNSOK: 'echo 1' }, LV = 'ipset=/mine.cn/china_ip_route_pass\n'; fs.writeFileSync(s.E + '/cn.json', '{"weibo.com":1,"qq.com":1}'); fs.writeFileSync(s.E + '/ocpass', ''); fs.writeFileSync(s.E + '/dns.conf', LV);
@@ -115,14 +115,14 @@ try {
 		const s = env('openclash'); s.px(['G', '流媒体'], [T]); s.yml(OC()); fs.writeFileSync(s.CUS, CUS0); await s.cgi('split_set', { app: { id: 'netflix', t: '流媒体' } }); s.clr(); s.px(['G'], [T]);
 		for (let i = 0; i < 3; i++) await s.cgi('split_check'); ok('选的组没了：改走主策略组，不重启，推一条', s.rd(s.RUN) === '' && s.nt() !== '' && !/重启/.test(s.nt()) && s.rules().some((l) => /cmcp_sp_a\d+,G$/.test(l)), s.nt() + s.rd(s.RUN));
 	}
-	{ // 交给分流管：你自己写的那条从正在跑的配置里也去掉
+	{ // 改由分流管理：你自己写的那条从正在跑的配置里也去掉
 		const s = env('openclash'); s.px(['G'], [T]); s.yml(OC()); fs.writeFileSync(s.CUS, CUS0); const g = await s.cgi('split_get'), k = g.result.own.find((x) => /mine\.example/.test(x.v))?.k; const r = await s.cgi('split_own_move', { keys: [k] }), ru = s.rules();
-		ok('「交给分流管」：不用重启，原来那条去掉，订阅里一样网址的留着', r.result?.restart === false && !s.js().pending && !ru.some((l) => l.startsWith('DOMAIN-SUFFIX,mine.example,') && !l.endsWith(',G')) && ru.includes('DOMAIN-SUFFIX,mine.example,G') && ru[2].startsWith('RULE-SET,cmcp_sp_a0,'), err(r) + ru.join('\n'));
+		ok('「改由分流管理」：不用重启，原来那条去掉，订阅里一样网址的留着', r.result?.restart === false && !s.js().pending && !ru.some((l) => l.startsWith('DOMAIN-SUFFIX,mine.example,') && !l.endsWith(',G')) && ru.includes('DOMAIN-SUFFIX,mine.example,G') && ru[2].startsWith('RULE-SET,cmcp_sp_a0,'), err(r) + ru.join('\n'));
 	}
-	{ // 为什么还没生效：提示写对
+	{ // 为什么未生效：提示写对
 		const s = env('openclash'); s.px(['G', 'G2'], [T]); s.yml(OC());
 		let r = await s.cgi('split_set', { app: { id: 'claude', t: 'G' } }, { CMCP_SP_AGE: '30' }); ok('刚启动：告诉面板「过一会儿自己会好」', r.result.pending === true && r.result.why === 'start');
-		await s.cgi('split_check', {}, { CMCP_SP_HMEM: '20000' }); r = await s.cgi('split_get'); ok('……后来是内存不够', r.result.why === 'mem', r.result.why); await s.cgi('split_check'); r = await s.cgi('split_get'); ok('……好了：没有提示', r.result.pending === false && r.result.why === null && !('why' in s.js()));
+		await s.cgi('split_check', {}, { CMCP_SP_HMEM: '20000' }); r = await s.cgi('split_get'); ok('……后来是内存不足', r.result.why === 'mem', r.result.why); await s.cgi('split_check'); r = await s.cgi('split_get'); ok('……好了：没有提示', r.result.pending === false && r.result.why === null && !('why' in s.js()));
 		fs.writeFileSync(s.YML, s.rd(s.YML) + '# x\n'); r = await s.cgi('split_set', { app: { id: 'netflix', t: 'G2' } }); ok('配置正在更新', r.result.why === 'busy'); const o = s.js(); o.pat -= 700; fs.writeFileSync(s.E + '/split.json', JSON.stringify(o)); r = await s.cgi('split_get'); ok('……过了 10 分钟还没好：写要重启', r.result.pending === true && r.result.why === null);
 	}
 	{ // 「不走代理」那几行被改掉、第一次启用
@@ -158,7 +158,7 @@ try {
 		for (const d of ['foo.com', 'bar.com', 'baz.com']) r = await s.cgi('split_set', { site: { d, t: '' } }); ok('……全去掉：回到原来的样子', r.result?.restart === false && s.rd(s.YML) === Y(''), s.rd(s.YML)); ok('……一次都没重启', !RT.test(s.rd(s.RUN)));
 		fs.writeFileSync(s.YML, Y('').replace('1.2.3.0', '1.2.4.0')); fs.utimesSync(s.YML, 1e9, 1e9); r = await s.cgi('split_set', { site: { d: 'foo.com', t: 'G' } }); ok('……跑着的跟设置对不上：不动，提示重启', r.result?.restart === true);
 	}
-	{ // 别的插件：照旧要重启
+	{ // 别的插件 照旧要重启
 		const s = env('homeproxy'); s.yml(OC()); const r = await s.cgi('split_get'); ok('PassWall、HomeProxy 这些没有这个接口：读得到、不碰', s.put() === '' && !r.raw);
 	}
 	const MH = process.env.MIHOMO;
@@ -174,33 +174,33 @@ try {
 		const get = (h) => new Promise((z) => { const q = http.request({ host: '127.0.0.1', port, path: `http://${h}/`, headers: { host: h }, agent: false }, (w) => { let d = ''; w.on('data', (x) => (d += x)); w.on('end', () => z(d)); }); q.on('error', (e) => z('ERR ' + e.code)); q.setTimeout(4000, () => q.destroy()); q.end(); });
 		const fip = (h) => new Promise((z) => { const u = dgram.createSocket('udp4'); u.on('message', (m) => { u.close(); z([...m.subarray(-4)].join('.')); }); const q = Buffer.concat([Buffer.from([1, 2, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0]), ...h.split('.').map((x) => Buffer.concat([Buffer.from([x.length]), Buffer.from(x)])), Buffer.from([0, 0, 1, 0, 1])]); u.send(q, dns, '127.0.0.1'); setTimeout(() => z('超时'), 2000); });
 		await api('PUT', '/proxies/G', { name: J }); await api('PATCH', '/configs', { mode: 'global' }); await api('PATCH', '/configs', { mode: 'rule' });
-		ok('真内核：起来了，没设分流走 G 里选的', (await get('claude.ai')) === J, s.rd(s.E + '/core.log').slice(-400));
+		ok('真内核 起来了，没设分流走 G 里选的', (await get('claude.ai')) === J, s.rd(s.E + '/core.log').slice(-400));
 		const f0 = await fip('keep.test'), i0 = ifx(); let fails = 0, n = 0, stop = false, got = 0, cut = false;
 		const slow = http.createServer((q, w) => { const t = setInterval(() => w.write('x'), 20); q.on('close', () => clearInterval(t)); w.write('x'); }); await new Promise((z) => slow.listen(0, '127.0.0.1', z)); srv.push(slow);
 		await api('PUT', '/proxies/G', { name: J }); const lq = http.request({ host: '127.0.0.1', port, path: `http://127.0.0.1:${slow.address().port}/`, headers: { host: '127.0.0.1:' + slow.address().port }, agent: false }, (w) => { w.on('data', () => got++); w.on('end', () => (cut = !stop)); w.on('error', () => (cut = !stop)); }); lq.on('error', () => (cut = !stop)); lq.end();
 		const t0 = Date.now(), gap = []; const loop = async () => { while (!stop) { const x = await get('x1.example'); n++; if (x.startsWith('ERR') || !x) { fails++; const a = Date.now(); if (!gap.length || a - gap[gap.length - 1][1] > 150) gap.push([a, a]); else gap[gap.length - 1][1] = a; } await wait(3); } }; const L = [...Array(8).keys()].map(loop);
 		let r = await s.cgi('split_set', { app: { id: 'claude', t: T } }); const cost = Date.now() - t0;
-		ok('真内核：选单个节点，马上走那个节点，不用重启', r.result?.restart === false && !r.result.pending && (await get('claude.ai')) === T && (await get('other.com')) === J, err(r) + s.rd(s.E + '/hotbad') + (await get('claude.ai')));
-		r = await s.cgi('split_set', { site: { d: 'foo.com', t: H } }); ok('真内核：网站选名字带冒号井号的节点', r.result?.restart === false && (await get('www.foo.com')) === H, err(r) + s.rd(s.E + '/hotbad'));
-		r = await s.cgi('split_set', { site: { d: 'foo.com', t: J } }); ok('真内核：换一个', r.result?.restart === false && (await get('www.foo.com')) === J);
-		r = await s.cgi('split_set', { site: { d: 'foo.com', t: H } }); ok('真内核：换回来', r.result?.restart === false && (await get('www.foo.com')) === H);
-		r = await s.cgi('split_set', { app: { id: 'google', t: 'G' } }); r = await s.cgi('split_set', { app: { id: 'gemini', t: '台湾 02' } }); ok('真内核：范围小的优先', r.result?.restart === false && (await get('gemini.google.com')) === '台湾 02' && (await get('www.google.com')) === J);
-		await s.cgi('split_check'); await s.cgi('split_check'); ok('真内核：每分钟检查不出事', !s.js().pending && s.nt() === '' && (await get('claude.ai')) === T, s.nt());
-		await api('PATCH', '/configs', { mode: 'global' }); await api('PUT', '/proxies/GLOBAL', { name: '台湾 02' }); r = await s.cgi('split_set', { app: { id: 'netflix', t: T } }); r = await s.cgi('split_set', { site: { d: 'new.com', t: '选' } }); const c = await api('GET', '/configs'); ok('真内核：临时切到全局的，读完还是全局', c.mode === 'global' && r.result?.restart === false && (await get('claude.ai')) === '台湾 02'); await api('PATCH', '/configs', { mode: 'rule' });
-		ok('真内核：没开「记住选的节点」，读完选的节点没变', (await api('GET', '/proxies/G')).now === J);
-		r = await s.cgi('split_set', { app: { id: 'claude', t: '' } }); ok('真内核：改回跟随全局，马上生效', r.result?.restart === false && (await get('claude.ai')) === J);
+		ok('真内核 选单个节点，马上走那个节点，不用重启', r.result?.restart === false && !r.result.pending && (await get('claude.ai')) === T && (await get('other.com')) === J, err(r) + s.rd(s.E + '/hotbad') + (await get('claude.ai')));
+		r = await s.cgi('split_set', { site: { d: 'foo.com', t: H } }); ok('真内核 网站选名字带冒号井号的节点', r.result?.restart === false && (await get('www.foo.com')) === H, err(r) + s.rd(s.E + '/hotbad'));
+		r = await s.cgi('split_set', { site: { d: 'foo.com', t: J } }); ok('真内核 换一个', r.result?.restart === false && (await get('www.foo.com')) === J);
+		r = await s.cgi('split_set', { site: { d: 'foo.com', t: H } }); ok('真内核 换回来', r.result?.restart === false && (await get('www.foo.com')) === H);
+		r = await s.cgi('split_set', { app: { id: 'google', t: 'G' } }); r = await s.cgi('split_set', { app: { id: 'gemini', t: '台湾 02' } }); ok('真内核 范围小的优先', r.result?.restart === false && (await get('gemini.google.com')) === '台湾 02' && (await get('www.google.com')) === J);
+		await s.cgi('split_check'); await s.cgi('split_check'); ok('真内核 每分钟检查不出事', !s.js().pending && s.nt() === '' && (await get('claude.ai')) === T, s.nt());
+		await api('PATCH', '/configs', { mode: 'global' }); await api('PUT', '/proxies/GLOBAL', { name: '台湾 02' }); r = await s.cgi('split_set', { app: { id: 'netflix', t: T } }); r = await s.cgi('split_set', { site: { d: 'new.com', t: '选' } }); const c = await api('GET', '/configs'); ok('真内核 临时切到全局的，读完还是全局', c.mode === 'global' && r.result?.restart === false && (await get('claude.ai')) === '台湾 02'); await api('PATCH', '/configs', { mode: 'rule' });
+		ok('真内核 没开「记住选择的节点」，读完选择的节点没变', (await api('GET', '/proxies/G')).now === J);
+		r = await s.cgi('split_set', { app: { id: 'claude', t: '' } }); ok('真内核 改回跟随全局，马上生效', r.result?.restart === false && (await get('claude.ai')) === J);
 		{ // 一直连着的旧连接：改完马上断掉重连，别的不动
 			const agent = new http.Agent({ keepAlive: true, maxSockets: 1 }), hold = (h) => new Promise((z) => { const q = http.request({ host: '127.0.0.1', port, path: `http://${h}/hold`, headers: { host: h }, agent }, (w) => { w.on('data', () => {}); z({ dead: false, w }); }); q.on('error', () => z(null)); q.end(); });
 			const conns = async (h) => ((await api('GET', '/connections')).connections || []).filter((x) => x.metadata.host === h).map((x) => x.chains[x.chains.length - 1]);
 			const cn = (h) => { const c = net.connect(port, '127.0.0.1'); c.on('error', () => {}); c.write(`CONNECT ${h}:80 HTTP/1.1\r\nHost: ${h}:80\r\n\r\n`); const o = { c, dead: false }; c.on('close', () => (o.dead = true)); c.resume(); return o; };
 			const a = cn('robinfrontend-pa.googleapis.com'), b = cn('other.example'); await wait(500); const b0 = await conns('robinfrontend-pa.googleapis.com');
-			r = await s.cgi('split_set', { app: { id: 'gemini', t: H } }); await wait(300); ok('真内核：Gemini 一直连着的旧连接改完马上断掉，别的不动', b0.length === 1 && b0[0] !== H && a.dead && !b.dead && (await conns('robinfrontend-pa.googleapis.com')).length === 0, JSON.stringify([b0, a.dead, b.dead, err(r)])); a.c.destroy(); b.c.destroy();
+			r = await s.cgi('split_set', { app: { id: 'gemini', t: H } }); await wait(300); ok('真内核 Gemini 一直连着的旧连接改完马上断掉，别的不动', b0.length === 1 && b0[0] !== H && a.dead && !b.dead && (await conns('robinfrontend-pa.googleapis.com')).length === 0, JSON.stringify([b0, a.dead, b.dead, err(r)])); a.c.destroy(); b.c.destroy();
 		}
-		stop = true; await Promise.all(L); const mx = Math.max(0, ...gap.map((g) => g[1] - g[0])); ok('真内核：重新读的那一下（不到 0.2 秒）新开的连接会被拒，别的时候都不会', mx < 200 && gap.length <= 12 && n > 200, JSON.stringify(gap.map((g) => g[1] - g[0])) + ' ' + fails + '/' + n);
-		ok('真内核：一直在传的那条没断', !cut && got > 100, String(got)); ok('真内核：假 IP 没变、TUN 网卡没重建', (await fip('keep.test')) === f0 && ifx() === i0, f0 + ' ' + i0 + ' ' + ifx());
-		ok('真内核：一次都没重启', s.rd(s.RUN) === '');
+		stop = true; await Promise.all(L); const mx = Math.max(0, ...gap.map((g) => g[1] - g[0])); ok('真内核 重新读的那一下（不到 0.2 秒）新开的连接会被拒，别的时候都不会', mx < 200 && gap.length <= 12 && n > 200, JSON.stringify(gap.map((g) => g[1] - g[0])) + ' ' + fails + '/' + n);
+		ok('真内核 一直在传的那条没断', !cut && got > 100, String(got)); ok('真内核 假 IP 没变、TUN 网卡没重建', (await fip('keep.test')) === f0 && ifx() === i0, f0 + ' ' + i0 + ' ' + ifx());
+		ok('真内核 一次都没重启', s.rd(s.RUN) === '');
 		// 内核崩了重新拉起来：读的是改过的那份
-		core.kill('SIGKILL'); await wait(300); const c2 = spawn(MH, ['-d', s.E + '/core', '-f', s.YML], { stdio: 'ignore' }); await wait(2500); ok('真内核：崩了重新拉起来，分流还在', (await get('www.foo.com')) === H && (await get('gemini.google.com')) === H); c2.kill('SIGKILL');
+		core.kill('SIGKILL'); await wait(300); const c2 = spawn(MH, ['-d', s.E + '/core', '-f', s.YML], { stdio: 'ignore' }); await wait(2500); ok('真内核 崩了重新拉起来，分流还在', (await get('www.foo.com')) === H && (await get('gemini.google.com')) === H); c2.kill('SIGKILL');
 		for (const p of srv) p.close(); console.log('从点到生效 ' + cost + ' 毫秒；新连接 ' + n + ' 次，每次重新读被拒的时间（毫秒）' + gap.map((g) => g[1] - g[0]).join('、') + '；TUN ' + (tun ? i0 : '这台机器没有'));
 	} else console.log('没有设置 MIHOMO，真内核那部分跳过');
 } catch (e) { results.push(['出错 ' + e.stack, false]); }

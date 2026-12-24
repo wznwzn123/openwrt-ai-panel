@@ -111,7 +111,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('选「取消」：还在插件设置页', (await title(page)) === '插件设置' && (await page.locator('.modal:not(.closing)').count()) === 0);
 	await back(page);
 	await page.click('.modal:not(.closing) [data-v="true"]', { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(800);
-	ok('再后退选「不保存，离开」：回到上一页', (await title(page)) === t0, await title(page));
+	ok('再后退选「不保存并离开」：回到上一页', (await title(page)) === t0, await title(page));
 	// 手机：从侧边栏点了一页以后，返回一次就回上一页
 	const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
 	page = await mk(IPH);

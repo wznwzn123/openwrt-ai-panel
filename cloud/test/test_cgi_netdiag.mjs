@@ -53,7 +53,7 @@ ok('Ping：粘贴网址也行（只取主机名）；Fake-IP 的虚拟地址标�
 r = await cgi('netdiag', { tool: 'ping', addr: '1.1.1.1' }, { ND_MODE: 'iputils' });
 ok('Ping：另一种输出格式（iputils）也认', r.result && r.result.sent === 4 && r.result.recv === 4 && r.result.loss === 0 && r.result.avg === 8.1, JSON.stringify(r).slice(0, 200));
 r = await cgi('netdiag', { tool: 'ping', addr: 'nope.invalid' }, { ND_MODE: 'bad' });
-ok('Ping：域名不对，说清楚', r.error && /找不到「nope\.invalid」/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+ok('Ping：域名无效，说清楚', r.error && /未找到「nope\.invalid」/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 // 防命令注入
 for (const bad of ['a.com; reboot', '$(reboot)', '-c 100 a.com', 'a.com|id', '`id`', 'a b', '']) {
 	fs.rmSync(ARGS + '.ping', { force: true });
@@ -70,11 +70,11 @@ ok('路由追踪：不反查域名、每跳 1 次、最多 20 跳', JSON.stringi
 r = await cgi('netdiag', { tool: 'dns', addr: 'www.baidu.com' });
 ok('域名查询：用的哪个 DNS、查到的 IP（不含 DNS 自己的地址）、别名', r.result && r.result.server === '127.0.0.1' && JSON.stringify(r.result.ips) === '["110.242.68.3","110.242.68.4"]' && JSON.stringify(r.result.cname) === '["www.a.shifen.com"]', JSON.stringify(r).slice(0, 300));
 r = await cgi('netdiag', { tool: 'dns', addr: 'nope.invalid' }, { ND_MODE: 'nx' });
-ok('域名查询：不存在的域名', r.error && /这个域名不存在/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+ok('域名查询：不存在的域名', r.error && /域名不存在/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 r = await cgi('netdiag', { tool: 'dns', addr: 'www.google.com' }, { ND_MODE: 'fake' });
 ok('域名查询：Fake-IP 标出来', r.result && r.result.fake === true);
 r = await cgi('netdiag', { tool: 'dns', addr: '8.8.8.8' });
-ok('域名查询：只能输域名', r.error && /只能输入域名/.test(r.error.message));
+ok('域名查询：只能输域名', r.error && /域名查询仅支持域名/.test(r.error.message));
 // 路由表（第 33 项）：只读，不用填地址
 r = await cgi('netdiag', { tool: 'route' });
 const v4 = r.result && r.result.v4, v6 = r.result && r.result.v6;
@@ -85,13 +85,13 @@ ok('路由表：只运行 ip -4/-6 route show', fs.readFileSync(ARGS + '.ip', 'u
 // 固件没带
 fs.renameSync(BIN + '/traceroute', E + '/traceroute.bak');
 r = await cgi('netdiag', { tool: 'trace', addr: '1.1.1.1' });
-ok('没有 traceroute：说原因', r.error && /固件没带 traceroute/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+ok('没有 traceroute：说原因', r.error && /固件没有 traceroute/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 r = await cgi('netdiag_caps', {});
 ok('能用哪几个：一次告诉面板', r.result && r.result.ping === true && r.result.trace === false && r.result.dns === true && r.result.route === true, JSON.stringify(r));
 fs.renameSync(E + '/traceroute.bak', BIN + '/traceroute');
 fs.renameSync(BIN + '/ip', E + '/ip.bak');
 r = await cgi('netdiag', { tool: 'route' });
-ok('没有 ip 命令：说原因', r.error && /固件没带 ip 命令/.test(r.error.message), JSON.stringify(r).slice(0, 200));
+ok('没有 ip 命令：说原因', r.error && /固件没有 ip 命令/.test(r.error.message), JSON.stringify(r).slice(0, 200));
 
 fs.rmSync(E, { recursive: true, force: true });
 let fail = 0;

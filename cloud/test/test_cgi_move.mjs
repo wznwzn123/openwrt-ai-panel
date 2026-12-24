@@ -51,8 +51,8 @@ try {
 	ok('旧路由器打包：给搬家码（编号-钥匙），列出搬了什么', /^abcd2345-[0-9a-f]{32}$/.test(code || '') && r.result.items.includes('设备名字和图标') && r.result.items.includes('不走代理的设备'), JSON.stringify(r).slice(0, 300));
 	const blob = fs.readFileSync(HUBD + '/blob', 'utf8');
 	ok('官网拿到的是密文：看不到设备名、Wi-Fi 名、钥匙', /^[0-9a-f]+$/.test(blob) && !blob.includes(Buffer.from('孩子的平板').toString('hex')) && !blob.includes(Buffer.from('MyHome').toString('hex')) && !fs.readFileSync(HUBD + '/log', 'utf8').includes(code.split('-')[1]));
-	ok('搬家码格式不对', /搬家码不对/.test(err(await cgi(NEW, 'move_in', { code: 'xyz' }))));
-	ok('钥匙不对：解不开', /钥匙对不上/.test(err(await cgi(NEW, 'move_in', { code: 'abcd2345-' + '0'.repeat(32) }))));
+	ok('搬家码格式不对', /搬家码不正确/.test(err(await cgi(NEW, 'move_in', { code: 'xyz' }))));
+	ok('钥匙不对：解不开', /搬家码不正确/.test(err(await cgi(NEW, 'move_in', { code: 'abcd2345-' + '0'.repeat(32) }))));
 	r = await cgi(NEW, 'move_in', { code });
 	ok('先看：从哪台、搬什么、旧路由器的网络设置（只给看）', r.result?.from === '旧路由器' && r.result.items.length === 3 && JSON.stringify(r.result.net.wifi) === '["MyHome"]' && r.result.net.lan === '192.168.1.1' && r.result.net.wan === 'pppoe' && r.result.here.lan === '10.0.0.1' && !JSON.stringify(r).includes('secret-wifi-pass'), JSON.stringify(r.result).slice(0, 400));
 	ok('只看不写', !fs.existsSync(NEW + '/devnames.json'));
@@ -65,7 +65,7 @@ try {
 	fs.unlinkSync(NEW + '/hub.conf');
 	ok('自建版：说用云端备份还原', /自建版/.test(err(await cgi(NEW, 'move_out'))));
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
-	ok('只有主账号能用（不在任何权限组里）', !/'move_(in|out)'/.test(fam));
+	ok('仅主账号可以使用（不在任何权限组里）', !/'move_(in|out)'/.test(fam));
 } finally {
 	srv.kill(); fs.rmSync(T, { recursive: true, force: true }); if (!LK0) fs.rmSync(LKF, { force: true });
 }

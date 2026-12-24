@@ -20,10 +20,10 @@ async function loadAsw(b) {
 // 节点页上的一行状态（点了去「特色功能」页设置）
 function renderAswSum() {
 	const t = $('aswSumT'), s = ASW.st; if (!t || !s) return;
-	t.textContent = s.err ? s.err : s.enabled ? '已开启 · 看「' + s.group + '」' + (s.hist && s.hist[0] ? ' · 最近一次 ' + s.hist[0].from + ' → ' + s.hist[0].to : '') : '已关闭';
+	t.textContent = s.err ? s.err : s.enabled ? '已开启 · 查看「' + s.group + '」' + (s.hist && s.hist[0] ? ' · 最近一次 ' + s.hist[0].from + ' → ' + s.hist[0].to : '') : '已关闭';
 }
 $('aswSum').addEventListener('click', () => goAutoAsw()); // 12/07：进特色功能页后展开那一行并闪一下
-// 「特色功能」页里「节点挂了自动换」展开后的详细设置：看哪个策略组、机场订阅、最近切换、挂了不换到、模拟一次（开关就是那一行；12/07 照演示 A 改样子）
+// 「特色功能」页里「节点自动切换」展开后的详细设置：看哪个策略组、机场订阅、最近切换、挂了不换到、模拟一次（开关就是那一行；12/07 照演示 A 改样子）
 function renderAsw() {
 	renderAswSum();
 	const el = $('aswCard'); if (el) el.innerHTML = aswHTML();
@@ -38,12 +38,12 @@ function aswHTML() {
 	let dry = '';
 	if (d && d.err) dry = `<div class="notice w auntc">${esc(d.err)}</div>`;
 	else if (d) {
-		const cur = `当前「${esc(d.cur)}」${d.curDelay > 0 ? `${d.curDelay} ms，正常` : '<b style="color:var(--danger)">测不通</b>'}。`;
-		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量用光了' : '已经到期') + '，就算当前节点挂了也<b>不会自动切换</b>。'
-			: !d.node ? '当前选的是策略组，不是具体节点，自动切换不会动它。'
-			: d.pick ? `要是它挂了，会换到${d.pick.why ? (d.pick.tier === 3 ? '<b>' + esc(d.pick.why) + '</b>' : esc(d.pick.why)) : d.same ? '同地区' : '<b>其他地区</b>'}的「${esc(d.pick.n)}」（${d.pick.d} ms）。原来的节点恢复 10 分钟后会自动换回去。`
-			: '<b>其他节点也都测不通</b>，到时候会推送提醒你检查机场。';
-		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}${nxt}<span class="audry">一共测了 ${d.tested} 个节点，${d.ok} 个能用</span></div>`;
+		const cur = `当前「${esc(d.cur)}」${d.curDelay > 0 ? `${d.curDelay} ms 正常` : '<b style="color:var(--danger)">无法连接</b>'}`;
+		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量已用完' : '已到期') + ' 当前节点失效时也<b>不会自动切换</b>。'
+			: !d.node ? '当前选择的是策略组 自动切换不会更改'
+			: d.pick ? `当前节点失效时切换到${d.pick.why ? (d.pick.tier === 3 ? '<b>' + esc(d.pick.why) + '</b>' : esc(d.pick.why)) : d.same ? '同地区' : '<b>其他地区</b>'}的「${esc(d.pick.n)}」（${d.pick.d} ms） 原节点恢复 10 分钟后自动切回`
+			: '<b>其他节点均无法连接</b> 届时推送提醒检查机场';
+		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}${nxt}<span class="audry">共测试 ${d.tested} 个节点 ${d.ok} 个可用</span></div>`;
 	}
 	const fmt = (t) => { const x = new Date(t * 1000), n = new Date(); return (x.toDateString() === n.toDateString() ? '今天' : x.toDateString() === new Date(n - 864e5).toDateString() ? '昨天' : (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日') + ' ' + hm(t * 1000); };
 	const hist = (s.hist || []).slice(0, 5);
@@ -54,31 +54,31 @@ function aswHTML() {
 	const grp = s.groups.length > 1 ? `<button class="auval" type="button" data-aswg><span>${esc(s.group)}</span>${dn}</button>` : `<span>${esc(s.group)}</span>`;
 	const sk = (s.skip || []).length;
 	return `<div class="aukvs">
-		<div class="aukvr"><span class="muted">看哪个策略组</span>${grp}</div>
+		<div class="aukvr"><span class="muted">选择策略组</span>${grp}</div>
 		${sb && sb.total ? `<div class="aukvr"><span class="muted">订阅流量</span><span class="${sbad === 'traffic' ? 'badc' : ''}">剩 ${B(Math.max(0, sb.total - sb.up - sb.down))} / ${B(sb.total)}</span></div>` : ''}
 		${sb && sb.expire ? `<div class="aukvr"><span class="muted">订阅到期</span><span class="${sbad === 'expire' ? 'badc' : ''}">${sday(sb.expire)}</span></div>` : ''}
-		<div class="aukvr"><span class="muted">挂了不换到</span><button class="auval" type="button" data-aswskip><span>${sk ? sk + ' 个节点' : '设置'}</span>${rt}</button></div></div>
-		${sbad ? `<div class="notice w auntc">${sbad === 'traffic' ? '订阅流量用光了' : '订阅已经到期'}：这时节点连不上是因为这个，换节点也没用，所以<b>不会自动切换</b>，只推送提醒你。续费或重置流量后自动恢复。</div>` : ''}
-		${isGroup ? `<div class="notice w auntc">「${esc(s.group)}」现在选的是「${esc(s.now)}」（策略组），自动切换只在选了具体节点时才起作用。</div>` : ''}
-		${hist.length ? `<div class="subhd">最近切换</div><div class="auhist">${hist.map((h) => `<div class="auhr" data-k="h-${h.t}"><span>${esc(h.from)} → <b>${esc(h.to)}</b>${h.back ? '<i>换回原来的</i>' : h.tier === 3 || h.same === false ? '<i>换了地区</i>' : h.tier === 1 ? '<i>倍率不同</i>' : h.tier === 2 ? '<i>类型不同</i>' : ''}</span><span class="muted">${fmt(h.t)}</span></div>`).join('')}</div>` : ''}
+		<div class="aukvr"><span class="muted">不切换到</span><button class="auval" type="button" data-aswskip><span>${sk ? sk + ' 个节点' : '设置'}</span>${rt}</button></div></div>
+		${sbad ? `<div class="notice w auntc">${sbad === 'traffic' ? '订阅流量已用完' : '订阅已到期'} 节点因此无法连接 切换节点无效 <b>不会自动切换</b> 仅推送提醒 续费或重置流量后自动恢复</div>` : ''}
+		${isGroup ? `<div class="notice w auntc">「${esc(s.group)}」当前选择「${esc(s.now)}」（策略组） 选择具体节点后自动切换才生效</div>` : ''}
+		${hist.length ? `<div class="subhd">最近切换</div><div class="auhist">${hist.map((h) => `<div class="auhr" data-k="h-${h.t}"><span>${esc(h.from)} → <b>${esc(h.to)}</b>${h.back ? '<i>切回原来的</i>' : h.tier === 3 || h.same === false ? '<i>已更换地区</i>' : h.tier === 1 ? '<i>倍率不同</i>' : h.tier === 2 ? '<i>类型不同</i>' : ''}</span><span class="muted">${fmt(h.t)}</span></div>`).join('')}</div>` : ''}
 		${dry}
-		<button class="btn aubig" type="button" data-aswdry>模拟一次：当前节点挂了会换到哪</button>`;
+		<button class="btn aubig" type="button" data-aswdry>模拟当前节点失效时会切换到哪个节点</button>`;
 }
 // 看哪个策略组：从下面拉出来选（12/07 用户要加「取消」：电脑上是居中的卡片，原来只能点外面关）
 async function aswGroupSheet() {
 	const s = ASW.st; if (!s) return;
 	const ok = mIc('<path d="M5.5 12.5l4.2 4.2 8.8-9.4"/>');
-	const v = await modal(`<h3>看哪个策略组</h3><div class="auolst">${s.groups.map((g) => { const now = (groups.find((x) => x.name === g) || {}).now; return `<button class="file${g === s.group ? ' on' : ''}" type="button" data-v="g:${esc(g)}"><div><b>${esc(g)}</b>${now ? `<span class="muted">现在用「${esc(now)}」</span>` : ''}</div>${g === s.group ? `<span class="auokm">${ok}</span>` : ''}</button>`; }).join('')}</div>
+	const v = await modal(`<h3>选择策略组</h3><div class="auolst">${s.groups.map((g) => { const now = (groups.find((x) => x.name === g) || {}).now; return `<button class="file${g === s.group ? ' on' : ''}" type="button" data-v="g:${esc(g)}"><div><b>${esc(g)}</b>${now ? `<span class="muted">当前使用「${esc(now)}」</span>` : ''}</div>${g === s.group ? `<span class="auokm">${ok}</span>` : ''}</button>`; }).join('')}</div>
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" type="button" data-v="close">取消</button></div>`);
 	if (!v || !v.startsWith('g:') || v.slice(2) === s.group) return;
 	const g = v.slice(2);
-	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('改为看「' + g + '」'); });
+	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('切换到「' + g + '」'); });
 }
 // 详细设置在「特色功能」页里每次重画，事件挂在外面那层（auCard）上
 $('auCard').addEventListener('click', (e) => {
 	if (e.target.closest('#aswCard [data-aswg]')) return aswGroupSheet();
 	const b = e.target.closest('#aswCard [data-aswdry]');
-	if (b) busy(b, async () => { await loadAsw({ dry: true }); if (page === 'auto') renderAuto(); }, '正在测…');
+	if (b) busy(b, async () => { await loadAsw({ dry: true }); if (page === 'auto') renderAuto(); }, '正在测试…');
 	// 「挂了不换到这些节点」（用户 11/29：跟分流共用一个名单）：节点从这个策略组里列
 	const k = e.target.closest('#aswCard [data-aswskip]');
 	if (k) busy(k, async () => {
@@ -89,7 +89,7 @@ $('auCard').addEventListener('click', (e) => {
 });
 function renderProxy() {
 	$('pxCount').textContent = groups.length + ' 个';
-	if (!groups.length) { $('pxList').innerHTML = '<div class="card empty">没有策略组（OpenClash 没有运行？）</div>'; return; }
+	if (!groups.length) { $('pxList').innerHTML = '<div class="card empty">没有策略组 请确认 OpenClash 正在运行</div>'; return; }
 	if (!openG.size) openG.add(groups[0].name);
 	$('pxList').innerHTML = groups.map((g, gi) => {
 		const sel = g.type === 'Selector';
@@ -99,7 +99,7 @@ function renderProxy() {
 			<div class="sechead" data-toggle>
 				<div style="min-width:0">
 					<div class="grpt"><b>${esc(g.name)}</b><span class="muted">${g.nodes.length} 个${sel ? '' : ' · 自动'}</span></div>
-					<div class="grpnow">${sel ? '当前' : '自动选中'}：${esc(g.now || '—')}</div>
+					<div class="grpnow">${sel ? '当前' : '自动选中'} ${esc(g.now || '—')}</div>
 				</div>
 				<div class="actions" style="flex-wrap:nowrap">${cur && !cur.group ? delayPill(cur.delay) : ''}<button class="btn sm blue" data-test>测速</button>
 				<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>
@@ -130,7 +130,7 @@ function pxHlSlide(gi, from) {
 	a.onfinish = end; a.oncancel = end;
 }
 const nodesHtml = (g) => g.nodes.map((n, ni) => `<button class="file ${n.name === g.now ? 'cur' : ''}" data-n="${ni}" ${g.type === 'Selector' ? '' : 'style="cursor:default"'}>
-	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}<em class="nowt"> · 正在用</em></span></div>
+	<div><b>${esc(n.name)}</b><span class="muted">${esc(n.group ? '策略组' : n.type)}<em class="nowt"> · 正在使用</em></span></div>
 	${n.group ? '' : delayPill(n.delay)}</button>`).join('');
 $('pxList').addEventListener('click', async (e) => {
 	const card = e.target.closest('.grp'); if (!card) return;
@@ -140,7 +140,7 @@ $('pxList').addEventListener('click', async (e) => {
 	const nb = e.target.closest('[data-n]');
 	if (nb) {
 		const n = g.nodes[+nb.dataset.n];
-		if (g.type !== 'Selector') return toast(`「${g.name}」是自动选择的策略组，不能手动切换`);
+		if (g.type !== 'Selector') return toast(`「${g.name}」是自动选择的策略组 不能手动切换`);
 		if (n.name === g.now) return;
 		// 12/03 用户定：点下去马上动（高亮滑过去、提示转圈），路由器回了再画勾，失败滑回原来的；切换中和成功后 2 秒内不能再切（点了轻晃一下）
 		if (PXSW.busy || Date.now() < PXSW.until) { nb.classList.remove('pxno'); void nb.offsetWidth; nb.classList.add('pxno'); return; }
@@ -151,17 +151,17 @@ $('pxList').addEventListener('click', async (e) => {
 		try {
 			// 没测过或上次测不通的节点，先测一下；测不通就提醒（面板在家里 Wi-Fi 下也走代理节点）
 			if (!(n.delay > 0)) {
-				toast('先测一下这个节点…');
+				toast('正在测试节点…');
 				const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
 				if (c.ok) n.delay = c.delay;
-				else if (!(await confirmBox('这个节点测不通', `「${n.name}」现在连不上。\n切过去以后海外网站会打不开；你在家里 Wi-Fi 下打开的这个面板也走代理节点，可能也会打不开（换回能用的节点就恢复）。`, '仍然切换', true))) { go(prev); toastHide(); return; }
+				else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开\n切回可用节点后恢复`, '仍然切换', true))) { go(prev); toastHide(); return; }
 			}
 			toast(`正在切换到 ${n.name}…`);
 			await tool('switch_proxy', { group: g.name, node: n.name, close_connections: $('pxClose').checked });
 			ncStale();
 			toast(`已切换到 ${n.name}`);
 			PXSW.until = Date.now() + 2000;
-		} catch (er) { go(prev); toast(er.message || '没切换成功', true); }
+		} catch (er) { go(prev); toast(er.message || '切换失败', true); }
 		finally { PXSW.busy = false; }
 		return;
 	}

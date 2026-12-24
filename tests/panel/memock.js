@@ -69,10 +69,10 @@ const accs = `<div class="sectitle"><b>绑定的账号</b><span class="muted" st
 const lockedTitle = `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 要验证</span></div>`;
 const locked = lockedTitle + `<section class="card mp-lock">
 <div class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-<h3>验证一下才能看</h3>
+<h3>验证身份后查看</h3>
 <ul class="mp-lockl"><li><b>联系方式</b><span>完整邮箱、续期时留的联系方式</span></li><li><b>登录着的设备</b><span>哪些手机电脑登录着官网账号，能退出</span></li><li><b>登录记录</b><span>什么时候、在哪个城市登录，成功还是失败</span></li></ul>
-<button class="btn primary" style="width:100%">发验证码到 xi***@qq.com</button><p class="mp-note">验证一次，这台手机 10 分钟内不用再输</p></section>`;
-const unlocked = `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill">已验证 · 9:52 后自动锁上</span></div>
+<button class="btn primary" style="width:100%">发送验证码到 xi***@qq.com</button><p class="mp-note">验证一次，这台手机 10 分钟内不用再输</p></section>`;
+const unlocked = `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class="pill">已验证 · 9:52 后自动锁定</span></div>
 <div class="mp-sub">联系方式</div><section class="card"><dl class="mp-kv"><dt>完整邮箱</dt><dd>xiaoming2026@qq.com <span class="mp-ok" style="font-size:12px">已验证</span></dd><dt>续期联系方式</dt><dd>微信 xm_2026</dd></dl></section>
 <div class="mp-sub">登录着的设备 · 2 台</div>
 <section class="card"><div class="mp-fb"><div><b>安卓手机 · Edge</b><span>台北 · 11/15 18:40 登录</span></div><span class="pill" style="${ok}">就是这台</span></div>
@@ -83,7 +83,7 @@ const unlocked = `<div class="sectitle mp-sec-h"><b>敏感信息</b><span class=
 <li><div class="d">✓</div><div><b>登录成功</b><span>11/15 18:40 · 台北 · 安卓手机</span></div></li>
 <li><div class="d" style="color:#ff3b30">✕</div><div><b>密码错了</b><span>11/15 18:39 · 台北 · 安卓手机</span></div></li>
 <li><div class="d">✓</div><div><b>注册账号</b><span>11/14 21:05 · 台北 · Windows 电脑</span></div></li></ul></section>
-<button class="btn" style="width:100%;margin-top:10px">现在锁上</button>`;
+<button class="btn" style="width:100%;margin-top:10px">立即锁定</button>`;
 const rest = `<div class="sectitle"><b>操作记录</b><span class="muted" style="font-size:13px">这台路由器</span></div>
 <section class="card"><ul class="mp-tl">
 <li><div class="d">🔑</div><div><b>拿了一个登录码</b><span>11/15 14:31 · 新手机第一次打开面板</span></div></li>

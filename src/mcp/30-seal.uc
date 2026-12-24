@@ -8,7 +8,7 @@ let SEAL_V = null;
 function seal_rand(n) {
 	let f = fs_open('/dev/urandom', 'r'), s = f ? f.read(n) : null;
 	if (f) f.close();
-	if (s == null || length(s) != n) die('路由器给不出随机数');
+	if (s == null || length(s) != n) die('路由器无法生成随机数');
 	let o = ''; for (let i = 0; i < n; i++) o += sprintf('%02x', ord(s, i));
 	return o;
 }
@@ -19,7 +19,7 @@ function seal_key(make) { // 十六进制 64 位；没有就建一把（make）
 	if (!make) return null;
 	s = seal_rand(32);
 	sh('mkdir -p ' + shq(replace(SEAL_K, /\/[^\/]*$/, '')) + '; rm -f ' + shq(SEAL_K) + '; umask 077; : > ' + shq(SEAL_K));
-	if (writefile(SEAL_K, s) == null || trim(readfile(SEAL_K) ?? '') != s) die('存不进去：路由器闪存可能满了');
+	if (writefile(SEAL_K, s) == null || trim(readfile(SEAL_K) ?? '') != s) die('保存失败 路由器闪存可能已满');
 	return (SEAL_V = s);
 }
 // 32 位小端字的数组

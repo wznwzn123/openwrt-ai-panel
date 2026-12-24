@@ -76,26 +76,26 @@ function dn_write(d) {
 }
 P.dev_rename = function(a) {
 	let mac = lc(trim('' + (a.mac ?? '')));
-	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不对');
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('设备地址不正确');
 	let d = CL.readj(CL.DN_PATH, {});
 	if (type(d) != 'object') d = {};
 	let e = type(d[mac]) == 'object' ? d[mac] : {};
 	if (exists(a, 'name') || !exists(a, 'icon')) {
 		let name = trim(replace('' + (a.name ?? ''), /[[:cntrl:]]/g, ''));
-		if (length(name) > 60) die('名字太长了，短一点（20 个字以内）');
+		if (length(name) > 60) die('名字过长 最多 20 个字');
 		if (length(name)) e.name = name; else delete e.name;
 	}
 	// 选了内置图标就不用照片了
 	if (exists(a, 'icon')) {
 		let ic = '' + (a.icon ?? '');
-		if (length(ic) && index(DEV_ICONS, ic) < 0) die('不认识这个图标');
+		if (length(ic) && index(DEV_ICONS, ic) < 0) die('图标不存在');
 		if (length(ic)) e.icon = ic; else delete e.icon;
 		if (e.img) { unlink(di_file(mac)); delete e.img; }
 	}
 	if (exists(a, 'img')) {
 		let im = '' + (a.img ?? '');
 		if (length(im)) {
-			if (length(im) > 40000 || !match(im, DI_RE)) die('图片不对或太大了，换一张试试');
+			if (length(im) > 40000 || !match(im, DI_RE)) die('图片无效或过大 请更换');
 			let n = 0;
 			for (let k, x in d) if (type(x) == 'object' && x.img && k != mac) n++;
 			if (n >= 200) die('最多给 200 台设备设照片');
@@ -182,7 +182,7 @@ function swr_bg(k, uid) {
 	// 网页服务给的 REQUEST_METHOD 等会传下去，要去掉，不然后台那一半会当成网页请求
 	bg(sprintf('unset REQUEST_METHOD CONTENT_LENGTH PATH_INFO QUERY_STRING; CMCP_CLI=bg CMCP_BG=%s CMCP_BG_UID=%s sh %s', k, uid ?? '', shq(getenv('SCRIPT_FILENAME') || '/www-claude-mcp/cgi-bin/mcp')));
 }
-function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('非法选项：' + k); return k; }
+function opt_key(k) { if (type(k) != 'string' || !re_all(k, /^[a-z0-9_]+$/)) die('无效选项 ' + k); return k; }
 function opt_val(v) {
 	if (type(v) == 'array') return map(v, (x) => '' + x);
 	if (type(v) == 'bool') return v ? '1' : '0';
@@ -210,9 +210,9 @@ function oc_all() {
 function oc_dir(kind) { return kind == 'custom' ? conf().custom_dir : OC_FILE_DIRS[kind]; }
 function oc_file_path(kind, name) {
 	let d = oc_dir(kind);
-	if (!d) die('未知目录：' + kind);
+	if (!d) die('未知目录 ' + kind);
 	if (type(name) != 'string' || !length(name) || index(name, '/') >= 0 || substr(name, 0, 1) == '.' || length(name) > 120)
-		die('文件名不合法');
+		die('文件名无效');
 	return d + '/' + name;
 }
 

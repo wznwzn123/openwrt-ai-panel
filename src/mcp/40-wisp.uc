@@ -73,7 +73,7 @@ function wisp_ifname(id) {
 function wisp_cable() { let wi = wan_iface(); if (!wi || wi['.name'] == 'wwan' || wi.cmcp_wisp == '1') return false; let w = wan_status(wi['.name']); return !!(w?.up && w.gw); }
 P.wisp_get = function() {
 	let ws = wifi_state();
-	if (ws.none) return { none: ws.none == 'nocfg' ? '这台路由器没有无线配置' : '这台路由器没有无线网卡', pending: ng_pending() };
+	if (ws.none) return { none: ws.none == 'nocfg' ? '路由器没有无线配置' : '路由器没有无线网卡', pending: ng_pending() };
 	let m = wisp_mine(), o = m ? null : wisp_other(), s = m ?? o;
 	let st = s ? wisp_ifstatus(as_list(s.network)[0] ?? 'wwan') : null, lan = pf_lan();
 	return {
@@ -85,16 +85,16 @@ P.wisp_get = function() {
 };
 P.wisp_scan = function(a) {
 	let ws = wifi_state();
-	if (ws.none) die('这台路由器没有无线网卡');
+	if (ws.none) die('路由器没有无线网卡');
 	let x = null;
 	for (let r in ws.radios) if (r.id == a?.radio) x = r;
-	if (!x) die('没有这个频段');
+	if (!x) die('频段不存在');
 	let dev = wisp_ifname(x.id);
-	if (!dev) die(x.nm + ' 关着，先在 Wi-Fi 页打开');
+	if (!dev) die(x.nm + ' 已关闭 请先在 Wi-Fi 页开启');
 	let o = null;
 	try { o = json(sh(sprintf("ubus -t 20 call iwinfo scan '{\"device\":\"%s\"}' 2>/dev/null", dev)).out); } catch (e) {}
 	if (type(o?.results) != 'array') o = wisp_scan_cli(dev); // 没装 rpcd-mod-iwinfo 的：用 iwinfo 命令
-	if (type(o?.results) != 'array') die('扫描失败，稍后再试');
+	if (type(o?.results) != 'array') die('扫描失败 请稍后重试');
 	let by = {}, mine = {};
 	for (let s in (uci_load('wireless') ?? [])) if (s['.type'] == 'wifi-iface' && (s.mode ?? 'ap') == 'ap' && s.ssid) mine[s.ssid] = 1;
 	for (let r in o.results) {
@@ -109,7 +109,7 @@ P.wisp_scan = function(a) {
 // a: { op: on, radio, ssid, key, enc, ch } / { op: off }
 P.wisp_set = function(a) {
 	let ws = wifi_state();
-	if (ws.none) die('这台路由器没有无线网卡');
+	if (ws.none) die('路由器没有无线网卡');
 	ng_busy();
 	let U = conf().uci, cmds = [], set = (k, v) => push(cmds, U + ' set ' + shq(k + '=' + v)), del = (k) => push(cmds, U + ' -q delete ' + shq(k));
 	let m = wisp_mine(), fw = uci_load('firewall') ?? [], zone = null;
@@ -119,29 +119,29 @@ P.wisp_set = function(a) {
 	let zl = zone ? as_list(zone.network) : [], zset = (l) => { del('firewall.' + zone['.name'] + '.network'); for (let n in l) push(cmds, U + ' add_list ' + shq('firewall.' + zone['.name'] + '.network=' + n)); };
 	let what = '', files = { wireless: 1 };
 	if (a?.op == 'off') {
-		if (!m) die(wisp_other() ? '这个中继是原版后台里设的，在原版后台里改' : '没有在中继');
+		if (!m) die(wisp_other() ? '这个中继由原版后台设置 请在原版后台中修改' : '未在中继');
 		del('wireless.' + WISP_IF);
 		if (length(m.cmcp_ch ?? '')) set('wireless.' + m.device + '.channel', m.cmcp_ch);
 		if (net?.cmcp_wisp == '1') { del('network.wwan'); files.network = 1; if (zone && index(zl, 'wwan') >= 0) { zset(filter(zl, (n) => n != 'wwan')); files.firewall = 1; } }
 		what = '断开中继';
 	} else if (a?.op == 'on') {
-		if (!wisp_supp()) compat_die('wisp', '固件没有 wpa_supplicant，连不了别的 Wi-Fi');
-		if (!m && wisp_other()) die('原版后台里已经设了中继，在原版后台里改');
-		if (!zone) die('防火墙里没有外网（wan）区域');
-		if (net && net.cmcp_wisp != '1' && (net.proto ?? '') != 'dhcp') die('已经有一个叫 wwan 的接口，在原版后台里看一下');
+		if (!wisp_supp()) compat_die('wisp', '固件没有 wpa_supplicant 无法连接其他 Wi-Fi');
+		if (!m && wisp_other()) die('原版后台中已设置中继 请在原版后台中修改');
+		if (!zone) die('防火墙中没有外网（wan）区域');
+		if (net && net.cmcp_wisp != '1' && (net.proto ?? '') != 'dhcp') die('已存在名为 wwan 的接口 请在原版后台中检查');
 		let x = null;
 		for (let r in ws.radios) if (r.id == a?.radio) x = r;
-		if (!x || (x.band != '2g' && x.band != '5g')) die('没有这个频段');
+		if (!x || (x.band != '2g' && x.band != '5g')) die('频段不存在');
 		let ssid = '' + (a?.ssid ?? '');
-		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[[:cntrl:]]/)) die('Wi-Fi 名字不对');
+		if (!length(ssid) || length(ssid) > 32 || match(ssid, /[[:cntrl:]]/)) die('Wi-Fi 名字无效');
 		let enc = a?.enc ?? 'psk2';
-		if (index(['none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae'], enc) < 0) die('这种加密方式连不了（企业认证、WEP 不支持）');
-		if (enc == 'sae' && !wisp_sae_ok()) compat_die('wisp_sae', '上级 Wi-Fi 只用 WPA3，这台路由器的无线组件不支持');
+		if (index(['none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae'], enc) < 0) die('不支持这种加密方式（企业认证、WEP）');
+		if (enc == 'sae' && !wisp_sae_ok()) compat_die('wisp_sae', '上级 Wi-Fi 仅支持 WPA3 路由器的无线组件不支持');
 		let key = '' + (a?.key ?? '');
 		if (enc != 'none' && enc != 'owe') {
 			if (!length(key) && m && m.ssid == ssid && length(m.key ?? '')) key = m.key; // 同一个 Wi-Fi 重新连：密码不填就用原来的
-			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码是 8–63 位');
-			if (match(key, /[[:cntrl:]]/)) die('密码里有不能用的字符');
+			if (length(key) < 8 || (length(key) > 63 && !re_all(key, /^[0-9A-Fa-f]{64}$/))) die('密码长度为 8–63 位');
+			if (match(key, /[[:cntrl:]]/)) die('密码包含无效字符');
 		}
 		// 中继放到另一个频段：先把原来那个去掉，信道改回去
 		if (m && m.device != x.id) { del('wireless.' + WISP_IF); if (length(m.cmcp_ch ?? '')) set('wireless.' + m.device + '.channel', m.cmcp_ch); m = null; }
@@ -165,11 +165,11 @@ P.wisp_set = function(a) {
 		what = '连「' + ssid + '」';
 	} else die('不支持的操作');
 	let tok = rand_str(16);
-	if (!tok) die('路由器生成不了随机数，稍后再试');
+	if (!tok) die('路由器生成随机数失败 请稍后重试');
 	sh('rm -rf ' + shq(NG) + ' && mkdir -p ' + shq(NG + '/files'));
 	for (let f in keys(files)) {
 		sh('cp -f ' + shq(ucdir() + '/' + f) + ' ' + shq(NG + '/files/' + f));
-		if (!stat(NG + '/files/' + f)) { sh('rm -rf ' + shq(NG)); die('备份原来的设置失败，没有改'); }
+		if (!stat(NG + '/files/' + f)) { sh('rm -rf ' + shq(NG)); die('备份原来的设置失败 未修改'); }
 	}
 	let rl = [];
 	if (files.network) push(rl, '/etc/init.d/network reload');
@@ -183,9 +183,9 @@ P.wisp_set = function(a) {
 	if (r.code != 0) {
 		for (let f in keys(files)) sh(U + ' revert ' + f + '; cp -f ' + shq(NG + '/files/' + f) + ' ' + shq(ucdir() + '/' + f));
 		sh('rm -rf ' + shq(NG));
-		die('保存失败，没有改：' + trim_nl(r.out));
+		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
-	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('无线中继：' + what), shq('90 秒内没点「保留」会自动改回去。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('无线中继 ' + what), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
 	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
 	return { changed: true, token: tok, wait: NG_WAIT, what };
 };

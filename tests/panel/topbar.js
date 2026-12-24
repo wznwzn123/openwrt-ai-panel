@@ -35,17 +35,17 @@ const full = (page, id) => page.evaluate((i) => { const e = document.getElementB
 			const hs = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 			if (!tOk || !sOk || !hs) bad.push(`${pg}/${st}/${name}：${!tOk ? '页面名被截' : ''}${!sOk ? '路由器名被截' : ''}${!hs ? '横向滚动' : ''}`);
 		}
-		ok('各页面 × 各种状态：页面名、路由器名都显示完整，不横向滚动' + T, !bad.length, bad.join('；'));
+		ok('各页面 × 各种状态 页面名、路由器名都显示完整，不横向滚动' + T, !bad.length, bad.join('；'));
 		// 真实副标题（App 自己写的）：型号一定在；宽屏时插件状态也在
 		await page.goto('http://localhost:8187/panel/?p=home'); await W(1500);
 		const sub = await page.evaluate(() => { const e = document.getElementById('topSub'), x = e.querySelector('.subx'); return { t: e.textContent, full: e.scrollWidth <= e.clientWidth + 1, x: !!x && x.offsetWidth > 0 }; });
 		ok('真实副标题：型号显示完整' + T, sub.full && /AX3000T|OpenWrt|RE-SS/.test(sub.t), sub.t);
 		const stTxt = await page.evaluate(() => document.getElementById('statusText').offsetWidth > 0);
 		if (w >= 430) ok('430 宽：状态字照常显示（副标题先让位，不先收状态）' + T, stTxt);
-		// 特别长的型号：只能省略号，但不能把按钮挤出屏幕
+		// 特别长的型号 只能省略号，但不能把按钮挤出屏幕
 		await page.evaluate(() => { document.getElementById('topSub').innerHTML = 'Very Long Vendor Router Model Name Pro Max 2026<span class="subx"> · OpenClash 运行中</span>'; }); await W(200);
-		ok('特别长的型号：不横向滚动，右边按钮还在屏幕里' + T, await page.evaluate(() => { const b = [...document.querySelectorAll('.top .actions > *')].filter((e) => e.offsetWidth); return document.documentElement.scrollWidth <= innerWidth + 1 && b.every((e) => e.getBoundingClientRect().right <= innerWidth + 1); }));
-		// 放不下时状态收成一个点：点一下显示完整状态
+		ok('特别长的型号 不横向滚动，右边按钮还在屏幕里' + T, await page.evaluate(() => { const b = [...document.querySelectorAll('.top .actions > *')].filter((e) => e.offsetWidth); return document.documentElement.scrollWidth <= innerWidth + 1 && b.every((e) => e.getBoundingClientRect().right <= innerWidth + 1); }));
+		// 放不下时状态收成一个点：点按显示完整状态
 		await page.goto('http://localhost:8187/panel/?p=log'); await W(900);
 		await page.evaluate(() => { document.getElementById('statusText').textContent = '手机网络问题'; document.getElementById('topSub').textContent = 'JDCloud RE-SS-01'; }); await W(200);
 		const tight = await page.evaluate(() => document.getElementById('topbar').className);

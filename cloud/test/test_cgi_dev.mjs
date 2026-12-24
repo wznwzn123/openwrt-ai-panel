@@ -43,7 +43,7 @@ try {
 	let r = await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', icon: 'phone' });
 	ok('只换图标', r.result && r.result.icon === 'phone' && r.result.name === null, JSON.stringify(r));
 	l = await devs();
-	ok('列表里带上自己选的图标；只换图标不算改了名字', by(l, 'aa:00:00:00:00:01').icon === 'phone' && by(l, 'aa:00:00:00:00:01').renamed === false && by(l, 'aa:00:00:00:00:01').name === 'iPhone');
+	ok('列表里带上自己自定义图标；只换图标不算改了名字', by(l, 'aa:00:00:00:00:01').icon === 'phone' && by(l, 'aa:00:00:00:00:01').renamed === false && by(l, 'aa:00:00:00:00:01').name === 'iPhone');
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', name: '妈妈的手机' });
 	l = await devs();
 	ok('只改名字时图标还在', by(l, 'aa:00:00:00:00:01').icon === 'phone' && by(l, 'aa:00:00:00:00:01').name === '妈妈的手机' && by(l, 'aa:00:00:00:00:01').renamed === true);
@@ -57,7 +57,7 @@ try {
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', name: '' });
 	ok('名字改回原名，图标照样留着', DN()['aa:00:00:00:00:01'].icon === 'phone' && !('name' in DN()['aa:00:00:00:00:01']));
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01', icon: '' });
-	ok('图标也改回自动认，记录整条删掉', !('aa:00:00:00:00:01' in DN()));
+	ok('图标也改为自动认，记录整条删掉', !('aa:00:00:00:00:01' in DN()));
 	await cgi('dev_rename', { mac: 'aa:00:00:00:00:01' });
 	ok('老面板只传 mac（没有 name）：当作改回原名，不出错', !('aa:00:00:00:00:01' in DN()));
 	// 用照片当图标

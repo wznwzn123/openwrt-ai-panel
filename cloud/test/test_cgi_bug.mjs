@@ -46,7 +46,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean) : []);
 try {
 	let r = await panel('ref');
-	ok('程序出错：面板写中文 已报告开发者 + 原文', err(r) === '路由器程序出错了 已报告开发者（Reference error: access to undeclared variable zz_undeclared_x）', JSON.stringify(r).slice(0, 400));
+	ok('程序出错：面板写中文 已报告开发者 + 原文', err(r) === '路由器程序出错 已报告开发者（Reference error: access to undeclared variable zz_undeclared_x）', JSON.stringify(r).slice(0, 400));
 	await W(800);
 	let l = log();
 	ok('交给 cmcp-compat 记成 bug：接口名 + 错误', l.includes('fail bug bugtest：Reference error: access to undeclared variable zz_undeclared_x'), JSON.stringify(l));
@@ -55,10 +55,10 @@ try {
 	ok('同一种错一小时内再来：照样显示 不再记 不再报', /已报告开发者/.test(err(r)) && log().length === 2, JSON.stringify(log()));
 	r = await panel('type'); await W(800);
 	l = log();
-	ok('带值的「got 5 instead」去掉', err(r) === '路由器程序出错了 已报告开发者（Type error: `f` is not a function）' && l.some((x) => x === 'fail bug bugtest：Type error: `f` is not a function'), err(r));
+	ok('带值的「got 5 instead」去掉', err(r) === '路由器程序出错 已报告开发者（Type error: `f` is not a function）' && l.some((x) => x === 'fail bug bugtest：Type error: `f` is not a function'), err(r));
 	ok('10 分钟内第二种新错：记下 但不再马上报', l.filter((x) => x === 'send now').length === 1, JSON.stringify(l));
 	r = await panel('json');
-	ok('json 解析没接住也算（Syntax error）', /^路由器程序出错了 已报告开发者（Syntax error: Failed to parse JSON string/.test(err(r)), err(r));
+	ok('json 解析没接住也算（Syntax error）', /^路由器程序出错 已报告开发者（Syntax error: Failed to parse JSON string/.test(err(r)), err(r));
 	r = await panel('abc');
 	ok('die() 给用户看的话照原样', err(r) === '普通的错：abc', err(r));
 	const st = JSON.parse(fs.readFileSync(PE, 'utf8'));
@@ -67,7 +67,7 @@ try {
 	for (let i = 0; i < 5; i++) {
 		const s = JSON.parse(fs.readFileSync(PE, 'utf8')); s.sent = 1; fs.writeFileSync(PE, JSON.stringify(s));
 		const t = (await cgi({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'bugtool', arguments: {} }, client: 'panel', dev: 'local.' + LK }));
-		if (i === 0) ok('AI 工具出错：同样的中文 + 原文', /^出错：路由器程序出错了 已报告开发者（Reference error: access to undeclared variable zz_undeclared_y）$/.test(t.result?.content?.[0]?.text || ''), JSON.stringify(t));
+		if (i === 0) ok('AI 工具出错：同样的中文 + 原文', /^出错：路由器程序出错 已报告开发者（Reference error: access to undeclared variable zz_undeclared_y）$/.test(t.result?.content?.[0]?.text || ''), JSON.stringify(t));
 		const s2 = JSON.parse(fs.readFileSync(PE, 'utf8')); for (const k of Object.keys(s2)) if (k.startsWith('k:')) delete s2[k]; fs.writeFileSync(PE, JSON.stringify(s2));
 	}
 	await W(800);
@@ -83,7 +83,7 @@ try {
 	fs.writeFileSync(E + '/compat_off', '');
 	fs.rmSync(PE); fs.rmSync(LOG, { force: true });
 	r = await panel('ref'); await W(500);
-	ok('关了兼容上报：写「可以在问题反馈里告诉开发者」', err(r) === '路由器程序出错了 可以在问题反馈里告诉开发者（Reference error: access to undeclared variable zz_undeclared_x）', err(r));
+	ok('关了兼容上报：写「可以在问题反馈里告诉开发者」', err(r) === '路由器程序出错 可在问题反馈中报告（Reference error: access to undeclared variable zz_undeclared_x）', err(r));
 	ok('关了兼容上报：不记不报', log().length === 0 && !fs.existsSync(PE), JSON.stringify(log()));
 	// 申请了尝鲜（关了兼容上报也报，跟 cmcp-compat 一样）
 	fs.writeFileSync(E + '/beta_want', '1');

@@ -2,7 +2,7 @@
  * 用户 11/26 定：只能连着家里 Wi-Fi 时做（在外面灰掉，写「要连家里 Wi-Fi」）；做之前必须备份（云端备份，或者没有云端的下载一份到手机），还要输路由器后台密码。
  * 「在家」= 从家里局域网直接打开面板（lan_client），或者经过隧道、但手机的外网地址就是这台路由器的（IPv4 同一个公网地址 / IPv6 在路由器分到的前缀里）。
  * 固件：手机分块上传到路由器内存（/tmp），传完先用 sysupgrade -T 检查（型号不对、文件坏了都过不了），再刷。保留设置时面板跟着保留（keep.d + 开机补回自启）。
- * 只有主账号能用（这些方法不在任何权限组里）。
+ * 仅主账号可以用（这些方法不在任何权限组里）。
  * 测试用：CMCP_SM_RUN（把要执行的命令记到这个文件，不真执行）、CMCP_SM_WAN4 / CMCP_SM_PUB4 / CMCP_SM_PFX6、CMCP_FW_F、CMCP_SM_BIN（sysupgrade、firstboot 所在目录）、CMCP_SM_MEM（可用内存 MB） */
 const FW_F = getenv('CMCP_FW_F') || '/tmp/cmcp_fw.bin', FW_META = FW_F + '.json', SM_RUN = getenv('CMCP_SM_RUN'), SM_BIN = getenv('CMCP_SM_BIN') || '';
 const LBK_AT = FW_F + '.lbk';
@@ -94,19 +94,19 @@ function home_where() {
 }
 // 认不出在家：给一张局域网面板的一次性票（2 分钟、用一次），按钮「用家里地址打开」直接跳过去，不用输密码；在外面打不开
 P.fw_lan = function() {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let a = lan_addr();
 	if (!a) die('家里局域网打开面板已关闭');
 	let t = '', cs = 'abcdefghijkmnpqrstuvwxyz23456789', b = readfile('/dev/urandom', 48) ?? '';
 	for (let i = 0; i < length(b) && length(t) < 24; i++) t += substr(cs, ord(b, i) % 32, 1);
-	if (length(t) != 24) die('生成不了链接，再试一次');
+	if (length(t) != 24) die('生成链接失败 请重试');
 	sh('mkdir -p ' + shq(LAN_T) + ' && chmod 700 ' + shq(LAN_T));
 	writefile(LAN_T + '/' + t, '');
 	return { url: a.url + '?p=fwup#lopen=' + t };
 };
 function sm_guard() {
-	if (ROLE != 'owner') die('只有主账号能用');
-	if (!home_where()) die('要连家里 Wi-Fi');
+	if (ROLE != 'owner') die('仅主账号可以使用');
+	if (!home_where()) die('需要连接家里 Wi-Fi');
 }
 function sm_cloud() { let c = {}; for (let l in split(readfile(ETC + '/cloud.conf') ?? '', '\n')) { let m = re_all(l, /^([A-Z]+)=(.*)$/); if (m) c[m[1]] = m[2]; } return !!(c.URL && c.RKEY && stat(SBIN + '/cmcp-backup')); }
 // 30 分钟内备份过（云端备份成功，或者下载过一份到手机）
@@ -141,7 +141,7 @@ P.sys_lbk = function() {
 	let f = '/tmp/cmcp_lbk.tar.gz';
 	sh('rm -f ' + f);
 	let r = sh(sm_cmd('sysupgrade') + ' -b ' + f + ' 2>&1');
-	if (!stat(f)) die('打包设置失败：' + trim(r.out ?? ''));
+	if (!stat(f)) die('打包设置失败 ' + trim(r.out ?? ''));
 	writefile(LBK_AT, '' + time());
 	let name = 'backup-' + replace(trim(sh('date +%Y%m%d-%H%M').out), /[^0-9-]/g, '') + '.tar.gz';
 	return dl_put(f, name);
@@ -150,10 +150,10 @@ P.factory_reset = function(a) {
 	sm_guard();
 	if (a?.confirm != 'RESET') die('需要确认');
 	let tool = sm_has('firstboot') ? 'firstboot -y' : sm_has('jffs2reset') ? 'jffs2reset -y' : null;
-	if (!tool) die('这台路由器的固件不支持恢复出厂（没有 firstboot）');
-	if (!sm_bk_fresh()) die('先备份一次（30 分钟内的才算）');
+	if (!tool) die('固件不支持恢复出厂设置（没有 firstboot）');
+	if (!sm_bk_fresh()) die('请先备份（30 分钟内有效）');
 	rootpw_check(a?.pw, '恢复出厂时的路由器后台密码');
-	try { sh(sprintf('%s/cmcp-notify warn sys %s %s sys >/dev/null 2>&1', SBIN, shq('路由器正在恢复出厂'), shq('重启后是全新的系统，面板要重新安装。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify warn sys %s %s sys >/dev/null 2>&1', SBIN, shq('路由器正在恢复出厂'), shq('重启后是全新的系统 面板需要重新安装'))); } catch (e) {}
 	sm_run('sleep 3; ' + sm_cmd(tool) + ' && reboot');
 	return { ok: true };
 };
@@ -163,11 +163,11 @@ P.fw_up = function(a) {
 	let op = a?.op;
 	if (op == 'cancel') { sh(sprintf('rm -f %s %s %s', shq(FW_F), shq(FW_F + '.part'), shq(FW_META))); return { ok: true }; }
 	if (op == 'begin') {
-		if (!sm_has('sysupgrade')) die('固件没有 sysupgrade，不能在面板里升级');
-		if (!sm_b64()) die('固件缺少解码工具（base64），不能在面板里升级');
+		if (!sm_has('sysupgrade')) die('固件没有 sysupgrade 不能在面板中升级');
+		if (!sm_b64()) die('固件缺少解码工具（base64） 不能在面板中升级');
 		let size = +a?.size, mem = sm_mem(), name = substr(replace('' + (a?.name ?? 'firmware.bin'), /[^A-Za-z0-9._+-]/g, '_'), 0, 80);
-		if (!(size >= 1048576 && size <= 200 * 1048576)) die('文件大小不对：固件一般是几 MB 到几十 MB');
-		if (size / 1048576 + 32 > mem) die(sprintf('内存不够：固件 %d MB，路由器可用内存只有 %d MB', +sprintf('%.0f', size / 1048576), mem));
+		if (!(size >= 1048576 && size <= 200 * 1048576)) die('文件大小不正确 固件一般为几 MB 到几十 MB');
+		if (size / 1048576 + 32 > mem) die(sprintf('内存不足 固件 %d MB 路由器可用内存 %d MB', +sprintf('%.0f', size / 1048576), mem));
 		sh(sprintf('rm -f %s %s', shq(FW_F), shq(FW_F + '.part')));
 		writefile(FW_F + '.part', '');
 		writefile(FW_META, sprintf('%J', { size, name, got: 0, at: time() }));
@@ -175,26 +175,26 @@ P.fw_up = function(a) {
 	}
 	if (op != 'chunk') die('不支持的操作');
 	let m = fw_meta();
-	if (!m || m.done) die('先选固件文件');
+	if (!m || m.done) die('请先选择固件文件');
 	if (+a?.off != m.got) return { ok: false, got: m.got };
 	let d = '' + (a?.data ?? ''), k = sm_b64(), bin = null;
-	if (!re_all(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据不对');
+	if (!re_all(d, /^[A-Za-z0-9+\/=]+$/) || length(d) > 1500000) die('数据无效');
 	if (k == 'uc') bin = global.b64dec(d);
 	else {
 		let tf = FW_F + '.b64';
 		writefile(tf, d);
 		bin = sh(sprintf('%s -d < %s; rm -f %s', k == 'ssl' ? 'openssl base64 -A' : 'base64', shq(tf), shq(tf))).out;
 	}
-	if (bin == null || !length(bin) || m.got + length(bin) > m.size) die('数据不对，重新选文件');
+	if (bin == null || !length(bin) || m.got + length(bin) > m.size) die('数据错误 请重新选择文件');
 	let f = fs_open(FW_F + '.part', 'a');
-	if (!f) die('写不进路由器内存');
+	if (!f) die('写入路由器内存失败');
 	f.write(bin); f.close();
 	m.got += length(bin);
 	if (m.got == m.size) {
 		rename(FW_F + '.part', FW_F);
 		let r = sh(sm_cmd('sysupgrade') + ' -T ' + shq(FW_F) + ' 2>&1');
 		m.done = true; m.ok = r.code == 0;
-		m.msg = m.ok ? '' : (match(r.out ?? '', /not supported|board|device/i) ? '这个固件不是这台路由器的型号' : '固件检查没通过：' + substr(trim(r.out ?? ''), 0, 200));
+		m.msg = m.ok ? '' : (match(r.out ?? '', /not supported|board|device/i) ? '固件与路由器型号不匹配' : '固件检查未通过 ' + substr(trim(r.out ?? ''), 0, 200));
 		m.sha = trim(split(sh('sha256sum ' + shq(FW_F) + ' 2>/dev/null').out ?? '', ' ')[0]);
 	}
 	writefile(FW_META, sprintf('%J', m));
@@ -225,13 +225,13 @@ exit 0
 P.fw_flash = function(a) {
 	sm_guard();
 	let m = fw_meta();
-	if (!m?.done || !stat(FW_F)) die('先选固件文件');
-	if (!m.ok) die(m.msg || '固件检查没通过');
-	if (!sm_bk_fresh()) die('先备份一次（30 分钟内的才算）');
+	if (!m?.done || !stat(FW_F)) die('请先选择固件文件');
+	if (!m.ok) die(m.msg || '固件检查未通过');
+	if (!sm_bk_fresh()) die('请先备份（30 分钟内有效）');
 	rootpw_check(a?.pw, '升级固件时的路由器后台密码');
 	let keep = a?.keep !== false;
 	if (keep) sm_keep(getenv('CMCP_SM_ROOT'));
-	try { sh(sprintf('%s/cmcp-notify warn sys %s %s sys >/dev/null 2>&1', SBIN, shq('路由器正在升级固件'), shq(keep ? '大约 3–5 分钟，期间断网。' : '大约 3–5 分钟，期间断网。不保留设置，面板要重新安装。'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify warn sys %s %s sys >/dev/null 2>&1', SBIN, shq('路由器正在升级固件'), shq(keep ? '约 3–5 分钟 期间断网' : '约 3–5 分钟 期间断网 不保留设置 面板需要重新安装'))); } catch (e) {}
 	sm_run('sleep 3; ' + sm_cmd('sysupgrade') + (keep ? ' ' : ' -n ') + FW_F);
 	return { ok: true, keep };
 };

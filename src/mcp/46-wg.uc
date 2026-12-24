@@ -1,7 +1,7 @@
 /* ---------------- 6.0 第 55 项：家庭加密通道（WireGuard） ----------------
  * 用户 11/26 定：用 WireGuard（路由器大多自带），家里没有公网 IP 的写清楚为什么用不了；默认能连整个家里网络，可以改成只通指定设备；
  * 手机只有访问家里的流量走通道（AllowedIPs 只写通道网段和家里局域网），上网照常走手机自己的网络。
- * 只有主账号能用；每台手机单独一把钥匙（加的时候在路由器上生成，只给手机看这一次，路由器只留公钥），删了就连不上。
+ * 仅主账号可以用；每台手机单独一把钥匙（加的时候在路由器上生成，只给手机看这一次，路由器只留公钥），删了就连不上。
  * 加手机要先确认本人（配置里有私钥）。托管版：官网给一个「子域名-w」的地址跟着家里的 IP 变（看门狗每 5 分钟查一次）；
  * 自建版用 IP，或者填自己的域名。
  * uci：network.cmcp_wg（接口）、network.cmcp_wgp_N（手机）、firewall.cmcp_wg_z / cmcp_wg_f / cmcp_wg_in / cmcp_wg_dN。fw3、fw4 都是这套 uci。
@@ -32,8 +32,8 @@ function wg_reach() {
 	else if (w4) { r.why = 'nat'; for (let p in sm_pub4()) if (!wg_priv4(p) && !wg_cgnat(p)) r.pub4 = p; }
 	else r.why = 'nowan';
 	r.ok = !!(r.v4 || r.v6 || (r.why == 'nat' && r.pub4));
-	if (!r.ok) r.msg = r.why == 'cgnat' ? '没有公网 IP：宽带口是运营商的内网地址 ' + w4 + '。找运营商要公网 IP，或者开 IPv6'
-		: r.why == 'nat' ? '没有公网 IP：路由器上一级还有路由器（' + w4 + '），也没有 IPv6'
+	if (!r.ok) r.msg = r.why == 'cgnat' ? '没有公网 IP 宽带口是运营商的内网地址 ' + w4 + ' 请向运营商申请公网 IP 或开启 IPv6'
+		: r.why == 'nat' ? '没有公网 IP 路由器上级还有路由器（' + w4 + '） 也没有 IPv6'
 		: '宽带口没有地址';
 	return r;
 }
@@ -62,7 +62,7 @@ function wg_net() {
 		for (let s in wg_lan()) if (index(s, c + '.') == 0) used = true;
 		if (!used) return c;
 	}
-	die('找不到空着的网段');
+	die('没有空闲的网段');
 }
 function wg_on() { return uci_get('network.cmcp_wg.proto') == 'wireguard' && uci_get('network.cmcp_wg.disabled') != '1'; }
 function wg_port() { return +(uci_get('network.cmcp_wg.listen_port') ?? 0) || 51820; }
@@ -92,7 +92,7 @@ function wg_host(o, r) {
 function wg_apply() { let c = getenv('CMCP_WG_APPLY'); return sh(c != null ? c : 'ifup cmcp_wg >/dev/null 2>&1; /etc/init.d/firewall reload >/dev/null 2>&1'); }
 function wg_uci(cmds, cfgs) {
 	let U = conf().uci, r = sh(join(' && ', cmds) + ' && ' + join(' && ', map(cfgs, (c) => U + ' commit ' + c)));
-	if (r.code != 0) { for (let c in cfgs) sh(U + ' revert ' + c); die('写设置失败：' + trim(r.out ?? '')); }
+	if (r.code != 0) { for (let c in cfgs) sh(U + ' revert ' + c); die('写入设置失败 ' + trim(r.out ?? '')); }
 }
 // 只通指定设备：防火墙规则跟着设备现在的 IP 走
 function wg_only_cmds(o) {
@@ -120,7 +120,7 @@ function wg_dns(o, r, off) {
 	} catch (e) { if (!off) o.dnserr = '' + e; }
 }
 P.wg_get = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let c = wg_caps(), o = wg_read(), out = { caps: c.proto && c.tool, pkg: WG_PKG, on: false };
 	if (!out.caps) return out;
 	let r = wg_reach();
@@ -133,9 +133,9 @@ P.wg_get = function(a) {
 };
 // a: { on } / { port } / { host } / { only: [{mac, ip, name}] | null } / { add: 名字, sudo } / { del: id }
 P.wg_set = function(a) {
-	if (ROLE != 'owner') die('只有主账号能用');
+	if (ROLE != 'owner') die('仅主账号可以使用');
 	let c = wg_caps();
-	if (!c.proto || !c.tool) die('先装 WireGuard（' + WG_PKG + '）');
+	if (!c.proto || !c.tool) die('请先安装 WireGuard（' + WG_PKG + '）');
 	let o = wg_read(), U = conf().uci, r = wg_reach(), res = {};
 	if (a?.on === true) {
 		if (!r.ok) die(r.msg);
@@ -161,36 +161,36 @@ P.wg_set = function(a) {
 		res.msg = '已关闭加密通道';
 	} else if (a?.port != null) {
 		let p = +a.port;
-		if (!re_all('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口要在 1024–65535 之间');
-		if (index([18765, 51413], p) >= 0) die('这个端口路由器自己在用');
+		if (!re_all('' + a.port, /^[0-9]+$/) || p < 1024 || p > 65535) die('端口必须在 1024–65535 之间');
+		if (index([18765, 51413], p) >= 0) die('路由器正在使用这个端口');
 		wg_uci([U + ' set ' + shq('network.cmcp_wg.listen_port=' + p), U + ' set ' + shq('firewall.cmcp_wg_in.dest_port=' + p)], ['network', 'firewall']);
 		if (wg_on()) wg_apply();
-		res.msg = '端口改成 ' + p + '，手机要重新扫码';
+		res.msg = '端口已改为 ' + p + ' 手机需要重新扫码';
 	} else if (a?.host != null) {
 		let h = lc(trim('' + a.host));
-		if (length(h) && (length(h) > 100 || !re_all(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名不对');
+		if (length(h) && (length(h) > 100 || !re_all(h, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/))) die('域名无效');
 		if (length(h)) o.host = h; else delete o.host;
-		res.msg = length(h) ? '地址改成 ' + h : '地址改回自动';
+		res.msg = length(h) ? '地址已改为 ' + h : '地址恢复自动';
 	} else if (type(a) == 'object' && 'only' in a) {
 		if (a.only == null) delete o.only;
 		else {
-			if (type(a.only) != 'array' || length(a.only) > 50) die('设备列表不对');
+			if (type(a.only) != 'array' || length(a.only) > 50) die('设备列表无效');
 			let l = [];
 			for (let d in a.only) {
 				let ip = trim('' + (d?.ip ?? '')), bad = xp_ipok(ip);
-				if (bad) die(bad + '：' + ip);
+				if (bad) die(bad + ' ' + ip);
 				let mac = lc(trim('' + (d?.mac ?? '')));
 				push(l, { mac: re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) ? mac : '', ip, name: substr(trim('' + (d?.name ?? ip)), 0, 40) });
 			}
 			o.only = l;
 		}
 		if (uci_get('network.cmcp_wg.proto') == 'wireguard') { wg_uci(wg_only_cmds(o), ['firewall']); if (wg_on()) wg_apply(); }
-		res.msg = type(o.only) == 'array' ? '只通 ' + length(o.only) + ' 台设备' : '能连整个家里网络';
+		res.msg = type(o.only) == 'array' ? '只通 ' + length(o.only) + ' 台设备' : '可访问整个家里网络';
 	} else if (a?.add != null) {
 		need_sudo(a, true);
-		if (!uci_get('network.cmcp_wg.private_key')) die('先开启加密通道');
+		if (!uci_get('network.cmcp_wg.private_key')) die('请先开启加密通道');
 		let name = trim('' + a.add);
-		if (!length(name) || length(name) > 30 || match(name, /[<>"'[:cntrl:]]/)) die('名字不对');
+		if (!length(name) || length(name) > 30 || match(name, /[<>"'[:cntrl:]]/)) die('名字无效');
 		let ps = wg_peers();
 		if (length(ps) >= 20) die('最多 20 台手机');
 		let net = wg_net(), used = {}, n = 0, id = 1;
@@ -208,12 +208,12 @@ P.wg_set = function(a) {
 		res.msg = '已添加「' + name + '」';
 	} else if (a?.del != null) {
 		let id = '' + a.del;
-		if (!re_all(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('没有这台手机');
+		if (!re_all(id, /^[0-9]+$/) || uci_get('network.cmcp_wgp_' + id) == null) die('这台手机不存在');
 		let nm = uci_get('network.cmcp_wgp_' + id + '.description') ?? '手机';
 		wg_uci([U + ' delete ' + shq('network.cmcp_wgp_' + id)], ['network']);
 		if (wg_on()) wg_apply();
 		res.msg = '已删除「' + nm + '」';
-	} else die('不知道要改什么');
+	} else die('请指定修改的内容');
 	cmcp_writej(WG_F, o);
 	return { ...P.wg_get({ cands: true }), ...res };
 };

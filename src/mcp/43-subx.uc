@@ -27,7 +27,7 @@ function sx_list(px) {
 }
 function sx_run(cmd) { let f = getenv('CMCP_SX_RUN'); if (f) { let h = fs_open(f, 'a'); if (h) { h.write(cmd + '\n'); h.close(); } return; } bg(cmd); }
 function sx_busy() { let st = stat(SX_BUSY); return !!st && time() - st.mtime < 900; }
-function sx_need(px) { if (!SX_NAME[px]) die(px ? '这个插件的订阅在它的原版页面里更新' : '这台路由器没装代理插件'); }
+function sx_need(px) { if (!SX_NAME[px]) die(px ? '这个插件的订阅请在原版页面中更新' : '路由器未安装代理插件'); }
 P.subx_list = function() {
 	let px = sx_px();
 	if (!SX_NAME[px]) return { px: px || null, subs: [] };
@@ -36,10 +36,10 @@ P.subx_list = function() {
 P.subx_info = function(a) {
 	let px = sx_px(); sx_need(px);
 	let s = null; for (let x in sx_list(px)) if (x.id == '' + a?.id) s = x;
-	if (!s) die('没有这个订阅');
+	if (!s) die('订阅不存在');
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.ua), shq(s.url)));
 	let m = match(lc(r.out ?? ''), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '这个机场没有提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) { let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/); if (p) o[p[1]] = +p[2]; }
 	return o;
@@ -48,9 +48,9 @@ P.subx_state = function() { return { busy: sx_busy() }; };
 // 更新全部订阅：插件自己的脚本，在后台跑，跑完删掉「正在更新」标记
 P.subx_update = function() {
 	let px = sx_px(); sx_need(px);
-	if (sx_busy()) die('订阅正在更新，稍等');
+	if (sx_busy()) die('订阅正在更新 请稍候');
 	let subs = sx_list(px);
-	if (!length(subs)) die(SX_NAME[px] + ' 还没有订阅：先在它的原版页面里添加');
+	if (!length(subs)) die(SX_NAME[px] + ' 暂无订阅 请先在原版页面中添加');
 	let cmd;
 	if (px == 'nikki') {
 		let prof = uci_get('nikki.config.profile') ?? '', cmds = map(subs, (s) => '/etc/init.d/nikki update_subscription ' + shq(s.id));
@@ -95,14 +95,14 @@ P.sub_remind = function() {
 		seen[x.key] = 1;
 		if (type(si) != 'object' || si.ok === false) continue;   // 取不到（机场没给流量信息、连不上）就不管，不清掉上次推过的
 		let used = (+si.upload || 0) + (+si.download || 0), total = +si.total || 0, exp = +si.expire || 0, k = [], msg = [], low = false;
-		if (total > 0 && (total - used) * 10 < total) { low = true; push(k, 'low:' + total); push(msg, total - used <= 0 ? '流量用光了' : '只剩 ' + sr_gb(total - used)); }
-		if (exp > 0 && exp - now < 3 * 86400) { let sec = exp - now, d = (sec - sec % 86400) / 86400; /* 30-plugin-switch.uc 里的 int 不是取整，不用它 */ push(k, 'exp:' + exp); push(msg, exp <= now ? '已经到期' : d <= 0 ? '今天到期' : d + ' 天后到期'); }
+		if (total > 0 && (total - used) * 10 < total) { low = true; push(k, 'low:' + total); push(msg, total - used <= 0 ? '流量已用完' : '只剩 ' + sr_gb(total - used)); }
+		if (exp > 0 && exp - now < 3 * 86400) { let sec = exp - now, d = (sec - sec % 86400) / 86400; /* 30-plugin-switch.uc 里的 int 不是取整，不用它 */ push(k, 'exp:' + exp); push(msg, exp <= now ? '已到期' : d <= 0 ? '今天到期' : d + ' 天后到期'); }
 		let key = join('|', k);
 		if (!length(key)) { if (w[x.key]) { delete w[x.key]; ch = true; } continue; }
 		if (w[x.key] == key) continue;
 		w[x.key] = key; ch = true;
-		let title = '机场订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量用光了' : '快用完了') : exp <= now ? '已经到期' : '快到期了');
-		try { sh(sprintf('%s/cmcp-notify warn sub %s %s %s >/dev/null 2>&1', SBIN, shq(title), shq(join('，', msg) + '。用完或到期以后节点都连不上，记得续费。'), shq('subwarn-' + x.key))); } catch (e) {}
+		let title = '机场订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量已用完' : '即将用完') : exp <= now ? '已到期' : '即将到期');
+		try { sh(sprintf('%s/cmcp-notify warn sub %s %s %s >/dev/null 2>&1', SBIN, shq(title), shq(join(' ', msg) + ' 流量用完或到期后所有节点无法连接 请及时续费'), shq('subwarn-' + x.key))); } catch (e) {}
 		push(sent, x.key);
 	}
 	for (let k in keys(w)) if (!seen[k]) { delete w[k]; ch = true; }   // 订阅删掉了

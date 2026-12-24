@@ -1,5 +1,5 @@
 // 6.0 第 55 项（面板）：加密通道——没装给软件中心入口；没公网 IP 写原因、开关灰掉；开 / 关前确认；
-// 加手机：先确认本人，配置只显示一次（二维码、复制、下载）；删手机确认；只通指定设备；改端口、地址；320 / 390 / 430、深色
+// 加手机：先确认本人，配置只显示一次（二维码、复制、下载）；删手机确认；仅限指定设备；改端口、地址；320 / 390 / 430、深色
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const mock = require('./mock');
@@ -20,11 +20,11 @@ function handle(m, p) {
 		let msg = '';
 		if (p.on === true) { d.on = true; msg = '已开启加密通道'; }
 		else if (p.on === false) { d.on = false; msg = '已关闭加密通道'; }
-		else if (p.add) { if (p.sudo !== 'tok'.repeat(8)) throw new Error('要先确认是你本人：在「我的主页 → 敏感信息」里验证'); d.peers.push({ id: '3', name: p.add, ip: '10.77.0.4', hs: 0, rx: 0, tx: 0 }); return { ...d, conf: CONF, name: p.add, file: 'home-3.conf', msg: '已添加「' + p.add + '」' }; }
+		else if (p.add) { if (p.sudo !== 'tok'.repeat(8)) throw new Error('请先验证身份 位置在「我的主页 → 敏感信息」'); d.peers.push({ id: '3', name: p.add, ip: '10.77.0.4', hs: 0, rx: 0, tx: 0 }); return { ...d, conf: CONF, name: p.add, file: 'home-3.conf', msg: '已添加「' + p.add + '」' }; }
 		else if (p.del) { const x = d.peers.find((y) => y.id === p.del); d.peers = d.peers.filter((y) => y.id !== p.del); msg = '已删除「' + x.name + '」'; }
-		else if ('only' in p) { d.only = p.only; msg = p.only ? '只通 ' + p.only.length + ' 台设备' : '能连整个家里网络'; }
-		else if (p.port) { if (+p.port < 1024) throw new Error('端口要在 1024–65535 之间'); d.port = +p.port; msg = '端口改成 ' + p.port + '，手机要重新扫码'; }
-		else if ('host' in p) { d.own = p.host; d.host = p.host || 'abcd2345-w.panel.example'; msg = p.host ? '地址改成 ' + p.host : '地址改回自动'; }
+		else if ('only' in p) { d.only = p.only; msg = p.only ? '只通 ' + p.only.length + ' 台设备' : '可访问整个家里网络'; }
+		else if (p.port) { if (+p.port < 1024) throw new Error('端口必须在 1024–65535 之间'); d.port = +p.port; msg = '端口已改为 ' + p.port + ' 手机需要重新扫码'; }
+		else if ('host' in p) { d.own = p.host; d.host = p.host || 'abcd2345-w.panel.example'; msg = p.host ? '地址已改为 ' + p.host : '地址恢复自动'; }
 		return { ...d, msg };
 	}
 	const r = mock.respond(m, p);
@@ -69,13 +69,13 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('取消：开关拨回去' + T, !(await page.isChecked('#wgOn')) && !S.calls.some((c) => c.m === 'wg_set'));
 		await page.click('#wgOn'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
 		let t = await page.textContent('#wgBody');
-		ok('开了：地址、端口、手机、能连的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连过 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /没连过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
+		ok('开了：地址、端口、手机、可访问的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连过 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /没连过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
 		let l = await lay(page); ok('不错位、不出界、不横向滚动' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `wg-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		// 加手机
 		await page.click('#wgAdd'); await W(300);
 		await page.fill('.modal [data-a="name"]', '老婆的手机'); await page.click('.modal [data-ok]'); await W(500);
-		ok('加手机：先确认是你本人' + T, /先确认是你本人/.test(await page.textContent('.modal')) && /添加手机要先确认是你本人/.test(await page.textContent('.modal')) && !S.calls.some((c) => c.p && c.p.add));
+		ok('加手机：请先验证身份' + T, /请先验证身份/.test(await page.textContent('.modal')) && /添加手机前需要验证身份/.test(await page.textContent('.modal')) && !S.calls.some((c) => c.p && c.p.add));
 		await page.click('.modal [data-send]'); await W(1200);
 		const mt = await page.textContent('.modal');
 		ok('加手机：带确认本人的凭证；只显示一次、二维码' + T, S.calls.some((c) => c.m === 'wg_set' && c.p.add === '老婆的手机' && c.p.sudo === 'tok'.repeat(8)) && /只显示这一次/.test(mt) && (await page.locator('.modal .wgqr svg').count()) === 1, mt);
@@ -93,16 +93,16 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('删手机前确认' + T, /删除「一个名字特别长特别长的平板电脑」/.test(await page.textContent('.modal')) && /连不上家里了/.test(await page.textContent('.modal')));
 		await page.click('.modal [data-v="true"]'); await W(400);
 		ok('删掉了' + T, !/特别长的平板/.test(await page.textContent('#wgBody')) && /已删除/.test(await page.textContent('#toast')));
-		// 只通指定设备
+		// 仅限指定设备
 		await page.click('[data-wgmode="only"]'); await W(300);
-		ok('只通指定设备：列出家里的设备' + T, /NAS/.test(await page.textContent('.modal')) && /客厅摄像头/.test(await page.textContent('.modal')));
+		ok('仅限指定设备：列出家里的设备' + T, /NAS/.test(await page.textContent('.modal')) && /客厅摄像头/.test(await page.textContent('.modal')));
 		await page.screenshot({ path: path.join(SHOT, `wg-pick-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-i="0"]'); await page.click('.modal [data-ok]'); await W(500);
 		t = await page.textContent('#wgBody');
 		ok('保存：只通 NAS' + T, S.calls.some((c) => c.m === 'wg_set' && Array.isArray(c.p.only) && c.p.only.length === 1 && c.p.only[0].ip === '192.168.1.20' && c.p.only[0].mac === 'aa:bb:cc:00:00:20') && /只通 1 台设备/.test(await page.textContent('#toast')) && /NAS/.test(t) && (await page.getAttribute('[data-wgmode="only"]', 'class')).includes('on'));
-		l = await lay(page); ok('只通指定设备时不错位' + T, !l.length, l.join('；'));
+		l = await lay(page); ok('仅限指定设备时不错位' + T, !l.length, l.join('；'));
 		await page.click('[data-wgmode="all"]'); await W(500);
-		ok('改回整个家里网络' + T, S.d.only === null && /能连整个家里网络/.test(await page.textContent('#toast')));
+		ok('改回整个家里网络' + T, S.d.only === null && /可访问整个家里网络/.test(await page.textContent('#toast')));
 		// 改端口
 		await page.click('#wgPort'); await W(300);
 		await page.fill('.modal [data-a="v"]', '51999'); await page.click('.modal [data-ok]'); await W(300);
@@ -129,21 +129,21 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		await page.goto('http://localhost:8198/panel/?p=wg'); await W(1500);
 		ok('没装：给软件中心入口', /没装/.test(await page.textContent('#wgBody')) && (await page.locator('[data-wgget]').count()) === 1);
 		await page.screenshot({ path: path.join(SHOT, 'wg-none.png') });
-		S = fresh({ reach: { ok: false, msg: '没有公网 IP：宽带口是运营商的内网地址 100.72.1.2。找运营商要公网 IP，或者开 IPv6', nat: false, wan4: '100.72.1.2' } });
+		S = fresh({ reach: { ok: false, msg: '没有公网 IP 宽带口是运营商的内网地址 100.72.1.2 请向运营商申请公网 IP 或开启 IPv6', nat: false, wan4: '100.72.1.2' } });
 		await page.goto('http://localhost:8198/panel/?p=wg'); await W(1500);
-		ok('没公网 IP：写原因，开关灰掉', /没有公网 IP：宽带口是运营商的内网地址 100\.72\.1\.2/.test(await page.textContent('#wgBody')) && (await page.isDisabled('#wgOn')));
+		ok('没公网 IP：写原因，开关灰掉', /没有公网 IP 宽带口是运营商的内网地址 100\.72\.1\.2/.test(await page.textContent('#wgBody')) && (await page.isDisabled('#wgOn')));
 		let l = await lay(page); ok('没公网 IP 时不错位', !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, 'wg-nopub.png') });
 		S = fresh({ on: true, reach: { ok: true, msg: '', nat: true, wan4: '192.168.0.5' } });
 		await page.goto('http://localhost:8198/panel/?p=wg'); await W(1500);
-		ok('光猫后面：写要转发的端口和地址', /上一级路由器（光猫）要把 UDP 51820 转发到 192\.168\.0\.5/.test(await page.textContent('#wgBody')));
+		ok('光猫后面：写要转发的端口和地址', /上级路由器（光猫）需要将 UDP 51820 转发到 192\.168\.0\.5/.test(await page.textContent('#wgBody')));
 		await ctx.close();
 		const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p2 = await ctx2.newPage();
 		await init(p2, false);
 		S = fresh({ on: true }); S.hosted = false;
 		await p2.goto('http://localhost:8198/panel/?p=wg'); await W(1500);
 		await p2.click('#wgAdd'); await W(300); await p2.fill('.modal [data-a="name"]', 'x'); await p2.click('.modal [data-ok]'); await W(800);
-		ok('自建版没确认本人：去「我的主页 → 敏感信息」', /先在「我的主页 → 敏感信息」里验证是你本人/.test(await p2.textContent('#toast')) && !S.calls.some((c) => c.m === 'wg_set'));
+		ok('自建版没确认本人：去「我的主页 → 敏感信息」', /请先在「我的主页 → 敏感信息」中验证身份/.test(await p2.textContent('#toast')) && !S.calls.some((c) => c.m === 'wg_set'));
 		await ctx2.close();
 	}
 	await browser.close(); server.close();
