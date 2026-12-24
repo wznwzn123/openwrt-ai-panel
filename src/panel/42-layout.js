@@ -9,7 +9,7 @@ function lyHas(id) { const a = pxAct(), k = a ? a.kind : 'none'; return id === '
 const lySee = (n, p) => n[p].filter((x) => !n.hide.includes(x) && lyHas(x));
 const lyCopy = () => JSON.parse(JSON.stringify(LY.n));
 // 网络状态和代理挨着、都在概览：电脑上左右两张
-function lyTwo() { const T = $('homeTop'); T.classList.toggle('two', !!pxAct() && ['netHero', 'pxCard'].every((x) => T.contains($(x)) && !$(x).classList.contains('lyhide'))); }
+function lyTwo() { const T = $('homeTop'); T.classList.toggle('two', !!pxAct() && ['netHero', 'pxCard'].every((x) => T.contains($(x)) && !$(x).classList.contains('lyhide'))); $('lyNone').classList.toggle('hidden', !!lySee(LY.n, 'home').length); }
 function lyApply(anim) {
 	const M = $('p-main'), H = $('p-home'), T = $('homeTop'), n = LY.n, pg = anim ? document.querySelector('#p-main.on, #p-home.on') : null;
 	const was = new Map(); if (pg) pg.querySelectorAll('[data-lc]').forEach((e) => { if (e.offsetWidth) was.set(e.dataset.lc, 1); });
@@ -22,7 +22,7 @@ function lyApply(anim) {
 	const L = n.home.filter((x) => !n.hide.includes(x)), a = L.indexOf('net'), b = L.indexOf('px'), pair = a >= 0 && b >= 0 && Math.abs(a - b) === 1, out = [];
 	n.home.forEach((x) => { if (x === 'net' || (pair && x === 'px')) { if (!out.includes(T)) out.push(T); } else out.push(lyEl(x)); });
 	put(M, n.main.map(lyEl), $('lyEnd')); put(T, pair ? (a < b ? ['net', 'px'] : ['px', 'net']).map(lyEl) : n.home.includes('net') ? [lyEl('net')] : [], null);
-	const E = $('lyNone'); if (!out.includes(T)) H.insertBefore(T, E); put(H, out, E); T.classList.toggle('lyhide', !T.querySelector('[data-lc]:not(.lyhide)')); lyTwo(); $('lyNone').classList.toggle('hidden', n.home.some((x) => !n.hide.includes(x)));
+	const E = $('lyNone'); if (!out.includes(T)) H.insertBefore(T, E); put(H, out, E); T.classList.toggle('lyhide', !T.querySelector('[data-lc]:not(.lyhide)')); lyTwo();
 	if (fl) { fl(pg); if (!RM()) pg.querySelectorAll('[data-lc]').forEach((e) => { if (!was.has(e.dataset.lc) && e.offsetWidth && e.animate) e.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: MXE }); }); }
 }
 /* ---- 存 ---- */
