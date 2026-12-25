@@ -446,7 +446,7 @@ try {
 		ok('只剩「绕过中国大陆」没放回：每分钟检查时也跑 dnsoff', /cmcp-splearn dnsoff/.test(rd(RUN)), rd(RUN));
 		fs.unlinkSync(E + '/spl_bypass.json');
 		const wd = fs.readFileSync(path.resolve('../src/bin/cmcp-watchdog'), 'utf8'), un = fs.readFileSync(path.resolve('../uninstall.sh'), 'utf8');
-		ok('看门狗看到 spl_bypass.json 也去检查；卸载时先停掉识别、放回设置', /\[ -f "\$D\/spl_bypass\.json" \]/.test(wd) && /pkill -f \/usr\/sbin\/cmcp-splearn.*cmcp-splearn dnsoff/.test(un));
+		ok('看门狗看到 spl_bypass.json 也去检查；卸载时先停掉识别、放回设置', /\[ -f "\$D\/spl_bypass\.json" \]/.test(wd) && /pgrep -f \/usr\/sbin\/cmcp-splearn.*cmcp-splearn dnsoff/.test(un));
 	}
 	// 用户 11/28 13:1x：OpenClash 开着「绕过中国大陆」时直连的国内软件只看到 IP → OpenClash 也记 DNS 查询（clash+dns）
 	{
