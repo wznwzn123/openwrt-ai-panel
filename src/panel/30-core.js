@@ -1176,7 +1176,7 @@ async function refresh(quiet) {
 				} else if (netErr && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 300e3 && !c.probe?.fail) {
 					// 云端说路由器好好的，那就是手机到路由器这段网络的问题
 					setStatus(false, '手机网络问题');
-					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通\n可能是手机网络不稳定 或手机连接的是这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启\n请稍后下拉刷新 以下是上次的数据`);
+					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前报告过） 手机到 Cloudflare 的网络不通\n可能是手机网络不稳定 或手机连接的是这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启\n请稍后下拉刷新 以下是上次的数据`);
 				}
 			}).catch(async () => {
 				if (!netErr || isOnline()) return;

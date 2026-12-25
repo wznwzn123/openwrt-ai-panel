@@ -43,21 +43,21 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		await page.locator('[data-t="repair"]').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT, `repair-${tag}-01-row.png`) });
 		await page.click('[data-t="repair"]'); await W(900);
 		let t = await page.textContent('.modal');
-		ok('修复页：改过几个、多久前查的、每个文件的路径和怎么了' + T, /面板程序被修改 2 个/.test(t) && /前查的/.test(t) && /usr\/sbin\/cmcp-watchdog/.test(t) && /改过/.test(t) && /被删了/.test(t), t.slice(0, 200));
+		ok('修复页：改过几个、多久前查的、每个文件的路径和怎么了' + T, /面板程序被修改 2 个/.test(t) && /前检查/.test(t) && /usr\/sbin\/cmcp-watchdog/.test(t) && /已修改/.test(t) && /已删除/.test(t), t.slice(0, 200));
 		ok('修复页：存过的改动和位置' + T, /已保存的修改 1 个/.test(t) && /\/etc\/claude-mcp\/modified\//.test(t), t);
 		ok('「被删了」不折行' + T, await page.evaluate(() => [...document.querySelectorAll('.modal .kv b')].every((b) => { const r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const lines = new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; return lines === 1 && r.right <= innerWidth - 8; })));
 		ok('修复页不溢出、按钮不截断' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-02-sheet.png`) });
 		await page.click('.modal [data-go]'); await W(700);
 		t = await page.textContent('.modal');
-		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 并重新安装补丁 /.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不断网/.test(t), t);
+		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /恢复到 v6\.2\.0 原版 并重新安装补丁/.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不断网/.test(t), t);
 		ok('确认框按钮写「开始修复」' + T, /开始修复/.test(t));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-03-confirm.png`) });
 		S.seq = [{ state: 'downloading', msg: '正在下载 v6.2.0 原版' }, { state: 'installing', msg: '正在恢复 v6.2.0 原版' }, { state: 'done', msg: '面板已修复 恢复到 v6.2.0 原版', to: '6.2.0' }];
 		await page.click('.modal [data-v="true"]'); await W(1200);
 		ok('开始修复：发 update_start channel=repair，带确认' + T, S.started.length === 1 && S.started[0].channel === 'repair' && S.started[0].confirm === 'UPDATE', JSON.stringify(S.started));
 		t = await page.textContent('.modal');
-		ok('进度：标题「正在修复面板」、步骤「下载原版安装包」「换回原版」' + T, /正在修复面板/.test(t) && /下载原版安装包/.test(t) && /换回原版/.test(t), t.slice(0, 200));
+		ok('进度：标题「正在修复面板」、步骤「下载原版安装包」「换回原版」' + T, /正在修复面板/.test(t) && /下载原版安装包/.test(t) && /恢复原版/.test(t), t.slice(0, 200));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-04-progress.png`) });
 		for (let i = 0; i < 20 && !(await page.isVisible('.modal [data-end]:not(.hidden)')); i++) await W(500);
 		t = await page.textContent('.modal');
@@ -66,7 +66,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		// 通知页「待处理」
 		await page.goto('http://localhost:8191/panel/?p=notice'); await W(5000);
 		const pin = await page.textContent('#ntPin');
-		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被修改 cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /查看设备/.test(pin), pin.slice(0, 300));
+		ok('通知页「待处理」：面板文件被改过 + 文件名 +「修复面板」「是哪些」' + T, /面板文件被修改 cmcp-watchdog、index\.html/.test(pin) && /修复面板/.test(pin) && /查看文件/.test(pin), pin.slice(0, 300));
 		ok('改过文件不算出问题：顶上照样写运行正常' + T, !/面板文件被修改/.test(await page.textContent('#ntHead')), await page.textContent('#ntHead'));
 		ok('待处理卡片不溢出' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-06-pending.png`) });

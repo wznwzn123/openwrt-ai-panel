@@ -256,7 +256,7 @@ function setAuto(row) {
 			if (k === 'rlpx' && on && AU.d?.rlpx?.need && ME_ROLE.role !== 'sub') { if (await ocfSetup(true)) setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			// 用的是 Nikki：打开隧道直连后问要不要现在重启（不重启就等它下次重启）
 			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '未生效') {
-				if (await confirmBox('现在重启 Nikki？', '重启后立即生效 断网 10–30 秒\n不重启时 下次重启后生效', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
+				if (await confirmBox('重启 Nikki', '重启后立即生效 断网 10–30 秒\n不重启时 下次重启后生效', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			}
 		}
 		catch (e) { inp.checked = !on; throw e; }

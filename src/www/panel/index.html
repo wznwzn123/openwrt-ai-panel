@@ -3367,7 +3367,7 @@ async function refresh(quiet) {
 				} else if (netErr && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 300e3 && !c.probe?.fail) {
 					// 云端说路由器好好的，那就是手机到路由器这段网络的问题
 					setStatus(false, '手机网络问题');
-					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通\n可能是手机网络不稳定 或手机连接的是这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启\n请稍后下拉刷新 以下是上次的数据`);
+					if (homeOff()) offText(`Cloudflare 显示路由器一切正常（${cAgo(c, c.r.last)}前报告过） 手机到 Cloudflare 的网络不通\n可能是手机网络不稳定 或手机连接的是这台路由器的 Wi-Fi 而 ${pxAct()?.name || '代理插件'} 正在重启\n请稍后下拉刷新 以下是上次的数据`);
 				}
 			}).catch(async () => {
 				if (!netErr || isOnline()) return;
@@ -5701,7 +5701,7 @@ function setAuto(row) {
 			if (k === 'rlpx' && on && AU.d?.rlpx?.need && ME_ROLE.role !== 'sub') { if (await ocfSetup(true)) setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			// 用的是 Nikki：打开隧道直连后问要不要现在重启（不重启就等它下次重启）
 			if (k === 'tunbypass' && on && AU.d && AU.d.px === 'Nikki' && AU.d.tb && AU.d.tb.status === '未生效') {
-				if (await confirmBox('现在重启 Nikki？', '重启后立即生效 断网 10–30 秒\n不重启时 下次重启后生效', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
+				if (await confirmBox('重启 Nikki', '重启后立即生效 断网 10–30 秒\n不重启时 下次重启后生效', '现在重启')) { await P('px_ctl', { id: 'nikki', op: 'restart' }); toast('正在重启 Nikki…'); setTimeout(() => loadAuto({}).catch(() => {}), 40000); }
 			}
 		}
 		catch (e) { inp.checked = !on; throw e; }
@@ -7736,7 +7736,7 @@ function schRender() {
 	if (!d || !d.reboot || !d.wifi) { box.innerHTML = ''; return; }
 	const r = d.reboot, w = d.wifi, ro = !d.owner;
 	const chev = mIc('<path d="M9 6l6 6-6 6"/>');
-	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '开着' : '已关闭'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
+	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '已开启' : '已关闭'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
 	box.innerHTML = `<div class="sectitle"><b>定时</b>${ro ? '<span class="muted auro">仅主账号可以设</span>' : ''}</div><section class="card aulst">
 		${row('reboot', '定时重启', r.on, r.on ? schDays(r.days) + ' ' + r.at : '已关闭')}
 		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关 ' + w.on_at + ' 开' : '已关闭')}
@@ -9346,7 +9346,7 @@ function renderWd(err) {
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
 	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
 		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
-		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
+		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
@@ -10209,7 +10209,7 @@ async function updSheet(forced) {
 		};
 		m.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = async () => {
 			const beta = b.dataset.ch === 'beta';
-			if (!(await confirmBox(beta ? '安装尝鲜版' : '退回正式版', beta ? '更新到 v' + u.beta.ver + '（尝鲜版）？\n设置全部保留 面板断开 10–30 秒 不断网\n启动失败时自动退回\n遇到问题请在「系统操作 → 问题反馈」中反馈' : '退回正式版 v' + u.latest + '？\n' + (/^[0-5]\./.test(u.latest || '') ? '限速、上网计划和自动拉黑停用 被暂停的设备恢复上网\n' : '') + '设置全部保留 面板断开 10–30 秒 不断网', beta ? '安装尝鲜版' : '退回正式版'))) return;
+			if (!(await confirmBox(beta ? '安装尝鲜版' : '退回正式版', beta ? '更新到 v' + u.beta.ver + '（尝鲜版）\n设置全部保留 面板断开 10–30 秒 不断网\n启动失败时自动退回\n遇到问题请在「系统操作 → 问题反馈」中反馈' : '退回正式版 v' + u.latest + '\n' + (/^[0-5]\./.test(u.latest || '') ? '限速、上网计划和自动拉黑停用 被暂停的设备恢复上网\n' : '') + '设置全部保留 面板断开 10–30 秒 不断网', beta ? '安装尝鲜版' : '退回正式版'))) return;
 			close(null);
 			updStart(true, beta ? 'beta' : 'stable');
 		}));
@@ -10871,9 +10871,9 @@ async function filesGet() { try { const f = await P('files_state', {}, 15000); i
 function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f && f.n ? f.n + ' 个文件被修改' : ''; }
 async function repairSheet() {
 	const f = await filesGet();
-	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '已删除' : '改过'}</b></div>`;
+	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '已删除' : '已修改'}</b></div>`;
 	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
-	${f.n ? `<p class="muted" style="margin:0 0 8px">面板程序被修改 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '查的' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板程序均为原版' : '未核对 路由器每小时检查一次'}</p>`}
+	${f.n ? `<p class="muted" style="margin:0 0 8px">面板程序被修改 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '检查' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板程序均为原版' : '未核对 路由器每小时检查一次'}</p>`}
 	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">已保存的修改 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''} /etc/claude-mcp/modified/</div>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-go>修复面板</button></div>`,
 	(m, close) => { m.querySelector('[data-go]').onclick = () => { close(null); updStart(false, 'repair'); }; });
@@ -10885,7 +10885,7 @@ async function updStart(noConfirm, channel, vp) {
 	const rep = channel === 'repair';
 	if (!UPD) await updCheck(true);
 	if (rep) { const f = await filesGet(); if (!(await confirmBox('修复面板', '面板程序恢复到 v' + (UPD?.cur || f.ver || '当前版本的') + ' 原版 并重新安装补丁 ' + (f.n ? '\n被修改的文件 ' + filesNames(f.files, 3) + '\n修改过的文件保存到 /etc/claude-mcp/modified/' : '') + '\n设置全部保留 面板断开 10–30 秒 不断网', '开始修复'))) return; }
-	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '？\n网址、密钥、设置全部保留\n面板断开 10–30 秒 不断网', '开始更新'))) return;
+	if (!rep && !noConfirm && !(await confirmBox('一键更新', '更新到 v' + (UPD?.latest || '最新版') + '\n网址、密钥、设置全部保留\n面板断开 10–30 秒 不断网', '开始更新'))) return;
 	// #96 开发者推的版本：告诉官网「主人点了装」，路由器装推的那个版本（照样验签）
 	try { if (vp) { await P('vpush_answer', { id: vp.id, ok: true }, 30000); if (UPD) UPD.vpush = null; } else await P('update_start', channel ? { confirm: 'UPDATE', channel } : { confirm: 'UPDATE' }, 20000); } catch (e) { return toast(e.message, true); }
 	let lost = 0, t0 = Date.now(), fin = false;
@@ -11008,7 +11008,7 @@ function resendTick() {
 	clearInterval(rsTimer);
 	const upd = () => {
 		const l = resendLeft(), bs = document.querySelectorAll('[data-resend]');
-		bs.forEach((b) => { if (b.querySelector('.spin')) return; b.disabled = l > 0; b.textContent = l > 0 ? '重新发送（' + l + ' 秒后）' : '未收到？重新发送'; });
+		bs.forEach((b) => { if (b.querySelector('.spin')) return; b.disabled = l > 0; b.textContent = l > 0 ? '重新发送（' + l + ' 秒后）' : '重新发送'; });
 		if (!l || !bs.length) clearInterval(rsTimer);
 	};
 	rsTimer = setInterval(upd, 1000); upd();
@@ -11026,7 +11026,7 @@ function codeHtml(email) {
 	return `<div class="mpcode"><p class="mphint muted">验证码已发送到 ${esc(s.mail || email || '你的邮箱')} 10 分钟内有效</p>
 	<input class="input nccode" data-code inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" aria-label="验证码">
 	<button class="btn primary" data-ok style="width:100%;margin-top:10px">确认</button>
-	<button class="btn" data-send data-resend style="width:100%;margin-top:8px">未收到？重新发送</button></div>`;
+	<button class="btn" data-send data-resend style="width:100%;margin-top:8px">重新发送</button></div>`;
 }
 // 发验证码：官网没开邮件服务时直接确认（返回 ok）；发出去了返回 sent；出错已经提示过，返回 undefined
 async function sudoSend(btn, want) {
@@ -11689,7 +11689,7 @@ function hubBind() {
 				<p class="muted" style="font-size:12.5px;margin:12px 0 0">已绑定的账号可在官网获取「登录码」 新手机首次打开面板时需要输入一次 还需要登录地址或用「添加新手机」扫码<br>不认识的账号请立即移除</p>`;
 				box.querySelector('[data-copy]').onclick = () => copyText(p.url);
 				box.querySelectorAll('[data-unb]').forEach((b) => (b.onclick = async () => {
-					if (!(await confirmBox('移除账号', '把 ' + b.closest('.kv').firstElementChild.textContent + ' 从这台路由器移除？\n对方的官网账号将不再显示这台路由器', '移除', true))) return;
+					if (!(await confirmBox('移除账号', '把 ' + b.closest('.kv').firstElementChild.textContent + ' 从这台路由器移除\n对方的官网账号将不再显示这台路由器', '移除', true))) return;
 					busy(b, async () => { await P('hub_unbind', { uid: b.dataset.unb }, 30000); toast('已移除'); await draw(); });
 				}));
 			} catch (e) { box.innerHTML = `<div class="notice w">${esc(e.message)}</div>`; }
@@ -12814,7 +12814,7 @@ $('wfGuest').addEventListener('click', async (e) => {
 	if (v === 'lim') return guLimSheet();
 	if (v === 'px') return ocfSetup();
 	if (v === 'off') {
-		if (!(await confirmBox('关闭访客 Wi-Fi？', g.devs ? `连接访客 Wi-Fi 的 ${g.devs} 台设备会断开\n` : g.fixed ? '下次开启时使用相同的密码' : '下次开启时更换新密码', '关闭', true))) return;
+		if (!(await confirmBox('关闭访客 Wi-Fi', g.devs ? `连接访客 Wi-Fi 的 ${g.devs} 台设备会断开\n` : g.fixed ? '下次开启时使用相同的密码' : '下次开启时更换新密码', '关闭', true))) return;
 		return busy(b, async () => { GU.d = await P('guest_set', { on: false }, 20000); guRender(); toast('访客 Wi-Fi 已关闭'); });
 	}
 	if (v === 'ext') {

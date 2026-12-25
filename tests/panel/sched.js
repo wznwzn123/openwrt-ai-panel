@@ -78,7 +78,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		S.d = { ...D0(), owner: false, wifi: { ...D0().wifi, on: true }, sta: true };
 		await page.goto('http://localhost:8180/panel/?p=auto'); await W(1600);
-		ok('子账号：只能看，没有开关和设置', (await page.locator('[data-sch-on]').count()) === 0 && /仅主账号可以设/.test(await page.textContent('#scBox')) && /开着/.test(await page.textContent('#scBox')));
+		ok('子账号：只能看，没有开关和设置', (await page.locator('[data-sch-on]').count()) === 0 && /仅主账号可以设/.test(await page.textContent('#scBox')) && /已开启/.test(await page.textContent('#scBox')));
 		ok('在用无线中继 提示到点不会关', /正在使用无线中继上网 到时间不会关闭/.test(await page.textContent('#scBox')));
 		await ctx.close();
 	}

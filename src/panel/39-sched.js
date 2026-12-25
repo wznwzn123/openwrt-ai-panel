@@ -17,7 +17,7 @@ function schRender() {
 	if (!d || !d.reboot || !d.wifi) { box.innerHTML = ''; return; }
 	const r = d.reboot, w = d.wifi, ro = !d.owner;
 	const chev = mIc('<path d="M9 6l6 6-6 6"/>');
-	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '开着' : '已关闭'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
+	const row = (k, t, on, sub) => `<div class="aur schrow" data-k="sc-${k}" data-sch="${k}"><div class="aurh"><button class="aurb" type="button" ${ro ? 'disabled' : `data-sch-set="${k}"`}><span class="aurn"><b>${t.replace('Wi-Fi', '<span class="nw">Wi-Fi</span>')}</b><span class="aust2">${esc(sub)}</span></span>${ro ? '' : `<i class="auchev" aria-hidden="true">${chev}</i>`}</button>${ro ? `<span class="pill">${on ? '已开启' : '已关闭'}</span>` : `<label class="sw"><input type="checkbox" data-sch-on="${k}"${on ? ' checked' : ''} aria-label="${t}"><i></i></label>`}</div></div>`;
 	box.innerHTML = `<div class="sectitle"><b>定时</b>${ro ? '<span class="muted auro">仅主账号可以设</span>' : ''}</div><section class="card aulst">
 		${row('reboot', '定时重启', r.on, r.on ? schDays(r.days) + ' ' + r.at : '已关闭')}
 		${row('wifi', '定时关 Wi-Fi', w.on, w.on ? schDays(w.days) + ' ' + w.off + ' 关 ' + w.on_at + ' 开' : '已关闭')}

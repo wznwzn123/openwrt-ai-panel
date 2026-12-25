@@ -404,7 +404,7 @@ $('wfGuest').addEventListener('click', async (e) => {
 	if (v === 'lim') return guLimSheet();
 	if (v === 'px') return ocfSetup();
 	if (v === 'off') {
-		if (!(await confirmBox('关闭访客 Wi-Fi？', g.devs ? `连接访客 Wi-Fi 的 ${g.devs} 台设备会断开\n` : g.fixed ? '下次开启时使用相同的密码' : '下次开启时更换新密码', '关闭', true))) return;
+		if (!(await confirmBox('关闭访客 Wi-Fi', g.devs ? `连接访客 Wi-Fi 的 ${g.devs} 台设备会断开\n` : g.fixed ? '下次开启时使用相同的密码' : '下次开启时更换新密码', '关闭', true))) return;
 		return busy(b, async () => { GU.d = await P('guest_set', { on: false }, 20000); guRender(); toast('访客 Wi-Fi 已关闭'); });
 	}
 	if (v === 'ext') {
