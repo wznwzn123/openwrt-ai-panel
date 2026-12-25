@@ -2536,7 +2536,7 @@ function mpKeysHtml() {
 }
 // 已登录的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
-	return `<div class="mp-sub">已登录的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启前')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
+	return `<div class="mp-sub">已登录的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : d.kind === 'api' ? ' 新建' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启前')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
 		${dl && dl.length > 1 ? '<button class="btn sm danger" data-mp="drmall" style="width:100%;margin-top:6px">移除其他全部手机</button>' : ''}</section>
 		<p class="mp-note" style="text-align:left;margin:7px 4px 0!important">${note}</p>`;
 }
@@ -2979,11 +2979,11 @@ const AIQ = { on: true, at: 0, busy: false, all: '' };
 window.addEventListener('cmcp-sudo', () => { if (AIQ.all) setTimeout(() => aiCheck(true), 600); });
 // 查一下有没有 AI 在等确认的请求：打开面板、回到面板（含窗口拿回焦点）、点了推送时查；开着的时候「危险操作要确认」才每 8 秒查一次
 async function aiCheck(force) {
-	if (!token || LK.on || AIQ.busy || store.get('rp_ai') !== '1' || !canPerm('net')) return;
+	if (!token || LK.on || AIQ.busy || (store.get('rp_ai') !== '1' && store.get('rp_api') !== '1') || !canPerm('net')) return;
 	if (!force && (!(AIQ.on || (AX.on && Date.now() - AX.at < 6e5)) || document.hidden || document.querySelector('.modal'))) return;
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
-	AIQ.on = !!(r && r.ai && (r.mode === 'ask' || r.net));
+	AIQ.on = !!(r && (r.api || (r.ai && (r.mode === 'ask' || r.net))));
 	if (r && r.net) aiNet(r.net);
 	// 点了「始终允许全部」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
 	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
@@ -2993,14 +2993,15 @@ function aiAskBox(x, n) {
 	if (x.k === 'web') return axWebBox(x);
 	// 12/06：命令会读到这台路由器的密钥时，路由器在 detail 第一行写「会读到密钥：…」，这里拿出来标红放在最上面
 	const sec = (x.detail || '').startsWith('会读取密钥 ') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
+	const oa = x.k === 'api'; // 6.7 开放 API 来的：每次单独允许，没有「始终允许」
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));
 	const mmss = () => Math.floor(left() / 60) + ':' + String(left() % 60).padStart(2, '0');
-	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC.aic[0]}</svg></div><h3>AI 请求 ${esc(x.title)}</h3>
-	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
+	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(oa ? NAV_IC.openapi : NAV_IC.aic)[0]}</svg></div><h3>${oa ? '「' + esc(x.from) + '」请求' : 'AI 请求 '}${esc(x.title)}</h3>
+	<p class="muted" style="margin:6px 0 0;line-height:1.65">${oa ? '来自开放 API' : x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
 	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
-	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝<br>并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
-	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
+	<div class="notice" style="margin-top:10px;text-align:left">${oa ? '不是你的程序发出的请求 请拒绝<br>并在「工具 → 开放 API」中删除密钥' : x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝<br>并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
+	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${!oa && (x.pt || ME_ROLE.role !== 'sub') ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${!oa && (x.pt || ME_ROLE.role !== 'sub') ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
 	(m, close) => {
 		m.dataset.lock = '1';
 		const t = setInterval(() => { const el = m.querySelector('[data-left]'); if (!el || !el.isConnected) return clearInterval(t); el.textContent = mmss(); if (!left()) { clearInterval(t); toast('请求已过期', true); close(null); } }, 1000);
@@ -3024,7 +3025,7 @@ function aiAskBox(x, n) {
 			}
 			if (!m.isConnected || m.classList.contains('closing')) return;
 			busy(b, async () => {
-			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
+			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : oa && ok ? (r && r.msg) || '已允许' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
 			catch (e) {
 				// 验证过期了：再去验证一次，请求还在
 				if (all && /确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证已过期 请重新验证', true); go('me'); return; }

@@ -1236,6 +1236,10 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 #splBody .splrow{width:100%;text-align:left;gap:10px;align-items:center}#splBody .splrow .pill{flex:none;display:block;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#splBody .splrow .pill.on{color:var(--blue,#0a84ff)}#splBody .splpend{display:flex;align-items:center;gap:10px;justify-content:space-between}#splBody .splpend span{flex:1;min-width:0}/* 用户 11/27：分流四个分类等分一行；软件、网站页顶上的按钮；学习模式的勾选 */#splBody .spltabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0 0;padding:3px;border-radius:13px;background:var(--fill)}#splBody .spltabs button{min-width:0;height:34px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}#splBody .spltabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}#splBody .spltabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}#splBody .spltop{margin:12px 0 0}.spltag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;vertical-align:1px;color:var(--muted);background:var(--fill)}#splBody .spltop.one{grid-template-columns:1fr}.splchk{cursor:pointer;gap:12px}.splchk input{flex:none;width:20px;height:20px;accent-color:var(--brand)}.splchk>span{flex:1;min-width:0}.modal textarea.input{width:100%;resize:vertical;font:inherit;line-height:1.5}.splopts .mact{width:100%}.splopts .mact>span:first-child{flex:1;min-width:0}.splck{flex:none;color:var(--blue,#0a84ff);font-weight:700}/* 用户 11/28：覆写里你自己写的规则、跟分流撞了的提示、订阅合集里的节点灰掉 */.spltag.own{color:var(--warnt);background:var(--wsoft)}.splov{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--warnt)}.file b.splnm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;min-width:0;overflow:visible}.splnm>span:first-child{flex:0 1 auto;min-width:0}.splnm .spltag{flex:none;margin-left:0}.splown{display:grid;gap:8px;font-size:14px}.splown>div{display:flex;gap:12px;align-items:baseline}.splown>div>span:first-child{flex:none;width:2.5em}.splown>div>span:last-child{flex:1;min-width:0}/* 识别软件：搜索框、收起的分组（系统后台、直连的 IP）、只看不能点的行（用户 11/28） */.modal .splq{margin:0 0 10px}#splBody .splq{margin-top:12px}.splgt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}.splgt::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 2px 0;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .2s}.splgt>span:first-child{flex:1}.splfold.shut .splgt::after{transform:rotate(-45deg)}.splfold.shut .mlist{display:none}.splro{cursor:default}.splro:active{background:none}.splipn{margin:2px 2px 8px;font-size:12.5px;line-height:1.45;text-wrap:pretty}[data-ls]{text-wrap:pretty}.splraw{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--fill);font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 .subflow .mact{cursor:default;gap:10px}.subflow .mact>span:first-child{flex:1;min-width:0}.subflow .pill.w{flex:none;color:var(--orange,#ff9500)}
 /* 第 36 项：远程页面 */
+#oaBody>.sectitle:first-child{margin-top:4px}#oaBody .sectitle{display:flex;align-items:baseline;gap:8px}#oaBody .sectitle .muted{font-size:12.5px;font-weight:400}#oaBody .oakv{gap:10px;align-items:center}#oaBody .oakv>span:first-child{flex:none;color:var(--muted)}#oaBody .oakv>.mono{flex:1;min-width:0;font-size:12.5px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#oaBody .oakv .btn{flex:none}#oaBody .oakv:last-child{border-bottom:0}.oabad{color:var(--dangert)}
+.oaseg{display:grid;grid-template-columns:1fr 1fr;margin:0;overflow:visible}.oaseg .chip{text-align:center}.oakey{background:var(--fill,rgba(120,120,128,.12));border-radius:12px;padding:12px 14px;user-select:text;-webkit-user-select:text}.oakey .muted{font-size:12.5px;margin-bottom:4px}.oakey .mono{font-size:13.5px;line-height:1.6;word-break:break-all}
+.oaguide{user-select:text;-webkit-user-select:text}.oaeg{margin:0 0 10px}.oaol{margin:0;padding:0;list-style:none;counter-reset:oa}.oaol>li{counter-increment:oa;position:relative;padding:0 0 14px 32px;line-height:1.65;text-wrap:pretty}.oaol>li::before{content:counter(oa);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--fill,rgba(120,120,128,.16));font-size:12.5px;font-weight:600;line-height:22px;text-align:center}.oaguide code,.oacmd code{font:12.5px/1.4 ui-monospace,monospace;background:var(--fill,rgba(120,120,128,.14));border-radius:6px;padding:2px 6px;word-break:break-all}
+.oacode{display:flex;align-items:center;gap:8px;margin-top:8px;background:var(--fill,rgba(120,120,128,.12));border-radius:10px;padding:8px 8px 8px 12px}.oacode pre{flex:1;min-width:0;margin:0;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all}.oacode .btn{flex:none}.oaerr>div,.oacmd>div{display:flex;gap:12px;padding:9px 0;border-bottom:.5px solid var(--line);line-height:1.5}.oaerr>div:last-child,.oacmd>div:last-child{border-bottom:0}.oaerr b{flex:none;width:7em;font-weight:500}.oaerr span,.oacmd span{flex:1;min-width:0;color:var(--muted)}.oacmd>div{align-items:center;justify-content:space-between}.oacmd span{text-align:right}
 #xpBody .xprow{gap:8px;align-items:center}#xpBody .xprow .muted,#xpBody .xprow b{white-space:nowrap}#xpBody>.sectitle:first-child{margin-top:4px}#xpBody .xprow .btn{flex:none}#xpBody .xpcur{display:flex;align-items:center;gap:10px}#xpBody .xpcur span{flex:1;min-width:0}
 /* 6.0 横幅公告 */
 /* 横幅公告（用户 11/27）：手持喇叭 + 一行滚动字幕，没底色的一行（用户选 C）；没有按钮，点整条看全文；内容一直滚（减少动态效果时不滚，最多两行） */.annbar{display:flex;align-items:center;gap:8px;margin:-10px 18px 12px;height:28px;padding:0 2px;font-size:13px;line-height:28px;color:var(--muted);background:none;cursor:default;-webkit-tap-highlight-color:transparent}.annbar.go{cursor:pointer}.annbar.hidden{display:none}.annbar .abi{flex:none;width:17px;height:17px;color:var(--brand)}.annbar .abv{flex:1;min-width:0;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 10px),transparent);mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 10px),transparent)}.annbar .abt{display:inline-block;padding-left:2px}.annbar.roll .abt{animation:abRoll var(--abd,12s) linear infinite}.annbar.roll .abt>span+span{padding-left:48px}.annbar:not(.roll) .abt>span+span{display:none}@keyframes abRoll{from{transform:translateX(0)}to{transform:translateX(var(--abx,-50%))}}@media(prefers-reduced-motion:reduce){.annbar{height:auto;line-height:1.5;padding-top:4px;padding-bottom:4px}.annbar .abv{white-space:normal;-webkit-mask-image:none;mask-image:none}.annbar .abt>span+span{display:none}.annbar.roll .abt{animation:none}.annbar .abt>span:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
@@ -2096,6 +2100,9 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 <section class="page" id="p-wg">
 	<div id="wgBody"><section class="card empty">读取中…</section></div>
 </section>
+<section class="page" id="p-openapi">
+	<div id="oaBody"><section class="card empty">读取中…</section></div>
+</section>
 <section class="page" id="p-move">
 	<div id="mvBody"><section class="card empty">读取中…</section></div>
 </section>
@@ -2215,7 +2222,7 @@ const pxAct = () => !PXS ? { id: 'openclash', name: 'OpenClash', kind: 'clash', 
 const pxOC = () => pxAct()?.id === 'openclash';
 // 侧边栏：只显示用得上的页面（oc = 只有 OpenClash 有；clash = OpenClash / Nikki 都有）
 // 5.2 子账号：主账号没给的功能不显示（路由器那边也会挡）
-const PAGE_PERM = { usage: 'usage', wg: 'owner', move: 'owner', xpage: 'owner', split: 'proxy', fwup: 'owner', svcsw: 'owner', oaf: 'parent', wisp: 'net', lanset: 'net', wan: 'net', store: 'sys', pf: 'net', lfull: 'net', wifi: 'net', apps: 'sys', ndiag: 'sys', term: 'owner', files: 'owner', cbk: 'owner', auto: 'sys', slog: 'sys', proc: 'sys', cfg: 'proxy', nkcfg: 'proxy', ow: 'proxy', set: 'proxy', chat: 'msg', myfb: 'msg' };
+const PAGE_PERM = { usage: 'usage', openapi: 'owner', wg: 'owner', move: 'owner', xpage: 'owner', split: 'proxy', fwup: 'owner', svcsw: 'owner', oaf: 'parent', wisp: 'net', lanset: 'net', wan: 'net', store: 'sys', pf: 'net', lfull: 'net', wifi: 'net', apps: 'sys', ndiag: 'sys', term: 'owner', files: 'owner', cbk: 'owner', auto: 'sys', slog: 'sys', proc: 'sys', cfg: 'proxy', nkcfg: 'proxy', ow: 'proxy', set: 'proxy', chat: 'msg', myfb: 'msg' };
 let ME_ROLE = (() => { try { return JSON.parse(localStorage.getItem('rp_role') || 'null') || { role: 'owner', perms: [] }; } catch (e) { return { role: 'owner', perms: [] }; } })();
 function canPerm(g) { return ME_ROLE.role !== 'sub' || (!!g && g !== 'owner' && (ME_ROLE.perms || []).includes(g)); }
 function canPage(p) { if (ME_ROLE.role !== 'sub') return true; const g = /^k:/.test(p || '') ? 'net' : PAGE_PERM[p]; return !g || canPerm(g); }
@@ -2909,7 +2916,7 @@ function watchJobs(onDone) {
 }
 
 /* ---------- 页面切换 ---------- */
-const TITLES = { aic: 'AI 助手', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', move: '切换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
+const TITLES = { aic: 'AI 助手', usage: '上网统计', nksub: 'Nikki 订阅', nkcfg: 'Nikki 配置文件', wg: '加密通道', openapi: '开放 API', move: '切换路由器', xpage: '远程页面', split: '分流', fwup: '固件升级', svcsw: '常用服务', oaf: '应用过滤', wisp: '无线中继', lanset: '局域网设置', wan: '上网设置', store: '软件中心', pf: '端口转发', mon: '实时监控', ndiag: '网络诊断', lfull: '完整原版后台', me: '我的主页', main: '首页', home: '概览', proxy: '节点', subs: '配置订阅', cfg: '配置文件', ow: '覆写设置', rules: '规则', set: '插件设置', log: 'OpenClash 日志', dev: '设备', wifi: 'Wi-Fi', black: '不走代理', conn: '连接', traf: '流量统计', speed: '网速测试', cbk: '云端备份', wd: '断线记录', auto: '特色功能', term: '终端', files: '文件管理', more: '系统操作', slog: '系统日志', proc: '进程', apps: '应用管理', myfb: '我的反馈', notice: '通知', chat: '实时联系开发者' };
 /* 侧边栏目录：{p} 是面板自己的页面；[路径, 名称] 是在面板里打开的 Kwrt 原版页面；kids 是可展开的下一级 */
 // 首页：不归任何分类，放在最上面
 const NAV_TOP = { p: 'main', i: '⌂', t: '首页' };
@@ -2994,6 +3001,7 @@ const NAV = [
 		{ p: 'lfull', i: '⧉', t: '完整原版后台' },
 		{ p: 'wg', i: '⛨', t: '加密通道', kw: 'wireguard wg vpn 回家 连回家 在外面 nas 监控 摄像头 视频 大文件 局域网' },
 		{ p: 'xpage', i: '⧉', t: '远程页面', kw: 'openclash 控制面板 dashboard yacd metacubexd adguard 网页终端 ttyd docker 其他端口 在外面打开' },
+		{ p: 'openapi', i: '⌘', t: '开放 API', kw: 'api 接口 密钥 智能家居 米家 小爱 home assistant ha homekit 快捷指令 siri 自动化 脚本 桌面按钮 联动' },
 		['admin/quickstart', 'LuCI 首页', '⌂'],
 	] },
 	{ g: '消息与帮助', items: [
@@ -3109,6 +3117,7 @@ NAV_IC.wifi = ['<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 
 // 6.0 第 24、25、22 项：上网设置、局域网设置、无线中继
 NAV_IC.oaf = ['<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>', '#ff9500'];
 NAV_IC.xpage = ['<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M14 13h4M14 16h2"/><circle cx="6" cy="6.5" r=".6"/>', '#ff9500'];
+NAV_IC.openapi = ['<path d="M9 7V3.5M15 7V3.5M7 7h10v4a5 5 0 0 1-10 0zM12 16v4.5"/>', '#34c759'];
 NAV_IC.split = ['<path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6M18 3v4M6 21v-2"/><circle cx="18" cy="9" r="2"/>', '#af52de'];
 NAV_IC.wg = ['<path d="M12 3 5 6v5c0 4.5 3 8.3 7 9.5 4-1.2 7-5 7-9.5V6z"/><path d="M9.5 12.5 11 14l3.5-3.5"/>', '#30b0c7'];
 NAV_IC.move = ['<rect x="2.5" y="7" width="7" height="10" rx="1.5"/><rect x="14.5" y="7" width="7" height="10" rx="1.5"/><path d="M10.5 10h3M12 8.5l1.5 1.5L12 11.5M13.5 14h-3M12 12.5 10.5 14l1.5 1.5"/>', '#5856d6'];
@@ -6390,7 +6399,7 @@ function flipRows(box, sel, key) {
    读失败马上放回原来的「读取中…」，12 秒还没换掉也放回去 ---------- */
 const SK = { mTop: ['mtop', 3, () => !MH.statsAt && !store.get('rp_mstats')], dvList: ['dev', 4], cnList: ['row', 7], stList: ['row', 7], apList: ['row', 7], tfBody: ['sec', 5], usBody: ['sec', 5], ntList: ['card', 2], wfBody: ['card', 2], meBox: ['card', 2], ofBody: ['card', 1], wdBody: ['card', 2], blBody: ['card', 2], dyCard: ['line', 2], pushCard: ['line', 2],
 	// 12/01 整体检查补上的（用户「看哪里的动画没补到」）：打开时只写「读取中…」的页面
-	ppList: ['row', 5], pfList: ['row', 4], myfbList: ['card', 2], stBody: ['card', 2], bkBody: ['card', 2], auCard: ['card', 2], wanSt: ['line', 2], wsSt: ['line', 2], lsBody: ['card', 2], xpBody: ['card', 2], splBody: ['card', 2], fwBody: ['card', 2], wgBody: ['card', 2], mvBody: ['card', 2], ssBody: ['card', 2] };
+	ppList: ['row', 5], pfList: ['row', 4], myfbList: ['card', 2], stBody: ['card', 2], bkBody: ['card', 2], auCard: ['card', 2], wanSt: ['line', 2], wsSt: ['line', 2], lsBody: ['card', 2], xpBody: ['card', 2], splBody: ['card', 2], fwBody: ['card', 2], wgBody: ['card', 2], oaBody: ['card', 2], mvBody: ['card', 2], ssBody: ['card', 2] };
 const skRow = () => '<div class="file skel"><div style="flex:1;min-width:0"><b class="sk">占位的名字一行</b><span class="sub sk" style="display:block;font-size:12.5px;margin-top:3px">占位的一行说明文字</span></div><span class="pill sk">占位</span></div>';
 const skCard = () => '<section class="card skel"><b class="sk" style="font-size:17px">占位的标题</b><span class="sk" style="margin-top:10px">占位的一行说明文字比较长一些</span><span class="sk" style="margin-top:8px">占位的一行说明</span><span class="sk" style="margin-top:8px">占位的一行说明文字</span></section>';
 const skDev = () => '<article class="card dvcard skel"><div class="dvtop"><span class="dvic sk"></span><div class="dvmain"><b class="dvname sk">占位的设备名</b><div class="sub dvaddr"><span class="sk">192.168.1.100</span></div><div class="sub sk" style="font-size:12px">已在线 3 小时</div></div><span class="pill sk">在线</span></div><div class="rowbtns"><span class="btn sm sk">暂停上网</span><span class="btn sm sk">更多</span></div></article>';
@@ -7360,6 +7369,173 @@ $('ofBody').addEventListener('change', async (e) => {
 	const on = e.target.checked;
 	if (!on && !(await confirmBox('关闭应用过滤', '所有规则停止拦截', '关闭', true))) { e.target.checked = true; return; }
 	try { OF.d = await P('oaf_switch', { on }); ofRender(); toast(on ? '已开启应用过滤' : '已关闭应用过滤'); } catch (er) { e.target.checked = !on; toast(er.message, true); }
+});
+/* ---------- 6.7 第 13 项：开放 API ----------
+ * 给 Home Assistant、手机快捷指令、自己写的程序用的密钥（路由器那边 src/mcp/57-openapi.uc）。仅主账号可以用。
+ * 新建和放宽权限要先验证身份；密钥只显示这一次，教程里的配置当场填好地址和密钥给他复制。 */
+const OA = { d: null, all: false };
+const OA_DOC = 'https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/open-api.md';
+async function loadOpenapi() {
+	const [d] = await Promise.all([P('api_get'), OA.devs ? null : P('devices').then((r) => { OA.devs = r.devices || []; }).catch(() => {})]);
+	OA.d = d;
+	setStatus(true, '在线');
+	oaRender();
+}
+// 地址：家里的由路由器给；在外面用的就是现在打开面板的这个网址（在家用 http 打开的时候没有）
+const oaOut = () => (location.protocol === 'https:' ? location.origin + '/cgi-bin/mcp/api' : '');
+const oaUrl = (k) => (k && k.lan ? OA.d.lan || oaOut() : oaOut() || OA.d.lan || '');
+const oaCan = (k) => (k.ctl ? '可以操作' : '仅查看') + (k.lan ? ' · 仅在家' : '');
+const OA_GUIDES = [['ha', 'Home Assistant'], ['ios', 'iPhone 快捷指令'], ['and', '安卓桌面按钮'], ['cmd', '全部命令']];
+const oaAddr = (t, v) => `<div class="kv oakv"><span>${t}</span><span class="mono">${esc(v)}</span><button class="btn sm" type="button" data-oac="${esc(v)}">复制</button></div>`;
+function oaLog(l) {
+	return l.map((x) => `<div class="file oalog"><div style="flex:1;min-width:0"><b class="ell${x.bad ? ' oabad' : ''}" style="display:block">${esc(x.m)}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.n)} · ${esc(agoSec(x.t))}</span></div></div>`).join('');
+}
+function oaRender() {
+	const d = OA.d;
+	if (!d) return;
+	const ks = d.keys || [], log = d.log || [], out = oaOut();
+	let h = `<div class="sectitle"><b>密钥</b>${ks.length ? `<span class="muted">${ks.length} / ${d.max}</span>` : ''}</div><section class="card list">${ks.length ? ks.map((k) => `<button class="file oarow" type="button" data-oak="${esc(k.id)}"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(k.name)}</b><span class="muted ell" style="display:block;font-size:12.5px">${oaCan(k)} · ${k.seen ? esc(agoSec(k.seen)) + '使用' : '未使用'}</span></div><span class="muted">›</span></button>`).join('') : '<div class="empty">暂无密钥</div>'}</section>
+		<button class="btn${ks.length ? '' : ' primary'}" id="oaAdd" type="button" style="width:100%;margin-top:12px"${ks.length >= d.max ? ' disabled' : ''}>新建密钥</button>`;
+	if (ks.length) h += `<div class="sectitle"><b>地址</b></div><section class="card aucard">${d.lan ? oaAddr('家里', d.lan) : ''}${out ? oaAddr('外面', out) : ''}</section>`;
+	h += `<div class="sectitle"><b>教程</b></div><section class="card list">${OA_GUIDES.map(([k, t]) => `<button class="file" type="button" data-oag="${k}"><div><b>${t}</b></div><span class="muted">›</span></button>`).join('')}</section>`;
+	if (log.length) h += `<div class="sectitle"><b>最近操作</b></div><section class="card list">${oaLog(OA.all ? log : log.slice(0, 5))}</section>${log.length > 5 && !OA.all ? '<button class="btn" id="oaMore" type="button" style="width:100%;margin-top:12px">查看全部</button>' : ''}`;
+	$('oaBody').innerHTML = h;
+}
+const oaSeg = (k, on, a, b) => `<div class="chips oaseg" data-oas="${k}"><button type="button" class="chip${on ? '' : ' on'}" data-v2="0">${a}</button><button type="button" class="chip${on ? ' on' : ''}" data-v2="1">${b}</button></div>`;
+const oaSegOn = (m, k) => { const x = m.querySelector(`[data-oas="${k}"] .chip.on`); return !!x && x.dataset.v2 === '1'; };
+function oaSegBind(m, fn) {
+	m.querySelectorAll('[data-oas]').forEach((g) => g.querySelectorAll('.chip').forEach((c) => (c.onclick = () => {
+		if (c.classList.contains('on')) return;
+		if (fn) return fn(g.dataset.oas, c.dataset.v2 === '1', c);
+		g.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c));
+	})));
+}
+// 验证身份：托管版发验证码，自建版去「我的主页」输后台密码（敏感信息只有那一个入口）
+async function oaSudo(why) {
+	if (isHosted()) return needSudo(why);
+	if (!sudoOn()) { toast('请先在「我的主页 → 敏感信息」中验证身份', true); go('me'); return null; }
+	return SUDO.tok;
+}
+async function oaNew() {
+	const local = edNow() === 'local';
+	const v = await modal(`<h3>新建密钥</h3>
+		<div class="fld"><div class="lb"><b>名称</b></div><div class="ctl"><input class="input" data-a="name" maxlength="20" placeholder="Home Assistant" autocomplete="off"></div></div>
+		<div class="fld"><div class="lb"><b>权限</b></div><div class="ctl">${oaSeg('ctl', false, '仅查看', '可以操作')}</div></div>
+		${local ? '' : `<div class="fld"><div class="lb"><b>使用范围</b></div><div class="ctl">${oaSeg('lan', false, '在家和在外', '仅在家')}</div></div>`}
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-ok>下一步</button></div>`,
+	(m, close) => {
+		const i = m.querySelector('[data-a="name"]'); setTimeout(() => i.focus(), 60); oaSegBind(m);
+		m.querySelector('[data-ok]').onclick = () => (i.value.trim() ? close({ name: i.value.trim(), ctl: oaSegOn(m, 'ctl'), lan: oaSegOn(m, 'lan') }) : i.focus());
+	});
+	if (!v || typeof v !== 'object') return;
+	const tok = await oaSudo('新建密钥前需要验证身份');
+	if (!tok) return;
+	let r;
+	try { r = await P('api_new', { ...v, sudo: tok }, 20000); }
+	catch (e) { if (/先验证身份/.test(e.message)) sudoSet(null); return toast(e.message, true); }
+	OA.d = r; oaRender(); if (v.ctl) store.set('rp_api', '1');
+	oaKey(r, v);
+}
+// 刚建好：密钥只在这里出现一次。复制的是整段「Bearer 密钥」，少一步拼空格
+function oaKey(r, v) {
+	const au = 'Bearer ' + r.key;
+	modal(`<div class="sheethead"><h3>${esc(r.name)}</h3><button class="btn sm" data-v="close">完成</button></div>
+		<div class="notice w" style="margin:0 0 10px">密钥仅显示一次 关闭后无法再次查看</div>
+		<div class="oakey"><div class="muted">Authorization</div><div class="mono">${esc(au)}</div></div>
+		<div class="btngrid" style="margin:12px 0 0"><button class="btn primary" type="button" data-oac="${esc(au)}">复制密钥</button><button class="btn" type="button" data-oac="${esc(oaUrl(v))}">复制地址</button></div>
+		<div class="subhd">用在哪里</div><section class="card list" style="margin:0">${OA_GUIDES.slice(0, 3).map(([k, t]) => `<button class="file" type="button" data-oag="${k}"><div><b>${t}</b></div><span class="muted">›</span></button>`).join('')}</section>`,
+	(m) => oaBind(m, { ...v, au }));
+}
+// 弹窗里的复制和教程按钮（页面上的由 oaBody 自己接）
+function oaBind(m, k) {
+	m.querySelectorAll('[data-oac]').forEach((b) => (b.onclick = () => copyText(b.dataset.oac)));
+	m.querySelectorAll('[data-oag]').forEach((b) => (b.onclick = () => oaGuide(b.dataset.oag, k)));
+	const h = m.querySelector('[data-oaha]'); if (h) h.onclick = () => oaHaPick(k);
+}
+const oaStep = (l) => `<ol class="oaol">${l.map((x) => `<li>${x}</li>`).join('')}</ol>`;
+const oaErr = (l) => `<div class="subhd">出错时</div><div class="oaerr">${l.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>`;
+const oaCode = (t) => `<div class="oacode"><pre class="mono">${esc(t)}</pre><button class="btn sm" type="button" data-oac="${esc(t)}">复制</button></div>`;
+function oaGuide(g, k) {
+	const u = oaUrl(k), au = (k && k.au) || 'Bearer 密钥', t = OA_GUIDES.find((x) => x[0] === g)[1], dv = (OA.devs || []).find((x) => x.name && !x.me) || {}, dn = dv.name || '孩子平板';
+	const E401 = ['返回 401', '密钥错误或已删除 重新新建一把'], E403 = ['返回 403', '密钥仅可查看 或仅限在家使用'], ENO = ['没有找到设备', '名称需要与「设备」页面显示的一致'];
+	const need = k && !k.ctl ? '<div class="notice w" style="margin:0 0 10px">这把密钥仅可查看 暂停上网需要「可以操作」的密钥</div>' : '';
+	const body = JSON.stringify({ device: dn, minutes: 60 });
+	let h = '';
+	if (g === 'ha') h = `<div class="subhd">准备</div>${oaStep(['Home Assistant 装在 NAS、旧电脑或小主机上 需要约 2 GB 内存', '灯、空调先接进 Home Assistant 小米设备用官方插件「Xiaomi Home」 登录小米账号后自动出现'])}
+		<div class="subhd">连接路由器</div><button class="btn primary" type="button" data-oaha style="width:100%;margin-bottom:10px">复制 Home Assistant 配置</button>
+		${oaStep(['打开 Home Assistant 的 <code>configuration.yaml</code> 粘贴到最后', '「开发者工具 → YAML」点「检查配置」 没有报错后重新启动', '「设置 → 设备与服务 → 实体」搜索「路由器」 能看到在线设备数量即为成功'])}
+		<div class="subhd">到家开灯</div>${oaStep(['「设置 → 自动化与场景 → 创建自动化」', '触发条件选实体「…在家」 从「关闭」变为「打开」', '动作选要打开的灯 保存', '离家关灯时 触发条件的「持续时间」填 5 分钟'])}
+		${oaErr([['实体不可用', 'Home Assistant 与路由器需要在同一个网络'], E401, E403, ['一直不在家', '手机的「私有 Wi-Fi 地址」选「固定」']])}`;
+	else if (g === 'ios') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['打开「快捷指令」App 点右上角「+」 添加「获取 URL 内容」', `URL 粘贴${oaCode(u + '/pause')}`, '点展开箭头 「方法」选 POST', `「头部」点「添加新头部」 键填 <code>Authorization</code> 文本粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `「请求体」选 JSON 添加两个字段<br>文本 <code>device</code> 填「${esc(dn)}」<br>数字 <code>minutes</code> 填 60`, '点运行 返回「已暂停」即为成功', '点「共享 → 添加到主屏幕」'])}${oaErr([E401, E403, ENO])}`;
+	else if (g === 'and') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['安装免费的「HTTP Shortcuts」App 新建「HTTP 快捷方式」', `方法选 POST URL 粘贴${oaCode(u + '/pause')}`, `请求头添加 <code>Authorization</code> 值粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `请求体类型填 <code>application/json</code> 内容粘贴${oaCode(body)}`, '保存后点一次 返回「已暂停」即为成功', '长按它 选择放到桌面'])}${oaErr([E401, E403, ENO])}`;
+	else {
+		const G = [['read', '查看'], ['ctl', '操作'], ['ask', '需要在手机上允许']];
+		h = G.map(([x, n]) => `<div class="subhd">${n}</div><div class="oacmd">${(OA.d.cmds || []).filter((c) => c.k === x).map((c) => `<div><code>${esc(c.n)}</code><span>${esc(c.t)}</span></div>`).join('')}</div>`).join('') + `<a class="btn" href="${OA_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:14px">查看参数和返回内容</a>`;
+	}
+	modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="oaguide">${h}</div>`, (m) => oaBind(m, k));
+}
+/* Home Assistant 配置：选好要判断「在不在家」的手机，地址、密钥、设备都填好再给他复制 */
+const oaYq = (s) => String(s).replace(/["\\\n\r]/g, '').trim();
+function oaYaml(k, devs) {
+	const u = (OA.d.lan && !(k && k.out) ? OA.d.lan : oaUrl(k)), au = (k && k.au) || 'Bearer 密钥', H = `    headers:\n      Authorization: "${au}"\n`;
+	let y = `rest:\n  - resource: "${u}/status"\n${H}    scan_interval: 60\n    timeout: 30\n    sensor:\n      - name: "路由器在线设备"\n        value_template: "{{ value_json.online }}"\n        unit_of_measurement: "台"\n      - name: "路由器温度"\n        value_template: "{{ value_json.temp }}"\n        unit_of_measurement: "°C"\n    binary_sensor:\n      - name: "路由器宽带"\n        value_template: "{{ value_json.wan }}"\n        device_class: connectivity\n`;
+	if (devs.length) y += `  - resource: "${u}/devices"\n${H}    scan_interval: 30\n    timeout: 30\n    binary_sensor:\n` + devs.map((d) => `      - name: "${oaYq(d.name || d.mac)}在家"\n        value_template: "{{ value_json.devices | selectattr('mac', 'eq', '${d.mac}') | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n`).join('');
+	if (!k || k.ctl) y += `\nrest_command:\n  router:\n    url: "${u}/{{ cmd }}"\n    method: post\n${H}    content_type: "application/json"\n    payload: "{{ args | default({}) | to_json }}"\n    timeout: 30\n`;
+	return y;
+}
+async function oaHaPick(k) {
+	const c = (OA.devs || []).filter((x) => x.mac && x.name).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
+	const v = await modal(`<div class="sheethead"><h3>选择要判断是否在家的手机</h3><button class="btn sm" data-v="close">取消</button></div>
+		<div class="wgpick">${c.length ? c.map((x, i) => `<label class="kv aswon"><span class="ell"><b>${esc(x.name)}</b><span class="muted">${x.online ? '在线' : '离线'}</span></span><span class="sw"><input type="checkbox" data-i="${i}" aria-label="${esc(x.name)}"><i></i></span></label>`).join('') : '<div class="empty">暂无设备</div>'}</div>
+		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn primary" data-ok>复制配置</button></div>`,
+	(m, close) => { m.querySelector('[data-ok]').onclick = () => close([...m.querySelectorAll('[data-i]:checked')].map((x) => c[+x.dataset.i])); });
+	if (Array.isArray(v)) copyText(oaYaml(k, v));
+}
+async function oaSet(k, body, why) {
+	let tok;
+	if (why) { tok = await oaSudo(why); if (!tok) return false; }
+	try { OA.d = await P('api_set', { id: k.id, ...body, sudo: tok }, 20000); }
+	catch (e) { if (/先验证身份/.test(e.message)) sudoSet(null); toast(e.message, true); return false; }
+	if (body.ctl) store.set('rp_api', '1');
+	oaRender(); return true;
+}
+function oaEdit(id) {
+	const k = OA.d.keys.find((x) => x.id === id); if (!k) return;
+	const log = (OA.d.log || []).filter((x) => x.k === id).slice(0, 5), local = edNow() === 'local';
+	modal(`<div class="sheethead"><h3>${esc(k.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+		<div class="fld"><div class="lb"><b>权限</b></div><div class="ctl">${oaSeg('ctl', k.ctl, '仅查看', '可以操作')}</div></div>
+		${local ? '' : `<div class="fld"><div class="lb"><b>使用范围</b></div><div class="ctl">${oaSeg('lan', k.lan, '在家和在外', '仅在家')}</div></div>`}
+		<div class="kv"><span>新建时间</span><span>${ymdhm(k.at * 1000)}</span></div><div class="kv"><span>最近使用</span><span>${k.seen ? esc(agoSec(k.seen)) : '未使用'}</span></div>
+		${log.length ? `<div class="subhd">最近操作</div><section class="card list" style="margin:0">${oaLog(log)}</section>` : ''}
+		<div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-oar>重命名</button><button class="btn danger" type="button" data-oax>删除</button></div>`,
+	(m, close) => {
+		oaSegBind(m, async (g, on, c) => {
+			const up = (g === 'ctl' && on) || (g === 'lan' && !on);
+			if (g === 'ctl' && on && !(await confirmBox('允许「' + k.name + '」操作路由器', '可以暂停设备上网、切换节点\n重启路由器和代理每次都会在手机上询问', '允许', false, { compact: true }))) return;
+			if (!(await oaSet(k, { [g]: on }, up ? '修改权限前需要验证身份' : ''))) return;
+			k[g] = on; if (m.isConnected) c.parentNode.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c));
+			toast('已保存');
+		});
+		m.querySelector('[data-oar]').onclick = async () => {
+			close(null);
+			const n = await modal(`<h3>重命名</h3><div class="fld"><div class="lb"><b>名称</b></div><div class="ctl"><input class="input" data-a="n" maxlength="20" value="${esc(k.name)}" autocomplete="off"></div></div>
+				<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">取消</button><button class="btn primary" data-ok>保存</button></div>`,
+			(m2, c2) => { const i = m2.querySelector('[data-a="n"]'); m2.querySelector('[data-ok]').onclick = () => (i.value.trim() ? c2({ n: i.value.trim() }) : i.focus()); });
+			if (n && n.n && n.n !== k.name && (await oaSet(k, { name: n.n }))) toast('已重命名');
+		};
+		m.querySelector('[data-oax]').onclick = async (e) => {
+			if (!(await confirmBox('删除「' + k.name + '」', '使用这把密钥的程序将无法连接路由器', '删除', true, { compact: true }))) return;
+			busy(e.target, async () => { try { OA.d = await P('api_del', { id: k.id }, 20000); oaRender(); close(null); toast('已删除「' + k.name + '」'); } catch (er) { toast(er.message, true); } });
+		};
+	});
+}
+$('oaBody').addEventListener('click', (e) => {
+	const t = e.target, c = t.closest('[data-oac]'), g = t.closest('[data-oag]'), k = t.closest('[data-oak]');
+	if (c) return copyText(c.dataset.oac);
+	if (g) return oaGuide(g.dataset.oag, null);
+	if (k) return oaEdit(k.dataset.oak);
+	if (t.id === 'oaAdd') return oaNew();
+	if (t.id === 'oaMore') { OA.all = true; oaRender(); }
 });
 
 /* ---------- 6.0 第 17 项：家人只管自己的设备 ----------
@@ -11124,7 +11300,7 @@ function mpKeysHtml() {
 }
 // 已登录的手机（托管版）：移除不认识的
 function mpDevsHtml(dl, note) {
-	return `<div class="mp-sub">已登录的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启前')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
+	return `<div class="mp-sub">已登录的设备${dl ? ' · ' + dl.length + ' 台' : ''}</div><section class="card">${!dl ? '<p class="muted" style="margin:0">读取失败 请稍后刷新</p>' : dl.map((d) => `<div class="mp-fb"><div><b>${esc(d.name)}${d.me ? ' <span class="pill blue">这台</span>' : ''}</b><span>${esc([new Date(d.at * 1000).toLocaleDateString('zh-CN') + (d.kind === 'widget' ? ' 添加' : d.kind === 'api' ? ' 新建' : ' 登录'), d.via || '', d.me ? '' : '最近使用 ' + (d.seen ? agoSec(d.seen) : '路由器重启前')].filter(Boolean).join(' · '))}</span></div>${d.me ? '' : `<button class="btn sm danger" data-mp="drm" data-i="${esc(d.id)}">移除</button>`}</div>`).join('') || '<p class="muted" style="margin:0">暂无记录</p>'}
 		${dl && dl.length > 1 ? '<button class="btn sm danger" data-mp="drmall" style="width:100%;margin-top:6px">移除其他全部手机</button>' : ''}</section>
 		<p class="mp-note" style="text-align:left;margin:7px 4px 0!important">${note}</p>`;
 }
@@ -11567,11 +11743,11 @@ const AIQ = { on: true, at: 0, busy: false, all: '' };
 window.addEventListener('cmcp-sudo', () => { if (AIQ.all) setTimeout(() => aiCheck(true), 600); });
 // 查一下有没有 AI 在等确认的请求：打开面板、回到面板（含窗口拿回焦点）、点了推送时查；开着的时候「危险操作要确认」才每 8 秒查一次
 async function aiCheck(force) {
-	if (!token || LK.on || AIQ.busy || store.get('rp_ai') !== '1' || !canPerm('net')) return;
+	if (!token || LK.on || AIQ.busy || (store.get('rp_ai') !== '1' && store.get('rp_api') !== '1') || !canPerm('net')) return;
 	if (!force && (!(AIQ.on || (AX.on && Date.now() - AX.at < 6e5)) || document.hidden || document.querySelector('.modal'))) return;
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
-	AIQ.on = !!(r && r.ai && (r.mode === 'ask' || r.net));
+	AIQ.on = !!(r && (r.api || (r.ai && (r.mode === 'ask' || r.net))));
 	if (r && r.net) aiNet(r.net);
 	// 点了「始终允许全部」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
 	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
@@ -11581,14 +11757,15 @@ function aiAskBox(x, n) {
 	if (x.k === 'web') return axWebBox(x);
 	// 12/06：命令会读到这台路由器的密钥时，路由器在 detail 第一行写「会读到密钥：…」，这里拿出来标红放在最上面
 	const sec = (x.detail || '').startsWith('会读取密钥 ') ? x.detail.split('\n')[0] : '', det = sec ? x.detail.slice(sec.length + 1) : x.detail;
+	const oa = x.k === 'api'; // 6.7 开放 API 来的：每次单独允许，没有「始终允许」
 	const left = () => Math.max(0, Math.round(x.exp - Date.now() / 1000));
 	const mmss = () => Math.floor(left() / 60) + ':' + String(left() % 60).padStart(2, '0');
-	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC.aic[0]}</svg></div><h3>AI 请求 ${esc(x.title)}</h3>
-	<p class="muted" style="margin:6px 0 0;line-height:1.65">${x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
+	modal(`<div class="aiask"><div class="aiask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(oa ? NAV_IC.openapi : NAV_IC.aic)[0]}</svg></div><h3>${oa ? '「' + esc(x.from) + '」请求' : 'AI 请求 '}${esc(x.title)}</h3>
+	<p class="muted" style="margin:6px 0 0;line-height:1.65">${oa ? '来自开放 API' : x.src === 'chat' ? '来自面板的 AI 对话' : '来自 AI 连接器的请求'} 允许后才会执行</p></div>
 	<div class="cscroll">${sec ? `<div class="notice d aiask-sec" style="margin-bottom:8px;text-align:left">${esc(sec)}</div>` : ''}${det ? `<pre class="out aiask-d">${esc(det)}</pre>` : ''}
 	<p class="muted aiask-t" style="text-align:center"><span data-left>${mmss()}</span> 后过期${n > 1 ? ' · 后面还有 ' + (n - 1) + ' 个' : ''}</p>
-	<div class="notice" style="margin-top:10px;text-align:left">${x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝<br>并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
-	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${x.pt || ME_ROLE.role !== 'sub' ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
+	<div class="notice" style="margin-top:10px;text-align:left">${oa ? '不是你的程序发出的请求 请拒绝<br>并在「工具 → 开放 API」中删除密钥' : x.src === 'chat' ? '不是你让 AI 执行的操作 请拒绝' : '不是你让 AI 执行的操作 请拒绝<br>并在「我的主页 → 敏感信息」中更换 AI 连接器地址'}</div></div>
+	<div class="cfoot"><div class="btngrid"><button class="btn danger" data-ans="no">拒绝</button>${!oa && (x.pt || ME_ROLE.role !== 'sub') ? `<div class="aisplit"><button class="btn primary" data-ans="ok">允许</button><button class="btn primary aimore" type="button" data-aimore aria-label="更多允许方式" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : '<button class="btn primary" data-ans="ok">允许</button>'}</div>${!oa && (x.pt || ME_ROLE.role !== 'sub') ? `<div class="aiopts" hidden>${x.pt ? '<button class="btn" data-ans="always">始终允许这一类</button>' : ''}${ME_ROLE.role !== 'sub' ? '<button class="btn" data-ans="all">始终允许全部</button>' : ''}</div>` : ''}</div>`,
 	(m, close) => {
 		m.dataset.lock = '1';
 		const t = setInterval(() => { const el = m.querySelector('[data-left]'); if (!el || !el.isConnected) return clearInterval(t); el.textContent = mmss(); if (!left()) { clearInterval(t); toast('请求已过期', true); close(null); } }, 1000);
@@ -11612,7 +11789,7 @@ function aiAskBox(x, n) {
 			}
 			if (!m.isConnected || m.classList.contains('closing')) return;
 			busy(b, async () => {
-			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
+			try { const r = await P('ai_answer', { id: x.id, ok, always, all, sudo: all ? SUDO && SUDO.tok : undefined }, 20000); if (AIQ.all === x.id) AIQ.all = ''; toast(r && r.all ? '已全部允许 AI 不再询问' : r && r.always ? '已允许 ' + x.pt + ' 不再询问' : oa && ok ? (r && r.msg) || '已允许' : ok ? '已允许 AI 继续执行' : '已拒绝'); }
 			catch (e) {
 				// 验证过期了：再去验证一次，请求还在
 				if (all && /确认是你本人|先验证身份/.test(e.message)) { sudoSet(null); AIQ.all = x.id; clearInterval(t); close(null); toast('验证已过期 请重新验证', true); go('me'); return; }
@@ -16609,7 +16786,7 @@ function mTick() {
 }
 $$('[data-mgo]').forEach((c) => { c.onclick = () => go(c.dataset.mgo); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.mgo); }; });
 
-const LOAD = { aic: loadAi, usage: loadUsage, nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxyPage, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto().then(() => { AU.fail = false; }, (e) => { AU.fail = !AU.d; renderAuto(); throw e; }); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
+const LOAD = { aic: loadAi, usage: loadUsage, nksub: loadNkSub, nkcfg: loadNkCfg, wg: loadWg, openapi: loadOpenapi, move: loadMove, xpage: loadXpage, split: loadSplit, fwup: loadFwup, svcsw: loadSvcsw, oaf: loadOaf, wisp: loadWisp, lanset: loadLanset, wan: loadWan, store: loadStore, pf: loadPf, mon: loadMon, ndiag: loadNdiag, main: loadMain, traf: loadTraf, speed: loadSpeed, cbk: loadBk, home: loadHome, proxy: loadProxyPage, subs: loadSubs, cfg: loadCfg, ow: loadOw, rules: loadRules, set: loadSet, log: loadLog, dev: loadDev, wifi: loadWifi, black: loadBlack, conn: loadConn, wd: loadWd, auto: () => { renderAuto(); AU.at = 0; loadSched(); return loadAuto().then(() => { AU.fail = false; }, (e) => { AU.fail = !AU.d; renderAuto(); throw e; }); }, term: async () => initTerm(), files: loadFiles, more: async () => { hubBtn(); moreBtns(); svcRender(); svcLoad(false); try { cinfo = await P('cloud_info'); store.set('rp_cinfo', JSON.stringify(cinfo)); setStatus(true, '在线'); } catch (e) {} hubBtn(); moreBtns(); }, slog: loadSlog, proc: loadProc, apps: loadApps, luci: loadLuci, lfull: loadLfull, myfb: loadMyFb, me: loadMe, notice: loadNotice, chat: loadChat };
 
 /* ---------- 登录 ---------- */
 function parseToken(s) {
@@ -16776,6 +16953,7 @@ async function loadRole() {
 		// 路由器上这台手机有面板锁、手机上的设置却没了（被清掉）：按路由器的补回来（第 13 项）
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
+		store.set('rp_api', r.api ? '1' : '0'); // 6.7 有能操作的开放 API 密钥：要定时问有没有等允许的请求
 		tkRole(); // 6.7 对话记录按账号分开
 		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务已到期 请在官网「我的路由器」申请续期 或在此输入续期码' : '路由器的托管服务已停用 请联系服务提供者');

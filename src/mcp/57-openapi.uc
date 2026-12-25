@@ -63,7 +63,7 @@ function oa_devs() {
 	DEV_LITE = false;
 	let wm = {}, ne = {}, ask = [];
 	try { wm = wifi_macs(); } catch (e) {}
-	for (let x in split((getenv('CMCP_OA_NEIGH') ? readfile(getenv('CMCP_OA_NEIGH')) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) { let m = match(x, /^([0-9.]+) .*[ ]([A-Z]+)[ ]*$/); if (m) ne[m[1]] = m[2]; }
+	for (let x in split((getenv('CMCP_OA_NEIGH') ? readfile(getenv('CMCP_OA_NEIGH')) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) { let m = re_all(trim(x), /^([0-9.]+) .*[ ]([A-Z]+)$/); if (m) ne[m[1]] = m[2]; }
 	for (let d in l) {
 		let s = ne[d.ip ?? ''], w = !!(d.mac && wm[d.mac]);
 		d.wifi = w;
@@ -214,88 +214,87 @@ function oa_subs() {
 function oa_when(t) { let d = localtime(t); return sprintf('%04d-%02d-%02d %02d:%02d', d.year, d.mon, d.mday, d.hour, d.min); }
 
 /* ---- 每条命令做什么。返回的内容里没有 Wi-Fi 密码、宽带账号、公网 IP ---- */
-const OA_RUN = {
-	status: () => {
-		let o = P.overview(), s = o.system ?? {}, n = null, m = match(trim(readfile(ETC + '/version') ?? ''), /VER=([^\n]+)/);
-		try { n = P.home_stats()?.devices?.online; } catch (e) {}
-		return { name: wd_name(), model: s.model ?? null, system: s.firmware ?? null, panel: m ? m[1] : null, uptime: aic_int(s.uptime), cpu: s.cpu ?? null, temp: s.temp != null ? aic_int(+s.temp + 0.5) : null,
-			mem_free: s.mem_avail || null, mem_total: s.mem_total || null, wan: o.wan ? !!o.wan.up : null, wan_uptime: o.wan?.up ? +o.wan.uptime || 0 : null, online: n,
-			down: o.speed?.rx ?? null, up: o.speed?.tx ?? null, proxy: oa_proxy() };
-	},
-	speed: () => {
-		let l = P.live();
-		if (l.rx == null) { sh('F=/tmp/cmcp_oa.$$; mkfifo $F && { read -t 1 x <> $F; rm -f $F; }'); l = P.live(); }
-		return { down: l.rx, up: l.tx };
-	},
-	devices: () => {
-		let x = oa_devctx(), l = map(oa_devs(), (d) => oa_devout(d, x));
-		return { online: length(filter(l, (d) => d.online)), devices: l };
-	},
-	device: (a) => oa_devout(oa_dev(a), oa_devctx()),
-	traffic: () => {
-		let h = P.home_stats()?.today ?? {}, tr = null, l = [];
-		try { tr = P.traffic(); } catch (e) {}
-		for (let k, v in (tr?.days?.[h.day ?? ''] ?? {})) if (type(v) == 'array') push(l, { name: k == 'other' ? '其他' : k == 'router' ? '路由器' : tr.names?.[k] ?? k, mac: length(k) == 17 ? k : null, down: (+v[1] || 0) + (+v[3] || 0), up: (+v[0] || 0) + (+v[2] || 0) });
-		return { counting: !!h.counting, down: h.dl ?? 0, up: h.ul ?? 0, devices: slice(sort(l, (x, y) => y.down + y.up - x.down - x.up), 0, 50) };
-	},
-	outages: () => {
-		let t = time() - 7 * 86400, l = filter(P.wd({ limit: 300 })?.events ?? [], (e) => e.lvl == 'err' && +e.t > t);
-		return { days: 7, count: length(l), list: map(slice(l, 0, 50), (e) => ({ t: +e.t, time: oa_when(+e.t), kind: e.kind ?? null, msg: '' + (e.msg ?? '') })) };
-	},
-	proxy: () => oa_proxy(),
-	nodes: () => oa_nodes(),
-	subs: () => { let c = oa_subs(); return { at: c.at, subs: c.subs }; },
-	guest: () => { let g = gu_state(); return { can: !!g.can, on: !!g.on, ssid: g.ssid ?? null, until: g.on && g.until ? g.until : null, devices: g.devs ?? 0 }; },
-	speedtest: () => {
-		let r = P.speed_last(), f = (x) => (x ? { down: x.down, up: x.up ?? null, ping: x.ping ?? null, node: x.via ?? null, t: x.t, time: oa_when(x.t) } : null), st = stat('/tmp/cmcp_st');
-		return { running: !!st && time() - st.mtime < 120, direct: r.direct ? { ...f(r.direct), node: null } : null, proxy: f(r.proxy) };
-	},
-	pause: (a) => {
-		let d = oa_dev_need(a), m = oa_num(a.minutes, 'minutes');
-		if (m != null && (m < 1 || m > 43200)) die('minutes 应为 1 到 43200');
-		P.pause_set({ mac: d.mac, name: d.name, ...(m ? { minutes: m } : { until: time() + 10 * 31536000 }) });
-		return { device: d.name, until: m ? time() + aic_int(m * 60) : null, msg: '已暂停「' + d.name + '」上网' + (m ? ' ' + aic_int(m) + ' 分钟' : '') };
-	},
-	resume: (a) => { let d = oa_dev_need(a); P.pause_set({ mac: d.mac, resume: true }); return { device: d.name, msg: '已恢复「' + d.name + '」上网' }; },
-	limit: (a) => {
-		let d = oa_dev_need(a), dn = oa_num(a.down, 'down'), up = oa_num(a.up, 'up');
-		if (dn == null && up == null) die('缺少 down 或 up 单位 Mbps 0 为不限');
-		P.rl_set({ mac: d.mac, name: d.name, down: aic_int((dn ?? 0) * 1000 + 0.5), up: aic_int((up ?? 0) * 1000 + 0.5) });
-		return { device: d.name, down: dn ?? 0, up: up ?? 0, msg: dn || up ? '已限速「' + d.name + '」 下载 ' + (dn ? dn + ' Mbps' : '不限') + ' 上传 ' + (up ? up + ' Mbps' : '不限') : '已取消「' + d.name + '」的限速' };
-	},
-	bypass: (a) => {
-		let d = oa_dev_need(a), on = oa_bool(a.on ?? true, 'on'), r = P.black_set({ mac: d.mac, ip: d.ip, name: d.name, on });
-		if (r?.need_setup) return { device: d.name, on, live: false, msg: '已保存 需要在面板「设备」页面开启一次「不走代理」后生效' };
-		return { device: d.name, on, live: true, msg: on ? '「' + d.name + '」不走代理' : '「' + d.name + '」已恢复走代理' };
-	},
-	node: (a) => oa_node_set(a),
-	fastest: () => oa_fastest(),
-	mode: (a) => {
-		let e = oa_px_need(), m = lc('' + (a.mode ?? ''));
-		if (e.kind != 'clash') die(e.name + ' 不支持切换模式');
-		if (!(m in ['rule', 'global', 'direct'])) die('mode 应为 rule、global 或 direct');
-		P.set_mode({ mode: m }); nc_bump();
-		return { mode: m, msg: '已切换到' + ({ rule: '规则模式', global: '全局模式', direct: '直连模式' })[m] };
-	},
-	sub_update: () => { let e = oa_px_need(); if (e.id == 'openclash') P.sub_update({}); else P.subx_update(); unlink(OA_SUBS); return { msg: '订阅正在更新' }; },
-	guest_set: (a) => {
-		if (!oa_bool(a.on, 'on')) { P.guest_set({ on: false }); return { on: false, msg: '访客 Wi-Fi 已关闭' }; }
-		let h = oa_num(a.hours, 'hours') ?? 2, g = P.guest_set({ on: true, hours: h });
-		return { on: true, ssid: g?.ssid ?? null, until: g?.until || null, msg: '访客 Wi-Fi 已开启' + (h ? ' ' + aic_int(h) + ' 小时' : '') };
-	},
-	led: (a) => { let on = oa_bool(a.on, 'on'); if (!led_get().n) die('路由器没有可控制的指示灯'); P.svcsw_set({ led: { on } }); return { on, msg: on ? '指示灯已开启' : '指示灯已关闭' }; },
-	speedtest_run: (a) => {
-		let k = a.kind == 'direct' || !oa_px()?.running ? 'direct' : 'proxy', st = stat('/tmp/cmcp_st'), l = P.speed_last();
-		if (st && time() - st.mtime < 120) die('正在测速 请稍候');
-		if (l[k] && time() - (+l[k].t || 0) < 300) die('5 分钟内仅可测速一次');
-		unlink('/tmp/cmcp_swr.oa_st' + (k == 'direct' ? 'd' : 'p')); swr_bg(k == 'direct' ? 'oa_std' : 'oa_stp');
-		return { kind: k, msg: '正在测速 约 20 秒后用 speedtest 查看结果' };
-	},
-	proxy_start: () => ({ msg: oa_pxctl('start') + ' 正在启动' }),
-	proxy_stop: () => ({ msg: oa_pxctl('stop') + ' 正在停止' }),
-	proxy_restart: () => ({ msg: oa_pxctl('restart') + ' 正在重启' }),
-	reboot: () => { T.reboot_router({ confirm: true }); return { msg: '路由器正在重启' }; }
+const OA_RUN = {};
+OA_RUN.status = () => {
+	let o = P.overview(), s = o.system ?? {}, n = null, m = match(trim(readfile(ETC + '/version') ?? ''), /VER=([^\n]+)/);
+	try { n = P.home_stats()?.devices?.online; } catch (e) {}
+	return { name: wd_name(), model: s.model ?? null, system: s.firmware ?? null, panel: m ? m[1] : null, uptime: aic_int(s.uptime), cpu: s.cpu ?? null, temp: s.temp != null ? aic_int(+s.temp + 0.5) : null,
+		mem_free: s.mem_avail || null, mem_total: s.mem_total || null, wan: o.wan ? !!o.wan.up : null, wan_uptime: o.wan?.up ? +o.wan.uptime || 0 : null, online: n,
+		down: o.speed?.rx ?? null, up: o.speed?.tx ?? null, proxy: oa_proxy() };
 };
+OA_RUN.speed = () => {
+	let l = P.live();
+	if (l.rx == null) { sh('F=/tmp/cmcp_oa.$$; mkfifo $F && { read -t 1 x <> $F; rm -f $F; }'); l = P.live(); }
+	return { down: l.rx, up: l.tx };
+};
+OA_RUN.devices = () => {
+	let x = oa_devctx(), l = map(oa_devs(), (d) => oa_devout(d, x));
+	return { online: length(filter(l, (d) => d.online)), devices: l };
+};
+OA_RUN.device = (a) => oa_devout(oa_dev(a), oa_devctx());
+OA_RUN.traffic = () => {
+	let h = P.home_stats()?.today ?? {}, tr = null, l = [];
+	try { tr = P.traffic(); } catch (e) {}
+	for (let k, v in (tr?.days?.[h.day ?? ''] ?? {})) if (type(v) == 'array') push(l, { name: k == 'other' ? '其他' : k == 'router' ? '路由器' : tr.names?.[k] ?? k, mac: length(k) == 17 ? k : null, down: (+v[1] || 0) + (+v[3] || 0), up: (+v[0] || 0) + (+v[2] || 0) });
+	return { counting: !!h.counting, down: h.dl ?? 0, up: h.ul ?? 0, devices: slice(sort(l, (x, y) => y.down + y.up - x.down - x.up), 0, 50) };
+};
+OA_RUN.outages = () => {
+	let t = time() - 7 * 86400, l = filter(P.wd({ limit: 300 })?.events ?? [], (e) => e.lvl == 'err' && +e.t > t);
+	return { days: 7, count: length(l), list: map(slice(l, 0, 50), (e) => ({ t: +e.t, time: oa_when(+e.t), kind: e.kind ?? null, msg: '' + (e.msg ?? '') })) };
+};
+OA_RUN.proxy = () => oa_proxy();
+OA_RUN.nodes = () => oa_nodes();
+OA_RUN.subs = () => { let c = oa_subs(); return { at: c.at, subs: c.subs }; };
+OA_RUN.guest = () => { let g = gu_state(); return { can: !!g.can, on: !!g.on, ssid: g.ssid ?? null, until: g.on && g.until ? g.until : null, devices: g.devs ?? 0 }; };
+OA_RUN.speedtest = () => {
+	let r = P.speed_last(), f = (x) => (x ? { down: x.down, up: x.up ?? null, ping: x.ping ?? null, node: x.via ?? null, t: x.t, time: oa_when(x.t) } : null), st = stat('/tmp/cmcp_st');
+	return { running: !!st && time() - st.mtime < 120, direct: r.direct ? { ...f(r.direct), node: null } : null, proxy: f(r.proxy) };
+};
+OA_RUN.pause = (a) => {
+	let d = oa_dev_need(a), m = oa_num(a.minutes, 'minutes');
+	if (m != null && (m < 1 || m > 43200)) die('minutes 应为 1 到 43200');
+	P.pause_set({ mac: d.mac, name: d.name, ...(m ? { minutes: m } : { until: time() + 10 * 31536000 }) });
+	return { device: d.name, until: m ? time() + aic_int(m * 60) : null, msg: '已暂停「' + d.name + '」上网' + (m ? ' ' + aic_int(m) + ' 分钟' : '') };
+};
+OA_RUN.resume = (a) => { let d = oa_dev_need(a); P.pause_set({ mac: d.mac, resume: true }); return { device: d.name, msg: '已恢复「' + d.name + '」上网' }; };
+OA_RUN.limit = (a) => {
+	let d = oa_dev_need(a), dn = oa_num(a.down, 'down'), up = oa_num(a.up, 'up');
+	if (dn == null && up == null) die('缺少 down 或 up 单位 Mbps 0 为不限');
+	P.rl_set({ mac: d.mac, name: d.name, down: aic_int((dn ?? 0) * 1000 + 0.5), up: aic_int((up ?? 0) * 1000 + 0.5) });
+	return { device: d.name, down: dn ?? 0, up: up ?? 0, msg: dn || up ? '已限速「' + d.name + '」 下载 ' + (dn ? dn + ' Mbps' : '不限') + ' 上传 ' + (up ? up + ' Mbps' : '不限') : '已取消「' + d.name + '」的限速' };
+};
+OA_RUN.bypass = (a) => {
+	let d = oa_dev_need(a), on = oa_bool(a.on ?? true, 'on'), r = P.black_set({ mac: d.mac, ip: d.ip, name: d.name, on });
+	if (r?.need_setup) return { device: d.name, on, live: false, msg: '已保存 需要在面板「设备」页面开启一次「不走代理」后生效' };
+	return { device: d.name, on, live: true, msg: on ? '「' + d.name + '」不走代理' : '「' + d.name + '」已恢复走代理' };
+};
+OA_RUN.node = (a) => oa_node_set(a);
+OA_RUN.fastest = () => oa_fastest();
+OA_RUN.mode = (a) => {
+	let e = oa_px_need(), m = lc('' + (a.mode ?? ''));
+	if (e.kind != 'clash') die(e.name + ' 不支持切换模式');
+	if (!(m in ['rule', 'global', 'direct'])) die('mode 应为 rule、global 或 direct');
+	P.set_mode({ mode: m }); nc_bump();
+	return { mode: m, msg: '已切换到' + ({ rule: '规则模式', global: '全局模式', direct: '直连模式' })[m] };
+};
+OA_RUN.sub_update = () => { let e = oa_px_need(); if (e.id == 'openclash') P.sub_update({}); else P.subx_update(); unlink(OA_SUBS); return { msg: '订阅正在更新' }; };
+OA_RUN.guest_set = (a) => {
+	if (!oa_bool(a.on, 'on')) { P.guest_set({ on: false }); return { on: false, msg: '访客 Wi-Fi 已关闭' }; }
+	let h = oa_num(a.hours, 'hours') ?? 2, g = P.guest_set({ on: true, hours: h });
+	return { on: true, ssid: g?.ssid ?? null, until: g?.until || null, msg: '访客 Wi-Fi 已开启' + (h ? ' ' + aic_int(h) + ' 小时' : '') };
+};
+OA_RUN.led = (a) => { let on = oa_bool(a.on, 'on'); if (!led_get().n) die('路由器没有可控制的指示灯'); P.svcsw_set({ led: { on } }); return { on, msg: on ? '指示灯已开启' : '指示灯已关闭' }; };
+OA_RUN.speedtest_run = (a) => {
+	let k = a.kind == 'direct' || !oa_px()?.running ? 'direct' : 'proxy', st = stat('/tmp/cmcp_st'), l = P.speed_last();
+	if (st && time() - st.mtime < 120) die('正在测速 请稍候');
+	if (l[k] && time() - (+l[k].t || 0) < 300) die('5 分钟内仅可测速一次');
+	unlink('/tmp/cmcp_swr.oa_st' + (k == 'direct' ? 'd' : 'p')); swr_bg(k == 'direct' ? 'oa_std' : 'oa_stp');
+	return { kind: k, msg: '正在测速 约 20 秒后用 speedtest 查看结果' };
+};
+OA_RUN.proxy_start = () => ({ msg: oa_pxctl('start') + ' 正在启动' });
+OA_RUN.proxy_stop = () => ({ msg: oa_pxctl('stop') + ' 正在停止' });
+OA_RUN.proxy_restart = () => ({ msg: oa_pxctl('restart') + ' 正在重启' });
+OA_RUN.reboot = () => { T.reboot_router({ confirm: true }); return { msg: '路由器正在重启' }; };
 // 后台那一半（90-rpc.uc main 里 CMCP_CLI=bg 起的）
 function oa_bg(k) { if (k == 'oa_subs') oa_subs_fetch(); else if (k == 'oa_std' || k == 'oa_stp') P.speedtest({ kind: k == 'oa_std' ? 'direct' : 'proxy' }); else return false; return true; }
 
@@ -347,7 +346,7 @@ function oa_auth(bk) {
 		x.n++; x.t = now;
 		if (x.n >= OA_BAD) {
 			x.until = now + OA_BAN; x.n = 0;
-			sh(sprintf('%s/cmcp-notify warn key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('开放 API 密钥连续输错'), shq('「' + k.name + '」 已暂停 15 分钟\n非本人操作时 请在「系统操作 → 开放 API」中删除')));
+			sh(sprintf('%s/cmcp-notify warn key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('开放 API 密钥连续输错'), shq('「' + k.name + '」 已暂停 15 分钟\n非本人操作时 请在「工具 → 开放 API」中删除')));
 		}
 		f[src] = x;
 		writefile(OA_FAIL, sprintf('%J', f));
@@ -389,7 +388,7 @@ function oa_req(cmd, method, body) {
 	if (!c) return [404, { ok: false, error: '没有这个命令 ' + substr(replace(cmd, /[^A-Za-z0-9_\/-]/g, ''), 0, 40) }];
 	if (c.k != 'read') {
 		if (method != 'POST') return [405, { ok: false, error: '操作类命令需要使用 POST' }, 'Allow: POST\r\n'];
-		if (!k.ctl) return [403, { ok: false, error: '密钥仅可查看 请在面板「系统操作 → 开放 API」中允许操作' }];
+		if (!k.ctl) return [403, { ok: false, error: '密钥仅可查看 请在面板「工具 → 开放 API」中允许操作' }];
 	}
 	if (c.k == 'ask') { let r = oa_ask(id, k, cmd); if (r[0] == 202 && index(r[1].msg, '已发送') == 0) oa_log(id, k.name, '请求 ' + c.t); return r; }
 	let r = null;
@@ -421,7 +420,7 @@ P.api_new = function(a) {
 	if (!id || !s) die('生成密钥失败 请重试');
 	ks[id] = { h: hash_str(id + ':' + s), name: n, at: time(), uid: DEV?.uid ?? '', ctl: a?.ctl === true, lan: a?.lan === true };
 	oa_write(ks);
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('已新建开放 API 密钥「' + n + '」'), shq((a?.ctl === true ? '可以操作路由器' : '仅可查看') + '\n非本人操作时 请在「系统操作 → 开放 API」中删除'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('已新建开放 API 密钥「' + n + '」'), shq((a?.ctl === true ? '可以操作路由器' : '仅可查看') + '\n非本人操作时 请在「工具 → 开放 API」中删除'))); } catch (e) {}
 	return { ...oa_out(), id, name: n, key: 'rp_' + id + '_' + s };
 };
 P.api_set = function(a) {

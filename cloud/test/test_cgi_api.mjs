@@ -88,7 +88,7 @@ try {
 	ok('新建：密钥 rp_编号_32 位，默认仅查看、在家在外都能用', /^rp_[a-z0-9]{8}_[a-z0-9]{32}$/.test(K1) && r.result.keys[0].ctl === false && r.result.keys[0].lan === false, K1);
 	ok('路由器只存哈希，文件只有 root 能读', !rd(E + '/api.json').includes(K1.split('_')[2]) && /"h": ?"[0-9a-f]{64}"/.test(rd(E + '/api.json')) && (fs.statSync(E + '/api.json').mode & 0o777) === 0o600, rd(E + '/api.json'));
 	await new Promise((z) => setTimeout(z, 300));
-	ok('新建时推送，写着怎么删', pushes().some((x) => /已新建开放 API 密钥「Home Assistant」/.test(x) && /系统操作 → 开放 API/.test(x)), pushes().join('\n'));
+	ok('新建时推送，写着怎么删', pushes().some((x) => /已新建开放 API 密钥「Home Assistant」/.test(x) && /工具 → 开放 API/.test(x)), pushes().join('\n'));
 	ok('再查看时不再给密钥', !JSON.stringify(await panel('api_get')).includes(K1));
 	ok('不能同名', /同名/.test(err(await panel('api_new', { name: 'Home Assistant', sudo: SUDO }))));
 	// ---- 认密钥 ----
