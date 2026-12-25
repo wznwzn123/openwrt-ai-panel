@@ -180,7 +180,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 	await page.locator('#ncBody [data-f]').first().locator('[data-more]').click(); await W(500);
 	await page.locator('.modal .mact', { hasText: '使用这个配置' }).click(); await W(500);
 	ok('Nikki 没在跑：换配置写「下次启动时用」，不重启', /下次启动时使用/.test(await page.textContent('.modal')));
-	await modalBtn(page, /^换$/); await W(900);
+	await modalBtn(page, /^切换$/); await W(900);
 	ok('Nikki 没在跑：不带重启', calls('nk_use').some((c) => c.p.restart === false));
 	await ctx.close();
 	// 没装 Nikki

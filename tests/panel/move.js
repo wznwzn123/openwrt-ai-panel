@@ -57,7 +57,7 @@ const layout = (page) => page.evaluate(() => {
 		// 打包
 		await page.click('#mvOut'); await W(500);
 		t = await page.textContent('#mvBody');
-		ok('打包：显示搬家码、有效期、搬了什么' + T, (await page.textContent('#mvCode')) === CODE && /只能用一次/.test(t) && /设备名字和图标/.test(t) && /分流/.test(t) && /已打包/.test(await page.textContent('#toast')));
+		ok('打包：显示搬家码、有效期、搬了什么' + T, (await page.textContent('#mvCode')) === CODE && /只能使用一次/.test(t) && /设备名字和图标/.test(t) && /分流/.test(t) && /已打包/.test(await page.textContent('#toast')));
 		let lay = await layout(page);
 		ok('打包后不错位、不出界、不横向滚动' + T, !lay.length, lay.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `move-out-${w}${dark ? '-dark' : ''}.png`), fullPage: true });

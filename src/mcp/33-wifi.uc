@@ -180,7 +180,7 @@ function ssid_check(s) {
 }
 function ng_busy() {
 	let p = ng_pending();
-	if (p) die('刚才的修改' + p.what + '正在等待确认 请先点按「保留」或「改回去」');
+	if (p) die(p.what + '的修改正在等待确认 请先点按「保留」或「恢复」');
 }
 
 // a.radios: [{ id, on, channel, ssid, key, hidden }]，只传要改的

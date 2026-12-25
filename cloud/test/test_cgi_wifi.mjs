@@ -132,7 +132,7 @@ try {
 	w = W();
 	ok('关掉两个频段：只关家里网络的 Wi-Fi，不关整个无线（访客还能用）', r.result?.alloff === true && /config wifi-iface 'default_radio0'[^]*?option disabled '1'/.test(w) && !/config wifi-device 'radio0'\n(\t[^\n]*\n)*\toption disabled '1'/.test(w) && !/config wifi-iface 'guest0'\n(\t[^\n]*\n)*\toption disabled/.test(w), w);
 	ok('没点「保留」：时间到自动改回原来的', await waitFor(() => W() === WL && !fs.existsSync(NG), 9000));
-	ok('改回去也重新加载了 Wi-Fi，并推送告诉你', runs() === 2 && /warn net Wi-Fi 设置已改回原来的/.test(fs.readFileSync(NOTE, 'utf8')), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
+	ok('改回去也重新加载了 Wi-Fi，并推送告诉你', runs() === 2 && /warn net Wi-Fi 设置已恢复/.test(fs.readFileSync(NOTE, 'utf8')), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
 	r = await cgi('net_confirm', { token: 'whatever' });
 	ok('改回去以后再点「保留」：告诉面板已经没了', r.result?.gone === true);
 	// ---- 点「改回去」 ----

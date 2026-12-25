@@ -574,12 +574,12 @@ function apply0(force) {
 	if (w.why == 'off' && prev?.on) r.oc_kill = ocf_kill(P, G);
 	if (mt.trip) {
 		let k = ocf_kill(P, G);
-		notify('warn', sprintf('内存只剩 %d MB：限速暂时只管走代理的流量', mt.mb),
-			'被限速的设备和访客不再经过 OpenClash' + (k ? sprintf(' 断开了 %d 个连接', k) : '') + '。' +
-			(mt.n >= 3 ? '今天第 3 次 明天恢复' : lhm(mt.until) + ' 以后内存够了自动恢复'));
+		notify('warn', sprintf('内存剩余 %d MB 暂时仅限制走代理的流量', mt.mb),
+			'被限速的设备和访客不再经过 OpenClash' + (k ? sprintf(' 已断开 %d 个连接', k) : '') + '\n' +
+			(mt.n >= 3 ? '今天第 3 次 明天恢复' : lhm(mt.until) + ' 后内存充足时自动恢复'));
 		r.oc_mem = true;
 	}
-	if (mt.back) notify('info', '内存够了：被限速的设备又经过 OpenClash', '直连的流量也能限速了');
+	if (mt.back) notify('info', '内存充足 限速设备已恢复经过 OpenClash', '直连流量可限速');
 	return r;
 }
 function apply(force) {

@@ -267,7 +267,7 @@ try {
 	reset();
 	r = await cgi('guest_set', { on: true, hours: 2 });
 	ok('不点「保留」：时间到全部改回原来的（网络、防火墙、DHCP、Wi-Fi）', await waitFor(() => !fs.existsSync(NG) && R('network') === NET && R('firewall') === FW && R('dhcp') === DH && R('wireless') === WL, 9000));
-	ok('到期时间也删掉，看门狗不会再推送「已关」', !fs.existsSync(D + '/guest_until') && /warn net 访客 Wi-Fi已改回原来的/.test(fs.readFileSync(NOTE, 'utf8')), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
+	ok('到期时间也删掉，看门狗不会再推送「已关」', !fs.existsSync(D + '/guest_until') && /warn net 访客 Wi-Fi已恢复/.test(fs.readFileSync(NOTE, 'utf8')), fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : '');
 	// ---- 各种路由器 ----
 	reset({ wl: WL.replace("option band '5g'", "option band '5g'\n\toption disabled '1'") });
 	r = await cgi('guest_set', { on: true, hours: 2 });

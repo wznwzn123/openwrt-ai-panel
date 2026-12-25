@@ -63,9 +63,9 @@ public class SpeedWidget extends AppWidgetProvider {
         try {
             SharedPreferences p = prefs(c);
             String url = p.getString("url", ""), k = p.getString("k", "");
-            if (url.isEmpty() || k.isEmpty()) return out.put("err", "在 App 里打开面板添加");
+            if (url.isEmpty() || k.isEmpty()) return out.put("err", "请在 App 中打开面板添加");
             Uri u = Uri.parse(url);
-            if (!"https".equals(u.getScheme()) && !("http".equals(u.getScheme()) && lanHost(u.getHost()))) return out.put("err", "地址不对，重新添加");
+            if (!"https".equals(u.getScheme()) && !("http".equals(u.getScheme()) && lanHost(u.getHost()))) return out.put("err", "地址无效 请重新添加");
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(12000);
             h.setRequestMethod("POST"); h.setDoOutput(true);
@@ -75,16 +75,16 @@ public class SpeedWidget extends AppWidgetProvider {
                     .put("params", new JSONObject().put("k", k)).put("client", "panel").toString().getBytes(StandardCharsets.UTF_8);
             try (OutputStream o = h.getOutputStream()) { o.write(body); }
             int code = h.getResponseCode();
-            if (code != 200) return out.put("err", "连不上路由器（" + code + "）");
+            if (code != 200) return out.put("err", "无法连接路由器（" + code + "）");
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             try (InputStream in = h.getInputStream()) { byte[] buf = new byte[4096]; int n; while ((n = in.read(buf)) > 0 && bo.size() < 65536) bo.write(buf, 0, n); }
             JSONObject j = new JSONObject(bo.toString("UTF-8"));
-            if (j.has("error")) return out.put("err", j.getJSONObject("error").optString("message", "出错了"));
+            if (j.has("error")) return out.put("err", j.getJSONObject("error").optString("message", "出错"));
             JSONObject r = j.getJSONObject("result");
             p.edit().putString("last", r.toString()).putLong("at", System.currentTimeMillis()).apply();
             return r.put("ok", true);
         } catch (Exception e) {
-            try { return out.put("err", "连不上路由器"); } catch (Exception x) { return out; }
+            try { return out.put("err", "无法连接路由器"); } catch (Exception x) { return out; }
         }
     }
 
@@ -114,7 +114,7 @@ public class SpeedWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_n, show.isNull("n") || !show.has("n") ? "" : "在线 " + show.optInt("n") + " 台");
         long at = ok ? System.currentTimeMillis() : p.getLong("at", 0);
         String t = at > 0 ? new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date(at)) : "";
-        v.setTextViewText(R.id.w_at, ok ? t : r.optString("err", "连不上路由器"));
+        v.setTextViewText(R.id.w_at, ok ? t : r.optString("err", "无法连接路由器"));
         // 点一下立刻刷新
         Intent i = new Intent(c, SpeedWidget.class).setAction(ACT);
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

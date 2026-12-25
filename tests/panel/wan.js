@@ -75,7 +75,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const set = S.calls.filter((c) => c.m === 'wan_set').pop();
 		ok('传给路由器：固定 IP、地址、掩码、网关、DNS' + T, set && set.p.proto === 'static' && set.p.ip === '10.0.0.5' && set.p.mask === '255.255.255.0' && set.p.gw === '10.0.0.1' && JSON.stringify(set.p.dns) === '["223.5.5.5"]' && set.p.dns_auto === false, JSON.stringify(set && set.p));
 		const ng = page.locator('.modal[data-ng]');
-		ok('弹「是否可以上网？」卡片，带倒数，是小卡片' + T, (await ng.count()) === 1 && /是否可以上网？/.test(await ng.textContent()) && /秒后恢复原来的设置/.test(await ng.textContent()) && await ng.evaluate((e) => e.classList.contains('compact')));
+		ok('弹「是否可以上网？」卡片，带倒数，是小卡片' + T, (await ng.count()) === 1 && /是否可以上网/.test(await ng.textContent()) && /秒后恢复原来的设置/.test(await ng.textContent()) && await ng.evaluate((e) => e.classList.contains('compact')));
 		await page.screenshot({ path: path.join(SHOT, `wan-keep-${w}${dark ? '-dark' : ''}.png`) });
 		await ng.locator('[data-keep]').click(); await W(900);
 		ok('点「保留」：提示「已保留新的上网设置」' + T, /已保留新的上网设置/.test(await page.textContent('#toast')));

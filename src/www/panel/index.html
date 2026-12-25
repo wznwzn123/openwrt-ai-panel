@@ -1624,7 +1624,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 		<div class="ncmore muted" style="margin-top:8px">在<b>路由器后台的终端</b>（LuCI「服务 → 终端」或 SSH 不是面板中的终端）运行 <code>cmcp-logincode</code> 获取应急登录码 在下方输入</div>
 		<input id="lcInput" class="input nccode" placeholder="8 位应急登录码" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="应急登录码">
 		<div id="lcErr" class="formerr hidden"></div>
-		<button id="lcBtn" class="nchub" style="border:0">用应急登录码登录</button>
+		<button id="lcBtn" class="nchub" style="border:0">使用应急登录码登录</button>
 	</details>
 	<div class="ncmore muted" style="text-align:center"><a href="#" id="lcOut">更换登录地址</a></div>
 	</div>
@@ -4728,18 +4728,18 @@ async function subxUpdate(btn) {
 const subMD = (t) => { const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function subFlowLine(x) {
 	const i = x.i;
-	if (!i) return { t: `${x.name} ${x.err || '机场未提供流量信息'}`, warn: false };
+	if (!i) return { n: x.name, t: x.err || '机场未提供流量信息', warn: false };
 	const used = (i.upload || 0) + (i.download || 0), total = i.total || 0, left = Math.max(0, total - used);
 	const days = i.expire ? Math.floor((i.expire * 1000 - Date.now()) / 86400000) : null;
 	const exp = i.expire ? (days < 0 ? ' 已过期' : ` ${subMD(i.expire)} 到期`) : '';
-	return { t: `${x.name} ${total ? '剩余 ' + B(left) : '流量不限'}${exp}`, warn: (total && left / total < 0.1) || (days != null && days <= 7) };
+	return { n: x.name, t: `${total ? '剩余 ' + B(left) : '流量不限'}${exp}`, warn: (total && left / total < 0.1) || (days != null && days <= 7) };
 }
 // 更新完：一个订阅用提示条，多个用小卡片
 async function subFlowDone(p, title) {
 	const l = (await p).map(subFlowLine);
 	if (!l.length) return toast(title);
-	if (l.length === 1) return toast(`${title} · ${l[0].t.replace(/^[^：]*：/, '')}`, l[0].warn ? 'warn' : false);
-	modal(`<h3>${esc(title)}</h3><div class="mlist subflow">${l.map((x) => `<div class="mact"><span><b style="display:block;white-space:normal">${esc(x.t)}</b></span>${x.warn ? '<span class="pill w">即将用完</span>' : ''}</div>`).join('')}</div><div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-v="close">好的</button></div>`, null, { compact: true });
+	if (l.length === 1) return toast(`${title} · ${l[0].t}`, l[0].warn ? 'warn' : false);
+	modal(`<h3>${esc(title)}</h3><div class="mlist subflow">${l.map((x) => `<div class="mact"><span><b style="display:block;white-space:normal">${esc(x.n)}</b><span class="muted">${esc(x.t)}</span></span>${x.warn ? '<span class="pill w">即将用完</span>' : ''}</div>`).join('')}</div><div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-v="close">好的</button></div>`, null, { compact: true });
 }
 function subUpdate(subs, body, btn, startMsg, doneMsg) {
 	const flow = subFlowStart(subs);
@@ -5566,7 +5566,7 @@ function auEv(e) {
 	if (e.kind === 'panel' && /已自动重启/.test(m)) return ['restart', '已重启面板服务', '面板无响应'];
 	if (e.kind === 'mem' && /已自动清理缓存/.test(m)) return ['mem', '已清理缓存', memw];
 	if (e.kind === 'mem' && (x = /已自动重启 (.+?) 释放内存/.exec(m))) return ['restart', '已重启 ' + x[1], memw];
-	if (e.kind === 'mem' && /限速暂时只管走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
+	if (e.kind === 'mem' && /限速暂时只管走代理|暂时仅限制走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
 	if (e.kind === 'ban' && (x = /^已自动封禁 (.+)$/.exec(m))) { const h = (/封(?:禁)? ([^（，。 ]+ [^（，。 ]+|[^（，。 ]+)/.exec(e.detail || '') || [])[1]; return ['ban', '已封禁 ' + x[1], '密码错误 5 次' + (h ? ' · 封禁 ' + h : '')]; }
 	if (e.kind === 'ban' && (x = /^有人(?:在试路由器密码：|尝试登录路由器 )(.+)$/.exec(m))) return ['ban', x[1] + ' 尝试登录', '密码错误 5 次 · 防火墙不支持封禁 仅提醒'];
 	if (e.kind === 'tunnel' && /^隧道(改走|改回)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道恢复直连', auLine(e.detail) || '每 30 分钟比较一次速度'];
@@ -5723,7 +5723,7 @@ function edRow() {
 async function edSheet() {
 	const cur = edNow();
 	if (!cur) return;
-	const opt = (to, t, x) => `<button class="mact${cur === to ? ' on' : ''}" data-v="${to}"${cur === to ? ' disabled' : ''}><i>${mIc(to === 'local' ? '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</i><span><b>${esc(t)}${cur === to ? '（现在）' : ''}</b><small>${esc(x)}</small></span></button>`;
+	const opt = (to, t, x) => `<button class="mact${cur === to ? ' on' : ''}" data-v="${to}"${cur === to ? ' disabled' : ''}><i>${mIc(to === 'local' ? '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</i><span><b>${esc(t)}${cur === to ? '（当前）' : ''}</b><small>${esc(x)}</small></span></button>`;
 	const to = await modal(`<div class="sheethead"><h3>切换版本</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 10px;text-wrap:pretty">账号、家人、设置和到期时间不变</p>
 		<div class="mlist">${opt('ai', cur === 'noai' ? '开启 AI 功能' : 'AI 版', '在任何地方打开面板 可连接 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '仅限连接家里 Wi-Fi 时打开 比 AI 版节省约 30 MB')}</div>`);
@@ -5744,7 +5744,7 @@ function edProgress(to, id, lan) {
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-v="close" data-done disabled>完成</button></div>`, (m, close) => {
 		m.dataset.lock = '1';
 		const T = m.querySelector('[data-t]'), M = m.querySelector('[data-m]'), B = m.querySelector('[data-done]');
-		const end = (ok, html) => { clearInterval(tm); T.textContent = (ok ? '已切换到' : '切换失败') + edN(to); M.className = 'notice' + (ok ? '' : ' w'); M.innerHTML = html; B.disabled = false; delete m.dataset.lock; if (ok) loadRole(); };
+		const end = (ok, html) => { clearInterval(tm); T.textContent = (ok ? '已切换到' : '切换到') + edN(to) + (ok ? '' : '失败'); M.className = 'notice' + (ok ? '' : ' w'); M.innerHTML = html; B.disabled = false; delete m.dataset.lock; if (ok) loadRole(); };
 		let miss = 0;
 		const tick = async () => {
 			let s;
@@ -7186,7 +7186,7 @@ async function nkSubUpdate(s, btn) {
 }
 async function nkUse(kind, id, name, dl) {
 	const run = NK.d.running;
-	if (!(await confirmBox('切换到「' + name + '」', run ? `${dl ? '请先下载 再' : ''}重启 Nikki 后生效 断网 10–30 秒` : 'Nikki 未运行 下次启动时使用', run ? '切换并重启' : '切换'))) return;
+	if (!(await confirmBox('切换到「' + name + '」', run ? `${dl ? '下载订阅并' : ''}重启 Nikki 后生效 断网 10–30 秒` : 'Nikki 未运行 下次启动时使用', run ? '切换并重启' : '切换'))) return;
 	return busy(null, async () => {
 		const r = await P('nk_use', { kind, id, restart: run });
 		toast(r.restarting ? '已切换到「' + name + '」 Nikki 正在重启' : '已切换到「' + name + '」');
@@ -7425,7 +7425,7 @@ async function ownPick(d) {
 	const subs = ((mm && mm.subs) || []).filter((x) => !x.off);
 	const cur = OWN.d && OWN.d.own && OWN.d.own[d.mac];
 	const v = await moreSheet({ t: '「' + (d.name || d.mac) + '」归谁', sub: '现在 ' + ownWho(d.mac) }, [
-		{ items: subs.map((x) => ({ v: 'u:' + x.uid, ic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', t: meName(x) + (cur && cur.uid === x.uid && cur.ok ? '（现在）' : ''), sub: (x.perms || []).includes('alldev') ? '可查看和管理所有设备' : '' })) },
+		{ items: subs.map((x) => ({ v: 'u:' + x.uid, ic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', t: meName(x) + (cur && cur.uid === x.uid && cur.ok ? '（当前）' : ''), sub: (x.perms || []).includes('alldev') ? '可查看和管理所有设备' : '' })) },
 		{ items: [cur && { v: 'none', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>', t: '无归属' }] },
 	]);
 	if (!v || v === 'close') return;
@@ -9346,7 +9346,7 @@ function renderWd(err) {
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
 	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
 		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
-		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下路由器记录是${ago(d.synced)}同步 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
+		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
@@ -9454,7 +9454,7 @@ function pushRender() {
 	const wx = s.wx || {}, wOn = !!wx.on, bt = s.bot, bOn = !!(bt && bt.on);
 	pill.className = 'pill ' + (on || wOn || bOn ? 'good' : '');
 	pill.textContent = on || wOn || bOn ? '已开启' : '未开启';
-	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出现以下问题时推送通知</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开 以及恢复正常</li><li>OpenClash 停止、DNS 异常、内存耗尽</li><li>备用设备停止报告</li></ul>`;
+	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出现以下问题时推送通知</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开 以及恢复正常</li><li>OpenClash 停止、DNS 异常、内存耗尽</li><li>备用设备停止上报</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
 		<div class="kv"><span>微信</span><span class="okc">已开启 · token …${esc(wx.tail || '')}</span></div>
@@ -10480,11 +10480,13 @@ const ntRel = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return '�
 const NT_OUT = ['cloud', 'wan', 'net'];
 const NT_AUTO = ['clash', 'panel', 'watchdog'];
 const NT_STOPW = { cloud: '断开', wan: '断网', net: '断网', clash: '停止', panel: '无响应', tunnel: '断开', dns: '异常' };
+// 标题拆成「什么事」和后面的原因：6.7 起两句话中间是空格，以前是冒号、逗号
+function ntCut(t) { t = String(t || ''); const m = /^(.*?[\u4e00-\u9fa5」）)])\s(?=[\u4e00-\u9fa5「])/.exec(t), i = t.search(/[：:，,]/), n = m ? m[1].length : -1; const k = i < 0 ? n : n < 0 ? i : Math.min(i, n); return k < 0 ? [t, ''] : [t.slice(0, k), t.slice(k + 1).trim()]; }
 function ntLabel(x) {
 	const K = { wan: '宽带断开', net: '外网断开', tunnel: '隧道断开', dns: 'DNS 异常', panel: '面板服务无响应', mem: '内存不足', kernel: '内核报错', watchdog: '隧道重启' };
 	if (x.kind === 'clash') return ((pxAct() || {}).name || '代理插件') + ' 停止';
 	if (x.kind === 'cloud') { const h = String(x.title).split(/[：:（(]/)[0]; return h.length <= 10 ? h : '断开'; }
-	return K[x.kind] || String(x.title).split(/[：:（(，,]/)[0].slice(0, 12);
+	return K[x.kind] || ntCut(x.title)[0].split(/[（(]/)[0].slice(0, 12);
 }
 const ntProb = (x) => x.c === 'sys' && x.kind && (x.lvl === 'err' || x.lvl === 'warn');
 // 同一件事：出问题（err / warn）之后同一类的「恢复」（ok）合成一条；3 天内的才合
@@ -10501,7 +10503,7 @@ function ntMerge(all) {
 			// 合成一条：标题写「什么事 + 多久 + 已恢复」（从连着报的第一条算起），下面写最后那条的原因；前面几条留在列表里，也算已恢复
 			const run = (runs[key] || [p]).filter((y) => x.t - y.t < 3 * 864e5), p0 = run[0] || p;
 			gone.add(p); delete open[key]; delete runs[key];
-			const why = p.body || (String(p.title).split(/[：:]/)[1] || '').trim();
+			const why = p.body || ntCut(p.title)[1];
 			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p0.t) / 1000)) + (NT_AUTO.includes(x.kind) ? ' 已自动重启' : ' 已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && run.some((y) => y.lvl === 'err') ? 'err' : 'ok', from: p0.t, froms: run.map((y) => y.t), to: x.t, merged: true, kind: x.kind });
 			continue;
 		}
@@ -11146,7 +11148,7 @@ function mpLocalDraw() {
 		L.push(['已登录的设备', '可以打开面板的手机 不认识的请立即移除']);
 		if (!hosted) L.push(['登录验证后台密码', '开启后仅有登录地址无法登录']);
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
-		<h3>用路由器后台密码验证</h3>
+		<h3>使用路由器后台密码验证</h3>
 		<ul class="mp-lockl">${L.map((x) => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul>
 		<form data-pwf class="mp-pwf"><input class="input" type="password" data-pw autocomplete="current-password" placeholder="路由器后台密码" aria-label="路由器后台密码"><button class="btn primary" type="submit" data-pwok style="width:100%;margin-top:10px">确认</button></form>
 		<p class="mp-note">登录路由器原版后台（如 192.168.1.1）的密码 由路由器核对 面板不保存<br>验证后 10 分钟内无需再次输入 输错 5 次锁定 15 分钟</p></section>`;
@@ -17064,7 +17066,7 @@ async function lkKey(k) {
 	const d = $('lkDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
 	try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 	setTimeout(() => { LK.entry = ''; lkDots(); }, 380);
-	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码错误 再错 ${LK_WIPE - c.total} 次将断开这台手机` : `密码错误 剩余 ${5 - c.fails} 次`, true);
+	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码错误 再错 ${LK_WIPE - c.total} 次将退出这台手机` : `密码错误 剩余 ${5 - c.fails} 次`, true);
 }
 async function lkFp() {
 	const c = lkCfg(); if (!LK.on || !c?.cred || LK.fpBusy) return;

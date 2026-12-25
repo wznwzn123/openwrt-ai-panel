@@ -84,7 +84,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	U.force = false; U.latest = U.cur = '1.4.0';
 	await page.goto('http://localhost:8183/panel/?p=more'); await W(2500);
 	await page.click('[data-t="update"]'); await W(800);
-	ok('已经是最新版：检查更新说明是最新', /已经是最新(版|的正式版)/.test(await page.textContent('.modal')) && !(await page.isVisible('.modal [data-go]')));
+	ok('已经是最新版：检查更新说明是最新', /已(经)?是最新/.test(await page.textContent('.modal')) && !(await page.isVisible('.modal [data-go]')));
 	// 用户 11/27：装过热补丁的在版本后面写「V编号」
 	{
 		U.hot = 1;

@@ -62,7 +62,7 @@ async function ownPick(d) {
 	const subs = ((mm && mm.subs) || []).filter((x) => !x.off);
 	const cur = OWN.d && OWN.d.own && OWN.d.own[d.mac];
 	const v = await moreSheet({ t: '「' + (d.name || d.mac) + '」归谁', sub: '现在 ' + ownWho(d.mac) }, [
-		{ items: subs.map((x) => ({ v: 'u:' + x.uid, ic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', t: meName(x) + (cur && cur.uid === x.uid && cur.ok ? '（现在）' : ''), sub: (x.perms || []).includes('alldev') ? '可查看和管理所有设备' : '' })) },
+		{ items: subs.map((x) => ({ v: 'u:' + x.uid, ic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', t: meName(x) + (cur && cur.uid === x.uid && cur.ok ? '（当前）' : ''), sub: (x.perms || []).includes('alldev') ? '可查看和管理所有设备' : '' })) },
 		{ items: [cur && { v: 'none', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>', t: '无归属' }] },
 	]);
 	if (!v || v === 'close') return;

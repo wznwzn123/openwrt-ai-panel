@@ -219,7 +219,7 @@ ok('[主页] 我是谁：名字、打了码的邮箱、身份、路由器名字'
 const pf = await call(devC, 'fam', { op: 'profile', name: '姐姐' });
 ok('[主页] 面板里改名字（不用验证码）', !!pf.result && (await S().get('u:' + uc)).name === '姐姐', JSON.stringify(pf));
 const lg = await call(devC, 'fam', { op: 'log' });
-ok('[主页] 操作记录：有加入、移除、换主账号，不出现邮箱', lg.result && lg.result.list.some((x) => /加入|子账号/.test(x.x)) && lg.result.list.some((x) => /主账号换成/.test(x.x)) && !JSON.stringify(lg.result).includes('@x.com'), JSON.stringify(lg.result).slice(0, 400));
+ok('[主页] 操作记录：有加入、移除、换主账号，不出现邮箱', lg.result && lg.result.list.some((x) => /加入|子账号/.test(x.x)) && lg.result.list.some((x) => /主账号已更换/.test(x.x)) && !JSON.stringify(lg.result).includes('@x.com'), JSON.stringify(lg.result).slice(0, 400));
 ok('[主页] 敏感信息没确认本人拿不到', !!(await call(devC, 'fam', { op: 'secret', sudo: 'x' })).error);
 const su2 = (await call(devC, 'fam', { op: 'sudo', code: '' })).result.sudo;
 const sec = await call(devC, 'fam', { op: 'secret', sudo: su2 });

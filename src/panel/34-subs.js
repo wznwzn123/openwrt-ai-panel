@@ -52,18 +52,18 @@ async function subxUpdate(btn) {
 const subMD = (t) => { const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function subFlowLine(x) {
 	const i = x.i;
-	if (!i) return { t: `${x.name} ${x.err || '机场未提供流量信息'}`, warn: false };
+	if (!i) return { n: x.name, t: x.err || '机场未提供流量信息', warn: false };
 	const used = (i.upload || 0) + (i.download || 0), total = i.total || 0, left = Math.max(0, total - used);
 	const days = i.expire ? Math.floor((i.expire * 1000 - Date.now()) / 86400000) : null;
 	const exp = i.expire ? (days < 0 ? ' 已过期' : ` ${subMD(i.expire)} 到期`) : '';
-	return { t: `${x.name} ${total ? '剩余 ' + B(left) : '流量不限'}${exp}`, warn: (total && left / total < 0.1) || (days != null && days <= 7) };
+	return { n: x.name, t: `${total ? '剩余 ' + B(left) : '流量不限'}${exp}`, warn: (total && left / total < 0.1) || (days != null && days <= 7) };
 }
 // 更新完：一个订阅用提示条，多个用小卡片
 async function subFlowDone(p, title) {
 	const l = (await p).map(subFlowLine);
 	if (!l.length) return toast(title);
-	if (l.length === 1) return toast(`${title} · ${l[0].t.replace(/^[^：]*：/, '')}`, l[0].warn ? 'warn' : false);
-	modal(`<h3>${esc(title)}</h3><div class="mlist subflow">${l.map((x) => `<div class="mact"><span><b style="display:block;white-space:normal">${esc(x.t)}</b></span>${x.warn ? '<span class="pill w">即将用完</span>' : ''}</div>`).join('')}</div><div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-v="close">好的</button></div>`, null, { compact: true });
+	if (l.length === 1) return toast(`${title} · ${l[0].t}`, l[0].warn ? 'warn' : false);
+	modal(`<h3>${esc(title)}</h3><div class="mlist subflow">${l.map((x) => `<div class="mact"><span><b style="display:block;white-space:normal">${esc(x.n)}</b><span class="muted">${esc(x.t)}</span></span>${x.warn ? '<span class="pill w">即将用完</span>' : ''}</div>`).join('')}</div><div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" data-v="close">好的</button></div>`, null, { compact: true });
 }
 function subUpdate(subs, body, btn, startMsg, doneMsg) {
 	const flow = subFlowStart(subs);

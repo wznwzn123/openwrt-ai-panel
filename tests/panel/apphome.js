@@ -43,7 +43,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		let t = await page.textContent('#main');
 		ok('两台：不自动进面板' + T, (await page.evaluate(() => window.__opened.length)) === 0);
 		const sec = (name) => page.evaluate((n) => { const l = [...document.querySelectorAll('#main .lbl')].find((x) => x.textContent === n); return l ? l.nextElementSibling.textContent : null; }, name);
-		const mine = await sec('我的路由器'), lan = await sec('在家里找到');
+		const mine = await sec('我的路由器'), lan = await sec('已发现家里的路由器');
 		ok('「我的路由器」两台：托管的写网址，局域网的名字就是 IP 时不再重复写一遍' + T, /家里/.test(mine) && /abcd2345\.panel\.example · /.test(mine) && /192\.168\.6\.1/.test(mine) && !/192\.168\.6\.1:906/.test(mine) && !/http:\/\//.test(mine), mine);
 		ok('找到家里的路由器：列出来，已经在列表里的不重复列' + T, /192\.168\.1\.1/.test(lan || '') && !/192\.168\.6\.1/.test(lan || ''), lan);
 		ok('右上角有「+」' + T, await page.isVisible('#addTop'));
@@ -69,9 +69,9 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		ok('返回键：先关添加面板，不退出' + T, bk === true && !(await page.isVisible('#sheet .card')));
 		// ⋯：改名、移除
 		await page.click('[data-m="0"]'); await W(450);
-		ok('「⋯」：打开、改名、移除' + T, /打开[\s\S]*改名[\s\S]*移除/.test(await page.textContent('#sheet')));
+		ok('「⋯」：打开、改名、移除' + T, /打开[\s\S]*重命名[\s\S]*移除/.test(await page.textContent('#sheet')));
 		// 托管版切换版本（用户 11/28 17:32）：托管网址带编号去官网账号页
-		ok('「⋯」托管的有「切换版本」' + T, /打开[\s\S]*切换版本[\s\S]*改名/.test(await page.textContent('#sheet')));
+		ok('「⋯」托管的有「切换版本」' + T, /打开[\s\S]*切换版本[\s\S]*重命名/.test(await page.textContent('#sheet')));
 		if (w === 390 && dark) await page.screenshot({ path: path.join(SHOT, 'apphome-edrow.png') });
 		await page.click('#sheet [data-x=ed]'); await W(400);
 		ok('「切换版本」：打开官网账号页这台的切换版本' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
@@ -82,7 +82,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		// 在外面打开家里的地址失败（App 调 lanFail）
 		await page.evaluate(() => window.lanFail('http://192.168.6.1:906/panel/')); await W(300);
 		const lf = await page.textContent('#dlg');
-		ok('打不开家里的地址：说需要连接家里 Wi-Fi、托管版换成 AI 版' + T, /打不开「192\.168\.6\.1」/.test(lf) && /以后连接家里 Wi-Fi/.test(lf) && /换成 AI 版/.test(lf), lf);
+		ok('打不开家里的地址：说需要连接家里 Wi-Fi、托管版换成 AI 版' + T, /无法打开「192\.168\.6\.1」/.test(lf) && /仅限连接家里 Wi-Fi/.test(lf) && /切换到 AI 版/.test(lf), lf);
 		const dlb = await page.evaluate(() => { const c = document.querySelector('#dlgBox').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .two .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); });
 		ok('提示卡片不出界' + T, dlb);
 		if (w !== 430) await page.screenshot({ path: path.join(SHOT, `apphome-lanfail-${w}${dark ? '-dark' : ''}.png`) });
@@ -91,7 +91,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		// 托管网址回 522（换成了本地版）：App 也调 lanFail，按钮带这台的编号
 		await page.evaluate(() => window.lanFail('https://abcd2345.panel.example/panel/')); await W(300);
 		const lh = await page.textContent('#dlg');
-		ok('托管网址打不开：说路由器现在是本地版' + T, /打不开「家里」/.test(lh) && /路由器现在是本地版/.test(lh), lh);
+		ok('托管网址打不开：说路由器现在是本地版' + T, /无法打开「家里」/.test(lh) && /路由器当前是本地版/.test(lh), lh);
 		await page.click('#dlg [data-y]'); await W(300);
 		ok('点「切换到 AI 版」：带这台的编号' + T, (await page.evaluate(() => window.__opened.slice(-1)[0])) === 'https://panel.example/app?ed=abcd2345');
 		await page.click('[data-m="0"]'); await W(450);
@@ -100,7 +100,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		ok('改名：存下来、列表跟着变' + T, (await page.evaluate(() => window.__saved && window.__saved.find((r) => r.url === 'https://abcd2345.panel.example/panel/').name)) === '公司' && /公司/.test(await page.textContent('#main')));
 		await page.click('[data-m="1"]'); await W(450);
 		await page.click('#sheet [data-x=del]'); await W(450);
-		ok('移除先确认：标题写对象，正文写后果' + T, /移除「192\.168\.6\.1」/.test(await page.textContent('#dlg')) && /路由器本身不受影响/.test(await page.textContent('#dlg')));
+		ok('移除先确认：标题写对象，正文写后果' + T, /移除「192\.168\.6\.1」/.test(await page.textContent('#dlg')) && /不影响路由器/.test(await page.textContent('#dlg')));
 		await page.screenshot({ path: path.join(SHOT, `apphome-del-${w}.png`) });
 		ok('移除确认的两个按钮都在卡片里' + T, await page.evaluate(() => { const c = document.querySelector('#dlgBox').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .two .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); }));
 		{ const back = await page.evaluate(() => window.appBack()); await W(260); // 6.1.4 关的时候缩小淡出 0.2 秒
@@ -120,7 +120,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 		ok('点「登录官网账号」：在 App 里打开官网账号页' + T, (await page.evaluate(() => window.__opened[0])) === 'https://panel.example/app');
 		await page.click('#main [data-a=type]'); await W(450);
 		await page.fill('#addr', 'hello'); await page.click('#addBtn'); await W(200);
-		ok('输入的不是登录地址：框下面说原因（不弹系统提示）' + T, /不是登录地址/.test(await page.textContent('#aerr')) && (await page.evaluate(() => window.__opened.length)) === 1);
+		ok('输入的不是登录地址：框下面说原因（不弹系统提示）' + T, /登录地址无效/.test(await page.textContent('#aerr')) && (await page.evaluate(() => window.__opened.length)) === 1);
 		ok('输入框有没添加的地址：第一次返回只提醒' + T, (await page.evaluate(() => window.appBack())) === true && /再按一次返回/.test(await page.textContent('#aerr')));
 		await page.fill('#addr', 'https://abc.example.com/cgi-bin/mcp/abcdefghijklmnop1234'); await page.click('#addBtn'); await W(400); // 底部面板关的过渡 .3s 走完才藏（#130）
 		ok('输入登录地址：打开面板并带上登录' + T, (await page.evaluate(() => window.__opened[1])) === 'https://abc.example.com/panel/#login=abcdefghijklmnop1234' && !(await page.isVisible('#sheet .inp')));
@@ -134,7 +134,7 @@ const ONE = [{ url: 'https://abcd2345.panel.example/panel/', name: '家里', at:
 	await ctx.close();
 	({ ctx, page, errs } = await mk(390, 844, false, { routers: [], clip: '随便一段字' }));
 	await page.click('#main [data-a=paste]'); await W(500);
-	ok('粘贴：不是登录地址就放进输入框给你看', (await page.inputValue('#addr')) === '随便一段字' && /不是登录地址/.test(await page.textContent('#aerr')));
+	ok('粘贴：不是登录地址就放进输入框给你看', (await page.inputValue('#addr')) === '随便一段字' && /登录地址无效/.test(await page.textContent('#aerr')));
 	await ctx.close();
 	// 只有一台：从桌面图标打开直接进（6.1.3 起不等查更新）；带着网址打开不进；有强制更新时把首页拿到前面、卡片关不掉
 	// （6.1.3 起 App 启动时自己就直接打开面板了，plainLaunch 回 false；这里测的是首页的保底）

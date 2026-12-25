@@ -55,7 +55,7 @@ try {
 	ok('脚本：关 Wi-Fi、开 Wi-Fi', /wifi down/.test(runs()) && /wifi up/.test(runs()));
 	fs.appendFileSync(CFG + '/wireless', "\nconfig wifi-iface 'cmcp_wisp'\n\toption mode 'sta'\n"); fs.rmSync(RUN, { force: true });
 	sc('wifioff');
-	ok('脚本：在用无线中继上网，不关 Wi-Fi，推送原因', !/wifi down/.test(runs()) && /在用无线中继上网/.test(fs.readFileSync(NOTE, 'utf8')));
+	ok('脚本：在用无线中继上网，不关 Wi-Fi，推送原因', !/wifi down/.test(runs()) && /正在使用无线中继上网/.test(fs.readFileSync(NOTE, 'utf8')));
 	ok('读：在中继', (await cgi('sched_get')).result?.sta === true);
 } finally { fs.rmSync(D, { recursive: true, force: true }); }
 let pass = 0; for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '  ' + (note || '').slice(0, 400))); if (c) pass++; }

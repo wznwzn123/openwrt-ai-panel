@@ -102,7 +102,7 @@ try {
 		ok('内存保护：隔 30 秒还低于 50 MB：退回（跳转、IPv6 那条都撤），状态写 mem，1 小时后再试', !inOc() && !/CMCP_RL6B/.test(sh('ip6tables -S')) && st()?.why === 'mem' && m.until === T0 + 30 + 3600 && m.n === 1 && m.mb === 40, JSON.stringify(m) + JSON.stringify(st()));
 		ok('内存保护：限速规则照旧在（走代理的照样限）', /cmcprl_d0/.test(sh('iptables -S CMCP_RL')));
 		ok('内存保护：断开这台设备和访客在 Clash 里的连接，别的设备的不断', fs.existsSync(KF) && fs.readFileSync(KF, 'utf8').trim().split('\n').sort().join(',') === 'http://127.0.0.1:9090/connections/aa-1,http://127.0.0.1:9090/connections/bb-2', fs.existsSync(KF) ? fs.readFileSync(KF, 'utf8') : '没断');
-		ok('内存保护：推送通知，写剩多少内存、断了几个、几点恢复', nt.length === 1 && nt[0].lvl === 'warn' && nt[0].title === '内存只剩 40 MB：限速暂时只管走代理的流量' && nt[0].body === '被限速的设备和访客不再经过 OpenClash，断开了它们的 2 个连接。18:47 以后内存够了自动恢复', JSON.stringify(nt));
+		ok('内存保护：推送通知，写剩多少内存、断了几个、几点恢复', nt.length === 1 && nt[0].lvl === 'warn' && nt[0].title === '内存剩余 40 MB 暂时仅限制走代理的流量' && nt[0].body === '被限速的设备和访客不再经过 OpenClash 已断开 2 个连接\n18:47 后内存充足时自动恢复', JSON.stringify(nt));
 		let cm = JSON.parse(rl('caps', { ...EM(T0 + 60), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
 		ok('内存保护：caps 带 oc.mem，提示改成「内存不够，只限走代理的，几点再试」', cm.oc?.mem?.until === T0 + 3630 && cm.warn === '内存不够，只限走代理的，18:47 再试', JSON.stringify(cm));
 		mem(90); rl('check', EM(T0 + 600));
@@ -113,7 +113,7 @@ try {
 		ok('内存保护：到点了还不够：提示写「够了就恢复」', cm.warn === '内存不够，只限走代理的，够了就恢复', cm.warn);
 		mem(70); rl('check', EM(T0 + 30 + 3602));
 		nt = notes();
-		ok('内存保护：到点、可用 65 MB 以上（用户那台平时 70 MB）：又进了，记一条（info，不推送）', inOc() && st()?.on === true && !ms().until && nt.length === 2 && nt[1].lvl === 'info' && nt[1].title === '内存够了：被限速的设备又经过 OpenClash', JSON.stringify(nt));
+		ok('内存保护：到点、可用 65 MB 以上（用户那台平时 70 MB）：又进了，记一条（info，不推送）', inOc() && st()?.on === true && !ms().until && nt.length === 2 && nt[1].lvl === 'info' && nt[1].title === '内存充足 限速设备已恢复经过 OpenClash', JSON.stringify(nt));
 		cm = JSON.parse(rl('caps', { ...EM(T0 + 30 + 3602), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
 		ok('内存保护：恢复以后 caps 不再带 mem、不提示', cm.oc?.mem === null && cm.warn === null, JSON.stringify(cm));
 		mem(40); rl('check', EM(T0 + 5000)); mem(60); rl('check', EM(T0 + 5030)); mem(40); rl('check', EM(T0 + 5060));

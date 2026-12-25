@@ -74,7 +74,7 @@ const K = 'cmcp_l=' + 'k'.repeat(32), C = K + '; cmcp_f=' + T2;
 let o = await gate('cmcp_f=' + T2);
 ok('没有门禁钥匙：打不开（陌生人看不到登录页）', /403/.test(o) && !/LUCI/.test(o));
 o = await gate(K + '; cmcp_f=' + 'a'.repeat(32));
-ok('入口票不对：打不开，说明回面板重新打开', /入口过期了/.test(o) && !/LUCI/.test(o));
+ok('入口票不对：打不开，说明回面板重新打开', /入口已过期/.test(o) && !/LUCI/.test(o));
 o = await gate(C);
 ok('有门禁钥匙和入口票：显示原版后台自己的登录页，不自动登录', /LUCI cookie=\[/.test(o) && !/sysauth/.test(o) && !ulog().includes('login cmcp'), o.slice(0, 200));
 // 面板「原版页面」自动登录的会话：在完整后台不算
@@ -88,7 +88,7 @@ ok('密码错误：交给原版后台显示「密码错误」（带着提交的�
 for (let i = 0; i < 3; i++) await login('wrong-pass-' + i);
 o = await login('wrong-pass-5');
 ok('连续输错 5 次：锁住，说明多久后再试', /暂时不能登录/.test(o) && /15 分钟/.test(o));
-ok('锁住时推送提醒，写明是哪台手机', /warn\|完整原版后台：密码输错 5 次/.test(fs.readFileSync(NOTES, 'utf8')) && /我的手机/.test(fs.readFileSync(NOTES, 'utf8')));
+ok('锁住时推送提醒，写明是哪台手机', /warn\|完整原版后台密码错误 5 次/.test(fs.readFileSync(NOTES, 'utf8')) && /我的手机/.test(fs.readFileSync(NOTES, 'utf8')));
 o = await login('Str0ng-Router!Pass');
 ok('锁着时密码对了也不行', /暂时不能登录/.test(o) && !/Set-Cookie/.test(o));
 o = await gate(C);
@@ -98,12 +98,12 @@ const S0 = JSON.parse(fs.readFileSync(STATE, 'utf8')); S0.fail = { n: 0, until: 
 // 太弱的密码
 fs.writeFileSync(E + '/rootpw', '12345678');
 o = await login('12345678');
-ok('路由器密码太弱（12345678）：不让登录，说明先去改密码', /密码太弱/.test(o) && /路由器密码/.test(o) && !/Set-Cookie/.test(o));
+ok('路由器密码太弱（12345678）：不让登录，说明先去改密码', /密码过于简单/.test(o) && /路由器密码/.test(o) && !/Set-Cookie/.test(o));
 ok('太弱时那个会话马上作废', fs.readdirSync(E + '/sess').filter((x) => x !== 'c'.repeat(32)).length === 0);
 fs.writeFileSync(E + '/rootpw', 'admin');
-ok('太短（admin）也不行', /密码太弱/.test(await login('admin')));
+ok('太短（admin）也不行', /密码过于简单/.test(await login('admin')));
 fs.writeFileSync(E + '/rootpw', 'root');
-ok('跟用户名一样也不行', /密码太弱/.test(await login('root')));
+ok('跟用户名一样也不行', /密码过于简单/.test(await login('root')));
 // 密码里有空格、加号、中文、引号、百分号：照样认对
 fs.writeFileSync(E + '/rootpw', 'Str0ng 路由器+"%\'!Pass');
 o = await login('Str0ng 路由器+"%\'!Pass');
@@ -131,7 +131,7 @@ o = await gate(C + '; sysauth_https=' + SID, { uri: '/cgi-bin/luci/admin/ubus' }
 ok('30 分钟无操作（页面自己的定时刷新不算）：退出，要重新输密码', !/sysauth/.test(o) && !fs.existsSync(E + '/sess/' + SID), o.slice(0, 200));
 // 别人的入口票不能替这台手机用：票不对就是不对
 const S2 = JSON.parse(fs.readFileSync(STATE, 'utf8')); S2.t[T2].exp = Math.floor(Date.now() / 1000) - 1; fs.writeFileSync(STATE, JSON.stringify(S2));
-ok('入口票过期：打不开，说明回面板重新打开', /入口过期了/.test(await gate(C)));
+ok('入口票过期：打不开，说明回面板重新打开', /入口已过期/.test(await gate(C)));
 // 面板「原版页面」（没带入口票）照旧自动登录
 o = await gate(K);
 ok('不带入口票（面板「原版页面」）：照旧自动登录，不受影响', /Status: 302/.test(o) && /sysauth_https=/.test(o) && ulog().includes('login cmcp'), o.slice(0, 200));

@@ -50,7 +50,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		ok('打开：状态卡「暂无已连接的 AI」、AI 的权限「危险操作要确认」' + T, /暂无已连接的 AI/.test(t) && /AI 的权限/.test(t) && /危险操作要确认/.test(t), t.slice(0, 200));
 		ok('分类：手机 2 / 电脑 3 / 编程 5（超级小爱先不放）' + T, (await page.$$eval('#aicSeg .chip', (b) => b.map((x) => x.textContent.trim()))).join('|') === '手机 2|电脑 3|编程 5');
 		ok('手机：Claude、ChatGPT' + T, (await page.$$eval('#aicTiles .aitile b', (b) => b.map((x) => x.textContent))).join('|') === 'Claude|ChatGPT');
-		ok('提问示例：看看、代理、改设置三组' + T, /看看/.test(t) && /将代理切换到全局模式/.test(t) && /将 Wi-Fi 名字改为 MyHome/.test(t));
+		ok('提问示例：看看、代理、改设置三组' + T, /查看/.test(t) && /将代理切换到全局模式/.test(t) && /将 Wi-Fi 名字改为 MyHome/.test(t));
 		ok('看过以后菜单里的「新」去掉' + T, !/新/.test(await page.locator('#sidenav button[data-p="aic"]').textContent()));
 		ok('不溢出、不截断' + T, (await bad(page)).length === 0, (await bad(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `aic-${tag}-01-page.png`), fullPage: w < 900 });

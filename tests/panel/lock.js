@@ -51,7 +51,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await okBtn();
 	await fill('12'); ok('密码少于 4 位不收', /请输入 4–6 位数字/.test(await page.textContent('.modal:last-of-type')));
 	await fill('1234'); await fill('1234');
-	ok('问要不要也用指纹', /同时使用指纹解锁？/.test(await page.textContent('.modal')));
+	ok('问要不要也用指纹', /开启指纹解锁/.test(await page.textContent('.modal')));
 	await okBtn(); await W(800);
 	let c = await cfg();
 	ok('密码交给路由器核对：手机上只记盐和位数（不存摘要、不存明文），记下了指纹', c && c.on && c.len === 4 && c.salt && !c.hash && !JSON.stringify(c).includes('1234') && !!c.cred, JSON.stringify(c));

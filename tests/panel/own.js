@@ -85,7 +85,7 @@ const TV = '11:22:33:44:55:66', IPH = 'aa:bb:cc:dd:ee:ff';
 		ok(`[${tag}] 主账号「更多」里有「归谁」，写着现在归谁`, (await mm.locator('[data-v="owner"]').count()) === 1 && /小明/.test(await mm.locator('[data-v="owner"]').textContent()), await mm.locator('[data-v="owner"]').textContent().catch(() => ''));
 		await mm.locator('[data-v="owner"]').click(); await page.waitForTimeout(700);
 		mm = page.locator('.modal').last();
-		ok(`[${tag}] 「归谁」：列出家人，能看所有设备的写出来，还能「无归属」`, /小明（现在）/.test(await mm.textContent()) && /爸爸/.test(await mm.textContent()) && /可查看和管理所有设备/.test(await mm.textContent()) && (await mm.locator('[data-v="none"]').count()) === 1);
+		ok(`[${tag}] 「归谁」：列出家人，能看所有设备的写出来，还能「无归属」`, /小明（当前）/.test(await mm.textContent()) && /爸爸/.test(await mm.textContent()) && /可查看和管理所有设备/.test(await mm.textContent()) && (await mm.locator('[data-v="none"]').count()) === 1);
 		await mm.locator('[data-v="u:dadaaaaaaaa2"]').click(); await page.waitForTimeout(700);
 		ok(`[${tag}] 改成归爸爸`, JSON.stringify(OWNM.calls[1]) === JSON.stringify(['set', TV, 'dadaaaaaaaa2']) && /设备归属 爸爸了/.test(await toastT()));
 		// 我的主页 → 家人

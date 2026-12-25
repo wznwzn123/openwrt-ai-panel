@@ -60,7 +60,7 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8193/panel/?p=svcsw'); await W(1600);
 		let t = await page.textContent('#ssBody');
-		ok('四块：文件共享、FTP、SSH、指示灯' + T, ['文件共享', 'FTP', 'SSH', '指示灯'].every((x) => t.includes(x)) && /Samba · 关着/.test(t) && /3 个/.test(t), t.slice(0, 200));
+		ok('四块：文件共享、FTP、SSH、指示灯' + T, ['文件共享', 'FTP', 'SSH', '指示灯'].every((x) => t.includes(x)) && /Samba · 已关闭/.test(t) && /3 个/.test(t), t.slice(0, 200));
 		ok('FTP 外网能连标出来' + T, /外网可连接 防火墙放行了 21 端口/.test(t));
 		ok('共享列表：名字、路径、只读、要密码' + T, /share/.test(t) && /\/mnt\/sda1/.test(t) && /只读/.test(t) && /要密码/.test(t));
 		ok('SSH：端口、仅限局域网、密码登录、无密钥' + T, (await page.inputValue('#ssPort')) === '22' && /仅限局域网/.test(t) && /密码登录/.test(t) && /无密钥/.test(t));
@@ -133,7 +133,7 @@ const set = (k) => S.calls.filter((c) => c.m === 'svcsw_set').map((c) => c.p).fi
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8193/panel/?p=svcsw'); await W(1600);
 		const t = await page.textContent('#ssBody');
-		ok('没装共享：给软件中心入口；FTP 软件源中没有', /没装/.test(t) && (await page.locator('[data-ssget="luci-app-samba4"]').count()) === 1 && /软件源中没有/.test(t), t.slice(0, 200));
+		ok('没装共享：给软件中心入口；FTP 软件源中没有', /未安装/.test(t) && (await page.locator('[data-ssget="luci-app-samba4"]').count()) === 1 && /软件源中没有/.test(t), t.slice(0, 200));
 		ok('没有灯：说原因', /无可控制的指示灯/.test(t) && !(await page.$('[data-ss="led"]')));
 		ok('OpenSSH：只有开关，端口写在状态里，外网能连标出来', /OpenSSH · 端口 22/.test(t) && !(await page.$('#ssPort')) && /外网可连接 防火墙放行了 22 端口/.test(t));
 		await page.screenshot({ path: path.join(SHOT, 'svcsw-none.png') });

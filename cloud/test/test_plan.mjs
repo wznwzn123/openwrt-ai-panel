@@ -79,7 +79,7 @@ print(sprintf('%J\\n', {
 	ok('[提醒] 离停网还有 15 分钟：不提醒', !notes().length);
 	await pause('check', bj(2, 20, 51));
 	let n = notes();
-	ok('[提醒] 还有 9 分钟：推送给设计划的家长', n.length === 1 && n[0][1] === 'plan' && n[0][2] === '「kid-pad」9 分钟后停网' && /21:00 停网/.test(n[0][3]) && n[0][4] === 'plan-' + MAC && n[0][5] === 'dadaaaaaaaa2', JSON.stringify(n));
+	ok('[提醒] 还有 9 分钟：推送给设计划的家长', n.length === 1 && n[0][1] === 'plan' && n[0][2] === '「kid-pad」9 分钟后断网' && /21:00 断网/.test(n[0][3]) && n[0][4] === 'plan-' + MAC && n[0][5] === 'dadaaaaaaaa2', JSON.stringify(n));
 	await pause('check', bj(2, 20, 53));
 	ok('[提醒] 同一次只提醒一次', notes().length === 1);
 	fs.writeFileSync(NEIGH, `192.168.1.30 dev br-lan lladdr ${MAC} FAILED\n`);
@@ -97,7 +97,7 @@ print(sprintf('%J\\n', {
 	ok('[延长] 21:10 不算暂停', JSON.parse((await pause('status', bj(2, 21, 10))).trim())[MAC] === false);
 	await pause('check', bj(2, 21, 22));
 	n = notes();
-	ok('[延长] 延长的时间快到了再提醒一次', n.length === 2 && n[1][2] === '「kid-pad」8 分钟后停网' && /21:30 停网/.test(n[1][3]), JSON.stringify(n[1]));
+	ok('[延长] 延长的时间快到了再提醒一次', n.length === 2 && n[1][2] === '「kid-pad」8 分钟后断网' && /21:30 断网/.test(n[1][3]), JSON.stringify(n[1]));
 	await pause('check', bj(2, 21, 31));
 	ok('[延长] 过了延长时间：删掉延长、重新生成规则', !JSON.parse(fs.readFileSync(ETC + '/pause.json', 'utf8'))[MAC].ext);
 	// ---------- 换 MAC ----------

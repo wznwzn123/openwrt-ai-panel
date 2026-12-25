@@ -80,7 +80,7 @@ button.row:active,.row.tap:active{background:var(--fill)}
 .dlg p.msg{margin:8px 0 0;font-size:14.5px;color:var(--muted);text-align:center;line-height:1.55}
 .dlg .btn{margin-top:12px;flex:none}
 .dlg .two .btn{flex:1 1 0;min-width:0;margin-top:0} /* 两个按钮并排：各占一半（以前 flex:none 加 width:100% 第二个挤出卡片） */
-/* 有新版本（「以后再说」以后） */
+/* 有新版本（「稍后」以后） */
 .upd{display:flex;align-items:center;padding:12px 12px 12px 16px;margin-bottom:18px}
 .upd .tx b{font-size:15px}
 /* 提示 */
@@ -179,7 +179,7 @@ function openSheet(html, bind) {
 	sheetOn = true;
 	if (bind) bind(s);
 }
-// 6.1.4：面板开着时换内容（比如「⋯」里点改名）：旧内容往上淡出、新内容从下面 5 像素淡入，面板高度从旧的平滑变到新的
+// 6.1.4：面板开着时换内容（比如「⋯」里点重命名）：旧内容往上淡出、新内容从下面 5 像素淡入，面板高度从旧的平滑变到新的
 function sheetSwap(s, html, bind) {
 	const h0 = s.offsetHeight, old = [...s.children].filter((e) => !e.classList.contains('grab')).map((e) => { const r = e.getBoundingClientRect(); return { e, r }; });
 	const sr = s.getBoundingClientRect();
@@ -306,7 +306,7 @@ function morph(root, apply) {
 	}, { passive: true });
 }
 /* ---------- 添加路由器 ---------- */
-const BADADDR = '不是登录地址。登录地址像这样：https://…/cgi-bin/mcp/…';
+const BADADDR = '登录地址无效 示例 https://…/cgi-bin/mcp/…';
 function tryAdd(t, errEl) {
 	const u = parse(t);
 	if (errEl) errEl.textContent = u || !t ? '' : BADADDR;
@@ -322,7 +322,7 @@ async function readClip() {
 // 粘贴：用手机系统的剪贴板；不是登录地址就打开「输入登录地址」放进框里给你看
 async function doPaste() {
 	const t = await readClip();
-	if (!t) return toast('剪贴板是空的');
+	if (!t) return toast('剪贴板为空');
 	if (!tryAdd(t)) typeAddr(t.slice(0, 300), BADADDR);
 }
 function typeAddr(val, err) {
@@ -330,7 +330,7 @@ function typeAddr(val, err) {
 		const inp = s.querySelector('#addr'), er = s.querySelector('#aerr');
 		inp.value = val || ''; er.textContent = err || '';
 		inp.oninput = () => { er.textContent = ''; backWarned = false; };
-		s.querySelector('#addForm').onsubmit = (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) { er.textContent = '先粘贴或输入登录地址'; inp.focus(); return; } tryAdd(t, er); };
+		s.querySelector('#addForm').onsubmit = (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) { er.textContent = '请粘贴或输入登录地址'; inp.focus(); return; } tryAdd(t, er); };
 		if (!val) setTimeout(() => inp.focus(), 320);
 	});
 }
@@ -351,7 +351,7 @@ let list = [], found = [];
 function load() { try { list = JSON.parse(A.routers()); } catch (e) { list = []; } list.sort((a, b) => (b.at || 0) - (a.at || 0)); }
 function render() {
 	const have = list.map((r) => r.url), fd = found.filter((x) => !have.includes(x.url));
-	const lan = fd.length ? `<div class="lbl" data-k="l:lan">在家里找到</div><div class="card" data-k="c:lan">${fd.map((x, i) => `<div class="row" data-k="f:${esc(x.url)}"><span class="ic lan">${ic('router')}</span><span class="tx"><b>${esc(x.ip)}</b><span>家里 Wi-Fi</span></span><button class="sbtn" data-fo="${i}">打开</button></div>`).join('')}</div>` : '';
+	const lan = fd.length ? `<div class="lbl" data-k="l:lan">已发现家里的路由器</div><div class="card" data-k="c:lan">${fd.map((x, i) => `<div class="row" data-k="f:${esc(x.url)}"><span class="ic lan">${ic('router')}</span><span class="tx"><b>${esc(x.ip)}</b><span>家里 Wi-Fi</span></span><button class="sbtn" data-fo="${i}">打开</button></div>`).join('')}</div>` : '';
 	let h;
 	if (list.length) {
 		h = `<div class="lbl" data-k="l:my">我的路由器</div><div class="card" data-k="c:my">${list.map((r, i) => {
@@ -368,12 +368,12 @@ function render() {
 	$('head').classList.toggle('hidden', !list.length);  // 没有路由器时顶上就是大图标，不再重复一个小的
 	$('main').querySelectorAll('[data-i]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('[data-m]')) return; A.open(list[+el.dataset.i].url); }; });
 	$('main').querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => routerSheet(+b.dataset.m)));
-	// 「在家里找到」的只是打开、不加进「我的路由器」（用户 12/01 弹窗「不加」：绑定走官网账号、登录地址或扫码）
+	// 「已发现家里的路由器」的只是打开、不加进「我的路由器」（用户 12/01 弹窗「不加」：绑定走官网账号、登录地址或扫码）
 	$('main').querySelectorAll('[data-fo]').forEach((b) => (b.onclick = () => (A.openTemp || A.open).call(A, fd[+b.dataset.fo].url)));
 	$('main').querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => (b.dataset.a === 'add' ? addSheet() : ACTS[b.dataset.a]())));
 }
-// 单台路由器：打开 / 改名 / 移除
-// 托管版换版本（AI 版 / 本地版）在官网账号页做：家里的地址（本地版）带 ed=local，托管网址带它的编号（用户 11/28 17:32）
+// 单台路由器：打开 / 重命名 / 移除
+// 托管版切换版本（AI 版 / 本地版）在官网账号页做：家里的地址（本地版）带 ed=local，托管网址带它的编号（用户 11/28 17:32）
 const HUBH = (() => { try { return new URL(HUB).host; } catch (e) { return ''; } })();
 function edOf(url) {
 	if (!HUB) return '';
@@ -387,8 +387,8 @@ const edGo = (e) => { closeSheet(); closeDlg(); A.open(HUB + '/app?ed=' + e); };
 // 托管网址回 522（路由器换成了本地版）也走这里（用户 11/28 17:49「不会弹打不开」）
 window.lanFail = (url) => {
 	const r = list.find((x) => x.url === url), n = r ? r.name : hostOf(url), ed = edOf(url), lan = ed === 'local' || !ed;
-	const msg = lan ? `这是家里的地址，要连着家里 Wi-Fi 才能打开。${HUB ? '<br>托管版想在外面用：换成 AI 版。' : ''}` : '路由器现在是本地版，只能连着家里 Wi-Fi 用家里的地址打开。在外面用要换成 AI 版。';
-	openDlg(`<h3>打不开「${esc(n)}」</h3><p class="msg">${msg}</p><div class="two">${ed ? '<button class="btn" data-n>知道了</button><button class="btn pri" data-y>换成 AI 版</button>' : '<button class="btn pri" data-n>知道了</button>'}</div>`, (b) => {
+	const msg = lan ? `家里的地址仅限连接家里 Wi-Fi 时打开${HUB ? '<br>托管版切换到 AI 版后可在外面使用' : ''}` : '路由器当前是本地版 仅限连接家里 Wi-Fi 时打开 切换到 AI 版后可在外面使用';
+	openDlg(`<h3>无法打开「${esc(n)}」</h3><p class="msg">${msg}</p><div class="two">${ed ? '<button class="btn" data-n>知道了</button><button class="btn pri" data-y>切换到 AI 版</button>' : '<button class="btn pri" data-n>知道了</button>'}</div>`, (b) => {
 		b.querySelector('[data-n]').onclick = closeDlg;
 		const y = b.querySelector('[data-y]'); if (y) y.onclick = () => edGo(ed);
 	});
@@ -396,7 +396,7 @@ window.lanFail = (url) => {
 function routerSheet(i) {
 	const r = list[i]; if (!r) return;
 	const ed = edOf(r.url);
-	openSheet(`<h3>${esc(r.name)}</h3><div class="card mini"><button class="row" data-x="open"><span class="ic">${ic('open')}</span><span class="tx"><b>打开</b></span></button>${ed ? `<button class="row" data-x="ed"><span class="ic">${ic('swap')}</span><span class="tx"><b>换版本</b></span></button>` : ''}<button class="row" data-x="ren"><span class="ic">${ic('pen')}</span><span class="tx"><b>改名</b></span></button><button class="row" data-x="del"><span class="ic" style="color:var(--danger)">${ic('trash')}</span><span class="tx"><b style="color:var(--danger)">移除</b></span></button></div>`, (s) => {
+	openSheet(`<h3>${esc(r.name)}</h3><div class="card mini"><button class="row" data-x="open"><span class="ic">${ic('open')}</span><span class="tx"><b>打开</b></span></button>${ed ? `<button class="row" data-x="ed"><span class="ic">${ic('swap')}</span><span class="tx"><b>切换版本</b></span></button>` : ''}<button class="row" data-x="ren"><span class="ic">${ic('pen')}</span><span class="tx"><b>重命名</b></span></button><button class="row" data-x="del"><span class="ic" style="color:var(--danger)">${ic('trash')}</span><span class="tx"><b style="color:var(--danger)">移除</b></span></button></div>`, (s) => {
 		s.querySelector('[data-x=open]').onclick = () => { closeSheet(); A.open(r.url); };
 		if (ed) s.querySelector('[data-x=ed]').onclick = () => edGo(ed);
 		s.querySelector('[data-x=ren]').onclick = () => renSheet(i);
@@ -405,14 +405,14 @@ function routerSheet(i) {
 }
 function renSheet(i) {
 	const r = list[i];
-	openSheet(`<h3>改名</h3><form id="renForm" autocomplete="off" novalidate><input class="inp" id="renIn" maxlength="30" placeholder="比如：家里、公司"><button class="btn pri">保存</button></form>`, (s) => {
+	openSheet(`<h3>重命名</h3><form id="renForm" autocomplete="off" novalidate><input class="inp" id="renIn" maxlength="30" placeholder="如 家里、公司"><button class="btn pri">保存</button></form>`, (s) => {
 		const inp = s.querySelector('#renIn'); inp.value = r.name; setTimeout(() => { inp.focus(); inp.select(); }, 320);
 		s.querySelector('#renForm').onsubmit = (e) => { e.preventDefault(); const n = inp.value.trim(); if (!n) return inp.focus(); r.name = n.slice(0, 30); A.saveRouters(JSON.stringify(list)); closeSheet(); render(); };
 	});
 }
 function delDlg(i) {
 	const r = list[i];
-	openDlg(`<h3>移除「${esc(r.name)}」</h3><p class="msg">路由器本身不受影响，以后可以重新添加。</p><div class="two"><button class="btn" data-n>取消</button><button class="btn red" data-y>移除</button></div>`, (b) => {
+	openDlg(`<h3>移除「${esc(r.name)}」</h3><p class="msg">不影响路由器 可重新添加</p><div class="two"><button class="btn" data-n>取消</button><button class="btn red" data-y>移除</button></div>`, (b) => {
 		b.querySelector('[data-n]').onclick = closeDlg;
 		b.querySelector('[data-y]').onclick = () => { list.splice(i, 1); A.saveRouters(JSON.stringify(list)); closeDlg(); render(); toast('已移除'); };
 	});
@@ -427,14 +427,14 @@ window.onFound = (l) => { found = (Array.isArray(l) ? l : []).filter((x) => x &&
 let backWarned = false;
 window.appBack = () => {
 	if (!$('dlg').classList.contains('hidden')) { if (dlgLock) return false; closeDlg(); return true; }
-	if (sheetOn) { const a = $('addr'); if (a && a.value.trim() && !backWarned) { backWarned = true; $('aerr').textContent = '地址还没添加。再按一次返回'; return true; } closeSheet(); return true; }
+	if (sheetOn) { const a = $('addr'); if (a && a.value.trim() && !backWarned) { backWarned = true; $('aerr').textContent = '地址未添加 再按一次返回'; return true; } closeSheet(); return true; }
 	return false;
 };
 
 /* ---------- 检查更新：问官网最新版本号，比现在的新就提示 ---------- */
 const vnum = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
 const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-// 有新版本：一打开 App 就弹；「以后再说」当天这个版本不再弹（顶上的更新条还在）
+// 有新版本：一打开 App 就弹；「稍后」当天这个版本不再弹（顶上的更新条还在）
 // 强制更新（官网说 force，或者现在的版本低于「最低版本」）：卡片关不掉
 let updJ = null;
 function startUpdate(j) {
@@ -443,14 +443,14 @@ function startUpdate(j) {
 	A.update(url);
 }
 function showUpdate(j, force) {
-	openDlg(`<h3>发现新版本</h3><div class="v">${esc(A.version())} → ${esc(j.version)}</div><div class="notes">${esc(j.notes || '')}</div>${force ? '<div class="must">这个版本强制更新，更新后才能继续使用。</div>' : ''}<button class="btn pri" data-upgo>立即更新</button>${force ? '' : '<button class="btn" data-later style="background:none;color:var(--muted);margin-top:2px">以后再说</button>'}`, (b) => {
+	openDlg(`<h3>发现新版本</h3><div class="v">${esc(A.version())} → ${esc(j.version)}</div><div class="notes">${esc(j.notes || '')}</div>${force ? '<div class="must">更新后才能继续使用</div>' : ''}<button class="btn pri" data-upgo>立即更新</button>${force ? '' : '<button class="btn" data-later style="background:none;color:var(--muted);margin-top:2px">稍后</button>'}`, (b) => {
 		b.querySelector('[data-upgo]').onclick = () => startUpdate(j);
 		const l = b.querySelector('[data-later]');
 		if (l) l.onclick = () => { try { localStorage.setItem('upd_later', j.version + '@' + new Date().toDateString()); } catch (e) {} closeDlg(); };
 	}, force);
 }
 async function checkUpdate(manual) {
-	if (!HUB) { if (manual) toast('这个版本没有设置更新地址'); return; }
+	if (!HUB) { if (manual) toast('此版本未设置更新地址'); return; }
 	try {
 		const j = await (await fetch(HUB + '/api/app/version', { cache: 'no-store' })).json();
 		if (j.version && newer(j.version, A.version())) {
@@ -460,8 +460,8 @@ async function checkUpdate(manual) {
 			const force = !!j.force || (!!j.min && newer(j.min, A.version()));
 			let later = ''; try { later = localStorage.getItem('upd_later') || ''; } catch (e) {}
 			if (manual || force || later !== j.version + '@' + new Date().toDateString()) { showUpdate(j, force); if (force && !manual && A.home) A.home(); return true; }
-		} else if (manual) toast('已经是最新版');
-	} catch (e) { if (manual) toast('检查更新失败，稍后再试'); }
+		} else if (manual) toast('已是最新版本');
+	} catch (e) { if (manual) toast('检查更新失败 请稍后重试'); }
 }
 function onUpdateFail() { document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = false; b.textContent = b.id === 'updBtn' ? '更新' : '立即更新'; }); }
 $('chk').onclick = () => checkUpdate(true);

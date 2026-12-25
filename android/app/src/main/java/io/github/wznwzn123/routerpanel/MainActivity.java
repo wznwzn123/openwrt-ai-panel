@@ -158,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
     private final ActivityResultLauncher<Uri> shot = registerForActivityResult(new ActivityResultContracts.TakePicture(), ok -> shotDone(Boolean.TRUE.equals(ok) && camUri != null ? new Uri[]{camUri} : null));
     private final ActivityResultLauncher<String> camAsk = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
         if (Boolean.TRUE.equals(ok)) takePhoto();
-        else { shotDone(null); toast("没有相机权限 在手机设置里打开"); }
+        else { shotDone(null); toast("没有相机权限 请在手机设置中开启"); }
     });
     private void shotDone(Uri[] u) { if (fileCb != null) { fileCb.onReceiveValue(u); fileCb = null; } }
     private void takePhoto() {
@@ -169,7 +169,7 @@ public class MainActivity extends AppCompatActivity {
             if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 600000) f.delete();
             camUri = FileProvider.getUriForFile(this, getPackageName() + ".shot", new File(d, System.currentTimeMillis() + ".jpg"));
             shot.launch(camUri);
-        } catch (Exception e) { shotDone(null); toast("打不开相机"); }
+        } catch (Exception e) { shotDone(null); toast("无法打开相机"); }
     }
 
     // 更新包下载完成后打开安装界面
@@ -180,10 +180,10 @@ public class MainActivity extends AppCompatActivity {
             apkId = -1;
             DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             Uri uri = dm.getUriForDownloadedFile(id);
-            if (uri == null) { toast("更新包下载失败，稍后再试"); js(home, "onUpdateFail()"); return; }
+            if (uri == null) { toast("更新包下载失败 请稍后重试"); js(home, "onUpdateFail()"); return; }
             Intent in = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            try { startActivity(in); } catch (Exception e) { toast("打不开安装界面：" + e.getMessage()); }
+            try { startActivity(in); } catch (Exception e) { toast("无法打开安装界面 " + e.getMessage()); }
             js(home, "onUpdateFail()");
         }
     };
@@ -475,13 +475,13 @@ public class MainActivity extends AppCompatActivity {
                     else camAsk.launch(android.Manifest.permission.CAMERA);
                     return true;
                 }
-                try { picker.launch(p.createIntent()); } catch (Exception e) { fileCb = null; toast("打不开文件选择"); return false; }
+                try { picker.launch(p.createIntent()); } catch (Exception e) { fileCb = null; toast("无法打开文件选择"); return false; }
                 return true;
             }
         });
         // 面板里下载备份、导出文件
         site.setDownloadListener((url, ua, cd, mime, len) -> {
-            if (!URLUtil.isHttpsUrl(url)) { toast("这个文件不能直接下载"); return; }
+            if (!URLUtil.isHttpsUrl(url)) { toast("此文件不支持直接下载"); return; }
             try {
                 String name = URLUtil.guessFileName(url, cd, mime);
                 DownloadManager.Request q = new DownloadManager.Request(Uri.parse(url));
@@ -492,8 +492,8 @@ public class MainActivity extends AppCompatActivity {
                 q.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 q.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q);
-                toast("开始下载：" + name);
-            } catch (Exception e) { toast("下载失败：" + e.getMessage()); }
+                toast("开始下载 " + name);
+            } catch (Exception e) { toast("下载失败 " + e.getMessage()); }
         });
     }
 
@@ -584,7 +584,7 @@ public class MainActivity extends AppCompatActivity {
             js(home, "onScan(" + JSONObject.quote(text) + ")");
         } catch (Exception e) {
             android.util.Log.w("RouterPanel", "识别二维码失败", e);
-            toast("这张图片里没找到二维码。请用清楚一点的截图（面板里的二维码要先点一下，去掉模糊再截图）");
+            toast("未识别到二维码 请使用清晰的截图（面板中的二维码需先点按显示）");
         }
     }
     /* 6.0 第 38 项：面板发来小组件钥匙（routerpanel://widget?k=编号.密钥&n=路由器名字）。
@@ -594,7 +594,7 @@ public class MainActivity extends AppCompatActivity {
         Uri c = cur == null ? null : Uri.parse(cur);
         boolean ok = c != null && c.getPath() != null && c.getPath().startsWith("/panel")
                 && (("https".equals(c.getScheme()) && allowed(c.getHost())) || ("http".equals(c.getScheme()) && SpeedWidget.lanHost(c.getHost())));
-        if (!ok || k == null || !k.matches("[a-z0-9]{8}\\.[a-z0-9]{32}")) { toast("小组件没加上，在面板里再点一次"); return; }
+        if (!ok || k == null || !k.matches("[a-z0-9]{8}\\.[a-z0-9]{32}")) { toast("小组件添加失败 请在面板中重试"); return; }
         SpeedWidget.prefs(this).edit().putString("url", c.getScheme() + "://" + c.getAuthority() + "/cgi-bin/mcp/widget").putString("k", k)
                 .putString("name", n == null ? "" : n.substring(0, Math.min(40, n.length()))).remove("last").apply();
         SpeedWidget.update(this);
@@ -625,16 +625,16 @@ public class MainActivity extends AppCompatActivity {
     }
     private void widgetHelp() {
         if (isFinishing()) return;
-        String m = xiaomi() ? "要先打开「桌面快捷方式」权限，再回面板点「添加」。\n或者长按桌面空白处 →「小部件」→「路由器面板」。"
-                : "长按桌面空白处 →「小组件」→「路由器面板」。";
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("没弹出添加框").setMessage(m).setNegativeButton("知道了", null);
-        if (xiaomi()) b.setPositiveButton("去开权限", (d, w) -> openPerm());
+        String m = xiaomi() ? "请先开启「桌面快捷方式」权限 再返回面板点按「添加」\n也可长按桌面空白处 →「小部件」→「路由器面板」"
+                : "长按桌面空白处 →「小组件」→「路由器面板」";
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("未显示添加窗口").setMessage(m).setNegativeButton("知道了", null);
+        if (xiaomi()) b.setPositiveButton("前往设置", (d, w) -> openPerm());
         b.show();
     }
     private void openPerm() {
         Intent mi = new Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", getPackageName());
         try { startActivity(mi); return; } catch (Exception e) {}
-        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { toast("没打开设置页，去 设置 → 应用 → 路由器面板 里找"); }
+        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { toast("无法打开设置页 请前往「设置 → 应用 → 路由器面板」"); }
     }
 
     /* 6.0 第 40 项：在家里 Wi-Fi 下找路由器面板：问一下网关（路由器）的 906 端口（装的时候被占用会换 9906、19906）。
@@ -825,12 +825,12 @@ public class MainActivity extends AppCompatActivity {
                 return t == null ? "" : t.toString();
             } catch (Exception e) { return ""; }
         }
-        @JavascriptInterface public void pickQr() { runOnUiThread(() -> { try { imgPicker.launch("image/*"); } catch (Exception e) { toast("打不开相册"); } }); }
+        @JavascriptInterface public void pickQr() { runOnUiThread(() -> { try { imgPicker.launch("image/*"); } catch (Exception e) { toast("无法打开相册"); } }); }
         @JavascriptInterface public void scan() {
             runOnUiThread(() -> {
                 ScanOptions o = new ScanOptions();
                 o.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
-                o.setPrompt("对准路由器面板里的二维码");
+                o.setPrompt("对准路由器面板中的二维码");
                 o.setBeepEnabled(false);
                 o.setOrientationLocked(false);
                 scanner.launch(o);
@@ -839,9 +839,9 @@ public class MainActivity extends AppCompatActivity {
         // 下载更新包（走托管服务的域名，大陆也能下），下载完自动打开安装界面
         @JavascriptInterface public void update(String url) {
             runOnUiThread(() -> {
-                if (!URLUtil.isHttpsUrl(url) || !allowed(Uri.parse(url).getHost())) { toast("更新地址不对"); return; }
+                if (!URLUtil.isHttpsUrl(url) || !allowed(Uri.parse(url).getHost())) { toast("更新地址无效"); return; }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
-                    toast("请先允许「路由器面板」安装应用，然后回来再点一次更新");
+                    toast("请先允许「路由器面板」安装应用 再返回点按更新");
                     try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); } catch (Exception e) {}
                     js(home, "onUpdateFail()");
                     return;
@@ -856,7 +856,7 @@ public class MainActivity extends AppCompatActivity {
                     q.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, "router-panel-update.apk");
                     apkId = ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q);
                     toast("正在下载更新…");
-                } catch (Exception e) { toast("下载失败：" + e.getMessage()); js(home, "onUpdateFail()"); }
+                } catch (Exception e) { toast("下载失败 " + e.getMessage()); js(home, "onUpdateFail()"); }
             });
         }
     }

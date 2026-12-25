@@ -144,7 +144,7 @@ try {
 	const before = F();
 	r = await cgi('pf_set', { op: 'add', ext: '9999', ip: '192.168.1.60' });
 	ok('又加一条', /9999/.test(F()) && r.result?.changed);
-	ok('不点「保留」：时间到改回原来的，推送', await waitFor(() => F() === before && !fs.existsSync(NG), 12000) && /warn net 端口转发已改回原来的/.test(fs.readFileSync(NOTE, 'utf8')), fs.readFileSync(NOTE, 'utf8').slice(-300));
+	ok('不点「保留」：时间到改回原来的，推送', await waitFor(() => F() === before && !fs.existsSync(NG), 12000) && /warn net 端口转发已恢复/.test(fs.readFileSync(NOTE, 'utf8')), fs.readFileSync(NOTE, 'utf8').slice(-300));
 } catch (e) { ok('没有异常', false, e.stack); }
 fs.rmSync(D, { recursive: true, force: true });
 let fail = 0;

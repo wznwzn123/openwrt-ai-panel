@@ -92,7 +92,7 @@ const server = http.createServer((req, res) => {
 		ok('订阅正常时不显示「不会自动切换」', !/不会自动切换/.test(await txt()));
 		ASW.sub = { ...ASW.sub, down: ASW.sub.total };
 		await page.click('[data-aswdry]'); await page.waitForTimeout(1500);
-		ok('流量用光：卡片标红并说明不会自动切换', /订阅流量已用完/.test(await txt()) && /不会自动切换/.test(await txt()) && /剩 0 B/.test(await txt()), await txt());
+		ok('流量用光：卡片标红并说明不会自动切换', /订阅流量已用完/.test(await txt()) && /不会自动切换/.test(await txt()) && /剩余 0 B/.test(await txt()), await txt());
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'asw-03-subbad.png') });
 		ASW.dryRes = { ...ASW.dryRes, sub: ASW.sub, subbad: 'traffic', err: undefined, cur: 'X', node: true, curDelay: 0, pick: null };
 		await page.click('[data-aswdry]'); await page.waitForTimeout(1500);

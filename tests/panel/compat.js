@@ -117,7 +117,7 @@ const SHOT = path.join(__dirname, 'shots');
 			ok('不会再重复弹一个红色提示' + T, !toastShown);
 			await page.screenshot({ path: path.join(SHOT, `compat-fail-${w}${dark ? '-dark' : ''}.png`) });
 			if (await page.locator('.modal [data-rep]').count()) { await page.click('.modal [data-rep]'); await W(1200); };
-			ok('点「报告这个问题」：反馈框里内容已经填好' + T, (await page.locator('.modal [data-tx]').count()) && /功能无法开启 这台路由器没有登录服务/.test(await page.inputValue('.modal [data-tx]')));
+			ok('点「报告这个问题」：反馈框里内容已经填好' + T, (await page.locator('.modal [data-tx]').count()) && /功能无法开启 .*rpcd/.test(await page.inputValue('.modal [data-tx]')));
 		} else ok('我的主页有输路由器密码的地方' + T, false);
 		await ctx.close();
 		// 推送「修好了」点进来

@@ -72,12 +72,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	// 7. 暴力试密码（6.0 起由路由器管：越错等越久，刷新、清掉手机上的数据都不清零，累计 20 次让这台手机退出）
 	const tryPin = async (v) => { await page.evaluate((v) => { for (const ch of v) document.querySelector(`#lkPad [data-k="${ch}"]`).click(); }, v); await W(1200); };
 	for (let i = 0; i < 5; i++) await tryPin('1111');
-	ok('错 5 次：路由器要求等 30 秒', PASSM.fail.until - Date.now() > 25000 && PASSM.fail.until - Date.now() <= 30000 && /后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('错 5 次：路由器要求等 30 秒', PASSM.fail.until - Date.now() > 25000 && PASSM.fail.until - Date.now() <= 30000 && /后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await tryPin('2468');
-	ok('等待期间输对也打不开', (await locked()) && /后再试/.test(await page.textContent('#lkMsg')));
+	ok('等待期间输对也打不开', (await locked()) && /后重试/.test(await page.textContent('#lkMsg')));
 	await page.evaluate(() => { localStorage.removeItem('rp_lock'); sessionStorage.clear(); }); await page.reload(); await W(1500);
 	await tryPin('2468');
-	ok('刷新面板、清掉手机上的设置也不会清掉等待（记在路由器上）', (await locked()) && /后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('刷新面板、清掉手机上的设置也不会清掉等待（记在路由器上）', (await locked()) && /后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	const skip = () => { PASSM.fail.until = 0; };
 	skip(); await page.reload(); await W(1500);
 	for (let i = 0; i < 5; i++) await tryPin('1111');

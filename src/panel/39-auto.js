@@ -121,7 +121,7 @@ function auEv(e) {
 	if (e.kind === 'panel' && /已自动重启/.test(m)) return ['restart', '已重启面板服务', '面板无响应'];
 	if (e.kind === 'mem' && /已自动清理缓存/.test(m)) return ['mem', '已清理缓存', memw];
 	if (e.kind === 'mem' && (x = /已自动重启 (.+?) 释放内存/.exec(m))) return ['restart', '已重启 ' + x[1], memw];
-	if (e.kind === 'mem' && /限速暂时只管走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
+	if (e.kind === 'mem' && /限速暂时只管走代理|暂时仅限制走代理/.test(m)) return ['mem', '暂停直连流量限速', memw];
 	if (e.kind === 'ban' && (x = /^已自动封禁 (.+)$/.exec(m))) { const h = (/封(?:禁)? ([^（，。 ]+ [^（，。 ]+|[^（，。 ]+)/.exec(e.detail || '') || [])[1]; return ['ban', '已封禁 ' + x[1], '密码错误 5 次' + (h ? ' · 封禁 ' + h : '')]; }
 	if (e.kind === 'ban' && (x = /^有人(?:在试路由器密码：|尝试登录路由器 )(.+)$/.exec(m))) return ['ban', x[1] + ' 尝试登录', '密码错误 5 次 · 防火墙不支持封禁 仅提醒'];
 	if (e.kind === 'tunnel' && /^隧道(改走|改回)/.test(m)) return ['route', /代理/.test(m) ? '隧道改走代理' : '隧道恢复直连', auLine(e.detail) || '每 30 分钟比较一次速度'];

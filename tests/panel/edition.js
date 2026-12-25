@@ -51,7 +51,7 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		if (w === 390) await page.screenshot({ path: path.join(__dirname, 'shots', `ed-me${dark ? '-dark' : ''}.png`) });
 		await page.click('#meBox [data-mp="edsw"]'); await W(500);
 		const sh = page.locator('.modal').last();
-		ok('切换版本：两个选项，现在的那个点不了' + T, /AI 版/.test(await sh.textContent()) && /本地版（现在）/.test(await sh.textContent()) && await sh.locator('[data-v="local"]').isDisabled() && !(await sh.locator('[data-v="ai"]').isDisabled()));
+		ok('切换版本：两个选项，现在的那个点不了' + T, /AI 版/.test(await sh.textContent()) && /本地版（当前）/.test(await sh.textContent()) && await sh.locator('[data-v="local"]').isDisabled() && !(await sh.locator('[data-v="ai"]').isDisabled()));
 		const box = await sh.locator('.modalbox').boundingBox();
 		ok('切换版本的卡片在屏幕里' + T, box && box.x >= 0 && box.x + box.width <= w + 1);
 		if (w === 390) await page.screenshot({ path: path.join(__dirname, 'shots', `ed-sheet${dark ? '-dark' : ''}.png`) });
@@ -77,7 +77,7 @@ const init = () => { localStorage.setItem('rp_dev', 'lan00001.' + 'v'.repeat(32)
 		S.seq = [{ state: 'fail', step: 'tunnel', msg: '隧道 90 秒都没接上 Cloudflare，已退回本地版。' }];
 		await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(3500);
 		const ft = await page.locator('.modal').last().textContent();
-		ok('失败：标题「没切换到 AI 版」、失败在「连接隧道」、已退回本地版' + T, /切换失败 AI 版/.test(ft) && /连接隧道/.test(ft) && /已退回本地版/.test(ft), ft);
+		ok('失败：标题「没切换到 AI 版」、失败在「连接隧道」、已退回本地版' + T, /切换到 AI 版失败/.test(ft) && /连接隧道/.test(ft) && /已退回本地版/.test(ft), ft);
 		await page.screenshot({ path: path.join(__dirname, 'shots', `ed-fail${dark ? '-dark' : ''}.png`) });
 		// 在家里 http 地址打开：推送说清楚为什么用不了；云端状态读专属网址
 		await page.goto(L + '?p=wd'); await W(2500);

@@ -64,7 +64,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'loginpw-me.png'), fullPage: true });
 			await page.click('#meBox [data-mp="kpw"]'); await W(400);
 			ok('关掉前先确认，说清楚后果', /拥有登录地址即可登录新手机/.test(await page.textContent('.modal')));
-			await page.locator('.modal').last().locator('button:has-text("关掉")').click(); await W(800);
+			await page.locator('.modal').last().locator('button:has-text("关闭")').click(); await W(800);
 			ok('关掉以后：路由器那边关了，显示「没开」', LPW === false && /没开/.test(await page.textContent('#meBox [data-mp="kpw"]')));
 		}
 		await ctx.close();

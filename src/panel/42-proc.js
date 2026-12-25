@@ -619,7 +619,7 @@ async function lkKey(k) {
 	const d = $('lkDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
 	try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 	setTimeout(() => { LK.entry = ''; lkDots(); }, 380);
-	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码错误 再错 ${LK_WIPE - c.total} 次将断开这台手机` : `密码错误 剩余 ${5 - c.fails} 次`, true);
+	if (!lkWait()) lkMsg(LK_WIPE - c.total <= 5 ? `密码错误 再错 ${LK_WIPE - c.total} 次将退出这台手机` : `密码错误 剩余 ${5 - c.fails} 次`, true);
 }
 async function lkFp() {
 	const c = lkCfg(); if (!LK.on || !c?.cred || LK.fpBusy) return;

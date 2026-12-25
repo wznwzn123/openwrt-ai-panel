@@ -63,7 +63,7 @@ const lay = (page) => page.evaluate(() => {
 		await page.screenshot({ path: path.join(SHOT, `fwup-${w}${dark ? '-dark' : ''}.png`) });
 		// 上传
 		await page.setInputFiles('#fwFile', IMG); await W(200);
-		ok('上传中显示进度' + T, /上传中 \d+%/.test(await page.textContent('#fwBody')) && await page.isVisible('.fwbar'));
+		ok('上传中显示进度' + T, /正在上传 \d+%/.test(await page.textContent('#fwBody')) && await page.isVisible('.fwbar'));
 		await W(1500);
 		t = await page.textContent('#fwBody');
 		ok('分块传完（512 KB 一块），检查通过，可以升级' + T, S.chunks === 3 && S.got === 1300 * 1024 && /检查通过/.test(t) && !(await page.isDisabled('#fwGo')) && await page.isChecked('#fwKeep'), `chunks=${S.chunks} ${t.slice(0, 120)}`);

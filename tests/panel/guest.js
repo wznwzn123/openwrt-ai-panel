@@ -119,7 +119,7 @@ const server = http.createServer((req, res) => {
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(800);
 		ok(`[${tag}] 关着：卡片上看得到固定密码和限速`, /Tea-Room-2026/.test(await card.locator('[data-gu="key"]').textContent()) && /下载 20/.test(await card.locator('[data-gu="lim"]').textContent()));
 		await card.locator('[data-gu="0"]').click(); await page.waitForTimeout(400);
-		ok(`[${tag}] 点「一直开启」：确认框写不会自动关`, /开启访客 Wi-Fi？/.test(await last().textContent()) && /不会自动关/.test(await last().textContent()));
+		ok(`[${tag}] 点「一直开启」：确认框写不会自动关`, /开启访客 Wi-Fi/.test(await last().textContent()) && /不会自动关/.test(await last().textContent()));
 		await last().locator('[data-v="true"]').click(); await page.waitForTimeout(1200);
 		const q2 = page.locator('.modal[data-guqr]');
 		ok(`[${tag}] 一直开启：发 hours 0，二维码下面写一直开启、还是固定密码`, WIFI.gsets.at(-1).hours === 0 && /一直开启/.test(await q2.textContent()) && /Tea-Room-2026/.test(await q2.textContent()));

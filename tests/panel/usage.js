@@ -104,7 +104,7 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		await page.fill('.modal [data-usq]', 'telegram'); await W(200);
 		ok('搜索：按服务器地址认出来的 App 也能搜到' + T, /Telegram/.test(await txt('.modal [data-usp="app"]')));
 		await page.fill('.modal [data-usq]', 'zzz没有的'); await W(200);
-		ok('搜索：没有对上的写「没找到」' + T, /没找到「zzz没有的」/.test(await txt('.modal [data-usp="app"]')));
+		ok('搜索：没有对上的写「没找到」' + T, /未找到「zzz没有的」/.test(await txt('.modal [data-usp="app"]')));
 		if (w === 320) await page.screenshot({ path: path.join(SHOT, `usage-search-${w}${dark ? '-dark' : ''}.png`) });
 		await page.fill('.modal [data-usq]', ''); await W(200);
 		ok('搜索：清空回到全部' + T, (await page.locator('.modal [data-usp="app"] .ofu').count()) === 4);

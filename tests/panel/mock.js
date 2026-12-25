@@ -284,7 +284,7 @@ function respond(method, p) {
 	case 'wifi_get': return WIFI.none ? { none: WIFI.none, pending: wfPend() } : { ...JSON.parse(JSON.stringify(WIFI.st)), pending: wfPend(), can: true };
 	case 'wifi_key': WIFI.calls.push(['key', p.id]); return { key: WIFI.keys[p.id] };
 	case 'wifi_set': {
-		if (wfPend()) throw new Error('刚才的修改Wi-Fi 设置正在等待确认 请先点按「保留」或「改回去」');
+		if (wfPend()) throw new Error('Wi-Fi 设置的修改正在等待确认 请先点按「保留」或「恢复」');
 		for (const q of p.radios || []) { if ('key' in q && q.key.length < 8) throw new Error('密码至少 8 位'); }
 		WIFI.sets.push(p);
 		for (const q of p.radios || []) { const r = WIFI.st.radios.find((x) => x.id === q.id); if ('on' in q) r.on = q.on; if ('channel' in q) r.channel = q.channel; if ('ssid' in q) r.wifi.ssid = q.ssid; if ('hidden' in q) r.wifi.hidden = q.hidden; if ('key' in q) WIFI.keys[q.id] = q.key; }
@@ -380,7 +380,7 @@ function pinCheck(lkp) {
 	if (f.total >= 20) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; PASSM.lock = null; return { msg: '密码错误次数过多 手机已退出 请重新登录', revoked: true }; }
 	if (f.n >= 5) { f.n = 0; f.k++; f.until = t + Math.min(30000 * 2 ** (f.k - 1), 900000); }
 	const left = 20 - f.total;
-	return { msg: left <= 5 ? `密码错误 再错 ${left} 次会让这台手机退出` : f.until > t ? '密码错误 请 30 秒后重试' : `密码错误 剩余 ${5 - f.n} 次` };
+	return { msg: left <= 5 ? `密码错误 再错 ${left} 次将退出这台手机` : f.until > t ? '密码错误 请 30 秒后重试' : `密码错误 剩余 ${5 - f.n} 次` };
 }
 const WD = { cleared: false, base: Math.floor(Date.now() / 1000) };
 // 云端监测（Cloudflare Worker）的模拟返回

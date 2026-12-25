@@ -204,7 +204,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('家人列表里标出「有完全控制」' + T, /有完全控制/.test(await page.textContent('#meBox')));
 		await page.screenshot({ path: path.join(SHOT, `me-rootbadge-${w}.png`) });
 		await page.click('[data-mp="sub"]'); await W(600); await page.click('.modal [data-ok]'); await W(1000);
-		ok('原来就有的完全控制：再保存不重复确认' + T, !/允许完全控制？/.test(await page.locator('.modal').last().textContent().catch(() => '')) && F.subs[0].perms.includes('net'));
+		ok('原来就有的完全控制：再保存不重复确认' + T, !/允许.*完全控制/.test(await page.locator('.modal').last().textContent().catch(() => '')) && F.subs[0].perms.includes('net'));
 		// 6.1 上网统计：勾上才出「上网统计查看范围」，默认他自己的设备；选设备时才拿设备列表、勾哪几台存哪几台（用户 11/30 18:22、18:26）
 		await page.click('[data-mp="sub"]'); await W(600);
 		ok('管理家人：没勾「上网统计」时不显示能看哪些设备' + T, !(await page.isVisible('.modal [data-us]')));
@@ -257,7 +257,7 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('[应急登录码] 系统操作里没有「已登录的手机」「连接器地址」「更换登录密钥」了' + T, (await p4.locator('#devsBtn, #ckeyBtn, [data-t="rotatekey"]').count()) === 0);
 		await p4.goto('http://localhost:8181/panel/?p=me'); await W(2200);
 		const t4 = await p4.textContent('#meBox');
-		ok('[应急登录码] 我的主页：说明是应急登录，敏感信息要输路由器后台密码' + T, /应急登录/.test(t4) && /用路由器后台密码验证/.test(t4) && /已登录的设备/.test(t4) && !/安卓手机/.test(t4), t4.slice(0, 200));
+		ok('[应急登录码] 我的主页：说明是应急登录，敏感信息要输路由器后台密码' + T, /应急登录/.test(t4) && /使用路由器后台密码验证/.test(t4) && /已登录的设备/.test(t4) && !/安卓手机/.test(t4), t4.slice(0, 200));
 		await p4.fill('#meBox [data-pw]', 'rootpw'); await p4.click('#meBox [data-pwok]'); await W(1200);
 		const t5 = await p4.textContent('#meBox');
 		ok('[应急登录码] 验证后：已登录的手机、连接器地址、备用设备网址、更换登录密钥都在这一处' + T, /已登录的设备 · \d+ 台/.test(t5) && /安卓手机/.test(t5) && /路由器的钥匙/.test(t5) && (await p4.locator('#meBox [data-mp="ktab"], #meBox [data-mp="krot"]').count()) === 2, t5.slice(0, 300));

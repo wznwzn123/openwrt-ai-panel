@@ -14,7 +14,7 @@ function edRow() {
 async function edSheet() {
 	const cur = edNow();
 	if (!cur) return;
-	const opt = (to, t, x) => `<button class="mact${cur === to ? ' on' : ''}" data-v="${to}"${cur === to ? ' disabled' : ''}><i>${mIc(to === 'local' ? '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</i><span><b>${esc(t)}${cur === to ? '（现在）' : ''}</b><small>${esc(x)}</small></span></button>`;
+	const opt = (to, t, x) => `<button class="mact${cur === to ? ' on' : ''}" data-v="${to}"${cur === to ? ' disabled' : ''}><i>${mIc(to === 'local' ? '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</i><span><b>${esc(t)}${cur === to ? '（当前）' : ''}</b><small>${esc(x)}</small></span></button>`;
 	const to = await modal(`<div class="sheethead"><h3>切换版本</h3><button class="btn sm" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 10px;text-wrap:pretty">账号、家人、设置和到期时间不变</p>
 		<div class="mlist">${opt('ai', cur === 'noai' ? '开启 AI 功能' : 'AI 版', '在任何地方打开面板 可连接 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '仅限连接家里 Wi-Fi 时打开 比 AI 版节省约 30 MB')}</div>`);
@@ -35,7 +35,7 @@ function edProgress(to, id, lan) {
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-v="close" data-done disabled>完成</button></div>`, (m, close) => {
 		m.dataset.lock = '1';
 		const T = m.querySelector('[data-t]'), M = m.querySelector('[data-m]'), B = m.querySelector('[data-done]');
-		const end = (ok, html) => { clearInterval(tm); T.textContent = (ok ? '已切换到' : '切换失败') + edN(to); M.className = 'notice' + (ok ? '' : ' w'); M.innerHTML = html; B.disabled = false; delete m.dataset.lock; if (ok) loadRole(); };
+		const end = (ok, html) => { clearInterval(tm); T.textContent = (ok ? '已切换到' : '切换到') + edN(to) + (ok ? '' : '失败'); M.className = 'notice' + (ok ? '' : ' w'); M.innerHTML = html; B.disabled = false; delete m.dataset.lock; if (ok) loadRole(); };
 		let miss = 0;
 		const tick = async () => {
 			let s;

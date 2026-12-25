@@ -758,7 +758,7 @@ function renderWd(err) {
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
 	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
 		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
-		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下路由器记录是${ago(d.synced)}同步 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
+		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前刚报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
 		${dnsWhy}
@@ -866,7 +866,7 @@ function pushRender() {
 	const wx = s.wx || {}, wOn = !!wx.on, bt = s.bot, bOn = !!(bt && bt.on);
 	pill.className = 'pill ' + (on || wOn || bOn ? 'good' : '');
 	pill.textContent = on || wOn || bOn ? '已开启' : '未开启';
-	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出现以下问题时推送通知</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开 以及恢复正常</li><li>OpenClash 停止、DNS 异常、内存耗尽</li><li>备用设备停止报告</li></ul>`;
+	const list = `<p class="muted" style="margin:0;font-size:13.5px">路由器出现以下问题时推送通知</p><ul class="pushl" style="margin-bottom:4px"><li>路由器断电、断网、隧道断开 以及恢复正常</li><li>OpenClash 停止、DNS 异常、内存耗尽</li><li>备用设备停止上报</li></ul>`;
 	// 微信（PushPlus）：云端直接发，不依赖浏览器
 	const wxh = wOn ? `<div class="subhd">微信推送</div>
 		<div class="kv"><span>微信</span><span class="okc">已开启 · token …${esc(wx.tail || '')}</span></div>
@@ -1892,11 +1892,13 @@ const ntRel = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return '�
 const NT_OUT = ['cloud', 'wan', 'net'];
 const NT_AUTO = ['clash', 'panel', 'watchdog'];
 const NT_STOPW = { cloud: '断开', wan: '断网', net: '断网', clash: '停止', panel: '无响应', tunnel: '断开', dns: '异常' };
+// 标题拆成「什么事」和后面的原因：6.7 起两句话中间是空格，以前是冒号、逗号
+function ntCut(t) { t = String(t || ''); const m = /^(.*?[\u4e00-\u9fa5」）)])\s(?=[\u4e00-\u9fa5「])/.exec(t), i = t.search(/[：:，,]/), n = m ? m[1].length : -1; const k = i < 0 ? n : n < 0 ? i : Math.min(i, n); return k < 0 ? [t, ''] : [t.slice(0, k), t.slice(k + 1).trim()]; }
 function ntLabel(x) {
 	const K = { wan: '宽带断开', net: '外网断开', tunnel: '隧道断开', dns: 'DNS 异常', panel: '面板服务无响应', mem: '内存不足', kernel: '内核报错', watchdog: '隧道重启' };
 	if (x.kind === 'clash') return ((pxAct() || {}).name || '代理插件') + ' 停止';
 	if (x.kind === 'cloud') { const h = String(x.title).split(/[：:（(]/)[0]; return h.length <= 10 ? h : '断开'; }
-	return K[x.kind] || String(x.title).split(/[：:（(，,]/)[0].slice(0, 12);
+	return K[x.kind] || ntCut(x.title)[0].split(/[（(]/)[0].slice(0, 12);
 }
 const ntProb = (x) => x.c === 'sys' && x.kind && (x.lvl === 'err' || x.lvl === 'warn');
 // 同一件事：出问题（err / warn）之后同一类的「恢复」（ok）合成一条；3 天内的才合
@@ -1913,7 +1915,7 @@ function ntMerge(all) {
 			// 合成一条：标题写「什么事 + 多久 + 已恢复」（从连着报的第一条算起），下面写最后那条的原因；前面几条留在列表里，也算已恢复
 			const run = (runs[key] || [p]).filter((y) => x.t - y.t < 3 * 864e5), p0 = run[0] || p;
 			gone.add(p); delete open[key]; delete runs[key];
-			const why = p.body || (String(p.title).split(/[：:]/)[1] || '').trim();
+			const why = p.body || ntCut(p.title)[1];
 			out.push({ ...x, title: ntLabel(p) + ' ' + dur(Math.max(60, (x.t - p0.t) / 1000)) + (NT_AUTO.includes(x.kind) ? ' 已自动重启' : ' 已恢复'), body: why, lvl: NT_OUT.includes(x.kind) && run.some((y) => y.lvl === 'err') ? 'err' : 'ok', from: p0.t, froms: run.map((y) => y.t), to: x.t, merged: true, kind: x.kind });
 			continue;
 		}
@@ -2558,7 +2560,7 @@ function mpLocalDraw() {
 		L.push(['已登录的设备', '可以打开面板的手机 不认识的请立即移除']);
 		if (!hosted) L.push(['登录验证后台密码', '开启后仅有登录地址无法登录']);
 		h += `<div class="sectitle"><b>敏感信息</b><span class="muted" style="font-size:13px">🔒 需验证</span></div><section class="card mp-lock">${LOCK_IC}
-		<h3>用路由器后台密码验证</h3>
+		<h3>使用路由器后台密码验证</h3>
 		<ul class="mp-lockl">${L.map((x) => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul>
 		<form data-pwf class="mp-pwf"><input class="input" type="password" data-pw autocomplete="current-password" placeholder="路由器后台密码" aria-label="路由器后台密码"><button class="btn primary" type="submit" data-pwok style="width:100%;margin-top:10px">确认</button></form>
 		<p class="mp-note">登录路由器原版后台（如 192.168.1.1）的密码 由路由器核对 面板不保存<br>验证后 10 分钟内无需再次输入 输错 5 次锁定 15 分钟</p></section>`;

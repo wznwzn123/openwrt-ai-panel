@@ -89,7 +89,7 @@ async function nkSubUpdate(s, btn) {
 }
 async function nkUse(kind, id, name, dl) {
 	const run = NK.d.running;
-	if (!(await confirmBox('切换到「' + name + '」', run ? `${dl ? '请先下载 再' : ''}重启 Nikki 后生效 断网 10–30 秒` : 'Nikki 未运行 下次启动时使用', run ? '切换并重启' : '切换'))) return;
+	if (!(await confirmBox('切换到「' + name + '」', run ? `${dl ? '下载订阅并' : ''}重启 Nikki 后生效 断网 10–30 秒` : 'Nikki 未运行 下次启动时使用', run ? '切换并重启' : '切换'))) return;
 	return busy(null, async () => {
 		const r = await P('nk_use', { kind, id, restart: run });
 		toast(r.restarting ? '已切换到「' + name + '」 Nikki 正在重启' : '已切换到「' + name + '」');

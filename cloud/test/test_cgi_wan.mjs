@@ -100,7 +100,7 @@ try {
 	ok('等确认时：别的网络设置先不让改', /正在等待确认/.test(err(await cgi('wan_set', { proto: 'dhcp' }))));
 	ok('等确认时：读到的「在等确认」是上网设置', g.pending?.what === '上网设置' && g.pending.token === r.result.token);
 	// 不点保留：自动改回去
-	ok('90 秒（测试里 3 秒）没点保留：自动改回原来的，并推送', await waitFor(() => N() === NET && !fs.existsSync(NG)) && /上网设置已改回原来的/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''), N());
+	ok('90 秒（测试里 3 秒）没点保留：自动改回原来的，并推送', await waitFor(() => N() === NET && !fs.existsSync(NG)) && /上网设置已恢复/.test(fs.existsSync(NOTE) ? fs.readFileSync(NOTE, 'utf8') : ''), N());
 	// 点保留
 	r = await cgi('wan_set', { proto: 'pppoe', user: 'u1', pw: 'pw1' });
 	await sleep(400);

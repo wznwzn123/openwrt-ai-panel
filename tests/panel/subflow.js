@@ -60,14 +60,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (await page.$('.modal [data-v="true"]')) { await page.click('.modal [data-v="true"]'); }
 		await W(4800);
 		t = await page.textContent('#toast');
-		ok('单个订阅更新完：同样带流量（快用完的用橙色提示）' + T, /「zou」已更新 · 剩 10\.0 GB/.test(t) && S.calls.some((c) => c.m === 'sub_info'), t);
+		ok('单个订阅更新完：同样带流量（快用完的用橙色提示）' + T, /「zou」已更新 · 剩余 10\.0 GB/.test(t) && S.calls.some((c) => c.m === 'sub_info'), t);
 		// 两个订阅：小卡片
 		S.both = true;
 		S.info = { cfg29b6bc: { ok: true, upload: 0, download: 290 * G, total: 300 * G, expire: NOW + 3 * 86400 }, cfg2ab6bc: { ok: true, upload: 0, download: G, total: 0 } };
 		await page.goto('http://localhost:8196/panel/?p=subs'); await W(1500);
 		await page.click('#subUpdAll'); await W(300); await page.click('.modal [data-v="true"]'); await W(4800);
 		t = (await page.$('.modal')) ? await page.textContent('.modal') : '';
-		ok('两个订阅：小卡片列出每个，快用完的标出来，不限流量的写「流量不限」' + T, /订阅已更新/.test(t) && /zou：剩 10\.0 GB/.test(t) && /liangxinyun：流量不限/.test(t) && /即将用完/.test(t), t);
+		ok('两个订阅：小卡片列出每个，快用完的标出来，不限流量的写「流量不限」' + T, /订阅已更新/.test(t) && /zou剩余 10\.0 GB/.test(t) && /liangxinyun流量不限/.test(t) && /即将用完/.test(t), t);
 		ok('小卡片不占满屏幕' + T, await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return b && b.getBoundingClientRect().height < innerHeight * 0.7 && document.documentElement.scrollWidth <= innerWidth + 1; }));
 		await page.screenshot({ path: path.join(SHOT, `subflow-two-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="close"]'); await W(400);
@@ -86,16 +86,16 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		S.calls = [];
 		await page.click('#dock [data-d="subs"]'); await W(400);
 		const c = (await page.$('.modal')) ? await page.textContent('.modal') : '';
-		ok(`${nm}：底部栏「更新订阅」能用，确认里列出订阅、说清会不会重启`, /更新全部订阅/.test(c) && subs.every((x) => c.includes(x.name)) && (px === 'nikki' ? /Nikki 会重启/.test(c) : /PassWall 会自动重启/.test(c)), c);
+		ok(`${nm}：底部栏「更新订阅」能用，确认里列出订阅、说清会不会重启`, /更新全部订阅/.test(c) && subs.every((x) => c.includes(x.name)) && (px === 'nikki' ? /重启 Nikki/.test(c) : /PassWall 自动重启|PassWall 会自动重启/.test(c)), c);
 		await page.click('.modal [data-v="true"]'); await W(600);
 		ok(`${nm}：点了就开始查流量`, S.calls.some((x) => x.m === 'subx_update') && S.calls.some((x) => x.m === 'subx_info' && x.at < S.xbusyUntil));
 		await W(4500);
 		if (px === 'nikki') {
 			const t = await page.textContent('#toast');
-			ok('Nikki：更新完提示剩多少、哪天到期', /订阅已更新 · 剩 150/.test(t) && /到期/.test(t), t);
+			ok('Nikki：更新完提示剩多少、哪天到期', /订阅已更新 · 剩余 150/.test(t) && /到期/.test(t), t);
 		} else {
 			const t = (await page.$('.modal')) ? await page.textContent('.modal') : '';
-			ok('PassWall：两个订阅用小卡片，没给流量的说清楚', /机场二：剩 90\.0 GB/.test(t) && /备用机场：机场未提供流量信息/.test(t), t);
+			ok('PassWall：两个订阅用小卡片，没给流量的说清楚', /机场二剩余 90\.0 GB/.test(t) && /备用机场机场未提供流量信息/.test(t), t);
 			await page.screenshot({ path: path.join(SHOT, 'subflow-passwall.png') });
 		}
 		await ctx.close();

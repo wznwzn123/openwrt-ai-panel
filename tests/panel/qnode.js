@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
 		ok(`[${tag}] 打开就自动测正在看的这一组`, td('Zou') === 1 && td('Media') === 0, JSON.stringify(TOOLS));
 		ok(`[${tag}] 快捷操作最下面有「换节点」，看第一个能手动切换的策略组`, /换节点/.test(await qn().textContent()) && /Zou/.test(await qn().textContent()));
 		const names = await m.locator('.qnn b').allTextContents();
-		ok(`[${tag}] 只列节点（不列子策略组），正在用的标出来，有延迟`, names.join('|') === '香港 02|日本 01 很长很长很长的名字节点名字|美国 03|新加坡 04' && /正在用/.test(await m.locator('.qnrow.cur').textContent()) && /260/.test(await qn().textContent()), names.join('|'));
+		ok(`[${tag}] 只列节点（不列子策略组），正在用的标出来，有延迟`, names.join('|') === '香港 02|日本 01 很长很长很长的名字节点名字|美国 03|新加坡 04' && /正在使用/.test(await m.locator('.qnrow.cur').textContent()) && /260/.test(await qn().textContent()), names.join('|'));
 		ok(`[${tag}] 长名字不撑破、不横向滚动`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && await m.locator('.qnn').first().evaluate((e) => e.getBoundingClientRect().right <= innerWidth));
 		await page.screenshot({ path: path.join(SHOT, `qnode-${w}${dark ? '-dark' : ''}.png`) });
 		// 星标常用

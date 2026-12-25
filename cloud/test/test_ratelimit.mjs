@@ -187,7 +187,7 @@ try {
 	px(true); c = JSON.parse(await rl('caps'));
 	ok('开着硬件 NAT：说直连限不住、关掉能限住', c.ok && /硬件 NAT/.test(c.warn) && /关闭硬件 NAT 后可限速/.test(c.warn) && /走代理的可以限速/.test(c.warn), c.warn);
 	px(false); c = JSON.parse(await rl('caps'));
-	ok('没装代理插件、开着硬件 NAT：限不住速，关掉能限住', c.ok && c.warn === '已开启「硬件 NAT 加速」 无法限速。关掉硬件 NAT 就能限速，转发会慢一些', c.warn);
+	ok('没装代理插件、开着硬件 NAT：限不住速，关掉能限住', c.ok && c.warn === '已开启「硬件 NAT 加速」 无法限速 关闭硬件 NAT 后可限速 转发会变慢', c.warn);
 	fs.rmSync(SYS + '/module/mtkhnat', { recursive: true });
 	c = JSON.parse(await rl('caps', { CMCP_RL_MODE: 'none' }));
 	ok('没有 nftables 也没有 iptables：说清楚', !c.ok && /没有 nftables 和 iptables/.test(c.why));
@@ -206,7 +206,7 @@ try {
 	let r = await cgi('rl_set', { mac: 'AA:BB:CC:00:00:02', down: 20000, up: 0, name: '客厅 TV' });
 	ok('接口：设限速（MAC 统一小写），马上生成规则，返回设置和能不能用', r.result?.devs?.['aa:bb:cc:00:00:02']?.down === 20000 && r.result.devs['aa:bb:cc:00:00:02'].name === '客厅 TV' && r.result.caps?.ok, JSON.stringify(r).slice(0, 300));
 	ok('接口：规则里有这台（下载 2500 kbytes/s）', /rate over 2500 kbytes\/second/.test(fs.readFileSync(TMP + '/cmcp_rl.nft', 'utf8')) && /ip daddr 192\.168\.1\.30 /.test(fs.readFileSync(TMP + '/cmcp_rl.nft', 'utf8')));
-	const bad = [[{ mac: 'x', down: 1000 }, /读不到 MAC/], [{ mac: 'aa:bb:cc:00:00:02', down: 50 }, /最小 0\.1 Mbps/], [{ mac: 'aa:bb:cc:00:00:02', up: -1 }, /上传上限不对/], [{ mac: 'aa:bb:cc:00:00:02', down: 2e7 }, /最大 10000 Mbps/]];
+	const bad = [[{ mac: 'x', down: 1000 }, /无法读取设备的 MAC/], [{ mac: 'aa:bb:cc:00:00:02', down: 50 }, /最小 0\.1 Mbps/], [{ mac: 'aa:bb:cc:00:00:02', up: -1 }, /上传上限/], [{ mac: 'aa:bb:cc:00:00:02', down: 2e7 }, /最大 10000 Mbps/]];
 	for (const [p, re] of bad) { r = await cgi('rl_set', p); ok('接口不让设：' + re.source, re.test(r.error?.message || ''), JSON.stringify(r).slice(0, 200)); }
 	r = await cgi('rl_set', { mac: 'aa:bb:cc:00:00:02', down: 0, up: 0 });
 	ok('接口：都设 0 = 取消限速', r.result && !r.result.devs['aa:bb:cc:00:00:02']);

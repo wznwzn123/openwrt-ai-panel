@@ -35,7 +35,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('「系统操作」里没有「更换登录密钥」了（只在敏感信息里）', (await page.locator('[data-t="rotatekey"]').count()) === 0);
 	ok('「系统操作」里也无连接器地址、已登录的手机、（自建版的）添加新手机', (await page.locator('#p-more [data-t="ckey"], #p-more [data-t="devices"]').count()) === 0 && !(await page.isVisible('#p-more [data-t="addphone"]')));
 	await page.goto('http://localhost:8182/panel/?p=me'); await W(1500);
-	ok('自建版也有「我的主页」：敏感信息锁着，要输路由器后台密码', /用路由器后台密码验证/.test(await page.textContent('#meBox')) && (await page.locator('#meBox [data-pw]').count()) === 1 && !/更换登录密钥<\/b>/.test(await page.innerHTML('#meBox [data-mp="krot"]').catch(() => '')));
+	ok('自建版也有「我的主页」：敏感信息锁着，要输路由器后台密码', /使用路由器后台密码验证/.test(await page.textContent('#meBox')) && (await page.locator('#meBox [data-pw]').count()) === 1 && !/更换登录密钥<\/b>/.test(await page.innerHTML('#meBox [data-mp="krot"]').catch(() => '')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'rotate-00-lock.png') });
 	await page.fill('#meBox [data-pw]', 'wrong'); await page.click('#meBox [data-pwok]'); await W(700);
 	ok('密码错误：说清楚，还锁着', /密码错误/.test(await page.textContent('#toast')) && (await page.locator('#meBox [data-pw]').count()) === 1);

@@ -69,7 +69,7 @@ const init = (page, hosted) => page.addInitScript(INIT, { hosted });
 		ok('取消：开关拨回去' + T, !(await page.isChecked('#wgOn')) && !S.calls.some((c) => c.m === 'wg_set'));
 		await page.click('#wgOn'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
 		let t = await page.textContent('#wgBody');
-		ok('开了：地址、端口、手机、可访问的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连过 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /未连接过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
+		ok('开了：地址、端口、手机、可访问的设备' + T, /已开启加密通道/.test(await page.textContent('#toast')) && /abcd2345-w\.panel\.example/.test(t) && /UDP 51820/.test(t) && /我的手机/.test(t) && /10\.77\.0\.2 · 3 分钟前连接 · ↓286\.1 MB ↑1\.9 MB/.test(t) && /未连接过/.test(t) && /整个家里网络/.test(t), t.slice(0, 400));
 		let l = await lay(page); ok('不错位、不出界、不横向滚动' + T, !l.length, l.join('；'));
 		await page.screenshot({ path: path.join(SHOT, `wg-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		// 加手机

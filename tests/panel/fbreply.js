@@ -250,7 +250,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	await page.click('.modal[data-fbr] [data-v="close"]'); await page.waitForTimeout(400);
 	LIST = LIST.map((x) => (x.code === 'ACKD2345' ? { ...x, state: 'fixed', stage: 3, done: 1, reply: '修好了', updated: Date.now() } : x));
 	await page.clock.fastForward(21000); const n0 = FBN; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(500); await page.clock.fastForward(2000); await page.waitForTimeout(1500);
-	ok('从后台切回面板：马上查，弹出「修好了」', await page.isVisible('.modal[data-fbr]') && /修好了/.test(await page.textContent('.modal[data-fbr] h3')));
+	ok('从后台切回面板：马上查，弹出「修好了」', await page.isVisible('.modal[data-fbr]') && /已修复/.test(await page.textContent('.modal[data-fbr] h3')));
 	await ctx.close();
 	await browser.close(); server.close();
 	console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] && !x[1] ? '（' + x[2] + '）' : '')).join('\n'));
