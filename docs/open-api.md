@@ -16,7 +16,8 @@
 4. 选使用范围：
    - **在家和在外**：在外面也能用
    - **仅在家**：只有连着家里网络的程序能用。Home Assistant 在家里时选这个更安全
-5. 验证身份后显示密钥，点「复制」。**密钥只显示这一次**，忘记了就删除重建
+5. 验证身份后显示密钥，点「复制密钥」，复制的是 `Bearer` 开头的一整段。**密钥只显示这一次**，忘记了就删除重建
+6. 同一个窗口里点「Home Assistant」「iPhone 快捷指令」或「安卓桌面按钮」，面板上有下面这些步骤，要粘贴的内容都已经填好
 
 ## 2. 地址
 
@@ -51,7 +52,7 @@ Home Assistant 装在 NAS、旧电脑或小主机上，需要约 2 GB 内存，�
 
 ### 粘贴配置
 
-新建密钥后点「复制 Home Assistant 配置」，内容如下，地址和密钥已经填好：
+新建密钥后点「Home Assistant → 复制 Home Assistant 配置」，选择要判断在不在家的手机。复制的内容如下，地址、密钥和手机已经填好：
 
 ```yaml
 rest:
@@ -78,7 +79,7 @@ rest:
     timeout: 30
     binary_sensor:
       - name: 我的手机在家
-        value_template: "{{ value_json.devices | selectattr('name', 'eq', '我的手机') | selectattr('online') | list | count > 0 }}"
+        value_template: "{{ value_json.devices | selectattr('mac', 'eq', 'aa:bb:cc:dd:ee:ff') | selectattr('online') | list | count > 0 }}"
         device_class: presence
 
 rest_command:
@@ -93,10 +94,9 @@ rest_command:
 ```
 
 1. 打开 Home Assistant 的 `configuration.yaml`，粘贴到最后。文件里已经有 `rest:` 或 `rest_command:` 时，把内容合并到原来的下面，不要写两个
-2. 把两处「我的手机」改成自己的：`name:` 后面的可以随便取，`'eq'` 后面的要和面板「设备」页面显示的名称完全一致
-3. 想看多台设备，复制 `- name: 我的手机在家` 开始的三行，改名称
-4. 「开发者工具 → YAML → 检查配置」，没有报错后重新启动 Home Assistant
-5. 「设置 → 设备与服务 → 实体」搜索「路由器」，能看到在线设备数量就是接好了
+2. 以后想多加一台设备，复制 `- name: 我的手机在家` 开始的三行，改名称和 MAC。MAC 在面板「设备」页面里
+3. 「开发者工具 → YAML → 检查配置」，没有报错后重新启动 Home Assistant
+4. 「设置 → 设备与服务 → 实体」搜索「路由器」，能看到在线设备数量就是接好了
 
 ### 到家开灯
 
@@ -134,7 +134,7 @@ actions:
 1. 打开「快捷指令」App，点右上角「+」，搜索并添加「获取 URL 内容」
 2. URL 粘贴面板上的地址，在最后加上 `/pause`
 3. 点展开箭头，「方法」选 `POST`
-4. 「头部 → 添加新头部」：键填 `Authorization`，文本填 `Bearer 密钥`，中间有一个空格
+4. 「头部 → 添加新头部」：键填 `Authorization`，文本粘贴面板上复制的密钥（`Bearer` 开头的一整段）
 5. 「请求体」选 `JSON`，添加两个字段：
    - 文本：键 `device`，值「孩子平板」
    - 数字：键 `minutes`，值 `60`
@@ -145,7 +145,7 @@ actions:
 
 1. 安装免费的 [HTTP Shortcuts](https://http-shortcuts.rmy.ch/)，新建一个「HTTP 快捷方式」
 2. 方法选 `POST`，URL 粘贴面板上的地址，在最后加上 `/pause`
-3. 请求头添加 `Authorization`，值填 `Bearer 密钥`
+3. 请求头添加 `Authorization`，值粘贴面板上复制的密钥
 4. 请求体类型填 `application/json`，内容填 `{"device":"孩子平板","minutes":60}`
 5. 保存后点一次试运行，再长按它放到桌面
 
@@ -209,7 +209,7 @@ actions:
 
 每把密钥每分钟最多 120 次，其中操作最多 20 次。密钥连续输错 10 次，暂停 15 分钟并推送到手机。
 
-**一直显示不在家**：手机的「私有 Wi-Fi 地址」选「固定」或关闭，不然每次连接都会变成新设备。名称以面板「设备」页面为准。
+**一直显示不在家**：手机的「私有 Wi-Fi 地址」选「固定」或关闭，不然换一次地址就变成新设备，需要重新复制配置。
 
 ## 8. 安全
 

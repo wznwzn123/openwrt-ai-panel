@@ -16,7 +16,7 @@ const oaCan = (k) => (k.ctl ? '可以操作' : '仅查看') + (k.lan ? ' · 仅�
 const OA_GUIDES = [['ha', 'Home Assistant'], ['ios', 'iPhone 快捷指令'], ['and', '安卓桌面按钮'], ['cmd', '全部命令']];
 const oaAddr = (t, v) => `<div class="kv oakv"><span>${t}</span><span class="mono">${esc(v)}</span><button class="btn sm" type="button" data-oac="${esc(v)}">复制</button></div>`;
 function oaLog(l) {
-	return l.map((x) => `<div class="file oalog"><div style="flex:1;min-width:0"><b class="ell${x.bad ? ' oabad' : ''}" style="display:block">${esc(x.m)}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.n)} · ${esc(agoSec(x.t))}</span></div></div>`).join('');
+	return l.map((x) => `<div class="file oalog"><div style="flex:1;min-width:0"><b class="oam${x.bad ? ' oabad' : ''}">${esc(x.m)}</b><span class="muted ell" style="display:block;font-size:12.5px">${esc(x.n)} · ${esc(agoSec(x.t))}</span></div></div>`).join('');
 }
 function oaRender() {
 	const d = OA.d;
@@ -84,18 +84,18 @@ const oaStep = (l) => `<ol class="oaol">${l.map((x) => `<li>${x}</li>`).join('')
 const oaErr = (l) => `<div class="subhd">出错时</div><div class="oaerr">${l.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>`;
 const oaCode = (t) => `<div class="oacode"><pre class="mono">${esc(t)}</pre><button class="btn sm" type="button" data-oac="${esc(t)}">复制</button></div>`;
 function oaGuide(g, k) {
-	const u = oaUrl(k), au = (k && k.au) || 'Bearer 密钥', t = OA_GUIDES.find((x) => x[0] === g)[1], dv = (OA.devs || []).find((x) => x.name && !x.me) || {}, dn = dv.name || '孩子平板';
+	const u = oaUrl(k), au = (k && k.au) || 'Bearer 密钥', t = OA_GUIDES.find((x) => x[0] === g)[1], dv = (OA.devs || []).find((x) => /平板|孩子|pad|tablet/i.test(x.name || '')), dn = (dv && dv.name) || '孩子平板';
 	const E401 = ['返回 401', '密钥错误或已删除 重新新建一把'], E403 = ['返回 403', '密钥仅可查看 或仅限在家使用'], ENO = ['没有找到设备', '名称需要与「设备」页面显示的一致'];
 	const need = k && !k.ctl ? '<div class="notice w" style="margin:0 0 10px">这把密钥仅可查看 暂停上网需要「可以操作」的密钥</div>' : '';
 	const body = JSON.stringify({ device: dn, minutes: 60 });
 	let h = '';
-	if (g === 'ha') h = `<div class="subhd">准备</div>${oaStep(['Home Assistant 装在 NAS、旧电脑或小主机上 需要约 2 GB 内存', '灯、空调先接进 Home Assistant 小米设备用官方插件「Xiaomi Home」 登录小米账号后自动出现'])}
+	if (g === 'ha') h = `<div class="subhd">准备</div>${oaStep(['Home Assistant 装在 NAS、旧电脑或小主机上，需要约 2 GB 内存', '灯、空调先接进 Home Assistant，小米设备用官方插件「Xiaomi Home」，登录小米账号后自动出现'])}
 		<div class="subhd">连接路由器</div><button class="btn primary" type="button" data-oaha style="width:100%;margin-bottom:10px">复制 Home Assistant 配置</button>
-		${oaStep(['打开 Home Assistant 的 <code>configuration.yaml</code> 粘贴到最后', '「开发者工具 → YAML」点「检查配置」 没有报错后重新启动', '「设置 → 设备与服务 → 实体」搜索「路由器」 能看到在线设备数量即为成功'])}
-		<div class="subhd">到家开灯</div>${oaStep(['「设置 → 自动化与场景 → 创建自动化」', '触发条件选实体「…在家」 从「关闭」变为「打开」', '动作选要打开的灯 保存', '离家关灯时 触发条件的「持续时间」填 5 分钟'])}
+		${oaStep(['打开 Home Assistant 的 <code>configuration.yaml</code>，粘贴到最后', '「开发者工具 → YAML」点「检查配置」，没有报错后重新启动', '「设置 → 设备与服务 → 实体」搜索「路由器」，能看到在线设备数量即为成功'])}
+		<div class="subhd">到家开灯</div>${oaStep(['「设置 → 自动化与场景 → 创建自动化」', '触发条件选实体「…在家」，从「关闭」变为「打开」', '动作选要打开的灯，点「保存」', '离家关灯时，触发条件的「持续时间」填 5 分钟'])}
 		${oaErr([['实体不可用', 'Home Assistant 与路由器需要在同一个网络'], E401, E403, ['一直不在家', '手机的「私有 Wi-Fi 地址」选「固定」']])}`;
-	else if (g === 'ios') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['打开「快捷指令」App 点右上角「+」 添加「获取 URL 内容」', `URL 粘贴${oaCode(u + '/pause')}`, '点展开箭头 「方法」选 POST', `「头部」点「添加新头部」 键填 <code>Authorization</code> 文本粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `「请求体」选 JSON 添加两个字段<br>文本 <code>device</code> 填「${esc(dn)}」<br>数字 <code>minutes</code> 填 60`, '点运行 返回「已暂停」即为成功', '点「共享 → 添加到主屏幕」'])}${oaErr([E401, E403, ENO])}`;
-	else if (g === 'and') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['安装免费的「HTTP Shortcuts」App 新建「HTTP 快捷方式」', `方法选 POST URL 粘贴${oaCode(u + '/pause')}`, `请求头添加 <code>Authorization</code> 值粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `请求体类型填 <code>application/json</code> 内容粘贴${oaCode(body)}`, '保存后点一次 返回「已暂停」即为成功', '长按它 选择放到桌面'])}${oaErr([E401, E403, ENO])}`;
+	else if (g === 'ios') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['打开「快捷指令」App，点右上角「+」，添加「获取 URL 内容」', `URL 粘贴${oaCode(u + '/pause')}`, '点展开箭头，「方法」选 POST', `「头部」点「添加新头部」，键填 <code>Authorization</code>，文本粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `「请求体」选 JSON，添加两个字段<br>文本 <code>device</code> 填「${esc(dn)}」<br>数字 <code>minutes</code> 填 60`, '点运行，返回「已暂停」即为成功', '点「共享 → 添加到主屏幕」'])}${oaErr([E401, E403, ENO])}`;
+	else if (g === 'and') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['安装免费的「HTTP Shortcuts」App，新建「HTTP 快捷方式」', `方法选 POST，URL 粘贴${oaCode(u + '/pause')}`, `请求头添加 <code>Authorization</code>，值粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `请求体类型填 <code>application/json</code>，内容粘贴${oaCode(body)}`, '保存后点一次，返回「已暂停」即为成功', '长按它，选择放到桌面'])}${oaErr([E401, E403, ENO])}`;
 	else {
 		const G = [['read', '查看'], ['ctl', '操作'], ['ask', '需要在手机上允许']];
 		h = G.map(([x, n]) => `<div class="subhd">${n}</div><div class="oacmd">${(OA.d.cmds || []).filter((c) => c.k === x).map((c) => `<div><code>${esc(c.n)}</code><span>${esc(c.t)}</span></div>`).join('')}</div>`).join('') + `<a class="btn" href="${OA_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:14px">查看参数和返回内容</a>`;
@@ -105,9 +105,9 @@ function oaGuide(g, k) {
 /* Home Assistant 配置：选好要判断「在不在家」的手机，地址、密钥、设备都填好再给他复制 */
 const oaYq = (s) => String(s).replace(/["\\\n\r]/g, '').trim();
 function oaYaml(k, devs) {
-	const u = (OA.d.lan && !(k && k.out) ? OA.d.lan : oaUrl(k)), au = (k && k.au) || 'Bearer 密钥', H = `    headers:\n      Authorization: "${au}"\n`;
+	const u = OA.d.lan || oaUrl(k), au = (k && k.au) || 'Bearer 密钥', H = `    headers:\n      Authorization: "${au}"\n`;
 	let y = `rest:\n  - resource: "${u}/status"\n${H}    scan_interval: 60\n    timeout: 30\n    sensor:\n      - name: "路由器在线设备"\n        value_template: "{{ value_json.online }}"\n        unit_of_measurement: "台"\n      - name: "路由器温度"\n        value_template: "{{ value_json.temp }}"\n        unit_of_measurement: "°C"\n    binary_sensor:\n      - name: "路由器宽带"\n        value_template: "{{ value_json.wan }}"\n        device_class: connectivity\n`;
-	if (devs.length) y += `  - resource: "${u}/devices"\n${H}    scan_interval: 30\n    timeout: 30\n    binary_sensor:\n` + devs.map((d) => `      - name: "${oaYq(d.name || d.mac)}在家"\n        value_template: "{{ value_json.devices | selectattr('mac', 'eq', '${d.mac}') | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n`).join('');
+	if (devs.length) y += `  - resource: "${u}/devices"\n${H}    scan_interval: 30\n    timeout: 30\n    binary_sensor:\n` + devs.map((d) => `      - name: "${oaYq(d.name || d.mac).replace(/([\w)])$/, '$1 ')}在家"\n        value_template: "{{ value_json.devices | selectattr('mac', 'eq', '${d.mac}') | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n`).join('');
 	if (!k || k.ctl) y += `\nrest_command:\n  router:\n    url: "${u}/{{ cmd }}"\n    method: post\n${H}    content_type: "application/json"\n    payload: "{{ args | default({}) | to_json }}"\n    timeout: 30\n`;
 	return y;
 }

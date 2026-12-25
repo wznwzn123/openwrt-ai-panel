@@ -53,8 +53,8 @@ const bad = (page) => page.evaluate(() => {
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		let sn = 0; const shot = async (n) => { await W(450); await page.screenshot({ path: path.join(__dirname, 'shots', `openapi-${w}${dark ? '-dark' : ''}-${++sn}-${n}.png`) }); const b = await bad(page); ok('不出界、不截断、不重叠：' + n + T, !b.length, b); };
 		const clip = () => page.evaluate(() => navigator.clipboard.readText()), body = () => page.textContent('#oaBody'), top = () => page.evaluate(() => { const m = [...document.querySelectorAll('.modal:not(.closing)')].pop(); return m ? m.textContent : ''; });
-		const inTop = (sel) => page.locator('.modal:not(.closing)').last().locator(sel);
-		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_tour', '1'); localStorage.setItem('rp_hub', 'https://h.example'); });
+		const inTop = (sel, o) => page.locator('.modal:not(.closing)').last().locator(sel, o);
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_ai', '1'); localStorage.setItem('rp_tour', '1'); localStorage.setItem('rp_aic1', '1'); localStorage.setItem('rp_hub', 'https://h.example'); });
 		await page.goto('http://localhost:8214/panel/?p=main'); await W(2200);
 		await page.evaluate(() => document.querySelector('#sidenav button[data-p="openapi"]').click()); await W(1300);
 		ok('空的：暂无密钥、有教程、没有地址' + T, /暂无密钥/.test(await body()) && /Home Assistant/.test(await body()) && !/906/.test(await body()), await body()); await shot('空的');
@@ -63,10 +63,8 @@ const bad = (page) => page.evaluate(() => {
 		await inTop('[data-ok]').click(); ok('没填名称不往下走' + T, /新建密钥/.test(await top()));
 		await inTop('[data-a="name"]').fill('我的 iPhone'); await inTop('[data-oas="ctl"] .chip').nth(1).click(); await inTop('[data-ok]').click(); await W(900);
 		ok('先验证身份' + T, /请先验证身份/.test(await top()) && !S.calls.some((c) => c.m === 'api_new'), await top());
-		for (let i = 0; i < 3 && !S.calls.some((c) => c.m === 'api_new'); i++) {
-			const go = inTop('button', { hasText: /发送|验证/ }); const inp = inTop('input'); if (await inp.count()) await inp.first().fill('123456').catch(() => {}); else if (await go.count()) await go.first().click().catch(() => {});
-			await W(900); const v = inTop('button.primary'); if (!S.calls.some((c) => c.m === 'fam' && c.p.op === 'sudo') && (await v.count())) await v.first().click().catch(() => {}); await W(700);
-		}
+		await shot('验证身份'); await page.click('.modal [data-send]'); await W(1200);
+const mt = await page.textContent('.modal');
 		ok('带着验证结果和选的权限新建' + T, S.calls.some((c) => c.m === 'api_new' && c.p.sudo === TOK && c.p.ctl === true && c.p.lan === false), S.calls.slice(-4));
 		ok('密钥只在这里显示一次' + T, (await top()).includes('Bearer ' + KEY) && /仅显示一次/.test(await top()), await top()); await shot('密钥');
 		await inTop('.btn.primary[data-oac]').click(); await W(200); ok('复制的是整段 Bearer 加密钥' + T, (await clip()) === 'Bearer ' + KEY, await clip());
