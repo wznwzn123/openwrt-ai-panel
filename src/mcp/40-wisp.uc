@@ -186,6 +186,6 @@ P.wisp_set = function(a) {
 		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
 	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('无线中继 ' + what), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
-	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
+	bg(ng_cmd('run', tok));
 	return { changed: true, token: tok, wait: NG_WAIT, what };
 };

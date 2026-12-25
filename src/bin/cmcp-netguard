@@ -1,53 +1,328 @@
 #!/bin/sh
-# 改网络设置的「90 秒确认」（6.0：Wi-Fi、访客网络、端口转发、上网设置、局域网设置；以后无线中继也用它）
-# 面板改之前把要动的配置文件备份到 $P/files，写好 $P/token（编号）、$P/what（改的是什么）、$P/reload（怎么重新加载），
-# 改完在后台跑「cmcp-netguard run 编号」：先重新加载让新设置生效，再等 90 秒——
-#   面板点了「保留」（$P 整个删掉）就什么都不做；没点就把备份放回去、重新加载，推送告诉你已经改回去了。
-# 「cmcp-netguard revert 编号」：马上改回去（面板上点「改回去」）。
-# 等待确认期间看门狗不去「修」网络（见 cmcp-watchdog 的 netchg）。
+# 改网络设置出问题时自动恢复。两种：
+#
+# 一、面板改的「90 秒确认」（Wi-Fi、访客网络、端口转发、上网设置、局域网设置、无线中继）
+#   面板改之前把要动的配置文件备份到 $P/files，写好 $P/token（编号）、$P/what（改的是什么）、$P/reload（怎么重新加载），
+#   改完在后台跑「cmcp-netguard run 编号」：先重新加载让新设置生效，再等 90 秒——
+#     面板点了「保留」（$P 整个删掉）就什么都不做；没点就把备份放回去、重新加载，推送告诉你已经改回去了。
+#   「cmcp-netguard revert 编号」：马上改回去（面板上点「改回去」）。
+#   6.7：$P 在内存里，90 秒内断电以前就忘了，没确认的设置一直留着。现在同时存一份在闪存（$K），开机后（boot）放回去。
+#
+# 二、AI 改的（6.7 第 30 项，src/mcp/33-ainet.uc 叫的）：没有人点「保留」，路由器自己测
+#   ai-pre：AI 动手之前。存一份全部设置（$A/pre），测一次能不能上网，记下哪几样是好的，起 ai-watch
+#   ai-watch：每 5 秒测一次。外网、DNS、家里设备能不能出去（防火墙），原来好的断了 90 秒就放回去；
+#             动过 Wi-Fi、局域网的，再看家里有没有设备连得上，3 分钟一台都没有也放回去。稳了就结束
+#   放回去以后还不通，把网络、防火墙、DNS、原来开着的代理插件都重启一遍；再不通只通知，不重启路由器（用户 12/25 定）
+#   改了没生效的（没重新加载）、还没测完就断电的：原来的设置留在闪存（$F），下次生效或开机后接着测
+#   时间用开机秒数，不用系统时间：没有电池时钟的路由器联网对时会一下跳几天
+# 这期间看门狗不去「修」网络（见 cmcp-watchdog 的 netchg）。
 P=${CMCP_NG:-/tmp/cmcp_netguard}
 C=${CMCP_UCI_DIR:-/etc/config}
 SB=${CMCP_SBIN:-/usr/sbin}
+D=${CMCP_GUEST_ETC:-/etc/claude-mcp}
+ID=${CMCP_INITD:-/etc/init.d}
 WAIT=${CMCP_NG_WAIT:-90}
+K=$D/netguard
+A=${CMCP_AN:-/tmp/cmcp_ainet}
+F=$D/ainet
+STEP=${CMCP_AN_STEP:-5}
+DOWN=${CMCP_AN_DOWN:-90}
+HOMEW=${CMCP_AN_HOME:-180}
+export PATH=$PATH:/usr/sbin:/usr/bin:/sbin:/bin
 
 mine() { [ -f "$P/token" ] && [ "$(cat "$P/token")" = "$1" ]; }
+rd() { cat "$1" 2>/dev/null; }
+# 跑一条重启命令；测试时只记下来
+go() { if [ -n "$CMCP_NG_RUN" ]; then echo "$*" >> "$CMCP_NG_RUN"; else "$@" >/dev/null 2>&1; fi; }
 
-reload() {
+reload() { # 哪个目录
 	# 只认这几种重新加载命令（文件是面板写的，这里再挡一下）
-	[ -f "$P/reload" ] || return 0
+	[ -f "$1/reload" ] || return 0
 	while read -r r; do
 		case "$r" in
-			'wifi reload'|'/etc/init.d/network reload'|'/etc/init.d/firewall reload'|'/etc/init.d/dnsmasq reload'|'/etc/init.d/uhttpd reload'|'/etc/init.d/claude-mcp reload')
-				if [ -n "$CMCP_NG_RUN" ]; then echo "$r" >> "$CMCP_NG_RUN"; else $r >/dev/null 2>&1; fi ;;
+			'wifi reload'|'/etc/init.d/network reload'|'/etc/init.d/firewall reload'|'/etc/init.d/dnsmasq reload'|'/etc/init.d/uhttpd reload'|'/etc/init.d/claude-mcp reload') go $r ;;
 		esac
-	done < "$P/reload"
+	done < "$1/reload"
 }
 
-back() {
-	what=$(cat "$P/what" 2>/dev/null)
-	for f in "$P"/files/*; do [ -f "$f" ] && cp -f "$f" "$C/$(basename "$f")"; done
+back() { # 哪个目录 auto|boot|（空：用户点的，不通知）
+	local d=$1 what f
+	what=$(rd "$d/what")
+	for f in "$d"/files/*; do [ -f "$f" ] && cp -f "$f" "$C/$(basename "$f")"; done
 	# 改的时候顺便写下的状态文件（比如访客 Wi-Fi 的到期时间）一起删掉；只认 /etc/claude-mcp 里的
-	[ -f "$P/drop" ] && while read -r f; do case "$f" in "${CMCP_GUEST_ETC:-/etc/claude-mcp}"/*) case "$f" in *..*) ;; *) rm -f "$f" ;; esac ;; esac; done < "$P/drop"
-	reload
-	rm -rf "${P:?}"
-	[ "$1" = auto ] && "$SB/cmcp-notify" warn net "${what:-网络设置}已恢复" "$WAIT 秒内未点按「保留」 已自动恢复原来的设置" net >/dev/null 2>&1
+	[ -f "$d/drop" ] && while read -r f; do case "$f" in "$D"/*) case "$f" in *..*) ;; *) rm -f "$f" ;; esac ;; esac; done < "$d/drop"
+	reload "$d"
+	rm -rf "${P:?}" "${K:?}"
+	case "$2" in
+		auto) CMCP_RETRY=1 "$SB/cmcp-notify" warn net "${what:-网络设置}已恢复" "$WAIT 秒内未点按「保留」 已自动恢复原来的设置" net >/dev/null 2>&1 ;;
+		boot) CMCP_RETRY=1 "$SB/cmcp-notify" warn net "${what:-网络设置}已恢复" "修改未确认时路由器重启 已自动恢复原来的设置" net >/dev/null 2>&1 ;;
+	esac
 	return 0
+}
+
+# ---------- AI 改的 ----------
+up() { cut -d. -f1 /proc/uptime; }
+md5() { md5sum "$1" 2>/dev/null | cut -d' ' -f1; }
+lock() { local i=0; while ! mkdir "$A.lk" 2>/dev/null; do i=$((i + 1)); [ $i -gt 8 ] && { rm -rf "${A:?}.lk"; i=0; }; sleep 1; done; }
+unlock() { rmdir "$A.lk" 2>/dev/null; }
+alive() { local p; p=$(rd "$A/pid"); [ -n "$p" ] && grep -q netguard "/proc/$p/cmdline" 2>/dev/null; }
+# 跟上网有关的配置：改了没生效的、断电时只管这些
+rel() { case "$1" in network|wireless|firewall|dhcp|openclash|nikki|passwall|passwall2|homeproxy|shadowsocksr|mwan3|pbr|adguardhome|AdGuardHome|smartdns|mosdns|dnsproxy|https-dns-proxy|unbound) return 0 ;; esac; return 1; }
+nm() { case "$1" in network) echo 网络 ;; wireless) echo Wi-Fi ;; firewall) echo 防火墙 ;; dhcp) echo 'DHCP 和 DNS' ;; openclash) echo OpenClash ;; nikki) echo Nikki ;; passwall) echo PassWall ;; passwall2) echo 'PassWall 2' ;; homeproxy) echo HomeProxy ;; shadowsocksr) echo 'SSR Plus+' ;; adguardhome|AdGuardHome) echo 'AdGuard Home' ;; *) echo "$1" ;; esac; }
+
+# 测试：CMCP_AN_T 目录里 net dns fwd home 写 0 就是不通
+t_() { [ "$(rd "$CMCP_AN_T/$1")" != 0 ]; }
+p_net() {
+	[ -n "$CMCP_AN_T" ] && { t_ net; return; }
+	"$SB/cmcp-watchdog" probe net && return 0
+	# 有的宽带不让 ping：再试一次网页端口，连得上就算通
+	curl -s -m 4 -o /dev/null http://223.5.5.5/ 2>/dev/null || curl -s -m 4 -o /dev/null http://1.1.1.1/ 2>/dev/null
+}
+p_dns() { [ -n "$CMCP_AN_T" ] && { t_ dns; return; }; "$SB/cmcp-watchdog" probe dns; }
+# 家里设备能不能经过路由器出去：路由器自己上网不经过这里，只测外网看不出来。看防火墙里「家里 → 外网」放行和地址转换还在不在
+nf() { nft $NFT list chain inet fw4 "$1" 2>/dev/null; }
+ipt() { iptables -w 3 "$@" 2>/dev/null || iptables "$@" 2>/dev/null; }
+p_fwd() {
+	[ -n "$CMCP_AN_T" ] && { t_ fwd; return; }
+	if [ -x ${CMCP_FW4:-/sbin/fw4} ]; then
+		# -t：不列大名单（绕过大陆的名单有几万条，列一次要几秒）；老版 nft 没有这个参数
+		[ -n "$NFT_T" ] || { NFT_T=1; NFT=-t; nft -t list tables >/dev/null 2>&1 || NFT=; }
+		case "$(nf forward)" in *forward_lan*) ;; *) return 1 ;; esac
+		case "$(nf forward_lan)" in *accept_to_wan*) ;; *) return 1 ;; esac
+		case "$(nf srcnat_wan)" in *masquerade*|*fullcone*|*snat*) return 0 ;; esac
+		return 1
+	fi
+	ipt -S FORWARD | grep -q zone_lan_forward || return 1
+	ipt -S zone_lan_forward | grep -q zone_wan_dest_ACCEPT || return 1
+	ipt -t nat -S zone_wan_postrouting | grep -qiE 'MASQUERADE|FULLCONE|SNAT'
+}
+landev() { local d; d=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); echo "${d:-br-lan}"; }
+# 家里有没有设备连得上：REACHABLE 是刚刚应过的。手机不回 ping 也会应地址查询，ping 只是让路由器去问它
+p_home() {
+	[ -n "$CMCP_AN_T" ] && { t_ home; return; }
+	local d i; d=$(landev)
+	ip neigh show dev "$d" 2>/dev/null | grep -q REACHABLE && return 0
+	for i in $( { ip -4 neigh show dev "$d" 2>/dev/null | cut -d' ' -f1; rd "$A/ips"; } | sort -u | head -n 16); do ( ping -c1 -W1 "$i" >/dev/null 2>&1 & ) ; done
+	sleep 2
+	ip neigh show dev "$d" 2>/dev/null | grep -q REACHABLE
+}
+# 哪一样不通了（原来好的才算）；都好就是空的
+judge() {
+	[ -f "$A/ok.net" ] && ! p_net && { echo net; return; }
+	[ -f "$A/ok.dns" ] && ! p_dns && { echo dns; return; }
+	[ -f "$A/ok.fwd" ] && ! p_fwd && { echo fwd; return; }
+	return 0
+}
+# 正在跑的代理插件和 DNS 程序（恢复时照原来的样子开关）
+svcs() {
+	[ -n "$CMCP_AN_T" ] && { rd "$CMCP_AN_T/svc"; return; }
+	sh "$SB/cmcp-proxy" list 2>/dev/null | awk '$3 == 1 { print $1 }'
+	local s
+	for s in adguardhome AdGuardHome smartdns mosdns dnsproxy https-dns-proxy unbound; do
+		[ -x "$ID/$s" ] && ubus call service list "{\"name\":\"$s\"}" 2>/dev/null | grep -q '"running": true' && echo "$s"
+	done
+}
+rcs() { local s; for s in network firewall dnsmasq odhcpd; do ls "${CMCP_RCD:-/etc/rc.d}"/S??"$s" >/dev/null 2>&1 && echo "$s"; done; }
+save_f() { # 存进闪存：配置名…（已经有的不动，那份更早）
+	local n
+	mkdir -p "$F/files" "$F/sum" && chmod 700 "$F"
+	for n in "$@"; do
+		rel "$n" && [ -f "$A/pre/$n" ] && [ ! -f "$F/files/$n" ] && [ "$(wc -c < "$A/pre/$n")" -lt 204800 ] && cp -f "$A/pre/$n" "$F/files/$n"
+	done
+	( cd "$A" && ls ok.* 2>/dev/null ) > "$F/ok"; cp -f "$A/src" "$F/src" 2>/dev/null; cp -f "$A/rc" "$F/rc" 2>/dev/null
+}
+
+# ai-pre 最少看几秒 看不看家里设备 谁叫的 执行的进程号 [先存闪存的配置名…]
+ai_pre() {
+	local n f mn=$1 hm=$2 src=$3 op=$4 st
+	shift 4
+	lock
+	st=$(rd "$A/st")
+	if [ "$st" = back ] && alive; then unlock; echo back; return 1; fi
+	if [ "$st" != watch ] || ! alive; then
+		rm -rf "${A:?}"; mkdir -p "$A/pre" "$A/x" && chmod 700 "$A"
+		for f in "$C"/*; do [ -f "$f" ] && [ "$(wc -c < "$f")" -lt 2097152 ] && cp -f "$f" "$A/pre/"; done
+		# 上次 AI 改了没生效的：拿更早那份当原来的；中间别人又改过的不算了
+		for f in "$F"/files/*; do
+			[ -f "$f" ] || continue; n=$(basename "$f")
+			if [ -s "$F/sum/$n" ] && [ "$(md5 "$C/$n")" = "$(rd "$F/sum/$n")" ]; then cp -f "$f" "$A/pre/$n"; else rm -f "$F/files/$n" "$F/sum/$n"; fi
+		done
+		for f in ${CMCP_OC_DIR:-/etc/openclash}/custom/openclash_custom_rules*.list; do [ -f "$f" ] && cp -f "$f" "$A/x/"; done
+		svcs > "$A/run"; rcs > "$A/rc"
+		p_net && : > "$A/ok.net"; p_dns && : > "$A/ok.dns"; p_fwd && : > "$A/ok.fwd"
+		echo 0 > "$A/min"; : > "$A/ap"
+	fi
+	if [ "$hm" = 1 ] && [ ! -f "$A/ok.home" ]; then
+		[ -n "$CMCP_AN_T" ] || ip -4 neigh show dev "$(landev)" 2>/dev/null | grep -v -E 'FAILED|INCOMPLETE' | cut -d' ' -f1 > "$A/ips"
+		p_home && : > "$A/ok.home"
+	fi
+	[ "$mn" -gt "$(rd "$A/min")" ] && echo "$mn" > "$A/min"
+	echo "$src" > "$A/src"; echo "$op" > "$A/opid"; echo 0 > "$A/t1"; echo ok > "$A/now"
+	[ -n "$1" ] && { save_f "$@"; rm -f "$F/held"; }
+	echo watch > "$A/st"
+	if ! alive; then nohup "$0" ai-watch >/dev/null 2>&1 </dev/null & echo $! > "$A/pid"; fi
+	unlock
+	return 0
+}
+
+ai_ok() { # 没问题，收工。生效过的不用再记；改了没生效的留在闪存，等它生效那次再看
+	local f n ap h=
+	lock
+	if [ ! -f "$A/keep" ] && [ "$(rd "$A/t1")" = 0 ]; then unlock; return 1; fi # 正要收工又来了一步
+	ap=" $(tr '\n' ' ' < "$A/ap") "
+	rm -rf "${F:?}"
+	if [ ! -f "$A/keep" ]; then
+		for f in "$A"/pre/*; do
+			n=$(basename "$f"); rel "$n" || continue
+			cmp -s "$f" "$C/$n" && continue
+			case "$ap" in *" $n "*|*' all '*) continue ;; esac
+			save_f "$n"; [ -f "$F/files/$n" ] && { md5 "$C/$n" > "$F/sum/$n"; h=1; }
+		done
+		for n in $(rd "$A/rc"); do rcs | grep -qx "$n" || { save_f; h=1; }; done
+		[ -n "$h" ] && : > "$F/held"
+	fi
+	echo ok > "$A/st"; rm -f "$A/pid"
+	unlock
+}
+
+wait_ok() { # 最多等几秒，连着两次都好才算
+	local e=$(( $(up) + $1 )) n=0
+	while :; do
+		if [ -z "$(judge)" ]; then n=$((n + 1)); [ $n -ge 2 ] && return 0; else n=0; fi
+		[ "$(up)" -ge "$e" ] && return 1
+		sleep "$STEP"
+	done
+}
+# 开关照原来的：原来在跑、现在没跑的起来；原来没跑、现在在跑的代理插件停掉。$1=1：原来在跑的都重启
+ai_svc() {
+	local s now; now=$(svcs)
+	for s in $(rd "$A/run"); do
+		if [ "$1" = 1 ]; then go "$ID/$s" restart
+		elif ! echo "$now" | grep -qx "$s" || case " $2 " in *" $s "*) true ;; *) false ;; esac; then go "$ID/$s" restart; fi
+	done
+	[ -f "$A/boot" ] || for s in $now; do grep -qx "$s" "$A/run" 2>/dev/null || go "$ID/$s" stop; done
+}
+ai_back() { # 为什么：net dns fwd home user
+	local why=$1 dn=$2 f n ch= nms= net=0 fw=0 dns=0 ok=1 s ti bo sec=0
+	lock; echo back > "$A/st"; echo "$why" > "$A/now"; unlock
+	for f in "$A"/pre/*; do
+		n=$(basename "$f"); [ -f "$f" ] && [ "$n" != claude-mcp ] || continue
+		[ -n "$CMCP_AN_T" ] || uci -q revert "$n" 2>/dev/null
+		cmp -s "$f" "$C/$n" && continue
+		cp -f "$f" "$C/$n"; ch="$ch $n"; nms="$nms $(nm "$n")"
+	done
+	for f in "$A"/x/*; do n=${CMCP_OC_DIR:-/etc/openclash}/custom/$(basename "$f"); [ -f "$f" ] && ! cmp -s "$f" "$n" && { cp -f "$f" "$n"; ch="$ch openclash"; nms="$nms 自定义规则"; }; done
+	for s in $(rd "$A/rc"); do rcs | grep -qx "$s" || go "$ID/$s" enable; done
+	case "$ch " in *' network '*|*' wireless '*) net=1 ;; esac
+	case "$ch " in *' firewall '*) fw=1 ;; esac
+	case "$ch " in *' dhcp '*) dns=1 ;; esac
+	case "$why" in net|home) net=1; fw=1; dns=1 ;; fwd) fw=1 ;; dns) dns=1 ;; esac
+	[ $net = 1 ] && go "$ID/network" restart
+	[ $fw = 1 ] && go "$ID/firewall" restart
+	[ $dns = 1 ] && { go "$ID/dnsmasq" restart; [ -x "$ID/odhcpd" ] && go "$ID/odhcpd" restart; }
+	ai_svc 0 "$ch"
+	if ! wait_ok "${CMCP_AN_W1:-75}"; then
+		go "$ID/network" restart; go "$ID/firewall" restart; go "$ID/dnsmasq" restart; ai_svc 1
+		wait_ok "${CMCP_AN_W2:-120}" || ok=0
+	fi
+	[ "${dn:-0}" -gt 0 ] && sec=$(( $(up) - dn ))
+	rm -rf "${F:?}"
+	# 给 AI 和面板看的：编号|谁|网回来没有|为什么|恢复了哪些|断了多久
+	echo "$(date +%s)|$(rd "$A/src")|$ok|$why|${ch# }|$sec" >> "$A.res"
+	[ "$(wc -l < "$A.res")" -gt 10 ] && { tail -n 10 "$A.res" > "$A.res.t"; mv -f "$A.res.t" "$A.res"; }
+	echo ok > "$A/st"; rm -f "$A/pid"
+	[ "$why" = user ] && return 0
+	case "$why" in net) bo='修改后无法访问外网' ;; dns) bo='修改后无法解析域名' ;; fwd) bo='修改后家里设备无法上网' ;; *) bo="$((HOMEW / 60)) 分钟内没有设备连接路由器" ;; esac
+	[ -n "$nms" ] && bo="$bo
+已恢复$nms" || bo="$bo
+已重启网络服务"
+	if [ $ok = 1 ]; then ti='AI 的修改导致断网 已恢复原来的设置'; [ "$why" = home ] && ti='AI 修改后设备无法连接 已恢复原来的设置'; s=warn
+	else ti='AI 的修改已恢复 仍无法上网'; bo="$bo
+请检查宽带和光猫"; s=err; fi
+	CMCP_RETRY=1 "$SB/cmcp-notify" $s net "$ti" "$bo" net >/dev/null 2>&1
+	return 0
+}
+
+ai_watch() {
+	[ "$(rd "$A/pid")" != $$ ] && alive && return 0
+	echo $$ > "$A/pid"
+	local t t1 l1= dn=0 n=0 c=0 fl=0 hm=0 op b
+	while [ "$(rd "$A/st")" = watch ]; do
+		sleep "$STEP"
+		t=$(up); t1=$(rd "$A/t1"); t1=${t1:-0}
+		# 执行那一步的程序没了（请求断了、被系统停掉）：从现在算它做完了
+		if [ "$t1" = 0 ]; then op=$(rd "$A/opid"); [ -n "$op" ] && [ ! -d "/proc/$op" ] && { echo "$t" > "$A/t1"; echo all >> "$A/ap"; t1=$t; }; fi
+		[ "$t1" != "$l1" ] && { l1=$t1; fl=0; hm=0; echo ok > "$A/now"; }
+		[ -f "$A/undo" ] && { ai_back user 0; return 0; }
+		[ -f "$A/keep" ] && ai_ok && return 0
+		b=$(judge); t=$(up)
+		# 等设备连上来的时候一直写 home（面板那张「保留」的卡片看它，不能一会儿有一会儿没有）
+		if [ -n "$b" ]; then echo "$b" > "$A/now"; elif [ "$(rd "$A/now")" != home ] || [ $hm = 1 ]; then echo ok > "$A/now"; fi
+		if [ -n "$b" ]; then
+			n=0; [ $dn = 0 ] && dn=$t
+			# 面板里的 AI 正等着厂家回话：连着两次外网不通就不让它干等（不管它的话最长等 150 秒），改成等网回来再问
+			c=$((c + 1)); [ $c = 2 ] && [ "$b" = net ] && { op=$(rd "${CMCP_AIC_D:-/tmp/cmcp_aic}/cpid"); [ -n "$op" ] && grep -q curl "/proc/$op/cmdline" 2>/dev/null && kill "$op" 2>/dev/null; }
+			[ $((t - dn)) -ge "$DOWN" ] && { ai_back "$b" $dn; return 0; }
+			continue
+		fi
+		dn=0; c=0; n=$((n + 1))
+		[ "$t1" = 0 ] && continue
+		if [ -f "$A/ok.home" ] && [ $hm = 0 ] && [ $((t - t1)) -ge "${CMCP_AN_H0:-10}" ]; then
+			# 先忘掉以前记的：断开的设备 30 秒内还会显示连着
+			[ $fl = 0 ] && { fl=1; [ -n "$CMCP_AN_T" ] || ip neigh flush dev "$(landev)" >/dev/null 2>&1; }
+			if p_home; then hm=1; echo ok > "$A/now"; else
+				echo home > "$A/now"
+				[ $((t - t1)) -ge "$HOMEW" ] && { ai_back home "$t1"; return 0; }
+			fi
+		fi
+		[ -f "$A/ok.home" ] && [ $hm = 0 ] && continue
+		[ $((t - t1)) -ge "${CMCP_AN_MIN:-$(rd "$A/min")}" ] && [ $n -ge 3 ] && ai_ok && return 0
+	done
+}
+
+ai_boot() { # 开机：AI 改过、还没确认能上网的，接着看；开机本来就慢，多等一会儿
+	local f n h=
+	[ -d "$F" ] || return 0
+	[ -e "$A/st" ] && return 0 # 不是刚开机（看门狗自己重启过）
+	mkdir -p "$A/pre" && chmod 700 "$A"
+	for f in "$F"/files/*; do
+		[ -f "$f" ] || continue; n=$(basename "$f")
+		[ -s "$F/sum/$n" ] && [ "$(md5 "$C/$n")" != "$(rd "$F/sum/$n")" ] && continue # 后来别人又改过
+		cmp -s "$f" "$C/$n" && continue
+		cp -f "$f" "$A/pre/$n"; h=1
+	done
+	cp -f "$F/rc" "$A/rc" 2>/dev/null; for n in $(rd "$A/rc"); do rcs | grep -qx "$n" || h=1; done
+	[ -n "$h" ] || { rm -rf "${F:?}" "${A:?}"; return 0; }
+	for n in $(rd "$F/ok"); do case "$n" in ok.net|ok.dns|ok.fwd|ok.home) : > "$A/$n" ;; esac; done
+	cp -f "$F/src" "$A/src" 2>/dev/null
+	: > "$A/run"; : > "$A/boot"; echo all > "$A/ap"; echo 30 > "$A/min"; up > "$A/t1"; echo watch > "$A/st"
+	DOWN=${CMCP_AN_BDOWN:-180}
+	ai_watch
 }
 
 case "$1" in
 run)
 	mine "$2" || exit 0
+	rm -rf "${K:?}"; mkdir -p "$K" && chmod 700 "$K" && cp -a "$P/." "$K/" 2>/dev/null
 	sleep 2
-	reload
+	reload "$P"
 	mine "$2" || exit 0
 	echo $(( $(date +%s) + WAIT )) > "$P/until"
 	touch "$P/token"
 	sleep "$WAIT"
-	mine "$2" && back auto
+	mine "$2" && back "$P" auto
 	;;
 revert)
-	mine "$2" && back
+	mine "$2" && back "$P"
 	;;
-*) echo "用法：cmcp-netguard run|revert 编号"; exit 1 ;;
+boot)
+	# 面板改的、没点「保留」就重启了：放回去。$P 还在说明没重启过，那边自己会处理
+	[ -f "$K/token" ] && [ ! -d "$P" ] && back "$K" boot
+	ai_boot
+	;;
+ai-pre) shift; ai_pre "$@" ;;
+ai-watch) ai_watch ;;
+probe) for i in net dns fwd home; do p_$i && echo "$i 1" || echo "$i 0"; done; echo "svc $(svcs | tr '\n' ' ')" ;; # 只测一次、打印出来（查问题用）
+*) echo "用法：cmcp-netguard run|revert 编号 | boot | ai-pre | ai-watch | probe"; exit 1 ;;
 esac
 exit 0

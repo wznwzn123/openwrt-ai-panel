@@ -153,7 +153,7 @@ P.lanset_set = function(a) {
 		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
 	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq(ipchg ? '路由器地址已改为 ' + ip : '局域网设置已修改'), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
-	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
+	bg(ng_cmd('run', tok));
 	return { changed: true, token: tok, wait: NG_WAIT, ip: ipchg ? ip : null, port: +trim(readfile(ETC + '/lan_port') ?? '') || 906, moved };
 };
 // 新地址上点「保留」/「不保留」：局域网入口，不用登录；凭改的时候发的编号（16 位，3 分钟内有效），只认家里局域网来的请求
@@ -162,7 +162,7 @@ P.lan_keep = function(a) {
 	let t = trim(readfile(NG + '/token') ?? ''), st = stat(NG + '/token');
 	if (!length(t) || t != '' + (a?.token ?? '') || !st || time() - st.mtime > 300) return { gone: true };
 	if (a?.peek) { let u = +trim(readfile(NG + '/until') ?? '0'); return { left: u > time() ? u - time() : 0, what: trim(readfile(NG + '/what') ?? '') }; }
-	if (a?.revert) { bg(sprintf('sleep 1; CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard revert %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, t)); return { ok: true }; }
+	if (a?.revert) { bg('sleep 1; ' + ng_cmd('revert', t)); return { ok: true }; }
 	ng_kept();
 	return { ok: true };
 };

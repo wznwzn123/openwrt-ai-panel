@@ -2,9 +2,6 @@
 /* ---------------- 6.0 第 14 项：Wi-Fi 设置（名字、密码、开关、隐藏、信道） ----------------
  * 只改「家里网络」（lan）上的 Wi-Fi；访客、中继、Mesh 不动。改完先生效，90 秒内在面板点「保留」才算数，
  * 不点就自动改回原来的（cmcp-netguard，见 src/bin/cmcp-netguard）。密码不跟着列表一起给，点「显示」才单独要（要「完全控制」）。 */
-const NG = getenv('CMCP_NG') || '/tmp/cmcp_netguard';
-const NG_WAIT = +(getenv('CMCP_NG_WAIT') || 90);
-function ucdir() { return conf().uci_dir || '/etc/config'; }
 
 // 解析 uci -X show 的一个值：'a' 'b' 是列表；'it'\''s' 是带单引号的
 function uci_val(s) {
@@ -133,12 +130,6 @@ function wifi_pub(x) {
 		sta: x.sta ? (x.sta.ssid ?? '') : null
 	};
 }
-function ng_pending() {
-	let t = trim(readfile(NG + '/token') ?? ''), st = stat(NG + '/token');
-	if (!length(t) || !st || time() - st.mtime > 300) return null;
-	let u = +trim(readfile(NG + '/until') ?? '0');
-	return { token: fam_allowed('net_confirm') ? t : null, what: trim(readfile(NG + '/what') ?? '') || '网络设置', left: u > time() ? u - time() : 0 };
-}
 P.wifi_get = function() {
 	let s = wifi_state();
 	if (s.none) return { none: s.none, pending: ng_pending() };
@@ -177,10 +168,6 @@ function ssid_check(s) {
 	if (!length(s)) die('Wi-Fi 名字不能为空');
 	if (length(s) > 32) die('Wi-Fi 名字过长 最多 32 个字节（中文约 10 个字）');
 	if (match(s, /[[:cntrl:]]/)) die('Wi-Fi 名字包含无效字符');
-}
-function ng_busy() {
-	let p = ng_pending();
-	if (p) die(p.what + '的修改正在等待确认 请先点按「保留」或「恢复」');
 }
 
 // a.radios: [{ id, on, channel, ssid, key, hidden }]，只传要改的
@@ -244,30 +231,8 @@ P.wifi_set = function(a) {
 		sh(U + ' revert wireless; cp -f ' + shq(NG + '/files/wireless') + ' ' + shq(ucdir() + '/wireless') + '; rm -rf ' + shq(NG));
 		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
-	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
+	bg(ng_cmd('run', tok));
 	let n = 0;
 	for (let k in ons) if (ons[k]) n++;
 	return { changed: true, token: tok, wait: NG_WAIT, alloff: n == 0 };
 };
-// 90 秒里点「保留」/「改回去」
-// 改动保留了（点了「保留」）：后面的文件可以往 NG_KEPT 里加要跟着做的事（比如局域网网段改了，分流规则跟着设备新的固定 IP 走）
-const NG_KEPT = [];
-function ng_kept() {
-	let what = trim(readfile(NG + '/what') ?? '');
-	sh('rm -rf ' + shq(NG));
-	for (let f in NG_KEPT) try { f(what); } catch (e) {}
-}
-P.net_confirm = function(a) {
-	let t = trim(readfile(NG + '/token') ?? '');
-	if (!length(t) || t != '' + (a?.token ?? '')) return { ok: false, gone: true };
-	ng_kept();
-	return { ok: true };
-};
-P.net_revert = function(a) {
-	let t = trim(readfile(NG + '/token') ?? '');
-	if (!length(t) || t != '' + (a?.token ?? '')) return { ok: false, gone: true };
-	// 后台改回去：重新加载 Wi-Fi 时手机可能先断一下，先把回复发出去
-	bg(sprintf('sleep 1; CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard revert %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, t));
-	return { ok: true };
-};
-P.net_pending = function() { return { pending: ng_pending() }; };

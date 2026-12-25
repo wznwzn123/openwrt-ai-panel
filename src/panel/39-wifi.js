@@ -165,6 +165,7 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		: what === '端口转发' ? { h: '是否保留新的端口转发', kept: '已保留', auto: '未确认 端口转发已恢复原来的设置' }
 		: what === '上网设置' ? { h: '是否可以上网', kept: '已保留新的上网设置', auto: '未确认 已恢复原来的上网设置' }
 		: what === '无线中继' ? { h: '是否保留新的中继设置', kept: '已保留', auto: '未确认 中继设置已恢复', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
+		: what === 'AI' ? { h: '是否保留 AI 修改的设置', kept: '已保留', auto: '没有设备连接 正在恢复原来的设置', note: '有设备连接后自动保留' }
 		: what === '局域网设置' ? { h: '是否保留新的局域网设置', kept: '已保留新的局域网设置', auto: '未确认 已恢复原来的局域网设置', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
 		: { h: '是否保留新的 Wi-Fi 设置', kept: '已保留新的 Wi-Fi 设置', auto: '未确认 已恢复原来的 Wi-Fi 设置' };
 	store.set('rp_ng', JSON.stringify({ tok, until, ssid, what }));
@@ -179,13 +180,19 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		const tick = setInterval(() => {
 			const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
 			n.textContent = s;
-			if (!s) { clearInterval(tick); close(null); done(T.auto); }
+			if (!s) { clearInterval(tick); clearInterval(ask); close(null); done(T.auto); }
 		}, 500);
+		// AI 改的：有设备连上来路由器自己就保留了，隔几秒问一次，卡片跟着收起来
+		const ask = what === 'AI' ? setInterval(async () => {
+			let r; try { r = await P('net_pending', {}, 8000); } catch (e) { return; }
+			if (!m.isConnected || keep.disabled || (r.pending && r.pending.token === tok)) return;
+			clearInterval(tick); clearInterval(ask); close(null); done(r.back ? '已恢复原来的设置' : '设备已连接 已保留');
+		}, 4000) : 0;
 		const act = async (b, m2) => {
 			keep.disabled = back.disabled = true;
 			try {
 				const r = await P(m2, { token: tok }, 8000);
-				clearInterval(tick); close(null);
+				clearInterval(tick); clearInterval(ask); close(null);
 				done(r.gone ? '已恢复原来的设置' : m2 === 'net_confirm' ? T.kept : T.going || '正在恢复原来的设置…');
 				if (m2 === 'net_confirm' && !r.gone && after) after();
 			} catch (x) {
@@ -197,6 +204,8 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		back.onclick = () => act(back, 'net_revert');
 	}, { compact: true });
 }
+// AI 改了 Wi-Fi、局域网，等设备连上来（路由器 33-ng.uc an_card）：人不在家时可以自己点「保留」
+function aiNet(p) { if (p && p.token && !document.querySelector('.modal')) wfConfirm(p.token, p.left, null, 'AI'); }
 // 改完 Wi-Fi 手机断开、重新连上打开面板：卡片接着倒数
 function wfSaved() { try { return JSON.parse(store.get('rp_ng') || 'null'); } catch (e) { return null; } }
 function wfResume() {

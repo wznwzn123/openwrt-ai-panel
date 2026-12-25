@@ -308,7 +308,7 @@ P.guest_set = function(a) {
 	let cfg = gu_cfg(); cfg.at = time(); cmcp_writej(GU_CFG, cfg);
 	// 设了限速：第一次打开要等防火墙重新加载完再生成（fw3 重新加载会冲掉规则；看门狗 30 秒内也会补）
 	if (cfg.limit && stat(SBIN + '/cmcp-ratelimit')) bg((setup ? 'sleep 8; ' : '') + SBIN + '/cmcp-ratelimit apply >/dev/null 2>&1');
-	if (setup) bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s CMCP_GUEST_ETC=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), shq(ETC), SBIN, tok));
+	if (setup) bg(ng_cmd('run', tok));
 	else gu_reload(lanfix ? '/etc/init.d/firewall reload; wifi reload' : 'wifi reload');
 	gu_sync();
 	let s = gu_state();

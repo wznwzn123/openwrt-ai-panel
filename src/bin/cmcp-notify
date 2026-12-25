@@ -14,5 +14,7 @@ logger -t cmcp-notify "[$kind] $title"
 [ -f "$D/cloud.conf" ] || exit 0
 . "$D/cloud.conf"
 j=$(printf '{"lvl":"%s","kind":"%s","title":"%s","body":"%s","tag":"%s","to":"%s"}' "$lvl" "$kind" "$(esc "$title")" "$(esc "$body")" "$(esc "$tag")" "$(esc "$to")")
-curl -s -m 20 -X POST -H 'Content-Type: application/json' -d "$j" "$URL/n/$RKEY" >/dev/null 2>&1
+send() { curl -s -m 20 -X POST -H 'Content-Type: application/json' -d "$j" "$URL/n/$RKEY" >/dev/null 2>&1; }
+# CMCP_RETRY=1：刚恢复完网络设置，网多半还没通（6.7 以前只发一次，手机收不到）：没发出去就在后台再试，前后约 5 分钟
+send || { [ "$CMCP_RETRY" = 1 ] && ( for s in 5 10 20 30 60 60 120; do sleep ${CMCP_RETRY_S:-$s}; send && exit 0; done ) >/dev/null 2>&1 </dev/null & }
 exit 0

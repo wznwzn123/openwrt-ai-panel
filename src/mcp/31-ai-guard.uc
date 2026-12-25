@@ -10,6 +10,7 @@ const AI_TTL = 300, AI_LOCK = '/tmp/cmcp_ai_wait';
 const AI_WAIT = +(getenv('CMCP_AI_WAIT') ?? '') || 30; // 测试用的环境变量（网页请求改不了 CGI 的环境变量）
 let AI_ANSH = {}; // 特别的请求点了「始终允许」要做的事（55-aiweb.uc 的上网搜）
 let AI_W = null; // 6.4 面板里的 AI 对话（50-aichat.uc）：后台跑的，等确认换成在对话里点（AI_W.wait）
+let AI_CARD = null; // 6.7 AI 改了 Wi-Fi、局域网，等设备连上来：给面板的「是否保留」卡片（33-ng.uc）
 let AI_STOP = false; // 这次不是出错，是在等确认 / 被挡下（回给 AI 的话前面不加「出错：」）
 const AI_READ = { router_status: 1, list_proxy_groups: 1, test_delay: 1, list_connections: 1, list_rules: 1, get_logs: 1, get_custom_rules: 1, openclash_log: 1,
 	oaf_show: 1, oaf_find_app: 1, system_info: 1, net_speed: 1, device_list: 1, network_info: 1, list_services: 1, firewall_overview: 1, uci_show: 1, system_log: 1 };
@@ -295,6 +296,7 @@ function ai_instr() {
 	return '这是用户家里 OpenWrt 路由器（可能装有 OpenClash、OAF 应用过滤等插件，先用工具查看实际情况）的完整管理工具，可查看状态、设备、网速，控制服务，读写任意 uci 配置，执行命令。断网类操作（改 network/firewall、重启路由器或网络、停止服务）一旦出错，用户会失去网络、你也会失去连接，执行前必须说明影响并得到用户确认。修改规则前先 get_custom_rules 读取原文件并在其基础上修改；节点名必须用 list_proxy_groups 返回的准确名称（含国旗和空格）。set_custom_rules / restart_openclash 会让网络中断 10–30 秒，执行前告诉用户。';
 }
 const AI_INSTR_SEC = '\n这台路由器的密钥（隧道密钥、跟官网通信的钥匙、登录用的钥匙和密码、组网私钥）不给 AI 看：碰到这些文件的命令要用户确认（只读时不能执行），输出里的密钥换成 ******。';
+const AI_INSTR_NET = '\n你每次改设置、执行命令、重启服务，路由器都会先存一份原来的设置，改完自己测网：原来能上、断了 90 秒还没好，就自动放回去，并在你下次调用工具时告诉你。不用自己写定时恢复的命令。改 Wi-Fi 名字、密码或局域网地址前先告诉用户：3 分钟内要有设备用新的设置连上来，或者他在面板里点「保留」，不然会自动恢复。';
 /* 工具调用前问一下：能直接做就返回；要等确认就推送到手机，最多等 30 秒；等不到就让 AI 稍后原样再调一次 */
 const AI_PRE = {}; // 问用户之前先看一眼：注定做不成的直接说原因，不让用户白点一次「允许」（软件中心：驱动跟内核对不上，见 39-store.uc）
 function ai_gate(name, a) {
@@ -341,7 +343,7 @@ function ai_gate(name, a) {
 /* 面板：看在等确认的请求、允许 / 拒绝（主账号和有「完全控制」的家人才行，见 FAM_GROUPS 的 net） */
 P.ai_asks = function(a) {
 	let o = ai_read(), ai = conf().ai !== false;
-	return { ai, mode: ai_mode(), list: map(filter(slice(o.list, -10), (x) => x.k != 'web' || ROLE == 'owner'), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null, k: x.k ?? null, fee: x.fee ?? null })) };
+	return { ai, mode: ai_mode(), net: AI_CARD ? AI_CARD() : null, list: map(filter(slice(o.list, -10), (x) => x.k != 'web' || ROLE == 'owner'), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null, k: x.k ?? null, fee: x.fee ?? null })) };
 };
 P.ai_answer = function(a) {
 	let o = ai_read(), x = ai_find(o, '' + (a?.id ?? ''));

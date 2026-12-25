@@ -116,7 +116,7 @@ P.pf_set = function(a) {
 		sh(U + ' revert firewall; cp -f ' + shq(NG + '/files/firewall') + ' ' + shq(ucdir() + '/firewall') + '; rm -rf ' + shq(NG));
 		die('保存失败 未修改 ' + trim_nl(r.out));
 	}
-	bg(sprintf('CMCP_NG=%s CMCP_UCI_DIR=%s CMCP_SBIN=%s %s/cmcp-netguard run %s', shq(NG), shq(ucdir()), shq(SBIN), SBIN, tok));
+	bg(ng_cmd('run', tok));
 	try { sh(sprintf('%s/cmcp-notify info net %s %s net >/dev/null 2>&1', SBIN, shq('端口转发已修改 ' + sum), shq('90 秒内未点按「保留」时自动恢复'))); } catch (e) {}
 	return { changed: true, token: tok, wait: NG_WAIT };
 };

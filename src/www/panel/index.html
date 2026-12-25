@@ -11571,7 +11571,8 @@ async function aiCheck(force) {
 	if (!force && (!(AIQ.on || (AX.on && Date.now() - AX.at < 6e5)) || document.hidden || document.querySelector('.modal'))) return;
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
-	AIQ.on = !!(r && r.ai && r.mode === 'ask');
+	AIQ.on = !!(r && r.ai && (r.mode === 'ask' || r.net));
+	if (r && r.net) aiNet(r.net);
 	// 点了「始终允许全部」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
 	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);
@@ -12575,6 +12576,7 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		: what === '端口转发' ? { h: '是否保留新的端口转发', kept: '已保留', auto: '未确认 端口转发已恢复原来的设置' }
 		: what === '上网设置' ? { h: '是否可以上网', kept: '已保留新的上网设置', auto: '未确认 已恢复原来的上网设置' }
 		: what === '无线中继' ? { h: '是否保留新的中继设置', kept: '已保留', auto: '未确认 中继设置已恢复', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
+		: what === 'AI' ? { h: '是否保留 AI 修改的设置', kept: '已保留', auto: '没有设备连接 正在恢复原来的设置', note: '有设备连接后自动保留' }
 		: what === '局域网设置' ? { h: '是否保留新的局域网设置', kept: '已保留新的局域网设置', auto: '未确认 已恢复原来的局域网设置', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
 		: { h: '是否保留新的 Wi-Fi 设置', kept: '已保留新的 Wi-Fi 设置', auto: '未确认 已恢复原来的 Wi-Fi 设置' };
 	store.set('rp_ng', JSON.stringify({ tok, until, ssid, what }));
@@ -12589,13 +12591,19 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		const tick = setInterval(() => {
 			const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
 			n.textContent = s;
-			if (!s) { clearInterval(tick); close(null); done(T.auto); }
+			if (!s) { clearInterval(tick); clearInterval(ask); close(null); done(T.auto); }
 		}, 500);
+		// AI 改的：有设备连上来路由器自己就保留了，隔几秒问一次，卡片跟着收起来
+		const ask = what === 'AI' ? setInterval(async () => {
+			let r; try { r = await P('net_pending', {}, 8000); } catch (e) { return; }
+			if (!m.isConnected || keep.disabled || (r.pending && r.pending.token === tok)) return;
+			clearInterval(tick); clearInterval(ask); close(null); done(r.back ? '已恢复原来的设置' : '设备已连接 已保留');
+		}, 4000) : 0;
 		const act = async (b, m2) => {
 			keep.disabled = back.disabled = true;
 			try {
 				const r = await P(m2, { token: tok }, 8000);
-				clearInterval(tick); close(null);
+				clearInterval(tick); clearInterval(ask); close(null);
 				done(r.gone ? '已恢复原来的设置' : m2 === 'net_confirm' ? T.kept : T.going || '正在恢复原来的设置…');
 				if (m2 === 'net_confirm' && !r.gone && after) after();
 			} catch (x) {
@@ -12607,6 +12615,8 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		back.onclick = () => act(back, 'net_revert');
 	}, { compact: true });
 }
+// AI 改了 Wi-Fi、局域网，等设备连上来（路由器 33-ng.uc an_card）：人不在家时可以自己点「保留」
+function aiNet(p) { if (p && p.token && !document.querySelector('.modal')) wfConfirm(p.token, p.left, null, 'AI'); }
 // 改完 Wi-Fi 手机断开、重新连上打开面板：卡片接着倒数
 function wfSaved() { try { return JSON.parse(store.get('rp_ng') || 'null'); } catch (e) { return null; } }
 function wfResume() {
@@ -13555,12 +13565,15 @@ function axHk(el, run, ms, h) {
 	if (h && b.textContent !== h) { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 30; b.textContent = h; if (low) b.scrollTop = b.scrollHeight; }
 	return el;
 }
+// AI 改断了网自动撤回的那条：放回了哪些设置
+const AX_CF = { network: '网络', wireless: 'Wi-Fi', firewall: '防火墙', dhcp: 'DHCP 和 DNS', openclash: 'OpenClash', nikki: 'Nikki', passwall: 'PassWall', passwall2: 'PassWall 2', homeproxy: 'HomeProxy', shadowsocksr: 'SSR Plus+', adguardhome: 'AdGuard Home', AdGuardHome: 'AdGuard Home' };
+const axNtF = (n) => { const l = [...new Set((Array.isArray(n.f) ? n.f : []).map((k) => AX_CF[k] || k))]; return l.length ? '已恢复 ' + l.join(' ') : '已重启网络服务'; };
 function axNode(x) { // 一条 → 一块（工具那几步并在一张卡片里）
 	if (x.r === 'u') {
 		const a = (x.a || []).map((f) => f.k === 'img' && f.id ? `<span class="axim" data-im="${esc(f.id)}">${AX.img[f.id] ? `<img src="${esc(AX.img[f.id])}" alt="${esc(f.n)}">` : ''}</span>` : `<span class="axfc">${axSvg('file', 1.9)}<span class="ell">${esc(f.n)}</span></span>`).join('');
 		return axEl('chrow me', `${a ? `<div class="axas">${a}</div>` : ''}${x.t ? `<div class="chbub">${esc(x.t)}</div>` : ''}`);
 	}
-	if (x.r === 'e') { const k = axTk(x); return /^已停[下止]$/.test(x.t) ? axEl('axstop', '已停止' + (k ? ' · ' + k : '')) : axEl('axer', `<div><b>${esc(x.t)}</b>${x.d ? `<span class="muted">${esc(x.d)}</span>` : ''}${k ? `<span class="axm">${k}</span>` : ''}</div>`); }
+	if (x.r === 'e') { const k = axTk(x); return /^已停[下止]$/.test(x.t) ? axEl('axstop', '已停止' + (k ? ' · ' + k : '')) : axEl('axer', `<div><b>${esc(x.t)}</b>${x.d || x.nt ? `<span class="muted">${esc(x.d || axNtF(x.nt))}</span>` : ''}${k ? `<span class="axm">${k}</span>` : ''}</div>`); }
 	return axEl('axai', axMd(x.t) + axTail(x));
 }
 function axStepRow(x) {
@@ -13641,7 +13654,7 @@ function axDraw(full) {
 	// 出错的最后一条带「重试」
 	box.querySelectorAll('.axer .btn').forEach((b) => b.remove());
 	const last = AX.l[AX.l.length - 1];
-	if (!AX.on && last && last.r === 'e' && !/^已停[下止]$/.test(last.t)) { const e = box.querySelectorAll('.axer'), z = e[e.length - 1]; if (z) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.dataset.ax = /重新填|重新输入 Key|Key 无效|不认这个 Key|重新登录/.test(last.t) ? 'rekey' : /重新选择?思考强度/.test(last.t) ? 'eff' : 'retry'; b.textContent = b.dataset.ax === 'rekey' ? (d.cur === 'gpt' ? '重新登录' : '重新输入') : b.dataset.ax === 'eff' ? '重新选择' : '重试'; z.appendChild(b); } }
+	if (!AX.on && last && last.r === 'e' && !last.nt && !/^已停[下止]$/.test(last.t)) { const e = box.querySelectorAll('.axer'), z = e[e.length - 1]; if (z) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.dataset.ax = /重新填|重新输入 Key|Key 无效|不认这个 Key|重新登录/.test(last.t) ? 'rekey' : /重新选择?思考强度/.test(last.t) ? 'eff' : 'retry'; b.textContent = b.dataset.ax === 'rekey' ? (d.cur === 'gpt' ? '重新登录' : '重新输入') : b.dataset.ax === 'eff' ? '重新选择' : '重试'; z.appendChild(b); } }
 	axImgs(box);
 	const s = $('axSend'), stop = AX.on ? '1' : ''; if (s && s.dataset.stop !== stop) { s.dataset.stop = stop; s.innerHTML = stop ? '<span class="axsq"></span>' : axSvg('send', 2.1); s.setAttribute('aria-label', stop ? '停下' : '发送'); s.title = stop ? '停下' : '发送'; }
 	const ft = $('axFt'), f = ai && lost ? lost : AX.fails > 2 ? '无法连接路由器 正在重试' : ai ? `今天 ${axWan(AX.use)}${d.cap ? ' / ' + axWan(d.cap) : ''} token` : ''; if (ft && ft.textContent !== f) { ft.textContent = f; ft.classList.toggle('bad', !!lost || AX.fails > 2); }
@@ -13732,6 +13745,7 @@ function axPoll(ms) {
 		if (r.n < AX.l.length) { AX.l = []; AX.drawn = 1e9; axPoll(0); return; } // 重试以后变短了：整段重读
 		AX.l.push(...(r.l || [])); Object.assign(AX, { on: r.on, at: Date.now(), live: r.live || null, step: r.step || null, ask: r.ask || null, use: r.use });
 		if (r.t) AX.t = r.t;
+		if (r.net) aiNet(r.net); // AI 改了 Wi-Fi、局域网，还没有设备连上来
 		axDraw(AX.drawn > AX.l.length);
 		if (r.on) axPoll(AX.live && AX.live.t ? 800 : 1000); else tkLater(4000); // 说完了：路由器存好以后取回来
 	}, ms == null ? 0 : ms);
@@ -13761,7 +13775,7 @@ async function axSend(retry, toAi) {
 		const ids = att.flatMap((a) => a.ids), old = AX.gone ? { hist: AX.l.map(tkAix), t: AX.t } : {}, nc = !AX.cid && TK.c ? { cid: TK.c, neu: true } : { cid: AX.cid || undefined }, r = await P('aic_send', retry ? { cid: AX.cid, retry: true, ...old } : { ...nc, ...old, text, att: ids, kx: kx || undefined }, 30000);
 		if (!retry) { att.forEach((a) => a.ids.forEach((id, i) => { if (a.src[i]) AX.img[id] = a.src[i]; })); AX.att = []; axAttDraw(); t.value = ''; AX.draft = ''; axGrow(); }
 		AX.gone = false; if (AX.cid !== r.cid) { AX.cid = TK.c = r.cid; AX.l = []; } if (!tkHas(r.cid)) AX.d.hist = [{ id: r.cid, t: text || '图片', at: Math.floor(Date.now() / 1000) }, ...(AX.d.hist || [])];
-		if (retry) { while (AX.l.length && AX.l[AX.l.length - 1].r === 'e') AX.l.pop(); axDraw(true); }
+		if (retry) { while (AX.l.length && AX.l[AX.l.length - 1].r === 'e' && !AX.l[AX.l.length - 1].nt) AX.l.pop(); axDraw(true); }
 		else AX.l.push({ r: 'u', t: text, a: att.flatMap((a) => a.ids.map((id, i) => ({ id, k: a.k, n: a.ids.length > 1 ? a.n + ' ' + (i + 1) : a.n }))) });
 		AX.on = true; AX.live = null; AX.step = null; axHead(); axDraw(); axDown(true); axPoll(500);
 	} catch (e) { toast(e.message, true); if (/还在做|正在处理|正在进行/.test(e.message)) { AX.on = true; axPoll(); } }
@@ -15986,7 +16000,7 @@ function tkAi() {
 	let j = i, z = 0; while (j < l.length && (j === i || z < 200000)) z += JSON.stringify(l[j++]).length;
 	if (i < l.length) TK.p.push({ c, k: 'a', i, at: Math.floor(Date.now() / 1000), t: (AX.t || '').slice(0, 40), x: l.slice(i, j), s: -1, raw: 1 }); if (j < l.length) TK.again = true;
 }
-const tkAix = (x) => { if (x.r === 'e' && !x.t) return { r: 'x' }; const o = { r: x.r }; for (const k of ['t', 'd', 'name', 'b', 'ok', 'ms', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk']) if (x[k] != null) o[k] = x[k]; if (x.a) o.a = x.a.map((f) => ({ n: f.n, k: f.k })); return o; };
+const tkAix = (x) => { if (x.r === 'e' && !x.t) return { r: 'x' }; const o = { r: x.r }; for (const k of ['t', 'd', 'name', 'b', 'ok', 'ms', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk', 'nt']) if (x[k] != null) o[k] = x[k]; if (x.a) o.a = x.a.map((f) => ({ n: f.n, k: f.k })); return o; };
 async function tkSync() {
 	if (TK.busy) { TK.again = true; return; } tkRead(); if (!token || !TK.rd) return; TK.busy = true; clearTimeout(TK.timer); const who = TK.u;
 	try {

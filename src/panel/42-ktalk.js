@@ -151,7 +151,7 @@ function tkAi() {
 	let j = i, z = 0; while (j < l.length && (j === i || z < 200000)) z += JSON.stringify(l[j++]).length;
 	if (i < l.length) TK.p.push({ c, k: 'a', i, at: Math.floor(Date.now() / 1000), t: (AX.t || '').slice(0, 40), x: l.slice(i, j), s: -1, raw: 1 }); if (j < l.length) TK.again = true;
 }
-const tkAix = (x) => { if (x.r === 'e' && !x.t) return { r: 'x' }; const o = { r: x.r }; for (const k of ['t', 'd', 'name', 'b', 'ok', 'ms', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk']) if (x[k] != null) o[k] = x[k]; if (x.a) o.a = x.a.map((f) => ({ n: f.n, k: f.k })); return o; };
+const tkAix = (x) => { if (x.r === 'e' && !x.t) return { r: 'x' }; const o = { r: x.r }; for (const k of ['t', 'd', 'name', 'b', 'ok', 'ms', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk', 'nt']) if (x[k] != null) o[k] = x[k]; if (x.a) o.a = x.a.map((f) => ({ n: f.n, k: f.k })); return o; };
 async function tkSync() {
 	if (TK.busy) { TK.again = true; return; } tkRead(); if (!token || !TK.rd) return; TK.busy = true; clearTimeout(TK.timer); const who = TK.u;
 	try {

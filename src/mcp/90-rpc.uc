@@ -134,7 +134,7 @@ function handle(msg) {
 			serverInfo: { name: 'openwrt-router', title: '我的路由器', version: VERSION },
 			instructions: ai_instr() +
 				(MODE == 'ai' || msg.client != 'panel' ? (ai_mode() == 'ro' ? '\n现在是「只读」：只能查看，不能修改；命令行只能跑只看的命令（cat、ls、logread、uci show 等，不能用 ; & $ > <）。' : ai_mode() == 'ask' ? '\n重启、改设置、装卸软件、改规则、执行会改东西的命令，要用户先在手机上点「允许」：工具会推送到手机并等 30 秒，等不到会告诉你，等用户确认后原样再调用一次。只看的命令（cat、ls、logread、uci show 等）直接执行。' : '') +
-					AI_INSTR_SEC : '')
+					AI_INSTR_SEC + (ai_mode() == 'ro' ? '' : AI_INSTR_NET) : '')
 		});
 	case 'ping':
 		return rpc_result(id, {});
@@ -149,18 +149,29 @@ function handle(msg) {
 		if (!fn)
 			return rpc_error(id, -32602, '未知工具：' + p.name);
 		AI_STOP = false;
+		let g = null, news = '';
 		try {
+			// 6.7 第 30 项：AI 改东西前存一份、改完测网，断了自动放回去（33-ng.uc）。放回去过的趁它这次来告诉它；它这次还要改的先不做，免得把同一个改动又做一遍
+			if (MODE == 'ai' || msg.client != 'panel') {
+				news = join('\n', map(an_news('ext'), (x) => an_tell(x)));
+				if (length(news) && an_kind(p.name, p.arguments ?? {})) { let t = news; news = ''; ai_stop(t + '\n这一步先没有执行。看完上面的，确定要做再调用一次。'); }
+			}
 			// 6.0 第 11 项：AI 连接器（和不是手机面板的客户端）做危险操作要先在手机上确认
 			if (MODE == 'ai' || msg.client != 'panel') ai_gate(p.name, p.arguments ?? {});
 			if (msg.client != 'panel' && (MODE == 'ai' || MODE == 'token' || MODE == 'lan')) ai_seen(null);
+			if (MODE == 'ai' || msg.client != 'panel') g = an_begin(p.name, p.arguments ?? {});
 			let text = fn(p.arguments ?? {});
+			an_end(g);
 			if (NC_BUMP_T[p.name]) nc_bump();
 			// 12/06：AI 看到的输出里，这台路由器的密钥原文换成 ******（31-ai-guard.uc ai_mask）
 			if (MODE == 'ai' || msg.client != 'panel') text = ai_mask(text);
+			if (length(news)) text = '【' + news + '】\n\n' + text;
 			return rpc_result(id, { content: [{ type: 'text', text: '' + text }] });
 		} catch (e) {
 			let m = emsg(e, 'tool/' + p.name);
+			an_end(g);
 			if (MODE == 'ai' || msg.client != 'panel') m = ai_mask(m);
+			if (length(news)) m = '【' + news + '】\n\n' + m;
 			return rpc_result(id, { content: [{ type: 'text', text: (AI_STOP ? '' : '出错：') + m }], isError: true });
 		}
 	}

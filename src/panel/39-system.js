@@ -2983,7 +2983,8 @@ async function aiCheck(force) {
 	if (!force && (!(AIQ.on || (AX.on && Date.now() - AX.at < 6e5)) || document.hidden || document.querySelector('.modal'))) return;
 	AIQ.at = Date.now(); AIQ.busy = true;
 	let r; try { r = await P('ai_asks', {}, 20000); } catch (e) { AIQ.busy = false; return; } finally { AIQ.busy = false; }
-	AIQ.on = !!(r && r.ai && r.mode === 'ask');
+	AIQ.on = !!(r && r.ai && (r.mode === 'ask' || r.net));
+	if (r && r.net) aiNet(r.net);
 	// 点了「始终允许全部」被带去验证本人的那个请求：在「我的主页」还没验证完时先不弹，验证好了再弹（11/27 全面检查第 11 条）
 	const w = ((r && r.list) || []).filter((x) => x.st === 'wait' && x.exp * 1000 > Date.now() + 3000 && !(AIQ.all === x.id && page === 'me' && !sudoOn()) && !(x.src === 'chat' && page === 'aic' && AX.tab === 'chat')); // 面板对话里的在对话里点
 	if (w.length && !document.querySelector('.modal')) aiAskBox(w[0], w.length);

@@ -100,7 +100,7 @@ function tk_get(uid, q) { // 拿几份回来解开；解不开的（钥匙换过
 function tk_aix(x) {
 	if (x.r == 'u') return { r: 'u', t: x.t, ...(length(x.a ?? []) ? { a: map(x.a, (f) => ({ n: f.n, k: f.k })) } : {}) };
 	if (x.r == 't') return { r: 't', name: x.name, b: x.b, ok: x.ok, ms: x.ms };
-	if (x.r == 'e') return { r: 'e', t: x.t, d: x.d, ...(x.tk ? { tk: x.tk } : {}) };
+	if (x.r == 'e') return { r: 'e', t: x.t, d: x.d, ...(x.tk ? { tk: x.tk } : {}), ...(x.nt ? { nt: x.nt } : {}) };
 	let o = { r: 'a' }; for (let k in ['t', 'm', 'rm', 'ef', 'rt', 'hm', 'cut', 'tk']) if (x[k] != null) o[k] = x[k];
 	if (length(x.c ?? [])) o.c = length(x.c);
 	return o;
