@@ -18,7 +18,7 @@ fs.writeFileSync(CFG + '/firewall', "config zone 'lan'\n\toption name 'lan'\n");
 const WG = E + '/wg';
 fs.writeFileSync(WG, `#!/bin/sh
 case "$1" in
-genkey|genpsk) head -c 32 /dev/urandom | base64 ;;
+genkey|genpsk) head -c 4000 /dev/urandom | tr -dc 'A-Za-z0-9+/' | head -c 43; echo = ;;
 pubkey) k=$(cat); printf 'PUB%s' "$k" | sha256sum | head -c 43 | tr -dc 'a-f0-9' | head -c 43; echo = ;;
 show) cat ${DUMP} 2>/dev/null ;;
 esac
