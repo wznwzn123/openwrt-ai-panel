@@ -660,7 +660,7 @@ export class Watch extends DurableObject {
 		for (let i = 0; i < keys.length; i += 16) await this.ctx.storage.put(Object.fromEntries(keys.slice(i, i + 16).map((x) => [x, put[x]])));
 		list = await this.bkList();
 		const cur = list.find((x) => x.id === id);
-		if (!cur || cur.enc) { await this.bkRm({ id, k, n }); return { error: '这份备份已经变了' }; }
+		if (!cur || cur.enc) { await this.bkRm({ id, k, n }); return { error: '备份已变化 请刷新后重试' }; }
 		const old = { ...cur };
 		Object.assign(cur, { k, n, size: u8.length, enc: true });
 		await this.ctx.storage.put('bkl', list);

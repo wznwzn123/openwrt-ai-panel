@@ -18,7 +18,7 @@ function wanStatus() {
 	const auth = (s.err || []).some((e) => /AUTH/.test(e));
 	const t = s.up ? '已连接' : s.pending ? '正在连接…' : auth ? '账号或密码错误' : '未连接';
 	const kv = s.up ? `<dl class="mp-kv wankv"><dt>外网地址</dt><dd class="mono">${esc(s.ip || '—')}</dd><dt>网关</dt><dd class="mono">${esc(s.gw || '—')}</dd><dt>DNS</dt><dd class="mono">${(s.dns || []).map(esc).join('<br>') || '—'}</dd></dl>` : '';
-	return `<div class="wanhd"><b class="${s.up || s.pending ? '' : 'ndbad'}">${t}</b><span class="muted">${esc(mode)}${s.up ? ' · 连了 ' + wanDur(s.uptime) : ''}</span></div>${kv}`;
+	return `<div class="wanhd"><b class="${s.up || s.pending ? '' : 'ndbad'}">${t}</b><span class="muted">${esc(mode)}${s.up ? ' · 已连接 ' + wanDur(s.uptime) : ''}</span></div>${kv}`;
 }
 function wanRender() {
 	const d = WAN.d;

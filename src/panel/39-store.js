@@ -7,7 +7,7 @@ const ST_CATN = { proxy: '代理', net: '网络', disk: '存储', sys: '系统',
 const ST_SRC = { all: '全部', dist: '官方', custom: '第三方', istore: 'iStore' };
 let stOpen = { upd: 1 }, stJust = null;
 let SC = null, stView = 'all', stQ = '', stPollT = 0, stSeq = 0, stAuto = false;
-const stAge = (s) => (s == null ? '' : s < 3600 ? '刚更新' : s < 86400 ? Math.floor(s / 3600) + ' 小时前更新' : Math.floor(s / 86400) + ' 天前更新');
+const stAge = (s) => (s == null ? '' : s < 3600 ? '刚刚更新' : s < 86400 ? Math.floor(s / 3600) + ' 小时前更新' : Math.floor(s / 86400) + ' 天前更新');
 const stKind = (x) => (x.src == null ? 'dist' : x.src === 'iStore' ? 'istore' : 'custom');
 async function loadStore() {
 	const seq = ++stSeq;
@@ -29,7 +29,7 @@ const stNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.')
 function stKernHtml(k, run) {
 	const no = ['带驱动的插件无法安装 其他插件不受影响', '请勿在其他地方升级全部软件 否则驱动会丢失'];
 	const [t, p] = k.moved ? ['内核记录不匹配', ['包记录 ' + k.src + ' 正在使用 ' + k.cur].concat(k.fix ? '修复后可安装带驱动的插件' : k.norom ? ['固件没有自带备份 无法修复', '升级或重刷固件后恢复'] : '请联系主账号修复')]
-		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['现在的驱动用于内核 ' + k.src, '路由器的内核是 ' + k.cur]]
+		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['驱动适用于内核 ' + k.src, '路由器内核 ' + k.cur]]
 		: k.src === k.cur ? ['软件源的驱动不适用于这个固件', ['内核都是 ' + k.cur + ' 但不是同一个固件'].concat(no)]
 		: ['软件源与路由器内核不匹配', ['软件源 ' + k.src + ' 路由器 ' + k.cur].concat(no, !k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 后可安装' : [])];
 	const b = k.swap ? ['rom', '恢复固件自带的软件源'] : k.fix ? ['fix', k.redo ? '重新安装' : '修复'] : null;
@@ -46,7 +46,7 @@ async function stFix(btn) {
 	}, false);
 }
 async function stRom(btn) {
-	if (!(await confirmBox('恢复固件自带的软件源', '确认可用后更换\n现在的软件源自动备份\n自己添加的第三方软件源不变', '恢复'))) return;
+	if (!(await confirmBox('恢复固件自带的软件源', '确认可用后更换\n当前软件源自动备份\n自己添加的第三方软件源不变', '恢复'))) return;
 	await busy(btn, async () => {
 		await P('store_rom', {}, 15000);
 		toast('正在恢复…');

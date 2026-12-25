@@ -81,7 +81,7 @@ ai_on() {
 }
 
 to_local() {
-	[ -f "$D/local" ] && done_ok "已经是本地版了"
+	[ -f "$D/local" ] && done_ok "当前已是本地版"
 	state run "" "官网改网址"
 	R=$(hub /api/dev/edition ',"to":"local"')
 	[ "$(jf "$R" ok)" = true ] || fail hub "$(jf "$R" error | sed 's/^$/无法连接官网 请检查路由器网络后重试/')"
@@ -91,7 +91,7 @@ to_local() {
 		R=$(hub /api/dev/edition ',"to":"ai"')
 		t=$(jf "$R" token); [ -n "$t" ] && (umask 077; printf '%s' "$t" > "$D/tunnel_token")
 		restart
-		fail write "路由器上写不进设置（闪存可能满了）"
+		fail write "设置保存失败 闪存空间可能不足"
 	fi
 	rm -f "$D/tunnel_token"
 	restart
@@ -110,8 +110,8 @@ to_local() {
 to_ai() {
 	if [ ! -f "$D/local" ]; then
 		# 已经有隧道：AI 版不用换；旧的纯面板版打开 AI 功能
-		grep -q '"ai": *false' "$D/config.json" 2>/dev/null || done_ok "已经是 AI 版了"
-		ai_on || fail write "路由器上写不进设置（闪存可能满了）"
+		grep -q '"ai": *false' "$D/config.json" 2>/dev/null || done_ok "当前已是 AI 版"
+		ai_on || fail write "设置保存失败 闪存空间可能不足"
 		done_ok "AI 连接器地址在面板「我的主页 → 敏感信息」中 验证身份后查看"
 	fi
 	# 1. 隧道程序：闪存放得下就装进闪存，放不下用小闪存模式（开机下载到内存）
@@ -140,7 +140,7 @@ to_ai() {
 	# 3. 写设置、启动隧道
 	if [ -z "$t" ] || ! (umask 077; printf '%s' "$t" > "$D/tunnel_token") 2>/dev/null || ! ai_on; then
 		hub /api/dev/edition ',"to":"local"' >/dev/null; rm -f "$D/tunnel_token"; undo_cfd
-		fail write "路由器上写不进设置（闪存可能满了）"
+		fail write "设置保存失败 闪存空间可能不足"
 	fi
 	rm -f "$D/local"
 	restart

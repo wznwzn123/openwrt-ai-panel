@@ -21,7 +21,7 @@ function wsRender() {
 	if (!d.on) h = `<div class="wanhd"><b>未中继</b></div>`;
 	else {
 		const t = st?.up ? `已连接「${esc(d.ssid)}」` : st?.pending ? `正在连接「${esc(d.ssid)}」…` : `无法连接「${esc(d.ssid)}」`;
-		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '连了 ' + wanDur(st.uptime) : '', d.mine ? '' : '由原版后台设置'].filter(Boolean).join(' · ');
+		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '已连接 ' + wanDur(st.uptime) : '', d.mine ? '' : '由原版后台设置'].filter(Boolean).join(' · ');
 		h = `<div class="wshd"><div class="wanhd"><b class="${st?.up || st?.pending ? '' : 'ndbad'}">${t}</b>${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</div>${d.mine ? '<button class="btn sm" id="wsOff" type="button">断开</button>' : ''}</div>`;
 		// 插着网线也能上网：网线优先，中继当备用（用户 11/28）
 		if (d.cable && d.mine) h += `<div class="notice" style="margin-top:10px">网线优先 网线断开后使用这个 Wi-Fi</div>`;

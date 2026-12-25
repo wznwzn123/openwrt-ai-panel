@@ -186,7 +186,7 @@ if (arg == '--tunnel') {
 	const cf = ENV('CMCP_TR_READY') != '' || length(trim(L.sh('pidof cloudflared') ?? '')) > 0;
 	// 关掉了、没有隧道（本地版）、没装 OpenClash：走着代理就切回直连，然后不再测
 	if (off || !cf || !stat('/etc/init.d/openclash') && ENV('CMCP_TR_OC') == '') {
-		if (proxy) tr_switch('direct', off ? '自动处理里关掉了隧道自动选线路' : '未安装 OpenClash');
+		if (proxy) tr_switch('direct', off ? '隧道自动选线路已关闭' : '未安装 OpenClash');
 		exit(0);
 	}
 	// 等着切换（上次有人在用）

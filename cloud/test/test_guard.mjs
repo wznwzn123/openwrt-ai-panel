@@ -108,12 +108,12 @@ run(); fs.writeFileSync(T + '/wan4', '{"ipv4-address":[{"address":"1.2.9.9","mas
 ok('公网 IP 变化默认关：不推送', !/ipchange/.test(notes()));
 fs.writeFileSync(E + '/on.ipchange', '');
 run(); fs.writeFileSync(T + '/wan4', '{"ipv4-address":[{"address":"5.6.7.8","mask":24}]}'); run();
-ok('打开后：变了就推送，只显示前半段', /info\|ipchange\|宽带 IPv4 地址变了\|1\.2\.\*\.\* → 5\.6\.\*\.\*/.test(notes()) && !/5\.6\.7\.8/.test(notes()), notes());
+ok('打开后：变了就推送，只显示前半段', /info\|ipchange\|宽带 IPv4 地址已变化\|1\.2\.\*\.\* → 5\.6\.\*\.\*/.test(notes()) && !/5\.6\.7\.8/.test(notes()), notes());
 run();
 ok('没变不推', (notes().match(/ipchange/g) || []).length === 1);
 fs.writeFileSync(T + '/wan6', '{"ipv6-prefix":[{"address":"2001:db8:1::","mask":56}]}'); run();
 fs.writeFileSync(T + '/wan6', '{"ipv6-prefix":[{"address":"2001:db8:2::","mask":56}]}'); run();
-ok('IPv6 前缀变了也推', /IPv6 前缀变了/.test(notes()));
+ok('IPv6 前缀变了也推', /IPv6 前缀已变化/.test(notes()));
 
 // 温度、负载
 fs.writeFileSync(NOTES, '');

@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 			if (m === 'bk_now') { if (job && job.state === 'running') return E('正在备份 请稍后重试'); job = { op: 'now', id: '', state: 'running', msg: '', at: 1 }; later(() => { if (failNow) { job = { ...job, state: 'error', msg: '上传失败 网络不通' }; return; } const x = { ...mk('manual', 0), enc: true }; list.unshift(x); job = { ...job, state: 'done', size: x.size }; }); return R({ ok: true, running: true }); }
 			if (m === 'bk_del') { list = list.filter((x) => x.id !== a.id); return R({ ok: true }); }
 			if (m === 'bk_dl') { if (job && job.op === 'dl' && job.id === a.id && job.state === 'done') { job = { ...job, state: 'taken' }; return R({ url: 'dl/abc/' + a.name + '.tar.gz', name: a.name + '.tar.gz', size: 1239168 }); } job = { op: 'dl', id: a.id, state: 'running', msg: '', at: 1 }; later(() => { job = { ...job, state: 'done' }; }); return R({ ok: true, running: true }); }
-			if (m === 'bk_restore') { job = { op: 'restore', id: a.id, state: 'running', msg: '正在备份现在的设置', at: 1 }; later(() => { job = { ...job, state: 'restoring', msg: '' }; }); return R({ ok: true, running: true }); }
+			if (m === 'bk_restore') { job = { op: 'restore', id: a.id, state: 'running', msg: '正在备份当前设置', at: 1 }; later(() => { job = { ...job, state: 'restoring', msg: '' }; }); return R({ ok: true, running: true }); }
 			return R(respond(m, a));
 		}
 		if (u.pathname.startsWith('/cloud/')) return J({ error: 'x' }, 403);
@@ -106,7 +106,7 @@ const server = http.createServer((req, res) => {
 			ok('取消还原：不调用还原', !calls.some((c) => c.startsWith('bk_restore')));
 			await page.locator('.bkrow').nth(1).locator('[data-bkrs]').click(); await page.waitForTimeout(400);
 			await page.click('.modal [data-v="true"]'); await page.waitForTimeout(400);
-			ok('确认还原：先显示准备中（还原前要先备份现在的设置）', /准备中/.test(await page.textContent('#bkBody')) || /正在备份现在的设置/.test(await page.textContent('#bkBody')));
+			ok('确认还原：先显示准备中（还原前要先备份现在的设置）', /准备中/.test(await page.textContent('#bkBody')) || /正在备份当前设置/.test(await page.textContent('#bkBody')));
 			await page.waitForTimeout(3500);
 			ok('确认还原：调用还原并提示正在重启', calls.includes('bk_restore:' + list[1].id) && /正在恢复/.test(await page.textContent('body')) && /正在重启/.test(await page.textContent('#statusText')), calls.join(','));
 			// 出错

@@ -143,7 +143,7 @@ function auStH(items) {
 	const wk = Date.now() / 1000 - 7 * 86400, n7 = ev ? ev.filter((e) => e.t >= wk).length : 0;
 	const head = `<div class="austhd"><span class="austic${ok ? ' ok' : ''}">${mIc(ok ? AUI.shok : AUI.shield)}</span><div>
 		${L ? `<b>自动处理已开启 <span class="aun">${n}</span> / ${m} 项</b>` : '<b class="sk">自动处理已开启 18 / 18 项</b>'}
-		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天处理了 ${n7} 次` : '最近 7 天无自动处理'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理次数</span>')}</div></div>`;
+		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天自动处理 ${n7} 次` : '最近 7 天无自动处理'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理次数</span>')}</div></div>`;
 	const wr = warn.map((x) => `<button class="auwr" type="button" data-aufix="${x.k}" data-k="w-${x.k}"><span class="auevi" style="--c:#ff9f0a">${mIc(AUI.warn)}</span><span class="auevt"><b>${esc(x.t)}</b><span>${esc(x.st)}</span></span><span class="aumgo" aria-hidden="true">›</span></button>`).join('');
 	const evs = ev ? ev.slice(0, 3).map(auEvH).join('') : [0, 1, 2].map((i) => `<div class="auev" data-k="evs-${i}"><span class="auevi sk"></span><span class="auevt"><b class="sk">占位内容</b><span class="sk">占位的原因</span></span></div>`).join('');
 	const all = ev && ev.length ? `<button class="file auall" type="button" data-augo="wd"><span>全部记录</span><span class="muted">›</span></button>` : '';

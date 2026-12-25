@@ -158,7 +158,7 @@ for (let l in fresh) {
 if (on('loginalert')) for (let x in logins) {
 	// 面板替手机自动登录走的是路由器内部（127.0.0.1），不算
 	if (x.ip == '127.0.0.1' || x.ip == '::1') continue;
-	notify(private_ip(x.ip) ? 'info' : 'warn', 'login', '有人登录了' + x.kind, sprintf('来自 %s%s\n不是你本人时 请立即修改路由器密码%s', who(x.ip), private_ip(x.ip) ? '（家里的设备）' : '（外网）', x.kind == 'SSH' ? ' 并在「系统 → 管理权」中关闭不用的 SSH' : ''), 'login-' + x.ip);
+	notify(private_ip(x.ip) ? 'info' : 'warn', 'login', '有人登录了' + x.kind, sprintf('来自 %s%s\n非本人操作时 请立即修改路由器密码%s', who(x.ip), private_ip(x.ip) ? '（家里的设备）' : '（外网）', x.kind == 'SSH' ? ' 并在「系统 → 管理权」中关闭不用的 SSH' : ''), 'login-' + x.ip);
 }
 // 自动拉黑：同一个外部地址 10 分钟内错 5 次
 let B = bans(), tool = null, changed = false;
@@ -204,7 +204,7 @@ if (on('ipchange')) {
 		let k = x[0], v = x[1];
 		if (!v) continue;
 		let prev = S.last['ip' + k];
-		if (prev && prev != v) notify('info', 'ipchange', x[2] + '变了', sprintf('%s → %s%s', mask(prev), mask(v), k == 'v4' && private_ip(v) ? '（是上级路由器分的内网地址）' : ''), 'ipchange-' + k);
+		if (prev && prev != v) notify('info', 'ipchange', x[2] + '已变化', sprintf('%s → %s%s', mask(prev), mask(v), k == 'v4' && private_ip(v) ? '（是上级路由器分的内网地址）' : ''), 'ipchange-' + k);
 		S.last['ip' + k] = v;
 	}
 }

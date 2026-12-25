@@ -304,7 +304,7 @@ P.aic_save = function(a) {
 	o.pv[v] = { ef: o.pv[v]?.ef ?? {}, key: length(key) ? seal_enc(key) : null, k4: length(key) >= 12 ? substr(key, -4) : '', u, model: m, at: time() }; o.cur = v;
 	aic_set_save(o);
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ' + aic_name(v)), shq('不是你本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ' + aic_name(v)), shq('非本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
 	return { ok: true, model: m, rm: r.rm, ...P.aic_get() };
 };
 P.aic_models = function(a) {
@@ -612,7 +612,7 @@ aic_gpt_fin = function(g, cid, t) { // 钥匙到手以后：读模型、挑一�
 	if (!m) die('这个账号没有可用的模型 需要 Plus 或 Pro');
 	o.pv.gpt.model = m; o.cur = 'gpt'; aic_set_save(o);
 	unlink(AIC_D + '/gl.json'); aic_wr('m_gpt.json', { at: time(), l: L.l });
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ChatGPT 账号'), shq('不是你本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ChatGPT 账号'), shq('非本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
 	return { ok: true, model: m, ...P.aic_get() };
 };
 aic_gpt_key = function() {
@@ -897,7 +897,7 @@ function aic_worker() {
 	let think = null; // 这一句一共想了多少
 	for (let n = 0, bad = 0; ; ) {
 		if (aic_stopped()) { add({ r: 'e', t: '已停止', stop: 1, at: time(), ...tk() }); bye('stop'); return keep(); }
-		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('做了 ' + n + ' 步未完成 已暂停 回复「继续」');
+		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('已执行 ' + n + ' 步 未完成 已暂停 回复「继续」继续执行');
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天已达到上限 可点按输入框下方的模型名修改');
 		let fr = aic_free();
 		if (fr != null && fr < 15728640) return fail('路由器可用内存过低 已暂停');

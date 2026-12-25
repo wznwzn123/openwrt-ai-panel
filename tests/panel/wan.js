@@ -41,7 +41,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); });
 		await page.goto('http://localhost:8174/panel/?p=wan'); await W(1800);
 		const st = await page.textContent('#wanSt');
-		ok('状态 已连上、宽带拨号、连了 3 小时、外网地址、网关、DNS' + T, /已连接/.test(st) && /宽带拨号 · 连了 3 小时/.test(st) && /100\.64\.3\.9/.test(st) && /100\.64\.0\.1/.test(st) && /202\.96\.128\.86\s*202\.96\.134\.133/.test(st) && await page.evaluate(() => [...document.querySelectorAll('#wanSt dd')].every((d) => d.scrollWidth <= d.clientWidth + 1)), st);
+		ok('状态 已连上、宽带拨号、连了 3 小时、外网地址、网关、DNS' + T, /已连接/.test(st) && /宽带拨号 · 已连接 3 小时/.test(st) && /100\.64\.3\.9/.test(st) && /100\.64\.0\.1/.test(st) && /202\.96\.128\.86\s*202\.96\.134\.133/.test(st) && await page.evaluate(() => [...document.querySelectorAll('#wanSt dd')].every((d) => d.scrollWidth <= d.clientWidth + 1)), st);
 		ok('分段开关：三种方式，宽带拨号选中' + T, (await page.locator('#wanMode .chip').count()) === 3 && /宽带拨号/.test(await page.textContent('#wanMode .chip.on')));
 		ok('宽带账号填着；密码框是空的、不显示原来的密码' + T, (await page.inputValue('[data-wan="user"]')) === '0755123456@163.gd' && (await page.inputValue('[data-wan="pw"]')) === '' && (await page.getAttribute('[data-wan="pw"]', 'placeholder')) === '留空表示不修改' && !/Secret/.test(await page.content()));
 		ok('使用运营商的 DNS：开着，DNS 输入框收起' + T, (await page.isChecked('[data-wan="auto"]')) && (await page.locator('#wanDns').evaluate((e) => e.classList.contains('hidden'))));

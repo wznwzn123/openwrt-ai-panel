@@ -94,7 +94,7 @@ if (re_all(sid, /^[0-9a-f]{32}$/)) {
 let ck = cookie_without_sysauth();
 // 锁着：连登录页都不给
 if ((S.fail.until ?? 0) > now)
-	page('403 Forbidden', '暂时不能登录', sprintf('路由器密码错误次数过多 请 %d 分钟后重试 已推送提醒到手机\n不是你本人操作时 请立即在面板「我的主页 → 敏感信息」中移除不认识的手机 并修改路由器密码', int(((S.fail.until - now) + 59) / 60)));
+	page('403 Forbidden', '暂时不能登录', sprintf('路由器密码错误次数过多 请 %d 分钟后重试 已推送提醒到手机\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中移除不认识的手机 并修改路由器密码', int(((S.fail.until - now) + 59) / 60)));
 // 登录：LuCI 登录页提交的用户名和密码，在这里核对（不交给 LuCI 自己登录）
 let len = +(getenv('CONTENT_LENGTH') ?? 0);
 if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv('CONTENT_TYPE') ?? '', /^application\/x-www-form-urlencoded/)) {
@@ -111,7 +111,7 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 			if (S.fail.n >= MAXFAIL) {
 				S.fail = { n: 0, until: now + LOCK };
 				save(S);
-				notify('warn', '完整原版后台密码错误 5 次 已锁定 15 分钟', sprintf('从「%s」登录完整原版后台时密码连续错误\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
+				notify('warn', '完整原版后台密码错误 5 次 已锁定 15 分钟', sprintf('从「%s」登录完整原版后台时密码连续错误\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
 				page('403 Forbidden', '暂时不能登录', '路由器密码连续错误 5 次 请 15 分钟后重试 已推送提醒到手机');
 			}
 			save(S);
@@ -132,7 +132,7 @@ if (getenv('REQUEST_METHOD') == 'POST' && len > 0 && len < 8192 && match(getenv(
 		save(S);
 		unlink('/tmp/cmcp_lf.' + PID + '.body');
 		// 同一台手机 1 分钟内又登录一次（登录页的表单交了两次）：只推一条（11/27 全面检查第 25 条：用户收到两条一样的）
-		if (!(S.ln?.dev == (T.dev ?? '') && now - (S.ln?.at ?? 0) < 60)) notify('info', '有人登录了完整原版后台', sprintf('从「%s」用路由器密码登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
+		if (!(S.ln?.dev == (T.dev ?? '') && now - (S.ln?.at ?? 0) < 60)) notify('info', '有人登录了完整原版后台', sprintf('从「%s」用路由器密码登录\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中移除这台手机 并修改路由器密码', T.name ?? '手机'));
 		S.ln = { dev: T.dev ?? '', at: now }; save(S);
 		// 22.03 起 LuCI 认 sysauth_https；21.02 及更早只认 sysauth：两个都发
 		let sec = sec_attr();

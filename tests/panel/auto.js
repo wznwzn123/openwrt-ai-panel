@@ -202,7 +202,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 		ok('[A] 默认都收起来：只有名字和开关，说明不显示', (await page.locator('#auCard .aux').count()) === 0 && !/关闭后仅记录/.test(await txt(page, '#auCard')));
 		const ev = await page.evaluate(() => [...document.querySelectorAll('#auSt .auev')].map((e) => e.querySelector('b').textContent + '|' + e.querySelector('.auevt>span').textContent));
 		ok('[A] 状态卡片：最近 3 件事，每条「做了什么」+「为什么」，测试模式的不算', ev.length === 3 && ev[0] === '已重启隧道|无法连接 Cloudflare' && ev[1] === '切换到「香港 03」|「香港 01」无法连接' && ev.some((x) => x === '已重启隧道|无法连接 Cloudflare') && ev.some((x) => x === '已封禁 45.83.*.*|密码错误 5 次 · 封禁 1 小时') && !ev.some((x) => /20 MB/.test(x)), JSON.stringify(ev));
-		ok('[A] 状态卡片：最近 7 天处理次数', /最近 7 天处理了 4 次/.test(await txt(page, '#auSt')), await txt(page, '#auSt'));
+		ok('[A] 状态卡片：最近 7 天处理次数', /最近 7 天自动处理 4 次/.test(await txt(page, '#auSt')), await txt(page, '#auSt'));
 		ok('[A] 入口只写名字（不多读接口）', await page.evaluate(() => [...document.querySelectorAll('#auGo .aut')].every((b) => b.textContent.trim() === b.querySelector('b').textContent) && document.querySelectorAll('#auGo .aut').length >= 8));
 		await page.click('#auSt [data-augo="wd"]'); await page.waitForTimeout(900);
 		ok('[A] 「全部记录」进断线记录', /断线记录/.test(await txt(page, '#pageTitle')));

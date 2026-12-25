@@ -82,12 +82,12 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	for (let i = 0; i < 4; i++) await pin('0000');
 	ok('输错 5 次：要等 30 秒（路由器说的）', /秒后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	await pin('1234');
-	ok('等待期间输对也不开（路由器那边在等）', (await locked()) && /后再试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
+	ok('等待期间输对也不开（路由器那边在等）', (await locked()) && /后重试/.test(await page.textContent('#lkMsg')), await page.textContent('#lkMsg'));
 	PASSM.lkok = false; // 开了指纹的：一天没输过密码
 	await page.evaluate(() => localStorage.removeItem('rp_lock')); await page.reload(); await W(1500);
 	ok('清掉手机上的面板锁设置也绕不过去：路由器说要密码，又锁回来', await locked());
 	await pin('1234');
-	ok('重开面板也不会清零（等待时间记在路由器上）', (await locked()) && /后再试/.test(await page.textContent('#lkMsg')));
+	ok('重开面板也不会清零（等待时间记在路由器上）', (await locked()) && /后重试/.test(await page.textContent('#lkMsg')));
 	PASSM.fail.until = 0;
 	await pin('1234');
 	await page.evaluate((cred) => { const x = JSON.parse(localStorage.getItem('rp_lock')); x.cred = cred; localStorage.setItem('rp_lock', JSON.stringify(x)); }, c.cred); // 上面清掉设置时指纹记录也没了，补回来

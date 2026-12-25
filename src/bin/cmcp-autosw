@@ -126,7 +126,7 @@ if (!T) {
 	if (bad) {
 		if (st.subbad != bad) {
 			st.subbad = bad;
-			L.notify('err', 'sub', bad == 'traffic' ? '机场订阅流量用光了' : '机场订阅已经到期',
+			L.notify('err', 'sub', bad == 'traffic' ? '机场订阅流量已用完' : '机场订阅已到期',
 				(bad == 'traffic' ? '订阅「' + si.name + '」已用 ' + GB(si.up + si.down) + ' 共 ' + GB(si.total) + ' ' : '订阅「' + si.name + '」' + day(si.expire) + ' 已到期 ') +
 				'节点因此无法连接 切换节点无效 未自动切换 续费或重置流量后自动恢复', 'sub');
 		}

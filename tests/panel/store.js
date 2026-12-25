@@ -175,7 +175,7 @@ const expandAll = async (page) => { for (;;) { const g = page.locator('#stList .
 		S.next = swap; await page.click('[data-kern]'); await W(400); await page.locator('.modal').last().locator('[data-v="true"]').click(); await W(900);
 		ok('修好：提示「已修复」，接着提醒软件源不对' + T, /^已修复$/.test((await page.textContent('#toast')).trim()) && await btn() === '恢复固件自带的软件源', [await page.textContent('#toast'), await kt()]);
 		await open(redo); await shot('redo');
-		ok('装错的驱动：写几个、给哪个内核用的，按钮写「重新安装」' + T, /2 个驱动需要重新安装/.test(await kt()) && /现在的驱动用于内核 6\.12\.120/.test(await kt()) && await btn() === '重新安装', await kt());
+		ok('装错的驱动：写几个、给哪个内核用的，按钮写「重新安装」' + T, /2 个驱动需要重新安装/.test(await kt()) && /驱动适用于内核 6\.12\.120/.test(await kt()) && await btn() === '重新安装', await kt());
 		await page.click('[data-kern]'); await W(400); m = page.locator('.modal').last(); const mt = await m.textContent(); await m.locator('[data-v="true"]').click(); await W(700);
 		ok('重新安装：先问，做的时候按不动' + T, /重新安装 2 个驱动/.test(mt) && /不断网 不重启/.test(mt) && await page.isDisabled('[data-kern]') && S.calls.filter((c) => c.m === 'store_kfix').length === 1, mt); S.kern = null; await W(5200);
 		ok('装完：提示和提醒都对' + T, /已重新安装驱动/.test(await page.textContent('#toast')) && !(await kt()).trim(), await page.textContent('#toast'));

@@ -1505,7 +1505,7 @@ async function updCheck(force) {
 	const hv = UPD.hot ? ' V' + UPD.hot : '';
 	// 点了「检查更新」（用户 11/27：要马上查）：路由器当场问官网最新补丁是第几个；有新的就写「正在安装 Vn」，每 4 秒看一次，装好了面板自己换新
 	const hn = force && UPD.hotq && !UPD.newer && UPD.hotn > (UPD.hot || 0) ? UPD.hotn : 0;
-	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（现在 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
+	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（当前 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
 	UPD.hn = hn;
 	if (hn) hotWait(hn);
 	else if (force && UPD.hotq && !UPD.newer && UPD.hotn == null) setTimeout(() => P('update_check', { nohot: 1 }, 25000).then((x) => { if (x && typeof x === 'object') panelVerCheck(x.pv || x.cur); }).catch(() => {}), 20000);

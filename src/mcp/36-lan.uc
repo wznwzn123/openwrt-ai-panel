@@ -28,7 +28,7 @@ function lan_issue(a, via) {
 	d[id] = { s: sec, name, at: time(), rot: time(), via };
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网中有设备打开了面板 ' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中退出这台设备 并修改路由器后台密码'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网中有设备打开了面板 ' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中退出这台设备 并修改路由器后台密码'))); } catch (e) {}
 	// once：托管版不记住，手机上只放在这次打开里（12/01）
 	return { dev: id + '.' + sec, id, name, once: dev_lan_once(d[id]) };
 }

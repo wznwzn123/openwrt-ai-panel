@@ -59,7 +59,7 @@ function edProgress(to, id, lan) {
 function edNoaiHint() {
 	if (edNow() !== 'noai' || ME_ROLE.role === 'sub' || store.get('rp_noaihint')) return;
 	store.set('rp_noaihint', '1');
-	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI<br>本地版仅限连接家里 Wi-Fi 时打开 比现在节省约 30 MB<br>不切换也可继续使用</p>
+	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI<br>本地版仅限连接家里 Wi-Fi 时打开 可节省约 30 MB<br>不切换也可继续使用</p>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">不切换</button><button class="btn primary" data-v="go">查看</button></div>`, null, { compact: true }).then((v) => { if (v === 'go') edSheet(); });
 }
 // 托管服务到期 / 停用（路由器上也挡住了，只能看状态、输续期码）

@@ -69,7 +69,7 @@ if (sub) {
 		let pct = int(used * 100 / total);
 		if (pct >= 90) { lvl = 'err'; push(msg, '流量已用 ' + pct + '%'); }
 		else if (pct >= 80) { lvl = 'warn'; push(msg, '流量已用 ' + pct + '%'); }
-		else push(msg, '流量用了 ' + pct + '%');
+		else push(msg, '流量已使用 ' + pct + '%');
 	}
 	if (exp > 0) {
 		let days = int((exp - t) / 86400);

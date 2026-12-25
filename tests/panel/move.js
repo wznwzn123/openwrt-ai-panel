@@ -77,7 +77,7 @@ const layout = (page) => page.evaluate(() => {
 		ok('搬家码不对：说原因' + T, /搬家码不正确/.test(await page.textContent("#toast")) && !(await page.$('#mvApply')));
 		await page.fill('#mvIn', CODE); await page.press('#mvIn', 'Enter'); await W(500);
 		t = await page.textContent('#mvBody');
-		ok('查看：来自哪台、搬什么、特色功能' + T, /客厅的一台名字特别长的旧路由器/.test(t) && /不走代理的设备/.test(t) && /关了 2 项/.test(t) && (await page.isVisible('#mvApply')), t.slice(0, 300));
+		ok('查看：来自哪台、搬什么、特色功能' + T, /客厅的一台名字特别长的旧路由器/.test(t) && /不走代理的设备/.test(t) && /关闭 2 项/.test(t) && (await page.isVisible('#mvApply')), t.slice(0, 300));
 		ok('旧路由器的网络设置：只给看，跟这台不一样的标出来' + T, /旧路由器的网络设置（不转移）/.test(t) && /MyHome、MyHome-5G/.test(t) && /192\.168\.1\.1/.test(t) && /这台 10\.0\.0\.1/.test(t) && /拨号/.test(t) && /这台 自动获取/.test(t));
 		ok('同时转移家人：默认打开' + T, await page.isChecked('#mvFam'));
 		lay = await layout(page);

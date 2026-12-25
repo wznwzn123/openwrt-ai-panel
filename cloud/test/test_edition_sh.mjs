@@ -76,7 +76,7 @@ ok('删掉隧道程序（省空间）', /opkg remove cloudflared/.test(rd(RUN)),
 ok('报结果给官网（成功、带编号）', res().some((x) => x.ok === true && x.id === 'abcdefghjk' && x.to === 'local'));
 ok('推送：说在家里怎么打开', /已切换到本地版/.test(rd(BIN + '/notify.log')) && /192\.168\.8\.1:906/.test(rd(BIN + '/notify.log')), rd(BIN + '/notify.log'));
 r = await run(['to-local']);
-ok('已经是本地版再换：直接说已经是了', r.code === 0 && /已经是本地版/.test(st().msg));
+ok('已经是本地版再换：直接说已经是了', r.code === 0 && /已是本地版/.test(st().msg));
 
 // 官网关不了隧道
 reset(false);

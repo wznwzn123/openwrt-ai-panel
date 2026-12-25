@@ -171,8 +171,8 @@ case "$1" in
 			restore)
 				# 先下载解密、再把现在的设置备份一份，都成功了才还原；还原完重启
 				if ! out=$(fetch "$id" "$T/cmcp_restore.tgz"); then jset restore "$id" error "$out"; exit 1; fi
-				jset restore "$id" running "正在备份现在的设置"
-				if ! out=$("$0" manual 2>&1) && [ "$4" != force ]; then rm -f "$T/cmcp_restore.tgz"; jset restore "$id" error "还原前备份现在的设置失败：$out"; exit 1; fi
+				jset restore "$id" running "正在备份当前设置"
+				if ! out=$("$0" manual 2>&1) && [ "$4" != force ]; then rm -f "$T/cmcp_restore.tgz"; jset restore "$id" error "恢复前备份当前设置失败 $out"; exit 1; fi
 				keep_save || { rm -f "$T/cmcp_restore.tgz"; jset restore "$id" error "恢复前保存钥匙失败 未恢复"; exit 1; }
 				jset restore "$id" restoring "正在恢复 路由器即将重启"
 				sleep 3
@@ -190,7 +190,7 @@ cloud >/dev/null || { cloud; exit 1; }
 # 自动处理里关掉了「云端自动备份」：每天 4:07 不再备份；面板里点「立即备份」照样能用
 [ "$1" = auto ] && [ -f "$D/off.cloudbackup" ] && { echo "自动备份已关掉"; exit 0; }
 rm -f "$D/bk.noenc"   # 6.0 起一律加密：以前「关掉加密上传」的标记不再用
-mkdir "$T/cmcp_bk.lock" 2>/dev/null || { echo "已经在备份了"; exit 1; }
+mkdir "$T/cmcp_bk.lock" 2>/dev/null || { echo "正在备份 请稍后"; exit 1; }
 trap 'rm -rf "$T/cmcp_bk.lock" "$T/cmcp_bk.tgz" "$T/cmcp_bk.enc" "$T/cmcp_bk.list"' EXIT
 kind=${1:-manual}
 fail() { echo "$1"; [ "$kind" = auto ] && $NOTIFY warn backup "云端自动备份失败" "$1"; exit 1; }

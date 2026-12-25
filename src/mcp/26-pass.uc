@@ -71,7 +71,7 @@ function dev_renew(cred) {
 		if (!d.su) return { id: m[1], d, cred: m[1] + '.' + d.s };
 		// 新钥匙已经用过了，旧钥匙又来：两个人手上都有这台手机的钥匙
 		delete all[m[1]]; devs_write(all); pass_drop_dev(m[1]);
-		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」的钥匙可能被复制'), shq('同一台手机的旧钥匙被再次使用 手机已退出\n是你本人时请重新登录 否则请在面板「我的主页 → 敏感信息」中更换登录密钥'))); } catch (e) {}
+		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」的钥匙可能被复制'), shq('同一台手机的旧钥匙被再次使用 手机已退出\n本人操作时请重新登录 否则请在面板「我的主页 → 敏感信息」中更换登录密钥'))); } catch (e) {}
 		return 'copied';
 	}
 	return null;
@@ -101,7 +101,7 @@ function lk_verify(id, d, proof) {
 	if (x.total >= LK_WIPE) {
 		delete f[id]; cmcp_writej(LKF_F, f);
 		let all = devs_read(); delete all[id]; devs_write(all); pass_drop_dev(id);
-		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」面板锁密码错误次数过多'), shq('累计错误 ' + LK_WIPE + ' 次 手机已退出\n不是你本人输入时 手机可能被他人使用'))); } catch (e) {}
+		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」面板锁密码错误次数过多'), shq('累计错误 ' + LK_WIPE + ' 次 手机已退出\n非本人操作时 手机可能被他人使用'))); } catch (e) {}
 		return { msg: '密码错误次数过多 手机已退出 请重新登录', revoked: true };
 	}
 	// 每错 5 次要等，等的时间翻倍：30 秒、1 分钟、2 分钟……最长 15 分钟
@@ -195,7 +195,7 @@ P.pass_login = function(a) {
 	devs_write(d);
 	DEV_ID = id;
 	// 以前就在用的手机（6.0 以前直接存着登录密钥）换成手机钥匙：不当成新手机推送
-	if (!a?.migrate) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + '登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中退出这台手机并更换登录密钥'))); } catch (e) {}
+	if (!a?.migrate) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + '登录\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中退出这台手机并更换登录密钥'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
 // 开关「登录验证后台密码」：只有主账号、确认过本人才能改（敏感信息里）

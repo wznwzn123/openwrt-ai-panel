@@ -117,7 +117,7 @@ P.app_remove = function(a) {
 	if (getenv('CMCP_APPS_RUN')) { writefile(getenv('CMCP_APPS_RUN'), cmd + '\n'); o = { code: +(getenv('CMCP_APPS_RC') ?? 0), out: getenv('CMCP_APPS_OUT') ?? '' }; }
 	else o = sh(cmd + ' 2>&1');
 	if (o.code != 0) die('卸载失败 ' + substr(trim(o.out ?? ''), -300));
-	sh('rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null; logger -t claude-mcp ' + shq('面板里卸载了 ' + n));
+	sh('rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null; logger -t claude-mcp ' + shq('已通过面板卸载 ' + n));
 	let f1 = match(sh('df -k /overlay 2>/dev/null | awk \'NR==2 { print $4 }\'').out, /(\d+)/);
 	return { ok: true, name: n, title: app_title(n), freed: f0 && f1 ? max(0, +f1[1] - +f0[1]) : null };
 };

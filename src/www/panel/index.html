@@ -5588,7 +5588,7 @@ function auStH(items) {
 	const wk = Date.now() / 1000 - 7 * 86400, n7 = ev ? ev.filter((e) => e.t >= wk).length : 0;
 	const head = `<div class="austhd"><span class="austic${ok ? ' ok' : ''}">${mIc(ok ? AUI.shok : AUI.shield)}</span><div>
 		${L ? `<b>自动处理已开启 <span class="aun">${n}</span> / ${m} 项</b>` : '<b class="sk">自动处理已开启 18 / 18 项</b>'}
-		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天处理了 ${n7} 次` : '最近 7 天无自动处理'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理次数</span>')}</div></div>`;
+		${ev && !(AU.evFail && !wdData) ? `<span class="muted">${n7 ? `最近 7 天自动处理 ${n7} 次` : '最近 7 天无自动处理'}</span>` : (ev ? '' : '<span class="muted sk">最近 7 天处理次数</span>')}</div></div>`;
 	const wr = warn.map((x) => `<button class="auwr" type="button" data-aufix="${x.k}" data-k="w-${x.k}"><span class="auevi" style="--c:#ff9f0a">${mIc(AUI.warn)}</span><span class="auevt"><b>${esc(x.t)}</b><span>${esc(x.st)}</span></span><span class="aumgo" aria-hidden="true">›</span></button>`).join('');
 	const evs = ev ? ev.slice(0, 3).map(auEvH).join('') : [0, 1, 2].map((i) => `<div class="auev" data-k="evs-${i}"><span class="auevi sk"></span><span class="auevt"><b class="sk">占位内容</b><span class="sk">占位的原因</span></span></div>`).join('');
 	const all = ev && ev.length ? `<button class="file auall" type="button" data-augo="wd"><span>全部记录</span><span class="muted">›</span></button>` : '';
@@ -5768,7 +5768,7 @@ function edProgress(to, id, lan) {
 function edNoaiHint() {
 	if (edNow() !== 'noai' || ME_ROLE.role === 'sub' || store.get('rp_noaihint')) return;
 	store.set('rp_noaihint', '1');
-	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI<br>本地版仅限连接家里 Wi-Fi 时打开 比现在节省约 30 MB<br>不切换也可继续使用</p>
+	modal(`<h3>纯面板版可以切换到 AI 版或本地版</h3><p class="muted" style="margin:6px 0 0;line-height:1.6;text-wrap:pretty">AI 版可连接 Claude、ChatGPT 等 AI<br>本地版仅限连接家里 Wi-Fi 时打开 可节省约 30 MB<br>不切换也可继续使用</p>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">不切换</button><button class="btn primary" data-v="go">查看</button></div>`, null, { compact: true }).then((v) => { if (v === 'go') edSheet(); });
 }
 // 托管服务到期 / 停用（路由器上也挡住了，只能看状态、输续期码）
@@ -6978,7 +6978,7 @@ function mvRender() {
 		: `<div class="btngrid" style="grid-template-columns:1fr"><button class="btn primary" id="mvOut" type="button">打包这台路由器的设置</button></div>`;
 	let inn = `<div class="mvin"><input class="input mono" id="mvIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴搬家码" value="${esc(MV.code)}" aria-label="搬家码"><button class="btn sm" id="mvLook" type="button">查看</button></div>`;
 	if (p) {
-		inn += `<div class="kv"><span>来自</span><span><b>${esc(p.from)}</b></span></div>${mvPills(p.items)}${p.off ? `<div class="kv"><span>特色功能</span><span>关了 ${p.off} 项 与旧路由器一致</span></div>` : ''}`
+		inn += `<div class="kv"><span>来自</span><span><b>${esc(p.from)}</b></span></div>${mvPills(p.items)}${p.off ? `<div class="kv"><span>特色功能</span><span>关闭 ${p.off} 项 与旧路由器一致</span></div>` : ''}`
 			+ `<div class="kv aswon"><span><b>同时转移家人</b></span><span class="sw"><input type="checkbox" id="mvFam" checked aria-label="同时转移家人"><i></i></span></div>`
 			+ `<div class="btngrid" style="grid-template-columns:1fr"><button class="btn primary" id="mvApply" type="button">搬家</button></div>`;
 	}
@@ -7291,7 +7291,7 @@ function ofRender() {
 	box.innerHTML = `<section class="card">${d.limit ? '<div class="wanhd"><b>应用过滤</b><span class="muted">' + (d.on ? '已开启' : '已关闭') + '</span></div>' : `<label class="fld row" style="margin:0"><div class="lb"><b>应用过滤</b></div><label class="sw"><input type="checkbox" id="ofOn"${d.on ? ' checked' : ''} aria-label="应用过滤"><i></i></label></label>`}</section>
 		<div class="sectitle"><b>规则 <span class="pill">${(d.rules || []).length}</span></b><button class="btn sm" id="ofAdd" type="button">添加</button></div>
 		<section class="card list"><div id="ofRules">${rows || '<div class="empty">暂无规则</div>'}</div></section>
-		${d.owner ? `<div class="sectitle"><b>今天用了什么</b></div><section class="card list">${(d.users || []).map((u) => `<button class="file ofuse" data-mac="${esc(u.mac)}" type="button" style="background:none"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(u.name || u.mac)}</b></div>${u.online ? '<span class="pill good">在线</span>' : ''}<span class="muted">›</span></button>`).join('') || '<div class="empty">暂无设备</div>'}</section>` : ''}`;
+		${d.owner ? `<div class="sectitle"><b>今日使用时长</b></div><section class="card list">${(d.users || []).map((u) => `<button class="file ofuse" data-mac="${esc(u.mac)}" type="button" style="background:none"><div style="flex:1;min-width:0;text-align:left"><b class="ell" style="display:block">${esc(u.name || u.mac)}</b></div>${u.online ? '<span class="pill good">在线</span>' : ''}<span class="muted">›</span></button>`).join('') || '<div class="empty">暂无设备</div>'}</section>` : ''}`;
 }
 // 12/02 点进去先弹出：抽屉马上滑出来，App 列表先是骨架，读到了按过渡换上；读不到写原因加「重试」（39-motion.js sheetLoad）
 function ofUsage(mac) {
@@ -8361,7 +8361,7 @@ const ST_CATN = { proxy: '代理', net: '网络', disk: '存储', sys: '系统',
 const ST_SRC = { all: '全部', dist: '官方', custom: '第三方', istore: 'iStore' };
 let stOpen = { upd: 1 }, stJust = null;
 let SC = null, stView = 'all', stQ = '', stPollT = 0, stSeq = 0, stAuto = false;
-const stAge = (s) => (s == null ? '' : s < 3600 ? '刚更新' : s < 86400 ? Math.floor(s / 3600) + ' 小时前更新' : Math.floor(s / 86400) + ' 天前更新');
+const stAge = (s) => (s == null ? '' : s < 3600 ? '刚刚更新' : s < 86400 ? Math.floor(s / 3600) + ' 小时前更新' : Math.floor(s / 86400) + ' 天前更新');
 const stKind = (x) => (x.src == null ? 'dist' : x.src === 'iStore' ? 'istore' : 'custom');
 async function loadStore() {
 	const seq = ++stSeq;
@@ -8383,7 +8383,7 @@ const stNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.')
 function stKernHtml(k, run) {
 	const no = ['带驱动的插件无法安装 其他插件不受影响', '请勿在其他地方升级全部软件 否则驱动会丢失'];
 	const [t, p] = k.moved ? ['内核记录不匹配', ['包记录 ' + k.src + ' 正在使用 ' + k.cur].concat(k.fix ? '修复后可安装带驱动的插件' : k.norom ? ['固件没有自带备份 无法修复', '升级或重刷固件后恢复'] : '请联系主账号修复')]
-		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['现在的驱动用于内核 ' + k.src, '路由器的内核是 ' + k.cur]]
+		: k.redo ? [k.redo + ' 个驱动需要重新安装', ['驱动适用于内核 ' + k.src, '路由器内核 ' + k.cur]]
 		: k.src === k.cur ? ['软件源的驱动不适用于这个固件', ['内核都是 ' + k.cur + ' 但不是同一个固件'].concat(no)]
 		: ['软件源与路由器内核不匹配', ['软件源 ' + k.src + ' 路由器 ' + k.cur].concat(no, !k.swap && stNewer(k.src, k.cur) ? '固件升级到 ' + k.src + ' 后可安装' : [])];
 	const b = k.swap ? ['rom', '恢复固件自带的软件源'] : k.fix ? ['fix', k.redo ? '重新安装' : '修复'] : null;
@@ -8400,7 +8400,7 @@ async function stFix(btn) {
 	}, false);
 }
 async function stRom(btn) {
-	if (!(await confirmBox('恢复固件自带的软件源', '确认可用后更换\n现在的软件源自动备份\n自己添加的第三方软件源不变', '恢复'))) return;
+	if (!(await confirmBox('恢复固件自带的软件源', '确认可用后更换\n当前软件源自动备份\n自己添加的第三方软件源不变', '恢复'))) return;
 	await busy(btn, async () => {
 		await P('store_rom', {}, 15000);
 		toast('正在恢复…');
@@ -10093,7 +10093,7 @@ async function updCheck(force) {
 	const hv = UPD.hot ? ' V' + UPD.hot : '';
 	// 点了「检查更新」（用户 11/27：要马上查）：路由器当场问官网最新补丁是第几个；有新的就写「正在安装 Vn」，每 4 秒看一次，装好了面板自己换新
 	const hn = force && UPD.hotq && !UPD.newer && UPD.hotn > (UPD.hot || 0) ? UPD.hotn : 0;
-	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（现在 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
+	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（当前 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
 	UPD.hn = hn;
 	if (hn) hotWait(hn);
 	else if (force && UPD.hotq && !UPD.newer && UPD.hotn == null) setTimeout(() => P('update_check', { nohot: 1 }, 25000).then((x) => { if (x && typeof x === 'object') panelVerCheck(x.pv || x.cur); }).catch(() => {}), 20000);
@@ -12201,7 +12201,7 @@ function wanStatus() {
 	const auth = (s.err || []).some((e) => /AUTH/.test(e));
 	const t = s.up ? '已连接' : s.pending ? '正在连接…' : auth ? '账号或密码错误' : '未连接';
 	const kv = s.up ? `<dl class="mp-kv wankv"><dt>外网地址</dt><dd class="mono">${esc(s.ip || '—')}</dd><dt>网关</dt><dd class="mono">${esc(s.gw || '—')}</dd><dt>DNS</dt><dd class="mono">${(s.dns || []).map(esc).join('<br>') || '—'}</dd></dl>` : '';
-	return `<div class="wanhd"><b class="${s.up || s.pending ? '' : 'ndbad'}">${t}</b><span class="muted">${esc(mode)}${s.up ? ' · 连了 ' + wanDur(s.uptime) : ''}</span></div>${kv}`;
+	return `<div class="wanhd"><b class="${s.up || s.pending ? '' : 'ndbad'}">${t}</b><span class="muted">${esc(mode)}${s.up ? ' · 已连接 ' + wanDur(s.uptime) : ''}</span></div>${kv}`;
 }
 function wanRender() {
 	const d = WAN.d;
@@ -12877,7 +12877,7 @@ function wsRender() {
 	if (!d.on) h = `<div class="wanhd"><b>未中继</b></div>`;
 	else {
 		const t = st?.up ? `已连接「${esc(d.ssid)}」` : st?.pending ? `正在连接「${esc(d.ssid)}」…` : `无法连接「${esc(d.ssid)}」`;
-		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '连了 ' + wanDur(st.uptime) : '', d.mine ? '' : '由原版后台设置'].filter(Boolean).join(' · ');
+		const sub = [band, st?.up && st.ip ? st.ip : '', st?.up ? '已连接 ' + wanDur(st.uptime) : '', d.mine ? '' : '由原版后台设置'].filter(Boolean).join(' · ');
 		h = `<div class="wshd"><div class="wanhd"><b class="${st?.up || st?.pending ? '' : 'ndbad'}">${t}</b>${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</div>${d.mine ? '<button class="btn sm" id="wsOff" type="button">断开</button>' : ''}</div>`;
 		// 插着网线也能上网：网线优先，中继当备用（用户 11/28）
 		if (d.cable && d.mine) h += `<div class="notice" style="margin-top:10px">网线优先 网线断开后使用这个 Wi-Fi</div>`;
@@ -13544,7 +13544,7 @@ const axEfT = (e) => (e ? (AX_EF[e] || [e])[0] : '自动');
 const axTail = (x) => (x.cut ? '<p class="muted axcut">未说完 回复「继续」</p>' : '') + (x.rm && !x.c ? (axSame(x.m, x.rm) ? `<p class="axm">${esc(x.rm)}${axThk(x)}</p>` : `<p class="axm df">选择 ${esc(x.m)} 实际用了 ${esc(x.rm)}${axThk(x)}</p>`) : '');
 // 这句一共用了多少（一句里用几次工具就问几次，加起来的）；点开看其中想了多少、多少是缓存。历史对话没记，照旧只写想了多少
 const axN = (n) => (n >= 1e4 ? axWan(n) : String(n || 0));
-function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '思考 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '用了 ') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
+function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '思考 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
 function axTkOpen(b) { const d = b.nextElementSibling, on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on); axGrowBox(b.closest('.axm') || b.parentElement, () => { d.hidden = !on; if (on) axIn(d); }); }
 function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.tk && x.tk.n ? ' · ' + axTk(x) : x.rt != null ? ' · ' + (x.rt > 0 ? '思考 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '未思考') : ''); }
 // 想了什么：平时一行「正在想 8 秒」，点开看内容；厂家不给内容的只有时间
@@ -13886,7 +13886,7 @@ function axAdd(files, keep) { // keep：认过二维码、还是要给 AI 看的
 function axAttDraw() {
 	const box = $('axAtt'); if (!box) return;
 	box.classList.toggle('hidden', !AX.att.length);
-	const h = AX.att.map((a, i) => `<div class="axa ${a.st}">${a.src[0] ? `<img src="${esc(a.src[0])}" alt="">` : `<span class="ic">${axSvg(a.k === 'txt' ? 'file' : 'img', 1.9)}</span>`}<div><b class="ell">${esc(a.n)}</b><small class="ell">${a.st === 'bad' ? esc(a.e) : a.st === 'run' ? '正在处理' : a.vid ? '抽了 ' + a.ids.length + ' 张画面 不含声音' : a.k === 'img' && a.ids.length > 1 ? a.ids.length + ' 页 以图片发送' : a.k === 'img' ? '图片' : esc(a.note || '')}</small></div><button type="button" data-axrm="${i}" aria-label="移除 ${esc(a.n)}">${axSvg('no', 2.4)}</button></div>`).join('');
+	const h = AX.att.map((a, i) => `<div class="axa ${a.st}">${a.src[0] ? `<img src="${esc(a.src[0])}" alt="">` : `<span class="ic">${axSvg(a.k === 'txt' ? 'file' : 'img', 1.9)}</span>`}<div><b class="ell">${esc(a.n)}</b><small class="ell">${a.st === 'bad' ? esc(a.e) : a.st === 'run' ? '正在处理' : a.vid ? '已提取 ' + a.ids.length + ' 张画面 不含声音' : a.k === 'img' && a.ids.length > 1 ? a.ids.length + ' 页 以图片发送' : a.k === 'img' ? '图片' : esc(a.note || '')}</small></div><button type="button" data-axrm="${i}" aria-label="移除 ${esc(a.n)}">${axSvg('no', 2.4)}</button></div>`).join('');
 	if (box._h !== h) { const n0 = box.childElementCount; box._h = h; box.innerHTML = h; if (AX.att.length > n0) for (let i = n0; i < box.children.length; i++) axIn(box.children[i]); box.scrollLeft = 1e5; }
 }
 function axRm(i) { const a = AX.att[i]; if (!a) return; a.gone = true; AX.att.splice(i, 1); axAttDraw(); a.ids.forEach((id) => P('aic_updel', { id }).catch(() => {})); }
@@ -17123,7 +17123,7 @@ async function pinBox(title, sub) {
 }
 async function lkCheckOld() {
 	const c = lkCfg(); if (!c?.on) return { ok: true };
-	const v = await pinBox('输入当前密码', '请确认是你本人在操作'); if (v == null) return { ok: false };
+	const v = await pinBox('输入当前密码', '验证身份后继续'); if (v == null) return { ok: false };
 	const proof = await lkHash(v, c.salt);
 	if (c.hash) { if (proof === c.hash) return { ok: true }; toast('密码错误'); return { ok: false }; }
 	try { await P('lock_check', { lkp: proof }); return { ok: true, proof }; } catch (e) { toast(e.message, true); return { ok: false }; }

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.6c02a143e7cc9372.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.f7fc03e94af53041.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2856,7 +2856,7 @@ P.device_approve = function(a) {
 	else if (!acct) d[id].emerg = true;
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
+	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n非本人操作时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
 /* ---------- 敏感信息（6.0 第 63 项）：登录密钥、AI 连接器地址、平板网址、已登录的手机 ----------
@@ -2913,7 +2913,7 @@ function rootpw_check(pw, what) {
 		f.n = (f.n ?? 0) + 1;
 		if (f.n >= 5) {
 			f = { n: 0, until: now + 900 };
-			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板中连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '已锁定 15 分钟\n不是你本人输入时 手机或登录地址可能已泄露 请更换登录密钥和路由器后台密码'))); } catch (e) {}
+			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板中连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '已锁定 15 分钟\n非本人操作时 手机或登录地址可能已泄露 请更换登录密钥和路由器后台密码'))); } catch (e) {}
 		}
 		cmcp_writej(SUDO_FAIL, f);
 		die(f.until > now ? '密码错误次数过多 请 15 分钟后重试' : sprintf('密码错误（剩余 %d 次）', 5 - f.n));
@@ -3241,7 +3241,7 @@ function dev_renew(cred) {
 		if (!d.su) return { id: m[1], d, cred: m[1] + '.' + d.s };
 		// 新钥匙已经用过了，旧钥匙又来：两个人手上都有这台手机的钥匙
 		delete all[m[1]]; devs_write(all); pass_drop_dev(m[1]);
-		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」的钥匙可能被复制'), shq('同一台手机的旧钥匙被再次使用 手机已退出\n是你本人时请重新登录 否则请在面板「我的主页 → 敏感信息」中更换登录密钥'))); } catch (e) {}
+		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」的钥匙可能被复制'), shq('同一台手机的旧钥匙被再次使用 手机已退出\n本人操作时请重新登录 否则请在面板「我的主页 → 敏感信息」中更换登录密钥'))); } catch (e) {}
 		return 'copied';
 	}
 	return null;
@@ -3271,7 +3271,7 @@ function lk_verify(id, d, proof) {
 	if (x.total >= LK_WIPE) {
 		delete f[id]; cmcp_writej(LKF_F, f);
 		let all = devs_read(); delete all[id]; devs_write(all); pass_drop_dev(id);
-		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」面板锁密码错误次数过多'), shq('累计错误 ' + LK_WIPE + ' 次 手机已退出\n不是你本人输入时 手机可能被他人使用'))); } catch (e) {}
+		try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('「' + (d.name ?? '手机') + '」面板锁密码错误次数过多'), shq('累计错误 ' + LK_WIPE + ' 次 手机已退出\n非本人操作时 手机可能被他人使用'))); } catch (e) {}
 		return { msg: '密码错误次数过多 手机已退出 请重新登录', revoked: true };
 	}
 	// 每错 5 次要等，等的时间翻倍：30 秒、1 分钟、2 分钟……最长 15 分钟
@@ -3365,7 +3365,7 @@ P.pass_login = function(a) {
 	devs_write(d);
 	DEV_ID = id;
 	// 以前就在用的手机（6.0 以前直接存着登录密钥）换成手机钥匙：不当成新手机推送
-	if (!a?.migrate) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + '登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中退出这台手机并更换登录密钥'))); } catch (e) {}
+	if (!a?.migrate) try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + '登录\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中退出这台手机并更换登录密钥'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
 // 开关「登录验证后台密码」：只有主账号、确认过本人才能改（敏感信息里）
@@ -5924,7 +5924,7 @@ function lan_issue(a, via) {
 	d[id] = { s: sec, name, at: time(), rot: time(), via };
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网中有设备打开了面板 ' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）\n不是你本人时 请立即在面板「我的主页 → 敏感信息」中退出这台设备 并修改路由器后台密码'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info login %s %s login >/dev/null 2>&1 &', SBIN, shq('局域网中有设备打开了面板 ' + name), shq('用' + via + '登录（来自 ' + lan_client() + '）\n非本人操作时 请立即在面板「我的主页 → 敏感信息」中退出这台设备 并修改路由器后台密码'))); } catch (e) {}
 	// once：托管版不记住，手机上只放在这次打开里（12/01）
 	return { dev: id + '.' + sec, id, name, once: dev_lan_once(d[id]) };
 }
@@ -6179,7 +6179,7 @@ P.app_remove = function(a) {
 	if (getenv('CMCP_APPS_RUN')) { writefile(getenv('CMCP_APPS_RUN'), cmd + '\n'); o = { code: +(getenv('CMCP_APPS_RC') ?? 0), out: getenv('CMCP_APPS_OUT') ?? '' }; }
 	else o = sh(cmd + ' 2>&1');
 	if (o.code != 0) die('卸载失败 ' + substr(trim(o.out ?? ''), -300));
-	sh('rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null; logger -t claude-mcp ' + shq('面板里卸载了 ' + n));
+	sh('rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null; logger -t claude-mcp ' + shq('已通过面板卸载 ' + n));
 	let f1 = match(sh('df -k /overlay 2>/dev/null | awk \'NR==2 { print $4 }\'').out, /(\d+)/);
 	return { ok: true, name: n, title: app_title(n), freed: f0 && f1 ? max(0, +f1[1] - +f0[1]) : null };
 };
@@ -11965,7 +11965,7 @@ P.aic_save = function(a) {
 	o.pv[v] = { ef: o.pv[v]?.ef ?? {}, key: length(key) ? seal_enc(key) : null, k4: length(key) >= 12 ? substr(key, -4) : '', u, model: m, at: time() }; o.cur = v;
 	aic_set_save(o);
 	if (L.l) aic_wr('m_' + v + '.json', { at: time(), l: L.l });
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ' + aic_name(v)), shq('不是你本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ' + aic_name(v)), shq('非本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
 	return { ok: true, model: m, rm: r.rm, ...P.aic_get() };
 };
 P.aic_models = function(a) {
@@ -12273,7 +12273,7 @@ aic_gpt_fin = function(g, cid, t) { // 钥匙到手以后：读模型、挑一�
 	if (!m) die('这个账号没有可用的模型 需要 Plus 或 Pro');
 	o.pv.gpt.model = m; o.cur = 'gpt'; aic_set_save(o);
 	unlink(AIC_D + '/gl.json'); aic_wr('m_gpt.json', { at: time(), l: L.l });
-	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ChatGPT 账号'), shq('不是你本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
+	try { sh(sprintf('%s/cmcp-notify info key %s %s key >/dev/null 2>&1 </dev/null &', SBIN, shq('AI 对话已接入 ChatGPT 账号'), shq('非本人操作时 请在「我的主页 → 敏感信息」中查看已登录的手机'))); } catch (e) {}
 	return { ok: true, model: m, ...P.aic_get() };
 };
 aic_gpt_key = function() {
@@ -12558,7 +12558,7 @@ function aic_worker() {
 	let think = null; // 这一句一共想了多少
 	for (let n = 0, bad = 0; ; ) {
 		if (aic_stopped()) { add({ r: 'e', t: '已停止', stop: 1, at: time(), ...tk() }); bye('stop'); return keep(); }
-		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('做了 ' + n + ' 步未完成 已暂停 回复「继续」');
+		if (n >= AIC_ROUNDS || time() - t0 - waited > AIC_SECS) return fail('已执行 ' + n + ' 步 未完成 已暂停 回复「继续」继续执行');
 		if (aic_cap(o) > 0 && aic_used() >= aic_cap(o)) return fail('今天已达到上限 可点按输入框下方的模型名修改');
 		let fr = aic_free();
 		if (fr != null && fr < 15728640) return fail('路由器可用内存过低 已暂停');

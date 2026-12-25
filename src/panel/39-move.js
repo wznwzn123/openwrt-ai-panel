@@ -17,7 +17,7 @@ function mvRender() {
 		: `<div class="btngrid" style="grid-template-columns:1fr"><button class="btn primary" id="mvOut" type="button">打包这台路由器的设置</button></div>`;
 	let inn = `<div class="mvin"><input class="input mono" id="mvIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴搬家码" value="${esc(MV.code)}" aria-label="搬家码"><button class="btn sm" id="mvLook" type="button">查看</button></div>`;
 	if (p) {
-		inn += `<div class="kv"><span>来自</span><span><b>${esc(p.from)}</b></span></div>${mvPills(p.items)}${p.off ? `<div class="kv"><span>特色功能</span><span>关了 ${p.off} 项 与旧路由器一致</span></div>` : ''}`
+		inn += `<div class="kv"><span>来自</span><span><b>${esc(p.from)}</b></span></div>${mvPills(p.items)}${p.off ? `<div class="kv"><span>特色功能</span><span>关闭 ${p.off} 项 与旧路由器一致</span></div>` : ''}`
 			+ `<div class="kv aswon"><span><b>同时转移家人</b></span><span class="sw"><input type="checkbox" id="mvFam" checked aria-label="同时转移家人"><i></i></span></div>`
 			+ `<div class="btngrid" style="grid-template-columns:1fr"><button class="btn primary" id="mvApply" type="button">搬家</button></div>`;
 	}

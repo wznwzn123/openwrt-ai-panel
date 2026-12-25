@@ -86,7 +86,7 @@ export function installEdition(Hub, { edToTunnel, edToLocal }) {
 			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务已到期 续期后可切换' : '这台路由器的托管服务停用了' };
 			let b = null; try { b = await this.watch(sub).brief(); } catch (e) {}
 			const cur = this.edOf(d, b);
-			if (cur === to) return { st: 400, error: '已经是' + EN(to) + '了' };
+			if (cur === to) return { st: 400, error: '当前已是' + EN(to) };
 			if (!b || !b.last || Date.now() - b.last > 10 * 60e3) return { st: 409, error: '路由器不在线 请在上线后切换' };
 			if (b.ver && !/^(6|[7-9]|\d{2,})\./.test(b.ver)) return { st: 409, error: '路由器的面板版本过低 请先升级到 6.0' };
 			const j = d.edJob;

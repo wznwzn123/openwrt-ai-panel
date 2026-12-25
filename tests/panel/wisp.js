@@ -91,7 +91,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('连之前也说网线优先', /网线可上网时优先使用网线/.test(await page.locator('.modal').last().textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'wisp-cable-pw-390.png') });
 		await page.locator('.modal').last().locator('[data-v="close"]').click(); await W(400);
-		ok('已连上：连着谁、频段、地址、连了多久，有「断开」', /已连接「Hotel」/.test(st) && /2\.4G · 10\.20\.0\.8 · 连了 10 分钟/.test(st) && (await page.locator('#wsOff').count()) === 1, st);
+		ok('已连上：连着谁、频段、地址、连了多久，有「断开」', /已连接「Hotel」/.test(st) && /2\.4G · 10\.20\.0\.8 · 已连接 10 分钟/.test(st) && (await page.locator('#wsOff').count()) === 1, st);
 		ok('列表里正在用的标「在用」', /在用/.test(await page.locator('#wsList .wsrow[data-i="0"]').textContent()));
 		await page.screenshot({ path: path.join(SHOT, 'wisp-on-390.png') });
 		await page.click('#wsOff'); await W(400);

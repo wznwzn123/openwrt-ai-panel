@@ -155,7 +155,7 @@ const axEfT = (e) => (e ? (AX_EF[e] || [e])[0] : '自动');
 const axTail = (x) => (x.cut ? '<p class="muted axcut">未说完 回复「继续」</p>' : '') + (x.rm && !x.c ? (axSame(x.m, x.rm) ? `<p class="axm">${esc(x.rm)}${axThk(x)}</p>` : `<p class="axm df">选择 ${esc(x.m)} 实际用了 ${esc(x.rm)}${axThk(x)}</p>`) : '');
 // 这句一共用了多少（一句里用几次工具就问几次，加起来的）；点开看其中想了多少、多少是缓存。历史对话没记，照旧只写想了多少
 const axN = (n) => (n >= 1e4 ? axWan(n) : String(n || 0));
-function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '思考 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '用了 ') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
+function axTk(x) { const k = x.tk; if (!k || !k.n) return ''; const l = [x.rt > 0 ? '思考 ' + axN(x.rt) : x.rt === 0 ? '未思考' : '', k.c > 0 ? '缓存 ' + axN(k.c) : ''].filter(Boolean), t = (k.g ? '约 ' : '') + axN(k.n) + ' token'; return l.length ? `<button type="button" class="axtk" data-ax="tk" aria-expanded="false">${t}</button><span class="axtkd" hidden>${l.join(' · ')}</span>` : t; }
 function axTkOpen(b) { const d = b.nextElementSibling, on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on); axGrowBox(b.closest('.axm') || b.parentElement, () => { d.hidden = !on; if (on) axIn(d); }); }
 function axThk(x) { return (x.ef ? ' · 强度 ' + esc(axEfT(x.ef)) : '') + (x.tk && x.tk.n ? ' · ' + axTk(x) : x.rt != null ? ' · ' + (x.rt > 0 ? '思考 ' + (x.rt >= 1e4 ? axWan(x.rt) : x.rt) + ' token' : '未思考') : ''); }
 // 想了什么：平时一行「正在想 8 秒」，点开看内容；厂家不给内容的只有时间
@@ -497,7 +497,7 @@ function axAdd(files, keep) { // keep：认过二维码、还是要给 AI 看的
 function axAttDraw() {
 	const box = $('axAtt'); if (!box) return;
 	box.classList.toggle('hidden', !AX.att.length);
-	const h = AX.att.map((a, i) => `<div class="axa ${a.st}">${a.src[0] ? `<img src="${esc(a.src[0])}" alt="">` : `<span class="ic">${axSvg(a.k === 'txt' ? 'file' : 'img', 1.9)}</span>`}<div><b class="ell">${esc(a.n)}</b><small class="ell">${a.st === 'bad' ? esc(a.e) : a.st === 'run' ? '正在处理' : a.vid ? '抽了 ' + a.ids.length + ' 张画面 不含声音' : a.k === 'img' && a.ids.length > 1 ? a.ids.length + ' 页 以图片发送' : a.k === 'img' ? '图片' : esc(a.note || '')}</small></div><button type="button" data-axrm="${i}" aria-label="移除 ${esc(a.n)}">${axSvg('no', 2.4)}</button></div>`).join('');
+	const h = AX.att.map((a, i) => `<div class="axa ${a.st}">${a.src[0] ? `<img src="${esc(a.src[0])}" alt="">` : `<span class="ic">${axSvg(a.k === 'txt' ? 'file' : 'img', 1.9)}</span>`}<div><b class="ell">${esc(a.n)}</b><small class="ell">${a.st === 'bad' ? esc(a.e) : a.st === 'run' ? '正在处理' : a.vid ? '已提取 ' + a.ids.length + ' 张画面 不含声音' : a.k === 'img' && a.ids.length > 1 ? a.ids.length + ' 页 以图片发送' : a.k === 'img' ? '图片' : esc(a.note || '')}</small></div><button type="button" data-axrm="${i}" aria-label="移除 ${esc(a.n)}">${axSvg('no', 2.4)}</button></div>`).join('');
 	if (box._h !== h) { const n0 = box.childElementCount; box._h = h; box.innerHTML = h; if (AX.att.length > n0) for (let i = n0; i < box.children.length; i++) axIn(box.children[i]); box.scrollLeft = 1e5; }
 }
 function axRm(i) { const a = AX.att[i]; if (!a) return; a.gone = true; AX.att.splice(i, 1); axAttDraw(); a.ids.forEach((id) => P('aic_updel', { id }).catch(() => {})); }

@@ -195,7 +195,7 @@ P.device_approve = function(a) {
 	else if (!acct) d[id].emerg = true;
 	devs_write(d);
 	DEV_ID = id;
-	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n不是你本人时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
+	try { sh(sprintf('/usr/sbin/cmcp-notify info login %s %s login', shq('新手机登录了面板 ' + name), shq('用' + via + ' 登录\n非本人操作时 请立即在面板「我的主页 → 敏感信息 → 已登录的设备」中移除'))); } catch (e) {}
 	return { dev: id + '.' + sec, id, name };
 };
 /* ---------- 敏感信息（6.0 第 63 项）：登录密钥、AI 连接器地址、平板网址、已登录的手机 ----------
@@ -252,7 +252,7 @@ function rootpw_check(pw, what) {
 		f.n = (f.n ?? 0) + 1;
 		if (f.n >= 5) {
 			f = { n: 0, until: now + 900 };
-			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板中连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '已锁定 15 分钟\n不是你本人输入时 手机或登录地址可能已泄露 请更换登录密钥和路由器后台密码'))); } catch (e) {}
+			try { sh(sprintf('/usr/sbin/cmcp-notify warn login %s %s login', shq('面板中连续 5 次输错路由器后台密码'), shq((what ?? '「我的主页 → 敏感信息」的验证') + '已锁定 15 分钟\n非本人操作时 手机或登录地址可能已泄露 请更换登录密钥和路由器后台密码'))); } catch (e) {}
 		}
 		cmcp_writej(SUDO_FAIL, f);
 		die(f.until > now ? '密码错误次数过多 请 15 分钟后重试' : sprintf('密码错误（剩余 %d 次）', 5 - f.n));

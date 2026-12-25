@@ -676,7 +676,7 @@ async function pinBox(title, sub) {
 }
 async function lkCheckOld() {
 	const c = lkCfg(); if (!c?.on) return { ok: true };
-	const v = await pinBox('输入当前密码', '请确认是你本人在操作'); if (v == null) return { ok: false };
+	const v = await pinBox('输入当前密码', '验证身份后继续'); if (v == null) return { ok: false };
 	const proof = await lkHash(v, c.salt);
 	if (c.hash) { if (proof === c.hash) return { ok: true }; toast('密码错误'); return { ok: false }; }
 	try { await P('lock_check', { lkp: proof }); return { ok: true, proof }; } catch (e) { toast(e.message, true); return { ok: false }; }

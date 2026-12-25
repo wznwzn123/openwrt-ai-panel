@@ -76,7 +76,7 @@ await call(A, '/api/account/sudo_code', {}); await call(A, '/api/account/sudo', 
 r = await call(B, '/api/account/edition', { sub: R1.sub, to: 'ai' });
 ok('别人的路由器不能换', r.st === 403);
 r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'local' });
-ok('已经是本地版：说清楚', /已经是本地版/.test(r.j.error || ''));
+ok('已经是本地版：说清楚', /已是本地版/.test(r.j.error || ''));
 r = await call(A, '/api/account/edition', { sub: R1.sub, to: 'ai' });
 ok('主账号让路由器换成 AI 版：记下等路由器执行', r.j.ok === true && r.j.job && r.j.job.state === 'wait' && r.j.job.to === 'ai', JSON.stringify(r.j));
 const cmdId = r.j.job.id;
