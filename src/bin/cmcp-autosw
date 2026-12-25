@@ -111,7 +111,7 @@ if (!T) {
 		st.fail = 0; st.allfail = false;
 		// 节点正常时顺便更新订阅信息（6 小时一次）；续费了就清掉「用光了」的标记
 		let si = subinfo(false);
-		if (st.subbad && !subbad(si)) { st.subbad = null; L.notify('ok', 'sub', '机场订阅恢复正常', '剩余流量 ' + GB(si.total - si.up - si.down) + (si.expire ? ' ' + day(si.expire) + ' 到期' : '') + ' 节点自动切换已恢复', 'sub'); }
+		if (st.subbad && !subbad(si)) { st.subbad = null; L.notify('ok', 'sub', '订阅恢复正常', '剩余流量 ' + GB(si.total - si.up - si.down) + (si.expire ? ' ' + day(si.expire) + ' 到期' : '') + ' 节点自动切换已恢复', 'sub'); }
 		back();
 		save(); done();
 	}
@@ -126,7 +126,7 @@ if (!T) {
 	if (bad) {
 		if (st.subbad != bad) {
 			st.subbad = bad;
-			L.notify('err', 'sub', bad == 'traffic' ? '机场订阅流量已用完' : '机场订阅已到期',
+			L.notify('err', 'sub', bad == 'traffic' ? '订阅流量已用完' : '订阅已到期',
 				(bad == 'traffic' ? '订阅「' + si.name + '」已用 ' + GB(si.up + si.down) + ' 共 ' + GB(si.total) + ' ' : '订阅「' + si.name + '」' + day(si.expire) + ' 已到期 ') +
 				'节点因此无法连接 切换节点无效 未自动切换 续费或重置流量后自动恢复', 'sub');
 		}
@@ -142,7 +142,7 @@ const cands = map(filter(all, (n) => n != cur && isNode(n) && index(SKIP, n) < 0
 const pick = L.node_pick(cur, cands), meta = L.node_meta(cur);
 if (T) { let si = subinfo(true); out({ sub: si, subbad: subbad(si), cur, node: isNode(cur), curDelay: d1, region: meta.reg, kind: meta.kind, mult: meta.mult, pick, same: !!pick && pick.tier < 3, tested: length(cands), ok: length(filter(cands, (x) => x.d > 0)) }); done(); }
 if (!pick) {
-	if (!st.allfail) { st.allfail = true; L.notify('err', 'node', '所有节点都无法连接', '策略组「' + GRP + '」中的节点均测试失败 可能是机场异常或订阅已过期', 'node'); }
+	if (!st.allfail) { st.allfail = true; L.notify('err', 'node', '所有节点都无法连接', '策略组「' + GRP + '」中的节点均测试失败 可能是服务商异常或订阅已过期', 'node'); }
 	save(); done();
 }
 

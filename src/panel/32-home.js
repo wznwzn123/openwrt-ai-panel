@@ -258,7 +258,7 @@ async function loadHome(quiet) {
 		P('core_ps').then((r) => ($('oRss').textContent = r.running ? B(r.rss) : '未运行')).catch(() => {});
 		const act = (st.files || []).find((f) => f.active);
 		const sub = act && act.sub ? (st.subs || []).find((x) => x.name === act.sub) : null;
-		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">机场未提供</span>')).catch(() => ($('oSub').textContent = '—'));
+		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">服务商未提供</span>')).catch(() => ($('oSub').textContent = '—'));
 		else if (!sub) $('oSub').innerHTML = '<span class="muted">当前配置不是订阅</span>';
 	}
 }

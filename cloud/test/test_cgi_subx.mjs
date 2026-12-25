@@ -38,7 +38,7 @@ try {
 	r = await cgi('subx_info', { id: 'sub1' });
 	ok('Nikki：查流量（问订阅地址，用它设的 User-Agent）', r.result?.ok && r.result.total === 107374182400 && r.result.download === 10737418240 && r.result.expire === 1830000000 && UA.includes('clash.meta'), JSON.stringify(r));
 	r = await cgi('subx_info', { id: 'sub2' });
-	ok('机场没给流量信息：说清楚', r.result?.ok === false && /机场未提供流量信息/.test(r.result.msg));
+	ok('机场没给流量信息：说清楚', r.result?.ok === false && /服务商未提供流量信息/.test(r.result.msg));
 	ok('没有的订阅', /订阅不存在/.test(err(await cgi('subx_info', { id: 'nope' }))));
 	r = await cgi('subx_update');
 	ok('Nikki 更新：每个订阅都更新，正在用的是订阅、Nikki 在跑才重启（关着的不打开，用户 11/28），跑完删掉标记', r.result?.ok && r.result.n === 2 && /nikki update_subscription 'sub1'; \/etc\/init\.d\/nikki update_subscription 'sub2'; \/[^ ]*\/cmcp-proxy running nikki && \/etc\/init\.d\/nikki restart; rm -f/.test(rd(RUN)), rd(RUN));
@@ -91,8 +91,8 @@ try {
 		info({ 'nikki:a': { ok: true, upload: G, download: 93 * G, total: 100 * G, expire: now + 30 * 86400 }, 'nikki:b': { ok: true, upload: 0, download: G, total: 100 * G, expire: now + 2 * 86400 + 3600 }, 'nikki:c': { ok: true, upload: 0, download: 10 * G, total: 100 * G, expire: now + 30 * 86400 }, 'nikki:d': { ok: false } });
 		r = await cgi('sub_remind');
 		let nt = rd(NT);
-		ok('[订阅提醒] 剩不到 10%：推「即将用完」，写剩多少', /机场订阅「机场一」即将用完/.test(nt) && /剩余 6\.0 GB/.test(nt), nt);
-		ok('[订阅提醒] 3 天内到期：推「即将到期」，写几天后', /机场订阅「机场二」即将到期/.test(nt) && /2 天后到期/.test(nt), nt);
+		ok('[订阅提醒] 剩不到 10%：推「即将用完」，写剩多少', / 订阅「机场一」即将用完/.test(nt) && /剩余 6\.0 GB/.test(nt), nt);
+		ok('[订阅提醒] 3 天内到期：推「即将到期」，写几天后', / 订阅「机场二」即将到期/.test(nt) && /2 天后到期/.test(nt), nt);
 		ok('[订阅提醒] 正常的、机场不给流量信息的不推', !/机场三/.test(nt) && !/机场四/.test(nt) && r.result?.sent?.length === 2, JSON.stringify(r));
 		fs.rmSync(NT, { force: true });
 		r = await cgi('sub_remind');

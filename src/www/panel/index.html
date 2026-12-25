@@ -1547,7 +1547,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kykb h4{margin:11px 0 2px;font-size:15.5px;line-height:1.4;text-wrap:pretty}.kbx{padding:0 0 11px;font-size:14.5px;line-height:1.62;overflow-wrap:anywhere;position:relative}.kbx p{margin:6px 0 0}.kbx ul{margin:6px 0 0;padding:0;list-style:none}.kbx li{position:relative;padding-left:17px;margin-top:4px}.kbx li::before{content:"";position:absolute;left:4px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.65}.kbx li[data-n]{padding-left:21px}.kbx li[data-n]::before{content:attr(data-n);left:0;top:0;width:auto;height:auto;border-radius:0;background:none;color:var(--muted);opacity:1;font-weight:600;font-variant-numeric:tabular-nums}.kbx code{font:13px/1.5 var(--mono);background:var(--fill);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}.kbx.cut{max-height:210px;overflow:hidden;padding-bottom:0;-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}
 .kynw h4{margin:11px 0 2px;font-size:15.5px}.nwr{display:block;padding:10px 0;color:var(--text);text-decoration:none;border-top:1px solid var(--line)}.nwr:first-child{border-top:0}.nwr b{display:block;font-size:14.5px;font-weight:600;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}.nwr small{display:block;font-weight:400;margin-top:3px;font-size:12px;color:var(--muted)}
 .kysrc{padding:0 0 10px;font-size:12px;color:var(--muted)}.kysrc a{font-weight:500}.kybs+.kysrc{margin-top:-2px}
-.kyp{margin:5px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.axok.off{box-shadow:var(--shadow);opacity:.7}.axok{transition:box-shadow .25s,opacity .25s}
+.kyp{white-space:pre-line;margin:5px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.axok.off{box-shadow:var(--shadow);opacity:.7}.axok{transition:box-shadow .25s,opacity .25s}
 .kywhat{border:0;background:none;padding:4px 2px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;margin-left:auto}.axft>.kywhat.hidden{display:none}.send.kyrun{opacity:.55}.chin button[hidden]{display:none}
 .kyh4{margin:16px 4px 8px;font-size:13px;color:var(--muted);font-weight:600}.kyc{padding:2px 12px;margin-top:10px}.kyh4+.kyc{margin-top:0}.kyc .file{width:100%}.kyc .file>div{min-width:0}.kyc .file>span.ell{max-width:62%}.kybl{color:var(--brand)}
 .kypf{display:flex;align-items:center;gap:12px;padding:2px 2px 0;flex-wrap:wrap}.kypf>b{font-size:20px;flex:1;min-width:88px}
@@ -1581,6 +1581,8 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
 .kytkb:empty{display:none}.kytk{position:relative;overflow:hidden;transition:transform .2s var(--spring);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.kytk .ell{flex:1;min-width:0}.kytk .muted{font-size:13px;flex:none}.kytk:active{transform:scale(.985)}.axmr{display:block;margin:12px auto 0}
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
+/* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */
+.sbro{display:flex;align-items:center;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbcut{margin:12px 0 0;white-space:pre-line;line-height:1.5}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -3988,7 +3990,7 @@ async function loadHome(quiet) {
 		P('core_ps').then((r) => ($('oRss').textContent = r.running ? B(r.rss) : '未运行')).catch(() => {});
 		const act = (st.files || []).find((f) => f.active);
 		const sub = act && act.sub ? (st.subs || []).find((x) => x.name === act.sub) : null;
-		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">机场未提供</span>')).catch(() => ($('oSub').textContent = '—'));
+		if (sub && !quiet) subInfo(sub.sid).then((i) => ($('oSub').innerHTML = i ? subInfoHtml(i, true) : '<span class="muted">服务商未提供</span>')).catch(() => ($('oSub').textContent = '—'));
 		else if (!sub) $('oSub').innerHTML = '<span class="muted">当前配置不是订阅</span>';
 	}
 }
@@ -4502,7 +4504,7 @@ function aswHTML() {
 		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量已用完' : '已到期') + ' 当前节点失效时也<b>不会自动切换</b>'
 			: !d.node ? '当前选择的是策略组 自动切换不会更改'
 			: d.pick ? `当前节点失效时切换到${d.pick.why ? (d.pick.tier === 3 ? '<b>' + esc(d.pick.why) + '</b>' : esc(d.pick.why)) : d.same ? '同地区' : '<b>其他地区</b>'}的「${esc(d.pick.n)}」（${d.pick.d} ms） 原节点恢复 10 分钟后自动切回`
-			: '<b>其他节点均无法连接</b> 届时推送提醒检查机场';
+			: '<b>其他节点均无法连接</b> 届时推送提醒检查服务商';
 		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}<br>${nxt}<span class="audry">共测试 ${d.tested} 个节点 ${d.ok} 个可用</span></div>`;
 	}
 	const fmt = (t) => { const x = new Date(t * 1000), n = new Date(); return (x.toDateString() === n.toDateString() ? '今天' : x.toDateString() === new Date(n - 864e5).toDateString() ? '昨天' : (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日') + ' ' + hm(t * 1000); };
@@ -4737,7 +4739,7 @@ async function subxUpdate(btn) {
 const subMD = (t) => { const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function subFlowLine(x) {
 	const i = x.i;
-	if (!i) return { n: x.name, t: x.err || '机场未提供流量信息', warn: false };
+	if (!i) return { n: x.name, t: x.err || '服务商未提供流量信息', warn: false };
 	const used = (i.upload || 0) + (i.download || 0), total = i.total || 0, left = Math.max(0, total - used);
 	const days = i.expire ? Math.floor((i.expire * 1000 - Date.now()) / 86400000) : null;
 	const exp = i.expire ? (days < 0 ? ' 已过期' : ` ${subMD(i.expire)} 到期`) : '';
@@ -4799,7 +4801,7 @@ $('subList').addEventListener('click', async (e) => {
 	if (act === 'flow') return busy(null, async () => {
 		delete subCache[s.sid];
 		const i = await subInfo(s.sid);
-		card.querySelector('[data-flow]').innerHTML = i ? subInfoHtml(i) : '<div class="muted">机场未提供流量信息</div>';
+		card.querySelector('[data-flow]').innerHTML = i ? subInfoHtml(i) : '<div class="muted">服务商未提供流量信息</div>';
 	});
 	if (act === 'ed') return editSub(s);
 	if (act === 'use') {
@@ -7144,7 +7146,7 @@ async function loadNkSub() {
 		]);
 		if (act === 'flow') return busy(null, async () => {
 			const r = await P('subx_info', { id: s.id }, 30000);
-			card.querySelector('[data-flow]').innerHTML = r.ok ? subInfoHtml(r) : `<div class="muted">${esc(r.msg || '机场未提供流量信息')}</div>`;
+			card.querySelector('[data-flow]').innerHTML = r.ok ? subInfoHtml(r) : `<div class="muted">${esc(r.msg || '服务商未提供流量信息')}</div>`;
 		});
 		if (act === 'view') return editFile('nk_sub', s.id + '.yaml', false, { title: s.name, after: () => refresh(true) });
 		if (act === 'ed') return nkSubEdit(s);
@@ -7158,7 +7160,7 @@ async function loadNkSub() {
 async function nkSubEdit(s, pre) { // pre：先填好的（扫订阅码来的）
 	const ua = s && s.ua && !NK_UA.includes(s.ua) ? [s.ua, ...NK_UA] : NK_UA;
 	const v = await modal(`<div class="sheethead"><h3>${s ? '编辑订阅' : '添加订阅'}</h3><button class="btn sm" data-v="false">取消</button></div>
-		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : (pre && pre.name) || '')}" placeholder="如 我的机场">
+		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : (pre && pre.name) || '')}" placeholder="如 我的订阅">
 		<label class="lglabel">订阅地址</label><input class="input" data-u inputmode="url" autocapitalize="off" spellcheck="false" value="${esc((!s && pre && pre.url) || '')}" placeholder="${s ? '留空表示不修改' : 'https://'}">
 		<label class="lglabel">User-Agent</label><select class="input" data-a>${ua.map((x) => `<option${(s ? s.ua || 'clash.meta' : 'clash.meta') === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn primary" data-ok>${s ? '保存' : '添加并下载'}</button></div>`,
@@ -14307,6 +14309,8 @@ const KG_I = {
 	conns: { k: 'd', n: '断开所有连接', p: 'conn', x: ['断开所有连接', '清一下连接'] },
 	dns: { k: 'd', n: '清空 DNS 缓存', p: 'home', x: ['清 DNS 缓存', '刷新 DNS'] },
 	sub: { k: 'd', n: '更新订阅', p: 'subs', x: ['更新订阅', '刷新一下节点列表'] },
+	subadd: { k: 'p', n: '添加订阅', p: 'subs', x: ['添加订阅', '导入订阅链接'] }, // 6.7 第 33 项，在对话里弹表单（42-kysub.js）
+	subed: { k: 'p', n: '更换订阅地址', p: 'subs', x: ['更换订阅地址', '订阅链接换一下'] },
 	guest: { k: 'd', n: '开启访客 Wi-Fi', p: 'wifi', x: ['打开访客 Wi-Fi', '来客人了', '朋友来家里要连网'] },
 	unguest: { k: 'd', n: '关闭访客 Wi-Fi', p: 'wifi', x: ['关掉访客 Wi-Fi', '客人走了'] },
 	ledoff: { k: 'd', n: '关闭指示灯', p: 'svcsw', x: ['关掉指示灯', '灯太亮了', '关灯'] },
@@ -14347,7 +14351,7 @@ const KG_FIX = [
 	[/延时|时延|ping值|\bping\b/g, '延迟'], [/结点|节电|结电/g, '节点'], [/(换|切|改|挑|选|用|哪|这|那|条|个|的|^)(?:线路|服务器|条?线)(?=$|换|吗|呢|切|最|快|不|好|\s|太|慢|延|挂)/g, '$1节点'], [/重新启动|重新开机|重启动|重开机|重开(?=一下|$)|再启动|\breboot\b|\brestart\b|从新?(?:启动|开机)|重新开/g, '重启'], [/(重启|撤回|取消|测速|撤销)(?:一下|一次|一遍|下)(?=.)/g, '$1'], [/客人网络?|客人的?(?=wifi|密码)|来宾|\bguest\b|访客网络?|客用/g, '访客'], [/主路由(?!器)|\brouter\b|路由(?!器|表|追踪)/g, '路由器'],
 	[/(^|[^关停断])掉网(?![络页站速])/g, '$1掉线'], [/(?:别|不要)(?:停|断|限|关|开)得?太(?:久|长|多|狠|低|死)了?/g, ' '], [/网路/g, '网络'], [/装置/g, '设备'], [/讯号/g, '信号'], [/影片/g, '视频'], [/连线/g, '连接'], [/带宽/g, '网速'], [/宽带速度/g, '网速'], [/速度测试|网速测试|测试(?:一?下)?(?:网速|网络速度|速度|网)$|(?:测|跑)(?:一?下|一?个|一?测)?(?:速度|网速|速)|speed\s*test/g, '测速'],
 	[/钟头|\bhours?\b/g, '小时'], [/([\d一二两三四五六七八九十半])个?钟(?!头|表|情|点|声|[\d一二三四五六七八九十])/g, '$1小时'], [/^((?:都|已经|快)?(?:早上|晚上|下午|中午)?[\d一二两三四五六七八九十]{1,3}点(?:半|多|钟)?(?:了|啦|多了))(?=\s|,|，)/, '太晚了'], [/([\d一二两三四五六七八九十])\s*(?:mins?|minutes?|分)(?!钟|流|享|之|秒|\d|[一二三四五六七八九十])/g, '$1分钟'], [/(\d)\s*h\b/g, '$1小时'], [/礼拜/g, '星期'], [/咋样/g, '怎么样'], [/咋个|咋地|咋|肿么/g, '怎么'], [/啥子?|神马/g, '什么'], [/木有|没得/g, '没有'], [/俩(?!个)/g, '两个'], [/仨/g, '三个'], [/娃娃|娃儿?/g, '孩子'], [/崽崽?/g, '孩子'],
-	[/(?:跟|像)?(?:断电|停电|掉线|断线|坏掉|坏)了?(?:似的|一样的?)(?=.)/g, ''], [/谢啦/g, '谢谢'], [/测完速/g, '测速 '], [/测速再/g, '测速 再'], [/干嘛/g, '干什么'], [/还好吗|好着吗|好使吗/g, '怎么样'], [/能不能/g, '能否'], [/可不可以/g, '可否'], [/(断|停|关|开)(?:一下|一?个|下)(?=网)/g, '$1'], [/回复(?=上?网|平板|手机|电视|电脑|孩子)/g, '恢复'], [/\bled灯?\b|led灯?|呼吸灯|信号灯|状态灯|面板灯|(?:小|蓝|绿|红|那个?)灯/g, '指示灯'], [/\u68af\u5b50|\u79d1\u5b66\u4e0a\u7f51|\u7ffb\u5899|\u9b54\u6cd5|\bvpn\b|\bproxy\b|\bclash\b|\bnikki\b|\bpasswall2?\b|\bhomeproxy\b|\bmihomo\b/g, '代理'], [/蹭网的?|偷网|盗网/g, '蹭网'], [/多少兆|几兆/g, '多少'], [/大姐姐/g, '姐姐'],
+	[/(?:跟|像)?(?:断电|停电|掉线|断线|坏掉|坏)了?(?:似的|一样的?)(?=.)/g, ''], [/谢啦/g, '谢谢'], [/测完速/g, '测速 '], [/测速再/g, '测速 再'], [/干嘛/g, '干什么'], [/还好吗|好着吗|好使吗/g, '怎么样'], [/能不能/g, '能否'], [/可不可以/g, '可否'], [/(断|停|关|开)(?:一下|一?个|下)(?=网)/g, '$1'], [/回复(?=上?网|平板|手机|电视|电脑|孩子)/g, '恢复'], [/\bled灯?\b|led灯?|呼吸灯|信号灯|状态灯|面板灯|(?:小|蓝|绿|红|那个?)灯/g, '指示灯'], [/\u68af\u5b50|\u79d1\u5b66\u4e0a\u7f51|\u7ffb\u5899|\u9b54\u6cd5|\bvpn\b|\bproxy\b|\bclash\b|\bnikki\b|\bpasswall2?\b|\bhomeproxy\b|\bmihomo\b/g, '代理'], [/蹭网的?|偷网|盗网/g, '蹭网'], [/多少兆|几兆/g, '多少'], [/大姐姐/g, '姐姐'], [/\u7ffb\u4e0d(?:\u4e86|\u8fc7\u53bb?|\u51fa\u53bb?|\u52a8)\u5899/g, '代理连不上'],
 	[/\b(?:the|a|my|please|are|of|to)\b/g, ' '], [/turn off|shut down|disable/g, '关掉'], [/turn on|enable/g, '打开'], [/\bpause\b/g, '暂停'], [/\bresume\b/g, '恢复'], [/\bundo\b|\bctrl\s*z\b/g, '撤回'], [/\bcancel\b/g, '取消'], [/\bpassword\b/g, '密码'], [/\bslow\b/g, '慢'], [/\bdevices?\b/g, '设备'], [/\bonline\b/g, '在线'], [/\bnodes?\b/g, '节点'], [/who(?:'s| is)? using/g, '谁在用'],
 ];
 /* ---- 小工具 ---- */
@@ -14581,7 +14585,7 @@ function kgRule(c, F, ctx) {
 	if (h(/外网|国外|海外/) && h(/能|吗|通/)) return D('site', {});
 	// App、游戏
 	// 订阅、节点
-	if (h(/订阅|机场/) || (h(/节点(?:列表)?/) && h(/更新|刷新|拉取|同步/))) { if (h(/剩|还有多少|用了多少|到期|过期|流量|几天|什么时候|够/)) return D('subinfo'); if (h(/更新|刷新|拉|同步|升级|重新/) && !F.q) return D('sub'); if (h(/加|添加|换|改|删/)) return D('go', { p: 'subs' }); return D('subinfo'); }
+	if (h(/订阅|机场/) || (h(/节点(?:列表)?/) && h(/更新|刷新|拉取|同步/))) { if (h(/剩|还有多少|用了多少|到期|过期|流量|几天|什么时候|够/)) return D('subinfo'); if (h(/地址|链接|网址/) && h(/换|改|变了|更新/)) return D('subed'); if (h(/添|加(?!密|速|载)|新增|导入|录入|新建/) && !h(/删|去掉|移除/)) return D('subadd'); if (h(/更新|刷新|拉|同步|升级|重新/) && !F.q) return D('sub'); if (h(/换|改|删/)) return D('go', { p: 'subs' }); return D('subinfo'); }
 	if (h(/全局还是|规则还是|直连还是/)) return D('pxstat'); if (h(/模式/) || (h(/^(?:换|切|切换|改|调|用|开|走)?(?:成|到|为)?(?:全局|规则|直连)(?:代理)?$/))) { const md = h(/全局/) ? 'global' : h(/规则|分流/) ? 'rule' : h(/直连/) ? 'direct' : ''; if (F.q || h(/什么模式|哪个模式|哪种|还是/)) return D('pxstat'); if (md) return D('mode', { mode: md }); if (h(/换|切|改|调/)) return D('mode', {}); }
 	if (h(/节点|延迟/) || F.nd.l.length || F.nd.rg) {
 		if (h(/延迟/) && h(/跳|延迟\D{0,2}\d{3}|高|大/) && !h(/换|切/)) return h(/高不高|多高|多少/) ? D('delay') : D('slow'); if (h(/延迟|测|速度|快不快|哪(?:个|条)?(?:节点)?(?:最)?快|多少毫秒|多快/) && !h(/换|切|选|用(?!.*延迟)|改|挑/) && !h(KG_BAD) && !dv.g.some((g) => g.length === 1 && !dv.all)) return D('delay');
@@ -14591,7 +14595,7 @@ function kgRule(c, F, ctx) {
 		if (h(/^(?:换|切换?|改|选)(?:节点)?$/)) return D('best'); if (h(KG_BAD) || h(KG_NOSITE) || h(/挂|坏|失效|不通/)) return D('slow', { nd: 1 });
 	}
 	// 代理插件
-	if (h(/^(?:代理|openclash|插件)(?:又|自己)?(?:停|断|挂|关)了$/)) return D('slow', { nd: 1 });
+	if (h(/^(?:代理|openclash|插件)\s*(?:又|自己|怎么|好像|突然|老是?|总是?|经常|一直)*\s*(?:停|断|挂|关|掉|崩)了?$/) && h(/了$|怎么|又|自己|突然|好像|老|总|经常|一直/)) return D('slow', { nd: 1 });
 	if (px || h(/直连/)) {
 		if ((hasDev || F.last) && h(/不走|不要走|别走|直连|绕过|不用代理|不要(?:用)?代理|关掉?代理|不经过/) && !h(/(?:取消|恢复|不要|别).{0,4}(?:直连|不走)/)) return D('bypass');
 		if ((hasDev || F.last) && h(/走|用|恢复|开|经过/) && hasDev) return D('unbypass');
@@ -14647,7 +14651,7 @@ function kgSplit(s) {
 	const a = []; s.replace(/、/g, '和').replace(/(?:然后|接着|随后|顺便|顺带|同时|并且|而且|另外|最后|之后)/g, ';').split(/[;；。\n]|\?(?=.)|[,，](?!\s*(?:是|就是))/).forEach((x) => { x = x.trim(); if (!x) return; const p = x.split(/再(?=把|给|帮|暂|停(?!一|半|\d)|关|开|测(?!一?[次遍下]|测)|换|重启|清|更|限)|(?:和|跟|还有|,)(?=(?:把|关|开|打开|关掉|暂停|恢复|测|换|重启|清|更新|限速|断)[^,]{1,})|\s(?=(?:把|停|关|开|打开|关掉|暂停|恢复|测|换|重启|清|更新|限速|切|再))/).filter((y) => y && y.trim()); let ok = p.length > 1 && p.every((y) => KG_VERB.test(y)); if (ok) p.forEach((y) => y.trim() && a.push(y.trim())); else if (/也(?:停|关|断|限|恢复|暂停)/.test(x) && (/\s/.test(x))) x.split(/\s+/).forEach((y) => a.push(y)); else a.push(x); });
 	return a;
 }
-const KG_KNOWN = /各自?|openclash|吃饭|上不了|条|再玩就不行了?|赶紧|重新|更|热不热|那个|以内|在|为止|呢|看完|该|卡|不行|不好用|去掉|调到|调成|调|掉|最新|重置|线|那条|叫什么|显示|无|路由器|主|分流|日本|动画|几点|明|今|晚|一直|着|太晚了|很晚了|该睡觉?了|要睡了|不听话|该写作业了|作业|吃饭了|声音|太吵|好吵|朋友|同学|亲戚|来玩|呢|嘛|哈|呀|噢|哦|啦|哟|咯|喔|吵|好吗|行吗|好不好|谢谢|麻烦|一次|其他|剩下|地址|太|好|很|刺眼|晃眼|睡不着|晚上|路由|机场|列表|信号|歇|锁|线路|最低|最好|稳定|延迟|自动|随便|挑|另|清理|拉|断|解禁|通网|放|出来|灭|熄|亮|点亮|开放|启|兆|下载|上传|最多|慢|走|同步|检查|就|啦|绕过|经过|退出|使用|那|这|该|吃|手机|平板|电视|电脑|客厅|结束|解|撤|家|前|所|暂停|停掉|停用|停止|停了?|断网|断开|断掉|切断|禁网|禁止|禁用|封掉|屏蔽|踢掉|踢下线|踢|拉黑|掐断|掐|别让|不让|不许|不准|不给|不能|不要让|不要|不用|没收|休息|下线|恢复|解除|解封|放开|放行|允许|继续|取消|让|给|把|将|对|上网|连网|联网|用网|网络|网速|网|打开|开启|开了?|关掉|关闭|关了?|启动|启用|运行|重启|路由器|wifi|访客|客人|来了?|走了?|指示灯|灯|太亮|代理|openclash|插件|限速|限制|限|速度|到|成|为|换|切换|切|改|用|选|最快|快一?点|的|了|吗|呢|吧|啊|一下|下|节点|模式|全局|规则|直连|设备|那台|这台|那个|这个|它|他|她|台|个|都|也|就|先|请|帮我|我|你|想|要|能|可以|不|别|又|还|和|跟|再|多|加|只|所有|全部|家里?|现在|马上|立刻|今天|晚上?|早上?|时间|订阅|更新|刷新|清空?|缓存|dns|连接|所有|孩子|小孩|吃饭|写作业|睡觉|该|太晚|玩|看|了|\s|,|\.|\?|~|-/g;
+const KG_KNOWN = /添加|导入|录入|新增|新建|链接|网址|各自?|openclash|吃饭|上不了|条|再玩就不行了?|赶紧|重新|更|热不热|那个|以内|在|为止|呢|看完|该|卡|不行|不好用|去掉|调到|调成|调|掉|最新|重置|线|那条|叫什么|显示|无|路由器|主|分流|日本|动画|几点|明|今|晚|一直|着|太晚了|很晚了|该睡觉?了|要睡了|不听话|该写作业了|作业|吃饭了|声音|太吵|好吵|朋友|同学|亲戚|来玩|呢|嘛|哈|呀|噢|哦|啦|哟|咯|喔|吵|好吗|行吗|好不好|谢谢|麻烦|一次|其他|剩下|地址|太|好|很|刺眼|晃眼|睡不着|晚上|路由|机场|列表|信号|歇|锁|线路|最低|最好|稳定|延迟|自动|随便|挑|另|清理|拉|断|解禁|通网|放|出来|灭|熄|亮|点亮|开放|启|兆|下载|上传|最多|慢|走|同步|检查|就|啦|绕过|经过|退出|使用|那|这|该|吃|手机|平板|电视|电脑|客厅|结束|解|撤|家|前|所|暂停|停掉|停用|停止|停了?|断网|断开|断掉|切断|禁网|禁止|禁用|封掉|屏蔽|踢掉|踢下线|踢|拉黑|掐断|掐|别让|不让|不许|不准|不给|不能|不要让|不要|不用|没收|休息|下线|恢复|解除|解封|放开|放行|允许|继续|取消|让|给|把|将|对|上网|连网|联网|用网|网络|网速|网|打开|开启|开了?|关掉|关闭|关了?|启动|启用|运行|重启|路由器|wifi|访客|客人|来了?|走了?|指示灯|灯|太亮|代理|openclash|插件|限速|限制|限|速度|到|成|为|换|切换|切|改|用|选|最快|快一?点|的|了|吗|呢|吧|啊|一下|下|节点|模式|全局|规则|直连|设备|那台|这台|那个|这个|它|他|她|台|个|都|也|就|先|请|帮我|我|你|想|要|能|可以|不|别|又|还|和|跟|再|多|加|只|所有|全部|家里?|现在|马上|立刻|今天|晚上?|早上?|时间|订阅|更新|刷新|清空?|缓存|dns|连接|所有|孩子|小孩|吃饭|写作业|睡觉|该|太晚|玩|看|了|\s|,|\.|\?|~|-/g;
 // 认出来的字都去掉，还剩几个字：剩得多说明话里有没听懂的，不能就这么做
 function kgLeft(c, F, a) {
 	let s = c; if (/^(?:rename|teach|save|forget)$/.test(a && a.i)) return 0; for (const w of (F.dv.w + ' ' + (F.nd.w || '')).split(/\s+/).sort((x, y) => y.length - x.length)) if (w) s = s.split(w).join(' ');
@@ -14812,6 +14816,11 @@ function kgSmart(s, ctx, R) {
 	const alts = () => { const o = []; if (ri && KG_I[ri] && KG_I[ri].k !== 'm') o.push(ri); G.slice(0, 4).forEach((x) => { if (x[1] > 0.05 && x[0] !== 'x' && KG_I[x[0]] && KG_I[x[0]].k !== 'm' && o.indexOf(x[0]) < 0) o.push(x[0]); }); return o.slice(0, 3); };
 	// 聊天本身的（撤回、好、不对是电视、教一句…）、好几件事、话里点了「别」「等会儿」的：规则说了算
 	if (ri === 'keep' && R.st === 'do' && p > 0.9 && /^(?:pxoff|ledoff|unguest)$/.test(top) && /(?:别|不要|不用|不)(?:再)?(?:开|亮)/.test(s)) { R = { st: 'guess', acts: [], alts: [] }; r0 = ri = undefined; }
+	// 6.7 第 33 项：添加订阅、更换地址只弹表单，不动别的，小模型也没学过这两样：规则听出来的就算
+	if (R.st === 'do' && R.acts.length === 1 && /^sub(?:add|ed)$/.test(ri)) return /(?:别|不要|不用|不想)(?:再|给我|帮我)*(?:添|加|换|改|导)/.test(s) ? done('do', { acts: [{ i: 'keep', k: 'm' }] }) : R;
+	// 「代理断了」「又断了」是在说用不了，不是叫她停（小模型会听成停止代理）
+	if (R.st === 'do' && R.acts.length === 1 && ri === 'slow' && r0.nd && !r0.how && (top === 'pxoff' || !kgAct(top)) && /^(?:怎么|我的?|这个)?(?:代理|openclash|插件).{0,8}(?:断|挂|掉|崩|停|连不上|用不了|失效)了?$/.test(s) && !/把|关|别|不要/.test(s)) return R;
+	if (R.st === 'do' && ri === 'forget' && /^(?:帮我|给我|把)*(?:删掉?|删除|去掉|移除)(?:这个|那个|一个|个)?(?:订阅|机场)|^(?:把)?(?:订阅|机场)(?:删|去掉|移除)/.test(s)) return done('do', { acts: [{ i: 'go', k: 'p', p: 'subs' }] });
 	if (R.st === 'do' && ri && /^(?:fix|yes|no|pickn|later|keep|forget|save|care)$/.test(ri)) return R;
 	if (ctx.pend && /^(?:yes|no|stop|pickn)$/.test(ri || '')) return R;
 	if (R.acts.length > 1 && /^(?:do|pick|ask)$/.test(R.st)) {
@@ -15122,7 +15131,7 @@ const KY_MOON = '<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path
 const KY = { l: [], fn: {}, fi: 0, did: [], hist: [], last: null, pend: null, cfg: { say: [], first: true, ai: true, cmds: {} }, img: '', devs: [], groups: [], busy: false, stop: false, at: 0, home: null, todo: null, redo: null, note: [] };
 const kyFar = () => Math.floor(Date.now() / 1000) + 10 * 365 * 86400;
 // 这件事要哪个权限（跟路由器 FAM_GROUPS 一样；没写的谁都能看）
-const KY_PM = { devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent' };
+const KY_PM = { subadd: 'owner', subed: 'owner', subuse: 'owner', devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent' };
 const KY_PN = { usage: '上网统计', net: '完全控制', speed: '测速', node: '切换节点', parent: '家长控制', proxy: '代理设置', sys: '系统操作' };
 const kyCan = (i) => !KY_PM[i] || canPerm(KY_PM[i]);
 const kyAi = () => axOwn() && KY.cfg.ai !== false && !!(AX.d && AX.d.cur); // 听不懂的有没有 AI 可以交
@@ -15396,7 +15405,7 @@ const KY_DO = {
 			const L = await P('subx_list'); return Promise.all((L.subs || []).slice(0, 4).map((x) => P('subx_info', { id: x.id }, 30000).then((i) => ({ n: x.name, i }), () => ({ n: x.name }))));
 		});
 		if (!l.length) return kyTx(b, '还没有订阅');
-		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩余 ' + B(Math.max(0, tot - use)) : '机场未提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
+		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩余 ' + B(Math.max(0, tot - use)) : '服务商未提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
 	},
 	async todo(b) { const l = await kyDo(b, '正在查看', kyTodo); if (!l.length) return kyTx(b, '没有要处理的'); l.slice(0, 4).forEach((x) => kyCard(b, [{ t: x.t, sub: x.s }], [[x.b, x.f, 1]])); },
 	/* 测 */
@@ -15593,7 +15602,7 @@ async function kyWhy(b, a) {
 		if (g && !dl) {
 			if (!canPerm('node')) return end('现在的节点「' + now + '」连不上', [{ bad: 1, t: now, s: '无法连接' }]);
 			const l = await st('测试其他节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); return kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay); }); F.push('别的节点：' + (l.length ? l.slice(0, 5).map((n) => n.name + ' ' + n.delay + ' 毫秒').join('，') : '全都不通'));
-			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者机场出了问题', [{ bad: 1, t: '节点', s: '全部无法连接' }], [['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
+			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者服务商出了问题', [{ bad: 1, t: '节点', s: '全部无法连接' }], [['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
 			return end('现在的节点「' + now + '」连不上，「' + l[0].name + '」是通的', [{ bad: 1, t: now, s: '连不上' }, { ok: 1, t: l[0].name, s: l[0].delay + ' 毫秒' }], [R('切换', [{ i: 'tonode', node: l[0].name }], 1)]);
 		}
 		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站拒绝访问' : '无法打开' }], [R('更换地区', [{ i: 'tonode' }], 1), kyGo('单独设置节点', 'split')]);
@@ -15642,7 +15651,7 @@ async function kyRun(acts, b0) {
 			const a = JSON.parse(JSON.stringify(acts[i]));
 			try {
 				if (KY.stop) { bad = true; break; }
-				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅主账号可以使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
+				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅限主账号使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
 				kiRan(a);
@@ -15678,7 +15687,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
+	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'subadd', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点按一句开始 换种说法也可以'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return kySayB(s, s); })); } });
 	kyAdd(b, axEl('kyh', '可撤销')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -15686,7 +15695,8 @@ function kyHelp(b) {
 const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.length > 3 && s.length < 60; };
 // 说一句。回 false = 交给 AI
 async function kyHear(text) {
-	await kyLoad(); const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
+	await kyLoad(); const sb = sbHear(text); if (sb) { kyMe(sb.t); kyRun([{ i: sb.i }]); return true; } // 带着订阅地址的：不交给 AI，对话里不显示地址（42-kysub.js）
+	const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
 		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
@@ -16063,7 +16073,7 @@ const tkL = (e) => { // 分行的字：页面没显示着也要分得开，所�
 	const c = e.cloneNode(true); c.querySelectorAll('button,svg').forEach((x) => x.remove()); c.querySelectorAll('li').forEach((x) => x.prepend(x.dataset.n ? x.dataset.n + '. ' : '- ')); c.querySelectorAll('b').forEach((x) => { if (x.closest('p,li')) x.textContent = '**' + x.textContent + '**'; });
 	c.querySelectorAll('br,p,li,h4,div,small').forEach((x) => x.after('\n')); return c.textContent.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
 };
-const tkHide = (t) => t.replace(/(密码|口令|password|passwd)((?:是|为|改成|设成|换成|改为|设为|[：:=*` "「“])*)([!-~]{4,})/gi, '$1$2' + TK_SEC);
+const tkHide = (t) => sbHide(t).replace(/(密码|口令|password|passwd)((?:是|为|改成|设成|换成|改为|设为|[：:=*` "「“])*)([!-~]{4,})/gi, '$1$2' + TK_SEC);
 function tkOne(e) {
 	const c = e.classList, has = (x) => c.contains(x), q = (s) => e.querySelector(s); if (has('kygo')) return null;
 	if (has('kysay')) return { s: tkHide(tkL(e)) };
@@ -16503,6 +16513,94 @@ async function qrRun(f) {
 }
 const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选择' : '选择图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
 KY_DO.qr = async function(b) { kyTx(b, axCam() ? '拍照或选择有二维码的图片' : '选择有二维码的图片'); kyChips(b, qrBtns()); };
+/* ---------------- 6.7 第 33 项：对かぐや说「添加订阅」「更换订阅地址」（用户 12/26 02:0x 弹窗定）----------------
+ * 在对话里弹表单，保存完她自己接话：正在下载节点 → 已添加「名称」 节点几个、剩余流量、到期，给「使用此订阅」；失败写原因，给「修改地址」「重试」
+ * 字是用户看过表定下来的，要改先问他。订阅地址等于密码：只放在这个页面的内存里，不写进对话、不存、不带给接的 AI
+ * OpenClash、Nikki 在这里加；PassWall、HomeProxy 这类没有接口，给它自己那一页的按钮 */
+const SB_WHY = { net: '无法访问订阅地址', empty: '订阅中没有节点', format: '订阅格式不支持' }, SB_CUT = '代理插件将重新启动\n预计断网 10–30 秒';
+const sbKind = () => { const a = pxAct(); return !a ? null : pxOC() ? 'oc' : a.id === 'nikki' ? 'nk' : ''; };
+// 现有的订阅：{ id, name, on 正在使用 }
+async function sbList(k) {
+	if (k === 'nk') { const d = await P('nk_get'); return { run: !!d.running, l: (d.subs || []).map((s) => ({ id: s.id, name: s.name, on: s.active })) }; }
+	const st = await state(true), f = st.files || []; return { run: true, names: f.map((x) => x.name.replace(/\.ya?ml$/i, '')), l: (st.subs || []).map((s) => ({ id: s.sid, name: s.name, on: f.some((x) => x.sub === s.name && x.active) })) };
+}
+const sbHost = (u) => { try { const h = new URL(u).hostname; if (/^[\d.]+$|:/.test(h)) return ''; const p = h.split('.').filter((x) => !/^(?:www|sub|api|link|dash)$/.test(x)); return (p.length > 1 ? p[p.length - 2] : p[0] || '').replace(/[^\w-]/g, '').slice(0, 20); } catch (e) { return ''; } };
+// 表单。x：{ ed 更换哪个, name, url, on }；回 { name, url }，取消回 null
+function sbForm(k, x, used) {
+	return modal(`<div class="sheethead"><h3>${x.ed ? '更换订阅地址' : '添加订阅'}</h3></div>
+		<label class="lglabel" style="margin-top:0" for="sbN">名称</label>${x.ed ? `<div class="input sbro" id="sbN">${esc(x.name)}</div>` : `<input class="input" id="sbN" maxlength="40" autocomplete="off" value="${esc(x.name || '')}">`}
+		<label class="lglabel" for="sbU">订阅地址</label><input class="input" id="sbU" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${esc(x.url || '')}">
+		${x.ed && x.on ? `<p class="muted sbcut">${esc(SB_CUT)}</p>` : ''}
+		<div class="btngrid" style="margin:18px 0 0"><button class="btn" type="button" data-v="false">取消</button><button class="btn primary" type="button" data-ok>${x.ed ? '更换' : '添加'}</button></div>`, (m, close) => {
+		m.dataset.lock = '1'; const N = m.querySelector('#sbN'), U = m.querySelector('#sbU'), ok = m.querySelector('[data-ok]'); let auto = !x.name;
+		if (!x.ed) N.oninput = () => { auto = !N.value; };
+		// 粘贴进来的可能是 clash:// 这种导入链接：换成里面的地址；没起名字的照网址先填一个
+		U.oninput = () => { const q = qrKind(U.value); if (q.k === 'sub' && q.u !== U.value.trim()) { U.value = q.u; if (q.n && auto && !x.ed) N.value = q.n; } if (!x.ed && auto && !(q.k === 'sub' && q.n)) N.value = sbHost(U.value.trim()); };
+		if (x.url && !x.name) U.oninput();
+		m.querySelector('[data-v="false"]').addEventListener('click', () => { const n = x.ed ? '' : N.value.trim(), u = U.value.trim(); SB.d = u || (n && n !== x.name) ? { ed: x.ed, id: x.id, name: x.ed ? x.name : n, url: u, on: x.on, u0: x.u0 } : null; }); // 不小心点了取消：留着给「继续填写」，只在这个页面的内存里
+		U.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) ok.click(); };
+		ok.onclick = () => busy(ok, async () => {
+			const name = x.ed ? x.name : N.value.trim(), url = U.value.trim();
+			if (!name) throw new Error('请输入名称'); if (!url) throw new Error('请输入订阅地址'); if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('订阅地址必须以 http:// 或 https:// 开头');
+			if (!x.ed && k === 'oc' && !/^[\w.\-\u4e00-\u9fff]+$/.test(name)) throw new Error('名称不支持空格和特殊符号'); // 名称就是配置文件的文件名
+			if (!x.ed && used.includes(name)) throw new Error('名称已存在');
+			close({ name, url });
+		});
+		if (!matchMedia('(any-pointer:coarse)').matches) (x.ed || x.name ? U : N).focus();
+	});
+}
+// 存、下载、等结果。x 多了 id
+async function sbGet(k, x) {
+	if (k === 'nk') { if (!x.id || x.url) x.id = (await P('nk_sub_save', { id: x.id, name: x.name, url: x.url || undefined, ua: x.id ? undefined : 'clash.meta' })).id; await P('nk_sub_update', { id: x.id }); }
+	else if (x.id) { if (x.url) await P('oc_sec', { op: 'edit', type: 'config_subscribe', sid: x.id, values: { address: x.url } }); }
+	else x.id = (await P('oc_sec', { op: 'add', type: 'config_subscribe', values: { enabled: '1', name: x.name, address: x.url, sub_convert: '0' } })).sid;
+	S.state = null; delete subCache[x.id]; const u = k === 'oc' ? await P('sub_update', { name: x.name }) : null, q = u ? { name: x.name, o: u.o, t: u.t } : { id: x.id };
+	let idle = 0; for (let n = 0; n < 130; n++) {
+		await new Promise((r) => setTimeout(r, n ? 2000 : 1200)); let r = null; try { r = await P('sub_res', q, 15000); } catch (e) { continue; } // 正在使用的那个：重启那十几秒连不上，接着等
+		if (r.idle) { if (++idle > 10) return { ok: false, why: '' }; } else if (r.busy) idle = 0; else return r;
+	}
+	return { ok: false, why: '' };
+}
+const sbCard = (t, r, i) => { const tot = i ? +i.total || 0 : 0, use = i ? (+i.upload || 0) + (+i.download || 0) : 0, ex = i ? +i.expire || 0 : 0; return [{ ok: 1, t }, r.n != null ? { t: '节点', s: r.n + ' 个' } : null, tot ? { t: '剩余流量', s: B(Math.max(0, tot - use)) } : null, ex ? { t: '到期', s: new Date(ex * 1000).toLocaleDateString('zh-CN') } : null]; };
+async function sbRun(b, k, x) {
+	const r = await kyDo(b, '正在下载节点', () => sbGet(k, x)), y = { k, id: x.id, name: x.name, on: x.on, ed: x.ed };
+	if (!r.ok) {
+		kyCard(b, [{ bad: 1, t: '下载失败', sub: SB_WHY[r.why] || '请查看代理插件的日志' }], [['修改地址', () => kyRun([{ i: 'subadd', y: Object.assign({ fix: 1, url: x.url || x.u0 }, y) }]), 1], r.why === 'empty' || r.why === 'format' ? null : ['重试', () => kyRun([{ i: 'subadd', y: Object.assign({ again: 1, url: x.url || x.u0 }, y) }])]]); return false;
+	}
+	const i = await (k === 'oc' ? P('sub_info', { sid: x.id }, 30000) : P('subx_info', { id: x.id }, 30000)).catch(() => null), use = !x.on && ['使用此订阅', () => kyRun([{ i: 'subuse', y }]), 1];
+	kyCard(b, sbCard(x.ed ? '已更换「' + x.name + '」的订阅地址' : '已添加「' + x.name + '」', r, i && i.ok !== false ? i : null), [use || null]);
+}
+KY_DO.subadd = async function(b, a) {
+	const k = sbKind(); if (k === null) { kyTx(b, '未安装代理插件'); kyChips(b, [kyPage('store')]); return; }
+	if (!k) { const p = pxAct(); kyTx(b, '在「' + p.name + '」的页面中添加订阅'); kyChips(b, [PX_LUCI[p.id] ? ['打开 ' + p.name, () => go('k:' + PX_LUCI[p.id]), 1] : null]); return; }
+	const y = a.y; if (y && y.again) return sbRun(b, k, { id: y.id, name: y.name, on: y.on, ed: y.ed, u0: y.url }); // 地址已经存过了，不再存一次
+	const L = await sbList(k); let x = y && y.go ? { ed: y.ed, id: y.id, name: y.name, url: y.url, on: y.on } : y ? { ed: 1, id: y.id, name: y.name, url: y.url, on: y.on } : { url: SB.u || '' }; SB.u = '';
+	if (a.ed && !y) {
+		if (!L.l.length) { kyTx(b, '暂无订阅'); kyChips(b, [['添加订阅', () => kyRun([{ i: 'subadd' }]), 1]]); return; }
+		const s = L.l.length === 1 ? L.l[0] : await kyAsk(b, '选择要更换的订阅', L.l.slice(0, 12).map((z) => [z.name, z])); if (!s) { kyTx(b, '已取消'); return false; }
+		x = { ed: 1, id: s.id, name: s.name, on: s.on && L.run, url: x.url };
+	}
+	const v = await sbForm(k, x, L.l.map((s) => s.name).concat(L.names || [])); if (!v) { kyTx(b, '已取消'); const d = SB.d; SB.d = null; if (d) kyChips(b, [['继续填写', () => kyRun([{ i: 'subadd', y: Object.assign({ go: 1, ed0: y ? y.ed : x.ed }, d) }])]]); return false; }
+	return sbRun(b, k, Object.assign(x, v, { ed: y ? (y.go ? y.ed0 : y.ed) : x.ed }));
+};
+KY_DO.subed = (b, a) => KY_DO.subadd(b, Object.assign({}, a, { ed: 1 }));
+KY_DO.subuse = async function(b, a) {
+	const y = a.y; if (!y) return kyTx(b, '没有上一件可以改'); const nk = y.k === 'nk' ? await P('nk_get') : null, run = !nk || !!nk.running;
+	if (!(await kyOk(b, '切换到「' + y.name + '」', run ? SB_CUT : 'Nikki 未运行\n下次启动时使用', '切换'))) return false;
+	await kyDo(b, '正在切换', async () => {
+		if (nk) await P('nk_use', { kind: 'sub', id: y.id, restart: run }); else await P('cfg_switch', { name: y.name + '.yaml' }); S.state = null; if (!run) return;
+		await new Promise((r) => setTimeout(r, 5000)); for (let n = 0; n < 25; n++) { try { const o = await P('overview', {}, 8000), j = nk ? {} : (await P('jobs', {}, 8000)).jobs || {}; if (o.clash && o.clash.running && !j.service) return; } catch (e) {} await new Promise((r) => setTimeout(r, 2500)); }
+	});
+	kyCard(b, [{ ok: 1, t: '已切换到「' + y.name + '」' }], [kyCan('delay') ? ['测试节点延迟', () => kyRun([{ i: 'delay' }])] : null]);
+};
+/* 直接把订阅地址打进来的：地址先收着给表单用，对话里显示「订阅地址已隐藏」 */
+const SB = { u: '', d: null }, SB_HID = '（订阅地址已隐藏）', SB_URL = /[a-z][a-z\d+.-]*:\/\/[^\s，。；、]+/i;
+function sbHear(text) { // 回 { t 显示的, r 听成什么 }；不是在说订阅的回 null
+	const m = SB_URL.exec(text); if (!m || !axOwn() || KY.pend || KY.busy) return null; const q = qrKind(m[0]), t = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+	const p = t ? kgParse(t, kyCtx()).acts[0] || {} : {}, i = p.i === 'subed' || p.i === 'subadd' ? p.i : !t && q.k === 'sub' ? 'subadd' : ''; if (!i || !/^https?:/i.test(q.u || '')) return null;
+	SB.u = q.u; return { t: (t || '添加订阅') + ' ' + SB_HID, i };
+}
+const sbHide = (t) => t.replace(/[a-z][a-z\d+.-]*:\/\/[^\s，。；、]+/gi, (u) => (qrKind(u).k === 'sub' || qrKind(u).k === 'node' ? SB_HID : u));
 /* ---------- 6.7 自己排布局（用户 12/24 定，效果图在内部仓库 design/layout-1224/）----------
    现在是什么样在 30-core.js 的 LY；这里管：把卡片放到该在的地方、「调整布局」弹窗、跟かぐや说一句就改、深色浅色。
    只动先后和藏不藏，不复制卡片（id 只有一个）；更新、到期、连不上那几条和菜单里的「系统操作」藏不了 */

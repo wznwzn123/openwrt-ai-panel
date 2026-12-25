@@ -8,7 +8,7 @@ async function kyRun(acts, b0) {
 			const a = JSON.parse(JSON.stringify(acts[i]));
 			try {
 				if (KY.stop) { bad = true; break; }
-				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅主账号可以使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
+				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅限主账号使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
 				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
 				kiRan(a);
@@ -44,7 +44,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'reboot']], ['改面板', ['lay', 'look']]];
+	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'subadd', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点按一句开始 换种说法也可以'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return kySayB(s, s); })); } });
 	kyAdd(b, axEl('kyh', '可撤销')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -52,7 +52,8 @@ function kyHelp(b) {
 const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.length > 3 && s.length < 60; };
 // 说一句。回 false = 交给 AI
 async function kyHear(text) {
-	await kyLoad(); const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
+	await kyLoad(); const sb = sbHear(text); if (sb) { kyMe(sb.t); kyRun([{ i: sb.i }]); return true; } // 带着订阅地址的：不交给 AI，对话里不显示地址（42-kysub.js）
+	const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
 		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));

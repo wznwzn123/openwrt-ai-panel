@@ -35,7 +35,7 @@ const tkL = (e) => { // 分行的字：页面没显示着也要分得开，所�
 	const c = e.cloneNode(true); c.querySelectorAll('button,svg').forEach((x) => x.remove()); c.querySelectorAll('li').forEach((x) => x.prepend(x.dataset.n ? x.dataset.n + '. ' : '- ')); c.querySelectorAll('b').forEach((x) => { if (x.closest('p,li')) x.textContent = '**' + x.textContent + '**'; });
 	c.querySelectorAll('br,p,li,h4,div,small').forEach((x) => x.after('\n')); return c.textContent.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
 };
-const tkHide = (t) => t.replace(/(密码|口令|password|passwd)((?:是|为|改成|设成|换成|改为|设为|[：:=*` "「“])*)([!-~]{4,})/gi, '$1$2' + TK_SEC);
+const tkHide = (t) => sbHide(t).replace(/(密码|口令|password|passwd)((?:是|为|改成|设成|换成|改为|设为|[：:=*` "「“])*)([!-~]{4,})/gi, '$1$2' + TK_SEC);
 function tkOne(e) {
 	const c = e.classList, has = (x) => c.contains(x), q = (s) => e.querySelector(s); if (has('kygo')) return null;
 	if (has('kysay')) return { s: tkHide(tkL(e)) };

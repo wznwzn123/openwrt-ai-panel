@@ -39,7 +39,7 @@ P.subx_info = function(a) {
 	if (!s) die('订阅不存在');
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.ua), shq(s.url)));
 	let m = match(lc(r.out ?? ''), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '服务商未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) { let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/); if (p) o[p[1]] = +p[2]; }
 	return o;
@@ -101,7 +101,7 @@ P.sub_remind = function() {
 		if (!length(key)) { if (w[x.key]) { delete w[x.key]; ch = true; } continue; }
 		if (w[x.key] == key) continue;
 		w[x.key] = key; ch = true;
-		let title = '机场订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量已用完' : '即将用完') : exp <= now ? '已到期' : '即将到期');
+		let title = '订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量已用完' : '即将用完') : exp <= now ? '已到期' : '即将到期');
 		try { sh(sprintf('%s/cmcp-notify warn sub %s %s %s >/dev/null 2>&1', SBIN, shq(title), shq(join(' ', msg) + ' 流量用完或到期后所有节点无法连接 请及时续费'), shq('subwarn-' + x.key))); } catch (e) {}
 		push(sent, x.key);
 	}

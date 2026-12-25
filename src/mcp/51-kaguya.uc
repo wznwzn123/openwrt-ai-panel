@@ -121,3 +121,34 @@ P.kg_faq = function(a) {
 	if (type(o) != 'object' || type(o.items) != 'array' || !length(o.v ?? '')) return { none: true };
 	return a?.v && a.v == o.v ? { v: o.v, same: true } : o;
 };
+/* 6.7 第 33 项（用户 12/26 定）：对她说「添加订阅」「更换订阅地址」，下载完接话要知道成没成、几个节点、为什么失败。
+   OpenClash 看它自己的日志，只看这一次开始以后的（sub_update 回的 o、t）；Nikki 看它写回的 success。why：net 打不开、empty 没有节点、format 格式不支持 */
+function kgy_nodes(f) { // 只数 proxies 下面那一层；节点放在 proxy-providers 里的数不出来，回 null
+	let o = split(trim(sh('awk ' + shq('/^proxies:[ \\t]*[[]?[ \\t]*[]]?[ \\t\\r]*$/{f=1;s=1;next} /^proxy-providers:/{v=1} /^[^ \\t#\\r-]/{f=0} f&&/^[ \\t]*-/{i=index($0,"-");if(!d)d=i;if(i==d)n++} END{print s+0,v+0,n+0}') + ' ' + shq(f)).out ?? ''), ' ');
+	return o[0] == '1' && (+o[2] > 0 || o[1] != '1') ? +o[2] : null;
+}
+P.sub_res = function(a) {
+	if (ROLE != 'owner') die('仅限主账号使用');
+	if (a?.id) {
+		nk_need();
+		let id = nk_id(a.id), s = nk_sec(id), f = NK_SUBS + '/' + id + '.yaml';
+		if (s?.['.type'] != 'subscription') die('订阅不存在');
+		if (sx_busy()) return { busy: true };
+		if (!stat(f) || s.success == '0') return { ok: false, why: 'net' };
+		let n = kgy_nodes(f);
+		return n === 0 ? { ok: false, why: 'empty' } : { ok: true, n };
+	}
+	let nm = '' + (a?.name ?? ''), f = '/etc/openclash/config/' + nm + '.yaml';
+	if (getenv('CMCP_OC_CFG')) f = getenv('CMCP_OC_CFG') + '/' + nm + '.yaml';
+	if (!length(nm) || length(nm) > 80 || match(nm, /[\/\r\n]/)) die('订阅不存在');
+	if (oc_jobs().sub) return { busy: true };
+	let st = stat(OC_LOG), o = +(a?.o ?? 0) || 0, l = '';
+	if (st) l = sh(sprintf('tail -c +%d %s | tail -n 200', st.size >= o ? o + 1 : 1, shq(OC_LOG))).out ?? ''; // 日志比记下的短：中间重新开始过，从头看
+	let done = index(l, '【' + nm + '】Update Successful') >= 0 || index(l, '【' + nm + '】No Change') >= 0, bad = index(l, '【' + nm + '】Update Error') >= 0, F = stat(f);
+	if (!done && !bad && F && +(a?.t ?? 0) > 0 && F.mtime >= +a.t) done = true;
+	if (done && F) { let n = kgy_nodes(f); return n === 0 ? { ok: false, why: 'empty' } : { ok: true, n }; }
+	if (!bad && !done) return { busy: true, idle: true }; // 还没开始，或者看不出来：面板等 20 秒还这样就当失败
+	// 直连再试一次也会写原因，以最后写的为准
+	let y = rindex(l, 'Has No Proxy Field'), z = rindex(l, 'Format Validation Failed'), x = rindex(l, 'Subscribed Failed');
+	return { ok: false, why: y > z && y > x ? 'empty' : z > x ? 'format' : 'net' };
+};

@@ -52,6 +52,19 @@ try {
 		const old = Date.now() / 1000 - 90000; fs.utimesSync(E + '/faq.json', old, old); mode = '500'; r = await P('kg_faq', {}); ok('常见问题：官网出错用上次的', r.items && r.items.length === 30 && hits === 2, r); r = await P('kg_faq', {}); ok('常见问题：刚失败过 10 分钟内不再问', r.items && hits === 2, hits);
 		fs.rmSync(E + '/faq.json'); fs.rmSync(E + '/faq.json.fail'); mode = 'html'; r = await P('kg_faq', {}); ok('常见问题：回的不是数据就说没有', r.none === true, r); fs.rmSync(E + '/faq.json.fail'); mode = 'few'; r = await P('kg_faq', {}); ok('常见问题：少得不像样的不用', r.none === true, r); sv.close();
 	}
+	// 添加订阅：下载完她要接话（6.7 第 33 项）。日志照 OpenClash 自己写的样子
+	{
+		const D = E + '/occfg', LG = E + '/oc.log'; fs.mkdirSync(D); process.env.CMCP_OC_CFG = D; process.env.CMCP_OC_LOG = LG; const now = () => Math.floor(Date.now() / 1000), y = (n) => 'proxies:\n' + Array.from({ length: n }, (_, i) => `  - {name: "n${i}", type: ss}\n`).join('') + 'proxy-groups:\n  - name: a\n    proxies:\n      - n0\n';
+		const old = '2026-12-26 02:00:00 【线】Update Error, Please Try Again Later...\n'; fs.writeFileSync(LG, old); const o = Buffer.byteLength(old), t = now() + 5;
+		r = await P('sub_res', { name: '线', o, t }); ok('下载结果：还没开始，上一次的失败不算', r.busy === true && r.idle === true, r);
+		fs.appendFileSync(LG, 'Start Updating Config File【线】...\nConfig File【线】Subscribed Failed, Trying to Download Without Agent...\n【线】Update Error, Please Try Again Later...\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：打不开', r.ok === false && r.why === 'net', r);
+		fs.writeFileSync(LG, old + 'Config File【线】Subscribed Failed, Trying to Download Without Agent...\nUpdated Config【线】Has No Proxy Field, Update Exit...\n【线】Update Error\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：没有节点', r.why === 'empty', r);
+		fs.writeFileSync(LG, old + 'Updated Config【线】Has No Proxy Field, Trying To Download Without Agent...\nConfig File Format Validation Failed...\n【线】Update Error\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：格式不支持，以最后写的为准', r.why === 'format', r);
+		fs.writeFileSync(D + '/线.yaml', y(28)); fs.writeFileSync(LG, old + 'Config File【线】Download Successful, Start To Create...\nConfig File【线】Update Successful!\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：成功，数出 28 个节点', r.ok === true && r.n === 28, r);
+		fs.writeFileSync(D + '/线.yaml', 'proxies: []\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：文件里一个都没有也算失败', r.why === 'empty', r); fs.writeFileSync(D + '/线.yaml', 'proxy-providers:\n  a:\n    url: x\nproxies:\n'); r = await P('sub_res', { name: '线', o, t }); ok('下载结果：节点在别处，不写几个', r.ok === true && r.n == null, r);
+		fs.writeFileSync(D + '/线.yaml', y(3)); fs.writeFileSync(LG, '短\n'); r = await P('sub_res', { name: '线', o: 5000, t: now() - 100 }); ok('下载结果：重启时日志重新开始过，看文件是不是新的', r.ok === true && r.n === 3, r); r = await P('sub_res', { name: '线', o: 5000, t: now() + 100 }); ok('下载结果：文件是以前的不算', r.idle === true, r);
+		for (const n of ['../../etc/passwd', '', 'a\nb']) { r = await P('sub_res', { name: n, o, t }); ok('下载结果：怪名字不收 ' + JSON.stringify(n), /订阅不存在/.test(r.err || ''), r); }
+	}
 } catch (e) { ok('中途出错', false, e.stack); }
 fs.rmSync(E, { recursive: true, force: true }); try { fs.rmSync('/tmp/cmcp_sudo.json'); } catch (e) {}
 const bad = results.filter((x) => !x[1]); for (const b of bad) console.log('✗ ' + b[0], JSON.stringify(b[2] || '').slice(0, 500)); console.log(`かぐや（路由器）：${results.length - bad.length}/${results.length} 通过`); process.exit(bad.length ? 1 : 0);

@@ -38,7 +38,7 @@ async function loadNkSub() {
 		]);
 		if (act === 'flow') return busy(null, async () => {
 			const r = await P('subx_info', { id: s.id }, 30000);
-			card.querySelector('[data-flow]').innerHTML = r.ok ? subInfoHtml(r) : `<div class="muted">${esc(r.msg || '机场未提供流量信息')}</div>`;
+			card.querySelector('[data-flow]').innerHTML = r.ok ? subInfoHtml(r) : `<div class="muted">${esc(r.msg || '服务商未提供流量信息')}</div>`;
 		});
 		if (act === 'view') return editFile('nk_sub', s.id + '.yaml', false, { title: s.name, after: () => refresh(true) });
 		if (act === 'ed') return nkSubEdit(s);
@@ -52,7 +52,7 @@ async function loadNkSub() {
 async function nkSubEdit(s, pre) { // pre：先填好的（扫订阅码来的）
 	const ua = s && s.ua && !NK_UA.includes(s.ua) ? [s.ua, ...NK_UA] : NK_UA;
 	const v = await modal(`<div class="sheethead"><h3>${s ? '编辑订阅' : '添加订阅'}</h3><button class="btn sm" data-v="false">取消</button></div>
-		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : (pre && pre.name) || '')}" placeholder="如 我的机场">
+		<label class="lglabel" style="margin-top:0">名字</label><input class="input" data-n maxlength="40" value="${esc(s ? s.name : (pre && pre.name) || '')}" placeholder="如 我的订阅">
 		<label class="lglabel">订阅地址</label><input class="input" data-u inputmode="url" autocapitalize="off" spellcheck="false" value="${esc((!s && pre && pre.url) || '')}" placeholder="${s ? '留空表示不修改' : 'https://'}">
 		<label class="lglabel">User-Agent</label><select class="input" data-a>${ua.map((x) => `<option${(s ? s.ua || 'clash.meta' : 'clash.meta') === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn primary" data-ok>${s ? '保存' : '添加并下载'}</button></div>`,

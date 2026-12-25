@@ -52,7 +52,7 @@ async function subxUpdate(btn) {
 const subMD = (t) => { const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function subFlowLine(x) {
 	const i = x.i;
-	if (!i) return { n: x.name, t: x.err || '机场未提供流量信息', warn: false };
+	if (!i) return { n: x.name, t: x.err || '服务商未提供流量信息', warn: false };
 	const used = (i.upload || 0) + (i.download || 0), total = i.total || 0, left = Math.max(0, total - used);
 	const days = i.expire ? Math.floor((i.expire * 1000 - Date.now()) / 86400000) : null;
 	const exp = i.expire ? (days < 0 ? ' 已过期' : ` ${subMD(i.expire)} 到期`) : '';
@@ -114,7 +114,7 @@ $('subList').addEventListener('click', async (e) => {
 	if (act === 'flow') return busy(null, async () => {
 		delete subCache[s.sid];
 		const i = await subInfo(s.sid);
-		card.querySelector('[data-flow]').innerHTML = i ? subInfoHtml(i) : '<div class="muted">机场未提供流量信息</div>';
+		card.querySelector('[data-flow]').innerHTML = i ? subInfoHtml(i) : '<div class="muted">服务商未提供流量信息</div>';
 	});
 	if (act === 'ed') return editSub(s);
 	if (act === 'use') {

@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.227cb5ee580f6b87.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.898045986782e8a2.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1560,11 +1560,13 @@ P.oc_sec = function(a) {
 	return { ok: true, sid, removed };
 };
 
+const OC_LOG = getenv('CMCP_OC_LOG') || '/tmp/openclash.log';
 P.sub_update = function(a) {
 	if (oc_jobs().sub) die('已有订阅正在更新 请稍候');
 	writefile('/tmp/cmcp_submanual', '');
+	let o = { ok: true, t: time(), o: stat(OC_LOG)?.size ?? 0 }; // 6.7 第 33 项：从这里往后的日志才是这一次的（sub_res）
 	bg(sprintf('%s/openclash.sh %s', OC_SH, a.name ? shq(a.name) : ''));
-	return { ok: true };
+	return o;
 };
 
 P.sub_info = function(a) {
@@ -1573,7 +1575,7 @@ P.sub_info = function(a) {
 	let url = trim(split(s.address, '\n')[0]);
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.sub_ua || 'clash.meta'), shq(url)));
 	let m = match(lc(r.out), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '服务商未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) {
 		let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/);
@@ -10762,7 +10764,7 @@ P.subx_info = function(a) {
 	if (!s) die('订阅不存在');
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.ua), shq(s.url)));
 	let m = match(lc(r.out ?? ''), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '服务商未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) { let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/); if (p) o[p[1]] = +p[2]; }
 	return o;
@@ -10824,7 +10826,7 @@ P.sub_remind = function() {
 		if (!length(key)) { if (w[x.key]) { delete w[x.key]; ch = true; } continue; }
 		if (w[x.key] == key) continue;
 		w[x.key] = key; ch = true;
-		let title = '机场订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量已用完' : '即将用完') : exp <= now ? '已到期' : '即将到期');
+		let title = '订阅「' + x.name + '」' + (low ? (total - used <= 0 ? '流量已用完' : '即将用完') : exp <= now ? '已到期' : '即将到期');
 		try { sh(sprintf('%s/cmcp-notify warn sub %s %s %s >/dev/null 2>&1', SBIN, shq(title), shq(join(' ', msg) + ' 流量用完或到期后所有节点无法连接 请及时续费'), shq('subwarn-' + x.key))); } catch (e) {}
 		push(sent, x.key);
 	}
@@ -12920,6 +12922,37 @@ P.kg_faq = function(a) {
 	o = cmcp_readj(KGY_FAQ, null);
 	if (type(o) != 'object' || type(o.items) != 'array' || !length(o.v ?? '')) return { none: true };
 	return a?.v && a.v == o.v ? { v: o.v, same: true } : o;
+};
+/* 6.7 第 33 项（用户 12/26 定）：对她说「添加订阅」「更换订阅地址」，下载完接话要知道成没成、几个节点、为什么失败。
+   OpenClash 看它自己的日志，只看这一次开始以后的（sub_update 回的 o、t）；Nikki 看它写回的 success。why：net 打不开、empty 没有节点、format 格式不支持 */
+function kgy_nodes(f) { // 只数 proxies 下面那一层；节点放在 proxy-providers 里的数不出来，回 null
+	let o = split(trim(sh('awk ' + shq('/^proxies:[ \\t]*[[]?[ \\t]*[]]?[ \\t\\r]*$/{f=1;s=1;next} /^proxy-providers:/{v=1} /^[^ \\t#\\r-]/{f=0} f&&/^[ \\t]*-/{i=index($0,"-");if(!d)d=i;if(i==d)n++} END{print s+0,v+0,n+0}') + ' ' + shq(f)).out ?? ''), ' ');
+	return o[0] == '1' && (+o[2] > 0 || o[1] != '1') ? +o[2] : null;
+}
+P.sub_res = function(a) {
+	if (ROLE != 'owner') die('仅限主账号使用');
+	if (a?.id) {
+		nk_need();
+		let id = nk_id(a.id), s = nk_sec(id), f = NK_SUBS + '/' + id + '.yaml';
+		if (s?.['.type'] != 'subscription') die('订阅不存在');
+		if (sx_busy()) return { busy: true };
+		if (!stat(f) || s.success == '0') return { ok: false, why: 'net' };
+		let n = kgy_nodes(f);
+		return n === 0 ? { ok: false, why: 'empty' } : { ok: true, n };
+	}
+	let nm = '' + (a?.name ?? ''), f = '/etc/openclash/config/' + nm + '.yaml';
+	if (getenv('CMCP_OC_CFG')) f = getenv('CMCP_OC_CFG') + '/' + nm + '.yaml';
+	if (!length(nm) || length(nm) > 80 || match(nm, /[\/\r\n]/)) die('订阅不存在');
+	if (oc_jobs().sub) return { busy: true };
+	let st = stat(OC_LOG), o = +(a?.o ?? 0) || 0, l = '';
+	if (st) l = sh(sprintf('tail -c +%d %s | tail -n 200', st.size >= o ? o + 1 : 1, shq(OC_LOG))).out ?? ''; // 日志比记下的短：中间重新开始过，从头看
+	let done = index(l, '【' + nm + '】Update Successful') >= 0 || index(l, '【' + nm + '】No Change') >= 0, bad = index(l, '【' + nm + '】Update Error') >= 0, F = stat(f);
+	if (!done && !bad && F && +(a?.t ?? 0) > 0 && F.mtime >= +a.t) done = true;
+	if (done && F) { let n = kgy_nodes(f); return n === 0 ? { ok: false, why: 'empty' } : { ok: true, n }; }
+	if (!bad && !done) return { busy: true, idle: true }; // 还没开始，或者看不出来：面板等 20 秒还这样就当失败
+	// 直连再试一次也会写原因，以最后写的为准
+	let y = rindex(l, 'Has No Proxy Field'), z = rindex(l, 'Format Validation Failed'), x = rindex(l, 'Subscribed Failed');
+	return { ok: false, why: y > z && y > x ? 'empty' : z > x ? 'format' : 'net' };
 };
 /* ---------------- 6.7 面板布局：首页、概览的卡片和左边菜单怎么排（用户 12/24 定，说话能改、手动也能改）----------------
  * 每个人一份，存 layout.json：{ who: "账号,账号", u: { 账号: { main, home, hide, pin, nhide, at, v } } }

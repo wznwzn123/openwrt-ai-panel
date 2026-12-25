@@ -42,7 +42,7 @@ function aswHTML() {
 		const nxt = d.subbad ? '订阅' + (d.subbad === 'traffic' ? '流量已用完' : '已到期') + ' 当前节点失效时也<b>不会自动切换</b>'
 			: !d.node ? '当前选择的是策略组 自动切换不会更改'
 			: d.pick ? `当前节点失效时切换到${d.pick.why ? (d.pick.tier === 3 ? '<b>' + esc(d.pick.why) + '</b>' : esc(d.pick.why)) : d.same ? '同地区' : '<b>其他地区</b>'}的「${esc(d.pick.n)}」（${d.pick.d} ms） 原节点恢复 10 分钟后自动切回`
-			: '<b>其他节点均无法连接</b> 届时推送提醒检查机场';
+			: '<b>其他节点均无法连接</b> 届时推送提醒检查服务商';
 		dry = `<div class="notice auntc${d.node && !d.pick ? ' w' : ''}">${cur}<br>${nxt}<span class="audry">共测试 ${d.tested} 个节点 ${d.ok} 个可用</span></div>`;
 	}
 	const fmt = (t) => { const x = new Date(t * 1000), n = new Date(); return (x.toDateString() === n.toDateString() ? '今天' : x.toDateString() === new Date(n - 864e5).toDateString() ? '昨天' : (x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日') + ' ' + hm(t * 1000); };

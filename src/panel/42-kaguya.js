@@ -8,7 +8,7 @@ const KY_MOON = '<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path
 const KY = { l: [], fn: {}, fi: 0, did: [], hist: [], last: null, pend: null, cfg: { say: [], first: true, ai: true, cmds: {} }, img: '', devs: [], groups: [], busy: false, stop: false, at: 0, home: null, todo: null, redo: null, note: [] };
 const kyFar = () => Math.floor(Date.now() / 1000) + 10 * 365 * 86400;
 // 这件事要哪个权限（跟路由器 FAM_GROUPS 一样；没写的谁都能看）
-const KY_PM = { devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent' };
+const KY_PM = { subadd: 'owner', subed: 'owner', subuse: 'owner', devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent' };
 const KY_PN = { usage: '上网统计', net: '完全控制', speed: '测速', node: '切换节点', parent: '家长控制', proxy: '代理设置', sys: '系统操作' };
 const kyCan = (i) => !KY_PM[i] || canPerm(KY_PM[i]);
 const kyAi = () => axOwn() && KY.cfg.ai !== false && !!(AX.d && AX.d.cur); // 听不懂的有没有 AI 可以交
@@ -282,7 +282,7 @@ const KY_DO = {
 			const L = await P('subx_list'); return Promise.all((L.subs || []).slice(0, 4).map((x) => P('subx_info', { id: x.id }, 30000).then((i) => ({ n: x.name, i }), () => ({ n: x.name }))));
 		});
 		if (!l.length) return kyTx(b, '还没有订阅');
-		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩余 ' + B(Math.max(0, tot - use)) : '机场未提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
+		kyCard(b, l.map((x) => { const i = x.i || {}, tot = +i.total, use = (+i.upload || 0) + (+i.download || 0), ex = +i.expire; return { t: x.n, sub: ex ? (ex * 1000 < Date.now() ? '已经到期' : new Date(ex * 1000).toLocaleDateString('zh-CN') + ' 到期') : '', s: tot ? '剩余 ' + B(Math.max(0, tot - use)) : '服务商未提供' }; }), [kyCan('sub') ? ['更新订阅', () => kyRun([{ i: 'sub' }])] : null]);
 	},
 	async todo(b) { const l = await kyDo(b, '正在查看', kyTodo); if (!l.length) return kyTx(b, '没有要处理的'); l.slice(0, 4).forEach((x) => kyCard(b, [{ t: x.t, sub: x.s }], [[x.b, x.f, 1]])); },
 	/* 测 */
@@ -479,7 +479,7 @@ async function kyWhy(b, a) {
 		if (g && !dl) {
 			if (!canPerm('node')) return end('现在的节点「' + now + '」连不上', [{ bad: 1, t: now, s: '无法连接' }]);
 			const l = await st('测试其他节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); return kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay); }); F.push('别的节点：' + (l.length ? l.slice(0, 5).map((n) => n.name + ' ' + n.delay + ' 毫秒').join('，') : '全都不通'));
-			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者机场出了问题', [{ bad: 1, t: '节点', s: '全部无法连接' }], [['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
+			if (!l.length) return end('所有节点都连不上，多半是订阅到期、流量用完，或者服务商出了问题', [{ bad: 1, t: '节点', s: '全部无法连接' }], [['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }]), 1], R('更新订阅', [{ i: 'sub' }])]);
 			return end('现在的节点「' + now + '」连不上，「' + l[0].name + '」是通的', [{ bad: 1, t: now, s: '连不上' }, { ok: 1, t: l[0].name, s: l[0].delay + ' 毫秒' }], [R('切换', [{ i: 'tonode', node: l[0].name }], 1)]);
 		}
 		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站拒绝访问' : '无法打开' }], [R('更换地区', [{ i: 'tonode' }], 1), kyGo('单独设置节点', 'split')]);

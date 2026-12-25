@@ -69,11 +69,13 @@ P.oc_sec = function(a) {
 	return { ok: true, sid, removed };
 };
 
+const OC_LOG = getenv('CMCP_OC_LOG') || '/tmp/openclash.log';
 P.sub_update = function(a) {
 	if (oc_jobs().sub) die('已有订阅正在更新 请稍候');
 	writefile('/tmp/cmcp_submanual', '');
+	let o = { ok: true, t: time(), o: stat(OC_LOG)?.size ?? 0 }; // 6.7 第 33 项：从这里往后的日志才是这一次的（sub_res）
 	bg(sprintf('%s/openclash.sh %s', OC_SH, a.name ? shq(a.name) : ''));
-	return { ok: true };
+	return o;
 };
 
 P.sub_info = function(a) {
@@ -82,7 +84,7 @@ P.sub_info = function(a) {
 	let url = trim(split(s.address, '\n')[0]);
 	let r = sh(sprintf('curl -sS -L -m 12 -o /dev/null -D - -A %s %s', shq(s.sub_ua || 'clash.meta'), shq(url)));
 	let m = match(lc(r.out), /subscription-userinfo:[ \t]*([^\r\n]+)/);
-	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '机场未提供流量信息' };
+	if (!m) return { ok: false, msg: r.code != 0 ? '订阅地址连接失败' : '服务商未提供流量信息' };
 	let o = { ok: true };
 	for (let kv in split(m[1], ';')) {
 		let p = match(trim(kv), /^([a-z]+)=([0-9.e+]+)/);
