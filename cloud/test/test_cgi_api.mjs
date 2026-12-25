@@ -186,6 +186,7 @@ try {
 	r = await api('POST', 'reboot', K2); L = (await panel('ai_asks')).result;
 	const A2 = L.list.find((x) => x.k === 'api' && x.st === 'wait'); await panel('ai_answer', { id: A2.id, ok: false });
 	ok('点拒绝：不执行，记下来', (await panel('ai_asks')).result.list.find((x) => x.id === A2.id).st === 'no' && (await panel('api_get')).result.log.some((x) => /拒绝了 重启路由器/.test(x.m)));
+	r = await api('POST', 'reboot', K2); ok('刚拒绝过：10 分钟内不再推送', r.st === 403 && /10 分钟后/.test(r.j.error), r.raw);
 	await api('POST', 'proxy_stop', K2); const A3 = (await panel('ai_asks')).result.list.find((x) => x.k === 'api' && x.st === 'wait');
 	await panel('api_set', { id: ID2, ctl: false });
 	r = await panel('ai_answer', { id: A3.id, ok: true }); ok('等的时候改成仅查看：点了允许也不做', /未执行/.test(err(r)), JSON.stringify(r));
@@ -225,6 +226,10 @@ try {
 	const J = JSON.parse(rd(E + '/api.json')); J[ID2].uid = 'olduser'; fs.writeFileSync(E + '/api.json', JSON.stringify(J));
 	fs.writeFileSync('/tmp/cmcp_fam.json', JSON.stringify({ ok: true, owner: 'newowner', subs: {} }));
 	r = await api('GET', 'speed', K2); ok('换了主账号：以前的主账号建的密钥不认', r.st === 401 && /更换主账号/.test(r.j.error), r.raw);
+	fs.writeFileSync('/tmp/cmcp_fam.json', JSON.stringify({ ok: true, owner: 'olduser', subs: {}, kick: { olduser: Date.now() + 5000 } }));
+	r = await api('GET', 'speed', K2); ok('官网「退出所有设备」：之前建的密钥不认', r.st === 401 && /退出所有设备/.test(r.j.error), r.raw);
+	fs.writeFileSync('/tmp/cmcp_fam.json', JSON.stringify({ ok: true, owner: 'olduser', subs: {}, kick: { olduser: Date.now() - 86400e3 } }));
+	ok('退出以后新建的照常用', (await api('GET', 'speed', K2)).st === 200);
 	fs.rmSync('/tmp/cmcp_fam.json'); fs.rmSync(E + '/hub.conf');
 	// ---- 纯面板版也能用 ----
 	conf({ ai: false }); ok('纯面板版也能用', (await api('GET', 'speed', K2)).st === 200); conf({});

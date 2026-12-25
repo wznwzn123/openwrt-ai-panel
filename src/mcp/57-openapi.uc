@@ -239,8 +239,8 @@ OA_RUN.traffic = () => {
 	return { counting: !!h.counting, down: h.dl ?? 0, up: h.ul ?? 0, devices: slice(sort(l, (x, y) => y.down + y.up - x.down - x.up), 0, 50) };
 };
 OA_RUN.outages = () => {
-	let t = time() - 7 * 86400, l = filter(P.wd({ limit: 300 })?.events ?? [], (e) => e.lvl == 'err' && +e.t > t);
-	return { days: 7, count: length(l), list: map(slice(l, 0, 50), (e) => ({ t: +e.t, time: oa_when(+e.t), kind: e.kind ?? null, msg: '' + (e.msg ?? '') })) };
+	let t = time() - 7 * 86400, l = filter(P.wd({ limit: 300 })?.events ?? [], (e) => e.lvl == 'err' && +e.t > t && (e.kind in ['wan', 'net', 'dns', 'clash', 'boot']));
+	return { days: 7, count: length(l), list: map(slice(l, 0, 50), (e) => ({ t: +e.t, time: oa_when(+e.t), kind: e.kind ?? null, msg: replace('' + (e.msg ?? ''), /[ ]?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+[ ]?/g, '') })) };
 };
 OA_RUN.proxy = () => oa_proxy();
 OA_RUN.nodes = () => oa_nodes();
@@ -303,6 +303,8 @@ function oa_ask(kid, key, cmd) {
 	let o = ai_read(), c = OA_CMDS[cmd], now = time();
 	for (let y in o.list) if (y.k == 'api' && y.kid == kid && y.name == 'api:' + cmd && y.st == 'wait') return [202, { ok: true, wait: true, msg: '正在等待手机上允许' }];
 	if (length(filter(o.list, (y) => y.k == 'api' && y.kid == kid && y.st == 'wait')) >= 3 || length(filter(o.list, (y) => y.st == 'wait')) >= 10) return [429, { ok: false, error: '等待允许的请求过多 请先在面板中处理' }];
+	// 刚在手机上拒绝过同一件事：10 分钟内不再推送（程序出错反复请求时不会一直弹）
+	for (let y in o.list) if (y.k == 'api' && y.kid == kid && y.name == 'api:' + cmd && y.st == 'no' && now - +(y.ans ?? 0) < 600) return [403, { ok: false, error: '已在手机上拒绝 10 分钟后可再次请求' }];
 	let id = rand_str(10);
 	if (!id) die('路由器生成编号失败 请重试');
 	let x = { id, name: 'api:' + cmd, title: c.t, detail: c.d, at: now, exp: now + AI_TTL, st: 'wait', src: 'api', k: 'api', kid, from: key.name };
@@ -353,8 +355,11 @@ function oa_auth(bk) {
 		return NO;
 	}
 	// 托管版换了主账号：以前的主账号建的密钥不再认
-	let ow = is_hosted() ? fam_read()?.owner : null;
+	let fv = is_hosted() ? fam_read() : null, ow = fv?.owner, kk = k.uid ? +(fv?.kick?.[k.uid] ?? 0) : 0;
 	if (ow && k.uid && ow != k.uid) return [401, { ok: false, error: '密钥已失效 路由器已更换主账号' }];
+	// 在官网点了「退出所有设备」：那之前建的密钥也不再认
+	if (kk > 1000000000000) kk /= 1000;
+	if (kk && (k.at ?? 0) <= kk) return [401, { ok: false, error: '密钥已失效 账号已退出所有设备' }];
 	return { id: p[1], key: k };
 }
 function oa_dec(s) {
