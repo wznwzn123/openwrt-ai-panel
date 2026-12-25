@@ -79,7 +79,7 @@ const state = (page) => page.evaluate(() => {
 		if (ios) await page.evaluate(() => window.__vvSet(0)); else await page.setViewportSize({ width: w, height: 844 });
 		await page.waitForTimeout(500);
 		s = await state(page);
-		ok(T + '键盘收起：恢复（不垫、弹窗回到底部）', !s.kbon && s.kb === '0px' && s.boxBottom > 844 - 40, JSON.stringify(s));
+		ok(T + '键盘收起：恢复（不垫、弹窗回到中间）', !s.kbon && s.kb === '0px' && Math.abs((s.boxTop + s.boxBottom) / 2 - 422) < 14, JSON.stringify(s));
 		// 关掉弹窗：底部导航回来
 		await page.evaluate(() => document.activeElement && document.activeElement.blur());
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(500);

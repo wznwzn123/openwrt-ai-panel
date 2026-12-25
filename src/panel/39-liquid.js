@@ -6,11 +6,11 @@ const LQ = { tap: null, box: null, shut: 0, tt: 0, cx: 0, cy: 0 };
 addEventListener('pointerdown', (e) => {
 	const t = e.target && e.target.closest ? e.target : null; if (!t) return;
 	const el = t.closest('button,a,[role=button],label,.file,.mact') || t;
-	LQ.tap = { el, t: Date.now(), m: el.closest('.modal') };
+	LQ.tap = { el, t: performance.now(), m: el.closest('.modal') };
 }, true);
 // 关弹窗那一下点快了连着两下：第二下不能点到后面那一行（后面可能是「重启路由器」）
 addEventListener('click', (e) => {
-	if (e.isTrusted && LQ.shut && Date.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28 && (e.clientX || e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+	if (e.isTrusted && LQ.shut && performance.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28 && (e.clientX || e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
 	LQ.lx = e.clientX; LQ.ly = e.clientY;
 }, true);
 // 弹簧走到哪：f 快慢（秒），z 越小冲得越多。回 [0–1 的一串]，每 16 毫秒一格
@@ -35,7 +35,7 @@ const lqSee = (r) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < inne
 const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) => c.animate(kf, o)); } catch (e) {} };
 // 从哪长出来：刚点的那一行 / 按钮；点了上一个弹窗里的按钮、那个弹窗正在关，就从它变过来；自己弹出来的从顶上落下来
 function lqFrom(m) {
-	const t = LQ.tap, now = Date.now();
+	const t = LQ.tap, now = performance.now();
 	if (t && now - t.t < 4000 && !(m.classList.contains('compact') && !t.m)) {
 		if (t.m && (!t.m.isConnected || t.m.classList.contains('closing'))) { if (LQ.box && now - LQ.shut < 1500) return { r: LQ.box, el: null, rad: 30, old: 1 }; }
 		else if (t.el.isConnected) { const r = t.el.getBoundingClientRect(); if (lqSee(r)) return { r: lqRect(r), el: t.el, rad: Math.min(parseFloat(getComputedStyle(t.el).borderTopLeftRadius) || 0, r.height / 2) }; }
@@ -65,7 +65,7 @@ function lqDrop(b) {
 }
 // 关：从现在看到的样子缩回原来那里；紧接着出了提示的收进提示胶囊里；原来那一行已经不在的原地缩小淡掉
 function lqClose(m) {
-	const b = m.firstElementChild; LQ.shut = Date.now(); LQ.cx = LQ.lx || 0; LQ.cy = LQ.ly || 0;
+	const b = m.firstElementChild; LQ.shut = performance.now(); LQ.cx = LQ.lx || 0; LQ.cy = LQ.ly || 0;
 	if (!m.classList.contains('lq')) return;
 	if (!lqOk(b)) return lqGone(m);
 	// 半路就关：现在露出来多大，就从多大开始
@@ -80,8 +80,8 @@ function lqClose(m) {
 		else if (f.el && f.el.isConnected && lqSee(f.el.getBoundingClientRect())) G = lqRect(f.el.getBoundingClientRect());
 		else if (f.top) G = f.r;
 		if (!G) { G = { left: A.left + A.width * .06, top: A.top + A.height * .06, width: A.width * .88, height: A.height * .88 }; R = 30; fade = true; }
-		const fr = lqFrames(A, G, 30, R, lqSpring(.3, 1, 270), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
-		b.animate(fr, { duration: 270, easing: 'linear', fill: 'forwards' });
+		const fr = lqFrames(A, G, 30, R, lqSpring(.28, 1, 256), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
+		b.animate(fr, { duration: 256, easing: 'linear', fill: 'forwards' });
 		lqKids(b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
 		// 原来那一行在缩到位时淡回来
 		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }

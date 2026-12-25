@@ -448,7 +448,7 @@ function toast(s, err, act) {
 	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
-	try { LQ.tt = Date.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
+	try { LQ.tt = performance.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
 	toastT = setTimeout(toastHide, dur);
 }
 function toastHide() {
@@ -521,7 +521,7 @@ function modal(html, onMount, opts) {
 			m.classList.add('closing');
 			try { lqClose(m); } catch (e) {} // 缩回点的那一行（39-liquid.js）
 			hsShut(m);
-			setTimeout(() => { m.remove(); popFree(); }, 310);
+			setTimeout(() => { m.remove(); popFree(); }, 285);
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {

@@ -566,6 +566,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 @keyframes tkShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 :root.dark .toast{background:linear-gradient(180deg,#2c2e37,#23252c);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
 .toast.in{animation:toastIn .46s var(--spring) both}
+.toast button{flex:none;margin:-4px -12px -4px 4px;height:34px;padding:0 14px;border:0;border-radius:17px;background:var(--fill);color:var(--text);font:inherit;cursor:pointer}
 .toast.lqt{animation:lqTin .22s .06s both}@keyframes lqTin{from{opacity:0}}
 .toast.re{animation:toastRe .32s var(--spring) both}
 .toast.out{animation:toastOut .26s cubic-bezier(.4,0,1,1) both}
@@ -2614,21 +2615,24 @@ const TIC = {
 	ok: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>',
 	ex: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M12 6.5v7"/><circle class="td" cx="12" cy="17.6" r="1.7"/></svg>'
 };
-function toast(s, err) {
+// act：{ t: '重试', fn } 右边带一个按钮（失败时用），带按钮的多留一会儿
+function toast(s, err, act) {
 	if (err && SVC_POP && /托管服务已?(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
 	s = String(s ?? '');
 	if (err && TOAST_MUTE && s === TOAST_MUTE) return; // 已经弹过「开不了这个功能」的卡片，不再重复提示
 	// 以「…」结尾的是进行中（「正在卸载…」「读取中…」）：转圈，等结果出来再换掉（最多留 20 秒）
 	const busy = !err && /…$/.test(s);
-	const t = $('toast'), dur = busy ? 20000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
+	const t = $('toast'), dur = busy ? 20000 : act ? 7000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
 	const shown = !t.classList.contains('hidden') && !t.classList.contains('out'), wasBusy = shown && t.classList.contains('busy');
 	clearTimeout(toastT); clearTimeout(toastX);
 	t.querySelector('span').textContent = s;
+	const ob = t.querySelector('button'); if (ob) ob.remove();
+	if (act) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = act.t; bt.onclick = (e) => { e.stopPropagation(); toastHide(); act.fn(); }; t.appendChild(bt); }
 	t.querySelector('.tic').innerHTML = busy ? '' : err ? TIC.ex : TIC.ok;
 	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
-	try { LQ.tt = Date.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
+	try { LQ.tt = performance.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
 	toastT = setTimeout(toastHide, dur);
 }
 function toastHide() {
@@ -2639,6 +2643,8 @@ function toastHide() {
 	toastX = setTimeout(() => { t.className = 'toast hidden'; }, 260);
 }
 $('toast').onclick = toastHide;
+// 往上推一下收走
+{ let y = null; const t = $('toast'); t.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; }, { passive: true }); t.addEventListener('touchmove', (e) => { if (y !== null && y - e.touches[0].clientY > 14) { y = null; toastHide(); } }, { passive: true }); }
 /* ---------- 返回（6.0 第 68 项）：手机侧滑、返回键、电脑后退键都回到上一步 ----------
    每打开一页、一个弹窗、侧边栏，就在浏览器历史里记一步；按返回时先关弹窗 / 侧边栏，再回上一页；
    有没保存的修改先问。只有用户点出来的才记（浏览器不认没点过的历史，乱记会让返回直接退出）。 */
@@ -2699,11 +2705,11 @@ function modal(html, onMount, opts) {
 			m.classList.add('closing');
 			try { lqClose(m); } catch (e) {} // 缩回点的那一行（39-liquid.js）
 			hsShut(m);
-			setTimeout(() => { m.remove(); popFree(); }, 310);
+			setTimeout(() => { m.remove(); popFree(); }, 285);
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {
-			if (e.target === m) return m.dataset.lock ? null : close(null);
+			if (e.target === m) return m.dataset.lock ? null : m.dataset.typed ? lqNudge(m) : close(null);
 			const b = e.target.closest('[data-v]');
 			if (b) close(b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v);
 		});
@@ -6093,11 +6099,11 @@ const LQ = { tap: null, box: null, shut: 0, tt: 0, cx: 0, cy: 0 };
 addEventListener('pointerdown', (e) => {
 	const t = e.target && e.target.closest ? e.target : null; if (!t) return;
 	const el = t.closest('button,a,[role=button],label,.file,.mact') || t;
-	LQ.tap = { el, t: Date.now(), m: el.closest('.modal') };
+	LQ.tap = { el, t: performance.now(), m: el.closest('.modal') };
 }, true);
 // 关弹窗那一下点快了连着两下：第二下不能点到后面那一行（后面可能是「重启路由器」）
 addEventListener('click', (e) => {
-	if (e.isTrusted && LQ.shut && Date.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28 && (e.clientX || e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+	if (e.isTrusted && LQ.shut && performance.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28 && (e.clientX || e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
 	LQ.lx = e.clientX; LQ.ly = e.clientY;
 }, true);
 // 弹簧走到哪：f 快慢（秒），z 越小冲得越多。回 [0–1 的一串]，每 16 毫秒一格
@@ -6122,7 +6128,7 @@ const lqSee = (r) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < inne
 const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) => c.animate(kf, o)); } catch (e) {} };
 // 从哪长出来：刚点的那一行 / 按钮；点了上一个弹窗里的按钮、那个弹窗正在关，就从它变过来；自己弹出来的从顶上落下来
 function lqFrom(m) {
-	const t = LQ.tap, now = Date.now();
+	const t = LQ.tap, now = performance.now();
 	if (t && now - t.t < 4000 && !(m.classList.contains('compact') && !t.m)) {
 		if (t.m && (!t.m.isConnected || t.m.classList.contains('closing'))) { if (LQ.box && now - LQ.shut < 1500) return { r: LQ.box, el: null, rad: 30, old: 1 }; }
 		else if (t.el.isConnected) { const r = t.el.getBoundingClientRect(); if (lqSee(r)) return { r: lqRect(r), el: t.el, rad: Math.min(parseFloat(getComputedStyle(t.el).borderTopLeftRadius) || 0, r.height / 2) }; }
@@ -6152,7 +6158,7 @@ function lqDrop(b) {
 }
 // 关：从现在看到的样子缩回原来那里；紧接着出了提示的收进提示胶囊里；原来那一行已经不在的原地缩小淡掉
 function lqClose(m) {
-	const b = m.firstElementChild; LQ.shut = Date.now(); LQ.cx = LQ.lx || 0; LQ.cy = LQ.ly || 0;
+	const b = m.firstElementChild; LQ.shut = performance.now(); LQ.cx = LQ.lx || 0; LQ.cy = LQ.ly || 0;
 	if (!m.classList.contains('lq')) return;
 	if (!lqOk(b)) return lqGone(m);
 	// 半路就关：现在露出来多大，就从多大开始
@@ -6167,8 +6173,8 @@ function lqClose(m) {
 		else if (f.el && f.el.isConnected && lqSee(f.el.getBoundingClientRect())) G = lqRect(f.el.getBoundingClientRect());
 		else if (f.top) G = f.r;
 		if (!G) { G = { left: A.left + A.width * .06, top: A.top + A.height * .06, width: A.width * .88, height: A.height * .88 }; R = 30; fade = true; }
-		const fr = lqFrames(A, G, 30, R, lqSpring(.3, 1, 270), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
-		b.animate(fr, { duration: 270, easing: 'linear', fill: 'forwards' });
+		const fr = lqFrames(A, G, 30, R, lqSpring(.28, 1, 256), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
+		b.animate(fr, { duration: 256, easing: 'linear', fill: 'forwards' });
 		lqKids(b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
 		// 原来那一行在缩到位时淡回来
 		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
@@ -6193,6 +6199,12 @@ function lqGrow(b) {
 		b._lqg = b.animate(lqSpring(.36, .92, 340).map((p) => ({ transform: `translateY(${(y * (1 - p)).toFixed(1)}px)`, clipPath: `inset(-50px -50px ${d > 0 ? (d * (1 - p)).toFixed(1) : -50}px -50px round 30px)` })), { duration: 340, easing: 'linear' });
 	}); ro.observe(b);
 }
+// 弹窗里输入过内容的：点外面、往下拖、返回键都不关（搜索框不算）
+addEventListener('input', (e) => {
+	const t = e.target, m = e.isTrusted && t.closest && t.closest('.modal'); if (!m || !/^(INPUT|TEXTAREA)$/.test(t.tagName) || /^(checkbox|radio|range|file|search)$/.test(t.type) || /搜索/.test(t.placeholder || '')) return;
+	m.dataset.typed = '1';
+}, true);
+function lqNudge(m) { const b = m.firstElementChild; if (lqOk(b)) b.animate(lqSpring(.34, .3, 420).map((p) => ({ transform: `translateY(${(9 * (1 - p)).toFixed(1)}px)` })), { duration: 420, easing: 'linear' }); }
 /* ---------- 6.0 第 27 项：实时监控（网速、负载、连接数） ----------
    打开这页时每 2 秒问一次路由器，曲线留近 3 分钟（90 个点），只在面板里，不存路由器 */
 const MN = { rx: [], tx: [], ld: [], cn: [], n: 90, timer: 0, last: null };
@@ -6328,9 +6340,10 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	addEventListener('resize', () => segSoon(true));
 	setTimeout(() => segAll(true), 300);
 }
-/* 手机上按住弹窗往下拖关掉：只在内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖 */
+/* 手机上按住弹窗往下拖关掉：只在内容已经在最上面、手指往下拖时才算；锁住的（必须处理的）不能拖；
+   已经输入了内容的拖不走、点外面也关不掉，轻轻弹回（要关点「取消」或「×」，免得手一滑白填） */
 {
-	let box = null, y0 = 0, dy = 0, t0 = 0, base = 0, half = false;
+	let box = null, y0 = 0, dy = 0, t0 = 0;
 	addEventListener('touchstart', (e) => {
 		const b = e.target.closest?.('.modal:not(.compact) > .modalbox');
 		box = null;
@@ -6338,23 +6351,19 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
 		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-		half = false;
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
 		if (b.scrollTop > 0) return;
-		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = 0;
+		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
 		dy = e.touches[0].clientY - y0;
-				if (dy <= 0 && !box.classList.contains('drag')) return;
-		if (!half && dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
-		if (!box.classList.contains('drag') && Math.abs(dy) < 4) return;
-		box.classList.add('drag'); box.classList.remove('back', 'dtmv');
-		let y = base + dy;
-		if (y < 0) y = y * 0.25; // 拖过全屏：像橡皮筋一样只跟一点
-		box.style.transform = `translateY(${y}px)`;
+		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
+		if (!box.classList.contains('drag') && dy < 4) return;
+		box.classList.add('drag'); box.classList.remove('back');
+		box.style.transform = `translateY(${box.parentElement.dataset.typed ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -6362,9 +6371,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		const shut = () => { if (m._close) m._close(null); else m.remove(); };
-		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) shut();
-		else {
+		if (!m.dataset.typed && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
