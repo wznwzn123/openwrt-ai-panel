@@ -1,6 +1,6 @@
 // かぐや 自己的资料库：找不找得准（考题 kyknow.txt），资料库里没有的不能硬答；天气、百科的说法认不认得。页面上的在 kyweb.js
 const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '../../src/panel', f), 'utf8');
-const { kbFind, kbIndex, kbSure, KB_NEAR } = new Function(R('41-kgnlu.js') + R('42-kyknow.js').replace(/^KY_DO\..*$/gm, '') + ';return { kbFind, kbIndex, kbSure, KB_NEAR };')();
+const { kbFind, kbIndex, kbSure, KB_NEAR } = new Function('const KY_DO = {};' + R('41-kgnlu.js') + R('42-kyknow.js') + ';return { kbFind, kbIndex, kbSure, KB_NEAR };')();
 const items = JSON.parse(fs.readFileSync(process.env.KB_JSON || path.join(__dirname, '../../src/www/panel/kb.json'), 'utf8')).items, ix = kbIndex(items), ids = new Set(items.map((x) => x.id));
 let n = 0, top1 = 0, top3 = 0, no = 0, noOk = 0, ans = 0, wrong = [], miss = [];
 for (const L of fs.readFileSync(process.env.KB_TXT || path.join(__dirname, 'kyknow.txt'), 'utf8').split('\n')) {
