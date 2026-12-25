@@ -1,0 +1,157 @@
+name: train-kaguya
+on: { push: { branches: [train-kaguya], paths: ['run.json'] } }
+permissions: { contents: read }
+concurrency: { group: train-kaguya, cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { mode: '${{ steps.r.outputs.mode }}', cap: '${{ steps.r.outputs.cap }}', worlds: '${{ steps.r.outputs.worlds }}', pre: '${{ steps.r.outputs.pre }}', half: '${{ steps.r.outputs.half }}', tot: '${{ steps.r.outputs.tot }}', os: '${{ steps.r.outputs.os }}', nt: '${{ steps.r.outputs.nt }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        run: jq -r 'to_entries[]|"\(.key)=\(.value)"' run.json | tee -a "$GITHUB_OUTPUT"
+  bench:
+    needs: plan
+    if: needs.plan.outputs.mode == 'bench'
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - run: python bench.py
+  prep:
+    needs: plan
+    if: needs.plan.outputs.mode != 'bench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy opencc && sudo apt-get -qq install -y lbzip2 >/dev/null
+      - run: python prep.py out ${{ needs.plan.outputs.cap }}
+      - run: |
+          node worlds.cjs out/train 1 ${{ needs.plan.outputs.worlds }} 0
+          node worlds.cjs out/dev 880001 6000 0 dev
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: data, path: out, retention-days: 7, compression-level: 1 }
+  pre1:
+    needs: [plan, prep]
+    strategy: { matrix: { size: [m, s] } }
+    runs-on: ${{ needs.plan.outputs.os }}
+    timeout-minutes: 355
+    env: { NT: '${{ needs.plan.outputs.nt }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: d }
+      - run: python pre.py d ck.pt ${{ matrix.size }} ${{ needs.plan.outputs.half }} ${{ needs.plan.outputs.pre }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'pre1-${{ matrix.size }}', path: ck.pt, retention-days: 7, compression-level: 0 }
+  pre2:
+    needs: [plan, pre1]
+    strategy: { matrix: { size: [m, s] } }
+    runs-on: ${{ needs.plan.outputs.os }}
+    timeout-minutes: 355
+    env: { NT: '${{ needs.plan.outputs.nt }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: d }
+      - uses: actions/download-artifact@v4
+        with: { name: 'pre1-${{ matrix.size }}', path: old }
+      - run: python pre.py d pre-${{ matrix.size }}.pt ${{ matrix.size }} 999 ${{ needs.plan.outputs.pre }} old/ck.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: 'pre2-${{ matrix.size }}', path: 'pre-${{ matrix.size }}.pt', retention-days: 7, compression-level: 0 }
+  a:
+    needs: [plan, pre2]
+    strategy: { fail-fast: false, matrix: { who: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    runs-on: ${{ needs.plan.outputs.os }}
+    timeout-minutes: 355
+    env: { NT: '${{ needs.plan.outputs.nt }}' }
+    steps: &student
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: d }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pre2-*', path: d, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ck-${{ github.job == 'b' && 'a' || github.job == 'c' && 'b' || 'none' }}-${{ matrix.who }}", path: old, merge-multiple: true }
+      - run: |
+          U=${{ github.job == 'a' && '0.25' || github.job == 'b' && '0.5' || '1.0' }}; O=; [ -f old/ck.pt ] && O=old/ck.pt
+          python train.py d d ck.pt ${{ matrix.who }} $U ${{ needs.plan.outputs.tot }} $O
+      - uses: actions/upload-artifact@v4
+        with: { name: 'ck-${{ github.job }}-${{ matrix.who }}', path: ck.pt, retention-days: 7, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'js-${{ github.job }}-${{ matrix.who }}', path: ck.pt.json, retention-days: 7 }
+  pa:
+    needs: a
+    if: ${{ !cancelled() && needs.a.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    outputs: { keep: '${{ steps.p.outputs.keep }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'js-a-*', path: j }
+      - id: p
+        run: python3 pick.py j 4 | tee -a "$GITHUB_STEP_SUMMARY"
+  b:
+    needs: [plan, pa]
+    if: ${{ !cancelled() && needs.pa.result == 'success' }}
+    strategy: { fail-fast: false, matrix: { who: '${{ fromJson(needs.pa.outputs.keep) }}' } }
+    runs-on: ${{ needs.plan.outputs.os }}
+    timeout-minutes: 355
+    env: { NT: '${{ needs.plan.outputs.nt }}' }
+    steps: *student
+  pb:
+    needs: b
+    if: ${{ !cancelled() && needs.b.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    outputs: { keep: '${{ steps.p.outputs.keep }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'js-b-*', path: j }
+      - id: p
+        run: python3 pick.py j 2 | tee -a "$GITHUB_STEP_SUMMARY"
+  c:
+    needs: [plan, pb]
+    if: ${{ !cancelled() && needs.pb.result == 'success' }}
+    strategy: { fail-fast: false, matrix: { who: '${{ fromJson(needs.pb.outputs.keep) }}' } }
+    runs-on: ${{ needs.plan.outputs.os }}
+    timeout-minutes: 355
+    env: { NT: '${{ needs.plan.outputs.nt }}' }
+    steps: *student
+  done:
+    needs: [plan, c]
+    if: ${{ !cancelled() && needs.c.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'ck-*', path: k }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'js-*', path: k }
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: d }
+      - run: python out.py k d ${{ needs.plan.outputs.mode }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add out && git commit -qm "训练结果" && git push

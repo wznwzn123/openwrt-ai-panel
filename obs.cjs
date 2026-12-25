@@ -1,0 +1,14 @@
+// 查到的情况 → 一条一格的编号。数值按大小分档，词按表。表在 obs.json（node obs.cjs 重新生成），训练和面板用同一份
+const fs = require('fs'), F = __dirname + '/obs.json';
+const EDGE = { 信号: [-90, -84, -78, -74, -70, -66, -62, -57, -50, -42, -1], 毫秒: [1, 40, 80, 120, 160, 200, 260, 330, 420, 520, 650, 800, 1000, 1300, 1700, 2500, 4000], pct: [1, 3, 8, 15, 22, 30, 38, 46, 55, 65, 75, 85, 92, 97, 101], 几个: [1, 2, 3, 4, 5, 6, 8, 10, 15, 25, 50, 100, 300], 连接: [1, 5, 15, 30, 60, 100, 160, 250, 400, 700, 1200, 1800, 3000, 5000], MB: [1, 4, 8, 12, 16, 20, 26, 32, 38, 45, 55, 70, 90, 130, 200, 350, 700, 1500], 度: [40, 50, 60, 68, 75, 82, 90, 98], 小时: [1, 2, 4, 8, 16, 24, 48, 100, 200, 400, 1000], 天: [-3, 0, 1, 3, 7, 15, 30, 60, 120, 400], 速率: [0.05, 0.3, 1, 2, 3.5, 6, 10, 18, 30, 45, 60, 90, 120], 分钟: [1, 3, 6, 15, 60, 240, 720, 1400], 包: [1300, 1450, 1493, 1501], 次数: [1, 3, 10, 50], 钟点: [1, 6, 9, 12, 14, 17, 19, 20, 21, 22, 23] };
+const KIND = [[/^MTU$/, '包'], [/毫秒/, '毫秒'], [/信号$/, '信号'], [/%/, 'pct'], [/MB\/s/, '速率'], [/连接数|最多的设备|它有几个|一共$/, '连接'], [/剩 MB|占 MB|一共 MB/, 'MB'], [/温度/, '度'], [/几小时|小时前/, '小时'], [/几天/, '天'], [/几分钟/, '分钟'], [/几点/, '钟点'], [/./, '几个']];
+const LOGN = new Set(Object.values(require('./sim/table.cjs').LOG)), edge = (n) => (LOGN.has(n) ? EDGE.次数 : EDGE[KIND.find((x) => x[0].test(n))[1]]), bin = (n, v) => { const e = edge(n); let i = 0; while (i < e.length && v >= e[i]) i++; return i; };
+const IDX = /^(?:节点|下载最多|上传最多|最多的设备)$/; // 编号本身没有意思，只看有没有、是不是用户说的那台
+const key = (n, v, o) => (typeof v === 'number' ? (IDX.test(n) ? n + '=' + (v ? (o && o.di === v ? '就是这台' : '有') : '没有') : n + '#' + bin(n, v)) : n + '=' + v);
+exports.keys = (k, rows, o) => rows.map(([n, v]) => k + '|' + key(n, v, o));
+if (require.main === module) { // 扫一遍很多个家，把会出现的都编上号
+	const Q = require('./sim/quiz.cjs'), T = require('./sim/table.cjs'), { look } = require('./sim/look.cjs'), S = new Set(), M = {}, add = (k, n, v, o) => { S.add(k + '|' + key(n, v, o)); };
+	for (let s = 1; s <= 60000; s++) { const x = Q.quiz(s), o = { dev: x.dev, site: x.site, di: x.dev ? x.w.devs.findIndex((d) => d.name === x.dev) + 1 : 0 }; for (const k in T.CHECK) { const r = look(x.w, k, o); M[k] = Math.max(M[k] || 0, r.length); r.forEach(([n, v]) => add(k, n, v, o)); } }
+	for (const x of [...S]) { const m = /^(\w+)\|(.*)#\d+$/.exec(x); if (m) for (let i = 0; i <= edge(m[2]).length; i++) S.add(`${m[1]}|${m[2]}#${i}`); } for (const n of Object.values(T.LOG)) for (let i = 0; i <= EDGE.次数.length; i++) S.add(`log|${n}#${i}`);
+	for (const k in T.CHECK) S.add(k + '|?'); const l = [...S].sort(), W = {}; let p = 0; for (const k in T.CHECK) { W[k] = [p, M[k]]; p += M[k]; } fs.writeFileSync(F, JSON.stringify({ keys: l, slot: W, width: p })); console.log('格子', l.length, '一个家全查完', p);
+} else { const J = JSON.parse(fs.readFileSync(F, 'utf8')), I = new Map(J.keys.map((x, i) => [x, i])); exports.J = J; exports.ids = (k, rows, o) => exports.keys(k, rows, o).map((x) => (I.has(x) ? I.get(x) : I.get(k + '|?'))); }
