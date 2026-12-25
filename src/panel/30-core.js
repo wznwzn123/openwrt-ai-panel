@@ -431,16 +431,19 @@ const TIC = {
 	ok: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>',
 	ex: '<svg viewBox="0 0 24 24"><path class="tk" pathLength="1" d="M12 6.5v7"/><circle class="td" cx="12" cy="17.6" r="1.7"/></svg>'
 };
-function toast(s, err) {
+// act：{ t: '重试', fn } 右边带一个按钮（失败时用），带按钮的多留一会儿
+function toast(s, err, act) {
 	if (err && SVC_POP && /托管服务已?(到期|停用)/.test(String(s))) return; // 到期卡片已经说了，不再重复弹
 	s = String(s ?? '');
 	if (err && TOAST_MUTE && s === TOAST_MUTE) return; // 已经弹过「开不了这个功能」的卡片，不再重复提示
 	// 以「…」结尾的是进行中（「正在卸载…」「读取中…」）：转圈，等结果出来再换掉（最多留 20 秒）
 	const busy = !err && /…$/.test(s);
-	const t = $('toast'), dur = busy ? 20000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
+	const t = $('toast'), dur = busy ? 20000 : act ? 7000 : Math.min(7000, 2800 + Math.max(0, s.length - 24) * 60);
 	const shown = !t.classList.contains('hidden') && !t.classList.contains('out'), wasBusy = shown && t.classList.contains('busy');
 	clearTimeout(toastT); clearTimeout(toastX);
 	t.querySelector('span').textContent = s;
+	const ob = t.querySelector('button'); if (ob) ob.remove();
+	if (act) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = act.t; bt.onclick = (e) => { e.stopPropagation(); toastHide(); act.fn(); }; t.appendChild(bt); }
 	t.querySelector('.tic').innerHTML = busy ? '' : err ? TIC.ex : TIC.ok;
 	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
@@ -456,6 +459,8 @@ function toastHide() {
 	toastX = setTimeout(() => { t.className = 'toast hidden'; }, 260);
 }
 $('toast').onclick = toastHide;
+// 往上推一下收走
+{ let y = null; const t = $('toast'); t.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; }, { passive: true }); t.addEventListener('touchmove', (e) => { if (y !== null && y - e.touches[0].clientY > 14) { y = null; toastHide(); } }, { passive: true }); }
 /* ---------- 返回（6.0 第 68 项）：手机侧滑、返回键、电脑后退键都回到上一步 ----------
    每打开一页、一个弹窗、侧边栏，就在浏览器历史里记一步；按返回时先关弹窗 / 侧边栏，再回上一页；
    有没保存的修改先问。只有用户点出来的才记（浏览器不认没点过的历史，乱记会让返回直接退出）。 */
@@ -520,7 +525,7 @@ function modal(html, onMount, opts) {
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {
-			if (e.target === m) return m.dataset.lock ? null : close(null);
+			if (e.target === m) return m.dataset.lock ? null : m.dataset.typed ? lqNudge(m) : close(null);
 			const b = e.target.closest('[data-v]');
 			if (b) close(b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v);
 		});

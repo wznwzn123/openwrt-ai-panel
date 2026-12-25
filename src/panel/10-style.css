@@ -237,6 +237,8 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:min(88vh,100%);overflow:auto;border-radius:30px;padding:20px 16px 16px;box-shadow:0 14px 34px rgba(20,24,40,.2);overscroll-behavior:contain;transition:box-shadow .22s;scrollbar-width:none}.modalbox::-webkit-scrollbar{display:none}
 :root.dark:not(.glass) .modalbox{--card:#1e2026;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 14px 34px rgba(0,0,0,.5)}
 .modal.nar .modalbox{width:min(400px,100%);padding:22px 18px 18px}
+/* 下面是一长串、后读到的（快捷操作换节点、上网统计）：最高 72%，节点读完也不会一下子占满屏幕（用户 12/01） */
+@media(max-width:760px){.modal[data-hold] .modalbox{max-height:min(72vh,100%)}}
 .modal.lqgo .modalbox,.modal.closing .modalbox{box-shadow:none;transition:none}
 .modal.lqs{animation:none}.modal.lqf{background:transparent;animation:none}
 .modalbox.drag{transition:none!important}.modalbox.back{transition:transform .32s cubic-bezier(.16,1,.3,1)!important}
@@ -541,6 +543,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 @keyframes tkShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 :root.dark .toast{background:linear-gradient(180deg,#2c2e37,#23252c);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
 .toast.in{animation:toastIn .46s var(--spring) both}
+.toast button{flex:none;margin:-4px -12px -4px 4px;height:34px;padding:0 14px;border:0;border-radius:17px;background:var(--fill);color:var(--text);font:inherit;cursor:pointer}
 .toast.lqt{animation:lqTin .22s .06s both}@keyframes lqTin{from{opacity:0}}
 .toast.re{animation:toastRe .32s var(--spring) both}
 .toast.out{animation:toastOut .26s cubic-bezier(.4,0,1,1) both}

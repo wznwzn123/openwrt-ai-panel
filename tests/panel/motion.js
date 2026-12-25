@@ -204,43 +204,21 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		ok('状态点左边留了位置，放大 1.6 倍不被裁掉', pad >= 2.4, String(pad));
 		await ctx.close();
 	}
-	// 10. 分段式底部抽屉：矮屏上的设备「更多」（比屏幕还高）先停在中间，往上拖全屏，往下拖关；短的弹窗不变
+	// 10. 液态弹窗（7.1.1，更多的在 liquid.js）：矮屏上的设备「更多」不超出屏幕、里面能滑，内容在最上面时往下拖关掉
 	{
 		const { ctx, page, touch } = await setup(browser, { w: 320, h: 380 });
 		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
-		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
-		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { half: b.classList.contains('dthalf'), top: Math.round(b.getBoundingClientRect().top), vh: innerHeight }; });
-		ok('很长的弹窗先停在中间（露出约 64%）', s1.half && Math.abs(s1.vh - s1.top - s1.vh * 0.64) < 12, JSON.stringify(s1));
+		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(800);
+		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'), r = b.getBoundingClientRect(); return { top: Math.round(r.top), bot: Math.round(r.bottom), vh: innerHeight, sc: b.scrollHeight > b.clientHeight }; });
+		ok('矮屏的长弹窗不超出屏幕、里面能滑', s1.top >= 8 && s1.bot <= s1.vh - 8 && s1.sc, JSON.stringify(s1));
 		await page.screenshot({ path: path.join(OUT, 'motion-sheet-half.png') });
-		await touch(160, s1.top + 60, [-10, -25, -40, -60]);
-		await page.waitForTimeout(700);
-		const s2 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { half: b.classList.contains('dthalf'), top: Math.round(b.getBoundingClientRect().top) }; });
-		ok('往上一拖展开到全屏', !s2.half && s2.top < 60, JSON.stringify(s2));
-		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 0; });
-		await touch(160, s2.top + 40, [20, 40, 60, 80, 90], 30);
-		await page.waitForTimeout(700);
-		const s3 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return b && { half: b.classList.contains('dthalf') }; });
-		ok('全屏时往下拖 90px 停回中间', s3 && s3.half, JSON.stringify(s3));
-		const top3 = await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top));
-		await touch(160, top3 + 30, [30, 60, 90, 120, 150], 30);
-		await page.waitForTimeout(700);
-		ok('停在中间时往下拖关掉', (await page.locator('.modal').count()) === 0);
-		// 停在中间时里面一滚就展开（程序跳到下面某一项也一样）
-		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
-		await page.evaluate(() => { document.querySelector('.modal .modalbox').scrollTop = 40; });
-		await page.waitForTimeout(700);
-		ok('停在中间时里面一滚就展开', await page.evaluate(() => !document.querySelector('.modal .modalbox').classList.contains('dthalf')));
-		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => (x._close ? x._close(null) : x.remove()))); await page.waitForTimeout(400);
+		await touch(160, s1.top + 40, [10, 20, 30], 30); await page.waitForTimeout(500);
+		ok('往下拖一点松手弹回去', (await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top))) === s1.top);
+		await touch(160, s1.top + 40, [30, 60, 90, 120, 150], 30); await page.waitForTimeout(600);
+		ok('往下拖过 1/4 关掉', (await page.locator('.modal').count()) === 0);
 		await ctx.close();
 	}
-	{
-		const { ctx, page } = await setup(browser, { w: 390, h: 844 });
-		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
-		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(700);
-		ok('放得下的弹窗照旧整个弹出来', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return !b.classList.contains('dt') && !b.style.transform; }));
-		await ctx.close();
-	}
-	// 10b. 快捷操作换节点：节点后读到、内容变长到要顶到最高时，停在原来的高度（12/01 用户「节点读完了又自己成全屏了」）
+	// 10b. 快捷操作换节点：节点后读到、内容变长到要顶到最高时，最高到 72%（12/01 用户「节点读完了又自己成全屏了」）
 	{
 		const { ctx, page, touch } = await setup(browser, { w: 390, h: 844 });
 		const many = { groups: [{ name: 'Zou', type: 'Selector', now: '香港 01', nodes: Array.from({ length: 40 }, (_, i) => ({ name: '香港 ' + String(i + 1).padStart(2, '0'), type: 'Trojan', delay: 60 + i })) }] };
@@ -254,12 +232,11 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(600);
 		const t0 = await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top));
 		const tops = (await frameTops(page, 1600)).map((x) => x[0]);
-		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { top: Math.round(b.getBoundingClientRect().top), half: b.classList.contains('dthalf'), rows: b.querySelectorAll('.qnrow').length }; });
-		ok('快捷操作：节点读完不跳到全屏，停在原来的高度', s1.rows === 40 && s1.half && Math.abs(s1.top - t0) <= 12, JSON.stringify({ t0, ...s1 }));
-		ok('快捷操作：节点读到那一下弹窗没有往上跳', Math.min(...tops) >= t0 - 12, tops.join(' '));
-		await touch(195, s1.top + 150, [-20, -60, -120], 30);
-		await page.waitForTimeout(700);
-		ok('快捷操作：往上拖展开到全屏', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return !b.classList.contains('dthalf') && b.getBoundingClientRect().top < 120; }));
+		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { top: Math.round(b.getBoundingClientRect().top), h: Math.round(b.offsetHeight), rows: b.querySelectorAll('.qnrow').length }; });
+		ok('快捷操作：节点读完不占满屏幕', s1.rows === 40 && s1.h <= 844 * .72 + 1, JSON.stringify({ t0, ...s1 }));
+		ok('快捷操作：节点读到那一下是滑过去的', tops.every((t, i) => !i || Math.abs(t - tops[i - 1]) < 60), tops.join(' '));
+		await touch(195, s1.top + 300, [-20, -60, -120], 30); await page.waitForTimeout(500);
+		ok('快捷操作：里面能滑', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return [b, ...b.querySelectorAll('*')].some((x) => x.scrollTop > 20); }));
 		await ctx.close();
 	}
 	// 10c. 别的弹窗内容后读到、变长了：从原来的位置滑过去，不跳（IP 检查：先写「正在检查」，0.9 秒后出结果，这时弹出动画已经走完）
@@ -295,7 +272,7 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		ok('减少动态效果：数字直接跳成新值', seen.length <= 2 && seen.includes('77%'), seen.join(' '));
 		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
 		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(500);
-		ok('减少动态效果：长弹窗不停在中间', await page.evaluate(() => !document.querySelector('.modal .modalbox').classList.contains('dt')));
+		ok('减少动态效果：弹窗直接出来', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return !b.getAnimations().length && b.getBoundingClientRect().height > 100; }));
 		await page.evaluate(() => document.querySelectorAll('.modal').forEach((x) => x.remove())); await page.waitForTimeout(300);
 		await page.goto('http://panel.test/panel/?p=conn').catch(() => page.goto('http://panel.test/panel/?p=conn')); await page.waitForTimeout(1500);
 		const r = await page.locator('#cnList .file').first().boundingBox();

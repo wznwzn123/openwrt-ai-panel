@@ -61,6 +61,14 @@ const VIS = () => { const b = document.querySelector('.modal:not(.closing)>.moda
 		await page.click('.modal [data-v="b"]'); await W(30); const s = await page.evaluate(() => [document.querySelectorAll('.modal').length, document.querySelector('.modal:not(.closing)') && document.querySelector('.modal:not(.closing)').classList.contains('lqs')]); ok(T + '接着开的不会亮一下', s[1] === true, JSON.stringify(s)); await W(700); await shot('输入');
 		await page.keyboard.press('Escape'); await page.evaluate(() => { const m = document.querySelector('.modal'); m && m._close(null); }); await W(500);
 		await page.click('#qa'); await W(700); await page.click('.lqx'); await W(500); ok(T + '× 关掉', await page.evaluate(() => !document.querySelector('.modal')));
+		// 6b 输入过内容的：点外面不关，点取消才关；没输入过的照常
+		await page.evaluate(() => { window.OPEN = () => promptBox('名称', '请输入名称', ''); }); await page.click('#qa'); await W(700); await page.keyboard.type('abc'); await page.mouse.click(w / 2, 8); await W(500);
+		ok(T + '输入过的点外面不关', await page.evaluate(() => !!document.querySelector('.modal:not(.closing)'))); await page.click('.modal [data-v="false"]'); await W(500); ok(T + '点取消关掉', await page.evaluate(() => !document.querySelector('.modal')));
+		await page.click('#qa'); await W(700); await page.mouse.click(w / 2, 8); await W(500); ok(T + '没输入过的点外面照常关', await page.evaluate(() => !document.querySelector('.modal')));
+		// 6c 失败的提示带「重试」
+		await page.evaluate(() => { window.RT = 0; toast('更新失败', true, { t: '重试', fn: () => { RT++; } }); }); await W(500); await shot('重试'); await page.click('#toast button'); await W(400); ok(T + '「重试」能点，点完收走', await page.evaluate(() => RT === 1 && $('toast').classList.contains('hidden')));
+		await page.evaluate(() => { toast('已保存'); }); await W(300); ok(T + '下一条提示不带旧按钮', await page.evaluate(() => !document.querySelector('#toast button'))); await page.evaluate(() => toastHide()); await W(300);
+		await page.evaluate(() => { window.OPEN = () => modal('<div class="sheethead"><h3>客厅电视</h3><button class="btn sm lqx" data-v="close">关闭</button></div><p>内容</p>'); });
 		// 7 直接 remove 的、后读到内容的
 		await page.click('#qa'); await W(700); await page.evaluate(() => document.querySelector('.modal').remove()); await W(100); ok(T + '直接去掉的，那个按钮也回来', await page.evaluate(() => +getComputedStyle(qa).opacity === 1));
 		await page.evaluate(() => { window.OPEN = () => modal('<div class="sheethead"><h3>连接</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div id="bd">读取中…</div>', (m) => { setTimeout(() => { m.querySelector('#bd').innerHTML = '<div style="height:260px;background:var(--fill)">内容</div>'; }, 800); }); window.LOG = []; });

@@ -6,7 +6,7 @@
    4. 来新通知时铃铛摇一下
    系统开了「减少动态效果」时，这些都不做（白块直接放到位）
    #130（用户 12/01 照视频「12 个交互小技巧」）又加了：分段白块移动时像液体一样拉长、开关圆钮压扁回弹、滑块走过的一段变蓝、
-   数字从旧值滚到新值（roll）、跟手波纹、星标撒点、等高骨架屏（skOn / skOff）、分段式底部抽屉（sheetFit） */
+   数字从旧值滚到新值（roll）、跟手波纹、星标撒点、等高骨架屏（skOn / skOff） */
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 认单独的 translate / scale 属性（Chrome 104、Safari 14.1 起）：位置用 translate，液态拉伸用 scale，两个互不影响（scale 叠在 transform 上会把位移也放大）
 const IND = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px') && CSS.supports('scale', '1'));
@@ -65,11 +65,10 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	addEventListener('resize', () => segSoon(true));
 	setTimeout(() => segAll(true), 300);
 }
-/* 底部弹窗往下拖关掉：只在弹窗内容已经在最上面、手指往下拖时才算；锁住的弹窗（必须处理的）不能拖
-   #130 分段式底部抽屉：停在中间（.dthalf）的弹窗手指一往上拖就展开到全屏（里面照常滚）；往下拖过露出部分的 1/4 或往下一甩关掉；
-   全屏的长弹窗往下拖：拖过一半或用力甩关掉，拖过 60px 停回中间 */
+/* 手机上按住弹窗往下拖关掉：只在内容已经在最上面、手指往下拖时才算；锁住的（必须处理的）不能拖；
+   已经输入了内容的拖不走、点外面也关不掉，轻轻弹回（要关点「取消」或「×」，免得手一滑白填） */
 {
-	let box = null, y0 = 0, dy = 0, t0 = 0, base = 0, half = false;
+	let box = null, y0 = 0, dy = 0, t0 = 0;
 	addEventListener('touchstart', (e) => {
 		const b = e.target.closest?.('.modal:not(.compact) > .modalbox');
 		box = null;
@@ -77,23 +76,19 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
 		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-		half = false;
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
 		if (b.scrollTop > 0) return;
-		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = 0;
+		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
 		dy = e.touches[0].clientY - y0;
-				if (dy <= 0 && !box.classList.contains('drag')) return;
-		if (!half && dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
-		if (!box.classList.contains('drag') && Math.abs(dy) < 4) return;
-		box.classList.add('drag'); box.classList.remove('back', 'dtmv');
-		let y = base + dy;
-		if (y < 0) y = y * 0.25; // 拖过全屏：像橡皮筋一样只跟一点
-		box.style.transform = `translateY(${y}px)`;
+		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
+		if (!box.classList.contains('drag') && dy < 4) return;
+		box.classList.add('drag'); box.classList.remove('back');
+		box.style.transform = `translateY(${box.parentElement.dataset.typed ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -101,9 +96,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		const shut = () => { if (m._close) m._close(null); else m.remove(); };
-		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) shut();
-		else {
+		if (!m.dataset.typed && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
@@ -398,7 +391,7 @@ function mxText(a, b, el, ghostHost) {
 }
 function mxHeight(root, h0, h1) {
 	const cs = getComputedStyle(root);
-	// 标了 data-hold 的弹窗（快捷操作换节点那种）高度由 sheetGrow 管，这里再动会让弹窗先往上跳再回来（motion 测试抓到的）
+	// 标了 data-hold 的弹窗（快捷操作换节点那种）高度由 lqGrow（39-liquid.js）管，这里再动会让弹窗来回跳（motion 测试抓到的）
 	if (/^(inline|contents|table)/.test(cs.display) || root.style.height || root.classList.contains('modalbox') || /fixed|sticky/.test(cs.position) || root.closest('.modal[data-hold]')) return;
 	const cp = root.style.clipPath;
 	if (h1 > h0) root.style.clipPath = 'inset(-40px -40px 0 -40px)';

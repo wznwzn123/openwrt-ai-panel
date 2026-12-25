@@ -148,7 +148,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.screenshot({ path: path.join(__dirname, 'shots', `devcard-${w}${dark ? '-dark' : ''}.png`), fullPage: true });
 		await page.locator('#dvList [data-i="3"] [data-more]').click(); await W(700);
 		const m = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox').getBoundingClientRect(); return { h: b.height, top: b.top, sw: document.querySelector('.modal .modalbox').scrollWidth - document.querySelector('.modal .modalbox').clientWidth }; });
-		ok(`[${tag}] 「更多」从下面弹出，不占满屏幕、不横向滚动`, m.top > 40 && m.sw <= 0, JSON.stringify(m));
+		ok(`[${tag}] 「更多」在屏幕中间，不占满屏幕、不横向滚动`, m.top > 20 && m.sw <= 0, JSON.stringify(m));
 		await page.screenshot({ path: path.join(__dirname, 'shots', `devcard-more-${w}${dark ? '-dark' : ''}.png`) });
 		await page.click('.modal [data-v="close"]'); await W(500);
 		await page.locator('#dvList [data-i="0"] [data-icon]').click(); await W(700);

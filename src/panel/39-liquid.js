@@ -106,3 +106,9 @@ function lqGrow(b) {
 		b._lqg = b.animate(lqSpring(.36, .92, 340).map((p) => ({ transform: `translateY(${(y * (1 - p)).toFixed(1)}px)`, clipPath: `inset(-50px -50px ${d > 0 ? (d * (1 - p)).toFixed(1) : -50}px -50px round 30px)` })), { duration: 340, easing: 'linear' });
 	}); ro.observe(b);
 }
+// 弹窗里输入过内容的：点外面、往下拖、返回键都不关（搜索框不算）
+addEventListener('input', (e) => {
+	const t = e.target, m = e.isTrusted && t.closest && t.closest('.modal'); if (!m || !/^(INPUT|TEXTAREA)$/.test(t.tagName) || /^(checkbox|radio|range|file|search)$/.test(t.type) || /搜索/.test(t.placeholder || '')) return;
+	m.dataset.typed = '1';
+}, true);
+function lqNudge(m) { const b = m.firstElementChild; if (lqOk(b)) b.animate(lqSpring(.34, .3, 420).map((p) => ({ transform: `translateY(${(9 * (1 - p)).toFixed(1)}px)` })), { duration: 420, easing: 'linear' }); }

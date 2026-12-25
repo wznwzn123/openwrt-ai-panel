@@ -23,12 +23,12 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 		await p.goto('http://panel.test/panel/?p=' + pg); await p.waitForTimeout(2500);
 		return { ctx, p };
 	};
-	// 1 毛玻璃主题 遮罩的模糊在垫层上，.modal 自己不模糊（不然弹窗的磨砂磨不到后面的页面）
+	// 1 毛玻璃主题：弹窗不做实时模糊，只压暗
 	for (const dark of ['0', '1']) {
 		const { ctx, p } = await open({ width: 390, height: 844 }, { rp_glass: '1', rp_dark: dark });
 		await p.evaluate(() => document.querySelector('#dock [data-d="quick"]').click()); await p.waitForTimeout(1200);
 		const st = await p.evaluate(() => { const m = document.querySelector('.modal'), bx = m.querySelector('.modalbox'), be = getComputedStyle(m, '::before'); return { mbf: getComputedStyle(m).backdropFilter, mbg: getComputedStyle(m).backgroundColor, bebf: be.backdropFilter, bebg: be.backgroundColor, bxbf: getComputedStyle(bx).backdropFilter }; });
-		ok(`毛玻璃${dark === '1' ? '深色' : '浅色'}：遮罩本身不模糊、不上色，模糊和暗色在垫层上，弹窗自己照样磨砂`, st.mbf === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(st.mbg) && /blur\(6px\)/.test(st.bebf) && /0\.18/.test(st.bebg) && /blur\(30px\)/.test(st.bxbf), JSON.stringify(st));
+		ok(`毛玻璃${dark === '1' ? '深色' : '浅色'}：后面只压暗，遮罩和弹窗都不做实时模糊（7.1.1，真手机上会闪）`, st.mbf === 'none' && /0\.(44|68)/.test(st.mbg) && st.bebf === 'none' && st.bxbf === 'none', JSON.stringify(st));
 		await p.screenshot({ path: path.join(OUT, `smallfix-glass${dark === '1' ? '-dark' : ''}.png`) });
 		await p.mouse.click(195, 40); await p.waitForTimeout(700);
 		ok(`毛玻璃${dark === '1' ? '深色' : '浅色'}：点遮罩照样能关`, (await p.locator('.modal').count()) === 0);
@@ -39,7 +39,7 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 		await p.evaluate(() => document.documentElement.classList.add('lowfx'));
 		await p.evaluate(() => document.querySelector('#dock [data-d="quick"]').click()); await p.waitForTimeout(1000);
 		const st = await p.evaluate(() => { const m = document.querySelector('.modal'), be = getComputedStyle(m, '::before'); return { bebf: be.backdropFilter, bebg: be.backgroundColor }; });
-		ok('省电模式（lowfx）：不模糊、遮罩照旧 32% 的暗', st.bebf === 'none' && /0\.32/.test(st.bebg), JSON.stringify(st));
+		ok('省电模式（lowfx）：不模糊', st.bebf === 'none', JSON.stringify(st));
 		await ctx.close();
 	}
 	// 2 首页今日流量：320 宽两个数字一行；数字特别长才换行，两行靠紧
@@ -57,22 +57,16 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 		}
 		await ctx.close();
 	}
-	// 3 快捷操作：矮屏先停在 64%（内容放不下），放得下的屏幕照旧；读完节点不往上跳
-	for (const [w, h, lo, hi] of [[320, 640, 60, 68], [360, 640, 60, 68], [390, 844, 74, 84]]) {
+	// 3 快捷操作：居中的卡片，最高 72%；读完节点滑过去、不跳
+	for (const [w, h, lo, hi] of [[320, 640, 60, 73], [360, 640, 60, 73], [390, 844, 50, 73]]) {
 		const { ctx, p } = await open({ width: w, height: h });
 		const tops = await p.evaluate(() => new Promise((r) => { document.querySelector('#dock [data-d="quick"]').click(); const out = []; const t0 = performance.now(); const f = () => { const bx = document.querySelector('.modal .modalbox'); out.push(bx ? Math.round(bx.getBoundingClientRect().top) : -1); if (performance.now() - t0 < 2600) requestAnimationFrame(f); else r(out); }; requestAnimationFrame(f); }));
-		const vis = Math.round((h - tops.at(-1)) / h * 100);
-		ok(`${w}×${h}：打开快捷操作露出 ${vis}%`, vis >= lo && vis <= hi, String(vis));
+		const vis = Math.round((h - 2 * tops.at(-1)) / h * 100);
+		ok(`${w}×${h}：快捷操作占屏幕 ${vis}%`, vis >= lo && vis <= hi, String(vis));
 		// 到了最高点以后不再一下子往上跳（以前读完节点跳 118 像素）。单独一帧的读数可能在动画开始前（rAF 先于 ResizeObserver），连着两帧都高出 30 像素才算跳
 		const peak = tops.indexOf(Math.min(...tops.slice(0, 40)));
 		let jump = 0; for (let i = Math.max(1, peak); i < tops.length - 1; i++) if (tops[i - 1] - tops[i] > 30 && tops[i - 1] - tops[i + 1] > 30) jump = tops[i - 1] - tops[i];
 		ok(`${w}×${h}：读完节点不往上跳`, !jump, tops.join(' '));
-		if (w <= 360) {
-			ok(`${w}×${h}：停在中间（往上拖或在里面滑再展开）`, await p.evaluate(() => document.querySelector('.modal .modalbox').classList.contains('dthalf')));
-			await p.evaluate(() => document.querySelector('.modal .modalbox').dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }))); await p.waitForTimeout(900);
-			const v2 = await p.evaluate(() => Math.round((innerHeight - document.querySelector('.modal .modalbox').getBoundingClientRect().top) / innerHeight * 100));
-			ok(`${w}×${h}：往下滑展开到最高`, v2 >= 80, String(v2));
-		}
 		await p.screenshot({ path: path.join(OUT, `smallfix-quick-${w}x${h}.png`) });
 		await ctx.close();
 	}
