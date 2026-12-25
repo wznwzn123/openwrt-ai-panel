@@ -67,6 +67,7 @@ rest:
         unit_of_measurement: 台
       - name: 路由器温度
         value_template: "{{ value_json.temp }}"
+        availability: "{{ value_json.temp is not none }}"
         unit_of_measurement: °C
     binary_sensor:
       - name: 路由器宽带
