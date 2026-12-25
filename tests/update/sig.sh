@@ -89,7 +89,7 @@ rm -f "$T/inst/usign"
 # 11. 已经是最新版：签名过了才说「已经是最新版」
 printf 'CODE=ai-full\nVER=9.9.9\n' > "$T/root/etc/claude-mcp/version"
 s=$(run "$T/good" "$T/good")
-ok "已经是最新版：照样先验签，然后说已经是最新" $([ "$s" = done ] && msg | grep -q '已经是最新版' ; echo $?) "$s $(msg)"
+ok "已经是最新版：照样先验签，然后说已经是最新" $([ "$s" = done ] && msg | grep -q '已是最新版本' ; echo $?) "$s $(msg)"
 s=$(run "$T/evil" "$T/evil")
 ok "已经是最新版、但下到的是假的：不装也不说「最新」" $([ "$s" = failed ] ; echo $?) "$s $(msg)"
 # 安全加固（第二轮）：防回滚——路由器现在是 9.9.9，下载地址被换成以前发布过、签名也对的 1.0：不装

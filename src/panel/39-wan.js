@@ -27,7 +27,7 @@ function wanRender() {
 	$('wanSt').innerHTML = wanStatus();
 	const m = WAN.m, fld = (k, t, v, attr = '') => `<div class="fld"><div class="lb"><b>${t}</b></div><div class="ctl"><input class="input" data-wan="${k}" value="${esc(v ?? '')}" autocapitalize="off" autocomplete="off" spellcheck="false"${attr}></div></div>`;
 	let f = '';
-	if (!m) f = `<div class="notice" style="margin-top:12px">当前 ${esc((d.proto_name || '').toUpperCase())} 选择一种上网方式后更换</div>`;
+	if (!m) f = `<div class="notice" style="margin-top:12px">当前使用 ${esc((d.proto_name || '').toUpperCase())}<br>选择上网方式后可更换</div>`;
 	else if (m === 'pppoe') f = !d.pppoe
 		? `<div class="notice w" style="margin-top:12px">固件没有宽带拨号组件</div><button class="btn sm" id="wanPpp" style="margin-top:8px">在软件中心安装</button>`
 		: fld('user', '宽带账号', d.proto === 'pppoe' ? d.user : '') + `<div class="fld"><div class="lb"><b>宽带密码</b></div><div class="ctl wfpw"><input class="input" data-wan="pw" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="${d.proto === 'pppoe' && d.has_pw ? '留空表示不修改' : ''}"><button class="btn sm" data-wan="eye" type="button">显示</button></div></div>`;

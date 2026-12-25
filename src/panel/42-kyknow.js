@@ -98,7 +98,7 @@ async function kyWx(b, a) {
 	let c = null;
 	if (a.city) c = await wxCity(b, a.city); else c = wxGet();
 	if (!c && a.city) return false;
-	if (!c) { const t = await wxWhich(b, { t: '选择城市' }); if (!t) return false; if (t.la != null) c = t; else { c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); } }
+	if (!c) { const t = await wxWhich(b, { t: '看哪个城市？' }); if (!t) return false; if (t.la != null) c = t; else { c = await wxCity(b, t); if (!c) return false; await wxSave(c).catch(() => {}); } }
 	else if (c.n === WX_HERE && !a.city && wxGeo()) { const p = await kyDo(b, '正在定位', () => wxPos(4000)).catch(() => null); if (p) { c = p; wxSave(c).catch(() => {}); } }
 	else if (a.city && a.set) await wxSave(c);
 	const d = await kyDo(b, '正在查看 ' + c.n + ' 的天气', async () => kyJson((await kySrc()).wx.f + `?latitude=${c.la.toFixed(2)}&longitude=${c.lo.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).catch(() => null);
@@ -126,7 +126,7 @@ function nwEl(t, l, bad) {
 const kyNwB = (w) => [`搜索${w}新闻`, () => { window.open('https://www.bing.com/news/search?q=' + encodeURIComponent(w + ' 新闻'), '_blank', 'noopener,noreferrer'); }];
 KY_DO.news = async function(b, a) {
 	let w = a.q || '';
-	if (a.c === 'local') { const c = wxGet(); if (c && c.n !== WX_HERE) w = c.n.length > 2 ? c.n.replace(/市$/, '') : c.n; else { w = await wxWhich(b, { t: '选择城市', here: false }); if (!w) return false; } }
+	if (a.c === 'local') { const c = wxGet(); if (c && c.n !== WX_HERE) w = c.n.length > 2 ? c.n.replace(/市$/, '') : c.n; else { w = await wxWhich(b, { t: '看哪个城市的新闻？', here: false }); if (!w) return false; } }
 	if (a.c === 'local' || a.c === 'find') { kyTx(b, w + '的新闻我这里没有，可以在浏览器里看'); return kyChips(b, [kyNwB(w), kySayB('要闻', '今天有什么新闻')]); }
 	const c = a.c || 'top'; let r = null; try { r = await kyDo(b, '正在获取新闻', () => P('kg_news', { c }, 60000)); } catch (e) {}
 	const seen = new Set(), L = ((r && r.l) || []).map((x) => [String(x.t || ''), String(x.u || ''), String(x.s || ''), Math.floor((Date.parse(x.d) || 0) / 1000)]).filter((x) => { const k = x[0].replace(/\s/g, ''); if (!k || seen.has(k) || (x[3] && Date.now() / 1000 - x[3] > 7 * 86400)) return false; seen.add(k); return true; }).sort((x, y) => y[3] - x[3]).slice(0, 20);

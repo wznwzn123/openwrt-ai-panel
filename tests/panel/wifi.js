@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
 		const C = (id) => page.locator(`.wfc[data-r="${id}"]`), F = (id, k) => C(id).locator(`[data-wf="${k}"]`);
 		const toastT = async () => (await page.textContent('#toast')) || '';
 		ok(`[${tag}] 两个频段各一张卡片，显示名字`, (await page.locator('#wfBody .wfc').count()) === 2 && (await F('radio0', 'ssid').inputValue()) === 'Home' && (await F('radio1', 'ssid').inputValue()) === 'Home-5G');
-		ok(`[${tag}] 顶上显示开着几个、卡片上显示信道`, /开着 2 个/.test(await page.textContent('#wfPill')) && /信道 6/.test(await C('radio0').textContent()) && /信道自动/.test(await C('radio1').textContent()));
+		ok(`[${tag}] 顶上显示开着几个、卡片上显示信道`, /已开启 2 个/.test(await page.textContent('#wfPill')) && /信道 6/.test(await C('radio0').textContent()) && /信道自动/.test(await C('radio1').textContent()));
 		ok(`[${tag}] 没改的时候不显示保存条`, await page.locator('#wfBar').isHidden());
 		ok(`[${tag}] 打开页面不拿密码`, !(await page.content()).includes('Home-Pass-2024!') && !WIFI.calls.some((c) => c[0] === 'key'));
 		ok(`[${tag}] 侧边栏「网络」里有 Wi-Fi`, (await page.locator('#nav [data-p="wifi"], .nav [data-p="wifi"], [data-page="wifi"]').count()) > 0 || /Wi-Fi/.test(await page.locator('nav, #nav, .side').first().textContent().catch(() => '')));

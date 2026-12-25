@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => {
 			const tb = await page.textContent('#bkBody');
 			ok('[加密] 一律加密：写明「备份一律加密」「已开启」，没有关掉的开关', /备份一律加密/.test(tb) && /已开启/.test(tb) && await page.locator('#bkEnc').count() === 0);
 			ok('[加密] 还有以前没加密的：说明下次备份后会自动加密换掉、照样能还原', /下次备份成功后自动加密/.test(tb) && /标有「未加密」的是以前的备份/.test(tb));
-			ok('[加密] 页面说明：上传前一律先加密', /上传前在路由器上加密/.test(await page.textContent('#p-cbk .hero')));
+			ok('[加密] 页面说明：上传前一律先加密', /在路由器上加密后上传/.test(await page.textContent('#p-cbk')));
 			await page.screenshot({ path: path.join(__dirname, 'shots', 'bk-enc.png'), fullPage: true });
 			{ const keep = list; list = keep.filter((x) => x.enc); await page.reload(); await page.waitForTimeout(1500);
 			ok('[加密] 全都加密了：不再显示旧备份提醒', !/下次备份成功后自动加密/.test(await page.textContent('#bkBody')));

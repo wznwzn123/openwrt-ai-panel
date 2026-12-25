@@ -91,7 +91,7 @@ try {
 		info({ 'nikki:a': { ok: true, upload: G, download: 93 * G, total: 100 * G, expire: now + 30 * 86400 }, 'nikki:b': { ok: true, upload: 0, download: G, total: 100 * G, expire: now + 2 * 86400 + 3600 }, 'nikki:c': { ok: true, upload: 0, download: 10 * G, total: 100 * G, expire: now + 30 * 86400 }, 'nikki:d': { ok: false } });
 		r = await cgi('sub_remind');
 		let nt = rd(NT);
-		ok('[订阅提醒] 剩不到 10%：推「即将用完」，写剩多少', /机场订阅「机场一」即将用完/.test(nt) && /只剩 6\.0 GB/.test(nt), nt);
+		ok('[订阅提醒] 剩不到 10%：推「即将用完」，写剩多少', /机场订阅「机场一」即将用完/.test(nt) && /剩余 6\.0 GB/.test(nt), nt);
 		ok('[订阅提醒] 3 天内到期：推「即将到期」，写几天后', /机场订阅「机场二」即将到期/.test(nt) && /2 天后到期/.test(nt), nt);
 		ok('[订阅提醒] 正常的、机场不给流量信息的不推', !/机场三/.test(nt) && !/机场四/.test(nt) && r.result?.sent?.length === 2, JSON.stringify(r));
 		fs.rmSync(NT, { force: true });

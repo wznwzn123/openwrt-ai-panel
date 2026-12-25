@@ -94,7 +94,7 @@ const st = (page) => page.evaluate(() => ({ pill: (document.querySelector('#auSt
 	// 自动拉黑：已封禁的地址列在下面，能解封（先确认）
 	AUTO.ban.ips = { '198.51.100.7': { until: Math.floor(Date.now() / 1000) + 3000, at: Math.floor(Date.now() / 1000) - 600, n: 5 }, '203.0.113.9': { until: Math.floor(Date.now() / 1000) + 600, at: Math.floor(Date.now() / 1000) - 100, n: 5, noblock: true } };
 	await loadAgain(page);
-	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封禁至/.test(await txt(page, '#auCard .banlist')) && /个未封禁/.test(await txt(page, '#auCard .banlist')));
+	ok('[拉黑] 已封禁的地址列在「自动拉黑」下面，写着封到什么时候', /198\.51\.100\.7/.test(await txt(page, '#auCard .banlist')) && /封禁至/.test(await txt(page, '#auCard .banlist')) && /解封/.test(await txt(page, '#auCard .banlist')));
 	await page.setViewportSize({ width: 320, height: 700 }); await page.waitForTimeout(300);
 	await page.locator('#auCard .banlist').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'auto-ban-320.png') });
 	ok('[拉黑] 320 宽的手机：列表不横向滚动、解封按钮在屏幕里', await page.evaluate(() => document.documentElement.scrollWidth <= 320 && [...document.querySelectorAll('[data-unban]')].every((b) => b.getBoundingClientRect().right <= 320)));

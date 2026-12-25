@@ -34,7 +34,7 @@ function kiAsk() {
 		}, { compact: true });
 	}, 1200);
 }
-const KI_T = (x) => (x.k === 'lost' ? '没听懂' : '听成 ' + (x.a || '其他') + (x.k === 'undo' ? ' 已撤回' : '')) + (x.w ? ' 目标是 ' + x.w : '');
+const KI_T = (x) => (x.k === 'lost' ? '未听懂' : '识别为 ' + (x.a || '其他') + (x.k === 'undo' ? ' 已撤回' : '')) + (x.w ? ' 实际要做 ' + x.w : '');
 // 设置里点进来的那张
 function ksImp() {
 	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发送未听懂和做错的内容</b><span class="muted">先移除设备名、IP、密码和网址 不包含账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发送未听懂和做错的内容"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {

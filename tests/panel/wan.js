@@ -100,7 +100,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('点了打开软件中心，搜好 ppp-mod-pppoe', (await page.inputValue('#stFilter')) === 'ppp-mod-pppoe' && await page.evaluate(() => document.getElementById('p-store').classList.contains('on')));
 		S.d = { ...D0(), proto: 'other', proto_name: 'l2tp', user: null };
 		await page.goto('http://localhost:8174/panel/?p=wan'); await W(1600);
-		ok('别的上网方式（L2TP）：说现在是什么，没有选中的', /当前是 L2TP|当前为 L2TP|当前方式 L2TP/.test(await page.textContent('#wanBody')) && (await page.locator('#wanMode .chip.on').count()) === 0 && /L2TP/.test(await page.textContent('#wanSt')));
+		ok('别的上网方式（L2TP）：说现在是什么，没有选中的', /当前使用 L2TP/.test(await page.textContent('#wanBody')) && (await page.locator('#wanMode .chip.on').count()) === 0 && /L2TP/.test(await page.textContent('#wanSt')));
 		S.d = { none: '没有 WAN 口 路由器可能作为旁路由或中继使用', pending: null };
 		await page.goto('http://localhost:8174/panel/?p=wan'); await W(1600);
 		ok('没有 WAN 口：说清楚，没有表单', /没有 WAN 口/.test(await page.textContent('#wanSt')) && (await page.locator('#wanMode').count()) === 0);

@@ -53,7 +53,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		ok('确认框：标题「修复面板」、换回哪个版本、列出被改过的文件、改过的先存起来、不会断网' + T, /修复面板/.test(t) && /换回 v6\.2\.0 原版 并重新安装补丁 /.test(t) && /cmcp-watchdog、index\.html/.test(t) && /modified/.test(t) && /不断网/.test(t), t);
 		ok('确认框按钮写「开始修复」' + T, /开始修复/.test(t));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-03-confirm.png`) });
-		S.seq = [{ state: 'downloading', msg: '正在下载 v6.2.0 原版' }, { state: 'installing', msg: '正在换回 v6.2.0 原版' }, { state: 'done', msg: '面板修好了：换回了 v6.2.0 原版', to: '6.2.0' }];
+		S.seq = [{ state: 'downloading', msg: '正在下载 v6.2.0 原版' }, { state: 'installing', msg: '正在恢复 v6.2.0 原版' }, { state: 'done', msg: '面板已修复 恢复到 v6.2.0 原版', to: '6.2.0' }];
 		await page.click('.modal [data-v="true"]'); await W(1200);
 		ok('开始修复：发 update_start channel=repair，带确认' + T, S.started.length === 1 && S.started[0].channel === 'repair' && S.started[0].confirm === 'UPDATE', JSON.stringify(S.started));
 		t = await page.textContent('.modal');
@@ -61,7 +61,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-04-progress.png`) });
 		for (let i = 0; i < 20 && !(await page.isVisible('.modal [data-end]:not(.hidden)')); i++) await W(500);
 		t = await page.textContent('.modal');
-		ok('修好了：写清楚换回了哪个版本，点「完成」刷新' + T, /面板修好了：换回了 v6\.2\.0 原版/.test(t) && /点按「完成」刷新面板/.test(t) && !/点按「完成」刷新面板后使用新版/.test(t), t.slice(0, 300));
+		ok('修好了：写清楚换回了哪个版本，点「完成」刷新' + T, /面板已修复 恢复到 v6\.2\.0 原版/.test(t) && /点按「完成」刷新面板/.test(t) && !/点按「完成」刷新面板后使用新版/.test(t), t.slice(0, 300));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-05-done.png`) });
 		// 通知页「待处理」
 		await page.goto('http://localhost:8191/panel/?p=notice'); await W(5000);

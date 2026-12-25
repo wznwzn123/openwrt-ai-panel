@@ -279,7 +279,7 @@ run)
 	tar xzf "$PKG" 2>>"$LOG" && [ -f openwrt-claude-panel/install.sh ] || { state failed "安装包解压失败"; exit 1; }
 	TO=$(sed -n 's/^PKG_VER=//p' openwrt-claude-panel/EDITION 2>/dev/null)
 	if [ "$CH" = repair ] && [ "$TO" != "$FROM" ]; then state failed "下载到的是 v$TO 与当前的 v$FROM 不同 未修复"; rm -rf "$W"; exit 1; fi
-	if [ -n "$TO" ] && [ "$TO" = "$FROM" ] && [ "$2" != force ] && [ "$CH" != stable ] && [ "$CH" != repair ]; then state done "已经是最新版（v$TO）"; rm -rf "$W"; exit 0; fi
+	if [ -n "$TO" ] && [ "$TO" = "$FROM" ] && [ "$2" != force ] && [ "$CH" != stable ] && [ "$CH" != repair ]; then state done "已是最新版本（v$TO）"; rm -rf "$W"; exit 0; fi
 	# 安全加固（第二轮）：不装比现在旧的版本——有人把以前发布过、签名也对的旧安装包放到下载地址，路由器也不会退回到有已知问题的旧版本。
 	# 真要退回旧版：在路由器终端运行 CMCP_ALLOW_OLD=1 cmcp-update run
 	if [ -n "$TO" ] && [ -n "$FROM" ] && vlt "$TO" "$FROM" && [ "$CMCP_ALLOW_OLD" != 1 ]; then echo "下载到的版本 $TO 比现在的 $FROM 旧，没有安装" >>"$LOG"; state failed "下载到的是旧版本（v$TO 低于当前的 v$FROM） 为了安全未安装"; rm -rf "$W"; exit 1; fi
@@ -321,7 +321,7 @@ run)
 		KM=""; [ -n "$KEPT" ] && KM="改过的 $(nm "$KEPT") 保存在 /etc/claude-mcp/modified/"; [ -n "$SKIP" ] && KM="$KM$(nm "$SKIP") 过大或闪存不足 未保存"
 		if [ "$CH" = repair ]; then
 			state done "面板已修复 恢复到 v$TO 原版"
-			notify ok files "面板修好了" "已恢复 v$TO 原版 设置全部保留 $KM" files
+			notify ok files "面板已修复" "已恢复 v$TO 原版 设置全部保留 $KM" files
 			rm -f "$UF" "$UFL"; rm -rf "$W" "$BK"
 			exit 0
 		fi

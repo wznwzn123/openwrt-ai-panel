@@ -17,7 +17,7 @@ function handle(m, p) {
 	if (m === 'lanset_set') return { changed: true, token: 'abcdefgh23456789', wait: 90, ip: p.ip && p.ip !== S.d.ip ? p.ip : null, port: 906, moved: { host: 1, pf: 0 } };
 	if (m === 'net_confirm') return { ok: true };
 	if (m === 'devices') return { devices: [{ mac: '00:11:22:33:44:55', ip: '192.168.1.20', name: '群晖', online: true }, { mac: '66:77:88:99:aa:bb', ip: '192.168.1.123', name: 'iPad', online: true }, { mac: 'cc:cc:cc:cc:cc:cc', ip: '192.168.1.124', name: '打印机', online: false }] };
-	if (m === 'lan_host_set') { if (p.op === 'add') S.d.hosts.push({ id: 'cmcp_h1', mac: p.mac, ip: p.ip, name: '', edit: true, black: false }); if (p.op === 'del') S.d.hosts = S.d.hosts.filter((x) => x.id !== p.id); if (p.op === 'edit') S.d.hosts.find((x) => x.id === p.id).ip = p.ip; return { changed: true, what: p.op === 'add' ? '「iPad」固定用 ' + p.ip : p.op === 'del' ? '去掉了「群晖」的固定地址' : '「群晖」已改为固定 ' + p.ip, hosts: S.d.hosts }; }
+	if (m === 'lan_host_set') { if (p.op === 'add') S.d.hosts.push({ id: 'cmcp_h1', mac: p.mac, ip: p.ip, name: '', edit: true, black: false }); if (p.op === 'del') S.d.hosts = S.d.hosts.filter((x) => x.id !== p.id); if (p.op === 'edit') S.d.hosts.find((x) => x.id === p.id).ip = p.ip; return { changed: true, what: p.op === 'add' ? '「iPad」已固定为 ' + p.ip : p.op === 'del' ? '已移除「群晖」的固定地址' : '「群晖」已改为固定 ' + p.ip, hosts: S.d.hosts }; }
 	if (m === 'lan_keep') { S.keep.push(p); return p.peek ? { left: 70, what: '局域网设置' } : { ok: true }; }
 	return mock.respond(m, p);
 }

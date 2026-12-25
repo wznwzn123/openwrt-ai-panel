@@ -42,7 +42,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('四个工具一行放下' + T, await page.evaluate(() => { const c = [...document.querySelectorAll('#ndTool .chip')]; return c.length === 4 && new Set(c.map((x) => Math.round(x.getBoundingClientRect().top))).size === 1 && c.every((x) => x.scrollWidth <= x.clientWidth + 1); }));
 		ok('固件没带 traceroute：「路由追踪」变灰' + T, await page.locator('#ndTool [data-nt="trace"].off').count() === 1);
 		await page.click('#ndTool [data-nt="trace"]'); await W(300);
-		ok('点了说原因' + T, /固件没带 traceroute/.test(await page.textContent('#toast')));
+		ok('点了说原因' + T, /固件没有 traceroute/.test(await page.textContent('#toast')));
 		// Ping
 		await page.fill('#ndAddr', 'www.baidu.com'); await page.click('#ndGo'); await W(250);
 		ok('进行中写「正在 Ping…」' + T, /正在 Ping…/.test(await page.textContent('#ndOut')));
@@ -89,7 +89,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.goto('http://localhost:8189/panel/?p=ndiag'); await W(1800);
 		await page.click('#ndTool [data-nt="trace"]'); await page.fill('#ndAddr', '1.1.1.1'); await page.click('#ndGo'); await W(1200);
 		const t = await page.textContent('#ndOut');
-		ok('路由追踪：每一跳，没回应的写出来，到达终点', /192\.168\.1\.1/.test(t) && /没回应/.test(t) && /已到达/.test(t) && (await page.locator('#ndOut .file').count()) === 3, t.slice(0, 200));
+		ok('路由追踪：每一跳，没回应的写出来，到达终点', /192\.168\.1\.1/.test(t) && /无响应/.test(t) && /已到达/.test(t) && (await page.locator('#ndOut .file').count()) === 3, t.slice(0, 200));
 		await page.screenshot({ path: path.join(SHOT, 'ndiag-trace.png') });
 		// 菜单里的「网络诊断」打开这一页
 		await page.goto('http://localhost:8189/panel/?p=home'); await W(1500);

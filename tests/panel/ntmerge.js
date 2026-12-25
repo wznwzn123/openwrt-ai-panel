@@ -5,7 +5,7 @@ const src = (f) => fs.readFileSync(path.join(__dirname, '../../src/panel', f), '
 const pick = (s, head) => { const i = s.indexOf(head); if (i < 0) throw new Error('找不到 ' + head); let d = 0, j = s.indexOf('{', i); for (; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && !--d) break; } return s.slice(i, j + 1); };
 const sys = src('39-system.js'), core = src('30-core.js');
 const line = (s, head) => s.split('\n').find((l) => l.startsWith(head));
-const code = [line(core, 'const esc = '), pick(core, 'function dur(s)'), line(sys, 'const NT_OUT'), line(sys, 'const NT_AUTO'), 'const pxAct = () => ({ name: "OpenClash" });', pick(sys, 'function ntLabel(x)'), line(sys, 'const ntProb = '), pick(sys, 'function ntMerge(all)'), pick(sys, 'function ntSummary(probs, merged)'), 'return { ntMerge, ntSummary, ntProb };'].join('\n');
+const code = [line(core, 'const esc = '), pick(core, 'function dur(s)'), line(sys, 'const NT_OUT'), line(sys, 'const NT_AUTO'), 'const pxAct = () => ({ name: "OpenClash" });', pick(sys, 'function ntCut(t)'), pick(sys, 'function ntLabel(x)'), line(sys, 'const ntProb = '), pick(sys, 'function ntMerge(all)'), pick(sys, 'function ntSummary(probs, merged)'), 'return { ntMerge, ntSummary, ntProb };'].join('\n');
 const { ntMerge, ntSummary, ntProb } = new Function(code)();
 let pass = 0, fail = 0;
 const ok = (n, c, d) => { if (c) { pass++; console.log('✓ ' + n); } else { fail++; console.log('✗ ' + n + (d ? '\n   ' + d : '')); } };
@@ -23,7 +23,7 @@ ok('恢复以后不在待处理', !Object.keys(mg.open).length);
 // 恢复以后又出问题、还没恢复：只算后面这次
 const all2 = all.concat([ev(1000, 'warn', 'split', '分流 节点「台湾03」连不上')]);
 const s2 = ntSummary(all2.filter(ntProb), ntMerge(all2).list);
-ok('恢复以后又报一次没恢复：「分流 4 次，1 次未恢复」', /分流 4 次，1 次未恢复/.test(s2), s2);
+ok('恢复以后又报一次没恢复：「分流 4 次，1 次未恢复」', /分流 4 次 1 次未恢复/.test(s2), s2);
 ok('这次挂在待处理（open）', Object.keys(ntMerge(all2).open).length === 1);
 // 只报一次、恢复了：照旧
 const one = [ev(900, 'err', 'clash', 'OpenClash 停了'), ev(800, 'ok', 'clash', 'OpenClash 恢复正常')];

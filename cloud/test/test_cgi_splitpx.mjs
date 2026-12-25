@@ -317,7 +317,7 @@ try {
 		fs.writeFileSync(RSLOG, '');
 		await run1('dns', { main: KW, okCmd: 'true' });
 		Lk = JSON.parse(rd(LF) || '{}');
-		ok('放了副本后 dnsmasq 没起来：马上删副本、放回、再重启，报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && rd(MAIN) === KW && /没起来/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200));
+		ok('放了副本后 dnsmasq 没起来：马上删副本、放回、再重启，报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && rd(MAIN) === KW && /启动失败/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200));
 		// 8. 原来的几种情况照旧
 		fs.writeFileSync(RSLOG, '');
 		await run1('dns', { main: 'log-facility=' + E + '/own.log\n', rs: 'cat ' + CFG + '/dhcp >> ' + RSLOG + '; echo === >> ' + RSLOG });
@@ -330,7 +330,7 @@ try {
 		const t0 = Date.now();
 		await run1('dns', { okCmd: 'true' });
 		Lk = JSON.parse(rd(LF) || '{}');
-		ok('重启后 dnsmasq 没起来：马上放回原设置再重启（两次重启），报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && /没起来/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200) + ' ' + (Date.now() - t0) + 'ms');
+		ok('重启后 dnsmasq 没起来：马上放回原设置再重启（两次重启），报「没起来 已经恢复」', rd(RSLOG).split('\n').filter(Boolean).length === 2 && clean() && /启动失败/.test(Lk.err || ''), rd(RSLOG) + JSON.stringify(Lk).slice(0, 200) + ' ' + (Date.now() - t0) + 'ms');
 		// 识别前检查（用户 11/29 00:0x 清单第 7 条）：cmcp-splearn check 不改东西，只说记不记得到 DNS、有没有 OAF
 		const chk = (o) => { fs.writeFileSync(MAIN, o.main ?? ''); fs.writeFileSync(EXTRA, o.extra ?? ''); fs.writeFileSync(INITD, o.initd === false ? OLD_INITD : NEW_INITD); if (o.oaf) fs.writeFileSync(E + '/oafk', OH0); else if (fs.existsSync(E + '/oafk')) fs.unlinkSync(E + '/oafk');
 			return JSON.parse(execSync(UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-splearn')) + ' check', { env: { ...process.env, CMCP_SPL_UCI: U, CMCP_SPL_MAINCONF: MAIN, CMCP_SPL_CONFS: EXTRA, CMCP_SPL_INITD: INITD, CMCP_SPL_ETC: ETCK, CMCP_SPL_OAF: E + '/oafk' } }).toString()); };

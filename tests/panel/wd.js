@@ -124,7 +124,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok(`[${mode}] 首页仍显示上次的数据`, (await txt(page, '#oCfg')) === 'zou.yaml');
 		await goWd(page);
 		const b = await txt(page, '#wdBody');
-		ok(`[${mode}] 断线记录页显示原因`, b.includes('当前无法连接路由器') && b.includes(key), b.slice(0, 120));
+		ok(`[${mode}] 断线记录页显示原因`, b.includes('当前无法连接路由器') && b.includes(mode === 'down' ? '也无法连接 Cloudflare' : key), b.slice(0, 120));
 		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步'));
 		ok(`[${mode}] 离线时按钮不可用`, await page.$eval('[data-wdcheck]', (x) => x.disabled));
 		ok(`[${mode}] 状态标记为离线`, b.includes('离线'));

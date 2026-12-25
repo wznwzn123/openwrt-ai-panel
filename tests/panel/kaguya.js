@@ -84,7 +84,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await say('撤回', 1000); ok('撤回：放开了，卡片写已撤销' + T, !S.pause[M(1)] && /已撤回/.test(await last()) && /已撤销/.test(await page.innerText('#axList')), await last()); await shot('undo');
 		await say('现在谁在用流量', 3600); t = await last(); ok('谁在用流量：按设备排' + T, /客厅电视/.test(t) && /MB\/s/.test(t) && t.indexOf('客厅电视') < t.indexOf('小米 14'), t); await lay('谁在用'); await shot('who');
 		await say('重启路由器', 800); t = await last(); ok('重启：先写后果再问' + T, /重启路由器/.test(t) && /全家断网约 2 分钟/.test(t) && !T1('tool:reboot_router').length, t); await lay('确认'); await shot('confirm');
-		await say('算了', 800); ok('说「算了」就不做' + T, !T1('tool:reboot_router').length && /未执行/.test(await page.innerText('#axList'))); await say('重启路由器', 700); await say('好', 900); ok('说「好」才做' + T, T1('tool:reboot_router').length === 1);
+		await say('算了', 800); ok('说「算了」就不做' + T, !T1('tool:reboot_router').length && /已取消/.test(await page.innerText('#axList'))); await say('重启路由器', 700); await say('好', 900); ok('说「好」才做' + T, T1('tool:reboot_router').length === 1);
 		await say('换最快的节点', 1400); ok('换最快的：不会挑到「剩余流量」那种' + T, S.node === '香港 01' && /香港 01/.test(await last()), S.node + ' ' + await last()); await tap('撤销', 900); ok('换节点能撤销' + T, S.node === '香港 02', S.node); await shot('best');
 		await say('暂停小米14', 800); t = await last(); ok('停的是正在用的这台 先问' + T, /正在使用的这台手机/.test(t) && !S.pause[M(3)], t); await tap('取消', 700); ok('取消了没停' + T, !S.pause[M(3)]);
 		await say('关灯然后把客厅电视限速 10M', 1700); ok('一句话两件事：按顺序做' + T, S.led === false && (S.rl[M(4)] || {}).down === 10000, [S.led, S.rl]); await shot('two');

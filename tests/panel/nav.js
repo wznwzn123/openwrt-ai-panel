@@ -180,7 +180,7 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	luciMode = 'hang';
 	await page.evaluate(() => { window.__st = setTimeout; window.setTimeout = (f, ms, ...a) => window.__st(f, ms === 30000 ? 800 : ms, ...a); });
 	await page.click('#statusPill'); await page.waitForTimeout(1600);
-	ok('太久没打开显示提示', /太慢/.test(await page.textContent('#lfMsg')) && await vis('#lfRetry'));
+	ok('太久没打开显示提示', /打开超时/.test(await page.textContent('#lfMsg')) && await vis('#lfRetry'));
 	await page.evaluate(() => { window.setTimeout = window.__st; });
 	luciMode = 'ok';
 	await page.click('#lfRetry'); await page.waitForTimeout(3500);
