@@ -234,6 +234,7 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 /* 弹窗：居中的圆角卡片，从点的地方长出来（39-liquid.js，用户 12/26 05:05 定）。后面只压暗，不做实时模糊（真手机上会闪） */
 .modal{--dim:rgba(24,27,38,.44);position:fixed;inset:0;z-index:60;background:var(--dim);display:grid;place-items:center;padding:14px 12px;padding-top:calc(14px + var(--sat,env(safe-area-inset-top)));padding-bottom:calc(14px + env(safe-area-inset-bottom));animation:dimIn .26s var(--ease) both}
 :root.dark .modal{--dim:rgba(0,0,0,.68)}
+@media(max-width:380px){.modal:not(.compact){padding-left:8px;padding-right:8px}}
 .modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:min(88vh,100%);overflow:auto;border-radius:30px;padding:20px 16px 16px;box-shadow:0 14px 34px rgba(20,24,40,.2);overscroll-behavior:contain;transition:box-shadow .22s;scrollbar-width:none}.modalbox::-webkit-scrollbar{display:none}
 :root.dark:not(.glass) .modalbox{--card:#1e2026;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 14px 34px rgba(0,0,0,.5)}
 .modal.nar .modalbox{width:min(400px,100%);padding:22px 18px 18px}
