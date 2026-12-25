@@ -55,7 +55,7 @@ try {
 	ok('同一种错一小时内再来：照样显示 不再记 不再报', /已报告开发者/.test(err(r)) && log().length === 2, JSON.stringify(log()));
 	r = await panel('type'); await W(800);
 	l = log();
-	ok('带值的「got 5 instead」去掉', err(r) === '路由器程序出错 已报告开发者（Type error: `f` is not a function）' && l.some((x) => x === 'fail bug bugtest：Type error: `f` is not a function'), err(r));
+	ok('带值的「got 5 instead」去掉', /^路由器程序出错 已报告开发者（Type error: (`f`|left-hand side) is not a function）$/.test(err(r)) && l.some((x) => /^fail bug bugtest：Type error: (`f`|left-hand side) is not a function$/.test(x)) /* 22.03 自带的老版 ucode 报错里不带名字 */, err(r));
 	ok('10 分钟内第二种新错：记下 但不再马上报', l.filter((x) => x === 'send now').length === 1, JSON.stringify(l));
 	r = await panel('json');
 	ok('json 解析没接住也算（Syntax error）', /^路由器程序出错 已报告开发者（Syntax error: Failed to parse JSON string/.test(err(r)), err(r));
