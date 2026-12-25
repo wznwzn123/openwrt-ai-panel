@@ -24,8 +24,9 @@ function handle(m, p) {
 	if (m === 'api_del') { S.keys = S.keys.filter((x) => x.id !== p.id); return out(); }
 	if (m === 'ai_asks') return { ai: S.ai, mode: 'full', net: null, list: S.asks, api: S.keys.some((k) => k.ctl) };
 	if (m === 'ai_answer') { const x = S.asks.find((y) => y.id === p.id); x.st = p.ok ? 'done' : 'no'; return { ok: true, st: x.st, msg: p.ok ? '路由器正在重启' : undefined }; }
+	if (m === 'devices') return { devices: [{ ip: '192.168.1.8', mac: 'aa:bb:cc:dd:ee:ff', name: 'iPhone', online: true }, { ip: '192.168.1.9', mac: 'aa:bb:cc:dd:ee:01', name: '妈妈的手机', online: true }, { ip: '192.168.1.10', mac: 'aa:bb:cc:dd:ee:02', name: '孩子平板', online: false }] };
 	const r = mock.respond(m, p);
-	return m === 'whoami' ? { ...r, hosted: S.hosted, ai: S.ai, api: S.keys.some((k) => k.ctl) } : r;
+	return m === 'whoami' ? { ...r, ...(S.sub ? { role: 'sub', perms: ['net'] } : {}), hosted: S.hosted, ai: S.ai, api: S.keys.some((k) => k.ctl) } : r;
 }
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (x) => (b += x)); req.on('end', () => {
 	const u = new URL(req.url, 'http://x'), J = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -74,9 +75,9 @@ const mt = await page.textContent('.modal');
 		await inTop('[data-v="close"]').click(); await W(500); await inTop('[data-oag="and"]').click(); await W(500); await shot('安卓教程');
 		ok('安卓教程：请求内容是能用的 JSON' + T, (() => 1)() && (await inTop('.oacode pre').allTextContents()).some((x) => { try { return JSON.parse(x).minutes === 60; } catch (e) { return false; } }));
 		await inTop('[data-v="close"]').click(); await W(500); await inTop('[data-oag="ha"]').click(); await W(500); await shot('HA 教程');
-		await inTop('[data-oaha]').click(); await W(500); await shot('选手机'); await inTop('.wgpick .sw').first().click(); await inTop('[data-ok]').click(); await W(500);
+		await inTop('[data-oaha]').click(); await W(500); await shot('选手机'); await inTop('.wgpick .sw').first().click(); if ((await inTop('.wgpick .sw').count()) > 1) await inTop('.wgpick .sw').nth(1).click(); await inTop('[data-ok]').click(); await W(500);
 		const y = await clip(); fs.writeFileSync(path.join(__dirname, 'shots', 'openapi-ha.yaml'), y);
-		ok('Home Assistant 配置：家里地址、密钥、选的手机、操作命令都在' + T, y.includes('http://192.168.1.1:906/cgi-bin/mcp/api/status') && y.includes('Bearer ' + KEY) && /在家"/.test(y) && /rest_command:/.test(y) && !/undefined|null/.test(y), y);
+		ok('Home Assistant 配置：家里地址、密钥、选的手机、操作命令都在' + T, y.includes('http://192.168.1.1:906/cgi-bin/mcp/api/status') && y.includes('Bearer ' + KEY) && /在家"/.test(y) && /name: "家里有人"/.test(y) && /'mac', 'in', \['/.test(y) && /rest_command:/.test(y) && !/undefined|null/.test(y), y);
 		for (let i = 0; i < 3 && (await page.locator('.modal:not(.closing)').count()); i++) { await inTop('[data-v="close"]').first().click(); await W(500); }
 		ok('关掉以后页面上没有密钥' + T, !(await page.content()).includes(KEY));
 		/* 列表、记录 */
@@ -103,9 +104,13 @@ const mt = await page.textContent('.modal');
 		await ctx.close();
 	}
 	/* 家人看不到这一页 */
-	{ fresh(); const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
-		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '1'); localStorage.setItem('rp_role', JSON.stringify({ role: 'sub', perms: ['net'] })); });
-		await page.goto('http://localhost:8214/panel/?p=main'); await W(400); ok('家人的菜单里没有开放 API', !(await page.$('#sidenav button[data-p="openapi"]'))); await ctx.close(); }
+	{ fresh({ sub: true }); const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '1'); localStorage.setItem('rp_aic1', '1'); });
+		await page.goto('http://localhost:8214/panel/?p=main'); await W(2500);
+		const menu = await page.evaluate(() => [...document.querySelectorAll('#sidenav button[data-p]')].map((b) => b.dataset.p));
+		ok('家人的菜单里没有开放 API', menu.length > 5 && !menu.includes('openapi'), menu);
+		await page.goto('http://localhost:8214/panel/?p=openapi'); await W(2500);
+		ok('家人直接打开这一页的地址也进不去', !S.calls.some((c) => c.m === 'api_get') && !(await page.evaluate(() => document.getElementById('p-openapi').classList.contains('on'))), S.calls.map((c) => c.m).slice(-6)); await ctx.close(); }
 	await browser.close(); server.close();
 	const f = results.filter((x) => !x[1]).length; problems.forEach((p) => console.log('✗ ' + p));
 	console.log(`开放 API（面板）：${results.length - f}/${results.length} 通过`); process.exit(problems.length ? 1 : 0);

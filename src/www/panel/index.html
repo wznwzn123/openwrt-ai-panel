@@ -7465,6 +7465,7 @@ function oaGuide(g, k) {
 		<div class="subhd">连接路由器</div><button class="btn primary" type="button" data-oaha style="width:100%;margin-bottom:10px">复制 Home Assistant 配置</button>
 		${oaStep(['打开 Home Assistant 的 <code>configuration.yaml</code>，粘贴到最后', '「开发者工具 → YAML」点「检查配置」，没有报错后重新启动', '「设置 → 设备与服务 → 实体」搜索「路由器」，能看到在线设备数量即为成功'])}
 		<div class="subhd">到家开灯</div>${oaStep(['「设置 → 自动化与场景 → 创建自动化」', '触发条件选实体「…在家」，从「关闭」变为「打开」', '动作选要打开的灯，点「保存」', '离家关灯时，触发条件的「持续时间」填 5 分钟'])}
+		<div class="subhd">全家出门关灯</div>${oaStep(['复制配置时选择两台以上手机，会多一个实体「家里有人」', '触发条件选「家里有人」，从「打开」变为「关闭」，「持续时间」填 5 分钟', '动作选要关闭的灯，点「保存」'])}
 		${oaErr([['实体不可用', 'Home Assistant 与路由器需要在同一个网络'], E401, E403, ['一直不在家', '手机的「私有 Wi-Fi 地址」选「固定」']])}`;
 	else if (g === 'ios') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['打开「快捷指令」App，点右上角「+」，添加「获取 URL 内容」', `URL 粘贴${oaCode(u + '/pause')}`, '点展开箭头，「方法」选 POST', `「头部」点「添加新头部」，键填 <code>Authorization</code>，文本粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `「请求体」选 JSON，添加两个字段<br>文本 <code>device</code> 填「${esc(dn)}」<br>数字 <code>minutes</code> 填 60`, '点运行，返回「已暂停」即为成功', '点「共享 → 添加到主屏幕」'])}${oaErr([E401, E403, ENO])}`;
 	else if (g === 'and') h = `${need}<p class="muted oaeg">示例 暂停「${esc(dn)}」1 小时</p>${oaStep(['安装免费的「HTTP Shortcuts」App，新建「HTTP 快捷方式」', `方法选 POST，URL 粘贴${oaCode(u + '/pause')}`, `请求头添加 <code>Authorization</code>，值粘贴${k && k.au ? oaCode(au) : '新建密钥时复制的内容'}`, `请求体类型填 <code>application/json</code>，内容粘贴${oaCode(body)}`, '保存后点一次，返回「已暂停」即为成功', '长按它，选择放到桌面'])}${oaErr([E401, E403, ENO])}`;
@@ -7479,13 +7480,13 @@ const oaYq = (s) => String(s).replace(/["\\\n\r]/g, '').trim();
 function oaYaml(k, devs) {
 	const u = OA.d.lan || oaUrl(k), au = (k && k.au) || 'Bearer 密钥', H = `    headers:\n      Authorization: "${au}"\n`;
 	let y = `rest:\n  - resource: "${u}/status"\n${H}    scan_interval: 60\n    timeout: 30\n    sensor:\n      - name: "路由器在线设备"\n        value_template: "{{ value_json.online }}"\n        unit_of_measurement: "台"\n      - name: "路由器温度"\n        value_template: "{{ value_json.temp }}"\n        availability: "{{ value_json.temp is not none }}"\n        unit_of_measurement: "°C"\n    binary_sensor:\n      - name: "路由器宽带"\n        value_template: "{{ value_json.wan }}"\n        device_class: connectivity\n`;
-	if (devs.length) y += `  - resource: "${u}/devices"\n${H}    scan_interval: 30\n    timeout: 30\n    binary_sensor:\n` + devs.map((d) => `      - name: "${oaYq(d.name || d.mac).replace(/([\w)])$/, '$1 ')}在家"\n        value_template: "{{ value_json.devices | selectattr('mac', 'eq', '${d.mac}') | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n`).join('');
+	if (devs.length) y += `  - resource: "${u}/devices"\n${H}    scan_interval: 30\n    timeout: 30\n    binary_sensor:\n` + devs.map((d) => `      - name: "${oaYq(d.name || d.mac).replace(/([\w)])$/, '$1 ')}在家"\n        value_template: "{{ value_json.devices | selectattr('mac', 'eq', '${d.mac}') | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n`).join('') + (devs.length > 1 ? `      - name: "家里有人"\n        value_template: "{{ value_json.devices | selectattr('mac', 'in', [${devs.map((d) => "'" + d.mac + "'").join(', ')}]) | selectattr('online') | list | count > 0 }}"\n        device_class: presence\n` : ''); // 任何一台在就算在家，全家出门用这一个判断
 	if (!k || k.ctl) y += `\nrest_command:\n  router:\n    url: "${u}/{{ cmd }}"\n    method: post\n${H}    content_type: "application/json"\n    payload: "{{ args | default({}) | to_json }}"\n    timeout: 30\n`;
 	return y;
 }
 async function oaHaPick(k) {
 	const c = (OA.devs || []).filter((x) => x.mac && x.name).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
-	const v = await modal(`<div class="sheethead"><h3>选择要判断是否在家的手机</h3><button class="btn sm" data-v="close">取消</button></div>
+	const v = await modal(`<div class="sheethead"><h3>选择家人的手机</h3><button class="btn sm" data-v="close">取消</button></div>
 		<div class="wgpick">${c.length ? c.map((x, i) => `<label class="kv aswon"><span class="ell"><b>${esc(x.name)}</b><span class="muted">${x.online ? '在线' : '离线'}</span></span><span class="sw"><input type="checkbox" data-i="${i}" aria-label="${esc(x.name)}"><i></i></span></label>`).join('') : '<div class="empty">暂无设备</div>'}</div>
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn primary" data-ok>复制配置</button></div>`,
 	(m, close) => { m.querySelector('[data-ok]').onclick = () => close([...m.querySelectorAll('[data-i]:checked')].map((x) => c[+x.dataset.i])); });
