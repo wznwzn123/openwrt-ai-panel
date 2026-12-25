@@ -150,7 +150,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
     if (ws.length) {
       hits.sort((a, b) => b.s - a.s);
       cnt(hits.length ? '找到 ' + hits.length + ' 个相关问题' : '');
-      html = hits.length ? '<ul class="hp-list">' + hits.map((x, i) => itemHtml(x.it, ws, hits.length <= 2 && i === 0)).join('') + '</ul>'
+      html = hits.length ? '<ul class="hp-list">' + hits.map((x, i) => itemHtml(x.it, ws, hits.length <= 3 && i === 0)).join('') + '</ul>'
         : '<div class="hp-none"><h2>没找到「' + esc(q) + '」相关的问题</h2><p>换个说法试试，比如少打几个字；或者直接发给开发者，下面有入口。</p></div>';
       clearTimeout(missT);
       if (!hits.length && norm(q).length >= 2) missT = setTimeout(() => { const v = norm(q); if (v === lastMiss) return; lastMiss = v; fetch('/api/help/miss', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: v }) }).catch(() => {}); }, 1500);

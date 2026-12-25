@@ -74,7 +74,7 @@ const layout = (page) => page.evaluate(() => {
 		await page.click('#mvLook'); await W(300);
 		ok('空着点查看：提示先输入' + T, /请先输入搬家码/.test(await page.textContent('#toast')) && !calls('move_in').length);
 		await page.fill('#mvIn', 'xyz'); await page.click('#mvLook'); await W(500);
-		ok('搬家码不对：说原因' + T, /搬家码不正确（钥匙不匹配）/.test(await page.textContent('#toast')) && !(await page.$('#mvApply')));
+		ok('搬家码不对：说原因' + T, /搬家码不正确/.test(await page.textContent("#toast")) && !(await page.$('#mvApply')));
 		await page.fill('#mvIn', CODE); await page.press('#mvIn', 'Enter'); await W(500);
 		t = await page.textContent('#mvBody');
 		ok('查看：来自哪台、搬什么、特色功能' + T, /客厅的一台名字特别长的旧路由器/.test(t) && /不走代理的设备/.test(t) && /关了 2 项/.test(t) && (await page.isVisible('#mvApply')), t.slice(0, 300));

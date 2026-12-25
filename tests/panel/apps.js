@@ -46,7 +46,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		const rows = page.locator('#apList .aprow');
 		ok('默认看插件（不含软件、依赖、系统），按安装时间排；分类上写着各几个' + T, /插件 3/.test(await page.textContent('#apView')) && /软件 1/.test(await page.textContent('#apView')) && /依赖 1/.test(await page.textContent('#apView')) && /系统 1/.test(await page.textContent('#apView')) && (await rows.count()) === 3 && /动态 DNS/.test(await rows.nth(0).textContent()) && /网络唤醒/.test(await rows.nth(1).textContent()));
 		ok('最近装的标「新装」，写着几天前' + T, /新装/.test(await rows.nth(0).textContent()) && /1 天前/.test(await rows.nth(0).textContent()) && !/新装/.test(await rows.nth(2).textContent()));
-		ok('看得到闪存剩多少' + T, /剩 20 MB/.test(await page.textContent('#apFree')));
+		ok('看得到闪存剩多少' + T, /剩余 20 MB/.test(await page.textContent('#apFree')));
 		ok('能卸的有「卸载」' + T, await rows.nth(0).locator('[data-rm]').isVisible());
 		ok('不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 		await page.screenshot({ path: path.join(SHOT, `apps-${w}${dark ? '-dark' : ''}.png`) });

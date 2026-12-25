@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.c7144f9c70b31e82.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.6c02a143e7cc9372.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -10865,7 +10865,7 @@ function xp_set_dev(o, a) {
 		if (!re_all('' + a.port, /^[0-9]+$/) || port < 1 || port > 65535) die('端口必须在 1–65535 之间');
 		if (!re_all(path, /^\/[A-Za-z0-9._~\/?=&%-]*$/)) die('路径必须以 / 开头');
 		if (length(mac) && !re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) mac = '';
-		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已添加 ' + x.name);
+		for (let x in xp_devs()) if (x.ip == ip && x.port == port) die('已添加过 ' + x.name);
 		if (length(l) >= 20) die('最多添加 20 台');
 		let n = 1; for (let x in l) { let m = re_all(x.id ?? '', /^d([0-9]+)$/); if (m && +m[1] >= n) n = +m[1] + 1; }
 		push(l, { id: 'd' + n, name, mac, ip, port, path, https: !!a.https });

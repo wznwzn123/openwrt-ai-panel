@@ -70,7 +70,7 @@ const noOverflow = (page) => page.evaluate(() => { const W = document.documentEl
 		ok('改过文件不算出问题：顶上照样写运行正常' + T, !/面板文件被修改/.test(await page.textContent('#ntHead')), await page.textContent('#ntHead'));
 		ok('待处理卡片不溢出' + T, (await noOverflow(page)).length === 0, (await noOverflow(page)).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `repair-${tag}-06-pending.png`) });
-		await page.locator('#ntPin .ntact', { hasText: '面板文件被改过' }).locator('button', { hasText: '是哪些' }).click(); await W(900);
+		await page.locator('#ntPin .ntact', { hasText: '面板文件被修改' }).locator('button', { hasText: '查看文件' }).click(); await W(900);
 		ok('待处理点「是哪些」：打开修复页' + T, /面板程序被修改 2 个/.test(await page.textContent('.modal')));
 		await page.keyboard.press('Escape').catch(() => {}); await page.click('.modal [data-v="close"]').catch(() => {}); await W(400);
 		// 没改过

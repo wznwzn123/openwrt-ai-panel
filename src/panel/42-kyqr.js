@@ -91,4 +91,4 @@ async function qrRun(f) {
 	kyTx(b, er || '未找到二维码 请靠近拍摄或使用截图'); kyChips(b, qrBtns().concat(f && !er && kyAi() ? [['让 AI 识别图片', () => axAdd([f], true)]] : []));
 }
 const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选择' : '选择图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
-KY_DO.qr = async function(b) { kyTx(b, '拍照或选择有二维码的图片'); kyChips(b, qrBtns()); };
+KY_DO.qr = async function(b) { kyTx(b, axCam() ? '拍照或选择有二维码的图片' : '选择有二维码的图片'); kyChips(b, qrBtns()); };

@@ -4523,7 +4523,7 @@ async function aswGroupSheet() {
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" type="button" data-v="close">取消</button></div>`);
 	if (!v || !v.startsWith('g:') || v.slice(2) === s.group) return;
 	const g = v.slice(2);
-	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('切换到「' + g + '」'); });
+	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('已改为监测「' + g + '」'); });
 }
 // 详细设置在「特色功能」页里每次重画，事件挂在外面那层（auCard）上
 $('auCard').addEventListener('click', (e) => {
@@ -10550,7 +10550,7 @@ function ntPending(all, mg, seen) {
 	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '更新方法']] });
 	// 12/06 面板文件被改过：一直挂在待处理里，修好了（看门狗下次核对对上了）才消失
 	const fs = NT.d && NT.d.files;
-	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被修改 ' + filesNames(fs.files, 3), body: '恢复原版可解决异常 修改过的文件自动备份', btns: [['repair', '修复面板', 1], ['filesinfo', '查看设备']] });
+	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被修改 ' + filesNames(fs.files, 3), body: '恢复原版可解决异常 修改过的文件自动备份', btns: [['repair', '修复面板', 1], ['filesinfo', '查看文件']] });
 	return out;
 }
 const ntFirst = (t) => String(t || '').split('\n').map((l) => l.replace(/^[\s•\-*·]+/, '').trim()).filter(Boolean)[0] || '';
@@ -16274,7 +16274,7 @@ async function qrRun(f) {
 	kyTx(b, er || '未找到二维码 请靠近拍摄或使用截图'); kyChips(b, qrBtns().concat(f && !er && kyAi() ? [['让 AI 识别图片', () => axAdd([f], true)]] : []));
 }
 const qrBtns = () => [axCam() ? ['拍照', () => qrPick(true), 1] : null, [axCam() ? '从相册选择' : '选择图片', () => qrPick(false), axCam() ? 0 : 1]].filter(Boolean);
-KY_DO.qr = async function(b) { kyTx(b, '拍照或选择有二维码的图片'); kyChips(b, qrBtns()); };
+KY_DO.qr = async function(b) { kyTx(b, axCam() ? '拍照或选择有二维码的图片' : '选择有二维码的图片'); kyChips(b, qrBtns()); };
 /* ---------- 6.7 自己排布局（用户 12/24 定，效果图在内部仓库 design/layout-1224/）----------
    现在是什么样在 30-core.js 的 LY；这里管：把卡片放到该在的地方、「调整布局」弹窗、跟かぐや说一句就改、深色浅色。
    只动先后和藏不藏，不复制卡片（id 只有一个）；更新、到期、连不上那几条和菜单里的「系统操作」藏不了 */

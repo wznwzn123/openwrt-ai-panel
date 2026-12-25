@@ -70,7 +70,7 @@ const draw = (pg, text, o = {}) => pg.evaluate(async ([text, o]) => {
 		const shot = (n) => page.screenshot({ path: path.join(SHOT, `qr-${tag}-${n}.png`) }), btn = (t) => page.locator(`#axList .kyr >> button:has-text("${t}")`).last();
 		/* 没接 AI */
 		reset(); await open(); await say('扫一扫'); let t = await last(); ok('说「扫一扫」：给拍照和选图' + T, touch ? /拍照/.test(t) && /从相册选择/.test(t) : /选择图片/.test(t) && !/拍照/.test(t), t); await shot('0-问');
-		const pick = touch ? '从相册选择' : '选图片';
+		const pick = touch ? '从相册选择' : '选择图片';
 		await give(() => btn(pick).click(), await draw(page, 'WIFI:T:WPA;S:Cafe 2F;P:coffee2026;;')); await W(1600); t = await last(); ok('Wi-Fi 码：名字和密码' + T, /Cafe 2F/.test(t) && /coffee2026/.test(t) && /复制密码/.test(t) && !/交给 AI/.test(t), t); let o = await bad(); ok('不溢出不截断' + T, !o.length, o); await shot('1-wifi');
 		await btn('复制密码').click(); await W(300); ok('复制的是密码' + T, (await page.evaluate(() => navigator.clipboard.readText())) === 'coffee2026');
 		if (w === 390) {
@@ -100,7 +100,7 @@ const draw = (pg, text, o = {}) => pg.evaluate(async ([text, o]) => {
 		reset({ role: 'sub' }); await open(); ok('家人有「识别二维码」的入口' + T, await page.isVisible('[data-ax="plus"]') && (await page.getAttribute('[data-ax="plus"]', 'aria-label')) === '识别二维码');
 		const plus = async () => { await page.click('[data-ax="plus"]'); if (touch) { await W(600); await page.locator('.modal .mact', { hasText: '从相册选择' }).click(); } };
 		await give(plus, await draw(page, 'WIFI:T:WPA;S:FamNet;P:fam12345;;')); await W(1700); t = await last(); ok('家人：Wi-Fi 能看' + T, /FamNet/.test(t) && /fam12345/.test(t), t); await shot('7-家人');
-		await give(plus, await draw(page, 'https://sub.example/api/v1/client/subscribe?token=zz99zz99')); await W(1700); t = await last(); ok('家人：订阅码不显示网址' + T, /仅主账号可以使用/.test(t) && !/zz99zz99/.test(await page.innerText('#axList')), t);
+		await give(plus, await draw(page, 'https://sub.example/api/v1/client/subscribe?token=zz99zz99')); await W(1700); t = await last(); ok('家人：订阅码不显示网址' + T, /仅限主账号使用/.test(t) && !/zz99zz99/.test(await page.innerText('#axList')), t);
 		ok('家人没碰过要主账号的接口' + T, !S.calls.some((c) => /^aic_(up|send)$/.test(c[0])));
 		// 识别程序下不到
 		reset(); await open(); await page.route('**/qrd.js', (r) => r.abort()); await page.evaluate(() => { delete window.jsQR; }); await say('扫码'); await give(() => btn(pick).click(), await draw(page, 'hello')); await W(1500); t = await last(); ok('识别程序没下到：说清楚' + T, /识别程序下载失败/.test(t), t); await page.unroute('**/qrd.js');

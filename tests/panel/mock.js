@@ -374,7 +374,7 @@ const PASSM = { logins: 0, news: 0, drops: 0, lock: null, lkok: false, fail: { n
 // 模拟路由器核对面板锁密码（规则同 src/mcp/26-pass.uc 的 lk_verify）：每错 5 次等 30 秒起翻倍，累计 20 次让手机退出
 function pinCheck(lkp) {
 	const f = PASSM.fail, t = Date.now();
-	if (f.until > t) return { msg: `错误次数过多 ${Math.ceil((f.until - t) / 1000)} 秒后再试` };
+	if (f.until > t) return { msg: `错误次数过多 ${Math.ceil((f.until - t) / 1000)} 秒后重试` };
 	if (lkp === PASSM.lock.lkp) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; return null; }
 	f.n++; f.total++;
 	if (f.total >= 20) { PASSM.fail = { n: 0, total: 0, k: 0, until: 0 }; PASSM.lock = null; return { msg: '密码错误次数过多 手机已退出 请重新登录', revoked: true }; }

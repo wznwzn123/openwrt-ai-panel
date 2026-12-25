@@ -72,7 +72,7 @@ async function aswGroupSheet() {
 		<div class="btngrid" style="margin:14px 0 0;grid-template-columns:1fr"><button class="btn" type="button" data-v="close">取消</button></div>`);
 	if (!v || !v.startsWith('g:') || v.slice(2) === s.group) return;
 	const g = v.slice(2);
-	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('切换到「' + g + '」'); });
+	busy(null, async () => { ASW.dry = null; await loadAsw({ set: true, group: g }); if (page === 'auto') renderAuto(); toast('已改为监测「' + g + '」'); });
 }
 // 详细设置在「特色功能」页里每次重画，事件挂在外面那层（auCard）上
 $('auCard').addEventListener('click', (e) => {

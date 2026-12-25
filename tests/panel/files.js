@@ -109,7 +109,7 @@ const LAY = '.chrow, .chbub, .chbox, .chin > *:not(.hidden), #chAtts .att';
 		// 上传失败：显示原因，不让发
 		S.failPut = true;
 		await p.setInputFiles('#chAny', FX.pdf); await p.waitForTimeout(1500);
-		ok('上传失败：附件上写清楚原因' + sfx, /上传失败 上传票过期了/.test(await p.textContent('#chAtts')));
+		ok('上传失败：附件上写清楚原因' + sfx, /上传失败 上传已过期/.test(await p.textContent('#chAtts')));
 		const before = S.sends.length;
 		await p.fill('#chText', '再试'); await p.click('#chSend'); await p.waitForTimeout(600);
 		ok('有文件上传失败 不发，提示去掉它' + sfx, S.sends.length === before);

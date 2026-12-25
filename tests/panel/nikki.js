@@ -83,7 +83,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		ok('下载完列表里有新订阅' + T, (await page.locator('#nsBody .subcard').count()) === 3);
 		// 更新正在用的：先问
 		await page.locator('#nsBody .subcard').first().locator('[data-up]').click(); await W(500);
-		ok('更新正在用的订阅：先说会重启 Nikki' + T, /会重启/.test(await page.textContent('.modal')));
+		ok('更新正在用的订阅：先说会重启 Nikki' + T, /重启 Nikki/.test(await page.textContent('.modal')));
 		await modalBtn(page, /^更新$/); await W(800);
 		ok('点了才更新' + T, calls('nk_sub_update').some((c) => c.p.id === 'sub1'));
 		await W(6500);
@@ -92,7 +92,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-more-${tag}.png`) });
 		ok('「更多」：查流量、编辑、使用这个订阅、删除' + T, (await page.locator('.modal .mact').allTextContents()).join('|') === '查询流量|编辑|使用这个订阅|删除', (await page.locator('.modal .mact').allTextContents()).join('|'));
 		await page.locator('.modal .mact', { hasText: '使用这个订阅' }).click(); await W(500);
-		ok('换订阅：先问，写清要重启、没下载过的先下载' + T, /请先下载 再重启 Nikki/.test(await page.textContent('.modal')));
+		ok('换订阅：先问，写清要重启、没下载过的先下载' + T, /下载订阅并重启 Nikki/.test(await page.textContent('.modal')));
 		await modalBtn(page, '切换并重启'); await W(1200);
 		ok('换订阅：点了切换并重启' + T, calls('nk_use').some((c) => c.p.kind === 'sub' && c.p.id === 'sub2' && c.p.restart === true) && /正在使用/.test(await page.locator('#nsBody .subcard').nth(1).textContent()));
 		// 编辑
@@ -189,7 +189,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 	page = await ctx.newPage();
 	await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '9'); });
 	await page.goto('http://localhost:8202/panel/?p=nksub'); await W(1500);
-	ok('没装 Nikki：说清楚', /没装 Nikki/.test(await page.textContent('#nsBody')));
+	ok('没装 Nikki：说清楚', /未安装 Nikki/.test(await page.textContent('#nsBody')));
 	await ctx.close();
 	await browser.close(); server.close();
 	for (const [n, c, note] of results) console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '（' + String(note).slice(0, 300) + '）'));

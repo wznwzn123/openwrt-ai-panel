@@ -1962,7 +1962,7 @@ function ntPending(all, mg, seen) {
 	if (a) out.push({ k: a.k, ic: 'upd', col: 'blue', title: a.title, body: a.body, btns: [['app', '更新方法']] });
 	// 12/06 面板文件被改过：一直挂在待处理里，修好了（看门狗下次核对对上了）才消失
 	const fs = NT.d && NT.d.files;
-	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被修改 ' + filesNames(fs.files, 3), body: '恢复原版可解决异常 修改过的文件自动备份', btns: [['repair', '修复面板', 1], ['filesinfo', '查看设备']] });
+	if (fs && fs.n && canPerm('sys')) out.push({ k: 'files' + fs.at, ic: 'upd', col: 'orange', title: '面板文件被修改 ' + filesNames(fs.files, 3), body: '恢复原版可解决异常 修改过的文件自动备份', btns: [['repair', '修复面板', 1], ['filesinfo', '查看文件']] });
 	return out;
 }
 const ntFirst = (t) => String(t || '').split('\n').map((l) => l.replace(/^[\s•\-*·]+/, '').trim()).filter(Boolean)[0] || '';
