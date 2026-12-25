@@ -14555,7 +14555,8 @@ function kgMask(s, ctx) {
 	// 时间：到几点 U，多久 T
 	for (let i = 0; i < 3; i++) { const m = KG_RT.at.exec(o); if (!m || /^\s*$/.test(m[4])) break; o = o.replace(m[0], 'U'); }
 	for (const k of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']) o = o.replace(KG_RT[k], 'T');
-	o = o.replace(M.n, 'N').replace(/(?:D(?:和|跟|与|、|,|\s)?)+D/g, 'D').replace(/[?？.。!,，~\s]+/g, ' ').replace(/(\d+)/g, '#');
+	o = o.replace(/([有几一两二三四五六七八九十多哪每某另第\d]\s*)台(?![湾灣北]|家宽|高速)/g, '$1\u0001').replace(M.n, 'N').replace(/\u0001/g, '台').replace( // 「有台设备」「两台手机」的台不是台湾
+		/(?:D(?:和|跟|与|、|,|\s)?)+D/g, 'D').replace(/[?？.。!,，~\s]+/g, ' ').replace(/(\d+)/g, '#');
 	return '<' + o.trim() + '>';
 }
 /* ---- 猜意思的小模型（kg.bin，约 100 KB，打开 AI 对话时才下）：规则没见过的说法靠它。
