@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.f52b6f689ed2b549.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.227cb5ee580f6b87.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -1193,6 +1193,27 @@ function wifi_macs() {
 	for (let l in split(out, '\n')) { l = lc(trim(l)); if (re_all(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
 	return m;
 }
+// 邻居表里每个地址的状态（REACHABLE 刚回应过 / STALE 好久没动静 / FAILED 问了不回）
+function nb_state() {
+	let f = getenv('CMCP_NEIGH'), o = {}; // 测试用：假的邻居表
+	for (let l in split((f ? readfile(f) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) {
+		let m = re_all(trim(l), /^([0-9.]+) dev ([^ ]+) (.*[ ])?([A-Z]+)$/);
+		if (m) o[m[1]] = { st: m[4], dev: m[2], mac: match(lc(m[3] ?? ''), /lladdr ([0-9a-f:]+)/)?.[1] };
+	}
+	return o;
+}
+// 手机走了以后，系统会把它一直留在邻居表里（设备少于 128 台时不清），设备页有时很久才变成离线（12/25 做开放 API 时查出来，用户定跟 6.7 一起改）。
+// 来看设备时，没连着本机 Wi-Fi、又好久没动静的，顺便在后台 ping 一下：还在的会回应，走了的几秒后系统自己标成 FAILED。不等它，20 秒最多一次
+const NB_PING = '/tmp/cmcp_nbping';
+function nb_probe(ne, wm, wdev) {
+	let st = stat(NB_PING), l = [];
+	if (st && time() - st.mtime < 20) return;
+	ne ??= nb_state();
+	for (let ip, x in ne) if (x.st == 'STALE' && !wm?.[x.mac ?? ''] && !wdev?.[x.dev] && length(l) < 32) push(l, ip);
+	if (!length(l)) return;
+	writefile(NB_PING, '');
+	sh('( for i in ' + join(' ', l) + '; do ' + (getenv('CMCP_PING') || 'ping') + ' -c 1 -W 1 $i & done; wait ) >/dev/null 2>&1 </dev/null &');
+}
 P.home_stats = function() {
 	// 今日流量（cmcp-traffic 每分钟统计一次，按设备分开；要 OpenClash 或 Nikki 在运行才统计得到）
 	let tr = null;
@@ -1216,6 +1237,7 @@ P.home_stats = function() {
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) on[lc(m[3])] = 1;
 	}
 	let wm = wifi_macs(), wifi = 0, all = {};
+	nb_probe(null, wm, wdev);
 	for (let mac in on) if (wm[mac]) wifi++;
 	// Wi-Fi 上连着但还没有 ARP 记录的（刚连上、或者没要 IP），也算在线
 	for (let mac in wm) if (!on[mac]) { on[mac] = 1; wifi++; }
@@ -1262,6 +1284,11 @@ P.devices = function() {
 		}
 	} catch (e) {}
 
+	// 在不在线：连着本机 Wi-Fi 的一定在；别的看 ARP 表；只有连接统计里有、邻居表说问了不回（FAILED）的不算
+	let wm = {}, amac = {}, ne = nb_state();
+	try { wm = wifi_macs(); } catch (e) {}
+	for (let ip in arp) amac[arp[ip].mac] = 1;
+	nb_probe(ne, wm, wdev);
 	// 在线多久：cmcp-traffic 每分钟记一次（Wi-Fi 设备用无线驱动报的连上时长，更准）
 	let on = CL.readj('/tmp/cmcp_online.json', {}), now = time();
 	let seen = {}, list = [], al = CL.dev_aliases(), hid = CL.readj(DH_PATH, {}), hch = false;
@@ -1271,11 +1298,11 @@ P.devices = function() {
 	function add(ip) {
 		if (seen[ip]) return;
 		seen[ip] = 1;
-		let l = leases[ip] ?? {}, a = arp[ip] ?? {}, mac = l.mac ?? a.mac, online = !!arp[ip] || !!stats[ip];
+		let l = leases[ip] ?? {}, a = arp[ip] ?? {}, mac = l.mac ?? a.mac, wf = !!(mac && wm[mac] && (arp[ip] || !amac[mac])), online = wf || ((!!arp[ip] || !!stats[ip]) && ne[ip]?.st != 'FAILED');
 		let hk = mac ?? ('ip:' + ip);
 		if (hid[hk]) { if (!online) return; delete hid[hk]; hch = true; }
 		let since = online && mac && +on[mac] > 0 && +on[mac] <= now ? +on[mac] : null, x = mac ? al[mac] : null;
-		push(list, { ip, mac, name: l.name ?? (mac ? CL.dev_label(mac, null) : null), orig: l.orig ?? null, renamed: !!(type(x) == 'object' && x.name), icon: type(x) == 'object' && x.icon ? x.icon : null, img: type(x) == 'object' && x.img ? x.img : null, online, since, iface: a.dev, stats: stats[ip] });
+		push(list, { ip, mac, name: l.name ?? (mac ? CL.dev_label(mac, null) : null), orig: l.orig ?? null, renamed: !!(type(x) == 'object' && x.name), icon: type(x) == 'object' && x.icon ? x.icon : null, img: type(x) == 'object' && x.img ? x.img : null, online, since, iface: a.dev, stats: stats[ip], ...(wf ? { wifi: true } : {}) });
 	}
 	for (let ip in keys(leases)) add(ip);
 	for (let ip in keys(arp)) add(ip);
@@ -13485,7 +13512,7 @@ P.kg_news = function(a) {
  *   · 默认在家在外都能用，每把能改成仅在家；每分钟次数有限制，输错多了停一会儿；操作记下是哪把密钥做的
  * 这里只负责认密钥、查权限和整理结果，真正做事的是面板原来的接口（P.*），规则和报错都跟面板里一样。 */
 const OA_F = ETC + '/api.json', OA_LOG = '/tmp/cmcp_api_log.json', OA_LOGF = ETC + '/api_log.json';
-const OA_RATE = '/tmp/cmcp_api_rate.json', OA_FAIL = '/tmp/cmcp_api_fail.json', OA_SUBS = '/tmp/cmcp_api_subs.json', OA_PING = '/tmp/cmcp_api_ping';
+const OA_RATE = '/tmp/cmcp_api_rate.json', OA_FAIL = '/tmp/cmcp_api_fail.json', OA_SUBS = '/tmp/cmcp_api_subs.json';
 const OA_ST = { '200': 'OK', '202': 'Accepted', '400': 'Bad Request', '401': 'Unauthorized', '403': 'Forbidden', '404': 'Not Found', '405': 'Method Not Allowed', '413': 'Payload Too Large', '429': 'Too Many Requests' };
 const OA_MAX = 10, OA_PER_MIN = 120, OA_CTL_MIN = 20, OA_BAD = 10, OA_BAN = 900;
 // k：read 查看 / ctl 操作 / ask 每次要在手机上允许。t：给人看的名字（面板、记录、推送用）
@@ -13532,27 +13559,12 @@ function oa_rate(kid, ctl) {
 	writefile(OA_RATE, sprintf('%J', r));
 	return c[0] <= OA_PER_MIN && (!ctl || c[1] <= OA_CTL_MIN);
 }
-/* ---- 设备：在线按「连着 Wi-Fi」或「邻居表里还回应」算。手机走了以后系统的邻居表会一直留着，
-   所以没连 Wi-Fi、又好久没动静的，每次来查时顺便在后台 ping 一下，下次来查就准了（不等它） ---- */
+/* ---- 设备：在不在线由 P.devices 判断（连着 Wi-Fi，或者邻居表还回应；好久没动静的顺便在后台 ping 一下，下次来查就准）---- */
 function oa_devs() {
 	let l = [];
 	DEV_LITE = true;
 	try { l = P.devices()?.devices ?? []; } catch (e) { DEV_LITE = false; die(type(e) == 'object' ? e.message : '' + e); }
 	DEV_LITE = false;
-	let wm = {}, ne = {}, ask = [];
-	try { wm = wifi_macs(); } catch (e) {}
-	for (let x in split((getenv('CMCP_OA_NEIGH') ? readfile(getenv('CMCP_OA_NEIGH')) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) { let m = re_all(trim(x), /^([0-9.]+) .*[ ]([A-Z]+)$/); if (m) ne[m[1]] = m[2]; }
-	for (let d in l) {
-		let s = ne[d.ip ?? ''], w = !!(d.mac && wm[d.mac]);
-		d.wifi = w;
-		d.online = w || (!!d.online && s != 'FAILED' && s != 'INCOMPLETE');
-		if (!w && d.online && s == 'STALE' && re_all(d.ip, /^[0-9.]+$/) && length(ask) < 32) push(ask, d.ip);
-	}
-	let st = stat(OA_PING);
-	if (length(ask) && (!st || time() - st.mtime >= 20)) {
-		writefile(OA_PING, '');
-		sh('( for i in ' + join(' ', ask) + '; do ping -c 1 -W 1 $i & done; wait ) >/dev/null 2>&1 </dev/null &');
-	}
 	return l;
 }
 const OA_MAC = /^[0-9a-f][0-9a-f](:[0-9a-f][0-9a-f])+$/;

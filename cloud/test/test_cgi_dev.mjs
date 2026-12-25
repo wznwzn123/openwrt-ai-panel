@@ -96,6 +96,23 @@ try {
 	H['aa:00:00:00:00:03'] = Math.floor(Date.now() / 1000) - 31 * 86400; fs.writeFileSync(D + '/devhide.json', JSON.stringify(H));
 	l = await devs();
 	ok('删过 30 天以上的记录清掉，设备（DHCP 里还有的话）重新出现', !!by(l, 'aa:00:00:00:00:03') && !('aa:00:00:00:00:03' in JSON.parse(fs.readFileSync(D + '/devhide.json', 'utf8'))));
+	// 12/25 在不在线判断得更准：走了的手机邻居表里一直留着；连着 Wi-Fi 的一定在；连接统计里残留的不算
+	const mc = (n) => 'aa:00:00:00:00:0' + n, NB = '/tmp/cmcp_nbping', nb0 = fs.existsSync(NB); fs.rmSync(NB, { force: true });
+	fs.writeFileSync(D + '/arp', 'IP address HW type Flags HW address Mask Device\n' + [['11', 1, '0x0'], ['12', 2, '0x2'], ['13', 3, '0x2']].map(([i, n, f]) => `10.77.0.${i}     0x1         ${f}         ${mc(n)}     *        br-lan`).join('\n') + '\n');
+	fs.writeFileSync(D + '/neigh', `10.77.0.11 dev br-lan  FAILED\n10.77.0.12 dev br-lan lladdr ${mc(2)} STALE\n10.77.0.13 dev br-lan lladdr ${mc(3)} STALE\n10.0.0.1 dev eth9 lladdr aa:00:00:00:00:99 STALE\n`);
+	fs.mkdirSync(D + '/dbg/phy0/netdev:wlan0/stations/' + mc(3), { recursive: true }); fs.mkdirSync(D + '/dbg/phy0/netdev:wlan0/stations/' + mc(4), { recursive: true });
+	fs.writeFileSync(D + '/conns.json', JSON.stringify({ connections: [{ id: '1', metadata: { sourceIP: '10.77.0.11' }, download: 5, upload: 5, chains: ['DIRECT'] }] }));
+	fs.writeFileSync(D + '/fping', `#!/bin/sh\necho "$*" >> ${D}/ping.log\n`, { mode: 0o755 });
+	fs.writeFileSync(D + '/devhide.json', '{}'); // 前面删过的又放回列表
+	const E2 = { CMCP_ARP: D + '/arp', CMCP_NEIGH: D + '/neigh', CMCP_WIFI_DBG: D + '/dbg', CMCP_DEV_CONNS: D + '/conns.json', CMCP_SELF_IPS: '', CMCP_PING: D + '/fping' };
+	l = ((await cgi('devices', {}, E2)).result || {}).devices || [];
+	ok('走了的（问了不回）：连接统计里还有残留也算离线', by(l, mc(1))?.online === false, JSON.stringify(l));
+	ok('连着 Wi-Fi、还没有 ARP 记录的：在线', by(l, mc(4))?.online === true && by(l, mc(4)).wifi === true, JSON.stringify(by(l, mc(4))));
+	await new Promise((z) => setTimeout(z, 400));
+	const pl = () => (fs.existsSync(D + '/ping.log') ? fs.readFileSync(D + '/ping.log', 'utf8').trim().split('\n') : []);
+	ok('好久没动静又没连 Wi-Fi 的：先显示在线，后台 ping；连着 Wi-Fi 的不用 ping', by(l, mc(2))?.online === true && pl().includes('-c 1 -W 1 10.77.0.12') && !pl().some((x) => /10\.77\.0\.13/.test(x)), pl().join('|'));
+	const n1 = pl().length; await cgi('devices', {}, E2); await cgi('home_stats', {}, E2); await new Promise((z) => setTimeout(z, 400)); ok('20 秒内不重复 ping', pl().length === n1, pl().join('|'));
+	fs.rmSync(NB, { force: true }); if (nb0) fs.writeFileSync(NB, '');
 } finally {
 	for (const f of F) { if (BAK[f] == null) fs.rmSync(f, { force: true }); else fs.writeFileSync(f, BAK[f]); }
 	fs.rmSync(D, { recursive: true, force: true });

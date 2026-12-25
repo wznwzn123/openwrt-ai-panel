@@ -7,7 +7,7 @@
  *   · 默认在家在外都能用，每把能改成仅在家；每分钟次数有限制，输错多了停一会儿；操作记下是哪把密钥做的
  * 这里只负责认密钥、查权限和整理结果，真正做事的是面板原来的接口（P.*），规则和报错都跟面板里一样。 */
 const OA_F = ETC + '/api.json', OA_LOG = '/tmp/cmcp_api_log.json', OA_LOGF = ETC + '/api_log.json';
-const OA_RATE = '/tmp/cmcp_api_rate.json', OA_FAIL = '/tmp/cmcp_api_fail.json', OA_SUBS = '/tmp/cmcp_api_subs.json', OA_PING = '/tmp/cmcp_api_ping';
+const OA_RATE = '/tmp/cmcp_api_rate.json', OA_FAIL = '/tmp/cmcp_api_fail.json', OA_SUBS = '/tmp/cmcp_api_subs.json';
 const OA_ST = { '200': 'OK', '202': 'Accepted', '400': 'Bad Request', '401': 'Unauthorized', '403': 'Forbidden', '404': 'Not Found', '405': 'Method Not Allowed', '413': 'Payload Too Large', '429': 'Too Many Requests' };
 const OA_MAX = 10, OA_PER_MIN = 120, OA_CTL_MIN = 20, OA_BAD = 10, OA_BAN = 900;
 // k：read 查看 / ctl 操作 / ask 每次要在手机上允许。t：给人看的名字（面板、记录、推送用）
@@ -54,27 +54,12 @@ function oa_rate(kid, ctl) {
 	writefile(OA_RATE, sprintf('%J', r));
 	return c[0] <= OA_PER_MIN && (!ctl || c[1] <= OA_CTL_MIN);
 }
-/* ---- 设备：在线按「连着 Wi-Fi」或「邻居表里还回应」算。手机走了以后系统的邻居表会一直留着，
-   所以没连 Wi-Fi、又好久没动静的，每次来查时顺便在后台 ping 一下，下次来查就准了（不等它） ---- */
+/* ---- 设备：在不在线由 P.devices 判断（连着 Wi-Fi，或者邻居表还回应；好久没动静的顺便在后台 ping 一下，下次来查就准）---- */
 function oa_devs() {
 	let l = [];
 	DEV_LITE = true;
 	try { l = P.devices()?.devices ?? []; } catch (e) { DEV_LITE = false; die(type(e) == 'object' ? e.message : '' + e); }
 	DEV_LITE = false;
-	let wm = {}, ne = {}, ask = [];
-	try { wm = wifi_macs(); } catch (e) {}
-	for (let x in split((getenv('CMCP_OA_NEIGH') ? readfile(getenv('CMCP_OA_NEIGH')) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) { let m = re_all(trim(x), /^([0-9.]+) .*[ ]([A-Z]+)$/); if (m) ne[m[1]] = m[2]; }
-	for (let d in l) {
-		let s = ne[d.ip ?? ''], w = !!(d.mac && wm[d.mac]);
-		d.wifi = w;
-		d.online = w || (!!d.online && s != 'FAILED' && s != 'INCOMPLETE');
-		if (!w && d.online && s == 'STALE' && re_all(d.ip, /^[0-9.]+$/) && length(ask) < 32) push(ask, d.ip);
-	}
-	let st = stat(OA_PING);
-	if (length(ask) && (!st || time() - st.mtime >= 20)) {
-		writefile(OA_PING, '');
-		sh('( for i in ' + join(' ', ask) + '; do ping -c 1 -W 1 $i & done; wait ) >/dev/null 2>&1 </dev/null &');
-	}
 	return l;
 }
 const OA_MAC = /^[0-9a-f][0-9a-f](:[0-9a-f][0-9a-f])+$/;

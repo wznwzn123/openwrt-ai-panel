@@ -34,6 +34,11 @@ P.devices = function() {
 		}
 	} catch (e) {}
 
+	// 在不在线：连着本机 Wi-Fi 的一定在；别的看 ARP 表；只有连接统计里有、邻居表说问了不回（FAILED）的不算
+	let wm = {}, amac = {}, ne = nb_state();
+	try { wm = wifi_macs(); } catch (e) {}
+	for (let ip in arp) amac[arp[ip].mac] = 1;
+	nb_probe(ne, wm, wdev);
 	// 在线多久：cmcp-traffic 每分钟记一次（Wi-Fi 设备用无线驱动报的连上时长，更准）
 	let on = CL.readj('/tmp/cmcp_online.json', {}), now = time();
 	let seen = {}, list = [], al = CL.dev_aliases(), hid = CL.readj(DH_PATH, {}), hch = false;
@@ -43,11 +48,11 @@ P.devices = function() {
 	function add(ip) {
 		if (seen[ip]) return;
 		seen[ip] = 1;
-		let l = leases[ip] ?? {}, a = arp[ip] ?? {}, mac = l.mac ?? a.mac, online = !!arp[ip] || !!stats[ip];
+		let l = leases[ip] ?? {}, a = arp[ip] ?? {}, mac = l.mac ?? a.mac, wf = !!(mac && wm[mac] && (arp[ip] || !amac[mac])), online = wf || ((!!arp[ip] || !!stats[ip]) && ne[ip]?.st != 'FAILED');
 		let hk = mac ?? ('ip:' + ip);
 		if (hid[hk]) { if (!online) return; delete hid[hk]; hch = true; }
 		let since = online && mac && +on[mac] > 0 && +on[mac] <= now ? +on[mac] : null, x = mac ? al[mac] : null;
-		push(list, { ip, mac, name: l.name ?? (mac ? CL.dev_label(mac, null) : null), orig: l.orig ?? null, renamed: !!(type(x) == 'object' && x.name), icon: type(x) == 'object' && x.icon ? x.icon : null, img: type(x) == 'object' && x.img ? x.img : null, online, since, iface: a.dev, stats: stats[ip] });
+		push(list, { ip, mac, name: l.name ?? (mac ? CL.dev_label(mac, null) : null), orig: l.orig ?? null, renamed: !!(type(x) == 'object' && x.name), icon: type(x) == 'object' && x.icon ? x.icon : null, img: type(x) == 'object' && x.img ? x.img : null, online, since, iface: a.dev, stats: stats[ip], ...(wf ? { wifi: true } : {}) });
 	}
 	for (let ip in keys(leases)) add(ip);
 	for (let ip in keys(arp)) add(ip);

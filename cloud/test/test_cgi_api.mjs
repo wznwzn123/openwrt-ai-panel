@@ -21,6 +21,7 @@ fs.writeFileSync(CFG + '/dhcp', "config dnsmasq\n\toption domainneeded '1'\n");
 fs.writeFileSync(CFG + '/wireless', "config wifi-iface 'w0'\n\toption ssid 'HomeWifi'\n\toption key 'SecretPw123'\n");
 for (const n of fs.readdirSync('../src/bin')) fs.writeFileSync(SB + '/' + n, `#!/bin/sh\necho "${n} $*" >> ${LOG}\necho '{}'\n`, { mode: 0o755 });
 fs.writeFileSync(SB + '/cmcp-notify', `#!/bin/sh\nprintf '%s|%s|%s|%s|%s' "$1" "$2" "$3" "$4" "$5" | tr '\\n' ' ' >> ${PUSH}; echo >> ${PUSH}\n`, { mode: 0o755 });
+fs.writeFileSync(SB + '/fping', `#!/bin/sh\necho "$*" >> ${E}/ping.log\n`, { mode: 0o755 });
 const PXJ = (o) => fs.writeFileSync(SB + '/cmcp-proxy', `#!/bin/sh\n[ "$1" = json ] && echo '${JSON.stringify(o)}'\nexit 0\n`, { mode: 0o755 });
 const OCJ = { active: 'openclash', list: [{ id: 'openclash', name: 'OpenClash', kind: 'clash', enabled: true, running: true }] };
 PXJ(OCJ);
@@ -29,7 +30,7 @@ const pushes = () => rd(PUSH).trim().split('\n').filter(Boolean);
 // 会动到的公用文件：先存起来，跑完放回
 const KEEPF = ['/tmp/dhcp.leases', '/etc/claude-mcp/pause.json', '/tmp/cmcp_sudo.json', '/tmp/cmcp_ai_ask.json', '/tmp/cmcp_devseen.json', '/tmp/cmcp_px.json', '/tmp/cmcp_maingrp.json', '/tmp/cmcp_svc.json', '/tmp/cmcp_fam.json', '/tmp/cmcp_speed_proxy.json', '/tmp/cmcp_speed_direct.json', '/tmp/cmcp_submanual', '/tmp/cmcp_autosw_manual'];
 const SAVE = {}; for (const f of KEEPF) SAVE[f] = fs.existsSync(f) ? fs.readFileSync(f) : null;
-const TMP = ['/tmp/cmcp_api_log.json', '/tmp/cmcp_api_rate.json', '/tmp/cmcp_api_fail.json', '/tmp/cmcp_api_subs.json', '/tmp/cmcp_api_ping'];
+const TMP = ['/tmp/cmcp_api_log.json', '/tmp/cmcp_api_rate.json', '/tmp/cmcp_api_fail.json', '/tmp/cmcp_api_subs.json', '/tmp/cmcp_nbping'];
 const wipe = () => { for (const f of [...KEEPF.slice(2), ...TMP]) try { fs.rmSync(f); } catch (e) {} };
 wipe();
 fs.mkdirSync('/etc/claude-mcp', { recursive: true });
@@ -63,7 +64,7 @@ const srv = http.createServer((req, res) => {
 await new Promise((z, bad) => { srv.on('error', bad); srv.listen(9090, '127.0.0.1', z); });
 const UCX = UC + " -L '" + path.resolve('test/fake') + "/*.uc'";
 const run = (env, body) => new Promise((z) => {
-	const p = spawn('sh', ['-c', UCX + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CMCP_SBIN: SB, CMCP_ARP: ARP, CMCP_OA_NEIGH: NEI, CMCP_WIFI_DBG: WD, CMCP_PAUSE_NFT: '1', CMCP_UCI_DIR: CFG, CMCP_UCI_PY: path.resolve('test/fake/uci.py'), CMCP_SELF_IPS: '', CLAUDE_MCP_CONF: E + '/config.json', CMCP_PE_F: E + '/pe.json', CONTENT_LENGTH: String(Buffer.byteLength(body || '')), ...env } });
+	const p = spawn('sh', ['-c', UCX + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CMCP_SBIN: SB, CMCP_ARP: ARP, CMCP_NEIGH: NEI, CMCP_WIFI_DBG: WD, CMCP_PING: SB + '/fping', CMCP_PAUSE_NFT: '1', CMCP_UCI_DIR: CFG, CMCP_UCI_PY: path.resolve('test/fake/uci.py'), CMCP_SELF_IPS: '', CLAUDE_MCP_CONF: E + '/config.json', CMCP_PE_F: E + '/pe.json', CONTENT_LENGTH: String(Buffer.byteLength(body || '')), ...env } });
 	let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
 	p.on('close', () => { const i = out.indexOf('\r\n\r\n'), hd = out.slice(0, i); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z({ st: +(hd.match(/Status: (\d+)/) || [])[1], hd, j, raw: out }); });
 	p.stdin.end(body || '');
@@ -117,9 +118,11 @@ try {
 	ok('两台同名：不猜，让他用 MAC', r.st === 400 && /2 台设备都叫「Same」 请改用 MAC/.test(r.j.error), r.raw);
 	r = await api('GET', 'device', K1, { q: 'device=Nobody' });
 	ok('没有这台设备：说清楚', r.st === 400 && /没有找到设备「Nobody」/.test(r.j.error));
-	fs.writeFileSync(NEI, `192.168.9.11 dev br-lan lladdr ${M(1)} STALE \n192.168.9.12 dev br-lan lladdr ${M(2)} STALE \n`); try { fs.rmSync('/tmp/cmcp_api_ping'); } catch (e) {}
+	fs.writeFileSync(NEI, `192.168.9.11 dev br-lan lladdr ${M(1)} STALE \n192.168.9.12 dev br-lan lladdr ${M(2)} STALE \n`); try { fs.rmSync('/tmp/cmcp_nbping'); } catch (e) {}
 	r = await api('GET', 'device', K1, { q: 'device=KidPad' });
-	ok('好久没动静、又没连 Wi-Fi 的：先按在线回，后台去 ping 一下', r.j.online === true && fs.existsSync('/tmp/cmcp_api_ping'), r.raw);
+	ok('好久没动静、又没连 Wi-Fi 的：先按在线回，后台去 ping 一下', r.j.online === true && fs.existsSync('/tmp/cmcp_nbping'), r.raw);
+	await new Promise((z) => setTimeout(z, 400));
+	ok('只 ping 没连 Wi-Fi 的那台', rd(E + '/ping.log').trim() === '-c 1 -W 1 192.168.9.12', rd(E + '/ping.log'));
 	r = await api('GET', 'proxy', K1); ok('proxy', r.st === 200 && r.j.group === '节点选择' && r.j.installed === true, r.raw);
 	r = await api('GET', 'nodes', K1);
 	ok('nodes：节点、延迟、当前的', r.j.group === '节点选择' && r.j.nodes.find((n) => n.name === '香港01').current === true && r.j.nodes.find((n) => n.name === '日本01').delay === 90 && r.j.nodes.find((n) => n.name === '坏的').delay === null, r.raw);

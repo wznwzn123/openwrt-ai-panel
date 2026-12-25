@@ -200,6 +200,27 @@ function wifi_macs() {
 	for (let l in split(out, '\n')) { l = lc(trim(l)); if (re_all(l, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) m[l] = 1; }
 	return m;
 }
+// 邻居表里每个地址的状态（REACHABLE 刚回应过 / STALE 好久没动静 / FAILED 问了不回）
+function nb_state() {
+	let f = getenv('CMCP_NEIGH'), o = {}; // 测试用：假的邻居表
+	for (let l in split((f ? readfile(f) : sh('ip -4 neigh show 2>/dev/null').out) ?? '', '\n')) {
+		let m = re_all(trim(l), /^([0-9.]+) dev ([^ ]+) (.*[ ])?([A-Z]+)$/);
+		if (m) o[m[1]] = { st: m[4], dev: m[2], mac: match(lc(m[3] ?? ''), /lladdr ([0-9a-f:]+)/)?.[1] };
+	}
+	return o;
+}
+// 手机走了以后，系统会把它一直留在邻居表里（设备少于 128 台时不清），设备页有时很久才变成离线（12/25 做开放 API 时查出来，用户定跟 6.7 一起改）。
+// 来看设备时，没连着本机 Wi-Fi、又好久没动静的，顺便在后台 ping 一下：还在的会回应，走了的几秒后系统自己标成 FAILED。不等它，20 秒最多一次
+const NB_PING = '/tmp/cmcp_nbping';
+function nb_probe(ne, wm, wdev) {
+	let st = stat(NB_PING), l = [];
+	if (st && time() - st.mtime < 20) return;
+	ne ??= nb_state();
+	for (let ip, x in ne) if (x.st == 'STALE' && !wm?.[x.mac ?? ''] && !wdev?.[x.dev] && length(l) < 32) push(l, ip);
+	if (!length(l)) return;
+	writefile(NB_PING, '');
+	sh('( for i in ' + join(' ', l) + '; do ' + (getenv('CMCP_PING') || 'ping') + ' -c 1 -W 1 $i & done; wait ) >/dev/null 2>&1 </dev/null &');
+}
 P.home_stats = function() {
 	// 今日流量（cmcp-traffic 每分钟统计一次，按设备分开；要 OpenClash 或 Nikki 在运行才统计得到）
 	let tr = null;
@@ -223,6 +244,7 @@ P.home_stats = function() {
 		if (m && m[2] != '0x0' && m[3] != '00:00:00:00:00:00' && !wdev[m[4]]) on[lc(m[3])] = 1;
 	}
 	let wm = wifi_macs(), wifi = 0, all = {};
+	nb_probe(null, wm, wdev);
 	for (let mac in on) if (wm[mac]) wifi++;
 	// Wi-Fi 上连着但还没有 ARP 记录的（刚连上、或者没要 IP），也算在线
 	for (let mac in wm) if (!on[mac]) { on[mac] = 1; wifi++; }
