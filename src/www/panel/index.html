@@ -14141,12 +14141,12 @@ const KG_I = {
 	help: { k: 'm', n: '可以说什么', x: ['你能做什么', '怎么用'] }, web: { k: 'm', n: '联网搜索', x: ['搜一下路由器怎么选', '百度一下'] }, chat: { k: 'm', n: '闲聊' }, care: { k: 'm', n: '难过的话' }, hi: { k: 'm', n: '打招呼' }, thx: { k: 'm', n: '谢谢' }, bye: { k: 'm', n: '再见' }, bot: { k: 'm', n: '你是谁' }, bad: { k: 'm', n: '说她笨' }, clock: { k: 'm', n: '几点了' }, cant: { k: 'm', n: '路由器做不到的' }, keep: { k: 'm', n: '不动' },
 };
 const KG_PG = [['proc', /进程/], ['set', /插件设置/], ['store', /软件中心|装(?:个|一个)?插件|安装插件/], ['apps', /应用管理|插件管理|卸载/], ['split', /分流/], ['subs', /订阅/], ['rules', /规则(?!模式)/], ['black', /不走代理/], ['cfg', /配置文件/], ['ow', /覆写/], ['log', /(?:openclash|代理|插件).*日志/], ['slog', /系统日志|日志/], ['proxy', /节点/], ['usage', /上网统计|上网记录|浏览记录/], ['traf', /流量统计|流量/], ['speed', /测速/], ['wd', /断线记录|掉线记录|通知/], ['auto', /特色功能|自动任务|定时任务/], ['proc', /进程/], ['mon', /实时监控|监控(?=页|面板|$)/], ['conn', /连接/], ['pf', /端口(?:转发|映射)|映射/], ['wan', /上网设置|宽带|拨号|pppoe|dns设置/], ['wisp', /中继|桥接/], ['lanset', /局域网|路由器地址|网关|网段/], ['ndiag', /网络诊断|诊断/], ['oaf', /应用过滤|家长控制/], ['wifi', /wifi/], ['fwup', /固件|刷机|恢复出厂|出厂设置/], ['svcsw', /常用服务|文件共享|samba|ftp|ssh/], ['aic', /ai/], ['me', /我的主页|主页|账号|家人/], ['more', /系统操作|备份|还原/], ['term', /终端|命令行/], ['files', /文件管理/], ['home', /概览|首页/], ['dev', /设备/]];
-const KG_TYPE = [['tablet', /平板|ipad|学习机/], ['phone', /手机|iphone|安卓机/], ['tv', /电视|机顶盒|投影仪?/], ['laptop', /笔记本|macbook/], ['desk', /台式机/], ['pc', /电脑|主机|pc/], ['console', /游戏机|switch|ps[45]|xbox|任天堂/], ['camera', /摄像头|监控|猫眼|门铃/], ['speaker', /音箱|小爱同学|小爱|小度|天猫精灵|homepod/], ['printer', /打印机/], ['watch', /手表|手环/], ['iot', /空调|灯泡|台灯|插座|扫地机(?:器人)?|冰箱|洗衣机|热水器|净化器|窗帘/]];
+const KG_TYPE = [['tablet', /平板|ipad|学习机/], ['phone', /手机|iphone|安卓机/], ['stb', /机顶盒|电视盒子?/], ['proj', /投影[仪机]?/], ['tv', /电视/], ['laptop', /笔记本|macbook/], ['desk', /台式机/], ['pc', /电脑|主机|pc/], ['console', /游戏机|switch|ps[45]|xbox|任天堂/], ['camera', /摄像头|监控|猫眼|门铃/], ['speaker', /音箱|小爱同学|小爱|小度|天猫精灵|homepod/], ['printer', /打印机/], ['watch', /手表|手环/], ['iot', /空调|灯泡|台灯|插座|扫地机(?:器人)?|冰箱|洗衣机|热水器|净化器|窗帘/]];
 const KG_BR = [['a', /苹果/, /iphone|ipad|mac|apple/], ['r', /红米/, /redmi/], ['x', /小米/, /xiaomi|^mi[-\d]|redmi/], ['h', /华为/, /huawei|matepad|matebook/], ['o', /荣耀/, /honor/], ['s', /三星/, /samsung|galaxy/], ['1', /一加/, /oneplus/], ['l', /联想/, /lenovo|thinkpad/], ['d', /戴尔/, /dell/], ['p', /惠普/, /hp/], ['e', /真我/, /realme/], ['n', /任天堂/, /switch|nintendo/], ['y', /索尼/, /ps[45]|sony|playstation/], ['i', /小爱(?:同学)?/, /xiaoai|小爱/]];
 const KG_KIDG = /孩子|小孩|宝宝|小朋友|[小大二]宝/, KG_KID = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|小宝|大宝|二宝/, KG_KIN = /孩子|小孩|儿子|女儿|宝宝|小朋友|弟弟|妹妹|哥哥|姐姐|老婆|老公|媳妇|爸爸?|妈妈?|爷爷|奶奶|外公|外婆|姥姥|姥爷|室友/;
 const KG_SITE = [['google', 'Google', /google/], ['youtube', 'YouTube', /youtube/], ['netflix', 'Netflix', /netflix/], ['chatgpt', 'ChatGPT', /chatgpt/], ['claude', 'Claude', /claude|克劳德/], ['gemini', 'Gemini', /gemini/], ['github', 'GitHub', /github/], ['telegram', 'Telegram', /telegram/], ['twitter', 'X', /twitter/], ['instagram', 'Instagram', /instagram/], ['facebook', 'Facebook', /facebook/], ['tiktok', 'TikTok', /tiktok/], ['disney', 'Disney+', /disney|迪士尼/], ['spotify', 'Spotify', /spotify/], ['steam', 'Steam', /steam/], ['baidu', '百度', /百度/], ['taobao', '淘宝', /淘宝/], ['bili', '哔哩哔哩', /哔哩/], ['wechat', '微信', /微信/]];
 const KG_APP = /抖音|快手|王者荣耀|王者|和平精英|吃鸡|原神|蛋仔派对?|我的世界|迷你世界|短视频|小红书|微博|游戏(?!机)|手游|qq|微信|淘宝|拼多多|哔哩|tiktok|youtube|roblox|爱奇艺|腾讯视频|优酷|看视频|看动画片?|刷视频/;
-const KG_REG = [['香港', /香港|hk|hongkong|港(?=节点|区|线|$)/], ['台湾', /台湾|tw|taiwan|台(?=节点|区|线|$)/], ['日本', /日本|jp|japan|东京|大阪/], ['新加坡', /新加坡|sg|singapore|狮城/], ['美国', /美国|us|america|洛杉矶|圣何塞|西雅图|纽约/], ['韩国', /韩国|kr|korea|首尔/], ['英国', /英国|uk|伦敦/], ['德国', /德国|de(?![a-z])|法兰克福/], ['法国', /法国|巴黎/], ['加拿大', /加拿大/], ['澳大利亚', /澳大利亚|澳洲|悉尼/], ['马来西亚', /马来西亚|大马/], ['泰国', /泰国/], ['越南', /越南/], ['印度', /印度(?!尼)/], ['土耳其', /土耳其/], ['俄罗斯', /俄罗斯/], ['荷兰', /荷兰/], ['菲律宾', /菲律宾/], ['印尼', /印尼|印度尼西亚/]];
+const KG_REG = [['香港', /香港|hk|hongkong|港(?=节点|区|线|的|$)/], ['台湾', /台湾|tw|taiwan|台(?=节点|区|线|$)/], ['日本', /日本|jp|japan|东京|大阪/], ['新加坡', /新加坡|sg|singapore|狮城/], ['美国', /美国|us|america|洛杉矶|圣何塞|西雅图|纽约/], ['韩国', /韩国|kr|korea|首尔/], ['英国', /英国|uk|伦敦/], ['德国', /德国|de(?![a-z])|法兰克福/], ['法国', /法国|巴黎/], ['加拿大', /加拿大/], ['澳大利亚', /澳大利亚|澳洲|悉尼/], ['马来西亚', /马来西亚|大马/], ['泰国', /泰国/], ['越南', /越南/], ['印度', /印度(?!尼)/], ['土耳其', /土耳其/], ['俄罗斯', /俄罗斯/], ['荷兰', /荷兰/], ['菲律宾', /菲律宾/], ['印尼', /印尼|印度尼西亚/]];
 const KG_HOMO = 'ban斑班搬扳般颁板版扮拌伴瓣半办绊邦帮梆榜膀绑棒磅蚌镑傍谤 bei杯碑悲卑北辈背贝钡倍狈备惫焙被 ben奔苯本笨崩绷甭泵蹦迸 bi逼鼻比鄙笔彼碧蓖蔽毕毙毖币庇痹闭敝弊必壁臂避陛 ce厕策侧册测车扯撤掣彻澈 ci吃痴持池迟弛驰耻齿侈尺赤翅斥炽疵茨磁雌辞慈瓷词此刺赐次伺 cun春椿醇唇淳纯蠢村存寸 da搭达答瘩打大 dai呆歹傣戴带殆代贷袋待逮怠 dao刀捣蹈倒岛祷导到稻悼道盗 den蹬灯登等瞪凳邓 dian颠掂滇碘点典靛垫电佃甸店惦奠淀殿 din丁盯叮钉顶鼎锭定订 dou兜抖斗陡豆逗痘都 du督毒犊独读堵睹赌杜镀肚度渡妒 duan端短锻段断缎 fan藩帆番翻樊矾钒繁凡烦反返范贩犯饭泛坊芳方肪房防妨仿访纺放 fen芬酚吩氛分纷坟焚汾粉奋份忿愤粪丰封枫蜂峰锋风疯烽逢冯缝讽奉凤 fu佛夫敷肤孵扶拂辐幅氟符伏俘服浮涪福袱弗甫抚辅俯釜斧腑府腐赴副覆赋复傅付阜父腹负富讣附妇缚咐 gan干甘杆柑竿肝赶感秆敢赣冈刚钢缸肛纲岗港杠 ge哥歌搁戈鸽胳疙割革葛格阁隔铬个各咯 gen根跟耕更庚羹埂耿梗 gu辜菇咕箍估沽孤姑鼓古蛊骨谷股故顾固雇 guan棺关官冠观管馆罐惯灌贯光广逛 gui瑰规圭硅归龟闺轨鬼诡癸桂柜跪贵刽傀 guo锅郭国果裹过 hai骸孩海氦亥害骇还 han酣憨邯韩含涵寒函喊罕翰撼捍旱憾悍焊汗汉夯杭航 hao壕嚎豪毫郝好耗号浩貉 huan欢环桓缓换患唤痪豢焕涣宦幻荒慌黄磺蝗簧皇凰惶煌晃幌恍谎 hui灰挥辉徽恢蛔回毁悔慧卉惠晦贿秽会烩汇讳诲绘 huo豁活伙火获或惑霍货祸 ji击圾基机畸稽积箕肌饥迹激讥鸡姬绩缉吉极棘辑籍集及急疾汲即嫉级挤几脊己蓟技冀季伎祭剂悸济寄寂计记既忌际妓继纪藉 jia嘉枷夹佳家加荚颊贾甲钾假稼价架驾嫁茄 jie揭接皆秸街阶截劫节杰捷睫竭洁结解姐戒芥界借介疥诫届 ju桔鞠拘狙疽居驹菊局咀矩举沮聚拒据巨具距踞锯俱句惧炬剧 kai开揩楷凯慨 ke坷苛柯棵磕颗科壳咳可渴克刻客课 kuai块筷侩快 li厘梨犁黎篱狸离漓理李里鲤礼莉荔吏栗丽厉励砾历利傈例俐痢立粒沥隶力璃哩 lian联莲连镰廉怜涟帘敛脸链恋炼练粮凉梁粱良两辆量晾亮谅 liu溜琉榴硫馏留刘瘤流柳六 lu芦卢颅庐炉掳卤虏鲁麓碌露路赂鹿潞禄录陆戮 luo萝螺罗逻锣箩骡裸落洛骆络 ma妈麻玛码蚂马骂嘛吗 mei玫枚梅酶霉煤没眉媒镁每美昧寐妹媚 mi眯醚靡糜迷谜弥米秘觅泌蜜密幂 mo摸摹蘑模膜磨摩魔抹末莫墨默沫漠寞陌 nao挠脑恼闹淖 nei馁内 pin拼频贫品聘乒坪苹萍平凭瓶评屏 po泊坡泼颇婆破魄迫粕 qi期欺栖戚妻七凄漆柒沏其棋奇歧畦崎脐齐旗祈祁骑起岂乞企启契砌器气迄弃汽泣讫 qian牵扦钎铅千迁签仟谦乾黔钱钳前潜遣浅谴堑嵌欠歉枪呛腔羌墙蔷强抢 qie切且怯窃 qu趋区蛆曲躯屈驱渠取娶龋趣去 quan圈颧权醛泉全痊拳犬券劝 ren壬仁人忍韧任认刃妊纫扔仍 ri日 san三叁伞散桑嗓丧珊苫杉山删煽衫闪陕擅赡膳善汕扇缮墒伤商赏晌上尚裳 se瑟色涩奢赊蛇舌舍赦摄射慑涉社设 si匙师失狮施湿诗尸虱十石拾时食蚀实识史矢使屎驶始式示士世柿事拭誓逝势是嗜噬适仕侍释饰氏市恃室视试斯撕嘶思私司丝死肆寺嗣四似饲巳 sou收手首守寿授售受瘦兽搜艘擞嗽 su蔬枢梳殊抒输叔舒淑疏书赎孰熟薯暑曙署蜀黍鼠属术述树束戍竖墅庶数漱恕苏酥俗素速粟僳塑溯宿诉肃 tai胎苔抬台泰酞太态汰 tin厅听烃汀廷停亭庭挺艇 wan豌弯湾玩顽丸烷完碗挽晚皖惋宛婉万腕汪王亡枉网往旺望忘妄 wen瘟温蚊文闻纹吻稳紊问嗡翁瓮 xi昔熙析西硒矽晰嘻吸锡牺稀息希悉膝夕惜熄烯溪汐犀檄袭席习媳喜铣洗系隙戏细 xian掀锨先仙鲜纤咸贤衔舷闲涎弦嫌显险现献县腺馅羡宪陷限线相厢镶香箱襄湘乡翔祥详想响享项巷橡像向象 xiao萧硝霄哮嚣销消宵淆晓小孝校肖啸笑效 xin薪芯锌欣辛新忻心信衅星腥猩惺兴刑型形邢行醒幸杏性姓 yan焉咽阉烟淹盐严研蜒岩延言颜阎炎沿奄掩眼衍演艳堰燕厌砚雁唁彦焰宴谚验殃央鸯秧杨扬佯疡羊洋阳氧仰痒养样漾 yin茵荫因殷音阴姻吟银淫寅饮尹引隐印英樱婴鹰应缨莹萤营荧蝇迎赢盈影颖硬映 you幽优悠忧尤由邮铀犹油游酉有友右佑釉诱又幼 yue曰约越跃岳粤月悦阅 zai栽哉灾宰载再在摘斋宅窄债寨仔 zan长咱攒暂赞赃脏葬瞻毡詹粘沾盏斩崭展蘸栈占战站湛绽樟章彰漳张掌涨杖丈帐账仗胀瘴障 ze责择则泽遮折哲蛰辙者锗蔗这浙着 zi芝枝支吱蜘知肢脂汁之织职直植殖执值侄址指止趾只旨纸志挚掷至致置帜峙制智秩稚质炙痔滞治窒兹咨资姿滋淄孜紫籽滓子自渍字 zon中盅忠钟衷终种肿重仲众鬃棕踪宗综总纵 zui锥追赘坠缀嘴醉最罪';
 const KG_T2S = '愛爱敗败辦办幫帮寶宝報报備备筆笔閉闭邊边編编變变別别賓宾並并撥拨測测場场長长廠厂暢畅稱称喫吃遲迟衝冲蟲虫寵宠儲储處处傳传聰聪蔥葱從从叢丛錯错帶带單单當当導导盜盗燈灯點点電电調调頂顶訂订丟丢東东動动獨独斷断對对額额兒儿爾尔發发煩烦飯饭訪访飛飞廢废費费瘋疯復复負负婦妇該该幹干趕赶剛刚個个給给夠够掛挂關关規规歸归龜龟閨闺國国過过韓韩號号紅红後后戶户華华畫画劃划話话懷怀壞坏環环還还緩缓換换輝辉會会匯汇機机雞鸡級级幾几計计記记際际繼继監监堅坚間间檢检減减見见將将講讲腳脚節节結结緊紧進进經经淨净據据劇剧覺觉決决絕绝開开課课塊块寬宽況况來来藍蓝蘭兰覽览爛烂勞劳離离裏里禮礼厲厉倆俩聯联連连簾帘臉脸兩两鄰邻鈴铃靈灵錄录慮虑濾滤綠绿倫伦羅罗絡络媽妈碼码馬马嗎吗賣卖滿满貓猫麼么沒没門门們们滅灭腦脑鬧闹內内紐纽盤盘頻频蘋苹啓启氣气棄弃牆墙搶抢橋桥親亲請请區区卻却確确讓让繞绕熱热認认榮荣軟软掃扫刪删閃闪紹绍攝摄設设聲声聖圣師师獅狮詩诗時时實实識识適适視视試试輸输書书屬属數数誰谁順顺說说蘇苏訴诉隨随縮缩鎖锁臺台態态燙烫騰腾題题體体條条廳厅聽听統统頭头圖图託托灣湾萬万網网爲为維维溫温聞闻穩稳問问蝸蜗無无務务誤误習习戲戏顯显現现線线響响銷销寫写謝谢兇凶須须許许續续選选學学訊讯亞亚樣样爺爷頁页業业儀仪藝艺譯译異异隱隐應应喲哟優优猶犹遊游於于餘余與与語语員员遠远約约閱阅雲云運运載载暫暂贊赞擇择則则佔占戰战賬账這这診诊幀帧執执鍾钟終终種种腫肿驟骤專专轉转裝装狀状準准蹤踪總总裡里啟启為为著着説说閲阅隻只週周甚什閒闲祇只';
 const KG_FIX = [
@@ -14474,7 +14474,7 @@ function kgClause(raw, ctx, from) {
 	F.rep = /每(?:天|晚|日|周|个?星期|早|到)|天天|定时|定期|到点|工作日|周末|周[一二三四五六日天]|星期[一二三四五六日天]|以后(?:都|每|晚|平时)|自动(?=.{0,8}(?:重启|关|开|断|停|灭))|平时/.test(c);
 	const T = kgTime(c, ctx.now); let b = c;
 	if (T.t && !(T.day && !/停|断|关|让|不|访客|到|休息|歇|玩|用网|上网|恢复/.test(c)) && !(T.t.def && T.t.min && /等/.test(c))) { F.t = T.t; F.at = T.at; b = T.r; }
-	{ const z = c.replace(/^(?:先|请|把)+/, ''), vi = z.search(/暂停|停|断|关|重启|恢复|开(?!始)|不(?:让|准|许|能)/), tm = T.t ? z.length - z.replace(/^.*?(?=[\d一二两三四五六七八九十半今明后凌早上中下晚夜])/, '').length : -1; F.later = /(?:分钟|小时|天)(?:以|之)?后|^(?:再)?过.{1,6}(?:分钟|小时|天)|(?:等会儿?|待会儿?|过会儿?|一会儿?|等一?下)(?:再|就|给|把|帮|重启|关|停|换|断)|晚点|等.{1,8}(?:再|以后|之后)/.test(c) || (T.t && T.t.to && !T.day && vi > tm && ((T.at && !/到|至|之前|以前/.test(c)) || /(?:到|至).{2,8}(?:就|再|开始)/.test(c))) || (T.day && /明天|明早|明晚|后天/.test(c) && !/到|至/.test(c) && /重启|关灯|开|换/.test(c)); }
+	{ const z = c.replace(/^(?:先|请|把)+/, ''), vi = z.search(/暂停|停|断|关|重启|恢复|开(?!始)|不(?:让|准|许|能)/), tm = T.t ? z.length - z.replace(/^.*?(?=[\d一二两三四五六七八九十半今明后凌早上中下晚夜])/, '').length : -1; F.later = /(?:分钟|小时|天)(?:以|之)?后|^(?:再)?过.{1,6}(?:分钟|小时|天)|(?:等会儿?|待会儿?|过会儿?|一会儿?|等一?下)(?:再|就|给|把|帮|重启|关|停|换|断)|晚点|等.{1,8}(?:再|以后|之后)|^等到.{1,8}(?:把|给|就|停|断|关|开|重启|恢复)/.test(c) || (T.t && T.t.to && !T.day && vi > tm && ((T.at && !/到|至|之前|以前/.test(c)) || /(?:到|至).{2,8}(?:就|再|开始)/.test(c))) || (T.day && /明天|明早|明晚|后天/.test(c) && !/到|至/.test(c) && /重启|关灯|开|换/.test(c)); }
 	const R = kgRate(b) || (/限|网速|速度|带宽/.test(b) && !F.t && (() => { const m = /(?:到|成|为|在|至|限速?|不超过|别超过|最多|最高)\s*(\d{1,4})(?=$|[\s,?吧就以左])/.exec(b); return m && +m[1] ? { v: +m[1], r: b.replace(m[0], ' 限速 ') } : null; })()); if (R && !/5g|2\.4/.test(b)) { F.rate = { v: R.v, up: R.up, dn: R.dn }; b = R.r; }
 	const am = KG_APP.exec(b); if (am) F.app = am[0];
 	for (const s of KG_SITE) if (s[2].test(b)) { F.site = s[0]; break; } if (!F.site) { const m = /([a-z0-9-]+\.)+(?:com|net|org|cn|io|ai|tv|me|co|jp|hk|tw|app|dev)\b/.exec(b); if (m) F.site = m[0]; }
@@ -14806,9 +14806,31 @@ const KG_NO = '(?:别|不要|不用|不必|不需要|不许|不准|不能|不可
 	pxoff: KG_NO + '(?:用|开|走|要|让)?(?:着)?(?:代理|openclash|插件)|(?:代理|openclash|插件)(?:我|你|也|就|都|先)*' + KG_NO, unguest: KG_NO + '.{0,5}访客|访客.{0,6}' + KG_NO, ledoff: KG_NO + '(?:让|把)?.{0,6}(?:亮|开|闪)|太.{1,3}' + KG_NO, tonode: 'N.{0,3}(?:换|切|改|要|用|走|选)', best: '(?:换|切|改|选|挑)(?:个|成|到|一)', mode: '(?:换|切|改|要|用|走|回)(?:成|到|回|个)*(?:全局|直连|规则)',
 };
 const KG_ASKR = { tonode: 'node', best: 'node', pause: 'paused', resume: 'paused', mode: 'pxstat', pxoff: 'pxstat', pxon: 'pxstat', pxre: 'pxstat', sub: 'subinfo', reboot: 'uptime' };
+// 12/25 新考题考出来的几种，听着像要动手其实不是：
+//   保持原样（「访客先留着」「灯就亮着吧」）、说发生过的事（「昨天他把访客关了」「关了代理以后反而快了」）、没带「吗」的问（「订阅多久更新一次好」）、说的不是路由器（「光猫重启一下」）
+const KG_STAY = /(?:先|就|接着|继续|一直|还是|让[它他她]?|给我|都|也)*(?:这么|这样|那么|那样|先|在那儿?)?(?:留(?:着|到|住|下)(?:[亮开]着?)?|[放开亮用挂停跑连限走]着|(?:接着|继续)(?:用|开|亮|挂|跑)着?|保持(?:住|着|不变|原样|现状)?|别管)/g, KG_ST1 = /(?:就|先|接着|继续|一直|还是|留|保持|让[它他她DN]|别管)/;
+const KG_PW = '(?:昨[天晚夜]|前[天晚]|前几[天次]|上[周次回个]|那[天次]|早上|今早|上午|中午|下午|刚才|刚刚?|之前|以前|当时)', KG_PAFT = /(?:正常|能[用看上开]|变|慢|快|卡|稳|好|少|多|没|不|还是|反而|倒|一样|就老|糊|断|掉|去|能)/;
+const KG_WQ = /(?:有?(?:啥|什么)(?:不同|区别|差别|不一样)|哪[里儿]?不一样|差(?:在哪|多少|别在)|(?:哪个|哪种)(?:更|比较)?(?:快|好|稳|省|合适|划算)|选哪[个种]|多(?:久|长时间).{0,8}(?:一[次回]|合适|好|够)|多少[兆mk]?(?:合适|够|才|算|比较)|(?:隔|每)?几(?:天|周|个月|小时).{0,8}(?:一[次回]|合适|好)|什么时候(?:该|要|才|适合|需要)|(?:要|得|等)(?:多久|几秒|几分钟)|(?:省|费|花|差)多少)/, KG_WQN = /哪[个种].{0,5}(?:就|便)?(?:用|换|切|选|连)哪|多少(?:就|便)/;
+const KG_OBJ = /(?:^|[^小])猫(?!咪|眼)|光猫|交换机|机顶盒|打印机|nas|群晖|主机|服务器|软路由|D/, KG_RT0 = /路由|openclash|clash|代理|插件|小猫|网络?(?:重启|$)/;
+function kgTalk(cs, a, ctx) {
+	const Z = cs.map((c) => kgMask(c, ctx).slice(1, -1).replace(/\s+/g, '').replace(KG_TAIL, '')), v = new RegExp((KG_NV[a.i] || '用|开|切|换|改|走').replace('|N', '')), W = Z.join(' ');
+	// 保持原样：去掉「留着、开着」以后，后面没有别的动作
+	if (!(a.i === 'pause' && /一直停/.test(W))) for (let i = 0; i < Z.length; i++) { const b = Z[i].replace(KG_STAY, ''); if (b !== Z[i] && KG_ST1.test(Z[i]) && ![b].concat(Z.slice(i + 1)).some((z) => v.test(z)) && !Z.slice(0, i).some((z) => v.test(z) && !/[着留]/.test(z))) return 'no'; }
+	const past = (z) => { const m = new RegExp('^(?:[^ ]{0,5}?)' + KG_PW + '[^ ]*?(?:' + v.source + ')[^ ]*(?:了|过)').test(z) && !/(?:吧|一下|给我|帮我)$/.test(z) && !/(?:的|那[台个])[^了过]*$/.test(z.replace(/了?$/, '')); if (m) return true;
+		const k = new RegExp('(?:' + v.source + ')[^ ]{0,9}?(?:[之以]后|那会儿?|的时候|那阵子?)([^ ]*)$').exec(z) || new RegExp('(?:' + v.source + ')[新启闭步]?完([^ ]*)$').exec(z); return !!(k && KG_PAFT.test(k[1]) && !/^(?:再|就?(?:帮|把|给)|.{0,4}(?:换|切|测|重启|清))/.test(k[1])); };
+	const T = Z.map((z) => past(z) || new RegExp('(?:' + v.source + ')[新启]?(?:了|过)[^ ]*?(?:反而|还是|倒是|结果|却|也没)').test(z)); if (T.some(Boolean) && !Z.some((z, i) => i > T.indexOf(true) && !T[i] && v.test(z) && !/[忘没]/.test(z))) return 'past';
+	{ const m = new RegExp('(?:' + v.source + ')[^ ]{0,9}?[之以]后$|(?:' + v.source + ')[新启闭步]?完.{0,5}$').exec(Z[0]); if (m && Z.length > 1 && KG_PAFT.test(Z.slice(1).join('')) && !Z.slice(1).some((z) => KG_VERB.test(z))) return 'past'; }
+	if (KG_WQ.test(W) && !KG_WQN.test(W)) return 'ask';
+	if (/^(?:reboot|pxre|pxoff|off)$/.test(a.i) && Z.some((z, i) => KG_OBJ.test(z) && /重启|重开|重新|断电|关|停/.test(z) && !KG_RT0.test(z) && (/[a-z一-龥]/.test(cs[i]) && (kgType(cs[i]) || !/[它他她]/.test(cs[i])) || (i && KG_OBJ.test(Z[i - 1]) && !KG_RT0.test(Z[i - 1])))) && !Z.some((z) => KG_RT0.test(z) && v.test(z))) return 'obj';
+	if (a.i === 'pause' && /还在(?:玩|看|刷|用|打|上网)/.test(W) && !KG_STOPV.test(cs.join(' '))) return 'past';
+	return '';
+}
 function kgGate(text, ctx, r, deep) {
 	const isA = (a) => /[dc]/.test((KG_I[a.i] || {}).k) && !a.how, A = r.acts.filter(isA); if (r.taught || !A.length || !/^(?:do|pick|ask)$/.test(r.st)) return r;
 	const s = kgNorm(text), cs = kgCut(s, ctx), D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] }); if (!cs.length) return r;
+	// 「线路嘛 香港的就行」：说了地区，不是要最快的
+	if (A.length === 1 && A[0].i === 'best' && !/快|低|好|顺|稳|别|不|慢|卡|烂|换(?:一?个|掉)/.test(s)) { const n = kgNode(s, ctx); if (n.w && n.l.length) { const a = kgMake('tonode', s, ctx).a; a.k = 'd'; return { st: a.ask ? 'ask' : a.pick || a.nodes ? 'pick' : 'do', acts: [a], alts: [] }; } }
+	if (!deep) { const c1 = kgCut(s.replace(/接着(?=[用开亮挂跑]着?(?:吧|\s|$))/g, '继续'), ctx), w = A.length === 1 ? kgTalk(c1, A[0], ctx) : A.map((a) => kgTalk(c1, a, ctx)).find((x) => x === 'past' || x === 'ask'); if (w) return w === 'no' ? D('keep') : { st: 'guess', acts: [], alts: [A[0].i] }; }
 	const has = (c, a) => { if (cs.length === 1) return true; const q = kgLay(c, ctx) || kgRules(c, ctx); return q.acts.some((x) => x.i === a.i && !x.how); };
 	// 「美国太慢了 换个别的节点」：不是换到美国
 	if (cs.length > 1 && A.length === 1 && A[0].i === 'tonode' && cs.some((c) => /[换切选用](?:一?个|到|成)?(?:别的|其他|其它|另外|另一?个)/.test(c) && !kgNode(c, ctx).w)) return D('best');
@@ -14844,6 +14866,8 @@ function kgEasy(text, ctx) {
 	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
 	const w = kgWx(s, ctx); if (w) return D('weather', w); if (/^(?:我的?|本机|外网|公网|出口)ip(?:地址)?(?:是|叫)?(?:什么|多少|啥)$/.test(s)) return D('myip');
 	const nw = kgNews(s); if (nw) return D('news', nw);
+	{ const z = kgMask(kgNorm(text), ctx).slice(1, -1).replace(/\s+/g, '').replace(KG_TAIL, ''), m = /^(?:请|帮我|麻烦|先)?(?:给|把|将|让)?D(?:的|上的?|上面的?|那边的?)?(?:把)?代理(?:给我|先|也|都)?(关|停|断|打?开|恢复)(?:掉|了|上|一下)*$/.exec(z) || /^(?:请|帮我|麻烦|先)?(?:给|帮)D(关|停|断|打?开|恢复)(?:掉|了|上|一下)*代理$/.exec(z);
+		if (m) { const g = kgDevs(kgNorm(text), ctx).g; if (g.length && g.every(kgSure)) return D(/[开恢]/.test(m[1]) ? 'unbypass' : 'bypass', { dev: g.map((x) => x[0].mac) }); } }
 	const k = kgWk(text, s, ctx); if (k) return D('wiki', k);
 	return null;
 }
@@ -15354,11 +15378,21 @@ async function kyWhy(b, a) {
 	if (!cn.ok && !gg.ok) return end('宽带连着，但国内海外都打不开，多半是 DNS 或运营商的问题', [{ bad: 1, t: '百度', s: '无法打开' }, { bad: 1, t: '谷歌', s: '无法打开' }], [pxOC() ? R('清空 DNS 缓存', [{ i: 'dns' }], 1) : null, px ? R('重启 ' + px.name, [{ i: 'pxre' }]) : null, kyGo('网络诊断', 'ndiag')]);
 	if (!gg.ok || (ws && !ws.ok && want)) {
 		if (px && !run) return end(px.name + ' 没在运行，海外网站打不开', [{ bad: 1, t: px.name, s: '已停止' }], [R('启动', [{ i: 'pxon' }], 1)]);
-		if (!px) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '无法打开' }], [kyGo('打开软件中心', 'store')]);
+		// 没装插件的打不开谷歌是正常的：问的就是海外网站才说这句，问「网好慢」「上不了网」的接着往下查
+		if (!px && (want || (a.i === 'nosite' && !a.site))) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '无法打开' }], [kyGo('打开软件中心', 'store')]);
 		if (cl && o.clash.mode === 'direct') return end('现在是直连模式，海外网站打不开', [{ bad: 1, t: '直连模式' }], [R('切换到规则模式', [{ i: 'mode', mode: 'rule' }], 1)]);
 	}
+	// 百度打得开，只有他说的那个国内网站打不开：跟节点、地区没关系
+	if (ws && !ws.ok && !want && cn.ok) return end('百度打得开，只有' + kySiteN(a.site) + '打不开，多半是它自己出了问题', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: '无法打开' }], [pxOC() ? R('清空 DNS 缓存', [{ i: 'dns' }]) : null, kyGo('网络诊断', 'ndiag')]);
 	// 4 节点
 	let g = null, now = null, dl = 0;
+	// 不是 Clash 内核的（PassWall、HomeProxy 这些）没有单个节点的测试，看谷歌打不打得开；切换用插件自己的节点列表
+	const ot = px && !cl && run, nd = ot && kyCan('tonode') ? ['切换节点', pxNodeSheet, 1] : null;
+	if (ot) {
+		now = await st('查看当前节点', () => P('px_nodes', { id: px.id }, 20000).then((r) => ((r.list || []).find((n) => n.id === r.cur) || {}).name, () => null)); if (now) F.push('现在的节点：' + now); stop();
+		if (!gg.ok && (!ws || !ws.ok || !want)) return end(px.name + ' 在运行，但海外网站打不开，多半是现在的节点' + (now ? '「' + now + '」' : '') + '连不上', [{ ok: 1, t: px.name, s: '运行中' }, { bad: 1, t: '谷歌', s: '无法打开' }], [nd, ['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }])], R('更新订阅', [{ i: 'sub' }])]);
+		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站拒绝访问' : '无法打开' }], [nd, kyGo('单独设置节点', 'split')]);
+	}
 	if (cl && run) {
 		g = await st('测试当前节点', async () => { await kyGroups(); const x = kyGrp(); if (!x) return null; const c = await P('node_check', { node: x.now }, 20000).catch(() => null); dl = c && c.ok ? c.delay : 0; return x; });
 		if (g) { now = g.now; F.push('现在的节点：' + now + (dl ? ' ' + dl + ' 毫秒' : ' 连不上')); }
@@ -15378,6 +15412,7 @@ async function kyWhy(b, a) {
 	if (s.mem_avail && s.mem_avail < 20e6) return end('路由器内存快用完了，会变卡', [{ bad: 1, t: '内存', s: '剩余 ' + B(s.mem_avail) }], [R('重启路由器', [{ i: 'reboot' }], 1), kyGo('查看占用设备', 'proc')]);
 	if (rx > 3e6 && (!v.d || rx * 8 / 1e6 > v.d * 0.6)) return end('有设备在大量下载，现在 ' + kyMB(rx) + (v.d ? '，宽带上次测是 ' + stNum(v.d) + ' Mbps' : ''), [{ bad: 1, t: '正在下载', s: kyMB(rx) }], [['查看设备', () => kyRun([{ i: 'who' }]), 1]]);
 	if (s.cpu > 85) return end('路由器正忙，CPU ' + Math.round(s.cpu) + '%', [{ bad: 1, t: 'CPU', s: Math.round(s.cpu) + '%' }], [kyGo('查看占用设备', 'proc')]);
+	if (ot && gg.ok && gg.ms > 800) return end('谷歌要 ' + gg.ms + ' 毫秒才打开，现在的节点' + (now ? '「' + now + '」' : '') + '有点慢，海外网站会卡', [{ ok: 1, t: '百度', s: (cn.ms || '—') + ' 毫秒' }, { bad: 1, t: '谷歌', s: gg.ms + ' 毫秒' }], [nd]);
 	// 6 都没毛病
 	return end('路由器这边都正常。' + (m ? '可能是 ' + kyN(m) + ' 离路由器远、信号弱，靠近一点试试' : '要是只有一台慢，多半是它的 Wi-Fi 信号弱，告诉我是哪台'), [{ ok: 1, t: '宽带', s: '正常' }, cn.ok ? { ok: 1, t: '百度', s: cn.ms + ' 毫秒' } : null, gg.ok ? { ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' } : null, g ? { ok: 1, t: now, s: dl + ' 毫秒' } : null], [R('测试网速', [{ i: 'speed' }]), kyGo('查看断线记录', 'wd')]);
 }
@@ -15528,9 +15563,9 @@ function kyLost(b, text, r) {
 // 标准做法：交给别的 AI 时先给它参考（用户 12/24 03:03「最好让它先参考一下我们的标准答案」）。跟 kyWhy 的查法是同一套，改一处另一处也要改
 const KY_STD0 = '先参考面板的标准做法，情况不合适再换别的，并说明为什么。能不断网解决的先用；重启路由器、重启代理插件会全家断网，放最后，先说后果再让用户定。用户说不行的就换办法。没查到的不要猜。';
 const KY_STD = {
-	slow: '网慢的标准查法，按顺序，查到原因就停：1 那台设备有没有被限速、暂停；2 宽带连着没有；3 代理插件在不在运行、什么模式；4 百度和谷歌打开要多久；5 现在的节点延迟，超过 300 毫秒就换最快的；6 谁在大量下载，先给那台限速，用户同意才暂停；7 内存剩不到 20 MB 才考虑重启；8 都正常就是那台设备 Wi-Fi 信号弱，靠近路由器或换 5G。',
+	slow: '网慢的标准查法，按顺序，查到原因就停：1 那台设备有没有被限速、暂停；2 宽带连着没有；3 代理插件在不在运行、什么模式；4 百度和谷歌打开要多久，没装代理插件的打不开谷歌是正常的，不算原因；5 现在的节点延迟，超过 300 毫秒就换最快的，PassWall、HomeProxy 这类看谷歌要多久；6 谁在大量下载，先给那台限速，用户同意才暂停；7 内存剩不到 20 MB 才考虑重启；8 都正常就是那台设备 Wi-Fi 信号弱，靠近路由器或换 5G。',
 	down: '上不了网的标准查法，按顺序，查到原因就停：1 那台设备有没有被暂停、连没连上路由器；2 宽带断了看光猫的灯，报修；3 百度谷歌都打不开，先清 DNS，再重启代理插件；4 只有海外打不开，看代理插件停了没有、是不是直连模式、节点通不通。',
-	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点。',
+	nosite: '网站打不开的标准查法，按顺序，查到原因就停：1 那台设备是不是设了不走代理；2 代理插件在不在运行、是不是直连模式；3 现在的节点通不通，不通就换；4 所有节点都不通，看订阅是不是到期或流量用完；5 别的海外网站正常，只有这个不行，多半是它不让这个地区用，换个地区的节点；国内网站只有一个打不开，多半是它自己的问题，跟节点没关系。',
 };
 // 卡片变成字：标了 data-sec 的（访客密码、二维码里的内容）不带给别的 AI
 function kyPlain(el) { let t = el.innerText; el.querySelectorAll('[data-sec]').forEach((x) => { const s = x.innerText; if (s) t = t.split(s).join('（' + x.dataset.sec + '）'); }); return t.replace(/\s*\n\s*/g, ' ').trim(); }

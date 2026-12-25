@@ -12,12 +12,15 @@ const NODES = () => [['香港 01', 55], ['香港 02', S.dead ? 0 : S.slow], ['�
 const pz = () => ({ devs: Object.fromEntries(Object.entries(S.pause).filter(([, e]) => e.until > now()).map(([k, e]) => [k, { ...e, on: true, sched: [] }])), now: now() });
 const kg = () => ({ say: S.role === 'sub' ? S.say.filter((x) => !x.acts.some((a) => a.i === 'cmd')) : S.say, first: S.first, ai: S.ai, city: null, av: S.img ? '1' : null, me: M(3), cmds: S.role === 'sub' ? {} : S.cmds, shell: S.role !== 'sub' });
 const pub = () => ({ cur: S.cur, list: S.list, cap: 1000000, use: 32000, mode: 'ask', shell: true, hist: S.hist, run: null, hosted: false });
+// S.px：没写 = OpenClash，null = 没装插件，passwall = 不是 Clash 内核的
+const PXL = () => (S.px === null ? { active: null, list: [] } : S.px === 'passwall' ? { active: 'passwall', list: [{ id: 'passwall', name: 'PassWall', kind: 'other', enabled: true, running: S.run }] } : { active: 'openclash', list: [{ id: 'openclash', name: 'OpenClash', kind: 'clash', enabled: true, running: S.run }] });
 function api(m, p) {
 	const E = (e) => { throw new Error(e); };
 	switch (m) {
 	case 'devices': return { devices: devs() }; case 'black_state': return { entries: S.black.map((x) => ({ mac: x })), devices: devs(), ready: true, live: true, custom_on: true };
 	case 'groups': return { groups: [{ name: '节点选择', type: 'Selector', now: S.node, nodes: NODES().map(([n, d]) => ({ name: n, type: 'Trojan', delay: d })) }] };
-	case 'overview': return { clash: { running: S.run, mode: S.mode, connections: 120 }, wan: { up: S.wan, uptime: 90000 }, speed: { rx: S.rx, tx: 45000 }, system: { model: 'Xiaomi AX3000T', firmware: 'Kwrt 24.10', uptime: 345678, cpu: 12, cpus: 2, mem_total: 256e6, mem_avail: S.mem, temp: 52 }, px: { active: 'openclash', list: [{ id: 'openclash', name: 'OpenClash', kind: 'clash', enabled: true, running: S.run }] } };
+	case 'overview': return { clash: { running: S.run, mode: S.mode, connections: 120 }, wan: { up: S.wan, uptime: 90000 }, speed: { rx: S.rx, tx: 45000 }, system: { model: 'Xiaomi AX3000T', firmware: 'Kwrt 24.10', uptime: 345678, cpu: 12, cpus: 2, mem_total: 256e6, mem_avail: S.mem, temp: 52 }, px: PXL() };
+	case 'px_nodes': return { cur: 'n2', list: [{ id: 'n1', name: '香港 01', kind: 'Xray', addr: 'hk.example.com', port: '443', group: '' }, { id: 'n2', name: '日本 02', kind: 'Xray', addr: 'jp.example.com', port: '443', group: '' }] };
 	case 'home_stats': return { today: { dl: 8.1e9, ul: 0.7e9, counting: true, top: [] }, devices: { online: 6, wifi: 5, wired: 1, total: 7 } };
 	case 'live': return { rx: S.rx, tx: 45000 }; case 'pause_list': return pz();
 	case 'pause_set': if (p.resume) delete S.pause[p.mac]; else S.pause[p.mac] = { until: p.until, name: p.name }; return pz();
@@ -96,6 +99,16 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		S.wan = false; await say('上不了网了', 2500); t = await last(); ok('宽带断了：不再往下查' + T, /宽带未连接/.test(t) && /光猫/.test(t) && !/打开百度/.test(t), t); S.wan = true;
 		S.pause[M(4)] = { until: now() + 600 }; await say('客厅电视上不了网', 2000); t = await last(); ok('那台被暂停了：直接说，给恢复' + T, /客厅电视 被暂停了/.test(t) && /恢复上网/.test(t) && !/看宽带/.test(t), t); await shot('why-dev'); delete S.pause[M(4)];
 		S.mode = 'direct'; await say('油管打不开', 2500); t = await last(); ok('直连模式 说清楚，能换回规则' + T, /直连模式/.test(t) && /切换到规则模式/.test(t), t); S.mode = 'rule';
+		// 12/25：没装插件的打不开谷歌是正常的，不能拿它当网慢的原因；PassWall 这类节点不通要说节点
+		const px = async (v) => { S.px = v; await open(); };
+		await px(null); S.sites = { google: true }; await say('网怎么这么慢', 5200); t = await last(); ok('没装插件 问网慢：不说没装插件，查到底' + T, /路由器这边都正常/.test(t) && !/没装代理插件/.test(t), t); await lay('没装插件'); await shot('why-nopx');
+		S.rx = 58e6; await say('网怎么这么慢', 5200); t = await last(); ok('没装插件 有人占满下载：说有设备在下载' + T, /有设备在大量下载/.test(t), t); S.rx = 400000;
+		await say('谷歌打不开', 2500); t = await last(); ok('没装插件 问谷歌：说没装代理插件' + T, /没装代理插件/.test(t), t);
+		S.sites = { google: true, taobao: true }; await say('淘宝打不开', 2500); t = await last(); ok('没装插件 只有淘宝打不开：说淘宝自己的问题' + T, /只有淘宝打不开/.test(t) && !/没装代理插件|地区/.test(t), t); await lay('只有淘宝打不开'); await shot('why-cnsite');
+		await px('passwall'); S.sites = { google: true }; await say('谷歌打不开', 2600); t = await last(); ok('PassWall 节点不通：说现在的节点，给切换节点' + T, /PassWall 在运行，但海外网站打不开/.test(t) && /「日本 02」/.test(t) && /切换节点/.test(t) && !/都正常/.test(t), t); await lay('PassWall 节点不通'); await shot('why-passwall');
+		await tap('切换节点', 1200); ok('点「切换节点」打开 PassWall 的节点列表' + T, /PassWall 的节点/.test(await page.innerText('.modal')), ''); await shot('why-passwall-nodes'); await page.locator('.modal [data-v="close"]').first().click(); await W(700);
+		S.sites = { chatgpt: true }; await say('ChatGPT 打不开', 2600); t = await last(); ok('PassWall 只有 ChatGPT 打不开：说地区' + T, /谷歌打得开，只有ChatGPT打不开|谷歌打得开，只有 ?ChatGPT ?打不开/.test(t) && /切换节点/.test(t), t);
+		S.sites = {}; await say('网怎么这么慢', 5200); t = await last(); ok('PassWall 没毛病：说正常' + T, /路由器这边都正常/.test(t), t); await px(undefined);
 		// 没听懂、教她
 		await say('让小孩歇会儿', 900); t = await last(); ok('「小孩」「歇会儿」：停儿子的手机半小时' + T, !!S.pause[M(6)] && /儿子的手机 已暂停/.test(t), t); await say('撤回', 900);
 		// 说的那台家里没有：问，不拿别的顶上；问「哪台」时说了别的，不当成回答

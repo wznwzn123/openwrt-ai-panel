@@ -457,11 +457,21 @@ async function kyWhy(b, a) {
 	if (!cn.ok && !gg.ok) return end('宽带连着，但国内海外都打不开，多半是 DNS 或运营商的问题', [{ bad: 1, t: '百度', s: '无法打开' }, { bad: 1, t: '谷歌', s: '无法打开' }], [pxOC() ? R('清空 DNS 缓存', [{ i: 'dns' }], 1) : null, px ? R('重启 ' + px.name, [{ i: 'pxre' }]) : null, kyGo('网络诊断', 'ndiag')]);
 	if (!gg.ok || (ws && !ws.ok && want)) {
 		if (px && !run) return end(px.name + ' 没在运行，海外网站打不开', [{ bad: 1, t: px.name, s: '已停止' }], [R('启动', [{ i: 'pxon' }], 1)]);
-		if (!px) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '无法打开' }], [kyGo('打开软件中心', 'store')]);
+		// 没装插件的打不开谷歌是正常的：问的就是海外网站才说这句，问「网好慢」「上不了网」的接着往下查
+		if (!px && (want || (a.i === 'nosite' && !a.site))) return end('国内正常，海外打不开。这台路由器没装代理插件', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: '谷歌', s: '无法打开' }], [kyGo('打开软件中心', 'store')]);
 		if (cl && o.clash.mode === 'direct') return end('现在是直连模式，海外网站打不开', [{ bad: 1, t: '直连模式' }], [R('切换到规则模式', [{ i: 'mode', mode: 'rule' }], 1)]);
 	}
+	// 百度打得开，只有他说的那个国内网站打不开：跟节点、地区没关系
+	if (ws && !ws.ok && !want && cn.ok) return end('百度打得开，只有' + kySiteN(a.site) + '打不开，多半是它自己出了问题', [{ ok: 1, t: '百度', s: cn.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: '无法打开' }], [pxOC() ? R('清空 DNS 缓存', [{ i: 'dns' }]) : null, kyGo('网络诊断', 'ndiag')]);
 	// 4 节点
 	let g = null, now = null, dl = 0;
+	// 不是 Clash 内核的（PassWall、HomeProxy 这些）没有单个节点的测试，看谷歌打不打得开；切换用插件自己的节点列表
+	const ot = px && !cl && run, nd = ot && kyCan('tonode') ? ['切换节点', pxNodeSheet, 1] : null;
+	if (ot) {
+		now = await st('查看当前节点', () => P('px_nodes', { id: px.id }, 20000).then((r) => ((r.list || []).find((n) => n.id === r.cur) || {}).name, () => null)); if (now) F.push('现在的节点：' + now); stop();
+		if (!gg.ok && (!ws || !ws.ok || !want)) return end(px.name + ' 在运行，但海外网站打不开，多半是现在的节点' + (now ? '「' + now + '」' : '') + '连不上', [{ ok: 1, t: px.name, s: '运行中' }, { bad: 1, t: '谷歌', s: '无法打开' }], [nd, ['查看订阅剩余流量', () => kyRun([{ i: 'subinfo' }])], R('更新订阅', [{ i: 'sub' }])]);
+		if (ws && !ws.ok && gg.ok) return end('谷歌打得开，只有' + kySiteN(a.site) + '打不开，可能是它不让这个地区用，换个地区试试', [{ ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' }, { bad: 1, t: kySiteN(a.site), s: ws.code ? '网站拒绝访问' : '无法打开' }], [nd, kyGo('单独设置节点', 'split')]);
+	}
 	if (cl && run) {
 		g = await st('测试当前节点', async () => { await kyGroups(); const x = kyGrp(); if (!x) return null; const c = await P('node_check', { node: x.now }, 20000).catch(() => null); dl = c && c.ok ? c.delay : 0; return x; });
 		if (g) { now = g.now; F.push('现在的节点：' + now + (dl ? ' ' + dl + ' 毫秒' : ' 连不上')); }
@@ -481,6 +491,7 @@ async function kyWhy(b, a) {
 	if (s.mem_avail && s.mem_avail < 20e6) return end('路由器内存快用完了，会变卡', [{ bad: 1, t: '内存', s: '剩余 ' + B(s.mem_avail) }], [R('重启路由器', [{ i: 'reboot' }], 1), kyGo('查看占用设备', 'proc')]);
 	if (rx > 3e6 && (!v.d || rx * 8 / 1e6 > v.d * 0.6)) return end('有设备在大量下载，现在 ' + kyMB(rx) + (v.d ? '，宽带上次测是 ' + stNum(v.d) + ' Mbps' : ''), [{ bad: 1, t: '正在下载', s: kyMB(rx) }], [['查看设备', () => kyRun([{ i: 'who' }]), 1]]);
 	if (s.cpu > 85) return end('路由器正忙，CPU ' + Math.round(s.cpu) + '%', [{ bad: 1, t: 'CPU', s: Math.round(s.cpu) + '%' }], [kyGo('查看占用设备', 'proc')]);
+	if (ot && gg.ok && gg.ms > 800) return end('谷歌要 ' + gg.ms + ' 毫秒才打开，现在的节点' + (now ? '「' + now + '」' : '') + '有点慢，海外网站会卡', [{ ok: 1, t: '百度', s: (cn.ms || '—') + ' 毫秒' }, { bad: 1, t: '谷歌', s: gg.ms + ' 毫秒' }], [nd]);
 	// 6 都没毛病
 	return end('路由器这边都正常。' + (m ? '可能是 ' + kyN(m) + ' 离路由器远、信号弱，靠近一点试试' : '要是只有一台慢，多半是它的 Wi-Fi 信号弱，告诉我是哪台'), [{ ok: 1, t: '宽带', s: '正常' }, cn.ok ? { ok: 1, t: '百度', s: cn.ms + ' 毫秒' } : null, gg.ok ? { ok: 1, t: '谷歌', s: gg.ms + ' 毫秒' } : null, g ? { ok: 1, t: now, s: dl + ' 毫秒' } : null], [R('测试网速', [{ i: 'speed' }]), kyGo('查看断线记录', 'wd')]);
 }
