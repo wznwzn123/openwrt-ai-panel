@@ -419,7 +419,7 @@ const TOOLS = [
 	  description: '读取任意 uci 配置。不带参数列出全部配置文件；config=network / wireless / dhcp / firewall / system 等查看完整内容；可加 key 只看某节或某项（如 key=lan 或 key=@wifi-iface[0]）。',
 	  inputSchema: S({ config: str('配置名'), key: str('节或选项（可省略配置名前缀）') }) },
 	{ name: 'uci_set', title: '修改配置', annotations: DX,
-	  description: '修改任意 uci 配置：Wi-Fi 名称密码、DHCP 静态分配、端口转发、DNS 等。修改前自动备份，任一步失败自动撤销。reload 指定后才生效。警告：改错 network / firewall 可能导致整个路由器断网，届时我无法远程修复，只能由用户在本地处理——这类修改必须先向用户说明风险并确认。先用 uci_show 看清现有结构再改。',
+	  description: '修改任意 uci 配置：Wi-Fi 名称密码、DHCP 静态分配、端口转发、DNS 等。修改前自动备份，任一步失败自动撤销。reload 指定后才生效。警告：改错 network / firewall 会让整个路由器断网，路由器 90 秒后自动放回原来的设置，这段时间家里都上不了网——这类修改必须先向用户说明影响并确认。先用 uci_show 看清现有结构再改。',
 	  inputSchema: S({
 		operations: { type: 'array', items: S({
 			op: { type: 'string', enum: ['set', 'add_list', 'del_list', 'delete', 'rename', 'add'] },

@@ -132,6 +132,13 @@ save_f() { # 存进闪存：配置名…（已经有的不动，那份更早）
 	( cd "$A" && ls ok.* 2>/dev/null ) > "$F/ok"; cp -f "$A/src" "$F/src" 2>/dev/null; cp -f "$A/rc" "$F/rc" 2>/dev/null
 }
 
+# 路由器自己的地址变了：家里打开面板的那个入口（:906）跟着换，不然连着 Wi-Fi 也打不开面板（面板里改地址时也是这样做）
+follow() {
+	local n; n=$(uci -q get network.lan.ipaddr 2>/dev/null); n=${n%% *}; n=${n%%/*}
+	[ -n "$n" ] && [ "$n" != "$(rd "$A/lanip")" ] && { [ -s "$A/lanip" ] && go "$ID/claude-mcp" reload; echo "$n" > "$A/lanip"; }
+	return 0
+}
+
 # ai-pre 最少看几秒 看不看家里设备 谁叫的 执行的进程号 [先存闪存的配置名…]
 ai_pre() {
 	local n f mn=$1 hm=$2 src=$3 op=$4 st
@@ -150,7 +157,7 @@ ai_pre() {
 		for f in ${CMCP_OC_DIR:-/etc/openclash}/custom/openclash_custom_rules*.list; do [ -f "$f" ] && cp -f "$f" "$A/x/"; done
 		svcs > "$A/run"; rcs > "$A/rc"
 		p_net && : > "$A/ok.net"; p_dns && : > "$A/ok.dns"; p_fwd && : > "$A/ok.fwd"
-		echo 0 > "$A/min"; : > "$A/ap"
+		echo 0 > "$A/min"; : > "$A/ap"; follow
 	fi
 	if [ "$hm" = 1 ] && [ ! -f "$A/ok.home" ]; then
 		[ -n "$CMCP_AN_T" ] || ip -4 neigh show dev "$(landev)" 2>/dev/null | grep -v -E 'FAILED|INCOMPLETE' | cut -d' ' -f1 > "$A/ips"
@@ -160,7 +167,8 @@ ai_pre() {
 	echo "$src" > "$A/src"; echo "$op" > "$A/opid"; echo 0 > "$A/t1"; echo ok > "$A/now"
 	[ -n "$1" ] && { save_f "$@"; rm -f "$F/held"; }
 	echo watch > "$A/st"
-	if ! alive; then nohup "$0" ai-watch >/dev/null 2>&1 </dev/null & echo $! > "$A/pid"; fi
+	# 不用 nohup：官方固件的 BusyBox 没有这个命令（12/25 查出来）
+	if ! alive; then ( trap '' HUP; exec "$0" ai-watch ) >/dev/null 2>&1 </dev/null & echo $! > "$A/pid"; fi
 	unlock
 	return 0
 }
@@ -181,7 +189,7 @@ ai_ok() { # 没问题，收工。生效过的不用再记；改了没生效的�
 		for n in $(rd "$A/rc"); do rcs | grep -qx "$n" || { save_f; h=1; }; done
 		[ -n "$h" ] && : > "$F/held"
 	fi
-	echo ok > "$A/st"; rm -f "$A/pid"
+	echo ok > "$A/st"; rm -rf "$A/pid" "$A/pre" "$A/x"
 	unlock
 }
 
@@ -225,12 +233,13 @@ ai_back() { # 为什么：net dns fwd home user
 		go "$ID/network" restart; go "$ID/firewall" restart; go "$ID/dnsmasq" restart; ai_svc 1
 		wait_ok "${CMCP_AN_W2:-120}" || ok=0
 	fi
+	follow
 	[ "${dn:-0}" -gt 0 ] && sec=$(( $(up) - dn ))
 	rm -rf "${F:?}"
 	# 给 AI 和面板看的：编号|谁|网回来没有|为什么|恢复了哪些|断了多久
 	echo "$(date +%s)|$(rd "$A/src")|$ok|$why|${ch# }|$sec" >> "$A.res"
 	[ "$(wc -l < "$A.res")" -gt 10 ] && { tail -n 10 "$A.res" > "$A.res.t"; mv -f "$A.res.t" "$A.res"; }
-	echo ok > "$A/st"; rm -f "$A/pid"
+	echo ok > "$A/st"; rm -rf "$A/pid" "$A/pre" "$A/x"
 	[ "$why" = user ] && return 0
 	case "$why" in net) bo='修改后无法访问外网' ;; dns) bo='修改后无法解析域名' ;; fwd) bo='修改后家里设备无法上网' ;; *) bo="$((HOMEW / 60)) 分钟内没有设备连接路由器" ;; esac
 	[ -n "$nms" ] && bo="$bo
@@ -267,6 +276,7 @@ ai_watch() {
 		fi
 		dn=0; c=0; n=$((n + 1))
 		[ "$t1" = 0 ] && continue
+		follow
 		if [ -f "$A/ok.home" ] && [ $hm = 0 ] && [ $((t - t1)) -ge "${CMCP_AN_H0:-10}" ]; then
 			# 先忘掉以前记的：断开的设备 30 秒内还会显示连着
 			[ $fl = 0 ] && { fl=1; [ -n "$CMCP_AN_T" ] || ip neigh flush dev "$(landev)" >/dev/null 2>&1; }
@@ -300,7 +310,8 @@ ai_boot() { # 开机：AI 改过、还没确认能上网的，接着看；开机
 	ai_watch
 }
 
-case "$1" in
+# 整段包在 { } 里：一次读完再跑。在后台等着的时候一键更新、热补丁换了这个文件，也不会接着去读新文件的下半截
+{ case "$1" in
 run)
 	mine "$2" || exit 0
 	rm -rf "${K:?}"; mkdir -p "$K" && chmod 700 "$K" && cp -a "$P/." "$K/" 2>/dev/null
@@ -324,5 +335,4 @@ ai-pre) shift; ai_pre "$@" ;;
 ai-watch) ai_watch ;;
 probe) for i in net dns fwd home; do p_$i && echo "$i 1" || echo "$i 0"; done; echo "svc $(svcs | tr '\n' ' ')" ;; # 只测一次、打印出来（查问题用）
 *) echo "用法：cmcp-netguard run|revert 编号 | boot | ai-pre | ai-watch | probe"; exit 1 ;;
-esac
-exit 0
+esac; exit 0; }

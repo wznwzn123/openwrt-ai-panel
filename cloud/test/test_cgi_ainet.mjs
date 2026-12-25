@@ -16,7 +16,8 @@ const D = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpan-'));
 const E = D + '/etc', CFG = D + '/config', SB = D + '/sbin', NG = D + '/ng', AN = D + '/an', T = D + '/t', RUN = D + '/run.log', NOTE = D + '/note.log', INI = D + '/init.d', RCD = D + '/rc.d', OC = D + '/oc';
 for (const d of [E, CFG, SB, T, INI, RCD, OC + '/custom']) fs.mkdirSync(d, { recursive: true });
 const exe = (f, s) => { fs.writeFileSync(f, s); fs.chmodSync(f, 0o755); };
-fs.copyFileSync(path.resolve('../src/bin/cmcp-netguard'), SB + '/cmcp-netguard'); fs.chmodSync(SB + '/cmcp-netguard', 0o755);
+// BB=老版 BusyBox 的路径：用它的 sh 跑（tools/1223/old-busybox.sh 编的那几版）
+exe(SB + '/cmcp-netguard', fs.readFileSync(path.resolve('../src/bin/cmcp-netguard'), 'utf8').replace(/^#!\/bin\/sh/, process.env.BB ? '#!' + process.env.BB + ' sh' : '#!/bin/sh'));
 exe(SB + '/cmcp-notify', `#!/bin/sh\nprintf '%s|' "$CMCP_RETRY" "$@" | tr '\\n' ' ' >> ${NOTE}; echo >> ${NOTE}\n`);
 exe(D + '/wifi', '#!/bin/sh\n');
 for (const s of ['network', 'firewall', 'dnsmasq', 'odhcpd', 'openclash']) { exe(INI + '/' + s, `#!/bin/sh\n[ -f ${D}/cut ] && [ "$1" != stop ] && echo 0 > ${T}/net\nexit 0\n`); if (s !== 'openclash') fs.symlinkSync(INI + '/' + s, RCD + '/S19' + s); }
@@ -218,6 +219,13 @@ try {
 	exe(D + '/fw4', '#!/bin/sh\n'); const X4 = { CMCP_FW4: D + '/fw4' };
 	F4(1, 1); ok('fw4：都好', probe(X4).fwd === '1'); F4(0, 1); ok('fw4：家里到外网没放行', probe(X4).fwd === '0'); F4(1, 0); ok('fw4：没有地址转换', probe(X4).fwd === '0');
 	F4(1, 1, 0); ok('fw4：老版 nft 不认 -t 也行', probe(X4).fwd === '1');
+
+	/* ---- AI 改了路由器地址：家里入口（:906）跟着换 ---- */
+	exe(B + '/uci', `#!/bin/sh\n[ "$3" = network.lan.ipaddr ] && sed -n "s/.*ipaddr '\\([^']*\\)'.*/\\1/p" ${CFG}/network\n`);
+	await reset(); const old = ENV.PATH; ENV.PATH = B + ':' + process.env.PATH; await ai('uci_set', lan('10.0.0.1'));
+	ok('改了路由器地址：面板的家里入口换到新地址', await waitFor(() => runs().includes('claude-mcp reload')) && /10\.0\.0\.1/.test(cf('network')), runs());
+	set('net', 0); ok('撤回以后再换回来', await waitFor(() => res(), 30000) && cf('network') === NET0 && runs().filter((x) => x === 'claude-mcp reload').length === 2, runs());
+	if (old) ENV.PATH = old; else delete ENV.PATH;
 
 	/* ---- 面板改的：90 秒内断电 ---- */
 	await reset(); r = await P('wifi_set', { radios: [{ id: 'radio0', channel: 11 }] });
