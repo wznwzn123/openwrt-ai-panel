@@ -90,9 +90,9 @@ P.kg_run = function(a) {
 	if (!x) die('命令已不存在 请重新添加');
 	if (x.ask !== false && a?.ok !== true) die('这条命令每次需要确认');
 	sh('logger -t cmcp ' + shq('かぐや 执行命令：' + x.n));
-	let has_to = length(trim(sh('command -v timeout').out)) > 0, r = sh(has_to ? 'timeout 60 sh -c ' + shq(x.c) : 'sh -c ' + shq(x.c));
+	let r = sh('timeout 60 sh -c ' + shq(x.c));
 	let out = ai_mask(join(' ', split(r.out ?? '', '\0')));
-	return { code: r.code, to: has_to && (r.code == 124 || r.code == 143), cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
+	return { code: r.code, to: r.code == 124 || r.code == 143, cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
 };
 /* 自己的资料库：官网常见问题（官网 /api/help，公开的）。面板里自带一份 kb.json；后台改过的从官网拿，放内存盘，一天最多问一次。
    只下载，问了什么不上传。拿不到就用自带的。测试用 CMCP_KG_FAQ（文件）、CMCP_KG_HUB（官网地址） */

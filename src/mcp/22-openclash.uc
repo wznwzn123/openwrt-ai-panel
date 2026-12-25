@@ -380,7 +380,7 @@ P.backup = function(a) {
 	sh(sprintf('cd / && tar -czf %s etc/config/openclash etc/openclash/config etc/openclash/custom etc/openclash/overwrite 2>/dev/null', f));
 	let st = stat(f);
 	if (!st) die('打包失败');
-	let b64 = sh('base64 ' + f + ' | tr -d "\\n"').out;
+	let b64 = b64enc(readfile(f) ?? ''); // 不用 base64 命令：很多系统没有
 	sh('rm -f ' + f);
 	return { name: 'openclash-backup-' + now_str() + '.tar.gz', size: st.size, b64 };
 };

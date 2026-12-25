@@ -20,6 +20,8 @@ LOG=${CMCP_PC_LOG:-/tmp/cmcp_pc.log}
 PRIV=$R/usr/libexec/cmcp-ucode
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 
+# 文件最后改的时间。很多系统没有 stat 命令，用 date -r 代替（以前当成 0：锁和「正在更新」都认不出来）
+mt() { stat -c %Y "$1" 2>/dev/null || date -r "$1" +%s 2>/dev/null || echo 0; }
 log() {
 	echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"
 	[ "$(wc -l < "$LOG")" -gt 200 ] && tail -n 100 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"
@@ -64,7 +66,7 @@ build() {
 	ST=$(stamp "$H")
 	[ -s "$B" ] && [ "$(cat "$RUN/cmcp_pc.stamp" 2>/dev/null)" = "$ST" ] && exit 0
 	mkdir "$RUN/cmcp_pc.lock" 2>/dev/null || {
-		[ $(( $(date +%s) - $(stat -c %Y "$RUN/cmcp_pc.lock" 2>/dev/null || echo 0) )) -lt 600 ] && exit 0
+		[ $(( $(date +%s) - $(mt "$RUN/cmcp_pc.lock") )) -lt 600 ] && exit 0
 		rmdir "$RUN/cmcp_pc.lock" 2>/dev/null; mkdir "$RUN/cmcp_pc.lock" 2>/dev/null || exit 0
 	}
 	trap 'rm -f "$T"; rmdir "$RUN/cmcp_pc.lock" 2>/dev/null' EXIT

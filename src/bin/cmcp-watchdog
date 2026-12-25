@@ -16,6 +16,10 @@ INTERVAL=30
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 
 now() { date +%s; }
+# 文件最后改的时间。很多系统没有 stat 命令，用 date -r 代替（以前当成 0：锁和「正在更新」都认不出来）
+mt() { stat -c %Y "$1" 2>/dev/null || date -r "$1" +%s 2>/dev/null || echo 0; }
+# 很多系统的 BusyBox 没有 timeout（18.06 有的写法不一样）：用一样用法的代替。以前没有它时 DNS 每次都查不成，一直误报 DNS 有问题
+timeout 1 true >/dev/null 2>&1 </dev/null || timeout() { local s=$1 p w r; shift; "$@" & p=$!; ( trap 'kill $c 2>/dev/null; exit' TERM; sleep $s & c=$!; wait $c; kill $p ) >/dev/null 2>&1 </dev/null & w=$!; wait $p 2>/dev/null; r=$?; kill $w 2>/dev/null; return $r; }
 # JSON 字符串转义（多行保留为 \n）
 esc() { printf '%s' "$1" | tr '\t\r' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'BEGIN{ORS=""} {if (NR>1) print "\\n"; print}'; }
 # ev 等级 类别 说明 [详情] [开始时间] [结束时间]
@@ -370,7 +374,7 @@ ann_sync() {
 	local v=$1 l=${WD_ANNV:-/tmp/cmcp_ann.v}.lock
 	case "$v" in ''|*[!0-9.]*) return ;; esac
 	[ "$v" = "$(cat "$ANNV" 2>/dev/null)" ] && return
-	mkdir "$l" 2>/dev/null || { [ $(( $(date +%s) - $(stat -c %Y "$l" 2>/dev/null || echo 0) )) -lt 120 ] && return; }
+	mkdir "$l" 2>/dev/null || { [ $(( $(date +%s) - $(mt "$l") )) -lt 120 ] && return; }
 	${WD_ANN:-/usr/sbin/cmcp-ann} now >/dev/null 2>&1 && echo "$v" > "$ANNV"
 	rmdir "$l" 2>/dev/null
 }
@@ -436,7 +440,7 @@ cloud_beat() {
 }
 
 # 一键更新正在装（15 分钟内的更新锁）：装的时候会重启面板服务和隧道，看门狗这时不去「修」，免得两边一起重启
-updating() { local l=${WD_UPDLOCK:-/tmp/cmcp_update.lock}; [ -d "$l" ] && [ $(( $(date +%s) - $(stat -c %Y "$l" 2>/dev/null || echo 0) )) -lt 900 ]; }
+updating() { local l=${WD_UPDLOCK:-/tmp/cmcp_update.lock}; [ -d "$l" ] && [ $(( $(date +%s) - $(mt "$l") )) -lt 900 ]; }
 
 # 面板刚改了网络设置、正在等你确认（90 秒，最多 3 分钟）：这段时间不去「修」网络，免得跟改动打架（风险 9）
 # 6.7：AI 刚改完、路由器自己在测或正在放回去时也一样（cmcp-netguard 的 ai-watch，进程没了就不算）

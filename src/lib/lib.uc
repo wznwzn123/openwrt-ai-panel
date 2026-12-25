@@ -20,8 +20,15 @@ function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s
 // exact：后面跟着空白的（整段就是 MAC）要正好 17 个字；不然跟原来的 {17} 一样取前 17 个（MAC 在正则最后，整段匹配也跟着截短）
 function mac17(m, i, exact) { if (!m) return null; let v = '' + (m[i] ?? ''); if (exact ? length(v) != 17 : length(v) < 17) return null; if (length(v) > 17) { m[0] = substr(m[0], 0, length(m[0]) - length(v) + 17); m[i] = substr(v, 0, 17); } return m; }
 function shq(s) { return "'" + replace('' + s, "'", "'\\''") + "'"; }
+// 很多系统的 BusyBox 出厂没有 nohup、timeout（官方 OpenWrt、ImmortalWrt、iStoreOS 都没编，装过带 coreutils 的插件才有；12/25 查出来），
+// 18.06 那版的 timeout 写法还不一样。命令里用到时先试一下，用不了就换成下面这两个一样用法的
+const SH_FB = {
+	nohup: 'nohup true >/dev/null 2>&1 </dev/null || nohup() { trap "" HUP; exec "$@"; }; ', // 只能放后台用（后面带 &）：直接换成那个程序。多套一层的话，后台那层一直占着输出，popen 要等它做完才返回
+	timeout: 'timeout 1 true >/dev/null 2>&1 </dev/null || timeout() { local s=$1 p w r; shift; { "$@" <&3 3<&- & p=$!; } 3<&0; ( trap "kill \\$c 2>/dev/null; exit" TERM; sleep $s & c=$!; wait $c; kill $p ) >/dev/null 2>&1 </dev/null & w=$!; wait $p 2>/dev/null; r=$?; kill $w 2>/dev/null; return $r; }; '
+};
+function sh_fb(cmd) { let o = ''; for (let k in SH_FB) if (index(cmd, k + ' ') >= 0) o += SH_FB[k]; return o; }
 function sh(cmd) {
-	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>/dev/null', 'r');
+	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + sh_fb(cmd) + cmd + ' 2>/dev/null', 'r');
 	if (!p) return '';
 	let o = p.read('all') ?? '';
 	p.close();

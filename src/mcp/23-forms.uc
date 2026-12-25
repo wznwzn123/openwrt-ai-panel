@@ -174,8 +174,8 @@ P.file_download = function(a) {
 P.restore = function(a) {
 	if (type(a.b64) != 'string' || length(a.b64) < 40) die('未收到备份文件');
 	let tmp = '/tmp/cmcp_restore.tar.gz', dir = '/tmp/cmcp_restore';
-	writefile(tmp + '.b64', a.b64);
-	sh(sprintf('rm -rf %s; mkdir -p %s; base64 -d %s.b64 > %s; rm -f %s.b64', dir, dir, tmp, tmp, tmp));
+	sh(sprintf('rm -rf %s; mkdir -p %s', dir, dir));
+	writefile(tmp, b64dec(a.b64) ?? ''); // 不用 base64 命令：很多系统没有
 	let t = sh(sprintf('tar -xzf %s -C %s 2>&1', tmp, dir));
 	sh('rm -f ' + tmp);
 	if (t.code != 0) { sh('rm -rf ' + dir); die('不是有效的 OpenClash 备份（tar.gz） ' + trim(t.out)); }
@@ -362,14 +362,14 @@ P.fs_write = function(a) {
 	}
 	let tmp = p + '.cmcp_tmp';
 	if (a.b64 != null) {
-		writefile(tmp + '.b64', a.b64);
-		let r = sh(sprintf('base64 -d %s > %s; rm -f %s', shq(tmp + '.b64'), shq(tmp), shq(tmp + '.b64')));
-		if (r.code != 0) { sh('rm -f ' + shq(tmp)); die('文件解码失败'); }
+		let raw = type(a.b64) == 'string' ? b64dec(a.b64) : null; // 不用 base64 命令：很多系统没有
+		if (raw == null) die('文件解码失败');
+		if (writefile(tmp, raw) == null) { sh('rm -f ' + shq(tmp)); die('写入失败 空间不足或没有权限'); }
 	} else {
 		if (type(a.content) != 'string') die('缺少内容');
 		if (writefile(tmp, a.content) == null) die('写入失败 空间不足或没有权限');
 	}
-	if (st) sh(sprintf('chmod --reference=%s %s 2>/dev/null', shq(p), shq(tmp)));
+	if (st) sh(sprintf('chmod %o %s 2>/dev/null', st.mode & 4095, shq(tmp))); // BusyBox 的 chmod 不认 --reference：以前改完脚本会丢掉「可执行」
 	rename(tmp, p);
 	return { ok: true, backup: bak, size: stat(p)?.size };
 };

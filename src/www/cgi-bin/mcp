@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.66a47a8f7477e605.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.5339b0fee00d6052.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -41,8 +41,15 @@ function shq(s) {
 // 这次请求是谁（托管版按手机钥匙认）：在最前面声明，后面所有模块都能用；在 26-backup.uc 里赋值
 let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0, FAM_US = null; // FAM_US：上网统计给这个家人看哪些设备（6.1：{ m: own | all | pick, macs }） // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「查看和管理所有设备」）
 
+// 很多系统的 BusyBox 出厂没有 nohup、timeout（官方 OpenWrt、ImmortalWrt、iStoreOS 都没编，装过带 coreutils 的插件才有；12/25 查出来），
+// 18.06 那版的 timeout 写法还不一样。命令里用到时先试一下，用不了就换成下面这两个一样用法的
+const SH_FB = {
+	nohup: 'nohup true >/dev/null 2>&1 </dev/null || nohup() { trap "" HUP; exec "$@"; }; ', // 只能放后台用（后面带 &）：直接换成那个程序。多套一层的话，后台那层一直占着输出，popen 要等它做完才返回
+	timeout: 'timeout 1 true >/dev/null 2>&1 </dev/null || timeout() { local s=$1 p w r; shift; { "$@" <&3 3<&- & p=$!; } 3<&0; ( trap "kill \\$c 2>/dev/null; exit" TERM; sleep $s & c=$!; wait $c; kill $p ) >/dev/null 2>&1 </dev/null & w=$!; wait $p 2>/dev/null; r=$?; kill $w 2>/dev/null; return $r; }; '
+};
+function sh_fb(cmd) { let o = ''; for (let k in SH_FB) if (index(cmd, k + ' ') >= 0) o += SH_FB[k]; return o; }
 function sh(cmd) {
-	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>&1', 'r');
+	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + sh_fb(cmd) + cmd + ' 2>&1', 'r');
 	if (!p)
 		return { code: -1, out: '' };
 	let out = p.read('all') ?? '';
@@ -968,8 +975,7 @@ T.run_command = function(a) {
 	let t = +a.timeout || 30;
 	if (t < 1) t = 1;
 	if (t > 110) t = 110;
-	let has_to = length(trim(sh('command -v timeout').out)) > 0;
-	let r = sh(has_to ? sprintf('timeout %d sh -c %s', t, shq(a.command)) : 'sh -c ' + shq(a.command));
+	let r = sh(sprintf('timeout %d sh -c %s', t, shq(a.command)));
 	let out = join(' ', split(r.out, '\0')); // 空字符换成空格：不然下面 sprintf 到空字符就停，后面的都没了（比如 cat /proc/…/cmdline）
 	if (length(out) > 40000) out = substr(out, 0, 40000) + '\n……（输出过长已截断）';
 	return sprintf('退出码 %d%s\n%s', r.code, r.code == 124 || r.code == 143 ? '（超时被终止）' : '', out);
@@ -1838,7 +1844,7 @@ P.backup = function(a) {
 	sh(sprintf('cd / && tar -czf %s etc/config/openclash etc/openclash/config etc/openclash/custom etc/openclash/overwrite 2>/dev/null', f));
 	let st = stat(f);
 	if (!st) die('打包失败');
-	let b64 = sh('base64 ' + f + ' | tr -d "\\n"').out;
+	let b64 = b64enc(readfile(f) ?? ''); // 不用 base64 命令：很多系统没有
 	sh('rm -f ' + f);
 	return { name: 'openclash-backup-' + now_str() + '.tar.gz', size: st.size, b64 };
 };
@@ -2035,8 +2041,8 @@ P.file_download = function(a) {
 P.restore = function(a) {
 	if (type(a.b64) != 'string' || length(a.b64) < 40) die('未收到备份文件');
 	let tmp = '/tmp/cmcp_restore.tar.gz', dir = '/tmp/cmcp_restore';
-	writefile(tmp + '.b64', a.b64);
-	sh(sprintf('rm -rf %s; mkdir -p %s; base64 -d %s.b64 > %s; rm -f %s.b64', dir, dir, tmp, tmp, tmp));
+	sh(sprintf('rm -rf %s; mkdir -p %s', dir, dir));
+	writefile(tmp, b64dec(a.b64) ?? ''); // 不用 base64 命令：很多系统没有
 	let t = sh(sprintf('tar -xzf %s -C %s 2>&1', tmp, dir));
 	sh('rm -f ' + tmp);
 	if (t.code != 0) { sh('rm -rf ' + dir); die('不是有效的 OpenClash 备份（tar.gz） ' + trim(t.out)); }
@@ -2223,14 +2229,14 @@ P.fs_write = function(a) {
 	}
 	let tmp = p + '.cmcp_tmp';
 	if (a.b64 != null) {
-		writefile(tmp + '.b64', a.b64);
-		let r = sh(sprintf('base64 -d %s > %s; rm -f %s', shq(tmp + '.b64'), shq(tmp), shq(tmp + '.b64')));
-		if (r.code != 0) { sh('rm -f ' + shq(tmp)); die('文件解码失败'); }
+		let raw = type(a.b64) == 'string' ? b64dec(a.b64) : null; // 不用 base64 命令：很多系统没有
+		if (raw == null) die('文件解码失败');
+		if (writefile(tmp, raw) == null) { sh('rm -f ' + shq(tmp)); die('写入失败 空间不足或没有权限'); }
 	} else {
 		if (type(a.content) != 'string') die('缺少内容');
 		if (writefile(tmp, a.content) == null) die('写入失败 空间不足或没有权限');
 	}
-	if (st) sh(sprintf('chmod --reference=%s %s 2>/dev/null', shq(p), shq(tmp)));
+	if (st) sh(sprintf('chmod %o %s 2>/dev/null', st.mode & 4095, shq(tmp))); // BusyBox 的 chmod 不认 --reference：以前改完脚本会丢掉「可执行」
 	rename(tmp, p);
 	return { ok: true, backup: bak, size: stat(p)?.size };
 };
@@ -12857,9 +12863,9 @@ P.kg_run = function(a) {
 	if (!x) die('命令已不存在 请重新添加');
 	if (x.ask !== false && a?.ok !== true) die('这条命令每次需要确认');
 	sh('logger -t cmcp ' + shq('かぐや 执行命令：' + x.n));
-	let has_to = length(trim(sh('command -v timeout').out)) > 0, r = sh(has_to ? 'timeout 60 sh -c ' + shq(x.c) : 'sh -c ' + shq(x.c));
+	let r = sh('timeout 60 sh -c ' + shq(x.c));
 	let out = ai_mask(join(' ', split(r.out ?? '', '\0')));
-	return { code: r.code, to: has_to && (r.code == 124 || r.code == 143), cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
+	return { code: r.code, to: r.code == 124 || r.code == 143, cut: length(out) > 6000, out: length(out) > 6000 ? substr(out, 0, 6000) : out };
 };
 /* 自己的资料库：官网常见问题（官网 /api/help，公开的）。面板里自带一份 kb.json；后台改过的从官网拿，放内存盘，一天最多问一次。
    只下载，问了什么不上传。拿不到就用自带的。测试用 CMCP_KG_FAQ（文件）、CMCP_KG_HUB（官网地址） */

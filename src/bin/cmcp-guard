@@ -108,7 +108,7 @@ if (!length(ARGV)) {
 	let ps = re_all(pid, /^[0-9]+$/) ? stat(R + '/proc/' + pid) : null, fs = stat(wf), mk = T + '/cmcp_wd_fresh';
 	if (ps && fs && fs.mtime > ps.mtime + 5 && stat(wi) && now - (stat(mk)?.mtime ?? 0) > 600) {
 		writefile(mk, '' + now);
-		sh('nohup sh -c ' + shq('sleep 2; ' + wi + ' restart') + ' >/dev/null 2>&1 </dev/null &');
+		sh('( trap "" HUP; exec sh -c ' + shq('sleep 2; ' + wi + ' restart') + ' ) >/dev/null 2>&1 </dev/null &'); // 不用 nohup：很多系统没有
 	}
 }
 // 热补丁加了新的小工具（比如 6.0.0 V5 加的 cmcp-splearn）：安装时写的「升级固件时保留」列表里没有它，升级固件后会丢（11/27 全面检查第 5 条）。

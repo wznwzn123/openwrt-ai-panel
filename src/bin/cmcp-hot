@@ -18,6 +18,8 @@ HUB=$(sed -n 's/^HUB=//p' "$D/hub.conf" 2>/dev/null); HUB=${HUB:-https://yrlove5
 VER=$(sed -n 's/^VER=//p' "$D/version" 2>/dev/null)
 HOT=$(sed -n 's/^HOT=//p' "$D/version" 2>/dev/null); case "$HOT" in ''|*[!0-9]*) HOT=0 ;; esac
 VERIFY=${CMCP_VERIFY:-/usr/sbin/cmcp-update verify}
+# 文件最后改的时间。很多系统没有 stat 命令，用 date -r 代替（以前当成 0：锁和「正在更新」都认不出来）
+mt() { stat -c %Y "$1" 2>/dev/null || date -r "$1" +%s 2>/dev/null || echo 0; }
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"; }
 jget() { printf '%s' "$J" | jsonfilter -e "@.$1" 2>/dev/null; }
 # 白名单：面板网页、接口、共用库、小工具脚本（cmcp-*，下次运行时生效）、远程数据。别的（开机脚本、系统文件）一律不认
@@ -83,9 +85,9 @@ if [ "$1" = ask ]; then curl -fsS -m 10 "${CMCP_HOT_URL:-$HUB/api/router/hot}?$Q
 # 跟一键更新不能同时动文件（11/27 全面检查第 1 条：更新到新版本时正好在装旧版本的补丁，会把新文件换回旧的、补丁号也记到新版本上）。
 # 一键更新在跑（锁不到 15 分钟）就不装；换文件之前先立「正在换」的记号再看一次更新锁，一键更新拿到锁以后也会等这个记号消失
 ULOCK=${CMCP_ULOCK:-/tmp/cmcp_update.lock}; SWAP=${CMCP_HOT_SWAP:-/tmp/cmcp_hot.swap}
-ubusy() { [ -d "$ULOCK" ] && [ $(( $(date +%s) - $(stat -c %Y "$ULOCK" 2>/dev/null || echo 0) )) -lt 900 ]; }
+ubusy() { [ -d "$ULOCK" ] && [ $(( $(date +%s) - $(mt "$ULOCK") )) -lt 900 ]; }
 ubusy && exit 0
-mkdir /tmp/cmcp_hot.lock 2>/dev/null || { [ $(( $(date +%s) - $(stat -c %Y /tmp/cmcp_hot.lock 2>/dev/null || echo 0) )) -lt 1800 ] && exit 0; }
+mkdir /tmp/cmcp_hot.lock 2>/dev/null || { [ $(( $(date +%s) - $(mt /tmp/cmcp_hot.lock) )) -lt 1800 ] && exit 0; }
 trap 'rmdir /tmp/cmcp_hot.lock "$SWAP" 2>/dev/null' EXIT
 J=$(curl -fsS -m 20 "${CMCP_HOT_URL:-$HUB/api/router/hot}?$QS" 2>/dev/null)
 N=$(jget n); TAG=$(jget tag); NOTES=$(jget notes)

@@ -31,6 +31,8 @@ UPUB=${CMCP_UPUB:-RWQntnhab0CCxMKwdhGL1UPRuIJU9Md8fdLGumVFAQ/Bm2yiuZD7EDld}
 PPUB=${CMCP_PPUB:-MCowBQYDK2VwAyEAwrB2EYvVQ9G4glT0x3x90sa6ZUUBD8GbbKK5kPsQOV0=}
 STSIG=${CMCP_STSIG:-RWQntnhab0CCxEGcPEWzgNGBeUdU5x/InuejhMO1FAru/xNCMM0Za/TJ7w7nDZ+KXxVXlUD1q6kO2ZaEZBSLnFqVW7NFwgPpLAc=}
 
+# 文件最后改的时间。很多系统没有 stat 命令，用 date -r 代替（以前当成 0：锁和「正在更新」都认不出来）
+mt() { stat -c %Y "$1" 2>/dev/null || date -r "$1" +%s 2>/dev/null || echo 0; }
 esc() { printf '%s' "$1" | tr '\t\r\n' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 state() { # state 状态 说明 [目标版本]
 	printf '{"state":"%s","msg":"%s","from":"%s","to":"%s","code":"%s","t":%s}\n' "$1" "$(esc "$2")" "$FROM" "${3:-$TO}" "$CODE" "$(date +%s)" > "$ST.tmp" && mv -f "$ST.tmp" "$ST"
@@ -185,7 +187,7 @@ repair)
 	o=$(/bin/sh "$0" start repair); case "$o" in *busy*) echo "正在更新或修复 请稍后重试"; exit 1 ;; esac
 	echo "开始在后台修复面板 面板会短暂断开 不断网 查看进度 cmcp-update status"; exit 0 ;;
 start)
-	if [ -d "$LOCK" ] && [ $(( $(date +%s) - $(stat -c %Y "$LOCK" 2>/dev/null || echo 0) )) -lt 900 ]; then echo '{"busy":true}'; exit 0; fi
+	if [ -d "$LOCK" ] && [ $(( $(date +%s) - $(mt "$LOCK") )) -lt 900 ]; then echo '{"busy":true}'; exit 0; fi
 	rmdir "$LOCK" 2>/dev/null
 	state queued "准备更新"
 	# 复制到 /tmp 再跑：安装时会覆盖 /usr/sbin 里的这个脚本，正在运行的脚本被改写会出错
@@ -231,7 +233,7 @@ run)
 	mkdir "$LOCK" 2>/dev/null || exit 0
 	# 热补丁正在换文件：等它换完（最多 2 分钟；记号超过 2 分钟算是没清掉的旧记号）。拿到锁以后热补丁就不会再开始换（见 cmcp-hot）
 	HSWAP=${CMCP_HOT_SWAP:-/tmp/cmcp_hot.swap}; i=0
-	while [ -d "$HSWAP" ] && [ $(( $(date +%s) - $(stat -c %Y "$HSWAP" 2>/dev/null || echo 0) )) -lt 120 ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
+	while [ -d "$HSWAP" ] && [ $(( $(date +%s) - $(mt "$HSWAP") )) -lt 120 ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
 	AUTO=""; [ "$2" = auto ] && AUTO=$3
 	# 自动更新（强制更新）没成功的：退出时记一笔、第一次推送告诉用户
 	trap 'rc=$?; rmdir "$LOCK" 2>/dev/null; [ $rc != 0 ] && [ "$CH" != repair ] && updfail "${TO:-${AUTO:-$(lastv)}}"; [ $rc != 0 ] && [ "$CH" = repair ] && repfail; [ -n "$AUTO" ] && [ $rc != 0 ] && autofail "$AUTO"' EXIT

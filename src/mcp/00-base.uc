@@ -40,8 +40,15 @@ function shq(s) {
 // 这次请求是谁（托管版按手机钥匙认）：在最前面声明，后面所有模块都能用；在 26-backup.uc 里赋值
 let DEV_ID = null, DEV = null, ROLE = 'owner', PERMS = [], FAM_PV = 0, FAM_US = null; // FAM_US：上网统计给这个家人看哪些设备（6.1：{ m: own | all | pick, macs }） // FAM_PV：官网的权限版本（6.0 第 17 项，3 起有「查看和管理所有设备」）
 
+// 很多系统的 BusyBox 出厂没有 nohup、timeout（官方 OpenWrt、ImmortalWrt、iStoreOS 都没编，装过带 coreutils 的插件才有；12/25 查出来），
+// 18.06 那版的 timeout 写法还不一样。命令里用到时先试一下，用不了就换成下面这两个一样用法的
+const SH_FB = {
+	nohup: 'nohup true >/dev/null 2>&1 </dev/null || nohup() { trap "" HUP; exec "$@"; }; ', // 只能放后台用（后面带 &）：直接换成那个程序。多套一层的话，后台那层一直占着输出，popen 要等它做完才返回
+	timeout: 'timeout 1 true >/dev/null 2>&1 </dev/null || timeout() { local s=$1 p w r; shift; { "$@" <&3 3<&- & p=$!; } 3<&0; ( trap "kill \\$c 2>/dev/null; exit" TERM; sleep $s & c=$!; wait $c; kill $p ) >/dev/null 2>&1 </dev/null & w=$!; wait $p 2>/dev/null; r=$?; kill $w 2>/dev/null; return $r; }; '
+};
+function sh_fb(cmd) { let o = ''; for (let k in SH_FB) if (index(cmd, k + ' ') >= 0) o += SH_FB[k]; return o; }
 function sh(cmd) {
-	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + cmd + ' 2>&1', 'r');
+	let p = popen('export PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; ' + sh_fb(cmd) + cmd + ' 2>&1', 'r');
 	if (!p)
 		return { code: -1, out: '' };
 	let out = p.read('all') ?? '';
