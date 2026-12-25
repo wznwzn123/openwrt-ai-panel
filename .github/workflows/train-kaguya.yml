@@ -1,7 +1,7 @@
 name: train-kaguya
 on: { push: { branches: [train-kaguya], paths: ['run.json'] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: train-kaguya, cancel-in-progress: false }
+concurrency: { group: "train-kaguya-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   plan:
     runs-on: ubuntu-latest
