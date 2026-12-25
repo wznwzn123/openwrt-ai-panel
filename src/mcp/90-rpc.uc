@@ -227,6 +227,7 @@ function main() {
 			else if (k == 'appver') app_ver(true);
 			else if (k == 'chatpeek') P.chat({ op: 'peek' }); // 12/05 客服回复后台问（29-chat-notice.uc chat_peek）
 			else if (k == 'nc_ip' || k == 'nc_site' || k == 'nc_unl') nc_run(substr(k, 3)); // 概览检测共用（39-netcheck.uc）
+			else oa_bg(k); // 开放 API 的测速、订阅剩余流量（57-openapi.uc）
 		} catch (e) {}
 		return;
 	}
@@ -241,6 +242,17 @@ function main() {
 	// 自检地址：接口能跑起来就回 200，不碰任何数据（6.0.0 的热补丁自检问的是 /x，新接口要认它，不然 6.0.0 永远装不上补丁）
 	if (path == '/hc' || path == '/x') {
 		reply('200 OK', { jsonrpc: '2.0', id: null, result: { ok: true } });
+		return;
+	}
+	// 6.7 开放 API（57-openapi.uc）：/api/命令，凭请求头里的密钥；不走下面的 JSON-RPC
+	if (path == '/api' || substr(path, 0, 5) == '/api/') {
+		MODE = 'api';
+		let t0 = clock(true), cmd = replace(substr(path, 5), /\/+$/, ''), n = +(getenv('CONTENT_LENGTH') ?? 0), b = '', r = null;
+		if (n > 16384) r = [413, { ok: false, error: '请求内容过长' }];
+		else while (length(b) < n) { let x = stdin.read(n - length(b)); if (x == null || !length(x)) break; b += x; }
+		r ??= oa_req(cmd, getenv('REQUEST_METHOD') ?? 'GET', b);
+		reply(r[0] + ' ' + (OA_ST[r[0]] ?? 'Error'), r[1], r[2]);
+		reqlog({ method: 'api:' + (OA_CMDS[cmd] ? cmd : '?') }, t0, { error: r[0] >= 400 });
 		return;
 	}
 	if (c.ai !== false && length(ckey) >= 16 && path == '/' + ckey)

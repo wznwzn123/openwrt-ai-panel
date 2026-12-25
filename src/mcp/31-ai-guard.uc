@@ -71,7 +71,7 @@ function ro_command(cmd) {
    - 所有档位：AI 工具的输出里出现密钥原文都换成 ******（完全放开、永久允许执行任何命令时能换着花样读，挡不死，只防原样出现）
    - 要确认的命令碰到密钥：手机确认卡第一行写「会读到密钥」
    Wi-Fi 密码、宽带拨号密码不挡（用户 17:3x 定）。测试：cloud/test/test_cgi_aisec.mjs */
-const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json', 'bk.key'];
+const SEC_FILES = ['tunnel_token', 'hub.conf', 'cloud.conf', 'chat.conf', 'config.json', 'devices.json', 'luci_key', 'luci_pass', 'wg.json', 'fb.codes', 'aichat.json', 'bk.key', 'api.json'];
 const SEC_READ = { cat: 1, head: 1, tail: 1, grep: 1, egrep: 1, fgrep: 1, cut: 1, sort: 1, uniq: 1 }; // 会把文件内容输出来的只看命令
 let AI_SEC_WHY = null; // 这次为什么要确认（碰到了哪个密钥），给挡下时的话和确认卡用
 function sec_real(l) { // 一批路径（可能带 * ? [ 通配符、相对路径、~）展开后的真实路径；不存在的读不到，不管
@@ -288,7 +288,7 @@ function ai_write(o) { cmcp_writej(AI_ASK, o); sh('chmod 600 ' + AI_ASK + ' 2>/d
 function ai_find(o, id) { for (let x in o.list) if (x.id == id) return x; return null; }
 function ai_stop(msg) { AI_STOP = true; die(msg); }
 function ai_push(x) {
-	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq(x.k == 'web' ? 'AI 请求联网搜索' : 'AI 请求 ' + x.title), shq((x.k == 'web' ? '打开面板确认 5 分钟内有效' : '请在面板中允许 5 分钟内有效') + (length(x.detail) ? '\n' + (x.k == 'web' ? x.detail : substr(x.detail, 0, 120)) : '')), shq('aiask-' + x.id))); } catch (e) {}
+	try { sh(sprintf('CMCP_NOLOG=1 %s/cmcp-notify warn ai %s %s %s >/dev/null 2>&1 </dev/null &', SBIN, shq(x.k == 'web' ? 'AI 请求联网搜索' : (x.k == 'api' ? '「' + x.from + '」请求' : 'AI 请求 ') + x.title), shq((x.k == 'web' ? '打开面板确认 5 分钟内有效' : '请在面板中允许 5 分钟内有效') + (length(x.detail) ? '\n' + (x.k == 'web' ? x.detail : substr(x.detail, 0, 120)) : '')), shq('aiask-' + x.id))); } catch (e) {}
 }
 
 // 告诉 AI 这是什么、哪些事要小心（AI 连接器握手和面板里的 AI 对话共用）
@@ -343,7 +343,7 @@ function ai_gate(name, a) {
 /* 面板：看在等确认的请求、允许 / 拒绝（主账号和有「完全控制」的家人才行，见 FAM_GROUPS 的 net） */
 P.ai_asks = function(a) {
 	let o = ai_read(), ai = conf().ai !== false;
-	return { ai, mode: ai_mode(), net: AI_CARD ? AI_CARD() : null, list: map(filter(slice(o.list, -10), (x) => x.k != 'web' || ROLE == 'owner'), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null, k: x.k ?? null, fee: x.fee ?? null })) };
+	return { ai, mode: ai_mode(), net: AI_CARD ? AI_CARD() : null, list: map(filter(slice(o.list, -10), (x) => (x.k != 'web' && x.k != 'api') || ROLE == 'owner'), (x) => ({ id: x.id, title: x.title, detail: x.detail, at: x.at, exp: x.exp, st: x.st, by: x.by ?? null, pt: x.pt ?? null, src: x.src ?? null, k: x.k ?? null, fee: x.fee ?? null, from: x.from ?? null })) };
 };
 P.ai_answer = function(a) {
 	let o = ai_read(), x = ai_find(o, '' + (a?.id ?? ''));

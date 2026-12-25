@@ -125,7 +125,7 @@ jset() { printf '{"op":"%s","id":"%s","state":"%s","msg":"%s","size":%s,"at":%s}
 # 托管和隧道的身份（hub.conf、cloud.conf、tunnel_token、hostname）也保持现在的：备份之后隧道重新开过的话，换回旧的就连不上了
 # 6.4：AI 对话的 Key（aichat.json）不进备份，还原时留着现在的
 # 面板自己的程序文件（version、luci-gate 等）也保持现在的版本，见下面 PROG
-KEEP="config.json devices.json luci_key luci_key.v6 login_pw local.key hub.conf cloud.conf tunnel_token hostname bk.key aichat.json version luci-gate oc_cbi.lua oc_line.lua cfd.sums cfd.ram ucode.files"
+KEEP="config.json devices.json api.json widget.json luci_key luci_key.v6 login_pw local.key hub.conf cloud.conf tunnel_token hostname bk.key aichat.json version luci-gate oc_cbi.lua oc_line.lua cfd.sums cfd.ram ucode.files"
 # 面板程序保持现在的版本（用户 11/22 定）：还原的只是设置，不会把面板换回备份时的旧版本
 PROG="/www-claude-mcp /usr/share/ucode/cmcp /usr/share/claude-mcp/ucrt /usr/libexec/cmcp-ucode /etc/init.d/claude-mcp /etc/init.d/cmcp-watchdog /etc/hotplug.d/ntp/90-cmcp-synced"
 prog_save() {
