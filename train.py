@@ -42,7 +42,7 @@ class Env:
     def __init__(s, w, idx):
         s.w, s.x, B = w, idx, len(idx); h = w['h'][idx]; s.h = h; s.o = w['b'][idx]; s.done = np.zeros((B, NK), bool); s.kd = (h[:, 3] & 1) > 0; s.ks = (h[:, 3] & 2) > 0; s.hd = (h[:, 3] & 4) > 0; s.ans = np.zeros((B, 3), np.int64); s.na = np.zeros(B, np.int64); s.can = torch.from_numpy(bitm(h, 11)); s.no = torch.from_numpy(((h[:, 4:5] >> np.arange(len(mt['nos']))) & 1).astype(np.float32)); s.t = X.pad(w['f'], w['o'], idx, X.W, 44); s.n = np.zeros(B, np.int64)
     def inp(s, rng=None):  # 话 + 知道什么 + 查到的格子，挤到左边
-        B = len(s.x); t = s.t if rng is None else NZ(s.t, rng, .3, .06, .05); fl = np.stack([np.where(s.kd, X.KDEV, 0), np.where(s.ks, X.KSITE, 0), np.where(s.h[:, 14] > 0, X.SUB, 0)], 1); m = s.done[:, slot] & (s.o > 0)
+        B = len(s.x); t = s.t if rng is None else NZ(s.t, rng, .5, .06, .12); fl = np.stack([np.where(s.kd, X.KDEV, 0), np.where(s.ks, X.KSITE, 0), np.where(s.h[:, 14] > 0, X.SUB, 0)], 1); m = s.done[:, slot] & (s.o > 0)
         if rng is not None: m &= rng.random(m.shape) > .02
         z = np.concatenate([t, fl, s.ans, np.where(m, s.o + OBS, 0)], 1); po = np.full(z.shape, 63); po[:, :t.shape[1]] = np.arange(t.shape[1]); od = np.argsort(z == 0, 1, kind='stable'); w = max(4, int((z > 0).sum(1).max())); od = od[:, :w]; return np.take_along_axis(z, od, 1), np.take_along_axis(po, od, 1)
     def legal(s): l = np.zeros((len(s.x), NK + NA), bool); l[:, :NK] = ~s.done; l[:, CK.index('dev')] &= s.kd; l[:, CK.index('site')] &= s.ks; q = s.na < 2; l[:, NK] = q & ~s.kd & (s.ans[:, 0] == 0); l[:, NK + 2] = q & (s.ans[:, 1] == 0); l[:, NK + 5] = q & (s.ans[:, 2] == 0) & (s.h[:, 2] == 2); return l

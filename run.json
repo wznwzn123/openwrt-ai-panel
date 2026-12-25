@@ -1,1 +1,1 @@
-{"mode": "smoke", "cap": "6", "worlds": "30000", "pre": "5", "half": "2.5", "tot": "12", "os": "ubuntu-24.04-arm", "nt": "4"}
+{"mode": "pre", "cap": "250", "worlds": "400000", "pre": "240", "half": "120", "tot": "300", "os": "ubuntu-24.04-arm", "nt": "4", "src": ""}

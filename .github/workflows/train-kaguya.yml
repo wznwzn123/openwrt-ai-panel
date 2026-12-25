@@ -1,11 +1,11 @@
 name: train-kaguya
 on: { push: { branches: [train-kaguya], paths: ['run.json'] } }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 concurrency: { group: train-kaguya, cancel-in-progress: false }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { mode: '${{ steps.r.outputs.mode }}', cap: '${{ steps.r.outputs.cap }}', worlds: '${{ steps.r.outputs.worlds }}', pre: '${{ steps.r.outputs.pre }}', half: '${{ steps.r.outputs.half }}', tot: '${{ steps.r.outputs.tot }}', os: '${{ steps.r.outputs.os }}', nt: '${{ steps.r.outputs.nt }}' }
+    outputs: { mode: '${{ steps.r.outputs.mode }}', cap: '${{ steps.r.outputs.cap }}', worlds: '${{ steps.r.outputs.worlds }}', pre: '${{ steps.r.outputs.pre }}', half: '${{ steps.r.outputs.half }}', tot: '${{ steps.r.outputs.tot }}', os: '${{ steps.r.outputs.os }}', nt: '${{ steps.r.outputs.nt }}', src: '${{ steps.r.outputs.src }}' }
     steps:
       - uses: actions/checkout@v4
       - id: r
@@ -24,7 +24,7 @@ jobs:
       - run: python bench.py
   prep:
     needs: plan
-    if: needs.plan.outputs.mode != 'bench'
+    if: needs.plan.outputs.mode == 'pre' || needs.plan.outputs.mode == 'smoke'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -33,12 +33,8 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip -q install numpy opencc && sudo apt-get -qq install -y lbzip2 >/dev/null
       - run: python prep.py out ${{ needs.plan.outputs.cap }}
-      - run: |
-          node worlds.cjs out/train 1 ${{ needs.plan.outputs.worlds }} 0
-          node worlds.cjs out/dev 880001 6000 0 dev
-          ls -la out
       - uses: actions/upload-artifact@v4
-        with: { name: data, path: out, retention-days: 7, compression-level: 1 }
+        with: { name: wiki, path: out, retention-days: 7, compression-level: 1 }
   pre1:
     needs: [plan, prep]
     strategy: { matrix: { size: [m, s] } }
@@ -51,7 +47,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - uses: actions/download-artifact@v4
-        with: { name: data, path: d }
+        with: { name: wiki, path: d }
       - run: python pre.py d ck.pt ${{ matrix.size }} ${{ needs.plan.outputs.half }} ${{ needs.plan.outputs.pre }}
       - uses: actions/upload-artifact@v4
         with: { name: 'pre1-${{ matrix.size }}', path: ck.pt, retention-days: 7, compression-level: 0 }
@@ -67,14 +63,31 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - uses: actions/download-artifact@v4
-        with: { name: data, path: d }
+        with: { name: wiki, path: d }
       - uses: actions/download-artifact@v4
         with: { name: 'pre1-${{ matrix.size }}', path: old }
       - run: python pre.py d pre-${{ matrix.size }}.pt ${{ matrix.size }} 999 ${{ needs.plan.outputs.pre }} old/ck.pt
       - uses: actions/upload-artifact@v4
         with: { name: 'pre2-${{ matrix.size }}', path: 'pre-${{ matrix.size }}.pt', retention-days: 7, compression-level: 0 }
-  a:
+  mix:
     needs: [plan, pre2]
+    if: ${{ !cancelled() && (needs.plan.outputs.mode == 'full' || (needs.plan.outputs.mode == 'smoke' && needs.pre2.result == 'success')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: wiki, path: w, run-id: '${{ needs.plan.outputs.src || github.run_id }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pre2-*', path: d, merge-multiple: true, run-id: '${{ needs.plan.outputs.src || github.run_id }}', github-token: '${{ github.token }}' }
+      - run: |
+          cp w/vocab.json d/; node worlds.cjs d/train 1 ${{ needs.plan.outputs.worlds }} 0
+          node worlds.cjs d/dev 880001 6000 0 dev
+          ls -la d
+      - uses: actions/upload-artifact@v4
+        with: { name: data, path: d, retention-days: 7, compression-level: 1 }
+  a:
+    needs: [plan, mix]
+    if: ${{ !cancelled() && needs.mix.result == 'success' }}
     strategy: { fail-fast: false, matrix: { who: [0, 1, 2, 3, 4, 5, 6, 7] } }
     runs-on: ${{ needs.plan.outputs.os }}
     timeout-minutes: 355
@@ -86,8 +99,6 @@ jobs:
       - run: pip -q install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - uses: actions/download-artifact@v4
         with: { name: data, path: d }
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'pre2-*', path: d, merge-multiple: true }
       - uses: actions/download-artifact@v4
         with: { pattern: "ck-${{ github.job == 'b' && 'a' || github.job == 'c' && 'b' || 'none' }}-${{ matrix.who }}", path: old, merge-multiple: true }
       - run: |
