@@ -201,7 +201,7 @@ async function tkHist() {
 	tkGrab(); const cur = () => AX.cid || TK.c, foot = TK.on ? '云端加密保存 保留 30 天' : TK.on == null ? '' : tkKeep() ? '仅保存在这台手机' : '关闭页面后清除';
 	const draw = () => tkList().map((x) => `<div class="axh" data-k="${esc(x.id)}"><button class="file" type="button" data-o="${esc(x.id)}"><div><b class="ell">${esc(x.t || '图片')}</b><span class="muted">${esc(ago(x.at * 1000))}${x.id === cur() ? ' · 当前对话' : ''}</span></div></button><button class="btn sm" type="button" data-d="${esc(x.id)}">删除</button></div>`).join('') + (tkMore() ? '<button class="btn axmr" type="button" data-more>更早的</button>' : '') || '<div class="empty">暂无对话</div>';
 	if (axOwn()) try { AX.d = await P('aic_get', {}, 20000); } catch (e) {}
-	modal(`<div class="sheethead"><h3>历史对话</h3><button class="btn sm" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
+	modal(`<div class="sheethead"><h3>历史对话</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
 		const L = m.querySelector('[data-l]'); L.onclick = (e) => {
 			const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]'), mr = e.target.closest('[data-more]');
 			if (mr) return busy(mr, async () => { await tkOld(tkMore()); L.innerHTML = draw(); });

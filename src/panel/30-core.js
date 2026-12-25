@@ -445,6 +445,7 @@ function toast(s, err) {
 	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
+	try { LQ.tt = Date.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
 	toastT = setTimeout(toastHide, dur);
 }
 function toastHide() {
@@ -508,21 +509,14 @@ function popFree() { if (!popBusy()) dispatchEvent(new Event('cmcp-popfree')); }
 function modal(html, onMount, opts) {
 	return new Promise((resolve) => {
 		const m = document.createElement('div');
-		m.className = 'modal' + (opts && opts.compact ? ' compact' : '');
+		m.className = 'modal' + (opts && opts.compact ? ' compact' : '') + (opts && opts.cls ? ' ' + opts.cls : '');
 		m.innerHTML = `<div class="modalbox" role="dialog">${html}</div>`;
 		const close = (v) => {
 			if (m.classList.contains('closing')) return;
 			m.classList.add('closing');
-			// 停在一半、拖起来展开过的弹窗（.dt，39-motion.js）：CSS 的关闭动画被 .dt 停掉了，原来是原地顿 0.3 秒一下子没了。
-			// 改成从现在的位置滑下去（用户 12/02 10:11「完全展开的时候点关闭会顿一下，不会有动效才关闭」，点上面空白关也一样）
-			const bx = m.firstElementChild;
-			if (bx && bx.classList.contains('dt') && bx.animate && !RM()) {
-				const cur = getComputedStyle(bx).transform;
-				bx.classList.remove('dtmv', 'drag');
-				bx.animate([{ transform: cur && cur !== 'none' ? cur : 'translateY(0)' }, { transform: 'translateY(100%)' }], { duration: 260, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-			}
+			try { lqClose(m); } catch (e) {} // 缩回点的那一行（39-liquid.js）
 			hsShut(m);
-			setTimeout(() => { m.remove(); popFree(); }, 300);
+			setTimeout(() => { m.remove(); popFree(); }, 310);
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {
@@ -533,31 +527,31 @@ function modal(html, onMount, opts) {
 		m._close = close; // 往下拖关掉时用（39-motion.js）
 		document.body.appendChild(m);
 		if (onMount) onMount(m, close);
-		try { sheetFit(m); } catch (e) {} // #130 很长的弹窗先停在中间（39-motion.js）
+		try { lqOpen(m); lqGrow(m.firstElementChild); } catch (e) {} // 7.1.1 从点的那里长出来（39-liquid.js）
 	});
 }
 // 6.0 第 88 项：「更多」菜单——卡片上只留常用按钮，其余放这里，按用途分组（每组一块圆角卡片，组名在上面）。
 // groups：[{ t: 组名（可空）, items: [{ v, ic（svg 路径或整段 svg）, t, sub, danger }] }]，返回点的那项的 v
 const mIc = (d) => (d.startsWith('<svg') ? d : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
-const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mhead">${head.ic || ''}<div style="min-width:0"><h3 class="ell" style="margin:0">${esc(head.t)}</h3>${head.sub ? `<span class="muted" style="font-size:12.5px">${esc(head.sub)}</span>` : ''}</div></div><button class="btn sm" data-v="close">关闭</button></div>
-	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`);
+const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mhead">${head.ic || ''}<div style="min-width:0"><h3 class="ell" style="margin:0">${esc(head.t)}</h3>${head.sub ? `<span class="muted" style="font-size:13px">${esc(head.sub)}</span>` : ''}</div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
+	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`, null, { cls: 'nar' });
 // opts.compact：从居中小卡片里再问一次时也用居中小卡片，盖在上面（不从底下弹出来跟卡片叠在一起：用户 11/27）
 const confirmBox = (title, text, ok = '确定', danger = false, opts) => ldAsk(modal(
-	`<h3>${esc(title)}</h3>${text ? `<div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line;text-wrap:pretty">${esc(text)}</div>` : ''}
-	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, opts));
+	`<h3>${esc(title)}</h3>${text ? `<div class="notice cfm">${esc(text)}</div>` : ''}
+	<div class="btngrid"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, { ...opts, cls: 'nar cfb' }));
 const textBox = (title, text) => modal(
-	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
+	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm lqx" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
 	(m) => { m.querySelector('[data-copy]').onclick = () => copyText(text); });
 const promptBox = (title, ph, val = '') => ldAsk(modal(
 	`<h3>${esc(title)}</h3><input class="input" placeholder="${esc(ph)}" value="${esc(val)}" autocapitalize="off" spellcheck="false">
-	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn primary" data-ok>确定</button></div>`,
+	<div class="btngrid"><button class="btn" data-v="false">取消</button><button class="btn primary" data-ok>确定</button></div>`,
 	(m, close) => {
 		const i = m.querySelector('input');
 		const ok = () => close(i.value.trim());
 		m.querySelector('[data-ok]').onclick = ok;
 		i.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
 		setTimeout(() => i.focus(), 60);
-	})).then((v) => (v === false || v === null ? null : v));
+	}, { cls: 'nar' })).then((v) => (v === false || v === null ? null : v));
 async function copyText(t) {
 	try { await navigator.clipboard.writeText(t); toast('已复制'); }
 	catch (e) {

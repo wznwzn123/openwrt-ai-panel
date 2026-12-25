@@ -405,7 +405,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 	['pointerup', 'keydown', 'touchend'].forEach((t) => addEventListener(t, arm, true));
 	new MutationObserver((ms) => ms.forEach((r) => {
 		r.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal') && !n.classList.contains('closing')) hsOpen(n); });
-		r.removedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal')) hsShut(n); });
+		r.removedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal')) { hsShut(n); lqGone(n); } });
 	})).observe(document.body, { childList: true });
 	addEventListener('popstate', (e) => {
 		if (HS.skip > 0) { HS.skip--; HS.cur = hsS(); return; }

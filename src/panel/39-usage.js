@@ -157,7 +157,7 @@ const usSk = () => `<div class="skel"><div class="usstat"><div><b class="sk">0 �
 async function usOpen(mac) {
 	const d0 = ((US.d && US.d.devs) || []).find((x) => x.mac === mac) || { name: mac };
 	let mm = null, gone = false;
-	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
+	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1'; // 内容很长时停在 64% 屏高，往上拖再展开（跟快捷操作换节点一样）
 		m.addEventListener('click', (e) => { if (e.target.closest('[data-usretry]')) { m.querySelector('.usbody').innerHTML = usSk(); fill(); } });
 	}).then(() => { gone = true; });

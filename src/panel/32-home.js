@@ -26,7 +26,7 @@ async function pxNodeSheet() {
 	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">暂无节点 请在插件原版页面添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
 	const D = {};
 	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在使用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
-	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm lqx" data-v="close">关闭</button></div></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直连节点服务器的时间<br>点按节点切换 切换时重启 ${esc(a.name)} 断网十几秒</p>
 		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1';
@@ -52,7 +52,7 @@ async function pxRestart() {
 // 换用另一个代理插件（装了两个以上时）
 async function pxSwitchSheet() {
 	const pl = (PXS && PXS.list) || [], a = pxAct();
-	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只能开启一个 切换时先关闭正在使用的<br>全家断网十几秒</p>
 		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '已开启 未运行' : '已关闭'}${x.kind === 'clash' ? ' · 可在面板中管理节点、测速、连接和代理模式' : ' · 可在面板中开关、切换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
 	const id = typeof v === 'string' && v.startsWith('p:') ? v.slice(2) : null, x = pl.find((y) => y.id === id);
@@ -300,7 +300,7 @@ $$('#runChips .chip').forEach(bindRun);
 async function switchCfgSheet() {
 	let st; try { st = await state(true); } catch (e) { return handleErr(e); }
 	const files = st.files || [];
-	const v = await modal(`<div class="sheethead"><h3>切换配置文件</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>切换配置文件</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${files.map((f, i) => `<button class="file ${f.active ? 'cur' : ''}" data-v="f${i}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${f.sub ? ' · 订阅' : ''}</span></div>${f.active ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('') || '<div class="empty">没有配置文件</div>'}`);
 	const f = typeof v === 'string' && /^f\d+$/.test(v) ? files[+v.slice(1)] : null;
 	if (!f || f.active) return;
@@ -616,9 +616,9 @@ $('dock').onclick = async (e) => {
 	}
 	if (d === 'subs') updateSubs(null);
 	if (d === 'mode') { if (a && a.kind === 'other') pxNodeSheet(); else if (a) modeSheet(); else toast('路由器未安装代理插件'); }
-	if (d === 'ip') modal(`<div class="sheethead"><h3>IP 检查</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-re>重新检查</button><button class="btn sm" data-v="close">关闭</button></div></div><div data-box></div>`,
+	if (d === 'ip') modal(`<div class="sheethead"><h3>IP 检查</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-re>重新检查</button><button class="btn sm lqx" data-v="close">关闭</button></div></div><div data-box></div>`,
 		(m) => { const box = m.querySelector('[data-box]'), re = m.querySelector('[data-re]'); re.onclick = () => checkIp(re, box); checkIp(re, box); });
-	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和原版页面中' : '路由器未安装代理插件'}</p>`}
+	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm lqx" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和原版页面中' : '路由器未安装代理插件'}</p>`}
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" data-x="conn">连接诊断</button><button class="btn blue" data-x="dns">DNS 诊断</button></div>
 		<div data-qn></div>`,
 		(m, close) => { m.dataset.hold = '1'; if (m.querySelector('[data-g]')) renderQuick(m.querySelector('[data-g]'), () => close()); m.querySelector('[data-qedit]').onclick = () => { close(); quickEdit(); }; $$('[data-x]', m).forEach((x) => (x.onclick = () => { close(); diagSheet(x.dataset.x); })); quickNodes(m.querySelector('[data-qn]'), close); });

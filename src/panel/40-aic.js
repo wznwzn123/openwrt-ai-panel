@@ -94,7 +94,7 @@ function aicSteps(a) {
 }
 function aicSheet(k) {
 	const a = aicByK(k), what = a.cmd ? '命令' : a.json ? '配置' : '地址';
-	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${aicSteps(a)}
 		<div class="aiacts"><button class="btn primary" data-go>复制${what}</button>${k === 'claude' ? '<button class="btn" type="button" data-cl>带入问题打开</button>' : ''}${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
 	(m, close) => {

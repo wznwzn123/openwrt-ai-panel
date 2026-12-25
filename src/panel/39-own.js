@@ -42,7 +42,7 @@ $('dvClaim').addEventListener('click', async () => {
 	let d = OWN.d;
 	try { d = OWN.d = await P('dev_own'); } catch (e) {}
 	const c = (d && d.cands) || [];
-	const html = () => `<div class="sheethead"><h3>选择你的设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const html = () => `<div class="sheethead"><h3>选择你的设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${c.length ? `<section class="card list" style="box-shadow:none;padding:2px 14px">${c.map((x) => `<div class="ownrow"><span><b>${esc(x.name || x.mac)}</b><span class="muted">${x.online ? '在线' : '离线'} · ${esc(x.mac)}</span></span>${(OWN.d.own || {})[x.mac] ? '<span class="pill">等待确认</span>' : `<button class="btn sm blue" data-cl="${esc(x.mac)}">认领</button>`}</div>`).join('')}</section>` : '<p class="muted" style="margin:0">无可认领的设备</p>'}`;
 	modal(html(), (m) => {
 		m.querySelector('.modalbox').addEventListener('click', (ev) => {

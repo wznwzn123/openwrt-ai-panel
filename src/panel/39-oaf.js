@@ -47,7 +47,7 @@ async function ofEdit(r) {
 	const sel = new Set(me.app_ids.map(Number));
 	const trHtml = () => tr.map((t, i) => `<div class="oftr" data-t="${i}"><div class="ofdays">${[1, 2, 3, 4, 5, 6, 0].map((w) => `<button type="button" class="chip${t.weekdays.includes(w) ? ' on' : ''}" data-w="${w}">${OF_DAY[w]}</button>`).join('')}</div>
 		<div class="oftime"><input class="input" type="time" data-s value="${esc(t.start_time)}" aria-label="开始"><span class="muted">到</span><input class="input" type="time" data-e value="${esc(t.end_time)}" aria-label="结束">${tr.length > 1 ? '<button type="button" class="btn sm" data-rm>移除</button>' : ''}</div></div>`).join('');
-	const v = await modal(`<div class="sheethead"><h3>${isNew ? '添加规则' : esc(me.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${isNew ? '添加规则' : esc(me.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="fld"><div class="lb"><b>名字</b></div><div class="ctl"><input class="input" data-k="name" maxlength="16" value="${esc(me.name)}" placeholder="写作业时间"></div></div>
 		<div class="fld"><div class="lb"><b>对谁</b></div></div>
 		${d.limit ? '' : `<div class="chips" id="ofMode" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" class="chip${me.mode === 1 ? ' on' : ''}" data-m="1">所有设备</button><button type="button" class="chip${me.mode === 2 ? ' on' : ''}" data-m="2">一台设备</button></div>`}

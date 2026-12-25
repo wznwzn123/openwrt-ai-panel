@@ -44,7 +44,7 @@ function planSheet(d) {
 	let pick = [1, 2, 3, 4, 5];
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, slots = (e.plan && e.plan.slots) || [], st = plState(e);
-		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}" style="margin:0 0 10px"><b>${esc(st)}</b></div>` : ''}
 		${plRandMac(d.mac) ? '<div class="notice w" style="margin:0 0 10px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : ''}
 		<div class="subhd" style="margin-top:4px;border-top:0;padding-top:0">可上网时段</div>

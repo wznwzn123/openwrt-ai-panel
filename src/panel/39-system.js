@@ -204,7 +204,7 @@ async function devPhoto(f) {
 }
 function devIconSheet(d) {
 	const cur = d.img ? '' : d.icon || '', auto = devKind({ ...d, icon: null }), hasImg = !!d.img;
-	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 12px;font-size:13px">${esc(d.name || d.ip)}</p>
 		<div class="mgrp"><div class="mlist"><button class="mact" data-photo><i>${mIc('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19"/>')}</i><span><b>${hasImg ? '更换照片' : '从相册选择'}</b></span></button>${hasImg ? `<button class="mact danger" data-k="${esc(d.icon || '')}"><i>${mIc('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>')}</i><span><b>不使用照片</b></span></button>` : ''}</div></div>
 		<div class="mgrp"><div class="mgt">内置图标</div><div class="dvgrid">${Object.keys(DV_KIND).map((k) => `<button class="dvpick${cur === k ? ' on' : ''}" data-k="${k}" aria-pressed="${cur === k}"><span class="dvic" style="--c:${DV_KIND[k][1]}">${dvSvg(k)}</span><span>${DV_KIND[k][0]}</span></button>`).join('')}</div>
@@ -538,7 +538,7 @@ function pauseSheet(d) {
 	const name = d.name || d.ip || d.mac;
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, sched = e.sched || [];
-		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : ''}
 		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>` : ''}
 		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '更改' : ''}暂停时长 到时间自动恢复</p>
@@ -1009,7 +1009,7 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
-	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin-top:0">使用一台闲置的安卓手机或平板 每分钟上报一次<br>仅路由器停止上报时是路由器断电 两者都停止时是家里断网</p>
 		<ol class="steps">
 			<li><b>连接另一个网络</b> 光猫或另一台路由器的 Wi-Fi 不要连接这台<br>「设置 → WLAN」中有「休眠时保持连接」时 设为始终</li>
@@ -1062,7 +1062,7 @@ function initTerm() {
 		if (e.key === 'ArrowUp' && termHist.length) { e.preventDefault(); termIdx = termIdx < 0 ? termHist.length - 1 : Math.max(0, termIdx - 1); inp.value = termHist[termIdx]; }
 		if (e.key === 'ArrowDown' && termIdx >= 0) { e.preventDefault(); termIdx++; if (termIdx >= termHist.length) { termIdx = -1; inp.value = ''; } else inp.value = termHist[termIdx]; }
 	};
-	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">暂无历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
+	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm lqx" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">暂无历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
 	$('termClear').onclick = () => { $('termOut').innerHTML = ''; };
 }
 
@@ -1090,7 +1090,7 @@ $('fmList').onclick = (e) => {
 };
 async function fmSheet(f) {
 	const p = fmJoin(fmPath, f.name);
-	const v = await modal(`<div class="sheethead"><h3 class="ell">${esc(f.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3 class="ell">${esc(f.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="kv"><span>位置</span><span class="mono">${esc(p)}</span></div><div class="kv"><span>大小</span><span>${B(f.size)}</span></div><div class="kv"><span>修改时间</span><span>${ts(f.mtime)}</span></div><div class="kv"><span>权限</span><span class="mono">${esc(f.mode)}</span></div>
 		<div class="btngrid"><button class="btn blue" data-v="edit">查看 / 编辑</button><button class="btn" data-v="dl">下载到手机</button><button class="btn" data-v="ren">重命名 / 移动</button><button class="btn" data-v="cp">复制</button><button class="btn" data-v="mod">修改权限</button><button class="btn danger" data-v="del">删除</button></div>`);
 	if (v === 'edit') return fmEdit(p);
@@ -1165,7 +1165,7 @@ const T = {
 		let text;
 		try { toast('读取中…'); text = await tool('list_services'); toastHide(); } catch (e) { return handleErr(e); }
 		const rows = text.split('\n').slice(1).map((l) => l.split(' | ')).filter((p) => p.length >= 3);
-		modal(`<div class="sheethead"><h3>服务管理</h3><button class="btn sm" data-v="close">关闭</button></div>
+		modal(`<div class="sheethead"><h3>服务管理</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 			<input class="input" placeholder="搜索服务" autocapitalize="off" spellcheck="false">
 			<div style="margin-top:6px">${rows.map((p) => { const on = p[2] === '运行中', self = p[0] === 'claude-mcp'; return `<div class="file" data-s="${esc(p[0])}"><div style="display:flex;align-items:center;gap:10px;min-width:0"><i class="dot ${on ? 'on' : ''}"></i><div style="min-width:0"><b>${esc(p[0])}</b><span class="muted">${p[1] === '是' ? '开机自启' : '不自启'}${on ? ' · 运行中' : ''}</span></div></div>
 				<div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-a="restart">重启</button>${self ? '' : `<button class="btn sm ${on ? 'danger' : 'good'}" data-a="${on ? 'stop' : 'start'}">${on ? '停止' : '启动'}</button>`}</div></div>`; }).join('')}</div>`,
@@ -1226,7 +1226,7 @@ async function feedbackSheet(prefill) {
 	// 5.2：托管服务开了文件存储才显示「添加视频或文件」（老的缓存里没有这一项，就问一次）
 	if (hosted && !(SVC && 'files' in SVC)) await svcLoad(false);
 	const IM = [];
-	modal(`<div class="sheethead"><h3>问题反馈 / 建议</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>问题反馈 / 建议</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:13px;line-height:1.6">描述问题或建议</p>
 		<textarea class="input" data-tx rows="6" maxlength="2000" placeholder="例如 点按「一键更新」后停留在「准备更新」" style="resize:vertical;min-height:120px">${esc(typeof prefill === 'string' ? prefill : '')}</textarea>
 		<div class="fbims" data-ims></div>
@@ -1398,7 +1398,7 @@ async function addPhone() {
 	if (isHosted()) {
 		const hub = store.get('rp_hub') || 'https://yrlove520.com', url = hub + '/app';
 		try { await loadQr(); } catch (e) { return toast(e.message, true); }
-		return modal(`<div class="sheethead"><h3>在新手机上打开</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return modal(`<div class="sheethead"><h3>在新手机上打开</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 12px">用新手机扫码打开官网 登录<b>自己的</b>官网账号 在「我的路由器」中点按这台路由器的「打开面板」 无需输入任何码</p>
 		<div class="qrbox">${qrSvg(url)}</div>
 		<div class="notice" style="margin-top:12px">家人使用时 请让他注册自己的官网账号 ${ME_ROLE.role === 'sub' ? '向主账号索取加入码' : '在「我的主页 → 家人」中生成加入码发给他 加入后的权限由你决定'}</div>
@@ -1411,7 +1411,7 @@ async function addPhone() {
 	let lk; try { lk = await secP('login_link'); } catch (e) { return toast(e.message, true); }
 	const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#login=' + lk.token;
 	try { await loadQr(); } catch (e) { return toast(e.message, true); }
-	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 12px">用新手机的相机扫码 打开后直接登录面板 无需粘贴登录地址${lk.pw ? '<br>路由器已开启「登录验证后台密码」 新手机打开后还需要输入一次后台密码' : ''}</p>
 	<div class="qrbox blur">${qrSvg(url)}<span>点按显示二维码</span></div>
 	<div class="notice w" style="margin-top:12px">扫描后即获得路由器的全部权限<br>仅供自己或家人的手机扫描 扫描后请关闭 不要截图或发给别人</div>
@@ -1582,7 +1582,7 @@ async function updSheet(forced) {
 		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
 			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
 			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>暂不更新 剩余 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>重试</button>';
-		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
+		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm lqx" data-v="close">关闭</button>'}</div>
 		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
 		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
 		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
@@ -1596,7 +1596,7 @@ async function updSheet(forced) {
 			const lt = m.querySelector('.cfoot [data-v="close"]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true)); }, { compact: true });
 		return;
 	}
-	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="kv"><span>当前版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（无版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
 	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
 	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
@@ -2284,7 +2284,7 @@ function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f &&
 async function repairSheet() {
 	const f = await filesGet();
 	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '已删除' : '已修改'}</b></div>`;
-	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	${f.n ? `<p class="muted" style="margin:0 0 8px">面板程序被修改 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '检查' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板程序均为原版' : '未核对 路由器每小时检查一次'}</p>`}
 	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">已保存的修改 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''} /etc/claude-mcp/modified/</div>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-go>修复面板</button></div>`,
@@ -2344,7 +2344,7 @@ async function rotateKey() {
 	try { r = await secP('rotate_key', { confirm: 'ROTATE' }, 30000); } catch (e) { return toast(e.message, true); }
 	// 6.0：手机用的是自己的钥匙，更换登录密钥不影响这台手机，新密钥也不存在手机上
 	const login = location.origin + '/cgi-bin/mcp/' + r.token;
-	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">旧的登录地址已失效 新的登录地址点按显示</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(login)}<span>点按显示</span></div>
 	${r.selfcloud ? '<div class="notice w" style="margin-top:12px">自建完整版还需要将 Cloudflare Worker 的密钥 <b>PANEL_TOKEN</b> 更换为新的登录密钥（地址最后一段） 否则推送和云端备份无法连接</div>' : ''}
@@ -2501,7 +2501,7 @@ const codeFocus = (root) => setTimeout(() => { const i = root.querySelector('[da
 function needSudo(why) {
 	if (sudoOn()) return Promise.resolve(SUDO.tok);
 	const email = (ME && ME.me && ME.me.email) || '';
-	return modal(`<div class="sheethead"><h3>请先验证身份</h3><button class="btn sm" data-v="close">关闭</button></div>
+	return modal(`<div class="sheethead"><h3>请先验证身份</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 12px;line-height:1.7">${esc(why || '请先验证身份')}<br>${tfOn() ? '输入验证器 App 上的 6 位数字 或发送验证码到官网账号邮箱' : '发送验证码到官网账号邮箱后输入'} 10 分钟内无需再次输入</p>
 	<div data-cwrap>${codeHtml(email)}</div>`,
 	(m, close) => {
@@ -2790,7 +2790,7 @@ function mpPermBind(m) {
 	};
 }
 async function mpJoin() {
-	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成加入码（24 小时内有效 只能使用一次）发给家人<br>他注册官网账号并用加入码加入后 可从官网打开面板</p>
 	<label class="lglabel" style="margin-top:0">对他的称呼</label><input class="input" data-n maxlength="20" placeholder="如 爸爸、小明">
 	<label class="lglabel">权限</label>${mpPermForm(TPLS.family[1], 0)}
@@ -2803,7 +2803,7 @@ async function mpJoin() {
 	let r; try { r = await famSudo('join_create', v, '添加家人'); } catch (e) { return toast(e.message, true); }
 	if (!r) return;
 	try { await loadQr(); } catch (e) {}
-	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm" data-v="close">关闭</button></div>
+	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="paircode">${esc(r.code.slice(0, 4) + ' ' + r.code.slice(4))}</div>
 	${window.qrcode ? `<div class="qrbox">${qrSvg(r.link)}</div>` : ''}
 	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">让家人用手机扫码或打开链接 注册或登录官网账号后确认加入<br>也可在官网「我的路由器 → 添加路由器 → 加入家人」中输入加入码<br>24 小时内有效 只能使用一次</p>
@@ -2815,7 +2815,7 @@ async function mpSub(uid) {
 	// 6.0 第 69 项（用户 11/25）：一键让他名下所有设备不走代理（以后认领的也跟着）；能按设备分流的插件都能做（11/28 加了 PassWall 等）
 	let sp = null;
 	if (pxShow({ px: 'split' })) { try { sp = await P('split_get'); } catch (e) {} }
-	const v = await modal(`<div class="sheethead"><h3>${esc(meName(x))}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(meName(x))}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">${esc(x.email || '')} · ${esc(ymd(x.at))} 加入${x.off ? ' · <b>已停用</b>' : ''}</p>
 	${sp && sp.kind && !(sp.cap && (sp.cap.need || sp.cap.dev === false)) ? `<label class="fld row" style="margin-bottom:8px"><div class="lb"><b>他的设备都不走代理</b></div><label class="sw"><input type="checkbox" data-fmbl${sp.fam && sp.fam[uid] ? ' checked' : ''} aria-label="他的设备都不走代理"><i></i></label></label>` : ''}
 	${mpPermForm(x.perms || [], x.exp, x.us)}
@@ -2847,7 +2847,7 @@ async function mpSub(uid) {
 async function mpTransfer(uid) {
 	const L = (MP.mem && MP.mem.subs) || [];
 	if (!uid) {
-		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm" data-v="close">关闭</button></div>
+		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 10px;line-height:1.7">选择一位家人作为主账号<br>转让后你变为子账号（权限「几乎全部」） 你的手机需要从官网重新打开面板</p>
 		${L.map((x) => `<button class="mp-fb mp-pick" data-v="${esc(x.uid)}"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')}</span></div></div><span class="muted">›</span></button>`).join('')}`);
 		if (!uid || uid === 'close') return;
@@ -2906,7 +2906,7 @@ async function svcSheet() {
 	const s = await svcLoad(true);
 	if (!s || !s.hosted) return toast('路由器不是托管版', true);
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
-	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="kv"><span>到期时间</span><b>${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</b></div>
 	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">即将到期时 请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装或更换码<br>有续期码时可在此输入</p>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">路由器不限期 无需续期</p>'}`,
@@ -2941,7 +2941,7 @@ async function tabletUrlSheet() {
 	let r;
 	try { r = await secP('tablet_url'); } catch (e) { return toast(e.message, true); }
 	if (!r.url) return toast('路由器未开启云端监测 没有备用设备网址', true);
-	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">填入备用设备的 MacroDroid 每分钟访问一次 步骤见「断线记录 → 设置备用设备」</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点按显示</span></div>
 	<div class="notice w" style="margin-top:12px">请勿发给别人 否则断电断网的判断可能不准确</div>
@@ -3042,7 +3042,7 @@ async function ckeySheet() {
 	try { r = await secP('ckey_info'); } catch (e) { return toast(e.message, true); }
 	if (!r.ai) return toast('路由器安装的是纯面板版 没有 AI 连接器', true);
 	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「AI 助手 → 接入 AI」来的：要复制的是哪种
-	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（暂无网址）')}<span>点按显示</span></div>
 	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
 	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">如何添加到 Claude、豆包、千问等 AI</button>
@@ -3077,7 +3077,7 @@ async function pppSheet() {
 	try { r = await secP('wan_secret'); } catch (e) { return toast(e.message, true); }
 	if (!r.pppoe) { store.set('rp_ppp', '0'); if (MP.sec) mpDraw(); else mpLocalDraw(); return toast('路由器不是宽带拨号上网'); }
 	store.set('rp_ppp', '1');
-	modal(`<div class="sheethead"><h3>宽带账号和密码</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>宽带账号和密码</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<dl class="mp-kv"><dt>账号</dt><dd class="mono" style="word-break:break-all">${esc(r.user || '—')}</dd></dl>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:14px/1.5 ui-monospace,monospace;padding:14px;text-align:left;margin-top:10px">${esc(r.pw || '（未设置密码）')}<span>点按显示密码</span></div>
 	<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-cu>复制账号</button><button class="btn" data-cp>复制密码</button><button class="btn primary" data-v="close">完成</button></div>`,
@@ -3088,7 +3088,7 @@ async function pppSheet() {
 	});
 }
 function hubBind() {
-	modal(`<div class="sheethead"><h3>绑定到账号</h3><button class="btn sm" data-v="close">关闭</button></div><div data-hb><div class="muted" style="padding:20px 0;text-align:center">正在获取配对码…</div></div>`, (m) => {
+	modal(`<div class="sheethead"><h3>绑定到账号</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-hb><div class="muted" style="padding:20px 0;text-align:center">正在获取配对码…</div></div>`, (m) => {
 		const box = m.querySelector('[data-hb]');
 		const draw = async () => {
 			try {
@@ -3192,7 +3192,7 @@ async function compatSheet() {
 			draw(m); compatLabel(r);
 		}));
 	};
-	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
+	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-body></div>
 	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => {
 		const box = m.querySelector('[data-body]');
 		const ld = () => { box.innerHTML = skRow().repeat(3); P('compat_info', { refresh: true }, 40000).then((x) => { r = x; if (m.isConnected) draw(m); }, (e) => { if (m.isConnected) box.innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-cretry>重试</button></div></div>`; }); };

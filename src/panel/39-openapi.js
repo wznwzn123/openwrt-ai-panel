@@ -101,7 +101,7 @@ function oaGuide(g, k) {
 		const G = [['read', '查看'], ['ctl', '操作'], ['ask', '需要在手机上允许']];
 		h = G.map(([x, n]) => `<div class="subhd">${n}</div><div class="oacmd">${(OA.d.cmds || []).filter((c) => c.k === x).map((c) => `<div><code>${esc(c.n)}</code><span>${esc(c.t)}</span></div>`).join('')}</div>`).join('') + `<a class="btn" href="${OA_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:14px">查看参数和返回内容</a>`;
 	}
-	modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="oaguide">${h}</div>`, (m) => oaBind(m, k));
+	modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="oaguide">${h}</div>`, (m) => oaBind(m, k));
 }
 /* Home Assistant 配置：选好要判断「在不在家」的手机，地址、密钥、设备都填好再给他复制 */
 const oaYq = (s) => String(s).replace(/["\\\n\r]/g, '').trim();
@@ -131,7 +131,7 @@ async function oaSet(k, body, why) {
 function oaEdit(id) {
 	const k = OA.d.keys.find((x) => x.id === id); if (!k) return;
 	const log = (OA.d.log || []).filter((x) => x.k === id).slice(0, 5), local = edNow() === 'local';
-	modal(`<div class="sheethead"><h3>${esc(k.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>${esc(k.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="fld"><div class="lb"><b>权限</b></div><div class="ctl">${oaSeg('ctl', k.ctl, '仅查看', '可以操作')}</div></div>
 		${local ? '' : `<div class="fld"><div class="lb"><b>使用范围</b></div><div class="ctl">${oaSeg('lan', k.lan, '在家和在外', '仅在家')}</div></div>`}
 		<div class="kv"><span>新建时间</span><span>${ymdhm(k.at * 1000)}</span></div><div class="kv"><span>最近使用</span><span>${k.seen ? esc(agoSec(k.seen)) : '未使用'}</span></div>

@@ -537,7 +537,7 @@ function axKeyH() {
 }
 function axKey(v) {
 	if (v) AX.pv = v; AX.need = false;
-	modal(`<div class="sheethead"><h3>输入 API Key</h3><button class="btn sm" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
+	modal(`<div class="sheethead"><h3>输入 API Key</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
 		const k = m.querySelector('[data-ks]'), bind = () => { k.querySelector('.axf').onsubmit = (e) => { e.preventDefault(); if (!axSwap(k, bind)) axSave(k.querySelector('.axf'), close); }; k.querySelector('[data-f="key"]').addEventListener('input', () => axSwap(k, bind)); };
 		k.addEventListener('click', (e) => {
 			const p = e.target.closest('[data-pv]'), y = e.target.closest('[data-eye]');
@@ -575,7 +575,7 @@ async function axGpt() {
 	if (AX.gpt || document.querySelector('.modal [data-gpt]')) return; AX.gpt = true;
 	let r = null; try { await busy(null, async () => { r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号'); }); } finally { AX.gpt = false; }
 	if (!r) return;
-	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>ChatGPT 账号登录</h3></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<ol class="aisteps"><li><span class="ainum">1</span><div><b>登录 OpenAI 并同意授权</b><span class="muted">需要 Plus 或 Pro 会员 免费账号不可用<br>密码仅在 OpenAI 的网站上输入 面板无法查看</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳转到一个无法打开的页面</b><span class="muted">这表示登录成功 网址开头是 http://127.0.0.1:1455</span></div></li>
 	<li><span class="ainum">3</span><div><b>复制地址栏中的完整网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连接</button></div></li></ol>
@@ -593,7 +593,7 @@ async function axGpt() {
 // 用 Claude 打开：带着写好的问题跳到 Claude（用自己的账号和连接器，回答在 Claude 里看）
 function axClaude() {
 	const t0 = AX.draft.trim();
-	modal(`<div class="sheethead"><div class="aishd">${axMono('claude')}<div><h3>用 Claude 打开</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><div class="aishd">${axMono('claude')}<div><h3>用 Claude 打开</h3></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<textarea class="input axurl" data-t rows="3" placeholder="输入问题" aria-label="要问的">${esc(t0)}</textarea>
 	<div class="aiacts"><button class="btn primary" type="button" data-go>打开 Claude</button><button class="btn" type="button" data-aic>如何接入 Claude</button></div>
 	<div class="notice" style="margin-top:12px">使用你的 Claude 账号 需要先添加 AI 连接器<br>问题会自动带入 未带入时请长按粘贴</div>`,
@@ -622,7 +622,7 @@ async function axEff(x) {
 async function axModel(v) {
 	let l = [], err = ''; try { await busy(null, async () => { l = (await P('aic_models', { v }, 40000)).l || []; }); } catch (e) { err = e.message; }
 	const cur = (AX.d.list.find((y) => y.v === v) || {}).model;
-	const m = await modal(`<div class="sheethead"><h3>更换模型</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const m = await modal(`<div class="sheethead"><h3>更换模型</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<form class="axmf"><input class="input" data-q autocapitalize="off" spellcheck="false" placeholder="${l.length ? '搜索或输入模型名' : '手动输入模型名'}" aria-label="模型名"><button class="btn" type="submit" data-ok>使用</button></form><div class="mgrp"><div class="mlist" data-l></div></div>`,
 	(m, close) => {
 		const q = m.querySelector('[data-q]'), box = m.querySelector('[data-l]'), dr = () => { const s = q.value.trim().toLowerCase(), r = l.filter((x) => x.toLowerCase().includes(s)).slice(0, 80); m.querySelector('[data-ok]').hidden = !s || r.includes(q.value.trim()); box.innerHTML = r.map((x) => `<button class="mact" type="button" data-m="${esc(x)}"><i>${axSvg(x === cur ? 'ok' : '<circle cx="12" cy="12" r="8"/>', x === cur ? 2.6 : 2)}</i><span><b>${esc(x)}</b></span></button>`).join(''); };
@@ -642,7 +642,7 @@ async function axCap() {
 	if (/^c\d+$/.test(v || '')) await busy(null, async () => { AX.d = await P('aic_use', { cap: +v.slice(1) }, 20000); axDraw(); toast('已修改'); });
 }
 function axMode() {
-	return modal(`<div class="sheethead"><h3>AI 的权限</h3><button class="btn sm" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
+	return modal(`<div class="sheethead"><h3>AI 的权限</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
 	(m) => {
 		const box = m.querySelector('[data-ms]');
 		box.onclick = async (e) => {

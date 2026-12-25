@@ -229,7 +229,7 @@ async function splChoose(title, cur, extra, lock) {
 	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排序 · ' : ''}${nodes.length} 个</span></div>
 		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜索节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜索节点名或地区">${chips}</div>
 		<div class="spclist">${list}<div class="empty spcnone" hidden>未找到</div></div>` : '';
-	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${cap.lim ? `<p class="muted splim">${esc(cap.lim).replace(/\n/g, '<br>')}${two ? `<br>代理使用「${esc(d.main)}」` : ''}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}
 		${c && !known ? `<div class="notice splim spcnow">当前使用「${esc(nowName)}」<br>更改后无法再选择它</div>` : ''}
 		<div class="spctop${two ? ' three' : ''}">${top}</div>${fb}${nsec}
@@ -371,7 +371,7 @@ async function splSiteAdd() {
 }
 // 添加或修改自己的软件：名字 + 网址（学习模式认出来的网址会填进来）
 function splCappForm(c) {
-	return modal(`<div class="sheethead"><h3 style="margin:0">${c && c.id ? '修改软件' : '添加软件'}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	return modal(`<div class="sheethead"><h3 style="margin:0">${c && c.id ? '修改软件' : '添加软件'}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="cscroll"><div class="mgt" style="margin:0 2px 6px">名字</div><input class="input" data-cn maxlength="20" placeholder="如 我的游戏" value="${esc(c?.name || '')}">
 		<div class="mgt" style="margin:12px 2px 6px">网址</div><textarea class="input" data-cd rows="5" placeholder="每行一个 如&#10;game.example.com&#10;cdn.example.com" autocapitalize="off" spellcheck="false">${esc((c?.doms || []).join('\n'))}</textarea></div>
 		<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">取消</button><button class="btn primary" data-ok>${c && c.id ? '保存' : '下一步'}</button></div></div>`,
@@ -434,7 +434,7 @@ function splKnown(h) {
 async function splLearn() {
 	const d = SPL.d, devs = (d.devices || []).filter((x) => x.online && x.ip);
 	if (!devs.length) return toast('无在线设备', true);
-	const v = await modal(`<div class="sheethead"><h3 style="margin:0">选择要识别的设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3 style="margin:0">选择要识别的设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="cscroll"><div class="mgrp"><div class="mlist">${devs.map((x) => `<button class="mact" type="button" data-v="d:${esc(x.mac)}"><span><b class="ell" style="display:block">${esc(x.name || x.mac)}</b><span class="muted" style="font-size:12.5px">${esc(x.ip)}</span></span></button>`).join('')}</div></div></div>`);
 	if (typeof v !== 'string' || !v.startsWith('d:')) return;
 	const dv = devs.find((x) => x.mac === v.slice(2)); if (!dv) return;
@@ -453,7 +453,7 @@ async function splPickKnown(k) {
 function splLearnSheet() {
 	let timer = 0;
 	const pick = new Set(), open = new Set(), q = { v: '' };
-	modal(`<div class="sheethead"><h3 class="ell" style="margin:0" data-lh>正在识别</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3 class="ell" style="margin:0" data-lh>正在识别</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:13px" data-ls></p>
 		<input class="input splq" data-lq type="search" placeholder="搜索网址或软件" autocapitalize="off" autocomplete="off" spellcheck="false">
 		<div class="cscroll" data-lb></div>

@@ -34,7 +34,7 @@ function ksSet() {
 }
 // 教过的话、写过的命令：点一条去改，最下面加新的
 function ksList(t, h, on) {
-	const was = KY.setDraw; return modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => { const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); if (was) was(); }; B0.onclick = (e) => { const b = e.target.closest('button'); if (b) on(b.dataset, close); }; }).then(() => { KY.setDraw = was; });
+	const was = KY.setDraw; return modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => { const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); if (was) was(); }; B0.onclick = (e) => { const b = e.target.closest('button'); if (b) on(b.dataset, close); }; }).then(() => { KY.setDraw = was; });
 }
 function ksSay(up) {
 	const own = axOwn(); return ksList('自定义的句子', () => `<section class="card list kyc" data-key="ks-say">${kySayRows()}</section>`, (d, close) => { if (d.r) { close(null); up(null); return kyRun(KY.cfg.say.find((x) => x.id === d.r).acts); } if (own) kyTeach(d.e ? KY.cfg.say.find((x) => x.id === d.e) : {}); });
@@ -42,7 +42,7 @@ function ksSay(up) {
 const ksCmds = () => ksList('自定义命令', () => `<section class="card list kyc" data-key="ks-cmds">${kyCmdRows()}<button class="file" type="button"><div><b class="kybl">新建</b></div><span class="muted">＋</span></button></section>`, (d) => kyCmd(d.c));
 // 说话口气：自己写一句，最多 200 个字；只管怎么说话，不能代替「允许」（50-aichat.uc 的 aic_sys）
 function ksTone() {
-	const n = (s) => [...s].length; return modal(`<div class="sheethead"><h3>说话口气</h3><button class="btn sm" data-v="close">关闭</button></div><textarea class="kstx" data-t placeholder="如 叫我老板 不用列表" aria-label="说话口气">${esc((AX.d || {}).tone || '')}</textarea><p class="muted kstn" data-n></p><div class="btngrid" style="margin:12px 0 0"><button class="btn" type="button" data-v="close">取消</button><button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
+	const n = (s) => [...s].length; return modal(`<div class="sheethead"><h3>说话口气</h3><button class="btn sm lqx" data-v="close">关闭</button></div><textarea class="kstx" data-t placeholder="如 叫我老板 不用列表" aria-label="说话口气">${esc((AX.d || {}).tone || '')}</textarea><p class="muted kstn" data-n></p><div class="btngrid" style="margin:12px 0 0"><button class="btn" type="button" data-v="close">取消</button><button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
 		const t = m.querySelector('[data-t]'), c = m.querySelector('[data-n]'), up = () => { if (n(t.value) > 200) t.value = [...t.value].slice(0, 200).join(''); c.textContent = n(t.value) + ' / 200'; }; t.oninput = up; up();
 		m.querySelector('[data-ok]').onclick = (e) => busy(e.currentTarget, async () => { const v = t.value.trim(); AX.d = await P('aic_use', { tone: v }, 20000); close('ok'); toast(v ? '已保存 下一句开始生效' : '恢复默认'); });
 	});

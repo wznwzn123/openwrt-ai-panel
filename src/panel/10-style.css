@@ -231,12 +231,25 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .mchk input{display:none}
 .savebar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 10px 10px 16px;margin-top:12px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise .4s var(--spring) both}
 .savebar .actions{flex-wrap:nowrap}
-/* 弹窗：iOS 底部弹出卡片 */
-.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.32);display:grid;place-items:end center;padding:8px;animation:dimIn .3s var(--ease) both}
-.modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:90vh;overflow:auto;border-radius:30px;padding:22px 16px 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));box-shadow:0 20px 60px rgba(0,0,0,.25);animation:sheetUp .48s var(--spring) both;overscroll-behavior:contain}
-.modalbox::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--fill2)}
+/* 弹窗：居中的圆角卡片，从点的地方长出来（39-liquid.js，用户 12/26 05:05 定）。后面只压暗，不做实时模糊（真手机上会闪） */
+.modal{--dim:rgba(24,27,38,.44);position:fixed;inset:0;z-index:60;background:var(--dim);display:grid;place-items:center;padding:14px 12px;padding-top:calc(14px + var(--sat,env(safe-area-inset-top)));padding-bottom:calc(14px + env(safe-area-inset-bottom));animation:dimIn .26s var(--ease) both}
+:root.dark .modal{--dim:rgba(0,0,0,.68)}
+.modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:min(88vh,100%);overflow:auto;border-radius:30px;padding:20px 16px 16px;box-shadow:0 14px 34px rgba(20,24,40,.2);overscroll-behavior:contain;transition:box-shadow .22s;scrollbar-width:none}.modalbox::-webkit-scrollbar{display:none}
+:root.dark:not(.glass) .modalbox{--card:#1e2026;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 14px 34px rgba(0,0,0,.5)}
+.modal.nar .modalbox{width:min(400px,100%);padding:22px 18px 18px}
+.modal.lqgo .modalbox,.modal.closing .modalbox{box-shadow:none;transition:none}
+.modal.lqs{animation:none}.modal.lqf{background:transparent;animation:none}
+.modalbox.drag{transition:none!important}.modalbox.back{transition:transform .32s cubic-bezier(.16,1,.3,1)!important}
 .modalbox h3{margin:2px 0 12px;font-size:20px;overflow-wrap:anywhere}
-.modal.closing{animation:dimOut .3s var(--ease) both;pointer-events:none}.modal.closing .modalbox{animation:sheetDown .3s var(--ease) both}
+.modal.closing{animation:dimOut .26s var(--ease) both;pointer-events:none}.modal.closing.lqf{animation:none}
+/* 右上角的「×」：文字留着给读屏和测试用 */
+.sheethead .btn.lqx{position:relative;width:36px;height:36px;padding:0;border-radius:50%;font-size:0;flex:none;color:var(--text)}.sheethead .btn.lqx::before,.sheethead .btn.lqx::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:2px;margin:-1px 0 0 -7px;border-radius:1px;background:currentColor;transform:rotate(45deg)}.sheethead .btn.lqx::after{transform:rotate(-45deg)}
+/* 更多菜单：图标跟标题对齐，组跟组之间留空，不画线 */
+.modal.nar .mlist{margin:0 -10px;background:none!important;border-radius:0}.modal.nar .mact{padding:9px 10px;border-radius:17px;min-height:52px}.modal.nar .mact+.mact::before{display:none}.modal.nar .mact i{width:36px;height:36px;border-radius:12px}.modal.nar .mgt{margin:0 2px 4px}.modal.nar .sheethead+.mgrp{margin-top:16px}.modal.nar .mgrp+.mgrp{margin-top:10px}
+/* 确认框：标题、一两行后果、两个水珠按钮 */
+.notice.cfm{background:none;padding:0;margin:0 2px;color:var(--text);font-size:15.5px;line-height:1.55;white-space:pre-line;text-wrap:pretty}
+.modalbox>.btngrid:last-child,.modalbox>.cfoot>.btngrid:last-child{margin:18px 0 0}.modalbox>.btngrid:last-child>.btn,.modalbox>.cfoot>.btngrid:last-child>.btn{min-height:50px;font-size:16px}
+.modal.cfb .btngrid{grid-template-columns:2fr 3fr}.modal.cfb .btn.danger{background:#e5342b;color:#fff}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sheethead h3{margin:0}
 /* 底部快捷操作栏 */
 .dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,1fr);padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
@@ -246,8 +259,8 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .dock button svg{width:22px;height:22px;color:var(--brand)}
 /* 输入法开着（html.kbon，30-core.js）：底部导航淡出；页面没跟着缩小的浏览器（iOS Safari 等）弹窗底下垫高键盘挡住的部分（--kb） */
 .dock{transition:opacity .2s var(--ease),visibility 0s}.kbon .dock{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s var(--ease),visibility 0s .2s}
-.kbon .modal{padding-bottom:calc(8px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
-.kbon .modalbox{max-height:calc(90vh - var(--kb,0px))}.kbon .modal.compact .modalbox{max-height:min(calc(70vh - var(--kb,0px)),600px)}
+.kbon .modal{padding-bottom:calc(10px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
+.kbon .modalbox{max-height:100%}.kbon .modal.compact .modalbox{max-height:min(100%,600px)}
 .dock button:active{transform:scale(.9);background:var(--fill)}
 .dock button.run svg{animation:spin .9s linear infinite}
 .notice{padding:11px 12px;border-radius:14px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.55}
@@ -491,7 +504,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 .kv{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:.5px solid var(--line);font-size:14px}.kv:last-child{border-bottom:0}
 .kv>span:first-child{color:var(--muted);flex:none}.kv>span:last-child{text-align:right;font-weight:600;overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}
 /* 提示：iOS HUD 胶囊 */
-.toast{position:fixed;z-index:100;top:calc(var(--toph,calc(var(--sat,env(safe-area-inset-top)) + 56px)) + 10px);left:0;right:0;margin:0 auto;width:max-content;max-width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:9px;text-align:left;border-radius:16px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);color:var(--text);padding:10px 16px 10px 12px;font-size:13px;font-weight:600;line-height:1.4;text-wrap:pretty;box-shadow:0 10px 30px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(0,0,0,.08);white-space:pre-line;overflow:hidden;cursor:pointer;transform-origin:top center;-webkit-user-select:none;user-select:none}
+.toast{position:fixed;z-index:100;top:calc(var(--toph,calc(var(--sat,env(safe-area-inset-top)) + 56px)) + 10px);left:0;right:0;margin:0 auto;width:max-content;max-width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:9px;text-align:left;border-radius:23px;min-height:46px;background:linear-gradient(180deg,#fdfdfe,#f3f4f8);color:var(--text);padding:10px 20px 10px 13px;font-size:14.5px;font-weight:600;line-height:1.4;text-wrap:pretty;box-shadow:0 10px 30px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(0,0,0,.08);white-space:pre-line;overflow:hidden;cursor:pointer;transform-origin:top center;-webkit-user-select:none;user-select:none}
 /* 软件中心（第 19 项） */
 #stView .chip{padding-left:4px;padding-right:4px;white-space:nowrap}#stList .stgrp{width:100%;display:flex;align-items:center;gap:8px;font:inherit;color:inherit;background:none;border:0;cursor:pointer}#stList .stgrp b{font-size:15px}#stList .stgrp.open{color:var(--brand)}.stchev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;margin:0 4px}.stgrp.open .stchev{transform:rotate(45deg)}#stList .strow{padding-left:14px}.strefresh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px}.strow .btn{margin-left:10px;flex:none}
 /* 内核对不上（#136⑨） */#stKern{display:flow-root}.stkern{margin-bottom:12px}.stkern b{display:block;font-size:15px}.stkern p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--muted)}.stkern .btn{margin-top:12px;width:100%}@media(min-width:700px){.stkern .btn{width:auto}}.stno{flex:none;margin-left:10px;font-size:12.5px;color:var(--warnt);white-space:nowrap}
@@ -526,8 +539,9 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 @keyframes tkStroke{from{stroke-dashoffset:1}}
 @keyframes tkDot{from{transform:scale(0)}}
 @keyframes tkShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
-:root.dark .toast{background:rgba(44,44,46,.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
+:root.dark .toast{background:linear-gradient(180deg,#2c2e37,#23252c);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
 .toast.in{animation:toastIn .46s var(--spring) both}
+.toast.lqt{animation:lqTin .22s .06s both}@keyframes lqTin{from{opacity:0}}
 .toast.re{animation:toastRe .32s var(--spring) both}
 .toast.out{animation:toastOut .26s cubic-bezier(.4,0,1,1) both}
 /* 分段/快捷筛选 */
@@ -725,15 +739,13 @@ section.page{display:none}section.page.on{display:block}
 section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events:none}
 @keyframes dimIn{from{background-color:transparent}}
 @keyframes dimOut{to{background-color:transparent}}
-@keyframes sheetUp{from{transform:translateY(105%)}to{transform:none}}
-@keyframes sheetDown{from{transform:none}to{transform:translateY(105%)}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes toastRe{from{transform:scale(.95)}to{transform:none}}
 @keyframes toastOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-12px) scale(.92)}}
 @keyframes toastSpin{to{transform:rotate(360deg)}}
 @keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
-@media(min-width:761px){.modal{place-items:center}.modalbox{animation:popIn .32s var(--spring) both}.modal.closing .modalbox{animation:dimOut .25s both;opacity:0}.modalbox::before{display:none}.formgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
+@media(min-width:761px){.formgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 @media(max-width:760px){.two,.tasks{grid-template-columns:1fr}}
 @media(max-width:380px){.qbtn i{width:44px;height:44px;border-radius:13px}.qbtn{font-size:11.5px}.stat4 b{font-size:19px}.stat4{gap:6px}.stat4 .muted{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.toast.busy .tic{animation:toastSpin 1.6s linear infinite!important}}
@@ -762,19 +774,14 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .dock,:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .dock,:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
-:root.glass .modal{background:transparent;animation:none}
-/* 12/03 第 3 项：遮罩的暗色和模糊放在垫层（::before）上。以前直接放在 .modal 上，浏览器把它当成「磨砂的边界」，里面弹窗自己的磨砂只能磨到这一层、磨不到后面的页面，后面的字透过弹窗看得出灰影 */
-:root.glass .modal::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;animation:mvIn .3s var(--ease) both}
-:root.glass .modal.closing::before{animation:mvOut .3s var(--ease) both}
-@keyframes mvIn{from{opacity:0}}@keyframes mvOut{to{opacity:0}}
-:root.glass .modal.clear::before{display:none}
-:root.glass .modalbox{background:rgba(242,242,247,.74);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 20px 60px rgba(0,0,0,.22)}
-:root.glass.dark .modalbox{background:rgba(30,30,34,.74);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 20px 60px rgba(0,0,0,.5)}
+:root.glass .modal.clear{background:transparent}
+:root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
+:root.glass.dark .modalbox{background:rgba(32,33,39,.98);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 14px 34px rgba(0,0,0,.5)}
 :root.glass .modalbox .card{background:rgba(255,255,255,.86)}:root.glass.dark .modalbox .card{background:rgba(52,52,58,.66)}
 :root.glass .seg{background:transparent}
 :root.glass .seg .chip:not(.on){background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5)}
 :root.glass.dark .seg .chip:not(.on){box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root.glass{--glass:rgba(250,250,252,.94)}:root.glass.dark{--glass:rgba(24,24,28,.94)}:root.glass .modalbox{background:rgba(242,242,247,.97)}:root.glass.dark .modalbox{background:rgba(30,30,34,.97)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root.glass{--glass:rgba(250,250,252,.94)}:root.glass.dark{--glass:rgba(24,24,28,.94)}}
 
 /* 二维码 */
 .qrbox{position:relative;background:#fff;border-radius:20px;padding:14px;margin:4px auto 0;max-width:236px;cursor:pointer}
@@ -802,8 +809,6 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
 :root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
 :root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx.glass .modalbox{background:rgba(242,242,247,.97)}:root.lowfx.glass.dark .modalbox{background:rgba(30,30,34,.97)}
-:root.lowfx.glass .modal::before{background:rgba(0,0,0,.32)}
 :root.lowfx .top,:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
 :root.lowfx.dark .top,:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
@@ -836,9 +841,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 
 /* 打开面板时自己弹出来的弹窗（强制更新、重要公告、反馈有回复）：手机上也是居中的小卡片，不占满屏幕 */
 .modal.compact{place-items:center;padding:20px 16px}
-.modal.compact .modalbox{width:min(440px,100%);max-height:min(70vh,600px);display:flex;flex-direction:column;overflow:hidden;padding:20px 18px 16px;border-radius:26px;animation:popIn .32s var(--spring) both}
-.modal.compact .modalbox::before{display:none}
-.modal.compact.closing .modalbox{animation:dimOut .25s both;opacity:0}
+.modal.compact .modalbox{width:min(440px,100%);max-height:min(70vh,600px);display:flex;flex-direction:column;overflow:hidden;padding:20px 18px 16px;border-radius:30px}
 .modal.compact .sheethead{margin-bottom:6px}
 .modal.compact .cscroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .modal.compact .cfoot{flex:none;padding-top:12px}
@@ -1028,25 +1031,6 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 :root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1);--bnc:cubic-bezier(.34,1.56,.64,1);--bnc2:cubic-bezier(.3,1.3,.6,1);--dec:cubic-bezier(.2,.6,.35,1)}
 /* #130 弹簧：--bnc 冲过头 23% 再回来（按压松开、开关圆钮、星标），--bnc2 冲过头 13%（分段白块、底部弹窗停靠）；不认 linear() 的老浏览器用上面的 cubic-bezier */
 @supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1);--bnc2:linear(0, 0.119 4%, 0.374 8%, 0.650 12%, 0.877 17%, 1.029 21%, 1.107 25%, 1.126 29%, 1.110 33%, 1.077 38%, 1.042 42%, 1.014 46%, 0.996 50%, 0.986 54%, 0.984 58%, 0.986 62%, 0.991 67%, 0.995 71%, 0.998 75%, 1.001 79%, 1.002 83%, 1.002 88%, 1.002 92%, 1.001 96%, 1)}}
-/* 弹窗：手机上从底部滑上来，到顶稍微回弹；关的时候更快地滑下去；遮罩跟着淡入淡出 */
-.modal{animation:dimIn .32s var(--ease) both}
-.modalbox{animation:sheetIn .46s var(--in) both}
-@keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
-.modal.closing{animation:dimOut .26s var(--ease) both}
-.modal.closing .modalbox{animation:sheetOut .24s var(--out) both}
-@keyframes sheetOut{to{transform:translateY(100%)}}
-.modalbox.drag{animation:none!important;transition:none!important}
-.modalbox.back{transition:transform .32s var(--in)!important}
-/* 居中的小卡片（强制更新、公告、确认）和电脑上的弹窗：从 .94 放大、往上浮一点；关的时候缩一点、淡出 */
-.modal.compact .modalbox{animation:cardIn .38s var(--in) both}
-.modal.compact.closing .modalbox{animation:cardOut .2s var(--out) both}
-@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
-@keyframes cardOut{to{opacity:0;transform:scale(.96)}}
-@media(min-width:761px){.modalbox{animation:cardIn .38s var(--in) both}.modal.closing .modalbox{animation:cardOut .2s var(--out) both}}
-/* 弹窗里的内容晚一拍跟上来（只动前几块） */
-.modalbox>*:nth-child(-n+4){animation:rise .42s var(--in) both}
-.modalbox>*:nth-child(2){animation-delay:.03s}.modalbox>*:nth-child(3){animation-delay:.06s}.modalbox>*:nth-child(4){animation-delay:.09s}
-.modal.closing .modalbox>*{animation:none}
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
@@ -1159,9 +1143,6 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 :root.dark .skel .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent)}
 @keyframes skSh{to{transform:translateX(100%)}}
 .skel .dvtile.sk{border-radius:14px}
-/* 分段式底部抽屉（手机）：很长的弹窗先停在大约 2/3 屏高，往上拖到全屏，往下拖关掉；停在中间时里面不滚，往上一拖就展开 */
-.modalbox.dt{animation:none!important}
-.modalbox.dtmv{transition:transform .5s var(--bnc2)!important}
 @media(prefers-reduced-motion:reduce){.skel .sk::after{display:none}x-rip,x-spk{display:none}}
 
 /* 6.0 第 24 项：上网设置 */

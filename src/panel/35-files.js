@@ -22,7 +22,7 @@ async function loadCfg(quiet) {
 }
 async function fileSheet(kind, f) {
 	const isCfg = kind === 'config';
-	const v = await modal(`<div class="sheethead"><h3>${esc(f.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(f.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="kv"><span>大小</span><span>${B(f.size)}</span></div><div class="kv"><span>修改时间</span><span>${ts(f.mtime)}</span></div>
 		${f.sub ? `<div class="kv"><span>来自订阅</span><span>${esc(f.sub)}</span></div>` : ''}
 		<div class="btngrid">${isCfg && !f.active ? '<button class="btn primary" data-v="use">使用并重启</button>' : ''}<button class="btn blue" data-v="edit">查看 / 编辑</button>

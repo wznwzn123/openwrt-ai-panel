@@ -254,12 +254,25 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .mchk input{display:none}
 .savebar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 10px 10px 16px;margin-top:12px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise .4s var(--spring) both}
 .savebar .actions{flex-wrap:nowrap}
-/* 弹窗：iOS 底部弹出卡片 */
-.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.32);display:grid;place-items:end center;padding:8px;animation:dimIn .3s var(--ease) both}
-.modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:90vh;overflow:auto;border-radius:30px;padding:22px 16px 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));box-shadow:0 20px 60px rgba(0,0,0,.25);animation:sheetUp .48s var(--spring) both;overscroll-behavior:contain}
-.modalbox::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--fill2)}
+/* 弹窗：居中的圆角卡片，从点的地方长出来（39-liquid.js，用户 12/26 05:05 定）。后面只压暗，不做实时模糊（真手机上会闪） */
+.modal{--dim:rgba(24,27,38,.44);position:fixed;inset:0;z-index:60;background:var(--dim);display:grid;place-items:center;padding:14px 12px;padding-top:calc(14px + var(--sat,env(safe-area-inset-top)));padding-bottom:calc(14px + env(safe-area-inset-bottom));animation:dimIn .26s var(--ease) both}
+:root.dark .modal{--dim:rgba(0,0,0,.68)}
+.modalbox{position:relative;background:var(--card);width:min(900px,100%);max-height:min(88vh,100%);overflow:auto;border-radius:30px;padding:20px 16px 16px;box-shadow:0 14px 34px rgba(20,24,40,.2);overscroll-behavior:contain;transition:box-shadow .22s;scrollbar-width:none}.modalbox::-webkit-scrollbar{display:none}
+:root.dark:not(.glass) .modalbox{--card:#1e2026;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 14px 34px rgba(0,0,0,.5)}
+.modal.nar .modalbox{width:min(400px,100%);padding:22px 18px 18px}
+.modal.lqgo .modalbox,.modal.closing .modalbox{box-shadow:none;transition:none}
+.modal.lqs{animation:none}.modal.lqf{background:transparent;animation:none}
+.modalbox.drag{transition:none!important}.modalbox.back{transition:transform .32s cubic-bezier(.16,1,.3,1)!important}
 .modalbox h3{margin:2px 0 12px;font-size:20px;overflow-wrap:anywhere}
-.modal.closing{animation:dimOut .3s var(--ease) both;pointer-events:none}.modal.closing .modalbox{animation:sheetDown .3s var(--ease) both}
+.modal.closing{animation:dimOut .26s var(--ease) both;pointer-events:none}.modal.closing.lqf{animation:none}
+/* 右上角的「×」：文字留着给读屏和测试用 */
+.sheethead .btn.lqx{position:relative;width:36px;height:36px;padding:0;border-radius:50%;font-size:0;flex:none;color:var(--text)}.sheethead .btn.lqx::before,.sheethead .btn.lqx::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:2px;margin:-1px 0 0 -7px;border-radius:1px;background:currentColor;transform:rotate(45deg)}.sheethead .btn.lqx::after{transform:rotate(-45deg)}
+/* 更多菜单：图标跟标题对齐，组跟组之间留空，不画线 */
+.modal.nar .mlist{margin:0 -10px;background:none!important;border-radius:0}.modal.nar .mact{padding:9px 10px;border-radius:17px;min-height:52px}.modal.nar .mact+.mact::before{display:none}.modal.nar .mact i{width:36px;height:36px;border-radius:12px}.modal.nar .mgt{margin:0 2px 4px}.modal.nar .sheethead+.mgrp{margin-top:16px}.modal.nar .mgrp+.mgrp{margin-top:10px}
+/* 确认框：标题、一两行后果、两个水珠按钮 */
+.notice.cfm{background:none;padding:0;margin:0 2px;color:var(--text);font-size:15.5px;line-height:1.55;white-space:pre-line;text-wrap:pretty}
+.modalbox>.btngrid:last-child,.modalbox>.cfoot>.btngrid:last-child{margin:18px 0 0}.modalbox>.btngrid:last-child>.btn,.modalbox>.cfoot>.btngrid:last-child>.btn{min-height:50px;font-size:16px}
+.modal.cfb .btngrid{grid-template-columns:2fr 3fr}.modal.cfb .btn.danger{background:#e5342b;color:#fff}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sheethead h3{margin:0}
 /* 底部快捷操作栏 */
 .dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,1fr);padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
@@ -269,8 +282,8 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .dock button svg{width:22px;height:22px;color:var(--brand)}
 /* 输入法开着（html.kbon，30-core.js）：底部导航淡出；页面没跟着缩小的浏览器（iOS Safari 等）弹窗底下垫高键盘挡住的部分（--kb） */
 .dock{transition:opacity .2s var(--ease),visibility 0s}.kbon .dock{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s var(--ease),visibility 0s .2s}
-.kbon .modal{padding-bottom:calc(8px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
-.kbon .modalbox{max-height:calc(90vh - var(--kb,0px))}.kbon .modal.compact .modalbox{max-height:min(calc(70vh - var(--kb,0px)),600px)}
+.kbon .modal{padding-bottom:calc(10px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
+.kbon .modalbox{max-height:100%}.kbon .modal.compact .modalbox{max-height:min(100%,600px)}
 .dock button:active{transform:scale(.9);background:var(--fill)}
 .dock button.run svg{animation:spin .9s linear infinite}
 .notice{padding:11px 12px;border-radius:14px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.55}
@@ -514,7 +527,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 .kv{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:.5px solid var(--line);font-size:14px}.kv:last-child{border-bottom:0}
 .kv>span:first-child{color:var(--muted);flex:none}.kv>span:last-child{text-align:right;font-weight:600;overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}
 /* 提示：iOS HUD 胶囊 */
-.toast{position:fixed;z-index:100;top:calc(var(--toph,calc(var(--sat,env(safe-area-inset-top)) + 56px)) + 10px);left:0;right:0;margin:0 auto;width:max-content;max-width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:9px;text-align:left;border-radius:16px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);color:var(--text);padding:10px 16px 10px 12px;font-size:13px;font-weight:600;line-height:1.4;text-wrap:pretty;box-shadow:0 10px 30px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(0,0,0,.08);white-space:pre-line;overflow:hidden;cursor:pointer;transform-origin:top center;-webkit-user-select:none;user-select:none}
+.toast{position:fixed;z-index:100;top:calc(var(--toph,calc(var(--sat,env(safe-area-inset-top)) + 56px)) + 10px);left:0;right:0;margin:0 auto;width:max-content;max-width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:9px;text-align:left;border-radius:23px;min-height:46px;background:linear-gradient(180deg,#fdfdfe,#f3f4f8);color:var(--text);padding:10px 20px 10px 13px;font-size:14.5px;font-weight:600;line-height:1.4;text-wrap:pretty;box-shadow:0 10px 30px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(0,0,0,.08);white-space:pre-line;overflow:hidden;cursor:pointer;transform-origin:top center;-webkit-user-select:none;user-select:none}
 /* 软件中心（第 19 项） */
 #stView .chip{padding-left:4px;padding-right:4px;white-space:nowrap}#stList .stgrp{width:100%;display:flex;align-items:center;gap:8px;font:inherit;color:inherit;background:none;border:0;cursor:pointer}#stList .stgrp b{font-size:15px}#stList .stgrp.open{color:var(--brand)}.stchev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;margin:0 4px}.stgrp.open .stchev{transform:rotate(45deg)}#stList .strow{padding-left:14px}.strefresh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px}.strow .btn{margin-left:10px;flex:none}
 /* 内核对不上（#136⑨） */#stKern{display:flow-root}.stkern{margin-bottom:12px}.stkern b{display:block;font-size:15px}.stkern p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--muted)}.stkern .btn{margin-top:12px;width:100%}@media(min-width:700px){.stkern .btn{width:auto}}.stno{flex:none;margin-left:10px;font-size:12.5px;color:var(--warnt);white-space:nowrap}
@@ -549,8 +562,9 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 @keyframes tkStroke{from{stroke-dashoffset:1}}
 @keyframes tkDot{from{transform:scale(0)}}
 @keyframes tkShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
-:root.dark .toast{background:rgba(44,44,46,.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
+:root.dark .toast{background:linear-gradient(180deg,#2c2e37,#23252c);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.55)}
 .toast.in{animation:toastIn .46s var(--spring) both}
+.toast.lqt{animation:lqTin .22s .06s both}@keyframes lqTin{from{opacity:0}}
 .toast.re{animation:toastRe .32s var(--spring) both}
 .toast.out{animation:toastOut .26s cubic-bezier(.4,0,1,1) both}
 /* 分段/快捷筛选 */
@@ -748,15 +762,13 @@ section.page{display:none}section.page.on{display:block}
 section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events:none}
 @keyframes dimIn{from{background-color:transparent}}
 @keyframes dimOut{to{background-color:transparent}}
-@keyframes sheetUp{from{transform:translateY(105%)}to{transform:none}}
-@keyframes sheetDown{from{transform:none}to{transform:translateY(105%)}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes toastRe{from{transform:scale(.95)}to{transform:none}}
 @keyframes toastOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-12px) scale(.92)}}
 @keyframes toastSpin{to{transform:rotate(360deg)}}
 @keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
-@media(min-width:761px){.modal{place-items:center}.modalbox{animation:popIn .32s var(--spring) both}.modal.closing .modalbox{animation:dimOut .25s both;opacity:0}.modalbox::before{display:none}.formgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
+@media(min-width:761px){.formgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
 @media(max-width:760px){.two,.tasks{grid-template-columns:1fr}}
 @media(max-width:380px){.qbtn i{width:44px;height:44px;border-radius:13px}.qbtn{font-size:11.5px}.stat4 b{font-size:19px}.stat4{gap:6px}.stat4 .muted{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.toast.busy .tic{animation:toastSpin 1.6s linear infinite!important}}
@@ -785,19 +797,14 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .dock,:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .dock,:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
-:root.glass .modal{background:transparent;animation:none}
-/* 12/03 第 3 项：遮罩的暗色和模糊放在垫层（::before）上。以前直接放在 .modal 上，浏览器把它当成「磨砂的边界」，里面弹窗自己的磨砂只能磨到这一层、磨不到后面的页面，后面的字透过弹窗看得出灰影 */
-:root.glass .modal::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;animation:mvIn .3s var(--ease) both}
-:root.glass .modal.closing::before{animation:mvOut .3s var(--ease) both}
-@keyframes mvIn{from{opacity:0}}@keyframes mvOut{to{opacity:0}}
-:root.glass .modal.clear::before{display:none}
-:root.glass .modalbox{background:rgba(242,242,247,.74);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 20px 60px rgba(0,0,0,.22)}
-:root.glass.dark .modalbox{background:rgba(30,30,34,.74);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 20px 60px rgba(0,0,0,.5)}
+:root.glass .modal.clear{background:transparent}
+:root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
+:root.glass.dark .modalbox{background:rgba(32,33,39,.98);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 14px 34px rgba(0,0,0,.5)}
 :root.glass .modalbox .card{background:rgba(255,255,255,.86)}:root.glass.dark .modalbox .card{background:rgba(52,52,58,.66)}
 :root.glass .seg{background:transparent}
 :root.glass .seg .chip:not(.on){background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5)}
 :root.glass.dark .seg .chip:not(.on){box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root.glass{--glass:rgba(250,250,252,.94)}:root.glass.dark{--glass:rgba(24,24,28,.94)}:root.glass .modalbox{background:rgba(242,242,247,.97)}:root.glass.dark .modalbox{background:rgba(30,30,34,.97)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root.glass{--glass:rgba(250,250,252,.94)}:root.glass.dark{--glass:rgba(24,24,28,.94)}}
 
 /* 二维码 */
 .qrbox{position:relative;background:#fff;border-radius:20px;padding:14px;margin:4px auto 0;max-width:236px;cursor:pointer}
@@ -825,8 +832,6 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
 :root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
 :root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx.glass .modalbox{background:rgba(242,242,247,.97)}:root.lowfx.glass.dark .modalbox{background:rgba(30,30,34,.97)}
-:root.lowfx.glass .modal::before{background:rgba(0,0,0,.32)}
 :root.lowfx .top,:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
 :root.lowfx.dark .top,:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
@@ -859,9 +864,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 
 /* 打开面板时自己弹出来的弹窗（强制更新、重要公告、反馈有回复）：手机上也是居中的小卡片，不占满屏幕 */
 .modal.compact{place-items:center;padding:20px 16px}
-.modal.compact .modalbox{width:min(440px,100%);max-height:min(70vh,600px);display:flex;flex-direction:column;overflow:hidden;padding:20px 18px 16px;border-radius:26px;animation:popIn .32s var(--spring) both}
-.modal.compact .modalbox::before{display:none}
-.modal.compact.closing .modalbox{animation:dimOut .25s both;opacity:0}
+.modal.compact .modalbox{width:min(440px,100%);max-height:min(70vh,600px);display:flex;flex-direction:column;overflow:hidden;padding:20px 18px 16px;border-radius:30px}
 .modal.compact .sheethead{margin-bottom:6px}
 .modal.compact .cscroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .modal.compact .cfoot{flex:none;padding-top:12px}
@@ -1051,25 +1054,6 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 :root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1);--bnc:cubic-bezier(.34,1.56,.64,1);--bnc2:cubic-bezier(.3,1.3,.6,1);--dec:cubic-bezier(.2,.6,.35,1)}
 /* #130 弹簧：--bnc 冲过头 23% 再回来（按压松开、开关圆钮、星标），--bnc2 冲过头 13%（分段白块、底部弹窗停靠）；不认 linear() 的老浏览器用上面的 cubic-bezier */
 @supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1);--bnc2:linear(0, 0.119 4%, 0.374 8%, 0.650 12%, 0.877 17%, 1.029 21%, 1.107 25%, 1.126 29%, 1.110 33%, 1.077 38%, 1.042 42%, 1.014 46%, 0.996 50%, 0.986 54%, 0.984 58%, 0.986 62%, 0.991 67%, 0.995 71%, 0.998 75%, 1.001 79%, 1.002 83%, 1.002 88%, 1.002 92%, 1.001 96%, 1)}}
-/* 弹窗：手机上从底部滑上来，到顶稍微回弹；关的时候更快地滑下去；遮罩跟着淡入淡出 */
-.modal{animation:dimIn .32s var(--ease) both}
-.modalbox{animation:sheetIn .46s var(--in) both}
-@keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
-.modal.closing{animation:dimOut .26s var(--ease) both}
-.modal.closing .modalbox{animation:sheetOut .24s var(--out) both}
-@keyframes sheetOut{to{transform:translateY(100%)}}
-.modalbox.drag{animation:none!important;transition:none!important}
-.modalbox.back{transition:transform .32s var(--in)!important}
-/* 居中的小卡片（强制更新、公告、确认）和电脑上的弹窗：从 .94 放大、往上浮一点；关的时候缩一点、淡出 */
-.modal.compact .modalbox{animation:cardIn .38s var(--in) both}
-.modal.compact.closing .modalbox{animation:cardOut .2s var(--out) both}
-@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
-@keyframes cardOut{to{opacity:0;transform:scale(.96)}}
-@media(min-width:761px){.modalbox{animation:cardIn .38s var(--in) both}.modal.closing .modalbox{animation:cardOut .2s var(--out) both}}
-/* 弹窗里的内容晚一拍跟上来（只动前几块） */
-.modalbox>*:nth-child(-n+4){animation:rise .42s var(--in) both}
-.modalbox>*:nth-child(2){animation-delay:.03s}.modalbox>*:nth-child(3){animation-delay:.06s}.modalbox>*:nth-child(4){animation-delay:.09s}
-.modal.closing .modalbox>*{animation:none}
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
@@ -1182,9 +1166,6 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 :root.dark .skel .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent)}
 @keyframes skSh{to{transform:translateX(100%)}}
 .skel .dvtile.sk{border-radius:14px}
-/* 分段式底部抽屉（手机）：很长的弹窗先停在大约 2/3 屏高，往上拖到全屏，往下拖关掉；停在中间时里面不滚，往上一拖就展开 */
-.modalbox.dt{animation:none!important}
-.modalbox.dtmv{transition:transform .5s var(--bnc2)!important}
 @media(prefers-reduced-motion:reduce){.skel .sk::after{display:none}x-rip,x-spk{display:none}}
 
 /* 6.0 第 24 项：上网设置 */
@@ -2645,6 +2626,7 @@ function toast(s, err) {
 	t.className = 'toast' + (err === 'warn' ? ' warn' : err ? ' err' : busy ? ' busy' : ' ok') + (wasBusy && !busy ? ' fromb' : '');
 	void t.offsetWidth;
 	t.classList.add(shown ? 're' : 'in');
+	try { LQ.tt = Date.now(); } catch (e) {} // 刚关掉的弹窗收进这个胶囊里（39-liquid.js）
 	toastT = setTimeout(toastHide, dur);
 }
 function toastHide() {
@@ -2708,21 +2690,14 @@ function popFree() { if (!popBusy()) dispatchEvent(new Event('cmcp-popfree')); }
 function modal(html, onMount, opts) {
 	return new Promise((resolve) => {
 		const m = document.createElement('div');
-		m.className = 'modal' + (opts && opts.compact ? ' compact' : '');
+		m.className = 'modal' + (opts && opts.compact ? ' compact' : '') + (opts && opts.cls ? ' ' + opts.cls : '');
 		m.innerHTML = `<div class="modalbox" role="dialog">${html}</div>`;
 		const close = (v) => {
 			if (m.classList.contains('closing')) return;
 			m.classList.add('closing');
-			// 停在一半、拖起来展开过的弹窗（.dt，39-motion.js）：CSS 的关闭动画被 .dt 停掉了，原来是原地顿 0.3 秒一下子没了。
-			// 改成从现在的位置滑下去（用户 12/02 10:11「完全展开的时候点关闭会顿一下，不会有动效才关闭」，点上面空白关也一样）
-			const bx = m.firstElementChild;
-			if (bx && bx.classList.contains('dt') && bx.animate && !RM()) {
-				const cur = getComputedStyle(bx).transform;
-				bx.classList.remove('dtmv', 'drag');
-				bx.animate([{ transform: cur && cur !== 'none' ? cur : 'translateY(0)' }, { transform: 'translateY(100%)' }], { duration: 260, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-			}
+			try { lqClose(m); } catch (e) {} // 缩回点的那一行（39-liquid.js）
 			hsShut(m);
-			setTimeout(() => { m.remove(); popFree(); }, 300);
+			setTimeout(() => { m.remove(); popFree(); }, 310);
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {
@@ -2733,31 +2708,31 @@ function modal(html, onMount, opts) {
 		m._close = close; // 往下拖关掉时用（39-motion.js）
 		document.body.appendChild(m);
 		if (onMount) onMount(m, close);
-		try { sheetFit(m); } catch (e) {} // #130 很长的弹窗先停在中间（39-motion.js）
+		try { lqOpen(m); lqGrow(m.firstElementChild); } catch (e) {} // 7.1.1 从点的那里长出来（39-liquid.js）
 	});
 }
 // 6.0 第 88 项：「更多」菜单——卡片上只留常用按钮，其余放这里，按用途分组（每组一块圆角卡片，组名在上面）。
 // groups：[{ t: 组名（可空）, items: [{ v, ic（svg 路径或整段 svg）, t, sub, danger }] }]，返回点的那项的 v
 const mIc = (d) => (d.startsWith('<svg') ? d : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
-const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mhead">${head.ic || ''}<div style="min-width:0"><h3 class="ell" style="margin:0">${esc(head.t)}</h3>${head.sub ? `<span class="muted" style="font-size:12.5px">${esc(head.sub)}</span>` : ''}</div></div><button class="btn sm" data-v="close">关闭</button></div>
-	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`);
+const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mhead">${head.ic || ''}<div style="min-width:0"><h3 class="ell" style="margin:0">${esc(head.t)}</h3>${head.sub ? `<span class="muted" style="font-size:13px">${esc(head.sub)}</span>` : ''}</div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
+	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`, null, { cls: 'nar' });
 // opts.compact：从居中小卡片里再问一次时也用居中小卡片，盖在上面（不从底下弹出来跟卡片叠在一起：用户 11/27）
 const confirmBox = (title, text, ok = '确定', danger = false, opts) => ldAsk(modal(
-	`<h3>${esc(title)}</h3>${text ? `<div class="notice" style="color:var(--text);line-height:1.6;white-space:pre-line;text-wrap:pretty">${esc(text)}</div>` : ''}
-	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, opts));
+	`<h3>${esc(title)}</h3>${text ? `<div class="notice cfm">${esc(text)}</div>` : ''}
+	<div class="btngrid"><button class="btn" data-v="false">取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="true">${esc(ok)}</button></div>`, null, { ...opts, cls: 'nar cfb' }));
 const textBox = (title, text) => modal(
-	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
+	`<div class="sheethead"><h3>${esc(title)}</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-copy>复制</button><button class="btn sm lqx" data-v="close">关闭</button></div></div><pre class="out">${esc(text)}</pre>`,
 	(m) => { m.querySelector('[data-copy]').onclick = () => copyText(text); });
 const promptBox = (title, ph, val = '') => ldAsk(modal(
 	`<h3>${esc(title)}</h3><input class="input" placeholder="${esc(ph)}" value="${esc(val)}" autocapitalize="off" spellcheck="false">
-	<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="false">取消</button><button class="btn primary" data-ok>确定</button></div>`,
+	<div class="btngrid"><button class="btn" data-v="false">取消</button><button class="btn primary" data-ok>确定</button></div>`,
 	(m, close) => {
 		const i = m.querySelector('input');
 		const ok = () => close(i.value.trim());
 		m.querySelector('[data-ok]').onclick = ok;
 		i.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
 		setTimeout(() => i.focus(), 60);
-	})).then((v) => (v === false || v === null ? null : v));
+	}, { cls: 'nar' })).then((v) => (v === false || v === null ? null : v));
 async function copyText(t) {
 	try { await navigator.clipboard.writeText(t); toast('已复制'); }
 	catch (e) {
@@ -3758,7 +3733,7 @@ async function pxNodeSheet() {
 	const get = () => P('px_nodes', { id: a.id }, 20000).then((x) => { r = x; if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = r.list.map(row).join('') || '<div class="empty">暂无节点 请在插件原版页面添加或订阅</div>'; mm && (mm.querySelector('[data-t]').disabled = false); }, (e) => { if (mm && mm.isConnected) mm.querySelector('[data-l]').innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-lretry>重试</button></div></div>`; });
 	const D = {};
 	const row = (n) => `<button class="file ${n.id === r.cur ? 'cur' : ''}" data-v="n:${esc(n.id)}"><div><b>${esc(n.name)}</b><span class="muted">${esc([n.group || n.kind, n.addr ? n.addr + (n.port ? ':' + n.port : '') : ''].filter(Boolean).join(' · '))}</span></div>${n.id === r.cur ? '<span class="pill blue">正在使用</span>' : D[n.id] != null ? `<span class="pill ${D[n.id] ? (D[n.id] < 200 ? 'good' : 'warnc') : 'red'}">${D[n.id] ? D[n.id] + ' ms' : '不通'}</span>` : '<span class="muted">›</span>'}</button>`;
-	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm" data-v="close">关闭</button></div></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(a.name)} 的节点</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-t>测延迟</button><button class="btn sm lqx" data-v="close">关闭</button></div></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px">延迟是路由器直连节点服务器的时间<br>点按节点切换 切换时重启 ${esc(a.name)} 断网十几秒</p>
 		<div data-l>${skRow().repeat(6)}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1';
@@ -3784,7 +3759,7 @@ async function pxRestart() {
 // 换用另一个代理插件（装了两个以上时）
 async function pxSwitchSheet() {
 	const pl = (PXS && PXS.list) || [], a = pxAct();
-	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>选择代理插件</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:12.5px;line-height:1.6">同一时间只能开启一个 切换时先关闭正在使用的<br>全家断网十几秒</p>
 		${pl.map((x) => `<button class="file ${a && x.id === a.id ? 'cur' : ''}" data-v="p:${esc(x.id)}"><div><b>${esc(x.name)}</b><span class="muted">${x.running ? '运行中' : x.enabled ? '已开启 未运行' : '已关闭'}${x.kind === 'clash' ? ' · 可在面板中管理节点、测速、连接和代理模式' : ' · 可在面板中开关、切换节点、测延迟'}</span></div>${a && x.id === a.id ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('')}`);
 	const id = typeof v === 'string' && v.startsWith('p:') ? v.slice(2) : null, x = pl.find((y) => y.id === id);
@@ -4032,7 +4007,7 @@ $$('#runChips .chip').forEach(bindRun);
 async function switchCfgSheet() {
 	let st; try { st = await state(true); } catch (e) { return handleErr(e); }
 	const files = st.files || [];
-	const v = await modal(`<div class="sheethead"><h3>切换配置文件</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>切换配置文件</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${files.map((f, i) => `<button class="file ${f.active ? 'cur' : ''}" data-v="f${i}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${f.sub ? ' · 订阅' : ''}</span></div>${f.active ? '<span class="pill blue">正在使用</span>' : '<span class="muted">›</span>'}</button>`).join('') || '<div class="empty">没有配置文件</div>'}`);
 	const f = typeof v === 'string' && /^f\d+$/.test(v) ? files[+v.slice(1)] : null;
 	if (!f || f.active) return;
@@ -4348,9 +4323,9 @@ $('dock').onclick = async (e) => {
 	}
 	if (d === 'subs') updateSubs(null);
 	if (d === 'mode') { if (a && a.kind === 'other') pxNodeSheet(); else if (a) modeSheet(); else toast('路由器未安装代理插件'); }
-	if (d === 'ip') modal(`<div class="sheethead"><h3>IP 检查</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-re>重新检查</button><button class="btn sm" data-v="close">关闭</button></div></div><div data-box></div>`,
+	if (d === 'ip') modal(`<div class="sheethead"><h3>IP 检查</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm blue" data-re>重新检查</button><button class="btn sm lqx" data-v="close">关闭</button></div></div><div data-box></div>`,
 		(m) => { const box = m.querySelector('[data-box]'), re = m.querySelector('[data-re]'); re.onclick = () => checkIp(re, box); checkIp(re, box); });
-	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和原版页面中' : '路由器未安装代理插件'}</p>`}
+	if (d === 'quick') modal(`<div class="sheethead"><h3>快捷操作</h3><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-qedit>编辑</button><button class="btn sm lqx" data-v="close">关闭</button></div></div>${quickShown() ? '<div class="qgrid" data-g></div>' : `<p class="muted" style="font-size:13px">${a ? esc(a.name) + ' 的设置在「概览」和原版页面中' : '路由器未安装代理插件'}</p>`}
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" data-x="conn">连接诊断</button><button class="btn blue" data-x="dns">DNS 诊断</button></div>
 		<div data-qn></div>`,
 		(m, close) => { m.dataset.hold = '1'; if (m.querySelector('[data-g]')) renderQuick(m.querySelector('[data-g]'), () => close()); m.querySelector('[data-qedit]').onclick = () => { close(); quickEdit(); }; $$('[data-x]', m).forEach((x) => (x.onclick = () => { close(); diagSheet(x.dataset.x); })); quickNodes(m.querySelector('[data-qn]'), close); });
@@ -4892,7 +4867,7 @@ async function loadCfg(quiet) {
 }
 async function fileSheet(kind, f) {
 	const isCfg = kind === 'config';
-	const v = await modal(`<div class="sheethead"><h3>${esc(f.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(f.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="kv"><span>大小</span><span>${B(f.size)}</span></div><div class="kv"><span>修改时间</span><span>${ts(f.mtime)}</span></div>
 		${f.sub ? `<div class="kv"><span>来自订阅</span><span>${esc(f.sub)}</span></div>` : ''}
 		<div class="btngrid">${isCfg && !f.active ? '<button class="btn primary" data-v="use">使用并重启</button>' : ''}<button class="btn blue" data-v="edit">查看 / 编辑</button>
@@ -5735,7 +5710,7 @@ async function edSheet() {
 	const cur = edNow();
 	if (!cur) return;
 	const opt = (to, t, x) => `<button class="mact${cur === to ? ' on' : ''}" data-v="${to}"${cur === to ? ' disabled' : ''}><i>${mIc(to === 'local' ? '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</i><span><b>${esc(t)}${cur === to ? '（当前）' : ''}</b><small>${esc(x)}</small></span></button>`;
-	const to = await modal(`<div class="sheethead"><h3>切换版本</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const to = await modal(`<div class="sheethead"><h3>切换版本</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 10px;text-wrap:pretty">账号、家人、设置和到期时间不变</p>
 		<div class="mlist">${opt('ai', cur === 'noai' ? '开启 AI 功能' : 'AI 版', '在任何地方打开面板 可连接 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '仅限连接家里 Wi-Fi 时打开 比 AI 版节省约 30 MB')}</div>`);
 	if (to !== 'ai' && to !== 'local') return;
@@ -6108,6 +6083,114 @@ async function lsKeepCall(p) {
 })();
 // 有没保存的修改：离开这一页先问；面板装了新补丁也先不换新（11/27 全面检查第 3 条）
 DIRTY.lanset = () => !$('lsBar').classList.contains('hidden');
+/* ---------------- 7.1.1 第 36 项：液态弹窗（用户 12/26 05:05「可以了，就这样」；演示在内部仓库 design/popup-1226/弹窗-液态版.html）----------------
+   所有 modal() 都走这里：点哪里就从哪里长出来，关的时候缩回去；手机和电脑都是居中的圆角卡片。
+   大小用 clip-path 切、位置用 transform 走，不改宽高；动画结束就全部去掉，跟没动过一样（里面的代码不用知道）。
+   真手机上试出来的规矩：动画中间不加减图层、不改 z-index；不做实时模糊，后面只压暗；换内容不要淡入淡出到发白 */
+const LQ = { tap: null, box: null, shut: 0, tt: 0, cx: 0, cy: 0 };
+addEventListener('pointerdown', (e) => {
+	const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+	const el = t.closest('button,a,[role=button],label,.file,.mact') || t;
+	LQ.tap = { el, t: Date.now(), m: el.closest('.modal') };
+}, true);
+// 关弹窗那一下点快了连着两下：第二下不能点到后面那一行（后面可能是「重启路由器」）
+addEventListener('click', (e) => {
+	if (e.isTrusted && LQ.shut && Date.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28 && (e.clientX || e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+	LQ.lx = e.clientX; LQ.ly = e.clientY;
+}, true);
+// 弹簧走到哪：f 快慢（秒），z 越小冲得越多。回 [0–1 的一串]，每 16 毫秒一格
+function lqSpring(f, z, ms) {
+	const k = (6.283 / f) ** 2, c = 2 * z * 6.283 / f, n = Math.round(ms / 16), o = [0]; let x = 0, v = 0;
+	for (let i = 1; i <= n; i++) { for (let j = 0; j < 8; j++) { v += (k * (1 - x) - c * v) * .002; x += v * .002; } o.push(x); }
+	o[n] = 1; return o;
+}
+// 从 a 到 b 一路的样子，写成相对 base（盒子现在的位置）的 transform + clip-path。盒子只能切小、不能撑大，所以宽高最多到盒子自己
+function lqFrames(a, b, ra, rb, s, base) {
+	const mix = (x, y, p) => x + (y - x) * p;
+	return s.map((p) => {
+		const q = Math.min(1, Math.max(0, p)), w = Math.min(base.width, mix(a.width, b.width, q)), h = Math.min(base.height, mix(a.height, b.height, q));
+		const x = mix(a.left + a.width / 2, b.left + b.width / 2, p) - w / 2, y = mix(a.top + a.height / 2, b.top + b.height / 2, p) - h / 2;
+		return { transform: `translate(${(x - base.left).toFixed(1)}px,${(y - base.top).toFixed(1)}px)`, clipPath: `inset(0px ${(base.width - w).toFixed(1)}px ${(base.height - h).toFixed(1)}px 0px round ${mix(ra, rb, q).toFixed(1)}px)` };
+	});
+}
+const lqOk = (b) => !!(b && b.animate && !RM() && !document.hidden && window.CSS && CSS.supports && CSS.supports('clip-path', 'inset(0 round 1px)'));
+const lqRect = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
+const lqSee = (r) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+// 里面的内容淡入淡出（卡片底色一直是实心的，不会整张发白闪一下）
+const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) => c.animate(kf, o)); } catch (e) {} };
+// 从哪长出来：刚点的那一行 / 按钮；点了上一个弹窗里的按钮、那个弹窗正在关，就从它变过来；自己弹出来的从顶上落下来
+function lqFrom(m) {
+	const t = LQ.tap, now = Date.now();
+	if (t && now - t.t < 4000 && !(m.classList.contains('compact') && !t.m)) {
+		if (t.m && (!t.m.isConnected || t.m.classList.contains('closing'))) { if (LQ.box && now - LQ.shut < 1500) return { r: LQ.box, el: null, rad: 30, old: 1 }; }
+		else if (t.el.isConnected) { const r = t.el.getBoundingClientRect(); if (lqSee(r)) return { r: lqRect(r), el: t.el, rad: Math.min(parseFloat(getComputedStyle(t.el).borderTopLeftRadius) || 0, r.height / 2) }; }
+	}
+	return { r: { left: innerWidth / 2 - 80, top: -56, width: 160, height: 46 }, el: null, rad: 23, top: 1 };
+}
+function lqOpen(m) {
+	const b = m.firstElementChild; m.classList.add('lq');
+	const go = !!document.querySelector('.modal.lq.closing'); if (go) m.classList.add('lqs'); // 接着开的：后面已经是暗的，不再暗一次
+	if (!lqOk(b)) return;
+	const f = m._lq = lqFrom(m), B = lqRect(b.getBoundingClientRect()); if (!B.width || !B.height) return;
+	if (go) document.querySelectorAll('.modal.lq.closing').forEach((x) => { x.classList.add('lqf'); if (x.firstElementChild) x.firstElementChild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }); });
+	const D = 520; m.classList.add('lqgo');
+	b._lqa = b.animate(lqFrames(f.r, B, f.rad, 30, lqSpring(.4, .8, D), B), { duration: D, easing: 'linear', fill: 'backwards' });
+	lqKids(b, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .15 }, { offset: 1 }], { duration: 300, easing: 'ease-out', fill: 'backwards' });
+	if (f.el) try { m._lqh = f.el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }); } catch (e) {}
+	b._lqa.onfinish = b._lqa.oncancel = () => m.classList.remove('lqgo');
+	lqDrop(b);
+}
+// 最下面并排的两个按钮：像水珠一样从连着到分开
+function lqDrop(b) {
+	const g = b.querySelector(':scope>.btngrid:last-child,:scope>.cfoot>.btngrid:last-child'); if (!g || g.children.length !== 2) return;
+	const [x, y] = g.children, R = x.getBoundingClientRect(), Q = y.getBoundingClientRect(), gap = Q.left - R.right; if (gap < 2 || gap > 30 || Math.abs(R.top - Q.top) > 4) return;
+	const H = R.height / 2, s = lqSpring(.5, .5, 620);
+	const mk = (d) => s.map((p) => { const r = (3 + (H - 3) * Math.min(1, Math.max(0, p))).toFixed(1), h = H.toFixed(1); return { transform: `translateX(${(d * gap / 2 * (1 - p)).toFixed(2)}px)`, borderRadius: d > 0 ? `${h}px ${r}px ${r}px ${h}px` : `${r}px ${h}px ${h}px ${r}px` }; });
+	const o = { duration: 620, delay: 140, easing: 'linear', fill: 'backwards' }; x.animate(mk(1), o); y.animate(mk(-1), o);
+}
+// 关：从现在看到的样子缩回原来那里；紧接着出了提示的收进提示胶囊里；原来那一行已经不在的原地缩小淡掉
+function lqClose(m) {
+	const b = m.firstElementChild; LQ.shut = Date.now(); LQ.cx = LQ.lx || 0; LQ.cy = LQ.ly || 0;
+	if (!m.classList.contains('lq')) return;
+	if (!lqOk(b)) return lqGone(m);
+	// 半路就关：现在露出来多大，就从多大开始
+	const A = lqRect(b.getBoundingClientRect()), c = b._lqa && b._lqa.playState === 'running' ? /inset\(\S+ ([\d.]+)px ([\d.]+)px/.exec(getComputedStyle(b).clipPath) : null;
+	if (c) { A.width -= +c[1]; A.height -= +c[2]; }
+	LQ.box = A; const at = LQ.shut;
+	requestAnimationFrame(() => {
+		if (!m.isConnected || m.classList.contains('lqf')) return; // 紧接着开了别的弹窗：这个已经在淡掉
+		b.classList.remove('drag', 'back'); if (b._lqa) b._lqa.cancel(); if (b._lqg) b._lqg.cancel(); b.style.transition = 'none'; b.style.transform = '';
+		const B = lqRect(b.getBoundingClientRect()), f = m._lq || {}, t = $('toast'); let G = null, R = f.rad || 24, fade = false;
+		if (LQ.tt >= at - 20 && !t.classList.contains('hidden')) { G = lqRect(t.getBoundingClientRect()); R = 23; t.classList.add('lqt'); fade = true; }
+		else if (f.el && f.el.isConnected && lqSee(f.el.getBoundingClientRect())) G = lqRect(f.el.getBoundingClientRect());
+		else if (f.top) G = f.r;
+		if (!G) { G = { left: A.left + A.width * .06, top: A.top + A.height * .06, width: A.width * .88, height: A.height * .88 }; R = 30; fade = true; }
+		const fr = lqFrames(A, G, 30, R, lqSpring(.3, 1, 270), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
+		b.animate(fr, { duration: 270, easing: 'linear', fill: 'forwards' });
+		lqKids(b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+		// 原来那一行在缩到位时淡回来
+		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
+	});
+}
+// 弹窗没了（包括直接 remove 的）：点的那一行一定要显示回来
+function lqGone(m) { if (m._lqh) { m._lqh.cancel(); m._lqh = null; } }
+/* 弹窗里的内容变高变矮（后读到的、展开收起的）：从原来那么高平滑到新的高度，不跳 */
+function lqGrow(b) {
+	if (!window.ResizeObserver) return; let t0 = b.offsetTop, h0 = b.offsetHeight;
+	const ro = new ResizeObserver(() => {
+		const m = b.parentElement; if (!b.isConnected || !m || m.classList.contains('closing')) return ro.disconnect();
+		const h = b.offsetHeight, t = b.offsetTop, d = h - h0, y = t0 - t; h0 = h; t0 = t;
+		// 里面那一块自己正在平滑变高（39-motion.js mxHeight）：卡片跟着它走就行，再叠一层会来回跳
+		if (Math.abs(d) < 6 || (b.getAnimations && b.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect && x.effect.target !== b && !x.effect.pseudoElement && x.effect.getKeyframes().some((k) => 'height' in k))) || !lqOk(b) || b.classList.contains('drag') || document.documentElement.classList.contains('kbon')) return;
+		if (m.classList.contains('lqgo')) { // 还在长出来：改成长到新的大小，从现在的样子接着走
+			const A = lqRect(b.getBoundingClientRect()), c = /inset\(\S+ ([\d.]+)px ([\d.]+)px/.exec(getComputedStyle(b).clipPath); if (c) { A.width -= +c[1]; A.height -= +c[2]; }
+			const o = b._lqa; if (o) { o.onfinish = o.oncancel = null; o.cancel(); } const B = lqRect(b.getBoundingClientRect());
+			b._lqa = b.animate(lqFrames(A, B, 30, 30, lqSpring(.36, .9, 380), B), { duration: 380, easing: 'linear' }); b._lqa.onfinish = b._lqa.oncancel = () => m.classList.remove('lqgo'); return;
+		}
+		if (b._lqg) b._lqg.cancel();
+		b._lqg = b.animate(lqSpring(.36, .92, 340).map((p) => ({ transform: `translateY(${(y * (1 - p)).toFixed(1)}px)`, clipPath: `inset(-50px -50px ${d > 0 ? (d * (1 - p)).toFixed(1) : -50}px -50px round 30px)` })), { duration: 340, easing: 'linear' });
+	}); ro.observe(b);
+}
 /* ---------- 6.0 第 27 项：实时监控（网速、负载、连接数） ----------
    打开这页时每 2 秒问一次路由器，曲线留近 3 分钟（90 个点），只在面板里，不存路由器 */
 const MN = { rx: [], tx: [], ld: [], cn: [], n: 90, timer: 0, last: null };
@@ -6255,18 +6338,17 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
 		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-		half = b.classList.contains('dthalf');
+		half = false;
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
 		if (b.scrollTop > 0) return;
-		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = half ? b._dt || 0 : 0;
+		box = b; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); base = 0;
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
 		dy = e.touches[0].clientY - y0;
-		if (half && dy < -6 && !box.classList.contains('drag')) { const b = box; box = null; return dtFull(b); }
-		if (dy <= 0 && !box.classList.contains('drag')) return;
+				if (dy <= 0 && !box.classList.contains('drag')) return;
 		if (!half && dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && Math.abs(dy) < 4) return;
 		box.classList.add('drag'); box.classList.remove('back', 'dtmv');
@@ -6280,17 +6362,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		const shut = () => { b.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; b.style.transform = 'translateY(100%)'; if (m._close) m._close(null); else m.remove(); };
-		if (half) {
-			if (dy < -40) return dtTo(b, 0, false);
-			if (dy > (b.offsetHeight - base) / 4 || (dy > 40 && v > 0.6)) return shut();
-			return dtTo(b, base, true);
-		}
-		if (b._dt) {
-			if (dy > b.offsetHeight / 2 || (dy > 40 && v > 0.9)) return shut();
-			if (dy > 60) return dtTo(b, b._dt, true);
-			return dtTo(b, 0, false);
-		}
+		const shut = () => { if (m._close) m._close(null); else m.remove(); };
 		if (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6)) shut();
 		else {
 			b.classList.add('back'); b.style.transform = '';
@@ -6444,112 +6516,6 @@ function skOff(now) {
 		el._sk0 = null; el.removeAttribute('aria-busy');
 	}
 }
-
-/* ---------- #130 分段式底部抽屉（手机）：很长的弹窗（内容比整个屏幕还高三成）先停在 64% 屏高，往上拖到全屏，往下拖关掉；
-   手指往上一拖、里面一滚、点输入框都展开；内容变短到放得下就直接全屏。电脑、居中小卡片、减少动态效果不做 ---------- */
-const DT_H = 0.64;
-function sheetFit(m) {
-	if (!m || m.classList.contains('compact') || matchMedia('(min-width:761px)').matches || RM()) return;
-	const b = m.querySelector(':scope>.modalbox');
-	if (!b) return;
-	const vh = innerHeight, H = b.offsetHeight, off = Math.round(H - vh * DT_H);
-	// 内容比整个屏幕还高三成的才算长（要在里面滚好一段）；差不多放得下的照旧整个弹出来，免得把下面的按钮藏起来。
-	// 标了 data-hold 的（快捷操作这种，下面没有固定按钮）放不下就算长：矮屏先停在中间，不一下子顶到 90%（12/03 第 3 项）
-	// 已经占到八成屏高的也先停中间：后面读到节点列表多半放不下，免得先弹到八九成再缩回 64%（录像里看着像弹了一下）
-	const long = m.dataset.hold ? b.scrollHeight > b.clientHeight + 2 || H >= vh * 0.8 : b.scrollHeight >= vh * 1.3;
-	if (!long || off < 60) return sheetGrow(b, !!m.dataset.hold);
-	// 标了 data-hold 的：高度先定住，后读到的内容在里面滚，盒子不再变高（变高的那一下停在中间的弹窗会先往上冒一截再落回去）
-	if (m.dataset.hold) b.style.height = Math.round(Math.min(vh * 0.9, Math.max(H, b.scrollHeight))) + 'px';
-	b._dt = off;
-	b.classList.add('dt', 'dthalf');
-	b.style.transform = 'translateY(100%)';
-	void b.offsetWidth;
-	dtTo(b, off, true);
-	dtWire(b);
-}
-/* 内容后来才读到的弹窗（先写「读取中…」）：高度变了从原来的位置滑过去，不跳一下。
-   标了 data-hold 的（下面是一长串列表，比如快捷操作里的换节点）读完要顶到最高时，停在原来的高度（不低于 64% 屏高；原来就占八成以上的打开时已经停在 64%），
-   往上拖、在里面滑才展开（用户 12/01 16:28「节点读完了又自己成全屏了」）。手指碰过弹窗以后就不再自己停到中间 */
-function sheetGrow(b, hold) {
-	if (!window.ResizeObserver) return;
-	let h0 = b.offsetHeight, touched = false;
-	const t = () => { touched = true; };
-	b.addEventListener('touchstart', t, { passive: true, once: true });
-	b.addEventListener('wheel', t, { passive: true, once: true });
-	const ro = new ResizeObserver(() => {
-		const m = b.parentElement;
-		if (!b.isConnected || !m || m.classList.contains('closing') || b.classList.contains('dt')) return ro.disconnect();
-		const h = b.offsetHeight, d = h - h0;
-		// 弹窗已经顶到最高（高度不再变）、里面后读到的内容还在长、放不下了（矮屏的快捷操作读完节点）：停到中间（12/03 第 3 项）
-		if (!d && hold && !touched && !b.scrollTop && b.scrollHeight > b.clientHeight + 2 && !b.classList.contains('drag') && !b.style.transform && !RM()) {
-			const keep = Math.round(innerHeight * DT_H), off = h - keep;
-			if (off >= 60) {
-				const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
-				const vis = b.getBoundingClientRect().top;
-				b.classList.add('dt');
-				const nat = b.getBoundingClientRect().top;
-				b._dt = off; b._dtK = keep;
-				b.classList.add('dthalf');
-				b.style.transform = `translateY(${run ? Math.round(vis - nat) : 0}px)`;
-				void b.offsetWidth;
-				dtTo(b, off, true);
-				ro.disconnect();
-				return dtWire(b);
-			}
-		}
-		if (!d) return;
-		h0 = h;
-		if (b.classList.contains('drag') || b.style.transform || RM()) return;
-		// 正在弹出来（弹出动画还在跑）：动画自己会走到新位置
-		const run = !!(b.getAnimations && b.getAnimations().some((a) => a.playState === 'running'));
-		if (hold && !touched && d > 0 && !b.scrollTop && b.scrollHeight > b.clientHeight + 2) {
-			// 停在原来的高度（不低于 64%，用户 12/01）。矮屏上原来就占八成以上的，打开时 sheetFit 已经先停在 64% 了（12/03 第 3 项）
-			const keep = Math.max(h - d, Math.round(innerHeight * DT_H)), off = h - keep;
-			if (off >= 60) {
-				const vis = b.getBoundingClientRect().top;
-				b.classList.add('dt'); // 停掉弹出动画，从现在看到的位置接着走
-				const nat = b.getBoundingClientRect().top;
-				b._dt = off; b._dtK = keep;
-				b.classList.add('dthalf');
-				b.style.transform = `translateY(${run ? Math.round(vis - nat) : d}px)`;
-				void b.offsetWidth;
-				dtTo(b, off, true);
-				ro.disconnect();
-				return dtWire(b);
-			}
-		}
-		// 高度变了从原来的位置滑过去。正在弹出来时以前不管（以为弹出动画会接着走），可弹出动画快结束时变高，就是一下子往上跳（12/03 录像：快捷操作读完节点跳了 118 像素）：
-		// 能用 translate 属性的叠加在弹出动画上面一起滑，不能的照旧只在没在弹的时候滑
-		if (Math.abs(d) >= 40 && b.animate && (IND || !run)) try { b.animate(IND ? [{ translate: `0 ${d}px` }, { translate: '0 0' }] : [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' }); } catch (e) {}
-	});
-	ro.observe(b);
-	// 里面的内容长了、盒子高度没变（已经顶到最高）也要知道
-	if (hold) for (const c of b.children) ro.observe(c);
-}
-function dtWire(b) {
-	// 点输入框、或者用键盘跳到藏在屏幕下面的按钮：展开
-	b.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.getBoundingClientRect().bottom > innerHeight) dtFull(b); });
-	b.addEventListener('wheel', (e) => { if (e.deltaY > 0) dtFull(b); }, { passive: true });
-	// 里面滚了（手指、滚轮、跳到某一项；顶栏固定的弹窗是里面那一块在滚，所以在捕获阶段听）就展开
-	b.addEventListener('scroll', (e) => { if ((e.target.scrollTop || 0) > 2) dtFull(b); }, { passive: true, capture: true });
-	if (window.ResizeObserver) {
-		const ro = new ResizeObserver(() => {
-			if (!b.isConnected) return ro.disconnect();
-			if (!b.classList.contains('dthalf') || b.classList.contains('drag')) return;
-			const o = Math.round(b.offsetHeight - (b._dtK || innerHeight * DT_H));
-			// 高度变了（后读到的内容）：露出来的高度不变，同一帧里改位置、不走过渡（不然先往上冒一截再慢慢落回去，12/03 录像里看到的）；正在滑（刚弹出来）就让它接着滑到新位置
-			if (o < 60) { ro.disconnect(); dtFull(b); } else if (o !== b._dt) { const mv = b.classList.contains('dtmv'), go = b.getAnimations && b.getAnimations().some((x) => x.playState === 'running'); if (!go) b.classList.remove('dtmv'); b._dt = o; b.style.transform = `translateY(${o}px)`; void b.offsetWidth; if (mv) b.classList.add('dtmv'); }
-		});
-		ro.observe(b);
-	}
-}
-function dtTo(b, y, half) {
-	b.classList.add('dtmv');
-	b.classList.toggle('dthalf', !!half);
-	b.style.transform = y ? `translateY(${y}px)` : '';
-	clearTimeout(b._dtT); b._dtT = setTimeout(() => b.classList.remove('dtmv'), 520);
-}
-const dtFull = (b) => { if (b._dt && b.classList.contains('dthalf')) dtTo(b, 0, false); };
 
 /* ---------- 12/02 换页两页同时动（用户看第 6 版演示定的，design/motion-1202/ 是最低标准）----------
    往里走（侧边菜单换页、点进子页）：新页面实心底色从右边推进来 .36s，旧页面往左让开 28% 并变暗（brightness .75，不变透明，免得两页的字叠在一起）；
@@ -7317,7 +7283,7 @@ async function ofEdit(r) {
 	const sel = new Set(me.app_ids.map(Number));
 	const trHtml = () => tr.map((t, i) => `<div class="oftr" data-t="${i}"><div class="ofdays">${[1, 2, 3, 4, 5, 6, 0].map((w) => `<button type="button" class="chip${t.weekdays.includes(w) ? ' on' : ''}" data-w="${w}">${OF_DAY[w]}</button>`).join('')}</div>
 		<div class="oftime"><input class="input" type="time" data-s value="${esc(t.start_time)}" aria-label="开始"><span class="muted">到</span><input class="input" type="time" data-e value="${esc(t.end_time)}" aria-label="结束">${tr.length > 1 ? '<button type="button" class="btn sm" data-rm>移除</button>' : ''}</div></div>`).join('');
-	const v = await modal(`<div class="sheethead"><h3>${isNew ? '添加规则' : esc(me.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${isNew ? '添加规则' : esc(me.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="fld"><div class="lb"><b>名字</b></div><div class="ctl"><input class="input" data-k="name" maxlength="16" value="${esc(me.name)}" placeholder="写作业时间"></div></div>
 		<div class="fld"><div class="lb"><b>对谁</b></div></div>
 		${d.limit ? '' : `<div class="chips" id="ofMode" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" class="chip${me.mode === 1 ? ' on' : ''}" data-m="1">所有设备</button><button type="button" class="chip${me.mode === 2 ? ' on' : ''}" data-m="2">一台设备</button></div>`}
@@ -7475,7 +7441,7 @@ function oaGuide(g, k) {
 		const G = [['read', '查看'], ['ctl', '操作'], ['ask', '需要在手机上允许']];
 		h = G.map(([x, n]) => `<div class="subhd">${n}</div><div class="oacmd">${(OA.d.cmds || []).filter((c) => c.k === x).map((c) => `<div><code>${esc(c.n)}</code><span>${esc(c.t)}</span></div>`).join('')}</div>`).join('') + `<a class="btn" href="${OA_DOC}" target="_blank" rel="noopener" style="display:flex;justify-content:center;margin-top:14px">查看参数和返回内容</a>`;
 	}
-	modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="oaguide">${h}</div>`, (m) => oaBind(m, k));
+	modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="oaguide">${h}</div>`, (m) => oaBind(m, k));
 }
 /* Home Assistant 配置：选好要判断「在不在家」的手机，地址、密钥、设备都填好再给他复制 */
 const oaYq = (s) => String(s).replace(/["\\\n\r]/g, '').trim();
@@ -7505,7 +7471,7 @@ async function oaSet(k, body, why) {
 function oaEdit(id) {
 	const k = OA.d.keys.find((x) => x.id === id); if (!k) return;
 	const log = (OA.d.log || []).filter((x) => x.k === id).slice(0, 5), local = edNow() === 'local';
-	modal(`<div class="sheethead"><h3>${esc(k.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>${esc(k.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="fld"><div class="lb"><b>权限</b></div><div class="ctl">${oaSeg('ctl', k.ctl, '仅查看', '可以操作')}</div></div>
 		${local ? '' : `<div class="fld"><div class="lb"><b>使用范围</b></div><div class="ctl">${oaSeg('lan', k.lan, '在家和在外', '仅在家')}</div></div>`}
 		<div class="kv"><span>新建时间</span><span>${ymdhm(k.at * 1000)}</span></div><div class="kv"><span>最近使用</span><span>${k.seen ? esc(agoSec(k.seen)) : '未使用'}</span></div>
@@ -7584,7 +7550,7 @@ $('dvClaim').addEventListener('click', async () => {
 	let d = OWN.d;
 	try { d = OWN.d = await P('dev_own'); } catch (e) {}
 	const c = (d && d.cands) || [];
-	const html = () => `<div class="sheethead"><h3>选择你的设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const html = () => `<div class="sheethead"><h3>选择你的设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${c.length ? `<section class="card list" style="box-shadow:none;padding:2px 14px">${c.map((x) => `<div class="ownrow"><span><b>${esc(x.name || x.mac)}</b><span class="muted">${x.online ? '在线' : '离线'} · ${esc(x.mac)}</span></span>${(OWN.d.own || {})[x.mac] ? '<span class="pill">等待确认</span>' : `<button class="btn sm blue" data-cl="${esc(x.mac)}">认领</button>`}</div>`).join('')}</section>` : '<p class="muted" style="margin:0">无可认领的设备</p>'}`;
 	modal(html(), (m) => {
 		m.querySelector('.modalbox').addEventListener('click', (ev) => {
@@ -7739,7 +7705,7 @@ function planSheet(d) {
 	let pick = [1, 2, 3, 4, 5];
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, slots = (e.plan && e.plan.slots) || [], st = plState(e);
-		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}" style="margin:0 0 10px"><b>${esc(st)}</b></div>` : ''}
 		${plRandMac(d.mac) ? '<div class="notice w" style="margin:0 0 10px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : ''}
 		<div class="subhd" style="margin-top:4px;border-top:0;padding-top:0">可上网时段</div>
@@ -8183,7 +8149,7 @@ async function splChoose(title, cur, extra, lock) {
 	const nsec = nodes.length ? `<div class="spcst"><b>节点</b><span class="muted">${live ? '按延迟排序 · ' : ''}${nodes.length} 个</span></div>
 		<div class="spcsticky"><input class="input spcq" type="search" placeholder="搜索节点名或地区" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="搜索节点名或地区">${chips}</div>
 		<div class="spclist">${list}<div class="empty spcnone" hidden>未找到</div></div>` : '';
-	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead spchead"><h3 class="ell" style="margin:0">${esc(title)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${cap.lim ? `<p class="muted splim">${esc(cap.lim).replace(/\n/g, '<br>')}${two ? `<br>代理使用「${esc(d.main)}」` : ''}</p>` : ''}${lock ? `<div class="notice w splim">${esc(lock).replace(/\n/g, '<br>')}</div>` : ''}
 		${c && !known ? `<div class="notice splim spcnow">当前使用「${esc(nowName)}」<br>更改后无法再选择它</div>` : ''}
 		<div class="spctop${two ? ' three' : ''}">${top}</div>${fb}${nsec}
@@ -8325,7 +8291,7 @@ async function splSiteAdd() {
 }
 // 添加或修改自己的软件：名字 + 网址（学习模式认出来的网址会填进来）
 function splCappForm(c) {
-	return modal(`<div class="sheethead"><h3 style="margin:0">${c && c.id ? '修改软件' : '添加软件'}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	return modal(`<div class="sheethead"><h3 style="margin:0">${c && c.id ? '修改软件' : '添加软件'}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="cscroll"><div class="mgt" style="margin:0 2px 6px">名字</div><input class="input" data-cn maxlength="20" placeholder="如 我的游戏" value="${esc(c?.name || '')}">
 		<div class="mgt" style="margin:12px 2px 6px">网址</div><textarea class="input" data-cd rows="5" placeholder="每行一个 如&#10;game.example.com&#10;cdn.example.com" autocapitalize="off" spellcheck="false">${esc((c?.doms || []).join('\n'))}</textarea></div>
 		<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">取消</button><button class="btn primary" data-ok>${c && c.id ? '保存' : '下一步'}</button></div></div>`,
@@ -8388,7 +8354,7 @@ function splKnown(h) {
 async function splLearn() {
 	const d = SPL.d, devs = (d.devices || []).filter((x) => x.online && x.ip);
 	if (!devs.length) return toast('无在线设备', true);
-	const v = await modal(`<div class="sheethead"><h3 style="margin:0">选择要识别的设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3 style="margin:0">选择要识别的设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="cscroll"><div class="mgrp"><div class="mlist">${devs.map((x) => `<button class="mact" type="button" data-v="d:${esc(x.mac)}"><span><b class="ell" style="display:block">${esc(x.name || x.mac)}</b><span class="muted" style="font-size:12.5px">${esc(x.ip)}</span></span></button>`).join('')}</div></div></div>`);
 	if (typeof v !== 'string' || !v.startsWith('d:')) return;
 	const dv = devs.find((x) => x.mac === v.slice(2)); if (!dv) return;
@@ -8407,7 +8373,7 @@ async function splPickKnown(k) {
 function splLearnSheet() {
 	let timer = 0;
 	const pick = new Set(), open = new Set(), q = { v: '' };
-	modal(`<div class="sheethead"><h3 class="ell" style="margin:0" data-lh>正在识别</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3 class="ell" style="margin:0" data-lh>正在识别</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:13px" data-ls></p>
 		<input class="input splq" data-lq type="search" placeholder="搜索网址或软件" autocapitalize="off" autocomplete="off" spellcheck="false">
 		<div class="cscroll" data-lb></div>
@@ -8971,7 +8937,7 @@ async function devPhoto(f) {
 }
 function devIconSheet(d) {
 	const cur = d.img ? '' : d.icon || '', auto = devKind({ ...d, icon: null }), hasImg = !!d.img;
-	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 12px;font-size:13px">${esc(d.name || d.ip)}</p>
 		<div class="mgrp"><div class="mlist"><button class="mact" data-photo><i>${mIc('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19"/>')}</i><span><b>${hasImg ? '更换照片' : '从相册选择'}</b></span></button>${hasImg ? `<button class="mact danger" data-k="${esc(d.icon || '')}"><i>${mIc('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>')}</i><span><b>不使用照片</b></span></button>` : ''}</div></div>
 		<div class="mgrp"><div class="mgt">内置图标</div><div class="dvgrid">${Object.keys(DV_KIND).map((k) => `<button class="dvpick${cur === k ? ' on' : ''}" data-k="${k}" aria-pressed="${cur === k}"><span class="dvic" style="--c:${DV_KIND[k][1]}">${dvSvg(k)}</span><span>${DV_KIND[k][0]}</span></button>`).join('')}</div>
@@ -9305,7 +9271,7 @@ function pauseSheet(d) {
 	const name = d.name || d.ip || d.mac;
 	const html = () => {
 		const e = PZ.devs[d.mac] || {}, sched = e.sched || [];
-		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : ''}
 		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>` : ''}
 		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '更改' : ''}暂停时长 到时间自动恢复</p>
@@ -9776,7 +9742,7 @@ try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('messa
 
 function tabletHelp() {
 	const u = cinfo && cinfo.tablet;
-	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>设置备用设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin-top:0">使用一台闲置的安卓手机或平板 每分钟上报一次<br>仅路由器停止上报时是路由器断电 两者都停止时是家里断网</p>
 		<ol class="steps">
 			<li><b>连接另一个网络</b> 光猫或另一台路由器的 Wi-Fi 不要连接这台<br>「设置 → WLAN」中有「休眠时保持连接」时 设为始终</li>
@@ -9829,7 +9795,7 @@ function initTerm() {
 		if (e.key === 'ArrowUp' && termHist.length) { e.preventDefault(); termIdx = termIdx < 0 ? termHist.length - 1 : Math.max(0, termIdx - 1); inp.value = termHist[termIdx]; }
 		if (e.key === 'ArrowDown' && termIdx >= 0) { e.preventDefault(); termIdx++; if (termIdx >= termHist.length) { termIdx = -1; inp.value = ''; } else inp.value = termHist[termIdx]; }
 	};
-	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">暂无历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
+	$('termHist').onclick = () => modal(`<div class="sheethead"><h3>历史命令</h3><button class="btn sm lqx" data-v="close">关闭</button></div>${termHist.length ? termHist.slice().reverse().map((h, i) => `<button class="file" data-v="h${termHist.length - 1 - i}"><span class="mono ell" style="flex:1;min-width:0">${esc(h)}</span><span class="muted">填入 ›</span></button>`).join('') : '<div class="empty">暂无历史命令</div>'}`).then((v) => { if (typeof v === 'string' && v[0] === 'h') { inp.value = termHist[+v.slice(1)]; inp.focus(); } });
 	$('termClear').onclick = () => { $('termOut').innerHTML = ''; };
 }
 
@@ -9857,7 +9823,7 @@ $('fmList').onclick = (e) => {
 };
 async function fmSheet(f) {
 	const p = fmJoin(fmPath, f.name);
-	const v = await modal(`<div class="sheethead"><h3 class="ell">${esc(f.name)}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3 class="ell">${esc(f.name)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<div class="kv"><span>位置</span><span class="mono">${esc(p)}</span></div><div class="kv"><span>大小</span><span>${B(f.size)}</span></div><div class="kv"><span>修改时间</span><span>${ts(f.mtime)}</span></div><div class="kv"><span>权限</span><span class="mono">${esc(f.mode)}</span></div>
 		<div class="btngrid"><button class="btn blue" data-v="edit">查看 / 编辑</button><button class="btn" data-v="dl">下载到手机</button><button class="btn" data-v="ren">重命名 / 移动</button><button class="btn" data-v="cp">复制</button><button class="btn" data-v="mod">修改权限</button><button class="btn danger" data-v="del">删除</button></div>`);
 	if (v === 'edit') return fmEdit(p);
@@ -9932,7 +9898,7 @@ const T = {
 		let text;
 		try { toast('读取中…'); text = await tool('list_services'); toastHide(); } catch (e) { return handleErr(e); }
 		const rows = text.split('\n').slice(1).map((l) => l.split(' | ')).filter((p) => p.length >= 3);
-		modal(`<div class="sheethead"><h3>服务管理</h3><button class="btn sm" data-v="close">关闭</button></div>
+		modal(`<div class="sheethead"><h3>服务管理</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 			<input class="input" placeholder="搜索服务" autocapitalize="off" spellcheck="false">
 			<div style="margin-top:6px">${rows.map((p) => { const on = p[2] === '运行中', self = p[0] === 'claude-mcp'; return `<div class="file" data-s="${esc(p[0])}"><div style="display:flex;align-items:center;gap:10px;min-width:0"><i class="dot ${on ? 'on' : ''}"></i><div style="min-width:0"><b>${esc(p[0])}</b><span class="muted">${p[1] === '是' ? '开机自启' : '不自启'}${on ? ' · 运行中' : ''}</span></div></div>
 				<div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-a="restart">重启</button>${self ? '' : `<button class="btn sm ${on ? 'danger' : 'good'}" data-a="${on ? 'stop' : 'start'}">${on ? '停止' : '启动'}</button>`}</div></div>`; }).join('')}</div>`,
@@ -9993,7 +9959,7 @@ async function feedbackSheet(prefill) {
 	// 5.2：托管服务开了文件存储才显示「添加视频或文件」（老的缓存里没有这一项，就问一次）
 	if (hosted && !(SVC && 'files' in SVC)) await svcLoad(false);
 	const IM = [];
-	modal(`<div class="sheethead"><h3>问题反馈 / 建议</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>问题反馈 / 建议</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 8px;font-size:13px;line-height:1.6">描述问题或建议</p>
 		<textarea class="input" data-tx rows="6" maxlength="2000" placeholder="例如 点按「一键更新」后停留在「准备更新」" style="resize:vertical;min-height:120px">${esc(typeof prefill === 'string' ? prefill : '')}</textarea>
 		<div class="fbims" data-ims></div>
@@ -10165,7 +10131,7 @@ async function addPhone() {
 	if (isHosted()) {
 		const hub = store.get('rp_hub') || 'https://yrlove520.com', url = hub + '/app';
 		try { await loadQr(); } catch (e) { return toast(e.message, true); }
-		return modal(`<div class="sheethead"><h3>在新手机上打开</h3><button class="btn sm" data-v="close">关闭</button></div>
+		return modal(`<div class="sheethead"><h3>在新手机上打开</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 12px">用新手机扫码打开官网 登录<b>自己的</b>官网账号 在「我的路由器」中点按这台路由器的「打开面板」 无需输入任何码</p>
 		<div class="qrbox">${qrSvg(url)}</div>
 		<div class="notice" style="margin-top:12px">家人使用时 请让他注册自己的官网账号 ${ME_ROLE.role === 'sub' ? '向主账号索取加入码' : '在「我的主页 → 家人」中生成加入码发给他 加入后的权限由你决定'}</div>
@@ -10178,7 +10144,7 @@ async function addPhone() {
 	let lk; try { lk = await secP('login_link'); } catch (e) { return toast(e.message, true); }
 	const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#login=' + lk.token;
 	try { await loadQr(); } catch (e) { return toast(e.message, true); }
-	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>添加新手机</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 12px">用新手机的相机扫码 打开后直接登录面板 无需粘贴登录地址${lk.pw ? '<br>路由器已开启「登录验证后台密码」 新手机打开后还需要输入一次后台密码' : ''}</p>
 	<div class="qrbox blur">${qrSvg(url)}<span>点按显示二维码</span></div>
 	<div class="notice w" style="margin-top:12px">扫描后即获得路由器的全部权限<br>仅供自己或家人的手机扫描 扫描后请关闭 不要截图或发给别人</div>
@@ -10349,7 +10315,7 @@ async function updSheet(forced) {
 		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
 			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
 			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>暂不更新 剩余 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>重试</button>';
-		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm" data-v="close">关闭</button>'}</div>
+		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm lqx" data-v="close">关闭</button>'}</div>
 		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
 		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
 		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
@@ -10363,7 +10329,7 @@ async function updSheet(forced) {
 			const lt = m.querySelector('.cfoot [data-v="close"]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true)); }, { compact: true });
 		return;
 	}
-	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="kv"><span>当前版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（无版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
 	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
 	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
@@ -11051,7 +11017,7 @@ function filesLabel(f) { const e = $('repairState'); if (e) e.textContent = f &&
 async function repairSheet() {
 	const f = await filesGet();
 	const row = (x) => `<div class="kv"><span style="word-break:break-all;min-width:0;flex:1 1 auto">${esc(x.f)}</span><b style="flex:none;white-space:nowrap">${x.w === 'missing' ? '已删除' : '已修改'}</b></div>`;
-	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>修复面板</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	${f.n ? `<p class="muted" style="margin:0 0 8px">面板程序被修改 ${f.n} 个${f.at ? ' · ' + esc(ago(f.at * 1000)) + '检查' : ''}</p><section class="card">${f.files.map(row).join('')}</section>` : `<p class="muted" style="margin:0 0 8px">${f.at ? '面板程序均为原版' : '未核对 路由器每小时检查一次'}</p>`}
 	${f.kept && f.kept.length ? `<div class="notice" style="margin-top:12px;text-align:left">已保存的修改 ${f.kept.length} 个${f.kat ? '（' + esc(f.kat) + '）' : ''} /etc/claude-mcp/modified/</div>` : ''}
 	<div class="btngrid" style="margin:14px 0 0"><button class="btn primary" data-go>修复面板</button></div>`,
@@ -11111,7 +11077,7 @@ async function rotateKey() {
 	try { r = await secP('rotate_key', { confirm: 'ROTATE' }, 30000); } catch (e) { return toast(e.message, true); }
 	// 6.0：手机用的是自己的钥匙，更换登录密钥不影响这台手机，新密钥也不存在手机上
 	const login = location.origin + '/cgi-bin/mcp/' + r.token;
-	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>已更换密钥</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">旧的登录地址已失效 新的登录地址点按显示</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(login)}<span>点按显示</span></div>
 	${r.selfcloud ? '<div class="notice w" style="margin-top:12px">自建完整版还需要将 Cloudflare Worker 的密钥 <b>PANEL_TOKEN</b> 更换为新的登录密钥（地址最后一段） 否则推送和云端备份无法连接</div>' : ''}
@@ -11268,7 +11234,7 @@ const codeFocus = (root) => setTimeout(() => { const i = root.querySelector('[da
 function needSudo(why) {
 	if (sudoOn()) return Promise.resolve(SUDO.tok);
 	const email = (ME && ME.me && ME.me.email) || '';
-	return modal(`<div class="sheethead"><h3>请先验证身份</h3><button class="btn sm" data-v="close">关闭</button></div>
+	return modal(`<div class="sheethead"><h3>请先验证身份</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 12px;line-height:1.7">${esc(why || '请先验证身份')}<br>${tfOn() ? '输入验证器 App 上的 6 位数字 或发送验证码到官网账号邮箱' : '发送验证码到官网账号邮箱后输入'} 10 分钟内无需再次输入</p>
 	<div data-cwrap>${codeHtml(email)}</div>`,
 	(m, close) => {
@@ -11557,7 +11523,7 @@ function mpPermBind(m) {
 	};
 }
 async function mpJoin() {
-	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>添加家人</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px;line-height:1.7">生成加入码（24 小时内有效 只能使用一次）发给家人<br>他注册官网账号并用加入码加入后 可从官网打开面板</p>
 	<label class="lglabel" style="margin-top:0">对他的称呼</label><input class="input" data-n maxlength="20" placeholder="如 爸爸、小明">
 	<label class="lglabel">权限</label>${mpPermForm(TPLS.family[1], 0)}
@@ -11570,7 +11536,7 @@ async function mpJoin() {
 	let r; try { r = await famSudo('join_create', v, '添加家人'); } catch (e) { return toast(e.message, true); }
 	if (!r) return;
 	try { await loadQr(); } catch (e) {}
-	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm" data-v="close">关闭</button></div>
+	await modal(`<div class="sheethead"><h3>加入码</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="paircode">${esc(r.code.slice(0, 4) + ' ' + r.code.slice(4))}</div>
 	${window.qrcode ? `<div class="qrbox">${qrSvg(r.link)}</div>` : ''}
 	<p class="muted" style="margin:10px 0 0;line-height:1.7;font-size:13.5px">让家人用手机扫码或打开链接 注册或登录官网账号后确认加入<br>也可在官网「我的路由器 → 添加路由器 → 加入家人」中输入加入码<br>24 小时内有效 只能使用一次</p>
@@ -11582,7 +11548,7 @@ async function mpSub(uid) {
 	// 6.0 第 69 项（用户 11/25）：一键让他名下所有设备不走代理（以后认领的也跟着）；能按设备分流的插件都能做（11/28 加了 PassWall 等）
 	let sp = null;
 	if (pxShow({ px: 'split' })) { try { sp = await P('split_get'); } catch (e) {} }
-	const v = await modal(`<div class="sheethead"><h3>${esc(meName(x))}</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const v = await modal(`<div class="sheethead"><h3>${esc(meName(x))}</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">${esc(x.email || '')} · ${esc(ymd(x.at))} 加入${x.off ? ' · <b>已停用</b>' : ''}</p>
 	${sp && sp.kind && !(sp.cap && (sp.cap.need || sp.cap.dev === false)) ? `<label class="fld row" style="margin-bottom:8px"><div class="lb"><b>他的设备都不走代理</b></div><label class="sw"><input type="checkbox" data-fmbl${sp.fam && sp.fam[uid] ? ' checked' : ''} aria-label="他的设备都不走代理"><i></i></label></label>` : ''}
 	${mpPermForm(x.perms || [], x.exp, x.us)}
@@ -11614,7 +11580,7 @@ async function mpSub(uid) {
 async function mpTransfer(uid) {
 	const L = (MP.mem && MP.mem.subs) || [];
 	if (!uid) {
-		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm" data-v="close">关闭</button></div>
+		uid = await modal(`<div class="sheethead"><h3>转让主账号</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 		<p class="muted" style="margin:0 0 10px;line-height:1.7">选择一位家人作为主账号<br>转让后你变为子账号（权限「几乎全部」） 你的手机需要从官网重新打开面板</p>
 		${L.map((x) => `<button class="mp-fb mp-pick" data-v="${esc(x.uid)}"><div class="mp-acc">${avHtml(x, 'mp-av sm')}<div><b>${esc(meName(x))}</b><span>${esc(x.email || '')}</span></div></div><span class="muted">›</span></button>`).join('')}`);
 		if (!uid || uid === 'close') return;
@@ -11673,7 +11639,7 @@ async function svcSheet() {
 	const s = await svcLoad(true);
 	if (!s || !s.hosted) return toast('路由器不是托管版', true);
 	const left = s.exp ? Math.ceil((s.exp - Date.now()) / 86400e3) : null;
-	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>托管服务</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="kv"><span>到期时间</span><b>${s.exp == null ? '未查到' : !s.exp ? '不限期' : esc(ymd(s.exp)) + (left > 0 ? '（剩余 ' + left + ' 天）' : '（已到期）')}</b></div>
 	${s.exp ? `<p class="muted" style="font-size:13px;margin:10px 0 0;line-height:1.7">即将到期时 请在官网账号页点按「申请续期」 审核通过后自动续期 无需重装或更换码<br>有续期码时可在此输入</p>
 	<div class="btngrid" style="margin:12px 0 0"><button class="btn" data-code>输入续期码</button><a class="btn primary" href="${esc(s.hub + '/app')}" target="_blank" rel="noopener">申请续期</a></div>` : '<p class="muted" style="font-size:13px;margin:10px 0 0">路由器不限期 无需续期</p>'}`,
@@ -11708,7 +11674,7 @@ async function tabletUrlSheet() {
 	let r;
 	try { r = await secP('tablet_url'); } catch (e) { return toast(e.message, true); }
 	if (!r.url) return toast('路由器未开启云端监测 没有备用设备网址', true);
-	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>备用设备网址</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<p class="muted" style="margin:0 0 10px">填入备用设备的 MacroDroid 每分钟访问一次 步骤见「断线记录 → 设置备用设备」</p>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url)}<span>点按显示</span></div>
 	<div class="notice w" style="margin-top:12px">请勿发给别人 否则断电断网的判断可能不准确</div>
@@ -11809,7 +11775,7 @@ async function ckeySheet() {
 	try { r = await secP('ckey_info'); } catch (e) { return toast(e.message, true); }
 	if (!r.ai) return toast('路由器安装的是纯面板版 没有 AI 连接器', true);
 	const want = AIC.want, wa = want && aicByK(want); AIC.want = null; // 从「AI 助手 → 接入 AI」来的：要复制的是哪种
-	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>AI 连接器地址</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:13px/1.5 ui-monospace,monospace;padding:14px;text-align:left">${esc(r.url || '（暂无网址）')}<span>点按显示</span></div>
 	<div class="btngrid" style="margin:10px 0 0"><button class="btn sm${wa?.cmd ? ' primary' : ''}" type="button" data-ccmd>复制 ${want === 'kimi' ? 'Kimi' : 'Claude'} Code 命令</button><button class="btn sm${wa?.json ? ' primary' : ''}" type="button" data-cjson>复制 JSON 配置</button></div>
 	<button class="btn sm" type="button" data-howto style="width:100%;margin-top:8px">如何添加到 Claude、豆包、千问等 AI</button>
@@ -11844,7 +11810,7 @@ async function pppSheet() {
 	try { r = await secP('wan_secret'); } catch (e) { return toast(e.message, true); }
 	if (!r.pppoe) { store.set('rp_ppp', '0'); if (MP.sec) mpDraw(); else mpLocalDraw(); return toast('路由器不是宽带拨号上网'); }
 	store.set('rp_ppp', '1');
-	modal(`<div class="sheethead"><h3>宽带账号和密码</h3><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><h3>宽带账号和密码</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<dl class="mp-kv"><dt>账号</dt><dd class="mono" style="word-break:break-all">${esc(r.user || '—')}</dd></dl>
 	<div class="qrbox blur keybox" style="word-break:break-all;font:14px/1.5 ui-monospace,monospace;padding:14px;text-align:left;margin-top:10px">${esc(r.pw || '（未设置密码）')}<span>点按显示密码</span></div>
 	<div class="btngrid three" style="margin:12px 0 0"><button class="btn" data-cu>复制账号</button><button class="btn" data-cp>复制密码</button><button class="btn primary" data-v="close">完成</button></div>`,
@@ -11855,7 +11821,7 @@ async function pppSheet() {
 	});
 }
 function hubBind() {
-	modal(`<div class="sheethead"><h3>绑定到账号</h3><button class="btn sm" data-v="close">关闭</button></div><div data-hb><div class="muted" style="padding:20px 0;text-align:center">正在获取配对码…</div></div>`, (m) => {
+	modal(`<div class="sheethead"><h3>绑定到账号</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-hb><div class="muted" style="padding:20px 0;text-align:center">正在获取配对码…</div></div>`, (m) => {
 		const box = m.querySelector('[data-hb]');
 		const draw = async () => {
 			try {
@@ -11959,7 +11925,7 @@ async function compatSheet() {
 			draw(m); compatLabel(r);
 		}));
 	};
-	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm" data-v="close">关闭</button></div><div data-body></div>
+	modal(`<div class="sheethead"><h3>帮助改进、尝鲜</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-body></div>
 	<p class="muted" style="font-size:12.5px;margin:12px 0 0"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p>`, (m) => {
 		const box = m.querySelector('[data-body]');
 		const ld = () => { box.innerHTML = skRow().repeat(3); P('compat_info', { refresh: true }, 40000).then((x) => { r = x; if (m.isConnected) draw(m); }, (e) => { if (m.isConnected) box.innerHTML = `<div class="empty">${esc(e.message)}<div style="margin-top:10px"><button class="btn sm" data-cretry>重试</button></div></div>`; }); };
@@ -12290,7 +12256,7 @@ const usSk = () => `<div class="skel"><div class="usstat"><div><b class="sk">0 �
 async function usOpen(mac) {
 	const d0 = ((US.d && US.d.devs) || []).find((x) => x.mac === mac) || { name: mac };
 	let mm = null, gone = false;
-	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
+	modal(`<div class="sheethead"><h3 class="ell">${esc(d0.name || mac)}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="usbody">${usSk()}</div>`, (m) => {
 		mm = m; m.dataset.hold = '1'; // 内容很长时停在 64% 屏高，往上拖再展开（跟快捷操作换节点一样）
 		m.addEventListener('click', (e) => { if (e.target.closest('[data-usretry]')) { m.querySelector('.usbody').innerHTML = usSk(); fill(); } });
 	}).then(() => { gone = true; });
@@ -13390,7 +13356,7 @@ function aicSteps(a) {
 }
 function aicSheet(k) {
 	const a = aicByK(k), what = a.cmd ? '命令' : a.json ? '配置' : '地址';
-	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><div class="aishd">${aicMono(a)}<div><h3>${esc(a.n)}</h3><span class="muted">${esc(a.tag)}</span></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 		${aicSteps(a)}
 		<div class="aiacts"><button class="btn primary" data-go>复制${what}</button>${k === 'claude' ? '<button class="btn" type="button" data-cl>带入问题打开</button>' : ''}${a.open ? `<a class="btn" href="${esc(a.open[1])}" target="_blank" rel="noopener">${esc(a.open[0])}</a>` : ''}</div>`,
 	(m, close) => {
@@ -14116,7 +14082,7 @@ function axKeyH() {
 }
 function axKey(v) {
 	if (v) AX.pv = v; AX.need = false;
-	modal(`<div class="sheethead"><h3>输入 API Key</h3><button class="btn sm" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
+	modal(`<div class="sheethead"><h3>输入 API Key</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-ks>${axKeyH()}</div>`, (m, close) => {
 		const k = m.querySelector('[data-ks]'), bind = () => { k.querySelector('.axf').onsubmit = (e) => { e.preventDefault(); if (!axSwap(k, bind)) axSave(k.querySelector('.axf'), close); }; k.querySelector('[data-f="key"]').addEventListener('input', () => axSwap(k, bind)); };
 		k.addEventListener('click', (e) => {
 			const p = e.target.closest('[data-pv]'), y = e.target.closest('[data-eye]');
@@ -14154,7 +14120,7 @@ async function axGpt() {
 	if (AX.gpt || document.querySelector('.modal [data-gpt]')) return; AX.gpt = true;
 	let r = null; try { await busy(null, async () => { r = await axSec('aic_gpt_start', {}, 20000, '登录 ChatGPT 账号'); }); } finally { AX.gpt = false; }
 	if (!r) return;
-	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>ChatGPT 账号登录</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead" data-gpt><div class="aishd">${axMono('gpt')}<div><h3>ChatGPT 账号登录</h3></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<ol class="aisteps"><li><span class="ainum">1</span><div><b>登录 OpenAI 并同意授权</b><span class="muted">需要 Plus 或 Pro 会员 免费账号不可用<br>密码仅在 OpenAI 的网站上输入 面板无法查看</span><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-go>打开登录页</a></div></li>
 	<li><span class="ainum">2</span><div><b>最后会跳转到一个无法打开的页面</b><span class="muted">这表示登录成功 网址开头是 http://127.0.0.1:1455</span></div></li>
 	<li><span class="ainum">3</span><div><b>复制地址栏中的完整网址 粘贴到这里</b><textarea class="input axurl" data-u rows="3" autocapitalize="off" spellcheck="false" placeholder="http://127.0.0.1:1455/auth/callback?code=…" aria-label="粘贴网址"></textarea><button class="btn" type="button" data-ok>连接</button></div></li></ol>
@@ -14172,7 +14138,7 @@ async function axGpt() {
 // 用 Claude 打开：带着写好的问题跳到 Claude（用自己的账号和连接器，回答在 Claude 里看）
 function axClaude() {
 	const t0 = AX.draft.trim();
-	modal(`<div class="sheethead"><div class="aishd">${axMono('claude')}<div><h3>用 Claude 打开</h3></div></div><button class="btn sm" data-v="close">关闭</button></div>
+	modal(`<div class="sheethead"><div class="aishd">${axMono('claude')}<div><h3>用 Claude 打开</h3></div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<textarea class="input axurl" data-t rows="3" placeholder="输入问题" aria-label="要问的">${esc(t0)}</textarea>
 	<div class="aiacts"><button class="btn primary" type="button" data-go>打开 Claude</button><button class="btn" type="button" data-aic>如何接入 Claude</button></div>
 	<div class="notice" style="margin-top:12px">使用你的 Claude 账号 需要先添加 AI 连接器<br>问题会自动带入 未带入时请长按粘贴</div>`,
@@ -14201,7 +14167,7 @@ async function axEff(x) {
 async function axModel(v) {
 	let l = [], err = ''; try { await busy(null, async () => { l = (await P('aic_models', { v }, 40000)).l || []; }); } catch (e) { err = e.message; }
 	const cur = (AX.d.list.find((y) => y.v === v) || {}).model;
-	const m = await modal(`<div class="sheethead"><h3>更换模型</h3><button class="btn sm" data-v="close">关闭</button></div>
+	const m = await modal(`<div class="sheethead"><h3>更换模型</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
 	<form class="axmf"><input class="input" data-q autocapitalize="off" spellcheck="false" placeholder="${l.length ? '搜索或输入模型名' : '手动输入模型名'}" aria-label="模型名"><button class="btn" type="submit" data-ok>使用</button></form><div class="mgrp"><div class="mlist" data-l></div></div>`,
 	(m, close) => {
 		const q = m.querySelector('[data-q]'), box = m.querySelector('[data-l]'), dr = () => { const s = q.value.trim().toLowerCase(), r = l.filter((x) => x.toLowerCase().includes(s)).slice(0, 80); m.querySelector('[data-ok]').hidden = !s || r.includes(q.value.trim()); box.innerHTML = r.map((x) => `<button class="mact" type="button" data-m="${esc(x)}"><i>${axSvg(x === cur ? 'ok' : '<circle cx="12" cy="12" r="8"/>', x === cur ? 2.6 : 2)}</i><span><b>${esc(x)}</b></span></button>`).join(''); };
@@ -14221,7 +14187,7 @@ async function axCap() {
 	if (/^c\d+$/.test(v || '')) await busy(null, async () => { AX.d = await P('aic_use', { cap: +v.slice(1) }, 20000); axDraw(); toast('已修改'); });
 }
 function axMode() {
-	return modal(`<div class="sheethead"><h3>AI 的权限</h3><button class="btn sm" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
+	return modal(`<div class="sheethead"><h3>AI 的权限</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="aimodes" data-ms>${axModesH()}</div>${axCon() ? '<div class="notice" style="margin-top:12px">AI 连接器也用这个设置</div>' : ''}<div data-al></div>`,
 	(m) => {
 		const box = m.querySelector('[data-ms]');
 		box.onclick = async (e) => {
@@ -15819,7 +15785,7 @@ const kyTmN = (t) => (!t || t.inf ? '一直停止' : t.min ? (t.min % 60 ? t.min
 const kyActS = (a) => [a.dev && kyNs(a.dev), a.i === 'pause' ? kyTmN(a.t) : a.i === 'guest' ? (a.t ? (a.t.inf ? '一直开启' : kyTmN(a.t)) : '每次询问') : '', a.rate ? a.rate.v + ' Mbps' : '', a.node, a.mode ? MODE[a.mode] : ''].filter(Boolean).join(' ');
 async function kySave(x) { const me = KY.cfg.me; KY.cfg = await P('kg_set', { say: x }); KY.cfg.me = me; toast('教会了 说「' + x.say[0] + '」'); }
 async function kyPickDevs(sel) {
-	const s = new Set(sel || []); return modal(`<div class="sheethead"><h3>选择设备</h3><button class="btn sm" data-v="close">关闭</button></div><div class="mlist" data-l>${KY.devs.map((d) => `<button type="button" class="mact" data-m="${esc(d.mac)}"><i>${dvSvg(devKind(d))}</i><span><b class="ell">${esc(d.name || d.ip)}</b></span><em class="kyck${s.has(d.mac) ? ' on' : ''}">${axSvg('ok', 3)}</em></button>`).join('') || '<div class="empty">未读取到设备</div>'}</div><div class="cfoot"><button class="btn primary" type="button" data-ok style="width:100%">已选择</button></div>`,
+	const s = new Set(sel || []); return modal(`<div class="sheethead"><h3>选择设备</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div class="mlist" data-l>${KY.devs.map((d) => `<button type="button" class="mact" data-m="${esc(d.mac)}"><i>${dvSvg(devKind(d))}</i><span><b class="ell">${esc(d.name || d.ip)}</b></span><em class="kyck${s.has(d.mac) ? ' on' : ''}">${axSvg('ok', 3)}</em></button>`).join('') || '<div class="empty">未读取到设备</div>'}</div><div class="cfoot"><button class="btn primary" type="button" data-ok style="width:100%">已选择</button></div>`,
 	(m, close) => { m.querySelector('[data-l]').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m; if (s.has(k)) s.delete(k); else s.add(k); b.querySelector('.kyck').classList.toggle('on', s.has(k)); }; m.querySelector('[data-ok]').onclick = () => (s.size ? close({ l: [...s] }) : toast('至少选一台')); }).then((v) => (v && v.l) || null);
 }
 async function kyPart(a, k) { // 改一件事里的一样：回 true = 改了
@@ -15847,7 +15813,7 @@ function kyTeach(x0) {
 		<section class="card list kyc" data-key="more"><button class="file" type="button" data-more><div><b class="kybl">添加一件事</b></div><span class="muted">＋</span></button></section>
 		<h4 class="kyh4">说法</h4><section class="card list kyc" data-key="say">${X.say.map((s, i) => `<div class="kyar" data-key="${esc(s)}"><span class="ell">${esc(s)}</span><button type="button" class="btn sm" data-rs="${i}">删除</button></div>`).join('')}<form class="kysf"><input class="input" data-s maxlength="28" placeholder="${X.say.length ? '添加一种说法' : '要说的话 如 我要睡了'}" aria-label="要说的话"><button class="btn sm" type="submit">加上</button></form></section>
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-try>测试</button><button class="btn primary" type="button" data-save>保存</button></div>${X.id ? '<button class="btn danger" type="button" data-del style="width:100%;margin-top:10px">删除这句</button>' : ''}`;
-	return modal(`<div class="sheethead"><h3 class="ell" data-t></h3><button class="btn sm" data-v="close">关闭</button></div><div data-q><input class="input" data-find placeholder="搜索动作" autocomplete="off" aria-label="搜索动作"></div><div data-b></div>`, (m, close) => {
+	return modal(`<div class="sheethead"><h3 class="ell" data-t></h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-q><input class="input" data-find placeholder="搜索动作" autocomplete="off" aria-label="搜索动作"></div><div data-b></div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'), Q = m.querySelector('[data-q]'), dr = (sw) => { m.querySelector('[data-t]').textContent = X.say[0] || (v === 'pick' ? '听到后执行' : '添加新句子'); Q.classList.toggle('hidden', v !== 'pick'); const fn = () => { B0.innerHTML = v === 'pick' ? pickH() : editH(); }; if (sw) { fn(); axIn(B0); } else fn(); };
 		const add = async (a) => { X.acts.push(a); for (const k of KY_NEED[a.i] || []) if (k !== 't' && !(await kyPart(a, k))) break; v = 'edit'; dr(1); };
 		const flush = () => { const i = m.querySelector('[data-s]'), s = i && i.value.trim(); if (s && !X.say.includes(s)) X.say.push(s); }, miss = () => X.acts.findIndex((a) => (KY_NEED[a.i] || []).some((k) => k !== 't' && !(k === 'dev' ? (a.dev || []).length : a[k])));
@@ -15871,7 +15837,7 @@ function kyTeach(x0) {
 // 自己写的命令：只有主账号；加、改、关掉「每次先问」都要确认本人；还原到别的路由器要重新加
 async function kyCmd(id) {
 	const c = (KY.cfg.cmds || {})[id] || { n: '', c: '', ask: true };
-	const v = await modal(`<div class="sheethead"><h3>${id ? '修改命令' : '自定义命令'}</h3><button class="btn sm" data-v="close">关闭</button></div><label class="axl">名字</label><input class="input" data-n maxlength="13" value="${esc(c.n)}" placeholder="如 重启打印服务"><label class="axl">命令</label><textarea class="input axurl" data-c rows="4" maxlength="2000" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/etc/init.d/…">${esc(c.c)}</textarea>
+	const v = await modal(`<div class="sheethead"><h3>${id ? '修改命令' : '自定义命令'}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><label class="axl">名字</label><input class="input" data-n maxlength="13" value="${esc(c.n)}" placeholder="如 重启打印服务"><label class="axl">命令</label><textarea class="input axurl" data-c rows="4" maxlength="2000" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/etc/init.d/…">${esc(c.c)}</textarea>
 		<label class="kyck1"><b>每次询问</b><span class="sw"><input type="checkbox" data-a${c.ask !== false ? ' checked' : ''} aria-label="每次询问"><i></i></span></label><div class="notice w" style="margin-top:12px">命令以最高权限运行 错误的命令可能导致断网或系统损坏<br>仅限主账号使用 家人和 AI 不能使用 最长运行 60 秒</div>
 		<div class="btngrid" style="margin:14px 0 0">${id ? '<button class="btn danger" type="button" data-del>删除</button>' : '<button class="btn" type="button" data-v="close">取消</button>'}<button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
 		const send = (b, x) => busy(b, async () => { const r = await axSec('kg_set', { cmd: x }, 20000, '自定义命令'); if (!r) return; const me = KY.cfg.me; KY.cfg = Object.assign(r, { me }); close({ id: x.del ? '' : r.cid }); toast(x.del ? '已删除' : '已保存'); if (KY.setDraw) KY.setDraw(); }, false);
@@ -15892,7 +15858,7 @@ function kySet() {
 		<h4 class="kyh4">自定义的话</h4><section class="card list kyc" data-key="say">${kySayRows()}</section>
 		${own && Object.keys(c.cmds || {}).length ? `<h4 class="kyh4">自定义命令</h4><section class="card list kyc" data-key="cmds">${kyCmdRows()}</section>` : ''}
 		${own ? `<h4 class="kyh4">未听懂时</h4><section class="card list kyc"><button class="file" type="button" data-s="ai"><div><b>交给</b></div><span class="muted ell">${esc(cur && c.ai !== false ? cur.n : cur ? '不交给 AI' : '未接入')} ›</span></button></section>` : ''}<button class="btn" type="button" data-s="help" style="width:100%;margin-top:14px">可以说什么</button>`; };
-	return modal(`<div class="sheethead"><h3>かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
+	return modal(`<div class="sheethead"><h3>かぐや</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); kyFace(); };
 		B0.onclick = async (e) => {
 			const t = e.target.closest('button'); if (!t) return; const d = t.dataset, s = d.s;
@@ -15913,7 +15879,7 @@ function kyAiSheet(sub) { // sub：从「设置」里点进来的，只留用哪
 		${sub ? '' : `<section class="card list kyc"><button class="file" type="button" data-k="mode"><div><b>AI 的权限</b></div><span class="muted">${esc(axModeT(d.mode))} ›</span></button><button class="file" type="button" data-k="cap"><div><b>每日上限</b></div><span class="muted">${d.cap ? axWan(d.cap) + ' token' : '不限'} ›</span></button>${axCon() ? '<button class="file" type="button" data-k="claude"><div><b>用 Claude 打开</b></div><span class="muted">›</span></button>' : ''}</section>`}`;
 	};
 	const set = async (a) => { const me = KY.cfg.me; KY.cfg = Object.assign(await P('kg_set', a), { me }); };
-	return modal(`<div class="sheethead"><h3>${sub ? '选择服务' : '未听懂时交给'}</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
+	return modal(`<div class="sheethead"><h3>${sub ? '选择服务' : '未听懂时交给'}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'), dr = () => { if (B0.isConnected) B0.innerHTML = h(); axDraw(); };
 		B0.addEventListener('change', (e) => { if ('first' in e.target.dataset) { const v = e.target.checked; set({ first: v }).then(dr, (x) => { e.target.checked = !v; toast(x.message, true); }); } });
 		B0.addEventListener('click', async (e) => {
@@ -15971,7 +15937,7 @@ function kiAsk() {
 const KI_T = (x) => (x.k === 'lost' ? '未听懂' : '识别为 ' + (x.a || '其他') + (x.k === 'undo' ? ' 已撤回' : '')) + (x.w ? ' 实际要做 ' + x.w : '');
 // 设置里点进来的那张
 function ksImp() {
-	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发送未听懂和做错的内容</b><span class="muted">先移除设备名、IP、密码和网址 不包含账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发送未听懂和做错的内容"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {
+	return modal(`<div class="sheethead"><h3>帮助改进かぐや</h3><button class="btn sm lqx" data-v="close">关闭</button></div><section class="card list kyc kset"><div class="ksrow"><div><b>发送未听懂和做错的内容</b><span class="muted">先移除设备名、IP、密码和网址 不包含账号</span></div><label class="sw"><input type="checkbox" data-on${KI.on === true ? ' checked' : ''} aria-label="发送未听懂和做错的内容"><i></i></label></div></section><div data-l><div class="axsk skel" aria-hidden="true"><i></i><i></i></div></div>`, (m) => {
 		const L = m.querySelector('[data-l]'), put = (h) => axGrowBox(L, () => { L.innerHTML = h; axIn(L); }), i = m.querySelector('[data-on]');
 		const draw = async () => { try { const r = await P('kimp_list', {}, 30000); put(r.l.length ? `<h4 class="kyh4">已发送</h4><section class="card list kyc">${r.l.map((x) => `<div class="kimr"><b>${esc(x.q)}</b><span class="muted">${esc(KI_T(x))} · ${esc(ago(x.at))}</span></div>`).join('')}</section><button class="btn danger kimd" type="button" data-del>全部删除</button>` : '<div class="empty">未发送过</div>'); } catch (e) { put(`<div class="empty">读取失败 ${esc(e.message)}</div>`); } };
 		i.onchange = () => busy(null, async () => { try { await kiSet(i.checked); } catch (e) { i.checked = !i.checked; throw e; } }); draw();
@@ -16015,7 +15981,7 @@ function ksSet() {
 }
 // 教过的话、写过的命令：点一条去改，最下面加新的
 function ksList(t, h, on) {
-	const was = KY.setDraw; return modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => { const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); if (was) was(); }; B0.onclick = (e) => { const b = e.target.closest('button'); if (b) on(b.dataset, close); }; }).then(() => { KY.setDraw = was; });
+	const was = KY.setDraw; return modal(`<div class="sheethead"><h3>${t}</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-b>${h()}</div>`, (m, close) => { const B0 = m.querySelector('[data-b]'); KY.setDraw = () => { if (B0.isConnected) B0.innerHTML = h(); if (was) was(); }; B0.onclick = (e) => { const b = e.target.closest('button'); if (b) on(b.dataset, close); }; }).then(() => { KY.setDraw = was; });
 }
 function ksSay(up) {
 	const own = axOwn(); return ksList('自定义的句子', () => `<section class="card list kyc" data-key="ks-say">${kySayRows()}</section>`, (d, close) => { if (d.r) { close(null); up(null); return kyRun(KY.cfg.say.find((x) => x.id === d.r).acts); } if (own) kyTeach(d.e ? KY.cfg.say.find((x) => x.id === d.e) : {}); });
@@ -16023,7 +15989,7 @@ function ksSay(up) {
 const ksCmds = () => ksList('自定义命令', () => `<section class="card list kyc" data-key="ks-cmds">${kyCmdRows()}<button class="file" type="button"><div><b class="kybl">新建</b></div><span class="muted">＋</span></button></section>`, (d) => kyCmd(d.c));
 // 说话口气：自己写一句，最多 200 个字；只管怎么说话，不能代替「允许」（50-aichat.uc 的 aic_sys）
 function ksTone() {
-	const n = (s) => [...s].length; return modal(`<div class="sheethead"><h3>说话口气</h3><button class="btn sm" data-v="close">关闭</button></div><textarea class="kstx" data-t placeholder="如 叫我老板 不用列表" aria-label="说话口气">${esc((AX.d || {}).tone || '')}</textarea><p class="muted kstn" data-n></p><div class="btngrid" style="margin:12px 0 0"><button class="btn" type="button" data-v="close">取消</button><button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
+	const n = (s) => [...s].length; return modal(`<div class="sheethead"><h3>说话口气</h3><button class="btn sm lqx" data-v="close">关闭</button></div><textarea class="kstx" data-t placeholder="如 叫我老板 不用列表" aria-label="说话口气">${esc((AX.d || {}).tone || '')}</textarea><p class="muted kstn" data-n></p><div class="btngrid" style="margin:12px 0 0"><button class="btn" type="button" data-v="close">取消</button><button class="btn primary" type="button" data-ok>保存</button></div>`, (m, close) => {
 		const t = m.querySelector('[data-t]'), c = m.querySelector('[data-n]'), up = () => { if (n(t.value) > 200) t.value = [...t.value].slice(0, 200).join(''); c.textContent = n(t.value) + ' / 200'; }; t.oninput = up; up();
 		m.querySelector('[data-ok]').onclick = (e) => busy(e.currentTarget, async () => { const v = t.value.trim(); AX.d = await P('aic_use', { tone: v }, 20000); close('ok'); toast(v ? '已保存 下一句开始生效' : '恢复默认'); });
 	});
@@ -16239,7 +16205,7 @@ async function tkHist() {
 	tkGrab(); const cur = () => AX.cid || TK.c, foot = TK.on ? '云端加密保存 保留 30 天' : TK.on == null ? '' : tkKeep() ? '仅保存在这台手机' : '关闭页面后清除';
 	const draw = () => tkList().map((x) => `<div class="axh" data-k="${esc(x.id)}"><button class="file" type="button" data-o="${esc(x.id)}"><div><b class="ell">${esc(x.t || '图片')}</b><span class="muted">${esc(ago(x.at * 1000))}${x.id === cur() ? ' · 当前对话' : ''}</span></div></button><button class="btn sm" type="button" data-d="${esc(x.id)}">删除</button></div>`).join('') + (tkMore() ? '<button class="btn axmr" type="button" data-more>更早的</button>' : '') || '<div class="empty">暂无对话</div>';
 	if (axOwn()) try { AX.d = await P('aic_get', {}, 20000); } catch (e) {}
-	modal(`<div class="sheethead"><h3>历史对话</h3><button class="btn sm" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
+	modal(`<div class="sheethead"><h3>历史对话</h3><button class="btn sm lqx" data-v="close">关闭</button></div><div data-l>${draw()}</div>${foot ? `<p class="muted axhn">${foot}</p>` : ''}`, (m, close) => {
 		const L = m.querySelector('[data-l]'); L.onclick = (e) => {
 			const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]'), mr = e.target.closest('[data-more]');
 			if (mr) return busy(mr, async () => { await tkOld(tkMore()); L.innerHTML = draw(); });
@@ -17178,7 +17144,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 	['pointerup', 'keydown', 'touchend'].forEach((t) => addEventListener(t, arm, true));
 	new MutationObserver((ms) => ms.forEach((r) => {
 		r.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal') && !n.classList.contains('closing')) hsOpen(n); });
-		r.removedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal')) hsShut(n); });
+		r.removedNodes.forEach((n) => { if (n.classList && n.classList.contains('modal')) { hsShut(n); lqGone(n); } });
 	})).observe(document.body, { childList: true });
 	addEventListener('popstate', (e) => {
 		if (HS.skip > 0) { HS.skip--; HS.cur = hsS(); return; }
