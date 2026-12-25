@@ -52,7 +52,7 @@ for SH in sh "busybox sh"; do
 	# 没有定时任务目录；完整版但云端设置没了
 	# 老版 BusyBox 的 awk（OpenWrt 21.02 及更早），装了两个代理插件 给了 OLD_BUSYBOX（冒号隔开）就真的跑
 	for bb in $(printf '%s' "$OLD_BUSYBOX" | tr ':' ' '); do
-		mkroot; ln -sf "$bb" "$W/bin/awk"; printf '#!/bin/sh\necho "x x x OpenClash"; echo "x x x SSR Plus+"\n' > "$W/r/usr/sbin/cmcp-proxy"; run "$SH"; end; ok "$SH 老版 awk（$bb）：做到最后" $? "$(tail -n 2 "$W/out")"; grep -q '认出代理插件 OpenClash、SSR Plus+' "$W/out"; ok "$SH 老版 awk：认出两个代理插件" $?
+		mkroot; ln -sf "$bb" "$W/bin/awk"; printf '#!/bin/sh\necho "x x x OpenClash"; echo "x x x SSR Plus+"\n' > "$W/r/usr/sbin/cmcp-proxy"; run "$SH"; end; ok "$SH 老版 awk（$bb）：做到最后" $? "$(tail -n 2 "$W/out")"; grep -q '认出代理插件：OpenClash、SSR Plus+' "$W/out"; ok "$SH 老版 awk：认出两个代理插件" $?
 	done
 	mkroot; rm -rf "$W/r/etc/crontabs"; run "$SH"; end; ok "$SH 没有定时任务目录：自己建" $? "$(tail -n 2 "$W/out")"
 done
