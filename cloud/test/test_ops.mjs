@@ -12,7 +12,7 @@ const req = (method, url, body, headers = {}) => mod.default.fetch(new Request(u
 const api = (m, p, b, h) => req(m, 'https://panel.example' + p, b, h);
 const adm = (m, p, b, ip = '9.9.9.9') => api(m, '/api/admin' + p, b, { authorization: 'Bearer admin-key-1234567890', 'cf-connecting-ip': ip });
 const H = env.H.get('hub');
-let T = Date.now(); Date.now = () => T;
+let T = Math.floor((Date.now() + 8 * 3600e3) / 86400e3) * 86400e3 + 2 * 3600e3; Date.now = () => T; // 固定成当天上午 10 点：晚上 11 点多跑，时间往后拨会跨到第二天，按天的统计就分成两份
 
 /* ---------- 开一台托管路由器 ---------- */
 const inv = (await (await adm('POST', '/invites', { direct: true, max: 5 })).json()).invite.code;

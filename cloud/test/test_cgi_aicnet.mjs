@@ -137,7 +137,7 @@ try {
 
 	/* ---- 家里没有设备连上来：卡片 ---- */
 	await reset(); plan = [tool('uci_set', { operations: [{ op: 'set', key: 'wireless.w0.key', value: 'New-Pass-9988' }], reload: 'wireless' }), say('密码改好了。')];
-	r = await P('aic_send', { cid, text: '改密码' }); setTimeout(() => fs.writeFileSync(T + '/home', '0'), 600);
+	r = await P('aic_send', { cid, text: '改密码' }); const hm = setInterval(() => { if (fs.existsSync(AN + '/ok.home')) { clearInterval(hm); fs.writeFileSync(T + '/home', '0'); } }, 50); /* 路由器记下「原来有设备连着」以后才断；写死 0.6 秒的话，机器忙时会断在它记之前 */
 	r = await wait(cid, (z) => z.net && z.step?.name === '等待设备连接'); ok('对话页拿得到「是否保留」的卡片', r.net?.what === 'AI' && r.step?.name === '等待设备连接', [r.net, r.step]);
 	await P('net_confirm', { token: r.net?.token }); r = await done(cid); ok('点「保留」以后正常结束', r.l[r.l.length - 1].t === '密码改好了。' && /9988/.test(cf('wireless')), r.l.slice(-2));
 

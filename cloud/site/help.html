@@ -130,8 +130,9 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
   const hay = (it) => norm(it.q + ' ' + it.kw + ' ' + it.a.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'));
   function score(it, ws) {
     if (!ws.length) return 1;
-    const h = hay(it), hq = norm(it.q + ' ' + it.kw); let s = 0;
-    for (const g of ws) { const hit = g.find((w) => h.includes(w)); if (!hit) return 0; s += hq.includes(hit) ? 3 : 1; }
+    const h = hay(it), hq = norm(it.q), hk = norm(it.kw); let s = 0;
+    // 12/25 标题里有的排最前，再是关键词，最后是正文（以前标题和关键词一样，搜「wifi」会先出关键词里带 Wi-Fi 的）
+    for (const g of ws) { if (!g.some((w) => h.includes(w))) return 0; s += g.some((w) => hq.includes(w)) ? 4 : g.some((w) => hk.includes(w)) ? 3 : 1; }
     return s;
   }
   const mark = (text, ws) => { let t = esc(text); const all = [...new Set(ws.flat())].filter((w) => w.length > 0).sort((a, b) => b.length - a.length); for (const w of all) { const e = esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); t = t.replace(new RegExp('(' + e + ')(?![^<]*>)', 'gi'), '<mark>$1</mark>'); } return t; };
@@ -150,7 +151,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
     if (ws.length) {
       hits.sort((a, b) => b.s - a.s);
       cnt(hits.length ? '找到 ' + hits.length + ' 个相关问题' : '');
-      html = hits.length ? '<ul class="hp-list">' + hits.map((x, i) => itemHtml(x.it, ws, hits.length <= 3 && i === 0)).join('') + '</ul>'
+      html = hits.length ? '<ul class="hp-list">' + hits.map((x, i) => itemHtml(x.it, ws, i === 0 && (hits.length <= 3 || x.s > hits[1].s))).join('') + '</ul>'
         : '<div class="hp-none"><h2>没找到「' + esc(q) + '」相关的问题</h2><p>换个说法试试，比如少打几个字；或者直接发给开发者，下面有入口。</p></div>';
       clearTimeout(missT);
       if (!hits.length && norm(q).length >= 2) missT = setTimeout(() => { const v = norm(q); if (v === lastMiss) return; lastMiss = v; fetch('/api/help/miss', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: v }) }).catch(() => {}); }, 1500);

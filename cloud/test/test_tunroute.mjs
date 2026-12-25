@@ -76,7 +76,7 @@ try {
 	// ---- 关掉、没有 OpenClash、没有隧道 ----
 	fs.writeFileSync(ETC + '/off.tunroute', '1 面板关闭\n');
 	T += 60; step('--tunnel');
-	ok('自动处理里关掉：走着代理就切回直连', cur()?.via === 'direct' && /关掉/.test(cur()?.why || ''));
+	ok('自动处理里关掉：走着代理就切回直连', cur()?.via === 'direct' && /已关闭/.test(cur()?.why || ''));
 	for (let i = 0; i < 3; i++) { T += 1800; step('--tunnel', { CMCP_TR_FAKE: '200,60' }); }
 	ok('关掉以后：不再测、不再切', cur()?.via === 'direct' && !/cmcp-tunbypass/.test(runs()));
 	fs.rmSync(ETC + '/off.tunroute');
