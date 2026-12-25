@@ -5,7 +5,7 @@ import './nonet.mjs';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 const UC = process.env.UCODE;
 if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
@@ -101,7 +101,7 @@ for (const mode of ['ask', 'ro']) {
 	ok('单独 uci show network：照常，组网私钥打星号' + M, !isErr(r) && /network\.lan\.proto/.test(txt(r)) && !txt(r).includes(WG), txt(r));
 	r = await run('uci show wireless | grep key');
 	ok('Wi-Fi 密码不挡（用户 17:3x 定）' + M, !isErr(r) && txt(r).includes(WIFI), txt(r));
-	r = await run(`ps -o args -p ${proc.pid}`);
+	r = await run(spawnSync('sh', ['-c', 'ps -o args -p 1']).status ? 'ps -o args' : `ps -o args -p ${proc.pid}`); // 出厂的 BusyBox ps 没有 -p
 	ok('单独 ps：照常，命令行里的隧道密钥打星号' + M, !isErr(r) && /sleep 60/.test(txt(r)) && !txt(r).includes(TT) && !txt(r).includes(TT.slice(0, 20)), txt(r).split('\n').filter((l) => /sleep 60/.test(l)).join(' / '));
 	r = await run(`cat /proc/${proc.pid}/cmdline`);
 	ok('单独 cat /proc 命令行：照常（参数之间是 \\0），没有隧道密钥' + M, !isErr(r) && /^退出码 0/.test(txt(r)) && !leaks(txt(r)).length, JSON.stringify(txt(r)));
