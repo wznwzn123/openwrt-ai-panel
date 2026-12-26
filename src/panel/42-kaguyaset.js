@@ -9,7 +9,9 @@ async function kyRun(acts, b0) {
 			try {
 				if (KY.stop) { bad = true; break; }
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅限主账号使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
-				KY.act = a; if (!(await kyNeed(b, a)) || !(await kmHold(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
+				KY.act = a; const dn = await koDown(); if (!(await kyNeed(b, a))) { bad = true; break; }
+				if (dn && !/^(?:look|qr|weather|wiki)$/.test(a.i)) { if ((await koSay(b, a)) === false) { bad = true; break; } continue; } // 路由器离线：能做的等它恢复（42-kyoff.js）
+				if (!(await kmHold(b, a))) { bad = true; break; } try { if ((await KY_DO[a.i](b, a)) === false) { bad = true; break; } } catch (e) { if (!koOffErr(e)) throw e; KO.dn = Date.now(); koInit(); koFill(); if ((await koSay(b, a)) === false) { bad = true; break; } continue; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
 				kiRan(a); kmRan(a);
 				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
@@ -81,10 +83,11 @@ async function kyHear(text) {
 async function kyMeta(b, a, I, text) {
 	switch (a.i) {
 	case 'undo': {
+		if (await koStop(b)) return;
 		const l = KY.did.filter((x) => !x.off && (!a.of || x.i === a.of || KG_I[x.i].p === KG_I[a.of].p) && (!a.dev || (x.dev || []).some((m) => a.dev.includes(m)))); if (!l.length) return kyTx(b, KY.did.length ? '没有能撤回的了' : '还没做过能撤回的事');
 		const t = a.all ? l : l.slice(0, 1); try { for (const x of t) await kyDo(b, '正在撤回', () => kyUndo(x)); kyCard(b, t.map((x) => ({ ok: 1, t: x.n, s: '已撤回' }))); } catch (e) { kyErr(b, '没撤回：' + e.message); } return;
 	}
-	case 'stop': case 'no': return kyTx(b, '好');
+	case 'stop': case 'no': if (await koStop(b)) return; return kyTx(b, '好');
 	case 'keep': return kyTx(b, '好，不动');
 	case 'yes': return kyTx(b, '嗯？要做什么直接说');
 	case 'redo': return KY.redo ? kyRun([KY.redo], b) : kyTx(b, '还没做过能再来一次的');

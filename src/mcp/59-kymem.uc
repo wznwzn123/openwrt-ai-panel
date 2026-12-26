@@ -34,7 +34,7 @@ function km_mark(x) { let o = {}, n = 0; if (type(x) == 'object') for (let k in 
 function km_clean(d) {
 	let V = tk_secs(), l = [], z = 0;
 	for (let x in type(d?.l) == 'array' ? slice(d.l, 0, 400) : []) { let o = km_one(x, V); if (!o) continue; z += length(sprintf('%J', o)) + 1; if (z > KM_BIG || length(l) >= KM_MAX) break; push(l, o); }
-	return { mem: 1, l, off: filter(['mem', 'chk', 'tip'], (k) => type(d?.off) == 'array' && index(d.off, k) >= 0), ig: km_mark(d?.ig), no: km_mark(d?.no), tip: km_t(d?.tip) };
+	return { mem: 1, l, off: filter(['mem', 'chk', 'tip', 'off'], (k) => type(d?.off) == 'array' && index(d.off, k) >= 0), ig: km_mark(d?.ig), no: km_mark(d?.no), tip: km_t(d?.tip) };
 }
 function km_open(uid, b, dir) { // 解不开的（钥匙换过了、被换成别的密文）当成没有
 	if (!length(b ?? '')) return null; writefile(dir + '/0.e', b64dec('' + b) ?? '');

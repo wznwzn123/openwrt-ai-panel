@@ -280,6 +280,7 @@ export function pushFor(e) {
 
 const BK_CHUNK = 120 * 1024, BK_MAX = 10, BK_LIMIT = 20 * 1024 * 1024;
 // 6.7 对话记录：一问一答一份，路由器加密过的；每个账号最多 200 句、1 MB、30 天
+const OF_DAY = 864e5, OF_ONE = 10, OF_ALL = 40, OF_HOUR = 60; // 离线操作：存 24 小时，每人 10 项，一台路由器 40 项，每人一小时最多存 60 次
 const CH_DAYS = 30, CH_MAX = 200, CH_SIZE = 1024 * 1024, CH_ONE = 64 * 1024, CH_UIDS = 14;
 export class Watch extends DurableObject {
 	// 托管模式：每台路由器一个 Watch，配置（钥匙、探测地址、是否封禁）由开通中心写进来
@@ -523,6 +524,8 @@ export class Watch extends DurableObject {
 			if (c && c.lyr) { if ((rep && rep.lyd === c.lyr.id) || now - (c.lyr.at || 0) > 20 * 60e3) { delete c.lyr; await this.ctx.storage.put('cfg', c); } else out = { ...(out || {}), lyr: c.lyr.id + ':' + c.lyr.uids.join(',') }; }
 			// 所有设备退出：路由器报了这个编号（清完了）就不再带
 			if (c && c.famc) { if ((rep && rep.fmd === c.famc.id) || now - (c.famc.at || 0) > 7 * 86400e3) { delete c.famc; await this.ctx.storage.put('cfg', c); } else out = { ...(out || {}), famc: c.famc.id + ':' + c.famc.lan }; }
+			// 7.1.1 离线操作：官网存着这台的，告诉它来拿（做完它自己删）
+			if ((await this.ofL()).length) out = { ...(out || {}), off: 1 };
 			// 按台退回补丁：只带一次（路由器没收到的话，6 小时一次的定时检查也会装）
 			if (c && c.hotc) { delete c.hotc; await this.ctx.storage.put('cfg', c); out = { ...(out || {}), hotc: 1 }; }
 		}
@@ -645,7 +648,7 @@ export class Watch extends DurableObject {
 	}
 	// 移除家人、自己退出、注销账号：整份删掉，一点不留
 	chDel(uid) { return this.chQ(() => this._chDel(uid)); }
-	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); await this.ctx.storage.delete('mm:' + uid); return true; }
+	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); await this.ctx.storage.delete('mm:' + uid); await this._ofDrop((x) => x.uid === uid); return true; }
 	/* 7.1.1 第 39 项 かぐや 的记忆：mm:<账号> = { v, at, d } 一份密文，整个换。v 对不上（别的手机刚改过）不收，把现在的还回去；移除家人、注销、关掉「云端加密保存」时一起删 */
 	async _mmOut(uid, o) { const m = await this.ctx.storage.get('mm:' + uid), u = m && new Uint8Array(m.d); let t = ''; if (u) for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return { st: 200, ok: true, v: m ? m.v : 0, d: t ? btoa(t) : '', ...o }; }
 	mmGet(uid) { return this.chQ(() => this._mmOut(uid)); }
@@ -655,9 +658,22 @@ export class Watch extends DurableObject {
 		if (!m) { const all = [...(await S.list({ prefix: 'mm:' })).entries()]; if (all.length >= CH_UIDS) await S.delete(all.sort((a, b) => a[1].at - b[1].at)[0][0]); }
 		await S.put('mm:' + uid, { v: v + 1, at: now, d: new Uint8Array(buf) }); return { st: 200, ok: true, v: v + 1 };
 	}); }
+	/* 7.1.1 第 35 项 离线操作：路由器离线时手机存在这里，路由器恢复后来拿，做完删。of = [{ id, uid, dev, t 几点存的, d 密文, c 取消要用的暗号的指纹 }]
+	   密文是手机用自己的登录钥匙封的（那把钥匙只有这台手机和路由器有），这里打不开、改不了、也造不出来。24 小时删，移除家人和注销时一起删，不进备份 */
+	async ofL() { const now = Date.now(), l = (await this.ctx.storage.get('of')) || [], k = l.filter((x) => now - x.t < OF_DAY); if (k.length !== l.length) await this._ofSave(k); return k; }
+	async _ofSave(l) { if (l.length) { await this.ctx.storage.put('of', l); await this.chNext(l[0].t + OF_DAY); } else await this.ctx.storage.delete('of'); }
+	async _ofDrop(f) { const l = (await this.ctx.storage.get('of')) || [], k = l.filter((x) => !f(x)); if (k.length !== l.length) await this._ofSave(k); return l.length - k.length; }
+	ofPut(x) { return this.chQ(async () => {
+		const now = Date.now(), h = Math.floor(now / 3600e3); if (!this._of || this._of.h !== h) this._of = { h, n: {} }; if ((this._of.n[x.uid] = (this._of.n[x.uid] || 0) + 1) > OF_HOUR) return { st: 429, error: '保存过于频繁' };
+		const l = await this.ofL(); if (l.some((y) => y.id === x.id)) return { st: 409, error: '编号重复' }; if (l.filter((y) => y.uid === x.uid).length >= OF_ONE || l.length >= OF_ALL) return { st: 409, error: '最多同时保存 10 项' };
+		l.push({ ...x, t: now }); await this._ofSave(l); return { st: 200, ok: true, now, n: l.length };
+	}); }
+	ofGet() { return this.chQ(async () => ({ st: 200, ok: true, now: Date.now(), l: (await this.ofL()).map((x) => ({ id: x.id, uid: x.uid, dev: x.dev, t: x.t, d: x.d })) })); } // 只给路由器
+	ofDel(ids) { return this.chQ(async () => ({ st: 200, ok: true, n: await this._ofDrop((x) => ids.includes(x.id)) })); } // 只给路由器
+	ofCut(uid, id, c) { return this.chQ(async () => ({ st: 200, ok: true, now: Date.now(), n: await this._ofDrop((x) => x.id === id && x.uid === uid && safeEq(x.c, c)) })); } // 手机上点「取消」：要有存的时候那个暗号
 	chAlarm(now) { return this.chQ(() => this._chAlarm(now)); }
 	async _chAlarm(now) { // 到期的自己删：没人再打开面板也会删
-		const at = await this.ctx.storage.get('chn'); if (!at || now < at) return; let next = 0;
+		const at = await this.ctx.storage.get('chn'); if (!at || now < at) return; const of = await this.ofL(); let next = of.length ? of[0].t + OF_DAY : 0;
 		for (const [k, m] of await this.ctx.storage.list({ prefix: 'cm:' })) { const d = this.chTrim(m, now); if (d.length) { await this.ctx.storage.put(k, m); await this.chDrop(k.slice(3), d); } if (m.l.length) { const e = m.l[0][1] + CH_DAYS * 864e5; if (!next || e < next) next = e; } }
 		if (next) await this.ctx.storage.put('chn', next); else await this.ctx.storage.delete('chn');
 	}
@@ -718,6 +734,11 @@ export class Watch extends DurableObject {
 // ly（谁改过面板布局）、lyd（恢复默认布局做完的编号）、fmd（所有设备退出清完的编号）也一样（6.7）
 const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp', 'ly', 'lyd', 'fmd'];
 export const beatSig = (rep) => JSON.stringify(BEAT_KEYS.map((k) => (rep && rep[k] != null ? rep[k] : null)));
+// 账号编号带着路由器的签名（sha256(推送密钥 + ':push:' + 账号)，路由器的 P.push_id 给的）：手机自己编的账号不认
+async function uidSig(rkey, uid, sig) {
+	return /^[a-z2-9]{12}$/.test(String(uid || '')) && /^[0-9a-f]{64}$/.test(String(sig || '')) && !!rkey
+		&& safeEq(sig, [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rkey + ':push:' + uid)))].map((x) => x.toString(16).padStart(2, '0')).join(''));
+}
 async function beatRoute(req, env, u, who, key) {
 	if (who !== 'r' && who !== 't') return J({ error: 'not found' }, 404);
 	let w;
@@ -742,11 +763,11 @@ async function beatRoute(req, env, u, who, key) {
 	}
 	const r = await w.beatIn(who, key, rep);
 	if (r === 'off') return J({ error: 'not found' }, 404);
-	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc || r.lyr || r.famc))) return J({ error: 'bad key' }, 403);
+	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc || r.lyr || r.famc || r.off))) return J({ error: 'bad key' }, 403);
 	// 钥匙核对过了、轮到探测隧道：在这里（Durable Object 外面）探，结果交回去判断
 	if (r.probe) { const code = await probeFetch(r.probe, r.at); try { await w.probeIn(r.at, code); } catch (e) {} }
 	if (cache) { try { await cache.put(ck, new Response(JSON.stringify({ at: Date.now(), sig, kh }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) { why += ',puterr:' + String(e && e.message || e).slice(0, 80); } }
-	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(r && r.lyr ? { lyr: r.lyr } : {}), ...(r && r.famc ? { famc: r.famc } : {}), ...(await annv(env)) });
+	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(r && r.lyr ? { lyr: r.lyr } : {}), ...(r && r.famc ? { famc: r.famc } : {}), ...(r && r.off ? { off: 1 } : {}), ...(await annv(env)) });
 }
 // 心跳回复里带上公告版本号（用户 11/27：后台发出、修改公告，所有路由器 1–2 分钟内收到）；读不到就不带
 async function annv(env) { try { const v = await annVer(env); return v == null ? {} : { annv: v }; } catch (e) { return {}; } }
@@ -854,6 +875,7 @@ async function handleCore(req, env) {
 			const extra = pm ? { url: './?p=dev&ask=ext&mac=' + pm[1], actions: [{ action: 'ext30', title: '延长 30 分钟', url: './?p=dev&ask=ext&min=30&mac=' + pm[1] }, { action: 'ext60', title: '延长 1 小时', url: './?p=dev&ask=ext&min=60&mac=' + pm[1] }] }
 				: pc ? { url: './?p=dev&ask=plancopy&mac=' + pc[1] + '&src=' + pc[2], actions: [{ action: 'plancopy', title: '计划也管它', url: './?p=dev&ask=plancopy&mac=' + pc[1] + '&src=' + pc[2] }] }
 				: b.kind === 'claim' ? { url: './?p=dev&ask=claims' }
+				: b.kind === 'offline' ? { url: './?p=aic&ask=off' }
 				: b.kind === 'subfail' ? ((p) => ({ url: './?p=' + p, actions: [{ action: 'subup', title: '重新更新', url: './?p=' + p + '&ask=subup' }, ...(p === 'main' ? [] : [{ action: 'subs', title: '查看订阅', url: './?p=' + p }])] }))(b.tag === 'subfail-openclash' ? 'subs' : b.tag === 'subfail-nikki' ? 'nksub' : 'main')
 				: b.kind === 'ann' ? { url: './?p=notice' } : b.kind === 'chat' ? { url: './?p=chat' } : nm ? { url: './?p=dev', actions: [{ action: 'pause', title: '暂停它上网', url: './?p=dev&ask=pause&mac=' + nm[1] }] } : b.kind === 'ban' || b.kind === 'login' ? { url: './?p=auto' } : b.kind === 'ai' && /^aiask-[a-z0-9]{10}$/.test(String(b.tag || '')) ? { url: './?p=home&ask=ai', actions: [{ action: 'ai', title: '去确认', url: './?p=home&ask=ai' }] } : b.kind === 'fix' ? { url: './?p=home&ask=update', actions: [{ action: 'upd', title: '去更新', url: './?p=home&ask=update' }] } : {};
 			const to = /^[a-z2-9]{12}$/.test(String(b.to || '')) ? b.to : null;
@@ -926,9 +948,7 @@ async function handleCore(req, env) {
 			if (!safeEq(b.token, T.pkey)) return J({ error: 'bad token' }, 403);
 			// 6.0 第 16 项：开通知时带上账号编号和路由器的签名（sha256(推送密钥 + ':push:' + 账号)），核对不上就不记账号
 			if (b.uid != null) {
-				const ok = /^[a-z2-9]{12}$/.test(String(b.uid)) && /^[0-9a-f]{64}$/.test(String(b.sig || '')) && T.rkey
-					&& safeEq(b.sig, [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(T.rkey + ':push:' + b.uid)))].map((x) => x.toString(16).padStart(2, '0')).join(''));
-				if (!ok) b.uid = null;
+				if (!(await uidSig(T.rkey, b.uid, b.sig))) b.uid = null;
 			}
 			if (b.op === 'test') {
 				const sent = await w.push({ title: '测试通知 🔔', body: '路由器异常时会推送到这台手机', tag: 'test', lvl: 'info', force: true , nolog: true });
@@ -956,6 +976,27 @@ async function handleCore(req, env) {
 				return J({ ok: true, bot: await w.botSet(n) });
 			}
 			return J({ ok: true, subs: await w.subs(b.op || 'list', b), wx: await w.wxInfo(), bot: await w.botInfo() });
+		}
+		// 7.1.1 离线操作：手机存、取消（凭推送密钥 + 路由器签过名的账号）；路由器来拿、做完删（凭 RKEY）。内容是手机封好的，这里只看格式和大小
+		if (p[1] === 'off' && p.length === 2 && req.method === 'POST') {
+			if (!T.sub) return J({ error: 'not found' }, 404);
+			if (+(req.headers.get('content-length') || 0) > 8192) return J({ error: '内容过大' }, 413);
+			let b = {}; try { b = await req.json(); } catch (e) {} b = b || {};
+			if (!safeEq(b.token, T.pkey)) return J({ error: 'bad token' }, 403); if (!(await uidSig(T.rkey, b.uid, b.sig))) return J({ error: 'bad uid' }, 403);
+			if (b.op === 'now') return J({ ok: true, now: Date.now() });
+			const S16 = /^[a-z0-9]{16}$/; if (!S16.test(String(b.id || '')) || !/^[a-z0-9]{32}$/.test(String(b.cut || ''))) return J({ error: 'bad id' }, 400);
+			const c = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('off-cut|' + b.id + '|' + b.cut)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+			if (b.op === 'cut') { const r = await w.ofCut(b.uid, b.id, c); return J(r, r.st); }
+			if (b.op !== 'put') return J({ error: 'bad request' }, 400);
+			if (!/^[a-z0-9]{8}$/.test(String(b.dev || '')) || typeof b.d !== 'string' || b.d.length > 3000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b.d)) return J({ error: 'bad request' }, 400);
+			let raw = ''; try { raw = atob(b.d); } catch (e) {} if (raw.length < 110 || !/^CMCPCH1 [0-9a-f]{24} [0-9a-f]{64}\n/.test(raw)) return J({ error: '不是加密过的' }, 400);
+			const r = await w.ofPut({ id: b.id, uid: b.uid, dev: b.dev, d: b.d, c }); return J(r, r.st);
+		}
+		if (p[1] === 'off' && p.length === 3) {
+			if (!T.sub) return J({ error: 'not found' }, 404); if (!safeEq(p[2], T.rkey)) return J({ error: 'bad key' }, 403);
+			if (req.method === 'GET') return J(await w.ofGet());
+			if (req.method === 'DELETE') { const l = (u.searchParams.get('id') || '').split(',').filter((x) => /^[a-z0-9]{16}$/.test(x)).slice(0, 80); return J(await w.ofDel(l)); }
+			return J({ error: 'bad request' }, 400);
 		}
 		if (p[1] === 's' && req.method === 'POST') {
 			let b = {};

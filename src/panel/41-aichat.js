@@ -57,7 +57,7 @@ async function loadAi() {
 	const con = AX.tab === 'link' && axCon() ? loadAic() : null;
 	const gd = P('aic_get', {}, 20000); if (!AX.d && AX.tab === 'chat' && tkOpen()) { AX.d = { list: [], cur: null, hist: [], tmp: gd }; axView(); axDown(false); } // 手机里有刚说过的：先放出来，不等路由器
 	if (!AX.d && !$('axBody').firstChild) $('axBody').innerHTML = '<div class="axsk skel" aria-hidden="true"><i></i><i></i><i></i></div>';
-	try { AX.d = await gd; AX.err = ''; AX.fails = 0; AX.use = AX.d.use; } catch (e) { AX.err = e.message; if (!AX.d) { axView(); return con; } if (AX.d.tmp) { AX.d.tmp = null; AX.fails = 3; axDraw(); setTimeout(() => { if (axOnp() && !document.hidden && AX.fails > 2) loadAi().catch(() => {}); }, 6000); return con; } }
+	try { AX.d = await gd; AX.err = ''; AX.fails = 0; AX.use = AX.d.use; } catch (e) { AX.err = e.message; if (!AX.d && koOffErr(e)) { KO.dn = KO.dn || Date.now(); koInit(); koFill(); AX.d = { list: [], cur: null, hist: [], tmp: 1 }; tkOpen(); axView(); } if (!AX.d) { axView(); return con; } if (AX.d.tmp) { AX.d.tmp = null; AX.fails = 3; axDraw(); setTimeout(() => { if (axOnp() && !document.hidden && AX.fails > 2) loadAi().catch(() => {}); }, 6000); return con; } }
 	if (AX.gone && tkHas(AX.cid)) { AX.gone = false; AX.re = true; }
 	if (AX.d.run && AX.d.run !== AX.cid) tkShow(AX.d.run, true); // 上次发的还在跑：接着看
 	if (AX.cid && !tkHas(AX.cid)) { if (AX.l.length) AX.gone = true; else axNew(true); } // 路由器重启过，那段没了：手机里的还在，再说一句时带过去

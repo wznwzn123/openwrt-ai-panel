@@ -11,7 +11,7 @@ const kyFar = () => Math.floor(Date.now() / 1000) + 10 * 365 * 86400;
 const KY_PM = { subadd: 'owner', subed: 'owner', subuse: 'owner', devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent', split: 'proxy', wifiset: 'net', guestset: 'net', sched: 'owner' };
 const KY_PN = { usage: '上网统计', net: '完全控制', speed: '测速', node: '切换节点', parent: '家长控制', proxy: '代理设置', sys: '系统操作' };
 const kyCan = (i) => !KY_PM[i] || canPerm(KY_PM[i]);
-const kyAi = () => axOwn() && KY.cfg.ai !== false && !!(AX.d && AX.d.cur); // 听不懂的有没有 AI 可以交
+const kyAi = () => !KO.dn && axOwn() && KY.cfg.ai !== false && !!(AX.d && AX.d.cur); // 听不懂的有没有 AI 可以交
 
 /* ---- 准备：设备、节点、教过的话。打开这一页时读一次，做完事再读 ---- */
 async function kyLoad(force) {
@@ -149,7 +149,7 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { x.t = Date.now(); kmDid(x); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+function kyDid(x) { x.t = Date.now(); kmDid(x); koSnapSoon(); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
 async function kyUndo(x, fix) {
 	if (x.off) return; x.off = true; kiBad(x, fix && 'fix');
 	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
@@ -434,7 +434,7 @@ async function kySites(b, a) {
 	kyCard(b, l.map((k) => ({ [o[k].ok ? 'ok' : 'bad']: 1, t: kySiteN(k), s: o[k].ok ? o[k].ms + ' 毫秒' : '无法打开' })), [l.some((k) => !o[k].ok) ? ['查找原因', () => kyRun([{ i: 'nosite', site: l.find((k) => !o[k].ok) }]), 1] : null]);
 }
 async function kyWhy(b, a) {
-	if (KN.net) try { await knWhy(b, a); return; } catch (e) { if (KY.stop) throw e; } // 新模型在就用它一步一步想（42-kymind.js）；它出错了照旧按下面写死的查
+	if (KN.net) try { await knWhy(b, a); return; } catch (e) { store.del(KO_H); if (KY.stop) throw e; } // 新模型在就用它一步一步想（42-kymind.js）；它出错了照旧按下面写死的查
 	const m = (a.dev || [])[0], F = [], st = (t, p) => kyDo(b, t, p, 1), end = (t, why, btns) => { KY.note = F.slice(); kyTx(b, t); if (why.length || (btns || []).filter(Boolean).length) kyCard(b, why, btns); };
 	const R = (t, acts, p) => (acts.every((x) => kyCan(x.i)) ? [t, () => kyRun(acts), p] : null), stop = () => { if (KY.stop) throw new Error('停下了'); };
 	// 1 先看这台设备自己：暂停了、限速了、没连上、不走代理

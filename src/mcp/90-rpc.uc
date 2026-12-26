@@ -235,6 +235,8 @@ function main() {
 	if (getenv('CMCP_CLI') == 'layout_reset' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', lay_reset(getenv('CMCP_LAY')))); return; }
 	// 7.1.1 后台「所有设备退出」：看门狗收到指令以后跑（57-openapi.uc fam_kick_run）。没拿到最新名单时返回失败，下次心跳再来
 	if (getenv('CMCP_CLI') == 'fam_kick' && getenv('REQUEST_METHOD') == null) { let r = fam_kick_run(getenv('CMCP_LAN') == '1'); print(sprintf('%J\n', r)); exit(r.ok ? 0 : 1); }
+	// 7.1.1 离线操作：看门狗在网稳定以后跑（60-kyoff.uc）
+	if (getenv('CMCP_CLI') == 'offline' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', of_run())); return; }
 	// 6.4 面板里的 AI 对话：发一句以后在后台跑的那一轮（50-aichat.uc P.aic_send 起的）
 	if (getenv('CMCP_CLI') == 'aichat' && getenv('REQUEST_METHOD') == null) { aic_worker(); return; }
 	let c = conf();

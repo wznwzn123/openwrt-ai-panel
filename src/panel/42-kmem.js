@@ -167,8 +167,8 @@ async function kmLook() { // 查看：到 AI 对话里写清楚看到了什么�
 /* ---- 首页和 AI 对话里的那一行 ---- */
 const kmCardH = (t, s, a, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="kmb"><button type="button" class="btn sm" data-km="${a[0]}">${a[1]}</button><button type="button" class="btn sm primary" data-km="${b[0]}">${b[1]}</button></div></div>`;
 const kmChkH = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? '' : kmCardH(r.t, ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : ''), ['ig', '忽略'], ['look', '查看']); };
-const kmRowH = () => kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
-function kmDraw() { [['kmHome', kmChkH], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
+const kmRowH = () => koRowH() + kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
+function kmDraw() { [['kmHome', () => koRowH() + kmChkH()], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-km]'); if (!b) return; const k = b.dataset.km, t = KM.tip;
 	if (k === 'look') return void kmLook().catch(handleErr); if (k === 'ig' && KM.r) { const g = KM.r.g; KM.r = null; store.del(KM_CK); return kmDo('ig', 'chk:' + g, kmNow()); }
@@ -178,8 +178,8 @@ setInterval(() => { if (!document.hidden && (KM.r || KM.tip)) kmDraw(); }, 60000
 
 /* ---- 设置 ---- */
 const kmN = () => (kmOff('mem') ? '已关闭' : KM.d.l.length ? KM.d.l.length + ' 条' : '无'), kmSw = (k, t) => `<div class="ksrow"><div><b>${t}</b><span class="muted">${kmOff(k) ? '已关闭' : '已开启'}</span></div><label class="sw"><input type="checkbox" data-ms="${k}"${kmOff(k) ? '' : ' checked'} aria-label="${t}"><i></i></label></div>`;
-const kmRows = () => KS_ROW('mem', '记忆', kmN()) + (axOwn() ? kmSw('chk', '自动检查') : '') + kmSw('tip', '操作建议');
-const kmSet = (i) => { kmDo('off', i.dataset.ms, !i.checked); if (i.dataset.ms !== 'chk') kmTips(); };
+const kmRows = () => KS_ROW('mem', '记忆', kmN()) + (axOwn() ? kmSw('chk', '自动检查') : '') + kmSw('tip', '操作建议') + kmSw('off', '恢复后自动执行');
+const kmSet = (i) => { kmDo('off', i.dataset.ms, !i.checked); if (i.dataset.ms === 'off' && !i.checked && KO.l.length) koCut(KO.l.map((x) => x.id)).catch(() => toast('取消失败 请联网后重试', true)); if (i.dataset.ms !== 'chk') kmTips(); };
 function kmLine(x) { // [左边, 右边]
 	if (x.k === 'p') return x.t === 'dev' ? [x.w, kyN(x.mac)] : x.t === 'reg' ? ['常用地区', x.w] : ['暂停默认时长', kyTmN({ min: x.m })];
 	if (x.k === 'h') { const s = kmSlot(x.at); return [kmT(x)[0], s.n ? s.hm + ' 左右 ' + s.n + ' 次' : ago(x.at[x.at.length - 1] * 1000)]; } return [kmT(x)[0], ago((x.at || 0) * 1000)];
