@@ -46,10 +46,15 @@ while :; do
 	LEFT=$((AT - $(date +%s))); [ "$LEFT" -le 90 ] && break
 	[ "$LEFT" -gt 900 ] && { say "还有 $((LEFT / 60)) 分钟"; sleep 600; } || sleep $((LEFT - 80))
 done
-O=$(off); awk -v o="$O" 'BEGIN { exit !(o > 30 || o < -30) }' && die "这台机器的钟跟 GitHub 差 $O 秒，不对劲，停下"
-say "GitHub 的钟比这台机器快 $O 秒"
-# 多等 0.4 秒：GitHub 的发布时间只记到秒，宁可晚一点点，不能记成前一秒
-W=$(awk -v a="$AT" -v o="$O" -v n="$(date +%s.%N)" 'BEGIN { w = a - o + 0.4 - n; printf "%.3f", w > 0 ? w : 0 }'); sleep "$W"
+O=$(off); case "$O" in ''|*[!0-9.-]*) O=0 ;; esac
+say "GitHub 的钟比这台机器快 $O 秒（量出来有几百毫秒误差）"
+awk -v o="$O" 'BEGIN { exit !(o > 30 || o < -30) }' && die "这台机器的钟跟 GitHub 差 $O 秒，不对劲，停下"
+# 多等 0.4 秒：GitHub 的发布时间只记到秒，宁可晚一点点，不能记成前一秒。GitHub 慢 2 秒以上的，再多等它
+T_MS=$(awk -v a="$AT" -v o="$O" 'BEGIN { x = (o < -2) ? -o : 0; printf "%d", (a + 0.4 + x) * 1000 }')
+[[ "$T_MS" =~ ^[0-9]{13}$ ]] || die "算不出等到什么时候（$T_MS），停下，没有公开"
+# 没到时间绝不往下走：不管 sleep 出什么错，都回来再看一次钟（12/26 假版本试出来的：sleep 的参数算错，直接往下走，提前 76 秒公开了）
+while N=$(date +%s%3N); [ "$N" -lt "$T_MS" ]; do D=$((T_MS - N)); sleep "$((D / 1000)).$(printf %03d $((D % 1000)))" || sleep 0.2; done
+[ "$(date +%s)" -ge "$AT" ] || die "还没到时间，停下，没有公开"
 # 3. 到点
 go() { # 名字 命令…：没成就隔 1 秒再试，最多 60 次
 	local n=$1 i; shift
