@@ -49,22 +49,16 @@ done
 O=$(off); case "$O" in ''|*[!0-9.-]*) O=0 ;; esac
 say "GitHub 的钟比这台机器快 $O 秒（量出来有几百毫秒误差）"
 awk -v o="$O" 'BEGIN { exit !(o > 30 || o < -30) }' && die "这台机器的钟跟 GitHub 差 $O 秒，不对劲，停下"
-# 多等 0.4 秒：GitHub 的发布时间只记到秒，宁可晚一点点，不能记成前一秒。GitHub 慢 2 秒以上的，再多等它
-T_MS=$(awk -v a="$AT" -v o="$O" 'BEGIN { x = (o < -2) ? -o : 0; printf "%d", (a + 0.4 + x) * 1000 }')
-[[ "$T_MS" =~ ^[0-9]{13}$ ]] || die "算不出等到什么时候（$T_MS），停下，没有公开"
-# 没到时间绝不往下走：不管 sleep 出什么错，都回来再看一次钟（12/26 假版本试出来的：sleep 的参数算错，直接往下走，提前 76 秒公开了）
-while N=$(date +%s%3N); [ "$N" -lt "$T_MS" ]; do D=$((T_MS - N)); sleep "$((D / 1000)).$(printf %03d $((D % 1000)))" || sleep 0.2; done
-[ "$(date +%s)" -ge "$AT" ] || die "还没到时间，停下，没有公开"
+# 多等 0.05 秒：GitHub 的发布时间只记到秒，不能记成前一秒。GitHub 慢 2 秒以上的，再多等它
+T_MS=$(awk -v a="$AT" -v o="$O" 'BEGIN { x = (o < -2) ? -o : 0; printf "%d", (a + 0.05 + x) * 1000 }')
+[[ "$T_MS" =~ ^[0-9]{13}$ ]] && [ "$T_MS" -ge "$((AT * 1000))" ] || die "算不出等到什么时候（$T_MS），停下，没有公开"
+# 没到时间绝不往下走（12/26 假版本试出来的：以前这里算错，直接往下走，提前 76 秒公开了）。golive_fire.py 里还会再看一次钟
 # 3. 到点
-go() { # 名字 命令…：没成就隔 1 秒再试，最多 60 次
-	local n=$1 i; shift
-	for i in $(seq 1 60); do if "$@" > "$tmp/$n" 2>&1; then echo "$n 第 $i 次成了 $(date +%s.%N)"; return 0; fi; echo "$n 第 $i 次没成：$(head -c 300 "$tmp/$n")"; sleep 1; done
-	return 1
-}
-go 正式版 gh api -X PATCH "repos/$R/releases/$ID" -F draft=false -f make_latest=true & P1=$!
-go V0 gh api -X PATCH "repos/$R/releases/$HID" -F draft=false -F prerelease=true -f make_latest=false & P2=$!
-go "$BR" gh api -X PATCH "repos/$R/git/refs/heads/$BR" -f sha="$SHA" -F force=false & P3=$!
-B=0; wait $P1 || B=1; wait $P2 || B=1; wait $P3 || B=1
+B=0; python3 -u "$(dirname "$0")/golive_fire.py" "$T_MS" \
+	正式版 PATCH "/repos/$R/releases/$ID" '{"draft":false,"make_latest":"true"}' \
+	V0 PATCH "/repos/$R/releases/$HID" '{"draft":false,"prerelease":true,"make_latest":"false"}' \
+	"$BR" PATCH "/repos/$R/git/refs/heads/$BR" "{\"sha\":\"$SHA\",\"force\":false}" || B=1
+[ "$(date +%s)" -ge "$AT" ] || die "钟不对：还没到时间就跑完了"
 # 4. 核对
 for i in 1 2 3 4 5 6; do
 	L=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null); [ "$L" = "$V" ] && break; sleep 2
