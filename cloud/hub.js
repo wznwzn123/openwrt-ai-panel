@@ -2164,7 +2164,7 @@ async function cached(key, ttl, make) {
 // 更新说明：取发布说明里「这个版本的更新」那一节
 // App 弹窗里是纯文字：去掉 Markdown 的加粗、链接、代码标记，「- 」换成「• 」
 const plain = (t) => t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/^- /gm, '• ');
-const notesOf = (b) => { b = String(b || '').replace(/\r/g, ''); const m = /## 这个版本的更新\n([\s\S]*?)(?:\n## |$)/.exec(b); return plain((m ? m[1] : b).trim()).slice(0, 800); };
+const notesOf = (b) => { b = String(b || '').replace(/\r/g, ''); const m = /## 这个版本的更新\n([\s\S]*?)(?:\n## |$)/.exec(b); const t = plain((m ? m[1] : b).trim()); return t.length <= 3000 ? t : t.slice(0, t.lastIndexOf('\n', 3000)); }; // 7.1.1 新版本卡片能展开看全部，超长按整条截
 // 最新发布：先问 GitHub 接口；Cloudflare 的出口 IP 是很多网站共用的，GitHub 接口每小时 60 次的限制常常被别人用光（返回 403），
 // 这时改从发布页的跳转（拿版本号）和原始文件（拿更新说明）读，这两个没有这种限制
 // GitHub 上这个文件在不在（HEAD、不自动跟跳转）：2xx 或跳到别的域名（下载地址 *.githubusercontent.com）= 有；404 = 没有。

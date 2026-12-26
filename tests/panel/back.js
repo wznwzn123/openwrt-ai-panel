@@ -62,7 +62,10 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('安卓：输入框里正在打字时按返回：只收起键盘，弹窗还在、打的字还在', onPanel(page) && (await page.locator('.modal:not(.closing)').count()) === 1 && (await page.locator(fld).first().inputValue()) === '12' && !(await page.evaluate(() => document.activeElement && document.activeElement.matches('.modal textarea'))));
 	await page.locator('.modal:not(.closing) h3').first().click(); await page.waitForTimeout(200);
 	await back(page);
-	ok('安卓：键盘收起后再按返回：关弹窗', onPanel(page) && (await page.locator('.modal:not(.closing)').count()) === 0);
+	// 7.1.1：输入过内容的弹窗按返回也不关，只顶一下（docs/1226-弹窗细节清单.md）；清空了、点「×」照常关
+	ok('安卓：输入过内容，键盘收起后按返回：弹窗和打的字都还在', onPanel(page) && (await page.locator('.modal:not(.closing)').count()) === 1 && (await page.locator(fld).first().inputValue()) === '12');
+	await page.locator('.modal:not(.closing) .lqx').click(); await page.waitForTimeout(600);
+	ok('安卓：点「×」关掉，还在面板里', onPanel(page) && (await page.locator('.modal').count()) === 0);
 	// 电脑 / 苹果手机：不拦
 	page = await mk('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1');
 	await page.click('#pageTitle'); await page.waitForTimeout(200);

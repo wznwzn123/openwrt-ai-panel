@@ -17405,9 +17405,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 		if (m) {
 			if (m.dataset.lock) { back(); return; }
 			m.dataset.hgone = 1; // 这一步已经退掉了，关的时候不用再退
-			// 输入过内容的弹窗点外面不关（怕误碰），按返回是有意的：照样关；在里面那一页时退回上一页
-			const ty = m.dataset.typed; if (m._pop) m._pop(); else { delete m.dataset.typed; m.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
-			if (m.isConnected && !m.classList.contains('closing')) { if (ty && !m._pop) m.dataset.typed = ty; m.dataset.hgone = ''; back(); } // 点背景关不掉的（比如正在保存）
+			m.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			if (m.isConnected && !m.classList.contains('closing')) { m.dataset.hgone = ''; back(); } // 点背景关不掉的（比如正在保存）
 			return;
 		}
 		if ($('side').classList.contains('open')) { sideOpen(false); return; }
