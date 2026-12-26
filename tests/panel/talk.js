@@ -59,7 +59,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await say('暂停 iPad 半小时', 1300); await sync(); await away('d.p.forEach((p) => (p.un || []).forEach((z) => { z.t -= 700; }))'); await open(); ok('过了 10 分钟：不能再撤' + T, !(await page.locator('#axList button:has-text("撤销")').count()) && /iPad/.test(await body()));
 
 		/* 密码不存 */
-		await say('Wi-Fi 密码改成 qwer12345', 900); await sync(); ok('说出来的密码不存' + T, !/qwer12345/.test(JSON.stringify(C.l)) && !/qwer12345/.test(JSON.stringify(await st())) && /密码已隐藏/.test(JSON.stringify(C.l)));
+		await say('Wi-Fi 密码改成 qwer12345', 1200); /* 7.1.1 起会弹「修改 Wi-Fi」 */ if (await page.$('.modal [data-no]')) { await page.click('.modal [data-no]'); await W(700); } await sync(); ok('说出来的密码不存' + T, !/qwer12345/.test(JSON.stringify(C.l)) && !/qwer12345/.test(JSON.stringify(await st())) && /密码已隐藏/.test(JSON.stringify(C.l)));
 
 		/* 新的对话、半天前的 */
 		await page.click('[data-ax="new"]'); await W(700); t = await body(); ok('点新的对话：首页，有一行「接着上次聊」' + T, /继续上次对话/.test(t), t.slice(0, 200)); await lay('接着上次聊'); await shot('home');
