@@ -24,7 +24,7 @@ import { installXpage, xDev } from './xpage.js';
 import { installMove, moveDev } from './move.js';
 import { installAppAuth, appStrict } from './appauth.js';
 import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
-import { installKimp, kimpPublic, kimpAdminApi, kimpMcp } from './kimp.js';
+import { installKimp, kimpPublic, kimpAdminApi, kimpMcp, kimpUpload } from './kimp.js';
 import { installKym, kymPublic, kymAdmin } from './kymodel.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
@@ -1868,7 +1868,7 @@ export async function hubFetch(req, env) {
 	// 安装失败上报前：问一下这次的安装码（或者路由器钥匙）认不认得出账号，认得出就不用填邮箱
 	{ const cx = await compatPublic(req, p, H, body); if (cx) return cx; }
 	{ const cx = await kimpPublic(req, p, H, body); if (cx) return cx; } // 帮助改进かぐや（匿名）
-	{ const cx = await kimpMcp(req, p, H); if (cx) return cx; } // 管理员的只读连接器
+	{ const cx = (await kimpUpload(req, p, H, env, KYM)) || (await kimpMcp(req, p, H, env, KYM)); if (cx) return cx; } // 管理员的 Claude 连接器：查看反馈、上传模型
 	{ const cx = await kymPublic(req, p, H, env); if (cx) return cx; } // かぐや 的模型：现在用哪份、下载
 	if (p === '/api/report/who' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.reportWho({ inv: String(b.inv || ''), sub: String(b.sub || ''), rkey: String(b.rkey || '') }, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/report' && req.method === 'POST') {

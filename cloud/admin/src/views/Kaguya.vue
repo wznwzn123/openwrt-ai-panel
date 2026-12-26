@@ -42,13 +42,13 @@ function save() {
   a.href = URL.createObjectURL(new Blob([t], { type: 'application/x-ndjson' })); a.download = `kaguya-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.jsonl`
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); pushToast(`导出了 ${rows.value.length} 条`)
 }
-// 只读连接器：在 Claude 里加这个地址，它就能自己来读，只能读这一页的东西
+// Claude 连接器：在 Claude 里加这个地址，它能读这一页的反馈、上传模型；放开、退回、停用只在这里点。字是用户 12/27 看过表定的
 async function key(act: 'new' | 'off') {
-  if (act === 'off' ? !(await confirm({ title: '作废连接器', message: '原来的地址马上读不到了。', confirmText: '作废', danger: true })) : mcp.value && !(await confirm({ title: '换一个地址', message: '原来的地址马上读不到了，要在 Claude 里换成新的。', confirmText: '换一个' }))) return
-  try { const r = await post('kimp/key', { act }); url.value = act === 'new' ? `${location.origin}/kimp/${r.key}/mcp` : ''; mcp.value = act === 'new' ? { at: Date.now(), last: 0 } : null; if (act === 'off') pushToast('作废了') } catch (e) { toastError(e, '没成功') }
+  if (act === 'off' ? !(await confirm({ title: '关闭连接器', message: '原地址立即失效', confirmText: '关闭', danger: true })) : mcp.value && !(await confirm({ title: '更换地址', message: '原地址立即失效\n需在 Claude 中重新添加', confirmText: '更换地址' }))) return
+  try { const r = await post('kimp/key', { act }); url.value = act === 'new' ? `${location.origin}/kimp/${r.key}/mcp` : ''; mcp.value = act === 'new' ? { at: Date.now(), last: 0 } : null; if (act === 'off') pushToast('已关闭') } catch (e) { toastError(e, '操作失败') }
 }
 // 模型：上传、放开到几成、退回、停用。字是用户 12/26 看过表定的
-interface Kym { cur: string; prev: string; pct: number; off: boolean; at: number; files: Record<string, { n: string; z: number; at: number }>; known: { n: string; s: string; z: number }[] }
+interface Kym { cur: string; prev: string; pct: number; off: boolean; at: number; files: Record<string, { n: string; z: number; at: number; by?: string }>; known: { n: string; s: string; z: number }[] }
 const kym = ref<Kym | null>(null)
 const kyBusy = ref('')
 const pick = ref<HTMLInputElement | null>(null)
@@ -64,7 +64,7 @@ async function kyAct(act: string) {
   kyBusy.value = act; try { kym.value = await post('kym/act', { act }); pushToast(act === 'back' ? '已退回' : act === 'off' ? '已停用' : act === '100' ? '已全部放开' : `已放开到 ${act}%`) } catch (x) { toastError(x, '操作失败') } finally { kyBusy.value = '' }
 }
 onMounted(async () => { try { kym.value = await get('kym') } catch (e) { toastError(e, '读取失败') } })
-async function copy() { (await copyText(url.value)) ? pushToast('复制好了') : pushToast('复制不了，长按地址自己复制', 'info') }
+async function copy() { (await copyText(url.value)) ? pushToast('已复制') : pushToast('复制失败 请长按地址复制', 'info') }
 onMounted(load)
 </script>
 
@@ -96,7 +96,7 @@ onMounted(load)
       <div v-if="kym && kym.cur" class="hub-row">
         <div class="hub-row-main">
           <div class="hub-row-title">{{ kyName(kym.cur) }} <Tag :tone="kym.off ? 'neutral' : kym.pct ? 'ok' : 'info'" dot>{{ kySt }}</Tag></div>
-          <div class="hub-row-meta">{{ kym.off || !kym.pct ? '' : '正在使用 · ' }}{{ ago(kym.at) }}</div>
+          <div class="hub-row-meta">{{ kym.off || !kym.pct ? '' : '正在使用 · ' }}{{ kym.files[kym.cur]?.by === 'claude' ? '由 Claude 上传 · ' : '' }}{{ ago(kym.at) }}</div>
         </div>
       </div>
       <div v-if="kym && kym.prev && !kym.off" class="hub-row">
@@ -114,17 +114,17 @@ onMounted(load)
         </template>
       </div>
     </Panel>
-    <Panel title="让 Claude 自己来读" class="reveal" style="margin-top: 16px">
+    <Panel title="Claude 连接器" class="reveal" style="margin-top: 16px">
       <div class="hub-row">
         <div class="hub-row-main">
-          <div class="hub-row-title">只读连接器 <Tag :tone="mcp ? 'ok' : 'neutral'" dot>{{ mcp ? '开着' : '没开' }}</Tag></div>
-          <div class="hub-row-meta">{{ mcp ? `${ago(mcp.at)}生成 · ${mcp.last ? '上次读 ' + ago(mcp.last) : '还没读过'}` : '在 Claude 里加一次地址，以后不用下载。只能读这一页，改不了，也碰不到别的' }}</div>
+          <div class="hub-row-title">查看反馈和上传模型 <Tag :tone="mcp ? 'ok' : 'neutral'" dot>{{ mcp ? '已开启' : '已关闭' }}</Tag></div>
+          <div v-if="mcp" class="hub-row-meta">{{ ago(mcp.at) }}生成 · {{ mcp.last ? '上次使用 ' + ago(mcp.last) : '未使用' }}</div>
         </div>
-        <div class="hub-row-acts"><Button size="sm" :variant="mcp ? 'ghost' : 'primary'" @click="key('new')">{{ mcp ? '换一个' : '生成地址' }}</Button><Button v-if="mcp" size="sm" variant="ghost" @click="key('off')">作废</Button></div>
+        <div class="hub-row-acts"><Button size="sm" :variant="mcp ? 'ghost' : 'primary'" @click="key('new')">{{ mcp ? '更换地址' : '生成地址' }}</Button><Button v-if="mcp" size="sm" variant="ghost" @click="key('off')">关闭</Button></div>
       </div>
     </Panel>
     <Modal :open="!!url" title="连接器地址" @close="url = ''">
-      <p class="page-desc" style="margin: 0 0 10px">只显示这一次。在 Claude 的设置里点「添加自定义连接器」，粘贴进去。</p>
+      <p class="page-desc" style="margin: 0 0 10px">地址仅显示一次<br>在 Claude 设置中添加自定义连接器</p>
       <code style="display: block; padding: 12px; border-radius: 12px; background: var(--fill, rgba(127,127,127,.12)); overflow-wrap: anywhere; user-select: all">{{ url }}</code>
       <template #footer><Button variant="ghost" @click="url = ''">关闭</Button><Button variant="primary" @click="copy">复制</Button></template>
     </Modal>

@@ -548,7 +548,7 @@
   background: var(--blue-soft);
 }
 .confirm-icon.is-danger { color: var(--red-text); background: var(--red-soft); }
-.confirm-text { font-size: 13.5px; color: var(--ink-muted); line-height: 1.6; padding-top: 2px; }
+.confirm-text { white-space: pre-line; font-size: 13.5px; color: var(--ink-muted); line-height: 1.6; padding-top: 2px; }
 .confirm-text b { color: var(--ink); }
 
 /* ── 信息块：只读读数，不带可点的样子 ───────────────────────── */
