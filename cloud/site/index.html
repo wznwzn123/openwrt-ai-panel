@@ -203,6 +203,12 @@ html[lang="en"] .nw { white-space: normal; }
 .sec .p { font-size: clamp(17px, 1.9vw, 21px); color: var(--mut); margin: 20px auto 0; max-width: 760px; line-height: 1.55; font-weight: 500; }
 .sec .vis { max-width: 944px; margin: 56px auto 0; padding: 0 22px 110px; }
 .sec .vis .big { max-width: 560px; margin: 0 auto; }
+.sec .vis.duo { display: flex; justify-content: center; gap: 48px; max-width: 760px; }
+.duo .phone { width: 290px; flex: none; }
+.duo .phone:nth-child(2) { margin-top: 56px; margin-bottom: -56px; }
+.sec .vis.pop { position: relative; }
+.pop .phone { position: absolute; right: 0; top: 64px; width: 232px; border-radius: 32px; padding: 6px; }
+.pop .phone .scr { border-radius: 26px; }
 .sec.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; text-align: left; padding: 110px max(22px, calc((100% - 1136px) / 2)); }
 .sec.row .gw, .sec.row .vis { margin: 0; padding: 0; max-width: none; }
 .sec.row .p { margin-left: 0; }
@@ -308,6 +314,8 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   .stage .nd { width: 220px; }
   .fcols { grid-template-columns: repeat(4, 1fr); }
   .fcols > :first-child { grid-column: 1 / -1; }
+  .pop .phone { width: 176px; top: 48px; border-radius: 26px; padding: 5px; }
+  .pop .phone .scr { border-radius: 21px; }
   .sec.row { grid-template-columns: 1fr; gap: 40px; text-align: center; }
   .sec.row .p { margin-left: auto; }
   .sec.row.flip .vis { order: 0; }
@@ -327,7 +335,9 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   .sec.row { padding: 72px 22px; }
   .sec .vis { margin-top: 36px; padding-bottom: 72px; }
   .sec .vis .screen { display: none; }
-  .sec .vis .phone.m-only { display: block; width: 76%; max-width: 300px; margin: 0 auto; }
+  .sec .vis .phone { display: block; position: relative; right: auto; top: auto; width: 76%; max-width: 300px; margin: 0 auto; border-radius: 40px; padding: 8px; }
+  .sec .vis .phone .scr { border-radius: 32px; }
+  .sec .vis.duo { flex-direction: column; gap: 28px; }
   .big { padding: 18px; }
   .grid6 { grid-template-columns: repeat(2, 1fr); }
   .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -352,7 +362,7 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
     <a class="skip-link" href="#top">跳到正文</a>
     <a class="nav__logo" href="/"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg>路由器面板</a>
     <nav class="nav__links" aria-label="主菜单">
-      <div class="nav__item"><a class="nav__link" href="#watchdog">功能</a></div>
+      <div class="nav__item"><a class="nav__link" href="#kaguya">功能</a></div>
       <div class="nav__item"><a class="nav__link" href="#start">怎么装</a></div>
       <div class="nav__item"><a class="nav__link" href="#plans">版本和 App</a></div>
       <div class="nav__item"><a class="nav__link" href="/compat">兼容情况</a></div>
@@ -403,6 +413,16 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
     <div><b>18.06</b><span>起的 OpenWrt 可以装</span></div>
   </div>
 
+  <!-- 7.1.1：かぐや（第 37 项）。两张都是真面板截的（tools/site-shots.cjs 的 ky、kyp） -->
+  <section class="sec" data-reveal id="kaguya" aria-labelledby="ky-h">
+    <div class="gw"><p class="k">かぐや</p><h2 id="ky-h"><span class="nw">说一句话</span><br><span class="nw">管好路由器</span></h2>
+      <p class="p">暂停设备 限速 切换节点 更新订阅<br>网络变慢时逐项检查 写出原因和建议<br>需要填写时在对话里弹出表单<br>不用接入 AI 也不用 API Key</p></div>
+    <div class="vis duo">
+      <div class="phone"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-ky-d*/"><img src="/*IMG:m-ky*/" alt="对话里说视频一直转圈 检查后写出客厅电视正在占用下载带宽 建议限速" width="720" height="1558" loading="lazy"></picture></div></div>
+      <div class="phone"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-kyp-d*/"><img src="/*IMG:m-kyp*/" alt="对话里弹出小明的平板的上网计划 每天 22:00 到 07:00 断网" width="720" height="1558" loading="lazy"></picture></div></div>
+    </div>
+  </section>
+
   <section class="sec alt row" data-reveal id="watchdog" aria-labelledby="wd-h">
     <div class="gw"><p class="k">看门狗</p><h2 id="wd-h"><span class="nw">哪里断了</span><br><span class="nw">一看就知道</span></h2>
       <p class="p">每 30 秒检查宽带 外网 DNS 隧道 面板和代理<br>每次断线都记下原因和时长 推送到手机 微信或群机器人<br>隧道和面板没响应自动重启<br>节点连续 3 分钟不通自动换同地区节点<br>自动换节点支持 OpenClash 和 Nikki</p></div>
@@ -423,18 +443,18 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   <section class="sec" data-reveal id="devices" aria-labelledby="dev-h">
     <div class="gw"><p class="k">设备</p><h2 id="dev-h"><span class="nw">谁连了 Wi-Fi</span><br><span class="nw">点一下就能停</span></h2>
       <p class="p">新设备连上马上推送<br>每天定时断网 单台限速<br>装了 OAF 应用过滤还能按软件屏蔽</p></div>
-    <div class="vis">
+    <div class="vis pop">
       <div class="screen"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:pcc-dev-d*/"><img src="/*IMG:pcc-dev*/" alt="面板的设备页 列出爸爸的 iPhone 客厅电视 小明的平板 群晖 NAS 等设备和各自的流量" width="1400" height="875" loading="lazy"></picture></div>
-      <div class="phone m-only"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-dev-d*/"><img src="/*IMG:m-dev*/" alt="手机上的设备页" width="720" height="1558" loading="lazy"></picture></div></div>
+      <div class="phone"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-dev-d*/"><img src="/*IMG:m-dev*/" alt="给客厅电视限速 下载 30 Mbps" width="720" height="1558" loading="lazy"></picture></div></div>
     </div>
   </section>
 
   <section class="sec alt" data-reveal id="proxy" aria-labelledby="px-h">
     <div class="gw"><p class="k">代理</p><h2 id="px-h"><span class="nw">6 种代理插件</span><br><span class="nw">一个面板管</span></h2>
       <p class="p">OpenClash Nikki PassWall PassWall2<br>HomeProxy SSR Plus+<br>换节点 测延迟 更新订阅<br>都能分流 按设备 软件或网站选线路<br>SSR Plus+ 分流只能选直连或代理</p></div>
-    <div class="vis">
+    <div class="vis pop">
       <div class="screen"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:pcc-proxy-d*/"><img src="/*IMG:pcc-proxy*/" alt="面板的节点页 当前用的是香港 01 IPLC 延迟 42 毫秒 下面是其他节点和延迟" width="1400" height="875" loading="lazy"></picture></div>
-      <div class="phone m-only"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-proxy-d*/"><img src="/*IMG:m-proxy*/" alt="手机上的节点页" width="720" height="1558" loading="lazy"></picture></div></div>
+      <div class="phone"><div class="scr"><picture><source media="(prefers-color-scheme: dark)" srcset="/*IMG:m-proxy-d*/"><img src="/*IMG:m-proxy*/" alt="切换节点的弹窗 列出各个节点的延迟" width="720" height="1558" loading="lazy"></picture></div></div>
     </div>
   </section>
 
@@ -491,7 +511,11 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
         <div class="tile"><h3>网速测试</h3><p>测到外网的速度</p></div>
         <div class="tile"><h3>常用服务</h3><p>共享 SSH 指示灯</p></div>
         <div class="tile"><h3>每周报告</h3><p>每周一推送断线情况</p></div>
-        <div class="tile"><h3>AI 连接器</h3><p>用 Claude 等 AI 管路由器</p></div>
+        <div class="tile"><h3>AI 连接器</h3><p>用 Claude 等 AI 管路由器<br>断网自动恢复</p></div>
+        <div class="tile"><h3>AI 对话</h3><p>用自己的 API Key<br>支持联网搜索</p></div>
+        <div class="tile"><h3>开放 API</h3><p>联动智能家居和快捷指令</p></div>
+        <div class="tile"><h3>调整布局</h3><p>拖动或说话更改</p></div>
+        <div class="tile"><h3>订阅更新提醒</h3><p>失败或节点变少时推送</p></div>
       </div>
     </div>
   </section>
@@ -565,7 +589,7 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   <div class="gw">
     <div class="fcols">
       <div><a class="nav__logo" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg>路由器面板</a><p class="flede">用手机管好家里的 OpenWrt 路由器</p></div>
-      <div><h3>产品</h3><ul><li><a href="#watchdog">功能</a></li><li><a href="#start">怎么装</a></li><li><a href="#plans">安卓 App</a></li><li><a href="/changelog">更新日志</a></li></ul></div>
+      <div><h3>产品</h3><ul><li><a href="#kaguya">功能</a></li><li><a href="#start">怎么装</a></li><li><a href="#plans">安卓 App</a></li><li><a href="/changelog">更新日志</a></li></ul></div>
       <div><h3>账号</h3><ul><li><a href="/app">登录</a></li><li><a href="/app#reg">注册</a></li><li><a href="/r">查处理进度</a></li></ul></div>
       <div><h3>帮助</h3><ul><li><a href="/help">常见问题</a></li><li><a href="/status">服务状态</a></li><li><a href="/security#report">报告问题</a></li><li><a href="https://github.com/wznwzn123/openwrt-ai-panel" rel="noopener">GitHub</a></li></ul></div>
       <div><h3>条款</h3><ul><li><a href="/notice">用户须知</a></li><li><a href="/terms">用户使用协议</a></li><li><a href="/privacy">隐私政策</a></li><li><a href="/security">安全说明</a></li></ul></div>

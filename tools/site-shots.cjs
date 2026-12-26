@@ -4,7 +4,9 @@
 //   pcc-dev / pcc-proxy / pcc-traf：1100x760 窗口，只截右边主内容区（16:10），功能那几块用
 //   m-main / m-dev / m-proxy / m-traf：手机 390x844
 // 改了面板界面以后重新生成：node tools/site-shots.cjs [png 输出目录]（要 Playwright 和 python3 的 Pillow；不给目录就截到临时目录、只留 webp）
-// 环境变量：PAGES=main,dev,proxy,traf  SIZES=pc,pcc,m  SCHEMES=light,dark  LOG=1（打出每页调了哪些接口）
+//   m-ky / m-kyp：手机上跟かぐや说话（查原因的卡片；说一句弹出上网计划）。要模型：KYM_FILE=打好包的.kgn（不在公开仓库），没有就跳过这两张
+//   手机的设备、节点两张带着弹窗：设备是「限速」，节点是「切换节点」（SHEET=0 不开弹窗）；电脑的不带
+// 环境变量：PAGES=main,dev,proxy,traf,ky,kyp  SIZES=pc,pcc,m  SCHEMES=light,dark  LOG=1（打出每页调了哪些接口）
 // 演示数据：首页「今日流量」、在线设备数、流量统计、设备页的数字互相对得上；首页实时流量先放 54 个点的历史
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os');
 const { execFileSync } = require('child_process');
@@ -14,12 +16,13 @@ const ROOT = path.join(__dirname, '..', 'src', 'www', 'panel'), IMG = path.join(
 const OUT = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'site-shots-'));
 fs.mkdirSync(OUT, { recursive: true });
 const now = () => Math.floor(Date.now() / 1000);
+const KGN = process.env.KYM_FILE && fs.existsSync(process.env.KYM_FILE) ? fs.readFileSync(process.env.KYM_FILE) : null, SHA = KGN ? require('crypto').createHash('sha256').update(KGN).digest('hex') : '';
 const DEVS = [
-	{ ip: '192.168.1.23', mac: '3a:1f:9c:22:41:07', name: '爸爸的 iPhone', online: true, stats: { conns: 46, dl: 6.2e8, ul: 4.5e7, proxied: 9 } },
-	{ ip: '192.168.1.31', mac: 'a4:5e:60:11:2b:9c', name: '客厅电视', online: true, since: now() - 8100, stats: { conns: 18, dl: 1.52e9, ul: 6.1e7, proxied: 6 } },
-	{ ip: '192.168.1.42', mac: 'f0:18:98:3c:7d:21', name: '小明的平板', online: true, since: now() - 2600, stats: { conns: 11, dl: 3.8e8, ul: 2.1e7, proxied: 0 } },
-	{ ip: '192.168.1.10', mac: '00:11:32:8a:6e:3f', name: '群晖 NAS', online: true, since: now() - 86400 * 12, stats: { conns: 7, dl: 2.6e7, ul: 1.6e8, proxied: 0 } },
-	{ ip: '192.168.1.55', mac: '7c:49:eb:0a:52:18', name: '书房电脑', online: true, since: now() - 14400, stats: { conns: 83, dl: 7.4e8, ul: 3.1e7, proxied: 21 } },
+	{ ip: '192.168.1.23', mac: '3a:1f:9c:22:41:07', name: '爸爸的 iPhone', icon: 'phone', online: true, stats: { conns: 46, dl: 6.2e8, ul: 4.5e7, proxied: 9 } },
+	{ ip: '192.168.1.31', mac: 'a4:5e:60:11:2b:9c', name: '客厅电视', icon: 'tv', online: true, since: now() - 8100, stats: { conns: 18, dl: 1.52e9, ul: 6.1e7, proxied: 6 } },
+	{ ip: '192.168.1.42', mac: 'f0:18:98:3c:7d:21', name: '小明的平板', icon: 'tablet', online: true, since: now() - 2600, stats: { conns: 11, dl: 3.8e8, ul: 2.1e7, proxied: 0 } },
+	{ ip: '192.168.1.10', mac: '00:11:32:8a:6e:3f', name: '群晖 NAS', icon: 'nas', online: true, since: now() - 86400 * 12, stats: { conns: 7, dl: 2.6e7, ul: 1.6e8, proxied: 0 } },
+	{ ip: '192.168.1.55', mac: '7c:49:eb:0a:52:18', name: '书房电脑', icon: 'pc', online: true, since: now() - 14400, stats: { conns: 83, dl: 7.4e8, ul: 3.1e7, proxied: 21 } },
 	{ ip: '192.168.1.66', mac: '5c:cf:7f:12:34:56', name: '客厅摄像头', online: true, since: now() - 86400 * 3 },
 	{ ip: '192.168.1.77', mac: '64:90:c1:aa:03:5d', name: '扫地机器人', online: false },
 ];
@@ -45,10 +48,33 @@ const NODES = [{ name: '自动选择', type: 'URLTest', group: true }, { name: '
 // 首页实时流量：先放 54 个点的历史（看起来像在看视频，平缓起伏），接口接着往下给
 const LV = (i) => ({ rx: Math.round(4.1e6 + 7e5 * Math.sin(i / 7) + 3.2e5 * Math.sin(i / 2.3 + 1) + 1.5e5 * Math.sin(i * 1.9)), tx: Math.round(6.2e5 + 1.4e5 * Math.sin(i / 5 + .5) + 5e4 * Math.sin(i * 2.1)) });
 const HIST = Array.from({ length: 54 }, (_, i) => LV(i));
-let LVI = 54;
-function demo(m, p) {
+let LVI = 54, KY = false, CL = 0;
+// かぐや那两张：客厅电视在大量下载，其他都正常
+const LOOK = { dev: { via: '5g', sig: -52, ip: 'ok', conns: 14, one: 0, oaf: 0, isnew: 0, same: 0 }, wan: { kind: 'pppoe', up: 1, h: 90, gw: 1, net: 1, err: '', port: 1000, mtu: 1492 }, px: { id: 'openclash', run: 1, min: 5000, busy: 0 }, sub: { fail: 0, h: 9 }, conn: { n: 120, mac: 'a4:5e:60:11:2b:9c', top: 31 }, sys: { fl: 40 } };
+function kyDemo(m, p) {
 	const n = now();
 	switch (m) {
+		case 'ky_model': return { l: KGN ? [{ s: SHA, z: KGN.length }] : [], hub: 'http://localhost:8303' };
+		case 'ky_look': return { r: LOOK[p.k] };
+		case 'kg_get': return { say: [], first: true, ai: true, av: null, me: null, cmds: {}, shell: true };
+		case 'kg_faq': return { none: true };
+		case 'aic_get': return { cur: null, list: [], cap: 1e6, use: 0, mode: 'ask', shell: true, hist: [], run: null, hosted: false };
+		case 'live': return { rx: 11.8e6, tx: 4e4 };
+		case 'speed_last': return { direct: { down: 100 } };
+		case 'dev_live': return { src: null, t: 1 };
+		case 'connections': CL++; return { total: 3, connections: [[1, 1.17e7], [0, 9e4], [4, 4e4]].map(([i, v]) => ({ id: 'c' + i, host: 'x', src: DEVS[i].ip, src_name: DEVS[i].name, dl: 1e6 + v * CL * 1.5, ul: 0, chain: [] })) };
+		case 'site_check': return { sites: (p.sites || []).map((s) => ({ key: s.key, ok: true, code: 200, ms: 90 })) };
+		case 'node_check': return { ok: true, delay: 42 };
+		case 'wd': return { events: [], now: n, state: {} };
+	}
+	return null;
+}
+function demo(m, p) {
+	const n = now();
+	if (KY) { const r = kyDemo(m, p); if (r) return r; }
+	switch (m) {
+		case 'pause_list': return { devs: {}, now: n };
+		case 'rl_get': return { devs: {}, caps: { ok: true } };
 		case 'live': return { dev: 'pppoe-wan', ...LV(LVI++) };
 		case 'home_stats': return homeStats();
 		case 'devices': return { devices: DEVS.filter((d) => d.online) };
@@ -73,6 +99,7 @@ let CALLS = null;
 const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => {
 	const u = new URL(q.url, 'http://x');
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const j = JSON.parse(b || '{}'); const m = String(j.method || '').replace(/^panel\//, ''); if (CALLS) CALLS.add(m); let r; try { const d = demo(m, j.params || {}); r = { result: d != null ? d : mock.respond(m, j.params || {}) }; } catch (e) { r = { error: { code: -1, message: e.message } }; } s.setHeader('content-type', 'application/json'); return s.end(JSON.stringify({ jsonrpc: '2.0', id: j.id, ...r })); }
+	if (KGN && u.pathname === '/dl/ky/' + SHA) { s.setHeader('content-type', 'application/octet-stream'); return s.end(KGN); }
 	if (u.pathname.startsWith('/cloud/')) { s.setHeader('content-type', 'application/json'); return s.end('{"error":"x"}'); }
 	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p);
 	if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
@@ -82,19 +109,30 @@ const SIZE = { pc: [1440, 900], pcc: [1100, 760], m: [390, 844] };
 (async () => {
 	await new Promise((z) => srv.listen(8303, z));
 	const b = await chromium.launch();
-	const jobs = (process.env.PAGES || 'main,dev,proxy,traf').split(',');
+	const jobs = (process.env.PAGES || 'main,dev,proxy,traf,ky,kyp').split(',').filter((x) => KGN || !/^ky/.test(x));
+	const W = (ms) => new Promise((z) => setTimeout(z, ms));
+	// 截图前要做的：打开弹窗、说一句话
+	const ACT = {
+		dev: async (p) => { await p.locator('#dvList [data-more]').nth(1).click(); await W(1500); await p.locator('.modal [data-t=rl]').click(); await W(900); await p.locator('.modal [data-r=down]').fill('30'); await p.evaluate(() => document.activeElement.blur()); await W(1200); },
+		proxy: async (p) => { await p.locator('[data-d=quick]').first().click(); await W(1500); await p.getByText('切换节点', { exact: true }).last().click(); await W(2500); },
+		ky: async (p) => { await kyOpen(p); await kySay(p, '视频一直转圈', 6000); },
+		kyp: async (p) => { await kyOpen(p); await kySay(p, '小明的平板每天晚上 10 点到早上 7 点断网', 2500); },
+	};
+	const kyOpen = async (p) => { await p.evaluate(() => document.querySelector('#sidenav button[data-p="aic"]').click()); await W(6000); }, kySay = async (p, t, ms) => { await p.fill('#axText', t); await p.click('#axSend'); await W(ms); };
 	const sizes = (process.env.SIZES || 'pc,pcc,m').split(',');
 	const schemes = (process.env.SCHEMES || 'light,dark').split(',');
 	for (const sch of schemes) for (const tag of sizes) for (const pg of jobs) {
 		if (tag === 'pc' && pg !== 'main' && !process.env.ALLPC) continue;
-		if (tag === 'pcc' && pg === 'main' && !process.env.ALLPC) continue;
+		if (tag === 'pcc' && (pg === 'main' || /^ky/.test(pg)) && !process.env.ALLPC) continue;
+		KY = /^ky/.test(pg); CL = 0;
 		const [w, h] = SIZE[tag];
 		const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: w < 600, hasTouch: w < 600, colorScheme: sch, timezoneId: 'Asia/Shanghai', locale: 'zh-CN' });
 		const p = await c.newPage(); p.on('pageerror', (e) => console.log('ERR', pg, tag, e.message));
 		CALLS = new Set(); LVI = 54;
 		await p.addInitScript((h) => { try { sessionStorage.setItem('rp_mh', JSON.stringify({ rx: h.map((x) => x.rx), tx: h.map((x) => x.tx), at: Date.now() })); } catch (e) {} }, HIST);
-		await p.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '9'); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_bar_tip', '1'); });
-		await p.goto('http://localhost:8303/panel/?p=' + pg); await p.waitForTimeout(pg === 'main' ? 12000 : 6500);
+		await p.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '9'); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_bar_tip', '1'); for (const k of ['rp_ai', 'rp_aic1', 'rp_axv', 'rp_kimpq']) localStorage.setItem(k, '1'); });
+		await p.goto('http://localhost:8303/panel/?p=' + (KY ? 'main' : pg)); await p.waitForTimeout(pg === 'main' ? 12000 : KY ? 2000 : 6500);
+		if (ACT[pg] && tag === 'm' && process.env.SHEET !== '0') await ACT[pg](p);
 		const f = `${OUT}/${tag}-${pg}${sch === 'dark' ? '-d' : ''}.png`;
 		if (tag === 'pcc') {
 			// 窄窗口只要右边主内容区（去掉侧边栏），16:10，之后缩到 1400x875

@@ -106,7 +106,9 @@ export function translate(html, dict, miss, page) {
 		out += html.slice(last, g.s) + gap(html, g, v);
 		last = g.e;
 	}
-	return out + html.slice(last);
+	out += html.slice(last);
+	// 她的名字是假名，不算「一段话」，查不到表：英文页统一写 Kaguya，挨着英文字母的补空格
+	return out.replace(/かぐや/g, (m, i) => (/[A-Za-z0-9,.;)]/.test(out[i - 1] || '') ? ' ' : '') + 'Kaguya' + (/[A-Za-z0-9(]/.test(out[i + 3] || '') ? ' ' : ''));
 }
 
 // 对照表本身的检查：英文里不许有 ' " `；中文只许出现在括号里（面板只有中文：菜单名后面带中文原名，比如 My page (我的主页)，用户 11/28 22:4x 定）
