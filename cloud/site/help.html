@@ -68,14 +68,14 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
     <div class="pg-fx" data-fx="grid-pulse" data-fx-seed="31" aria-hidden="true"></div>
     <div class="wrap">
       <h1>常见问题</h1>
-      <p class="pg-sub">搜一下，或者按分类找。大多数情况不用重装。</p>
+      <p class="pg-sub">搜索或按分类查看</p>
       <p class="pg-sub hp-en">面板和账号页现在只有中文：下面写到的菜单和按钮名，括号里是中文原文，方便对照着找。</p>
       <div class="hp-search" role="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="input" id="hpQ" type="search" placeholder="比如：换手机、续期、家人" autocomplete="off" enterkeyhint="search" aria-label="搜索常见问题">
         <button type="button" class="hp-clear" id="hpClear" aria-label="清空" hidden>×</button>
       </div>
-      <div class="hp-cats" id="hpCats" role="group" aria-label="按分类看"></div>
+      <div class="hp-cats" id="hpCats" role="group" aria-label="按分类查看"></div>
     </div>
   </div>
   <div class="hp-body">
@@ -83,8 +83,8 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
       <p class="hp-count" id="hpCount" aria-live="polite"></p>
       <div id="hpOut"><div class="skel hp-sk" data-k="sk" aria-label="正在读取"><b class="sk hp-skh">　</b><ul class="hp-list"><li class="hp-it"><div class="hp-skq"><span class="sk" style="width:62%">　</span></div></li><li class="hp-it"><div class="hp-skq"><span class="sk" style="width:48%">　</span></div></li><li class="hp-it"><div class="hp-skq"><span class="sk" style="width:70%">　</span></div></li><li class="hp-it"><div class="hp-skq"><span class="sk" style="width:55%">　</span></div></li><li class="hp-it"><div class="hp-skq"><span class="sk" style="width:40%">　</span></div></li></ul></div></div>
       <div class="hp-none hp-more" id="hpMore">
-        <h2>没找到想要的答案？</h2>
-        <p>在面板侧边栏最下面点「问题反馈」，可以附截图，直接发给开发者；发完会给一个受理编号，用它能查处理进度。也可以先看看托管服务现在是否正常。</p>
+        <h2>没有找到答案</h2>
+        <p>在面板侧边栏底部点按「问题反馈」 提交后可用受理编号查询进度</p>
         <div class="hp-acts"><a class="btn btn--primary" href="/app">打开我的路由器</a><a class="btn" href="/r">查处理进度</a><a class="btn" href="/status">服务状态</a></div>
       </div>
     </div>
@@ -152,7 +152,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
       hits.sort((a, b) => b.s - a.s);
       cnt(hits.length ? '找到 ' + hits.length + ' 个相关问题' : '');
       html = hits.length ? '<ul class="hp-list">' + hits.map((x, i) => itemHtml(x.it, ws, i === 0 && (hits.length <= 3 || x.s > hits[1].s))).join('') + '</ul>'
-        : '<div class="hp-none"><h2>没找到「' + esc(q) + '」相关的问题</h2><p>换个说法试试，比如少打几个字；或者直接发给开发者，下面有入口。</p></div>';
+        : '<div class="hp-none"><h2>没有找到「' + esc(q) + '」相关的问题</h2><p>请更换关键词 或在下方提交反馈</p></div>';
       clearTimeout(missT);
       if (!hits.length && norm(q).length >= 2) missT = setTimeout(() => { const v = norm(q); if (v === lastMiss) return; lastMiss = v; fetch('/api/help/miss', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: v }) }).catch(() => {}); }, 1500);
     } else {
@@ -175,7 +175,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
     const c = e.target.closest('.hp-copy');
     if (c) {
       const url = location.origin + location.pathname + '#' + c.dataset.link;
-      try { await navigator.clipboard.writeText(url); toast('链接复制好了'); } catch (x) { history.replaceState(null, '', '#' + c.dataset.link); toast('链接在地址栏里'); }
+      try { await navigator.clipboard.writeText(url); toast('链接已复制'); } catch (x) { history.replaceState(null, '', '#' + c.dataset.link); toast('链接在地址栏里'); }
       return;
     }
     const b = e.target.closest('.hp-q'); if (!b) return;
@@ -195,7 +195,7 @@ html[lang="en"] .hp-en { display: block; font-size: 14px; }
     try {
       const r = await fetch('/api/help' + (document.documentElement.lang === 'en' ? '?lang=en' : '')); if (!r.ok) throw new Error('官网出错（' + r.status + '）');
       const j = await r.json(); CATS = j.cats || []; ITEMS = (j.items || []).map((x) => ({ ...x, kw: x.kw || '' }));
-    } catch (e) { const why = /官网出错/.test(e.message) ? e.message : '连不上官网'; $('hpOut').innerHTML = '<div class="hp-none"><h2>常见问题读不出来</h2><p>' + esc(why) + '</p><button type="button" class="btn sm" data-retry style="margin-top:12px">重试</button></div>'; return; }
+    } catch (e) { const why = /官网出错/.test(e.message) ? e.message : '无法连接官网'; $('hpOut').innerHTML = '<div class="hp-none"><h2>无法加载常见问题</h2><p>' + esc(why) + '</p><button type="button" class="btn sm" data-retry style="margin-top:12px">重试</button></div>'; return; }
     const id = decodeURIComponent(location.hash.slice(1));
     const pre = new URLSearchParams(location.search).get('q');
     if (pre) { $('hpQ').value = pre; q = pre; }

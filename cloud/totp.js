@@ -74,8 +74,8 @@ export function installTotp(Hub) {
 		async totpSetup(uid, sid) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
-			if (u.totp) return { st: 409, error: '两步验证已经开着了' };
-			if (!(await this.webSudoOk(sid))) return { st: 403, error: '要先确认是你本人（邮箱验证码）', sudo: true };
+			if (u.totp) return { st: 409, error: '两步验证已开启' };
+			if (!(await this.webSudoOk(sid))) return { st: 403, error: '请先验证身份', sudo: true };
 			const secret = b32enc(crypto.getRandomValues(new Uint8Array(20)));
 			await this.ctx.storage.put('tq:' + uid, { s: secret, sid, exp: Date.now() + 600e3, tries: 0 });
 			const iss = '路由器面板';
@@ -87,7 +87,7 @@ export function installTotp(Hub) {
 		async _totpOn(uid, sid, code, did) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
-			if (u.totp) return { st: 409, error: '两步验证已经开着了' };
+			if (u.totp) return { st: 409, error: '两步验证已开启' };
 			const k = 'tq:' + uid, q = await this.ctx.storage.get(k);
 			if (!q || q.exp < Date.now() || q.sid !== sid) { if (q) await this.ctx.storage.delete(k); return { st: 400, error: '已超时 请重新点按「开启两步验证」', again: true }; }
 			const s = await totpMatch(q.s, code, Date.now());
@@ -126,7 +126,7 @@ export function installTotp(Hub) {
 		async _totpRc(uid, code) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
-			if (!u.totp) return { st: 400, error: '还没开启两步验证' };
+			if (!u.totp) return { st: 400, error: '两步验证未开启' };
 			const r = await this.totpTry(u, code);
 			if (!r.ok) return { st: r.locked ? 429 : 400, error: r.locked ? '输错次数过多 请 15 分钟后重试' : '验证码错误' };
 			const codes = await this.totpNewRc(u);
@@ -151,7 +151,7 @@ export function installTotp(Hub) {
 		async _totpAdminOff(uid, why) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 404, error: '账号不存在' };
-			if (!u.totp) return { st: 400, error: '这个账号没开两步验证' };
+			if (!u.totp) return { st: 400, error: '账号未开启两步验证' };
 			delete u.totp;
 			await this.ctx.storage.put('u:' + uid, u);
 			await this.alog('totp-off', u.email, '关闭两步验证：' + why);

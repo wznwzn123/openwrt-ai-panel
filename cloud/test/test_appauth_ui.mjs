@@ -37,7 +37,7 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, fals
 	const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, userAgent: APPUA, colorScheme: dark ? 'dark' : 'light' });
 	const ap = await ctx.newPage(); const errs = []; ap.on('pageerror', (x) => errs.push(x.message));
 	await ap.goto(B + '/app'); await W(1200);
-	ok('App 里：「登录或注册」写对了，没有「在浏览器里打开…注册」那行' + T, /登录或注册/.test(await ap.textContent('#apGo')) && !/还没有账号/.test(await ap.textContent('#lgApp')) && /在弹出的页面里点「允许」/.test(await ap.textContent('#apMsg')));
+	ok('App 里：「登录或注册」写对了，没有「在浏览器里打开…注册」那行' + T, /登录或注册/.test(await ap.textContent('#apGo')) && !/还没有账号/.test(await ap.textContent('#lgApp')) && /请在弹出的页面中点按「允许」/.test(await ap.textContent('#apMsg')));
 	ok('App 里：只有「登录或注册」和扫码，没有密码框' + T, (await ap.isVisible('#lgApp')) && (await ap.isVisible('#apGo')) && (await ap.isVisible('#apQrBtn')) && !(await ap.isVisible('#fLogin [name=password]')) && !(await ap.isVisible('#lgWelcome')));
 	const href = await ap.getAttribute('#apGo', 'href');
 	ok('「登录或注册」是 /app?ok=编号' + T, /\/app\?ok=[a-z2-9]{8}$/.test(href), href);
@@ -52,7 +52,7 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, fals
 	// 浏览器里确认
 	await wp.goto(B + href.replace(/^https?:\/\/[^/]+/, '')); await W(1200);
 	const mt = await wp.textContent('.mask').catch(() => '');
-	ok('浏览器：弹「允许 App 登录」，写设备和时间' + T, /允许 App 登录/.test(mt) && /路由器面板 App/.test(mt) && /刚刚|分钟前/.test(mt) && /不是你自己点的，就拒绝/.test(mt), mt);
+	ok('浏览器：弹「允许 App 登录」，写设备和时间' + T, /允许 App 登录/.test(mt) && /路由器面板 App/.test(mt) && /刚刚|分钟前/.test(mt) && /非本人操作请拒绝/.test(mt), mt);
 	if (SHOTS && w === 390) await wp.screenshot({ path: `${SHOTS}/appauth-ok.png` });
 	if (w === 430) {
 		await wp.click('.mask [data-no]'); await W(600);

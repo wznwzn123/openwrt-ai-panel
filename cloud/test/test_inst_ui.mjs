@@ -43,7 +43,7 @@ for (const [w, h] of [[390, 844], [1280, 860]]) {
 	await p.fill('#fReg [name=email]', email); await p.fill('#fReg [name=password]', 'pass-new-1234'); await p.click('#fReg button.primary'); await W(1600);
 	const add = p.locator('[data-blk="add"]');
 	ok('新账号：添加路由器默认是「装新路由器」，有免费试用和「填邀请码」' + T, await add.locator('[data-seg="new"].on').isVisible() && await p.isVisible('#trialGo') && await p.isVisible('#fRedeem input'));
-	ok('「我的路由器」空的时候说去「装新路由器」' + T, /装新路由器/.test(await p.textContent('#devs')));
+	ok('「我的路由器」空的时候说去「装新路由器」' + T, /添加路由器/.test(await p.textContent('#devs')));
 	ok('老的配对码收在「已经装好了」里，默认不展开' + T, !(await p.isVisible('#fBind input')));
 	if (SHOTS) { await add.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/inst-new-${w}.png` }); }
 	await p.click('#trialGo'); await p.waitForFunction(() => /install\.sh --invite/.test((document.querySelector('.inst pre.cmd') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {}); await W(300); // 测试机忙的时候要一两秒
@@ -78,7 +78,7 @@ for (const [w, h] of [[390, 844], [1280, 860]]) {
 	const devs = await p.textContent('#devs');
 	ok('不用刷新：「我的路由器」里自动出现这台，标着主账号' + T, /Living/.test(devs) && /主账号/.test(devs), devs.slice(0, 200));
 	ok('用掉的安装码卡片没了，还剩一张' + T, (await p.locator('.inst').count()) === 1);
-	ok('弹出提示「装好了」' + T, /装好了/.test(await p.textContent('body')));
+	ok('弹出提示「装好了」' + T, /已安装并添加到账号/.test(await p.textContent('body')));
 	if (SHOTS) { await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${SHOTS}/inst-done-${w}.png` }); }
 	ok('页面没有报错' + T, !errs.length, errs.join(' | '));
 	ok('不横向滚动' + T, (await p.evaluate(() => document.documentElement.scrollWidth)) <= w);

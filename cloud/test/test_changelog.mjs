@@ -204,7 +204,7 @@ globalThis.fetch = async (input, init = {}) => { const u = new URL(typeof input 
 	const p = await ctx.newPage();
 	await p.route('**/api/changelog', (r) => r.fulfill({ status: 502, contentType: 'application/json', body: '{"ok":false}' }));
 	await p.goto('http://localhost:8147/changelog'); await p.waitForTimeout(1500);
-	ok('页面：读不到时写清楚，给 GitHub 发布页的链接', /暂时读不到更新日志/.test(await p.textContent('#clList')) && await p.isVisible('#clList a[href*="github.com"]') && /暂时连不上/.test(await p.textContent('#clLive')));
+	ok('页面：读不到时写清楚，给 GitHub 发布页的链接', /无法加载更新日志/.test(await p.textContent('#clList')) && await p.isVisible('#clList a[href*="github.com"]') && /无法连接/.test(await p.textContent('#clLive')));
 	await ctx.close();
 }
 await browser.close(); server.close();

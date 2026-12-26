@@ -84,7 +84,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - 
 	r = await search('wifi');
 	ok('[常见问题] 「wifi」能搜到写成 Wi-Fi 的', r.n >= 1 && /Wi-Fi/.test(r.first), JSON.stringify(r));
 	r = await search('能不能投屏到电视');
-	ok('[常见问题] 搜不到：显示没找到，给出去处', r.n === 0 && /没找到/.test(await p.textContent('#hpOut')));
+	ok('[常见问题] 搜不到：显示没找到，给出去处', r.n === 0 && /没有找到/.test(await p.textContent('#hpOut')));
 	await W(1900);
 	const ml = await api('/api/admin/faqmiss');
 	ok('[常见问题] 搜不到的词记到后台', ml.list.some((x) => x.q === '能不能投屏到电视'), JSON.stringify(ml.list));

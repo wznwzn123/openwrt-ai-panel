@@ -285,7 +285,7 @@
     if (!r) { tip.hidden = true; return; }
     const b = svg.querySelector('.cl-bar[data-i="' + i + '"]'); b.classList.add('hot');
     const bx = +b.getAttribute('x') + +b.getAttribute('width') / 2, by = +b.getAttribute('y'), W = $('clPulse').clientWidth;
-    tip.innerHTML = '<b>' + esc(vl(r)) + '</b>' + (r.at ? md(r.at) + ' · ' : '') + count(r) + ' 条改动' + (matchMedia('(hover: none)').matches ? '<span class="cl-tip-go">再点一下查看</span>' : '');
+    tip.innerHTML = '<b>' + esc(vl(r)) + '</b>' + (r.at ? md(r.at) + ' · ' : '') + count(r) + ' 条改动' + (matchMedia('(hover: none)').matches ? '<span class="cl-tip-go">再次点按查看</span>' : '');
     tip.hidden = false;
     const tw = tip.offsetWidth; tip.style.left = Math.min(W - tw / 2, Math.max(tw / 2, bx)) + 'px'; tip.style.top = by + 'px';
   }
@@ -340,7 +340,7 @@
   function live(ok, at) {
     const el = $('clLive');
     el.classList.toggle('off', !ok);
-    el.querySelector('span').innerHTML = ok ? '实时同步 · 最近一次发布 <b>' + (at ? ago(at) : '刚刚') + '</b>' : '暂时连不上，稍后自动重试';
+    el.querySelector('span').innerHTML = ok ? '实时同步 · 最近一次发布 <b>' + (at ? ago(at) : '刚刚') + '</b>' : '无法连接 稍后自动重试';
   }
 
   async function load() {
@@ -348,7 +348,7 @@
     try { const r = await fetch('/api/changelog', { cache: 'no-store' }); j = await r.json(); } catch (e) {}
     if (!j || !j.ok || !Array.isArray(j.list) || !j.list.length) {
       live(false);
-      if (first) $('clList').innerHTML = '<li class="cl-empty">暂时读不到更新日志，稍后刷新试试；也可以直接看 <a href="https://github.com/wznwzn123/openwrt-ai-panel/releases" rel="noopener">GitHub 发布页</a>。</li>';
+      if (first) $('clList').innerHTML = '<li class="cl-empty">无法加载更新日志 请稍后刷新 或查看 <a href="https://github.com/wznwzn123/openwrt-ai-panel/releases" rel="noopener">GitHub 发布页</a>。</li>';
       return;
     }
     const fresh = j.list.filter((r) => !known.has(r.v));

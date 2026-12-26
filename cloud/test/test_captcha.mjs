@@ -115,7 +115,7 @@ for (const [w, dark] of [[390, false], [390, true], [1280, false]]) {
 	const p = await ctx.newPage();
 	await p.goto('http://localhost:8194/app#reg'); await new Promise((z) => setTimeout(z, 800));
 	await p.fill('#fReg [name=email]', 'nets@x.com'); await p.fill('#fReg [name=password]', 'pass-web-1234'); await p.click('#fReg button.primary'); await new Promise((z) => setTimeout(z, 1500));
-	ok('验证组件加载不出来：小窗里说明原因（换个网络或稍后再试）', /加载不出来/.test(await p.textContent('.capm').catch(() => '')));
+	ok('验证组件加载不出来：小窗里说明原因（换个网络或稍后再试）', /无法加载验证/.test(await p.textContent('.capm').catch(() => '')));
 	await p.click('.capm [data-x]'); await new Promise((z) => setTimeout(z, 500));
 	ok('点取消：没有注册（不会跳过验证）', !(await p.isVisible('#setBtn')) && /已取消/.test(await p.textContent('body')));
 	await ctx.close();

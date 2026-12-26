@@ -168,7 +168,7 @@ export async function edAccount(a, H, me, b, sid) {
 	if (a === 'layreset') { const { st, ...rest } = await H.accLayReset(me.uid, String(b.sub || '')); return J(rest, st); }
 	if (a !== 'edition') return null;
 	// 切换版本会让面板在外面打不开（换成本地版）、或者开到公网上（换成 AI 版）：先确认是本人
-	if (!(await H.webSudoOk(sid))) return J({ error: '要先确认是你本人（邮箱验证码）', sudo: true }, 403);
+	if (!(await H.webSudoOk(sid))) return J({ error: '请先验证身份', sudo: true }, 403);
 	const r = await H.accEdition(me.uid, String(b.sub || ''), String(b.to || ''));
 	const { st, ...rest } = r;
 	return J(rest, st);

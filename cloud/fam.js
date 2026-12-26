@@ -99,7 +99,7 @@ export function installFam(Hub) {
 			const d = await this.ctx.storage.get('d:' + sub), u = await this.ctx.storage.get('u:' + uid);
 			if (!d || !u) return { st: 404, error: '你的账号中路由器不存在' };
 			const role = this.famRole(d, uid);
-			if (!['main', 'sub', 'off', 'expired', 'pick'].includes(role)) return { st: 403, error: '你已经不是这台路由器的成员了' };
+			if (!['main', 'sub', 'off', 'expired', 'pick'].includes(role)) return { st: 403, error: '你已不是这台路由器的成员' };
 			const f = this.famOf(d), sx = f.subs[uid], x = (u.devs || []).find((y) => y.sub === sub) || {};
 			return { st: 200, ok: true, me: { uid, name: u.name || mask(u.email).split('@')[0], email: mask(u.email), avatar: (await this.ctx.storage.get('av:' + uid)) || '', created: u.created || 0, verified: !!u.verified, joined: x.at || 0, totp: !!u.totp },
 				role, perms: role === 'main' ? PERM_KEYS : sx ? permsOf(sx) : [], subExp: sx ? sx.exp || 0 : 0, owner: f.owner && f.owner !== uid ? await this.famPerson(f.owner) : null, nsub: Object.keys(f.subs).length,
@@ -142,7 +142,7 @@ export function installFam(Hub) {
 			const k = 'c:su:' + sub + ':' + uid;
 			// 6.0 第 5 项：开了两步验证的，输验证器上的码也算确认了本人（不用等邮件）；没开邮件服务的，开了两步验证就一定要输
 			const tv = await this.totpSudoOk(uid, code);
-			if (!tv && !this.env.RESEND_API_KEY && (await this.totpHas(uid))) return { st: 400, error: '输验证器 App 上的 6 位数字' };
+			if (!tv && !this.env.RESEND_API_KEY && (await this.totpHas(uid))) return { st: 400, error: '请输入验证器 App 中的 6 位数字' };
 			if (this.env.RESEND_API_KEY && !tv) {
 				const c = await this.ctx.storage.get(k);
 				if (!c || c.exp < Date.now()) return { st: 400, error: (await this.totpHas(uid)) ? '验证码错误' : '验证码已过期 请重新发送' };
@@ -178,7 +178,7 @@ export function installFam(Hub) {
 		async totpHas(uid) { const u = await this.ctx.storage.get('u:' + uid); return !!(u && u.totp); },
 		async webSudo(uid, sid, code) {
 			const tv = await this.totpSudoOk(uid, code);
-			if (!tv && !this.env.RESEND_API_KEY && (await this.totpHas(uid))) return { st: 400, error: '输验证器 App 上的 6 位数字' };
+			if (!tv && !this.env.RESEND_API_KEY && (await this.totpHas(uid))) return { st: 400, error: '请输入验证器 App 中的 6 位数字' };
 			if (this.env.RESEND_API_KEY && !tv) {
 				const k = 'c:ws:' + uid, c = await this.ctx.storage.get(k);
 				if (!c || c.exp < Date.now()) return { st: 400, error: (await this.totpHas(uid)) ? '验证码错误' : '验证码已过期 请重新发送' };
@@ -199,7 +199,7 @@ export function installFam(Hub) {
 			if (!d || d.state !== 'ok' || !u || !(u.devs || []).some((x) => x.sub === sub)) return { st: 404, error: '你的账号中路由器不存在' };
 			const role = this.famRole(d, uid);
 			if (role === 'pick') return { st: 200, ok: true, pick: true, ...(await this.famMembers(sub)) };
-			if (role === 'off') return { st: 403, error: '主账号暂时停用了你在这台路由器上的权限' };
+			if (role === 'off') return { st: 403, error: '主账号已停用你的权限' };
 			if (role === 'expired') return { st: 403, error: '使用期限已到 请联系主账号延长' };
 			if (role !== 'main' && role !== 'sub') return { st: 404, error: '你的账号中路由器不存在' };
 			if (d.off) return { st: 403, error: d.offWhy === 'exp' ? '托管服务已到期 专属网址已暂停 续期后可打开' : '这台路由器的托管服务停用了' };
@@ -224,7 +224,7 @@ export function installFam(Hub) {
 			if (!t || t.exp < Date.now() || t.sub !== sub) return { st: 400, error: '链接已过期 请在官网「我的路由器」重新点按「打开面板」' };
 			await this.ctx.storage.delete(k);
 			const d = await this.ctx.storage.get('d:' + sub), role = d && this.famRole(d, t.uid);
-			if (role !== 'main' && role !== 'sub') return { st: 403, error: '你已经不是这台路由器的成员了' };
+			if (role !== 'main' && role !== 'sub') return { st: 403, error: '你已不是这台路由器的成员' };
 			if (((await this.ctx.storage.get('u:' + t.uid)) || {}).ban) return { st: 403, error: BAN_MSG };
 			const p = await this.famPerson(t.uid), s = role === 'sub' ? d.subs[t.uid] : null;
 			return { st: 200, ok: true, uid: t.uid, role, name: p.name, email: p.email, perms: s ? permsOf(s) : PERM_KEYS, now: Date.now() };
@@ -234,10 +234,10 @@ export function installFam(Hub) {
 		async famPickCode(uid, sub, target) {
 			const d = await this.ctx.storage.get('d:' + sub);
 			if (!d || !(d.users || []).includes(uid)) return { st: 404, error: '你的账号中路由器不存在' };
-			if (!this.famOf(d).pick) return { st: 400, error: '这台路由器已经有主账号了' };
-			if (!(d.users || []).includes(target)) return { st: 400, error: '只能从已经绑定这台路由器的账号里选' };
+			if (!this.famOf(d).pick) return { st: 400, error: '路由器已有主账号' };
+			if (!(d.users || []).includes(target)) return { st: 400, error: '只能选择已绑定这台路由器的账号' };
 			const t = await this.ctx.storage.get('u:' + target);
-			if (!t) return { st: 400, error: '这个账号不在了' };
+			if (!t) return { st: 400, error: '账号不存在' };
 			if (this.env.RESEND_API_KEY) { const b = await this.mailBlock(); if (b) return b; }
 			if (!(await this.hit('pk1:' + sub, 1, 60e3))) return { st: 429, error: '发送过于频繁 请 1 分钟后重试' };
 			if (!(await this.hit('pkd:' + sub, 20, DAY))) return { st: 429, error: '今天发送的验证码过多 请明天重试' };
@@ -253,7 +253,7 @@ export function installFam(Hub) {
 		async _famPick(uid, sub, code) {
 			const d = await this.ctx.storage.get('d:' + sub), k = 'c:pick:' + sub, c = await this.ctx.storage.get(k);
 			if (!d || !(d.users || []).includes(uid)) return { st: 404, error: '你的账号中路由器不存在' };
-			if (!this.famOf(d).pick) return { st: 400, error: '这台路由器已经有主账号了' };
+			if (!this.famOf(d).pick) return { st: 400, error: '路由器已有主账号' };
 			if (!c || c.exp < Date.now()) return { st: 400, error: '验证码已过期 请重新发送' };
 			if (!safeEq(String(code || '').trim(), c.code)) { c.tries++; if (c.tries >= 5) await this.ctx.storage.delete(k); else await this.ctx.storage.put(k, c); return { st: 400, error: '验证码错误' }; }
 			await this.ctx.storage.delete(k);
@@ -312,8 +312,8 @@ export function installFam(Hub) {
 			const j = await this.ctx.storage.get('jc:' + info.code), d = await this.ctx.storage.get('d:' + j.sub), u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
 			const role = this.famRole(d, uid);
-			if (role === 'main') return { st: 400, error: '你就是这台路由器的主账号' };
-			if (role === 'sub' || role === 'off' || role === 'expired') return { st: 400, error: '你已经是这台路由器的子账号了' };
+			if (role === 'main') return { st: 400, error: '你是这台路由器的主账号' };
+			if (role === 'sub' || role === 'off' || role === 'expired') return { st: 400, error: '你已是这台路由器的子账号' };
 			if (Object.keys(d.subs || {}).length >= MAX_SUBS) return { st: 400, error: `这台路由器的子账号满了（最多 ${MAX_SUBS} 个）` };
 			const joined = (u.devs || []).length;
 			if (joined >= MAX_OWN + MAX_JOINED) return { st: 400, error: '账号中的路由器数量已达上限' };

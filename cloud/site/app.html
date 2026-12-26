@@ -406,7 +406,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 	<div class="lgwelcome hidden" id="lgApp">
 		<div class="lgbiglogo" role="img" aria-label="路由器面板"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
 		<h1>登录官网账号</h1>
-		<p id="apMsg">在弹出的页面里点「允许」</p>
+		<p id="apMsg">请在弹出的页面中点按「允许」</p>
 		<a class="lgbig dark" id="apGo" href="#" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>登录或注册</span></a>
 		<div class="lgor"><span>或</span></div>
 		<button type="button" class="lgbig light" id="apQrBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>用已登录的手机扫码</span></button>
@@ -424,38 +424,38 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 			<p style="text-align:center;margin:14px 0 0"><a href="#" id="toReset">忘记密码？</a></p>
 		</form>
 		<form id="fCode" class="hidden">
-			<div class="codehd"><b>新设备登录，验证一下</b><p class="muted">密码对了。这台设备以前没在这个账号上登录过，验证码已经发到 <b data-mail></b>（收不到看看垃圾邮件）。</p></div>
+			<div class="codehd"><b>验证新设备</b><p class="muted">验证码已发送到 <b data-mail></b><br>未收到时请查看垃圾邮件</p></div>
 			<label class="f">邮箱验证码</label><input class="input" name="code" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code" required>
 			<div class="err" data-err></div>
 			<button class="btn primary">验证并登录</button>
-			<p style="text-align:center;margin:14px 0 0"><a href="#" data-resend>重新发送</a><span class="muted" aria-hidden="true">　·　</span><a href="#" data-codeback>换个账号</a></p>
-			<p class="fine" style="text-align:center">验证过以后，这台设备 30 天内登录只要密码。</p>
+			<p style="text-align:center;margin:14px 0 0"><a href="#" data-resend>重新发送</a><span class="muted" aria-hidden="true">　·　</span><a href="#" data-codeback>更换账号</a></p>
+			<p class="fine" style="text-align:center">验证后 30 天内仅需密码登录</p>
 		</form>
 		<form id="fTotp" class="hidden">
-			<div class="codehd"><b>两步验证</b><p class="muted" data-tf-tip>密码对了。打开手机上的验证器 App，输入「路由器面板」下面现在显示的 6 位数字。</p></div>
-			<label class="f" data-tf-lbl>验证器上的 6 位数字</label><input class="input" name="code" inputmode="numeric" maxlength="9" placeholder="6 位数字" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+			<div class="codehd"><b>两步验证</b><p class="muted" data-tf-tip>输入验证器 App 中「路由器面板」当前显示的 6 位数字</p></div>
+			<label class="f" data-tf-lbl>验证器中的 6 位数字</label><input class="input" name="code" inputmode="numeric" maxlength="9" placeholder="6 位数字" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
 			<div class="err" data-err></div>
 			<button class="btn primary">验证并登录</button>
-			<p style="text-align:center;margin:14px 0 0"><a href="#" data-tf-rc>手机不在身边？用备用恢复码</a><span class="muted" aria-hidden="true">　·　</span><a href="#" data-codeback>换个账号</a></p>
-			<p class="fine" style="text-align:center">验证过以后，这台设备 30 天内登录只要密码。</p>
+			<p style="text-align:center;margin:14px 0 0"><a href="#" data-tf-rc>使用备用恢复码</a><span class="muted" aria-hidden="true">　·　</span><a href="#" data-codeback>更换账号</a></p>
+			<p class="fine" style="text-align:center">验证后 30 天内仅需密码登录</p>
 		</form>
 		<form id="fReg" class="hidden">
-			<div class="notice hidden" data-fullnote style="margin-bottom:6px">托管名额已满<br>账号照样能注册 开通托管要排队</div>
-			<label class="f">邮箱</label><input class="input" name="email" type="email" autocomplete="email" placeholder="常用邮箱，找回密码要用" required>
+			<div class="notice hidden" data-fullnote style="margin-bottom:6px">托管名额已满<br>可以注册账号 开通托管需要排队</div>
+			<label class="f">邮箱</label><input class="input" name="email" type="email" autocomplete="email" placeholder="常用邮箱 用于找回密码" required>
 			<div data-mail class="hidden"><label class="f">邮箱验证码</label><div class="row" style="flex-wrap:nowrap"><input class="input" name="code" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code"><button type="button" class="btn" data-send="reg">发送</button></div></div>
-			<label class="f">密码（至少 8 位）</label><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位，字母加数字更安全" required>
+			<label class="f">密码（至少 8 位）</label><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位 建议包含字母和数字" required>
 			<div class="err" data-err></div>
 			<button class="btn primary">注册</button>
 		</form>
 		<!-- 6.0 第 46 项：名额满了，注册换成留邮箱排队 -->
 		<form id="fWait" class="hidden">
-			<div class="codehd"><b>名额已满</b><p class="muted" data-wtip>留个邮箱，有空位时发邮件给你。</p></div>
+			<div class="codehd"><b>名额已满</b><p class="muted" data-wtip>输入邮箱 有空位时邮件通知</p></div>
 			<div data-wform><label class="f">邮箱</label><input class="input" name="email" type="email" autocomplete="email" placeholder="常用邮箱" required>
 			<div class="err" data-err></div>
 			<button class="btn primary">排队</button></div>
 		</form>
 		<form id="fReset" class="hidden">
-			<p class="muted" style="margin:6px 0 0;font-size:14px">输入注册时的邮箱，我们会发一个验证码。</p>
+			<p class="muted" style="margin:6px 0 0;font-size:14px">输入注册邮箱 获取验证码</p>
 			<label class="f">邮箱</label><div class="row" style="flex-wrap:nowrap"><input class="input" name="email" type="email" autocomplete="email" placeholder="注册时用的邮箱" required><button type="button" class="btn" data-send="reset">发送</button></div>
 			<label class="f">验证码</label><input class="input" name="code" inputmode="numeric" maxlength="6" placeholder="邮件里的 6 位数字" autocomplete="one-time-code" required>
 			<label class="f">新密码（至少 8 位）</label><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位" required>
@@ -464,7 +464,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 			<p style="text-align:center;margin:14px 0 0"><a href="#" data-back>返回登录</a></p>
 		</form>
 		</div>
-		<p class="lgnote">账号只记下你有哪几台路由器，不存它们的登录密钥。<br>注册即表示你已阅读并同意<a href="/notice">《用户须知》</a>和<a href="/terms">《用户使用协议》</a></p>
+		<p class="lgnote">账号仅保存路由器列表 不保存登录密钥<br>注册即表示你已阅读并同意<a href="/notice">《用户须知》</a>和<a href="/terms">《用户使用协议》</a></p>
 	</div>
 	<div class="lgfoot"><a href="/notice">用户须知</a><span>·</span><a href="/terms">用户使用协议</a><span>·</span><a href="/privacy">隐私政策</a><span>·</span><a href="/">首页</a></div>
 </section>
@@ -476,7 +476,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		<div class="pg-fx" data-fx="grid-pulse" data-fx-seed="27" aria-hidden="true"></div>
 		<div class="wrap">
 			<div class="me">
-				<button type="button" class="me-av" id="meAv" aria-label="换头像"><span class="av" id="meAvImg"></span><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button>
+				<button type="button" class="me-av" id="meAv" aria-label="更换头像"><span class="av" id="meAvImg"></span><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button>
 				<div class="me-t">
 					<p class="hi">我的主页</p>
 					<h1 id="meName">你好</h1>
@@ -506,13 +506,13 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 					<div class="seg" role="tablist" aria-label="添加哪种路由器"><button type="button" role="tab" class="on" data-seg="new" aria-selected="true">装新路由器</button><button type="button" role="tab" data-seg="join" aria-selected="false">加入家人</button><button type="button" role="tab" data-seg="link" aria-selected="false">自建版</button></div>
 					<div data-segp="new">
 				<div class="card fxc">
-					<p style="margin:0 0 12px">在路由器上装托管版：先在这里拿一个<b>安装码</b>，下面会给你一条带着它的安装命令。复制到路由器上运行，装好自动加到你的账号里（你就是主账号），什么码都不用再输。</p>
+					<p style="margin:0 0 12px">获取<b>安装码</b>后复制安装命令到路由器上运行 安装完成后自动添加到账号</p>
 					<div id="trialRow"></div>
-					<form id="fRedeem" class="row" style="flex-wrap:nowrap"><input class="input" name="code" placeholder="有邀请码？填在这里" autocapitalize="characters" autocomplete="off" maxlength="20" required aria-label="邀请码"><button class="btn primary">兑换</button></form>
+					<form id="fRedeem" class="row" style="flex-wrap:nowrap"><input class="input" name="code" placeholder="输入邀请码" autocapitalize="characters" autocomplete="off" maxlength="20" required aria-label="邀请码"><button class="btn primary">兑换</button></form>
 					<div class="err" data-err></div>
 					<div id="instList"></div>
-					<details class="oldpair"><summary>路由器已经装好了，但还没加到账号里？</summary>
-						<p class="muted">以前装的托管版：在<b>路由器后台的终端</b>（LuCI「服务 → 终端」或 SSH）运行 <code>cmcp-pair</code>，把显示的 8 位配对码填在下面（10 分钟内有效）。</p>
+					<details class="oldpair"><summary>路由器已安装 未添加到账号</summary>
+						<p class="muted">以前装的托管版：在<b>路由器后台的终端</b>（LuCI「服务 → 终端」或 SSH）运行 <code>cmcp-pair</code> 输入显示的 8 位配对码 10 分钟内有效</p>
 						<form id="fBind" class="row" style="flex-wrap:nowrap"><input class="input" name="code" placeholder="8 位配对码" autocapitalize="characters" autocomplete="off" maxlength="12" required aria-label="配对码"><button class="btn">绑定</button></form>
 						<div class="err" data-err></div>
 					</details>
@@ -520,14 +520,14 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 					</div>
 					<div data-segp="join" hidden>
 				<div class="card fxc">
-					<p style="margin:0 0 10px">家里人的路由器：让主账号在面板「我的主页 → 子账号」里给你发一个 <b>8 位加入码</b>（或者直接发链接给你点），填在下面就能加入，成为他的子账号。</p>
-					<form id="fJoin" class="row" style="flex-wrap:nowrap"><input class="input" name="code" placeholder="8 位加入码" autocapitalize="characters" autocomplete="off" maxlength="12" required><button class="btn primary">看看</button></form>
+					<p style="margin:0 0 10px">请主账号在面板「我的主页 → 子账号」中发送 <b>8 位加入码</b> 输入后成为他的子账号</p>
+					<form id="fJoin" class="row" style="flex-wrap:nowrap"><input class="input" name="code" placeholder="8 位加入码" autocapitalize="characters" autocomplete="off" maxlength="12" required><button class="btn primary">查看</button></form>
 					<div class="err" data-err></div>
 				</div>
 					</div>
 					<div data-segp="link" hidden>
 				<div class="card fxc">
-					<p style="margin:0 0 12px">填面板网址（比如 <code>https://router.example.com/panel/</code>），账号里只记下网址，换手机时好找。粘贴登录地址也行，<b>里面的密钥会自动去掉，不会保存</b>；第一次在新手机上打开，还是要用旧手机「添加新手机」扫码。</p>
+					<p style="margin:0 0 12px">输入面板网址 示例 <code>https://router.example.com/panel/</code><br>仅保存网址 <b>不保存密钥</b><br>新手机首次打开需用旧手机「添加新手机」扫码</p>
 					<form id="fLink" style="display:flex;flex-direction:column;gap:10px"><input class="input" name="name" placeholder="名字（比如：家里、公司）" maxlength="40" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><input class="input" name="url" type="url" inputmode="url" placeholder="https://…/panel/" autocapitalize="off" spellcheck="false" required><button class="btn primary">添加</button></div></form>
 					<div class="err" data-err></div>
 				</div>
@@ -545,9 +545,9 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 				</div>
 
 				</section>
-				<section class="blk" data-blk="help" data-w="full" data-name="换手机怎么办">
-					<div class="sech"><h2>换手机怎么办</h2></div>
-				<div class="card fxc help2"><div><h3>新手机、清了浏览器</h3><p>在新手机上登录这个官网，在「我的路由器」里点「<b>打开面板</b>」就进去了，不用输任何码。面板里点浏览器菜单「添加到主屏幕」，以后像 App 一样打开。</p></div><div><h3>家里人也要用</h3><p>让他注册自己的官网账号；你在面板「我的主页 → 家人」里生成<b>加入码</b>发给他，他在「添加路由器 → 加入家人」里填上。他能做什么由你决定。</p></div></div>
+				<section class="blk" data-blk="help" data-w="full" data-name="更换手机">
+					<div class="sech"><h2>更换手机</h2></div>
+				<div class="card fxc help2"><div><h3>新手机或清除过浏览器数据</h3><p>在新手机上登录官网 在「我的路由器」中点按「<b>打开面板</b>」</p></div><div><h3>家人使用</h3><p>家人注册账号后 在「添加路由器 → 加入家人」中输入你生成的<b>加入码</b> 权限由你设置</p></div></div>
 				</section>
 			</div>
 		</div>
@@ -575,7 +575,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 					<div class="err" data-err></div>
 					<button class="btn" style="margin-top:16px">修改密码</button>
 				</form>
-				<p class="s-note">改了密码，其他设备上的登录都会退出。忘了密码：退出后在登录页点「忘记密码」。</p>
+				<p class="s-note">修改后其他设备会退出登录 忘记密码请在登录页点按「忘记密码」</p>
 			</div>
 		</section>
 		<section>
@@ -585,11 +585,11 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		<section>
 			<div class="sech"><h2>登录邮箱和已登录的设备</h2><button class="btn sm hidden" id="sessAll">退出其他所有设备</button></div>
 			<div class="card"><div id="sessList"><div class="skel lsk" data-k="sk"><div class="lsk-r"><b class="sk" style="width:72%">　</b><span class="sk" style="width:50%">　</span></div><div class="lsk-r"><b class="sk" style="width:58%">　</b><span class="sk" style="width:36%">　</span></div></div></div>
-			<p class="s-note">这里是登录着官网账号的手机和电脑。能打开路由器面板的手机在面板里管。</p></div>
+			<p class="s-note">已登录官网账号的手机和电脑</p></div>
 		</section>
 		<section>
 			<div class="sech"><h2>注销账号</h2></div>
-			<div class="card s-del"><span>注销后马上登录不了，绑定的路由器会从账号里拿掉（路由器本身不受影响）。30 天内可以联系恢复。</span><button class="btn danger" id="delBtn">注销账号</button></div>
+			<div class="card s-del"><span>注销后无法登录 绑定的路由器同时解除 30 天内可以联系恢复</span><button class="btn danger" id="delBtn">注销账号</button></div>
 		</section>
 	</div>
 </div>
@@ -615,7 +615,7 @@ async function api(path, body) {
 	const r = await fetch('/api/account/' + path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 	let j = {}; try { j = await r.json(); } catch (e) {}
 	// 第 66 项：服务器要人机验证——弹验证，过了带着凭证重新提交一次
-	if (r.status === 403 && j.captcha && body && !body.cft && window.capSolve) { const t = await window.capSolve(j.site); if (!t) throw new Error('已取消，没有提交'); return api(path, { ...body, cft: t }); }
+	if (r.status === 403 && j.captcha && body && !body.cft && window.capSolve) { const t = await window.capSolve(j.site); if (!t) throw new Error('已取消'); return api(path, { ...body, cft: t }); }
 	if (!r.ok) { const e = new Error(j.error || '出错了（' + r.status + '）'); e.login = j.login; e.again = j.again; e.data = j; throw e; }
 	return j;
 }
@@ -636,9 +636,9 @@ function edAskGo(me) {
 	const mine = (me.devs || []).filter((d) => d.role === 'main' && d.ed && !d.off);
 	const L = edAsk === 'local' ? mine.filter((d) => d.ed === 'local') : mine.filter((d) => d.sub === edAsk);
 	if (L.length === 1) return edBox(L[0], edAsk === 'local' ? 'ai' : '');
-	if (L.length > 1) return toast('点要换的那台路由器的「切换版本」');
-	if ((me.devs || []).some((d) => d.role !== 'main' && (edAsk === 'local' ? d.ed === 'local' : d.sub === edAsk))) return toast('仅主账号可以切换版本：让他在官网「我的路由器」里换', true);
-	if (edAsk === 'local' && mine.length) return toast('你的路由器都是 AI 版，在外面也能打开');
+	if (L.length > 1) return toast('请在要切换的路由器上点按「切换版本」');
+	if ((me.devs || []).some((d) => d.role !== 'main' && (edAsk === 'local' ? d.ed === 'local' : d.sub === edAsk))) return toast('仅主账号可以切换版本', true);
+	if (edAsk === 'local' && mine.length) return toast('所有路由器已是 AI 版');
 }
 let mailOn = false, regFull = false;
 // 12/02 登录 ↔ 我的主页跟换页一样两屏一起动（k/mx.js 的 swap）：进我的主页新的一屏从右边推进来，退出反过来。刚打开页面那一下不动
@@ -707,7 +707,7 @@ $('setBack').onclick = (e) => { e.preventDefault(); if (setFrom) history.back();
 	}
 	try { size(); requestAnimationFrame(loop); new ResizeObserver(() => { if (c.clientWidth !== w || c.clientHeight !== h) size(); }).observe(c); } catch (e) {}
 })();
-$('toReset').onclick = (e) => { e.preventDefault(); if (!mailOn) return toast('还没有开通邮件服务，忘记密码请联系管理员', true); tab('reset'); };
+$('toReset').onclick = (e) => { e.preventDefault(); if (!mailOn) return toast('邮件服务未开通 忘记密码请联系管理员', true); tab('reset'); };
 document.querySelector('[data-back]').onclick = (e) => { e.preventDefault(); tab('login'); };
 // 表单通用：提交时按钮变灰，出错显示在表单里
 function form(id, fn) {
@@ -738,9 +738,9 @@ let tfTok = '';
 function tfMode(rc) {
 	const f = $('fTotp'), i = f.code;
 	f.dataset.rc = rc ? '1' : '';
-	f.querySelector('[data-tf-lbl]').textContent = rc ? '备用恢复码' : '验证器上的 6 位数字';
-	f.querySelector('[data-tf-tip]').textContent = rc ? '输入开启两步验证时保存的备用恢复码（8 位，比如 abcd-2345），每个只能用一次。恢复码也找不到了，请联系提供服务的人。' : '密码对了。打开手机上的验证器 App，输入「路由器面板」下面现在显示的 6 位数字。';
-	f.querySelector('[data-tf-rc]').textContent = rc ? '改用验证器上的 6 位数字' : '手机不在身边？用备用恢复码';
+	f.querySelector('[data-tf-lbl]').textContent = rc ? '备用恢复码' : '验证器中的 6 位数字';
+	f.querySelector('[data-tf-tip]').textContent = rc ? '输入开启两步验证时保存的 8 位恢复码 每个只能使用一次 恢复码丢失请联系服务提供者' : '输入验证器 App 中「路由器面板」当前显示的 6 位数字';
+	f.querySelector('[data-tf-rc]').textContent = rc ? '使用验证器' : '使用备用恢复码';
 	i.inputMode = rc ? 'text' : 'numeric'; i.placeholder = rc ? 'xxxx-xxxx' : '6 位数字'; i.autocomplete = rc ? 'off' : 'one-time-code';
 	f.querySelector('[data-err]').textContent = ''; i.value = ''; setTimeout(() => i.focus(), 50);
 }
@@ -749,7 +749,7 @@ form('fTotp', async (d, f) => {
 	let r;
 	try { r = await api('login2', { token: tfTok, code: d.code }); } catch (e) { if (e.again) { tfTok = ''; tab('login'); $('fLogin').querySelector('[data-err]').textContent = e.message; return; } throw e; }
 	f.reset(); tfTok = '';
-	if (r && r.rcLeft != null) toast('用掉了 1 个恢复码，还剩 ' + r.rcLeft + ' 个');
+	if (r && r.rcLeft != null) toast('已使用 1 个恢复码 剩余 ' + r.rcLeft + ' 个');
 	await load('login');
 });
 $('fTotp').querySelector('[data-tf-rc]').onclick = (e) => { e.preventDefault(); tfMode(!$('fTotp').dataset.rc); };
@@ -760,10 +760,10 @@ form('fReg', async (d) => {
 });
 form('fWait', async (d) => {
 	const r = await api('wait', d);
-	$('fWait').querySelector('[data-wtip]').textContent = '已排队，排第 ' + r.pos + ' 位。有空位时发邮件到 ' + d.email + '。';
+	$('fWait').querySelector('[data-wtip]').textContent = '已排队 第 ' + r.pos + ' 位 有空位时邮件通知 ' + d.email + '。';
 	$('fWait').querySelector('[data-wform]').classList.add('hidden');
 });
-form('fReset', async (d, f) => { const r = await api('reset', d); f.reset(); if (r && r.need === 'totp') { toast('密码已重置，再输一下验证器上的码'); return totpStep(r.token); } toast('密码已重置'); await load('reset'); });
+form('fReset', async (d, f) => { const r = await api('reset', d); f.reset(); if (r && r.need === 'totp') { toast('密码已重置 请输入验证器中的验证码'); return totpStep(r.token); } toast('密码已重置'); await load('reset'); });
 form('fBind', async (d, f) => {
 	const r = await api('bind', { code: d.code }); f.reset(); toast('已绑定「' + r.name + '」'); history.replaceState(null, '', '/app');
 	const me = await load(), dv = me && me.devs.find((x) => x.sub === r.sub);
@@ -771,25 +771,25 @@ form('fBind', async (d, f) => {
 	if (dv && !ticketOk(dv)) { try { const c = await api('logincode', { sub: r.sub }); codeBox(c.code, dv, true); } catch (e) {} }
 });
 form('fJoin', async (d, f) => { await joinBox(d.code.trim().toUpperCase()); f.reset(); });
-form('fLink', async (d, f) => { const r = await api('link', { name: d.name, url: d.url }); f.reset(); toast(r.stripped ? '已添加「' + r.name + '」（登录地址里的密钥已去掉，没有保存）' : '已添加「' + r.name + '」'); await load(); });
-form('fPw', async (d, f) => { await api('password', d); f.reset(); toast('密码已修改，其他设备上的登录已退出'); });
+form('fLink', async (d, f) => { const r = await api('link', { name: d.name, url: d.url }); f.reset(); toast(r.stripped ? '已添加「' + r.name + '」 登录地址中的密钥未保存' : '已添加「' + r.name + '」'); await load(); });
+form('fPw', async (d, f) => { await api('password', d); f.reset(); toast('密码已修改 其他设备已退出'); });
 document.querySelectorAll('[data-send]').forEach((b) => (b.onclick = async () => {
 	const f = b.closest('form'), email = f.email.value.trim(), err = f.querySelector('[data-err]');
-	if (!email) return (err.textContent = '先填邮箱');
+	if (!email) return (err.textContent = '请输入邮箱');
 	b.disabled = true; err.textContent = '';
-	try { await api('code', { email, kind: b.dataset.send }); toast('验证码已发到邮箱'); let n = 60; const t = setInterval(() => { b.textContent = --n + ' 秒'; if (n <= 0) { clearInterval(t); b.textContent = '发送'; b.disabled = false; } }, 1000); }
+	try { await api('code', { email, kind: b.dataset.send }); toast('验证码已发送到邮箱'); let n = 60; const t = setInterval(() => { b.textContent = --n + ' 秒'; if (n <= 0) { clearInterval(t); b.textContent = '发送'; b.disabled = false; } }, 1000); }
 	catch (x) { err.textContent = x.message; b.disabled = false; }
 }));
 $('outBtn').onclick = async () => { await api('logout', {}).catch(() => {}); wasIn.set(false); show('auth'); lgView('welcome'); };
 $('delBtn').onclick = async () => {
-	const pw = prompt('注销后马上登录不了，绑定的路由器也会解除（路由器本身不受影响）。30 天内反悔可以联系提供服务的人恢复，之后彻底删除。输入密码确认：');
+	const pw = prompt('注销后无法登录 绑定的路由器同时解除 30 天后彻底删除 输入密码确认');
 	if (!pw) return;
 	let code = '';
-	if (ME && ME.totp && ME.totp.on) { code = (prompt('开了两步验证：再输一下验证器 App 上的 6 位数字（或备用恢复码）') || '').trim(); if (!code) return; }
+	if (ME && ME.totp && ME.totp.on) { code = (prompt('输入验证器 App 中的 6 位数字或备用恢复码') || '').trim(); if (!code) return; }
 	try { await api('delete', { password: pw, code }); wasIn.set(false); toast('账号已注销'); show('auth'); lgView('welcome'); } catch (x) { toast(x.message, true); }
 };
 const ymd = (t) => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
-const ago = (t) => { if (!t) return '还没上线'; const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? '刚刚' : s < 3600 ? Math.round(s / 60) + ' 分钟前' : s < 86400 ? Math.round(s / 3600) + ' 小时前' : Math.round(s / 86400) + ' 天前'; };
+const ago = (t) => { if (!t) return '未上线'; const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? '刚刚' : s < 3600 ? Math.round(s / 60) + ' 分钟前' : s < 86400 ? Math.round(s / 3600) + ' 小时前' : Math.round(s / 86400) + ' 天前'; };
 // 5.2 装新路由器：安装码（试用领的、邀请码兑换的）+ 带着它的安装命令；装好自动加到账号里
 // 托管版只有一条命令：装 AI 版还是本地版，运行后在终端里输 1 或 2 选
 const cmdOf = (code) => 'cd /tmp && wget -O p.tar.gz https://' + location.host + '/dl/openwrt-claude-panel-hosted.tar.gz && tar xzf p.tar.gz && cd openwrt-claude-panel && sh install.sh --invite ' + code;
@@ -804,13 +804,13 @@ function renderInst(me) {
 	const t = me.trial, tr = $('trialRow');
 	// 用户 11/27：名额满了不能领试用：这里换成排队（用账号邮箱）
 	if (regFull && !(me.inst || []).some((x) => x.kind === 'trial')) {
-		tr.innerHTML = `<div class="trialrow"><div><b>托管名额已满</b><span>有空位发邮件通知</span></div><button class="btn primary sm" id="waitGo">排队</button></div>`;
-		$('waitGo').onclick = async () => { const b = $('waitGo'); b.disabled = true; try { const r = await api('wait_me', {}); b.textContent = '已排队'; toast('已排队，排第 ' + r.pos + ' 位'); } catch (e) { toast(e.message, true); b.disabled = false; } };
+		tr.innerHTML = `<div class="trialrow"><div><b>托管名额已满</b><span>有空位时邮件通知</span></div><button class="btn primary sm" id="waitGo">排队</button></div>`;
+		$('waitGo').onclick = async () => { const b = $('waitGo'); b.disabled = true; try { const r = await api('wait_me', {}); b.textContent = '已排队'; toast('已排队 第 ' + r.pos + ' 位'); } catch (e) { toast(e.message, true); b.disabled = false; } };
 		return renderInstList(me);
 	}
-	tr.innerHTML = t && t.left > 0 ? `<div class="trialrow"><div><b>🎁 免费试用 ${t.days} 天</b><span>${t.max > 1 ? '每个账号能领 ' + t.max + ' 次，还剩 ' + t.left + ' 次' : '每个账号能领一次'}</span></div><button class="btn primary sm" id="trialGo">领取</button></div>` : '';
+	tr.innerHTML = t && t.left > 0 ? `<div class="trialrow"><div><b>🎁 免费试用 ${t.days} 天</b><span>${t.max > 1 ? '每个账号能领 ' + t.max + ' 次 剩余 ' + t.left + ' 次' : '每个账号能领一次'}</span></div><button class="btn primary sm" id="trialGo">领取</button></div>` : '';
 	const go = $('trialGo');
-	if (go) go.onclick = async () => { go.disabled = true; try { await api('trial', {}); await load(); toast('领好了：复制下面的安装命令到路由器上运行'); } catch (e) { if (e.data && e.data.full) { regFull = true; renderInst(me); } toast(e.message, true); go.disabled = false; } };
+	if (go) go.onclick = async () => { go.disabled = true; try { await api('trial', {}); await load(); toast('已领取 请复制安装命令到路由器上运行'); } catch (e) { if (e.data && e.data.full) { regFull = true; renderInst(me); } toast(e.message, true); go.disabled = false; } };
 	return renderInstList(me);
 }
 function renderInstList(me) {
@@ -818,19 +818,19 @@ function renderInstList(me) {
 	$('instList').innerHTML = L.map((x) => {
 		const days = Math.max(1, Math.ceil((x.exp - Date.now()) / 86400e3));
 		return `<div class="inst" data-ic="${esc(x.code)}"><div class="ih"><b>安装码 <code>${esc(x.code)}</code></b><span class="pill">${x.kind === 'trial' ? '免费试用 ' + x.svc + ' 天' : x.svc ? '开通后用 ' + x.svc + ' 天' : '不限期'}</span><span class="muted" style="font-size:13px">${days} 天内有效 · 只能装一台</span></div>
-		<ol class="steps"><li><b>打开路由器的终端：</b>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器）</li><li><b>粘贴这条命令，回车：</b></li></ol>
+		<ol class="steps"><li><b>打开路由器的终端：</b>连接家里 Wi-Fi 打开路由器后台「服务 → 终端」或 SSH</li><li><b>粘贴命令并回车</b></li></ol>
 		<pre class="cmd">${esc(cmdOf(x.code))}</pre>
 		<div class="row"><button class="btn sm primary" data-cp>复制命令</button><a class="btn sm" href="https://github.com/wznwzn123/openwrt-ai-panel/blob/main/docs/install-phone.md" rel="noopener">看详细教程</a></div>
 		<details class="cmdalt"><summary>官网下不动时</summary><pre class="cmd">${esc(cmdGh(x.code))}</pre><div class="row"><button class="btn sm" data-cpgh>复制这条</button></div></details>
-		<ol class="steps" start="3"><li><b>选版本：</b>终端问「装哪个版本？」时，输一个数字回车：</li></ol>
-		<div class="pickv"><div><span class="k">1</span><div><b>AI 版</b><span>在哪都能打开面板，能接 Claude、ChatGPT 等 AI</span></div></div><div><span class="k">2</span><div><b>本地版</b><span>只能连着家里 Wi-Fi 打开，比 AI 版省约 30 MB</span></div></div></div>
-		<ol class="steps" start="4"><li><b>等它装完，回到这个页面：</b>路由器会自动出现在「我的路由器」里，点「打开面板」就进去了</li></ol>
-		<div class="wait"><i></i>等你装好，这里会自动刷新</div></div>`;
+		<ol class="steps" start="3"><li><b>选版本：</b>输入数字并回车</li></ol>
+		<div class="pickv"><div><span class="k">1</span><div><b>AI 版</b><span>随处打开面板 可接入 Claude、ChatGPT 等 AI</span></div></div><div><span class="k">2</span><div><b>本地版</b><span>仅可在家里 Wi-Fi 下打开 节省约 30 MB</span></div></div></div>
+		<ol class="steps" start="4"><li><b>安装完成后返回此页面 </b>在「我的路由器」中点按「打开面板」</li></ol>
+		<div class="wait"><i></i>安装完成后自动刷新</div></div>`;
 	}).join('');
 	$('instList').querySelectorAll('.inst').forEach((el) => {
 		const code = el.dataset.ic;
-		el.querySelector('[data-cp]').onclick = async () => { const c = cmdOf(code); try { await navigator.clipboard.writeText(c); toast('已复制，粘贴到路由器终端里运行'); } catch (e) { prompt('复制命令：', c); } };
-		el.querySelector('[data-cpgh]').onclick = async () => { const c = cmdGh(code); try { await navigator.clipboard.writeText(c); toast('已复制，粘贴到路由器终端里运行'); } catch (e) { prompt('复制命令：', c); } };
+		el.querySelector('[data-cp]').onclick = async () => { const c = cmdOf(code); try { await navigator.clipboard.writeText(c); toast('已复制 请粘贴到路由器终端中运行'); } catch (e) { prompt('复制命令：', c); } };
+		el.querySelector('[data-cpgh]').onclick = async () => { const c = cmdGh(code); try { await navigator.clipboard.writeText(c); toast('已复制 请粘贴到路由器终端中运行'); } catch (e) { prompt('复制命令：', c); } };
 	});
 	instWatch(me);
 }
@@ -838,24 +838,24 @@ function renderInstList(me) {
 let instT = 0, instN = -1;
 function instWatch(me) {
 	const n = me.devs.length, has = (me.inst || []).length > 0;
-	if (instN >= 0 && n > instN) { const d = me.devs.find((x) => Date.now() - (x.bound || 0) < 600e3) || me.devs[me.devs.length - 1]; toast('「' + (d ? d.name : '新路由器') + '」装好了，已经加到你的账号里'); }
+	if (instN >= 0 && n > instN) { const d = me.devs.find((x) => Date.now() - (x.bound || 0) < 600e3) || me.devs[me.devs.length - 1]; toast('「' + (d ? d.name : '新路由器') + '」已安装并添加到账号'); }
 	instN = n;
 	clearTimeout(instT);
 	if (has) instT = setTimeout(async () => { if (document.hidden || $('vDash').classList.contains('hidden')) return instWatch(me); try { render(await api('me')); } catch (e) { instWatch(me); } }, 6000);
 }
-form('fRedeem', async (d) => { const r = await api('redeem', { code: d.code }); $('fRedeem').reset(); await load(); toast('兑换好了：安装码 ' + r.code + '，复制下面的安装命令'); });
+form('fRedeem', async (d) => { const r = await api('redeem', { code: d.code }); $('fRedeem').reset(); await load(); toast('已兑换 安装码 ' + r.code + ' 请复制安装命令'); });
 // 5.2：主账号 / 子账号
 // 5.2 以后的路由器从官网直接打开（带一次性票）；还没报过版本的（刚装好）按新的算
 const ticketOk = (d) => !d.ver || !newer('5.2.0', String(d.ver).replace(/^v/, ''));
 const isSub = (d) => ['sub', 'off', 'expired'].includes(d.role);
 const famSort = (L) => [...L].sort((a, b) => isSub(a) - isSub(b));
-const famHead = (d, i, L) => (isSub(d) && (i === 0 || !isSub(L[i - 1])) ? `<div class="dgroup"><b>家人的路由器</b><span>你是子账号，能做什么由主账号决定</span></div>` : '');
+const famHead = (d, i, L) => (isSub(d) && (i === 0 || !isSub(L[i - 1])) ? `<div class="dgroup"><b>家人的路由器</b><span>你是子账号 权限由主账号设置</span></div>` : '');
 function famPill(d) {
 	if (d.role === 'main') return d.nsub ? ` <span class="pill">主账号 · ${d.nsub} 个子账号</span>` : ' <span class="pill">主账号</span>';
 	if (d.role === 'sub') return ` <span class="pill sub">子账号${d.owner ? ' · 主账号：' + esc(d.owner.name) : ''}</span>`;
 	if (d.role === 'off') return ' <span class="pill bad">子账号 · 已被主账号停用</span>';
 	if (d.role === 'expired') return ' <span class="pill bad">子账号 · 已到期</span>';
-	if (d.role === 'pick') return ' <span class="pill warn">还没选主账号</span>';
+	if (d.role === 'pick') return ' <span class="pill warn">未选择主账号</span>';
 	return '';
 }
 function devActs(d, left, ap) {
@@ -871,25 +871,25 @@ function devActs(d, left, ap) {
 function sudoBox(next) {
 	const m = document.createElement('div'); m.className = 'mask';
 	const tf = !!(ME && ME.totp && ME.totp.on);
-	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>先确认是你本人</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0">这个操作比较重要，要输一次邮箱验证码${tf ? '，或者直接输验证器 App 上的 6 位数字（不用发邮件）' : ''}。确认以后 10 分钟内不用再输。</p>
-		<label class="f" style="text-align:left">${tf ? '邮箱验证码或验证器上的码' : '邮箱验证码'}</label><div class="row" style="flex-wrap:nowrap"><input class="input" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code"><button type="button" class="btn" data-send>发送</button></div>
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>验证身份</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0">输入邮箱验证码${tf ? ' 或输入验证器 App 中的 6 位数字' : ''} 10 分钟内有效</p>
+		<label class="f" style="text-align:left">${tf ? '邮箱验证码或验证器中的 6 位数字' : '邮箱验证码'}</label><div class="row" style="flex-wrap:nowrap"><input class="input" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code"><button type="button" class="btn" data-send>发送</button></div>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>确认</button></div></div>`;
 	const er = m.querySelector('[data-err]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
-	m.querySelector('[data-send]').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api('sudo_code', {}); er.textContent = ''; toast(r.mail ? '验证码已发到 ' + r.mail : '已发送'); } catch (x) { er.textContent = x.message; } setTimeout(() => (b.disabled = false), 60e3); };
+	m.querySelector('[data-send]').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api('sudo_code', {}); er.textContent = ''; toast(r.mail ? '验证码已发送到 ' + r.mail : '已发送'); } catch (x) { er.textContent = x.message; } setTimeout(() => (b.disabled = false), 60e3); };
 	m.querySelector('[data-ok]').onclick = async () => { try { await api('sudo', { code: m.querySelector('[data-c]').value.trim() }); mclose(m); await next(); } catch (x) { er.textContent = x.message; } };
 	document.body.appendChild(m);
 }
 // 6.0 第 94 项：托管版的版本（本地版 = 不装隧道，只能在家里打开面板）
 const ED_NAME = { ai: 'AI 版', local: '本地版', noai: '纯面板版（旧）' };
 const edN = (to) => (to === 'ai' ? ' AI 版' : ED_NAME[to]); // 「换成」后面接英文要空一格
-const ED_STEP = { hub: '官网开通隧道', space: '路由器空间不够', download: '下载隧道程序', tunnel: '连接隧道', write: '写入设置', busy: '正在更新', other: '' };
+const ED_STEP = { hub: '官网开通隧道', space: '路由器空间不足', download: '下载隧道程序', tunnel: '连接隧道', write: '写入设置', busy: '正在更新', other: '' };
 // 切换版本的进度 / 结果（主账号看得到）：等路由器执行、失败在哪一步（一天内）
 function edLine(d) {
 	const j = d.edJob;
 	if (!j) return '';
-	if (j.state === 'wait' && Date.now() - j.at < 30 * 60e3) return `<div class="expline">正在换成${esc(edN(j.to))}：等路由器执行（3 分钟内），完成后会推送通知你</div>`;
-	if (j.state === 'fail' && Date.now() - j.at < 86400e3) return `<div class="expline bad">换成${esc(edN(j.to))}没成功${ED_STEP[j.step] ? '（' + esc(ED_STEP[j.step]) + '）' : ''}${j.why ? '：' + esc(j.why) : ''}。已退回原来的版本，路由器照常能用</div>`;
+	if (j.state === 'wait' && Date.now() - j.at < 30 * 60e3) return `<div class="expline">正在切换到${esc(edN(j.to))} 约 3 分钟 完成后推送通知</div>`;
+	if (j.state === 'fail' && Date.now() - j.at < 86400e3) return `<div class="expline bad">切换到${esc(edN(j.to))}失败${ED_STEP[j.step] ? '（' + esc(ED_STEP[j.step]) + '）' : ''}${j.why ? '：' + esc(j.why) : ''} 已退回原来的版本</div>`;
 	return '';
 }
 // 等路由器切换版本时（官网发的指令，路由器下次心跳才执行），每 8 秒看一次，换好了自动刷新这一块并提示
@@ -900,31 +900,31 @@ const edWait = (d) => !!(d && d.edJob && d.edJob.state === 'wait' && Date.now() 
 const repWait = (d) => !!(d && d.repJob && (d.repJob.st === 'wait' || d.repJob.st === 'run'));
 function repLine(d) {
 	const j = d.repJob, fresh = j && Date.now() - j.at < 86400e3;
-	if (repWait(d)) return `<div class="expline">${j.st === 'run' ? '正在修复面板：面板会断开一会儿，不会断网' : '正在修复面板：等路由器执行（3 分钟内）'}</div>`;
-	if (fresh && j.st === 'fail') return '<div class="expline bad">面板没修好：已换回修复前的文件 路由器照常上网</div>';
-	if (fresh && j.st === 'lost') return '<div class="expline bad">路由器没有执行修复：等它在线了再点一次</div>';
+	if (repWait(d)) return `<div class="expline">${j.st === 'run' ? '正在修复面板 面板会暂时断开 不会断网' : '正在修复面板 约 3 分钟'}</div>`;
+	if (fresh && j.st === 'fail') return '<div class="expline bad">修复失败 已恢复修复前的文件 不影响上网</div>';
+	if (fresh && j.st === 'lost') return '<div class="expline bad">路由器未执行修复 请在上线后重试</div>';
 	if (d.fc > 0) return `<div class="expline warn">面板文件被改过 ${d.fc} 个</div>`;
 	return '';
 }
 function repBox(d) {
-	if (repWait(d)) return toast('正在修复面板：等几分钟');
+	if (repWait(d)) return toast('正在修复面板');
 	const m = document.createElement('div'); m.className = 'mask';
-	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>修复「${esc(d.name)}」的面板</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">面板程序换回 v${esc(String(d.ver || '').replace(/^v/, ''))} 原版 再装回补丁<br>被改过的那份先存在路由器的 /etc/claude-mcp/modified/<br>设置都保留 面板会断开一会儿 不会断网</p>
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>修复「${esc(d.name)}」的面板</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">面板程序换回 v${esc(String(d.ver || '').replace(/^v/, ''))} 原版 并重新安装补丁<br>修改过的文件保存在 /etc/claude-mcp/modified/<br>设置全部保留 面板会暂时断开 不会断网</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>开始修复</button></div></div>`;
 	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
-	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('repair', { sub: d.sub }); mclose(m); toast('已发给路由器：3 分钟内开始修复，修好了会推送通知你'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
+	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('repair', { sub: d.sub }); mclose(m); toast('已发送 3 分钟内开始修复 完成后推送通知'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
 	document.body.appendChild(m);
 }
 // 7.1.1 恢复默认布局：只恢复自己的，程序和别的设置都不动
-const layLine = (d) => (d.layWait ? '<div class="expline">正在恢复默认布局：等路由器执行（3 分钟内）</div>' : '');
+const layLine = (d) => (d.layWait ? '<div class="expline">正在恢复默认布局 约 3 分钟</div>' : '');
 function layBox(d) {
 	const m = document.createElement('div'); m.className = 'mask';
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>恢复「${esc(d.name)}」的默认布局</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-align:left;text-wrap:pretty">首页、概览和菜单变回原来的样子<br>只恢复你自己的 别人的不变</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>恢复</button></div></div>`;
 	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
-	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('layreset', { sub: d.sub }); mclose(m); toast('已发给路由器：3 分钟内恢复'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
+	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('layreset', { sub: d.sub }); mclose(m); toast('已发送 3 分钟内恢复'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
 	document.body.appendChild(m);
 }
 function edPoll(me) {
@@ -937,11 +937,11 @@ function edPoll(me) {
 		let m2; try { m2 = await api('me'); } catch (e) { return edPoll(me); }
 		for (const d of w) {
 			const n = (m2.devs || []).find((x) => x.sub === d.sub), r = n && n.repJob;
-			if (repWait(d) && r && r.id === d.repJob.id && !repWait(n)) toast(r.st === 'ok' ? '「' + n.name + '」的面板修好了' : r.st === 'lost' ? '「' + n.name + '」没有执行修复：等它在线了再点一次' : '「' + n.name + '」的面板没修好，已换回修复前的文件', r.st !== 'ok');
-			if (d.layWait && n && !n.layWait) toast(n.lay ? '「' + n.name + '」没有恢复布局：等它在线了再点一次' : '「' + n.name + '」已恢复默认布局', !!n.lay);
+			if (repWait(d) && r && r.id === d.repJob.id && !repWait(n)) toast(r.st === 'ok' ? '「' + n.name + '」的面板已修复' : r.st === 'lost' ? '「' + n.name + '」未执行修复 请在上线后重试' : '「' + n.name + '」修复失败 已恢复修复前的文件', r.st !== 'ok');
+			if (d.layWait && n && !n.layWait) toast(n.lay ? '「' + n.name + '」未恢复布局 请在上线后重试' : '「' + n.name + '」已恢复默认布局', !!n.lay);
 			const j = n && n.edJob;
 			if (!edWait(d) || !j || j.id !== d.edJob.id || j.state === 'wait') continue;
-			toast(j.state === 'ok' ? '「' + n.name + '」已换成' + edN(j.to) : '「' + n.name + '」换成' + edN(j.to) + '没成功，已退回原来的版本', j.state !== 'ok');
+			toast(j.state === 'ok' ? '「' + n.name + '」已切换到' + edN(j.to) : '「' + n.name + '」切换到' + edN(j.to) + '失败 已退回原来的版本', j.state !== 'ok');
 		}
 		if (document.querySelector('.mask:not(.closing)')) return edPoll(me);
 		render(m2);
@@ -949,23 +949,23 @@ function edPoll(me) {
 }
 // 切换版本：说清楚两个版本差在哪、换了以后会怎样
 function edBox(d, pre) {
-	if (edWait(d)) return toast('正在换成' + edN(d.edJob.to) + '：等路由器做完再换（3 分钟内）');
+	if (edWait(d)) return toast('正在切换到' + edN(d.edJob.to) + ' 请稍后重试');
 	const m = document.createElement('div'); m.className = 'mask';
 	const cur = d.ed || 'ai';
-	const opt = (to, t, x) => `<label class="pku edo"><input type="radio" name="edto" value="${to}"${cur === to ? ' disabled' : ''}><span class="t"><b>${t}${cur === to ? '（现在）' : ''}</b><small>${x}</small></span></label>`;
+	const opt = (to, t, x) => `<label class="pku edo"><input type="radio" name="edto" value="${to}"${cur === to ? ' disabled' : ''}><span class="t"><b>${t}${cur === to ? '（当前）' : ''}</b><small>${x}</small></span></label>`;
 	m.innerHTML = `<div class="card pick" role="dialog" aria-modal="true" aria-labelledby="edH"><h3 id="edH">切换版本</h3>
 		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 12px;text-wrap:pretty">「${esc(d.name)}」现在是${esc(edN(cur))}。账号、家人、设置和到期时间都不变。</p>
-		<div class="pk">${opt('ai', 'AI 版', '在哪都能打开面板，能接 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '只能连着家里 Wi-Fi 打开，比 AI 版省约 30 MB')}</div>
+		<div class="pk">${opt('ai', 'AI 版', '随处打开面板 可接入 Claude、ChatGPT 等 AI')}${opt('local', '本地版', '仅可在家里 Wi-Fi 下打开 节省约 30 MB')}</div>
 		<p class="muted" data-what style="font-size:13px;line-height:1.7;margin:12px 0 0;text-align:left;text-wrap:pretty"></p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok disabled>换</button></div></div>`;
 	const er = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]'), what = m.querySelector('[data-what]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelectorAll('input[name=edto]').forEach((r) => (r.onchange = () => {
-		ok.disabled = false; ok.textContent = '换成' + edN(r.value);
-		what.textContent = r.value === 'local' ? '换好以后在外面打不开面板，AI 连接器地址也要换成家里的地址；推送、云端备份照常。路由器会删掉隧道程序（cloudflared）。'
-			: cur === 'noai' ? '打开以后能用 AI 连接器地址（在面板「我的主页 → 敏感信息」里）。' : '路由器要下载隧道程序（约 30 MB，闪存不够就放在内存里），2 分钟左右。没装上会自动退回本地版。';
+		ok.disabled = false; ok.textContent = '切换到' + edN(r.value);
+		what.textContent = r.value === 'local' ? '切换后在外面无法打开面板 AI 连接器需更换为家里的地址'
+			: cur === 'noai' ? '切换后可以使用 AI 连接器' : '需下载约 30 MB 约 2 分钟 失败自动退回本地版';
 	}));
-	const go = async () => { const to = m.querySelector('input[name=edto]:checked').value; await api('edition', { sub: d.sub, to }); mclose(m); toast('已发给路由器：3 分钟内换好，完成后会推送通知你'); await load(); };
+	const go = async () => { const to = m.querySelector('input[name=edto]:checked').value; await api('edition', { sub: d.sub, to }); mclose(m); toast('已发送 3 分钟内切换 完成后推送通知'); await load(); };
 	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await go(); } catch (x) { if (x.data && x.data.sudo) { mclose(m); sudoBox(() => go().catch((e) => toast(e.message, true))); } else er.textContent = x.message; } finally { ok.disabled = false; } };
 	document.body.appendChild(m);
 	if (pre && pre !== cur) { const r = m.querySelector('input[value=' + pre + ']'); if (r) { r.checked = true; r.onchange(); } }
@@ -974,7 +974,7 @@ function edBox(d, pre) {
 function localHint(go) {
 	try { if (localStorage.getItem('rp_lochint')) return go(); } catch (e) { return go(); }
 	const m = document.createElement('div'); m.className = 'mask';
-	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>本地版只能在家里打开</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-wrap:pretty">手机要连着家里的 Wi-Fi。在外面打不开；想在外面也能用，点这台路由器的「切换版本」换成 AI 版。</p>
+	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>本地版仅可在家里打开</h3><p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0;text-wrap:pretty">请连接家里 Wi-Fi 后打开 需要在外面使用请切换到 AI 版</p>
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>打开面板</button></div></div>`;
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-ok]').onclick = () => { try { localStorage.setItem('rp_lochint', '1'); } catch (e) {} mclose(m); go(); };
@@ -994,10 +994,10 @@ async function openPanel(d, btn) {
 // 老路由器绑了好几个账号：先选一个当主账号（只有这一次），被选的人收验证码确认
 function pickBox(d, r) {
 	const m = document.createElement('div'); m.className = 'mask';
-	m.innerHTML = `<div class="card pick" role="dialog" aria-modal="true"><h3>先选一个主账号</h3>
-		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 12px">「${esc(d.name)}」以前绑了 ${r.users.length} 个账号。现在一台路由器只有一个主账号（权限最大），其他人变成他的子账号，能做什么由主账号决定。<b>只需要选这一次。</b></p>
+	m.innerHTML = `<div class="card pick" role="dialog" aria-modal="true"><h3>选择主账号</h3>
+		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 12px">「${esc(d.name)}」已绑定 ${r.users.length} 个账号 其他人将成为子账号 权限由主账号设置 <b>仅需选择一次</b></p>
 		<div class="pk">${r.users.map((u) => `<label class="pku"><input type="radio" name="pk" value="${esc(u.uid)}"><span class="av"${u.avatar ? ` style="background-image:url('${esc(u.avatar)}')"` : ''}>${u.avatar ? '' : esc(u.name.slice(0, 1))}</span><span class="t"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></label>`).join('')}</div>
-		<div class="pk2 hidden"><p class="muted" style="font-size:13.5px;margin:12px 0 0">验证码已发到 <b data-mail></b>，请这个账号的主人把验证码告诉你，或者他自己来输。</p><input class="input" data-c inputmode="numeric" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code" style="margin-top:8px"></div>
+		<div class="pk2 hidden"><p class="muted" style="font-size:13.5px;margin:12px 0 0">验证码已发送到 <b data-mail></b> 请向账号本人获取</p><input class="input" data-c inputmode="numeric" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code" style="margin-top:8px"></div>
 		<div class="err" data-err></div>
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-go>发验证码给他</button></div></div>`;
 	const er = m.querySelector('[data-err]'), go = m.querySelector('[data-go]');
@@ -1007,12 +1007,12 @@ function pickBox(d, r) {
 		er.textContent = '';
 		try {
 			if (step === 1) {
-				const t = m.querySelector('input[name=pk]:checked'); if (!t) { er.textContent = '先选一个人'; return; }
+				const t = m.querySelector('input[name=pk]:checked'); if (!t) { er.textContent = '请选择一个人'; return; }
 				const x = await api('fam/pick_code', { sub: d.sub, target: t.value });
 				m.querySelector('[data-mail]').textContent = x.mail || ''; m.querySelector('.pk2').classList.remove('hidden'); m.querySelector('.pk').classList.add('locked'); go.textContent = '确认'; step = 2;
 			} else {
 				await api('fam/pick', { sub: d.sub, code: m.querySelector('[data-c]').value.trim() });
-				mclose(m); toast('选好了，其他人都收到了邮件通知'); await load();
+				mclose(m); toast('已设置 已邮件通知其他人'); await load();
 			}
 		} catch (x) { er.textContent = x.message; }
 	};
@@ -1024,11 +1024,11 @@ async function joinBox(code) {
 	let r; try { r = await api('fam/join_info', { code }); } catch (x) { toast(x.message, true); return; }
 	const m = document.createElement('div'); m.className = 'mask';
 	// 6.0 第 17 项：没有「查看和管理所有设备」的只看得到自己名下的设备
-	const perms = [r.perms.includes('alldev') ? '看状态、所有设备和流量、断线记录' : '看状态、断线记录，只看得到自己名下的设备', ...r.perms.filter((k) => k !== 'alldev').map((k) => PERM_NAMES[k]).filter(Boolean)];
+	const perms = [r.perms.includes('alldev') ? '看状态、所有设备和流量、断线记录' : '看状态、断线记录和自己名下的设备', ...r.perms.filter((k) => k !== 'alldev').map((k) => PERM_NAMES[k]).filter(Boolean)];
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><span class="av big"${r.ownerAvatar ? ` style="background-image:url('${esc(r.ownerAvatar)}')"` : ''}>${r.ownerAvatar ? '' : esc(r.owner.slice(0, 1))}</span>
 		<h3 style="margin-top:12px">${esc(r.owner)} 邀请你加入</h3><p class="muted" style="margin:6px 0 0;font-size:14px">路由器「${esc(r.router)}」 · 你会成为子账号</p>
 		<div class="jperm"><b>你能做的</b><ul>${perms.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>${r.subExp ? '<p class="muted" style="margin:6px 0 0;font-size:13px">' + esc(ymd(r.subExp)) + ' 到期</p>' : ''}</div>
-		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>先不加入</button><button type="button" class="btn primary" data-ok>加入</button></div></div>`;
+		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>暂不加入</button><button type="button" class="btn primary" data-ok>加入</button></div></div>`;
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
 	m.querySelector('[data-ok]').onclick = async () => { try { const x = await api('fam/join', { code }); mclose(m); toast('已加入「' + x.name + '」'); history.replaceState(null, '', '/app'); await load(); } catch (e) { m.querySelector('[data-err]').textContent = e.message; } };
 	document.body.appendChild(m);
@@ -1050,17 +1050,17 @@ function render(me) {
 	const devsH = n ? famSort(me.devs).map((d, i, L) => {
 		const on = !d.off && d.last && Date.now() - d.last < 360e3;
 		const left = d.exp ? Math.ceil((d.exp - Date.now()) / 86400e3) : null;
-		const ap = d.apply, apTxt = !ap ? '' : ap.status === 'pending' ? `<br>📝 续期申请已提交（${esc(ymd(ap.at))}），等待审核`
-			: ap.status === 'no' ? `<br>续期申请没有通过（${esc(ymd(ap.decided))}）${ap.reason ? '：' + esc(ap.reason) : ''}，可以重新申请` : ap.decided && Date.now() - ap.decided < 7 * 86400e3 ? `<br>✅ 续期申请已通过，续了 ${ap.days} 天` : '';
-		const expTxt = d.trashed ? `<div class="expline bad">⚠️ 托管服务已被提供服务的人停用，专属网址暂时打不开（家里上网和路由器设置都不受影响）。<b>${esc(ymd(d.trashed))}</b> 前联系他可以恢复，恢复后什么都不用做。<a href="/#faq-restore">怎么恢复 ›</a></div>` : !d.exp ? '' : d.expired ? `<div class="expline bad">⚠️ 托管服务已到期，已暂停（家里上网不受影响）。点下面「申请续期」填表，审核通过后马上恢复；有续期码的点「续期」输入${apTxt}</div>`
-			: `<div class="expline${left <= 3 ? ' warn' : ''}">托管服务到期：${esc(ymd(d.exp))}（还剩 ${left} 天）${left <= 3 ? '，快到期了，可以点「申请续期」' : ''}${apTxt}</div>`;
+		const ap = d.apply, apTxt = !ap ? '' : ap.status === 'pending' ? `<br>📝 续期申请已提交（${esc(ymd(ap.at))}） 等待审核`
+			: ap.status === 'no' ? `<br>续期申请没有通过（${esc(ymd(ap.decided))}）${ap.reason ? '：' + esc(ap.reason) : ''} 可以重新申请` : ap.decided && Date.now() - ap.decided < 7 * 86400e3 ? `<br>✅ 续期申请已通过 已续期 ${ap.days} 天` : '';
+		const expTxt = d.trashed ? `<div class="expline bad">⚠️ 托管服务已停用 专属网址无法打开 家里上网不受影响 <b>${esc(ymd(d.trashed))}</b> 前联系服务提供者可以恢复<a href="/#faq-restore">查看恢复方法 ›</a></div>` : !d.exp ? '' : d.expired ? `<div class="expline bad">⚠️ 托管服务已到期 家里上网不受影响 请点按「申请续期」或输入续期码${apTxt}</div>`
+			: `<div class="expline${left <= 3 ? ' warn' : ''}">托管服务 ${esc(ymd(d.exp))} 到期 剩余 ${left} 天${left <= 3 ? ' 可申请续期' : ''}${apTxt}</div>`;
 		return `${famHead(d, i, L)}<div class="card dev fxc${on && !d.expired && !d.off ? ' is-on' : ''}" data-sub="${esc(d.sub)}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1.5"/></svg></div><b>${esc(d.name)}</b>
-		<div class="meta"><i class="dot ${d.off ? 'off' : on ? 'on' : ''}"></i>${d.expired ? '已到期' : d.off ? '已被停用' : on ? '在线' : d.last ? '离线 · 最后上线 ' + ago(d.last) : '还没上线'}${d.model ? ' · ' + esc(d.model) : ''}${d.ver ? ' · v' + esc(String(d.ver).replace(/^v/, '')) : ''}${latest && (d.ver ? newer(latest, d.ver) : d.last) ? (oldSelf(d.ver) ? ' <button type="button" class="pill up" data-upcmd title="这个版本的一键更新用不了：复制升级命令，到路由器终端里运行一次"><span>要手动升级一次</span><span>· 复制命令</span></button>' : ' <span class="pill up" title="在面板「系统操作 → 检查更新」里一键更新">可更新到 v' + esc(latest) + '</span>') : ''}${famPill(d) || (d.ed && d.ed !== 'ai') ? '<span class="frole">' + famPill(d) + (d.ed && d.ed !== 'ai' ? ' <span class="pill">' + esc(ED_NAME[d.ed]) + '</span>' : '') + '</span>' : ''}</div>
+		<div class="meta"><i class="dot ${d.off ? 'off' : on ? 'on' : ''}"></i>${d.expired ? '已到期' : d.off ? '已被停用' : on ? '在线' : d.last ? '离线 · 最后上线 ' + ago(d.last) : '未上线'}${d.model ? ' · ' + esc(d.model) : ''}${d.ver ? ' · v' + esc(String(d.ver).replace(/^v/, '')) : ''}${latest && (d.ver ? newer(latest, d.ver) : d.last) ? (oldSelf(d.ver) ? ' <button type="button" class="pill up" data-upcmd title="这个版本的一键更新用不了：复制升级命令，到路由器终端里运行一次"><span>需手动升级</span><span>· 复制命令</span></button>' : ' <span class="pill up" title="在面板「系统操作 → 检查更新」里一键更新">可更新到 v' + esc(latest) + '</span>') : ''}${famPill(d) || (d.ed && d.ed !== 'ai') ? '<span class="frole">' + famPill(d) + (d.ed && d.ed !== 'ai' ? ' <span class="pill">' + esc(ED_NAME[d.ed]) + '</span>' : '') + '</span>' : ''}</div>
 		${expTxt}${d.role === 'main' ? edLine(d) + repLine(d) : ''}${layLine(d)}
 		<div class="acts">${devActs(d, left, ap)}</div></div>`;
 	}).join('') + links.map((l) => `<div class="card dev fxc" data-link="${esc(l.id)}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></div><b>${esc(l.name)}</b>
 		<div class="meta">自建版 · ${esc(l.url.replace(/^https:\/\//, '').replace(/\/panel\/$/, ''))}</div>
-		<div class="acts"><a class="btn sm primary" href="${esc(l.url)}" rel="noopener">打开面板</a><button class="btn sm danger" data-unl>移除</button></div></div>`).join('') : `<div class="card empty fxc"><div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1.5"/></svg></div><p class="muted">还没有路由器。在下面「添加路由器 → 装新路由器」里领试用或兑换邀请码，复制安装命令到路由器上运行，装好会自动出现在这里。</p></div>`;
+		<div class="acts"><a class="btn sm primary" href="${esc(l.url)}" rel="noopener">打开面板</a><button class="btn sm danger" data-unl>移除</button></div></div>`).join('') : `<div class="card empty fxc"><div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1.5"/></svg></div><p class="muted">暂无路由器 请在「添加路由器」中领取试用或兑换邀请码</p></div>`;
 	// 12/02 只动变了的那张：留下的不再重新弹一遍、滑到新位置、变了的字淡出淡入，新绑的弹出来，移除的压在下面淡出（k/mx.js）
 	if (window.SMX) SMX.morph($('devs'), () => { $('devs').innerHTML = devsH; }, { key: (e) => e.dataset.sub ? 's:' + e.dataset.sub : e.dataset.link ? 'l:' + e.dataset.link : e.classList.contains('dgroup') ? 'g:' + e.textContent : e.classList.contains('empty') ? 'empty' : null });
 	else $('devs').innerHTML = devsH;
@@ -1074,31 +1074,31 @@ function render(me) {
 	const due = me.devs.find((x) => x.expired && !(x.apply && x.apply.status === 'pending'));
 	if (due && !document.querySelector('.mask:not(.closing)') && !applyShown[due.sub]) { applyShown[due.sub] = 1; applyBox(due, me.email, true); }
 	$('devs').querySelectorAll('[data-renew]').forEach((b) => (b.onclick = async () => {
-		const sub = b.closest('[data-sub]').dataset.sub, code = prompt('输入续期码（找提供服务的人要）：');
+		const sub = b.closest('[data-sub]').dataset.sub, code = prompt('输入续期码');
 		if (!code || !code.trim()) return;
 		b.disabled = true;
 		try { const r = await api('renew', { sub, code: code.trim() }); toast('已续期 ' + r.days + ' 天，到期时间 ' + ymd(r.exp)); await load(); } catch (x) { toast(x.message, true); } finally { b.disabled = false; }
 	}));
-	$('devs').querySelectorAll('[data-ren]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, n = prompt('给这台路由器起个名字：', b.closest('.dev').querySelector('b').textContent); if (n == null) return; try { await api('rename', { sub, alias: n.trim() }); await load(); } catch (x) { toast(x.message, true); } }));
-	$('devs').querySelectorAll('[data-unl]').forEach((b) => (b.onclick = async () => { const id = b.closest('[data-link]').dataset.link; if (!confirm('从账号里移除这台自建版路由器？路由器本身不受影响。')) return; try { await api('unlink', { id }); toast('已移除'); await load(); } catch (x) { toast(x.message, true); } }));
+	$('devs').querySelectorAll('[data-ren]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, n = prompt('路由器名称', b.closest('.dev').querySelector('b').textContent); if (n == null) return; try { await api('rename', { sub, alias: n.trim() }); await load(); } catch (x) { toast(x.message, true); } }));
+	$('devs').querySelectorAll('[data-unl]').forEach((b) => (b.onclick = async () => { const id = b.closest('[data-link]').dataset.link; if (!confirm('从账号中移除这台路由器 路由器不受影响')) return; try { await api('unlink', { id }); toast('已移除'); await load(); } catch (x) { toast(x.message, true); } }));
 	$('devs').querySelectorAll('[data-unb]').forEach((b) => (b.onclick = async () => {
 		const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub), main = d.role === 'main';
-		if (!confirm(main ? '你是主账号：解绑以后，这台路由器会从你和所有子账号的账号里移除（路由器本身和家里上网不受影响，以后可以重新绑定）。确定？' : '从账号里移除这台路由器？路由器本身和面板都不受影响，以后可以重新绑定。')) return;
+		if (!confirm(main ? '解绑后 你和所有子账号都无法使用这台路由器 家里上网不受影响 可重新绑定' : '从账号中移除这台路由器 路由器不受影响 可重新绑定')) return;
 		const go = async () => { await api('unbind', { sub }); toast('已解绑'); await load(); };
-		try { await go(); } catch (x) { if (/确认是你本人/.test(x.message)) sudoBox(() => go().catch((e) => toast(e.message, true))); else toast(x.message, true); }
+		try { await go(); } catch (x) { if (/确认是你本人|验证身份/.test(x.message)) sudoBox(() => go().catch((e) => toast(e.message, true))); else toast(x.message, true); }
 	}));
-	$('devs').querySelectorAll('[data-upcmd]').forEach((b) => (b.onclick = async () => { const c = upCmd(); try { await navigator.clipboard.writeText(c); toast('已复制升级命令：在路由器后台「服务 → 终端」里粘贴运行，问装哪个版本时直接回车；网址和设置都保留'); } catch (e) { prompt('复制升级命令，到路由器后台「服务 → 终端」里运行：', c); } }));
+	$('devs').querySelectorAll('[data-upcmd]').forEach((b) => (b.onclick = async () => { const c = upCmd(); try { await navigator.clipboard.writeText(c); toast('已复制升级命令 请在路由器后台「服务 → 终端」中运行'); } catch (e) { prompt('复制升级命令 在路由器后台「服务 → 终端」中运行', c); } }));
 	$('devs').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => edBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	$('devs').querySelectorAll('[data-lay]').forEach((b) => (b.onclick = () => layBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	$('devs').querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => repBox(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub))));
 	if (sk && window.SMX) [$('meAvImg'), $('meName'), $('who'), $('meSince')].forEach((e, i) => SMX.fadeIn(e, i));
 	PC.put({ name: me.name || me.email.split('@')[0], who: me.email, since: $('meSince').textContent, av: me.avatar && me.avatar.length < 60000 ? me.avatar : '', s: STATS.map((id) => +$(id).dataset.v || 0), cnt: n ? n + ' 台' : '', devs: devsH, lay: me.layout || [] });
 	$('devs').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openPanel(me.devs.find((x) => x.sub === b.closest('[data-sub]').dataset.sub), b)));
-	$('devs').querySelectorAll('[data-leave]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub); if (!confirm('退出「' + d.name + '」？退出以后你的手机就打不开这台路由器的面板了，要主账号重新发加入码才能回来。')) return; try { await api('fam/leave', { sub }); toast('已退出'); await load(); } catch (x) { toast(x.message, true); } }));
+	$('devs').querySelectorAll('[data-leave]').forEach((b) => (b.onclick = async () => { const sub = b.closest('[data-sub]').dataset.sub, d = me.devs.find((x) => x.sub === sub); if (!confirm('退出「' + d.name + '」 退出后无法打开这台路由器的面板 重新加入需要主账号发送加入码')) return; try { await api('fam/leave', { sub }); toast('已退出'); await load(); } catch (x) { toast(x.message, true); } }));
 	edPoll(me);
 }
 
-// ===== 个人主页：头像、名字、注册时间；点头像换头像，「编辑资料」改名字 =====
+// ===== 个人主页：头像、名字、注册时间；点头像更换头像，「编辑资料」改名字 =====
 let ME = null;
 const avPaint = (el, me) => { if (!el) return; const a = me && me.avatar; el.classList.toggle('has-img', !!a); el.style.backgroundImage = a ? 'url("' + a + '")' : ''; el.textContent = a ? '' : ((me && (me.name || me.email)) || '?').trim().slice(0, 1); };
 function renderMe(me) {
@@ -1116,20 +1116,20 @@ function renderTotp(t) {
 	const c = $('tfCard'); if (!c) return;
 	t = t || { on: false };
 	if (!t.on) {
-		c.innerHTML = `<div class="s-2fa"><div class="l"><b>没开启</b><span>开启后，在没登录过的手机或电脑上登录，输对密码还要输手机验证器 App 上的 6 位数字。密码被人知道了，他也登录不了。</span></div><button type="button" class="btn" data-tf-on>开启两步验证</button></div>
-			<p class="s-note">要装一个验证器 App，比如 Google Authenticator、Microsoft Authenticator，iPhone 自带的「密码」App 也行。</p>`;
+		c.innerHTML = `<div class="s-2fa"><div class="l"><b>未开启</b><span>开启后 新设备登录需要密码和验证器 App 中的 6 位数字</span></div><button type="button" class="btn" data-tf-on>开启两步验证</button></div>
+			<p class="s-note">支持 Google Authenticator、Microsoft Authenticator 和 iPhone「密码」App</p>`;
 	} else {
 		const low = t.rc <= 3;
-		c.innerHTML = `<div class="s-2fa"><div class="l"><b>已开启 <span class="pill ok">保护中</span></b><span>${t.at ? ymd(t.at) + ' 开启 · ' : ''}<span class="nw">备用恢复码还剩 ${t.rc} 个</span>${low ? '，<b style="display:inline;font-size:inherit;color:var(--warn)">剩得不多了，建议重新生成</b>' : ''}</span></div><div class="row"><button type="button" class="btn sm${low ? ' primary' : ''}" data-tf-rc>重新生成恢复码</button><button type="button" class="btn sm danger" data-tf-off>关闭</button></div></div>
-			<p class="s-note">新设备登录、找回密码以后、注销账号，都要输验证器上的码。手机丢了用备用恢复码登录；恢复码也没了，请联系提供服务的人。</p>`;
+		c.innerHTML = `<div class="s-2fa"><div class="l"><b>已开启 <span class="pill ok">保护中</span></b><span>${t.at ? ymd(t.at) + ' 开启 · ' : ''}<span class="nw">备用恢复码剩余 ${t.rc} 个</span>${low ? '，<b style="display:inline;font-size:inherit;color:var(--warn)">建议重新生成</b>' : ''}</span></div><div class="row"><button type="button" class="btn sm${low ? ' primary' : ''}" data-tf-rc>重新生成恢复码</button><button type="button" class="btn sm danger" data-tf-off>关闭</button></div></div>
+			<p class="s-note">新设备登录、找回密码和注销账号时需要输入验证码 手机丢失可使用备用恢复码</p>`;
 	}
 }
 $('tfCard').onclick = (e) => {
 	if (e.target.closest('[data-tf-on]')) tfSetup();
-	else if (e.target.closest('[data-tf-off]')) tfAsk({ title: '关闭两步验证', text: '关掉以后，新设备登录只要密码和邮箱验证码，账号没那么安全了。输一下验证器上的 6 位数字（或备用恢复码）确认：', ok: '关闭两步验证', danger: true }, async (code) => { await api('totp_off', { code }); toast('两步验证已关闭'); await load(); });
-	else if (e.target.closest('[data-tf-rc]')) tfAsk({ title: '重新生成备用恢复码', text: '生成一组新的 10 个恢复码，以前的全部作废。输一下验证器上的 6 位数字确认：', ok: '重新生成' }, async (code) => { const r = await api('totp_rc', { code }); await load(); tfCodes(r.codes); });
+	else if (e.target.closest('[data-tf-off]')) tfAsk({ title: '关闭两步验证', text: '关闭后新设备登录仅需密码和邮箱验证码 输入验证器中的 6 位数字或备用恢复码', ok: '关闭两步验证', danger: true }, async (code) => { await api('totp_off', { code }); toast('两步验证已关闭'); await load(); });
+	else if (e.target.closest('[data-tf-rc]')) tfAsk({ title: '重新生成备用恢复码', text: '生成 10 个新的恢复码 以前的全部失效 输入验证器中的 6 位数字', ok: '重新生成' }, async (code) => { const r = await api('totp_rc', { code }); await load(); tfCodes(r.codes); });
 };
-const tfLoadQr = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/k/qr.js'; sc.onload = ok; sc.onerror = () => no(new Error('二维码没加载出来')); document.head.appendChild(sc); });
+const tfLoadQr = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/k/qr.js'; sc.onload = ok; sc.onerror = () => no(new Error('无法加载二维码')); document.head.appendChild(sc); });
 async function tfSetup() {
 	let r;
 	try { r = await api('totp_setup', {}); } catch (x) { if (x.data && x.data.sudo) return sudoBox(() => tfSetup()); return toast(x.message, true); }
@@ -1138,16 +1138,16 @@ async function tfSetup() {
 	const key = r.secret.replace(/(.{4})/g, '$1 ').trim();
 	const m = document.createElement('div'); m.className = 'mask';
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="tfH"><h3 id="tfH">开启两步验证</h3>
-		<ol class="tf-steps"><li><b>1.</b> 打开手机上的验证器 App，点「添加」→「扫描二维码」，扫下面这个码${qr ? '' : '（二维码没显示出来，就用下面的密钥手动添加）'}。</li></ol>
+		<ol class="tf-steps"><li><b>1.</b> 在验证器 App 中点按「添加」→「扫描二维码」 ${qr ? '' : '无法显示二维码 请使用下方密钥手动添加'}</li></ol>
 		${qr ? `<div class="tf-qr" aria-label="两步验证二维码">${qr}</div>` : ''}
-		<p class="muted" style="font-size:13px;margin:12px 0 0">就在这台手机上？<a href="${esc(r.uri)}">用验证器 App 打开</a>，或者手动输入密钥：</p>
+		<p class="muted" style="font-size:13px;margin:12px 0 0">在这台手机上添加 <a href="${esc(r.uri)}">用验证器 App 打开</a> 或手动输入密钥</p>
 		<div class="tf-key"><code data-key>${esc(key)}</code><button type="button" class="btn sm" data-copy>复制</button></div>
 		<ol class="tf-steps"><li><b>2.</b> 输入验证器 App 里「路由器面板」下面现在显示的 6 位数字：</li></ol>
-		<input class="input tf-in" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code" aria-label="验证器上的 6 位数字">
+		<input class="input tf-in" data-c inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code" aria-label="验证器中的 6 位数字">
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-ok>开启</button></div></div>`;
 	const er = m.querySelector('[data-err]'), inp = m.querySelector('[data-c]');
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
-	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(r.secret); toast('密钥已复制'); } catch (x) { toast('复制不了，请手动抄下来', true); } };
+	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(r.secret); toast('密钥已复制'); } catch (x) { toast('复制失败 请手动记录', true); } };
 	const go = async () => {
 		const b = m.querySelector('[data-ok]'); b.disabled = true; er.textContent = '';
 		try { const x = await api('totp_on', { code: inp.value.trim() }); mclose(m); await load(); tfCodes(x.codes, true); }
@@ -1158,16 +1158,16 @@ async function tfSetup() {
 	inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 	document.body.appendChild(m); setTimeout(() => inp.focus(), 60);
 }
-// 备用恢复码：只显示这一次。复制、存成文件；点「我存好了」才关
+// 备用恢复码：只显示这一次。复制、保存为文件；点「我存好了」才关
 function tfCodes(codes, fresh) {
-	const txt = '路由器面板 官网账号（' + location.host + '）两步验证备用恢复码\n每个只能用一次。手机丢了、验证器删了，登录时点「用备用恢复码」输入其中一个。\n\n' + codes.join('\n') + '\n\n生成时间：' + new Date().toLocaleString() + '\n';
+	const txt = '路由器面板 官网账号（' + location.host + '）两步验证备用恢复码\n每个只能使用一次 无法使用验证器时 登录时点按「使用备用恢复码」输入其中一个\n\n' + codes.join('\n') + '\n\n生成时间：' + new Date().toLocaleString() + '\n';
 	const m = document.createElement('div'); m.className = 'mask';
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="tfC">${fresh ? '<div class="muted" style="font-size:13.5px;margin-bottom:4px">✓ 两步验证已开启</div>' : ''}<h3 id="tfC">存好备用恢复码</h3>
-		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0">手机丢了、验证器删了，用它们登录，每个只能用一次。<b style="color:var(--ink)">这里只显示这一次</b>，请存到密码管理器或者抄在纸上。</p>
+		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:8px 0 0">无法使用验证器时用于登录 每个只能使用一次<br><b style="color:var(--ink)">仅显示这一次</b> 请妥善保存</p>
 		<ul class="tf-codes">${codes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-		<div class="acts"><button type="button" class="btn" data-copy>复制</button><button type="button" class="btn" data-dl>存成文件</button><button type="button" class="btn primary" data-x>我存好了</button></div></div>`;
+		<div class="acts"><button type="button" class="btn" data-copy>复制</button><button type="button" class="btn" data-dl>保存为文件</button><button type="button" class="btn primary" data-x>已保存</button></div></div>`;
 	m.querySelector('[data-x]').onclick = () => mclose(m);
-	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('恢复码已复制'); } catch (x) { toast('复制不了，请手动抄下来', true); } };
+	m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('恢复码已复制'); } catch (x) { toast('复制失败 请手动记录', true); } };
 	m.querySelector('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' })); a.download = '路由器面板-恢复码.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
 	document.body.appendChild(m);
 }
@@ -1186,7 +1186,7 @@ function tfAsk(o, fn) {
 // 图片裁成正方形、缩到 320×320、压缩（能用 webp 就用 webp），一般 20 到 30 KB。主页显示 76 到 96 点，手机屏幕一个点是 3 个多像素，以前存 192 会糊（用户 12/24 00:24）
 function shrink(file) {
 	return new Promise((ok, no) => {
-		if (!file || !/^image\//.test(file.type)) return no(new Error('请选一张图片'));
+		if (!file || !/^image\//.test(file.type)) return no(new Error('请选择图片'));
 		// 网页只允许加载 data: 图片（不允许 blob:），所以先读成 data: 再画
 		const im = new Image(), fr = new FileReader();
 		im.onload = () => {
@@ -1199,11 +1199,11 @@ function shrink(file) {
 			let q = 0.9, out = c.toDataURL('image/webp', q);
 			if (!/^data:image\/webp/.test(out)) out = c.toDataURL('image/jpeg', q);
 			while (out.length > 58000 && q > 0.4) { q -= 0.12; out = out.startsWith('data:image/webp') ? c.toDataURL('image/webp', q) : c.toDataURL('image/jpeg', q); }
-			out.length > 58000 ? no(new Error('图片太复杂了，换一张试试')) : ok(out);
+			out.length > 58000 ? no(new Error('图片过大 请更换图片')) : ok(out);
 		};
-		im.onerror = () => no(new Error('这张图片打不开，换一张试试'));
-		fr.onload = () => (im.src = fr.result); fr.onerror = () => no(new Error('这张图片读不出来，换一张试试'));
-		if (file.size > 25e6) return no(new Error('图片太大了（超过 25MB），换一张试试'));
+		im.onerror = () => no(new Error('无法打开图片 请更换图片'));
+		fr.onload = () => (im.src = fr.result); fr.onerror = () => no(new Error('无法读取图片 请更换图片'));
+		if (file.size > 25e6) return no(new Error('图片过大 最大 25 MB'));
 		fr.readAsDataURL(file);
 	});
 }
@@ -1220,8 +1220,8 @@ function profBox(me) {
 	let av = me.avatar || '';
 	m.innerHTML = `<div class="card pf" role="dialog" aria-modal="true"><h3>编辑个人资料</h3>
 		<div class="pf-av"><span class="av" id="pfAv"></span></div>
-		<div class="pf-row"><button type="button" class="btn sm" data-pick>换头像</button><button type="button" class="btn sm danger" data-rm>不用头像</button></div>
-		<label class="f">名字（别人在对话里看到的就是这个，最多 20 个字）</label><input class="input" id="pfName" maxlength="20" placeholder="${esc(me.email.split('@')[0])}" value="${esc(me.name || '')}">
+		<div class="pf-row"><button type="button" class="btn sm" data-pick>更换头像</button><button type="button" class="btn sm danger" data-rm>不用头像</button></div>
+		<label class="f">名字（最多 20 个字）</label><input class="input" id="pfName" maxlength="20" placeholder="${esc(me.email.split('@')[0])}" value="${esc(me.name || '')}">
 		<div class="err" data-err></div>
 		<div class="acts"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn primary" data-save>保存</button></div></div>`;
 	const paint = () => { avPaint(m.querySelector('#pfAv'), { avatar: av, name: m.querySelector('#pfName').value || me.name, email: me.email }); m.querySelector('[data-rm]').classList.toggle('hidden', !av); };
@@ -1289,7 +1289,7 @@ $('layDone').onclick = async () => {
 	document.body.classList.remove('lay-edit'); $('layBar').hidden = true;
 	const L = layNow();
 	if (JSON.stringify(L) === JSON.stringify(layBefore)) return;
-	try { await api('profile', { layout: L }); if (ME) ME.layout = L; PC.put({ lay: L }); toast('布局已保存，换手机登录也一样'); } catch (x) { toast('布局没保存上：' + x.message, true); }
+	try { await api('profile', { layout: L }); if (ME) ME.layout = L; PC.put({ lay: L }); toast('布局已保存'); } catch (x) { toast('布局保存失败 ' + x.message, true); }
 };
 layTools();
 // 续期申请表：到期弹窗里填；提交后等管理员审核（审核完才能再提交）
@@ -1299,18 +1299,18 @@ function applyBox(d, email, auto) {
 	const today = ymd(Date.now());
 	m.innerHTML = `<div class="card apcard" role="dialog" aria-modal="true">
 		<h3>${auto ? '⚠️ 托管服务已到期' : '申请续期'}</h3>
-		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:6px 0 10px">${auto ? `「${esc(d.name)}」的托管服务已经到期暂停（家里上网和路由器设置都不受影响）。填下面的申请表，审核通过后马上恢复。` : `给「${esc(d.name)}」申请续期，审核通过后自动续上。`}</p>
+		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:6px 0 10px">${auto ? `「${esc(d.name)}」的托管服务已到期 家里上网不受影响 审核通过后恢复` : `给「${esc(d.name)}」申请续期 审核通过后自动续期`}</p>
 		<form id="fApply" autocomplete="off">
 			<label class="f">用户账号</label><input class="input" name="acc" value="${esc(email)}" readonly>
 			<label class="f">你是从哪里知道我们的</label>
 			<select class="input" name="src" required><option value="">请选择</option><option>酷安</option><option>朋友介绍</option><option>GitHub</option><option>抖音 / 小红书</option><option>其他</option></select>
 			<input class="input hidden" name="srcx" placeholder="具体是哪里" maxlength="40" style="margin-top:8px">
-			<label class="f">相关账号（比如酷安账号、微信号，方便联系你）</label><input class="input" name="contact" maxlength="80" required>
+			<label class="f">联系账号（例如酷安、微信号）</label><input class="input" name="contact" maxlength="80" required>
 			<label class="f">备注：想申请多少天（选填）</label><input class="input" name="note" maxlength="200" placeholder="比如：想申请 90 天（3 个月）">
 			<label class="f">申请日期</label><input class="input" name="day" value="${today}" readonly>
 			<div class="err" data-err></div>
-			<div class="acts"><button type="button" class="btn" data-x>${auto ? '以后再说' : '取消'}</button><button class="btn primary">提交申请</button></div>
-			<p class="muted" style="font-size:12px;margin:10px 0 0">提交后要等审核完成才能再次提交。有续期码的，关掉这个窗口，点路由器下面的「续期码」输入。</p>
+			<div class="acts"><button type="button" class="btn" data-x>${auto ? '稍后' : '取消'}</button><button class="btn primary">提交申请</button></div>
+			<p class="muted" style="font-size:12px;margin:10px 0 0">审核完成前无法再次提交 已有续期码请直接输入</p>
 		</form></div>`;
 	m.onclick = (e) => { if (e.target.closest('[data-x]')) mclose(m); };
 	const f = m.querySelector('#fApply');
@@ -1320,7 +1320,7 @@ function applyBox(d, email, auto) {
 		const err = f.querySelector('[data-err]'), btn = f.querySelector('button.primary'); err.textContent = '';
 		const source = f.src.value + (f.srcx.value.trim() ? '：' + f.srcx.value.trim() : '');
 		btn.disabled = true;
-		try { const r = await api('apply', { sub: d.sub, source, contact: f.contact.value.trim(), note: f.note.value.trim() }); mclose(m); toast(r.mailNote ? '申请已提交。' + r.mailNote + '，审核结果在这一页看' : '申请已提交，等待审核'); await load(); }
+		try { const r = await api('apply', { sub: d.sub, source, contact: f.contact.value.trim(), note: f.note.value.trim() }); mclose(m); toast(r.mailNote ? '申请已提交 ' + r.mailNote + ' 可在此页查看审核结果' : '申请已提交 等待审核'); await load(); }
 		catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
 	};
 	document.body.appendChild(m);
@@ -1330,10 +1330,10 @@ function codeBox(code, d, fresh) {
 	const m = document.createElement('div'); m.className = 'mask';
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${fresh ? '<div class="muted" style="font-size:13.5px;margin-bottom:4px">✓ 已绑定到你的账号</div>' : ''}<h3>「${esc(d.name)}」的登录码</h3>
 		<div class="lcode">${esc(code.slice(0, 4))} ${esc(code.slice(4))}</div>
-		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:0">10 分钟内有效，用一次就作废。<br>在要登录的手机上打开这台路由器的面板，出现「输入登录码」时填进去。<br>点下面「打开面板」会自动填好（已经登录过的手机不用再输）。</p>
+		<p class="muted" style="font-size:13.5px;line-height:1.7;margin:0">10 分钟内有效 只能使用一次<br>在要登录的手机上打开面板并输入 点按「打开面板」自动填写</p>
 		<div class="acts"><button class="btn" data-cp>复制</button><a class="btn primary" href="https://${esc(d.host)}/panel/#code=${esc(code)}" rel="noopener">打开面板</a><button class="btn" data-x>关闭</button></div></div>`;
 	m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) mclose(m); };
-	m.querySelector('[data-cp]').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('已复制'); } catch (e) { toast('复制不了，长按登录码手动复制', true); } };
+	m.querySelector('[data-cp]').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('已复制'); } catch (e) { toast('复制失败 请长按登录码复制', true); } };
 	document.body.appendChild(m);
 }
 // 最新版本：用来提示「可更新」
@@ -1348,8 +1348,8 @@ async function loadSess() {
 	catch (e) {
 		$('sessAll').classList.add('hidden');
 		// 6.0：完整邮箱和已登录的设备，验证一下（邮箱验证码，10 分钟内有效）才给
-		if (/确认是你本人/.test(e.message)) {
-			$('sessList').innerHTML = '<div class="s-lock"><b>验证一下才能看</b><span>完整的登录邮箱、哪些手机和电脑登录着这个账号</span><button type="button" class="btn" data-sess-sudo>发验证码到我的邮箱</button></div>';
+		if (/确认是你本人|验证身份/.test(e.message)) {
+			$('sessList').innerHTML = '<div class="s-lock"><b>验证身份后查看</b><span>登录邮箱和已登录的设备</span><button type="button" class="btn" data-sess-sudo>发送验证码到邮箱</button></div>';
 			$('sessList').querySelector('[data-sess-sudo]').onclick = () => sudoBox(() => loadSess());
 			return;
 		}
@@ -1358,19 +1358,19 @@ async function loadSess() {
 	if (r.email) $('setWho').textContent = r.email;
 	const L = r.list || [], others = L.filter((x) => !x.cur).length;
 	$('sessAll').classList.toggle('hidden', !others); roll($('sSess'), L.length); PC.put({ s: STATS.map((id) => +$(id).dataset.v || 0) });
-	const sessH = L.map((x) => `<div class="sess" data-sess="${esc(x.id)}"><div class="l"><b>${esc(x.ua || '以前登录的（没有记录设备信息）')}${x.cur ? ' <span class="pill">这台设备</span>' : ''}</b><span>${x.place ? esc(x.place) + ' · ' : ''}${x.at ? when(x.at) + ' 登录' : ''}${x.cur ? '' : ' · 最近使用 ' + ago(x.last)}</span></div>${x.cur ? '' : '<button class="btn sm danger" data-out>退出</button>'}</div>`).join('') || '<p class="muted" style="margin:0">没有别的设备</p>';
+	const sessH = L.map((x) => `<div class="sess" data-sess="${esc(x.id)}"><div class="l"><b>${esc(x.ua || '以前登录的（没有记录设备信息）')}${x.cur ? ' <span class="pill">这台设备</span>' : ''}</b><span>${x.place ? esc(x.place) + ' · ' : ''}${x.at ? when(x.at) + ' 登录' : ''}${x.cur ? '' : ' · 最近使用 ' + ago(x.last)}</span></div>${x.cur ? '' : '<button class="btn sm danger" data-out>退出</button>'}</div>`).join('') || '<p class="muted" style="margin:0">没有其他设备</p>';
 	if (window.SMX) SMX.morph($('sessList'), () => { $('sessList').innerHTML = sessH; }, { key: (e) => e.dataset.sess || e.dataset.k || null }); else $('sessList').innerHTML = sessH;
 }
 $('sessList').onclick = async (e) => {
 	const b = e.target.closest('[data-out]'); if (!b) return;
 	const row = b.closest('[data-sess]'), name = row.querySelector('b').textContent;
-	if (!confirm('让「' + name + '」退出这个账号？那台设备要重新输密码才能登录。')) return;
+	if (!confirm('让「' + name + '」退出登录 重新登录需要输入密码')) return;
 	b.disabled = true;
 	try { await api('session_out', { id: row.dataset.sess }); toast('已退出'); } catch (x) { toast(x.message, true); }
 	loadSess();
 };
 $('sessAll').onclick = async () => {
-	if (!confirm('除了你手上这台，其他设备全部退出这个账号？')) return;
+	if (!confirm('退出其他所有设备 仅保留当前设备')) return;
 	try { const r = await api('sessions_out_others', {}); toast('已退出 ' + r.n + ' 台设备'); } catch (x) { toast(x.message, true); }
 	loadSess();
 };
@@ -1383,19 +1383,19 @@ async function loadFb() {
 	roll($('sFb'), L.length);
 	const fbH = L.length ? L.map((x) => {
 		const st = x.state || 'open', stage = Math.max(x.stage || 1, x.reply ? 2 : 1);
-		const pill = st === 'fixed' ? '<span class="st ok">已修复</span>' : st === 'nofix' ? '<span class="st bad">无法修复</span>' : stage >= 2 ? '<span class="st">开发人员已收到</span>' : '<span class="st wait">等开发人员查看</span>';
+		const pill = st === 'fixed' ? '<span class="st ok">已修复</span>' : st === 'nofix' ? '<span class="st bad">无法修复</span>' : stage >= 2 ? '<span class="st">开发人员已收到</span>' : '<span class="st wait">等待查看</span>';
 		const steps = ['反馈成功', '开发人员已收到', '已修复'].map((t, i) => { const on = i < stage, bad = on && i === 2 && st === 'nofix'; return `<div class="${on ? (bad ? 'on bad' : 'on') : 'off'}${i === stage - 1 ? ' cur' : ''}"><i>${bad ? '✕' : on ? '✓' : i + 1}</i><b>${bad ? '无法修复' : t}</b></div>`; }).join('');
 		return `<a class="fbrow" href="/r/${esc(x.code)}"><div class="h">${pill}<time>${when(x.at)}</time></div>
 			<p class="t">${esc(x.text || '')}</p><span class="m">${esc(x.name ? x.name + ' · ' : '')}${esc(x.kind)} · 编号 <b>${esc(x.code)}</b> · 查看详情 ›</span>
 			<div class="fsteps">${steps}</div></a>`;
-	}).join('') : '<p class="muted" style="margin:0;font-size:14px;line-height:1.6">还没有反馈。在路由器面板里点「问题反馈」，或者在官网<a href="/security#report">报告问题</a>，发过的都会显示在这里。</p>';
+	}).join('') : '<p class="muted" style="margin:0;font-size:14px;line-height:1.6">暂无反馈 可在面板「问题反馈」或官网<a href="/security#report">报告问题</a>提交</p>';
 	// 12/02 跟上次的比：留下的滑过去、新的淡入、没了的压在下面淡出
 	if (window.SMX) SMX.morph($('fbList'), () => { $('fbList').innerHTML = fbH; }, { key: (e) => e.getAttribute('href') || e.dataset.k || (e.matches('p') ? 'empty' : null) }); else $('fbList').innerHTML = fbH;
 	PC.put({ fb: fbH, fbc, s: STATS.map((id) => +$(id).dataset.v || 0) });
 }
 $('fFbq').onsubmit = (e) => {
 	e.preventDefault(); const v = e.target.c.value.trim().toUpperCase().replace(/\s+/g, ''), er = $('fbqErr');
-	if (!/^[A-Z2-9]{8}$/.test(v) || /[01OL]/.test(v)) { er.textContent = /[01OL]/.test(v) ? '编号里没有 0、1、O、L 这几个字，看看是不是认错了' : '编号是 8 位字母和数字'; return; }
+	if (!/^[A-Z2-9]{8}$/.test(v) || /[01OL]/.test(v)) { er.textContent = /[01OL]/.test(v) ? '编号中没有 0、1、O、L 请检查' : '编号是 8 位字母和数字'; return; }
 	er.textContent = ''; location.href = '/r/' + v;
 };
 // 出错时把原因发给开发者（后台「出错记录」里能看到是什么浏览器、哪一步）；同一条只报一次
@@ -1411,11 +1411,11 @@ function showLogin() {
 	show('auth');
 	if (APP6) return appAuth();
 	lgView(((pair || joinCode || okCode || blCode || ovOff || edAsk || location.hash === '#settings') && !LGV[location.hash.slice(1)]) ? 'login' : location.hash.slice(1));
-	if (ovOff) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">用路由器主账号登录后关掉升级提醒。</div>'); }
-	if (blCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录后关联尝鲜申请。</div>'); }
-	if (okCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录后确认 App 登录。</div>'); }
-	if (joinCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">家里人邀请你加入他的路由器。先登录，没有账号就点「注册」（用你自己的邮箱），登录后会显示邀请详情。</div>'); }
-	if (pair) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录或注册后，会自动把这台路由器绑定到你的账号。</div>'); }
+	if (ovOff) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">请使用主账号登录 关闭升级提醒</div>'); }
+	if (blCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录后关联尝鲜申请</div>'); }
+	if (okCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录后确认 App 登录</div>'); }
+	if (joinCode) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">家人邀请你加入路由器 登录后显示邀请详情 没有账号请先注册</div>'); }
+	if (pair) { const n = $('vAuth').querySelector('.card'); if (!n.querySelector('.notice[data-why]')) n.insertAdjacentHTML('afterbegin', '<div class="notice" data-why style="margin-bottom:6px">登录或注册后自动绑定这台路由器</div>'); }
 }
 let firstLoad = true;
 // 这个浏览器上次是已登录的（只是个提示，不存任何账号信息）：有它就直接读账号，不多问一次「登录了吗」，打开更快
@@ -1469,7 +1469,7 @@ async function load(after) {
 			lgView(v);
 			const err = $(v === 'reg' ? 'fReg' : v === 'reset' ? 'fReset' : 'fLogin').querySelector('[data-err]');
 			const cookieOff = navigator.cookieEnabled === false;
-			if (err) err.innerHTML = e.login ? (v === 'reg' ? '账号已经注册好了，' : '密码是对的，') + '但这个浏览器没有记住登录状态，所以进不去。<br>' + (cookieOff ? '浏览器关掉了 Cookie，请在设置里打开，' : '可能开了无痕 / 隐私模式，或者是在微信、QQ 里打开的。') + '请用手机自带的浏览器或 Chrome、Edge 打开 <b>' + esc(location.host) + '/app</b> 再登录。' : esc(e.message);
+			if (err) err.innerHTML = e.login ? (v === 'reg' ? '账号已注册 ' : '密码正确 ') + '浏览器未保存登录状态 无法进入<br>' + (cookieOff ? '浏览器已关闭 Cookie 请在设置中开启' : '无痕模式、微信和 QQ 中无法保存登录状态') + '请用手机自带的浏览器或 Chrome、Edge 打开 <b>' + esc(location.host) + '/app</b> 再登录。' : esc(e.message);
 			if (v === 'reg' && e.login) { tab('login'); const le = $('fLogin').querySelector('[data-err]'); if (le) le.innerHTML = err.innerHTML; }
 			report(e.login ? '登录成功但读不到账号（' + v + '）' : '读账号失败（' + v + '）', e);
 		} else {
@@ -1486,7 +1486,7 @@ async function load(after) {
 		loadSess(); loadFb();
 		await Promise.race([verP, new Promise((r) => setTimeout(r, 1500))]);
 		render(me); if (window.fxCards) window.fxCards($('vDash'));
-	} catch (e) { report('显示「我的路由器」出错', e); toast('页面有一部分没显示出来，刷新一下试试', true); }
+	} catch (e) { report('显示「我的路由器」出错', e); toast('部分内容未显示 请刷新页面', true); }
 	if (pair && !sessionStorage.getItem('paired:' + pair)) { sessionStorage.setItem('paired:' + pair, '1'); $('fBind').closest('details').open = true; $('fBind').code.value = pair; $('fBind').requestSubmit(); }
 	if (joinCode && !sessionStorage.getItem('joined:' + joinCode) && !document.querySelector('.mask:not(.closing)')) { sessionStorage.setItem('joined:' + joinCode, '1'); joinBox(joinCode); }
 	if (okCode && /^[a-z2-9]{8}$/.test(okCode) && !document.querySelector('.mask:not(.closing)')) appOkBox(okCode);
@@ -1504,9 +1504,9 @@ async function appAuth() {
 	catch (e) { $('apMsg').textContent = e.message; return; }
 	const url = location.origin + '/app?ok=' + AP.code;
 	$('apGo').href = url;
-	$('apMsg').textContent = '在弹出的页面里点「允许」';
+	$('apMsg').textContent = '请在弹出的页面中点按「允许」';
 	$('apQr').classList.add('hidden'); $('apQr').innerHTML = '';
-	$('apQrBtn').onclick = async () => { try { await tfLoadQr(); const q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('apQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('apQr').classList.remove('hidden'); $('apMsg').textContent = '用登录着官网的手机扫码确认'; } catch (e) { toast(e.message, true); } };
+	$('apQrBtn').onclick = async () => { try { await tfLoadQr(); const q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('apQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('apQr').classList.remove('hidden'); $('apMsg').textContent = '使用已登录官网的手机扫码确认'; } catch (e) { toast(e.message, true); } };
 	const poll = async () => {
 		if (Date.now() > AP.exp) return appAuth();
 		try {
@@ -1527,7 +1527,7 @@ async function appOkBox(code) {
 	const ag = Math.max(0, Math.round((Date.now() - r.at) / 60000));
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>允许 App 登录</h3>
 		<p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">${esc(r.ua || '路由器面板 App')}${r.place ? ' · ' + esc(r.place) : ''} · ${ag ? ag + ' 分钟前' : '刚刚'}</p>
-		<p class="muted" style="margin:6px 0 0;font-size:13.5px">不是你自己点的，就拒绝。</p>
+		<p class="muted" style="margin:6px 0 0;font-size:13.5px">非本人操作请拒绝</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>拒绝</button><button type="button" class="btn primary" data-ok>允许</button></div></div>`;
 	// 安卓：允许以后自动回到 App（App 里弹出的确认页随之关掉）；跳不回去时还有「回到 App」按钮
 	const done = (t) => { history.replaceState(null, '', '/app'); const back = /Android/.test(navigator.userAgent) && t === '已允许'; m.querySelector('.card').innerHTML = `<h3>${t}</h3><div class="acts">${back ? '<a class="btn primary" href="routerpanel://auth">回到 App</a>' : '<button type="button" class="btn primary" data-x>好的</button>'}</div>`; m.querySelector('[data-x]')?.addEventListener('click', () => mclose(m)); if (back) setTimeout(() => { location.href = 'routerpanel://auth'; }, 300); };
@@ -1541,7 +1541,7 @@ function blBox(lk) {
 	const m = document.createElement('div'); m.className = 'mask';
 	const bad = !/^[a-z2-9]{24}$/.test(lk);
 	m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>关联尝鲜申请</h3>
-		<p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">${bad ? '链接不完整。回到路由器面板重新点「登录官网账号」。' : '审核结果发到这个账号的邮箱。不是你自己点的就取消。'}</p>
+		<p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">${bad ? '链接不完整 请在路由器面板中重新点按「登录官网账号」' : '审核结果发送到账号邮箱 非本人操作请取消'}</p>
 		<div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button>${bad ? '' : '<button type="button" class="btn primary" data-ok>关联</button>'}</div></div>`;
 	const end = () => { history.replaceState(null, '', '/app'); mclose(m); };
 	m.querySelector('[data-no]').onclick = end;
@@ -1551,7 +1551,7 @@ function blBox(lk) {
 		try {
 			const r = await api('beta_link', { lk });
 			history.replaceState(null, '', '/app');
-			m.querySelector('.card').innerHTML = `<h3>已关联</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">邮箱 ${esc(r.mail || '')}<br>回到路由器面板点「申请」。</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
+			m.querySelector('.card').innerHTML = `<h3>已关联</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">邮箱 ${esc(r.mail || '')}<br>请返回路由器面板点按「申请」</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
 			m.querySelector('[data-x]').onclick = () => mclose(m);
 		} catch (e) { ok.disabled = false; m.querySelector('[data-err]').textContent = e.message; }
 	};
@@ -1564,10 +1564,10 @@ async function ovOffBox(sub) {
 	const m = document.createElement('div'); m.className = 'mask';
 	const end = () => { history.replaceState(null, '', '/app'); mclose(m); };
 	m.innerHTML = info.error
-		? `<div class="card" role="dialog" aria-modal="true"><h3>关不了升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">${esc(info.error)}</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
+		? `<div class="card" role="dialog" aria-modal="true"><h3>无法关闭升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">${esc(info.error)}</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
 		: info.off
-		? `<div class="card" role="dialog" aria-modal="true"><h3>已经关了</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不会再收到升级提醒。</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
-		: `<div class="card" role="dialog" aria-modal="true"><h3>不再提醒「${esc(info.name)}」升级</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">以后有强制更新也不发推送和邮件<br>打开面板时照样会提示更新</p><div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button><button type="button" class="btn primary" data-ok>不再提醒</button></div></div>`;
+		? `<div class="card" role="dialog" aria-modal="true"><h3>已关闭</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不再收到升级提醒</p><div class="acts"><button type="button" class="btn primary" data-no>好的</button></div></div>`
+		: `<div class="card" role="dialog" aria-modal="true"><h3>不再提醒「${esc(info.name)}」升级</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7;text-wrap:pretty">强制更新也不再推送和发送邮件<br>打开面板时仍会提示更新</p><div class="err" data-err></div><div class="acts"><button type="button" class="btn" data-no>取消</button><button type="button" class="btn primary" data-ok>不再提醒</button></div></div>`;
 	m.querySelector('[data-no]').onclick = end;
 	const ok = m.querySelector('[data-ok]');
 	if (ok) ok.onclick = async () => {
@@ -1575,14 +1575,14 @@ async function ovOffBox(sub) {
 		try {
 			await api('ov_off', { sub });
 			history.replaceState(null, '', '/app');
-			m.querySelector('.card').innerHTML = `<h3>已关掉升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不会再收到。</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
+			m.querySelector('.card').innerHTML = `<h3>已关闭升级提醒</h3><p class="muted" style="margin:8px 0 0;font-size:14.5px;line-height:1.7">「${esc(info.name)}」不再收到升级提醒</p><div class="acts"><button type="button" class="btn primary" data-x>好的</button></div>`;
 			m.querySelector('[data-x]').onclick = () => mclose(m);
 		} catch (e) { ok.disabled = false; m.querySelector('[data-err]').textContent = e.message; }
 	};
 	document.body.appendChild(m);
 }
 // 浏览器关掉了 Cookie：登录不了，先说清楚
-if (navigator.cookieEnabled === false) { const n = $('vAuth').querySelector('.lgcard'); if (n) n.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:6px">这个浏览器关掉了 Cookie，登录不了。请在浏览器设置里打开 Cookie，或者换手机自带的浏览器。</div>'); }
+if (navigator.cookieEnabled === false) { const n = $('vAuth').querySelector('.lgcard'); if (n) n.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:6px">浏览器已关闭 Cookie 无法登录 请在设置中开启或更换浏览器</div>'); }
 fetch('/api/ping').then((r) => r.json()).then((j) => { mailOn = !!j.mail; regFull = !!j.full; document.querySelector('#fReg [data-mail]').classList.toggle('hidden', !mailOn); if (!$('fReg').classList.contains('hidden') || !$('fWait').classList.contains('hidden')) tab('reg'); }).catch(() => {});
 tab('login'); load();
 </script>

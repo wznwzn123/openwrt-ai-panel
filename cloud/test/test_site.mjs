@@ -41,7 +41,7 @@ const errs = [];
 for (const dark of [false, true]) {
 	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', deviceScaleFactor: SHOTS ? 2 : 1 });
 	const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
-	page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? (d.message().includes('名字') ? '客厅路由器' : d.message().includes('续期码') ? 'rnwcode234' : d.message().includes('续几天') ? '90' : d.message().includes('备注（给谁的') ? '阿明家，微信 ming' : 'alice-pass-1') : undefined));
+	page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? (/名字|名称/.test(d.message()) ? '客厅路由器' : d.message().includes('续期码') ? 'rnwcode234' : d.message().includes('续几天') ? '90' : d.message().includes('备注（给谁的') ? '阿明家，微信 ming' : 'alice-pass-1') : undefined));
 	const shot = async (n) => { if (SHOTS) await page.screenshot({ path: SHOTS + '/site-' + n + (dark ? '-dark' : '') + '.png', fullPage: n === 'home' }); };
 	const T = dark ? '（深色）' : '';
 	await page.goto(B + '/'); await W(300);
@@ -58,13 +58,13 @@ for (const dark of [false, true]) {
 	ok('密码太短：浏览器先拦住（不提交）', await page.isVisible('#fReg'));
 	await page.fill('#fReg [name=password]', 'alice-pass-1'); await page.click('#fReg button.primary'); await W(800);
 	ok('注册后进入「我的路由器」，显示邮箱（打码，完整的在账号设置里验证后看）', await page.isVisible('#vDash') && (await page.textContent('#who')) === 'al***@x.com');
-	ok('还没有路由器：提示去「装新路由器」', /还没有路由器/.test(await page.textContent('#devs')) && /装新路由器/.test(await page.textContent('#devs')));
+	ok('还没有路由器：提示去「装新路由器」', /暂无路由器/.test(await page.textContent('#devs')) && /添加路由器/.test(await page.textContent('#devs')));
 	await shot('empty');
 	// 绑定（5.2 以前装的老路由器：用配对码，收在「路由器已经装好了」里）
 	await mod.default.fetch(new Request('https://' + R1.host + '/cloud/beat/r/' + R1.rkey, { method: 'POST', body: '{"ver":"1.3.1"}' }), env);
 	if (!(await page.isVisible('#fBind [name=code]'))) await page.click('.oldpair summary');
 	await page.fill('#fBind [name=code]', 'WRONG123'); await page.click('#fBind button'); await W(500);
-	ok('配对码不对：提示', /配对码不对/.test(await page.textContent('#vDash')));
+	ok('配对码不对：提示', /配对码错误/.test(await page.textContent('#vDash')));
 	await page.fill('#fBind [name=code]', await pairOf(R1)); await page.click('#fBind button'); await W(800);
 	ok('输入配对码：绑定成功，出现在列表里', /Kwrt/.test(await page.textContent('#devs')) && /JDCloud AX1800/.test(await page.textContent('#devs')));
 	ok('绑定好后自动弹出登录码（8 位），「打开面板」带着登录码', await page.isVisible('.mask') && /^[A-Z2-9]{4} [A-Z2-9]{4}$/.test((await page.textContent('.mask .lcode')).trim()) && new RegExp('^https://' + R1.host + '/panel/#code=[A-Z2-9]{8}$').test(await page.getAttribute('.mask a.btn', 'href')));
@@ -84,16 +84,16 @@ for (const dark of [false, true]) {
 	ok('路由器发心跳后：显示在线', /在线/.test(await page.textContent('#devs .meta')));
 	ok('显示路由器的版本号（心跳里报的）', /v1\.3\.1/.test(await page.textContent('#devs .meta')));
 	// 6.0 第 86 项：v2.0.1 及更早的一键更新用不了，标「要手动升级一次」，点一下复制升级命令（v2.0.2 起照旧标「可更新到」）
-	ok('比最新版旧、又早于 v2.0.2：标「要手动升级一次」，是能点的按钮', /要手动升级一次/.test(await page.textContent('#devs .meta .pill.up')) && (await page.$('#devs .meta button.pill.up[data-upcmd]')) !== null);
+	ok('比最新版旧、又早于 v2.0.2：标「要手动升级一次」，是能点的按钮', /需手动升级/.test(await page.textContent('#devs .meta .pill.up')) && (await page.$('#devs .meta button.pill.up[data-upcmd]')) !== null);
 	// 试用期：显示到期时间、续期
 	if (!dark) {
 		const H = env.H.get('hub'), dk = 'd:' + R1.sub, dv = await H.ctx.storage.get(dk); dv.exp = Date.now() + 2 * 86400e3; await H.ctx.storage.put(dk, dv);
 		await H.ctx.storage.put('k:RNWCODE234', { days: 90, created: Date.now(), note: '', used: 0 });
 		await page.reload(); await W(800);
-		ok('试用的路由器：显示到期时间和还剩几天，快到期标黄', /托管服务到期：\d{4}-\d\d-\d\d（还剩 2 天）/.test(await page.textContent('#devs .expline')) && (await page.getAttribute('#devs .expline', 'class')).includes('warn'));
+		ok('试用的路由器：显示到期时间和还剩几天，快到期标黄', /托管服务 \d{4}-\d\d-\d\d 到期 剩余 2 天/.test(await page.textContent('#devs .expline')) && (await page.getAttribute('#devs .expline', 'class')).includes('warn'));
 		await shot('trial');
 		await page.click('#devs [data-renew]'); await W(1000);
-		ok('点「续期」输入续期码：续上 90 天', /还剩 92 天/.test(await page.textContent('#devs .expline')), await page.textContent('#devs .expline'));
+		ok('点「续期」输入续期码：续上 90 天', /剩余 92 天/.test(await page.textContent('#devs .expline')), await page.textContent('#devs .expline'));
 		// 到期：打开账号页自动弹出申请表
 		const dv3 = await H.ctx.storage.get(dk); dv3.exp = Date.now() - 1000; await H.ctx.storage.put(dk, dv3); await H.cleanup(); await page.reload(); await W(1000);
 		ok('到期暂停：打开账号页自动弹出「托管服务已到期」申请表', await page.isVisible('#fApply') && /托管服务已到期/.test(await page.textContent('.mask')));
@@ -110,7 +110,7 @@ for (const dark of [false, true]) {
 		const ap = await H.ctx.storage.get('ap:' + R1.sub);
 		ok('申请内容存好了：从哪里知道（其他：B 站）、相关账号', ap && ap.source === '其他：B 站' && ap.contact === 'coolapk:alice' && ap.status === 'pending');
 		await H.decide(R1.sub, true, { days: 90 }); await page.reload(); await W(800);
-		ok('管理员通过后：恢复，显示「已通过，续了 90 天」', /已通过，续了 90 天/.test(await page.textContent('#devs .expline')) && /还剩 90 天/.test(await page.textContent('#devs .expline')));
+		ok('管理员通过后：恢复，显示「已通过，续了 90 天」', /已通过 已续期 90 天/.test(await page.textContent('#devs .expline')) && /剩余 90 天/.test(await page.textContent('#devs .expline')));
 		const dv2 = await H.ctx.storage.get(dk); delete dv2.exp; await H.ctx.storage.put(dk, dv2); await H.ctx.storage.delete('ap:' + R1.sub); await page.reload(); await W(800);
 		ok('不限期的路由器：不显示到期，也没有续期按钮', !(await page.$('#devs .expline')) && !(await page.$('#devs [data-renew]')));
 	}
@@ -135,9 +135,9 @@ for (const dark of [false, true]) {
 	await page.click('#outBtn'); await W(500);
 	ok('退出：回到登录页（欢迎页）', await page.isVisible('#lgWelcome') && !(await page.isVisible('#vDash')));
 	await page.goto(B + '/app?pair=' + (await pairOf(R2))); await W(600);
-	ok('没登录打开配对链接：提示登录后会自动绑定', /登录或注册后，会自动把这台路由器绑定/.test(await page.textContent('#vAuth')));
+	ok('没登录打开配对链接：提示登录后会自动绑定', /登录或注册后自动绑定这台路由器/.test(await page.textContent('#vAuth')));
 	await page.fill('#fLogin [name=email]', 'alice@x.com'); await page.fill('#fLogin [name=password]', 'wrong-pass'); await page.click('#fLogin button.primary'); await W(500);
-	ok('密码错：提示', /邮箱或密码不对/.test(await page.textContent('#fLogin')));
+	ok('密码错：提示', /邮箱或密码错误/.test(await page.textContent('#fLogin')));
 	await page.fill('#fLogin [name=password]', 'alice-pass-1'); await page.click('#fLogin button.primary'); await W(1500);
 	ok('登录后自动绑定那台路由器', (await page.locator('#devs .dev').count()) === 2);
 	if (await page.isVisible('.mask')) { await page.click('.mask [data-x]'); await W(300); }
@@ -298,7 +298,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 	await login(Y.p);
 	await X.p.goto(B + '/app#settings'); await X.p.reload(); await W(1200);
 	// 6.0 第 63 项：完整邮箱和已登录的设备，验证一下才给
-	ok('[登录设备] 没验证：设备列表锁着，邮箱打码', /验证一下才能看/.test(await X.p.textContent('#sessList')) && !/Windows/.test(await X.p.textContent('#sessList')) && (await X.p.textContent('#setWho')) === 'se***@x.com', await X.p.textContent('#setWho'));
+	ok('[登录设备] 没验证：设备列表锁着，邮箱打码', /验证身份后查看/.test(await X.p.textContent('#sessList')) && !/Windows/.test(await X.p.textContent('#sessList')) && (await X.p.textContent('#setWho')) === 'se***@x.com', await X.p.textContent('#setWho'));
 	if (SHOTS) { await X.p.locator('#sessList').scrollIntoViewIfNeeded(); await X.p.screenshot({ path: SHOTS + '/site-sessions-lock.png' }); }
 	await X.p.click('#sessList [data-sess-sudo]'); await W(400);
 	await X.p.click('.mask [data-ok]'); await W(1300);
@@ -588,7 +588,7 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
 		const page = await ctx.newPage();
 		await page.goto(B + '/app?pair=ABCD2345'); await W(700);
-		ok('[登录页] 从路由器带绑定码来：直接是登录表单和「会自动绑定」的说明', await page.isVisible('#fLogin') && /自动把这台路由器绑定/.test(await page.textContent('#lgCard')));
+		ok('[登录页] 从路由器带绑定码来：直接是登录表单和「会自动绑定」的说明', await page.isVisible('#fLogin') && /自动绑定这台路由器/.test(await page.textContent('#lgCard')));
 		await ctx.close();
 	}
 	// 新设备登录：密码对了还要邮箱验证码，输对才进
@@ -630,9 +630,9 @@ ok('页面没有报错', !errs.length, errs.join(' | '));
 		const em = 'nocookie' + w + '@x.com';
 		await page.fill('#fReg [name=email]', em); await page.fill('#fReg [name=password]', 'nocookie-pass-1'); await page.click('#fReg button.primary'); await W(1500);
 		const t1 = await page.textContent('#fLogin [data-err]');
-		ok('[进不去] 注册成功但浏览器没记住登录：转到登录页，说清楚原因和怎么办（不是又回到注册页）［' + w + '］', await page.isVisible('#fLogin') && !(await page.isVisible('#fReg')) && /没有记住登录状态/.test(t1) && /\/app/.test(t1), t1);
+		ok('[进不去] 注册成功但浏览器没记住登录：转到登录页，说清楚原因和怎么办（不是又回到注册页）［' + w + '］', await page.isVisible('#fLogin') && !(await page.isVisible('#fReg')) && /未保存登录状态/.test(t1) && /\/app/.test(t1), t1);
 		await page.fill('#fLogin [name=email]', em); await page.fill('#fLogin [name=password]', 'nocookie-pass-1'); await page.click('#fLogin button.primary'); await W(1500);
-		ok('[进不去] 再登录：还停在登录页，提示同样的原因［' + w + '］', await page.isVisible('#fLogin') && !(await page.isVisible('#fReg')) && /没有记住登录状态/.test(await page.textContent('#fLogin [data-err]')));
+		ok('[进不去] 再登录：还停在登录页，提示同样的原因［' + w + '］', await page.isVisible('#fLogin') && !(await page.isVisible('#fReg')) && /未保存登录状态/.test(await page.textContent('#fLogin [data-err]')));
 		const el = (await env.H.get('hub').ctx.storage.get('el')) || [];
 		ok('[进不去] 报给了开发者（后台出错记录里有浏览器信息）［' + w + '］', el.some((x) => /登录成功但读不到账号/.test(JSON.stringify(x))), JSON.stringify(el.slice(0, 2)).slice(0, 300));
 		if (SHOTS) await page.screenshot({ path: SHOTS + '/site-nocookie-' + w + '.png' });

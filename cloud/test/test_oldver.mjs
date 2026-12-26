@@ -59,7 +59,7 @@ ok('定时任务：该提醒的都提醒了一次', subsOf(PUSH) === 'aaaaaaaa,b
 ok('已是最新、40 天没上线、到期暂停、开通中、没发过心跳的都不提醒', !PUSH.some((p) => ['dddddddd', 'eeeeeeee', 'ffffffff', 'hhhhhhhh', 'jjjjjjjj'].includes(p.sub)));
 const pa = PUSH.find((p) => p.sub === 'aaaaaaaa'), pb = PUSH.find((p) => p.sub === 'bbbbbbbb'), pc = PUSH.find((p) => p.sub === 'cccccccc');
 ok('能一键更新的：推送说打开面板点一键更新', /一键更新/.test(pa.body) && /强制更新/.test(pa.title) && /v5\.2\.3/.test(pa.body) && pa.tag === 'upd', pa.body);
-ok('v2.0.1：推送说要手动升级一次', /要手动升级一次/.test(pb.body) && /用不了/.test(pb.body), pb.body);
+ok('v2.0.1：推送说要手动升级一次', /需手动升级/.test(pb.body) && /用不了/.test(pb.body), pb.body);
 ok('报不上版本的：推送说「很旧的版本」', /很旧的版本/.test(pc.body), pc.body);
 ok('推送点开回面板首页检查更新', pa.url === './?p=home&ask=update');
 ok('推送和邮件里都没有钥匙、登录地址', !JSON.stringify([PUSH, MAILS]).match(/rkey|token|\/cgi-bin\/mcp\//i));

@@ -57,7 +57,7 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	// 第一次打开面板：先说要连着家里的 Wi-Fi
 	await card.locator('[data-open]').click(); await W(500);
 	const hint = await page.locator('.mask').textContent().catch(() => '');
-	ok('第一次打开：先说本地版只能在家里打开' + T, /本地版只能在家里打开/.test(hint) && /家里的 Wi-Fi/.test(hint), hint);
+	ok('第一次打开：先说本地版只能在家里打开' + T, /本地版仅可在家里打开/.test(hint) && /家里 Wi-Fi/.test(hint), hint);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-hint-${w}.png` });
 	await page.click('.mask [data-ok]'); await W(1500);
 	jumped = page.url();
@@ -69,7 +69,7 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	// App 里「切换到 AI 版」打开 /app?ed=local：登录后直接弹切换版本，选好 AI 版（用户 11/28 17:32）
 	await page.goto(B + '/app?ed=local'); await W(1800);
 	const ab = page.locator('.mask .card');
-	ok('?ed=local：直接弹切换版本，选好 AI 版' + T, (await ab.count()) === 1 && /本地版（现在）/.test(await ab.textContent()) && await ab.locator('input[value=ai]').isChecked() && (await ab.locator('[data-ok]').textContent()) === '换成 AI 版' && !(await ab.locator('[data-ok]').isDisabled()));
+	ok('?ed=local：直接弹切换版本，选好 AI 版' + T, (await ab.count()) === 1 && /本地版（当前）/.test(await ab.textContent()) && await ab.locator('input[value=ai]').isChecked() && (await ab.locator('[data-ok]').textContent()) === '切换到 AI 版' && !(await ab.locator('[data-ok]').isDisabled()));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-ask-${w}.png` });
 	await page.reload(); await W(1500);
 	ok('同一次只弹一回（刷新不再弹）' + T, (await page.locator('.mask').count()) === 0);
@@ -77,24 +77,24 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	// 切换版本
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const box = page.locator('.mask .card');
-	ok('切换版本：现在的版本点不了、按钮先不能点' + T, /本地版（现在）/.test(await box.textContent()) && await box.locator('input[value=local]').isDisabled() && await box.locator('[data-ok]').isDisabled());
+	ok('切换版本：现在的版本点不了、按钮先不能点' + T, /本地版（当前）/.test(await box.textContent()) && await box.locator('input[value=local]').isDisabled() && await box.locator('[data-ok]').isDisabled());
 	await box.locator('label:has(input[value=ai])').click(); await W(200);
-	ok('选 AI 版：按钮写「切换到 AI 版」、说清楚要下载隧道程序、没装上自动退回' + T, (await box.locator('[data-ok]').textContent()) === '换成 AI 版' && /下载隧道程序/.test(await box.textContent()) && /自动退回本地版/.test(await box.textContent()));
+	ok('选 AI 版：按钮写「切换到 AI 版」、说清楚要下载隧道程序、没装上自动退回' + T, (await box.locator('[data-ok]').textContent()) === '切换到 AI 版' && /需下载约 30 MB/.test(await box.textContent()) && /自动退回本地版/.test(await box.textContent()));
 	const bb = await box.boundingBox();
 	ok('切换版本的框在屏幕里' + T, bb && bb.x >= 0 && bb.x + bb.width <= w + 1 && bb.y >= 0 && bb.y + bb.height <= h + 1);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-box-${w}.png` });
 	await box.locator('[data-ok]').click(); await W(800);
-	ok('没确认过本人：先要邮箱验证码' + T, /先确认是你本人/.test(await page.locator('.mask').last().textContent()));
+	ok('没确认过本人：先要邮箱验证码' + T, /验证身份/.test(await page.locator('.mask').last().textContent()));
 	await page.locator('.mask [data-c]').fill('123456'); await page.locator('.mask [data-ok]').last().click(); await W(1500);
 	const ct2 = await page.locator(`[data-sub="${R.sub}"]`).textContent();
-	ok('发出去以后：卡片上显示「正在换成 AI 版：等路由器执行」' + T, /正在换成 AI 版：等路由器执行/.test(ct2), ct2.slice(0, 300));
+	ok('发出去以后：卡片上显示「正在换成 AI 版：等路由器执行」' + T, /正在切换到 AI 版 约 3 分钟/.test(ct2), ct2.slice(0, 300));
 	const cmd = (await env.W.get('dev:' + R.sub).getCfg()).cmd;
 	ok('指令记下来等路由器心跳带走' + T, cmd && cmd.to === 'ai');
 	// 路由器报失败
 	await api('/api/dev/edres', { sub: R.sub, rkey: R.rkey, id: cmd.id, to: 'ai', ok: false, step: 'space', why: '闪存只剩 5 MB，放不下隧道程序（约 30 MB）' });
 	await page.reload(); await W(1500);
 	const ct3 = await page.locator(`[data-sub="${R.sub}"]`).textContent();
-	ok('失败：卡片上说「没成功（路由器空间不够）」和原因、已退回' + T, /换成 AI 版没成功（路由器空间不够）/.test(ct3) && /闪存只剩 5 MB/.test(ct3) && /已退回原来的版本/.test(ct3), ct3.slice(0, 300));
+	ok('失败：卡片上说「没成功（路由器空间不够）」和原因、已退回' + T, /切换到 AI 版失败（路由器空间不足）/.test(ct3) && /闪存只剩 5 MB/.test(ct3) && /已退回原来的版本/.test(ct3), ct3.slice(0, 300));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-fail-${w}.png`, fullPage: w < 900 });
 	// 用户 11/28 17:14：在外面换成 AI 版以后页面还写着本地版，「本地版」点不了，换不回去
 	// 等路由器执行时：再点「切换版本」直接说在等；路由器换好以后页面自己刷新（不用手动刷新），能换回本地版
@@ -103,17 +103,17 @@ for (const [w, h] of [[320, 700], [390, 844], [1280, 860]]) {
 	const cmd2 = (await env.W.get('dev:' + R.sub).getCfg()).cmd;
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const tw = await page.locator('#toast').textContent().catch(() => '');
-	ok('等路由器执行时再点「切换版本」：说正在换、不弹框' + T, cmd2 && cmd2.id !== cmd.id && /正在换成 AI 版：等路由器做完再换/.test(tw) && !(await page.locator('.mask').count()), tw);
+	ok('等路由器执行时再点「切换版本」：说正在换、不弹框' + T, cmd2 && cmd2.id !== cmd.id && /正在切换到 AI 版 请稍后重试/.test(tw) && !(await page.locator('.mask').count()), tw);
 	await api('/api/dev/edition', { sub: R.sub, rkey: R.rkey, to: 'ai' });
 	await api('/api/dev/edres', { sub: R.sub, rkey: R.rkey, id: cmd2.id, to: 'ai', ok: true });
 	await env.W.get('dev:' + R.sub).ctx.storage.put('r', { last: Date.now(), rep: { ver: '6.0.0', ed: 'ai' } });
 	await W(9500);
 	const tok = await page.locator('#toast').textContent().catch(() => '');
 	const ct4 = await page.locator(`[data-sub="${R.sub}"]`).textContent();
-	ok('路由器换好：不用刷新，提示「已切换到 AI 版」，卡片上没有「正在换」' + T, /已换成 AI 版/.test(tok) && !/正在换成/.test(ct4), tok + ' | ' + ct4.slice(0, 200));
+	ok('路由器换好：不用刷新，提示「已切换到 AI 版」，卡片上没有「正在换」' + T, /已切换到 AI 版/.test(tok) && !/正在切换/.test(ct4), tok + ' | ' + ct4.slice(0, 200));
 	await page.locator(`[data-sub="${R.sub}"] [data-ed]`).click(); await W(400);
 	const box2 = page.locator('.mask .card');
-	ok('换好以后能换回本地版' + T, /AI 版（现在）/.test(await box2.textContent()) && !(await box2.locator('input[value=local]').isDisabled()) && await box2.locator('input[value=ai]').isDisabled());
+	ok('换好以后能换回本地版' + T, /AI 版（当前）/.test(await box2.textContent()) && !(await box2.locator('input[value=local]').isDisabled()) && await box2.locator('input[value=ai]').isDisabled());
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ed-back-${w}.png` });
 	ok('没有页面错误' + T, !errs.length, errs.join(' | '));
 	await ctx.close();

@@ -92,13 +92,13 @@
     <div class="pg-fx" data-fx="grid-pulse" data-fx-seed="31" aria-hidden="true"></div>
     <div class="wrap">
       <h1>处理进度</h1>
-      <p class="pg-sub">你上报的问题，开发者处理到哪一步了、说了什么，都在这里。不用登录，有编号就能查。</p>
+      <p class="pg-sub">输入受理编号查看处理进度和回复</p>
     </div>
   </div>
   <div class="r-body">
     <div class="wrap">
       <div class="r-col">
-        <div class="rcard loading" id="box"><p class="msg">正在查……</p></div>
+        <div class="rcard loading" id="box"><p class="msg">正在查询…</p></div>
         <form class="rcard fxc" id="ask" hidden autocomplete="off">
           <h2>输入编号查进度</h2>
           <p class="hint">编号是 8 位字母和数字，上报成功时会显示。终端安装失败上报的，在路由器上运行 <code style="white-space:nowrap">cat /etc/cmcp-report</code> 也能看到。</p>
@@ -112,7 +112,7 @@
           <div class="kv"><span>上报时间</span><b id="at"></b></div>
         </div>
         <p id="tip" hidden></p>
-        <div class="r-links"><a href="/r">查别的编号</a><a href="/security#report">报告新问题</a><a href="/app">到账号页看我的全部反馈</a></div>
+        <div class="r-links"><a href="/r">查询其他编号</a><a href="/security#report">报告新问题</a><a href="/app">查看我的全部反馈</a></div>
       </div>
     </div>
   </div>
@@ -130,7 +130,7 @@ const code = (location.pathname.split('/')[2] || '').toUpperCase();
 // 输入编号：0、1、O、L 这几个容易看错的字不会出现在编号里，输错了就提示
 $('ask').onsubmit = (e) => {
 	e.preventDefault(); const v = $('qc').value.trim().toUpperCase().replace(/\s+/g, '');
-	if (!/^[A-Z2-9]{8}$/.test(v) || /[01OL]/.test(v)) { $('qe').hidden = false; $('qe').textContent = /[01OL]/.test(v) ? '编号里没有 0、1、O、L 这几个字，看看是不是认错了' : '编号是 8 位字母和数字'; return; }
+	if (!/^[A-Z2-9]{8}$/.test(v) || /[01OL]/.test(v)) { $('qe').hidden = false; $('qe').textContent = /[01OL]/.test(v) ? '编号中没有 0、1、O、L 请检查' : '编号是 8 位字母和数字'; return; }
 	location.href = '/r/' + v;
 };
 const ask = (msg) => { $('box').hidden = !msg; if (msg) { $('box').className = 'rcard st-bad'; $('box').innerHTML = `<p class="msg">${esc(msg)}</p>`; } $('ask').hidden = false; };
@@ -140,7 +140,7 @@ else fetch('/api/fb/' + encodeURIComponent(code)).then((r) => r.json()).then((d)
 	const state = d.state || (d.done ? 'fixed' : 'open'), stage = d.stage || (d.done ? 3 : 1);
 	const head = state === 'fixed' ? ['ok', '✓', '已经修复了', '修复时间：' + when(d.doneAt)]
 		: state === 'nofix' ? ['bad', '✕', '暂时没法修复', '原因写在下面的记录里']
-		: stage >= 2 ? ['wait', '…', '开发人员已收到，正在处理', '有进展会更新在这里'] : ['wait', '…', '已经提交，等开发人员查看', '有进展会更新在这里'];
+		: stage >= 2 ? ['wait', '…', '开发人员已收到，正在处理', '有进展会更新在这里'] : ['wait', '…', '已经提交，等待查看', '有进展会更新在这里'];
 	$('box').className = 'rcard fxc st-' + head[0];
 	// 进度条只显示三段；补充说明这些都写在下面的「完整记录」里
 	$('box').innerHTML = `<div class="st"><i>${head[1]}</i><div><b>${head[2]}</b><span>${esc(head[3])}</span></div></div>
@@ -159,7 +159,7 @@ else fetch('/api/fb/' + encodeURIComponent(code)).then((r) => r.json()).then((d)
 		try { await navigator.clipboard.writeText(d.code); } catch (e) { const a = document.createElement('textarea'); a.value = d.code; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (x) {} a.remove(); }
 		$('cp').textContent = '已复制 ✓'; setTimeout(() => { $('cp').textContent = '复制'; }, 1500);
 	};
-}).catch(() => { $('box').innerHTML = '<p class="msg">网络不太好，刷新一下再试。</p>'; });
+}).catch(() => { $('box').innerHTML = '<p class="msg">网络异常 请刷新页面</p>'; });
 </script>
 </body>
 </html>

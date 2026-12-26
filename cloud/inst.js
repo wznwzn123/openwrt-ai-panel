@@ -32,19 +32,19 @@ export function installInst(Hub) {
 		async _redeem(uid, code) {
 			const u = await this.ctx.storage.get('u:' + uid);
 			if (!u) return { st: 401, error: '请先登录' };
-			if (this.env.RESEND_API_KEY && !u.verified) return { st: 403, error: '先验证邮箱才能兑换邀请码' };
-			if (!(await this.hit('rd:' + uid, 20, DAY))) return { st: 429, error: '今天试太多次了，明天再试' };
+			if (this.env.RESEND_API_KEY && !u.verified) return { st: 403, error: '请先验证邮箱' };
+			if (!(await this.hit('rd:' + uid, 20, DAY))) return { st: 429, error: '尝试次数过多 请明天重试' };
 			code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 			const now = Date.now(), inv = code && (await this.ctx.storage.get('i:' + code));
 			if (!inv || inv.off) {
 				// 12/06：说清楚哪里不对（邀请码 10 位，跟安装码一样没有 0 1 L O）
-				if (code.length !== 10) return { st: 400, error: '邀请码有 10 位，你输的是 ' + code.length + ' 位' };
-				if (/[01LO]/.test(code)) return { st: 400, error: '邀请码里没有 0、1、L、O，看看是不是认错了' };
-				return { st: 400, error: '邀请码不对，再检查一下' };
+				if (code.length !== 10) return { st: 400, error: '邀请码共 10 位 当前输入 ' + code.length + ' 位' };
+				if (/[01LO]/.test(code)) return { st: 400, error: '邀请码中没有 0、1、L、O 请检查' };
+				return { st: 400, error: '邀请码错误 请检查' };
 			}
 			if (inv.uid) return { st: 400, error: inv.uid === uid ? '这已经是你的安装码了：在下面「我的安装码」里复制安装命令就行' : '这是别人的安装码，不能兑换。找提供服务的人要邀请码' };
-			if (inv.exp && inv.exp < now) return { st: 400, error: '邀请码已经过期了' };
-			if (inv.used >= inv.max) return { st: 400, error: '邀请码已经用完了' };
+			if (inv.exp && inv.exp < now) return { st: 400, error: '邀请码已过期' };
+			if (inv.used >= inv.max) return { st: 400, error: '邀请码已用完' };
 			if ((await this.instList(u)).length >= INST_MAX_OPEN) return { st: 400, error: `你手上已经有 ${INST_MAX_OPEN} 个没用的安装码了：先把它们装掉，或者等过期` };
 			let nc; do { nc = rnd(10).toUpperCase(); } while ((await this.ctx.storage.get('i:' + nc)) || (await this.ctx.storage.get('k:' + nc)));
 			const exp = now + INST_DAYS * DAY;

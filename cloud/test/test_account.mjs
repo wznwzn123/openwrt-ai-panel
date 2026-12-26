@@ -131,7 +131,7 @@ ok('移除自建版路由器', (await call(A, '/api/account/unlink', { id: L1.j.
 
 // ---- 路由器那边看/移除绑定的账号 ----
 P = await pairOf(R1);
-ok('[主账号] 已经有主账号的路由器：别人不能再用配对码绑定', /已经有主账号/.test((await call(B, '/api/account/bind', { code: P.code })).j.error || ''));
+ok('[主账号] 已经有主账号的路由器：别人不能再用配对码绑定', /已有主账号/.test((await call(B, '/api/account/bind', { code: P.code })).j.error || ''));
 const famDevCall = async (R, op, body) => { const r = await mod.default.fetch(new Request('https://panel.example/api/dev/fam/' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub: R.sub, rkey: R.rkey, ...body }) }), env); return { st: r.status, j: await r.json() }; };
 const aliceUid = await hub().ctx.storage.get('e:alice@x.com');
 { const su = await famDevCall(R1, 'sudo', { uid: aliceUid, code: '' }); const jc = await famDevCall(R1, 'join_create', { uid: aliceUid, sudo: su.j.sudo, name: '鲍勃', perms: ['msg', 'node'] }); await call(B, '/api/account/fam/join', { code: jc.j.code }); }
@@ -176,7 +176,7 @@ ok('路由器移除某个账号后，那个账号里就没有这台了', !(await
 // ---- 登录、退出、改密码 ----
 const A2 = jar('A2');
 ok('密码错：拒绝', (await call(A2, '/api/account/login', { email: 'alice@x.com', password: 'wrong-pass' })).st === 401);
-ok('账号不存在和密码错提示一样（不泄露账号是否存在）', (await call(A2, '/api/account/login', { email: 'nobody@x.com', password: 'wrong-pass' })).j.error === '邮箱或密码不对');
+ok('账号不存在和密码错提示一样（不泄露账号是否存在）', (await call(A2, '/api/account/login', { email: 'nobody@x.com', password: 'wrong-pass' })).j.error === '邮箱或密码错误');
 ok('正确登录：第二台设备', (await call(A2, '/api/account/login', { email: 'alice@x.com', password: 'alice-pass-1' })).st === 200 && A2.sid && A2.sid !== A.sid);
 ok('改密码要原密码', (await call(A, '/api/account/password', { old: 'nope-nope', password: 'alice-pass-2' })).st === 403);
 ok('改密码成功', (await call(A, '/api/account/password', { old: 'alice-pass-1', password: 'alice-pass-2' })).st === 200);

@@ -100,7 +100,7 @@ for (const [w, h] of [[390, 844], [1280, 860]]) {
 	// 主账号解绑：要先确认是本人
 	await pc.reload(); await W(1500);
 	await pc.locator('#devs .dev', { hasText: 'Study' }).locator('[data-unb]').click(); await W(1000);
-	ok('主账号解绑：先弹出「确认是你本人」' + T, await pc.isVisible('.mask') && /确认是你本人/.test(await pc.textContent('.mask')));
+	ok('主账号解绑：先弹出「确认是你本人」' + T, await pc.isVisible('.mask') && /验证身份/.test(await pc.textContent('.mask')));
 	if (SHOTS) await pc.screenshot({ path: `${SHOTS}/fam-sudo-${w}.png` });
 	await pc.click('.mask [data-send]'); await W(600); await pc.click('.mask [data-ok]'); await W(1800);
 	ok('确认后解绑成功：书房从主账号和子账号的账号里都没了' + T, !/Study/.test(await pc.textContent('#devs')) && !(await api('/api/admin/fam/' + R2.sub, null, ADM)).owner);

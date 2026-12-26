@@ -69,7 +69,7 @@ export function installOldVer(Hub) {
 			const title = (must ? '路由器面板强制更新到 v' : '路由器面板可以更新到 v') + rv.version;
 			const body = self
 				? `「${nm}」还是 ${cur}${must ? '，这次是强制更新' : ''}。打开面板，在弹出的提示里点「一键更新」，一两分钟就好，网址和设置都保留。`
-				: `「${nm}」还是 ${cur}，太旧了，一键更新用不了：在官网「我的路由器」里点「要手动升级一次」复制升级命令，到路由器后台的终端里运行一次就好，网址和设置都保留。`;
+				: `「${nm}」还是 ${cur}，太旧了，一键更新用不了：在官网「我的路由器」里点「需手动升级」复制升级命令，到路由器后台的终端里运行一次就好，网址和设置都保留。`;
 			let push = 0;
 			try { push = (await this.watch(d.sub).push({ title, body, tag: 'upd', lvl: 'warn', url: './?p=home&ask=update', force: true })) || 0; } catch (e) {}
 			let mail = false;
@@ -77,7 +77,7 @@ export function installOldVer(Hub) {
 			if (u && u.email && u.verified) {
 				const steps = self
 					? `<ol><li>打开 <a href="https://${esc(host)}/app">官网「我的路由器」</a>，点这台路由器的「打开面板」</li><li>在弹出的提示里点「一键更新」，等一两分钟</li></ol>`
-					: `<p>这台路由器的版本太旧，面板里的「一键更新」用不了，要手动升级一次：</p><ol><li>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器，用户名 root）</li><li>粘贴下面这条命令，回车：<pre style="white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:8px;border-radius:6px">${esc(ovCmd(host))}</pre></li><li>问「装哪个版本」时直接回车（默认就是现在装的），等它装完</li></ol><p>命令也可以在 <a href="https://${esc(host)}/app">官网「我的路由器」</a>里点「要手动升级一次」复制。</p>`;
+					: `<p>这台路由器的版本太旧，面板里的「一键更新」用不了，要手动升级一次：</p><ol><li>手机连上家里的 Wi-Fi，打开路由器后台「服务 → 终端」（或者用电脑 SSH 登录路由器，用户名 root）</li><li>粘贴下面这条命令，回车：<pre style="white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:8px;border-radius:6px">${esc(ovCmd(host))}</pre></li><li>问「装哪个版本」时直接回车（默认就是现在装的），等它装完</li></ol><p>命令也可以在 <a href="https://${esc(host)}/app">官网「我的路由器」</a>里点「需手动升级」复制。</p>`;
 				const html = `<p>你好，</p><p>你的路由器「<b>${esc(nm)}</b>」上的路由器面板还是 <b>${esc(cur)}</b>，最新是 <b>v${esc(rv.version)}</b>${must ? '，这次是<b>强制更新</b>' : ''}。</p>${steps}<p>升级不会断网，网址、已登录的手机和所有设置都保留。</p><p style="color:#71717a">升级好就不会再收到。这个版本最多提醒 3 次。<br><a style="color:#71717a" href="https://${esc(host)}/app?ovoff=${encodeURIComponent(d.sub)}">不再提醒这台路由器</a></p>`;
 				try { mail = await this.mail(u.email, title, html); } catch (e) {}
 			}
@@ -92,7 +92,7 @@ export async function ovAccount(a, H, me, b) {
 	const sub = String((b && b.sub) || '').slice(0, 40), peek = !!(b && b.peek);
 	const r = await H.ovSet(sub, { uid: me.uid, peek, off: true });
 	const J = (o, st) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json' } });
-	if (r.st !== 200) return J({ error: r.st === 404 ? '只有这台路由器的主账号能关掉提醒' : r.error }, 403);
+	if (r.st !== 200) return J({ error: r.st === 404 ? '仅主账号可以关闭提醒' : r.error }, 403);
 	if (!peek) await H.alog('ov_off', sub, '主人关掉了升级提醒', me.uid);
 	const { st, ...o } = r;
 	return J(o, 200);

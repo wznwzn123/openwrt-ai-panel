@@ -35,7 +35,7 @@
   }));
   window.capSolve = (site) => new Promise((resolve) => {
     const m = document.createElement('div'); m.className = 'capm';
-    m.innerHTML = '<div class="capc" role="dialog" aria-modal="true" aria-labelledby="capT"><div class="capb"><svg viewBox="0 0 100 100" width="22" height="22" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg><span>OpenWrt AI Panel</span></div><div class="capi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg></div><h3 id="capT">确认是你本人在操作</h3><p>试了好几次，或者官网在防攻击<br>过了验证就继续</p><div class="capw"><span class="capl">正在加载验证…</span></div><div class="cape" hidden></div><button type="button" class="capx" data-x>取消</button></div>';
+    m.innerHTML = '<div class="capc" role="dialog" aria-modal="true" aria-labelledby="capT"><div class="capb"><svg viewBox="0 0 100 100" width="22" height="22" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg><span>OpenWrt AI Panel</span></div><div class="capi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg></div><h3 id="capT">人机验证</h3><p>操作过于频繁<br>验证后继续</p><div class="capw"><span class="capl">正在加载验证…</span></div><div class="cape" hidden></div><button type="button" class="capx" data-x>取消</button></div>';
     document.body.appendChild(m);
     let done = false;
     const end = (v) => { if (done) return; done = true; if (m.isConnected) m.remove(); resolve(v); };
@@ -50,11 +50,11 @@
           sitekey: site, language: 'zh-cn', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
           size: w.clientWidth < 304 ? 'compact' : 'normal', // 组件正常宽 300px；窄屏（320 宽的手机）用小号的，不超出卡片
           callback: (tok) => setTimeout(() => end(tok), 300),
-          'error-callback': () => err('验证没成功，刷新页面再试一次；还不行的话换个网络（比如关掉 Wi-Fi 用手机流量）。'),
-          'expired-callback': () => err('验证过期了，再点一次。'),
+          'error-callback': () => err('验证失败 请刷新页面或更换网络'),
+          'expired-callback': () => err('验证已过期 请重新点按'),
         });
-      } catch (e) { err('验证组件出错了，刷新页面再试一次。'); }
-    }).catch(() => err('验证组件加载不出来：换个网络（比如关掉 Wi-Fi 用手机流量）或者稍后再试。'));
+      } catch (e) { err('验证出错 请刷新页面'); }
+    }).catch(() => err('无法加载验证 请更换网络或稍后重试'));
   });
 })();
 </script>

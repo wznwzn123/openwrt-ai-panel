@@ -46,7 +46,7 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [1280, 860, fal
 	await p.fill('#fReg [name=email]', email); await p.fill('#fReg [name=password]', 'pass-u' + w + '-1234'); await p.click('#fReg button.primary');
 	await p.waitForSelector('.mask', { timeout: 8000 }).catch(() => {}); await W(300);
 	const mt = await p.textContent('.mask').catch(() => '');
-	ok('登录后：弹「关联尝鲜申请」 说清楚结果发到账号邮箱' + T, /关联尝鲜申请/.test(mt) && /审核结果发到这个账号的邮箱/.test(mt), mt);
+	ok('登录后：弹「关联尝鲜申请」 说清楚结果发到账号邮箱' + T, /关联尝鲜申请/.test(mt) && /审核结果发送到账号邮箱/.test(mt), mt);
 	await W(900); // 登录后页面是从右边滑进来的，等它走完再量（量早了会差几像素）
 	const box = await p.locator('.mask .card').boundingBox();
 	ok('弹窗在屏幕里 不横向滚动' + T, box && box.x >= 0 && box.x + box.width <= w + 1 && (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
@@ -54,7 +54,7 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [1280, 860, fal
 	await p.click('.mask [data-ok]'); await W(800);
 	const uid = await S().get('e:' + email), l = await S().get('blk:' + lk);
 	ok('点「关联」：官网记下关联码对应这个账号' + T, l && l.uid === uid);
-	ok('关联后：显示打码的邮箱 说回到面板点申请' + T, /已关联/.test(await p.textContent('.mask')) && new RegExp(email.slice(0, 2).replace('.', '\\.') + '\\*\\*\\*@x\\.com').test(await p.textContent('.mask')) && /回到路由器面板点「申请」/.test(await p.textContent('.mask')), await p.textContent('.mask'));
+	ok('关联后：显示打码的邮箱 说回到面板点申请' + T, /已关联/.test(await p.textContent('.mask')) && new RegExp(email.slice(0, 2).replace('.', '\\.') + '\\*\\*\\*@x\\.com').test(await p.textContent('.mask')) && /请返回路由器面板点按「申请」/.test(await p.textContent('.mask')), await p.textContent('.mask'));
 	ok('地址栏里的关联码清掉了' + T, !/bl=/.test(p.url()));
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/bl-done-${w}${dark ? '-d' : ''}.png` });
 	ok('页面没报错' + T, !errs.length, errs.join(' | '));
@@ -74,22 +74,22 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [1280, 860, fal
 	const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await c.newPage();
 	const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 	await p.goto(B + '/app?ovoff=ovtestaa'); await W(1000);
-	ok('[不再提醒] 没登录：登录框上写着用主账号登录后关掉', /用路由器主账号登录后关掉升级提醒/.test(await p.textContent('#vAuth')));
+	ok('[不再提醒] 没登录：登录框上写着用主账号登录后关掉', /请使用主账号登录 关闭升级提醒/.test(await p.textContent('#vAuth')));
 	await p.click('[data-tab="reg"]').catch(() => {}); await W(300);
 	await p.fill('#fReg [name=email]', 'ov@x.com'); await p.fill('#fReg [name=password]', 'pass-ov-12345'); await p.click('#fReg button.primary');
 	await p.waitForSelector('.mask', { timeout: 8000 }).catch(() => {});
-	ok('[不再提醒] 不是这台的主账号：说关不了', /关不了升级提醒/.test(await p.textContent('.mask').catch(() => '')) && /只有这台路由器的主账号/.test(await p.textContent('.mask').catch(() => '')));
+	ok('[不再提醒] 不是这台的主账号：说关不了', /无法关闭升级提醒/.test(await p.textContent('.mask').catch(() => '')) && /仅主账号可以关闭提醒/.test(await p.textContent('.mask').catch(() => '')));
 	await p.click('.mask [data-no]'); await W(300);
 	const uid = await S().get('e:ov@x.com');
 	await S().put('d:ovtestaa', { sub: 'ovtestaa', state: 'ok', name: '客厅路由器', owner: uid, users: [uid] });
 	await p.goto(B + '/app?ovoff=ovtestaa'); await p.waitForSelector('.mask', { timeout: 8000 }).catch(() => {});
 	const t = await p.textContent('.mask').catch(() => '');
-	ok('[不再提醒] 主账号：确认框写着路由器名字和后果', /不再提醒「客厅路由器」升级/.test(t) && /打开面板时照样会提示更新/.test(t), t);
+	ok('[不再提醒] 主账号：确认框写着路由器名字和后果', /不再提醒「客厅路由器」升级/.test(t) && /打开面板时仍会提示更新/.test(t), t);
 	await W(700); if (SHOTS) await p.screenshot({ path: `${SHOTS}/ovoff-box-390.png` });
 	await p.click('.mask [data-ok]'); await W(800);
-	ok('[不再提醒] 点了：官网记下 不再提醒', !!(await S().get('ovoff:ovtestaa')) && /已关掉升级提醒/.test(await p.textContent('.mask')));
+	ok('[不再提醒] 点了：官网记下 不再提醒', !!(await S().get('ovoff:ovtestaa')) && /已关闭升级提醒/.test(await p.textContent('.mask')));
 	await p.goto(B + '/app?ovoff=ovtestaa'); await p.waitForSelector('.mask', { timeout: 8000 }).catch(() => {});
-	ok('[不再提醒] 再点一次链接：说已经关了', /已经关了/.test(await p.textContent('.mask').catch(() => '')));
+	ok('[不再提醒] 再点一次链接：说已经关了', /已关闭/.test(await p.textContent('.mask').catch(() => '')));
 	ok('[不再提醒] 页面没报错', !errs.length, errs.join(' | '));
 	await c.close();
 }

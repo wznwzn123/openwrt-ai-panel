@@ -11,7 +11,7 @@ export function installAppAuth(Hub, { rnd, safeEq }) {
 	Object.assign(Hub.prototype, {
 		// App：要一个授权码
 		async appStart({ ip, dev }) {
-			if (!(await this.hit('aas:' + ip, 30, 3600e3))) return { st: 429, error: '试得太频繁了：一小时后再试' };
+			if (!(await this.hit('aas:' + ip, 30, 3600e3))) return { st: 429, error: '操作过于频繁 请 1 小时后重试' };
 			const code = rnd(8), key = rnd(24), now = Date.now();
 			await this.ctx.storage.put('aa:' + code, { key, at: now, exp: now + TTL, st: 'wait', ua: String((dev && dev.ua) || '').slice(0, 60), place: String((dev && dev.place) || '').slice(0, 60), ip: String(ip || '').slice(0, 64) });
 			return { st: 200, code, key, exp: now + TTL };
@@ -26,16 +26,16 @@ export function installAppAuth(Hub, { rnd, safeEq }) {
 		// 浏览器（已登录）：看要授权的是哪台设备
 		async appInfo(uid, code) {
 			const m = await this.appGet(code);
-			if (!m) return { st: 404, error: '授权码过期了：在 App 里重新点一次「登录或注册」' };
-			if (m.st !== 'wait') return { st: 409, error: '这个授权码已经用过了' };
+			if (!m) return { st: 404, error: '授权码已过期 请在 App 中重新点按「登录或注册」' };
+			if (m.st !== 'wait') return { st: 409, error: '授权码已使用' };
 			return { st: 200, ua: m.ua, place: m.place, at: m.at };
 		},
 		// 浏览器（已登录）：允许 / 拒绝
 		appOk(uid, code, ok, email) { return this.lock(() => this._appOk(uid, code, ok, email)); },
 		async _appOk(uid, code, ok, email) {
 			const m = await this.appGet(code);
-			if (!m) return { st: 404, error: '授权码过期了：在 App 里重新点一次「登录或注册」' };
-			if (m.st !== 'wait') return { st: 409, error: '这个授权码已经用过了' };
+			if (!m) return { st: 404, error: '授权码已过期 请在 App 中重新点按「登录或注册」' };
+			if (m.st !== 'wait') return { st: 409, error: '授权码已使用' };
 			m.st = ok ? 'ok' : 'no'; m.uid = uid;
 			await this.ctx.storage.put('aa:' + code, m);
 			await this.loginLog({ k: 'app', who: email, ok: !!ok, why: ok ? '允许 App 登录' : '拒绝 App 登录', ip: m.ip, place: m.place, ua: m.ua });
@@ -45,13 +45,13 @@ export function installAppAuth(Hub, { rnd, safeEq }) {
 		appPoll(a) { return this.lock(() => this._appPoll(a)); },
 		async _appPoll({ code, key, dev }) {
 			const m = await this.appGet(code);
-			if (!m) return { st: 404, error: '授权码过期了：重新点一次「登录或注册」', expired: true };
-			if (!KEY_RE.test(key || '') || !safeEq(key, m.key)) return { st: 403, error: '授权码不对' };
+			if (!m) return { st: 404, error: '授权码已过期 请重新点按「登录或注册」', expired: true };
+			if (!KEY_RE.test(key || '') || !safeEq(key, m.key)) return { st: 403, error: '授权码错误' };
 			if (m.st === 'wait') return { st: 200, wait: true };
 			await this.ctx.storage.delete('aa:' + code);
 			if (m.st !== 'ok') return { st: 200, denied: true };
 			const u = await this.ctx.storage.get('u:' + m.uid);
-			if (!u) return { st: 404, error: '账号不在了' };
+			if (!u) return { st: 404, error: '账号不存在' };
 			if (u.ban) return { st: 403, error: BAN_MSG };
 			return { st: 200, sid: await this.newSession(u, dev) };
 		},

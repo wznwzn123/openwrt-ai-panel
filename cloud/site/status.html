@@ -115,9 +115,9 @@ html[lang="en"] .st-top > div { flex: 1 1 11em; min-width: 0; }
     else if (cur.length) {
       const bad = S.comps.filter((c) => c.now && c.now !== 'ok');
       lv = bad.some((c) => c.now === 'down') ? 'down' : bad.length ? 'part' : 'ok';
-      t = lv === 'ok' ? '所有服务正常' : bad.map((c) => c.t).join('、') + (lv === 'down' ? '：出故障了' : '：部分有问题');
+      t = lv === 'ok' ? '所有服务正常' : bad.map((c) => c.t).join('、') + (lv === 'down' ? '：故障' : '：部分有问题');
     } else if (S.at) t = '最近几小时没有检查记录';
-    sub = (sub ? sub + ' · ' : '') + (S.at ? '最近一次检查 ' + ago(S.at) : '还没开始记录');
+    sub = (sub ? sub + ' · ' : '') + (S.at ? '最近一次检查 ' + ago(S.at) : '暂无记录');
     box.className = 'st-now lv-' + lv + (lv === 'none' ? ' wait' : '');
     $('stNowT').textContent = t; $('stNowS').textContent = sub;
   }
@@ -141,7 +141,7 @@ html[lang="en"] .st-top > div { flex: 1 1 11em; min-width: 0; }
     const byNew = (a, b) => b.start - a.start, act = S.inc.filter((x) => !x.end).sort(byNew), past = S.inc.filter((x) => x.end).sort(byNew);
     $('stIncSec').hidden = !act.length;
     $('stInc').innerHTML = act.map((x) => incHtml(x, false)).join('');
-    $('stList').innerHTML = S.comps.length ? S.comps.map(compHtml).join('') : '<li class="st-c"><p class="st-empty" style="margin:0">还没有检查记录，第一次检查在一小时内完成。</p></li>';
+    $('stList').innerHTML = S.comps.length ? S.comps.map(compHtml).join('') : '<li class="st-c"><p class="st-empty" style="margin:0">暂无检查记录 首次检查将在 1 小时内完成</p></li>';
     $('stPast').innerHTML = past.length ? '<ul class="st-past">' + past.map((x) => incHtml(x, true)).join('') + '</ul>' : '<p class="st-empty">过去 90 天没有故障说明。</p>';
   }
   // 格子：鼠标移上去、手指按住或者按住拖，显示那一天
@@ -155,7 +155,7 @@ html[lang="en"] .st-top > div { flex: 1 1 11em; min-width: 0; }
     hide();
     best.classList.add('hot');
     tip = document.createElement('div'); tip.className = 'st-tip';
-    tip.innerHTML = '<b>' + md(day.d) + '</b>' + (S.since && Date.parse(day.d + 'T23:59:59+08:00') < S.since ? '还没开始记录' : LV[lv]);
+    tip.innerHTML = '<b>' + md(day.d) + '</b>' + (S.since && Date.parse(day.d + 'T23:59:59+08:00') < S.since ? '暂无记录' : LV[lv]);
     bars.appendChild(tip);
     const br = bars.getBoundingClientRect(), cr = best.getBoundingClientRect(), tw = tip.offsetWidth;
     tip.style.left = Math.min(br.width - tw / 2, Math.max(tw / 2, cr.left - br.left + cr.width / 2)) + 'px';
@@ -173,7 +173,7 @@ html[lang="en"] .st-top > div { flex: 1 1 11em; min-width: 0; }
       S = await r.json(); S.inc = S.inc || []; S.days = S.days || []; S.comps = S.comps || [];
       if (!tip) render(); else nowLine();
     } catch (e) {
-      if (!S) { $('stNow').className = 'st-now wait lv-none'; $('stNowT').textContent = '状态暂时读不出来'; $('stNowS').textContent = '稍后刷新再看'; $('stPast').innerHTML = ''; }
+      if (!S) { $('stNow').className = 'st-now wait lv-none'; $('stNowT').textContent = '无法加载服务状态'; $('stNowS').textContent = '请稍后刷新'; $('stPast').innerHTML = ''; }
     }
   }
   load();
