@@ -12476,17 +12476,22 @@ async function loadUsage() {
 	box.innerHTML = usHead(d) + (d.on ? usList(d, tbl) : '');
 	box.onclick = usClick;
 }
+// 记不了网站的原因；自己把后果写全了的（无法识别设备、稍后自动重试）不再接一句
+const usWhy = (d) => esc(d.why) + (/(?:无法识别设备|稍后自动重试)$/.test(d.why) ? '' : ' 无法记录网站') + (d.oaf === 'fwx' ? '' : ' 识别的 App 不完整');
+// 从 AdGuard Home 读的（7.1.1 第 38 项）：它攒够了才写，网站会晚一些
+const usNote = (d) => (d.note ? `<div class="notice" style="margin-top:10px">${esc(d.note).replace(/\n/g, '<br>')}</div>` : '');
 function usHead(d) {
 	if (!d.on) {
 		if (!d.owner) return '<section class="card empty">主账号未开启上网统计</section>';
 		return `<section class="card"><div class="ushd"><b>上网统计</b><span class="pill">未开启</span></div>
-			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${esc(d.why)} 无法记录网站${d.oaf === 'fwx' ? '' : ' 识别的 App 不完整'} 流量正常统计</div>` : ''}
+			${d.dns === false && d.why ? `<div class="notice w" style="margin-top:10px">${usWhy(d)} 流量正常统计</div>` : usNote(d)}
 			${d.busy ? '<div class="notice w" style="margin-top:10px">识别软件正在进行 请在结束后开启</div>' : ''}
 			<button class="btn primary" data-uson type="button" style="width:100%;margin-top:12px"${d.busy ? ' disabled' : ''}>开启</button></section>`;
 	}
 	const at = d.at ? new Date(d.at * 1000).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '';
 	let h = `<section class="card"><div class="ushd"><b>今天</b><span class="pill good">记录中</span></div>${at ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${at} 更新</p>` : ''}`;
-	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${esc(d.why)} 无法记录网站${d.oaf === 'fwx' ? '' : ' 识别的 App 不完整'}</div>`;
+	if (d.dns === false && d.why) h += `<div class="notice w" style="margin-top:10px">${usWhy(d)}</div>`;
+	else h += usNote(d);
 	if (d.hw) h += '<div class="notice" style="margin-top:10px">已开启硬件加速 流量和时长可能偏少</div>';
 	if (d.owner && d.oaf !== 'fwx') h += `<div class="usext"><div><b>扩展插件</b><span>识别更准确</span></div><button class="btn sm" data-usoaf type="button">${d.oaf === 'legacy' ? '更新应用过滤' : '安装应用过滤'}</button></div>`;
 	return h + '</section>';

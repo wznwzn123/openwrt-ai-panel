@@ -147,6 +147,14 @@ const overlap = (page, sel) => page.evaluate((sel) => { const bad = []; for (con
 		ok('开着硬件加速：提示流量数不全' + T, /已开启硬件加速 流量和时长可能偏少/.test(b));
 		ok('记不了网站：写原因（装了应用过滤不说 App 认不全）' + T, /Nikki 接管了 DNS，dnsmasq 看不到查询 无法记录网站/.test(b) && !/App 不完整/.test(b), b);
 		await page.screenshot({ path: path.join(SHOT, `usage-notes-${w}${dark ? '-dark' : ''}.png`) });
+		// 6b. 第 38 项：从 AdGuard Home 读的写清楚多久更新；原因自己写全了的不再接「无法记录网站」
+		Object.assign(S.d, { hw: false, dns: true, why: null, note: '网站记录来自 AdGuard Home\n每 1000 次查询更新一次' }); await goU(); b = await txt('#usBody');
+		ok('从 AdGuard Home 读：两行说明，不说记不了' + T, /网站记录来自 AdGuard Home\s*每 1000 次查询更新一次/.test(b) && !/无法/.test(b) && (await page.locator('#usBody .notice br').count()) === 1, b);
+		ok('说明不超出卡片' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+		await page.screenshot({ path: path.join(SHOT, `usage-agh-${w}${dark ? '-dark' : ''}.png`) });
+		for (const y of ['AdGuard Home 已开启匿名客户端 IP 无法识别设备', '无法读取 OpenClash 的连接日志 稍后自动重试']) { Object.assign(S.d, { dns: false, why: y, note: null }); await goU(); b = await txt('#usBody'); ok('原因照原样写：' + y + T, b.includes(y) && !/无法记录网站/.test(b), b); }
+		await page.screenshot({ path: path.join(SHOT, `usage-clash-${w}${dark ? '-dark' : ''}.png`) });
+		Object.assign(S.d, { hw: true, dns: false, why: 'Nikki 接管了 DNS，dnsmasq 看不到查询' }); await goU();
 		// 7. 关掉
 		await page.click('[data-usoff]'); await W(400);
 		ok('关掉前确认：今天的记录会删掉' + T, /关闭上网统计/.test(await txt('.modal:last-of-type')) && /今天的记录会删除/.test(await txt('.modal:last-of-type')));

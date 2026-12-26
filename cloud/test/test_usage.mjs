@@ -29,7 +29,7 @@ const MAINC = ETCD + '/dnsmasq.conf';
 const OKF = T + '/dnsok';
 const env0 = (x = {}) => ({ ...process.env, CMCP_US_ETC: T + '/etc', CMCP_US_TMP: T + '/tmp', CMCP_US_ETCD: ETCD, CMCP_US_UCI: T + '/uci', CMCP_US_DNSRS: `echo rs >> ${RS}`, CMCP_US_DNSOK: `cat ${OKF} 2>/dev/null`,
 	CMCP_US_MAINCONF: MAINC, CMCP_US_CONFS: '', CMCP_US_INITD: INITD, CMCP_US_CT: T + '/ct', CMCP_US_OAF: T + '/oaf', CMCP_US_NEIGH: T + '/neigh', CMCP_US_LEASES: T + '/leases',
-	CMCP_US_TRAF: T + '/traf.json', CMCP_US_NOW: '2026-11-30 19 05', CMCP_US_PORT53: 'dnsmasq', CMCP_US_RUNNING: '', CMCP_US_SPL: T + '/spl.json', CMCP_US_SPLDNSON: T + '/spl_dns.json', CMCP_US_SYSUP: T + '/sysupgrade.conf', ...x });
+	CMCP_US_TRAF: T + '/traf.json', CMCP_US_NOW: '2026-11-30 19 05', CMCP_US_PORT53: 'dnsmasq', CMCP_US_RUNNING: '', CMCP_US_NOCURL: '1', CMCP_US_CTL: 'OpenClash 19090 testtest', CMCP_US_AGH: `${T}/agh.yaml ${T}/aghw`, TZ: 'CST-8', CMCP_US_SPL: T + '/spl.json', CMCP_US_SPLDNSON: T + '/spl_dns.json', CMCP_US_SYSUP: T + '/sysupgrade.conf', ...x });
 const run = (a, x) => { const r = spawnSync('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/bin/cmcp-usage')) + (a ? ' ' + a : '')], { env: env0(x), encoding: 'utf8' }); return { ...r, j: (() => { try { return JSON.parse(r.stdout); } catch (e) { return null; } })() }; };
 const reset = (uci = '') => { fs.rmSync(T + '/etc', { recursive: true, force: true }); fs.rmSync(T + '/tmp', { recursive: true, force: true }); fs.mkdirSync(T + '/etc'); fs.mkdirSync(T + '/tmp'); fs.writeFileSync(DB, uci); fs.writeFileSync(DB + '.log', ''); fs.writeFileSync(RS, ''); fs.writeFileSync(OKF, '1\n'); for (const f of fs.readdirSync(ETCD)) fs.rmSync(ETCD + '/' + f); };
 const ucilog = () => fs.readFileSync(DB + '.log', 'utf8'), rsn = () => fs.readFileSync(RS, 'utf8').split('\n').filter(Boolean).length;
@@ -39,9 +39,10 @@ const out = () => { try { return JSON.parse(fs.readFileSync(T + '/tmp/cmcp_usage
 /* ---------- 1. 能不能记 ---------- */
 reset('dhcp.@dnsmasq[0].port=53\nopenclash.config.enable_redirect_dns=2\n');
 ok('[检查] 普通路由器：能记', run('check', { CMCP_US_RUNNING: '' }).j?.dns === true);
-ok('[检查] OpenClash 用防火墙转发 DNS：写原因', run('check', { CMCP_US_RUNNING: 'openclash' }).j?.why === 'OpenClash 用防火墙转发 DNS dnsmasq 无法记录查询');
-ok('[检查] Nikki：写原因', run('check', { CMCP_US_RUNNING: 'nikki' }).j?.why === 'Nikki 接管了 DNS dnsmasq 无法记录查询');
-ok('[检查] AdGuard Home 占着 53：写原因', run('check', { CMCP_US_PORT53: 'AdGuardHome' }).j?.why === 'AdGuardHome 占用 53 端口 dnsmasq 无法记录查询');
+ok('[检查] OpenClash 用防火墙转发 DNS：读内核日志，能记', run('check', { CMCP_US_RUNNING: 'openclash' }).j?.dns === true);
+ok('[检查] Nikki：读内核日志，能记', run('check', { CMCP_US_RUNNING: 'nikki' }).j?.dns === true);
+ok('[检查] SmartDNS 占着 53：照旧写原因', run('check', { CMCP_US_PORT53: 'smartdns' }).j?.why === 'smartdns 占用 53 端口 dnsmasq 无法记录查询');
+ok('[检查] AdGuard Home 占着 53、找不到它的配置：写原因', run('check', { CMCP_US_PORT53: 'AdGuardHome' }).j?.why === 'AdGuard Home 占用 53 端口 dnsmasq 无法记录查询');
 reset('dhcp.@dnsmasq[0].port=5353\n');
 ok('[检查] dnsmasq 不在 53 端口：写原因', run('check').j?.why === 'dnsmasq 未使用 53 端口（端口 5353）');
 reset(''); fs.writeFileSync(T + '/conf2', 'log-facility=/dev/null\n');
@@ -83,7 +84,7 @@ const ct = (b1, b2, b3, b4, b5) => [
 	`ipv4     2 tcp      6 7440 ESTABLISHED src=192.168.1.23 dst=8.8.4.4 sport=50003 dport=443 packets=10 bytes=${b4} src=8.8.4.4 dst=192.168.5.2 sport=443 dport=50003 packets=12 bytes=0 [ASSURED] mark=0 zone=0 use=2`,
 	`ipv4     2 udp      17 30 src=192.168.1.23 dst=192.168.1.1 sport=5353 dport=53 packets=1 bytes=${b5} src=192.168.1.1 dst=192.168.1.23 sport=53 dport=5353 packets=1 bytes=90 mark=0 zone=0 use=2`,
 	`ipv4     2 tcp      6 7440 ESTABLISHED src=192.168.1.23 dst=192.168.1.50 sport=50005 dport=445 packets=10 bytes=999999 src=192.168.1.50 dst=192.168.1.23 sport=445 dport=50005 packets=12 bytes=0 [ASSURED] mark=0 zone=0 use=2`,
-	`ipv6     10 tcp      6 7440 ESTABLISHED src=fd00::23 dst=2408:8000::1 sport=50006 dport=443 packets=1 bytes=3000 src=2408:8000::1 dst=fd00::23 sport=443 dport=50006 packets=1 bytes=0 [ASSURED] mark=0 zone=0 use=2`,
+	`ipv6     10 tcp      6 7440 ESTABLISHED src=fd00:0000:0000:0000:0000:0000:0000:0023 dst=2408:8000:0000:0000:0000:0000:0000:0001 sport=50006 dport=443 packets=1 bytes=3000 src=2408:8000:0000:0000:0000:0000:0000:0001 dst=fd00:0000:0000:0000:0000:0000:0000:0023 sport=443 dport=50006 packets=1 bytes=0 [ASSURED] mark=0 zone=0 use=2`,
 ].join('\n') + '\n';
 fs.writeFileSync(T + '/ct', ct(5000, 20000, 3000, 2000, 60));
 fs.writeFileSync(T + '/oaf', 'Host MAC SrcIP SrcPort DstIP DstPort Proto\nwww.xiaohongshu.com aa:bb:cc:dd:ee:01 fd00::23 50006 2408:8000::1 443 tcp\n');
@@ -218,31 +219,31 @@ r = run('on');
 ok('[识别软件] 正在识别时不让打开', r.j?.ok === false && /识别软件正在进行/.test(r.j?.error || '') && !/set /.test(ucilog()));
 fs.rmSync(T + '/spl.json');
 
-/* ---------- 9. 看不到 DNS 的（Nikki）：打开照样设好记录（用户 11/30 20:28 选「自动跟上」），写原因；每 5 分钟跟着代理插件变 ---------- */
+/* ---------- 9. 看不到 DNS 的（SmartDNS 占着 53）：打开照样设好记录（用户 11/30 20:28 选「自动跟上」），写原因；每 5 分钟跟着代理插件变 ---------- */
 reset('');
-r = run('on', { CMCP_US_RUNNING: 'nikki' });
-ok('[看不到 DNS] 打开成功、写原因', r.j?.ok === true && r.j?.dns === false && /Nikki/.test(r.j?.why || ''), r.stdout);
+r = run('on', { CMCP_US_PORT53: 'smartdns' });
+ok('[看不到 DNS] 打开成功、写原因', r.j?.ok === true && r.j?.dns === false && /smartdns/.test(r.j?.why || ''), r.stdout);
 ok('[看不到 DNS] 照样把记录设好、只在这时重启一次 dnsmasq', /set dhcp\.@dnsmasq\[0\]\.logqueries=1/.test(ucilog()) && rsn() === 1 && st().lg === true && st().dns === false);
 fs.writeFileSync(T + '/ct', ct(5000, 20000, 3000, 2000, 60));
 fs.writeFileSync(T + '/oaf', '');
 fs.writeFileSync(DL, 'Nov 30 19:06:01 dnsmasq[1]: query[A] www.zhihu.com from 192.168.1.23\n');
-run('', { CMCP_US_RUNNING: 'nikki', CMCP_US_NOW: '2026-11-30 19 06' });
+run('', { CMCP_US_PORT53: 'smartdns', CMCP_US_NOW: '2026-11-30 19 06' });
 o = out();
-ok('[看不到 DNS] 连接照样算（地址）、记录里带原因', o.dns === false && /Nikki/.test(o.why) && o.devs['aa:bb:cc:dd:ee:01'].x['8.8.4.4']);
+ok('[看不到 DNS] 连接照样算（地址）、记录里带原因', o.dns === false && /smartdns/.test(o.why) && o.devs['aa:bb:cc:dd:ee:01'].x['8.8.4.4']);
 ok('[看不到 DNS] 拦不全时漏过来的查询也记、读完清空', o.devs['aa:bb:cc:dd:ee:01'].d['www.zhihu.com'] && fs.readFileSync(DL, 'utf8') === '');
-// Nikki 关了：不到 5 分钟的整数不查
+// SmartDNS 关了：不到 5 分钟的整数不查
 const st0 = JSON.stringify(st());
 run('', { CMCP_US_RUNNING: '', CMCP_US_NOW: '2026-11-30 19 07' });
 ok('[跟上代理] 不是 5 的倍数分钟不查、不写 usage.json', JSON.stringify(st()) === st0 && out().dns === false);
 run('', { CMCP_US_RUNNING: '', CMCP_US_NOW: '2026-11-30 19 10' });
-ok('[跟上代理] Nikki 关了：5 分钟内接着记网站、原因去掉、不重启 dnsmasq', st().dns === true && st().why === null && out().dns === true && out().why === null && rsn() === 1);
+ok('[跟上代理] SmartDNS 关了：5 分钟内接着记网站、原因去掉、不重启 dnsmasq', st().dns === true && st().why === null && out().dns === true && out().why === null && rsn() === 1);
 // OpenClash 开了、用防火墙转发 DNS
 fs.appendFileSync(DB, 'openclash.config.enable_redirect_dns=2\n');
 run('', { CMCP_US_RUNNING: 'openclash', CMCP_US_NOW: '2026-11-30 19 15' });
-ok('[跟上代理] OpenClash 开了防火墙转发 DNS：写原因、不重启 dnsmasq、记录设置不动', st().dns === false && /OpenClash/.test(st().why || '') && st().lg === true && rsn() === 1 && !/delete /.test(ucilog()));
+ok('[跟上代理] OpenClash 开了防火墙转发 DNS：改读内核日志、不重启 dnsmasq、记录设置不动', st().dns === true && st().src === 'clash' && st().why === null && st().lg === true && rsn() === 1 && !/delete /.test(ucilog()));
 fs.writeFileSync(DB, fs.readFileSync(DB, 'utf8').replace('enable_redirect_dns=2', 'enable_redirect_dns=1'));
 run('', { CMCP_US_RUNNING: 'openclash', CMCP_US_NOW: '2026-11-30 19 20' });
-ok('[跟上代理] OpenClash 换成 dnsmasq 转发：能记', st().dns === true && st().why === null);
+ok('[跟上代理] OpenClash 换成 dnsmasq 转发：换回读 dnsmasq', st().dns === true && st().src === null && st().why === null);
 r = run('off');
 ok('[跟上代理] 关掉照样放回', r.j?.ok === true && /delete dhcp\.@dnsmasq\[0\]\.logqueries/.test(ucilog()) && rsn() === 2);
 // 配置文件写死了不记（又放不了副本）：不设、不重启，每 5 分钟也不会变成能记
@@ -256,9 +257,83 @@ run('off', { CMCP_US_CONFS: T + '/conf2' });
 reset('');
 fs.writeFileSync(T + '/etc/usage.json', JSON.stringify({ on: true, at: 1, dns: true, why: null, dlog: DL, own: true, orig: { logqueries: '', logfacility: '' } }));
 fs.writeFileSync(DL, 'Nov 30 19:05:01 dnsmasq[1]: query[A] www.qq.com from 192.168.1.23\n');
-run('', { CMCP_US_RUNNING: 'nikki' });
-ok('[老设置] 没有 lg 的照样读记录；被拦了改成写原因', out().devs['aa:bb:cc:dd:ee:01'].d['www.qq.com'] && st().lg === true && st().dns === false && /Nikki/.test(st().why || ''));
+run('', { CMCP_US_PORT53: 'smartdns' });
+ok('[老设置] 没有 lg 的照样读记录；被拦了改成写原因', out().devs['aa:bb:cc:dd:ee:01'].d['www.qq.com'] && st().lg === true && st().dns === false && /smartdns/.test(st().why || ''));
 run('off');
+
+/* ---------- 10. 第 38 项：Nikki、OpenClash 防火墙转发 DNS（读内核日志）。每行的样子照真的 mihomo 1.19.24 ---------- */
+const CL = T + '/tmp/cmcp_usage_clash.log', P = (type, payload) => JSON.stringify({ type, payload }).replace(/>/g, '\\u003e');
+const M1 = 'aa:bb:cc:dd:ee:01', M2 = 'aa:bb:cc:dd:ee:02';
+const cx = (src, sp, dst, by, v6) => `ipv${v6 ? 6 : 4}     2 tcp      6 7440 ESTABLISHED src=${src} dst=${dst} sport=${sp} dport=443 packets=1 bytes=${by} src=${dst} dst=${src} sport=443 dport=${sp} packets=1 bytes=0 [ASSURED] mark=0 use=2`;
+reset('dhcp.@dnsmasq[0].port=53\n'); fs.writeFileSync(T + '/oaf', ''); fs.writeFileSync(T + '/traf.json', '{}');
+r = run('on', { CMCP_US_RUNNING: 'nikki' });
+ok('[内核日志] 打开成功、能记、没有原因', r.j?.ok === true && r.j?.dns === true && r.j?.why == null && st().src === 'clash', r.stdout);
+const NK = { CMCP_US_RUNNING: 'nikki' };
+fs.writeFileSync(CL, [
+	P('debug', '[DNS] resolve www.baidu.com A from udp://127.0.0.1:5300'),
+	P('debug', '[DNS] www.baidu.com --> [110.242.68.3 110.242.68.4] A from udp://127.0.0.1:5300'),
+	P('debug', '[DNS] cache hit v.qq.com --> [2408:8000::9] AAAA, expire at 2026-12-26 22:07:38'),
+	P('info', '[TCP] 192.168.1.23:51001 --> www.google.com:443 match RuleSet(x) using 代理[香港 01]'),
+	P('info', '[TCP] 192.168.1.23:51002(curl) --> www.google.com:443 match Match using DIRECT'),
+	P('info', '[UDP] 192.168.1.24:51003 --> www.youtube.com:443 match Match using DIRECT'),
+	P('info', '[TCP] [fd00::23]:51004 --> chatgpt.com:443 match Match using DIRECT'),
+	P('info', '[TCP] 192.168.1.23:51005 --> 8.8.8.8:443 match Match using DIRECT'),
+	P('info', '[UDP] 192.168.1.23:51006 --> dns.google:53 match Match using DIRECT'),
+	P('info', '[TCP] 127.0.0.1:51007 --> api.example.com:443 match Match using DIRECT'),
+	P('info', '[TCP] 192.168.1.23:51008 --> nas.lan:443 match Match using DIRECT'),
+	P('debug', '[Rule] use default rules'), '{"type":"info","payl',
+].join('\n'));
+fs.writeFileSync(T + '/ct', [cx('192.168.1.23', 51001, '198.18.0.4', 5000), cx('192.168.1.23', 52000, '110.242.68.4', 7000), cx('fd00:0000:0000:0000:0000:0000:0000:0023', 52001, '2408:8000:0000:0000:0000:0000:0000:0009', 9000, 1), cx('192.168.1.23', 52002, '9.9.9.9', 3000)].join('\n') + '\n');
+run('', { ...NK, CMCP_US_NOW: '2026-11-30 19 06' });
+o = out(); d1 = o.devs[M1];
+ok('[内核日志] 走代理的：哪台设备、几次、哪个网站', d1.d['www.google.com']?.[0] === 2 && o.devs[M2].d['www.youtube.com']?.[0] === 1 && d1.d['chatgpt.com']?.[0] === 1, JSON.stringify(d1.d));
+ok('[内核日志] 走代理的流量按来源端口对上（目标是 fake-ip）', d1.d['www.google.com'][4] === 5000);
+ok('[内核日志] 直连的用地址对上，IPv4 和 IPv6 都行', d1.d['www.baidu.com']?.[4] === 7000 && d1.d['v.qq.com']?.[4] === 9000, JSON.stringify(d1.d));
+ok('[内核日志] 地址、DNS、本机、家里设备名不当网站，不认识的地址照旧记着', Object.keys(d1.d).sort().join() === 'chatgpt.com,v.qq.com,www.baidu.com,www.google.com' && !!d1.x['9.9.9.9'], JSON.stringify(Object.keys(d1.d)));
+ok('[内核日志] 读完清空', fs.readFileSync(CL, 'utf8') === '');
+fs.writeFileSync(T + '/ct', cx('192.168.1.23', 51001, '198.18.0.4', 95000) + '\n');
+run('', { ...NK, CMCP_US_NOW: '2026-11-30 19 07' }); o = out(); d1 = o.devs[M1];
+ok('[内核日志] 连着的那条后面几分钟还认得是哪个网站', d1.d['www.google.com'][4] === 95000 && d1.d['www.google.com'][3] === 2, JSON.stringify(d1.d['www.google.com']));
+fs.writeFileSync(T + '/ct', ''); run('', { ...NK, CMCP_US_NOW: '2026-11-30 19 08' }); ok('[内核日志] 断了的不再记着', Object.keys(out().cl).length === 0);
+// 内核连不上：连着 3 次才写出来，接上就去掉
+for (const [m, w] of [[11, null], [12, null], [13, '无法读取 Nikki 的连接日志 稍后自动重试']]) { run('', { ...NK, CMCP_US_NOCURL: '', CMCP_US_CTL: 'Nikki 1 x', CMCP_US_NOW: '2026-11-30 19 ' + m }); await new Promise((k) => setTimeout(k, 400)); /* 等 curl 自己退出，真的是隔 1 分钟 */ ok('[内核日志] 连不上第 ' + (m - 10) + ' 次', (out().why ?? null) === w, out().why); }
+run('', { ...NK, CMCP_US_NOW: '2026-11-30 19 14' }); ok('[内核日志] 接上了原因去掉', out().why == null && out().dns === true);
+fs.writeFileSync(T + '/mem', 'MemAvailable: 30000 kB\n'); for (const m of [16, 17, 18]) run('', { ...NK, CMCP_US_NOCURL: '', CMCP_US_MEMINFO: T + '/mem', CMCP_US_NOW: '2026-11-30 19 ' + m });
+ok('[内核日志] 内存不到 40 MB 不开 curl', !fs.existsSync(T + '/tmp/cmcp_usage_clash.pid') || !/curl/.test((() => { try { return fs.readFileSync('/proc/' + fs.readFileSync(T + '/tmp/cmcp_usage_clash.pid', 'utf8').trim() + '/cmdline', 'utf8'); } catch (e) { return ''; } })()));
+run('off', NK); ok('[内核日志] 关掉以后文件都删了', !['clash.log', 'clash.pid', 'clash.cfg', '.json', '_ct.json'].some((x) => fs.existsSync(T + '/tmp/cmcp_usage' + (x[0] === '.' || x[0] === '_' ? x : '_' + x))));
+
+/* ---------- 11. 第 38 项：AdGuard Home（读它的查询日志）。文件的样子照真的 AdGuard Home 0.107.69 ---------- */
+const AY = (x = '') => `http:\n  address: 0.0.0.0:3000\nusers:\n  - name: admin\n    password: $2y$10$abc\ndns:\n  bind_hosts:\n    - 0.0.0.0\n  port: 53\n  anonymize_client_ip: false\n${x || 'querylog:\n  dir_path: ""\n  ignored: []\n  interval: 24h\n  size_memory: 1000\n  enabled: true\n  file_enabled: true\n'}statistics:\n  enabled: false\n`;
+const ANS = (h, ip) => { const q = Buffer.concat([...h.split('.').map((x) => Buffer.concat([Buffer.from([x.length]), Buffer.from(x)])), Buffer.from([0])]), v6 = ip.length === 16; return Buffer.concat([Buffer.from([1, 2, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]), q, Buffer.from([0, v6 ? 28 : 1, 0, 1, 0xc0, 12, 0, v6 ? 28 : 1, 0, 1, 0, 0, 0, 60, 0, ip.length]), Buffer.from(ip)]).toString('base64'); };
+const QL = (t, ip, h, a, qt = 'A') => JSON.stringify({ T: t, QH: h, QT: qt, QC: 'IN', CP: '', Upstream: '1.1.1.1:53', Answer: a ? ANS(h, a) : '', IP: ip, Result: {}, Elapsed: 5 });
+const AG = { CMCP_US_PORT53: 'AdGuardHome', CMCP_US_RUNNING: 'agh' }, QF = T + '/aghw/data/querylog.json';
+fs.mkdirSync(T + '/aghw/data', { recursive: true });
+for (const [n, y, w] of [['关着日志', AY().replace(/(size_memory: 1000\n  enabled: )true/, '$1false'), 'AdGuard Home 的查询日志已关闭'], ['只留内存', AY().replace('file_enabled: true', 'file_enabled: false'), 'AdGuard Home 的查询日志已关闭'], ['匿名', AY().replace('client_ip: false', 'client_ip: true'), 'AdGuard Home 已开启匿名客户端 IP 无法识别设备'], ['老版本关着', AY('  querylog_enabled: false\n'), 'AdGuard Home 的查询日志已关闭']]) { reset(''); fs.writeFileSync(T + '/agh.yaml', y); const c = run('check', AG).j; ok('[AdGuard] ' + n + '：写原因', c?.dns === false && c?.why === w, JSON.stringify(c)); }
+fs.writeFileSync(T + '/agh.yaml', AY().replace('size_memory: 1000', 'size_memory: 200'));
+ok('[AdGuard] 能记，写多久更新一次', run('check', AG).j?.dns === true && run('check', AG).j?.note === '网站记录来自 AdGuard Home\n每 200 次查询更新一次');
+reset('AdGuardHome.AdGuardHome.redirect=redirect\n'); ok('[AdGuard] 「重定向」接走的（53 端口上还是 dnsmasq）也认得', /AdGuard Home/.test(run('check', { CMCP_US_RUNNING: 'agh' }).j?.note || '') && run('check', {}).j?.note == null);
+fs.writeFileSync(T + '/agh.yaml', AY()); reset('dhcp.@dnsmasq[0].port=5353\n');
+fs.writeFileSync(QF, QL('2026-11-30T18:59:00.1+08:00', '192.168.1.23', 'before.example.com', [1, 1, 1, 1]) + '\n');
+r = run('on', AG); ok('[AdGuard] 打开成功', r.j?.ok === true && r.j?.dns === true && st().src === 'agh' && st().path === QF, r.stdout);
+{ const u = st(); u.at = Date.parse('2026-11-30T19:00:00+08:00') / 1000; fs.writeFileSync(T + '/etc/usage.json', JSON.stringify(u)); }
+fs.writeFileSync(T + '/ct', cx('192.168.1.23', 53000, '20.20.20.20', 6000) + '\n' + cx('192.168.1.23', 53001, '30.30.30.30', 2000) + '\n');
+run('', { ...AG, CMCP_US_NOW: '2026-11-30 19 06' }); d1 = out().devs[M1];
+ok('[AdGuard] 日志还没写出来：先记地址；打开以前的不算', !!d1.x['20.20.20.20'] && !d1.d['before.example.com'], JSON.stringify(d1));
+fs.appendFileSync(QF, [QL('2026-11-30T19:05:59.1+08:00', '192.168.1.23', 'www.bilibili.com', [20, 20, 20, 20]), QL('2026-11-30T11:06:30.2Z', '192.168.1.23', 'www.bilibili.com', [20, 20, 20, 20]), QL('2026-11-30T19:06:31.2+08:00', 'fd00::23', 'v6.example.com', [0x24, 8, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9], 'AAAA'), QL('2026-11-30T19:07:00+08:00', '192.168.1.24', 'Www.Zhihu.Com', null, 'HTTPS'), QL('2026-11-30T19:07:01+08:00', '127.0.0.1', 'router.example.com', [5, 5, 5, 5]), QL('2026-11-30T19:07:01+08:00', '192.168.1.23', '1.1.168.192.in-addr.arpa', null, 'PTR'), QL('2026-11-29T19:07:01+08:00', '192.168.1.23', 'yesterday.example.com', [6, 6, 6, 6]), '{"T":"2026-11-30T19:08:00+08:00","QH":"half.exam'].join('\n'));
+fs.writeFileSync(T + '/ct', cx('192.168.1.23', 53000, '20.20.20.20', 16000) + '\n');
+run('', { ...AG, CMCP_US_NOW: '2026-11-30 20 30' }); o = out(); d1 = o.devs[M1];
+ok('[AdGuard] 写出来以后：网站、次数、几点都对（带时区和 Z 的都认）', d1.d['www.bilibili.com']?.[0] === 2 && d1.d['www.bilibili.com'][1] === 1145 && d1.d['www.bilibili.com'][2] === 1230, JSON.stringify(d1.d));
+ok('[AdGuard] 前面没认出来的地址并过来了，流量不丢', !d1.x['20.20.20.20'] && d1.d['www.bilibili.com'][4] === 16000 && !!d1.x['30.30.30.30'], JSON.stringify(d1));
+ok('[AdGuard] IPv6 设备、大写网址认得；本机、反查、昨天的、半行不算', !!d1.d['v6.example.com'] && o.devs[M2].d['www.zhihu.com']?.[0] === 1 && Object.keys(d1.d).length === 2, JSON.stringify([d1.d, o.devs[M2].d]));
+ok('[AdGuard] IPv6 地址换成短写法', o.ipd['2408:8000::9'] === 'v6.example.com', JSON.stringify(o.ipd));
+fs.appendFileSync(QF, 'ple.com","QT":"A","IP":"192.168.1.23","Answer":""}\n'); run('', { ...AG, CMCP_US_NOW: '2026-11-30 20 31' }); d1 = out().devs[M1];
+ok('[AdGuard] 半行写完了接着读，读过的不重复算', d1.d['half.example.com']?.[0] === 1 && d1.d['www.bilibili.com'][0] === 2);
+fs.writeFileSync(QF, QL('2026-11-30T20:31:30+08:00', '192.168.1.23', 'new.example.com', [7, 7, 7, 7]) + '\n'); run('', { ...AG, CMCP_US_NOW: '2026-11-30 20 32' }); ok('[AdGuard] 它换了新文件：从头读', out().devs[M1].d['new.example.com']?.[0] === 1);
+ok('[AdGuard] 它的文件和配置没动过', fs.readFileSync(QF, 'utf8').split('\n').length === 2 && fs.readFileSync(T + '/agh.yaml', 'utf8') === AY());
+// 后面还接着 OpenClash：走代理的马上就有
+fs.writeFileSync(CL, P('info', '[TCP] 192.168.1.23:54000 --> x.com:443 match Match using DIRECT') + '\n'); run('', { ...AG, CMCP_US_RUNNING: 'agh openclash', CMCP_US_NOW: '2026-11-30 20 33' }); ok('[AdGuard] 后面接着 OpenClash 的，内核日志也读', out().devs[M1].d['x.com']?.[0] === 1);
+run('off', AG);
+
 
 /* ---------- 10. 打开到一半断电：下次看门狗放回 ---------- */
 reset('dhcp.@dnsmasq[0].logfacility=/tmp/cmcp_dns.log\ndhcp.@dnsmasq[0].logqueries=1\n');

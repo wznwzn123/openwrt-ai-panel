@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.6b9a02776b12cdd6.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.e37c54a5ea6ecbc5.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -11818,9 +11818,9 @@ P.usage_get = function(a) {
 	let st = cmcp_readj(US_ST, {});
 	if (type(st) != 'object') st = {};
 	let on = !!st.on, o = on ? cmcp_readj(US_OUT, null) : null, sc = us_scope();
-	let r = { on, dns: on ? !!st.dns : null, why: on ? (st.why ?? null) : null, oaf: oaf_kind(), hw: us_hw(), owner: ROLE != 'sub', day: o?.day ?? null, at: o?.at ?? 0, devs: [] };
+	let r = { on, dns: on ? !!st.dns : null, why: on ? (st.why ?? null) : null, note: on ? (st.note ?? null) : null, oaf: oaf_kind(), hw: us_hw(), owner: ROLE != 'sub', day: o?.day ?? null, at: o?.at ?? 0, devs: [] };
 	// 还没打开：主账号看一眼能不能记网址（打开前就知道）
-	if (!on && ROLE != 'sub') { try { let c = json(sh(SBIN + '/cmcp-usage check 2>/dev/null').out ?? ''); if (type(c) == 'object') { r.dns = !!c.dns; r.why = c.why ?? null; r.busy = !!c.busy; } } catch (e) {} }
+	if (!on && ROLE != 'sub') { try { let c = json(sh(SBIN + '/cmcp-usage check 2>/dev/null').out ?? ''); if (type(c) == 'object') { r.dns = !!c.dns; r.why = c.why ?? null; r.note = c.note ?? null; r.busy = !!c.busy; } } catch (e) {} }
 	let devs = type(o?.devs) == 'object' ? o.devs : {};
 	let mac = lc(trim('' + (a?.mac ?? '')));
 	for (let m in devs) {

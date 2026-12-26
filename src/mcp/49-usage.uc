@@ -20,9 +20,9 @@ P.usage_get = function(a) {
 	let st = cmcp_readj(US_ST, {});
 	if (type(st) != 'object') st = {};
 	let on = !!st.on, o = on ? cmcp_readj(US_OUT, null) : null, sc = us_scope();
-	let r = { on, dns: on ? !!st.dns : null, why: on ? (st.why ?? null) : null, oaf: oaf_kind(), hw: us_hw(), owner: ROLE != 'sub', day: o?.day ?? null, at: o?.at ?? 0, devs: [] };
+	let r = { on, dns: on ? !!st.dns : null, why: on ? (st.why ?? null) : null, note: on ? (st.note ?? null) : null, oaf: oaf_kind(), hw: us_hw(), owner: ROLE != 'sub', day: o?.day ?? null, at: o?.at ?? 0, devs: [] };
 	// 还没打开：主账号看一眼能不能记网址（打开前就知道）
-	if (!on && ROLE != 'sub') { try { let c = json(sh(SBIN + '/cmcp-usage check 2>/dev/null').out ?? ''); if (type(c) == 'object') { r.dns = !!c.dns; r.why = c.why ?? null; r.busy = !!c.busy; } } catch (e) {} }
+	if (!on && ROLE != 'sub') { try { let c = json(sh(SBIN + '/cmcp-usage check 2>/dev/null').out ?? ''); if (type(c) == 'object') { r.dns = !!c.dns; r.why = c.why ?? null; r.note = c.note ?? null; r.busy = !!c.busy; } } catch (e) {} }
 	let devs = type(o?.devs) == 'object' ? o.devs : {};
 	let mac = lc(trim('' + (a?.mac ?? '')));
 	for (let m in devs) {
