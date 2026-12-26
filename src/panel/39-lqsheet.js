@@ -31,10 +31,10 @@ function lqMount(el, o, done, m) {
 }
 const lqSheet = (o, opts) => modal(`<div class="lqpg">${lqPgHtml(o)}</div>`, (m, close) => { if (o.lock) m.dataset.typed = '1'; lqMount(m.querySelector('.lqpg'), o, () => close(null), m); }, { ...opts, cls: 'nar pgs' + (opts && opts.compact ? '' : ' free') });
 // 换页：A 现在的大小 → 新页的大小，弹窗的边跟着走；两页一起动
-function lqTurn(m, inn, out, fwd, end) {
-	const b = m.firstElementChild, A = lqRect(b.getBoundingClientRect()); b._push = (b._push || 0) + 1; const id = b._push;
+function lqTurn(m, inn, out, fwd, end, A) {
+	const b = m.firstElementChild; A = A || lqRect(b.getBoundingClientRect()); b._push = (b._push || 0) + 1; const id = b._push;
 	const N = fwd ? inn : out, O = fwd ? out : inn; // N 从右边来的那页，O 左边那页
-	out.style.height = out.offsetHeight + 'px'; out.classList.add('lqabs'); inn.classList.remove('lqoff', 'lqabs'); inn.style.height = '';
+	if (!out.classList.contains('lqabs')) { out.style.height = out.offsetHeight + 'px'; out.classList.add('lqabs'); } inn.classList.remove('lqoff', 'lqabs'); inn.style.height = '';
 	const B = lqRect(b.getBoundingClientRect()), fin = () => { b.style.height = ''; N.style.zIndex = O.style.zIndex = ''; inn.classList.remove('lqgrow'); if (sh) sh.remove(); end(); lqSlide(m); requestAnimationFrame(() => requestAnimationFrame(() => { if (b._push === id) b._push = 0; })); };
 	let sh = null; if (!lqOk(b) || !B.height) return fin();
 	const H = Math.max(A.height, B.height); b.style.height = H + 'px'; inn.classList.add('lqgrow'); if (!fwd) out.style.height = H + 'px';
@@ -46,9 +46,10 @@ function lqTurn(m, inn, out, fwd, end) {
 }
 function lqSettle(b) { if (b._lqp && b._lqp.playState === 'running') b._lqp.finish(); b.getAnimations && b._lqp && b._lqp.onfinish && b._lqp.onfinish(); b._lqp = null; }
 function lqPush(m, o) {
-	const b = m.firstElementChild; lqSettle(b); const O = b.querySelector(':scope>.lqpg:not(.lqoff)'), N = document.createElement('div'); N.className = 'lqpg lqin'; N.innerHTML = lqPgHtml(o, true); b.append(N);
+	const b = m.firstElementChild; lqSettle(b); const O = b.querySelector(':scope>.lqpg:not(.lqoff)'), N = document.createElement('div'); N.className = 'lqpg lqin'; N.innerHTML = lqPgHtml(o, true);
+	const A = lqRect(b.getBoundingClientRect()); O.style.height = O.offsetHeight + 'px'; O.classList.add('lqabs'); b.append(N); // 先量好旧页和弹窗多大，再放新页（放进去以后会互相挤）
 	document.activeElement && document.activeElement.blur && document.activeElement.blur(); b.scrollTop = 0; delete m.dataset.typed; const st = m._lqst = m._lqst || []; st.push({ O, N }); m._pop = () => lqPop(m);
-	lqMount(N, o, () => lqPop(m), m); lqTurn(m, N, O, true, () => { O.classList.add('lqoff'); O.classList.remove('lqabs'); O.style.height = ''; });
+	lqMount(N, o, () => lqPop(m), m); lqTurn(m, N, O, true, () => { O.classList.add('lqoff'); O.classList.remove('lqabs'); O.style.height = ''; }, A);
 	return N;
 }
 function lqPop(m) {

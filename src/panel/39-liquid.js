@@ -37,7 +37,7 @@ const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) =>
 const lqSrc = (m) => { try { return (m._from && m._from()) || null; } catch (e) { return null; } };
 // 图标、名字从那一行直接长到标题的位置：[行里的, 弹窗里的]，字按字号比例缩。rev = 关的时候长回去
 function lqShare(m, src, R0, Bx, s, ms, rev) {
-	const b = m.firstElementChild; (m._share || []).forEach(([p, q]) => {
+	const b = m.firstElementChild; Bx = b.getBoundingClientRect(); (m._share || []).forEach(([p, q]) => {
 		const f = src.querySelector(p), e = b.querySelector(q); if (!f || !e || !e.animate) return; const y = f.getBoundingClientRect(), x = e.getBoundingClientRect(); if (!y.width || !x.width) return;
 		const k = f.children.length && f.querySelector('svg') && !f.textContent.trim() || f.classList.contains('img') ? y.height / x.height : parseFloat(getComputedStyle(f).fontSize) / parseFloat(getComputedStyle(e).fontSize), dx = y.left - R0.left - (x.left - Bx.left), dy = y.top - R0.top - (x.top - Bx.top) + (y.height - x.height * k) / 2;
 		e.style.transformOrigin = '0 0'; e.animate(s.map((v) => { const p1 = rev ? 1 - v : v; return { transform: `translate(${(dx * (1 - p1)).toFixed(1)}px,${(dy * (1 - p1)).toFixed(1)}px) scale(${(k + (1 - k) * p1).toFixed(4)})` }; }), { duration: ms, easing: 'linear', fill: rev ? 'forwards' : 'backwards' });

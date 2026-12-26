@@ -6202,7 +6202,7 @@ const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) =>
 const lqSrc = (m) => { try { return (m._from && m._from()) || null; } catch (e) { return null; } };
 // 图标、名字从那一行直接长到标题的位置：[行里的, 弹窗里的]，字按字号比例缩。rev = 关的时候长回去
 function lqShare(m, src, R0, Bx, s, ms, rev) {
-	const b = m.firstElementChild; (m._share || []).forEach(([p, q]) => {
+	const b = m.firstElementChild; Bx = b.getBoundingClientRect(); (m._share || []).forEach(([p, q]) => {
 		const f = src.querySelector(p), e = b.querySelector(q); if (!f || !e || !e.animate) return; const y = f.getBoundingClientRect(), x = e.getBoundingClientRect(); if (!y.width || !x.width) return;
 		const k = f.children.length && f.querySelector('svg') && !f.textContent.trim() || f.classList.contains('img') ? y.height / x.height : parseFloat(getComputedStyle(f).fontSize) / parseFloat(getComputedStyle(e).fontSize), dx = y.left - R0.left - (x.left - Bx.left), dy = y.top - R0.top - (x.top - Bx.top) + (y.height - x.height * k) / 2;
 		e.style.transformOrigin = '0 0'; e.animate(s.map((v) => { const p1 = rev ? 1 - v : v; return { transform: `translate(${(dx * (1 - p1)).toFixed(1)}px,${(dy * (1 - p1)).toFixed(1)}px) scale(${(k + (1 - k) * p1).toFixed(4)})` }; }), { duration: ms, easing: 'linear', fill: rev ? 'forwards' : 'backwards' });
@@ -6323,10 +6323,10 @@ function lqMount(el, o, done, m) {
 }
 const lqSheet = (o, opts) => modal(`<div class="lqpg">${lqPgHtml(o)}</div>`, (m, close) => { if (o.lock) m.dataset.typed = '1'; lqMount(m.querySelector('.lqpg'), o, () => close(null), m); }, { ...opts, cls: 'nar pgs' + (opts && opts.compact ? '' : ' free') });
 // 换页：A 现在的大小 → 新页的大小，弹窗的边跟着走；两页一起动
-function lqTurn(m, inn, out, fwd, end) {
-	const b = m.firstElementChild, A = lqRect(b.getBoundingClientRect()); b._push = (b._push || 0) + 1; const id = b._push;
+function lqTurn(m, inn, out, fwd, end, A) {
+	const b = m.firstElementChild; A = A || lqRect(b.getBoundingClientRect()); b._push = (b._push || 0) + 1; const id = b._push;
 	const N = fwd ? inn : out, O = fwd ? out : inn; // N 从右边来的那页，O 左边那页
-	out.style.height = out.offsetHeight + 'px'; out.classList.add('lqabs'); inn.classList.remove('lqoff', 'lqabs'); inn.style.height = '';
+	if (!out.classList.contains('lqabs')) { out.style.height = out.offsetHeight + 'px'; out.classList.add('lqabs'); } inn.classList.remove('lqoff', 'lqabs'); inn.style.height = '';
 	const B = lqRect(b.getBoundingClientRect()), fin = () => { b.style.height = ''; N.style.zIndex = O.style.zIndex = ''; inn.classList.remove('lqgrow'); if (sh) sh.remove(); end(); lqSlide(m); requestAnimationFrame(() => requestAnimationFrame(() => { if (b._push === id) b._push = 0; })); };
 	let sh = null; if (!lqOk(b) || !B.height) return fin();
 	const H = Math.max(A.height, B.height); b.style.height = H + 'px'; inn.classList.add('lqgrow'); if (!fwd) out.style.height = H + 'px';
@@ -6338,9 +6338,10 @@ function lqTurn(m, inn, out, fwd, end) {
 }
 function lqSettle(b) { if (b._lqp && b._lqp.playState === 'running') b._lqp.finish(); b.getAnimations && b._lqp && b._lqp.onfinish && b._lqp.onfinish(); b._lqp = null; }
 function lqPush(m, o) {
-	const b = m.firstElementChild; lqSettle(b); const O = b.querySelector(':scope>.lqpg:not(.lqoff)'), N = document.createElement('div'); N.className = 'lqpg lqin'; N.innerHTML = lqPgHtml(o, true); b.append(N);
+	const b = m.firstElementChild; lqSettle(b); const O = b.querySelector(':scope>.lqpg:not(.lqoff)'), N = document.createElement('div'); N.className = 'lqpg lqin'; N.innerHTML = lqPgHtml(o, true);
+	const A = lqRect(b.getBoundingClientRect()); O.style.height = O.offsetHeight + 'px'; O.classList.add('lqabs'); b.append(N); // 先量好旧页和弹窗多大，再放新页（放进去以后会互相挤）
 	document.activeElement && document.activeElement.blur && document.activeElement.blur(); b.scrollTop = 0; delete m.dataset.typed; const st = m._lqst = m._lqst || []; st.push({ O, N }); m._pop = () => lqPop(m);
-	lqMount(N, o, () => lqPop(m), m); lqTurn(m, N, O, true, () => { O.classList.add('lqoff'); O.classList.remove('lqabs'); O.style.height = ''; });
+	lqMount(N, o, () => lqPop(m), m); lqTurn(m, N, O, true, () => { O.classList.add('lqoff'); O.classList.remove('lqabs'); O.style.height = ''; }, A);
 	return N;
 }
 function lqPop(m) {
@@ -9141,7 +9142,7 @@ function iconPg(d) {
 	return {
 		ic: LQ_IC.ed, t: '名称和图标', body: `<div class="lqpv">${pv()}</div><div class="lqcap">${cap()}</div>
 			<div class="lqig" role="group" aria-label="图标">${[['', LQ_IC.auto, '自动识别'], ...Object.keys(DV_KIND).map((k) => [k, dvSvg(k), DV_KIND[k][0]]), ['#', LQ_IC.img, '相册']].map(([k, s, t]) => `<button type="button" data-ic="${k}" aria-label="${t}">${mIc(s)}</button>`).join('')}</div>
-			<input class="input lqin" data-nm aria-label="名称" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(d.orig || '名称')}" value="${esc(nm0)}">`,
+			<input class="input lqin" data-nm aria-label="名称" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(d.orig || (d.renamed ? '' : d.name) || '名称')}" value="${esc(nm0)}">`,
 		foot: '<button class="btn" data-lqc>取消</button><button class="btn primary" data-ok>保存</button>',
 		on(el, done) {
 			const i = el.querySelector('[data-nm]'), box = el.querySelector('.lqpv'), ok = el.querySelector('[data-ok]'), mk = () => $$('[data-ic]', el).forEach((x) => { x.classList.toggle('on', x.dataset.ic === ic); x.setAttribute('aria-pressed', x.dataset.ic === ic); }); mk();
@@ -10563,11 +10564,11 @@ function updPg(u) {
 			<button type="button" class="lqrow lqmore" data-all aria-expanded="false"><span>全部更新</span><em>${n} 项</em>${mIc(LQ_IC.dn)}</button><p class="muted lqnt">设置全部保留 面板断开 10–30 秒 不断网</p>`,
 		foot: `${later ? `<button class="btn" ${uf ? (uf.exp ? 'data-fb' : 'data-later') : 'data-lt data-v="close"'}>${later}</button>` : ''}<button class="btn primary" data-go>${uf ? '重试' : '一键更新'}</button>`,
 		on(el, done, m) {
-			const U = el.querySelector('.lqup'), a = el.querySelector('[data-all]'), foot = el.querySelector('.lqft'), lb = el.querySelector('.lqb'), room = () => Math.max(60, (innerHeight < 500 ? innerHeight - 30 : Math.min(innerHeight * .7, 640)) - (el.offsetHeight - lb.offsetHeight) - (lb.scrollHeight - U.offsetHeight)); let o = false, lo = 0;
+			const U = el.querySelector('.lqup'), a = el.querySelector('[data-all]'), foot = el.querySelector('.lqft'), lb = el.querySelector('.lqb'), room = () => Math.max(82, (innerHeight < 500 ? innerHeight - 30 : Math.min(innerHeight * .7, 640)) - (el.offsetHeight - lb.offsetHeight) - (lb.scrollHeight - U.offsetHeight)); let o = false, lo = 0;
 			// 先露前三条，点「全部更新」展开；标题和按钮不动，中间滑
 			const fit = () => { const r = [...U.querySelectorAll('.ui')], x = r[Math.min(2, r.length - 1)]; lo = x ? Math.min(x.offsetTop + x.offsetHeight, room()) : 0; // 放不下三条的矮屏：露整条的，不露半条
 				 if (U.scrollHeight <= lo + 8) a.remove(); U.style.maxHeight = (a.isConnected ? lo : room()) + 'px'; };
-			fit(); if (a.isConnected && lo + 2 < U.scrollHeight) { const r = U.querySelectorAll('.ui'); let k = 0; r.forEach((x) => { if (x.offsetTop + x.offsetHeight <= lo + 1) k++; }); if (k) U.style.maxHeight = (lo = r[k - 1].offsetTop + r[k - 1].offsetHeight) + 'px'; } a.onclick = () => { o = !o; const h0 = U.offsetHeight, h1 = o ? Math.max(lo + 60, Math.min(U.scrollHeight, room())) : lo; if (!o) U.scrollTo({ top: 0, behavior: 'smooth' }); U.classList.toggle('o', o); a.classList.toggle('o', o); a.setAttribute('aria-expanded', o); lqTxt(a.querySelector('span'), o ? '收起' : '全部更新'); lqBuzz(5); U.style.maxHeight = h1 + 'px'; if (!RM() && U.animate) U.animate([{ maxHeight: h0 + 'px', height: h0 + 'px' }, { maxHeight: h1 + 'px', height: h1 + 'px' }], { duration: 380, easing: 'cubic-bezier(.3,1,.3,1)' }); };
+			fit(); if (a.isConnected && lo + 2 < U.scrollHeight) { const r = U.querySelectorAll('.ui'); let k = 0; r.forEach((x) => { if (x.offsetTop + x.offsetHeight <= lo + 1) k++; }); if (k) U.style.maxHeight = (lo = r[k - 1].offsetTop + r[k - 1].offsetHeight) + 'px'; } a.onclick = () => { o = !o; const h0 = U.offsetHeight, h1 = o ? Math.max(lo, Math.min(U.scrollHeight, room())) : lo; if (!o) U.scrollTo({ top: 0, behavior: 'smooth' }); U.classList.toggle('o', o); a.classList.toggle('o', o); a.setAttribute('aria-expanded', o); lqTxt(a.querySelector('span'), o ? '收起' : '全部更新'); lqBuzz(5); U.style.maxHeight = h1 + 'px'; if (!RM() && U.animate) U.animate([{ maxHeight: h0 + 'px', height: h0 + 'px' }, { maxHeight: h1 + 'px', height: h1 + 'px' }], { duration: 380, easing: 'cubic-bezier(.3,1,.3,1)' }); };
 			m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; el.querySelector('[data-go]').onclick = () => { m._close(null); updStart(true); };
 			const lt2 = foot.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} m._close(null); };
 			// 反馈问题：先关掉这张卡片，反馈写好原因（诊断信息里路由器会带上失败原因和更新日志）；反馈关了以后这张卡片再弹回来
