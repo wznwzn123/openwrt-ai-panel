@@ -9,13 +9,13 @@ def conn(warm):
     if warm: c.request('GET', '/repos/' + os.environ['GH_REPO'], headers=H); c.getresponse().read()
     else: c.connect()
     return c
-def run(n, m, p, b):
-    c = None
+def run(k, n, m, p, b):
+    c = None; T1 = T + 0.15 * k  # GitHub 对同一个仓库是一件一件办的：正式版排第一，后面的晚 0.15 秒发，不跟它抢
     while time.time() < T - 5: time.sleep(min(1, max(0.01, T - 5 - time.time())))
     try: c = conn(True)
     except Exception as e: print(n, '提前连接没成', e)
     # 没到时间绝不发
-    while time.time() < T: time.sleep(min(0.2, max(0.001, T - time.time())))
+    while time.time() < T1: time.sleep(min(0.2, max(0.001, T1 - time.time())))
     for i in range(1, 61):
         try:
             if c is None: c = conn(False)
@@ -25,6 +25,6 @@ def run(n, m, p, b):
             print(n, '第 %d 次没成' % i, r.status, x[:200].decode('utf8', 'replace'))
         except Exception as e: print(n, '第 %d 次没成' % i, repr(e))
         c = None; time.sleep(1)
-L = [threading.Thread(target=run, args=j) for j in J]
+L = [threading.Thread(target=run, args=[k] + j) for k, j in enumerate(J)]
 [t.start() for t in L]; [t.join() for t in L]; sys.stdout.flush()
 sys.exit(0 if len(okd) == len(J) else 1)
