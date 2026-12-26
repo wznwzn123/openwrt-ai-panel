@@ -157,8 +157,9 @@ $('wfSave').addEventListener('click', async () => {
 });
 // 倒数卡片：点「保留」/「改回去」；连不上路由器时留着卡片，连上新 Wi-Fi 再点
 // what：路由器记的「改的是什么」（Wi-Fi 设置 / 访客 Wi-Fi）；after：点了「保留」以后接着做的（比如出访客二维码）
-function wfConfirm(tok, secs, ssid, what, after) {
-	if (document.querySelector('.modal[data-ng]')) return;
+// end：不管怎么收场都叫一次，true = 保留了（对话里接话用）
+function wfConfirm(tok, secs, ssid, what, after, end) {
+	if (document.querySelector('.modal[data-ng]')) return end && end(false);
 	const until = Date.now() + Math.max(0, +secs || 0) * 1000, gu = what === '访客 Wi-Fi';
 	// 各处的文案：标题、倒数后面的字、点「保留」后、没确认自动改回后
 	const T = gu ? { h: '访客网络已添加 家里是否可以上网', s: '秒后自动撤销', kept: '访客 Wi-Fi 已开启', auto: '未确认 访客 Wi-Fi 已撤销', back: '撤销', going: '正在撤销访客 Wi-Fi' }
@@ -169,7 +170,7 @@ function wfConfirm(tok, secs, ssid, what, after) {
 		: what === '局域网设置' ? { h: '是否保留新的局域网设置', kept: '已保留新的局域网设置', auto: '未确认 已恢复原来的局域网设置', note: '手机断开时 请重新连接 Wi-Fi 后点按「保留」' }
 		: { h: '是否保留新的 Wi-Fi 设置', kept: '已保留新的 Wi-Fi 设置', auto: '未确认 已恢复原来的 Wi-Fi 设置' };
 	store.set('rp_ng', JSON.stringify({ tok, until, ssid, what }));
-	const done = (msg) => { store.del('rp_ng'); if (msg) toast(msg); if (['wifi', 'pf', 'wan', 'lanset', 'wisp'].includes(page)) setTimeout(() => refresh(), 600); };
+	const done = (msg, kept) => { if (end) { end(!!kept); msg = ''; } store.del('rp_ng'); if (msg) toast(msg); if (['wifi', 'pf', 'wan', 'lanset', 'wisp'].includes(page)) setTimeout(() => refresh(), 600); };
 	modal(`<h3>${T.h}</h3>
 		<div class="wfcd"><b data-n>${Math.ceil((until - Date.now()) / 1000)}</b><span>${T.s || '秒后恢复原来的设置'}</span></div>
 		${ssid ? `<div class="notice">手机断开时 请先连接「${esc(ssid)}」再点按「保留」</div>` : T.note ? `<div class="notice">${T.note}</div>` : ''}
@@ -193,7 +194,7 @@ function wfConfirm(tok, secs, ssid, what, after) {
 			try {
 				const r = await P(m2, { token: tok }, 8000);
 				clearInterval(tick); clearInterval(ask); close(null);
-				done(r.gone ? '已恢复原来的设置' : m2 === 'net_confirm' ? T.kept : T.going || '正在恢复原来的设置…');
+				done(r.gone ? '已恢复原来的设置' : m2 === 'net_confirm' ? T.kept : T.going || '正在恢复原来的设置…', m2 === 'net_confirm' && !r.gone);
 				if (m2 === 'net_confirm' && !r.gone && after) after();
 			} catch (x) {
 				keep.disabled = back.disabled = false;

@@ -18,7 +18,11 @@ const KG_I = {
 	nodes: { k: 'r', n: '有哪些节点', p: 'proxy', x: ['有哪些节点', '节点列表'] },
 	pxstat: { k: 'r', n: '代理开着吗', p: 'home', x: ['代理开着吗', 'OpenClash 在运行吗', '现在是什么模式'] },
 	guestpw: { k: 'r', n: '访客密码', p: 'wifi', x: ['访客密码是多少', '访客 Wi-Fi 二维码', '客人怎么连网'] },
-	wifipw: { k: 'p', n: 'Wi-Fi 密码', p: 'wifi', x: ['Wi-Fi 密码是多少', '改 Wi-Fi 密码', '改 Wi-Fi 名字'] },
+	wifipw: { k: 'p', n: 'Wi-Fi 密码', p: 'wifi', x: ['Wi-Fi 密码是多少', 'Wi-Fi 叫什么'] },
+	// 7.1.1 第 34 项：在对话里弹表单（42-kyform.js）；上网计划、定时用原来的 plan、sched
+	wifiset: { k: 'p', n: '修改 Wi-Fi', p: 'wifi', x: ['改 Wi-Fi 密码', '改 Wi-Fi 名字'] },
+	guestset: { k: 'p', n: '访客 Wi-Fi 密码', p: 'wifi', x: ['改访客密码', '访客密码改成固定的'] },
+	split: { k: 'p', n: '设置分流', p: 'split', x: ['让 Netflix 走香港', '这个网站走直连'] },
 	paused: { k: 'r', n: '哪些设备被暂停', p: 'dev', x: ['哪些设备被暂停了', '平板暂停了吗'] },
 	outage: { k: 'r', n: '最近断网记录', p: 'wd', x: ['最近断过网吗', '昨晚断线了吗', '断线记录'] },
 	hw: { k: 'r', n: '温度、内存、负载', p: 'home', x: ['路由器温度', '内存还剩多少', 'CPU 高不高', '空间还剩多少'] },
@@ -226,7 +230,8 @@ const KG_NONET = /(?:上|连|用)不(?:了|上|到|通)(?!.{0,3}(?:google|youtub
 const KG_NOSITE = /打不开|进不去|看不了|用不了|上不了|上不去|登不上|登不了|刷不出|访问不了|不能用|不能看|不能上|无法访问|挂了|连不上|没法用|没法看/;
 function kgRule(c, F, ctx) {
 	const h = (re) => re.test(c), dv = F.dv, hasDev = dv.g.length > 0 || dv.q || dv.all, px = h(KG_PX), site = F.site, D = (i, x) => Object.assign({ i }, x || {});
-	if (F.later && (h(KG_STOPV) || h(/重启|关|开|换|切|断|恢复|停|测|清|更新/)) && !F.q && !F.rep) return D('later', { t: F.t, w: h(/重启/) ? 'reboot' : h(/灯/) ? 'ledoff' : h(/wifi/) ? 'wifi' : hasDev || KG_KIN.test(c) ? 'plan' : '' });
+	if (F.later && (h(KG_STOPV) || h(/重启|关|开|换|切|断|恢复|停|测|清|更新|走/)) && !F.q && !F.rep) return D('later', { t: F.t, w: h(/重启/) ? 'reboot' : h(/灯/) ? 'ledoff' : h(/wifi/) ? 'wifi' : hasDev || KG_KIN.test(c) ? 'plan' : '' });
+	if (!F.how) { const f = kgForm(F.raw, ctx); if (f) return D(f.i, f); } // 好几句话里的一句（7.1.1 第 34 项）
 	if (h(/^(?:先)?(?:不用|别|不要|不必|不)(?:再)?(?:重启|测|换|更新|切|清|查|改)(?:.{0,6})?了$/)) return D('stop', {});
 	if (F.neg === 'no') return D('keep');
 	// 有人难过、想不开：放最前面，认真回，不开玩笑
@@ -279,7 +284,7 @@ function kgRule(c, F, ctx) {
 	if (h(/端口(?:转发|映射)|开(?:个)?端口|映射/)) return D('go', { p: 'pf' });
 	if (h(/卸载/)) return D('go', { p: 'apps' }); if (h(/安装|装(?:个|一个|上)/) && !h(/装了/)) return D('go', { p: 'store' });
 	if (h(/备份|还原备份/)) return D('go', { p: 'more' });
-	if (h(/宽带(?:账号|密码|拨号)|拨号|pppoe|(?:改|换|设置)dns/)) return D('go', { p: 'wan' });
+	if (h(/宽带(?:账号|密码|拨号)|拨号|pppoe|(?:改|换|设置?|更换)(?:一?个|一下)?\s*dns/)) return D('go', { p: 'wan' });
 	if (h(/(?:换|改|改变)?分流|走哪个节点|单独走/) && !h(/模式/)) return D('go', { p: 'split' });
 	if (h(/(?:系统|路由器)?日志|报错记录/)) return D('go', { p: px ? 'log' : 'slog' });
 	if (h(/检查更新|(?:更新|升级)(?:一下)?(?:面板|系统|软件|版本|app)|有(?:没有)?(?:新版本|更新)|最新版/)) return D('upd');
@@ -331,7 +336,7 @@ function kgRule(c, F, ctx) {
 	if (h(/节点|延迟/) || F.nd.l.length || F.nd.rg) {
 		if (h(/延迟/) && h(/跳|延迟\D{0,2}\d{3}|高|大/) && !h(/换|切/)) return h(/高不高|多高|多少/) ? D('delay') : D('slow'); if (h(/延迟|测|速度|快不快|哪(?:个|条)?(?:节点)?(?:最)?快|多少毫秒|多快/) && !h(/换|切|选|用(?!.*延迟)|改|挑/) && !h(KG_BAD) && !dv.g.some((g) => g.length === 1 && !dv.all)) return D('delay');
 		if (h(/最快|快一?点|快些|最好|好用|稳定|低延迟|延迟最?低|最优|自动|随便|换个|换一个|换掉|给我换|更快|换条|换.{0,3}快|别的节点|其他节点|另一个|不好用|不行/) && !F.nd.rg) return D('best');
-		if (F.nd.rg || F.nd.l.length) { if (h(/换|切|用|选|改|走|去|到|连|挂|要/) || c.replace(F.nd.w, '').replace(/节点|的|个|\s/g, '') === '') return hasDev && !h(/^(?:换|切)/) ? D('go', { p: 'split' }) : D('tonode'); if (h(/有|吗|哪些|几个/)) return D('nodes'); }
+		if (F.nd.rg || F.nd.l.length) { if (h(/换|切|用|选|改|走|去|到|连|挂|要/) || c.replace(F.nd.w, '').replace(/节点|的|个|\s/g, '') === '') return (hasDev || (KG_KIN.test(c) && h(/走|用/))) && !h(/^(?:换|切)/) ? D('go', { p: 'split' }) : D('tonode'); if (h(/有|吗|哪些|几个/)) return D('nodes'); }
 		if (h(/哪些|几个|列表|有什么|多少个|全部|所有/)) return D('nodes'); if (h(/哪个|什么节点|当前|现在|正在用|用的|走的|哪节点/) && !h(/换|切/)) return D('node');
 		if (h(/^(?:换|切换?|改|选)(?:节点)?$/)) return D('best'); if (h(KG_BAD) || h(KG_NOSITE) || h(/挂|坏|失效|不通/)) return D('slow', { nd: 1 });
 	}
@@ -802,8 +807,50 @@ function kgMix(text, ctx) {
 	const rest = cs.filter((c, i) => !L[i]).join(' '), q = kgParse0(rest, ctx); if (/^(?:do|pick|ask)$/.test(q.st) && q.acts.length && !q.acts.some((a) => (KG_I[a.i] || {}).k === 'm')) return Object.assign({}, q, { acts: L[0] ? A.concat(q.acts) : q.acts.concat(A), clean: undefined });
 	return { st: 'do', acts: A, alts: [], left: KG_VERB.test(rest) ? rest : undefined };
 }
+/* ---- 7.1.1 第 34 项：说了要改什么、能弹表单的几句，还有以前听错的几样。只认说得清楚的，模型没学过，规则说了算。
+   回动作：split { q 哪个网站或软件, site 网址, to 'DIRECT' | 'PROXY' | '' 跟随全局, rg 地区, node 节点 }；名称、密码要原话里的大小写，在 42-kyform.js 里取 ---- */
+const KG_FQ = /[?？]|吗|嘛$|怎么|如何|为什么|多少|什么|哪|谁|有没有|是不是|会不会|多久/, KG_FCH = /改|换|设|更|重置|弄|调|固定|重新/, KG_FNO = /别(?!走代理|用代理)|不要(?!走代理|用代理)|不想|不必|不用(?!代理)|先不|不能|取消|忘/;
+// 不是网站、软件的：说的是全家、整个网络、设备
+const KG_FNX = /^(?:网|外网|内网|网络|网页|上网|流量|数据|线路|节点|代理|模式|规则|全局|自动|默认|路由器|openclash|wifi|访客|设备|所有的?|全部的?|全都?|都|整个|全家|家里|大家|我们?|你|它|他|她|现在|今[天晚]|以后|晚上|白天|东西|视频|电影|电视剧|剧|下载|上传|这个|那个|一?下|一?个|当前|目前|直接|先|再|要|想|能|就)$|分钟|小时|之?后|让|把|给|所有|全部|全家|整个|国[外内]|海外|境外|大陆|其他|其它|剩下|访客|[?,]|节点|代理|模式|为什么|如果|但|太|不|了|的时候|网速|走|切|换/;
+const KG_FTG = /^(?:这个|那个|某个|一个|这|那)?(?:网站|网址|网页|站点|软件|应用|app)$/;
+function kgDest(d, ctx) { // 去向那半句：直连、代理、跟随全局、地区、节点名
+	if (/^(?:直连|不走代理|别走代理|不要走代理|不用代理|不经过代理|绕过代理)$/.test(d)) return { to: 'DIRECT' }; if (/^代理$/.test(d)) return { to: 'PROXY' }; if (/^跟随全局$/.test(d)) return { to: '' };
+	const x = d.replace(/(?:的)?(?:节点|线路|那边|出去)+$/, ''), rg = KG_REG.find((r) => { const m = r[1].exec(x + '节点'); return m && m.index === 0 && m[0].length === x.length; }); if (rg) return { rg: rg[0] };
+	const n = kgNode(d, ctx); return n.l.length && kgNorm(n.w || '').replace(/\s/g, '').length >= x.length - 1 ? n.l.length === 1 ? { node: n.l[0] } : { rg: n.rg } : null;
+}
+function kgForm(s, ctx) {
+	if (!s || s.length > 60) return null; const z = s.replace(/\s+/g, '').replace(/^(?:请|麻烦|帮我|帮忙|给我|我想|我要|想|以后|先)+/, '').replace(/(?:吧|啊|呀|哦|呢|一下|好了|就行|就好|谢谢|[,.。])+$/, ''), q = KG_FQ.test(z), no = KG_FNO.test(z);
+	// 以前听错的：改 DNS 当成清缓存、固定 IP 当成查设备、API 密钥听不懂
+	if (/dns/.test(z) && !/清|刷新|缓存|重置/.test(z) && !q && !no && /(?:改|换|设置?|修改|更换|更改|配置|指定|自定义).{0,8}dns|dns.{0,8}(?:改|换|设|指定)/.test(z)) return { i: 'go', p: 'wan' };
+	if (/(?:固定|绑定|静态|指定|分配)(?:一?个|一下|到|在|成)?.{0,3}ip(?!v|ad|hone)|ip(?:地址)?.{0,3}(?:固定|绑定)|静态(?:地址|ip)/.test(z) && !q && !no) return { i: 'go', p: 'lanset' };
+	if (/(?:新建|新增|创建|生成|添加|加|建).{0,4}(?:开放)?(?:api|接口)(?:的)?(?:密钥|秘钥|key|令牌)|开放api/.test(z) && !q && !no && !/deepseek|gpt|claude|gemini|openai/.test(z)) return { i: 'go', p: 'openapi' };
+	if (q || no) return null; const wf = /wifi|(?:2\.4|5)g/.test(z), gu = /访客/.test(z);
+	if (gu && /密码/.test(z) && (KG_FCH.test(z) || /每次/.test(z)) && !/路由器密码|限速/.test(z)) return { i: 'guestset', fx: /每次|随机/.test(z) ? 0 : /固定|不变/.test(z) ? 1 : undefined };
+	if (wf && !gu && KG_FCH.test(z) && /密码|名字|名称|ssid|改名|命名/.test(z) && !/隐藏|信道|关|开|后台/.test(z.replace(/(?:改|换|设|叫)(?:成|为|叫|到).*$/, ''))) return { i: 'wifiset' };
+	// 分流：谁走哪里
+	const V = '(?:(?:切换|设置|指定|切|换|改|设|调|弄)(?:成|为|到|走|用|在)*|走|用|从|经过)(?:走|用)?', DR = '(?:走|用)?直连|不走代理|别走代理|不要走代理|不用代理|不经过代理|绕过代理|跟随全局';
+	let m = new RegExp('^(?:能否|可否|可以)?(?:把|让|给|将|叫|使|对)?(.{1,24}?)(?:的流量)?(?:都|全都?|只|就|也|单独|一直|默认|直接|固定)*(?:(?:' + V + ')?(' + DR + ')|(?:' + V + ')(代理|.{1,16}))$').exec(z), X = m && m[1], d = m && kgDest((m[2] || m[3]).replace(/^(?:走|用)(?=直连)/, ''), ctx);
+	if (!d && (m = /^(?:走|用)(.{1,14}?)(?:的)?(?:节点|线路)?(?:来|去)?(?:看|上|玩|打开|刷|访问|用|听)(.{2,16})$/.exec(z))) { X = m[2]; d = kgDest(m[1], ctx); }
+	if (!d || !X) return null; const st = KG_SITE.find((x) => x[2].test(X)), dom = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/.*)?$/.exec(X), tg = KG_FTG.test(X), ap = KG_APP.exec(X); X = X.replace(/^(?:这个|那个)(?=.{2})/, '').replace(/(.{2})(?:这个|那个)?(?:网站|软件|应用|app)$/, '$1');
+	const sure = dom || tg || (st && kgNorm(X).replace(st[2], '').length < 2) || (ap && ap[0].length >= X.length - 1);
+	if (!sure && (X.length < 2 || KG_FNX.test(X) || KG_KIN.test(X) || kgType(X) || kgDevs(X, ctx).g.length)) return null; if (d.to === '' && !sure) return null;
+	return Object.assign({ i: 'split', p: 'split' }, d, dom ? { site: dom[1].replace(/^www\./, '') } : tg ? { tg: /网/.test(X) ? 'site' : 'app' } : { q: st && !ap ? st[1] : X });
+}
+/* 上网计划、定时用：一句话里的几点到几点、星期几。w：plan | reboot | wifi。没说早晚的照常理猜（断网、关 Wi-Fi 是晚上），表单里能改 */
+function kgSpan(s, w) {
+	const re = new RegExp('(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜里|半夜|今晚|明早|晚|早)?的?(\\d+|[零一二两三四五六七八九十]+)(?:点钟?|:)(?:(半)|(一|三)刻|(\\d{1,2}|[零一二三四五六七八九十]+)分?)?', 'g'), T = [], z = s.replace(/\s+/g, '').replace(/零点/g, '0点'); let m;
+	while ((m = re.exec(z)) && T.length < 2) { const h = kgNum(m[2]), mi = m[3] ? 30 : m[4] ? (m[4] === '一' ? 15 : 45) : m[5] ? kgNum(m[5]) : 0; if (h <= 24 && mi < 60) T.push({ h, mi, pd: m[1] || '', at: m.index }); }
+	const o = {}, H = (t, def) => { let h = t.h % 24; const p = t.pd; if (/下午|傍晚/.test(p) && h < 12) h += 12; else if (/晚|夜/.test(p)) h = h === 12 ? 0 : h >= 5 && h < 12 ? h + 12 : h; else if (p === '中午') h = h < 4 ? h + 12 : h; else if (p === '凌晨') h = h === 12 ? 0 : h; else if (!p && h <= 12) h = def(h); return h; }, F = (h, t) => String(h % 24).padStart(2, '0') + ':' + String(t.mi).padStart(2, '0');
+	o.on = w === 'plan' && T.length > 1 && /只能|只许|只准|只让|允许|可以|才能|能上网|可上网/.test(z) && !/断|停|不能|不许|不让|不准|禁/.test(z) ? 1 : 0;
+	const nt = w === 'reboot' ? (h) => (h === 12 ? 0 : h) : o.on ? (h) => (h < 12 ? h + 12 : h) : (h) => (h === 12 ? 0 : h >= 6 && h < 12 ? h + 12 : h);
+	if (T.length) { const a = H(T[0], nt); if (T.length > 1) { const b = T[1], e = H(b, (h) => (a >= 12 && h > T[0].h && h < 12 && (T[0].h < 12) ? h + 12 : h === 12 && a >= 12 && a < 24 ? 0 : h)); o.from = F(a, T[0]); o.to = F(e, b); if (o.from === o.to) delete o.to; } else if (w !== 'reboot' && /恢复|再开|开启|打开|能上/.test(z.slice(T[0].at)) && !/断|停|关|不/.test(z.slice(T[0].at))) o.to = F(H(T[0], (h) => h), T[0]); else o.from = F(a, T[0]); }
+	const D = (c) => ({ 日: 7, 天: 7 }[c] || KG_DG[c]); let x;
+	if (/周末|双休/.test(z)) o.d = [6, 7]; else if (/工作日|平日|上学(?:日|的?时候)/.test(z)) o.d = [1, 2, 3, 4, 5]; else if ((x = /(?:周|星期)([一二三四五六日天])(?:到|至|-)(?:周|星期)?([一二三四五六日天])/.exec(z))) { const a = D(x[1]), b = D(x[2]); o.d = [1, 2, 3, 4, 5, 6, 7].filter((k) => (a <= b ? k >= a && k <= b : k >= a || k <= b)); }
+	else { const l = new Set(); z.replace(/(?:周|星期)([一二三四五六日天])((?:[、,和跟]?(?:周|星期)?[一二三四五六日天](?![点十\d]))*)/g, (_, a, b) => { l.add(D(a)); for (const c of b) if (/[一二三四五六日天]/.test(c)) l.add(D(c)); return ''; }); if (l.size) o.d = [...l].sort(); else if (/每[天日晚早]|天天/.test(z)) o.d = [1, 2, 3, 4, 5, 6, 7]; }
+	return o;
+}
 function kgEasy(text, ctx) {
-	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null;
+	if ((ctx.taught || []).length && kgTaught(text, ctx)) return null; { const f = kgForm(kgNorm(text), ctx); if (f) { const a = {}; for (const k in f) if (f[k] !== undefined) a[k] = f[k]; return { st: 'do', acts: [Object.assign(a, { k: KG_I[f.i].k })], alts: [] }; } }
 	const s = kgNorm(text).replace(/\s+/g, '').replace(/识别/g, '认').replace(/别人/g, '有人'); if (!s || s.length > 60) return null; const D = (i, x) => ({ st: 'do', acts: [Object.assign({ i, k: KG_I[i].k }, x || {})], alts: [] });
 	const ly = kgLay(text, ctx); if (ly) return ly;
 	if (KG_QR.test(s) && KG_QRV.test(s) && !KG_QRN.test(s) && s.length < 24) return D('qr');
@@ -816,7 +863,7 @@ function kgEasy(text, ctx) {
 }
 function kgParse(text, ctx) { const C = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}), r = kgGate(text, C, kgParse0(text, C)); if (r.acts.length > 1 && !r.taught) r.acts = r.acts.filter((a, i, l) => l.findIndex((b) => JSON.stringify(b) === JSON.stringify(a)) === i); return r; }
 function kgParse0(text, ctx) {
-	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx) || kgMix(text, ctx); if (E) return E; const R = kgRules(text, ctx); if ((!KG_M && !KG_NEW) || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
+	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx) || kgMix(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (R.acts.some((a) => /^(?:split|wifiset|guestset)$/.test(a.i)) && /^(?:do|pick|ask)$/.test(R.st)) return R; if ((!KG_M && !KG_NEW) || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
 	let s = kgNorm(text); if (s.length > 200 || !s.replace(/[?,.\s]/g, '')) return R; if (R.fixed) s = kgSound(s);
 	// 好几句话里每句都是一件事的，规则已经拆开了；没拆开的整句交给小模型
 	const R2 = KG_NEW && kgRules(text, ctx), old = KG_M ? kgSmart(s, ctx, R) : R; return KG_NEW ? kgAgree(old, KG_NEW(s, ctx, R2)) : old;

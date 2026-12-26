@@ -8,7 +8,7 @@ const KY_MOON = '<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path
 const KY = { l: [], fn: {}, fi: 0, did: [], hist: [], last: null, pend: null, cfg: { say: [], first: true, ai: true, cmds: {} }, img: '', devs: [], groups: [], busy: false, stop: false, at: 0, home: null, todo: null, redo: null, note: [] };
 const kyFar = () => Math.floor(Date.now() / 1000) + 10 * 365 * 86400;
 // 这件事要哪个权限（跟路由器 FAM_GROUPS 一样；没写的谁都能看）
-const KY_PM = { subadd: 'owner', subed: 'owner', subuse: 'owner', devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent' };
+const KY_PM = { subadd: 'owner', subed: 'owner', subuse: 'owner', devuse: 'usage', guestpw: 'net', guest: 'net', unguest: 'net', speed: 'speed', delay: 'node', best: 'node', tonode: 'node', conns: 'node', pause: 'parent', resume: 'parent', limit: 'parent', unlimit: 'parent', bypass: 'parent', unbypass: 'parent', rename: 'parent', mode: 'proxy', dns: 'proxy', sub: 'proxy', pxre: 'proxy', pxoff: 'proxy', pxon: 'proxy', ledoff: 'owner', ledon: 'owner', reboot: 'sys', cmd: 'owner', plan: 'parent', split: 'proxy', wifiset: 'net', guestset: 'net', sched: 'owner' };
 const KY_PN = { usage: '上网统计', net: '完全控制', speed: '测速', node: '切换节点', parent: '家长控制', proxy: '代理设置', sys: '系统操作' };
 const kyCan = (i) => !KY_PM[i] || canPerm(KY_PM[i]);
 const kyAi = () => axOwn() && KY.cfg.ai !== false && !!(AX.d && AX.d.cur); // 听不懂的有没有 AI 可以交

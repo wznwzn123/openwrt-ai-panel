@@ -417,7 +417,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 		if (ANDROID && isTyping(document.activeElement)) { document.activeElement.blur(); back(); return; }
 		const ms = $$('.modal:not(.closing)'), m = ms[ms.length - 1];
 		if (m) {
-			if (m.dataset.lock) { back(); return; }
+			if (m.dataset.lock) { if (m._pop) m._pop(); back(); return; } // 锁住的不关；在里面那一页就退回上一页
 			m.dataset.hgone = 1; // 这一步已经退掉了，关的时候不用再退
 			m.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 			if (m.isConnected && !m.classList.contains('closing')) { m.dataset.hgone = ''; back(); } // 点背景关不掉的（比如正在保存）

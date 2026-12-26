@@ -36,7 +36,7 @@ async function kyFix(b0, a, from) {
 }
 
 /* ---- 听到一句话 ---- */
-const KY_PT = { main: '首页', proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
+const KY_PT = { main: '首页', proxy: '节点', conn: '连接', dev: '设备', usage: '上网统计', traf: '流量统计', home: '概览', wifi: 'Wi-Fi', wd: '断线记录', me: '我的主页', subs: '订阅', speed: '测速', ndiag: '网络诊断', black: '不走代理', svcsw: '常用服务', more: '系统操作', openapi: '开放 API', oaf: '应用过滤', auto: '特色功能', split: '分流', store: '软件中心', apps: '应用管理', fwup: '固件升级', wan: '上网设置', pf: '端口转发', lanset: '局域网设置', slog: '系统日志', log: '代理日志', proc: '进程', mon: '实时监控', rules: '规则', cfg: '配置文件', ow: '覆写', set: '插件设置', aic: 'AI 助手', term: '终端', files: '文件管理', wisp: '无线中继' };
 const kyPage = (p) => (canPage(p) ? kyGo('打开「' + (KY_PT[p] || '对应页面') + '」', p) : null);
 const KY_SAY = {
 	doing: ['在看着你家的网', '等你说话'], night: ['晚安，网我看着'], morning: ['早，今天的网也正常就好'], love: ['我也喜欢你家的网，一直不断线的那种'], cute: ['谢谢，我记住这句了'], age: ['2026 年 12 月 24 日凌晨写出来的，刚出生'], where: ['住在你这台手机的面板里'], who: ['路由器面板的开发者做的'],
@@ -44,7 +44,7 @@ const KY_SAY = {
 };
 const kyPickS = (l) => l[Math.floor(Math.random() * l.length)];
 function kyHelp(b) {
-	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'subadd', 'reboot']], ['改面板', ['lay', 'look']]];
+	const G = [['查看', ['who', 'devs', 'traf', 'stat', 'outage', 'guestpw', 'subinfo', 'hw', 'devuse']], ['测和查', ['speed', 'delay', 'site', 'slow', 'nosite']], ['查资料', ['weather', 'news', 'wiki', 'qr']], ['做', ['pause', 'resume', 'limit', 'best', 'tonode', 'mode', 'guest', 'ledoff', 'sub', 'subadd', 'split', 'plan', 'sched', 'wifiset', 'reboot']], ['改面板', ['lay', 'look']]];
 	kyTx(b, '点按一句开始 换种说法也可以'); G.forEach(([t, l]) => { const x = l.filter(kyCan); if (x.length) { kyAdd(b, axEl('kyh', esc(t))); kyChips(b, x.map((i) => { const s = KG_I[i].x[i === 'site' ? 1 : 0]; return kySayB(s, s); })); } });
 	kyAdd(b, axEl('kyh', '可撤销')); kyTx(b, '说「撤回」「再加半小时」「不对，是电视」改上一件；说「以后我说睡觉了就关灯」教她新的');
 }
@@ -53,14 +53,15 @@ const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.lengt
 // 说一句。回 false = 交给 AI
 async function kyHear(text) {
 	await kyLoad(); const sb = sbHear(text); if (sb) { kyMe(sb.t); kyRun([{ i: sb.i }]); return true; } // 带着订阅地址的：不交给 AI，对话里不显示地址（42-kysub.js）
-	const r = kgParse(text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
+	const p0 = kfPw(text), raw = text; if (p0) text = p0.t; // 带着密码的：对话里显示「密码已隐藏」，听的是去掉密码的那句，也不交给 AI（42-kyform.js）
+	const r = kgParse(p0 ? p0.rest : text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
 		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
 	}
 	const heard = /^(?:do|pick|ask)$/.test(r.st);
 	// 接了 AI：听不懂的、要分析的、闲聊、别的事交给 AI；常用的她直接做
-	if (ai && (KY.cfg.first === false ? !/^(?:undo|stop|teach|save|forget|care)$/.test(a.i || '') : (!heard && !r.two) || /^(?:slow|down|nosite|web|chat|cant|later)$/.test(a.i))) return false;
+	kfFill(raw, r.acts); if (ai && !p0 && (KY.cfg.first === false ? !/^(?:undo|stop|teach|save|forget|care)$/.test(a.i || '') : (!heard && !r.two) || /^(?:slow|down|nosite|web|chat|cant|later)$/.test(a.i))) return false;
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
@@ -68,6 +69,7 @@ async function kyHear(text) {
 	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
 	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
+	if (KF_RE.test(a.i) && r.acts.length === 1 && KF_Q.test(text)) { kyMeta(b, a, I, text); return true; } // 是在问，不直接弹表单
 	// 一句话里有没做的也要说：没听懂的那截、要到那一页自己做的
 	const rest = () => { r.acts.forEach((x) => { if (x.miss) kyTx(kyRow(), '未找到「' + x.miss + '」 换个名字再说一次'); }); if (r.left) kyTx(kyRow(), '「' + r.left + '」没听懂 换个说法再说一次'); r.acts.filter((x) => !KY_DO[x.i] && KG_I[x.i] && KG_I[x.i].k === 'p').forEach((x) => { const q = kyRow(); kyTx(q, '「' + KG_I[x.i].n + '」要到那一页做'); kyChips(q, [kyPage(x.p || KG_I[x.i].p)]); }); };
 	if (r.acts.every((x) => KY_DO[x.i])) { kyRun(r.acts, b).then(rest); return true; }
@@ -109,8 +111,9 @@ async function kyMeta(b, a, I, text) {
 	}
 	// 要自己去那一页做的
 	if (a.i === 'plan' && (a.dev || []).length === 1 && kyCan('plan')) { kyTx(b, '给「' + kyN(a.dev[0]) + '」设能上网的时间'); return kyChips(b, [['打开上网计划', () => planSheet(kyDev(a.dev[0])), 1]]); }
+	if (KF_RE.test(a.i)) { const p = a.p || I.p; kyTx(b, '在「' + (KY_PT[p] || '面板') + '」里，也可以直接跟我说，比如「' + I.x[0] + '」'); return kyChips(b, [kyPage(p), kyCan(a.i) ? [I.n, () => kyRun([a])] : null]); }
 	const p = a.p || I.p; if (a.i === 'go' && p) { if (!canPage(p)) return kyTx(b, '主账号未开放这个页面'); kyTx(b, '打开「' + (KY_PT[p] || '对应页面') + '」'); setTimeout(() => go(p), 350); return; }
-	kyTx(b, { wifipw: 'Wi-Fi 的名字和密码在这里看和改', app: '不让用某个 App 在应用过滤里设', plan: '上网时间在设备页里设', sched: '定时的在特色功能里设', upd: '更新在这里看', off: '关机请在这里操作 关机后需要重新插拔电源才能开机' }[a.i] || '这个要到那一页做'); kyChips(b, [kyPage(p)]);
+	kyTx(b, { wifipw: 'Wi-Fi 的名字和密码在这里看和改', app: '不让用某个 App 在应用过滤里设', upd: '更新在这里看', off: '关机请在这里操作 关机后需要重新插拔电源才能开机' }[a.i] || '这个要到那一页做'); kyChips(b, [kyPage(p)]);
 }
 // 没听懂：最像的几句，加「教她这句」
 function kyLost(b, text, r) {
