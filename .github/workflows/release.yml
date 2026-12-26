@@ -9,6 +9,15 @@ on:
         description: 版本号（例如 v1.0.0）
         required: true
         default: v1.0.0
+      mode:
+        description: 怎么发。要整点发：先选「先存成草稿」，检查好以后再运行一次选「到点公开草稿」（到时间前 5 小时 45 分以内开；到点以前取消那次运行就不会发）
+        type: choice
+        options: [现在发布, 先存成草稿, 到点公开草稿]
+        default: 现在发布
+      at:
+        description: 到点公开的时间（只有「到点公开草稿」用；不填就用 cloud/golive.js 里的，例如 2027-01-01T00:00:00+08:00）
+        required: false
+        default: ''
       prerelease:
         description: 先发给尝鲜用户（标成「预发布」；正式用户收不到，觉得没问题再在 GitHub 上把「预发布」去掉，就变成正式版）
         type: boolean
@@ -23,6 +32,7 @@ permissions:
   attestations: write
 jobs:
   release:
+    if: ${{ inputs.mode != '到点公开草稿' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -80,10 +90,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           PRE: ${{ inputs.prerelease }}
+          DRAFT: ${{ inputs.mode == '先存成草稿' }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          if [ "$DRAFT" = true ]; then
+            [ "$PRE" = true ] && { echo "::error::存草稿时不要勾「先发给尝鲜用户」"; exit 1; }
+            tools/draft-clean.sh "$VERSION" "hot-${VERSION#v}-0"
+          fi
           gh release create "$VERSION" dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig* dist/app-version.json \
             --target "$GITHUB_SHA" \
-            $([ "$PRE" = true ] && echo --prerelease) \
+            $([ "$PRE" = true ] && echo --prerelease) $([ "$DRAFT" = true ] && echo --draft) \
             --title "$VERSION：托管版 + 自建版 + 安卓 App" \
             --notes-file tools/release-notes.md
       # 6.0.1 起每个版本带一个 V0（正式版原样的热补丁，预发布 hot-版本-0）：后台「全部退回」「按台退回」能一直退回原样（用户 11/28）
@@ -93,27 +109,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           RELEASE_SIGN_KEY_V6: ${{ secrets.RELEASE_SIGN_KEY_V6 }}
+          DRAFT: ${{ inputs.mode == '先存成草稿' }}
         run: |
           B="${VERSION#v}"
           sh tools/hot.sh "$B" 0 "正式版原样"
           node tools/sign.mjs dist-hot/SHA256SUMS
           printf '正式版原样\n\n只给 v%s 的路由器，后台退回补丁时用。\n' "$B" > dist-hot/notes.md
-          gh release create "hot-$B-0" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "热补丁 hot-$B-0（正式版原样）" --notes-file dist-hot/notes.md
+          gh release create "hot-$B-0" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease $([ "$DRAFT" = true ] && echo --draft) --title "热补丁 hot-$B-0（正式版原样）" --notes-file dist-hot/notes.md
       # #115 多线路下载（用户 11/29）：发完让官网先拿一次这个版本的安装包和 V0，存进官网自己的存储（R2）。
       # 第一个用户不用等官网去 GitHub 拿；GitHub 挂了也能下。没拿到不要紧（用户第一次下载时官网会再拿）
+      # 存草稿时跳过：草稿没有公开的网址，零点公开以后再存
       - name: 官网先存一份
+        if: ${{ inputs.mode != '先存成草稿' }}
         continue-on-error: true
         env:
           HUB_URL: ${{ vars.HUB_URL }}
           VERSION: ${{ inputs.version }}
-        run: |
-          [ -n "$HUB_URL" ] || { echo "没设 HUB_URL，跳过"; exit 0; }
-          B="${VERSION#v}"
-          for f in dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig*; do
-            n=$(basename "$f")
-            curl -fsS -m 180 -o /dev/null "$HUB_URL/dl/t/$VERSION/$n" && echo "官网存好 $n" || echo "::warning::官网没拿到 $n（用户第一次下载时会再拿）"
-          done
-          for n in hot.tar.gz SHA256SUMS SHA256SUMS.sig2; do curl -fsS -m 120 -o /dev/null "$HUB_URL/dl/h/hot-$B-0/$n" || echo "::warning::官网没拿到 hot-$B-0/$n"; done
+        run: tools/hub-store.sh "$VERSION" $(cd dist && ls *.tar.gz SHA256SUMS SHA256SUMS.sig*)
       # 依赖清单（SBOM）：列出用到的所有第三方组件，跟安装包一起放进 Release；出错也不影响发布
       - name: 生成依赖清单（SBOM）
         continue-on-error: true
@@ -137,3 +149,29 @@ jobs:
       version: ${{ inputs.version }}
       release: true
     secrets: inherit
+  # 第 41 项（用户 12/26 定，1 月 1 日 00:00 整）：等到时间那一刻，公开草稿、把 main 快进到这个分支。说明在 tools/golive.sh
+  # 不用定时任务（schedule）：GitHub 的定时会晚几分钟到几十分钟
+  golive:
+    if: ${{ inputs.mode == '到点公开草稿' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 等到时间，公开草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          AT: ${{ inputs.at }}
+        run: |
+          if [ -z "$AT" ]; then AT=$(node --input-type=module -e "import { GO } from './cloud/golive.js'; if (GO.at) console.log(new Date(GO.at).toISOString())"); fi
+          [ -n "$AT" ] || { echo "::error::没有时间：填 at，或者写进 cloud/golive.js"; exit 1; }
+          tools/golive.sh "$VERSION" "hot-${VERSION#v}-0" "$AT" main "$GITHUB_SHA"
+      - name: 官网存一份
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HUB_URL: ${{ vars.HUB_URL }}
+          VERSION: ${{ inputs.version }}
+        run: tools/hub-store.sh "$VERSION"
