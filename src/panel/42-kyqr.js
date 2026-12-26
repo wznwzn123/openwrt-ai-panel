@@ -67,7 +67,7 @@ function qrCard(b, raw, f) {
 	else if (x.k === 'sub' || x.k === 'node') {
 		// 订阅和节点仅主账号可以看：里面有机场的钥匙
 		if (!own) return kyTx(b, x.k === 'sub' ? '这是订阅码 仅限主账号使用' : '这是节点码 仅限主账号使用');
-		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => editSub(null, { name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
+		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => subAddSheet({ name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
 		c = kyCard(b, [{ ok: 1, t: x.k === 'sub' ? '订阅码' : '单个节点', s: x.n || (x.k === 'sub' ? qrUrl(x.u).host : '') }], [add ? ['添加到订阅', add, 1] : null, ['复制', () => copyText(x.u || x.t)], ai]);
 		c.insertBefore(axEl('kyout', `<pre>${esc(x.u || x.t)}</pre>`), c.querySelector('.kybs')); if (x.k === 'node') kyTx(b, '这是单个节点 不是订阅 需要手动添加到配置文件');
 	} else if (x.k === 'url' || x.k === 'login') {

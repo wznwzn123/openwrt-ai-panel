@@ -129,6 +129,36 @@ $('subList').addEventListener('change', async (e) => {
 	try { await P('oc_sec', { op: 'edit', type: 'config_subscribe', sid: s.sid, values: { enabled: en.checked ? '1' : '0' } }); s.enabled = en.checked ? '1' : '0'; toast(en.checked ? '已启用（更新全部订阅时会包含它）' : '已停用'); }
 	catch (x) { en.checked = !en.checked; handleErr(x); }
 });
+/* 添加订阅 / 更换订阅地址（7.1.1 第 36 项）：两格，地址右边「粘贴」；没填、填错的那一格标红写原因。订阅页和かぐや 的对话用同一张。
+   x：{ ed 只换地址, name, url, note 一行说明, used 已有的名称, file 名称要当文件名（OpenClash）, adv 有没有「高级选项」, off 取消时叫 }；回 { name, url } 或 { adv, name, url }，取消回 null */
+function subForm(x) {
+	const fd = (id, h, ps) => `<div class="lqfd"><div class="lqfi">${h}${ps ? '<button type="button" class="lqps" data-ps>粘贴</button>' : ''}</div><div class="lqem"><span id="${id}E" role="alert"></span></div></div>`, clip = !!(navigator.clipboard && navigator.clipboard.readText);
+	return modal(`<div class="lqpg">${lqPgHtml({
+		ic: LQ_IC.link, nox: 1, t: x.ed ? '更换订阅地址' : '添加订阅', sub: x.ed ? x.name : null, body: `${x.ed ? '' : fd('sbN', `<input class="input" id="sbN" placeholder="名称" aria-label="名称" maxlength="40" autocomplete="off" value="${esc(x.name || '')}">`)}${fd('sbU', `<input class="input${clip ? ' ps' : ''}" id="sbU" placeholder="订阅地址" aria-label="订阅地址" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(x.url || '')}">`, clip)}
+			${x.note ? `<p class="muted sbcut">${esc(x.note)}</p>` : ''}${x.adv ? `<button type="button" class="lqrow" data-adv><span>高级选项</span>${mIc('<path d="M9.500 5.500L16 12l-6.500 6.500"/>')}</button>` : ''}`,
+		foot: `<button class="btn" type="button" data-no>取消</button><button class="btn primary" type="button" data-ok>${x.ed ? '更换' : '添加'}</button>`
+	})}</div>`, (m, close) => {
+		m.dataset.lock = '1'; m.querySelector('.lqpg').style.setProperty('--k', 'var(--text)'); const N = m.querySelector('#sbN'), U = m.querySelector('#sbU'); let auto = !x.name;
+		const err = (i, t) => { const f = i.closest('.lqfd'); f.classList.toggle('er', !!t); i.setAttribute('aria-invalid', !!t); if (t) { f.querySelector('.lqem span').textContent = t; lqShake(f.firstElementChild); } };
+		// 粘贴进来的可能是 clash:// 这种导入链接：换成里面的地址；没起名字的照网址先填一个
+		const addr = () => { err(U, ''); const q = qrKind(U.value); if (q.k === 'sub' && q.u !== U.value.trim()) { U.value = q.u; if (q.n && auto && N) N.value = q.n; } if (N && auto && !(q.k === 'sub' && q.n)) N.value = sbHost(U.value.trim()); if (N && N.value) err(N, ''); };
+		if (N) { N.oninput = () => { auto = !N.value; err(N, ''); }; N.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) U.focus(); }; } U.oninput = addr; if (x.url && !x.name) addr();
+		const ps = m.querySelector('[data-ps]'); if (ps) ps.onclick = async () => { try { const t = (await navigator.clipboard.readText()).trim(); if (!t) return U.focus(); U.value = t; addr(); } catch (e) { U.focus(); } };
+		const get = () => ({ name: N ? N.value.trim() : x.name || '', url: U.value.trim() });
+		m.querySelector('[data-no]').onclick = () => { if (x.off) x.off(get()); close(null); }; const ad = m.querySelector('[data-adv]'); if (ad) ad.onclick = () => close({ adv: 1, ...get() });
+		const go = () => {
+			const v = get(), a = N && (!v.name ? '请输入名称' : x.file && !/^[\w.\-\u4e00-\u9fff]+$/.test(v.name) ? '名称不支持空格和特殊符号' : (x.used || []).includes(v.name) ? '名称已存在' : ''), b = !v.url ? '请输入订阅地址' : /^https?:\/\/[^\s]+$/i.test(v.url) ? '' : '订阅地址必须以 http:// 或 https:// 开头';
+			if (N) err(N, a); err(U, b); if (a || b) return (a ? N : U).focus(); close(v);
+		};
+		m.querySelector('[data-ok]').onclick = go; U.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) go(); }; if (!matchMedia('(any-pointer:coarse)').matches) (N && !x.name ? N : U).focus({ preventScroll: true });
+	}, { cls: 'nar pgs' });
+}
+async function subAddSheet(pre) {
+	const st = await state(), used = (st.subs || []).map((s) => s.name), v = await subForm({ name: pre && pre.name, url: pre && pre.address, used, file: 1, adv: 1 }); if (!v) return;
+	if (v.adv) return editSub(null, { name: v.name, address: v.url });
+	toast('正在下载节点…'); const r = await P('oc_sec', { op: 'add', type: 'config_subscribe', values: { enabled: '1', name: v.name, address: v.url, sub_convert: '0' } }); S.state = null; loadSubs().catch(() => {});
+	await subUpdate([{ name: v.name, sid: r.sid }], { name: v.name }, null, '正在下载节点…', '已添加「' + v.name + '」');
+}
 async function editSub(s, pre) { // pre：先填好的（扫订阅码来的）
 	const sc = await schema('config-subscribe-edit');
 	const sec = sc.sections.find((x) => x.stype === 'config_subscribe');
@@ -168,7 +198,7 @@ document.addEventListener('click', async (e) => {
 		busy(p, async () => { const r = await P('age', { op: 'public', secret: v }); fill('config_age_public', r.public); toast('已计算公钥'); });
 	}
 });
-$('subAdd').onclick = () => editSub(null).catch(handleErr);
+$('subAdd').onclick = () => subAddSheet().catch(handleErr);
 $('subUpdAll').onclick = (e) => updateSubs(e.currentTarget);
 $('subAuto').onclick = async (e) => {
 	await busy(e.currentTarget, async () => {

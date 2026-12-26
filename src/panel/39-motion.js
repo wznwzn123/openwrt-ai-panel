@@ -75,7 +75,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		if (!b || e.touches.length !== 1 || matchMedia('(min-width:761px)').matches) return;
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
-		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest('.lqdl,.lqsl')) return; // 圆环、能滑着选的菜单：手指归它们
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
@@ -88,7 +88,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
 		box.classList.add('drag'); box.classList.remove('back');
-		box.style.transform = `translateY(${box.parentElement.dataset.typed ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
+		box.style.transform = `translateY(${box.parentElement.dataset.typed || box.parentElement._pop ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -96,7 +96,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		if (!m.dataset.typed && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
+		if (!m.dataset.typed && !m._pop && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
@@ -314,7 +314,7 @@ function mxOk(el) {
 	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
 	if (RM() || document.hidden) return false;
 	if (!el.closest('section.page.on, .modal:not(.closing) > .modalbox')) return false;
-	return !el.closest('[data-nomx], pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
+	return !el.closest('[data-nomx], .lqh, .lqgr, .lqhe, .lqdl, .lqnf, .lqnd, .lqndt, .lqcap, .lqpv, .lqmore, .lqft, .lqrow, .lqem, .lqtabs, pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
 }
 const mxCls = (el) => (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
 function mxKey(el) {

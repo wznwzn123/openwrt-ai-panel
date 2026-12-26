@@ -11,29 +11,8 @@ async function sbList(k) {
 }
 const sbHost = (u) => { try { const h = new URL(u).hostname; if (/^[\d.]+$|:/.test(h)) return ''; const p = h.split('.').filter((x) => !/^(?:www|sub|api|link|dash)$/.test(x)); return (p.length > 1 ? p[p.length - 2] : p[0] || '').replace(/[^\w-]/g, '').slice(0, 20); } catch (e) { return ''; } };
 // 表单。x：{ ed 更换哪个, name, url, on }；回 { name, url }，取消回 null
-function sbForm(k, x, used) {
-	return modal(`<div class="sheethead"><h3>${x.ed ? '更换订阅地址' : '添加订阅'}</h3></div>
-		<label class="lglabel" style="margin-top:0" for="sbN">名称</label>${x.ed ? `<div class="input sbro" id="sbN">${esc(x.name)}</div>` : `<input class="input" id="sbN" maxlength="40" autocomplete="off" value="${esc(x.name || '')}">`}
-		<label class="lglabel" for="sbU">订阅地址</label><input class="input" id="sbU" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${esc(x.url || '')}">
-		${x.ed && x.on ? `<p class="muted sbcut">${esc(SB_CUT)}</p>` : ''}
-		<div class="btngrid" style="margin:18px 0 0"><button class="btn" type="button" data-v="false">取消</button><button class="btn primary" type="button" data-ok>${x.ed ? '更换' : '添加'}</button></div>`, (m, close) => {
-		m.dataset.lock = '1'; const N = m.querySelector('#sbN'), U = m.querySelector('#sbU'), ok = m.querySelector('[data-ok]'); let auto = !x.name;
-		if (!x.ed) N.oninput = () => { auto = !N.value; };
-		// 粘贴进来的可能是 clash:// 这种导入链接：换成里面的地址；没起名字的照网址先填一个
-		U.oninput = () => { const q = qrKind(U.value); if (q.k === 'sub' && q.u !== U.value.trim()) { U.value = q.u; if (q.n && auto && !x.ed) N.value = q.n; } if (!x.ed && auto && !(q.k === 'sub' && q.n)) N.value = sbHost(U.value.trim()); };
-		if (x.url && !x.name) U.oninput();
-		m.querySelector('[data-v="false"]').addEventListener('click', () => { const n = x.ed ? '' : N.value.trim(), u = U.value.trim(); SB.d = u || (n && n !== x.name) ? { ed: x.ed, id: x.id, name: x.ed ? x.name : n, url: u, on: x.on, u0: x.u0 } : null; }); // 不小心点了取消：留着给「继续填写」，只在这个页面的内存里
-		U.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) ok.click(); };
-		ok.onclick = () => busy(ok, async () => {
-			const name = x.ed ? x.name : N.value.trim(), url = U.value.trim();
-			if (!name) throw new Error('请输入名称'); if (!url) throw new Error('请输入订阅地址'); if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('订阅地址必须以 http:// 或 https:// 开头');
-			if (!x.ed && k === 'oc' && !/^[\w.\-\u4e00-\u9fff]+$/.test(name)) throw new Error('名称不支持空格和特殊符号'); // 名称就是配置文件的文件名
-			if (!x.ed && used.includes(name)) throw new Error('名称已存在');
-			close({ name, url });
-		});
-		if (!matchMedia('(any-pointer:coarse)').matches) (x.ed || x.name ? U : N).focus();
-	});
-}
+// 表单用 34-subs.js 的 subForm。不小心点了取消：填过的留着给「继续填写」，只在这个页面的内存里
+const sbForm = (k, x, used) => subForm({ ed: x.ed, name: x.name, url: x.url, note: x.ed && x.on ? SB_CUT : '', used, file: k === 'oc', off: (v) => { const n = x.ed ? '' : v.name, u = v.url; SB.d = u || (n && n !== x.name) ? { ed: x.ed, id: x.id, name: x.ed ? x.name : n, url: u, on: x.on, u0: x.u0 } : null; } });
 // 存、下载、等结果。x 多了 id
 async function sbGet(k, x) {
 	if (k === 'nk') { if (!x.id || x.url) x.id = (await P('nk_sub_save', { id: x.id, name: x.name, url: x.url || undefined, ua: x.id ? undefined : 'clash.meta' })).id; await P('nk_sub_update', { id: x.id }); }

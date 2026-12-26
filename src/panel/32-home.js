@@ -626,7 +626,7 @@ $('dock').onclick = async (e) => {
 
 
 /* ---------- 6.0 第 79 项：快捷操作里换节点 ----------
- * 快捷操作最下面：一个策略组的节点和延迟，点一下就换（跟节点页一样：没测过的先测，测不通先问）。
+ * 7.1.1：快捷操作最下面只有一行「切换节点」写着当前节点，点了弹出节点列表（没测过的先测，测不通先问）。
  * 能自己选看哪个策略组，点星号把常用节点放到最前面（每台手机各自记）。手动换过的 10 分钟内节点自动切换不会把它换走。
  * 家人没有「切换节点」权限就不显示；不是 OpenClash / Nikki 的说清楚怎么换。 */
 const QN = { g: null, groups: [] };
@@ -635,59 +635,54 @@ async function quickNodes(box, close) {
 	if (!box || !canPerm('node')) return;
 	const a = pxAct();
 	if (!a) return;
-	if (a.kind === 'other') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><button class="btn" data-qo style="width:100%">切换 ${esc(a.name)} 的节点</button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
+	if (a.kind === 'other') { box.innerHTML = `<button class="lqrow qnow" data-qo><i>${mIc(LQ_IC.node)}</i><span>切换节点</span><em class="ell">${esc(a.name)}</em></button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
 	if (a.kind !== 'clash') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(a.name)} 的节点请在原版页面中切换</p>`; return; }
-	box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><div class="muted" style="font-size:13px">读取中…</div>';
-	try { QN.groups = ((await P('groups')).groups || []).filter((g) => g.type === 'Selector' && g.nodes.some((n) => !n.group)); } catch (e) { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(e.message)}</p>`; return; }
-	if (!QN.groups.length) { box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">没有可手动切换的策略组 请确认 OpenClash 正在运行</p>'; return; }
-	const want = store.get('rp_qgrp') || (ASW.st && ASW.st.group);
-	QN.g = QN.groups.find((g) => g.name === want) || QN.groups[0];
-	qnRender(box);
-	qnAuto(box);
+	// 一行：写着当前节点，点了弹出 nodeSheet
+	const draw = (now, why) => { box.innerHTML = `<button class="lqrow qnow" data-qo${why ? ' disabled' : ''}><i>${mIc(LQ_IC.node)}</i><span>切换节点</span><em class="ell" data-qnow>${esc(now)}</em></button>${why ? `<p class="muted" style="font-size:13px;margin:8px 2px 0">${esc(why)}</p>` : ''}`; };
+	draw(QN.g && QN.g.now ? QN.g.now : '…');
+	const go = async () => { if (!QN.g) await ndLoad(); if (!QN.g) throw new Error('没有可手动切换的策略组 请确认 OpenClash 正在运行'); nodeSheet(); };
+	box.onclick = (e) => { if (e.target.closest('[data-qo]')) go().catch(handleErr); };
+	try { await ndLoad(); if (box.isConnected) { if (QN.g) lqTxt(box.querySelector('[data-qnow]'), QN.g.now || '—'); else draw('', '没有可手动切换的策略组 请确认 OpenClash 正在运行'); } } catch (e) { if (box.isConnected) draw('', e.message); }
 }
-// 快捷操作里的节点：打开、换一组都测正在看的这一组（6.1，用户 11/30 23:54「快捷栏里面的节点也要测」；跟节点页一样 5 秒内不重复，节点页能关）
-async function qnAuto(box) {
-	if (await pxAutoTest([QN.g], box.querySelector('[data-qt]')) && box.isConnected) { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === QN.g.name) || QN.groups[0]; qnRender(box); }
-}
-function qnRender(box) {
-	const g = QN.g, fav = qnFav()[g.name] || [];
-	const nodes = g.nodes.filter((n) => !n.group);
-	const list = [...fav.map((f) => nodes.find((n) => n.name === f)).filter(Boolean), ...nodes.filter((n) => !fav.includes(n.name))];
-	box.innerHTML = `<div class="sectitle"><b>切换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测速</button></span></div>
-		<div class="mlist qnodes">${list.map((n) => `<div class="qnrow${n.name === g.now ? ' cur' : ''}"><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button><button class="qnn" data-qn="${esc(n.name)}"><b>${esc(n.name)}</b>${n.name === g.now ? '<span class="pill blue">正在使用</span>' : delayPill(n.delay)}</button></div>`).join('')}</div>`;
-	box.onclick = async (e) => {
-		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');
-		if (gb) {
-			const v = await moreSheet({ t: '选择策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在使用 ' + (x.now || '—') })) }]);
-			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); qnAuto(box); }
-			return;
-		}
-		if (tb) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === g.name) || QN.groups[0]; qnRender(box); }, '测速中');
-		if (sb) {
-			const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs;
-			f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
-			// #130 星标：点亮时弹一下撒点，换了位置的节点从原来的地方滑过去（39-motion.js）
-			const fl = flipRows(box.querySelector('.qnodes'), '.qnrow', (r) => r.querySelector('[data-qs]').dataset.qs);
-			store.set('rp_qfav', JSON.stringify(f)); qnRender(box);
-			fl(box.querySelector('.qnodes'));
-			if (!l.includes(n)) starPop([...box.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n));
-			return;
-		}
-		if (nb) {
-			const n = g.nodes.find((x) => x.name === nb.dataset.qn);
-			if (!n || n.name === g.now) return;
-			await busy(nb, async () => {
-				if (!(n.delay > 0)) {
-					const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
-					if (c.ok) n.delay = c.delay;
-					else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开`, '仍然切换', true))) return;
+/* 切换节点（7.1.1 第 36 项）：快捷里只留一行，点了弹出这张（用户 12/26 定）。每行：地区、名字、延迟、信号格，正在用的画勾，星标的排前面 */
+const ND_RG = [['港', /🇭🇰|香港|港|hong ?kong|\bHKG?\b/i], ['台', /🇹🇼|台湾|台灣|台北|taiwan|\bTWN?\b/i], ['日', /🇯🇵|日本|东京|東京|大阪|japan|tokyo|osaka|\bJPN?\b/i], ['新', /🇸🇬|新加坡|狮城|singapore|\bSGP?\b/i], ['韩', /🇰🇷|韩国|韓國|首尔|korea|seoul|\bKRO?R?\b/i], ['美', /🇺🇸|美国|美國|洛杉矶|圣何塞|西雅图|纽约|united ?states|america|los ?angeles|\bUSA?\b/i], ['英', /🇬🇧|英国|英國|伦敦|london|britain|\b(?:UK|GB)\b/i], ['德', /🇩🇪|德国|德國|法兰克福|germany|frankfurt|\bDE\b/i], ['法', /🇫🇷|法国|法國|巴黎|france|paris|\bFR\b/i], ['荷', /🇳🇱|荷兰|荷蘭|阿姆斯特丹|netherlands|\bNL\b/i], ['加', /🇨🇦|加拿大|canada|\bCA\b/i], ['澳', /🇦🇺|澳大利亚|澳洲|悉尼|australia|sydney|\bAU\b/i], ['俄', /🇷🇺|俄罗斯|俄羅斯|莫斯科|russia|\bRU\b/i], ['印', /🇮🇳|印度(?!尼)|孟买|india|\bIN\b/i], ['土', /🇹🇷|土耳其|turkey|\bTR\b/i], ['马', /🇲🇾|马来西亚|malaysia|\bMY\b/i], ['泰', /🇹🇭|泰国|曼谷|thailand|\bTH\b/i], ['越', /🇻🇳|越南|vietnam|\bVN\b/i], ['菲', /🇵🇭|菲律宾|philippines|\bPH\b/i], ['澳', /🇲🇴|澳门|macao|macau|\bMO\b/i]];
+const ndRg = (n) => { const s = String(n).replace(/_/g, ' '), r = ND_RG.find((x) => x[1].test(s)); if (r) return r[0]; const c = /[A-Za-z0-9\u4e00-\u9fff]/.exec(s); return c ? c[0].toUpperCase() : '·'; };
+const ndBar = (d) => `<span class="lqbar${d > 150 ? ' y' : ''}" aria-hidden="true">${[1e9, 80, 60].map((q, i) => `<u${d > 0 && d < q && !(i && d > 150) ? ' class="a"' : ''}></u>`).join('')}</span>`, qnMs = (d) => (d == null ? '未测' : d === 0 ? '超时' : d + ' ms');
+const ndLoad = async () => { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); const w = QN.g ? QN.g.name : store.get('rp_qgrp') || (ASW.st && ASW.st.group); QN.g = QN.groups.find((x) => x.name === w) || QN.groups[0]; return QN.g; };
+function ndSorted(g) { const fav = qnFav()[g.name] || [], ns = g.nodes.filter((n) => !n.group); return [fav, [...fav.map((f) => ns.find((n) => n.name === f)).filter(Boolean), ...ns.filter((n) => !fav.includes(n.name))]]; }
+function nodeSheet() {
+	const g0 = QN.g; if (!g0) return;
+	return lqSheet({
+		ic: LQ_IC.node, t: '切换节点', sub: '正在使用 ' + (g0.now || '—'), body: `<div class="lqndt">${QN.groups.length > 1 ? `<button class="lqrow" data-qg><span>策略组</span><em class="ell">${esc(g0.name)}</em></button>` : ''}<button class="btn sm" data-qt>测速</button></div><div class="lqnd" role="listbox" aria-label="节点"></div>`,
+		on(el, done, m) {
+			const L = el.querySelector('.lqnd'), tb = el.querySelector('[data-qt]'); let sw = false;
+			const row = (n, g, fav) => `<div class="lqnr${n.name === g.now ? ' sel' : ''}" data-r="${esc(n.name)}"><button class="lqnn" data-qn="${esc(n.name)}" role="option" aria-selected="${n.name === g.now}"><i class="nb">${esc(ndRg(n.name))}</i><b class="ell">${esc(n.name)}</b><em>${qnMs(n.delay)}</em>${ndBar(n.delay)}${mIc(LQ_IC.ck).replace('<svg', '<svg class="ck"')}</button><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button></div>`;
+			const draw = () => { const g = QN.g, [fav, l] = ndSorted(g); L.innerHTML = l.map((n) => row(n, g, fav)).join(''); lqTxt(el.querySelector('[data-lqs]'), '正在使用 ' + (g.now || '—')); const e = el.querySelector('[data-qg] em'); if (e) lqTxt(e, g.name); };
+			// 露半行：看得出还能滑
+			const fit = () => { const n = L.children.length, h = L.firstElementChild ? L.firstElementChild.offsetHeight || 50 : 50, x = Math.min(n * h, innerHeight < 500 ? innerHeight - 186 : innerHeight * .7 - 150, 424); L.style.maxHeight = (x < n * h - 1 ? Math.max(1.5, Math.floor(x / h - .5) + .5) * h : n * h) + 'px'; };
+			draw(); fit(); const s = L.querySelector('.sel'); if (s && s.offsetTop > L.clientHeight - 60) L.scrollTop = s.offsetTop - L.clientHeight / 2;
+			const re = async () => { const y = L.scrollTop; await ndLoad(); draw(); L.scrollTop = y; };
+			(async () => { if (await pxAutoTest([QN.g], tb) && el.isConnected) await re().catch(() => {}); })();
+			el.addEventListener('click', async (e) => {
+				const gb = e.target.closest('[data-qg]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]'), g = QN.g;
+				if (e.target.closest('[data-qt]')) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await re(); }, '测速中');
+				if (gb) {
+					const v = await moreSheet({ t: '选择策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: x.name === g.name ? LQ_IC.ck : '<circle cx="12" cy="12" r="8.5"/>', t: x.name, sub: '正在使用 ' + (x.now || '—') })) }]);
+					if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); draw(); fit(); L.scrollTop = 0; if (await pxAutoTest([QN.g], tb) && el.isConnected) await re().catch(() => {}); } return;
 				}
-				await tool('switch_proxy', { group: g.name, node: n.name });
-				g.now = n.name; ncStale(); qnRender(box);
-				toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? ' 10 分钟内不会自动切换' : ''));
-			}, false);
+				if (sb) {
+					const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs; f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
+					const fl = flipRows(L, '.lqnr', (r) => r.dataset.r); store.set('rp_qfav', JSON.stringify(f)); draw(); fl(L); if (!l.includes(n)) starPop([...L.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n)); return;
+				}
+				if (!nb || sw) return; const n = g.nodes.find((x) => x.name === nb.dataset.qn); if (!n) return; if (n.name === g.now) return done();
+				sw = true; const pick = (nm) => $$('.lqnr', L).forEach((x) => x.classList.toggle('sel', x.dataset.r === nm)); pick(n.name); lqBuzz(6);
+				try {
+					if (!(n.delay > 0)) { toast('正在测试节点…'); const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false })); if (c.ok) n.delay = c.delay; else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开`, '仍然切换', true))) { pick(g.now); toastHide(); return; } }
+					toast('正在切换…'); await tool('switch_proxy', { group: g.name, node: n.name }); g.now = n.name; ncStale(); $$('[data-qnow]').forEach((x) => lqTxt(x, n.name)); toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? ' 10 分钟内不会自动切换' : '')); if (el.isConnected) done();
+				} catch (er) { pick(g.now); toast(er.message || '切换失败', true); } finally { sw = false; }
+			});
 		}
-	};
+	}, { from: null });
 }
 
 function quickEdit(onDone) {

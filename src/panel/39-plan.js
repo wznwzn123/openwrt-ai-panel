@@ -37,64 +37,58 @@ function plOkNow(slots) {
 }
 // 随机 MAC（第一个字节第二位是 1）：手机的「私有地址」，换一个就不受计划限制
 const plRandMac = (mac) => /^[0-9a-f]([2367abef]):/.test(mac || '');
+/* 上网计划（7.1.1 第 36 项）：24 小时圈两头能拖、整段也能拖。用户 12/26 定：断网时段、可上网时段两种都能选，默认断网时段；
+   以前设的（可上网时段）照原样显示。已有时段以后不能换另一种，删除后再选 */
+const plTxt = (p) => (p.off && p.off.length ? p.off.map(plSlot).join('、') + ' 断网' : p.slots.map(plSlot).join('、')), plArg = (off, l) => (off ? { off: l } : l);
+function planPg(d) {
+	const name = d.name || d.ip || d.mac, PL = () => (PZ.devs[d.mac] || {}).plan, S = () => PZ.devs[d.mac] || {};
+	let off = !PL() || !!(PL().off && PL().off.length), i = 0;
+	const L = () => (PL() ? (off ? PL().off : PL().slots) || [] : []), M = (t) => lqMin(t) % 1440;
+	const top = () => { const e = S(), st = plState(e); return (st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}"><b>${esc(st)}</b></div>` : ''); }, rnd = plRandMac(d.mac) ? '<div class="notice w" style="margin-top:12px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : '';
+	const tabs = () => { const l = L(); return !l.length ? `<div class="lqch lqseg"><i class="sb" style="width:calc((100% - 6px)/2);opacity:1;transform:translateX(${off ? 0 : 100}%)"></i><button type="button" class="${off ? 'on' : ''}" data-md="1">断网时段</button><button type="button" class="${off ? '' : 'on'}" data-md="0">可上网时段</button></div>` : `<div class="lqtabs"><span class="muted">${off ? '断网时段' : '可上网时段'}</span>${l.map((s, k) => `<button type="button" class="chip${k === i ? ' on' : ''}" data-sl="${k}">${esc(plDays(s.d))} ${s.from}</button>`).join('')}${l.length < 8 ? `<button type="button" class="chip${i >= l.length ? ' on' : ''}" data-sl="${l.length}">＋ 添加时段</button>` : ''}</div>`; };
+	const foot = () => { const l = L(); return (i < l.length ? `<button class="btn" data-del>${l.length > 1 ? '删除时段' : '删除'}</button>` : '<button class="btn" data-lqc>取消</button>') + '<button class="btn primary" data-ok>保存</button>'; };
+	const more = () => (L().length ? `<div class="btngrid lqext"><button class="btn sm" data-ext="30">延长 30 分钟</button><button class="btn sm" data-ext="60">延长 1 小时</button></div>${L().length > 1 ? '<button class="btn danger lqall" data-delall>删除上网计划</button>' : ''}` : '');
+	return {
+		ic: LQ_IC.pl, t: '上网计划', k: 3, sub: name, body: `<div data-top>${top()}</div><div data-tabs>${tabs()}</div><div class="lqtwo">${lqDial('时段', 1)}<div>${lqNf([['断网', 'type="time" data-from', ''], ['恢复', 'type="time" data-to', '']])}<div class="lqwk" role="group" aria-label="星期">${PL_WD.map((w, k) => `<button type="button" data-wk="${k + 1}">${w}</button>`).join('')}</div></div></div><div data-more>${more()}</div>${rnd}`, foot: foot(),
+		on(el, done, m) {
+			let s = 1320, e = 420, dd = [1, 2, 3, 4, 5, 6, 7], sa, ea; const q = (x) => el.querySelector(x), len = () => ((e - s) % 1440 + 1440) % 1440 || 1440;
+			const near = (x, y) => x + (((y - x) % 360 + 540) % 360 - 180), fix = () => { sa = near(sa, s / 4); ea = near(ea, e / 4); while (ea <= sa) ea += 360; while (ea - sa > 360) ea -= 360; };
+			const N = lqFields(el, (k, t) => { const x = lqMin(t); if (x == null) return; if (x === (k ? s : e)) { N.l[k].classList.add('er'); N.l[k].querySelector('b').textContent = t; return; } if (k) e = x; else s = x; fix(); fill(); R.sync(); });
+			const fill = () => { N.ok(); N.time(0, lqHm(s)); N.time(1, lqHm(e)); }, wk = () => $$('.lqwk button', el).forEach((x) => { const o = dd.includes(+x.dataset.wk); x.classList.toggle('on', o); x.setAttribute('aria-pressed', o); });
+			const names = (now) => { const l = N.l.map((x) => x.querySelector('span')); [off ? '断网' : '开始', off ? '恢复' : '结束'].forEach((t, k) => (now ? (l[k].textContent = t) : lqTxt(l[k], t))); N.i[0].setAttribute('aria-label', off ? '断网时间' : '开始时间'); N.i[1].setAttribute('aria-label', off ? '恢复时间' : '结束时间'); };
+			const load = (first) => { const x = L()[i]; if (x) { s = M(x.from); e = M(x.to); dd = x.d.slice(); } else { s = off ? 1320 : 960; e = off ? 420 : 1260; dd = off ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5]; } sa = s / 4; ea = e / 4; while (ea <= sa) ea += 360; fill(); wk(); names(first); if (!first) R.sync(); }; sa = s / 4; ea = e / 4;
+			const R = lqRing(el, {
+				two: 1, ticks: Array.from({ length: 24 }, (_, x) => ({ a: x * 15, h: x % 6 === 0, t: x % 6 === 0 ? String(x) : '' })), get: () => { if (ea <= sa) ea += 360; return [sa, ea]; }, text: () => [lqDurS(len()), lqHm(s) + '–' + lqHm(e), len() % 60 ? 'md' : ''],
+				set: (a, w) => { const x = Math.round(((a % 360 + 360) % 360) * 4 / 15) * 15 % 1440, was = w ? e : s, ot = w ? s : e; if (Math.abs(((x - ot) % 1440 + 2160) % 1440 - 720) < 30) return false; if (w) e = x; else s = x; fix(); fill(); return was !== x; },
+				move: (a) => { const x = Math.round(a * 4 / 15) * 15; if (!x) return 0; s = ((s + x) % 1440 + 1440) % 1440; e = ((e + x) % 1440 + 1440) % 1440; fix(); fill(); lqBuzz(3); return x / 4; }, nudge: (k) => { const x = ((e + k * 15) % 1440 + 1440) % 1440; if (x === s) return; e = x; fix(); fill(); }
+			});
+			load(1); R.sync(1);
+			const set = async (args, msg) => { PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args }); if (msg) toast(msg); renderPz(); loadDev().catch(() => {}); };
+			const redo = () => { if (PL()) off = !!(PL().off && PL().off.length); i = Math.min(i, L().length); q('[data-top]').innerHTML = top(); q('[data-tabs]').innerHTML = tabs(); q('[data-more]').innerHTML = more(); q('.lqft').innerHTML = foot(); load(); };
+			// 改完以后现在就该断网：先说清楚会马上断网
+			const warn = async (l) => { const pn = S().pn, now = off ? plOkNow(l) : !plOkNow(l); return !(l.length && now && (!pn || pn.ok) && !(pn && pn.ext)) || confirmBox('保存上网计划', `${off ? '当前在断网时段内' : '当前不在可上网时段'} 保存后「${name}」立即断网`, '保存', true); };
+			const delAll = async (b) => { if (await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true)) busy(b, async () => { await set({ plan: null }, '已删除上网计划'); done(); }, false); };
+			el.addEventListener('click', async (ev) => {
+				const b = ev.target.closest('button'); if (!b || !el.contains(b)) return; const D = b.dataset, l = L().map((x) => ({ d: x.d, from: x.from, to: x.to }));
+				if (D.wk) { const x = +D.wk; dd = dd.includes(x) ? dd.filter((y) => y !== x) : [...dd, x].sort((a, c) => a - c); if (!dd.length) dd = [x]; lqBuzz(3); return wk(); }
+				if (D.md != null) { if (off === (D.md === '1')) return; off = D.md === '1'; const t = q('.lqseg'); t.querySelector('.sb').style.transform = `translateX(${off ? 0 : 100}%)`; $$('button', t).forEach((x) => x.classList.toggle('on', x === b)); return load(); }
+				if (D.sl != null) { i = +D.sl; $$('[data-sl]', el).forEach((x) => x.classList.toggle('on', x === b)); q('.lqft').innerHTML = foot(); return load(); }
+				if (D.ext) return busy(b, async () => { await set({ ext: +D.ext }, ''); const pn = S().pn; toast(pn && pn.at ? '已延长到 ' + plWhen(pn.at) : '已延长'); q('[data-top]').innerHTML = top(); }, false);
+				if (D.delall != null) return delAll(b);
+				if (D.del != null) { if (l.length < 2) return delAll(b); l.splice(i, 1); if (!(await warn(l))) return; return busy(b, async () => { await set({ plan: plArg(off, l) }, '已删除这个时段'); redo(); }, false).then(() => { i = 0; redo(); }); }
+				if (D.ok == null) return;
+				const er = N.l.findIndex((x) => x.classList.contains('er')); if (er >= 0) return N.bad(er);
+				const x = { d: dd.slice(), from: lqHm(s), to: !s && !e ? '24:00' : lqHm(e) }, fresh = i >= l.length, same = (y) => y.d.join() === x.d.join() && y.from === x.from && M(y.to) === M(x.to);
+				if (l.some((y, k) => k !== i && same(y))) return toast('时段已存在', true); if (!fresh && same(l[i])) return done(); if (fresh) l.push(x); else l[i] = x;
+				if (!(await warn(l))) return; const okb = q('[data-ok]'); busy(okb, async () => { await set({ plan: plArg(off, l) }, fresh ? '已添加 ' + plSlot(x) + (off ? ' 断网' : '') : '已保存'); done(); }, false);
+			});
+		}
+	};
+}
 function planSheet(d) {
 	if (!d.mac) return toast('无法读取设备的 MAC 地址 无法设置上网计划', true);
 	if (!canPerm('parent')) return toast('主账号未开放「家长控制」 不能设置上网计划', true);
-	const name = d.name || d.ip || d.mac;
-	let pick = [1, 2, 3, 4, 5];
-	const html = () => {
-		const e = PZ.devs[d.mac] || {}, slots = (e.plan && e.plan.slots) || [], st = plState(e);
-		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
-		${st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}" style="margin:0 0 10px"><b>${esc(st)}</b></div>` : ''}
-		${plRandMac(d.mac) ? '<div class="notice w" style="margin:0 0 10px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : ''}
-		<div class="subhd" style="margin-top:4px;border-top:0;padding-top:0">可上网时段</div>
-		${slots.map((s, i) => `<div class="plrow"><span>${esc(plSlot(s))}</span><button class="btn sm" data-pldel="${i}">删除</button></div>`).join('')}
-		<div class="plwk" role="group" aria-label="星期">${PL_WD.map((w, i) => `<button class="chip${pick.includes(i + 1) ? ' on' : ''}" data-wk="${i + 1}" aria-pressed="${pick.includes(i + 1)}">${w}</button>`).join('')}</div>
-		<div class="pzadd pladd"><input class="input" type="time" data-from value="16:00" aria-label="开始"><span class="muted">到</span><input class="input" type="time" data-to value="21:00" aria-label="结束"><button class="btn blue" data-pl="add">添加</button></div>
-		${slots.length ? `<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-pl="30">延长 30 分钟</button><button class="btn" data-pl="60">延长 1 小时</button></div>
-		<button class="btn danger" data-pl="del" style="width:100%;margin-top:8px">删除上网计划</button>` : ''}`;
-	};
-	modal(html(), (m) => {
-		const box = m.querySelector('.modalbox');
-		const redo = () => { const f = box.querySelector('[data-from]').value, t = box.querySelector('[data-to]').value; box.innerHTML = html(); box.querySelector('[data-from]').value = f; box.querySelector('[data-to]').value = t; };
-		const save = async (args, msg) => {
-			PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args });
-			redo(); if (msg) toast(msg); renderPz(); loadDev().catch(() => {});
-		};
-		box.addEventListener('click', async (ev) => {
-			const wk = ev.target.closest('[data-wk]');
-			if (wk) { const x = +wk.dataset.wk; pick = pick.includes(x) ? pick.filter((y) => y !== x) : [...pick, x].sort((a, b) => a - b); return redo(); }
-			const b = ev.target.closest('[data-pl],[data-pldel]'); if (!b) return;
-			const e = PZ.devs[d.mac] || {}, slots = ((e.plan && e.plan.slots) || []).slice(), k = b.dataset.pl;
-			// 改完以后现在不在能上网的时段里：先说清楚会马上断网
-			const warn = async (next) => !(next.length && !plOkNow(next) && (!e.pn || e.pn.ok) && !(e.pn && e.pn.ext)) || confirmBox('保存上网计划', `当前不在可上网时段 保存后「${name}」立即断网`, '保存', true);
-			if (b.dataset.pldel != null) {
-				slots.splice(+b.dataset.pldel, 1);
-				if (!slots.length) {
-					if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
-					return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
-				}
-				if (!(await warn(slots))) return;
-				return busy(b, () => save({ plan: slots }, '已删除这个时段'), false);
-			}
-			if (k === 'add') {
-				const from = box.querySelector('[data-from]').value, to = box.querySelector('[data-to]').value;
-				if (!pick.length) return toast('至少选择一天', true);
-				if (!from || !to || from === to) return toast('开始和结束时间不能相同', true);
-				const s = { d: pick.slice(), from, to };
-				if (slots.some((x) => x.d.join() === s.d.join() && x.from === from && x.to === to)) return toast('时段已存在', true);
-				if (slots.length >= 8) return toast('最多 8 个时段', true);
-				slots.push(s);
-				if (!(await warn(slots))) return;
-				return busy(b, () => save({ plan: slots }, '已添加 ' + plSlot(s)), false);
-			}
-			if (k === 'del') {
-				if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
-				return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
-			}
-			if (k === '30' || k === '60') return busy(b, async () => { await save({ ext: +k }, ''); const pn = (PZ.devs[d.mac] || {}).pn; toast(pn && pn.at ? '已延长到 ' + plWhen(pn.at) : '已延长'); }, false);
-		});
-	});
+	lqSheet(planPg(d));
 }
 // 推送「快到停网时间」点进来：问延长多久（推送上点的是哪个按钮，那个就是蓝色的）
 async function askExt(mac, min) {
@@ -127,9 +121,9 @@ async function askPlanCopy(mac, src) {
 	const e = PZ.devs[src], d = devices.find((x) => x.mac === mac) || { mac }, sd = devices.find((x) => x.mac === src) || {};
 	if (!e || !e.plan) return toast('原来的设备已没有上网计划');
 	const sn = sd.name || e.name || src;
-	if (!(await confirmBox('将上网计划用于这台设备', `把「${sn}」的上网计划（${e.plan.slots.map(plSlot).join('、')}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
+	if (!(await confirmBox('将上网计划用于这台设备', `把「${sn}」的上网计划（${plTxt(e.plan)}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
 	try {
-		PZ = await P('pause_set', { mac, name: d.name || sn, plan: e.plan.slots });
+		PZ = await P('pause_set', { mac, name: d.name || sn, plan: plArg(e.plan.off && e.plan.off.length, e.plan.off && e.plan.off.length ? e.plan.off : e.plan.slots) });
 		renderPz(); loadDev().catch(() => {}); toast('上网计划已包含这台设备');
 	} catch (x) { toast(x.message, true); }
 }

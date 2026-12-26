@@ -1568,6 +1568,51 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
 /* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */
 .sbro{display:flex;align-items:center;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbcut{margin:12px 0 0;white-space:pre-line;line-height:1.5}
+/* ---------- 7.1.1 第 36 项：一页页往里走的弹窗、圆环、格子（39-lqsheet.js；演示 弹窗-液态版.html） ---------- */
+:root{--lq1:#ff9500;--lq2:#2f7bff;--lq3:#6b5bff;--lq4:#23b455}:root.dark{--lq1:#ff9f0a;--lq2:#4c8dff;--lq3:#8577ff;--lq4:#30d158}
+.modal.pgs .modalbox{display:flex;flex-direction:column;padding:0!important;overflow:hidden}.modal.pgs.free .modalbox{width:min(420px,100%)}
+.lqpg{--pd:18px;position:relative;display:flex;flex-direction:column;flex:0 1 auto;min-height:0;width:100%;padding:20px var(--pd) 18px;background:var(--card);border-radius:inherit}:root.glass .lqpg{background:rgb(244,245,249)}:root.glass.dark .lqpg{background:rgb(32,33,39)}
+.lqpg.lqoff{display:none}.lqpg.lqabs{position:absolute;left:0;top:0;flex:none;pointer-events:none}.lqpg.lqgrow{flex:1 1 auto}.lqshade{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(0,0,0,.05),rgba(0,0,0,.14));pointer-events:none}
+:root.dark .lqshade{background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(0,0,0,.42))}
+.sheethead.lqh{flex:none;justify-content:flex-start;gap:12px;min-height:44px;margin:0}.lqh .dvic,.lqi{flex:none;width:44px;height:44px;border-radius:14px}.lqi{display:grid;place-items:center;background:var(--fill)}.lqi svg{width:22px;height:22px}.lqtx{flex:1;min-width:0}.lqtx h3{font-size:20px;line-height:27px;margin:0!important}.lqtx .muted{display:block;font-size:13px;line-height:18px}.lqh .btn{flex:none}.lqh .lqx{align-self:flex-start;margin:2px -2px 0 0}
+.lqbk{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;padding:0;border:0;background:var(--fill);color:var(--text);cursor:pointer;transition:transform .3s cubic-bezier(.3,1.5,.4,1)}.lqbk:active{transform:scale(.9)}.lqbk svg{width:21px;height:21px}
+.lqb{position:relative;isolation:isolate;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 calc(0px - var(--pd));padding:14px var(--pd) 2px}.lqb::-webkit-scrollbar{display:none}.lqb>.notice,.lqb>[data-top]>.notice{margin:0 0 10px}.lqb .subhd{margin-top:16px}
+.lqpg>.btngrid.lqft{flex:none;margin:16px 0 0;grid-template-columns:2fr 3fr;gap:10px}.lqpg>.lqft>.btn{min-height:50px;font-size:16px;padding:10px 6px}.lqpg>.lqft>.btn small{display:block;font-size:12.5px;font-weight:500;line-height:16px;opacity:.7}.lqpg>.lqft.one{grid-template-columns:1fr}.lqft .btn.danger{background:#e5342b;color:#fff}.lqft .btn.danger[data-clear]{background:var(--fill)}
+.lqnow{display:flex;align-items:center;justify-content:space-between;gap:10px}.lqnt{margin:12px 2px 0;font-size:12.5px;line-height:1.6;text-wrap:pretty}.lqp{margin:0 2px;font-size:15.5px;line-height:1.5}.lqp.s{margin-top:12px;font-size:14px;color:var(--muted)}
+.lqdls{margin-top:12px;border-radius:18px;background:var(--fill);padding:2px 15px}.lqdls div{display:flex;justify-content:space-between;gap:14px;min-height:42px;padding:9px 0;align-items:center;font-size:15px}.lqdls div+div{border-top:.5px solid var(--line)}.lqdls span{flex:none}.lqdls em{font-style:normal;color:var(--muted);font-size:14px;text-align:right;overflow-wrap:anywhere;min-width:0}
+/* 四格 */
+.lqgr{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lqgr.odd .lqtl:last-child{grid-column:1/-1}.lqtl{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;min-height:102px;min-width:0;padding:12px 14px;border:0;border-radius:21px;background:var(--fill);color:var(--text);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .32s cubic-bezier(.3,1.5,.4,1)}.lqtl:active{transform:scale(.955);transition-duration:.09s}
+.lqtl i{width:34px;height:34px;margin-left:-2px;border-radius:50%;display:grid;place-items:center;background:var(--fill);transition:background-color .3s,color .3s}.lqtl svg{width:19px;height:19px}.lqtl>span{display:block;max-width:100%}.lqtl b{display:block;font-weight:600;font-size:15px;line-height:20px}.lqtl small{display:block;font-size:13px;line-height:17px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.lqtl.on i{background:var(--k);color:#fff}.lqtl.on small{color:var(--text)}.lqtl.wn small{color:var(--warnt)}
+.modal.nar .lqls{margin:8px -10px 0;padding:0;overflow:visible}.modal.nar .lqls .mact{padding:4px 10px;min-height:50px}.modal.nar .lqls .mact i{background:none;width:26px;height:30px;color:inherit}.lqls .mact em{margin-left:auto;max-width:46%;font-style:normal;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}.lqls .mact>span{flex:none}.lqls .mact.danger{color:var(--dangert)}
+.mlist.lqsl,.mlist.lqsl .mact{touch-action:none}.modal.nar .modalbox{isolation:isolate}.lqhl{position:absolute;top:0;z-index:-1;border-radius:17px;background:var(--fill);pointer-events:none;transition:opacity .16s}
+/* 实时网速 */
+.lqhe{position:relative;height:86px;margin-bottom:9px;border-radius:21px;background:var(--fill);overflow:hidden;color:var(--lq2)}.lqhe svg{position:absolute;left:0;bottom:0;height:62px}.lqhe .ar{fill:url(#lqhg)}.lqhe .ln{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.lqhe .nu{position:absolute;left:14px;top:9px;color:var(--text);font-variant-numeric:tabular-nums}.lqhe .nu b{font-size:23px;line-height:28px;font-weight:650}.lqhe .nu span,.lqhe .td{display:inline-block;font-size:13px;color:var(--muted)}.lqhe .td{position:absolute;right:14px;top:16px;font-variant-numeric:tabular-nums}.lqhe .td b{color:var(--text);font-weight:600;margin-left:5px}
+/* 圆环 */
+.lqdl{position:relative;width:216px;height:216px;margin:2px auto 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline-offset:6px;border-radius:50%}.lqdl.hold{cursor:grabbing}.lqdl svg{width:100%;height:100%;overflow:visible}.lqdl .tk{fill:none;stroke:var(--fill);stroke-width:23;stroke-linecap:round}.lqdl .va{fill:none;stroke:var(--k);stroke-width:23;stroke-linecap:round}.lqdl .kn{fill:#fff;stroke:rgba(0,0,0,.1);stroke-width:1}.lqdl .ti{stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;opacity:.42}.lqdl .ti.h{opacity:.9;stroke-width:2.4}.lqdl text{fill:var(--muted);font-size:12.5px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.lqdl .dc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;font-variant-numeric:tabular-nums}.lqdl .dc b{font-size:28px;line-height:36px;font-weight:650;white-space:nowrap}.lqdl .dc b.xl{font-size:42px;line-height:44px}.lqdl .dc b.md{font-size:19px;line-height:30px}.lqdl .dc span{font-size:14px;line-height:19px;color:var(--muted);white-space:nowrap}.lqdl .du{position:absolute;left:0;right:0;bottom:21px;text-align:center;font-size:14px;font-weight:600;color:var(--k);pointer-events:none}.lqdl.arc{margin-bottom:-12px}
+/* 两格 */
+.lqnf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.lqnf label{display:block;position:relative;border-radius:16px;background:var(--fill);padding:7px 13px 8px;transition:box-shadow .2s;cursor:text}.lqnf label.on,.lqnf label:focus-within{box-shadow:inset 0 0 0 2px var(--k)}.lqnf label.er{box-shadow:inset 0 0 0 2px var(--danger)!important}.lqnf span{display:block;font-size:12.5px;line-height:17px;color:var(--muted)}.lqnf div{min-height:26px;display:flex;align-items:baseline;gap:5px}.lqnf div b{font-size:18px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.lqnf em{font-style:normal;font-size:13px;color:var(--muted);flex:none}
+.lqnf input{width:100%;min-width:0;height:26px;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;outline:0;font:inherit;font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.lqnf input::placeholder{color:var(--text);opacity:1}.lqnf input[type=time]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.lqch{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:12px;background:var(--fill);border-radius:16px;padding:3px;height:42px}.lqch button{position:relative;padding:0;border:0;background:none;border-radius:13px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer;transition:color .2s}.lqch button.on{color:var(--text)}.lqch .sb{position:absolute;top:3px;bottom:3px;left:3px;border-radius:13px;background:var(--card);box-shadow:0 1px 6px rgba(0,0,0,.14);opacity:0;transition:transform .42s cubic-bezier(.3,1.3,.4,1),opacity .2s}:root.dark .lqch .sb{background:#565a67}.lqseg{margin:0 0 12px}
+.lqwk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}.lqwk button{height:38px;padding:0;border:0;border-radius:13px;background:var(--fill);font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:background-color .25s,color .25s,transform .3s cubic-bezier(.3,1.5,.4,1)}.lqwk button:active{transform:scale(.9)}.lqwk button.on{background:var(--k);color:#fff}
+.lqtabs{display:flex;align-items:center;gap:6px;margin:0 calc(0px - var(--pd)) 10px;padding:0 var(--pd);overflow-x:auto;scrollbar-width:none}.lqtabs::-webkit-scrollbar{display:none}.lqtabs>*{flex:none;white-space:nowrap}.lqtabs .muted{font-size:13px;margin-right:2px}.lqtabs .chip{padding:7px 12px;font-size:13px}.lqtabs .chip.on{background:var(--k);color:#fff}.lqext{margin:12px 0 0}.lqext .btn{padding:10px 6px;font-size:14px}.lqall{width:100%;margin-top:8px}
+/* 名称和图标 */
+.lqpv{display:grid;place-items:center;height:78px}.lqpv .dvic{width:76px;height:76px;border-radius:24px}.lqpv .dvic svg{width:38px;height:38px;stroke-width:1.7}.lqcap{margin:8px 0 12px;text-align:center;font-size:13px;line-height:18px;color:var(--muted)}.lqig{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.lqig button{height:48px;padding:0;border:0;border-radius:15px;background:var(--fill);display:grid;place-items:center;color:var(--muted);cursor:pointer;transition:background-color .2s,color .2s,transform .3s cubic-bezier(.3,1.5,.4,1)}.lqig button:active{transform:scale(.88)}.lqig svg{width:22px;height:22px}.lqig button.on{background:var(--text);color:var(--card)}.lqb .input.lqin{height:54px;margin-top:12px;border-radius:18px;padding:0 17px;font-size:16px}
+/* 一行一个的入口、节点 */
+.lqrow{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 15px;border:0;border-radius:16px;background:var(--fill);color:var(--text);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s cubic-bezier(.3,1.5,.4,1)}.lqrow:active{transform:scale(.97)}.lqrow span{flex:none}.lqrow em{flex:1;min-width:0;text-align:right;font-style:normal;font-weight:500;font-size:14px;color:var(--muted)}.lqrow svg{flex:none;width:17px;height:17px;color:var(--muted)}.lqrow span+svg{margin-left:auto}.lqrow i svg{width:20px;height:20px;color:var(--text)}.lqrow i{display:grid}.qnow{margin-top:10px;min-height:52px}
+.lqndt{display:flex;align-items:center;gap:8px;margin-bottom:6px}.lqndt .btn{flex:none;min-height:44px;margin-left:auto}.lqndt .lqrow{flex:1;min-width:0;min-height:44px}.lqnd{margin:0 -10px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask:linear-gradient(#000 calc(100% - 24px),transparent);mask:linear-gradient(#000 calc(100% - 24px),transparent);padding-bottom:6px}.lqnd::-webkit-scrollbar{display:none}
+.lqnr{display:flex;align-items:center;border-radius:17px}.lqnn{flex:1;min-width:0;display:flex;align-items:center;gap:11px;height:50px;padding:0 0 0 10px;border:0;background:none;color:var(--text);font:inherit;font-size:16px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.lqnn b{flex:1;font-weight:500}.lqnn em{flex:none;font-style:normal;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}.lqnn .nb{flex:none;width:32px;height:32px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:13px;font-weight:600;font-style:normal;transition:background-color .25s,color .25s}.lqnr.sel .nb{background:var(--text);color:var(--card)}.lqnr.sel b{font-weight:600}
+.lqnn .ck{flex:none;width:0;height:20px;opacity:0;transform:scale(.4);transition:width .25s,transform .36s cubic-bezier(.3,1.6,.4,1),opacity .16s;stroke-width:2.6}.lqnr.sel .ck{width:20px;opacity:1;transform:none}.lqnr .qnstar{width:36px}
+.lqbar{display:flex;align-items:flex-end;gap:2px;height:13px;flex:none}.lqbar u{width:3px;border-radius:2px;background:var(--fill2)}.lqbar u:nth-child(1){height:5px}.lqbar u:nth-child(2){height:9px}.lqbar u:nth-child(3){height:13px}.lqbar u.a{background:var(--ok)}.lqbar.y u.a{background:var(--warn)}
+/* 表单：没填的标红，下面滑出一行原因 */
+.lqfd+.lqfd{margin-top:10px}.lqfi{position:relative}.lqfd .input{height:54px;border-radius:18px;padding:0 17px;font-size:16px}.lqfd .input.ps{padding-right:78px}.lqfd.er .input{box-shadow:inset 0 0 0 2px var(--danger)}.lqps{position:absolute;right:7px;top:7px;height:40px;padding:0 14px;border:0;border-radius:13px;font:inherit;font-size:14px;font-weight:600;background:var(--fill2);color:var(--text);cursor:pointer}.lqem{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.3,1,.3,1)}.lqem span{overflow:hidden;font-size:13px;color:var(--dangert);padding-left:6px}.lqfd.er .lqem{grid-template-rows:1fr}.lqfd.er .lqem span::before{content:"";display:block;height:6px}.lqfd+.lqrow,.sbcut+.lqrow{margin-top:10px}
+/* 新版本 */
+.modal.compact.pgs .modalbox{max-height:min(70vh,640px)}.modal.compact .lqup{position:relative;margin:0 calc(0px - var(--pd));padding:0 var(--pd);overflow:hidden;flex:none}.lqup.o{overflow-y:auto!important;overscroll-behavior:contain;-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}.lqup .ug{position:sticky;top:-1px;z-index:1;display:flex;align-items:center;justify-content:space-between;height:32px;margin:0 calc(0px - var(--pd));padding:0 calc(var(--pd) + 2px);font-size:13px;font-weight:600;color:var(--muted);background:var(--card)}.lqup .ug em{font-style:normal;font-weight:500}
+.lqup .ui{display:flex;gap:13px;align-items:flex-start;padding:7px 0;font-size:15px;line-height:1.5}.lqup .ui i{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--k)}.lqup .ui i svg{width:17px;height:17px}.lqup .ui span{padding-top:4px;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}.lqmore{margin-top:8px}.lqmore svg{transition:transform .42s cubic-bezier(.3,1.4,.4,1)}.lqmore.o svg{transform:rotate(180deg)}
+/* 小屏、横屏 */
+@media(max-width:350px){.lqch button{font-size:12.5px}.lqpg{--pd:14px;padding:18px var(--pd) 14px}.lqdl{width:200px;height:200px}.lqdl .dc b.md{font-size:17px}.lqtl{padding:10px 12px;min-height:94px}.lqhe{height:80px}}
+@media(max-height:480px) and (min-width:560px){.modal.pgs.free .modalbox{width:min(640px,100%);max-height:100%}.lqgr{grid-template-columns:repeat(4,1fr)}.lqgr.odd .lqtl:last-child{grid-column:auto}.lqgr.odd{grid-template-columns:repeat(3,1fr)}.lqtwo{display:grid;grid-template-columns:204px 1fr;column-gap:22px;align-items:center}.lqtwo .lqdl{width:196px;height:196px}.lqpv,.lqcap{display:none}.lqig{grid-template-columns:repeat(8,1fr)}.lqpg{padding:14px 18px 12px}.lqpg>.btngrid.lqft{margin-top:10px}.modal.compact.pgs{padding-top:14px;padding-bottom:14px}.modal.compact.pgs .modalbox{max-height:100%;width:min(560px,100%)}}
+@media(prefers-reduced-motion:reduce){.lqch .sb,.lqem,.lqmore svg,.lqnn .ck,.lqtl{transition:none}}
 </style></head><body>
 <div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
@@ -2710,11 +2755,12 @@ function modal(html, onMount, opts) {
 			resolve(v);
 		};
 		m.addEventListener('click', (e) => {
-			if (e.target === m) return m.dataset.lock ? null : m.dataset.typed ? lqNudge(m) : close(null);
+			if (e.target === m) return m.dataset.lock ? null : m.dataset.typed ? lqNudge(m) : m._pop ? m._pop() : close(null); // _pop：在里面那一页时先退回上一页
 			const b = e.target.closest('[data-v]');
 			if (b) close(b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v);
 		});
 		m._close = close; // 往下拖关掉时用（39-motion.js）
+		if (opts && opts.from) { m._from = opts.from; m._share = opts.share; } // 从哪一行长出来、哪几样直接长过去（图标、名字）
 		document.body.appendChild(m);
 		if (onMount) onMount(m, close);
 		try { lqOpen(m); lqGrow(m.firstElementChild); } catch (e) {} // 7.1.1 从点的那里长出来（39-liquid.js）
@@ -2724,7 +2770,7 @@ function modal(html, onMount, opts) {
 // groups：[{ t: 组名（可空）, items: [{ v, ic（svg 路径或整段 svg）, t, sub, danger }] }]，返回点的那项的 v
 const mIc = (d) => (d.startsWith('<svg') ? d : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
 const moreSheet = (head, groups) => modal(`<div class="sheethead"><div class="mhead">${head.ic || ''}<div style="min-width:0"><h3 class="ell" style="margin:0">${esc(head.t)}</h3>${head.sub ? `<span class="muted" style="font-size:13px">${esc(head.sub)}</span>` : ''}</div></div><button class="btn sm lqx" data-v="close">关闭</button></div>
-	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`, null, { cls: 'nar' });
+	${groups.map((g) => ({ ...g, items: (g.items || []).filter(Boolean) })).filter((g) => g.items.length).map((g) => `<div class="mgrp">${g.t ? `<div class="mgt">${esc(g.t)}</div>` : ''}<div class="mlist">${g.items.map((x) => `<button class="mact${x.danger ? ' danger' : ''}" data-v="${esc(x.v)}"><i>${mIc(x.ic)}</i><span><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`).join('')}</div></div>`).join('')}`, (m) => lqSlide(m), { cls: 'nar' });
 // opts.compact：从居中小卡片里再问一次时也用居中小卡片，盖在上面（不从底下弹出来跟卡片叠在一起：用户 11/27）
 const confirmBox = (title, text, ok = '确定', danger = false, opts) => ldAsk(modal(
 	`<h3>${esc(title)}</h3>${text ? `<div class="notice cfm">${esc(text)}</div>` : ''}
@@ -4342,7 +4388,7 @@ $('dock').onclick = async (e) => {
 
 
 /* ---------- 6.0 第 79 项：快捷操作里换节点 ----------
- * 快捷操作最下面：一个策略组的节点和延迟，点一下就换（跟节点页一样：没测过的先测，测不通先问）。
+ * 7.1.1：快捷操作最下面只有一行「切换节点」写着当前节点，点了弹出节点列表（没测过的先测，测不通先问）。
  * 能自己选看哪个策略组，点星号把常用节点放到最前面（每台手机各自记）。手动换过的 10 分钟内节点自动切换不会把它换走。
  * 家人没有「切换节点」权限就不显示；不是 OpenClash / Nikki 的说清楚怎么换。 */
 const QN = { g: null, groups: [] };
@@ -4351,59 +4397,54 @@ async function quickNodes(box, close) {
 	if (!box || !canPerm('node')) return;
 	const a = pxAct();
 	if (!a) return;
-	if (a.kind === 'other') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><button class="btn" data-qo style="width:100%">切换 ${esc(a.name)} 的节点</button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
+	if (a.kind === 'other') { box.innerHTML = `<button class="lqrow qnow" data-qo><i>${mIc(LQ_IC.node)}</i><span>切换节点</span><em class="ell">${esc(a.name)}</em></button>`; box.querySelector('[data-qo]').onclick = () => { close(); pxNodeSheet(); }; return; }
 	if (a.kind !== 'clash') { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(a.name)} 的节点请在原版页面中切换</p>`; return; }
-	box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><div class="muted" style="font-size:13px">读取中…</div>';
-	try { QN.groups = ((await P('groups')).groups || []).filter((g) => g.type === 'Selector' && g.nodes.some((n) => !n.group)); } catch (e) { box.innerHTML = `<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">${esc(e.message)}</p>`; return; }
-	if (!QN.groups.length) { box.innerHTML = '<div class="sectitle"><b>切换节点</b></div><p class="muted" style="font-size:13px;margin:0">没有可手动切换的策略组 请确认 OpenClash 正在运行</p>'; return; }
-	const want = store.get('rp_qgrp') || (ASW.st && ASW.st.group);
-	QN.g = QN.groups.find((g) => g.name === want) || QN.groups[0];
-	qnRender(box);
-	qnAuto(box);
+	// 一行：写着当前节点，点了弹出 nodeSheet
+	const draw = (now, why) => { box.innerHTML = `<button class="lqrow qnow" data-qo${why ? ' disabled' : ''}><i>${mIc(LQ_IC.node)}</i><span>切换节点</span><em class="ell" data-qnow>${esc(now)}</em></button>${why ? `<p class="muted" style="font-size:13px;margin:8px 2px 0">${esc(why)}</p>` : ''}`; };
+	draw(QN.g && QN.g.now ? QN.g.now : '…');
+	const go = async () => { if (!QN.g) await ndLoad(); if (!QN.g) throw new Error('没有可手动切换的策略组 请确认 OpenClash 正在运行'); nodeSheet(); };
+	box.onclick = (e) => { if (e.target.closest('[data-qo]')) go().catch(handleErr); };
+	try { await ndLoad(); if (box.isConnected) { if (QN.g) lqTxt(box.querySelector('[data-qnow]'), QN.g.now || '—'); else draw('', '没有可手动切换的策略组 请确认 OpenClash 正在运行'); } } catch (e) { if (box.isConnected) draw('', e.message); }
 }
-// 快捷操作里的节点：打开、换一组都测正在看的这一组（6.1，用户 11/30 23:54「快捷栏里面的节点也要测」；跟节点页一样 5 秒内不重复，节点页能关）
-async function qnAuto(box) {
-	if (await pxAutoTest([QN.g], box.querySelector('[data-qt]')) && box.isConnected) { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === QN.g.name) || QN.groups[0]; qnRender(box); }
-}
-function qnRender(box) {
-	const g = QN.g, fav = qnFav()[g.name] || [];
-	const nodes = g.nodes.filter((n) => !n.group);
-	const list = [...fav.map((f) => nodes.find((n) => n.name === f)).filter(Boolean), ...nodes.filter((n) => !fav.includes(n.name))];
-	box.innerHTML = `<div class="sectitle"><b>切换节点</b><span class="dvsec">${QN.groups.length > 1 ? `<button class="btn sm" data-qg>${esc(g.name)}</button>` : `<span class="pill">${esc(g.name)}</span>`}<button class="btn sm blue" data-qt>测速</button></span></div>
-		<div class="mlist qnodes">${list.map((n) => `<div class="qnrow${n.name === g.now ? ' cur' : ''}"><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button><button class="qnn" data-qn="${esc(n.name)}"><b>${esc(n.name)}</b>${n.name === g.now ? '<span class="pill blue">正在使用</span>' : delayPill(n.delay)}</button></div>`).join('')}</div>`;
-	box.onclick = async (e) => {
-		const gb = e.target.closest('[data-qg]'), tb = e.target.closest('[data-qt]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]');
-		if (gb) {
-			const v = await moreSheet({ t: '选择策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', t: x.name, sub: '正在使用 ' + (x.now || '—') })) }]);
-			if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); qnRender(box); qnAuto(box); }
-			return;
-		}
-		if (tb) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); QN.g = QN.groups.find((x) => x.name === g.name) || QN.groups[0]; qnRender(box); }, '测速中');
-		if (sb) {
-			const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs;
-			f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
-			// #130 星标：点亮时弹一下撒点，换了位置的节点从原来的地方滑过去（39-motion.js）
-			const fl = flipRows(box.querySelector('.qnodes'), '.qnrow', (r) => r.querySelector('[data-qs]').dataset.qs);
-			store.set('rp_qfav', JSON.stringify(f)); qnRender(box);
-			fl(box.querySelector('.qnodes'));
-			if (!l.includes(n)) starPop([...box.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n));
-			return;
-		}
-		if (nb) {
-			const n = g.nodes.find((x) => x.name === nb.dataset.qn);
-			if (!n || n.name === g.now) return;
-			await busy(nb, async () => {
-				if (!(n.delay > 0)) {
-					const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false }));
-					if (c.ok) n.delay = c.delay;
-					else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开`, '仍然切换', true))) return;
+/* 切换节点（7.1.1 第 36 项）：快捷里只留一行，点了弹出这张（用户 12/26 定）。每行：地区、名字、延迟、信号格，正在用的画勾，星标的排前面 */
+const ND_RG = [['港', /🇭🇰|香港|港|hong ?kong|\bHKG?\b/i], ['台', /🇹🇼|台湾|台灣|台北|taiwan|\bTWN?\b/i], ['日', /🇯🇵|日本|东京|東京|大阪|japan|tokyo|osaka|\bJPN?\b/i], ['新', /🇸🇬|新加坡|狮城|singapore|\bSGP?\b/i], ['韩', /🇰🇷|韩国|韓國|首尔|korea|seoul|\bKRO?R?\b/i], ['美', /🇺🇸|美国|美國|洛杉矶|圣何塞|西雅图|纽约|united ?states|america|los ?angeles|\bUSA?\b/i], ['英', /🇬🇧|英国|英國|伦敦|london|britain|\b(?:UK|GB)\b/i], ['德', /🇩🇪|德国|德國|法兰克福|germany|frankfurt|\bDE\b/i], ['法', /🇫🇷|法国|法國|巴黎|france|paris|\bFR\b/i], ['荷', /🇳🇱|荷兰|荷蘭|阿姆斯特丹|netherlands|\bNL\b/i], ['加', /🇨🇦|加拿大|canada|\bCA\b/i], ['澳', /🇦🇺|澳大利亚|澳洲|悉尼|australia|sydney|\bAU\b/i], ['俄', /🇷🇺|俄罗斯|俄羅斯|莫斯科|russia|\bRU\b/i], ['印', /🇮🇳|印度(?!尼)|孟买|india|\bIN\b/i], ['土', /🇹🇷|土耳其|turkey|\bTR\b/i], ['马', /🇲🇾|马来西亚|malaysia|\bMY\b/i], ['泰', /🇹🇭|泰国|曼谷|thailand|\bTH\b/i], ['越', /🇻🇳|越南|vietnam|\bVN\b/i], ['菲', /🇵🇭|菲律宾|philippines|\bPH\b/i], ['澳', /🇲🇴|澳门|macao|macau|\bMO\b/i]];
+const ndRg = (n) => { const s = String(n).replace(/_/g, ' '), r = ND_RG.find((x) => x[1].test(s)); if (r) return r[0]; const c = /[A-Za-z0-9\u4e00-\u9fff]/.exec(s); return c ? c[0].toUpperCase() : '·'; };
+const ndBar = (d) => `<span class="lqbar${d > 150 ? ' y' : ''}" aria-hidden="true">${[1e9, 80, 60].map((q, i) => `<u${d > 0 && d < q && !(i && d > 150) ? ' class="a"' : ''}></u>`).join('')}</span>`, qnMs = (d) => (d == null ? '未测' : d === 0 ? '超时' : d + ' ms');
+const ndLoad = async () => { QN.groups = ((await P('groups')).groups || []).filter((x) => x.type === 'Selector' && x.nodes.some((n) => !n.group)); const w = QN.g ? QN.g.name : store.get('rp_qgrp') || (ASW.st && ASW.st.group); QN.g = QN.groups.find((x) => x.name === w) || QN.groups[0]; return QN.g; };
+function ndSorted(g) { const fav = qnFav()[g.name] || [], ns = g.nodes.filter((n) => !n.group); return [fav, [...fav.map((f) => ns.find((n) => n.name === f)).filter(Boolean), ...ns.filter((n) => !fav.includes(n.name))]]; }
+function nodeSheet() {
+	const g0 = QN.g; if (!g0) return;
+	return lqSheet({
+		ic: LQ_IC.node, t: '切换节点', sub: '正在使用 ' + (g0.now || '—'), body: `<div class="lqndt">${QN.groups.length > 1 ? `<button class="lqrow" data-qg><span>策略组</span><em class="ell">${esc(g0.name)}</em></button>` : ''}<button class="btn sm" data-qt>测速</button></div><div class="lqnd" role="listbox" aria-label="节点"></div>`,
+		on(el, done, m) {
+			const L = el.querySelector('.lqnd'), tb = el.querySelector('[data-qt]'); let sw = false;
+			const row = (n, g, fav) => `<div class="lqnr${n.name === g.now ? ' sel' : ''}" data-r="${esc(n.name)}"><button class="lqnn" data-qn="${esc(n.name)}" role="option" aria-selected="${n.name === g.now}"><i class="nb">${esc(ndRg(n.name))}</i><b class="ell">${esc(n.name)}</b><em>${qnMs(n.delay)}</em>${ndBar(n.delay)}${mIc(LQ_IC.ck).replace('<svg', '<svg class="ck"')}</button><button class="qnstar${fav.includes(n.name) ? ' on' : ''}" data-qs="${esc(n.name)}" aria-label="${fav.includes(n.name) ? '取消常用' : '设为常用'}">${fav.includes(n.name) ? '★' : '☆'}</button></div>`;
+			const draw = () => { const g = QN.g, [fav, l] = ndSorted(g); L.innerHTML = l.map((n) => row(n, g, fav)).join(''); lqTxt(el.querySelector('[data-lqs]'), '正在使用 ' + (g.now || '—')); const e = el.querySelector('[data-qg] em'); if (e) lqTxt(e, g.name); };
+			// 露半行：看得出还能滑
+			const fit = () => { const n = L.children.length, h = L.firstElementChild ? L.firstElementChild.offsetHeight || 50 : 50, x = Math.min(n * h, innerHeight < 500 ? innerHeight - 186 : innerHeight * .7 - 150, 424); L.style.maxHeight = (x < n * h - 1 ? Math.max(1.5, Math.floor(x / h - .5) + .5) * h : n * h) + 'px'; };
+			draw(); fit(); const s = L.querySelector('.sel'); if (s && s.offsetTop > L.clientHeight - 60) L.scrollTop = s.offsetTop - L.clientHeight / 2;
+			const re = async () => { const y = L.scrollTop; await ndLoad(); draw(); L.scrollTop = y; };
+			(async () => { if (await pxAutoTest([QN.g], tb) && el.isConnected) await re().catch(() => {}); })();
+			el.addEventListener('click', async (e) => {
+				const gb = e.target.closest('[data-qg]'), sb = e.target.closest('[data-qs]'), nb = e.target.closest('[data-qn]'), g = QN.g;
+				if (e.target.closest('[data-qt]')) return busy(tb, async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await re(); }, '测速中');
+				if (gb) {
+					const v = await moreSheet({ t: '选择策略组' }, [{ items: QN.groups.map((x) => ({ v: x.name, ic: x.name === g.name ? LQ_IC.ck : '<circle cx="12" cy="12" r="8.5"/>', t: x.name, sub: '正在使用 ' + (x.now || '—') })) }]);
+					if (v && v !== 'close') { QN.g = QN.groups.find((x) => x.name === v) || QN.g; store.set('rp_qgrp', QN.g.name); draw(); fit(); L.scrollTop = 0; if (await pxAutoTest([QN.g], tb) && el.isConnected) await re().catch(() => {}); } return;
 				}
-				await tool('switch_proxy', { group: g.name, node: n.name });
-				g.now = n.name; ncStale(); qnRender(box);
-				toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? ' 10 分钟内不会自动切换' : ''));
-			}, false);
+				if (sb) {
+					const f = qnFav(), l = f[g.name] || [], n = sb.dataset.qs; f[g.name] = l.includes(n) ? l.filter((x) => x !== n) : [...l, n];
+					const fl = flipRows(L, '.lqnr', (r) => r.dataset.r); store.set('rp_qfav', JSON.stringify(f)); draw(); fl(L); if (!l.includes(n)) starPop([...L.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === n)); return;
+				}
+				if (!nb || sw) return; const n = g.nodes.find((x) => x.name === nb.dataset.qn); if (!n) return; if (n.name === g.now) return done();
+				sw = true; const pick = (nm) => $$('.lqnr', L).forEach((x) => x.classList.toggle('sel', x.dataset.r === nm)); pick(n.name); lqBuzz(6);
+				try {
+					if (!(n.delay > 0)) { toast('正在测试节点…'); const c = await P('node_check', { node: n.name }, 20000).catch(() => ({ ok: false })); if (c.ok) n.delay = c.delay; else if (!(await confirmBox('节点无法连接', `「${n.name}」无法连接\n切换后海外网站无法打开 连接家里 Wi-Fi 时面板也可能无法打开`, '仍然切换', true))) { pick(g.now); toastHide(); return; } }
+					toast('正在切换…'); await tool('switch_proxy', { group: g.name, node: n.name }); g.now = n.name; ncStale(); $$('[data-qnow]').forEach((x) => lqTxt(x, n.name)); toast(`已切换到 ${n.name}` + (ASW.st && ASW.st.enabled ? ' 10 分钟内不会自动切换' : '')); if (el.isConnected) done();
+				} catch (er) { pick(g.now); toast(er.message || '切换失败', true); } finally { sw = false; }
+			});
 		}
-	};
+	}, { from: null });
 }
 
 function quickEdit(onDone) {
@@ -4800,6 +4841,36 @@ $('subList').addEventListener('change', async (e) => {
 	try { await P('oc_sec', { op: 'edit', type: 'config_subscribe', sid: s.sid, values: { enabled: en.checked ? '1' : '0' } }); s.enabled = en.checked ? '1' : '0'; toast(en.checked ? '已启用（更新全部订阅时会包含它）' : '已停用'); }
 	catch (x) { en.checked = !en.checked; handleErr(x); }
 });
+/* 添加订阅 / 更换订阅地址（7.1.1 第 36 项）：两格，地址右边「粘贴」；没填、填错的那一格标红写原因。订阅页和かぐや 的对话用同一张。
+   x：{ ed 只换地址, name, url, note 一行说明, used 已有的名称, file 名称要当文件名（OpenClash）, adv 有没有「高级选项」, off 取消时叫 }；回 { name, url } 或 { adv, name, url }，取消回 null */
+function subForm(x) {
+	const fd = (id, h, ps) => `<div class="lqfd"><div class="lqfi">${h}${ps ? '<button type="button" class="lqps" data-ps>粘贴</button>' : ''}</div><div class="lqem"><span id="${id}E" role="alert"></span></div></div>`, clip = !!(navigator.clipboard && navigator.clipboard.readText);
+	return modal(`<div class="lqpg">${lqPgHtml({
+		ic: LQ_IC.link, nox: 1, t: x.ed ? '更换订阅地址' : '添加订阅', sub: x.ed ? x.name : null, body: `${x.ed ? '' : fd('sbN', `<input class="input" id="sbN" placeholder="名称" aria-label="名称" maxlength="40" autocomplete="off" value="${esc(x.name || '')}">`)}${fd('sbU', `<input class="input${clip ? ' ps' : ''}" id="sbU" placeholder="订阅地址" aria-label="订阅地址" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(x.url || '')}">`, clip)}
+			${x.note ? `<p class="muted sbcut">${esc(x.note)}</p>` : ''}${x.adv ? `<button type="button" class="lqrow" data-adv><span>高级选项</span>${mIc('<path d="M9.500 5.500L16 12l-6.500 6.500"/>')}</button>` : ''}`,
+		foot: `<button class="btn" type="button" data-no>取消</button><button class="btn primary" type="button" data-ok>${x.ed ? '更换' : '添加'}</button>`
+	})}</div>`, (m, close) => {
+		m.dataset.lock = '1'; m.querySelector('.lqpg').style.setProperty('--k', 'var(--text)'); const N = m.querySelector('#sbN'), U = m.querySelector('#sbU'); let auto = !x.name;
+		const err = (i, t) => { const f = i.closest('.lqfd'); f.classList.toggle('er', !!t); i.setAttribute('aria-invalid', !!t); if (t) { f.querySelector('.lqem span').textContent = t; lqShake(f.firstElementChild); } };
+		// 粘贴进来的可能是 clash:// 这种导入链接：换成里面的地址；没起名字的照网址先填一个
+		const addr = () => { err(U, ''); const q = qrKind(U.value); if (q.k === 'sub' && q.u !== U.value.trim()) { U.value = q.u; if (q.n && auto && N) N.value = q.n; } if (N && auto && !(q.k === 'sub' && q.n)) N.value = sbHost(U.value.trim()); if (N && N.value) err(N, ''); };
+		if (N) { N.oninput = () => { auto = !N.value; err(N, ''); }; N.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) U.focus(); }; } U.oninput = addr; if (x.url && !x.name) addr();
+		const ps = m.querySelector('[data-ps]'); if (ps) ps.onclick = async () => { try { const t = (await navigator.clipboard.readText()).trim(); if (!t) return U.focus(); U.value = t; addr(); } catch (e) { U.focus(); } };
+		const get = () => ({ name: N ? N.value.trim() : x.name || '', url: U.value.trim() });
+		m.querySelector('[data-no]').onclick = () => { if (x.off) x.off(get()); close(null); }; const ad = m.querySelector('[data-adv]'); if (ad) ad.onclick = () => close({ adv: 1, ...get() });
+		const go = () => {
+			const v = get(), a = N && (!v.name ? '请输入名称' : x.file && !/^[\w.\-\u4e00-\u9fff]+$/.test(v.name) ? '名称不支持空格和特殊符号' : (x.used || []).includes(v.name) ? '名称已存在' : ''), b = !v.url ? '请输入订阅地址' : /^https?:\/\/[^\s]+$/i.test(v.url) ? '' : '订阅地址必须以 http:// 或 https:// 开头';
+			if (N) err(N, a); err(U, b); if (a || b) return (a ? N : U).focus(); close(v);
+		};
+		m.querySelector('[data-ok]').onclick = go; U.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) go(); }; if (!matchMedia('(any-pointer:coarse)').matches) (N && !x.name ? N : U).focus({ preventScroll: true });
+	}, { cls: 'nar pgs' });
+}
+async function subAddSheet(pre) {
+	const st = await state(), used = (st.subs || []).map((s) => s.name), v = await subForm({ name: pre && pre.name, url: pre && pre.address, used, file: 1, adv: 1 }); if (!v) return;
+	if (v.adv) return editSub(null, { name: v.name, address: v.url });
+	toast('正在下载节点…'); const r = await P('oc_sec', { op: 'add', type: 'config_subscribe', values: { enabled: '1', name: v.name, address: v.url, sub_convert: '0' } }); S.state = null; loadSubs().catch(() => {});
+	await subUpdate([{ name: v.name, sid: r.sid }], { name: v.name }, null, '正在下载节点…', '已添加「' + v.name + '」');
+}
 async function editSub(s, pre) { // pre：先填好的（扫订阅码来的）
 	const sc = await schema('config-subscribe-edit');
 	const sec = sc.sections.find((x) => x.stype === 'config_subscribe');
@@ -4839,7 +4910,7 @@ document.addEventListener('click', async (e) => {
 		busy(p, async () => { const r = await P('age', { op: 'public', secret: v }); fill('config_age_public', r.public); toast('已计算公钥'); });
 	}
 });
-$('subAdd').onclick = () => editSub(null).catch(handleErr);
+$('subAdd').onclick = () => subAddSheet().catch(handleErr);
 $('subUpdAll').onclick = (e) => updateSubs(e.currentTarget);
 $('subAuto').onclick = async (e) => {
 	await busy(e.currentTarget, async () => {
@@ -6127,9 +6198,20 @@ const lqRect = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.hei
 const lqSee = (r) => r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
 // 里面的内容淡入淡出（卡片底色一直是实心的，不会整张发白闪一下）
 const lqKids = (b, kf, o) => { try { [...b.children].slice(0, 24).forEach((c) => c.animate(kf, o)); } catch (e) {} };
+// 写明了从哪一行长出来的（列表会重画，每次现找）
+const lqSrc = (m) => { try { return (m._from && m._from()) || null; } catch (e) { return null; } };
+// 图标、名字从那一行直接长到标题的位置：[行里的, 弹窗里的]，字按字号比例缩。rev = 关的时候长回去
+function lqShare(m, src, R0, Bx, s, ms, rev) {
+	const b = m.firstElementChild; (m._share || []).forEach(([p, q]) => {
+		const f = src.querySelector(p), e = b.querySelector(q); if (!f || !e || !e.animate) return; const y = f.getBoundingClientRect(), x = e.getBoundingClientRect(); if (!y.width || !x.width) return;
+		const k = f.children.length && f.querySelector('svg') && !f.textContent.trim() || f.classList.contains('img') ? y.height / x.height : parseFloat(getComputedStyle(f).fontSize) / parseFloat(getComputedStyle(e).fontSize), dx = y.left - R0.left - (x.left - Bx.left), dy = y.top - R0.top - (x.top - Bx.top) + (y.height - x.height * k) / 2;
+		e.style.transformOrigin = '0 0'; e.animate(s.map((v) => { const p1 = rev ? 1 - v : v; return { transform: `translate(${(dx * (1 - p1)).toFixed(1)}px,${(dy * (1 - p1)).toFixed(1)}px) scale(${(k + (1 - k) * p1).toFixed(4)})` }; }), { duration: ms, easing: 'linear', fill: rev ? 'forwards' : 'backwards' });
+	});
+}
 // 从哪长出来：刚点的那一行 / 按钮；点了上一个弹窗里的按钮、那个弹窗正在关，就从它变过来；自己弹出来的从顶上落下来
 function lqFrom(m) {
-	const t = LQ.tap, now = performance.now();
+	const t = LQ.tap, now = performance.now(), F = lqSrc(m);
+	if (F) { const r = F.getBoundingClientRect(); if (lqSee(r)) return { r: lqRect(r), el: F, rad: Math.min(parseFloat(getComputedStyle(F).borderTopLeftRadius) || 0, r.height / 2) }; }
 	if (t && now - t.t < 4000 && !(m.classList.contains('compact') && !t.m)) {
 		if (t.m && (!t.m.isConnected || t.m.classList.contains('closing'))) { if (LQ.box && now - LQ.shut < 1500) return { r: LQ.box, el: null, rad: 30, old: 1 }; }
 		else if (t.el.isConnected) { const r = t.el.getBoundingClientRect(); if (lqSee(r)) return { r: lqRect(r), el: t.el, rad: Math.min(parseFloat(getComputedStyle(t.el).borderTopLeftRadius) || 0, r.height / 2) }; }
@@ -6143,8 +6225,9 @@ function lqOpen(m) {
 	const f = m._lq = lqFrom(m), B = lqRect(b.getBoundingClientRect()); if (!B.width || !B.height) return;
 	if (go) document.querySelectorAll('.modal.lq.closing').forEach((x) => { x.classList.add('lqf'); if (x.firstElementChild) x.firstElementChild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }); });
 	const D = 520; m.classList.add('lqgo');
-	b._lqa = b.animate(lqFrames(f.r, B, f.rad, 30, lqSpring(.4, .8, D), B), { duration: D, easing: 'linear', fill: 'backwards' });
-	lqKids(b, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .15 }, { offset: 1 }], { duration: 300, easing: 'ease-out', fill: 'backwards' });
+	const sp = lqSpring(.4, .8, D); b._lqa = b.animate(lqFrames(f.r, B, f.rad, 30, sp, B), { duration: D, easing: 'linear', fill: 'backwards' });
+	const shr = m._share && f.el && f.el === lqSrc(m); if (shr) lqShare(m, f.el, f.r, B, sp, D);
+	lqKids(shr ? { children: $$('.lqh>.btn,.lqb,.lqft,[data-lqs]', b) } : b, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .15 }, { offset: 1 }], { duration: 300, easing: 'ease-out', fill: 'backwards' });
 	if (f.el) try { m._lqh = f.el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }); } catch (e) {}
 	b._lqa.onfinish = b._lqa.oncancel = () => m.classList.remove('lqgo');
 	lqDrop(b);
@@ -6171,12 +6254,13 @@ function lqClose(m) {
 		b.classList.remove('drag', 'back'); if (b._lqa) b._lqa.cancel(); if (b._lqg) b._lqg.cancel(); b.style.transition = 'none'; b.style.transform = '';
 		const B = lqRect(b.getBoundingClientRect()), f = m._lq || {}, t = $('toast'); let G = null, R = f.rad || 24, fade = false;
 		if (LQ.tt >= at - 20 && !t.classList.contains('hidden')) { G = lqRect(t.getBoundingClientRect()); R = 23; t.classList.add('lqt'); fade = true; }
-		else if (f.el && f.el.isConnected && lqSee(f.el.getBoundingClientRect())) G = lqRect(f.el.getBoundingClientRect());
+		else if ((f.el && f.el.isConnected || (f.el = lqSrc(m))) && lqSee(f.el.getBoundingClientRect())) G = lqRect(f.el.getBoundingClientRect());
 		else if (f.top) G = f.r;
 		if (!G) { G = { left: A.left + A.width * .06, top: A.top + A.height * .06, width: A.width * .88, height: A.height * .88 }; R = 30; fade = true; }
 		const fr = lqFrames(A, G, 30, R, lqSpring(.28, 1, 256), B); fr.forEach((x, i) => { const p = i / (fr.length - 1); x.opacity = fade ? (p < .5 ? 1 : (2 - 2 * p).toFixed(2)) : p < .7 ? 1 : ((1 - p) / .3).toFixed(2); });
 		b.animate(fr, { duration: 256, easing: 'linear', fill: 'forwards' });
-		lqKids(b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+		const shr = m._share && G && !fade && !m._pop && f.el === lqSrc(m); if (shr) lqShare(m, f.el, G, B, lqSpring(.28, 1, 256), 256, 1);
+		lqKids(shr ? { children: $$('.lqh>.btn,.lqb,.lqft,[data-lqs]', b) } : b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
 		// 原来那一行在缩到位时淡回来
 		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
 	});
@@ -6190,7 +6274,7 @@ function lqGrow(b) {
 		const m = b.parentElement; if (!b.isConnected || !m || m.classList.contains('closing')) return ro.disconnect();
 		const h = b.offsetHeight, t = b.offsetTop, d = h - h0, y = t0 - t; h0 = h; t0 = t;
 		// 里面那一块自己正在平滑变高（39-motion.js mxHeight）：卡片跟着它走就行，再叠一层会来回跳
-		if (Math.abs(d) < 6 || (b.getAnimations && b.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect && x.effect.target !== b && !x.effect.pseudoElement && x.effect.getKeyframes().some((k) => 'height' in k))) || !lqOk(b) || b.classList.contains('drag') || document.documentElement.classList.contains('kbon')) return;
+		if (b._push || Math.abs(d) < 6 || (b.getAnimations && b.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect && x.effect.target !== b && !x.effect.pseudoElement && x.effect.getKeyframes().some((k) => 'height' in k))) || !lqOk(b) || b.classList.contains('drag') || document.documentElement.classList.contains('kbon')) return;
 		if (m.classList.contains('lqgo')) { // 还在长出来：改成长到新的大小，从现在的样子接着走
 			const A = lqRect(b.getBoundingClientRect()), c = /inset\(\S+ ([\d.]+)px ([\d.]+)px/.exec(getComputedStyle(b).clipPath); if (c) { A.width -= +c[1]; A.height -= +c[2]; }
 			const o = b._lqa; if (o) { o.onfinish = o.oncancel = null; o.cancel(); } const B = lqRect(b.getBoundingClientRect());
@@ -6206,6 +6290,125 @@ addEventListener('input', (e) => {
 	m.dataset.typed = '1';
 }, true);
 function lqNudge(m) { const b = m.firstElementChild; if (lqOk(b)) b.animate(lqSpring(.34, .3, 420).map((p) => ({ transform: `translateY(${(9 * (1 - p)).toFixed(1)}px)` })), { duration: 420, easing: 'linear' }); }
+/* ---------------- 7.1.1 第 36 项：几张专门的弹窗用的零件（演示在内部仓库 design/popup-1226/弹窗-液态版.html） ----------------
+   · 一张弹窗里能一页页往里走：lqPush 新页从右边推进来、旧页往左让开变暗，lqPop 反过来（12/02 定的换页；不淡入淡出，中间不会发白）
+   · 圆环（限速转盘、暂停时长、24 小时圈）lqRing，两个能自己填的格子 lqNf，快捷分段 lqChips
+   · 一行一个的菜单按住能上下滑着选 */
+const LQ_IC = {
+	back: '<path d="M14.5 5.5L8 12l6.500 6.500"/>', pz: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>', sp: '<path d="M4.500 17a8.500 8.500 0 1 1 15 0M12 13.500l3.500-4"/>', pl: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9 2.500h6"/>',
+	px: '<path d="M4 11l16-7-7 16-2-7z"/>', cn: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', ed: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', own: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+	link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>', node: '<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', up: '<path d="M12 19V6M6 11l6-6 6 6"/>', ck: '<path d="M5 12.500l4.600 4.500L19 7.500"/>', dn: '<path d="M6 9.500l6 6 6-6"/>', img: '<path d="M4 5h16v14H4zM20 15l-4.500-4.500L7 19"/><path d="M9 10h.01"/>', auto: '<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16.500v4M16.500 18.500h4"/>',
+};
+const lqX = '<button class="btn sm lqx" data-v="close">关闭</button>', lqBk = `<button class="lqbk" data-lqb aria-label="返回">${mIc(LQ_IC.back)}</button>`;
+const lqClamp = (x, a, b) => Math.min(b, Math.max(a, x)), lqBuzz = (n) => { if (navigator.vibrate) try { navigator.vibrate(n); } catch (e) {} };
+/* 弹簧：随时能改目标，速度接着走 */
+class LqSp {
+	constructor(x, f = .42, z = .8) { this.x = this.t = x; this.v = 0; this.set(f, z); }
+	set(f, z) { this.k = (6.283 / f) ** 2; this.c = 2 * z * 6.283 / f; return this; }
+	step(d) { if (RM()) { this.x = this.t; this.v = 0; return; } for (let i = 0; i < 4; i++) { this.v += (this.k * (this.t - this.x) - this.c * this.v) * d / 4; this.x += this.v * d / 4; } }
+	still(e = .3) { return Math.abs(this.t - this.x) < e && Math.abs(this.v) < e * 12; }
+}
+const LQL = new Set(); let lqRaf = 0, lqLast = 0;
+function lqTick(now) { const d = lqClamp((now - lqLast) / 1000, .001, .034); lqLast = now; LQL.forEach((f) => { if (f(d) === false) LQL.delete(f); }); lqRaf = LQL.size ? requestAnimationFrame(lqTick) : 0; }
+function lqRun(f) { LQL.add(f); if (!lqRaf) { lqLast = performance.now(); lqRaf = requestAnimationFrame(lqTick); } }
+
+/* ---------- 一页 ----------
+   def：{ ic 图标路径, tile 整块图标的 HTML, t 标题, sub, body, foot, k 主色编号, on(页, 完成时叫, 弹窗) }。单独打开和从别的页推进来用同一份 */
+const lqPgHtml = (o, back) => `<div class="sheethead lqh">${back ? lqBk : o.tile || (o.ic ? `<i class="lqi">${mIc(o.ic)}</i>` : '')}<div class="lqtx"><h3 class="ell">${esc(o.t)}</h3>${o.sub != null ? `<span class="muted ell" data-lqs>${esc(o.sub)}</span>` : ''}</div>${o.act || ''}${back || o.nox ? '' : lqX}</div>
+	<div class="lqb">${o.body}</div>${o.foot ? `<div class="btngrid lqft${/<button/g.test(o.foot) && o.foot.match(/<button/g).length === 1 ? ' one' : ''}">${o.foot}</div>` : ''}`;
+function lqMount(el, o, done, m) {
+	if (o.k) el.style.setProperty('--k', `var(--lq${o.k})`);
+	el.addEventListener('click', (e) => { if (e.target.closest('[data-lqb],[data-lqc]')) { e.stopPropagation(); done(); } });
+	if (o.on) o.on(el, done, m); lqSlide(m);
+}
+const lqSheet = (o, opts) => modal(`<div class="lqpg">${lqPgHtml(o)}</div>`, (m, close) => { if (o.lock) m.dataset.typed = '1'; lqMount(m.querySelector('.lqpg'), o, () => close(null), m); }, { ...opts, cls: 'nar pgs' + (opts && opts.compact ? '' : ' free') });
+// 换页：A 现在的大小 → 新页的大小，弹窗的边跟着走；两页一起动
+function lqTurn(m, inn, out, fwd, end) {
+	const b = m.firstElementChild, A = lqRect(b.getBoundingClientRect()); b._push = (b._push || 0) + 1; const id = b._push;
+	const N = fwd ? inn : out, O = fwd ? out : inn; // N 从右边来的那页，O 左边那页
+	out.style.height = out.offsetHeight + 'px'; out.classList.add('lqabs'); inn.classList.remove('lqoff', 'lqabs'); inn.style.height = '';
+	const B = lqRect(b.getBoundingClientRect()), fin = () => { b.style.height = ''; N.style.zIndex = O.style.zIndex = ''; inn.classList.remove('lqgrow'); if (sh) sh.remove(); end(); lqSlide(m); requestAnimationFrame(() => requestAnimationFrame(() => { if (b._push === id) b._push = 0; })); };
+	let sh = null; if (!lqOk(b) || !B.height) return fin();
+	const H = Math.max(A.height, B.height); b.style.height = H + 'px'; inn.classList.add('lqgrow'); if (!fwd) out.style.height = H + 'px';
+	const S = lqRect(b.getBoundingClientRect()), D = 440, s = lqSpring(fwd ? .4 : .36, .92, D), o = { duration: D, easing: 'linear' }, w = S.width;
+	O.style.zIndex = '1'; N.style.zIndex = '3'; sh = document.createElement('i'); sh.className = 'lqshade'; b.append(sh);
+	const q = s.map((p) => fwd ? p : 1 - p); N.animate(q.map((p) => ({ transform: `translateX(${((1 - p) * w).toFixed(1)}px)` })), o); O.animate(q.map((p) => ({ transform: `translateX(${(-p * w * .28).toFixed(1)}px)` })), o); sh.animate(q.map((p) => ({ opacity: lqClamp(p, 0, 1).toFixed(3) })), o);
+	if (b._lqa) b._lqa.cancel(); if (b._lqg) b._lqg.cancel();
+	b._lqp = b.animate(lqFrames(A, B, 30, 30, s, S), o); let dn = 0; b._lqp.onfinish = b._lqp.oncancel = () => { if (dn) return; dn = 1; fin(); };
+}
+function lqSettle(b) { if (b._lqp && b._lqp.playState === 'running') b._lqp.finish(); b.getAnimations && b._lqp && b._lqp.onfinish && b._lqp.onfinish(); b._lqp = null; }
+function lqPush(m, o) {
+	const b = m.firstElementChild; lqSettle(b); const O = b.querySelector(':scope>.lqpg:not(.lqoff)'), N = document.createElement('div'); N.className = 'lqpg lqin'; N.innerHTML = lqPgHtml(o, true); b.append(N);
+	document.activeElement && document.activeElement.blur && document.activeElement.blur(); b.scrollTop = 0; delete m.dataset.typed; const st = m._lqst = m._lqst || []; st.push({ O, N }); m._pop = () => lqPop(m);
+	lqMount(N, o, () => lqPop(m), m); lqTurn(m, N, O, true, () => { O.classList.add('lqoff'); O.classList.remove('lqabs'); O.style.height = ''; });
+	return N;
+}
+function lqPop(m) {
+	const b = m.firstElementChild, st = m._lqst || [], x = st.pop(); if (!x || m.classList.contains('closing')) return; lqSettle(b); if (!st.length) m._pop = null; delete m.dataset.typed;
+	document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (x.back) setTimeout(x.back, 90); lqTurn(m, x.O, x.N, false, () => x.N.remove());
+}
+// 文字变了：旧的往上淡出，新的从下面淡入（12/02 定的）
+function lqTxt(el, t) { if (!el || el.textContent === t) return; if (RM() || !el.animate) { el.textContent = t; return; } el._lqt = t; el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 120, easing: 'ease-in' }).onfinish = () => { el.textContent = el._lqt; el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); }; }
+const lqShake = (el) => { lqBuzz(12); if (el.animate && !RM()) el.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); };
+
+/* ---------- 菜单按住能上下滑着选：高亮跟着手指，松手就是选它（内容要滚动的弹窗不用，照旧滑动） ---------- */
+function lqSlide(m) {
+	const b = m && m.firstElementChild; if (!b || !m.classList.contains('nar')) return;
+	requestAnimationFrame(() => $$('.mlist', b).forEach((l) => { const s = l.closest('.lqb') || b; l.classList.toggle('lqsl', s.scrollHeight <= s.clientHeight + 2 && !l.classList.contains('lqno')); }));
+}
+{
+	let S = null, eat = 0;
+	const rows = (b) => $$('.mlist.lqsl .mact', b).filter((x) => x.offsetParent), hit = (l, e) => l.find((x) => { const r = x.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom && e.clientX > r.left - 24 && e.clientX < r.right + 24; });
+	const put = (el) => { const b = S.b; if (!S.hl) { S.hl = document.createElement('i'); S.hl.className = 'lqhl'; (el.closest('.lqb') || b).append(S.hl); } const p = S.hl.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(), y = r.top - p.top + S.hl.parentElement.scrollTop; S.hl.style.cssText += `;left:${r.left - p.left}px;width:${r.width}px;height:${r.height}px`; if (!S.y) { S.y = new LqSp(y, .24, .86); } S.y.t = y; const s = S; lqRun((d) => { if (!s.hl) return false; s.y.step(d); s.hl.style.transform = `translateY(${s.y.x.toFixed(1)}px)`; return !s.y.still(.2); }); };
+	const stop = () => { if (S && S.hl) { const h = S.hl; S.hl = null; h.style.opacity = 0; setTimeout(() => h.remove(), 180); } S = null; };
+	addEventListener('pointerdown', (e) => { eat = 0; stop(); const a = !e.button && e.target.closest && e.target.closest('.modal:not(.closing) .mlist.lqsl .mact'); if (a) S = { id: e.pointerId, b: a.closest('.modalbox'), a, y0: e.clientY, l: null, on: a }; }, true);
+	addEventListener('pointermove', (e) => { if (!S || e.pointerId !== S.id) return; if (!S.l) { if (Math.abs(e.clientY - S.y0) < 8) return; S.l = rows(S.b); $$('x-rip', S.a).forEach((x) => x.remove()); put(S.a); } const h = hit(S.l, e) || null; if (h === S.on) return; S.on = h; if (h) { put(h); S.hl.style.opacity = 1; lqBuzz(4); } else if (S.hl) S.hl.style.opacity = 0; }, true);
+	addEventListener('pointerup', (e) => { if (!S || e.pointerId !== S.id) return; const s = S; stop(); if (s.l) { eat = performance.now() + 400; if (s.on && s.on.isConnected) setTimeout(() => s.on.click(), 0); } }, true);
+	addEventListener('pointercancel', stop, true);
+	addEventListener('click', (e) => { if (eat && e.isTrusted && performance.now() < eat) { eat = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+
+/* ---------- 圆环 ----------
+   o：{ ticks 刻度, two 两头都能拖, arc 不满一圈的起止角度, get 现在在哪, text 中间的字, set(角度, 哪一头, 刚按下), move 整段拖, nudge 键盘 } */
+const lqPT = (r, a) => { const q = (a - 90) * Math.PI / 180; return [110 + r * Math.cos(q), 110 + r * Math.sin(q)]; };
+const lqAR = (r, a, b) => { const p = (t) => lqPT(r, t).map((x) => x.toFixed(2)).join(' '), d = b - a; return d >= 359.5 ? `M${p(a)}A${r} ${r} 0 1 1 ${p(a + 180)}A${r} ${r} 0 1 1 ${p(a + 359.99)}` : `M${p(a)}A${r} ${r} 0 ${d > 180 ? 1 : 0} 1 ${p(b)}`; };
+const lqDial = (label, two, arc) => `<div class="lqdl${arc ? ' arc' : ''}" role="slider" tabindex="0" aria-label="${label}"><svg viewBox="0 0 220 220" aria-hidden="true"><g class="tg"></g><path class="tk"/><path class="va"/><circle class="kn k1" r="8"/>${two ? '<circle class="kn k2" r="8"/>' : ''}</svg><div class="dc"><b></b><span></span></div><div class="du"></div></div>`;
+function lqRing(B, o) {
+	const D = B.querySelector('.lqdl'), R = 98, q = (c) => D.querySelector(c), A = o.arc || [0, 360], a = new LqSp(A[0], .5, .72), b = new LqSp(A[0], .5, .72), kr = new LqSp(8, .26, .6); let h = '';
+	for (const t of o.ticks) { const [x, y] = lqPT(80, t.a), [u, v] = lqPT(t.h ? 73.5 : 76, t.a); h += `<line class="ti${t.h ? ' h' : ''}" x1="${x}" y1="${y}" x2="${u}" y2="${v}"/>`; if (t.t) { const [m, n] = lqPT(t.t.length > 2 ? 59 : 63, t.a); h += `<text x="${m}" y="${n}">${t.t}</text>`; } }
+	q('.tg').innerHTML = h; q('.tk').setAttribute('d', lqAR(R, A[0], A[1]));
+	const paint = () => { const s = o.two ? a.x : A[0], e = o.two ? (b.x <= a.x ? b.x + 360 : b.x) : Math.max(A[0] + .1, b.x); q('.va').setAttribute('d', lqAR(R, s, e)); const f = (k, t) => { const [x, y] = lqPT(R, t), c = q(k); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', Math.max(4, kr.x)); }; f('.k1', e); if (o.two) f('.k2', s); };
+	const loop = (d) => { if (!D.isConnected) return false; a.step(d); b.step(d); kr.step(d); paint(); return !(a.still(.05) && b.still(.05) && kr.still(.02)); }, go = () => lqRun(loop);
+	const txt = () => { const [t, u, c, z] = o.text(), x = q('.dc b'), y = q('.dc span'); q('.du').textContent = z || ''; if (x.textContent !== t) x.textContent = t; x.className = c || ''; if (y.textContent !== u) y.textContent = u; D.setAttribute('aria-valuetext', t + ' ' + u); };
+	const api = { sync(first) { const v = o.get(); if (o.two) { a.t = v[0]; b.t = v[1]; if (first) { a.x = v[0]; b.x = v[1]; } } else { b.t = v; if (first) b.x = v; } txt(); if (first) paint(); else go(); } };
+	let id = null, w = 0, last = 0; const ang = (e) => { const r = D.getBoundingClientRect(); return Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI; }, df = (x, y) => ((x - y + 540) % 360 + 360) % 360 - 180, md = (x) => (x % 360 + 360) % 360;
+	D.addEventListener('pointerdown', (e) => {
+		if (e.button) return; const r = D.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / r.width * 220; if (d < 58 || d > 126) return; // 中间和外面不算
+		const f = document.activeElement; if (f && f.tagName === 'INPUT') f.blur();
+		e.stopPropagation(); id = e.pointerId; try { D.setPointerCapture(id); } catch (x) {} last = ang(e); D.classList.add('hold');
+		if (o.two) { const v = o.get(), x = Math.abs(df(last, v[0])), y = Math.abs(df(last, v[1])); w = Math.min(x, y) < 16 ? (x < y ? 0 : 1) : 2; if (w === 2 && md(last - v[0]) > md(v[1] - v[0])) w = x < y ? 0 : 1; if (w < 2) o.set(last, w); } else o.set(last, 0, 1);
+		kr.t = 10.5; a.set(.2, .9); b.set(.2, .9); api.sync();
+	});
+	D.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const n = ang(e); if (o.two && w === 2) last += o.move(df(n, last)); else { last = n; if (o.set(n, w, 0)) lqBuzz(3); } api.sync(); });
+	const up = (e) => { if (e.pointerId !== id) return; id = null; D.classList.remove('hold'); kr.t = 8; a.set(.5, .72); b.set(.5, .72); api.sync(); };
+	D.addEventListener('pointerup', up); D.addEventListener('pointercancel', up);
+	D.addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k) { e.preventDefault(); o.nudge(k); api.sync(); } });
+	api.sync(1); return api;
+}
+/* ---------- 两个能自己填的格子：[名字, input 的属性, 单位]。时间的显示用一个 b 盖着（各家浏览器的时间框长得不一样） ---------- */
+const lqNf = (l) => `<div class="lqnf">${l.map((x) => `<label><span>${x[0]}</span><div>${/type="time"/.test(x[1]) ? '<b></b>' : ''}<input ${x[1]} autocomplete="off">${x[2] ? `<em>${x[2]}</em>` : ''}</div></label>`).join('')}</div>`;
+const lqMin = (t) => { const m = /^(\d+):(\d+)/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }, lqHm = (m) => { m = ((m % 1440) + 1440) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const lqDur = (m) => { const h = m / 60 | 0, n = m % 60; return (h ? h + ' 小时' : '') + (h && n ? ' ' : '') + (n || !h ? n + ' 分钟' : ''); }, lqDurS = (m) => (m > 60 && m % 60 ? lqDur(m).replace('分钟', '分') : lqDur(m)), lqNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+function lqFields(B, up) {
+	const l = $$('.lqnf label', B), i = l.map((x) => x.querySelector('input'));
+	i.forEach((x, k) => {
+		if (x.type === 'time') x.addEventListener('click', () => { try { x.showPicker(); } catch (e) {} }); else x.addEventListener('focus', () => setTimeout(() => { try { x.select(); } catch (e) {} }, 0));
+		x.addEventListener('input', () => { l[k].classList.remove('er'); up(k, x.value); }); x.addEventListener('keydown', (e) => { if (e.key === 'Enter') x.blur(); });
+	});
+	return { l, i, ok: () => l.forEach((x) => x.classList.remove('er')), time: (k, t) => { i[k].value = t; l[k].querySelector('b').textContent = t || '—'; }, bad: (k) => { l[k].classList.add('er'); i[k].focus(); lqShake(l[k]); } };
+}
+const lqChips = (l) => `<div class="lqch"><i class="sb" style="width:calc((100% - 6px)/${l.length})"></i>${l.map((x) => `<button type="button">${x}</button>`).join('')}</div>`;
+const lqChipOn = (B, i) => { const s = B.querySelector('.lqch .sb'); s.style.opacity = i < 0 ? 0 : 1; if (i >= 0) s.style.transform = `translateX(${i * 100}%)`; $$('.lqch button', B).forEach((x, k) => { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', k === i); }); };
 /* ---------- 6.0 第 27 项：实时监控（网速、负载、连接数） ----------
    打开这页时每 2 秒问一次路由器，曲线留近 3 分钟（90 个点），只在面板里，不存路由器 */
 const MN = { rx: [], tx: [], ld: [], cn: [], n: 90, timer: 0, last: null };
@@ -6351,7 +6554,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		if (!b || e.touches.length !== 1 || matchMedia('(min-width:761px)').matches) return;
 		const m = b.parentElement;
 		if (m.dataset.lock || m.classList.contains('closing') || RM()) return;
-		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest('.lqdl,.lqsl')) return; // 圆环、能滑着选的菜单：手指归它们
 		// 里面能滚的内容没滚到顶：不拖
 		let s = e.target;
 		while (s && s !== b) { if (s.scrollHeight > s.clientHeight + 2 && s.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(s).overflowY)) return; s = s.parentElement; }
@@ -6364,7 +6567,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
 		box.classList.add('drag'); box.classList.remove('back');
-		box.style.transform = `translateY(${box.parentElement.dataset.typed ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
+		box.style.transform = `translateY(${box.parentElement.dataset.typed || box.parentElement._pop ? Math.round(60 * (1 - 1 / (dy / 110 + 1))) : dy}px)`;
 	}, { passive: true });
 	addEventListener('touchend', () => {
 		if (!box) return;
@@ -6372,7 +6575,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 		box = null;
 		if (!b.classList.contains('drag')) return;
 		b.classList.remove('drag');
-		if (!m.dataset.typed && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
+		if (!m.dataset.typed && !m._pop && (dy > b.offsetHeight / 4 || (dy > 40 && v > 0.6))) { if (m._close) m._close(null); else m.remove(); } else {
 			b.classList.add('back'); b.style.transform = '';
 			setTimeout(() => b.classList.remove('back'), 340);
 		}
@@ -6590,7 +6793,7 @@ function mxOk(el) {
 	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
 	if (RM() || document.hidden) return false;
 	if (!el.closest('section.page.on, .modal:not(.closing) > .modalbox')) return false;
-	return !el.closest('[data-nomx], pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
+	return !el.closest('[data-nomx], .lqh, .lqgr, .lqhe, .lqdl, .lqnf, .lqnd, .lqndt, .lqcap, .lqpv, .lqmore, .lqft, .lqrow, .lqem, .lqtabs, pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
 }
 const mxCls = (el) => (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
 function mxKey(el) {
@@ -7706,64 +7909,58 @@ function plOkNow(slots) {
 }
 // 随机 MAC（第一个字节第二位是 1）：手机的「私有地址」，换一个就不受计划限制
 const plRandMac = (mac) => /^[0-9a-f]([2367abef]):/.test(mac || '');
+/* 上网计划（7.1.1 第 36 项）：24 小时圈两头能拖、整段也能拖。用户 12/26 定：断网时段、可上网时段两种都能选，默认断网时段；
+   以前设的（可上网时段）照原样显示。已有时段以后不能换另一种，删除后再选 */
+const plTxt = (p) => (p.off && p.off.length ? p.off.map(plSlot).join('、') + ' 断网' : p.slots.map(plSlot).join('、')), plArg = (off, l) => (off ? { off: l } : l);
+function planPg(d) {
+	const name = d.name || d.ip || d.mac, PL = () => (PZ.devs[d.mac] || {}).plan, S = () => PZ.devs[d.mac] || {};
+	let off = !PL() || !!(PL().off && PL().off.length), i = 0;
+	const L = () => (PL() ? (off ? PL().off : PL().slots) || [] : []), M = (t) => lqMin(t) % 1440;
+	const top = () => { const e = S(), st = plState(e); return (st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}"><b>${esc(st)}</b></div>` : ''); }, rnd = plRandMac(d.mac) ? '<div class="notice w" style="margin-top:12px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : '';
+	const tabs = () => { const l = L(); return !l.length ? `<div class="lqch lqseg"><i class="sb" style="width:calc((100% - 6px)/2);opacity:1;transform:translateX(${off ? 0 : 100}%)"></i><button type="button" class="${off ? 'on' : ''}" data-md="1">断网时段</button><button type="button" class="${off ? '' : 'on'}" data-md="0">可上网时段</button></div>` : `<div class="lqtabs"><span class="muted">${off ? '断网时段' : '可上网时段'}</span>${l.map((s, k) => `<button type="button" class="chip${k === i ? ' on' : ''}" data-sl="${k}">${esc(plDays(s.d))} ${s.from}</button>`).join('')}${l.length < 8 ? `<button type="button" class="chip${i >= l.length ? ' on' : ''}" data-sl="${l.length}">＋ 添加时段</button>` : ''}</div>`; };
+	const foot = () => { const l = L(); return (i < l.length ? `<button class="btn" data-del>${l.length > 1 ? '删除时段' : '删除'}</button>` : '<button class="btn" data-lqc>取消</button>') + '<button class="btn primary" data-ok>保存</button>'; };
+	const more = () => (L().length ? `<div class="btngrid lqext"><button class="btn sm" data-ext="30">延长 30 分钟</button><button class="btn sm" data-ext="60">延长 1 小时</button></div>${L().length > 1 ? '<button class="btn danger lqall" data-delall>删除上网计划</button>' : ''}` : '');
+	return {
+		ic: LQ_IC.pl, t: '上网计划', k: 3, sub: name, body: `<div data-top>${top()}</div><div data-tabs>${tabs()}</div><div class="lqtwo">${lqDial('时段', 1)}<div>${lqNf([['断网', 'type="time" data-from', ''], ['恢复', 'type="time" data-to', '']])}<div class="lqwk" role="group" aria-label="星期">${PL_WD.map((w, k) => `<button type="button" data-wk="${k + 1}">${w}</button>`).join('')}</div></div></div><div data-more>${more()}</div>${rnd}`, foot: foot(),
+		on(el, done, m) {
+			let s = 1320, e = 420, dd = [1, 2, 3, 4, 5, 6, 7], sa, ea; const q = (x) => el.querySelector(x), len = () => ((e - s) % 1440 + 1440) % 1440 || 1440;
+			const near = (x, y) => x + (((y - x) % 360 + 540) % 360 - 180), fix = () => { sa = near(sa, s / 4); ea = near(ea, e / 4); while (ea <= sa) ea += 360; while (ea - sa > 360) ea -= 360; };
+			const N = lqFields(el, (k, t) => { const x = lqMin(t); if (x == null) return; if (x === (k ? s : e)) { N.l[k].classList.add('er'); N.l[k].querySelector('b').textContent = t; return; } if (k) e = x; else s = x; fix(); fill(); R.sync(); });
+			const fill = () => { N.ok(); N.time(0, lqHm(s)); N.time(1, lqHm(e)); }, wk = () => $$('.lqwk button', el).forEach((x) => { const o = dd.includes(+x.dataset.wk); x.classList.toggle('on', o); x.setAttribute('aria-pressed', o); });
+			const names = (now) => { const l = N.l.map((x) => x.querySelector('span')); [off ? '断网' : '开始', off ? '恢复' : '结束'].forEach((t, k) => (now ? (l[k].textContent = t) : lqTxt(l[k], t))); N.i[0].setAttribute('aria-label', off ? '断网时间' : '开始时间'); N.i[1].setAttribute('aria-label', off ? '恢复时间' : '结束时间'); };
+			const load = (first) => { const x = L()[i]; if (x) { s = M(x.from); e = M(x.to); dd = x.d.slice(); } else { s = off ? 1320 : 960; e = off ? 420 : 1260; dd = off ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5]; } sa = s / 4; ea = e / 4; while (ea <= sa) ea += 360; fill(); wk(); names(first); if (!first) R.sync(); }; sa = s / 4; ea = e / 4;
+			const R = lqRing(el, {
+				two: 1, ticks: Array.from({ length: 24 }, (_, x) => ({ a: x * 15, h: x % 6 === 0, t: x % 6 === 0 ? String(x) : '' })), get: () => { if (ea <= sa) ea += 360; return [sa, ea]; }, text: () => [lqDurS(len()), lqHm(s) + '–' + lqHm(e), len() % 60 ? 'md' : ''],
+				set: (a, w) => { const x = Math.round(((a % 360 + 360) % 360) * 4 / 15) * 15 % 1440, was = w ? e : s, ot = w ? s : e; if (Math.abs(((x - ot) % 1440 + 2160) % 1440 - 720) < 30) return false; if (w) e = x; else s = x; fix(); fill(); return was !== x; },
+				move: (a) => { const x = Math.round(a * 4 / 15) * 15; if (!x) return 0; s = ((s + x) % 1440 + 1440) % 1440; e = ((e + x) % 1440 + 1440) % 1440; fix(); fill(); lqBuzz(3); return x / 4; }, nudge: (k) => { const x = ((e + k * 15) % 1440 + 1440) % 1440; if (x === s) return; e = x; fix(); fill(); }
+			});
+			load(1); R.sync(1);
+			const set = async (args, msg) => { PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args }); if (msg) toast(msg); renderPz(); loadDev().catch(() => {}); };
+			const redo = () => { if (PL()) off = !!(PL().off && PL().off.length); i = Math.min(i, L().length); q('[data-top]').innerHTML = top(); q('[data-tabs]').innerHTML = tabs(); q('[data-more]').innerHTML = more(); q('.lqft').innerHTML = foot(); load(); };
+			// 改完以后现在就该断网：先说清楚会马上断网
+			const warn = async (l) => { const pn = S().pn, now = off ? plOkNow(l) : !plOkNow(l); return !(l.length && now && (!pn || pn.ok) && !(pn && pn.ext)) || confirmBox('保存上网计划', `${off ? '当前在断网时段内' : '当前不在可上网时段'} 保存后「${name}」立即断网`, '保存', true); };
+			const delAll = async (b) => { if (await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true)) busy(b, async () => { await set({ plan: null }, '已删除上网计划'); done(); }, false); };
+			el.addEventListener('click', async (ev) => {
+				const b = ev.target.closest('button'); if (!b || !el.contains(b)) return; const D = b.dataset, l = L().map((x) => ({ d: x.d, from: x.from, to: x.to }));
+				if (D.wk) { const x = +D.wk; dd = dd.includes(x) ? dd.filter((y) => y !== x) : [...dd, x].sort((a, c) => a - c); if (!dd.length) dd = [x]; lqBuzz(3); return wk(); }
+				if (D.md != null) { if (off === (D.md === '1')) return; off = D.md === '1'; const t = q('.lqseg'); t.querySelector('.sb').style.transform = `translateX(${off ? 0 : 100}%)`; $$('button', t).forEach((x) => x.classList.toggle('on', x === b)); return load(); }
+				if (D.sl != null) { i = +D.sl; $$('[data-sl]', el).forEach((x) => x.classList.toggle('on', x === b)); q('.lqft').innerHTML = foot(); return load(); }
+				if (D.ext) return busy(b, async () => { await set({ ext: +D.ext }, ''); const pn = S().pn; toast(pn && pn.at ? '已延长到 ' + plWhen(pn.at) : '已延长'); q('[data-top]').innerHTML = top(); }, false);
+				if (D.delall != null) return delAll(b);
+				if (D.del != null) { if (l.length < 2) return delAll(b); l.splice(i, 1); if (!(await warn(l))) return; return busy(b, async () => { await set({ plan: plArg(off, l) }, '已删除这个时段'); redo(); }, false).then(() => { i = 0; redo(); }); }
+				if (D.ok == null) return;
+				const er = N.l.findIndex((x) => x.classList.contains('er')); if (er >= 0) return N.bad(er);
+				const x = { d: dd.slice(), from: lqHm(s), to: !s && !e ? '24:00' : lqHm(e) }, fresh = i >= l.length, same = (y) => y.d.join() === x.d.join() && y.from === x.from && M(y.to) === M(x.to);
+				if (l.some((y, k) => k !== i && same(y))) return toast('时段已存在', true); if (!fresh && same(l[i])) return done(); if (fresh) l.push(x); else l[i] = x;
+				if (!(await warn(l))) return; const okb = q('[data-ok]'); busy(okb, async () => { await set({ plan: plArg(off, l) }, fresh ? '已添加 ' + plSlot(x) + (off ? ' 断网' : '') : '已保存'); done(); }, false);
+			});
+		}
+	};
+}
 function planSheet(d) {
 	if (!d.mac) return toast('无法读取设备的 MAC 地址 无法设置上网计划', true);
 	if (!canPerm('parent')) return toast('主账号未开放「家长控制」 不能设置上网计划', true);
-	const name = d.name || d.ip || d.mac;
-	let pick = [1, 2, 3, 4, 5];
-	const html = () => {
-		const e = PZ.devs[d.mac] || {}, slots = (e.plan && e.plan.slots) || [], st = plState(e);
-		return `<div class="sheethead"><h3>「${esc(name)}」上网计划</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
-		${st ? `<div class="notice${e.pn && !e.pn.ok ? ' w' : ''}" style="margin:0 0 10px"><b>${esc(st)}</b></div>` : ''}
-		${plRandMac(d.mac) ? '<div class="notice w" style="margin:0 0 10px">设备使用随机 MAC 请在它的 Wi-Fi 设置中关闭「私有地址」 否则更换地址后不受计划限制</div>' : ''}
-		<div class="subhd" style="margin-top:4px;border-top:0;padding-top:0">可上网时段</div>
-		${slots.map((s, i) => `<div class="plrow"><span>${esc(plSlot(s))}</span><button class="btn sm" data-pldel="${i}">删除</button></div>`).join('')}
-		<div class="plwk" role="group" aria-label="星期">${PL_WD.map((w, i) => `<button class="chip${pick.includes(i + 1) ? ' on' : ''}" data-wk="${i + 1}" aria-pressed="${pick.includes(i + 1)}">${w}</button>`).join('')}</div>
-		<div class="pzadd pladd"><input class="input" type="time" data-from value="16:00" aria-label="开始"><span class="muted">到</span><input class="input" type="time" data-to value="21:00" aria-label="结束"><button class="btn blue" data-pl="add">添加</button></div>
-		${slots.length ? `<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-pl="30">延长 30 分钟</button><button class="btn" data-pl="60">延长 1 小时</button></div>
-		<button class="btn danger" data-pl="del" style="width:100%;margin-top:8px">删除上网计划</button>` : ''}`;
-	};
-	modal(html(), (m) => {
-		const box = m.querySelector('.modalbox');
-		const redo = () => { const f = box.querySelector('[data-from]').value, t = box.querySelector('[data-to]').value; box.innerHTML = html(); box.querySelector('[data-from]').value = f; box.querySelector('[data-to]').value = t; };
-		const save = async (args, msg) => {
-			PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args });
-			redo(); if (msg) toast(msg); renderPz(); loadDev().catch(() => {});
-		};
-		box.addEventListener('click', async (ev) => {
-			const wk = ev.target.closest('[data-wk]');
-			if (wk) { const x = +wk.dataset.wk; pick = pick.includes(x) ? pick.filter((y) => y !== x) : [...pick, x].sort((a, b) => a - b); return redo(); }
-			const b = ev.target.closest('[data-pl],[data-pldel]'); if (!b) return;
-			const e = PZ.devs[d.mac] || {}, slots = ((e.plan && e.plan.slots) || []).slice(), k = b.dataset.pl;
-			// 改完以后现在不在能上网的时段里：先说清楚会马上断网
-			const warn = async (next) => !(next.length && !plOkNow(next) && (!e.pn || e.pn.ok) && !(e.pn && e.pn.ext)) || confirmBox('保存上网计划', `当前不在可上网时段 保存后「${name}」立即断网`, '保存', true);
-			if (b.dataset.pldel != null) {
-				slots.splice(+b.dataset.pldel, 1);
-				if (!slots.length) {
-					if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
-					return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
-				}
-				if (!(await warn(slots))) return;
-				return busy(b, () => save({ plan: slots }, '已删除这个时段'), false);
-			}
-			if (k === 'add') {
-				const from = box.querySelector('[data-from]').value, to = box.querySelector('[data-to]').value;
-				if (!pick.length) return toast('至少选择一天', true);
-				if (!from || !to || from === to) return toast('开始和结束时间不能相同', true);
-				const s = { d: pick.slice(), from, to };
-				if (slots.some((x) => x.d.join() === s.d.join() && x.from === from && x.to === to)) return toast('时段已存在', true);
-				if (slots.length >= 8) return toast('最多 8 个时段', true);
-				slots.push(s);
-				if (!(await warn(slots))) return;
-				return busy(b, () => save({ plan: slots }, '已添加 ' + plSlot(s)), false);
-			}
-			if (k === 'del') {
-				if (!(await confirmBox('删除上网计划', `删除后「${name}」任何时间都可上网`, '删除', true))) return;
-				return busy(b, () => save({ plan: null }, '已删除上网计划'), false);
-			}
-			if (k === '30' || k === '60') return busy(b, async () => { await save({ ext: +k }, ''); const pn = (PZ.devs[d.mac] || {}).pn; toast(pn && pn.at ? '已延长到 ' + plWhen(pn.at) : '已延长'); }, false);
-		});
-	});
+	lqSheet(planPg(d));
 }
 // 推送「快到停网时间」点进来：问延长多久（推送上点的是哪个按钮，那个就是蓝色的）
 async function askExt(mac, min) {
@@ -7796,9 +7993,9 @@ async function askPlanCopy(mac, src) {
 	const e = PZ.devs[src], d = devices.find((x) => x.mac === mac) || { mac }, sd = devices.find((x) => x.mac === src) || {};
 	if (!e || !e.plan) return toast('原来的设备已没有上网计划');
 	const sn = sd.name || e.name || src;
-	if (!(await confirmBox('将上网计划用于这台设备', `把「${sn}」的上网计划（${e.plan.slots.map(plSlot).join('、')}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
+	if (!(await confirmBox('将上网计划用于这台设备', `把「${sn}」的上网计划（${plTxt(e.plan)}）同时用于${d.name ? '「' + d.name + '」（' + mac + '）' : ' ' + mac}`, '使用'))) return;
 	try {
-		PZ = await P('pause_set', { mac, name: d.name || sn, plan: e.plan.slots });
+		PZ = await P('pause_set', { mac, name: d.name || sn, plan: plArg(e.plan.off && e.plan.off.length, e.plan.off && e.plan.off.length ? e.plan.off : e.plan.slots) });
 		renderPz(); loadDev().catch(() => {}); toast('上网计划已包含这台设备');
 	} catch (x) { toast(x.message, true); }
 }
@@ -7829,47 +8026,51 @@ function rlSub(mac) {
 	if (DRL.bad) return '未生效'; // 12/03 晚：规则没加上（比如缺限速模块），不再照写上限
 	return [e.down ? '下载 ' + rlMb(e.down) : '', e.up ? '上传 ' + rlMb(e.up) : ''].filter(Boolean).join(' · ') + ' Mbps';
 }
-async function rlSheet(d) {
-	let c = DRL.caps;
-	// fw3 缺 hashlimit 模块：主账号能一键装（12/03 第 6b 项），装好再打开
-	if (c && !c.ok) {
-		if (!c.pkg || ME_ROLE.role === 'sub') return toast(c.why, true);
-		if (!(await rlInstall(c.pkg, null))) return;
-		try { DRL = await P('rl_get', {}); } catch (e) { return toast(e.message, true); }
-		if (DRL.caps && !DRL.caps.ok) return toast(DRL.caps.why, true);
-	}
-	c = DRL.caps;
-	const e = (DRL.devs || {})[d.mac] || {}, nm = d.name || d.ip;
-	const fld = (k, t, v) => `<div class="fld"><div class="lb"><b>${t}</b></div><div class="ctl rlin"><input class="input" data-r="${k}" inputmode="decimal" autocomplete="off" placeholder="不限" value="${v ? rlMb(v) : ''}"><span class="muted">Mbps</span></div></div>`;
-	const v = await modal(`<h3>限速「${esc(nm)}」</h3>
-		${c && c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : ''}
-		<div class="lsrange">${fld('down', '下载（选填）', e.down)}${fld('up', '上传（选填）', e.up)}</div>
-		<div class="btngrid" style="margin:14px 0 0">${e.down || e.up ? '<button class="btn" data-v="clear">取消限速</button>' : '<button class="btn" data-v="close">取消</button>'}<button class="btn primary" data-v="save">保存</button></div>`,
-	(m, close) => {
-		const save = m.querySelector('[data-v="save"]');
-		save.addEventListener('click', (ev) => {
-			ev.stopPropagation();
-			const g = (k) => { const s = m.querySelector(`[data-r="${k}"]`).value.trim(); if (!s) return 0; const n = parseFloat(s); return isFinite(n) && n >= 0 ? Math.round(n * 1000) : NaN; };
-			const down = g('down'), up = g('up');
-			if (isNaN(down)) return m.querySelector('[data-r="down"]').focus();
-			if (isNaN(up)) return m.querySelector('[data-r="up"]').focus();
-			busy(save, async () => {
-				// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
-				const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && !c.oc.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不提示重启
-				if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
-				const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
-				DRL = r; close('ok');
-				toast(down || up ? '已限速「' + nm + '」 ' + rlSub(d.mac) : '已取消「' + nm + '」的限速');
-				if (oc && r.setup) ocfWait();
-				else if (r.setup_why) toast(r.setup_why, true);
-			});
-		});
-		m.querySelector('[data-r="down"]').focus({ preventScroll: true });
-	});
-	if (v === 'clear') {
-		try { DRL = await P('rl_set', { mac: d.mac, down: 0, up: 0 }); toast('已取消「' + nm + '」的限速'); } catch (er) { toast(er.message, true); }
-	}
+// 能不能限速：缺模块的主账号能一键装，装好再打开。能用回 true
+async function rlReady() {
+	const c = DRL.caps; if (!c || c.ok) return true;
+	if (!c.pkg || ME_ROLE.role === 'sub') { toast(c.why, true); return false; }
+	if (!(await rlInstall(c.pkg, null))) return false;
+	try { DRL = await P('rl_get', {}); } catch (e) { toast(e.message, true); return false; }
+	if (DRL.caps && !DRL.caps.ok) { toast(DRL.caps.why, true); return false; }
+	return true;
 }
+/* 限速（7.1.1 第 36 项）：转盘 + 下载、上传两格能自己填。点哪一格转盘就管哪一格；刻度 1 到 100 按倍数走，再大的自己填 */
+function rlPg(d) {
+	const c = DRL.caps, e = (DRL.devs || {})[d.mac] || {}, nm = d.name || d.ip, had = !!(e.down || e.up);
+	return {
+		ic: LQ_IC.sp, t: '限速', k: 2, sub: nm, body: `${c && c.warn ? `<div class="notice w">${esc(c.warn)}</div>` : ''}<div class="lqtwo">${lqDial('限速', 0, 1)}<div>${lqNf([['下载', 'inputmode="decimal" placeholder="不限" aria-label="下载上限" data-r="down"', 'Mbps'], ['上传', 'inputmode="decimal" placeholder="不限" aria-label="上传上限" data-r="up"', 'Mbps']])}${lqChips(['5', '10', '20', '50', '不限'])}</div></div>`,
+		foot: `${had ? '<button class="btn" data-clear>取消限速</button>' : '<button class="btn" data-lqc>取消</button>'}<button class="btn primary" data-ok>保存</button>`,
+		on(el, done) {
+			const L = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100, 0], Q = [5, 10, 20, 50, 0], A = [-125, 125], at = (i) => A[0] + 250 * i / 12, v = [(e.down || 0) / 1000, (e.up || 0) / 1000]; let k0 = !v[0] && v[1] ? 1 : 0;
+			const pos = (x) => { if (!x) return 12; if (x >= 100) return Math.min(11.7, 11 + Math.log10(x / 100) * .7); if (x <= 1) return 0; let k = 0; while (L[k + 1] <= x) k++; return k + Math.log(x / L[k]) / Math.log(L[k + 1] / L[k]); };
+			const N = lqFields(el, (k, t) => { k0 = k; t = t.trim().replace(/[。，,]/, '.'); const n = t === '' ? 0 : Number(t); if (t !== '' && !(n > 0 && n <= 10000)) { N.l[k].classList.add('er'); v[k] = NaN; } else v[k] = Math.round(n * 10) / 10 || (n ? .1 : 0); show(k); });
+			const show = (typing) => { N.l.forEach((x, k) => x.classList.toggle('on', k === k0)); N.i.forEach((x, k) => { if (k !== typing && v[k] === v[k]) x.value = v[k] ? v[k] : ''; }); lqChipOn(el, Q.indexOf(v[k0])); R.sync(); };
+			const R = lqRing(el, {
+				arc: A, ticks: L.map((x, k) => ({ a: at(k), h: [1, 5, 20, 100].includes(x), t: { 1: '1', 5: '5', 20: '20', 100: '100' }[x] || '' })), get: () => at(pos(v[k0] || 0)),
+				text: () => (v[k0] ? [String(v[k0]), (k0 ? '上传' : '下载') + ' Mbps', String(v[k0]).length > 4 ? '' : 'xl', '约 ' + (v[k0] / 8).toFixed(v[k0] < 8 ? 2 : 1).replace(/\.?0+$/, '') + ' MB/s'] : [v[k0] === 0 ? '不限' : '—', k0 ? '上传' : '下载', '']),
+				set: (a) => { if (a < -125 || a > 125) a = a < 0 ? -125 : 125; const n = L[Math.round((a - A[0]) / 250 * 12)], z = n !== v[k0]; v[k0] = n; N.l[k0].classList.remove('er'); show(); return z; }, nudge: (k) => { v[k0] = L[lqClamp(Math.round(pos(v[k0] || 0)) + k, 0, 12)]; show(); }
+			});
+			show(); N.l.forEach((x, k) => { x.addEventListener('pointerdown', () => { k0 = k; show(k); }); N.i[k].addEventListener('focus', () => { k0 = k; show(k); }); }); $$('.lqch button', el).forEach((x, k) => { x.onclick = () => { v[k0] = Q[k]; N.l[k0].classList.remove('er'); show(); }; });
+			const ok = el.querySelector('[data-ok]'), cl = el.querySelector('[data-clear]');
+			if (cl) cl.onclick = () => busy(cl, async () => { DRL = await P('rl_set', { mac: d.mac, down: 0, up: 0 }); toast('已取消「' + nm + '」的限速'); done(); }, false);
+			ok.onclick = () => {
+				const b = v.findIndex((x) => x !== x); if (b >= 0) return N.bad(b); const down = Math.round(v[0] * 1000), up = Math.round(v[1] * 1000);
+				busy(ok, async () => {
+					// 12/04：OpenClash 还没设置、开着硬件加速（直连的限不住）：先设置一次（重启 OpenClash）。取消就不存；子账号不能设置，照旧只限走代理的
+					const oc = !!((down || up) && c && c.warn && c.oc && c.oc.run && !c.oc.live && c.oc.low == null && !c.oc.off && ME_ROLE.role !== 'sub'); // off：「限速也管直连」关着，不提示重启
+					if (oc && !(await confirmBox('重启 OpenClash', OCF_TXT, '重启'))) return;
+					const r = await P('rl_set', { mac: d.mac, down, up, name: d.name || undefined, ocf: oc || undefined }, 20000);
+					DRL = r; done();
+					toast(down || up ? '已限速「' + nm + '」 ' + rlSub(d.mac) : '已取消「' + nm + '」的限速');
+					if (oc && r.setup) ocfWait();
+					else if (r.setup_why) toast(r.setup_why, true);
+				}, false);
+			};
+		}
+	};
+}
+async function rlSheet(d) { if (await rlReady()) return lqSheet(rlPg(d)); }
 /* ---------- 6.0 第 31、35 项：定时重启、定时关 Wi-Fi（特色功能里）、关机（系统操作里） ----------
  * 用户 11/26 定：定时开关机改成「定时重启 + 定时关 Wi-Fi」；关机只做手动按钮，写清「关了要拔插电源才能开」。仅主账号可以设。 */
 const SCH = { d: null };
@@ -8879,17 +9080,6 @@ function devRenameInline(card, d) {
 	inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { done = true; back(); } });
 	inp.addEventListener('blur', () => setTimeout(save, 0));
 }
-// 「更多」里的改名字（键盘不好点到卡片时也能用）
-async function devRename(d) {
-	const v = await promptBox('重命名', d.orig ? '原名 ' + d.orig + '（留空恢复原名）' : '如 客厅电视（留空恢复原名）', d.renamed ? d.name || '' : '');
-	if (v === false || v == null) return;
-	if (v.length > 20) return toast('名字过长 最多 20 个字', true);
-	try {
-		await P('dev_rename', { mac: d.mac, name: v });
-		toast(v ? '已重命名 ' + v : '已恢复原来的名字');
-		loadDev().catch(() => {});
-	} catch (e) { toast(e.message, true); }
-}
 /* 6.0 第 48 项：iPhone 的 HEIC / HEIF 照片。iPhone 上的 Safari 选照片时会自动转成 JPG；在安卓、电脑上选从 iPhone 传过来的 .heic，
    浏览器打不开，这时才去下载转换工具（heic2any，约 1.3 MB，只在要用时下一次），转成 JPG 再照常压缩。
    工具从公共 CDN 拿，带完整性校验（SRI）：文件被改过一个字节浏览器都不会运行 */
@@ -8943,73 +9133,127 @@ async function devPhoto(f) {
 		throw new Error('图片过大 请更换');
 	} finally { done(); }
 }
-function devIconSheet(d) {
-	const cur = d.img ? '' : d.icon || '', auto = devKind({ ...d, icon: null }), hasImg = !!d.img;
-	modal(`<div class="sheethead"><h3>更换图标</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
-		<p class="muted" style="margin:0 0 12px;font-size:13px">${esc(d.name || d.ip)}</p>
-		<div class="mgrp"><div class="mlist"><button class="mact" data-photo><i>${mIc('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19"/>')}</i><span><b>${hasImg ? '更换照片' : '从相册选择'}</b></span></button>${hasImg ? `<button class="mact danger" data-k="${esc(d.icon || '')}"><i>${mIc('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>')}</i><span><b>不使用照片</b></span></button>` : ''}</div></div>
-		<div class="mgrp"><div class="mgt">内置图标</div><div class="dvgrid">${Object.keys(DV_KIND).map((k) => `<button class="dvpick${cur === k ? ' on' : ''}" data-k="${k}" aria-pressed="${cur === k}"><span class="dvic" style="--c:${DV_KIND[k][1]}">${dvSvg(k)}</span><span>${DV_KIND[k][0]}</span></button>`).join('')}</div>
-		<button class="btn${cur || hasImg ? '' : ' on'}" data-k="" style="width:100%;margin-top:12px">自动识别（当前识别为「${DV_KIND[auto][0]}」）</button></div>`,
-	(m, close) => m.querySelector('.modalbox').addEventListener('click', async (e) => {
-		if (e.target.closest('[data-photo]')) {
-			const f = await pickFile('image/*,.heic,.heif'); if (!f) return;
-			return busy(null, async () => { const u = await devPhoto(f); const r = await P('dev_rename', { mac: d.mac, img: u }, 30000); DVIMG[d.mac] = { v: r.img, u }; close(); toast('照片已更换'); await loadDev(); });
+/* 名称和图标（7.1.1 第 36 项）：上面大图标预览，图标一行五个（自动识别、内置的、相册），名称能改；一起保存 */
+function iconPg(d) {
+	const nm0 = d.renamed ? d.name || '' : '', ic0 = d.img ? '#' : d.icon || '', auto = devKind({ ...d, icon: null }), kd = (k) => k || auto;
+	let ic = ic0, img = d.img && DVIMG[d.mac] ? DVIMG[d.mac].u : '', fresh = false;
+	const pv = () => ic === '#' && img ? `<span class="dvic img" style="background-image:url('${img}')"></span>` : `<span class="dvic" style="--c:${DV_KIND[kd(ic === '#' ? '' : ic)][1]}">${dvSvg(kd(ic === '#' ? '' : ic))}</span>`, cap = () => (ic === '#' ? '照片' : ic ? DV_KIND[ic][0] : '自动识别 ' + DV_KIND[auto][0]);
+	return {
+		ic: LQ_IC.ed, t: '名称和图标', body: `<div class="lqpv">${pv()}</div><div class="lqcap">${cap()}</div>
+			<div class="lqig" role="group" aria-label="图标">${[['', LQ_IC.auto, '自动识别'], ...Object.keys(DV_KIND).map((k) => [k, dvSvg(k), DV_KIND[k][0]]), ['#', LQ_IC.img, '相册']].map(([k, s, t]) => `<button type="button" data-ic="${k}" aria-label="${t}">${mIc(s)}</button>`).join('')}</div>
+			<input class="input lqin" data-nm aria-label="名称" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(d.orig || '名称')}" value="${esc(nm0)}">`,
+		foot: '<button class="btn" data-lqc>取消</button><button class="btn primary" data-ok>保存</button>',
+		on(el, done) {
+			const i = el.querySelector('[data-nm]'), box = el.querySelector('.lqpv'), ok = el.querySelector('[data-ok]'), mk = () => $$('[data-ic]', el).forEach((x) => { x.classList.toggle('on', x.dataset.ic === ic); x.setAttribute('aria-pressed', x.dataset.ic === ic); }); mk();
+			const turn = () => { mk(); lqBuzz(4); lqTxt(el.querySelector('.lqcap'), cap()); const o = box.firstChild; if (RM() || !o.animate) { box.innerHTML = pv(); return; } o.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.5) rotate(-14deg)', opacity: 0 }], { duration: 120, easing: 'ease-in' }).onfinish = () => { box.innerHTML = pv(); box.firstChild.animate([{ transform: 'scale(.5) rotate(14deg)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }; };
+			el.querySelector('.lqig').addEventListener('click', async (e) => {
+				const b = e.target.closest('[data-ic]'); if (!b) return; const k = b.dataset.ic;
+				if (k === '#') { const f = await pickFile('image/*,.heic,.heif'); if (!f) return; return busy(null, async () => { img = await devPhoto(f); fresh = true; ic = '#'; turn(); }); }
+				if (k !== ic) { ic = k; turn(); }
+			});
+			const save = () => {
+				const v = i.value.trim(), a = { mac: d.mac }; if (v.length > 20) { lqShake(i); i.focus(); return toast('名字过长 最多 20 个字', true); }
+				if (v !== nm0) a.name = v; if (ic === '#') { if (fresh) a.img = img; } else if (ic !== ic0) a.icon = ic; if (Object.keys(a).length === 1) return done();
+				if (a.img && !('name' in a)) a.name = nm0; // 路由器只认「没带图标就是改名字」，名字一起带上，不然会被清掉
+				busy(ok, async () => { const r = await P('dev_rename', a, 30000); if (a.img) DVIMG[d.mac] = { v: r.img, u: img }; toast('已保存'); await loadDev().catch(() => {}); done(); }, false);
+			};
+			ok.onclick = save; i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
 		}
-		const b = e.target.closest('[data-k]'); if (!b) return;
-		const k = b.dataset.k; if (k === cur && !hasImg) return close();
-		try { await P('dev_rename', { mac: d.mac, icon: k }); close(); toast(hasImg && k === (d.icon || '') ? '已移除照片' : k ? '图标已更换为「' + DV_KIND[k][0] + '」' : '图标已恢复自动识别'); loadDev().catch(() => {}); }
-		catch (er) { toast(er.message, true); }
-	}));
+	};
 }
-// 「更多」：这台设备能做的事都在这里
+const devIconSheet = (d) => lqSheet(iconPg(d));
+/* 「更多」（7.1.1 第 36 项）：从那张设备卡片长出来。上面实时网速，中间四格（暂停上网、限速、上网计划、走代理）写着现在的状态，
+   点开的几页从右边推进来。家人看不到的、不适用的不显示 */
+const devNow = (d) => devices.find((x) => (d.mac ? x.mac === d.mac : x.ip === d.ip)) || d;
+const devSub = (d, last) => d.ip + ' · ' + (d.online ? '在线' : '离线' + (last ? ' ' + last : ''));
+const pzEver = (u) => u - Date.now() / 1000 > 5 * 365 * 86400;
+// 四格里写的状态：[字, 开着没]
+const DV_ST = {
+	pz(d) { const e = PZ.devs[d.mac] || {}, left = e.until ? Math.ceil((e.until - Date.now() / 1000) / 60) : 0; if (e.until && left > 0) return [pzEver(e.until) ? '一直暂停' : left <= 240 ? '剩余 ' + lqDur(left) : '到 ' + plWhen(e.until), 2]; const now = lqNow(), sc = e.sched || [], on = sc.some((s) => { const a = lqMin(s.from), b = lqMin(s.to); return a < b ? now >= a && now < b : now >= a || now < b; }); return on ? ['定时断网中', 2] : sc.length ? [sc[0].from + ' 断网', 1] : ['未暂停', 0]; },
+	rl(d) { const e = (DRL.devs || {})[d.mac]; if (!e) return ['不限', 0]; if (DRL.bad) return ['未生效', 0]; return [e.down && e.up ? `↓${rlMb(e.down)} ↑${rlMb(e.up)} Mbps` : e.down ? `下载 ${rlMb(e.down)} Mbps` : `上传 ${rlMb(e.up)} Mbps`, 1]; },
+	pl(d) { const e = PZ.devs[d.mac] || {}, p = e.pn; if (!e.plan) return ['未设置', 0]; return p && p.at ? [plWhen(p.at) + (p.ok ? ' 断网' : ' 恢复'), 1] : [p && !p.ok ? '断网中' : '已开启', 1]; },
+	px(d) { return isBlack(d) ? ['已关闭', 0] : ['已开启', 1]; }
+};
 function devMore(d) {
-	const pz = d.mac ? PZ.devs[d.mac] : null, bl = isBlack(d), ed = devEdit(d), par = canPerm('parent'), k = devKind(d);
-	moreSheet({ t: d.name || '未命名设备', sub: d.ip + ' · ' + (d.online ? '在线' : '离线'), ic: dvTile(d, k) }, [
-		{ items: [{ v: 'conns', ic: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', t: '查看连接' }] },
-		{ t: '名字和图标', items: [ed && { v: 'ren', ic: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', t: '重命名', sub: d.renamed && d.orig ? '原名 ' + d.orig : '' },
-			ed && { v: 'icon', ic: dvSvg(k), t: '更换图标' }] },
-		{ t: '上网控制', items: [d.mac && par && { v: 'pause', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>', t: pz && pz.on ? '恢复上网 / 改暂停设置' : '暂停上网' },
-			d.mac && par && { v: 'plan', ic: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2.5h6"/>', t: '上网计划', sub: pz && pz.plan ? plState(pz) || pz.plan.slots.map(plSlot).join('、') : '' },
-			d.mac && par && { v: 'rl', ic: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/>', t: '限速', sub: rlSub(d.mac) },
-			par && (bl ? { v: 'unblack', ic: '<path d="M4 11l16-7-7 16-2-7z"/>', t: '恢复走代理' } : { v: 'black', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>', t: '不走代理' })] },
-		{ items: [d.mac && ownCan() && { v: 'owner', ic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', t: '归谁', sub: ownWho(d.mac) }] },
-		{ items: [!d.online && par && { v: 'forget', ic: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>', t: '从列表删除', danger: true }] }
-	]).then((v) => {
-		if (v === 'conns') { $('cnFilter').value = d.ip; go('conn'); }
-		else if (v === 'ren') devRename(d);
-		else if (v === 'icon') devIconSheet(d);
-		else if (v === 'pause') pauseSheet(d);
-		else if (v === 'plan') planSheet(d);
-		else if (v === 'rl') rlSheet(d);
-		else if (v === 'owner') ownPick(d);
-		else if (v === 'black') blackToggle(d, true, null);
-		else if (v === 'unblack') blackToggle(d, false, null);
-		else if (v === 'forget') devForget(d);
-	});
+	const par = canPerm('parent'), ed = devEdit(d), k = devKind(d), tl = par && d.mac ? [['pz', 'pz', '暂停上网', 1], ['rl', 'sp', '限速', 2], ['pl', 'pl', '上网计划', 3]] : []; if (par && pxAct()) tl.push(['px', 'px', '走代理', 4]);
+	const li = (v, ic, t, e, c) => `<button class="mact${c || ''}" data-a="${v}"><i>${mIc(ic)}</i><span><b>${t}</b></span>${e ? `<em class="ell">${esc(e)}</em>` : ''}</button>`;
+	const live = d.online && d.mac && DVLV[d.mac] !== 0;
+	lqSheet({
+		tile: dvTile(d, k), t: d.name || '未命名设备', sub: devSub(d), body: `${live ? LV_HTML : ''}
+			${tl.length ? `<div class="lqgr${tl.length % 2 ? ' odd' : ''}">${tl.map(([x, ic, t, c]) => { const s = DV_ST[x](d); return `<button class="lqtl${s[1] ? ' on' : ''}${s[1] === 2 ? ' wn' : ''}" data-t="${x}" style="--k:var(--lq${c})"><i>${mIc(LQ_IC[ic])}</i><span><b>${t}</b><small>${esc(s[0])}</small></span></button>`; }).join('')}</div>` : ''}
+			<div class="mlist lqls">${d.online ? li('conns', LQ_IC.cn, '查看连接', d.stats && d.stats.conns ? d.stats.conns + '' : '') : ''}${ed ? li('ed', LQ_IC.ed, '名称和图标') : ''}${d.mac && ownCan() ? li('owner', LQ_IC.own, '归谁', ownWho(d.mac)) : ''}${!d.online && par ? li('forget', LQ_IC.bin, '从列表删除', '', ' danger') : ''}</div>`,
+		on(el, done, m) {
+			const paint = () => {
+				if (!el.isConnected) return; const n = devNow(d); d = n;
+				$$('.lqtl', el).forEach((t) => { const s = DV_ST[t.dataset.t](n); t.classList.toggle('on', !!s[1]); t.classList.toggle('wn', s[1] === 2); lqTxt(t.querySelector('small'), s[0]); });
+				lqTxt(el.querySelector('.lqtx h3'), n.name || '未命名设备'); const o = el.querySelector('.lqh .dvic'); if (o) { const x = document.createElement('div'); x.innerHTML = dvTile(n, devKind(n)); if (o.innerHTML !== x.firstChild.innerHTML || o.getAttribute('style') !== x.firstChild.getAttribute('style')) o.replaceWith(x.firstChild); }
+			};
+			// 推进来的那页做完退回来时，这几格跟着变
+			const push = (def) => { const N = lqPush(m, def), f = m._lqst[m._lqst.length - 1]; f.back = paint; return N; }; m._paint = paint;
+			el.addEventListener('click', async (e) => {
+				const t = e.target.closest('[data-t]'), a = e.target.closest('[data-a]'); if (!t && !a) return;
+				if (t) {
+					const x = t.dataset.t;
+					if (x === 'pz') { const z = PZ.devs[d.mac] || {}; if (z.until && z.until > Date.now() / 1000) { lqBuzz(6); return busy(t, async () => { PZ = await P('pause_set', { mac: d.mac, resume: true }); toast('已恢复上网'); renderPz(); loadDev().then(paint, () => {}); }, false).then(paint); } return push(pausePg(d)); }
+					if (x === 'rl') { const c = await rlReady(); if (c) push(rlPg(d)); return paint(); }
+					if (x === 'pl') return push(planPg(d));
+					if (x === 'px') { await blackToggle(d, !isBlack(d), null); try { await loadDev(); } catch (er) {} return paint(); }
+				}
+				const v = a.dataset.a;
+				if (v === 'ed') return push(iconPg(d));
+				if (v === 'forget') { const pg = forgetPg(d); return pg ? push(pg) : null; }
+				done(); if (v === 'conns') { $('cnFilter').value = d.ip; go('conn'); } else if (v === 'owner') ownPick(d);
+			});
+			if (live) lvStart(el, d); else if (!d.online && d.mac) P('dev_live', { mac: d.mac, last: 1 }).then((r) => { const g = r && r.last ? Math.round((new Date(new Date().toDateString()) - new Date(r.last + 'T00:00:00')) / 864e5) : 0; if (g > 0) lqTxt(el.querySelector('[data-lqs]'), devSub(d, g + ' 天前')); }).catch(() => {});
+		}
+	}, { from: () => { const i = devices.findIndex((x) => (d.mac ? x.mac === d.mac : x.ip === d.ip)); return i < 0 ? null : $('dvList').querySelector(`[data-i="${i}"]`); }, share: [['.dvic', '.lqh .dvic'], ['.dvname .ell, b.dvname', '.lqtx h3']] });
+}
+/* ---------- 实时网速：每 2 秒问一次路由器这台累计了多少字节，相减算出网速；整条线匀速往左走 ---------- */
+const DVLV = {}; // 这次打开面板里问过的：0 = 这台拿不到（有线又开着硬件加速），下次不显示这一格
+const LV_HTML = '<div class="lqhe"><svg aria-hidden="true"><defs><linearGradient id="lqhg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".3"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path class="ar"/><path class="ln"/></svg><div class="nu"><b data-v>—</b> <span data-u></span></div><div class="td">今日<b data-td>—</b></div></div>';
+function lvStart(el, d) {
+	const H = el.querySelector('.lqhe'), g = H.querySelector('svg'), W0 = H.clientWidth || 320, N = 16, st = W0 / (N - 3), h = 62, p = Array(N).fill(0), V = Array(N).fill(0), ln = g.querySelector('.ln'), ar = g.querySelector('.ar'), nv = H.querySelector('[data-v]'), nu = H.querySelector('[data-u]'), td = H.querySelector('[data-td]'); let pre = null, off = false;
+	g.style.width = st * (N - 1) + 'px'; g.setAttribute('viewBox', `0 0 ${st * (N - 1)} ${h}`);
+	const y = (v) => h - 6 - v * (h - 16), pth = () => { let s = `M0 ${y(p[0]).toFixed(1)}`; for (let i = 1; i < N; i++) { const x = i * st, m = x - st / 2; s += `C${m.toFixed(1)} ${y(p[i - 1]).toFixed(1)} ${m.toFixed(1)} ${y(p[i]).toFixed(1)} ${x.toFixed(1)} ${y(p[i]).toFixed(1)}`; } ln.setAttribute('d', s); ar.setAttribute('d', s + `V${h}H0Z`); }; pth();
+	const show = (v) => { V.shift(); V.push(v); const mx = Math.max(125000, ...V); V.forEach((x, i) => { p[i] = x / mx; }); pth(); if (!RM()) g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-st}px)` }], { duration: 2000, easing: 'linear', fill: 'forwards' }); roll(nv, v, (x) => bytes(x)[0]); lqTxt(nu, bytes(v)[1] + '/s'); };
+	const one = async () => {
+		if (!el.isConnected || off) return; if (document.hidden || LK.on) return setTimeout(one, 2000);
+		try {
+			const r = await P('dev_live', { mac: d.mac }, 8000); if (!el.isConnected) return;
+			if (r.src == null) { off = true; DVLV[d.mac] = 0; const h0 = H.offsetHeight + 16; if (RM()) return H.remove(); H.animate([{ height: h0 - 16 + 'px', opacity: 1 }, { height: 0, opacity: 0, marginTop: 0 }], { duration: 300, easing: 'cubic-bezier(.3,1,.3,1)' }).onfinish = () => H.remove(); return; }
+			DVLV[d.mac] = 1; td.textContent = B(r.today); const v = r.down;
+			if (pre && r.t > pre.t && v >= pre.v && pre.src === r.src) show((v - pre.v) / (r.t - pre.t)); pre = { t: r.t, v, src: r.src };
+		} catch (e) {}
+		setTimeout(one, H.dataset.n ? 2000 : 900); H.dataset.n = 1;
+	}; one();
 }
 // 删前说清楚会一起删掉的设置
-function devSets(d) {
+function devSets(d) { return devSetL(d).map(([t, v]) => t + (v ? ' ' + v : '')); }
+function devSetL(d) {
 	const out = [], pz = d.mac ? PZ.devs[d.mac] : null;
-	if (pz && pz.until) out.push('暂停上网');
-	if (pz && (pz.sched || []).length) out.push('每天定时断网（' + pz.sched.map((s) => s.from + '–' + s.to).join('、') + '）');
-	if (pz && pz.plan) out.push('上网计划（' + pz.plan.slots.map(plSlot).join('、') + '）');
-	if (isBlack(d)) out.push('「不走代理」');
-	if (d.mac && (DRL.devs || {})[d.mac]) out.push('限速（' + rlSub(d.mac) + '）');
-	if (d.renamed) out.push('自定义名字「' + d.name + '」');
-	if (d.img) out.push('自定义照片');
-	else if (d.icon) out.push('自定义图标');
+	if (pz && pz.until) out.push(['暂停上网', '']);
+	if (pz && (pz.sched || []).length) out.push(['每天定时断网', pz.sched.map((s) => s.from + '–' + s.to).join('、')]);
+	if (pz && pz.plan) out.push(['上网计划', plTxt(pz.plan)]);
+	if (isBlack(d)) out.push(['不走代理', '']);
+	if (d.mac && (DRL.devs || {})[d.mac]) out.push(['限速', rlSub(d.mac)]);
+	if (d.renamed) out.push(['名称', d.name]);
+	if (d.img) out.push(['照片', '']);
+	else if (d.icon) out.push(['图标', DV_KIND[d.icon] ? DV_KIND[d.icon][0] : '']);
 	return out;
 }
-async function devForget(d) {
-	if (d.online) return toast('在线的设备不能删除', true);
-	const sets = devSets(d), nm = d.name || d.ip;
-	const txt = (sets.length ? '以下设置会一起删除\n• ' + sets.join('\n• ') + '\n\n' : '') + '设备再次连接时会作为新设备出现' + (sets.length ? ' 以上设置需要重新设置' : '');
-	if (!(await confirmBox('从列表删除「' + nm + '」', txt, '删除', true))) return;
-	await busy(null, async () => {
-		const r = await P('dev_forget', { items: [{ mac: d.mac || undefined, ip: d.ip }] });
-		toast(r.n ? '已删除「' + nm + '」' : r.skip && r.skip.online ? '设备刚刚重新连接 未删除' : '列表中已没有这台设备');
-		await loadDev();
-	});
+function forgetPg(d) {
+	if (d.online) { toast('在线的设备不能删除', true); return null; }
+	const l = devSetL(d), nm = d.name || d.ip;
+	return {
+		ic: LQ_IC.bin, t: '从列表删除「' + nm + '」', body: `${l.length ? `<p class="lqp">以下设置会一起删除</p><div class="lqdls">${l.map(([t, v]) => `<div><span>${esc(t)}</span><em>${esc(v)}</em></div>`).join('')}</div>` : ''}<p class="lqp${l.length ? ' s' : ''}">设备再次连接时会作为新设备出现</p>`,
+		foot: '<button class="btn" data-lqc>取消</button><button class="btn danger" data-ok>删除</button>',
+		on(el, done, m) {
+			const ok = el.querySelector('[data-ok]'); ok.onclick = () => busy(ok, async () => {
+				const r = await P('dev_forget', { items: [{ mac: d.mac || undefined, ip: d.ip }] });
+				toast(r.n ? '已删除「' + nm + '」' : r.skip && r.skip.online ? '设备刚刚重新连接 未删除' : '列表中已没有这台设备'); m._close(null); await loadDev();
+			}, false);
+		}
+	};
 }
 // 一键清除离线设备：有设置（暂停、定时断网、不走代理、改过名字或图标）的不删，要删请单独删
 async function devClearOff(btn) {
@@ -9244,7 +9488,7 @@ function pzDesc(e) {
 	const parts = [];
 	if (e.until) parts.push('<strong>暂停中</strong> · ' + pzWhen(e.until));
 	if ((e.sched || []).length) parts.push('每天 ' + e.sched.map((s) => s.from + '–' + s.to).join('、') + ' 断网' + (e.on && !e.until ? '（当前在此时段内）' : ''));
-	if (e.plan && (e.plan.slots || []).length) parts.push('上网计划 ' + esc(plState(e) || e.plan.slots.map(plSlot).join('、')));
+	if (e.plan && (e.plan.slots || []).length) parts.push('上网计划 ' + esc(plState(e) || plTxt(e.plan)));
 	return parts.join('<br>');
 }
 function renderPz() {
@@ -9274,45 +9518,44 @@ async function askPause(mac) {
 	const d = devices.find((x) => x.mac === mac) || { mac, name: '' };
 	pauseSheet({ mac, name: d.name || '' });
 }
+/* 暂停上网（7.1.1 第 36 项）：圆环按住转选时长，时长和恢复时间两格能自己填，互相跟着；快捷四个；每天定时断网照旧在下面 */
+function pausePg(d) {
+	const name = d.name || d.ip || d.mac, m7 = () => { const n = lqNow(); return n < 420 ? 420 - n : 1860 - n; }, S = () => PZ.devs[d.mac] || {};
+	const top = () => { const e = S(); return (e.until ? `<div class="notice lqnow"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : '') + (!e.until && e.on && (e.sched || []).length ? '<div class="notice w">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>' : ''); };
+	const list = () => (S().sched || []).map((s, i) => `<div class="plrow"><span>${esc(s.from)}–${esc(s.to)}${lqMin(s.to) <= lqMin(s.from) ? '<span class="muted">（第二天）</span>' : ''}</span><button class="btn sm" data-pzdel="${i}">删除</button></div>`).join('');
+	return {
+		ic: LQ_IC.pz, t: '暂停上网', k: 1, body: `<div data-top>${top()}</div><div class="lqtwo">${lqDial('暂停时长')}<div>${lqNf([['时长', 'inputmode="numeric" aria-label="时长" data-min', '分钟'], ['恢复时间', 'type="time" aria-label="恢复时间" data-till', '']])}${lqChips(['30 分钟', '1 小时', (lqNow() < 420 ? '今早' : '明早') + ' 7:00', '一直'])}</div></div>
+			<div class="subhd">每天定时断网</div><div data-list>${list()}</div>
+			<div class="pzadd"><input class="input" type="time" data-from value="23:00" aria-label="断网时间"><span class="muted">到</span><input class="input" type="time" data-to value="07:00" aria-label="恢复时间"><button class="btn" data-pz="add">添加</button></div>
+			<p class="muted lqnt">暂停期间设备无法访问任何网站 Wi-Fi 保持连接<br>暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`,
+		foot: '<button class="btn" data-lqc>取消</button><button class="btn primary" data-ok>暂停</button>', sub: name,
+		on(el, done) {
+			let v = 60; const Q = [30, 60, -2, -1], ok = el.querySelector('[data-ok]');
+			const N = lqFields(el, (k, t) => { let n; if (k) { const x = lqMin(t); if (x == null) return; n = ((x - lqNow() - 1) % 1440 + 1440) % 1440 + 1; } else { n = /^\d+$/.test(t.trim()) ? +t : NaN; if (!(n > 0 && n <= 1440)) { N.l[0].classList.add('er'); v = NaN; return; } } v = n; lqChipOn(el, Q.indexOf(v)); fill(k); R.sync(); });
+			const fill = (ty) => { N.ok(); if (ty !== 0) N.i[0].value = v === -1 ? '' : v === -2 ? m7() : v; const t = v === -1 ? '' : v === -2 ? '07:00' : lqHm(lqNow() + v); if (ty !== 1) N.time(1, t); else N.l[1].querySelector('b').textContent = t; }; N.i[0].placeholder = '—';
+			const R = lqRing(el, {
+				ticks: Array.from({ length: 48 }, (_, i) => ({ a: i * 7.5, h: i % 12 === 0, t: i % 12 === 0 ? ['4', '1', '2', '3'][i / 12] : '' })), get: () => (v === -1 ? 360 : Math.min(360, (v === -2 ? m7() : v || 0) * 1.5)),
+				text: () => (v === -1 ? ['一直暂停', '手动恢复', 'md'] : v === -2 ? ['到 7:00', lqDur(m7()), 'md'] : [lqDurS(v || 0), '至 ' + lqHm(lqNow() + (v || 0)), v > 60 && v % 60 ? 'md' : '']),
+				set: (a, w, first) => { const was = v < 0 || !(v < 240) ? 240 : v; let n = Math.round(((a % 360 + 360) % 360) / 1.5 / 5) * 5; if (!first) { if (was > 180 && n < 60) n = 240; if (was < 60 && n > 180) n = 5; } n = lqClamp(n, 5, 240); const c = n !== v; v = n; lqChipOn(el, Q.indexOf(v)); fill(); return c; }, nudge: (k) => { v = lqClamp((v > 0 ? v : 240) + k * 5, 5, 1440); lqChipOn(el, Q.indexOf(v)); fill(); }
+			});
+			lqChipOn(el, 1); fill(); $$('.lqch button', el).forEach((x, i) => { x.onclick = () => { v = Q[i]; lqChipOn(el, i); fill(); R.sync(); }; });
+			const set = async (args, msg) => { PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args }); toast(msg); renderPz(); loadDev().catch(() => {}); }, redo = () => { el.querySelector('[data-top]').innerHTML = top(); el.querySelector('[data-list]').innerHTML = list(); };
+			ok.onclick = () => { if (v !== v) return N.bad(0); const now = Math.floor(Date.now() / 1000), until = v === -1 ? now + 10 * 365 * 86400 : v === -2 ? next7() : now + v * 60; busy(ok, async () => { await set({ until }, '已暂停「' + name + '」上网 ' + pzWhen(until)); done(); }, false); };
+			el.addEventListener('click', (ev) => {
+				const b = ev.target.closest('[data-pz],[data-pzdel]'); if (!b) return; const sched = (S().sched || []).slice();
+				if (b.dataset.pzdel != null) { sched.splice(+b.dataset.pzdel, 1); return busy(b, async () => { await set({ sched }, '已删除这条定时'); redo(); }, false); }
+				if (b.dataset.pz === 'resume') return busy(b, async () => { await set({ resume: true }, '已恢复上网'); redo(); }, false);
+				const from = el.querySelector('[data-from]').value, to = el.querySelector('[data-to]').value;
+				if (!from || !to || from === to) return toast('开始和结束时间不能相同', true);
+				if (sched.some((s) => s.from === from && s.to === to)) return toast('定时已存在', true); if (sched.length >= 6) return toast('最多 6 个时段', true);
+				sched.push({ from, to }); busy(b, async () => { await set({ sched }, `已添加 每天 ${from}–${to} 断网`); redo(); }, false);
+			});
+		}
+	};
+}
 function pauseSheet(d) {
 	if (!d.mac) return toast('无法读取设备的 MAC 地址 无法暂停', true);
-	const name = d.name || d.ip || d.mac;
-	const html = () => {
-		const e = PZ.devs[d.mac] || {}, sched = e.sched || [];
-		return `<div class="sheethead"><h3>暂停「${esc(name)}」上网</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
-		${e.until ? `<div class="notice" style="margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>暂停中</b> · ${pzWhen(e.until)}</span><button class="btn sm good" data-pz="resume">立即恢复</button></div>` : ''}
-		${!e.until && e.on ? `<div class="notice w" style="margin:0 0 10px">当前在每天定时断网的时间内 如需立即恢复 请删除下方对应的定时</div>` : ''}
-		<p class="muted" style="margin:0 0 8px;font-size:13px">${e.until ? '更改' : ''}暂停时长 到时间自动恢复</p>
-		<div class="pzgrid"><button class="btn" data-pz="30">30 分钟</button><button class="btn" data-pz="60">1 小时</button><button class="btn" data-pz="120">2 小时</button><button class="btn" data-pz="am">到 7:00</button><button class="btn danger" data-pz="ever" style="grid-column:1/-1">一直暂停 直到手动恢复</button></div>
-		<div class="subhd">每天定时断网</div>
-		${sched.length ? sched.map((s, i) => `<div class="kv" style="align-items:center"><span style="color:var(--text);font-weight:600">${esc(s.from)} – ${esc(s.to)}${mins(s.to) <= mins(s.from) ? '<span class="muted" style="font-weight:400">（第二天）</span>' : ''}</span><button class="btn sm" data-pzdel="${i}">删除</button></div>`).join('') : '<p class="muted" style="margin:4px 0 0;font-size:13px">例如每天 23:00 到第二天 07:00 自动断网 适合孩子的平板、游戏机</p>'}
-		<div class="pzadd"><input class="input" type="time" data-from value="23:00"><span class="muted">到</span><input class="input" type="time" data-to value="07:00"><button class="btn blue" data-pz="add">添加</button></div>
-		<p class="muted" style="margin:12px 0 0;font-size:12.5px;line-height:1.6">暂停期间设备无法访问任何网站 Wi-Fi 保持连接 正在使用的连接立即断开<br>暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`;
-	};
-	const mins = (t) => { const m = /^(\d+):(\d+)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
-	modal(html(), (m) => {
-		const set = async (b, args, msg) => {
-			PZ = await P('pause_set', { mac: d.mac, name: d.name || undefined, ...args });
-			m.querySelector('.modalbox').innerHTML = html();
-			toast(msg); renderPz(); loadDev().catch(() => {});
-		};
-		m.querySelector('.modalbox').addEventListener('click', (ev) => {
-			const b = ev.target.closest('[data-pz],[data-pzdel]'); if (!b) return;
-			const e = PZ.devs[d.mac] || {}, sched = (e.sched || []).slice();
-			const k = b.dataset.pz;
-			if (b.dataset.pzdel != null) { sched.splice(+b.dataset.pzdel, 1); return busy(b, () => set(b, { sched }, '已删除这条定时'), false); }
-			if (k === 'resume') return busy(b, () => set(b, { resume: true }, '已恢复上网'), false);
-			if (k === 'add') {
-				const from = m.querySelector('[data-from]').value, to = m.querySelector('[data-to]').value;
-				if (!from || !to || from === to) return toast('开始和结束时间不能相同', true);
-				if (sched.some((s) => s.from === from && s.to === to)) return toast('定时已存在', true);
-				sched.push({ from, to });
-				return busy(b, () => set(b, { sched }, `已添加 每天 ${from}–${to} 断网`), false);
-			}
-			const until = k === 'ever' ? Math.floor(Date.now() / 1000) + 10 * 365 * 86400 : k === 'am' ? next7() : Math.floor(Date.now() / 1000) + +k * 60;
-			return busy(b, () => set(b, { until }, '已暂停「' + name + '」上网 ' + pzWhen(until)), false);
-		});
-	});
+	lqSheet(pausePg(d));
 }
 
 /* ---------- 不走代理的设备（以前叫「拉黑名单」；内部名字 black 不变，已有设置照用） ---------- */
@@ -10304,6 +10547,36 @@ async function vpOpen() {
 $('rUpdGo').onclick = () => updStart();
 $('rUpdMore').onclick = () => updSheet(true);
 $('rUpdLater').onclick = () => updMarkSeen();
+/* 更新内容（7.1.1 第 36 项）：按标题分组，每条一个小图标。官网给的是去掉 ** 的文字：「xx：」一行是组名，「• 」「- 」开头的是一条，没有标题的归「更新内容」 */
+const UP_IC = [[/修复|修正|不再|故障|报错/, '<path d="M14.500 6.500a4 4 0 0 0 5 5L11 20a2.500 2.500 0 0 1-3.500-3.500L16 8"/>'], [/かぐや|机器人/, '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a6.800 6.800 0 0 0 10.500 10.500z"/>'], [/API|密钥|智能家居/i, '<path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/>'], [/订阅|节点|代理/, LQ_IC.link], [/通知|推送|提醒/, '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>'], [/天气|新闻|联网|网站|百科/, '<path d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM3.500 12h17M12 3.500c5 5 5 12 0 17-5-5-5-12 0-17"/>'], [/弹窗|界面|布局|文字|菜单|动画/, '<path d="M4 5h16v14H4zM4 9.500h16"/>'], [/安全|加密|密码/, '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'], [/设备|手机|Wi-?Fi|宽带/i, '<path d="M7.500 3h9v18h-9zM11 18h2"/>'], [/速度|更快|加速/, LQ_IC.sp]];
+function updGroups(t) {
+	const G = []; let g = null;
+	for (let l of String(t || '').replace(/\*\*/g, '').split('\n')) { l = l.trim(); if (!l) continue; const h = /^(?:#+\s*)?([^：。]{1,24})：$/.exec(l), it = l.replace(/^[-•·*]\s*/, ''); if (h) { g = { t: h[1], l: [] }; G.push(g); } else { if (!g) { g = { t: '更新内容', l: [] }; G.push(g); } g.l.push(it); } }
+	return G.filter((x) => x.l.length);
+}
+const updK = (t) => (/修复|修正/.test(t) ? 1 : /优化|改进|更新内容/.test(t) ? 4 : 2), updIc = (x, t) => (/修复|修正/.test(t) ? UP_IC[0] : UP_IC.slice(1).find((y) => y[0].test(x)) || [0, LQ_IC.auto])[1];
+function updPg(u) {
+	const uf = u.force && u.ufail ? u.ufail : null, G = updGroups(u.notes || '修复了一些问题'), n = G.reduce((x, g) => x + g.l.length, 0), later = !u.force ? '稍后' : !uf ? '' : uf.exp ? '反馈问题' : `暂不更新 <small>剩余 ${Math.max(1, uf.left)} 天</small>`;
+	return {
+		ic: LQ_IC.up, t: u.force ? '需要更新才能继续使用' : '新版本 v' + u.latest, sub: (u.force ? 'v' + u.latest + ' ' : '') + '当前 ' + (u.cur ? 'v' + u.cur : '旧版'), nox: u.force,
+		body: `${uf ? `<div class="notice w ufail"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}<div class="lqup cscroll">${G.map((g) => `<div class="ug"><span>${esc(g.t)}</span><em>${g.l.length} 项</em></div>${g.l.map((x) => `<div class="ui" style="--k:var(--lq${updK(g.t)})"><i>${mIc(updIc(x, g.t))}</i><span>${esc(x)}</span></div>`).join('')}`).join('')}</div>
+			<button type="button" class="lqrow lqmore" data-all aria-expanded="false"><span>全部更新</span><em>${n} 项</em>${mIc(LQ_IC.dn)}</button><p class="muted lqnt">设置全部保留 面板断开 10–30 秒 不断网</p>`,
+		foot: `${later ? `<button class="btn" ${uf ? (uf.exp ? 'data-fb' : 'data-later') : 'data-lt data-v="close"'}>${later}</button>` : ''}<button class="btn primary" data-go>${uf ? '重试' : '一键更新'}</button>`,
+		on(el, done, m) {
+			const U = el.querySelector('.lqup'), a = el.querySelector('[data-all]'), foot = el.querySelector('.lqft'), lb = el.querySelector('.lqb'), room = () => Math.max(60, (innerHeight < 500 ? innerHeight - 30 : Math.min(innerHeight * .7, 640)) - (el.offsetHeight - lb.offsetHeight) - (lb.scrollHeight - U.offsetHeight)); let o = false, lo = 0;
+			// 先露前三条，点「全部更新」展开；标题和按钮不动，中间滑
+			const fit = () => { const r = [...U.querySelectorAll('.ui')], x = r[Math.min(2, r.length - 1)]; lo = x ? Math.min(x.offsetTop + x.offsetHeight, room()) : 0; // 放不下三条的矮屏：露整条的，不露半条
+				 if (U.scrollHeight <= lo + 8) a.remove(); U.style.maxHeight = (a.isConnected ? lo : room()) + 'px'; };
+			fit(); if (a.isConnected && lo + 2 < U.scrollHeight) { const r = U.querySelectorAll('.ui'); let k = 0; r.forEach((x) => { if (x.offsetTop + x.offsetHeight <= lo + 1) k++; }); if (k) U.style.maxHeight = (lo = r[k - 1].offsetTop + r[k - 1].offsetHeight) + 'px'; } a.onclick = () => { o = !o; const h0 = U.offsetHeight, h1 = o ? Math.max(lo + 60, Math.min(U.scrollHeight, room())) : lo; if (!o) U.scrollTo({ top: 0, behavior: 'smooth' }); U.classList.toggle('o', o); a.classList.toggle('o', o); a.setAttribute('aria-expanded', o); lqTxt(a.querySelector('span'), o ? '收起' : '全部更新'); lqBuzz(5); U.style.maxHeight = h1 + 'px'; if (!RM() && U.animate) U.animate([{ maxHeight: h0 + 'px', height: h0 + 'px' }, { maxHeight: h1 + 'px', height: h1 + 'px' }], { duration: 380, easing: 'cubic-bezier(.3,1,.3,1)' }); };
+			m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; el.querySelector('[data-go]').onclick = () => { m._close(null); updStart(true); };
+			const lt2 = foot.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} m._close(null); };
+			// 反馈问题：先关掉这张卡片，反馈写好原因（诊断信息里路由器会带上失败原因和更新日志）；反馈关了以后这张卡片再弹回来
+			const fb = foot.querySelector('[data-fb]'); if (fb) fb.onclick = () => { m._close(null); UPD_WAIT = true; feedbackSheet('v' + u.latest + ' 强制更新安装失败 ' + (uf.why || '')).then(() => { if (!document.querySelector('.modal')) { UPD_WAIT = false; updSheet(true); } }); };
+			// 「稍后」：首页横幅也一起收起，直到发了更新的版本（右上角「×」只关卡片）
+			const lt = foot.querySelector('[data-lt]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true));
+		}
+	};
+}
 async function updSheet(forced) {
 	// 点「检查更新」：先弹「正在检查更新 请耐心等待…」（用户 11/28 12:12；路由器要当场问官网和补丁，最长要十几秒），查完收起
 	if (!forced) {
@@ -10318,23 +10591,8 @@ async function updSheet(forced) {
 	if (u.newer) {
 		// 普通新版本：不管是自动弹的、还是点推送 / 横幅 / 检查更新打开的，看过一次就记下（每个版本只弹一次）
 		if (!u.force) updMarkSeen(false);
-		// 强制更新装失败过（用户 12/03）：写上次的原因；7 天宽限里能「先用着」，过了能「反馈问题」，都能「再试一次」
-		const uf = u.force && u.ufail ? u.ufail : null;
-		const btns = !u.force ? '<button class="btn" data-v="close">以后再说</button><button class="btn primary" data-go>一键更新</button>'
-			: !uf ? '<button class="btn primary" data-go>一键更新</button>'
-			: (uf.exp ? '<button class="btn" data-fb>反馈问题</button>' : `<button class="btn" data-later>暂不更新 剩余 ${Math.max(1, uf.left)} 天</button>`) + '<button class="btn primary" data-go>重试</button>';
-		modal(`<div class="sheethead"><h3>${u.force ? '需要更新才能继续使用' : '路由器有新版本'}</h3>${u.force ? '' : '<button class="btn sm lqx" data-v="close">关闭</button>'}</div>
-		<p class="cver"><span>${esc(u.cur ? 'v' + u.cur : '旧版')}</span><span aria-hidden="true">→</span><b>${esc('v' + u.latest)}</b></p>
-		${uf ? `<div class="notice w ufail" style="margin:0 0 10px;line-height:1.6"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}
-		<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(u.notes || '修复了一些问题')}</div></div>
-		<div class="cfoot"><p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">设置全部保留 面板断开 10–30 秒 不断网</p>
-		<div class="btngrid${u.force && !uf ? ' one' : ''}">${btns}</div></div>`,
-		(m, close) => { m.dataset.upd = 1; if (u.force) m.dataset.lock = 1; m.querySelector('[data-go]').onclick = () => { close(null); updStart(true); };
-			const lt2 = m.querySelector('[data-later]'); if (lt2) lt2.onclick = () => { try { sessionStorage.setItem('rp_ufok', u.latest); } catch (e) {} close(null); };
-			// 反馈问题：先关掉这张卡片，反馈写好原因（诊断信息里路由器会带上失败原因和更新日志）；反馈关了以后这张卡片再弹回来
-			const fb = m.querySelector('[data-fb]'); if (fb) fb.onclick = () => { close(null); UPD_WAIT = true; feedbackSheet('v' + u.latest + ' 强制更新安装失败 ' + (uf.why || '')).then(() => { if (!document.querySelector('.modal')) { UPD_WAIT = false; updSheet(true); } }); };
-			// 卡片底部的「以后再说」：首页横幅也一起收起，直到发了更新的版本（顶部的「关闭」只关卡片）
-			const lt = m.querySelector('.cfoot [data-v="close"]'); if (lt) lt.addEventListener('click', () => updMarkSeen(true)); }, { compact: true });
+		// 强制更新装失败过（用户 12/03）：写上次的原因；7 天宽限里能先用着，过了能「反馈问题」，都能「重试」
+		lqSheet(updPg(u), { compact: true });
 		return;
 	}
 	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
@@ -16462,7 +16720,7 @@ function qrCard(b, raw, f) {
 	else if (x.k === 'sub' || x.k === 'node') {
 		// 订阅和节点仅主账号可以看：里面有机场的钥匙
 		if (!own) return kyTx(b, x.k === 'sub' ? '这是订阅码 仅限主账号使用' : '这是节点码 仅限主账号使用');
-		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => editSub(null, { name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
+		const a = pxAct() || {}, add = x.k === 'sub' ? (pxOC() ? () => subAddSheet({ name: x.n, address: x.u }) : a.id === 'nikki' ? () => nkSubEdit(null, { name: x.n, url: x.u }) : null) : null;
 		c = kyCard(b, [{ ok: 1, t: x.k === 'sub' ? '订阅码' : '单个节点', s: x.n || (x.k === 'sub' ? qrUrl(x.u).host : '') }], [add ? ['添加到订阅', add, 1] : null, ['复制', () => copyText(x.u || x.t)], ai]);
 		c.insertBefore(axEl('kyout', `<pre>${esc(x.u || x.t)}</pre>`), c.querySelector('.kybs')); if (x.k === 'node') kyTx(b, '这是单个节点 不是订阅 需要手动添加到配置文件');
 	} else if (x.k === 'url' || x.k === 'login') {
@@ -16500,29 +16758,8 @@ async function sbList(k) {
 }
 const sbHost = (u) => { try { const h = new URL(u).hostname; if (/^[\d.]+$|:/.test(h)) return ''; const p = h.split('.').filter((x) => !/^(?:www|sub|api|link|dash)$/.test(x)); return (p.length > 1 ? p[p.length - 2] : p[0] || '').replace(/[^\w-]/g, '').slice(0, 20); } catch (e) { return ''; } };
 // 表单。x：{ ed 更换哪个, name, url, on }；回 { name, url }，取消回 null
-function sbForm(k, x, used) {
-	return modal(`<div class="sheethead"><h3>${x.ed ? '更换订阅地址' : '添加订阅'}</h3></div>
-		<label class="lglabel" style="margin-top:0" for="sbN">名称</label>${x.ed ? `<div class="input sbro" id="sbN">${esc(x.name)}</div>` : `<input class="input" id="sbN" maxlength="40" autocomplete="off" value="${esc(x.name || '')}">`}
-		<label class="lglabel" for="sbU">订阅地址</label><input class="input" id="sbU" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${esc(x.url || '')}">
-		${x.ed && x.on ? `<p class="muted sbcut">${esc(SB_CUT)}</p>` : ''}
-		<div class="btngrid" style="margin:18px 0 0"><button class="btn" type="button" data-v="false">取消</button><button class="btn primary" type="button" data-ok>${x.ed ? '更换' : '添加'}</button></div>`, (m, close) => {
-		m.dataset.lock = '1'; const N = m.querySelector('#sbN'), U = m.querySelector('#sbU'), ok = m.querySelector('[data-ok]'); let auto = !x.name;
-		if (!x.ed) N.oninput = () => { auto = !N.value; };
-		// 粘贴进来的可能是 clash:// 这种导入链接：换成里面的地址；没起名字的照网址先填一个
-		U.oninput = () => { const q = qrKind(U.value); if (q.k === 'sub' && q.u !== U.value.trim()) { U.value = q.u; if (q.n && auto && !x.ed) N.value = q.n; } if (!x.ed && auto && !(q.k === 'sub' && q.n)) N.value = sbHost(U.value.trim()); };
-		if (x.url && !x.name) U.oninput();
-		m.querySelector('[data-v="false"]').addEventListener('click', () => { const n = x.ed ? '' : N.value.trim(), u = U.value.trim(); SB.d = u || (n && n !== x.name) ? { ed: x.ed, id: x.id, name: x.ed ? x.name : n, url: u, on: x.on, u0: x.u0 } : null; }); // 不小心点了取消：留着给「继续填写」，只在这个页面的内存里
-		U.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) ok.click(); };
-		ok.onclick = () => busy(ok, async () => {
-			const name = x.ed ? x.name : N.value.trim(), url = U.value.trim();
-			if (!name) throw new Error('请输入名称'); if (!url) throw new Error('请输入订阅地址'); if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('订阅地址必须以 http:// 或 https:// 开头');
-			if (!x.ed && k === 'oc' && !/^[\w.\-\u4e00-\u9fff]+$/.test(name)) throw new Error('名称不支持空格和特殊符号'); // 名称就是配置文件的文件名
-			if (!x.ed && used.includes(name)) throw new Error('名称已存在');
-			close({ name, url });
-		});
-		if (!matchMedia('(any-pointer:coarse)').matches) (x.ed || x.name ? U : N).focus();
-	});
-}
+// 表单用 34-subs.js 的 subForm。不小心点了取消：填过的留着给「继续填写」，只在这个页面的内存里
+const sbForm = (k, x, used) => subForm({ ed: x.ed, name: x.name, url: x.url, note: x.ed && x.on ? SB_CUT : '', used, file: k === 'oc', off: (v) => { const n = x.ed ? '' : v.name, u = v.url; SB.d = u || (n && n !== x.name) ? { ed: x.ed, id: x.id, name: x.ed ? x.name : n, url: u, on: x.on, u0: x.u0 } : null; } });
 // 存、下载、等结果。x 多了 id
 async function sbGet(k, x) {
 	if (k === 'nk') { if (!x.id || x.url) x.id = (await P('nk_sub_save', { id: x.id, name: x.name, url: x.url || undefined, ua: x.id ? undefined : 'clash.meta' })).id; await P('nk_sub_update', { id: x.id }); }
