@@ -6,10 +6,12 @@ import { pathToFileURL } from 'url';
 const SHIM = 'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }';
 export async function load() {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcp-w-'));
-	for (const f of ['worker.js', 'hub.js', 'ops.js', 'v5.js', 'fam.js', 'inst.js', 'totp.js', 'compat.js', 'kimp.js', 'kymodel.js', 'kysrc.js', 'oldver.js', 'hotro.js', 'vpush.js', 'wdstats.js', 'files.js', 'changelog.js', 'help.js', 'faq-default.js', 'faq-en.js', 'edition.js', 'xpage.js', 'move.js', 'appauth.js', 'apps-data.js', 'split-data.js', 'ips-data.js', 'openstats.js', 'site.js']) {
+	for (const f of ['worker.js', 'hub.js', 'ops.js', 'v5.js', 'fam.js', 'inst.js', 'totp.js', 'compat.js', 'kimp.js', 'kymodel.js', 'kysrc.js', 'oldver.js', 'hotro.js', 'vpush.js', 'wdstats.js', 'files.js', 'changelog.js', 'help.js', 'golive.js', 'site-old.js', 'faq-default.js', 'faq-en.js', 'edition.js', 'xpage.js', 'move.js', 'appauth.js', 'apps-data.js', 'split-data.js', 'ips-data.js', 'openstats.js', 'site.js']) {
 		let src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 		// site.js 只有页面和文件内容（里面官网组件的 import 是给浏览器的，不能改）
-		if (f !== 'site.js') src = src.replace("import { DurableObject } from 'cloudflare:workers';", SHIM).replace(/from '\.\/([\w-]+)\.js'/g, "from './$1.mjs'");
+		if (f !== 'site.js' && f !== 'site-old.js') src = src.replace("import { DurableObject } from 'cloudflare:workers';", SHIM).replace(/from '\.\/([\w-]+)\.js'/g, "from './$1.mjs'");
+		// 零点才换的官网内容（golive.js）：测试一律当成已经到点，查的是新官网；test_golive.mjs 自己给时间
+		if (f === 'golive.js') { const b = src; src = src.replace(/at: Date\.parse\('[^']+'\)|at: 0/, 'at: ' + (+process.env.GOLIVE_AT || 0)); if (b === src) throw new Error('load.mjs：golive.js 里找不到时间'); }
 		// 真的 Cloudflare 上，调用 Durable Object 的方法是远程调用：传 Request / Response / 流过去，请求内容会被搬走（调用方再读就是空的）。
 		// 测试里也拦住这种写法，免得本地测试通过、上线后出问题（5.0.0 的两步验证、发公告就是这样坏的）
 		if (f === 'hub.js') {

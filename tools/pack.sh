@@ -109,7 +109,7 @@ for ai in ai noai; do
 			mkdir -p "$d/cloud" && cp cloud/*.js cloud/wrangler.toml cloud/gen-vapid.mjs cloud/README.md "$d/cloud/"
 			for f in "$d"/cloud/*.js; do
 				# site.js 里是官网页面的内容（里面的 import 是给浏览器用的），不是 Worker 的模块引用
-				[ "${f##*/}" = site.js ] && continue
+				case "${f##*/}" in site.js|site-old.js) continue ;; esac
 				for m in $(grep -o "from '\./[A-Za-z0-9_-]*\.js'" "$f" | sed "s/^from '\.\///; s/'\$//"); do
 					[ -f "$d/cloud/$m" ] || { echo "打包出错：${f##*/} 要用 $m，但没有复制进自建版的 cloud 目录" >&2; exit 1; }
 				done

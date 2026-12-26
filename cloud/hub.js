@@ -9,6 +9,8 @@
 // - Cloudflare API 令牌只存在 Worker 的密钥里，不发给任何路由器
 import { DurableObject } from 'cloudflare:workers';
 import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS, KYM } from './site.js';
+import { OLD } from './site-old.js';
+import { GO, isLive, goTtl } from './golive.js';
 import { installOps, chatApi, opsAdmin, isBot } from './ops.js';
 import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
@@ -2056,13 +2058,15 @@ export async function hubFetch(req, env) {
 	// 官网首页的截图（/img/名字-内容摘要.webp）：内容变了网址跟着变，浏览器可以一直缓存
 	if (p.startsWith('/img/') && (req.method === 'GET' || req.method === 'HEAD')) {
 		const fn = p.slice(5);
-		if (!Object.prototype.hasOwnProperty.call(IMG_FILES, fn) || typeof IMG_FILES[fn] !== 'string') return J({ error: 'not found' }, 404);
-		if (!IMG_BIN.has(fn)) IMG_BIN.set(fn, Uint8Array.from(atob(IMG_FILES[fn]), (c) => c.charCodeAt(0)));
+		const im = Object.prototype.hasOwnProperty.call(IMG_FILES, fn) ? IMG_FILES[fn] : Object.prototype.hasOwnProperty.call(OLD.IMG, fn) ? OLD.IMG[fn] : null; // 上一版的截图零点以后也留着：那时开着旧页面的人还要用
+		if (typeof im !== 'string') return J({ error: 'not found' }, 404);
+		if (!IMG_BIN.has(fn)) IMG_BIN.set(fn, Uint8Array.from(atob(im), (c) => c.charCodeAt(0)));
 		return new Response(req.method === 'HEAD' ? null : IMG_BIN.get(fn), { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
 	}
 	// 官网首页的版式和动效组件（/k/...）：只有 site.js 里打包好的这些文件，没有就 404
 	if (p.startsWith('/k/') && (req.method === 'GET' || req.method === 'HEAD')) {
-		const f = Object.prototype.hasOwnProperty.call(KIT_FILES, p.slice(3)) ? KIT_FILES[p.slice(3)] : null;
+		const kf = p.slice(3), ok = Object.prototype.hasOwnProperty.call(OLD.KIT, kf) ? OLD.KIT[kf] : null, nk = Object.prototype.hasOwnProperty.call(KIT_FILES, kf) ? KIT_FILES[kf] : null, kv = u.searchParams.get('v');
+		const f = ok && (kv ? kv === ok.h : !isLive()) ? ok : nk;
 		if (!f) return J({ error: 'not found' }, 404);
 		// 12/02：页面里写的带 ?v=内容摘要（打包时加的），对得上就长期缓存；不带的（组件之间互相加载的）每次问一下，没变回 304
 		const et = '"' + (f.h || '') + '"', imm = !!f.h && u.searchParams.get('v') === f.h;
@@ -2087,8 +2091,10 @@ export async function hubFetch(req, env) {
 	}
 	// 安全加固：旧版管理页默认下线（新版在 /admin/），只在设了 OLD_ADMIN=1 时打开（测试用）；下线后打开它跳到新版
 	if (p === '/admin/old' && env.OLD_ADMIN !== '1') return new Response(null, { status: 301, headers: { location: '/admin/' } });
-	const pg = { '/': HOME, '/index.html': HOME, '/app': APP, '/admin/old': ADMIN, '/privacy': PRIVACY, '/security': SECURITY, '/notice': NOTICE, '/terms': TERMS, '/changelog': CHANGELOG, '/status': STATUS, '/help': HELP, '/compat': COMPAT,
+	const pn = { '/': HOME, '/index.html': HOME, '/app': APP, '/admin/old': ADMIN, '/privacy': PRIVACY, '/security': SECURITY, '/notice': NOTICE, '/terms': TERMS, '/changelog': CHANGELOG, '/status': STATUS, '/help': HELP, '/compat': COMPAT,
 		'/en/': HOME_EN, '/en/privacy': PRIVACY_EN, '/en/security': SECURITY_EN, '/en/notice': NOTICE_EN, '/en/terms': TERMS_EN, '/en/changelog': CHANGELOG_EN, '/en/status': STATUS_EN, '/en/help': HELP_EN, '/en/compat': COMPAT_EN }[p] || (/^\/r(\/|\/[A-Za-z2-9]{8})?$/.test(p) ? REPLY : null);
+	// 零点以前给访客看上一版的页面（cloud/golive.js）；后台不受影响
+	const pk = PGK.get(pn), od = !!pn && !isLive() && Object.prototype.hasOwnProperty.call(OLD.P, pk), pg = od ? OLD.P[pk] : pn;
 	// 网页：HEAD（只探一下，比如聊天软件生成链接预览）跟 GET 一样回应，只是不带内容。
 	// 官网各页放行 Cloudflare 网页统计（不用 Cookie、不记 IP，只统计访问量）；管理页不放行
 	if (pg && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -2096,8 +2102,8 @@ export async function hubFetch(req, env) {
 		if (req.method === 'GET' && pg !== ADMIN) { const ua = req.headers.get('user-agent') || ''; try { await H.track('pv', { page: PGN[p] || 'reply', ip: req.headers.get('cf-connecting-ip') || '', cc: (req.cf && req.cf.country) || '', bot: isBot(ua) }); } catch (e) {} }
 		const ins = pg === ADMIN ? '' : ' https://static.cloudflareinsights.com', insc = pg === ADMIN ? '' : ' https://cloudflareinsights.com';
 		// 第 66 项：账号页和安全说明页（报告问题）要用人机验证时，放行 Cloudflare Turnstile 的脚本和验证框
-		const cap = capOn(env) && (pg === APP || pg === SECURITY), capS = cap ? ' https://challenges.cloudflare.com' : '', capF = cap ? "; frame-src https://challenges.cloudflare.com" : '';
-		return new Response(req.method === 'HEAD' ? null : pg, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'self' " + (CSP_SCRIPTS[PGK.get(pg)] || '') + ins + capS + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + (pg === ADMIN ? ' blob:' : '') + "; connect-src 'self'" + insc + capF + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/csp" } });
+		const cap = capOn(env) && (pn === APP || pn === SECURITY), capS = cap ? ' https://challenges.cloudflare.com' : '', capF = cap ? "; frame-src https://challenges.cloudflare.com" : '';
+		return new Response(req.method === 'HEAD' ? null : pg, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'self' " + ((od ? OLD.CSP : CSP_SCRIPTS)[pk] || '') + ins + capS + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + (pg === ADMIN ? ' blob:' : '') + "; connect-src 'self'" + insc + capF + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/csp" } });
 	}
 	return J({ error: 'not found' }, 404);
 }
@@ -2161,7 +2167,8 @@ async function cached(key, ttl, make) {
 	const k = new Request('https://cache.local/' + key);
 	if (cache) { const hit = await cache.match(k); if (hit) return hit.json(); }
 	const v = await make();
-	if (cache && v) await cache.put(k, new Response(JSON.stringify(v), { headers: { 'cache-control': 'max-age=' + ttl } }));
+	const tl = v ? goTtl(key, ttl, v) : 0;
+	if (cache && v && tl > 0) await cache.put(k, new Response(JSON.stringify(v), { headers: { 'cache-control': 'max-age=' + tl } }));
 	return v;
 }
 // 更新说明：取发布说明里「这个版本的更新」那一节
@@ -2214,7 +2221,7 @@ async function latestRelease(env) {
 		try { const n = await fetch('https://raw.githubusercontent.com/' + repo + '/' + encodeURIComponent(tag) + '/tools/release-notes.md', { headers: H }); if (n.ok) body = await n.text(); } catch (e) {}
 		let apk = false;
 		try { apk = await ghHas('https://github.com/' + repo + '/releases/download/' + encodeURIComponent(tag) + '/router-panel.apk', H); } catch (e) {}
-		return { tag, body, apk, at: '' };
+		return { tag, body, apk, at: GO.at && tag === 'v' + GO.ver ? new Date(GO.at).toISOString() : '' };
 	} catch (e) { return null; }
 }
 // App 自己的版本：发布时如果 App 的代码没改，就沿用上一次改动时的版本号（写在 Release 的 app-version.json 里）
