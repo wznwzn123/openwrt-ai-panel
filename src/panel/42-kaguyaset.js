@@ -64,7 +64,7 @@ async function kyHear(text) {
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
-	if (!heard) { if (kgAskish(text) && (!r.two || (r.ask && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
+	if (!heard) { if (kgAskish(text) && (!r.two || (r.ask && /会不会|[吗么?？]|怎么|如何|多久|为什么|能不能|什么|多少|要不要/.test(text) && !/一下\s*$/.test(text) && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
 	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
 	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
@@ -116,7 +116,7 @@ async function kyMeta(b, a, I, text) {
 function kyLost(b, text, r) {
 	kiLost(text, r);
 	// 新旧两个模型听的不一样、又会动手的：两种都列出来，点哪个做哪个（用户 12/26 定）
-	if (r.two) { kyTx(b, '请选择要做的事'); kyChips(b, r.two.map((l) => [l.map((x) => (kyActN(x) + ' ' + (x.dev || x.rate || x.node || x.mode || x.t ? kyActS(x) : '')).trim()).join(' 然后 '), () => (l.every((x) => KY_DO[x.i]) ? kyRun(l) : kyMeta(kyRow(), l[0], KG_I[l[0].i], text))])); return kyChips(b, axOwn() ? [['教她这句', () => kyTeach({ say: [text.slice(0, 28)] })]] : []); }
+	if (r.two) { kyTx(b, '请选择要做的事'); const q = kyChips(b, r.two.map((l) => [l.map((x) => (kyActN(x) + ' ' + (x.dev || x.rate || x.node || x.mode || x.t ? kyActS(x) : '')).trim()).join(' 然后 '), () => (l.every((x) => KY_DO[x.i]) ? kyRun(l) : kyMeta(kyRow(), l[0], KG_I[l[0].i], text))])); if (q) q.classList.add('kytwo'); return kyChips(b, axOwn() ? [['教她这句', () => kyTeach({ say: [text.slice(0, 28)] })]] : []); }
 	const l = (r.alts || []).filter((i) => KY_DO[i] || KG_I[i].k === 'p').filter(kyCan).slice(0, 3), was = r.was;
 	kyTx(b, l.length ? '未识别 请选择 ' : r.st === 'ai' ? '这个我不会' : '没听懂');
 	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
