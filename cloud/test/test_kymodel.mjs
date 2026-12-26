@@ -1,0 +1,22 @@
+// かぐや 的模型：官网存、发、后台上传和分批（kymodel.js）
+import crypto from 'crypto'; import { installKym, kymPublic, kymAdmin, kymHead, KYM_MAX } from '../kymodel.js';
+let pass = 0, all = 0; const ok = (n, c, x) => { all++; if (c) pass++; else console.log('✗ ' + n + '：' + JSON.stringify(x)); };
+class Hub { constructor() { this.m = {}; this.lg = []; } lock(f) { return (this.q = (this.q || Promise.resolve()).then(f, f)); } async meta(k) { return this.m[k] ? structuredClone(this.m[k]) : null; } async setMeta(k, v) { this.m[k] = structuredClone(v); } async alog(...a) { this.lg.push(a); } } installKym(Hub);
+const H = new Hub(), F = new Map(), env = { F: { put: async (k, b) => F.set(k, Buffer.from(b)), get: async (k) => (F.has(k) ? { body: F.get(k), size: F.get(k).length } : null), delete: async (k) => F.delete(k) } };
+const mk = (name, x) => { const h = Buffer.from(JSON.stringify({ name, intents: ['a'], qa: Array(20).fill(['h', 'x', 'y']) })), hd = Buffer.alloc(8); hd.write('KGN2'); hd.writeUInt32LE(h.length, 4); return Buffer.concat([hd, h, Buffer.from(x)]); }, sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const A = mk('r2-5', 'aaa'), B = mk('r3-1', 'bbb'), C = mk('r4-1', 'ccc'), K = [A, B, C].map((b, i) => ({ n: ['r2-5', 'r3-1', 'r4-1'][i], s: sha(b), z: b.length }));
+const adm = async (p, b, raw) => { const u8 = raw && new Uint8Array(raw), r = await kymAdmin({ method: b || raw ? 'POST' : 'GET', headers: { get: () => (raw ? String(raw.length) : null) }, arrayBuffer: async () => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.length) }, p.split('/'), H, async () => b, env, K); return { s: r.status, ...(await r.json()) }; };
+const pub = (p, m = 'GET') => kymPublic({ method: m }, p, H, env), st = async () => (await pub('/api/ky/model')).json();
+ok('别的地址不管', (await pub('/api/help')) === null); let r = await st(); ok('还没传过：没有', r.ok && r.cur === '' && r.pct === 0, r);
+ok('认文件', kymHead(A.buffer.slice(A.byteOffset, A.byteOffset + A.length)).n === 'r2-5');
+r = await adm('kym/act', { act: '10' }); ok('没传过不能放开', r.s === 400 && r.error === '请先上传模型', r);
+r = await adm('kym/up', null, Buffer.from('hello world')); ok('不是模型', r.error === '文件不是模型', r); r = await adm('kym/up', null, mk('r9', 'zzz')); ok('指纹不在面板里', /与面板不匹配/.test(r.error), r); r = await adm('kym/up', null, mk('r2-5', 'aab')); ok('名字对、内容坏了', /已损坏/.test(r.error) && !F.size, r); r = await adm('kym/up', null, Buffer.alloc(KYM_MAX + 1)); ok('太大', r.s === 413, r);
+r = await adm('kym/up', null, A); ok('传上去先不放开', r.cur === K[0].s && r.pct === 0 && F.has('ky/' + K[0].s), r); ok('没放开：路由器问到 0%', (await st()).pct === 0);
+r = await adm('kym/act', { act: '99' }); ok('只能 10、50、100', r.s === 400, r); r = await adm('kym/act', { act: '10' }); ok('放开到 10%', r.pct === 10, r); await adm('kym/act', { act: '50' }); await adm('kym/act', { act: '100' });
+let d = await pub('/dl/ky/' + K[0].s); ok('下载：带跨域、长期缓存、内容一样', d.status === 200 && d.headers.get('access-control-allow-origin') === '*' && /immutable/.test(d.headers.get('cache-control')) && sha(Buffer.from(await d.arrayBuffer())) === K[0].s); ok('没有的 404', (await pub('/dl/ky/' + K[1].s)).status === 404); ok('网址不对的不管', (await pub('/dl/ky/../x')) === null); ok('只能读', (await pub('/dl/ky/' + K[0].s, 'POST')).status === 405);
+r = await adm('kym/up', null, B); ok('传新的：旧的当上一版，新的 0%', r.cur === K[1].s && r.prev === K[0].s && r.pct === 0, r); r = await st(); ok('没轮到的用上一份', r.prev === K[0].s && r.pct === 0, r);
+await adm('kym/act', { act: '10' }); r = await adm('kym/up', null, C); ok('才放开一成的不当上一版，留着稳的那份', r.cur === K[2].s && r.prev === K[0].s && !F.has('ky/' + K[1].s), r);
+await adm('kym/act', { act: '10' }); r = await adm('kym/act', { act: 'back' }); ok('退回：马上全部用上一版', r.cur === K[0].s && r.prev === '' && r.pct === 100, r); r = await adm('kym/act', { act: 'back' }); ok('没有上一版不能再退', r.s === 400 && r.error === '没有上一版', r);
+r = await adm('kym/act', { act: 'off' }); ok('停用', r.off === true, r); r = await st(); ok('停用：路由器问到没有', r.cur === '' && r.prev === '', r); r = await adm('kym/up', null, B); ok('停用以后传新的：停掉的那份不会又冒出来', r.prev === '' && r.pct === 0 && !r.off, r);
+r = await adm('kym'); ok('后台看得到认得的指纹', r.known.length === 3 && H.lg.length > 5, r); r = await adm('kym/zz', {}); ok('别的 404', r.s === 404);
+console.log(`${pass}/${all}`); process.exit(pass === all ? 0 : 1);

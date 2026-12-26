@@ -20,7 +20,7 @@ async function kyLoad(force) {
 	KY.loading = Promise.all([
 		P('kg_get', { me: true }, 20000).then(async (c) => { const av = KY.cfg.av; KY.cfg = c; if (c.av && (c.av !== av || !KY.img)) { const r = await P('kg_img').catch(() => null); if (r && AV_RE.test(r.u || '')) KY.img = r.u; } else if (!c.av) KY.img = ''; if (c.av !== av) kyFace(); }).catch(() => {}),
 		P('devices').then((r) => { KY.devs = (r.devices || []).filter((d) => d.mac); }).catch(() => {}),
-		clash ? kyGroups().catch(() => {}) : null, kyModel(),
+		clash ? kyGroups().catch(() => {}) : null, kyModel(), (knLoad(), null),
 		P('pause_list').then((r) => { if (r && r.devs) PZ = r; }).catch(() => {}),
 	]);
 	return KY.loading;
@@ -434,6 +434,7 @@ async function kySites(b, a) {
 	kyCard(b, l.map((k) => ({ [o[k].ok ? 'ok' : 'bad']: 1, t: kySiteN(k), s: o[k].ok ? o[k].ms + ' 毫秒' : '无法打开' })), [l.some((k) => !o[k].ok) ? ['查找原因', () => kyRun([{ i: 'nosite', site: l.find((k) => !o[k].ok) }]), 1] : null]);
 }
 async function kyWhy(b, a) {
+	if (KN.net) try { await knWhy(b, a); return; } catch (e) { if (KY.stop) throw e; } // 新模型在就用它一步一步想（42-kymind.js）；它出错了照旧按下面写死的查
 	const m = (a.dev || [])[0], F = [], st = (t, p) => kyDo(b, t, p, 1), end = (t, why, btns) => { KY.note = F.slice(); kyTx(b, t); if (why.length || (btns || []).filter(Boolean).length) kyCard(b, why, btns); };
 	const R = (t, acts, p) => (acts.every((x) => kyCan(x.i)) ? [t, () => kyRun(acts), p] : null), stop = () => { if (KY.stop) throw new Error('停下了'); };
 	// 1 先看这台设备自己：暂停了、限速了、没连上、不走代理

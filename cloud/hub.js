@@ -8,7 +8,7 @@
 // - 网址（子域名）由这里随机分配，用户不能指定；删除、封禁只能由路由器自己（凭 RKEY）或管理员来做
 // - Cloudflare API 令牌只存在 Worker 的密钥里，不发给任何路由器
 import { DurableObject } from 'cloudflare:workers';
-import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS } from './site.js';
+import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS, KYM } from './site.js';
 import { installOps, chatApi, opsAdmin, isBot } from './ops.js';
 import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
@@ -23,6 +23,7 @@ import { installMove, moveDev } from './move.js';
 import { installAppAuth, appStrict } from './appauth.js';
 import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
 import { installKimp, kimpPublic, kimpAdminApi, kimpMcp } from './kimp.js';
+import { installKym, kymPublic, kymAdmin } from './kymodel.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
 import { installOpenStats } from './openstats.js';
@@ -1855,6 +1856,7 @@ export async function hubFetch(req, env) {
 	{ const cx = await compatPublic(req, p, H, body); if (cx) return cx; }
 	{ const cx = await kimpPublic(req, p, H, body); if (cx) return cx; } // 帮助改进かぐや（匿名）
 	{ const cx = await kimpMcp(req, p, H); if (cx) return cx; } // 管理员的只读连接器
+	{ const cx = await kymPublic(req, p, H, env); if (cx) return cx; } // かぐや 的模型：现在用哪份、下载
 	if (p === '/api/report/who' && req.method === 'POST') { const b = await body(); const { st, ...rest } = await H.reportWho({ inv: String(b.inv || ''), sub: String(b.sub || ''), rkey: String(b.rkey || '') }, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/report' && req.method === 'POST') {
 		const b = await body();
@@ -1907,6 +1909,7 @@ export async function hubFetch(req, env) {
 		if (a[0] === 'up' && req.method === 'POST') { const b = await body(), r = await fileStartFor(env, H, 'admin', b.ctx === 'ann' ? 'ann' : 'chat', b); const { st, ...rest } = r; return J(rest, st); }
 		{ const cx = await compatAdminApi(req, a, H, body); if (cx) return cx; }
 		{ const cx = await kimpAdminApi(req, a, H, body); if (cx) return cx; }
+		{ const cx = await kymAdmin(req, a, H, body, env, KYM); if (cx) return cx; }
 		// 公告「面板版本」的下拉：GitHub 上全部版本（正式版、尝鲜版、修复补丁），新的在前（用户 11/28）
 		if (a[0] === 'versions' && req.method === 'GET') return J({ ok: true, list: await versionList(env, H) });
 		// 官网存的安装包（#115 后台按钮，用户 11/30）：列表、清掉某个标签
@@ -2749,6 +2752,7 @@ installOps(Hub);
 installTotp(Hub);
 installCompat(Hub);
 installKimp(Hub);
+installKym(Hub);
 installOldVer(Hub);
 installHotRo(Hub);
 installVpush(Hub);

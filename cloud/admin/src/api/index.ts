@@ -33,8 +33,8 @@ export async function call<T = any>(method: 'GET' | 'POST' | 'DELETE', path: str
   try {
     r = await fetch('/api/admin/' + path, {
       method,
-      headers: { ...authHeaders(key), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: { ...authHeaders(key), ...(body === undefined ? {} : { 'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json' }) },
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
       cache: 'no-store',
     })
   } catch {

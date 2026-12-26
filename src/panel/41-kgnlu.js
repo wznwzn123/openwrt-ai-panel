@@ -816,10 +816,26 @@ function kgEasy(text, ctx) {
 }
 function kgParse(text, ctx) { const C = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}), r = kgGate(text, C, kgParse0(text, C)); if (r.acts.length > 1 && !r.taught) r.acts = r.acts.filter((a, i, l) => l.findIndex((b) => JSON.stringify(b) === JSON.stringify(a)) === i); return r; }
 function kgParse0(text, ctx) {
-	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx) || kgMix(text, ctx); if (E) return E; const R = kgRules(text, ctx); if (!KG_M || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
+	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const E = kgEasy(text, ctx) || kgMix(text, ctx); if (E) return E; const R = kgRules(text, ctx); if ((!KG_M && !KG_NEW) || R.taught || (R.st === 'none' && !R.alts.length && !String(text || '').trim())) return R;
 	let s = kgNorm(text); if (s.length > 200 || !s.replace(/[?,.\s]/g, '')) return R; if (R.fixed) s = kgSound(s);
 	// 好几句话里每句都是一件事的，规则已经拆开了；没拆开的整句交给小模型
-	return kgSmart(s, ctx, R);
+	const R2 = KG_NEW && kgRules(text, ctx), old = KG_M ? kgSmart(s, ctx, R) : R; return KG_NEW ? kgAgree(old, KG_NEW(s, ctx, R2)) : old;
+}
+/* 新模型（42-kymind.js）下好以后：查和问的用新的；会动手的，新旧两边听的一样才直接做，不一样先问（用户 12/26 定） */
+let KG_NEW = null;
+const kgDoes = (r) => (/^(?:do|pick|ask)$/.test(r.st) ? r.acts.filter((a) => kgAct(a.i) && !a.how) : []);
+function kgAgree(o, n) {
+	if (o.st === 'do' && o.acts.length === 1 && /^sub(?:add|ed)$/.test(o.acts[0].i)) return o; // 新模型没学过的，规则说了算
+	const A = kgDoes(o), B = kgDoes(n); if (!A.length && !B.length) return n;
+	// 新的听出来是「别做」、教一句、忘掉一句、搜东西：不动手，照新的（撤回、再来一次、改上一件会动手，照旧要对得上）
+	if (n.st === 'do' && n.acts.length && n.acts.every((a) => (KG_I[a.i] || {}).k === 'm' && !/^(?:undo|redo|fix|yes)$/.test(a.i))) return n;
+	const ks = (l, f) => l.map(f).sort().join('+'), full = (a) => [a.i, (a.dev || []).slice().sort(), a.pick ? 1 : 0, a.t || 0, a.rate || 0, a.mode || '', a.node || '', a.nodes || '', a.name || ''].map((x) => JSON.stringify(x)).join('|');
+	if (ks(A, full) === ks(B, full)) return n;
+	// 同一件事，一边还缺东西（哪台、多少）：用要问的那边，问清楚再做
+	if (ks(A, (a) => a.i) === ks(B, (a) => a.i)) { const q = [n, o].find((r) => r.st !== 'do'); if (q) return q; }
+	// 两种听法都列出来让人点，点哪个就照哪个做
+	const two = [n, o].filter((r) => /^(?:do|pick|ask)$/.test(r.st)).map((r) => r.acts.filter((a) => KG_I[a.i] && KG_I[a.i].k !== 'm')).filter((l) => l.length);
+	return { st: 'guess', acts: [], two, ask: !B.length, alts: [...new Set(two.flat().map((a) => a.i).concat(n.alts || []))].slice(0, 3), g: n.g, p: n.p };
 }
 function kgRules(text, ctx) {
 	ctx = Object.assign({ now: Date.now(), devs: [], nodes: [] }, ctx || {}); const s = kgNorm(text), out = (st, x) => Object.assign({ st }, x || {}); if (!s.replace(/[?,.\s]/g, '')) return out('none', { acts: [], alts: [] });

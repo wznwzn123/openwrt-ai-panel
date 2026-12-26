@@ -1,0 +1,68 @@
+// かぐや 查原因用的只读检查（58-kylook.uc）：每样都读得对；所有配置填满假密码、假名字，返回里一个都不能出现；能用哪份模型由路由器按指纹定
+// UCODE="…" node test/test_cgi_kylook.mjs（在 cloud 目录里运行）
+import './nonet.mjs';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import http from 'http';
+import { spawn } from 'child_process';
+const UC = process.env.UCODE;
+if (!UC) { console.log('跳过：没有设置 UCODE'); process.exit(0); }
+const results = [], ok = (n, c, note) => { results.push([n, !!c, note]); };
+const E = fs.mkdtempSync(path.join(os.tmpdir(), 'cmcpkl-')), R = E + '/root', B = E + '/bin', TOKEN = 'tok' + 'k'.repeat(30), w = (f, s, m) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); if (m) fs.chmodSync(f, m); };
+const SEC = ['SECRETwifikey1', 'SECRETssidname', 'SECRETpppoepw', 'SECRETpppoeuser', 'SECRETsuburl', 'SECRETnodename', 'SECRETwgkey', 'SECRETguestkey', 'SECRETdevname', 'SECRETlogtext', '203.0.113.77', '192.168.5.21'];
+const M1 = 'aa:bb:cc:00:00:01', M2 = 'aa:bb:cc:00:00:02', M3 = 'aa:bb:cc:00:00:03';
+w(E + '/config.json', JSON.stringify({ token: TOKEN, uci: 'python3 ' + path.resolve('test/fake/uci.py') + ' -c ' + E, uci_dir: E }));
+w(E + '/network', `config interface 'lan'\n\toption ipaddr '192.168.5.1'\n\toption netmask '255.255.255.0'\nconfig interface 'wan'\n\toption proto 'pppoe'\n\toption username 'SECRETpppoeuser'\n\toption password 'SECRETpppoepw'\nconfig interface 'wg'\n\toption private_key 'SECRETwgkey'\n`);
+const wl = (enc, off) => w(E + '/wireless', `config wifi-device 'radio0'\n\toption band '2g'\n\toption channel '6'\nconfig wifi-device 'radio1'\n\toption band '5g'\n\toption channel '36'\n${off ? "\toption disabled '1'\n" : ''}config wifi-iface 'a0'\n\toption device 'radio0'\n\toption mode 'ap'\n\toption network 'lan'\n\toption ssid 'SECRETssidname'\n\toption key 'SECRETwifikey1'\n\toption encryption '${enc}'\nconfig wifi-iface 'a1'\n\toption device 'radio1'\n\toption mode 'ap'\n\toption network 'lan'\n\toption ssid 'SECRETssidname'\n\toption key 'SECRETwifikey1'\n\toption encryption '${enc}'\n`); wl('psk2+ccmp');
+w(E + '/dhcp', `config dhcp 'lan'\n\toption interface 'lan'\n\toption start '100'\n\toption limit '20'\n`);
+w(E + '/firewall', `config defaults\n\toption flow_offloading_hw '0'\nconfig redirect 'p1'\n\toption src 'wan'\n\toption src_dport '8000'\n\toption dest_ip '192.168.5.21'\n\toption dest_port '80'\nconfig redirect 'p2'\n\toption src 'wan'\n\toption src_dport '8001'\n\toption dest_ip '192.168.5.21'\n\toption enabled '0'\n`);
+w(E + '/openclash', `config openclash 'config'\n\toption china_ip_route '1'\n\toption enable_udp_proxy '0'\n\toption config_path '${E}/cfg.yaml'\nconfig config_subscribe 's1'\n\toption address 'https://SECRETsuburl/x'\n`); w(E + '/cfg.yaml', 'proxies: SECRETnodename');
+w(E + '/split.json', JSON.stringify({ app: { youtube: 'DIRECT', chatgpt: 'SECRETnodename' }, site: { 'example.com': 'SECRETnodename' } })); w(E + '/subwatch.json', JSON.stringify({ 'openclash:SECRETsuburl': { f: 3, n: 9 }, 'nikki:x': { f: 7 } }));
+w(E + '/guest.json', JSON.stringify({ key: 'SECRETguestkey', fixed: true }));
+// 假的 /proc、/sys
+const ct = (n, src, dst) => Array.from({ length: n }, (_, i) => `ipv4     2 tcp      6 103 ESTABLISHED src=${src} dst=${dst || '1.1.1.' + (i % 200)} sport=${3000 + i} dport=443 packets=6 bytes=651 src=1.1.1.1 dst=203.0.113.77 sport=443 dport=3000 packets=4 bytes=351 [ASSURED] mark=0 zone=0 use=2`).join('\n') + '\n';
+w(R + '/proc/net/nf_conntrack', ct(40, '192.168.5.21') + ct(9, '192.168.5.22') + ct(2, '192.168.5.23', '8.8.4.4') + ct(60, '192.168.5.1')); w(R + '/proc/sys/net/netfilter/nf_conntrack_count', '111\n'); w(R + '/proc/uptime', '90000.5 1\n');
+w(R + '/proc/77/stat', '77 (cla sh) S ' + Array.from({ length: 40 }, (_, i) => (i === 18 ? 8700000 : 1)).join(' ')); w(R + '/proc/77/status', 'Name:\tclash\nVmRSS:\t63052 kB\n'); w(R + '/proc/88/status', 'Name:\tcloudflared\nVmRSS:\t24000 kB\n');
+w(R + '/sys/class/net/eth0/speed', '100\n'); w(R + '/sys/class/net/pppoe-wan/mtu', '1500\n'); const now = Math.floor(Date.now() / 1000); w(R + '/usr/lib/opkg/status', `Package: a\nInstalled-Time: ${now - 900000}\n\nPackage: b\nInstalled-Time: ${now - 7300}\n\nPackage: c\nInstalled-Time: ${now - 7300}\n`);
+// 假命令
+const js = (o) => "cat <<'X'\n" + JSON.stringify(o) + '\nX\n', wan = (o) => ({ up: true, uptime: 7300, proto: 'pppoe', device: 'eth0', l3_device: 'pppoe-wan', 'ipv4-address': [{ address: '203.0.113.77', mask: 32 }], route: [{ target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' }], ...o });
+const ub = (W) => w(B + '/ubus', `#!/bin/sh\ncase "$*" in\n*network.interface.wan*) ${js(W)};;\n*iwinfo\\ devices*) ${js({ devices: ['wl0', 'wl1'] })};;\n*assoclist*wl0*) ${js({ results: [{ mac: M2.toUpperCase(), signal: -81 }] })};;\n*assoclist*wl1*) ${js({ results: [{ mac: M1.toUpperCase(), signal: -55 }] })};;\n*info*wl0*) ${js({ frequency: 2437, ssid: 'SECRETssidname' })};;\n*info*wl1*) ${js({ frequency: 5180 })};;\n*) echo '{}';;\nesac\n`, 0o755); ub(wan({}));
+w(B + '/iw', `#!/bin/sh\nif [ $# = 1 ]; then printf 'phy#0\\n\\tInterface wl0\\n\\tInterface wl1\\n'; exit; fi\nn=$(cat ${E}/n.$2 2>/dev/null || echo 0); echo $((n+1)) > ${E}/n.$2\n[ $2 = wl0 ] && { f=2437; b=$((500 + n*900)); } || { f=5180; b=$((900000 + n*50)); }\nprintf 'Survey data from %s\\n\\tfrequency:\\t\\t\\t5200 MHz\\n\\tchannel active time:\\t9 ms\\n\\tchannel busy time:\\t9 ms\\nSurvey data\\n\\tfrequency:\\t\\t\\t%s MHz [in use]\\n\\tnoise: -100 dBm\\n\\tchannel active time:\\t\\t%s ms\\n\\tchannel busy time:\\t\\t%s ms\\n' $2 $f $((1000000 + n*1000)) $b\n`, 0o755);
+w(B + '/ping', `#!/bin/sh\ncase "$*" in *203.0.113.1) [ -e ${E}/nogw ] && exit 1;; *) [ -e ${E}/nonet ] && exit 1;; esac; exit 0\n`, 0o755);
+w(B + '/nslookup', `#!/bin/sh\n[ -e ${E}/dnsdead ] && { echo ';; connection timed out; no servers could be reached'; exit 1; }\ncase "$1" in cmcp-check.lan) echo "** server can't find x: NXDOMAIN"; exit 1;; esac\n[ -e ${E}/updead ] && { echo SERVFAIL; exit 1; }\nprintf 'Server: 127.0.0.1\\n\\nName: x\\nAddress: 1.2.3.4\\n'\n`, 0o755);
+w(B + '/pidof', '#!/bin/sh\necho 77\n', 0o755); w(B + '/dmesg', '#!/bin/sh\necho "[1.0] Out of memory: Killed process 77 (clash)"\n', 0o755);
+const lg = (s) => w(B + '/logread', `#!/bin/sh\ncat <<'X'\n${s}\nX\n`, 0o755); lg('Sat Dec 26 daemon.warn dnsmasq-dhcp[1]: DHCPDISCOVER SECRETlogtext no address available\nSat Dec 26 daemon.warn dnsmasq-dhcp[1]: x no address available\nSat Dec 26 daemon.notice hostapd: wl1: DFS-RADAR-DETECTED freq=5500 SECRETlogtext\nSat Dec 26 authpriv.warn dropbear[9]: Bad password attempt for SECRETlogtext');
+w(E + '/neigh', `192.168.5.23 dev br-lan lladdr ${M3} REACHABLE\n`); fs.writeFileSync('/tmp/dhcp.leases', `9999999999 ${M1} 192.168.5.21 SECRETdevname *\n9999999999 ${M2} 192.168.5.22 SECRETdevname2 *\n`);
+w(E + '/sbin/cmcp-proxy', '', 0o755); w('/tmp/cmcp_px.json', JSON.stringify({ at: 0 }));
+const env = { ...process.env, CLAUDE_MCP_CONF: E + '/config.json', CMCP_ETC: E, PATH_INFO: '/' + TOKEN, REQUEST_METHOD: 'POST', CONTENT_TYPE: 'application/json', CMCP_KL_ROOT: R, CMCP_KL_BIN: B, CMCP_NEIGH: E + '/neigh', CMCP_KYM_TMP: E + '/kym.json', CMCP_SBIN: E + '/sbin' };
+let all = '';
+const P = (method, params) => new Promise((z) => { const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel' }); const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...env, CONTENT_LENGTH: String(Buffer.byteLength(body)) } }); let out = ''; p.stdout.on('data', (x) => (out += x)); p.stderr.on('data', (x) => (out += x)); p.on('close', () => { all += out; let j = null; try { j = JSON.parse(out.slice(out.indexOf('\r\n\r\n') + 4)); } catch (e) {} z(j ? (j.error ? { err: j.error.message } : j.result) : { err: 'raw ' + out.slice(0, 400) }); }); p.stdin.on('error', () => {}); p.stdin.end(body); });
+const L = async (k, x) => { const r = await P('ky_look', { k, ...x }); return r.err ? r : r.r; };
+try {
+	let r = await L('dev', { mac: M1 }); ok('设备：5G、信号、IP 正常、40 条连接', r.via === '5g' && r.sig === -55 && r.ip === 'ok' && r.conns === 40 && r.one === 0, r);
+	r = await L('dev', { mac: M2 }); ok('设备：2.4G 信号弱', r.via === '2.4g' && r.sig === -81 && r.conns === 9, r); r = await L('dev', { mac: M3 }); ok('设备：手动填的 IP、只连着一个外面的地址', r.ip === 'static' && r.via === 'wire' && r.one === 1, r);
+	r = await L('dev', { mac: 'x; id' }); ok('设备：MAC 不对不查', r === null || r === undefined, r);
+	r = await L('wan'); ok('宽带：拨号、连着、网口 100M、MTU 1500', r.kind === 'pppoe' && r.up === 1 && r.h === 2 && r.gw === 1 && r.net === 1 && r.port === 100 && r.mtu === 1500, r);
+	w(E + '/nonet', ''); r = await L('wan'); ok('宽带：连着但外网不通', r.up === 1 && r.net === 0 && r.gw === 1, r); w(E + '/nogw', ''); r = await L('wan'); ok('宽带：光猫没回应', r.gw === 0, r); ub(wan({ up: false, uptime: 0 })); lg('daemon.err pppd[1]: PAP authentication failed SECRETlogtext'); r = await L('wan'); ok('宽带：账号密码错', r.up === 0 && r.err === 'auth', r); fs.rmSync(E + '/nonet'); fs.rmSync(E + '/nogw'); ub(wan({}));
+	r = await L('conn'); ok('连接：总数、最多的那台（路由器自己不算）', r.n === 111 && r.mac === M1 && r.top === 40, r);
+	r = await L('who'); ok('占网速：内核没开流量统计就说读不到', r == null, r); w(R + '/proc/sys/net/netfilter/nf_conntrack_acct', '1\n'); { const f = R + '/proc/net/nf_conntrack', t0 = fs.readFileSync(f, 'utf8'); setTimeout(() => fs.writeFileSync(f, t0.replace(/src=192\.168\.5\.22 (.*?) bytes=651 (.*?) bytes=351/, 'src=192.168.5.22 $1 bytes=4000651 $2 bytes=20000351')), 700); env.CMCP_KL_WAIT = '2'; r = await L('who'); ok('占网速：下载 10 MB/s、上传 2 MB/s 的是哪台', r.dm === M2 && r.d === 10 && r.um === M2 && r.u === 2, r); fs.writeFileSync(f, t0); }
+	r = await L('proc'); ok('占内存最多的', r.k === 'px' && r.mb === 61, r);
+	r = await L('dns'); ok('DNS：都正常', r.masq === 1 && r.up === 1 && r.by === 1, r); w(E + '/updead', ''); r = await L('dns'); ok('DNS：上游不通', r.masq === 1 && r.up === 0, r); w(E + '/dnsdead', ''); r = await L('dns'); ok('DNS：路由器没回应', r.masq === 0 && r.up === 0, r);
+	fs.appendFileSync(E + '/dhcp', "\tlist dhcp_option '6,192.168.5.9'\n"); r = await L('dns'); ok('DNS：交给别的设备', r.by === 0, r);
+	r = await L('wifi'); ok('Wi-Fi：两个频段开着、只算中间 1 秒的占用', r.g2 === 1 && r.g5 === 1 && r.b2 === 90 && r.b5 === 5 && r.enc === 'wpa2' && r.same === 1, r); wl('sae', true); r = await L('wifi'); ok('Wi-Fi：WPA3、5G 关着', r.enc === 'wpa3' && r.g5 === 0, r); wl('sae-mixed'); r = await L('wifi'); ok('Wi-Fi：WPA2/3 混合', r.enc === 'mix', r);
+	lg('dnsmasq-dhcp[1]: no address available SECRETlogtext\ndnsmasq-dhcp[1]: no address range available\nhostapd: DFS-RADAR-DETECTED\nkern: duplicate address SECRETlogtext'); r = await L('log'); ok('日志：只回哪种、几次', r.no_lease === 2 && r.radar === 1 && r.dup_ip === 1 && r.oom === 1 && Object.values(r).every((x) => typeof x === 'number'), r);
+	r = await L('lan'); ok('地址：20 个用了 2 个、有冲突', r.used === 10 && r.conf === 1 && r.same === 0, r); r = await L('fw'); ok('公网 IP、端口转发 1 条', r.pub === 1 && r.pf === 1 && r.upnp === 0, r);
+	r = await L('pkg'); ok('最近装的软件', r.n === 1 && r.h === 2, r); r = await L('guest'); ok('访客 Wi-Fi：没开', r.on === 0 && r.n === 0, r);
+	r = await L('cfg', { site: 'youtube' }); ok('分流：直连', r.to === 'direct', r); r = await L('cfg', { site: 'chatgpt' }); ok('分流：指定的节点不通，不说是哪个', r.to === 'node' && r.ok === 0, r); r = await L('cfg', { site: 'www.example.com' }); ok('分流：自己加的网站', r.to === 'node', r); r = await L('cfg', { site: 'notexample.com' }); ok('分流：名字像的不算', r.to === '', r); r = await L('cfg', { site: "a';id" }); ok('分流：网址不对当没说', r.to === '', r);
+	for (const k of ['toString', 'xx', '../a', '']) { r = await L(k); ok('没有的检查：' + k, /没有这项检查/.test(r.err || ''), r); }
+	const hit = SEC.filter((s) => all.includes(s)); ok('返回里没有密码、名字、地址、IP、日志原文', !hit.length, hit);
+	// 模型：指纹要在 remote.json 里，轮没轮到看路由器自己的数
+	const S1 = 'a'.repeat(64), S2 = 'b'.repeat(64), S3 = 'c'.repeat(64); let ans = { ok: 1, cur: S1, prev: S2, pct: 100 }, hits = 0; const sv = http.createServer((q, s) => { hits++; if (!ans) { s.writeHead(500); return s.end(); } s.end(JSON.stringify(ans)); }); await new Promise((z) => sv.listen(0, '127.0.0.1', z)); env.CMCP_KG_HUB = 'http://127.0.0.1:' + sv.address().port;
+	const again = () => { const o = JSON.parse(fs.readFileSync(E + '/kym.json', 'utf8')); o.at = 1; fs.writeFileSync(E + '/kym.json', JSON.stringify(o)); return o.r; };
+	r = await P('ky_model'); ok('模型：面板没写指纹就不用，也不问官网', !r.l.length && !hits, r); w(E + '/remote.json', JSON.stringify({ kym: [{ n: 'x', s: S1, z: 9 }, { n: 'y', s: S2, z: 8 }, { n: 'bad', s: 'zz', z: 1 }] }));
+	r = await P('ky_model'); ok('模型：全部放开，先新的再上一份', r.l.map((x) => x.s).join() === S1 + ',' + S2 && r.l[0].z === 9 && r.hub === env.CMCP_KG_HUB, r); await P('ky_model'); ok('模型：一小时内不再问官网', hits === 1, hits);
+	const me = again(); ans.pct = me; r = await P('ky_model'); ok('模型：没轮到的用上一份', r.l.length === 1 && r.l[0].s === S2, [me, r]); again(); ans.pct = me + 1; r = await P('ky_model'); ok('模型：轮到了', r.l.length === 2, r);
+	again(); ans = { ok: 1, cur: S3, prev: '', pct: 100 }; r = await P('ky_model'); ok('模型：官网给了指纹对不上的，不用', !r.l.length, r); again(); ans = { ok: 1, cur: '', prev: '', pct: 0 }; r = await P('ky_model'); ok('模型：停用', !r.l.length, r); again(); ans = { ok: 1, cur: S1, prev: '', pct: 100 }; await P('ky_model'); again(); ans = null; r = await P('ky_model'); ok('模型：官网打不开，照上次的', r.l.length === 1 && r.l[0].s === S1, r); sv.close();
+} catch (e) { ok('跑完', false, e.stack); }
+fs.rmSync(E, { recursive: true, force: true }); let bad = 0; for (const [n, c, note] of results) { if (!c) bad++; console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '  ' + JSON.stringify(note))); } console.log(`${results.length - bad}/${results.length}`); process.exit(bad ? 1 : 0);

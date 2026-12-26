@@ -94,6 +94,8 @@ if (fs.existsSync(new URL('index.html', ad))) {
 		files[f] = { type: T[ext], body: fs.readFileSync(new URL('assets/' + f, ad), 'utf8') };
 	}
 }
+// かぐや 的模型：这版面板认的指纹（src/etc/remote.json 的 kym），后台上传时核对
+out += `export const KYM = ${JSON.stringify(JSON.parse(fs.readFileSync(new URL('../src/etc/remote.json', import.meta.url), 'utf8')).kym || [])};\n`;
 out += `export const KIT_FILES = ${JSON.stringify(kit)};\n`;
 out += `export const IMG_FILES = ${JSON.stringify(IMG)};\n`;
 out += `export const ADMIN_APP = ${JSON.stringify(adminHtml)};\nexport const ADMIN_FILES = ${JSON.stringify(files)};\n`;

@@ -45,8 +45,9 @@ function kbFind(q, ix) {
 }
 // 有多像才直接答：很像，或者比第二名像得多；再差一点的列出来问「是不是想问」；都不像就说没有
 const KB_NEAR = 0.15;
-function kbSure(r) { const a = r[0], b = r[1] ? r[1].s : 0; return !!a && (a.s >= 0.5 || (a.s >= 0.32 && a.s >= b * 1.3) || (a.s >= 0.3 && a.s >= b * 2)); }
-async function kbAsk(q) { const d = await kbGet(); if (!d || !d.length) return []; KB.idx = KB.idx || kbIndex(d); return kbFind(q, KB.idx); }
+function kbSure(r) { if (r[0] && r[0].e != null) return knKbSure(r); const a = r[0], b = r[1] ? r[1].s : 0; return !!a && (a.s >= 0.5 || (a.s >= 0.32 && a.s >= b * 1.3) || (a.s >= 0.3 && a.s >= b * 2)); }
+async function kbAsk(q) { const d = await kbGet(); if (!d || !d.length) return []; KB.idx = KB.idx || kbIndex(d); const l = kbFind(q, KB.idx); if (typeof KN !== 'object' || !KN.net) return l; await knKbPrep(d); return knKb(q, d, l); } // 新模型在：字面加意思一起比
+const kbNear = (y) => (y.e != null ? y.e > KN.net.H.none - 0.1 : y.s >= KB_NEAR), kbTop = (y) => (y.e != null ? y.e > KN.net.H.none + 0.25 : y.s >= 0.6);
 // 一条常见问题变成卡片：先放开头，长的点「看全部」。只认粗体、列表、站内页面，别的照原样当字
 function kbHtml(a) {
 	const inl = (t) => esc(t).replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)\s]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>'); let h = '', li = false;
@@ -59,7 +60,7 @@ const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, Object.assign(() => { ky
 // 去资料库找：很像就直接答，有点像就列出来问，都不像回 false
 async function kbSay(b, q) {
 	const r = await kbAsk(q); if (kbSure(r)) { kbCard(b, r[0].x); const m = r.slice(1).filter((y) => y.s >= Math.max(0.3, r[0].s * 0.6)).slice(0, 2).map((y) => y.x); if (m.length) { kyAdd(b, axEl('kyh', '也可能是')); kbChips(b, m); } return true; }
-	const l = r.filter((y) => y.s >= KB_NEAR).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
+	const l = r.filter(kbNear).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
 }
 
 /* ---- 网址名单：天气、新闻用哪几个网址由官网定（cloud/kysrc.js），路由器转给手机；拿不到用自带的 ---- */
@@ -149,7 +150,7 @@ const kyWebB = (q) => ['搜「' + (q.length > 12 ? q.slice(0, 12) + '…' : q) +
 async function kyFind(b, q, o) {
 	q = String(q || '').trim().slice(0, 60); if (!q) { kyTx(b, '要查什么？'); return; } o = o || {};
 	// 「什么是 X」：资料库里有专门讲它的才用，只是提到过的去查百科
-	if (!o.wiki) { const r = await kbAsk(q); if (kbSure(r) && (!o.def || r[0].s >= 0.6)) return kbSay(b, q); }
+	if (!o.wiki) { const r = await kbAsk(q); if (kbSure(r) && (!o.def || kbTop(r[0]))) return kbSay(b, q); }
 	let l = null; try { l = await kyDo(b, '正在搜索「' + q.slice(0, 16) + '」', () => wkFind(q)); } catch (e) {}
 	if (l && l.length) { wkCard(b, l[0]); return kyChips(b, l.slice(1).map((x) => [x.t, () => { kyMe(x.t); wkCard(kyRow(), x); }]).concat([kyWebB(q)])); }
 	if (!o.wiki && !o.def && (await kbSay(b, q))) return kyChips(b, [kyWebB(q)]);
