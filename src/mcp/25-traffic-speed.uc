@@ -30,6 +30,68 @@ P.traffic = function() {
 	return { days, names, nx, acct: st?.acct ?? null, warn: st?.warn ?? null, today: st?.day ?? null, at: st?.at ?? null };
 };
 
+/* ---------- 7.1.1 第 36 项：设备「更多」里的实时网速 ----------
+   面板开着那张弹窗时每 2 秒问一次，回这台设备累计的字节数，网速由面板拿两次相减（路由器不存东西）。
+   从哪里数：跟流量统计同一套计数（cmcp-traffic 建好的，只读）；开着绕过内核的加速时那些数不全，改读无线网卡里这台设备的字节数；
+   都没有（有线设备又开着硬件加速）就回 src: null，面板不显示这一格。
+   测试用环境变量：CMCP_DL_TMP（cmcp_traf.json、cmcp_acct.json 在哪个目录）、CMCP_DL_CT（连接跟踪文件）、CMCP_DL_BIN（假的 nft、iptables 在哪） */
+P.dev_live = function(a) {
+	let mac = lc('' + (a?.mac ?? '')), TT = getenv('CMCP_DL_TMP') || '/tmp', BN = getenv('CMCP_DL_BIN') || '';
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('无法读取设备的 MAC 地址');
+	let st = cmcp_readj(TT + '/cmcp_traf.json', {}), ac = cmcp_readj(TT + '/cmcp_acct.json', {}), o = { src: null, up: null, down: null, t: +split(readfile('/proc/uptime') ?? '0', ' ')[0], today: 0, last: null };
+	for (let x in st?.today?.[mac] ?? []) o.today += +x || 0;
+	// 离线的：最后一次有流量是哪天（今天有就不用往回找）
+	if (a?.last) {
+		if (o.today) o.last = st.day;
+		else for (let f in split(trim(sh('ls -r /etc/claude-mcp/traffic/*.json 2>/dev/null').out), '\n')) {
+			if (o.last || !length(f)) continue;
+			let ds = cmcp_readj(f, null)?.days ?? {};
+			for (let d in ds) if (ds[d]?.[mac] && (!o.last || d > o.last)) o.last = d;
+		}
+		return o;
+	}
+	function got(src, u, d) { o.src = src; o.up = u; o.down = d; }
+	if (!st?.warn && st?.acct == 'nft' && ac?.mode == 'nft') {
+		let i = index(ac.macs ?? [], mac), r = {}, cur = null;
+		if (i >= 0) {
+			for (let l in split(sh(BN + 'nft list counter inet cmcp_acct u' + i + ' 2>/dev/null; ' + BN + 'nft list counter inet cmcp_acct d' + i + ' 2>/dev/null').out, '\n')) {
+				let m = match(l, /counter ([ud])[0-9]+ /);
+				if (m) { cur = m[1]; continue; }
+				m = match(l, /bytes ([0-9]+)/);
+				if (m && cur) { r[cur] = +m[1]; cur = null; }
+			}
+			if (r.u != null || r.d != null) got('nft', r.u ?? 0, r.d ?? 0);
+		}
+	} else if (!st?.warn && st?.acct == 'ipt' && ac?.mode == 'ipt') {
+		let i = index(ac.macs ?? [], mac), r = { u: 0, d: 0 }, hit = false;
+		if (i >= 0) for (let k in ['u4', 'd4', 'u6', 'd6']) {
+			let mp = ac.map?.[k] ?? [], n = 0, dir = substr(k, 0, 1);
+			if (index(mp, i) < 0) continue;
+			for (let l in split(sh(BN + (substr(k, 1, 1) == '4' ? 'iptables' : 'ip6tables') + ' -w -t mangle -nvxL cmcp_acct_' + dir + ' 2>/dev/null').out, '\n')) {
+				let m = match(l, /^[ \t]*([0-9]+)[ \t]+([0-9]+)[ \t]+RETURN/);
+				if (!m) continue;
+				if (mp[n] == i) { r[dir] += +m[2]; hit = true; }
+				n++;
+			}
+		}
+		if (hit) got('ipt', r.u, r.d);
+	} else if (!st?.warn && st?.acct == 'ct') {
+		// 连接跟踪：把这台设备现在每条连接的字节数加起来（连接结束会少一截，面板遇到变小就跳过这一次）
+		let ips = [];
+		for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = mac17(match(l, /^([0-9a-fA-F.:]+) .*lladdr ([0-9a-f:]+)/), 2); if (m && lc(m[2]) == mac) push(ips, lc(m[1])); }
+		if (length(ips)) {
+			let m = re_all(trim(sh("awk -v s=' " + join(' ', ips) + " ' '{ a=\"\"; b=0; n=0; for (i=1;i<=NF;i++) { if (a==\"\" && index($i,\"src=\")==1) a=substr($i,5); if (index($i,\"bytes=\")==1) { n++; x[n]=substr($i,7) } } if (n>1 && index(s,\" \" a \" \")) { u+=x[1]; d+=x[2] } } END { printf \"%.0f %.0f\", u, d }' " + shq(getenv('CMCP_DL_CT') || '/proc/net/nf_conntrack') + ' 2>/dev/null').out), /^([0-9]+) ([0-9]+)$/);
+			if (m) got('ct', +m[1], +m[2]);
+		}
+	}
+	// 无线网卡自己的数（rx = 设备发上来的）：硬件加速绕不过它；连着这台路由器 Wi-Fi 的才有
+	if (o.src == null) {
+		let m = re_all(trim(sh("for i in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do iw dev $i station get " + mac + " 2>/dev/null; done | awk '/rx bytes/{u=$3} /tx bytes/{d=$3} END{if (u != \"\") printf \"%.0f %.0f\", u, d}'").out), /^([0-9]+) ([0-9]+)$/);
+		if (m) got('wifi', +m[1], +m[2]);
+	}
+	return o;
+};
+
 /* ---------- Kwrt 后台菜单（侧边栏自动加入新装的插件） ---------- */
 const LUCI_CGI = getenv('CMCP_LUCI_CGI') || '/www/cgi-bin/luci';
 // 用面板的自动登录账号读一次 LuCI 菜单，翻译成中文；只有装 / 卸软件包以后才重新读

@@ -64,7 +64,7 @@ function lan_addr() {
  * 密钥放内存（/tmp），路由器重启就换一把，面板会重新核对 */
 const LAN_KEY_F = getenv('CMCP_LANKEY_F') || '/tmp/cmcp_lankey';
 const LAN_RD = { whoami: 1, remote_flags: 1, jobs: 1, svc_info: 1, edition_state: 1, home_stats: 1, live: 1, overview: 1, black_state: 1,
-	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1 };
+	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1, dev_live: 1 };
 // 这个请求能不能用家里通行证：家里局域网来的，方法在只读名单里
 function lan_rd_ok(method) { return substr('' + method, 0, 6) == 'panel/' && !!LAN_RD[substr(method, 6)] && !!lan_client(); }
 function lan_key(make) {

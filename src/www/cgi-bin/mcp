@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.898045986782e8a2.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.a1e1093103c7d2b8.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -2489,6 +2489,20 @@ P.push_id = function() {
 	let h = match(sh('printf %s ' + shq(k[1] + ':push:' + uid) + ' | sha256sum').out, /^([0-9a-f]{64})/);
 	return h ? { uid, sig: h[1] } : { uid: null };
 };
+// 7.1.1 第 36 项：上网计划也能按「断网时段」设（用户 12/26 弹窗：两种都能选，默认断网时段）。
+// 存的时候换算成能上网的时段（slots，按天拆开），防火墙、提醒、延长照旧只认 slots，退回旧版也照样生效；用户填的原样放在 off 里给面板显示
+function plan_flip(offs) {
+	let g = {}, ks = [], out = [];
+	for (let x in CL.plan_blocked(offs)) for (let d = 0; d < 7; d++) {
+		let b = d * 1440, s = x[0] > b ? x[0] - b : 0, e = x[1] < b + 1440 ? x[1] - b : 1440;
+		if (e <= s) continue;
+		let k = sprintf('%02d:%02d-%02d:%02d', (s - s % 60) / 60, s % 60, (e - e % 60) / 60, e % 60);
+		if (!g[k]) { g[k] = []; push(ks, k); }
+		if (index(g[k], d + 1) < 0) push(g[k], d + 1);
+	}
+	for (let k in ks) push(out, { d: sort(g[k], (p, q) => p - q), from: substr(k, 0, 5), to: substr(k, 6) });
+	return out;
+}
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
 	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('无法读取设备的 MAC 地址 无法暂停');
@@ -2512,11 +2526,12 @@ P.pause_set = function(a) {
 	if (exists(a, 'plan')) {
 		if (a.plan == null) { delete e.plan; delete e.ext; }
 		else {
-			let sl = CL.plan_norm(a.plan), host = null;
+			let of = type(a.plan) == 'object' ? CL.plan_norm(a.plan.off) : null, sl = of ? (length(of) ? plan_flip(of) : []) : CL.plan_norm(a.plan), host = null;
 			if (!length(sl)) die('至少需要一个可上网的时段');
 			// 记下它现在的设备名：以后有新 MAC 用同一个名字（换地址绕过计划）能认出来
 			for (let l in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) { let x = split(l, ' '); if (length(x) >= 4 && lc(x[1]) == mac && x[3] != '*') host = x[3]; }
 			e.plan = { slots: sl, by: DEV?.uid ?? null, host: host ?? e.plan?.host ?? null, at: time() };
+			if (of) e.plan.off = of;
 		}
 	}
 	// 临时延长：在本来停网的时间（或上次延长到的时间）上加 30 分钟 / 1 小时；已经停网了就从现在算
@@ -2567,6 +2582,68 @@ P.traffic = function() {
 	// acct：怎么数的（nft / ipt / ct = 防火墙计数，none = 只靠 OpenClash / Nikki）；warn：开着绕过内核的加速、卸载数不全；
 	// nx：这些天用的是 PassWall 等插件，分不出走代理还是直连（6.0 第五阶段，用户 11/28）
 	return { days, names, nx, acct: st?.acct ?? null, warn: st?.warn ?? null, today: st?.day ?? null, at: st?.at ?? null };
+};
+
+/* ---------- 7.1.1 第 36 项：设备「更多」里的实时网速 ----------
+   面板开着那张弹窗时每 2 秒问一次，回这台设备累计的字节数，网速由面板拿两次相减（路由器不存东西）。
+   从哪里数：跟流量统计同一套计数（cmcp-traffic 建好的，只读）；开着绕过内核的加速时那些数不全，改读无线网卡里这台设备的字节数；
+   都没有（有线设备又开着硬件加速）就回 src: null，面板不显示这一格。
+   测试用环境变量：CMCP_DL_TMP（cmcp_traf.json、cmcp_acct.json 在哪个目录）、CMCP_DL_CT（连接跟踪文件）、CMCP_DL_BIN（假的 nft、iptables 在哪） */
+P.dev_live = function(a) {
+	let mac = lc('' + (a?.mac ?? '')), TT = getenv('CMCP_DL_TMP') || '/tmp', BN = getenv('CMCP_DL_BIN') || '';
+	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('无法读取设备的 MAC 地址');
+	let st = cmcp_readj(TT + '/cmcp_traf.json', {}), ac = cmcp_readj(TT + '/cmcp_acct.json', {}), o = { src: null, up: null, down: null, t: +split(readfile('/proc/uptime') ?? '0', ' ')[0], today: 0, last: null };
+	for (let x in st?.today?.[mac] ?? []) o.today += +x || 0;
+	// 离线的：最后一次有流量是哪天（今天有就不用往回找）
+	if (a?.last) {
+		if (o.today) o.last = st.day;
+		else for (let f in split(trim(sh('ls -r /etc/claude-mcp/traffic/*.json 2>/dev/null').out), '\n')) {
+			if (o.last || !length(f)) continue;
+			let ds = cmcp_readj(f, null)?.days ?? {};
+			for (let d in ds) if (ds[d]?.[mac] && (!o.last || d > o.last)) o.last = d;
+		}
+		return o;
+	}
+	function got(src, u, d) { o.src = src; o.up = u; o.down = d; }
+	if (!st?.warn && st?.acct == 'nft' && ac?.mode == 'nft') {
+		let i = index(ac.macs ?? [], mac), r = {}, cur = null;
+		if (i >= 0) {
+			for (let l in split(sh(BN + 'nft list counter inet cmcp_acct u' + i + ' 2>/dev/null; ' + BN + 'nft list counter inet cmcp_acct d' + i + ' 2>/dev/null').out, '\n')) {
+				let m = match(l, /counter ([ud])[0-9]+ /);
+				if (m) { cur = m[1]; continue; }
+				m = match(l, /bytes ([0-9]+)/);
+				if (m && cur) { r[cur] = +m[1]; cur = null; }
+			}
+			if (r.u != null || r.d != null) got('nft', r.u ?? 0, r.d ?? 0);
+		}
+	} else if (!st?.warn && st?.acct == 'ipt' && ac?.mode == 'ipt') {
+		let i = index(ac.macs ?? [], mac), r = { u: 0, d: 0 }, hit = false;
+		if (i >= 0) for (let k in ['u4', 'd4', 'u6', 'd6']) {
+			let mp = ac.map?.[k] ?? [], n = 0, dir = substr(k, 0, 1);
+			if (index(mp, i) < 0) continue;
+			for (let l in split(sh(BN + (substr(k, 1, 1) == '4' ? 'iptables' : 'ip6tables') + ' -w -t mangle -nvxL cmcp_acct_' + dir + ' 2>/dev/null').out, '\n')) {
+				let m = match(l, /^[ \t]*([0-9]+)[ \t]+([0-9]+)[ \t]+RETURN/);
+				if (!m) continue;
+				if (mp[n] == i) { r[dir] += +m[2]; hit = true; }
+				n++;
+			}
+		}
+		if (hit) got('ipt', r.u, r.d);
+	} else if (!st?.warn && st?.acct == 'ct') {
+		// 连接跟踪：把这台设备现在每条连接的字节数加起来（连接结束会少一截，面板遇到变小就跳过这一次）
+		let ips = [];
+		for (let l in split(sh('ip neigh show 2>/dev/null').out, '\n')) { let m = mac17(match(l, /^([0-9a-fA-F.:]+) .*lladdr ([0-9a-f:]+)/), 2); if (m && lc(m[2]) == mac) push(ips, lc(m[1])); }
+		if (length(ips)) {
+			let m = re_all(trim(sh("awk -v s=' " + join(' ', ips) + " ' '{ a=\"\"; b=0; n=0; for (i=1;i<=NF;i++) { if (a==\"\" && index($i,\"src=\")==1) a=substr($i,5); if (index($i,\"bytes=\")==1) { n++; x[n]=substr($i,7) } } if (n>1 && index(s,\" \" a \" \")) { u+=x[1]; d+=x[2] } } END { printf \"%.0f %.0f\", u, d }' " + shq(getenv('CMCP_DL_CT') || '/proc/net/nf_conntrack') + ' 2>/dev/null').out), /^([0-9]+) ([0-9]+)$/);
+			if (m) got('ct', +m[1], +m[2]);
+		}
+	}
+	// 无线网卡自己的数（rx = 设备发上来的）：硬件加速绕不过它；连着这台路由器 Wi-Fi 的才有
+	if (o.src == null) {
+		let m = re_all(trim(sh("for i in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do iw dev $i station get " + mac + " 2>/dev/null; done | awk '/rx bytes/{u=$3} /tx bytes/{d=$3} END{if (u != \"\") printf \"%.0f %.0f\", u, d}'").out), /^([0-9]+) ([0-9]+)$/);
+		if (m) got('wifi', +m[1], +m[2]);
+	}
+	return o;
 };
 
 /* ---------- Kwrt 后台菜单（侧边栏自动加入新装的插件） ---------- */
@@ -3012,7 +3089,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）仅主账号可以用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'kg_src', 'kg_news', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set', 'kimp_get', 'kimp_set', 'kimp_send', 'kimp_list', 'kimp_del',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'dev_live', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'kg_src', 'kg_news', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set', 'kimp_get', 'kimp_set', 'kimp_send', 'kimp_list', 'kimp_del',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -5950,6 +6027,8 @@ function own_pz(r) {
 P.pause_list = function(a) { return own_pz(OWN_PAUSE_LIST(a)); };
 const OWN_PAUSE_SET = P.pause_set;
 P.pause_set = function(a) { own_check(a?.mac); own_guard_pause(a?.mac); return own_pz(OWN_PAUSE_SET(a)); };
+const OWN_LIVE = P.dev_live;
+P.dev_live = function(a) { own_check(a?.mac); return OWN_LIVE(a); };
 const OWN_IMGS = P.dev_imgs;
 P.dev_imgs = function(a) {
 	let r = OWN_IMGS(a);
@@ -6112,7 +6191,7 @@ function lan_addr() {
  * 密钥放内存（/tmp），路由器重启就换一把，面板会重新核对 */
 const LAN_KEY_F = getenv('CMCP_LANKEY_F') || '/tmp/cmcp_lankey';
 const LAN_RD = { whoami: 1, remote_flags: 1, jobs: 1, svc_info: 1, edition_state: 1, home_stats: 1, live: 1, overview: 1, black_state: 1,
-	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1 };
+	pause_list: 1, dev_own: 1, rl_get: 1, hot_checks: 1, wd: 1, groups: 1, connections: 1, node_check: 1, devices: 1, netcheck: 1, core_ps: 1, dev_live: 1 };
 // 这个请求能不能用家里通行证：家里局域网来的，方法在只读名单里
 function lan_rd_ok(method) { return substr('' + method, 0, 6) == 'panel/' && !!LAN_RD[substr(method, 6)] && !!lan_client(); }
 function lan_key(make) {

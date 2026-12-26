@@ -107,6 +107,8 @@ function own_pz(r) {
 P.pause_list = function(a) { return own_pz(OWN_PAUSE_LIST(a)); };
 const OWN_PAUSE_SET = P.pause_set;
 P.pause_set = function(a) { own_check(a?.mac); own_guard_pause(a?.mac); return own_pz(OWN_PAUSE_SET(a)); };
+const OWN_LIVE = P.dev_live;
+P.dev_live = function(a) { own_check(a?.mac); return OWN_LIVE(a); };
 const OWN_IMGS = P.dev_imgs;
 P.dev_imgs = function(a) {
 	let r = OWN_IMGS(a);

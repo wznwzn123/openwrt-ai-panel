@@ -94,6 +94,20 @@ P.push_id = function() {
 	let h = match(sh('printf %s ' + shq(k[1] + ':push:' + uid) + ' | sha256sum').out, /^([0-9a-f]{64})/);
 	return h ? { uid, sig: h[1] } : { uid: null };
 };
+// 7.1.1 第 36 项：上网计划也能按「断网时段」设（用户 12/26 弹窗：两种都能选，默认断网时段）。
+// 存的时候换算成能上网的时段（slots，按天拆开），防火墙、提醒、延长照旧只认 slots，退回旧版也照样生效；用户填的原样放在 off 里给面板显示
+function plan_flip(offs) {
+	let g = {}, ks = [], out = [];
+	for (let x in CL.plan_blocked(offs)) for (let d = 0; d < 7; d++) {
+		let b = d * 1440, s = x[0] > b ? x[0] - b : 0, e = x[1] < b + 1440 ? x[1] - b : 1440;
+		if (e <= s) continue;
+		let k = sprintf('%02d:%02d-%02d:%02d', (s - s % 60) / 60, s % 60, (e - e % 60) / 60, e % 60);
+		if (!g[k]) { g[k] = []; push(ks, k); }
+		if (index(g[k], d + 1) < 0) push(g[k], d + 1);
+	}
+	for (let k in ks) push(out, { d: sort(g[k], (p, q) => p - q), from: substr(k, 0, 5), to: substr(k, 6) });
+	return out;
+}
 P.pause_set = function(a) {
 	let mac = lc(a?.mac ?? '');
 	if (!re_all(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) die('无法读取设备的 MAC 地址 无法暂停');
@@ -117,11 +131,12 @@ P.pause_set = function(a) {
 	if (exists(a, 'plan')) {
 		if (a.plan == null) { delete e.plan; delete e.ext; }
 		else {
-			let sl = CL.plan_norm(a.plan), host = null;
+			let of = type(a.plan) == 'object' ? CL.plan_norm(a.plan.off) : null, sl = of ? (length(of) ? plan_flip(of) : []) : CL.plan_norm(a.plan), host = null;
 			if (!length(sl)) die('至少需要一个可上网的时段');
 			// 记下它现在的设备名：以后有新 MAC 用同一个名字（换地址绕过计划）能认出来
 			for (let l in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) { let x = split(l, ' '); if (length(x) >= 4 && lc(x[1]) == mac && x[3] != '*') host = x[3]; }
 			e.plan = { slots: sl, by: DEV?.uid ?? null, host: host ?? e.plan?.host ?? null, at: time() };
+			if (of) e.plan.off = of;
 		}
 	}
 	// 临时延长：在本来停网的时间（或上次延长到的时间）上加 30 分钟 / 1 小时；已经停网了就从现在算

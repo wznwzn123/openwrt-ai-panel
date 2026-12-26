@@ -134,7 +134,7 @@ async function rpcFetch(url, body, signal) {
  *   3. 之后名单里的请求走家里；连不上、超时、通行证不认，这一个马上改走隧道重发（都是只读，重发不会做两遍），并停用家里直连
  *   4. App 发现换了网络（进门出门、切流量）、回到前台时叫 rpNet()，重新核对
  * 名单跟路由器 36-lan.uc 的 LAN_RD 一样；带密码的、敏感内容、所有写操作、换通行证照旧走隧道 */
-const LAN_RD = new Set(['whoami', 'remote_flags', 'jobs', 'svc_info', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks', 'wd', 'groups', 'connections', 'node_check', 'devices', 'netcheck', 'core_ps'].map((m) => 'panel/' + m));
+const LAN_RD = new Set(['whoami', 'remote_flags', 'jobs', 'svc_info', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks', 'wd', 'groups', 'connections', 'node_check', 'devices', 'netcheck', 'core_ps', 'dev_live'].map((m) => 'panel/' + m));
 // st：0 没在用（at 上次核对的时间）、2 能用、3 这台路由器不支持（这次打开不再试）；busy == gen 表示正在核对（换一张家里通行证时照旧用旧的）
 const LN = { st: 0, at: 0, ok: 0, gen: 0, busy: -1, ip: '', port: 0, lp: '', exp: 0, q: new Map(), id: 0, t: 0 };
 const lanBridge = () => { try { return IN_APP && location.protocol === 'https:' && !LAN_HOME && !!window.RPLan && typeof window.RPLan.postMessage === 'function'; } catch (e) { return false; } };
