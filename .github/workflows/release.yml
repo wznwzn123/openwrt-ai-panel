@@ -48,6 +48,10 @@ jobs:
           if [ -n "$A" ] && { [ "$A" = "$V" ] || [ "$(printf '%s\n%s\n' "$A" "$V" | sort -V | tail -1)" != "$V" ]; }; then
             echo "::error::v$V 不比单独发过的 App $A 大：版本号接着往上数"; exit 1
           fi
+      # 发布说明只写这一版的（用户 12/26 23:34：v6.4.0 把以前每个版本的更新都带进去了）。以前的在各自的发布和官网「更新日志」里，写新版本时整段换掉、不往下加
+      - name: 核对发布说明只有这一版的
+        run: |
+          if grep -nE '^v[0-9]+\.[0-9]+\.[0-9]+ 的更新' tools/release-notes.md; then echo "::error::tools/release-notes.md 里还有以前版本的更新，删掉再发"; exit 1; fi
       - name: 装面板精简工具
         run: npm ci --prefix tools/minify --no-audit --no-fund
       # 手动输入的版本号先放进环境变量再用（不直接拼进命令里）
