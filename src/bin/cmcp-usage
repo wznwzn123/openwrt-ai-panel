@@ -40,6 +40,8 @@ const OVMARK = '# cmcp-usage 上网统计用的';
 // 每台设备最多记多少个网址、多少个对不上网址的地址；最多多少台设备（内存盘不能无限涨）
 const MAX_DOM = 800, MAX_X = 200, MAX_DEV = 200, MAX_IPMAP = 8000;
 
+// 整串都要对上：ucode 的 ^ $ 认每一行（11/29，-3）。返回跟 match() 一样
+function re_all(s, re) { if (s == null) return null; s = '' + s; let m = match(s, re); return m && m[0] == s ? m : null; }
 function sh(c) { return L.sh(c); }
 function ug(k) { return trim(sh(U + ' -q get ' + L.shq(DQ + k))); }
 function dns_rs() { sh(getenv('CMCP_US_DNSRS') || '/etc/init.d/dnsmasq restart >/dev/null 2>&1'); }
@@ -107,8 +109,8 @@ function agh_where() {
 	let pid = split(trim(sh('pidof AdGuardHome 2>/dev/null')), ' ')[0], a = [], cfg = null, wd = null;
 	if (length(pid) && L.re_all(pid, /^[0-9]+$/)) a = split(readfile('/proc/' + pid + '/cmdline') ?? '', '\0');
 	for (let i = 0; i < length(a); i++) {
-		let m = match(a[i], /^--?(c|config|w|work-dir)=(.+)$/), k = m ? m[1] : null, v = m ? m[2] : null;
-		if (!k) { m = match(a[i], /^--?(c|config|w|work-dir)$/); if (m) { k = m[1]; v = a[i + 1]; } }
+		let m = re_all(a[i], /^--?(c|config|w|work-dir)=(.+)$/), k = m ? m[1] : null, v = m ? m[2] : null;
+		if (!k) { m = re_all(a[i], /^--?(c|config|w|work-dir)$/); if (m) { k = m[1]; v = a[i + 1]; } }
 		if (k == 'c' || k == 'config') cfg = v; else if (k) wd = v;
 	}
 	if (!wd && length(a)) { let x = trim(sh('readlink /proc/' + pid + '/exe 2>/dev/null')); wd = replace(length(x) ? x : a[0], /\/[^\/]*$/, ''); }
@@ -125,7 +127,7 @@ function agh_log() {
 	for (let l = f.read('line'); length(l); l = f.read('line')) {
 		let m = match(l, /^([a-z_]+):/);
 		if (m) { sec = m[1]; continue; }
-		m = match(l, /^  ([a-z_]+): *"?([^"\n#]*)"? *\n?$/);
+		m = re_all(l, /^  ([a-z_]+): *"?([^"\n#]*)"? *\n?$/);
 		if (!m) continue;
 		let k = m[1], v = trim(m[2]);
 		if (sec == 'dns') { if (k == 'anonymize_client_ip') { o.anon = v == 'true'; continue; } if (!match(k, /^querylog_/)) continue; k = substr(k, 9); if (k == 'enabled') { o.on = v == 'true'; continue; } if (k == 'file_enabled') { o.file = v == 'true'; continue; } if (k == 'size_memory') o.size = +v || 1000; continue; }
@@ -294,7 +296,7 @@ function dst_skip(a) {
 }
 // AdGuard Home 记的时间（2026-12-26T22:09:20.08+08:00 或者结尾是 Z）→ 秒
 function agh_time(t) {
-	let m = match('' + t, /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})[.0-9]*(Z|[+-][0-9]{2}:[0-9]{2})$/); // 不用「可有可无」的分组：22.03.0 的 ucode 碰到没对上的，后面的分组全丢
+	let m = re_all('' + t, /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})[.0-9]*(Z|[+-][0-9]{2}:[0-9]{2})$/); // 不用「可有可无」的分组：22.03.0 的 ucode 碰到没对上的，后面的分组全丢
 	if (!m) return 0;
 	let s = timegm({ year: +m[1], mon: +m[2], mday: +m[3], hour: +m[4], min: +m[5], sec: +m[6] });
 	return m[7] == 'Z' ? s : s - (substr(m[7], 0, 1) == '-' ? -1 : 1) * (+substr(m[7], 1, 2) * 3600 + +substr(m[7], 4, 2) * 60);

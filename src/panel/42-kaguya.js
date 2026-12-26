@@ -20,7 +20,7 @@ async function kyLoad(force) {
 	KY.loading = Promise.all([
 		P('kg_get', { me: true }, 20000).then(async (c) => { const av = KY.cfg.av; KY.cfg = c; if (c.av && (c.av !== av || !KY.img)) { const r = await P('kg_img').catch(() => null); if (r && AV_RE.test(r.u || '')) KY.img = r.u; } else if (!c.av) KY.img = ''; if (c.av !== av) kyFace(); }).catch(() => {}),
 		P('devices').then((r) => { KY.devs = (r.devices || []).filter((d) => d.mac); }).catch(() => {}),
-		clash ? kyGroups().catch(() => {}) : null, kyModel(), (knLoad(), null),
+		clash ? kyGroups().catch(() => {}) : null, kyModel(), (KM.ck || knLoad(), null),
 		P('pause_list').then((r) => { if (r && r.devs) PZ = r; }).catch(() => {}),
 	]);
 	return KY.loading;
@@ -149,12 +149,12 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { x.t = Date.now(); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+function kyDid(x) { x.t = Date.now(); kmDid(x); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
 async function kyUndo(x, fix) {
 	if (x.off) return; x.off = true; kiBad(x, fix && 'fix');
 	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
 	if (x.card) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
-	tkUndone(x);
+	tkUndone(x); kmUndid(x);
 }
 const kyUn = (x) => ['撤销', () => kyUndo(x)];
 // 撤销要做的几步：写成「接口 + 参数」，存得下来，刷新以后 10 分钟内照样能撤（42-ktalk.js）。@ 开头的不是路由器接口
@@ -295,7 +295,7 @@ const KY_DO = {
 		await kyGroups(); const g = kyGrp(); if (!g) return kyTx(b, '现在没有能测的节点');
 		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
 		const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), now = kyGrp().now; if (!l.length) { kyTx(b, '一个都没测通'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [l[0].name !== now && kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'tonode', node: l[0].name }]), 1] : null]);
+		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [kmFast(l)[0].name !== now && kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'tonode', node: kmFast(l)[0].name }]), 1] : null]);
 	},
 	async site(b, a) { return kySites(b, a); },
 	/* 日常 */
@@ -347,9 +347,9 @@ const KY_DO = {
 	async best(b) {
 		await kyGroups(); let g = kyGrp(); if (!g) { kyTx(b, '现在没有能换的节点'); return; }
 		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
-		g = kyGrp(); const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), cur = g.nodes.find((n) => n.name === g.now) || {};
+		g = kyGrp(); const l = kmFast(kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay)), cur = g.nodes.find((n) => n.name === g.now) || {};
 		if (!l.length) { kyTx(b, '一个都没测通，换了也没用'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		if (l[0].name === g.now || (cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('查看节点', 'proxy')]);
+		if (l[0].name === g.now || ((!kmP('reg') || l.includes(cur)) && cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('查看节点', 'proxy')]);
 		return kySwitch(b, g, l[0], cur);
 	},
 	async tonode(b, a) {
@@ -510,12 +510,12 @@ const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'
 function kyHomeH() {
 	const cl = (pxAct() || {}).kind === 'clash', d = KY.devs.find((x) => devKind(x) === 'tablet') || KY.devs.find((x) => /^(?:console|tv)$/.test(devKind(x)));
 	const q = KY_Q.filter((x) => kyCan(x[0]) && (x[0] !== 'best' || cl)).map((x) => [x[0] === 'pause' ? (d ? '暂停 ' + (d.name || d.ip) : '') : x[1], x[2]]).filter((x) => x[0]).slice(0, 6);
-	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
+	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div id="kmAic">${kmRowH()}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
 }
 const kyTodoH = () => (KY.todo || []).slice(0, 1).map((x) => `<div class="kytodo"><div><b>${esc(x.t)}</b>${x.s ? `<span class="ell">${esc(x.s)}</span>` : ''}</div>${kyBt(x.b, x.f)}</div>`).join('');
 async function kyHome() { // 那行状态、要处理的事：先显示上次的，读到了换上
 	const up = (id, h) => { const e = $(id); if (e && e.innerHTML !== h) axGrowBox(e, () => { e.innerHTML = h; axIn(e); }); };
-	kyLoad().then(() => { const q = document.querySelector('.kyhome .kyqs'); if (q) { const t = axEl('', kyHomeH()).querySelector('.kyqs').innerHTML; const n = (x) => x.replace(/<[^>]+>/g, ''); if (n(t) !== n(q.innerHTML)) { q.innerHTML = t; axIn(q); } } }).catch(() => {});
+	kyLoad().then(() => { kmTips(); const q = document.querySelector('.kyhome .kyqs'); if (q) { const t = axEl('', kyHomeH()).querySelector('.kyqs').innerHTML; const n = (x) => x.replace(/<[^>]+>/g, ''); if (n(t) !== n(q.innerHTML)) { q.innerHTML = t; axIn(q); } } }).catch(() => {});
 	Promise.all([P('home_stats').catch(() => null), P('overview').catch(() => null)]).then(([h, o]) => { if (!h && !o) return; const ok = !o || !o.wan || o.wan.up; KY.sub = [ok ? '网络正常' : '宽带已断开', h && h.devices ? '在线 ' + h.devices.online + ' 台' : '', h && h.today && h.today.counting ? '今日用量 ' + B(h.today.dl + h.today.ul) : ''].filter(Boolean).join(' '); up('kySub', esc(KY.sub)); });
 	kyTodo().then((l) => { KY.todo = l; up('kyTodo', kyTodoH()); }).catch(() => {});
 }

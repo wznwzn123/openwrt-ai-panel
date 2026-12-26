@@ -1541,6 +1541,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
 .lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
 .lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
+.kmr{text-align:left;padding:13px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text)}.kmr .kmt b{display:block;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.kmr .kmb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.kmno{text-align:center;padding:26px 0 18px}
 .kytkb:empty{display:none}.kytk{position:relative;overflow:hidden;transition:transform .2s var(--spring);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.kytk .ell{flex:1;min-width:0}.kytk .muted{font-size:13px;flex:none}.kytk:active{transform:scale(.985)}.axmr{display:block;margin:12px auto 0}
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
 /* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */

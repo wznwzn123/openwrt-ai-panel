@@ -280,7 +280,7 @@ async function loadRole() {
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
 		store.set('rp_api', r.api ? '1' : '0'); // 6.7 有能操作的开放 API 密钥：要定时问有没有等允许的请求
-		tkRole(); // 6.7 对话记录按账号分开
+		tkRole(); kmRole(); // 6.7 对话记录按账号分开
 		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务已到期 请在官网「我的路由器」申请续期 或在此输入续期码' : '路由器的托管服务已停用 请联系服务提供者');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换

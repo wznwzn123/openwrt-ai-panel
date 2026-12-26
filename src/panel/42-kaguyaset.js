@@ -9,15 +9,15 @@ async function kyRun(acts, b0) {
 			try {
 				if (KY.stop) { bad = true; break; }
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅限主账号使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
-				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
+				KY.act = a; if (!(await kyNeed(b, a)) || !(await kmHold(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
-				kiRan(a);
+				kiRan(a); kmRan(a);
 				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
 		if (bad && acts.length > 1 && i < acts.length - 1) kyTx(b, '停止于第 ' + (i + 1) + ' 件，后面 ' + (acts.length - i - 1) + ' 件没做');
 		if (!b.firstElementChild) kyTx(b, '没有做');
-	} finally { KY.busy = false; kyBusy(); }
+	} finally { KY.busy = false; KY.act = null; kyBusy(); }
 }
 const KY_I_RE = /[rt]/;
 const kyBusy = () => { const s = $('axSend'); if (s && !AX.on) s.classList.toggle('kyrun', KY.busy && !KY.pend); };
@@ -54,11 +54,12 @@ const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.lengt
 async function kyHear(text) {
 	await kyLoad(); const sb = sbHear(text); if (sb) { kyMe(sb.t); kyRun([{ i: sb.i }]); return true; } // 带着订阅地址的：不交给 AI，对话里不显示地址（42-kysub.js）
 	const p0 = kfPw(text), raw = text; if (p0) text = p0.t; // 带着密码的：对话里显示「密码已隐藏」，听的是去掉密码的那句，也不交给 AI（42-kyform.js）
-	const r = kgParse(p0 ? p0.rest : text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
+	const al = kmAlias(p0 ? p0.rest : text), r = al.fix(kgParse(al.t, kyCtx())), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
-		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
+		const p = KY.pend; let v = p.hear(text, r); if (v === undefined && al.t !== text) v = p.hear(al.t, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
 	}
+	if (!p0 && !KY.busy && KM_RE.test(text) && (await kmTell(text, r))) return true; kmDur(r); // 「记住 …」自己记，不交给 AI（42-kmem.js）
 	const heard = /^(?:do|pick|ask)$/.test(r.st);
 	// 接了 AI：听不懂的、要分析的、闲聊、别的事交给 AI；常用的她直接做
 	kfFill(raw, r.acts); if (ai && !p0 && (KY.cfg.first === false ? !/^(?:undo|stop|teach|save|forget|care)$/.test(a.i || '') : (!heard && !r.two) || /^(?:slow|down|nosite|web|chat|cant|later)$/.test(a.i))) return false;

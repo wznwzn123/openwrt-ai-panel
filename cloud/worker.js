@@ -640,12 +640,21 @@ export class Watch extends DurableObject {
 	chClr(uid, keep, ss) { return this.chQ(() => this._chClr(uid, keep, ss)); }
 	async _chClr(uid, keep, ss) {
 		const m = await this.chMeta(uid), del = ss ? m.l.filter((x) => ss.has(x[0])) : m.l;
-		await this.chDrop(uid, del); m.l = m.l.filter((x) => !del.includes(x)); if (!keep && !ss) m.cs = m.seq; if (m.seq) await this.ctx.storage.put('cm:' + uid, m);
+		await this.chDrop(uid, del); m.l = m.l.filter((x) => !del.includes(x)); if (!keep && !ss) m.cs = m.seq; if (keep && !ss) await this.ctx.storage.delete('mm:' + uid); if (m.seq) await this.ctx.storage.put('cm:' + uid, m);
 		return { st: 200, ok: true, cs: m.cs, n: del.length };
 	}
 	// 移除家人、自己退出、注销账号：整份删掉，一点不留
 	chDel(uid) { return this.chQ(() => this._chDel(uid)); }
-	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); return true; }
+	async _chDel(uid) { const m = await this.chMeta(uid); await this.chDrop(uid, m.l); await this.ctx.storage.delete('cm:' + uid); await this.ctx.storage.delete('mm:' + uid); return true; }
+	/* 7.1.1 第 39 项 かぐや 的记忆：mm:<账号> = { v, at, d } 一份密文，整个换。v 对不上（别的手机刚改过）不收，把现在的还回去；移除家人、注销、关掉「云端加密保存」时一起删 */
+	async _mmOut(uid, o) { const m = await this.ctx.storage.get('mm:' + uid), u = m && new Uint8Array(m.d); let t = ''; if (u) for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return { st: 200, ok: true, v: m ? m.v : 0, d: t ? btoa(t) : '', ...o }; }
+	mmGet(uid) { return this.chQ(() => this._mmOut(uid)); }
+	mmPut(uid, v, buf) { return this.chQ(async () => {
+		const S = this.ctx.storage, now = Date.now(), h = Math.floor(now / 3600e3); if (!this._ch || this._ch.h !== h) this._ch = { h, n: 0 }; if (++this._ch.n > 900) return { st: 429, error: '保存过于频繁' };
+		const m = await S.get('mm:' + uid); if ((m ? m.v : 0) !== v) return this._mmOut(uid, { cf: true });
+		if (!m) { const all = [...(await S.list({ prefix: 'mm:' })).entries()]; if (all.length >= CH_UIDS) await S.delete(all.sort((a, b) => a[1].at - b[1].at)[0][0]); }
+		await S.put('mm:' + uid, { v: v + 1, at: now, d: new Uint8Array(buf) }); return { st: 200, ok: true, v: v + 1 };
+	}); }
 	chAlarm(now) { return this.chQ(() => this._chAlarm(now)); }
 	async _chAlarm(now) { // 到期的自己删：没人再打开面板也会删
 		const at = await this.ctx.storage.get('chn'); if (!at || now < at) return; let next = 0;
@@ -858,11 +867,13 @@ async function handleCore(req, env) {
 			if (!T.sub) return J({ error: 'not found' }, 404); // 自建版不存（用户 12/24 定）
 			if (!safeEq(p[2], T.rkey)) return J({ error: 'bad key' }, 403);
 			const uid = p[3], q = u.searchParams, out = (r) => J(r, r.st), int = (k, d) => (/^\d{1,12}$/.test(q.get(k) || '') ? +q.get(k) : d);
-			if (!/^[a-z2-9]{12}$/.test(uid)) return J({ error: 'bad uid' }, 400);
+			if (!/^[a-z2-9]{12}$/.test(uid)) return J({ error: 'bad uid' }, 400); const mem = q.get('m') === '1';
+			if (mem && req.method === 'GET') return out(await w.mmGet(uid)); if (mem && req.method !== 'POST') return J({ error: 'bad request' }, 400);
 			if (req.method === 'POST') {
 				const buf = await req.arrayBuffer();
 				if (buf.byteLength < 60 || buf.byteLength > CH_ONE) return J({ error: '大小不正确' }, 400);
 				if (!/^CMCPCH1 /.test(new TextDecoder().decode(new Uint8Array(buf, 0, 8)))) return J({ error: '不是加密过的' }, 400);
+				if (mem) return out(await w.mmPut(uid, int('v', 0), buf));
 				return out(await w.chPut(uid, Math.max(1, Math.min(20, int('n', 1))), buf));
 			}
 			if (req.method === 'GET') return out(await w.chGet(uid, { after: int('after', 0), before: int('before', null), max: Math.max(1, Math.min(60, int('max', 20))) }));

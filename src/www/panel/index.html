@@ -1564,6 +1564,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
 .lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
 .lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
+.kmr{text-align:left;padding:13px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text)}.kmr .kmt b{display:block;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.kmr .kmb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.kmno{text-align:center;padding:26px 0 18px}
 .kytkb:empty{display:none}.kytk{position:relative;overflow:hidden;transition:transform .2s var(--spring);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.kytk .ell{flex:1;min-width:0}.kytk .muted{font-size:13px;flex:none}.kytk:active{transform:scale(.985)}.axmr{display:block;margin:12px auto 0}
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
 /* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */
@@ -1704,6 +1705,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 	<div class="card updcard hidden" id="rUpd"><div class="updtop"><div><b>路由器有新版本 <span id="rUpdV"></span></b><span class="muted" id="rUpdCur"></span></div><button class="btn sm primary" id="rUpdGo">一键更新</button></div>
 		<p class="muted" id="rUpdN"></p><div class="updfoot"><button class="linkbtn" id="rUpdMore">查看完整更新内容</button><button class="linkbtn" id="rUpdLater">以后再说</button></div></div>
 	<div class="card updcard hidden" id="mSvc"><div class="updtop"><div><b id="mSvcT">托管服务即将到期</b><span class="muted" id="mSvcD"></span></div><button class="btn sm primary" id="mSvcGo">申请续期</button></div></div>
+	<div id="kmHome"></div>
 	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>无法连接路由器</b><div id="mOff" class="hidden"></div></div>
 	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
@@ -15461,7 +15463,7 @@ async function kyLoad(force) {
 	KY.loading = Promise.all([
 		P('kg_get', { me: true }, 20000).then(async (c) => { const av = KY.cfg.av; KY.cfg = c; if (c.av && (c.av !== av || !KY.img)) { const r = await P('kg_img').catch(() => null); if (r && AV_RE.test(r.u || '')) KY.img = r.u; } else if (!c.av) KY.img = ''; if (c.av !== av) kyFace(); }).catch(() => {}),
 		P('devices').then((r) => { KY.devs = (r.devices || []).filter((d) => d.mac); }).catch(() => {}),
-		clash ? kyGroups().catch(() => {}) : null, kyModel(), (knLoad(), null),
+		clash ? kyGroups().catch(() => {}) : null, kyModel(), (KM.ck || knLoad(), null),
 		P('pause_list').then((r) => { if (r && r.devs) PZ = r; }).catch(() => {}),
 	]);
 	return KY.loading;
@@ -15590,12 +15592,12 @@ async function kyNeed(b, a) {
 }
 
 /* ---- 做过的事：能撤回 ---- */
-function kyDid(x) { x.t = Date.now(); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
+function kyDid(x) { x.t = Date.now(); kmDid(x); if (x.t - (KY.saidt || 0) < 60000) x.q = KY.said; KY.did.unshift(x); KY.did.length = Math.min(KY.did.length, 20); return x; }
 async function kyUndo(x, fix) {
 	if (x.off) return; x.off = true; kiBad(x, fix && 'fix');
 	try { for (const s of x.un) await kyStep(s); } catch (e) { x.off = false; throw e; }
 	if (x.card) axGrowBox(x.card, () => { x.card.classList.add('off'); const g = x.card.querySelector('.kybs'), L = [...x.card.querySelectorAll('.kyl')], V = L.filter((v) => v.querySelector('i.ok')); if (g) g.remove(); (V.length ? V : L.slice(0, 1)).forEach((v) => { const s = v.querySelector('.kyv') || v.appendChild(axEl('kyv')); s.textContent = '已撤销'; const i = v.querySelector('i.ok'); if (i) i.className = 'gone'; }); });
-	tkUndone(x);
+	tkUndone(x); kmUndid(x);
 }
 const kyUn = (x) => ['撤销', () => kyUndo(x)];
 // 撤销要做的几步：写成「接口 + 参数」，存得下来，刷新以后 10 分钟内照样能撤（42-ktalk.js）。@ 开头的不是路由器接口
@@ -15736,7 +15738,7 @@ const KY_DO = {
 		await kyGroups(); const g = kyGrp(); if (!g) return kyTx(b, '现在没有能测的节点');
 		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
 		const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), now = kyGrp().now; if (!l.length) { kyTx(b, '一个都没测通'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [l[0].name !== now && kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'tonode', node: l[0].name }]), 1] : null]);
+		kyCard(b, l.slice(0, 5).map((n) => ({ [n.name === now ? 'ok' : 'x']: 1, t: n.name, s: n.delay + ' 毫秒' })), [kmFast(l)[0].name !== now && kyCan('best') ? ['切换到最快的节点', () => kyRun([{ i: 'tonode', node: kmFast(l)[0].name }]), 1] : null]);
 	},
 	async site(b, a) { return kySites(b, a); },
 	/* 日常 */
@@ -15788,9 +15790,9 @@ const KY_DO = {
 	async best(b) {
 		await kyGroups(); let g = kyGrp(); if (!g) { kyTx(b, '现在没有能换的节点'); return; }
 		await kyDo(b, '正在测试 ' + kyNodes().length + ' 个节点', async () => { await tool('test_delay', { name: g.name, timeout: 4000 }, 90000); await kyGroups(); });
-		g = kyGrp(); const l = kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay), cur = g.nodes.find((n) => n.name === g.now) || {};
+		g = kyGrp(); const l = kmFast(kyNodes().filter((n) => n.delay > 0).sort((x, y) => x.delay - y.delay)), cur = g.nodes.find((n) => n.name === g.now) || {};
 		if (!l.length) { kyTx(b, '一个都没测通，换了也没用'); return kyChips(b, [['查找原因', () => kyRun([{ i: 'slow', nd: 1 }])]]); }
-		if (l[0].name === g.now || (cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('查看节点', 'proxy')]);
+		if (l[0].name === g.now || ((!kmP('reg') || l.includes(cur)) && cur.delay > 0 && cur.delay - l[0].delay < 10)) return kyCard(b, [{ ok: 1, t: g.now, sub: '现在的就是最快的', s: cur.delay + ' 毫秒' }], [kyGo('查看节点', 'proxy')]);
 		return kySwitch(b, g, l[0], cur);
 	},
 	async tonode(b, a) {
@@ -15951,12 +15953,12 @@ const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'
 function kyHomeH() {
 	const cl = (pxAct() || {}).kind === 'clash', d = KY.devs.find((x) => devKind(x) === 'tablet') || KY.devs.find((x) => /^(?:console|tv)$/.test(devKind(x)));
 	const q = KY_Q.filter((x) => kyCan(x[0]) && (x[0] !== 'best' || cl)).map((x) => [x[0] === 'pause' ? (d ? '暂停 ' + (d.name || d.ip) : '') : x[1], x[2]]).filter((x) => x[0]).slice(0, 6);
-	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
+	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div id="kmAic">${kmRowH()}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
 }
 const kyTodoH = () => (KY.todo || []).slice(0, 1).map((x) => `<div class="kytodo"><div><b>${esc(x.t)}</b>${x.s ? `<span class="ell">${esc(x.s)}</span>` : ''}</div>${kyBt(x.b, x.f)}</div>`).join('');
 async function kyHome() { // 那行状态、要处理的事：先显示上次的，读到了换上
 	const up = (id, h) => { const e = $(id); if (e && e.innerHTML !== h) axGrowBox(e, () => { e.innerHTML = h; axIn(e); }); };
-	kyLoad().then(() => { const q = document.querySelector('.kyhome .kyqs'); if (q) { const t = axEl('', kyHomeH()).querySelector('.kyqs').innerHTML; const n = (x) => x.replace(/<[^>]+>/g, ''); if (n(t) !== n(q.innerHTML)) { q.innerHTML = t; axIn(q); } } }).catch(() => {});
+	kyLoad().then(() => { kmTips(); const q = document.querySelector('.kyhome .kyqs'); if (q) { const t = axEl('', kyHomeH()).querySelector('.kyqs').innerHTML; const n = (x) => x.replace(/<[^>]+>/g, ''); if (n(t) !== n(q.innerHTML)) { q.innerHTML = t; axIn(q); } } }).catch(() => {});
 	Promise.all([P('home_stats').catch(() => null), P('overview').catch(() => null)]).then(([h, o]) => { if (!h && !o) return; const ok = !o || !o.wan || o.wan.up; KY.sub = [ok ? '网络正常' : '宽带已断开', h && h.devices ? '在线 ' + h.devices.online + ' 台' : '', h && h.today && h.today.counting ? '今日用量 ' + B(h.today.dl + h.today.ul) : ''].filter(Boolean).join(' '); up('kySub', esc(KY.sub)); });
 	kyTodo().then((l) => { KY.todo = l; up('kyTodo', kyTodoH()); }).catch(() => {});
 }
@@ -15971,15 +15973,15 @@ async function kyRun(acts, b0) {
 			try {
 				if (KY.stop) { bad = true; break; }
 				if (!kyCan(a.i)) throw new Error(KY_PM[a.i] === 'owner' ? '仅限主账号使用' : '主账号未开放「' + KY_PN[KY_PM[a.i]] + '」');
-				if (!(await kyNeed(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
+				KY.act = a; if (!(await kyNeed(b, a)) || !(await kmHold(b, a)) || (await KY_DO[a.i](b, a)) === false) { bad = true; break; }
 				if (a.i !== 'cmd') { KY.last = { i: a.i, dev: a.dev, t: a.t, rate: a.rate, node: a.node, mode: a.mode }; if (KY_I_RE.test((KG_I[a.i] || {}).k)) KY.redo = a; }
-				kiRan(a);
+				kiRan(a); kmRan(a);
 				/* 改布局不存进「把刚才做的存下来」 */ if (a.i !== 'lay' && /[dc]/.test((KG_I[a.i] || {}).k || '')) { KY.hist.push(a); KY.hist = KY.hist.slice(-10); }
 			} catch (e) { if (e.message) kyErr(b, e.message, a); bad = true; break; }
 		}
 		if (bad && acts.length > 1 && i < acts.length - 1) kyTx(b, '停止于第 ' + (i + 1) + ' 件，后面 ' + (acts.length - i - 1) + ' 件没做');
 		if (!b.firstElementChild) kyTx(b, '没有做');
-	} finally { KY.busy = false; kyBusy(); }
+	} finally { KY.busy = false; KY.act = null; kyBusy(); }
 }
 const KY_I_RE = /[rt]/;
 const kyBusy = () => { const s = $('axSend'); if (s && !AX.on) s.classList.toggle('kyrun', KY.busy && !KY.pend); };
@@ -16016,11 +16018,12 @@ const kgAskish = (t) => { const s = kgNorm(t).replace(/\s/g, ''); return s.lengt
 async function kyHear(text) {
 	await kyLoad(); const sb = sbHear(text); if (sb) { kyMe(sb.t); kyRun([{ i: sb.i }]); return true; } // 带着订阅地址的：不交给 AI，对话里不显示地址（42-kysub.js）
 	const p0 = kfPw(text), raw = text; if (p0) text = p0.t; // 带着密码的：对话里显示「密码已隐藏」，听的是去掉密码的那句，也不交给 AI（42-kyform.js）
-	const r = kgParse(p0 ? p0.rest : text, kyCtx()), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
+	const al = kmAlias(p0 ? p0.rest : text), r = al.fix(kgParse(al.t, kyCtx())), a = r.acts[0] || {}, ai = kyAi(), I = KG_I[a.i] || {};
 	if (KY.pend) {
-		const p = KY.pend, v = p.hear(text, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
+		const p = KY.pend; let v = p.hear(text, r); if (v === undefined && al.t !== text) v = p.hear(al.t, r); if (v !== undefined) { const q = KY.l.map((x) => x.el.querySelector('.kyb')).filter(Boolean).pop(); kyMe(text); if (q) q._lz = true; p.done(v); return true; }
 		p.done(null); await new Promise((ok) => setTimeout(ok, 30));
 	}
+	if (!p0 && !KY.busy && KM_RE.test(text) && (await kmTell(text, r))) return true; kmDur(r); // 「记住 …」自己记，不交给 AI（42-kmem.js）
 	const heard = /^(?:do|pick|ask)$/.test(r.st);
 	// 接了 AI：听不懂的、要分析的、闲聊、别的事交给 AI；常用的她直接做
 	kfFill(raw, r.acts); if (ai && !p0 && (KY.cfg.first === false ? !/^(?:undo|stop|teach|save|forget|care)$/.test(a.i || '') : (!heard && !r.two) || /^(?:slow|down|nosite|web|chat|cant|later)$/.test(a.i))) return false;
@@ -16303,6 +16306,197 @@ function ksImp() {
 	});
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) kiFlush(); });
+/* ---------------- 7.1.1 第 39 项 かぐや 的记忆、自动检查、操作建议（用户 12/26 看过方案和字同意）----------------
+ * 记三样：明说的偏好（设备称呼、常用地区、暂停默认时长）、常做的事（几点做过）、撤销过的操作。不记聊天内容，不猜
+ *   路由器加密以后存官网，每个账号一份（src/mcp/59-kymem.uc）；自建版、没登录官网账号、关了云端保存的只存这台手机
+ *   改一样记一个动作（KM.ops），存的时候官网那份要是更新过，就在新的上面把动作重做一遍，两台手机不会互相盖掉
+ * 自动检查：打开面板时已经有不对的才查，只看不改、不测速、最多 5 步、10 分钟一次，只给主账号
+ * 操作建议：14 天里同一个时段做过 3 次，一天最多一条，只提面板已经有的自动功能 */
+const KM = { d: { l: [], off: [], ig: {}, no: {}, tip: 0 }, v: 0, on: null, u: null, rd: false, got: false, ops: [], busy: false, again: false, err: 0, timer: 0, ck: false, r: null, tip: null, st: {} };
+const KM_K = 'rp_mem', KM_CK = 'rp_chk', KM_DAY = 86400, KM_U = /^(?:pause|resume|limit|unlimit|unbypass|rename|best|tonode|mode|ledon|ledoff)$/;
+const kmNow = () => Math.floor(Date.now() / 1000), kmOff = (k) => KM.d.off.includes(k), kmP = (t) => (kmOff('mem') ? null : KM.d.l.find((x) => x.k === 'p' && x.t === t));
+const kmId = (x) => (x.k === 'p' ? 'p:' + x.t + (x.t === 'dev' ? ':' + kgNorm(x.w).replace(/\s/g, '') : '') : x.k === 'h' ? 'h:' + x.i + ':' + (x.dev || '') : 'u:' + x.i + ':' + (x.dev || []).join() + ':' + (x.v || ''));
+function kmApply(d, [o, x, y]) {
+	const at = () => d.l.find((z) => kmId(z) === kmId(x));
+	if (o === 'set') { d.l = d.l.filter((z) => kmId(z) !== kmId(x)); d.l.push({ ...x }); } else if (o === 'del') d.l = d.l.filter((z) => kmId(z) !== x); else if (o === 'clear') d.l = [];
+	else if (o === 'off') { d.off = d.off.filter((z) => z !== x); if (y) d.off.push(x); } else if (o === 'ig' || o === 'no') d[o] = { ...d[o], [x]: y }; else if (o === 'tip') d.tip = x;
+	else if (o === 'hit') { let z = at(); if (!z) d.l.push((z = { ...x, at: [] })); if (!z.at.includes(y)) z.at = [...z.at, y].sort((a, b) => a - b).slice(-12); } else if (o === 'unhit') { const z = at(); if (z) { z.at = z.at.filter((t) => t !== y); if (!z.at.length) d.l = d.l.filter((w) => w !== z); } }
+}
+// 整理：常做的事 90 天没再出现就删，偏好不删；最多 200 条，满了先删最早的习惯
+function kmRe(b, ops) {
+	const d = { l: Array.isArray(b && b.l) ? b.l.map((x) => ({ ...x })) : [], off: [...((b && b.off) || [])], ig: { ...((b && b.ig) || {}) }, no: { ...((b && b.no) || {}) }, tip: (b && b.tip) || 0 }, n = kmNow(); (ops || []).forEach((x) => kmApply(d, x));
+	d.l = d.l.filter((x) => x && (x.k !== 'h' || (x.at || []).some((t) => n - t < 90 * KM_DAY))); for (const k in d.ig) if (n - d.ig[k] > 7 * KM_DAY) delete d.ig[k];
+	const last = (x) => (x.k === 'h' ? x.at[x.at.length - 1] : x.at || 0); while (d.l.length > 200) { const c = ['h', 'u', 'p'].map((k) => d.l.filter((x) => x.k === k)).find((l) => l.length), o = c.reduce((a, x) => (last(x) < last(a) ? x : a)); d.l = d.l.filter((x) => x !== o); } return d;
+}
+function kmSave() { if (!KM.rd) return; if (!tkKeep()) return store.del(KM_K); store.set(KM_K, JSON.stringify({ u: KM.u, v: KM.v, on: KM.on, d: KM.d, ops: KM.ops.slice(-300) })); }
+function kmDo(...op) { KM.d = kmRe(KM.d, [op]); if (KM.on !== false) KM.ops.push(op); kmSave(); kmDraw(); if (KY.setDraw) KY.setDraw(); clearTimeout(KM.timer); KM.timer = setTimeout(kmSync, 1500); }
+function kmWipe() { clearTimeout(KM.timer); Object.assign(KM, { d: kmRe(), v: 0, on: null, u: null, rd: false, got: false, ops: [], again: false, err: 0, r: null, tip: null, st: {} }); store.del(KM_K); store.del(KM_CK); kmDraw(); }
+function kmRole() { // 认出是哪个账号以后（42-proc.js 的 loadRole）
+	if (!store.get('rp_role')) return; if (KM.rd && KM.u !== lyWho()) kmWipe();
+	if (!KM.rd) {
+		KM.rd = true; KM.u = lyWho(); let s = null, c = null; try { s = JSON.parse(store.get(KM_K) || 'null'); c = JSON.parse(store.get(KM_CK) || 'null'); } catch (e) {}
+		if (tkKeep() && s && s.u === KM.u) Object.assign(KM, { v: s.v || 0, on: s.on == null ? null : s.on, ops: Array.isArray(s.ops) ? s.ops : [], d: kmRe(s.d) }); else store.del(KM_K);
+		if (c && c.u === KM.u && c.r && Date.now() - c.r.at < 864e5) KM.r = c.r; else store.del(KM_CK);
+		setTimeout(kmSync, 2500); setTimeout(() => kmCheck().catch(() => {}), 7000);
+	}
+	kmDraw();
+}
+async function kmSync() {
+	if (KM.busy) { KM.again = true; return; } if (!token || !KM.rd) return; KM.busy = true; clearTimeout(KM.timer); const who = KM.u, gone = () => who !== KM.u;
+	try {
+		for (let n = 0; n < 5; n++) {
+			if (!KM.got) {
+				const r = await P('mem_get', {}, 30000); if (gone()) return; if (r.err) throw new Error(r.err); KM.got = true; KM.on = !!r.on; if (KY.at) setTimeout(kmTips, 100);
+				if (!r.on) KM.ops = []; else if (r.v && r.d) { KM.v = r.v; KM.d = kmRe(r.d, KM.ops); } else { KM.v = r.v || 0; if (!KM.ops.length && (KM.d.l.length || KM.d.off.length)) KM.ops.push(['up']); } // 官网还没有：把手机里的存上去
+			}
+			if (!KM.on || !KM.ops.length) break; const k = KM.ops.length, r = await P('mem_put', { v: KM.v, d: KM.d }, 30000); if (gone()) return;
+			if (r.on === false) { KM.on = false; KM.ops = []; break; } if (r.err) throw new Error(r.err);
+			if (r.cf) { KM.v = r.v; KM.d = kmRe(r.d || KM.d, KM.ops); continue; } KM.v = r.v; KM.ops = KM.ops.slice(k); KM.d = kmRe(r.c, KM.ops);
+		}
+		KM.err = 0;
+	} catch (e) { KM.err++; if (!gone() && KM.ops.length) KM.timer = setTimeout(kmSync, Math.min(600, 60 * KM.err) * 1000); } finally { KM.busy = false; }
+	kmSave(); kmDraw(); if (KY.setDraw) KY.setDraw(); if (KM.again) { KM.again = false; kmSync(); }
+}
+
+/* ---- 撤销过的：下次先问 ---- */
+const kmSig = (a) => ({ k: 'u', i: a.i, ...((a.dev || []).length ? { dev: a.dev.slice(0, 8).sort() } : {}), ...(a.i === 'tonode' && a.node ? { v: String(a.node).slice(0, 30) } : a.i === 'mode' && a.mode ? { v: a.mode } : {}) });
+// 一件事 → [写成一句, 按钮]
+const KM_T = {
+	pause: (n) => ['暂停「' + n + '」上网', '暂停'], resume: (n) => ['恢复「' + n + '」上网', '恢复'], limit: (n) => ['限速「' + n + '」', '限速'], unlimit: (n) => ['取消限速「' + n + '」', '取消限速'], unbypass: (n) => ['「' + n + '」恢复走代理', '恢复'], rename: (n) => ['重命名「' + n + '」', '重命名'],
+	best: () => ['切换到最快的节点', '切换'], tonode: (n, v) => ['切换到 ' + (v || '其他节点'), '切换'], mode: (n, v) => ['切换到' + (MODE[v] || '其他') + '模式', '切换'], ledoff: () => ['关闭指示灯', '关闭'], ledon: () => ['开启指示灯', '开启'], node: () => ['切换节点'], reboot: () => ['重启路由器'], sub: () => ['更新订阅'],
+};
+const kmDevs = (x) => [].concat(x.dev || []), kmT = (x) => (KM_T[x.i] ? KM_T[x.i](kmDevs(x).length ? kyNs(kmDevs(x)) : '', x.v) : [x.i, '允许']);
+async function kmHold(b, a) { // 回 false = 不做了。本来就要问的不再多问一次
+	if (!KM_U.test(a.i) || kmOff('mem')) return true; const s = kmSig(a), id = kmId(s); if (!KM.d.l.some((x) => kmId(x) === id)) return true;
+	if ((a.i === 'mode' && a.mode !== 'rule') || (a.i === 'pause' && (a.dev.length > 3 || a.dev.includes(KY.cfg.me)))) return true;
+	const [t, y] = kmT(s); if (!(await kyOk(b, t, '上次已撤销', y))) return false; kmDo('del', id); return true;
+}
+const kmHit = (op, i, dev, t) => (i === 'pause' ? dev.slice(0, 3) : [null]).forEach((m) => kmDo(op, { k: 'h', i, ...(m ? { dev: m } : {}) }, t));
+function kmDid(x) { // 做了一件（kyDid）
+	x.sig = kmSig(KY.act && (KY.act.i === x.i || (KY.act.i === 'best' && x.i === 'tonode')) ? KY.act : x); if (kmOff('mem') || !KM.rd) return;
+	if (x.i === 'pause' && !KY.act) return; if (x.i === 'pause') kmHit('hit', 'pause', x.dev, Math.floor(x.t / 1000)); else if (x.i === 'tonode') kmHit('hit', 'node', [], Math.floor(x.t / 1000));
+}
+const kmRan = (a) => { if (!kmOff('mem') && KM.rd && /^(?:reboot|sub)$/.test(a.i)) kmHit('hit', a.i, [], kmNow()); };
+function kmUndid(x) { // 撤销、纠正了：这次不算习惯，下次同样的先问
+	if (kmOff('mem') || !KM.rd) return; const t = Math.floor(x.t / 1000); if (x.i === 'pause') kmHit('unhit', 'pause', x.dev, t); else if (x.i === 'tonode') kmHit('unhit', 'node', [], t);
+	const s = x.sig || kmSig(x); if (KM_U.test(s.i)) kmDo('set', { ...s, at: kmNow() });
+}
+
+/* ---- 偏好 ---- */
+const kmFast = (l) => { const w = (kmP('reg') || {}).w, r = w && KN_REG.find((x) => x[0] === w), z = r ? l.filter((n) => r[1].test(n.name)) : []; return z.length ? z : l; };
+const kmDur = (r) => { const d = kmP('dur'); if (d && !r.taught) r.acts.forEach((a) => { if (a.i === 'pause' && !a.t) a.t = { min: d.m }; }); };
+// 话里的称呼换成设备现在的名字再去听；名字有重的，听完再定是哪台
+function kmAlias(t) {
+	const hit = []; if (!kmOff('mem')) for (const x of KM.d.l.filter((y) => y.k === 'p' && y.t === 'dev').sort((a, b) => b.w.length - a.w.length)) {
+		const n = kyN(x.mac); if (!KY.devs.some((d) => d.mac === x.mac) || KY.devs.some((d) => d.name && d.name !== x.w && d.name.includes(x.w) && t.includes(d.name))) continue;
+		const gen = /^(?:手机|平板|电视|电脑|音箱)$/.test(x.w), re = new RegExp([...x.w.replace(/\s/g, '')].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i'), m = re.exec(t);
+		if (!m || (gen && /[的\u4e00-\u9fa5]/.test(t[m.index - 1] || '') && !/[停限开关让给把复]/.test(t[m.index - 1]))) continue; t = t.slice(0, m.index) + ' ' + n + ' ' + t.slice(m.index + m[0].length); hit.push(x.mac);
+	}
+	return { t, fix: (r) => { hit.forEach((m) => r.acts.forEach((a) => { if (a.pick && a.pick.some((d) => d.mac === m)) { a.dev = (a.with || []).concat(m); delete a.pick; delete a.unk; delete a.more; delete a.with; delete a.ask; } })); return r; } };
+}
+const KM_RE = /^(?:请|帮我|你|都|麻烦)*(?:记住|记一下|记下来?)[\s,，:：]*(?=.)/, KM_DV = /手机|平板|电脑|电视|音箱|手表|笔记本|设备|摄像头|打印机|iphone|ipad|mac|nas|pad/i;
+function kmFind(s) { // 说的是哪台：名字一样的先算，再按平时认设备那套
+	const z = (x) => kgNorm(x || '').replace(/\s/g, ''), l = KY.devs.filter((d) => z(d.name) && z(d.name) === z(s)); if (l.length) return l; const g = kgDevs(kgNorm(s), kyCtx()).g; return g.length === 1 ? g[0].map((d) => kyDev(d.mac)) : [];
+}
+// 「记住 …」：只认三种，别的说记不了。回 false = 不归这里管（教她说一句做几件的）
+async function kmTell(text, r) {
+	if (!KM_RE.test(text)) return false; const s = text.replace(KM_RE, '').replace(/^了/, '').trim().replace(/[。.!！]+$/, ''), own = (b) => { kyTx(b, '记忆已关闭'); kyChips(b, [['打开设置', ksMem]]); };
+	if (/^(?:什么|哪些|多少)/.test(s)) { kyMe(text); kyChips(kyRow(), [['查看记忆', ksMem]]); return true; }
+	const said = (b, x, t) => { kmDo('set', { ...x, k: 'p', at: kmNow() }); kyTx(b, '记住了 ' + t); }, T = /暂停|断网|停网/.test(s) && /默认|每次|一般|平时|都/.test(s) ? kgTime(kgNorm(s), Date.now()).t : null;
+	if (T && T.min >= 1 && T.min <= 1440) { kyMe(text); const b = kyRow(); if (kmOff('mem')) own(b); else said(b, { t: 'dur', m: Math.round(T.min) }, '暂停默认 ' + kyTmN({ min: Math.round(T.min) })); return true; }
+	const g = /优先|首选|常用|默认|尽量|喜欢用/.test(s) && !/暂停/.test(s) && KN_REG.find((x) => x[1].test(s)); if (g) { kyMe(text); const b = kyRow(); if (kmOff('mem')) own(b); else said(b, { t: 'reg', w: g[0] }, '切换节点优先' + g[0]); return true; }
+	const m = /^(.{1,16}?)\s*(?:就是|是|叫做?|=)\s*(.{1,40})$/.exec(s); if (m) {
+		const q = (x) => x.replace(/^[「『“"'\s]+|[」』”"'\s]+$/g, ''), A = q(m[1]), B1 = q(m[2]); let l = kmFind(B1), w = A; if (!l.length && KY.devs.some((d) => d.name && kgNorm(d.name) === kgNorm(A))) { l = kmFind(A); w = B1; }
+		if ((l.length || KM_DV.test(s)) && [...w].length >= 2 && [...w].length <= 12 && !(r.acts[0] && r.acts[0].i === 'teach' && !l.length)) {
+			kyMe(text); const b = kyRow(); if (kmOff('mem')) return own(b), true; if (!KY.devs.length) return kyTx(b, '还没读到设备 等几秒再说一次'), true;
+			if (l.length !== 1) { const c = (l.length ? l : KY.devs.slice().sort((x, y) => (y.online ? 1 : 0) - (x.online ? 1 : 0))).slice(0, 8), v = await kyAsk(b, l.length ? '有 ' + l.length + ' 台，哪台？' : '没找到「' + B1 + '」，是哪台？', kyDevOpt(c), kyHearDev('devinfo', c)); if (!v) return true; l = [kyDev(v[0])]; }
+			return said(b, { t: 'dev', w, mac: l[0].mac }, w + '是 ' + kyN(l[0].mac)), true;
+		}
+	}
+	if (r.acts[0] && /^(?:teach|save)$/.test(r.acts[0].i)) return false; kyMe(text); kyTx(kyRow(), '这个我记不了 设备称呼、常用地区、默认时长可以记'); return true;
+}
+
+/* ---- 操作建议 ---- */
+// 14 天里哪个时段做得最多：前后半小时算同一个时段，一天算一次。回 { n 几天, all 一共几次, hm }
+function kmSlot(at) {
+	const l = (at || []).filter((t) => kmNow() - t < 14 * KM_DAY).map((t) => { const d = new Date(t * 1000); return [d.getHours() * 60 + d.getMinutes(), d.toDateString()]; }); let b = { n: 0, all: l.length, hm: '' };
+	for (const [m] of l) { const c = l.map(([x, d]) => [((x - m + 2160) % 1440) - 720, d]).filter(([x]) => Math.abs(x) <= 30), n = new Set(c.map((x) => x[1])).size; if (n > b.n) { const v = (Math.round((m + c.reduce((s, x) => s + x[0], 0) / c.length) / 10) * 10 + 1440) % 1440; b = { n, all: l.length, hm: String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0') }; } } return b;
+}
+async function kmTips() { // 已经设过自动的、没权限的不提
+	KM.tip = null; if (kmOff('tip') || kmOff('mem')) return kmDraw(); if (KM.d.tip && new Date(KM.d.tip * 1000).toDateString() === new Date().toDateString()) return kmDraw();
+	const l = KM.d.l.filter((x) => x.k === 'h').map((x) => ({ x, s: kmSlot(x.at), id: 'tip:' + x.i + (x.dev ? ':' + x.dev : '') })).filter((z) => z.s.n >= 3 && !KM.d.no[z.id]).sort((a, b) => b.s.n - a.s.n), sub = '最近 14 天同一时段操作 3 次'.replace('3', '#');
+	for (const { x, s, id } of l) {
+		const f = { from: s.hm, d: [1, 2, 3, 4, 5, 6, 7] }, T = (t, y, go, u) => ({ id, t, s: u || sub.replace('#', s.n), y, go });
+		try {
+			if (x.i === 'pause') { if (!kyCan('plan') || !KY.devs.some((d) => d.mac === x.dev) || (PZ.devs[x.dev] || {}).plan) continue; KM.tip = T('每天 ' + s.hm + ' 自动暂停「' + kyN(x.dev) + '」', '设为自动', () => kyRun([{ i: 'plan', dev: [x.dev], sp: { ...f, to: '07:00' } }])); }
+			else if (x.i === 'reboot') { if (!kyCan('sched')) continue; const c = await P('sched_get'); if ((c.reboot || {}).on) continue; KM.tip = T('每天 ' + s.hm + ' 自动重启路由器', '设为自动', () => kyRun([{ i: 'sched', w: 'reboot', sp: f }])); }
+			else if (x.i === 'sub') { if (!pxOC() || !kyCan('sub') || !canPage('subs')) continue; const c = await state(); if ((c.cfg || {}).auto_update === '1') continue; KM.tip = T('每天 ' + s.hm + ' 自动更新订阅', '设为自动', async () => { await go('subs'); $('subAuto').click(); }); }
+			else if (x.i === 'node') { if (!axOwn() || (pxAct() || {}).kind !== 'clash' || !canPage('auto')) continue; if (!ASW.st) ASW.st = await P('autosw', {}, 15000).catch(() => null); if (!ASW.st || ASW.st.err || ASW.st.enabled) continue; KM.tip = T('开启节点自动切换', '开启', () => go('auto'), '最近 14 天手动切换 ' + s.all + ' 次'); }
+			if (KM.tip) break;
+		} catch (e) {}
+	}
+	kmDraw();
+}
+
+/* ---- 自动检查 ---- */
+// 一样样对：已经有的数据里不对才往下查，量出来确实不对的才写（这是事实，不带可能性）；新模型在的再推一步原因，70% 以上才用它的、写上可能性
+// 看一眼的回 { k 原因, t 写出来的 }，没事回 false
+const KM_CHK = [
+	['flap', '家里老是断网', ({ ev }) => ev.filter((e) => /^(?:wan|net)$/.test(e.kind || '') && e.lvl === 'err').length > 2, async (W) => { const r = Object.fromEntries((await KN_DO.wd[1](W)) || []); return r['24 小时 宽带断'] + r['24 小时 外网不通'] > 2 && { k: 'wan_flap' }; }],
+	['node', '外网打不开', ({ o, site }) => o.clash && o.clash.running && o.clash.mode !== 'direct' && !o.clash.busy && site.google && !site.google.ok && site.baidu && site.baidu.ok, async (W) => { const r = Object.fromEntries((await KN_DO.node[1](W)) || []); return r['通'] === 0 && { k: 'node_dead' }; }],
+	['sub', '', async ({ px }) => { if (!px || !kyCan('sub')) return false; const i = await (await knPre(null, null)).W.sub(); return !!(i && i.expire) && i.expire * 1000 - Date.now() < 3 * 864e5; }, async (W) => { const r = Object.fromEntries((await KN_DO.sub[1](W)) || []), d = r['剩几天']; return d <= 3 && { k: 'sub_exp', t: d > 0 ? '订阅 ' + d + ' 天后到期' : '订阅已到期', fact: 1 }; }],
+	['mem', '路由器很卡', ({ o }) => (o.system || {}).mem_avail && o.system.mem_avail < 30 * 1048576, async (W) => { const r = Object.fromEntries((await KN_DO.sys[1](W)) || []); return r['内存剩 MB'] < 30 && { k: 'mem_low' }; }],
+	['up', '网速为什么慢', ({ o }) => (o.speed || {}).tx > 512e3, async (W, { o }) => { const r = Object.fromEntries((await KN_DO.who[1](W)) || []); return W.whu && r['它的上传 MB/s'] >= 0.5 && r['它的上传 MB/s'] * 1e6 > o.speed.tx * 0.5 && { k: 'up' }; }],
+];
+const KM_SD = { flap: 'wd', node: 'node', mem: 'sys', up: 'who' };
+const KM_BD = { mem: '内存', sub: '订阅' }; // 这两样平时的界线宽一点，查的时候标的是正常，这里就是因为它才写的
+const KM_NT = { flap: /^(?:wan|net)$/, node: /^node$/, sub: /^sub/, mem: /^mem$/ };
+async function kmNet() { // 新模型只用这台已经下载过的，自动检查不为它花流量
+	if (KN.net) return true; try { for (const m of JSON.parse(store.get('rp_kym') || '[]')) if (await knDb((s) => s.getKey(m.s))) { await knLoad(); break; } } catch (e) {} return !!KN.net;
+}
+async function kmCheck() {
+	if (KM.ck || !KM.rd || !token || !axOwn() || !canPerm('net') || kmOff('chk') || document.hidden || KY.busy || Date.now() - (+store.get('rp_ckat') || 0) < 6e5) return; KM.ck = true; store.set('rp_ckat', String(Date.now())); const who = KM.u;
+	try {
+		const o = await P('overview'), ev = ((NT.d || {}).events || []).filter((e) => kmNow() - e.t < KM_DAY), site = {}; ((NC.site || {}).sites || []).forEach((x) => { site[x.key] = x; }); const D = { o, ev, site, px: pxAct() }; let open = []; try { open = Object.values(ntMerge(ntItems()).open).filter((x) => x.lvl === 'err'); } catch (e) {}
+		let hit = null; for (const [k, q, near, look] of KM_CHK) {
+			if (KM.d.ig['chk:' + k] || !(await near(D)) || (KM_NT[k] && open.some((x) => KM_NT[k].test(x.kind || '')))) continue; await kyLoad(); const X = await knPre(null, null), r = await look(X.W, D).catch(() => null); if (!r) continue; let p = 0, c = r.k;
+			if (!r.fact && (await kmNet())) { const z = await knThink({ q, m: kgMask(kgNorm(q), kyCtx()).slice(1, -1).trim(), max: 5, seed: [KM_SD[k]], can: X.can, has: (y) => X.has(y) && !/^(?:speed|nodes|dev|site)$/.test(y), look: (y) => KN_DO[y][1](X.W).catch(() => null) }); if (z.p >= 0.7 && !/^(?:ok|unk)$/.test(z.cause)) { p = Math.min(99, Math.round(z.p * 100)); c = z.cause; } }
+			const mac = /^(?:up|bw)$/.test(c) ? (c === 'up' ? X.W.whu : X.W.who) || '' : c === 'conns' ? X.W.mc || '' : ''; hit = { g: k, k: c, t: r.t || knNm(c, X.W, null, mac), p, at: Date.now(), mac, s: X.W.s.filter((z, i, l) => l.findIndex((y) => y.t === z.t) === i).sort((x, y) => (y.bad ? 1 : 0) - (x.bad ? 1 : 0)).slice(0, 4).map((z) => ({ [z.bad || KM_BD[k] === z.t ? 'bad' : z.ok ? 'ok' : 'x']: 1, t: z.t, s: z.s })) }; break;
+		}
+		if (who !== KM.u) return; KM.r = hit; if (hit && tkKeep()) store.set(KM_CK, JSON.stringify({ u: KM.u, r: hit })); else store.del(KM_CK); kmDraw();
+	} finally { KM.ck = false; if (page === 'aic') knLoad(); }
+}
+async function kmLook() { // 查看：到 AI 对话里写清楚看到了什么、能做什么
+	const r = KM.r; if (!r) return; if (page !== 'aic') { await go('aic'); for (let i = 0; i < 30 && !KY.at; i++) await new Promise((ok) => setTimeout(ok, 100)); await kyLoad(); await new Promise((ok) => setTimeout(ok, 300)); } if (KY.busy) return toast('上一件还在做 说「取消」能停下');
+	const b = kyRow(), run = (a) => (kyCan(a.i) ? [KG_I[a.i].n, () => kyRun([a]), 1] : null); kyTx(b, r.t); if (AX.view !== 'chat') return;
+	kyCard(b, [r.p ? { t: '可能性', s: r.p + '%' } : null, ...r.s], [/^node_/.test(r.k) ? run({ i: 'best' }) : r.k === 'mem_low' ? kyPage('proc') : r.k === 'wan_flap' ? kyGo('查看断线记录', 'wd') : r.k === 'sub_exp' ? kyPage('subs') : r.mac ? ['查看设备', () => kyRun([{ i: 'devinfo', dev: [r.mac] }]), 1] : ['详细检查', () => kyRun([{ i: 'slow' }]), 1]]);
+}
+
+/* ---- 首页和 AI 对话里的那一行 ---- */
+const kmCardH = (t, s, a, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="kmb"><button type="button" class="btn sm" data-km="${a[0]}">${a[1]}</button><button type="button" class="btn sm primary" data-km="${b[0]}">${b[1]}</button></div></div>`;
+const kmChkH = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? '' : kmCardH(r.t, ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : ''), ['ig', '忽略'], ['look', '查看']); };
+const kmRowH = () => kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
+function kmDraw() { [['kmHome', kmChkH], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
+document.addEventListener('click', (e) => {
+	const b = e.target.closest('[data-km]'); if (!b) return; const k = b.dataset.km, t = KM.tip;
+	if (k === 'look') return void kmLook().catch(handleErr); if (k === 'ig' && KM.r) { const g = KM.r.g; KM.r = null; store.del(KM_CK); return kmDo('ig', 'chk:' + g, kmNow()); }
+	if (!t) return; KM.tip = null; if (k === 'no') kmDo('no', t.id, kmNow()); kmDo('tip', kmNow()); if (k === 'tip') Promise.resolve(t.go()).catch(handleErr);
+});
+setInterval(() => { if (!document.hidden && (KM.r || KM.tip)) kmDraw(); }, 60000);
+
+/* ---- 设置 ---- */
+const kmN = () => (kmOff('mem') ? '已关闭' : KM.d.l.length ? KM.d.l.length + ' 条' : '无'), kmSw = (k, t) => `<div class="ksrow"><div><b>${t}</b><span class="muted">${kmOff(k) ? '已关闭' : '已开启'}</span></div><label class="sw"><input type="checkbox" data-ms="${k}"${kmOff(k) ? '' : ' checked'} aria-label="${t}"><i></i></label></div>`;
+const kmRows = () => KS_ROW('mem', '记忆', kmN()) + (axOwn() ? kmSw('chk', '自动检查') : '') + kmSw('tip', '操作建议');
+const kmSet = (i) => { kmDo('off', i.dataset.ms, !i.checked); if (i.dataset.ms !== 'chk') kmTips(); };
+function kmLine(x) { // [左边, 右边]
+	if (x.k === 'p') return x.t === 'dev' ? [x.w, kyN(x.mac)] : x.t === 'reg' ? ['常用地区', x.w] : ['暂停默认时长', kyTmN({ min: x.m })];
+	if (x.k === 'h') { const s = kmSlot(x.at); return [kmT(x)[0], s.n ? s.hm + ' 左右 ' + s.n + ' 次' : ago(x.at[x.at.length - 1] * 1000)]; } return [kmT(x)[0], ago((x.at || 0) * 1000)];
+}
+function ksMem() {
+	const h = () => { const g = (t, k) => { const l = KM.d.l.filter((x) => x.k === k).reverse(); return l.length ? `<h4 class="kyh4">${t}</h4><section class="card list kyc" data-key="km-${k}">${l.map((x) => { const [a, b] = kmLine(x); return `<div class="ksrow"><div><b>${esc(a)}</b><span class="muted">${esc(b)}</span></div><button class="btn sm" type="button" data-md="${esc(kmId(x))}">删除</button></div>`; }).join('')}</section>` : ''; };
+		return `<section class="card list kyc" data-key="km-on">${kmSw('mem', '记忆')}</section>` + (g('偏好', 'p') + g('习惯', 'h') + g('撤销过的操作', 'u') || '<p class="muted kmno">暂无记忆</p>') + (KM.d.l.length ? `<section class="card list kyc" data-key="km-clr">${KS_ROW('mclr', '清空记忆', '', { red: 1 })}</section>` : ''); };
+	const p = ksList('记忆', () => `<div class="kset">${h()}</div>`, async (d) => { if (d.md) { kmDo('del', d.md); toast('已删除'); } else if (d.s === 'mclr' && (await confirmBox('清空记忆', '删除后无法恢复', '清空', true))) { kmDo('clear'); toast('已清空'); } }); const q = document.querySelectorAll('.modal'), m = q[q.length - 1]; if (m) m.addEventListener('change', (e) => { if (e.target.dataset.ms) kmSet(e.target); }); kyLoad().then(() => KY.setDraw && KY.setDraw()); return p;
+}
 /* ---------------- 6.7 AI 对话的「设置」（右上角齿轮，用户 12/24 看过效果图同意）----------------
  * 分四类：かぐや / AI / 权限和额度 / 对话记录。原来的入口（点头像、点左下角模型名、钟）都留着，存的是同一份。家人只看到自己能用的 */
 const KS_ROW = (k, t, v, o) => `<button class="file" type="button" data-s="${k}"><div><b class="${(o || {}).red ? 'ksred' : ''}">${esc(t)}</b></div><span class="muted ell">${esc(v == null ? '' : String(v))} ›</span></button>`;
@@ -16315,14 +16509,14 @@ async function ksEff(box, t, x, e, dr) {
 function ksSet() {
 	const own = axOwn(), h = () => {
 		const c = KY.cfg, d = AX.d || {}, off = c.ai === false || !d.cur, x = off ? null : (d.list || []).find((y) => y.v === d.cur), n = Object.keys(c.cmds || {}).length, sec = (t, b) => (b ? `<h4 class="kyh4">${t}</h4><section class="card list kyc" data-key="ks-${t}">${b}</section>` : '');
-		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">恢复原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">更换头像</button></div>` : '') + KS_ROW('say', '自定义的句子', (c.say || []).length ? c.say.length + ' 句' : own ? '未添加' : '无') + (own ? KS_ROW('cmds', '自定义命令', n ? n + ' 条' : '无') : '') + KS_ROW('imp', '帮助改进かぐや', KI.on === true ? '允许' : KI.on === false ? '不允许' : '未选择'))
+		return sec('かぐや', (own ? `<div class="ksrow">${kyAv('k')}<div><b>头像</b></div>${KY.img ? '<button class="btn sm" type="button" data-s="noimg">恢复原来的</button>' : ''}<button class="btn sm" type="button" data-s="img">更换头像</button></div>` : '') + KS_ROW('say', '自定义的句子', (c.say || []).length ? c.say.length + ' 句' : own ? '未添加' : '无') + (own ? KS_ROW('cmds', '自定义命令', n ? n + ' 条' : '无') : '') + kmRows() + KS_ROW('imp', '帮助改进かぐや', KI.on === true ? '允许' : KI.on === false ? '不允许' : '未选择'))
 			+ sec('AI', !own ? '' : KS_ROW('ai', '选择服务', x ? x.n : d.cur ? '不交给 AI' : '未接入') + (x && !x.lost ? KS_ROW('model', '模型', x.model) + ksEf(x) + KS_ROW('tone', '说话口气', d.tone || '默认') : ''))
 			+ sec('权限和额度', !own ? '' : KS_ROW('mode', 'AI 的权限', axModeT(d.mode)) + (x ? KS_ROW('web', '联网搜索', x.web ? AX_WEB.find((y) => y[0] === (d.web || 'ask'))[1] : x.n + ' 暂不支持') : '') + (d.cur ? KS_ROW('cap', '每日上限', d.cap ? axWan(d.cap) + ' token' : '不限') : ''))
 			+ sec('对话记录', (isHosted() && ME_ROLE.uid ? `<div class="ksrow"><div><b>云端加密保存</b><span class="muted">保留 30 天 最多 200 句</span></div><label class="sw"><input type="checkbox" data-cl${TK.on === false ? '' : ' checked'} aria-label="云端加密保存"><i></i></label></div>` : '') + KS_ROW('clear', '清空对话', '', { red: 1 }));
 	};
 	return modal(`<div class="sheethead"><h3>设置</h3><button class="btn sm" data-v="close">完成</button></div><div data-b class="kset">${h()}</div>`, (m, close) => {
 		const B0 = m.querySelector('[data-b]'), dr = () => { if (B0.isConnected) B0.innerHTML = h(); kyFace(); axDraw(); }; KY.setDraw = dr;
-		B0.addEventListener('change', (e) => { if ('cl' in e.target.dataset) ksCloud(e.target).then(dr); });
+		B0.addEventListener('change', (e) => { if ('cl' in e.target.dataset) ksCloud(e.target).then(dr); else if (e.target.dataset.ms) kmSet(e.target); });
 		B0.addEventListener('click', async (e) => {
 			const t = e.target.closest('button'); if (!t) return; const d = t.dataset, x = ((AX.d || {}).list || []).find((y) => y.v === AX.d.cur);
 			if ('ef' in d) return void ksEff(B0, t, x, d.ef, dr);
@@ -16332,7 +16526,7 @@ function ksSet() {
 			case 'ai': if (!(AX.d || {}).cur) { close(null); return aiLink(); } if ((await kyAiSheet(true)) === 'link') return close(null); return dr();
 			case 'model': await axModel(x.v); return dr(); case 'tone': await ksTone(); return dr();
 			case 'mode': await axMode(); return dr(); case 'web': await axWeb(); return dr(); case 'cap': await axCap(); return dr();
-			case 'clear': return void ksClear(t); case 'imp': return void ksImp();
+			case 'clear': return void ksClear(t); case 'imp': return void ksImp(); case 'mem': return void ksMem();
 			}
 		});
 	}).then(() => { KY.setDraw = null; });
@@ -16354,7 +16548,7 @@ function ksTone() {
 }
 async function ksCloud(i) {
 	const on = i.checked; if (!on && !(await confirmBox('关闭云端加密保存', '云端的对话立即删除 更换手机后无法查看历史对话\n这台手机中的对话保留', '关闭', true))) { i.checked = true; return; }
-	try { await busy(null, async () => { const r = await P('talk_set', { on }, 60000); TK.on = !!r.on; if (!TK.on) tkLocal(); tkSave(); }); toast(on ? '已开启 从现在开始保存' : '已关闭 云端对话已删除'); tkLater(500); } catch (e) { i.checked = !on; toast(e.message, true); }
+	try { await busy(null, async () => { const r = await P('talk_set', { on }, 60000); TK.on = !!r.on; if (!TK.on) tkLocal(); tkSave(); KM.got = false; KM.on = on ? null : false; if (!on) KM.ops = []; setTimeout(kmSync, 800); }); toast(on ? '已开启 从现在开始保存' : '已关闭 云端对话已删除'); tkLater(500); } catch (e) { i.checked = !on; toast(e.message, true); }
 }
 async function ksClear(b) {
 	if (AX.on) return toast('AI 正在回答 请先停止', true); if (!(await confirmBox('清空对话', TK.on ? '云端、路由器和所有手机中的对话都会删除 无法恢复' : '无法恢复', '清空', true))) return;
@@ -16383,7 +16577,7 @@ function tkSave() {
 	for (let l = TK.p; ; l = l.slice(Math.ceil(l.length / 3))) { try { const t = JSON.stringify({ u: TK.u, s: TK.s, first: TK.first, nw: TK.nw, on: TK.on, p: l }); if (t.length > 900000 && l.length > 1) continue; localStorage.setItem(TK_K, t); return; } catch (e) { if (l.length < 2) return; } }
 }
 function tkWipe() { // 退出登录、换了账号：页面上的也清掉
-	clearTimeout(TK.timer); Object.assign(TK, { u: null, on: null, s: 0, p: [], c: '', first: 0, nw: false, rd: false, again: false }); store.del(TK_K);
+	clearTimeout(TK.timer); Object.assign(TK, { u: null, on: null, s: 0, p: [], c: '', first: 0, nw: false, rd: false, again: false }); store.del(TK_K); kmWipe();
 	KY.l = []; KY.did = []; KY.note = []; KY.last = null; AX.d = null; axNew(true); const b = $('axList'); if (b) b.textContent = ''; Object.assign(TK, { p: [], c: '' });
 }
 function tkRole() { // 认出是哪个账号以后（42-proc.js 的 loadRole）
@@ -17053,9 +17247,10 @@ const KN_BAD = [['wan', '已连接', 0], ['wan', '外网通', 0], ['cn', '百度
 async function knThink(o) {
 	const N = KN.net, H = N.H, done = new Set(), steps = [], raw = {}, used = {}, ids = [5].concat(N.enc(o.m).slice(0, 43)), pos = ids.map((_, i) => i), cut = new Set(H.tab.cut), t0 = Date.now(), add = (x) => { ids.push(x); pos.push(63); }, got = {}, txt = String(o.q || o.m).toLowerCase().replace(/\s/g, '');
 	if (o.dev) add(7); if (o.site) add(8); if (o.sub) add(9); const base = ids.length, unk = H.causes.indexOf('unk'); let R, last, off;
-	const again = () => { ids.length = pos.length = base; for (const k of H.checks) if (got[k]) got[k].forEach((i) => add(H.nv + i)); /* 按表里的顺序放，跟训练时一样 */ R = N.think(ids, pos); }, can1 = (k) => !done.has(k) && !(k === 'dev' && !o.dev) && !(k === 'site' && !o.site) && o.has(k), see = async (k) => { done.add(k); const r = await o.look(k); raw[k] = r ? Object.fromEntries(r) : null; if (!r) return; steps.push(k); got[k] = knObs(k, r, o.di); };
+	const again = () => { ids.length = pos.length = base; for (const k of H.checks) if (got[k]) got[k].forEach((i) => add(H.nv + i)); /* 按表里的顺序放，跟训练时一样 */ R = N.think(ids, pos); }, can1 = (k) => !done.has(k) && !(o.max && done.size >= o.max) && !(k === 'dev' && !o.dev) && !(k === 'site' && !o.site) && o.has(k), see = async (k) => { done.add(k); const r = await o.look(k); raw[k] = r ? Object.fromEntries(r) : null; if (!r) return; steps.push(k); got[k] = knObs(k, r, o.di); };
 	// 这个原因看到证据没有：true、false，或者还差哪一样检查
 	const proof = (c) => { if (c === 'ok' || c === 'unk') return true; if (KN_ABOUT[c] && !KN_ABOUT[c].test(txt)) return false; if (/^d_(?:new|mac)$/.test(c) && !o.dev) return true; const miss = [], use = (used[c] = new Set()), y = KN_PROOF[c] && KN_PROOF[c]((k, n) => { if (raw[k]) { use.add(k); return raw[k][n]; } if (can1(k)) miss.push(k); return NaN; }); return y ? true : miss[0] || false; };
+	for (const k of o.seed || []) if (can1(k)) await see(k); // 自动检查：已经看到不对的那样先给它看
 	for (;;) {
 		again(); off = new Set(H.acts.filter((a) => H.nos.some((k, i) => R.n[i] > 0 && KN_OFF[k] && KN_OFF[k](a, cut)))); last = knWorth(R.c, o.can, off);
 		let b = -9, bk = null; H.checks.forEach((k, i) => { if (!can1(k)) return; if (R.q[i] > b) { b = R.q[i]; bk = k; } });
@@ -17162,22 +17357,29 @@ const KN_DO = {
 // 原因的写法：用户 12/26 看过表定的，要改先问他。D 这台设备、T 占用最多的那台、X 代理插件的名字
 const KN_WHY = { wan_down: '宽带已断开', wan_auth: '宽带账号或密码错误', wan_gw: '光猫或上级路由器无响应', wan_isp: '宽带已连接 但无法访问外网', wan_flap: '宽带频繁断开', wan_slow: '宽带速度低于办理的速度', wan_100: '网口速率只有 100 Mbps', wan_peak: '晚高峰运营商拥堵', wan_nopub: '没有公网 IP', wan_mtu: 'MTU 过大', mem_low: '内存不足', oom: '内存耗尽 程序被系统结束', conns: 'T的连接数过多', cpu: 'CPU 占用过高', hot: '路由器温度过高', crash: '路由器意外重启', flash: '闪存已满', bw: 'T正在占用下载带宽', up: 'T正在占用上传带宽', px_none: '未安装代理插件', px_off: 'X 未运行', px_crash: 'X 反复停止', px_busy: 'X 正在启动', px_direct: '当前为直连模式', px_global: '当前为全局模式', node_dead: '当前节点无法连接', node_slow: '当前节点延迟高', node_loss: '当前节点丢包', node_all: '所有节点均无法连接', sub_exp: '订阅已到期', sub_used: '订阅流量已用完', sub_fail: '订阅更新失败', region: '网站不支持当前节点的地区', ipblock: '网站限制了当前节点的 IP', sitedown: '网站服务异常', split: '分流选择的线路无法连接', cnbyp: '受绕过大陆影响 未走代理', oldconn: '旧连接仍在使用原来的线路', udp: '游戏的 UDP 流量未走代理', dns_dead: '路由器的 DNS 无响应', dns_up: '上游 DNS 无响应', dns_old: 'DNS 缓存已过期', dns_else: 'DNS 由其他设备处理', d_pause: 'D已暂停上网', d_plan: 'D当前在断网时段', d_limit: 'D已限速', d_byp: 'D已设为不走代理', d_off: 'D未连接路由器', d_weak: 'D的 Wi-Fi 信号弱', d_24: 'D连接的是 2.4G', d_oaf: '应用过滤禁用了这个 App', d_ip: 'D未获取到 IP', d_vpn: 'D自己开启了 VPN', d_self: '路由器正常 问题在这台设备', d_mac: '同一台手机更换了 MAC 地址', d_new: '有陌生设备连接', w_off: 'Wi-Fi 已关闭', w_chan: 'Wi-Fi 信道拥挤', w_dfs: '5G 为避让雷达更换了信道', w_enc: '设备不支持当前的加密方式', w_iot: '设备仅支持 2.4G', l_pool: 'IP 地址已用完', l_two: '有其他设备在分配 IP 地址', l_conf: 'IP 地址冲突', l_same: '与光猫网段相同', g_off: '访客 Wi-Fi 已到时间关闭', g_lim: '访客 Wi-Fi 已限速', g_px: '访客 Wi-Fi 未走代理', nss: '硬件加速已开启 直连流量无法限速', newpkg: '最近安装的软件引起', tun: '远程访问线路绕路', tunoff: '远程访问曾断开 已恢复', px_upd: '每天更新订阅时插件会重启', side: '旁路由没有 WAN 口 断线记录为误报', ok: '未发现问题', unk: '无法确定原因' };
 const KN_YOU = { modem: '检查光猫', isp: '联系运营商', cable: '更换网线', place: '改善路由器散热', power: '检查电源', devwifi: '靠近路由器或重新连接 Wi-Fi', devself: '检查设备的网络设置', none: '无需处理' }, KN_PG = { go_plan: 'dev', go_wan: 'wan', go_lan: 'lanset', go_wifi: 'wifi', go_sched: 'auto', go_split: 'split', go_subs: 'subs', go_px: 'set', go_node: 'proxy', go_store: 'store', go_apps: 'apps', go_proc: 'proc', go_oaf: 'oaf', go_feat: 'auto' };
-async function knWhy(b, a) {
-	const m = (a.dev || [])[0], px = pxAct(), pid = px && px.id, cl = !!px && px.kind === 'clash', c = {}, once = (k, f) => (c[k] = c[k] || f()), log = [];
-	const W = { m, site: a.site, px: px && px.name, pid, cl, s: [], lk: (k, x) => once('l' + k, () => P('ky_look', { k, ...x }, 40000).then((r) => r.r)), ov: () => once('ov', () => P('overview')), wd: () => once('wd', () => P('wd', { limit: 300 })), sp: () => once('sp', () => P('speed_last').catch(() => null)),
+// 查原因和自动检查（42-kmem.js）共用：W 查过的先存着；can 哪些做法能提；has 哪些检查能做
+async function knPre(m, site) {
+	const px = pxAct(), pid = px && px.id, cl = !!px && px.kind === 'clash', c = {}, once = (k, f) => (c[k] = c[k] || f());
+	const W = { m, site, px: px && px.name, pid, cl, s: [], lk: (k, x) => once('l' + k, () => P('ky_look', { k, ...x }, 40000).then((r) => r.r)), ov: () => once('ov', () => P('overview')), wd: () => once('wd', () => P('wd', { limit: 300 })), sp: () => once('sp', () => P('speed_last').catch(() => null)),
 		pn: () => once('pn', () => P('px_nodes', { id: pid }, 20000).then((r) => (r.list || []).map((n) => ({ id: n.id, name: n.name, cur: n.id === r.cur })))),
 		sub: () => once('sub', async () => { if (pxOC()) { const st = await state(), f = (st.files || []).find((x) => x.active), l = (st.subs || []).filter((x) => x.enabled !== '0'), s = (f && l.find((x) => x.name === f.sub)) || l[0]; return s ? P('sub_info', { sid: s.sid }, 30000).catch(() => null) : null; } const l = (await P('subx_list').catch(() => ({}))).subs || []; return l[0] ? P('subx_info', { id: l[0].id }, 30000).catch(() => null) : null; }) };
-	// 说「有台设备」又没说是哪台：先问清楚，不然看不了它
-	if (!m && KY.said && Date.now() - KY.saidt < 60000 && /(?:有|某|其中)(?:一)?(?:台|个|部)(?:设备|手机|电脑|平板|机器)|只有(?:一|1)台|一台机器/.test(KY.said)) { const q = { i: 'devinfo', ask: 'dev' }; if (!(await kyNeed(b, q))) return null; return knWhy(b, { ...a, dev: q.dev }); }
 	const o = await W.ov().catch(() => ({})), run = cl ? !!(o.clash && o.clash.running) : !!(px && px.running), sp0 = await W.sp(), nd = kyCan('tonode');
 	// 做不了的在她挑之前就拿掉：没这个权限、没装插件、这种插件没有的
 	const IM = { rule: 'mode' }, can = (x) => { if (KN_PG[x]) return canPage(KN_PG[x]) && (!/^go_(?:split|subs|px|node)$/.test(x) || !!px); if (/^(?:best|tonode|conns|rule)$/.test(x) && !(cl && run)) return false; if (x === 'dns' && pid !== 'openclash') return false; if (/^(?:pxre|pxon|sub)$/.test(x) && !px) return false; if (x === 'pxon' && run) return false; return kyCan(IM[x] || x); };
 	const has = (k) => !!KN_DO[k] && !(/^nodes?$/.test(k) && (!nd || (px && !run))) && !(k === 'speed' && !(kyCan('speed') && sp0 && sp0.direct && sp0.direct.down > 0)) && !(k === 'dev' && !KY.devs.length);
+	return { W, IM, can, has };
+}
+const knNm = (k, W, m, top) => KN_WHY[k].replace(/^D/, m ? '「' + kyN(m) + '」' : '设备').replace(/^T/, top ? '「' + kyN(top) + '」' : '一台设备').replace(/^X/, W.px || '代理插件');
+async function knWhy(b, a) {
+	const m = (a.dev || [])[0], log = [];
+	// 说「有台设备」又没说是哪台：先问清楚，不然看不了它
+	if (!m && KY.said && Date.now() - KY.saidt < 60000 && /(?:有|某|其中)(?:一)?(?:台|个|部)(?:设备|手机|电脑|平板|机器)|只有(?:一|1)台|一台机器/.test(KY.said)) { const q = { i: 'devinfo', ask: 'dev' }; if (!(await kyNeed(b, q))) return null; return knWhy(b, { ...a, dev: q.dev }); }
+	const { W, IM, can, has } = await knPre(m, a.site);
 	const said = KY.said && Date.now() - KY.saidt < 60000 ? KY.said : KG_I[a.i].x[0], x = kyCtx();
 	const r = await knThink({ q: said, m: kgMask(kgNorm(said), x).slice(1, -1).trim(), dev: m, di: m ? knIdx(m) : 0, site: a.site, sub: !axOwn(), can, has, look: async (k) => {
 		if (KY.stop) throw new Error('停下了'); const t = KN_DO[k][0].replace('#', k === 'dev' ? kyN(m) : a.site ? kySiteN(a.site) : ''), n = W.s.length; let v = null, el; try { v = await kyDo(b, t, (e) => { el = e; return KN_DO[k][1](W); }, 1); } catch (e) { if (KY.stop) throw e; } if (!v && el) kyOff(el); /* 没读到的不留勾 */ W.s.slice(n).forEach((z) => { z.k = k; log.push(z.t + '：' + z.s); }); return v;
 	} });
-	KY.note = log; const top = r.cause === 'up' ? W.whu || W.who : r.cause === 'conns' ? W.mc : W.who, dn = m ? '「' + kyN(m) + '」' : '设备', tn = top ? '「' + kyN(top) + '」' : '一台设备', nm = (k) => KN_WHY[k].replace(/^D/, dn).replace(/^T/, tn).replace(/^X/, W.px || '代理插件'), pc = Math.min(99, Math.round(r.p * 100)) + '%', low = r.p < 0.5 || r.cause === 'unk', mac = /^(?:conns|bw|up)$/.test(r.cause) ? top : m;
+	KY.note = log; const top = r.cause === 'up' ? W.whu || W.who : r.cause === 'conns' ? W.mc : W.who, nm = (k) => knNm(k, W, m, top), pc = Math.min(99, Math.round(r.p * 100)) + '%', low = r.p < 0.5 || r.cause === 'unk', mac = /^(?:conns|bw|up)$/.test(r.cause) ? top : m;
 	// 做法 → [字, 按钮]。会改东西的都要点了才做，会断网的点了还要再确认（KY_DO 里照旧问）
 	const act = (k) => { if (KN_YOU[k]) return [KN_YOU[k === 'place' && r.cause !== 'hot' ? 'devwifi' : k]]; if (k === 'ai') return ['交给 AI', kyAi() ? ['交给 AI', () => kyAsAi(said)] : axOwn() ? ['接入 AI', () => aiLink()] : null]; if (k === 'go_plan' && m) return ['上网计划', ['打开上网计划', () => planSheet(kyDev(m))]]; if (KN_PG[k]) { const z = kyPage(KN_PG[k]); return z && [z[0], z]; }
 		const i = IM[k] || k, I = KG_I[i], need = I.need === 'dev', t = { tonode: '更换地区', rule: '切换到规则模式', conns: '断开旧连接', pxre: '重启 ' + W.px, pxon: '启动 ' + W.px }[k] || I.n; return [t, [t, () => kyRun([{ i, ...(need ? (mac ? { dev: [mac] } : { ask: 'dev' }) : {}), ...(k === 'rule' ? { mode: 'rule' } : {}) }])]]; };
@@ -17800,7 +18002,7 @@ async function loadRole() {
 		if (r.lock && r.lock.on && !(lkCfg() || {}).on) lkSave({ on: 1, salt: r.lock.salt, len: r.lock.len });
 		if (r.ai != null) store.set('rp_ai', r.ai ? '1' : '0');
 		store.set('rp_api', r.api ? '1' : '0'); // 6.7 有能操作的开放 API 密钥：要定时问有没有等允许的请求
-		tkRole(); // 6.7 对话记录按账号分开
+		tkRole(); kmRole(); // 6.7 对话记录按账号分开
 		if (r.lay !== undefined && lySeq === LY.seq) lyTake(r.lay); // 6.7 布局：别的手机改过的跟着变；这会儿自己正在改就不动
 		if (r.svc_off) svcOffPop(r.svc_off === 'exp' ? '托管服务已到期 请在官网「我的路由器」申请续期 或在此输入续期码' : '路由器的托管服务已停用 请联系服务提供者');
 		setTimeout(edNoaiHint, 1500); // 旧的托管纯面板版：提示一次能换
