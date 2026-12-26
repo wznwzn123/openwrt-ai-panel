@@ -8,7 +8,8 @@ const OUT = process.argv[2]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), CUT = SRC.lastIndexOf('})();\n</script>'), OPENED = SRC.slice(0, CUT) + ';Object.assign(window,{pauseSheet,planSheet,rlSheet,devIconSheet,nodeSheet,subAddSheet,updSheet,lqPg:1,ndLoad,PZget:()=>PZ,setUPD:(u)=>{UPD=u},$});' + SRC.slice(CUT);
 let n = 0, bad = 0; const ok = (t, c, note) => { n++; if (!c) { bad++; console.log('✗ ' + t + (note !== undefined ? '：' + (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 400) : '')); } };
 const A = 'aa:bb:cc:dd:ee:01', T2 = '11:22:33:44:55:66', OFF = '5c:cf:7f:12:34:56', WIRE = '00:11:32:aa:bb:cc', S = {};
-const NOTES = '新功能：\n• 机器人 かぐや\n• 开放 API 连接智能家居\n• 接入的 AI 可联网搜索\n• 对话中添加订阅\n• 识别二维码\n• 订阅更新失败提醒\n优化：\n• 离家的设备不再长时间显示在线\n• 修改 Wi-Fi、宽带或局域网后 90 秒内断电 重新开机后自动恢复原来的设置\n• 头像更清晰\n修复：\n• AI 改断网后自动恢复\n• 拦截不匹配的驱动';
+// 用真的更新说明（跟官网 notesOf 切法一样），改了更新说明这里跟着变
+const NOTES = /## 这个版本的更新\n([\s\S]*?)(?=\nv\d+\.\d+\.\d+ 的更新|\n## |$)/.exec(fs.readFileSync(path.join(__dirname, '../../tools/release-notes.md'), 'utf8'))[1].trim().replace(/\*\*/g, '').replace(/^- /gm, '• ');
 const reset = () => Object.assign(S, { calls: [], pz: {}, rl: { devs: {}, caps: { ok: true, mode: 'nft' } }, by: 1e6, bl: [], names: {}, fail: null, now: '香港 02', subs: 0, live: 1 });
 const nodes = () => [['香港 01', 42], ['香港 02', 38], ['🇹🇼 台湾 01 | IEPL 专线 倍率 1.5x', 51], ['日本 01', 66], ['日本 02', 72], ['新加坡 01', 88], ['韩国 01', 93], ['美国 01', 168], ['英国 01', 214], ['US_LA_03', 0], ['自建', null]].map(([name, delay]) => ({ name, type: 'Trojan', delay, group: false }));
 function handle(m, p) {
@@ -104,7 +105,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms)), last = (m) => S.calls.f
 		await page.evaluate(() => { subAddSheet(); }); await W(700); await q('[data-adv]').click(); await W(1200); ok(T + '订阅：高级选项打开原来的完整表单', /User-Agent/.test(await page.locator('.modal').last().innerText())); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove())); await W(300);
 		/* 新版本 */
 		const upd = (o) => page.evaluate((u) => { setUPD(u); updSheet(true); }, { newer: true, cur: '6.4.0', latest: '7.1.1', notes: NOTES, ...o }); await upd(); await W(900); await fits('新版本'); await shot('upd');
-		ok(T + '新版本：分三组、标题写版本', JSON.stringify(await q('.ug span').allInnerTexts()) === '["新功能","优化","修复"]' && /新版本 v7\.1\.1/.test(await txt('.lqtx')) && /当前 v6\.4\.0/.test(await txt('.lqtx')) && /11 项/.test(await txt('.lqmore')));
+		ok(T + '新版本：分三组、标题写版本', JSON.stringify(await q('.ug span').allInnerTexts()) === '["新功能","优化","修复"]' && /新版本 v7\.1\.1/.test(await txt('.lqtx')) && /当前 v6\.4\.0/.test(await txt('.lqtx')) && (await txt('.lqmore')).includes(NOTES.match(/^• /gm).length + ' 项'));
 		const h0 = await q('.lqup').evaluate((e) => e.offsetHeight); await q('.lqmore').click(); await W(800); const st = await q('.lqup').evaluate((e) => [e.offsetHeight, e.scrollHeight, e.closest('.modalbox').offsetHeight, innerHeight]); ok(T + '新版本：展开变高，最高 70%，能滑', st[0] > h0 && (h < 500 || st[2] <= st[3] * .7 + 2) && /收起/.test(await txt('.lqmore')), [h0, st]); await shot('upd-all'); await fits('新版本展开'); await q('[data-lt]').click(); await W(500);
 		await upd({ force: true, ufail: { why: '闪存空间不足', left: 5 } }); await W(900); await fits('强制更新'); await shot('upd-force'); ok(T + '强制更新：写原因、暂不更新、重试，没有 ×', /闪存空间不足/.test(await txt('.lqb')) && /暂不更新\s*剩余 5 天/.test(await txt('.lqft')) && /重试/.test(await txt('.lqft')) && await q('.lqx').count() === 0); await page.mouse.click(4, 4); await W(400); ok(T + '强制更新：点外面关不掉', await q('.lqup').count() === 1); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
 		/* 返回键：在里面那一页先退一页 */

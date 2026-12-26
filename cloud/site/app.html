@@ -859,7 +859,7 @@ function famPill(d) {
 }
 function devActs(d, left, ap) {
 	const open = ticketOk(d) ? '<button class="btn sm primary" data-open>打开面板</button>' : `<a class="btn sm primary" href="https://${esc(d.host)}/panel/" rel="noopener">打开面板</a>`;
-	// 6.7 自己改过面板布局才有：面板打不开时在这里恢复默认
+	// 7.1.1 自己改过面板布局才有：面板打不开时在这里恢复默认
 	const lay = !d.off && d.lay && !d.layWait ? '<button class="btn sm" data-lay>恢复默认布局</button>' : '';
 	if (d.role === 'sub' || d.role === 'off' || d.role === 'expired') return open + lay + '<button class="btn sm" data-ren>改名</button><button class="btn sm danger" data-leave>退出</button>';
 	return open + (ticketOk(d) ? '' : '<button class="btn sm" data-lc>获取登录码</button>')
@@ -915,7 +915,7 @@ function repBox(d) {
 	ok.onclick = async () => { ok.disabled = true; er.textContent = ''; try { await api('repair', { sub: d.sub }); mclose(m); toast('已发给路由器：3 分钟内开始修复，修好了会推送通知你'); await load(); } catch (x) { er.textContent = x.message; ok.disabled = false; } };
 	document.body.appendChild(m);
 }
-// 6.7 恢复默认布局：只恢复自己的，程序和别的设置都不动
+// 7.1.1 恢复默认布局：只恢复自己的，程序和别的设置都不动
 const layLine = (d) => (d.layWait ? '<div class="expline">正在恢复默认布局：等路由器执行（3 分钟内）</div>' : '');
 function layBox(d) {
 	const m = document.createElement('div'); m.className = 'mask';
