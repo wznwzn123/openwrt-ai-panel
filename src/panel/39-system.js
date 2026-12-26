@@ -585,7 +585,7 @@ function pausePg(d) {
 		ic: LQ_IC.pz, t: '暂停上网', k: 1, body: `<div data-top>${top()}</div><div class="lqtwo">${lqDial('暂停时长')}<div>${lqNf([['时长', 'inputmode="numeric" aria-label="时长" data-min', '分钟'], ['恢复时间', 'type="time" aria-label="恢复时间" data-till', '']])}${lqChips(['30 分钟', '1 小时', (lqNow() < 420 ? '今早' : '明早') + ' 7:00', '一直'])}</div></div>
 			<div class="subhd">每天定时断网</div><div data-list>${list()}</div>
 			<div class="pzadd"><input class="input" type="time" data-from value="23:00" aria-label="断网时间"><span class="muted">到</span><input class="input" type="time" data-to value="07:00" aria-label="恢复时间"><button class="btn" data-pz="add">添加</button></div>
-			<p class="muted lqnt">暂停期间设备无法访问任何网站 Wi-Fi 保持连接<br>暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`,
+			<p class="muted lqnt">暂停期间设备无法访问任何网站 Wi-Fi 保持连接 正在使用的连接立即断开<br>暂停正在使用的手机时 面板也无法打开 可改用手机流量打开</p>`,
 		foot: '<button class="btn" data-lqc>取消</button><button class="btn primary" data-ok>暂停</button>', sub: name,
 		on(el, done) {
 			let v = 60; const Q = [30, 60, -2, -1], ok = el.querySelector('[data-ok]');

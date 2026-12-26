@@ -170,11 +170,11 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 
 		// 8. 星标：点亮时弹一下撒点，节点排到最前面
 		await page.goto('http://panel.test/panel/?p=home'); await page.waitForTimeout(1500);
-		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(1500);
+		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(1500); await page.locator('.modal [data-qo]').click(); await page.waitForTimeout(1300);
 		const m = page.locator('.modal').last();
 		if (await m.locator('[data-qs="美国 03"]').count()) {
 			await m.locator('[data-qs="美国 03"]').click(); await page.waitForTimeout(90);
-			const sp = await page.evaluate(() => { const s = [...document.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === '美国 03'); return { pop: s.classList.contains('pop'), spk: s.querySelectorAll('x-spk').length, on: s.classList.contains('on'), first: document.querySelector('.qnodes [data-qs]').dataset.qs }; });
+			const sp = await page.evaluate(() => { const s = [...document.querySelectorAll('[data-qs]')].find((x) => x.dataset.qs === '美国 03'); return { pop: s.classList.contains('pop'), spk: s.querySelectorAll('x-spk').length, on: s.classList.contains('on'), first: document.querySelector('.lqnd [data-qs]').dataset.qs }; });
 			ok('点亮星标：弹一下、撒 6 个点', sp.pop && sp.spk === 6 && sp.on, JSON.stringify(sp));
 			ok('设为常用的节点排到最前面', sp.first === '美国 03', sp.first);
 			await page.waitForTimeout(800);
@@ -209,7 +209,7 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		const { ctx, page, touch } = await setup(browser, { w: 320, h: 380 });
 		await page.goto('http://panel.test/panel/?p=dev'); await page.waitForTimeout(1500);
 		await page.locator('#dvList [data-more]').first().click(); await page.waitForTimeout(800);
-		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'), r = b.getBoundingClientRect(); return { top: Math.round(r.top), bot: Math.round(r.bottom), vh: innerHeight, sc: b.scrollHeight > b.clientHeight }; });
+		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'), r = b.getBoundingClientRect(); return { top: Math.round(r.top), bot: Math.round(r.bottom), vh: innerHeight, sc: [b, ...b.querySelectorAll('*')].some((x) => /auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 2) }; });
 		ok('矮屏的长弹窗不超出屏幕、里面能滑', s1.top >= 8 && s1.bot <= s1.vh - 8 && s1.sc, JSON.stringify(s1));
 		await page.screenshot({ path: path.join(OUT, 'motion-sheet-half.png') });
 		await touch(160, s1.top + 40, [10, 20, 30], 30); await page.waitForTimeout(500);
@@ -232,11 +232,12 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.locator('.dock [data-d="quick"]').click(); await page.waitForTimeout(600);
 		const t0 = await page.evaluate(() => Math.round(document.querySelector('.modal .modalbox').getBoundingClientRect().top));
 		const tops = (await frameTops(page, 1600)).map((x) => x[0]);
-		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { top: Math.round(b.getBoundingClientRect().top), h: Math.round(b.offsetHeight), rows: b.querySelectorAll('.qnrow').length }; });
-		ok('快捷操作：节点读完不占满屏幕', s1.rows === 40 && s1.h <= 844 * .72 + 1, JSON.stringify({ t0, ...s1 }));
+		const s1 = await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return { top: Math.round(b.getBoundingClientRect().top), h: Math.round(b.offsetHeight), rows: b.querySelectorAll('[data-qnow]').length }; });
+		ok('快捷操作：节点读完不占满屏幕', s1.rows === 1 && s1.h <= 844 * .72 + 1, JSON.stringify({ t0, ...s1 }));
 		ok('快捷操作：节点读到那一下是滑过去的', tops.every((t, i) => !i || Math.abs(t - tops[i - 1]) < 60), tops.join(' '));
-		await touch(195, s1.top + 300, [-20, -60, -120], 30); await page.waitForTimeout(500);
-		ok('快捷操作：里面能滑', await page.evaluate(() => { const b = document.querySelector('.modal .modalbox'); return [b, ...b.querySelectorAll('*')].some((x) => x.scrollTop > 20); }));
+		await page.locator('.modal [data-qo]').click(); await page.waitForTimeout(1600); const s2 = await page.evaluate(() => { const b = [...document.querySelectorAll('.modal .modalbox')].pop(), r = b.getBoundingClientRect(); return { h: r.height, top: r.top, rows: b.querySelectorAll('.lqnr').length }; }); ok('切换节点：40 个也不占满屏幕', s2.rows === 40 && s2.h <= 844 * .72 + 1, JSON.stringify(s2));
+		await touch(195, s2.top + 300, [-20, -60, -120], 30); await page.waitForTimeout(500);
+		ok('切换节点：里面能滑', await page.evaluate(() => { const b = [...document.querySelectorAll('.modal .modalbox')].pop(); return [b, ...b.querySelectorAll('*')].some((x) => x.scrollTop > 20); }));
 		await ctx.close();
 	}
 	// 10c. 别的弹窗内容后读到、变长了：从原来的位置滑过去，不跳（IP 检查：先写「正在检查」，0.9 秒后出结果，这时弹出动画已经走完）

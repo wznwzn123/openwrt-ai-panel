@@ -32,10 +32,10 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	await page.goto('http://localhost:8183/panel/'); await W(6000);
 	// 6.0 第 85 项：普通新版本每个版本弹一次居中小卡片，弹过记在路由器上
 	const pop = () => page.locator('.modal[data-upd]');
-	ok('普通新版本：打开面板弹一次小卡片（新版本号、当前版本、更新内容、以后再说、一键更新）', (await pop().count()) === 1 && /路由器有新版本/.test(await pop().textContent()) && /v1\.3\.1/.test(await pop().textContent()) && /v1\.3\.0/.test(await pop().textContent()) && /配对码更醒目/.test(await pop().textContent()) && /以后再说/.test(await pop().textContent()) && (await pop().locator('[data-go]').count()) === 1);
+	ok('普通新版本：打开面板弹一次小卡片（新版本号、当前版本、更新内容、以后再说、一键更新）', (await pop().count()) === 1 && /新版本 v1\.3\.1/.test(await pop().textContent()) && /v1\.3\.1/.test(await pop().textContent()) && /v1\.3\.0/.test(await pop().textContent()) && /配对码更醒目/.test(await pop().textContent()) && /稍后/.test(await pop().textContent()) && (await pop().locator('[data-go]').count()) === 1);
 	ok('弹过就记在路由器上（这个版本以后不再弹）', U.seen === '1.3.1', U.seen);
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-01-pop.png') });
-	await page.click('.modal[data-upd] .cfoot [data-v="close"]'); await W(300);
+	await page.click('.modal[data-upd] .lqft [data-v="close"]'); await W(300);
 	ok('点卡片里的「以后再说」：卡片关掉，首页横幅也收起', (await pop().count()) === 0 && !(await page.isVisible('#rUpd')));
 	await page.reload(); await W(6000);
 	ok('再打开：同一个版本不再弹，首页也没有横幅', (await pop().count()) === 0 && !(await page.isVisible('#rUpd')));

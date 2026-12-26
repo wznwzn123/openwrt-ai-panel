@@ -38,21 +38,22 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	// 打开暂停面板
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
 	const box = () => page.textContent('.modalbox');
-	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停「iPhone」上网/.test(await box()) && /30 分钟/.test(await box()) && /一直暂停/.test(await box()) && /每天定时断网/.test(await box()));
+	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停上网iPhone/.test(await page.textContent('.lqtx')) && /30 分钟/.test(await box()) && /一直暂停/.test(await box()) && /每天定时断网/.test(await box()));
 	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /正在使用的连接立即断开/.test(await box()) && /面板也无法打开/.test(await box()));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-01-sheet.png') });
-	await page.click('[data-pz="60"]'); await page.waitForTimeout(600);
+	await page.click('.modal [data-ok]'); await page.waitForTimeout(700); // 一打开就是 1 小时
 	const c1 = PZ.calls[PZ.calls.length - 1];
 	const dUntil = c1.until - Math.floor(Date.now() / 1000);
 	ok('暂停 1 小时：发给路由器的是 1 小时后的时间', c1.mac === MAC && dUntil > 3500 && dUntil <= 3600 && c1.name === 'iPhone', JSON.stringify(c1));
+	ok('暂停完弹窗关掉', (await page.locator('.modal').count()) === 0); await card().locator('[data-pause]').click(); await page.waitForTimeout(600);
 	ok('暂停后面板里显示「暂停中」和「立即恢复」', /暂停中/.test(await box()) && (await page.locator('[data-pz="resume"]').count()) === 1);
-	ok('提示几点自动恢复', /自动恢复/.test(await page.textContent('#toast')));
+	ok('提示几点自动恢复', /自动恢复/.test(await page.textContent('#toast')) || /自动恢复/.test(await box()));
 	// 加定时
 	await page.fill('[data-from]', '22:30'); await page.fill('[data-to]', '06:45');
 	await page.click('[data-pz="add"]'); await page.waitForTimeout(600);
 	const c2 = PZ.calls[PZ.calls.length - 1];
 	ok('添加每天定时：22:30–06:45', JSON.stringify(c2.sched) === JSON.stringify([{ from: '22:30', to: '06:45' }]));
-	ok('跨夜的定时标「第二天」', /22:30 – 06:45（第二天）/.test(await box()));
+	ok('跨夜的定时标「第二天」', /22:30–06:45（第二天）/.test(await box()));
 	await page.fill('[data-from]', '22:30'); await page.fill('[data-to]', '06:45');
 	await page.click('[data-pz="add"]'); await page.waitForTimeout(400);
 	ok('同一条定时不能重复加', /定时已存在/.test(await page.textContent('#toast')) && PZ.calls.length === 2);
@@ -61,13 +62,13 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	ok('开始和结束一样时提示', /开始和结束时间不能相同/.test(await page.textContent('#toast')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-02-on.png') });
 	// 关掉面板，看设备卡片和顶部列表
-	await page.click('[data-v="close"]'); await page.waitForTimeout(800);
+	await page.click('.lqx'); await page.waitForTimeout(800);
 	ok('设备卡片显示「已暂停」和恢复时间、定时', (await card().locator('.pill').first().textContent()) === '已暂停' && /自动恢复/.test(await card().textContent()) && /每天 22:30–06:45 断网/.test(await card().textContent()));
 	ok('顶部列出暂停中的设备', /暂停 \/ 定时断网/.test(await page.textContent('#pzBox')) && /1 台暂停中/.test(await page.textContent('#pzBox')));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-03-list.png') });
 	// 一直暂停
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
-	await page.click('[data-pz="ever"]'); await page.waitForTimeout(600);
+	await page.locator('.lqch button').nth(3).click(); await page.click('.modal [data-ok]'); await page.waitForTimeout(700); await card().locator('[data-pause]').click(); await page.waitForTimeout(600);
 	ok('一直暂停：显示直到手动恢复', /直到手动恢复/.test(await box()));
 	// 恢复
 	await page.click('[data-pz="resume"]'); await page.waitForTimeout(600);
@@ -75,7 +76,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	// 删除定时 → 列表里没有了
 	await page.click('[data-pzdel="0"]'); await page.waitForTimeout(600);
 	ok('删除定时后这台设备不再有暂停设置', !PZ.devs[MAC]);
-	await page.click('[data-v="close"]'); await page.waitForTimeout(800);
+	await page.click('.lqx'); await page.waitForTimeout(800);
 	ok('卡片恢复「在线」、顶部列表消失', (await card().locator('.pill').first().textContent()) === '在线' && (await page.textContent('#pzBox')).trim() === '');
 	// 正在定时断网时间里（没有临时暂停）
 	PZ.schedOn = true;

@@ -48,8 +48,8 @@ const HEIC = path.join(__dirname, 'sample.heic');
 		await page.goto('http://localhost:8099/panel/?p=dev'); await W(2500);
 		ok(`[${mode}] 打开面板时不下载转换工具（只在要用时下）`, !hits.length, hits.join());
 		await page.locator('#dvList [data-i="0"] [data-icon]').click(); await W(600);
-		const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal [data-photo]')]);
-		await fc.setFiles(HEIC); await W(4000);
+		const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal [data-ic="#"]')]);
+		await fc.setFiles(HEIC); await W(4000); if (mode === 'ok') { await page.click('.modal [data-ok]'); await W(1000); }
 		return { page, ctx, hits };
 	};
 	{

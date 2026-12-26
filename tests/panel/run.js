@@ -131,7 +131,7 @@ const ok = (name, cond, note) => { results.push([name, !!cond, note || '']); if 
 	await page.click('#subList [data-s="1"] .sw input', { force: true }); await page.waitForTimeout(300);
 	ok('启用开关 → oc_sec edit enabled', since(i).some((c) => c.m === 'panel/oc_sec' && c.p.values.enabled === '1'));
 	await page.click('#subAdd'); await page.waitForTimeout(600);
-	await shot('08-sub-add');
+	await shot('08-sub-add'); await page.click('.modal [data-adv]'); await page.waitForTimeout(900); // 高级选项：原来的完整表单
 	await page.fill('.modal [data-o="name"] input', 'newsub');
 	await page.fill('.modal [data-o="address"] textarea', 'https://a.example/sub?x=1');
 	await page.click('.modal [data-o="keyword_option"] .sw input', { force: true });
