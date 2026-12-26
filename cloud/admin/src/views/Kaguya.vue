@@ -96,7 +96,7 @@ onMounted(load)
       <div v-if="kym && kym.cur" class="hub-row">
         <div class="hub-row-main">
           <div class="hub-row-title">{{ kyName(kym.cur) }} <Tag :tone="kym.off ? 'neutral' : kym.pct ? 'ok' : 'info'" dot>{{ kySt }}</Tag></div>
-          <div class="hub-row-meta">{{ kym.off || !kym.pct ? '' : '正在使用 ' }}{{ ago(kym.at) }}</div>
+          <div class="hub-row-meta">{{ kym.off || !kym.pct ? '' : '正在使用 · ' }}{{ ago(kym.at) }}</div>
         </div>
       </div>
       <div v-if="kym && kym.prev && !kym.off" class="hub-row">

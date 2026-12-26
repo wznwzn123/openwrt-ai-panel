@@ -130,7 +130,7 @@ KL.dns = function() {
 KL.wifi = function() {
 	let s = wifi_state(); if (s.none) return null;
 	let o = { g2: 0, g5: 0, b2: null, b5: null, enc: 'wpa2', same: 0, dfs: 0, off: 0 }, on = 0, c3 = 0, cm = 0;
-	for (let x in s.radios) { if (!x.main) continue; let w = x.r.disabled != '1' && x.main.disabled != '1' ? 1 : 0, e = '' + (x.main.encryption ?? ''); if (w) { on++; if (x.band == '2g') o.g2 = 1; else o.g5 = 1; } if (match(e, /^(sae|psk3|wpa3)$/) || match(e, /^sae[+]/)) c3++; else if (match(e, /mixed/) && match(e, /sae|3/)) cm++; }
+	for (let x in s.radios) { if (!x.main) continue; let w = x.r.disabled != '1' && x.main.disabled != '1' ? 1 : 0, e = '' + (x.main.encryption ?? ''); if (w) { on++; if (x.band == '2g') o.g2 = 1; else o.g5 = 1; } if (re_all(e, /^(sae|psk3|wpa3)$/) || match(e, /^sae[+]/)) c3++; else if (match(e, /mixed/) && match(e, /sae|3/)) cm++; }
 	o.enc = c3 ? 'wpa3' : cm ? 'mix' : 'wpa2';
 	try { o.same = P.wifi_get()?.same ? 1 : 0; } catch (e) {}
 	let q = "for i in $(iw dev | awk '/Interface/ { print $2 }'); do iw dev $i survey dump | awk '/in use/ { f = $2 } /active time/ && f { a = $4 } /busy time/ && f { print f, a, $4; f = 0 }'; done", t = split(kl_sh(q + '; sleep 1; echo =; ' + q), '=\n'), z = {};

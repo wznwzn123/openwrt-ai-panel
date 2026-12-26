@@ -130,6 +130,10 @@ try {
 	ok('主账号确认后：看得到自己的两台', macs(r) === [BPH, PAD].join());
 	r = await call(devB, 'traffic');
 	ok('流量只有自己的设备', Object.keys(r.result.days[day]).join() === PAD && !(PC in r.result.names), JSON.stringify(r.result.days[day]));
+	// かぐや 查原因（12/26）：自己的查得到；别人的不查；占连接最多的是别人的，只说有一台，不说是哪台
+	{ const RT = SBD + '/kl', ln = (ip, n) => Array.from({ length: n }, (_, i) => `ipv4 2 tcp 6 9 ESTABLISHED src=${ip} dst=1.1.1.${i} sport=${i} dport=443 packets=1 bytes=9 src=1.1.1.1 dst=${ip} packets=1 bytes=9 use=1`).join('\n') + '\n'; fs.mkdirSync(RT + '/proc/net', { recursive: true }); fs.mkdirSync(RT + '/proc/sys/net/netfilter', { recursive: true }); fs.writeFileSync(RT + '/proc/net/nf_conntrack', ln('10.66.0.23', 30) + ln('10.66.0.22', 5)); fs.writeFileSync(RT + '/proc/sys/net/netfilter/nf_conntrack_count', '35\n');
+		const K = (dev, p) => call(dev, 'ky_look', p, { CMCP_KL_ROOT: RT, CMCP_KL_WAIT: '0' }); let x = await K(devB, { k: 'dev', mac: PAD }); ok('查原因：自己的设备查得到', x.result?.r?.ip === 'ok' && x.result.r.conns === 5, JSON.stringify(x)); x = await K(devB, { k: 'dev', mac: PC }); ok('查原因：别人的设备不查', /仅可查看自己的设备/.test(x.error?.message || ''), JSON.stringify(x));
+		x = await K(devB, { k: 'conn' }); ok('查原因：不说别人的是哪台', x.result?.r?.n === 35 && x.result.r.mac === null && x.result.r.top === 30 && !JSON.stringify(x).includes(PC), JSON.stringify(x)); x = await K(devA, { k: 'conn' }); ok('查原因：主账号看得到是哪台', x.result?.r?.mac === PC, JSON.stringify(x)); }
 	// 管
 	ok('别人的设备不能暂停', /仅限管理自己名下的设备/.test((await call(devB, 'pause_set', { mac: PC, minutes: 30 })).error?.message || ''));
 	ok('别人的设备不能限速（6.0 第 20 项）', /仅限管理自己名下的设备/.test((await call(devB, 'rl_set', { mac: PC, down: 1000 })).error?.message || ''));
