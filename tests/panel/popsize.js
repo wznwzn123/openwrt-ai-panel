@@ -41,7 +41,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 			const g = await page.evaluate((s) => {
 				const m = document.querySelector(s + ' .modalbox'); if (!m) return null;
 				const r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, H = innerHeight;
-				const btns = [...m.querySelectorAll('.cfoot .btn')].map((b) => b.getBoundingClientRect());
+				const btns = [...m.querySelectorAll('.cfoot .btn, .lqft .btn')].map((b) => b.getBoundingClientRect());
 				const sc = m.querySelector('.cscroll');
 				return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height, W, H, sw: document.documentElement.scrollWidth, btnIn: btns.length > 0 && btns.every((b) => b.bottom <= r.bottom + 0.5 && b.top >= r.top && b.height > 30), scroll: sc ? sc.scrollHeight > sc.clientHeight : false };
 			}, sel);

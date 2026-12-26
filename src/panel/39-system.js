@@ -239,7 +239,7 @@ function devMore(d) {
 	lqSheet({
 		tile: dvTile(d, k), t: d.name || '未命名设备', sub: devSub(d), body: `${live ? LV_HTML : ''}
 			${tl.length ? `<div class="lqgr${tl.length % 2 ? ' odd' : ''}">${tl.map(([x, ic, t, c]) => { const s = DV_ST[x](d); return `<button class="lqtl${s[1] ? ' on' : ''}${s[1] === 2 ? ' wn' : ''}" data-t="${x}" style="--k:var(--lq${c})"><i>${mIc(LQ_IC[ic])}</i><span><b>${t}</b><small>${esc(s[0])}</small></span></button>`; }).join('')}</div>` : ''}
-			<div class="mlist lqls">${d.online ? li('conns', LQ_IC.cn, '查看连接', d.stats && d.stats.conns ? d.stats.conns + '' : '') : ''}${ed ? li('ed', LQ_IC.ed, '名称和图标') : ''}${d.mac && ownCan() ? li('owner', LQ_IC.own, '归谁', ownWho(d.mac)) : ''}${!d.online && par ? li('forget', LQ_IC.bin, '从列表删除', '', ' danger') : ''}</div>`,
+			<div class="mlist lqls">${d.online || !par ? li('conns', LQ_IC.cn, '查看连接', d.stats && d.stats.conns ? d.stats.conns + '' : '') : ''}${ed ? li('ed', LQ_IC.ed, '名称和图标') : ''}${d.mac && ownCan() ? li('owner', LQ_IC.own, '归谁', ownWho(d.mac)) : ''}${!d.online && par ? li('forget', LQ_IC.bin, '从列表删除', '', ' danger') : ''}</div>`,
 		on(el, done, m) {
 			const paint = () => {
 				if (!el.isConnected) return; const n = devNow(d); d = n;

@@ -2810,10 +2810,11 @@ function pickFile(accept) {
 const readText = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('读取文件失败')); r.readAsText(f); });
 const readB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => no(new Error('读取文件失败')); r.readAsDataURL(f); });
 
-function handleErr(e) {
+// again：连不上路由器的，提示里带「重试」（7.1.1 第 36 项）；填错、没权限这类再点一次也一样，不带
+function handleErr(e, again) {
 	if (e instanceof NeedCodeError) return;
 	if (e instanceof AuthError) return logout('密钥已失效 请重新粘贴连接地址');
-	toast(e.message || String(e), true);
+	toast(e.message || String(e), true, again && e instanceof OfflineError ? { t: '重试', fn: again } : undefined);
 }
 // 加载中（用户 11/27）：不用最上面的加载线了，统一用刷新胶囊「正在刷新」，超过 4 秒后面加「内容较多请耐心等待」
 // 切模式、换节点、重启插件这类没有按钮可转圈的操作（busy 不带按钮）写「正在处理」，不写「正在刷新」（11/27 全面检查第 9 条）
@@ -2847,7 +2848,7 @@ async function busy(btn, fn, label) {
 	const old = btn ? btn.innerHTML : '';
 	if (btn) { btn.disabled = true; if (label !== false) btn.innerHTML = '<span class="spin">↻</span>' + (label ? ' ' + esc(label) : ''); }
 	else loadOn(false, true);
-	try { return await fn(); } catch (e) { handleErr(e); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } else loadOff(true); }
+	try { return await fn(); } catch (e) { handleErr(e, !btn ? () => busy(null, fn, label) : btn.isConnected && btn.type !== 'checkbox' ? () => { if (btn.isConnected) btn.click(); } : null); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } else loadOff(true); }
 }
 // 连不上时的云端查询、网络诊断要几秒：回来时已经重新连上了，就不再把状态改回「连不上」
 const isOnline = () => $('statusDot').classList.contains('on');
@@ -6262,7 +6263,7 @@ function lqClose(m) {
 		const shr = m._share && G && !fade && !m._pop && f.el === lqSrc(m); if (shr) lqShare(m, f.el, G, B, lqSpring(.28, 1, 256), 256, 1);
 		lqKids(shr ? { children: $$('.lqh>.btn,.lqb,.lqft,[data-lqs]', b) } : b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
 		// 原来那一行在缩到位时淡回来
-		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
+		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el && f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
 	});
 }
 // 弹窗没了（包括直接 remove 的）：点的那一行一定要显示回来
@@ -9182,7 +9183,7 @@ function devMore(d) {
 	lqSheet({
 		tile: dvTile(d, k), t: d.name || '未命名设备', sub: devSub(d), body: `${live ? LV_HTML : ''}
 			${tl.length ? `<div class="lqgr${tl.length % 2 ? ' odd' : ''}">${tl.map(([x, ic, t, c]) => { const s = DV_ST[x](d); return `<button class="lqtl${s[1] ? ' on' : ''}${s[1] === 2 ? ' wn' : ''}" data-t="${x}" style="--k:var(--lq${c})"><i>${mIc(LQ_IC[ic])}</i><span><b>${t}</b><small>${esc(s[0])}</small></span></button>`; }).join('')}</div>` : ''}
-			<div class="mlist lqls">${d.online ? li('conns', LQ_IC.cn, '查看连接', d.stats && d.stats.conns ? d.stats.conns + '' : '') : ''}${ed ? li('ed', LQ_IC.ed, '名称和图标') : ''}${d.mac && ownCan() ? li('owner', LQ_IC.own, '归谁', ownWho(d.mac)) : ''}${!d.online && par ? li('forget', LQ_IC.bin, '从列表删除', '', ' danger') : ''}</div>`,
+			<div class="mlist lqls">${d.online || !par ? li('conns', LQ_IC.cn, '查看连接', d.stats && d.stats.conns ? d.stats.conns + '' : '') : ''}${ed ? li('ed', LQ_IC.ed, '名称和图标') : ''}${d.mac && ownCan() ? li('owner', LQ_IC.own, '归谁', ownWho(d.mac)) : ''}${!d.online && par ? li('forget', LQ_IC.bin, '从列表删除', '', ' danger') : ''}</div>`,
 		on(el, done, m) {
 			const paint = () => {
 				if (!el.isConnected) return; const n = devNow(d); d = n;
@@ -17404,8 +17405,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 		if (m) {
 			if (m.dataset.lock) { back(); return; }
 			m.dataset.hgone = 1; // 这一步已经退掉了，关的时候不用再退
-			m.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-			if (m.isConnected && !m.classList.contains('closing')) { m.dataset.hgone = ''; back(); } // 点背景关不掉的（比如正在保存）
+			// 输入过内容的弹窗点外面不关（怕误碰），按返回是有意的：照样关；在里面那一页时退回上一页
+			const ty = m.dataset.typed; if (m._pop) m._pop(); else { delete m.dataset.typed; m.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+			if (m.isConnected && !m.classList.contains('closing')) { if (ty && !m._pop) m.dataset.typed = ty; m.dataset.hgone = ''; back(); } // 点背景关不掉的（比如正在保存）
 			return;
 		}
 		if ($('side').classList.contains('open')) { sideOpen(false); return; }

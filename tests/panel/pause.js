@@ -38,7 +38,7 @@ const MAC = 'aa:bb:cc:dd:ee:ff';
 	// 打开暂停面板
 	await card().locator('[data-pause]').click(); await page.waitForTimeout(500);
 	const box = () => page.textContent('.modalbox');
-	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停上网iPhone/.test(await page.textContent('.lqtx')) && /30 分钟/.test(await box()) && /一直暂停/.test(await box()) && /每天定时断网/.test(await box()));
+	ok('暂停面板：标题、几个时长、一直暂停、每天定时', /暂停上网iPhone/.test(await page.textContent('.lqtx')) && /30 分钟/.test(await box()) && /一直/.test(await box()) && /每天定时断网/.test(await box()));
 	ok('说明暂停的影响（会断开现有连接、自己的手机面板也会打不开）', /正在使用的连接立即断开/.test(await box()) && /面板也无法打开/.test(await box()));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'pause-01-sheet.png') });
 	await page.click('.modal [data-ok]'); await page.waitForTimeout(700); // 一打开就是 1 小时

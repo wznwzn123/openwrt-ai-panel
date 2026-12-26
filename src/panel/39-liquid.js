@@ -97,7 +97,7 @@ function lqClose(m) {
 		const shr = m._share && G && !fade && !m._pop && f.el === lqSrc(m); if (shr) lqShare(m, f.el, G, B, lqSpring(.28, 1, 256), 256, 1);
 		lqKids(shr ? { children: $$('.lqh>.btn,.lqb,.lqft,[data-lqs]', b) } : b, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
 		// 原来那一行在缩到位时淡回来
-		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
+		if (m._lqh) { m._lqh.cancel(); m._lqh = null; if (f.el && f.el.isConnected) f.el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { offset: 1 }], { duration: 300 }); }
 	});
 }
 // 弹窗没了（包括直接 remove 的）：点的那一行一定要显示回来

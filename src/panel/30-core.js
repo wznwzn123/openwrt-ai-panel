@@ -580,10 +580,11 @@ function pickFile(accept) {
 const readText = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('读取文件失败')); r.readAsText(f); });
 const readB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => no(new Error('读取文件失败')); r.readAsDataURL(f); });
 
-function handleErr(e) {
+// again：连不上路由器的，提示里带「重试」（7.1.1 第 36 项）；填错、没权限这类再点一次也一样，不带
+function handleErr(e, again) {
 	if (e instanceof NeedCodeError) return;
 	if (e instanceof AuthError) return logout('密钥已失效 请重新粘贴连接地址');
-	toast(e.message || String(e), true);
+	toast(e.message || String(e), true, again && e instanceof OfflineError ? { t: '重试', fn: again } : undefined);
 }
 // 加载中（用户 11/27）：不用最上面的加载线了，统一用刷新胶囊「正在刷新」，超过 4 秒后面加「内容较多请耐心等待」
 // 切模式、换节点、重启插件这类没有按钮可转圈的操作（busy 不带按钮）写「正在处理」，不写「正在刷新」（11/27 全面检查第 9 条）
@@ -617,7 +618,7 @@ async function busy(btn, fn, label) {
 	const old = btn ? btn.innerHTML : '';
 	if (btn) { btn.disabled = true; if (label !== false) btn.innerHTML = '<span class="spin">↻</span>' + (label ? ' ' + esc(label) : ''); }
 	else loadOn(false, true);
-	try { return await fn(); } catch (e) { handleErr(e); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } else loadOff(true); }
+	try { return await fn(); } catch (e) { handleErr(e, !btn ? () => busy(null, fn, label) : btn.isConnected && btn.type !== 'checkbox' ? () => { if (btn.isConnected) btn.click(); } : null); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } else loadOff(true); }
 }
 // 连不上时的云端查询、网络诊断要几秒：回来时已经重新连上了，就不再把状态改回「连不上」
 const isOnline = () => $('statusDot').classList.contains('on');
