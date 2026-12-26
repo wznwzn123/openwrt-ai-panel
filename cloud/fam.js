@@ -6,6 +6,7 @@
 const DAY = 86400e3;
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
+import { BAN_MSG } from './ban.js';
 const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ABC[x & 31]).join('');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const mask = (e) => { const [a, b] = String(e || '').split('@'); if (!b) return ''; return (a.length <= 2 ? a[0] + '*' : a.slice(0, 2) + '***') + '@' + b; };
@@ -224,6 +225,7 @@ export function installFam(Hub) {
 			await this.ctx.storage.delete(k);
 			const d = await this.ctx.storage.get('d:' + sub), role = d && this.famRole(d, t.uid);
 			if (role !== 'main' && role !== 'sub') return { st: 403, error: '你已经不是这台路由器的成员了' };
+			if (((await this.ctx.storage.get('u:' + t.uid)) || {}).ban) return { st: 403, error: BAN_MSG };
 			const p = await this.famPerson(t.uid), s = role === 'sub' ? d.subs[t.uid] : null;
 			return { st: 200, ok: true, uid: t.uid, role, name: p.name, email: p.email, perms: s ? permsOf(s) : PERM_KEYS, now: Date.now() };
 		},
@@ -534,12 +536,14 @@ export async function famAdmin(a, H, body, m) {
 	if (a[2] === 'sub') return out(await H.famAdminSub(sub, { target: String(b.target || ''), remove: !!b.remove, perms: b.perms, off: b.off, subExp: b.subExp }, why));
 	return J({ error: 'not found' }, 404);
 }
-// 账号相关（让所有设备退出、改登录邮箱、关掉两步验证）：/api/admin/famuser/<uid>/kick|email|totp_off
+// 账号相关（让所有设备退出、改登录邮箱、关掉两步验证、封禁、解封）：/api/admin/famuser/<uid>/kick|email|totp_off|ban|unban
 export async function famAdminUser(a, H, body, m) {
 	if (a[0] !== 'famuser' || m !== 'POST' || !UID_RE.test(a[1] || '')) return null;
 	const b = (await body()) || {}, why = String(b.why || '').trim().slice(0, 200);
-	if (!why) return J({ error: '要写一句原因' }, 400);
 	const out = (r) => { const { st, ...rest } = r; return J(rest, st || 200); };
+	if (a[2] === 'unban') return out(await H.unbanUser(a[1]));
+	if (!why) return J({ error: '要写一句原因' }, 400);
+	if (a[2] === 'ban') { const r = await H.banUser(a[1], why, b.devs === true); if (r.st === 200 && b.fb === true) { r.fb = await H.fbDelMany([], a[1]); await H.alog('fb-del', r.fb + ' 条', '封禁账号时删除他的全部反馈'); } return out(r); }
 	if (a[2] === 'kick') return out(await H.famAdminKick(a[1], why));
 	if (a[2] === 'email') return out(await H.famAdminEmail(a[1], String(b.email || ''), why));
 	if (a[2] === 'totp_off') return out(await H.totpAdminOff(a[1], why));

@@ -8,9 +8,11 @@ import TextInput from '@/components/ui/TextInput.vue'
 import FilterBar from '@/components/ui/FilterBar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Modal from '@/components/ui/Modal.vue'
+import Checkbox from '@/components/ui/Checkbox.vue'
 import { blobUrl, del, get, post, textOf } from '@/api'
 import { refreshBadges } from '@/composables/auth'
 import { ask } from '@/composables/ask'
+import { banAcct } from '@/composables/ban'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { copy, full } from '@/utils/fmt'
@@ -75,6 +77,20 @@ async function remove(x: any) {
   if (!(await confirm({ title: '删除反馈', message: '删除这条反馈？截图和安装日志一起删掉，不能恢复。', confirmText: '删除', danger: true }))) return
   try { await del(`feedback/${x.id}`); pushToast('已删除'); load(); refreshBadges() } catch (e) { toastError(e, '没删掉') }
 }
+// 第 47 项（用户 12/27）：多选批量删除；从反馈直接封禁账号
+const pickOn = ref(false)
+const picked = ref<Record<string, boolean>>({})
+const pickIds = computed(() => shown.value.filter(x => picked.value[x.id]).map(x => x.id))
+const allOn = computed(() => shown.value.length > 0 && pickIds.value.length === shown.value.length)
+function pickMode(on: boolean) { pickOn.value = on; picked.value = {} }
+function pickAll() { picked.value = allOn.value ? {} : Object.fromEntries(shown.value.map(x => [x.id, true])) }
+watch([f, q], () => { picked.value = {} })
+async function removeMany() {
+  const ids = pickIds.value
+  if (!ids.length || !(await confirm({ title: `删除 ${ids.length} 条反馈`, message: '截图和日志同时删除 无法恢复', confirmText: '删除', danger: true }))) return
+  try { const r = await post('feedback/del', { ids }); pushToast(`已删除 ${r.n} 条反馈`); pickMode(false); await load(); refreshBadges() } catch (e) { toastError(e, '没删掉') }
+}
+async function ban(x: any) { if (await banAcct(x.acct)) { await load(); refreshBadges() } }
 async function showLog(x: any) {
   try { logText.value = await textOf(`feedback/${x.id}/log`); logOpen.value = true } catch (e) { toastError(e, '日志读不出来') }
 }
@@ -90,12 +106,17 @@ onBeforeUnmount(() => { clearInterval(timer); Object.values(imgs.value).forEach(
       <FilterBar v-model="f" :items="[['todo', '待处理'], ['all', '全部'], ['done', '已修复'], ['nofix', '修不了']].map(([k, n]) => ({ k, n, c: counts[k as keyof typeof counts] }))" label="反馈筛选" style="margin-bottom: 12px">
         <TextInput v-model="q" icon="search" placeholder="搜内容、编号、邮箱、路由器" clearable />
       </FilterBar>
+      <div v-if="shown.length" class="fb-pick">
+        <template v-if="pickOn"><Button size="sm" @click="pickAll">{{ allOn ? '取消全选' : '全选' }}</Button><Button size="sm" variant="danger" :disabled="!pickIds.length" @click="removeMany">{{ pickIds.length ? `删除 ${pickIds.length} 条` : '删除' }}</Button><Button size="sm" variant="ghost" @click="pickMode(false)">取消</Button></template>
+        <Button v-else size="sm" @click="pickMode(true)">多选</Button>
+      </div>
       <div class="hub-list">
-        <div v-for="x in shown" :key="x.id" class="hub-row">
+        <div v-for="x in shown" :key="x.id" :class="['hub-row', pickOn && 'fb-sel']">
+          <Checkbox v-if="pickOn" class="fb-ck" :model-value="!!picked[x.id]" @update:model-value="(v: boolean) => (picked = { ...picked, [x.id]: v })" />
           <div class="hub-row-main">
             <div class="hub-row-title">
               <span>{{ x.name }}</span><code v-if="x.sub">{{ x.sub }}</code>
-              <Tag v-if="x.done" tone="ok" dot>已修复</Tag><Tag v-else-if="x.nofix" tone="danger" dot>无法修复</Tag><Tag v-else-if="x.ack" tone="info" dot>已收到</Tag><Tag v-else tone="danger">没处理</Tag>
+              <Tag v-if="x.done" tone="ok" dot>已修复</Tag><Tag v-else-if="x.nofix" tone="danger" dot>无法修复</Tag><Tag v-else-if="x.ack" tone="info" dot>已收到</Tag><Tag v-else tone="danger">没处理</Tag><Tag v-if="x.acct && x.acct.ban" tone="danger" dot>账号已封禁</Tag>
             </div>
             <div class="hub-row-text">{{ x.text }}</div>
             <div class="hub-row-meta">{{ full(x.at) }}<template v-if="reach(x).c"> · 编号 <b class="mono" style="cursor: pointer" title="点一下复制" @click="copy(reach(x).c).then(ok => ok && pushToast('已复制编号'))">{{ reach(x).c }}</b></template><template v-if="x.contact"> · 联系方式：{{ x.contact }}</template><template v-if="(x.emails || []).length"> · 账号：{{ x.emails.join('、') }}</template></div>
@@ -122,6 +143,7 @@ onBeforeUnmount(() => { clearInterval(timer); Object.values(imgs.value).forEach(
             </template>
             <Button size="sm" @click="setState(x, 'note')">发补充说明</Button>
             <Button v-if="x.log" size="sm" icon="file" @click="showLog(x)">安装日志 {{ Math.ceil(x.log / 1024) }}KB</Button>
+            <Button v-if="x.acct && !x.acct.ban && !x.acct.admin" size="sm" @click="ban(x)">封禁账号</Button>
             <Button size="sm" variant="ghost" @click="remove(x)">删除</Button>
           </div>
         </div>
@@ -134,3 +156,9 @@ onBeforeUnmount(() => { clearInterval(timer); Object.values(imgs.value).forEach(
     </Modal>
   </div>
 </template>
+
+<style scoped>
+.fb-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px }
+.fb-sel { position: relative; padding-left: 40px }
+.fb-ck { position: absolute; left: 10px; top: 14px }
+</style>

@@ -10,11 +10,13 @@ const state = shallowRef(pendingAsk.value)
 const val = ref('')
 const chk = ref(false)
 const err = ref('')
+const chks = ref<Record<string, boolean>>({})
 watch(pendingAsk, (p) => {
   if (!p) return
   state.value = p
   val.value = p.input?.value ?? ''
   chk.value = !!p.check?.value
+  chks.value = Object.fromEntries((p.checks || []).map((c) => [c.k, c.value]))
   err.value = ''
   nextTick(() => (document.querySelector('.ask-modal input, .ask-modal textarea') as HTMLElement | null)?.focus())
 })
@@ -30,7 +32,7 @@ function go() {
   const s = state.value
   if (!s || blocked.value) return
   if (s.input?.required && !val.value.trim()) { err.value = s.input.required; return }
-  settleAsk({ value: val.value.trim(), check: chk.value })
+  settleAsk({ value: val.value.trim(), check: chk.value, checks: { ...chks.value } })
 }
 </script>
 
@@ -56,6 +58,7 @@ function go() {
         <span v-if="err" class="field-error" role="alert">{{ err }}</span>
       </label>
       <p v-if="prev" :class="['field-hint', !prev.ok && 'is-bad']" style="margin: 0" :style="!prev.ok ? 'color: var(--red-text)' : ''">{{ prev.text }}</p>
+      <div v-if="state?.checks?.length" style="display: grid; gap: 10px"><Checkbox v-for="c in state.checks" :key="c.k" :model-value="!!chks[c.k]" :label="c.label" @update:model-value="(v: boolean) => (chks = { ...chks, [c.k]: v })" /></div>
       <Checkbox v-if="state?.check" v-model="chk" :label="state.check.label" :disabled="state.check.disabled" />
     </div>
     <template #footer>

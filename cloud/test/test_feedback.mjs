@@ -143,6 +143,8 @@ ok('[反馈] 删除', r.ok && !L.some((x) => x.id === id));
 ok('[反馈] 没有管理员密钥看不了', (await api('GET', '/api/admin/feedback')).status === 401);
 
 /* ---------- 截图 ---------- */
+// 每个账号一天 5 条（第 47 项）：前面已经发过几条，清掉次数再接着测
+for (const k of (await env.H.get('hub').ctx.storage.list({ prefix: 'r:fba:' })).keys()) await env.H.get('hub').ctx.storage.delete(k);
 const jpg = (n) => { const u = new Uint8Array(n); u[0] = 0xff; u[1] = 0xd8; for (let i = 2; i < n; i++) u[i] = (i * 7) & 255; return u; };
 const b64 = (u) => Buffer.from(u).toString('base64');
 const big = jpg(300 * 1024), small = jpg(5000);

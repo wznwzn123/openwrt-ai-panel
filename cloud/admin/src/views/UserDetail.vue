@@ -57,7 +57,7 @@ const go = (x: any) => {
           <div class="kv"><div class="kv-label">注册</div><div class="kv-value">{{ day(p.created) }}</div></div>
           <div class="kv"><div class="kv-label">最近登录</div><div class="kv-value">{{ p.lastAt ? ago(p.lastAt) : '—' }}</div></div>
           <div class="kv"><div class="kv-label">名字</div><div class="kv-value">{{ p.name || '没改过' }}</div></div>
-          <div class="kv"><div class="kv-label">状态</div><div class="kv-value"><Tag v-if="p.deleted" tone="danger">回收站（{{ p.delWhy === 'self' ? '自己注销' : '被删除' }}）</Tag><Tag v-else-if="p.verified" tone="ok">邮箱已验证</Tag><Tag v-else tone="neutral">邮箱没验证</Tag> <Tag v-if="p.totp" tone="ok">两步验证</Tag></div></div>
+          <div class="kv"><div class="kv-label">状态</div><div class="kv-value"><Tag v-if="p.deleted" tone="danger">回收站（{{ p.delWhy === 'self' ? '自己注销' : '被删除' }}）</Tag><Tag v-else-if="p.ban" tone="danger" dot>已封禁</Tag><Tag v-else-if="p.verified" tone="ok">邮箱已验证</Tag><Tag v-else tone="neutral">邮箱没验证</Tag> <Tag v-if="p.totp" tone="ok">两步验证</Tag></div></div>
           <div class="kv"><div class="kv-label">试用</div><div class="kv-value">{{ p.trialUsed ? `用过 ${p.trialUsed} 次` : '没用过' }}</div></div>
           <div class="kv"><div class="kv-label">登录着的设备</div><div class="kv-value">{{ p.sessions.length ? p.sessions.length + ' 台' : '没有' }}</div></div>
           <div v-for="(s, i) in p.sessions" :key="'s' + i" class="kv span-2"><div class="kv-label">设备 {{ i + 1 }}</div><div class="kv-value">{{ s.ua || '未知设备' }} · {{ s.place || '未知地点' }} · 最近 {{ ago(s.last) }}</div></div>

@@ -10,6 +10,7 @@ import FilterBar from '@/components/ui/FilterBar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { get, post, type LoginRow } from '@/api'
 import { ask } from '@/composables/ask'
+import { banAcct, unbanAcct } from '@/composables/ban'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, day } from '@/utils/fmt'
@@ -21,9 +22,11 @@ const lastIp = ref<Record<string, LoginRow>>({})
 const trashDays = ref(30)
 const loading = ref(true)
 const q = ref('')
-const f = ref<'live' | 'bin'>('live')
+const f = ref<'live' | 'ban' | 'bin'>('live')
 const hit = (u: any) => { const k = q.value.trim().toLowerCase(); return !k || [u.email, ...u.devs.map((x: any) => x.name + ' ' + x.sub)].join(' ').toLowerCase().includes(k) }
-const shown = computed(() => users.value.filter(u => (f.value === 'bin' ? u.deleted : !u.deleted) && hit(u)).sort((a, b) => f.value === 'bin' ? a.purgeAt - b.purgeAt : (b.lastAt || b.created || 0) - (a.lastAt || a.created || 0)))
+const grp = (u: any) => (u.deleted ? 'bin' : u.ban ? 'ban' : 'live')
+const cnt = (k: string) => users.value.filter((u) => grp(u) === k).length
+const shown = computed(() => users.value.filter(u => grp(u) === f.value && hit(u)).sort((a, b) => f.value === 'bin' ? a.purgeAt - b.purgeAt : (b.lastAt || b.created || 0) - (a.lastAt || a.created || 0)))
 async function load() {
   try {
     const [r, l] = await Promise.all([get('users'), get<{ list: LoginRow[] }>('logins').catch(() => ({ list: [] as LoginRow[] }))])
@@ -55,6 +58,9 @@ async function acct(u: any, o: 'kick' | 'email' | 'totp_off') {
   if (!v) return
   try { await post(`famuser/${u.uid}/${o}`, { why: v.value, email }); pushToast(o === 'kick' ? '已让他所有设备退出，已发邮件' : o === 'totp_off' ? '两步验证已关掉，已发邮件' : '登录邮箱改好了，已发邮件到新旧两个邮箱'); load() } catch (e) { toastError(e, '没成功') }
 }
+// 第 46 项（用户 12/27）：封禁账号。名下的路由器每次自己勾，默认勾上；解封时一起封禁的同时解封
+const ban = async (u: any) => { if (await banAcct({ uid: u.uid, email: u.email, own: u.devs.filter((x: any) => x.own).length })) load() }
+const unban = async (u: any) => { if (await unbanAcct(u, u.devs.some((x: any) => x.bw))) load() }
 const devs = (u: any) => (u.devs.length ? u.devs.map((x: any) => x.name + (x.gone ? '（已删除）' : '')).join('、') : '没有绑定路由器')
 onMounted(load)
 </script>
@@ -63,20 +69,21 @@ onMounted(load)
   <div class="page">
     <PageHeader title="账号" :desc="`官网注册的账号，共 ${users.filter(u => !u.deleted).length} 个。最近登录的 IP 来自登录记录（留 90 天）。`" />
     <Panel class="reveal">
-      <FilterBar :model-value="f" :items="[{ k: 'live', n: '正常', c: users.filter(u => !u.deleted).length }, { k: 'bin', n: '回收站', c: users.filter(u => u.deleted).length }]" label="账号筛选" style="margin-bottom: 12px" @update:model-value="(v) => (f = v as typeof f)">
+      <FilterBar :model-value="f" :items="[{ k: 'live', n: '正常', c: cnt('live') }, { k: 'ban', n: '已封禁', c: cnt('ban') }, { k: 'bin', n: '回收站', c: cnt('bin') }]" label="账号筛选" style="margin-bottom: 12px" @update:model-value="(v) => (f = v as typeof f)">
         <TextInput v-model="q" icon="search" placeholder="搜邮箱、路由器" clearable />
       </FilterBar>
       <div class="hub-list">
         <div v-for="u in shown" :key="u.uid" class="hub-row">
           <div class="hub-row-main">
-            <div class="hub-row-title">{{ u.deleted ? '🗑 ' : '' }}{{ u.email }}<Tag v-if="u.admin" tone="ok">管理员</Tag><Tag v-if="!u.verified && !u.deleted" tone="neutral">邮箱没验证</Tag><Tag v-if="u.totp && !u.deleted" tone="ok">两步验证</Tag></div>
+            <div class="hub-row-title">{{ u.deleted ? '🗑 ' : '' }}{{ u.email }}<Tag v-if="u.admin" tone="ok">管理员</Tag><Tag v-if="u.ban" tone="danger" dot>已封禁</Tag><Tag v-if="!u.verified && !u.deleted" tone="neutral">邮箱没验证</Tag><Tag v-if="u.totp && !u.deleted" tone="ok">两步验证</Tag></div>
             <div v-if="u.deleted" class="hub-row-meta">{{ day(u.delAt) }} {{ u.delWhy === 'self' ? '自己注销' : '被删除' }} · <b class="bad">{{ day(u.purgeAt) }} 彻底删除</b></div>
             <div v-else class="hub-row-meta">{{ day(u.created) }} 注册 · 最近登录 {{ u.lastAt ? ago(u.lastAt) : '—' }}<template v-if="lastIp[u.email]"> · IP <b class="mono" style="cursor: pointer" @click="router.push({ path: '/logins', query: { q: lastIp[u.email].ip } })">{{ lastIp[u.email].ip }}</b>（{{ lastIp[u.email].place || '未知地点' }} · {{ lastIp[u.email].ua || '未知设备' }}）</template></div>
+            <div v-if="u.ban && !u.deleted" class="hub-row-meta">{{ day(u.ban.at) }} 封禁 · {{ u.ban.why }}</div>
             <div class="hub-row-meta">{{ u.deleted ? '原来的路由器' : '路由器' }}：{{ devs(u) }}</div>
           </div>
           <div class="hub-row-acts">
             <template v-if="u.deleted"><Button size="sm" @click="router.push('/users/' + u.uid)">全部记录</Button><Button size="sm" variant="primary" @click="op(u, 'restore')">恢复</Button><Button size="sm" variant="danger" @click="op(u, 'purge')">彻底删除</Button></template>
-            <template v-else><Button size="sm" variant="primary" @click="router.push('/users/' + u.uid)">全部记录</Button><Button size="sm" @click="router.push({ path: '/logins', query: { q: u.email } })">登录记录</Button><Button size="sm" @click="acct(u, 'kick')">所有设备退出</Button><Button size="sm" @click="acct(u, 'email')">改登录邮箱</Button><Button v-if="u.totp" size="sm" @click="acct(u, 'totp_off')">关两步验证</Button><Button v-if="!u.admin" size="sm" variant="ghost" @click="op(u, 'delete')">删除</Button></template>
+            <template v-else><Button size="sm" variant="primary" @click="router.push('/users/' + u.uid)">全部记录</Button><Button size="sm" @click="router.push({ path: '/logins', query: { q: u.email } })">登录记录</Button><Button size="sm" @click="acct(u, 'kick')">所有设备退出</Button><Button size="sm" @click="acct(u, 'email')">改登录邮箱</Button><Button v-if="u.totp" size="sm" @click="acct(u, 'totp_off')">关两步验证</Button><Button v-if="!u.admin" size="sm" :variant="u.ban ? 'primary' : 'secondary'" @click="u.ban ? unban(u) : ban(u)">{{ u.ban ? '解封' : '封禁' }}</Button><Button v-if="!u.admin" size="sm" variant="ghost" @click="op(u, 'delete')">删除</Button></template>
           </div>
         </div>
         <EmptyState v-if="!loading && !shown.length" title="没有账号" icon="users" />

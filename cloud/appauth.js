@@ -2,6 +2,7 @@
 // App（6.0 起）打开账号页 → 向官网要一个 10 分钟的授权码（编号 + 只有 App 知道的钥匙）
 // → 在手机浏览器里打开 /app?ok=编号（已经登录的浏览器，或者用另一台已登录的手机扫 App 上的二维码）→ 看清是哪台设备、在哪，点「允许」
 // → App 拿编号 + 钥匙来取，官网发一个新的登录（跟在浏览器里登录一样，出现在「已登录的设备」里，随时能退出）。授权码用一次就删。
+import { BAN_MSG } from './ban.js';
 const CODE_RE = /^[a-z2-9]{8}$/, KEY_RE = /^[a-z2-9]{24}$/, TTL = 600e3;
 // App 6.0 起（UA 里带 RouterPanelApp/版本）不让输密码
 export const appStrict = (ua) => { const m = /RouterPanelApp\/(\d+)\./.exec(ua || ''); return !!m && +m[1] >= 6; };
@@ -51,6 +52,7 @@ export function installAppAuth(Hub, { rnd, safeEq }) {
 			if (m.st !== 'ok') return { st: 200, denied: true };
 			const u = await this.ctx.storage.get('u:' + m.uid);
 			if (!u) return { st: 404, error: '账号不在了' };
+			if (u.ban) return { st: 403, error: BAN_MSG };
 			return { st: 200, sid: await this.newSession(u, dev) };
 		},
 	});

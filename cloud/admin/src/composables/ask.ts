@@ -16,10 +16,12 @@ export interface AskOptions {
   preview?: (v: string) => { text: string; ok: boolean }
   /** 勾选项（比如「发邮件告诉对方」） */
   check?: { label: string; value: boolean; disabled?: boolean }
+  /** 好几个勾选项（封禁账号时：路由器、反馈各一个），结果在 checks 里按键取 */
+  checks?: Array<{ k: string; label: string; value: boolean }>
   confirmText?: string
   danger?: boolean
 }
-export interface AskResult { value: string; check: boolean }
+export interface AskResult { value: string; check: boolean; checks: Record<string, boolean> }
 interface Pending extends AskOptions { resolve: (v: AskResult | null) => void }
 export const pendingAsk = shallowRef<Pending | null>(null)
 export function ask(o: AskOptions): Promise<AskResult | null> {

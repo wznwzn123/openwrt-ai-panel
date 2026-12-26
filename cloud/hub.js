@@ -31,6 +31,7 @@ import { installWdStats } from './wdstats.js';
 import { installOpenStats } from './openstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
 import { hotVer, hotOne, hotNew, hotOf } from './hotver.js';
+import { installBan, BAN_MSG } from './ban.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
 import { SPLIT_APPS, SPLIT_V } from './split-data.js';
@@ -603,8 +604,9 @@ export class Hub extends DurableObject {
 		const devs = new Map((await this.devices()).map((d) => [d.sub, d])), out = [];
 		const ae = String(this.env.ADMIN_EMAIL || '').trim().toLowerCase();
 		for (const [k, u] of await this.ctx.storage.list({ prefix: 'u:' })) {
-			out.push({ uid: u.uid, email: u.email, created: u.created, verified: !!u.verified, totp: !!u.totp, lastAt: u.lastAt || 0, admin: !!ae && u.email === ae,
-				devs: (u.devs || []).map((x) => ({ sub: x.sub, name: x.alias || devs.get(x.sub)?.name || x.sub, gone: !devs.has(x.sub) })), links: (u.links || []).length });
+			out.push({ uid: u.uid, email: u.email, created: u.created, verified: !!u.verified, totp: !!u.totp, lastAt: u.lastAt || 0, admin: !!ae && u.email === ae, ban: u.ban || null,
+				// own = 他是主账号、现在没停用的路由器（封禁账号时能一起封禁的）；bw = 跟着他一起封禁的
+				devs: (u.devs || []).map((x) => { const d = devs.get(x.sub); return { sub: x.sub, name: x.alias || d?.name || x.sub, gone: !d, own: !!d && this.banOwn(d, u.uid), bw: !!d && d.banBy === u.uid }; }), links: (u.links || []).length });
 		}
 		for (const [k, u] of await this.ctx.storage.list({ prefix: 'xu:' }))
 			out.push({ uid: u.uid, email: u.email, created: u.created, lastAt: u.lastAt || 0, delAt: u.delAt, delWhy: u.delWhy || 'admin', purgeAt: u.delAt + TRASH_DAYS * DAY, deleted: true,
@@ -657,7 +659,7 @@ export class Hub extends DurableObject {
 		ev.sort((a, b) => b.t - a.t);
 		// 查看也记一笔（同一个人 1 小时最多记一次，免得刷满操作记录）
 		if (await this.hit('auv:' + uid, 1, 3600e3)) await this.alog('user-view', u.email, '在后台查看了这个人的全部记录', 'admin');
-		const profile = { uid, email: u.email, name: u.name || '', created: u.created || 0, verified: !!u.verified, totp: !!u.totp, lastAt: u.lastAt || 0, deleted, delAt: u.delAt || 0, delWhy: u.delWhy || '',
+		const profile = { uid, email: u.email, name: u.name || '', created: u.created || 0, verified: !!u.verified, totp: !!u.totp, lastAt: u.lastAt || 0, ban: u.ban || null, deleted, delAt: u.delAt || 0, delWhy: u.delWhy || '',
 			trialUsed: u.trialUsed || 0, trial: u.trial ? { used: u.trial.used || 0, sub: u.trial.sub || '' } : null, inst: u.inst || [], sessions: deleted ? [] : await this.sessionList(u, null), links: (u.links || []).length };
 		return { st: 200, ok: true, profile, devs, codes, events: ev.slice(0, 3000), total: ev.length };
 	}
@@ -772,7 +774,7 @@ export class Hub extends DurableObject {
 		if (off && !d.off) { await dnsDel(this.env, d.dns); d.dns = null; d.off = Date.now(); d.offWhy = why || 'admin'; }
 		else if (off && d.off && !why) d.offWhy = 'admin'; // 到期暂停的，管理员又封禁了：续期也不解封
 		else if (off && d.off && why === 'deleted') d.offWhy = 'deleted';
-		if (!off && d.off) { d.dns = d.local ? await dnsAddLocal(this.env, sub) : await dnsAdd(this.env, sub, d.tunnel); delete d.off; delete d.offWhy; }
+		if (!off && d.off) { d.dns = d.local ? await dnsAddLocal(this.env, sub) : await dnsAdd(this.env, sub, d.tunnel); delete d.off; delete d.offWhy; delete d.banBy; }
 		await this.watch(sub).setOff(!!off);
 		await this.ctx.storage.put('d:' + sub, d);
 		return true;
@@ -785,7 +787,7 @@ export class Hub extends DurableObject {
 		if (!ss || ss.exp < Date.now()) { if (ss) await this.ctx.storage.delete('s:' + sid); return null; }
 		const u = await this.ctx.storage.get('u:' + ss.uid);
 		// 安全加固（第二轮）：只认账号「已登录的设备」列表里还有的登录。被挤出列表的（一个账号最多同时 20 个）、改密码或「退出其他设备」时漏掉的，一律作废
-		if (u && !(u.sids || []).includes(sid)) { await this.ctx.storage.delete('s:' + sid); return null; }
+		if (u && (u.ban || !(u.sids || []).includes(sid))) { await this.ctx.storage.delete('s:' + sid); return null; } // 封禁的账号（用户 12/27）：漏掉的登录也一律作废
 		if (u && Date.now() - (ss.last || 0) > 600e3) { ss.last = Date.now(); await this.ctx.storage.put('s:' + sid, ss); }
 		return u ? { uid: u.uid, email: u.email } : null;
 	}
@@ -872,6 +874,7 @@ export class Hub extends DurableObject {
 		if (!pl || pl.exp < Date.now()) { if (pl) await this.ctx.storage.delete(k); return { st: 400, error: '验证码过期了，请重新输入密码登录', again: true }; }
 		const u = await this.ctx.storage.get('u:' + pl.uid);
 		if (!u) { await this.ctx.storage.delete(k); return { st: 400, error: '这个账号已经不在了', again: true }; }
+		if (u.ban) { await this.ctx.storage.delete(k); return { st: 403, error: BAN_MSG, again: true }; }
 		const L = (ok, why) => this.loginLog({ k: 'user', who: u.email, ok, why, ip, place: dev && dev.place, ua: dev && dev.ua });
 		if (pl.k === 'totp') return this.login2Totp(u, pl, k, code, op, L, did, dev);
 		if (op === 'resend') { const er = await this.sendLoginCode(u, pl); if (er) return er; await this.ctx.storage.put(k, pl); return { st: 200, ok: true }; }
@@ -984,6 +987,7 @@ export class Hub extends DurableObject {
 		if (!u) { const xu = await this.ctx.storage.get('xe:' + email).then((x) => x && this.ctx.storage.get('xu:' + x)); if (xu) { const h0 = await pwHash(password, xu.salt); if (safeEq(h0, xu.pw)) return { st: 403, error: '这个账号已经' + (xu.delWhy === 'self' ? '注销' : '被停用') + '，' + ymd(xu.delAt + TRASH_DAYS * DAY) + ' 前联系提供服务的人可以恢复' }; } }
 		const h = await pwHash(password, u ? u.salt : 'x'.repeat(16)); // 账号不存在也算一遍，别让人从响应时间看出来
 		if (!u || !safeEq(h, u.pw)) { await this.hit(fk, 10, 900e3); await L(false, u ? '密码不对' : '账号不存在'); return { st: 401, error: '邮箱或密码不对' }; }
+		if (u.ban) { await L(false, '账号已封禁'); return { st: 403, error: BAN_MSG }; } // 密码对了才说，别让人拿邮箱试出谁被封禁
 		// 6.0 第 5 项：开了两步验证，没验证过的设备要输验证器上的码（或恢复码），不发邮箱验证码
 		if (u.totp && !(await this.trusted(u, did))) {
 			const token = rnd(24);
@@ -1164,6 +1168,7 @@ export class Hub extends DurableObject {
 		const uid = email && (await this.ctx.storage.get('e:' + email)), u = uid && (await this.ctx.storage.get('u:' + uid));
 		const L = (ok, why) => this.loginLog({ k: 'reset', who: email, ok, why, ip, place: dev && dev.place, ua: dev && dev.ua });
 		if (!u || !(await this.useCode(email, 'reset', code))) { if (email) await L(false, '验证码错误'); return { st: 400, error: '验证码错误或已过期' }; }
+		if (u.ban) { await L(false, '账号已封禁'); return { st: 403, error: BAN_MSG }; }
 		const pe = pwError(password); if (pe) return { st: 400, error: pe };
 		u.salt = rnd(16); u.pw = await pwHash(password, u.salt); u.verified = true;
 		await this.dropSessions(u, null);
@@ -1232,6 +1237,7 @@ export class Hub extends DurableObject {
 		await this.ctx.storage.delete(k);
 		const u = await this.ctx.storage.get('u:' + x.uid);
 		if (!u || !(u.devs || []).some((y) => y.sub === sub)) return { st: 400, error: '获取登录码的账号已解绑这台路由器' };
+		if (u.ban) return { st: 403, error: BAN_MSG };
 		return { st: 200, ok: true, email: maskEmail(u.email), uid: x.uid, now: Date.now() };
 	}
 	// 杂项小数据（比如最后一次查到的最新版本）
@@ -1388,6 +1394,7 @@ export class Hub extends DurableObject {
 		// （以前发到这台路由器所有账号的邮箱：家人的反馈会被主账号、别的家人在邮件里看到）
 		// 用应急登录码进来的手机，路由器那边就不让发；没带账号的（老面板）归主账号
 		const own = d ? this.famOf(d).owner : '', who = /^[a-z2-9]{12}$/.test(String(uid || '')) && users.includes(String(uid)) ? String(uid) : own;
+		if (!(await this.fbAcctHit(who))) return { st: 429, error: '今天发送过多 请明天再发送' }; // 每个账号一天 5 条（第 47 项）
 		const wu = who ? await this.ctx.storage.get('u:' + who) : null, emails = wu && wu.email ? [wu.email] : [];
 		// 安全加固（第二轮）：家人各自的反馈只有自己看得到；主账号的归主账号
 		const fu = who && who !== own ? who : '';
@@ -1408,7 +1415,7 @@ export class Hub extends DurableObject {
 		const drop = await this._fbAdd(fb);
 		for (const x of drop) await this.fbImgRm(x);
 		await this.track('fb');
-		await this.notifyAdmin('问题反馈：' + fb.name, `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${contact ? '联系方式：' + contact + '\n' : ''}账号：${emails.join('、') || '没有绑定'}\n路由器：${fb.name}（${sub}）${diag ? '\n\n' + diag : ''}${fb.imgs.length ? '\n\n附了 ' + fb.imgs.length + ' 张截图，在管理页看' : ''}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
+		await this.fbNotify('问题反馈：' + fb.name, `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${contact ? '联系方式：' + contact + '\n' : ''}账号：${emails.join('、') || '没有绑定'}\n路由器：${fb.name}（${sub}）${diag ? '\n\n' + diag : ''}${fb.imgs.length ? '\n\n附了 ' + fb.imgs.length + ' 张截图，在管理页看' : ''}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
 		return { st: 200, ok: true, code: fb.code, ...(await this.mailNote()) };
 	}
 	/* ---------- 官网公开的报告表单：安全问题、隐私和数据、滥用举报（不用登录；不记 IP，只按 IP 限次，限次记录一两天后自动清掉） ---------- */
@@ -1441,6 +1448,7 @@ export class Hub extends DurableObject {
 		const acct = kind === 'install' ? await this.reportAcct({ inv, sub, rkey }) : null;
 		// 12/07 全面检查 M3：全站每天 100 条只管认不出是谁的（没登录、认不出账号的），认得出的不会被匿名刷满挡在外面
 		if (!acct && !uid && !(await this.hit('rp:all', 100, DAY))) return { st: 429, error: '今天提交的人数过多 请明天重试' };
+		if (!(await this.fbAcctHit(acct ? acct.uid : uid))) return { st: 429, error: '今天提交次数过多 请明天重试' }; // 每个账号一天 5 条，换 IP 也算（第 47 项）
 		if (acct) email = acct.email;
 		const fb = { id: rnd(10), code: rnd(8), at: Date.now(), sub: '', name: kind === 'install' ? '安装失败（终端上报）' : '官网 · ' + KIND[kind], kind, web: 1, emails: email ? [email] : [], text, contact, diag: '', done: 0, imgs: [] };
 		if (uid && kind !== 'install') fb.uid = uid;
@@ -1450,7 +1458,7 @@ export class Hub extends DurableObject {
 		if (log) { await this.ctx.storage.put('fblog:' + fb.id, log); fb.log = log.length; }
 		const drop = await this._fbAdd(fb);
 		for (const x of drop) await this.fbImgRm(x);
-		await this.notifyAdmin(kind === 'install' ? '有人安装失败了' : '官网报告（' + KIND[kind] + '）', `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${email ? '邮箱：' + email + '\n' : ''}${contact ? '联系方式：' + contact : email ? '' : '没留联系方式'}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
+		await this.fbNotify(kind === 'install' ? '有人安装失败了' : '官网报告（' + KIND[kind] + '）', `受理编号：${fb.code.toUpperCase()}\n\n${text}\n\n${email ? '邮箱：' + email + '\n' : ''}${contact ? '联系方式：' + contact : email ? '' : '没留联系方式'}\n\n管理页：https://${this.env.BASE_DOMAIN}/admin`);
 		// 留了邮箱的：发一封「收到了」，带受理编号和查进度的网址
 		// 安全加固：不登录也能提交，填的邮箱可能是别人的；「收到了」只发给登录账号自己的邮箱（填的邮箱照样记下，处理好了管理员回复时再发）
 		const own = uid && kind !== 'install' && email && String((await this.ctx.storage.get('u:' + uid))?.email || '').toLowerCase() === email.toLowerCase();
@@ -1542,7 +1550,7 @@ export class Hub extends DurableObject {
 		if (m && !to.some((y) => y.toLowerCase() === m[0].toLowerCase())) to.push(m[0]);
 		return to.slice(0, 3);
 	}
-	async feedbacksAdmin() { return (await this.feedbacks()).map((x) => ({ ...x, mailTo: this.fbMailTo(x) })); }
+	async feedbacksAdmin() { return (await this.fbAccts(await this.feedbacks())).map((x) => ({ ...x, mailTo: this.fbMailTo(x) })); }
 	/* ---------- 公告：管理页发；托管版、自建版的面板都来拿（只读）；重要的由各自的路由器推送到手机 ---------- */
 	async anns(all) { const l = (await this.ctx.storage.get('ann')) || [], now = Date.now(); return all ? l : l.filter((a) => (!a.exp || a.exp > now) && (!a.start || a.start <= now)); }
 	// 新建（id 空）或修改；days：多少天后不再显示（0 = 一直显示）
@@ -2021,6 +2029,7 @@ export async function hubFetch(req, env) {
 		if (a[0] === 'ann' && !a[1] && req.method === 'GET') return J({ ok: true, files: !!env.F, list: await Promise.all((await H.anns(true)).map(async (x) => (x.files ? { ...x, files: await signFiles(env, H, x.files, DAY) } : x))) });
 		if (a[0] === 'ann' && (!a[1] || /^[a-z2-9]{10}$/.test(a[1])) && req.method === 'POST') { const b = await body(), r = await H.annSave(a[1] || '', b); if (r.st === 200) { await H.alog(a[1] ? 'ann_edit' : 'ann_new', '', r.ann.title); await annVerDrop(); } const { st, ...rest } = r; return J(rest, st); }
 		if (a[0] === 'ann' && /^[a-z2-9]{10}$/.test(a[1] || '') && req.method === 'DELETE') { const r = await H.annDel(a[1]); if (r) { await H.alog('ann_del', '', a[1]); await annVerDrop(); } return J({ ok: r }, r ? 200 : 404); }
+		if (a[0] === 'feedback' && a[1] === 'del' && req.method === 'POST') { const b = await body(), ids = (Array.isArray(b.ids) ? b.ids : []).filter((x) => /^[a-z2-9]{10}$/.test(x)).slice(0, 500); if (!ids.length) return J({ error: '未选择反馈' }, 400); const n = await H.fbDelMany(ids); await H.alog('fb-del', n + ' 条', '批量删除反馈'); return J({ ok: true, n }); }
 		if (a[0] === 'feedback' && /^[a-z2-9]{10}$/.test(a[1] || '') && a[2] === 'done' && req.method === 'POST') { const b = await body(); const r = await H.fbSet(a[1], b.state || (b.done ? 'fixed' : 'open'), b.note, !!b.mail); return J(r, r.error ? 400 : 200); }
 		if (a[0] === 'feedback' && /^[a-z2-9]{10}$/.test(a[1] || '') && a[2] === 'ack' && req.method === 'POST') { const b = await body(); return J({ ok: await H.fbAck(a[1], b.on !== false) }); }
 		if (a[0] === 'feedback' && /^[a-z2-9]{10}$/.test(a[1] || '') && req.method === 'DELETE') return J({ ok: await H.fbDel(a[1]) });
@@ -2766,6 +2775,7 @@ installKimp(Hub);
 installKym(Hub);
 installOldVer(Hub);
 installHotRo(Hub);
+installBan(Hub, rnd);
 installVpush(Hub);
 installWdStats(Hub);
 installOpenStats(Hub);
