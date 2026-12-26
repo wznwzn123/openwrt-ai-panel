@@ -417,10 +417,12 @@ cloud_beat() {
 	rp=$(head -c 40 $D/repair.job 2>/dev/null | tr ' ' ':' | tr -cd 'a-z0-9:')
 	# 6.7 面板布局：ly = 哪几个账号改过（官网才给他显示「恢复默认布局」）；lyd = 官网让恢复的那次做完了没有（编号）
 	local ly lyd; ly=$(sed -n 's/.*"who": *"\([a-z0-9,]*\)".*/\1/p' $D/layout.json 2>/dev/null | head -c 200); lyd=$(head -c 20 "${WD_LYD:-/tmp/cmcp_lyd}" 2>/dev/null | tr -cd 'a-z0-9')
+	# fmd = 后台「所有设备退出」清完了的那次（编号，用户 12/27）
+	local fmd; fmd=$(head -c 20 "${WD_FMD:-/tmp/cmcp_fmd}" 2>/dev/null | tr -cd 'a-z0-9')
 	# pa = 几秒前打开的：路由器时钟不准（比官网快 10 分钟以上）时官网用它算，不用 po（用户 11/28 18:09：刚发完消息后台却写「3 天前」）
 	local pa=-1; [ -n "$po" ] && pa=$(( $(date +%s) - po )); [ "$pa" -lt 0 ] 2>/dev/null && pa=0
-	j=$(printf '{"wan":"%s","net":"%s","dns":"%s","tun":"%s","panel":"%s","clash":"%s","ready":%s,"up":%s,"mem":%s,"slab":%s,"tcause":"%s","ver":"%s","ed":"%s","lan":"%s","po":%s,"pa":%s,"pc":"%s","hot":%s,"px":"%s","dnsw":"%s","fc":%s,"rp":"%s","ly":"%s","lyd":"%s"}' \
-		"$WAN" "$NET" "$DNS" "$TUN" "$PANEL" "$CLASH" "${RDY:-0}" "$(cut -d. -f1 /proc/uptime)" "$(memavail)" "$(awk '/SUnreclaim/{print int($2/1024)}' /proc/meminfo)" "$(esc "$TCAUSE")" "$(sed -n 's/^VER=//p' $D/version 2>/dev/null | tr -dc '0-9a-z.')" "$ed" "$lan" "${po:-0}" "${pa:--1}" "$pc" "${hot:-0}" "$PXALL" "$([ "$DNS" = ok ] || esc "$DNSW")" "$fc" "$rp" "$ly" "$lyd")
+	j=$(printf '{"wan":"%s","net":"%s","dns":"%s","tun":"%s","panel":"%s","clash":"%s","ready":%s,"up":%s,"mem":%s,"slab":%s,"tcause":"%s","ver":"%s","ed":"%s","lan":"%s","po":%s,"pa":%s,"pc":"%s","hot":%s,"px":"%s","dnsw":"%s","fc":%s,"rp":"%s","ly":"%s","lyd":"%s","fmd":"%s"}' \
+		"$WAN" "$NET" "$DNS" "$TUN" "$PANEL" "$CLASH" "${RDY:-0}" "$(cut -d. -f1 /proc/uptime)" "$(memavail)" "$(awk '/SUnreclaim/{print int($2/1024)}' /proc/meminfo)" "$(esc "$TCAUSE")" "$(sed -n 's/^VER=//p' $D/version 2>/dev/null | tr -dc '0-9a-z.')" "$ed" "$lan" "${po:-0}" "${pa:--1}" "$pc" "${hot:-0}" "$PXALL" "$([ "$DNS" = ok ] || esc "$DNSW")" "$fc" "$rp" "$ly" "$lyd" "$fmd")
 	# 官网让路由器切换版本（主账号在官网「我的路由器」里点的）：心跳的回复里带着指令
 	( r=$(curl -s -m 25 -X POST -H 'Content-Type: application/json' -d "$j" "$URL/beat/r/$RKEY" 2>/dev/null)
 	  v=$(printf '%s' "$r" | jsonfilter -e '@.annv' 2>/dev/null); [ -n "$v" ] && { date +%s > "$ANNB"; ann_sync "$v"; }
@@ -434,6 +436,11 @@ cloud_beat() {
 	  case "$r" in *'"lyr"'*)
 		lr=$(printf '%s' "$r" | jsonfilter -e '@.lyr' 2>/dev/null | tr -cd 'a-z0-9:,'); li=${lr%%:*}
 		if [ -n "$li" ] && [ "$li" != "$lr" ] && [ "$li" != "$lyd" ]; then CMCP_CLI=layout_reset CMCP_LAY="${lr#*:}" ${WD_MCP:-/www-claude-mcp/cgi-bin/mcp} >/dev/null 2>&1 && echo "$li" > "${WD_LYD:-/tmp/cmcp_lyd}"; fi ;;
+	  esac
+	  # 后台「所有设备退出」：famc = 编号:1（主账号，没有官网账号的手机一起退）或 编号:0。同一个编号只做一次；没做成下次心跳再来
+	  case "$r" in *'"famc"'*)
+		fr=$(printf '%s' "$r" | jsonfilter -e '@.famc' 2>/dev/null | tr -cd 'a-z0-9:'); fi=${fr%%:*}
+		if [ -n "$fi" ] && [ "$fi" != "$fr" ] && [ "$fi" != "$fmd" ]; then CMCP_CLI=fam_kick CMCP_LAN="${fr#*:}" ${WD_MCP:-/www-claude-mcp/cgi-bin/mcp} >/dev/null 2>&1 && echo "$fi" > "${WD_FMD:-/tmp/cmcp_fmd}"; fi ;;
 	  esac
 	  # 后台把这台固定在某个补丁（按台退回，用户 11/28）：马上问一次
 	  case "$r" in *'"hotc"'*) [ -x "${WD_HOT:-/usr/sbin/cmcp-hot}" ] && "${WD_HOT:-/usr/sbin/cmcp-hot}" check ;; esac ) >/dev/null 2>&1 &

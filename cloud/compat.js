@@ -14,6 +14,7 @@
 //   修好的版本也能标到补丁（6.0.2 V4）。标了修好以后，又有路由器在这个版本或更新的版本上报同一个问题 → 自动改回「没修好」（cpfix 里记 re），
 //   不再告诉路由器修好了；后台标红。再标修好要写比原来新的版本，推送会再发一次（again）。没带版本的老路由器不会触发改回
 // - #110：补丁装没装好按型号合计（hotro.js hotByModel），后台这一页和官网兼容表都显示
+import { hotVer, hotOf } from './hotver.js';
 const DAY = 86400e3, KEEP = 90 * DAY;
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const ID_RE = /^[a-z2-9]{16}$/;
@@ -46,9 +47,9 @@ const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String
 const okVer = (v) => /^\d+\.\d+\.\d+$/.test(String(v || ''));
 // 版本 + 补丁号：比较 (a, ah) 是不是 ≥ (b, bh)
 const verGe = (a, ah, b, bh) => (verLt(a, b) ? false : verLt(b, a) ? true : (+ah || 0) >= (+bh || 0));
-// 修好的版本：6.0.2、v6.0.2、6.0.2 V4、6.0.2-4
-export function fixVer(t) { const m = /^v?(\d+\.\d+\.\d+)(?:\s*(?:[Vv]|-)\s*(\d{1,4}))?$/.exec(String(t || '').trim()); return m ? { ver: m[1], hot: +(m[2] || 0) } : null; }
-export const verTxt = (v, h) => 'v' + v + (+h ? ' V' + h : '');
+// 修好的版本：6.0.2、v6.0.2、6.0.2 V4、6.0.2-4、7.1.2（= 7.1.1 的第 1 个补丁）
+export const fixVer = hotOf;
+export const verTxt = (v, h) => 'v' + hotVer(v, h);
 const idh = async (id) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cpr|' + id)))].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
 // 路由器报上来的「能不能用」：只认这些键，值只认短字符串
 const CAPS = ['fw', 'pkg', 'nft', 'ipset', 'pause', 'verify', 'crypt', 'rpcd', 'cfd', 'wifi', 'ucode', 'proxy'];
@@ -179,7 +180,7 @@ export function installCompat(Hub) {
 				n++;
 				for (const x of r.fails || []) {
 					const g = groups[x.key] || (groups[x.key] = { key: x.key, f: x.f, title: FEATS[x.f] || '其他', why: x.why, n: 0, models: {}, vers: {}, sys: {}, first: x.at, last: x.last, src: 'auto' });
-					g.n++; g.models[r.model || '没认出型号'] = (g.models[r.model || '没认出型号'] || 0) + 1; g.vers[x.fv ? x.fv + (x.fh ? ' V' + x.fh : '') : x.ver || r.ver || '?'] = 1; g.sys[r.sys || '?'] = (g.sys[r.sys || '?'] || 0) + 1;
+					g.n++; g.models[r.model || '没认出型号'] = (g.models[r.model || '没认出型号'] || 0) + 1; g.vers[x.fv ? hotVer(x.fv, x.fh) : x.ver || r.ver || '?'] = 1; g.sys[r.sys || '?'] = (g.sys[r.sys || '?'] || 0) + 1;
 					g.first = Math.min(g.first, x.at); g.last = Math.max(g.last, x.last);
 				}
 				// 尝鲜申请：只给匿名信息（不给专属网址编号、邮箱）
@@ -232,7 +233,7 @@ export function installCompat(Hub) {
 			const fix = (await this.ctx.storage.get('cpfix')) || {};
 			if (ver === null) { delete fix[key]; await this.ctx.storage.put('cpfix', fix); return { st: 200, ok: true }; }
 			const fvv = fixVer(ver);
-			if (!fvv) return { st: 400, error: '版本号写成 6.0.3 或 6.0.2 V4 这样' };
+			if (!fvv) return { st: 400, error: '版本号写成 7.2.0 或 7.1.2 这样' };
 			// 修好了又报的：再标要比原来标的新（原来那个版本已经证明没修好）
 			const old = fix[key];
 			if (old && old.re && !verGe(fvv.ver, fvv.hot, old.ver, (old.hot || 0) + 1)) return { st: 400, error: verTxt(old.ver, old.hot) + ' 上还有人报：写更新的版本' };

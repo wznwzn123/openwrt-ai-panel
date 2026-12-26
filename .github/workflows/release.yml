@@ -48,6 +48,7 @@ jobs:
           if [ -n "$A" ] && { [ "$A" = "$V" ] || [ "$(printf '%s\n%s\n' "$A" "$V" | sort -V | tail -1)" != "$V" ]; }; then
             echo "::error::v$V 不比单独发过的 App $A 大：版本号接着往上数"; exit 1
           fi
+          W=$(sh tools/ver-ok.sh "$V") || { echo "::error::$W"; exit 1; }
       # 发布说明只写这一版的（用户 12/26 23:34：v6.4.0 把以前每个版本的更新都带进去了）。以前的在各自的发布和官网「更新日志」里，写新版本时整段换掉、不往下加
       - name: 核对发布说明只有这一版的
         run: |
@@ -119,7 +120,7 @@ jobs:
           sh tools/hot.sh "$B" 0 "正式版原样"
           node tools/sign.mjs dist-hot/SHA256SUMS
           printf '正式版原样\n\n只给 v%s 的路由器，后台退回补丁时用。\n' "$B" > dist-hot/notes.md
-          gh release create "hot-$B-0" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease $([ "$DRAFT" = true ] && echo --draft) --title "热补丁 hot-$B-0（正式版原样）" --notes-file dist-hot/notes.md
+          gh release create "hot-$B-0" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease $([ "$DRAFT" = true ] && echo --draft) --title "v$B 正式版原样（退回补丁用）" --notes-file dist-hot/notes.md
       # #115 多线路下载（用户 11/29）：发完让官网先拿一次这个版本的安装包和 V0，存进官网自己的存储（R2）。
       # 第一个用户不用等官网去 GitHub 拿；GitHub 挂了也能下。没拿到不要紧（用户第一次下载时官网会再拿）
       # 存草稿时跳过：草稿没有公开的网址，零点公开以后再存

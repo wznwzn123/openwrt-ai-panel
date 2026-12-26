@@ -11,6 +11,7 @@
 //   后台「兼容性」「补丁」和官网兼容情况页按型号合计；关了兼容上报的不算进型号（托管版也不用安装时报的型号）
 // 存：hr:<版本>-<编号> 每个补丁的推送记录；hp:<s:专属网址编号 | i:随机编号> 按台固定；m:hbp 尝鲜路由器最近打开面板的时间
 import { scrub } from './compat.js';
+import { hotVer, hotOne } from './hotver.js';
 
 const DAY = 86400e3, HOUR = 3600e3, GAP = 6 * HOUR, IDLE = 4 * DAY;
 export const HR_STAGE = { beta: '尝鲜', p10: '10%', p50: '50%', all: '全部', paused: '已暂停', back: '已退回', sup: '已被取代' };
@@ -89,7 +90,7 @@ export function installHotRo(Hub) {
 			if (newest != null) for (const n of ns) {
 				const r = recs[n];
 				if (n >= newest || !['beta', 'p10', 'p50', 'paused'].includes(r.stage)) continue;
-				r.prev = r.stage; r.stage = 'sup'; r.by = newest; r.at = now; say(r, '有了 V' + newest + ' 不再往下推', now);
+				r.prev = r.stage; r.stage = 'sup'; r.by = newest; r.at = now; say(r, '有了 ' + hotOne(base, newest) + ' 不再往下推', now);
 				await this._hrPut('hr:' + base + '-' + n, r);
 			}
 			if (first) await this.setMeta('hrInit', now);
@@ -190,7 +191,7 @@ export function installHotRo(Hub) {
 			if (kind === 'u') { const us = r.fails.filter((x) => x.kind === 'u'); if (us.length > 20) { const cut = new Set(us.slice(0, us.length - 20)); r.fails = r.fails.filter((x) => !cut.has(x)); } }
 			await this._hrPut(k, r);
 			if (paused) {
-				const t = '热补丁 v' + base + ' V' + n + ' 已自动暂停';
+				const t = '热补丁 v' + hotVer(base, n) + ' 已自动暂停';
 				try { await this.admPush({ title: '⏸ ' + t, body: '有路由器装失败：' + err, tag: 'hot-' + base + '-' + n, url: '/admin/#/hot' }); } catch (e) {}
 				try { await this.notifyAdmin(t, `有一台${kind === 'h' ? '托管版' : '尝鲜的自建版'}路由器装失败了：${err}\n\n装失败的已经自动退回原来的，上网不受影响。还没装的先不推了。\n到管理后台「补丁」看原因，没问题点「继续」，有问题点「全部退回」。\n\n管理页：https://${this.env.BASE_DOMAIN}/admin/#/hot`); } catch (e) {}
 				try { await this.alog('hot_pause', base + '-' + n, '装失败自动暂停：' + err, 'system'); } catch (e) {}
@@ -221,7 +222,7 @@ export function installHotRo(Hub) {
 			} else say(r, '尝鲜用户回答：' + (bad.length ? '「' + bad.join('」「') + '」不正常' : '都正常'), now);
 			await this._hrPut(k, r);
 			if (bad.length) {
-				const t = '热补丁 v' + base + ' V' + n + (paused ? ' 已自动暂停' : ' 有尝鲜用户说不正常');
+				const t = '热补丁 v' + hotVer(base, n) + (paused ? ' 已自动暂停' : ' 有尝鲜用户说不正常');
 				try { await this.admPush({ title: (paused ? '⏸ ' : '⚠ ') + t, body: '「' + bad.join('」「') + '」不正常', tag: 'hotchk-' + base + '-' + n, url: '/admin/#/hot' }); } catch (e) {}
 				try { await this.alog('hot_chk', base + '-' + n, '尝鲜用户说不正常：' + bad.join('、') + (paused ? '（自动暂停）' : ''), 'system'); } catch (e) {}
 			}
@@ -280,7 +281,7 @@ export function installHotRo(Hub) {
 			if (r.stage === 'sup' && act !== 'back') {
 				// 取代它的新补丁全部退回了、它又是最新的：能「继续」接着推
 				const newer = list.some((x) => x.n > n && recs[x.n] && recs[x.n].stage !== 'back');
-				if (act !== 'resume' || newer) return { st: 400, error: '已被 V' + r.by + ' 取代：推新的那个' };
+				if (act !== 'resume' || newer) return { st: 400, error: '已被 ' + hotOne(base, r.by) + ' 取代：推新的那个' };
 				r.stage = LIVE.includes(r.prev) ? r.prev : 'p10'; r.at = now; say(r, '继续推送 ' + HR_STAGE[r.stage], now);
 				await this._hrPut(k, r);
 				return { st: 200, ok: true, stage: r.stage };
@@ -303,7 +304,7 @@ export function installHotRo(Hub) {
 				for (const x of list) {
 					const y = recs[x.n];
 					if (!y || x.n < n || y.stage === 'back') continue;
-					y.prev = y.stage; y.stage = 'back'; y.at = now; say(y, '全部退回到 V' + to, now);
+					y.prev = y.stage; y.stage = 'back'; y.at = now; say(y, '全部退回到 ' + hotOne(base, to), now);
 					await this._hrPut('hr:' + base + '-' + x.n, y);
 				}
 				return { st: 200, ok: true, to };

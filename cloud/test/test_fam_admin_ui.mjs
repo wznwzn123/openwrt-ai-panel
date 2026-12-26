@@ -93,8 +93,11 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
 	ok('账号页有「所有设备退出」「改登录邮箱」' + T, await ur.locator('button', { hasText: '所有设备退出' }).isVisible() && await ur.locator('button', { hasText: '改登录邮箱' }).isVisible());
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/famadm-users-${w}.png` });
 	await ur.locator('button', { hasText: '所有设备退出' }).click(); await W(500);
-	await p.locator('[role=dialog]:has(.ask-modal)').locator('textarea').fill('账号被盗'); await p.locator('[role=dialog]:has(.ask-modal)').locator('button', { hasText: '全部退出' }).click(); await W(1200);
-	ok('所有设备退出：路由器上记下踢出时间' + T, !!((await S().get('d:' + R2.sub)).kick || {})[ud]);
+	// 用户 12/27 00:02「后台退出所有设备没有效果」：原因只写 1 个字时窗口直接关掉，请求没发出去，也没有提示
+	const k0 = ((await S().get('d:' + R2.sub)).kick || {})[ud] || 0;
+	await p.locator('[role=dialog]:has(.ask-modal)').locator('textarea').fill('1'); await p.locator('[role=dialog]:has(.ask-modal)').locator('button', { hasText: '全部退出' }).click(); await W(1200);
+	ok('所有设备退出：原因只写 1 个字也执行，路由器上记下踢出时间' + T, (((await S().get('d:' + R2.sub)).kick || {})[ud] || 0) > k0);
+	ok('提示已退出' + T, /已让他所有设备退出/.test(await p.locator('body').textContent()));
 	if (w === 1440) {
 		await ur.locator('button', { hasText: '改登录邮箱' }).click(); await W(500);
 		await p.locator('[role=dialog]:has(.ask-modal)').locator('input').fill('dave2@x.com'); await p.locator('[role=dialog]:has(.ask-modal)').locator('button', { hasText: '下一步' }).click(); await W(600);

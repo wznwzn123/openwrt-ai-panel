@@ -9,6 +9,8 @@ set -e
 cd "$(dirname "$0")/.."
 B=$1; N=$2; NOTES=$3; CHECKS=${4:-}
 case "$B" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "基础版本写成 6.0.0 这样" >&2; exit 1 ;; esac
+# 7.1.2 这种是补丁的写法，不是基础版本：7.1.1 的第 1 个补丁填 7.1.1 和 1（第 42 项）
+sh tools/ver-ok.sh "$B" >&2 || { echo "基础版本填正式版的，例如 7.1.1" >&2; exit 1; }
 case "$N" in ''|*[!0-9]*) echo "编号是数字" >&2; exit 1 ;; esac
 [ -n "$NOTES" ] || { echo "写一句说明" >&2; exit 1; }
 node tools/build-src.mjs --check

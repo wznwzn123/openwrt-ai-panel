@@ -52,7 +52,7 @@ async function acct(u: any, o: 'kick' | 'email' | 'totp_off') {
     email = e.value.trim()
   }
   const v = await ask({ title: o === 'kick' ? '让 ' + u.email + ' 所有设备退出' : o === 'totp_off' ? '关掉 ' + u.email + ' 的两步验证' : '把登录邮箱改成 ' + email, message: o === 'kick' ? '官网要重新登录（新设备要收邮箱验证码），各台路由器面板要从官网重新打开。会发邮件告诉他。' : o === 'totp_off' ? '只在他验证器和备用恢复码都丢了时用。先确认对方是本人（比如用注册邮箱联系过你，并且能说出绑定的路由器）。关掉以后新设备登录只要密码和邮箱验证码，会发邮件告诉他。' : '确认修改？', input: { label: '原因（会写进操作记录和发给他的邮件）', required: '要写一句原因', multiline: true, maxlength: 200 }, confirmText: o === 'kick' ? '全部退出' : '改邮箱', danger: true })
-  if (!v || v.value.trim().length < 2) return
+  if (!v) return
   try { await post(`famuser/${u.uid}/${o}`, { why: v.value, email }); pushToast(o === 'kick' ? '已让他所有设备退出，已发邮件' : o === 'totp_off' ? '两步验证已关掉，已发邮件' : '登录邮箱改好了，已发邮件到新旧两个邮箱'); load() } catch (e) { toastError(e, '没成功') }
 }
 const devs = (u: any) => (u.devs.length ? u.devs.map((x: any) => x.name + (x.gone ? '（已删除）' : '')).join('、') : '没有绑定路由器')

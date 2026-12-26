@@ -208,7 +208,7 @@
   // 修复补丁（热补丁）：版本号后面的 V 编号，新的在前，自动静默安装
   function hotHtml(r) {
     if (!r.hot || !r.hot.length) return '';
-    return '<section class="cl-g cl-hot"><h3>修复补丁</h3><ul>' + r.hot.map((h) => '<li><b>' + esc(r.v + ' V' + h.n) + '</b>' + (h.at ? ' <span class="cl-hat">' + md(h.at) + '</span>' : '') + (h.items.length ? '<span class="cl-hi">' + h.items.map(rich).join('<br>') + '</span>' : '') + '</li>').join('') + '</ul></section>';
+    return '<section class="cl-g cl-hot"><h3>修复补丁</h3><ul>' + r.hot.map((h) => '<li><b>' + esc(h.v || r.v + ' V' + h.n) + '</b>' + (h.at ? ' <span class="cl-hat">' + md(h.at) + '</span>' : '') + (h.items.length ? '<span class="cl-hi">' + h.items.map(rich).join('<br>') + '</span>' : '') + '</li>').join('') + '</ul></section>';
   }
   const keep = (r) => filter === 'all' || !!r[filter];
   function applyFilter() {

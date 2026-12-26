@@ -13,6 +13,7 @@ import { ask } from '@/composables/ask'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, day } from '@/utils/fmt'
+import { hotVer } from '@/utils/hotver'
 
 /* 6.0 第 57–60 项：兼容情况。同一个问题（功能 + 原因）合并成一条，按型号列出影响多少台；终端里的安装失败上报一起归类。
    标「在 vX 修好了」：报过的路由器下次上报时推送到手机；安装失败的给认得出账号的人发邮件。
@@ -47,7 +48,7 @@ const hit = (g: any) => { const k = q.value.trim().toLowerCase(); return !k || [
 const done = (g: any) => !!g.fixed && !g.fixed.re
 const isBug = (g: any) => g.f === 'bug'
 const shown = computed(() => list.value.filter((g) => (f.value === 'fixed' ? done(g) : !done(g) && (f.value === 'bug') === isBug(g)) && hit(g)))
-const vt = (v: string, h?: number) => 'v' + v + (h ? ' V' + h : '')
+const vt = (v: string, h?: number) => 'v' + hotVer(v, h)
 const hShown = computed(() => { const k = q.value.trim().toLowerCase(); return hot.value.filter((m) => !k || m.model.toLowerCase().includes(k)) })
 const res = (x: any) => [x.ok ? '装好 ' + x.ok : '', x.fail ? '装失败 ' + x.fail : '', x.back ? '退回 ' + x.back : ''].filter(Boolean).join(' · ')
 async function load() {
@@ -56,7 +57,7 @@ async function load() {
 async function fix(g: any) {
   const re = g.fixed && g.fixed.re
   const tip = g.src === 'install' ? '会给认得出账号的人发邮件 让他重新运行安装命令。' : '报过的路由器下次上报时推送「更新到这个版本就好」。补丁修好的只推给申请了尝鲜的。'
-  const v = await ask({ title: (re ? '重新标修好：' : '标为修好了：') + g.title, message: `「${g.why}」影响 ${g.n} 台。${re ? vt(g.fixed.ver, g.fixed.hot) + ' 上还有人报 要写更新的版本。' : ''}${tip}`, input: { label: g.src === 'install' ? '修好的版本（比如 6.0.3）' : '修好的版本（6.0.3 或补丁 6.0.2 V4）', placeholder: g.src === 'install' ? '6.0.3' : '6.0.2 V4', required: '要写版本号' }, confirmText: '下一步' })
+  const v = await ask({ title: (re ? '重新标修好：' : '标为修好了：') + g.title, message: `「${g.why}」影响 ${g.n} 台。${re ? vt(g.fixed.ver, g.fixed.hot) + ' 上还有人报 要写更新的版本。' : ''}${tip}`, input: { label: g.src === 'install' ? '修好的版本（比如 6.0.3）' : '修好的版本（7.2.0 或补丁 7.1.2）', placeholder: g.src === 'install' ? '6.0.3' : '7.1.2', required: '要写版本号' }, confirmText: '下一步' })
   if (!v) return
   const n = await ask({ title: '一句话说明（会写进推送 / 邮件，选填）', input: { label: '说明', placeholder: '比如：压缩闪存剩 22 MB 就能装', maxlength: 200 }, confirmText: '标为修好了' })
   if (n === null || n === undefined) return

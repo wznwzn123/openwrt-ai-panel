@@ -74,11 +74,30 @@ try {
 	{
 		const src = fs.readFileSync('../src/bin/cmcp-watchdog', 'utf8'), fn = /\ncloud_beat\(\) \{\n[\s\S]*?\n\}\n/.exec(src)[0].replaceAll('/proc/uptime', E + '/up').replaceAll('/usr/sbin/cmcp-files', '/nonexist'); const W = E + '/w'; fs.mkdirSync(W); fs.writeFileSync(E + '/up', '99.1 1');
 		fs.writeFileSync(E + '/cloud.conf', 'URL=http://x\nRKEY=k\nTKEY=t\n'); await P('layout_set', { l: { hide: ['fb'] } }, k('a')); await P('layout_set', { l: { hide: ['fb'] } }, k('b'));
-		fs.writeFileSync(W + '/run', `#!/bin/sh\nD=${E}; t=1000; BEAT_T=0; WAN=ok NET=ok DNS=ok TUN=ok PANEL=ok CLASH=ok\nmemavail() { echo 1; }; esc() { :; }; uci() { :; }; ann_sync() { :; }\njsonfilter() { [ "$1" = -s ] && return; case "$2" in @.lyr) sed -n 's/.*"lyr":"\\([^"]*\\)".*/\\1/p' ;; esac; }\ncurl() { while [ $# -gt 0 ]; do [ "$1" = -d ] && echo "$2" > ${W}/sent; shift; done; cat ${W}/reply; }\n${fn}\ncloud_beat; wait\n`);
+		fs.writeFileSync(W + '/run', `#!/bin/sh\nD=${E}; t=1000; BEAT_T=0; WAN=ok NET=ok DNS=ok TUN=ok PANEL=ok CLASH=ok\nmemavail() { echo 1; }; esc() { :; }; uci() { :; }; ann_sync() { :; }\njsonfilter() { [ "$1" = -s ] && return; case "$2" in @.lyr) sed -n 's/.*"lyr":"\\([^"]*\\)".*/\\1/p' ;; @.famc) sed -n 's/.*"famc":"\\([^"]*\\)".*/\\1/p' ;; esac; }\ncurl() { while [ $# -gt 0 ]; do [ "$1" = -d ] && echo "$2" > ${W}/sent; shift; done; cat ${W}/reply; }\n${fn}\ncloud_beat; wait\n`);
 		fs.writeFileSync(W + '/mcp', `#!/bin/sh\necho x >> ${W}/n\n${UC} ${JSON.stringify(MCP)}\n`, { mode: 0o755 }); const run = (rep) => { fs.writeFileSync(W + '/reply', JSON.stringify(rep)); execFileSync('sh', [W + '/run'], { env: { ...env, WD_MCP: W + '/mcp', WD_LYD: W + '/lyd', WD_POPEN: E + '/popen' } }); return JSON.parse(fs.readFileSync(W + '/sent', 'utf8')); }, n = () => { try { return fs.readFileSync(W + '/n', 'utf8').split('\n').length - 1; } catch (e) { return 0; } };
 		r = run({ ok: true }); ok('心跳：报哪几个人改过，是正常的 JSON', r.ly.split(',').sort().join() === [A, B].sort().join() && r.lyd === '' && r.fc === -1, r); ok('没有指令：什么都不做', n() === 0);
 		run({ ok: true, lyr: 'abcde23456:' + B }); ok('收到恢复：只删那个人的', n() === 1 && !rd().u[B] && !!rd().u[A], rd()); r = run({ ok: true, lyr: 'abcde23456:' + A }); ok('同一个编号不做第二次，报做完的编号', n() === 1 && r.lyd === 'abcde23456' && r.ly === A && !!rd().u[A], r);
 		run({ ok: true, lyr: 'x;reboot' }); run({ ok: true, lyr: '' }); ok('指令不完整：不做', n() === 1, n());
+		// 后台「所有设备退出」（用户 12/27）：famc 只做一次；没拿到官网的名单不算做完，下次再来；退掉的手机、小组件、开放 API 密钥都清掉
+		{
+			const http = await import('http'), J = (f, o) => fs.writeFileSync(E + '/' + f, JSON.stringify(o)), RJ = (f) => JSON.parse(fs.readFileSync(E + '/' + f, 'utf8')), now = Date.now(), T0 = Math.floor(now / 1000), old = now - 3600e3;
+			const keep = fs.readFileSync(E + '/devices.json', 'utf8'), hc = fs.readFileSync(E + '/hub.conf', 'utf8'), ks = (o) => Object.keys(o).sort().join();
+			const D = (uid, sat, via) => ({ s: 'x'.repeat(32), name: 'n', at: T0 - 3600, via: via || '官网账号', ...(uid ? { uid, sat } : {}) });
+			const seed = () => { J('devices.json', { aaaaaaaa: D(A, old), newaaaaa: D(A, now + 5000), bbbbbbbb: D(B, old), lanlanla: D('', 0, '路由器后台密码（局域网）'), emergemm: D('', 0, '路由器终端的应急登录码') });
+				J('widget.json', { w1111111: { s: 'x', uid: A, at: T0 - 3600 }, w2222222: { s: 'x', uid: B, at: T0 - 3600 } }); J('api.json', { k111111111: { h: 'x', name: 'a', uid: A, at: T0 - 3600 }, k222222222: { h: 'x', name: 'b', uid: A, at: T0 + 60 } }); };
+			let kick = { [B]: now }, up = false; const sv = http.createServer((q, s) => { if (!up) { s.statusCode = 502; return s.end('x'); } s.end(JSON.stringify({ ok: true, owner: A, pv: 3, subs: { [B]: { ok: true, perms: [] } }, kick })); }); await new Promise((z) => sv.listen(0, '127.0.0.1', z));
+			fs.writeFileSync(E + '/hub.conf', 'HUB=http://127.0.0.1:' + sv.address().port + '\nSUB=abcdefgh\nRKEY=' + 'r'.repeat(32) + '\n'); fs.rmSync(FAM, { force: true });
+			// 官网是这个进程开的：看门狗要用异步跑，不然互相等
+			const { execFile } = await import('child_process'), go = async (rep) => { fs.writeFileSync(W + '/reply', JSON.stringify(rep)); await new Promise((z) => execFile('sh', [W + '/run'], { env: { ...env, WD_MCP: W + '/mcp', WD_LYD: W + '/lyd', WD_FMD: W + '/fmd', WD_POPEN: E + '/popen' } }, z)); return JSON.parse(fs.readFileSync(W + '/sent', 'utf8')); };
+			seed(); let n0 = n(), r = await go({ ok: true, famc: 'kick222222:0' }); ok('连不上官网：不清、不算做完', n() === n0 + 1 && ks(RJ('devices.json')).split(',').length === 5 && !fs.existsSync(W + '/fmd'), ks(RJ('devices.json')));
+			up = true; await go({ ok: true, famc: 'kick222222:0' }); ok('退家人：只清他的手机和小组件，家里登录的不动', ks(RJ('devices.json')) === ['aaaaaaaa', 'newaaaaa', 'lanlanla', 'emergemm'].sort().join() && ks(RJ('widget.json')) === 'w1111111' && ks(RJ('api.json')).split(',').length === 2, ks(RJ('devices.json')));
+			n0 = n(); r = await go({ ok: true, famc: 'kick222222:0' }); ok('同一个编号不做第二次，报做完的编号', n() === n0 && r.fmd === 'kick222222', r);
+			kick = { [A]: now, [B]: now }; await go({ ok: true, famc: 'kick333333:1' }); ok('退主账号：退出之前的手机、家里登录的、小组件、密钥都清掉，退出以后重新登录的留着', ks(RJ('devices.json')) === 'newaaaaa' && ks(RJ('widget.json')) === '' && ks(RJ('api.json')) === 'k222222222', [ks(RJ('devices.json')), ks(RJ('widget.json')), ks(RJ('api.json'))]);
+			n0 = n(); await go({ ok: true, famc: 'x' }); await go({ ok: true, famc: '' }); ok('famc 不完整：不做', n() === n0);
+			sv.close(); fs.writeFileSync(E + '/devices.json', keep); fs.writeFileSync(E + '/hub.conf', hc); for (const f of ['widget.json', 'api.json']) fs.rmSync(E + '/' + f, { force: true }); fam();
+			ok('网页请求调不到', (await call(TOKEN, { method: 'fam_kick', client: 'panel', dev: k('b') })).err);
+		}
 	}
 	// 面板里的卡片跟这里是同一套
 	const js = fs.readFileSync('../src/panel/30-core.js', 'utf8'), uc = fs.readFileSync('../src/mcp/52-layout.uc', 'utf8'), g = (s, k) => (new RegExp(k + " = (\\[[^\\]]*\\])").exec(s) || [])[1]; ok('卡片编号跟面板一致', g(js, 'LY_M') === g(uc, 'LAY_M') && g(js, 'LY_H') === g(uc, 'LAY_H') && !!g(uc, 'LAY_H'));

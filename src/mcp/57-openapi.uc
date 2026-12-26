@@ -447,6 +447,26 @@ P.device_remove = function(a) {
 	if (a?.all_others && ROLE == 'owner' && length(keys(oa_read()))) oa_write({});
 	return r;
 };
+// 后台「所有设备退出」（用户 12/27 00:02 说没有效果）：退出了的手机、它加的桌面小组件、建的开放 API 密钥马上清掉，「已登录的设备」里也就没有了。
+// 以前要等那台手机下次打开面板才核对，小组件一直能用。lan = 退的是主账号：没有官网账号的手机（路由器密码、原版后台、应急登录码进来的）一起退
+function fam_kick_run(lan) {
+	if (!is_hosted()) return { ok: true, n: 0 };
+	fam_fetch(true);
+	let v = fam_read();
+	if (!v || v.age > 30) return { ok: false };
+	// 官网记的是毫秒；这几样按路由器自己的时间记（手机钥匙的 sat 是官网给的毫秒）
+	let out = (uid, ms) => { let k = +(v.kick?.[uid] ?? 0); return k > 0 && ms <= k; };
+	let d = devs_read(), n = 0;
+	for (let id in keys(d)) if (type(d[id]) != 'object' || (d[id].uid ? out(d[id].uid, +(d[id].sat ?? 0)) : lan)) { delete d[id]; n++; }
+	if (n) { devs_write(d); luci_key_new(); }
+	let w = wd_read(), wn = 0;
+	for (let id in keys(w)) if (w[id].uid ? out(w[id].uid, (+(w[id].at ?? 0)) * 1000) : lan) { delete w[id]; wn++; }
+	if (wn) cmcp_writej(WD_F, w);
+	let ks = oa_read(), an = 0;
+	for (let id in keys(ks)) if (ks[id].uid ? out(ks[id].uid, (+(ks[id].at ?? 0)) * 1000) : lan) { delete ks[id]; an++; }
+	if (an) oa_write(ks);
+	return { ok: true, n: n + wn + an };
+}
 // 面板要不要定时问「有没有等允许的请求」：有能操作的密钥就要（纯面板版、AI 完全放开时原来不问）
 function oa_ctl_on() { let ks = oa_read(); for (let i in ks) if (ks[i].ctl) return true; return false; }
 const OA_ASKS0 = P.ai_asks;

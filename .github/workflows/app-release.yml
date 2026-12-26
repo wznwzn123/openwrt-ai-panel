@@ -39,6 +39,7 @@ jobs:
           if [ -n "$MAX" ] && { [ "$MAX" = "$V" ] || [ "$(printf '%s\n%s\n' "$MAX" "$V" | sort -V | tail -1)" != "$V" ]; }; then
             echo "::error::v$V 不比已经发过的 $MAX 大：版本号接着往上数"; exit 1
           fi
+          W=$(sh tools/ver-ok.sh "$V") || { echo "::error::$W"; exit 1; }
           test -s tools/app-notes.md && grep -q '^## 这个版本的更新' tools/app-notes.md || { echo "::error::tools/app-notes.md 要有「## 这个版本的更新」和下面的改动"; exit 1; }
           echo "tag=app-v$V" >> "$GITHUB_OUTPUT"
           echo "version=v$V" >> "$GITHUB_OUTPUT"

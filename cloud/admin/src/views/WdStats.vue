@@ -12,6 +12,7 @@ import { get, post } from '@/api'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, day } from '@/utils/fmt'
+import { hotVer } from '@/utils/hotver'
 
 /* 看门狗统计（用户 11/30 16:33「后台再加一个统计看门狗报告的各种类型问题，要详细」；16:36「还能点进去查看是哪个路由器报错」）
    按类型：次数、几台、还没好的、持续多久、最近一次；点开看原因、版本、型号、每一台，再点一台打开它的「详细信息」。
@@ -35,7 +36,7 @@ function dur(ms: number) {
   if (s < 86400) return (s / 3600).toFixed(1).replace(/\.0$/, '') + ' 小时'
   return (s / 86400).toFixed(1).replace(/\.0$/, '') + ' 天'
 }
-const vt = (v: string, h?: number) => (v ? 'v' + v + (h ? ' V' + h : '') : '版本未知')
+const vt = (v: string, h?: number) => (v ? 'v' + hotVer(v, h) : '版本未知')
 const kinds = (p: any) => Object.entries(p.k as Record<string, number>).sort((a, b) => b[1] - a[1]).map(([k, n]) => (TN.value[k] || k) + (n > 1 ? ' × ' + n : '')).join('、')
 async function load() {
   loading.value = true

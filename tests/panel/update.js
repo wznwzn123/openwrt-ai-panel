@@ -110,6 +110,31 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('没有更新的补丁：直接写「已经是最新版」', /^v[0-9.]+ V2 · 已是最新版$/.test(await p3.textContent('#updState')), await p3.textContent('#updState'));
 		await p3.close(); U.hot = 0; U.hotn = undefined;
 	}
+	// 第 42 项（用户 12/26 23:29）：7.1.1 起补丁写成版本号最后一位，不写 V 几：状态、弹窗、装好、装失败、下个正式版
+	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
+		const T = `（7.1.1 ${w}${dark ? ' 深色' : ''}）`, k = w + (dark ? '-dark' : '');
+		Object.assign(U, { cur: '7.1.1', latest: '7.1.1', hot: 0, hotn: 1, seen: '' });
+		const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light', storageState: await ctx.storageState() });
+		const p = await c.newPage(); p.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
+		const st = () => p.textContent('#updState'), md = async () => (await p.textContent('.modal')).replace(/\s+/g, ' ');
+		await p.goto('http://localhost:8183/panel/?p=more'); await W(2500);
+		ok('没有补丁：v7.1.1 · 已是最新版' + T, (await st()) === 'v7.1.1 · 已是最新版', await st());
+		await p.click('[data-t="update"]'); await W(900);
+		ok('正在安装：v7.1.1 · 正在安装 v7.1.2…' + T, (await st()) === 'v7.1.1 · 正在安装 v7.1.2…', await st());
+		ok('弹窗：当前版本 v7.1.1，最新版本 正在安装 v7.1.2…，没有「修复补丁」和 V 几' + T, /当前版本v7\.1\.1/.test((await md()).replace(/ /g, '')) && /最新版本正在安装v7\.1\.2…/.test((await md()).replace(/ /g, '')) && !/修复补丁|V\d|已是最新/.test(await md()), await md());
+		await p.screenshot({ path: path.join(__dirname, 'shots', `update-711-ing-${k}.png`) });
+		U.hot = 1; await W(5000);
+		ok('装好：v7.1.2 · 已是最新版，弹窗两行都是 v7.1.2' + T, (await st()) === 'v7.1.2 · 已是最新版' && (await p.textContent('[data-hotcur]')) === 'v7.1.2' && (await p.textContent('[data-hotkv]')) === 'v7.1.2', (await st()) + ' ' + (await md()));
+		await p.reload(); await W(2500); await p.click('[data-t="update"]'); await W(900);
+		ok('再打开：当前、最新都是 v7.1.2，已是最新版' + T, /当前版本v7\.1\.2最新版本v7\.1\.2.*已是最新版/.test((await md()).replace(/ /g, '')) && !/V\d/.test(await md()), await md());
+		ok('不横向滚动' + T, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+		await p.screenshot({ path: path.join(__dirname, 'shots', `update-711-done-${k}.png`) });
+		// 有新的正式版：当前写 v7.1.2
+		U.latest = '7.2.0'; await p.reload(); await W(3500);
+		ok('有新正式版：当前 v7.1.2' + T, /有新版本 v7\.2\.0（当前 v7\.1\.2）/.test(await st()) && /当前 v7\.1\.2/.test(await p.textContent('.modal[data-upd]').catch(() => '')), (await st()) + ' ' + (await p.textContent('.modal[data-upd]').catch(() => '无弹窗')).slice(0, 80));
+		await c.close();
+	}
+	Object.assign(U, { cur: '1.4.0', latest: '1.4.0', hot: 0, hotn: undefined });
 	// 6.0 第 86 项：强制更新夜里自动装（默认开，关掉要确认）
 	ok('检查更新里有「强制更新自动安装」开关，默认开', /强制更新自动安装/.test(await page.textContent('.modal')) && await page.isChecked('.modal [data-au]'));
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'update-05-auto.png') });

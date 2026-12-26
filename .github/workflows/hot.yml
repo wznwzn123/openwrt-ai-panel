@@ -10,7 +10,7 @@ on:
         description: 给哪个版本（例如 6.0.0）
         required: true
       n:
-        description: 第几个补丁（比这个版本上一个补丁大，从 1 开始；0 = 正式版原样，发版时自动发，没发成才在这里补）
+        description: 第几个补丁（比这个版本上一个补丁大，从 1 开始；7.1.1 的第 1 个用户看到的是 v7.1.2；0 = 正式版原样，发版时自动发，没发成才在这里补）
         required: true
       notes:
         description: 一句话说明（会记在用户的「通知」里）
@@ -48,11 +48,13 @@ jobs:
         run: |
           TAG="hot-$BASE-$N"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG 已经发过了，编号要换一个更大的"; exit 1; fi
+          # 标题写给人看的版本：7.1.1 的第 1 个补丁写 v7.1.2（第 42 项）；标签照旧 hot-7.1.1-1
+          TITLE="v$(node --input-type=module -e 'import { hotVer } from "./cloud/hotver.js"; process.stdout.write(hotVer(process.argv[1], process.argv[2]))' "$BASE" "$N")"
           printf '%s\n\n' "$NOTES" > dist-hot/notes.md
           # #109：带了尝鲜要点就在说明第三行写一行，后台「补丁」页据此列出要点（路由器用的是补丁包里签过名的 hot.json）
           node -e 'const h=require("./dist-hot/hot.json");if(h.checks&&h.checks.length)process.stdout.write("尝鲜要点："+h.checks.map((x)=>x.t).join("；")+"\n\n")' >> dist-hot/notes.md
           printf '只给 v%s 的路由器，自动静默安装。\n' "$BASE" >> dist-hot/notes.md
-          gh release create "$TAG" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "热补丁 $TAG" --notes-file dist-hot/notes.md
+          gh release create "$TAG" dist-hot/hot.tar.gz dist-hot/SHA256SUMS dist-hot/SHA256SUMS.sig2 --target "$GITHUB_SHA" --prerelease --title "$TITLE" --notes-file dist-hot/notes.md
       # #115（用户 11/29）：发完让官网先拿一次，存进官网自己的存储；没拿到不要紧（路由器第一次下载时官网会再拿）
       - name: 官网先存一份
         continue-on-error: true

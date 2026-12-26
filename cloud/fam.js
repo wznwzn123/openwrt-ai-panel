@@ -418,7 +418,7 @@ export function installFam(Hub) {
 			if (!u) return { st: 404, error: '账号不存在' };
 			await this.dropSessions(u, null); u.trust = [];
 			await this.ctx.storage.put('u:' + uid, u);
-			for (const x of u.devs || []) { const d = await this.ctx.storage.get('d:' + x.sub); if (d) { this.famKick(d, uid); await this.famSave(d); } }
+			for (const x of u.devs || []) { const d = await this.ctx.storage.get('d:' + x.sub); if (d) { this.famKick(d, uid); await this.famSave(d); try { await this.watch(x.sub).addKick(rnd(10), this.famOf(d).owner === uid); } catch (e) {} } }
 			await this.mail(u.email, '你的账号已在所有设备上退出', `<p>开发者应你的要求（或者为了账号安全），让你的账号在所有设备上退出了：官网要重新登录（新设备要收邮箱验证码），路由器面板要从官网重新打开。原因：${esc(why)}</p>`);
 			await this.alog('fam-kick', u.email, '所有设备退出：' + why);
 			return { st: 200, ok: true };
@@ -528,7 +528,7 @@ export async function famAdmin(a, H, body, m) {
 	if (m === 'GET' && !a[2]) { const r = await H.famMembers(sub, true); return r ? J({ ok: true, ...r }) : J({ error: '路由器不存在' }, 404); }
 	if (m !== 'POST') return null;
 	const b = (await body()) || {}, why = String(b.why || '').trim().slice(0, 200);
-	if (why.length < 2) return J({ error: '要写一句原因' }, 400);
+	if (!why) return J({ error: '要写一句原因' }, 400);
 	const out = (r) => { const { st, ...rest } = r; return J(rest, st || 200); };
 	if (a[2] === 'owner') return out(await H.famAdminOwner(sub, { target: String(b.target || ''), email: String(b.email || ''), dropOld: !!b.dropOld }, why));
 	if (a[2] === 'sub') return out(await H.famAdminSub(sub, { target: String(b.target || ''), remove: !!b.remove, perms: b.perms, off: b.off, subExp: b.subExp }, why));
@@ -538,7 +538,7 @@ export async function famAdmin(a, H, body, m) {
 export async function famAdminUser(a, H, body, m) {
 	if (a[0] !== 'famuser' || m !== 'POST' || !UID_RE.test(a[1] || '')) return null;
 	const b = (await body()) || {}, why = String(b.why || '').trim().slice(0, 200);
-	if (why.length < 2) return J({ error: '要写一句原因' }, 400);
+	if (!why) return J({ error: '要写一句原因' }, 400);
 	const out = (r) => { const { st, ...rest } = r; return J(rest, st || 200); };
 	if (a[2] === 'kick') return out(await H.famAdminKick(a[1], why));
 	if (a[2] === 'email') return out(await H.famAdminEmail(a[1], String(b.email || ''), why));

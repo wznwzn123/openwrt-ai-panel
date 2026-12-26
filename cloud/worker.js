@@ -308,6 +308,9 @@ export class Watch extends DurableObject {
 	async setCmd(cmd) { const c = await this.getCfg(); if (!c) return; if (cmd) c.cmd = cmd; else delete c.cmd; await this.ctx.storage.put('cfg', c); }
 	// 6.7 恢复默认布局：好几个人先后点的合成一次（换个编号），路由器做完报这个编号
 	async addLay(id, uids) { const c = await this.getCfg(); if (!c) return; const now = Date.now(), old = c.lyr && now - c.lyr.at < 20 * 60e3 ? c.lyr.uids : []; c.lyr = { id, uids: [...new Set([...old, ...uids])].slice(0, 12), at: now }; await this.ctx.storage.put('cfg', c); }
+	// 后台点了「所有设备退出」（用户 12/27）：心跳回复里带上 famc，路由器马上清掉退出了的手机，不等手机下次打开面板才核对。
+	// lan = 退的是主账号：没有官网账号的手机（家里用路由器密码、应急登录码进来的）一起退。做完报编号（fmd）；7 天没上线作废（手机打开时照样会核对）
+	async addKick(id, lan) { const c = await this.getCfg(); if (!c) return; const o = c.famc && Date.now() - c.famc.at < 7 * 86400e3 ? c.famc.lan : 0; c.famc = { id, lan: lan || o ? 1 : 0, at: Date.now() }; await this.ctx.storage.put('cfg', c); }
 	// 后台把这台路由器固定在某个补丁（按台退回）：下一次心跳回复里带上 hotc，路由器马上问一次补丁（用户 11/28）
 	async setHotc() { const c = await this.getCfg(); if (!c) return; c.hotc = Date.now(); await this.ctx.storage.put('cfg', c); }
 	async setOff(off) { const c = await this.getCfg(); if (!c) return; c.off = !!off; await this.ctx.storage.put('cfg', c); }
@@ -518,6 +521,8 @@ export class Watch extends DurableObject {
 			if (c && c.cmd) { if (now - (c.cmd.at || 0) > (c.cmd.to === 'repair' ? 20 * 60e3 : 86400e3)) await this.setCmd(null); else out = { ...(out || {}), cmd: { id: c.cmd.id, to: c.cmd.to } }; }
 			// 恢复默认布局：路由器报了这个编号（做完了）就不再带；20 分钟没送到作废
 			if (c && c.lyr) { if ((rep && rep.lyd === c.lyr.id) || now - (c.lyr.at || 0) > 20 * 60e3) { delete c.lyr; await this.ctx.storage.put('cfg', c); } else out = { ...(out || {}), lyr: c.lyr.id + ':' + c.lyr.uids.join(',') }; }
+			// 所有设备退出：路由器报了这个编号（清完了）就不再带
+			if (c && c.famc) { if ((rep && rep.fmd === c.famc.id) || now - (c.famc.at || 0) > 7 * 86400e3) { delete c.famc; await this.ctx.storage.put('cfg', c); } else out = { ...(out || {}), famc: c.famc.id + ':' + c.famc.lan }; }
 			// 按台退回补丁：只带一次（路由器没收到的话，6 小时一次的定时检查也会装）
 			if (c && c.hotc) { delete c.hotc; await this.ctx.storage.put('cfg', c); out = { ...(out || {}), hotc: 1 }; }
 		}
@@ -701,8 +706,8 @@ export class Watch extends DurableObject {
 // po（最后有人用手机面板的时间）、hot（修复补丁编号）变了也要交过去：后台列表要用（用户 11/28）
 // px（装着的代理插件，6.0.1 V4 起报）变了也交过去（后台排查用，用户 11/28 18:12）
 // fc（面板程序文件被改过几个）、rp（官网让修复面板的那次做到哪了）变了也交过去（12/06 修复面板）
-// ly（谁改过面板布局）、lyd（恢复默认布局做完的编号）也一样（6.7）
-const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp', 'ly', 'lyd'];
+// ly（谁改过面板布局）、lyd（恢复默认布局做完的编号）、fmd（所有设备退出清完的编号）也一样（6.7）
+const BEAT_KEYS = ['wan', 'net', 'dns', 'dnsw', 'tun', 'panel', 'clash', 'tcause', 'ver', 'ed', 'lan', 'po', 'hot', 'px', 'fc', 'rp', 'ly', 'lyd', 'fmd'];
 export const beatSig = (rep) => JSON.stringify(BEAT_KEYS.map((k) => (rep && rep[k] != null ? rep[k] : null)));
 async function beatRoute(req, env, u, who, key) {
 	if (who !== 'r' && who !== 't') return J({ error: 'not found' }, 404);
@@ -728,11 +733,11 @@ async function beatRoute(req, env, u, who, key) {
 	}
 	const r = await w.beatIn(who, key, rep);
 	if (r === 'off') return J({ error: 'not found' }, 404);
-	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc || r.lyr))) return J({ error: 'bad key' }, 403);
+	if (r !== 'ok' && !(r && (r.probe || r.cmd || r.hotc || r.lyr || r.famc))) return J({ error: 'bad key' }, 403);
 	// 钥匙核对过了、轮到探测隧道：在这里（Durable Object 外面）探，结果交回去判断
 	if (r.probe) { const code = await probeFetch(r.probe, r.at); try { await w.probeIn(r.at, code); } catch (e) {} }
 	if (cache) { try { await cache.put(ck, new Response(JSON.stringify({ at: Date.now(), sig, kh }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) { why += ',puterr:' + String(e && e.message || e).slice(0, 80); } }
-	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(r && r.lyr ? { lyr: r.lyr } : {}), ...(await annv(env)) });
+	return J({ ok: true, m: 0, why, ...(r && r.cmd ? { cmd: r.cmd } : {}), ...(r && r.hotc ? { hotc: 1 } : {}), ...(r && r.lyr ? { lyr: r.lyr } : {}), ...(r && r.famc ? { famc: r.famc } : {}), ...(await annv(env)) });
 }
 // 心跳回复里带上公告版本号（用户 11/27：后台发出、修改公告，所有路由器 1–2 分钟内收到）；读不到就不带
 async function annv(env) { try { const v = await annVer(env); return v == null ? {} : { annv: v }; } catch (e) { return {}; } }

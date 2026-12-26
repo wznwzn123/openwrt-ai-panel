@@ -30,6 +30,7 @@ import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
 import { installOpenStats } from './openstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
+import { hotVer, hotOne, hotNew, hotOf } from './hotver.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
 import { SPLIT_APPS, SPLIT_V } from './split-data.js';
@@ -1566,7 +1567,9 @@ export class Hub extends DurableObject {
 		const days = Math.max(0, Math.min(365, Math.round(+b.days || 0)));
 		// 6.0：只发给某些路由器：ed = h 托管版 / s 自建版 / 空 = 都发；vmin、vmax = 面板版本范围（含两头，可以只填一个）
 		const ed = b.ed === 'h' || b.ed === 's' ? b.ed : '', vok = (v) => v === '' || /^\d{1,3}(\.\d{1,3}){0,2}(\.\d{1,4})?$/.test(v);
-		const vmin = String(b.vmin || '').trim(), vmax = String(b.vmax || '').trim();
+		// 7.1.1 起补丁写 7.1.2（第 42 项）：写成三段的换成里面用的四段 7.1.1.1；四段的、更早的不动
+		const vin = (v) => { v = String(v || '').trim(); const o = /^\d+\.\d+\.\d+$/.test(v) && hotNew(v) ? hotOf(v) : null; return o && o.hot ? o.ver + '.' + o.hot : v; };
+		const vmin = vin(b.vmin), vmax = vin(b.vmax);
 		if (!vok(vmin) || !vok(vmax)) return { st: 400, error: '版本写成 6.0 或 5.2.3 这样' };
 		if (vmin && vmax && verCmp(vmin, vmax, vmax.split('.').length > 3 ? 4 : 3) > 0) return { st: 400, error: '版本范围前面的要比后面的小' };
 		// 定时发布（5.0）：到时间才出现在面板里；路由器按发布时间判断要不要推送到手机
@@ -1929,13 +1932,13 @@ export async function hubFetch(req, env) {
 		if (a[0] === 'hot' && /^\d+\.\d+\.\d+-\d{1,4}$/.test(a[1] || '') && a[2] && req.method === 'POST') {
 			const i = a[1].lastIndexOf('-'), base = a[1].slice(0, i), n = +a[1].slice(i + 1);
 			const r = await H.hotAct(base, n, a[2], await hotList(env, base));
-			if (r.st === 200) await H.alog('hot_' + a[2], a[1], { next: '推下一批', pause: '暂停', resume: '继续', back: '全部退回到 V' + r.to, redo: '重新推送' }[a[2]] || a[2]);
+			if (r.st === 200) await H.alog('hot_' + a[2], a[1], { next: '推下一批', pause: '暂停', resume: '继续', back: '全部退回到 ' + hotOne(base, r.to), redo: '重新推送' }[a[2]] || a[2]);
 			const { st, ...rest } = r; return J(rest, st);
 		}
 		if (a[0] === 'hotpin' && req.method === 'POST') {
 			const b = await body(), key = String(b.key || ''), base = String(b.base || '');
 			const r = await H.hotPin(key, base, b.n == null ? null : b.n, /^\d+\.\d+\.\d+$/.test(base) ? await hotList(env, base) : []);
-			if (r.st === 200) await H.alog('hot_pin', key, b.n == null ? '取消固定补丁' : '固定在 v' + base + ' V' + b.n);
+			if (r.st === 200) await H.alog('hot_pin', key, b.n == null ? '取消固定补丁' : '固定在 v' + hotVer(base, b.n));
 			const { st, ...rest } = r; return J(rest, st);
 		}
 		const ox = await opsAdmin(req, a, H, body, u, env);
@@ -2323,7 +2326,8 @@ async function changelogApi(env) {
 		// 全部退回了的补丁不再列出来（用户 11/28：补丁能退回）
 		let bs = null; try { bs = await hubObj(env).hotBackSet(); } catch (e) {}
 		const list = bs && bs.size ? all.map((x) => (x.hot ? { ...x, hot: x.hot.filter((h) => !bs.has(x.v.slice(1) + '-' + h.n)) } : x)) : all;
-		return J({ ok: true, list: markMajor(list), at: v.at });
+		// 补丁给人看的写法（第 42 项）：v = v7.1.2 / v6.4.0 V4
+		return J({ ok: true, list: markMajor(list).map((x) => (x.hot ? { ...x, hot: x.hot.map((h) => ({ ...h, v: 'v' + hotVer(x.v, h.n) })) } : x)), at: v.at });
 	} catch (e) { return J({ ok: false, error: '暂时读不到更新日志' }, 502); }
 }
 // 更新日志补上修复补丁（用户 11/28 16:50「官网更新记录怎么没看到补丁」）：GitHub 接口从官网服务器上常被限流，

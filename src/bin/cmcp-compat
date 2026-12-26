@@ -193,7 +193,7 @@ function send() {
 		if (cmp < 0 || (cmp == 0 && xh <= curh)) continue;
 		let note = x.note ? '（' + x.note + '）' : '';
 		if (cmp > 0) L.notify('ok', 'fix', '你遇到的问题已修复 ' + (x.title ?? ''), '请在面板中更新到 v' + x.ver + note + ' 设置全部保留', 'fix-' + x.key);
-		else L.notify('ok', 'fix', '你遇到的问题已修复 ' + (x.title ?? ''), '已包含在补丁 v' + x.ver + ' V' + xh + note + ' 补丁自动安装 也可在面板「检查更新」中立即安装', 'fix-' + x.key);
+		else L.notify('ok', 'fix', '你遇到的问题已修复 ' + (x.title ?? ''), '已包含在' + (index(L.hot_ver(x.ver, xh), ' V') > 0 ? '补丁 v' : ' v') + L.hot_ver(x.ver, xh) + note + ' 补丁自动安装 也可在面板「检查更新」中立即安装', 'fix-' + x.key);
 	}
 	L.writej(NOTED, slice(noted, -50));
 	return r;

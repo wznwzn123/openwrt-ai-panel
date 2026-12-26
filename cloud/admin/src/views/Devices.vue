@@ -16,6 +16,7 @@ import { askDays } from '@/composables/days'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, day, vNewer, isOn, onText, poText } from '@/utils/fmt'
+import { hotNew, hotOne, hotVer, pinChips, pinN } from '@/utils/hotver'
 
 /* 路由器：开通了托管服务的每一台。封禁、加天数、备注、保护、删除先进回收站（30 天内能恢复） */
 const devs = ref<any[]>([])
@@ -104,10 +105,12 @@ async function hotPin(d: any) {
     return
   }
   const chips = [] as Array<{ label: string; value: string }>
-  for (let n = (d.hot || 0) - 1; n >= 0 && chips.length < 5; n--) chips.push({ label: n ? 'V' + n : 'V0 正式版原样', value: String(n) })
-  const v = await ask({ title: '退回补丁：' + name, message: `现在 v${d.ver} V${d.hot}。固定在这个补丁 后面的补丁这台都不装 直到取消固定。`, input: { label: '补丁编号', value: chips[0]?.value ?? '', numeric: true, required: '要填编号' }, chips, confirmText: '退回', danger: true })
+  chips.push(...pinChips(d.ver, Array.from({ length: Math.min(5, d.hot || 0) }, (_, i) => d.hot - 1 - i)))
+  const v = await ask({ title: '退回补丁：' + name, message: `现在 v${hotVer(d.ver, d.hot)}。固定在这个补丁 后面的补丁这台都不装 直到取消固定。`, input: { label: hotNew(d.ver) ? '版本号' : '补丁编号', value: chips[0]?.value ?? '', numeric: !hotNew(d.ver), required: hotNew(d.ver) ? '要填版本号' : '要填编号' }, chips, confirmText: '退回', danger: true })
   if (!v) return
-  try { await post('hotpin', { key, base: d.ver, n: +v.value }); pushToast('「' + name + '」几分钟内退回 V' + v.value); load() } catch (e) { toastError(e, '没成功') }
+  const n = pinN(d.ver, v.value)
+  if (n < 0) { pushToast('没有这个补丁', 'danger'); return }
+  try { await post('hotpin', { key, base: d.ver, n }); pushToast('「' + name + '」几分钟内退回 ' + hotOne(d.ver, n)); load() } catch (e) { toastError(e, '没成功') }
 }
 // #96 给这台推版本（用户 11/30 03:17 弹窗定）：最新正式版（比它新，或它在用尝鲜版 = 退回正式版）或尝鲜版（比它新）；
 // 主人在面板里点「装」才装，路由器上照样验签；7 天没确认作废；能附一句说明给主人看
@@ -261,10 +264,10 @@ onMounted(load)
               <div class="hub-row-title">{{ d.offWhy === 'deleted' ? '🗑 ' : '' }}{{ d.name || d.sub }} <code>{{ d.sub }}</code>
                 <Tag v-if="d.prot" tone="ok">受保护</Tag>
                 <Tag v-if="live(d) && !d.off" :tone="isOn(d.live) ? 'ok' : 'neutral'" dot>{{ onText(d.live, d.last) }}</Tag>
-                <Tag v-if="d.ver" :tone="latest && vNewer(latest, d.ver) ? 'danger' : 'neutral'">v{{ d.ver }}{{ d.hot ? ' V' + d.hot : '' }}{{ latest && vNewer(latest, d.ver) ? ' · 旧版' : '' }}</Tag>
+                <Tag v-if="d.ver" :tone="latest && vNewer(latest, d.ver) ? 'danger' : 'neutral'">v{{ hotVer(d.ver, d.hot) }}{{ latest && vNewer(latest, d.ver) ? ' · 旧版' : '' }}</Tag>
                 <Tag v-else-if="live(d) && d.seen" tone="danger">版本未知 · 很旧</Tag>
                 <Tag v-if="d.off && d.offWhy !== 'deleted'" tone="danger" dot>{{ d.offWhy === 'exp' ? '到期暂停' : '已封禁' }}</Tag>
-                <Tag v-if="d.hotPin" tone="danger">固定在 {{ d.hotPin.n ? 'V' + d.hotPin.n : 'V0' }}</Tag>
+                <Tag v-if="d.hotPin" tone="danger">固定在 {{ hotOne(d.hotPin.base, d.hotPin.n) }}</Tag>
                 <Tag v-if="vpShow(d)" :tone="VP_TONE[d.vp.st]">推了 v{{ d.vp.ver }}{{ d.vp.ch === 'beta' ? ' 尝鲜版' : '' }} · {{ VP_ST[d.vp.st] }}</Tag>
                 <Tag v-if="d.ed === 'local'" tone="info">本地版</Tag>
                 <Tag v-else-if="d.ed === 'noai'" tone="neutral">纯面板版（旧）</Tag>

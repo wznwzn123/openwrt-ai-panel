@@ -11,6 +11,7 @@ import { ask } from '@/composables/ask'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, dt } from '@/utils/fmt'
+import { hotNew, hotOne, hotVer, pinChips, pinN } from '@/utils/hotver'
 
 /* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停（12/07 起只认托管版和尝鲜通过的自建版，没尝鲜的自建版只记不暂停）。
    推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁
@@ -54,7 +55,7 @@ function when(x: any) {
   if (x.stage === 'paused') return '暂停前在 ' + (ST[x.prev]?.n || '10%') + ' · ' + ago(x.at) + '暂停'
   if (x.stage === 'back') return ago(x.at) + '退回'
   // 新补丁一发旧的停下（用户 11/30 11:5x）：没装的按新补丁的节奏拿
-  if (x.stage === 'sup') return '有了 V' + x.by + ' 不再往下推 · 停在' + (ST[x.prev]?.n || '尝鲜')
+  if (x.stage === 'sup') return '有了 ' + hotOne(x.base, x.by) + ' 不再往下推 · 停在' + (ST[x.prev]?.n || '尝鲜')
   if (x.stage === 'all') return '已推给全部'
   return ago(x.at) + '开始 · ' + left(x.next) + '后推到' + NEXT[x.stage]
 }
@@ -63,7 +64,7 @@ async function load() {
   catch (e) { toastError(e, '补丁读不出来') } finally { loading.value = false }
 }
 async function act(x: any, a: string) {
-  const v = 'v' + x.base + ' V' + x.n
+  const v = 'v' + hotVer(x.base, x.n)
   const C: Record<string, any> = {
     next: { title: '推下一批：' + v, message: '现在推到' + NEXT[x.stage] + ' 不等 6 小时。', confirmText: '推下一批' },
     pause: { title: '暂停：' + v, message: '还没装的先不装，已经装了的照常用。', confirmText: '暂停' },
@@ -72,25 +73,27 @@ async function act(x: any, a: string) {
     redo: { title: '重新推送：' + v, message: '从头分批推。', confirmText: '重新推送' },
   }
   if (!(await confirm(C[a]))) return
-  try { const r = await post('hot/' + id(x) + '/' + a, {}); pushToast(a === 'back' ? '已全部退回到 V' + r.to : { next: '已推到' + NEXT[x.stage], pause: '已暂停', resume: '已继续', redo: '已重新推送' }[a] || '好了'); load() }
+  try { const r = await post('hot/' + id(x) + '/' + a, {}); pushToast(a === 'back' ? '已全部退回到 ' + hotOne(x.base, r.to) : { next: '已推到' + NEXT[x.stage], pause: '已暂停', resume: '已继续', redo: '已重新推送' }[a] || '好了'); load() }
   catch (e) { toastError(e, '没成功') }
 }
 // 按台退回：固定在某个补丁（失败列表里点，或者路由器列表里点）
 async function pin(key: string, base: string, cur: number) {
   // 能固定的：这个版本比现在早、没退回的补丁（最近 5 个），有 V0 的再加上「V0 正式版原样」
   const can = list.value.filter(x => x.base === base && x.n < cur && x.stage !== 'back').map(x => x.n).sort((a, b) => b - a)
-  const chips = can.filter(n => n > 0).slice(0, 5).map(n => ({ label: 'V' + n, value: String(n) }))
-  if (can.includes(0)) chips.push({ label: 'V0 正式版原样', value: '0' })
-  const v = await ask({ title: '退回这台：' + who(key), message: '固定在这个补丁 后面的补丁这台都不装 直到取消固定。', input: { label: '补丁编号', value: chips[0]?.value ?? '', numeric: true, required: '要填编号' }, chips, confirmText: '退回这台', danger: true })
+  const chips = pinChips(base, [...can.filter(n => n > 0).slice(0, 5), ...(can.includes(0) ? [0] : [])])
+  const v = await ask({ title: '退回这台：' + who(key), message: '固定在这个补丁 后面的补丁这台都不装 直到取消固定。', input: { label: hotNew(base) ? '版本号' : '补丁编号', value: chips[0]?.value ?? '', numeric: !hotNew(base), required: hotNew(base) ? '要填版本号' : '要填编号' }, chips, confirmText: '退回这台', danger: true })
   if (!v) return
-  try { await post('hotpin', { key, base, n: +v.value }); pushToast('已固定在 V' + v.value); load() } catch (e) { toastError(e, '没成功') }
+  const n = pinN(base, v.value)
+  if (n < 0) { pushToast('没有这个补丁', 'danger'); return }
+  try { await post('hotpin', { key, base, n }); pushToast('已固定在 ' + hotOne(base, n)); load() } catch (e) { toastError(e, '没成功') }
 }
 async function unpin(p: any) {
   if (!(await confirm({ title: '取消固定：' + who(p.key), message: '照常接着装新补丁。', confirmText: '取消固定' }))) return
   try { await post('hotpin', { key: p.key, base: p.base, n: null }); pushToast('已取消固定'); load() } catch (e) { toastError(e, '没成功') }
 }
 // 官网存的安装包：标签换成人能看懂的名字
-const dlName = (t: string) => t.startsWith('hot-') ? '补丁 v' + t.replace(/^hot-(.+)-(\d+)$/, '$1 V$2') : t.startsWith('cfd/') ? 'cloudflared ' + t.slice(4) : t + ' 安装包和 App'
+const dlHot = (t: string) => { const m = /^hot-(.+)-(\d+)$/.exec(t); return !m ? t : !hotNew(m[1]) ? '补丁 v' + m[1] + ' V' + +m[2] : (+m[2] ? '补丁 ' : '') + hotOne(m[1], m[2]) }
+const dlName = (t: string) => t.startsWith('hot-') ? dlHot(t) : t.startsWith('cfd/') ? 'cloudflared ' + t.slice(4) : t + ' 安装包和 App'
 const mb = (b: number) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
 async function loadDl() { try { const r = await get('dlcache'); dlc.value = r.list || []; dlcOff.value = !!r.off } catch (e) { toastError(e, '官网存的安装包读不出来') } }
 async function clearDl(x: any) {
@@ -110,7 +113,7 @@ onMounted(() => { load(); loadDl() })
         <div class="hub-list">
           <div v-for="x in shown(g)" :key="id(x)" class="hub-row hot-row" :data-hot="id(x)">
             <div class="hub-row-main">
-              <div class="hub-row-title">{{ x.n ? 'V' + x.n : 'V0' }}<Tag :tone="ST[x.stage]?.tone" dot>{{ ST[x.stage]?.n || x.stage }}</Tag><span class="hot-notes">{{ x.notes }}</span></div>
+              <div class="hub-row-title">{{ hotOne(x.base, x.n) }}<Tag :tone="ST[x.stage]?.tone" dot>{{ ST[x.stage]?.n || x.stage }}</Tag><span class="hot-notes">{{ x.notes }}</span></div>
               <div v-if="x.n" class="hub-row-meta">{{ when(x) }}<template v-if="x.okn || x.stage !== 'all'"> · 装好 {{ x.okn }} 台</template><template v-if="nf(x, false)"> · <b class="bad nw">装失败 {{ nf(x, false) }} 台</b></template><template v-if="nf(x, true)"> · <span class="nw">下载失败 {{ nf(x, true) }} 台</span></template> · {{ dt(x.made) }} 发布</div>
               <div v-if="x.n && x.bym && x.bym.length" class="hub-row-meta hot-bym"><span v-for="m in x.bym.slice(0, 4)" :key="m.model" class="hot-m">{{ m.model }}<template v-if="m.ok"> 装好 {{ m.ok }}</template><b v-if="m.fail" class="bad"> 装失败 {{ m.fail }}</b><template v-if="m.back"> 退回 {{ m.back }}</template></span><span v-if="x.bym.length > 4" class="hot-m">等 {{ x.bym.length }} 种型号</span></div>
               <div v-if="x.n && ckPts(x).length" class="hot-ck">
@@ -142,7 +145,7 @@ onMounted(() => { load(); loadDl() })
       <Panel v-if="pins.length" title="按台退回的" :meta="pins.length + ' 台'" class="reveal">
         <div class="hub-list">
           <div v-for="p in pins" :key="p.key" class="hub-row">
-            <div class="hub-row-main"><div class="hub-row-title">{{ who(p.key) }}</div><div class="hub-row-meta">固定在 v{{ p.base }} {{ p.n ? 'V' + p.n : 'V0' }} · {{ ago(p.at) }}</div></div>
+            <div class="hub-row-main"><div class="hub-row-title">{{ who(p.key) }}</div><div class="hub-row-meta">固定在 {{ hotNew(p.base) ? '' : 'v' + p.base + ' ' }}{{ hotOne(p.base, p.n) }} · {{ ago(p.at) }}</div></div>
             <div class="hub-row-acts"><Button size="sm" @click="unpin(p)">取消固定</Button></div>
           </div>
         </div>

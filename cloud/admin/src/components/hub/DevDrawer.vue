@@ -4,6 +4,7 @@ import Drawer from '@/components/ui/Drawer.vue'
 import Tag from '@/components/ui/Tag.vue'
 import { get } from '@/api'
 import { ago, day, dt, full, pxText, onText } from '@/utils/fmt'
+import { hotNew, hotOne, hotVer } from '@/utils/hotver'
 
 /* 一台路由器的「详细信息」（用户 11/30 12:01「在路由器加一个详细信息，要全部信息」）：
    官网存的这台的全部记录、心跳报的每一项、状态和事件、发给手机的通知、云端备份、账号、补丁、推版本、升级提醒、续期、操作记录。
@@ -76,7 +77,7 @@ const beat = computed<Row[]>(() => {
   return rows([
     ['现在', onText(s.state, w.last) + (s.msg ? '：' + s.msg : '') + (s.since ? '（' + ago(s.since) + '起）' : '')],
     ['最后一次心跳', w.last ? full(w.last) + '（' + ago(w.last) + '）' : '还没收到'],
-    ['面板版本', r.ver ? 'v' + r.ver + (r.hot ? ' V' + r.hot : '') : ''], ['托管版本', ED[r.ed] || ''],
+    ['面板版本', r.ver ? 'v' + hotVer(r.ver, r.hot) : ''], ['托管版本', ED[r.ed] || ''],
     ['宽带', ok(r.wan)], ['外网', ok(r.net)], ['DNS', ok(r.dns) + (r.dns && r.dns !== 'ok' && r.dnsw ? '：' + r.dnsw : '')], ['隧道', ok(r.tun)], ['面板', ok(r.panel)], ['代理插件进程', ok(r.clash)],
     ['隧道上次断开的原因', r.tcause], ['开机多久', r.up != null ? dur(r.up) : ''], ['可用内存', r.mem != null ? mb(r.mem) : ''], ['内核占用内存', r.slab != null ? mb(r.slab) : ''],
     ['准备好了', r.ready != null ? (r.ready ? '是' : '还没') : ''], ['局域网面板地址', r.lan], ['代理插件', pxText(w.rep && 'px' in w.rep ? (String(r.px || '').split(',').filter(Boolean).map((x: string) => { const [id, en, run] = x.split(':'); return { id, en: en === '1', run: run === '1' } })) : null)],
@@ -111,13 +112,13 @@ const beat = computed<Row[]>(() => {
       </section>
       <section class="dd-sec"><h4>版本和补丁</h4>
         <dl class="dd-kv">
-          <template v-if="info.pin"><dt>固定在</dt><dd>{{ info.pin.n ? 'V' + info.pin.n : 'V0' }}（v{{ info.pin.base }}）</dd></template>
+          <template v-if="info.pin"><dt>固定在</dt><dd>{{ hotOne(info.pin.base, info.pin.n) }}{{ hotNew(info.pin.base) ? '' : '（v' + info.pin.base + '）' }}</dd></template>
           <template v-if="info.vp"><dt>开发者推的版本</dt><dd>v{{ info.vp.ver }}{{ info.vp.ch === 'beta' ? ' 尝鲜版' : '' }} · {{ VP[info.vp.st] || info.vp.st }} · {{ dt(info.vp.at) }}{{ info.vp.note ? ' · ' + info.vp.note : '' }}{{ info.vp.why ? ' · 没装成：' + info.vp.why : '' }}</dd></template>
           <template v-if="info.ov"><dt>升级提醒</dt><dd>提醒升到 v{{ info.ov.to }} {{ info.ov.n || 0 }} 次（最近 {{ ago(info.ov.at) }}{{ info.ov.by === 'admin' ? '，后台手动' : '' }}{{ info.ov.push ? '，推送' : '' }}{{ info.ov.mail ? '，邮件' : '' }}）{{ info.ovOff ? ' · 已关掉' : '' }}</dd></template>
           <template v-else-if="info.ovOff"><dt>升级提醒</dt><dd>已关掉</dd></template>
         </dl>
         <p v-if="!info.hot.length" class="dd-empty sm">没有补丁记录</p>
-        <div v-else class="dd-list"><div v-for="h in info.hot" :key="h.v" class="dd-li"><b>v{{ h.base }} V{{ h.n }}</b> · <span :class="h.res === 'fail' && 'bad'">{{ HRES[h.res] || h.res }}</span><span v-for="(f, i) in h.fails" :key="i" class="dd-sub">{{ f.back ? '退回' : f.soft ? '下载失败' : '装失败' }}：{{ f.err }}{{ f.c > 1 ? '（' + f.c + ' 次）' : '' }} · {{ dt(f.at) }}</span></div></div>
+        <div v-else class="dd-list"><div v-for="h in info.hot" :key="h.v" class="dd-li"><b>v{{ h.n ? hotVer(h.base, h.n) : h.base + ' V0' }}</b> · <span :class="h.res === 'fail' && 'bad'">{{ HRES[h.res] || h.res }}</span><span v-for="(f, i) in h.fails" :key="i" class="dd-sub">{{ f.back ? '退回' : f.soft ? '下载失败' : '装失败' }}：{{ f.err }}{{ f.c > 1 ? '（' + f.c + ' 次）' : '' }} · {{ dt(f.at) }}</span></div></div>
       </section>
       <section v-if="info.w" class="dd-sec"><h4>云端备份（{{ info.w.bk.length }}）</h4>
         <p v-if="!info.w.bk.length" class="dd-empty sm">没有</p>

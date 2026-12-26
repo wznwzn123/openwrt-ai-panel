@@ -9,7 +9,7 @@ const results = [], problems = [];
 const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problems.push(n + (note ? '：' + note : '')); };
 const CK = [{ p: 'ow', t: '覆写设置里打开自定义规则' }, { p: 'mon', t: '首页点网速进实时监控' }, { p: 'nksub', t: 'Nikki 订阅页更新订阅' }];
 const S = { beta: true, at: 0, done: false, later: false, res: null, calls: [] };
-const hc = () => (S.beta ? { base: '6.0.2', n: 5, at: S.at, checks: CK, done: S.done, later: S.later, res: S.res } : { none: true });
+const hc = () => (S.beta ? { base: S.base || '6.0.2', n: 5, at: S.at, checks: CK, done: S.done, later: S.later, res: S.res } : { none: true });
 function handle(m, p) {
 	S.calls.push({ m, p });
 	if (m === 'hot_checks') return hc();
@@ -167,6 +167,17 @@ const geo = (page) => page.evaluate(() => {
 			ok('不是尝鲜通过的：「帮助改进、尝鲜」里没有这一行' + T, !/调查问卷/.test((await p3.textContent('.modal')) || ''));
 			await c3.close();
 		}
+	}
+	// 第 42 项：7.1.1 起写 v7.1.6 更新内容，不写「补丁 V5」
+	{
+		Object.assign(S, { base: '7.1.1', beta: true, at: Math.floor(Date.now() / 1000) - 3 * 86400, done: false, later: false, res: null, calls: [] });
+		const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await c.newPage();
+		await p.addInitScript(() => localStorage.setItem('rp_token', 'testtoken1234567890abc'));
+		await p.goto('http://localhost:8233/panel/'); await p.waitForSelector('.modal[data-hc]', { timeout: 15000 }).catch(() => {}); await W(500);
+		const t = (await p.textContent('.modal[data-hc]').catch(() => '')) || '';
+		ok('7.1.1 的第 5 个补丁写「v7.1.6 更新内容」', /v7\.1\.6 更新内容/.test(t) && !/补丁|V5/.test(t), t.slice(0, 60));
+		await p.screenshot({ path: path.join(SHOT, 'hotchk-711.png') });
+		await c.close(); S.base = '';
 	}
 	await browser.close(); server.close();
 	console.log(results.map((r) => (r[1] ? '✓ ' : '✗ ') + r[0] + (r[2] && !r[1] ? '（' + r[2] + '）' : '')).join('\n'));

@@ -15,6 +15,7 @@ import { del, get, post } from '@/api'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, day, dt, full } from '@/utils/fmt'
+import { hotVer } from '@/utils/hotver'
 
 /* 公告：发出去以后，托管版和自建版的面板「通知」里都能看到；「重要」的路由器会推送到手机，打开面板时也弹一次 */
 const list = ref<any[]>([])
@@ -22,8 +23,8 @@ const loading = ref(true)
 const ed = ref('')
 const form = reactive({ title: '', body: '', level: 'normal' as 'normal' | 'important' | 'banner', days: '0', when: 'now' as 'now' | 'later', at: '', to: '' as '' | 'h' | 's', vmin: '', vmax: '' })
 // 发给谁（6.0）：to = 托管版 h / 自建版 s / 空 = 都发；vmin、vmax = 面板版本范围（含两头，可以只填一个）
-// 版本写到第四段 = 修复补丁：「6.0.0.7」显示成「6.0.0 V7」（用户 11/28）
-const vName = (v: string) => { const p = String(v || '').split('.'); return p.length > 3 ? p.slice(0, 3).join('.') + ' V' + p[3] : String(v || '') }
+// 版本写到第四段 = 修复补丁：「6.0.0.7」显示成「6.0.0 V7」（用户 11/28）；7.1.1 起「7.1.1.1」显示成「7.1.2」（第 42 项）
+const vName = (v: string) => { const p = String(v || '').split('.'); return p.length > 3 ? hotVer(p.slice(0, 3).join('.'), p[3]) : String(v || '') }
 const who = (a: any) => { const v = a.vmin && a.vmax ? vName(a.vmin) + ' 到 ' + vName(a.vmax) : a.vmin ? vName(a.vmin) + ' 及以上' : a.vmax ? vName(a.vmax) + ' 及以下' : ''; return [a.ed === 'h' ? '只发托管版' : a.ed === 's' ? '只发自建版' : '', v].filter(Boolean).join(' · ') }
 // 收到、点开的路由器数（5.0）
 const stats = ref<Record<string, { got: number; seen: number }>>({})
@@ -40,7 +41,7 @@ const live = computed(() => list.value.filter(a => (!a.exp || a.exp > Date.now()
 // 「面板版本」从列表里选：GitHub 上的全部版本（正式版、尝鲜版、修复补丁），新的在前（用户 11/28）
 const vers = ref<any[]>([])
 const vOpts = (cur: string) => {
-  const o = [{ label: '不限', value: '' }, ...vers.value.map((x: any) => ({ label: x.hot ? x.base + ' V' + x.hot : x.v + (x.pre ? ' 尝鲜' : ''), value: x.v, hint: x.at ? day(x.at) : '' }))]
+  const o = [{ label: '不限', value: '' }, ...vers.value.map((x: any) => ({ label: x.hot ? hotVer(x.base, x.hot) : x.v + (x.pre ? ' 尝鲜' : ''), value: x.v, hint: x.at ? day(x.at) : '' }))]
   if (cur && !o.some(x => x.value === cur)) o.splice(1, 0, { label: vName(cur), value: cur, hint: '' })
   return o
 }

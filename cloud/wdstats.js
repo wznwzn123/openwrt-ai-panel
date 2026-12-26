@@ -2,6 +2,7 @@
 // 每台路由器的 Watch 给出这段时间的问题（worker.js wdItems），这里按类型汇总：次数、几台、持续多久、还没好的、最近一次、
 // 原因分组、版本和型号分布、每台的明细；再按路由器排一遍。只读官网已有的数据，不让路由器多报东西
 import { vNewer } from './oldver.js';
+import { hotVer } from './hotver.js';
 
 // 类型：官网按心跳判断的、路由器自己报的、重启
 export const WD_TYPES = {
@@ -33,7 +34,7 @@ const OFF = ['down', 'power', 'net'];
 export const reasonKey = (s) => String(s || '').replace(/^[^\p{L}\p{N}（(「]+/u, '').replace(/\d+(?:\.\d+)?/g, 'N').trim() || '（没写原因）';
 const cnt = (m, k, by = 1) => m.set(k, (m.get(k) || 0) + by);
 const top = (m, n = 20) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-const vt = (v, h) => (v ? 'v' + String(v).replace(/^v/, '') + (h ? ' V' + h : '') : '版本未知');
+const vt = (v, h) => (v ? 'v' + hotVer(v, h) : '版本未知');
 
 // devs：[{ sub, name, model, ... }]；res：每台 Watch.wdStats 的结果（同一顺序，读不出来的是 null）
 export function wdAggregate(devs, res, { now, since, latest }) {

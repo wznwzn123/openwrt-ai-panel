@@ -10410,8 +10410,21 @@ let UPD = null;
 /* 路由器升级后，手机里缓存的还是旧面板（面板先从缓存打开，新版下次打开才生效）：
    发现路由器上的版本跟这份面板不一样，就把缓存换成新版、自动刷新一次 */
 const PANEL_VER = document.querySelector('meta[name="panel-ver"]')?.content || '';
-// 给人看的版本：6.2.0-h4 → v6.2.0 V4（跟「检查更新」、补丁通知一样；-h 是网页核对版本用的写法。用户 12/06）
-const pverText = (v) => (!v ? '—' : /^\d/.test(v) ? 'v' + v.replace(/-h(\d+)$/, ' V$1') : v);
+// 第 42 项（用户 12/26 23:29）：从 7.1.1 起补丁写成版本号最后一位：7.1.1 的第 1 个补丁写 7.1.2；更早的照旧写 6.4.0 V4。只改给人看的，编号照旧
+// 跟 cloud/hotver.js 一模一样，改了要一起改（cloud/test/test_hotver.mjs 核对）
+const hotSeg = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => +x || 0);
+const hotNew = (v) => { const [a, b, c] = hotSeg(v); return a !== 7 ? a > 7 : b !== 1 ? b > 1 : c >= 1; };
+function hotVer(base, n) {
+	const b = String(base || '').replace(/^v/, ''), k = Math.floor(+n) || 0;
+	if (k <= 0) return b;
+	if (!hotNew(b)) return b + ' V' + k;
+	const s = hotSeg(b); return s[0] + '.' + s[1] + '.' + ((s[2] || 0) + k);
+}
+const hotOne = (base, n) => (hotNew(base) ? 'v' + hotVer(base, n) : 'V' + n);
+// 当前版本：7.1.1 起把补丁算进去，更早的照旧只写正式版
+const curVer = (u, no) => (u.cur ? 'v' + (hotNew(u.cur) ? hotVer(u.cur, u.hot) : u.cur) : no);
+// 给人看的版本：6.2.0-h4 → v6.2.0 V4，7.1.1-h1 → v7.1.2（跟「检查更新」、补丁通知一样；-h 是网页核对版本用的写法。用户 12/06）
+const pverText = (v) => { if (!v) return '—'; const m = /^(\d[\d.]*)-h(\d+)$/.exec(v); return m ? 'v' + hotVer(m[1], m[2]) : /^\d/.test(v) ? 'v' + v : v; };
 async function refreshPanel() {
 	try {
 		const sw = navigator.serviceWorker, reg = sw && await sw.getRegistration();
@@ -10445,7 +10458,7 @@ function panelVerCheck(cur) {
 	if (reloadBusy()) { verWaitT = setTimeout(() => panelVerCheck(cur), 5000); return false; }
 	try { sessionStorage.setItem('rp_verfix', cur); } catch (e) {}
 	// 只是装了补丁（版本号前面一样）：不提示，直接换（用户 11/28 18:55「更新补丁不用通知用户」）
-	if (cur.replace(/-h\d+$/, '') !== PANEL_VER.replace(/-h\d+$/, '')) toast('路由器面板已更新到 v' + cur.replace(/-h(\d+)$/, ' V$1') + ' 正在更换新版…');
+	if (cur.replace(/-h\d+$/, '') !== PANEL_VER.replace(/-h\d+$/, '')) toast('路由器面板已更新到 ' + pverText(cur) + ' 正在更换新版…');
 	refreshPanel();
 	return true;
 }
@@ -10467,14 +10480,14 @@ const updMaybe = () => { if (token && !LK.on && Date.now() - updAt > 600e3) updC
 let hotWaitT = 0;
 function hotWait(n) {
 	clearTimeout(hotWaitT);
-	const t0 = Date.now(), kv = (t) => { const e = document.querySelector('[data-hotkv]'); if (e) e.textContent = t; };
+	const t0 = Date.now(), one = hotOne(UPD?.cur, n), kv = (t) => { const e = document.querySelector('[data-hotkv]'); if (e) e.textContent = t; };
 	const tick = async () => {
 		let x = null;
 		try { x = await P('update_check', { nohot: 1 }, 15000); } catch (e) {}
 		if (x && typeof x === 'object') {
-			if ((x.hot || 0) >= n) { if (UPD) { UPD.hot = x.hot; UPD.hn = 0; } kv('V' + x.hot); if (!panelVerCheck(x.pv || x.cur)) $('updState').textContent = 'v' + (x.cur || '?') + ' V' + x.hot + ' · 已是最新版'; return; }
+			if ((x.hot || 0) >= n) { if (UPD) { UPD.hot = x.hot; UPD.hn = 0; } kv(hotOne(x.cur, x.hot)); const c = document.querySelector('[data-hotcur]'); if (c) c.textContent = 'v' + hotVer(x.cur, x.hot); if (!panelVerCheck(x.pv || x.cur)) $('updState').textContent = 'v' + hotVer(x.cur || '?', x.hot) + ' · 已是最新版'; return; }
 		}
-		if (Date.now() - t0 > 120e3) { if (UPD) UPD.hn = 0; kv('V' + n + ' 安装失败 · 稍后自动重试'); $('updState').textContent = 'V' + n + ' 安装失败 · 稍后自动重试'; return; }
+		if (Date.now() - t0 > 120e3) { if (UPD) UPD.hn = 0; kv(one + ' 安装失败 · 稍后自动重试'); $('updState').textContent = one + ' 安装失败 · 稍后自动重试'; return; }
 		hotWaitT = setTimeout(tick, 4000);
 	};
 	hotWaitT = setTimeout(tick, 4000);
@@ -10488,11 +10501,11 @@ async function updCheck(force) {
 	UPD = r;
 	// 点了「检查更新」但连不上官网：下面显示的是上次查到的，说一声（11/27 全面检查第 6 条）
 	if (force && r.stale) toast('无法连接官网 显示的是上次的结果', true);
-	// 热补丁装过的在版本后面写「V编号」（用户 11/27：v6.0.0 V1，能看出补丁到了没有）
-	const hv = UPD.hot ? ' V' + UPD.hot : '';
-	// 点了「检查更新」（用户 11/27：要马上查）：路由器当场问官网最新补丁是第几个；有新的就写「正在安装 Vn」，每 4 秒看一次，装好了面板自己换新
+	// 热补丁装过的写在版本里（用户 11/27：能看出补丁到了没有）：7.1.1 起 v7.1.2，更早的 v6.0.0 V1
+	const hv = 'v' + hotVer(UPD.cur || '?', UPD.hot);
+	// 点了「检查更新」（用户 11/27：要马上查）：路由器当场问官网最新补丁是第几个；有新的就写「正在安装 v7.1.2」，每 4 秒看一次，装好了面板自己换新
 	const hn = force && UPD.hotq && !UPD.newer && UPD.hotn > (UPD.hot || 0) ? UPD.hotn : 0;
-	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（当前 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '）' : hn ? 'v' + (UPD.cur || '?') + hv + ' · 正在安装 V' + hn + '…' : 'v' + (UPD.cur || '?') + hv + ' · 已是最新版';
+	$('updState').textContent = UPD.newer ? '有新版本 v' + UPD.latest + '（当前 ' + curVer(UPD, '旧版') + '）' : hn ? hv + ' · 正在安装 ' + hotOne(UPD.cur, hn) + '…' : hv + ' · 已是最新版';
 	UPD.hn = hn;
 	if (hn) hotWait(hn);
 	else if (force && UPD.hotq && !UPD.newer && UPD.hotn == null) setTimeout(() => P('update_check', { nohot: 1 }, 25000).then((x) => { if (x && typeof x === 'object') panelVerCheck(x.pv || x.cur); }).catch(() => {}), 20000);
@@ -10500,7 +10513,7 @@ async function updCheck(force) {
 	$('rUpd').classList.toggle('hidden', !UPD.newer || (later && !UPD.force));
 	if (UPD.newer) {
 		$('rUpdV').textContent = 'v' + UPD.latest;
-		$('rUpdCur').textContent = '当前 ' + (UPD.cur ? 'v' + UPD.cur : '旧版') + '\n设置全部保留 不断网';
+		$('rUpdCur').textContent = '当前 ' + curVer(UPD, '旧版') + '\n设置全部保留 不断网';
 		$('rUpdN').textContent = UPD.notes || '';
 		// 首页只放前 3 行；「查看完整更新内容」在弹窗里能上下滑着看全
 		$('rUpdLater').classList.toggle('hidden', !!UPD.force);
@@ -10524,7 +10537,7 @@ function vpPop(vp, manual) {
 		if (popBusy() || LK.on || document.hidden) { VP_WAIT = true; return; }
 		try { sessionStorage.setItem('rp_vp', vp.id); } catch (e) {}
 	}
-	const cur = UPD?.cur ? 'v' + UPD.cur : '现在';
+	const cur = UPD ? curVer(UPD, '现在') : '现在';
 	modal(`<div class="sheethead"><h3>开发者推送了 v${esc(vp.ver)}</h3></div>
 	<p class="cver"><span>${esc(cur)}</span><span aria-hidden="true">→</span><b>${esc('v' + vp.ver)}</b>${vp.ch === 'beta' ? ' <span class="pill">尝鲜版</span>' : !vp.up ? ' <span class="pill">正式版</span>' : ''}</p>
 	${vp.note ? `<div class="cscroll"><div class="notice" style="white-space:pre-line;line-height:1.6;margin:0">${esc(vp.note)}</div></div>` : ''}
@@ -10561,7 +10574,7 @@ const updK = (t) => (/修复|修正/.test(t) ? 1 : /优化|改进|更新内容/.
 function updPg(u) {
 	const uf = u.force && u.ufail ? u.ufail : null, G = updGroups(u.notes || '修复了一些问题'), n = G.reduce((x, g) => x + g.l.length, 0), later = !u.force ? '稍后' : !uf ? '' : uf.exp ? '反馈问题' : `暂不更新 <small>剩余 ${Math.max(1, uf.left)} 天</small>`;
 	return {
-		ic: LQ_IC.up, t: u.force ? '需要更新才能继续使用' : '新版本 v' + u.latest, sub: (u.force ? 'v' + u.latest + ' ' : '') + '当前 ' + (u.cur ? 'v' + u.cur : '旧版'), nox: u.force,
+		ic: LQ_IC.up, t: u.force ? '需要更新才能继续使用' : '新版本 v' + u.latest, sub: (u.force ? 'v' + u.latest + ' ' : '') + '当前 ' + curVer(u, '旧版'), nox: u.force,
 		body: `${uf ? `<div class="notice w ufail"><b>上次安装失败</b>${uf.why ? '<br>' + esc(uf.why) : ''}</div>` : ''}<div class="lqup cscroll">${G.map((g) => `<div class="ug"><span>${esc(g.t)}</span><em>${g.l.length} 项</em></div>${g.l.map((x) => `<div class="ui" style="--k:var(--lq${updK(g.t)})"><i>${mIc(updIc(x, g.t))}</i><span>${esc(x)}</span></div>`).join('')}`).join('')}</div>
 			<button type="button" class="lqrow lqmore" data-all aria-expanded="false"><span>全部更新</span><em>${n} 项</em>${mIc(LQ_IC.dn)}</button><p class="muted lqnt">设置全部保留 面板断开 10–30 秒 不断网</p>`,
 		foot: `${later ? `<button class="btn" ${uf ? (uf.exp ? 'data-fb' : 'data-later') : 'data-lt data-v="close"'}>${later}</button>` : ''}<button class="btn primary" data-go>${uf ? '重试' : '一键更新'}</button>`,
@@ -10599,13 +10612,13 @@ async function updSheet(forced) {
 		return;
 	}
 	modal(`<div class="sheethead"><h3>检查更新</h3><button class="btn sm lqx" data-v="close">关闭</button></div>
-	<div class="kv"><span>当前版本</span><b>${esc(u.cur ? 'v' + u.cur : '旧版（无版本号）')}${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
-	<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>
-	${u.hot || u.hn ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
+	<div class="kv"><span>当前版本</span><b><span data-hotcur>${esc(curVer(u, '旧版（无版本号）'))}</span>${u.ahead ? ' <span class="pill">尝鲜版</span>' : ''}</b></div>
+	${hotNew(u.cur) && !u.ahead ? `<div class="kv"><span>最新版本</span><b data-hotkv>${u.hn ? '正在安装 ' + hotOne(u.cur, u.hn) + '…' : 'v' + hotVer(u.cur, u.hot)}</b></div>` : `<div class="kv"><span>最新正式版</span><b>${esc('v' + u.latest)}</b></div>`}
+	${!hotNew(u.cur) && (u.hot || u.hn) ? `<div class="kv"><span>修复补丁</span><b data-hotkv>${u.hn ? '正在安装 V' + u.hn + '…' : 'V' + u.hot}</b></div>` : ''}
 	${'auto' in u ? `<div class="kv cpk" style="margin-top:12px"><div><b>强制更新自动安装</b><span class="muted">每天夜里检查一次 仅自动安装「强制更新」<br>安装失败自动退回原来的版本 安装完成后推送通知<br>普通更新需要手动安装</span></div><label class="sw"><input type="checkbox" data-au${u.auto ? ' checked' : ''}${ME_ROLE.role === 'sub' ? ' disabled' : ''} aria-label="强制更新自动安装"><i></i></label></div>${ME_ROLE.role === 'sub' ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">仅主账号可以修改</p>' : ''}` : ''}
 	${u.vpush ? `<div class="notice vprow" style="margin-top:12px;line-height:1.6"><span>开发者推送了 <b>v${esc(u.vpush.ver)}</b>${u.vpush.ch === 'beta' ? '（尝鲜版）' : ''}${u.vpush.note ? '<br>' + esc(u.vpush.note) : ''}</span><button class="btn sm primary" data-vpgo>查看</button></div>` : ''}
 	${u.beta ? `<div class="notice" style="margin-top:12px;line-height:1.6">你是尝鲜用户 可先安装 <b>v${esc(u.beta.ver)}</b>（尚未正式发布） 可随时退回正式版</div>` : ''}
-	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">正在使用尝鲜版 比正式版新<br>可退回正式版 设置全部保留</p>' : '<p class="muted" style="margin:12px 0 0">已是最新正式版</p>'}
+	${u.ahead ? '<p class="muted" style="font-size:13px;margin:12px 0 0;line-height:1.6">正在使用尝鲜版 比正式版新<br>可退回正式版 设置全部保留</p>' : hotNew(u.cur) && u.hn ? '' : `<p class="muted" style="margin:12px 0 0">已是最新${hotNew(u.cur) ? '' : '正式'}版</p>`}
 	<div class="btngrid" style="margin:12px 0 0">${u.beta ? '<button class="btn primary" data-ch="beta">安装尝鲜版 v' + esc(u.beta.ver) + '</button>' : u.ahead ? '<button class="btn" data-ch="stable">退回正式版 v' + esc(u.latest) + '</button>' : ''}<button class="btn${u.beta || u.ahead ? '' : ' primary'}" data-v="close">好的</button></div>`,
 	(m, close) => {
 		m.dataset.upd = 1;
@@ -12174,7 +12187,7 @@ async function compatSheet() {
 		${r.last ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">最近一次 ${esc(new Date(r.last * 1000).toLocaleString('zh-CN', { hour12: false }))}</p>` : ''}
 		<div class="kv cpk" style="margin-top:12px"><div><b>尝鲜</b><span class="muted">${betaLine(b)}</span></div>${owner ? (['none', 'no', 'rev', 'err'].includes(b.st || 'none') ? (r.bopen === false || b.closed ? '<span class="pill cpoff">暂无开通申请渠道</span>' : '<button class="btn sm primary" data-bt="apply">申请</button>') : b.st === 'ok' ? '<button class="btn sm" data-bt="quit">退出</button>' : '<button class="btn sm" data-bt="quit">撤回</button>') : ''}</div>
 
-		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">补丁 V${r.hc.n} 更新内容</span></div><button class="btn sm primary" data-hcgo>查看</button></div>` : ''}
+		${owner && hcOpen(r.hc) ? `<div class="kv cpk" style="margin-top:12px"><div><b>调查问卷</b><span class="muted">${esc(hcVer(r.hc))} 更新内容</span></div><button class="btn sm primary" data-hcgo>查看</button></div>` : ''}
 		${owner ? '' : '<p class="muted" style="font-size:12.5px;margin:10px 0 0">仅主账号可以修改</p>'}`;
 		const hg = m.querySelector('[data-hcgo]');
 		if (hg) hg.onclick = () => { HC.d = r.hc; HC.at = Date.now(); m._close ? m._close(null) : null; setTimeout(() => hcPop(r.hc, true), 350); };
@@ -12212,6 +12225,7 @@ function pageReach(p) {
 	return true;
 }
 const hcKey = (d) => d.base + '-' + d.n;
+const hcVer = (d) => (hotNew(d.base) ? '' : '补丁 ') + hotOne(d.base, d.n);
 const hcOpen = (d) => d && !d.none && !d.done && d.checks && d.checks.some((c) => pageReach(c.p));
 async function hcLoad(force) {
 	if (!token || ME_ROLE.role === 'sub') return null;
@@ -12245,7 +12259,7 @@ function hcPop(d, manual) {
 	let sent = false;
 	modal(`<div class="sheethead"><h3>调查问卷</h3></div>
 	<div class="cscroll">
-	<p class="muted" style="font-size:13px;margin:0 0 4px">补丁 V${d.n} 更新内容</p>
+	<p class="muted" style="font-size:13px;margin:0 0 4px">${esc(hcVer(d))} 更新内容</p>
 	${ck.map((c) => `<div class="hck"><span>${esc(c.t)}</span><div class="hckb"><button class="chip" data-i="${c.i}" data-ok="1">正常</button><button class="chip" data-i="${c.i}" data-ok="0">不正常</button></div></div>`).join('')}
 	<textarea id="hcNote" class="input" rows="2" maxlength="200" placeholder="异常情况（选填）" hidden style="margin-top:10px;min-height:0;resize:none;font-family:inherit;font-size:15px;white-space:pre-wrap"></textarea>
 	<p class="muted" style="font-size:12.5px;margin:10px 0 0">匿名上报给开发者</p>
