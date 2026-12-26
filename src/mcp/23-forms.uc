@@ -469,7 +469,7 @@ function bl_pin(mac, ip, name) {
 		for (let m in macs) if (lc(m) == mac) found = s;
 	});
 	if (found) return { ip: found.ip, created: false };
-	if (!re_all(ip ?? '', /^\d+\.\d+\.\d+\.\d+$/)) die('设备没有 IP 请先连接网络再设置');
+	if (!re_all(ip ?? '', /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/)) die('设备没有 IP 请先连接网络再设置');
 	let sid = c.add('dhcp', 'host');
 	c.set('dhcp', sid, 'mac', mac);
 	c.set('dhcp', sid, 'ip', ip);

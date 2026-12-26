@@ -18,7 +18,7 @@ function of_str(s, n) { return type(s) == 'string' && length(s) <= n && !match(s
 // 是不是表里的事、改成的值对不对；不对回 null
 function of_clean(x) {
 	if (type(x) != 'object' || !of_id(x.id) || type(x.k) != 'string') return null;
-	let at = of_int(x.at), [t, w] = of_split(x.k), v = x.v, now = time();
+	let at = of_int(x.at), sp = of_split(x.k), t = sp[0], w = sp[1], v = x.v, now = time();
 	if (at == null || at < 1600000000) return null;
 	if (t == 'p' || t == 'l' || t == 'b' || t == 'n') { if (length(w) != 17 || !re_all(w, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/)) return null; }
 	else if (t == 'g') { if (!length(w) || !of_str(w, 120)) return null; }
@@ -36,7 +36,7 @@ function of_clean(x) {
 /* ---- 现在是什么、改成什么、写成字 ---- */
 function of_led() { return length(led_list()) ? (led_off_now() ? 0 : 1) : null; }
 function of_cur(k) { // 读不到回 null
-	let [t, w] = of_split(k);
+	let sp = of_split(k), t = sp[0], w = sp[1];
 	if (t == 'p') { let u = +(cmcp_readj('/etc/claude-mcp/pause.json', {})?.[w]?.until ?? 0); return u > time() ? aic_int(u) : 0; }
 	if (t == 'l') { let o = rl_read()[w]; return aic_int(+(o?.down ?? 0)) + ',' + aic_int(+(o?.up ?? 0)); }
 	if (t == 'b') return length(filter(bl_load(), (x) => x?.mac == w)) ? 1 : 0;
@@ -51,7 +51,7 @@ function of_same(k, a, b) { // 暂停：过了时间的跟没停一样
 	return '' + a == '' + b;
 }
 function of_do(k, v, nm) {
-	let [t, w] = of_split(k);
+	let sp = of_split(k), t = sp[0], w = sp[1];
 	if (t == 'p') return P.pause_set(+v > time() ? { mac: w, until: +v, name: length(nm ?? '') ? nm : null } : { mac: w, resume: true });
 	if (t == 'l') { let m = split(v, ','); return P.rl_set({ mac: w, down: +m[0], up: +m[1], name: nm }); }
 	if (t == 'b') {
@@ -68,7 +68,7 @@ function of_do(k, v, nm) {
 	return P.svcsw_set({ led: { on: v == 1 } });
 }
 function of_text(x) {
-	let [t] = of_split(x.k), n = '「' + (length(x.nm ?? '') ? x.nm : '设备') + '」', v = x.v;
+	let t = of_split(x.k)[0], n = '「' + (length(x.nm ?? '') ? x.nm : '设备') + '」', v = x.v;
 	if (t == 'p') {
 		if (!(+v > 0)) return '恢复' + n + '上网';
 		if (+v - x.at > 9 * 366 * OF_DAY) return '暂停' + n + '上网';
@@ -127,7 +127,7 @@ function of_who(dev, uid) {
 	return null;
 }
 function of_may(x) {
-	let [t, w] = of_split(x.k), m = OF_PM[t];
+	let sp = of_split(x.k), t = sp[0], w = sp[1], m = OF_PM[t];
 	if (!m || (is_hosted() && !fam_allowed(m, null)) || svc_gate({ method: 'panel/' + m }, null)) return '无权限';
 	if (t == 'p' || t == 'l' || t == 'b' || t == 'n') { try { own_check(w); if (t == 'p') own_guard_pause(w); } catch (e) { return '无权限'; } if (!of_known(w)) return '设备不存在'; }
 	if (t == 'p' && +x.v > 0 && +x.v <= time()) return '已过期';
@@ -136,7 +136,7 @@ function of_may(x) {
 }
 // 节点在不在：0 不在，1 在，null 代理插件还没起来
 function of_node(x) {
-	let [t, w] = of_split(x.k); if (t != 'g') return 1;
+	let sp = of_split(x.k), t = sp[0], w = sp[1]; if (t != 'g') return 1;
 	let g = null; try { g = api('GET', '/proxies', null, 8)?.proxies; } catch (e) {}
 	if (type(g) != 'object') return null;
 	return g[w]?.type == 'Selector' && index(g[w].all ?? [], x.v) >= 0 ? 1 : 0;
@@ -277,7 +277,7 @@ P.off_undo = function(a) {
 	let e = null, r = []; try {
 		let o = of_read(), ids = type(a?.ids) == 'array' ? a.ids : [], l = filter(o.done, (x) => of_mine(x) && index(ids, x.id) >= 0 && x.st == '已执行' && x.un != null && !x.off);
 		for (let i = length(l) - 1; i >= 0; i--) { // 后做的先撤
-			let x = l[i], [t] = of_split(x.k), m = OF_PM[t], st = '已撤销';
+			let x = l[i], t = of_split(x.k)[0], m = OF_PM[t], st = '已撤销';
 			if (is_hosted() && !fam_allowed(m, null)) st = '无权限';
 			else if (!of_same(x.k, of_cur(x.k), x.v)) st = '已被修改';
 			else try { of_do(x.k, x.un, x.nm); x.off = 1; } catch (y) { st = '撤销失败'; }

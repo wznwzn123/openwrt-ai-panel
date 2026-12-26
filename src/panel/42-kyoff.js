@@ -47,7 +47,7 @@ async function koSnap() {
 }
 const koSnapSoon = () => { clearTimeout(KO.st); KO.st = setTimeout(koSnap, 2500); };
 function koFill() { // 打开时就离线的：设备、节点用上次的，听得懂是哪台
-	const s = KO.s; if (!s) return; if (!KY.devs.length && s.devs.length) KY.devs = s.devs.map((d) => ({ ...d })); if (!KY.groups.length && s.g) KY.groups = [{ name: s.g.name, type: 'Selector', now: s.g.now, nodes: s.g.nodes.map((n) => ({ name: n, delay: 0 })) }];
+	koInit(); const s = KO.s; if (!s) return; if (!KY.devs.length && s.devs.length) KY.devs = s.devs.map((d) => ({ ...d })); if (!KY.groups.length && s.g) KY.groups = [{ name: s.g.name, type: 'Selector', now: s.g.now, nodes: s.g.nodes.map((n) => ({ name: n, delay: 0 })) }];
 }
 
 /* ---- 现在是不是离线。平时不多问一次：页面上写着在线、刚才也没连不上过，就当在线 ---- */
@@ -123,7 +123,7 @@ async function koBack() { // 回来了：交给它（编号一样，官网那份
 	const l = KO.l.filter((x) => !x.done && !x.sent); if (l.length || KO.del.length) { const d = KO.del.slice(); await P('off_put', { l: l.map(({ id, at, k, v, was, nm }) => ({ id, at, k, v, was, nm })), del: d }, 20000); l.forEach((x) => { x.sent = 1; }); KO.del = KO.del.filter((x) => !d.includes(x)); koSave(); }
 	if (KO.l.length || (KO.r && KO.r.wait.length)) await koList();
 }
-async function koList() { KO.r = await P('off_list', {}, 15000); koGot(); return KO.r; }
+async function koList() { const r = await P('off_list', {}, 15000); if (r && Array.isArray(r.wait) && Array.isArray(r.done)) { KO.r = r; koGot(); } return KO.r; }
 function koGot() { // 做完的：对话里那张卡写上结果，页面上那一行出来
 	const r = KO.r; if (r) { const m = Object.fromEntries(r.done.concat(r.wait).map((x) => [x.id, x])); let ch = false; KO.l.forEach((x) => { if (m[x.id]) { x.done = 1; ch = true; } }); if (ch) { KO.cards.slice().forEach((c) => { const l = c.ids.map((i) => m[i]).filter(Boolean); if (l.length !== c.ids.length) return; koEnd(c, l[0].st ? l[0].st === '已执行' ? '已执行 ' + koHm(l[0].t) : l[0].st : '等待确认'); if (l.every((x) => x.st)) { koDone(c.b, l); koSeen(l); } }); KO.l = KO.l.filter((x) => !x.done); koSave(); koSnapSoon(); kyLoad(true); } }
 	kmDraw();

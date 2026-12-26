@@ -22,7 +22,7 @@ async function kyLoad(force) {
 		P('devices').then((r) => { KY.devs = (r.devices || []).filter((d) => d.mac); }).catch(() => {}),
 		clash ? kyGroups().catch(() => {}) : null, kyModel(), (KM.ck || knLoad(), null),
 		P('pause_list').then((r) => { if (r && r.devs) PZ = r; }).catch(() => {}),
-	]);
+	]).then(() => koFill()); // 没读到的（路由器离线）用上次留的
 	return KY.loading;
 }
 async function kyGroups() { KY.groups = (await P('groups')).groups || []; return KY.groups; }
