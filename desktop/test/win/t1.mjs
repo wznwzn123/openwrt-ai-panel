@@ -9,7 +9,7 @@ ok('第一页：没有报错', (await h.textContent('#ver')) === '7.2.0'); await
 // 接口只有第一页有
 ok('第一页碰不到宿主对象', await h.evaluate(async () => { try { const n = Object.keys(chrome.webview.hostObjects || {}); return n.length === 0 || !(await chrome.webview.hostObjects.app); } catch (e) { return true; } }));
 /* —— 登录 —— */
-closeBrowsers(); await h.click('[data-a=hub]'); s = await pc.site(/hub\.test\/app/); ok('点「登录官网账号」：程序里打开官网', !!s); await until(() => s.locator('#apGo').isVisible()); await W(1200); w = await pc.main();
+closeBrowsers(); await h.click('[data-a=hub]'); s = await pc.site(/hub\.test\/app/); if (!ok('点「登录官网账号」：程序里打开官网', !!s)) { await shot('x1'); console.log(pc.pages().map((p) => p.url()), await pc.wins(), JSON.stringify((await get('/__t?log=1')).j), await (await fetch('http://127.0.0.1:9222/json')).text()); } await until(() => s.locator('#apGo').isVisible()); await W(1200); w = await pc.main();
 ok('程序里没有密码框', !(await s.locator('#fLogin [name=password]').isVisible()) && await s.locator('#apGo').isVisible()); ok('窗口名字「官网账号」', w.t === '官网账号 - OpenWrt AI Panel', w.t); await shot('02-登录', w);
 await until(async () => /ok=/.test(await s.getAttribute('#apGo', 'href') || '')); const href = await s.getAttribute('#apGo', 'href'); await s.click('#apGo'); const br = await until(() => /ok=[a-z2-9]{8}/.test(browsers()) && browsers(), 8000);
 ok('点「登录或注册」：在系统浏览器里打开确认页', !!br && br.includes(href), String(br).slice(0, 300)); ok('程序自己留在原来的页', /\/app$/.test(s.url().replace(/[#?].*/, '')), s.url()); await W(2500); await shot('03-浏览器'); closeBrowsers();
