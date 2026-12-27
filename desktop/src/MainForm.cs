@@ -21,7 +21,7 @@ namespace RouterPanel {
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
 		public MainForm(Store s, bool inTray, bool failed) {
-			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); // 刚更新完：安装程序还没退，等一会儿再删 rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
+			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
 			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
 			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
