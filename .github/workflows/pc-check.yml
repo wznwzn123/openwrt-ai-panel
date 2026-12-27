@@ -20,10 +20,9 @@ jobs:
           New-Item -Force -ItemType Directory shots | Out-Null
           cd ..; dotnet build -c Release -v q -p:AppVer=7.2.0 -p:HubUrl=https://hub.test -p:PcTest=1; if ($LASTEXITCODE) { exit 1 }; cd test
           dotnet build unit/unit.csproj -c Release -v q; .\unit\bin\Release\net472\unit.exe | Tee-Object shots\unit.txt; if ($LASTEXITCODE) { exit 1 }
-      - name: 测试环境
-        run: .\win\prep.ps1
-      - name: 跑
+      - name: 搭环境、跑
         run: |
+          .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }   # 官网和路由器是后台程序，这一步完了就会被关，所以跟测试放同一步
           $f = 0; foreach ($t in (Get-Content win\run.txt)) { "== $t"; node win\$t.mjs 2>&1 | Tee-Object shots\$t.txt; if ($LASTEXITCODE) { $f = 1 } }; exit $f
       - name: 截图和结果推到 pc-shots 分支
         if: always()

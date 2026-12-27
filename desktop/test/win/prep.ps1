@@ -7,5 +7,5 @@ Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n127.0.0.1 hub.test`r`n127
 dotnet build win/win.csproj -c Release -v q | Select-Object -Last 3
 npm i --no-save --no-audit --no-fund playwright-core@1.56.1 2>&1 | Select-Object -Last 1
 Start-Process node -ArgumentList 'win/server.mjs', (Resolve-Path ../..).Path, "$env:RUNNER_TEMP\t.pfx" -RedirectStandardOutput shots\server.txt -RedirectStandardError shots\server-err.txt -NoNewWindow
-for ($i = 0; $i -lt 60; $i++) { if ((Get-Content shots\server.txt -ErrorAction SilentlyContinue) -match 'ready') { 'server ready'; exit 0 }; Start-Sleep -Milliseconds 500 }
+for ($i = 0; $i -lt 60; $i++) { if ((Get-Content shots\server.txt -ErrorAction SilentlyContinue) -match 'ready') { 'server ready'; $global:LASTEXITCODE = 0; return }; Start-Sleep -Milliseconds 500 }
 Get-Content shots\server-err.txt; exit 1
