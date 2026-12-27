@@ -333,4 +333,6 @@ cmcp-uninstall --purge
 
 ## 许可证
 
-[MIT](LICENSE)。认二维码用了 [jsQR](https://github.com/cozmo/jsQR)（Apache-2.0，[许可全文](docs/licenses/jsQR.txt)）
+[MIT](LICENSE)。认二维码用了 [jsQR](https://github.com/cozmo/jsQR)（Apache-2.0，[许可全文](docs/licenses/jsQR.txt)）。
+
+かぐや的模型由我们自己训练。认字用了中文维基百科（CC BY-SA 4.0），教材里有一部分来自 [snownlp](https://github.com/isnowfy/snownlp)（MIT）。
