@@ -1,0 +1,25 @@
+// 测试共用：开程序、动鼠标、连网页的调试口、截图、记过没过
+import { spawn, execFileSync } from 'child_process'; import fs from 'fs'; import path from 'path'; import readline from 'readline'; import https from 'https'; import { chromium } from 'playwright-core';
+export const W = (ms) => new Promise((z) => setTimeout(z, ms)), OUT = path.resolve('shots'); fs.mkdirSync(OUT, { recursive: true });
+const hand = spawn('win/bin/Release/net472/win.exe', { stdio: ['pipe', 'pipe', 'inherit'] }), q = []; readline.createInterface({ input: hand.stdout }).on('line', (l) => q.shift()(l));
+export const win = (...a) => new Promise((z) => { q.push((l) => { if (l.startsWith('err')) console.log('  手', a.join(' '), l); z(l); }); hand.stdin.write(a.join('\t') + '\n'); });
+const R = []; export const ok = (n, c, note = '') => { R.push(!!c); console.log((c ? '过  ' : '没过 ') + n + (c || note === '' ? '' : '　' + (typeof note === 'string' ? note : JSON.stringify(note)))); return !!c; };
+export const until = async (f, ms = 10000) => { const t = Date.now(); let v; do { try { v = await f(); } catch (e) { v = null; } if (v) return v; await W(120); } while (Date.now() - t < ms); return v; };
+export const get = (p, o = {}) => new Promise((z, no) => { const r = https.request('https://hub.test' + p, { rejectUnauthorized: false, method: o.body ? 'POST' : 'GET', headers: { ...(o.body ? { 'content-type': 'application/json' } : {}), ...(o.cookie ? { cookie: o.cookie } : {}) } }, (s) => { let b = ''; s.on('data', (d) => (b += d)); s.on('end', () => z({ st: s.statusCode, h: s.headers, j: (() => { try { return JSON.parse(b); } catch (e) { return b; } })() })); }); r.on('error', no); r.end(o.body ? JSON.stringify(o.body) : undefined); });
+export const EXE = process.env.PCEXE || path.resolve('../bin/Release/net472/OpenWrt AI Panel.exe'), DATA = path.join(process.env.LOCALAPPDATA, 'OpenWrt AI Panel');
+export class Pc {
+	static async start(args = [], o = {}) { const p = new Pc(); p.p = spawn(EXE, args, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, detached: true, stdio: 'ignore' }); p.p.unref(); p.exited = false; p.p.on('exit', () => (p.exited = true)); if (!o.noweb) await p.link(); return p; }
+	async link() { this.b = await until(() => chromium.connectOverCDP('http://127.0.0.1:9222'), 20000); if (!this.b) throw new Error('连不上网页调试口'); }
+	pages() { return this.b.contexts().flatMap((c) => c.pages()); }
+	home() { return until(() => this.pages().find((p) => p.url().startsWith('https://home.invalid/'))); }
+	site(re = /hub\.test/) { return until(() => this.pages().find((p) => re.test(p.url()))); }
+	async wins() { return JSON.parse(await win('wins', this.p.pid)); }
+	async main() { return (await this.wins()).filter((w) => w.w > 200).sort((a, b) => b.w * b.hh - a.w * a.hh).find((w) => /OpenWrt AI Panel$/.test(w.t)); }
+	async kill() { try { await this.b?.close(); } catch (e) {} try { execFileSync('taskkill', ['/F', '/T', '/PID', String(this.p.pid)], { stdio: 'ignore' }); } catch (e) {} await W(1200); }
+}
+export const click = async (x, y) => { await win('move', x, y); await W(90); await win('down'); await W(60); await win('up'); await W(60); };
+export const shot = async (n, w) => { const f = path.join(OUT, n + '.png'); if (w) { const m = 14; await win('shot', f, w.x - m, w.y - m, w.w + 2 * m, w.hh + 2 * m); } else await win('shot', f); };
+// 系统浏览器被打开过哪些网址；看完关掉
+export const browsers = () => { let t = ''; try { t = execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object CommandLine"]).toString(); } catch (e) {} return t; };
+export const closeBrowsers = () => { try { execFileSync('taskkill', ['/F', '/IM', 'msedge.exe', '/T'], { stdio: 'ignore' }); } catch (e) {} };
+export const done = async () => { const n = R.filter((x) => !x).length; console.log(`\n过 ${R.length - n}，没过 ${n}`); hand.stdin.end(); setTimeout(() => process.exit(n ? 1 : 0), 300); };
