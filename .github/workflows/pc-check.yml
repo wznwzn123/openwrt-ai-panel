@@ -20,7 +20,7 @@ jobs:
           New-Item -Force -ItemType Directory shots | Out-Null
           $env:PC_SIGN_KEY = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N'); "PC_SIGN_KEY=$env:PC_SIGN_KEY" >> $env:GITHUB_ENV   # 自检自己用的钥匙，用完就没了
           $pub = node ..\setup\sign.mjs --pub; New-Item -Force -ItemType Directory upd | Out-Null
-          foreach ($v in '7.3.0', '7.2.0') { pwsh -NoProfile -File ..\setup\build.ps1 $v https://hub.test 1 "-p:UpdPub=$pub" 2>&1 | Tee-Object -Append shots\build.txt; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\$v.exe }
+          foreach ($v in '7.3.0', '7.2.0') { pwsh -NoProfile -File ..\setup\build.ps1 $v https://hub.test 1 -UpdPub $pub 2>&1 | Tee-Object -Append shots\build.txt; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\$v.exe }
           dotnet build unit/unit.csproj -c Release -v q; .\unit\bin\Release\net472\unit.exe | Tee-Object shots\unit.txt; if ($LASTEXITCODE) { exit 1 }
       - name: 搭环境、跑
         run: |
