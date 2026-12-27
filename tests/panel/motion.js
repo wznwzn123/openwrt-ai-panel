@@ -414,6 +414,17 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		if (!rm) { const R = await page.evaluate(() => new Promise((z) => { const p = document.getElementById('dvOnline'), S = new Set(); p.textContent = '2 台在线'; setTimeout(() => { p.textContent = '9 台在线'; const t0 = performance.now(), f = () => { S.add(document.querySelector('.ltx.on').textContent.trim()); if (performance.now() - t0 < 800) requestAnimationFrame(f); else z([...S, document.querySelector('.ltx.on').textContent.trim()]); }; f(); }, 700); })); ok(T + '右边的数字变了：滚过去', R.length >= 5 && R[R.length - 1] === '9 台在线', R.join('|').slice(0, 80)); }
 		await ctx.close();
 	}
+	// 12/28 点了以后整块重画的：开关的圆钮、分段的白块从原来的位置滑过去（用户指出 AI 设置里的开关没有动效）
+	for (const rm of [false, true]) {
+		const T = '重画的开关和分段 ' + (rm ? '减少动态效果：' : ''), { ctx, page } = await setup(browser, { rm }); await page.addInitScript(() => { localStorage.setItem('rp_tour', '99'); localStorage.setItem('rp_tour711', '1'); }); await page.goto('http://panel.test/panel/?p=aic'); await page.waitForTimeout(1800);
+		await page.evaluate(() => [...document.querySelectorAll('button')].find((e) => /设置/.test(e.getAttribute('aria-label') || '') && e.offsetWidth).click()); await page.waitForTimeout(1200);
+		const film = (i) => page.evaluate((i) => new Promise((z) => { const F = [], q = () => document.querySelectorAll('.modal .kset .sw')[i], old = q(), t0 = performance.now(), f = () => { const e = q().querySelector('i'), m = getComputedStyle(e, '::after').transform; F.push([m === 'none' ? 0 : +m.split(',')[4], getComputedStyle(e).backgroundColor, q() === old]); if (performance.now() - t0 < 800) requestAnimationFrame(f); else z(F); }; old.querySelector('input').click(); requestAnimationFrame(f); }), i);
+		for (const w of ['关', '开']) { const F = await film(0), xs = F.map((x) => x[0]), mid = new Set(xs.filter((x) => x > 1 && x < 19).map((x) => x.toFixed(1))).size, cs = new Set(F.map((x) => x[1])).size, end = xs[xs.length - 1]; ok(T + 'AI 设置的开关点成' + w + (rm ? '：直接到位' : '：圆钮滑过去、颜色渐变'), !F[F.length - 1][2] && Math.abs(end - (w === '开' ? 20 : 0)) < .1 && (rm ? mid === 0 : mid >= 4 && cs >= 6), [mid, cs, end]); await page.waitForTimeout(300); }
+		await page.waitForTimeout(3000); // 刚点的开关存好以后设置页会再画一次，等它画完
+		const G = await page.evaluate(() => new Promise((z) => { const m = document.querySelector('.modal [data-b]'), h = (k) => '<section class="card list kyc" data-key="tt"><div class="kyseg" style="--n:3">' + [0, 1, 2].map((i) => `<button type="button" class="chip${i === k ? ' on' : ''}">第${i}</button>`).join('') + '</div></section>'; m.innerHTML = h(0); setTimeout(() => { m.innerHTML = h(2); const F = [], b = m.querySelector('.kyseg'), t0 = performance.now(), f = () => { const t = b.querySelector('.segthumb'); F.push(t ? Math.round(t.getBoundingClientRect().left - b.getBoundingClientRect().left) : -1); if (performance.now() - t0 < 900) requestAnimationFrame(f); else z([F, Math.round(b.querySelectorAll('.chip')[2].getBoundingClientRect().left - b.getBoundingClientRect().left)]); }; requestAnimationFrame(f); }, 900); }));
+		{ const [F, e] = G, n = new Set(F.filter((x) => x > 6 && x < e - 4)).size; ok(T + '分段的白块' + (rm ? '直接到位' : '从原来那格滑到新的那格'), Math.abs(F[F.length - 1] - e) <= 2 && (rm ? n <= 1 : n >= 5), [n, F[F.length - 1], e]); }
+		await ctx.close();
+	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));
 	if (problems.length) console.log('\n问题：\n' + problems.join('\n'));
 	console.log(`\n通过 ${results.filter((r) => r[1]).length}/${results.length}`);

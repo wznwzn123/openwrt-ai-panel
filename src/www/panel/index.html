@@ -6593,6 +6593,7 @@ function segPlace(box, now) {
 	box.classList.add('segon');
 	let t = box.querySelector(':scope>.segthumb');
 	if (!t) { t = document.createElement('i'); t.className = 'segthumb'; t.setAttribute('aria-hidden', 'true'); box.prepend(t); now = true; }
+	if (now && t._mv > performance.now()) now = false; // 重画以后正从原来的位置滑过来（mxSwSeg），不要直接放到位
 	// 旁边多了、少了按钮，这一排会跟着变宽变窄（AI 助手右上角的时钟），白块也要跟着
 	if (!box._ro && window.ResizeObserver) { box._w = box.offsetWidth; (box._ro = new ResizeObserver(() => { if (box.offsetWidth !== box._w) { box._w = box.offsetWidth; segPlace(box); } })).observe(box); }
 	const on = box.querySelector(':scope>.chip.on:not(.hidden)');
@@ -6877,12 +6878,13 @@ function pgSlide(old, nw, back) {
    - 变了的字：旧的往上 5 像素淡出、新的从下面 5 像素淡入 .25s
    - 列表里换了位置的行滑过去 .4s；新行淡入；没了的行压在下面淡出（不盖在滑上来的内容上叠字）
    - 换内容的那一块高度从旧高度平滑变到新高度 .32s，下面的东西跟着平滑移过去
+   - 开关和分段：点了以后整块重画的，圆钮、白块从原来的位置接着滑过去，不直接跳（12/28 用户指出 AI 设置里的开关没有动效）
    - 骨架 / 「读取中…」换成内容：骨架原地淡出，内容从下面 5 像素淡入，每块隔 25 毫秒
    行怎么认：data-mac / data-n 这类属性，没有就找 MAC，再没有就用第一个粗体字（重名的按出现顺序）。
    不做：减少动态效果、页面在后台、自己会滚的数字（roll）、骨架放上去的那一下、终端 / 日志这类大块文字、标了 data-nomx 的 */
 const MX = { off: 0, q: null };
 const MXE = 'cubic-bezier(.2,.7,.3,1)';
-const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.kyh4,.lyrow';
+const MX_ROW = '.aur,.aux,.auev,.auwr,.aut,.aukvr,.auhr,.aubanr,.card,.file,.kv,.sectitle,.subhd,.tfrow,.pfrow,.strow,.stgrp,.qnn,.spcn,.mact,.ntev,.devrow,.prrow,.qerow,.ownrow,.hero,.notice,.empty,.mgrp,.spltabs,.dvtile,.urow,.usdev,.wfgr,.kyar,.kysf,.ksrow,.kyh4,.lyrow';
 const MX_KEYA = ['data-mac', 'data-key', 'data-k', 'data-id', 'data-n', 'data-node', 'data-name', 'data-dev', 'data-host', 'data-mgo', 'data-p', 'data-tag', 'data-g', 'data-pkg', 'data-ip'];
 const MX_INL = /^(SPAN|SMALL|S|B|I|EM|STRONG|SUB|SUP|U|CODE|MARK|BR|TIME)$/;
 const MX_NUM = /^(\D*?)(-?\d+(?:\.\d+)?)(\D*)$/;
@@ -6931,6 +6933,11 @@ function mxSnap(root) {
 		}
 	};
 	if (mxLeaf(root)) s.self = { t: root.textContent, html: D0H.get.call(root) }; else walk(root);
+	// 开关的圆钮、分段的白块：记下现在画在哪（刚点过还在滑的，记滑到一半的位置）
+	const at = (e) => { const o = e.closest(MX_ROW), ok = o && root.contains(o) && rk.has(o) ? o : null; return (ok ? rk.get(ok) : 'R') + '>' + mxPath(ok || root, e); };
+	s.sw = new Map(); s.sg = new Map();
+	root.querySelectorAll('.sw>i').forEach((i) => { const r = i.getBoundingClientRect(); if (r.width && mxVis(r)) s.sw.set(at(i), { el: i, x: mxKnob(i), c: getComputedStyle(i).backgroundColor }); });
+	root.querySelectorAll(SEG_SEL).forEach((b) => { const t = b.querySelector(':scope>.segthumb'); s.sg.set(at(b), { el: b, x: t && t._x, w: t && t.style.width }); });
 	return s;
 }
 const mxVis = (r) => r.bottom > -80 && r.top < innerHeight + 80;
@@ -6965,6 +6972,23 @@ function mxText(a, b, el, ghostHost) {
 	const r = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
 	if (a.el && r.height < lh * 1.6 && a.t.trim()) mxGhost(a.el, ghostHost || el.parentElement, r.left, r.top, 0, false, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], 160);
 	el.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: a.el ? 70 : 0, easing: 'ease-out', fill: 'backwards' });
+}
+const mxKnob = (i) => { const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(i, '::after').transform); return m ? parseFloat(m[1].split(',')[4]) : 0; };
+function mxSwSeg(A, B) {
+	B.sw.forEach((b, k) => {
+		const a = A.sw.get(k); if (!a || a.el === b.el || Math.abs(a.x - b.x) < 2) return;
+		const w = b.el.parentElement, e = /^(?:cubic-bezier|linear)\([^)]*\)/.exec(getComputedStyle(b.el, '::after').transitionTimingFunction || ''); // 跟平时点开关一样的弹法
+		const go = (easing) => b.el.animate([{ transform: `translateX(${a.x}px)` }, { transform: `translateX(${b.x}px)` }], { duration: 500, easing, pseudoElement: '::after' });
+		try { go(e ? e[0] : MXE); } catch (x) { go(MXE); }
+		if (Math.abs(a.x - b.x) > 10) { w.classList.add('swa'); clearTimeout(w._swa); w._swa = setTimeout(() => w.classList.remove('swa'), 520); }
+		b.el.animate([{ backgroundColor: a.c }, { backgroundColor: b.c }], { duration: 280, easing: 'ease-out' });
+	});
+	B.sg.forEach((b, k) => {
+		const a = A.sg.get(k); if (!a || a.el === b.el || a.x == null) return;
+		segPlace(b.el, true); const t = b.el.querySelector(':scope>.segthumb'), x = t && t._x; if (x == null || Math.abs(x - a.x) < 4) return;
+		t.classList.add('now'); t.style.width = a.w; if (IND) t.style.translate = a.x + 'px 0'; else t.style.transform = `translateX(${a.x}px)`; t._x = a.x; void t.offsetWidth;
+		segPlace(b.el); t._mv = performance.now() + 600;
+	});
 }
 function mxHeight(root, h0, h1) {
 	const cs = getComputedStyle(root);
@@ -7004,6 +7028,7 @@ function mxRun(root, A) {
 		}
 		return;
 	}
+	mxSwSeg(A, B);
 	const cont = (cp) => (cp === 'R' ? root : cp.split('.').filter(Boolean).reduce((e, i) => (e && e.children[+i]) || null, root));
 	B.rows.forEach((b, k) => {
 		const a = A.rows.get(k);
