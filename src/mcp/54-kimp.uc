@@ -1,7 +1,7 @@
 /* ---------------- 6.7 第 28 项「帮助改进かぐや」（用户 12/25 定）----------------
  * 第一次跟她说话弹窗问，每个账号自己选；没选之前一句不发。只发她没听懂的、做错了被撤回或纠正的那几句。
  * 手机先把设备名、节点名这些换掉，这里再查一遍（家里的设备名、Wi-Fi 名、密码、地址），再匿名交给官网：
- *   不带账号、不带是哪台路由器，只带一个随机编号，用户点「全部删掉」时官网认它。
+ *   不带账号、不带是哪台路由器，只带一个随机编号，官网用它限次数。用户自己看不到发过哪几句、也不能删（用户 12/27 定），写在隐私政策里。
  * kimp.json：{ 账号或 'o'（没登录官网账号的）: { on, id } }。不进备份、不搬家 */
 const KI_F = ETC + '/kimp.json';
 function ki_who() { return tk_uid() ?? (ROLE == 'owner' ? 'o' : '' + (DEV?.uid ?? 'x')); }
@@ -46,5 +46,3 @@ P.kimp_send = function(a) {
 	if (!length(out)) return { n: 0 };
 	return { n: ki_post('', { id: x.id, v: ver_info().cur, l: out }).n ?? 0 };
 };
-P.kimp_list = function() { let x = ki_me(); return { ...ki_out(), l: x?.id ? ki_post('/mine', { id: x.id }).l ?? [] : [] }; };
-P.kimp_del = function() { let x = ki_me(); if (x?.id) ki_post('/del', { id: x.id }); return { ok: true }; };

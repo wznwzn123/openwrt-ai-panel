@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.f9ec165467e3984f.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.2f846a9f0379eab8.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -3089,7 +3089,7 @@ const FAM_PATH = '/tmp/cmcp_fam.json', FAM_LOCK = '/tmp/cmcp_fam.lock', FAM_STAL
 const EMERG_VIA = '路由器终端的应急登录码';
 // 子账号的权限分组：view 人人都有；其他的由主账号勾选；不在任何一组里的（终端、文件管理、备份、托管服务设置、手机管理、换密钥……）仅主账号可以用
 const FAM_GROUPS = {
-	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'dev_live', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'ky_look', 'ky_model', 'kg_src', 'kg_news', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set', 'mem_get', 'mem_put', 'kimp_get', 'kimp_set', 'kimp_send', 'kimp_list', 'kimp_del',
+	view: ['compat_info', 'split_apps', 'usage_ips', 'mon', 'dev_live', 'overview', 'groups', 'live', 'home_stats', 'tun_route', 'devices', 'connections', 'oc_state', 'sub_info', 'subx_list', 'subx_info', 'subx_state', 'nk_get', 'remote_flags', 'jobs', 'myip', 'site_check', 'netcheck', 'providers', 'rules', 'dashboard_state', 'logs', 'wd', 'traffic', 'speed_last', 'px', 'px_nodes', 'pause_list', 'rl_get', 'sched_get', 'black_state', 'dev_imgs', 'wifi_get', 'net_pending', 'push_id', 'dev_own', 'dev_claim', 'notices', 'notices_seen', 'client_error', 'svc_info', 'edition_get', 'edition_state', 'update_check', 'update_status', 'wd_check', 'daily', 'whoami', 'lan_pass', 'fam', 'device_list', 'device_remove', 'widget_new', 'kg_get', 'kg_img', 'kg_faq', 'ky_look', 'ky_model', 'kg_src', 'kg_news', 'layout_get', 'layout_set', 'talk_sync', 'talk_old', 'talk_clear', 'talk_set', 'mem_get', 'mem_put', 'kimp_get', 'kimp_set', 'kimp_send',
 		'tools:router_status', 'tools:list_proxy_groups', 'tools:list_connections', 'tools:list_rules', 'tools:net_speed', 'tools:device_list'],
 	msg: ['chat', 'feedback', 'fb_replies', 'fb_seen', 'feedback_diag'],
 	node: ['px_set', 'node_check', 'px_delay', 'tools:switch_proxy', 'tools:test_delay', 'tools:close_connections'],
@@ -13355,7 +13355,7 @@ P.talk_set = function(a) {
 /* ---------------- 6.7 第 28 项「帮助改进かぐや」（用户 12/25 定）----------------
  * 第一次跟她说话弹窗问，每个账号自己选；没选之前一句不发。只发她没听懂的、做错了被撤回或纠正的那几句。
  * 手机先把设备名、节点名这些换掉，这里再查一遍（家里的设备名、Wi-Fi 名、密码、地址），再匿名交给官网：
- *   不带账号、不带是哪台路由器，只带一个随机编号，用户点「全部删掉」时官网认它。
+ *   不带账号、不带是哪台路由器，只带一个随机编号，官网用它限次数。用户自己看不到发过哪几句、也不能删（用户 12/27 定），写在隐私政策里。
  * kimp.json：{ 账号或 'o'（没登录官网账号的）: { on, id } }。不进备份、不搬家 */
 const KI_F = ETC + '/kimp.json';
 function ki_who() { return tk_uid() ?? (ROLE == 'owner' ? 'o' : '' + (DEV?.uid ?? 'x')); }
@@ -13400,8 +13400,6 @@ P.kimp_send = function(a) {
 	if (!length(out)) return { n: 0 };
 	return { n: ki_post('', { id: x.id, v: ver_info().cur, l: out }).n ?? 0 };
 };
-P.kimp_list = function() { let x = ki_me(); return { ...ki_out(), l: x?.id ? ki_post('/mine', { id: x.id }).l ?? [] : [] }; };
-P.kimp_del = function() { let x = ki_me(); if (x?.id) ki_post('/del', { id: x.id }); return { ok: true }; };
 /* ---------------- 6.7 第 10 项：接的 AI 能上网搜（用户 12/24 定）----------------
  * 一个自己的工具 web_search，路由器拿用户自己的 Key 去问这一家的搜索接口，每次搜什么都显示在那几步里：
  *   DeepSeek、Kimi、智谱：单独的搜索接口；Claude、OpenAI：另外问一次、只带厂家自带的网页搜索。别家和 ChatGPT 账号登录的暂时不能。

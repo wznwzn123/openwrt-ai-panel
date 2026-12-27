@@ -24,12 +24,14 @@ r = await P('kimp_set', { on: true }); const F = JSON.parse(fs.readFileSync(E + 
 r = await P('kimp_send', { l: [{ k: 'undo', q: '把老王的手机停一下 密码 homewifi88 连 WangJia-5G 192.168.5.9', a: '暂停上网 手机', c: 'pause dev=phone', w: '' }, { k: 'lost', q: '看看 https://x.y/z', a: '', w: '说「老王的手机限速」 限速 手机', wc: 'limit dev=phone' }, { k: 'evil', q: 'x' }, 'x', { k: 'lost', q: '' }] });
 const b0 = got[0] && got[0][1]; ok('发了 2 句，认不得的不要', r.n === 2 && JSON.parse(b0).l.length === 2, [r, b0]); ok('发出去的没有设备名、Wi-Fi 名、密码、IP、网址', b0 && !/老王|homewifi88|WangJia|192\.168|x\.y/.test(b0) && /【名字】/.test(b0) && /【IP】/.test(b0) && /【网址】/.test(b0), b0);
 ok('没带账号、钥匙、是哪台路由器', b0 && !new RegExp(TOKEN).test(JSON.stringify(got[0])) && Object.keys(JSON.parse(b0)).sort().join() === 'id,l,v' && JSON.parse(b0).v === '6.7.0', Object.keys(JSON.parse(b0 || '{}')));
-r = await P('kimp_list'); ok('能看发过哪几句', r.on === true && r.l.length === 2 && r.l.some((x) => x.k === 'undo' && /暂停上网 手机/.test(x.a)), r);
+ok('用户看不到发过哪几句，也不能删：路由器没有这两个接口', /接口不存在/.test(JSON.stringify(await P('kimp_list'))) && /接口不存在/.test(JSON.stringify(await P('kimp_del'))), await P('kimp_list'));
+{ const rq = async (u) => (await import('../kimp.js')).kimpPublic({ method: 'POST', headers: { get: () => '1.2.3.4' } }, u, H, async () => ({ id: F.aaaabbbbcccc.id })); ok('官网也没有', (await rq('/api/kimp/mine')) === null && (await rq('/api/kimp/del')) === null); }
+{ const all = JSON.stringify([...(await H.ctx.storage.list({ prefix: 'ki' })).entries()].filter(([k]) => !/^(?:rl:|hit:)?ki[id]:/.test(k))); ok('官网不记「这个人发过哪几句」，几句之间对不起来', !all.includes(F.aaaabbbbcccc.id) && !/"kim:/.test(all), all.slice(0, 300)); }
 /* 合并、后台、删 */
 const S2 = 'z'.repeat(20); await H.kimpPut({ id: S2, v: '6.7.0', l: [{ k: 'lost', q: '看看 https://x.y/z', a: '', w: '说「【名字】限速」 限速 手机', c: '', wc: 'limit dev=phone' }] }, '5.6.7.8');
 let L = (await adm('kimp')).list; ok('一样的合成一条，记几次、几个人', L.length === 2 && L.some((x) => x.n === 2 && x.r === 2) && !JSON.stringify(L).includes(F.aaaabbbbcccc.id) && !JSON.stringify(L).includes(S2), L);
 const K1 = L.find((x) => x.n === 2).key; await adm('kimp/mark', { keys: [K1], st: 'ok' }); L = (await adm('kimp')).list; ok('标「能用」', L.find((x) => x.key === K1).st === 'ok'); ok('乱标不行', !!(await adm('kimp/mark', { keys: [K1], st: 'x' })).error);
-r = await P('kimp_del'); L = (await adm('kimp')).list; ok('全部删掉：只有他发过的整条没了，别人也发过的减一次', r.ok && L.length === 1 && L[0].n === 1 && L[0].r === 1, L); r = await P('kimp_list'); ok('删完列表是空的', r.l.length === 0, r);
+await adm('kimp/mark', { keys: [L.find((x) => x.key !== K1).key], st: 'del' }); L = (await adm('kimp')).list; ok('有人联系要删的：后台删那一句', L.length === 1 && L[0].key === K1, L);
 const o1 = await H.ctx.storage.get('ki:' + K1); o1.last -= 91 * 864e5; await H.ctx.storage.put('ki:' + K1, o1); await H.setMeta('kiSw', 0); ok('90 天没人再发过：自动删', (await adm('kimp')).list.length === 0);
 for (let i = 0; i < 45; i++) await H.kimpPut({ id: S2, l: [{ k: 'lost', q: 'q' + i }] }, '9.9.9.' + i); ok('一个编号一天最多 40 次', (await H.kimpPut({ id: S2, l: [{ k: 'lost', q: 'zz' }] }, '8.8.8.8')).st === 429); ok('编号不对不收', (await H.kimpPut({ id: '../x', l: [] }, '1')).st === 400);
 await adm('kimp/mark', { keys: (await adm('kimp')).list.slice(0, 5).map((x) => x.key), st: 'del' }); ok('后台能删', (await adm('kimp')).list.length === 34, (await adm('kimp')).list.length);
