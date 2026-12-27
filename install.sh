@@ -719,6 +719,7 @@ for f in "$SRC"/www/panel/*.*; do
 	if [ $ZPRE = 1 ] && [ "${f##*/}" = index.html ]; then pstub > $WWW/panel/index.html; else cp -f "$f" $WWW/panel/; fi
 done
 cp -f "$SRC"/www/panel/sc2/* $WWW/panel/sc2/
+rm -f $WWW/panel/icon-512.png $WWW/panel/icon-maskable-512.png # 7.1.1 起换了图标，旧的两张用不到了
 cp -f "$SRC/lib/lib.uc" /usr/share/ucode/cmcp/lib.uc
 for f in "$SRC"/bin/cmcp-*; do
 	# 精简版用不到云端备份：通用安装包里有也不装，不占闪存

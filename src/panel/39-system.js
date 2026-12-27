@@ -993,7 +993,7 @@ function pushRender() {
 		if (loc) busy(loc, async () => {
 			// 不经过推送服务，直接在本机弹一条：能看到 → 手机允许浏览器弹通知；看不到 → 系统设置把通知关了
 			const reg = await swReg();
-			await reg.showNotification('本机通知测试', { body: '收到这条说明手机允许浏览器显示通知', tag: 'local', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './?p=wd' } });
+			await reg.showNotification('本机通知测试', { body: '收到这条说明手机允许浏览器显示通知', tag: 'local', icon: 'icon-192.png', badge: 'badge-96.png', data: { url: './?p=wd' } });
 			toast('已在本机显示一条通知 请查看通知栏');
 		});
 		if (on1) busy(on1, async () => {

@@ -43,7 +43,7 @@ watch(() => [navGroups.value, appearance.railCollapsed], () => nextTick(() => sy
 <template>
   <aside class="rail m-rail" aria-label="主导航">
     <div class="rail-brand">
-      <span class="brand-mark hub-logo" aria-hidden="true"><svg viewBox="0 0 100 100" width="34" height="34"><rect width="100" height="100" rx="22.5" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></span>
+      <span class="brand-mark hub-logo" aria-hidden="true"><svg viewBox="0 0 100 100" width="34" height="34"><rect width="100" height="100" rx="22.5" fill="#F9479B"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#FFFDF2"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFE58F" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFE58F"/></svg></span>
       <div class="brand-text">
         <div class="brand-name">{{ APP.shortName }}</div>
         <div class="brand-sub">{{ APP.subtitle }}</div>

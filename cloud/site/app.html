@@ -81,8 +81,8 @@ body:not(.authmode) .nav__actions > .btn--primary { display: none; }
 .lgwelcome { position: relative; z-index: 1; width: 100%; max-width: 380px; margin: auto 0; padding: 10px 4px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .lgwelcome > * { animation: lgPop .7s cubic-bezier(.22,1,.36,1) both; }
 .lgwelcome > :nth-child(2) { animation-delay: .08s; } .lgwelcome > :nth-child(3) { animation-delay: .16s; } .lgwelcome > :nth-child(4) { animation-delay: .24s; } .lgwelcome > :nth-child(5) { animation-delay: .3s; } .lgwelcome > :nth-child(6) { animation-delay: .36s; } .lgwelcome > :nth-child(7) { animation-delay: .42s; }
-.lgbiglogo { position: relative; width: 84px; height: 84px; border-radius: 26px; overflow: visible; background: var(--logo-bg, #101c40); box-shadow: 0 18px 40px -16px rgb(0 0 0 / .35); }
-.lgbiglogo svg { display: block; width: 100%; height: 100%; border-radius: 26px; }
+.lgbiglogo { position: relative; width: 84px; height: 84px; border-radius: 26px; overflow: visible; background: var(--logo-bg, #f9479b); box-shadow: 0 18px 40px -16px rgb(0 0 0 / .35); }
+.lgbiglogo svg, .lgbiglogo img { display: block; width: 100%; height: 100%; border-radius: 26px; }
 .lgbiglogo::after { content: ""; position: absolute; inset: -8px; border-radius: 32px; border: 1.5px solid color-mix(in oklab, var(--accent) 60%, transparent); opacity: 0; animation: ring 2.8s ease-out infinite; }
 @keyframes shine { 0%, 62% { background-position: 160% 0; } 100% { background-position: -60% 0; } } /* #130：按钮上的扫光以前没定义，从来没动过 */
 @keyframes ring { 0% { opacity: .7; transform: scale(.92); } 80%, 100% { opacity: 0; transform: scale(1.18); } }
@@ -107,7 +107,7 @@ body:not(.authmode) .nav__actions > .btn--primary { display: none; }
 .lgback:hover { border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
 .lgback svg { width: 17px; height: 17px; }
 .lgbrand { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 600; }
-.lgbrand i { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; background: var(--logo-bg, #101c40); flex: none; }
+.lgbrand i { width: 26px; height: 26px; border-radius: 8px; overflow: hidden; background: var(--logo-bg, #f9479b); flex: none; }
 .lgbrand i svg { display: block; width: 100%; height: 100%; }
 .tabs { position: relative; display: flex; gap: 0; padding: 4px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 6%, transparent); border: 1px solid var(--hair); margin-bottom: 8px; }
 .tabs::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: var(--accent); box-shadow: 0 6px 20px -6px color-mix(in oklab, var(--accent) 70%, transparent); transition: transform .45s cubic-bezier(.22,1.2,.36,1), opacity .3s; }
@@ -395,7 +395,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 <section class="auth hidden" id="vAuth" data-view="welcome">
 	<canvas id="lgbg" aria-hidden="true"></canvas>
 	<div class="lgwelcome" id="lgWelcome">
-		<div class="lgbiglogo" role="img" aria-label="路由器面板"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
+		<div class="lgbiglogo" role="img" aria-label="路由器面板"><img src="/*IMG:logo*/" alt="" width="256" height="256"></div>
 		<h1>欢迎使用路由器面板</h1>
 		<p>用手机管好家里的 OpenWrt 路由器</p>
 		<button type="button" class="lgbig dark" id="goLogin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>账号登录</span></button>
@@ -404,7 +404,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		<div class="lgreg">还没有账号？<button type="button" class="lglink" id="goReg">注册新账号</button></div>
 	</div>
 	<div class="lgwelcome hidden" id="lgApp">
-		<div class="lgbiglogo" role="img" aria-label="路由器面板"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
+		<div class="lgbiglogo" role="img" aria-label="路由器面板"><img src="/*IMG:logo*/" alt="" width="256" height="256"></div>
 		<h1>登录官网账号</h1>
 		<p id="apMsg">请在弹出的页面中点按「允许」</p>
 		<a class="lgbig dark" id="apGo" href="#" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>登录或注册</span></a>
@@ -413,7 +413,7 @@ body.lay-edit .lay-tools { position: absolute; top: 8px; left: 10px; right: 10px
 		<div class="apqr hidden" id="apQr"></div>
 	</div>
 	<div class="lgcard hidden" id="lgCard">
-		<div class="lgcardtop"><button type="button" class="lgback" id="lgBack" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lgbrand"><i><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#101C40"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></i>路由器面板</div></div>
+		<div class="lgcardtop"><button type="button" class="lgback" id="lgBack" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lgbrand"><i><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#F9479B"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#FFFDF2"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFE58F" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFE58F"/></svg></i>路由器面板</div></div>
 		<div class="tabs"><button data-tab="login" class="on">登录</button><button data-tab="reg">注册</button></div>
 		<div class="card lgform">
 		<form id="fLogin">
