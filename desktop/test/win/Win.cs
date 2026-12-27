@@ -10,6 +10,7 @@ static class Win {
 	static void Shot(Rectangle r, string f) { using (var b = new Bitmap(r.Width, r.Height)) { using (var g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); b.Save(f, ImageFormat.Png); } }
 	[STAThread] static void Main() {
 		SetProcessDpiAwarenessContext((IntPtr)(-4)); Console.OutputEncoding = new UTF8Encoding(false); Console.InputEncoding = new UTF8Encoding(false); string l;
+		var guard = new Thread(() => { for (; ; ) { Thread.Sleep(400); try { EnumWindows((h, x) => { var s = new StringBuilder(80); GetWindowText(h, s, 80); var n = s.ToString(); if (n == "System Properties" || n == "Performance Options") { GetWindowThreadProcessId(h, out var p); System.Diagnostics.Process.GetProcessById(p).Kill(); } return true; }, IntPtr.Zero); } catch { } } }) { IsBackground = true }; guard.Start(); // GitHub 的机器自己会弹一个「System Properties」，挡住截图、抢走按键，出来就关
 		while ((l = Console.ReadLine()) != null) { string o = "ok"; try { o = Do(l.Split('\t')) ?? "ok"; } catch (Exception e) { o = "err " + e.Message.Replace('\n', ' '); } Console.WriteLine(o); Console.Out.Flush(); }
 	}
 	/* 改屏幕缩放（跟「设置 → 屏幕 → 缩放」一样马上生效） */
