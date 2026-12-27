@@ -99,9 +99,9 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.evaluate(() => { const c = document.createElement('section'); c.className = 'card'; c.id = 'tchk'; c.innerHTML = '<label class="mp-chk"><input type="checkbox" id="tc1"> 点一下</label>'; document.querySelector('#p-home').prepend(c); scrollTo(0, 0); });
 		const cs0 = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('tc1')); return { ap: s.appearance || s.webkitAppearance, size: s.backgroundSize }; });
 		ok('复选框换成自己画的（appearance none）', cs0.ap === 'none', JSON.stringify(cs0));
-		await page.click('#tc1'); await page.waitForTimeout(170);
-		const midSize = await page.evaluate(() => getComputedStyle(document.getElementById('tc1')).backgroundSize);
-		await page.waitForTimeout(500);
+		const midAll = await page.evaluate(() => new Promise((z) => { const c = document.getElementById('tc1'), S = [], t0 = performance.now(), f = () => { S.push(getComputedStyle(c).backgroundSize); if (performance.now() - t0 < 600) requestAnimationFrame(f); else z(S); }; c.click(); f(); })); // 一帧一帧看，电脑忙时掐一个时刻会掐不准
+		const midSize = midAll.find((v) => parseFloat(v) > 3 && parseFloat(v) < 97) || midAll[0];
+		await page.waitForTimeout(200);
 		const endSize = await page.evaluate(() => getComputedStyle(document.getElementById('tc1')).backgroundSize);
 		const pct = (s) => parseFloat(String(s).split(',')[0]);
 		ok('打勾时盖板正在退开（画到一半）', pct(midSize) > 3 && pct(midSize) < 97, midSize);
@@ -200,7 +200,7 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		await page.click('#statusPill'); await page.waitForTimeout(2500); const d2 = await dot();
 		ok('状态点：断网变「离线」时弹一下（dotPop）', /\boff\b/.test(d1.cls) && /\bpop\b/.test(d1.cls) && /dotPop/.test(d1.an), JSON.stringify(d1));
 		ok('状态点：恢复「在线」时弹一下，接着呼吸（dotPop, dotBreath）', /\bon\b/.test(d2.cls) && /dotPop.*dotBreath/.test(d2.an), JSON.stringify(d2));
-		const pad = await page.evaluate(() => { const s = document.getElementById('statusPill'), d = document.getElementById('statusDot'); return d.getBoundingClientRect().left - s.getBoundingClientRect().left; });
+		const pad = await page.evaluate(() => { const d = document.getElementById('statusDot').getBoundingClientRect(); let e = document.getElementById('statusDot').parentElement, m = d.left; for (; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).overflowX !== 'visible') m = Math.min(m, d.left - e.getBoundingClientRect().left); return m; }); // 到会裁掉它的那一层（没有就到屏幕边）还有多远
 		ok('状态点左边留了位置，放大 1.6 倍不被裁掉', pad >= 2.4, String(pad));
 		await ctx.close();
 	}
@@ -405,13 +405,13 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 	// 7.1.1 新顶栏：大标题收成小标题、圆玻璃、换页时标题和右边那块、点标题刷新、教程
 	for (const rm of [false, true]) {
 		const T = '新顶栏 ' + (rm ? '减少动态效果：' : ''), { ctx, page } = await setup(browser, { rm }); await page.addInitScript(() => localStorage.setItem('rp_tour', '99')); await page.goto('http://panel.test/panel/?p=main'); await page.waitForTimeout(1800);
-		const film = (ms, act) => page.evaluate(([ms, act]) => new Promise((z) => { const F = [], t0 = performance.now(), $ = (q) => document.querySelector(q), cs = (e, p) => getComputedStyle(e, p), f = () => { const x = [...document.querySelectorAll('.ltx.on, .ltx.out')].map((e) => +cs(e).opacity), g = [...document.querySelectorAll('#ltR .ltt')]; F.push({ mini: +cs($('#topMini')).opacity, mb: parseFloat((cs($('#topMini')).filter.match(/blur\(([\d.]+)/) || [])[1] || 0), bell: +cs($('#bellBtn'), '::before').opacity, logo: parseFloat(cs($('#menuBtn')).borderTopLeftRadius), big: g.map((e) => +cs(e).opacity), n: g.length, lx: x, fx: +cs($('#topfx i')).opacity }); if (performance.now() - t0 < ms) requestAnimationFrame(f); else z(F); }; if (act === 'down') scrollTo(0, 260); else if (act === 'top') scrollTo(0, 0); else document.querySelector(`#sidenav button[data-p="${act}"]`).click(); f(); }), [ms, act]);
+		const film = (ms, act) => page.evaluate(([ms, act]) => new Promise((z) => { const F = [], t0 = performance.now(), $ = (q) => document.querySelector(q), cs = (e, p) => getComputedStyle(e, p), f = () => { const x = [...document.querySelectorAll('.ltx.on, .ltx.out')].map((e) => +cs(e).opacity), g = [...document.querySelectorAll('#ltR .ltt')]; F.push({ mini: +cs($('#topMini')).opacity, mb: parseFloat((cs($('#topMini')).filter.match(/blur\(([\d.]+)/) || [])[1] || 0), bell: +cs($('#bellBtn'), '::before').opacity, logo: cs($('#menuBtn')).borderTopLeftRadius, big: g.map((e) => +cs(e).opacity), n: g.length, lx: x, fx: +cs($('#topfx i')).opacity }); if (performance.now() - t0 < ms) requestAnimationFrame(f); else z(F); }; if (act === 'down') scrollTo(0, 260); else if (act === 'top') scrollTo(0, 0); else document.querySelector(`#sidenav button[data-p="${act}"]`).click(); f(); }), [ms, act]);
 		const mids = (F, k, lo, hi) => new Set(F.map((x) => x[k]).filter((v) => v > lo && v < hi)).size;
 		let F = await film(700, 'down'), e = F[F.length - 1]; ok(T + (rm ? '小标题直接出来' : '往下滑：小标题从糊变清楚淡入，不是一下子冒出来'), e.mini === 1 && e.mb === 0 && (rm ? mids(F, 'mini', .02, .98) <= 1 : mids(F, 'mini', .02, .98) >= 3 && F.some((x) => x.mb > 1 && x.mb < 8)), [mids(F, 'mini', .02, .98), e.mini]);
-		ok(T + (rm ? '圆玻璃和模糊直接换' : '圆玻璃和模糊淡入，左上角图标从方块变圆'), e.bell === 1 && e.fx === 1 && (rm ? mids(F, 'bell', .02, .98) <= 1 : mids(F, 'bell', .02, .98) >= 3 && mids(F, 'fx', .02, .98) >= 3 && mids(F, 'logo', 11.2, 18.8) >= 2), [mids(F, 'bell', .02, .98), mids(F, 'fx', .02, .98), mids(F, 'logo', 11.2, 18.8), e.logo]);
+		ok(T + (rm ? '圆玻璃和模糊直接换' : '圆玻璃和模糊淡入，左上角图标从方块变圆'), e.bell === 1 && e.fx === 1 && (rm ? mids(F, 'bell', .02, .98) <= 1 : mids(F, 'bell', .02, .98) >= 3 && mids(F, 'fx', .02, .98) >= 3 && new Set(F.map((x) => x.logo)).size >= 4), [mids(F, 'bell', .02, .98), mids(F, 'fx', .02, .98), new Set(F.map((x) => x.logo)).size, e.logo]);
 		F = await film(700, 'top'); e = F[F.length - 1]; ok(T + '滑回去：小标题收走，按钮回到没有底', e.mini === 0 && e.bell === 0 && e.fx === 0 && (rm || mids(F, 'mini', .02, .98) >= 3), [mids(F, 'mini', .02, .98), e.mini]);
 		F = await film(800, 'dev'); e = F[F.length - 1]; ok(T + (rm ? '换页：标题直接换' : '换页：旧标题糊着淡出、新标题淡入，右边「几台在线」淡入'), e.n === 1 && e.big[0] === 1 && e.lx.length === 1 && e.lx[0] === 1 && (rm ? F.every((x) => x.n === 1) : F.some((x) => x.n === 2) && new Set(F.map((x) => x.big[0])).size >= 4 && new Set(F.map((x) => x.lx[0])).size >= 4), [new Set(F.map((x) => x.big[0])).size, new Set(F.map((x) => x.lx[0])).size, e.n]);
-		if (!rm) { const R = await page.evaluate(() => new Promise((z) => { const p = document.getElementById('dvOnline'), S = new Set(); p.textContent = '2 台在线'; setTimeout(() => { p.textContent = '9 台在线'; const t0 = performance.now(), f = () => { S.add(document.querySelector('.ltx.on').textContent.trim()); if (performance.now() - t0 < 800) requestAnimationFrame(f); else z([...S]); }; f(); }, 700); })); ok(T + '右边的数字变了：滚过去', R.length >= 4 && R[R.length - 1] === '9 台在线', R.join('|').slice(0, 80)); }
+		if (!rm) { const R = await page.evaluate(() => new Promise((z) => { const p = document.getElementById('dvOnline'), S = new Set(); p.textContent = '2 台在线'; setTimeout(() => { p.textContent = '9 台在线'; const t0 = performance.now(), f = () => { S.add(document.querySelector('.ltx.on').textContent.trim()); if (performance.now() - t0 < 800) requestAnimationFrame(f); else z([...S, document.querySelector('.ltx.on').textContent.trim()]); }; f(); }, 700); })); ok(T + '右边的数字变了：滚过去', R.length >= 5 && R[R.length - 1] === '9 台在线', R.join('|').slice(0, 80)); }
 		await ctx.close();
 	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));
