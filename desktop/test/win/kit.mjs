@@ -24,7 +24,9 @@ export const shot = async (n, w) => { const f = path.join(OUT, n + '.png'); if (
 // 系统浏览器被打开过哪些网址；看完关掉
 export const browsers = () => { let t = ''; try { t = execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object CommandLine"]).toString(); } catch (e) {} return t; };
 export const closeBrowsers = () => { try { execFileSync('taskkill', ['/F', '/IM', 'msedge.exe', '/T'], { stdio: 'ignore' }); } catch (e) {} };
-export const done = async () => { const n = R.filter((x) => !x).length; console.log(`\n过 ${R.length - n}，没过 ${n}`); hand.stdin.end(); setTimeout(() => process.exit(n ? 1 : 0), 300); };
+// 界面卡过没有（测试包自己记的）
+export const stuck = () => { try { return fs.readFileSync(path.join(DATA, 'stuck.txt'), 'utf8'); } catch (e) { return ''; } };
+export const done = async () => { const k = stuck(); if (k) { console.log('  卡住过', k.slice(0, 3000)); try { fs.copyFileSync(path.join(DATA, 'stuck.txt'), path.join(OUT, 'stuck-' + path.basename(process.argv[1], '.mjs') + '.txt')); } catch (e) {} } const n = R.filter((x) => !x).length; console.log(`\n过 ${R.length - n}，没过 ${n}`); hand.stdin.end(); setTimeout(() => process.exit(n ? 1 : 0), 300); };
 // 把机器自己的窗口都收起来，桌面图标藏掉，截图干净
 export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process | Where-Object { $_.MainWindowTitle -eq 'System Properties' } | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll()"]); } catch (e) {} };
 // 清掉程序存的东西；网页程序退得慢，多试几次

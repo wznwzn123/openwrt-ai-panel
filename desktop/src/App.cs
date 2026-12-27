@@ -33,6 +33,9 @@ namespace RouterPanel {
 				var f = new MainForm(new Store(DataDir), tray, args.Contains("--updfail"));
 				var reg = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => { try { f.BeginInvoke((Action)f.Open); } catch { } }, null, -1, false);
 				var reg2 = ThreadPool.RegisterWaitForSingleObject(bye, (o, t) => { try { f.BeginInvoke((Action)f.Quit); } catch { } }, null, -1, false);
+#if PCTEST
+				Stuck.Watch(f);
+#endif
 				Application.Run(f.Context);
 				reg.Unregister(null); reg2.Unregister(null); try { one.ReleaseMutex(); } catch { }
 			}
@@ -55,6 +58,25 @@ namespace RouterPanel {
 			try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch (Exception e) { Log.Write("打不开浏览器", e); }
 		}
 	}
+
+#if PCTEST
+	// 只有自检的包有：界面 2 秒没反应就把它正卡在哪一行记下来
+	static class Stuck {
+		public static void Watch(System.Windows.Forms.Form f) {
+			var ui = Thread.CurrentThread; var t = new Thread(() => {
+				for (; ; ) {
+					Thread.Sleep(500); var ok = new ManualResetEvent(false); try { f.BeginInvoke((Action)(() => ok.Set())); } catch { return; } if (ok.WaitOne(2000)) continue;
+					string at = ""; try {
+#pragma warning disable 618
+						ui.Suspend(); try { at = new StackTrace(ui, false).ToString(); } finally { ui.Resume(); }
+#pragma warning restore 618
+					} catch (Exception e) { at = e.Message; }
+					var sw = Stopwatch.StartNew(); ok.WaitOne(60000); File.AppendAllText(Path.Combine(App.DataDir, "stuck.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " 卡住 " + (2000 + sw.ElapsedMilliseconds) + " 毫秒\r\n" + at + "\r\n");
+				}
+			}) { IsBackground = true }; t.Start();
+		}
+	}
+#endif
 
 	// 开机自动启动：当前用户的 Run。在任务管理器「启动应用」里关掉的，这边也显示关着
 	static class AutoStart {
