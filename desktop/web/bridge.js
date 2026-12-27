@@ -26,6 +26,7 @@
 		if ('auto' in m) window.PC.auto = m.auto; if ('close' in m) window.PC.close = m.close;
 		if ('dark' in m) { dark = m.dark; setDark(dark); }
 		if (m.op === 'show') { document.documentElement.classList.remove('pre'); if (!RM()) document.querySelector('.wrap').animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' }); }
+		else if (m.op === 'away') document.documentElement.classList.toggle('away', m.on); // 面板推进来时这一页让开并变暗，返回时亮回来
 		else if (m.op === 'refresh') paint(refresh); else if (m.op === 'found') { const k = JSON.stringify(m.list); if (k !== lan && !(lan === '' && k === '[]')) paint(() => onFound(m.list)); lan = k; } else if (m.op === 'lanfail') lanFail(m.url); else if (m.op === 'fail') pcFail(m.url, m.name);
 		else if (m.op === 'settings') setSheet(); else if (m.op === 'check') checkUpdate(true); else if (m.op === 'updfail') PC.fail();
 		else if (m.op === 'updgo') document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在安装…'; }), document.querySelectorAll('[data-later]').forEach((b) => b.remove());

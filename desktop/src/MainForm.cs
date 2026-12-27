@@ -164,10 +164,10 @@ namespace RouterPanel {
 			if (site != null) site.Bounds = new Rectangle(x, BarPx, w, h); if (home != null) home.Bounds = new Rectangle((int)(-w * .22f * pos.V), BarPx, w, h);
 		}
 		void Nav(bool on) { back.On = list.On = reload.On = on; pill.On = on && upd.Ready; }
-		void ShowSite() { if (siteOn) return; siteOn = true; Nav(true); site.Visible = true; site.BringToFront(); Slide(1); }
+		void ShowSite() { if (siteOn) return; siteOn = true; Nav(true); site.Visible = true; site.BringToFront(); Tell(M("away", ("on", true))); Slide(1); }
 		void ShowHome() {
 			if (!siteOn) { if (homeReady) Tell(M("refresh", ("routers", store.RoutersJson()))); return; }
-			siteOn = false; Nav(false); SetTitle(App.Name, true); SetBar(Theme.Bg(Theme.Dark)); if (!homeOn) { homeOn = true; Tell(M("show")); } home.Visible = true; Tell(M("refresh", ("routers", store.RoutersJson()))); Slide(0);
+			siteOn = false; Nav(false); SetTitle(App.Name, true); SetBar(Theme.Bg(Theme.Dark)); if (!homeOn) { homeOn = true; Tell(M("show")); } home.Visible = true; Tell(M("refresh", ("routers", store.RoutersJson()))); Tell(M("away", ("on", false))); Slide(0);
 		}
 		void Slide(float to) { pos.Run(to, 340, t => 1 - (float)Math.Pow(1 - t, 4)); if (Theme.Calm || !Visible) { pos.Set(to); Place(); Settle(); } else slide.Start(); Place(); }
 		/* 程序刚打开、网页还没好：窗口中间先画着图标，好了淡掉换成内容 */
@@ -228,9 +228,9 @@ namespace RouterPanel {
 			void Add(string t, Action a, bool b = false) { var i = new ToolStripMenuItem(t) { AutoSize = false }; i.Click += (o, e) => a(); i.Tag = b; m.Items.Add(i); }
 			Add("打开", f.Open, true); Add("路由器列表", f.ShowList); m.Items.Add(new ToolStripSeparator()); Add("检查更新", f.CheckUpdate); Add("设置", f.Settings); m.Items.Add(new ToolStripSeparator()); Add("退出", f.Quit);
 			m.Opening += (o, e) => { // 大小自己算：按现在的缩放
-				var d = Theme.Dark; float k = m.DeviceDpi / 96f; int w = (int)(168 * k), y = 0; m.SuspendLayout(); m.BackColor = Theme.Card(d); m.Padding = new Padding((int)(6 * k));
+				var d = Theme.Dark; float k = m.DeviceDpi / 96f; int w = (int)(180 * k), y = 0; m.SuspendLayout(); m.BackColor = Theme.Card(d); m.Padding = new Padding(0, (int)(6 * k), 0, (int)(6 * k));
 				foreach (ToolStripItem i in m.Items) { i.Margin = Padding.Empty; i.AutoSize = false; if (i is ToolStripMenuItem) { i.Font = Theme.Font(13.5f * k, (bool)i.Tag); i.ForeColor = Theme.Text(d); i.Size = new Size(w, (int)(34 * k)); } else i.Size = new Size(w, (int)(11 * k)); y += i.Height; }
-				m.Size = new Size(w + 2 * (int)(6 * k), y + 2 * (int)(6 * k)); m.ResumeLayout(true);
+				m.Size = new Size(w, y + 2 * (int)(6 * k)); m.ResumeLayout(true);
 			};
 			m.Opened += (o, e) => { Win32.Dwm(m.Handle, 33, 2); Win32.Dwm(m.Handle, 20, Theme.Dark ? 1 : 0); }; // Windows 11 的圆角
 			return m;
@@ -240,10 +240,10 @@ namespace RouterPanel {
 			protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { if (Environment.OSVersion.Version.Build < 22000) using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .14f))) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1); }
 			protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
 				if (!e.Item.Selected) return; var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float k = e.ToolStrip.DeviceDpi / 96f;
-				using (var p = Theme.Round(new RectangleF(0, k, e.Item.Width - 1, e.Item.Height - 2 * k), 7 * k)) using (var b = new SolidBrush(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .07f))) g.FillPath(b, p);
+				using (var p = Theme.Round(new RectangleF(6 * k, k, e.ToolStrip.Width - 12 * k - 1, e.Item.Height - 2 * k), 7 * k)) using (var b = new SolidBrush(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .07f))) g.FillPath(b, p);
 			}
-			protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, new Rectangle((int)(14 * k), 0, e.Item.Width - (int)(18 * k), e.Item.Height), e.Item.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix); }
-			protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .1f))) e.Graphics.DrawLine(p, 10 * k, e.Item.Height / 2f, e.Item.Width - 10 * k, e.Item.Height / 2f); }
+			protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, new Rectangle((int)(20 * k), 0, e.Item.Width - (int)(26 * k), e.Item.Height), e.Item.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix); }
+			protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .1f))) e.Graphics.DrawLine(p, 16 * k, e.Item.Height / 2f, e.ToolStrip.Width - 16 * k, e.Item.Height / 2f); }
 		}
 	}
 }

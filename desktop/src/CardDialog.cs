@@ -38,7 +38,7 @@ namespace RouterPanel {
 			}
 		}
 		void Card(Graphics g, float a) {
-			g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.TextRenderingHint = TextRenderingHint.AntiAlias;
+			g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.TextRenderingHint = a >= 1 && btns.All(b => b.Press.V == 0) ? TextRenderingHint.AntiAliasGridFit : TextRenderingHint.AntiAlias; // 停住以后对齐像素，字更清楚
 			using (var b = new SolidBrush(Color.FromArgb((int)(107 * a), Color.Black))) g.FillRectangle(b, 0, 0, Width, Height);
 			float w = Math.Min(380 * k, Width - 40 * k), h = 160 * k, x = (Width - w) / 2, y = (Height - h) / 2 + (closing ? 0 : 14 * k * (1 - a)), sc = closing ? .95f + .05f * a : .94f + .06f * a; int al = (int)(255 * a);
 			g.TranslateTransform(Width / 2f, y + h / 2); g.ScaleTransform(sc, sc); g.TranslateTransform(-Width / 2f, -(y + h / 2));
