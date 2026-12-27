@@ -66,7 +66,7 @@ const layout = (page) => page.evaluate(() => {
 		// 重新打包：确认
 		await page.click('#mvOut'); await W(300);
 		ok('重新打包前确认：之前的码不能再用' + T, /重新打包/.test(await page.textContent('.modal')) && /之前的搬家码不能再使用/.test(await page.textContent('.modal')));
-		await page.click('.modal [data-v="false"]'); await W(300);
+		await page.click('.modal [data-v="false"]'); await W(1000);
 		ok('取消：没重新打包' + T, calls('move_out').length === 1);
 		await page.click('#mvOut'); await W(300); await page.click('.modal [data-v="true"]'); await W(500);
 		ok('确认后换了新码' + T, calls('move_out').length === 2 && /zzzz2345/.test(await page.textContent('#mvCode')));
@@ -90,7 +90,7 @@ const layout = (page) => page.evaluate(() => {
 		const box = await page.evaluate(() => { const r = document.querySelector('.modal .sheet, .modal > div')?.getBoundingClientRect(); return r ? r.height / innerHeight : 0; });
 		ok('确认框不占满屏幕' + T, box > 0 && box < 0.7, String(box));
 		await page.screenshot({ path: path.join(SHOT, `move-confirm-${w}${dark ? '-dark' : ''}.png`) });
-		await page.click('.modal [data-v="false"]'); await W(300);
+		await page.click('.modal [data-v="false"]'); await W(1000);
 		ok('取消：没搬' + T, !calls('move_in', (p) => p.apply).length);
 		if (w === 390) { await page.click('#mvFam'); await W(100); }
 		await page.click('#mvApply'); await W(300); await page.click('.modal [data-v="true"]'); await W(600);

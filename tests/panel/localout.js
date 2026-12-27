@@ -35,7 +35,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (hosted) {
 			const t = md ? await page.textContent('.modal') : '';
 			ok('托管版 522：弹「路由器现在是本地版」' + T, /路由器现在是本地版/.test(t) && /切换到 AI 版/.test(t), t);
-			ok('状态写「本地版」，没缓存名字时顶上写「本地版无法在外面打开」' + T, /本地版无法在外面打开/.test(await page.textContent('#topSub')) && /本地版/.test(await page.innerText('header').catch(() => '本地版')));
+			ok('状态写「本地版」，没缓存名字时顶上写「无法在外面打开」' + T, /本地版\s*·\s*无法在外面打开/.test(await page.innerText('#ltb')));
 			ok('不再写「路由器返回 522」' + T, !/返回 522/.test(await page.innerText('body')));
 			const bt = await page.evaluate(() => { const c = document.querySelector('.modal .modalbox').getBoundingClientRect(); return [...document.querySelectorAll('.modal .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1 && r.height < 60; }); });
 			ok('卡片按钮不出界、不换行' + T, bt);

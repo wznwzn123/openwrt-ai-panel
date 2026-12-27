@@ -506,9 +506,8 @@ function lkBuild() {
 	const d = document.createElement('div');
 	d.id = 'lock'; d.className = 'lock hidden'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '面板已锁定');
 	const AB = ['', '', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ'];
-	const logo = document.querySelector('.toplogo');
 	d.innerHTML = `<div class="lkwall" aria-hidden="true"></div>
-		<div class="lkhead"><div class="logo lklogo" aria-hidden="true">${logo ? logo.innerHTML : ''}</div><div class="lkt">输入面板密码</div><div class="lkmsg" id="lkMsg"></div><div class="lkdots" id="lkDots"></div></div>
+		<div class="lkhead"><div class="logo lklogo" aria-hidden="true"><img src="./icon-192.png" alt=""></div><div class="lkt">输入面板密码</div><div class="lkmsg" id="lkMsg"></div><div class="lkdots" id="lkDots"></div></div>
 		<div class="lkpad" id="lkPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}" aria-label="${n}"><b>${n}</b><small>${AB[n]}</small></button>`).join('')}<button class="gh" data-k="fp" id="lkFp" aria-label="指纹解锁">${LK_SVG.fp}</button><button data-k="0" aria-label="0"><b>0</b><small></small></button><span></span></div>
 		<div class="lkbar"><button id="lkForgot">忘记密码</button><button id="lkDel" data-k="del">删除</button></div>`;
 	document.body.appendChild(d);

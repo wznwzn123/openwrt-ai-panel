@@ -2,7 +2,7 @@
 // 接口请求和下载永远直连路由器。
 const CACHE = 'router-panel-v10';
 const BASE = new URL('./', self.location).href;
-const SHELL = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.svg'];
+const SHELL = ['./', 'manifest.json', 'icon-192.png', 'icon-384.png', 'icon-maskable-432.png', 'badge-96.png', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
 	// 一个一个缓存：某个文件取不到不影响其它文件（addAll 只要错一个就全部作废）
@@ -70,7 +70,7 @@ self.addEventListener('push', (e) => {
 		try {
 			// 6.0 第 2 项：通知上的按钮（比如新设备的「暂停它上网」）：点了打开面板对应的地方，在面板里确认才生效
 			const acts = Array.isArray(d.actions) ? d.actions.filter((a) => a && /^[a-z]{1,16}$/.test(a.action || '') && typeof a.title === 'string' && /^\.\/\?p=/.test(a.url || '')).slice(0, 2) : [];
-			await self.registration.showNotification(d.title || '我的路由器', { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: 'icon-192.png', badge: 'icon-192.png', timestamp: d.t || Date.now(), requireInteraction: d.lvl === 'err', actions: acts.map((a) => ({ action: a.action, title: a.title.slice(0, 20) })), data: { url: d.url || './?p=wd', acts: Object.fromEntries(acts.map((a) => [a.action, a.url])) } });
+			await self.registration.showNotification(d.title || '我的路由器', { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: 'icon-192.png', badge: 'badge-96.png', timestamp: d.t || Date.now(), requireInteraction: d.lvl === 'err', actions: acts.map((a) => ({ action: a.action, title: a.title.slice(0, 20) })), data: { url: d.url || './?p=wd', acts: Object.fromEntries(acts.map((a) => [a.action, a.url])) } });
 		} catch (x) { shown = false; err = String((x && x.message) || x); }
 		// 告诉云端「这台手机收到了」，面板上能看到推送到底有没有送达
 		if (d.id) {

@@ -11,7 +11,7 @@ button{border:0;cursor:pointer}
 .wrap{max-width:960px;margin:auto;padding:16px 16px 60px}
 .top{position:sticky;top:8px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 18px;padding:10px 14px;border-radius:22px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--shadow)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--text)}
-.logo i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#101C40;color:#fff;font-style:normal;font-size:18px;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}.logo i svg{width:100%;height:100%;display:block}
+.logo i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#F9479B;color:#fff;font-style:normal;font-size:18px;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}.logo i svg{width:100%;height:100%;display:block}
 .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow);min-width:0}
 .muted{color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:99px;background:var(--fill);color:var(--text);font-weight:650;font-size:15px;transition:transform .15s,opacity .2s;white-space:nowrap}
