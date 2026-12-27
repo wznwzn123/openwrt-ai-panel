@@ -61,7 +61,7 @@ const bad = (page) => page.evaluate(() => { const W = document.documentElement.c
 		await W(2500); await page.evaluate(() => document.querySelector('#sidenav button[data-p="main"]').click()); await W(1200); S.net = { token: 'ai2345', what: 'AI', left: 90 }; await wake(); await W(1700);
 		ok('在别的页面也弹' + T, /是否保留 AI 修改的设置/.test(await modal())); await page.click('.modal [data-keep]'); await W(900); ok('点「保留」' + T, S.ans && S.ans[0] === 'net_confirm' && S.ans[1] === 'ai2345' && !(await modal()), S.ans);
 		await W(600); S.net = { token: 'ai3456', what: 'AI', left: 90 }; await wake(); await W(1700); await page.click('.modal [data-back]'); await W(900); ok('点「恢复」' + T, S.ans[0] === 'net_revert' && !(await modal()), S.ans);
-		await W(600); S.net = { token: 'ai4567', what: 'AI', left: 4 }; await wake(); await W(1500); S.back = true; await W(4000); ok('时间到：写正在恢复' + T, !(await modal()) && /没有设备连接 正在恢复原来的设置|已恢复原来的设置/.test(await page.textContent('body')));
+		await W(600); S.net = { token: 'ai4567', what: 'AI', left: 4 }; setTimeout(() => (S.net = null), 4000); /* 真路由器到点就不再报待确认（33-ng.uc an_card） */ await wake(); await W(1500); S.back = true; await W(4000); ok('时间到：写正在恢复' + T, !(await modal()) && /没有设备连接 正在恢复原来的设置|已恢复原来的设置/.test(await page.textContent('body')));
 		await ctx.close();
 	}
 	await browser.close(); server.close();

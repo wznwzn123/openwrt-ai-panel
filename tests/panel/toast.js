@@ -40,7 +40,7 @@ async function open(browser, opt = {}) {
 }
 const T = (page) => page.evaluate(() => {
 	const t = document.getElementById('toast'), r = t.getBoundingClientRect(), ice = t.querySelector('.tic'), ic = getComputedStyle(ice), sp = t.querySelector('span');
-	return { cls: t.className, text: t.textContent, x: r.left, r: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, bg: getComputedStyle(t).backgroundColor, blur: getComputedStyle(t).backdropFilter, fg: getComputedStyle(sp).color, icBg: ic.backgroundColor, icImg: ice.innerHTML, icAnim: ic.animationName, icW: parseFloat(ic.width), bar: !!t.querySelector('.tbar'), z: +getComputedStyle(t).zIndex, sw: document.documentElement.scrollWidth };
+	return { cls: t.className, text: t.textContent, x: r.left, r: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, bi: getComputedStyle(t).backgroundImage, fg: getComputedStyle(sp).color, icBg: ic.backgroundColor, icImg: ice.innerHTML, icAnim: ic.animationName, icW: parseFloat(ic.width), bar: !!t.querySelector('.tbar'), z: +getComputedStyle(t).zIndex, sw: document.documentElement.scrollWidth };
 });
 // 去掉「已选中」和点击放在同一步：中间要是赶上概览每 4 秒刷新一次，按钮又会被标回「已选中」，点了就没反应
 const tapRule = async (page) => { await page.evaluate(() => { const b = document.querySelector('#modeChips .chip[data-mode="rule"]'); b.classList.remove('on'); b.click(); }); };
@@ -66,7 +66,7 @@ const tapRule = async (page) => { await page.evaluate(() => { const b = document
 		ok('尺寸小巧（不超过两行、宽度不超过 360）' + sfx, s.h <= 60 && s.w <= 360, `${Math.round(s.w)}×${Math.round(s.h)}`);
 		ok('文字正确，没有显示秒数' + sfx, s.text.startsWith('已切换为规则模式') && !/\d+\s*(s|秒)/.test(s.text), s.text);
 		ok('没有底部进度条' + sfx, !s.bar);
-		ok('毛玻璃白卡（深色是深灰），带模糊' + sfx, (dark ? /44, 44, 46, 0\.9/ : /255, 255, 255, 0\.9/).test(s.bg) && /blur/.test(s.blur), s.bg + ' ' + s.blur);
+		ok('白色胶囊（深色是深灰），不透出后面的字' + sfx, (dark ? /rgb\(44, 46, 55\)/ : /rgb\(253, 253, 254\)/).test(s.bi), s.bi); // 12/26 弹窗换新样子以后不再是毛玻璃
 		ok('成功：左边绿色圆圈打勾' + sfx, /(52, 199, 89|48, 209, 88)/.test(s.icBg) && /svg/.test(s.icImg) && s.icW === 20, s.icBg);
 		await page.screenshot({ path: path.join(OUT, 'toast' + (dark ? '-dark' : '') + '.png') });
 

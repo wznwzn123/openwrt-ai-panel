@@ -37,7 +37,7 @@ async function drag(page, x, y0, y1) {
 		const T = `（${w}${dark ? ' 深色' : ''}）`;
 		const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
 		const page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
-		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); });
+		await page.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tourtest', '1'); localStorage.setItem('rp_ckat', String(Date.now())); /* 刚自动检查过：它也读概览，会数进去 */ });
 		// 用户 11/26：一进去就出来
 		await page.goto('http://localhost:8173/panel/?p=home'); await W(2500);
 		ok('一打开：2 秒内出引导' + T, await page.isVisible('.tour'), JSON.stringify(await page.evaluate(() => ({ dot: document.getElementById('statusDot').className, modal: [...document.querySelectorAll('.modal')].map((m) => m.textContent.slice(0, 40)), url: location.href }))));
