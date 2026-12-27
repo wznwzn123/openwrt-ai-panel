@@ -1,10 +1,14 @@
 // 测试用的官网和路由器：官网是真的 cloud 代码（临时副本里让它认电脑版，7.1.1 发完再改正式的），路由器是 tests/panel 的假路由器。
 // node server.mjs <仓库> <证书 pfx>；控制：https://hub.test/__t?down=1（路由器断线）|522|off
-import fs from 'fs'; import os from 'os'; import path from 'path'; import https from 'https'; import http from 'http'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
+import fs from 'fs'; import crypto from 'crypto'; import os from 'os'; import path from 'path'; import https from 'https'; import http from 'http'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
 const [repo, pfx] = process.argv.slice(2), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
 fs.cpSync(path.join(repo, 'cloud'), path.join(tmp, 'cloud'), { recursive: true, filter: (f) => !/node_modules|[\\/]admin[\\/]/.test(f) });
 const ed = (f, L) => { const p = path.join(tmp, 'cloud', f); let s = fs.readFileSync(p, 'utf8'); for (const [a, b] of L) { if (!s.includes(a)) throw new Error(f + ' 里找不到 ' + a); s = s.split(a).join(b); } fs.writeFileSync(p, s); };
-ed('site.js', [['APP6 = /RouterPanelApp', 'APP6 = /RouterPanel(?:App|PC)']]); ed('appauth.js', [['/RouterPanelApp\\/(', '/RouterPanel(?:App|PC)\\/(']]); ed('hub.js', [["/RouterPanelApp/.test(ua) ? '路由器面板 App'", "/RouterPanelPC/.test(ua) ? 'OpenWrt AI Panel' : /RouterPanelApp/.test(ua) ? '路由器面板 App'"]]);
+{ // 账号页改了一处脚本：页面自带的脚本校验（CSP）跟着重新算
+	const p = path.join(tmp, 'cloud/site.js'); let s = fs.readFileSync(p, 'utf8'); const line = s.split('\n').find((l) => l.startsWith('export const APP = ')), h0 = JSON.parse(line.slice(19).replace(/;?\s*$/, '')), h1 = h0.replace('APP6 = /RouterPanelApp', 'APP6 = /RouterPanel(?:App|PC)'); if (h0 === h1) throw new Error('账号页里找不到 APP6');
+	const H = (h) => [...h.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((m) => !/\ssrc\s*=/i.test(m[1] || '')).map((m) => crypto.createHash('sha256').update(m[2]).digest('base64')), a = H(h0), b = H(h1);
+	s = s.replace(line, () => 'export const APP = ' + JSON.stringify(h1) + ';'); a.forEach((x, i) => { if (x !== b[i]) { if (!s.includes(x)) throw new Error('找不到脚本校验'); s = s.split(x).join(b[i]); } }); fs.writeFileSync(p, s);
+} ed('appauth.js', [['/RouterPanelApp\\/(', '/RouterPanel(?:App|PC)\\/(']]); ed('hub.js', [["/RouterPanelApp/.test(ua) ? '路由器面板 App'", "/RouterPanelPC/.test(ua) ? 'OpenWrt AI Panel' : /RouterPanelApp/.test(ua) ? '路由器面板 App'"]]);
 const { load, memStorage } = await import(pathToFileURL(path.join(tmp, 'cloud/test/load.mjs')).href), mod = await load();
 globalThis.fetch = async () => new Response('{}');
 const env = { BASE_DOMAIN: 'hub.test', CF_API_TOKEN: 't', CF_ACCOUNT_ID: 'a', CF_ZONE_ID: 'z', ADMIN_KEY: 'admin-key-1234567890', MAX_DEVICES: '50', VAPID_PUB: '', VAPID_PRIV: '' };
