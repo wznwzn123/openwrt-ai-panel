@@ -118,18 +118,24 @@ begin
   Result := ''; E := ExpandConstant('{app}\{#N}.exe'); if FileExists(E) then Exec(E, '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
 end;
 
+// 装系统组件时不知道到了几成：进度条慢慢往前走，不要停着像卡住了
+function SetTimer(H, ID, E, F: LongWord): LongWord; external 'SetTimer@user32.dll stdcall';
+function KillTimer(H, ID: LongWord): BOOL; external 'KillTimer@user32.dll stdcall';
+var Cr: Extended;
+procedure Crawl(H, M, ID, T: LongWord); begin Cr := Cr + (Bar.Width * 0.95 - Cr) * 0.0025; Fill.Width := Round(Cr); end;
+
 // 文件都放好以后、打开程序以前（[Run] 比 ssPostInstall 早，写在那里程序会先打开）
 procedure Runtime;
-var R: Integer; E: String;
+var R: Integer; E: String; T: LongWord;
 begin
   E := ExpandConstant('{app}\');
   if Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 3) then begin // 缺 WebView2
-    Title.Caption := '正在安装系统组件…'; Title.Refresh; Fill.Width := Bar.Width div 3;
+    Title.Caption := '正在安装系统组件…'; Title.Refresh; Cr := 0; Fill.Width := 0; T := SetTimer(0, 0, 50, CreateCallback(@Crawl));
     repeat
       Exec(E + 'MicrosoftEdgeWebview2Setup.exe', '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, R);
       Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R);
     until (R <> 3) or WizardSilent or (MsgBox('系统组件安装失败' + #13#10 + '请连接网络后重试', mbError, MB_RETRYCANCEL) <> IDRETRY);
-    Fill.Width := Bar.Width;
+    KillTimer(0, T); Fill.Width := Bar.Width;
   end;
 end;
 procedure CurStepChanged(S: TSetupStep);
@@ -146,21 +152,29 @@ begin
 end;
 
 /////////////// 卸载
-function Btn(F: TForm; C: TPanel; Tx: String; X, W: Integer; Red: Boolean; Res: Integer): TNewButton;
+// 按钮：看到的是上面那块圆角的颜色块，底下压着一个真按钮管键盘和读屏
+function RoundRgn(A, B, C, D, E, F: Integer): LongWord; external 'CreateRoundRectRgn@gdi32.dll stdcall';
+function SetRgn(H: HWND; R: LongWord; D: BOOL): Integer; external 'SetWindowRgn@user32.dll stdcall';
+var CardF: TSetupForm;
+procedure Pick(S: TObject); begin CardF.ModalResult := TPanel(S).Tag; end;
+function Btn(F: TForm; C: TPanel; Tx: String; X, W: Integer; Back, Fore: TColor; Res: Integer): TNewButton;
+var P: TPanel;
 begin
-  Result := TNewButton.Create(F); Result.Parent := C; Result.Caption := Tx; Result.SetBounds(ScaleX(X), ScaleY(104), ScaleX(W), ScaleY(34)); Result.ModalResult := Res; Result.Font.Name := 'Microsoft YaHei UI'; Result.Font.Size := 10; if Red then Result.Font.Style := [fsBold];
+  Result := TNewButton.Create(F); Result.Parent := C; Result.Caption := Tx; Result.SetBounds(ScaleX(X + 8), ScaleY(108), ScaleX(W - 16), ScaleY(24)); Result.ModalResult := Res;
+  P := TPanel.Create(F); P.Parent := C; P.BevelOuter := bvNone; P.ParentBackground := False; P.Color := Back; P.Caption := Tx; P.Font.Name := 'Microsoft YaHei UI'; P.Font.Size := 11; P.Font.Style := [fsBold]; P.Font.Color := Fore; P.Cursor := crHand; P.Tag := Res; P.OnClick := @Pick; P.SetBounds(ScaleX(X), ScaleY(100), ScaleX(W), ScaleY(40)); P.BringToFront;
+  SetRgn(P.Handle, RoundRgn(0, 0, P.Width + 1, P.Height + 1, ScaleX(20), ScaleX(20)), True);
 end;
 function Card(T, M: String; Ask: Boolean): Boolean;
 var F: TSetupForm; C: TPanel; L, D: TNewStaticText; B: TNewButton;
 begin
-  F := CreateCustomForm(380, 158, False, False);
+  F := CreateCustomForm(380, 158, False, False); CardF := F;
   try
     F.ClientWidth := ScaleX(380); F.ClientHeight := ScaleY(158);
     F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
     L := TNewStaticText.Create(F); L.Parent := C; L.Font.Name := 'Microsoft YaHei UI'; L.Font.Size := 13; L.Font.Style := [fsBold]; L.Font.Color := $1C1511; L.Caption := T; L.Left := ScaleX(26); L.Top := ScaleY(24);
     D := TNewStaticText.Create(F); D.Parent := C; D.Font.Name := 'Microsoft YaHei UI'; D.Font.Size := 10; D.Font.Color := $80726B; D.Caption := M; D.Left := ScaleX(26); D.Top := ScaleY(56);
-    if Ask then begin B := Btn(F, C, '取消', 26, 159, False, mrCancel); B.Cancel := True; F.ActiveControl := B; Btn(F, C, '卸载', 195, 159, True, mrOk); end
-    else begin B := Btn(F, C, '确定', 195, 159, True, mrOk); B.Default := True; B.Cancel := True; F.ActiveControl := B; end;
+    if Ask then begin B := Btn(F, C, '取消', 26, 159, $F4F2F0, $1C1511, mrCancel); B.Cancel := True; F.ActiveControl := B; Btn(F, C, '卸载', 195, 159, $1500D7, clWhite, mrOk); end
+    else begin B := Btn(F, C, '确定', 195, 159, $1C1511, clWhite, mrOk); B.Default := True; B.Cancel := True; F.ActiveControl := B; end;
     Result := F.ShowModal = mrOk;
   finally F.Free; end;
 end;
