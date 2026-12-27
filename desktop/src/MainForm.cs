@@ -171,11 +171,12 @@ namespace RouterPanel {
 		}
 		void Slide(float to) { pos.Run(to, 340, t => 1 - (float)Math.Pow(1 - t, 4)); if (Theme.Calm || !Visible) { pos.Set(to); Place(); Settle(); } else slide.Start(); Place(); }
 		/* 程序刚打开、网页还没好：窗口中间先画着图标，好了淡掉换成内容 */
-		readonly Tween splash = new Tween(); readonly System.Windows.Forms.Timer fade = new System.Windows.Forms.Timer { Interval = 15 }; bool homeOn;
+		readonly Tween splash = new Tween(); readonly System.Windows.Forms.Timer fade = new System.Windows.Forms.Timer { Interval = 15 }; bool homeOn; public string Note = ""; // 图标下面写的字：缺系统组件、正在补装时
 		void Shown_() { homeOn = true; if (home != null && !siteOn) home.Visible = true; Tell(M("show")); FocusWeb(); }
 		protected override void OnPaint(PaintEventArgs e) {
 			base.OnPaint(e); if (homeOn || splash.V <= 0 || Logo == null) return; float s = S(72) * (.9f + .1f * splash.V); var r = new RectangleF((ClientSize.Width - s) / 2, BarPx + (ClientSize.Height - BarPx - s) / 2 - S(20), s, s);
 			using (var a = new System.Drawing.Imaging.ImageAttributes()) { a.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = splash.V }); e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(Logo, new[] { r.Location, new PointF(r.Right, r.Y), new PointF(r.X, r.Bottom) }, new RectangleF(0, 0, Logo.Width, Logo.Height), GraphicsUnit.Pixel, a); }
+			if (Note != "") using (var ft = Theme.Font(15 * K)) TextRenderer.DrawText(e.Graphics, Note, ft, new Rectangle(0, (int)r.Bottom + S(18), ClientSize.Width, S(28)), Theme.Muted(Theme.Dark), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 		}
 		void Settle() { if (home != null) home.Visible = !siteOn && homeOn; if (site != null) site.Visible = siteOn; FocusWeb(); if (siteOn) PollBar(); } // 看不见的那个停下来，不占电脑
 

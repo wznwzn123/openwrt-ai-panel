@@ -60,7 +60,7 @@ Source: "{#Src}\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: i
 Source: "{#Src}\runtimes\*"; DestDir: "{app}\runtimes"; Flags: ignoreversion recursesubdirs
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\{#N}.exe.config"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Src}\{#N}.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\{#N}.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: Runtime
 Source: "logo.bmp"; Flags: dontcopy
 [Icons]
 Name: "{userprograms}\{#N}"; Filename: "{app}\{#N}.exe"; AppUserModelID: "wznwzn123.OpenWrtAIPanel"
@@ -118,11 +118,11 @@ begin
   Result := ''; E := ExpandConstant('{app}\{#N}.exe'); if FileExists(E) then Exec(E, '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
 end;
 
-procedure CurStepChanged(S: TSetupStep);
+// 文件都放好以后、打开程序以前（[Run] 比 ssPostInstall 早，写在那里程序会先打开）
+procedure Runtime;
 var R: Integer; E: String;
 begin
-  if S = ssDone then Fine := True; if S <> ssPostInstall then Exit; E := ExpandConstant('{app}\');
-  RegWriteStringValue(HKCU, Key, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT'); // 卸载用我们自己的确认框
+  E := ExpandConstant('{app}\');
   if Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 3) then begin // 缺 WebView2
     Title.Caption := '正在安装系统组件…'; Title.Refresh; Fill.Width := Bar.Width div 3;
     repeat
@@ -131,6 +131,11 @@ begin
     until (R <> 3) or WizardSilent or (MsgBox('系统组件安装失败' + #13#10 + '请连接网络后重试', mbError, MB_RETRYCANCEL) <> IDRETRY);
     Fill.Width := Bar.Width;
   end;
+end;
+procedure CurStepChanged(S: TSetupStep);
+begin
+  if S = ssDone then Fine := True;
+  if S = ssPostInstall then RegWriteStringValue(HKCU, Key, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT'); // 卸载用我们自己的确认框
 end;
 
 // 自动更新没装成：把原来的程序再打开，它会写「更新失败」
