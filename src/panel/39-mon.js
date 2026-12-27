@@ -39,7 +39,7 @@ async function mnOnce() {
 function mnTick(ms) {
 	clearTimeout(MN.timer);
 	MN.timer = setTimeout(async () => {
-		let w = 2000;
+		let w = document.querySelector('.modal') ? 400 : 2000; // 弹窗开着：只看关了没（跟首页 mTick 一样）
 		if (page !== 'mon') return;
 		if (!document.hidden && !LK.on && !document.querySelector('.modal')) { try { w = await mnOnce(); } catch (e) {} }
 		mnTick(w);

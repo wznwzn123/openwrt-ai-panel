@@ -46,7 +46,8 @@ const N = (m, t0) => S.calls.filter((c) => c[0] === m && c[1] >= t0).length;
 		await W(2500); const gap = await page.evaluate(() => { const a = __T.LVN.a.slice(2); return Math.max(...a.slice(1).map((x, i) => x.t - a[i].t)); }); ok('离开的空档压成 2 秒，不留一段平线' + T, gap <= 2100, gap);
 		// 弹窗开着
 		page.evaluate(() => { __T.confirmBox('测试', '测试'); }).catch(() => {}); await W(700); const p0 = (await st()).p, t4 = Date.now(); await W(2500); ok('弹窗开着：不问路由器，曲线停着' + T, N('live', t4) <= 1 && Math.abs((await st()).p - p0) < 50, [N('live', t4), (await st()).p - p0]); await clean();
-		await W(2500); ok('弹窗关了接着走' + T, (await st()).p - p0 > 1500, (await st()).p - p0);
+		{ const tc = Date.now(); await W(1000); ok('弹窗一关马上去问，曲线不多停 2 秒' + T, N('live', tc) >= 1, S.calls.filter((c) => c[0] === 'live').slice(-2).map((c) => c[1] - tc)); }
+		await W(1500); ok('弹窗关了接着走' + T, (await st()).p - p0 > 1500, (await st()).p - p0);
 	}
 	const T = '（390）';
 	reset({ fast: false }); await open(390, 844, false); await W(3500); { const t = Date.now(); await W(6200); const n = N('live', t); ok('路由器说不行：照旧 2 秒' + T, n >= 2 && n <= 4, n); const s = await st(); ok('2 秒的播放晚一点，不断' + T, s.lag > 2000 && s.lag < 3200, s.lag); }

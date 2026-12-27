@@ -93,7 +93,7 @@ async function loadMain() {
 function mTick(ms) {
 	clearTimeout(MH.timer);
 	MH.timer = setTimeout(async () => {
-		let w = 2000;
+		let w = page === 'main' && document.querySelector('.modal') ? 400 : 2000; // 弹窗开着：不问路由器，只看关了没，一关曲线就接着走
 		if (page === 'main' && !document.hidden && !LK.on && !document.querySelector('.modal') && $('needcode').classList.contains('hidden')) {
 			try {
 				w = await mLive(); mOff(''); if (!isOnline()) setStatus(true, '在线'); // 断过又通了：顶栏一起改回来（以前只收起提示，顶栏一直写着断开）
