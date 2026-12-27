@@ -253,6 +253,26 @@ if (!FAKE && readfile(L.D + '/off.route') != null) exit(0);
 const ready = FAKE || index(readfile('/etc/openclash/custom/openclash_custom_rules.list') ?? '', '# [cmcp-blacklist]') >= 0;
 if (!ready) { L.bl_ruleset_write(); exit(0); }
 
+// OpenClash 正在重启、刚启动不到 90 秒：代理这时一定测不通，不是节点坏了。这一轮不测不换，不然通知里会多一条「面板改走直连 代理节点打不开面板」，
+// 而且重启完还留在直连（用户 12/28 00:06 的截图）。测试用：CMCP_RT_SETTLE（1 / 0 直接说是不是）、CMCP_RT_OCI、CMCP_RT_EN、CMCP_RT_AGE（内核跑了几秒，空 = 没在跑）、CMCP_RT_LOG
+function oc_settling() {
+	let e = ENV('CMCP_RT_SETTLE'); if (e != '') return e == '1';
+	if (!stat(ENV('CMCP_RT_OCI') || '/etc/init.d/openclash') || (ENV('CMCP_RT_EN') || trim(L.uci('openclash.config.enable') ?? '')) != '1') return false;
+	let age = getenv('CMCP_RT_AGE');
+	if (age == null) {
+		let pid = split(trim(L.sh('pidof clash') ?? ''), ' ')[0] ?? '', x = length(pid) ? readfile('/proc/' + pid + '/stat') : null;
+		let f = x ? split(trim(substr(x, index(x, ')') + 1)), ' ') : [];
+		age = length(f) > 19 ? '' + (+split(readfile('/proc/uptime') ?? '0', ' ')[0] - +f[19] / 100.0) : '';
+	}
+	if (age == '' || +age < 90) return true;
+	// 新内核已经起来、日志最后还停在「停下」：还没启动完（5 分钟以上没写日志的不算）
+	let lf = ENV('CMCP_RT_LOG') || '/tmp/openclash.log', m = stat(lf);
+	if (!m || NOW - m.mtime > 300) return false;
+	let l = trim(L.sh('grep -E "OpenClash (Restart\\.\\.\\.|Stoping|Start Successful)" ' + L.shq(lf) + ' | tail -n 1') ?? '');
+	return !!length(l) && index(l, 'Start Successful') < 0;
+}
+if ((!FAKE || ENV('CMCP_RT_SETTLE') != '' || ENV('CMCP_RT_OCI') != '') && oc_settling()) exit(0);
+
 const url = 'https://' + host + '/panel/manifest.json';
 function delay(px) {
 	let best = 0;

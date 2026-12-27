@@ -171,6 +171,7 @@ function oa_fastest() {
 }
 function oa_pxctl(op) {
 	let e = oa_px_need();
+	CUR_OP = 'quick';
 	if (e.id == 'openclash') P.quick({ action: op });
 	else P.px_ctl({ id: e.id, op: op == 'restart' ? op : op == 'stop' ? (match(e.id, /^passwall/) ? 'disable' : 'stop') : (e.kind == 'clash' || match(e.id, /^passwall/) ? 'enable' : 'start') });
 	nc_bump();
@@ -308,6 +309,7 @@ P.ai_answer = function(a) {
 	if (y) { y.st = 'done'; y.done = time(); ai_write(o); }
 	if (!k || !k.ctl || c?.k != 'ask') die('密钥已删除或改为仅查看 未执行');
 	let out = null;
+	CUR_BY = '开放 API 操作';
 	try { out = OA_RUN[cmd]({}); } catch (e) { let m = type(e) == 'object' ? e.message : '' + e; oa_log(x.kid, k.name, c.t + ' 失败 ' + m, true); die(m); }
 	oa_log(x.kid, k.name, c.t);
 	return { ...r, st: 'done', msg: out?.msg ?? null };

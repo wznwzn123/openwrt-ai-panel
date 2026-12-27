@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.1fcc38dddf483555.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.9f17dc5cc27c02eb.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -86,6 +86,16 @@ function fmt_bytes(n) {
 function now_str() {
 	let t = localtime();
 	return sprintf('%04d%02d%02d-%02d%02d%02d', t.year, t.mon, t.mday, t.hour, t.min, t.sec);
+}
+
+// OpenClash 重启的通知要写清楚是谁、做什么引起的（用户 12/28 00:06「为什么通知他干了什么他不报出来？」）：真正去重启的地方叫一次 oc_mark()，
+// 看门狗发现进程换了就来读（时间|写什么，只认停下前后一会儿的）。CUR_OP 是现在在跑的面板接口或 AI 工具，CUR_BY 是谁
+let CUR_OP = null, CUR_BY = null;
+const OC_OP = { quick: '重启', px_ctl: '重启', restart_openclash: '重启', service_control: '重启', run_command: '重启', run_mode: '切换运行模式', cfg_switch: '切换配置文件', file_save: '修改配置文件',
+	oc_set: '修改插件设置', oc_sec: '修改插件设置', restore: '恢复备份', black_setup: '设置不走代理', split_restart: '保存分流', set_custom_rules: '修改自定义规则', restore_custom_rules: '还原自定义规则' };
+function oc_mark(t) {
+	t ??= (CUR_BY ?? '面板操作') + (OC_OP[CUR_OP] ? ' ' + OC_OP[CUR_OP] : match(CUR_OP ?? '', /^rl_/) ? ' 设置限速' : match(CUR_OP ?? '', /^gu/) ? ' 设置访客 Wi-Fi' : '');
+	try { writefile(getenv('CMCP_OCWHY') || '/tmp/cmcp_ocwhy', time() + '|' + t); } catch (e) {}
 }
 
 let CONF = null;
@@ -431,6 +441,7 @@ T.get_custom_rules = function(a) {
 };
 
 function restart_openclash_bg() {
+	oc_mark();
 	sh(sprintf("nohup sh -c 'sleep 2; %s/openclash restart' >/dev/null 2>&1 </dev/null &", conf().init_dir));
 }
 
@@ -751,6 +762,7 @@ T.service_control = function(a) {
 
 	let cmd = sprintf('%s/%s %s', conf().init_dir, a.name, a.action);
 	const slow = { network: 1, firewall: 1, openclash: 1, 'claude-mcp': 1, dnsmasq: 1, uhttpd: 1, odhcpd: 1 };
+	if (a.name == 'openclash' && a.action == 'restart') oc_mark();
 	if (slow[a.name] && index(['restart', 'stop', 'reload', 'start'], a.action) >= 0) {
 		sh(sprintf("nohup sh -c 'sleep 1; %s' >/dev/null 2>&1 </dev/null &", cmd));
 		return sprintf('已在后台执行：%s。这类服务会短暂影响网络或本次连接，等 10–30 秒后再查看状态。', cmd);
@@ -975,6 +987,7 @@ T.run_command = function(a) {
 	let t = +a.timeout || 30;
 	if (t < 1) t = 1;
 	if (t > 110) t = 110;
+	if (match(a.command, /openclash[ \t]+(restart|reload)|openclash[ \t]+start/)) oc_mark();
 	let r = sh(sprintf('timeout %d sh -c %s', t, shq(a.command)));
 	let out = join(' ', split(r.out, '\0')); // 空字符换成空格：不然下面 sprintf 到空字符就停，后面的都没了（比如 cat /proc/…/cmdline）
 	if (length(out) > 40000) out = substr(out, 0, 40000) + '\n……（输出过长已截断）';
@@ -1688,6 +1701,7 @@ P.quick = function(a) {
 		let c = ucur();
 		c.set('openclash', 'config', 'enable', act == 'stop' ? '0' : '1');
 		c.commit('openclash');
+		if (act == 'restart') oc_mark();
 		bg(sprintf('sleep 2; /etc/init.d/openclash %s', act));
 		return { ok: true, msg: { start: 'OpenClash 正在启动', stop: 'OpenClash 正在停止', restart: 'OpenClash 正在重启' }[act] };
 	}
@@ -3963,6 +3977,7 @@ P.px_ctl = function(a) {
 		op = op == 'enable' ? 'restart' : 'stop';
 	}
 	if (!(op in ['start', 'stop', 'restart'])) die('不支持的操作 ' + op);
+	if (op == 'restart') oc_mark();
 	sh('( sleep 1; /etc/init.d/' + a.id + ' ' + op + ' ) >/dev/null 2>&1 </dev/null &');
 	sh('rm -f /tmp/cmcp_px.json');
 	return { ok: true };
@@ -7847,6 +7862,7 @@ function ocf_setup0() {
 	}
 	let cmd = (fwr ? '/etc/init.d/firewall reload >/dev/null 2>&1; ' : '') + conf().init_dir + '/openclash restart >/dev/null 2>&1';
 	let f = getenv('CMCP_NG_RUN');
+	oc_mark();
 	bg(f ? 'echo ' + shq(cmd) + ' >> ' + shq(f) : 'sleep 2; ' + cmd);
 	return { restarting: true };
 }
@@ -10301,6 +10317,7 @@ P.split_restart = function() {
 	if (!kind) die('没有正在使用的代理插件');
 	sp_oc_tidy(kind); o = sp_read();
 	delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; cmcp_writej(SP_F, o);
+	oc_mark();
 	sp_run(sp_restart_cmd(kind));
 	return { ok: true };
 };
@@ -10417,7 +10434,7 @@ function sp_node_watch(o, kind, want, names) {
 		let r = sp_apply(o, kind, true);
 		SP_NOCUT = false;
 		// 跑着的配置里还没有要挪过去的那一组时先直接改正在跑的配置（sp_hot），不成才重启；Nikki 之前写好了还没重启的也要重启
-		if ((r.restart || (kind == 'nikki' && sp_read().pending)) && moved) { sp_oc_tidy(kind); sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; delete z.pw; delete z.hn; delete z.hd; delete z.why; cmcp_writej(SP_F, z); }
+		if ((r.restart || (kind == 'nikki' && sp_read().pending)) && moved) { sp_oc_tidy(kind); oc_mark('分流自动切换节点'); sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; delete z.pw; delete z.hn; delete z.hd; delete z.why; cmcp_writej(SP_F, z); }
 	}
 	if (!length(ev)) return;
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
@@ -10681,7 +10698,7 @@ P.split_check = function() {
 	if (rs) {
 		o = sp_read();
 		let now = time(), l = filter(type(o.rsat) == 'array' ? o.rsat : [], (t) => t <= now && now - t < 600);
-		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; o.rsat = l; cmcp_writej(SP_F, o); sp_run(sp_restart_cmd(kind)); }
+		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; o.rsat = l; cmcp_writej(SP_F, o); oc_mark('分流自动更新'); sp_run(sp_restart_cmd(kind)); }
 		else sp_pend(o);
 	}
 	// 选了代理的里面哪些有大陆网址：没问过的问一次（记 30 天），列表里只给有的标出来
@@ -12774,6 +12791,7 @@ function aic_do(k) {
 		if (aic_stopped()) die('没有执行：用户停掉了');
 		g = an_begin(k.name, a); // 6.7 第 30 项：先存一份、测一次网，改完接着测，断了自动放回去（33-ng.uc）
 		AIC_R.step = { name: k.name, b, at: time() }; t0 = aic_ms(); aic_tick(true);
+		CUR_OP = k.name; CUR_BY = 'AI 操作';
 		o = T[k.name](a);
 		an_end(g);
 		if (NC_BUMP_T[k.name]) nc_bump();
@@ -13796,6 +13814,7 @@ function oa_fastest() {
 }
 function oa_pxctl(op) {
 	let e = oa_px_need();
+	CUR_OP = 'quick';
 	if (e.id == 'openclash') P.quick({ action: op });
 	else P.px_ctl({ id: e.id, op: op == 'restart' ? op : op == 'stop' ? (match(e.id, /^passwall/) ? 'disable' : 'stop') : (e.kind == 'clash' || match(e.id, /^passwall/) ? 'enable' : 'start') });
 	nc_bump();
@@ -13933,6 +13952,7 @@ P.ai_answer = function(a) {
 	if (y) { y.st = 'done'; y.done = time(); ai_write(o); }
 	if (!k || !k.ctl || c?.k != 'ask') die('密钥已删除或改为仅查看 未执行');
 	let out = null;
+	CUR_BY = '开放 API 操作';
 	try { out = OA_RUN[cmd]({}); } catch (e) { let m = type(e) == 'object' ? e.message : '' + e; oa_log(x.kid, k.name, c.t + ' 失败 ' + m, true); die(m); }
 	oa_log(x.kid, k.name, c.t);
 	return { ...r, st: 'done', msg: out?.msg ?? null };
@@ -14821,7 +14841,7 @@ function handle(msg) {
 	if (substr(msg.method, 0, 6) == 'panel/') {
 		let fn = P[substr(msg.method, 6)];
 		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在 ' + msg.method);
-		ERR_CODE = null;
+		ERR_CODE = null; CUR_OP = substr(msg.method, 6);
 		try { let r = fn(p); if (NC_BUMP_P[substr(msg.method, 6)]) nc_bump(); return rpc_result(id, r); }
 		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, emsg(e, msg.method)); }
 	}
@@ -14850,7 +14870,7 @@ function handle(msg) {
 		let fn = T[p.name];
 		if (!fn)
 			return rpc_error(id, -32602, '未知工具：' + p.name);
-		AI_STOP = false;
+		AI_STOP = false; CUR_OP = p.name; CUR_BY = MODE == 'ai' || msg.client != 'panel' ? 'AI 操作' : null;
 		let g = null, news = '';
 		try {
 			// 6.7 第 30 项：AI 改东西前存一份、改完测网，断了自动放回去（33-ng.uc）。放回去过的趁它这次来告诉它；它这次还要改的先不做，免得把同一个改动又做一遍
@@ -14938,7 +14958,7 @@ function main() {
 	// 7.1.1 后台「所有设备退出」：看门狗收到指令以后跑（57-openapi.uc fam_kick_run）。没拿到最新名单时返回失败，下次心跳再来
 	if (getenv('CMCP_CLI') == 'fam_kick' && getenv('REQUEST_METHOD') == null) { let r = fam_kick_run(getenv('CMCP_LAN') == '1'); print(sprintf('%J\n', r)); exit(r.ok ? 0 : 1); }
 	// 7.1.1 离线操作：看门狗在网稳定以后跑（60-kyoff.uc）
-	if (getenv('CMCP_CLI') == 'offline' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', of_run())); return; }
+	if (getenv('CMCP_CLI') == 'offline' && getenv('REQUEST_METHOD') == null) { CUR_BY = '离线操作'; print(sprintf('%J\n', of_run())); return; }
 	// 6.4 面板里的 AI 对话：发一句以后在后台跑的那一轮（50-aichat.uc P.aic_send 起的）
 	if (getenv('CMCP_CLI') == 'aichat' && getenv('REQUEST_METHOD') == null) { aic_worker(); return; }
 	let c = conf();
@@ -14952,7 +14972,7 @@ function main() {
 	}
 	// 6.7 开放 API（57-openapi.uc）：/api/命令，凭请求头里的密钥；不走下面的 JSON-RPC
 	if (path == '/api' || substr(path, 0, 5) == '/api/') {
-		MODE = 'api';
+		MODE = 'api'; CUR_BY = '开放 API 操作';
 		let t0 = clock(true), cmd = replace(substr(path, 5), /\/+$/, ''), n = +(getenv('CONTENT_LENGTH') ?? 0), b = '', r = null;
 		if (n > 16384) r = [413, { ok: false, error: '请求内容过长' }];
 		else while (length(b) < n) { let x = stdin.read(n - length(b)); if (x == null || !length(x)) break; b += x; }

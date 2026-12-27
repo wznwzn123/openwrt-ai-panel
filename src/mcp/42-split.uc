@@ -1700,6 +1700,7 @@ P.split_restart = function() {
 	if (!kind) die('没有正在使用的代理插件');
 	sp_oc_tidy(kind); o = sp_read();
 	delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; cmcp_writej(SP_F, o);
+	oc_mark();
 	sp_run(sp_restart_cmd(kind));
 	return { ok: true };
 };
@@ -1816,7 +1817,7 @@ function sp_node_watch(o, kind, want, names) {
 		let r = sp_apply(o, kind, true);
 		SP_NOCUT = false;
 		// 跑着的配置里还没有要挪过去的那一组时先直接改正在跑的配置（sp_hot），不成才重启；Nikki 之前写好了还没重启的也要重启
-		if ((r.restart || (kind == 'nikki' && sp_read().pending)) && moved) { sp_oc_tidy(kind); sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; delete z.pw; delete z.hn; delete z.hd; delete z.why; cmcp_writej(SP_F, z); }
+		if ((r.restart || (kind == 'nikki' && sp_read().pending)) && moved) { sp_oc_tidy(kind); oc_mark('分流自动切换节点'); sp_run(kind == 'nikki' ? '/etc/init.d/nikki restart' : '/etc/init.d/openclash restart'); let z = sp_read(); delete z.pending; delete z.pat; delete z.pw; delete z.hn; delete z.hd; delete z.why; cmcp_writej(SP_F, z); }
 	}
 	if (!length(ev)) return;
 	// 最近切换（最多 10 条，跟特色功能的「最近切换」一样）：换到同名节点、换回原节点
@@ -2080,7 +2081,7 @@ P.split_check = function() {
 	if (rs) {
 		o = sp_read();
 		let now = time(), l = filter(type(o.rsat) == 'array' ? o.rsat : [], (t) => t <= now && now - t < 600);
-		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; o.rsat = l; cmcp_writej(SP_F, o); sp_run(sp_restart_cmd(kind)); }
+		if (length(l) < 3) { sp_oc_tidy(kind); o = sp_read(); push(l, now); delete o.pending; delete o.pat; delete o.pw; delete o.hn; delete o.hd; delete o.why; o.rsat = l; cmcp_writej(SP_F, o); oc_mark('分流自动更新'); sp_run(sp_restart_cmd(kind)); }
 		else sp_pend(o);
 	}
 	// 选了代理的里面哪些有大陆网址：没问过的问一次（记 30 天），列表里只给有的标出来

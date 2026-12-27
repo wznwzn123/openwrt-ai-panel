@@ -254,6 +254,7 @@ T.get_custom_rules = function(a) {
 };
 
 function restart_openclash_bg() {
+	oc_mark();
 	sh(sprintf("nohup sh -c 'sleep 2; %s/openclash restart' >/dev/null 2>&1 </dev/null &", conf().init_dir));
 }
 
@@ -574,6 +575,7 @@ T.service_control = function(a) {
 
 	let cmd = sprintf('%s/%s %s', conf().init_dir, a.name, a.action);
 	const slow = { network: 1, firewall: 1, openclash: 1, 'claude-mcp': 1, dnsmasq: 1, uhttpd: 1, odhcpd: 1 };
+	if (a.name == 'openclash' && a.action == 'restart') oc_mark();
 	if (slow[a.name] && index(['restart', 'stop', 'reload', 'start'], a.action) >= 0) {
 		sh(sprintf("nohup sh -c 'sleep 1; %s' >/dev/null 2>&1 </dev/null &", cmd));
 		return sprintf('已在后台执行：%s。这类服务会短暂影响网络或本次连接，等 10–30 秒后再查看状态。', cmd);
@@ -798,6 +800,7 @@ T.run_command = function(a) {
 	let t = +a.timeout || 30;
 	if (t < 1) t = 1;
 	if (t > 110) t = 110;
+	if (match(a.command, /openclash[ \t]+(restart|reload)|openclash[ \t]+start/)) oc_mark();
 	let r = sh(sprintf('timeout %d sh -c %s', t, shq(a.command)));
 	let out = join(' ', split(r.out, '\0')); // 空字符换成空格：不然下面 sprintf 到空字符就停，后面的都没了（比如 cat /proc/…/cmdline）
 	if (length(out) > 40000) out = substr(out, 0, 40000) + '\n……（输出过长已截断）';

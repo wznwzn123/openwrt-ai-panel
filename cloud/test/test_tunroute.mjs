@@ -184,6 +184,20 @@ try {
 	ok('tunbypass off（用户自己关）：名单和国内 DNS 都去掉（照旧）', !has() && !dns());
 	tb(['check']);
 	ok('tunbypass check：用户自己关的不动', !has() && !dns());
+	// ---- 面板线路：OpenClash 正在重启时不测不换（用户 12/28 00:06 的截图：0 点自动更新重启，通知里多一条「面板改走直连 代理节点打不开面板」）----
+	{
+		const ST = D + '/pr.json', LG = D + '/oclog', T0 = Math.floor(Date.now() / 1000);
+		const pr = (env) => { fs.rmSync(ST, { force: true }); const r = route('panel.example.com', { CMCP_ROUTE_ST: ST, CMCP_ROUTE_DRY: '1', CMCP_ROUTE_FAKE: '40,0', CMCP_ROUTE_NOW: String(T0), CMCP_RT_OCI: LIBD, CMCP_RT_EN: '1', CMCP_RT_LOG: LG, ...env }); return [r.stdout.trim(), fs.existsSync(ST)]; };
+		const log = (...l) => fs.writeFileSync(LG, l.join('\n') + '\n'), UP = '2026-12-28 00:00:33 [Tip] OpenClash Start Successful!', DN = '2026-12-28 00:00:02 [Tip] OpenClash Stoping...';
+		log(DN, UP); let x = pr({ CMCP_RT_AGE: '4000' });
+		ok('面板线路：OpenClash 早就启动好了，代理测不通：照旧改走直连', /"direct": true/.test(x[0]) && /代理节点打不开面板/.test(x[0]) && x[1], x);
+		x = pr({ CMCP_RT_AGE: '' }); ok('内核没在跑（正在重启）：这一轮不测不换，也不写状态', x[0] === '' && !x[1], x);
+		x = pr({ CMCP_RT_AGE: '25' }); ok('内核刚起来 25 秒：不测不换', x[0] === '' && !x[1], x);
+		log(UP, DN, '2026-12-28 00:00:05 [Tip] Step 3: Modify The Config File...'); x = pr({ CMCP_RT_AGE: '4000' }); ok('日志最后停在「停下」：不测不换', x[0] === '' && !x[1], x);
+		fs.utimesSync(LG, T0 - 900, T0 - 900); x = pr({ CMCP_RT_AGE: '4000' }); ok('……15 分钟没写日志了：照旧', /"direct": true/.test(x[0]), x);
+		fs.rmSync(LG); x = pr({ CMCP_RT_AGE: '4000' }); ok('没有日志：照旧', /"direct": true/.test(x[0]), x);
+		x = pr({ CMCP_RT_AGE: '', CMCP_RT_EN: '0' }); ok('OpenClash 没开（用的是别的插件）：照旧', /"direct": true/.test(x[0]), x);
+	}
 } finally {
 	fs.rmSync(D, { recursive: true, force: true });
 }

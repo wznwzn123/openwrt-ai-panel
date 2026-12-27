@@ -499,7 +499,7 @@ body.locked #app,body.locked .modal,body.locked .toast,body.locked .ptr{visibili
 .wdsum{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .wdev{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:11px 12px;border-radius:16px;margin:8px 0;background:var(--card2)}
 .wdev .wdot{margin-top:6px}
-.wdev .tm{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wdev .tm{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.wdev .wy{font-size:13px;line-height:1.5;margin-top:2px;white-space:pre-line}
 .wdev .ms{font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .wdev details{grid-column:2;font-size:12px;color:var(--muted)}
 .wdev summary{cursor:pointer;color:var(--brand);font-weight:600;list-style:none}.wdev summary::-webkit-details-marker{display:none}

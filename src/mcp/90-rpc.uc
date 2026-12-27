@@ -119,7 +119,7 @@ function handle(msg) {
 	if (substr(msg.method, 0, 6) == 'panel/') {
 		let fn = P[substr(msg.method, 6)];
 		if (type(fn) != 'function') return rpc_error(id, -32601, '面板接口不存在 ' + msg.method);
-		ERR_CODE = null;
+		ERR_CODE = null; CUR_OP = substr(msg.method, 6);
 		try { let r = fn(p); if (NC_BUMP_P[substr(msg.method, 6)]) nc_bump(); return rpc_result(id, r); }
 		catch (e) { return rpc_error(id, ERR_CODE ?? -32000, emsg(e, msg.method)); }
 	}
@@ -148,7 +148,7 @@ function handle(msg) {
 		let fn = T[p.name];
 		if (!fn)
 			return rpc_error(id, -32602, '未知工具：' + p.name);
-		AI_STOP = false;
+		AI_STOP = false; CUR_OP = p.name; CUR_BY = MODE == 'ai' || msg.client != 'panel' ? 'AI 操作' : null;
 		let g = null, news = '';
 		try {
 			// 6.7 第 30 项：AI 改东西前存一份、改完测网，断了自动放回去（33-ng.uc）。放回去过的趁它这次来告诉它；它这次还要改的先不做，免得把同一个改动又做一遍
@@ -236,7 +236,7 @@ function main() {
 	// 7.1.1 后台「所有设备退出」：看门狗收到指令以后跑（57-openapi.uc fam_kick_run）。没拿到最新名单时返回失败，下次心跳再来
 	if (getenv('CMCP_CLI') == 'fam_kick' && getenv('REQUEST_METHOD') == null) { let r = fam_kick_run(getenv('CMCP_LAN') == '1'); print(sprintf('%J\n', r)); exit(r.ok ? 0 : 1); }
 	// 7.1.1 离线操作：看门狗在网稳定以后跑（60-kyoff.uc）
-	if (getenv('CMCP_CLI') == 'offline' && getenv('REQUEST_METHOD') == null) { print(sprintf('%J\n', of_run())); return; }
+	if (getenv('CMCP_CLI') == 'offline' && getenv('REQUEST_METHOD') == null) { CUR_BY = '离线操作'; print(sprintf('%J\n', of_run())); return; }
 	// 6.4 面板里的 AI 对话：发一句以后在后台跑的那一轮（50-aichat.uc P.aic_send 起的）
 	if (getenv('CMCP_CLI') == 'aichat' && getenv('REQUEST_METHOD') == null) { aic_worker(); return; }
 	let c = conf();
@@ -250,7 +250,7 @@ function main() {
 	}
 	// 6.7 开放 API（57-openapi.uc）：/api/命令，凭请求头里的密钥；不走下面的 JSON-RPC
 	if (path == '/api' || substr(path, 0, 5) == '/api/') {
-		MODE = 'api';
+		MODE = 'api'; CUR_BY = '开放 API 操作';
 		let t0 = clock(true), cmd = replace(substr(path, 5), /\/+$/, ''), n = +(getenv('CONTENT_LENGTH') ?? 0), b = '', r = null;
 		if (n > 16384) r = [413, { ok: false, error: '请求内容过长' }];
 		else while (length(b) < n) { let x = stdin.read(n - length(b)); if (x == null || !length(x)) break; b += x; }

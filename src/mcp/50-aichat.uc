@@ -872,6 +872,7 @@ function aic_do(k) {
 		if (aic_stopped()) die('没有执行：用户停掉了');
 		g = an_begin(k.name, a); // 6.7 第 30 项：先存一份、测一次网，改完接着测，断了自动放回去（33-ng.uc）
 		AIC_R.step = { name: k.name, b, at: time() }; t0 = aic_ms(); aic_tick(true);
+		CUR_OP = k.name; CUR_BY = 'AI 操作';
 		o = T[k.name](a);
 		an_end(g);
 		if (NC_BUMP_T[k.name]) nc_bump();

@@ -349,7 +349,7 @@ function respond(method, p) {
 		{ t: n - 720, lvl: 'warn', kind: 'watchdog', msg: '已自动重启隧道（1 小时内第 1 次）', detail: '', from: 0, to: 0 },
 		{ t: n - 750, lvl: 'err', kind: 'tunnel', msg: '隧道断开：隧道程序在运行，但连不上 Cloudflare（这段时间面板和 Claude 都无法连接路由器）', detail: '隧道日志：\n{"level":"error","error":"connection terminated <script>x</script>","message":"Unregistered tunnel connection"}', from: 0, to: 0 },
 		{ t: n - 3 * 86400, lvl: 'err', kind: 'boot', msg: '路由器意外重启：断电、拔了电源或系统死机（重启前没有正常关机）', detail: '开机时间 10-25 18:43:10\n最后一次正常运行记录 10-25 15:58:00\n期间大约断了 165 分钟', from: n - 3 * 86400 - 9900, to: n - 3 * 86400 },
-		{ t: n - 4 * 86400, lvl: 'info', kind: 'clash', msg: 'OpenClash 重启了（期间会断网十几秒）', detail: '2026-10-24 06:00:01 [Info] 订阅更新', from: 0, to: 0 },
+		{ t: n - 4 * 86400, lvl: 'info', kind: 'clash', msg: 'OpenClash 已重启', detail: '自动更新订阅「宝可梦」\n断网 28 秒', from: 0, to: 0 },
 		{ t: n - 9 * 86400, lvl: 'info', kind: 'watchdog', msg: '看门狗已启动，开始记录断线原因', detail: '', from: 0, to: 0 }] }; }
 	case 'wd_clear': WD.cleared = true; return { ok: true };
 	case 'luci_key': return { key: LK.key };

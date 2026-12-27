@@ -187,6 +187,7 @@ P.quick = function(a) {
 		let c = ucur();
 		c.set('openclash', 'config', 'enable', act == 'stop' ? '0' : '1');
 		c.commit('openclash');
+		if (act == 'restart') oc_mark();
 		bg(sprintf('sleep 2; /etc/init.d/openclash %s', act));
 		return { ok: true, msg: { start: 'OpenClash 正在启动', stop: 'OpenClash 正在停止', restart: 'OpenClash 正在重启' }[act] };
 	}

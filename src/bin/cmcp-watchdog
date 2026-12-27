@@ -215,6 +215,82 @@ tunlog() {
 $l" || echo "隧道日志中没有错误记录"
 }
 wanlog() { logread 2>/dev/null | grep -E "netifd: .*(wan|Interface|link)|udhcpc|pppd|odhcp6c" | grep -v -i -E 'wifi|radio|phy[0-9]' | tail -n 6 | cut -c1-200; }
+# ---------- 代理插件为什么重启（用户 12/28 00:06「为什么通知他干了什么他不报出来？」） ----------
+# 以前抄日志最后 6 行，那时已经启动完了，抄到的全是启动步骤。现在往前找「停下」以前写了什么；断网多久 = 停下到启动好
+OCL=${WD_OCLOG:-/tmp/openclash.log}
+OCWHY=${WD_OCWHY:-/tmp/cmcp_ocwhy}
+# OpenClash 日志里最近一次重启：「停下的时间|启动好的时间（还没好是空的）|原因…」。原因只算停下前 10 分钟以内的（更新了不是正在用的订阅不会重启，不能算到下一次头上）
+# 2022 年以来各版本的写法都对过：Geoip Database / GeoIP Dat / 【Country.mmdb】、Chnroute Cidr List、Config File【名字】、【Meta】Core、LightGBM Model
+oc_last() {
+	grep '^2[0-9][0-9][0-9]-' "$OCL" 2>/dev/null | tail -n 400 | awk '
+	function sec(t, a) { split(t, a, ":"); return a[1] * 3600 + a[2] * 60 + a[3] }
+	function gap(d1, t1, d2, t2) { return sec(t2) - sec(t1) + (d1 == d2 ? 0 : 86400) }
+	/OpenClash (Restart\.\.\.|Stoping)/ {
+		if (!s) { s = 1; w = ""; for (i = 1; i <= n; i++) if (gap(rd[i], rt[i], $1, $2) <= 600 && index(w "|", "|" rk[i] "|") == 0) w = w "|" rk[i] }
+		sd = $1; st = $2; next
+	}
+	/OpenClash Start Successful/ { if (s) o = sd " " st "|" $1 " " $2 w; s = 0; n = 0; next }
+	{
+		l = tolower($0); k = ""
+		if (l ~ /pre update test passed|openclash update successful/) k = "plugin"
+		else if (l !~ /update successful/) next
+		else if (l ~ /config file/) { k = $0; sub(/^[^【]*【/, "", k); sub(/】.*$/, "", k); k = "sub:" k }
+		else if (l ~ /core update/) k = "core"
+		else if (l ~ /lightgbm/) k = "lgbm"
+		else if (l ~ /geosite/) k = "site"
+		else if (l ~ /mmdb|geoip|geo asn|asn/) k = "geo"
+		else if (l ~ /cn domains/) k = "cnd"
+		else if (l ~ /chnroute|cidr list/) k = "chn"
+		if (k != "") { n++; rd[n] = $1; rt[n] = $2; rk[n] = k }
+	}
+	END { if (s) o = sd " " st "|" w; print o }'
+}
+# 「和」「、」连起来；英文、数字开头的前面空一格
+wjoin() { local o= x n=$# i=0 p; for x in "$@"; do i=$((i + 1)); p=; [ $i -gt 1 ] && { [ $i = $n ] && p=和 || p=、; }; case "$p$x" in [A-Za-z0-9]*|和[A-Za-z0-9]*) x=" $x" ;; esac; case "$p" in '') o="$o$x" ;; 和) case "$o" in *[A-Za-z0-9]) o="$o " ;; esac; o="$o和$x" ;; *) o="$o、${x# }" ;; esac; done; printf '%s' "$o"; }
+# 停下前 10 分钟里，是不是计划任务叫的。$2 = 要找的命令
+oc_cron() {
+	local i=0 re=
+	while [ $i -le 10 ]; do re="$re${re:+|}$(date -d "@$(( $1 - i * 60 ))" '+%b %e %H:%M')"; i=$((i + 1)); done
+	{ [ -n "$WD_LOGREAD" ] && cat "$WD_LOGREAD" || logread 2>/dev/null; } | grep -E "($re)" | grep crond | grep -qE "$2"
+}
+# $1 上次看到旧进程的时间。写好 WHY 返回 0；还在启动返回 1（下一轮再看）
+px_why() {
+	local l s e st et k t m o= IFS0="$IFS" dn=
+	WHY="未查到原因 可查看 $PXNAME 日志"
+	l=; [ "$PXID" = openclash ] && l=$(oc_last)
+	s=${l%%|*}; e=${l#*|}; e=${e%%|*}
+	[ -n "$s" ] && st=$(date -d "$s" +%s 2>/dev/null); [ -n "$e" ] && et=$(date -d "$e" +%s 2>/dev/null)
+	# 日志里最近一次停下比上次看到旧进程还早：不是这次的
+	[ -n "$st" ] && [ "$st" -ge $(( $1 - 60 )) ] || st=
+	[ -n "$st" ] && [ -z "$et" ] && [ "${OCR_N:-0}" -lt 5 ] && return 1
+	[ -n "$st" ] && [ -n "$et" ] && [ "$et" -gt "$st" ] && dn="
+断网 $(mins $st $et)" # 单独一行，不然窄屏上会从「断」和「网」中间断开
+	# 面板、AI、开放 API 发起的留了记号：时间|写什么
+	m=$(cat "$OCWHY" 2>/dev/null); t=${m%%|*}; m=${m#*|}
+	case "$t" in ''|*[!0-9]*) m= ;; *) [ "$t" -ge $(( ${st:-$1} - 90 )) ] && [ "$t" -le $(( ${st:-$(now)} + 15 )) ] || m= ;; esac
+	if [ -n "$st" ]; then
+		k=${l#*|}; case "$k" in *'|'*) k=${k#*|} ;; *) k= ;; esac
+		set --; local geo= chn= nsub=0
+		IFS='|'; for t in $k; do case "$t" in geo) geo=1 ;; chn) chn=1 ;; sub:*) nsub=$((nsub + 1)) ;; esac; done
+		for t in $k; do case "$t" in
+			geo) set -- "$@" 'IP 数据库' ;; chn) set -- "$@" '大陆 IP 名单' ;; cnd) [ -z "$chn" ] && set -- "$@" 大陆域名名单 ;; site) set -- "$@" 'GeoSite 数据库' ;;
+			sub:*) [ $nsub -gt 2 ] && { [ $nsub -lt 99 ] && set -- "$@" "$nsub 个订阅"; nsub=99; } || { [ $nsub -lt 99 ] && set -- "$@" "订阅「${t#sub:}」"; } ;;
+			core) set -- "$@" "$PXNAME 内核" ;; plugin) set -- "$@" "$PXNAME" ;; lgbm) set -- "$@" 'LightGBM 模型' ;; esac; done
+		IFS="$IFS0"
+		if [ $# -gt 0 ]; then o="更新$(wjoin "$@")"; oc_cron $st 'openclash(_[a-z]+)?\.sh' && o="自动$o"
+		elif [ -n "$m" ]; then o=$m
+		elif oc_cron $st 'openclash restart|dispatch_restart'; then o=定时重启; fi
+		[ -n "$o" ] && WHY=$o; WHY="$WHY$dn"
+	elif [ -n "$m" ]; then WHY=$m
+	elif [ "$PXID" = openclash ] && [ -s "$OCL" ]; then
+		# 没有停下的记录，进程却换了：内核自己退出，系统又拉起来。日志刚被清空的不敢这样说
+		l=$(head -n 1 "$OCL"); case "$l" in
+			*'Clean Up All Log'*) t=$(date -d "$(echo "$l" | cut -c1-19)" +%s 2>/dev/null); [ "${t:-0}" -lt $(( $1 - 60 )) ] && WHY='内核异常退出 已自动恢复' ;;
+			*) WHY='内核异常退出 已自动恢复' ;;
+		esac
+	fi
+	return 0
+}
 oclog() { grep -v '^time=' /tmp/openclash.log 2>/dev/null | tail -n "${1:-6}" | cut -c1-200; }
 memavail() { [ -n "$FAKE_MEM" ] && { echo "$FAKE_MEM"; return; }; awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo; }
 # 内存保护：可用内存连续两次低于 MEM_LOW（默认 30MB）时，先清缓存；清完还不够、OpenClash 在跑，就平稳重启 OpenClash
@@ -257,13 +333,13 @@ $(memtop)"
 
 # ---------- 状态 ----------
 load() {
-	WAN=ok; NET=ok; DNS=ok; TUN=ok; PANEL=ok; CLASH=ok; CLASH_PID=; TFAIL=0; PFAIL=0; DFAIL=0; CFAIL=0
+	WAN=ok; NET=ok; DNS=ok; TUN=ok; PANEL=ok; CLASH=ok; CLASH_PID=; OCS_T=0; OCR_T=0; OCR_N=0; TFAIL=0; PFAIL=0; DFAIL=0; CFAIL=0
 	WAN_T=0; NET_T=0; DNS_T=0; TUN_T=0; CLASH_T=0; LAST_RS=0; RS_LIST=; RSN=0; TGONE=0; HB_T=0; BOOT_DONE=0; MEMW=0; TCAUSE=; BT0=; BEAT_T=0; OOMN=; ASW_T=0; KERRN=; CLUE_T=0; MLOW=0; MD_T=0; MDL_T=0; MG_T=0; MG_D=; MGN=0; TB_T=0; DNSW=; DNSN=; WANIF=
 	[ -f "$ST" ] && . "$ST"
 }
 save() {
 	cat > "$ST.tmp" <<EOF
-WAN=$WAN; NET=$NET; DNS=$DNS; TUN=$TUN; PANEL=$PANEL; CLASH=$CLASH; CLASH_PID=$CLASH_PID
+WAN=$WAN; NET=$NET; DNS=$DNS; TUN=$TUN; PANEL=$PANEL; CLASH=$CLASH; CLASH_PID=$CLASH_PID; OCS_T=${OCS_T:-0}; OCR_T=${OCR_T:-0}; OCR_N=${OCR_N:-0}
 TFAIL=$TFAIL; PFAIL=$PFAIL; DFAIL=$DFAIL; CFAIL=$CFAIL
 WAN_T=$WAN_T; NET_T=$NET_T; DNS_T=$DNS_T; TUN_T=$TUN_T; CLASH_T=$CLASH_T; LAST_RS=$LAST_RS; RSN=$RSN; TGONE=$TGONE; HB_T=$HB_T; BOOT_DONE=$BOOT_DONE; MEMW=$MEMW
 TCAUSE="$TCAUSE"; BT0=$BT0; BEAT_T=$BEAT_T; OOMN=$OOMN; ASW_T=$ASW_T; KERRN=$KERRN; CLUE_T=$CLUE_T
@@ -563,8 +639,10 @@ $(logread 2>/dev/null | grep -E 'dnsmasq|openclash|AdGuardHome|mosdns|smartdns|c
 		local cp; cp=$(px_pid)
 		if [ -n "$cp" ]; then
 			if [ "$CLASH" != ok ]; then ev ok clash "$PXNAME 已恢复运行（停止 $(mins $CLASH_T $t)）" "" "$CLASH_T" "$t"; CLASH=ok
-			elif [ -n "$CLASH_PID" ] && [ "${CLASH_PID%%:*}" = "$PXID" ] && [ "$cp" != run ] && [ "$PXID:$cp" != "$CLASH_PID" ]; then ev info clash "$PXNAME 已重启（期间断网十几秒）" "$(pxlog 6)"; fi
-			CLASH_PID=$PXID:$cp; CFAIL=0
+			elif [ -n "$CLASH_PID" ] && [ "${CLASH_PID%%:*}" = "$PXID" ] && [ "$cp" != run ] && [ "$PXID:$cp" != "$CLASH_PID" ]; then OCR_T=${OCS_T:-0}; [ "$OCR_T" -gt 0 ] || OCR_T=$((t - 2 * INTERVAL)); OCR_N=0; fi
+			# 重启过：查清楚原因再记。还没启动完的下一轮再看，最多等 5 轮
+			if [ "${OCR_T:-0}" -gt 0 ]; then if px_why "$OCR_T"; then ev info clash "$PXNAME 已重启" "$WHY"; OCR_T=0; OCR_N=0; else OCR_N=$((OCR_N + 1)); fi; fi
+			CLASH_PID=$PXID:$cp; CFAIL=0; OCS_T=$t
 		else
 			CFAIL=$((CFAIL + 1))
 			if [ "$CLASH" = ok ] && [ "$CFAIL" -ge 3 ]; then CLASH=down; CLASH_T=$((t - 2 * INTERVAL)); ev err clash "$PXNAME 已开启但未运行（需要代理的网站无法打开）" "$(pxlog 8)"; fi

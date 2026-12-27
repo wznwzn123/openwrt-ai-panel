@@ -68,6 +68,7 @@ function ocf_setup0() {
 	}
 	let cmd = (fwr ? '/etc/init.d/firewall reload >/dev/null 2>&1; ' : '') + conf().init_dir + '/openclash restart >/dev/null 2>&1';
 	let f = getenv('CMCP_NG_RUN');
+	oc_mark();
 	bg(f ? 'echo ' + shq(cmd) + ' >> ' + shq(f) : 'sleep 2; ' + cmd);
 	return { restarting: true };
 }

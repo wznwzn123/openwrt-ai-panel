@@ -835,8 +835,8 @@ function renderWd(err) {
 	evs.forEach((e) => {
 		const dy = dayOf(e.t);
 		if (dy !== cur) { cur = dy; html += `<div class="sectitle"><b>${dy}</b></div>`; }
-		const k = e.t + e.kind;
-		html += `<div class="wdev"><i class="wdot ${esc(e.lvl)}"></i><div style="min-width:0"><div class="tm">${hms(e.t)} · ${esc(WDK[e.kind] || e.kind)}</div><div class="ms">${esc(e.msg)}</div>${e.from && e.to > e.from ? `<div class="tm">${ts(e.from)} → ${ts(e.to)}</div>` : ''}</div>${e.detail ? `<details data-k="${esc(k)}" ${opened.has(k) ? 'open' : ''}><summary>详细信息</summary><pre>${esc(e.detail)}</pre></details>` : ''}</div>`;
+		const k = e.t + e.kind, why = e.kind === 'clash' && / 已重启$/.test(e.msg) && e.detail; // 7.1.1 起重启写的是原因，直接显示，不收起来
+		html += `<div class="wdev"><i class="wdot ${esc(e.lvl)}"></i><div style="min-width:0"><div class="tm">${hms(e.t)} · ${esc(WDK[e.kind] || e.kind)}</div><div class="ms">${esc(e.msg)}</div>${e.from && e.to > e.from ? `<div class="tm">${ts(e.from)} → ${ts(e.to)}</div>` : ''}${why ? `<div class="tm wy">${esc(e.detail)}</div>` : ''}</div>${e.detail && !why ? `<details data-k="${esc(k)}" ${opened.has(k) ? 'open' : ''}><summary>详细信息</summary><pre>${esc(e.detail)}</pre></details>` : ''}</div>`;
 	});
 	box.innerHTML = html;
 	renderDaily(); if (!off) loadDaily();

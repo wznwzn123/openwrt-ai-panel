@@ -87,6 +87,16 @@ function now_str() {
 	return sprintf('%04d%02d%02d-%02d%02d%02d', t.year, t.mon, t.mday, t.hour, t.min, t.sec);
 }
 
+// OpenClash 重启的通知要写清楚是谁、做什么引起的（用户 12/28 00:06「为什么通知他干了什么他不报出来？」）：真正去重启的地方叫一次 oc_mark()，
+// 看门狗发现进程换了就来读（时间|写什么，只认停下前后一会儿的）。CUR_OP 是现在在跑的面板接口或 AI 工具，CUR_BY 是谁
+let CUR_OP = null, CUR_BY = null;
+const OC_OP = { quick: '重启', px_ctl: '重启', restart_openclash: '重启', service_control: '重启', run_command: '重启', run_mode: '切换运行模式', cfg_switch: '切换配置文件', file_save: '修改配置文件',
+	oc_set: '修改插件设置', oc_sec: '修改插件设置', restore: '恢复备份', black_setup: '设置不走代理', split_restart: '保存分流', set_custom_rules: '修改自定义规则', restore_custom_rules: '还原自定义规则' };
+function oc_mark(t) {
+	t ??= (CUR_BY ?? '面板操作') + (OC_OP[CUR_OP] ? ' ' + OC_OP[CUR_OP] : match(CUR_OP ?? '', /^rl_/) ? ' 设置限速' : match(CUR_OP ?? '', /^gu/) ? ' 设置访客 Wi-Fi' : '');
+	try { writefile(getenv('CMCP_OCWHY') || '/tmp/cmcp_ocwhy', time() + '|' + t); } catch (e) {}
+}
+
 let CONF = null;
 let MODE = 'token', NEED_DEV = false; // MODE：token（登录密钥地址）或 ai（AI 连接器地址）
 function conf() {

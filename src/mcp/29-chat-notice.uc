@@ -216,6 +216,7 @@ P.px_ctl = function(a) {
 		op = op == 'enable' ? 'restart' : 'stop';
 	}
 	if (!(op in ['start', 'stop', 'restart'])) die('不支持的操作 ' + op);
+	if (op == 'restart') oc_mark();
 	sh('( sleep 1; /etc/init.d/' + a.id + ' ' + op + ' ) >/dev/null 2>&1 </dev/null &');
 	sh('rm -f /tmp/cmcp_px.json');
 	return { ok: true };
