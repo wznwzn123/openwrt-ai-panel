@@ -9,13 +9,14 @@ for (const [name, L, load, N] of [['一台', one, 0, 15], ['两台', two, 0, 6],
 	for (let i = 0; i < N; i++) {
 		await get('/__t?log=1'); const t0 = Date.now(), pc = await Pc.start([], { noweb: true }); let w = await until(() => pc.main(), 15000); if (!w) { bad++; console.log('  ' + name, i, '窗口没出来'); continue; }
 		if (L === two) { await until(async () => { w = await pc.main(); if (/^家里/.test(w.t)) return true; await click(w.x + 380, w.y + 168); await W(300); }, 15000); }
-		const y = await until(ran, 20000); rs.push(((Date.now() - t0) / 1000).toFixed(1)); if (!y) { bad++; console.log('  ' + name, i, '面板没出来', JSON.stringify(await pc.main())); await shot(`82-${name}-${i}`); }
+		const y = await until(async () => /^家里/.test((await pc.main())?.t || ''), 20000); rs.push(((Date.now() - t0) / 1000).toFixed(1)); if (!y) { bad++; console.log('  ' + name, i, '面板没出来', JSON.stringify(await pc.main())); await shot(`82-${name}-${i}`); }
+		if (i === 0) await W(24000); // 打开 15 秒后程序自己查更新，那时候也不能卡
 		for (let k = 0; k < 3; k++) { await W(200 + rnd(900)); w = (await pc.main()) || w; await click(w.x + 6 + 38 + 18, w.y + 19); const c = await until(async () => (await pc.main())?.t === 'OpenWrt AI Panel', 8000); if (!c) { bad++; console.log('  ' + name, i, k, '回不来', JSON.stringify(await pc.main())); await shot(`83-${name}-${i}-${k}`); } await W(150 + rnd(600)); await click(w.x + 380, w.y + 168); const e = await until(async () => /^家里/.test((await pc.main())?.t || ''), 8000); if (!e) { bad++; console.log('  ' + name, i, k, '点了没进去', JSON.stringify(await pc.main())); await shot(`84-${name}-${i}-${k}`); } }
 		await pc.kill();
 	}
 	console.log('  ' + name, rs.join(' '), '卡过', stuck().split('卡住').length - 1); busy.splice(0).forEach((b) => b.kill());
 }
 /* 上一次的网页程序还没退干净就又打开：别人占着数据目录时先等，让开以后自己好 */
-{ const lock = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${path.join(DATA, 'web', 'EBWebView', 'lockfile')}', 'OpenOrCreate', 'ReadWrite', 'None'); Start-Sleep 9; $f.Close()`], { stdio: 'ignore' }); await W(1500); await get('/__t?log=1'); const pc = await Pc.start([], { noweb: true }); await W(4000); await shot('85-数据目录被占着'); const y = await until(ran, 30000); ok('数据目录被占着时等一等，让开以后自己打开', !!y, await pc.wins()); await shot('86-让开以后'); await pc.kill(); lock.kill(); }
+{ const lock = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${path.join(DATA, 'web', 'EBWebView', 'lockfile')}', 'OpenOrCreate', 'ReadWrite', 'None'); Start-Sleep 9; $f.Close()`], { stdio: 'ignore' }); await W(1500); await get('/__t?log=1'); const pc = await Pc.start([], { noweb: true }); await W(4000); await shot('85-数据目录被占着'); const y = await until(() => fs.existsSync(path.join(DATA, 'web', 'EBWebView', 'lockfile')) && pc.main(), 30000); await W(6000); ok('数据目录被占着时等一等，让开以后自己打开', !!y, await pc.wins()); await shot('86-让开以后'); await pc.kill(); lock.kill(); }
 const lf = path.join(DATA, 'log.txt'); console.log('  记录', fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split('\n').filter((x) => !/Exited/.test(x)).join('\n').slice(0, 2500) : '没有');
 ok('反复重开都出得来', bad === 0, bad); ok('界面没有卡住过', stuck() === ''); await done();

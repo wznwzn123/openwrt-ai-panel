@@ -56,7 +56,7 @@ namespace RouterPanel {
 		public static void Browser(string url) {
 			var u = Rules.Parse(url); if (!Rules.Outside(u)) return;
 			while (outs.Count > 0 && (DateTime.UtcNow - outs.Peek()).TotalSeconds > 10) outs.Dequeue(); if (outs.Count >= 5) return; outs.Enqueue(DateTime.UtcNow);
-			try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch (Exception e) { Log.Write("打不开浏览器", e); }
+			System.Threading.Tasks.Task.Run(() => { try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch (Exception e) { Log.Write("打不开浏览器", e); } });
 		}
 	}
 
