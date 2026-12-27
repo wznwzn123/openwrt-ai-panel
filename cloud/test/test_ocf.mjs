@@ -104,13 +104,13 @@ try {
 		ok('内存保护：断开这台设备和访客在 Clash 里的连接，别的设备的不断', fs.existsSync(KF) && fs.readFileSync(KF, 'utf8').trim().split('\n').sort().join(',') === 'http://127.0.0.1:9090/connections/aa-1,http://127.0.0.1:9090/connections/bb-2', fs.existsSync(KF) ? fs.readFileSync(KF, 'utf8') : '没断');
 		ok('内存保护：推送通知，写剩多少内存、断了几个、几点恢复', nt.length === 1 && nt[0].lvl === 'warn' && nt[0].title === '内存剩余 40 MB 暂时仅限制走代理的流量' && nt[0].body === '被限速的设备和访客不再经过 OpenClash 已断开 2 个连接\n18:47 后内存充足时自动恢复', JSON.stringify(nt));
 		let cm = JSON.parse(rl('caps', { ...EM(T0 + 60), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
-		ok('内存保护：caps 带 oc.mem，提示改成「内存不够，只限走代理的，几点再试」', cm.oc?.mem?.until === T0 + 3630 && cm.warn === '内存不够，只限走代理的，18:47 再试', JSON.stringify(cm));
+		ok('内存保护：caps 带 oc.mem，提示写「内存不足 仅限制走代理的流量 几点重试」', cm.oc?.mem?.until === T0 + 3630 && cm.warn === '内存不足 仅限制走代理的流量 18:47 重试', JSON.stringify(cm));
 		mem(90); rl('check', EM(T0 + 600));
 		ok('内存保护：内存回来了、不到 1 小时：不进', !inOc() && st()?.why === 'mem');
 		mem(60); rl('check', EM(T0 + 30 + 3601));
 		ok('内存保护：到 1 小时、可用不到 65 MB：不进', !inOc());
 		cm = JSON.parse(rl('caps', { ...EM(T0 + 30 + 3601), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
-		ok('内存保护：到点了还不够：提示写「够了就恢复」', cm.warn === '内存不够，只限走代理的，够了就恢复', cm.warn);
+		ok('内存保护：到点了还不够：提示写「内存充足后恢复」', cm.warn === '内存不足 仅限制走代理的流量 内存充足后恢复', cm.warn);
 		mem(70); rl('check', EM(T0 + 30 + 3602));
 		nt = notes();
 		ok('内存保护：到点、可用 65 MB 以上（用户那台平时 70 MB）：又进了，记一条（info，不推送）', inOc() && st()?.on === true && !ms().until && nt.length === 2 && nt[1].lvl === 'info' && nt[1].title === '内存充足 限速设备已恢复经过 OpenClash', JSON.stringify(nt));
@@ -123,9 +123,9 @@ try {
 		mem(90); rl('check', EM(T0 + 5090 + 3601));
 		mem(40); rl('check', EM(T0 + 9000)); rl('check', EM(T0 + 9030));
 		m = ms(); nt = notes();
-		ok('内存保护：一天第 3 次：停到第二天 0 点，通知写「明天再恢复」', !inOc() && m.n === 3 && m.until === mid(T0 + 9030) && /今天第 3 次，明天再恢复$/.test(nt[nt.length - 1].body), JSON.stringify(m) + JSON.stringify(nt[nt.length - 1]));
+		ok('内存保护：一天第 3 次：停到第二天 0 点，通知写「明天恢复」', !inOc() && m.n === 3 && m.until === mid(T0 + 9030) && /今天第 3 次 明天恢复$/.test(nt[nt.length - 1].body), JSON.stringify(m) + JSON.stringify(nt[nt.length - 1]));
 		cm = JSON.parse(rl('caps', { ...EM(T0 + 9100), CMCP_RL_SYS: D + '/sysnss' }) || '{}');
-		ok('内存保护：第 3 次以后提示写「明天再试」', cm.warn === '内存不够，只限走代理的，明天再试', cm.warn);
+		ok('内存保护：第 3 次以后提示写「明天重试」', cm.warn === '内存不足 仅限制走代理的流量 明天重试', cm.warn);
 		mem(90); rl('check', EM(mid(T0 + 9030) - 60));
 		ok('内存保护：还没到 0 点不进', !inOc());
 		rl('check', EM(mid(T0 + 9030) + 5));

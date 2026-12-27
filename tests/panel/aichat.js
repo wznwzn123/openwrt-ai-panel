@@ -197,7 +197,7 @@ function zip(files) {
 		/* 离开再回来：还在跑的接着看；别的页底栏回来 */
 		await page.fill('#axText', '电视 再看'); await page.click('#axSend'); await W(300); await goP('dev'); await W(800); ok('离开以后底栏回来' + T, !(await page.evaluate(() => document.body.classList.contains('chatp'))));
 		await W(1500); await goP('aic'); await W(5000); ok('回来接着看到结果' + T, /国内网站不变/.test(await page.textContent('#axList')), await page.textContent('#axList'));
-		ok('Key 不存在这台手机上、对话也不存' + T, !(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).match(/sk-good|国内网站不变/));
+		ok('Key 不存在这台手机上' + T, /* 对话 7.1.1 起自建版存在自己手机上，在 talk.js 里测 */ !(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).match(/sk-good/));
 		/* 托管版也有 ChatGPT 登录（用户 12/23 21:50）；子账号不能用 */
 		if (w === 390) { reset({ hosted: true }); await page.reload(); await W(2500); await goP('aic'); await W(1500); await page.click('#axBody [data-ax="menu"]'); await W(900); ok('托管版也能用 ChatGPT 账号登录' + T, /ChatGPT 账号登录/.test(await page.textContent('#axLk')));
 			S.role = 'sub'; await page.reload(); await W(3000); ok('子账号：菜单里有，只能跟かぐや说，不能接 AI' + T, (await page.locator('#sidenav button[data-p="aic"]').count()) === 1); await goP('aic'); await W(1500); ok('子账号看不到「接入 AI」' + T, !(await page.isVisible('#aiTab')) && !(await page.isVisible('.axmd')) && await page.isVisible('#axText')); }

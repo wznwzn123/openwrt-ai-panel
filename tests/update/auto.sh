@@ -36,6 +36,7 @@ auto() {
 		case "$s" in ''|done|failed|rolledback) [ -d /tmp/cmcp_update.lock ] || break ;; esac
 		sleep 0.5; i=$((i + 1))
 	done
+	sleep 1 # 更新程序先放锁、再写失败记录，机器忙的时候会差一点点
 	sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' "$ST" 2>/dev/null
 }
 fails() { cat "$D/autoupd_fail" 2>/dev/null; }

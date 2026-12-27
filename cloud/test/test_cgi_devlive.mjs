@@ -36,7 +36,10 @@ J('cmcp_traf.json', { day: '2026-12-26', acct: 'ipt', warn: null, today: {} }); 
 r = await live(); ok('iptables：几个地址、IPv4 和 IPv6 加起来', r.src === 'ipt' && r.up === 730 && r.down === 8940, JSON.stringify(r)); ok('今天还没流量：0', r.today === 0);
 // 连接跟踪
 fs.writeFileSync(T + '/ct', `ipv4 2 tcp 6 431999 ESTABLISHED src=192.168.1.30 dst=1.1.1.1 sport=1 dport=443 packets=1 bytes=100 src=1.1.1.1 dst=9.9.9.9 sport=443 dport=1 packets=2 bytes=5000 [ASSURED] mark=0 use=2\nipv4 2 udp 17 5 src=192.168.1.3 dst=1.1.1.1 sport=2 dport=53 packets=1 bytes=77 src=1.1.1.1 dst=9.9.9.9 sport=53 dport=2 packets=1 bytes=88\nipv6 10 tcp 6 9 src=240e::30 dst=2606::1 sport=3 dport=443 packets=1 bytes=11 src=2606::1 dst=240e::30 sport=443 dport=3 packets=1 bytes=22\nipv4 2 tcp 6 3 src=192.168.1.30 dst=2.2.2.2 sport=9 dport=80 src=2.2.2.2 dst=9.9.9.9 sport=80 dport=9\n`);
-J('cmcp_traf.json', { day: 'x', acct: 'ct', warn: null }); r = await live(); ok('连接跟踪：只加这台的（192.168.1.3 不会当成 192.168.1.30）', r.src === 'ct' && r.up === 111 && r.down === 5022, JSON.stringify(r));
+// 接口程序先找 /usr/sbin、/usr/bin 里的命令：系统自带 ip 的（tools/1225/ow-cmds.sh 那种环境）会盖住上面的假 ip，读到的是真的邻居表，这一条在那里没法测
+const realIp = ['/usr/sbin/ip', '/usr/bin/ip', '/sbin/ip', '/bin/ip'].some((f) => fs.existsSync(f));
+if (realIp) console.log('连接跟踪那条跳过：系统自带 ip 命令');
+else { J('cmcp_traf.json', { day: 'x', acct: 'ct', warn: null }); r = await live(); ok('连接跟踪：只加这台的（192.168.1.3 不会当成 192.168.1.30）', r.src === 'ct' && r.up === 111 && r.down === 5022, JSON.stringify(r)); }
 // 硬件加速：计数不全，读无线网卡
 J('cmcp_traf.json', { day: 'x', acct: 'ipt', warn: '已开启「NSS 硬件加速」' }); r = await live(); ok('硬件加速、不是无线设备：回空，不拿不全的数顶', r.src === null && r.up === null, JSON.stringify(r));
 bin('iw', `case "$*" in dev) printf 'phy#0\\n\\tInterface wlan0\\n\\tInterface wlan1\\n' ;; "dev wlan1 station get ${MAC}") printf 'Station ${MAC} (on wlan1)\\n\\tinactive time:\\t10 ms\\n\\trx bytes:\\t12345\\n\\ttx bytes:\\t6789012345\\n' ;; *) echo 'command failed: No such file or directory (-2)' >&2; exit 1 ;; esac`);

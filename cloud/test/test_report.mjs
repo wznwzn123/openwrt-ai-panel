@@ -49,6 +49,8 @@ const SID = (/sid=([a-z2-9]+)/.exec(regR.headers.get('set-cookie') || '') || [])
 env.RESEND_API_KEY = RK0;
 const rp = (b, ip = '5.5.5.5', anon) => api('POST', '/api/report', b, { 'content-type': 'application/json', 'cf-connecting-ip': ip, ...(anon || b.kind === 'install' ? {} : { cookie: '__Host-sid=' + SID }) });
 const H = hub();
+// 每个账号一天 5 条、换 IP 也算（第 47 项）：这里一个账号要交十几条，每一段前面把次数清掉
+const again = async () => { for (const k of [...(await H.ctx.storage.list({ prefix: 'r:fba:' })).keys()]) await H.ctx.storage.delete(k); };
 
 // 提交
 let r = await rp({ kind: 'security', text: '面板某个接口没校验参数，可以读到别的文件', contact: 'sec@x.com' });
@@ -84,14 +86,15 @@ L = (await (await adm('GET', '/feedback')).json()).list;
 ok('[安装日志] 别的类型带日志：不收', !L[0].log && (await adm('GET', '/feedback/' + L[0].id + '/log')).status === 404);
 // 校验
 r = await rp({ kind: 'security', text: '太短了' }); ok('[报告] 太短的不收（至少 10 个字）', r.status === 400 && /至少 10 个字/.test((await r.json()).error));
-r = await rp({ kind: 'security', text: 'x'.repeat(5000) }); L = (await (await adm('GET', '/feedback')).json()).list;
+await again(); r = await rp({ kind: 'security', text: 'x'.repeat(5000) }); L = (await (await adm('GET', '/feedback')).json()).list;
 ok('[报告] 太长的截到 4000 字', r.status === 200 && L[0].text.length === 4000);
 const n0 = L.length; r = await rp({ kind: 'security', text: '我是机器人我是机器人我是机器人', website: 'http://spam' }); L = (await (await adm('GET', '/feedback')).json()).list;
 ok('[报告] 机器人填了陷阱字段：假装成功，但不存', r.status === 200 && L.length === n0);
 // 限次：同一个 IP 一天 5 次
-let st = []; for (let i = 0; i < 6; i++) st.push((await rp({ kind: 'other', text: '同一个人连着提交了很多次' + i }, '7.7.7.7')).status);
+await again(); let st = []; for (let i = 0; i < 6; i++) st.push((await rp({ kind: 'other', text: '同一个人连着提交了很多次' + i }, '7.7.7.7')).status);
 ok('[报告] 同一个 IP 一天最多 5 次', st.slice(0, 5).every((x) => x === 200) && st[5] === 429, st.join(','));
-ok('[报告] 换个 IP 照常能提交', (await rp({ kind: 'other', text: '另一个人提交的内容在这里' }, '8.8.8.8')).status === 200);
+ok('[报告] 同一个账号换了 IP 也算在一天 5 条里', (await rp({ kind: 'other', text: '换了个地方接着提交的内容' }, '8.8.8.7')).status === 429);
+await again(); ok('[报告] 没到 5 条的账号，换个 IP 照常能提交', (await rp({ kind: 'other', text: '另一个人提交的内容在这里' }, '8.8.8.8')).status === 200);
 ok('[报告] 只收 POST', (await api('GET', '/api/report')).status === 404);
 // 管理页照常能处理、删除
 const id = L[0].id;

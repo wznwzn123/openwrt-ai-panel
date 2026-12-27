@@ -48,7 +48,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	ok('升级后第一次打开：先显示的是缓存里的旧面板（这就是要修的情况）', (await ver()) === '2.0.2');
 	for (let i = 0; i < 40 && (await ver().catch(() => '')) !== '2.0.3'; i++) await W(500);
 	ok('发现路由器是 2.0.3：自动换成新版面板，不用关掉重开', (await ver()) === '2.0.3', 'ver=' + (await ver()));
-	const n1 = navs; await W(5000);
+	await page.waitForLoadState('load'); await W(300); const n1 = navs; await W(5000); // 版本号一出来 load 还没到，先等它到了再数
 	ok('换好之后不再刷新', navs === n1, `刷新了 ${navs} 次`);
 	await page.reload(); await W(3000);
 	ok('再打开一次：直接是新版，不再刷新', (await ver()) === '2.0.3');
