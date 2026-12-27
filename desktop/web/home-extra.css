@@ -1,5 +1,6 @@
 
 /* ---------- 电脑版 ---------- */
+.wrap{padding-top:14px}
 .sw{width:46px;height:28px;border-radius:99px;background:var(--fill2);position:relative;flex:none;transition:background-color .25s}
 .sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .45s var(--bnc),width .2s}
 .sw.on{background:var(--ok)}.sw.on::after{transform:translateX(18px)}

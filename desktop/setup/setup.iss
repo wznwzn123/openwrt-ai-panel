@@ -105,6 +105,9 @@ begin
   Bar := TPanel.Create(WizardForm); Bar.Parent := Cover; Bar.BevelOuter := bvNone; Bar.ParentBackground := False; Bar.Color := $ECE7E4; Bar.SetBounds(ScaleX(96), ScaleY(66), ScaleX(238), ScaleY(6));
   Fill := TPanel.Create(WizardForm); Fill.Parent := Bar; Fill.BevelOuter := bvNone; Fill.ParentBackground := False; Fill.Color := $1C1511; Fill.SetBounds(0, 0, 0, ScaleY(6));
 end;
+// 双击就装：每一页都自动点「下一步」（按钮被我们的画面盖住了，用户看不到）
+function PostMessage(H: HWND; M: UINT; W, L: Longint): BOOL; external 'PostMessageW@user32.dll stdcall';
+procedure CurPageChanged(P: Integer); begin if (P <> wpInstalling) and (P <> wpPreparing) and (P <> wpFinished) then PostMessage(WizardForm.NextButton.Handle, $00F5, 0, 0); end;
 procedure CurInstallProgressChanged(Cur, Max: Integer); begin if Max > 0 then Fill.Width := Bar.Width * Cur div Max; end;
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean); begin Confirm := False; end;
 

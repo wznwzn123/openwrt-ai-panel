@@ -75,7 +75,8 @@ namespace RouterPanel {
 				var d = e.GetDeferral(); try { var n = await popup(e.Uri); if (n != null) e.NewWindow = n; } catch (Exception x) { Log.Write("开不了小窗口", x); } finally { d.Complete(); }
 			};
 			w.AddWebResourceRequestedFilter("http://*", CoreWebView2WebResourceContext.All); // http 只给家里的地址
-			w.WebResourceRequested += (o, e) => { if (!Rules.HttpOk(e.Request.Uri)) e.Response = w.Environment.CreateWebResourceResponse(null, 403, "Forbidden", ""); };
+			w.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.Document); // 整页跳走的：上面取消了，请求可能已经开始发了，这里再拦一道（12/28 自检看到的）
+			w.WebResourceRequested += (o, e) => { if (!Rules.HttpOk(e.Request.Uri) || (e.ResourceContext == CoreWebView2WebResourceContext.Document && rules.Nav(e.Request.Uri) != Go.Inside)) e.Response = w.Environment.CreateWebResourceResponse(null, 403, "Forbidden", ""); };
 			w.PermissionRequested += (o, e) => {
 				var k = e.PermissionKind; bool can = k == CoreWebView2PermissionKind.Geolocation || k == CoreWebView2PermissionKind.ClipboardRead || k == CoreWebView2PermissionKind.Notifications || (int)k == 7; // 7：一次下载好几个文件
 				if (!can || !rules.CanAsk(w.Source) || Rules.Parse(e.Uri) == null || Rules.Origin(Rules.Parse(e.Uri)) != Rules.Origin(Rules.Parse(w.Source))) e.State = CoreWebView2PermissionState.Deny; // 能问的照样弹窗问一次

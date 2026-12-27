@@ -23,7 +23,7 @@
 		if ('dark' in m) { dark = m.dark; setDark(dark); }
 		if (m.op === 'refresh') refresh(); else if (m.op === 'found') onFound(m.list); else if (m.op === 'lanfail') lanFail(m.url); else if (m.op === 'fail') pcFail(m.url, m.name);
 		else if (m.op === 'settings') setSheet(); else if (m.op === 'check') checkUpdate(true); else if (m.op === 'updfail') PC.fail();
-		else if (m.op === 'updgo') document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在安装…'; });
+		else if (m.op === 'updgo') document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在安装…'; }), document.querySelectorAll('[data-later]').forEach((b) => b.remove());
 		else if (m.op === 'updone') showUpdate({ version: m.version, notes: m.notes }, false);
 		else if (m.op === 'upd') { const L = asks; asks = []; if (L.length) L.forEach(([ok, no]) => (m.j ? ok(m.j) : no(new Error('x')))); else if (m.j) { got = m.j; checkUpdate(false); } }
 	});

@@ -21,7 +21,7 @@ namespace RouterPanel {
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
 		public MainForm(Store s, bool inTray, bool failed) {
-			store = s; updFailed = failed; if (!failed) upd.Clean(); rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
+			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); // 刚更新完：安装程序还没退，等一会儿再删 rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
 			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
 			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
@@ -214,10 +214,14 @@ namespace RouterPanel {
 	// 托盘右键菜单，样子跟第一页一套
 	static class TrayMenu {
 		public static ContextMenuStrip Make(MainForm f) {
-			var m = new ContextMenuStrip { ShowImageMargin = false, Renderer = new R(), Padding = new Padding(4, 6, 4, 6) };
+			var m = new ContextMenuStrip { ShowImageMargin = false, Renderer = new R(), AutoSize = false };
 			void Add(string t, Action a, bool b = false) { var i = new ToolStripMenuItem(t) { AutoSize = false }; i.Click += (o, e) => a(); i.Tag = b; m.Items.Add(i); }
 			Add("打开", f.Open, true); Add("路由器列表", f.ShowList); m.Items.Add(new ToolStripSeparator()); Add("检查更新", f.CheckUpdate); Add("设置", f.Settings); m.Items.Add(new ToolStripSeparator()); Add("退出", f.Quit);
-			m.Opening += (o, e) => { var d = Theme.Dark; float k = m.DeviceDpi / 96f; m.BackColor = Theme.Card(d); foreach (ToolStripItem i in m.Items) if (i is ToolStripMenuItem) { i.Font = Theme.Font(13.5f * k, (bool)i.Tag); i.ForeColor = Theme.Text(d); i.Size = new Size((int)(172 * k), (int)(34 * k)); } };
+			m.Opening += (o, e) => { // 大小自己算：按现在的缩放
+				var d = Theme.Dark; float k = m.DeviceDpi / 96f; int w = (int)(168 * k), y = 0; m.SuspendLayout(); m.BackColor = Theme.Card(d); m.Padding = new Padding((int)(6 * k));
+				foreach (ToolStripItem i in m.Items) { i.Margin = Padding.Empty; i.AutoSize = false; if (i is ToolStripMenuItem) { i.Font = Theme.Font(13.5f * k, (bool)i.Tag); i.ForeColor = Theme.Text(d); i.Size = new Size(w, (int)(34 * k)); } else i.Size = new Size(w, (int)(11 * k)); y += i.Height; }
+				m.Size = new Size(w + 2 * (int)(6 * k), y + 2 * (int)(6 * k)); m.ResumeLayout(true);
+			};
 			m.Opened += (o, e) => { Win32.Dwm(m.Handle, 33, 2); Win32.Dwm(m.Handle, 20, Theme.Dark ? 1 : 0); }; // Windows 11 的圆角
 			return m;
 		}
@@ -226,10 +230,10 @@ namespace RouterPanel {
 			protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { if (Environment.OSVersion.Version.Build < 22000) using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .14f))) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1); }
 			protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
 				if (!e.Item.Selected) return; var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float k = e.ToolStrip.DeviceDpi / 96f;
-				using (var p = Theme.Round(new RectangleF(3 * k, 1 * k, e.Item.Width - 6 * k, e.Item.Height - 2 * k), 7 * k)) using (var b = new SolidBrush(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .07f))) g.FillPath(b, p);
+				using (var p = Theme.Round(new RectangleF(0, k, e.Item.Width - 1, e.Item.Height - 2 * k), 7 * k)) using (var b = new SolidBrush(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .07f))) g.FillPath(b, p);
 			}
-			protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, new Rectangle((int)(16 * k), 0, e.Item.Width - (int)(20 * k), e.Item.Height), e.Item.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix); }
-			protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .1f))) e.Graphics.DrawLine(p, 12 * k, e.Item.Height / 2f, e.Item.Width - 12 * k, e.Item.Height / 2f); }
+			protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, new Rectangle((int)(14 * k), 0, e.Item.Width - (int)(18 * k), e.Item.Height), e.Item.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix); }
+			protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .1f))) e.Graphics.DrawLine(p, 10 * k, e.Item.Height / 2f, e.Item.Width - 10 * k, e.Item.Height / 2f); }
 		}
 	}
 }

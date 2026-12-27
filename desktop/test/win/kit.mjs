@@ -26,7 +26,8 @@ export const done = async () => { const n = R.filter((x) => !x).length; console.
 // 把机器自己的窗口都收起来，桌面图标藏掉，截图干净
 export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', '(New-Object -ComObject Shell.Application).MinimizeAll()']); } catch (e) {} };
 // 官网和测试网站那边看到过哪个请求（真的浏览器打开的不带 PC 标记）
-const LOG = []; export const seen = async (re, ms = 15000) => { const r = await until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms); if (!r) { console.log('  没看到', String(re), JSON.stringify(LOG.filter((x) => !/cgi-bin|\/api\//.test(x)).slice(-12)), '浏览器', browsers().slice(0, 300)); LOG.length = 0; } return r; };
+const LOG = []; export const peek = async () => { LOG.push(...(await get('/__t?log=1')).j); return LOG.slice(); };
+export const seen = async (re, ms = 15000) => { const r = await until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms); if (!r) { console.log('  没看到', String(re), JSON.stringify(LOG.filter((x) => !/cgi-bin|\/api\//.test(x)).slice(-12)), '浏览器', browsers().slice(0, 300)); LOG.length = 0; } return r; };
 // 让我们的托盘图标直接露在任务栏上（默认藏在「^」里），再按名字找它的位置
 export const trayIcon = async () => {
 	try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-ChildItem 'HKCU:\\Control Panel\\NotifyIconSettings' | Where-Object { (Get-ItemProperty $_.PSPath).ExecutablePath -like '*OpenWrt AI Panel.exe' } | ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }"]); } catch (e) {}
