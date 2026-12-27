@@ -9,7 +9,7 @@ export const get = (p, o = {}) => new Promise((z, no) => { const r = https.reque
 export const EXE = process.env.PCEXE || path.resolve('../bin/Release/net472/OpenWrt AI Panel.exe'), DATA = path.join(process.env.LOCALAPPDATA, 'OpenWrt AI Panel');
 export class Pc {
 	static async start(args = [], o = {}) { const p = new Pc(); p.p = spawn(EXE, args, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, detached: true, stdio: 'ignore' }); p.p.unref(); p.exited = false; p.p.on('exit', () => (p.exited = true)); if (!o.noweb) await p.link(); return p; }
-	async link() { this.b = await until(() => chromium.connectOverCDP('http://127.0.0.1:9222'), 20000); if (!this.b) throw new Error('连不上网页调试口'); }
+	async link() { this.b = await until(() => chromium.connectOverCDP('http://127.0.0.1:9222'), 20000); if (!this.b) { await win('shot', path.join(OUT, '连不上.png')); console.log('窗口', JSON.stringify(await this.wins()), '退出了', this.exited, execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine; netstat -ano | Select-String ':9222'"]).toString().slice(0, 1500)); try { console.log('记录', fs.readFileSync(path.join(DATA, 'log.txt'), 'utf8')); } catch (e) {} throw new Error('连不上网页调试口'); } }
 	pages() { return this.b.contexts().flatMap((c) => c.pages()); }
 	home() { return until(() => this.pages().find((p) => p.url().startsWith('https://home.invalid/'))); }
 	site(re = /hub\.test/) { return until(() => this.pages().find((p) => re.test(p.url()))); }
