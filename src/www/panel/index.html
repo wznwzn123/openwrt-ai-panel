@@ -279,17 +279,24 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .modal.cfb .btngrid{grid-template-columns:2fr 3fr}.modal.cfb .btn.danger{background:#e5342b;color:#fff}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sheethead h3{margin:0}
 /* 底部快捷操作栏 */
-.dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,1fr);padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.dock button{background:transparent;color:var(--text);padding:6px 2px 5px;font-size:10.5px;font-weight:600;border-radius:22px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .18s var(--spring),background-color .2s,color .2s;min-width:0}
+.dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border-radius:32px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.12);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dock button,.dkr .b{background:transparent;color:var(--text);min-height:52px;padding:6px 2px 5px;font-size:10.5px;font-weight:600;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
 /* 字体调大时一行放不下就折成两行（「重启 / 插件」），不截成「重…」 */
-.dock button span{max-width:100%;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-wrap:balance}
-.dock button svg{width:22px;height:22px;color:var(--brand)}
+.dock button span,.dkr .b span{max-width:100%;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-wrap:balance}
+.dock button svg,.dkr .b svg{width:22px;height:22px;color:var(--brand)}
 /* 输入法开着（html.kbon，30-core.js）：底部导航淡出；页面没跟着缩小的浏览器（iOS Safari 等）弹窗底下垫高键盘挡住的部分（--kb） */
 .dock{transition:opacity .2s var(--ease),visibility 0s}.kbon .dock{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s var(--ease),visibility 0s .2s}
 .kbon .modal{padding-bottom:calc(10px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
 .kbon .modalbox{max-height:100%}.kbon .modal.compact .modalbox{max-height:min(100%,600px)}
-.dock button:active{transform:scale(.9);background:var(--fill)}
-.dock button.run svg{animation:spin .9s linear infinite}
+.dock button.run svg,.dkr .run svg{animation:spin .9s linear infinite}
+/* 底部的玻璃（39-dockglass.js；演示 design/dock-1227/）：里面是同一排按钮的放大版，边上一圈高光左上亮、中间暗 */
+.dock{--dkb:linear-gradient(180deg,#dfe3ea 0,#f3f5f9 34%,#fff 72%,#f1f3f7 100%);--dk1:#fff;--dk2:rgba(255,255,255,.5);--dk3:rgba(255,255,255,.95);--dke:rgba(17,21,28,.1)}:root.dark .dock{--dkb:linear-gradient(180deg,#23262e 0,#343945 40%,#3d4350 74%,#2f333d 100%);--dk1:rgba(255,255,255,.62);--dk2:rgba(255,255,255,.12);--dk3:rgba(255,255,255,.36);--dke:rgba(0,0,0,.35)}
+.dkz{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;opacity:0;will-change:transform,opacity;box-shadow:0 0 0 .5px var(--dke),0 6px 22px -4px rgba(17,21,28,.28),0 1px 3px rgba(17,21,28,.12)}.dkz>svg{position:absolute}
+.dkf{position:absolute;inset:0;overflow:hidden;background:var(--dkb)}.dkr{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;box-sizing:border-box}.dkr .b{color:var(--brand)}
+.dks{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 7px 9px -7px rgba(17,21,28,.28),inset 0 -6px 9px -7px rgba(17,21,28,.16)}.dks::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.4px var(--dk3)}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){.dks::before{box-shadow:none;padding:1.5px;background:linear-gradient(135deg,var(--dk1) 0,var(--dk2) 45%,var(--dk3) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}}
+/* 减少动态效果：没有玻璃，按下、经过只变底色 */
+@media(prefers-reduced-motion:reduce){.dock button:active{background:var(--fill)}}@media(prefers-reduced-motion:reduce) and (hover:hover){.dock button:hover{background:var(--fill)}}
 .notice{padding:11px 12px;border-radius:14px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.55}
 .fsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 4px}
 .fsteps>div{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
@@ -800,7 +807,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass.dark{--card:rgba(28,28,32,.56);--card2:rgba(72,72,80,.36);--glass:rgba(22,22,26,.55);--fill:rgba(118,118,128,.26);--shadow:inset 0 0 0 .5px rgba(255,255,255,.09),0 8px 28px rgba(0,0,0,.28)}
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
 :root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
-:root.glass .dock,:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .dock,:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}
+:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
 :root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
@@ -983,7 +990,7 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .topcap .btn::before{display:none}
 .menubtn{background:transparent}
 /* 底栏 */
-:root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow);border-radius:20px}
+:root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow)}
 /* 顶栏「设备身份」（用户 11/26 选的 T2，去掉刷新按钮）：左边 logo（手机上点了打开菜单），粗体路由器名，下面「● 在线 · 页面名」；右边只有铃铛 */
 .top .menubtn{display:none!important}
 .top .toplogo{display:grid!important;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer;flex:none;transition:transform .18s var(--spring)}
@@ -1089,8 +1096,8 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 .btn{transition:transform .55s var(--bnc),opacity .15s,background-color .25s var(--ease),color .25s,box-shadow .25s}
 :is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow){transition:background-color .18s var(--ease),transform .55s var(--bnc)}
 .card.tap,.stat4 .card.tap{transition:transform .55s var(--bnc),box-shadow .25s var(--ease)}
-.dock button,.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
-.chip:active,.btn:active,.dvpick:active,.card.tap:active,.dock button:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
+.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
+.chip:active,.btn:active,.dvpick:active,.card.tap:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
 :is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow):active{transition-duration:.1s;transition-timing-function:var(--ease)}
 .chip:active,.btn:active,.dvpick:active{transform:scale(.95)}
 .btn:active{opacity:.85}
@@ -1098,7 +1105,7 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 /* 没有跟手波纹的老浏览器（不认 pointer 事件）按下时整行变灰 */
 html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):active{background-color:var(--fill)!important}
 .card.tap:active,.stat4 .card.tap:active{transform:scale(.97)}
-.dock button:active,.bell:active,.qbtn:active{transform:scale(.92)}
+.bell:active,.qbtn:active{transform:scale(.92)}
 /* 铃铛来新通知时摇一下 */
 .bell.ring svg{animation:bellRing .9s var(--ease)}
 @keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}
@@ -1126,7 +1133,7 @@ html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):act
 :is(button.file,.file[role=button],.pfrow,.stgrp,.strow):hover{background-color:var(--fill)}
 .card.tap{transition:transform .25s var(--in),box-shadow .25s var(--ease)}
 .card.tap:hover{transform:translateY(-2px)}
-.dock button:hover,.bell:hover{background-color:var(--fill)}
+.bell:hover{background-color:var(--fill)}
 .sidenav button:not(.on):hover{background-color:var(--fill)}
 .top .toplogo:hover{transform:scale(1.04)}
 }
@@ -3362,7 +3369,7 @@ $('scrim').onclick = () => sideOpen(false);
 	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
 	let x0 = null, y0 = 0, edge = false;
-	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24; x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
+	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock')); /* 从快捷栏最左边往右滑是滑玻璃，不开菜单 */ x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
 	addEventListener('touchend', (e) => {
 		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
 		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
@@ -5797,6 +5804,103 @@ function setAuto(row) {
 		catch (e) { inp.checked = !on; throw e; }
 	});
 }
+/* ---------- 7.1.1 底部快捷栏的玻璃（用户 12/27 看过演示同意，design/dock-1227/）----------
+   手指按住浮出一块放大的玻璃，滑到哪里松手就打开哪个，滑到外面松手不打开；鼠标经过就出现，按下变大；键盘 Tab 也跟着。
+   玻璃里是同一排按钮的放大版，边缘用位移滤镜折射自己的内容，红绿蓝三层弯得差一点就有彩边；滑得越快弯得越多、拉得越长，按住不动只剩边上一点点，鼠标经过不加滤镜，字才清楚。
+   三档：安卓和电脑（Chromium）全有；iPhone、Safari、Firefox 不折射，只放大和拉长；卡的手机（lowfx）、系统里开了「降低透明度」的也不折射。减少动态效果时没有玻璃，只变底色。
+   位移图先抹匀再用、边缘那圈高光左上亮中间暗，这两处学自 xenitV1/liquid-glass-skill（MIT，许可证在内部仓库 .claude/skills/liquid-glass-skill/） */
+if (window.PointerEvent && $('dock')) {
+	const dock = $('dock'), root = document.documentElement, q = (m) => { try { return matchMedia(m).matches; } catch (e) { return false; } };
+	const lens = document.createElement('div'); lens.className = 'dkz hidden'; lens.setAttribute('aria-hidden', 'true'); lens.setAttribute('data-nomx', '');
+	lens.innerHTML = '<svg width="0" height="0"><filter id="dkfx" filterUnits="userSpaceOnUse" x="0" y="0" width="90" height="76" color-interpolation-filters="sRGB"><feImage x="0" y="0" width="90" height="76" preserveAspectRatio="none" result="m"/>'
+		+ ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0'].map((c, i) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" result="d${i}"/><feColorMatrix in="d${i}" values="${c} 0 0 0 1 0" result="c${i}"/>`).join('')
+		+ '<feBlend in="c0" in2="c1" mode="screen" result="rg"/><feBlend in="rg" in2="c2" mode="screen" result="f"/><feColorMatrix in="m" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0" result="k"/><feGaussianBlur in="f" stdDeviation=".75" result="bf"/><feComposite in="bf" in2="k" operator="in" result="e"/><feMerge><feMergeNode in="f"/><feMergeNode in="e"/></feMerge></filter></svg>'
+		+ '<div class="dkf"><div class="dkr"></div></div><div class="dks"></div>';
+	dock.appendChild(lens);
+	const Z = lens.querySelector('.dkf'), R = lens.querySelector('.dkr'), fx = lens.querySelector('filter'), fi = fx.querySelector('feImage'), dm = [...fx.querySelectorAll('feDisplacementMap')], bl = fx.querySelector('feGaussianBlur');
+	// 折射只给 Chromium（iPhone 上的 Chrome 也是 Safari 内核，不算）
+	const chr = /Chrome\/\d+/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Firefox/.test(navigator.userAgent);
+	const bend = () => chr && !root.classList.contains('lowfx') && !q('(prefers-reduced-transparency:reduce)');
+	const btns = () => [...dock.children].filter((b) => b.dataset.d && !b.classList.contains('hidden'));
+	let B = [], N = 1, W = 0, H = 0, bw = 0, map = '', dirty = true;
+	const cx = (i) => 6 + bw * (i + .5), near = (x) => Math.max(0, Math.min(N - 1, Math.floor((x - 6) / bw)));
+	// 位移图：中间不动，越靠边往里弯得越多。做一次一直用，大小变了由 feImage 拉伸
+	const mkMap = () => {
+		const w = 92, h = 76, bz = 17, k = 2, c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+		const g = c.getContext('2d'), im = g.createImageData(w * k, h * k), r = h / 2;
+		for (let y = 0; y < h * k; y++) for (let x = 0; x < w * k; x++) {
+			const X = (x + .5) / k - w / 2, Y = (y + .5) / k - h / 2, ax = Math.abs(X) - (w / 2 - r), ay = Math.abs(Y) - (h / 2 - r), mx = Math.max(ax, 0), my = Math.max(ay, 0), L = Math.hypot(mx, my), d = L + Math.min(Math.max(ax, ay), 0) - r;
+			let nx = 0, ny = 0; if (L > 0) { nx = mx / L * Math.sign(X); ny = my / L * Math.sign(Y); } else if (ay > ax) ny = Math.sign(Y); else nx = Math.sign(X);
+			const t = Math.max(0, Math.min(1, 1 + d / bz)), m = Math.pow(t, 2.3) * .86, i = (y * w * k + x) * 4;
+			im.data[i] = 127.5 - nx * m * 127; im.data[i + 1] = 127.5 - ny * m * 127; im.data[i + 2] = 255 * Math.min(1, t * 2.6); im.data[i + 3] = 255;
+		}
+		g.putImageData(im, 0, 0);
+		// 抹匀：圆头转弯的地方方向变得太急，直接用会挤出一个深色的结
+		const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const p = o.getContext('2d'); p.fillStyle = '#808000'; p.fillRect(0, 0, o.width, o.height); if ('filter' in p) p.filter = `blur(${1.6 * k}px)`;
+		p.drawImage(c, -4, -4, c.width + 8, c.height + 8); p.filter = 'none'; return o.toDataURL();
+	};
+	const size = () => {
+		B = btns(); N = B.length || 1; W = dock.offsetWidth; H = dock.offsetHeight; bw = (W - 12) / N;
+		if (dirty) { dirty = false; R.innerHTML = B.map((b) => `<span class="b${b.classList.contains('run') ? ' run' : ''}">${b.innerHTML.replace(/ id="[^"]*"/g, '')}</span>`).join(''); }
+		R.style.width = W + 'px'; R.style.height = H + 'px'; if (!map && bend()) { map = mkMap(); fi.setAttribute('href', map); }
+	};
+	/* 弹簧：x 位置、w h 大小、p 按住多少、o 露出来多少、f 滑得多快 */
+	const s = { x: 0, vx: 0, w: 0, vw: 0, h: 0, vh: 0, p: 0, vp: 0, o: 0, f: 0 }; let T = { x: 0, p: 0, o: 0 }, last = 0, raf = 0, mode = '', px = 0, hit = -1, bye = 0, full = false;
+	const sp = (k, to, K, C, dt) => { const v = 'v' + k; s[v] += (-K * (s[k] - to) - C * s[v]) * dt; s[k] += s[v] * dt; };
+	const paint = () => {
+		const w = Math.max(20, s.w), h = Math.max(20, s.h), e = 1 + 1.5 * Math.max(0, s.p), xx = Math.max(w / 2 - e, Math.min(W - w / 2 + e, s.x)), p = Math.max(0, Math.min(1.15, s.p)), m = 1 + .05 * Math.min(1, s.o) + .15 * p, st = lens.style;
+		st.opacity = s.o.toFixed(3); st.width = w.toFixed(1) + 'px'; st.height = h.toFixed(1) + 'px'; st.borderRadius = (Math.min(w, h) / 2).toFixed(1) + 'px'; st.transform = `translate(${(xx - w / 2).toFixed(2)}px,${((H - h) / 2).toFixed(2)}px)`;
+		R.style.transform = `translate(${(w / 2 - xx * m).toFixed(2)}px,${(h / 2 - H / 2 * m).toFixed(2)}px) scale(${m.toFixed(4)})`;
+		if (full) {
+			for (const x of [fx, fi]) { x.setAttribute('width', w.toFixed(1)); x.setAttribute('height', h.toFixed(1)); }
+			const S = (8 * p + 36 * s.f * Math.min(1, .4 + p)) * Math.min(1, s.o), F = S > 1.5 ? 'url(#dkfx)' : 'none'; if (Z.style.filter !== F) Z.style.filter = F;
+			bl.setAttribute('stdDeviation', Math.min(.75, S * .03).toFixed(2)); dm.forEach((d, i) => d.setAttribute('scale', (S * (1 + i * .1)).toFixed(1)));
+		} else if (Z.style.filter) Z.style.filter = '';
+		dock.style.transform = p > .002 ? `translateX(calc(-50% + ${(mode === 'drag' ? (px - W / 2) / W * 3 * p : 0).toFixed(2)}px)) scale(${(1 + .022 * p).toFixed(4)})` : '';
+	};
+	const off = () => { s.o = s.p = s.vp = s.vx = s.f = 0; mode = ''; hit = -1; T.o = T.p = 0; clearTimeout(bye); paint(); lens.classList.add('hidden'); R.innerHTML = ''; dirty = true; };
+	const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+	function step(t) {
+		raf = 0; if (lens.classList.contains('hidden')) return;
+		if (!dock.offsetWidth || root.classList.contains('kbon')) return off(); // 快捷栏藏起来了（对话页、原版后台、键盘）：玻璃一起收
+		const n = 4, d = Math.min(.034, (t - last) / 1000 || .016) / n, drag = mode === 'drag'; last = t;
+		for (let i = 0; i < n; i++) {
+			sp('x', T.x, drag ? 620 : 360, drag ? 34 : 27, d); sp('p', T.p, 300, 24, d); const f = Math.min(1, Math.abs(s.vx) / 1100), g = Math.min(1, Math.abs(s.vx) / 900);
+			sp('w', bw * (1 + .3 * s.p + .55 * f), 380, 24, d); sp('h', (H - 10 + 22 * s.p) * (1 - .17 * f), 380, 22, d); s.f += (g - s.f) * Math.min(1, d * (g > s.f ? 22 : 7)); s.o += (T.o - s.o) * Math.min(1, d * (T.o ? 26 : 11));
+		}
+		if (!T.o && s.o < .012 && Math.abs(s.p) < .02) return off();
+		paint(); if (drag || !T.o || Math.abs(s.vx) > 1 || Math.abs(s.vw) > 1 || Math.abs(s.vh) > 1 || Math.abs(s.vp) > .01 || s.f > .01 || Math.abs(s.o - T.o) > .004 || Math.abs(s.x - T.x) > .2) kick();
+	}
+	const wake = (x) => { if (lens.classList.contains('hidden')) { full = bend(); lens.classList.remove('hidden'); size(); x = x(); s.x = x; s.vx = 0; s.w = bw * .72; s.h = (H - 10) * .72; s.vw = s.vh = 0; } if (!raf) last = performance.now(); kick(); };
+	const lim = (x) => { const a = cx(0) - 4, b = cx(N - 1) + 4; return x < a ? a - (a - x) * .12 : x > b ? b + (x - b) * .12 : x; };
+	const hover = (x) => { if (mode === 'drag' || RM()) return; clearTimeout(bye); if (lens.classList.contains('hidden')) size(); mode = 'hover'; const c = cx(near(x)); T = { x: c + (x - c) * .22, p: 0, o: 1 }; wake(() => c); };
+	const leave = () => { if (mode === 'drag') return; mode = ''; hit = -1; T.p = T.o = 0; if (!lens.classList.contains('hidden')) kick(); };
+	const down = (x) => { clearTimeout(bye); size(); mode = 'drag'; px = x; hit = near(x); if (RM()) return; T = { x: lim(x), p: 1, o: 1 }; wake(() => cx(hit)); };
+	const move = (x, out) => { px = x; const i = near(x); if (i !== hit) { hit = i; if (!out && !RM()) try { navigator.vibrate && navigator.vibrate(4); } catch (e) {} } if (RM()) return; T.x = lim(x); T.p = out ? 0 : 1; T.o = out ? 0 : 1; kick(); };
+	const up = (out, stay) => { const i = hit; mode = ''; T.p = 0; hit = -1; if (out) { T.o = 0; if (!lens.classList.contains('hidden')) kick(); return null; } if (!RM()) { T.x = cx(i); if (stay) mode = 'hover'; else bye = setTimeout(leave, 260); kick(); } return B[i]; };
+	/* 手指和鼠标。松手由这里打开（滑过去的，浏览器不会给那个按钮发点击），随后浏览器自己发的那次点击吞掉，不会打开两次；键盘、读屏、脚本点的照旧走 32-home.js 的 onclick */
+	let id = null, upAt = -1e9; const at = (e) => (e.clientX - dock.getBoundingClientRect().left) * (W ? W / dock.getBoundingClientRect().width : 1);
+	const far = (e) => { const r = dock.getBoundingClientRect(); return e.clientY < r.top - 70 || e.clientY > r.bottom + 60; };
+	dock.addEventListener('pointerdown', (e) => { if (e.button || id != null) return; id = e.pointerId; try { dock.setPointerCapture(id); } catch (x) {} W = dock.offsetWidth; down(at(e)); });
+	dock.addEventListener('pointermove', (e) => { if (id === e.pointerId) move(at(e), far(e)); else if (e.pointerType === 'mouse' && id == null) { W = dock.offsetWidth; hover(at(e)); } });
+	const end = (e, no) => {
+		if (id !== e.pointerId) return; id = null; const r = dock.getBoundingClientRect(), inn = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom, ms = e.pointerType === 'mouse';
+		const b = up(no || far(e), ms && inn); if (ms && !inn) leave(); if (!no) upAt = performance.now(); if (b) { b.click(); upAt = performance.now(); } /* 点完再记一次：慢的手机打开弹窗可能就要半秒多 */
+	};
+	dock.addEventListener('pointerup', (e) => end(e)); dock.addEventListener('pointercancel', (e) => end(e, true)); dock.addEventListener('lostpointercapture', (e) => end(e, true));
+	dock.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && id == null) leave(); });
+	dock.addEventListener('click', (e) => { if (e.isTrusted && e.detail > 0 && performance.now() - upAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
+	dock.addEventListener('contextmenu', (e) => { if (id != null || e.pointerType === 'touch') e.preventDefault(); }); // 按久了不弹系统菜单
+	dock.addEventListener('focusin', (e) => { const i = btns().indexOf(e.target.closest('[data-d]')); let v = false; try { v = e.target.matches(':focus-visible'); } catch (x) {} if (i >= 0 && v && !mode) { size(); hover(cx(i)); } });
+	dock.addEventListener('focusout', () => { if (mode === 'hover') leave(); });
+	// 按钮换了、「规则模式」的字变了、转圈开始了：玻璃里那份跟着变
+	const mo = new MutationObserver(() => { dirty = true; if (!lens.classList.contains('hidden')) { size(); kick(); } });
+	[...dock.children].forEach((b) => { if (b.dataset.d) mo.observe(b, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true }); });
+	const hide = () => { if (!lens.classList.contains('hidden') && (!dock.offsetWidth || root.classList.contains('kbon'))) off(); };
+	const mh = new MutationObserver(hide); mh.observe(document.body, { attributes: true, attributeFilter: ['class'] }); mh.observe(root, { attributes: true, attributeFilter: ['class'] });
+	addEventListener('resize', () => { if (!lens.classList.contains('hidden')) off(); });
+	window.__dk = () => ({ on: !lens.classList.contains('hidden'), o: s.o, p: s.p, x: s.x, w: s.w, h: s.h, f: s.f, full, fx: Z.style.filter }); // 测试看状态用
+}
 /* ---------- 6.0 第 94 项：托管版的「AI 版 / 本地版」 ----------
    「我的主页 → 这台路由器」里显示现在是哪个版本，主账号能换；换的时候路由器在后台做，这里看进度。
    旧的托管纯面板版：更新后提示一次，能「打开 AI 功能」或「切换到本地版」。托管服务到期 / 停用：弹卡片，能输续期码。 */
@@ -6631,11 +6735,11 @@ function roll(el, v, fmt) {
 	el._rq = requestAnimationFrame(step);
 }
 
-/* ---------- #130 跟手波纹：列表行、底栏、侧边菜单、「更多」菜单按下时，从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
+/* ---------- #130 跟手波纹：列表行、侧边菜单、「更多」菜单按下时（底栏 7.1.1 起是玻璃，39-dockglass.js），从手指的位置扩散一圈浅色；松开（至少留 .22s）淡掉
    用自定义标签 x-rip 放进被按的元素里（不碰「最后一个 span」这类样式）；按着滑动页面时 pointercancel 马上淡掉 ---------- */
 const RIP_R = (cs) => [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
 const RIP_END = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'scroll'];
-const RIP_SEL = '.axq,.kytk,.axsr>summary,.aurb:not(:disabled),.auwr,.aut,button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.lqnn,.lqrow,.spcn,.splpvh,.splx,.tfrow,.dock button,.sidenav button,.wfgr';
+const RIP_SEL = '.axq,.kytk,.axsr>summary,.aurb:not(:disabled),.auwr,.aut,button.aitile,.aival,button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.lqnn,.lqrow,.spcn,.splpvh,.splx,.tfrow,.sidenav button,.wfgr';
 if (window.PointerEvent) {
 	document.documentElement.classList.add('rpl');
 	addEventListener('pointerdown', (e) => {

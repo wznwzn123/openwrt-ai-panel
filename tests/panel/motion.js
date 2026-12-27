@@ -123,9 +123,9 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		}
 
 		// 5. 按压回弹：按下 .1s 缩、松开用弹簧
-		const btn = page.locator('.dock button').first();
+		const btn = page.locator('.bell').first(); // 底栏 7.1.1 起是玻璃（39-dockglass.js），按下不缩小
 		const tr = await btn.evaluate((e) => getComputedStyle(e).transitionTimingFunction);
-		ok('底栏按钮松开用弹簧（linear() 或冲过头的 cubic-bezier）', /linear\(|cubic-bezier\(0\.34, 1\.56/.test(tr), tr.slice(0, 40));
+		ok('按钮松开用弹簧（linear() 或冲过头的 cubic-bezier）', /linear\(|cubic-bezier\(0\.34, 1\.56/.test(tr), tr.slice(0, 40));
 
 		// 6. 跟手波纹：按下时在手指位置放一个 x-rip，松开后去掉
 		await page.goto('http://panel.test/panel/?p=conn'); await page.waitForTimeout(1500);
@@ -382,6 +382,24 @@ const frameTops = (page, ms) => page.evaluate((ms) => new Promise((res) => {
 		let L = await rec('.lyrow[data-key="dev"] [data-ly="up"]', '.lyrow[data-key="dev"]', 700); ok(T + (rm ? '上移直接到位' : '上移滑过去'), rm ? !mid(L) && L[0] !== L[L.length - 1] : mid(L), [...new Set(L)].join(' '));
 		L = await rec('.lyrow[data-key="live"] [data-ly="eye"]', '.lyrow[data-key="dev"]', 700); ok(T + (rm ? '藏一张直接到位' : '藏一张：下面的滑上来'), rm ? !mid(L) : mid(L), [...new Set(L)].join(' ')); await page.waitForTimeout(700);
 		L = await page.evaluate(() => new Promise((z) => { const g = () => Math.round(document.getElementById('mToday').getBoundingClientRect().top), L = [g()], t0 = performance.now(), f = () => { L.push(g()); if (performance.now() - t0 < 700) requestAnimationFrame(f); else z(L); }; document.querySelector('.lyrow[data-key="today"] [data-ly="up"]').click(); requestAnimationFrame(f); })); ok(T + (rm ? '页面上的卡片直接到位' : '页面上的卡片滑过去'), rm ? !mid(L) : mid(L), [...new Set(L)].join(' '));
+		await ctx.close();
+	}
+	// 7.1.1 首页三样：待办从上面下来、下面的卡片平滑让开；曲线两次数据之间也在往左走；底部玻璃滑过去不是跳过去、松手淡出，底栏没有波纹和按下缩小
+	for (const rm of [false, true]) {
+		const T = '首页三样 ' + (rm ? '减少动态效果：' : ''), who = { ...respond('panel/whoami', {}), role: 'owner', uid: '', perms: [] }; let t0 = Date.now() / 1000, rb = 1e9;
+		const { ctx, page } = await setup(browser, { rm, over: { 'panel/whoami': () => who, 'panel/live': () => { const t = Date.now() / 1000 - t0 + 100; rb += 9e5 * (1 + Math.sin(t * 1.7)); return { dev: 'eth1', rx: 9e5, tx: 4e4, rb: Math.round(rb), tb: Math.round(rb / 20), t, fast: false }; } } });
+		await page.addInitScript((u) => { localStorage.setItem('rp_tour', '99'); localStorage.setItem('rp_half', JSON.stringify({ id: 'x', u, q: '网速慢', a: { i: 'slow' }, k: ['a', 'b', 'c'], at: Date.now() - 3e5 })); window.__L = [];
+			const f = () => { const h = document.getElementById('kmHome'), c = h && h.querySelector('.tdc'); if (c) __L.push([Math.round(document.getElementById('mLive').getBoundingClientRect().top - h.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().top), +getComputedStyle(c).opacity]); requestAnimationFrame(f); }; requestAnimationFrame(f); }, who.role + '|' + (who.uid || ''));
+		await page.goto('http://panel.test/panel/?p=main'); await page.waitForSelector('#kmHome .tdc'); await page.waitForTimeout(1500);
+		const L = await page.evaluate(() => __L), top = L.map((x) => x[0]), end = top[top.length - 1], n = new Set(top).size, op = new Set(L.map((x) => x[1])).size;
+		ok(T + (rm ? '待办直接在那里' : '待办进场：从上面滑下来，下面的卡片平滑让开'), end > 50 && (rm ? n <= 3 && op <= 2 : n >= 4 && op >= 4 && top.slice(1).every((y, i) => Math.abs(y - top[i]) < end * .6)), [n, op, end]);
+		await page.waitForTimeout(3500); const pic = await page.evaluate(() => new Promise((z) => { const c = document.getElementById('mChart'), S = new Set(); let k = 0; const f = () => { S.add(c.toDataURL().length + c.toDataURL().slice(-4000)); if (++k < 40) requestAnimationFrame(f); else z(S.size); }; f(); }));
+		ok(T + (rm ? '曲线画好不动，来了新数据才变' : '曲线两次数据之间也在平滑往左'), rm ? pic <= 3 : pic >= 6, pic);
+		const g = await page.locator('#dock').boundingBox(), X = (i) => g.x + 6 + (g.width - 12) / 5 * (i + .5), y = g.y + g.height / 2; await page.mouse.move(X(0), y); await page.mouse.down(); await page.waitForTimeout(450);
+		const sc = await page.evaluate(() => { const b = document.querySelector('#dock > [data-d]:not(.hidden)'); return [getComputedStyle(b).transform, getComputedStyle(b).scale, document.querySelectorAll('#dock x-rip').length]; }); ok(T + '底栏按下不缩小、没有波纹（玻璃代替）', sc[0] === 'none' && sc[1] === 'none' && sc[2] === 0, sc);
+		await page.evaluate(() => { window.__D = []; const t0 = performance.now(), f = () => { const s = __dk(); __D.push([Math.round(s.x), +s.o.toFixed(2), Math.round(s.w)]); if (performance.now() - t0 < 1600) requestAnimationFrame(f); }; f(); }); await page.mouse.move(X(4), y); await page.waitForTimeout(700); await page.mouse.move(X(4), y - 200); await page.mouse.up(); await page.waitForTimeout(1100);
+		const D = await page.evaluate(() => __D), xs = D.map((d) => d[0]), hop = Math.max(...xs.slice(1).map((v, i) => Math.abs(v - xs[i])));
+		if (rm) ok(T + '底部没有玻璃', D.every((d) => d[1] === 0)); else { ok(T + '玻璃滑过去，不是跳过去', new Set(xs).size >= 8 && Math.max(...xs) > X(4) - g.x - 12 && hop < g.width * .45, [new Set(xs).size, hop]); ok(T + '滑得快时拉长，停下收回来', Math.max(...D.map((d) => d[2])) > (g.width - 12) / 5 * 1.45, Math.max(...D.map((d) => d[2]))); ok(T + '松手淡出，不是一下子没了', new Set(D.map((d) => d[1])).size >= 5 && D[D.length - 1][1] === 0, new Set(D.map((d) => d[1])).size); }
 		await ctx.close();
 	}
 	for (const [n, c, note] of results) console.log((c ? '✅ ' : '❌ ') + n + (note ? '  ' + note : ''));

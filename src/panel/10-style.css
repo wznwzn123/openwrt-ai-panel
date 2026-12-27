@@ -256,17 +256,24 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .modal.cfb .btngrid{grid-template-columns:2fr 3fr}.modal.cfb .btn.danger{background:#e5342b;color:#fff}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sheethead h3{margin:0}
 /* 底部快捷操作栏 */
-.dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,1fr);padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border:.5px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.dock button{background:transparent;color:var(--text);padding:6px 2px 5px;font-size:10.5px;font-weight:600;border-radius:22px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .18s var(--spring),background-color .2s,color .2s;min-width:0}
+.dock{position:fixed;z-index:30;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border-radius:32px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.12);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dock button,.dkr .b{background:transparent;color:var(--text);min-height:52px;padding:6px 2px 5px;font-size:10.5px;font-weight:600;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
 /* 字体调大时一行放不下就折成两行（「重启 / 插件」），不截成「重…」 */
-.dock button span{max-width:100%;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-wrap:balance}
-.dock button svg{width:22px;height:22px;color:var(--brand)}
+.dock button span,.dkr .b span{max-width:100%;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-wrap:balance}
+.dock button svg,.dkr .b svg{width:22px;height:22px;color:var(--brand)}
 /* 输入法开着（html.kbon，30-core.js）：底部导航淡出；页面没跟着缩小的浏览器（iOS Safari 等）弹窗底下垫高键盘挡住的部分（--kb） */
 .dock{transition:opacity .2s var(--ease),visibility 0s}.kbon .dock{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s var(--ease),visibility 0s .2s}
 .kbon .modal{padding-bottom:calc(10px + var(--kb,0px));transition:padding-bottom .25s var(--ease)}
 .kbon .modalbox{max-height:100%}.kbon .modal.compact .modalbox{max-height:min(100%,600px)}
-.dock button:active{transform:scale(.9);background:var(--fill)}
-.dock button.run svg{animation:spin .9s linear infinite}
+.dock button.run svg,.dkr .run svg{animation:spin .9s linear infinite}
+/* 底部的玻璃（39-dockglass.js；演示 design/dock-1227/）：里面是同一排按钮的放大版，边上一圈高光左上亮、中间暗 */
+.dock{--dkb:linear-gradient(180deg,#dfe3ea 0,#f3f5f9 34%,#fff 72%,#f1f3f7 100%);--dk1:#fff;--dk2:rgba(255,255,255,.5);--dk3:rgba(255,255,255,.95);--dke:rgba(17,21,28,.1)}:root.dark .dock{--dkb:linear-gradient(180deg,#23262e 0,#343945 40%,#3d4350 74%,#2f333d 100%);--dk1:rgba(255,255,255,.62);--dk2:rgba(255,255,255,.12);--dk3:rgba(255,255,255,.36);--dke:rgba(0,0,0,.35)}
+.dkz{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;opacity:0;will-change:transform,opacity;box-shadow:0 0 0 .5px var(--dke),0 6px 22px -4px rgba(17,21,28,.28),0 1px 3px rgba(17,21,28,.12)}.dkz>svg{position:absolute}
+.dkf{position:absolute;inset:0;overflow:hidden;background:var(--dkb)}.dkr{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;box-sizing:border-box}.dkr .b{color:var(--brand)}
+.dks{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 7px 9px -7px rgba(17,21,28,.28),inset 0 -6px 9px -7px rgba(17,21,28,.16)}.dks::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.4px var(--dk3)}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){.dks::before{box-shadow:none;padding:1.5px;background:linear-gradient(135deg,var(--dk1) 0,var(--dk2) 45%,var(--dk3) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}}
+/* 减少动态效果：没有玻璃，按下、经过只变底色 */
+@media(prefers-reduced-motion:reduce){.dock button:active{background:var(--fill)}}@media(prefers-reduced-motion:reduce) and (hover:hover){.dock button:hover{background:var(--fill)}}
 .notice{padding:11px 12px;border-radius:14px;background:var(--fill);color:var(--muted);font-size:13px;line-height:1.55}
 .fsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 4px}
 .fsteps>div{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
@@ -777,7 +784,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass.dark{--card:rgba(28,28,32,.56);--card2:rgba(72,72,80,.36);--glass:rgba(22,22,26,.55);--fill:rgba(118,118,128,.26);--shadow:inset 0 0 0 .5px rgba(255,255,255,.09),0 8px 28px rgba(0,0,0,.28)}
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
 :root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
-:root.glass .dock,:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .dock,:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}
+:root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
 :root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
@@ -960,7 +967,7 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .topcap .btn::before{display:none}
 .menubtn{background:transparent}
 /* 底栏 */
-:root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow);border-radius:20px}
+:root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow)}
 /* 顶栏「设备身份」（用户 11/26 选的 T2，去掉刷新按钮）：左边 logo（手机上点了打开菜单），粗体路由器名，下面「● 在线 · 页面名」；右边只有铃铛 */
 .top .menubtn{display:none!important}
 .top .toplogo{display:grid!important;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer;flex:none;transition:transform .18s var(--spring)}
@@ -1066,8 +1073,8 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 .btn{transition:transform .55s var(--bnc),opacity .15s,background-color .25s var(--ease),color .25s,box-shadow .25s}
 :is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow){transition:background-color .18s var(--ease),transform .55s var(--bnc)}
 .card.tap,.stat4 .card.tap{transition:transform .55s var(--bnc),box-shadow .25s var(--ease)}
-.dock button,.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
-.chip:active,.btn:active,.dvpick:active,.card.tap:active,.dock button:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
+.bell,.qbtn{transition:transform .55s var(--bnc),background-color .2s,color .2s}
+.chip:active,.btn:active,.dvpick:active,.card.tap:active,.bell:active,.qbtn:active{transition-duration:.1s;transition-timing-function:var(--ease)}
 :is(button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow):active{transition-duration:.1s;transition-timing-function:var(--ease)}
 .chip:active,.btn:active,.dvpick:active{transform:scale(.95)}
 .btn:active{opacity:.85}
@@ -1075,7 +1082,7 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 /* 没有跟手波纹的老浏览器（不认 pointer 事件）按下时整行变灰 */
 html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):active{background-color:var(--fill)!important}
 .card.tap:active,.stat4 .card.tap:active{transform:scale(.97)}
-.dock button:active,.bell:active,.qbtn:active{transform:scale(.92)}
+.bell:active,.qbtn:active{transform:scale(.92)}
 /* 铃铛来新通知时摇一下 */
 .bell.ring svg{animation:bellRing .9s var(--ease)}
 @keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}
@@ -1103,7 +1110,7 @@ html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):act
 :is(button.file,.file[role=button],.pfrow,.stgrp,.strow):hover{background-color:var(--fill)}
 .card.tap{transition:transform .25s var(--in),box-shadow .25s var(--ease)}
 .card.tap:hover{transform:translateY(-2px)}
-.dock button:hover,.bell:hover{background-color:var(--fill)}
+.bell:hover{background-color:var(--fill)}
 .sidenav button:not(.on):hover{background-color:var(--fill)}
 .top .toplogo:hover{transform:scale(1.04)}
 }

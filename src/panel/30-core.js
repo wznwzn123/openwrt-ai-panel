@@ -1109,7 +1109,7 @@ $('scrim').onclick = () => sideOpen(false);
 	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
 	let x0 = null, y0 = 0, edge = false;
-	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24; x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
+	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock')); /* 从快捷栏最左边往右滑是滑玻璃，不开菜单 */ x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
 	addEventListener('touchend', (e) => {
 		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
 		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单

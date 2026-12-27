@@ -34,7 +34,7 @@ const SEL = 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.
 		console.log(name, JSON.stringify(info));
 	};
 	for (const p of pages) { await page.goto('http://localhost:8144/panel/?p=' + p); await W(2200); await press(p, SEL); }
-	if (mob) { await page.goto('http://localhost:8144/panel/?p=main'); await W(2000); await press('dock', '.dock button', 1); await page.click('#menuBtn'); await W(600); await press('sidenav', '.sidenav button[data-p]', 2); }
+	if (mob) { await page.goto('http://localhost:8144/panel/?p=main'); await W(2000); await page.click('#menuBtn'); await W(600); await press('sidenav', '.sidenav button[data-p]', 2); }
 	else { await press('sidenav', '.sidenav button[data-p]', 2); }
 	await browser.close(); server.close();
 })();

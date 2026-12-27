@@ -83,7 +83,7 @@ const RIP_AUDIT = (sel) => {
 	const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 	await page.goto('http://localhost:8143/panel/'); await W(2500);
 	const pages = process.argv[3] ? process.argv[3].split(',') : await page.evaluate(() => [...document.querySelectorAll('#sidenav button[data-p]')].map((b) => b.dataset.p).concat(['main', 'home', 'dev', 'usage', 'me', 'notice', 'more']).filter((v, i, a) => a.indexOf(v) === i));
-	const RIP_SEL = await page.evaluate(() => 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.dock button,.sidenav button');
+	const RIP_SEL = await page.evaluate(() => 'button.file,.file[role=button],.file[data-n],.pfrow,.strow,.stgrp,.kv[role=button],.mact,.qnn,.spcn,.tfrow,.sidenav button');
 	const rep = { delay: DELAY, width: WID, pages: [] };
 	for (const p of pages) {
 		if (/^k:/.test(p) || ['term', 'lfull', 'chat'].includes(p)) continue;
