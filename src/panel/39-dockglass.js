@@ -1,7 +1,7 @@
 /* ---------- 7.1.1 底部快捷栏的玻璃（用户 12/27 看过演示同意，design/dock-1227/）----------
    手指按住浮出一块放大的玻璃，滑到哪里松手就打开哪个，滑到外面松手不打开；鼠标经过就出现，按下变大；键盘 Tab 也跟着。
    玻璃里是同一排按钮的放大版，边缘用位移滤镜折射自己的内容，红绿蓝三层弯得差一点就有彩边；滑得越快弯得越多、拉得越长，按住不动只剩边上一点点，鼠标经过不加滤镜，字才清楚。
-   三档：安卓和电脑（Chromium）全有；iPhone、Safari、Firefox 不折射，只放大和拉长；卡的手机（lowfx）、系统里开了「降低透明度」的也不折射。减少动态效果时没有玻璃，只变底色。
+   安卓和电脑（Chromium）全有；iPhone、Safari、Firefox 不折射，只放大和拉长；系统里开了「降低透明度」的也不折射（12/28 01:08 用户定：不再区分低配手机，都一样）。减少动态效果时没有玻璃，只变底色。
    位移图先抹匀再用、边缘那圈高光左上亮中间暗，这两处学自 xenitV1/liquid-glass-skill（MIT，许可证在内部仓库 .claude/skills/liquid-glass-skill/） */
 if (window.PointerEvent && $('dock')) {
 	const dock = $('dock'), root = document.documentElement, q = (m) => { try { return matchMedia(m).matches; } catch (e) { return false; } };
@@ -14,7 +14,7 @@ if (window.PointerEvent && $('dock')) {
 	const Z = lens.querySelector('.dkf'), R = lens.querySelector('.dkr'), fx = lens.querySelector('filter'), fi = fx.querySelector('feImage'), dm = [...fx.querySelectorAll('feDisplacementMap')], bl = fx.querySelector('feGaussianBlur');
 	// 折射只给 Chromium（iPhone 上的 Chrome 也是 Safari 内核，不算）
 	const chr = /Chrome\/\d+/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Firefox/.test(navigator.userAgent);
-	const bend = () => chr && !root.classList.contains('lowfx') && !q('(prefers-reduced-transparency:reduce)');
+	const bend = () => chr && !q('(prefers-reduced-transparency:reduce)');
 	const btns = () => [...dock.children].filter((b) => b.dataset.d && !b.classList.contains('hidden'));
 	let B = [], N = 1, W = 0, H = 0, bw = 0, map = '', dirty = true;
 	const cx = (i) => 6 + bw * (i + .5), near = (x) => Math.max(0, Math.min(N - 1, Math.floor((x - 6) / bw)));

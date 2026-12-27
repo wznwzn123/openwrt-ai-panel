@@ -13,7 +13,6 @@ setTimeout(function(){if(window.__rpBoot)return;var dk=document.documentElement.
 d.innerHTML="<div style='max-width:22em;margin:0 auto'><b style='font-size:22px;display:block;margin-bottom:12px'>浏览器版本太旧</b><p style='margin:0 0 10px'>面板打不开。</p><p style='margin:0'>更新手机里的 Android System WebView 或 Chrome 后再试，也可以换 Edge、Chrome、Safari 打开。</p></div>";(document.body||document.documentElement).appendChild(d)},10000)})()</script>
 <link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
 <script>try{var d=localStorage.getItem("rp_dark");if(d==="1"||(d===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}
-try{var N=navigator,dm=N.deviceMemory,hc=N.hardwareConcurrency;if(/Android/i.test(N.userAgent)&&((dm&&dm<=2)||(hc&&hc<=4)))document.documentElement.classList.add("lowfx")}catch(e){}
 try{var R=document.documentElement,g=localStorage.getItem("rp_glass"),w=localStorage.getItem("rp_wall"),b=localStorage.getItem("rp_wblur"),m=localStorage.getItem("rp_wdim");if(g==="1")R.classList.add("glass");if(w)R.setAttribute("data-wall",w);R.style.setProperty("--wblur",(b===null?20:+b)+"px");R.style.setProperty("--wdim",(m===null?0:+m)/100)}catch(e){}
 // 手机最上面状态栏的颜色 = 页面最上面那一条的颜色（背景图顶部的平均色，再按「变暗」和深色模式压暗）；安卓 App 会读这个颜色，还会把状态栏变透明（RP_EDGE）
 var RP_EDGE=1,WALL_TOP={mist:"#e3e2f8",night:"#191e4a",aurora:"#2d5586",ocean:"#baddfe",sunset:"#ffcca8",mint:"#e2fbca",sakura:"#f4dff2",graphite:"#393d46"};
@@ -355,7 +354,6 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 #p-notice.ntin .ntday,#p-notice.ntin .ntl{animation-delay:.18s}
 .ntact.fresh,.ntev.fresh{animation:ntNew .4s var(--ease) both}
 @media(prefers-reduced-motion:reduce){#p-notice.ntin *,.ntact.fresh,.ntev.fresh{animation:none!important}.ntact,.ntbars button{transition:none}}
-:root.lowfx #p-notice.ntin *,:root.lowfx .ntev.fresh,:root.lowfx .ntact.fresh{animation:none!important}
 /* 实时联系开发者（4.0） */
 body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 #p-chat.on{display:flex;flex-direction:column;min-height:calc(100dvh - var(--toph,64px) - 12px)}
@@ -818,13 +816,6 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 .wsl{display:grid;grid-template-columns:72px 1fr 40px;align-items:center;gap:10px;margin:12px 0 0;font-size:14px}
 .wsl b{text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .wsl input{width:100%;accent-color:var(--brand)}
-/* 低端安卓手机（内存 2 GB 及以下，或者 4 核及以下）：不用毛玻璃，滚动更流畅；底色换成接近的不透明色，看起来差不多 */
-:root.lowfx *,:root.lowfx *::before,:root.lowfx *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-:root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
-:root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
-:root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
-:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
 /* 6.0 第 11 项：AI 的权限、危险操作确认 */
 .aimodes{display:grid;gap:8px}
@@ -1596,10 +1587,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .topfx i:nth-child(3){-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);-webkit-mask-image:linear-gradient(#000 14%,transparent 60%);mask-image:linear-gradient(#000 14%,transparent 60%)}
 .topfx i:nth-child(4){background:var(--bg);-webkit-mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent);mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent)}
 :root.glass .topfx i:nth-child(4){background:rgba(246,247,251,.74)}:root.glass.dark .topfx i:nth-child(4){background:rgba(18,19,24,.74)}
-/* 低配手机：不模糊，底色实一点 */
-:root.lowfx .topfx i:nth-child(-n+3){display:none}
-:root.lowfx .topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}
-:root.lowfx.glass .topfx i:nth-child(4){background:#f0f1f6}:root.lowfx.glass.dark .topfx i:nth-child(4){background:#14151a}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}}
 @media(prefers-reduced-transparency:reduce){.topfx i:nth-child(-n+3){display:none}.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}}
 /* 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮（12/07） */
@@ -1617,7 +1604,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .bell::before,.tbl::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.95),inset 0 1.5px 1px -.5px #fff,0 0 0 .5px rgba(17,21,28,.07),0 6px 18px -5px rgba(17,21,28,.24);opacity:0;transform:scale(.6);transition:opacity .24s var(--ease),transform .5s var(--bnc2);pointer-events:none}
 .top.scrolled .bell::before,.top.scrolled .tbl::before{opacity:1;transform:none}
 :root.dark .bell::before,:root.dark .tbl::before{background:rgba(72,78,92,.62);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1.5px 1px -.5px rgba(255,255,255,.28),0 0 0 .5px rgba(0,0,0,.5),0 8px 20px -6px rgba(0,0,0,.8)}
-:root.lowfx .bell::before,:root.lowfx .tbl::before{background:#fff}:root.lowfx.dark .bell::before,:root.lowfx.dark .tbl::before{background:#2b2f39}
 .bell svg{position:relative}
 /* 菜单图标往下滑时从圆角方块变成圆的，外面一圈玻璃 */
 .top.scrolled .tbl:not(.sub)>.toplogo{border-radius:50%;transform:scale(.84);box-shadow:none}
@@ -5793,7 +5779,7 @@ function setAuto(row) {
 /* ---------- 7.1.1 底部快捷栏的玻璃（用户 12/27 看过演示同意，design/dock-1227/）----------
    手指按住浮出一块放大的玻璃，滑到哪里松手就打开哪个，滑到外面松手不打开；鼠标经过就出现，按下变大；键盘 Tab 也跟着。
    玻璃里是同一排按钮的放大版，边缘用位移滤镜折射自己的内容，红绿蓝三层弯得差一点就有彩边；滑得越快弯得越多、拉得越长，按住不动只剩边上一点点，鼠标经过不加滤镜，字才清楚。
-   三档：安卓和电脑（Chromium）全有；iPhone、Safari、Firefox 不折射，只放大和拉长；卡的手机（lowfx）、系统里开了「降低透明度」的也不折射。减少动态效果时没有玻璃，只变底色。
+   安卓和电脑（Chromium）全有；iPhone、Safari、Firefox 不折射，只放大和拉长；系统里开了「降低透明度」的也不折射（12/28 01:08 用户定：不再区分低配手机，都一样）。减少动态效果时没有玻璃，只变底色。
    位移图先抹匀再用、边缘那圈高光左上亮中间暗，这两处学自 xenitV1/liquid-glass-skill（MIT，许可证在内部仓库 .claude/skills/liquid-glass-skill/） */
 if (window.PointerEvent && $('dock')) {
 	const dock = $('dock'), root = document.documentElement, q = (m) => { try { return matchMedia(m).matches; } catch (e) { return false; } };
@@ -5806,7 +5792,7 @@ if (window.PointerEvent && $('dock')) {
 	const Z = lens.querySelector('.dkf'), R = lens.querySelector('.dkr'), fx = lens.querySelector('filter'), fi = fx.querySelector('feImage'), dm = [...fx.querySelectorAll('feDisplacementMap')], bl = fx.querySelector('feGaussianBlur');
 	// 折射只给 Chromium（iPhone 上的 Chrome 也是 Safari 内核，不算）
 	const chr = /Chrome\/\d+/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Firefox/.test(navigator.userAgent);
-	const bend = () => chr && !root.classList.contains('lowfx') && !q('(prefers-reduced-transparency:reduce)');
+	const bend = () => chr && !q('(prefers-reduced-transparency:reduce)');
 	const btns = () => [...dock.children].filter((b) => b.dataset.d && !b.classList.contains('hidden'));
 	let B = [], N = 1, W = 0, H = 0, bw = 0, map = '', dirty = true;
 	const cx = (i) => 6 + bw * (i + .5), near = (x) => Math.max(0, Math.min(N - 1, Math.floor((x - 6) / bw)));
@@ -18179,7 +18165,7 @@ LY.ok = lyCopy(); lyApply();
    - 按时间画：播放比真实晚一点（每秒问一次的晚约 1.3 秒），整条线匀速往左走，来了新数据不跳
    - 第一次打开：亮点从左到右划出底线，数据到了弹起来，从右边长；切回来：沿曲线一笔画过去，再浮出渐变
    - 隔很久没数据（去了别的页、手机锁屏）的空档压掉，不留一段假的平线
-   - 只在这一页、前台、没弹窗、在屏幕里时才画；没有进场和弹起时降到 25 帧（卡的手机 16 帧）；减少动态效果时来一次数据画一次，不动 */
+   - 只在这一页、前台、没弹窗、在屏幕里时才画；没有进场和弹起时降到 25 帧；减少动态效果时来一次数据画一次，不动 */
 const LV_GAP = 5000, LV_KEEP = 195e3;
 // 一条记录：a 是 [{ t 毫秒, v: [数, …], m: [斜率, …] }]；sh 压掉的空档一共挪了多少；nd 最近几次「要等多久才有下一个」；at 上次收到的时间
 const lvSer = (o) => ({ a: [], sh: 0, nd: [], at: 0, ...o });
@@ -18258,9 +18244,9 @@ const lvA = (c, a) => { const m = c.match(/[\d.]+/g).map(Number), k = /^color\(/
    o.mark() 参考线在多少（没有回 null）；o.grid 要不要两条虚线格。返回 { go }：进了这一页、来了数据都调它，没在画就从进场开始 */
 const LVC = [];
 const lvGo = () => LVC.forEach((c) => c.go());
-/* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次（卡的手机 16 次）。
+/* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次。
    不能一直要下一帧再自己跳过：要了就会合成一次，120 帧的手机很费电 */
-const LVL = { rq: 0, nums: new Map(), low: document.documentElement.classList.contains('lowfx') };
+const LVL = { rq: 0, nums: new Map() };
 function lvTick() { LVL.rq = requestAnimationFrame(lvFrame); }
 function lvNext(ms) { if (!LVL.rq) { if (ms) LVL.rq = setTimeout(lvTick, ms); else lvTick(); } }
 function lvFrame(t) {
@@ -18273,7 +18259,7 @@ function lvFrame(t) {
 		n.now = x < 1 ? n.from + (n.to - n.from) * lvOut(x) : n.to; el.innerHTML = n.fmt(n.now);
 		if (x >= 1) LVL.nums.delete(el); else k = Math.max(k, 1);
 	});
-	if (k) lvNext(k === 2 ? 0 : hold ? 150 : k < 1 ? 400 : LVL.low ? 50 : 26);
+	if (k) lvNext(k === 2 ? 0 : hold ? 150 : k < 1 ? 400 : 26);
 }
 // 数字从旧值滚到新值，跟 roll()（39-motion.js）一样，只是不另开一个循环。第一次、曲线没在画、减少动态效果时直接写
 function lvNum(el, v, fmt) {
@@ -18286,7 +18272,7 @@ function lvNum(el, v, fmt) {
 }
 function lvChart(id, o) {
 	// PAD：画布比卡片内容两边各宽 15（10-style.css 的 .lvc，跟卡片内边距一样）
-	const T0 = 760, T1 = 980, PAD = 15, low = LVL.low;
+	const T0 = 760, T1 = 980, PAD = 15;
 	let cv = null, g = null, C = null, on = false, last = 0, drawn = 0, p = 0, sh = 0, max = 0, win = 0, e0 = 0, kind = '', up = 0, seen = true, shown = true;
 	const s = o.s;
 	const colors = () => {
@@ -18330,7 +18316,7 @@ function lvChart(id, o) {
 	const paint = (t) => {
 		const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
 		if (!C) colors();
-		const q = Math.min(window.devicePixelRatio || 1, low ? 2 : 3), pw = Math.round(W * q), ph = Math.round(H * q);
+		const q = Math.min(window.devicePixelRatio || 1, 3), pw = Math.round(W * q), ph = Math.round(H * q);
 		if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
 		g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H); g.translate(PAD, 0);
 		const a = s.a, still = RM(), w = W - PAD * 2, R = w - 11, top = 9, mid = H - 23, el = t - e0, first = kind === 'first';

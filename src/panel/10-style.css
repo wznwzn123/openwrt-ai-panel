@@ -332,7 +332,6 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 #p-notice.ntin .ntday,#p-notice.ntin .ntl{animation-delay:.18s}
 .ntact.fresh,.ntev.fresh{animation:ntNew .4s var(--ease) both}
 @media(prefers-reduced-motion:reduce){#p-notice.ntin *,.ntact.fresh,.ntev.fresh{animation:none!important}.ntact,.ntbars button{transition:none}}
-:root.lowfx #p-notice.ntin *,:root.lowfx .ntev.fresh,:root.lowfx .ntact.fresh{animation:none!important}
 /* 实时联系开发者（4.0） */
 body.chatp .dock{display:none}body.chatp main.wrap{padding-bottom:0}
 #p-chat.on{display:flex;flex-direction:column;min-height:calc(100dvh - var(--toph,64px) - 12px)}
@@ -795,13 +794,6 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 .wsl{display:grid;grid-template-columns:72px 1fr 40px;align-items:center;gap:10px;margin:12px 0 0;font-size:14px}
 .wsl b{text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .wsl input{width:100%;accent-color:var(--brand)}
-/* 低端安卓手机（内存 2 GB 及以下，或者 4 核及以下）：不用毛玻璃，滚动更流畅；底色换成接近的不透明色，看起来差不多 */
-:root.lowfx *,:root.lowfx *::before,:root.lowfx *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-:root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
-:root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
-:root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
-:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
 /* 6.0 第 11 项：AI 的权限、危险操作确认 */
 .aimodes{display:grid;gap:8px}
@@ -1573,10 +1565,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .topfx i:nth-child(3){-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);-webkit-mask-image:linear-gradient(#000 14%,transparent 60%);mask-image:linear-gradient(#000 14%,transparent 60%)}
 .topfx i:nth-child(4){background:var(--bg);-webkit-mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent);mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent)}
 :root.glass .topfx i:nth-child(4){background:rgba(246,247,251,.74)}:root.glass.dark .topfx i:nth-child(4){background:rgba(18,19,24,.74)}
-/* 低配手机：不模糊，底色实一点 */
-:root.lowfx .topfx i:nth-child(-n+3){display:none}
-:root.lowfx .topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}
-:root.lowfx.glass .topfx i:nth-child(4){background:#f0f1f6}:root.lowfx.glass.dark .topfx i:nth-child(4){background:#14151a}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}}
 @media(prefers-reduced-transparency:reduce){.topfx i:nth-child(-n+3){display:none}.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}}
 /* 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮（12/07） */
@@ -1594,7 +1582,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .bell::before,.tbl::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.95),inset 0 1.5px 1px -.5px #fff,0 0 0 .5px rgba(17,21,28,.07),0 6px 18px -5px rgba(17,21,28,.24);opacity:0;transform:scale(.6);transition:opacity .24s var(--ease),transform .5s var(--bnc2);pointer-events:none}
 .top.scrolled .bell::before,.top.scrolled .tbl::before{opacity:1;transform:none}
 :root.dark .bell::before,:root.dark .tbl::before{background:rgba(72,78,92,.62);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1.5px 1px -.5px rgba(255,255,255,.28),0 0 0 .5px rgba(0,0,0,.5),0 8px 20px -6px rgba(0,0,0,.8)}
-:root.lowfx .bell::before,:root.lowfx .tbl::before{background:#fff}:root.lowfx.dark .bell::before,:root.lowfx.dark .tbl::before{background:#2b2f39}
 .bell svg{position:relative}
 /* 菜单图标往下滑时从圆角方块变成圆的，外面一圈玻璃 */
 .top.scrolled .tbl:not(.sub)>.toplogo{border-radius:50%;transform:scale(.84);box-shadow:none}

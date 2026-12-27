@@ -43,15 +43,15 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	ok('对话：自动回复标着「自动回复」，开发者本人的标「开发者」', who.includes('自动回复') && who.includes('开发者') && who.indexOf('自动回复') < who.lastIndexOf('开发者'), JSON.stringify(who));
 	await ctx.close();
 
-	// 3. 低端安卓手机：关掉毛玻璃
-	for (const [name, mem, cores, ua, expect] of [['低端安卓（2GB）', 2, 8, 'Mozilla/5.0 (Linux; Android 11; Redmi 9A) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', true], ['低端安卓（4 核）', 4, 4, 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', true], ['好的安卓（8GB 8 核）', 8, 8, 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', false], ['iPhone', 0, 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', false]]) {
+	// 3. 12/28 01:08 用户定：低端安卓手机不再单独降效果，跟别的手机一样
+	for (const [name, mem, cores, ua, expect] of [['低端安卓（2GB）', 2, 8, 'Mozilla/5.0 (Linux; Android 11; Redmi 9A) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', false], ['低端安卓（4 核）', 4, 4, 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', false], ['好的安卓（8GB 8 核）', 8, 8, 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', false], ['iPhone', 0, 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', false]]) {
 		ctx = await mk({ userAgent: ua });
 		await ctx.addInitScript(([m, c]) => { if (m) Object.defineProperty(navigator, 'deviceMemory', { get: () => m }); Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => c }); localStorage.setItem('rp_glass', '1'); }, [mem, cores]);
 		pg = await ctx.newPage(); const pe = []; pg.on('pageerror', (e) => pe.push(e.message));
 		await pg.goto(B + '?p=home'); await W(2200);
-		const r = await pg.evaluate(() => ({ low: document.documentElement.classList.contains('lowfx'), bf: getComputedStyle(document.querySelector('.top')).backdropFilter, card: getComputedStyle(document.querySelector('.card')).backgroundColor }));
-		ok(`${name}：${expect ? '自动关掉毛玻璃，卡片底色不透明' : '保留毛玻璃'}`, r.low === expect && (expect ? r.bf === 'none' && /0\.9|rgb\(/.test(r.card) : r.bf !== 'none') && !pe.length, JSON.stringify(r) + pe.join());
-		if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, 'v5-lowfx-' + (expect ? 'on' : 'off') + '-' + mem + '-' + cores + '.png') });
+		const r = await pg.evaluate(() => ({ bf: getComputedStyle(document.querySelector('#dock')).backdropFilter, card: getComputedStyle(document.querySelector('.card')).backgroundColor }));
+		ok(`${name}：毛玻璃一样有`, r.bf !== 'none' && !pe.length, JSON.stringify(r) + pe.join());
+		if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, 'v5-glass-' + mem + '-' + cores + '.png') });
 		await ctx.close();
 	}
 

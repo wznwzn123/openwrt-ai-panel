@@ -34,14 +34,6 @@ const ok = (n, c, note) => { results.push([n, !!c, note || '']); if (!c) problem
 		ok(`毛玻璃${dark === '1' ? '深色' : '浅色'}：点遮罩照样能关`, (await p.locator('.modal').count()) === 0);
 		await ctx.close();
 	}
-	{
-		const { ctx, p } = await open({ width: 390, height: 844 }, { rp_glass: '1' });
-		await p.evaluate(() => document.documentElement.classList.add('lowfx'));
-		await p.evaluate(() => document.querySelector('#dock [data-d="quick"]').click()); await p.waitForTimeout(1000);
-		const st = await p.evaluate(() => { const m = document.querySelector('.modal'), be = getComputedStyle(m, '::before'); return { bebf: be.backdropFilter, bebg: be.backgroundColor }; });
-		ok('省电模式（lowfx）：不模糊', st.bebf === 'none', JSON.stringify(st));
-		await ctx.close();
-	}
 	// 2 首页今日流量：320 宽两个数字一行；数字特别长才换行，两行靠紧
 	for (const w of [320, 360, 390, 430]) {
 		const { ctx, p } = await open({ width: w, height: 800 }, {}, 'main');

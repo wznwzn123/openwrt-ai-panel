@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		if (ctx) await ctx.close(); ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: !!o.touch, hasTouch: !!o.touch, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', reducedMotion: o.rm ? 'reduce' : 'no-preference', ...(o.ua ? { userAgent: o.ua } : {}) });
 		page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误：' + e.message));
 		await page.addInitScript((ls) => { for (const [k, v] of Object.entries({ rp_token: 'testtoken1234567890', rp_tour: '1', rp_tour6: '1', rp_tour64: '1', rp_tour711: '1', rp_kiask: '1', rp_axv: '1', rp_aic1: '1', ...ls })) localStorage.setItem(k, v); }, o.ls || {});
-		await page.goto(`http://localhost:${PORT}/panel/?p=main`); await W(1800); await page.evaluate((low) => { document.querySelectorAll('.tour,.modal').forEach((e) => e.remove()); if (low) document.documentElement.classList.add('lowfx'); window.__hit = []; window.__pass = false; for (const b of document.querySelectorAll('#dock [data-d]')) b.addEventListener('click', (e) => { __hit.push(b.dataset.d); if (!__pass) e.stopPropagation(); }); }, !!o.low);
+		await page.goto(`http://localhost:${PORT}/panel/?p=main`); await W(1800); await page.evaluate((low) => { document.querySelectorAll('.tour,.modal').forEach((e) => e.remove()); window.__hit = []; window.__pass = false; for (const b of document.querySelectorAll('#dock [data-d]')) b.addEventListener('click', (e) => { __hit.push(b.dataset.d); if (!__pass) e.stopPropagation(); }); }, !!o.low);
 	};
 	const st = () => page.evaluate(() => __dk()), hit = async () => { const r = await page.evaluate(() => __hit.splice(0)); return r.join(); }, geo = async () => { const r = await page.locator('#dock').boundingBox(); return { r, y: r.y + r.height / 2, X: (i) => r.x + 6 + (r.width - 12) / 5 * (i + .5) }; };
 	const till = async (f) => { let s; for (let i = 0; i < 60; i++) { s = await st(); if (f(s)) break; await W(50); } return s; }; // 等到为止：电脑忙的时候动画会慢
@@ -62,8 +62,8 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		await page.evaluate(() => scrollTo(0, 0)); await W(100); await t('touchStart', g.X(2)); for (let k = 1; k <= 20; k++) { await t('touchMove', g.X(2), g.y - k * 12); await W(16); } await t('touchEnd'); await W(400); const y = await page.evaluate(() => scrollY); ok('从快捷栏往上划：页面照样滚，不打开' + T, y > 60 && (await hit()) === '', y); await gone('划页面：收回' + T);
 		await t('touchStart', g.X(4)); await W(900); await t('touchEnd'); await W(250); ok('按久了松手：打开，只一次' + T, (await hit()) === N[4]);
 	}
-	// 三档、三种主题、减少动态、没装代理插件
-	for (const [n, o, full] of [['低配', { low: true }, false], ['iPhone', { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }, false], ['毛玻璃', { ls: { rp_glass: '1' } }, true]]) {
+	// 两档（12/28 起不再区分低配手机）、三种主题、减少动态、没装代理插件
+	for (const [n, o, full] of [['iPhone', { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }, false], ['毛玻璃', { ls: { rp_glass: '1' } }, true]]) {
 		await open(390, 844, false, o); const g = await geo(); await page.mouse.move(g.X(0), g.y); await page.mouse.down(); await W(250); await page.mouse.move(g.X(4), g.y); const F = []; for (let i = 0; i < 6; i++) { await W(12); F.push((await st()).fx || ''); } const s = await till((s) => s.p > .8); await page.mouse.up(); await W(100);
 		ok(n + (full ? '：有折射那一档' : '：不折射，照样放大和滑动'), s.full === full && (full || F.every((x) => !/url/.test(x))) && s.on && s.p > .8, { s, F }); ok(n + '：打开松手那个', (await hit()) === (await names())[4]);
 	}

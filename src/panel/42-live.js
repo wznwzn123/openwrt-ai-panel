@@ -3,7 +3,7 @@
    - 按时间画：播放比真实晚一点（每秒问一次的晚约 1.3 秒），整条线匀速往左走，来了新数据不跳
    - 第一次打开：亮点从左到右划出底线，数据到了弹起来，从右边长；切回来：沿曲线一笔画过去，再浮出渐变
    - 隔很久没数据（去了别的页、手机锁屏）的空档压掉，不留一段假的平线
-   - 只在这一页、前台、没弹窗、在屏幕里时才画；没有进场和弹起时降到 25 帧（卡的手机 16 帧）；减少动态效果时来一次数据画一次，不动 */
+   - 只在这一页、前台、没弹窗、在屏幕里时才画；没有进场和弹起时降到 25 帧；减少动态效果时来一次数据画一次，不动 */
 const LV_GAP = 5000, LV_KEEP = 195e3;
 // 一条记录：a 是 [{ t 毫秒, v: [数, …], m: [斜率, …] }]；sh 压掉的空档一共挪了多少；nd 最近几次「要等多久才有下一个」；at 上次收到的时间
 const lvSer = (o) => ({ a: [], sh: 0, nd: [], at: 0, ...o });
@@ -82,9 +82,9 @@ const lvA = (c, a) => { const m = c.match(/[\d.]+/g).map(Number), k = /^color\(/
    o.mark() 参考线在多少（没有回 null）；o.grid 要不要两条虚线格。返回 { go }：进了这一页、来了数据都调它，没在画就从进场开始 */
 const LVC = [];
 const lvGo = () => LVC.forEach((c) => c.go());
-/* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次（卡的手机 16 次）。
+/* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次。
    不能一直要下一帧再自己跳过：要了就会合成一次，120 帧的手机很费电 */
-const LVL = { rq: 0, nums: new Map(), low: document.documentElement.classList.contains('lowfx') };
+const LVL = { rq: 0, nums: new Map() };
 function lvTick() { LVL.rq = requestAnimationFrame(lvFrame); }
 function lvNext(ms) { if (!LVL.rq) { if (ms) LVL.rq = setTimeout(lvTick, ms); else lvTick(); } }
 function lvFrame(t) {
@@ -97,7 +97,7 @@ function lvFrame(t) {
 		n.now = x < 1 ? n.from + (n.to - n.from) * lvOut(x) : n.to; el.innerHTML = n.fmt(n.now);
 		if (x >= 1) LVL.nums.delete(el); else k = Math.max(k, 1);
 	});
-	if (k) lvNext(k === 2 ? 0 : hold ? 150 : k < 1 ? 400 : LVL.low ? 50 : 26);
+	if (k) lvNext(k === 2 ? 0 : hold ? 150 : k < 1 ? 400 : 26);
 }
 // 数字从旧值滚到新值，跟 roll()（39-motion.js）一样，只是不另开一个循环。第一次、曲线没在画、减少动态效果时直接写
 function lvNum(el, v, fmt) {
@@ -110,7 +110,7 @@ function lvNum(el, v, fmt) {
 }
 function lvChart(id, o) {
 	// PAD：画布比卡片内容两边各宽 15（10-style.css 的 .lvc，跟卡片内边距一样）
-	const T0 = 760, T1 = 980, PAD = 15, low = LVL.low;
+	const T0 = 760, T1 = 980, PAD = 15;
 	let cv = null, g = null, C = null, on = false, last = 0, drawn = 0, p = 0, sh = 0, max = 0, win = 0, e0 = 0, kind = '', up = 0, seen = true, shown = true;
 	const s = o.s;
 	const colors = () => {
@@ -154,7 +154,7 @@ function lvChart(id, o) {
 	const paint = (t) => {
 		const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
 		if (!C) colors();
-		const q = Math.min(window.devicePixelRatio || 1, low ? 2 : 3), pw = Math.round(W * q), ph = Math.round(H * q);
+		const q = Math.min(window.devicePixelRatio || 1, 3), pw = Math.round(W * q), ph = Math.round(H * q);
 		if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
 		g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H); g.translate(PAD, 0);
 		const a = s.a, still = RM(), w = W - PAD * 2, R = w - 11, top = 9, mid = H - 23, el = t - e0, first = kind === 'first';
