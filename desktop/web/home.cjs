@@ -26,6 +26,7 @@ rep('font:15px/1.4 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-ser
 rep("HUB + '/api/app/version'", "HUB + '/api/pc/version'");
 rep('/*BRIDGE*/', fs.readFileSync(__dirname + '/bridge.js', 'utf8').trim());
 
+s = s.replace(/\r\n/g, '\n'); // Windows 上取下来的代码是 CRLF：浏览器读网页时换成 LF 再算，这里不换就对不上，脚本全被拦（12/28 踩过）
 /* ---------- 内容安全策略：只准跑这几段脚本，只准连官网 ---------- */
 const hashes = [...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => "'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
 if (hashes.length !== 3) { console.error('home.cjs：脚本应该是 3 段，现在 ' + hashes.length); process.exit(1); }

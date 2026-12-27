@@ -1,6 +1,6 @@
 // 第 1 步：打开、登录、进面板、顶栏按钮、网址规则、打不开、深色。node win/t1.mjs（在 desktop/test 里跑）
-import { Pc, W, win, ok, until, get, click, shot, browsers, closeBrowsers, done, DATA } from './kit.mjs'; import fs from 'fs'; import path from 'path';
-console.log('分辨率', await win('res', 1600, 1000)); let rs = await win('res', 1920, 1080); console.log('分辨率', rs);
+import { Pc, W, win, ok, until, get, click, shot, tidy, browsers, closeBrowsers, done, DATA } from './kit.mjs'; import fs from 'fs'; import path from 'path';
+console.log('分辨率', await win('res', 1440, 900)); tidy();
 fs.rmSync(DATA, { recursive: true, force: true }); let pc = await Pc.start(), w, h = await pc.home(), s;
 await until(() => h.locator('.hero').isVisible()); await W(900); w = await pc.main();
 ok('窗口出来，名字对', w && w.t === 'OpenWrt AI Panel', w); ok('第一页：标题 OpenWrt AI Panel', (await h.textContent('.hero h1')) === 'OpenWrt AI Panel');

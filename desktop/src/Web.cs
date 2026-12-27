@@ -17,6 +17,9 @@ namespace RouterPanel {
 			var o = new CoreWebView2EnvironmentOptions(null, "zh-CN"); // 下载、右键菜单、权限询问用中文
 			try { o.EnableTrackingPrevention = false; } catch { }
 			try { o.IsCustomCrashReportingEnabled = true; } catch { } // 崩溃记录留在自己电脑上，不发给微软
+#if PCTEST
+			o.AdditionalBrowserArguments = "--remote-debugging-port=9222"; // 只有自检的包有，正式包里没有这一句
+#endif
 			return await CoreWebView2Environment.CreateAsync(null, Path.Combine(App.DataDir, "web"), o);
 		}
 		static void Try(Action a) { try { a(); } catch (Exception e) when (e is NotImplementedException || e is InvalidCastException || e is System.Runtime.InteropServices.COMException) { } } // 电脑上的 WebView2 太旧，没有这一项

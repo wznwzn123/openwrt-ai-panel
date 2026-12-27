@@ -18,7 +18,7 @@ jobs:
       - name: 编译和单元测试
         run: |
           New-Item -Force -ItemType Directory shots | Out-Null
-          cd ..; dotnet build -c Release -v q -p:AppVer=7.2.0 -p:HubUrl=https://hub.test; if ($LASTEXITCODE) { exit 1 }; cd test
+          cd ..; dotnet build -c Release -v q -p:AppVer=7.2.0 -p:HubUrl=https://hub.test -p:PcTest=1; if ($LASTEXITCODE) { exit 1 }; cd test
           dotnet build unit/unit.csproj -c Release -v q; .\unit\bin\Release\net472\unit.exe | Tee-Object shots\unit.txt; if ($LASTEXITCODE) { exit 1 }
       - name: 测试环境
         run: .\win\prep.ps1

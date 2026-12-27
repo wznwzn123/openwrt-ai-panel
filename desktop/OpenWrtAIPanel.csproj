@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework><OutputType>WinExe</OutputType><LangVersion>latest</LangVersion><RootNamespace>RouterPanel</RootNamespace>
     <AssemblyName>OpenWrt AI Panel</AssemblyName><ApplicationIcon>app.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><AppConfig>app.config</AppConfig>
     <AppVer Condition="'$(AppVer)' == ''">0.0.1</AppVer><Version>$(AppVer)</Version><Product>OpenWrt AI Panel</Product><AssemblyTitle>OpenWrt AI Panel</AssemblyTitle><Company>wznwzn123</Company><Copyright>MIT</Copyright><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <DebugType>none</DebugType><PlatformTarget>AnyCPU</PlatformTarget><Prefer32Bit>false</Prefer32Bit><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Deterministic>true</Deterministic><TreatWarningsAsErrors>true</TreatWarningsAsErrors><SatelliteResourceLanguages>en</SatelliteResourceLanguages><AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <DebugType>none</DebugType><PlatformTarget>AnyCPU</PlatformTarget><Prefer32Bit>false</Prefer32Bit><DefineConstants Condition="'$(PcTest)' == '1'">$(DefineConstants);PCTEST</DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Deterministic>true</Deterministic><TreatWarningsAsErrors>true</TreatWarningsAsErrors><SatelliteResourceLanguages>en</SatelliteResourceLanguages><AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs" />
