@@ -16,12 +16,14 @@
 		home: () => post({ op: 'home' }), discover: () => post({ op: 'discover' }), update: () => post({ op: 'update' }), clipboard: () => '',
 	};
 	if (!wv) return;
+	document.documentElement.classList.add('pre'); // 程序打开时先画着图标，等它淡掉再出内容
 	wv.addEventListener('message', (e) => {
 		const m = e.data || {};
 		if (typeof m.routers === 'string') routers = m.routers;
 		if ('auto' in m) window.PC.auto = m.auto; if ('close' in m) window.PC.close = m.close;
 		if ('dark' in m) { dark = m.dark; setDark(dark); }
-		if (m.op === 'refresh') refresh(); else if (m.op === 'found') onFound(m.list); else if (m.op === 'lanfail') lanFail(m.url); else if (m.op === 'fail') pcFail(m.url, m.name);
+		if (m.op === 'show') { document.documentElement.classList.remove('pre'); if (!RM()) document.querySelector('.wrap').animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' }); }
+		else if (m.op === 'refresh') refresh(); else if (m.op === 'found') onFound(m.list); else if (m.op === 'lanfail') lanFail(m.url); else if (m.op === 'fail') pcFail(m.url, m.name);
 		else if (m.op === 'settings') setSheet(); else if (m.op === 'check') checkUpdate(true); else if (m.op === 'updfail') PC.fail();
 		else if (m.op === 'updgo') document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在安装…'; }), document.querySelectorAll('[data-later]').forEach((b) => b.remove());
 		else if (m.op === 'updone') showUpdate({ version: m.version, notes: m.notes }, false);

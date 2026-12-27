@@ -21,11 +21,12 @@ namespace RouterPanel {
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
 		public MainForm(Store s, bool inTray, bool failed) {
-			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
+			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 256, 256).ToBitmap();
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
 			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
 			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
 			barPoll.Tick += (o, e) => PollBar(); idle.Tick += async (o, e) => { idle.Stop(); foreach (var v in new[] { home, site }) try { if (v?.CoreWebView2 != null && !Visible) await v.CoreWebView2.TrySuspendAsync(); } catch { } };
+			splash.Set(1); fade.Tick += (o, e) => { splash.Step(); Invalidate(); if (splash.V == splash.To) { fade.Stop(); Shown_(); } };
 			slide.Tick += (o, e) => { pos.Step(); Place(); if (pos.V == pos.To) { slide.Stop(); Settle(); } };
 			var h = Handle; // 先建好：托盘里待着时也要能收到「拿到前面」
 			if (!inTray) Open(); else plain = false;
@@ -69,7 +70,7 @@ namespace RouterPanel {
 		static WebView2 NewView() => new WebView2 { DefaultBackgroundColor = Theme.Bg(Theme.Dark), AllowExternalDrop = false };
 		async Task Init() {
 			try {
-				var env = await Web.Env(); home = NewView(); Controls.Add(home); Place(); await home.EnsureCoreWebView2Async(env);
+				var env = await Web.Env(); home = NewView(); home.Visible = false; Controls.Add(home); Place(); await home.EnsureCoreWebView2Async(env);
 				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl);
 			} catch (WebView2RuntimeNotFoundException) { home?.Dispose(); home = null; Web.Reset(); if (await Runtime.Fix(this)) await Init(); else Quit(); }
 			catch (Exception e) { Log.Write("第一页打不开", e); }
@@ -79,7 +80,7 @@ namespace RouterPanel {
 		void OnHome(object m) {
 			string op = Json.Str(m, "op"), url = Json.Str(m, "url");
 			switch (op) {
-				case "ready": homeReady = true; foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); if (!polling) { polling = true; Later(updFailed ? 600000 : 15000, () => Poll().Forget()); } break;
+				case "ready": homeReady = true; if (homeOn) Tell(M("show")); else { splash.Run(0, 160); if (Theme.Calm || !Visible) { splash.Set(0); Shown_(); } else fade.Start(); } foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); if (!polling) { polling = true; Later(updFailed ? 600000 : 15000, () => Poll().Forget()); } break;
 				case "open": Go_(url); break;
 				case "temp": { var u = Rules.Parse(url); if (Rules.LanUrl(u)) { temps.Add(Rules.Origin(u) + "/panel/"); Go_(url); } break; }
 				case "external": App.Browser(url); break;
@@ -164,10 +165,17 @@ namespace RouterPanel {
 		void ShowSite() { if (siteOn) return; siteOn = true; Nav(true); site.Visible = true; site.BringToFront(); Slide(1); }
 		void ShowHome() {
 			if (!siteOn) { if (homeReady) Tell(M("refresh", ("routers", store.RoutersJson()))); return; }
-			siteOn = false; Nav(false); SetTitle(App.Name, true); SetBar(Theme.Bg(Theme.Dark)); home.Visible = true; Tell(M("refresh", ("routers", store.RoutersJson()))); Slide(0);
+			siteOn = false; Nav(false); SetTitle(App.Name, true); SetBar(Theme.Bg(Theme.Dark)); if (!homeOn) { homeOn = true; Tell(M("show")); } home.Visible = true; Tell(M("refresh", ("routers", store.RoutersJson()))); Slide(0);
 		}
 		void Slide(float to) { pos.Run(to, 340, t => 1 - (float)Math.Pow(1 - t, 4)); if (Theme.Calm || !Visible) { pos.Set(to); Place(); Settle(); } else slide.Start(); Place(); }
-		void Settle() { if (home != null) home.Visible = !siteOn; if (site != null) site.Visible = siteOn; FocusWeb(); if (siteOn) PollBar(); } // 看不见的那个停下来，不占电脑
+		/* 程序刚打开、网页还没好：窗口中间先画着图标，好了淡掉换成内容 */
+		readonly Tween splash = new Tween(); readonly System.Windows.Forms.Timer fade = new System.Windows.Forms.Timer { Interval = 15 }; bool homeOn;
+		void Shown_() { homeOn = true; if (home != null && !siteOn) home.Visible = true; Tell(M("show")); FocusWeb(); }
+		protected override void OnPaint(PaintEventArgs e) {
+			base.OnPaint(e); if (homeOn || splash.V <= 0 || Logo == null) return; float s = S(72) * (.9f + .1f * splash.V); var r = new RectangleF((ClientSize.Width - s) / 2, BarPx + (ClientSize.Height - BarPx - s) / 2 - S(20), s, s);
+			using (var a = new System.Drawing.Imaging.ImageAttributes()) { a.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = splash.V }); e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(Logo, new[] { r.Location, new PointF(r.Right, r.Y), new PointF(r.X, r.Bottom) }, new RectangleF(0, 0, Logo.Width, Logo.Height), GraphicsUnit.Pixel, a); }
+		}
+		void Settle() { if (home != null) home.Visible = !siteOn && homeOn; if (site != null) site.Visible = siteOn; FocusWeb(); if (siteOn) PollBar(); } // 看不见的那个停下来，不占电脑
 
 		// 顶栏颜色跟着网页给的（meta theme-color），跟安卓状态栏一个办法
 		const string BarJs = "(function(){try{var m=[].slice.call(document.querySelectorAll('meta[name=theme-color]')).filter(function(x){return !x.media||matchMedia(x.media).matches});return m.length?m[m.length-1].getAttribute('content'):''}catch(e){return ''}})()";
@@ -186,9 +194,9 @@ namespace RouterPanel {
 		}
 		async void Rebuild(string url) {
 			foreach (var v in new[] { home, site }) if (v != null) { Controls.Remove(v); v.Dispose(); }
-			home = site = null; siteTask = null; homeReady = siteOn = false; pos.Set(0); Nav(false); SetTitle(App.Name, true); Web.Reset(); await Init(); if (url != null) Go_(url);
+			home = site = null; siteTask = null; homeReady = siteOn = homeOn = false; splash.Set(1); pos.Set(0); Invalidate(); Nav(false); SetTitle(App.Name, true); Web.Reset(); await Init(); if (url != null) Go_(url);
 		}
-		protected override void Dispose(bool d) { if (d) { barPoll.Dispose(); idle.Dispose(); slide.Dispose(); } base.Dispose(d); }
+		protected override void Dispose(bool d) { if (d) { barPoll.Dispose(); fade.Dispose(); idle.Dispose(); slide.Dispose(); } base.Dispose(d); }
 	}
 
 	// 面板里开的新窗口（远程页面、官网的条款这类）

@@ -53,7 +53,7 @@ namespace RouterPanel {
 			if (barTo.ToArgb() == c.ToArgb()) return;
 			barFrom = BarColor; barTo = c; barMix.Set(0); barMix.Run(1, 250); BackColor = c; if (IsHandleCreated) { Dwm(Handle, 20, Theme.IsDark(c) ? 1 : 0); Go(); }
 		}
-		public Image Logo { set { logo = value; } }
+		public Image Logo { get => logo; set { logo = value; } }
 
 		/* ---------- 摆放 ---------- */
 		protected virtual void Place() {

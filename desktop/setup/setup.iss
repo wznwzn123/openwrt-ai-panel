@@ -148,8 +148,9 @@ end;
 function Card(T, M: String; Ask: Boolean): Boolean;
 var F: TSetupForm; C: TPanel; L, D: TNewStaticText; B: TNewButton;
 begin
-  F := CreateCustomForm(ScaleX(380), ScaleY(158), False, False); 
+  F := CreateCustomForm(380, 158, False, False);
   try
+    F.ClientWidth := ScaleX(380); F.ClientHeight := ScaleY(158);
     F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
     L := TNewStaticText.Create(F); L.Parent := C; L.Font.Name := 'Microsoft YaHei UI'; L.Font.Size := 13; L.Font.Style := [fsBold]; L.Font.Color := $1C1511; L.Caption := T; L.Left := ScaleX(26); L.Top := ScaleY(24);
     D := TNewStaticText.Create(F); D.Parent := C; D.Font.Name := 'Microsoft YaHei UI'; D.Font.Size := 10; D.Font.Color := $80726B; D.Caption := M; D.Left := ScaleX(26); D.Top := ScaleY(56);

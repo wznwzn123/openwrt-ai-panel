@@ -24,7 +24,9 @@ export const browsers = () => { let t = ''; try { t = execFileSync('powershell',
 export const closeBrowsers = () => { try { execFileSync('taskkill', ['/F', '/IM', 'msedge.exe', '/T'], { stdio: 'ignore' }); } catch (e) {} };
 export const done = async () => { const n = R.filter((x) => !x).length; console.log(`\n过 ${R.length - n}，没过 ${n}`); hand.stdin.end(); setTimeout(() => process.exit(n ? 1 : 0), 300); };
 // 把机器自己的窗口都收起来，桌面图标藏掉，截图干净
-export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', '(New-Object -ComObject Shell.Application).MinimizeAll()']); } catch (e) {} };
+export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process | Where-Object { $_.MainWindowTitle -eq 'System Properties' } | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll()"]); } catch (e) {} };
+// 清掉程序存的东西；网页程序退得慢，多试几次
+export const wipe = async () => { try { execFileSync('taskkill', ['/F', '/T', '/IM', 'OpenWrt AI Panel.exe'], { stdio: 'ignore' }); } catch (e) {} await until(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); return true; } catch (e) { return false; } }, 20000); };
 // 官网和测试网站那边看到过哪个请求（真的浏览器打开的不带 PC 标记）
 const LOG = []; export const peek = async () => { LOG.push(...(await get('/__t?log=1')).j); return LOG.slice(); };
 export const seen = async (re, ms = 15000) => { const r = await until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms); if (!r) { console.log('  没看到', String(re), JSON.stringify(LOG.filter((x) => !/cgi-bin|\/api\//.test(x)).slice(-12)), '浏览器', browsers().slice(0, 300)); LOG.length = 0; } return r; };

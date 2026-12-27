@@ -1,6 +1,6 @@
 // 第 2 步：设置、开机自动启动、第一次点 ×、托盘每一项、退出、记住窗口位置。node win/t2.mjs
-import { Pc, W, win, ok, until, get, click, shot, tidy, trayIcon, reg, done, DATA, EXE } from './kit.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
-await win('res', 1440, 900); tidy(); fs.rmSync(DATA, { recursive: true, force: true }); const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', APV = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run', N = 'OpenWrt AI Panel';
+import { Pc, W, win, ok, until, get, click, shot, tidy, wipe, trayIcon, reg, done, DATA, EXE } from './kit.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
+await win('res', 1440, 900); tidy(); await wipe(); const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', APV = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run', N = 'OpenWrt AI Panel';
 let pc = await Pc.start(), h = await pc.home(), w; await until(() => h.locator('[data-a=set]').isVisible()); await W(600);
 /* —— 设置 —— */
 await h.click('[data-a=set]'); await W(700); w = await pc.main(); await shot('20-设置', w); const auto = () => h.getAttribute('[data-auto]', 'aria-checked'), cl = () => h.$$eval('[data-c]', (L) => L.filter((x) => x.classList.contains('on')).map((x) => x.textContent.trim()).join());
