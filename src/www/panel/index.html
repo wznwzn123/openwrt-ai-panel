@@ -1565,7 +1565,27 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
 .lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
 .lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
-.kmr{text-align:left;padding:13px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text)}.kmr .kmt b{display:block;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.kmr .kmb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.kmno{text-align:center;padding:26px 0 18px}
+/* 首页和 AI 对话的待办，叠成一摞（42-ktodo.js；演示 design/todo-1227/ 的 B） */
+.tdb{transition:height .42s cubic-bezier(.3,1,.3,1)}.tds{position:relative;isolation:isolate;margin-bottom:12px;transform-origin:50% 0;text-align:left}
+.tdc{--c:var(--brand);--cs:var(--soft);position:absolute;left:0;right:0;top:0;overflow:hidden;border-radius:18px;background:var(--card);box-shadow:var(--shadow);color:var(--text);transform-origin:50% 100%;-webkit-clip-path:inset(-40px);clip-path:inset(-40px);transition:transform .5s cubic-bezier(.3,1.35,.5,1),opacity .3s,height .42s cubic-bezier(.3,1,.3,1),clip-path .42s cubic-bezier(.3,1,.3,1),-webkit-clip-path .42s cubic-bezier(.3,1,.3,1)}
+.tdc[data-c=r]{--c:var(--dangert);--cs:var(--dsoft)}.tdc[data-c=w]{--c:var(--warnt);--cs:var(--wsoft)}.tdc[data-c=g]{--c:var(--okt);--cs:var(--oksoft)}
+.tdc::before{content:"";position:absolute;inset:0;background:radial-gradient(130px 92px at 34px 32px,var(--cs),transparent);pointer-events:none;transition:opacity .3s}
+.tdc::after{content:"";position:absolute;inset:0;background:var(--text);opacity:calc(var(--n,0) * .05);pointer-events:none;transition:opacity .3s}
+/* 叠在后面的只露底边那一条（毛玻璃主题的卡片是半透明的，不剪掉会透出来） */
+.tdc.back{-webkit-clip-path:inset(calc(100% - 11px) -4px -2px -4px);clip-path:inset(calc(100% - 11px) -4px -2px -4px)}.tdc.back::before{opacity:0}.tdc.deep{opacity:0}
+.tdin{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:13px 12px 13px 14px;transition:opacity .25s .15s,visibility 0s}.tdc.back .tdin{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.tds.many .tdc{cursor:pointer}.tds.nt .tdc,.tds.nt .tdin,.tds.nt .tdc::after,.tds.nt .tdc::before{transition:none}/* 收走的先淡掉，后面那张的字再出来，两张的字不叠在一起 */.tdc.bye{pointer-events:none;transition:transform .42s cubic-bezier(.3,.6,.3,1),opacity .17s}
+.tdi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--c);background:var(--cs)}.tdi svg{width:21px;height:21px}
+.tdc.pen .tdi :is(path,circle,rect){stroke-dasharray:1;animation:tdPen .75s cubic-bezier(.3,1,.3,1) .18s backwards}@keyframes tdPen{from{stroke-dashoffset:1}}
+.kmr .kmt b{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:1px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-wrap:pretty}
+.kmr .kmb{display:flex;align-items:center;gap:2px}.kmr .kmb .btn{min-width:58px;position:relative}.kmr .kmb .btn::after,.tdx::after{content:"";position:absolute;inset:-7px 0}.tdx::after{inset:-6px}
+.tdx{position:relative;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:transform .3s var(--bnc,ease),background-color .2s}.tdx svg{width:15px;height:15px}.tdx:active{transform:scale(.88);background:var(--fill)}.tdx span{position:absolute;inset:0;opacity:0;font-size:10px;line-height:32px;pointer-events:none}
+/* 两个按钮、说明多行的，还有 320 宽的手机：按钮放下面，忽略留在右上角 */
+.tdc.tall .tdin{align-items:start}.tdc.tall .kmt{grid-column:2/4;align-self:center}.tdc.tall .kmb{grid-column:2/4;margin-top:11px;gap:8px}.tdc.tall .tdx{position:absolute;right:10px;top:12px}.tdc.tall.hasx .kmt{padding-right:30px}
+.kmr .tdok{background:var(--ok)!important;color:#fff!important}.tdok svg{width:17px;height:17px;display:block;margin:-1px auto}.tdok path{stroke-dasharray:1;animation:tdPen .4s cubic-bezier(.3,1,.3,1) backwards}
+.tdm{position:absolute;z-index:10;left:0;right:0;bottom:-4px;height:14px;padding:0;border:0;background:none;cursor:pointer;border-radius:0 0 18px 18px}.tdm[hidden]{display:none}.tdm:focus-visible{outline:2px solid var(--brand);outline-offset:-1px}
+@media(max-width:350px){.tdin{align-items:start}.tdc .kmt{grid-column:2/4;align-self:center}.tdc .kmb{grid-column:2/4;margin-top:11px;gap:8px}.tdc .tdx{position:absolute;right:10px;top:12px}.tdc.hasx .kmt{padding-right:30px}}
+.kmno{text-align:center;padding:26px 0 18px}
 .kytkb:empty{display:none}.kytk{position:relative;overflow:hidden;transition:transform .2s var(--spring);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.kytk .ell{flex:1;min-width:0}.kytk .muted{font-size:13px;flex:none}.kytk:active{transform:scale(.985)}.axmr{display:block;margin:12px auto 0}
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
 /* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */
@@ -14033,7 +14053,7 @@ function axDraw(full) {
 	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; AX.hk = null; }
 	// 空的：先给几个能直接点的
 	if (!AX.cid && !AX.l.length && !KY.l.length) {
-		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kyHome(); }
+		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kmDraw(); kyHome(); }
 	} else { const hi = box.querySelector('.axhi'); if (hi) hi.remove(); }
 	const lost = cur.lost ? '重刷固件后需要重新输入 Key' : '';
 	// かぐや 自己做的那几条：整页重画时按原来的先后放回去（平时是直接接在后面的）
@@ -15943,14 +15963,14 @@ async function kyTodo() {
 	const n = ev.find((e) => e.t > now - 86400 && e.t > seen && /新设备(?:连上|已连接)/.test(e.msg || ''));
 	if (n) out.push({ t: '新设备已连接', s: (String(n.detail || n.msg).split('\n')[0].slice(0, 40) + ' ' + hm(n.t * 1000)).trim(), b: '查看', f: () => { store.set('rp_kysn', String(n.t)); go('dev'); } });
 	try { await ntCheck(); const all = ntItems(), l = ntPending(all, ntMerge(all), ntSeenT()); for (const x of l) if (x.ic === 'sys' || x.ic === 'upd') out.push({ t: x.title, s: ntFirst(x.body), b: '查看', f: () => go('notice') }); } catch (e) {}
-	const bad = ev.filter((e) => e.t > now - 43200 && e.lvl === 'err' && /^(?:wan|net)$/.test(e.kind || '')); if (bad.length > 1 && !out.length) out.push({ t: '今天断网 ' + bad.length + ' 次网', s: '最近一次 ' + hm(bad[0].t * 1000), b: '查看', f: () => go('wd') });
+	const bad = ev.filter((e) => e.t > now - 43200 && e.lvl === 'err' && /^(?:wan|net)$/.test(e.kind || '')); if (bad.length > 1 && !out.length) out.push({ t: '今天断网 ' + bad.length + ' 次', s: '最近一次 ' + hm(bad[0].t * 1000), b: '查看', f: () => go('wd') });
 	return out;
 }
 const KY_Q = [['who', '谁在用流量', '<path d="M5 19V11M12 19V5M19 19v-6"/>'], ['speed', '测试网速', '<path d="M4 15a8 8 0 0 1 16 0M12 15l4-4"/>'], ['best', '切换到最快的节点', '<path d="M4 8h13l-3-3M20 16H7l3 3"/>'], ['pause', '', '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M10 10v4M14 10v4"/>'], ['slow', '网速为什么慢', '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'], ['guestpw', '访客密码', '<path d="M4 10a12 12 0 0 1 16 0M7.5 13.5a7 7 0 0 1 9 0M12 18h.01"/>'], ['ledoff', '关闭指示灯', '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z"/>'], ['devs', '有几台设备在线', '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'], ['traf', '今天用了多少流量', '<path d="M4 7h16M4 12h10M4 17h6"/>'], ['stat', '网络正常吗', '<path d="M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/>']];
 function kyHomeH() {
 	const cl = (pxAct() || {}).kind === 'clash', d = KY.devs.find((x) => devKind(x) === 'tablet') || KY.devs.find((x) => /^(?:console|tv)$/.test(devKind(x)));
 	const q = KY_Q.filter((x) => kyCan(x[0]) && (x[0] !== 'best' || cl)).map((x) => [x[0] === 'pause' ? (d ? '暂停 ' + (d.name || d.ip) : '') : x[1], x[2]]).filter((x) => x[0]).slice(0, 6);
-	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div id="kmAic">${kmRowH()}</div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
+	return `<button type="button" class="kyface" data-kys="set" aria-label="かぐや 设置">${kyAv('l')}</button><h2>かぐや</h2><p class="kysub" id="kySub">${esc(KY.sub || '')}</p><div id="kyTodo">${KY.todo ? kyTodoH() : ''}</div><div id="kmAic"></div><div class="kytkb">${tkHomeH()}</div><div class="axqs kyqs">${q.map(([t, i]) => `<button type="button" class="axq" data-ax="q" data-axt="${esc(t)}">${axSvg(i)}<span class="ell">${esc(t)}</span></button>`).join('')}</div>`;
 }
 const kyTodoH = () => (KY.todo || []).slice(0, 1).map((x) => `<div class="kytodo"><div><b>${esc(x.t)}</b>${x.s ? `<span class="ell">${esc(x.s)}</span>` : ''}</div>${kyBt(x.b, x.f)}</div>`).join('');
 async function kyHome() { // 那行状态、要处理的事：先显示上次的，读到了换上
@@ -16472,11 +16492,12 @@ async function kmLook() { // 查看：到 AI 对话里写清楚看到了什么�
 	kyCard(b, [r.p ? { t: '可能性', s: r.p + '%' } : null, ...r.s], [/^node_/.test(r.k) ? run({ i: 'best' }) : r.k === 'mem_low' ? kyPage('proc') : r.k === 'wan_flap' ? kyGo('查看断线记录', 'wd') : r.k === 'sub_exp' ? kyPage('subs') : r.mac ? ['查看设备', () => kyRun([{ i: 'devinfo', dev: [r.mac] }]), 1] : ['详细检查', () => kyRun([{ i: 'slow' }]), 1]]);
 }
 
-/* ---- 首页和 AI 对话里的那一行 ---- */
-const kmCardH = (t, s, a, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="kmb"><button type="button" class="btn sm" data-km="${a[0]}">${a[1]}</button><button type="button" class="btn sm primary" data-km="${b[0]}">${b[1]}</button></div></div>`;
-const kmChkH = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? '' : kmCardH(r.t, ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : ''), ['ig', '忽略'], ['look', '查看']); };
-const kmRowH = () => koRowH() + kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
-function kmDraw() { [['kmHome', () => koRowH(1) + kmChkH()], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
+/* ---- 首页和 AI 对话里的待办（叠在一起，42-ktodo.js） ---- */
+const KM_CC = { node: 'r', flap: 'r', mem: 'w', sub: 'w', up: 'w' };
+const kmChkT = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? [] : [{ id: 'chk-' + r.g, i: r.g, c: KM_CC[r.g] || 'w', t: r.t, s: [ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : '')], b: [['km', 'look', '查看', 1]], x: ['km', 'ig'] }]; };
+const kmTipT = () => (KM.tip ? [{ id: 'tip-' + KM.tip.id, i: 'tip', c: 'b', t: KM.tip.t, s: [KM.tip.s], b: [['km', 'tip', KM.tip.y, 1], ['km', 'no', '不再提示']] }] : []);
+// 等确认的、刚做完的最前，然后是检查出来的问题，其他照先后
+function kmDraw() { const mix = (l) => [...l.filter((x) => x.top), ...kmChkT(), ...l.filter((x) => !x.top)]; tdDraw('kmHome', mix(koTodo(1))); tdDraw('kmAic', mix(koTodo()).concat(kmTipT())); }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-km]'); if (!b) return; const k = b.dataset.km, t = KM.tip;
 	if (k === 'look') return void kmLook().catch(handleErr); if (k === 'ig' && KM.r) { const g = KM.r.g; KM.r = null; store.del(KM_CK); return kmDo('ig', 'chk:' + g, kmNow()); }
@@ -16779,6 +16800,90 @@ async function tkClear() {
 	const r = await P('talk_clear', { all: true }, 60000); KY.l = []; KY.did = []; TK.p = []; TK.s = Math.max(TK.s, r.cs || 0); if (AX.d) AX.d.hist = []; tkSave(); axNew(); axHead(); return r;
 }
 document.addEventListener('visibilitychange', () => { if (page !== 'aic' || !token) return; if (document.hidden) { if (tkGrab()) tkSync(); } else tkLater(1500); });
+/* ---------- 7.1.1 首页待办叠在一起（用户 12/27 选 B，演示 design/todo-1227/）----------
+   首页 #kmHome 和 AI 对话 #kmAic 共用。几件待办叠成一摞，最要紧的在最前，后面的露出一条边；点空白处散开，再点收起；处理完往左收走，后面的补上来。
+   tdDraw(放哪, [{ id, i 图标, c 颜色 b 蓝 r 红 w 橙 g 绿, t 标题, s: [一行行说明], b: [[data-ko 或 data-km, 值, 字, 是不是主按钮]], x: 忽略那个, tall: 按钮放下面 }])
+   同一件（id 一样）只换变了的字，不重新进场。位置靠量高度算（绝对定位），离开这一页时量不到，回来由 ResizeObserver 再摆一次 */
+const TD = {}, TD_E = 'cubic-bezier(.3,1.35,.5,1)', TD_P = ' pathLength="1"';
+const tdSvg = (p, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TD_I = {
+	clock: `<circle cx="12" cy="12" r="8.4"${TD_P}/><path d="M12 7.2V12l3.2 2.1"${TD_P}/>`,
+	cloud: `<path d="M7.4 18.4a4.3 4.3 0 0 1-.5-8.5 5.6 5.6 0 0 1 10.9 1 3.8 3.8 0 0 1-.6 7.5z"${TD_P}/>`,
+	done: `<circle cx="12" cy="12" r="8.4"${TD_P}/><path d="M8.2 12.3l2.6 2.6 5-5.4"${TD_P}/>`,
+	fail: `<circle cx="12" cy="12" r="8.4"${TD_P}/><path d="M12 7.6v5.2M12 16.2v.1"${TD_P}/>`,
+	find: `<circle cx="10.8" cy="10.8" r="6.4"${TD_P}/><path d="M15.6 15.6l4.4 4.4"${TD_P}/>`,
+	node: `<circle cx="12" cy="12" r="8.4"${TD_P}/><path d="M3.8 12h16.4M12 3.6c2.6 2.4 3.7 5.2 3.7 8.4s-1.1 6-3.7 8.4c-2.6-2.4-3.7-5.2-3.7-8.4s1.1-6 3.7-8.4z"${TD_P}/>`,
+	flap: `<path d="M3.4 12.6h4l2.6-7 4.2 13 2.6-6h3.8"${TD_P}/>`,
+	sub: `<rect x="4.4" y="5.6" width="15.2" height="14" rx="3"${TD_P}/><path d="M4.6 10.2h14.8M8.6 3.6v3.6M15.4 3.6v3.6"${TD_P}/>`,
+	mem: `<rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.4"${TD_P}/><path d="M9.5 3.4v2.8M14.5 3.4v2.8M9.5 17.8v2.8M14.5 17.8v2.8M3.4 9.5h2.8M3.4 14.5h2.8M17.8 9.5h2.8M17.8 14.5h2.8"${TD_P}/>`,
+	up: `<path d="M12 19.4V5.2M5.8 11.2L12 5l6.2 6.2"${TD_P}/>`,
+	tip: `<path d="M8.6 15.4a5.9 5.9 0 1 1 6.8 0c-.6.5-.9 1.1-.9 1.8h-5c0-.7-.3-1.3-.9-1.8z"${TD_P}/><path d="M10.2 20.2h3.6"${TD_P}/>`
+};
+const TD_X = tdSvg('<path d="M6 6l12 12M18 6L6 18"/>', 2.2), TD_OK = tdSvg(`<path d="M5.5 12.6l4.2 4.2 8.8-9.2"${TD_P}/>`, 2.8);
+const tdTx = (x) => `<b>${esc(x.t)}</b>${x.s.map((y) => `<span>${esc(y)}</span>`).join('')}`;
+const tdBt = (x) => x.b.map(([a, v, t, p]) => `<button type="button" class="btn sm${p ? ' primary' : ''}" data-${a}="${v}">${t}</button>`).join('') + (x.x ? `<button type="button" class="tdx" data-${x.x[0]}="${x.x[1]}">${TD_X}<span>忽略</span></button>` : '');
+const tdRows = (w) => [...w.children].filter((e) => e.classList.contains('tdc') && !e.classList.contains('bye'));
+// 摆位置。quick：直接到位，不走过渡（第一次摆、转屏、回到这一页）
+function tdPlace(box, quick) {
+	const w = box && box.firstElementChild, S = box && TD[box.id]; if (!w || !w.offsetParent) return;
+	const L = tdRows(w), n = L.length, open = S.open && n > 1; if (quick) { w.classList.add('nt'); box.style.transition = 'none'; }
+	const H = L.map((e) => e.firstElementChild.offsetHeight), more = Math.min(n - 1, 2) * 8; let y = 0;
+	L.forEach((e, i) => {
+		const back = !open && i > 0;
+		e.style.zIndex = 9 - Math.min(i, 8); e.classList.toggle('back', back); e.classList.toggle('deep', back && i > 2);
+		e.style.setProperty('--n', back ? Math.min(i, 2) : 0);
+		e.style.height = (open ? H[i] : H[0]) + 'px'; e.style.transform = open ? `translateY(${y}px)` : `translateY(${Math.min(i, 2) * 8}px) scale(${1 - Math.min(i, 2) * .05})`;
+		y += H[i] + 8;
+	});
+	w.classList.toggle('many', n > 1); w.classList.toggle('open', open);
+	const m = w.querySelector('.tdm'); m.hidden = n < 2; m.setAttribute('aria-expanded', open); m.setAttribute('aria-label', open ? '收起' : '还有 ' + (n - 1) + ' 件');
+	const all = n ? (open ? y - 8 : H[0] + more) : 0; w.style.height = all + 'px'; box.style.height = all ? all + (parseFloat(getComputedStyle(w).marginBottom) || 0) + 'px' : '0px';
+	S.w = box.offsetWidth; S.set = 1;
+	if (quick) { void w.offsetHeight; w.classList.remove('nt'); box.style.transition = ''; }
+}
+function tdDraw(id, L) {
+	const box = $(id), S = TD[id] || (TD[id] = { open: false, ids: [], hold: 0, w: 0, set: 0 }); if (!box || S.hold) return; // 按钮正在转圈、画勾：做完 tdRun 会再画一次
+	let w = box.firstElementChild; if (!w && !L.length) { S.ids = []; return; }
+	const fresh = !w; // 这一块刚建出来（换页、AI 对话重画）
+	if (fresh) {
+		w = document.createElement('div'); w.className = 'tds'; w.setAttribute('data-nomx', ''); w.innerHTML = '<button type="button" class="tdm" hidden></button>'; box.classList.add('tdb'); box.style.height = '0px'; box.appendChild(w); void box.offsetHeight; S.set = 0; // 先定住 0，不然高度没有起点，下面的卡片会一下子跳下去
+		if (window.ResizeObserver) new ResizeObserver(() => { if (box.isConnected && box.offsetWidth && (box.offsetWidth !== S.w || !S.set)) tdPlace(box, true); }).observe(box); else { addEventListener('resize', () => tdPlace(box, true)); setInterval(() => { if (!S.set) tdPlace(box, true); }, 800); }
+	}
+	const was = S.ids, seen = w.offsetParent && !RM() && w.animate, old = new Map(tdRows(w).map((e) => [e.dataset.id, e])), neu = [];
+	L.forEach((x, i) => {
+		let e = old.get(x.id); const k = JSON.stringify([x.t, x.s]), kb = tdBt(x), tall = !!x.tall || x.b.length > 1 || (x.b.length > 0 && x.s.length > 1);
+		if (e) old.delete(x.id);
+		else {
+			e = document.createElement('div'); e.className = 'tdc kmr'; e.dataset.id = x.id; e.innerHTML = `<div class="tdin"><div class="tdi">${tdSvg(TD_I[x.i])}</div><div class="kmt">${tdTx(x)}</div><div class="kmb">${kb}</div></div>`; e._k = k; e._b = kb; if (!was.includes(x.id)) { neu.push(e); e.classList.add('pen'); }
+		}
+		e.dataset.c = x.c; e.classList.toggle('tall', tall); e.classList.toggle('hasx', !!x.x);
+		if (e._k !== k) { const t = e.querySelector('.kmt'); e._k = k; t.innerHTML = tdTx(x); if (seen) t.animate([{ opacity: .2 }, { opacity: 1 }], 250); }
+		if (e._b !== kb) { e._b = kb; e.querySelector('.kmb').innerHTML = kb; }
+		const at = tdRows(w)[i]; if (at !== e) w.insertBefore(e, at || w.querySelector('.tdm'));
+	});
+	// 没了的往左收走
+	old.forEach((e) => { e.classList.add('bye'); if (!seen) return e.remove(); e.style.zIndex = 10; e.style.opacity = 0; e.style.transform += ' translateX(-56px)'; setTimeout(() => e.remove(), 440); });
+	if (L.length < 2) S.open = false; S.ids = L.map((x) => x.id);
+	const first = !was.length || fresh; tdPlace(box, first && !neu.length);
+	if (!L.length) setTimeout(() => { if (!S.ids.length && box.firstElementChild === w) w.remove(); }, seen ? 460 : 0);
+	if (!seen || !neu.length) return;
+	// 进场：整摞从上面落下来（下面的卡片先让开 0.17 秒，两边的字不叠在一起）；已经有的时候只落新来的那张
+	const go = (e, a, z) => e.animate([{ opacity: 0, transform: a }, { opacity: 1, transform: z }], { duration: 560, delay: first || S.open ? 170 : 0, easing: TD_E, fill: 'backwards' });
+	if (first) go(w, 'translateY(-22px) scale(.95)', 'none'); else neu.forEach((e) => { if (!e.classList.contains('back')) go(e, e.style.transform + ' translateY(-22px) scale(.95)', e.style.transform); });
+}
+// 点空白处：散开、收起。按钮照旧由 data-ko、data-km 那两处管
+document.addEventListener('click', (e) => {
+	const w = e.target.closest('.tds.many'); if (!w || (e.target.closest('button,a') && !e.target.closest('.tdm'))) return;
+	const box = w.parentElement, S = TD[box.id]; if (!S) return; S.open = !S.open;
+	if (S.open) tdRows(w).slice(1).forEach((x) => { x.classList.remove('pen'); void x.offsetWidth; x.classList.add('pen'); }); // 后面那几张露出来时图标也一笔画出
+	tdPlace(box);
+});
+// 点了按钮：转圈，做成了主按钮画一个勾再收走；这段时间那一摞不重画。没做成照旧弹原因、按钮变回来
+const tdRun = (b, fn, tick) => busy(b, async () => {
+	const box = b.closest('.tdb'), S = box && TD[box.id], put = (h, c) => { if (!b.isConnected) return; const n = b.cloneNode(false); n.style.width = b.offsetWidth + 'px'; n.removeAttribute('data-ko'); n.removeAttribute('data-km'); n.innerHTML = h; if (c) n.classList.add(c); b.replaceWith(n); }; // 换成替身：busy 收尾会把字放回原来那个按钮
+	if (S) S.hold++;
+	try { const r = await fn(); if (tick && b.isConnected && !RM()) { put(TD_OK, 'tdok'); await new Promise((ok) => setTimeout(ok, 640)); } else put(b.innerHTML); return r; } finally { if (S) S.hold--; kmDraw(); }
+});
 /* ---------------- 7.1.1 第 34 项：常填的在对话里弹表单，保存完かぐや接话（用户 12/26 18:1x 看过字表定）----------------
  * 修改 Wi-Fi、访客 Wi-Fi 密码、设置分流、上网计划、定时重启、定时关 Wi-Fi。话里说过的先填好，都要点「保存」才改
  * 表单锁住：点外面、往下拖都不关；取消以后给「继续填写」；失败写原因，给「修改」「重试」
@@ -17546,24 +17651,23 @@ async function koUndo(ids, b) {
 	const r = await P('off_undo', { ids }, 60000), bad = r.r.filter((x) => x.st !== '已撤销'); KO.r = r; koGot(); koSnapSoon(); kyLoad(true); if (!bad.length) toast('已撤销'); else toast(bad[0].st === '已被修改' ? '撤销失败 设置已被修改' : bad[0].st, true); if (b) document.querySelectorAll('#axList .kycd [data-ky]').forEach((e) => { if (/^(?:全部)?撤销$/.test(e.textContent) && b.contains(e)) e.closest('.kybs').remove(); });
 }
 
-/* ---- 首页和 AI 对话里的那一行 ---- */
+/* ---- 首页和 AI 对话里的待办 ---- */
 const koSeenT = () => +store.get('rp_offs') || 0, koSeen = (l) => { const t = Math.max(koSeenT(), ...l.map((x) => x.t || 0)); store.set('rp_offs', String(t)); };
-const koBtn = (k, t, p) => `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ko="${k}">${t}</button>`, koRow = (t, s, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b>${s.map((x) => `<span>${esc(x)}</span>`).join('')}</div><div class="kmb">${b}</div></div>`;
 const KO_N = 10, koWait = () => ((KO.r && KO.r.wait) || []).slice(0, KO_N), koNew = () => ((KO.r && KO.r.done) || []).filter((x) => x.t > koSeenT()); // 点「执行」只做写出来的这几件
-function koRowH(home) {
-	const p = KO.l.filter((x) => !x.done), w = koWait(), d = koNew(), n = d.filter((x) => x.st === '已执行').length, un = d.filter((x) => x.un); let h = '';
+function koTodo(home) { // 给 42-ktodo.js 的几件，等确认的排最前，刚做完的紧跟着（点了执行，结果和撤销就在最前面）
+	const p = KO.l.filter((x) => !x.done), w = koWait(), d = koNew(), n = d.filter((x) => x.st === '已执行').length, un = d.filter((x) => x.un), f = koHalf(), L = [];
+	if (w.length) L.push({ id: 'ko-w', top: 1, i: 'clock', c: 'b', t: '执行离线时的 ' + w.length + ' 项操作', s: [KO.r.when, ...w.map((x) => x.s + (x.why === 'chg' ? ' 已被修改' : ''))].filter(Boolean), b: [['ko', 'yes', '执行', 1], ['ko', 'no', '不执行']] });
+	if (d.length) L.push({ id: 'ko-d', top: 1, tall: un.length, i: n ? 'done' : 'fail', c: n ? 'g' : 'w', t: n ? '已执行 ' + n + ' 项离线操作' : '离线操作未执行', s: d.slice(0, KO_N).map((x) => x.s + ' ' + koSt(x)), b: un.length ? [['ko', 'undo', un.length > 1 ? '全部撤销' : '撤销', 1]] : [], x: ['ko', 'ok'] });
 	// 还没执行的：首页一直看得到、能取消；对话里有那张卡就不重复（刷新以后卡没了，出这一行）
-	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) h += koRow('路由器离线 恢复后执行', p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koWhen(p[0])] : ['需保持面板打开']), koBtn('cut', '取消'));
-	if (w.length) h += koRow('执行离线时的 ' + w.length + ' 项操作', [KO.r.when, ...w.map((x) => x.s + (x.why === 'chg' ? ' 已被修改' : ''))].filter(Boolean), koBtn('no', '不执行') + koBtn('yes', '执行', 1));
-	if (d.length) h += koRow(n ? '已执行 ' + n + ' 项离线操作' : '离线操作未执行', d.slice(0, KO_N).map((x) => x.s + ' ' + koSt(x)), koBtn('ok', '忽略') + (un.length ? koBtn('undo', un.length > 1 ? '全部撤销' : '撤销', 1) : ''));
-	const f = koHalf(); if (f) h += koRow('上次检查未完成', ['已完成 ' + f.k.length + ' 步'], koBtn('hno', '忽略') + koBtn('hgo', '继续检查', 1)); return h;
+	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) L.push({ id: 'ko-p', i: 'cloud', c: 'b', t: '路由器离线 恢复后执行', s: p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koWhen(p[0])] : ['需保持面板打开']), b: [['ko', 'cut', '取消']] });
+	if (f) L.push({ id: 'ko-h', i: 'find', c: 'b', t: '上次检查未完成', s: ['已完成 ' + f.k.length + ' 步'], b: [['ko', 'hgo', '继续检查', 1]], x: ['ko', 'hno'] }); return L;
 }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-ko]'); if (!b) return; const k = b.dataset.ko, r = KO.r;
-	if (k === 'hno') { store.del(KO_H); return kmDraw(); } if (k === 'hgo') return void koMore().catch(handleErr); if (k === 'cut') return void busy(b, () => koCut(KO.l.filter((x) => !x.done).map((x) => x.id)).then((no) => { if (!no.length) toast('已取消'); }, () => toast('取消失败 请联网后重试', true))); if (!r) return; const w = koWait().map((x) => x.id), d = koNew();
+	if (k === 'hno') { store.del(KO_H); return kmDraw(); } if (k === 'hgo') return void koMore().catch(handleErr); if (k === 'cut') return void tdRun(b, () => koCut(KO.l.filter((x) => !x.done).map((x) => x.id)).then((no) => { if (!no.length) toast('已取消'); }, () => toast('取消失败 请联网后重试', true))); if (!r) return; const w = koWait().map((x) => x.id), d = koNew();
 	if (k === 'ok') { koSeen(d); return kmDraw(); }
-	if (k === 'undo') return void busy(b, async () => { await koUndo(d.filter((x) => x.un).map((x) => x.id)); koSeen(d); kmDraw(); });
-	busy(b, async () => { KO.r = await P('off_go', { ids: w, yes: k === 'yes' }, 90000); koGot(); koSnapSoon(); kyLoad(true); if (k !== 'yes') toast('已取消'); });
+	if (k === 'undo') return void tdRun(b, async () => { await koUndo(d.filter((x) => x.un).map((x) => x.id)); koSeen(d); }, 1);
+	tdRun(b, async () => { KO.r = await P('off_go', { ids: w, yes: k === 'yes' }, 90000); koGot(); koSnapSoon(); kyLoad(true); if (k !== 'yes') toast('已取消'); }, k === 'yes');
 });
 
 /* ---- 查找原因查到一半关了面板：2 小时内问要不要继续 ---- */
@@ -17997,7 +18101,8 @@ const lvGo = () => LVC.forEach((c) => c.go());
 /* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次（卡的手机 16 次）。
    不能一直要下一帧再自己跳过：要了就会合成一次，120 帧的手机很费电 */
 const LVL = { rq: 0, nums: new Map(), low: document.documentElement.classList.contains('lowfx') };
-function lvNext(ms) { if (!LVL.rq) LVL.rq = ms ? setTimeout(() => { LVL.rq = requestAnimationFrame(lvFrame); }, ms) : requestAnimationFrame(lvFrame); }
+function lvTick() { LVL.rq = requestAnimationFrame(lvFrame); }
+function lvNext(ms) { if (!LVL.rq) { if (ms) LVL.rq = setTimeout(lvTick, ms); else lvTick(); } }
 function lvFrame(t) {
 	LVL.rq = 0;
 	const hold = !!document.querySelector('.modal'); // 弹窗开着时不问路由器，曲线也停着

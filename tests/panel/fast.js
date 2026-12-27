@@ -25,7 +25,7 @@ const INIT = `(() => {
 	// 记下还没到点的定时器（到点时间）和还没回来的请求
 	const T = new Map(), st = window.setTimeout, ct = window.clearTimeout;
 	if (!${CLK}) window.setTimeout = function (fn, d, ...a) {
-		if (typeof fn !== 'function') return st.call(window, fn, d, ...a);
+		if (typeof fn !== 'function' || fn.name === 'lvTick') return st.call(window, fn, d, ...a); // 首页的曲线一直在走（42-live.js），不算在忙，不然每次都等满
 		const h = st.call(window, function () { T.delete(h); return fn.apply(this, a); }, d);
 		T.set(h, performance.now() + (+d || 0)); return h;
 	};
@@ -41,7 +41,7 @@ const INIT = `(() => {
 	// 用 requestAnimationFrame 一帧一帧画的（数字滚这类，不是 CSS 动画，加速不到）：还有没跑的就算在忙，等它画完
 	const R = new Set(), orf = window.requestAnimationFrame, ocf = window.cancelAnimationFrame;
 	if (!${CLK}) {
-		window.requestAnimationFrame = function (cb) { const id = orf.call(window, (t) => { R.delete(id); return cb(t); }); R.add(id); return id; };
+		window.requestAnimationFrame = function (cb) { if (cb.name === 'lvFrame') return orf.call(window, cb); const id = orf.call(window, (t) => { R.delete(id); return cb(t); }); R.add(id); return id; };
 		window.cancelAnimationFrame = function (id) { R.delete(id); return ocf.call(window, id); };
 	}
 	let fly = 0;

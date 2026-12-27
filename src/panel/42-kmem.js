@@ -164,11 +164,12 @@ async function kmLook() { // 查看：到 AI 对话里写清楚看到了什么�
 	kyCard(b, [r.p ? { t: '可能性', s: r.p + '%' } : null, ...r.s], [/^node_/.test(r.k) ? run({ i: 'best' }) : r.k === 'mem_low' ? kyPage('proc') : r.k === 'wan_flap' ? kyGo('查看断线记录', 'wd') : r.k === 'sub_exp' ? kyPage('subs') : r.mac ? ['查看设备', () => kyRun([{ i: 'devinfo', dev: [r.mac] }]), 1] : ['详细检查', () => kyRun([{ i: 'slow' }]), 1]]);
 }
 
-/* ---- 首页和 AI 对话里的那一行 ---- */
-const kmCardH = (t, s, a, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="kmb"><button type="button" class="btn sm" data-km="${a[0]}">${a[1]}</button><button type="button" class="btn sm primary" data-km="${b[0]}">${b[1]}</button></div></div>`;
-const kmChkH = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? '' : kmCardH(r.t, ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : ''), ['ig', '忽略'], ['look', '查看']); };
-const kmRowH = () => koRowH() + kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
-function kmDraw() { [['kmHome', () => koRowH(1) + kmChkH()], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
+/* ---- 首页和 AI 对话里的待办（叠在一起，42-ktodo.js） ---- */
+const KM_CC = { node: 'r', flap: 'r', mem: 'w', sub: 'w', up: 'w' };
+const kmChkT = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? [] : [{ id: 'chk-' + r.g, i: r.g, c: KM_CC[r.g] || 'w', t: r.t, s: [ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : '')], b: [['km', 'look', '查看', 1]], x: ['km', 'ig'] }]; };
+const kmTipT = () => (KM.tip ? [{ id: 'tip-' + KM.tip.id, i: 'tip', c: 'b', t: KM.tip.t, s: [KM.tip.s], b: [['km', 'tip', KM.tip.y, 1], ['km', 'no', '不再提示']] }] : []);
+// 等确认的、刚做完的最前，然后是检查出来的问题，其他照先后
+function kmDraw() { const mix = (l) => [...l.filter((x) => x.top), ...kmChkT(), ...l.filter((x) => !x.top)]; tdDraw('kmHome', mix(koTodo(1))); tdDraw('kmAic', mix(koTodo()).concat(kmTipT())); }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-km]'); if (!b) return; const k = b.dataset.km, t = KM.tip;
 	if (k === 'look') return void kmLook().catch(handleErr); if (k === 'ig' && KM.r) { const g = KM.r.g; KM.r = null; store.del(KM_CK); return kmDo('ig', 'chk:' + g, kmNow()); }

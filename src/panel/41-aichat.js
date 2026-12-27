@@ -200,7 +200,7 @@ function axDraw(full) {
 	if (full || AX.drawn > AX.l.length) { box.textContent = ''; AX.drawn = 0; AX.kyn = 0; AX.ty = null; AX.runEl = null; AX.askEl = null; AX.wait = null; AX.hk = null; }
 	// 空的：先给几个能直接点的
 	if (!AX.cid && !AX.l.length && !KY.l.length) {
-		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kyHome(); }
+		if (!box.querySelector('.axhi')) { box.innerHTML = `<div class="axhi kyhome">${kyHomeH()}</div>`; kmDraw(); kyHome(); }
 	} else { const hi = box.querySelector('.axhi'); if (hi) hi.remove(); }
 	const lost = cur.lost ? '重刷固件后需要重新输入 Key' : '';
 	// かぐや 自己做的那几条：整页重画时按原来的先后放回去（平时是直接接在后面的）

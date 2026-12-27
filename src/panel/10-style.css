@@ -1542,7 +1542,27 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lms i.mv{background:var(--soft);color:var(--brand);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
 .lms i.gone{background:none;box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through;opacity:.6}.lms i.g1{margin-top:auto}
 .lmar{color:var(--muted);flex:none}.lmar svg{width:18px;height:18px;display:block}
-.kmr{text-align:left;padding:13px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text)}.kmr .kmt b{display:block;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.kmr .kmb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.kmno{text-align:center;padding:26px 0 18px}
+/* 首页和 AI 对话的待办，叠成一摞（42-ktodo.js；演示 design/todo-1227/ 的 B） */
+.tdb{transition:height .42s cubic-bezier(.3,1,.3,1)}.tds{position:relative;isolation:isolate;margin-bottom:12px;transform-origin:50% 0;text-align:left}
+.tdc{--c:var(--brand);--cs:var(--soft);position:absolute;left:0;right:0;top:0;overflow:hidden;border-radius:18px;background:var(--card);box-shadow:var(--shadow);color:var(--text);transform-origin:50% 100%;-webkit-clip-path:inset(-40px);clip-path:inset(-40px);transition:transform .5s cubic-bezier(.3,1.35,.5,1),opacity .3s,height .42s cubic-bezier(.3,1,.3,1),clip-path .42s cubic-bezier(.3,1,.3,1),-webkit-clip-path .42s cubic-bezier(.3,1,.3,1)}
+.tdc[data-c=r]{--c:var(--dangert);--cs:var(--dsoft)}.tdc[data-c=w]{--c:var(--warnt);--cs:var(--wsoft)}.tdc[data-c=g]{--c:var(--okt);--cs:var(--oksoft)}
+.tdc::before{content:"";position:absolute;inset:0;background:radial-gradient(130px 92px at 34px 32px,var(--cs),transparent);pointer-events:none;transition:opacity .3s}
+.tdc::after{content:"";position:absolute;inset:0;background:var(--text);opacity:calc(var(--n,0) * .05);pointer-events:none;transition:opacity .3s}
+/* 叠在后面的只露底边那一条（毛玻璃主题的卡片是半透明的，不剪掉会透出来） */
+.tdc.back{-webkit-clip-path:inset(calc(100% - 11px) -4px -2px -4px);clip-path:inset(calc(100% - 11px) -4px -2px -4px)}.tdc.back::before{opacity:0}.tdc.deep{opacity:0}
+.tdin{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:13px 12px 13px 14px;transition:opacity .25s .15s,visibility 0s}.tdc.back .tdin{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.tds.many .tdc{cursor:pointer}.tds.nt .tdc,.tds.nt .tdin,.tds.nt .tdc::after,.tds.nt .tdc::before{transition:none}/* 收走的先淡掉，后面那张的字再出来，两张的字不叠在一起 */.tdc.bye{pointer-events:none;transition:transform .42s cubic-bezier(.3,.6,.3,1),opacity .17s}
+.tdi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--c);background:var(--cs)}.tdi svg{width:21px;height:21px}
+.tdc.pen .tdi :is(path,circle,rect){stroke-dasharray:1;animation:tdPen .75s cubic-bezier(.3,1,.3,1) .18s backwards}@keyframes tdPen{from{stroke-dashoffset:1}}
+.kmr .kmt b{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.kmr .kmt span{display:block;margin-top:1px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-wrap:pretty}
+.kmr .kmb{display:flex;align-items:center;gap:2px}.kmr .kmb .btn{min-width:58px;position:relative}.kmr .kmb .btn::after,.tdx::after{content:"";position:absolute;inset:-7px 0}.tdx::after{inset:-6px}
+.tdx{position:relative;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:transform .3s var(--bnc,ease),background-color .2s}.tdx svg{width:15px;height:15px}.tdx:active{transform:scale(.88);background:var(--fill)}.tdx span{position:absolute;inset:0;opacity:0;font-size:10px;line-height:32px;pointer-events:none}
+/* 两个按钮、说明多行的，还有 320 宽的手机：按钮放下面，忽略留在右上角 */
+.tdc.tall .tdin{align-items:start}.tdc.tall .kmt{grid-column:2/4;align-self:center}.tdc.tall .kmb{grid-column:2/4;margin-top:11px;gap:8px}.tdc.tall .tdx{position:absolute;right:10px;top:12px}.tdc.tall.hasx .kmt{padding-right:30px}
+.kmr .tdok{background:var(--ok)!important;color:#fff!important}.tdok svg{width:17px;height:17px;display:block;margin:-1px auto}.tdok path{stroke-dasharray:1;animation:tdPen .4s cubic-bezier(.3,1,.3,1) backwards}
+.tdm{position:absolute;z-index:10;left:0;right:0;bottom:-4px;height:14px;padding:0;border:0;background:none;cursor:pointer;border-radius:0 0 18px 18px}.tdm[hidden]{display:none}.tdm:focus-visible{outline:2px solid var(--brand);outline-offset:-1px}
+@media(max-width:350px){.tdin{align-items:start}.tdc .kmt{grid-column:2/4;align-self:center}.tdc .kmb{grid-column:2/4;margin-top:11px;gap:8px}.tdc .tdx{position:absolute;right:10px;top:12px}.tdc.hasx .kmt{padding-right:30px}}
+.kmno{text-align:center;padding:26px 0 18px}
 .kytkb:empty{display:none}.kytk{position:relative;overflow:hidden;transition:transform .2s var(--spring);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow);color:var(--text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.kytk .ell{flex:1;min-width:0}.kytk .muted{font-size:13px;flex:none}.kytk:active{transform:scale(.985)}.axmr{display:block;margin:12px auto 0}
 .kycd.off .lmp{opacity:.45;transition:opacity .25s}
 /* 6.7 第 33 项：添加订阅的表单（42-kysub.js） */

@@ -153,24 +153,23 @@ async function koUndo(ids, b) {
 	const r = await P('off_undo', { ids }, 60000), bad = r.r.filter((x) => x.st !== '已撤销'); KO.r = r; koGot(); koSnapSoon(); kyLoad(true); if (!bad.length) toast('已撤销'); else toast(bad[0].st === '已被修改' ? '撤销失败 设置已被修改' : bad[0].st, true); if (b) document.querySelectorAll('#axList .kycd [data-ky]').forEach((e) => { if (/^(?:全部)?撤销$/.test(e.textContent) && b.contains(e)) e.closest('.kybs').remove(); });
 }
 
-/* ---- 首页和 AI 对话里的那一行 ---- */
+/* ---- 首页和 AI 对话里的待办 ---- */
 const koSeenT = () => +store.get('rp_offs') || 0, koSeen = (l) => { const t = Math.max(koSeenT(), ...l.map((x) => x.t || 0)); store.set('rp_offs', String(t)); };
-const koBtn = (k, t, p) => `<button type="button" class="btn sm${p ? ' primary' : ''}" data-ko="${k}">${t}</button>`, koRow = (t, s, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b>${s.map((x) => `<span>${esc(x)}</span>`).join('')}</div><div class="kmb">${b}</div></div>`;
 const KO_N = 10, koWait = () => ((KO.r && KO.r.wait) || []).slice(0, KO_N), koNew = () => ((KO.r && KO.r.done) || []).filter((x) => x.t > koSeenT()); // 点「执行」只做写出来的这几件
-function koRowH(home) {
-	const p = KO.l.filter((x) => !x.done), w = koWait(), d = koNew(), n = d.filter((x) => x.st === '已执行').length, un = d.filter((x) => x.un); let h = '';
+function koTodo(home) { // 给 42-ktodo.js 的几件，等确认的排最前，刚做完的紧跟着（点了执行，结果和撤销就在最前面）
+	const p = KO.l.filter((x) => !x.done), w = koWait(), d = koNew(), n = d.filter((x) => x.st === '已执行').length, un = d.filter((x) => x.un), f = koHalf(), L = [];
+	if (w.length) L.push({ id: 'ko-w', top: 1, i: 'clock', c: 'b', t: '执行离线时的 ' + w.length + ' 项操作', s: [KO.r.when, ...w.map((x) => x.s + (x.why === 'chg' ? ' 已被修改' : ''))].filter(Boolean), b: [['ko', 'yes', '执行', 1], ['ko', 'no', '不执行']] });
+	if (d.length) L.push({ id: 'ko-d', top: 1, tall: un.length, i: n ? 'done' : 'fail', c: n ? 'g' : 'w', t: n ? '已执行 ' + n + ' 项离线操作' : '离线操作未执行', s: d.slice(0, KO_N).map((x) => x.s + ' ' + koSt(x)), b: un.length ? [['ko', 'undo', un.length > 1 ? '全部撤销' : '撤销', 1]] : [], x: ['ko', 'ok'] });
 	// 还没执行的：首页一直看得到、能取消；对话里有那张卡就不重复（刷新以后卡没了，出这一行）
-	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) h += koRow('路由器离线 恢复后执行', p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koWhen(p[0])] : ['需保持面板打开']), koBtn('cut', '取消'));
-	if (w.length) h += koRow('执行离线时的 ' + w.length + ' 项操作', [KO.r.when, ...w.map((x) => x.s + (x.why === 'chg' ? ' 已被修改' : ''))].filter(Boolean), koBtn('no', '不执行') + koBtn('yes', '执行', 1));
-	if (d.length) h += koRow(n ? '已执行 ' + n + ' 项离线操作' : '离线操作未执行', d.slice(0, KO_N).map((x) => x.s + ' ' + koSt(x)), koBtn('ok', '忽略') + (un.length ? koBtn('undo', un.length > 1 ? '全部撤销' : '撤销', 1) : ''));
-	const f = koHalf(); if (f) h += koRow('上次检查未完成', ['已完成 ' + f.k.length + ' 步'], koBtn('hno', '忽略') + koBtn('hgo', '继续检查', 1)); return h;
+	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) L.push({ id: 'ko-p', i: 'cloud', c: 'b', t: '路由器离线 恢复后执行', s: p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koWhen(p[0])] : ['需保持面板打开']), b: [['ko', 'cut', '取消']] });
+	if (f) L.push({ id: 'ko-h', i: 'find', c: 'b', t: '上次检查未完成', s: ['已完成 ' + f.k.length + ' 步'], b: [['ko', 'hgo', '继续检查', 1]], x: ['ko', 'hno'] }); return L;
 }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-ko]'); if (!b) return; const k = b.dataset.ko, r = KO.r;
-	if (k === 'hno') { store.del(KO_H); return kmDraw(); } if (k === 'hgo') return void koMore().catch(handleErr); if (k === 'cut') return void busy(b, () => koCut(KO.l.filter((x) => !x.done).map((x) => x.id)).then((no) => { if (!no.length) toast('已取消'); }, () => toast('取消失败 请联网后重试', true))); if (!r) return; const w = koWait().map((x) => x.id), d = koNew();
+	if (k === 'hno') { store.del(KO_H); return kmDraw(); } if (k === 'hgo') return void koMore().catch(handleErr); if (k === 'cut') return void tdRun(b, () => koCut(KO.l.filter((x) => !x.done).map((x) => x.id)).then((no) => { if (!no.length) toast('已取消'); }, () => toast('取消失败 请联网后重试', true))); if (!r) return; const w = koWait().map((x) => x.id), d = koNew();
 	if (k === 'ok') { koSeen(d); return kmDraw(); }
-	if (k === 'undo') return void busy(b, async () => { await koUndo(d.filter((x) => x.un).map((x) => x.id)); koSeen(d); kmDraw(); });
-	busy(b, async () => { KO.r = await P('off_go', { ids: w, yes: k === 'yes' }, 90000); koGot(); koSnapSoon(); kyLoad(true); if (k !== 'yes') toast('已取消'); });
+	if (k === 'undo') return void tdRun(b, async () => { await koUndo(d.filter((x) => x.un).map((x) => x.id)); koSeen(d); }, 1);
+	tdRun(b, async () => { KO.r = await P('off_go', { ids: w, yes: k === 'yes' }, 90000); koGot(); koSnapSoon(); kyLoad(true); if (k !== 'yes') toast('已取消'); }, k === 'yes');
 });
 
 /* ---- 查找原因查到一半关了面板：2 小时内问要不要继续 ---- */

@@ -85,7 +85,8 @@ const lvGo = () => LVC.forEach((c) => c.go());
 /* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次（卡的手机 16 次）。
    不能一直要下一帧再自己跳过：要了就会合成一次，120 帧的手机很费电 */
 const LVL = { rq: 0, nums: new Map(), low: document.documentElement.classList.contains('lowfx') };
-function lvNext(ms) { if (!LVL.rq) LVL.rq = ms ? setTimeout(() => { LVL.rq = requestAnimationFrame(lvFrame); }, ms) : requestAnimationFrame(lvFrame); }
+function lvTick() { LVL.rq = requestAnimationFrame(lvFrame); }
+function lvNext(ms) { if (!LVL.rq) { if (ms) LVL.rq = setTimeout(lvTick, ms); else lvTick(); } }
 function lvFrame(t) {
 	LVL.rq = 0;
 	const hold = !!document.querySelector('.modal'); // 弹窗开着时不问路由器，曲线也停着
