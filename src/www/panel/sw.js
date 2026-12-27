@@ -2,7 +2,7 @@
 // 接口请求和下载永远直连路由器。
 const CACHE = 'router-panel-v10';
 const BASE = new URL('./', self.location).href;
-const SHELL = ['./', 'manifest.json', 'icon-192.png', 'icon-384.png', 'icon-maskable-432.png', 'badge-96.png', 'icon.svg'];
+const SHELL = ['./', 'manifest.json', 'icon-192.png', 'icon-384.png', 'icon-maskable-432.png', 'badge-96.png', 'ky-face.png', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
 	// 一个一个缓存：某个文件取不到不影响其它文件（addAll 只要错一个就全部作废）

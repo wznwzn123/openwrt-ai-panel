@@ -4,7 +4,7 @@
    - 固定的话不经过 AI、不经过官网；聊天只在这一页的内存里，关掉就没了
    - 会断网的照样先问（kyOk），能撤回的都给「撤销」
    - 家人也能用，只能做自己有权限的；交给 AI、改头像、教她只有主账号 */
-const KY_MOON = '<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg>';
+const KY_FACE = './ky-face.png'; // 默认头像：新图标上的脸（用户 12/28 定）
 const KY = { l: [], fn: {}, fi: 0, did: [], hist: [], last: null, pend: null, cfg: { say: [], first: true, ai: true, cmds: {} }, img: '', devs: [], groups: [], busy: false, stop: false, at: 0, home: null, todo: null, redo: null, note: [] };
 const kyFar = () => Math.floor(Date.now() / 1000) + 10 * 365 * 86400;
 // 这件事要哪个权限（跟路由器 FAM_GROUPS 一样；没写的谁都能看）
@@ -47,10 +47,10 @@ function kyUntil(t) {
 const kyWhen = (u) => (pzFar(u) ? '手动恢复' : pzWhen(u).replace(/ 自动恢复$/, ''));
 
 /* ---- 聊天的样子 ---- */
-const kyAv = (c) => `<span class="kyav ${c || ''}">${KY.img ? `<img src="${esc(KY.img)}" alt="">` : KY_MOON}</span>`;
+const kyAv = (c) => `<span class="kyav ${c || ''}"><img src="${esc(KY.img || KY_FACE)}" alt=""></span>`;
 // AI 回答左边也是她的头像：用背景图，字一边出一边重画也不闪
-const kyBg = () => { const b = $('axList'); if (b) b.style.setProperty('--kyav', 'url("' + (KY.img || 'data:image/svg+xml,' + encodeURIComponent(KY_MOON.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))) + '")'); if (b) b.classList.toggle('kyim', !!KY.img); };
-function kyFace() { kyBg(); document.querySelectorAll('.kyav').forEach((e) => { e.innerHTML = KY.img ? `<img src="${esc(KY.img)}" alt="">` : KY_MOON; }); }
+const kyBg = () => { const b = $('axList'); if (b) b.style.setProperty('--kyav', 'url("' + (KY.img || KY_FACE) + '")'); };
+function kyFace() { kyBg(); document.querySelectorAll('.kyav').forEach((e) => { e.innerHTML = `<img src="${esc(KY.img || KY_FACE)}" alt="">`; }); }
 function kyPut(el) { // 跟 AI 的对话排在同一条线上：记下插在第几条后面，整页重画时照原样放回去
 	KY.l.push({ at: AX.l.length, el, ts: Date.now() }); tkLater(5000); const box = $('axList'), hi = box && box.querySelector('.kyhome');
 	if (hi) hi.remove();
