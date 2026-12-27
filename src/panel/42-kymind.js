@@ -69,6 +69,8 @@ function knSmart0(s, ctx, R) {
 	const m = kgMask(s, ctx).slice(1, -1), N = KN.net.hear(m), G = knGuess(m); let b = 0; for (let k = 1; k < KN.net.HI.length; k++) if (N.i[k] > N.i[b]) b = k; const top = KN.net.HI[b], pi = N.i[b], [mdo, mhow, mno, mtold, mask, mcond] = N.m, p = top === 'x' ? 0 : pi * mdo, act = top !== 'x' && kgAct(top), r0 = R.acts[0] || R.was, ri = r0 && r0.i;
 	const done = (st, x) => Object.assign({ st, acts: [], alts: [], g: top, p: +(top === 'x' ? pi : p).toFixed(2) }, x || {}), stOf = (l) => (l.some((a) => a.ask) ? 'ask' : l.some((a) => a.pick || a.nodes || a.or) ? 'pick' : 'do');
 	const alts = () => { const o = []; if (ri && KG_I[ri] && KG_I[ri].k !== 'm') o.push(ri); if (top !== 'x' && KG_I[top].k !== 'm' && !o.includes(top)) o.push(top); G.slice(0, 4).forEach((x) => { if (x[1] > 0.05 && x[0] !== 'x' && KG_I[x[0]].k !== 'm' && !o.includes(x[0])) o.push(x[0]); }); return o.slice(0, 3); };
+	// 猜到了又拿不准的：只给没听懂那张卡列出来点（42-kaguyaset.js 的 kyLost），不算听懂。说的是别做的不列；做过了、如果的，不列会动手的（用户 12/27 定）。话里说了哪台就带上
+	const like = () => (mno > 0.3 ? [] : Array.from(N.i, (v, k) => [KN.net.HI[k], v]).filter((x) => x[0] !== 'x' && x[1] > 0.12 && KG_I[x[0]] && KG_I[x[0]].k !== 'm' && !(kgAct(x[0]) && Math.max(mtold, mcond) > 0.3)).sort((x, y) => y[1] - x[1]).slice(0, 3).map((x) => { const a = kgMake(x[0], s, ctx).a; return a.dev && !a.ask && !a.pick ? Object.assign(a, { k: KG_I[a.i].k }) : { i: x[0] }; }));
 	// 要看上一句、正在等回答的：规则说了算
 	if (R.st === 'do' && ri && KN_CTX.test(ri) && !(ri === 'keep' && act && p > 0.9)) return R; if (ctx.pend && /^(?:yes|no|stop|pickn)$/.test(ri || '')) return R; if (R.st === 'do' && /^(?:undo|stop|redo|teach|web)$/.test(ri) && (top === ri || !act || p < 0.9)) return R;
 	// 几件事
@@ -83,7 +85,7 @@ function knSmart0(s, ctx, R) {
 	if (top === 'x') { if (pi < 0.6 && R.st === 'do' && ri && (!kgAct(ri) || R.clean) && R.acts.length === 1) return kgAct(ri) && pi > 0.4 ? done('guess', { alts: alts(), was: r0 }) : R; return done(pi < 0.75 ? 'guess' : 'ai', { alts: pi < 0.75 ? alts() : [] }); }
 	const K = KG_I[top].k; if (K !== 'm') {
 		if (mhow > 0.5) return done('do', { acts: [Object.assign({ i: top, how: 1, p: KG_I[top].p, k: K }, top === 'go' ? kgMake('go', s, ctx).a.p ? { p: kgMake('go', s, ctx).a.p } : {} : {})] });
-		if (mno > 0.5) return act ? done('do', { acts: [{ i: 'keep', k: 'm' }] }) : done('ai'); if (mdo < 0.5) return done(mtold + mask + mcond + mno + mhow > 0.8 ? 'ai' : 'guess', { alts: act ? alts() : [] });
+		if (mno > 0.5) return act ? done('do', { acts: [{ i: 'keep', k: 'm' }] }) : done('ai'); if (mdo < 0.5) return done(mtold + mask + mcond + mno + mhow > 0.8 ? 'ai' : 'guess', { alts: act ? alts() : [], like: like() });
 	}
 	// 「打开电视」「关电脑」：她管不了开关，只能停它的网，先问
 	const cl = kgClause(s, ctx, s).F; if (cl.dv.g.length === 1 && /^<(?:帮我|给我|把|请|麻烦|你|那?就)*(?:(?:打开|关掉?|关上|关闭|开|开一下|关一下)D|D(?:打开|开一?下?|关掉?|关了|关上|关一?下|关闭))(?:吧|了|一下)?>$/.test(kgMask(s, ctx)) && cl.dv.g[0].every((d) => /^(?:tv|pc|laptop|iot|speaker|camera|printer)$/.test(d.kind))) return done('guess', { alts: [/关/.test(s) ? 'pause' : 'resume'], was: { i: /关/.test(s) ? 'pause' : 'resume', dev: cl.dv.g[0].map((d) => d.mac) } });

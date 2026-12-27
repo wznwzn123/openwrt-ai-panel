@@ -16032,7 +16032,7 @@ async function kyHear(text) {
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
-	if (!heard) { if (kgAskish(text) && (!r.two || (r.ask && /会不会|[吗么?？]|怎么|如何|多久|为什么|能不能|什么|多少|要不要/.test(text) && !/一下\s*$/.test(text) && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
+	if (!heard) { const lk = !!KN.net && !r.two && kyLk(r).length > 0; if (kgAskish(text) && (!r.two || (r.ask && /会不会|[吗么?？]|怎么|如何|多久|为什么|能不能|什么|多少|要不要/.test(text) && !/一下\s*$/.test(text) && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text, lk).catch(() => false))) { if (lk && !(r.alts || []).length) kyChips(b, kyLk(r)); return true; } return kyLost(b, text, r), true; }
 	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
 	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
@@ -16083,14 +16083,17 @@ async function kyMeta(b, a, I, text) {
 	const p = a.p || I.p; if (a.i === 'go' && p) { if (!canPage(p)) return kyTx(b, '主账号未开放这个页面'); kyTx(b, '打开「' + (KY_PT[p] || '对应页面') + '」'); setTimeout(() => go(p), 350); return; }
 	kyTx(b, { wifipw: 'Wi-Fi 的名字和密码在这里看和改', app: '不让用某个 App 在应用过滤里设', upd: '更新在这里看', off: '关机请在这里操作 关机后需要重新插拔电源才能开机' }[a.i] || '这个要到那一页做'); kyChips(b, [kyPage(p)]);
 }
+// 她猜到的几件事变成按钮：没听懂的（alts）和猜到了又拿不准的（like，带上说的那台）。最多三个，没权限的不列
+function kyLk(r) {
+	const was = r.was, old = (r.alts || []).length; return (old ? r.alts.map((i) => (was && was.i === i ? was : { i })) : r.like || []).filter((x) => (KY_DO[x.i] || KG_I[x.i].k === 'p') && kyCan(x.i)).slice(0, 3)
+		.map((x) => [KG_I[x.i].n + (!old && x.dev ? ' ' + kyNs(x.dev) : ''), () => (KY_DO[x.i] ? kyRun([x]) : kyMeta(kyRow(), { i: x.i }, KG_I[x.i]))]);
+}
 // 没听懂：最像的几句，加「教她这句」
 function kyLost(b, text, r) {
 	kiLost(text, r);
 	// 新旧两个模型听的不一样、又会动手的：两种都列出来，点哪个做哪个（用户 12/26 定）
 	if (r.two) { kyTx(b, '请选择要做的事'); const q = kyChips(b, r.two.map((l) => [l.map((x) => (kyActN(x) + ' ' + (x.dev || x.rate || x.node || x.mode || x.t ? kyActS(x) : '')).trim()).join(' 然后 '), () => (l.every((x) => KY_DO[x.i]) ? kyRun(l) : kyMeta(kyRow(), l[0], KG_I[l[0].i], text))])); if (q) q.classList.add('kytwo'); return kyChips(b, axOwn() ? [['教她这句', () => kyTeach({ say: [text.slice(0, 28)] })]] : []); }
-	const l = (r.alts || []).filter((i) => KY_DO[i] || KG_I[i].k === 'p').filter(kyCan).slice(0, 3), was = r.was;
-	kyTx(b, l.length ? '未识别 请选择 ' : r.st === 'ai' ? '这个我不会' : '没听懂');
-	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
+	const l = kyLk(r); kyTx(b, l.length ? '未识别 请选择 ' : r.st === 'ai' ? '这个我不会' : '没听懂'); kyChips(b, l);
 	kyChips(b, [axOwn() ? ['教她这句', () => kyTeach({ say: [text.slice(0, 28)] }), 1] : null, !axOwn() ? null : AX.d && AX.d.cur ? ['交给 AI', () => kyAsAi(text)] : ['接入 AI', () => aiLink()]]);
 }
 // 标准做法：交给别的 AI 时先给它参考（用户 12/24 03:03「最好让它先参考一下我们的标准答案」）。跟 kyWhy 的查法是同一套，改一处另一处也要改
@@ -16279,7 +16282,7 @@ function kiAct(a) {
 	return [[(KG_I[a.i] || {}).n || a.i, d.map((x) => x[0]).join('、'), t, r, a.node ? '【节点】' : '', a.mode ? MODE[a.mode] || '' : ''].filter(Boolean).join(' '), [a.i, d.length && 'dev=' + d.map((x) => x[1]).join(','), a.t && a.t.min && 'min=' + a.t.min, a.t && a.t.hm && 'hm=' + a.t.hm, a.t && a.t.inf && 'inf', a.rate && a.rate.v && 'rate=' + a.rate.v, a.mode && 'mode=' + a.mode, a.node && 'node'].filter(Boolean).join(' ')];
 }
 function kiAdd(x) { if (KI.on !== true || !x.q) return; kiFlush(); KI.cur = { ...x, said: x.q, q: kiHide(x.q), t: Date.now() }; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 60000); }
-function kiLost(text, r) { const l = (r.alts || []).slice(0, 3).filter((i) => KG_I[i]); kiAdd({ k: 'lost', q: text, a: l.map((i) => KG_I[i].n).join('、'), c: l.join('|') }); }
+function kiLost(text, r) { const l = ((r.alts || []).length ? r.alts : (r.like || []).map((x) => x.i)).slice(0, 3).filter((i) => KG_I[i]); kiAdd({ k: 'lost', q: text, a: l.map((i) => KG_I[i].n).join('、'), c: l.join('|') }); }
 function kiBad(x, k) { if (x.q && Date.now() - x.t < 180000) { const [a, c] = kiAct({ i: x.i, dev: x.dev }); kiAdd({ k: k || 'undo', q: x.q, a, c }); } }
 // 接着做成了一件：这就是他要的。换了说法的把说法也带上
 function kiRan(a) { const c = KI.cur; if (!c || c.w) return; const [w, wc] = kiAct(a); c.w = (KY.said && KY.said !== c.said ? '说「' + kiHide(KY.said) + '」 ' : '') + w; c.wc = wc; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 8000); } // 做成了又马上撤回的：那一份另算
@@ -17002,9 +17005,9 @@ function kbCut(c) { const d = c.querySelector('.kbx'); d.classList.add('cut'); c
 function kbCard(b, x) { const c = kyAdd(b, kbEl(x)); if (c.querySelector('.kbx').scrollHeight > 250) kbCut(c); return c; }
 const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, Object.assign(() => { kyMe(x.q); kbCard(kyRow(), x); }, { _q: x.q })]));
 // 去资料库找：很像就直接答，有点像就列出来问，都不像回 false
-async function kbSay(b, q) {
+async function kbSay(b, q, lk) { // lk：她自己猜到了几件事。这时资料库没把握就不列「你是想问」，让 kyLost 列她猜的（12/27 量过，91 句练习题里资料库没把握的没有一条是对的）
 	const r = await kbAsk(q); if (kbSure(r)) { kbCard(b, r[0].x); const m = r.slice(1).filter((y) => y.s >= Math.max(0.3, r[0].s * 0.6)).slice(0, 2).map((y) => y.x); if (m.length) { kyAdd(b, axEl('kyh', '也可能是')); kbChips(b, m); } return true; }
-	const l = r.filter(kbNear).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
+	const l = r.filter(kbNear).slice(0, 3).map((y) => y.x); if (!l.length || lk) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
 }
 
 /* ---- 网址名单：天气、新闻用哪几个网址由官网定（cloud/kysrc.js），路由器转给手机；拿不到用自带的 ---- */
@@ -17172,6 +17175,8 @@ function knSmart0(s, ctx, R) {
 	const m = kgMask(s, ctx).slice(1, -1), N = KN.net.hear(m), G = knGuess(m); let b = 0; for (let k = 1; k < KN.net.HI.length; k++) if (N.i[k] > N.i[b]) b = k; const top = KN.net.HI[b], pi = N.i[b], [mdo, mhow, mno, mtold, mask, mcond] = N.m, p = top === 'x' ? 0 : pi * mdo, act = top !== 'x' && kgAct(top), r0 = R.acts[0] || R.was, ri = r0 && r0.i;
 	const done = (st, x) => Object.assign({ st, acts: [], alts: [], g: top, p: +(top === 'x' ? pi : p).toFixed(2) }, x || {}), stOf = (l) => (l.some((a) => a.ask) ? 'ask' : l.some((a) => a.pick || a.nodes || a.or) ? 'pick' : 'do');
 	const alts = () => { const o = []; if (ri && KG_I[ri] && KG_I[ri].k !== 'm') o.push(ri); if (top !== 'x' && KG_I[top].k !== 'm' && !o.includes(top)) o.push(top); G.slice(0, 4).forEach((x) => { if (x[1] > 0.05 && x[0] !== 'x' && KG_I[x[0]].k !== 'm' && !o.includes(x[0])) o.push(x[0]); }); return o.slice(0, 3); };
+	// 猜到了又拿不准的：只给没听懂那张卡列出来点（42-kaguyaset.js 的 kyLost），不算听懂。说的是别做的不列；做过了、如果的，不列会动手的（用户 12/27 定）。话里说了哪台就带上
+	const like = () => (mno > 0.3 ? [] : Array.from(N.i, (v, k) => [KN.net.HI[k], v]).filter((x) => x[0] !== 'x' && x[1] > 0.12 && KG_I[x[0]] && KG_I[x[0]].k !== 'm' && !(kgAct(x[0]) && Math.max(mtold, mcond) > 0.3)).sort((x, y) => y[1] - x[1]).slice(0, 3).map((x) => { const a = kgMake(x[0], s, ctx).a; return a.dev && !a.ask && !a.pick ? Object.assign(a, { k: KG_I[a.i].k }) : { i: x[0] }; }));
 	// 要看上一句、正在等回答的：规则说了算
 	if (R.st === 'do' && ri && KN_CTX.test(ri) && !(ri === 'keep' && act && p > 0.9)) return R; if (ctx.pend && /^(?:yes|no|stop|pickn)$/.test(ri || '')) return R; if (R.st === 'do' && /^(?:undo|stop|redo|teach|web)$/.test(ri) && (top === ri || !act || p < 0.9)) return R;
 	// 几件事
@@ -17186,7 +17191,7 @@ function knSmart0(s, ctx, R) {
 	if (top === 'x') { if (pi < 0.6 && R.st === 'do' && ri && (!kgAct(ri) || R.clean) && R.acts.length === 1) return kgAct(ri) && pi > 0.4 ? done('guess', { alts: alts(), was: r0 }) : R; return done(pi < 0.75 ? 'guess' : 'ai', { alts: pi < 0.75 ? alts() : [] }); }
 	const K = KG_I[top].k; if (K !== 'm') {
 		if (mhow > 0.5) return done('do', { acts: [Object.assign({ i: top, how: 1, p: KG_I[top].p, k: K }, top === 'go' ? kgMake('go', s, ctx).a.p ? { p: kgMake('go', s, ctx).a.p } : {} : {})] });
-		if (mno > 0.5) return act ? done('do', { acts: [{ i: 'keep', k: 'm' }] }) : done('ai'); if (mdo < 0.5) return done(mtold + mask + mcond + mno + mhow > 0.8 ? 'ai' : 'guess', { alts: act ? alts() : [] });
+		if (mno > 0.5) return act ? done('do', { acts: [{ i: 'keep', k: 'm' }] }) : done('ai'); if (mdo < 0.5) return done(mtold + mask + mcond + mno + mhow > 0.8 ? 'ai' : 'guess', { alts: act ? alts() : [], like: like() });
 	}
 	// 「打开电视」「关电脑」：她管不了开关，只能停它的网，先问
 	const cl = kgClause(s, ctx, s).F; if (cl.dv.g.length === 1 && /^<(?:帮我|给我|把|请|麻烦|你|那?就)*(?:(?:打开|关掉?|关上|关闭|开|开一下|关一下)D|D(?:打开|开一?下?|关掉?|关了|关上|关一?下|关闭))(?:吧|了|一下)?>$/.test(kgMask(s, ctx)) && cl.dv.g[0].every((d) => /^(?:tv|pc|laptop|iot|speaker|camera|printer)$/.test(d.kind))) return done('guess', { alts: [/关/.test(s) ? 'pause' : 'resume'], was: { i: /关/.test(s) ? 'pause' : 'resume', dev: cl.dv.g[0].map((d) => d.mac) } });

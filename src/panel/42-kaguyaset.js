@@ -68,7 +68,7 @@ async function kyHear(text) {
 	kyMe(text);
 	if (KY.busy) { if (a.i === 'stop') { KY.stop = true; return kyTx(kyRow(), '好，这一步做完就停'), true; } toast('上一件还在做 说「取消」能停下'); return true; }
 	const b = kyRow();
-	if (!heard) { if (kgAskish(text) && (!r.two || (r.ask && /会不会|[吗么?？]|怎么|如何|多久|为什么|能不能|什么|多少|要不要/.test(text) && !/一下\s*$/.test(text) && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text).catch(() => false))) return true; return kyLost(b, text, r), true; }
+	if (!heard) { const lk = !!KN.net && !r.two && kyLk(r).length > 0; if (kgAskish(text) && (!r.two || (r.ask && /会不会|[吗么?？]|怎么|如何|多久|为什么|能不能|什么|多少|要不要/.test(text) && !/一下\s*$/.test(text) && kbSure(await kbAsk(text).catch(() => [])))) && (await kbSay(b, text, lk).catch(() => false))) { if (lk && !(r.alts || []).length) kyChips(b, kyLk(r)); return true; } return kyLost(b, text, r), true; }
 	// 问怎么弄、能不能的（不是叫她打开那一页）：资料库里有就直接答，再给那一页的按钮
 	if ((a.how || (I.k === 'p' && /怎么|如何|咋|能不能|能.*吗|可以.*吗|会不会|多少|什么|哪|为什么|[?？]/.test(text) && !/^(?:打开|去|进|跳|带我)/.test(kgNorm(text)))) && kbSure(await kbAsk(text).catch(() => []))) { await kbSay(b, text); kyChips(b, [kyPage(a.p || I.p)]); return true; }
 	if (a.how) { const c = (I.k === 'd' || I.k === 'c') && kyCan(a.i) && a.i !== 'cant'; kyTx(b, '在「' + (KY_PT[a.p] || KY_PT[I.p] || '面板') + '」里，也可以直接跟我说，比如「' + ((I.x || [])[0] || '') + '」'); kyChips(b, [kyPage(a.p || I.p), c && !I.need ? ['现在就' + I.n, () => kyRun([{ i: a.i }])] : null]); return true; }
@@ -119,14 +119,17 @@ async function kyMeta(b, a, I, text) {
 	const p = a.p || I.p; if (a.i === 'go' && p) { if (!canPage(p)) return kyTx(b, '主账号未开放这个页面'); kyTx(b, '打开「' + (KY_PT[p] || '对应页面') + '」'); setTimeout(() => go(p), 350); return; }
 	kyTx(b, { wifipw: 'Wi-Fi 的名字和密码在这里看和改', app: '不让用某个 App 在应用过滤里设', upd: '更新在这里看', off: '关机请在这里操作 关机后需要重新插拔电源才能开机' }[a.i] || '这个要到那一页做'); kyChips(b, [kyPage(p)]);
 }
+// 她猜到的几件事变成按钮：没听懂的（alts）和猜到了又拿不准的（like，带上说的那台）。最多三个，没权限的不列
+function kyLk(r) {
+	const was = r.was, old = (r.alts || []).length; return (old ? r.alts.map((i) => (was && was.i === i ? was : { i })) : r.like || []).filter((x) => (KY_DO[x.i] || KG_I[x.i].k === 'p') && kyCan(x.i)).slice(0, 3)
+		.map((x) => [KG_I[x.i].n + (!old && x.dev ? ' ' + kyNs(x.dev) : ''), () => (KY_DO[x.i] ? kyRun([x]) : kyMeta(kyRow(), { i: x.i }, KG_I[x.i]))]);
+}
 // 没听懂：最像的几句，加「教她这句」
 function kyLost(b, text, r) {
 	kiLost(text, r);
 	// 新旧两个模型听的不一样、又会动手的：两种都列出来，点哪个做哪个（用户 12/26 定）
 	if (r.two) { kyTx(b, '请选择要做的事'); const q = kyChips(b, r.two.map((l) => [l.map((x) => (kyActN(x) + ' ' + (x.dev || x.rate || x.node || x.mode || x.t ? kyActS(x) : '')).trim()).join(' 然后 '), () => (l.every((x) => KY_DO[x.i]) ? kyRun(l) : kyMeta(kyRow(), l[0], KG_I[l[0].i], text))])); if (q) q.classList.add('kytwo'); return kyChips(b, axOwn() ? [['教她这句', () => kyTeach({ say: [text.slice(0, 28)] })]] : []); }
-	const l = (r.alts || []).filter((i) => KY_DO[i] || KG_I[i].k === 'p').filter(kyCan).slice(0, 3), was = r.was;
-	kyTx(b, l.length ? '未识别 请选择 ' : r.st === 'ai' ? '这个我不会' : '没听懂');
-	kyChips(b, l.map((i) => [KG_I[i].n, () => (KY_DO[i] ? kyRun([was && was.i === i ? was : { i }]) : kyMeta(kyRow(), { i }, KG_I[i]))]));
+	const l = kyLk(r); kyTx(b, l.length ? '未识别 请选择 ' : r.st === 'ai' ? '这个我不会' : '没听懂'); kyChips(b, l);
 	kyChips(b, [axOwn() ? ['教她这句', () => kyTeach({ say: [text.slice(0, 28)] }), 1] : null, !axOwn() ? null : AX.d && AX.d.cur ? ['交给 AI', () => kyAsAi(text)] : ['接入 AI', () => aiLink()]]);
 }
 // 标准做法：交给别的 AI 时先给它参考（用户 12/24 03:03「最好让它先参考一下我们的标准答案」）。跟 kyWhy 的查法是同一套，改一处另一处也要改

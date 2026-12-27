@@ -58,9 +58,9 @@ function kbCut(c) { const d = c.querySelector('.kbx'); d.classList.add('cut'); c
 function kbCard(b, x) { const c = kyAdd(b, kbEl(x)); if (c.querySelector('.kbx').scrollHeight > 250) kbCut(c); return c; }
 const kbChips = (b, l) => kyChips(b, l.map((x) => [x.q, Object.assign(() => { kyMe(x.q); kbCard(kyRow(), x); }, { _q: x.q })]));
 // 去资料库找：很像就直接答，有点像就列出来问，都不像回 false
-async function kbSay(b, q) {
+async function kbSay(b, q, lk) { // lk：她自己猜到了几件事。这时资料库没把握就不列「你是想问」，让 kyLost 列她猜的（12/27 量过，91 句练习题里资料库没把握的没有一条是对的）
 	const r = await kbAsk(q); if (kbSure(r)) { kbCard(b, r[0].x); const m = r.slice(1).filter((y) => y.s >= Math.max(0.3, r[0].s * 0.6)).slice(0, 2).map((y) => y.x); if (m.length) { kyAdd(b, axEl('kyh', '也可能是')); kbChips(b, m); } return true; }
-	const l = r.filter(kbNear).slice(0, 3).map((y) => y.x); if (!l.length) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
+	const l = r.filter(kbNear).slice(0, 3).map((y) => y.x); if (!l.length || lk) return false; kyTx(b, '你是想问：'); kbChips(b, l); return true;
 }
 
 /* ---- 网址名单：天气、新闻用哪几个网址由官网定（cloud/kysrc.js），路由器转给手机；拿不到用自带的 ---- */

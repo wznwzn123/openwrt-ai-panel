@@ -57,6 +57,13 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		await say('节点列表是不是该拉新的了 拉一下', 1200); let t = await last(); ok('两边不一样：先问，不动手' + T, /请选择要做的事/.test(t) && /更新订阅/.test(t) && !calls('sub_update').length, t); await lay('先问'); await shot('1-先问');
 		await say('先恢复平板 再把客厅电视停了', 1500); t = await last(); if (/请选择要做的事/.test(t)) { ok('两种听法都写清楚哪台' + T, /平板/.test(t) && /客厅电视/.test(t), t); await lay('两种'); await shot('2-两种'); } else ok('两件都听对了' + T, calls('pause_set').length === 3, t);
 		await say('别停平板', 900); ok('别做：不动手也不用问' + T, !/请选择/.test(await last()) && calls('pause_set').filter((c) => !c[1].resume).length <= 2, await last());
+		// 猜到了又拿不准：列出来给人点，不说「这个我不会」（用户 12/27 定）
+		{ const n0 = S.calls.filter((c) => /_set$|reboot|update/.test(c[0])).length, bt = () => page.evaluate(() => { const l = document.querySelectorAll('#axList .kyr'); return [...l[l.length - 1].querySelectorAll('button')].map((b) => b.innerText.trim()); });
+			await say('奶奶说平板上不了网', 1500); t = await last(); let B = await bt(); ok('猜到了：列出来，不说不会，也不列不相干的常见问题' + T, /请选择/.test(t) && !/这个我不会|你是想问/.test(t) && B.includes('为什么无法上网'), [t, B]); await lay('猜到了'); await shot('2b-猜到了');
+			ok('列出来的时候什么都没动' + T, S.calls.filter((c) => /_set$|reboot|update/.test(c[0])).length === n0, S.calls.slice(-4)); await page.locator('#axList .kyr').last().locator('button', { hasText: '为什么无法上网' }).click(); await W(900); await done(); t = await last(); ok('点了就去查' + T, /未发现问题|建议/.test(t) && !/请选择/.test(t), t); await shot('2c-点了');
+			await say('今天哪台最费流量', 1500); t = await last(); B = await bt(); ok('资料库有答案：先答，下面加上她猜到的那个按钮' + T, t.length > 40 && !/请选择/.test(t) && B.some((x) => /流量/.test(x) && x.length < 12), [t, B]); await lay('答完带按钮'); await shot('2d-答完带按钮');
+			await say('我刚才已经把灯关了', 1500); t = await last(); B = await bt(); ok('说做过了：不动手' + T, !S.calls.some((c) => /^led/.test(c[0])), t); await shot('2e-做过了');
+			await say('股票跌了好多', 1200); t = await last(); B = await bt(); ok('跟路由器无关：不列选项' + T, !/请选择/.test(t), [t, B]); }
 		/* 资料库 */
 		await say('换了个手机 面板怎么进去啊', 1500); t = await last(); ok('换个说法也找得到' + T, /换手机|更换手机|登录码|新手机/.test(t), t); await shot('3-资料');
 		/* 查原因 */

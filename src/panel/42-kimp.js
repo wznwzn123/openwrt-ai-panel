@@ -15,7 +15,7 @@ function kiAct(a) {
 	return [[(KG_I[a.i] || {}).n || a.i, d.map((x) => x[0]).join('、'), t, r, a.node ? '【节点】' : '', a.mode ? MODE[a.mode] || '' : ''].filter(Boolean).join(' '), [a.i, d.length && 'dev=' + d.map((x) => x[1]).join(','), a.t && a.t.min && 'min=' + a.t.min, a.t && a.t.hm && 'hm=' + a.t.hm, a.t && a.t.inf && 'inf', a.rate && a.rate.v && 'rate=' + a.rate.v, a.mode && 'mode=' + a.mode, a.node && 'node'].filter(Boolean).join(' ')];
 }
 function kiAdd(x) { if (KI.on !== true || !x.q) return; kiFlush(); KI.cur = { ...x, said: x.q, q: kiHide(x.q), t: Date.now() }; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 60000); }
-function kiLost(text, r) { const l = (r.alts || []).slice(0, 3).filter((i) => KG_I[i]); kiAdd({ k: 'lost', q: text, a: l.map((i) => KG_I[i].n).join('、'), c: l.join('|') }); }
+function kiLost(text, r) { const l = ((r.alts || []).length ? r.alts : (r.like || []).map((x) => x.i)).slice(0, 3).filter((i) => KG_I[i]); kiAdd({ k: 'lost', q: text, a: l.map((i) => KG_I[i].n).join('、'), c: l.join('|') }); }
 function kiBad(x, k) { if (x.q && Date.now() - x.t < 180000) { const [a, c] = kiAct({ i: x.i, dev: x.dev }); kiAdd({ k: k || 'undo', q: x.q, a, c }); } }
 // 接着做成了一件：这就是他要的。换了说法的把说法也带上
 function kiRan(a) { const c = KI.cur; if (!c || c.w) return; const [w, wc] = kiAct(a); c.w = (KY.said && KY.said !== c.said ? '说「' + kiHide(KY.said) + '」 ' : '') + w; c.wc = wc; clearTimeout(KI.timer); KI.timer = setTimeout(kiFlush, 8000); } // 做成了又马上撤回的：那一份另算
