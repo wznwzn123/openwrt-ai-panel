@@ -3390,7 +3390,7 @@ async function refresh(quiet) {
 			if (!quiet) toast('托管服务已到期 专属网址已暂停', true);
 		} else if (e instanceof OfflineError && e.short === '本地版') {
 			setStatus(false, '本地版');
-			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '本地版无法在外面打开';
+			if ($('topSub').textContent === '正在连接…') $('topSub').textContent = '无法在外面打开';
 			pxRender(PX.running, PX.mode, false);
 			if (page === 'home') { $('hHead').textContent = '路由器现在是本地版'; $('hDesc').textContent = '仅限连接家里 Wi-Fi 时打开\n以下是上次的数据'; }
 			if (page === 'main') mOff('路由器当前是本地版 仅限连接家里 Wi-Fi 时打开\n以下是上次的数据');
