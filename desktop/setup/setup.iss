@@ -1,0 +1,162 @@
+﻿; 电脑版安装包（Inno Setup 6）。双击就装：没有「下一步」，一个小窗口装完自己打开；装在用户目录，不要管理员权限。
+; ISCC /DAppVer=7.2.0 setup.iss；自动更新时带 /VERYSILENT /UPDATE=1。界面上的字照 docs/1228-会话交接-2.md「新加的字」
+#ifndef AppVer
+  #define AppVer "0.0.1"
+#endif
+#ifndef Src
+  #define Src "..\bin\Release\net472"
+#endif
+#define N "OpenWrt AI Panel"
+[Setup]
+AppId={{6B1B6B0E-3C1D-4F0B-9E57-9A1C7C2D7F11}
+AppName={#N}
+AppVersion={#AppVer}
+AppVerName={#N}
+AppPublisher=wznwzn123
+VersionInfoVersion={#AppVer}
+VersionInfoProductName={#N}
+VersionInfoDescription={#N}
+DefaultDirName={localappdata}\Programs\{#N}
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableWelcomePage=yes
+DisableReadyPage=yes
+DisableReadyMemo=yes
+DisableFinishedPage=yes
+DisableStartupPrompt=yes
+UsePreviousAppDir=no
+PrivilegesRequired=lowest
+MinVersion=10.0.14393
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\out
+OutputBaseFilename=OpenWrt-AI-Panel-Setup
+SetupIconFile=..\app.ico
+UninstallDisplayIcon={app}\{#N}.exe
+UninstallDisplayName={#N}
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+ShowLanguageDialog=no
+CloseApplications=no
+RestartApplications=no
+SetupLogging=yes
+[Languages]
+Name: "zh"; MessagesFile: "compiler:Default.isl"
+[LangOptions]
+LanguageName=简体中文
+LanguageID=$0804
+DialogFontName=Microsoft YaHei UI
+[Messages]
+SetupAppTitle={#N}
+SetupWindowTitle={#N}
+UninstallAppTitle={#N}
+UninstallAppFullTitle={#N}
+WinVersionTooLowError=需要 Windows 10 或更高版本
+ButtonOK=确定
+ButtonCancel=取消
+[Files]
+Source: "{#Src}\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\runtimes\*"; DestDir: "{app}\runtimes"; Flags: ignoreversion recursesubdirs
+Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\{#N}.exe.config"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\{#N}.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "logo.bmp"; Flags: dontcopy
+[Icons]
+Name: "{userprograms}\{#N}"; Filename: "{app}\{#N}.exe"; AppUserModelID: "wznwzn123.OpenWrtAIPanel"
+Name: "{userdesktop}\{#N}"; Filename: "{app}\{#N}.exe"; AppUserModelID: "wznwzn123.OpenWrtAIPanel"; Check: FirstTime
+[Run]
+Filename: "{app}\{#N}.exe"; Parameters: "{code:RunArgs}"; Flags: nowait
+[UninstallRun]
+Filename: "{app}\{#N}.exe"; Parameters: "--quit"; RunOnceId: "quit"; Flags: runhidden
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\{#N}"
+Type: dirifempty; Name: "{app}"
+[Code]
+var Cover, Bar, Fill: TPanel; Title: TNewStaticText; Fresh: Boolean;
+const Key = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1B6B0E-3C1D-4F0B-9E57-9A1C7C2D7F11}_is1';
+
+function Updating: Boolean; begin Result := ExpandConstant('{param:UPDATE|0}') = '1'; end;
+function FirstTime: Boolean; begin Result := Fresh; end; // 更新、重装时不再往桌面放：用户可能自己删掉了
+function RunArgs(P: String): String; begin if Updating then Result := '--updated' else Result := ''; end;
+
+function InitializeSetup: Boolean;
+var R: Cardinal;
+begin
+  Result := True; Fresh := not RegKeyExists(HKCU, Key);
+  // .NET Framework 4.7.2：Windows 10 1803 起自带
+  if not RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', R) or (R < 461808) then begin
+    if not WizardSilent then MsgBox('需要 Windows 10 或更高版本', mbError, MB_OK); Result := False;
+  end;
+end;
+
+procedure Look(F: TForm; Tx: String; var C: TPanel; var L: TNewStaticText);
+var B: TBitmapImage;
+begin
+  C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite; C.BringToFront;
+  ExtractTemporaryFile('logo.bmp'); B := TBitmapImage.Create(F); B.Parent := C; B.Bitmap.AlphaFormat := afDefined; B.Bitmap.LoadFromFile(ExpandConstant('{tmp}\logo.bmp')); B.BackColor := clWhite; B.Stretch := True; B.SetBounds(ScaleX(26), ScaleY(28), ScaleX(52), ScaleY(52));
+  L := TNewStaticText.Create(F); L.Parent := C; L.AutoSize := False; L.Color := clWhite; L.Font.Name := 'Microsoft YaHei UI'; L.Font.Size := 12; L.Font.Style := [fsBold]; L.Font.Color := $1C1511; L.Caption := Tx; L.SetBounds(ScaleX(96), ScaleY(32), ScaleX(240), ScaleY(26));
+end;
+
+procedure InitializeWizard;
+begin
+  WizardForm.ClientWidth := ScaleX(360); WizardForm.ClientHeight := ScaleY(108); WizardForm.Position := poScreenCenter; WizardForm.Caption := '{#N}'; WizardForm.BorderIcons := [];
+  Look(WizardForm, '正在安装…', Cover, Title);
+  Bar := TPanel.Create(WizardForm); Bar.Parent := Cover; Bar.BevelOuter := bvNone; Bar.ParentBackground := False; Bar.Color := $ECE7E4; Bar.SetBounds(ScaleX(96), ScaleY(66), ScaleX(238), ScaleY(6));
+  Fill := TPanel.Create(WizardForm); Fill.Parent := Bar; Fill.BevelOuter := bvNone; Fill.ParentBackground := False; Fill.Color := $1C1511; Fill.SetBounds(0, 0, 0, ScaleY(6));
+end;
+procedure CurInstallProgressChanged(Cur, Max: Integer); begin if Max > 0 then Fill.Width := Bar.Width * Cur div Max; end;
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean); begin Confirm := False; end;
+
+// 开着的先退出（重装、更新）
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var E: String; R: Integer;
+begin
+  Result := ''; E := ExpandConstant('{app}\{#N}.exe'); if FileExists(E) then Exec(E, '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
+end;
+
+procedure CurStepChanged(S: TSetupStep);
+var R: Integer; E: String;
+begin
+  if S <> ssPostInstall then Exit; E := ExpandConstant('{app}\');
+  RegWriteStringValue(HKCU, Key, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT'); // 卸载用我们自己的确认框
+  if Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 3) then begin // 缺 WebView2
+    Title.Caption := '正在安装系统组件…'; Title.Refresh; Fill.Width := Bar.Width div 3;
+    repeat
+      Exec(E + 'MicrosoftEdgeWebview2Setup.exe', '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, R);
+      Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R);
+    until (R <> 3) or WizardSilent or (MsgBox('系统组件安装失败' + #13#10 + '请连接网络后重试', mbError, MB_RETRYCANCEL) <> IDRETRY);
+    Fill.Width := Bar.Width;
+  end;
+end;
+
+/////////////// 卸载
+function Btn(F: TForm; C: TPanel; Tx: String; X, W: Integer; Red: Boolean; Res: Integer): TNewButton;
+begin
+  Result := TNewButton.Create(F); Result.Parent := C; Result.Caption := Tx; Result.SetBounds(ScaleX(X), ScaleY(104), ScaleX(W), ScaleY(34)); Result.ModalResult := Res; Result.Font.Name := 'Microsoft YaHei UI'; Result.Font.Size := 10; if Red then Result.Font.Style := [fsBold];
+end;
+function Card(T, M: String; Ask: Boolean): Boolean;
+var F: TSetupForm; C: TPanel; L, D: TNewStaticText; B: TNewButton;
+begin
+  F := CreateCustomForm(ScaleX(380), ScaleY(158), False, False); 
+  try
+    F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
+    L := TNewStaticText.Create(F); L.Parent := C; L.Font.Name := 'Microsoft YaHei UI'; L.Font.Size := 13; L.Font.Style := [fsBold]; L.Font.Color := $1C1511; L.Caption := T; L.Left := ScaleX(26); L.Top := ScaleY(24);
+    D := TNewStaticText.Create(F); D.Parent := C; D.Font.Name := 'Microsoft YaHei UI'; D.Font.Size := 10; D.Font.Color := $80726B; D.Caption := M; D.Left := ScaleX(26); D.Top := ScaleY(56);
+    if Ask then begin B := Btn(F, C, '取消', 26, 159, False, mrCancel); B.Cancel := True; F.ActiveControl := B; Btn(F, C, '卸载', 195, 159, True, mrOk); end
+    else begin B := Btn(F, C, '确定', 195, 159, True, mrOk); B.Default := True; B.Cancel := True; F.ActiveControl := B; end;
+    Result := F.ShowModal = mrOk;
+  finally F.Free; end;
+end;
+function InitializeUninstall: Boolean;
+begin
+  if ExpandConstant('{param:YES|0}') = '1' then Result := True else Result := Card('卸载 {#N}', '将清除此电脑上的路由器列表和登录状态', True);
+end;
+procedure CurUninstallStepChanged(S: TUninstallStep);
+begin
+  if S = usPostUninstall then begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#N}'); RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', '{#N}');
+    DelTree(ExpandConstant('{localappdata}\{#N}'), True, True, True);
+  end;
+  if (S = usDone) and (ExpandConstant('{param:YES|0}') <> '1') then Card('已卸载', '', False);
+end;

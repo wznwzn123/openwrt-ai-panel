@@ -26,7 +26,10 @@ export const done = async () => { const n = R.filter((x) => !x).length; console.
 // 把机器自己的窗口都收起来，桌面图标藏掉，截图干净
 export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', '(New-Object -ComObject Shell.Application).MinimizeAll()']); } catch (e) {} };
 // 官网和测试网站那边看到过哪个请求（真的浏览器打开的不带 PC 标记）
-const LOG = []; export const seen = (re, ms = 15000) => until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms);
-// 托盘图标：在右下角找，藏在「^」里就先点开
-export const trayIcon = async () => { let r = await win('uia', 'OpenWrt AI Panel', 'Shell_TrayWnd'); if (/^err|^none/.test(r)) { const c = await win('uia', 'Show Hidden Icons', 'Shell_TrayWnd'); if (!/^err|^none/.test(c)) { const [x, y, w, h] = c.split(' ').map(Number); await click(x + w / 2, y + h / 2); await W(900); r = await win('uia', 'OpenWrt AI Panel', 'TopLevelWindowForOverflowXamlIsland'); } } const p = r.split(' ').map(Number); return p.length === 4 && p.every((v) => !isNaN(v)) ? { x: p[0] + p[2] / 2, y: p[1] + p[3] / 2 } : (console.log('  托盘', r), null); };
+const LOG = []; export const seen = async (re, ms = 15000) => { const r = await until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms); if (!r) { console.log('  没看到', String(re), JSON.stringify(LOG.filter((x) => !/cgi-bin|\/api\//.test(x)).slice(-12)), '浏览器', browsers().slice(0, 300)); LOG.length = 0; } return r; };
+// 让我们的托盘图标直接露在任务栏上（默认藏在「^」里），再按名字找它的位置
+export const trayIcon = async () => {
+	try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-ChildItem 'HKCU:\\Control Panel\\NotifyIconSettings' | Where-Object { (Get-ItemProperty $_.PSPath).ExecutablePath -like '*OpenWrt AI Panel.exe' } | ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }"]); } catch (e) {}
+	await W(700); const r = await win('uia', 'OpenWrt AI Panel', 'Shell_TrayWnd'), p = r.split(' ').map(Number); return p.length === 4 && p.every((v) => !isNaN(v)) ? { x: p[0] + p[2] / 2, y: p[1] + p[3] / 2 } : (console.log('  托盘', r), null);
+};
 export const reg = (k, v) => { try { return execFileSync('reg', ['query', k, '/v', v], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { return ''; } };

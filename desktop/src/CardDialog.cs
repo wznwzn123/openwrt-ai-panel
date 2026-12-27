@@ -42,7 +42,7 @@ namespace RouterPanel {
 			using (var b = new SolidBrush(Color.FromArgb((int)(107 * a), Color.Black))) g.FillRectangle(b, 0, 0, Width, Height);
 			float w = Math.Min(380 * k, Width - 40 * k), h = 160 * k, x = (Width - w) / 2, y = (Height - h) / 2 + (closing ? 0 : 14 * k * (1 - a)), sc = closing ? .95f + .05f * a : .94f + .06f * a; int al = (int)(255 * a);
 			g.TranslateTransform(Width / 2f, y + h / 2); g.ScaleTransform(sc, sc); g.TranslateTransform(-Width / 2f, -(y + h / 2));
-			for (int i = 12; i > 0; i--) using (var p = Theme.Round(new RectangleF(x - i * 1.6f * k, y - i * 1.2f * k + 14 * k, w + i * 3.2f * k, h + i * 2.6f * k), (22 + i * 1.6f) * k)) using (var b = new SolidBrush(Color.FromArgb((int)(6 * a), Color.Black))) g.FillPath(b, p); // 阴影
+			for (int i = 30; i > 0; i--) using (var p = Theme.Round(new RectangleF(x - i * k, y - i * .8f * k + 12 * k, w + i * 2 * k, h + i * 1.8f * k), (22 + i) * k)) using (var b = new SolidBrush(Color.FromArgb((int)Math.Round((i < 14 ? 3 : 2) * a), Color.Black))) g.FillPath(b, p); // 阴影
 			using (var p = Theme.Round(new RectangleF(x, y, w, h), 22 * k)) using (var b = new SolidBrush(Color.FromArgb(al, Theme.Card(dk)))) { g.FillPath(b, p); if (dk) using (var q = new Pen(Color.FromArgb((int)(18 * a), Color.White), k)) g.DrawPath(q, p); }
 			using (var f = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap }) {
 				using (var ft = Theme.Font(19 * k, true)) using (var b = new SolidBrush(Color.FromArgb(al, Theme.Text(dk)))) g.DrawString(title, ft, b, new RectangleF(x, y + 20 * k, w, 28 * k), f);

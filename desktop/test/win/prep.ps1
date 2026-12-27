@@ -1,4 +1,4 @@
-# 测试环境：自己发的证书、域名指到本机、起官网和路由器、编测试用的手
+﻿# 测试环境：自己发的证书、域名指到本机、起官网和路由器、编测试用的手
 $ErrorActionPreference = 'Stop'
 $c = New-SelfSignedCertificate -DnsName 'hub.test', '*.hub.test', 'evil.test' -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(2)
 $pw = ConvertTo-SecureString test -AsPlainText -Force; Export-PfxCertificate -Cert $c -FilePath $env:RUNNER_TEMP\t.pfx -Password $pw | Out-Null
