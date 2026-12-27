@@ -79,7 +79,8 @@ if (window.PointerEvent && $('dock')) {
 	dock.addEventListener('pointermove', (e) => { if (id === e.pointerId) move(at(e), far(e)); else if (e.pointerType === 'mouse' && id == null) { W = dock.offsetWidth; hover(at(e)); } });
 	const end = (e, no) => {
 		if (id !== e.pointerId) return; id = null; const r = dock.getBoundingClientRect(), inn = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom, ms = e.pointerType === 'mouse';
-		const b = up(no || far(e), ms && inn); if (ms && !inn) leave(); if (!no) upAt = performance.now(); if (b) { b.click(); upAt = performance.now(); } /* 点完再记一次：慢的手机打开弹窗可能就要半秒多 */
+		const dbl = LQ.shut && performance.now() - LQ.shut < 350 && Math.abs(e.clientX - LQ.cx) < 28 && Math.abs(e.clientY - LQ.cy) < 28; // 关弹窗时连点的第二下落在快捷栏上：不算（39-liquid.js 拦的是浏览器自己发的点击，这里是自己调的，要自己拦）
+		const b = up(no || dbl || far(e), ms && inn); if (ms && !inn) leave(); if (!no) upAt = performance.now(); if (b) { LQ.tap = { el: b, t: performance.now(), m: null }; b.click(); upAt = performance.now(); } /* 弹窗从松手的那个按钮长出来，不是按下的那个；点完再记一次：慢的手机打开弹窗可能就要半秒多 */
 	};
 	dock.addEventListener('pointerup', (e) => end(e)); dock.addEventListener('pointercancel', (e) => end(e, true)); dock.addEventListener('lostpointercapture', (e) => end(e, true));
 	dock.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && id == null) leave(); });

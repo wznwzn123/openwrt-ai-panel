@@ -8,7 +8,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const Y = JSON.parse(b || '{}'), one = (y) => { try { return { jsonrpc: '2.0', id: y.id, result: mock.respond(y.method.replace(/^panel\//, ''), y.params || {}) }; } catch (e) { return { jsonrpc: '2.0', id: y.id, error: { code: -32000, message: e.message } }; } }; return O(200, Array.isArray(Y) ? Y.map(one) : one(Y)); }
 	if (u.pathname.startsWith('/cloud/')) return O(200, '{"ok":true,"subs":[]}');
 	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(''); }
-	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(fs.readFileSync(f)); }); });
+	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(p === 'index.html' ? fs.readFileSync(f, 'utf8').replace('const LQ = {', 'const LQ = window.__LQ = {') : fs.readFileSync(f)); }); });
 (async () => {
 	await new Promise((r) => server.listen(PORT, r)); const browser = await chromium.launch(); let page, ctx;
 	// 只数点击，不真的打开：在冒泡到 dock 之前记下来（吞掉的那次在捕获阶段就停了，到不了按钮）
@@ -46,6 +46,12 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) 
 		ok('页面不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		// 真的打开：点「IP 检查」只弹一个
 		await page.evaluate(() => { __pass = true; }); await page.mouse.click(g.X(N.indexOf('ip')), g.y); await W(700); ok('点「IP 检查」：弹出一个' + T, (await page.locator('.modal').count()) === 1 && /IP 检查/.test(await page.innerText('.modal'))); await hit();
+		// 滑过去打开的：弹窗从松手的那个按钮长出来，按下的那个不能跟着藏起来
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((e) => e.remove())); await W(300); await page.mouse.move(g.X(0), g.y); await page.mouse.down(); await page.mouse.move(g.X(2), g.y, { steps: 4 }); await page.mouse.move(g.X(4), g.y, { steps: 4 }); await page.mouse.up(); await W(900);
+		const src = await page.evaluate(() => { const m = document.querySelector('.modal'), b = [...document.querySelectorAll('#dock > [data-d]:not(.hidden)')]; return { from: m && m._lq && m._lq.el && m._lq.el.dataset.d, op: b.map((x) => getComputedStyle(x).opacity).join() }; }); ok('滑过去打开的弹窗从松手的那个按钮长出来' + T, src.from === N[4] && src.op === '1,1,1,1,0', src); await hit();
+		// 关弹窗时连点两下，第二下落在快捷栏上：不打开
+		await page.evaluate(() => document.querySelectorAll('.modal').forEach((e) => e.remove())); await W(300); await page.mouse.move(g.X(3), g.y); await page.evaluate(([x, y]) => { __pass = false; __LQ.shut = performance.now(); __LQ.cx = x; __LQ.cy = y; }, [g.X(3), g.y]); await page.mouse.down(); await page.mouse.up(); await W(150); ok('关弹窗时连点的第二下：不打开' + T, (await hit()) === '');
+		await W(400); await page.mouse.down(); await page.mouse.up(); await W(150); ok('过一会儿再点：照常打开' + T, (await hit()) === N[3]);
 		if (w >= 900) continue;
 		// 真的手指
 		await open(w, h, dark, { touch: true }); g = await geo(); const cdp = await ctx.newCDPSession(page), t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y == null ? g.y : y }] });
