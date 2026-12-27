@@ -13,6 +13,15 @@ namespace RouterPanel {
 		static Task<CoreWebView2Environment> env;
 		public static Task<CoreWebView2Environment> Env() => env ?? (env = Make());
 		public static void Reset() { env = null; }
+		// 上一次的网页程序卡着不退，占住了我们的数据目录：只关掉用我们这个目录的那几个（同一时间只会有一个本程序在跑）
+		public static void Free() {
+			try {
+				var dir = Path.Combine(App.DataDir, "web") + "\\"; using (var q = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedgewebview2.exe'")) foreach (System.Management.ManagementObject o in q.Get()) using (o) {
+					if ((o["CommandLine"] as string ?? "").IndexOf(dir, StringComparison.OrdinalIgnoreCase) < 0) continue;
+					try { using (var p = System.Diagnostics.Process.GetProcessById(Convert.ToInt32(o["ProcessId"]))) p.Kill(); } catch { }
+				}
+			} catch (Exception e) { Log.Write("关掉旧的网页程序", e); }
+		}
 		static async Task<CoreWebView2Environment> Make() {
 			var o = new CoreWebView2EnvironmentOptions(null, "zh-CN"); // 下载、右键菜单、权限询问用中文
 			try { o.EnableTrackingPrevention = false; } catch { }

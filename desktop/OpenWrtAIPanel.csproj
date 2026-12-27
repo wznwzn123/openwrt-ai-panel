@@ -13,7 +13,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Web.Extensions" /><Reference Include="System.Security" /><Reference Include="System.Net.Http" />
     <AssemblyMetadata Include="AppVer" Value="$(AppVer)" /><AssemblyMetadata Include="HubUrl" Value="$(HubUrl)" /><AssemblyMetadata Include="UpdPub" Value="$(UpdPub)" />
-    <EmbeddedResource Include="obj/home.html" LogicalName="home.html" /><EmbeddedResource Include="obj/home.csp" LogicalName="home.csp" /><EmbeddedResource Include="app.ico" LogicalName="app.ico" /><EmbeddedResource Include="moon.ico" LogicalName="moon.ico" />
+    <Reference Include="System.Management" /><EmbeddedResource Include="obj/home.html" LogicalName="home.html" /><EmbeddedResource Include="obj/home.csp" LogicalName="home.csp" /><EmbeddedResource Include="app.ico" LogicalName="app.ico" /><EmbeddedResource Include="moon.ico" LogicalName="moon.ico" />
   </ItemGroup>
   <Target Name="HomePage" BeforeTargets="PrepareForBuild"><MakeDir Directories="obj" /><Exec Command="node web/home.cjs ../android/app/src/main/assets/home.html obj/home.html obj/home.csp" /></Target>
 </Project>
