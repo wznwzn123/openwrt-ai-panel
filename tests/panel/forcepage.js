@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
 	ok('切回来后弹出强制更新（在流量页）', await page.isVisible('.modal[data-upd]'));
 	await page.screenshot({ path: __dirname + '/shots/force-back.png' });
 	// 一直亮着不切后台：每 4 秒的计时器里，过了 10 分钟也会查
-	await page.evaluate(() => document.querySelector('.modal[data-upd]')?.remove());
+	await page.evaluate(() => document.querySelector('.modal[data-upd]')?.remove()); await page.waitForTimeout(1000); // 弹窗没了面板会退一步历史记录，等它退完再刷新，不然撞上
 	FORCE = false; await page.reload(); await page.waitForTimeout(7000);
 	FORCE = true; c0 = checks;
 	await page.evaluate(() => { window.__off += 601e3; }); await page.waitForTimeout(6000);
