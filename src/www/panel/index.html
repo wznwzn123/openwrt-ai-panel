@@ -1574,7 +1574,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 /* ---------- 7.1.1 顶栏和大标题（用户 12/28 发录屏，看过 A、B 两种实时演示选的 B；39-topbar.js） ----------
    顶栏没有底板和横线：左边菜单 / 返回，右边铃铛，往下滑变成圆玻璃；内容从下面滑过去，越往上越糊（.topfx）。
    每页最上面是大标题（首页是路由器名，别的页是页面名），下面一行「● 在线」；往上滑大标题收掉，小标题在顶栏中间出来 */
-.top{position:sticky;top:0;z-index:20;padding:max(10px,var(--sat,env(safe-area-inset-top))) 16px 10px}
+.top{position:sticky;top:0;z-index:20;padding:max(10px,calc(var(--sat,env(safe-area-inset-top)) + 4px)) 16px 10px}
 .topin{position:relative;max-width:1180px;margin:auto;display:flex;align-items:center;gap:8px;min-height:38px}
 .top .actions{position:relative;flex:none;flex-wrap:nowrap;gap:6px;margin-left:auto}
 .topfx{position:fixed;left:0;right:0;top:0;height:calc(var(--toph,56px) + var(--fxs,0px) + 20px);z-index:11;pointer-events:none}
@@ -18221,15 +18221,15 @@ let lvSaved = 0;
 function lvSave(now) {
 	if (!LVN.a.length || (!now && Date.now() - lvSaved < 3000)) return;
 	lvSaved = Date.now();
-	const e = LVN.a[LVN.a.length - 1].t;
-	try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: lvSaved, s: LVN.a.slice(-190).map((p) => [Math.round(e - p.t), Math.round(p.v[0]), Math.round(p.v[1])]) })); } catch (x) {}
+	const e = LVN.a[LVN.a.length - 1].t; // at 存的是最后一个点的时候，不是存的时候：差着的那半秒会让接起来的两点挤在一起
+	try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: Math.round(lvSaved - Math.max(0, performance.now() - e)), s: LVN.a.slice(-190).map((p) => [Math.round(e - p.t), Math.round(p.v[0]), Math.round(p.v[1])]) })); } catch (x) {}
 }
 function lvLoad() {
 	if (LVN.a.length) return;
 	try {
 		const h = JSON.parse(sessionStorage.getItem('rp_mh') || 'null');
 		if (!h || h.v !== 2 || !(Date.now() - h.at < 60e3) || h.s.length < 3) return;
-		const e = performance.now() - (Date.now() - h.at); // 存的时候到现在过了多久也算上，不然接起来的地方有个台阶
+		const e = performance.now() - (Date.now() - h.at); // 最后一个点到现在过了多久也算上，不然接起来的地方有个台阶
 		LVN.a = h.s.map((p) => ({ t: e - p[0], v: [p[1], p[2]] })); LVN.t0 = LVN.a[1].t; LVN.at = e;
 	} catch (e) {}
 }

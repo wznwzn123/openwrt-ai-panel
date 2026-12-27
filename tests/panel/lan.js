@@ -68,7 +68,7 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 		ok('之后的请求走通行证' + T, calls.some((c) => c.ep === 'pass' && c.m === 'overview'));
 		// 我的主页：局域网地址
 		await page.goto(L + '?p=me'); await W(1500);
-		ok('自建版我的主页：不说「应急登录码」' + T, /自建版/.test(await page.textContent('#meBox')) && !/应急登录/.test(await page.textContent('#meBox')));
+		ok('自建版我的主页：不说「应急登录码」' + T, /自建版/.test(await page.textContent('.ltx.on')) && !/应急登录/.test(await page.textContent('.ltx.on') + await page.textContent('#meBox')));
 		ok('我的主页：显示在家里打开的地址' + T, /在家里打开/.test(await page.textContent('#meBox')) && /192\.168\.6\.1:906/.test(await page.textContent('#meBox')));
 		await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:9906' });
 		await page.click('#meBox [data-mp="lancp"]'); await W(400);

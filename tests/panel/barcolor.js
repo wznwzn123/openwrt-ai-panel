@@ -60,14 +60,14 @@ const dark = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slic
 	ok('相册图片：取图片最上面一条的颜色（红）', r > 180 && g < 100 && bb < 100, pc);
 	await set({ rp_wall: 'aurora', rp_wallimg: null, rp_walltop: null, rp_dark: '1' });
 	// App 里状态栏透明：App 告诉页面状态栏多高（--sat），顶栏往下让开
-	const t0 = await page.evaluate(() => document.querySelector('.top').getBoundingClientRect().top);
+	const t0 = await page.evaluate(() => document.querySelector('#menuBtn').getBoundingClientRect().top); // 7.1.1 起顶栏没有底板，从屏幕最上面开始（状态栏后面也要糊），让开的是按钮
 	await page.evaluate(() => document.documentElement.style.setProperty('--sat', '36px')); await page.waitForTimeout(300);
-	const t1 = await page.evaluate(() => document.querySelector('.top').getBoundingClientRect().top);
-	ok('App 状态栏 36px：顶栏往下让开 36px，背景铺到最上面', Math.abs(t1 - t0 - 36) < 1.5 && await page.evaluate(() => document.getElementById('wall').getBoundingClientRect().top === 0), t0 + ' → ' + t1);
+	const t1 = await page.evaluate(() => document.querySelector('#menuBtn').getBoundingClientRect().top);
+	ok('App 状态栏 36px：顶栏的按钮在状态栏下面，背景铺到最上面', t0 >= 10 && t1 >= 36 && t1 <= 46 && await page.evaluate(() => document.getElementById('wall').getBoundingClientRect().top === 0), t0 + ' → ' + t1);
 	// 截图：画一条假的状态栏（时间、电量）看效果
 	await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;top:0;height:36px;z-index:999;display:flex;justify-content:space-between;align-items:center;padding:0 22px;color:#fff;font:600 15px sans-serif;pointer-events:none'; d.innerHTML = '<span>03:01</span><span>5G ▮▮▮ 83%</span>'; document.body.appendChild(d); });
 	await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
-	const gap = await page.evaluate(() => { const t = document.querySelector('.top').getBoundingClientRect(), c = [...document.querySelectorAll('#p-main .card')].find((x) => x.offsetHeight > 40).getBoundingClientRect(); return [t.top, t.bottom, c.top]; });
+	const gap = await page.evaluate(() => { const t = document.querySelector('.top').getBoundingClientRect(), c = [...document.querySelectorAll('#p-main .card')].find((x) => x.offsetHeight > 40).getBoundingClientRect(); return [document.querySelector('#menuBtn').getBoundingClientRect().top, t.bottom, c.top]; });
 	ok('App 状态栏 36px、滚到最上面：顶栏在状态栏下面，第一张卡片在顶栏下面，不重叠', gap[0] >= 36 && gap[2] >= gap[1] - 1, gap.join(','));
 	await page.screenshot({ path: OUT + '/bar-app-edge.png' });
 	ok('页面没有报错', !errs.length, errs.join(' | '));

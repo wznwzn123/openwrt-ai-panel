@@ -59,15 +59,15 @@ let lvSaved = 0;
 function lvSave(now) {
 	if (!LVN.a.length || (!now && Date.now() - lvSaved < 3000)) return;
 	lvSaved = Date.now();
-	const e = LVN.a[LVN.a.length - 1].t;
-	try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: lvSaved, s: LVN.a.slice(-190).map((p) => [Math.round(e - p.t), Math.round(p.v[0]), Math.round(p.v[1])]) })); } catch (x) {}
+	const e = LVN.a[LVN.a.length - 1].t; // at 存的是最后一个点的时候，不是存的时候：差着的那半秒会让接起来的两点挤在一起
+	try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: Math.round(lvSaved - Math.max(0, performance.now() - e)), s: LVN.a.slice(-190).map((p) => [Math.round(e - p.t), Math.round(p.v[0]), Math.round(p.v[1])]) })); } catch (x) {}
 }
 function lvLoad() {
 	if (LVN.a.length) return;
 	try {
 		const h = JSON.parse(sessionStorage.getItem('rp_mh') || 'null');
 		if (!h || h.v !== 2 || !(Date.now() - h.at < 60e3) || h.s.length < 3) return;
-		const e = performance.now() - (Date.now() - h.at); // 存的时候到现在过了多久也算上，不然接起来的地方有个台阶
+		const e = performance.now() - (Date.now() - h.at); // 最后一个点到现在过了多久也算上，不然接起来的地方有个台阶
 		LVN.a = h.s.map((p) => ({ t: e - p[0], v: [p[1], p[2]] })); LVN.t0 = LVN.a[1].t; LVN.at = e;
 	} catch (e) {}
 }
