@@ -75,7 +75,7 @@ namespace RouterPanel {
 		public static string File;
 		// 只记出错的种类和位置，不记网址（专属网址、登录密钥都在网址里）
 		public static void Write(string what, Exception e = null) {
-			try { if (File == null) return; var fi = new FileInfo(File); if (fi.Exists && fi.Length > 200000) fi.Delete(); System.IO.File.AppendAllText(File, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what}{(e == null ? "" : " " + e.GetType().Name + " " + (e.StackTrace ?? "").Split('\n')[0].Trim())}\r\n"); } catch { }
+			try { if (File == null) return; var fi = new FileInfo(File); if (fi.Exists && fi.Length > 200000) fi.Delete(); System.IO.File.AppendAllText(File, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what}{(e == null ? "" : " " + e.GetType().Name + " " + e.HResult.ToString("X8") + " " + (e.StackTrace ?? "").Split('\n')[0].Trim())}\r\n"); } catch { }
 		}
 	}
 }

@@ -71,11 +71,14 @@ namespace RouterPanel {
 		bool TakePlain() { var p = plain; plain = false; return p; }
 		static WebView2 NewView() => new WebView2 { DefaultBackgroundColor = Theme.Bg(Theme.Dark), AllowExternalDrop = false };
 		async Task Init() {
-			try {
+			for (int n = 0; ; n++) try {
 				var env = await Web.Env(); home = NewView(); home.Visible = false; Controls.Add(home); Place(); await home.EnsureCoreWebView2Async(env);
-				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl);
-			} catch (WebView2RuntimeNotFoundException) { home?.Dispose(); home = null; Web.Reset(); if (await Runtime.Fix(this)) await Init(); else Quit(); }
-			catch (Exception e) { Log.Write("第一页打不开", e); }
+				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl); return;
+			} catch (WebView2RuntimeNotFoundException) { home?.Dispose(); home = null; Web.Reset(); if (!await Runtime.Fix(this)) { Quit(); return; } }
+			catch (Exception e) { // 上一次的网页程序还没退干净（刚退出又打开、刚崩过）：等一等再来，不要一直停在图标上
+				Log.Write("第一页打不开", e); if (home != null) { Controls.Remove(home); home.Dispose(); home = null; } Web.Reset(); if (quitting) return; await Task.Delay(400 + 400 * Math.Min(n, 9)); if (quitting) return;
+				if (n % 10 == 9 && CardDialog.Ask(this, "启动失败", "请稍后重试", ("退出程序", "exit", false), ("重试", "again", true)) != "again") { Quit(); return; }
+			}
 		}
 		void Tell(object m) { if (!homeReady) { if (m is Dictionary<string, object>) wait.Add(m); return; } try { home.CoreWebView2.PostWebMessageAsJson(Json.To(m)); } catch (Exception e) { Log.Write("第一页收不到", e); } }
 		static Dictionary<string, object> M(string op, params (string k, object v)[] a) { var d = new Dictionary<string, object> { ["op"] = op }; foreach (var (k, v) in a) d[k] = v; return d; }
@@ -116,7 +119,7 @@ namespace RouterPanel {
 		public void ShowList() { Open(); if (siteOn) ShowHome(); }
 
 		/* ---------- 面板、官网 ---------- */
-		Task<WebView2> EnsureSite() => siteTask ?? (siteTask = MakeSite());
+		async Task<WebView2> EnsureSite() { var t = siteTask ?? (siteTask = MakeSite()); try { return await t; } catch { if (siteTask == t) { siteTask = null; if (site != null && site.CoreWebView2 == null) { Controls.Remove(site); site.Dispose(); site = null; } } throw; } }
 		async Task<WebView2> MakeSite() {
 			var env = await Web.Env(); var v = NewView(); v.Visible = false; Controls.Add(v); site = v; v.SendToBack(); await v.EnsureCoreWebView2Async(env); var w = v.CoreWebView2;
 			Web.SetupSite(v, rules, ShowHome, Popup, null); w.ProcessFailed += Crashed;
@@ -134,7 +137,8 @@ namespace RouterPanel {
 			OpenSite(url).Forget();
 		}
 		async Task OpenSite(string url) {
-			var v = await EnsureSite(); if (quitting) return; failed = null;
+			WebView2 v = null; for (int n = 0; v == null; n++) try { v = await EnsureSite(); } catch (Exception e) { Log.Write("面板窗口开不了", e); if (n > 3) { Tell(M("fail", ("url", url), ("name", SiteTitle(url)))); return; } await Task.Delay(500); }
+			if (quitting) return; failed = null;
 			var name = store.NameOf(url); SetTitle(name ?? SiteTitle(url), false); ShowSite(); v.CoreWebView2.Navigate(url);
 		}
 		string SiteTitle(string url) { var u = Rules.Parse(url); return u == null ? "" : rules.IsHub(u) ? (u.AbsolutePath.StartsWith("/app", StringComparison.Ordinal) ? "官网账号" : "官网") : store.NameOf(url) ?? u.Host; }
