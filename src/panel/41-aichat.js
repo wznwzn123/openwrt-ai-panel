@@ -80,7 +80,7 @@ function axHead() {
 	$$('#p-aic .axhead .axib').forEach((b) => b.classList.toggle('hidden', !on || (b.dataset.ax === 'set' ? false : b.dataset.ax === 'hist' ? !TK.p.length && !((AX.d && AX.d.hist) || []).length : !AX.l.length && !KY.l.length)));
 	$('axBody').classList.toggle('hidden', !ch); $('axLink').classList.toggle('hidden', ch); $('axApp').classList.toggle('hidden', !axCon());
 	$('p-aic').classList.toggle('axchat', on);
-	if (page === 'aic') document.body.classList.toggle('chatp', ch);
+	if (page === 'aic') { document.body.classList.toggle('chatp', ch); topMeas(); }
 }
 const axStop = () => { clearTimeout(AX.timer); AX.timer = 0; };
 const axRow = (at, ic, t, s, r) => `<button class="file" type="button" ${at}>${ic}<div><b>${esc(t)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><span class="muted">${r || '›'}</span></button>`;

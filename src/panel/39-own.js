@@ -15,7 +15,7 @@ async function ownMembers() {
 function ownRender() {
 	const box = $('ownBox'); if (!box) return;
 	const d = OWN.d, own = (d && d.own) || {}, limit = !!(blk && blk.own);
-	$('dvHead').textContent = limit ? '我的设备' : '设备';
+	topName('dev', limit ? '我的设备' : '');
 	$('dvAllT').textContent = limit ? '我名下的设备' : '全部设备';
 	$('dvClaim').classList.toggle('hidden', !(ME_ROLE.role === 'sub' && d && d.limit));
 	const pend = Object.entries(own).filter(([, e]) => !e.ok);

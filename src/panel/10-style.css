@@ -11,32 +11,11 @@ a{color:var(--brand);text-decoration:none;font-weight:600}
 b{font-weight:600}
 h1,h2,h3{letter-spacing:-.02em}
 .wrap{max-width:1180px;margin:auto;padding:12px 16px 120px}
-/* 顶部：毛玻璃导航栏 + 标签栏 */
-.top{position:sticky;top:0;z-index:20;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border-bottom:.5px solid transparent;padding:10px 16px 8px;padding-top:max(10px,var(--sat,env(safe-area-inset-top)));transition:background-color .35s var(--ease),border-color .25s var(--ease),box-shadow .25s var(--ease)}
-/* 顶栏分隔线：页面在最上面时不显示，内容滚到顶栏下面才出现一条很淡的线（深色更淡） */
-.top{border-bottom-left-radius:22px;border-bottom-right-radius:22px}
-/* 顶栏浮起来：离屏幕顶端和两边留一点空，四个角都是圆的 */
-.top{--topm:calc(var(--sat,env(safe-area-inset-top)) + 8px);top:var(--topm);margin:var(--topm) 10px 0;border-radius:22px;padding-top:10px}
-.topfade{position:fixed;left:0;right:0;top:0;height:calc(var(--sat,env(safe-area-inset-top)) + 8px);z-index:19;pointer-events:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
-.top.scrolled{border-bottom-color:var(--line);box-shadow:0 6px 18px -10px rgba(0,0,0,.12)}
-:root.dark .top.scrolled{border-bottom-color:rgba(255,255,255,.08);box-shadow:0 8px 20px -10px rgba(0,0,0,.6)}
-.topin{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand>div:last-child{min-width:0}
 .logo{position:relative;width:34px;height:34px;border-radius:10px;background:#101C40;display:grid;place-items:center;color:#fff;box-shadow:0 3px 10px rgba(16,28,64,.35),inset 0 0 0 .5px rgba(255,255,255,.18);flex:none;overflow:hidden}
 .logo svg{position:relative;width:100%;height:100%;display:block}
-.title{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub,.muted{font-size:12px;color:var(--muted)}
 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.top .actions{flex-wrap:nowrap;gap:6px}.top .btn{padding:7px 12px;white-space:nowrap;font-size:13px}
-.topcap{display:flex;align-items:center;height:36px;border-radius:99px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);flex:none}
-.topcap .pill{background:none;padding:0 4px 0 12px;height:36px;font-size:13px;font-weight:600;gap:6px;white-space:nowrap}
-.topcap .btn{background:none;width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:16px;position:relative}
-.topcap .btn::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:.5px;background:var(--line)}
-.topcap .btn:active{background:var(--fill2)}
-/* 顶栏放不下：先藏 logo，再把状态收成一个点（fitTop 判断） */
-.top.tight1 .toplogo{display:none}.top.tight3 .title{font-size:15px}.top.tight3{padding-left:12px;padding-right:12px}.top.tight3 .brand{gap:7px}.top.tight3 .actions{gap:4px}.top.tight4 #topSub .subx{display:none}.top.tight2 #statusText{display:none}.top.tight2 .topcap .pill{padding:0 8px 0 13px;cursor:pointer}
-.brand{flex:1 1 auto}.top .actions{flex:none}
 #jobPill{height:36px;border-radius:99px;padding:0 12px;font-size:12.5px;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:560px){#jobPill #jobText{display:none}#jobPill{width:36px;padding:0;justify-content:center}}
 /* 侧边栏：手机上滑出，宽屏常驻 */
@@ -132,7 +111,6 @@ body.luci .dock{display:none}
 	.side,.side.open{transform:none;box-shadow:none;border-right:.5px solid var(--line);z-index:25}
 	.scrim{display:none}
 	body.app{padding-left:min(272px,82vw)}
-	.menubtn{display:none}.toplogo{display:none}
 	body.app .dock{left:calc(50% + min(136px,41vw))}
 }
 /* 终端 */
@@ -165,6 +143,7 @@ article.card{cursor:pointer}article.card:active{transform:scale(.98)}
 .grid{display:grid;gap:10px}.grid>*{min-width:0}
 .hero{padding:18px;border-radius:26px;background:var(--card);box-shadow:var(--shadow);transition:background-color .35s var(--ease)}
 .hero h1{margin:0;font-size:clamp(20px,5.6vw,26px);font-weight:700;line-height:1.2}.herohead .btn{white-space:nowrap;flex:none}
+.hero>p:first-child{margin-top:0!important}
 .herohead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hero p{margin:6px 0 12px}
 .two{grid-template-columns:1fr 1fr}
 /* 6.0 统一概览：左边（手机上是上面）网络状态和网速，右边代理卡片 */
@@ -292,7 +271,6 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .fsteps .off b{color:var(--muted);font-weight:500}.fsteps .bad b{color:var(--dangert)}
 /* 我的反馈 */
 .bell{width:36px;height:36px;border-radius:50%;border:0;padding:0;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);display:grid;place-items:center;position:relative;flex:none;cursor:pointer;transition:transform .18s var(--spring)}
-@media(max-width:359px){.toplogo{display:none}}
 .bell:active{transform:scale(.92)}.bell svg{width:19px;height:19px}
 .bell em{position:absolute;top:-4px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--danger);color:#fff;font:700 10.5px/18px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 /* 通知页（6.0 第 93 项，用户 11/25 选的方案 A）：顶部状态 + 近 7 天 + 健康条；「待处理」；按天的时间线（同一件事合成一条） */
@@ -562,7 +540,9 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 .chip:active{transform:scale(.94)}
 .chip.on{background:var(--brand);color:#fff}
 .chip:disabled{opacity:.5}
-.seg{position:sticky;top:var(--toph,104px);z-index:12;margin:0 -16px 10px;padding:8px 16px;background:linear-gradient(var(--bg) 70%,transparent)}
+.seg{position:sticky;top:var(--toph,104px);z-index:12;margin:0 -16px 10px;padding:8px 16px}
+.seg .chips{transition:background-color .25s var(--ease)}/* 贴到顶栏下面时底下有内容滑过去：底色实一点（30-core.js topRoll 加 .stk） */
+:root:not(.glass) .seg.stk .chips:not(#setSeg):not(#owSeg){background:rgba(221,224,230,.95)!important}:root.dark:not(.glass) .seg.stk .chips:not(#setSeg):not(#owSeg){background:rgba(30,33,40,.95)!important}
 .seg .chips{margin:0}
 .btngrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.btngrid .btn{padding:12px 8px}
 .btngrid.three{grid-template-columns:repeat(3,1fr)}
@@ -782,7 +762,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass{--card:rgba(255,255,255,.6);--card2:rgba(255,255,255,.52);--glass:rgba(250,250,252,.55);--fill:rgba(118,118,128,.14);--shadow:inset 0 0 0 .5px rgba(255,255,255,.65),0 8px 28px rgba(31,38,80,.08)}
 :root.glass.dark{--card:rgba(28,28,32,.56);--card2:rgba(72,72,80,.36);--glass:rgba(22,22,26,.55);--fill:rgba(118,118,128,.26);--shadow:inset 0 0 0 .5px rgba(255,255,255,.09),0 8px 28px rgba(0,0,0,.28)}
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
-:root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
@@ -820,8 +800,8 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
 :root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
 :root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx .top,:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
-:root.lowfx.dark .top,:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
+:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
+:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
 /* 6.0 第 11 项：AI 的权限、危险操作确认 */
 .aimodes{display:grid;gap:8px}
@@ -953,36 +933,8 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .pxrow.on b::before,.pxrow.off b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin:0 8px 0 4px;vertical-align:1px;box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 20%,transparent)}
 .pxrow.off b::before{background:var(--danger);box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 20%,transparent)}
 .tag.ok{background:transparent;padding-left:0}
-/* 顶栏（用户 11/26：优化）：贴着屏幕顶，不再浮成一块；底色跟页面一样，往下滑才出现细线；
-   图标按钮不要灰圆底，状态只留一个点和字 */
-:root:not(.glass) .top{margin:0;top:0;border-radius:0;padding:max(10px,var(--sat,env(safe-area-inset-top))) 16px 10px;background:var(--glass);box-shadow:none;border-bottom:1px solid transparent}
-:root:not(.glass) .top.scrolled{border-bottom-color:var(--line);box-shadow:none}
-:root:not(.glass) .topfade{display:none}
-.top .title{font-size:18px;letter-spacing:-.02em}
-.top .sub{font-size:12px}
-.bell,.topcap{background:transparent;box-shadow:none}
-.bell:active,.topcap .btn:active{background:var(--fill)}
-.topcap .pill{padding:0 6px 0 10px;font-weight:600;color:var(--muted)}
-.topcap .btn::before{display:none}
-.menubtn{background:transparent}
 /* 底栏 */
 :root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow)}
-/* 顶栏「设备身份」（用户 11/26 选的 T2，去掉刷新按钮）：左边 logo（手机上点了打开菜单），粗体路由器名，下面「● 在线 · 页面名」；右边只有铃铛 */
-.top .menubtn{display:none!important}
-.top .toplogo{display:grid!important;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer;flex:none;transition:transform .18s var(--spring)}
-.top .toplogo:active{transform:scale(.92)}
-.top .brand{gap:10px}
-.tid{min-width:0}
-.top .title{font-size:16px;font-weight:650;letter-spacing:-.015em}
-.top .tid .sub{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;min-width:0;padding-left:3px;margin-left:-3px}/* 左边留 3px：状态点弹一下放大时不被裁掉，位置不变 */
-.top .tid .sub .dot{width:6px;height:6px;flex:none}
-#statusText{display:inline!important}
-.top .tsep{opacity:.6}
-#pageTitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.top.tight2 #statusText,.top.tight2 .tsep{display:none!important}
-.top.tight3 .title{font-size:15px}
-.bell{width:38px;height:38px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 2px 8px -4px rgba(0,0,0,.12)}
-:root.glass .bell{background:var(--fill)}
 /* 下拉刷新的圆圈 */
 html,body{overscroll-behavior-y:contain}
 /* 刷新提示（用户 11/27）：一个胶囊，转圈后面一定跟字——下拉时「下拉刷新 / 松开刷新」，刷新时「正在刷新」，超过 4 秒「正在刷新 内容较多请耐心等待」；最上面那条加载线去掉了，页面加载也用它 */
@@ -998,8 +950,6 @@ html,body{overscroll-behavior-y:contain}
 .tour{position:fixed;inset:0;z-index:90}
 .tourhole{position:fixed;box-shadow:0 0 0 9999px rgba(8,10,14,.62);transition:left .3s var(--ease),top .3s var(--ease),width .3s var(--ease),height .3s var(--ease);pointer-events:none}
 .tourhole::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
-.tourhole.pull::before{content:"";position:absolute;left:50%;top:calc(100% + 6px);width:2px;height:34px;margin-left:-1px;background:linear-gradient(#fff,transparent);border-radius:2px;animation:tourPull 1.4s var(--ease) infinite}
-@keyframes tourPull{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(14px);opacity:0}}
 .tourcard{position:fixed;background:var(--card);color:var(--text);border-radius:16px;padding:14px 14px 12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.45)}
 .tourcard.in{animation:tourIn .28s var(--spring) both}
 @keyframes tourIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
@@ -1007,7 +957,6 @@ html,body{overscroll-behavior-y:contain}
 .tourcard p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45;text-wrap:pretty}
 .tourbar{display:flex;align-items:center;gap:8px;margin-top:12px}
 .tourn{flex:1;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){.tourhole.pull::before{display:none}}
 /* 节点列表也改成细分隔线；当前节点保留浅色底 + 主色字（评审 11/26） */
 .nodes .file{background:transparent;border-radius:12px;margin:0;padding:12px 8px}
 .nodes .file{position:relative;padding:11px 10px}
@@ -1111,7 +1060,7 @@ html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):act
 .card.tap:hover{transform:translateY(-2px)}
 .bell:hover{background-color:var(--fill)}
 .sidenav button:not(.on):hover{background-color:var(--fill)}
-.top .toplogo:hover{transform:scale(1.04)}
+
 }
 
 /* ---------- #130 动效优化（用户 12/01 照视频「12 个交互小技巧」，方案 docs 在私有仓库 1201-动效方案.md） ---------- */
@@ -1233,7 +1182,7 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}.ussearch{margin:14px 0 10px}#usBody .notice{text-wrap:balance}
 .usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 /* 12/02 更新中的蓝点（顶栏下面右上角，39-motion.js udOn）和读失败那一条（pgErrOn） */
-#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 8px);right:16px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
+#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 12px);right:5px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
 #udot.on{opacity:1;animation:udPulse 1s ease-in-out infinite}
 @keyframes udPulse{50%{opacity:.25}}
 .pgerr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 14px}
@@ -1417,16 +1366,6 @@ button.aitile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;
 .aut:active{transform:scale(.95);transition-duration:.1s;transition-timing-function:var(--ease)}
 html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(--fill)}
 @media(prefers-reduced-motion:reduce){.aur.tgo>.aurh .auchev,.aur.tgc>.aurh .auchev,.auflash{animation:none}}
-/* 12/07 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮 */
-.top .tbl{position:relative;width:38px;height:38px;flex:none;display:block}
-.top .tbl>button{position:absolute;top:0;right:0;bottom:0;left:0;transition:opacity .22s var(--ease),transform .42s var(--bnc2)}
-.top .tbk{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);color:var(--brand);cursor:pointer}
-.top .tbk svg{width:22px;height:22px}
-.top .tbl.sub>.toplogo,.top .tbl:not(.sub)>.tbk{opacity:0;pointer-events:none}
-.top .tbl.sub>.toplogo{transform:scale(.6) rotate(-25deg)}
-.top .tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
-.top .tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
-@media(prefers-reduced-motion:reduce){.top .tbl>button{transition:none}}
 /* 12/08 接入 AI：「这台路由器的密钥 AI 读不到」一行，跟 AI 列表行一样的分隔线 */
 .aist .kv.aikey{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
 .aikey>span:first-child{color:var(--text)!important;font-weight:600}
@@ -1618,3 +1557,69 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 @media(max-width:350px){.lqch button{font-size:12.5px}.lqpg{--pd:14px;padding:18px var(--pd) 14px}.lqdl{width:200px;height:200px}.lqdl .dc b.md{font-size:17px}.lqtl{padding:10px 12px;min-height:94px}.lqhe{height:80px}}
 @media(max-height:480px) and (min-width:560px){.modal.pgs.free .modalbox{width:min(640px,100%);max-height:100%}.lqgr{grid-template-columns:repeat(4,1fr)}.lqgr.odd .lqtl:last-child{grid-column:auto}.lqgr.odd{grid-template-columns:repeat(3,1fr)}.lqtwo{display:grid;grid-template-columns:204px 1fr;column-gap:22px;align-items:center}.lqtwo .lqdl{width:196px;height:196px}.lqpv,.lqcap{display:none}.lqig{grid-template-columns:repeat(8,1fr)}.lqpg{padding:14px 18px 12px}.lqpg>.btngrid.lqft{margin-top:10px}.modal.compact.pgs{padding-top:14px;padding-bottom:14px}.modal.compact.pgs .modalbox{max-height:100%;width:min(560px,100%)}}
 @media(prefers-reduced-motion:reduce){.lqch .sb,.lqem,.lqmore svg,.lqnn .ck,.lqtl{transition:none}}
+/* ---------- 7.1.1 顶栏和大标题（用户 12/28 发录屏，看过 A、B 两种实时演示选的 B；39-topbar.js） ----------
+   顶栏没有底板和横线：左边菜单 / 返回，右边铃铛，往下滑变成圆玻璃；内容从下面滑过去，越往上越糊（.topfx）。
+   每页最上面是大标题（首页是路由器名，别的页是页面名），下面一行「● 在线」；往上滑大标题收掉，小标题在顶栏中间出来 */
+.top{position:sticky;top:0;z-index:20;padding:max(10px,var(--sat,env(safe-area-inset-top))) 16px 10px}
+.topin{position:relative;max-width:1180px;margin:auto;display:flex;align-items:center;gap:8px;min-height:38px}
+.top .actions{position:relative;flex:none;flex-wrap:nowrap;gap:6px;margin-left:auto}
+.topfx{position:fixed;left:0;right:0;top:0;height:calc(var(--toph,56px) + var(--fxs,0px) + 20px);z-index:11;pointer-events:none}
+@media(min-width:900px){body.app .topfx{left:min(272px,82vw)}}
+/* 渐变模糊：三层叠着，越往上越糊；第 4 层是淡淡的底色，字才看得清。透明度只能加在每一层自己身上，加在外层模糊会失效 */
+.topfx i{position:absolute;left:0;right:0;top:0;bottom:0;opacity:0;visibility:hidden;transition:opacity .28s var(--ease),visibility 0s .28s}
+.topfx.on i{opacity:1;visibility:visible;transition:opacity .28s var(--ease),visibility 0s}
+.topfx i:nth-child(1){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000 68%,transparent);mask-image:linear-gradient(#000 68%,transparent)}
+.topfx i:nth-child(2){-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 44%,transparent 80%);mask-image:linear-gradient(#000 44%,transparent 80%)}
+.topfx i:nth-child(3){-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);-webkit-mask-image:linear-gradient(#000 14%,transparent 60%);mask-image:linear-gradient(#000 14%,transparent 60%)}
+.topfx i:nth-child(4){background:var(--bg);-webkit-mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent);mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent)}
+:root.glass .topfx i:nth-child(4){background:rgba(246,247,251,.74)}:root.glass.dark .topfx i:nth-child(4){background:rgba(18,19,24,.74)}
+/* 低配手机：不模糊，底色实一点 */
+:root.lowfx .topfx i:nth-child(-n+3){display:none}
+:root.lowfx .topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}
+:root.lowfx.glass .topfx i:nth-child(4){background:#f0f1f6}:root.lowfx.glass.dark .topfx i:nth-child(4){background:#14151a}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}}
+@media(prefers-reduced-transparency:reduce){.topfx i:nth-child(-n+3){display:none}.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}}
+/* 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮（12/07） */
+.tbl{position:relative;width:38px;height:38px;flex:none;display:block;overflow:visible!important}/* 返回状态带 .sub，跟小字那个类重名，会把圆玻璃的阴影裁成方的 */
+.tbl>button{position:absolute;top:0;right:0;bottom:0;left:0;transition:opacity .22s var(--ease),transform .42s var(--bnc2),border-radius .32s var(--ease),box-shadow .32s var(--ease)}
+.toplogo{display:grid;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer}
+.tbk{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer}
+.tbk svg{width:22px;height:22px}
+.tbl.sub>.toplogo,.tbl:not(.sub)>.tbk{opacity:0;pointer-events:none}
+.tbl.sub>.toplogo{transform:scale(.6) rotate(-25deg)}
+.tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
+.tbl:not(.sub)>.toplogo:active,.tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
+.bell{width:38px;height:38px;background:none;box-shadow:none}
+/* 圆玻璃：停在最上面时没有底，往下滑从中间长出来 */
+.bell::before,.tbl::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.95),inset 0 1.5px 1px -.5px #fff,0 0 0 .5px rgba(17,21,28,.07),0 6px 18px -5px rgba(17,21,28,.24);opacity:0;transform:scale(.6);transition:opacity .24s var(--ease),transform .5s var(--bnc2);pointer-events:none}
+.top.scrolled .bell::before,.top.scrolled .tbl::before{opacity:1;transform:none}
+:root.dark .bell::before,:root.dark .tbl::before{background:rgba(72,78,92,.62);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1.5px 1px -.5px rgba(255,255,255,.28),0 0 0 .5px rgba(0,0,0,.5),0 8px 20px -6px rgba(0,0,0,.8)}
+:root.lowfx .bell::before,:root.lowfx .tbl::before{background:#fff}:root.lowfx.dark .bell::before,:root.lowfx.dark .tbl::before{background:#2b2f39}
+.bell svg{position:relative}
+/* 菜单图标往下滑时从圆角方块变成圆的，外面一圈玻璃 */
+.top.scrolled .tbl:not(.sub)>.toplogo{border-radius:50%;transform:scale(.84);box-shadow:none}
+.top.scrolled .tbl:not(.sub)>.toplogo:active{transform:scale(.76)}
+.top.scrolled .tbl:not(.sub)::before{transform:scale(1.04)}
+/* 顶栏中间的小标题：大标题收掉以后出来。整条顶栏自己接住点按，不会点到滑到下面的内容（用户 12/28 00:39 误触） */
+.topmini{position:absolute;left:92px;right:92px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;opacity:0;visibility:hidden;filter:blur(8px);transform:translateY(9px) scale(.96);transition:opacity .22s var(--ease),filter .26s var(--ease),transform .34s var(--ease),visibility 0s .3s;cursor:pointer}
+.top.col .topmini{opacity:1;visibility:visible;filter:none;transform:none;transition:opacity .24s var(--ease),filter .3s var(--ease),transform .42s var(--bnc2),visibility 0s}
+.topmini b{font-size:17px;font-weight:650;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.topmini .dot,.lts .dot{width:7px;height:7px;flex:none}
+.top.col:active .topmini{opacity:.55;transition-duration:.1s}.top.col:has(button:active) .topmini{opacity:1}
+/* 大标题 */
+.ltb{position:relative;z-index:4;padding:0 4px 14px;margin-top:-2px}
+.ltr{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-height:39px;cursor:pointer}
+.ltt{margin:0;min-width:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.03em;overflow-wrap:anywhere;text-wrap:balance;transition:opacity .12s}
+.ltt.long{font-size:25px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* 很长的路由器名最多两行 */
+.lts{display:flex;align-items:center;gap:6px;margin-top:4px;min-height:24px;font-size:14px;color:var(--muted);cursor:pointer;width:fit-content;max-width:100%}
+.lts span{white-space:nowrap}.ltn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ltr:active .ltt,.lts:active{opacity:.55!important}.ltr:has(.ltx:active) .ltt{opacity:1!important}
+/* 大标题右边：几台在线、添加这些（以前在第一张卡片里，跟页面名写在一行） */
+.ltx{display:none;align-items:center;gap:8px;flex:none;padding-bottom:3px;cursor:default}
+.ltx.on{display:flex;animation:ltxIn .3s var(--ease) both}
+.ltx.out{display:flex;position:absolute;right:0;bottom:0;pointer-events:none;animation:ltxOut .18s var(--ease) both}
+@keyframes ltxIn{from{opacity:0}}@keyframes ltxOut{to{opacity:0}}
+/* 原版后台、聊天这几页自己占满屏幕：没有大标题，小标题一直在 */
+body.luci .ltb,body.chatp .ltb{display:none}
+@media(max-width:340px){.ltt{font-size:29px}.ltt.long{font-size:23px}}
+@media(prefers-reduced-motion:reduce){.tbl>button,.topfx i,.bell::before,.tbl::before,.topmini,.top.col .topmini{transition:none!important}.ltx.on,.ltx.out{animation:none}}

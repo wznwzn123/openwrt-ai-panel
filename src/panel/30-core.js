@@ -656,27 +656,9 @@ function setStatus(ok, text) {
 	if (was !== nc && /\b(on|off)\b/.test(was)) { sd.className = nc; void sd.offsetWidth; sd.className = nc + ' pop'; } else if (was !== nc) sd.className = nc;
 	$('statusText').textContent = text;
 	$('statusPill').setAttribute('aria-label', '状态 ' + text + ' 点按刷新');
+	topDraw();
 }
-/* 顶栏（6.0 第 76 项；11/26 改成「设备身份」样式）：左边 logo（点了打开菜单），旁边粗体是路由器名，下面一行「● 在线 · 页面名」。
-   放不下时先藏路由器名后面的插件状态，再把「在线」收成一个点，最后字小一号（logo 是菜单按钮，不藏） */
-function fitTop() {
-	const tb = $('topbar'), t = $('pageTitle'), s = $('topSub'); if (!tb || !t || !s) return;
-	const over = () => t.scrollWidth > t.clientWidth + 1 || s.scrollWidth > s.clientWidth + 1;
-	tb.classList.remove('tight1', 'tight2', 'tight3', 'tight4');
-	if (over()) tb.classList.add('tight4'); // 副标题只留型号（插件状态概览页里有）
-	if (over()) tb.classList.add('tight2'); // 状态收成一个点
-	if (over()) tb.classList.add('tight3'); // 再不够：标题字小一号
-}
-{
-	let q = 0; const fit = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitTop(); }); };
-	try { const mo = new MutationObserver(fit); ['pageTitle', 'topSub', 'statusText'].forEach((id) => $(id) && mo.observe($(id), { childList: true, characterData: true, subtree: true })); } catch (e) {}
-	addEventListener('resize', fit);
-	// 点「● 在线」刷新（电脑上没有下拉，这是刷新的入口；手机上也能用）
-	// 点「在线」：跟下拉一样，显示刷新胶囊「正在刷新」（用户 11/27）
-	const st = () => { if (!ptrBusy) ptrRun(); };
-	$('statusPill').addEventListener('click', st);
-	$('statusPill').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st(); } });
-}
+/* 顶栏、大标题、点标题刷新：39-topbar.js */
 
 /* ---------- 共享数据 ---------- */
 const S = { schema: {}, state: null, stateAt: 0, dash: null };
@@ -1032,7 +1014,7 @@ async function go(p, how) {
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
 	navMark();
-	$('pageTitle').textContent = pageTitle(p);
+	topGo(p, how);
 	store.set('rp_page', p);
 	try { sessionStorage.setItem('rp_page', p); } catch (e) {}
 	const sliding = $('side').classList.contains('open') && innerWidth < 900;
@@ -1054,6 +1036,7 @@ async function go(p, how) {
 		if (sec !== 'luci' && prev && prev.startsWith('k:')) lfClose();
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
+		topMeas();
 		if (slide) try { slide(); } catch (e) {}
 		refresh();
 		navReveal(p);
@@ -1116,8 +1099,6 @@ $('scrim').onclick = () => sideOpen(false);
 		if (dx < -60) sideOpen(false);
 	}, { passive: true });
 })();
-const topLine = () => $('topbar').classList.toggle('scrolled', scrollY > 2);
-addEventListener('scroll', topLine, { passive: true });
 function topH() { const t = $('topbar'); document.documentElement.style.setProperty('--toph', Math.round(t.offsetHeight + (parseFloat(getComputedStyle(t).marginTop) || 0)) - 2 + 'px'); }
 addEventListener('resize', topH);
 

@@ -10,13 +10,11 @@ async function loadCfg(quiet) {
 	const r = cfgKind === 'config' ? { files: st.files } : await P('files', { kind: cfgKind });
 	setStatus(true, '在线');
 	const files = r.files || [];
-	const label = { config: '配置文件', proxy_provider: '代理集文件', rule_provider: '规则集文件' }[cfgKind];
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>${label}</h1><button class="btn primary" data-new>＋ 新建 / 上传</button></div>
-		<p class="muted" style="margin-bottom:0">${cfgKind === 'config' ? '点按文件可切换使用、编辑、重命名、下载或删除 订阅下载的配置也在这里' : cfgKind === 'proxy_provider' ? '/etc/openclash/proxy_provider 中的节点集文件' : '/etc/openclash/rule_provider 中的规则集文件'}</p></div>
+	box.innerHTML = `<div class="hero"><p class="muted" style="margin-bottom:0">${cfgKind === 'config' ? '点按文件可切换使用、编辑、重命名、下载或删除 订阅下载的配置也在这里' : cfgKind === 'proxy_provider' ? '/etc/openclash/proxy_provider 中的节点集文件' : '/etc/openclash/rule_provider 中的规则集文件'}</p></div>
 		<div class="sectitle"><b>全部文件</b><span class="pill">${files.length} 个</span></div>
 		<section class="card list">${files.length ? files.map((f, i) => `<button class="file ${f.active ? 'cur' : ''}" data-f="${i}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${f.active ? ' · 正在使用' : ''}${f.sub ? ' · 订阅' : ''}</span></div><span class="muted">›</span></button>`).join('') : '<div class="empty">无文件</div>'}</section>
 		${cfgKind === 'rule_provider' ? '<div class="sectitle"><b>运行中的规则集</b></div><section class="card list" data-rp><div class="empty">读取中…</div></section>' : ''}`;
-	box.querySelector('[data-new]').onclick = () => newFile(cfgKind);
+	topX('cfg', '<button class="btn primary" data-new>＋ 新建 / 上传</button>').firstChild.onclick = () => newFile(cfgKind);
 	box.querySelector('.list').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) fileSheet(cfgKind, files[+b.dataset.f]); };
 	if (cfgKind === 'rule_provider') renderRuleProviders(box.querySelector('[data-rp]'));
 }

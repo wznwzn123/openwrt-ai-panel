@@ -269,10 +269,10 @@ function pgSlide(old, nw, back) {
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
 		const bs = glass ? '' : `${-g}px 0 0 0 var(--bg),${g}px 0 0 0 var(--bg)`, bg = glass ? '' : 'var(--bg)';
-		// 12/02 19:03 用户截图：旧页面滚下去过时，钉住的旧页面会从新页面上面跟顶栏之间那一条（还有顶栏下面的圆角）露出来。
-		// 新页面的底色往上多铺到顶栏后面（顶栏在最上层，盖住多铺的部分）
-		const tb = $('topbar'), up = tb ? Math.max(0, Math.ceil(nw.getBoundingClientRect().top - tb.getBoundingClientRect().bottom)) + 30 : 0;
-		const nbs = glass ? '' : `0 0 0 ${Math.max(g, up)}px var(--bg)`;
+		// 12/02 19:03 用户截图：旧页面滚下去过时，钉住的旧页面会从新页面上面那一条露出来。
+		// 新页面的底色往上铺到屏幕顶：顶栏没有底板了，大标题那一块也要盖住（7.1.1；用往上错开的影子，不往两边扩，不然新页面前面会先扫过去一条空的）
+		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
+		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
@@ -313,7 +313,7 @@ const MX_NOROLL = /(端口|UDP|TCP|[vV#]|版本|编号|ID|:)\s*$/;
 function mxOk(el) {
 	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
 	if (RM() || document.hidden) return false;
-	if (!el.closest('section.page.on, .modal:not(.closing) > .modalbox')) return false;
+	if (!el.closest('section.page.on, .ltx.on, .modal:not(.closing) > .modalbox')) return false;
 	return !el.closest('[data-nomx], .lqh, .lqgr, .lqhe, .lqdl, .lqnf, .lqnd, .lqndt, .lqcap, .lqpv, .lqmore, .lqft, .lqrow, .lqem, .lqtabs, pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
 }
 const mxCls = (el) => (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
@@ -516,12 +516,14 @@ const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[
 const pcLock = () => { try { return !!(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
 function pcClear() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('rp_pc:')) localStorage.removeItem(k); } } catch (e) {} }
 function pcOk(p) { if (!PC_OK.has(p) || ONCE()) return false; if (pcLock()) { pcClear(); return false; } return true; }
-function pcTouch(el) { const pg = el.closest && el.closest('section.page'); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
+// 大标题右边那块（.ltx，「2 台在线」这些）算它那一页的
+const pgOf = (el) => { if (!el.closest) return null; const pg = el.closest('section.page'), x = pg ? null : el.closest('.ltx'); return pg || (x ? document.getElementById('p-' + x.dataset.lx) : null); };
+function pcTouch(el) { const pg = pgOf(el); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
 function pcSave(p, force) {
 	if (!pcOk(p)) return;
 	const now = Date.now(); if (!force && now - (PCS[p] || 0) < 15000) return; PCS[p] = now;
 	const pg = document.getElementById('p-' + p), ids = PCT['p-' + p]; if (!pg || !ids || !ids.size) return;
-	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pg.contains(e));
+	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pgOf(e) === pg);
 	const out = {}; let n = 0;
 	for (const e of els) {
 		if (els.some((o) => o !== e && o.contains(e))) continue; // 外面那块存了就够了
@@ -545,7 +547,7 @@ function pcRestore(p) {
 	try {
 		for (const id in o.ids) {
 			const e = document.getElementById(id);
-			if (!e || !pg.contains(e) || !pcEmpty(e)) continue;
+			if (!e || pgOf(e) !== pg || !pcEmpty(e)) continue;
 			D0H.set.call(e, o.ids[id]); e.setAttribute('data-stale', ''); e.setAttribute('inert', ''); e.removeAttribute('aria-busy'); e._sk0 = null; any = true;
 		}
 	} finally { MX.off--; }

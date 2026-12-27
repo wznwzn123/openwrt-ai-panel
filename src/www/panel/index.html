@@ -34,32 +34,11 @@ a{color:var(--brand);text-decoration:none;font-weight:600}
 b{font-weight:600}
 h1,h2,h3{letter-spacing:-.02em}
 .wrap{max-width:1180px;margin:auto;padding:12px 16px 120px}
-/* 顶部：毛玻璃导航栏 + 标签栏 */
-.top{position:sticky;top:0;z-index:20;background:var(--glass);-webkit-backdrop-filter:saturate(160%) blur(16px);backdrop-filter:saturate(160%) blur(16px);border-bottom:.5px solid transparent;padding:10px 16px 8px;padding-top:max(10px,var(--sat,env(safe-area-inset-top)));transition:background-color .35s var(--ease),border-color .25s var(--ease),box-shadow .25s var(--ease)}
-/* 顶栏分隔线：页面在最上面时不显示，内容滚到顶栏下面才出现一条很淡的线（深色更淡） */
-.top{border-bottom-left-radius:22px;border-bottom-right-radius:22px}
-/* 顶栏浮起来：离屏幕顶端和两边留一点空，四个角都是圆的 */
-.top{--topm:calc(var(--sat,env(safe-area-inset-top)) + 8px);top:var(--topm);margin:var(--topm) 10px 0;border-radius:22px;padding-top:10px}
-.topfade{position:fixed;left:0;right:0;top:0;height:calc(var(--sat,env(safe-area-inset-top)) + 8px);z-index:19;pointer-events:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
-.top.scrolled{border-bottom-color:var(--line);box-shadow:0 6px 18px -10px rgba(0,0,0,.12)}
-:root.dark .top.scrolled{border-bottom-color:rgba(255,255,255,.08);box-shadow:0 8px 20px -10px rgba(0,0,0,.6)}
-.topin{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand>div:last-child{min-width:0}
 .logo{position:relative;width:34px;height:34px;border-radius:10px;background:#101C40;display:grid;place-items:center;color:#fff;box-shadow:0 3px 10px rgba(16,28,64,.35),inset 0 0 0 .5px rgba(255,255,255,.18);flex:none;overflow:hidden}
 .logo svg{position:relative;width:100%;height:100%;display:block}
-.title{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub,.muted{font-size:12px;color:var(--muted)}
 .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.top .actions{flex-wrap:nowrap;gap:6px}.top .btn{padding:7px 12px;white-space:nowrap;font-size:13px}
-.topcap{display:flex;align-items:center;height:36px;border-radius:99px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);flex:none}
-.topcap .pill{background:none;padding:0 4px 0 12px;height:36px;font-size:13px;font-weight:600;gap:6px;white-space:nowrap}
-.topcap .btn{background:none;width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:16px;position:relative}
-.topcap .btn::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:.5px;background:var(--line)}
-.topcap .btn:active{background:var(--fill2)}
-/* 顶栏放不下：先藏 logo，再把状态收成一个点（fitTop 判断） */
-.top.tight1 .toplogo{display:none}.top.tight3 .title{font-size:15px}.top.tight3{padding-left:12px;padding-right:12px}.top.tight3 .brand{gap:7px}.top.tight3 .actions{gap:4px}.top.tight4 #topSub .subx{display:none}.top.tight2 #statusText{display:none}.top.tight2 .topcap .pill{padding:0 8px 0 13px;cursor:pointer}
-.brand{flex:1 1 auto}.top .actions{flex:none}
 #jobPill{height:36px;border-radius:99px;padding:0 12px;font-size:12.5px;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:560px){#jobPill #jobText{display:none}#jobPill{width:36px;padding:0;justify-content:center}}
 /* 侧边栏：手机上滑出，宽屏常驻 */
@@ -155,7 +134,6 @@ body.luci .dock{display:none}
 	.side,.side.open{transform:none;box-shadow:none;border-right:.5px solid var(--line);z-index:25}
 	.scrim{display:none}
 	body.app{padding-left:min(272px,82vw)}
-	.menubtn{display:none}.toplogo{display:none}
 	body.app .dock{left:calc(50% + min(136px,41vw))}
 }
 /* 终端 */
@@ -188,6 +166,7 @@ article.card{cursor:pointer}article.card:active{transform:scale(.98)}
 .grid{display:grid;gap:10px}.grid>*{min-width:0}
 .hero{padding:18px;border-radius:26px;background:var(--card);box-shadow:var(--shadow);transition:background-color .35s var(--ease)}
 .hero h1{margin:0;font-size:clamp(20px,5.6vw,26px);font-weight:700;line-height:1.2}.herohead .btn{white-space:nowrap;flex:none}
+.hero>p:first-child{margin-top:0!important}
 .herohead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hero p{margin:6px 0 12px}
 .two{grid-template-columns:1fr 1fr}
 /* 6.0 统一概览：左边（手机上是上面）网络状态和网速，右边代理卡片 */
@@ -315,7 +294,6 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .fsteps .off b{color:var(--muted);font-weight:500}.fsteps .bad b{color:var(--dangert)}
 /* 我的反馈 */
 .bell{width:36px;height:36px;border-radius:50%;border:0;padding:0;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);display:grid;place-items:center;position:relative;flex:none;cursor:pointer;transition:transform .18s var(--spring)}
-@media(max-width:359px){.toplogo{display:none}}
 .bell:active{transform:scale(.92)}.bell svg{width:19px;height:19px}
 .bell em{position:absolute;top:-4px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--danger);color:#fff;font:700 10.5px/18px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 /* 通知页（6.0 第 93 项，用户 11/25 选的方案 A）：顶部状态 + 近 7 天 + 健康条；「待处理」；按天的时间线（同一件事合成一条） */
@@ -585,7 +563,9 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 .chip:active{transform:scale(.94)}
 .chip.on{background:var(--brand);color:#fff}
 .chip:disabled{opacity:.5}
-.seg{position:sticky;top:var(--toph,104px);z-index:12;margin:0 -16px 10px;padding:8px 16px;background:linear-gradient(var(--bg) 70%,transparent)}
+.seg{position:sticky;top:var(--toph,104px);z-index:12;margin:0 -16px 10px;padding:8px 16px}
+.seg .chips{transition:background-color .25s var(--ease)}/* 贴到顶栏下面时底下有内容滑过去：底色实一点（30-core.js topRoll 加 .stk） */
+:root:not(.glass) .seg.stk .chips:not(#setSeg):not(#owSeg){background:rgba(221,224,230,.95)!important}:root.dark:not(.glass) .seg.stk .chips:not(#setSeg):not(#owSeg){background:rgba(30,33,40,.95)!important}
 .seg .chips{margin:0}
 .btngrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.btngrid .btn{padding:12px 8px}
 .btngrid.three{grid-template-columns:repeat(3,1fr)}
@@ -805,7 +785,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.glass{--card:rgba(255,255,255,.6);--card2:rgba(255,255,255,.52);--glass:rgba(250,250,252,.55);--fill:rgba(118,118,128,.14);--shadow:inset 0 0 0 .5px rgba(255,255,255,.65),0 8px 28px rgba(31,38,80,.08)}
 :root.glass.dark{--card:rgba(28,28,32,.56);--card2:rgba(72,72,80,.36);--glass:rgba(22,22,26,.55);--fill:rgba(118,118,128,.26);--shadow:inset 0 0 0 .5px rgba(255,255,255,.09),0 8px 28px rgba(0,0,0,.28)}
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
-:root.glass .top,:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+:root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
@@ -843,8 +823,8 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 :root.lowfx{--glass:rgba(249,249,251,.97)}:root.lowfx.dark{--glass:rgba(22,22,24,.97)}
 :root.lowfx.glass{--glass:rgba(250,250,252,.95);--card:rgba(255,255,255,.9);--card2:rgba(255,255,255,.8)}
 :root.lowfx.glass.dark{--glass:rgba(24,24,28,.95);--card:rgba(34,34,38,.92);--card2:rgba(62,62,70,.78)}
-:root.lowfx .top,:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
-:root.lowfx.dark .top,:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
+:root.lowfx .dock,:root.lowfx .savebar,:root.lowfx .side{background:rgba(249,249,251,.98)!important}
+:root.lowfx.dark .dock,:root.lowfx.dark .savebar,:root.lowfx.dark .side{background:rgba(24,24,28,.98)!important}
 
 /* 6.0 第 11 项：AI 的权限、危险操作确认 */
 .aimodes{display:grid;gap:8px}
@@ -976,36 +956,8 @@ select.input.wfch{width:auto;min-width:96px;flex:none}
 .pxrow.on b::before,.pxrow.off b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin:0 8px 0 4px;vertical-align:1px;box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 20%,transparent)}
 .pxrow.off b::before{background:var(--danger);box-shadow:0 0 0 4px rgba(127,127,127,.25);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 20%,transparent)}
 .tag.ok{background:transparent;padding-left:0}
-/* 顶栏（用户 11/26：优化）：贴着屏幕顶，不再浮成一块；底色跟页面一样，往下滑才出现细线；
-   图标按钮不要灰圆底，状态只留一个点和字 */
-:root:not(.glass) .top{margin:0;top:0;border-radius:0;padding:max(10px,var(--sat,env(safe-area-inset-top))) 16px 10px;background:var(--glass);box-shadow:none;border-bottom:1px solid transparent}
-:root:not(.glass) .top.scrolled{border-bottom-color:var(--line);box-shadow:none}
-:root:not(.glass) .topfade{display:none}
-.top .title{font-size:18px;letter-spacing:-.02em}
-.top .sub{font-size:12px}
-.bell,.topcap{background:transparent;box-shadow:none}
-.bell:active,.topcap .btn:active{background:var(--fill)}
-.topcap .pill{padding:0 6px 0 10px;font-weight:600;color:var(--muted)}
-.topcap .btn::before{display:none}
-.menubtn{background:transparent}
 /* 底栏 */
 :root:not(.glass) .dock{background:var(--glass);box-shadow:var(--shadow)}
-/* 顶栏「设备身份」（用户 11/26 选的 T2，去掉刷新按钮）：左边 logo（手机上点了打开菜单），粗体路由器名，下面「● 在线 · 页面名」；右边只有铃铛 */
-.top .menubtn{display:none!important}
-.top .toplogo{display:grid!important;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer;flex:none;transition:transform .18s var(--spring)}
-.top .toplogo:active{transform:scale(.92)}
-.top .brand{gap:10px}
-.tid{min-width:0}
-.top .title{font-size:16px;font-weight:650;letter-spacing:-.015em}
-.top .tid .sub{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;min-width:0;padding-left:3px;margin-left:-3px}/* 左边留 3px：状态点弹一下放大时不被裁掉，位置不变 */
-.top .tid .sub .dot{width:6px;height:6px;flex:none}
-#statusText{display:inline!important}
-.top .tsep{opacity:.6}
-#pageTitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.top.tight2 #statusText,.top.tight2 .tsep{display:none!important}
-.top.tight3 .title{font-size:15px}
-.bell{width:38px;height:38px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 2px 8px -4px rgba(0,0,0,.12)}
-:root.glass .bell{background:var(--fill)}
 /* 下拉刷新的圆圈 */
 html,body{overscroll-behavior-y:contain}
 /* 刷新提示（用户 11/27）：一个胶囊，转圈后面一定跟字——下拉时「下拉刷新 / 松开刷新」，刷新时「正在刷新」，超过 4 秒「正在刷新 内容较多请耐心等待」；最上面那条加载线去掉了，页面加载也用它 */
@@ -1021,8 +973,6 @@ html,body{overscroll-behavior-y:contain}
 .tour{position:fixed;inset:0;z-index:90}
 .tourhole{position:fixed;box-shadow:0 0 0 9999px rgba(8,10,14,.62);transition:left .3s var(--ease),top .3s var(--ease),width .3s var(--ease),height .3s var(--ease);pointer-events:none}
 .tourhole::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
-.tourhole.pull::before{content:"";position:absolute;left:50%;top:calc(100% + 6px);width:2px;height:34px;margin-left:-1px;background:linear-gradient(#fff,transparent);border-radius:2px;animation:tourPull 1.4s var(--ease) infinite}
-@keyframes tourPull{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(14px);opacity:0}}
 .tourcard{position:fixed;background:var(--card);color:var(--text);border-radius:16px;padding:14px 14px 12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.45)}
 .tourcard.in{animation:tourIn .28s var(--spring) both}
 @keyframes tourIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
@@ -1030,7 +980,6 @@ html,body{overscroll-behavior-y:contain}
 .tourcard p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45;text-wrap:pretty}
 .tourbar{display:flex;align-items:center;gap:8px;margin-top:12px}
 .tourn{flex:1;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){.tourhole.pull::before{display:none}}
 /* 节点列表也改成细分隔线；当前节点保留浅色底 + 主色字（评审 11/26） */
 .nodes .file{background:transparent;border-radius:12px;margin:0;padding:12px 8px}
 .nodes .file{position:relative;padding:11px 10px}
@@ -1134,7 +1083,7 @@ html:not(.rpl) :is(button.file,.file[role=button],.pfrow,.stgrp,.qnn,.tfrow):act
 .card.tap:hover{transform:translateY(-2px)}
 .bell:hover{background-color:var(--fill)}
 .sidenav button:not(.on):hover{background-color:var(--fill)}
-.top .toplogo:hover{transform:scale(1.04)}
+
 }
 
 /* ---------- #130 动效优化（用户 12/01 照视频「12 个交互小技巧」，方案 docs 在私有仓库 1201-动效方案.md） ---------- */
@@ -1256,7 +1205,7 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .ustabs{display:grid;grid-template-columns:1fr 1fr;margin:0 0 6px}.ussearch{margin:14px 0 10px}#usBody .notice{text-wrap:balance}
 .usx{margin-top:10px;font-size:13.5px}.usx summary{cursor:pointer;color:var(--muted);padding:6px 0}.usx .ofu-t{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 /* 12/02 更新中的蓝点（顶栏下面右上角，39-motion.js udOn）和读失败那一条（pgErrOn） */
-#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 8px);right:16px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
+#udot{position:fixed;z-index:21;top:calc(var(--toph,64px) + 12px);right:5px;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;transition:opacity .2s var(--ease);pointer-events:none}
 #udot.on{opacity:1;animation:udPulse 1s ease-in-out infinite}
 @keyframes udPulse{50%{opacity:.25}}
 .pgerr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 14px}
@@ -1440,16 +1389,6 @@ button.aitile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;
 .aut:active{transform:scale(.95);transition-duration:.1s;transition-timing-function:var(--ease)}
 html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(--fill)}
 @media(prefers-reduced-motion:reduce){.aur.tgo>.aurh .auchev,.aur.tgc>.aurh .auchev,.auflash{animation:none}}
-/* 12/07 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮 */
-.top .tbl{position:relative;width:38px;height:38px;flex:none;display:block}
-.top .tbl>button{position:absolute;top:0;right:0;bottom:0;left:0;transition:opacity .22s var(--ease),transform .42s var(--bnc2)}
-.top .tbk{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--line);color:var(--brand);cursor:pointer}
-.top .tbk svg{width:22px;height:22px}
-.top .tbl.sub>.toplogo,.top .tbl:not(.sub)>.tbk{opacity:0;pointer-events:none}
-.top .tbl.sub>.toplogo{transform:scale(.6) rotate(-25deg)}
-.top .tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
-.top .tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
-@media(prefers-reduced-motion:reduce){.top .tbl>button{transition:none}}
 /* 12/08 接入 AI：「这台路由器的密钥 AI 读不到」一行，跟 AI 列表行一样的分隔线 */
 .aist .kv.aikey{padding:9px 0!important;border-top:.5px solid var(--line)!important;align-items:center}
 .aikey>span:first-child{color:var(--text)!important;font-weight:600}
@@ -1641,8 +1580,74 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 @media(max-width:350px){.lqch button{font-size:12.5px}.lqpg{--pd:14px;padding:18px var(--pd) 14px}.lqdl{width:200px;height:200px}.lqdl .dc b.md{font-size:17px}.lqtl{padding:10px 12px;min-height:94px}.lqhe{height:80px}}
 @media(max-height:480px) and (min-width:560px){.modal.pgs.free .modalbox{width:min(640px,100%);max-height:100%}.lqgr{grid-template-columns:repeat(4,1fr)}.lqgr.odd .lqtl:last-child{grid-column:auto}.lqgr.odd{grid-template-columns:repeat(3,1fr)}.lqtwo{display:grid;grid-template-columns:204px 1fr;column-gap:22px;align-items:center}.lqtwo .lqdl{width:196px;height:196px}.lqpv,.lqcap{display:none}.lqig{grid-template-columns:repeat(8,1fr)}.lqpg{padding:14px 18px 12px}.lqpg>.btngrid.lqft{margin-top:10px}.modal.compact.pgs{padding-top:14px;padding-bottom:14px}.modal.compact.pgs .modalbox{max-height:100%;width:min(560px,100%)}}
 @media(prefers-reduced-motion:reduce){.lqch .sb,.lqem,.lqmore svg,.lqnn .ck,.lqtl{transition:none}}
+/* ---------- 7.1.1 顶栏和大标题（用户 12/28 发录屏，看过 A、B 两种实时演示选的 B；39-topbar.js） ----------
+   顶栏没有底板和横线：左边菜单 / 返回，右边铃铛，往下滑变成圆玻璃；内容从下面滑过去，越往上越糊（.topfx）。
+   每页最上面是大标题（首页是路由器名，别的页是页面名），下面一行「● 在线」；往上滑大标题收掉，小标题在顶栏中间出来 */
+.top{position:sticky;top:0;z-index:20;padding:max(10px,var(--sat,env(safe-area-inset-top))) 16px 10px}
+.topin{position:relative;max-width:1180px;margin:auto;display:flex;align-items:center;gap:8px;min-height:38px}
+.top .actions{position:relative;flex:none;flex-wrap:nowrap;gap:6px;margin-left:auto}
+.topfx{position:fixed;left:0;right:0;top:0;height:calc(var(--toph,56px) + var(--fxs,0px) + 20px);z-index:11;pointer-events:none}
+@media(min-width:900px){body.app .topfx{left:min(272px,82vw)}}
+/* 渐变模糊：三层叠着，越往上越糊；第 4 层是淡淡的底色，字才看得清。透明度只能加在每一层自己身上，加在外层模糊会失效 */
+.topfx i{position:absolute;left:0;right:0;top:0;bottom:0;opacity:0;visibility:hidden;transition:opacity .28s var(--ease),visibility 0s .28s}
+.topfx.on i{opacity:1;visibility:visible;transition:opacity .28s var(--ease),visibility 0s}
+.topfx i:nth-child(1){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000 68%,transparent);mask-image:linear-gradient(#000 68%,transparent)}
+.topfx i:nth-child(2){-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 44%,transparent 80%);mask-image:linear-gradient(#000 44%,transparent 80%)}
+.topfx i:nth-child(3){-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);-webkit-mask-image:linear-gradient(#000 14%,transparent 60%);mask-image:linear-gradient(#000 14%,transparent 60%)}
+.topfx i:nth-child(4){background:var(--bg);-webkit-mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent);mask-image:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.72) 34%,rgba(0,0,0,.58) 58%,rgba(0,0,0,.26) 80%,transparent)}
+:root.glass .topfx i:nth-child(4){background:rgba(246,247,251,.74)}:root.glass.dark .topfx i:nth-child(4){background:rgba(18,19,24,.74)}
+/* 低配手机：不模糊，底色实一点 */
+:root.lowfx .topfx i:nth-child(-n+3){display:none}
+:root.lowfx .topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}
+:root.lowfx.glass .topfx i:nth-child(4){background:#f0f1f6}:root.lowfx.glass.dark .topfx i:nth-child(4){background:#14151a}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent);mask-image:linear-gradient(#000 62%,rgba(0,0,0,.86) 78%,transparent)}}
+@media(prefers-reduced-transparency:reduce){.topfx i:nth-child(-n+3){display:none}.topfx i:nth-child(4){-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}}
+/* 左上角：从别的页面点进来的是返回按钮（菜单图标转着缩小，返回从右边弹进来）；从菜单进的是菜单按钮（12/07） */
+.tbl{position:relative;width:38px;height:38px;flex:none;display:block;overflow:visible!important}/* 返回状态带 .sub，跟小字那个类重名，会把圆玻璃的阴影裁成方的 */
+.tbl>button{position:absolute;top:0;right:0;bottom:0;left:0;transition:opacity .22s var(--ease),transform .42s var(--bnc2),border-radius .32s var(--ease),box-shadow .32s var(--ease)}
+.toplogo{display:grid;width:38px;height:38px;border-radius:11px;padding:0;border:0;cursor:pointer}
+.tbk{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;color:var(--text);cursor:pointer}
+.tbk svg{width:22px;height:22px}
+.tbl.sub>.toplogo,.tbl:not(.sub)>.tbk{opacity:0;pointer-events:none}
+.tbl.sub>.toplogo{transform:scale(.6) rotate(-25deg)}
+.tbl:not(.sub)>.tbk{transform:translateX(10px) scale(.6)}
+.tbl:not(.sub)>.toplogo:active,.tbl.sub>.tbk:active{transform:scale(.9);transition-duration:.1s}
+.bell{width:38px;height:38px;background:none;box-shadow:none}
+/* 圆玻璃：停在最上面时没有底，往下滑从中间长出来 */
+.bell::before,.tbl::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.95),inset 0 1.5px 1px -.5px #fff,0 0 0 .5px rgba(17,21,28,.07),0 6px 18px -5px rgba(17,21,28,.24);opacity:0;transform:scale(.6);transition:opacity .24s var(--ease),transform .5s var(--bnc2);pointer-events:none}
+.top.scrolled .bell::before,.top.scrolled .tbl::before{opacity:1;transform:none}
+:root.dark .bell::before,:root.dark .tbl::before{background:rgba(72,78,92,.62);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1.5px 1px -.5px rgba(255,255,255,.28),0 0 0 .5px rgba(0,0,0,.5),0 8px 20px -6px rgba(0,0,0,.8)}
+:root.lowfx .bell::before,:root.lowfx .tbl::before{background:#fff}:root.lowfx.dark .bell::before,:root.lowfx.dark .tbl::before{background:#2b2f39}
+.bell svg{position:relative}
+/* 菜单图标往下滑时从圆角方块变成圆的，外面一圈玻璃 */
+.top.scrolled .tbl:not(.sub)>.toplogo{border-radius:50%;transform:scale(.84);box-shadow:none}
+.top.scrolled .tbl:not(.sub)>.toplogo:active{transform:scale(.76)}
+.top.scrolled .tbl:not(.sub)::before{transform:scale(1.04)}
+/* 顶栏中间的小标题：大标题收掉以后出来。整条顶栏自己接住点按，不会点到滑到下面的内容（用户 12/28 00:39 误触） */
+.topmini{position:absolute;left:92px;right:92px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;opacity:0;visibility:hidden;filter:blur(8px);transform:translateY(9px) scale(.96);transition:opacity .22s var(--ease),filter .26s var(--ease),transform .34s var(--ease),visibility 0s .3s;cursor:pointer}
+.top.col .topmini{opacity:1;visibility:visible;filter:none;transform:none;transition:opacity .24s var(--ease),filter .3s var(--ease),transform .42s var(--bnc2),visibility 0s}
+.topmini b{font-size:17px;font-weight:650;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.topmini .dot,.lts .dot{width:7px;height:7px;flex:none}
+.top.col:active .topmini{opacity:.55;transition-duration:.1s}.top.col:has(button:active) .topmini{opacity:1}
+/* 大标题 */
+.ltb{position:relative;z-index:4;padding:0 4px 14px;margin-top:-2px}
+.ltr{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-height:39px;cursor:pointer}
+.ltt{margin:0;min-width:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.03em;overflow-wrap:anywhere;text-wrap:balance;transition:opacity .12s}
+.ltt.long{font-size:25px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* 很长的路由器名最多两行 */
+.lts{display:flex;align-items:center;gap:6px;margin-top:4px;min-height:24px;font-size:14px;color:var(--muted);cursor:pointer;width:fit-content;max-width:100%}
+.lts span{white-space:nowrap}.ltn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ltr:active .ltt,.lts:active{opacity:.55!important}.ltr:has(.ltx:active) .ltt{opacity:1!important}
+/* 大标题右边：几台在线、添加这些（以前在第一张卡片里，跟页面名写在一行） */
+.ltx{display:none;align-items:center;gap:8px;flex:none;padding-bottom:3px;cursor:default}
+.ltx.on{display:flex;animation:ltxIn .3s var(--ease) both}
+.ltx.out{display:flex;position:absolute;right:0;bottom:0;pointer-events:none;animation:ltxOut .18s var(--ease) both}
+@keyframes ltxIn{from{opacity:0}}@keyframes ltxOut{to{opacity:0}}
+/* 原版后台、聊天这几页自己占满屏幕：没有大标题，小标题一直在 */
+body.luci .ltb,body.chatp .ltb{display:none}
+@media(max-width:340px){.ltt{font-size:29px}.ltt.long{font-size:23px}}
+@media(prefers-reduced-motion:reduce){.tbl>button,.topfx i,.bell::before,.tbl::before,.topmini,.top.col .topmini{transition:none!important}.ltx.on,.ltx.out{animation:none}}
 </style></head><body>
-<div id="wall" aria-hidden="true"><i></i></div><div class="topfade" aria-hidden="true"></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
+<div id="wall" aria-hidden="true"><i></i></div><script>try{if(document.documentElement.getAttribute("data-wall")==="photo"){var W=localStorage.getItem("rp_wallimg");if(W)document.getElementById("wall").style.setProperty("--wimg",'url("'+W+'")')}}catch(e){}</script>
 
 <div id="login" class="lgwrap hidden"><canvas id="lgbg" aria-hidden="true"></canvas>
 <main class="lgcard">
@@ -1697,18 +1702,19 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 
 <div id="app" class="hidden">
 <div class="ptr" id="ptr" aria-hidden="true"><i></i><span>下拉刷新</span></div>
+<div class="topfx" id="topfx" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header class="top" id="topbar">
 	<div class="topin">
-		<div class="brand">
-			<span class="tbl" id="tbl"><button class="tbk" id="backBtn" type="button" aria-label="返回" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="logo toplogo" id="menuBtn" type="button" aria-label="打开菜单"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></button></span>
-			<div class="tid"><div class="title" id="topSub">正在连接…</div><div class="sub" id="statusPill" role="button" tabindex="0" aria-label="正在连接 点按刷新"><i class="dot" id="statusDot"></i><span id="statusText">连接中</span><span class="tsep" aria-hidden="true">·</span><span id="pageTitle">我的路由器</span></div></div>
-		</div>
+		<span class="tbl" id="tbl"><button class="tbk" id="backBtn" type="button" aria-label="返回" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="logo toplogo" id="menuBtn" type="button" aria-label="打开菜单"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></button></span>
+		<div class="topmini" id="topMini" aria-hidden="true"><i class="dot"></i><b></b></div>
 		<div class="actions">
 			<span class="pill hidden" id="jobPill"><i class="dot busy"></i><span id="jobText">后台任务</span></span>
 			<button class="bell" id="bellBtn" type="button" aria-label="通知" title="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.2H4.4z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><em id="bellN" class="hidden"></em></button>
 			<button class="hidden" id="refreshBtn" type="button" aria-hidden="true" tabindex="-1">↻</button>
 		</div>
 	</div>
+	<!-- 路由器名和页面名：各处照旧写在这两个里，39-topbar.js 再放到大标题和小标题上 -->
+	<span id="topSub" hidden>正在连接…</span><span id="pageTitle" hidden>我的路由器</span>
 </header>
 <div class="scrim" id="scrim"></div>
 <aside class="side" id="side" aria-label="导航">
@@ -1725,6 +1731,20 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 </aside>
 
 <main class="wrap">
+
+<!-- 大标题（7.1.1）：首页写路由器名，别的页写页面名；右边是这一页的状态和按钮（data-lx 是哪一页，39-topbar.js 的 topX 也会往里加） -->
+<div class="ltb" id="ltb">
+	<div class="ltr" id="ltR"><h1 class="ltt" id="ltT">正在连接…</h1>
+		<div class="ltx" data-lx="proxy"><button class="btn blue" id="pxTestAll">全部测速</button></div>
+		<div class="ltx" data-lx="subs"><button class="btn primary" id="subAdd">＋ 添加</button></div>
+		<div class="ltx" data-lx="dev"><span class="pill good" id="dvOnline">—</span></div>
+		<div class="ltx" data-lx="wifi"><span class="pill" id="wfPill">—</span></div>
+		<div class="ltx" data-lx="traf"><span class="pill" id="tfPill">—</span></div>
+		<div class="ltx" data-lx="speed"><span class="pill" id="stPill">—</span></div>
+		<div class="ltx" data-lx="cbk"><span class="pill" id="bkPill">—</span></div>
+	</div>
+	<div class="lts" id="statusPill" role="button" tabindex="0" aria-label="正在连接 点按刷新"><i class="dot" id="statusDot"></i><span id="statusText">连接中</span><span class="tsep" aria-hidden="true">·</span><span class="ltn" id="ltN"></span></div>
+</div>
 
 <!-- 首页：打开面板默认就是这一页 -->
 <div id="annBar" class="annbar hidden" role="status"></div>
@@ -1843,7 +1863,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 <!-- 节点 -->
 <section class="page" id="p-proxy">
 	<div class="hero">
-		<div class="herohead"><h1>节点</h1><button class="btn blue" id="pxTestAll">全部测速</button></div>
 		<p class="muted pxhint">点按节点切换 自动选择的组仅可测速</p>
 		<!-- 两个开关放一组（6.1，用户 11/30 23:59「整体搞美观一点」） -->
 		<div class="pxset">
@@ -1862,7 +1881,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 <!-- 订阅 -->
 <section class="page" id="p-subs">
 	<div class="hero">
-		<div class="herohead"><h1>配置订阅</h1><button class="btn primary" id="subAdd">＋ 添加</button></div>
 		<p class="muted" style="margin-bottom:0">每个订阅下载为一个配置文件 可单独更新或全部更新</p>
 		<div class="btngrid" style="margin-bottom:0"><button class="btn blue" id="subUpdAll">更新全部订阅</button><button class="btn" id="subAuto">自动更新设置</button></div>
 	</div>
@@ -1924,9 +1942,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 
 <!-- 设备 -->
 <section class="page" id="p-dev">
-	<div class="hero">
-		<div class="herohead"><h1 id="dvHead">设备</h1><span class="pill good" id="dvOnline">—</span></div>
-	</div>
 	<div id="ownBox"></div>
 	<div id="pzBox"></div>
 	<div class="sectitle"><b id="dvAllT">全部设备</b><span class="dvsec"><button class="btn sm hidden" id="dvClaim">认领设备</button><button class="btn sm hidden" id="dvScan">扫描</button><button class="btn sm hidden" id="dvClear">清除离线设备</button><span class="pill" id="dvCount">—</span></span></div>
@@ -1935,9 +1950,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 
 <!-- 6.0 第 14 项：Wi-Fi 设置 -->
 <section class="page" id="p-wifi">
-	<div class="hero">
-		<div class="herohead"><h1>Wi-Fi</h1><span class="pill" id="wfPill">—</span></div>
-	</div>
 	<div id="wfPend"></div>
 	<div id="wfBody"><section class="card empty">读取中…</section></div>
 	<div id="wfGuest"></div>
@@ -1947,7 +1959,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 <!-- 流量统计 -->
 <section class="page" id="p-traf">
 	<div class="hero">
-		<div class="herohead"><h1>流量统计</h1><span class="pill" id="tfPill">—</span></div>
 		<p class="muted" style="margin:6px 0 0">每台设备的流量 每分钟更新 保留最近 3 个月</p>
 		<div class="chips tfseg" id="tfRange"><button class="chip on" data-r="today">今天</button><button class="chip" data-r="yday">昨天</button><button class="chip" data-r="7">7 天</button><button class="chip" data-r="month">本月</button><button class="chip" data-r="last">上月</button></div>
 	</div>
@@ -1972,7 +1983,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 <section class="page" id="p-chat">
 	<div class="hero chhero">
 		<div class="chtop"><div class="chav" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#F4F1EA"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFB547" stroke-width="4" stroke-linecap="round"/><circle cx="63" cy="37" r="7" fill="#FFB547"/></svg></div>
-			<div style="min-width:0;flex:1"><h1>实时联系开发者</h1><div class="muted" id="chSub">直接联系面板开发者</div></div>
+			<div style="min-width:0;flex:1"><div id="chSub">直接联系面板开发者</div></div>
 			<button class="btn sm" id="chTipBtn" type="button">说明</button></div>
 		<div class="chtips" id="chTips"><b>使用说明</b><br>遇到问题或有建议时 可在这里直接联系开发者
 			<ul><li>通常当天回复 回复会<b>推送到手机</b> 打开这个页面也可查看</li>
@@ -1999,7 +2010,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 
 <section class="page" id="p-myfb">
 	<div class="hero">
-		<div class="herohead"><h1>我的反馈</h1></div>
 		<p class="muted">这台路由器提交的反馈和处理进度 有新进展时会提醒</p>
 		<button class="btn primary" id="myfbNew" style="width:100%">发新反馈</button>
 	</div>
@@ -2007,7 +2017,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 </section>
 <section class="page" id="p-speed">
 	<div class="hero">
-		<div class="herohead"><h1>网速测试</h1><span class="pill" id="stPill">—</span></div>
 		<p class="muted" style="margin:6px 0 0">「走代理」测试当前节点 「宽带直连」测试家里宽带 每次约 10–15 秒 测试期间网络可能短暂变慢</p>
 	</div>
 	<div id="stBody" style="margin-top:14px"><section class="card empty">读取中…</section></div>
@@ -2015,7 +2024,6 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 
 <section class="page" id="p-cbk">
 	<div class="hero">
-		<div class="herohead"><h1>云端备份</h1><span class="pill" id="bkPill">—</span></div>
 		<p class="muted" style="margin:6px 0 0">将路由器的全部设置（网络、Wi‑Fi、OpenClash 配置和规则、面板）备份到 Cloudflare<br>每天 4:07 自动备份 最多保留 10 份</p>
 		<button class="btn primary" id="bkNow" style="width:100%;padding:12px;margin-top:12px">立即备份</button>
 	</div>
@@ -2915,27 +2923,9 @@ function setStatus(ok, text) {
 	if (was !== nc && /\b(on|off)\b/.test(was)) { sd.className = nc; void sd.offsetWidth; sd.className = nc + ' pop'; } else if (was !== nc) sd.className = nc;
 	$('statusText').textContent = text;
 	$('statusPill').setAttribute('aria-label', '状态 ' + text + ' 点按刷新');
+	topDraw();
 }
-/* 顶栏（6.0 第 76 项；11/26 改成「设备身份」样式）：左边 logo（点了打开菜单），旁边粗体是路由器名，下面一行「● 在线 · 页面名」。
-   放不下时先藏路由器名后面的插件状态，再把「在线」收成一个点，最后字小一号（logo 是菜单按钮，不藏） */
-function fitTop() {
-	const tb = $('topbar'), t = $('pageTitle'), s = $('topSub'); if (!tb || !t || !s) return;
-	const over = () => t.scrollWidth > t.clientWidth + 1 || s.scrollWidth > s.clientWidth + 1;
-	tb.classList.remove('tight1', 'tight2', 'tight3', 'tight4');
-	if (over()) tb.classList.add('tight4'); // 副标题只留型号（插件状态概览页里有）
-	if (over()) tb.classList.add('tight2'); // 状态收成一个点
-	if (over()) tb.classList.add('tight3'); // 再不够：标题字小一号
-}
-{
-	let q = 0; const fit = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitTop(); }); };
-	try { const mo = new MutationObserver(fit); ['pageTitle', 'topSub', 'statusText'].forEach((id) => $(id) && mo.observe($(id), { childList: true, characterData: true, subtree: true })); } catch (e) {}
-	addEventListener('resize', fit);
-	// 点「● 在线」刷新（电脑上没有下拉，这是刷新的入口；手机上也能用）
-	// 点「在线」：跟下拉一样，显示刷新胶囊「正在刷新」（用户 11/27）
-	const st = () => { if (!ptrBusy) ptrRun(); };
-	$('statusPill').addEventListener('click', st);
-	$('statusPill').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st(); } });
-}
+/* 顶栏、大标题、点标题刷新：39-topbar.js */
 
 /* ---------- 共享数据 ---------- */
 const S = { schema: {}, state: null, stateAt: 0, dash: null };
@@ -3291,7 +3281,7 @@ async function go(p, how) {
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
 	navMark();
-	$('pageTitle').textContent = pageTitle(p);
+	topGo(p, how);
 	store.set('rp_page', p);
 	try { sessionStorage.setItem('rp_page', p); } catch (e) {}
 	const sliding = $('side').classList.contains('open') && innerWidth < 900;
@@ -3313,6 +3303,7 @@ async function go(p, how) {
 		if (sec !== 'luci' && prev && prev.startsWith('k:')) lfClose();
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
+		topMeas();
 		if (slide) try { slide(); } catch (e) {}
 		refresh();
 		navReveal(p);
@@ -3375,8 +3366,6 @@ $('scrim').onclick = () => sideOpen(false);
 		if (dx < -60) sideOpen(false);
 	}, { passive: true });
 })();
-const topLine = () => $('topbar').classList.toggle('scrolled', scrollY > 2);
-addEventListener('scroll', topLine, { passive: true });
 function topH() { const t = $('topbar'); document.documentElement.style.setProperty('--toph', Math.round(t.offsetHeight + (parseFloat(getComputedStyle(t).marginTop) || 0)) - 2 + 'px'); }
 addEventListener('resize', topH);
 
@@ -3806,7 +3795,7 @@ function pxSet(px) {
 function renderSub(o) {
 	if (o.px) pxSet(o.px);
 	const s = o.system || {}, a = pxAct(), run = a && (a.kind === 'clash' ? (o.clash || {}).running : a.running);
-	// 型号一定显示；后面的插件状态放不下时藏起来（fitTop），概览页里有
+	// 型号是首页的大标题；后面的插件状态写在首页大标题下面那行（39-topbar.js topText 拆开）
 	$('topSub').innerHTML = esc(s.model || 'OpenWrt') + '<span class="subx">' + esc(a ? ' · ' + a.name + (run ? ' 运行中' : a.enabled === false ? ' 已关闭' : ' 未运行') : '') + '</span>'; // 没装代理插件：顶上只写型号（统一概览，用户 11/27）
 }
 // 不是 Clash 内核的插件：节点列表、测延迟、切换（切换要重启插件，断网十几秒）
@@ -4965,13 +4954,11 @@ async function loadCfg(quiet) {
 	const r = cfgKind === 'config' ? { files: st.files } : await P('files', { kind: cfgKind });
 	setStatus(true, '在线');
 	const files = r.files || [];
-	const label = { config: '配置文件', proxy_provider: '代理集文件', rule_provider: '规则集文件' }[cfgKind];
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>${label}</h1><button class="btn primary" data-new>＋ 新建 / 上传</button></div>
-		<p class="muted" style="margin-bottom:0">${cfgKind === 'config' ? '点按文件可切换使用、编辑、重命名、下载或删除 订阅下载的配置也在这里' : cfgKind === 'proxy_provider' ? '/etc/openclash/proxy_provider 中的节点集文件' : '/etc/openclash/rule_provider 中的规则集文件'}</p></div>
+	box.innerHTML = `<div class="hero"><p class="muted" style="margin-bottom:0">${cfgKind === 'config' ? '点按文件可切换使用、编辑、重命名、下载或删除 订阅下载的配置也在这里' : cfgKind === 'proxy_provider' ? '/etc/openclash/proxy_provider 中的节点集文件' : '/etc/openclash/rule_provider 中的规则集文件'}</p></div>
 		<div class="sectitle"><b>全部文件</b><span class="pill">${files.length} 个</span></div>
 		<section class="card list">${files.length ? files.map((f, i) => `<button class="file ${f.active ? 'cur' : ''}" data-f="${i}"><div><b>${esc(f.name)}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}${f.active ? ' · 正在使用' : ''}${f.sub ? ' · 订阅' : ''}</span></div><span class="muted">›</span></button>`).join('') : '<div class="empty">无文件</div>'}</section>
 		${cfgKind === 'rule_provider' ? '<div class="sectitle"><b>运行中的规则集</b></div><section class="card list" data-rp><div class="empty">读取中…</div></section>' : ''}`;
-	box.querySelector('[data-new]').onclick = () => newFile(cfgKind);
+	topX('cfg', '<button class="btn primary" data-new>＋ 新建 / 上传</button>').firstChild.onclick = () => newFile(cfgKind);
 	box.querySelector('.list').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) fileSheet(cfgKind, files[+b.dataset.f]); };
 	if (cfgKind === 'rule_provider') renderRuleProviders(box.querySelector('[data-rp]'));
 }
@@ -6873,10 +6860,10 @@ function pgSlide(old, nw, back) {
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
 		const bs = glass ? '' : `${-g}px 0 0 0 var(--bg),${g}px 0 0 0 var(--bg)`, bg = glass ? '' : 'var(--bg)';
-		// 12/02 19:03 用户截图：旧页面滚下去过时，钉住的旧页面会从新页面上面跟顶栏之间那一条（还有顶栏下面的圆角）露出来。
-		// 新页面的底色往上多铺到顶栏后面（顶栏在最上层，盖住多铺的部分）
-		const tb = $('topbar'), up = tb ? Math.max(0, Math.ceil(nw.getBoundingClientRect().top - tb.getBoundingClientRect().bottom)) + 30 : 0;
-		const nbs = glass ? '' : `0 0 0 ${Math.max(g, up)}px var(--bg)`;
+		// 12/02 19:03 用户截图：旧页面滚下去过时，钉住的旧页面会从新页面上面那一条露出来。
+		// 新页面的底色往上铺到屏幕顶：顶栏没有底板了，大标题那一块也要盖住（7.1.1；用往上错开的影子，不往两边扩，不然新页面前面会先扫过去一条空的）
+		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
+		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
@@ -6917,7 +6904,7 @@ const MX_NOROLL = /(端口|UDP|TCP|[vV#]|版本|编号|ID|:)\s*$/;
 function mxOk(el) {
 	if (MX.off || el._rv !== undefined || el.nodeType !== 1 || !el.firstChild || !el.isConnected || !el.animate) return false;
 	if (RM() || document.hidden) return false;
-	if (!el.closest('section.page.on, .modal:not(.closing) > .modalbox')) return false;
+	if (!el.closest('section.page.on, .ltx.on, .modal:not(.closing) > .modalbox')) return false;
 	return !el.closest('[data-nomx], .lqh, .lqgr, .lqhe, .lqdl, .lqnf, .lqnd, .lqndt, .lqcap, .lqpv, .lqmore, .lqft, .lqrow, .lqem, .lqtabs, pre, textarea, svg, x-rip, .term, .skel, .modal.closing');
 }
 const mxCls = (el) => (typeof el.className === 'string' ? el.className.split(' ')[0] : '');
@@ -7120,12 +7107,14 @@ const pcWho = () => { try { return String(store.get('rp_dev') || '').split('.')[
 const pcLock = () => { try { return !!(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
 function pcClear() { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('rp_pc:')) localStorage.removeItem(k); } } catch (e) {} }
 function pcOk(p) { if (!PC_OK.has(p) || ONCE()) return false; if (pcLock()) { pcClear(); return false; } return true; }
-function pcTouch(el) { const pg = el.closest && el.closest('section.page'); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
+// 大标题右边那块（.ltx，「2 台在线」这些）算它那一页的
+const pgOf = (el) => { if (!el.closest) return null; const pg = el.closest('section.page'), x = pg ? null : el.closest('.ltx'); return pg || (x ? document.getElementById('p-' + x.dataset.lx) : null); };
+function pcTouch(el) { const pg = pgOf(el); if (pg) (PCT[pg.id] || (PCT[pg.id] = new Set())).add(el.id); if (el.hasAttribute('data-stale')) { el.removeAttribute('data-stale'); el.removeAttribute('inert'); } }
 function pcSave(p, force) {
 	if (!pcOk(p)) return;
 	const now = Date.now(); if (!force && now - (PCS[p] || 0) < 15000) return; PCS[p] = now;
 	const pg = document.getElementById('p-' + p), ids = PCT['p-' + p]; if (!pg || !ids || !ids.size) return;
-	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pg.contains(e));
+	const els = [...ids].map((id) => document.getElementById(id)).filter((e) => e && pgOf(e) === pg);
 	const out = {}; let n = 0;
 	for (const e of els) {
 		if (els.some((o) => o !== e && o.contains(e))) continue; // 外面那块存了就够了
@@ -7149,7 +7138,7 @@ function pcRestore(p) {
 	try {
 		for (const id in o.ids) {
 			const e = document.getElementById(id);
-			if (!e || !pg.contains(e) || !pcEmpty(e)) continue;
+			if (!e || pgOf(e) !== pg || !pcEmpty(e)) continue;
 			D0H.set.call(e, o.ids[id]); e.setAttribute('data-stale', ''); e.setAttribute('inert', ''); e.removeAttribute('aria-busy'); e._sk0 = null; any = true;
 		}
 	} finally { MX.off--; }
@@ -7420,8 +7409,7 @@ async function loadNkSub() {
 	const box = $('nsBody'), d = await nkGet();
 	if (!d.on) return nkNone(box);
 	const prof = d.prof || {}, onFile = prof.kind === 'file' ? d.files.find((f) => f.name === prof.id) : null;
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>Nikki 订阅</h1><button class="btn primary" data-add>＋ 添加</button></div>
-		${onFile ? `<p class="muted" style="margin-bottom:0">正在使用配置文件「${esc(onFile.name)}」</p>` : ''}
+	box.innerHTML = `<div class="hero">${onFile ? `<p class="muted" style="margin-bottom:0">正在使用配置文件「${esc(onFile.name)}」</p>` : ''}
 		<div class="btngrid" style="margin-bottom:0;grid-template-columns:1fr"><button class="btn blue" data-all ${d.subs.length ? '' : 'disabled'}>更新全部订阅</button></div></div>
 		<div class="sectitle"><b>订阅列表</b><span class="pill">${d.subs.length} 个</span></div>
 		<div class="grid">${d.subs.length ? d.subs.map((s, i) => `<section class="card subcard" data-s="${i}">
@@ -7431,9 +7419,9 @@ async function loadNkSub() {
 			<div data-flow></div>
 			<div class="rowbtns"><button class="btn sm blue" data-up>更新</button><button class="btn sm" data-more>更多</button></div>
 		</section>`).join('') : '<div class="card empty">暂无订阅 点按右上角「＋ 添加」</div>'}</div>`;
+	topX('nksub', '<button class="btn primary" data-add>＋ 添加</button>').firstChild.onclick = () => nkSubEdit(null);
 	box.onclick = async (e) => {
 		const t = e.target;
-		if (t.closest('[data-add]')) return nkSubEdit(null);
 		if (t.closest('[data-all]')) return subxUpdate(t.closest('[data-all]'));
 		const card = t.closest('[data-s]'); if (!card) return;
 		const s = NK.d.subs[+card.dataset.s]; if (!s) return;
@@ -7510,15 +7498,14 @@ async function loadNkCfg() {
 	const box = $('ncBody'), d = await nkGet();
 	if (!d.on) return nkNone(box);
 	const prof = d.prof || {}, onSub = prof.kind === 'sub' ? d.subs.find((s) => s.id === prof.id) : null;
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>Nikki 配置文件</h1><button class="btn primary" data-new>＋ 新建</button></div>
-		${onSub ? `<p class="muted" style="margin-bottom:0">正在使用订阅「${esc(onSub.name)}」</p>` : ''}</div>
+	box.innerHTML = `${onSub ? `<div class="hero"><p class="muted" style="margin-bottom:0">正在使用订阅「${esc(onSub.name)}」</p></div>` : ''}
 		<div class="sectitle"><b>配置文件</b><span class="pill">${d.files.length} 个</span></div>
 		<section class="card list">${d.files.length ? d.files.map((f, i) => `<div class="file" data-f="${i}"><div style="min-width:0"><b class="ell">${esc(f.name)}${f.active ? ' <span class="pill blue">正在使用</span>' : ''}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}</span></div><button class="btn sm" data-more>更多</button></div>`).join('') : '<div class="empty">暂无自己的配置文件</div>'}</section>
 		<div class="sectitle"><b>正在运行</b></div>
 		<section class="card list"><button class="file" data-run><div><b>config.yaml</b></div><span class="muted">查看 ›</span></button></section>`;
+	topX('nkcfg', '<button class="btn primary" data-new>＋ 新建</button>').firstChild.onclick = () => newFile('nk_profile', () => refresh(true));
 	box.onclick = async (e) => {
 		const t = e.target;
-		if (t.closest('[data-new]')) return newFile('nk_profile', () => refresh(true));
 		if (t.closest('[data-run]')) return editFile('nk_run', 'config.yaml', false, { title: '正在运行的配置' });
 		const row = t.closest('[data-f]'); if (!row) return;
 		const f = NK.d.files[+row.dataset.f]; if (!f) return;
@@ -7859,7 +7846,7 @@ async function ownMembers() {
 function ownRender() {
 	const box = $('ownBox'); if (!box) return;
 	const d = OWN.d, own = (d && d.own) || {}, limit = !!(blk && blk.own);
-	$('dvHead').textContent = limit ? '我的设备' : '设备';
+	topName('dev', limit ? '我的设备' : '');
 	$('dvAllT').textContent = limit ? '我名下的设备' : '全部设备';
 	$('dvClaim').classList.toggle('hidden', !(ME_ROLE.role === 'sub' && d && d.limit));
 	const pend = Object.entries(own).filter(([, e]) => !e.ok);
@@ -9709,8 +9696,8 @@ async function loadBlack() {
 	const box = $('blBody'), devs = blk.devices || [];
 	const ok = blk.ready && blk.live && blk.custom_on;
 	const others = devs.map((d, i) => [d, i]).filter(([d]) => !isBlack(d));
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>不走代理</h1><span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span></div>
-		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开<br>添加和恢复立即生效 无需重启<br>需要完全断网时 请使用「设备」中的「暂停」</p>
+	topX('black', `<span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span>`);
+	box.innerHTML = `<div class="hero"><p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开<br>添加和恢复立即生效 无需重启<br>需要完全断网时 请使用「设备」中的「暂停」</p>
 		${ok ? '' : `<div class="notice w" style="margin-bottom:10px">${!blk.custom_on ? '「自定义规则」总开关已关闭 「不走代理」不生效' : '「不走代理」未启用 需要重启一次 OpenClash'}</div><button class="btn primary" data-setup style="width:100%;padding:12px">启用「不走代理」</button>`}</div>
 		<div class="sectitle"><b>不走代理的设备</b><span class="pill">${blk.entries.length} 台</span></div>
 		<section class="card list">${blk.entries.length ? blk.entries.map((e, i) => `<div class="file" data-e="${i}"><div><b>${esc((devs.find((d) => d.mac && d.mac === e.mac) || {}).name || e.name || e.ip)}</b><span class="muted">${esc(e.ip)}${e.mac ? ' · ' + esc(e.mac) : ' · 按 IP'}${e.at ? ' · ' + ts(e.at) + ' 加入' : ''}</span></div><button class="btn sm good" data-un>解除</button></div>`).join('') : '<div class="empty">暂无不走代理的设备</div>'}</section>
@@ -9866,8 +9853,8 @@ function renderWd(err) {
 	const cnt = (f) => evs.filter((e) => e.t >= wk && f(e)).length;
 	const sum = [['隧道断开', cnt((e) => e.kind === 'tunnel' && e.lvl === 'err')], ['宽带/外网断开', cnt((e) => (e.kind === 'wan' || e.kind === 'net') && e.lvl === 'err')], ['意外重启', cnt((e) => e.kind === 'boot' && e.lvl === 'err')], ['自动修复', cnt((e) => e.kind === 'watchdog' && e.lvl === 'warn' || e.kind === 'panel' && e.lvl === 'err')]];
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
-	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
-		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
+	topX('wd', `<span class="pill ${pill[0]}">${pill[1]}</span>`);
+	let html = `<div class="hero"><p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
 		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
@@ -11689,7 +11676,8 @@ function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证
 function mpLocalDraw() {
 	const box = $('meBox'), hosted = isHosted(), ver = sudoOn() && SUDO.kind === 'local';
-	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息<br>从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}<br>验证身份后查看这台路由器的敏感信息</p></section>`;
+	topX('me', `<span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span>`);
+	let h = `<section class="hero"><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息<br>从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}<br>验证身份后查看这台路由器的敏感信息</p></section>`;
 	if (lanAddr() || edNow() || MP.tun) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}${tunRow()}</dl></section>`;
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '更换登录密钥' : '添加新手机的二维码、更换登录密钥']];
@@ -12423,20 +12411,87 @@ function compatFailPop(msg, method) {
 	<div class="cfoot"><div class="btngrid"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-rep>报告这个问题</button></div></div>`,
 	(m, close) => { m.dataset.cpf = 1; m.querySelector('[data-rep]').onclick = () => { close(null); feedbackSheet('功能无法开启 ' + msg + (method ? '（' + method + '）' : '')); }; }, { compact: true });
 }
+/* ---------- 7.1.1 顶栏和大标题（用户 12/28 发录屏「还有我们的顶栏能不能做成这样子的」，看过 A、B 两种实时演示选 B） ----------
+   每页最上面是大标题（#ltb）：首页写路由器名，别的页写页面名；下面一行「● 在线 · 路由器名」，首页是「● 在线 · 插件状态」。
+   往上滑：大标题从顶栏下面滑过去变糊变淡，小标题在顶栏中间出来；顶栏没有底板，内容越往上越糊（#topfx），左右两个按钮变成圆玻璃。
+   原版后台、聊天这几页自己占满屏幕，没有大标题，小标题一直在。
+   点大标题、「在线」那行、收起来以后的整条顶栏都是刷新（跟下拉一样）；顶栏自己接住点按，不会点到滑到下面的东西（12/28 00:39 他试演示时误触）。
+   路由器名、页面名照旧写在 #topSub、#pageTitle 里（各处不用改），这里再放到大小标题上 */
+const TOPN = {}, TOPB = { bot: 1e9, was: '', t: 0, seg: 0 };
+const topFlat = () => document.body.classList.contains('chatp') || document.body.classList.contains('luci');
+function topText() {
+	const s = $('topSub'), x = s.querySelector('.subx'), px = x ? x.textContent : '', n = (px ? s.textContent.slice(0, -px.length) : s.textContent).trim(), main = page === 'main';
+	return [main && !topFlat() ? n : (TOPN[page] || $('pageTitle').textContent), main ? px.replace(/^\s*·\s*/, '') : /^正在连接/.test(n) ? '' : n];
+}
+// col：换页那一刻大标题是不是已经收起来了（滚动位置马上会变，go() 换页以前先记下）
+function topDraw(col) {
+	const T = $('ltT'), B = $('topMini').lastChild, [t, r] = topText(), dot = $('statusDot').className.replace(/\s*pop\b/, '');
+	if (t !== TOPB.was) {
+		const mo = TOPB.was && !/^正在连接/.test(TOPB.was) && !RM() && T.animate && !topFlat() && !document.hidden;
+		if (mo && !col && T.offsetHeight) { const g = T.cloneNode(true); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true'); g.style.cssText = 'position:absolute;left:0;bottom:0;pointer-events:none'; $('ltR').append(g); g.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(8px)', transform: 'translateY(-6px)' }], { duration: 200, fill: 'both' }).onfinish = () => g.remove(); setTimeout(() => g.remove(), 400); }
+		if (mo) T.animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 340, delay: col ? 130 : 0, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
+		if (mo && col) $('statusPill').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 170, fill: 'backwards' });
+		T.textContent = t; T.classList.toggle('long', t.length > 14 && t.replace(/[^\x00-\xff]/g, 'xx').length > 18); TOPB.was = t;
+		// 大标题收着的时候换页：小标题先带着旧名字淡出，再换字；不然会闪一下新名字
+		clearTimeout(TOPB.t); if (mo && col) TOPB.t = setTimeout(() => { B.textContent = TOPB.was; }, 260); else B.textContent = t;
+		topMeas();
+	}
+	const N = $('ltN'); if (N.textContent !== r) N.textContent = r; $('statusPill').querySelector('.tsep').classList.toggle('hidden', !r);
+	const d = $('topMini').firstChild; if (d.className !== dot) d.className = dot;
+}
+function topLx() {
+	$('ltR').querySelectorAll('.ltx').forEach((x) => { const on = x.dataset.lx === page, was = x.classList.contains('on'); if (on === was) return; x.classList.remove('out'); x.classList.toggle('on', on); if (was && !RM()) { x.classList.add('out'); setTimeout(() => x.classList.remove('out'), 200); } });
+}
+// go() 换页时叫
+function topGo(p) { const col = $('topbar').classList.contains('col') || +($('ltT').style.opacity || 1) < .4; $('pageTitle').textContent = pageTitle(p); topDraw(col); topLx(); }
+// 这一页的大标题不用页面名（家人看到的「我的设备」）；空的就用回页面名
+function topName(p, t) { if (t) TOPN[p] = t; else delete TOPN[p]; topDraw(); }
+// 大标题右边放东西（状态、按钮）；内容没变就不动。返回那一块
+function topX(p, html) {
+	let x = $('ltR').querySelector(`.ltx[data-lx="${p}"]`);
+	if (!x) { x = document.createElement('div'); x.className = 'ltx' + (p === page ? ' on' : ''); x.dataset.lx = p; $('ltR').append(x); }
+	if (x._h !== html) { x._h = html; x.innerHTML = html; }
+	return x;
+}
+// 大标题滑到哪算收起来
+function topMeas() { const T = $('ltT'); TOPB.bot = T.offsetParent ? T.getBoundingClientRect().bottom + scrollY - $('topbar').offsetHeight + 6 : 0; topRoll(); }
+function topRoll() {
+	const y = scrollY, tb = $('topbar'), flat = topFlat(), b = TOPB.bot;
+	tb.classList.toggle('scrolled', y > 2); $('topfx').classList.toggle('on', y > 2);
+	tb.classList.toggle('col', flat || (b > 0 && y > b));
+	const o = flat || y <= b * .45 ? '' : Math.max(0, 1 - (y - b * .45) / (b * .55)).toFixed(2);
+	for (const e of [$('ltT'), $('statusPill'), $('ltR').querySelector('.ltx.on')]) if (e && e.style.opacity !== o) e.style.opacity = o;
+	// 贴在顶栏下面的分段按钮（规则、插件设置那几页）：模糊一直铺到它下面
+	const g = document.querySelector('section.page.on .seg'), on = g && y > 2 && g.offsetParent && g.getBoundingClientRect().top < tb.offsetHeight + 2 ? g.offsetHeight - 14 : 0;
+	if (g) g.classList.toggle('stk', !!on);
+	if (on !== TOPB.seg) { TOPB.seg = on; $('topfx').style.setProperty('--fxs', on + 'px'); }
+}
+{
+	addEventListener('scroll', topRoll, { passive: true });
+	addEventListener('resize', () => topMeas());
+	try { const mo = new MutationObserver(() => topDraw()); for (const id of ['topSub', 'pageTitle']) mo.observe($(id), { childList: true, characterData: true, subtree: true }); } catch (e) {}
+	const st = () => { if (!ptrBusy && !$('app').classList.contains('hidden')) ptrRun(); };
+	// 顶栏：按钮照旧；大标题收起来以后，中间那一整条点了刷新。原版后台、聊天页只认小标题上的字，免得点空白处把写到一半的东西刷掉
+	$('topbar').addEventListener('click', (e) => { if (e.target.closest('button, #jobPill') || !$('topbar').classList.contains('col')) return; if (topFlat() && !e.target.closest('#topMini b, #topMini .dot')) return; st(); });
+	$('ltR').addEventListener('click', (e) => { if (!e.target.closest('.ltx')) st(); });
+	$('statusPill').addEventListener('click', st);
+	$('statusPill').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st(); } });
+}
 /* ---------- 6.0 新手引导（用户 11/26：第一次用的、升级到 6.0 的老用户都要有，怕不知道左上角图标是切换） ----------
-   5 步：左上角图标（菜单）、菜单里的「AI 助手」（6.4 加的，只有主账号有；手机上这一步自己打开菜单，下一步收起）、往下拉刷新（没有触摸屏的电脑是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
-   每台手机只出一次（rp_tour64）；能跳过。用户 12/23 21:45：6.4 起新用户、老用户都重新出一遍（以前记的 rp_tour6 不认了）。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
-const TOUR_KEY = 'rp_tour64';
+   6 步：左上角图标（菜单）、菜单里的「AI 助手」（只有主账号有；手机上这一步自己打开菜单，下一步收起）、点大标题刷新、往上滑标题收到顶部（这一步自己把页面滑下去给人看，走开再滑回来；页面不够长就没有）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
+   每台手机只出一次（rp_tour711）；能跳过。用户 12/28 00:39：顶栏换了样子，7.1.1 起新用户、老用户都重新出一遍（以前记的 rp_tour64、rp_tour6 不认了）。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
+const TOUR_KEY = 'rp_tour711';
 function tourSteps() {
 	const wide = matchMedia('(min-width:900px)').matches && document.body.classList.contains('app');
 	// 鼠标拉不动页面：没有触摸屏的电脑，窗口再窄也是点「● 在线」刷新（用户 12/23 问「有教电脑怎么刷新吗」查出来的）
 	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点按这里打开菜单', d: '所有页面都在菜单中 从这里切换' },
-		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: '新增 AI 助手', d: '与 AI 对话 排查问题 修改设置', side: !wide } : null,
-		click ? { el: '#statusPill', t: '点按这里刷新', d: '' } : { el: '#topbar', t: '下拉刷新', d: '在页面顶部下拉 松手后刷新', pull: true },
+		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: 'AI 助手', d: '与かぐや对话 排查问题 修改设置', side: !wide } : null,
+		{ el: '#ltT', to: '#statusPill', t: '点按标题刷新', d: click ? '' : '在页面顶部下拉也可刷新' },
+		document.documentElement.scrollHeight - innerHeight > TOPB.bot + 40 ? { el: '#topbar', roll: true, t: '上滑时标题收到顶部', d: '点按同样可刷新' } : null,
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
-		{ el: '#dock', t: '常用操作', d: '' },
+		{ el: '#dock', t: '常用操作', d: wide ? '' : '按住左右滑动 松手打开' },
 	];
 	return st.filter((x) => x && (() => { const e = document.querySelector(x.el); return e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden'; })());
 }
@@ -12445,6 +12500,7 @@ function tourReady() {
 	return token && !LK.on && $('statusDot').classList.contains('on') && !popBusy() && !$('side').classList.contains('open') && $('needcode').classList.contains('hidden') && !document.hidden;
 }
 function tourRun() {
+	scrollTo(0, 0); topMeas(); // 大标题要看得到
 	const steps = tourSteps();
 	if (!steps.length) return;
 	try { localStorage.setItem('rp_aic1', '1'); } catch (e) {} // 引导里已经介绍「AI 助手」：40-aic.js 那张小卡片不再弹（用户 12/23 21:54 问会不会冲突）
@@ -12456,19 +12512,19 @@ function tourRun() {
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
 	let mine = false; // 菜单是引导打开的：走开这一步就收起
 	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
-	const end = () => { side(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	let down = false; const roll = (on) => { if (on === down) return; down = on; scrollTo({ top: on ? TOPB.bot + 40 : 0, behavior: RM() ? 'auto' : 'smooth' }); };
+	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
 	function draw() {
-		const s = steps[i]; side(!!s.side);
+		const s = steps[i]; side(!!s.side); roll(!!s.roll);
 		const e = document.querySelector(s.el);
 		if (!e) return end();
-		// 「● 在线」那一行跟标题一样宽、紧挨着标题：只圈住字（12/23 看截图：直角的框把上面的标题切了半截）
-		const st = s.el === '#statusPill', rg = document.createRange(); if (st) rg.selectNodeContents(e);
 		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
-		let r = (st ? rg : e).getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
-		const pad = s.el === '#topbar' ? 0 : 6, py = st ? 0 : pad, br = getComputedStyle(e).borderRadius;
-		const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - py), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + py * 2;
-		Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.el === '#topbar' ? '0 0 18px 18px' : st ? '9px' : br && br !== '0px' ? br : '14px' });
-		hole.classList.toggle('pull', !!s.pull);
+		let r = e.getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		// 大标题那一步：标题和下面「● 在线」那行一起圈住。上一步刚把页面滑下去过的，按滑回来以后的位置算
+		if (s.to) { const q = document.querySelector(s.to).getBoundingClientRect(), y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
+		const bar = s.el === '#topbar', pad = bar ? 0 : 6, br = getComputedStyle(e).borderRadius;
+		const x = Math.max(4, r.left - pad), y = Math.max(bar ? 0 : 4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
+		Object.assign(hole.style, { left: (bar ? r.left : x) + 'px', top: y + 'px', width: (bar ? r.width : w) + 'px', height: h + 'px', borderRadius: bar ? '0 0 18px 18px' : br && br !== '0px' ? br : '14px' });
 		card.querySelector('b').textContent = s.t;
 		const p = card.querySelector('p'); p.textContent = s.d; p.classList.toggle('hidden', !s.d);
 		card.querySelector('.tourn').textContent = i + 1 + ' / ' + steps.length;
@@ -14037,7 +14093,7 @@ function axHead() {
 	$$('#p-aic .axhead .axib').forEach((b) => b.classList.toggle('hidden', !on || (b.dataset.ax === 'set' ? false : b.dataset.ax === 'hist' ? !TK.p.length && !((AX.d && AX.d.hist) || []).length : !AX.l.length && !KY.l.length)));
 	$('axBody').classList.toggle('hidden', !ch); $('axLink').classList.toggle('hidden', ch); $('axApp').classList.toggle('hidden', !axCon());
 	$('p-aic').classList.toggle('axchat', on);
-	if (page === 'aic') document.body.classList.toggle('chatp', ch);
+	if (page === 'aic') { document.body.classList.toggle('chatp', ch); topMeas(); }
 }
 const axStop = () => { clearTimeout(AX.timer); AX.timer = 0; };
 const axRow = (at, ic, t, s, r) => `<button class="file" type="button" ${at}>${ic}<div><b>${esc(t)}</b>${s ? `<span class="muted">${esc(s)}</span>` : ''}</div><span class="muted">${r || '›'}</span></button>`;

@@ -1,17 +1,18 @@
 /* ---------- 6.0 新手引导（用户 11/26：第一次用的、升级到 6.0 的老用户都要有，怕不知道左上角图标是切换） ----------
-   5 步：左上角图标（菜单）、菜单里的「AI 助手」（6.4 加的，只有主账号有；手机上这一步自己打开菜单，下一步收起）、往下拉刷新（没有触摸屏的电脑是点「● 在线」）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
-   每台手机只出一次（rp_tour64）；能跳过。用户 12/23 21:45：6.4 起新用户、老用户都重新出一遍（以前记的 rp_tour6 不认了）。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
-const TOUR_KEY = 'rp_tour64';
+   6 步：左上角图标（菜单）、菜单里的「AI 助手」（只有主账号有；手机上这一步自己打开菜单，下一步收起）、点大标题刷新、往上滑标题收到顶部（这一步自己把页面滑下去给人看，走开再滑回来；页面不够长就没有）、铃铛（通知）、底部快捷栏。每步把那一处挖空高亮，旁边一张小卡片。
+   每台手机只出一次（rp_tour711）；能跳过。用户 12/28 00:39：顶栏换了样子，7.1.1 起新用户、老用户都重新出一遍（以前记的 rp_tour64、rp_tour6 不认了）。等连上路由器、没有别的弹窗、没锁屏、在概览页时才出来，不跟「强制更新」公告这些叠在一起。 */
+const TOUR_KEY = 'rp_tour711';
 function tourSteps() {
 	const wide = matchMedia('(min-width:900px)').matches && document.body.classList.contains('app');
 	// 鼠标拉不动页面：没有触摸屏的电脑，窗口再窄也是点「● 在线」刷新（用户 12/23 问「有教电脑怎么刷新吗」查出来的）
 	const click = wide || !matchMedia('(any-pointer:coarse)').matches;
 	const st = [
 		wide ? null : { el: '#menuBtn', t: '点按这里打开菜单', d: '所有页面都在菜单中 从这里切换' },
-		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: '新增 AI 助手', d: '与 AI 对话 排查问题 修改设置', side: !wide } : null,
-		click ? { el: '#statusPill', t: '点按这里刷新', d: '' } : { el: '#topbar', t: '下拉刷新', d: '在页面顶部下拉 松手后刷新', pull: true },
+		axOwn() && pxShow(NAV_AI) && !LY.n.nhide.includes('aic') ? { el: '#sidenav .navtop[data-p="aic"]', t: 'AI 助手', d: '与かぐや对话 排查问题 修改设置', side: !wide } : null,
+		{ el: '#ltT', to: '#statusPill', t: '点按标题刷新', d: click ? '' : '在页面顶部下拉也可刷新' },
+		document.documentElement.scrollHeight - innerHeight > TOPB.bot + 40 ? { el: '#topbar', roll: true, t: '上滑时标题收到顶部', d: '点按同样可刷新' } : null,
 		{ el: '#bellBtn', t: '通知在这里', d: '' },
-		{ el: '#dock', t: '常用操作', d: '' },
+		{ el: '#dock', t: '常用操作', d: wide ? '' : '按住左右滑动 松手打开' },
 	];
 	return st.filter((x) => x && (() => { const e = document.querySelector(x.el); return e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden'; })());
 }
@@ -20,6 +21,7 @@ function tourReady() {
 	return token && !LK.on && $('statusDot').classList.contains('on') && !popBusy() && !$('side').classList.contains('open') && $('needcode').classList.contains('hidden') && !document.hidden;
 }
 function tourRun() {
+	scrollTo(0, 0); topMeas(); // 大标题要看得到
 	const steps = tourSteps();
 	if (!steps.length) return;
 	try { localStorage.setItem('rp_aic1', '1'); } catch (e) {} // 引导里已经介绍「AI 助手」：40-aic.js 那张小卡片不再弹（用户 12/23 21:54 问会不会冲突）
@@ -31,19 +33,19 @@ function tourRun() {
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
 	let mine = false; // 菜单是引导打开的：走开这一步就收起
 	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
-	const end = () => { side(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	let down = false; const roll = (on) => { if (on === down) return; down = on; scrollTo({ top: on ? TOPB.bot + 40 : 0, behavior: RM() ? 'auto' : 'smooth' }); };
+	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
 	function draw() {
-		const s = steps[i]; side(!!s.side);
+		const s = steps[i]; side(!!s.side); roll(!!s.roll);
 		const e = document.querySelector(s.el);
 		if (!e) return end();
-		// 「● 在线」那一行跟标题一样宽、紧挨着标题：只圈住字（12/23 看截图：直角的框把上面的标题切了半截）
-		const st = s.el === '#statusPill', rg = document.createRange(); if (st) rg.selectNodeContents(e);
 		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
-		let r = (st ? rg : e).getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
-		const pad = s.el === '#topbar' ? 0 : 6, py = st ? 0 : pad, br = getComputedStyle(e).borderRadius;
-		const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - py), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + py * 2;
-		Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: s.el === '#topbar' ? '0 0 18px 18px' : st ? '9px' : br && br !== '0px' ? br : '14px' });
-		hole.classList.toggle('pull', !!s.pull);
+		let r = e.getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		// 大标题那一步：标题和下面「● 在线」那行一起圈住。上一步刚把页面滑下去过的，按滑回来以后的位置算
+		if (s.to) { const q = document.querySelector(s.to).getBoundingClientRect(), y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
+		const bar = s.el === '#topbar', pad = bar ? 0 : 6, br = getComputedStyle(e).borderRadius;
+		const x = Math.max(4, r.left - pad), y = Math.max(bar ? 0 : 4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
+		Object.assign(hole.style, { left: (bar ? r.left : x) + 'px', top: y + 'px', width: (bar ? r.width : w) + 'px', height: h + 'px', borderRadius: bar ? '0 0 18px 18px' : br && br !== '0px' ? br : '14px' });
 		card.querySelector('b').textContent = s.t;
 		const p = card.querySelector('p'); p.textContent = s.d; p.classList.toggle('hidden', !s.d);
 		card.querySelector('.tourn').textContent = i + 1 + ' / ' + steps.length;

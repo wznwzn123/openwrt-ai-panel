@@ -10,8 +10,7 @@ async function loadNkSub() {
 	const box = $('nsBody'), d = await nkGet();
 	if (!d.on) return nkNone(box);
 	const prof = d.prof || {}, onFile = prof.kind === 'file' ? d.files.find((f) => f.name === prof.id) : null;
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>Nikki 订阅</h1><button class="btn primary" data-add>＋ 添加</button></div>
-		${onFile ? `<p class="muted" style="margin-bottom:0">正在使用配置文件「${esc(onFile.name)}」</p>` : ''}
+	box.innerHTML = `<div class="hero">${onFile ? `<p class="muted" style="margin-bottom:0">正在使用配置文件「${esc(onFile.name)}」</p>` : ''}
 		<div class="btngrid" style="margin-bottom:0;grid-template-columns:1fr"><button class="btn blue" data-all ${d.subs.length ? '' : 'disabled'}>更新全部订阅</button></div></div>
 		<div class="sectitle"><b>订阅列表</b><span class="pill">${d.subs.length} 个</span></div>
 		<div class="grid">${d.subs.length ? d.subs.map((s, i) => `<section class="card subcard" data-s="${i}">
@@ -21,9 +20,9 @@ async function loadNkSub() {
 			<div data-flow></div>
 			<div class="rowbtns"><button class="btn sm blue" data-up>更新</button><button class="btn sm" data-more>更多</button></div>
 		</section>`).join('') : '<div class="card empty">暂无订阅 点按右上角「＋ 添加」</div>'}</div>`;
+	topX('nksub', '<button class="btn primary" data-add>＋ 添加</button>').firstChild.onclick = () => nkSubEdit(null);
 	box.onclick = async (e) => {
 		const t = e.target;
-		if (t.closest('[data-add]')) return nkSubEdit(null);
 		if (t.closest('[data-all]')) return subxUpdate(t.closest('[data-all]'));
 		const card = t.closest('[data-s]'); if (!card) return;
 		const s = NK.d.subs[+card.dataset.s]; if (!s) return;
@@ -100,15 +99,14 @@ async function loadNkCfg() {
 	const box = $('ncBody'), d = await nkGet();
 	if (!d.on) return nkNone(box);
 	const prof = d.prof || {}, onSub = prof.kind === 'sub' ? d.subs.find((s) => s.id === prof.id) : null;
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>Nikki 配置文件</h1><button class="btn primary" data-new>＋ 新建</button></div>
-		${onSub ? `<p class="muted" style="margin-bottom:0">正在使用订阅「${esc(onSub.name)}」</p>` : ''}</div>
+	box.innerHTML = `${onSub ? `<div class="hero"><p class="muted" style="margin-bottom:0">正在使用订阅「${esc(onSub.name)}」</p></div>` : ''}
 		<div class="sectitle"><b>配置文件</b><span class="pill">${d.files.length} 个</span></div>
 		<section class="card list">${d.files.length ? d.files.map((f, i) => `<div class="file" data-f="${i}"><div style="min-width:0"><b class="ell">${esc(f.name)}${f.active ? ' <span class="pill blue">正在使用</span>' : ''}</b><span class="muted">${B(f.size)} · ${ts(f.mtime)}</span></div><button class="btn sm" data-more>更多</button></div>`).join('') : '<div class="empty">暂无自己的配置文件</div>'}</section>
 		<div class="sectitle"><b>正在运行</b></div>
 		<section class="card list"><button class="file" data-run><div><b>config.yaml</b></div><span class="muted">查看 ›</span></button></section>`;
+	topX('nkcfg', '<button class="btn primary" data-new>＋ 新建</button>').firstChild.onclick = () => newFile('nk_profile', () => refresh(true));
 	box.onclick = async (e) => {
 		const t = e.target;
-		if (t.closest('[data-new]')) return newFile('nk_profile', () => refresh(true));
 		if (t.closest('[data-run]')) return editFile('nk_run', 'config.yaml', false, { title: '正在运行的配置' });
 		const row = t.closest('[data-f]'); if (!row) return;
 		const f = NK.d.files[+row.dataset.f]; if (!f) return;

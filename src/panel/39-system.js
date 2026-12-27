@@ -641,8 +641,8 @@ async function loadBlack() {
 	const box = $('blBody'), devs = blk.devices || [];
 	const ok = blk.ready && blk.live && blk.custom_on;
 	const others = devs.map((d, i) => [d, i]).filter(([d]) => !isBlack(d));
-	box.innerHTML = `<div class="hero"><div class="herohead"><h1>不走代理</h1><span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span></div>
-		<p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开<br>添加和恢复立即生效 无需重启<br>需要完全断网时 请使用「设备」中的「暂停」</p>
+	topX('black', `<span class="pill ${ok ? 'good' : 'warnc'}">${ok ? '已启用' : '未启用'}</span>`);
+	box.innerHTML = `<div class="hero"><p class="muted" style="margin-bottom:${ok ? 0 : 12}px">这些设备的所有流量都不走代理 国内网站正常 海外网站无法打开<br>添加和恢复立即生效 无需重启<br>需要完全断网时 请使用「设备」中的「暂停」</p>
 		${ok ? '' : `<div class="notice w" style="margin-bottom:10px">${!blk.custom_on ? '「自定义规则」总开关已关闭 「不走代理」不生效' : '「不走代理」未启用 需要重启一次 OpenClash'}</div><button class="btn primary" data-setup style="width:100%;padding:12px">启用「不走代理」</button>`}</div>
 		<div class="sectitle"><b>不走代理的设备</b><span class="pill">${blk.entries.length} 台</span></div>
 		<section class="card list">${blk.entries.length ? blk.entries.map((e, i) => `<div class="file" data-e="${i}"><div><b>${esc((devs.find((d) => d.mac && d.mac === e.mac) || {}).name || e.name || e.ip)}</b><span class="muted">${esc(e.ip)}${e.mac ? ' · ' + esc(e.mac) : ' · 按 IP'}${e.at ? ' · ' + ts(e.at) + ' 加入' : ''}</span></div><button class="btn sm good" data-un>解除</button></div>`).join('') : '<div class="empty">暂无不走代理的设备</div>'}</section>
@@ -798,8 +798,8 @@ function renderWd(err) {
 	const cnt = (f) => evs.filter((e) => e.t >= wk && f(e)).length;
 	const sum = [['隧道断开', cnt((e) => e.kind === 'tunnel' && e.lvl === 'err')], ['宽带/外网断开', cnt((e) => (e.kind === 'wan' || e.kind === 'net') && e.lvl === 'err')], ['意外重启', cnt((e) => e.kind === 'boot' && e.lvl === 'err')], ['自动修复', cnt((e) => e.kind === 'watchdog' && e.lvl === 'warn' || e.kind === 'panel' && e.lvl === 'err')]];
 	const opened = new Set($$('details[open]', box).map((x) => x.dataset.k));
-	let html = `<div class="hero"><div class="herohead"><h1>断线记录</h1><span class="pill ${pill[0]}">${pill[1]}</span></div>
-		<p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
+	topX('wd', `<span class="pill ${pill[0]}">${pill[1]}</span>`);
+	let html = `<div class="hero"><p class="muted" style="margin-bottom:0">看门狗每 30 秒检查一次宽带、外网、DNS、隧道、面板和 OpenClash 断开时自动修复并记录原因<br>记录保存在路由器闪存中 断电重启后保留</p>
 		${off ? `<div class="notice w" style="margin-top:12px">当前无法连接路由器<br>${esc(err.message).replace(/\n/g, '<br>')}${c && cloudLine(c) ? `<br><b>Cloudflare 实时判断 </b>${esc(cloudLine(c))}` : cloudErr && ['离线', '超时', '手机未联网'].includes(err.short) ? '<br><b>也无法连接 Cloudflare</b> 手机可能未联网或网络不稳定<br>手机连接的是这台路由器的 Wi-Fi 时 也可能是 ' + (pxAct()?.name || '代理插件') + ' 正在重启' : c && ['离线', '超时', '手机未联网'].includes(err.short) && c.s.state === 'ok' && c.r && cNow(c) - c.r.last < 150e3 ? `<br><b>Cloudflare 显示路由器一切正常</b>（${cAgo(c, c.r.last)}前报告过） 手机到 Cloudflare 的网络不通（手机网络不稳定 或手机连接的是这台路由器而 ${esc(pxAct()?.name || '代理插件')} 正在重启） 请稍后下拉刷新` : ''}<br>${d ? `以下是${ago(d.synced)}同步的记录 连接路由器后自动更新` : '手机未同步过路由器的记录'}</div>` : ''}
 		${d && !d.running && !off ? '<div class="notice w" style="margin-top:12px">看门狗未运行 断线不会自动修复和记录</div>' : ''}
 		<div class="wdst${d && !off && st.WANIF === 'none' ? ' wdnowan' : ''}">${item('宽带', st.WAN)}${item('外网', st.NET)}${item('DNS', st.DNS)}${item('隧道', st.TUN, true)}${item('面板', st.PANEL)}${item('代理', st.CLASH)}</div>
@@ -2621,7 +2621,8 @@ function lanRow() { const l = lanAddr(); return l ? `<dt>在家里打开</dt><dd
 // 自建版、应急登录：没有官网账号，「我的主页」只有这台路由器的敏感信息，用路由器后台密码验证
 function mpLocalDraw() {
 	const box = $('meBox'), hosted = isHosted(), ver = sudoOn() && SUDO.kind === 'local';
-	let h = `<section class="hero"><div class="herohead"><h1>我的主页</h1><span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span></div><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息<br>从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}<br>验证身份后查看这台路由器的敏感信息</p></section>`;
+	topX('me', `<span class="pill">${hosted ? (ME_ROLE.lanin ? '局域网登录' : '应急登录') : '自建版'}</span>`);
+	let h = `<section class="hero"><p class="muted" style="margin-bottom:0">${hosted ? (ME_ROLE.lanin ? '当前通过家里局域网登录' : '当前使用应急登录码登录') + ' 无法显示官网账号的信息<br>从官网「我的路由器」点按「打开面板」后可查看完整的主页' : '路由器未使用官网账号'}<br>验证身份后查看这台路由器的敏感信息</p></section>`;
 	if (lanAddr() || edNow() || MP.tun) h += `<div class="sectitle"><b>这台路由器</b></div><section class="card"><dl class="mp-kv">${edRow()}${lanRow()}${tunRow()}</dl></section>`;
 	if (!ver) {
 		const L = [['登录密钥', hosted ? '更换登录密钥' : '添加新手机的二维码、更换登录密钥']];
