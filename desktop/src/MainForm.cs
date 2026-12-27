@@ -57,9 +57,11 @@ namespace RouterPanel {
 				if (m == "") { m = CardDialog.Ask(this, "关闭窗口", "可在设置中更改", ("退出程序", "exit", false), ("最小化到托盘", "tray", true)); if (m == null) return; store.Close = m; store.SaveSet(); Tell(new { close = m }); }
 				if (m == "tray") ToTray(); else BeginInvoke((Action)Quit); return;
 			}
-			if (!quitting) { quitting = true; SaveBounds(); tray.Visible = false; Context.ExitThread(); } // 关机、注销
+			if (!quitting && e.CloseReason == CloseReason.WindowsShutDown) { SaveBounds(); base.OnFormClosing(e); return; } // 系统先问一声能不能关机：能。真关了才退（别的程序可能拦下来）
+			if (!quitting) { quitting = true; SaveBounds(); tray.Visible = false; Context.ExitThread(); }
 			base.OnFormClosing(e);
 		}
+		protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); if (!quitting) { quitting = true; tray.Visible = false; Context.ExitThread(); } }
 		protected override void OnActivated(EventArgs e) { base.OnActivated(e); FocusWeb(); }
 		void FocusWeb() { try { var v = siteOn ? site : home; if (v != null && v.IsHandleCreated && v.Visible && !v.ContainsFocus) v.Focus(); } catch { } }
 

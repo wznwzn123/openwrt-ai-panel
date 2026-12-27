@@ -1,7 +1,7 @@
 // 第 1 步：打开、登录、进面板、顶栏按钮、网址规则、打不开、深色。node win/t1.mjs（在 desktop/test 里跑）
 import { Pc, W, win, ok, until, get, seen, opened, peek, click, shot, tidy, wipe, browsers, closeBrowsers, done, DATA } from './kit.mjs'; import fs from 'fs'; import path from 'path';
 console.log('分辨率', await win('res', 1440, 900)); tidy();
-await wipe(); let pc = await Pc.start(), w, h = await pc.home(), s;
+await wipe(); let pc = await Pc.start(), w, h = await pc.home(), s; console.log('动画', await win('anim', 1));
 await until(() => h.locator('.hero').isVisible()); await W(900); w = await pc.main();
 ok('窗口出来，名字对', w && w.t === 'OpenWrt AI Panel', w); ok('第一页：标题 OpenWrt AI Panel', (await h.textContent('.hero h1')) === 'OpenWrt AI Panel');
 const rows = await h.$$eval('#main .btn, #main .row', (L) => L.map((x) => x.textContent.trim())); ok('第一页：没有扫码和相册，有设置', JSON.stringify(rows) === JSON.stringify(['登录官网账号', '粘贴登录地址', '输入登录地址', '设置']), rows);

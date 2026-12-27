@@ -1,12 +1,12 @@
 // 第 2 步：设置、开机自动启动、第一次点 ×、托盘每一项、退出、记住窗口位置。node win/t2.mjs
-import { Pc, W, win, ok, until, get, click, shot, tidy, wipe, trayIcon, reg, done, DATA, EXE } from './kit.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
+import { Pc, calm, W, win, ok, until, get, click, shot, tidy, wipe, trayIcon, reg, done, DATA, EXE } from './kit.mjs'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
 await win('res', 1440, 900); tidy(); await wipe(); const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', APV = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run', N = 'OpenWrt AI Panel';
 let pc = await Pc.start(), h = await pc.home(), w; await until(() => h.locator('[data-a=set]').isVisible()); await W(600);
 /* —— 设置 —— */
 await h.click('[data-a=set]'); await W(700); w = await pc.main(); await shot('20-设置', w); const auto = () => h.getAttribute('[data-auto]', 'aria-checked'), cl = () => h.$$eval('[data-c]', (L) => L.filter((x) => x.classList.contains('on')).map((x) => x.textContent.trim()).join());
 ok('开机自动启动默认关闭', (await auto()) === 'false' && !reg(RUN, N)); ok('关闭窗口时默认最小化到托盘', (await cl()) === '最小化到托盘');
 await h.click('[data-auto]'); await W(700); ok('打开：写进系统的启动项，带 --tray', (await auto()) === 'true' && reg(RUN, N).includes(EXE) && /--tray/.test(reg(RUN, N)), reg(RUN, N)); await shot('21-设置打开', w);
-execFileSync('reg', ['add', APV, '/v', N, '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f']); await h.reload(); await until(() => h.locator('[data-a=set]').isVisible()); await h.click('[data-a=set]'); await W(500); ok('在任务管理器里关掉的，这边也显示关着', (await auto()) === 'false');
+execFileSync('reg', ['add', APV, '/v', N, '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f']); await h.reload(); await calm(h); await h.click('[data-a=set]'); await W(500); ok('在任务管理器里关掉的，这边也显示关着', (await auto()) === 'false');
 await h.click('[data-auto]'); await W(600); ok('再打开：任务管理器那边也打开', (await auto()) === 'true' && !reg(APV, N)); await h.click('[data-auto]'); await W(600); ok('关掉：启动项删干净', (await auto()) === 'false' && !reg(RUN, N)); await h.keyboard.press('Escape'); await W(600); ok('按 Esc 关掉设置', !(await h.locator('.sheet').isVisible()));
 /* —— 第一次点 × —— */
 const X = () => click(w.x + w.w - 23, w.y + 19), dlg = async () => (await pc.wins()).find((x) => x.t === '关闭窗口'); await X(); let d = await until(dlg, 4000); await W(700); ok('第一次点 ×：问一次', !!d); await shot('22-关闭窗口', w); await shot('22-关闭窗口整屏');

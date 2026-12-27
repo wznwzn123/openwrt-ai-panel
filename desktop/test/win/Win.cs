@@ -12,6 +12,19 @@ static class Win {
 		SetProcessDpiAwarenessContext((IntPtr)(-4)); Console.OutputEncoding = new UTF8Encoding(false); Console.InputEncoding = new UTF8Encoding(false); string l;
 		while ((l = Console.ReadLine()) != null) { string o = "ok"; try { o = Do(l.Split('\t')) ?? "ok"; } catch (Exception e) { o = "err " + e.Message.Replace('\n', ' '); } Console.WriteLine(o); Console.Out.Flush(); }
 	}
+	/* 改屏幕缩放（跟「设置 → 屏幕 → 缩放」一样马上生效） */
+	[StructLayout(LayoutKind.Sequential)] struct LUID { public uint lo; public int hi; } [StructLayout(LayoutKind.Sequential)] struct HD { public int type, size; public LUID a; public uint id; }
+	[StructLayout(LayoutKind.Sequential)] struct GD { public HD h; public int min, cur, max; } [StructLayout(LayoutKind.Sequential)] struct SD { public HD h; public int rel; }
+	[DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f, out uint p, out uint m); [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f, ref uint np, byte[] p, ref uint nm, byte[] m, IntPtr t);
+	[DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref GD d); [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SD d);
+	static readonly int[] Pct = { 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500 };
+	static string Dpi(int want) {
+		GetDisplayConfigBufferSizes(2, out var np, out var nm); var p = new byte[np * 72]; var m = new byte[nm * 64]; int c = QueryDisplayConfig(2, ref np, p, ref nm, m, IntPtr.Zero); if (c != 0 || np == 0) return "err 读不到屏幕 " + c;
+		var h = new HD { type = -3, size = 32, a = new LUID { lo = BitConverter.ToUInt32(p, 0), hi = BitConverter.ToInt32(p, 4) }, id = BitConverter.ToUInt32(p, 8) }; var g = new GD { h = h }; c = DisplayConfigGetDeviceInfo(ref g); if (c != 0) return "err 读不到缩放 " + c;
+		int rec = -g.min, i = Array.IndexOf(Pct, want); if (want > 0) { if (i < 0 || i - rec > g.max) return "err 这个分辨率最大 " + Pct[Math.Min(rec + g.max, 11)]; h.type = -4; h.size = 24; var s = new SD { h = h, rel = i - rec }; c = DisplayConfigSetDeviceInfo(ref s); if (c != 0) return "err 改不了 " + c; }
+		return "ok 推荐 " + Pct[rec] + " 最大 " + Pct[Math.Min(rec + g.max, 11)] + " 原来 " + Pct[rec + Math.Max(g.min, Math.Min(g.cur, g.max))];
+	}
+	[DllImport("user32.dll")] static extern bool SystemParametersInfo(int a, int b, IntPtr v, int f); [DllImport("user32.dll")] static extern bool SystemParametersInfo(int a, int b, ref int v, int f); [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
 	static int I(string s) => (int)Math.Round(double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
 	static string Do(string[] a) {
 		switch (a[0]) {
@@ -20,6 +33,14 @@ static class Win {
 			case "key": SendKeys.SendWait(a[1]); return null;
 			case "shot": { var b = Scr; if (a.Length > 2) b = Rectangle.Intersect(b, new Rectangle(I(a[2]), I(a[3]), I(a[4]), I(a[5]))); Shot(b, a[1]); return null; }
 			case "wins": { int pid = I(a[1]); var L = new List<string>(); EnumWindows((h, x) => { GetWindowThreadProcessId(h, out var p); if ((pid == 0 || p == pid) && IsWindowVisible(h)) { var s = new StringBuilder(300); GetWindowText(h, s, 300); GetWindowRect(h, out var r); if (DwmGetWindowAttribute(h, 9, out var q, 16) == 0) r = q; L.Add($"{{\"h\":{h.ToInt64()},\"pid\":{p},\"t\":\"{s.ToString().Replace("\\", "\\\\").Replace("\"", "\\\"")}\",\"x\":{r.L},\"y\":{r.T},\"w\":{r.Rr - r.L},\"hh\":{r.B - r.T},\"max\":{(IsZoomed(h) ? 1 : 0)},\"front\":{(h == GetForegroundWindow() ? 1 : 0)}}}"); } return true; }, IntPtr.Zero); return "[" + string.Join(",", L) + "]"; }
+			case "dpi": return Dpi(I(a[1]));
+			case "anim": { int v = 0; SystemParametersInfo(0x1042, 0, ref v, 0); string r = "ok 控件动画 " + v + " 菜单 " + SystemInformation.IsMenuAnimationEnabled + " 效果 " + SystemInformation.UIEffectsEnabled; var on = (IntPtr)I(a[1]); SystemParametersInfo(0x1043, 0, on, 2); SystemParametersInfo(0x1003, 0, on, 2); SystemParametersInfo(0x103F, 0, on, 2); return r; }
+			case "send": return "ok " + SendMessage((IntPtr)long.Parse(a[1]), I(a[2]), (IntPtr)long.Parse(a[3]), (IntPtr)long.Parse(a[4]));
+			case "burst": { // 连着截 n 张：文件名开头 n x y w h，回每张隔了几毫秒
+				int n = I(a[2]); var r = Rectangle.Intersect(Scr, new Rectangle(I(a[3]), I(a[4]), I(a[5]), I(a[6]))); var L = new List<Bitmap>(); var T = new List<long>(); var sw = System.Diagnostics.Stopwatch.StartNew(); if (a.Length > 7) mouse_event(4, 0, 0, 0, IntPtr.Zero); // 边松开鼠标边截
+				for (int i = 0; i < n; i++) { var b = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); T.Add(sw.ElapsedMilliseconds); L.Add(b); Thread.Sleep(5); }
+				for (int i = 0; i < n; i++) { L[i].Save(a[1] + "-" + i.ToString("00") + ".jpg", ImageFormat.Jpeg); L[i].Dispose(); } return "ok " + string.Join(" ", T);
+			}
 			case "post": PostMessage((IntPtr)long.Parse(a[1]), I(a[2]), (IntPtr)long.Parse(a[3]), (IntPtr)long.Parse(a[4])); return null;
 			case "show": ShowWindow((IntPtr)long.Parse(a[1]), I(a[2])); return null; case "front": SetForegroundWindow((IntPtr)long.Parse(a[1])); return null; case "place": SetWindowPos((IntPtr)long.Parse(a[1]), IntPtr.Zero, I(a[2]), I(a[3]), I(a[4]), I(a[5]), 0x14); return null;
 			case "uia": { // 在某个窗口类里按名字找控件，回它的位置

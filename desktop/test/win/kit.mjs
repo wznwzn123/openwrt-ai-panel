@@ -7,11 +7,13 @@ const R = []; export const ok = (n, c, note = '') => { R.push(!!c); console.log(
 export const until = async (f, ms = 10000) => { const t = Date.now(); let v; do { try { v = await f(); } catch (e) { v = null; } if (v) return v; await W(120); } while (Date.now() - t < ms); return v; };
 export const get = (p, o = {}) => new Promise((z, no) => { const r = https.request('https://hub.test' + p, { rejectUnauthorized: false, method: o.body ? 'POST' : 'GET', headers: { ...(o.body ? { 'content-type': 'application/json' } : {}), ...(o.cookie ? { cookie: o.cookie } : {}) } }, (s) => { let b = ''; s.on('data', (d) => (b += d)); s.on('end', () => z({ st: s.statusCode, h: s.headers, j: (() => { try { return JSON.parse(b); } catch (e) { return b; } })() })); }); r.on('error', no); r.end(o.body ? JSON.stringify(o.body) : undefined); });
 export const EXE = process.env.PCEXE || path.resolve('../bin/Release/net472/OpenWrt AI Panel.exe'), DATA = path.join(process.env.LOCALAPPDATA, 'OpenWrt AI Panel');
+// 第一页画出来以后再点：刚打开还没画的那 0.1 秒，浏览器不收鼠标点击（12/28 查过）
+export const calm = async (h) => { await until(() => h.evaluate(() => !document.documentElement.classList.contains('pre') && !!document.querySelector('[data-a]')), 8000); await W(450); };
 export class Pc {
 	static async start(args = [], o = {}) { const p = new Pc(); p.p = spawn(EXE, args, { detached: true, stdio: 'ignore' }); p.p.unref(); p.exited = false; p.p.on('exit', () => (p.exited = true)); if (!o.noweb) await p.link(); return p; }
 	async link() { this.b = await until(() => chromium.connectOverCDP('http://127.0.0.1:9222'), 20000); if (!this.b) { await win('shot', path.join(OUT, '连不上.png')); console.log('窗口', JSON.stringify(await this.wins()), '退出了', this.exited, execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine; netstat -ano | Select-String ':9222'"]).toString().slice(0, 1500)); try { console.log('记录', fs.readFileSync(path.join(DATA, 'log.txt'), 'utf8')); } catch (e) {} throw new Error('连不上网页调试口'); } }
 	pages() { return this.b.contexts().flatMap((c) => c.pages()); }
-	home() { return until(() => this.pages().find((p) => p.url().startsWith('https://home.invalid/'))); }
+	async home() { const h = await until(() => this.pages().find((p) => p.url().startsWith('https://home.invalid/'))); if (h) await calm(h); return h; }
 	site(re = /hub\.test/) { return until(() => this.pages().find((p) => re.test(p.url()))); }
 	async wins() { return JSON.parse(await win('wins', this.p.pid)); }
 	async main() { return (await this.wins()).filter((w) => w.w > 200).sort((a, b) => b.w * b.hh - a.w * a.hh).find((w) => /OpenWrt AI Panel$/.test(w.t)); }
