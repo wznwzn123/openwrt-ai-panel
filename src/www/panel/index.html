@@ -17468,6 +17468,8 @@ function koMap(a) {
 }
 const koTxt = (x) => { const n = '「' + (x.nm || '设备') + '」', v = x.v; switch (x.k[0]) { case 'p': return !v ? '恢复' + n + '上网' : '暂停' + n + '上网' + (pzFar(v) ? '' : ' 到 ' + koHm(v)); case 'l': return (v === '0,0' ? '取消限速' : '限速') + n; case 'b': return n + (v ? '不走代理' : '恢复走代理'); case 'n': return '重命名' + n + ' ' + v; case 'g': return '切换到 ' + v; case 'm': return '切换到' + MODE[v] + '模式'; default: return v ? '开启指示灯' : '关闭指示灯'; } };
 
+// 开了面板锁的：官网那份只凭钥匙，没输过锁，路由器不会自动做，要解锁面板点「执行」（用户 12/27 15:4x 选的）
+const koWhen = (x) => (pcLock() ? '恢复后需确认' : koHm(x.at + 1800) + ' 前自动执行');
 /* ---- 说了一件（kyRun 里，路由器离线时走这里） ---- */
 async function koSay(b, a) {
 	const m = koOn() ? koMap(a) : null; if (!m) { kyTx(b, '路由器离线 请在恢复后操作'); return true; }
@@ -17483,14 +17485,13 @@ async function koSay(b, a) {
 	await kyDo(b, '正在保存', () => koPut(l)).catch(() => {}); const card = { b, ids: l.map((x) => x.id) }; KO.cards.push(card); koCard(card); koTick(); kmDraw(); return true;
 }
 function koCard(c) { // 一张卡：几件事、存到哪了、取消
-	const l = KO.l.filter((x) => c.ids.includes(x.id) && !x.done); if (!l.length) return; const cl = l.every((x) => x.cl), rows = [{ t: '路由器离线 恢复后执行' }, ...l.map((x) => ({ t: koTxt(x) })), cl ? { t: '已保存到云端', sub: koHm(l[0].at + 1800) + ' 前自动执行' } : { t: '需保持面板打开' }], e = kyCardEl(rows, [['取消', () => koCut(l.map((x) => x.id)).catch(() => toast('取消失败 请联网后重试', true))]], 'kyoff');
+	const l = KO.l.filter((x) => c.ids.includes(x.id) && !x.done); if (!l.length) return; const cl = l.every((x) => x.cl), rows = [{ t: '路由器离线 恢复后执行' }, ...l.map((x) => ({ t: koTxt(x) })), cl ? { t: '已保存到云端', sub: koWhen(l[0]) } : { t: '需保持面板打开' }], e = kyCardEl(rows, [['取消', () => koCut(l.map((x) => x.id)).catch(() => toast('取消失败 请联网后重试', true))]], 'kyoff');
 	if (c.el && c.el.isConnected) { const o = c.el; axGrowBox(o, () => { o.innerHTML = e.innerHTML; }); c.cl = cl; } else { c.el = kyAdd(c.b, e); c.cl = cl; }
 }
 const koEnd = (c, t) => { if (c.el && c.el.isConnected) axGrowBox(c.el, () => { c.el.classList.add('off'); const g = c.el.querySelector('.kybs'), r = c.el.querySelectorAll('.kyl'); if (g) g.remove(); if (r.length) { const x = r[r.length - 1]; x.innerHTML = `<div class="kyt"><b class="ell">${esc(t)}</b></div>`; } }); KO.cards = KO.cards.filter((x) => x !== c); };
 
 /* ---- 存到官网、取消 ---- */
-// 开了面板锁的不存官网：官网那份只凭钥匙，没输过锁（路由器那边也不会自动做），等面板开着直接交
-const koCloud = () => !!(tkKeep() && isHosted() && !LAN_HOME && KO.s && KO.s.uid && KO.s.sig && /^[a-z0-9]{8}\.[a-z0-9]{32}$/.test(store.get('rp_dev') || ''));
+const koCloud = () => !!(isHosted() && !LAN_HOME && KO.s && KO.s.uid && KO.s.sig && /^[a-z0-9]{8}\.[a-z0-9]{32}$/.test(store.get('rp_dev') || ''));
 async function koPost(x) {
 	const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
 	try { const r = await fetch(cloudURL('off'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: cloudKey(), uid: KO.s.uid, sig: KO.s.sig, ...x }), cache: 'no-store', signal: c.signal }), j = await r.json().catch(() => null); if (!r.ok && r.status !== 409) throw new Error('云端 ' + r.status); return j || {}; } finally { clearTimeout(t); }
@@ -17533,11 +17534,15 @@ async function koBack() { // 回来了：交给它（编号一样，官网那份
 }
 async function koList() { const r = await P('off_list', {}, 15000); if (r && Array.isArray(r.wait) && Array.isArray(r.done)) { KO.r = r; koGot(); } return KO.r; }
 function koGot() { // 做完的：对话里那张卡写上结果，页面上那一行出来
-	const r = KO.r; if (r) { const m = Object.fromEntries(r.done.concat(r.wait).map((x) => [x.id, x])); let ch = false; KO.l.forEach((x) => { if (m[x.id]) { x.done = 1; ch = true; } else if (x.sent && Array.isArray(r.soon) && !r.soon.includes(x.id) && (x.re = (x.re || 0) + 1) < 3) x.sent = 0; }); /* 交过去了又没了（它重启过）：再交一次，编号一样不会做两次 */ if (ch) { KO.cards.slice().forEach((c) => { const l = c.ids.map((i) => m[i]).filter(Boolean); if (!l.length || l.length !== c.ids.length) return; koEnd(c, l[0].st ? l[0].st === '已执行' ? '已执行 ' + koHm(l[0].t) : l[0].st : '等待确认'); if (l.every((x) => x.st)) { koDone(c.b, l); koSeen(l); } }); KO.out = KO.out.concat(KO.l.filter((x) => x.done).map((x) => x.id)).slice(-60); KO.l = KO.l.filter((x) => !x.done); koSave(); koSnapSoon(); kyLoad(true); } }
+	const r = KO.r; if (r) { const m = Object.fromEntries(r.done.concat(r.wait).map((x) => [x.id, x])); let ch = false; KO.l.forEach((x) => { if (m[x.id]) { x.done = 1; ch = true; } else if (x.sent && Array.isArray(r.soon) && !r.soon.includes(x.id) && (x.re = (x.re || 0) + 1) < 3) x.sent = 0; }); /* 交过去了又没了（它重启过）：再交一次，编号一样不会做两次 */ if (ch) { KO.cards.slice().forEach((c) => { const l = c.ids.map((i) => m[i]).filter(Boolean); if (!l.length || l.length !== c.ids.length) return; const d = l.filter((x) => x.st), w = l.filter((x) => !x.st); koEnd(c, w.length ? '等待确认' : d[0].st === '已执行' ? '已执行 ' + koHm(d[0].t) : d[0].st); if (d.length) { koDone(c.b, d); koSeen(d); } if (w.length) koAsk(c.b, w); }); KO.out = KO.out.concat(KO.l.filter((x) => x.done).map((x) => x.id)).slice(-60); KO.l = KO.l.filter((x) => !x.done); koSave(); koSnapSoon(); kyLoad(true); } }
 	kmDraw();
 }
 const koSt = (x) => (x.off ? '已撤销' : x.st === '已执行' ? '已执行 ' + koHm(x.t) : x.st || (x.why === 'chg' ? '已被修改' : ''));
 function koDone(b, l) { const u = l.filter((x) => x.un), n = l.filter((x) => x.st === '已执行').length; kyCard(b, [n ? { t: '已执行 ' + n + ' 项离线操作' } : null, ...l.map((x) => ({ [x.st === '已执行' ? (x.off ? 'gone' : 'ok') : 'bad']: 1, t: x.s, sub: koSt(x) }))], [u.length ? [u.length > 1 ? '全部撤销' : '撤销', async () => koUndo(u.map((x) => x.id), b)] : null]); }
+function koAsk(b, l) { // 对话里直接能点「执行」，不用回首页找
+	const ids = l.map((x) => x.id), act = async (yes) => { KO.r = await P('off_go', { ids, yes }, 90000); koGot(); koSnapSoon(); kyLoad(true); const k = e.querySelector('.kybs'); if (k) axGrowBox(e, () => { k.remove(); e.classList.add('off'); }); const d = KO.r.done.filter((x) => ids.includes(x.id)); if (yes && d.length) { koDone(b, d); koSeen(d); kmDraw(); } else if (!yes) kyTx(b, '已取消'); };
+	const e = kyCard(b, [{ t: '执行离线时的 ' + l.length + ' 项操作' }, ...l.map((x) => ({ t: x.s, sub: x.why === 'chg' ? '已被修改' : '' }))], [['不执行', () => act(false)], ['执行', () => act(true), 1]]);
+}
 async function koUndo(ids, b) {
 	const r = await P('off_undo', { ids }, 60000), bad = r.r.filter((x) => x.st !== '已撤销'); KO.r = r; koGot(); koSnapSoon(); kyLoad(true); if (!bad.length) toast('已撤销'); else toast(bad[0].st === '已被修改' ? '撤销失败 设置已被修改' : bad[0].st, true); if (b) document.querySelectorAll('#axList .kycd [data-ky]').forEach((e) => { if (/^(?:全部)?撤销$/.test(e.textContent) && b.contains(e)) e.closest('.kybs').remove(); });
 }
@@ -17549,7 +17554,7 @@ const KO_N = 10, koWait = () => ((KO.r && KO.r.wait) || []).slice(0, KO_N), koNe
 function koRowH(home) {
 	const p = KO.l.filter((x) => !x.done), w = koWait(), d = koNew(), n = d.filter((x) => x.st === '已执行').length, un = d.filter((x) => x.un); let h = '';
 	// 还没执行的：首页一直看得到、能取消；对话里有那张卡就不重复（刷新以后卡没了，出这一行）
-	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) h += koRow('路由器离线 恢复后执行', p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koHm(p[0].at + 1800) + ' 前自动执行'] : ['需保持面板打开']), koBtn('cut', '取消'));
+	if (p.length && (home || !KO.cards.some((c) => c.el && c.el.isConnected))) h += koRow('路由器离线 恢复后执行', p.map(koTxt).concat(p.every((x) => x.cl) ? ['已保存到云端 ' + koWhen(p[0])] : ['需保持面板打开']), koBtn('cut', '取消'));
 	if (w.length) h += koRow('执行离线时的 ' + w.length + ' 项操作', [KO.r.when, ...w.map((x) => x.s + (x.why === 'chg' ? ' 已被修改' : ''))].filter(Boolean), koBtn('no', '不执行') + koBtn('yes', '执行', 1));
 	if (d.length) h += koRow(n ? '已执行 ' + n + ' 项离线操作' : '离线操作未执行', d.slice(0, KO_N).map((x) => x.s + ' ' + koSt(x)), koBtn('ok', '忽略') + (un.length ? koBtn('undo', un.length > 1 ? '全部撤销' : '撤销', 1) : ''));
 	const f = koHalf(); if (f) h += koRow('上次检查未完成', ['已完成 ' + f.k.length + ' 步'], koBtn('hno', '忽略') + koBtn('hgo', '继续检查', 1)); return h;
@@ -17570,8 +17575,8 @@ async function koMore() { // 10 分钟以内的接着上次查到的那几样；
 	const f = koHalf(); if (!f) return; store.del(KO_H); kmDraw(); if (page !== 'aic') { await go('aic'); await new Promise((ok) => setTimeout(ok, 500)); } await kyLoad(); if (KY.busy) return toast('上一件还在做 说「取消」能停下');
 	KY.said = f.q; KY.saidt = Date.now(); await kyRun([{ ...f.a, ...(Date.now() - f.at < 6e5 ? { seed: f.k } : {}) }]);
 }
-async function koShow() { // 推送点进来
-	if (page !== 'aic') await go('aic'); try { await koList(); } catch (e) {}
+async function koShow() { // 推送点进来：到首页，那一行一定在（对话恢复了旧的就没有那一行）
+	if (page !== 'main') await go('main'); try { await koList(); } catch (e) {}
 }
 setTimeout(() => { koInit(); if (KO.l.length) koTick(); kmDraw(); }, 1200);
 setInterval(() => { if (!document.hidden && token && !KO.dn && isOnline()) koSnap(); }, 300000);
