@@ -29,6 +29,8 @@ export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Co
 export const wipe = async () => { try { execFileSync('taskkill', ['/F', '/T', '/IM', 'OpenWrt AI Panel.exe'], { stdio: 'ignore' }); } catch (e) {} await until(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); return true; } catch (e) { return false; } }, 20000); };
 // 官网和测试网站那边看到过哪个请求（真的浏览器打开的不带 PC 标记）
 const LOG = []; export const peek = async () => { LOG.push(...(await get('/__t?log=1')).j); return LOG.slice(); };
+// 浏览器真的打开了这个网址：测试网站收到了，或者浏览器是带着它启动的（Edge 会先自己换成 https）
+export const opened = async (url) => { const u = new URL(url), r = await until(async () => { await peek(); return LOG.includes(u.host + ' ' + u.pathname) || browsers().includes(url); }, 15000); LOG.length = 0; if (!r) console.log('  浏览器', browsers().slice(0, 400)); return !!r; };
 export const seen = async (re, ms = 15000) => { const r = await until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms); if (!r) { console.log('  没看到', String(re), JSON.stringify(LOG.filter((x) => !/cgi-bin|\/api\//.test(x)).slice(-12)), '浏览器', browsers().slice(0, 300)); LOG.length = 0; } return r; };
 // 让我们的托盘图标直接露在任务栏上（默认藏在「^」里），再按名字找它的位置
 export const trayIcon = async () => {

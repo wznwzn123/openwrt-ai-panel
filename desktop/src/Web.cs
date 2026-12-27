@@ -63,10 +63,10 @@ namespace RouterPanel {
 
 		/* ---------- 面板、官网、小窗口 ---------- */
 		public static void SetupSite(WebView2 v, Rules rules, Action goHome, Func<string, Task<CoreWebView2>> popup, Action emptied) {
-			Common(v); var w = v.CoreWebView2; var s = w.Settings; s.IsWebMessageEnabled = false; s.UserAgent = s.UserAgent + " RouterPanelPC/" + App.Version;
+			Common(v); var w = v.CoreWebView2; var s = w.Settings; s.IsWebMessageEnabled = false; string ua = s.UserAgent + " RouterPanelPC/" + App.Version; s.UserAgent = ua;
 			bool any = false; // 这个窗口里打开过东西没有
 			w.NavigationStarting += (o, e) => {
-				var g = rules.Nav(e.Uri); if (g == Go.Inside) { if (e.Uri != "about:blank") any = true; return; }
+				var g = rules.Nav(e.Uri); if (g == Go.Inside) { if (e.Uri != "about:blank") any = true; s.UserAgent = ua; Try(() => e.RequestHeaders.SetHeader("User-Agent", ua)); return; } // 新开的小窗口第一次会用回浏览器自己的标识，这里再写一次
 				e.Cancel = true; if (g == Go.Home) goHome(); else if (g == Go.Browser) App.Browser(e.Uri);
 				if (!any) emptied?.Invoke();
 			};
