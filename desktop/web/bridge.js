@@ -2,7 +2,12 @@
 (() => {
 	const st = JSON.parse(document.getElementById('rpst').textContent), wv = window.chrome && window.chrome.webview, post = (o) => { if (wv) wv.postMessage(o); };
 	let routers = st.routers, dark = st.dark, plain = st.plain;
-	window.PC = { auto: st.auto, close: st.close, set(k, v) { this[k] = v; post({ op: 'set', k, v }); } };
+	let asks = [], got = null; // 查更新：程序查到了才回；没人在等的（程序自己定时查到的）直接弹
+	window.PC = {
+		auto: st.auto, close: st.close, failed: st.failed, set(k, v) { this[k] = v; post({ op: 'set', k, v }); },
+		check(manual) { if (got) { const j = got; got = null; return j; } return new Promise((ok, no) => { asks.push([ok, no]); post({ op: 'check', manual: !!manual }); }); },
+		fail() { onUpdateFail(); toast('更新失败\n请稍后重试'); },
+	};
 	window.App = {
 		version: () => st.version, hub: () => st.hub, dark: () => dark, routers: () => routers,
 		plainLaunch: () => { const p = plain; plain = false; return p; },
@@ -17,7 +22,10 @@
 		if ('auto' in m) window.PC.auto = m.auto; if ('close' in m) window.PC.close = m.close;
 		if ('dark' in m) { dark = m.dark; setDark(dark); }
 		if (m.op === 'refresh') refresh(); else if (m.op === 'found') onFound(m.list); else if (m.op === 'lanfail') lanFail(m.url); else if (m.op === 'fail') pcFail(m.url, m.name);
-		else if (m.op === 'settings') setSheet(); else if (m.op === 'check') checkUpdate(true); else if (m.op === 'updfail') onUpdateFail();
+		else if (m.op === 'settings') setSheet(); else if (m.op === 'check') checkUpdate(true); else if (m.op === 'updfail') PC.fail();
+		else if (m.op === 'updgo') document.querySelectorAll('[data-upgo]').forEach((b) => { b.disabled = true; b.textContent = '正在安装…'; });
+		else if (m.op === 'updone') showUpdate({ version: m.version, notes: m.notes }, false);
+		else if (m.op === 'upd') { const L = asks; asks = []; if (L.length) L.forEach(([ok, no]) => (m.j ? ok(m.j) : no(new Error('x')))); else if (m.j) { got = m.j; checkUpdate(false); } }
 	});
 	addEventListener('DOMContentLoaded', () => post({ op: 'ready' }));
 })();

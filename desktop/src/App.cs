@@ -10,7 +10,7 @@ using Microsoft.Win32;
 namespace RouterPanel {
 	static class App {
 		public const string Name = "OpenWrt AI Panel", Id = "OpenWrtAIPanel";
-		public static readonly string Version = Meta("AppVer"), Hub = Meta("HubUrl").TrimEnd('/');
+		public static readonly string Version = Meta("AppVer"), Hub = Meta("HubUrl").TrimEnd('/'), UpdPub = Meta("UpdPub").Trim();
 		public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name);
 		static string Meta(string k) => typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == k)?.Value ?? "";
 		public static string Res(string n) { using (var s = typeof(App).Assembly.GetManifestResourceStream(n)) using (var r = new StreamReader(s)) return r.ReadToEnd(); }
@@ -30,7 +30,7 @@ namespace RouterPanel {
 				AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("出错退出", e.ExceptionObject as Exception);
 				Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
 				try { ProfileOpt(); } catch { }
-				var f = new MainForm(new Store(DataDir), tray);
+				var f = new MainForm(new Store(DataDir), tray, args.Contains("--updfail"));
 				var reg = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => { try { f.BeginInvoke((Action)f.Open); } catch { } }, null, -1, false);
 				var reg2 = ThreadPool.RegisterWaitForSingleObject(bye, (o, t) => { try { f.BeginInvoke((Action)f.Quit); } catch { } }, null, -1, false);
 				Application.Run(f.Context);

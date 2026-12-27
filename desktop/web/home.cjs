@@ -22,8 +22,11 @@ rep("\ttrash: '", "\tgear: '<path d=\"M4 8h9M19 8h1M4 16h1M11 16h9\"/><circle cx
 rep("type: () => typeAddr('') };", "type: () => typeAddr(''), set: () => setSheet() };\n" + fs.readFileSync(__dirname + '/home-extra.js', 'utf8'));
 rep('</style></head>', fs.readFileSync(__dirname + '/home-extra.css', 'utf8') + '</style></head>');
 rep('font:15px/1.4 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif', 'font:15px/1.4 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif');
-// 电脑版自己的版本（官网接口等 7.1.1 发完再加）
-rep("HUB + '/api/app/version'", "HUB + '/api/pc/version'");
+// 更新由程序查、验签名、下载、安装，第一页只显示（src/Updater.cs）
+rep("const j = await (await fetch(HUB + '/api/app/version', { cache: 'no-store' })).json();", 'const j = await PC.check(manual);');
+rep("const url = HUB + (j.apk || '/app/router-panel.apk');", '');
+rep('A.update(url);', 'A.update();');
+rep('checkUpdate(false);\n</script></body></html>', 'checkUpdate(false);\nif (PC.failed) setTimeout(PC.fail, 600);\n</script></body></html>');
 rep('/*BRIDGE*/', fs.readFileSync(__dirname + '/bridge.js', 'utf8').trim());
 
 s = s.replace(/\r\n/g, '\n'); // Windows 上取下来的代码是 CRLF：浏览器读网页时换成 LF 再算，这里不换就对不上，脚本全被拦（12/28 踩过）
@@ -32,4 +35,4 @@ const hashes = [...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => "'sha
 if (hashes.length !== 3) { console.error('home.cjs：脚本应该是 3 段，现在 ' + hashes.length); process.exit(1); }
 if (/\son\w+=["']/.test(s.replace(/<script[\s\S]*?<\/script>/g, ''))) { console.error('home.cjs：有写在标签上的事件，内容安全策略会拦'); process.exit(1); }
 fs.writeFileSync(out, s);
-fs.writeFileSync(cspOut, `default-src 'none'; script-src ${hashes.join(' ')}; style-src 'unsafe-inline'; img-src data:; connect-src HUB; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+fs.writeFileSync(cspOut, `default-src 'none'; script-src ${hashes.join(' ')}; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);

@@ -27,8 +27,8 @@ https.createServer({ pfx: fs.readFileSync(pfx), passphrase: 'test' }, async (q, 
 		if (q.url.startsWith('/ui/')) { s.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return s.end('<title>控制面板</title><h1>远程页面</h1>'); }
 		const r = http.request({ host: '127.0.0.1', port: 8461, path: q.url, method: q.method, headers: q.headers }, (x) => { s.writeHead(x.statusCode, x.headers); x.pipe(s); }); r.on('error', () => s.destroy()); return r.end(body);
 	}
-	if (q.url === '/api/pc/version') return T.pc ? J(JSON.parse(fs.readFileSync(T.pc, 'utf8'))) : J({ ok: false }, 404);
-	if (q.url.startsWith('/dl/')) { const f = path.join(path.dirname(T.pc || '.'), path.basename(q.url)); if (!fs.existsSync(f)) return J({}, 404); s.writeHead(200, { 'content-length': fs.statSync(f).size }); return fs.createReadStream(f).pipe(s); }
+	if (q.url === '/api/pc/version') return T.pc === 'off' ? q.socket.destroy() : T.pc ? J(JSON.parse(fs.readFileSync(T.pc, 'utf8'))) : J({ ok: false }, 404);
+	if (q.url.startsWith('/app/pc-setup.exe')) { const f = path.join(path.dirname(T.pc || '.'), 'pc-setup.exe'); if (!fs.existsSync(f)) return J({}, 404); s.writeHead(200, { 'content-length': fs.statSync(f).size }); return fs.createReadStream(f).pipe(s); }
 	if (q.url === '/api/account/fam/open') return J({ ok: true, url: 'https://' + JSON.parse(body).sub + '.hub.test/panel/#login=testtoken1234567890' });
 	const h0 = { ...q.headers }; delete h0.connection; const r = await mod.default.fetch(new Request('https://hub.test' + q.url, { method: q.method, headers: h0, body: ['GET', 'HEAD'].includes(q.method) ? undefined : body }), env);
 	const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; }); const sc = r.headers.getSetCookie(); if (sc.length) h['set-cookie'] = sc; let out = Buffer.from(await r.arrayBuffer());

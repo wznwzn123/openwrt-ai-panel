@@ -2,4 +2,5 @@ bin/
 obj/
 out/
 shots/
+test/upd/
 setup/MicrosoftEdgeWebview2Setup.exe

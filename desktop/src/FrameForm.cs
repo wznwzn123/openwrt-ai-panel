@@ -12,7 +12,8 @@ namespace RouterPanel {
 	enum Ic { Back, List, Refresh, Min, Max, Close }
 
 	sealed class BarBtn {
-		public Ic Icon; public string Tip; public Action Click; public bool On = true, Caption;
+		public Ic Icon; public string Tip, Text; // 有 Text 的是右边的小药丸（更新）
+		public Action Click; public bool On = true, Caption;
 		public Rectangle R; public readonly Tween Hover = new Tween(), Press = new Tween();
 	}
 
@@ -58,7 +59,8 @@ namespace RouterPanel {
 		protected virtual void Place() {
 			int r = ClientSize.Width, h = BarPx, x = S(6);
 			foreach (var b in Btns.Where(b => b.Caption).Reverse()) { b.R = new Rectangle(r - S(46), 0, S(46), h); r -= S(46); }
-			foreach (var b in Btns.Where(b => !b.Caption)) { if (!b.On) { b.R = Rectangle.Empty; continue; } b.R = new Rectangle(x, S(4), S(36), h - S(8)); x += S(38); }
+			foreach (var b in Btns.Where(b => b.Text != null)) { if (!b.On) { b.R = Rectangle.Empty; continue; } using (var f = Theme.Font(S(12), true)) { int tw = TextRenderer.MeasureText(b.Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + S(24); r -= tw + S(8); b.R = new Rectangle(r, (h - S(24)) / 2, tw, S(24)); } }
+			foreach (var b in Btns.Where(b => !b.Caption && b.Text == null)) { if (!b.On) { b.R = Rectangle.Empty; continue; } b.R = new Rectangle(x, S(4), S(36), h - S(8)); x += S(38); }
 			var m = Btns.First(b => b.Icon == Ic.Max); m.Tip = Zoomed ? "还原" : "最大化";
 			Invalidate(Bar);
 		}
@@ -71,9 +73,9 @@ namespace RouterPanel {
 			using (var b = new SolidBrush(c)) g.FillRectangle(b, ClientRectangle);
 			g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 			var fg = Theme.Mix(Theme.Text(dk), c, active ? .18f : .5f);
-			float x = Btns.Where(b => !b.Caption && b.On).Select(b => b.R.Right).DefaultIfEmpty(S(6)).Max() + S(8);
+			float x = Btns.Where(b => !b.Caption && b.Text == null && b.On).Select(b => b.R.Right).DefaultIfEmpty(S(6)).Max() + S(8);
 			if (showLogo && logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, new RectangleF(x, (BarPx - S(18)) / 2f, S(18), S(18))); x += S(26); }
-			float right = Btns.Where(b => b.Caption).Min(b => b.R.Left) - S(10);
+			float right = Btns.Where(b => b.Caption || (b.Text != null && b.On)).Min(b => b.R.Left) - S(10);
 			if (titleMix.V < .4f && oldTitle != "") Title(g, oldTitle, x, right, Theme.Mix(fg, c, titleMix.V / .4f), -S(5) * titleMix.V / .4f, c);
 			else { var t = titleMix.V >= 1 ? 1 : (titleMix.V - .4f) / .6f; Title(g, title, x, right, Theme.Mix(c, fg, Math.Max(0, t)), S(5) * (1 - t), c); }
 			foreach (var b in Btns.Where(b => b.On)) Draw(g, b, c, fg, dk);
@@ -83,6 +85,11 @@ namespace RouterPanel {
 			using (var f = Theme.Font(S(12.5f), true)) TextRenderer.DrawText(g, t, f, new Rectangle((int)x, (int)Math.Round(dy), (int)(right - x), BarPx), c, bg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
 		}
 		void Draw(Graphics g, BarBtn b, Color bg, Color fg, bool dk) {
+			if (b.Text != null) {
+				var st0 = g.Save(); float s0 = 1 - .06f * b.Press.V, mx = b.R.X + b.R.Width / 2f, my = b.R.Y + b.R.Height / 2f; g.TranslateTransform(mx, my); g.ScaleTransform(s0, s0); g.TranslateTransform(-mx, -my);
+				var pc = Theme.Mix(Theme.Text(dk), bg, .14f * b.Hover.V); using (var p = Theme.Round(b.R, b.R.Height / 2f)) using (var br = new SolidBrush(pc)) g.FillPath(br, p); g.Restore(st0);
+				using (var f = Theme.Font(S(12), true)) TextRenderer.DrawText(g, b.Text, f, b.R, Theme.Card(dk), pc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine); return;
+			}
 			var v = b.Hover.V; bool close = b.Icon == Ic.Close;
 			if (v > 0) {
 				var hc = close ? Color.FromArgb((int)(255 * v), 0xd9, 0x2c, 0x20) : Color.FromArgb((int)((dk ? 30 : 20) * v + 12 * b.Press.V), dk ? Color.White : Color.Black);

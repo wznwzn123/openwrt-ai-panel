@@ -40,6 +40,20 @@ static class Unit {
 		foreach (var s in new[] { "", null, "{}", "[", "5", "\"x\"" }) T("坏的当空的 " + s, Store.Clean(s).Count == 0);
 		T("最多 50 台", Store.Clean("[" + string.Join(",", Enumerable.Range(0, 90).Select(i => "{\"url\":\"https://r" + i + ".x/panel/\"}")) + "]").Count == 50);
 		T("名字最多 40 个字", Store.Clean("[{\"url\":\"https://a.b/panel/\",\"name\":\"" + new string('长', 99) + "\"}]")[0].Name.Length == 40);
+		// 更新说明书
+		T("版本比大小", UpdInfo.Newer("7.10.0", "7.9.9") && UpdInfo.Newer("7.2.1", "7.2.0") && !UpdInfo.Newer("7.2.0", "7.2.0") && !UpdInfo.Newer("7.1.9", "7.2.0") && !UpdInfo.Newer("8", "7.2.0") && !UpdInfo.Newer("8.0.0-x", "7.2.0") && !UpdInfo.Newer(null, "7.2.0"));
+		if (Environment.OSVersion.Platform == PlatformID.Win32NT) using (var ec = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256)) {
+			var q = ec.ExportParameters(false).Q; var pub = Convert.ToBase64String(q.X.Concat(q.Y).ToArray()); string sha = new string('a', 64);
+			string Info(string v, string h = null, long z = 3000000) => Json.To(new System.Collections.Generic.Dictionary<string, object> { ["version"] = v, ["size"] = z, ["sha256"] = h ?? sha, ["notes"] = "- 更快" });
+			string Sign(string info, string head = UpdInfo.Head) => Convert.ToBase64String(ec.SignData(System.Text.Encoding.UTF8.GetBytes(head + info), System.Security.Cryptography.HashAlgorithmName.SHA256));
+			string Doc(string info, string sig) => Json.To(new System.Collections.Generic.Dictionary<string, object> { ["info"] = info, ["sig"] = sig });
+			UpdInfo C(string info, string sig = null) => UpdInfo.Check(Doc(info, sig ?? Sign(info)), pub, "7.2.0");
+			var u = C(Info("7.3.0")); T("对的收下", u != null && u.Ver == "7.3.0" && u.Size == 3000000 && u.Sha == sha && u.Notes == "- 更快");
+			T("改过一个字：不收", C(Info("7.3.0").Replace("更快", "更慢"), Sign(Info("7.3.0"))) == null); T("换了 SHA-256：不收", C(Info("7.3.0", new string('b', 64)), Sign(Info("7.3.0"))) == null); T("旧版本：不收", C(Info("7.1.0")) == null); T("一样的版本：不收", C(Info("7.2.0")) == null);
+			T("别处签的（没有前面那一行）：不收", C(Info("7.3.0"), Sign(Info("7.3.0"), "")) == null); T("没签名：不收", C(Info("7.3.0"), "") == null); T("大小不对：不收", C(Info("7.3.0", null, 5)) == null && C(Info("7.3.0", null, 900000000)) == null); T("SHA-256 写法不对：不收", C(Info("7.3.0", "xyz")) == null);
+			using (var e2 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256)) T("别人的钥匙签的：不收", UpdInfo.Check(Doc(Info("7.3.0"), Convert.ToBase64String(e2.SignData(System.Text.Encoding.UTF8.GetBytes(UpdInfo.Head + Info("7.3.0")), System.Security.Cryptography.HashAlgorithmName.SHA256))), pub, "7.2.0") == null);
+			foreach (var x in new[] { "", "{}", "[]", null, "{\"info\":5,\"sig\":6}" }) T("坏的：不收 " + x, UpdInfo.Check(x, pub, "7.2.0") == null); T("没有公钥：不收", UpdInfo.Check(Doc(Info("7.3.0"), Sign(Info("7.3.0"))), "", "7.2.0") == null);
+		}
 		if (Environment.OSVersion.Platform == PlatformID.Win32NT) {
 			var d = Path.Combine(Path.GetTempPath(), "rpunit" + Guid.NewGuid().ToString("N")); var st = new Store(d); T("新的是空的", st.Routers.Count == 0 && st.Close == "" && st.Bounds == null);
 			st.Remember("https://a.b/panel/"); st.Remember("https://a.b/panel/"); st.Close = "tray"; st.Bounds = new[] { 1, 2, 1100, 760 }; st.Max = true; st.SaveSet();

@@ -47,10 +47,9 @@ namespace RouterPanel {
 		/* ---------- 第一页：内容编在程序里，用一个不会真的存在的地址给它 ---------- */
 		public static void SetupHome(WebView2 v, Func<string> state, Action<object> msg, Action<string> outside) {
 			Common(v); var w = v.CoreWebView2; var s = w.Settings; s.IsWebMessageEnabled = true; Try(() => s.AreBrowserAcceleratorKeysEnabled = false); s.IsZoomControlEnabled = false;
-			string html = App.Res("home.html"), csp = App.Res("home.csp").Replace("connect-src HUB", "connect-src " + (App.Hub == "" ? "'none'" : App.Hub));
+			string html = App.Res("home.html"), csp = App.Res("home.csp");
 			w.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
 			w.WebResourceRequested += (o, e) => {
-				var u = Rules.Parse(e.Request.Uri); if (App.Hub != "" && u != null && Rules.Origin(u) == App.Hub) return; // 查新版本
 				if (e.Request.Uri != Rules.HomeUrl) { e.Response = w.Environment.CreateWebResourceResponse(null, 404, "Not Found", ""); return; }
 				var page = html.Replace("/*STATE*/", state().Replace("<", "\\u003c")); // 列表里的名字带 < 也跳不出去
 				e.Response = w.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(page)), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: " + csp);

@@ -73,7 +73,7 @@ Filename: "{app}\{#N}.exe"; Parameters: "--quit"; RunOnceId: "quit"; Flags: runh
 Type: filesandordirs; Name: "{localappdata}\{#N}"
 Type: dirifempty; Name: "{app}"
 [Code]
-var Cover, Bar, Fill: TPanel; Title: TNewStaticText; Fresh: Boolean;
+var Cover, Bar, Fill: TPanel; Title: TNewStaticText; Fresh, Fine: Boolean;
 const Key = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1B6B0E-3C1D-4F0B-9E57-9A1C7C2D7F11}_is1';
 
 function Updating: Boolean; begin Result := ExpandConstant('{param:UPDATE|0}') = '1'; end;
@@ -118,7 +118,7 @@ end;
 procedure CurStepChanged(S: TSetupStep);
 var R: Integer; E: String;
 begin
-  if S <> ssPostInstall then Exit; E := ExpandConstant('{app}\');
+  if S = ssDone then Fine := True; if S <> ssPostInstall then Exit; E := ExpandConstant('{app}\');
   RegWriteStringValue(HKCU, Key, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /VERYSILENT'); // 卸载用我们自己的确认框
   if Exec(E + '{#N}.exe', '--runtime', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 3) then begin // 缺 WebView2
     Title.Caption := '正在安装系统组件…'; Title.Refresh; Fill.Width := Bar.Width div 3;
@@ -128,6 +128,13 @@ begin
     until (R <> 3) or WizardSilent or (MsgBox('系统组件安装失败' + #13#10 + '请连接网络后重试', mbError, MB_RETRYCANCEL) <> IDRETRY);
     Fill.Width := Bar.Width;
   end;
+end;
+
+// 自动更新没装成：把原来的程序再打开，它会写「更新失败」
+procedure DeinitializeSetup;
+var E: String; R: Integer;
+begin
+  E := ExpandConstant('{localappdata}\Programs\{#N}\{#N}.exe'); if Updating and (not Fine) and FileExists(E) then Exec(E, '--updfail', '', SW_SHOWNORMAL, ewNoWait, R);
 end;
 
 /////////////// 卸载

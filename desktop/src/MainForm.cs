@@ -14,16 +14,16 @@ namespace RouterPanel {
 	sealed class MainForm : FrameForm {
 		public readonly ApplicationContext Context = new ApplicationContext();
 		readonly Store store; readonly Rules rules; readonly NotifyIcon tray; readonly Icon icon;
-		readonly BarBtn back, list, reload;
+		readonly BarBtn back, list, reload, pill; readonly Updater upd = new Updater(); bool updFailed;
 		WebView2 home, site; Task<WebView2> siteTask; bool homeReady, siteOn, plain = true, quitting, started; readonly List<object> wait = new List<object>();
 		readonly HashSet<string> temps = new HashSet<string>(); // 「已发现家里的路由器」点开的：只是打开，不记到列表里（用户 12/01）
 		readonly Dictionary<ulong, string> navs = new Dictionary<ulong, string>(); string failed; DateTime dlAt; bool told522;
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
-		public MainForm(Store s, bool inTray) {
-			store = s; rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
+		public MainForm(Store s, bool inTray, bool failed) {
+			store = s; updFailed = failed; if (!failed) upd.Clean(); rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
-			Btns.InsertRange(0, new[] { back, list, reload }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
+			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
 			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
 			barPoll.Tick += (o, e) => PollBar(); idle.Tick += async (o, e) => { idle.Stop(); foreach (var v in new[] { home, site }) try { if (v?.CoreWebView2 != null && !Visible) await v.CoreWebView2.TrySuspendAsync(); } catch { } };
 			slide.Tick += (o, e) => { pos.Step(); Place(); if (pos.V == pos.To) { slide.Stop(); Settle(); } };
@@ -63,7 +63,8 @@ namespace RouterPanel {
 		void FocusWeb() { try { var v = siteOn ? site : home; if (v != null && v.IsHandleCreated && v.Visible && !v.ContainsFocus) v.Focus(); } catch { } }
 
 		/* ---------- 第一页 ---------- */
-		string State() => Json.To(new Dictionary<string, object> { ["version"] = App.Version, ["hub"] = App.Hub, ["dark"] = Theme.Dark, ["routers"] = store.RoutersJson(), ["plain"] = TakePlain(), ["auto"] = AutoStart.On, ["close"] = store.Close });
+		string State() => Json.To(new Dictionary<string, object> { ["version"] = App.Version, ["hub"] = App.Hub, ["dark"] = Theme.Dark, ["routers"] = store.RoutersJson(), ["plain"] = TakePlain(), ["auto"] = AutoStart.On, ["close"] = store.Close, ["failed"] = TakeFailed() });
+		bool TakeFailed() { var f = updFailed; updFailed = false; return f; }
 		bool TakePlain() { var p = plain; plain = false; return p; }
 		static WebView2 NewView() => new WebView2 { DefaultBackgroundColor = Theme.Bg(Theme.Dark), AllowExternalDrop = false };
 		async Task Init() {
@@ -78,13 +79,15 @@ namespace RouterPanel {
 		void OnHome(object m) {
 			string op = Json.Str(m, "op"), url = Json.Str(m, "url");
 			switch (op) {
-				case "ready": homeReady = true; foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); break;
+				case "ready": homeReady = true; foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); if (!polling) { polling = true; Later(updFailed ? 600000 : 15000, () => Poll().Forget()); } break;
 				case "open": Go_(url); break;
 				case "temp": { var u = Rules.Parse(url); if (Rules.LanUrl(u)) { temps.Add(Rules.Origin(u) + "/panel/"); Go_(url); } break; }
 				case "external": App.Browser(url); break;
 				case "home": if (siteOn) ShowHome(); break;
 				case "save": store.SetRouters(Json.Str(m, "list")); break;
 				case "discover": Find().Forget(); break;
+				case "check": if (Json.Is(m, "manual")) CheckNow().Forget(); else if (upd.New != null && upd.Ready) TellUpd(); break;
+				case "update": Update_().Forget(); break;
 				case "set":
 					if (Json.Str(m, "k") == "auto") { AutoStart.On = Json.Is(m, "v"); Tell(new { auto = AutoStart.On }); }
 					else if (Json.Str(m, "k") == "close" && Json.Str(m, "v") is var c && (c == "tray" || c == "exit")) { store.Close = c; store.SaveSet(); }
@@ -93,6 +96,18 @@ namespace RouterPanel {
 		}
 		async Task Find() { var l = await Discover.Find(); Tell(M("found", ("list", l.Select(u => new Dictionary<string, object> { ["ip"] = new Uri(u).Host, ["url"] = u }).ToArray()))); }
 		void Later(int ms, Action a) { var t = new System.Windows.Forms.Timer { Interval = ms }; t.Tick += (s, e) => { t.Dispose(); if (!quitting) a(); }; t.Start(); }
+		/* ---------- 更新：自己查、自己下载，下载好了才提示 ---------- */
+		bool polling, installing;
+		async Task Poll() { while (!quitting) { try { if (await upd.Ask() != null && !upd.Ready && await upd.Fetch()) TellUpd(); } catch (Exception e) { Log.Write("查更新", e); } await Task.Delay(TimeSpan.FromHours(6)); } }
+		object J(UpdInfo u) => new { version = u?.Ver ?? App.Version, notes = u?.Notes ?? "", min = u?.Min ?? "" };
+		void TellUpd() { pill.Tip = "新版本 " + upd.New.Ver; Nav(siteOn); Place(); Tell(M("upd", ("j", J(upd.New)))); }
+		async Task CheckNow() { try { var u = await upd.Ask(); Tell(M("upd", ("j", J(u)))); if (u != null) { upd.Fetch().Forget(); } } catch (Exception e) { Log.Write("查更新", e); Tell(M("upd")); } }
+		async Task Update_() {
+			if (installing || upd.New == null) return; installing = true;
+			var ok = await upd.Fetch(); if (ok) { Tell(M("updgo")); SaveBounds(); ok = await upd.Run(); } // 装成了的话，这时已经被新程序换掉了
+			installing = false; if (!quitting) Tell(M("updfail"));
+		}
+		void ShowUpdate() { if (siteOn) ShowHome(); if (upd.New != null) Tell(M("updone", ("version", upd.New.Ver), ("notes", upd.New.Notes))); }
 		public void Settings() { Open(); if (siteOn) ShowHome(); Tell(M("settings")); }
 		public void CheckUpdate() { Open(); if (siteOn) ShowHome(); Tell(M("check")); }
 		public void ShowList() { Open(); if (siteOn) ShowHome(); }
@@ -145,7 +160,7 @@ namespace RouterPanel {
 			base.Place(); if (home == null && site == null) return; int w = ClientSize.Width, h = ClientSize.Height - BarPx, x = (int)Math.Round(w * (1 - pos.V)); if (w <= 0 || h <= 0) return;
 			if (site != null) site.Bounds = new Rectangle(x, BarPx, w, h); if (home != null) home.Bounds = new Rectangle((int)(-w * .22f * pos.V), BarPx, w, h);
 		}
-		void Nav(bool on) { back.On = list.On = reload.On = on; }
+		void Nav(bool on) { back.On = list.On = reload.On = on; pill.On = on && upd.Ready; }
 		void ShowSite() { if (siteOn) return; siteOn = true; Nav(true); site.Visible = true; site.BringToFront(); Slide(1); }
 		void ShowHome() {
 			if (!siteOn) { if (homeReady) Tell(M("refresh", ("routers", store.RoutersJson()))); return; }
