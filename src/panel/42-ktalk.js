@@ -21,7 +21,7 @@ function tkSave() {
 	for (let l = TK.p; ; l = l.slice(Math.ceil(l.length / 3))) { try { const t = JSON.stringify({ u: TK.u, s: TK.s, first: TK.first, nw: TK.nw, on: TK.on, p: l }); if (t.length > 900000 && l.length > 1) continue; localStorage.setItem(TK_K, t); return; } catch (e) { if (l.length < 2) return; } }
 }
 function tkWipe() { // 退出登录、换了账号：页面上的也清掉
-	clearTimeout(TK.timer); Object.assign(TK, { u: null, on: null, s: 0, p: [], c: '', first: 0, nw: false, rd: false, again: false }); store.del(TK_K); kmWipe();
+	clearTimeout(TK.timer); Object.assign(TK, { u: null, on: null, s: 0, p: [], c: '', first: 0, nw: false, rd: false, again: false }); store.del(TK_K); kmWipe(); koWipe();
 	KY.l = []; KY.did = []; KY.note = []; KY.last = null; AX.d = null; axNew(true); const b = $('axList'); if (b) b.textContent = ''; Object.assign(TK, { p: [], c: '' });
 }
 function tkRole() { // 认出是哪个账号以后（42-proc.js 的 loadRole）

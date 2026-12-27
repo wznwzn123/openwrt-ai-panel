@@ -168,7 +168,7 @@ async function kmLook() { // 查看：到 AI 对话里写清楚看到了什么�
 const kmCardH = (t, s, a, b) => `<div class="kmr"><div class="kmt"><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="kmb"><button type="button" class="btn sm" data-km="${a[0]}">${a[1]}</button><button type="button" class="btn sm primary" data-km="${b[0]}">${b[1]}</button></div></div>`;
 const kmChkH = () => { const r = KM.r; return !r || kmOff('chk') || KM.d.ig['chk:' + r.g] || !axOwn() ? '' : kmCardH(r.t, ago(r.at) + '检查' + (r.p ? ' 可能性 ' + r.p + '%' : ''), ['ig', '忽略'], ['look', '查看']); };
 const kmRowH = () => koRowH() + kmChkH() + (KM.tip ? kmCardH(KM.tip.t, KM.tip.s, ['no', '不再提示'], ['tip', KM.tip.y]) : '');
-function kmDraw() { [['kmHome', () => koRowH() + kmChkH()], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
+function kmDraw() { [['kmHome', () => koRowH(1) + kmChkH()], ['kmAic', kmRowH]].forEach(([id, f]) => { const e = $(id), h = f(); if (!e || e._h === h) return; e._h = h; if (!e.offsetParent) e.innerHTML = h; else axGrowBox(e, () => { e.innerHTML = h; if (h) axIn(e); }); }); }
 document.addEventListener('click', (e) => {
 	const b = e.target.closest('[data-km]'); if (!b) return; const k = b.dataset.km, t = KM.tip;
 	if (k === 'look') return void kmLook().catch(handleErr); if (k === 'ig' && KM.r) { const g = KM.r.g; KM.r = null; store.del(KM_CK); return kmDo('ig', 'chk:' + g, kmNow()); }

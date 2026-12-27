@@ -147,7 +147,7 @@ env.RESEND_API_KEY = 're_test';
 op = (await call(D, '/api/account/fam/open', { sub: R2.sub })).j;
 ok('老路由器绑了 3 个账号：打开面板先要选主账号，列出这 3 个人', op.pick === true && op.users.length === 3 && !op.url);
 ok('选主账号：验证码发到被选的人邮箱', (await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ue })).j.mail === 'ev***@x.com' && MAIL.slice(-1)[0].to[0] === 'eve@x.com');
-ok('只能从已绑定的人里选', /只能从/.test((await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ua })).j.error || ''));
+ok('只能从已绑定的人里选', /只能选择已绑定/.test((await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ua })).j.error || ''));
 ok('验证码错：不算', (await call(D, '/api/account/fam/pick', { sub: R2.sub, code: '000000' })).j.error === '验证码错误');
 await S().delete('r:pk1:' + R2.sub); await call(D, '/api/account/fam/pick_code', { sub: R2.sub, target: ue });
 const n1 = MAIL.length;
@@ -155,7 +155,7 @@ ok('验证码对：选好了', (await call(D, '/api/account/fam/pick', { sub: R2
 view = (await post('/api/dev/fam/view', { sub: R2.sub, rkey: R2.rkey })).j;
 ok('被选的人是主账号，其他人自动变子账号（家人）', view.owner === ue && view.subs[uc] && view.subs[ud] && JSON.stringify(view.subs[uc].perms) === '["msg","node","speed"]' && !view.pick);
 ok('3 个人都收到邮件通知', MAIL.length === n1 + 3);
-ok('选好以后不能再选', /已经有主账号/.test((await call(C, '/api/account/fam/pick_code', { sub: R2.sub, target: uc })).j.error || ''));
+ok('选好以后不能再选', /已有主账号/.test((await call(C, '/api/account/fam/pick_code', { sub: R2.sub, target: uc })).j.error || ''));
 // 管理后台
 let ag = await admGet('/api/admin/fam/' + R2.sub);
 ok('后台看成员：邮箱完整', ag.j.owner.email === 'eve@x.com' && ag.j.subs.some((x) => x.email === 'carol@x.com'));

@@ -981,7 +981,8 @@ async function handleCore(req, env) {
 		if (p[1] === 'off' && p.length === 2 && req.method === 'POST') {
 			if (!T.sub) return J({ error: 'not found' }, 404);
 			if (+(req.headers.get('content-length') || 0) > 8192) return J({ error: '内容过大' }, 413);
-			let b = {}; try { b = await req.json(); } catch (e) {} b = b || {};
+			const bt = await req.text(); if (bt.length > 8192) return J({ error: '内容过大' }, 413); // 没写长度的也要看
+			let b = {}; try { b = JSON.parse(bt); } catch (e) {} b = b && typeof b === 'object' ? b : {};
 			if (!safeEq(b.token, T.pkey)) return J({ error: 'bad token' }, 403); if (!(await uidSig(T.rkey, b.uid, b.sig))) return J({ error: 'bad uid' }, 403);
 			if (b.op === 'now') return J({ ok: true, now: Date.now() });
 			const S16 = /^[a-z0-9]{16}$/; if (!S16.test(String(b.id || '')) || !/^[a-z0-9]{32}$/.test(String(b.cut || ''))) return J({ error: 'bad id' }, 400);

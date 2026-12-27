@@ -196,7 +196,7 @@ kind=${1:-manual}
 fail() { echo "$1"; [ "$kind" = auto ] && $NOTIFY warn backup "云端自动备份失败" "$1"; exit 1; }
 { sysupgrade -l 2>/dev/null; find /www-claude-mcp -type f 2>/dev/null; } | \
 	grep -v -E '^/etc/openclash/(core|history|cache\.db|.*\.(dat|mmdb|metadb|db))' | \
-	grep -v -E '/etc/claude-mcp/(bak/|.*\.bak$|panel-index\.before-|traffic/|aichat\.json|kgcmd\.json|kimp\.json|ainet/|netguard/)' | \
+	grep -v -E '/etc/claude-mcp/(bak/|.*\.bak$|panel-index\.before-|traffic/|aichat\.json|offline\.json|kgcmd\.json|kimp\.json|ainet/|netguard/)' | \
 	grep -v -E '\.(dat|mmdb|metadb)$' | sort -u > "$T/cmcp_bk.list"
 tar czf "$T/cmcp_bk.tgz" -T "$T/cmcp_bk.list" 2>/dev/null
 sz=$(wc -c < "$T/cmcp_bk.tgz")
