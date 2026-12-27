@@ -155,19 +155,19 @@ end;
 // 按钮：看到的是上面那块圆角的颜色块，底下压着一个真按钮管键盘和读屏
 function RoundRgn(A, B, C, D, E, F: Integer): LongWord; external 'CreateRoundRectRgn@gdi32.dll stdcall';
 function SetRgn(H: HWND; R: LongWord; D: BOOL): Integer; external 'SetWindowRgn@user32.dll stdcall';
-var CardF: TSetupForm;
-procedure Pick(S: TObject); begin CardF.ModalResult := TPanel(S).Tag; end;
+var Under: array [0..2] of TNewButton;
+procedure Pick(S: TObject); begin PostMessage(Under[TPanel(S).Tag].Handle, $00F5, 0, 0); end;
 function Btn(F: TForm; C: TPanel; Tx: String; X, W: Integer; Back, Fore: TColor; Res: Integer): TNewButton;
 var P: TPanel;
 begin
   Result := TNewButton.Create(F); Result.Parent := C; Result.Caption := Tx; Result.SetBounds(ScaleX(X + 8), ScaleY(108), ScaleX(W - 16), ScaleY(24)); Result.ModalResult := Res;
-  P := TPanel.Create(F); P.Parent := C; P.BevelOuter := bvNone; P.ParentBackground := False; P.Color := Back; P.Caption := Tx; P.Font.Name := 'Microsoft YaHei UI'; P.Font.Size := 11; P.Font.Style := [fsBold]; P.Font.Color := Fore; P.Cursor := crHand; P.Tag := Res; P.OnClick := @Pick; P.SetBounds(ScaleX(X), ScaleY(100), ScaleX(W), ScaleY(40)); P.BringToFront;
+  P := TPanel.Create(F); P.Parent := C; P.BevelOuter := bvNone; P.ParentBackground := False; P.Color := Back; P.Caption := Tx; P.Font.Name := 'Microsoft YaHei UI'; P.Font.Size := 11; P.Font.Style := [fsBold]; P.Font.Color := Fore; P.Cursor := crHand; P.Tag := Res; Under[Res] := Result; P.OnClick := @Pick; P.SetBounds(ScaleX(X), ScaleY(100), ScaleX(W), ScaleY(40)); P.BringToFront;
   SetRgn(P.Handle, RoundRgn(0, 0, P.Width + 1, P.Height + 1, ScaleX(20), ScaleX(20)), True);
 end;
 function Card(T, M: String; Ask: Boolean): Boolean;
 var F: TSetupForm; C: TPanel; L, D: TNewStaticText; B: TNewButton;
 begin
-  F := CreateCustomForm(380, 158, False, False); CardF := F;
+  F := CreateCustomForm(380, 158, False, False);
   try
     F.ClientWidth := ScaleX(380); F.ClientHeight := ScaleY(158);
     F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
