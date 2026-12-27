@@ -21,10 +21,10 @@ namespace RouterPanel {
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
 		public MainForm(Store s, bool inTray, bool failed) {
-			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 256, 256).ToBitmap();
+			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) upd.Clean(); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = App.Ico("moon.ico", S(18)).ToBitmap(); big = App.Ico("app.ico", 256).ToBitmap(); // 小的地方用月亮，大的用人物图（用户 12/28）
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
 			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
-			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
+			tray = new NotifyIcon { Icon = App.Ico("moon.ico", SystemInformation.SmallIconSize.Width), Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
 			barPoll.Tick += (o, e) => PollBar(); idle.Tick += async (o, e) => { idle.Stop(); foreach (var v in new[] { home, site }) try { if (v?.CoreWebView2 != null && !Visible) await v.CoreWebView2.TrySuspendAsync(); } catch { } };
 			splash.Set(1); fade.Tick += (o, e) => { splash.Step(); Invalidate(); if (splash.V == splash.To) { fade.Stop(); Shown_(); } };
 			slide.Tick += (o, e) => { pos.Step(); Place(); if (pos.V == pos.To) { slide.Stop(); Settle(); } };
@@ -171,11 +171,11 @@ namespace RouterPanel {
 		}
 		void Slide(float to) { pos.Run(to, 340, t => 1 - (float)Math.Pow(1 - t, 4)); if (Theme.Calm || !Visible) { pos.Set(to); Place(); Settle(); } else slide.Start(); Place(); }
 		/* 程序刚打开、网页还没好：窗口中间先画着图标，好了淡掉换成内容 */
-		readonly Tween splash = new Tween(); readonly System.Windows.Forms.Timer fade = new System.Windows.Forms.Timer { Interval = 15 }; bool homeOn; public string Note = ""; // 图标下面写的字：缺系统组件、正在补装时
+		readonly Tween splash = new Tween(); readonly System.Windows.Forms.Timer fade = new System.Windows.Forms.Timer { Interval = 15 }; bool homeOn; readonly Image big; public string Note = ""; // 图标下面写的字：缺系统组件、正在补装时
 		void Shown_() { homeOn = true; if (home != null && !siteOn) home.Visible = true; Tell(M("show")); FocusWeb(); }
 		protected override void OnPaint(PaintEventArgs e) {
-			base.OnPaint(e); if (homeOn || splash.V <= 0 || Logo == null) return; float s = S(72) * (.9f + .1f * splash.V); var r = new RectangleF((ClientSize.Width - s) / 2, BarPx + (ClientSize.Height - BarPx - s) / 2 - S(20), s, s);
-			using (var a = new System.Drawing.Imaging.ImageAttributes()) { a.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = splash.V }); e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(Logo, new[] { r.Location, new PointF(r.Right, r.Y), new PointF(r.X, r.Bottom) }, new RectangleF(0, 0, Logo.Width, Logo.Height), GraphicsUnit.Pixel, a); }
+			base.OnPaint(e); if (homeOn || splash.V <= 0) return; float s = S(72) * (.9f + .1f * splash.V); var r = new RectangleF((ClientSize.Width - s) / 2, BarPx + (ClientSize.Height - BarPx - s) / 2 - S(20), s, s);
+			using (var a = new System.Drawing.Imaging.ImageAttributes()) { a.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = splash.V }); e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(big, new[] { r.Location, new PointF(r.Right, r.Y), new PointF(r.X, r.Bottom) }, new RectangleF(0, 0, big.Width, big.Height), GraphicsUnit.Pixel, a); }
 			if (Note != "") using (var ft = Theme.Font(15 * K)) TextRenderer.DrawText(e.Graphics, Note, ft, new Rectangle(0, (int)r.Bottom + S(18), ClientSize.Width, S(28)), Theme.Muted(Theme.Dark), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 		}
 		void Settle() { if (home != null) home.Visible = !siteOn && homeOn; if (site != null) site.Visible = siteOn; FocusWeb(); if (siteOn) PollBar(); } // 看不见的那个停下来，不占电脑
@@ -186,6 +186,7 @@ namespace RouterPanel {
 			if (!siteOn || !Visible || site?.CoreWebView2 == null) return;
 			try { var r = Json.From(await site.CoreWebView2.ExecuteScriptAsync(BarJs)) as string; if (!siteOn) return; SetBar(Regex.IsMatch(r ?? "", "^#[0-9a-fA-F]{6}$") ? ColorTranslator.FromHtml(r) : Theme.Bg(Theme.Dark)); } catch { }
 		}
+		protected override void Scaled() { Logo = App.Ico("moon.ico", S(18)).ToBitmap(); }
 		protected override void ThemeChanged() { var d = Theme.Dark; foreach (var v in new[] { home, site }) if (v != null) { v.DefaultBackgroundColor = Theme.Bg(d); if (v.CoreWebView2 != null) Web.Scheme(v); } if (!siteOn) SetBar(Theme.Bg(d)); Tell(new { dark = d }); }
 
 		/* ---------- 网页程序崩了 ---------- */

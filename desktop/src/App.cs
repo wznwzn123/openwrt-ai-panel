@@ -13,6 +13,7 @@ namespace RouterPanel {
 		public static readonly string Version = Meta("AppVer"), Hub = Meta("HubUrl").TrimEnd('/'), UpdPub = Meta("UpdPub").Trim();
 		public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name);
 		static string Meta(string k) => typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == k)?.Value ?? "";
+		public static System.Drawing.Icon Ico(string n, int px) { using (var r = typeof(App).Assembly.GetManifestResourceStream(n)) return new System.Drawing.Icon(r, px, px); } // 挑最合适的那一张
 		public static string Res(string n) { using (var s = typeof(App).Assembly.GetManifestResourceStream(n)) using (var r = new StreamReader(s)) return r.ReadToEnd(); }
 
 		[STAThread]

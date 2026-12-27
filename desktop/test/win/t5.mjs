@@ -1,6 +1,6 @@
 // 第 5 步：放大 125 到 200%、开着时改缩放、刚打开的图标、推进来的动画、深色的每一处、窄窗口、关机、断网。node win/t5.mjs
 import { Pc, calm, W, win, ok, until, get, click, shot, tidy, wipe, trayIcon, done, DATA, OUT } from './kit.mjs'; import fs from 'fs'; import path from 'path';
-await win('res', 1600, 1200); tidy(); await wipe(); console.log('动画', await win('anim', 1)); console.log('缩放', await win('dpi', 0));
+await win('res', 1600, 1200); tidy(); await wipe(); await get('/__t?pc='); console.log('动画', await win('anim', 1)); console.log('缩放', await win('dpi', 0));
 const L = [{ url: 'https://k7m3p9xa.hub.test/panel/', name: '家里', at: Date.now() - 6e4 }, { url: 'https://w4t8n2hc.hub.test/panel/', name: '公司', at: Date.now() - 864e5 * 3 }];
 const list = (h) => h.evaluate((l) => { App.saveRouters(l); refresh(); }, JSON.stringify(L)), clean = async (s) => { await s.evaluate(() => { for (const k of ['rp_tour', 'rp_tour6', 'rp_tour64', 'rp_tour711', 'rp_kiask', 'rp_axv']) localStorage.setItem(k, '1'); document.querySelectorAll('.tour,.modal').forEach((e) => e.remove()); }).catch(() => {}); };
 const fit = (h) => h.evaluate(() => ({ dpr: devicePixelRatio, w: innerWidth, h: innerHeight, over: document.documentElement.scrollWidth - innerWidth }));

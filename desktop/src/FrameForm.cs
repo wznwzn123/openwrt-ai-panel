@@ -169,12 +169,13 @@ namespace RouterPanel {
 				case WM_SETTINGCHANGE: base.WndProc(ref m); if (System.Runtime.InteropServices.Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet") ThemeChanged(); return;
 				case WM_DPICHANGED: {
 					base.WndProc(ref m); var r = (RECT)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(RECT));
-					SetWindowPos(Handle, IntPtr.Zero, r.L, r.T, r.R - r.L, r.B - r.T, 0x14); Place(); return;
+					SetWindowPos(Handle, IntPtr.Zero, r.L, r.T, r.R - r.L, r.B - r.T, 0x14); Scaled(); Place(); return;
 				}
 			}
 			base.WndProc(ref m);
 		}
 		protected virtual void ThemeChanged() { }
+		protected virtual void Scaled() { }
 		protected override void Dispose(bool d) { if (d) { tick.Dispose(); tip.Dispose(); } base.Dispose(d); }
 
 		// 读屏软件能念出顶栏上的按钮
