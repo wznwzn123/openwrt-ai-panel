@@ -1,10 +1,10 @@
 # 装一遍、打开、量内存、截图。measure.ps1 <安装包> <安装参数> <程序路径> <名字>
-param($Setup, $SetupArgs, $Exe, $Name)
+param($Setup, $SetupArgs, $Exe, $Name, $RunArgs = "x")
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $t = Measure-Command { Start-Process $Setup -ArgumentList $SetupArgs -Wait }
 $Exe = [Environment]::ExpandEnvironmentVariables($Exe); $dir = Split-Path $Exe
 $sz = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
-$sw = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe -PassThru
+$sw = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe -ArgumentList $RunArgs -PassThru
 while (-not $p.MainWindowHandle -or $p.MainWindowHandle -eq 0) { Start-Sleep -Milliseconds 50; $p.Refresh(); if ($sw.Elapsed.TotalSeconds -gt 30) { break } }
 $win = $sw.ElapsedMilliseconds; Start-Sleep 12
 $all = Get-CimInstance Win32_Process; $ids = @($p.Id); do { $n = $ids.Count; $ids += $all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId } while ($ids.Count -gt $n)

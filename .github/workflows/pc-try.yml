@@ -29,6 +29,10 @@ jobs:
           & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /Qp net\setup.iss
           "编译 $($t.TotalSeconds) 秒" | Tee-Object shots\net-build.txt
       - run: .\measure.ps1 net\out\TryNet-Setup.exe '/VERYSILENT' '%LOCALAPPDATA%\Programs\TryNet\TryNet.exe' net
+      - name: 屏幕能不能调大
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 1000 -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+          .\measure.ps1 net\out\TryNet-Setup.exe '/VERYSILENT' '%LOCALAPPDATA%\Programs\TryNet\TryNet.exe' net-big
       - &push
         name: 结果推到 pc-shots 分支
         if: always()
@@ -46,5 +50,5 @@ jobs:
           New-Item -Force -ItemType Directory shots | Out-Null
           $t = Measure-Command { cd tauri; npx --yes @tauri-apps/cli@2.13.1 build | Out-Host; cd .. }
           "编译 $($t.TotalSeconds) 秒" | Tee-Object shots\tauri-build.txt
-      - run: .\measure.ps1 (Get-ChildItem tauri\target\release\bundle\nsis\*.exe)[0].FullName '/S' '%LOCALAPPDATA%\TryTauri\trytauri.exe' tauri
+      - run: foreach ($m in 'one','two','late') { .\measure.ps1 (Get-ChildItem tauri\target\release\bundle\nsis\*.exe)[0].FullName '/S' '%LOCALAPPDATA%\TryTauri\trytauri.exe' "tauri-$m" $m; Start-Sleep 3 }
       - *push
