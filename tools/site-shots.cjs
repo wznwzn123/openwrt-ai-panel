@@ -129,7 +129,7 @@ const SIZE = { pc: [1440, 900], pcc: [1100, 760], m: [390, 844] };
 		const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: w < 600, hasTouch: w < 600, colorScheme: sch, timezoneId: 'Asia/Shanghai', locale: 'zh-CN' });
 		const p = await c.newPage(); p.on('pageerror', (e) => console.log('ERR', pg, tag, e.message));
 		CALLS = new Set(); LVI = 54;
-		await p.addInitScript((h) => { try { sessionStorage.setItem('rp_mh', JSON.stringify({ rx: h.map((x) => x.rx), tx: h.map((x) => x.tx), at: Date.now() })); } catch (e) {} }, HIST);
+		await p.addInitScript((h) => { try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: Date.now(), s: h.map((x, i) => [(h.length - 1 - i) * 1500, x.rx, x.tx]) })); } catch (e) {} }, HIST); // 7.1.1 柔光曲线存的格式（42-live.js lvSave）：离现在多少毫秒、下行、上行
 		await p.addInitScript(() => { localStorage.setItem('rp_token', 'testtoken1234567890'); localStorage.setItem('rp_tour', '9'); localStorage.setItem('rp_host', '1'); localStorage.setItem('rp_bar_tip', '1'); for (const k of ['rp_ai', 'rp_aic1', 'rp_axv', 'rp_kimpq']) localStorage.setItem(k, '1'); });
 		await p.goto('http://localhost:8303/panel/?p=' + (KY ? 'main' : pg)); await p.waitForTimeout(pg === 'main' ? 12000 : KY ? 2000 : 6500);
 		if (ACT[pg] && tag === 'm' && process.env.SHEET !== '0') await ACT[pg](p);
