@@ -17,4 +17,5 @@ function pcFail(url, name) {
 		b.querySelector('[data-y]').onclick = () => { closeDlg(); A.open(url); };
 	});
 }
-addEventListener('keydown', (e) => { if (e.key === 'Escape') appBack(); });
+addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.classList.add('kb'); if (e.key === 'Escape') appBack(); }); // 用键盘的才画选中框
+addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'));

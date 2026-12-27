@@ -25,3 +25,8 @@ export const closeBrowsers = () => { try { execFileSync('taskkill', ['/F', '/IM'
 export const done = async () => { const n = R.filter((x) => !x).length; console.log(`\n过 ${R.length - n}，没过 ${n}`); hand.stdin.end(); setTimeout(() => process.exit(n ? 1 : 0), 300); };
 // 把机器自己的窗口都收起来，桌面图标藏掉，截图干净
 export const tidy = () => { try { execFileSync('powershell', ['-NoProfile', '-Command', '(New-Object -ComObject Shell.Application).MinimizeAll()']); } catch (e) {} };
+// 官网和测试网站那边看到过哪个请求（真的浏览器打开的不带 PC 标记）
+const LOG = []; export const seen = (re, ms = 15000) => until(async () => { LOG.push(...(await get('/__t?log=1')).j); const i = LOG.findIndex((x) => re.test(x)); if (i < 0) return null; const x = LOG[i]; LOG.length = 0; return x; }, ms);
+// 托盘图标：在右下角找，藏在「^」里就先点开
+export const trayIcon = async () => { let r = await win('uia', 'OpenWrt AI Panel', 'Shell_TrayWnd'); if (/^err|^none/.test(r)) { const c = await win('uia', 'Show Hidden Icons', 'Shell_TrayWnd'); if (!/^err|^none/.test(c)) { const [x, y, w, h] = c.split(' ').map(Number); await click(x + w / 2, y + h / 2); await W(900); r = await win('uia', 'OpenWrt AI Panel', 'TopLevelWindowForOverflowXamlIsland'); } } const p = r.split(' ').map(Number); return p.length === 4 && p.every((v) => !isNaN(v)) ? { x: p[0] + p[2] / 2, y: p[1] + p[3] / 2 } : (console.log('  托盘', r), null); };
+export const reg = (k, v) => { try { return execFileSync('reg', ['query', k, '/v', v], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { return ''; } };

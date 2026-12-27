@@ -16,6 +16,7 @@ namespace RouterPanel {
 		static async Task<CoreWebView2Environment> Make() {
 			var o = new CoreWebView2EnvironmentOptions(null, "zh-CN"); // 下载、右键菜单、权限询问用中文
 			try { o.EnableTrackingPrevention = false; } catch { }
+			try { o.ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay; } catch { } // 细的滚动条，不占地方
 			try { o.IsCustomCrashReportingEnabled = true; } catch { } // 崩溃记录留在自己电脑上，不发给微软
 #if PCTEST
 			o.AdditionalBrowserArguments = "--remote-debugging-port=9222"; // 只有自检的包有，正式包里没有这一句
@@ -29,10 +30,13 @@ namespace RouterPanel {
 			s.AreHostObjectsAllowed = false; s.AreDevToolsEnabled = false; s.IsStatusBarEnabled = false; s.IsBuiltInErrorPageEnabled = false;
 			Try(() => s.IsPasswordAutosaveEnabled = false); Try(() => s.IsGeneralAutofillEnabled = false); Try(() => s.IsSwipeNavigationEnabled = false);
 			Try(() => s.IsReputationCheckingRequired = false); // 不把打开的网址（路由器专属网址）发给微软检查，程序里本来就只开名单里的网站
+			Scheme(v);
 			w.ServerCertificateErrorDetected += (o, e) => e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
 			Try(() => w.LaunchingExternalUriScheme += (o, e) => e.Cancel = true); // mailto:、ms-settings: 这类一律不启动
 			Try(() => w.ContextMenuRequested += Menu);
 		}
+		// 网页的浅色、深色跟着 Windows（面板自己选过的以面板为准）
+		public static void Scheme(WebView2 v) { Try(() => v.CoreWebView2.Profile.PreferredColorScheme = Theme.Dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light); }
 		// 右键菜单只留复制、粘贴这类，去掉「查看源代码」「另存为」「打印」；没东西可点时不弹
 		static readonly HashSet<string> Keep = new HashSet<string> { "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll", "copyLinkLocation", "copyImage", "saveImageAs" };
 		static void Menu(object o, CoreWebView2ContextMenuRequestedEventArgs e) {

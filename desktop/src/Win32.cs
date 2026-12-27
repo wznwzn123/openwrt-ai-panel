@@ -16,6 +16,7 @@ namespace RouterPanel {
 		[DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
 		[DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
 		public static void Dwm(IntPtr h, int attr, int v) { try { DwmSetWindowAttribute(h, attr, ref v, 4); } catch { } }
+		[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 		[DllImport("user32.dll")] public static extern IntPtr DefWindowProc(IntPtr h, int m, IntPtr w, IntPtr l);
 		[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
 		[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);

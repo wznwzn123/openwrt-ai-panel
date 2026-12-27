@@ -131,8 +131,12 @@ namespace RouterPanel {
 			Dwm(Handle, 20, Theme.IsDark(barTo) ? 1 : 0);
 			SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x27); Place(); // 让系统按没有标题栏重新算一次大小
 		}
+		// 最大化、最小化以后还原：系统已经把大小放对了，WinForms 又按「有标题栏」算一遍再改一次，窗口就高出一截。这时它要改的一律不理
+		bool inPos;
+		protected override void SetBoundsCore(int x, int y, int w, int h, BoundsSpecified s) { if (!inPos) base.SetBoundsCore(x, y, w, h, s); }
 		protected override void WndProc(ref Message m) {
 			switch (m.Msg) {
+				case 0x47: inPos = true; try { base.WndProc(ref m); } finally { inPos = false; } return; // WM_WINDOWPOSCHANGED
 				case WM_NCCALCSIZE when m.WParam != IntPtr.Zero: {
 					var r = (RECT)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(RECT)); int top = r.T;
 					DefWindowProc(m.HWnd, m.Msg, m.WParam, m.LParam);

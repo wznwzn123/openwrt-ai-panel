@@ -16,6 +16,7 @@ const ns = (C) => { const o = new Map(); return { idFromName: (n) => n, get(id) 
 const S = { net: 'video', fast: true }, T = { down: 0, log: [], pc: null }, require = createRequire(import.meta.url);
 await require('./router.cjs')(repo, 8461, S);
 const D = (n, m, s) => ({ sub: s, name: n, host: s + '.hub.test', role: 'main', ed: 'ai', model: m, ver: '7.2.0', last: Date.now() - 3e4, bound: Date.now() - 9e8 });
+http.createServer((q, s) => { T.log.push('http ' + q.headers.host + ' ' + q.url); s.end('x'); }).listen(80, '127.0.0.1').on('error', () => {});
 https.createServer({ pfx: fs.readFileSync(pfx), passphrase: 'test' }, async (q, s) => {
 	const ch = []; for await (const c of q) ch.push(c); const body = Buffer.concat(ch), host = String(q.headers.host || '').split(':')[0], J = (o, st = 200) => { s.writeHead(st, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); s.end(JSON.stringify(o)); };
 	if (q.url.startsWith('/__t')) { const p = new URL(q.url, 'https://x').searchParams; for (const [k, v] of p) if (k !== 'log') T[k] = v; if (p.has('log')) { const l = T.log; T.log = []; return J(l); } return J({ ok: 1 }); }

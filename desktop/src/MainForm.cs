@@ -70,7 +70,8 @@ namespace RouterPanel {
 			try {
 				var env = await Web.Env(); home = NewView(); Controls.Add(home); Place(); await home.EnsureCoreWebView2Async(env);
 				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl);
-			} catch (Exception e) { Log.Write("第一页打不开", e); }
+			} catch (WebView2RuntimeNotFoundException) { home?.Dispose(); home = null; Web.Reset(); if (await Runtime.Fix(this)) await Init(); else Quit(); }
+			catch (Exception e) { Log.Write("第一页打不开", e); }
 		}
 		void Tell(object m) { if (!homeReady) { if (m is Dictionary<string, object>) wait.Add(m); return; } try { home.CoreWebView2.PostWebMessageAsJson(Json.To(m)); } catch (Exception e) { Log.Write("第一页收不到", e); } }
 		static Dictionary<string, object> M(string op, params (string k, object v)[] a) { var d = new Dictionary<string, object> { ["op"] = op }; foreach (var (k, v) in a) d[k] = v; return d; }
@@ -159,7 +160,7 @@ namespace RouterPanel {
 			if (!siteOn || !Visible || site?.CoreWebView2 == null) return;
 			try { var r = Json.From(await site.CoreWebView2.ExecuteScriptAsync(BarJs)) as string; if (!siteOn) return; SetBar(Regex.IsMatch(r ?? "", "^#[0-9a-fA-F]{6}$") ? ColorTranslator.FromHtml(r) : Theme.Bg(Theme.Dark)); } catch { }
 		}
-		protected override void ThemeChanged() { var d = Theme.Dark; foreach (var v in new[] { home, site }) if (v != null) v.DefaultBackgroundColor = Theme.Bg(d); if (!siteOn) SetBar(Theme.Bg(d)); Tell(new { dark = d }); }
+		protected override void ThemeChanged() { var d = Theme.Dark; foreach (var v in new[] { home, site }) if (v != null) { v.DefaultBackgroundColor = Theme.Bg(d); if (v.CoreWebView2 != null) Web.Scheme(v); } if (!siteOn) SetBar(Theme.Bg(d)); Tell(new { dark = d }); }
 
 		/* ---------- 网页程序崩了 ---------- */
 		DateTime crashAt; int crashN;

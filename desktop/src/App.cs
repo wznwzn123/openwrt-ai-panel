@@ -18,7 +18,10 @@ namespace RouterPanel {
 		[STAThread]
 		static int Main(string[] args) {
 			bool tray = args.Contains("--tray"); // 开机自动启动：只放托盘图标，不开窗口
-			using (var one = new Mutex(false, @"Local\" + Id)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Id + ".Show")) {
+			if (args.Contains("--runtime")) return Runtime.Has ? 0 : 3;   // 安装程序问：电脑上有没有 WebView2
+			if (args.Contains("--quit")) return QuitRunning();             // 安装、卸载以前叫开着的退出
+			try { Win32.SetCurrentProcessExplicitAppUserModelID("wznwzn123.OpenWrtAIPanel"); } catch { }
+			using (var one = new Mutex(false, @"Local\" + Id)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Id + ".Show")) using (var bye = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Id + ".Quit")) {
 				bool mine; try { mine = one.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }
 				if (!mine) { if (!tray) { Win32.AllowSetForegroundWindow(-1); show.Set(); } return 0; } // 已经开着：叫它把窗口拿到前面
 				Directory.CreateDirectory(DataDir); Log.File = Path.Combine(DataDir, "log.txt");
@@ -29,9 +32,16 @@ namespace RouterPanel {
 				try { ProfileOpt(); } catch { }
 				var f = new MainForm(new Store(DataDir), tray);
 				var reg = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => { try { f.BeginInvoke((Action)f.Open); } catch { } }, null, -1, false);
+				var reg2 = ThreadPool.RegisterWaitForSingleObject(bye, (o, t) => { try { f.BeginInvoke((Action)f.Quit); } catch { } }, null, -1, false);
 				Application.Run(f.Context);
-				reg.Unregister(null); try { one.ReleaseMutex(); } catch { }
+				reg.Unregister(null); reg2.Unregister(null); try { one.ReleaseMutex(); } catch { }
 			}
+			return 0;
+		}
+		static int QuitRunning() {
+			try { using (var bye = EventWaitHandle.OpenExisting(@"Local\" + Id + ".Quit")) bye.Set(); } catch { return 0; }
+			try { using (var one = Mutex.OpenExisting(@"Local\" + Id)) { bool got; try { got = one.WaitOne(8000); } catch (AbandonedMutexException) { got = true; } if (got) { one.ReleaseMutex(); Thread.Sleep(300); return 0; } } } catch { return 0; }
+			foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Application.ExecutablePath))) try { if (p.Id != Process.GetCurrentProcess().Id && p.SessionId == Process.GetCurrentProcess().SessionId) { p.Kill(); p.WaitForExit(3000); } } catch { } // 8 秒还没退：卡住了，关掉它
 			return 0;
 		}
 		// 记住启动时用到哪些代码，下次提前编好，打开快一点
