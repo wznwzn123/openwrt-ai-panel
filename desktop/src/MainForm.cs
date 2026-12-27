@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace RouterPanel {
+	// 主窗口：顶栏 + 两个叠着的网页窗口（home 第一页，site 面板和官网），跟安卓 MainActivity 一个结构
+	sealed class MainForm : FrameForm {
+		public readonly ApplicationContext Context = new ApplicationContext();
+		readonly Store store; readonly Rules rules; readonly NotifyIcon tray; readonly Icon icon;
+		readonly BarBtn back, list, reload;
+		WebView2 home, site; Task<WebView2> siteTask; bool homeReady, siteOn, plain = true, quitting, started; readonly List<object> wait = new List<object>();
+		readonly HashSet<string> temps = new HashSet<string>(); // 「已发现家里的路由器」点开的：只是打开，不记到列表里（用户 12/01）
+		readonly Dictionary<ulong, string> navs = new Dictionary<ulong, string>(); string failed; DateTime dlAt; bool told522;
+		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
+
+		public MainForm(Store s, bool inTray) {
+			store = s; rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = new Icon(typeof(App).Assembly.GetManifestResourceStream("app.ico"), 64, 64).ToBitmap();
+			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
+			Btns.InsertRange(0, new[] { back, list, reload }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
+			tray = new NotifyIcon { Icon = icon, Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
+			barPoll.Tick += (o, e) => PollBar(); idle.Tick += async (o, e) => { idle.Stop(); foreach (var v in new[] { home, site }) try { if (v?.CoreWebView2 != null && !Visible) await v.CoreWebView2.TrySuspendAsync(); } catch { } };
+			slide.Tick += (o, e) => { pos.Step(); Place(); if (pos.V == pos.To) { slide.Stop(); Settle(); } };
+			var h = Handle; // 先建好：托盘里待着时也要能收到「拿到前面」
+			if (!inTray) Open(); else plain = false;
+		}
+
+		/* ---------- 打开、收起、退出 ---------- */
+		public void Open() {
+			if (quitting) return; idle.Stop();
+			if (!started) { started = true; RestoreBounds_(); Init().Forget(); }
+			if (!Visible) Show(); if (Win32.IsIconic(Handle)) Win32.ShowWindow(Handle, 9);
+			Win32.SetForegroundWindow(Handle); Activate(); barPoll.Start(); FocusWeb();
+		}
+		void RestoreBounds_() {
+			var wa = Screen.FromPoint(Cursor.Position).WorkingArea; int w = Math.Min(S(1100), wa.Width - S(40)), h = Math.Min(S(760), wa.Height - S(40)); var r = new Rectangle(wa.X + (wa.Width - w) / 2, wa.Y + (wa.Height - h) / 2, w, h); bool max = false;
+			if (store.Bounds != null) { var b = new Rectangle(store.Bounds[0], store.Bounds[1], store.Bounds[2], store.Bounds[3]); if (b.Width >= 300 && b.Height >= 300 && Screen.AllScreens.Any(x => { var i = Rectangle.Intersect(x.WorkingArea, b); return i.Width > 120 && i.Height > 80; })) { r = b; max = store.Max; } }
+			Bounds = r; if (max) { Show(); Win32.ShowWindow(Handle, 3); }
+		}
+		void SaveBounds() {
+			if (!started) return; var p = new Win32.WINDOWPLACEMENT { length = 44 }; if (!Win32.GetWindowPlacement(Handle, ref p)) return;
+			store.Max = p.showCmd == 3 || (p.showCmd == 2 && (p.flags & 2) != 0); var wa = Screen.FromHandle(Handle); int dx = wa.WorkingArea.X - wa.Bounds.X, dy = wa.WorkingArea.Y - wa.Bounds.Y; // 系统给的位置不算顶上、左边的任务栏
+			store.Bounds = new[] { p.normal.L + dx, p.normal.T + dy, p.normal.R - p.normal.L, p.normal.B - p.normal.T }; store.SaveSet();
+		}
+		void ToTray() { SaveBounds(); barPoll.Stop(); Hide(); idle.Start(); }
+		public void Quit() { if (quitting) return; quitting = true; SaveBounds(); tray.Visible = false; Close(); tray.Dispose(); Context.ExitThread(); }
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if (!quitting && e.CloseReason == CloseReason.UserClosing) {
+				e.Cancel = true; var m = store.Close;
+				if (m == "") { m = CardDialog.Ask(this, "关闭窗口", "可在设置中更改", ("退出程序", "exit", false), ("最小化到托盘", "tray", true)); if (m == null) return; store.Close = m; store.SaveSet(); Tell(new { close = m }); }
+				if (m == "tray") ToTray(); else BeginInvoke((Action)Quit); return;
+			}
+			if (!quitting) { quitting = true; SaveBounds(); tray.Visible = false; Context.ExitThread(); } // 关机、注销
+			base.OnFormClosing(e);
+		}
+		protected override void OnActivated(EventArgs e) { base.OnActivated(e); FocusWeb(); }
+		void FocusWeb() { try { var v = siteOn ? site : home; if (v != null && v.IsHandleCreated && v.Visible && !v.ContainsFocus) v.Focus(); } catch { } }
+
+		/* ---------- 第一页 ---------- */
+		string State() => Json.To(new Dictionary<string, object> { ["version"] = App.Version, ["hub"] = App.Hub, ["dark"] = Theme.Dark, ["routers"] = store.RoutersJson(), ["plain"] = TakePlain(), ["auto"] = AutoStart.On, ["close"] = store.Close });
+		bool TakePlain() { var p = plain; plain = false; return p; }
+		static WebView2 NewView() => new WebView2 { DefaultBackgroundColor = Theme.Bg(Theme.Dark), AllowExternalDrop = false };
+		async Task Init() {
+			try {
+				var env = await Web.Env(); home = NewView(); Controls.Add(home); Place(); await home.EnsureCoreWebView2Async(env);
+				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl);
+			} catch (Exception e) { Log.Write("第一页打不开", e); }
+		}
+		void Tell(object m) { if (!homeReady) { if (m is Dictionary<string, object>) wait.Add(m); return; } try { home.CoreWebView2.PostWebMessageAsJson(Json.To(m)); } catch (Exception e) { Log.Write("第一页收不到", e); } }
+		static Dictionary<string, object> M(string op, params (string k, object v)[] a) { var d = new Dictionary<string, object> { ["op"] = op }; foreach (var (k, v) in a) d[k] = v; return d; }
+		void OnHome(object m) {
+			string op = Json.Str(m, "op"), url = Json.Str(m, "url");
+			switch (op) {
+				case "ready": homeReady = true; foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); break;
+				case "open": Go_(url); break;
+				case "temp": { var u = Rules.Parse(url); if (Rules.LanUrl(u)) { temps.Add(Rules.Origin(u) + "/panel/"); Go_(url); } break; }
+				case "external": App.Browser(url); break;
+				case "home": if (siteOn) ShowHome(); break;
+				case "save": store.SetRouters(Json.Str(m, "list")); break;
+				case "discover": Find().Forget(); break;
+				case "set":
+					if (Json.Str(m, "k") == "auto") { AutoStart.On = Json.Is(m, "v"); Tell(new { auto = AutoStart.On }); }
+					else if (Json.Str(m, "k") == "close" && Json.Str(m, "v") is var c && (c == "tray" || c == "exit")) { store.Close = c; store.SaveSet(); }
+					break;
+			}
+		}
+		async Task Find() { var l = await Discover.Find(); Tell(M("found", ("list", l.Select(u => new Dictionary<string, object> { ["ip"] = new Uri(u).Host, ["url"] = u }).ToArray()))); }
+		void Later(int ms, Action a) { var t = new System.Windows.Forms.Timer { Interval = ms }; t.Tick += (s, e) => { t.Dispose(); if (!quitting) a(); }; t.Start(); }
+		public void Settings() { Open(); if (siteOn) ShowHome(); Tell(M("settings")); }
+		public void CheckUpdate() { Open(); if (siteOn) ShowHome(); Tell(M("check")); }
+		public void ShowList() { Open(); if (siteOn) ShowHome(); }
+
+		/* ---------- 面板、官网 ---------- */
+		Task<WebView2> EnsureSite() => siteTask ?? (siteTask = MakeSite());
+		async Task<WebView2> MakeSite() {
+			var env = await Web.Env(); var v = NewView(); v.Visible = false; Controls.Add(v); site = v; v.SendToBack(); await v.EnsureCoreWebView2Async(env); var w = v.CoreWebView2;
+			Web.SetupSite(v, rules, ShowHome, Popup, null); w.ProcessFailed += Crashed;
+			w.NavigationStarting += (o, e) => { if (e.Cancel) return; navs[e.NavigationId] = e.Uri; if (!e.IsRedirected) told522 = false; };
+			w.NavigationCompleted += Done; w.DownloadStarting += (o, e) => dlAt = DateTime.UtcNow;
+			w.SourceChanged += (o, e) => Titles(); w.HistoryChanged += (o, e) => Titles();
+			w.WebResourceResponseReceived += (o, e) => { // 面板有缓存时页面打得开，是接口回 522（换成了本地版）：回第一页说清楚，一次打开只说一次
+				if (told522 || !siteOn || e.Response.StatusCode != 522) return; Uri u = Rules.Parse(e.Request.Uri), c = Rules.Parse(w.Source); if (u == null || c == null || u.Host != c.Host || rules.PanelKey(w.Source) == null) return;
+				told522 = true; w.Stop(); Fail(rules.PanelKey(w.Source), true);
+			};
+			return v;
+		}
+		void Go_(string url) {
+			var g = rules.FromHome(url); if (g == Go.Browser) App.Browser(url); if (g != Go.Inside) return;
+			OpenSite(url).Forget();
+		}
+		async Task OpenSite(string url) {
+			var v = await EnsureSite(); if (quitting) return; failed = null;
+			var name = store.NameOf(url); SetTitle(name ?? SiteTitle(url), false); ShowSite(); v.CoreWebView2.Navigate(url);
+		}
+		string SiteTitle(string url) { var u = Rules.Parse(url); return u == null ? "" : rules.IsHub(u) ? (u.AbsolutePath.StartsWith("/app", StringComparison.Ordinal) ? "官网账号" : "官网") : store.NameOf(url) ?? u.Host; }
+		void Titles() { if (!siteOn || site?.CoreWebView2 == null) return; var s = site.CoreWebView2.Source; if (s != "about:blank") SetTitle(SiteTitle(s), false); }
+		void Done(object o, CoreWebView2NavigationCompletedEventArgs e) {
+			navs.TryGetValue(e.NavigationId, out var url); navs.Remove(e.NavigationId); if (navs.Count > 50) navs.Clear(); if (url == null || url == "about:blank") return;
+			int st = 0; try { st = e.HttpStatusCode; } catch { }
+			if (e.IsSuccess || (st >= 200 && st < 500)) {
+				var k = rules.PanelKey(url); if (k != null && e.IsSuccess && !temps.Contains(k)) { bool had = store.Routers.Any(r => r.Url == k); store.Remember(k); if (!had) Titles(); Tell(new { routers = store.RoutersJson() }); }
+				PollBar(); return;
+			}
+			if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled || (DateTime.UtcNow - dlAt).TotalSeconds < 2) return; // 自己停的、变成下载的
+			Fail(url, st == 522 || Rules.LanUrl(Rules.Parse(url)));
+		}
+		// 打不开：回第一页说清楚。家里的地址、换成了本地版的用安卓那一句（lanFail），其他的写「请检查网络后重试」
+		void Fail(string url, bool lan) {
+			if (failed == url) return; failed = url; var k = rules.PanelKey(url); var name = SiteTitle(url); ShowHome();
+			if (lan && k != null) Tell(M("lanfail", ("url", k))); else Tell(M("fail", ("url", k ?? url), ("name", name)));
+		}
+		void Back() { if (!siteOn) return; var w = site.CoreWebView2; if (w.CanGoBack) w.GoBack(); else ShowHome(); }
+		void Reload() { if (siteOn) site.CoreWebView2.Reload(); }
+		async Task<CoreWebView2> Popup(string url) { var p = new PopupForm(rules, () => { ShowList(); }, icon, this); await p.Init(); return p.Core; }
+
+		/* ---------- 两个网页窗口：点开面板时从右边推进来，第一页往左让开；返回反过来 ---------- */
+		protected override void Place() {
+			base.Place(); if (home == null && site == null) return; int w = ClientSize.Width, h = ClientSize.Height - BarPx, x = (int)Math.Round(w * (1 - pos.V)); if (w <= 0 || h <= 0) return;
+			if (site != null) site.Bounds = new Rectangle(x, BarPx, w, h); if (home != null) home.Bounds = new Rectangle((int)(-w * .22f * pos.V), BarPx, w, h);
+		}
+		void Nav(bool on) { back.On = list.On = reload.On = on; }
+		void ShowSite() { if (siteOn) return; siteOn = true; Nav(true); site.Visible = true; site.BringToFront(); Slide(1); }
+		void ShowHome() {
+			if (!siteOn) { if (homeReady) Tell(M("refresh", ("routers", store.RoutersJson()))); return; }
+			siteOn = false; Nav(false); SetTitle(App.Name, true); SetBar(Theme.Bg(Theme.Dark)); home.Visible = true; Tell(M("refresh", ("routers", store.RoutersJson()))); Slide(0);
+		}
+		void Slide(float to) { pos.Run(to, 340, t => 1 - (float)Math.Pow(1 - t, 4)); if (Theme.Calm || !Visible) { pos.Set(to); Place(); Settle(); } else slide.Start(); Place(); }
+		void Settle() { if (home != null) home.Visible = !siteOn; if (site != null) site.Visible = siteOn; FocusWeb(); if (siteOn) PollBar(); } // 看不见的那个停下来，不占电脑
+
+		// 顶栏颜色跟着网页给的（meta theme-color），跟安卓状态栏一个办法
+		const string BarJs = "(function(){try{var m=[].slice.call(document.querySelectorAll('meta[name=theme-color]')).filter(function(x){return !x.media||matchMedia(x.media).matches});return m.length?m[m.length-1].getAttribute('content'):''}catch(e){return ''}})()";
+		async void PollBar() {
+			if (!siteOn || !Visible || site?.CoreWebView2 == null) return;
+			try { var r = Json.From(await site.CoreWebView2.ExecuteScriptAsync(BarJs)) as string; if (!siteOn) return; SetBar(Regex.IsMatch(r ?? "", "^#[0-9a-fA-F]{6}$") ? ColorTranslator.FromHtml(r) : Theme.Bg(Theme.Dark)); } catch { }
+		}
+		protected override void ThemeChanged() { var d = Theme.Dark; foreach (var v in new[] { home, site }) if (v != null) v.DefaultBackgroundColor = Theme.Bg(d); if (!siteOn) SetBar(Theme.Bg(d)); Tell(new { dark = d }); }
+
+		/* ---------- 网页程序崩了 ---------- */
+		DateTime crashAt; int crashN;
+		void Crashed(object o, CoreWebView2ProcessFailedEventArgs e) {
+			Log.Write("网页程序停了 " + e.ProcessFailedKind); if ((DateTime.UtcNow - crashAt).TotalMinutes > 3) crashN = 0; crashAt = DateTime.UtcNow; if (++crashN > 5) return;
+			if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { var url = siteOn ? site?.Source?.ToString() : null; BeginInvoke((Action)(() => Rebuild(url))); }
+			else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) { var w = (CoreWebView2)o; Later(300, () => { try { w.Reload(); } catch { } }); }
+		}
+		async void Rebuild(string url) {
+			foreach (var v in new[] { home, site }) if (v != null) { Controls.Remove(v); v.Dispose(); }
+			home = site = null; siteTask = null; homeReady = siteOn = false; pos.Set(0); Nav(false); SetTitle(App.Name, true); Web.Reset(); await Init(); if (url != null) Go_(url);
+		}
+		protected override void Dispose(bool d) { if (d) { barPoll.Dispose(); idle.Dispose(); slide.Dispose(); } base.Dispose(d); }
+	}
+
+	// 面板里开的新窗口（远程页面、官网的条款这类）
+	sealed class PopupForm : FrameForm {
+		readonly Rules rules; readonly Action goHome; readonly WebView2 v; readonly BarBtn back, reload;
+		public CoreWebView2 Core => v.CoreWebView2;
+		public PopupForm(Rules r, Action h, Icon i, Form near) {
+			rules = r; goHome = h; Icon = i; back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = () => { if (Core.CanGoBack) Core.GoBack(); }, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = () => Core.Reload() }; Btns.InsertRange(0, new[] { back, reload });
+			var wa = Screen.FromControl(near).WorkingArea; int w = Math.Min(S(1000), wa.Width - S(60)), hh = Math.Min(S(720), wa.Height - S(60)); Bounds = new Rectangle(Math.Min(near.Left + S(36), wa.Right - w), Math.Min(near.Top + S(36), wa.Bottom - hh), w, hh); MinimumSize = new Size(360, 400);
+			v = new WebView2 { DefaultBackgroundColor = Theme.Bg(Theme.Dark), AllowExternalDrop = false }; Controls.Add(v); SetTitle("", false);
+		}
+		public async Task Init() {
+			await v.EnsureCoreWebView2Async(await Web.Env());
+			Web.SetupSite(v, rules, () => { Close(); goHome(); }, async u => { var p = new PopupForm(rules, goHome, Icon, this); await p.Init(); return p.Core; }, () => BeginInvoke((Action)Close));
+			Core.DocumentTitleChanged += (o, e) => { SetTitle(Core.DocumentTitle == "about:blank" ? "" : Core.DocumentTitle, false); }; Core.HistoryChanged += (o, e) => { if (back.On != Core.CanGoBack) { back.On = Core.CanGoBack; Place(); } }; Core.WindowCloseRequested += (o, e) => Close();
+			Show(); Activate();
+		}
+		protected override void Place() { base.Place(); if (v != null) v.Bounds = new Rectangle(0, BarPx, ClientSize.Width, Math.Max(0, ClientSize.Height - BarPx)); }
+		protected override void ThemeChanged() { v.DefaultBackgroundColor = Theme.Bg(Theme.Dark); SetBar(Theme.Bg(Theme.Dark)); }
+		protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); Dispose(); }
+	}
+
+	// 托盘右键菜单，样子跟第一页一套
+	static class TrayMenu {
+		public static ContextMenuStrip Make(MainForm f) {
+			var m = new ContextMenuStrip { ShowImageMargin = false, Renderer = new R(), Padding = new Padding(4, 6, 4, 6) };
+			void Add(string t, Action a, bool b = false) { var i = new ToolStripMenuItem(t) { AutoSize = false }; i.Click += (o, e) => a(); i.Tag = b; m.Items.Add(i); }
+			Add("打开", f.Open, true); Add("路由器列表", f.ShowList); m.Items.Add(new ToolStripSeparator()); Add("检查更新", f.CheckUpdate); Add("设置", f.Settings); m.Items.Add(new ToolStripSeparator()); Add("退出", f.Quit);
+			m.Opening += (o, e) => { var d = Theme.Dark; float k = m.DeviceDpi / 96f; m.BackColor = Theme.Card(d); foreach (ToolStripItem i in m.Items) if (i is ToolStripMenuItem) { i.Font = Theme.Font(13.5f * k, (bool)i.Tag); i.ForeColor = Theme.Text(d); i.Size = new Size((int)(172 * k), (int)(34 * k)); } };
+			m.Opened += (o, e) => { Win32.Dwm(m.Handle, 33, 2); Win32.Dwm(m.Handle, 20, Theme.Dark ? 1 : 0); }; // Windows 11 的圆角
+			return m;
+		}
+		sealed class R : ToolStripRenderer {
+			protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) { using (var b = new SolidBrush(Theme.Card(Theme.Dark))) e.Graphics.FillRectangle(b, e.AffectedBounds); }
+			protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { if (Environment.OSVersion.Version.Build < 22000) using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .14f))) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1); }
+			protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+				if (!e.Item.Selected) return; var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float k = e.ToolStrip.DeviceDpi / 96f;
+				using (var p = Theme.Round(new RectangleF(3 * k, 1 * k, e.Item.Width - 6 * k, e.Item.Height - 2 * k), 7 * k)) using (var b = new SolidBrush(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .07f))) g.FillPath(b, p);
+			}
+			protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, new Rectangle((int)(16 * k), 0, e.Item.Width - (int)(20 * k), e.Item.Height), e.Item.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix); }
+			protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { float k = e.ToolStrip.DeviceDpi / 96f; using (var p = new Pen(Theme.Mix(Theme.Card(Theme.Dark), Theme.Text(Theme.Dark), .1f))) e.Graphics.DrawLine(p, 12 * k, e.Item.Height / 2f, e.Item.Width - 12 * k, e.Item.Height / 2f); }
+		}
+	}
+}
