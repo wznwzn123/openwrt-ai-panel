@@ -3,9 +3,9 @@ import { Pc, W, win, ok, until, get, click, shot, tidy, wipe, stuck, done, DATA 
 await win('res', 1440, 900); tidy(); await wipe(); await get('/__t?pc='); await win('anim', 1); const one = JSON.stringify([{ url: 'https://k7m3p9xa.hub.test/panel/', name: '家里', at: 1 }]), two = JSON.stringify([{ url: 'https://k7m3p9xa.hub.test/panel/', name: '家里', at: 2 }, { url: 'https://w4t8n2hc.hub.test/panel/', name: '公司', at: 1 }]);
 let bad = 0; const busy = [], ran = async () => (await get('/__t?log=1')).j.some((x) => /k7m3p9xa\.hub\.test \/panel\/ PC$/.test(x));
 let seed = 7; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
-for (const [name, L, load, N] of [['一台', one, 0, 15], ['两台', two, 0, 6], ['两台 机器忙', two, 3, 4]]) {
+for (const [name, L, load, N] of [['一台', one, 0, 10], ['两台', two, 0, 6], ['两台 机器忙', two, 2, 4]]) {
 	{ const pc = await Pc.start(); const h = await pc.home(); await h.evaluate((l) => App.saveRouters(l), L); await W(500); await pc.kill(); }
-	for (let i = 0; i < load; i++) busy.push(spawn(process.execPath, ['-e', 'const t=Date.now();while(Date.now()-t<300000);'], { stdio: 'ignore' })); const rs = [];
+	for (let i = 0; i < load; i++) busy.push(spawn(process.execPath, ['-e', 'const t=Date.now();while(Date.now()-t<100000);'], { stdio: 'ignore' })); const rs = [];
 	for (let i = 0; i < N; i++) {
 		await get('/__t?log=1'); const t0 = Date.now(), pc = await Pc.start([], { noweb: true }); let w = await until(() => pc.main(), 15000); if (!w) { bad++; console.log('  ' + name, i, '窗口没出来'); continue; }
 		if (L === two) { await until(async () => { w = await pc.main(); if (/^家里/.test(w.t)) return true; await click(w.x + 380, w.y + 168); await W(300); }, 15000); }

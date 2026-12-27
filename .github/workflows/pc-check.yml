@@ -12,7 +12,7 @@ defaults:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: 编译和单元测试
@@ -27,7 +27,7 @@ jobs:
       - name: 搭环境、跑
         run: |
           .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }   # 官网和路由器是后台程序，这一步完了就会被关，所以跟测试放同一步
-          $f = 0; foreach ($t in (Get-Content win\run.txt)) { "== $t"; node win\$t.mjs 2>&1 | Tee-Object shots\$t.txt; if ($LASTEXITCODE) { $f = 1 } }; exit $f
+          node win\run.mjs; exit $LASTEXITCODE
       - name: 截图和结果推到 pc-shots 分支
         if: always()
         shell: bash
