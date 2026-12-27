@@ -156,7 +156,17 @@ function lease_map() {
 	return names;
 }
 
-/* ---------- 首页：实时网速（每 2 秒一次，只读 /proc/net/dev，很轻）、今日流量、在线设备 ---------- */
+/* ---------- 首页：实时网速（只读 /proc/net/dev，很轻）、今日流量、在线设备 ----------
+ * 多久刷新一次由路由器自己判断（用户 12/27 定）：接口程序编好了、至少 2 个核心、当时不忙，三样都满足回 fast，面板每秒问一次，其他 2 秒。
+ * 没编好的一次要 0.6 秒多，每秒问会占掉大半个核心。编没编好看这次跑的是不是 .ucb（刚换了程序还没编好的那一会儿也认得出来）。
+ * 测试用环境变量：CMCP_MON_ROOT（/proc 前面加的目录，跟 39-mon.uc 一样） */
+function live_fast() {
+	if (index(readfile('/proc/self/cmdline') ?? '', '.ucb') < 0) return false;
+	let R = getenv('CMCP_MON_ROOT') || '', n = length(split('\n' + (readfile(R + '/proc/cpuinfo') ?? ''), '\nprocessor')) - 1;
+	return n >= 2 && +split(readfile(R + '/proc/loadavg') ?? '99', ' ')[0] < n * 0.7;
+}
+// rx、tx 是跟上一次请求相减的网速（旧面板、小组件、开放 API、かぐや用）；rb、tb 是累计字节、t 是开机到现在几秒，
+// 面板拿这三个自己按最近 2 秒平均（硬件加速的计数一秒才更新一次，按 1 秒算会一高一低；两台手机同时开着也不互相影响）
 P.live = function() {
 	let SF = '/tmp/cmcp_speed.json', prev = null;
 	try { prev = json(readfile(SF) ?? 'null'); } catch (e) {}
@@ -171,8 +181,8 @@ P.live = function() {
 	if (!b) { sh('rm -f ' + SF); return { dev, rx: null, tx: null }; }
 	let dt = prev?.dev == dev ? t - prev.t : -1;
 	// 两次请求挨得太近：直接给上一次算好的，不重新算（不准）
-	if (dt >= 0 && dt < 0.5 && prev.rr != null) return { dev, rx: prev.rr, tx: prev.tr };
-	let o = { dev, rx: null, tx: null };
+	let o = { dev, rx: null, tx: null, rb: b.rx, tb: b.tx, t, fast: live_fast() };
+	if (dt >= 0 && dt < 0.5 && prev.rr != null) { o.rx = prev.rr; o.tx = prev.tr; return o; }
 	if (dt >= 0.5 && dt <= 20 && b.rx >= prev.rx && b.tx >= prev.tx) { o.rx = int((b.rx - prev.rx) / dt + 0.5); o.tx = int((b.tx - prev.tx) / dt + 0.5); }
 	writefile(SF, sprintf('%J', { dev, t, rx: b.rx, tx: b.tx, rr: o.rx, tr: o.tx }));
 	return o;

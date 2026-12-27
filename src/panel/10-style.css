@@ -91,11 +91,12 @@ h1,h2,h3{letter-spacing:-.02em}
 .mhd{display:flex;align-items:center;gap:12px}.mhd>div{flex:1;min-width:0}.mhd b{font-size:17px;display:block}.mhd .muted{font-size:13px}
 .mic{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--soft)}.mic svg{width:20px;height:20px}
 .mgo{text-decoration:none;color:var(--muted);font-size:24px;line-height:1}
-.dn{color:var(--brand)}.up{color:#30b0c7}:root.dark .up{color:#40c8e0}.upl{stroke:#30b0c7}:root.dark .upl{stroke:#40c8e0}
+.dn{color:var(--brand)}.up{color:#30b0c7}:root.dark .up{color:#40c8e0}
 .mrates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 6px}.mrates>div{min-width:0}.mrates .muted{display:block;font-size:13px}.mrates s{text-decoration:none;font-weight:700}
 /* 系统字体调大（130%）时数字和单位放不下：单位换到下一行，两列不叠在一起（11/27 全面检查第 32 条） */
 .mrates b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:3px;font-size:30px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}.mrates b small{font-size:.62em;font-weight:650}
-.mchart{display:block;width:100%;height:120px;margin-top:6px;border-top:.5px solid var(--line)}
+/* 柔光曲线（42-live.js）：画布伸到卡片的边，最新那一点的光晕不会被切掉 */
+.lvc{display:block;width:calc(100% + 30px);margin:0 -15px -15px;--up:#30b0c7}:root.dark .lvc{--up:#40c8e0}.mchart{height:142px}
 .mtot{display:flex;gap:2px 22px;flex-wrap:wrap;margin:14px 0 2px}.mtot b{font-size:clamp(22px,7.4vw,28px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .msub{font-size:13px;margin-bottom:6px}
 .mrow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:15.5px}.mrow svg{width:18px;height:18px;flex:none;color:var(--muted)}.mrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -513,7 +514,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 /* 内核对不上（#136⑨） */#stKern{display:flow-root}.stkern{margin-bottom:12px}.stkern b{display:block;font-size:15px}.stkern p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--muted)}.stkern .btn{margin-top:12px;width:100%}@media(min-width:700px){.stkern .btn{width:auto}}.stno{flex:none;margin-left:10px;font-size:12.5px;color:var(--warnt);white-space:nowrap}
 /* 实时监控（第 27 项） */
 .mnhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.mnhead b{font-size:15px}.mnhead span{display:flex;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}.mnhead em{font-style:normal;font-weight:600}.mnhead small{font-size:11px;margin-left:2px;font-weight:500}
-.mnchart{display:block;width:100%;height:70px;margin-top:10px}#mnLoad{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}#p-mon>.card+.card,#ndOut>.card+.card,#ndOut>.card+.sectitle{margin-top:12px}
+.mnchart{height:112px;margin-top:4px}#mnLoad{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}#p-mon>.card+.card,#ndOut>.card+.card,#ndOut>.card+.sectitle{margin-top:12px}
 #mnConn.ndbad{color:var(--dangert)}.pfwan{display:flex;flex-direction:column;gap:2px}.pfwan b{font-size:15px}.pfwan b.ndwarn{color:var(--warnt)}.pfwan span{font-size:13px;text-wrap:pretty}.pfrow .sw{margin-left:10px}.stat4 .card.tap{cursor:pointer}.stat4 .card.tap:active{transform:scale(.97)}
 /* 网络诊断（第 21 项） */
 .ndst{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}.ndst b{display:block;font-size:19px;font-weight:700;white-space:nowrap}.ndst span{font-size:12px;color:var(--muted)}.ndst .ndbad{color:var(--dangert)}.ndst .ndwarn{color:var(--warnt)}
@@ -1233,11 +1234,11 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .pgerr>div{min-width:0}.pgerr b{display:block;font-size:15px}.pgerr .muted{display:block;font-size:13px;margin-top:2px;text-wrap:pretty}.pgerr .btn{flex:none}
 [data-stale]{pointer-events:none}
 @media(prefers-reduced-motion:reduce){#udot.on{animation:none}}
-/* 12/02 第一次打开：还没读到的数字和曲线是流光骨架（39-motion.js sknAdd） */
+/* 12/02 第一次打开：还没读到的数字是流光骨架（39-motion.js sknAdd） */
 .skn{color:transparent!important;-webkit-text-fill-color:transparent;border-radius:7px;background:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.55) 50%,var(--fill) 70%) 0 0/300% 100%;animation:sknSh 1.5s var(--ease) infinite}
 :root.dark .skn{background-image:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.07) 50%,var(--fill) 70%)}
 b.skn,span.skn,em.skn{display:inline-block;min-width:3.2em;line-height:1.15}
-svg.skn{border-radius:10px;border-top-color:transparent}
+.mrates b.skn{margin:4.5px 0}
 @keyframes sknSh{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.skn{animation:none}}
 /* 12/05 自动处理里一项现在的状态（隧道自动选线路：走代理 · 香港），跟在标题后面整体不拆行 */

@@ -1,4 +1,4 @@
-// 首页：默认打开首页；侧边栏最上面单独一项；实时流量每 2 秒刷新；今日流量、在线设备；点卡片跳到对应页面；下拉刷新还停在原来那页
+// 首页：默认打开首页；侧边栏最上面单独一项；实时流量旧版路由器每 2 秒刷新（每秒的在 live.js）；今日流量、在线设备；点卡片跳到对应页面；下拉刷新还停在原来那页
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { respond } = require('./mock');
@@ -28,7 +28,8 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('实时流量显示 Mbps', /Mbps/.test(rx1), rx1);
 		const n1 = calls.filter((c) => c.m === 'live').length; await W(4300); const n2 = calls.filter((c) => c.m === 'live').length;
 		ok('实时流量每 2 秒刷新一次', n2 - n1 >= 2 && n2 - n1 <= 3, n2 - n1);
-		ok('曲线画出来了（下行面积 + 上行线）', (await page.$$('#mChart path')).length >= 3);
+		ok('曲线画出来了（画布上有下行、上行两种颜色）', await page.evaluate(() => { const c = document.getElementById('mChart'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = 0, t = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i] < 90 && d[i + 2] > 200 && d[i + 1] < 120) r++; else if (d[i] < 90 && d[i + 1] > 140 && d[i + 2] > 170) t++; } return r > 60 && t > 60; }));
+		ok('写「实时刷新」', /实时刷新/.test(await page.textContent('#mLive')) && !/每 2 秒/.test(await page.textContent('#mLive')));
 		ok('今日流量：总量和前 3 台设备（没名字的显示 MAC）', /24\.5 GB/.test(await page.textContent('#mDl')) && /2\.9 GB/.test(await page.textContent('#mUl')) && (await page.$$('#mTop .mrow')).length === 3 && /Living-Room-TV/.test(await page.textContent('#mTop')) && /aa:bb:cc:00:00:03/.test(await page.textContent('#mTop')));
 		ok('在线设备：13 台，无线 9、有线 4、共 15 台', (await page.textContent('#mOn')) === '13' && (await page.textContent('#mWifi')) === '9' && (await page.textContent('#mWired')) === '4' && (await page.textContent('#mAll')) === '15');
 		ok('今日流量和设备不跟着每 2 秒刷新（30 秒一次）', calls.filter((c) => c.m === 'home_stats').length === 1, calls.filter((c) => c.m === 'home_stats').length);
@@ -65,6 +66,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		await page.screenshot({ path: path.join(__dirname, 'shots', 'main-off.png') });
 		down = false; await W(5000);
 		ok('恢复后提示自动消失', !(await page.isVisible('#mOffBox')));
+		ok('恢复后顶栏也改回在线（7.1.1 以前一直写着断开）', /在线/.test(await page.textContent('#statusPill')), await page.textContent('#statusPill'));
 		ok('不横向滚动', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 		await ctx.close();
 	}

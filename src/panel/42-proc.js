@@ -39,8 +39,8 @@ $('prList').addEventListener('click', async (e) => {
 	await busy(null, async () => { const r = await P('kill', { pid: x.pid, force: v === 'kill' }); toast('已结束「' + r.name + '」'); refresh(true); });
 });
 
-/* ---------- 首页：实时流量（每 2 秒）、今日流量、在线设备 ---------- */
-const MH = { rx: [], tx: [], n: 60, statsAt: 0, timer: 0 };
+/* ---------- 首页：实时流量（曲线在 42-live.js，多久问一次由路由器说）、今日流量、在线设备 ---------- */
+const MH = { statsAt: 0, timer: 0, c: lvChart('mChart', { pg: 'main', s: LVN, win: 60e3, col: ['var(--brand)', 'var(--up)'], grid: true, top: (m) => Math.max(5e3, m) * 1.12 }) };
 function bps(v) {
 	if (v == null) return '—';
 	const b = v * 8;
@@ -50,27 +50,13 @@ function bps(v) {
 }
 function mOff(t) { $('mOffBox').classList.toggle('hidden', !t); $('mOff').classList.toggle('hidden', !t); $('mOff').textContent = t || ''; }
 function offText(t) { if (page === 'home') $('hDesc').textContent = t; else if (page === 'main') mOff(t); }
-function mChart() {
-	const W = 300, H = 110, all = MH.rx.concat(MH.tx).filter((x) => x != null);
-	const max = Math.max(125000, ...all) * 1.15; // 至少 1 Mbps 的刻度，曲线不会贴顶
-	// 点还没攒满时铺满整个宽度（刚打开就是一条完整的曲线）
-	const pts = (arr) => arr.map((v, i) => [(W * i) / Math.max(arr.length - 1, 1), H - 4 - ((v || 0) / max) * (H - 10)]);
-	const line = (p) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
-	const area = (p) => p.length ? line(p) + `L${p[p.length - 1][0].toFixed(1)} ${H}L${p[0][0].toFixed(1)} ${H}Z` : '';
-	const r = pts(MH.rx), t = pts(MH.tx);
-	$('mChart').innerHTML = `<defs><linearGradient id="mgR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".32"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
-		<line x1="0" y1="${(H / 2).toFixed(0)}" x2="${W}" y2="${(H / 2).toFixed(0)}" stroke="var(--line)" stroke-width=".6" vector-effect="non-scaling-stroke"/>
-		${r.length > 1 ? `<path d="${area(r)}" fill="url(#mgR)"/><path d="${line(r)}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}
-		${t.length > 1 ? `<path d="${line(t)}" fill="none" class="upl" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}`;
-}
+// 问一次网速，返回隔多少毫秒再问（第一次只拿到累计的数，马上再问一次才有网速；这张卡片藏起来的不用每秒）
 async function mLive() {
-	const r = await P('live', {}, 6000);
-	if (r.rx == null) { $('mRx').innerHTML = $('mRx').innerHTML === '—' ? '…' : $('mRx').innerHTML; return; }
-	MH.rx.push(r.rx); MH.tx.push(r.tx);
-	if (MH.rx.length > MH.n) { MH.rx.shift(); MH.tx.shift(); }
-	$('mRx').innerHTML = bps(r.rx); $('mTx').innerHTML = bps(r.tx);
-	mChart();
-	try { sessionStorage.setItem('rp_mh', JSON.stringify({ rx: MH.rx, tx: MH.tx, at: Date.now() })); } catch (e) {}
+	const t0 = performance.now(), r = await P('live', {}, 6000), v = lvNet(r);
+	if (!v) { if ($('mRx').innerHTML === '—') $('mRx').innerHTML = '…'; return r.rb != null ? 600 : 2000; }
+	lvNum($('mRx'), v.rx, bps); lvNum($('mTx'), v.tx, bps);
+	MH.c.go();
+	return $('mLive').classList.contains('lyhide') ? 2000 : lvWait(t0);
 }
 const DEV_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="11" rx="1.5"/><path d="M8 19.5h8"/></svg>';
 function mStatsRender(r) {
@@ -92,23 +78,30 @@ async function mStats() {
 }
 async function loadMain() {
 	svcRender(); if (!SVC || Date.now() - (SVC._at || 0) > 3600e3) svcLoad(false).then(() => { if (SVC) SVC._at = Date.now(); });
-	// 先把上次的数据画出来
-	if (!MH.rx.length) { try { const h = JSON.parse(sessionStorage.getItem('rp_mh') || 'null'); if (h && Date.now() - h.at < 60e3) { MH.rx = h.rx; MH.tx = h.tx; mChart(); } } catch (e) {} }
+	lvLoad(); MH.c.go(); // 先把上次的数据画出来，没有就从底线开始
 	if (!MH.statsAt) { try { const o = JSON.parse(store.get('rp_mstats') || 'null'); if (o) mStatsRender(o); } catch (e) {} }
-	const tasks = [mLive().then(() => { mOff(''); setStatus(true, '在线'); })];
+	const tasks = [mLive().then(async (w) => {
+		mOff(''); setStatus(true, '在线');
+		if (w === 600) { await new Promise((r) => setTimeout(r, 600)); w = await mLive().catch(() => 2000); } // 第一次还没有网速：等第二次，数字一起出来
+		mTick(w);
+	})];
 	if (Date.now() - MH.statsAt > 30e3) tasks.push(mStats());
 	if (lyHm()) tasks.push(loadHome().catch((e) => { if (e instanceof AuthError || e instanceof NeedCodeError) throw e; })); // 概览搬来的卡片；连不连得上看 mLive
 	await Promise.all(tasks);
 }
-// 首页在前台时每 2 秒刷新网速，每 30 秒刷新今日流量和设备
-function mTick() {
+// 首页在前台时每秒或每 2 秒刷新网速（lvWait），每 30 秒刷新今日流量和设备（不等它，免得曲线停一下；读不到的 10 秒后再读）
+function mTick(ms) {
 	clearTimeout(MH.timer);
 	MH.timer = setTimeout(async () => {
+		let w = 2000;
 		if (page === 'main' && !document.hidden && !LK.on && !document.querySelector('.modal') && $('needcode').classList.contains('hidden')) {
-			try { await mLive(); mOff(''); if (Date.now() - MH.statsAt > 30e3) await mStats(); } catch (e) { if (!(e instanceof NeedCodeError)) refresh(true); }
+			try {
+				w = await mLive(); mOff(''); if (!isOnline()) setStatus(true, '在线'); // 断过又通了：顶栏一起改回来（以前只收起提示，顶栏一直写着断开）
+				if (Date.now() - MH.statsAt > 30e3 && !MH.sb) { MH.sb = 1; mStats().catch(() => { MH.statsAt = Date.now() - 20e3; }).finally(() => { MH.sb = 0; }); }
+			} catch (e) { if (!(e instanceof NeedCodeError)) refresh(true); }
 		}
-		mTick();
-	}, 2000);
+		mTick(w);
+	}, ms || 2000);
 }
 $$('[data-mgo]').forEach((c) => { c.onclick = () => go(c.dataset.mgo); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.mgo); }; });
 

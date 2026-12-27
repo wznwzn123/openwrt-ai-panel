@@ -1,6 +1,6 @@
 
 /* ---------------- 6.0 第 27 项：实时监控（网速、负载、连接数） ----------------
- * 面板每 2 秒要一次，曲线在面板里画（路由器不存历史，不写闪存）。
+ * 面板每秒或每 2 秒要一次（由路由器判断，见 20-panel-core.uc 的 live_fast），曲线在面板里画（路由器不存历史，不写闪存）。
  * 连接数是系统的连接跟踪（conntrack），不只是代理的连接；满了新连接会被丢，所以把上限也给出去。
  * 测试用环境变量：CMCP_MON_ROOT（/proc 前面加的目录） */
 const MON_R = getenv('CMCP_MON_ROOT') || '';
@@ -12,7 +12,7 @@ P.mon = function() {
 	let c = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_count') ?? ''), cm = trim(readfile(MON_R + '/proc/sys/net/netfilter/nf_conntrack_max') ?? '');
 	if (re_all(c, /^[0-9]+$/)) o.conn = +c;
 	if (re_all(cm, /^[0-9]+$/)) o.conn_max = +cm;
-	// CPU 使用率：跟上一次（2 秒前）比
+	// CPU 使用率：跟上一次（1 到 2 秒前）比
 	let m = match(readfile(MON_R + '/proc/stat') ?? '', /^cpu +([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ?([0-9]*)/);
 	if (m) {
 		let tot = 0; for (let i = 1; i <= 8; i++) tot += +(m[i] || 0);
@@ -23,6 +23,6 @@ P.mon = function() {
 	}
 	let mi = readfile(MON_R + '/proc/meminfo') ?? '', mt = +(match(mi, /MemTotal:[ \t]+([0-9]+)/)?.[1] ?? 0), ma = +(match(mi, /MemAvailable:[ \t]+([0-9]+)/)?.[1] ?? 0);
 	if (mt) o.mem = +sprintf('%.0f', (mt - ma) * 100.0 / mt);
-	try { let l = P.live(); o.rx = l.rx; o.tx = l.tx; } catch (e) {}
+	try { let l = P.live(); for (let k in ['dev', 'rx', 'tx', 'rb', 'tb', 't', 'fast']) o[k] = l[k]; } catch (e) {}
 	return o;
 };

@@ -1,4 +1,4 @@
-// 6.0 第 27 项（面板）：实时监控——网速、负载（1/5/15 分钟）、连接数三张曲线，每 2 秒更新；
+// 6.0 第 27 项（面板）：实时监控——网速、负载（1/5/15 分钟）、连接数三张曲线，旧版路由器每 2 秒更新（每秒的在 live.js）；
 // 负载超过核数标橙、连接数到上限 80% 标红；菜单「状态 → 实时监控」打开这页（不再跳原版后台）；离开这页就不再问
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -35,8 +35,11 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('网速：下载、上传' + T, /↓/.test(await page.textContent('#mnRx')) && /bps/.test(await page.textContent('#mnRx')) && /↑/.test(await page.textContent('#mnTx')));
 		ok('负载：1/5/15 分钟三个数，CPU 使用率和核数' + T, /0\.38/.test(await page.textContent('#mnLoad')) && /0\.31/.test(await page.textContent('#mnLoad')) && /CPU \d+% · 4 核/.test(await page.textContent('#mnCpu')));
 		ok('连接数：现在多少 / 上限' + T, /^1,\d{3} \/ 16,384$/.test((await page.textContent('#mnConn')).trim()), await page.textContent('#mnConn'));
-		ok('三张曲线都画出来了' + T, (await page.locator('#mnNet path').count()) >= 2 && (await page.locator('#mnLd path').count()) >= 2 && (await page.locator('#mnCn path').count()) >= 2);
-		ok('负载曲线上有一条核数的参考线' + T, (await page.locator('#mnLd line').count()) === 1);
+		// 画布上看像素：hit(id, 颜色) 数这种颜色有几个点；row 每一行横着有几个（参考线是一整行虚线）
+		const px = (id, f, row) => page.evaluate(([id, f, row]) => { const c = document.getElementById(id), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, F = new Function('r', 'g', 'b', 'return ' + f), R = []; for (let y = 0; y < c.height; y++) { let n = 0; for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > (row ? 90 : 200) && F(d[i], d[i + 1], d[i + 2])) n++; } R.push(n); } return row ? R.filter((n) => n > c.width * .28).length : R.reduce((a, b) => a + b, 0); }, [id, f, row]);
+		const OR = 'r > 200 && g > 110 && g < 190 && b < 60';
+		ok('三张曲线都画出来了' + T, (await px('mnNet', 'b > 200 && r < 110 && g < 150')) > 40 && (await px('mnLd', OR)) > 40 && (await px('mnCn', 'g > 170 && r < 90 && b < 130')) > 40, [await px('mnNet', 'b > 200 && r < 110 && g < 150'), await px('mnLd', OR), await px('mnCn', 'g > 170 && r < 90 && b < 130')].join());
+		ok('负载曲线上有一条核数的参考线（曲线自己以外还有一条横着的虚线）' + T, await page.evaluate(() => { const c = document.getElementById('mnLd'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; const y0 = Math.round(c.height * .08), y1 = Math.round(c.height * .35); for (let y = y0; y < y1; y++) { let k = 0; for (let x = Math.round(c.width * .4); x < c.width * .95; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 90 && d[i] > 180 && d[i + 2] < 90) k++; } if (k > c.width * .15) n++; } return n >= 1 && n <= 4; }));
 		ok('不横向滚动，标题行不换行' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.mnhead')].every((x) => x.getBoundingClientRect().height < 30)));
 		await page.screenshot({ path: path.join(SHOT, `mon-${w}${dark ? '-dark' : ''}.png`) });
 		// 忙的时候

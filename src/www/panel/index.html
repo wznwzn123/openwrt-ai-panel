@@ -114,11 +114,12 @@ h1,h2,h3{letter-spacing:-.02em}
 .mhd{display:flex;align-items:center;gap:12px}.mhd>div{flex:1;min-width:0}.mhd b{font-size:17px;display:block}.mhd .muted{font-size:13px}
 .mic{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--soft)}.mic svg{width:20px;height:20px}
 .mgo{text-decoration:none;color:var(--muted);font-size:24px;line-height:1}
-.dn{color:var(--brand)}.up{color:#30b0c7}:root.dark .up{color:#40c8e0}.upl{stroke:#30b0c7}:root.dark .upl{stroke:#40c8e0}
+.dn{color:var(--brand)}.up{color:#30b0c7}:root.dark .up{color:#40c8e0}
 .mrates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 6px}.mrates>div{min-width:0}.mrates .muted{display:block;font-size:13px}.mrates s{text-decoration:none;font-weight:700}
 /* 系统字体调大（130%）时数字和单位放不下：单位换到下一行，两列不叠在一起（11/27 全面检查第 32 条） */
 .mrates b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:3px;font-size:30px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}.mrates b small{font-size:.62em;font-weight:650}
-.mchart{display:block;width:100%;height:120px;margin-top:6px;border-top:.5px solid var(--line)}
+/* 柔光曲线（42-live.js）：画布伸到卡片的边，最新那一点的光晕不会被切掉 */
+.lvc{display:block;width:calc(100% + 30px);margin:0 -15px -15px;--up:#30b0c7}:root.dark .lvc{--up:#40c8e0}.mchart{height:142px}
 .mtot{display:flex;gap:2px 22px;flex-wrap:wrap;margin:14px 0 2px}.mtot b{font-size:clamp(22px,7.4vw,28px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .msub{font-size:13px;margin-bottom:6px}
 .mrow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:15.5px}.mrow svg{width:18px;height:18px;flex:none;color:var(--muted)}.mrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -536,7 +537,7 @@ button.file{width:100%;text-align:left;color:var(--text);font-size:15px}button.f
 /* 内核对不上（#136⑨） */#stKern{display:flow-root}.stkern{margin-bottom:12px}.stkern b{display:block;font-size:15px}.stkern p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--muted)}.stkern .btn{margin-top:12px;width:100%}@media(min-width:700px){.stkern .btn{width:auto}}.stno{flex:none;margin-left:10px;font-size:12.5px;color:var(--warnt);white-space:nowrap}
 /* 实时监控（第 27 项） */
 .mnhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.mnhead b{font-size:15px}.mnhead span{display:flex;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}.mnhead em{font-style:normal;font-weight:600}.mnhead small{font-size:11px;margin-left:2px;font-weight:500}
-.mnchart{display:block;width:100%;height:70px;margin-top:10px}#mnLoad{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}#p-mon>.card+.card,#ndOut>.card+.card,#ndOut>.card+.sectitle{margin-top:12px}
+.mnchart{height:112px;margin-top:4px}#mnLoad{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}#p-mon>.card+.card,#ndOut>.card+.card,#ndOut>.card+.sectitle{margin-top:12px}
 #mnConn.ndbad{color:var(--dangert)}.pfwan{display:flex;flex-direction:column;gap:2px}.pfwan b{font-size:15px}.pfwan b.ndwarn{color:var(--warnt)}.pfwan span{font-size:13px;text-wrap:pretty}.pfrow .sw{margin-left:10px}.stat4 .card.tap{cursor:pointer}.stat4 .card.tap:active{transform:scale(.97)}
 /* 网络诊断（第 21 项） */
 .ndst{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}.ndst b{display:block;font-size:19px;font-weight:700;white-space:nowrap}.ndst span{font-size:12px;color:var(--muted)}.ndst .ndbad{color:var(--dangert)}.ndst .ndwarn{color:var(--warnt)}
@@ -1256,11 +1257,11 @@ input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:4p
 .pgerr>div{min-width:0}.pgerr b{display:block;font-size:15px}.pgerr .muted{display:block;font-size:13px;margin-top:2px;text-wrap:pretty}.pgerr .btn{flex:none}
 [data-stale]{pointer-events:none}
 @media(prefers-reduced-motion:reduce){#udot.on{animation:none}}
-/* 12/02 第一次打开：还没读到的数字和曲线是流光骨架（39-motion.js sknAdd） */
+/* 12/02 第一次打开：还没读到的数字是流光骨架（39-motion.js sknAdd） */
 .skn{color:transparent!important;-webkit-text-fill-color:transparent;border-radius:7px;background:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.55) 50%,var(--fill) 70%) 0 0/300% 100%;animation:sknSh 1.5s var(--ease) infinite}
 :root.dark .skn{background-image:linear-gradient(90deg,var(--fill) 30%,rgba(255,255,255,.07) 50%,var(--fill) 70%)}
 b.skn,span.skn,em.skn{display:inline-block;min-width:3.2em;line-height:1.15}
-svg.skn{border-radius:10px;border-top-color:transparent}
+.mrates b.skn{margin:4.5px 0}
 @keyframes sknSh{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.skn{animation:none}}
 /* 12/05 自动处理里一项现在的状态（隧道自动选线路：走代理 · 香港），跟在标题后面整体不拆行 */
@@ -1708,9 +1709,9 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 	<div id="kmHome"></div>
 	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>无法连接路由器</b><div id="mOff" class="hidden"></div></div>
 	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
-		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
+		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">实时刷新</span></div><s class="mgo">›</s></div>
 		<div class="mrates"><div><span class="muted"><s class="dn">↓</s> 下行</span><b class="dn" id="mRx">—</b></div><div><span class="muted"><s class="up">↑</s> 上行</span><b class="up" id="mTx">—</b></div></div>
-		<svg class="mchart" id="mChart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-label="最近 2 分钟的网速曲线"></svg>
+		<canvas class="lvc mchart" id="mChart" role="img" aria-label="最近 1 分钟的网速曲线"></canvas>
 	</section>
 	<section class="card mcard mlink" id="mToday" data-lc="today" role="button" tabindex="0" data-mgo="traf">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="11" width="3" height="9" rx="1"/><rect x="9" y="6" width="3" height="14" rx="1"/><rect x="14" y="9" width="3" height="11" rx="1"/><rect x="19" y="13" width="2.5" height="7" rx="1"/></svg></span><div><b>今日流量</b></div><s class="mgo">›</s></div>
@@ -2150,11 +2151,11 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 	<div id="usBody"><section class="card empty">读取中…</section></div>
 </section>
 <section class="page" id="p-mon">
-	<section class="card mncard"><div class="mnhead"><b>网速</b><span><em id="mnRx" class="dn">—</em><em id="mnTx" class="up">—</em></span></div><svg id="mnNet" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
+	<section class="card mncard"><div class="mnhead"><b>网速</b><span><em id="mnRx" class="dn">—</em><em id="mnTx" class="up">—</em></span></div><canvas id="mnNet" class="lvc mnchart" aria-hidden="true"></canvas></section>
 	<section class="card mncard"><div class="mnhead"><b>负载</b><span id="mnCpu" class="muted"></span></div>
 		<div class="ndst" id="mnLoad"><div><b>—</b><span>1 分钟</span></div><div><b>—</b><span>5 分钟</span></div><div><b>—</b><span>15 分钟</span></div></div>
-		<svg id="mnLd" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
-	<section class="card mncard"><div class="mnhead"><b>连接数</b><span><em id="mnConn">—</em></span></div><svg id="mnCn" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
+		<canvas id="mnLd" class="lvc mnchart" aria-hidden="true"></canvas></section>
+	<section class="card mncard"><div class="mnhead"><b>连接数</b><span><em id="mnConn">—</em></span></div><canvas id="mnCn" class="lvc mnchart" aria-hidden="true"></canvas></section>
 	<p class="muted" id="mnNote" style="text-align:center;margin:4px 0 0">近 3 分钟</p>
 </section>
 <section class="page" id="p-ndiag">
@@ -6414,59 +6415,55 @@ function lqFields(B, up) {
 const lqChips = (l) => `<div class="lqch"><i class="sb" style="width:calc((100% - 6px)/${l.length})"></i>${l.map((x) => `<button type="button">${x}</button>`).join('')}</div>`;
 const lqChipOn = (B, i) => { const s = B.querySelector('.lqch .sb'); s.style.opacity = i < 0 ? 0 : 1; if (i >= 0) s.style.transform = `translateX(${i * 100}%)`; $$('.lqch button', B).forEach((x, k) => { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', k === i); }); };
 /* ---------- 6.0 第 27 项：实时监控（网速、负载、连接数） ----------
-   打开这页时每 2 秒问一次路由器，曲线留近 3 分钟（90 个点），只在面板里，不存路由器 */
-const MN = { rx: [], tx: [], ld: [], cn: [], n: 90, timer: 0, last: null };
-function mnPath(arr, max, W, H) {
-	const p = arr.map((v, i) => [(W * i) / Math.max(arr.length - 1, 1), H - 3 - ((v || 0) / max) * (H - 8)]);
-	const l = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
-	return { l, a: p.length ? l + `L${p[p.length - 1][0].toFixed(1)} ${H}L${p[0][0].toFixed(1)} ${H}Z` : '' };
-}
-// 一张曲线：主线带渐变填充；第二条线（上传）只画线；mark 是一条参考线（核数、连接上限的 80%）
-function mnChart(el, a, b, max, color, mark) {
-	const W = 300, H = 70, g = 'mg' + el.id;
-	const A = mnPath(a, max, W, H), B = b ? mnPath(b, max, W, H) : null;
-	const my = mark != null && mark <= max ? (H - 3 - (mark / max) * (H - 8)).toFixed(1) : null;
-	el.innerHTML = `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".3"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-		${my ? `<line x1="0" y1="${my}" x2="${W}" y2="${my}" stroke="var(--warn)" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ''}
-		${a.length > 1 ? `<path d="${A.a}" fill="url(#${g})"/><path d="${A.l}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}
-		${B && b.length > 1 ? `<path d="${B.l}" fill="none" class="upl" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}`;
+   打开这页时每秒或每 2 秒问一次路由器（由路由器判断，42-live.js lvWait），曲线留近 3 分钟，只在面板里，不存路由器 */
+const MN = { timer: 0, last: null, c: null, ld: null, cn: null };
+// 三张曲线第一次打开这页时才建：网速跟首页共用一份记录，从首页点进来接着画；负载带核数、连接数带上限 80% 的参考线
+function mnCharts() {
+	if (MN.c) return;
+	MN.ld = lvSer({ flat: true }); MN.cn = lvSer({ flat: true });
+	const o = { pg: 'mon', win: 180e3 }, full = () => { const r = MN.last || {}; return r.conn_max ? r.conn_max * 0.8 : null; };
+	MN.c = [
+		lvChart('mnNet', { ...o, s: LVN, col: ['var(--brand)', 'var(--up)'], grid: true, top: (m) => Math.max(5e3, m) * 1.12 }),
+		lvChart('mnLd', { ...o, s: MN.ld, col: ['var(--warn)'], top: (m) => Math.max((MN.last && MN.last.cpus) || 1, m) * 1.15, mark: () => MN.last && MN.last.cpus }),
+		lvChart('mnCn', { ...o, s: MN.cn, col: ['var(--ok)'], grid: true, top: (m) => Math.max(10, m) * 1.15, mark: full })
+	];
 }
 const mnNum = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
-function mnDraw() {
+function mnDraw(v) {
 	const r = MN.last;
 	if (!r) return;
-	$('mnRx').innerHTML = '↓ ' + bps(r.rx); $('mnTx').innerHTML = '↑ ' + bps(r.tx);
-	mnChart($('mnNet'), MN.rx, MN.tx, Math.max(125000, ...MN.rx, ...MN.tx) * 1.15, 'var(--brand)');
+	if (v) { lvNum($('mnRx'), v.rx, (x) => '↓ ' + bps(x)); lvNum($('mnTx'), v.tx, (x) => '↑ ' + bps(x)); }
 	const L = r.load || [];
-	$$('#mnLoad b').forEach((b, i) => { b.textContent = L[i] == null ? '—' : L[i].toFixed(2); b.className = L[i] != null && L[i] > r.cpus ? 'ndwarn' : ''; });
-	$('mnCpu').textContent = (r.cpu != null ? 'CPU ' + r.cpu + '%' : '') + (r.cpus ? (r.cpu != null ? ' · ' : '') + r.cpus + ' 核' : '');
-	mnChart($('mnLd'), MN.ld, null, Math.max(r.cpus, ...MN.ld) * 1.15, 'var(--warn)', r.cpus);
+	$$('#mnLoad b').forEach((b, i) => { lvNum(b, L[i], (x) => x.toFixed(2)); b.className = L[i] != null && L[i] > r.cpus ? 'ndwarn' : ''; });
+	const core = r.cpus ? r.cpus + ' 核' : '';
+	if (r.cpu != null) lvNum($('mnCpu'), r.cpu, (x) => 'CPU ' + Math.round(x) + '%' + (core && ' · ' + core)); else $('mnCpu').textContent = core;
 	const full = r.conn != null && r.conn_max ? r.conn / r.conn_max : 0;
-	$('mnConn').textContent = r.conn == null ? '—' : mnNum(r.conn) + (r.conn_max ? ' / ' + mnNum(r.conn_max) : '');
+	lvNum($('mnConn'), r.conn, (x) => mnNum(Math.round(x)) + (r.conn_max ? ' / ' + mnNum(r.conn_max) : ''));
 	$('mnConn').className = full >= 0.8 ? 'ndbad' : '';
-	mnChart($('mnCn'), MN.cn, null, Math.max(10, ...MN.cn) * 1.15, 'var(--ok)', r.conn_max ? r.conn_max * 0.8 : null);
 }
+// 问一次，返回隔多少毫秒再问
 async function mnOnce() {
-	const r = await P('mon', {}, 6000);
+	const t0 = performance.now(), r = await P('mon', {}, 6000), v = lvNet(r), t = v ? v.t : lvTime(r);
 	MN.last = r;
-	const push = (k, v) => { MN[k].push(v); if (MN[k].length > MN.n) MN[k].shift(); };
-	if (r.rx != null) { push('rx', r.rx); push('tx', r.tx); }
-	if (r.load) push('ld', r.load[0]);
-	if (r.conn != null) push('cn', r.conn);
-	mnDraw();
+	if (r.load) lvPush(MN.ld, t, [r.load[0]]);
+	if (r.conn != null) lvPush(MN.cn, t, [r.conn]);
+	mnDraw(v);
+	if (page === 'mon') MN.c.forEach((c) => c.go());
 	setStatus(true, '在线');
+	return !v && r.rb != null ? 600 : lvWait(t0);
 }
-function mnTick() {
+function mnTick(ms) {
 	clearTimeout(MN.timer);
 	MN.timer = setTimeout(async () => {
+		let w = 2000;
 		if (page !== 'mon') return;
-		if (!document.hidden && !LK.on && !document.querySelector('.modal')) { try { await mnOnce(); } catch (e) {} }
-		mnTick();
-	}, 2000);
+		if (!document.hidden && !LK.on && !document.querySelector('.modal')) { try { w = await mnOnce(); } catch (e) {} }
+		mnTick(w);
+	}, ms || 2000);
 }
 async function loadMon() {
-	await mnOnce();
-	mnTick();
+	mnCharts(); lvLoad(); MN.c.forEach((c) => c.go());
+	mnTick(await mnOnce());
 }
 // 概览的 CPU、内存格：点一下进实时监控
 for (const id of ['sCpu', 'sMem']) { const c = $(id).closest('.card'); c.classList.add('tap'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = () => go('mon'); c.onkeydown = (e) => { if (e.key === 'Enter') go('mon'); }; }
@@ -6941,15 +6938,15 @@ function mxPre(el) {
 	if (MX.q.size >= 24) return;
 	MX.q.set(el, mxSnap(el));
 }
-/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）和空着的曲线是流光骨架（.skn）；
+/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）是流光骨架（.skn），曲线自己从底线画起（42-live.js）；
    读到以后骨架原地淡出、数字从下面 5 像素淡入，同一批每个隔 25 毫秒（照 design/motion-1202/ 演示）。读完还是「—」的（真的没有）去掉骨架照旧写「—」 */
 let sknN = 0, sknR = 0;
 function sknAdd(pg) {
 	let n = 0;
-	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
+	pg.querySelectorAll('b[id], span[id], em[id]').forEach((e) => {
 		if (e._skn || e.closest('.hidden, .lyhide, [hidden], .modal')) return;
 		const t = (D0T.get.call(e) || '').trim();
-		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
+		if (e.childElementCount || t !== '—') return;
 		e._skn = 1; e.classList.add('skn'); n++;
 	});
 	return n;
@@ -6957,7 +6954,7 @@ function sknAdd(pg) {
 function sknSet(el, v, d) {
 	d.set.call(el, v);
 	const t = (D0T.get.call(el) || '').trim();
-	if (el.tagName.toLowerCase() === 'svg' ? !el.childElementCount : !t || t === '—' || t === '…') return;
+	if (!t || t === '—' || t === '…') return;
 	sknEnd(el, true);
 }
 function sknEnd(el, fade) {
@@ -17913,6 +17910,248 @@ KY_DO.look = async function (b, a) {
 	const x = kyDid({ i: 'look', n: '切换到' + N, un: [['@look', [od, og]]] }); x.card = kyCard(b, [{ ok: 1, t: N, s: '这台手机' }], [kyUn(x), ['主题与背景', () => lookSettings()]]);
 };
 LY.ok = lyCopy(); lyApply();
+/* ---------- 7.1.1 柔光曲线（用户 12/27 选 A，演示 design/live-chart-1227/）----------
+   首页「实时流量」和「实时监控」三张共用。画在 canvas 上：不过冲的圆滑曲线，下面一层渐变，最新的一点亮着，越旧越淡。
+   - 按时间画：播放比真实晚一点（每秒问一次的晚约 1.3 秒），整条线匀速往左走，来了新数据不跳
+   - 第一次打开：亮点从左到右划出底线，数据到了弹起来，从右边长；切回来：沿曲线一笔画过去，再浮出渐变
+   - 隔很久没数据（去了别的页、手机锁屏）的空档压掉，不留一段假的平线
+   - 只在这一页、前台、没弹窗、在屏幕里时才画；没有进场和弹起时降到 25 帧（卡的手机 16 帧）；减少动态效果时来一次数据画一次，不动 */
+const LV_GAP = 5000, LV_KEEP = 195e3;
+// 一条记录：a 是 [{ t 毫秒, v: [数, …], m: [斜率, …] }]；sh 压掉的空档一共挪了多少；nd 最近几次「要等多久才有下一个」；at 上次收到的时间
+const lvSer = (o) => ({ a: [], sh: 0, nd: [], at: 0, ...o });
+// 播放要晚多少才不会断：最近几次里等得第二久的（偶尔卡一次的不算），再多留一点
+const lvLag = (s) => { const q = s.nd.slice().sort((a, b) => b - a); return Math.min(6000, (q.length > 2 ? q[1] : q.length ? q[0] : LVN.fast ? 1100 : 2100) + 250); };
+function lvPush(s, t, v) {
+	const now = performance.now(), a = s.a, l = a[a.length - 1];
+	if (l) {
+		t = Math.max(t, l.t + 40);
+		if (t - l.t > LV_GAP) { const g = t - l.t - 2000; for (const p of a) p.t += g; s.sh += g; s.t0 += g; }
+		else { s.nd.push(now - l.t); if (s.nd.length > 6) s.nd.shift(); }
+	} else {
+		// 第一个点：前面补两个，曲线从底线升上来（flat 的是连接数、负载这种不会从 0 开始的，前面照第一个数拉平）
+		const g = lvLag(s), z = s.flat ? v : v.map(() => 0);
+		if (s.flat) a.push({ t: t - LV_KEEP, v });
+		else a.push({ t: t - LV_KEEP, v: z }, { t: t - g - 1800, v: z });
+		a.push({ t: t - g, v }); s.t0 = t - g; s.hit = now;
+	}
+	a.push({ t, v }); s.at = now;
+	while (a.length > 3 && a[1].t < t - LV_KEEP) a.shift();
+}
+/* 网速：首页和实时监控用同一份记录，从首页点进监控曲线接着画。
+   新版路由器回累计字节 rb / tb 和开机秒数 t：自己按最近 2 秒平均算；旧版没有，照旧用它算好的 rx / tx */
+const LVN = lvSer({ cum: [], off: null, fast: false });
+function lvTime(r) {
+	const now = performance.now();
+	if (r.t == null) return now;
+	const d = now - r.t * 1000;
+	// 路由器的时间换成手机的：取来回最快的那次当准，每次放宽一点点（两边的钟走得不完全一样快）
+	LVN.off = LVN.off == null || d < LVN.off || d - LVN.off > 30e3 ? d : Math.min(d, LVN.off + 8);
+	return LVN.off + r.t * 1000;
+}
+function lvNet(r) {
+	let rx = r.rx, tx = r.tx;
+	LVN.fast = !!r.fast;
+	const t = lvTime(r), c = LVN.cum;
+	if (r.rb != null && r.t != null) {
+		const l = c[c.length - 1];
+		if (l && (r.dev !== l.dev || r.t < l.t || r.rb < l.rb || r.tb < l.tb)) c.length = 0; // 换了上网口、路由器重启过：从头算
+		let p = null;
+		for (let i = c.length - 1; i >= 0; i--) { p = c[i]; if (r.t - p.t >= 1.8) break; }
+		const dt = p ? r.t - p.t : 0;
+		if (dt >= 0.4 && dt <= 20) { rx = (r.rb - p.rb) / dt; tx = (r.tb - p.tb) / dt; }
+		if (!c.length || r.t > c[c.length - 1].t) c.push({ dev: r.dev, t: r.t, rb: r.rb, tb: r.tb });
+		if (c.length > 5) c.shift();
+	}
+	if (rx == null) return null;
+	lvPush(LVN, t, [rx, tx]); lvSave();
+	return { rx, tx, t };
+}
+// 刷新页面、下拉刷新后接着画：存在这个标签页里，1 分钟内有效（最多 3 秒存一次）
+let lvSaved = 0;
+function lvSave(now) {
+	if (!LVN.a.length || (!now && Date.now() - lvSaved < 3000)) return;
+	lvSaved = Date.now();
+	const e = LVN.a[LVN.a.length - 1].t;
+	try { sessionStorage.setItem('rp_mh', JSON.stringify({ v: 2, at: lvSaved, s: LVN.a.slice(-190).map((p) => [Math.round(e - p.t), Math.round(p.v[0]), Math.round(p.v[1])]) })); } catch (x) {}
+}
+function lvLoad() {
+	if (LVN.a.length) return;
+	try {
+		const h = JSON.parse(sessionStorage.getItem('rp_mh') || 'null');
+		if (!h || h.v !== 2 || !(Date.now() - h.at < 60e3) || h.s.length < 3) return;
+		const e = performance.now() - (Date.now() - h.at); // 存的时候到现在过了多久也算上，不然接起来的地方有个台阶
+		LVN.a = h.s.map((p) => ({ t: e - p[0], v: [p[1], p[2]] })); LVN.t0 = LVN.a[1].t; LVN.at = e;
+	} catch (e) {}
+}
+addEventListener('pagehide', () => lvSave(true));
+// 隔多久问下一次：路由器说能每秒的，从上一次问的时候算起 1 秒，来回慢的至少歇 0.25 秒；
+// 走官网中转、手机开了省流量的照旧 2 秒。t0 是上一次问的时候
+const lvWait = (t0) => (LVN.fast && !relayOn() && !(navigator.connection && navigator.connection.saveData) ? Math.max(250, 1000 - (performance.now() - t0)) : 2000);
+
+const lvIO = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2), lvOut = (x) => 1 - Math.pow(1 - x, 3), lvBack = (x) => (x >= 1 ? 1 : 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2)), lvCl = (x) => Math.max(0, Math.min(1, x));
+const lvA = (c, a) => { const m = c.match(/[\d.]+/g).map(Number), k = /^color\(/.test(c) ? m.slice(-3).map((x) => Math.round(x * 255)) : m; return `rgba(${k[0]},${k[1]},${k[2]},${a})`; };
+/* 一张曲线。id：canvas；o.pg 在哪一页；o.s 记录；o.win 横着是多少毫秒；o.col 每条线的颜色（CSS 写法）；o.top(最大值) 刻度顶到多少；
+   o.mark() 参考线在多少（没有回 null）；o.grid 要不要两条虚线格。返回 { go }：进了这一页、来了数据都调它，没在画就从进场开始 */
+const LVC = [];
+const lvGo = () => LVC.forEach((c) => c.go());
+/* 所有曲线和网速数字用同一个循环，手机每秒只合成一份：进场和弹起时每帧都画，平时一秒 25 次（卡的手机 16 次）。
+   不能一直要下一帧再自己跳过：要了就会合成一次，120 帧的手机很费电 */
+const LVL = { rq: 0, nums: new Map(), low: document.documentElement.classList.contains('lowfx') };
+function lvNext(ms) { if (!LVL.rq) LVL.rq = ms ? setTimeout(() => { LVL.rq = requestAnimationFrame(lvFrame); }, ms) : requestAnimationFrame(lvFrame); }
+function lvFrame(t) {
+	LVL.rq = 0;
+	const hold = !!document.querySelector('.modal'); // 弹窗开着时不问路由器，曲线也停着
+	let k = 0;
+	for (const c of LVC) k = Math.max(k, c.step(t, hold));
+	LVL.nums.forEach((n, el) => {
+		const x = lvCl((t - n.t) / 620);
+		n.now = x < 1 ? n.from + (n.to - n.from) * lvOut(x) : n.to; el.innerHTML = n.fmt(n.now);
+		if (x >= 1) LVL.nums.delete(el); else k = Math.max(k, 1);
+	});
+	if (k) lvNext(k === 2 ? 0 : hold ? 150 : k < 1 ? 400 : LVL.low ? 50 : 26);
+}
+// 数字从旧值滚到新值，跟 roll()（39-motion.js）一样，只是不另开一个循环。第一次、曲线没在画、减少动态效果时直接写
+function lvNum(el, v, fmt) {
+	const o = LVL.nums.get(el), from = o ? o.now : el._rv;
+	LVL.nums.delete(el);
+	if (v == null || !isFinite(+v)) { el._rv = null; el.innerHTML = '—'; return; }
+	el._rv = +v;
+	if (from == null || from === +v || !LVL.rq || document.hidden || RM()) { el.innerHTML = fmt(+v); return; }
+	LVL.nums.set(el, { from, now: from, to: +v, t: performance.now(), fmt });
+}
+function lvChart(id, o) {
+	// PAD：画布比卡片内容两边各宽 15（10-style.css 的 .lvc，跟卡片内边距一样）
+	const T0 = 760, T1 = 980, PAD = 15, low = LVL.low;
+	let cv = null, g = null, C = null, on = false, last = 0, drawn = 0, p = 0, sh = 0, max = 0, win = 0, e0 = 0, kind = '', up = 0, seen = true, shown = true;
+	const s = o.s;
+	const colors = () => {
+		// 换算成 rgb 来画：借画布自己的 color 属性读，读的时候关掉过渡（打开过渡读到的是旧颜色）
+		const q = (c) => { cv.style.color = c; return getComputedStyle(cv).color; };
+		cv.style.transition = 'none';
+		C = { l: o.col.map(q), line: q('var(--line)'), mark: q('var(--warn)') };
+		cv.removeAttribute('style');
+	};
+	const init = () => {
+		cv = $(id); g = cv && cv.getContext && cv.getContext('2d'); if (!g) return false;
+		new MutationObserver(() => { C = null; if (!on) paint(performance.now()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+		matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', () => { C = null; });
+		if (window.IntersectionObserver) new IntersectionObserver((l) => {
+			const v = l[l.length - 1].isIntersecting, t = performance.now();
+			if (!v && t - e0 < 400) shown = false;
+			if (v && !seen && !shown) { e0 = t; shown = true; } // 刚进来时在屏幕外面的，划到了再进场
+			seen = v;
+		}).observe(cv);
+		addEventListener('resize', () => { if (page === o.pg && !on) paint(performance.now()); });
+		return true;
+	};
+	const live = () => page === o.pg && !document.hidden;
+	const span = () => (s.flat ? o.win : Math.max(16e3, Math.min(o.win, p - (s.t0 || p) + 6000)));
+	const goal = () => { let m = 0; for (let i = s.a.length - 1; i >= 0; i--) { const q = s.a[i]; for (const v of q.v) if (v > m) m = v; if (q.t < p - win) break; } return o.top(m); };
+	// 每个点的斜率：前后两段都知道才定得准，新点来了以后慢慢转到新的斜率，已经画出来的那一段不会抖一下
+	const slopes = (k) => {
+		const a = s.a, n = a.length;
+		for (let i = 0; i < n; i++) {
+			const q = a[i]; q.m || (q.m = []);
+			for (let j = 0; j < q.v.length; j++) {
+				let m = 0;
+				if (i && i < n - 1) {
+					const h0 = q.t - a[i - 1].t, h1 = a[i + 1].t - q.t, d0 = (q.v[j] - a[i - 1].v[j]) / h0, d1 = (a[i + 1].v[j] - q.v[j]) / h1;
+					if (d0 * d1 > 0) { const w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; m = (w0 + w1) / (w0 / d0 + w1 / d1); }
+				}
+				q.m[j] = q.m[j] == null || k >= 1 ? m : q.m[j] + (m - q.m[j]) * k;
+			}
+		}
+	};
+	const paint = (t) => {
+		const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+		if (!C) colors();
+		const q = Math.min(window.devicePixelRatio || 1, low ? 2 : 3), pw = Math.round(W * q), ph = Math.round(H * q);
+		if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+		g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H); g.translate(PAD, 0);
+		const a = s.a, still = RM(), w = W - PAD * 2, R = w - 11, top = 9, mid = H - 23, el = t - e0, first = kind === 'first';
+		const rv = still ? 1 : lvIO(lvCl(el / (first ? T0 : T1))), amp = still || !first ? 1 : up ? lvBack(lvCl((t - up) / 760)) : 0, fa = still || first ? 1 : lvOut(lvCl((el - 420) / 900)), hx = R * rv;
+		const X = (tt) => R - ((p - tt) / win) * R, Y = (v) => mid - (v / max) * (mid - top) * amp;
+		g.lineCap = g.lineJoin = 'round'; g.lineWidth = 1;
+		if (o.grid) {
+			g.strokeStyle = C.line; g.setLineDash([2, 5]);
+			for (const f of [.33, .66]) { const y = Math.round(top + (mid - top) * f) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+		}
+		const mv = o.mark ? o.mark() : null, my = mv != null && mv <= max ? mid - (mv / max) * (mid - top) : null;
+		if (my != null) { g.strokeStyle = lvA(C.mark, .75 * rv); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, my); g.lineTo(w, my); g.stroke(); }
+		g.setLineDash([]);
+		// 从左边框外的一个点画到播放头右边的一个点，多的裁掉
+		let i0 = 0, i1 = a.length - 1;
+		while (i0 < i1 - 1 && a[i0 + 1].t < p - win) i0++;
+		while (i1 > i0 + 1 && a[i1 - 1].t > p) i1--;
+		const path = (j) => { g.beginPath(); g.moveTo(X(a[i0].t), Y(a[i0].v[j])); for (let i = i0; i < i1; i++) { const u = a[i], v = a[i + 1], h = (v.t - u.t) / 3; g.bezierCurveTo(X(u.t + h), Y(u.v[j] + u.m[j] * h), X(v.t - h), Y(v.v[j] - v.m[j] * h), X(v.t), Y(v.v[j])); } };
+		const at = (j) => { // 亮点停在曲线的哪个高度
+			if (a.length < 2) return mid;
+			const tt = p - (1 - hx / R) * win; let i = i1 - 1; while (i > i0 && a[i].t > tt) i--;
+			const u = a[i], v = a[i + 1], h = v.t - u.t, x = lvCl((tt - u.t) / h), y = 1 - x;
+			return Y((1 + 2 * x) * y * y * u.v[j] + x * y * y * u.m[j] * h + x * x * (3 - 2 * x) * v.v[j] - x * x * y * v.m[j] * h);
+		};
+		const L = o.col.map((_, j) => [j, C.l[j], j ? .2 : .42, j ? 2 : 2.4]);
+		g.save(); g.beginPath(); g.rect(-1, 0, hx + 1, H); g.clip();
+		for (const [j, c, f, lw] of L) {
+			if (a.length < 2) { g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.strokeStyle = c; g.lineWidth = lw; g.stroke(); continue; }
+			const gr = g.createLinearGradient(0, top, 0, mid); gr.addColorStop(0, lvA(c, f * fa)); gr.addColorStop(1, lvA(c, 0));
+			path(j); g.lineTo(X(a[i1].t), mid); g.lineTo(X(a[i0].t), mid); g.closePath(); g.fillStyle = gr; g.fill();
+			path(j); g.strokeStyle = c; g.lineWidth = lw; g.stroke();
+		}
+		g.restore();
+		// 旧的往左淡出
+		const k = g.createLinearGradient(0, 0, w * .26, 0); k.addColorStop(0, 'rgba(0,0,0,0)'); k.addColorStop(1, '#000');
+		g.globalCompositeOperation = 'destination-in'; g.fillStyle = k; g.fillRect(-PAD, 0, W, H); g.globalCompositeOperation = 'source-over';
+		for (const [j, c] of L.slice().reverse()) {
+			const y = Math.min(at(j), mid), b = still ? .5 : (Math.sin((t + j * 400) / 520) + 1) / 2;
+			if (rv < 1) { const G = g.createRadialGradient(hx, y, 0, hx, y, 26); G.addColorStop(0, lvA(c, .5)); G.addColorStop(1, lvA(c, 0)); g.fillStyle = G; g.fillRect(hx - 26, y - 26, 52, 52); }
+			const dot = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(hx, y, r, 0, 7); g.fill(); };
+			dot(6 + 3.5 * b, lvA(c, .16 + .1 * (1 - b))); dot(3.6, c); dot(1.4, '#fff');
+		}
+	};
+	// 走一步。返回 0 停了，.5 在屏幕外面，1 平时，2 进场或弹起
+	const step = (t, hold) => {
+		if (!on) return 0;
+		if (!live()) { on = false; return 0; } // 离开这一页就停，回来由 go 重新开始
+		if (hold) { last = t; return 1; }
+		const dt = Math.min(t - last, 600); last = t;
+		if (sh !== s.sh) { p += s.sh - sh; sh = s.sh; }
+		const a = s.a, n = a.length;
+		if (n) {
+			// 播放头：正常 1 倍速；落后了快一点追，快到头了慢下来等，都不跳
+			const want = t - lvLag(s), nw = a[n - 1].t;
+			if (!p) p = Math.min(want, nw);
+			p += Math.max(0, Math.min(dt * Math.max(0, Math.min(2.5, 1 + (want - p) / 800)), (nw - p) * (1 - Math.exp(-dt / 250))));
+			if (kind === 'first' && !up) { up = Math.max(t, e0 + T0); max = 0; }
+		}
+		const mx = goal(), wn = n ? span() : 16e3;
+		max = max ? max + (mx - max) * (1 - Math.exp(-dt / 330)) : mx; win = win ? win + (wn - win) * (1 - Math.exp(-dt / 600)) : wn;
+		if (!seen) return .5;
+		slopes(1 - Math.exp(-(t - drawn) / 140)); drawn = t; paint(t);
+		return t - e0 < 1500 || (up && t - up < 900) ? 2 : 1;
+	};
+	const c = {
+		go() {
+			if ((!cv && !init()) || !live()) return;
+			const t = performance.now();
+			if (RM()) { // 减少动态效果：画到最新的一点，不动
+				const a = s.a; kind = 'back'; p = a.length ? a[a.length - 1].t : 0; sh = s.sh; win = a.length ? span() : 16e3; max = goal(); slopes(1); return paint(t);
+			}
+			if (on) return;
+			const a = s.a, n = a.length;
+			kind = n > 2 ? 'back' : 'first'; up = 0; shown = true; sh = s.sh; last = drawn = t; e0 = t + (pgEnd ? 160 : 0); // 换页滑进来时等它快停了再画
+			p = n ? Math.min(a[n - 1].t, Math.max(t - lvLag(s), a[n - 1].t - 3000)) : 0; win = n ? span() : 16e3; max = goal();
+			slopes(1); paint(t); on = true;
+			if (LVL.rq) { cancelAnimationFrame(LVL.rq); clearTimeout(LVL.rq); LVL.rq = 0; } lvNext(0);
+		},
+		step,
+		st: () => ({ on, kind, p, win, max, n: s.a.length, lag: lvLag(s) }) // 测试看状态用
+	};
+	LVC.push(c);
+	return c;
+}
+// 回到前台：接着画（离开很久的从进场开始）
+addEventListener('visibilitychange', () => { if (!document.hidden) lvGo(); });
 /* =====================================================================
    进程
    ===================================================================== */
@@ -17954,8 +18193,8 @@ $('prList').addEventListener('click', async (e) => {
 	await busy(null, async () => { const r = await P('kill', { pid: x.pid, force: v === 'kill' }); toast('已结束「' + r.name + '」'); refresh(true); });
 });
 
-/* ---------- 首页：实时流量（每 2 秒）、今日流量、在线设备 ---------- */
-const MH = { rx: [], tx: [], n: 60, statsAt: 0, timer: 0 };
+/* ---------- 首页：实时流量（曲线在 42-live.js，多久问一次由路由器说）、今日流量、在线设备 ---------- */
+const MH = { statsAt: 0, timer: 0, c: lvChart('mChart', { pg: 'main', s: LVN, win: 60e3, col: ['var(--brand)', 'var(--up)'], grid: true, top: (m) => Math.max(5e3, m) * 1.12 }) };
 function bps(v) {
 	if (v == null) return '—';
 	const b = v * 8;
@@ -17965,27 +18204,13 @@ function bps(v) {
 }
 function mOff(t) { $('mOffBox').classList.toggle('hidden', !t); $('mOff').classList.toggle('hidden', !t); $('mOff').textContent = t || ''; }
 function offText(t) { if (page === 'home') $('hDesc').textContent = t; else if (page === 'main') mOff(t); }
-function mChart() {
-	const W = 300, H = 110, all = MH.rx.concat(MH.tx).filter((x) => x != null);
-	const max = Math.max(125000, ...all) * 1.15; // 至少 1 Mbps 的刻度，曲线不会贴顶
-	// 点还没攒满时铺满整个宽度（刚打开就是一条完整的曲线）
-	const pts = (arr) => arr.map((v, i) => [(W * i) / Math.max(arr.length - 1, 1), H - 4 - ((v || 0) / max) * (H - 10)]);
-	const line = (p) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
-	const area = (p) => p.length ? line(p) + `L${p[p.length - 1][0].toFixed(1)} ${H}L${p[0][0].toFixed(1)} ${H}Z` : '';
-	const r = pts(MH.rx), t = pts(MH.tx);
-	$('mChart').innerHTML = `<defs><linearGradient id="mgR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".32"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
-		<line x1="0" y1="${(H / 2).toFixed(0)}" x2="${W}" y2="${(H / 2).toFixed(0)}" stroke="var(--line)" stroke-width=".6" vector-effect="non-scaling-stroke"/>
-		${r.length > 1 ? `<path d="${area(r)}" fill="url(#mgR)"/><path d="${line(r)}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}
-		${t.length > 1 ? `<path d="${line(t)}" fill="none" class="upl" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}`;
-}
+// 问一次网速，返回隔多少毫秒再问（第一次只拿到累计的数，马上再问一次才有网速；这张卡片藏起来的不用每秒）
 async function mLive() {
-	const r = await P('live', {}, 6000);
-	if (r.rx == null) { $('mRx').innerHTML = $('mRx').innerHTML === '—' ? '…' : $('mRx').innerHTML; return; }
-	MH.rx.push(r.rx); MH.tx.push(r.tx);
-	if (MH.rx.length > MH.n) { MH.rx.shift(); MH.tx.shift(); }
-	$('mRx').innerHTML = bps(r.rx); $('mTx').innerHTML = bps(r.tx);
-	mChart();
-	try { sessionStorage.setItem('rp_mh', JSON.stringify({ rx: MH.rx, tx: MH.tx, at: Date.now() })); } catch (e) {}
+	const t0 = performance.now(), r = await P('live', {}, 6000), v = lvNet(r);
+	if (!v) { if ($('mRx').innerHTML === '—') $('mRx').innerHTML = '…'; return r.rb != null ? 600 : 2000; }
+	lvNum($('mRx'), v.rx, bps); lvNum($('mTx'), v.tx, bps);
+	MH.c.go();
+	return $('mLive').classList.contains('lyhide') ? 2000 : lvWait(t0);
 }
 const DEV_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="11" rx="1.5"/><path d="M8 19.5h8"/></svg>';
 function mStatsRender(r) {
@@ -18007,23 +18232,30 @@ async function mStats() {
 }
 async function loadMain() {
 	svcRender(); if (!SVC || Date.now() - (SVC._at || 0) > 3600e3) svcLoad(false).then(() => { if (SVC) SVC._at = Date.now(); });
-	// 先把上次的数据画出来
-	if (!MH.rx.length) { try { const h = JSON.parse(sessionStorage.getItem('rp_mh') || 'null'); if (h && Date.now() - h.at < 60e3) { MH.rx = h.rx; MH.tx = h.tx; mChart(); } } catch (e) {} }
+	lvLoad(); MH.c.go(); // 先把上次的数据画出来，没有就从底线开始
 	if (!MH.statsAt) { try { const o = JSON.parse(store.get('rp_mstats') || 'null'); if (o) mStatsRender(o); } catch (e) {} }
-	const tasks = [mLive().then(() => { mOff(''); setStatus(true, '在线'); })];
+	const tasks = [mLive().then(async (w) => {
+		mOff(''); setStatus(true, '在线');
+		if (w === 600) { await new Promise((r) => setTimeout(r, 600)); w = await mLive().catch(() => 2000); } // 第一次还没有网速：等第二次，数字一起出来
+		mTick(w);
+	})];
 	if (Date.now() - MH.statsAt > 30e3) tasks.push(mStats());
 	if (lyHm()) tasks.push(loadHome().catch((e) => { if (e instanceof AuthError || e instanceof NeedCodeError) throw e; })); // 概览搬来的卡片；连不连得上看 mLive
 	await Promise.all(tasks);
 }
-// 首页在前台时每 2 秒刷新网速，每 30 秒刷新今日流量和设备
-function mTick() {
+// 首页在前台时每秒或每 2 秒刷新网速（lvWait），每 30 秒刷新今日流量和设备（不等它，免得曲线停一下；读不到的 10 秒后再读）
+function mTick(ms) {
 	clearTimeout(MH.timer);
 	MH.timer = setTimeout(async () => {
+		let w = 2000;
 		if (page === 'main' && !document.hidden && !LK.on && !document.querySelector('.modal') && $('needcode').classList.contains('hidden')) {
-			try { await mLive(); mOff(''); if (Date.now() - MH.statsAt > 30e3) await mStats(); } catch (e) { if (!(e instanceof NeedCodeError)) refresh(true); }
+			try {
+				w = await mLive(); mOff(''); if (!isOnline()) setStatus(true, '在线'); // 断过又通了：顶栏一起改回来（以前只收起提示，顶栏一直写着断开）
+				if (Date.now() - MH.statsAt > 30e3 && !MH.sb) { MH.sb = 1; mStats().catch(() => { MH.statsAt = Date.now() - 20e3; }).finally(() => { MH.sb = 0; }); }
+			} catch (e) { if (!(e instanceof NeedCodeError)) refresh(true); }
 		}
-		mTick();
-	}, 2000);
+		mTick(w);
+	}, ms || 2000);
 }
 $$('[data-mgo]').forEach((c) => { c.onclick = () => go(c.dataset.mgo); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.mgo); }; });
 

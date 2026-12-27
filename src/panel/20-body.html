@@ -92,9 +92,9 @@
 	<div id="kmHome"></div>
 	<div class="notice w hidden" id="mOffBox" style="margin-bottom:12px"><b>无法连接路由器</b><div id="mOff" class="hidden"></div></div>
 	<section class="card mcard mlink" id="mLive" data-lc="live" role="button" tabindex="0" data-mgo="mon">
-		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">每 2 秒刷新</span></div><s class="mgo">›</s></div>
+		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span><div><b>实时流量</b><span class="muted">实时刷新</span></div><s class="mgo">›</s></div>
 		<div class="mrates"><div><span class="muted"><s class="dn">↓</s> 下行</span><b class="dn" id="mRx">—</b></div><div><span class="muted"><s class="up">↑</s> 上行</span><b class="up" id="mTx">—</b></div></div>
-		<svg class="mchart" id="mChart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-label="最近 2 分钟的网速曲线"></svg>
+		<canvas class="lvc mchart" id="mChart" role="img" aria-label="最近 1 分钟的网速曲线"></canvas>
 	</section>
 	<section class="card mcard mlink" id="mToday" data-lc="today" role="button" tabindex="0" data-mgo="traf">
 		<div class="mhd"><span class="mic dn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="11" width="3" height="9" rx="1"/><rect x="9" y="6" width="3" height="14" rx="1"/><rect x="14" y="9" width="3" height="11" rx="1"/><rect x="19" y="13" width="2.5" height="7" rx="1"/></svg></span><div><b>今日流量</b></div><s class="mgo">›</s></div>
@@ -534,11 +534,11 @@
 	<div id="usBody"><section class="card empty">读取中…</section></div>
 </section>
 <section class="page" id="p-mon">
-	<section class="card mncard"><div class="mnhead"><b>网速</b><span><em id="mnRx" class="dn">—</em><em id="mnTx" class="up">—</em></span></div><svg id="mnNet" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
+	<section class="card mncard"><div class="mnhead"><b>网速</b><span><em id="mnRx" class="dn">—</em><em id="mnTx" class="up">—</em></span></div><canvas id="mnNet" class="lvc mnchart" aria-hidden="true"></canvas></section>
 	<section class="card mncard"><div class="mnhead"><b>负载</b><span id="mnCpu" class="muted"></span></div>
 		<div class="ndst" id="mnLoad"><div><b>—</b><span>1 分钟</span></div><div><b>—</b><span>5 分钟</span></div><div><b>—</b><span>15 分钟</span></div></div>
-		<svg id="mnLd" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
-	<section class="card mncard"><div class="mnhead"><b>连接数</b><span><em id="mnConn">—</em></span></div><svg id="mnCn" class="mnchart" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg></section>
+		<canvas id="mnLd" class="lvc mnchart" aria-hidden="true"></canvas></section>
+	<section class="card mncard"><div class="mnhead"><b>连接数</b><span><em id="mnConn">—</em></span></div><canvas id="mnCn" class="lvc mnchart" aria-hidden="true"></canvas></section>
 	<p class="muted" id="mnNote" style="text-align:center;margin:4px 0 0">近 3 分钟</p>
 </section>
 <section class="page" id="p-ndiag">

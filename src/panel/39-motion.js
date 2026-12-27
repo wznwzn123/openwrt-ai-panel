@@ -458,15 +458,15 @@ function mxPre(el) {
 	if (MX.q.size >= 24) return;
 	MX.q.set(el, mxSnap(el));
 }
-/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）和空着的曲线是流光骨架（.skn）；
+/* 12/02 第一次打开不空白：标题、标签照常显示，只有还没读到的数字（写着「—」的）是流光骨架（.skn），曲线自己从底线画起（42-live.js）；
    读到以后骨架原地淡出、数字从下面 5 像素淡入，同一批每个隔 25 毫秒（照 design/motion-1202/ 演示）。读完还是「—」的（真的没有）去掉骨架照旧写「—」 */
 let sknN = 0, sknR = 0;
 function sknAdd(pg) {
 	let n = 0;
-	pg.querySelectorAll('b[id], span[id], em[id], svg[id]').forEach((e) => {
+	pg.querySelectorAll('b[id], span[id], em[id]').forEach((e) => {
 		if (e._skn || e.closest('.hidden, .lyhide, [hidden], .modal')) return;
 		const t = (D0T.get.call(e) || '').trim();
-		if (e.tagName.toLowerCase() === 'svg' ? e.childElementCount || !e.classList.contains('mchart') : e.childElementCount || t !== '—') return;
+		if (e.childElementCount || t !== '—') return;
 		e._skn = 1; e.classList.add('skn'); n++;
 	});
 	return n;
@@ -474,7 +474,7 @@ function sknAdd(pg) {
 function sknSet(el, v, d) {
 	d.set.call(el, v);
 	const t = (D0T.get.call(el) || '').trim();
-	if (el.tagName.toLowerCase() === 'svg' ? !el.childElementCount : !t || t === '—' || t === '…') return;
+	if (!t || t === '—' || t === '…') return;
 	sknEnd(el, true);
 }
 function sknEnd(el, fade) {
