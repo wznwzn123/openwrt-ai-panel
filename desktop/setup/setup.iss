@@ -164,13 +164,14 @@ begin
   P := TPanel.Create(F); P.Parent := C; P.BevelOuter := bvNone; P.ParentBackground := False; P.Color := Back; P.Caption := Tx; P.Font.Name := 'Microsoft YaHei UI'; P.Font.Size := 11; P.Font.Style := [fsBold]; P.Font.Color := Fore; P.Cursor := crHand; P.Tag := Res; Under[Res] := Result; P.OnClick := @Pick; P.SetBounds(ScaleX(X), ScaleY(100), ScaleX(W), ScaleY(40)); P.BringToFront;
   SetRgn(P.Handle, RoundRgn(0, 0, P.Width + 1, P.Height + 1, ScaleX(20), ScaleX(20)), True);
 end;
+// 一直在最前面：程序开着时再卸载，卡片会被它挡住，看起来像点了没反应（12/28 在 Windows Server 2022 上碰到）
 function Card(T, M: String; Ask: Boolean): Boolean;
 var F: TSetupForm; C: TPanel; L, D: TNewStaticText; B: TNewButton;
 begin
   F := CreateCustomForm(380, 158, False, False);
   try
     F.ClientWidth := ScaleX(380); F.ClientHeight := ScaleY(158);
-    F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
+    F.Caption := '{#N}'; F.Position := poScreenCenter; F.Color := clWhite; F.FormStyle := fsStayOnTop; C := TPanel.Create(F); C.Parent := F; C.Align := alClient; C.BevelOuter := bvNone; C.ParentBackground := False; C.Color := clWhite;
     L := TNewStaticText.Create(F); L.Parent := C; L.Font.Name := 'Microsoft YaHei UI'; L.Font.Size := 13; L.Font.Style := [fsBold]; L.Font.Color := $1C1511; L.Caption := T; L.Left := ScaleX(26); L.Top := ScaleY(24);
     D := TNewStaticText.Create(F); D.Parent := C; D.Font.Name := 'Microsoft YaHei UI'; D.Font.Size := 10; D.Font.Color := $80726B; D.Caption := M; D.Left := ScaleX(26); D.Top := ScaleY(56);
     if Ask then begin B := Btn(F, C, '取消', 26, 159, $F4F2F0, $1C1511, mrCancel); B.Cancel := True; F.ActiveControl := B; Btn(F, C, '卸载', 195, 159, $1500D7, clWhite, mrOk); end
