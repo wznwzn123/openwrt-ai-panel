@@ -1,28 +1,35 @@
 #!/bin/bash
-# 到点公开草稿（用户 12/26 定：7.1.1 要 2027 年 1 月 1 日 00:00 整发出）。release.yml 的「到点公开草稿」叫它，也能单独试
+# 到点转正式版（用户 12/26 定：7.1.1 要 2027 年 1 月 1 日 00:00 整发出；12/28 改成先发尝鲜版）。release.yml 的「到点转正式版」叫它，也能单独试
+# 草稿、尝鲜版（预发布）都行：草稿要是这个提交打的；尝鲜版可以是更早的提交打的（后面又加了补丁的提交），main 快进到现在这个提交
 # 用法：tools/golive.sh <版本标签> <V0 标签> <到点的时间，date 认的写法> <快进哪个分支> <提交号>
-#   只看草稿对不对、不等不公开：CHECK=1 tools/golive.sh …
-# 要求：GH_TOKEN、GH_REPO（GitHub Actions 里现成的）。草稿要先用「先存成草稿」做好
+#   只看对不对、不等不公开：CHECK=1 tools/golive.sh …
+# 要求：GH_TOKEN、GH_REPO（GitHub Actions 里现成的）。草稿或尝鲜版要先做好
 # 到点那一刻同时做三件：公开正式版（设成最新）、公开 V0、把分支快进到这个提交。哪件没成就重试，都成了再核对一遍；取消这次运行就不会发
 set -uo pipefail
-V=$1; H=$2; AT=$(date -d "$3" +%s) || exit 1; BR=$4; SHA=$5; R=$GH_REPO; NEED=${NEED:-router-panel.apk app-version.json SHA256SUMS SHA256SUMS.sig2}
+V=$1; H=$2; AT=$(date -d "$3" +%s) || exit 1; BR=$4; SHA=$5; R=$GH_REPO; NEED=${NEED:-router-panel.apk app-version.json SHA256SUMS SHA256SUMS.sig2 OpenWrt-AI-Panel-Setup.exe pc-version.json}
 say() { echo "$*"; }; note() { echo "::notice::$*"; }; die() { echo "::error::$*"; exit 1; }
 hm() { TZ=Asia/Taipei date -d "@${1%.*}" '+%-m 月 %-d 日 %H:%M:%S'; }
 tmp=$(mktemp -d)
-# 1. 草稿：每个标签只能有一份，要的文件都在、都传完了
+# 1. 草稿或尝鲜版：每个标签只能有一份，要的文件都在、都传完了
 find_draft() { # 标签 → 编号
 	gh api --paginate "repos/$R/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | [.id, .draft] | @tsv" > "$tmp/l" || return 1
 	local n; n=$(wc -l < "$tmp/l"); [ "$n" = 1 ] || { say "$1 找到 $n 份，应该正好 1 份"; return 1; }
 	awk '{print $1}' "$tmp/l"
 }
-ID=$(find_draft "$V") || die "$V 的草稿不对：$ID"
-HID=$(find_draft "$H") || die "$H 的草稿不对：$HID"
+ID=$(find_draft "$V") || die "$V 不对：$ID"
+HID=$(find_draft "$H") || die "$H 不对：$HID"
 check() { # 编号 要的文件…
 	local id=$1; shift
-	gh api "repos/$R/releases/$id" > "$tmp/r" || die "读不到草稿 $id"
-	[ "$(jq -r .target_commitish "$tmp/r")" = "$SHA" ] || die "$(jq -r .tag_name "$tmp/r") 的草稿不是从这个提交打的：草稿 $(jq -r .target_commitish "$tmp/r")，现在 $SHA"
-	for f in "$@"; do jq -e --arg f "$f" '.assets[] | select(.name == $f and .state == "uploaded" and .size > 0)' "$tmp/r" >/dev/null || die "$(jq -r .tag_name "$tmp/r") 的草稿里没有 $f"; done
-	say "$(jq -r '.tag_name + " 草稿好了，" + (.assets | length | tostring) + " 个文件：" + ([.assets[].name] | join(" "))' "$tmp/r")"
+	gh api "repos/$R/releases/$id" > "$tmp/r" || die "读不到 $id"
+	local t c st; t=$(jq -r .tag_name "$tmp/r"); c=$(jq -r .target_commitish "$tmp/r")
+	if [ "$c" != "$SHA" ]; then
+		[ "$(jq -r .draft "$tmp/r")" = false ] || die "$t 的草稿不是从这个提交打的：草稿 $c，现在 $SHA"
+		st=$(gh api "repos/$R/compare/$c...$SHA" --jq .status) || die "比不了 $t 和这个提交"
+		[ "$st" = ahead ] || die "$t 是从 $c 打的，不在现在这个分支里（$st）"
+		say "$t 是从 ${c:0:7} 打的，后面又有新的提交，$BR 快进到 ${SHA:0:7}"
+	fi
+	for f in "$@"; do jq -e --arg f "$f" '.assets[] | select(.name == $f and .state == "uploaded" and .size > 0)' "$tmp/r" >/dev/null || die "$t 里没有 $f"; done
+	say "$(jq -r '.tag_name + (if .draft then " 草稿" elif .prerelease then " 预发布" else " 正式版" end) + "，" + (.assets | length | tostring) + " 个文件：" + ([.assets[].name] | join(" "))' "$tmp/r")"
 }
 check "$ID" $NEED; check "$HID" ${HNEED:-hot.tar.gz SHA256SUMS SHA256SUMS.sig2}
 OLD=$(gh api "repos/$R/git/ref/heads/$BR" --jq .object.sha) || die "读不到分支 $BR"
@@ -40,7 +47,7 @@ off() { # GitHub 比这台机器快几秒：连着问，等它的秒数跳一下
 NOW=$(date +%s); LEFT=$((AT - NOW))
 [ "$LEFT" -gt 20700 ] && die "离 $(hm $AT) 还有 $((LEFT / 60)) 分钟，太早了：一次运行最多等 6 小时，到时间前 5 小时 45 分以内再开"
 [ "$LEFT" -lt -86400 ] && die "$(hm $AT) 已经过了一天以上，不自动发：要现在发，把时间改成现在"
-[ "${CHECK:-}" = 1 ] && { note "草稿检查通过，没有公开"; exit 0; }
+[ "${CHECK:-}" = 1 ] && { note "检查通过，没有改动"; exit 0; }
 note "等到台北时间 $(hm $AT) 公开 $V 和 $H，把 $BR 快进到 ${SHA:0:7}。在那以前取消这次运行就不会发"
 while :; do
 	LEFT=$((AT - $(date +%s))); [ "$LEFT" -le 90 ] && break
@@ -55,7 +62,7 @@ T_MS=$(awk -v a="$AT" -v o="$O" 'BEGIN { x = (o < -2) ? -o : 0; printf "%d", (a 
 # 没到时间绝不往下走（12/26 假版本试出来的：以前这里算错，直接往下走，提前 76 秒公开了）。golive_fire.py 里还会再看一次钟
 # 3. 到点
 B=0; python3 -u "$(dirname "$0")/golive_fire.py" "$T_MS" \
-	正式版 PATCH "/repos/$R/releases/$ID" '{"draft":false,"make_latest":"true"}' \
+	正式版 PATCH "/repos/$R/releases/$ID" '{"draft":false,"prerelease":false,"make_latest":"true"}' \
 	V0 PATCH "/repos/$R/releases/$HID" '{"draft":false,"prerelease":true,"make_latest":"false"}' \
 	"$BR" PATCH "/repos/$R/git/refs/heads/$BR" "{\"sha\":\"$SHA\",\"force\":false}" || B=1
 [ "$(date +%s)" -ge "$AT" ] || die "钟不对：还没到时间就跑完了"
@@ -66,10 +73,11 @@ done
 for x in "$ID" "$HID"; do
 	gh api "repos/$R/releases/$x" > "$tmp/r" || { B=1; continue; }
 	P=$(jq -r .published_at "$tmp/r"); D=$(($(date -d "$P" +%s) - AT)); [ "$(jq -r .draft "$tmp/r")" = false ] || B=1
+	[ "$x" != "$ID" ] || [ "$(jq -r .prerelease "$tmp/r")" = false ] || { B=1; say "$V 还是预发布"; }
 	note "$(jq -r .tag_name "$tmp/r") 发布时间 $(hm "$(date -d "$P" +%s)")，差 $D 秒"
 done
 M=$(gh api "repos/$R/git/ref/heads/$BR" --jq .object.sha); [ "$M" = "$SHA" ] || { B=1; say "$BR 没到 $SHA"; }
 [ "$L" = "$V" ] || { B=1; say "最新正式版显示的是 $L"; }
 rm -rf "${tmp:?}"
 [ $B = 0 ] || die "没全部成功，看上面哪一步没成。重新运行这个任务会接着做"
-note "都公开了：$V、$H，$BR 在 ${SHA:0:7}"
+note "$V 是正式版了，$BR 在 ${SHA:0:7}"

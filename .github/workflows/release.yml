@@ -1,5 +1,5 @@
 # 发布新版本：在 GitHub 网页的 Actions → 「发布新版本」→ Run workflow，填版本号（例如 v1.0.0）
-# 会自动打安装包（自建版、托管版的通用包和各个具体版本的包）并签名、打安卓 App，创建 Release 并上传
+# 会自动打安装包（自建版、托管版的通用包和各个具体版本的包）并签名、打电脑版和安卓 App，创建 Release 并上传
 # App 的代码这次没改的话，app-version.json 里写的是 App 上次改动的版本，App 不会弹更新；改了才提示。强不强制看更新说明（tools/app-version.sh，规则跟路由器一样：「最低版本：x.y.z【强制更新】」的 x.y.z 是这一版才强制）
 name: 发布新版本
 on:
@@ -10,16 +10,16 @@ on:
         required: true
         default: v1.0.0
       mode:
-        description: 怎么发。要整点发：先选「先存成草稿」，检查好以后再运行一次选「到点公开草稿」（到时间前 5 小时 45 分以内开；到点以前取消那次运行就不会发）
+        description: 怎么发。要整点发：先选「先存成草稿」（或者「现在发布」勾上尝鲜，先给尝鲜用户试），检查好以后再运行一次选「到点转正式版」（到时间前 5 小时 45 分以内开；到点以前取消那次运行就不会发）
         type: choice
-        options: [现在发布, 先存成草稿, 到点公开草稿]
+        options: [现在发布, 先存成草稿, 到点转正式版]
         default: 现在发布
       at:
-        description: 到点公开的时间（只有「到点公开草稿」用；不填就用 cloud/golive.js 里的，例如 2027-01-01T00:00:00+08:00）
+        description: 到点公开的时间（只有「到点转正式版」用；不填就用 cloud/golive.js 里的，例如 2027-01-01T00:00:00+08:00）
         required: false
         default: ''
       prerelease:
-        description: 先发给尝鲜用户（标成「预发布」；正式用户收不到，觉得没问题再在 GitHub 上把「预发布」去掉，就变成正式版）
+        description: 先发给尝鲜用户（标成「预发布」；正式用户收不到，没问题再运行一次选「到点转正式版」）
         type: boolean
         default: false
       drop_old_key:
@@ -31,8 +31,20 @@ permissions:
   id-token: write      # 安装包来源证明（GitHub 签发，说明是这个仓库的这次构建打出来的）
   attestations: write
 jobs:
+  # 7.1.1 起：电脑版（Windows）。打包的那台机器碰不到签名的密钥，说明在 pc.yml；没打成就不往下发
+  pc:
+    if: ${{ inputs.mode != '到点转正式版' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pc.yml
+    with:
+      version: ${{ inputs.version }}
+      release: true
+    secrets:
+      PC_SIGN_KEY: ${{ secrets.PC_SIGN_KEY }}
   release:
-    if: ${{ inputs.mode != '到点公开草稿' }}
+    needs: pc
+    if: ${{ inputs.mode != '到点转正式版' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -78,12 +90,26 @@ jobs:
           if [ -n "$RELEASE_SIGN_KEY" ]; then node tools/sign.mjs --old dist/SHA256SUMS
           elif [ "$DROP_OLD" = true ]; then echo "::notice::按选择不再用旧密钥签名：6.0 以前的老路由器没法一键更新了，只能用安装命令手动升级"
           else echo "::error::没有旧密钥 RELEASE_SIGN_KEY：v5.2.1–5.2.3 的路由器会验签失败、升不上来，已停止发布。把旧密钥加回仓库设置再发；确定不再管老路由器的话，发布时勾上「不再给 6.0 以前的老路由器签名」"; exit 1; fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pc
+          path: pc-dist
+      # 放进发布以前再核对一遍签名、大小、SHA-256；SHA-256 写在发布说明最后（常见问题里说了能核对）
+      - name: 核对电脑版
+        env:
+          PUB: ${{ needs.pc.outputs.pub }}
+        run: |
+          S=$(node desktop/setup/sign.mjs --check "$PUB" pc-dist/pc-version.json pc-dist/OpenWrt-AI-Panel-Setup.exe)
+          cp pc-dist/pc-version.json pc-dist/OpenWrt-AI-Panel-Setup.exe dist/
+          { cat tools/release-notes.md; printf '\n\n## 电脑版安装包的校验值\n\n`OpenWrt-AI-Panel-Setup.exe` 的 SHA-256：\n\n```\n%s\n```\n' "$S"; } > "$RUNNER_TEMP/notes.md"
       # 来源证明：任何人都能用 gh attestation verify 查安装包是不是这个仓库的 GitHub Actions 打出来的；出错也不影响发布
       - name: 安装包来源证明
         continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'dist/*.tar.gz'
+          subject-path: |
+            dist/*.tar.gz
+            dist/OpenWrt-AI-Panel-Setup.exe
       - name: App 版本（App 没改就不让 App 弹更新）
         env:
           VERSION: ${{ inputs.version }}
@@ -102,11 +128,11 @@ jobs:
             [ "$PRE" = true ] && { echo "::error::存草稿时不要勾「先发给尝鲜用户」"; exit 1; }
             tools/draft-clean.sh "$VERSION" "hot-${VERSION#v}-0"
           fi
-          gh release create "$VERSION" dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig* dist/app-version.json \
+          gh release create "$VERSION" dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig* dist/app-version.json dist/OpenWrt-AI-Panel-Setup.exe dist/pc-version.json \
             --target "$GITHUB_SHA" \
             $([ "$PRE" = true ] && echo --prerelease) $([ "$DRAFT" = true ] && echo --draft) \
-            --title "$VERSION：托管版 + 自建版 + 安卓 App" \
-            --notes-file tools/release-notes.md
+            --title "$VERSION：托管版 + 自建版 + 安卓 App + 电脑版" \
+            --notes-file "$RUNNER_TEMP/notes.md"
       # 6.0.1 起每个版本带一个 V0（正式版原样的热补丁，预发布 hot-版本-0）：后台「全部退回」「按台退回」能一直退回原样（用户 11/28）
       - name: 发 V0（正式版原样，退回补丁用）
         continue-on-error: true   # 没发成也不挡安卓 App 和正式版（以后手动用「发热补丁」补发编号 0）
@@ -154,15 +180,15 @@ jobs:
       version: ${{ inputs.version }}
       release: true
     secrets: inherit
-  # 第 41 项（用户 12/26 定，1 月 1 日 00:00 整）：等到时间那一刻，公开草稿、把 main 快进到这个分支。说明在 tools/golive.sh
+  # 第 41 项（用户 12/26 定，1 月 1 日 00:00 整）：等到时间那一刻，把草稿或者尝鲜版（预发布）变成正式版、把 main 快进到这个分支。说明在 tools/golive.sh
   # 不用定时任务（schedule）：GitHub 的定时会晚几分钟到几十分钟
   golive:
-    if: ${{ inputs.mode == '到点公开草稿' }}
+    if: ${{ inputs.mode == '到点转正式版' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: 等到时间，公开草稿
+      - name: 等到时间，转正式版
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
