@@ -17,9 +17,9 @@ if (!LK0) { fs.mkdirSync('/etc/claude-mcp', { recursive: true }); fs.writeFileSy
 const LK = fs.readFileSync(LKF, 'utf8').trim();
 const SUDO = 's'.repeat(24), SUDOF = '/tmp/cmcp_sudo.json', SUDO0 = fs.existsSync(SUDOF) ? fs.readFileSync(SUDOF) : null;
 fs.writeFileSync(SUDOF, JSON.stringify({ [SUDO]: { exp: Math.floor(Date.now() / 1000) + 600, dev: '', kind: 'local' } }));
-const cgi = (method, params, pi, dev) => new Promise((z) => {
+const cgi = (method, params, pi, dev, ua) => new Promise((z) => {
 	const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'panel/' + method, params: params || {}, client: 'panel', dev: dev || 'local.' + LK });
-	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, CLAUDE_MCP_CONF: E + '/config.json', PATH_INFO: pi || '/tok' + 'd'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
+	const p = spawn('sh', ['-c', UC + ' ' + JSON.stringify(path.resolve('../src/www/cgi-bin/mcp'))], { env: { ...process.env, ...(ua ? { HTTP_USER_AGENT: ua } : {}), CLAUDE_MCP_CONF: E + '/config.json', PATH_INFO: pi || '/tok' + 'd'.repeat(30), REQUEST_METHOD: 'POST', CONTENT_LENGTH: String(Buffer.byteLength(body)) } });
 	let out = ''; p.stdout.on('data', (x) => (out += x)); p.on('close', () => { const i = out.indexOf('\r\n\r\n'); let j = null; try { j = JSON.parse(out.slice(i + 4)); } catch (e) {} z(j || { raw: out }); });
 	p.stdin.end(body);
 });
@@ -55,6 +55,8 @@ try {
 	const wl = Object.values(JSON.parse(fs.readFileSync(E + '/widget.json', 'utf8')));
 	ok('同一台手机点 6 次只留 1 把，没有「最多 5 个」', ks.every(Boolean) && wl.length === 1 && wl[0].dev === PH, JSON.stringify([ks, wl]));
 	ok('换掉的旧钥匙失效，最新的能用', /小组件已失效/.test(err(await cgi('widget', { k: ks[0] }, '/widget'))) && (await cgi('widget', { k: ks[5] }, '/widget')).result?.name != null);
+	// 电脑版（7.1.1）：鼠标停在托盘图标上看网速用的，名字写「托盘网速」（用户 12/28 定）；手机的照旧
+	{ const pk = (await cgi('widget_new', {}, null, PH + '.' + PS, 'Mozilla/5.0 (Windows NT 10.0) Edg/140 RouterPanelPC/7.1.1')).result?.k, L = (await cgi('device_list', { sudo: SUDO }, null, PH + '.' + PS)).result?.list || [], w = L.find((x) => x.kind === 'widget'); ok('电脑版那把写「托盘网速」，也只能看网速', w && w.name === '托盘网速（小米 14）' && (await cgi('widget', { k: pk }, '/widget')).result?.name != null, JSON.stringify(w)); }
 	const wsrc = fs.readFileSync('../src/mcp/47-widget.uc', 'utf8');
 	ok('别的手机加起来还是最多 5 个', /mine >= 5/.test(wsrc));
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');

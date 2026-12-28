@@ -15,6 +15,7 @@ P.widget_new = function(a) {
 	let id = rand_str(8), s = rand_str(32);
 	if (!id || !s) die('生成钥匙失败 请重试');
 	d[id] = { s, name: substr(DEV?.name ?? '手机', 0, 40), at: time(), uid: DEV?.uid ?? '', dev: DEV_ID ?? '' };
+	if (match(getenv('HTTP_USER_AGENT') || '', /RouterPanelPC\//)) d[id].pc = 1; // 7.1.1 电脑版：鼠标停在托盘图标上看网速用的，名字写「托盘网速」（用户 12/28）
 	cmcp_writej(WD_F, d);
 	return { k: id + '.' + s, name: wd_name() };
 };
@@ -34,7 +35,7 @@ P.widget = function(a) {
 const WD_LIST0 = P.device_list, WD_RM0 = P.device_remove;
 P.device_list = function(a) {
 	let r = WD_LIST0(a), d = wd_read(), sn = seen_read();
-	for (let id in d) if (ROLE != 'sub' || (DEV?.uid && d[id].uid == DEV.uid)) push(r.list, { id: 'w:' + id, name: '桌面小组件（' + d[id].name + '）', at: d[id].at, seen: sn['w:' + id] ?? null, kind: 'widget' });
+	for (let id in d) if (ROLE != 'sub' || (DEV?.uid && d[id].uid == DEV.uid)) push(r.list, { id: 'w:' + id, name: (d[id].pc ? '托盘网速（' : '桌面小组件（') + d[id].name + '）', at: d[id].at, seen: sn['w:' + id] ?? null, kind: 'widget' });
 	return r;
 };
 P.device_remove = function(a) {
