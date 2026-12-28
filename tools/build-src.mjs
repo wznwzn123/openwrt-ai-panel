@@ -46,9 +46,10 @@ for (const j of jobs) {
 }
 // かぐや 自己的资料库：官网常见问题（cloud/faq-default.js）+ 每条别的问法（tools/kb-say.txt）→ 面板里的 kb.json，断网也能查
 {
-	const { FAQ_DEFAULT } = await import(path.join(root, 'cloud/faq-default.js')), say = {};
+	const { FAQ_DEFAULT: FAQ0 } = await import(path.join(root, 'cloud/faq-default.js')), { PC_ON } = await import(path.join(root, 'cloud/golive.js')), say = {};
+	const FAQ_DEFAULT = PC_ON ? FAQ0 : FAQ0.filter((x) => !/^pc-/.test(x.id)).map((x) => (x.id === 'login-app' ? { ...x, a: x.a.replace('电脑用 [Windows 电脑版](/pc)。', '') } : x)); // 电脑版的入口关着时，她也不提
 	for (const l of fs.readFileSync(path.join(root, 'tools/kb-say.txt'), 'utf8').split('\n')) { const m = /^([a-z0-9-]+):\s*(.+)$/.exec(l); if (m) say[m[1]] = m[2].split('|').map((x) => x.trim()).filter(Boolean); }
-	const ids = new Set(FAQ_DEFAULT.map((x) => x.id)), lost = Object.keys(say).filter((k) => !ids.has(k)), none = FAQ_DEFAULT.filter((x) => !say[x.id]).map((x) => x.id);
+	const ids = new Set(FAQ_DEFAULT.map((x) => x.id)), lost = Object.keys(say).filter((k) => !ids.has(k) && (PC_ON || !/^pc-/.test(k))), none = FAQ_DEFAULT.filter((x) => !say[x.id]).map((x) => x.id);
 	if (lost.length) { console.error('✗ tools/kb-say.txt 里这几条常见问题没有了：' + lost.join('、')); bad++; }
 	if (none.length) { console.error('✗ 这几条常见问题还没写别的问法（tools/kb-say.txt）：' + none.join('、')); bad++; }
 	// 上网知识（tools/kb-net.txt）：只在面板里，标 n: 1，官网改过的那份换进来时留着

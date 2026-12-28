@@ -37,6 +37,7 @@ for (const [when, t] of [['零点前 1 毫秒', T0 - 1], ['零点整', T0]]) {
 		ok(when + ' ' + p, x.st === 200 && x.t === w, x.t.length + ' ' + w.length); ok(when + ' ' + p + ' 脚本放行的对得上', sum(x.h).startsWith(c));
 		for (const m of new Set([...x.t.matchAll(/\/img\/([a-z0-9_-]+\.webp)/g)].map((y) => y[1]))) { const im = await get('/img/' + m); ok(when + ' ' + p + ' 图 ' + m, im.st === 200); }
 	}
+	for (const p of ['/pc', '/en/pc']) ok(when + ' 电脑版页面 ' + p + (old ? ' 当没有' : ' 能打开'), (await get(p)).st === (old ? 404 : 200)); ok(when + ' 首页和页脚提没提电脑版', (await get('/')).t.includes('href="/pc"') === !old && (await get('/privacy')).t.includes('电脑版（7.1.1 起）') === !old);
 	ok(when + ' 首页有没有かぐや', (await get('/')).t.includes('かぐや') === !old);
 	for (const p of ['/', '/help', '/privacy', '/security', '/en/', '/en/privacy']) if (old) ok(when + ' ' + p + ' 不提 7.1.1', !(await get(p)).t.includes('7.1.1'));
 	const f = await js('/api/help'), e = await js('/api/help?lang=en');
