@@ -299,5 +299,6 @@ $('p-aic').addEventListener('click', (e) => {
 	const b = e.target.closest('[data-ky]'), s = e.target.closest('[data-kys]');
 	if (s) return s.dataset.kys === 'help' ? kyHelp(kyRow()) : void kySet();
 	if (!b) return; const f = KY.fn[b.dataset.ky]; if (!f) return;
-	const r = f(); if (r && r.then && b.closest('.kycd,.kych,.kytodo')) { b.disabled = true; r.catch(handleErr).then(() => { if (b.isConnected && !b.closest('.off')) b.disabled = false; }); } else if (r && r.catch) r.catch(handleErr);
+	const r = f(); if (b.dataset.q) Promise.resolve(r).catch(() => {}).then(kiAsk); // 点了等于说这一句：第一次也要问「帮助改进」
+	if (r && r.then && b.closest('.kycd,.kych,.kytodo')) { b.disabled = true; r.catch(handleErr).then(() => { if (b.isConnected && !b.closest('.off')) b.disabled = false; }); } else if (r && r.catch) r.catch(handleErr);
 });
