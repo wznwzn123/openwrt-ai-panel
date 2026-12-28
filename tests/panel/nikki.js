@@ -73,7 +73,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		ok('订阅页排版' + T, !(await lay(page, '#nsBody')).length, (await lay(page, '#nsBody')).join('；'));
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-${tag}.png`), fullPage: true });
 		// 加订阅
-		await page.click('#nsBody [data-add]'); await W(500);
+		await page.click('#ltR .ltx.on [data-add]'); await W(500);
 		await page.screenshot({ path: path.join(SHOT, `nk-sub-add-${tag}.png`) });
 		ok('加订阅的表单排版' + T, !(await lay(page, '#nsBody')).length, (await lay(page, '#nsBody')).join('；'));
 		await page.fill('.modal [data-n]', '新机场'); await page.fill('.modal [data-u]', 'https://new.example.com/s?token=1'); await page.selectOption('.modal [data-a]', 'mihomo');
@@ -125,7 +125,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		await modalBtn(page, '切换并重启'); await W(1000);
 		ok('换成配置文件' + T, calls('nk_use').some((c) => c.p.kind === 'file' && c.p.id === 'my.yaml'));
 		// 新建
-		await page.click('#ncBody [data-new]'); await W(500);
+		await page.click('#ltR .ltx.on [data-new]'); await W(500);
 		await page.fill('.modal [data-n]', 'new'); await page.fill('.modal [data-t]', 'mode: rule\n'); await modalBtn(page, '保存'); await W(1000);
 		ok('新建配置文件：自动补 .yaml' + T, calls('file_save').some((c) => c.p.kind === 'nk_profile' && c.p.name === 'new.yaml'));
 		// 订阅的配置：只能看，能另存
@@ -154,7 +154,7 @@ const modalBtn = async (page, re) => { const b = page.locator('.modal button', {
 		ok('生效规则照样能看' + T, calls('rules').length > 0 && /条/.test(await page.textContent('#ruBody')));
 		// 不走代理
 		await page.goto('http://localhost:8202/panel/?p=black'); await W(1500);
-		ok('不走代理：用 Nikki 时直接是「已启用」，没有「启用」那一步' + T, /已启用/.test(await page.textContent('#blBody')) && !(await page.locator('#blBody [data-setup]').count()));
+		ok('不走代理：用 Nikki 时直接是「已启用」，没有「启用」那一步' + T, /已启用/.test(await page.textContent('#ltR .ltx.on')) && !(await page.locator('#blBody [data-setup]').count()));
 		await page.screenshot({ path: path.join(SHOT, `nk-black-${tag}.png`), fullPage: true });
 		await ctx.close();
 	}

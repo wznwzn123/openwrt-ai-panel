@@ -88,12 +88,12 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		await page.goto('http://localhost:8181/panel/'); await W(2000);
 		// 第 76 项：顶栏不再放头像，手机上从菜单（侧边栏）进我的主页
 		const btn = '#sideMe', openMe = async (pg) => { if (w < 900) { await pg.click('#menuBtn'); await W(500); } await pg.click(btn); };
+		ok('顶栏不重叠、不超出' + T, (await topLay(page)) === '', await topLay(page));
 		ok('顶栏没有头像按钮' + T, (await page.locator('#meBtn').count()) === 0);
 		if (w < 900) { await page.click('#menuBtn'); await W(500); }
 		ok('托管版：侧边栏显示我的头像按钮' + T, await page.isVisible(btn));
 		ok('头像是官网账号的头像（图片）' + T, /data:image\/png/.test(await page.evaluate((s) => getComputedStyle(document.querySelector(s + ' .av')).backgroundImage, btn)));
 		if (w >= 900) ok('侧边栏显示名字' + T, (await page.textContent('#sideMeName')) === '小明');
-		ok('顶栏不重叠、不超出' + T, (await topLay(page)) === '', await topLay(page));
 		const c0 = calls.length;
 		await page.click(btn); await W(1500);
 		const t = await page.textContent('#meBox');

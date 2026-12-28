@@ -37,7 +37,7 @@ async function scene(browser, opt) {
 		return route.abort('connectionfailed');
 	});
 	await page.goto(ORIGIN + '/panel/?p=home'); await page.waitForTimeout(opt.wait || 9000);
-	const titleW = await page.evaluate(() => (() => { const e = document.getElementById('topSub'); return e.scrollWidth > e.clientWidth + 1 ? 0 : e.getBoundingClientRect().width; })()).catch(() => 0);
+	const titleW = await page.evaluate(() => (() => { const e = document.getElementById('ltT'); return e.scrollWidth > e.clientWidth + 1 ? 0 : e.getBoundingClientRect().width; })()).catch(() => 0);
 	const out = { titleW, st, cnt: JSON.stringify(st), desc: await page.textContent('#hDesc').catch(() => ''), status: await page.textContent('#statusText').catch(() => ''), toast: await page.textContent('#toast').catch(() => '') };
 	await page.screenshot({ path: path.join(__dirname, 'shots', 'relay-' + opt.tag + '.png') });
 	await ctx.close();
