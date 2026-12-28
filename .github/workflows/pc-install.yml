@@ -41,6 +41,7 @@ jobs:
       - name: 看看这台机器
         timeout-minutes: 4
         run: |
+          Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3   # Windows 11 第一次登录会弹占满全屏的「选择隐私设置」
           New-Item -Force -ItemType Directory shots, ..\out | Out-Null; "$(Get-Date -Format HH:mm:ss) 会话 $((Get-Process -Id $PID).SessionId) 可交互 $([Environment]::UserInteractive) $env:PROCESSOR_ARCHITECTURE node $(node -v) dotnet $(dotnet --version)" | Tee-Object shots\0.txt
           query user 2>&1 | Out-String | Tee-Object -Append shots\0.txt; Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | Out-String | Tee-Object -Append shots\0.txt
           dotnet build win/win.csproj -c Release -v q 2>&1 | Select-Object -Last 3 | Tee-Object -Append shots\0.txt
@@ -58,9 +59,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: 'shots-${{ matrix.os }}-1', path: desktop/test/shots, retention-days: 1 }
-      - name: 杀毒、双击装、看第一页
+      - name: 双击装、看第一页（不带杀毒）
         if: always()
-        timeout-minutes: 10
+        timeout-minutes: 8
+        env: { NOAV: 1 }
         run: node win\t12.mjs *>&1 | Tee-Object shots\t12.txt; exit $LASTEXITCODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -74,6 +76,13 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: 'shots-${{ matrix.os }}-3', path: desktop/test/shots, retention-days: 1 }
+      - name: 杀毒
+        if: always()
+        timeout-minutes: 10
+        run: node win\t12.mjs *>&1 | Tee-Object shots\t12-av.txt; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}-4', path: desktop/test/shots, retention-days: 1 }
   collect:
     needs: install
     if: always()
