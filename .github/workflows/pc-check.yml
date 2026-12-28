@@ -3,7 +3,7 @@ name: 电脑版自检
 on:
   push:
     branches: [v7-pc]
-    paths: ['desktop/**', '.github/workflows/pc-check.yml', 'android/app/src/main/assets/home.html']
+    paths: ['desktop/**', '!desktop/test/win/t12.mjs', '.github/workflows/pc-check.yml', 'android/app/src/main/assets/home.html']
 permissions:
   contents: write
 concurrency: { group: pc-check, cancel-in-progress: true }
