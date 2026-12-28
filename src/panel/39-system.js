@@ -859,7 +859,8 @@ function renderWd(err) {
 
 /* ---------- 手机通知（Web Push） ---------- */
 const PUSH = { st: null, at: 0 };
-const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// 电脑版跟安卓 App 一样不收浏览器推送（用户 12/28：不做右下角弹通知），用微信和群机器人
+const pushOk = () => !IN_PC && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function cloudPush(b) {
 	await cinfoReady();
 	const r = await fetch(cloudURL('push'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: cloudKey(), ...b }), cache: 'no-store' });
