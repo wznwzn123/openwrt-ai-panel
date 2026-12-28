@@ -13,8 +13,12 @@ namespace RouterPanel {
 
 	sealed class BarBtn {
 		public Ic Icon; public string Tip, Text; // 有 Text 的是右边的小药丸（更新）
-		public Action Click; public bool On = true, Caption;
-		public Rectangle R; public readonly Tween Hover = new Tween(), Press = new Tween();
+		public Action Click; public bool Caption; bool on = true;
+		// 出来：等旧名字先淡掉（SetTitle 的前 40%）再淡入、往右滑一点；没了：马上淡掉（用户 12/28）
+		public bool On { get => on; set { if (on == value) return; on = value; Vis.Run(on ? 1 : 0, on ? 250 : 90, on ? Late : (Func<float, float>)null); } }
+		static readonly Func<float, float> Late = t => t < .4f ? 0 : Tween.Out((t - .4f) / .6f);
+		public Rectangle R, D; // R 点得到的地方；D 画在哪（关掉以后 R 空了，淡出时还照 D 画）
+		public readonly Tween Hover = new Tween(), Press = new Tween(), Vis = new Tween();
 	}
 
 	class FrameForm : Form {
@@ -24,7 +28,7 @@ namespace RouterPanel {
 		readonly ToolTip tip = new ToolTip { InitialDelay = 500, ReshowDelay = 100 };
 		BarBtn hot, down; bool ncTrack, active = true;
 		Color barFrom, barTo; readonly Tween barMix = new Tween(); // 顶栏颜色跟着网页，换的时候平滑过去
-		string title = "", oldTitle = ""; readonly Tween titleMix = new Tween(); Image logo; bool showLogo;
+		string title = "", oldTitle = ""; readonly Tween titleMix = new Tween(), titleX = new Tween(); float oldX; Image logo; bool showLogo, oldLogo;
 
 		public FrameForm() {
 			SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -33,7 +37,7 @@ namespace RouterPanel {
 			Btns.Add(new BarBtn { Icon = Ic.Min, Tip = "最小化", Caption = true, Click = () => ShowWindow(Handle, 6) });
 			Btns.Add(new BarBtn { Icon = Ic.Max, Tip = "最大化", Caption = true, Click = ToggleMax });
 			Btns.Add(new BarBtn { Icon = Ic.Close, Tip = "关闭", Caption = true, Click = () => Close() });
-			tick.Tick += (s, e) => { bool go = barMix.Step() | titleMix.Step(); foreach (var b in Btns) go |= b.Hover.Step() | b.Press.Step(); if (go) Invalidate(Bar); else tick.Stop(); };
+			tick.Tick += (s, e) => { bool go = barMix.Step() | titleMix.Step(); go |= titleX.Step(); foreach (var b in Btns) go |= b.Hover.Step() | b.Press.Step() | b.Vis.Step(); if (go) Invalidate(Bar); else tick.Stop(); };
 		}
 		protected float K => DeviceDpi / 96f;
 		protected int S(float v) => (int)Math.Round(v * K);
@@ -46,7 +50,7 @@ namespace RouterPanel {
 		/* ---------- 名字和颜色 ---------- */
 		public void SetTitle(string t, bool withLogo) {
 			t = t ?? ""; Text = withLogo ? "OpenWrt AI Panel" : t + " - OpenWrt AI Panel"; if (t == title && withLogo == showLogo) return;
-			oldTitle = title; title = t; showLogo = withLogo; Place(); if (IsHandleCreated) { titleMix.Set(0); titleMix.Run(1, 250); Go(); }
+			oldTitle = title; oldLogo = showLogo; oldX = titleX.V; title = t; showLogo = withLogo; Place(); titleX.Set(titleX.To); if (IsHandleCreated) { titleMix.Set(0); titleMix.Run(1, 250); Go(); }
 		}
 		public Color BarColor => Theme.Mix(barFrom, barTo, barMix.V);
 		public void SetBar(Color c) {
@@ -61,7 +65,9 @@ namespace RouterPanel {
 			foreach (var b in Btns.Where(b => b.Caption).Reverse()) { b.R = new Rectangle(r - S(46), 0, S(46), h); r -= S(46); }
 			foreach (var b in Btns.Where(b => b.Text != null)) { if (!b.On) { b.R = Rectangle.Empty; continue; } using (var f = Theme.Font(S(12), true)) { int tw = TextRenderer.MeasureText(b.Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + S(24); r -= tw + S(8); b.R = new Rectangle(r, (h - S(24)) / 2, tw, S(24)); } }
 			foreach (var b in Btns.Where(b => !b.Caption && b.Text == null)) { if (!b.On) { b.R = Rectangle.Empty; continue; } b.R = new Rectangle(x, S(4), S(36), h - S(8)); x += S(38); }
-			var m = Btns.First(b => b.Icon == Ic.Max); m.Tip = Zoomed ? "还原" : "最大化";
+			var m = Btns.First(b => b.Icon == Ic.Max); m.Tip = Zoomed ? "还原" : "最大化"; foreach (var b in Btns) if (b.On) b.D = b.R;
+			float tx = Btns.Where(b => !b.Caption && b.Text == null && b.On).Select(b => b.R.Right).DefaultIfEmpty(S(6)).Max() + S(8); if (tx != titleX.To) { if (!IsHandleCreated || titleMix.V < .4f) titleX.Set(tx); else titleX.Run(tx, 200); } // 名字跟着按钮让开；名字也在换的时候直接放到新地方淡入
+			if (IsHandleCreated && Btns.Any(b => b.Vis.V != b.Vis.To)) Go();
 			Invalidate(Bar);
 		}
 		protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (IsHandleCreated && !IsIconic(Handle)) Place(); }
@@ -73,30 +79,30 @@ namespace RouterPanel {
 			using (var b = new SolidBrush(c)) g.FillRectangle(b, ClientRectangle);
 			g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 			var fg = Theme.Mix(Theme.Text(dk), c, active ? .18f : .5f);
-			float x = Btns.Where(b => !b.Caption && b.Text == null && b.On).Select(b => b.R.Right).DefaultIfEmpty(S(6)).Max() + S(8);
-			if (showLogo && logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, new RectangleF(x, (BarPx - S(18)) / 2f, S(18), S(18))); x += S(26); }
+			bool gone = titleMix.V < .4f && (oldTitle != "" || oldLogo); float tm = gone ? titleMix.V / .4f : titleMix.V >= 1 ? 1 : Math.Max(0, (titleMix.V - .4f) / .6f), x = gone ? oldX : titleX.V; // 旧的先淡掉，新的再出来；图标跟着名字一起
+			if ((gone ? oldLogo : showLogo) && logo != null) { float a = oldLogo == showLogo && oldX == titleX.V ? 1 : gone ? 1 - tm : tm; var r = new RectangleF(x, (BarPx - S(18)) / 2f, S(18), S(18)); g.InterpolationMode = InterpolationMode.HighQualityBicubic; if (a >= 1) g.DrawImage(logo, r); else if (a > 0) using (var ia = new System.Drawing.Imaging.ImageAttributes()) { ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = a }); g.DrawImage(logo, new[] { r.Location, new PointF(r.Right, r.Y), new PointF(r.X, r.Bottom) }, new RectangleF(0, 0, logo.Width, logo.Height), GraphicsUnit.Pixel, ia); } x += S(26); }
 			float right = Btns.Where(b => b.Caption || (b.Text != null && b.On)).Min(b => b.R.Left) - S(10);
-			if (titleMix.V < .4f && oldTitle != "") Title(g, oldTitle, x, right, Theme.Mix(fg, c, titleMix.V / .4f), -S(5) * titleMix.V / .4f, c);
-			else { var t = titleMix.V >= 1 ? 1 : (titleMix.V - .4f) / .6f; Title(g, title, x, right, Theme.Mix(c, fg, Math.Max(0, t)), S(5) * (1 - t), c); }
-			foreach (var b in Btns.Where(b => b.On)) Draw(g, b, c, fg, dk);
+			if (gone) Title(g, oldTitle, x, right, Theme.Mix(fg, c, tm), -S(5) * tm, c); else Title(g, title, x, right, Theme.Mix(c, fg, tm), S(5) * (1 - tm), c);
+			foreach (var b in Btns.Where(b => b.Vis.V > 0 && b.D.Width > 0)) Draw(g, b, c, fg, dk);
 		}
 		void Title(Graphics g, string t, float x, float right, Color c, float dy, Color bg) {
 			if (right - x < S(20)) return;
 			using (var f = Theme.Font(S(12.5f), true)) TextRenderer.DrawText(g, t, f, new Rectangle((int)x, (int)Math.Round(dy), (int)(right - x), BarPx), c, bg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
 		}
 		void Draw(Graphics g, BarBtn b, Color bg, Color fg, bool dk) {
+			float vis = b.Vis.V; var R = b.D; if (b.On && vis < 1 && b.Text == null) R.X -= (int)Math.Round(S(6) * (1 - vis)); fg = Theme.Mix(bg, fg, vis);
 			if (b.Text != null) {
-				var st0 = g.Save(); float s0 = 1 - .06f * b.Press.V, mx = b.R.X + b.R.Width / 2f, my = b.R.Y + b.R.Height / 2f; g.TranslateTransform(mx, my); g.ScaleTransform(s0, s0); g.TranslateTransform(-mx, -my);
-				var pc = Theme.Mix(Theme.Text(dk), bg, .14f * b.Hover.V); using (var p = Theme.Round(b.R, b.R.Height / 2f)) using (var br = new SolidBrush(pc)) g.FillPath(br, p); g.Restore(st0);
-				using (var f = Theme.Font(S(12), true)) TextRenderer.DrawText(g, b.Text, f, b.R, Theme.Card(dk), pc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine); return;
+				var st0 = g.Save(); float s0 = (1 - .06f * b.Press.V) * (.9f + .1f * vis), mx = R.X + R.Width / 2f, my = R.Y + R.Height / 2f; g.TranslateTransform(mx, my); g.ScaleTransform(s0, s0); g.TranslateTransform(-mx, -my);
+				var pc = Theme.Mix(bg, Theme.Mix(Theme.Text(dk), bg, .14f * b.Hover.V), vis); using (var p = Theme.Round(R, R.Height / 2f)) using (var br = new SolidBrush(pc)) g.FillPath(br, p); g.Restore(st0);
+				using (var f = Theme.Font(S(12), true)) TextRenderer.DrawText(g, b.Text, f, R, Theme.Mix(pc, Theme.Card(dk), vis), pc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine); return;
 			}
-			var v = b.Hover.V; bool close = b.Icon == Ic.Close;
+			var v = b.Hover.V * vis; bool close = b.Icon == Ic.Close;
 			if (v > 0) {
 				var hc = close ? Color.FromArgb((int)(255 * v), 0xd9, 0x2c, 0x20) : Color.FromArgb((int)((dk ? 30 : 20) * v + 12 * b.Press.V), dk ? Color.White : Color.Black);
-				using (var br = new SolidBrush(hc)) if (b.Caption) { g.SmoothingMode = SmoothingMode.None; g.FillRectangle(br, b.R); g.SmoothingMode = SmoothingMode.AntiAlias; } else using (var p = Theme.Round(b.R, S(8))) g.FillPath(br, p);
+				using (var br = new SolidBrush(hc)) if (b.Caption) { g.SmoothingMode = SmoothingMode.None; g.FillRectangle(br, R); g.SmoothingMode = SmoothingMode.AntiAlias; } else using (var p = Theme.Round(R, S(8))) g.FillPath(br, p);
 				if (close) fg = Theme.Mix(fg, Color.White, v);
 			}
-			float cx = b.R.X + b.R.Width / 2f, cy = b.R.Y + b.R.Height / 2f, k = K * (1 - .12f * b.Press.V);
+			float cx = R.X + R.Width / 2f, cy = R.Y + R.Height / 2f, k = K * (1 - .12f * b.Press.V);
 			var st = g.Save();
 			if (b.Caption) { // 系统那三个：细线，对准像素
 				float px = Math.Max(1f, (float)Math.Round(K)), o = px % 2 == 1 ? .5f : 0, n = (float)Math.Round(5 * K); cx = (float)Math.Floor(cx) + o; cy = (float)Math.Floor(cy) + o; g.PixelOffsetMode = PixelOffsetMode.None;
@@ -136,7 +142,7 @@ namespace RouterPanel {
 			base.OnHandleCreated(e);
 			var m = new MARGINS { T = 1 }; DwmExtendFrameIntoClientArea(Handle, ref m); // 留住阴影
 			Dwm(Handle, 20, Theme.IsDark(barTo) ? 1 : 0);
-			SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x27); Place(); // 让系统按没有标题栏重新算一次大小
+			SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x27); foreach (var b in Btns) b.Vis.Set(b.On ? 1 : 0); Place(); // 让系统按没有标题栏重新算一次大小
 		}
 		// 最大化、最小化以后还原：系统已经把大小放对了，WinForms 又按「有标题栏」算一遍再改一次，窗口就高出一截。这时它要改的一律不理
 		bool inPos;

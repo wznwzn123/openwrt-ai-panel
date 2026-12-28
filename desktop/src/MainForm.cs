@@ -17,7 +17,7 @@ namespace RouterPanel {
 		readonly BarBtn back, list, reload, pill; readonly Updater upd = new Updater(); bool updFailed;
 		WebView2 home, site; Task<WebView2> siteTask; bool homeReady, siteOn, plain = true, quitting, started; readonly List<object> wait = new List<object>();
 		readonly HashSet<string> temps = new HashSet<string>(); // 「已发现家里的路由器」点开的：只是打开，不记到列表里（用户 12/01）
-		readonly Dictionary<ulong, string> navs = new Dictionary<ulong, string>(); string failed; DateTime dlAt; bool told522;
+		readonly Dictionary<ulong, string> navs = new Dictionary<ulong, string>(); ulong nav; string failed; DateTime dlAt; bool told522;
 		readonly System.Windows.Forms.Timer barPoll = new System.Windows.Forms.Timer { Interval = 700 }, idle = new System.Windows.Forms.Timer { Interval = 300000 }, slide = new System.Windows.Forms.Timer { Interval = 12 }; readonly Tween pos = new Tween();
 
 		public MainForm(Store s, bool inTray, bool failed) {
@@ -123,7 +123,7 @@ namespace RouterPanel {
 		async Task<WebView2> MakeSite() {
 			var env = await Web.Env(); var v = NewView(); v.Visible = false; Controls.Add(v); site = v; v.SendToBack(); await v.EnsureCoreWebView2Async(env); var w = v.CoreWebView2;
 			Web.SetupSite(v, rules, ShowHome, Popup, null); w.ProcessFailed += Crashed;
-			w.NavigationStarting += (o, e) => { if (e.Cancel) return; navs[e.NavigationId] = e.Uri; if (!e.IsRedirected) told522 = false; };
+			w.NavigationStarting += (o, e) => { if (e.Cancel) return; nav = e.NavigationId; navs[nav] = e.Uri; if (!e.IsRedirected) told522 = false; };
 			w.NavigationCompleted += Done; w.DownloadStarting += (o, e) => dlAt = DateTime.UtcNow;
 			w.SourceChanged += (o, e) => Titles(); w.HistoryChanged += (o, e) => Titles();
 			w.WebResourceResponseReceived += (o, e) => { // 面板有缓存时页面打得开，是接口回 522（换成了本地版）：回第一页说清楚，一次打开只说一次
@@ -150,6 +150,7 @@ namespace RouterPanel {
 				var k = rules.PanelKey(url); if (k != null && e.IsSuccess && !temps.Contains(k)) { bool had = store.Routers.Any(r => r.Url == k); store.Remember(k); if (!had) Titles(); Tell(new { routers = store.RoutersJson() }); }
 				PollBar(); return;
 			}
+			Log.Write($"没打开 {e.WebErrorStatus} {st} 最后一次 {e.NavigationId == nav} 在面板 {siteOn}"); if (!siteOn || e.NavigationId != nav) return; // 人已经回第一页了，或者又点开了别的：上一次没打开不用说（12/28 机器忙时来回点抓到的）
 			if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled || (DateTime.UtcNow - dlAt).TotalSeconds < 2) return; // 自己停的、变成下载的
 			Fail(url, st == 522 || Rules.LanUrl(Rules.Parse(url)));
 		}
