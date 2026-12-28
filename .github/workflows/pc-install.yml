@@ -38,9 +38,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: upd, path: desktop/test/upd }
-      - name: 搭环境、跑
+      - name: 看看这台机器
+        timeout-minutes: 4
         run: |
-          New-Item -Force -ItemType Directory shots, ..\out | Out-Null; Copy-Item upd\7.2.0.exe ..\out\OpenWrt-AI-Panel-Setup.exe
+          New-Item -Force -ItemType Directory shots, ..\out | Out-Null; "$(Get-Date -Format HH:mm:ss) 会话 $((Get-Process -Id $PID).SessionId) 可交互 $([Environment]::UserInteractive) $env:PROCESSOR_ARCHITECTURE node $(node -v) dotnet $(dotnet --version)" | Tee-Object shots\0.txt
+          query user 2>&1 | Out-String | Tee-Object -Append shots\0.txt; Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | Out-String | Tee-Object -Append shots\0.txt
+          dotnet build win/win.csproj -c Release -v q 2>&1 | Select-Object -Last 3 | Tee-Object -Append shots\0.txt
+          $p = [System.Diagnostics.Process]::new(); $p.StartInfo.FileName = (Resolve-Path win\bin\Release\net472\win.exe).Path; $p.StartInfo.RedirectStandardInput = $p.StartInfo.RedirectStandardOutput = $true; $p.StartInfo.UseShellExecute = $false; [void]$p.Start()
+          foreach ($c in "wins`t0", "shot`t$((Resolve-Path shots).Path)\0.png", "res`t1440`t900") { $p.StandardInput.WriteLine($c); $r = $p.StandardOutput.ReadLineAsync(); $o = if ($r.Wait(20000)) { "$(Get-Date -Format HH:mm:ss) $($c.Split("`t")[0]) $($r.Result)" } else { "$(Get-Date -Format HH:mm:ss) $c 20 秒没回" }; $o | Tee-Object -Append shots\0.txt }; $p.Kill()
+      - name: 搭环境、跑
+        timeout-minutes: 26
+        env: { PC_T: 7 }
+        run: |
+          Copy-Item upd\7.2.0.exe ..\out\OpenWrt-AI-Panel-Setup.exe
           .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }
           Set-Content win\run.txt "t3`nt4`nt12"; node win\run.mjs; exit $LASTEXITCODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
