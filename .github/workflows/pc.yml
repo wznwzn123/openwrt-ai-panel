@@ -1,0 +1,122 @@
+# 电脑版（Windows）打包和签名。发布新版本时 release.yml 叫它；改了这个文件推到 v7-pc 时用临时钥匙试一遍（只在私有仓库）
+# 三台机器分开：① 用密钥算出公钥，看电脑版改没改 ② Windows 机器拿公钥打包，没有密钥 ③ 只签名、核对
+# 电脑版这次没改：把上一次发布里的两个文件原样带过来，装着的人不会白更新一次
+# 产物 pc：OpenWrt-AI-Panel-Setup.exe、pc-version.json。仓库密钥 PC_SIGN_KEY（40 个字符以上的随机字符串，不能换，换了装着旧版的收不到更新）
+name: 打包电脑版
+on:
+  push:
+    branches: [v7-pc]
+    paths: ['.github/workflows/pc.yml']
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      release:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      pub:
+        value: ${{ jobs.key.outputs.pub }}
+    secrets:
+      PC_SIGN_KEY:
+        required: false
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pub: ${{ steps.k.outputs.pub }}
+      build: ${{ steps.p.outputs.build }}
+      prev: ${{ steps.p.outputs.prev }}
+      ver: ${{ steps.p.outputs.ver }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0   # 要标签：看电脑版从上次发布到现在改没改
+      - name: 算公钥
+        id: k
+        env:
+          KEY: ${{ secrets.PC_SIGN_KEY }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ -z "$KEY" ]; then
+            [ "$RELEASE" = true ] && { echo "::error::没有仓库密钥 PC_SIGN_KEY，不能发布电脑版"; exit 1; }
+            echo "::warning::没有 PC_SIGN_KEY，用临时钥匙试打包，不能拿去发布"; KEY="test-only-$GITHUB_RUN_ID-$GITHUB_RUN_ID-$GITHUB_RUN_ID"
+          fi
+          PUB=$(PC_SIGN_KEY="$KEY" node desktop/setup/sign.mjs --pub)
+          HAD=$(tr -d '[:space:]' < desktop/update.pub)
+          if [ "$RELEASE" = true ] && [ -n "$HAD" ] && [ "$HAD" != "$PUB" ]; then echo "::error::PC_SIGN_KEY 跟以前的不一样（desktop/update.pub），装着旧版的人会收不到更新，已停止"; exit 1; fi
+          echo "pub=$PUB" >> "$GITHUB_OUTPUT"; echo "::notice::电脑版公钥 $PUB"
+      - name: 看电脑版改没改
+        id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version || 'v7.1.1' }}
+          PUB: ${{ steps.k.outputs.pub }}
+        run: bash desktop/setup/prev.sh
+  build:
+    needs: key
+    if: ${{ needs.key.outputs.build == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 打包（这台机器没有密钥）
+        shell: pwsh
+        env:
+          VER: ${{ needs.key.outputs.ver }}
+          HUB_URL: ${{ vars.HUB_URL || 'https://hub.test' }}
+          PUB: ${{ needs.key.outputs.pub }}
+        run: pwsh -NoProfile -File desktop\setup\build.ps1 $env:VER $env:HUB_URL.TrimEnd('/') 0 -UpdPub $env:PUB; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pc-raw
+          path: desktop/out/OpenWrt-AI-Panel-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  sign:
+    needs: [key, build]
+    if: ${{ !cancelled() && needs.key.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: ${{ needs.key.outputs.build == 'true' }}
+        with:
+          name: pc-raw
+          path: pc
+      - name: 签名
+        if: ${{ needs.key.outputs.build == 'true' }}
+        env:
+          KEY: ${{ secrets.PC_SIGN_KEY }}
+          VER: ${{ needs.key.outputs.ver }}
+        run: |
+          export PC_SIGN_KEY="${KEY:-test-only-$GITHUB_RUN_ID-$GITHUB_RUN_ID-$GITHUB_RUN_ID}"
+          E=pc/OpenWrt-AI-Panel-Setup.exe
+          node desktop/setup/sign.mjs "$VER" "$(stat -c %s $E)" "$(sha256sum $E | cut -d' ' -f1)" desktop/notes.md > pc/pc-version.json
+      - name: 沿用上一次的
+        if: ${{ needs.key.outputs.build != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREV: ${{ needs.key.outputs.prev }}
+        run: gh release download "$PREV" -p OpenWrt-AI-Panel-Setup.exe -p pc-version.json -D pc
+      - name: 核对
+        env:
+          PUB: ${{ needs.key.outputs.pub }}
+          VER: ${{ needs.key.outputs.ver }}
+        run: S=$(node desktop/setup/sign.mjs --check "$PUB" pc/pc-version.json pc/OpenWrt-AI-Panel-Setup.exe "$VER") && echo "::notice::电脑版 $VER SHA-256 $S"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pc
+          path: pc/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
