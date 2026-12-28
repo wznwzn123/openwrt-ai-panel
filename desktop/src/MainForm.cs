@@ -88,9 +88,6 @@ namespace RouterPanel {
 			switch (op) {
 				case "ready": homeReady = true; if (homeOn) Tell(M("show")); else { splash.Run(0, 160); if (Theme.Calm || !Visible) { splash.Set(0); Shown_(); } else fade.Start(); } foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); if (!polling) { polling = true; Later(updFailed ? 600000 : 15000, () => Poll().Forget()); } break;
 				case "open":
-#if PCTEST
-					Log.Write("自检 点开");
-#endif
 					Go_(url); break;
 				case "temp": { var u = Rules.Parse(url); if (Rules.LanUrl(u)) { temps.Add(Rules.Origin(u) + "/panel/"); Go_(url); } break; }
 				case "external": App.Browser(url); break;
