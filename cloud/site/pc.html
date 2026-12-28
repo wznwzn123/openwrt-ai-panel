@@ -9,6 +9,7 @@
 /* ---------- 电脑版（7.1.1，用户 12/28）：下载按钮 + 从下载到卸载 17 步，图都是在 Windows 上真截的 ---------- */
 .pc-hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: center; gap: clamp(28px, 4vw, 56px); }
 .pc-hero h1 { margin-top: 0; }
+.pc-beta { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 12px; border-radius: 999px; background: var(--p-surface); border: 1px solid var(--hair); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: 0; }
 .pc-get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
 .pc-get .btn { min-height: 48px; padding: 0 26px; font-size: 16px; }
 .pc-shot { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--hair), 0 24px 60px -28px rgb(0 0 0 / .35); }
@@ -41,7 +42,7 @@
   <div class="pg-hero pc-hero">
     <div class="wrap">
       <div>
-        <h1>电脑版</h1>
+        <h1>电脑版<!--BETA--><span class="pc-beta">测试版</span><!--/BETA--></h1>
         <p class="pg-sub">Windows 10 及以上 约 5 MB</p>
         <div class="pc-get"><a class="btn btn--primary" href="/app/pc-setup.exe" id="pcBtn">下载电脑版</a></div>
       </div>

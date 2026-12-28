@@ -10,7 +10,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, PC, PC_EN, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS, KYM } from './site.js';
 import { OLD } from './site-old.js';
-import { GO, isLive, goTtl, PC_ON } from './golive.js';
+import { GO, isLive, goTtl, PC_ON, betaCut } from './golive.js';
 import { installOps, chatApi, opsAdmin, isBot } from './ops.js';
 import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
@@ -2121,7 +2121,7 @@ export async function hubFetch(req, env) {
 		const ins = pg === ADMIN ? '' : ' https://static.cloudflareinsights.com', insc = pg === ADMIN ? '' : ' https://cloudflareinsights.com';
 		// 第 66 项：账号页和安全说明页（报告问题）要用人机验证时，放行 Cloudflare Turnstile 的脚本和验证框
 		const cap = capOn(env) && (pn === APP || pn === SECURITY), capS = cap ? ' https://challenges.cloudflare.com' : '', capF = cap ? "; frame-src https://challenges.cloudflare.com" : '';
-		return new Response(req.method === 'HEAD' ? null : pg, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'self' " + ((od ? OLD.CSP : CSP_SCRIPTS)[pk] || '') + ins + capS + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + (pg === ADMIN ? ' blob:' : '') + "; connect-src 'self'" + insc + capF + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/csp" } });
+		return new Response(req.method === 'HEAD' ? null : betaCut(pg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'self' " + ((od ? OLD.CSP : CSP_SCRIPTS)[pk] || '') + ins + capS + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + (pg === ADMIN ? ' blob:' : '') + "; connect-src 'self'" + insc + capF + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/csp" } });
 	}
 	return J({ error: 'not found' }, 404);
 }
@@ -2628,15 +2628,19 @@ async function routerVersion(env) {
 const PC_EXE = 'OpenWrt-AI-Panel-Setup.exe';
 async function pcInfo(env) {
 	return cached('pc-version-1', 1800, async () => {
-		let raw = null;
+		// 正式版里有就用正式版的；还没有（7.1.1 先发尝鲜版）就用正在测试的那一版（golive.js GO.ver）的，两个都没有才算没发布
+		let raw = null, beta = '';
 		try {
-			const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/pc-version.json', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
-			if (r.status === 404) return null;
-			if (r.ok) { const t = await r.text(); if (t.length < 65536) raw = JSON.parse(t); }
+			for (const t of ['', 'v' + GO.ver]) {
+				const r = await fetch('https://github.com/' + repoOf(env) + '/releases/' + (t ? 'download/' + t : 'latest/download') + '/pc-version.json', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
+				if (r.status === 404) { if (t) return null; continue; }
+				if (r.ok) { const x = await r.text(); if (x.length < 65536) { raw = JSON.parse(x); beta = t; } }
+				break;
+			}
 		} catch (e) {}
 		let v = ''; try { v = String(JSON.parse(raw.info).version || ''); } catch (e) {}
 		if (!/^\d+\.\d+\.\d+$/.test(v) || typeof raw.sig !== 'string') { try { return (await hubObj(env).meta('pcver')) || null; } catch (e) { return null; } } // GitHub 暂时连不上：用上一次查到的
-		const o = { version: v, info: raw.info, sig: raw.sig };
+		const o = { version: v, info: raw.info, sig: raw.sig, ...(beta ? { tag: beta } : {}) };
 		try { await hubObj(env).setMeta('pcver', o); } catch (e) {}
 		return o;
 	});
@@ -2648,7 +2652,8 @@ async function pcVersion(env) {
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
 }
 async function pcSetup(env) {
-	const H = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="' + PC_EXE + '"', 'cache-control': 'public, max-age=600', 'x-content-type-options': 'nosniff' }, gh = 'https://github.com/' + repoOf(env) + '/releases/', t = await latestTag(env);
+	const H = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="' + PC_EXE + '"', 'cache-control': 'public, max-age=600', 'x-content-type-options': 'nosniff' }, gh = 'https://github.com/' + repoOf(env) + '/releases/';
+	let v = null; try { v = await pcInfo(env); } catch (e) {} const t = (v && v.tag) || (await latestTag(env)); // 跟说明书是同一个发布里的，大小和 SHA-256 才对得上
 	const r = t ? await r2Dl(env, 'r/' + t + '/' + PC_EXE, gh + 'download/' + t + '/' + PC_EXE, H) : await ghPass(gh + 'latest/download/' + PC_EXE, H);
 	return r || J({ error: '还没有发布电脑版' }, 404);
 }
