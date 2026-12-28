@@ -11,7 +11,8 @@
 .pc-hero h1 { margin-top: 0; }
 .pc-get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
 .pc-get .btn { min-height: 48px; padding: 0 26px; font-size: 16px; }
-.pc-shot { display: block; width: 100%; height: auto; }
+.pc-shot { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--hair), 0 24px 60px -28px rgb(0 0 0 / .35); }
+.pc-nb { display: inline-block; }
 .pc-body { padding: clamp(48px, 7vw, 88px) 0 clamp(40px, 6vw, 72px); }
 .pc-body h2 { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
 .pc-steps { list-style: none; margin: clamp(28px, 4vw, 48px) 0 0; padding: 0; counter-reset: s; }
@@ -44,30 +45,30 @@
         <p class="pg-sub">Windows 10 及以上 约 5 MB</p>
         <div class="pc-get"><a class="btn btn--primary" href="/app/pc-setup.exe" id="pcBtn">下载电脑版</a></div>
       </div>
-      <img class="pc-shot" src="/*IMG:w-hero*/" width="1152" height="720" alt="电脑版打开面板首页">
+      <img class="pc-shot" src="/*IMG:w-hero*/" width="1087" height="754" alt="电脑版打开面板首页">
     </div>
   </div>
   <div class="pc-body" id="steps">
     <div class="wrap">
       <h2>安装步骤</h2>
       <ol class="pc-steps">
-        <li><div class="pc-t"><h3>点击「下载电脑版」</h3></div><figure class="pc-f"><img src="/*IMG:w-01*/" width="960" height="600" loading="lazy" alt="点击「下载电脑版」"></figure></li>
-        <li><div class="pc-t"><h3>浏览器提示「很少有人下载」时<br>点击「…」 再点击「保留」</h3></div><figure class="pc-f"><img src="/*IMG:w-02b*/" width="414" height="300" loading="lazy" alt="浏览器提示「很少有人下载」时 点击「…」 再点击「保留」"></figure></li>
-        <li><div class="pc-t"><h3>点击「删除」旁的箭头<br>再点击「仍然保留」</h3></div><figure class="pc-f"><img src="/*IMG:w-02d*/" width="414" height="300" loading="lazy" alt="点击「删除」旁的箭头 再点击「仍然保留」"></figure></li>
-        <li><div class="pc-t"><h3>点击「打开文件」</h3></div><figure class="pc-f"><img src="/*IMG:w-02*/" width="414" height="300" loading="lazy" alt="点击「打开文件」"></figure></li>
-        <li><div class="pc-t"><h3>出现「Windows 已保护你的电脑」时<br>点击「更多信息」</h3><p>安装包未购买微软认可的签名证书 首次安装会出现此提示</p></div><figure class="pc-f"><img src="/*IMG:w-03*/" width="960" height="600" loading="lazy" alt="出现「Windows 已保护你的电脑」时 点击「更多信息」"></figure></li>
-        <li><div class="pc-t"><h3>点击「仍要运行」</h3></div><figure class="pc-f"><img src="/*IMG:w-04*/" width="960" height="600" loading="lazy" alt="点击「仍要运行」"></figure></li>
-        <li><div class="pc-t"><h3>自动安装</h3></div><figure class="pc-f"><img src="/*IMG:w-05*/" width="292" height="121" loading="lazy" alt="自动安装"></figure></li>
-        <li><div class="pc-t"><h3>安装后自动打开<br>点击「登录官网账号」</h3></div><figure class="pc-f"><img src="/*IMG:w-06*/" width="743" height="521" loading="lazy" alt="安装后自动打开 点击「登录官网账号」"></figure></li>
-        <li><div class="pc-t"><h3>点击「登录或注册」</h3></div><figure class="pc-f"><img src="/*IMG:w-07*/" width="743" height="521" loading="lazy" alt="点击「登录或注册」"></figure></li>
-        <li><div class="pc-t"><h3>在浏览器中点击「允许」</h3></div><figure class="pc-f"><img src="/*IMG:w-08*/" width="960" height="600" loading="lazy" alt="在浏览器中点击「允许」"></figure></li>
-        <li><div class="pc-t"><h3>选择路由器<br>点击「打开面板」</h3></div><figure class="pc-f"><img src="/*IMG:w-09*/" width="743" height="521" loading="lazy" alt="选择路由器 点击「打开面板」"></figure></li>
-        <li><div class="pc-t"><h3>进入首页</h3></div><figure class="pc-f"><img src="/*IMG:w-10*/" width="743" height="521" loading="lazy" alt="进入首页"></figure></li>
-        <li><div class="pc-t"><h3>第一次关闭窗口时选择</h3></div><figure class="pc-f"><img src="/*IMG:w-11*/" width="743" height="521" loading="lazy" alt="第一次关闭窗口时选择"></figure></li>
-        <li><div class="pc-t"><h3>在右下角托盘中打开</h3></div><figure class="pc-f"><img src="/*IMG:w-12*/" width="219" height="173" loading="lazy" alt="在右下角托盘中打开"></figure></li>
-        <li><div class="pc-t"><h3>设置</h3></div><figure class="pc-f"><img src="/*IMG:w-13*/" width="743" height="521" loading="lazy" alt="设置"></figure></li>
-        <li><div class="pc-t"><h3>有新版本时<br>点击「立即更新」</h3></div><figure class="pc-f"><img src="/*IMG:w-14*/" width="743" height="521" loading="lazy" alt="有新版本时 点击「立即更新」"></figure></li>
-        <li><div class="pc-t"><h3>在 Windows「设置 › 应用」中卸载</h3></div><figure class="pc-f"><img src="/*IMG:w-15*/" width="960" height="600" loading="lazy" alt="在 Windows「设置 › 应用」中卸载"></figure></li>
+        <li><div class="pc-t"><h3>点击「下载电脑版」</h3></div><figure class="pc-f"><img src="/*IMG:w-01*/" width="1041" height="467" loading="lazy" alt="点击「下载电脑版」"></figure></li>
+        <li><div class="pc-t"><h3>浏览器提示「很少有人下载」时<br>点击「…」 再点击「保留」</h3></div><figure class="pc-f"><img src="/*IMG:w-02b*/" width="414" height="333" loading="lazy" alt="浏览器提示「很少有人下载」时 点击「…」 再点击「保留」"></figure></li>
+        <li><div class="pc-t"><h3>点击「删除」旁的箭头<br>再点击「仍然保留」</h3></div><figure class="pc-f"><img src="/*IMG:w-02d*/" width="414" height="507" loading="lazy" alt="点击「删除」旁的箭头 再点击「仍然保留」"></figure></li>
+        <li><div class="pc-t"><h3>点击「打开文件」</h3></div><figure class="pc-f"><img src="/*IMG:w-02*/" width="414" height="220" loading="lazy" alt="点击「打开文件」"></figure></li>
+        <li><div class="pc-t"><h3>出现<span class="pc-nb">「Windows 已保护你的电脑」时</span><br>点击「更多信息」</h3><p>安装包未购买微软认可的签名证书 首次安装会出现此提示</p></div><figure class="pc-f"><img src="/*IMG:w-03*/" width="532" height="497" loading="lazy" alt="出现「Windows 已保护你的电脑」时 点击「更多信息」"></figure></li>
+        <li><div class="pc-t"><h3>点击「仍要运行」</h3></div><figure class="pc-f"><img src="/*IMG:w-04*/" width="532" height="497" loading="lazy" alt="点击「仍要运行」"></figure></li>
+        <li><div class="pc-t"><h3>自动安装</h3></div><figure class="pc-f"><img src="/*IMG:w-05*/" width="387" height="147" loading="lazy" alt="自动安装"></figure></li>
+        <li><div class="pc-t"><h3>安装后自动打开<br>点击「登录官网账号」</h3></div><figure class="pc-f"><img src="/*IMG:w-06*/" width="588" height="687" loading="lazy" alt="安装后自动打开 点击「登录官网账号」"></figure></li>
+        <li><div class="pc-t"><h3>点击「登录或注册」</h3></div><figure class="pc-f"><img src="/*IMG:w-07*/" width="588" height="687" loading="lazy" alt="点击「登录或注册」"></figure></li>
+        <li><div class="pc-t"><h3>在浏览器中点击「允许」</h3></div><figure class="pc-f"><img src="/*IMG:w-08*/" width="588" height="634" loading="lazy" alt="在浏览器中点击「允许」"></figure></li>
+        <li><div class="pc-t"><h3>选择路由器<br>点击「打开面板」</h3></div><figure class="pc-f"><img src="/*IMG:w-09*/" width="588" height="687" loading="lazy" alt="选择路由器 点击「打开面板」"></figure></li>
+        <li><div class="pc-t"><h3>进入首页</h3></div><figure class="pc-f"><img src="/*IMG:w-10*/" width="588" height="687" loading="lazy" alt="进入首页"></figure></li>
+        <li><div class="pc-t"><h3>第一次关闭窗口时选择</h3></div><figure class="pc-f"><img src="/*IMG:w-11*/" width="588" height="687" loading="lazy" alt="第一次关闭窗口时选择"></figure></li>
+        <li><div class="pc-t"><h3>在右下角托盘中打开</h3></div><figure class="pc-f"><img src="/*IMG:w-12*/" width="393" height="247" loading="lazy" alt="在右下角托盘中打开"></figure></li>
+        <li><div class="pc-t"><h3>设置</h3></div><figure class="pc-f"><img src="/*IMG:w-13*/" width="588" height="687" loading="lazy" alt="设置"></figure></li>
+        <li><div class="pc-t"><h3>有新版本时<br>点击「立即更新」</h3></div><figure class="pc-f"><img src="/*IMG:w-14*/" width="588" height="687" loading="lazy" alt="有新版本时 点击「立即更新」"></figure></li>
+        <li><div class="pc-t"><h3>在 Windows「设置 › 应用」中卸载</h3></div><figure class="pc-f"><img src="/*IMG:w-15*/" width="640" height="331" loading="lazy" alt="在 Windows「设置 › 应用」中卸载"></figure></li>
       </ol>
     </div>
   </div>

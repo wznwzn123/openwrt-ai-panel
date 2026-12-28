@@ -114,9 +114,9 @@ body{margin:0;font:14px sans-serif;background:#eee}.main{display:flex;height:100
 	ok('侧边栏里 DHCP 高亮', await page.evaluate(() => document.querySelector('#sidenav button.on')?.dataset.p === 'k:admin/network/dhcp'));
 	await shot('nav-04-luci');
 	// 在原版页面里点到别的页面
-	await fr().click('#lflink'); await page.waitForTimeout(700);
+	await fr().click('#lflink'); await page.waitForFunction((t) => document.getElementById('pageTitle').textContent === t, 'DNS', { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
 	ok('原版页面里跳转后标题跟着变', (await page.textContent('#pageTitle')) === 'DNS');
-	await fr().click('#lfother'); await page.waitForTimeout(700);
+	await fr().click('#lfother'); await page.waitForFunction((t) => document.getElementById('pageTitle').textContent === t, '原版页面 admin/whatever', { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
 	ok('跳到目录里没有的页面用它自己的标题', (await page.textContent('#pageTitle')) === '原版页面 admin/whatever');
 	ok('跳转后依然隐藏 Argon 外壳', (await fr().evaluate(() => getComputedStyle(document.querySelector('header')).display)) === 'none');
 	// 刷新按钮重新打开
