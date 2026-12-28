@@ -25,14 +25,14 @@ function kiFlush() {
 }
 async function kiLoad() { if (KI.on !== undefined) return; try { KI.on = (await P('kimp_get')).on; } catch (e) {} }
 async function kiSet(on) { KI.on = (await P('kimp_set', { on }, 20000)).on; if (!KI.on) { KI.cur = null; KI.q = []; } if (KY.setDraw) KY.setDraw(); }
-// 第一次说完一句以后问。两个按钮一样大，不替他选；点旁边关掉算没选，下次再问
+// 第一次说完一句以后问。两个按钮一样大，不替他选；只能点这两个，点空白、返回、往下拖都不关（用户 12/28 23:15 定）。没存上的收起来，下次打开面板再问，不然两个按钮都没用又关不掉
 // 她在做事、等他选、弹着别的、正在打下一句、去了别的页：都等着，每秒再看一次，最多 5 分钟（真路由器做一件事常要好几秒，用户 12/28 22:20 碰到只看一次就放弃了）
 function kiAsk(n) {
 	if (KI.on === true || KI.on === false || KI.asked) return; n = +n || 0; clearTimeout(KI.wt); KI.wt = setTimeout(async () => {
 		await kiLoad(); if (KI.on !== null || KI.asked) return;
 		if (page !== 'aic' || document.hidden || KY.busy || KY.pend || AX.busy || AX.on || popBusy() || $('axText').value.trim()) { if (n < 300) kiAsk(n + 1); return; } KI.asked = true;
 		modal(`<h3>帮助改进かぐや</h3><p class="muted kimt">将未听懂和执行错误的内容发送给开发者<br>设备名、IP、密码和网址会先移除 不包含账号</p><p class="muted kimt"><a href="${esc((store.get('rp_hub') || 'https://yrlove520.com') + '/privacy')}" target="_blank" rel="noopener">隐私政策</a></p><div class="btngrid" style="margin:14px 0 0"><button class="btn" type="button" data-n>不允许</button><button class="btn" type="button" data-y>允许</button></div>`, (m, close) => {
-			const go = (on) => (e) => busy(e.currentTarget, async () => { await kiSet(on); close('ok'); toast(on ? '感谢参与 可在设置中修改' : '不会发送 可在设置中修改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
+			m.dataset.lock = '1'; const go = (on) => (e) => busy(e.currentTarget, async () => { try { await kiSet(on); } catch (x) { close(null); throw x; } close('ok'); toast(on ? '感谢参与 可在设置中修改' : '不会发送 可在设置中修改'); }); m.querySelector('[data-y]').onclick = go(true); m.querySelector('[data-n]').onclick = go(false);
 		}, { compact: true });
 	}, n ? 1000 : 1200);
 }

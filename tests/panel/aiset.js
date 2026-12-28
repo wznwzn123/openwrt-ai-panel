@@ -8,7 +8,7 @@ const tail = { r: 'a', t: '电视走的是**香港 02**，晚上人多就慢。�
 function api(m, p) {
 	const E = (e) => { throw new Error(e); }, t = C.api(m, p); if (m === 'talk_clear') { S.hist = []; S.conv = {}; } if (t !== undefined) return t;
 	switch (m) {
-	case 'kimp_get': return { on: S.imp }; case 'kimp_set': S.imp = p.on; return { on: S.imp }; case 'kimp_send': S.sent.push(...p.l); return { n: p.l.length };
+	case 'kimp_get': return { on: S.imp }; case 'kimp_set': if (S.impBad) E('路由器没有回应'); S.imp = p.on; return { on: S.imp }; case 'kimp_send': S.sent.push(...p.l); return { n: p.l.length };
 	case 'devices': return { devices: [[1, '老王的 iPad', 'tablet'], [2, '小米平板', 'tablet'], [4, '客厅电视', 'tv']].map(([i, n, k]) => ({ ip: '192.168.5.' + i, mac: 'aa:bb:cc:00:00:0' + i, name: n, orig: n, icon: k, online: true, since: now() - 7200 })) };
 	case 'pause_set': S.pz = p.resume ? {} : { [p.mac]: { until: p.until, on: true, sched: [] } }; return { devs: S.pz, now: now() }; case 'pause_list': return { devs: S.pz || {}, now: now() };
 	case 'kg_get': return kg(); case 'kg_img': return { u: S.img };
@@ -59,6 +59,13 @@ function api(m, p) {
 		await again(); await say('重启路由器', 2800); ok('等着选的时候不问' + T, !(await page.locator('.modal').count())); await page.locator('#p-aic .kyb button', { hasText: '取消' }).last().click(); ok('选完再问' + T, await pop(5));
 		await again(); await say('关灯', 200); await page.fill('#axText', '开'); await W(2800); ok('正在打下一句的时候不问' + T, !(await page.locator('.modal').count())); await page.fill('#axText', ''); ok('没在打字了再问' + T, await pop(4));
 		await again(); await say('打开设备页', 2600); await page.goBack(); ok('做完去了别的页：回来再问' + T, await pop(6));
+		/* 只能点两个按钮（用户 12/28 23:15）；没存上的要能走开 */
+		await again(); await say('关灯', 2600); const there = () => page.locator('.modal:not(.closing)').count();
+		await page.mouse.click(w / 2, 20); await W(700); ok('点上面空白：不关' + T, await there() === 1); await page.mouse.click(w / 2, h - 12); await W(700); ok('点下面空白：不关' + T, await there() === 1);
+		await page.goBack(); await W(900); ok('按返回：不关、也没离开这一页' + T, await there() === 1 && await page.isVisible('#p-aic')); await page.goBack(); await W(900); ok('再按一次返回：还在' + T, await there() === 1 && await page.isVisible('#p-aic')); await page.keyboard.press('Escape'); await W(500); ok('按 Esc：不关' + T, await there() === 1 && S.imp === null);
+		{ const b = await top().locator('.modalbox').boundingBox(); await page.mouse.move(w / 2, b.y + 12); await page.mouse.down(); await page.mouse.move(w / 2, b.y + 260, { steps: 8 }); await page.mouse.up(); await W(700); ok('往下拖：不关' + T, await there() === 1); }
+		S.impBad = true; await top().locator('[data-y]').click(); await W(1200); ok('没存上：写原因、收起来，不会卡住' + T, await there() === 0 && S.imp === null && /没有回应/.test(await page.innerText('body')), await page.innerText('body').then((x) => x.slice(-160)));
+		await page.goto(`http://localhost:${PORT}/panel/?p=aic`); await W(2400); await say('关灯', 2600); ok('下次打开再问' + T, await there() === 1); S.impBad = false; await top().locator('[data-y]').click(); await W(1200); ok('点允许：存上、关掉' + T, S.imp === true && await there() === 0);
 		await again(); await say('关灯', 2600);
 		await top().locator('[data-n]').click(); await W(900); ok('不允许：记下来，不发' + T, S.imp === false && !S.sent.length); await say('把灯炸了吧 咕噜咕噜', 2000); await page.goto(`http://localhost:${PORT}/panel/?p=aic`); await W(2400); await say('开灯', 2600); ok('不允许以后不再问，也一句没发' + T, !(await page.locator('.modal').count()) && !S.sent.length && !S.calls.some((c) => c[0] === 'kimp_send'), S.sent);
 		await open(); await row('imp', 1200); t = await tx(); ok('设置里能打开' + T, /发送未听懂和做错的内容/.test(t) && !(await top().locator('[data-on]').isChecked()), t); await top().locator('.sw').click(); await W(900); ok('打开了' + T, S.imp === true && await top().locator('[data-on]').isChecked()); await shut(); ok('那一行写允许' + T, /帮助改进かぐや\s*允许/.test(await tx())); await shut();
