@@ -144,9 +144,6 @@ namespace RouterPanel {
 		async Task OpenSite(string url) {
 			WebView2 v = null; for (int n = 0; v == null; n++) try { v = await EnsureSite(); } catch (Exception e) { Log.Write("面板窗口开不了", e); if (n > 3) { Tell(M("fail", ("url", url), ("name", SiteTitle(url)))); return; } await Task.Delay(500); }
 			if (quitting) return; failed = null;
-#if PCTEST
-			Log.Write("自检 面板窗口有了");
-#endif
 			var name = store.NameOf(url); SetTitle(name ?? SiteTitle(url), false); ShowSite(); v.CoreWebView2.Navigate(url);
 		}
 		string SiteTitle(string url) { var u = Rules.Parse(url); return u == null ? "" : rules.IsHub(u) ? (u.AbsolutePath.StartsWith("/app", StringComparison.Ordinal) ? "官网账号" : "官网") : store.NameOf(url) ?? u.Host; }
