@@ -1,0 +1,59 @@
+# 电脑版装机检查：同一个安装包在 Windows Server 2022、Windows Server 2025、Windows 11 上各装一遍、真的更新一遍、杀毒扫一遍。
+# 截图推到 pc-install 分支。只在私有仓库的 v7-pc 上、改了这个文件才跑（每次约 40 分钟机器时间）。第 3 次
+name: 电脑版装机检查
+on:
+  push:
+    branches: [v7-pc]
+    paths: ['.github/workflows/pc-install.yml']
+permissions:
+  contents: write
+concurrency: { group: pc-install, cancel-in-progress: true }
+env:
+  PC_SIGN_KEY: pc-install-check-only-${{ github.run_id }}-${{ github.run_id }}   # 自检自己用的钥匙，跟正式的没有关系
+jobs:
+  pack:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run: { shell: pwsh, working-directory: desktop/test }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 打包
+        run: |
+          $pub = node ..\setup\sign.mjs --pub; New-Item -Force -ItemType Directory upd | Out-Null
+          foreach ($v in '7.3.0', '7.2.0') { pwsh -NoProfile -File ..\setup\build.ps1 $v https://hub.test 1 -UpdPub $pub; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\$v.exe }
+          pwsh -NoProfile -File ..\setup\build.ps1 7.2.0 https://hub.test 0 -UpdPub $pub; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\real.exe   # 正式包的样子：没有调试口
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: upd, path: desktop/test/upd/*.exe, retention-days: 1, compression-level: 0 }
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2022, windows-2025, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults:
+      run: { shell: pwsh, working-directory: desktop/test }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: upd, path: desktop/test/upd }
+      - name: 搭环境、跑
+        run: |
+          New-Item -Force -ItemType Directory shots, ..\out | Out-Null; Copy-Item upd\7.2.0.exe ..\out\OpenWrt-AI-Panel-Setup.exe
+          .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }
+          Set-Content win\run.txt "t3`nt4`nt12"; node win\run.mjs; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}', path: desktop/test/shots, retention-days: 1 }
+  collect:
+    needs: install
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { pattern: 'shots-*', path: out }
+      - run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/i" GIT_AUTHOR_NAME=github-actions GIT_AUTHOR_EMAIL=github-actions@users.noreply.github.com GIT_COMMITTER_NAME=github-actions GIT_COMMITTER_EMAIL=github-actions@users.noreply.github.com
+          git add -f out; C=$(git commit-tree "$(git write-tree)" -m "电脑版装机检查 $GITHUB_RUN_ID"); git push -qf origin "$C:refs/heads/pc-install"
