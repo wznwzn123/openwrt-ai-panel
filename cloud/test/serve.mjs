@@ -1,0 +1,6 @@
+// 本地开官网看样子（只连本机）：node cloud/test/serve.mjs <端口>；电脑版说明书给一个假的，按钮能写出版本号
+import http from 'http'; import { load, memStorage } from './load.mjs';
+const mod = await load(), env = { BASE_DOMAIN: 'localhost', CF_API_TOKEN: 't', CF_ACCOUNT_ID: 'a', CF_ZONE_ID: 'z', ADMIN_KEY: 'admin-key-1234567890', MAX_DEVICES: '50', VAPID_PUB: '', VAPID_PRIV: '' };
+globalThis.fetch = async (i) => String(i.url || i).endsWith('/pc-version.json') ? new Response(JSON.stringify({ info: '{"version":"7.1.1"}', sig: 'x' })) : new Response('{}');
+const ns = (C) => { const o = new Map(); return { idFromName: (n) => n, get(id) { if (!o.has(id)) o.set(id, new C({ storage: memStorage() }, env)); return o.get(id); } }; }; env.W = ns(mod.Watch); env.H = ns(mod.Hub);
+http.createServer(async (q, s) => { const ch = []; for await (const c of q) ch.push(c); const r = await mod.default.fetch(new Request('http://localhost' + q.url, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(ch) }), env), h = {}; r.headers.forEach((v, k) => { h[k] = v; }); s.writeHead(r.status, h); s.end(Buffer.from(await r.arrayBuffer())); }).listen(+process.argv[2] || 8140, () => console.log('ready'));

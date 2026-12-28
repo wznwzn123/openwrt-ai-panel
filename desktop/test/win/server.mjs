@@ -3,7 +3,6 @@
 import fs from 'fs'; import crypto from 'crypto'; import os from 'os'; import path from 'path'; import https from 'https'; import http from 'http'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
 const [repo, pfx] = process.argv.slice(2), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
 fs.cpSync(path.join(repo, 'cloud'), path.join(tmp, 'cloud'), { recursive: true, filter: (f) => !/node_modules|[\\/]admin[\\/]/.test(f) });
-{ const p = path.join(tmp, 'cloud/golive.js'), g = fs.readFileSync(p, 'utf8'), n = g.replace(/2027-01-01T00/, '2026-01-01T00'); if (n === g) throw new Error('golive.js 里找不到时间'); fs.writeFileSync(p, n); } // 照公开以后的样子测
 const { load, memStorage } = await import(pathToFileURL(path.join(tmp, 'cloud/test/load.mjs')).href), mod = await load();
 globalThis.fetch = async () => new Response('{}');
 const env = { BASE_DOMAIN: 'hub.test', CF_API_TOKEN: 't', CF_ACCOUNT_ID: 'a', CF_ZONE_ID: 'z', ADMIN_KEY: 'admin-key-1234567890', MAX_DEVICES: '50', VAPID_PUB: '', VAPID_PRIV: '' };
