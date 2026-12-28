@@ -4,6 +4,7 @@ const mod = await load();
 const results = []; const ok = (n, c, note) => results.push([n, !!c, note]);
 let rel = null, gh = 0, apiDown = false, allDown = false; const dl = [], raw = [];
 let flaky = 0;
+let metaDown = 0, avTry = 0; // app-version.json 暂时拿不到（回 503、429）
 globalThis.fetch = async (input, init) => {
 	let url = typeof input === 'string' ? input : input.url;
 	// #115：官网知道最新版本以后按版本去拿（releases/download/v1.2.0/…），内容跟 latest 一样；HEAD 探测（看有没有新补丁）照旧
@@ -13,7 +14,7 @@ globalThis.fetch = async (input, init) => {
 	if (url.startsWith('https://raw.githubusercontent.com/wznwzn123/openwrt-ai-panel/')) { raw.push(url); return rel ? new Response(rel.body) : new Response('nf', { status: 404 }); }
 	if (url.startsWith('https://github.com/wznwzn123/openwrt-ai-panel/releases/download/')) return rel && rel.assets.some((a) => url.endsWith('/' + a.name)) ? new Response(null, { status: 302, headers: { location: 'https://objects.example/x' } }) : new Response('nf', { status: 404 });
 	if (url.startsWith('https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/openwrt-claude-panel-') || url.endsWith('/latest/download/SHA256SUMS') || url.endsWith('/latest/download/SHA256SUMS.sig') || url.endsWith('/latest/download/SHA256SUMS.sig2')) { dl.push(url); if (flaky > 0) { flaky--; return new Response('busy', { status: 502 }); } return rel ? new Response(new Uint8Array([31, 139, 8, 0]), { status: 200 }) : new Response('nf', { status: 404 }); }
-	if (url === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/app-version.json') return rel && rel.appver ? new Response(typeof rel.appver === 'string' ? rel.appver : JSON.stringify(rel.appver)) : new Response('Not Found', { status: 404 });
+	if (url === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/app-version.json') return metaDown ? (avTry++, new Response('busy', { status: metaDown })) : rel && rel.appver ? new Response(typeof rel.appver === 'string' ? rel.appver : JSON.stringify(rel.appver)) : new Response('Not Found', { status: 404 });
 	if (url === 'https://github.com/wznwzn123/openwrt-ai-panel/releases/latest/download/router-panel.apk') return rel ? new Response(new Uint8Array([80, 75, 3, 4, 1, 2]), { status: 200 }) : new Response('nf', { status: 404 });
 	return new Response('{}');
 };
@@ -92,6 +93,12 @@ ok('[App 版本] app-version.json 内容不对：当作没有，照旧用发布�
 delete rel.appver;
 k = await (await get('/api/app/version')).json();
 ok('[App 版本] 老的发布没有 app-version.json：照旧用发布的版本号', k.version === '2.0.3' && k.force === true && k.min === '2.0.0', JSON.stringify(k));
+
+/* 12/28 查到的：GitHub 暂时拿不到 app-version.json 时，以前当成老的发布去猜，比「最低版本」旧的 App 会被说成必须更新 */
+{ const keep = rel; rel = { tag_name: 'v6.4.0', published_at: '2026-12-23T00:00:00Z', body: '最低版本：v6.4.0【强制更新】\n\nApp 最低版本：v6.0.2\n\n## 这个版本的更新\n\n- 路由器的', assets: [{ name: 'router-panel.apk' }], appver: { version: '6.4.0', body: 'App 最低版本：v6.0.2\n\n## 这个版本的更新\n\n- App 的', force: false } };
+	const ask = async () => (await get('/api/app/version')).json(), H0 = env.H; env.H = ns(mod.Hub); metaDown = 503; avTry = 0; k = await ask(); ok('[App 版本] 拿不到版本文件、以前也没拿到过：不强制，App 最低版本照带', k.version === '6.4.0' && k.force === false && k.min === '6.0.2', JSON.stringify(k)); ok('[App 版本] 拿不到会多试几次', avTry === 3, avTry);
+	metaDown = 0; k = await ask(); const good = JSON.stringify(k); ok('[App 版本] 拿得到：照文件里写的不强制', k.force === false && k.min === '6.0.2' && k.notes === '• App 的', good); metaDown = 429; k = await ask(); ok('[App 版本] 又拿不到：用上一次拿到的', JSON.stringify(k) === good, JSON.stringify(k));
+	rel.appver.version = '6.3.0'; rel.appver.force = true; metaDown = 0; k = await ask(); ok('[App 版本] 恢复以后用新的，真写了强制照样强制', k.version === '6.3.0' && k.force === true, JSON.stringify(k)); metaDown = 0; env.H = H0; rel = keep; }
 
 /* ---------- 路由器的版本：跟 App 的版本分开 ---------- */
 rel = { tag_name: 'v2.0.4', published_at: '2026-11-07T00:00:00Z', body: '## 这个版本的更新\n\n- **隧道直连**\n\n## 下载哪个？', assets: [{ name: 'router-panel.apk' }, { name: 'x.tar.gz' }], appver: { version: '1.3.0', body: '## 这个版本的更新\n\n- App 首页', force: true } };

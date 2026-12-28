@@ -2244,10 +2244,11 @@ async function latestRelease(env) {
 }
 // App 自己的版本：发布时如果 App 的代码没改，就沿用上一次改动时的版本号（写在 Release 的 app-version.json 里）
 // 这样只是路由器那边更新时，App 不会跟着弹窗；App 真改了才提示，而且强制更新
+// 返回 null：这个发布没有这个文件（老的发布）；undefined：GitHub 暂时拿不到（试过 3 次），不能当成没有
 async function appMeta(env) {
+	const r = await ghGet('https://github.com/' + repoOf(env) + '/releases/latest/download/app-version.json');
+	if (!r.ok) return r.status === 404 ? null : undefined;
 	try {
-		const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/app-version.json', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
-		if (!r.ok) return null;
 		const j = await r.json();
 		return j && typeof j.version === 'string' && /^v?\d+(\.\d+){0,2}$/.test(j.version) ? j : null;
 	} catch (e) { return null; }
@@ -2275,8 +2276,9 @@ async function appInfo(env) {
 	return cached('app-version-2', 1800, async () => {
 		const x = await latestRelease(env);
 		// GitHub 暂时连不上：用上一次查到的（存在开通中心里），不至于没有更新提示
-		if (!x) { try { return (await hubObj(env).meta('appver')) || null; } catch (e) { return null; } }
-		let o = null;
+		const last = async () => { try { return (await hubObj(env).meta('appver2')) || null; } catch (e) { return null; } };
+		if (!x) return last();
+		let o = null, sure = true;
 		// App 最低版本（12/03 晚，用户弹窗「恢复」）：正式版更新说明里的「App 最低版本：x.y.z」（11/28 定的 6.0.2）一直带着，
 		// 不管最新的 App 是正式版里的还是单独发的；App 比它旧的自己判断要强制更新（v1.3.0 起的 App 都认 min）。12/01 起单独发 App 时漏了这个
 		const amm = /App 最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.none ? '' : String(x.body || '')), amin = amm ? amm[1] : '';
@@ -2284,16 +2286,18 @@ async function appInfo(env) {
 			// 强制更新：发布说明里写「【强制更新】」，或者写「最低版本：1.2.1」（比这个旧的强制更新）
 			const m = await appMeta(env);
 			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
-			o = m
+			// 暂时拿不到：用上一次拿到的，从来没拿到过就不强制。12/28 查到：以前当成老的发布去猜，比 6.4.0 旧的 App 会被说成必须更新，一次最长半小时
+			if (m === undefined) { sure = false; o = (await last()) || { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: false, min: amin }; }
+			else o = m
 				? { version: m.version.replace(/^v/, ''), notes: notesOf(m.body || ''), apk: '/app/router-panel.apk', at: m.at || x.at, force: m.force !== false, min: amin }
 				// 老的发布没有 app-version.json：照旧用发布的版本号
 				: { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: mustUpdate(x.body, x.tag), min: mv ? mv[1] : '' };
 		}
 		// 单独发的 App 比正式版里的新（或一样新）：用它，不强制
 		const a = await appOnly(env);
-		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: amin, tag: a.tag };
+		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: amin, tag: a.tag }, sure = true;
 		if (!o) return null;
-		try { await hubObj(env).setMeta('appver', o); } catch (e) {}
+		if (sure) try { await hubObj(env).setMeta('appver2', o); } catch (e) {} // 只存确实拿到的（老名字 appver 里可能存着猜出来的，不用了）
 		return o;
 	});
 }
