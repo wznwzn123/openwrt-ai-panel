@@ -31,6 +31,8 @@ static class Win {
 	static string Do(string[] a) {
 		switch (a[0]) {
 			case "move": SetCursorPos(I(a[1]), I(a[2])); mouse_event(1, 0, 0, 0, IntPtr.Zero); return null;
+			case "glide": { // 像真的鼠标那样从别处滑过去停下（任务栏只认真的输入，直接改位置它当没看见）
+				int x = I(a[1]), y = I(a[2]); for (int i = 20; i >= 0; i--) { mouse_event(0x8001, (int)((x - i * 9) * 65535L / (Scr.Width - 1)), (int)((y - i * 7) * 65535L / (Scr.Height - 1)), 0, IntPtr.Zero); Thread.Sleep(15); } for (int i = 0; i < 4; i++) { mouse_event(1, i % 2 == 0 ? 1 : -1, 0, 0, IntPtr.Zero); Thread.Sleep(60); } return null; }
 			case "down": mouse_event(2, 0, 0, 0, IntPtr.Zero); return null; case "up": mouse_event(4, 0, 0, 0, IntPtr.Zero); return null; case "rclick": mouse_event(8, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); mouse_event(16, 0, 0, 0, IntPtr.Zero); return null;
 			case "key": SendKeys.SendWait(a[1]); return null;
 			case "shot": { var b = Scr; if (a.Length > 2) b = Rectangle.Intersect(b, new Rectangle(I(a[2]), I(a[3]), I(a[4]), I(a[5]))); Shot(b, a[1]); return null; }
@@ -49,6 +51,11 @@ static class Win {
 				var root = System.Windows.Automation.AutomationElement.RootElement; var tops = root.FindAll(System.Windows.Automation.TreeScope.Children, new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ClassNameProperty, a[2])); if (tops.Count == 0) return "none 没有窗口 " + a[2];
 				foreach (System.Windows.Automation.AutomationElement top in tops) foreach (System.Windows.Automation.AutomationElement x in top.FindAll(System.Windows.Automation.TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition)) if (x.Current.Name.Trim().StartsWith(a[1], StringComparison.OrdinalIgnoreCase) && x.Current.BoundingRectangle.Width > 4 && !x.Current.IsOffscreen && !(a.Length > 3 && !x.Current.ClassName.Contains(a[3]))) { if (a[1] == "OpenWrt AI Panel" && a[2] == "Shell_TrayWnd" && !x.Current.AutomationId.Contains("NotifyItem")) continue; var r = x.Current.BoundingRectangle; return $"{(int)r.X} {(int)r.Y} {(int)r.Width} {(int)r.Height}"; }
 				return "none";
+			}
+			case "names": { // 某个窗口类里看得见的控件：名字、类型、位置（找不到按钮时看）
+				var root = System.Windows.Automation.AutomationElement.RootElement; var o = new List<string>();
+				foreach (System.Windows.Automation.AutomationElement top in root.FindAll(System.Windows.Automation.TreeScope.Children, new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ClassNameProperty, a[1]))) foreach (System.Windows.Automation.AutomationElement x in top.FindAll(System.Windows.Automation.TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition)) { var c = x.Current; if (c.Name.Trim() == "" || c.IsOffscreen || c.BoundingRectangle.Width < 5) continue; var r = c.BoundingRectangle; o.Add($"{c.Name.Trim().Replace("\n", " ").Replace("\r", "")} [{c.ControlType.ProgrammaticName.Replace("ControlType.", "")} {(int)r.X},{(int)r.Y} {(int)r.Width}x{(int)r.Height}]"); if (o.Count > 160) break; }
+				return string.Join(" ; ", o);
 			}
 			case "tips": { // 托盘上每个图标现在写着什么
 				var root = System.Windows.Automation.AutomationElement.RootElement; var top = root.FindFirst(System.Windows.Automation.TreeScope.Children, new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ClassNameProperty, "Shell_TrayWnd")); var o = new List<string>(); if (top == null) return "none";
