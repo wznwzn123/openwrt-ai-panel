@@ -27,7 +27,7 @@ https.createServer({ pfx: fs.readFileSync(pfx), passphrase: 'test' }, async (q, 
 		if (q.url.startsWith('/ui/')) { s.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return s.end('<title>控制面板</title><h1>远程页面</h1>'); }
 		const r = http.request({ host: '127.0.0.1', port: 8461, path: q.url, method: q.method, headers: q.headers }, (x) => { s.writeHead(x.statusCode, x.headers); x.pipe(s); }); r.on('error', () => s.destroy()); return r.end(body);
 	}
-	if (q.url === '/api/pc/version') return T.pc === 'off' ? q.socket.destroy() : T.pc ? J(JSON.parse(fs.readFileSync(T.pc, 'utf8'))) : J({ ok: false }, 404);
+	if (q.url === '/api/pc/version') return T.pc === 'off' ? q.socket.destroy() : T.pc ? (() => { const j = JSON.parse(fs.readFileSync(T.pc, 'utf8')); return J({ version: JSON.parse(j.info).version, ...j }); })() : J({ ok: false }, 404);
 	if (q.url.startsWith('/__dl/')) { const f = path.resolve('upd/pc-setup.exe'); s.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="OpenWrt-AI-Panel-Setup.exe"', 'content-length': fs.statSync(f).size }); return fs.createReadStream(f).pipe(s); }
 	if (q.url.startsWith('/app/pc-setup.exe')) { const f = path.join(path.dirname(T.pc || '.'), 'pc-setup.exe'); if (!fs.existsSync(f)) return J({}, 404); s.writeHead(200, { 'content-length': fs.statSync(f).size }); return fs.createReadStream(f).pipe(s); }
 	if (q.url === '/api/account/fam/open') return J({ ok: true, url: 'https://' + JSON.parse(body).sub + '.hub.test/panel/#login=testtoken1234567890' });

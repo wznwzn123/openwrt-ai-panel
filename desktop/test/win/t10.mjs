@@ -17,7 +17,7 @@ await get('/__t?landown=1'); await log(); await W(6000); const d1 = await log();
 /* —— 托盘网速 —— */
 let t = await trayIcon(); ok('托盘图标在', !!t); if (t) {
 	await win('move', t.x - 200, t.y - 300); await W(800); await log(); ok('平时一次都不问网速', !(await (W(4000), log())).includes('widget'));
-	const hover = async () => { await win('move', t.x - 3, t.y); await W(120); await win('move', t.x, t.y); }; await hover(); const tip = await until(async () => { const x = await win('tips'); return /Mbps/.test(x) && x; }, 9000); console.log('  提示', tip);
+	const hover = async () => { for (let i = 14; i >= 0; i--) { await win('move', t.x - i * 5, t.y - i * 6); await W(30); } for (let i = 0; i < 6; i++) { await win('move', t.x + (i % 2), t.y); await W(60); } await win('move', t.x, t.y); }; await hover(); const tip = await until(async () => { const x = await win('tips'); return /Mbps/.test(x) && x; }, 9000); console.log('  提示', tip);
 	ok('鼠标停在托盘图标上：写名字和网速', /家里 \/ ↓ 8\.5 Mbps {1,2}↑ 455 Kbps/.test(tip || ''), tip || (await win('tips'))); await W(1600); await shot('a1-托盘网速', { x: t.x - 330, y: t.y - 130, w: 420, hh: 140 }); await shot('a1-托盘网速整屏');
 	await log(); await W(6000); const n = (await log()).filter((x) => x === 'widget').length; ok('停着的时候每 2.5 秒刷新一次', n >= 1 && n <= 4, n);
 	await win('move', t.x - 300, t.y - 400); await W(3500); await log(); await W(5000); ok('移开以后不问了，图标变回名字', !(await log()).includes('widget') && /OpenWrt AI Panel/.test(await win('tips')) && !/Mbps/.test(await win('tips')), await win('tips'));
