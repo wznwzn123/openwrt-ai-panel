@@ -47,6 +47,12 @@ h1,h2,h3{letter-spacing:-.02em}
 .side.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.18)}
 .scrim{position:fixed;inset:0;z-index:54;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .3s var(--ease)}
 .scrim.open{opacity:1;pointer-events:auto}
+/* 7.1.1 跟手（39-side.js）：位置由脚本放，这里的过渡停掉；拖过头时左边补一条底色，不露出后面 */
+.side.fx{transition:box-shadow .2s;box-shadow:0 0 40px rgba(0,0,0,.18)}.scrim.fx{transition:none}body.sdx #app{overflow-x:clip}
+.side.fx::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:60px;background:var(--card)}
+/* 页面任何地方往右拖都能开菜单：横着的手势交给面板，竖着滑还是浏览器自己滑 */
+@media(max-width:899px){body{touch-action:pan-y pinch-zoom}.side,.sidenav{touch-action:pan-y}}
+body.sdg main :active,body.sdg .top :active{transform:none!important;opacity:1}
 .sidehead{display:flex;align-items:center;gap:10px;padding:18px 16px 12px}.sidehead b{font-size:16px}
 .sidenav{flex:1;overflow-y:auto;contain:content;-webkit-overflow-scrolling:touch;padding:0 10px 10px;overscroll-behavior:contain}
 .fbims{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.fbims:empty{display:none}.fbim{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:.5px solid var(--line)}.fbim img{width:100%;height:100%;object-fit:cover;display:block}.fbim button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;padding:0}
@@ -66,6 +72,10 @@ h1,h2,h3{letter-spacing:-.02em}
 :root:not(.glass) .sidenav button.on{background:var(--fill2);color:var(--text)}.sidenav button.on i{background:var(--brand);color:#fff}
 .sidenav button i.nic{width:28px;height:28px;border-radius:8px;color:#fff;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
 .sidenav button i.nic svg{width:16px;height:16px}
+.sidenav button i.nic{transition:transform .5s var(--bnc)}.sidenav button:active i.nic{transform:scale(.86);transition-duration:.1s}
+/* 换页时选中的底色滑过去（39-side.js sdMark） */
+.navth{position:absolute;z-index:0;border-radius:12px;background:var(--soft);pointer-events:none}:root:not(.glass) .navth{background:var(--fill2)}
+.sidenav.mv button{position:relative;z-index:1;transition:none}.sidenav.mv button.on{background:transparent!important}
 /* 侧边栏：可展开的上下级 */
 /* 我的主页（5.0.1）：绑定的官网账号的头像和名字 */
 .av{display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#4ade80,#0ea5e9) center/cover no-repeat;color:#04140a;font-weight:700;text-transform:uppercase;overflow:hidden;flex:none}
@@ -80,11 +90,10 @@ h1,h2,h3{letter-spacing:-.02em}
 .sidenav button.nghead:active{background:transparent;opacity:.6}
 .chev{margin-left:auto;font-style:normal;text-decoration:none;color:var(--muted);font-size:15px;line-height:1;transition:transform .3s var(--ease);flex:none}
 .ng.open>button>.chev{transform:rotate(90deg)}
-/* 展开只做淡入+轻微下移（只用 GPU 合成，不重新排版每一帧），收起立即完成 */
+/* 展开、收起都平滑（39-side.js navFold）；.sidenav 有 contain，每一帧只重排菜单里面 */
 .ngb{display:none}
-.ng.open>.ngb{display:block}
-.ng.open.anim>.ngb>div{animation:ngIn .24s var(--ease) both}
-@keyframes ngIn{from{opacity:0;transform:translateY(-8px)}}
+.ng.open>.ngb,.ngb.fold{display:block}
+.ngb.fold{overflow:hidden}
 .ngb.kids>div{margin-left:23px;padding-left:8px;border-left:1.5px solid var(--line)}
 .sidenav .kids button{padding:8px 10px;font-size:14px;font-weight:500}.sidenav .kids button i{display:none}
 .sidenav button .org{margin-left:auto;font-style:normal;text-decoration:none;font-size:10.5px;font-weight:600;color:var(--muted);opacity:.75;flex:none}
@@ -785,6 +794,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
 :root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
+:root.glass .side.fx::before{background:var(--glass)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
 :root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
@@ -966,6 +976,7 @@ html,body{overscroll-behavior-y:contain}
 .tourhole::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .tourcard{position:fixed;background:var(--card);color:var(--text);border-radius:16px;padding:14px 14px 12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.45)}
 .tourcard.in{animation:tourIn .28s var(--spring) both}
+.tour.go .tourhole{transition-duration:.44s;transition-timing-function:cubic-bezier(.2,.7,.3,1)}.tour.go .tourcard.in{animation-delay:.14s}
 @keyframes tourIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
 .tourcard b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
 .tourcard p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45;text-wrap:pretty}
@@ -1005,14 +1016,17 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 :root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1);--bnc:cubic-bezier(.34,1.56,.64,1);--bnc2:cubic-bezier(.3,1.3,.6,1);--dec:cubic-bezier(.2,.6,.35,1)}
 /* #130 弹簧：--bnc 冲过头 23% 再回来（按压松开、开关圆钮、星标），--bnc2 冲过头 13%（分段白块、底部弹窗停靠）；不认 linear() 的老浏览器用上面的 cubic-bezier */
 @supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1);--bnc2:linear(0, 0.119 4%, 0.374 8%, 0.650 12%, 0.877 17%, 1.029 21%, 1.107 25%, 1.126 29%, 1.110 33%, 1.077 38%, 1.042 42%, 1.014 46%, 0.996 50%, 0.986 54%, 0.984 58%, 0.986 62%, 0.991 67%, 0.995 71%, 0.998 75%, 1.001 79%, 1.002 83%, 1.002 88%, 1.002 92%, 1.001 96%, 1)}}
+/* 换深色浅色：整页两张画面叠着淡（39-motion.js skinSwap），各处自己的过渡停掉；开关的圆钮照常滑 */
+:root.skin *:not(.sw i),:root.skin *:not(.sw i)::before,:root.skin :not(.sw i)::after{transition:none!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:ease-in-out}
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
-/* 侧边菜单：打开时菜单项依次滑进来 */
-.side.open .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) both}
-.side.open .sidenav>*:nth-child(2){animation-delay:.02s}.side.open .sidenav>*:nth-child(3){animation-delay:.04s}.side.open .sidenav>*:nth-child(4){animation-delay:.06s}.side.open .sidenav>*:nth-child(5){animation-delay:.08s}.side.open .sidenav>*:nth-child(6){animation-delay:.1s}.side.open .sidenav>*:nth-child(7){animation-delay:.12s}.side.open .sidenav>*:nth-child(8){animation-delay:.14s}.side.open .sidenav>*:nth-child(n+9){animation-delay:.16s}
+/* 侧边菜单：这次打开面板后第一次打开，菜单项依次滑进来（.nf，39-side.js sdFirst） */
+.side.nf .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) calc(var(--nd,0s) - var(--nf,0s)) both}
+.side.nf .sidenav>*:nth-child(2){--nd:.02s}.side.nf .sidenav>*:nth-child(3){--nd:.04s}.side.nf .sidenav>*:nth-child(4){--nd:.06s}.side.nf .sidenav>*:nth-child(5){--nd:.08s}.side.nf .sidenav>*:nth-child(6){--nd:.10s}.side.nf .sidenav>*:nth-child(7){--nd:.12s}.side.nf .sidenav>*:nth-child(8){--nd:.14s}.side.nf .sidenav>*:nth-child(n+9){--nd:.16s}
 @keyframes navIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
-@media(min-width:900px){body.app .side.open .sidenav>*{animation:none}}
+@media(min-width:900px){body.app .side.nf .sidenav>*{animation:none}}
 /* 分段开关：选中的白块滑过去（.segthumb 由脚本放），不是一下跳过去 */
 .segon{position:relative;isolation:isolate}
 .segon>.chip{position:relative;z-index:1;transition:color .25s var(--ease)}
@@ -1458,7 +1472,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kyqs{grid-template-columns:repeat(2,minmax(0,1fr))}.kyqs .axq{gap:9px;padding:13px 12px;font-size:14px;min-width:0}.kyqs .axq>svg{width:18px;height:18px}.kyqs .axq span{min-width:0;white-space:normal;overflow:visible;line-height:1.3;overflow-wrap:anywhere}
 .kytodo{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}.kytodo>div{flex:1;min-width:0}.kytodo b{display:block;font-size:14.5px;line-height:1.4}.kytodo span{display:block;font-size:12.5px;color:var(--muted)}.kytodo .btn{flex:none}
 .kyr{display:flex;gap:9px;align-items:flex-start;min-width:0;margin:2px 0}.kyb{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.axhk{font-size:13.5px;color:var(--muted);min-width:0}.axhk>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;list-style:none;font-variant-numeric:tabular-nums}.axhk>summary::-webkit-details-marker{display:none}.axhk>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .22s;margin-left:1px;opacity:.7}.axhk[open]>summary::after{transform:rotate(45deg) translate(-1px,-1px)}.axhk.no>summary{cursor:default}.axhk.no>summary::after{display:none}.axhk i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;opacity:.6}.axhk.run i{background:var(--brand);opacity:1;animation:axdt 1.1s ease-in-out infinite}
+.axhk{font-size:13.5px;color:var(--muted);min-width:0}.axhk>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;list-style:none;font-variant-numeric:tabular-nums}.axhk>summary::-webkit-details-marker{display:none}.axhk>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .22s;margin-left:1px;opacity:.7}.axhk[open]:not(.dtshut)>summary::after{transform:rotate(45deg) translate(-1px,-1px)}.axhk.no>summary{cursor:default}.axhk.no>summary::after{display:none}.axhk i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;opacity:.6}.axhk.run i{background:var(--brand);opacity:1;animation:axdt 1.1s ease-in-out infinite}
 .axht{max-height:240px;overflow:auto;margin:2px 0 8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.axhk[open] .axht{animation:kyin .26s cubic-bezier(.2,.7,.3,1)}@keyframes kyin{from{opacity:0;transform:translateY(-4px)}}
 .axlist>.axhk,.axlist>.axai,.axlist>.axst,.axlist>.axth,.axlist>.axok,.axlist>.axer{margin-left:39px}.axlist>.axai{position:relative;padding-left:0;min-height:32px}.axlist>.axai::before{content:"";position:absolute;left:-39px;top:3px;width:30px;height:30px;border-radius:50%;background:#F9479B var(--kyav) center/cover no-repeat;box-shadow:0 2px 8px rgba(16,28,64,.26)}
 .kysay{font-size:15.5px;line-height:1.55;padding:3px 0 1px;overflow-wrap:anywhere;text-wrap:pretty}.kych{display:flex;flex-wrap:wrap;gap:8px}.kfok .kyt b{white-space:normal;overflow-wrap:anywhere;line-height:1.45}.kffs{margin-top:12px}.kffs:first-child,.kfrs{margin-top:2px}.lqfd .kffi .input{padding-left:66px}.kffi>span{position:absolute;left:17px;top:0;line-height:54px;font-size:15px;font-weight:600;color:var(--muted);pointer-events:none}.kfrs .lqrow+.lqrow{margin-top:10px}.kfrow{min-height:54px;border-radius:18px;padding:0 17px}.kfrow em.v{color:var(--text)}.kfl{margin-top:10px;max-height:min(46vh,400px);overflow-y:auto;overscroll-behavior:contain}.kfone .lqnf{grid-template-columns:minmax(0,1fr)}.kfgr{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.3,1,.3,1),opacity .25s}.kfgr>div{overflow:hidden;min-height:0;margin:0 -3px;padding:0 3px}.kfgr.on>div{padding:12px 3px 3px}.kfgr.on{grid-template-rows:1fr;opacity:1}@media(prefers-reduced-motion:reduce){.kfgr{transition:none}}.kytwo .btn.sm{white-space:normal;height:auto;min-height:36px;padding-top:7px;padding-bottom:7px;line-height:1.35;text-align:left}.kych .btn,.kybs .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kyh{font-size:12.5px;font-weight:600;color:var(--muted);margin:4px 0 -2px}
@@ -1493,6 +1507,8 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lyrow{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;padding:4px 0;box-sizing:border-box;min-height:52px;min-width:0}.lyax{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}.lyrow+.lyrow{border-top:.5px solid var(--line)}
 .lyrow>b{flex:1 1 0;min-width:min(6.6em,60%);font-size:15.5px;font-weight:500}.lyrow>b .ell{display:block}.lyrow.off>b{color:var(--muted)}
 .lyrow>i{flex:none;margin-right:8px;font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}.lyrow>i:not(.nic){background:var(--fill);color:var(--muted);font-size:13px}.lyrow>i svg{width:17px;height:17px}.lyrow.off>i{opacity:.45}
+.lygr{flex:none;display:grid;gap:3.5px;align-content:center;justify-content:center;width:27px;height:36px;margin:0 0 0 -10px;cursor:grab;touch-action:none}.lygr i{display:block;width:15px;height:1.8px;border-radius:2px;background:var(--muted);opacity:.6}
+@media(max-width:400px){.lyrow.dg .lyb{width:30px}}.lyrow.dg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative}.lyrow.lyup{z-index:3;border-color:transparent;cursor:grabbing}.lyrow.lyup::before{content:"";position:absolute;inset:0 -8px;z-index:-1;border-radius:14px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 14px 30px -10px rgba(0,0,0,.35);transition:box-shadow .2s}.lyrow.lydn::before{box-shadow:0 0 0 0 transparent}.lyon,.lyon *{cursor:grabbing}
 .lyrow .btn{flex:none}.lyb{width:38px;height:44px;border-radius:12px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--text);flex:none;transition:transform .3s var(--bnc,ease),background-color .2s}.lyb svg{width:19px;height:19px}.lyb[disabled]{opacity:.22}.lyb:not([disabled]):active{transform:scale(.86);background:var(--fill)}.lyrow.off .lyb{color:var(--muted)}
 .lmp{display:flex;align-items:center;justify-content:center;gap:min(14px,3vw);padding:14px 0 12px}
 .lmf{width:104px;flex:0 1 auto;min-width:0}.lmf>small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:7px}
@@ -3204,6 +3220,7 @@ const lyNavOff = (g, it) => (it.link ? LY.n.nhide.includes('g:' + it.jump) : LY.
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
 	const nav = $('sidenav');
+	nav.classList.remove('mv'); if ($('side').classList.contains('nf')) nav.style.setProperty('--nf', Math.round(performance.now() - SD.nf) + 'ms'); // 正在依次滑进来时重画：接着滑，不从头来
 	if (q) {
 		const hits = [];
 		for (const g of NAV) for (const it of g.items) {
@@ -3239,8 +3256,11 @@ function renderNav() {
 	// 侧边栏重画以后，「实时联系开发者」上的红点要补回来（原来打开侧边栏时重画就没了）
 	try { ntBadge(); } catch (e) {}
 }
-function navMark() {
+// mv：从菜单点的，选中的底色从原来那一项滑过来（39-side.js），回滑没滑
+function navMark(mv) {
+	const a = mv ? sdOn() : null;
 	$$('#sidenav button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+	return a ? sdMark(a) : false;
 }
 // 打开某一页时，把它所在的分组展开
 function navReveal(p) {
@@ -3266,14 +3286,16 @@ async function go(p, how) {
 	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
-	navMark();
+	// 从侧边菜单点的：选中的底色先滑过去，菜单再让开，新页面跟着一起进来（39-side.js）
+	const side0 = ($('side').classList.contains('open') || SD.hold) && innerWidth < 900, t0 = performance.now(), slid = navMark(side0 && prev !== p);
 	topGo(p, how);
 	store.set('rp_page', p);
 	try { sessionStorage.setItem('rp_page', p); } catch (e) {}
-	const sliding = $('side').classList.contains('open') && innerWidth < 900;
+	const hold = side0 && how !== 'boot' && sdHold();
 	sideOpen(false);
 	const swap = () => {
-		if (page !== p) return; // 又点了别的页面
+		if (page !== p) return; // 又点了别的页面（菜单由后点的那次收）
+		const run = hold ? sdLeave(slid ? 110 - (performance.now() - t0) : 0) : null;
 		// 12/02 换页两页同时动（39-motion.js pgSlide）：先记下旧页面在屏幕上的位置，换完再一起动；刚打开面板不动
 		const nwPg = $('p-' + sec), oldPg = document.querySelector('section.page.on');
 		let slide = null;
@@ -3290,16 +3312,19 @@ async function go(p, how) {
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
 		topMeas();
-		if (slide) try { slide(); } catch (e) {}
+		if (slide) try { slide(run); } catch (e) {}
+		if (run) run.go();
 		refresh();
 		navReveal(p);
 	};
-	if (sliding) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
+	if (side0) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
 }
-function sideOpen(on) {
+// v：松手时的速度（跟手拖，39-side.js）
+function sideOpen(on, v) {
 	const was = $('side').classList.contains('open');
-	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on); if (on && token) loadMenu();
-	if (on && window.sideSwShow) sideSwShow();
+	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on);
+	if (on && !was) { sdFirst(); if (token) loadMenu(); if (window.sideSwShow) sideSwShow(); }
+	sdMove(on, v);
 	if (on && !was && HS.ready && innerWidth < 900 && !hsS().side && !hsAdopt({ p: page, side: 1 }) && hsAct()) hsSet({ p: page, side: 1 }, true);
 	if (!on && was) hsGone('side', 1);
 }
@@ -3307,8 +3332,7 @@ $('sidenav').addEventListener('click', (e) => {
 	const t = e.target.closest('button[data-ng]');
 	if (t) {
 		const id = t.dataset.ng, box = t.parentElement;
-		navOpen[id] = box.classList.toggle('open') ? 1 : 0;
-		box.classList.toggle('anim', !!navOpen[id]);
+		navOpen[id] = navFold(box, !box.classList.contains('open')) ? 1 : 0;
 		t.setAttribute('aria-expanded', !!navOpen[id]);
 		store.set('rp_nav', JSON.stringify(navOpen));
 		return;
@@ -3339,19 +3363,6 @@ renderNav();
 // 顶栏 logo 就是菜单按钮（#menuBtn）：手机上打开菜单；电脑上菜单一直在左边，点了回概览
 $('menuBtn').onclick = () => (matchMedia('(min-width:900px)').matches && document.body.classList.contains('app') ? go('home', 'menu') : sideOpen(true));
 $('scrim').onclick = () => sideOpen(false);
-// 从屏幕左边缘往右滑：能返回就返回（苹果手机添加到主屏幕后没有系统的侧滑返回），已经在第一页就打开菜单。
-// 苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢
-(() => {
-	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
-	let x0 = null, y0 = 0, edge = false;
-	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock')); /* 从快捷栏最左边往右滑是滑玻璃，不开菜单 */ x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
-	addEventListener('touchend', (e) => {
-		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
-		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
-		if (dx < -60) sideOpen(false);
-	}, { passive: true });
-})();
 function topH() { const t = $('topbar'); document.documentElement.style.setProperty('--toph', Math.round(t.offsetHeight + (parseFloat(getComputedStyle(t).marginTop) || 0)) - 2 + 'px'); }
 addEventListener('resize', topH);
 
@@ -3467,6 +3478,7 @@ function ptrOk() {
 	addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 && ptrOk() ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (y0 == null) return;
+		if (SD.drag) { y0 = null; el.classList.remove('pull', 'ready'); el.style.setProperty('--py', '0'); return; } // 正在横着拖侧边菜单
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0 || (window.scrollY || 0) > 0) { el.classList.remove('pull'); el.style.setProperty('--py', '0'); return; }
 		const p = Math.min(1, dy / (MAX * 1.6));
@@ -6662,6 +6674,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
+		if (e.defaultPrevented) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } box = null; return; } // 正在拖里面的一行（42-layout.js lyDrag）
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
@@ -6840,9 +6853,10 @@ function pgSlide(old, nw, back) {
 	pgFinish();
 	if (!old || !nw || old === nw || RM() || !old.animate || document.hidden) return null;
 	if ([old.id, nw.id].some((x) => /^p-(luci|lfull|chat|term)$/.test(x))) return null;
-	const r = old.getBoundingClientRect();
+	const r0 = old.getBoundingClientRect(), r = { top: r0.top, left: r0.left - sdShift(old), width: r0.width, height: r0.height }; // 侧边菜单开着时这一页往右让着，按原来的位置算
 	if (!r.height || !r.width) return null;
-	return () => {
+	// run：跟着侧边菜单一起走（39-side.js sdLeave）：用它那根弹簧，一起动一起停
+	return (run) => {
 		const glass = document.documentElement.classList.contains('glass'), vh = innerHeight;
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
@@ -6852,14 +6866,16 @@ function pgSlide(old, nw, back) {
 		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
 		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
+		if (run) back = false;
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
 		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
 		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
 		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
 		const undim = glass ? [{ transform: 'translateX(-28%)', opacity: 0 }, { opacity: 0, offset: .3 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'none', filter: 'brightness(1)' }];
-		const a1 = back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
-		const a2 = back ? nw.animate(undim, o) : old.animate(dim, o);
+		const wait = run ? run.wait : 0, len = run ? run.D : D;
+		const a1 = run ? nw.animate(run.F.map((x) => ({ transform: `translateX(${x * 100}%)` })), run.o) : back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
+		const a2 = run ? old.animate(run.F.map((x) => (glass ? { transform: `translateX(${(x - 1) * 28}%)`, opacity: Math.max(0, 1 - (1 - x) / .7) } : { transform: `translateX(${(x - 1) * 28}%)`, filter: `brightness(${.75 + x * .25})` })), run.o) : back ? nw.animate(undim, o) : old.animate(dim, o);
 		const end = () => {
 			try { a1.cancel(); a2.cancel(); } catch (e) {}
 			old.classList.remove('pgfx');
@@ -6868,7 +6884,7 @@ function pgSlide(old, nw, back) {
 		};
 		pgEnd = end;
 		const fin = () => { if (pgEnd === end) pgFinish(); };
-		a1.onfinish = fin; setTimeout(fin, D + 250);
+		a1.onfinish = fin; setTimeout(fin, wait + len + 250);
 	};
 }
 
@@ -7272,6 +7288,33 @@ function pgErrOff(p) {
 	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
 }
 document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });
+
+/* ---------- 7.1.1 换深色浅色、玻璃效果：整页一起淡过去（用户 12/28 同意）----------
+   以前背景和字直接跳、卡片 .35 秒慢慢变，先后不齐。现在新旧两张整页画面叠着淡 .32 秒；
+   浏览器没有 startViewTransition 的（Chrome 111、Safari 18 以前）全部同一刻换，不再有先有后。fn 里只改样子，存设置放在外面 */
+let skinN = 0;
+function skinSwap(fn) {
+	const R = document.documentElement, k = ++skinN, off = () => { if (k === skinN) requestAnimationFrame(() => requestAnimationFrame(() => { if (k === skinN) R.classList.remove('skin'); })); };
+	R.classList.add('skin'); // 各处自己的过渡先停掉，不然新的那张还在慢慢变
+	if (!document.startViewTransition || RM() || document.hidden) { fn(); off(); return; }
+	try { const v = document.startViewTransition(fn); v.finished.then(off, off); v.ready.catch(() => {}); } catch (e) { fn(); off(); }
+}
+
+/* ---------- 7.1.1 能展开的一条（details：AI 想了什么、做的步骤、断线记录、未匹配的地址）：展开收起都平滑，下面的跟着移 ---------- */
+function dtFold(d, on) {
+	const h0 = d.offsetHeight; if (d._an) d._an.cancel();
+	d.open = on; const h1 = d.offsetHeight; d.open = true; d._to = on; d.classList.toggle('dtshut', !on);
+	d.style.overflow = 'hidden';
+	const a = d._an = d.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 280 : 240, easing: MXE, fill: 'both' });
+	for (const e of d.children) if (e.tagName !== 'SUMMARY' && e.animate) e.animate(on ? [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: on ? 280 : 180, easing: MXE, fill: on ? 'none' : 'forwards' }).id = 'dt';
+	const fin = () => { if (d._an !== a) return; d._an = d._to = null; d.open = on; a.cancel(); d.style.overflow = ''; d.classList.remove('dtshut'); for (const e of d.children) if (e.getAnimations) e.getAnimations().forEach((x) => { if (x.id === 'dt') x.cancel(); }); };
+	a.onfinish = fin; setTimeout(fin, 550);
+}
+document.addEventListener('click', (e) => {
+	const s = e.target.closest && e.target.closest('summary'), d = s && s.parentElement;
+	if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || RM() || !d.animate || e.target.closest('a,button,input')) return;
+	e.preventDefault(); dtFold(d, !(d._to == null ? d.open : d._to));
+});
 /* ---------- 6.0 第 29 项：换路由器——旧路由器打包，新路由器输搬家码 ----------
  * 搬家码 = 官网上的编号 + 钥匙（钥匙不经过官网）。新路由器先看要搬什么，确认后写入；网络设置只给看。只有主账号、只有托管版。 */
 const MV = { out: null, pre: null, code: '' };
@@ -8251,6 +8294,177 @@ $('pwOff').addEventListener('click', async () => {
 	if (!(await confirmBox('关机', '关机后需要重新插拔电源才能开机', '关机', true))) return;
 	try { await P('poweroff', { confirm: 'OFF' }); setStatus(false, '已关机'); toast('路由器正在关机'); } catch (e) { toast(e.message, true); }
 });
+/* ---------- 7.1.1 侧边菜单跟手（用户 12/28 看过演示 design/side-1228 定的，手机那种窄屏）----------
+   菜单、遮罩、后面的页面（顶栏、大标题、这一页、快捷栏往右让 22%）按同一根弹簧一起动：
+   - 页面任何地方往右拖都能打开，拖的时候跟着手指，松手按速度接着走完；拖一点点弹回去
+   - 点菜单：选中的底色先滑到点的那一项，菜单让开、新页面跟着从右边进来，一起动一起停（39-motion.js pgSlide 收 run）
+   - 菜单项依次滑进来只有第一次打开时有；分组展开、收起，下面的平滑移开
+   每一帧先算好交给 Element.animate，页面正在换、正在读数据也不会卡。
+   减少动态效果、不认 translate 的老浏览器：照旧用 10-style.css 里的过渡，只认左边缘 */
+const SD = { p: 0, mv: [], run: null, hold: false, drag: false, seen: false, ht: 0, nf: 0 };
+const sdOk = () => IND && innerWidth < 900 && !RM() && !!document.body.animate;
+const sdX = (p) => Math.max(0, p) * innerWidth * .22;
+// 后面跟着让开的几块。原版后台、聊天这几页是钉在屏幕上的，所以一块块移，不移整个 main
+const sdBack = () => [$('topbar'), $('udot'), $('ltb'), $('annBar'), document.querySelector('section.page.on'), $('dock')].filter((e) => e && e.getClientRects().length);
+const sdT = (p) => (p === 1 ? 'none' : `translateX(${((p - 1) * 100).toFixed(3)}%)`);
+function sdSet(p) {
+	$('side').style.transform = sdT(p); $('scrim').style.opacity = Math.max(0, Math.min(1, p));
+	for (const e of SD.mv) e.style.translate = sdX(p) + 'px 0';
+}
+// 现在走到哪（正在走的时候按动画的时间算），连同速度
+function sdNow() {
+	const R = SD.run; if (!R) return [SD.p, 0];
+	const f = Math.max(0, Math.min(R.F.length - 1, ((R.an[0].currentTime || 0) - R.wait) * .06)), i = Math.min(R.F.length - 2, Math.floor(f));
+	return [R.F[i] + (R.F[i + 1] - R.F[i]) * (f - i), (R.F[i + 1] - R.F[i]) * 60];
+}
+// 这个元素现在被菜单推开了多少（量位置时要减掉：换页、新手引导）
+const sdShift = (el) => (SD.mv.some((m) => m.contains(el)) ? sdX(sdNow()[0]) : 0);
+function sdStop() {
+	const [p, v] = sdNow(), R = SD.run; SD.p = p; SD.run = null; sdSet(p);
+	if (R) R.an.forEach((a) => { try { a.cancel(); } catch (e) {} });
+	return v;
+}
+function sdReady() {
+	$('side').classList.add('fx'); $('scrim').classList.add('fx'); document.body.classList.add('sdx');
+	for (const e of sdBack()) if (!SD.mv.includes(e)) SD.mv.push(e);
+}
+function sdEnd(p) {
+	SD.p = p; SD.drag = false;
+	if (p) return sdSet(p);
+	$('side').style.transform = $('scrim').style.opacity = ''; $('side').classList.remove('fx'); $('scrim').classList.remove('fx'); document.body.classList.remove('sdx');
+	for (const e of SD.mv) e.style.translate = '';
+	SD.mv = [];
+}
+function sdClear() { if (SD.run) { SD.run.an.forEach((a) => a.cancel()); SD.run = null; } SD.hold = false; sdEnd(0); }
+// 弹簧从现在的位置走到 to：每秒 60 帧先算好，不冲过头
+function sdFrames(to, v) {
+	const F = [SD.p]; let p = SD.p, u = v || 0;
+	for (let i = 0; i < 90 && (Math.abs(p - to) > .0015 || Math.abs(u) > .02); i++) { for (let k = 0; k < 8; k++) { u += (330 * (to - p) - 36 * u) / 480; p += u / 480; } F.push(Math.max(0, p)); }
+	F.push(to); return { F, D: (F.length - 1) / .06 };
+}
+function sdPlay(R, to, wait) {
+	sdReady();
+	const o = { duration: R.D, delay: wait || 0, fill: 'both', easing: 'linear' }, run = Object.assign({ wait: wait || 0 }, R);
+	run.an = [$('side').animate(R.F.map((p) => ({ transform: sdT(p) })), o), $('scrim').animate(R.F.map((p) => ({ opacity: Math.min(1, p) })), o), ...SD.mv.map((e) => e.animate(R.F.map((p) => ({ translate: sdX(p) + 'px 0' })), o))];
+	SD.run = run; sdSet(to); // 底下先放好最后的样子，动画盖在上面，走完拿掉不会闪
+	const fin = () => { if (SD.run !== run) return; SD.run = null; run.an.forEach((a) => { try { a.cancel(); } catch (e) {} }); sdEnd(to); };
+	run.an[0].onfinish = fin; setTimeout(fin, run.wait + R.D + 250);
+}
+// sideOpen 叫的：on 打开还是收起，v 松手时的速度
+function sdMove(on, v) {
+	if (SD.hold && !on) return; // 正在换页，等新页面放好一起收（sdLeave）
+	SD.hold = false;
+	if (!sdOk()) { if (SD.p || SD.run) sdClear(); return; }
+	if (!on && !SD.p && !SD.run) { if (SD.mv.length) sdEnd(0); return; }
+	const u = sdStop(); sdPlay(sdFrames(on ? 1 : 0, v == null ? u : v), on ? 1 : 0);
+}
+/* 换页：菜单先停在原地等新页面放好（最多 0.7 秒），再跟新页面一起走 */
+function sdHold() {
+	if (!sdOk()) return false;
+	sdStop(); sdReady(); SD.p = SD.p || 1; sdSet(SD.p); SD.hold = true;
+	clearTimeout(SD.ht); SD.ht = setTimeout(() => { if (SD.hold) { SD.hold = false; sdMove(false); } }, 700);
+	return true;
+}
+function sdLeave(wait) {
+	if (!SD.hold) return null;
+	SD.hold = false; clearTimeout(SD.ht);
+	const R = sdFrames(0, 0), p0 = R.F[0] || 1; wait = Math.max(0, Math.round(wait));
+	return { F: R.F.map((p) => p / p0), D: R.D, wait, o: { duration: R.D, delay: wait, fill: 'both', easing: 'linear' }, go: () => sdPlay(R, 0, wait) };
+}
+addEventListener('resize', () => { if (!SD.p && !SD.run) return; if (!sdOk()) sdClear(); else if (!SD.run) sdSet(SD.p); });
+// 菜单项依次滑进来：这次打开面板后第一次点开时有，以后马上能点
+function sdFirst() { if (SD.seen) return; SD.seen = true; SD.nf = performance.now(); $('side').classList.add('nf'); setTimeout(() => $('side').classList.remove('nf'), 700); }
+
+/* ---------- 选中的底色滑过去：路上拉长一点，到了轻轻压扁再弹回 ---------- */
+const sdOn = () => $$('#sidenav button[data-p].on').find((b) => b.offsetHeight) || null;
+function sdMark(a) {
+	const nav = $('sidenav'), b = sdOn();
+	if (!b || a === b || !a.isConnected || !nav.animate || RM()) return false;
+	const n = nav.getBoundingClientRect(), A = a.getBoundingClientRect(), B = b.getBoundingClientRect();
+	const x = A.left + A.width / 2 - B.left - B.width / 2, y = A.top + A.height / 2 - B.top - B.height / 2, w = A.width / B.width, h = A.height / B.height, s = Math.min(.5, Math.abs(y) / 500);
+	nav.querySelectorAll('.navth').forEach((e) => e.remove());
+	const t = document.createElement('i'); t.className = 'navth'; t.setAttribute('aria-hidden', 'true');
+	t.style.cssText = `left:${B.left - n.left}px;top:${B.top - n.top + nav.scrollTop}px;width:${B.width}px;height:${B.height}px`;
+	nav.classList.add('mv'); nav.appendChild(t);
+	const end = () => { if (!t.isConnected) return; t.remove(); if (!nav.querySelector('.navth')) nav.classList.remove('mv'); };
+	t.animate([
+		{ transform: `translate(${x}px,${y}px) scale(${w},${h})`, easing: 'cubic-bezier(.3,.1,.6,1)' },
+		{ transform: `translate(${x / 2}px,${y / 2}px) scale(${(1 + w) / 2 * (1 - s * .06)},${(1 + h) / 2 * (1 + s)})`, offset: .42, easing: 'cubic-bezier(.2,.6,.3,1)' },
+		{ transform: 'scale(1.012,.93)', offset: .78 }, { transform: 'none' }], { duration: 320 }).onfinish = end;
+	setTimeout(end, 600);
+	return true;
+}
+
+/* ---------- 分组展开、收起：高度平滑变，下面的跟着移，里面的淡入淡出 ---------- */
+function navFold(box, on) {
+	const g = box.querySelector(':scope>.ngb'), i = g && g.firstElementChild;
+	if (!i || !g.animate || RM()) { box.classList.toggle('open', on); return on; }
+	const h0 = g.offsetHeight; (g._an || []).forEach((a) => a.cancel());
+	box.classList.toggle('open', on); g.classList.add('fold');
+	const h1 = on ? g.offsetHeight : 0, E = 'cubic-bezier(.2,.7,.3,1)', D = on ? 300 : 260;
+	const a = g.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: D, easing: E, fill: 'both' });
+	const b = i.animate(on ? [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: on ? D : 200, easing: E, fill: 'both' });
+	const an = g._an = [a, b], fin = () => { if (g._an !== an) return; g._an = null; g.classList.remove('fold'); an.forEach((x) => x.cancel()); };
+	a.onfinish = fin; setTimeout(fin, D + 250);
+	return on;
+}
+
+/* ---------- 手指 ----------
+   从菜单进的页面和首页：任何地方往右拖打开。从别的页面点进来的（左上角是返回）：照旧只有左边缘右滑，是返回（12/07）。
+   苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢。输入框、滑块、快捷栏、能横着滚的（表格、代码、一排按钮）归它们自己 */
+const SD_OWN = 'input,textarea,select,iframe,[contenteditable],.dock,.lqdl,.lqsl,.term';
+function sdOwn(t) {
+	for (let e = t; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
+		if (e.matches(SD_OWN)) return true;
+		const c = getComputedStyle(e);
+		if (/auto|scroll/.test(c.overflowX) && (e.scrollWidth > e.clientWidth + 2 || !/pan-y/.test(c.touchAction))) return true;
+	}
+	return false;
+}
+{
+	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+	const isOpen = () => $('side').classList.contains('open');
+	const busy = () => SD.hold || !!document.querySelector('.modal,.tour,.axbig') || $('app').classList.contains('hidden') || document.body.classList.contains('locked') || (typeof LK !== 'undefined' && LK.on);
+	let d = null;
+	const lift = (v) => { // 松手：甩得快看方向，慢慢放看过没过一半
+		const g = d; d = null; if (!g || !g.on) return;
+		document.body.classList.remove('sdg'); SD.drag = false;
+		const on = v == null ? g.open : v > 1.1 ? true : v < -1.1 ? false : SD.p > .45;
+		sideOpen(on, v || 0);
+	};
+	addEventListener('touchstart', (e) => {
+		if (d && d.on) return lift(); // 又放了一根手指：回原来的样子
+		d = null; if (e.touches.length !== 1 || innerWidth >= 900) return;
+		const t = e.touches[0], open = isOpen(), edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock'));
+		if (!open && ((IOS && !SOLO && t.clientX < 24) || busy())) return;
+		d = { x0: t.clientX, y0: t.clientY, t0: e.timeStamp, t: e.target, open, edge, on: false };
+	}, { passive: true });
+	addEventListener('touchmove', (e) => {
+		if (!d || d.no) return;
+		const t = e.touches[0], dx = t.clientX - d.x0, dy = t.clientY - d.y0;
+		if (!d.on) {
+			if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+			// 竖着的、往反方向的、子页面、老办法的：这一下不跟手（左边缘的在松手时照旧认）
+			if (Math.abs(dx) < Math.abs(dy) * 1.2 || (d.open ? dx > 0 : dx < 0) || !sdOk() || (!d.open && hsSub()) || sdOwn(d.t) || String(getSelection() || '')) { d.no = true; return; }
+			d.on = SD.drag = true; sdStop(); sdReady(); document.body.classList.add('sdg');
+			if (!d.open) { SD.seen = true; navMark(); if (window.sideSwShow) sideSwShow(); }
+			d.p = SD.p; d.x = d.lx = d.x0 + (dx > 0 ? 10 : -10); d.lt = d.t0; d.v = 0; d.w = $('side').offsetWidth;
+			$$('main x-rip, .top x-rip').forEach((x) => x.remove());
+		}
+		const dt = Math.max(1, e.timeStamp - d.lt), p = d.p + (t.clientX - d.x) / d.w;
+		d.v = d.v * .5 + (t.clientX - d.lx) / dt * .5; d.lx = t.clientX; d.lt = e.timeStamp;
+		SD.p = p > 1 ? 1 + (p - 1) * .12 : Math.max(0, p); sdSet(SD.p);
+	}, { passive: true });
+	addEventListener('touchend', (e) => {
+		if (!d) return;
+		if (d.on) return lift(e.timeStamp - d.lt > 90 ? 0 : d.v * 1000 / d.w);
+		const c = e.changedTouches[0], dx = c.clientX - d.x0, dy = Math.abs(c.clientY - d.y0), g = d; d = null;
+		if (dx > 60 && dy < 80 && g.edge && !isOpen()) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
+		if (dx < -60 && dy < 80 && g.open) sideOpen(false);
+	}, { passive: true });
+	addEventListener('touchcancel', () => { if (d && d.on) lift(); d = null; }, { passive: true });
+}
 /* ---------- 6.0 第 69 项：分流——按设备、按软件、按网站、按国家和地区选直连 / 代理 / 某个策略组 / 某个节点 ----------
  * OpenClash、Nikki 什么都能选；PassWall 2 / PassWall / HomeProxy / SSR Plus+ 按路由器给的 cap 显示（用户 11/28，总表 #97）；要重启插件才生效的改动，顶上一直提示「现在重启」，用户点了才重启（用户 11/26 定）。
  * 订阅更新后选的策略组或节点没了：路由器自动改走主策略组并推送，这里列出来。
@@ -10288,7 +10502,10 @@ const T = {
 			}));
 		});
 	},
-	theme() { document.documentElement.classList.toggle('dark'); store.set('rp_dark', document.documentElement.classList.contains('dark') ? '1' : '0'); themeLabel(); rpBar(); },
+	theme() {
+		const R = document.documentElement, on = !(R._dk == null ? R.classList.contains('dark') : R._dk); R._dk = on; store.set('rp_dark', on ? '1' : '0'); // 连着点两下：第一下还没画出来，按要变成的算
+		skinSwap(() => { R.classList.toggle('dark', on); R._dk = null; themeLabel(); rpBar(); });
+	},
 	async reboot() {
 		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟 期间面板无法使用', '重启', true))) return;
 		if (!(await confirmBox('再次确认', '全家断网约 1–2 分钟', '立即重启', true))) return;
@@ -12521,18 +12738,22 @@ function tourRun() {
 	ov.innerHTML = '<div class="tourhole"></div><div class="tourcard"><b></b><p></p><div class="tourbar"><span class="tourn"></span><button class="btn sm tourskip" type="button">跳过</button><button class="btn sm primary tournext" type="button"></button></div></div>';
 	document.body.appendChild(ov);
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
+	// 7.1.1（用户 12/28）：开头从整个屏幕收拢到第一处，结束再散开，不是一下子变黑、一下子没了
+	const full = () => Object.assign(hole.style, { left: '-30px', top: '-30px', width: innerWidth + 60 + 'px', height: innerHeight + 60 + 'px', borderRadius: '40px' }), mo = !RM() && !!ov.animate;
+	if (mo) { full(); void hole.offsetWidth; ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); ov.classList.add('go'); }
 	let mine = false; // 菜单是引导打开的：走开这一步就收起
 	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
 	let down = false; const roll = (on) => { if (on === down) return; down = on; scrollTo({ top: on ? TOPB.bot + 40 : 0, behavior: RM() ? 'auto' : 'smooth' }); };
-	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); if (!mo) { ov.remove(); popFree(); return; } if (ov.dataset.out) return; ov.dataset.out = '1'; ov.style.pointerEvents = 'none'; ov.classList.add('go'); full(); const a = ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' }), bye = () => { if (ov.isConnected) { ov.remove(); popFree(); } }; a.onfinish = bye; setTimeout(bye, 600); };
 	function draw() {
 		const s = steps[i]; side(!!s.side); roll(!!s.roll);
 		const e = document.querySelector(s.el);
 		if (!e) return end();
 		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
 		let r = e.getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		const sx = s.side ? 0 : sdShift(e); if (sx) r = { left: r.left - sx, right: r.right - sx, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; // 菜单正在收起，后面的页面还没回到原位
 		// 大标题那一步：标题和下面「● 在线」那行一起圈住。上一步刚把页面滑下去过的，按滑回来以后的位置算
-		if (s.to) { const q = document.querySelector(s.to).getBoundingClientRect(), y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
+		if (s.to) { const q0 = document.querySelector(s.to).getBoundingClientRect(), q = { left: q0.left - sx, right: q0.right - sx, top: q0.top, bottom: q0.bottom }, y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
 		const bar = s.el === '#topbar', pad = bar ? 0 : 6, br = getComputedStyle(e).borderRadius;
 		const x = Math.max(4, r.left - pad), y = Math.max(bar ? 0 : 4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
 		Object.assign(hole.style, { left: (bar ? r.left : x) + 'px', top: y + 'px', width: (bar ? r.width : w) + 'px', height: h + 'px', borderRadius: bar ? '0 0 18px 18px' : br && br !== '0px' ? br : '14px' });
@@ -12553,7 +12774,7 @@ function tourRun() {
 	card.querySelector('.tournext').onclick = () => { if (++i >= steps.length) end(); else draw(); };
 	card.querySelector('.tourskip').onclick = end;
 	addEventListener('resize', draw); addEventListener('keydown', key);
-	draw();
+	draw(); setTimeout(() => { if (!ov.dataset.out) ov.classList.remove('go'); }, 460);
 	card.querySelector('.tournext').focus({ preventScroll: true });
 }
 // 引导还没出过（马上要出）：别的介绍先等着
@@ -18081,10 +18302,11 @@ function lySheet(tab) {
 	let t = tab || 'main';
 	const b = (k, x, nm, dis) => `<button type="button" class="lyb" data-ly="${k}" data-x="${esc(x)}" aria-label="${{ up: '上移', dn: '下移', eye: '隐藏', off: '显示' }[k]} ${esc(nm)}"${dis ? ' disabled' : ''}>${axSvg(LY_IC[k])}</button>`;
 	const act = (k, x, s) => `<button type="button" class="btn sm" data-ly="${k}" data-x="${esc(x)}">${s}</button>`;
-	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
+	const grip = '<span class="lygr" aria-hidden="true"><i></i><i></i><i></i></span>'; // 按住拖着排（lyDrag）；不会拖的、读屏的照旧用上移下移
+	const row = (key, nm, h, off, ic, sub, dg) => `<div class="lyrow${off ? ' off' : ''}${dg ? ' dg' : ''}" data-key="${esc(key)}">${dg ? grip : ''}${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
 	const cards = (p) => {
 		const n = LY.n, on = lySee(n, p), hid = n[p].filter((x) => n.hide.includes(x) && lyHas(x));
-		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]))).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
+		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]), 0, '', '', on.length > 1)).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
 	};
 	const html = () => {
 		const n = LY.n; let h;
@@ -18093,12 +18315,14 @@ function lySheet(tab) {
 		else {
 			const A = lyNavL(), P0 = n.pin.map((k) => A.find((x) => x[0] === k)).filter(Boolean), G = [];
 			A.forEach((x) => { if (n.pin.includes(x[0])) return; let g = G.find((y) => y[0] === x[3]); if (!g) G.push(g = [x[3], []]); g[1].push(x); });
-			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2])).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
+			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2], '', P0.length > 1)).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
 		}
 		return h + `<button class="btn" type="button" data-ly="reset" style="width:100%;margin-top:14px"${LY.def ? ' disabled' : ''}>恢复默认</button>`;
 	};
 	return modal(`<div class="sheethead"><h3>调整布局</h3><button class="btn sm" data-v="close">完成</button></div><div class="kyseg lyseg" style="--n:3">${[['main', '首页'], ['home', '概览'], ['nav', '菜单']].map(([k, s]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-lt="${k}">${s}</button>`).join('')}</div><div data-b>${html()}</div>`, (m) => {
-		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { B0.innerHTML = html(); }; lyFresh(0);
+		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { if (S.on) S.re = 1; else B0.innerHTML = html(); }; const S = lyDrag(B0, box, (o) => { // 松手：新的先后
+			const n = lyCopy(), L = t === 'nav' ? n.pin : n[t], at = o.map((x) => L.indexOf(x)).sort((a, c) => a - c); o.forEach((x, i) => { L[at[i]] = x; }); lySet(n, 1);
+		}, () => { MX.off++; B0.innerHTML = html(); MX.off--; }); lyFresh(0);
 		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
 		B0.addEventListener('click', async (e) => {
 			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
@@ -18110,6 +18334,51 @@ function lySheet(tab) {
 			lySet(n, 1); B0.innerHTML = html();
 		});
 	}).then(() => { LY.re = null; if (LY.t) return lySave().catch(handleErr); });
+}
+/* 按住一行上下拖（用户 12/28 同意）：把手一碰就能拖，按住整行 0.25 秒也行；拖的那行浮起来跟着手指，别的让开，松手落到位。
+   拖到弹窗上下边上自己滚。put(新的先后) 存，done() 落到位以后重画 */
+function lyDrag(B, box, put, done) {
+	const S = { on: false, re: 0 }; let g = null, hold = 0, raf = 0;
+	const E = 'cubic-bezier(.2,.7,.3,1)', go = (e, y, ms) => { e.style.transition = ms ? `transform ${ms}ms ${E}` : 'none'; e.style.transform = y ? `translateY(${y}px)` : ''; };
+	const stop = () => { clearTimeout(hold); hold = 0; };
+	function lift() {
+		stop(); if (!g || S.on || !g.r.isConnected) return;
+		g.L = [...g.r.parentElement.querySelectorAll(':scope>.lyrow.dg')]; if (g.L.length < 2) return (g = null);
+		S.on = true; g.i = g.to = g.L.indexOf(g.r); g.y0 = g.y1; g.s0 = box.scrollTop; g.b = g.L.map((e) => ({ t: e.offsetTop, h: e.offsetHeight }));
+		g.r.classList.add('lyup'); B.classList.add('lyon'); try { lqBuzz(8); } catch (e) {} try { B.setPointerCapture(g.id); } catch (e) {}
+		$$('x-rip', B).forEach((x) => x.remove()); raf = requestAnimationFrame(edge); move();
+	}
+	function move() {
+		const b = g.b, me = b[g.i], n = b.length - 1, d = Math.max(b[0].t - me.t - 10, Math.min(b[n].t + b[n].h - me.t - me.h + 10, g.y - g.y0 + box.scrollTop - g.s0)), mid = me.t + me.h / 2 + d;
+		g.d = d; g.r.style.transition = 'none'; g.r.style.transform = `translateY(${d}px) scale(1.02)`;
+		let to = 0; b.forEach((x, i) => { if (i !== g.i && mid > x.t + x.h / 2) to++; });
+		if (to === g.to) return; g.to = to; try { lqBuzz(3); } catch (e) {}
+		g.L.forEach((e, i) => { if (i !== g.i) go(e, i > g.i && i <= to ? -me.h : i < g.i && i >= to ? me.h : 0, 240); });
+	}
+	function edge() { // 拖到上下边：弹窗自己滚
+		if (!S.on) return; const r = box.getBoundingClientRect(), a = g.y - r.top - 70, z = r.bottom - 60 - g.y, v = a < 0 ? a : z < 0 ? -z : 0;
+		if (v) { const s = box.scrollTop; box.scrollTop += Math.max(-9, Math.min(9, v / 6)); if (box.scrollTop !== s) move(); } raf = requestAnimationFrame(edge);
+	}
+	function drop(ok) {
+		stop(); const q = g; g = null; if (!S.on) return; cancelAnimationFrame(raf);
+		const b = q.b, to = ok ? q.to : q.i, me = b[q.i], y = to > q.i ? b[to].t + b[to].h - me.t - me.h : b[to].t - me.t;
+		if (!ok) q.L.forEach((e, i) => { if (i !== q.i) go(e, 0, 200); });
+		go(q.r, y, 200); q.r.classList.add('lydn');
+		if (to !== q.i) { const o = q.L.map((e) => e.dataset.key); o.splice(to, 0, o.splice(q.i, 1)[0]); put(o); }
+		setTimeout(() => { S.on = false; B.classList.remove('lyon'); if (to !== q.i || S.re) { S.re = 0; done(); } else q.L.forEach((e) => { e.style.transform = e.style.transition = ''; e.classList.remove('lyup', 'lydn'); }); }, RM() ? 0 : 210);
+	}
+	B.addEventListener('pointerdown', (e) => {
+		if (g || S.on || e.button > 0 || !e.isPrimary) return; const r = e.target.closest('.lyrow.dg'); if (!r || e.target.closest('button')) return;
+		g = { r, id: e.pointerId, y: e.clientY, x1: e.clientX, y1: e.clientY, m: e.pointerType === 'mouse' }; if (e.target.closest('.lygr') && !g.m) lift(); else if (!g.m) hold = setTimeout(lift, 250);
+	});
+	B.addEventListener('pointermove', (e) => {
+		if (!g || e.pointerId !== g.id) return; g.y = e.clientY; if (S.on) return move();
+		if (Math.hypot(e.clientX - g.x1, e.clientY - g.y1) > (g.m ? 4 : 9)) { if (g.m) lift(); else { stop(); g = null; } } // 手指先动了：是在滑页面
+	});
+	B.addEventListener('pointerup', (e) => { if (g && e.pointerId === g.id) drop(true); }); B.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) drop(false); });
+	B.addEventListener('touchmove', (e) => { if (S.on && e.cancelable) e.preventDefault(); }, { passive: false }); // 拖着的时候弹窗不跟着滑、也不会被拖关
+	B.addEventListener('contextmenu', (e) => { if (g || S.on) e.preventDefault(); });
+	return S;
 }
 $('lyBtn').onclick = () => lySheet(); $('lyBtn2').onclick = () => lySheet('home');
 
@@ -18175,7 +18444,7 @@ KY_DO.lay = async function (b, a) {
 	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('查看', pg) : innerWidth < 900 ? ['查看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
 };
 const lkPut = (k, v) => (v == null ? store.del(k) : store.set(k, v));
-const lkDraw = () => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); };
+const lkDraw = () => skinSwap(() => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); });
 const lkBack = ([d, g]) => { lkPut('rp_dark', d); lkPut('rp_glass', g); lkDraw(); };
 KY_DO.look = async function (b, a) {
 	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass');

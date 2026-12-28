@@ -951,6 +951,7 @@ const lyNavOff = (g, it) => (it.link ? LY.n.nhide.includes('g:' + it.jump) : LY.
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
 	const nav = $('sidenav');
+	nav.classList.remove('mv'); if ($('side').classList.contains('nf')) nav.style.setProperty('--nf', Math.round(performance.now() - SD.nf) + 'ms'); // 正在依次滑进来时重画：接着滑，不从头来
 	if (q) {
 		const hits = [];
 		for (const g of NAV) for (const it of g.items) {
@@ -986,8 +987,11 @@ function renderNav() {
 	// 侧边栏重画以后，「实时联系开发者」上的红点要补回来（原来打开侧边栏时重画就没了）
 	try { ntBadge(); } catch (e) {}
 }
-function navMark() {
+// mv：从菜单点的，选中的底色从原来那一项滑过来（39-side.js），回滑没滑
+function navMark(mv) {
+	const a = mv ? sdOn() : null;
 	$$('#sidenav button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+	return a ? sdMark(a) : false;
 }
 // 打开某一页时，把它所在的分组展开
 function navReveal(p) {
@@ -1013,14 +1017,16 @@ async function go(p, how) {
 	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
-	navMark();
+	// 从侧边菜单点的：选中的底色先滑过去，菜单再让开，新页面跟着一起进来（39-side.js）
+	const side0 = ($('side').classList.contains('open') || SD.hold) && innerWidth < 900, t0 = performance.now(), slid = navMark(side0 && prev !== p);
 	topGo(p, how);
 	store.set('rp_page', p);
 	try { sessionStorage.setItem('rp_page', p); } catch (e) {}
-	const sliding = $('side').classList.contains('open') && innerWidth < 900;
+	const hold = side0 && how !== 'boot' && sdHold();
 	sideOpen(false);
 	const swap = () => {
-		if (page !== p) return; // 又点了别的页面
+		if (page !== p) return; // 又点了别的页面（菜单由后点的那次收）
+		const run = hold ? sdLeave(slid ? 110 - (performance.now() - t0) : 0) : null;
 		// 12/02 换页两页同时动（39-motion.js pgSlide）：先记下旧页面在屏幕上的位置，换完再一起动；刚打开面板不动
 		const nwPg = $('p-' + sec), oldPg = document.querySelector('section.page.on');
 		let slide = null;
@@ -1037,16 +1043,19 @@ async function go(p, how) {
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
 		topMeas();
-		if (slide) try { slide(); } catch (e) {}
+		if (slide) try { slide(run); } catch (e) {}
+		if (run) run.go();
 		refresh();
 		navReveal(p);
 	};
-	if (sliding) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
+	if (side0) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
 }
-function sideOpen(on) {
+// v：松手时的速度（跟手拖，39-side.js）
+function sideOpen(on, v) {
 	const was = $('side').classList.contains('open');
-	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on); if (on && token) loadMenu();
-	if (on && window.sideSwShow) sideSwShow();
+	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on);
+	if (on && !was) { sdFirst(); if (token) loadMenu(); if (window.sideSwShow) sideSwShow(); }
+	sdMove(on, v);
 	if (on && !was && HS.ready && innerWidth < 900 && !hsS().side && !hsAdopt({ p: page, side: 1 }) && hsAct()) hsSet({ p: page, side: 1 }, true);
 	if (!on && was) hsGone('side', 1);
 }
@@ -1054,8 +1063,7 @@ $('sidenav').addEventListener('click', (e) => {
 	const t = e.target.closest('button[data-ng]');
 	if (t) {
 		const id = t.dataset.ng, box = t.parentElement;
-		navOpen[id] = box.classList.toggle('open') ? 1 : 0;
-		box.classList.toggle('anim', !!navOpen[id]);
+		navOpen[id] = navFold(box, !box.classList.contains('open')) ? 1 : 0;
 		t.setAttribute('aria-expanded', !!navOpen[id]);
 		store.set('rp_nav', JSON.stringify(navOpen));
 		return;
@@ -1086,19 +1094,6 @@ renderNav();
 // 顶栏 logo 就是菜单按钮（#menuBtn）：手机上打开菜单；电脑上菜单一直在左边，点了回概览
 $('menuBtn').onclick = () => (matchMedia('(min-width:900px)').matches && document.body.classList.contains('app') ? go('home', 'menu') : sideOpen(true));
 $('scrim').onclick = () => sideOpen(false);
-// 从屏幕左边缘往右滑：能返回就返回（苹果手机添加到主屏幕后没有系统的侧滑返回），已经在第一页就打开菜单。
-// 苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢
-(() => {
-	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
-	let x0 = null, y0 = 0, edge = false;
-	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock')); /* 从快捷栏最左边往右滑是滑玻璃，不开菜单 */ x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
-	addEventListener('touchend', (e) => {
-		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
-		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
-		if (dx < -60) sideOpen(false);
-	}, { passive: true });
-})();
 function topH() { const t = $('topbar'); document.documentElement.style.setProperty('--toph', Math.round(t.offsetHeight + (parseFloat(getComputedStyle(t).marginTop) || 0)) - 2 + 'px'); }
 addEventListener('resize', topH);
 
@@ -1214,6 +1209,7 @@ function ptrOk() {
 	addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 && ptrOk() ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (y0 == null) return;
+		if (SD.drag) { y0 = null; el.classList.remove('pull', 'ready'); el.style.setProperty('--py', '0'); return; } // 正在横着拖侧边菜单
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0 || (window.scrollY || 0) > 0) { el.classList.remove('pull'); el.style.setProperty('--py', '0'); return; }
 		const p = Math.min(1, dy / (MAX * 1.6));

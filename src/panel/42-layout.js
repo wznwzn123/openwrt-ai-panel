@@ -64,10 +64,11 @@ function lySheet(tab) {
 	let t = tab || 'main';
 	const b = (k, x, nm, dis) => `<button type="button" class="lyb" data-ly="${k}" data-x="${esc(x)}" aria-label="${{ up: '上移', dn: '下移', eye: '隐藏', off: '显示' }[k]} ${esc(nm)}"${dis ? ' disabled' : ''}>${axSvg(LY_IC[k])}</button>`;
 	const act = (k, x, s) => `<button type="button" class="btn sm" data-ly="${k}" data-x="${esc(x)}">${s}</button>`;
-	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
+	const grip = '<span class="lygr" aria-hidden="true"><i></i><i></i><i></i></span>'; // 按住拖着排（lyDrag）；不会拖的、读屏的照旧用上移下移
+	const row = (key, nm, h, off, ic, sub, dg) => `<div class="lyrow${off ? ' off' : ''}${dg ? ' dg' : ''}" data-key="${esc(key)}">${dg ? grip : ''}${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
 	const cards = (p) => {
 		const n = LY.n, on = lySee(n, p), hid = n[p].filter((x) => n.hide.includes(x) && lyHas(x));
-		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]))).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
+		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]), 0, '', '', on.length > 1)).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
 	};
 	const html = () => {
 		const n = LY.n; let h;
@@ -76,12 +77,14 @@ function lySheet(tab) {
 		else {
 			const A = lyNavL(), P0 = n.pin.map((k) => A.find((x) => x[0] === k)).filter(Boolean), G = [];
 			A.forEach((x) => { if (n.pin.includes(x[0])) return; let g = G.find((y) => y[0] === x[3]); if (!g) G.push(g = [x[3], []]); g[1].push(x); });
-			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2])).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
+			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2], '', P0.length > 1)).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
 		}
 		return h + `<button class="btn" type="button" data-ly="reset" style="width:100%;margin-top:14px"${LY.def ? ' disabled' : ''}>恢复默认</button>`;
 	};
 	return modal(`<div class="sheethead"><h3>调整布局</h3><button class="btn sm" data-v="close">完成</button></div><div class="kyseg lyseg" style="--n:3">${[['main', '首页'], ['home', '概览'], ['nav', '菜单']].map(([k, s]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-lt="${k}">${s}</button>`).join('')}</div><div data-b>${html()}</div>`, (m) => {
-		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { B0.innerHTML = html(); }; lyFresh(0);
+		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { if (S.on) S.re = 1; else B0.innerHTML = html(); }; const S = lyDrag(B0, box, (o) => { // 松手：新的先后
+			const n = lyCopy(), L = t === 'nav' ? n.pin : n[t], at = o.map((x) => L.indexOf(x)).sort((a, c) => a - c); o.forEach((x, i) => { L[at[i]] = x; }); lySet(n, 1);
+		}, () => { MX.off++; B0.innerHTML = html(); MX.off--; }); lyFresh(0);
 		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
 		B0.addEventListener('click', async (e) => {
 			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
@@ -93,6 +96,51 @@ function lySheet(tab) {
 			lySet(n, 1); B0.innerHTML = html();
 		});
 	}).then(() => { LY.re = null; if (LY.t) return lySave().catch(handleErr); });
+}
+/* 按住一行上下拖（用户 12/28 同意）：把手一碰就能拖，按住整行 0.25 秒也行；拖的那行浮起来跟着手指，别的让开，松手落到位。
+   拖到弹窗上下边上自己滚。put(新的先后) 存，done() 落到位以后重画 */
+function lyDrag(B, box, put, done) {
+	const S = { on: false, re: 0 }; let g = null, hold = 0, raf = 0;
+	const E = 'cubic-bezier(.2,.7,.3,1)', go = (e, y, ms) => { e.style.transition = ms ? `transform ${ms}ms ${E}` : 'none'; e.style.transform = y ? `translateY(${y}px)` : ''; };
+	const stop = () => { clearTimeout(hold); hold = 0; };
+	function lift() {
+		stop(); if (!g || S.on || !g.r.isConnected) return;
+		g.L = [...g.r.parentElement.querySelectorAll(':scope>.lyrow.dg')]; if (g.L.length < 2) return (g = null);
+		S.on = true; g.i = g.to = g.L.indexOf(g.r); g.y0 = g.y1; g.s0 = box.scrollTop; g.b = g.L.map((e) => ({ t: e.offsetTop, h: e.offsetHeight }));
+		g.r.classList.add('lyup'); B.classList.add('lyon'); try { lqBuzz(8); } catch (e) {} try { B.setPointerCapture(g.id); } catch (e) {}
+		$$('x-rip', B).forEach((x) => x.remove()); raf = requestAnimationFrame(edge); move();
+	}
+	function move() {
+		const b = g.b, me = b[g.i], n = b.length - 1, d = Math.max(b[0].t - me.t - 10, Math.min(b[n].t + b[n].h - me.t - me.h + 10, g.y - g.y0 + box.scrollTop - g.s0)), mid = me.t + me.h / 2 + d;
+		g.d = d; g.r.style.transition = 'none'; g.r.style.transform = `translateY(${d}px) scale(1.02)`;
+		let to = 0; b.forEach((x, i) => { if (i !== g.i && mid > x.t + x.h / 2) to++; });
+		if (to === g.to) return; g.to = to; try { lqBuzz(3); } catch (e) {}
+		g.L.forEach((e, i) => { if (i !== g.i) go(e, i > g.i && i <= to ? -me.h : i < g.i && i >= to ? me.h : 0, 240); });
+	}
+	function edge() { // 拖到上下边：弹窗自己滚
+		if (!S.on) return; const r = box.getBoundingClientRect(), a = g.y - r.top - 70, z = r.bottom - 60 - g.y, v = a < 0 ? a : z < 0 ? -z : 0;
+		if (v) { const s = box.scrollTop; box.scrollTop += Math.max(-9, Math.min(9, v / 6)); if (box.scrollTop !== s) move(); } raf = requestAnimationFrame(edge);
+	}
+	function drop(ok) {
+		stop(); const q = g; g = null; if (!S.on) return; cancelAnimationFrame(raf);
+		const b = q.b, to = ok ? q.to : q.i, me = b[q.i], y = to > q.i ? b[to].t + b[to].h - me.t - me.h : b[to].t - me.t;
+		if (!ok) q.L.forEach((e, i) => { if (i !== q.i) go(e, 0, 200); });
+		go(q.r, y, 200); q.r.classList.add('lydn');
+		if (to !== q.i) { const o = q.L.map((e) => e.dataset.key); o.splice(to, 0, o.splice(q.i, 1)[0]); put(o); }
+		setTimeout(() => { S.on = false; B.classList.remove('lyon'); if (to !== q.i || S.re) { S.re = 0; done(); } else q.L.forEach((e) => { e.style.transform = e.style.transition = ''; e.classList.remove('lyup', 'lydn'); }); }, RM() ? 0 : 210);
+	}
+	B.addEventListener('pointerdown', (e) => {
+		if (g || S.on || e.button > 0 || !e.isPrimary) return; const r = e.target.closest('.lyrow.dg'); if (!r || e.target.closest('button')) return;
+		g = { r, id: e.pointerId, y: e.clientY, x1: e.clientX, y1: e.clientY, m: e.pointerType === 'mouse' }; if (e.target.closest('.lygr') && !g.m) lift(); else if (!g.m) hold = setTimeout(lift, 250);
+	});
+	B.addEventListener('pointermove', (e) => {
+		if (!g || e.pointerId !== g.id) return; g.y = e.clientY; if (S.on) return move();
+		if (Math.hypot(e.clientX - g.x1, e.clientY - g.y1) > (g.m ? 4 : 9)) { if (g.m) lift(); else { stop(); g = null; } } // 手指先动了：是在滑页面
+	});
+	B.addEventListener('pointerup', (e) => { if (g && e.pointerId === g.id) drop(true); }); B.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) drop(false); });
+	B.addEventListener('touchmove', (e) => { if (S.on && e.cancelable) e.preventDefault(); }, { passive: false }); // 拖着的时候弹窗不跟着滑、也不会被拖关
+	B.addEventListener('contextmenu', (e) => { if (g || S.on) e.preventDefault(); });
+	return S;
 }
 $('lyBtn').onclick = () => lySheet(); $('lyBtn2').onclick = () => lySheet('home');
 
@@ -158,7 +206,7 @@ KY_DO.lay = async function (b, a) {
 	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('查看', pg) : innerWidth < 900 ? ['查看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
 };
 const lkPut = (k, v) => (v == null ? store.del(k) : store.set(k, v));
-const lkDraw = () => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); };
+const lkDraw = () => skinSwap(() => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); });
 const lkBack = ([d, g]) => { lkPut('rp_dark', d); lkPut('rp_glass', g); lkDraw(); };
 KY_DO.look = async function (b, a) {
 	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass');

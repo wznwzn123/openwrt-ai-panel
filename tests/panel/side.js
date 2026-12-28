@@ -1,0 +1,92 @@
+// 7.1.1 侧边菜单跟手（用户 12/28 看过演示 design/side-1228 同意）：真的手指（CDP）从页面中间往右拖、跟着手指、拖一点弹回、甩开甩关、第二根手指、
+// 竖着滑和横着滚的不抢、子页面不抢、弹窗开着不抢、点菜单时底色滑过去和新页面一起进来、连点两个、换到一半又拖开、分组展开收起、减少动态、转横屏、返回键。
+// ONE=1 只跑 390 深色；截图 shots/side-*.png
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), mock = require('./mock');
+const ROOT = process.env.PANEL_WWW ? path.join(process.env.PANEL_WWW, 'panel') : path.join(__dirname, '..', '..', 'src', 'www', 'panel'), SHOT = path.join(__dirname, 'shots'), PORT = 8431; fs.mkdirSync(SHOT, { recursive: true });
+const results = [], problems = []; const ok = (n, c, x) => { results.push([n, !!c, x]); if (!c) problems.push(n + (x != null ? '：' + JSON.stringify(x).slice(0, 300) : '')); };
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { const u = new URL(req.url, 'http://x'), O = (c, o) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(typeof o === 'string' ? o : JSON.stringify(o)); };
+	if (u.pathname.startsWith('/cgi-bin/mcp/')) { const Y = JSON.parse(b || '{}'), one = (y) => { try { return { jsonrpc: '2.0', id: y.id, result: mock.respond(y.method.replace(/^panel\//, ''), y.params || {}) }; } catch (e) { return { jsonrpc: '2.0', id: y.id, error: { code: -32000, message: e.message } }; } }; return O(200, Array.isArray(Y) ? Y.map(one) : one(Y)); }
+	if (u.pathname.startsWith('/cloud/')) return O(200, '{"ok":true,"subs":[]}');
+	const p = u.pathname.replace(/^\/panel\//, '') || 'index.html', f = path.join(ROOT, p); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(''); }
+	res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(p === 'index.html' ? fs.readFileSync(f, 'utf8').replace('const SD = {', 'const SD = window.__SD = {').replace('let page = ', 'window.__go = (...a) => go(...a); window.__pg = () => page; let page = ') : fs.readFileSync(f)); }); });
+(async () => {
+	await new Promise((r) => server.listen(PORT, r)); const browser = await chromium.launch(); let page, ctx, cdp;
+	const open = async (w, h, dark, o = {}) => {
+		if (ctx) await ctx.close(); ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block', reducedMotion: o.rm ? 'reduce' : 'no-preference', ...(o.ua ? { userAgent: o.ua } : {}) });
+		page = await ctx.newPage(); page.on('pageerror', (e) => problems.push('页面错误：' + e.message)); cdp = await ctx.newCDPSession(page);
+		await page.addInitScript((ls) => { for (const [k, v] of Object.entries({ rp_token: 'testtoken1234567890', rp_tour: '1', rp_tour6: '1', rp_tour64: '1', rp_tour711: '1', rp_kiask: '1', rp_axv: '1', rp_aic1: '1', ...ls })) localStorage.setItem(k, v); }, o.ls || {});
+		await page.goto(`http://localhost:${PORT}/panel/?p=${o.p || 'main'}`); await W(1800); await page.evaluate(() => document.querySelectorAll('.tour,.modal').forEach((e) => e.remove()));
+	};
+	const st = () => page.evaluate(() => { const s = document.getElementById('side'), r = s.getBoundingClientRect(), S = document.querySelector('section.page.on'), q = (e) => e && Math.round(e.getBoundingClientRect().left); return { open: s.classList.contains('open'), x: Math.round(r.right), w: Math.round(r.width), p: +__SD.p.toFixed(3), run: !!__SD.run, hold: __SD.hold, sc: +getComputedStyle(document.getElementById('scrim')).opacity, pg: q(S), top: q(document.getElementById('topbar')), dock: Math.round(document.getElementById('dock').getBoundingClientRect().left), page: __pg(), n: document.querySelectorAll('section.page.on,section.page.pgfx').length, fx: s.classList.contains('fx') }; });
+	const t = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : p.map(([x, y], id) => ({ x, y, id })) });
+	const rest = async () => { for (let i = 0; i < 60; i++) { const s = await st(); if (!s.run && !s.hold) return s; await W(40); } return st(); };
+	// 时间按写的走（带 timestamp）：电脑忙的时候甩一下不会变成慢慢拖
+	const drag = async (x0, y0, x1, y1, o = {}) => { const n = o.n || 14, ms = o.ms == null ? 16 : o.ms, T0 = Date.now() / 1000, S = (type, k, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 0 }] : [], timestamp: T0 + k * ms / 1000 }); await S('touchStart', 0, [x0, y0]); for (let k = 1; k <= n; k++) { await S('touchMove', k, [x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); await W(ms); } if (o.hold) await W(o.hold); await S('touchEnd', n + (o.hold || 5) / ms); };
+	// 动画停在走了 q 的那一刻，看样子
+	const freeze = (ms) => page.evaluate((ms) => { document.getAnimations().forEach((a) => { try { a.pause(); a.currentTime = ms; } catch (e) {} }); }, ms), thaw = () => page.evaluate(() => document.getAnimations().forEach((a) => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }));
+	const base = async () => page.evaluate(() => ({ pg: Math.round(document.querySelector('section.page.on').getBoundingClientRect().left), dock: Math.round(document.getElementById('dock').getBoundingClientRect().left) }));
+	const LIST = [[390, 844, true], [320, 640, false], [430, 932, false], [390, 844, false, { rp_glass: '1' }]];
+	for (const [w, h, dark, ls] of process.env.ONE ? LIST.slice(0, 1) : LIST) {
+		const T = `（${w}${dark ? ' 深色' : ''}${ls ? ' 玻璃' : ''}）`, shot = (n) => page.screenshot({ path: path.join(SHOT, `side-${n}-${w}${dark ? '-dark' : ''}${ls ? '-glass' : ''}.png`) });
+		await open(w, h, dark, { ls }); const b0 = await base(), cx = w * .55, cy = h * .5; let s = await st();
+		ok('平时：菜单在外面，页面没动' + T, !s.open && s.x <= 0 && s.pg === b0.pg && !s.fx, s);
+		/* 跟着手指 */
+		await t('touchStart', [cx, cy]); await t('touchMove', [cx + 12, cy]); for (const d of [40, 80, 120]) { await t('touchMove', [cx + 12 + d, cy + 2]); await W(30); s = await st(); ok(`从页面中间往右拖 ${d}：菜单跟着手指走 ${d}` + T, Math.abs(s.x - d - 2) <= 2, s); }
+		ok('页面、顶栏、快捷栏一起往右让' + T, s.pg > b0.pg + 20 && s.dock > b0.dock + 20 && s.top > 20 && s.sc > .3 && s.sc < .6, s); await shot('drag');
+		await t('touchMove', [cx + 6, cy]); await W(30); await t('touchMove', [cx + 14, cy]); await W(120); await t('touchEnd'); s = await rest(); ok('拖回去松手：关上，一点不留' + T, !s.open && s.p === 0 && s.pg === b0.pg && s.dock === b0.dock && s.sc === 0 && !s.fx, s);
+		await drag(cx, cy, cx + 60, cy, { ms: 40, hold: 150 }); s = await rest(); ok('慢慢拖一点点：弹回去' + T, !s.open && s.pg === b0.pg, s);
+		await drag(cx, cy, cx + 90, cy, { n: 5, ms: 10 }); s = await rest(); ok('甩一下：打开' + T, s.open && s.x === s.w && Math.abs(s.pg - b0.pg - w * .22) < 2 && s.sc === 1, s); await shot('open');
+		ok('打开以后不横向滚动' + T, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollX === 0));
+		/* 往左关 */
+		await drag(s.w - 60, h * .6, s.w - 130, h * .6, { n: 5, ms: 10 }); s = await rest(); ok('在菜单里往左甩：关上' + T, !s.open && s.pg === b0.pg && !s.fx, s);
+		await drag(cx, cy, cx + 150, cy, { ms: 25, hold: 150 }); s = await rest(); ok('慢慢拖过一半：打开' + T, s.open, s);
+		await drag(w - 20, cy, w - 60, cy, { ms: 30, hold: 150 }); s = await rest(); ok('打开时往左拖一点点：弹回打开' + T, s.open && s.x === s.w && s.sc === 1, s);
+		await drag(100, h * .7, 104, h * .45, { n: 10, hold: 120 }); await W(700); s = await st(); ok('在菜单里上下滑：菜单自己滚，不会关' + T, s.open && await page.evaluate(() => { const n = document.getElementById('sidenav'); return n.scrollHeight <= n.clientHeight || n.scrollTop > 20; }), s); await page.evaluate(() => (document.getElementById('sidenav').scrollTop = 0));
+		await page.touchscreen.tap(w - 12, cy); s = await rest(); ok('点外面：关上' + T, !s.open && s.pg === b0.pg, s);
+		/* 不该抢的 */
+		await drag(cx, h * .7, cx + 8, h * .4, { hold: 120 }); await W(600); s = await st(); ok('上下滑页面：页面自己滚，菜单不动' + T, !s.open && s.p === 0 && await page.evaluate(() => scrollY > 40), s); await page.evaluate(() => scrollTo(0, 0)); await W(200);
+		await drag(cx, cy, cx - 120, cy, { n: 6 }); s = await rest(); ok('往左拖：不动' + T, !s.open && s.p === 0, s);
+		await page.evaluate(() => { const d = document.createElement('div'); d.id = 'hz'; d.style.cssText = 'position:fixed;left:20px;right:20px;top:300px;height:60px;overflow-x:auto;z-index:20;background:var(--card);white-space:nowrap'; d.innerHTML = '<div style="width:1500px;height:50px"></div>'; document.querySelector('section.page.on').append(d); d.scrollLeft = 400; const i = document.createElement('input'); i.type = 'range'; i.id = 'hr'; i.style.cssText = 'position:fixed;left:20px;width:240px;top:380px;height:40px;z-index:20'; document.querySelector('section.page.on').append(i); });
+		await drag(80, 330, 230, 330, { n: 8 }); await W(300); s = await st(); ok('能横着滚的地方：归它自己滚' + T, !s.open && s.p === 0 && await page.evaluate(() => document.getElementById('hz').scrollLeft < 380), [s, await page.evaluate(() => document.getElementById('hz').scrollLeft)]);
+		await drag(60, 400, 220, 400, { n: 8 }); s = await rest(); ok('滑块：归它自己' + T, !s.open && s.p === 0, s); await page.evaluate(() => { document.getElementById('hz').remove(); document.getElementById('hr').remove(); });
+		await page.evaluate(() => { const m = document.createElement('div'); m.className = 'modal'; m.id = 'tm'; m.innerHTML = '<div class="modalbox">弹窗</div>'; document.body.append(m); }); await drag(cx, cy, cx + 150, cy, { n: 6 }); s = await rest(); ok('有弹窗：不打开' + T, !s.open && s.p === 0, s); await page.evaluate(() => document.getElementById('tm').remove());
+		await t('touchStart', [cx, cy]); for (let k = 1; k <= 8; k++) { await t('touchMove', [cx + k * 12, cy]); await W(16); } await t('touchStart', [cx + 96, cy], [40, 200]); await W(60); await t('touchEnd'); s = await rest(); ok('拖到一半放第二根手指：弹回去，不卡在半路' + T, !s.open && s.p === 0 && !s.fx, s);
+		await t('touchStart', [cx, cy]); for (let k = 1; k <= 8; k++) { await t('touchMove', [cx + k * 12, cy]); await W(16); } await t('touchCancel'); s = await rest(); ok('手势被系统收走：弹回去' + T, !s.open && s.p === 0 && !s.fx, s);
+		await drag(cx, 120, cx + 130, 190, { n: 10 }); s = await rest(); ok('斜着拖：下拉刷新的胶囊不跟着出来' + T, !(await page.evaluate(() => document.getElementById('ptr').classList.contains('pull'))), s); if (s.open) { await page.touchscreen.tap(w - 12, cy); await rest(); }
+		/* 点菜单换页 */
+		await page.click('#menuBtn'); await rest(); await page.evaluate(() => { document.getElementById('sidenav').scrollTop = 0; });
+		const pick = page.locator('#sidenav button[data-p="conn"]').first(); await pick.evaluate((b) => { window.__c0 = performance.now(); b.click(); }); let mk = await page.evaluate(() => { const t = document.querySelector('.navth'), b = [...document.querySelectorAll('#sidenav button.on')].find((x) => x.offsetHeight); return t && { on: b.dataset.p, bg: getComputedStyle(t).backgroundColor, y: Math.round(t.offsetTop - (b.getBoundingClientRect().top - document.getElementById('sidenav').getBoundingClientRect().top + document.getElementById('sidenav').scrollTop)), mv: document.getElementById('sidenav').classList.contains('mv') }; });
+		ok('点菜单：选中的底色滑过去' + T, mk && mk.on === 'conn' && mk.y === 0 && mk.mv && mk.bg !== 'rgba(0, 0, 0, 0)', mk);
+		await page.waitForFunction(() => __SD.run, null, { timeout: 3000 }); const wait = await page.evaluate(() => { const r = __SD.run; return { wait: r.wait, D: Math.round(r.D), n: r.an.length }; }); ok('底色滑到位以后菜单才让开' + T, wait.wait <= 110 && wait.D > 300 && wait.D < 800, wait);
+		for (const [k, ms] of [[0, 0], [1, 60], [2, 130], [3, 260]]) { await freeze(wait.wait + ms); s = await st(); await shot('nav' + k); if (k === 0) ok('刚要走：旧页面还在让开的位置，新页面在右边外面' + T, s.n === 2 && s.pg >= w - 2 && s.x === s.w, s); if (k === 2) ok('走到一半：菜单往左走、新页面从右边进来' + T, s.x < s.w && s.pg < w && s.pg > b0.pg, s); }
+		await thaw(); s = await rest(); await W(700); s = await st(); ok('换好了：停在连接页，什么都不留' + T, s.page === 'conn' && !s.open && s.p === 0 && s.pg === b0.pg && s.dock === b0.dock && s.n === 1 && !s.fx && !(await page.evaluate(() => document.querySelector('.navth') || document.querySelector('.sidenav.mv') || [...document.querySelectorAll('section.page')].some((x) => x.style.translate || x.style.transform || x.style.position))), s);
+		/* 连点两个；换到一半又拖开 */
+		await page.click('#menuBtn'); await rest(); await page.evaluate(() => { document.querySelector('#sidenav button[data-p="traf"]').click(); setTimeout(() => document.querySelector('#sidenav button[data-p="dev"]').click(), 40); }); await W(300); s = await rest(); await W(700); s = await st(); ok('连着点两个：停在后点的' + T, s.page === 'dev' && !s.open && s.n === 1 && s.pg === b0.pg, s);
+		await page.click('#menuBtn'); await rest(); await page.evaluate(() => document.querySelector('#sidenav button[data-p="traf"]').click()); await W(230); await drag(cx, cy, cx + 150, cy, { n: 6, ms: 12 }); await W(900); s = await rest(); ok('换到一半又拖开：菜单打开，页面是新的那页' + T, s.page === 'traf' && s.open && s.n === 1 && Math.abs(s.pg - b0.pg - w * .22) < 2, s);
+		await page.evaluate(() => document.querySelector('#sidenav button[data-p="traf"]').click()); s = await rest(); await W(300); s = await st(); ok('点当前这页：菜单收起' + T, s.page === 'traf' && !s.open && s.p === 0 && s.pg === b0.pg, s);
+		/* 滚下去以后换页 */
+		await page.evaluate(() => __go('main', 'menu')); await W(900); await page.evaluate(() => scrollTo(0, 400)); await W(200); await page.click('#menuBtn'); await rest(); await page.evaluate(() => document.querySelector('#sidenav button[data-p="home"]').click()); await page.waitForFunction(() => __SD.run, null, { timeout: 3000 }); await freeze(150); await shot('nav-roll'); await thaw(); await rest(); await W(700); s = await st(); ok('滚下去以后换页：到新页面最上面' + T, s.page === 'home' && s.n === 1 && await page.evaluate(() => scrollY === 0), s);
+		/* 分组 */
+		await page.click('#menuBtn'); await rest(); const g = '#sidenav [data-g="状态"]', gh = () => page.evaluate((g) => { const b = document.querySelector(g + '>.ngb'); return { h: b.offsetHeight, open: b.parentElement.classList.contains('open'), fold: b.classList.contains('fold'), nx: Math.round(b.parentElement.nextElementSibling.getBoundingClientRect().top) }; }, g);
+		await page.evaluate((g) => { if (!document.querySelector(g).classList.contains('open')) document.querySelector(g + '>button').click(); }, g); await W(500); const f0 = await gh(); await page.click(g + '>button'); await freeze(90); const f1 = await gh(); await shot('fold'); await thaw(); await W(600); const f2 = await gh();
+		ok('收起分组：高度慢慢变，下面的跟着移' + T, f0.h > 100 && f1.h > 5 && f1.h < f0.h - 5 && f1.nx < f0.nx && f1.nx > f2.nx && f2.h === 0 && !f2.open && !f2.fold, [f0, f1, f2]);
+		await page.click(g + '>button'); await freeze(90); const f3 = await gh(); await thaw(); await W(600); const f4 = await gh(); ok('展开分组：也慢慢变，回到原来的高度' + T, f3.h > 5 && f3.h < f0.h - 2 && f4.h === f0.h && f4.nx === f0.nx && !f4.fold, [f3, f4]);
+		await page.evaluate((g) => { const b = document.querySelector(g + '>button'); b.click(); setTimeout(() => b.click(), 60); setTimeout(() => b.click(), 120); setTimeout(() => b.click(), 180); }, g); await W(900); const f5 = await gh(); ok('连着点分组：最后的样子对' + T, f5.open && f5.h === f0.h && !f5.fold, f5);
+		/* 依次滑进来只有第一次 */
+		ok('菜单项依次滑进来：不是第一次就没有' + T, await page.evaluate(() => !document.getElementById('side').classList.contains('nf')));
+		/* 转横屏 */
+		await page.setViewportSize({ width: 960, height: 420 }); await W(300); s = await st(); ok('变宽了：菜单常驻，页面不留在让开的位置' + T, s.x === s.w && !s.fx && await page.evaluate(() => !document.querySelector('section.page.on').style.translate && !document.getElementById('dock').style.translate), s); await page.setViewportSize({ width: w, height: h }); await W(300);
+	}
+	/* 第一次打开有依次滑进来；子页面；返回键；减少动态 */
+	await open(390, 844, false); await page.click('#menuBtn'); await W(60); ok('第一次打开：菜单项依次滑进来', await page.evaluate(() => document.getElementById('side').classList.contains('nf') && getComputedStyle(document.querySelector('#sidenav>*')).animationName === 'navIn')); await rest(); await W(700);
+	ok('滑完就拿掉', await page.evaluate(() => !document.getElementById('side').classList.contains('nf'))); await page.goBack(); await W(700); let s = await st(); ok('返回键：先关菜单，还在这一页', !s.open && s.p === 0 && s.page === 'main', s);
+	await drag(200, 400, 340, 400, { n: 6 }); s = await rest(); ok('拖开的菜单', s.open, s); await page.goBack(); await W(700); s = await st(); ok('拖开的菜单按返回键：也是先关菜单', !s.open && s.p === 0 && s.page === 'main', s);
+	await page.evaluate(() => __go('auto', 'menu')); await W(900); await page.click('#auGo [data-augo="traf"]').catch(() => {}); await W(900); s = await st(); ok('从特色功能点进流量统计', s.page === 'traf', s); await drag(200, 400, 340, 400, { n: 6 }); s = await rest(); await W(500); s = await st(); ok('从别的页面点进来的：页面中间往右拖不开菜单，也不返回', s.page === 'traf' && !s.open && s.p === 0, s);
+	await drag(8, 400, 160, 400, { n: 8 }); await W(900); s = await st(); ok('从别的页面点进来的：左边缘右滑还是返回', s.page === 'auto' && !s.open, s);
+	await drag(200, 500, 340, 500, { n: 6 }); s = await rest(); ok('回到从菜单进的那页：又能拖开', s.open && s.page === 'auto', s);
+	await open(390, 844, false, { rm: true }); await page.click('#menuBtn'); await W(100); s = await st(); ok('减少动态：点了直接打开', s.open && s.x === s.w && !s.fx, s); await page.evaluate(() => document.querySelector('#sidenav button[data-p="conn"]').click()); await W(300); s = await st(); ok('减少动态：直接换页', s.page === 'conn' && !s.open && s.n === 1, s); await drag(200, 400, 340, 400, { n: 6 }); s = await st(); ok('减少动态：页面中间拖不开', !s.open, s); await drag(8, 400, 160, 400, { n: 8 }); s = await st(); ok('减少动态：左边缘照旧能开', s.open, s);
+	await open(390, 844, false, { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' }); await drag(8, 400, 160, 400, { n: 8 }); s = await rest(); ok('苹果 Safari：左边缘不抢', !s.open, s); await drag(180, 400, 330, 400, { n: 6 }); s = await rest(); ok('苹果 Safari：页面中间能拖开', s.open, s);
+	await browser.close(); server.close(); for (const [n, c, x] of results) if (!c) console.log('✗ ' + n + (x != null ? ' ' + JSON.stringify(x).slice(0, 400) : ''));
+	if (problems.filter((p) => /^页面错误/.test(p)).length) console.log('✗ ' + [...new Set(problems.filter((p) => /^页面错误/.test(p)))].join('\n✗ ')); console.log(`通过 ${results.filter((r) => r[1]).length} / ${results.length}`); process.exit(problems.length ? 1 : 0);
+})().catch((e) => { console.log('✗ Error', e.stack.slice(0, 700)); process.exit(1); });

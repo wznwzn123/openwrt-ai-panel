@@ -85,6 +85,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
+		if (e.defaultPrevented) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } box = null; return; } // 正在拖里面的一行（42-layout.js lyDrag）
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
@@ -263,9 +264,10 @@ function pgSlide(old, nw, back) {
 	pgFinish();
 	if (!old || !nw || old === nw || RM() || !old.animate || document.hidden) return null;
 	if ([old.id, nw.id].some((x) => /^p-(luci|lfull|chat|term)$/.test(x))) return null;
-	const r = old.getBoundingClientRect();
+	const r0 = old.getBoundingClientRect(), r = { top: r0.top, left: r0.left - sdShift(old), width: r0.width, height: r0.height }; // 侧边菜单开着时这一页往右让着，按原来的位置算
 	if (!r.height || !r.width) return null;
-	return () => {
+	// run：跟着侧边菜单一起走（39-side.js sdLeave）：用它那根弹簧，一起动一起停
+	return (run) => {
 		const glass = document.documentElement.classList.contains('glass'), vh = innerHeight;
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
@@ -275,14 +277,16 @@ function pgSlide(old, nw, back) {
 		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
 		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
+		if (run) back = false;
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
 		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
 		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
 		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
 		const undim = glass ? [{ transform: 'translateX(-28%)', opacity: 0 }, { opacity: 0, offset: .3 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'none', filter: 'brightness(1)' }];
-		const a1 = back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
-		const a2 = back ? nw.animate(undim, o) : old.animate(dim, o);
+		const wait = run ? run.wait : 0, len = run ? run.D : D;
+		const a1 = run ? nw.animate(run.F.map((x) => ({ transform: `translateX(${x * 100}%)` })), run.o) : back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
+		const a2 = run ? old.animate(run.F.map((x) => (glass ? { transform: `translateX(${(x - 1) * 28}%)`, opacity: Math.max(0, 1 - (1 - x) / .7) } : { transform: `translateX(${(x - 1) * 28}%)`, filter: `brightness(${.75 + x * .25})` })), run.o) : back ? nw.animate(undim, o) : old.animate(dim, o);
 		const end = () => {
 			try { a1.cancel(); a2.cancel(); } catch (e) {}
 			old.classList.remove('pgfx');
@@ -291,7 +295,7 @@ function pgSlide(old, nw, back) {
 		};
 		pgEnd = end;
 		const fin = () => { if (pgEnd === end) pgFinish(); };
-		a1.onfinish = fin; setTimeout(fin, D + 250);
+		a1.onfinish = fin; setTimeout(fin, wait + len + 250);
 	};
 }
 
@@ -695,3 +699,30 @@ function pgErrOff(p) {
 	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
 }
 document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });
+
+/* ---------- 7.1.1 换深色浅色、玻璃效果：整页一起淡过去（用户 12/28 同意）----------
+   以前背景和字直接跳、卡片 .35 秒慢慢变，先后不齐。现在新旧两张整页画面叠着淡 .32 秒；
+   浏览器没有 startViewTransition 的（Chrome 111、Safari 18 以前）全部同一刻换，不再有先有后。fn 里只改样子，存设置放在外面 */
+let skinN = 0;
+function skinSwap(fn) {
+	const R = document.documentElement, k = ++skinN, off = () => { if (k === skinN) requestAnimationFrame(() => requestAnimationFrame(() => { if (k === skinN) R.classList.remove('skin'); })); };
+	R.classList.add('skin'); // 各处自己的过渡先停掉，不然新的那张还在慢慢变
+	if (!document.startViewTransition || RM() || document.hidden) { fn(); off(); return; }
+	try { const v = document.startViewTransition(fn); v.finished.then(off, off); v.ready.catch(() => {}); } catch (e) { fn(); off(); }
+}
+
+/* ---------- 7.1.1 能展开的一条（details：AI 想了什么、做的步骤、断线记录、未匹配的地址）：展开收起都平滑，下面的跟着移 ---------- */
+function dtFold(d, on) {
+	const h0 = d.offsetHeight; if (d._an) d._an.cancel();
+	d.open = on; const h1 = d.offsetHeight; d.open = true; d._to = on; d.classList.toggle('dtshut', !on);
+	d.style.overflow = 'hidden';
+	const a = d._an = d.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 280 : 240, easing: MXE, fill: 'both' });
+	for (const e of d.children) if (e.tagName !== 'SUMMARY' && e.animate) e.animate(on ? [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: on ? 280 : 180, easing: MXE, fill: on ? 'none' : 'forwards' }).id = 'dt';
+	const fin = () => { if (d._an !== a) return; d._an = d._to = null; d.open = on; a.cancel(); d.style.overflow = ''; d.classList.remove('dtshut'); for (const e of d.children) if (e.getAnimations) e.getAnimations().forEach((x) => { if (x.id === 'dt') x.cancel(); }); };
+	a.onfinish = fin; setTimeout(fin, 550);
+}
+document.addEventListener('click', (e) => {
+	const s = e.target.closest && e.target.closest('summary'), d = s && s.parentElement;
+	if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || RM() || !d.animate || e.target.closest('a,button,input')) return;
+	e.preventDefault(); dtFold(d, !(d._to == null ? d.open : d._to));
+});

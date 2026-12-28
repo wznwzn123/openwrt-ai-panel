@@ -31,7 +31,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	const onPanel = (page) => page.url().includes('/panel/');
 	// 安卓
 	let page = await mk(AND);
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await back(page);
 	ok('安卓：按一次返回不退出，提示再按一次', onPanel(page) && /再按一次返回键退出/.test(await page.textContent('#toast')), page.url());
 	await back(page);
@@ -42,11 +42,11 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('侧边栏打开了', await page.evaluate(() => document.getElementById('side').classList.contains('open')));
 	await back(page);
 	ok('安卓：返回键先关侧边栏，不退出', onPanel(page) && !(await page.evaluate(() => document.getElementById('side').classList.contains('open'))));
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await back(page);
 	ok('关掉侧边栏后：再按返回又提示一次', onPanel(page) && /再按一次返回键退出/.test(await page.textContent('#toast')));
 	// 先关弹窗
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await page.goto('http://localhost:8090/panel/?p=dev'); await page.waitForTimeout(2000);
 	await page.click('#dvList [data-i="0"] [data-pause]'); await page.waitForTimeout(500);
 	ok('弹窗打开了', (await page.locator('.modal').count()) === 1);
@@ -68,7 +68,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('安卓：点「×」关掉，还在面板里', onPanel(page) && (await page.locator('.modal').count()) === 0);
 	// 电脑 / 苹果手机：不拦
 	page = await mk('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1');
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await back(page);
 	ok('苹果手机：返回键照常（按一次就回上一页）', !onPanel(page));
 	// ===== 第 68 项：回到上一页 =====
@@ -137,7 +137,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('添加到主屏幕：从菜单进的页面，左边缘右滑打开菜单', await page.evaluate(() => document.getElementById('side').classList.contains('open')));
 	// 安卓：先回上一页，到第一页才提示「再按一次退出」
 	page = await mk(AND);
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await nav(page, 'dev', '设备');
 	await back(page);
 	ok('安卓：在设备页按返回：回到上一页，不提示退出', onPanel(page) && (await title(page)) === t0, await title(page));
@@ -148,7 +148,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 	ok('安卓：再按一次才退出', page.url().endsWith('/before'), page.url());
 	// 安卓 App 里：提示的是回到 App 首页
 	page = await mk(AND + ' RouterPanelApp/6.0.0');
-	await page.click('#pageTitle'); await page.waitForTimeout(200);
+	await page.mouse.click(4, 400); await page.waitForTimeout(200);
 	await back(page);
 	ok('安卓 App：第一页按返回提示「再按一次返回键回到 App 首页」', /回到 App 首页/.test(await page.textContent('#toast')));
 	await browser.close(); server.close();

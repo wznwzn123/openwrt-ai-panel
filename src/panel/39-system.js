@@ -1222,7 +1222,10 @@ const T = {
 			}));
 		});
 	},
-	theme() { document.documentElement.classList.toggle('dark'); store.set('rp_dark', document.documentElement.classList.contains('dark') ? '1' : '0'); themeLabel(); rpBar(); },
+	theme() {
+		const R = document.documentElement, on = !(R._dk == null ? R.classList.contains('dark') : R._dk); R._dk = on; store.set('rp_dark', on ? '1' : '0'); // 连着点两下：第一下还没画出来，按要变成的算
+		skinSwap(() => { R.classList.toggle('dark', on); R._dk = null; themeLabel(); rpBar(); });
+	},
 	async reboot() {
 		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟 期间面板无法使用', '重启', true))) return;
 		if (!(await confirmBox('再次确认', '全家断网约 1–2 分钟', '立即重启', true))) return;
