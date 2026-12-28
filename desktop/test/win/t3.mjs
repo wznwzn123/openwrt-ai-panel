@@ -11,6 +11,7 @@ ok('桌面和开始菜单有图标', fs.existsSync(DESK) && fs.existsSync(MENU))
 execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', N, '/d', `"${EXE}" --tray`, '/f']); await win('show', w0.h, 6); await W(1200); await shot('32-桌面图标');
 /* —— 开着的时候再装一次；桌面图标删掉过 —— */
 fs.rmSync(DESK); const mark = path.join(DATA, 'routers.dat'); fs.writeFileSync(mark, 'keep'); code = null; p = spawn(SETUP, [], { stdio: 'ignore' }); p.on('exit', (c) => (code = c)); await until(() => code !== null, 60000); await W(2500); const pid2 = mine(); ok('开着时重装：旧的先退，装完打开新的', code === 0 && pid2.length === 1 && pid2[0] !== pid, [code, pid, pid2]); ok('重装不往桌面放回删掉的图标', !fs.existsSync(DESK)); ok('重装不动路由器列表', fs.existsSync(mark));
+{ const f = path.join(DATA, 'log.txt'), g = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; ok('程序没有记下出错', g === '', g.slice(0, 1500)); }
 /* —— 卸载 —— */
 const un = /"([^"]+)" (.*)/.exec(reg(KEY, 'UninstallString').split('REG_SZ')[1].trim()), start = () => spawn(un[1], un[2].split(' '), { stdio: 'ignore' }), card = () => until(async () => (await all()).find((x) => x.t === N && x.w < 520 && x.w > 250), 12000);
 start(); let c = await card(); await W(600); ok('卸载：先问', !!c, await all()); if (c) { await shot('33-卸载', c); await click(c.x + c.w * .28, c.y + c.hh * .78); } await W(1500); ok('点「取消」：什么都没动', fs.existsSync(EXE) && mine().length === 1);
