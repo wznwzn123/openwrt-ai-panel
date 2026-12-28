@@ -26,6 +26,7 @@ static class Win {
 		return "ok 推荐 " + Pct[rec] + " 最大 " + Pct[Math.Min(rec + g.max, 11)] + " 原来 " + Pct[rec + Math.Max(g.min, Math.Min(g.cur, g.max))];
 	}
 	[DllImport("user32.dll")] static extern bool SystemParametersInfo(int a, int b, IntPtr v, int f); [DllImport("user32.dll")] static extern bool SystemParametersInfo(int a, int b, ref int v, int f); [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+	[StructLayout(LayoutKind.Sequential)] struct AI { public int cb, on; } [DllImport("user32.dll")] static extern bool SystemParametersInfo(int a, int b, ref AI v, int f);
 	static int I(string s) => (int)Math.Round(double.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
 	static string Do(string[] a) {
 		switch (a[0]) {
@@ -35,7 +36,7 @@ static class Win {
 			case "shot": { var b = Scr; if (a.Length > 2) b = Rectangle.Intersect(b, new Rectangle(I(a[2]), I(a[3]), I(a[4]), I(a[5]))); Shot(b, a[1]); return null; }
 			case "wins": { int pid = I(a[1]); var L = new List<string>(); EnumWindows((h, x) => { GetWindowThreadProcessId(h, out var p); if ((pid == 0 || p == pid) && IsWindowVisible(h)) { var s = new StringBuilder(300); GetWindowText(h, s, 300); GetWindowRect(h, out var r); if (DwmGetWindowAttribute(h, 9, out var q, 16) == 0) r = q; L.Add($"{{\"h\":{h.ToInt64()},\"pid\":{p},\"t\":\"{s.ToString().Replace("\\", "\\\\").Replace("\"", "\\\"")}\",\"x\":{r.L},\"y\":{r.T},\"w\":{r.Rr - r.L},\"hh\":{r.B - r.T},\"max\":{(IsZoomed(h) ? 1 : 0)},\"front\":{(h == GetForegroundWindow() ? 1 : 0)}}}"); } return true; }, IntPtr.Zero); return "[" + string.Join(",", L) + "]"; }
 			case "dpi": return Dpi(I(a[1]));
-			case "anim": { int v = 0; SystemParametersInfo(0x1042, 0, ref v, 0); string r = "ok 控件动画 " + v + " 菜单 " + SystemInformation.IsMenuAnimationEnabled + " 效果 " + SystemInformation.UIEffectsEnabled; var on = (IntPtr)I(a[1]); SystemParametersInfo(0x1043, 0, on, 2); SystemParametersInfo(0x1003, 0, on, 2); SystemParametersInfo(0x103F, 0, on, 2); return r; }
+			case "anim": { int v = 0; SystemParametersInfo(0x1042, 0, ref v, 0); string r = "ok 控件动画 " + v + " 菜单 " + SystemInformation.IsMenuAnimationEnabled + " 效果 " + SystemInformation.UIEffectsEnabled; var on = (IntPtr)I(a[1]); SystemParametersInfo(0x1043, 0, on, 2); SystemParametersInfo(0x1003, 0, on, 2); SystemParametersInfo(0x103F, 0, on, 2); var ai = new AI { cb = 8 }; SystemParametersInfo(0x48, 8, ref ai, 0); r += " 窗口 " + ai.on; ai.on = I(a[1]); SystemParametersInfo(0x49, 8, ref ai, 2); return r; } // 0x49：最小化、打开、关闭窗口时的动画
 			case "send": return "ok " + SendMessage((IntPtr)long.Parse(a[1]), I(a[2]), (IntPtr)long.Parse(a[3]), (IntPtr)long.Parse(a[4]));
 			case "burst": { // 连着截 n 张：文件名开头 n x y w h，回每张隔了几毫秒
 				int n = I(a[2]); var r = Rectangle.Intersect(Scr, new Rectangle(I(a[3]), I(a[4]), I(a[5]), I(a[6]))); var L = new List<Bitmap>(); var T = new List<long>(); var sw = System.Diagnostics.Stopwatch.StartNew(); if (a.Length > 7) mouse_event(4, 0, 0, 0, IntPtr.Zero); // 边松开鼠标边截

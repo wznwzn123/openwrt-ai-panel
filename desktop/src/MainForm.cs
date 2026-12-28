@@ -86,7 +86,11 @@ namespace RouterPanel {
 			string op = Json.Str(m, "op"), url = Json.Str(m, "url");
 			switch (op) {
 				case "ready": homeReady = true; if (homeOn) Tell(M("show")); else { splash.Run(0, 160); if (Theme.Calm || !Visible) { splash.Set(0); Shown_(); } else fade.Start(); } foreach (var x in wait.ToArray()) Tell(x); wait.Clear(); Later(800, () => EnsureSite().Forget()); if (!polling) { polling = true; Later(updFailed ? 600000 : 15000, () => Poll().Forget()); } break;
-				case "open": Go_(url); break;
+				case "open":
+#if PCTEST
+					Log.Write("自检 点开");
+#endif
+					Go_(url); break;
 				case "temp": { var u = Rules.Parse(url); if (Rules.LanUrl(u)) { temps.Add(Rules.Origin(u) + "/panel/"); Go_(url); } break; }
 				case "external": App.Browser(url); break;
 				case "home": if (siteOn) ShowHome(); break;
@@ -139,6 +143,9 @@ namespace RouterPanel {
 		async Task OpenSite(string url) {
 			WebView2 v = null; for (int n = 0; v == null; n++) try { v = await EnsureSite(); } catch (Exception e) { Log.Write("面板窗口开不了", e); if (n > 3) { Tell(M("fail", ("url", url), ("name", SiteTitle(url)))); return; } await Task.Delay(500); }
 			if (quitting) return; failed = null;
+#if PCTEST
+			Log.Write("自检 面板窗口有了");
+#endif
 			var name = store.NameOf(url); SetTitle(name ?? SiteTitle(url), false); ShowSite(); v.CoreWebView2.Navigate(url);
 		}
 		string SiteTitle(string url) { var u = Rules.Parse(url); return u == null ? "" : rules.IsHub(u) ? (u.AbsolutePath.StartsWith("/app", StringComparison.Ordinal) ? "官网账号" : "官网") : store.NameOf(url) ?? u.Host; }
