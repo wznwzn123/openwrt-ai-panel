@@ -46,6 +46,8 @@ const e2 = await eb.contexts()[0].newPage(); await e2.goto('https://yrlove520.co
 /* 9、10 选路由器、首页 */
 await until(() => s.locator('[data-open]').first().isVisible(), 20000); w = await put(); await W(1200); await s.evaluate(() => { document.getElementById('devs').scrollIntoView(); scrollBy(0, -140); }); await W(900); await S('w-09', w, await P(s, '[data-open]', w));
 await s.locator('[data-open]').first().click(); await until(() => /k7m3p9xa\.hub\.test\/panel/.test(s.url()), 15000); await until(() => s.locator('#mLive').isVisible(), 20000); await clean(s); await W(9000); await clean(s); w = await pc.main(); await win('move', 100, 1100); await W(900); await S('w-10', w);
+/* 官网最上面那张：缩放 125，默认大小的窗口 */
+await win('dpi', 125); await W(3500); { const m = await pc.main(); await win('place', m.h, 60, 60, 1375, 950); await W(1500); await clean(s); await W(9000); w = await pc.main(); await save('w-hero', w.x, w.y, w.w, w.hh); } await win('dpi', 150); await W(3000); w = await put(); await W(1500); w = await pc.main();
 /* 11 关窗口 */
 await click(w.x + w.w - 23 * Z, w.y + 19 * Z); await until(async () => (await pc.wins()).some((x) => x.t === '关闭窗口'), 5000); await win('move', 100, 1100); await W(1100); await S('w-11', w); { const d = (await pc.wins()).find((x) => x.t === '关闭窗口'); console.log('  小窗口', JSON.stringify(d)); } await click(w.x + w.w / 2 + 90 * Z, w.y + w.hh / 2 + 37 * Z); await W(1500); ok('最小化到托盘', !(await pc.main()));
 /* 12 托盘 */
@@ -53,12 +55,12 @@ await click(w.x + w.w - 23 * Z, w.y + 19 * Z); await until(async () => (await pc
 /* 13 设置、14 更新 */
 w = await put(); await click(w.x + (6 + 38 + 18) * Z, w.y + 19 * Z); await W(1200); h = await pc.home(); await h.click('[data-a=set]'); await W(900); w = await pc.main(); await S('w-13', w); await h.keyboard.press('Escape'); await W(700);
 await doc('7.2.0'); await h.click('#chk'); await until(() => h.locator('#dlg [data-upgo]').isVisible(), 20000); await W(900); w = await pc.main(); await S('w-14', w, await P(h, '#dlg [data-upgo]', w)); await h.evaluate(() => closeDlg()); await W(400);
-/* 官网最上面那张：缩放 125，默认大小的窗口 */
-await h.locator('[data-i]').first().click(); await until(() => s.locator('#mLive').isVisible(), 20000); await win('dpi', 125); await W(3500); { const m = await pc.main(); await win('place', m.h, 60, 60, 1375, 950); await W(1500); await clean(s); await W(6000); w = await pc.main(); await save('w-hero', w.x, w.y, w.w, w.hh); await win('theme', 'dark'); await W(2500); await save('w-hero-d', w.x, w.y, w.w, w.hh); await win('theme', 'light'); await W(1500); } await win('dpi', 150); await W(3000);
-/* 浏览器里点过「仍然保留」的，Windows 就不再问；别的浏览器下载的会问。换一份没点过的，自己加上「从网上来」的记号再打开 */
-await pc.kill(); if (!d) { fs.copyFileSync(path.join(UP, '7.2.0.exe'), path.join(DL, F)); fs.writeFileSync(path.join(DL, F) + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://yrlove520.com/app/pc-setup.exe\r\n'); spawn('explorer.exe', [path.join(DL, F)], { detached: true, stdio: 'ignore' }).unref(); d = await until(sd, 15000); await W(1200); ok('Windows 安全提示出来', !!d);
-	if (d) { await save('w-03', d.x + 2, d.y + 2, d.w - 4, d.hh - 4, Q(d, 32, 181, 129, 209)); await click(d.x + 80, d.y + 194); await W(1500); await save('w-04', d.x + 2, d.y + 2, d.w - 4, d.hh - 4, Q(d, 420, 657, 585, 711)); await win('key', '{ESC}'); await W(1200); } }
+await pc.kill();
 /* 15 设置 › 应用 */
  ps("Start-Process 'ms-settings:appsfeatures'"); await W(9000); let sw = (await all()).find((x) => x.t === 'Settings'); console.log('  设置', JSON.stringify(sw)); if (sw) { await win('place', sw.h, 60, 40, 1480, 1080); await win('front', sw.h); await W(2500); const q = await uia('Search apps', 'ApplicationFrameWindow'); console.log('  搜索框', JSON.stringify(q)); await click(60 + 640, 40 + 190); await W(700); await win('key', 'OpenWrt'); await W(3000);
 	const mo = await uia('More options', 'ApplicationFrameWindow'); console.log('  更多', JSON.stringify(mo)); await save('w-15-整屏', 0, 0, 1600, 1200, mo); if (mo) { await mid(mo); await W(1500); const u = (await uia('Uninstall', 'ApplicationFrameWindow')) || (await uia('Uninstall', 'Xaml_WindowedPopupClass')); console.log('  卸载', JSON.stringify(u)); await save('w-15-菜单整屏', 0, 0, 1600, 1200, u); await save('w-15', 60 + 500, 40 + 60, 960, 560, u); } }
+try { execFileSync('taskkill', ['/F', '/IM', 'SystemSettings.exe'], { stdio: 'ignore' }); } catch (x) {}
+/* 浏览器里点过「仍然保留」的，Windows 就不再问；别的浏览器下载的会问。换一份没点过的，自己加上「从网上来」的记号再打开 */
+if (!d) { fs.copyFileSync(path.join(UP, '7.2.0.exe'), path.join(DL, F)); fs.writeFileSync(path.join(DL, F) + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://yrlove520.com/app/pc-setup.exe\r\n'); spawn('explorer.exe', [path.join(DL, F)], { detached: true, stdio: 'ignore' }).unref(); await W(9000); d = await sd(); ok('Windows 安全提示出来', !!d);
+	if (d) { await save('w-03', d.x + 2, d.y + 2, d.w - 4, d.hh - 4, Q(d, 32, 181, 129, 209)); await click(d.x + 80, d.y + 194); await W(1500); await save('w-04', d.x + 2, d.y + 2, d.w - 4, d.hh - 4, Q(d, 420, 657, 585, 711)); await win('key', '{ESC}'); await W(1200); } }
 await get('/__t?pc='); await win('dpi', 100); await done();
