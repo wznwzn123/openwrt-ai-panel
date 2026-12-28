@@ -17,7 +17,7 @@ namespace RouterPanel {
 		// 鼠标在图标上动一下系统叫一次；停着不动时每 2.5 秒刷新，移开或者停了一分钟就不问了
 		void Over() { at = Cursor.Position; until = DateTime.UtcNow.AddMinutes(1); if (t.Enabled) return; if (Pick() == null) return; t.Start(); Ask().Forget(); }
 		void Stop() { t.Stop(); gen++; Set(App.Name); }
-		Router Pick() => store.Routers.Where(r => r.Key != "").OrderByDescending(r => r.At).FirstOrDefault();
+		Router Pick() => store.Routers.Where(r => Store.KeyOk(r.Key)).OrderByDescending(r => r.At).FirstOrDefault();
 		async Task Ask() {
 			if (busy) return; var r = Pick(); if (r == null) return; busy = true; int g = gen;
 			try {

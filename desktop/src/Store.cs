@@ -43,7 +43,7 @@ namespace RouterPanel {
 			return o;
 		}
 		public string RoutersJson() => Json.To(list.Select(r => new Dictionary<string, object> { ["url"] = r.Url, ["name"] = r.Name, ["at"] = r.At }).ToArray());
-		static bool KeyOk(string k) => System.Text.RegularExpressions.Regex.IsMatch(k, "^[a-z0-9]{8}\\.[a-z0-9]{32}$");
+		public static bool KeyOk(string k) => System.Text.RegularExpressions.Regex.IsMatch(k, "^[a-z0-9]{8}\\.[a-z0-9]{32}$");
 		// 第一页存回来的没有钥匙（不给它），照网址把原来的接上
 		public void SetRouters(string json) { var old = list; list = Clean(json); foreach (var r in list) r.Key = old.FirstOrDefault(x => x.Url == r.Url)?.Key ?? ""; SaveRouters(); }
 		public string KeyOf(string url) => list.FirstOrDefault(r => r.Url == url)?.Key ?? "";
