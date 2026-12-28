@@ -263,9 +263,10 @@ function pgSlide(old, nw, back) {
 	pgFinish();
 	if (!old || !nw || old === nw || RM() || !old.animate || document.hidden) return null;
 	if ([old.id, nw.id].some((x) => /^p-(luci|lfull|chat|term)$/.test(x))) return null;
-	const r = old.getBoundingClientRect();
+	const r0 = old.getBoundingClientRect(), r = { top: r0.top, left: r0.left - sdShift(old), width: r0.width, height: r0.height }; // 侧边菜单开着时这一页往右让着，按原来的位置算
 	if (!r.height || !r.width) return null;
-	return () => {
+	// run：跟着侧边菜单一起走（39-side.js sdLeave）：用它那根弹簧，一起动一起停
+	return (run) => {
 		const glass = document.documentElement.classList.contains('glass'), vh = innerHeight;
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
@@ -275,14 +276,16 @@ function pgSlide(old, nw, back) {
 		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
 		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
+		if (run) back = false;
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
 		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
 		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
 		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
 		const undim = glass ? [{ transform: 'translateX(-28%)', opacity: 0 }, { opacity: 0, offset: .3 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'none', filter: 'brightness(1)' }];
-		const a1 = back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
-		const a2 = back ? nw.animate(undim, o) : old.animate(dim, o);
+		const wait = run ? run.wait : 0, len = run ? run.D : D;
+		const a1 = run ? nw.animate(run.F.map((x) => ({ transform: `translateX(${x * 100}%)` })), run.o) : back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
+		const a2 = run ? old.animate(run.F.map((x) => (glass ? { transform: `translateX(${(x - 1) * 28}%)`, opacity: Math.max(0, 1 - (1 - x) / .7) } : { transform: `translateX(${(x - 1) * 28}%)`, filter: `brightness(${.75 + x * .25})` })), run.o) : back ? nw.animate(undim, o) : old.animate(dim, o);
 		const end = () => {
 			try { a1.cancel(); a2.cancel(); } catch (e) {}
 			old.classList.remove('pgfx');
@@ -291,7 +294,7 @@ function pgSlide(old, nw, back) {
 		};
 		pgEnd = end;
 		const fin = () => { if (pgEnd === end) pgFinish(); };
-		a1.onfinish = fin; setTimeout(fin, D + 250);
+		a1.onfinish = fin; setTimeout(fin, wait + len + 250);
 	};
 }
 

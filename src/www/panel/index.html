@@ -47,6 +47,12 @@ h1,h2,h3{letter-spacing:-.02em}
 .side.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.18)}
 .scrim{position:fixed;inset:0;z-index:54;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .3s var(--ease)}
 .scrim.open{opacity:1;pointer-events:auto}
+/* 7.1.1 跟手（39-side.js）：位置由脚本放，这里的过渡停掉；拖过头时左边补一条底色，不露出后面 */
+.side.fx{transition:box-shadow .2s;box-shadow:0 0 40px rgba(0,0,0,.18)}.scrim.fx{transition:none}body.sdx #app{overflow-x:clip}
+.side.fx::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:60px;background:var(--card)}
+/* 页面任何地方往右拖都能开菜单：横着的手势交给面板，竖着滑还是浏览器自己滑 */
+@media(max-width:899px){body{touch-action:pan-y pinch-zoom}.side,.sidenav{touch-action:pan-y}}
+body.sdg main :active,body.sdg .top :active{transform:none!important;opacity:1}
 .sidehead{display:flex;align-items:center;gap:10px;padding:18px 16px 12px}.sidehead b{font-size:16px}
 .sidenav{flex:1;overflow-y:auto;contain:content;-webkit-overflow-scrolling:touch;padding:0 10px 10px;overscroll-behavior:contain}
 .fbims{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.fbims:empty{display:none}.fbim{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:.5px solid var(--line)}.fbim img{width:100%;height:100%;object-fit:cover;display:block}.fbim button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;padding:0}
@@ -66,6 +72,10 @@ h1,h2,h3{letter-spacing:-.02em}
 :root:not(.glass) .sidenav button.on{background:var(--fill2);color:var(--text)}.sidenav button.on i{background:var(--brand);color:#fff}
 .sidenav button i.nic{width:28px;height:28px;border-radius:8px;color:#fff;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
 .sidenav button i.nic svg{width:16px;height:16px}
+.sidenav button i.nic{transition:transform .5s var(--bnc)}.sidenav button:active i.nic{transform:scale(.86);transition-duration:.1s}
+/* 换页时选中的底色滑过去（39-side.js sdMark） */
+.navth{position:absolute;z-index:0;border-radius:12px;background:var(--soft);pointer-events:none}:root:not(.glass) .navth{background:var(--fill2)}
+.sidenav.mv button{position:relative;z-index:1;transition:none}.sidenav.mv button.on{background:transparent!important}
 /* 侧边栏：可展开的上下级 */
 /* 我的主页（5.0.1）：绑定的官网账号的头像和名字 */
 .av{display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#4ade80,#0ea5e9) center/cover no-repeat;color:#04140a;font-weight:700;text-transform:uppercase;overflow:hidden;flex:none}
@@ -80,11 +90,10 @@ h1,h2,h3{letter-spacing:-.02em}
 .sidenav button.nghead:active{background:transparent;opacity:.6}
 .chev{margin-left:auto;font-style:normal;text-decoration:none;color:var(--muted);font-size:15px;line-height:1;transition:transform .3s var(--ease);flex:none}
 .ng.open>button>.chev{transform:rotate(90deg)}
-/* 展开只做淡入+轻微下移（只用 GPU 合成，不重新排版每一帧），收起立即完成 */
+/* 展开、收起都平滑（39-side.js navFold）；.sidenav 有 contain，每一帧只重排菜单里面 */
 .ngb{display:none}
-.ng.open>.ngb{display:block}
-.ng.open.anim>.ngb>div{animation:ngIn .24s var(--ease) both}
-@keyframes ngIn{from{opacity:0;transform:translateY(-8px)}}
+.ng.open>.ngb,.ngb.fold{display:block}
+.ngb.fold{overflow:hidden}
 .ngb.kids>div{margin-left:23px;padding-left:8px;border-left:1.5px solid var(--line)}
 .sidenav .kids button{padding:8px 10px;font-size:14px;font-weight:500}.sidenav .kids button i{display:none}
 .sidenav button .org{margin-left:auto;font-style:normal;text-decoration:none;font-size:10.5px;font-weight:600;color:var(--muted);opacity:.75;flex:none}
@@ -785,6 +794,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
 :root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
+:root.glass .side.fx::before{background:var(--glass)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
 :root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
@@ -1008,11 +1018,11 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
-/* 侧边菜单：打开时菜单项依次滑进来 */
-.side.open .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) both}
-.side.open .sidenav>*:nth-child(2){animation-delay:.02s}.side.open .sidenav>*:nth-child(3){animation-delay:.04s}.side.open .sidenav>*:nth-child(4){animation-delay:.06s}.side.open .sidenav>*:nth-child(5){animation-delay:.08s}.side.open .sidenav>*:nth-child(6){animation-delay:.1s}.side.open .sidenav>*:nth-child(7){animation-delay:.12s}.side.open .sidenav>*:nth-child(8){animation-delay:.14s}.side.open .sidenav>*:nth-child(n+9){animation-delay:.16s}
+/* 侧边菜单：这次打开面板后第一次打开，菜单项依次滑进来（.nf，39-side.js sdFirst） */
+.side.nf .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) calc(var(--nd,0s) - var(--nf,0s)) both}
+.side.nf .sidenav>*:nth-child(2){--nd:.02s}.side.nf .sidenav>*:nth-child(3){--nd:.04s}.side.nf .sidenav>*:nth-child(4){--nd:.06s}.side.nf .sidenav>*:nth-child(5){--nd:.08s}.side.nf .sidenav>*:nth-child(6){--nd:.10s}.side.nf .sidenav>*:nth-child(7){--nd:.12s}.side.nf .sidenav>*:nth-child(8){--nd:.14s}.side.nf .sidenav>*:nth-child(n+9){--nd:.16s}
 @keyframes navIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
-@media(min-width:900px){body.app .side.open .sidenav>*{animation:none}}
+@media(min-width:900px){body.app .side.nf .sidenav>*{animation:none}}
 /* 分段开关：选中的白块滑过去（.segthumb 由脚本放），不是一下跳过去 */
 .segon{position:relative;isolation:isolate}
 .segon>.chip{position:relative;z-index:1;transition:color .25s var(--ease)}
@@ -3204,6 +3214,7 @@ const lyNavOff = (g, it) => (it.link ? LY.n.nhide.includes('g:' + it.jump) : LY.
 function renderNav() {
 	const q = $('sideQ').value.trim().toLowerCase();
 	const nav = $('sidenav');
+	nav.classList.remove('mv'); if ($('side').classList.contains('nf')) nav.style.setProperty('--nf', Math.round(performance.now() - SD.nf) + 'ms'); // 正在依次滑进来时重画：接着滑，不从头来
 	if (q) {
 		const hits = [];
 		for (const g of NAV) for (const it of g.items) {
@@ -3239,8 +3250,11 @@ function renderNav() {
 	// 侧边栏重画以后，「实时联系开发者」上的红点要补回来（原来打开侧边栏时重画就没了）
 	try { ntBadge(); } catch (e) {}
 }
-function navMark() {
+// mv：从菜单点的，选中的底色从原来那一项滑过来（39-side.js），回滑没滑
+function navMark(mv) {
+	const a = mv ? sdOn() : null;
 	$$('#sidenav button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+	return a ? sdMark(a) : false;
 }
 // 打开某一页时，把它所在的分组展开
 function navReveal(p) {
@@ -3266,14 +3280,16 @@ async function go(p, how) {
 	if (prev !== p) hcLeave(prev); // #109 用过补丁要点里说的那一页，离开时问一下
 	if (p === 'notice' && prev !== 'notice') NT.view = null;
 	const sec = p.startsWith('k:') ? 'luci' : p;
-	navMark();
+	// 从侧边菜单点的：选中的底色先滑过去，菜单再让开，新页面跟着一起进来（39-side.js）
+	const side0 = ($('side').classList.contains('open') || SD.hold) && innerWidth < 900, t0 = performance.now(), slid = navMark(side0 && prev !== p);
 	topGo(p, how);
 	store.set('rp_page', p);
 	try { sessionStorage.setItem('rp_page', p); } catch (e) {}
-	const sliding = $('side').classList.contains('open') && innerWidth < 900;
+	const hold = side0 && how !== 'boot' && sdHold();
 	sideOpen(false);
 	const swap = () => {
-		if (page !== p) return; // 又点了别的页面
+		if (page !== p) return; // 又点了别的页面（菜单由后点的那次收）
+		const run = hold ? sdLeave(slid ? 110 - (performance.now() - t0) : 0) : null;
 		// 12/02 换页两页同时动（39-motion.js pgSlide）：先记下旧页面在屏幕上的位置，换完再一起动；刚打开面板不动
 		const nwPg = $('p-' + sec), oldPg = document.querySelector('section.page.on');
 		let slide = null;
@@ -3290,16 +3306,19 @@ async function go(p, how) {
 		if (sec !== 'lfull' && prev === 'lfull') lffClose();
 		scrollTo({ top: 0 });
 		topMeas();
-		if (slide) try { slide(); } catch (e) {}
+		if (slide) try { slide(run); } catch (e) {}
+		if (run) run.go();
 		refresh();
 		navReveal(p);
 	};
-	if (sliding) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
+	if (side0) requestAnimationFrame(() => setTimeout(swap, 16)); else swap();
 }
-function sideOpen(on) {
+// v：松手时的速度（跟手拖，39-side.js）
+function sideOpen(on, v) {
 	const was = $('side').classList.contains('open');
-	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on); if (on && token) loadMenu();
-	if (on && window.sideSwShow) sideSwShow();
+	$('side').classList.toggle('open', on); $('scrim').classList.toggle('open', on);
+	if (on && !was) { sdFirst(); if (token) loadMenu(); if (window.sideSwShow) sideSwShow(); }
+	sdMove(on, v);
 	if (on && !was && HS.ready && innerWidth < 900 && !hsS().side && !hsAdopt({ p: page, side: 1 }) && hsAct()) hsSet({ p: page, side: 1 }, true);
 	if (!on && was) hsGone('side', 1);
 }
@@ -3307,8 +3326,7 @@ $('sidenav').addEventListener('click', (e) => {
 	const t = e.target.closest('button[data-ng]');
 	if (t) {
 		const id = t.dataset.ng, box = t.parentElement;
-		navOpen[id] = box.classList.toggle('open') ? 1 : 0;
-		box.classList.toggle('anim', !!navOpen[id]);
+		navOpen[id] = navFold(box, !box.classList.contains('open')) ? 1 : 0;
 		t.setAttribute('aria-expanded', !!navOpen[id]);
 		store.set('rp_nav', JSON.stringify(navOpen));
 		return;
@@ -3339,19 +3357,6 @@ renderNav();
 // 顶栏 logo 就是菜单按钮（#menuBtn）：手机上打开菜单；电脑上菜单一直在左边，点了回概览
 $('menuBtn').onclick = () => (matchMedia('(min-width:900px)').matches && document.body.classList.contains('app') ? go('home', 'menu') : sideOpen(true));
 $('scrim').onclick = () => sideOpen(false);
-// 从屏幕左边缘往右滑：能返回就返回（苹果手机添加到主屏幕后没有系统的侧滑返回），已经在第一页就打开菜单。
-// 苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢
-(() => {
-	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
-	let x0 = null, y0 = 0, edge = false;
-	addEventListener('touchstart', (e) => { const t = e.touches[0]; edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock')); /* 从快捷栏最左边往右滑是滑玻璃，不开菜单 */ x0 = (edge && !(IOS && !SOLO)) || $('side').classList.contains('open') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
-	addEventListener('touchend', (e) => {
-		if (x0 == null) return; const c = e.changedTouches[0], dx = c.clientX - x0, dy = Math.abs(c.clientY - y0); x0 = null;
-		if (dx > 60 && dy < 80 && edge && !$('side').classList.contains('open')) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
-		if (dx < -60) sideOpen(false);
-	}, { passive: true });
-})();
 function topH() { const t = $('topbar'); document.documentElement.style.setProperty('--toph', Math.round(t.offsetHeight + (parseFloat(getComputedStyle(t).marginTop) || 0)) - 2 + 'px'); }
 addEventListener('resize', topH);
 
@@ -3467,6 +3472,7 @@ function ptrOk() {
 	addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 && ptrOk() ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (y0 == null) return;
+		if (SD.drag) { y0 = null; el.classList.remove('pull', 'ready'); el.style.setProperty('--py', '0'); return; } // 正在横着拖侧边菜单
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0 || (window.scrollY || 0) > 0) { el.classList.remove('pull'); el.style.setProperty('--py', '0'); return; }
 		const p = Math.min(1, dy / (MAX * 1.6));
@@ -6840,9 +6846,10 @@ function pgSlide(old, nw, back) {
 	pgFinish();
 	if (!old || !nw || old === nw || RM() || !old.animate || document.hidden) return null;
 	if ([old.id, nw.id].some((x) => /^p-(luci|lfull|chat|term)$/.test(x))) return null;
-	const r = old.getBoundingClientRect();
+	const r0 = old.getBoundingClientRect(), r = { top: r0.top, left: r0.left - sdShift(old), width: r0.width, height: r0.height }; // 侧边菜单开着时这一页往右让着，按原来的位置算
 	if (!r.height || !r.width) return null;
-	return () => {
+	// run：跟着侧边菜单一起走（39-side.js sdLeave）：用它那根弹簧，一起动一起停
+	return (run) => {
 		const glass = document.documentElement.classList.contains('glass'), vh = innerHeight;
 		// 页面两边留的空（手机上 16px）也铺上底色，免得旧页面从两边露出来
 		const g = Math.max(0, Math.round(r.left - (parseFloat(getComputedStyle(document.body).paddingLeft) || 0)));
@@ -6852,14 +6859,16 @@ function pgSlide(old, nw, back) {
 		const up = Math.max(0, Math.ceil(nw.getBoundingClientRect().top));
 		const nbs = glass ? '' : `0 0 0 ${g}px var(--bg),0 ${-up}px 0 ${g}px var(--bg)`;
 		old.classList.add('pgfx');
+		if (run) back = false;
 		Object.assign(old.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', minHeight: Math.max(0, vh - r.top) + 'px', boxShadow: bs, background: bg, zIndex: back ? 3 : 1 });
 		Object.assign(nw.style, { position: 'relative', zIndex: back ? 1 : 3, minHeight: vh + 'px', boxShadow: nbs, background: bg });
 		const D = back ? 320 : 360, o = { duration: D, easing: PG_E, fill: 'both' };
 		// 让开的那页：变暗（毛玻璃：淡出，走到 70% 时已经看不见）
 		const dim = glass ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: .7 }, { transform: 'translateX(-28%)', opacity: 0 }] : [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(.75)' }];
 		const undim = glass ? [{ transform: 'translateX(-28%)', opacity: 0 }, { opacity: 0, offset: .3 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(-28%)', filter: 'brightness(.75)' }, { transform: 'none', filter: 'brightness(1)' }];
-		const a1 = back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
-		const a2 = back ? nw.animate(undim, o) : old.animate(dim, o);
+		const wait = run ? run.wait : 0, len = run ? run.D : D;
+		const a1 = run ? nw.animate(run.F.map((x) => ({ transform: `translateX(${x * 100}%)` })), run.o) : back ? old.animate(glass ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(100%)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], o) : nw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], o);
+		const a2 = run ? old.animate(run.F.map((x) => (glass ? { transform: `translateX(${(x - 1) * 28}%)`, opacity: Math.max(0, 1 - (1 - x) / .7) } : { transform: `translateX(${(x - 1) * 28}%)`, filter: `brightness(${.75 + x * .25})` })), run.o) : back ? nw.animate(undim, o) : old.animate(dim, o);
 		const end = () => {
 			try { a1.cancel(); a2.cancel(); } catch (e) {}
 			old.classList.remove('pgfx');
@@ -6868,7 +6877,7 @@ function pgSlide(old, nw, back) {
 		};
 		pgEnd = end;
 		const fin = () => { if (pgEnd === end) pgFinish(); };
-		a1.onfinish = fin; setTimeout(fin, D + 250);
+		a1.onfinish = fin; setTimeout(fin, wait + len + 250);
 	};
 }
 
@@ -8251,6 +8260,176 @@ $('pwOff').addEventListener('click', async () => {
 	if (!(await confirmBox('关机', '关机后需要重新插拔电源才能开机', '关机', true))) return;
 	try { await P('poweroff', { confirm: 'OFF' }); setStatus(false, '已关机'); toast('路由器正在关机'); } catch (e) { toast(e.message, true); }
 });
+/* ---------- 7.1.1 侧边菜单跟手（用户 12/28 看过演示 design/side-1228 定的，手机那种窄屏）----------
+   菜单、遮罩、后面的页面（顶栏、大标题、这一页、快捷栏往右让 22%）按同一根弹簧一起动：
+   - 页面任何地方往右拖都能打开，拖的时候跟着手指，松手按速度接着走完；拖一点点弹回去
+   - 点菜单：选中的底色先滑到点的那一项，菜单让开、新页面跟着从右边进来，一起动一起停（39-motion.js pgSlide 收 run）
+   - 菜单项依次滑进来只有第一次打开时有；分组展开、收起，下面的平滑移开
+   每一帧先算好交给 Element.animate，页面正在换、正在读数据也不会卡。
+   减少动态效果、不认 translate 的老浏览器：照旧用 10-style.css 里的过渡，只认左边缘 */
+const SD = { p: 0, mv: [], run: null, hold: false, drag: false, seen: false, ht: 0, nf: 0 };
+const sdOk = () => IND && innerWidth < 900 && !RM() && !!document.body.animate;
+const sdX = (p) => Math.max(0, p) * innerWidth * .22;
+// 后面跟着让开的几块。原版后台、聊天这几页是钉在屏幕上的，所以一块块移，不移整个 main
+const sdBack = () => [$('topbar'), $('udot'), $('ltb'), $('annBar'), document.querySelector('section.page.on'), $('dock')].filter((e) => e && e.getClientRects().length);
+const sdT = (p) => (p === 1 ? 'none' : `translateX(${((p - 1) * 100).toFixed(3)}%)`);
+function sdSet(p) {
+	$('side').style.transform = sdT(p); $('scrim').style.opacity = Math.max(0, Math.min(1, p));
+	for (const e of SD.mv) e.style.translate = sdX(p) + 'px 0';
+}
+// 现在走到哪（正在走的时候按动画的时间算），连同速度
+function sdNow() {
+	const R = SD.run; if (!R) return [SD.p, 0];
+	const f = Math.max(0, Math.min(R.F.length - 1, ((R.an[0].currentTime || 0) - R.wait) * .06)), i = Math.min(R.F.length - 2, Math.floor(f));
+	return [R.F[i] + (R.F[i + 1] - R.F[i]) * (f - i), (R.F[i + 1] - R.F[i]) * 60];
+}
+const sdShift = (el) => (SD.mv.includes(el) ? sdX(sdNow()[0]) : 0);
+function sdStop() {
+	const [p, v] = sdNow(), R = SD.run; SD.p = p; SD.run = null; sdSet(p);
+	if (R) R.an.forEach((a) => { try { a.cancel(); } catch (e) {} });
+	return v;
+}
+function sdReady() {
+	$('side').classList.add('fx'); $('scrim').classList.add('fx'); document.body.classList.add('sdx');
+	for (const e of sdBack()) if (!SD.mv.includes(e)) SD.mv.push(e);
+}
+function sdEnd(p) {
+	SD.p = p; SD.drag = false;
+	if (p) return sdSet(p);
+	$('side').style.transform = $('scrim').style.opacity = ''; $('side').classList.remove('fx'); $('scrim').classList.remove('fx'); document.body.classList.remove('sdx');
+	for (const e of SD.mv) e.style.translate = '';
+	SD.mv = [];
+}
+function sdClear() { if (SD.run) { SD.run.an.forEach((a) => a.cancel()); SD.run = null; } SD.hold = false; sdEnd(0); }
+// 弹簧从现在的位置走到 to：每秒 60 帧先算好，不冲过头
+function sdFrames(to, v) {
+	const F = [SD.p]; let p = SD.p, u = v || 0;
+	for (let i = 0; i < 90 && (Math.abs(p - to) > .0015 || Math.abs(u) > .02); i++) { for (let k = 0; k < 8; k++) { u += (330 * (to - p) - 36 * u) / 480; p += u / 480; } F.push(Math.max(0, p)); }
+	F.push(to); return { F, D: (F.length - 1) / .06 };
+}
+function sdPlay(R, to, wait) {
+	sdReady();
+	const o = { duration: R.D, delay: wait || 0, fill: 'both', easing: 'linear' }, run = Object.assign({ wait: wait || 0 }, R);
+	run.an = [$('side').animate(R.F.map((p) => ({ transform: sdT(p) })), o), $('scrim').animate(R.F.map((p) => ({ opacity: Math.min(1, p) })), o), ...SD.mv.map((e) => e.animate(R.F.map((p) => ({ translate: sdX(p) + 'px 0' })), o))];
+	SD.run = run; sdSet(to); // 底下先放好最后的样子，动画盖在上面，走完拿掉不会闪
+	const fin = () => { if (SD.run !== run) return; SD.run = null; run.an.forEach((a) => { try { a.cancel(); } catch (e) {} }); sdEnd(to); };
+	run.an[0].onfinish = fin; setTimeout(fin, run.wait + R.D + 250);
+}
+// sideOpen 叫的：on 打开还是收起，v 松手时的速度
+function sdMove(on, v) {
+	if (SD.hold && !on) return; // 正在换页，等新页面放好一起收（sdLeave）
+	SD.hold = false;
+	if (!sdOk()) { if (SD.p || SD.run) sdClear(); return; }
+	if (!on && !SD.p && !SD.run) { if (SD.mv.length) sdEnd(0); return; }
+	const u = sdStop(); sdPlay(sdFrames(on ? 1 : 0, v == null ? u : v), on ? 1 : 0);
+}
+/* 换页：菜单先停在原地等新页面放好（最多 0.7 秒），再跟新页面一起走 */
+function sdHold() {
+	if (!sdOk()) return false;
+	sdStop(); sdReady(); SD.p = SD.p || 1; sdSet(SD.p); SD.hold = true;
+	clearTimeout(SD.ht); SD.ht = setTimeout(() => { if (SD.hold) { SD.hold = false; sdMove(false); } }, 700);
+	return true;
+}
+function sdLeave(wait) {
+	if (!SD.hold) return null;
+	SD.hold = false; clearTimeout(SD.ht);
+	const R = sdFrames(0, 0), p0 = R.F[0] || 1; wait = Math.max(0, Math.round(wait));
+	return { F: R.F.map((p) => p / p0), D: R.D, wait, o: { duration: R.D, delay: wait, fill: 'both', easing: 'linear' }, go: () => sdPlay(R, 0, wait) };
+}
+addEventListener('resize', () => { if (!SD.p && !SD.run) return; if (!sdOk()) sdClear(); else if (!SD.run) sdSet(SD.p); });
+// 菜单项依次滑进来：这次打开面板后第一次点开时有，以后马上能点
+function sdFirst() { if (SD.seen) return; SD.seen = true; SD.nf = performance.now(); $('side').classList.add('nf'); setTimeout(() => $('side').classList.remove('nf'), 700); }
+
+/* ---------- 选中的底色滑过去：路上拉长一点，到了轻轻压扁再弹回 ---------- */
+const sdOn = () => $$('#sidenav button[data-p].on').find((b) => b.offsetHeight) || null;
+function sdMark(a) {
+	const nav = $('sidenav'), b = sdOn();
+	if (!b || a === b || !a.isConnected || !nav.animate || RM()) return false;
+	const n = nav.getBoundingClientRect(), A = a.getBoundingClientRect(), B = b.getBoundingClientRect();
+	const x = A.left + A.width / 2 - B.left - B.width / 2, y = A.top + A.height / 2 - B.top - B.height / 2, w = A.width / B.width, h = A.height / B.height, s = Math.min(.5, Math.abs(y) / 500);
+	nav.querySelectorAll('.navth').forEach((e) => e.remove());
+	const t = document.createElement('i'); t.className = 'navth'; t.setAttribute('aria-hidden', 'true');
+	t.style.cssText = `left:${B.left - n.left}px;top:${B.top - n.top + nav.scrollTop}px;width:${B.width}px;height:${B.height}px`;
+	nav.classList.add('mv'); nav.appendChild(t);
+	const end = () => { if (!t.isConnected) return; t.remove(); if (!nav.querySelector('.navth')) nav.classList.remove('mv'); };
+	t.animate([
+		{ transform: `translate(${x}px,${y}px) scale(${w},${h})`, easing: 'cubic-bezier(.3,.1,.6,1)' },
+		{ transform: `translate(${x / 2}px,${y / 2}px) scale(${(1 + w) / 2 * (1 - s * .06)},${(1 + h) / 2 * (1 + s)})`, offset: .42, easing: 'cubic-bezier(.2,.6,.3,1)' },
+		{ transform: 'scale(1.012,.93)', offset: .78 }, { transform: 'none' }], { duration: 320 }).onfinish = end;
+	setTimeout(end, 600);
+	return true;
+}
+
+/* ---------- 分组展开、收起：高度平滑变，下面的跟着移，里面的淡入淡出 ---------- */
+function navFold(box, on) {
+	const g = box.querySelector(':scope>.ngb'), i = g && g.firstElementChild;
+	if (!i || !g.animate || RM()) { box.classList.toggle('open', on); return on; }
+	const h0 = g.offsetHeight; (g._an || []).forEach((a) => a.cancel());
+	box.classList.toggle('open', on); g.classList.add('fold');
+	const h1 = on ? g.offsetHeight : 0, E = 'cubic-bezier(.2,.7,.3,1)', D = on ? 300 : 260;
+	const a = g.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: D, easing: E, fill: 'both' });
+	const b = i.animate(on ? [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: on ? D : 200, easing: E, fill: 'both' });
+	const an = g._an = [a, b], fin = () => { if (g._an !== an) return; g._an = null; g.classList.remove('fold'); an.forEach((x) => x.cancel()); };
+	a.onfinish = fin; setTimeout(fin, D + 250);
+	return on;
+}
+
+/* ---------- 手指 ----------
+   从菜单进的页面和首页：任何地方往右拖打开。从别的页面点进来的（左上角是返回）：照旧只有左边缘右滑，是返回（12/07）。
+   苹果手机在 Safari 浏览器里：左边缘归 Safari 自己的侧滑返回，面板不抢。输入框、滑块、快捷栏、能横着滚的（表格、代码、一排按钮）归它们自己 */
+const SD_OWN = 'input,textarea,select,iframe,[contenteditable],.dock,.lqdl,.lqsl,.term';
+function sdOwn(t) {
+	for (let e = t; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
+		if (e.matches(SD_OWN)) return true;
+		const c = getComputedStyle(e);
+		if (/auto|scroll/.test(c.overflowX) && (e.scrollWidth > e.clientWidth + 2 || !/pan-y/.test(c.touchAction))) return true;
+	}
+	return false;
+}
+{
+	const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	const SOLO = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+	const isOpen = () => $('side').classList.contains('open');
+	const busy = () => SD.hold || !!document.querySelector('.modal,.tour,.axbig') || $('app').classList.contains('hidden') || document.body.classList.contains('locked') || (typeof LK !== 'undefined' && LK.on);
+	let d = null;
+	const lift = (v) => { // 松手：甩得快看方向，慢慢放看过没过一半
+		const g = d; d = null; if (!g || !g.on) return;
+		document.body.classList.remove('sdg'); SD.drag = false;
+		const on = v == null ? g.open : v > 1.1 ? true : v < -1.1 ? false : SD.p > .45;
+		sideOpen(on, v || 0);
+	};
+	addEventListener('touchstart', (e) => {
+		if (d && d.on) return lift(); // 又放了一根手指：回原来的样子
+		d = null; if (e.touches.length !== 1 || innerWidth >= 900) return;
+		const t = e.touches[0], open = isOpen(), edge = t.clientX < 24 && !(e.target.closest && e.target.closest('.dock'));
+		if (!open && ((IOS && !SOLO && t.clientX < 24) || busy())) return;
+		d = { x0: t.clientX, y0: t.clientY, t0: e.timeStamp, t: e.target, open, edge, on: false };
+	}, { passive: true });
+	addEventListener('touchmove', (e) => {
+		if (!d || d.no) return;
+		const t = e.touches[0], dx = t.clientX - d.x0, dy = t.clientY - d.y0;
+		if (!d.on) {
+			if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+			// 竖着的、往反方向的、子页面、老办法的：这一下不跟手（左边缘的在松手时照旧认）
+			if (Math.abs(dx) < Math.abs(dy) * 1.2 || (d.open ? dx > 0 : dx < 0) || !sdOk() || (!d.open && hsSub()) || sdOwn(d.t) || String(getSelection() || '')) { d.no = true; return; }
+			d.on = SD.drag = true; sdStop(); sdReady(); document.body.classList.add('sdg');
+			if (!d.open) { SD.seen = true; navMark(); if (window.sideSwShow) sideSwShow(); }
+			d.p = SD.p; d.x = d.lx = d.x0 + (dx > 0 ? 10 : -10); d.lt = d.t0; d.v = 0; d.w = $('side').offsetWidth;
+			$$('main x-rip, .top x-rip').forEach((x) => x.remove());
+		}
+		const dt = Math.max(1, e.timeStamp - d.lt), p = d.p + (t.clientX - d.x) / d.w;
+		d.v = d.v * .5 + (t.clientX - d.lx) / dt * .5; d.lx = t.clientX; d.lt = e.timeStamp;
+		SD.p = p > 1 ? 1 + (p - 1) * .12 : Math.max(0, p); sdSet(SD.p);
+	}, { passive: true });
+	addEventListener('touchend', (e) => {
+		if (!d) return;
+		if (d.on) return lift(e.timeStamp - d.lt > 90 ? 0 : d.v * 1000 / d.w);
+		const c = e.changedTouches[0], dx = c.clientX - d.x0, dy = Math.abs(c.clientY - d.y0), g = d; d = null;
+		if (dx > 60 && dy < 80 && g.edge && !isOpen()) { if (hsSub()) history.back(); else sideOpen(true); return; } // 12/07 点进来的返回，菜单进的开菜单
+		if (dx < -60 && dy < 80 && g.open) sideOpen(false);
+	}, { passive: true });
+	addEventListener('touchcancel', () => { if (d && d.on) lift(); d = null; }, { passive: true });
+}
 /* ---------- 6.0 第 69 项：分流——按设备、按软件、按网站、按国家和地区选直连 / 代理 / 某个策略组 / 某个节点 ----------
  * OpenClash、Nikki 什么都能选；PassWall 2 / PassWall / HomeProxy / SSR Plus+ 按路由器给的 cap 显示（用户 11/28，总表 #97）；要重启插件才生效的改动，顶上一直提示「现在重启」，用户点了才重启（用户 11/26 定）。
  * 订阅更新后选的策略组或节点没了：路由器自动改走主策略组并推送，这里列出来。

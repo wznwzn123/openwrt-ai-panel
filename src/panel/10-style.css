@@ -25,6 +25,12 @@ h1,h2,h3{letter-spacing:-.02em}
 .side.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.18)}
 .scrim{position:fixed;inset:0;z-index:54;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .3s var(--ease)}
 .scrim.open{opacity:1;pointer-events:auto}
+/* 7.1.1 跟手（39-side.js）：位置由脚本放，这里的过渡停掉；拖过头时左边补一条底色，不露出后面 */
+.side.fx{transition:box-shadow .2s;box-shadow:0 0 40px rgba(0,0,0,.18)}.scrim.fx{transition:none}body.sdx #app{overflow-x:clip}
+.side.fx::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:60px;background:var(--card)}
+/* 页面任何地方往右拖都能开菜单：横着的手势交给面板，竖着滑还是浏览器自己滑 */
+@media(max-width:899px){body{touch-action:pan-y pinch-zoom}.side,.sidenav{touch-action:pan-y}}
+body.sdg main :active,body.sdg .top :active{transform:none!important;opacity:1}
 .sidehead{display:flex;align-items:center;gap:10px;padding:18px 16px 12px}.sidehead b{font-size:16px}
 .sidenav{flex:1;overflow-y:auto;contain:content;-webkit-overflow-scrolling:touch;padding:0 10px 10px;overscroll-behavior:contain}
 .fbims{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.fbims:empty{display:none}.fbim{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:.5px solid var(--line)}.fbim img{width:100%;height:100%;object-fit:cover;display:block}.fbim button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;padding:0}
@@ -44,6 +50,10 @@ h1,h2,h3{letter-spacing:-.02em}
 :root:not(.glass) .sidenav button.on{background:var(--fill2);color:var(--text)}.sidenav button.on i{background:var(--brand);color:#fff}
 .sidenav button i.nic{width:28px;height:28px;border-radius:8px;color:#fff;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
 .sidenav button i.nic svg{width:16px;height:16px}
+.sidenav button i.nic{transition:transform .5s var(--bnc)}.sidenav button:active i.nic{transform:scale(.86);transition-duration:.1s}
+/* 换页时选中的底色滑过去（39-side.js sdMark） */
+.navth{position:absolute;z-index:0;border-radius:12px;background:var(--soft);pointer-events:none}:root:not(.glass) .navth{background:var(--fill2)}
+.sidenav.mv button{position:relative;z-index:1;transition:none}.sidenav.mv button.on{background:transparent!important}
 /* 侧边栏：可展开的上下级 */
 /* 我的主页（5.0.1）：绑定的官网账号的头像和名字 */
 .av{display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#4ade80,#0ea5e9) center/cover no-repeat;color:#04140a;font-weight:700;text-transform:uppercase;overflow:hidden;flex:none}
@@ -58,11 +68,10 @@ h1,h2,h3{letter-spacing:-.02em}
 .sidenav button.nghead:active{background:transparent;opacity:.6}
 .chev{margin-left:auto;font-style:normal;text-decoration:none;color:var(--muted);font-size:15px;line-height:1;transition:transform .3s var(--ease);flex:none}
 .ng.open>button>.chev{transform:rotate(90deg)}
-/* 展开只做淡入+轻微下移（只用 GPU 合成，不重新排版每一帧），收起立即完成 */
+/* 展开、收起都平滑（39-side.js navFold）；.sidenav 有 contain，每一帧只重排菜单里面 */
 .ngb{display:none}
-.ng.open>.ngb{display:block}
-.ng.open.anim>.ngb>div{animation:ngIn .24s var(--ease) both}
-@keyframes ngIn{from{opacity:0;transform:translateY(-8px)}}
+.ng.open>.ngb,.ngb.fold{display:block}
+.ngb.fold{overflow:hidden}
 .ngb.kids>div{margin-left:23px;padding-left:8px;border-left:1.5px solid var(--line)}
 .sidenav .kids button{padding:8px 10px;font-size:14px;font-weight:500}.sidenav .kids button i{display:none}
 .sidenav button .org{margin-left:auto;font-style:normal;text-decoration:none;font-size:10.5px;font-weight:600;color:var(--muted);opacity:.75;flex:none}
@@ -763,6 +772,7 @@ section.page.pgfx{display:block!important;position:fixed;margin:0;pointer-events
 /* 会盖在滚动内容上面的地方，用真正的磨砂 */
 :root.glass .dock,:root.glass .savebar{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
 :root.glass .savebar{border-color:rgba(255,255,255,.5)}:root.glass.dark .savebar{border-color:rgba(255,255,255,.1)}:root.glass .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.5),0 10px 30px rgba(0,0,0,.12)}:root.glass.dark .dock{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.3)}
+:root.glass .side.fx::before{background:var(--glass)}
 :root.glass .side{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
 :root.glass .modal.clear{background:transparent}
 :root.glass .modalbox{background:rgba(244,245,249,.98);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 34px rgba(20,24,40,.2)}
@@ -986,11 +996,11 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
-/* 侧边菜单：打开时菜单项依次滑进来 */
-.side.open .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) both}
-.side.open .sidenav>*:nth-child(2){animation-delay:.02s}.side.open .sidenav>*:nth-child(3){animation-delay:.04s}.side.open .sidenav>*:nth-child(4){animation-delay:.06s}.side.open .sidenav>*:nth-child(5){animation-delay:.08s}.side.open .sidenav>*:nth-child(6){animation-delay:.1s}.side.open .sidenav>*:nth-child(7){animation-delay:.12s}.side.open .sidenav>*:nth-child(8){animation-delay:.14s}.side.open .sidenav>*:nth-child(n+9){animation-delay:.16s}
+/* 侧边菜单：这次打开面板后第一次打开，菜单项依次滑进来（.nf，39-side.js sdFirst） */
+.side.nf .sidenav>*:nth-child(-n+14){animation:navIn .42s var(--in) calc(var(--nd,0s) - var(--nf,0s)) both}
+.side.nf .sidenav>*:nth-child(2){--nd:.02s}.side.nf .sidenav>*:nth-child(3){--nd:.04s}.side.nf .sidenav>*:nth-child(4){--nd:.06s}.side.nf .sidenav>*:nth-child(5){--nd:.08s}.side.nf .sidenav>*:nth-child(6){--nd:.10s}.side.nf .sidenav>*:nth-child(7){--nd:.12s}.side.nf .sidenav>*:nth-child(8){--nd:.14s}.side.nf .sidenav>*:nth-child(n+9){--nd:.16s}
 @keyframes navIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
-@media(min-width:900px){body.app .side.open .sidenav>*{animation:none}}
+@media(min-width:900px){body.app .side.nf .sidenav>*{animation:none}}
 /* 分段开关：选中的白块滑过去（.segthumb 由脚本放），不是一下跳过去 */
 .segon{position:relative;isolation:isolate}
 .segon>.chip{position:relative;z-index:1;transition:color .25s var(--ease)}
