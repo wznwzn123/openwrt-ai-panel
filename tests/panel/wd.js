@@ -64,7 +64,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		await goWd(page);
 		ok('标题' + sfx, (await txt(page, '#pageTitle')) === '断线记录');
 		const body = await txt(page, '#wdBody');
-		ok('看门狗状态' + sfx, body.includes('看门狗运行中'));
+		ok('看门狗状态' + sfx, (await txt(page, '#ltR .ltx.on')).includes('看门狗运行中'));
 		ok('6 项检查状态' + sfx, (await page.$$eval('.wdst>div', (x) => x.length)) === 6 && (await page.$$eval('.wdst span.good', (x) => x.length)) === 6);
 		ok('7 天统计' + sfx, body.includes('隧道断开 1 次') && body.includes('意外重启 1 次') && body.includes('自动修复 1 次'), (await page.$$eval('.wdsum .pill', (x) => x.map((y) => y.textContent).join(' | '))));
 		ok('按天分组' + sfx, (body.includes('今天') || body.includes('昨天')) && /\d+ 月 \d+ 日/.test(body));
@@ -127,7 +127,7 @@ const goWd = async (page) => { await page.click('#menuBtn'); await page.waitForT
 		ok(`[${mode}] 断线记录页显示原因`, b.includes('当前无法连接路由器') && b.includes(mode === 'down' ? '也无法连接 Cloudflare' : key), b.slice(0, 120));
 		ok(`[${mode}] 断线时仍能看到之前的记录`, (await page.$$eval('.wdev', (x) => x.filter((e) => !e.textContent.includes('· 云端')).length)) === 6 && b.includes('同步'));
 		ok(`[${mode}] 离线时按钮不可用`, await page.$eval('[data-wdcheck]', (x) => x.disabled));
-		ok(`[${mode}] 状态标记为离线`, b.includes('离线'));
+		ok(`[${mode}] 状态标记为离线`, (await txt(page, '#ltR .ltx.on')).includes('离线'));
 		ok(`[${mode}] 离线时状态不显示「正常」`, (await page.$$('.wdst span.good')).length === 0 && (mode !== '530' || (await page.$$eval('.wdst span.bad', (x) => x.map((y) => y.textContent).join())) === '断开'));
 		if (mode === '530') await page.screenshot({ path: path.join(OUT, 'wd-offline.png'), fullPage: false });
 		// 恢复后自动回到在线
