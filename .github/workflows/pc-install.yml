@@ -41,12 +41,12 @@ jobs:
       - name: 看看这台机器
         timeout-minutes: 4
         run: |
-          Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3   # Windows 11 第一次登录会弹占满全屏的「选择隐私设置」
+          Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4; Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Set-NetFirewallProfile -All -NotifyOnListen False   # Windows 11 第一次登录会弹占满全屏的「选择隐私设置」、开始菜单、WSL 和防火墙提示，点的都点到它们上面
           New-Item -Force -ItemType Directory shots, ..\out | Out-Null; "$(Get-Date -Format HH:mm:ss) 会话 $((Get-Process -Id $PID).SessionId) 可交互 $([Environment]::UserInteractive) $env:PROCESSOR_ARCHITECTURE node $(node -v) dotnet $(dotnet --version)" | Tee-Object shots\0.txt
           query user 2>&1 | Out-String | Tee-Object -Append shots\0.txt; Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | Out-String | Tee-Object -Append shots\0.txt
           dotnet build win/win.csproj -c Release -v q 2>&1 | Select-Object -Last 3 | Tee-Object -Append shots\0.txt
           $p = [System.Diagnostics.Process]::new(); $p.StartInfo.FileName = (Resolve-Path win\bin\Release\net472\win.exe).Path; $p.StartInfo.RedirectStandardInput = $p.StartInfo.RedirectStandardOutput = $true; $p.StartInfo.UseShellExecute = $false; [void]$p.Start()
-          foreach ($c in "wins`t0", "shot`t$((Resolve-Path shots).Path)\0.png", "res`t1440`t900") { $p.StandardInput.WriteLine($c); $r = $p.StandardOutput.ReadLineAsync(); $o = if ($r.Wait(20000)) { "$(Get-Date -Format HH:mm:ss) $($c.Split("`t")[0]) $($r.Result)" } else { "$(Get-Date -Format HH:mm:ss) $c 20 秒没回" }; $o | Tee-Object -Append shots\0.txt }; $p.Kill()
+          foreach ($c in "key`t{ESC}", "wins`t0", "shot`t$((Resolve-Path shots).Path)\0.png", "res`t1440`t900") { $p.StandardInput.WriteLine($c); $r = $p.StandardOutput.ReadLineAsync(); $o = if ($r.Wait(20000)) { "$(Get-Date -Format HH:mm:ss) $($c.Split("`t")[0]) $($r.Result)" } else { "$(Get-Date -Format HH:mm:ss) $c 20 秒没回" }; $o | Tee-Object -Append shots\0.txt }; $p.Kill()
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: 'shots-${{ matrix.os }}-0', path: desktop/test/shots, retention-days: 1 }
