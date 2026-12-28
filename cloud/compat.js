@@ -15,6 +15,7 @@
 //   不再告诉路由器修好了；后台标红。再标修好要写比原来新的版本，推送会再发一次（again）。没带版本的老路由器不会触发改回
 // - #110：补丁装没装好按型号合计（hotro.js hotByModel），后台这一页和官网兼容表都显示
 import { hotVer, hotOf } from './hotver.js';
+import { GO } from './golive.js';
 const DAY = 86400e3, KEEP = 90 * DAY;
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const ID_RE = /^[a-z2-9]{16}$/;
@@ -332,18 +333,37 @@ export function installCompat(Hub) {
 		},
 	});
 }
-// 最新的尝鲜版（GitHub 上标成「预发布」、比正式版新的）：一小时查一次，记在 meta 里给上报的回复用
+// 最新的尝鲜版（GitHub 上标成「预发布」、比正式版新的），记在 meta 里给上报的回复、后台「推版本」用。查到了（有或者确实没有）返回 true
+// GitHub 接口常被限流：查不到时，看正在测试的那一版（golive.js GO.ver）的文件在不在、是不是比正式版新，这两样走下载地址，不限流
 export async function prereleaseRefresh(env, H, repo) {
+	const U = { 'user-agent': 'router-panel-hub' }, G = 'https://github.com/' + repo + '/releases/';
 	try {
-		const r = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=30', { headers: { 'user-agent': 'router-panel-hub', accept: 'application/vnd.github+json' } });
-		if (!r.ok) return;
-		const l = await r.json(), st = l.find((x) => !x.prerelease && !x.draft), pr = l.find((x) => x.prerelease && !x.draft && /^v\d+\.\d+\.\d+$/.test(String(x.tag_name))); // 只认 v6.2.0 这种：热补丁 hot-*、单独发的 App app-v*、指针 app-latest 不算尝鲜版
-		const sv = st ? String(st.tag_name).replace(/^v/, '') : '0.0.0', pv = pr ? String(pr.tag_name).replace(/^v/, '') : '';
-		await H.setMeta('prerel', pv && okVer(pv) && verLt(sv, pv) ? { tag: pr.tag_name, ver: pv, at: pr.published_at || '' } : null);
+		const r = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', { headers: { ...U, accept: 'application/vnd.github+json' } });
+		const l = r.ok ? await r.json() : null;
+		if (Array.isArray(l) && l.length) { // 空的不算数：仓库里一直有发布
+			const st = l.find((x) => !x.prerelease && !x.draft), pr = l.find((x) => x.prerelease && !x.draft && /^v\d+\.\d+\.\d+$/.test(String(x.tag_name))); // 只认 v6.2.0 这种：热补丁 hot-*、单独发的 App app-v*、指针 app-latest 不算尝鲜版
+			const sv = st ? String(st.tag_name).replace(/^v/, '') : '0.0.0', pv = pr ? String(pr.tag_name).replace(/^v/, '') : '';
+			await H.setMeta('prerel', pv && okVer(pv) && verLt(sv, pv) ? { tag: pr.tag_name, ver: pv, at: pr.published_at || '' } : null);
+			return true;
+		}
+	} catch (e) {}
+	try {
+		const m = /\/tag\/v(\d+\.\d+\.\d+)$/.exec((await fetch(G + 'latest', { redirect: 'manual', headers: U })).headers.get('location') || ''); if (!m) return false;
+		if (!verLt(m[1], GO.ver)) { await H.setMeta('prerel', null); return true; }
+		const f = await fetch(G + 'download/v' + GO.ver + '/SHA256SUMS', { redirect: 'follow', headers: U }); try { if (f.body) f.body.cancel(); } catch (e) {}
+		if (f.ok) await H.setMeta('prerel', { tag: 'v' + GO.ver, ver: GO.ver, at: '' }); else if (f.status !== 404) return false;
+		return true;
+	} catch (e) { return false; }
+}
+// 尝鲜的路由器上报、后台打开路由器列表、推版本时叫：离上次查超过 10 分钟就再查一次（12/28：以前只有每小时一次的定时任务查，刚发的尝鲜版要等很久才认到）。没查到的 1 分钟后能再查
+export async function prerelFresh(env, H, repo, ms = 600e3) {
+	try {
+		const t = (await H.meta('prerelAt')) || 0; if (Date.now() - t < ms) return;
+		await H.setMeta('prerelAt', Date.now()); if (!(await prereleaseRefresh(env, H, repo))) await H.setMeta('prerelAt', Date.now() - ms + 60e3);
 	} catch (e) {}
 }
-export async function compatPublic(req, p, H, body) {
-	if (p === '/api/compat' && req.method === 'POST') { let b = {}; try { b = await body(); } catch (e) {} const { st, ...rest } = await H.compatPut(b || {}, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
+export async function compatPublic(req, p, H, body, fresh) {
+	if (p === '/api/compat' && req.method === 'POST') { let b = {}; try { b = await body(); } catch (e) {} if (fresh && b && b.beta === true) await fresh(); const { st, ...rest } = await H.compatPut(b || {}, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	if (p === '/api/compat/who' && req.method === 'POST') { let b = {}; try { b = await body(); } catch (e) {} const { st, ...rest } = await H.compatWho((b && b.app) || {}, req.headers.get('cf-connecting-ip') || ''); return J(rest, st); }
 	// 尝鲜申请开着没有：路由器在面板打开「帮助改进、尝鲜」时问（路由器缓存 5 分钟，这里缓存 1 分钟）
 	if (p === '/api/compat/beta' && req.method === 'GET') return new Response(JSON.stringify({ ok: true, open: !(await H.betaOff()) }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' } });

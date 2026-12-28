@@ -190,6 +190,17 @@ allDown = false; apiDown = false;
 	ok('[只发 App] 只有单独发的 App 时：没有尝鲜版', meta.prerel === null, JSON.stringify(meta));
 	globalThis.fetch = fetch0;
 }
+// 12/28：刚发的尝鲜版要马上认到；GitHub 接口被限流时用下载地址认
+{
+	const { prereleaseRefresh, prerelFresh } = await import('../compat.js'), { GO } = await import('../golive.js'), fetch0 = globalThis.fetch, V = 'v' + GO.ver, REPO = 'wznwzn123/openwrt-ai-panel';
+	let api = 403, latest = 'v6.4.0', file = 200, n = 0; const meta = {}, H = { meta: async (k) => meta[k], setMeta: async (k, v) => { meta[k] = v; } };
+	globalThis.fetch = async (u, o) => { u = String(u); if (u.includes('api.github.com')) { n++; return api === 200 ? new Response(JSON.stringify([{ tag_name: V, prerelease: true, draft: false, published_at: 'x' }, { tag_name: 'v6.4.0', prerelease: false, draft: false }])) : new Response('{}', { status: api }); }
+		if (u.endsWith('/releases/latest')) return latest ? new Response(null, { status: 302, headers: { location: 'https://github.com/' + REPO + '/releases/tag/' + latest } }) : new Response('{}'); if (u.endsWith('/download/' + V + '/SHA256SUMS')) return new Response('x', { status: file }); return new Response('nf', { status: 404 }); };
+	ok('[尝鲜版] 接口被限流：从下载地址认到', (await prereleaseRefresh({}, H, REPO)) === true && meta.prerel && meta.prerel.tag === V, JSON.stringify(meta)); latest = V; await prereleaseRefresh({}, H, REPO); ok('[尝鲜版] 转正式版以后：没有尝鲜版了', meta.prerel === null, JSON.stringify(meta));
+	meta.prerel = { tag: 'v9.9.10', ver: '9.9.10' }; latest = ''; ok('[尝鲜版] 都连不上：不动以前的', (await prereleaseRefresh({}, H, REPO)) === false && meta.prerel.ver === '9.9.10'); latest = 'v6.4.0'; file = 503; ok('[尝鲜版] 文件暂时拿不到：不动以前的', (await prereleaseRefresh({}, H, REPO)) === false && meta.prerel.ver === '9.9.10'); file = 404; await prereleaseRefresh({}, H, REPO); ok('[尝鲜版] 文件没有：照不动，算查到了', meta.prerel.ver === '9.9.10');
+	const now0 = Date.now; let now = 1e12; Date.now = () => now; n = 0; api = 200; delete meta.prerelAt; await prerelFresh({}, H, REPO); await prerelFresh({}, H, REPO); ok('[尝鲜版] 10 分钟里只查一次', n === 1 && meta.prerel.tag === V, n); now += 601e3; await prerelFresh({}, H, REPO); ok('[尝鲜版] 过了 10 分钟再查', n === 2, n);
+	api = 403; latest = ''; now += 601e3; await prerelFresh({}, H, REPO); now += 30e3; await prerelFresh({}, H, REPO); ok('[尝鲜版] 没查到：1 分钟里不再查', n === 3, n); now += 31e3; await prerelFresh({}, H, REPO); ok('[尝鲜版] 没查到：1 分钟后再查', n === 4, n); Date.now = now0; globalThis.fetch = fetch0;
+}
 
 /* ---------- 电脑版（Windows，7.1.1）：说明书和安装包 ---------- */
 {

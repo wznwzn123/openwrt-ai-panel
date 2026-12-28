@@ -23,7 +23,7 @@ import { installEdition, edDev, edAccount, ED_NAME } from './edition.js';
 import { installXpage, xDev } from './xpage.js';
 import { installMove, moveDev } from './move.js';
 import { installAppAuth, appStrict } from './appauth.js';
-import { installCompat, compatPublic, compatAdminApi, compatAccount, prereleaseRefresh } from './compat.js';
+import { installCompat, compatPublic, compatAdminApi, compatAccount, prerelFresh } from './compat.js';
 import { installKimp, kimpPublic, kimpAdminApi, kimpMcp, kimpUpload } from './kimp.js';
 import { installKym, kymPublic, kymAdmin } from './kymodel.js';
 import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
@@ -1867,7 +1867,7 @@ export async function hubFetch(req, env) {
 		return J(rest, st);
 	}
 	// 安装失败上报前：问一下这次的安装码（或者路由器钥匙）认不认得出账号，认得出就不用填邮箱
-	{ const cx = await compatPublic(req, p, H, body); if (cx) return cx; }
+	{ const cx = await compatPublic(req, p, H, body, () => prerelFresh(env, H, repoOf(env))); if (cx) return cx; }
 	{ const cx = await kimpPublic(req, p, H, body); if (cx) return cx; } // 帮助改进かぐや（匿名）
 	{ const cx = (await kimpUpload(req, p, H, env, KYM)) || (await kimpMcp(req, p, H, env, KYM)); if (cx) return cx; } // 管理员的 Claude 连接器：查看反馈、上传模型
 	{ const cx = await kymPublic(req, p, H, env); if (cx) return cx; } // かぐや 的模型：现在用哪份、下载
@@ -1952,9 +1952,10 @@ export async function hubFetch(req, env) {
 		}
 		const ox = await opsAdmin(req, a, H, body, u, env);
 		if (ox) return ox;
-		if (a[0] === 'devices' && !a[1] && req.method === 'GET') { let beta = ''; try { const p = await H.meta('prerel'); beta = String((p && p.ver) || '').replace(/^v/, ''); } catch (e) {} return J({ ok: true, list: await H.adminDevices(), trashDays: TRASH_DAYS, beta, ...(await H.stats()) }); }
+		if (a[0] === 'devices' && !a[1] && req.method === 'GET') { await prerelFresh(env, H, repoOf(env)); let beta = ''; try { const p = await H.meta('prerel'); beta = String((p && p.ver) || '').replace(/^v/, ''); } catch (e) {} return J({ ok: true, list: await H.adminDevices(), trashDays: TRASH_DAYS, beta, ...(await H.stats()) }); }
 		// #96 给某一台托管版推版本：正式版（最新）或尝鲜版（挑中的）；主人在面板里点「装」才装
 		if (a[0] === 'vpush' && !a[1] && req.method === 'POST') {
+			await prerelFresh(env, H, repoOf(env));
 			const b = await body(); let stable = ''; try { stable = (await routerVerInfo(env)).version || ''; } catch (e) {}
 			const r = await H.vpPush({ sub: String(b.sub || ''), ch: String(b.ch || ''), note: b.note, stable });
 			if (r.st === 200) await H.alog('vpush', b.sub, (r.back ? '让它退回正式版 v' : '推 v') + r.vp.ver + (r.vp.ch === 'beta' ? '（尝鲜版）' : '') + (r.vp.note ? '：' + r.vp.note : ''));
@@ -2813,7 +2814,7 @@ async function accountApi0(req, env, H, p, body) {
 	return J({ error: 'not found' }, 404);
 }
 export { dayKey } from './ops.js';
-export async function hubScheduled(env) { const H = hubObj(env); await H.cleanup(); try { const t = await H.meta('prerelAt'); if (!t || Date.now() - t > 3600e3) { await H.setMeta('prerelAt', Date.now()); await prereleaseRefresh(env, H, repoOf(env)); } } catch (e) {} try { await H.instSweep(); } catch (e) {} try { await filesScheduled(env, H); } catch (e) {} await H.gcRate(Date.now()); try { await H.opsGc(); } catch (e) {} await v5Scheduled(H); await statusScheduled(H); try { await ovScheduled(H, await routerVerInfo(env)); } catch (e) {} try { await H.hotTick(await hotGroups(env)); } catch (e) {} try { const g = await H.meta('r2gcAt'); if (!g || Date.now() - g > 6 * 3600e3) { await H.setMeta('r2gcAt', Date.now()); await r2Gc(env); } } catch (e) {} }
+export async function hubScheduled(env) { const H = hubObj(env); await H.cleanup(); await prerelFresh(env, H, repoOf(env), 1800e3); try { await H.instSweep(); } catch (e) {} try { await filesScheduled(env, H); } catch (e) {} await H.gcRate(Date.now()); try { await H.opsGc(); } catch (e) {} await v5Scheduled(H); await statusScheduled(H); try { await ovScheduled(H, await routerVerInfo(env)); } catch (e) {} try { await H.hotTick(await hotGroups(env)); } catch (e) {} try { const g = await H.meta('r2gcAt'); if (!g || Date.now() - g > 6 * 3600e3) { await H.setMeta('r2gcAt', Date.now()); await r2Gc(env); } } catch (e) {} }
 installOps(Hub);
 installTotp(Hub);
 installCompat(Hub);
