@@ -56,7 +56,7 @@ try {
 	ok('同一台手机点 6 次只留 1 把，没有「最多 5 个」', ks.every(Boolean) && wl.length === 1 && wl[0].dev === PH, JSON.stringify([ks, wl]));
 	ok('换掉的旧钥匙失效，最新的能用', /小组件已失效/.test(err(await cgi('widget', { k: ks[0] }, '/widget'))) && (await cgi('widget', { k: ks[5] }, '/widget')).result?.name != null);
 	// 电脑版（7.1.1）：鼠标停在托盘图标上看网速用的，名字写「托盘网速」（用户 12/28 定）；手机的照旧
-	{ const pk = (await cgi('widget_new', {}, null, PH + '.' + PS, 'Mozilla/5.0 (Windows NT 10.0) Edg/140 RouterPanelPC/7.1.1')).result?.k, L = (await cgi('device_list', { sudo: SUDO }, null, PH + '.' + PS)).result?.list || [], w = L.find((x) => x.kind === 'widget'); ok('电脑版那把写「托盘网速」，也只能看网速', w && w.name === '托盘网速（小米 14）' && (await cgi('widget', { k: pk }, '/widget')).result?.name != null, JSON.stringify(w)); }
+	{ const pk = (await cgi('widget_new', {}, null, PH + '.' + PS, 'Mozilla/5.0 (Windows NT 10.0) Edg/140 RouterPanelPC/7.1.1')).result?.k, L = (await cgi('device_list', { sudo: SUDO })).result?.list || [], w = L.find((x) => x.kind === 'widget'); ok('电脑版那把写「托盘网速」，也只能看网速', w && w.name === '托盘网速（小米 14）' && (await cgi('widget', { k: pk }, '/widget')).result?.name != null, JSON.stringify([pk, L])); }
 	const wsrc = fs.readFileSync('../src/mcp/47-widget.uc', 'utf8');
 	ok('别的手机加起来还是最多 5 个', /mine >= 5/.test(wsrc));
 	const fam = fs.readFileSync('../src/mcp/26-backup.uc', 'utf8');
