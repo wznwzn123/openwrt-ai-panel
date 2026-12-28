@@ -237,6 +237,8 @@ html[lang="en"] .nw { white-space: normal; }
 .cmd .pr { color: #ffb547; user-select: none; }
 .small { margin-top: 18px; color: var(--mut); font-size: 15px; }
 .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 48px; text-align: left; }
+<!--PC-->.plans { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 1069px) { .plans { grid-template-columns: repeat(4, 1fr); gap: 16px; } .plans .plan { padding: 28px 22px; } .plans .plan h3 { font-size: 21px; } }<!--/PC-->
 .plan { background: var(--card); border-radius: 22px; padding: 30px 28px; display: flex; flex-direction: column; box-shadow: 0 0 0 1px var(--hair); }
 .plan.main { background: var(--plan-main); }
 .plan .k { color: var(--mut); font-size: 14px; font-weight: 600; }
@@ -541,6 +543,7 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
         <article class="plan main"><p class="k">托管版</p><h3>装好就能在外面用</h3><ul><li>专属网址 不用自己的域名</li><li>推送 云端备份 一键更新</li><li>AI 版和本地版随时切换</li><li>试用到期后申请续期或输续期码</li></ul><a class="pill btn" href="/app#reg">免费试用 7 天</a></article>
         <article class="plan"><p class="k">自建版</p><h3>自己的域名 或只在家用</h3><ul><li>用自己的 Cloudflare 账号</li><li>完整版带推送和云端备份</li><li>开源 免费</li></ul><a class="pill ghost" href="https://github.com/wznwzn123/openwrt-ai-panel" rel="noopener">在 GitHub 查看</a></article>
         <article class="plan"><p class="k">安卓 App</p><h3>多台路由器一键切换</h3><ul><li>在家自动发现路由器</li><li>桌面小组件看网速</li><li>安卓 7.0 及以上</li></ul><a class="pill ghost" href="/app/router-panel.apk" id="apkBtn">下载安卓 App</a><p class="apk-note" id="apkVer">iPhone 用 Safari 打开面板后添加到主屏幕</p></article>
+        <!--PC--><article class="plan"><p class="k">电脑版</p><h3>桌面直接打开面板</h3><ul><li>在家自动发现路由器</li><li>最小化到托盘</li><li>Windows 10 及以上</li></ul><a class="pill ghost" href="/app/pc-setup.exe" id="pcBtn">下载电脑版</a><p class="apk-note"><a class="inline" href="/pc#steps">安装步骤</a></p></article><!--/PC-->
       </div>
     </div>
   </section>
@@ -589,7 +592,7 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   <div class="gw">
     <div class="fcols">
       <div><a class="nav__logo" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#F9479B"/><path d="M41.91 24.45A29 29 0 1 0 75.55 58.09A24 24 0 0 1 41.91 24.45Z" fill="#FFFDF2"/><path d="M62.6 21.4A17 17 0 0 1 78.6 37.4" stroke="#FFE58F" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="63" cy="37" r="7" fill="#FFE58F"/></svg>路由器面板</a><p class="flede">用手机管好家里的 OpenWrt 路由器</p></div>
-      <div><h3>产品</h3><ul><li><a href="#kaguya">功能</a></li><li><a href="#start">安装</a></li><li><a href="#plans">安卓 App</a></li><li><a href="/changelog">更新日志</a></li></ul></div>
+      <div><h3>产品</h3><ul><li><a href="#kaguya">功能</a></li><li><a href="#start">安装</a></li><li><a href="#plans">安卓 App</a></li><!--PC--><li><a href="/pc">电脑版</a></li><!--/PC--><li><a href="/changelog">更新日志</a></li></ul></div>
       <div><h3>账号</h3><ul><li><a href="/app">登录</a></li><li><a href="/app#reg">注册</a></li><li><a href="/r">查处理进度</a></li></ul></div>
       <div><h3>帮助</h3><ul><li><a href="/help">常见问题</a></li><li><a href="/status">服务状态</a></li><li><a href="/security#report">报告问题</a></li><li><a href="https://github.com/wznwzn123/openwrt-ai-panel" rel="noopener">GitHub</a></li></ul></div>
       <div><h3>条款</h3><ul><li><a href="/notice">用户须知</a></li><li><a href="/terms">用户使用协议</a></li><li><a href="/privacy">隐私政策</a></li><li><a href="/security">安全说明</a></li></ul></div>
@@ -627,6 +630,7 @@ faqOpen(); addEventListener('hashchange', faqOpen);
 document.getElementById('cpCmd').onclick = async (e) => { const b = e.currentTarget, t = document.getElementById('cmd').textContent.replace(/^# /, ''); try { await navigator.clipboard.writeText(t); b.textContent = '已复制'; } catch (x) { b.textContent = '复制失败 请长按选中'; } setTimeout(() => (b.textContent = '复制命令'), 2000); };
 // 安卓 App 版本号
 fetch('/api/app/version').then((r) => r.json()).then((j) => { if (j.version) document.getElementById('apkBtn').textContent = '下载安卓 App ' + j.version; }).catch(() => {});
+<!--PC-->fetch('/api/pc/version').then((r) => r.json()).then((j) => { const b = document.getElementById('pcBtn'); if (b && j.version) b.textContent = '下载电脑版 ' + j.version; }).catch(() => {});<!--/PC-->
 // 查处理进度
 document.getElementById('fbq').onsubmit = (e) => {
   e.preventDefault(); const v = e.target.c.value.trim().toUpperCase().replace(/\s+/g, ''), er = document.getElementById('fbqErr');

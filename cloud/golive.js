@@ -4,6 +4,8 @@
 // - 下次再要定时换内容：改 at 和 ver，运行 node tools/site-old.mjs <线上官网那版的代码目录>。不要定时：at 写 0，site-old.js 清成空的（同一个脚本不带参数）
 export const GO = { at: Date.parse('2027-01-01T00:00:00+08:00'), ver: '7.1.1' };
 export const isLive = (t = Date.now()) => t >= GO.at;
+// 电脑版（Windows）的下载入口：false 时官网不出现 /pc 页面、首页卡片、页脚链接和两条常见问题（改完要重新 node tools/build-site.mjs）。12/30 看过装机结果由用户定
+export const PC_ON = true;
 // 跟新版本有关的缓存：不能跨过零点；零点后 1 小时里读到的还是旧版本，就只留几秒，马上再读
 const KEYS = /^(?:router-version|app-version-2|pc-version-1|changelog-1|vlist-1|hot-list|clog-hot-|hot-fb-|hot-nx-)/;
 export function goTtl(key, ttl, v, t = Date.now()) {

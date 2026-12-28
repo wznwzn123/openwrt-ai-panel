@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software" data-radius="soft" data-buttons="pill" data-ground="sage" data-motion>
+<head>
+<meta charset="utf-8">
+<title>电脑版 · 路由器面板</title>
+<meta name="description" content="OpenWrt AI Panel 电脑版，Windows 10 及以上。下载、安装、登录、更新和卸载的步骤。">
+<!--KIT_HEAD-->
+<style>
+/* ---------- 电脑版（7.1.1，用户 12/28）：下载按钮 + 从下载到卸载 15 步，图都是在 Windows 上真截的 ---------- */
+.pc-hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: center; gap: clamp(28px, 4vw, 56px); }
+.pc-hero h1 { margin-top: 0; }
+.pc-get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
+.pc-get .btn { min-height: 48px; padding: 0 26px; font-size: 16px; }
+.pc-shot { display: block; width: 100%; height: auto; }
+.pc-body { padding: clamp(48px, 7vw, 88px) 0 clamp(40px, 6vw, 72px); }
+.pc-body h2 { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+.pc-steps { list-style: none; margin: clamp(28px, 4vw, 48px) 0 0; padding: 0; counter-reset: s; }
+.pc-steps > li { counter-increment: s; position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(28px, 4vw, 56px); align-items: center; padding: 0 0 clamp(36px, 5vw, 64px); }
+.pc-steps > li:last-child { padding-bottom: 0; }
+.pc-t { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 16px; align-items: start; }
+.pc-t::before { content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--p-bg); font-weight: 650; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pc-t h3 { margin: 0; padding-top: 4px; font-size: clamp(19px, 1.9vw, 23px); line-height: 1.4; letter-spacing: -.01em; font-weight: 650; text-wrap: balance; }
+.pc-t p { grid-column: 2; margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--muted); text-wrap: pretty; }
+.pc-f { display: grid; place-items: center; margin: 0; padding: clamp(14px, 2.4vw, 28px); border-radius: 22px; background: var(--p-surface); border: 1px solid var(--hair); overflow: hidden; }
+.pc-f img { display: block; max-width: 100%; height: auto; border-radius: 10px; }
+@media (max-width: 899px) {
+  .pc-hero .wrap, .pc-steps > li { grid-template-columns: minmax(0, 1fr); }
+  .pc-steps > li { gap: 16px; padding-bottom: 40px; }
+  .pc-t { grid-template-columns: 30px minmax(0, 1fr); gap: 0 12px; }
+  .pc-t::before { width: 30px; height: 30px; font-size: 14.5px; }
+  .pc-t h3 { padding-top: 2px; }
+  .pc-f { padding: 10px; border-radius: 18px; }
+}
+@media (max-width: 639px) { .pc-get .btn { width: 100%; } }
+</style>
+</head>
+<body>
+<!--KIT_NAV-->
+<main id="main" data-pgin=".pg-hero .wrap > *, .pc-body h2, .pc-steps > li">
+  <div class="pg-hero pc-hero">
+    <div class="wrap">
+      <div>
+        <h1>电脑版</h1>
+        <p class="pg-sub">Windows 10 及以上 约 5 MB</p>
+        <div class="pc-get"><a class="btn btn--primary" href="/app/pc-setup.exe" id="pcBtn">下载电脑版</a></div>
+      </div>
+      <img class="pc-shot" src="/*IMG:w-hero*/" width="1152" height="720" alt="电脑版打开面板首页">
+    </div>
+  </div>
+  <div class="pc-body" id="steps">
+    <div class="wrap">
+      <h2>安装步骤</h2>
+      <ol class="pc-steps">
+        <li><div class="pc-t"><h3>点击「下载电脑版」</h3></div><figure class="pc-f"><img src="/*IMG:w-01*/" width="960" height="600" loading="lazy" alt="点击「下载电脑版」"></figure></li>
+        <li><div class="pc-t"><h3>打开下载的文件</h3></div><figure class="pc-f"><img src="/*IMG:w-02*/" width="960" height="600" loading="lazy" alt="打开下载的文件"></figure></li>
+        <li><div class="pc-t"><h3>出现「Windows 已保护你的电脑」时<br>点击「更多信息」</h3><p>安装包未购买微软认可的签名证书 首次安装会出现此提示</p></div><figure class="pc-f"><img src="/*IMG:w-03*/" width="960" height="600" loading="lazy" alt="出现「Windows 已保护你的电脑」时 点击「更多信息」"></figure></li>
+        <li><div class="pc-t"><h3>点击「仍要运行」</h3></div><figure class="pc-f"><img src="/*IMG:w-04*/" width="960" height="600" loading="lazy" alt="点击「仍要运行」"></figure></li>
+        <li><div class="pc-t"><h3>自动安装</h3></div><figure class="pc-f"><img src="/*IMG:w-05*/" width="292" height="121" loading="lazy" alt="自动安装"></figure></li>
+        <li><div class="pc-t"><h3>安装后自动打开<br>点击「登录官网账号」</h3></div><figure class="pc-f"><img src="/*IMG:w-06*/" width="743" height="521" loading="lazy" alt="安装后自动打开 点击「登录官网账号」"></figure></li>
+        <li><div class="pc-t"><h3>点击「登录或注册」</h3></div><figure class="pc-f"><img src="/*IMG:w-07*/" width="743" height="521" loading="lazy" alt="点击「登录或注册」"></figure></li>
+        <li><div class="pc-t"><h3>在浏览器中点击「允许」</h3></div><figure class="pc-f"><img src="/*IMG:w-08*/" width="960" height="600" loading="lazy" alt="在浏览器中点击「允许」"></figure></li>
+        <li><div class="pc-t"><h3>选择路由器<br>点击「打开面板」</h3></div><figure class="pc-f"><img src="/*IMG:w-09*/" width="743" height="521" loading="lazy" alt="选择路由器 点击「打开面板」"></figure></li>
+        <li><div class="pc-t"><h3>进入首页</h3></div><figure class="pc-f"><img src="/*IMG:w-10*/" width="743" height="521" loading="lazy" alt="进入首页"></figure></li>
+        <li><div class="pc-t"><h3>第一次关闭窗口时选择</h3></div><figure class="pc-f"><img src="/*IMG:w-11*/" width="743" height="521" loading="lazy" alt="第一次关闭窗口时选择"></figure></li>
+        <li><div class="pc-t"><h3>在右下角托盘中打开</h3></div><figure class="pc-f"><img src="/*IMG:w-12*/" width="219" height="173" loading="lazy" alt="在右下角托盘中打开"></figure></li>
+        <li><div class="pc-t"><h3>设置</h3></div><figure class="pc-f"><img src="/*IMG:w-13*/" width="743" height="521" loading="lazy" alt="设置"></figure></li>
+        <li><div class="pc-t"><h3>有新版本时<br>点击「立即更新」</h3></div><figure class="pc-f"><img src="/*IMG:w-14*/" width="743" height="521" loading="lazy" alt="有新版本时 点击「立即更新」"></figure></li>
+        <li><div class="pc-t"><h3>在 Windows「设置 › 应用」中卸载</h3></div><figure class="pc-f"><img src="/*IMG:w-15*/" width="960" height="600" loading="lazy" alt="在 Windows「设置 › 应用」中卸载"></figure></li>
+      </ol>
+    </div>
+  </div>
+</main>
+<!--KIT_FOOT-->
+<!--KIT_JS-->
+<script>
+fetch('/api/pc/version').then((r) => r.json()).then((j) => { if (j.version) document.getElementById('pcBtn').textContent = '下载电脑版 ' + j.version; }).catch(() => {});
+</script>
+</body>
+</html>

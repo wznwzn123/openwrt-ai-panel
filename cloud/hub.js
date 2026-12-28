@@ -8,9 +8,9 @@
 // - 网址（子域名）由这里随机分配，用户不能指定；删除、封禁只能由路由器自己（凭 RKEY）或管理员来做
 // - Cloudflare API 令牌只存在 Worker 的密钥里，不发给任何路由器
 import { DurableObject } from 'cloudflare:workers';
-import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS, KYM } from './site.js';
+import { HOME, APP, ADMIN, PRIVACY, SECURITY, REPLY, NOTICE, TERMS, CHANGELOG, STATUS, HELP, COMPAT, PC, PC_EN, HOME_EN, HELP_EN, COMPAT_EN, PRIVACY_EN, TERMS_EN, SECURITY_EN, STATUS_EN, CHANGELOG_EN, NOTICE_EN, ADMIN_APP, ADMIN_FILES, FONT_GEIST, KIT_FILES, IMG_FILES, CSP_SCRIPTS, KYM } from './site.js';
 import { OLD } from './site-old.js';
-import { GO, isLive, goTtl } from './golive.js';
+import { GO, isLive, goTtl, PC_ON } from './golive.js';
 import { installOps, chatApi, opsAdmin, isBot } from './ops.js';
 import { installV5, v5Public, v5Admin, v5Scheduled } from './v5.js';
 import { installFam, famAccount, famDev, famAdmin, famAdminUser, permsOf } from './fam.js';
@@ -1794,7 +1794,7 @@ async function captchaGate(env, H, kind, ip, tok) {
 	} catch (e) {}
 	return ok ? null : ask('人机验证未通过 请重试');
 }
-const PGK = new Map([[HOME, 'HOME'], [APP, 'APP'], [ADMIN, 'ADMIN'], [PRIVACY, 'PRIVACY'], [SECURITY, 'SECURITY'], [REPLY, 'REPLY'], [NOTICE, 'NOTICE'], [TERMS, 'TERMS'], [CHANGELOG, 'CHANGELOG'], [STATUS, 'STATUS'], [HELP, 'HELP'], [COMPAT, 'COMPAT'], [HOME_EN, 'HOME_EN'], [HELP_EN, 'HELP_EN'], [COMPAT_EN, 'COMPAT_EN'], [PRIVACY_EN, 'PRIVACY_EN'], [TERMS_EN, 'TERMS_EN'], [SECURITY_EN, 'SECURITY_EN'], [STATUS_EN, 'STATUS_EN'], [CHANGELOG_EN, 'CHANGELOG_EN'], [NOTICE_EN, 'NOTICE_EN']]);
+const PGK = new Map([[HOME, 'HOME'], [APP, 'APP'], [ADMIN, 'ADMIN'], [PRIVACY, 'PRIVACY'], [SECURITY, 'SECURITY'], [REPLY, 'REPLY'], [NOTICE, 'NOTICE'], [TERMS, 'TERMS'], [CHANGELOG, 'CHANGELOG'], [STATUS, 'STATUS'], [HELP, 'HELP'], [COMPAT, 'COMPAT'], [PC, 'PC'], [PC_EN, 'PC_EN'], [HOME_EN, 'HOME_EN'], [HELP_EN, 'HELP_EN'], [COMPAT_EN, 'COMPAT_EN'], [PRIVACY_EN, 'PRIVACY_EN'], [TERMS_EN, 'TERMS_EN'], [SECURITY_EN, 'SECURITY_EN'], [STATUS_EN, 'STATUS_EN'], [CHANGELOG_EN, 'CHANGELOG_EN'], [NOTICE_EN, 'NOTICE_EN']]);
 export async function hubFetch(req, env) {
 	const u = new URL(req.url), p = u.pathname;
 	// www 开头的地址：跳到不带 www 的主域名（登录状态、收藏的网址都统一在主域名上）
@@ -2094,8 +2094,8 @@ export async function hubFetch(req, env) {
 		if (+(req.headers.get('content-length') || 0) <= 8192) { const b = await body(), r = (b && (b['csp-report'] || (Array.isArray(b) && b[0] && b[0].body))) || {}; try { await H.cspLog(String(r['document-uri'] || r.documentURL || ''), String(r['violated-directive'] || r.effectiveDirective || ''), String(r['blocked-uri'] || r.blockedURL || '')); } catch (e) {} }
 		return new Response(null, { status: 204 });
 	}
-	const PGN = { '/': 'home', '/index.html': 'home', '/app': 'app', '/privacy': 'privacy', '/security': 'security', '/notice': 'notice', '/terms': 'terms', '/changelog': 'changelog', '/status': 'status', '/help': 'help', '/compat': 'compat',
-		'/en/': 'en-home', '/en/privacy': 'en-privacy', '/en/security': 'en-security', '/en/notice': 'en-notice', '/en/terms': 'en-terms', '/en/changelog': 'en-changelog', '/en/status': 'en-status', '/en/help': 'en-help', '/en/compat': 'en-compat' };
+	const PGN = { '/': 'home', '/index.html': 'home', '/app': 'app', '/privacy': 'privacy', '/security': 'security', '/notice': 'notice', '/terms': 'terms', '/changelog': 'changelog', '/status': 'status', '/help': 'help', '/compat': 'compat', '/pc': 'pc',
+		'/en/': 'en-home', '/en/privacy': 'en-privacy', '/en/security': 'en-security', '/en/notice': 'en-notice', '/en/terms': 'en-terms', '/en/changelog': 'en-changelog', '/en/status': 'en-status', '/en/help': 'en-help', '/en/compat': 'en-compat', '/en/pc': 'en-pc' };
 	// #102 英文页（用户 11/28 21:47）：/en 补斜杠；没翻的页面（账号页这类）跳回中文的
 	if (p === '/en' || p === '/en/index.html') return new Response(null, { status: 301, headers: { location: '/en/' + u.search } });
 	if (p.startsWith('/en/') && !PGN[p] && (req.method === 'GET' || req.method === 'HEAD')) return new Response(null, { status: 302, headers: { location: p.slice(3) + u.search } });
@@ -2107,10 +2107,12 @@ export async function hubFetch(req, env) {
 	}
 	// 安全加固：旧版管理页默认下线（新版在 /admin/），只在设了 OLD_ADMIN=1 时打开（测试用）；下线后打开它跳到新版
 	if (p === '/admin/old' && env.OLD_ADMIN !== '1') return new Response(null, { status: 301, headers: { location: '/admin/' } });
-	const pn = { '/': HOME, '/index.html': HOME, '/app': APP, '/admin/old': ADMIN, '/privacy': PRIVACY, '/security': SECURITY, '/notice': NOTICE, '/terms': TERMS, '/changelog': CHANGELOG, '/status': STATUS, '/help': HELP, '/compat': COMPAT,
-		'/en/': HOME_EN, '/en/privacy': PRIVACY_EN, '/en/security': SECURITY_EN, '/en/notice': NOTICE_EN, '/en/terms': TERMS_EN, '/en/changelog': CHANGELOG_EN, '/en/status': STATUS_EN, '/en/help': HELP_EN, '/en/compat': COMPAT_EN }[p] || (/^\/r(\/|\/[A-Za-z2-9]{8})?$/.test(p) ? REPLY : null);
+	const pn = { '/': HOME, '/index.html': HOME, '/app': APP, '/admin/old': ADMIN, '/privacy': PRIVACY, '/security': SECURITY, '/notice': NOTICE, '/terms': TERMS, '/changelog': CHANGELOG, '/status': STATUS, '/help': HELP, '/compat': COMPAT, '/pc': PC,
+		'/en/': HOME_EN, '/en/privacy': PRIVACY_EN, '/en/security': SECURITY_EN, '/en/notice': NOTICE_EN, '/en/terms': TERMS_EN, '/en/changelog': CHANGELOG_EN, '/en/status': STATUS_EN, '/en/help': HELP_EN, '/en/compat': COMPAT_EN, '/en/pc': PC_EN }[p] || (/^\/r(\/|\/[A-Za-z2-9]{8})?$/.test(p) ? REPLY : null);
 	// 零点以前给访客看上一版的页面（cloud/golive.js）；后台不受影响
 	const pk = PGK.get(pn), od = !!pn && !isLive() && Object.prototype.hasOwnProperty.call(OLD.P, pk), pg = od ? OLD.P[pk] : pn;
+	// 新加的页面零点以前不露面；电脑版的入口关着时没有 /pc
+	if (pn && ((!isLive() && (OLD.NEW || []).includes(pk)) || (!PC_ON && (pn === PC || pn === PC_EN)))) return J({ error: 'not found' }, 404);
 	// 网页：HEAD（只探一下，比如聊天软件生成链接预览）跟 GET 一样回应，只是不带内容。
 	// 官网各页放行 Cloudflare 网页统计（不用 Cookie、不记 IP，只统计访问量）；管理页不放行
 	if (pg && (req.method === 'GET' || req.method === 'HEAD')) {

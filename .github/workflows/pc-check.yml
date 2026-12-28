@@ -22,6 +22,7 @@ jobs:
           $pub = node ..\setup\sign.mjs --pub; New-Item -Force -ItemType Directory upd | Out-Null
           foreach ($v in '7.3.0', '7.2.0') { pwsh -NoProfile -File ..\setup\build.ps1 $v https://hub.test 1 -UpdPub $pub 2>&1 | Tee-Object -Append shots\build.txt; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\$v.exe }
           pwsh -NoProfile -File ..\setup\build.ps1 7.2.0 https://hub.test 0 -UpdPub $pub; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\real.exe   # 正式包的样子：没有调试口
+          if (Select-String -Quiet t11 win\run.txt) { pwsh -NoProfile -File ..\setup\build.ps1 7.1.1 https://hub.test 1 -UpdPub $pub | Out-Null; if ($LASTEXITCODE) { exit 1 }; Copy-Item ..\out\OpenWrt-AI-Panel-Setup.exe upd\7.1.1.exe }   # 拍教程图用的
           pwsh -NoProfile -File ..\setup\build.ps1 7.2.0 https://hub.test 1 -UpdPub $pub | Out-Null
           dotnet build unit/unit.csproj -c Release -v q; .\unit\bin\Release\net472\unit.exe | Tee-Object shots\unit.txt; if ($LASTEXITCODE) { exit 1 }
       - name: 搭环境、跑

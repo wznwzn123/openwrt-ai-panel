@@ -8,10 +8,12 @@ const dir = new URL('../cloud/site/', import.meta.url);
 const css = fs.readFileSync(new URL('common.css', dir), 'utf8');
 // 旧内核浏览器用的备用颜色（见 tools/css-legacy.mjs）
 const LEG = JSON.parse(fs.readFileSync(new URL('legacy-colors.json', dir), 'utf8')), legMiss = [];
-const pages = { HOME: 'index.html', APP: 'app.html', ADMIN: 'admin.html', PRIVACY: 'privacy.html', SECURITY: 'security.html', REPLY: 'reply.html', NOTICE: 'notice.html', TERMS: 'terms.html', CHANGELOG: 'changelog.html', STATUS: 'status.html', HELP: 'help.html', COMPAT: 'compat.html' };
+const pages = { HOME: 'index.html', APP: 'app.html', ADMIN: 'admin.html', PRIVACY: 'privacy.html', SECURITY: 'security.html', REPLY: 'reply.html', NOTICE: 'notice.html', TERMS: 'terms.html', CHANGELOG: 'changelog.html', STATUS: 'status.html', HELP: 'help.html', COMPAT: 'compat.html', PC: 'pc.html' };
 // 旧内核不认识 :has()：先把所有样式里的 :has(条件) 编好号（页面里的小脚本要用同一份编号）
 const HAS = { map: new Map(), list: [] };
-const expand = (html) => { for (let i = 0; i < 3; i++) html = html.replace(/<!--KIT_(HEAD|NAV|FOOT|JS|DOC|ME|HAS|BACK|CAP)-->/g, (m, n) => fs.readFileSync(new URL('_kit_' + n.toLowerCase() + '.html', dir), 'utf8')); return html; };
+// 电脑版的入口能整个关掉（cloud/golive.js 的 PC_ON）：<!--PC-->…<!--/PC--> 开着时只去掉这两个记号，关着时连里面的一起去掉
+const PC_ON = /export const PC_ON = true;/.test(fs.readFileSync(new URL('../cloud/golive.js', import.meta.url), 'utf8')), pcCut = (html) => PC_ON ? html.replace(/<!--\/?PC-->/g, '') : html.replace(/<!--PC-->[\s\S]*?<!--\/PC-->/g, '');
+const expand = (html) => { for (let i = 0; i < 3; i++) html = html.replace(/<!--KIT_(HEAD|NAV|FOOT|JS|DOC|ME|HAS|BACK|CAP)-->/g, (m, n) => fs.readFileSync(new URL('_kit_' + n.toLowerCase() + '.html', dir), 'utf8')); return pcCut(html); };
 const kitCss = []; const walkCss = (rel) => { for (const e of fs.readdirSync(new URL('k/' + rel, dir), { withFileTypes: true })) { const r = rel + e.name; if (e.isDirectory()) walkCss(r + '/'); else if (r.endsWith('.css')) kitCss.push(fs.readFileSync(new URL('k/' + r, dir), 'utf8')); } };
 walkCss('');
 for (const t of kitCss) hasScan(t, HAS);
@@ -24,12 +26,12 @@ const imgUrl = (n) => { const b = fs.readFileSync(new URL('img/' + n + '.webp', 
 const CSP_SCRIPTS = {};
 const scriptHashes = (html) => [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((m) => !/\ssrc\s*=/i.test(m[1] || '')).map((m) => "'sha256-" + createHash('sha256').update(m[2], 'utf8').digest('base64') + "'");
 // #102 官网英文页（用户 11/28 21:47：介绍类页面，网址带 /en/）：按 cloud/site/i18n/en.json 整段换成英文，表里缺的打包失败
-const EN = { HOME: '/', HELP: '/help', COMPAT: '/compat', PRIVACY: '/privacy', TERMS: '/terms', SECURITY: '/security', STATUS: '/status', CHANGELOG: '/changelog', NOTICE: '/notice' };
+const EN = { PC: '/pc', HOME: '/', HELP: '/help', COMPAT: '/compat', PRIVACY: '/privacy', TERMS: '/terms', SECURITY: '/security', STATUS: '/status', CHANGELOG: '/changelog', NOTICE: '/notice' };
 const enDict = JSON.parse(fs.readFileSync(new URL('i18n/en.json', dir), 'utf8')), enMiss = [];
 { const bad = checkDict(enDict); if (bad.length) throw new Error('i18n/en.json 里这些英文有 \' " ` 或者还有中文：\n  ' + bad.slice(0, 20).join('\n  ')); }
 const enPath = (p) => p === '/' ? '/en/' : '/en' + p;
 // 英文页里指向已翻译页面的站内链接换成 /en/ 开头的（/app 账号页这类没翻的不动）
-const enLinks = (html) => html.replace(/(\shref=")(\/(?:help|compat|privacy|terms|security|status|changelog|notice)?)(?=[#?"])/g, (m, a, p) => a + enPath(p || '/'));
+const enLinks = (html) => html.replace(/(\shref=")(\/(?:help|compat|privacy|terms|security|status|changelog|notice|pc)?)(?=[#?"])/g, (m, a, p) => a + enPath(p || '/'));
 const langSw = (html, k, lang) => {
 	const zhP = EN[k] || '/', enP = EN[k] ? enPath(EN[k]) : '/en/';
 	const to = lang === 'en' ? { href: zhP, hl: 'zh-CN', to: 'zh', txt: '中文', txt2: '中文' } : { href: enP, hl: 'en', to: 'en', txt: 'EN', txt2: 'English' };
