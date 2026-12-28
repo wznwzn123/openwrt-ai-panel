@@ -98,6 +98,7 @@ ok('[App 版本] 老的发布没有 app-version.json：照旧用发布的版本�
 { const keep = rel; rel = { tag_name: 'v6.4.0', published_at: '2026-12-23T00:00:00Z', body: '最低版本：v6.4.0【强制更新】\n\nApp 最低版本：v6.0.2\n\n## 这个版本的更新\n\n- 路由器的', assets: [{ name: 'router-panel.apk' }], appver: { version: '6.4.0', body: 'App 最低版本：v6.0.2\n\n## 这个版本的更新\n\n- App 的', force: false } };
 	const ask = async () => (await get('/api/app/version')).json(), H0 = env.H; env.H = ns(mod.Hub); metaDown = 503; avTry = 0; k = await ask(); ok('[App 版本] 拿不到版本文件、以前也没拿到过：不强制，App 最低版本照带', k.version === '6.4.0' && k.force === false && k.min === '6.0.2', JSON.stringify(k)); ok('[App 版本] 拿不到会多试几次', avTry === 3, avTry);
 	metaDown = 0; k = await ask(); const good = JSON.stringify(k); ok('[App 版本] 拿得到：照文件里写的不强制', k.force === false && k.min === '6.0.2' && k.notes === '• App 的', good); metaDown = 429; k = await ask(); ok('[App 版本] 又拿不到：用上一次拿到的', JSON.stringify(k) === good, JSON.stringify(k));
+	metaDown = 404; env.H = ns(mod.Hub); k = await ask(); ok('[App 版本] 6.0.0 起的发布，说没有这个文件也当没拿到：不强制、也不存', k.version === '6.4.0' && k.force === false && k.min === '6.0.2', JSON.stringify(k)); metaDown = 0; k = await ask(); ok('[App 版本] 接着拿到了：换成真的', JSON.stringify(k) === good, JSON.stringify(k));
 	rel.appver.version = '6.3.0'; rel.appver.force = true; metaDown = 0; k = await ask(); ok('[App 版本] 恢复以后用新的，真写了强制照样强制', k.version === '6.3.0' && k.force === true, JSON.stringify(k)); metaDown = 0; env.H = H0; rel = keep; }
 
 /* ---------- 路由器的版本：跟 App 的版本分开 ---------- */

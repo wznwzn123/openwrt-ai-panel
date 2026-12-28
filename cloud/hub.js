@@ -2274,10 +2274,10 @@ async function appOnly(env) {
 }
 // App 现在该装哪个：正式版里的 App 和单独发的 App 比，版本新的那个（一样新用单独发的）。tag 有值 = 单独发的
 async function appInfo(env) {
-	return cached('app-version-2', 1800, async () => {
+	return cached('app-version-3', 1800, async () => {
 		const x = await latestRelease(env);
 		// GitHub 暂时连不上：用上一次查到的（存在开通中心里），不至于没有更新提示
-		const last = async () => { try { return (await hubObj(env).meta('appver2')) || null; } catch (e) { return null; } };
+		const last = async () => { try { return (await hubObj(env).meta('appver3')) || null; } catch (e) { return null; } };
 		if (!x) return last();
 		let o = null, sure = true;
 		// App 最低版本（12/03 晚，用户弹窗「恢复」）：正式版更新说明里的「App 最低版本：x.y.z」（11/28 定的 6.0.2）一直带着，
@@ -2285,7 +2285,7 @@ async function appInfo(env) {
 		const amm = /App 最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.none ? '' : String(x.body || '')), amin = amm ? amm[1] : '';
 		if (!x.none && x.apk) {
 			// 强制更新：发布说明里写「【强制更新】」，或者写「最低版本：1.2.1」（比这个旧的强制更新）
-			const m = await appMeta(env);
+			let m = await appMeta(env); if (m === null && vcmp(x.tag.replace(/^v/, ''), '6.0.0') >= 0) m = undefined; // 6.0.0 起的发布都带这个文件：说没有、读不懂的也是没拿到（12/28 官网服务器上回的就不是「稍后再试」，又走到「老的发布」去了）
 			const mv = /最低版本[:：]\s*v?(\d+(?:\.\d+){0,2})/.exec(x.body);
 			// 暂时拿不到：用上一次拿到的，从来没拿到过就不强制。12/28 查到：以前当成老的发布去猜，比 6.4.0 旧的 App 会被说成必须更新，一次最长半小时
 			if (m === undefined) { sure = false; o = (await last()) || { version: x.tag.replace(/^v/, ''), notes: notesOf(x.body), apk: '/app/router-panel.apk', at: x.at, force: false, min: amin }; }
@@ -2298,7 +2298,7 @@ async function appInfo(env) {
 		const a = await appOnly(env);
 		if (a && (!o || vcmp(a.version, o.version) >= 0)) o = { version: a.version, notes: notesOf(a.body), apk: '/app/router-panel.apk', at: a.at, force: false, min: amin, tag: a.tag }, sure = true;
 		if (!o) return null;
-		if (sure) try { await hubObj(env).setMeta('appver2', o); } catch (e) {} // 只存确实拿到的（老名字 appver 里可能存着猜出来的，不用了）
+		if (sure) try { await hubObj(env).setMeta('appver3', o); } catch (e) {} // 只存确实拿到的（老名字 appver、appver2 里存着猜出来的，不用了）
 		return o;
 	});
 }
