@@ -976,6 +976,7 @@ html,body{overscroll-behavior-y:contain}
 .tourhole::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .tourcard{position:fixed;background:var(--card);color:var(--text);border-radius:16px;padding:14px 14px 12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.45)}
 .tourcard.in{animation:tourIn .28s var(--spring) both}
+.tour.go .tourhole{transition-duration:.44s;transition-timing-function:cubic-bezier(.2,.7,.3,1)}.tour.go .tourcard.in{animation-delay:.14s}
 @keyframes tourIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
 .tourcard b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
 .tourcard p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45;text-wrap:pretty}
@@ -1015,6 +1016,9 @@ x-pxhl{position:absolute;left:0;right:0;top:0;z-index:0;display:block;border-rad
 :root{--in:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.4,0,1,1);--pop:cubic-bezier(.34,1.4,.64,1);--bnc:cubic-bezier(.34,1.56,.64,1);--bnc2:cubic-bezier(.3,1.3,.6,1);--dec:cubic-bezier(.2,.6,.35,1)}
 /* #130 弹簧：--bnc 冲过头 23% 再回来（按压松开、开关圆钮、星标），--bnc2 冲过头 13%（分段白块、底部弹窗停靠）；不认 linear() 的老浏览器用上面的 cubic-bezier */
 @supports (transition-timing-function:linear(0,1)){:root{--bnc:linear(0, 0.142 4%, 0.453 8%, 0.786 12%, 1.047 17%, 1.194 21%, 1.233 25%, 1.197 29%, 1.123 33%, 1.045 38%, 0.986 42%, 0.953 46%, 0.946 50%, 0.955 54%, 0.973 58%, 0.991 62%, 1.004 67%, 1.011 71%, 1.013 75%, 1.010 79%, 1.006 83%, 1.002 88%, 0.999 92%, 0.997 96%, 1);--bnc2:linear(0, 0.119 4%, 0.374 8%, 0.650 12%, 0.877 17%, 1.029 21%, 1.107 25%, 1.126 29%, 1.110 33%, 1.077 38%, 1.042 42%, 1.014 46%, 0.996 50%, 0.986 54%, 0.984 58%, 0.986 62%, 0.991 67%, 0.995 71%, 0.998 75%, 1.001 79%, 1.002 83%, 1.002 88%, 1.002 92%, 1.001 96%, 1)}}
+/* 换深色浅色：整页两张画面叠着淡（39-motion.js skinSwap），各处自己的过渡停掉；开关的圆钮照常滑 */
+:root.skin *:not(.sw i),:root.skin *:not(.sw i)::before,:root.skin :not(.sw i)::after{transition:none!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:ease-in-out}
 /* 换页：新页面的前几块依次浮上来（一次，不是每个元素都动） */
 .page.pgin>*:nth-child(-n+6){animation:rise .4s var(--in) both}
 .page.pgin>*:nth-child(2){animation-delay:.035s}.page.pgin>*:nth-child(3){animation-delay:.07s}.page.pgin>*:nth-child(4){animation-delay:.1s}.page.pgin>*:nth-child(5){animation-delay:.13s}.page.pgin>*:nth-child(6){animation-delay:.16s}
@@ -1468,7 +1472,7 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .kyqs{grid-template-columns:repeat(2,minmax(0,1fr))}.kyqs .axq{gap:9px;padding:13px 12px;font-size:14px;min-width:0}.kyqs .axq>svg{width:18px;height:18px}.kyqs .axq span{min-width:0;white-space:normal;overflow:visible;line-height:1.3;overflow-wrap:anywhere}
 .kytodo{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;margin:0 0 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}.kytodo>div{flex:1;min-width:0}.kytodo b{display:block;font-size:14.5px;line-height:1.4}.kytodo span{display:block;font-size:12.5px;color:var(--muted)}.kytodo .btn{flex:none}
 .kyr{display:flex;gap:9px;align-items:flex-start;min-width:0;margin:2px 0}.kyb{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.axhk{font-size:13.5px;color:var(--muted);min-width:0}.axhk>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;list-style:none;font-variant-numeric:tabular-nums}.axhk>summary::-webkit-details-marker{display:none}.axhk>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .22s;margin-left:1px;opacity:.7}.axhk[open]>summary::after{transform:rotate(45deg) translate(-1px,-1px)}.axhk.no>summary{cursor:default}.axhk.no>summary::after{display:none}.axhk i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;opacity:.6}.axhk.run i{background:var(--brand);opacity:1;animation:axdt 1.1s ease-in-out infinite}
+.axhk{font-size:13.5px;color:var(--muted);min-width:0}.axhk>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;list-style:none;font-variant-numeric:tabular-nums}.axhk>summary::-webkit-details-marker{display:none}.axhk>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .22s;margin-left:1px;opacity:.7}.axhk[open]:not(.dtshut)>summary::after{transform:rotate(45deg) translate(-1px,-1px)}.axhk.no>summary{cursor:default}.axhk.no>summary::after{display:none}.axhk i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;opacity:.6}.axhk.run i{background:var(--brand);opacity:1;animation:axdt 1.1s ease-in-out infinite}
 .axht{max-height:240px;overflow:auto;margin:2px 0 8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.axhk[open] .axht{animation:kyin .26s cubic-bezier(.2,.7,.3,1)}@keyframes kyin{from{opacity:0;transform:translateY(-4px)}}
 .axlist>.axhk,.axlist>.axai,.axlist>.axst,.axlist>.axth,.axlist>.axok,.axlist>.axer{margin-left:39px}.axlist>.axai{position:relative;padding-left:0;min-height:32px}.axlist>.axai::before{content:"";position:absolute;left:-39px;top:3px;width:30px;height:30px;border-radius:50%;background:#F9479B var(--kyav) center/cover no-repeat;box-shadow:0 2px 8px rgba(16,28,64,.26)}
 .kysay{font-size:15.5px;line-height:1.55;padding:3px 0 1px;overflow-wrap:anywhere;text-wrap:pretty}.kych{display:flex;flex-wrap:wrap;gap:8px}.kfok .kyt b{white-space:normal;overflow-wrap:anywhere;line-height:1.45}.kffs{margin-top:12px}.kffs:first-child,.kfrs{margin-top:2px}.lqfd .kffi .input{padding-left:66px}.kffi>span{position:absolute;left:17px;top:0;line-height:54px;font-size:15px;font-weight:600;color:var(--muted);pointer-events:none}.kfrs .lqrow+.lqrow{margin-top:10px}.kfrow{min-height:54px;border-radius:18px;padding:0 17px}.kfrow em.v{color:var(--text)}.kfl{margin-top:10px;max-height:min(46vh,400px);overflow-y:auto;overscroll-behavior:contain}.kfone .lqnf{grid-template-columns:minmax(0,1fr)}.kfgr{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.3,1,.3,1),opacity .25s}.kfgr>div{overflow:hidden;min-height:0;margin:0 -3px;padding:0 3px}.kfgr.on>div{padding:12px 3px 3px}.kfgr.on{grid-template-rows:1fr;opacity:1}@media(prefers-reduced-motion:reduce){.kfgr{transition:none}}.kytwo .btn.sm{white-space:normal;height:auto;min-height:36px;padding-top:7px;padding-bottom:7px;line-height:1.35;text-align:left}.kych .btn,.kybs .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kyh{font-size:12.5px;font-weight:600;color:var(--muted);margin:4px 0 -2px}
@@ -1503,6 +1507,8 @@ html:not(.rpl) :is(.aurb:not(:disabled),.auwr,.aut):active{background-color:var(
 .lyrow{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;padding:4px 0;box-sizing:border-box;min-height:52px;min-width:0}.lyax{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}.lyrow+.lyrow{border-top:.5px solid var(--line)}
 .lyrow>b{flex:1 1 0;min-width:min(6.6em,60%);font-size:15.5px;font-weight:500}.lyrow>b .ell{display:block}.lyrow.off>b{color:var(--muted)}
 .lyrow>i{flex:none;margin-right:8px;font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}.lyrow>i:not(.nic){background:var(--fill);color:var(--muted);font-size:13px}.lyrow>i svg{width:17px;height:17px}.lyrow.off>i{opacity:.45}
+.lygr{flex:none;display:grid;gap:3.5px;align-content:center;justify-content:center;width:27px;height:36px;margin:0 0 0 -10px;cursor:grab;touch-action:none}.lygr i{display:block;width:15px;height:1.8px;border-radius:2px;background:var(--muted);opacity:.6}
+@media(max-width:400px){.lyrow.dg .lyb{width:30px}}.lyrow.dg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative}.lyrow.lyup{z-index:3;border-color:transparent;cursor:grabbing}.lyrow.lyup::before{content:"";position:absolute;inset:0 -8px;z-index:-1;border-radius:14px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 14px 30px -10px rgba(0,0,0,.35);transition:box-shadow .2s}.lyrow.lydn::before{box-shadow:0 0 0 0 transparent}.lyon,.lyon *{cursor:grabbing}
 .lyrow .btn{flex:none}.lyb{width:38px;height:44px;border-radius:12px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--text);flex:none;transition:transform .3s var(--bnc,ease),background-color .2s}.lyb svg{width:19px;height:19px}.lyb[disabled]{opacity:.22}.lyb:not([disabled]):active{transform:scale(.86);background:var(--fill)}.lyrow.off .lyb{color:var(--muted)}
 .lmp{display:flex;align-items:center;justify-content:center;gap:min(14px,3vw);padding:14px 0 12px}
 .lmf{width:104px;flex:0 1 auto;min-width:0}.lmf>small{display:block;text-align:center;font-size:12px;color:var(--muted);margin-top:7px}
@@ -6668,6 +6674,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
+		if (e.defaultPrevented) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } box = null; return; } // 正在拖里面的一行（42-layout.js lyDrag）
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
@@ -7281,6 +7288,33 @@ function pgErrOff(p) {
 	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
 }
 document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });
+
+/* ---------- 7.1.1 换深色浅色、玻璃效果：整页一起淡过去（用户 12/28 同意）----------
+   以前背景和字直接跳、卡片 .35 秒慢慢变，先后不齐。现在新旧两张整页画面叠着淡 .32 秒；
+   浏览器没有 startViewTransition 的（Chrome 111、Safari 18 以前）全部同一刻换，不再有先有后。fn 里只改样子，存设置放在外面 */
+let skinN = 0;
+function skinSwap(fn) {
+	const R = document.documentElement, k = ++skinN, off = () => { if (k === skinN) requestAnimationFrame(() => requestAnimationFrame(() => { if (k === skinN) R.classList.remove('skin'); })); };
+	R.classList.add('skin'); // 各处自己的过渡先停掉，不然新的那张还在慢慢变
+	if (!document.startViewTransition || RM() || document.hidden) { fn(); off(); return; }
+	try { const v = document.startViewTransition(fn); v.finished.then(off, off); v.ready.catch(() => {}); } catch (e) { fn(); off(); }
+}
+
+/* ---------- 7.1.1 能展开的一条（details：AI 想了什么、做的步骤、断线记录、未匹配的地址）：展开收起都平滑，下面的跟着移 ---------- */
+function dtFold(d, on) {
+	const h0 = d.offsetHeight; if (d._an) d._an.cancel();
+	d.open = on; const h1 = d.offsetHeight; d.open = true; d._to = on; d.classList.toggle('dtshut', !on);
+	d.style.overflow = 'hidden';
+	const a = d._an = d.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 280 : 240, easing: MXE, fill: 'both' });
+	for (const e of d.children) if (e.tagName !== 'SUMMARY' && e.animate) e.animate(on ? [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: on ? 280 : 180, easing: MXE, fill: on ? 'none' : 'forwards' }).id = 'dt';
+	const fin = () => { if (d._an !== a) return; d._an = d._to = null; d.open = on; a.cancel(); d.style.overflow = ''; d.classList.remove('dtshut'); for (const e of d.children) if (e.getAnimations) e.getAnimations().forEach((x) => { if (x.id === 'dt') x.cancel(); }); };
+	a.onfinish = fin; setTimeout(fin, 550);
+}
+document.addEventListener('click', (e) => {
+	const s = e.target.closest && e.target.closest('summary'), d = s && s.parentElement;
+	if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || RM() || !d.animate || e.target.closest('a,button,input')) return;
+	e.preventDefault(); dtFold(d, !(d._to == null ? d.open : d._to));
+});
 /* ---------- 6.0 第 29 项：换路由器——旧路由器打包，新路由器输搬家码 ----------
  * 搬家码 = 官网上的编号 + 钥匙（钥匙不经过官网）。新路由器先看要搬什么，确认后写入；网络设置只给看。只有主账号、只有托管版。 */
 const MV = { out: null, pre: null, code: '' };
@@ -8283,7 +8317,8 @@ function sdNow() {
 	const f = Math.max(0, Math.min(R.F.length - 1, ((R.an[0].currentTime || 0) - R.wait) * .06)), i = Math.min(R.F.length - 2, Math.floor(f));
 	return [R.F[i] + (R.F[i + 1] - R.F[i]) * (f - i), (R.F[i + 1] - R.F[i]) * 60];
 }
-const sdShift = (el) => (SD.mv.includes(el) ? sdX(sdNow()[0]) : 0);
+// 这个元素现在被菜单推开了多少（量位置时要减掉：换页、新手引导）
+const sdShift = (el) => (SD.mv.some((m) => m.contains(el)) ? sdX(sdNow()[0]) : 0);
 function sdStop() {
 	const [p, v] = sdNow(), R = SD.run; SD.p = p; SD.run = null; sdSet(p);
 	if (R) R.an.forEach((a) => { try { a.cancel(); } catch (e) {} });
@@ -10467,7 +10502,10 @@ const T = {
 			}));
 		});
 	},
-	theme() { document.documentElement.classList.toggle('dark'); store.set('rp_dark', document.documentElement.classList.contains('dark') ? '1' : '0'); themeLabel(); rpBar(); },
+	theme() {
+		const R = document.documentElement, on = !(R._dk == null ? R.classList.contains('dark') : R._dk); R._dk = on; store.set('rp_dark', on ? '1' : '0'); // 连着点两下：第一下还没画出来，按要变成的算
+		skinSwap(() => { R.classList.toggle('dark', on); R._dk = null; themeLabel(); rpBar(); });
+	},
 	async reboot() {
 		if (!(await confirmBox('重启路由器', '全家断网约 1–3 分钟 期间面板无法使用', '重启', true))) return;
 		if (!(await confirmBox('再次确认', '全家断网约 1–2 分钟', '立即重启', true))) return;
@@ -12700,18 +12738,22 @@ function tourRun() {
 	ov.innerHTML = '<div class="tourhole"></div><div class="tourcard"><b></b><p></p><div class="tourbar"><span class="tourn"></span><button class="btn sm tourskip" type="button">跳过</button><button class="btn sm primary tournext" type="button"></button></div></div>';
 	document.body.appendChild(ov);
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
+	// 7.1.1（用户 12/28）：开头从整个屏幕收拢到第一处，结束再散开，不是一下子变黑、一下子没了
+	const full = () => Object.assign(hole.style, { left: '-30px', top: '-30px', width: innerWidth + 60 + 'px', height: innerHeight + 60 + 'px', borderRadius: '40px' }), mo = !RM() && !!ov.animate;
+	if (mo) { full(); void hole.offsetWidth; ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); ov.classList.add('go'); }
 	let mine = false; // 菜单是引导打开的：走开这一步就收起
 	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
 	let down = false; const roll = (on) => { if (on === down) return; down = on; scrollTo({ top: on ? TOPB.bot + 40 : 0, behavior: RM() ? 'auto' : 'smooth' }); };
-	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); if (!mo) { ov.remove(); popFree(); return; } if (ov.dataset.out) return; ov.dataset.out = '1'; ov.style.pointerEvents = 'none'; ov.classList.add('go'); full(); const a = ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' }), bye = () => { if (ov.isConnected) { ov.remove(); popFree(); } }; a.onfinish = bye; setTimeout(bye, 600); };
 	function draw() {
 		const s = steps[i]; side(!!s.side); roll(!!s.roll);
 		const e = document.querySelector(s.el);
 		if (!e) return end();
 		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
 		let r = e.getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		const sx = s.side ? 0 : sdShift(e); if (sx) r = { left: r.left - sx, right: r.right - sx, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; // 菜单正在收起，后面的页面还没回到原位
 		// 大标题那一步：标题和下面「● 在线」那行一起圈住。上一步刚把页面滑下去过的，按滑回来以后的位置算
-		if (s.to) { const q = document.querySelector(s.to).getBoundingClientRect(), y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
+		if (s.to) { const q0 = document.querySelector(s.to).getBoundingClientRect(), q = { left: q0.left - sx, right: q0.right - sx, top: q0.top, bottom: q0.bottom }, y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
 		const bar = s.el === '#topbar', pad = bar ? 0 : 6, br = getComputedStyle(e).borderRadius;
 		const x = Math.max(4, r.left - pad), y = Math.max(bar ? 0 : 4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
 		Object.assign(hole.style, { left: (bar ? r.left : x) + 'px', top: y + 'px', width: (bar ? r.width : w) + 'px', height: h + 'px', borderRadius: bar ? '0 0 18px 18px' : br && br !== '0px' ? br : '14px' });
@@ -12732,7 +12774,7 @@ function tourRun() {
 	card.querySelector('.tournext').onclick = () => { if (++i >= steps.length) end(); else draw(); };
 	card.querySelector('.tourskip').onclick = end;
 	addEventListener('resize', draw); addEventListener('keydown', key);
-	draw();
+	draw(); setTimeout(() => { if (!ov.dataset.out) ov.classList.remove('go'); }, 460);
 	card.querySelector('.tournext').focus({ preventScroll: true });
 }
 // 引导还没出过（马上要出）：别的介绍先等着
@@ -18260,10 +18302,11 @@ function lySheet(tab) {
 	let t = tab || 'main';
 	const b = (k, x, nm, dis) => `<button type="button" class="lyb" data-ly="${k}" data-x="${esc(x)}" aria-label="${{ up: '上移', dn: '下移', eye: '隐藏', off: '显示' }[k]} ${esc(nm)}"${dis ? ' disabled' : ''}>${axSvg(LY_IC[k])}</button>`;
 	const act = (k, x, s) => `<button type="button" class="btn sm" data-ly="${k}" data-x="${esc(x)}">${s}</button>`;
-	const row = (key, nm, h, off, ic, sub) => `<div class="lyrow${off ? ' off' : ''}" data-key="${esc(key)}">${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
+	const grip = '<span class="lygr" aria-hidden="true"><i></i><i></i><i></i></span>'; // 按住拖着排（lyDrag）；不会拖的、读屏的照旧用上移下移
+	const row = (key, nm, h, off, ic, sub, dg) => `<div class="lyrow${off ? ' off' : ''}${dg ? ' dg' : ''}" data-key="${esc(key)}">${dg ? grip : ''}${ic || ''}<b><span class="ell">${esc(nm)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</b><span class="lyax">${h}</span></div>`;
 	const cards = (p) => {
 		const n = LY.n, on = lySee(n, p), hid = n[p].filter((x) => n.hide.includes(x) && lyHas(x));
-		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]))).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
+		return on.map((x, i) => row(x, LY_N[x], b('up', x, LY_N[x], !i) + b('dn', x, LY_N[x], i === on.length - 1) + b('eye', x, LY_N[x]), 0, '', '', on.length > 1)).concat(hid.map((x) => row(x, LY_N[x], b('off', x, LY_N[x]), 1))).join('') || '<div class="empty">没有卡片</div>';
 	};
 	const html = () => {
 		const n = LY.n; let h;
@@ -18272,12 +18315,14 @@ function lySheet(tab) {
 		else {
 			const A = lyNavL(), P0 = n.pin.map((k) => A.find((x) => x[0] === k)).filter(Boolean), G = [];
 			A.forEach((x) => { if (n.pin.includes(x[0])) return; let g = G.find((y) => y[0] === x[3]); if (!g) G.push(g = [x[3], []]); g[1].push(x); });
-			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2])).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
+			h = (P0.length ? `<section class="card kyc" data-key="pin">${P0.map((x, i) => row(x[0], x[1], b('up', x[0], x[1], !i) + b('dn', x[0], x[1], i === P0.length - 1) + act('unpin', x[0], '取消置顶'), 0, x[2], '', P0.length > 1)).join('')}</section>` : '') + G.map(([g, l]) => (g ? `<h4 class="kyh4" data-key="h${esc(g)}">${esc(g)}</h4>` : '') + `<section class="card kyc" data-key="g${esc(g)}">${l.map((x) => (n.nhide.includes(x[0]) ? row(x[0], x[1], act('off', x[0], '显示'), 1, x[2]) : row(x[0], x[1], (x[0] === 'aic' ? '' : act('pin', x[0], '置顶')) + (x[0] === 'more' ? '' : b('eye', x[0], x[1])), 0, x[2]))).join('')}</section>`).join('');
 		}
 		return h + `<button class="btn" type="button" data-ly="reset" style="width:100%;margin-top:14px"${LY.def ? ' disabled' : ''}>恢复默认</button>`;
 	};
 	return modal(`<div class="sheethead"><h3>调整布局</h3><button class="btn sm" data-v="close">完成</button></div><div class="kyseg lyseg" style="--n:3">${[['main', '首页'], ['home', '概览'], ['nav', '菜单']].map(([k, s]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-lt="${k}">${s}</button>`).join('')}</div><div data-b>${html()}</div>`, (m) => {
-		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { B0.innerHTML = html(); }; lyFresh(0);
+		const B0 = m.querySelector('[data-b]'), box = m.querySelector('.modalbox'); LY.re = () => { if (S.on) S.re = 1; else B0.innerHTML = html(); }; const S = lyDrag(B0, box, (o) => { // 松手：新的先后
+			const n = lyCopy(), L = t === 'nav' ? n.pin : n[t], at = o.map((x) => L.indexOf(x)).sort((a, c) => a - c); o.forEach((x, i) => { L[at[i]] = x; }); lySet(n, 1);
+		}, () => { MX.off++; B0.innerHTML = html(); MX.off--; }); lyFresh(0);
 		m.querySelector('.lyseg').onclick = (e) => { const x = e.target.closest('[data-lt]'); if (!x || x.dataset.lt === t) return; t = x.dataset.lt; m.querySelectorAll('[data-lt]').forEach((y) => y.classList.toggle('on', y === x)); B0.innerHTML = html(); box.scrollTop = 0; };
 		B0.addEventListener('click', async (e) => {
 			const y = e.target.closest('[data-ly]'); if (!y || y.disabled) return; const k = y.dataset.ly, x = y.dataset.x, n = lyCopy(), nav = t === 'nav', H = nav ? 'nhide' : 'hide';
@@ -18289,6 +18334,51 @@ function lySheet(tab) {
 			lySet(n, 1); B0.innerHTML = html();
 		});
 	}).then(() => { LY.re = null; if (LY.t) return lySave().catch(handleErr); });
+}
+/* 按住一行上下拖（用户 12/28 同意）：把手一碰就能拖，按住整行 0.25 秒也行；拖的那行浮起来跟着手指，别的让开，松手落到位。
+   拖到弹窗上下边上自己滚。put(新的先后) 存，done() 落到位以后重画 */
+function lyDrag(B, box, put, done) {
+	const S = { on: false, re: 0 }; let g = null, hold = 0, raf = 0;
+	const E = 'cubic-bezier(.2,.7,.3,1)', go = (e, y, ms) => { e.style.transition = ms ? `transform ${ms}ms ${E}` : 'none'; e.style.transform = y ? `translateY(${y}px)` : ''; };
+	const stop = () => { clearTimeout(hold); hold = 0; };
+	function lift() {
+		stop(); if (!g || S.on || !g.r.isConnected) return;
+		g.L = [...g.r.parentElement.querySelectorAll(':scope>.lyrow.dg')]; if (g.L.length < 2) return (g = null);
+		S.on = true; g.i = g.to = g.L.indexOf(g.r); g.y0 = g.y1; g.s0 = box.scrollTop; g.b = g.L.map((e) => ({ t: e.offsetTop, h: e.offsetHeight }));
+		g.r.classList.add('lyup'); B.classList.add('lyon'); try { lqBuzz(8); } catch (e) {} try { B.setPointerCapture(g.id); } catch (e) {}
+		$$('x-rip', B).forEach((x) => x.remove()); raf = requestAnimationFrame(edge); move();
+	}
+	function move() {
+		const b = g.b, me = b[g.i], n = b.length - 1, d = Math.max(b[0].t - me.t - 10, Math.min(b[n].t + b[n].h - me.t - me.h + 10, g.y - g.y0 + box.scrollTop - g.s0)), mid = me.t + me.h / 2 + d;
+		g.d = d; g.r.style.transition = 'none'; g.r.style.transform = `translateY(${d}px) scale(1.02)`;
+		let to = 0; b.forEach((x, i) => { if (i !== g.i && mid > x.t + x.h / 2) to++; });
+		if (to === g.to) return; g.to = to; try { lqBuzz(3); } catch (e) {}
+		g.L.forEach((e, i) => { if (i !== g.i) go(e, i > g.i && i <= to ? -me.h : i < g.i && i >= to ? me.h : 0, 240); });
+	}
+	function edge() { // 拖到上下边：弹窗自己滚
+		if (!S.on) return; const r = box.getBoundingClientRect(), a = g.y - r.top - 70, z = r.bottom - 60 - g.y, v = a < 0 ? a : z < 0 ? -z : 0;
+		if (v) { const s = box.scrollTop; box.scrollTop += Math.max(-9, Math.min(9, v / 6)); if (box.scrollTop !== s) move(); } raf = requestAnimationFrame(edge);
+	}
+	function drop(ok) {
+		stop(); const q = g; g = null; if (!S.on) return; cancelAnimationFrame(raf);
+		const b = q.b, to = ok ? q.to : q.i, me = b[q.i], y = to > q.i ? b[to].t + b[to].h - me.t - me.h : b[to].t - me.t;
+		if (!ok) q.L.forEach((e, i) => { if (i !== q.i) go(e, 0, 200); });
+		go(q.r, y, 200); q.r.classList.add('lydn');
+		if (to !== q.i) { const o = q.L.map((e) => e.dataset.key); o.splice(to, 0, o.splice(q.i, 1)[0]); put(o); }
+		setTimeout(() => { S.on = false; B.classList.remove('lyon'); if (to !== q.i || S.re) { S.re = 0; done(); } else q.L.forEach((e) => { e.style.transform = e.style.transition = ''; e.classList.remove('lyup', 'lydn'); }); }, RM() ? 0 : 210);
+	}
+	B.addEventListener('pointerdown', (e) => {
+		if (g || S.on || e.button > 0 || !e.isPrimary) return; const r = e.target.closest('.lyrow.dg'); if (!r || e.target.closest('button')) return;
+		g = { r, id: e.pointerId, y: e.clientY, x1: e.clientX, y1: e.clientY, m: e.pointerType === 'mouse' }; if (e.target.closest('.lygr') && !g.m) lift(); else if (!g.m) hold = setTimeout(lift, 250);
+	});
+	B.addEventListener('pointermove', (e) => {
+		if (!g || e.pointerId !== g.id) return; g.y = e.clientY; if (S.on) return move();
+		if (Math.hypot(e.clientX - g.x1, e.clientY - g.y1) > (g.m ? 4 : 9)) { if (g.m) lift(); else { stop(); g = null; } } // 手指先动了：是在滑页面
+	});
+	B.addEventListener('pointerup', (e) => { if (g && e.pointerId === g.id) drop(true); }); B.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) drop(false); });
+	B.addEventListener('touchmove', (e) => { if (S.on && e.cancelable) e.preventDefault(); }, { passive: false }); // 拖着的时候弹窗不跟着滑、也不会被拖关
+	B.addEventListener('contextmenu', (e) => { if (g || S.on) e.preventDefault(); });
+	return S;
 }
 $('lyBtn').onclick = () => lySheet(); $('lyBtn2').onclick = () => lySheet('home');
 
@@ -18354,7 +18444,7 @@ KY_DO.lay = async function (b, a) {
 	x.card = kyCard(b, r.rows, [kyUn(x), card ? kyGo('查看', pg) : innerWidth < 900 ? ['查看', () => sideOpen(true)] : null]); if (pic) { lyPicEl(x.card, pic); axDown(true); }
 };
 const lkPut = (k, v) => (v == null ? store.del(k) : store.set(k, v));
-const lkDraw = () => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); };
+const lkDraw = () => skinSwap(() => { const d = store.get('rp_dark'); document.documentElement.classList.toggle('dark', d === '1' || (d == null && matchMedia('(prefers-color-scheme: dark)').matches)); themeLabel(); lookApply(); });
 const lkBack = ([d, g]) => { lkPut('rp_dark', d); lkPut('rp_glass', g); lkDraw(); };
 KY_DO.look = async function (b, a) {
 	const R = document.documentElement, od = store.get('rp_dark'), og = store.get('rp_glass');

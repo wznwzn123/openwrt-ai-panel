@@ -85,6 +85,7 @@ const segAll = (now) => document.querySelectorAll(SEG_SEL).forEach((b) => segPla
 	}, { passive: true });
 	addEventListener('touchmove', (e) => {
 		if (!box) return;
+		if (e.defaultPrevented) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } box = null; return; } // 正在拖里面的一行（42-layout.js lyDrag）
 		dy = e.touches[0].clientY - y0;
 		if (dy <= 0) { if (box.classList.contains('drag')) { box.classList.remove('drag'); box.style.transform = ''; } return; }
 		if (!box.classList.contains('drag') && dy < 4) return;
@@ -698,3 +699,30 @@ function pgErrOff(p) {
 	b.animate([{ height: b.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: MXE, fill: 'forwards' }).onfinish = () => b.remove();
 }
 document.addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('[data-pgretry]'); if (!r) return; const p = typeof page === 'string' ? page : ''; pgErrOff(p); try { S.state = null; } catch (x) {} refresh(); });
+
+/* ---------- 7.1.1 换深色浅色、玻璃效果：整页一起淡过去（用户 12/28 同意）----------
+   以前背景和字直接跳、卡片 .35 秒慢慢变，先后不齐。现在新旧两张整页画面叠着淡 .32 秒；
+   浏览器没有 startViewTransition 的（Chrome 111、Safari 18 以前）全部同一刻换，不再有先有后。fn 里只改样子，存设置放在外面 */
+let skinN = 0;
+function skinSwap(fn) {
+	const R = document.documentElement, k = ++skinN, off = () => { if (k === skinN) requestAnimationFrame(() => requestAnimationFrame(() => { if (k === skinN) R.classList.remove('skin'); })); };
+	R.classList.add('skin'); // 各处自己的过渡先停掉，不然新的那张还在慢慢变
+	if (!document.startViewTransition || RM() || document.hidden) { fn(); off(); return; }
+	try { const v = document.startViewTransition(fn); v.finished.then(off, off); v.ready.catch(() => {}); } catch (e) { fn(); off(); }
+}
+
+/* ---------- 7.1.1 能展开的一条（details：AI 想了什么、做的步骤、断线记录、未匹配的地址）：展开收起都平滑，下面的跟着移 ---------- */
+function dtFold(d, on) {
+	const h0 = d.offsetHeight; if (d._an) d._an.cancel();
+	d.open = on; const h1 = d.offsetHeight; d.open = true; d._to = on; d.classList.toggle('dtshut', !on);
+	d.style.overflow = 'hidden';
+	const a = d._an = d.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 280 : 240, easing: MXE, fill: 'both' });
+	for (const e of d.children) if (e.tagName !== 'SUMMARY' && e.animate) e.animate(on ? [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: on ? 280 : 180, easing: MXE, fill: on ? 'none' : 'forwards' }).id = 'dt';
+	const fin = () => { if (d._an !== a) return; d._an = d._to = null; d.open = on; a.cancel(); d.style.overflow = ''; d.classList.remove('dtshut'); for (const e of d.children) if (e.getAnimations) e.getAnimations().forEach((x) => { if (x.id === 'dt') x.cancel(); }); };
+	a.onfinish = fin; setTimeout(fin, 550);
+}
+document.addEventListener('click', (e) => {
+	const s = e.target.closest && e.target.closest('summary'), d = s && s.parentElement;
+	if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || RM() || !d.animate || e.target.closest('a,button,input')) return;
+	e.preventDefault(); dtFold(d, !(d._to == null ? d.open : d._to));
+});

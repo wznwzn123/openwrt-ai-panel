@@ -21,7 +21,8 @@ function sdNow() {
 	const f = Math.max(0, Math.min(R.F.length - 1, ((R.an[0].currentTime || 0) - R.wait) * .06)), i = Math.min(R.F.length - 2, Math.floor(f));
 	return [R.F[i] + (R.F[i + 1] - R.F[i]) * (f - i), (R.F[i + 1] - R.F[i]) * 60];
 }
-const sdShift = (el) => (SD.mv.includes(el) ? sdX(sdNow()[0]) : 0);
+// 这个元素现在被菜单推开了多少（量位置时要减掉：换页、新手引导）
+const sdShift = (el) => (SD.mv.some((m) => m.contains(el)) ? sdX(sdNow()[0]) : 0);
 function sdStop() {
 	const [p, v] = sdNow(), R = SD.run; SD.p = p; SD.run = null; sdSet(p);
 	if (R) R.an.forEach((a) => { try { a.cancel(); } catch (e) {} });

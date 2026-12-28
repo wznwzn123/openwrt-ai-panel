@@ -31,7 +31,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 		const side = async (page, sel) => { await page.click('#menuBtn'); await page.waitForTimeout(500); await page.click(sel); await page.waitForTimeout(1200); };
 		const bk = async (page) => { await page.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => {}); await page.waitForTimeout(900); };
 		let page = await mk(ua);
-		await page.click('#pageTitle'); await page.waitForTimeout(200);
+		await page.mouse.click(4, 400); await page.waitForTimeout(200);
 		await side(page, '#sideMe');
 		let a = await st(page);
 		ok(`${nm}：从侧边菜单进我的主页：左上角是菜单`, a.pg === 'me' && !a.sub, JSON.stringify(a));
@@ -39,7 +39,7 @@ process.on('unhandledRejection', (e) => { console.log(results.map((r) => (r[1] ?
 		ok(`${nm}：从我的主页按返回回到首页：左上角是菜单`, a.pg === 'main' && !a.sub, JSON.stringify(a));
 		await page.context().close();
 		page = await mk(ua);
-		await page.click('#pageTitle'); await page.waitForTimeout(200);
+		await page.mouse.click(4, 400); await page.waitForTimeout(200);
 		await side(page, '#sidenav [data-p="auto"]');
 		await page.click('#auGo [data-augo="traf"]'); await page.waitForTimeout(1200);
 		a = await st(page);

@@ -31,18 +31,22 @@ function tourRun() {
 	ov.innerHTML = '<div class="tourhole"></div><div class="tourcard"><b></b><p></p><div class="tourbar"><span class="tourn"></span><button class="btn sm tourskip" type="button">跳过</button><button class="btn sm primary tournext" type="button"></button></div></div>';
 	document.body.appendChild(ov);
 	const hole = ov.querySelector('.tourhole'), card = ov.querySelector('.tourcard');
+	// 7.1.1（用户 12/28）：开头从整个屏幕收拢到第一处，结束再散开，不是一下子变黑、一下子没了
+	const full = () => Object.assign(hole.style, { left: '-30px', top: '-30px', width: innerWidth + 60 + 'px', height: innerHeight + 60 + 'px', borderRadius: '40px' }), mo = !RM() && !!ov.animate;
+	if (mo) { full(); void hole.offsetWidth; ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); ov.classList.add('go'); }
 	let mine = false; // 菜单是引导打开的：走开这一步就收起
 	const side = (on) => { if (on === mine) return; mine = on; sideOpen(on); };
 	let down = false; const roll = (on) => { if (on === down) return; down = on; scrollTo({ top: on ? TOPB.bot + 40 : 0, behavior: RM() ? 'auto' : 'smooth' }); };
-	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); ov.remove(); popFree(); };
+	const end = () => { side(false); roll(false); try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} removeEventListener('resize', draw); removeEventListener('keydown', key); if (!mo) { ov.remove(); popFree(); return; } if (ov.dataset.out) return; ov.dataset.out = '1'; ov.style.pointerEvents = 'none'; ov.classList.add('go'); full(); const a = ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' }), bye = () => { if (ov.isConnected) { ov.remove(); popFree(); } }; a.onfinish = bye; setTimeout(bye, 600); };
 	function draw() {
 		const s = steps[i]; side(!!s.side); roll(!!s.roll);
 		const e = document.querySelector(s.el);
 		if (!e) return end();
 		// 菜单正在滑出来：按它停下以后的位置算，框和菜单一起到位
 		let r = e.getBoundingClientRect(); if (s.side) { let x = 0, y = 0, n = e; const sd = $('side'); for (; n && n !== sd; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop - (n === e ? 0 : n.scrollTop); } r = { left: x, top: y, width: e.offsetWidth, height: e.offsetHeight }; }
+		const sx = s.side ? 0 : sdShift(e); if (sx) r = { left: r.left - sx, right: r.right - sx, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; // 菜单正在收起，后面的页面还没回到原位
 		// 大标题那一步：标题和下面「● 在线」那行一起圈住。上一步刚把页面滑下去过的，按滑回来以后的位置算
-		if (s.to) { const q = document.querySelector(s.to).getBoundingClientRect(), y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
+		if (s.to) { const q0 = document.querySelector(s.to).getBoundingClientRect(), q = { left: q0.left - sx, right: q0.right - sx, top: q0.top, bottom: q0.bottom }, y = scrollY; r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top) + y, width: Math.max(r.right, q.right) - Math.min(r.left, q.left), height: q.bottom - r.top }; }
 		const bar = s.el === '#topbar', pad = bar ? 0 : 6, br = getComputedStyle(e).borderRadius;
 		const x = Math.max(4, r.left - pad), y = Math.max(bar ? 0 : 4, r.top - pad), w = Math.min(innerWidth - 8, r.width + pad * 2), h = r.height + pad * 2;
 		Object.assign(hole.style, { left: (bar ? r.left : x) + 'px', top: y + 'px', width: (bar ? r.width : w) + 'px', height: h + 'px', borderRadius: bar ? '0 0 18px 18px' : br && br !== '0px' ? br : '14px' });
@@ -63,7 +67,7 @@ function tourRun() {
 	card.querySelector('.tournext').onclick = () => { if (++i >= steps.length) end(); else draw(); };
 	card.querySelector('.tourskip').onclick = end;
 	addEventListener('resize', draw); addEventListener('keydown', key);
-	draw();
+	draw(); setTimeout(() => { if (!ov.dataset.out) ov.classList.remove('go'); }, 460);
 	card.querySelector('.tournext').focus({ preventScroll: true });
 }
 // 引导还没出过（马上要出）：别的介绍先等着
