@@ -87,6 +87,13 @@ for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, fals
 	ok('登录后弹确认', /允许 App 登录/.test(await p2.textContent('.mask').catch(() => '')));
 	await c2.close(); await ctx.close();
 }
+// 电脑版（7.1.1）：一样只能授权登录；电脑浏览器里确认，写明是电脑版（12/28 出过一次：脚本里名字重了，整页空白）
+for (const [w, h, dark] of [[1100, 722, false], [400, 640, true]]) {
+	const T = `（电脑版 ${w}${dark ? ' 深色' : ''}）`, ctx = await browser.newContext({ viewport: { width: w, height: h }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0 RouterPanelPC/7.1.1', colorScheme: dark ? 'dark' : 'light' }), ap = await ctx.newPage(), errs = []; ap.on('pageerror', (x) => errs.push(x.message));
+	await ap.goto(B + '/app'); await W(1200); ok('没有密码框，有「登录或注册」' + T, await ap.isVisible('#apGo') && !(await ap.isVisible('#fLogin [name=password]')));
+	await wp.goto(B + (await ap.getAttribute('#apGo', 'href')).replace(/^https?:\/\/[^/]+/, '')); await W(1200); const mt = await wp.textContent('.mask').catch(() => ''); ok('确认页写 OpenWrt AI Panel 电脑版' + T, /OpenWrt AI Panel 电脑版/.test(mt), mt);
+	if (SHOTS) await wp.screenshot({ path: `${SHOTS}/appauth-pc-ok-${w}.png` }); await wp.click('.mask [data-ok]'); await W(900); await wp.evaluate(() => document.querySelector('.mask')?.remove()); await W(3000); ok('点允许以后自己登录进去' + T, await ap.isVisible('#vDash')); ok('没有脚本报错' + T, !errs.length, errs.join('；')); await ctx.close();
+}
 ok('浏览器那边没有脚本报错', !werr.length, werr.join('；'));
 await browser.close(); server.close();
 let fail = 0;
