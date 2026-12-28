@@ -11,7 +11,7 @@ html = open(PG, encoding='utf8').read(); total = 0
 def ring(im, r, S=4):
 	x, y, w, h = r['x'], r['y'], r['w'], r['h']; p = 7; b = (x - p, y - p, x + w + p, y + h + p); ov = Image.new('RGBA', (int((b[2] - b[0] + 16) * S), int((b[3] - b[1] + 16) * S))); d = ImageDraw.Draw(ov); R = min((h + 2 * p) / 2, 16) * S
 	d.rounded_rectangle((8 * S, 8 * S, ov.width - 8 * S, ov.height - 8 * S), R, outline=(249, 71, 155, 255), width=int(4 * S)); ov = ov.resize((ov.width // S, ov.height // S), Image.LANCZOS); im.alpha_composite(ov, (max(0, int(b[0] - 8)), max(0, int(b[1] - 8))))
-for n in ['w-hero'] + ['w-%02d' % i for i in range(1, 16)]:
+for n in ['w-hero', 'w-01', 'w-02b', 'w-02d'] + ['w-%02d' % i for i in range(2, 16)]:
 	k = PICK.get(n, {}); src = k.get('from', n); im = Image.open(os.path.join(D, src + '.png')).convert('RGBA'); m = M.get(src, {}); rs = m.get('rings', []) if k.get('ring', True) else []
 	for r in rs: ring(im, r)
 	if 'crop' in k: im = im.crop(k['crop'])
