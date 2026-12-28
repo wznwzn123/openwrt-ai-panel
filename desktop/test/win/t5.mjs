@@ -28,6 +28,7 @@ await slide('56-推进来', w.x + box.x + 120, w.y + 38 + box.y + 25); ok('推�
 /* —— 关机：不问、不拦，位置记下来 —— */
 await win('place', w.h, 60, 50, 1000, 700); await W(700); const q = await win('send', w.h, 0x11, 0, 0); ok('系统问能不能关机：能', q === 'ok 1', q); ok('别的程序不让关机时：还在', !pc.exited && !!(await pc.main())); await win('send', w.h, 0x16, 1, 0); await W(2500); ok('真的关机：自己退出', pc.exited); ok('位置记下来了', (() => { const x = JSON.parse(fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')).bounds; return x && x[0] === 60 && x[1] === 50; })(), fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')); await pc.kill();
 /* —— 刚打开 —— */
+{ const f = path.join(DATA, 'settings.json'), x = JSON.parse(fs.readFileSync(f, 'utf8')); delete x.close; fs.writeFileSync(f, JSON.stringify(x)); } // 上面为了收到托盘改过「关闭窗口时」，后面要看它问一次
 { const { spawn } = await import('child_process'); const { EXE } = await import('./kit.mjs'); const p = spawn(EXE, [], { detached: true, stdio: 'ignore' }); p.unref(); const t = await win('burst', path.join(OUT, '58-刚打开'), 40, 0, 0, 1200, 800); console.log('  刚打开', t); await W(2500); pc = new Pc(); pc.p = p; await pc.link(); h = await pc.home(); }
 /* —— 深色 —— */
 await win('theme', 'dark'); await W(1200); await h.emulateMedia({ colorScheme: null }).catch(() => {}); w = await pc.main(); await W(500); await shot('60-深色-第一页', w); await h.click('[data-a=set]'); await W(700); await shot('61-深色-设置', w); await h.keyboard.press('Escape'); await W(500); await click(w.x + w.w - 23, w.y + 19); await W(1000); await shot('62-深色-关闭窗口', w); await win('key', '{ESC}'); await W(500);
