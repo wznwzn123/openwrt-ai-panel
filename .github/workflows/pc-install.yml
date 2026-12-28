@@ -29,7 +29,7 @@ jobs:
     needs: pack
     strategy:
       fail-fast: false
-      matrix: { os: [windows-2022, windows-2025, windows-11-arm] }
+      matrix: { os: [windows-11-arm] }   # 2022、2025 在 12/28 19:56 已经全过，平时写 [windows-2022, windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     defaults:
@@ -46,16 +46,34 @@ jobs:
           dotnet build win/win.csproj -c Release -v q 2>&1 | Select-Object -Last 3 | Tee-Object -Append shots\0.txt
           $p = [System.Diagnostics.Process]::new(); $p.StartInfo.FileName = (Resolve-Path win\bin\Release\net472\win.exe).Path; $p.StartInfo.RedirectStandardInput = $p.StartInfo.RedirectStandardOutput = $true; $p.StartInfo.UseShellExecute = $false; [void]$p.Start()
           foreach ($c in "wins`t0", "shot`t$((Resolve-Path shots).Path)\0.png", "res`t1440`t900") { $p.StandardInput.WriteLine($c); $r = $p.StandardOutput.ReadLineAsync(); $o = if ($r.Wait(20000)) { "$(Get-Date -Format HH:mm:ss) $($c.Split("`t")[0]) $($r.Result)" } else { "$(Get-Date -Format HH:mm:ss) $c 20 秒没回" }; $o | Tee-Object -Append shots\0.txt }; $p.Kill()
-      - name: 搭环境、跑
-        timeout-minutes: 26
-        env: { PC_T: 7 }
-        run: |
-          Copy-Item upd\7.2.0.exe ..\out\OpenWrt-AI-Panel-Setup.exe
-          .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }
-          Set-Content win\run.txt "t3`nt4`nt12"; node win\run.mjs; exit $LASTEXITCODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
-        with: { name: 'shots-${{ matrix.os }}', path: desktop/test/shots, retention-days: 1 }
+        with: { name: 'shots-${{ matrix.os }}-0', path: desktop/test/shots, retention-days: 1 }
+      - name: 装软件包
+        timeout-minutes: 5
+        run: Copy-Item upd\7.2.0.exe ..\out\OpenWrt-AI-Panel-Setup.exe; npm i --no-save --no-audit --no-fund playwright-core@1.56.1
+      - name: 安装、重装、卸载
+        timeout-minutes: 8
+        run: node win\t3.mjs *>&1 | Tee-Object shots\t3.txt; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}-1', path: desktop/test/shots, retention-days: 1 }
+      - name: 杀毒、双击装、看第一页
+        if: always()
+        timeout-minutes: 10
+        run: node win\t12.mjs *>&1 | Tee-Object shots\t12.txt; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}-2', path: desktop/test/shots, retention-days: 1 }
+      - name: 更新
+        if: always()
+        timeout-minutes: 10
+        run: |
+          .\win\prep.ps1; if ($LASTEXITCODE) { exit 1 }
+          node win\t4.mjs *>&1 | Tee-Object shots\t4.txt; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}-3', path: desktop/test/shots, retention-days: 1 }
   collect:
     needs: install
     if: always()
