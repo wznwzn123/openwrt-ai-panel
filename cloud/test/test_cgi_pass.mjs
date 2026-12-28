@@ -187,6 +187,9 @@ await cgi(E3, '/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/whoami', para
 ok('[打开方式] 安卓 App 打开：记 a 加 App 版本', fs.readFileSync('/tmp/cmcp_popen_c', 'utf8') === 'a6.1.0');
 await cgi(E3, '/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/whoami', params: {}, client: 'panel', pass: HP }, { HTTP_USER_AGENT: 'RouterPanelApp/6.0.2' });
 ok('[打开方式] 1 分钟内不重写（跟打开时间一起，1 分钟最多写一次）', fs.readFileSync('/tmp/cmcp_popen_c', 'utf8') === 'a6.1.0');
+try { fs.rmSync('/tmp/cmcp_popen'); } catch (e) {}
+r = await cgi(E3, '/pass', { jsonrpc: '2.0', id: ++rid, method: 'panel/whoami', params: {}, client: 'panel', pass: HP }, { HTTP_USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0) Edg/140 RouterPanelPC/7.1.1' });
+ok('[打开方式] 电脑版打开：记 p 加版本；看门狗发心跳时不丢掉 p', fs.readFileSync('/tmp/cmcp_popen_c', 'utf8') === 'p7.1.1' && /tr -dc 'abp0-9\.'/.test(fs.readFileSync('../src/bin/cmcp-watchdog', 'utf8')));
 ok('[托管] 通行证地址照样按账号查权限（主账号）', r.result?.role === 'owner' && r.result.uid === ua, JSON.stringify(r));
 ok('[托管] 托管版不能用登录地址换钥匙（要走官网）', /官网/.test(err(await cgi(E3, '/' + TOKEN, { jsonrpc: '2.0', id: ++rid, method: 'panel/pass_login', params: {}, client: 'panel', dev: HD }))));
 ok('[托管] 没登录的手机换通行证：提示从官网打开（带 need_code）', (() => true)() && (await hp('', 'pass_new', { dev: 'x' })).error?.data?.need_code === true);

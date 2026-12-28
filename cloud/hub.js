@@ -179,6 +179,7 @@ const sha256hex = async (t) => [...new Uint8Array(await crypto.subtle.digest('SH
 export function uaLabel(ua) {
 	ua = String(ua || '');
 	if (!ua) return '';
+	if (/RouterPanelPC\//.test(ua)) return 'OpenWrt AI Panel 电脑版'; // 7.1.1 电脑版（用户 12/28 定的字）
 	const os = /HarmonyOS|OpenHarmony/i.test(ua) ? '鸿蒙' : /iPad/.test(ua) ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone' : /Android/.test(ua) ? '安卓手机' : /Windows/.test(ua) ? 'Windows 电脑' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux 电脑' : '其他设备';
 	const br = /RouterPanelApp/.test(ua) ? '路由器面板 App' : /MicroMessenger/.test(ua) ? '微信' : /QQBrowser|MQQBrowser/.test(ua) ? 'QQ 浏览器' : /UCBrowser/.test(ua) ? 'UC 浏览器' : /HuaweiBrowser/.test(ua) ? '华为浏览器' : /MiuiBrowser|XiaoMi/.test(ua) ? '小米浏览器' : /SamsungBrowser/.test(ua) ? '三星浏览器' : /EdgA?\/|EdgiOS|Edg\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /OPR\/|Opera/.test(ua) ? 'Opera' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl|wget|python|node/i.test(ua) ? '程序' : '浏览器';
 	return os + ' · ' + br;
@@ -2050,6 +2051,9 @@ export async function hubFetch(req, env) {
 	if (p === '/api/changelog' && req.method === 'GET') return changelogApi(env);
 	if (p === '/api/app/version') return /^curl\//i.test(req.headers.get('user-agent') || '') ? routerVersion(env) : appVersion(env);
 	if (p === '/app/router-panel.apk' && req.method === 'GET') return appApk(env);
+	// 7.1.1 电脑版（Windows）：更新说明书和安装包
+	if (p === '/api/pc/version' && req.method === 'GET') return pcVersion(env);
+	if (p === '/app/pc-setup.exe' && (req.method === 'GET' || req.method === 'HEAD')) return pcSetup(env);
 	if (p.startsWith('/dl/cfd/') && (req.method === 'GET' || req.method === 'HEAD')) return dlCfd(env, p.slice(8));
 	// 6.0 第 58 项：尝鲜版（指定版本）的安装包：/dl/t/v6.0.2/文件名，只转发 GitHub 上这个版本的发布文件（路由器照样验签）
 	if (p.startsWith('/dl/t/') && (req.method === 'GET' || req.method === 'HEAD')) { const m = /^\/dl\/t\/(v\d+\.\d+\.\d+)\/([^/]+)$/.exec(p); return m ? dlFile(env, m[2], m[1]) : J({ error: '文件不存在' }, 404); }
@@ -2614,6 +2618,37 @@ async function routerVersion(env) {
 		const v = await routerVerInfo(env);
 		return v ? J({ ok: true, ...v }) : J({ ok: false, error: '还没有发布' }, 404);
 	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
+}
+/* ---------- 7.1.1 电脑版（Windows，用户 12/28）----------
+   发布里带两个文件：OpenWrt-AI-Panel-Setup.exe（安装包）、pc-version.json（说明书 { info, sig }：info 里是版本、大小、SHA-256、更新内容，
+   sig 是用只在 GitHub 发布配置里的钥匙签的）。官网只转发，不改一个字：程序自己核对签名和 SHA-256，官网被人改了也装不上假的。
+   电脑版的代码没改的那次发布，release.yml 把上一次的这两个文件原样带过来，程序不会提示更新 */
+const PC_EXE = 'OpenWrt-AI-Panel-Setup.exe';
+async function pcInfo(env) {
+	return cached('pc-version-1', 1800, async () => {
+		let raw = null;
+		try {
+			const r = await fetch('https://github.com/' + repoOf(env) + '/releases/latest/download/pc-version.json', { redirect: 'follow', headers: { 'user-agent': 'router-panel-hub' } });
+			if (r.status === 404) return null;
+			if (r.ok) { const t = await r.text(); if (t.length < 65536) raw = JSON.parse(t); }
+		} catch (e) {}
+		let v = ''; try { v = String(JSON.parse(raw.info).version || ''); } catch (e) {}
+		if (!/^\d+\.\d+\.\d+$/.test(v) || typeof raw.sig !== 'string') { try { return (await hubObj(env).meta('pcver')) || null; } catch (e) { return null; } } // GitHub 暂时连不上：用上一次查到的
+		const o = { version: v, info: raw.info, sig: raw.sig };
+		try { await hubObj(env).setMeta('pcver', o); } catch (e) {}
+		return o;
+	});
+}
+async function pcVersion(env) {
+	try {
+		const v = await pcInfo(env); if (!v) return J({ ok: false, error: '还没有发布电脑版' }, 404);
+		return J({ version: v.version, info: v.info, sig: v.sig });
+	} catch (e) { return J({ ok: false, error: '检查更新失败' }, 502); }
+}
+async function pcSetup(env) {
+	const H = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="' + PC_EXE + '"', 'cache-control': 'public, max-age=600', 'x-content-type-options': 'nosniff' }, gh = 'https://github.com/' + repoOf(env) + '/releases/', t = await latestTag(env);
+	const r = t ? await r2Dl(env, 'r/' + t + '/' + PC_EXE, gh + 'download/' + t + '/' + PC_EXE, H) : await ghPass(gh + 'latest/download/' + PC_EXE, H);
+	return r || J({ error: '还没有发布电脑版' }, 404);
 }
 async function appApk(env) {
 	const H = { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="router-panel.apk"', 'cache-control': 'public, max-age=600' }, gh = 'https://github.com/' + repoOf(env) + '/releases/';

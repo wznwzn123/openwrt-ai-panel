@@ -5,7 +5,8 @@
 import { BAN_MSG } from './ban.js';
 const CODE_RE = /^[a-z2-9]{8}$/, KEY_RE = /^[a-z2-9]{24}$/, TTL = 600e3;
 // App 6.0 起（UA 里带 RouterPanelApp/版本）不让输密码
-export const appStrict = (ua) => { const m = /RouterPanelApp\/(\d+)\./.exec(ua || ''); return !!m && +m[1] >= 6; };
+// 电脑版（7.1.1，UA 里带 RouterPanelPC/版本）从第一版起就不让输
+export const appStrict = (ua) => { if (/RouterPanelPC\/\d/.test(ua || '')) return true; const m = /RouterPanelApp\/(\d+)\./.exec(ua || ''); return !!m && +m[1] >= 6; };
 
 export function installAppAuth(Hub, { rnd, safeEq }) {
 	Object.assign(Hub.prototype, {

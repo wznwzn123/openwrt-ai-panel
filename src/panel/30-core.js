@@ -127,7 +127,7 @@ async function rpcFetch(url, body, signal) {
 	return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body, signal, cache: 'no-store' });
 }
 /* ---------- 12/06 App 在家直连（用户 00:2x 弹窗：只读的走家里、先核对路由器、不显示、不加开关）----------
- * 面板开在专属网址（https，走隧道）。在安卓 App 里、手机连着家里 Wi-Fi 时，只读名单里的请求交给 App（RPLan 通道），
+ * 面板开在专属网址（https，走隧道）。在安卓 App 里、手机连着家里 Wi-Fi 时（7.1.1 起电脑版连着家里网络时也一样），只读名单里的请求交给 App（RPLan 通道），
  * 由 App 直接发到家里地址（http://路由器:906/cgi-bin/mcp/pass），少走一趟隧道。
  *   1. 经隧道问路由器要家里地址、一张家里通行证（只认家里局域网来的、只能读名单里的，路由器把关），和 sha256(路由器的密钥:n)
  *   2. App 问家里地址同一个 n（panel/lan_hi），对得上才是这台路由器（别人家同网段的、冒充的算不出来）
@@ -137,7 +137,7 @@ async function rpcFetch(url, body, signal) {
 const LAN_RD = new Set(['whoami', 'remote_flags', 'jobs', 'svc_info', 'edition_state', 'home_stats', 'live', 'overview', 'black_state', 'pause_list', 'dev_own', 'rl_get', 'hot_checks', 'wd', 'groups', 'connections', 'node_check', 'devices', 'netcheck', 'core_ps', 'dev_live'].map((m) => 'panel/' + m));
 // st：0 没在用（at 上次核对的时间）、2 能用、3 这台路由器不支持（这次打开不再试）；busy == gen 表示正在核对（换一张家里通行证时照旧用旧的）
 const LN = { st: 0, at: 0, ok: 0, gen: 0, busy: -1, ip: '', port: 0, lp: '', exp: 0, q: new Map(), id: 0, t: 0 };
-const lanBridge = () => { try { return IN_APP && location.protocol === 'https:' && !LAN_HOME && !!window.RPLan && typeof window.RPLan.postMessage === 'function'; } catch (e) { return false; } };
+const lanBridge = () => { try { return (IN_APP || IN_PC) && location.protocol === 'https:' && !LAN_HOME && !!window.RPLan && typeof window.RPLan.postMessage === 'function'; } catch (e) { return false; } };
 function lanReset(again) { LN.gen++; if (LN.st !== 3) LN.st = 0; LN.lp = ''; LN.exp = 0; if (again) LN.at = 0; }
 // App 原生通道：发一个请求到家里地址，回 { st: HTTP 状态（连不上是 0）, body }
 // path 是 'wifi' 时只问手机现在连没连着 Wi-Fi（或有线），回 { wifi }
@@ -206,7 +206,7 @@ async function lanPost(bodyObj, timeoutMs) {
 const PS = { pass: '', exp: 0, p: null, lkp: null };
 // 12/02 用户弹窗「两样都做」：安卓 App 里 1 小时内重开 App 沿用上次的通行证（App 每次重开会话存储都是空的，要多来回一趟）。
 // 开了面板锁、托管版家里地址只放这次打开的（rp_once）不沿用。手机钥匙 rp_dev 本来就长期存在手机上，多存一张 1 小时的通行证不多暴露什么
-const passKeep = () => { try { return /RouterPanelApp\//.test(navigator.userAgent) && sessionStorage.getItem('rp_once') !== '1' && !(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
+const passKeep = () => { try { return /RouterPanel(App|PC)\//.test(navigator.userAgent) && sessionStorage.getItem('rp_once') !== '1' && !(JSON.parse(localStorage.getItem('rp_lock') || 'null') || {}).on; } catch (e) { return false; } };
 try {
 	let o = JSON.parse(sessionStorage.getItem('rp_pass') || 'null');
 	if (!o) { o = passKeep() ? JSON.parse(localStorage.getItem('rp_pass_app') || 'null') : null; if (!passKeep()) localStorage.removeItem('rp_pass_app'); }
@@ -372,7 +372,7 @@ function localOut() {
 		<div class="btngrid" style="margin:14px 0 0"><button class="btn" data-v="close">知道了</button><button class="btn primary" data-v="go">切换到 AI 版</button></div>`, null, { compact: true }).then((v) => {
 		if (v !== 'go') return;
 		const u = hub + '/app?ed=' + sub;
-		if (IN_APP) location.href = u; else window.open(u, '_blank', 'noopener');
+		if (IN_APP || IN_PC) location.href = u; else window.open(u, '_blank', 'noopener');
 	});
 }
 // 面板脚本出错（5.0）：经路由器转给开发者（只带错误本身、手机型号和屏幕大小）；同一条只报一次，一次打开最多报 3 条
@@ -465,7 +465,7 @@ $('toast').onclick = toastHide;
    每打开一页、一个弹窗、侧边栏，就在浏览器历史里记一步；按返回时先关弹窗 / 侧边栏，再回上一页；
    有没保存的修改先问。只有用户点出来的才记（浏览器不认没点过的历史，乱记会让返回直接退出）。 */
 const HS = { skip: 0, pend: null, id: 0, ready: false, cur: {} };
-const ANDROID = /Android/i.test(navigator.userAgent), IN_APP = /RouterPanelApp\//.test(navigator.userAgent);
+const ANDROID = /Android/i.test(navigator.userAgent), IN_APP = /RouterPanelApp\//.test(navigator.userAgent), IN_PC = /RouterPanelPC\//.test(navigator.userAgent); // IN_PC：Windows 电脑版（7.1.1）
 const hsS = () => { try { return history.state && history.state.cmcp ? history.state : {}; } catch (e) { return {}; } };
 const hsAct = () => !navigator.userActivation || navigator.userActivation.isActive;
 function hsSet(st, push) { st = Object.assign({ cmcp: 1 }, st); try { history[push ? 'pushState' : 'replaceState'](st, ''); HS.cur = st; } catch (e) {} }

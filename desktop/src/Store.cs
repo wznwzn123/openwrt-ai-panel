@@ -16,7 +16,7 @@ namespace RouterPanel {
 		public static bool Is(object o, string k) => o is Dictionary<string, object> d && d.TryGetValue(k, out var v) && v is bool b && b;
 	}
 
-	sealed class Router { public string Url, Name; public long At; }
+	sealed class Router { public string Url, Name, Key = ""; public long At; } // Key：只能看网速的钥匙（托盘图标用），"-" 是被移除过、不再要
 
 	sealed class Store {
 		static readonly byte[] Salt = Encoding.UTF8.GetBytes("OpenWrt AI Panel routers v1");
@@ -37,13 +37,19 @@ namespace RouterPanel {
 				var u = Rules.Parse(Json.Str(x, "url")); if (u == null || !(u.Scheme == "https" || Rules.LanUrl(u)) || u.AbsolutePath != "/panel/" || u.Query != "" || u.Fragment != "") continue;
 				var url = Rules.Origin(u) + "/panel/"; if (o.Any(r => r.Url == url)) continue;
 				var n = Json.Str(x, "name").Trim(); if (n.Length > 40) n = n.Substring(0, 40);
-				o.Add(new Router { Url = url, Name = n == "" ? u.Host : n, At = Json.Num(x, "at") });
+				var k = Json.Str(x, "k"); o.Add(new Router { Url = url, Name = n == "" ? u.Host : n, At = Json.Num(x, "at"), Key = KeyOk(k) || k == "-" ? k : "" });
 				if (o.Count >= 50) break;
 			}
 			return o;
 		}
 		public string RoutersJson() => Json.To(list.Select(r => new Dictionary<string, object> { ["url"] = r.Url, ["name"] = r.Name, ["at"] = r.At }).ToArray());
-		public void SetRouters(string json) { list = Clean(json); SaveRouters(); }
+		static bool KeyOk(string k) => System.Text.RegularExpressions.Regex.IsMatch(k, "^[a-z0-9]{8}\\.[a-z0-9]{32}$");
+		// 第一页存回来的没有钥匙（不给它），照网址把原来的接上
+		public void SetRouters(string json) { var old = list; list = Clean(json); foreach (var r in list) r.Key = old.FirstOrDefault(x => x.Url == r.Url)?.Key ?? ""; SaveRouters(); }
+		public string KeyOf(string url) => list.FirstOrDefault(r => r.Url == url)?.Key ?? "";
+		public void SetKey(string url, string k) { var r = list.FirstOrDefault(x => x.Url == url); if (r == null || !(KeyOk(k) || k == "-")) return; r.Key = k; SaveRouters(); }
+		// 官网上的名字：只换掉还写着网址的，自己改过名的不动
+		public bool Named(string url, string n) { n = (n ?? "").Trim(); if (n.Length > 40) n = n.Substring(0, 40); var r = list.FirstOrDefault(x => x.Url == url); if (n == "" || r == null || r.Name != new Uri(url).Host) return false; r.Name = n; SaveRouters(); return true; }
 		// 打开过的面板记进列表；已经有的只更新时间
 		public void Remember(string key) {
 			var r = list.FirstOrDefault(x => x.Url == key);
@@ -51,7 +57,7 @@ namespace RouterPanel {
 			SaveRouters();
 		}
 		public string NameOf(string url) { var u = Rules.Parse(url); return u == null ? null : list.FirstOrDefault(r => r.Url == Rules.Origin(u) + "/panel/")?.Name; }
-		void SaveRouters() => Write("routers.dat", ProtectedData.Protect(Encoding.UTF8.GetBytes(RoutersJson()), Salt, DataProtectionScope.CurrentUser));
+		void SaveRouters() => Write("routers.dat", ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.To(list.Select(r => new Dictionary<string, object> { ["url"] = r.Url, ["name"] = r.Name, ["at"] = r.At, ["k"] = r.Key }).ToArray())), Salt, DataProtectionScope.CurrentUser));
 
 		/* ---------- 设置 ---------- */
 		public string Close = "";            // 关闭窗口时：tray 最小化到托盘，exit 退出程序，空的是还没问过

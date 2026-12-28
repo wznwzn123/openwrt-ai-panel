@@ -14,7 +14,7 @@ namespace RouterPanel {
 	sealed class MainForm : FrameForm {
 		public readonly ApplicationContext Context = new ApplicationContext();
 		readonly Store store; readonly Rules rules; readonly NotifyIcon tray; readonly Icon icon;
-		readonly BarBtn back, list, reload, pill; readonly Updater upd = new Updater(); bool updFailed;
+		readonly BarBtn back, list, reload, pill; readonly Updater upd = new Updater(); bool updFailed; readonly Speed speed; int netN; DateTime awayAt; readonly Dictionary<string, string> names = new Dictionary<string, string>(); // 官网刚说过的名字，面板打开、记进列表以后用
 		WebView2 home, site; Task<WebView2> siteTask; bool homeReady, siteOn, plain = true, quitting, started; readonly List<object> wait = new List<object>();
 		readonly HashSet<string> temps = new HashSet<string>(); // 「已发现家里的路由器」点开的：只是打开，不记到列表里（用户 12/01）
 		readonly Dictionary<ulong, string> navs = new Dictionary<ulong, string>(); ulong nav; string failed; DateTime dlAt; bool told522;
@@ -24,7 +24,8 @@ namespace RouterPanel {
 			store = s; updFailed = failed; if (!failed) Later(20000, () => { if (upd.New == null) Task.Run((Action)upd.Clean); }); /* 刚更新完：安装程序还没退，等一会儿再删 */ rules = new Rules(App.Hub, () => store.Routers.Select(r => r.Url)); icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); Icon = icon; Logo = App.Ico("moon.ico", S(18)).ToBitmap(); big = App.Ico("app.ico", 256).ToBitmap(); // 小的地方用月亮，大的用人物图（用户 12/28）
 			back = new BarBtn { Icon = Ic.Back, Tip = "返回", Click = Back, On = false }; list = new BarBtn { Icon = Ic.List, Tip = "路由器列表", Click = ShowHome, On = false }; reload = new BarBtn { Icon = Ic.Refresh, Tip = "刷新", Click = Reload, On = false };
 			pill = new BarBtn { Text = "更新", Tip = "", Click = ShowUpdate, On = false }; Btns.InsertRange(0, new[] { back, list, reload, pill }); SetTitle(App.Name, true); MinimumSize = new Size(400, 560);
-			tray = new NotifyIcon { Icon = App.Ico("moon.ico", SystemInformation.SmallIconSize.Width), Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
+			tray = new NotifyIcon { Icon = App.Ico("moon.ico", SystemInformation.SmallIconSize.Width), Text = App.Name, Visible = true, ContextMenuStrip = TrayMenu.Make(this) }; tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); }; speed = new Speed(tray, store);
+			System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (o, e) => { try { BeginInvoke((Action)NetChanged); } catch { } };
 			barPoll.Tick += (o, e) => PollBar(); idle.Tick += async (o, e) => { idle.Stop(); foreach (var v in new[] { home, site }) try { if (v?.CoreWebView2 != null && !Visible) await v.CoreWebView2.TrySuspendAsync(); } catch { } };
 			splash.Set(1); fade.Tick += (o, e) => { splash.Step(); Invalidate(); if (splash.V == splash.To) { fade.Stop(); Shown_(); } };
 			slide.Tick += (o, e) => { pos.Step(); Place(); if (pos.V == pos.To) { slide.Stop(); Settle(); } };
@@ -37,7 +38,7 @@ namespace RouterPanel {
 			if (quitting) return; idle.Stop();
 			if (!started) { started = true; RestoreBounds_(); Init().Forget(); }
 			if (!Visible) Show(); if (Win32.IsIconic(Handle)) Win32.ShowWindow(Handle, 9);
-			Win32.SetForegroundWindow(Handle); Activate(); barPoll.Start(); FocusWeb();
+			Win32.SetForegroundWindow(Handle); Activate(); barPoll.Start(); FocusWeb(); if (awayAt != default(DateTime) && (DateTime.UtcNow - awayAt).TotalMinutes > 1) NetChanged(); awayAt = default(DateTime);
 		}
 		void RestoreBounds_() {
 			var wa = Screen.FromPoint(Cursor.Position).WorkingArea; int w = Math.Min(S(1100), wa.Width - S(40)), h = Math.Min(S(760), wa.Height - S(40)); var r = new Rectangle(wa.X + (wa.Width - w) / 2, wa.Y + (wa.Height - h) / 2, w, h); bool max = false;
@@ -49,7 +50,7 @@ namespace RouterPanel {
 			store.Max = p.showCmd == 3 || (p.showCmd == 2 && (p.flags & 2) != 0); var wa = Screen.FromHandle(Handle); int dx = wa.WorkingArea.X - wa.Bounds.X, dy = wa.WorkingArea.Y - wa.Bounds.Y; // 系统给的位置不算顶上、左边的任务栏
 			store.Bounds = new[] { p.normal.L + dx, p.normal.T + dy, p.normal.R - p.normal.L, p.normal.B - p.normal.T }; store.SaveSet();
 		}
-		void ToTray() { SaveBounds(); barPoll.Stop(); Hide(); idle.Start(); }
+		void ToTray() { SaveBounds(); barPoll.Stop(); Hide(); idle.Start(); awayAt = DateTime.UtcNow; }
 		public void Quit() { if (quitting) return; quitting = true; SaveBounds(); tray.Visible = false; Close(); tray.Dispose(); Context.ExitThread(); }
 		protected override void OnFormClosing(FormClosingEventArgs e) {
 			if (!quitting && e.CloseReason == CloseReason.UserClosing) {
@@ -76,7 +77,7 @@ namespace RouterPanel {
 				Web.SetupHome(home, State, OnHome, u => Go_(u)); home.CoreWebView2.ProcessFailed += Crashed; home.CoreWebView2.Navigate(Rules.HomeUrl); return;
 			} catch (WebView2RuntimeNotFoundException) { home?.Dispose(); home = null; Web.Reset(); if (!await Runtime.Fix(this)) { Quit(); return; } }
 			catch (Exception e) { // 上一次的网页程序还没退干净（刚退出又打开、刚崩过）：等一等再来，不要一直停在图标上
-				Log.Write("第一页打不开", e); if (home != null) { Controls.Remove(home); home.Dispose(); home = null; } Web.Reset(); if (quitting) return; await Task.Delay(400 + 400 * Math.Min(n, 9)); if (quitting) return; if (n % 10 == 3) await Task.Run((Action)Web.Free);
+				Log.Write("第一页打不开", e); if (home != null) { Controls.Remove(home); home.Dispose(); home = null; } Web.Reset(); if (quitting) return; await Task.Delay(400 + 400 * Math.Min(n, 9)); if (quitting) return; if (n % 3 == 0 && n > 0) await Task.Run((Action)Web.Free); // 头 2 秒多先等它自己存完退出，不急着关
 				if (n % 10 == 9 && CardDialog.Ask(this, "启动失败", "请稍后重试", ("退出程序", "exit", false), ("重试", "again", true)) != "again") { Quit(); return; }
 			}
 		}
@@ -126,7 +127,7 @@ namespace RouterPanel {
 		async Task<WebView2> EnsureSite() { var t = siteTask ?? (siteTask = MakeSite()); try { return await t; } catch { if (siteTask == t) { siteTask = null; if (site != null && site.CoreWebView2 == null) { Controls.Remove(site); site.Dispose(); site = null; } } throw; } }
 		async Task<WebView2> MakeSite() {
 			var env = await Web.Env(); var v = NewView(); v.Visible = false; Controls.Add(v); site = v; v.SendToBack(); await v.EnsureCoreWebView2Async(env); var w = v.CoreWebView2;
-			Web.SetupSite(v, rules, ShowHome, Popup, null); w.ProcessFailed += Crashed;
+			Web.SetupSite(v, rules, ShowHome, Popup, null, Said); w.ProcessFailed += Crashed;
 			w.NavigationStarting += (o, e) => { if (e.Cancel) return; nav = e.NavigationId; navs[nav] = e.Uri; if (!e.IsRedirected) told522 = false; };
 			w.NavigationCompleted += Done; w.DownloadStarting += (o, e) => dlAt = DateTime.UtcNow;
 			w.SourceChanged += (o, e) => Titles(); w.HistoryChanged += (o, e) => Titles();
@@ -154,7 +155,7 @@ namespace RouterPanel {
 			navs.TryGetValue(e.NavigationId, out var url); navs.Remove(e.NavigationId); if (navs.Count > 50) navs.Clear(); if (url == null || url == "about:blank") return;
 			int st = 0; try { st = e.HttpStatusCode; } catch { }
 			if (e.IsSuccess || (st >= 200 && st < 500)) {
-				var k = rules.PanelKey(url); if (k != null && e.IsSuccess && !temps.Contains(k)) { bool had = store.Routers.Any(r => r.Url == k); store.Remember(k); if (!had) Titles(); Tell(new { routers = store.RoutersJson() }); }
+				var k = rules.PanelKey(url); if (k != null && e.IsSuccess && !temps.Contains(k)) { bool had = store.Routers.Any(r => r.Url == k); store.Remember(k); if (names.TryGetValue(k, out var nm) && store.Named(k, nm)) had = false; if (!had) Titles(); Tell(new { routers = store.RoutersJson() }); if (store.KeyOf(k) == "") Later(6000, () => { if (rules.PanelKey(site?.Source?.ToString()) == k) Js("window.rpTray && rpTray()"); }); }
 				PollBar(); return;
 			}
 			Log.Write($"没打开 {e.WebErrorStatus} {st} 最后一次 {e.NavigationId == nav} 在面板 {siteOn}"); if (!siteOn || e.NavigationId != nav) return; // 人已经回第一页了，或者又点开了别的：上一次没打开不用说（12/28 机器忙时来回点抓到的）
@@ -166,6 +167,11 @@ namespace RouterPanel {
 			if (failed == url) return; failed = url; var k = rules.PanelKey(url); var name = SiteTitle(url); ShowHome();
 			if (lan && k != null) Tell(M("lanfail", ("url", k))); else Tell(M("fail", ("url", k ?? url), ("name", name)));
 		}
+		// 网页交给程序的话：官网说这台叫什么；面板交来只能看网速的钥匙
+		void Said(string op, string key, string val) { if (op == "name") names[key] = val; else if (op == "widget") store.SetKey(key, val); }
+		void Js(string code) { try { site?.CoreWebView2?.ExecuteScriptAsync(code).Forget(); } catch { } }
+		// 换了网络、收起来 1 分钟以上又打开：叫面板重新核对能不能直接连
+		void NetChanged() { int n = ++netN; Later(1500, () => { if (n == netN) Js("window.rpNet && rpNet()"); }); }
 		void Back() { if (!siteOn) return; var w = site.CoreWebView2; if (w.CanGoBack) w.GoBack(); else ShowHome(); }
 		void Reload() { if (siteOn) site.CoreWebView2.Reload(); }
 		async Task<CoreWebView2> Popup(string url) { var p = new PopupForm(rules, () => { ShowList(); }, icon, this); await p.Init(); return p.Core; }

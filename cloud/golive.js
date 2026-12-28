@@ -5,7 +5,7 @@
 export const GO = { at: Date.parse('2027-01-01T00:00:00+08:00'), ver: '7.1.1' };
 export const isLive = (t = Date.now()) => t >= GO.at;
 // 跟新版本有关的缓存：不能跨过零点；零点后 1 小时里读到的还是旧版本，就只留几秒，马上再读
-const KEYS = /^(?:router-version|app-version-2|changelog-1|vlist-1|hot-list|clog-hot-|hot-fb-|hot-nx-)/;
+const KEYS = /^(?:router-version|app-version-2|pc-version-1|changelog-1|vlist-1|hot-list|clog-hot-|hot-fb-|hot-nx-)/;
 export function goTtl(key, ttl, v, t = Date.now()) {
 	if (!GO.at || !KEYS.test(key)) return ttl;
 	if (t < GO.at) return Math.min(ttl, Math.floor((GO.at - t) / 1000));

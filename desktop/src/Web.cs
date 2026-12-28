@@ -71,10 +71,19 @@ namespace RouterPanel {
 		}
 
 		/* ---------- 面板、官网、小窗口 ---------- */
-		public static void SetupSite(WebView2 v, Rules rules, Action goHome, Func<string, Task<CoreWebView2>> popup, Action emptied) {
-			Common(v); var w = v.CoreWebView2; var s = w.Settings; s.IsWebMessageEnabled = false; string ua = s.UserAgent + " RouterPanelPC/" + App.Version; s.UserAgent = ua;
+		// said：网页交给程序的话；lan：在家直接连路由器，只有主窗口开
+		public static void SetupSite(WebView2 v, Rules rules, Action goHome, Func<string, Task<CoreWebView2>> popup, Action emptied, Action<string, string, string> said = null) {
+			Common(v); var w = v.CoreWebView2; var s = w.Settings; s.IsWebMessageEnabled = said != null; string ua = s.UserAgent + " RouterPanelPC/" + App.Version; s.UserAgent = ua;
+			if (said != null) {
+				w.AddScriptToExecuteOnDocumentCreatedAsync(Lan.Js).Forget();
+				w.WebMessageReceived += async (o, e) => { // 只认面板的专属网址（主页面，里面嵌的网页到不了这里）
+					var f = Rules.Parse(e.Source); if (f == null || f.Scheme != "https" || rules.PanelKey(e.Source) == null) return; string m = null; try { m = Json.Str(Json.From(e.WebMessageAsJson), "lan"); } catch { } if (string.IsNullOrEmpty(m)) return;
+					var r = await Lan.Ask(m, ua); if (r != null) try { if (Rules.Parse(w.Source) is Uri n && Rules.Origin(n) == Rules.Origin(f)) w.PostWebMessageAsJson(Json.To(new Dictionary<string, object> { ["lan"] = r })); } catch { }
+				};
+			}
 			bool any = false; // 这个窗口里打开过东西没有
 			w.NavigationStarting += (o, e) => {
+				var y = rules.Said(w.Source, e.Uri); if (y != null) { e.Cancel = true; if (y.Value.op != "") said?.Invoke(y.Value.op, y.Value.key, y.Value.val); return; }
 				var g = rules.Nav(e.Uri); if (g == Go.Inside) { if (e.Uri != "about:blank") any = true; s.UserAgent = ua; Try(() => e.RequestHeaders.SetHeader("User-Agent", ua)); return; } // 新开的小窗口第一次会用回浏览器自己的标识，这里再写一次
 				e.Cancel = true; if (g == Go.Home) goHome(); else if (g == Go.Browser) App.Browser(e.Uri);
 				if (!any) emptied?.Invoke();

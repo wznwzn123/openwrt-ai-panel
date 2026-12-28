@@ -190,7 +190,7 @@ function lgBackground() {
 
 /* ---------- 托管版：输登录码 ---------- */
 function loginDevName() {
-	const u = navigator.userAgent || '';
+	const u = navigator.userAgent || ''; if (IN_PC) return 'OpenWrt AI Panel 电脑版';
 	let os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? '安卓手机' : /Windows/.test(u) ? 'Windows 电脑' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux 电脑' : '设备';
 	const m = /Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(u);
 	if (m && !/^(K|wv)$/.test(m[1].trim())) os += ' ' + m[1].trim();

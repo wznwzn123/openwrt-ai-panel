@@ -111,8 +111,9 @@ function handle(msg) {
 			if (!st || time() - st.mtime >= 60) {
 				writefile(pf, '' + time());
 				// 6.1 后台「大家怎么打开面板」（#125，用户 11/30 18:1x「两个都加」）：安卓 App（带版本）还是浏览器，只记这一个字，跟着心跳报
-				let am = match(getenv('HTTP_USER_AGENT') || '', /RouterPanelApp\/([0-9][0-9.]{0,11})/);
-				writefile(pf + '_c', am ? 'a' + am[1] : 'b');
+				// 电脑版（7.1.1）记 p 加版本
+				let ua = getenv('HTTP_USER_AGENT') || '', am = match(ua, /RouterPanelApp\/([0-9][0-9.]{0,11})/), pm = am ? null : match(ua, /RouterPanelPC\/([0-9][0-9.]{0,11})/);
+				writefile(pf + '_c', am ? 'a' + am[1] : pm ? 'p' + pm[1] : 'b');
 			}
 		} catch (e) {}
 	}

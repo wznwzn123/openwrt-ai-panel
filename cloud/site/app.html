@@ -621,7 +621,7 @@ async function api(path, body) {
 }
 const pair = new URLSearchParams(location.search).get('pair') || '';
 // 6.0 第 71 项：App 6.0 起只能授权登录；浏览器里带 ?ok=编号 打开的，是在确认 App 登录
-const APP6 = /RouterPanelApp\/([6-9]|\d\d)\./.test(navigator.userAgent);
+const PC = /RouterPanelPC\/\d/.test(navigator.userAgent), APP6 = PC || /RouterPanelApp\/([6-9]|\d\d)\./.test(navigator.userAgent);
 const okCode = (new URLSearchParams(location.search).get('ok') || '').toLowerCase().replace(/[^a-z2-9]/g, '').slice(0, 8);
 // 自建版申请尝鲜：路由器面板带着关联码打开 /app?bl=关联码，登录后点「关联」，审核结果发到这个账号的邮箱
 const blCode = (new URLSearchParams(location.search).get('bl') || '').toLowerCase().replace(/[^a-z2-9]/g, '').slice(0, 24);
@@ -988,6 +988,8 @@ async function openPanel(d, btn) {
 	try {
 		const r = await api('fam/open', { sub: d.sub });
 		if (r.pick) return pickBox(d, r);
+		// 电脑版：先把这台在官网上的名字告诉程序（它的列表里写这个名字，不写网址），再打开
+		if (PC) { location.assign('routerpanel://name?h=' + encodeURIComponent(new URL(r.url).host) + '&n=' + encodeURIComponent(d.name || '')); await new Promise((z) => setTimeout(z, 60)); }
 		location.assign(r.url);
 	} catch (x) { toast(x.message, true); } finally { if (btn) setTimeout(() => (btn.disabled = false), 1500); }
 }

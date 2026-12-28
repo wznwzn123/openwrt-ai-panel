@@ -49,6 +49,14 @@ namespace RouterPanel {
 			if (Allowed(u) || LanUrl(u)) return Go.Inside;
 			return Outside(u) ? Go.Browser : Go.Block;
 		}
+		// 网页交给程序的话（routerpanel://name、widget）。只有官网能说名字，只有面板能交钥匙；说的只能是自己管得着的那台。不是这种返回 null
+		public (string op, string key, string val)? Said(string from, string url) {
+			var u = Parse(url); if (u == null || u.Scheme != "routerpanel" || (u.Host != "name" && u.Host != "widget")) return null; var f = Parse(from);
+			string Q(string k) { var m = Regex.Match(u.Query, "[?&]" + k + "=([^&]*)"); return m.Success ? Uri.UnescapeDataString(m.Groups[1].Value.Replace('+', ' ')) : ""; }
+			if (u.Host == "name" && IsHub(f)) { var k = PanelKey("https://" + Q("h") + "/panel/"); return k == null || !new Uri(k).Host.EndsWith("." + hub, StringComparison.OrdinalIgnoreCase) ? ("", "", "") : ("name", k, Q("n")); }
+			if (u.Host == "widget") { var k = PanelKey(from); if (k != null) return ("widget", k, Q("k")); }
+			return ("", "", "");
+		}
 		// 第一页点的（人点的，比网页自己跳的宽一点：还没存过的面板地址也能开，开了记住这一次）
 		public Go FromHome(string url) {
 			var u = Parse(url); if (u == null) return Go.Block;

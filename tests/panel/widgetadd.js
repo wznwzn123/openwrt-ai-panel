@@ -63,6 +63,14 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('没有脚本错误' + T, !errs.length, errs.join('；'));
 		await ctx.close();
 	}
+	// 电脑版（7.1.1）：程序叫 rpTray 要一把看网速的钥匙，不出任何提示；浏览器里叫了没用；开了面板锁不给
+	for (const [name, ua, lock, want] of [['电脑版', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36 Edg/140.0 RouterPanelPC/7.1.1', false, 1], ['浏览器', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36 Edg/140.0', false, 0], ['安卓 App', UA, false, 0]]) {
+		NEW = 0; FAIL = ''; const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 }, userAgent: ua }), page = await ctx.newPage(), navs = [], errs = []; page.on('pageerror', (e) => errs.push(e.message));
+		const cdp = await ctx.newCDPSession(page); await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation', (e) => navs.push(e.url)); await page.addInitScript(() => localStorage.setItem('rp_token', 'testtoken1234567890'));
+		await page.goto('http://localhost:8206/panel/?p=home'); await W(2500); await page.evaluate(() => { rpTray(); rpTray(); }); await W(1800);
+		const seen = await page.evaluate(() => { const t = document.getElementById('toast'); return !t.classList.contains('hidden') && /添加|小组件/.test(t.textContent) || !!document.querySelector('.modal:not(.tour)'); });
+		ok(name + '：rpTray ' + (want ? '只要一把钥匙，交给程序，页面上什么都不出' : '没用'), NEW === want && navs.filter((u) => /^routerpanel:\/\/widget\?k=abcd1234\.x{32}$/.test(u)).length === want && !seen && !errs.length, NEW + ' ' + JSON.stringify(navs) + errs.join()); await ctx.close();
+	}
 	await browser.close(); server.close();
 	let fail = 0;
 	for (const [n, c, note] of results) { console.log((c ? '✓ ' : '✗ ') + n + (c || !note ? '' : '  ← ' + String(note).slice(0, 300))); if (!c) fail++; }

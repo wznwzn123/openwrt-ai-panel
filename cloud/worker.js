@@ -485,8 +485,8 @@ export class Watch extends DurableObject {
 					// 上线记录（用户 11/30 12:06「全部信息里面要有上线信息，是打开面板的时间」）：面板开着时每分钟刷新一次 po，
 					// 隔了 30 分钟以上算新的一次；每次记 { a: 开始, b: 最后一次用（秒）}，留最近 100 次
 					const h = (await this.ctx.storage.get('poh')) || [];
-					// 6.1 每次记下用什么打开的（#125）：c = 'a6.1.0'（安卓 App 和版本）/ 'b'（浏览器）；老路由器不报就没有
-					const pc = typeof rep.pc === 'string' && /^(a[0-9][0-9.]{0,11}|b)$/.test(rep.pc) ? rep.pc : '';
+					// 6.1 每次记下用什么打开的（#125）：c = 'a6.1.0'（安卓 App 和版本）/ 'p7.1.1'（电脑版，7.1.1 起）/ 'b'（浏览器）；老路由器不报就没有
+					const pc = typeof rep.pc === 'string' && /^([ap][0-9][0-9.]{0,11}|b)$/.test(rep.pc) ? rep.pc : '';
 					if (h[0] && po - h[0].b < 1800) { h[0].b = po; if (pc) h[0].c = pc; } else h.unshift(pc ? { a: po, b: po, c: pc } : { a: po, b: po });
 					await this.ctx.storage.put('poh', h.slice(0, 100));
 				}

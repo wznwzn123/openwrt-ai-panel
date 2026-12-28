@@ -184,6 +184,27 @@ allDown = false; apiDown = false;
 	globalThis.fetch = fetch0;
 }
 
+/* ---------- 电脑版（Windows，7.1.1）：说明书和安装包 ---------- */
+{
+	const fetch0 = globalThis.fetch, B = 'https://github.com/wznwzn123/openwrt-ai-panel/releases/', INFO = '{"version":"7.1.1","size":4500000,"sha256":"' + 'a'.repeat(64) + '","notes":"- x"}'; let doc = null, down = false, exe = false; const got = [];
+	globalThis.fetch = async (i, init) => { const url = typeof i === 'string' ? i : i.url; got.push((init?.method || 'GET') + ' ' + url); if (down) throw new Error('down');
+		if (url === B + 'latest/download/pc-version.json') return doc === null ? new Response('nf', { status: 404 }) : new Response(doc);
+		if (url === B + 'latest') return new Response('', { status: 302, headers: { location: B + 'tag/v7.1.1' } });
+		if (url === B + 'download/v7.1.1/OpenWrt-AI-Panel-Setup.exe' || url === B + 'latest/download/OpenWrt-AI-Panel-Setup.exe') return exe ? new Response(new Uint8Array([77, 90, 1])) : new Response('nf', { status: 404 });
+		return url.includes('api.github.com') ? new Response('{}', { status: 403 }) : new Response('nf', { status: 404 }); };
+	const env = { BASE_DOMAIN: 'panel.example', VAPID_PUB: '', VAPID_PRIV: '' }, ns = (C) => { const o = new Map(); return { idFromName: (n) => n, get(id) { if (!o.has(id)) o.set(id, new C({ storage: memStorage() }, env)); return o.get(id); } }; }; env.W = ns(mod.Watch); env.H = ns(mod.Hub);
+	const g = (p, m = 'GET') => mod.default.fetch(new Request('https://panel.example' + p, { method: m }), env);
+	ok('[电脑版] 还没发布：说明书和安装包都是 404', (await g('/api/pc/version')).status === 404 && (await g('/app/pc-setup.exe')).status === 404);
+	doc = JSON.stringify({ info: INFO, sig: 'c2ln' }); exe = true; let r = await g('/api/pc/version'), j = await r.json();
+	ok('[电脑版] 发布后：说明书原样转过来（一个字不改，程序自己核对签名）', r.status === 200 && j.info === INFO && j.sig === 'c2ln' && j.version === '7.1.1', JSON.stringify(j));
+	r = await g('/app/pc-setup.exe'); const b = new Uint8Array(await r.arrayBuffer());
+	ok('[电脑版] 安装包：内容、文件名对，按附件下载', r.status === 200 && b[0] === 77 && b[1] === 90 && r.headers.get('content-disposition') === 'attachment; filename="OpenWrt-AI-Panel-Setup.exe"' && r.headers.get('x-content-type-options') === 'nosniff');
+	down = true; j = await (await g('/api/pc/version')).json(); ok('[电脑版] GitHub 连不上：用上一次查到的', j.info === INFO, JSON.stringify(j)); down = false;
+	for (const bad of ['x', '[]', '{"info":"{}","sig":"x"}', '{"info":' + JSON.stringify(INFO) + '}', '{"info":"{\\"version\\":\\"7\\"}","sig":"x"}']) { doc = bad; j = await (await g('/api/pc/version')).json(); ok('[电脑版] 说明书坏了：不收，用上一次的 ' + bad.slice(0, 24), j.info === INFO, JSON.stringify(j)); }
+	ok('[电脑版] 下载地址写死，不能指到别的文件', (await g('/app/pc-setup.exe?u=x', 'POST')).status !== 200 && !got.some((x) => !/openwrt-ai-panel/.test(x)), got.filter((x) => !/openwrt-ai-panel/.test(x)).join());
+	globalThis.fetch = fetch0;
+}
+
 console.log(results.map((x) => (x[1] ? '✓ ' : '✗ ') + x[0] + (x[2] && !x[1] ? '（' + String(x[2]).slice(0, 300) + '）' : '')).join('\n'));
 console.log(`\n通过 ${results.filter((x) => x[1]).length}/${results.length}`);
 process.exit(results.every((x) => x[1]) ? 0 : 1);

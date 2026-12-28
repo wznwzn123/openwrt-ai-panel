@@ -486,7 +486,7 @@ cloud_beat() {
 	local po hot
 	po=$(cat "${WD_POPEN:-/tmp/cmcp_popen}" 2>/dev/null | tr -dc '0-9')
 	# pc = 最近一次用什么打开的面板（6.1 #125）：a 加 App 版本 / b 浏览器
-	local pc; pc=$(head -c 16 "${WD_POPEN:-/tmp/cmcp_popen}_c" 2>/dev/null | tr -dc 'ab0-9.'); hot=$(sed -n 's/^HOT=//p' $D/version 2>/dev/null | tr -dc '0-9')
+	local pc; pc=$(head -c 16 "${WD_POPEN:-/tmp/cmcp_popen}_c" 2>/dev/null | tr -dc 'abp0-9.'); hot=$(sed -n 's/^HOT=//p' $D/version 2>/dev/null | tr -dc '0-9')
 	# 12/06 修复面板：fc = 面板程序文件被改过几个（看门狗每小时核对的结果；-1 = 这版还不会核对，官网据此显示「修复面板」）；
 	# rp = 官网让路由器修复面板的那次（编号:run|ok|fail），官网据此显示进度、不再重复发
 	local fc rp; fc=-1; [ -x /usr/sbin/cmcp-files ] && { fc=$(sed -n 's/.*"n":\([0-9]*\).*/\1/p' $D/files.state 2>/dev/null); fc=${fc:-0}; }

@@ -133,6 +133,7 @@ namespace RouterPanel {
 		void Down(BarBtn b) { down = b; if (b != null) { b.Press.Run(1, 80); Go(); } }
 		void Up(BarBtn at) { var b = down; down = null; if (b == null) return; b.Press.Run(0, 420, Tween.Spring); Go(); if (at == b) b.Click?.Invoke(); }
 		protected override void OnMouseMove(MouseEventArgs e) { Hot(At(e.Location)); base.OnMouseMove(e); }
+		protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (!Visible) { hot = down = null; foreach (var b in Btns) { b.Hover.Set(0); b.Press.Set(0); } } } // 收到托盘再打开：关闭按钮不要还红着
 		protected override void OnMouseLeave(EventArgs e) { if (!ncTrack) Hot(null); base.OnMouseLeave(e); }
 		protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Down(At(e.Location)); base.OnMouseDown(e); }
 		protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Up(At(e.Location)); base.OnMouseUp(e); }

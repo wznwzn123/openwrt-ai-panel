@@ -2,6 +2,6 @@
   <PropertyGroup><TargetFramework>net472</TargetFramework><OutputType>Exe</OutputType><LangVersion>latest</LangVersion><AssemblyName>unit</AssemblyName><DebugType>none</DebugType></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <Compile Include="../../src/Rules.cs;../../src/Store.cs;../../src/UpdInfo.cs" /><Reference Include="System.Web.Extensions" /><Reference Include="System.Security" />
+    <Compile Include="../../src/Rules.cs;../../src/Store.cs;../../src/UpdInfo.cs;../../src/Lan.cs" /><Reference Include="System.Web.Extensions" /><Reference Include="System.Security" />
   </ItemGroup>
 </Project>

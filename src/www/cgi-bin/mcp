@@ -1,5 +1,5 @@
 #!/bin/sh
-//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.9f17dc5cc27c02eb.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
+//bin/true 2>/dev/null; U=/usr/bin/ucode; [ -x /usr/libexec/cmcp-ucode ] && U=/usr/libexec/cmcp-ucode; B=/var/run/cmcp_mcp.d900db04abbd5a50.ucb; [ -s "$B" ] && [ ! -e /etc/claude-mcp/pc_off ] && exec "$U" "$B" "$@"; exec "$U" "$0" "$@"; # 先用编好的（cmcp-pc），没有就跑源码
 // 路由器 AI 连接器（OpenWrt AI Panel） (MCP over HTTP, CGI)
 // 运行在 OpenWrt 自带的 ucode + uhttpd 上，无需安装额外运行环境。
 'use strict';
@@ -14833,8 +14833,9 @@ function handle(msg) {
 			if (!st || time() - st.mtime >= 60) {
 				writefile(pf, '' + time());
 				// 6.1 后台「大家怎么打开面板」（#125，用户 11/30 18:1x「两个都加」）：安卓 App（带版本）还是浏览器，只记这一个字，跟着心跳报
-				let am = match(getenv('HTTP_USER_AGENT') || '', /RouterPanelApp\/([0-9][0-9.]{0,11})/);
-				writefile(pf + '_c', am ? 'a' + am[1] : 'b');
+				// 电脑版（7.1.1）记 p 加版本
+				let ua = getenv('HTTP_USER_AGENT') || '', am = match(ua, /RouterPanelApp\/([0-9][0-9.]{0,11})/), pm = am ? null : match(ua, /RouterPanelPC\/([0-9][0-9.]{0,11})/);
+				writefile(pf + '_c', am ? 'a' + am[1] : pm ? 'p' + pm[1] : 'b');
 			}
 		} catch (e) {}
 	}

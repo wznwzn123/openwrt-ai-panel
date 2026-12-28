@@ -22,7 +22,7 @@ async function scene(browser, o) {
 	// sim：wifi 手机连着 Wi-Fi；down 家里地址连不上；fake 冒充的（核对值算不对）；old 路由器没装这一版；reboot 路由器重启过（家里通行证不认）
 	const sim = { wifi: true, down: false, fake: false, old: false, reboot: false, lp: '', n: 0, ...(o.sim || {}) };
 	const tun = [], lan = [], errs = [];
-	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: o.app === false ? undefined : APP_UA });
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: o.app === false ? undefined : o.ua || APP_UA });
 	await ctx.addInitScript(([hub, bridge]) => {
 		localStorage.setItem('rp_dev', 'abcd1234.' + 'k'.repeat(32)); localStorage.setItem('rp_hub', hub); localStorage.setItem('rp_host', '1');
 		if (bridge) window.RPLan = { onmessage: null, postMessage(s) { window.__lanSim(s).then((r) => { if (r && this.onmessage) this.onmessage({ data: r }); }); } };
@@ -74,6 +74,11 @@ const HOME = ['panel/overview', 'panel/live', 'panel/home_stats'];
 	fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true });
 	const browser = await chromium.launch();
 
+	// 0. 电脑版（7.1.1）连着家里网络：跟 App 一样走家里
+	{
+		const S = await scene(browser, { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0 RouterPanelPC/7.1.1' }); await W(9000); const lp = lanPass(S.lan);
+		ok('[电脑版在家] 先核对再走家里，只用家里通行证，都在只读名单里', S.lan.length && S.lan[0].m === 'panel/lan_hi' && lp.length && lp.every((x) => x.pass === S.sim.lp && LAN_RD.includes(x.m)), JSON.stringify(S.lan.slice(0, 4))); ok('[电脑版在家] 没有页面错误', !S.errs.length, S.errs.join(' | ')); await S.ctx.close();
+	}
 	// 1. App + 新路由器 + 连着家里 Wi-Fi
 	{
 		const S = await scene(browser, {});

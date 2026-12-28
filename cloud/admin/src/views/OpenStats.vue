@@ -19,7 +19,7 @@ const data = ref<any>(null)
 const loading = ref(true)
 const flt = ref('all')
 const det = ref<{ sub: string; name: string }>({ sub: '', name: '' })
-const KN: Record<string, string> = { app: '安卓 App', web: '浏览器', x: '旧版没报' }
+const KN: Record<string, string> = { app: '安卓 App', pc: '电脑版', web: '浏览器', x: '旧版没报' }
 function dur(s: number) {
   if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' 分钟'
   if (s < 86400) return (s / 3600).toFixed(1).replace(/\.0$/, '') + ' 小时'
@@ -38,12 +38,12 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <PageHeader title="打开方式" desc="大家用安卓 App 还是浏览器打开面板。6.1 起的路由器才报。">
+    <PageHeader title="打开方式" desc="大家用安卓 App、电脑版还是浏览器打开面板。6.1 起的路由器才报，电脑版要 7.1.1 起。">
       <Segmented v-model="days" label="时间范围" :options="[{ label: '24 小时', value: 1 }, { label: '7 天', value: 7 }, { label: '30 天', value: 30 }]" />
     </PageHeader>
     <div class="hub-stack">
       <div class="os-sum reveal">
-        <div v-for="n in ['app', 'web', 'x']" :key="n" class="os-sum-i" :data-k="n">
+        <div v-for="n in ['app', 'pc', 'web', 'x']" :key="n" class="os-sum-i" :data-k="n">
           <span class="side-label">{{ KN[n] }}</span>
           <b>{{ loading ? '—' : k(n).routers }}<small> 台</small></b>
           <span class="os-sub">{{ loading ? '' : k(n).n ? k(n).n + ' 次 · ' + dur(k(n).secs) : '没有' }}</span>
@@ -59,13 +59,13 @@ onMounted(load)
         </div>
       </Panel>
       <Panel class="reveal">
-        <FilterBar v-model="flt" :items="[{ k: 'all', n: '全部', c: data?.per?.length || 0 }, { k: 'app', n: 'App', c: k('app').routers }, { k: 'web', n: '浏览器', c: k('web').routers }, { k: 'x', n: '旧版', c: k('x').routers }]" label="筛选" style="margin-bottom: 12px" />
+        <FilterBar v-model="flt" :items="[{ k: 'all', n: '全部', c: data?.per?.length || 0 }, { k: 'app', n: 'App', c: k('app').routers }, { k: 'pc', n: '电脑版', c: k('pc').routers }, { k: 'web', n: '浏览器', c: k('web').routers }, { k: 'x', n: '旧版', c: k('x').routers }]" label="筛选" style="margin-bottom: 12px" />
         <div class="os-list">
           <button v-for="p in per" :key="p.sub" type="button" class="os-dev" @click="det = { sub: p.sub, name: p.name }">
             <span class="os-dev-t"><b>{{ p.name }}</b><code>{{ p.sub }}</code><Tag :tone="p.lastK === 'app' ? 'info' : 'neutral'">{{ p.lastK === 'app' && p.appVer ? 'App ' + p.appVer : KN[p.lastK] }}</Tag></span>
             <span class="os-dm os-own">{{ p.owner || '没绑账号' }}</span>
             <span class="os-dm">{{ p.model || '型号未知' }} · {{ p.ver ? 'v' + p.ver : '版本未知' }} · 最近 {{ ago(p.last) }}</span>
-            <span class="os-ds">{{ p.n }} 次 · {{ dur(p.secs) }}<template v-if="p.app"> · App {{ p.app }} 次</template><template v-if="p.web"> · 浏览器 {{ p.web }} 次</template><template v-if="p.x"> · 旧版没报 {{ p.x }} 次</template></span>
+            <span class="os-ds">{{ p.n }} 次 · {{ dur(p.secs) }}<template v-if="p.app"> · App {{ p.app }} 次</template><template v-if="p.pc"> · 电脑版 {{ p.pc }} 次</template><template v-if="p.web"> · 浏览器 {{ p.web }} 次</template><template v-if="p.x"> · 旧版没报 {{ p.x }} 次</template></span>
           </button>
         </div>
         <EmptyState v-if="!loading && !per.length" title="这段时间没人打开面板" icon="phone" />
@@ -76,7 +76,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.os-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.os-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .os-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .os-sum-i { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); min-width: 0; }
 .os-sum-i b { font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .os-sum-i small { font-size: 12.5px; font-weight: 500; color: var(--ink-muted); }

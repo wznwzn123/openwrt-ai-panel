@@ -69,6 +69,9 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('不出界、不跟底部按钮重叠、不换行' + T, !r.lay.length, r.lay.join('；'));
 		ok('没有脚本报错' + T, !r.errs.length, r.errs.join('；'));
 	}
+	const PCU = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0 RouterPanelPC/7.1.1';
+	for (const hosted of [false, true]) { r = await run('电脑版', { ua: PCU, hosted });
+		ok('电脑版 ' + (hosted ? '托管版' : '自建版') + '：显示，点了回程序首页', r.vis && r.after && r.after.navs.some((u) => u === 'routerpanel://home') && !r.after.opened.length && !r.errs.length, JSON.stringify(r.after) + r.errs.join('；')); }
 	r = await run('新 App 托管版', { ua: AND + ' RouterPanelApp/6.1.0', hosted: true });
 	ok('App 6.1.0 托管版：也是回 App 首页（不去官网）', r.vis && r.after && r.after.navs.includes('routerpanel://home') && !r.after.navs.includes('https://hub.example/app'), JSON.stringify(r.after));
 	await browser.close(); server.close();

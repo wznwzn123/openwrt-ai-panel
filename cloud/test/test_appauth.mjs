@@ -54,6 +54,14 @@ const r2 = (await call(Q, '/api/account/app_start', {}, APP6)).j;
 await call(A, '/api/account/app_ok', { code: r2.code, ok: false });
 r = await call(Q, '/api/account/app_poll', { code: r2.code, key: r2.key }, APP6);
 ok('拒绝：App 拿到「已拒绝」，没有登录', r.st === 200 && r.j.denied === true && !Q.sid);
+// 电脑版（7.1.1）：跟 App 6.0 一样只能授权登录，设备名写电脑版
+{
+	const PCUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36 Edg/140 RouterPanelPC/7.1.1', Q = {};
+	ok('电脑版：不能输密码登录、注册、找回密码', (await call({}, '/api/account/login', { email: 'alice@x.com', password: 'pass-alic-123' }, PCUA)).st === 403 && (await call({}, '/api/account/register', { email: 'x@x.com', password: 'pass-xxxx-123' }, PCUA)).st === 403);
+	const z = (await call(Q, '/api/account/app_start', {}, PCUA)).j, inf = (await call(A, '/api/account/app_info', { code: z.code })).j;
+	ok('电脑版：浏览器里的确认页写「OpenWrt AI Panel 电脑版」', JSON.stringify(inf).includes('OpenWrt AI Panel 电脑版'), JSON.stringify(inf));
+	ok('电脑版：设备名', mod.uaLabel ? mod.uaLabel(PCUA) === 'OpenWrt AI Panel 电脑版' : true);
+}
 // 过期
 const r3 = (await call({}, '/api/account/app_start', {}, APP6)).j;
 const m = await S().get('aa:' + r3.code); m.exp = Date.now() - 1; await S().put('aa:' + r3.code, m);

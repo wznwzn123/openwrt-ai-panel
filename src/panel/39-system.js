@@ -1326,7 +1326,7 @@ $('sideOut').onclick = () => signOut();
 $('sideFb').onclick = () => { sideOpen(false); feedbackSheet(); };
 // 切换路由器（用户 11/28 15:0x）：App 6.0.2 起跳 routerpanel://home 回 App 首页（那里列着这台手机的所有路由器）；
 // 浏览器和老 App 里，托管版打开官网「我的路由器」；自建版在浏览器里没有路由器列表，不显示
-const appHome = () => IN_APP && !verNewer('6.0.2', APP_VER);
+const appHome = () => IN_PC || (IN_APP && !verNewer('6.0.2', APP_VER)); // 电脑版也回程序首页
 window.sideSwShow = () => $('sideSw').classList.toggle('hidden', !(appHome() || isHosted()));
 $('sideSw').onclick = () => {
 	sideOpen(false);
@@ -3009,6 +3009,9 @@ async function widgetAdd() {
 		toastHide();
 	} catch (e) { toast(e.message, true); } finally { widgetBusy = false; }
 }
+// 电脑版：鼠标停在托盘图标上显示网速（用户 12/28）。程序打开面板后叫一次，路由器发一把跟小组件一样只能看网速和在线设备数的钥匙，
+// 交给程序加密存在电脑上；在「已登录的设备」里移除就失效
+window.rpTray = async () => { if (!IN_PC || !token || LK.on || rpTray.on) return; rpTray.on = 1; try { const r = await P('widget_new'); location.href = 'routerpanel://widget?k=' + encodeURIComponent(r.k); } catch (e) {} };
 const agoS = (t) => { if (!t) return '—'; const s = Date.now() / 1000 - t; return s < 120 ? '刚刚' : s < 3600 ? Math.round(s / 60) + ' 分钟前' : s < 86400 ? Math.round(s / 3600) + ' 小时前' : Math.round(s / 86400) + ' 天前'; };
 // 备用设备网址：带着平板的钥匙，只在「我的主页 → 敏感信息」验证后给
 async function tabletUrlSheet() {

@@ -36,6 +36,8 @@ await bt(A, { ...OK, ver: '6.1.0', po: s0 + 3780, pa: 0, pc: 'b' });
 await bt(B, { ...OK, ver: '6.0.2', po: s0 + 3780, pa: 0 });
 // D：App 6.0.2，还有乱填的 pc 不收
 await bt(D, { ...OK, ver: '6.1.0', po: s0 + 3780, pa: 0, pc: 'a6.0.2' });
+// E：电脑版（7.1.1）
+const E = await reg('公司', 'x86'); await bt(E, { ...OK, ver: '7.1.1', po: s0 + 3000, pa: 0, pc: 'p7.1.1' });
 T += 60e3;
 await bt(D, { ...OK, ver: '6.1.0', po: s0 + 3840, pa: 0, pc: '<script>' });
 const no = await api('/api/admin/openstats?days=7');
@@ -44,6 +46,7 @@ const r = await api('/api/admin/openstats?days=7', null, ADM);
 ok('[汇总] App 2 台 2 次（A、D 各一次，乱填的不收）、浏览器 1 台、没报 1 台', r.ok && r.kinds.app.routers === 2 && r.kinds.app.n === 2 && r.kinds.web.routers === 1 && r.kinds.web.n === 1 && r.kinds.x.routers === 1, JSON.stringify(r.kinds));
 ok('[汇总] 用了多久：A 的 App 那次 4 分钟、D 那次 2 分钟（每分钟记一次，最后一分钟也算）', r.kinds.app.secs === 240 + 120, JSON.stringify(r.kinds.app));
 ok('[App 版本] 按台、新的在前', JSON.stringify(r.appVers) === JSON.stringify([{ v: '6.1.0', n: 1 }, { v: '6.0.2', n: 1 }]), JSON.stringify(r.appVers));
+ok('[汇总] 电脑版单独算，不混进浏览器', r.kinds.pc.routers === 1 && r.kinds.pc.n === 1, JSON.stringify(r.kinds.pc)); const pe = r.per.find((p) => p.sub === E.sub); ok('[按路由器] 电脑版那台：最近一次是电脑版，不算 App 版本', pe && pe.pc === 1 && pe.lastK === 'pc' && !pe.appVer, JSON.stringify(pe));
 const pa = r.per.find((p) => p.sub === A.sub);
 ok('[按路由器] A：2 次、App 1 次浏览器 1 次、最近一次是浏览器、App 版本、主人邮箱字段在', pa && pa.n === 2 && pa.app === 1 && pa.web === 1 && pa.lastK === 'web' && pa.appVer === '6.1.0' && 'owner' in pa, JSON.stringify(pa));
 ok('[按路由器] 最近打开的排前面', r.per[0].sub === D.sub, r.per.map((p) => p.name).join());

@@ -1,20 +1,20 @@
-// 测试用的官网和路由器：官网是真的 cloud 代码（临时副本里让它认电脑版，7.1.1 发完再改正式的），路由器是 tests/panel 的假路由器。
+// 测试用的官网和路由器：官网是真的 cloud 代码，路由器是 tests/panel 的假路由器。
 // node server.mjs <仓库> <证书 pfx>；控制：https://hub.test/__t?down=1（路由器断线）|522|off
 import fs from 'fs'; import crypto from 'crypto'; import os from 'os'; import path from 'path'; import https from 'https'; import http from 'http'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
 const [repo, pfx] = process.argv.slice(2), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
 fs.cpSync(path.join(repo, 'cloud'), path.join(tmp, 'cloud'), { recursive: true, filter: (f) => !/node_modules|[\\/]admin[\\/]/.test(f) });
-const ed = (f, L) => { const p = path.join(tmp, 'cloud', f); let s = fs.readFileSync(p, 'utf8'); for (const [a, b] of L) { if (!s.includes(a)) throw new Error(f + ' 里找不到 ' + a); s = s.split(a).join(b); } fs.writeFileSync(p, s); };
-{ // 账号页改了一处脚本：页面自带的脚本校验（CSP）跟着重新算
-	const p = path.join(tmp, 'cloud/site.js'); let s = fs.readFileSync(p, 'utf8'); const line = s.split('\n').find((l) => l.startsWith('export const APP = ')), h0 = JSON.parse(line.slice(19).replace(/;?\s*$/, '')), h1 = h0.replace('APP6 = /RouterPanelApp', 'APP6 = /RouterPanel(?:App|PC)'); if (h0 === h1) throw new Error('账号页里找不到 APP6');
-	const H = (h) => [...h.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter((m) => !/\ssrc\s*=/i.test(m[1] || '')).map((m) => crypto.createHash('sha256').update(m[2]).digest('base64')), a = H(h0), b = H(h1);
-	s = s.replace(line, () => 'export const APP = ' + JSON.stringify(h1) + ';'); a.forEach((x, i) => { if (x !== b[i]) { if (!s.includes(x)) throw new Error('找不到脚本校验'); s = s.split(x).join(b[i]); } }); fs.writeFileSync(p, s);
-} ed('appauth.js', [['/RouterPanelApp\\/(', '/RouterPanel(?:App|PC)\\/(']]); ed('hub.js', [["/RouterPanelApp/.test(ua) ? '路由器面板 App'", "/RouterPanelPC/.test(ua) ? 'OpenWrt AI Panel' : /RouterPanelApp/.test(ua) ? '路由器面板 App'"]]);
 const { load, memStorage } = await import(pathToFileURL(path.join(tmp, 'cloud/test/load.mjs')).href), mod = await load();
 globalThis.fetch = async () => new Response('{}');
 const env = { BASE_DOMAIN: 'hub.test', CF_API_TOKEN: 't', CF_ACCOUNT_ID: 'a', CF_ZONE_ID: 'z', ADMIN_KEY: 'admin-key-1234567890', MAX_DEVICES: '50', VAPID_PUB: '', VAPID_PRIV: '' };
 const ns = (C) => { const o = new Map(); return { idFromName: (n) => n, get(id) { if (!o.has(id)) o.set(id, new C({ storage: memStorage() }, env)); return o.get(id); } }; }; env.W = ns(mod.Watch); env.H = ns(mod.Hub);
 const S = { net: 'video', fast: true }, T = { down: 0, log: [], pc: null }, require = createRequire(import.meta.url);
+// 在家直接连、托盘网速要的几个接口（真路由器在 36-lan.uc、47-widget.uc）；家里那边另开一个 906 端口
+const LKEY = 'k'.repeat(32), sha = (t) => crypto.createHash('sha256').update(t).digest('hex'), LIP = Object.values(os.networkInterfaces()).flat().find((x) => x.family === 'IPv4' && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))?.address, WK = 'abcd1234.' + 'w'.repeat(32);
+S.api = (m, p) => m === 'lan_pass' ? { ip: LIP, port: 906, lp: 'l'.repeat(32), chk: sha(LKEY + ':' + p.n), exp: Date.now() + 36e5 } : m === 'widget_new' ? { k: WK, name: 'OpenWrt' } : m === 'widget' ? (() => { T.wn = (T.wn || 0) + 1; if (T.wgone || p.k !== WK) throw new Error('小组件已失效 请在 App 中重新添加'); return { rx: 1062500, tx: 56875, n: 9, name: 'OpenWrt', t: 1 }; })() : undefined;
 await require('./router.cjs')(repo, 8461, S);
+http.createServer(async (q, s) => { const ch = []; for await (const c of q) ch.push(c); const b = Buffer.concat(ch).toString(); let y = null; try { y = JSON.parse(b); } catch (e) {} T.log.push('lan ' + q.url + ' ' + (Array.isArray(y) ? y : [y]).map((x) => x && x.method).join('+') + (/RouterPanelPC\//.test(q.headers['user-agent'] || '') ? ' PC' : ''));
+	if (T.landown) return q.socket.destroy(); s.setHeader('content-type', 'application/json'); if (q.url === '/cgi-bin/mcp/lan') return s.end(JSON.stringify({ jsonrpc: '2.0', id: y.id, result: { chk: sha((T.fake ? 'x' : LKEY) + ':' + y.params.n) } }));
+	const r = http.request({ host: '127.0.0.1', port: 8461, path: q.url, method: 'POST', headers: { 'content-type': 'application/json' } }, (x) => { s.writeHead(x.statusCode, x.headers); x.pipe(s); }); r.on('error', () => s.destroy()); r.end(b); }).listen(906, '0.0.0.0').on('error', (e) => console.log('906', e.message));
 const D = (n, m, s) => ({ sub: s, name: n, host: s + '.hub.test', role: 'main', ed: 'ai', model: m, ver: '7.2.0', last: Date.now() - 3e4, bound: Date.now() - 9e8 });
 http.createServer((q, s) => { T.log.push('http ' + q.headers.host + ' ' + q.url); s.end('x'); }).listen(80, '127.0.0.1').on('error', () => {});
 https.createServer({ pfx: fs.readFileSync(pfx), passphrase: 'test' }, async (q, s) => {
