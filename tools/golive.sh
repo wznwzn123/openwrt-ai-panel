@@ -4,6 +4,8 @@
 # 用法：tools/golive.sh <版本标签> <V0 标签> <到点的时间，date 认的写法> <快进哪个分支> <提交号>
 #   只看对不对、不等不公开：CHECK=1 tools/golive.sh …（离到点多久都能查）
 # 要求：GH_TOKEN、GH_REPO（GitHub Actions 里现成的）。草稿或尝鲜版要先做好
+# 尝鲜版（预发布）直接转正式版，GitHub 的发布日期还是尝鲜那天；用户 12/30 定要写到点那天：到点前 2 秒先收回成草稿，到点再公开，日期就是到点那一刻（文件、标签都不变）。
+# 收回以后机器坏了：再运行一次，认得出是收回的，接着公开
 # 到点那一刻同时做三件：公开正式版（设成最新）、公开 V0、把分支快进到这个提交。哪件没成就重试，都成了再核对一遍；取消这次运行就不会发
 set -uo pipefail
 V=$1; H=$2; AT=$(date -d "$3" +%s) || exit 1; BR=$4; SHA=$5; R=$GH_REPO; NEED=${NEED:-router-panel.apk app-version.json SHA256SUMS SHA256SUMS.sig2 OpenWrt-AI-Panel-Setup.exe pc-version.json}
@@ -23,7 +25,8 @@ check() { # 编号 要的文件…
 	gh api "repos/$R/releases/$id" > "$tmp/r" || die "读不到 $id"
 	local t c st; t=$(jq -r .tag_name "$tmp/r"); c=$(jq -r .target_commitish "$tmp/r")
 	if [ "$c" != "$SHA" ]; then
-		[ "$(jq -r .draft "$tmp/r")" = false ] || die "$t 的草稿不是从这个提交打的：草稿 $c，现在 $SHA"
+		# 公开过又收回的草稿（上一次运行收回以后没来得及公开）有发布时间，从没公开过的没有
+		[ "$(jq -r '.draft and .published_at == null' "$tmp/r")" = false ] || die "$t 的草稿不是从这个提交打的：草稿 $c，现在 $SHA"
 		st=$(gh api "repos/$R/compare/$c...$SHA" --jq .status) || die "比不了 $t 和这个提交"
 		[ "$st" = ahead ] || die "$t 是从 $c 打的，不在现在这个分支里（$st）"
 		say "$t 是从 ${c:0:7} 打的，后面又有新的提交，$BR 快进到 ${SHA:0:7}"
@@ -32,6 +35,7 @@ check() { # 编号 要的文件…
 	say "$(jq -r '.tag_name + (if .draft then " 草稿" elif .prerelease then " 预发布" else " 正式版" end) + "，" + (.assets | length | tostring) + " 个文件：" + ([.assets[].name] | join(" "))' "$tmp/r")"
 }
 check "$ID" $NEED
+UNPUB=""; [ "$(jq -r '.prerelease and (.draft | not)' "$tmp/r")" = true ] && UNPUB="/repos/$R/releases/$ID"
 # 安装包和校验值是同一次打的；先发尝鲜版又重新打包的版本（cloud/hotver.js 的 HOT_IN），安装包要真的是重新打过的
 asset() { gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$(jq -r --arg f "$1" '.assets[] | select(.name == $f) | .id' "$tmp/r")" > "$2" || die "$V 的 $1 下不下来"; }
 if jq -e '.assets[] | select(.name == "SHA256SUMS") | .digest // empty' "$tmp/r" >/dev/null; then
@@ -75,12 +79,20 @@ T_MS=$(awk -v a="$AT" -v o="$O" 'BEGIN { x = (o < -2) ? -o : 0; printf "%d", (a 
 [[ "$T_MS" =~ ^[0-9]{13}$ ]] && [ "$T_MS" -ge "$((AT * 1000))" ] || die "算不出等到什么时候（$T_MS），停下，没有公开"
 # 没到时间绝不往下走（12/26 假版本试出来的：以前这里算错，直接往下走，提前 76 秒公开了）。golive_fire.py 里还会再看一次钟
 # 3. 到点
-B=0; python3 -u "$(dirname "$0")/golive_fire.py" "$T_MS" \
+B=0; UNPUB=$UNPUB python3 -u "$(dirname "$0")/golive_fire.py" "$T_MS" \
 	正式版 PATCH "/repos/$R/releases/$ID" '{"draft":false,"prerelease":false,"make_latest":"true"}' \
 	V0 PATCH "/repos/$R/releases/$HID" '{"draft":false,"prerelease":true,"make_latest":"false"}' \
 	"$BR" PATCH "/repos/$R/git/refs/heads/$BR" "{\"sha\":\"$SHA\",\"force\":false}" || B=1
 [ "$(date +%s)" -ge "$AT" ] || die "钟不对：还没到时间就跑完了"
 # 4. 核对
+# 收回那一下在 GitHub 那边办得慢，会把已经公开的又变回草稿：连着看两次都是正式版才算，不是就再公开一次
+if [ -n "$UNPUB" ]; then
+	k=0; for i in 1 2 3 4 5 6 7 8 9 10; do
+		if [ "$(gh api "repos/$R/releases/$ID" --jq '"\(.draft) \(.prerelease)"')" = "false false" ]; then k=$((k + 1)); [ $k -ge 2 ] && break
+		else k=0; say "$V 不是正式版，再公开一次"; gh api -X PATCH "repos/$R/releases/$ID" -F draft=false -F prerelease=false -f make_latest=true --jq .tag_name >/dev/null; fi
+		sleep "${NAP:-3}"
+	done
+fi
 for i in 1 2 3 4 5 6; do
 	L=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null); [ "$L" = "$V" ] && break; sleep 2
 done
