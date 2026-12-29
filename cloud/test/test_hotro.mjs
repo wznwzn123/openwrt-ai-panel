@@ -265,6 +265,24 @@ ok('公告版本下拉不列 V0', !vl.list.some((x) => x.hot === 0 && x.base), J
 	ok('已经推到「全部」的旧补丁：不标取代', (await hr('6.1.0', 1)).stage === 'all', (await hr('6.1.0', 1)).stage);
 }
 
+// ⑩d 7.1.1 先发尝鲜版再重新打包（用户 12/28、12/29）：前 3 个补丁打进正式版安装包，新装的一上来就是第 3 个；更新日志、公告版本不单列它们
+{
+	NOW += 86400e3; pub('hot-7.1.1-0', '正式版原样'); for (const n of [1, 2, 3]) { NOW += 1000; pub('hot-7.1.1-' + n, '尝鲜补丁' + n); }
+	REL.push({ tag_name: 'v7.1.1', body: '## 这个版本的更新\n\n**新功能：**\n- 一条', prerelease: false, published_at: new Date(NOW).toISOString() });
+	const G = (ns) => [{ base: '7.1.1', list: ns.map((n) => ({ n, tag: 'hot-7.1.1-' + n, notes: 'x', at: NOW })) }];
+	await hub.hotTick(G([0, 1, 2, 3])); NOW += 20 * 3600e3; await hub.hotTick(G([0, 1, 2, 3])); await hub.hotTick(G([0, 1, 2, 3])); NOW += H6; await hub.hotTick(G([0, 1, 2, 3])); NOW += H6; await hub.hotTick(G([0, 1, 2, 3]));
+	const a = await ask({ v: '7.1.1', h: 3, k: 's:abcdefgh' });
+	ok('7.1.1 新装的（安装包带到第 3 个）：没有要装的，也不往回装', a.n === 3 && !a.back, JSON.stringify(a));
+	const cv = async () => ((await call('/api/changelog')).j.list || []).find((x) => x.v === 'v7.1.1'), vs = async () => (await adm('versions')).j.list.filter((x) => (x.base || x.v) === '7.1.1');
+	ok('更新日志：7.1.1 下面不列打进安装包的 3 个', (await cv()) && !((await cv()).hot || []).length, JSON.stringify(await cv()));
+	ok('公告的版本：只有 7.1.1，不列那 3 个', (await vs()).length === 1 && (await vs())[0].v === '7.1.1', JSON.stringify(await vs()));
+	NOW += 1000; pub('hot-7.1.1-4', '正式版第一个补丁'); await hub.hotTick(G([0, 1, 2, 3, 4])); NOW += 20 * 60e3;
+	const c = await cv(), v2 = await vs(), b = await ask({ v: '7.1.1', h: 3, k: 's:abcdefgh', f: 1 });
+	ok('正式版以后的第 1 个补丁：更新日志、公告版本写 7.1.2，点检查更新装上', c && c.hot.length === 1 && c.hot[0].v === 'v7.1.2' && v2.some((x) => x.hot === 4) && b.n === 4, JSON.stringify([c && c.hot, v2, b]));
+	const k = await adm('hot/7.1.1-4/back', {}), d = await ask({ v: '7.1.1', h: 4, k: 's:abcdefgh' });
+	ok('全部退回：回到安装包那份（第 3 个），不回到尝鲜以前', k.j.to === 3 && d.back && d.n === 3, JSON.stringify([k.j, d]));
+}
+
 // ⑪ 补丁记录 180 天后删除（隐私政策写的）
 NOW += 181 * 86400e3; await hub.hotTick([]);
 ok('补丁记录 180 天后删除', !(await S.list({ prefix: 'hr:' })).size);

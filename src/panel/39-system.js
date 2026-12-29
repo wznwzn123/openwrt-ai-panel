@@ -1470,14 +1470,16 @@ let UPD = null;
    发现路由器上的版本跟这份面板不一样，就把缓存换成新版、自动刷新一次 */
 const PANEL_VER = document.querySelector('meta[name="panel-ver"]')?.content || '';
 // 第 42 项（用户 12/26 23:29）：从 7.1.1 起补丁写成版本号最后一位：7.1.1 的第 1 个补丁写 7.1.2；更早的照旧写 6.4.0 V4。只改给人看的，编号照旧
+// 7.1.1 的前 3 个补丁打进了正式版安装包：装到第几个都显示 7.1.1，第 4 个写 7.1.2
 // 跟 cloud/hotver.js 一模一样，改了要一起改（cloud/test/test_hotver.mjs 核对）
 const hotSeg = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => +x || 0);
+const HOT_IN = { '7.1.1': 3 };
 const hotNew = (v) => { const [a, b, c] = hotSeg(v); return a !== 7 ? a > 7 : b !== 1 ? b > 1 : c >= 1; };
 function hotVer(base, n) {
 	const b = String(base || '').replace(/^v/, ''), k = Math.floor(+n) || 0;
 	if (k <= 0) return b;
 	if (!hotNew(b)) return b + ' V' + k;
-	const s = hotSeg(b); return s[0] + '.' + s[1] + '.' + ((s[2] || 0) + k);
+	const s = hotSeg(b), i = HOT_IN[b] || 0; return s[0] + '.' + s[1] + '.' + ((s[2] || 0) + (k > i ? k - i : 0));
 }
 const hotOne = (base, n) => (hotNew(base) ? 'v' + hotVer(base, n) : 'V' + n);
 // 当前版本：7.1.1 起把补丁算进去，更早的照旧只写正式版

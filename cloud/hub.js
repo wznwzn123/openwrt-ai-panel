@@ -30,7 +30,7 @@ import { installOldVer, ovScheduled, ovAccount } from './oldver.js';
 import { installWdStats } from './wdstats.js';
 import { installOpenStats } from './openstats.js';
 import { installHotRo, HR_KEY } from './hotro.js';
-import { hotVer, hotOne, hotNew, hotOf } from './hotver.js';
+import { hotVer, hotOne, hotNew, hotOf, hotIn } from './hotver.js';
 import { installBan, BAN_MSG } from './ban.js';
 import { installVpush, vpView } from './vpush.js';
 import { APPS, APPS_V, APPS_CATS } from './apps-data.js';
@@ -1947,7 +1947,7 @@ export async function hubFetch(req, env) {
 		if (a[0] === 'hotpin' && req.method === 'POST') {
 			const b = await body(), key = String(b.key || ''), base = String(b.base || '');
 			const r = await H.hotPin(key, base, b.n == null ? null : b.n, /^\d+\.\d+\.\d+$/.test(base) ? await hotList(env, base) : []);
-			if (r.st === 200) await H.alog('hot_pin', key, b.n == null ? '取消固定补丁' : '固定在 v' + hotVer(base, b.n));
+			if (r.st === 200) await H.alog('hot_pin', key, b.n == null ? '取消固定补丁' : '固定在 ' + (hotNew(base) ? '' : 'v' + base + ' ') + hotOne(base, b.n));
 			const { st, ...rest } = r; return J(rest, st);
 		}
 		const ox = await opsAdmin(req, a, H, body, u, env);
@@ -2179,7 +2179,7 @@ async function versionList(env, H) {
 		}
 		return fb.length ? fb : null;
 	});
-	return (v || []).slice().sort((a, b) => verCmp(b.v, a.v, 4));
+	return (v || []).filter((x) => !x.hot || x.hot > hotIn(x.base)).sort((a, b) => verCmp(b.v, a.v, 4)); // 打进正式版安装包的补丁不单列（7.1.1 的前 3 个）
 }
 async function cached(key, ttl, make) {
 	const cache = typeof caches !== 'undefined' ? caches.default : null;
@@ -2346,8 +2346,8 @@ async function changelogApi(env) {
 		// 全部退回了的补丁不再列出来（用户 11/28：补丁能退回）
 		let bs = null; try { bs = await hubObj(env).hotBackSet(); } catch (e) {}
 		const list = bs && bs.size ? all.map((x) => (x.hot ? { ...x, hot: x.hot.filter((h) => !bs.has(x.v.slice(1) + '-' + h.n)) } : x)) : all;
-		// 补丁给人看的写法（第 42 项）：v = v7.1.2 / v6.4.0 V4
-		return J({ ok: true, list: markMajor(list).map((x) => (x.hot ? { ...x, hot: x.hot.map((h) => ({ ...h, v: 'v' + hotVer(x.v, h.n) })) } : x)), at: v.at });
+		// 补丁给人看的写法（第 42 项）：v = v7.1.2 / v6.4.0 V4。尝鲜期间打进正式版安装包的（7.1.1 的前 3 个）不列
+		return J({ ok: true, list: markMajor(list).map((x) => (x.hot ? { ...x, hot: x.hot.filter((h) => h.n > hotIn(x.v)).map((h) => ({ ...h, v: 'v' + hotVer(x.v, h.n) })) } : x)), at: v.at });
 	} catch (e) { return J({ ok: false, error: '暂时读不到更新日志' }, 502); }
 }
 // 更新日志补上修复补丁（用户 11/28 16:50「官网更新记录怎么没看到补丁」）：GitHub 接口从官网服务器上常被限流，

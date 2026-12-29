@@ -11,7 +11,7 @@ import { ask } from '@/composables/ask'
 import { confirm } from '@/composables/confirm'
 import { pushToast, toastError } from '@/composables/toast'
 import { ago, dt } from '@/utils/fmt'
-import { hotNew, hotOne, hotVer, pinChips, pinN } from '@/utils/hotver'
+import { hotIn, hotNew, hotOne, hotVer, pinChips, pinN } from '@/utils/hotver'
 
 /* 热补丁分批推送和退回（用户 11/28）：尝鲜 → 10% → 50% → 全部，每批 6 小时；一台装失败就自动暂停（12/07 起只认托管版和尝鲜通过的自建版，没尝鲜的自建版只记不暂停）。
    推下一批、暂停 / 继续、全部退回（退到上一个）、重新推送；按台退回 = 把这台固定在某个补丁
@@ -64,7 +64,7 @@ async function load() {
   catch (e) { toastError(e, '补丁读不出来') } finally { loading.value = false }
 }
 async function act(x: any, a: string) {
-  const v = 'v' + hotVer(x.base, x.n)
+  const v = x.n > hotIn(x.base) ? 'v' + hotVer(x.base, x.n) : hotOne(x.base, x.n)
   const C: Record<string, any> = {
     next: { title: '推下一批：' + v, message: '现在推到' + NEXT[x.stage] + ' 不等 6 小时。', confirmText: '推下一批' },
     pause: { title: '暂停：' + v, message: '还没装的先不装，已经装了的照常用。', confirmText: '暂停' },
@@ -92,7 +92,7 @@ async function unpin(p: any) {
   try { await post('hotpin', { key: p.key, base: p.base, n: null }); pushToast('已取消固定'); load() } catch (e) { toastError(e, '没成功') }
 }
 // 官网存的安装包：标签换成人能看懂的名字
-const dlHot = (t: string) => { const m = /^hot-(.+)-(\d+)$/.exec(t); return !m ? t : !hotNew(m[1]) ? '补丁 v' + m[1] + ' V' + +m[2] : (+m[2] ? '补丁 ' : '') + hotOne(m[1], m[2]) }
+const dlHot = (t: string) => { const m = /^hot-(.+)-(\d+)$/.exec(t); return !m ? t : !hotNew(m[1]) ? '补丁 v' + m[1] + ' V' + +m[2] : (+m[2] > hotIn(m[1]) ? '补丁 ' : '') + hotOne(m[1], m[2]) }
 const dlName = (t: string) => t.startsWith('hot-') ? dlHot(t) : t.startsWith('cfd/') ? 'cloudflared ' + t.slice(4) : t + ' 安装包和 App'
 const mb = (b: number) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
 async function loadDl() { try { const r = await get('dlcache'); dlc.value = r.list || []; dlcOff.value = !!r.off } catch (e) { toastError(e, '官网存的安装包读不出来') } }

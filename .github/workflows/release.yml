@@ -10,9 +10,9 @@ on:
         required: true
         default: v1.0.0
       mode:
-        description: 怎么发。要整点发：先选「先存成草稿」（或者「现在发布」勾上尝鲜，先给尝鲜用户试），检查好以后再运行一次选「到点转正式版」（到时间前 5 小时 45 分以内开；到点以前取消那次运行就不会发）
+        description: 怎么发。要整点发：先选「先存成草稿」（或者「现在发布」勾上尝鲜，先给尝鲜用户试），检查好以后再运行一次选「到点转正式版」（可以提前两天开；到点以前取消那次运行就不会发）。尝鲜期间打了补丁、要把补丁打进安装包：转正式版以前先运行一次「重新打包」（tools/repack.sh）
         type: choice
-        options: [现在发布, 先存成草稿, 到点转正式版]
+        options: [现在发布, 先存成草稿, 重新打包, 到点转正式版]
         default: 现在发布
       at:
         description: 到点公开的时间（只有「到点转正式版」用；不填就用 cloud/golive.js 里的，例如 2027-01-01T00:00:00+08:00）
@@ -33,7 +33,7 @@ permissions:
 jobs:
   # 7.1.1 起：电脑版（Windows）。打包的那台机器碰不到签名的密钥，说明在 pc.yml；没打成就不往下发
   pc:
-    if: ${{ inputs.mode != '到点转正式版' }}
+    if: ${{ inputs.mode == '现在发布' || inputs.mode == '先存成草稿' }}
     permissions:
       contents: read
     uses: ./.github/workflows/pc.yml
@@ -44,7 +44,7 @@ jobs:
       PC_SIGN_KEY: ${{ secrets.PC_SIGN_KEY }}
   release:
     needs: pc
-    if: ${{ inputs.mode != '到点转正式版' }}
+    if: ${{ inputs.mode == '现在发布' || inputs.mode == '先存成草稿' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -180,10 +180,105 @@ jobs:
       version: ${{ inputs.version }}
       release: true
     secrets: inherit
+  # 重新打包（7.1.1，用户 12/28、12/29 定）：尝鲜期间的补丁打进安装包，版本号不变。只换安装包、校验值和签名，App 和电脑版还是原来的文件。
+  # 换以前把旧的存进这次运行的附件（old-packages，14 天）。官网自己存的那份换完要另外清掉
+  repack:
+    if: ${{ inputs.mode == '重新打包' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 核对能不能换
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: tools/repack.sh check "$VERSION"
+      - name: 装面板精简工具
+        run: npm ci --prefix tools/minify --no-audit --no-fund
+      - name: 打包
+        env:
+          HUB_URL: ${{ vars.HUB_URL }}
+          VERSION: ${{ inputs.version }}
+        run: sh tools/pack.sh "$VERSION"
+      - name: 核对安装包跟最后那个补丁一样
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: tools/repack.sh same "$VERSION"
+      - name: 给安装包签名（新密钥）
+        env:
+          RELEASE_SIGN_KEY_V6: ${{ secrets.RELEASE_SIGN_KEY_V6 }}
+        run: node tools/sign.mjs dist/SHA256SUMS
+      - name: 给安装包签名（旧密钥，给老路由器升级用）
+        env:
+          RELEASE_SIGN_KEY: ${{ secrets.RELEASE_SIGN_KEY }}
+        run: if [ -n "$RELEASE_SIGN_KEY" ]; then node tools/sign.mjs --old dist/SHA256SUMS; else echo "::notice::没有旧密钥，不签旧的那份"; fi
+      - name: 安装包来源证明
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: 旧的安装包存一份
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: tools/repack.sh save "$VERSION" old
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: old-packages
+          path: old
+          retention-days: 14
+      - name: 换掉发布里的安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: tools/repack.sh swap "$VERSION"
   # 第 41 项（用户 12/26 定，1 月 1 日 00:00 整）：等到时间那一刻，把草稿或者尝鲜版（预发布）变成正式版、把 main 快进到这个分支。说明在 tools/golive.sh
   # 不用定时任务（schedule）：GitHub 的定时会晚几分钟到几十分钟
-  golive:
+  # 一个任务最多跑 6 小时，用户要提前两天开（12/29）：先核对一遍，对了再一段一段等（hold，每段最多 5 小时半，到时间前一个半小时就停），最后 golive 等到零点。
+  # 取消这次运行，后面的都不跑
+  golive-check:
     if: ${{ inputs.mode == '到点转正式版' }}
+    runs-on: ubuntu-latest
+    outputs:
+      at: ${{ steps.c.outputs.at }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 先核对一遍
+        id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          AT: ${{ inputs.at }}
+        run: |
+          if [ -z "$AT" ]; then AT=$(node --input-type=module -e "import { GO } from './cloud/golive.js'; if (GO.at) console.log(new Date(GO.at).toISOString())"); fi
+          [ -n "$AT" ] || { echo "::error::没有时间：填 at，或者写进 cloud/golive.js"; exit 1; }
+          S=$(date -d "$AT" +%s); [ $((S - $(date +%s))) -le 198000 ] || { echo "::error::太早了：最多提前 55 小时开"; exit 1; }
+          CHECK=1 tools/golive.sh "$VERSION" "hot-${VERSION#v}-0" "$AT" main "$GITHUB_SHA"
+          echo "at=$(date -u -d "@$S" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+  hold:
+    needs: golive-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - name: 等着
+        env:
+          AT: ${{ needs.golive-check.outputs.at }}
+        run: |
+          E=$(($(date +%s) + 19800)); U=$(($(date -d "$AT" +%s) - 5400)); [ "$U" -lt "$E" ] && E=$U
+          while :; do L=$((E - $(date +%s))); [ "$L" -le 0 ] && break; echo "这一段还有 $((L / 60)) 分钟"; [ "$L" -gt 1200 ] && sleep 1200 || sleep "$L"; done
+  golive:
+    needs: [golive-check, hold]
+    if: ${{ !cancelled() && needs.golive-check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -193,11 +288,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
-          AT: ${{ inputs.at }}
-        run: |
-          if [ -z "$AT" ]; then AT=$(node --input-type=module -e "import { GO } from './cloud/golive.js'; if (GO.at) console.log(new Date(GO.at).toISOString())"); fi
-          [ -n "$AT" ] || { echo "::error::没有时间：填 at，或者写进 cloud/golive.js"; exit 1; }
-          tools/golive.sh "$VERSION" "hot-${VERSION#v}-0" "$AT" main "$GITHUB_SHA"
+          AT: ${{ needs.golive-check.outputs.at }}
+        run: tools/golive.sh "$VERSION" "hot-${VERSION#v}-0" "$AT" main "$GITHUB_SHA"
       - name: 官网存一份
         continue-on-error: true
         env:
@@ -206,3 +298,18 @@ jobs:
           HUB_URL: ${{ vars.HUB_URL }}
           VERSION: ${{ inputs.version }}
         run: tools/hub-store.sh "$VERSION"
+  # 上面那个的机器中途坏了，换一台接着做（golive.sh 重复跑没关系：已经是正式版了就只核对一遍）
+  golive-again:
+    needs: [golive-check, golive]
+    if: ${{ !cancelled() && needs.golive.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: 再来一次
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          AT: ${{ needs.golive-check.outputs.at }}
+        run: tools/golive.sh "$VERSION" "hot-${VERSION#v}-0" "$AT" main "$GITHUB_SHA"

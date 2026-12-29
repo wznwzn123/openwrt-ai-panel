@@ -2,7 +2,7 @@
 # 到点转正式版（用户 12/26 定：7.1.1 要 2027 年 1 月 1 日 00:00 整发出；12/28 改成先发尝鲜版）。release.yml 的「到点转正式版」叫它，也能单独试
 # 草稿、尝鲜版（预发布）都行：草稿要是这个提交打的；尝鲜版可以是更早的提交打的（后面又加了补丁的提交），main 快进到现在这个提交
 # 用法：tools/golive.sh <版本标签> <V0 标签> <到点的时间，date 认的写法> <快进哪个分支> <提交号>
-#   只看对不对、不等不公开：CHECK=1 tools/golive.sh …
+#   只看对不对、不等不公开：CHECK=1 tools/golive.sh …（离到点多久都能查）
 # 要求：GH_TOKEN、GH_REPO（GitHub Actions 里现成的）。草稿或尝鲜版要先做好
 # 到点那一刻同时做三件：公开正式版（设成最新）、公开 V0、把分支快进到这个提交。哪件没成就重试，都成了再核对一遍；取消这次运行就不会发
 set -uo pipefail
@@ -31,7 +31,21 @@ check() { # 编号 要的文件…
 	for f in "$@"; do jq -e --arg f "$f" '.assets[] | select(.name == $f and .state == "uploaded" and .size > 0)' "$tmp/r" >/dev/null || die "$t 里没有 $f"; done
 	say "$(jq -r '.tag_name + (if .draft then " 草稿" elif .prerelease then " 预发布" else " 正式版" end) + "，" + (.assets | length | tostring) + " 个文件：" + ([.assets[].name] | join(" "))' "$tmp/r")"
 }
-check "$ID" $NEED; check "$HID" ${HNEED:-hot.tar.gz SHA256SUMS SHA256SUMS.sig2}
+check "$ID" $NEED
+# 安装包和校验值是同一次打的；先发尝鲜版又重新打包的版本（cloud/hotver.js 的 HOT_IN），安装包要真的是重新打过的
+asset() { gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$(jq -r --arg f "$1" '.assets[] | select(.name == $f) | .id' "$tmp/r")" > "$2" || die "$V 的 $1 下不下来"; }
+if jq -e '.assets[] | select(.name == "SHA256SUMS") | .digest // empty' "$tmp/r" >/dev/null; then
+	asset SHA256SUMS "$tmp/sums"; n=0
+	while read -r h f; do [ "$(jq -r --arg f "$f" '.assets[] | select(.name == $f) | .digest' "$tmp/r")" = "sha256:$h" ] || die "$V 的 $f 跟 SHA256SUMS 对不上"; n=$((n + 1)); done < "$tmp/sums"
+	[ "$n" -ge 6 ] || die "$V 的 SHA256SUMS 只有 $n 行"
+	say "$n 个安装包跟校验值对得上"
+	K=$(sh "$(dirname "$0")/hot-in.sh" "$V")
+	if [ -n "$K" ]; then
+		asset openwrt-claude-panel.tar.gz "$tmp/pk"; tar xzOf "$tmp/pk" openwrt-claude-panel/EDITION > "$tmp/ed" 2>/dev/null; grep -qx "PKG_HOT=$K" "$tmp/ed" || die "$V 的安装包没带前 $K 个补丁：先运行「重新打包」"
+		say "安装包带着前 $K 个补丁"
+	fi
+fi
+check "$HID" ${HNEED:-hot.tar.gz SHA256SUMS SHA256SUMS.sig2}
 OLD=$(gh api "repos/$R/git/ref/heads/$BR" --jq .object.sha) || die "读不到分支 $BR"
 if [ "$OLD" != "$SHA" ]; then ST=$(gh api "repos/$R/compare/$OLD...$SHA" --jq .status) || die "比不了 $BR 和这个提交"; [ "$ST" = ahead ] || die "$BR 不能直接快进到这个提交（$ST）"; fi
 # 2. 时间：机器的钟跟 GitHub 的钟对一下（GitHub 按它自己的钟记发布时间）
@@ -45,9 +59,9 @@ off() { # GitHub 比这台机器快几秒：连着问，等它的秒数跳一下
 	echo 0
 }
 NOW=$(date +%s); LEFT=$((AT - NOW))
+[ "${CHECK:-}" = 1 ] && [ "$LEFT" -ge -86400 ] && { note "检查通过，没有改动。离 $(hm $AT) 还有 $((LEFT / 60)) 分钟"; exit 0; }
 [ "$LEFT" -gt 20700 ] && die "离 $(hm $AT) 还有 $((LEFT / 60)) 分钟，太早了：一次运行最多等 6 小时，到时间前 5 小时 45 分以内再开"
 [ "$LEFT" -lt -86400 ] && die "$(hm $AT) 已经过了一天以上，不自动发：要现在发，把时间改成现在"
-[ "${CHECK:-}" = 1 ] && { note "检查通过，没有改动"; exit 0; }
 note "等到台北时间 $(hm $AT) 公开 $V 和 $H，把 $BR 快进到 ${SHA:0:7}。在那以前取消这次运行就不会发"
 while :; do
 	LEFT=$((AT - $(date +%s))); [ "$LEFT" -le 90 ] && break

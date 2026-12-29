@@ -10,7 +10,7 @@ on:
         description: 给哪个版本（例如 6.0.0）
         required: true
       n:
-        description: 第几个补丁（比这个版本上一个补丁大，从 1 开始；7.1.1 的第 1 个用户看到的是 v7.1.2；0 = 正式版原样，发版时自动发，没发成才在这里补）
+        description: 第几个补丁（比这个版本上一个补丁大，从 1 开始；7.1.1 的前 3 个打进了正式版，第 4 个用户看到的是 v7.1.2；0 = 正式版原样，发版时自动发，没发成才在这里补）
         required: true
       notes:
         description: 一句话说明（会记在用户的「通知」里）
@@ -48,8 +48,8 @@ jobs:
         run: |
           TAG="hot-$BASE-$N"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG 已经发过了，编号要换一个更大的"; exit 1; fi
-          # 标题写给人看的版本：7.1.1 的第 1 个补丁写 v7.1.2（第 42 项）；标签照旧 hot-7.1.1-1
-          TITLE="v$(node --input-type=module -e 'import { hotVer } from "./cloud/hotver.js"; process.stdout.write(hotVer(process.argv[1], process.argv[2]))' "$BASE" "$N")"
+          # 标题写给人看的版本：7.1.1 正式版以后的第 1 个补丁写 v7.1.2（第 42 项），尝鲜期间打进安装包的写「v7.1.1 补丁 3」；标签照旧 hot-7.1.1-4
+          TITLE=$(node --input-type=module -e 'import { hotVer, hotOne, hotIn } from "./cloud/hotver.js"; const [b, n] = process.argv.slice(1); process.stdout.write(+n > 0 && +n <= hotIn(b) ? hotOne(b, n) : "v" + hotVer(b, n))' "$BASE" "$N")
           printf '%s\n\n' "$NOTES" > dist-hot/notes.md
           # #109：带了尝鲜要点就在说明第三行写一行，后台「补丁」页据此列出要点（路由器用的是补丁包里签过名的 hot.json）
           node -e 'const h=require("./dist-hot/hot.json");if(h.checks&&h.checks.length)process.stdout.write("尝鲜要点："+h.checks.map((x)=>x.t).join("；")+"\n\n")' >> dist-hot/notes.md

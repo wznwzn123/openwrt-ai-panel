@@ -14,6 +14,10 @@ if command -v node >/dev/null 2>&1; then node tools/build-src.mjs --check || { e
 # ucode 程序「先用后定义」：有就不打包（#113，oc_file_sum 那次）。没有 python3 的机器跳过，Actions 里一定会跑
 if command -v python3 >/dev/null 2>&1; then python3 tools/fwdref.py >&2 || { echo "先把上面这几处挪到用之前" >&2; exit 1; }; fi
 V=${1:-$(git describe --tags --always 2>/dev/null || echo dev)}
+# 先发尝鲜版、再重新打包的版本（7.1.1）：尝鲜期间的前几个补丁打进安装包，EDITION 里写 PKG_HOT，面板版本跟那个补丁一样写成 7.1.1-h3（显示还是 7.1.1）。
+# 几个写在 cloud/hotver.js 的 HOT_IN 里，别的版本没有
+PHOT=$(sh tools/hot-in.sh "$V")
+PV="${V#v}${PHOT:+-h$PHOT}"
 rm -rf dist && mkdir -p dist/tmp
 # 小闪存模式要用的 cloudflared 校验值：从 Cloudflare 官方 GitHub 发布下载固定版本（tools/cloudflared.ver），
 # 算出 SHA256 写进每个安装包；路由器下载后用它核对，对不上就不运行。
@@ -95,10 +99,11 @@ for ai in ai noai; do
 		[ -s dist/cfd.sums ] && cp dist/cfd.sums "$d/src/etc/cfd.sums"
 		[ -s dist/ucode.sums ] && cp dist/ucode.sums "$d/src/etc/ucode.sums"
 		[ -s dist/pkgfix.sums ] && cp dist/pkgfix.sums "$d/src/etc/pkgfix.sums"
-		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"${V#v}\">/" "$d/src/www/panel/index.html"
+		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"$PV\">/" "$d/src/www/panel/index.html"
 		slim "$d"
 		cp "docs/install-$k.md" "$d/INSTALL.md"
 		printf '# %s（%s）\nPKG_AI=%s\nPKG_ED=%s\nPKG_VER=%s\nPKG_CODE=%s\n' "$name" "$V" "$( [ $ai = ai ] && echo 1 || echo 0 )" "$ed" "${V#v}" "$k" > "$d/EDITION"
+		[ -n "$PHOT" ] && echo "PKG_HOT=$PHOT" >> "$d/EDITION"
 		# 安装失败时用户同意上报，发到这里（只在设置了 HUB_URL 时）
 		[ -n "$HUB_URL" ] && echo "PKG_REPORT=$HUB_URL" >> "$d/EDITION"
 		if [ "$ed" = lite ]; then
@@ -129,10 +134,11 @@ if [ -n "$HUB_URL" ]; then
 		[ -s dist/cfd.sums ] && cp dist/cfd.sums "$d/src/etc/cfd.sums"
 		[ -s dist/ucode.sums ] && cp dist/ucode.sums "$d/src/etc/ucode.sums"
 		[ -s dist/pkgfix.sums ] && cp dist/pkgfix.sums "$d/src/etc/pkgfix.sums"
-		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"${V#v}\">/" "$d/src/www/panel/index.html"
+		sed -i "s/<meta name=\"panel-ver\" content=\"dev\">/<meta name=\"panel-ver\" content=\"$PV\">/" "$d/src/www/panel/index.html"
 		slim "$d"
 		cp docs/install-hosted.md "$d/INSTALL.md"
 		printf '# %s（%s）\nPKG_AI=%s\nPKG_ED=full\nPKG_HUB=%s\nPKG_VER=%s\nPKG_CODE=%s\n' "$name" "$V" "$( [ $ai = ai ] && echo 1 || echo 0 )" "$HUB_URL" "${V#v}" "$k" > "$d/EDITION"
+		[ -n "$PHOT" ] && echo "PKG_HOT=$PHOT" >> "$d/EDITION"
 		tar -C dist/tmp/$k -czf dist/openwrt-claude-panel-$k.tar.gz openwrt-claude-panel
 	done
 fi

@@ -502,12 +502,14 @@ function plan_rules(slots, off) {
 
 // 第 42 项（用户 12/26）：给人看的版本。从 7.1.1 起补丁写成版本号最后一位（7.1.1 的第 1 个补丁 = 7.1.2），更早的照旧写 6.4.0 V4
 // 跟 cloud/hotver.js 一样，改了要一起改（cloud/test/test_hotver.mjs 核对）
+// 7.1.1 的前 3 个补丁打进了正式版安装包：装到第几个都写 7.1.1，第 4 个写 7.1.2
 function hot_ver(base, n) {
 	n = +n || 0;
 	if (!(n > 0)) return '' + base;
 	let s = map(split('' + base, '.'), (x) => +x || 0), a = s[0] ?? 0, b = s[1] ?? 0, c = s[2] ?? 0;
 	if (a < 7 || (a == 7 && (b < 1 || (b == 1 && c < 1)))) return base + ' V' + n;
-	return a + '.' + b + '.' + (c + n);
+	let i = { '7.1.1': 3 }['' + base] ?? 0;
+	return a + '.' + b + '.' + (c + (n > i ? n - i : 0));
 }
 
 export { OCF_MARK, oc_dir, oc_custom, ocf_ready, gu_net, gu_on, gu_proxy, guard_dst, guard_write, re_all, hot_ver, mac17, plan_norm, plan_spans, plan_blocked, plan_now, plan_rules, plan_mow, plan_ok_at, hm_min, node_meta, node_pick, main_group, D, DN_PATH, dev_aliases, name_clean, dev_label, shq, sh, readj, writej, now, uci, enc, api, clash_ctl, clash_kill, mem_mb, notify, lan_devices, panel_domain, panel_direct, tun_proxy, bl_ruleset_write, local_key, ann_hub, ann_fetch, ann_list, ann_rid, ANN_CACHE };

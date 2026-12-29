@@ -4,7 +4,7 @@ import Drawer from '@/components/ui/Drawer.vue'
 import Tag from '@/components/ui/Tag.vue'
 import { get } from '@/api'
 import { ago, day, dt, full, pxText, onText } from '@/utils/fmt'
-import { hotNew, hotOne, hotVer } from '@/utils/hotver'
+import { hotIn, hotNew, hotOne, hotVer } from '@/utils/hotver'
 
 /* 一台路由器的「详细信息」（用户 11/30 12:01「在路由器加一个详细信息，要全部信息」）：
    官网存的这台的全部记录、心跳报的每一项、状态和事件、发给手机的通知、云端备份、账号、补丁、推版本、升级提醒、续期、操作记录。
@@ -118,7 +118,7 @@ const beat = computed<Row[]>(() => {
           <template v-else-if="info.ovOff"><dt>升级提醒</dt><dd>已关掉</dd></template>
         </dl>
         <p v-if="!info.hot.length" class="dd-empty sm">没有补丁记录</p>
-        <div v-else class="dd-list"><div v-for="h in info.hot" :key="h.v" class="dd-li"><b>v{{ h.n ? hotVer(h.base, h.n) : h.base + ' V0' }}</b> · <span :class="h.res === 'fail' && 'bad'">{{ HRES[h.res] || h.res }}</span><span v-for="(f, i) in h.fails" :key="i" class="dd-sub">{{ f.back ? '退回' : f.soft ? '下载失败' : '装失败' }}：{{ f.err }}{{ f.c > 1 ? '（' + f.c + ' 次）' : '' }} · {{ dt(f.at) }}</span></div></div>
+        <div v-else class="dd-list"><div v-for="h in info.hot" :key="h.v" class="dd-li"><b>{{ h.n && h.n <= hotIn(h.base) ? hotOne(h.base, h.n) : 'v' + (h.n ? hotVer(h.base, h.n) : h.base + ' V0') }}</b> · <span :class="h.res === 'fail' && 'bad'">{{ HRES[h.res] || h.res }}</span><span v-for="(f, i) in h.fails" :key="i" class="dd-sub">{{ f.back ? '退回' : f.soft ? '下载失败' : '装失败' }}：{{ f.err }}{{ f.c > 1 ? '（' + f.c + ' 次）' : '' }} · {{ dt(f.at) }}</span></div></div>
       </section>
       <section v-if="info.w" class="dd-sec"><h4>云端备份（{{ info.w.bk.length }}）</h4>
         <p v-if="!info.w.bk.length" class="dd-empty sm">没有</p>

@@ -270,7 +270,7 @@ const KY_DO = {
 		kyCard(b, l, [kyGo('查看实时监控', 'mon'), a.w === 'disk' && kyCan('reboot') ? kyGo('查看空间', 'store') : null]);
 	},
 	async uptime(b) { const o = await P('overview'), s = o.system || {}; kyCard(b, [{ t: '路由器开机', s: dur(s.uptime) }, { t: '上次开机', s: new Date(Date.now() - s.uptime * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }, o.wan && o.wan.up ? { t: '宽带已连接', s: dur(o.wan.uptime) } : null]); },
-	async info(b) { const s = (await P('overview')).system || {}, m = document.querySelector('meta[name="panel-ver"]'); kyCard(b, [{ t: '型号', s: s.model }, { t: '系统', sub: s.firmware || '' }, m ? { t: '面板', s: 'v' + m.content } : null], [kyGo('我的主页', 'me')]); },
+	async info(b) { const s = (await P('overview')).system || {}, m = document.querySelector('meta[name="panel-ver"]'); kyCard(b, [{ t: '型号', s: s.model }, { t: '系统', sub: s.firmware || '' }, m ? { t: '面板', s: pverText(m.content) } : null], [kyGo('我的主页', 'me')]); },
 	async myip(b) {
 		const r = await kyDo(b, '正在查询出口 IP', () => P('myip', {}, 30000)), o = (r.overseas || []).find((x) => x.kind) || (r.overseas || [])[0];
 		if (!r.domestic && !o) return kyTx(b, '没查到，网可能不通');

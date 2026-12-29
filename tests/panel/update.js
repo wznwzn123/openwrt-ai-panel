@@ -113,7 +113,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 	// 第 42 项（用户 12/26 23:29）：7.1.1 起补丁写成版本号最后一位，不写 V 几：状态、弹窗、装好、装失败、下个正式版
 	for (const [w, h, dark] of [[320, 640, false], [390, 844, true], [430, 932, false], [1280, 800, false]]) {
 		const T = `（7.1.1 ${w}${dark ? ' 深色' : ''}）`, k = w + (dark ? '-dark' : '');
-		Object.assign(U, { cur: '7.1.1', latest: '7.1.1', hot: 0, hotn: 1, seen: '' });
+		Object.assign(U, { cur: '7.1.1', latest: '7.1.1', hot: 3, hotn: 4, seen: '' }); // 正式版安装包带着前 3 个补丁，显示 7.1.1；第 4 个写 7.1.2
 		const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900, colorScheme: dark ? 'dark' : 'light', storageState: await ctx.storageState() });
 		const p = await c.newPage(); p.on('pageerror', (e) => problems.push('页面错误' + T + '：' + e.message));
 		const st = () => p.textContent('#updState'), md = async () => (await p.textContent('.modal')).replace(/\s+/g, ' ');
@@ -123,7 +123,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 		ok('正在安装：v7.1.1 · 正在安装 v7.1.2…' + T, (await st()) === 'v7.1.1 · 正在安装 v7.1.2…', await st());
 		ok('弹窗：当前版本 v7.1.1，最新版本 正在安装 v7.1.2…，没有「修复补丁」和 V 几' + T, /当前版本v7\.1\.1/.test((await md()).replace(/ /g, '')) && /最新版本正在安装v7\.1\.2…/.test((await md()).replace(/ /g, '')) && !/修复补丁|V\d|已是最新/.test(await md()), await md());
 		await p.screenshot({ path: path.join(__dirname, 'shots', `update-711-ing-${k}.png`) });
-		U.hot = 1; await W(5000);
+		U.hot = 4; await W(5000);
 		ok('装好：v7.1.2 · 已是最新版，弹窗两行都是 v7.1.2' + T, (await st()) === 'v7.1.2 · 已是最新版' && (await p.textContent('[data-hotcur]')) === 'v7.1.2' && (await p.textContent('[data-hotkv]')) === 'v7.1.2', (await st()) + ' ' + (await md()));
 		await p.reload(); await W(2500); await p.click('[data-t="update"]'); await W(900);
 		ok('再打开：当前、最新都是 v7.1.2，已是最新版' + T, /当前版本v7\.1\.2最新版本v7\.1\.2.*已是最新版/.test((await md()).replace(/ /g, '')) && !/V\d/.test(await md()), await md());

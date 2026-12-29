@@ -319,8 +319,10 @@ const topLay = (page) => page.evaluate(() => { const bar = document.querySelecto
 		ok('装了补丁：面板版本写「v6.2.0 V4」，跟检查更新一样' + T, /面板版本\s*v6\.2\.0 V4/.test(tv) && !/-h4/.test(tv), (tv.match(/面板版本.{0,20}/) || [''])[0]);
 		await pg.locator('#meBox dt', { hasText: '面板版本' }).scrollIntoViewIfNeeded(); await W(300);
 		await pg.screenshot({ path: path.join(SHOT, `me-pver-${w}${dark ? '-dark' : ''}.png`) });
-		PV = '7.1.1-h1'; await pg.reload(); await W(2400);
-		{ const t = await pg.textContent('#meBox'); ok('7.1.1 的第 1 个补丁：面板版本写「v7.1.2」' + T, /面板版本\s*v7\.1\.2/.test(t) && !/V1|-h1/.test(t), (t.match(/面板版本.{0,20}/) || [''])[0]); }
+		PV = '7.1.1-h3'; await pg.reload(); await W(2400);
+		{ const t = await pg.textContent('#meBox'); ok('7.1.1 正式版（安装包带着前 3 个补丁）：面板版本写「v7.1.1」' + T, /面板版本\s*v7\.1\.1(?![0-9])/.test(t) && !/补丁 3|-h3/.test(t), (t.match(/面板版本.{0,20}/) || [''])[0]); }
+		PV = '7.1.1-h4'; await pg.reload(); await W(2400);
+		{ const t = await pg.textContent('#meBox'); ok('7.1.1 的第 1 个补丁：面板版本写「v7.1.2」' + T, /面板版本\s*v7\.1\.2/.test(t) && !/V4|-h4/.test(t), (t.match(/面板版本.{0,20}/) || [''])[0]); }
 		PV = '6.2.0'; await pg.reload(); await W(2400);
 		ok('没装补丁：写「v6.2.0」' + T, /面板版本\s*v6\.2\.0(?! V)/.test(await pg.textContent('#meBox')));
 		PV = ''; await c.close();

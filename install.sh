@@ -264,7 +264,7 @@ UPGRADE=0
 
 # ---------- 选版本 ----------
 # 发布的安装包里有 EDITION 文件，写着这个包是哪个版本；参数可以覆盖它
-PKG_AI=""; PKG_ED=""; PKG_HUB=""; PKG_VER=""; PKG_CODE=""
+PKG_AI=""; PKG_ED=""; PKG_HUB=""; PKG_VER=""; PKG_CODE=""; PKG_HOT=""
 [ -f "$SRC/../EDITION" ] && . "$SRC/../EDITION"
 # 托管版：安装包都一样，AI 版还是纯面板版在终端里选（输 1 或 2）；再装一次（升级）时默认原来那个，一键更新不问
 [ -n "$AI" ] || [ -n "$PKG_HUB" ] || AI=$PKG_AI
@@ -954,6 +954,8 @@ done
 CODE=$( [ "$AI" = 1 ] && echo ai || echo noai )
 if [ -n "$HUB" ]; then CODE=hosted-$CODE; else CODE=$CODE-$ED; fi
 printf 'VER=%s\nCODE=%s\nAT=%s\n' "${PKG_VER:-dev}" "$CODE" "$(date +%s)" > $D/version
+# 安装包里已经带着前几个补丁（7.1.1 尝鲜期间的 3 个，tools/pack.sh 写的 PKG_HOT）：记下来，不再装一遍
+case "$PKG_HOT" in ''|0|*[!0-9]*) ;; *) echo "HOT=$PKG_HOT" >> $D/version ;; esac
 # 12/06：记下面板程序文件的校验值（以后被改过，看门狗每小时核对时看得出来，面板提示可以「修复面板」）
 # 记不下来（比如固件里没有 sha256sum）不影响用：以前这里失败会让整个安装停下，只写「代码 1」
 STEP="记校验值"
