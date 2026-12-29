@@ -9,7 +9,7 @@ if (/releases\\/assets\\/(.+)$/.test(p)) { process.stdout.write(fs.readFileSync(
 if (/releases\\?/.test(p)) o = L; else if (/releases\\/latest/.test(p)) o = L.find((x) => !x.draft && !x.prerelease) || {}; else if (/releases\\/(\\d+)$/.test(p)) o = L.find((x) => x.id === +/(\\d+)$/.exec(p)[1]); else if (/git\\/ref/.test(p)) o = { object: { sha: fs.readFileSync(T + '/ref', 'utf8') } }; else if (/compare/.test(p)) o = { status: (JSON.parse(fs.readFileSync(T + '/cmp', 'utf8')))[p.split('compare/')[1]] || 'diverged' };
 if (a.includes('PATCH')) { fs.appendFileSync(T + '/repub', '1'); Object.assign(o, { draft: false, prerelease: false }); fs.writeFileSync(T + '/rel.json', JSON.stringify(L)); }
 if (q < 0) console.log(JSON.stringify(o)); else { const r = require('child_process').spawnSync('jq', ['-r', a[q + 1]], { input: JSON.stringify(o) }); process.stdout.write(r.stdout); process.exit(r.status); }`, { mode: 0o755 });
-fs.writeFileSync(path.join(bin, 'curl'), '#!/bin/bash\nLC_ALL=C date -u "+Date: %a, %d %b %Y %H:%M:%S GMT"\n', { mode: 0o755 });
+fs.writeFileSync(path.join(bin, 'curl'), '#!/bin/bash\nLC_ALL=C date -u -d "${SKEW:-0} seconds" "+Date: %a, %d %b %Y %H:%M:%S GMT"; sleep "${SLOW:-0}"\n', { mode: 0o755 });
 fs.writeFileSync(path.join(bin, 'python3'), `#!/usr/bin/env node
 const fs = require('fs'), T = ${JSON.stringify(T)}, a = process.argv.slice(5); fs.writeFileSync(T + '/fired', JSON.stringify(a)); fs.writeFileSync(T + '/unpub', process.env.UNPUB || ''); const L = JSON.parse(fs.readFileSync(T + '/rel.json')); if (process.env.NOFIRE) process.exit(1);
 for (let i = 0; i < a.length; i += 4) { const p = a[i + 2], b = JSON.parse(a[i + 3]), m = /releases\\/(\\d+)$/.exec(p); if (m) { const x = L.find((y) => y.id === +m[1]); if (x.draft) x.published_at = new Date().toISOString(); Object.assign(x, b); } else fs.writeFileSync(T + '/ref', b.sha); } if (process.env.LATE) L.find((y) => y.id === 11).draft = true; fs.writeFileSync(T + '/rel.json', JSON.stringify(L));`, { mode: 0o755 });
@@ -36,6 +36,9 @@ r = run(rel({ draft: true, prerelease: false, published_at: null }, { draft: tru
 r = run(rel({ draft: true }), { sha: 'bbbbbbbbbb' }); ok('上次收回以后机器坏了（草稿、有发布时间、不是这个提交打的）：接着公开', r.st === 0 && !r.L[0].draft && !r.L[0].prerelease && r.ref === 'bbbbbbbbbb', r.o);
 r = run(rel({ draft: true, published_at: null }), { sha: 'bbbbbbbbbb' }); ok('从没公开过、不是这个提交打的草稿：照旧不公开', r.st === 1 && !r.fired, r.o);
 r = run(rel(), { env: { LATE: '1' } }); ok('收回办得慢、公开以后又变回草稿：看得出来，再公开一次', r.st === 0 && r.repub && !r.L[0].draft && !r.L[0].prerelease && /再公开一次/.test(r.o), r.o);
+r = run(rel(), { env: { SLOW: '0.4' } }); ok('GitHub 回得慢：不当成它的钟慢', r.st === 0 && /快 0 秒/.test(r.o), r.o);
+r = run(rel(), { env: { SKEW: '-6' } }); ok('GitHub 的钟真的慢 6 秒：量得出来', r.st === 0 && /快 -(5\.[5-9]|6\.[0-4])\d* 秒/.test(r.o), r.o);
+r = run(rel(), { env: { SKEW: '90' } }); ok('差太多：停下，不公开', r.st === 1 && !r.fired && /不对劲/.test(r.o), r.o);
 // 12/29：安装包跟校验值对一遍；7.1.1 的安装包要是重新打过的（带着前 3 个补丁）
 {
 	const { execSync } = await import('child_process'), { createHash } = await import('crypto'), KS = ['-ai-lite', '-ai-full', '-noai-lite', '-noai-full', '-hosted-ai', '-hosted-noai', '-hosted', ''];

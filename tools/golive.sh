@@ -53,14 +53,16 @@ check "$HID" ${HNEED:-hot.tar.gz SHA256SUMS SHA256SUMS.sig2}
 OLD=$(gh api "repos/$R/git/ref/heads/$BR" --jq .object.sha) || die "读不到分支 $BR"
 if [ "$OLD" != "$SHA" ]; then ST=$(gh api "repos/$R/compare/$OLD...$SHA" --jq .status) || die "比不了 $BR 和这个提交"; [ "$ST" = ahead ] || die "$BR 不能直接快进到这个提交（$ST）"; fi
 # 2. 时间：机器的钟跟 GitHub 的钟对一下（GitHub 按它自己的钟记发布时间）
-off() { # GitHub 比这台机器快几秒：连着问，等它的秒数跳一下的那一刻
-	local p="" d t i
-	for i in $(seq 1 40); do
-		d=$(curl -sI -m 5 https://api.github.com/zen | tr -d '\r' | sed -n 's/^[Dd]ate: //p'); t=$(date +%s.%N); d=$(date -d "$d" +%s 2>/dev/null) || continue
-		[ -n "$p" ] && [ "$d" -gt "$p" ] && { awk -v a="$d" -v b="$t" 'BEGIN { printf "%.2f", a - b }'; return; }
-		p=$d; sleep 0.05
+off() { # GitHub 比这台机器快几秒。它的时间只到秒，落在发出去和收到之间：问几次，把范围缩小；范围里有 0 就算一样
+	# 12/30 假版本试出来的：以前只看收到的那一刻，GitHub 回得慢 4 秒，就当成它的钟慢 4 秒，晚了 4 秒才公开
+	local d t0 t1 i lo=-1000000 hi=1000000
+	for i in $(seq 1 12); do
+		t0=$(date +%s.%N); d=$(curl -sI -m 5 -H "Authorization: Bearer ${GH_TOKEN:-}" https://api.github.com/rate_limit | tr -d '\r' | sed -n 's/^[Dd]ate: //p'); t1=$(date +%s.%N)
+		[ -n "$d" ] && d=$(date -d "$d" +%s 2>/dev/null) || continue
+		read -r lo hi < <(awk -v l="$lo" -v h="$hi" -v d="$d" -v a="$t0" -v b="$t1" 'BEGIN { x = d - b; y = d + 1 - a; printf "%.3f %.3f\n", (x > l ? x : l), (y < h ? y : h) }')
+		sleep 0.3
 	done
-	echo 0
+	awk -v l="$lo" -v h="$hi" 'BEGIN { if (l < -900000 || l > h || (l <= 0 && h >= 0)) print 0; else printf "%.2f", (l + h) / 2 }'
 }
 NOW=$(date +%s); LEFT=$((AT - NOW))
 [ "${CHECK:-}" = 1 ] && [ "$LEFT" -ge -86400 ] && { note "检查通过，没有改动。离 $(hm $AT) 还有 $((LEFT / 60)) 分钟"; exit 0; }
