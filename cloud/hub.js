@@ -2215,11 +2215,13 @@ async function ghHas(url, H) {
 	}
 	throw new Error('GitHub 跳转太多次');
 }
+// 先发尝鲜版的，GitHub 转成正式版以后发布时间还是尝鲜那天（12/30 用假版本试出来的）：官网、面板的新版本通知、更新日志都写转正式版的时间
+const goAt = (tag, at) => (GO.at && tag === 'v' + GO.ver && !(Date.parse(at) >= GO.at) ? new Date(GO.at).toISOString() : at);
 async function latestRelease(env) {
 	const repo = repoOf(env), H = { 'user-agent': 'router-panel-hub' };
 	try {
 		const r = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', { headers: { ...H, accept: 'application/vnd.github+json' } });
-		if (r.ok) { const j = await r.json(); return { tag: String(j.tag_name || ''), body: String(j.body || ''), apk: (j.assets || []).some((a) => a.name === 'router-panel.apk'), at: j.published_at || '' }; }
+		if (r.ok) { const j = await r.json(); return { tag: String(j.tag_name || ''), body: String(j.body || ''), apk: (j.assets || []).some((a) => a.name === 'router-panel.apk'), at: goAt(j.tag_name, j.published_at || '') }; }
 		if (r.status === 404) return { none: true };
 	} catch (e) {}
 	try {
@@ -2240,7 +2242,7 @@ async function latestRelease(env) {
 		try { const n = await fetch('https://raw.githubusercontent.com/' + repo + '/' + encodeURIComponent(tag) + '/tools/release-notes.md', { headers: H }); if (n.ok) body = await n.text(); } catch (e) {}
 		let apk = false;
 		try { apk = await ghHas('https://github.com/' + repo + '/releases/download/' + encodeURIComponent(tag) + '/router-panel.apk', H); } catch (e) {}
-		return { tag, body, apk, at: GO.at && tag === 'v' + GO.ver ? new Date(GO.at).toISOString() : '' };
+		return { tag, body, apk, at: goAt(tag, '') };
 	} catch (e) { return null; }
 }
 // App 自己的版本：发布时如果 App 的代码没改，就沿用上一次改动时的版本号（写在 Release 的 app-version.json 里）
@@ -2341,8 +2343,8 @@ async function changelogApi(env) {
 			return o && o.list && o.list.length ? o : null;
 		});
 		if (!v) return J({ ok: false, error: '暂时读不到更新日志' }, 502);
-		let all = v.list;
-		try { const w = await cached('clog-hot-1-' + (v.at || 0) + '-' + v.list.length, 120, () => clogHot(env, v.list)); if (w && w.list) all = w.list; } catch (e) {}
+		let all = v.list.map((x) => (x.app ? x : { ...x, at: Date.parse(goAt(x.v, x.at ? new Date(x.at).toISOString() : '')) || x.at }));
+		try { const w = await cached('clog-hot-1-' + (v.at || 0) + '-' + v.list.length, 120, () => clogHot(env, all)); if (w && w.list) all = w.list; } catch (e) {}
 		// 全部退回了的补丁不再列出来（用户 11/28：补丁能退回）
 		let bs = null; try { bs = await hubObj(env).hotBackSet(); } catch (e) {}
 		const list = bs && bs.size ? all.map((x) => (x.hot ? { ...x, hot: x.hot.filter((h) => !bs.has(x.v.slice(1) + '-' + h.n)) } : x)) : all;

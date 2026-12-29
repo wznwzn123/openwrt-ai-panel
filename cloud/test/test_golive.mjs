@@ -13,9 +13,10 @@ let now = T0 - 3600e3; Date.now = () => now;
 const store = new Map();
 globalThis.caches = { default: { async match(k) { const x = store.get(k.url); return x && x.till > now ? new Response(x.b) : undefined; }, async put(k, r) { store.set(k.url, { b: await r.text(), till: now + 1000 * +/max-age=(\d+)/.exec(r.headers.get('cache-control'))[1] }); }, async delete(k) { return store.delete(k.url); } } };
 const R = (v, at, pre) => ({ tag_name: v, body: '最低版本：v6.3.0【强制更新】\nApp 最低版本：v6.0.2\n## 这个版本的更新\n- ' + v + ' 的一条', published_at: at, draft: false, prerelease: !!pre, assets: [{ name: 'router-panel.apk' }] });
+// 尝鲜版转成正式版，GitHub 的发布时间不变（还是 12/28），官网要写零点
 const TIMED = !!Object.keys(O.P).length; let pub = false, limited = false, calls = 0; const pcs = [];
 globalThis.fetch = async (i) => {
-	const u = new URL(typeof i === 'string' ? i : i.url), L = [...(pub ? [R('v7.1.1', '2026-12-31T16:00:00Z'), R('hot-7.1.1-0', '2026-12-31T16:00:00Z', 1)] : [TIMED ? { ...R('v7.1.1', null), draft: true } : R('v7.1.1', '2026-12-28T13:00:00Z', 1)]), R('v6.4.0', '2026-12-24T00:00:00Z'), R('hot-6.4.0-4', '2026-12-24T15:00:00Z', 1)];
+	const u = new URL(typeof i === 'string' ? i : i.url), L = [...(pub ? [R('v7.1.1', TIMED ? '2026-12-31T16:00:00Z' : '2026-12-28T13:26:27Z'), R('hot-7.1.1-0', '2026-12-28T13:26:31Z', 1)] : [TIMED ? { ...R('v7.1.1', null), draft: true } : R('v7.1.1', '2026-12-28T13:00:00Z', 1)]), R('v6.4.0', '2026-12-24T00:00:00Z'), R('hot-6.4.0-4', '2026-12-24T15:00:00Z', 1)];
 	if (u.hostname === 'api.github.com') { calls++; if (limited) return new Response('{}', { status: 403 }); return new Response(JSON.stringify(u.pathname.endsWith('/latest') ? L.find((x) => !x.draft && !x.prerelease) : L)); }
 	if (u.pathname.endsWith('/releases/latest')) return new Response(null, { status: 302, headers: { location: 'https://github.com/x/y/releases/tag/' + (pub ? 'v7.1.1' : 'v6.4.0') } });
 	if (u.pathname.endsWith('/latest/download/app-version.json')) return new Response(JSON.stringify({ version: pub ? '7.1.1' : '6.4.0', body: '## 这个版本的更新\n- 一条', force: false, at: '' }));
@@ -63,6 +64,7 @@ for (const lim of [false, true]) {
 	const c0 = calls; now = T0 - 4000; await see(); ok(w + '零点前照样用缓存', lim || calls === c0, calls - c0);
 	now = T0 + 500; await see(); // GitHub 还没公开，读到旧的
 	pub = true; now = T0 + 4000; ok(w + '公开以后 4 秒内看到 7.1.1', (await see()) === '7.1.1 7.1.1 v7.1.1 7.1.1', await see());
+	{ const a = await js(rv); ok(w + '面板「新版本」通知的时间也是零点', Date.parse(a.j.at) === T0, a.j.at); }
 	const j = await js('/api/changelog'); ok(w + '更新日志的时间是零点整', j.j.list[0].at === T0, j.j.list[0].at);
 	const c1 = calls; now = T0 + 60e3; await js(rv); await js('/api/app/version'); ok(w + '读到新的就恢复原来的缓存', lim || calls === c1);
 }
